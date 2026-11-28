@@ -44,5 +44,9 @@ void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
 // of their slope's light by the map's sun against flat ground's (127.5 the edge's own), and in `blend` the corner of
 // this map's edge they lie nearest with how far off in sixteenths of a cell
 void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun);
+// `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
+// past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
+void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,
+                float lift = 0, float dz = 0);
 
 }  // namespace uagfx::nearring

@@ -415,3 +415,17 @@ TEST(outskirts_the_fillers_dry_cells_get_a_texture_of_their_own) {
     CHECK(outskirts::splitFiller(plain, o).empty() && plain.textures.size() == 2);
 }
 
+
+// 3.0.24-beta.61 (the near ring): the land left out where a neighbouring map lies (Options::covered, the cells round the
+// map in its own grid) - its chunks there gone, the others as they were
+TEST(outskirts_left_out_where_a_neighbour_lies) {
+    const gnd::Ground g = groundOf();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options all;
+    const terrain::Mesh whole = outskirts::build(g, atlas, terrain::Sun{}, all);
+    outskirts::Options east = all;
+    east.covered = [&g](int x, int) { return x >= g.width; };  // a neighbour all along the east
+    const terrain::Mesh part = outskirts::build(g, atlas, terrain::Sun{}, east);
+    CHECK(!part.chunks.empty() && part.chunks.size() < whole.chunks.size());
+    for (const terrain::Chunk& c : part.chunks) CHECK(c.lo[0] < float(g.width) * 0.5f * g.zoom);  // none east of it
+}

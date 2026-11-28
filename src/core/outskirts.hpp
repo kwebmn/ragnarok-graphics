@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,9 @@ struct Options {
     float waterLevel = 0.0f;
     uint32_t seed = 0;  // the hills' own (the map's name hashed)
     bool relief = true;  // 3.0.20-beta.43: its hills and mountains (off: the land's base alone)
+    // 3.0.24-beta.61 (the near ring): a cell round the map (its own grid; past its edges too) a neighbouring map lies on
+    // - a chunk whose middle is one left out (the neighbour's real land drawn there)
+    std::function<bool(int x, int y)> covered;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the
