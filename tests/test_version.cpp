@@ -3,4 +3,4 @@
 #include "core/version.hpp"
 #include "test.hpp"
 
-TEST(version_is_3_0_24_beta_58) { CHECK(std::strcmp(uagfx::kVersion, "3.0.24-beta.58") == 0); }
+TEST(version_is_3_0_24_beta_59) { CHECK(std::strcmp(uagfx::kVersion, "3.0.24-beta.59") == 0); }
