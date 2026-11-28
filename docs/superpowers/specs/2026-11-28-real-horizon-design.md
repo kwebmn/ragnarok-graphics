@@ -22,8 +22,9 @@ Mock-ups and measurements: https://uaro.kiev.ua/docs/real-horizon/ (offline rend
 - Way 1 of three: bake on the player's PC from the client's own files at the first visit to a map, then keep it;
   «устраивает если 1-2 сек».
 - Landmarks visible from afar («должно быть видно из далека»), raised by distance («поднимаем. покажи на макете»):
-  towns and castles only, fields' relief as in the data; k = 1 up to 150 cells from the eye, rising smoothly to ×3 from
-  900 cells. Shown on the page; the strength is asked («сильнее или слабее?»).
+  towns and castles only, fields' relief as in the data; k = 1 up to 150 cells from the eye, rising smoothly to K from
+  900 cells. The strength by the page's series K = 1..4 drawn the design's way: «K = 4, с подьемом» (28.11).
+- On by default in the 3D view («да», 28.11) - it replaces today's panorama, which is on by default.
 
 ## Goals, non-goals, anti-goals
 
@@ -77,7 +78,7 @@ rest unchanged.
 3. Levelling: by the ground's median; a sea map (more than a third of its ground under its water) by the water level.
    Water by cells (runs along each row) at the map's level.
 4. Landmarks raised (towns and castles - no «fild» in the name): heights over the map's median times
-   k(d) = 1 + (K − 1)·smoothstep(150, 900, d), d the vertex's distance from the main map's middle in cells, K = 3.
+   k(d) = 1 + (K − 1)·smoothstep(150, 900, d), d the vertex's distance from the main map's middle in cells, K = 4.
 5. Raster into the strip, in the format today's strip has, so `skyPanorama` stays as it is: two RGBA8 targets -
    t1 the land's colour and its coverage, t0 the normal, the sun's shadow and the haze - both premultiplied by the
    coverage (shaders.cpp at horizon_bake_ps, core/horizon's Level for the sizes);
@@ -94,7 +95,7 @@ rest unchanged.
 
 ### Settings
 
-- [view3d] panorama stays the switch. New: [view3d] far_landmarks - the raise's strength (off, ×2, ×3 default, ×4),
+- [view3d] panorama stays the switch, on. New: [view3d] far_landmarks - the raise's strength (off, ×2, ×3, ×4 default),
   in the 3D view's group on «Гра»; its words in the three languages when built (quoted from strings.cpp then).
 
 ### The log and the check
@@ -118,5 +119,4 @@ rest unchanged.
 
 ## Open questions (the owner)
 
-1. The raise's strength: ×3 from 900 cells - stronger or weaker? (asked 28.11)
-2. The real horizon on by default in the 3D view? (It replaces today's panorama, which is on by default.)
+None left: the raise's strength (K = 4) and on by default (yes) answered 28.11.
