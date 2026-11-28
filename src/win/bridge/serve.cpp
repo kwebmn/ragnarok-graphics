@@ -231,6 +231,7 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
                 e.caveGrotto = rd.u8() != 0;
             }
             if (rd.left() >= 1) e.lean = rd.u8() != 0;  // 3.0.24-beta.43
+            if (rd.left() >= 4) e.farLandmarks = rd.i32();  // 3.0.24-beta.58: [view3d] far_landmarks
             if (rd.ok()) renderer_.setEffects(e);
             break;
         }

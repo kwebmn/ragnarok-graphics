@@ -9234,13 +9234,29 @@ constexpr Entry kTexts[] = {
      "пустыне, снежные вершины на снегу, низкие острова там, где за краем карты море. В сумерках они тёмные на фоне "
      "зарева. Под крышей и на картах, висящих в небе, их нет."},
     {Text::View3dPanorama, "Horizon panorama", "Панорама обрію", "Панорама горизонта"},
-    {Text::View3dPanoramaHint,
-     "In the 3D view the graphics card draws the region's land all round the horizon - mountains, hills, a desert, "
-     "the sea with islands - when you enter the region, lit by the day and the night. Off: the far ranges.",
-     "У 3D-режимі відеокарта малює довкола обрію землю регіону - гори, пагорби, пустелю, море з островами - коли "
-     "ви входите в регіон, освітлену вдень і вночі. Вимкнено - далекі пасма.",
-     "В 3D-режиме видеокарта рисует вокруг горизонта землю региона - горы, холмы, пустыню, море с островами - когда "
-     "вы входите в регион, освещённую днём и ночью. Выключено - далёкие гряды."},
+    {Text::View3dPanoramaHint,  // 3.0.24-beta.58: the real horizon
+     "In the 3D view the land all round the horizon: the map's real neighbours from the world map - fields, towns, "
+     "castles, the sea - lit by the day and the night; a map not on the world map gets its region's mountains and "
+     "hills. Made once a map (1-2 s, kept for the next visit). Off: the far ranges.",
+     "У 3D-режимі земля довкола обрію: справжні сусіди карти зі світової мапи - поля, міста, замки, море - "
+     "освітлені вдень і вночі; карта, якої немає на світовій мапі, - гори й пагорби її регіону. Готується раз на "
+     "карту (1-2 с, зберігається на наступний раз). Вимкнено - далекі пасма.",
+     "В 3D-режиме земля вокруг горизонта: настоящие соседи карты с карты мира - поля, города, замки, море - "
+     "освещённые днём и ночью; карта, которой нет на карте мира, - горы и холмы её региона. Готовится раз на карту "
+     "(1-2 с, сохраняется на следующий раз). Выключено - далёкие гряды."},
+    // 3.0.24-beta.58 (the owner 28.11: «должно быть видно из далека», «K = 4, с подьемом»)
+    {Text::View3dFarLandmarks, "Far landmarks", "Далекі орієнтири", "Дальние ориентиры"},
+    {Text::View3dFarLandmarksHint,
+     "The towns and castles on the panorama's horizon raised more the farther they are, so they can be seen from afar "
+     "(a tower over the fields, a castle's walls). Off: as tall as in the maps.",
+     "Міста й замки на обрії панорами підняті тим більше, чим вони далі, щоб їх було видно здалеку (вежа над "
+     "полями, стіни замку). Вимкнено - такої висоти, як у картах.",
+     "Города и замки на горизонте панорамы подняты тем больше, чем они дальше, чтобы их было видно издалека (башня "
+     "над полями, стены замка). Выключено - такой высоты, как в картах."},
+    {Text::FarLandmarksOff, "Off", "Вимкнено", "Выключено"},
+    {Text::FarLandmarks2, "x2", "x2", "x2"},
+    {Text::FarLandmarks3, "x3", "x3", "x3"},
+    {Text::FarLandmarks4, "x4", "x4", "x4"},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "

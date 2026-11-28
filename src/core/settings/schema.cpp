@@ -613,6 +613,11 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.22-beta.11 (the owner: «панорамы горизонта ... нарисовал это на видеокарте»): the region's land
         {"view3d", "panorama", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dPanorama,
          Text::View3dPanoramaHint, "", &E::skyPanorama},
+        // 3.0.24-beta.58 (the owner 28.11: «K = 4, с подьемом»): the real horizon's far towns and castles raised by
+        // distance (core realhz::raiseOf's k; 0 or 1: none) - the strip baked anew, its key holds it
+        {"view3d", "far_landmarks", Page::Game, Control::Choice, 0, 4, 1, {"0", "2", "3", "4"},
+         {Text::FarLandmarksOff, Text::FarLandmarks2, Text::FarLandmarks3, Text::FarLandmarks4},
+         Text::View3dFarLandmarks, Text::View3dFarLandmarksHint, "", nullptr, &E::farLandmarks},
         // 3.0.19-beta.33 (the owner: «я так траву в 3д и не увидел»): the grass as blades in the world
         {"view3d", "grass", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dGrass,
          Text::View3dGrassHint, "", &E::grass3d},
