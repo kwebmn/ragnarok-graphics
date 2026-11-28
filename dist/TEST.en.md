@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.24-beta.59 — what's new · 2026-11-29
+
+The real horizon in the 3D view - no longer blocky or hazy:
+- The far maps now show their own pictures: houses, roofs, walls and fields with their textures, not one colour a face; the trees' leaves are leaves, not green squares.
+- Town walls are no longer striped black: a thin wall shows the side turned toward you. The shade is a soft grey-blue, as in the game itself, not black.
+- The far maps' ground is smooth (no steps on the hills), with the maps' own shadows and their cliffs' faces; the silhouettes' edges are smoothed.
+- A neighbouring field's copy of a town's walls and gate right at your map's edge no longer shows behind the real gate.
+- The 3D view's haze is lighter and begins farther; the field's far ground meets the land beyond it with no white band.
+- A map's first visit makes its horizon anew once more (1-2 s): 3.0.24-beta.58's strips no longer fit.
+
 # uaRO Graphics 3.0.24-beta.58 — what's new · 2026-11-28
 
 The real horizon in the 3D view:
