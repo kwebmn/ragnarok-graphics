@@ -185,3 +185,19 @@ TEST(schema_far_landmarks) {
     }
     CHECK(panorama < all.size() && landmarks == panorama + 1);
 }
+
+// 3.0.24-beta.62 (the owner 29.11: «всем»): [view3d] near_maps - the neighbouring maps in 3D past the map's edge, on
+// at first, right after the landmarks' raise
+TEST(schema_near_maps) {
+    const IniSetting* s = findSetting("view3d.near_maps");
+    CHECK(s && s->page == Page::Game && s->control == Control::Check && s->flag == &EffectSettings::nearMaps);
+    CHECK(s && tokenOf(*s, parseConfig("")) == "1");
+    CHECK(s && tokenOf(*s, parseConfig("[view3d]\nnear_maps = 0\n")) == "0");
+    const std::vector<IniSetting>& all = iniSettings();
+    size_t landmarks = all.size(), near = all.size();
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (sectionKey(all[i]) == "view3d.far_landmarks") landmarks = i;
+        if (sectionKey(all[i]) == "view3d.near_maps") near = i;
+    }
+    CHECK(landmarks < all.size() && near == landmarks + 1);
+}

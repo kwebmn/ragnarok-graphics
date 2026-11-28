@@ -1433,7 +1433,7 @@ struct Renderer::Impl {
     // new picture is started by a clear of the whole picture too, the frame's first draw after the list: not here
     gamemodels::FrameState gameModelsNow;
     void newPicture() {
-        ownShownLast = ownState.frame && !ownState.wallsOnly;  // 3.0.23-beta.6: the walls alone are not the ground
+        ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
         ownState.decided = ownState.frame = ownState.drawn = ownState.likeTaken = false;  // 3.0.4-beta.10
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
@@ -1691,6 +1691,7 @@ struct Renderer::Impl {
         bool refused = false;       // 3.0.18-beta.204: a picture of it not made on the card - the game's ground
         bool decided = false, frame = false, drawn = false;  // this picture's: drawn in place of the game's
         bool wallsOnly = false;  // 3.0.23-beta.6: this picture's own ground the room walls alone (OwnGround)
+        bool nearOnly = false;   // 3.0.24-beta.62: the near ring alone (OwnGround::nearOnly)
         bool likeKnown = false;     // 3.0.4-beta.16: kept over the pictures (the camera far out: none of the game's)
         bool likeTaken = false;     // this picture's taken
         DrawSetup like;             // the game's ground draw's state this picture
@@ -1838,7 +1839,9 @@ struct Renderer::Impl {
     bool ownGroundWanted() const { return effects.ownGround && viewToWorldValid && gameWidth > 0 && gameHeight > 0; }
     // 3.0.23-beta.6 (the owner: «1, делай стены»): «Своя земля» off - the 3D view's room walls drawn by it all the same
     bool ownWallsWanted() const;
-    bool ownAnyWanted() const { return ownGroundWanted() || ownWallsWanted(); }
+    // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, the 3D view outdoors - its ground read for the near ring
+    bool nearOnlyWanted() const;
+    bool ownAnyWanted() const { return ownGroundWanted() || ownWallsWanted() || nearOnlyWanted(); }
     uint32_t ownTexture(int width, int height, int levels);
     void dropOwnGround();
     bool prepareOwnGround();  // its textures made and put up, a few a frame; true: drawn this picture

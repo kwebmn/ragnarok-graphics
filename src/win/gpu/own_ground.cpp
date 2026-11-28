@@ -125,6 +125,11 @@ void Renderer::Impl::dropOwnGround() {
 // At the picture's first ground draw of the game's: the map's own ground read (MapWorld), its textures made and their
 // pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
 // texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
+bool Renderer::Impl::nearOnlyWanted() const {
+    return !effects.ownGround && effects.nearMaps && camera::wideView() && mapOutdoors && viewToWorldValid &&
+           gameWidth > 0 && gameHeight > 0;
+}
+
 bool Renderer::Impl::ownWallsWanted() const {
     return !effects.ownGround && effects.roomWalls3d && camera::wideView() && viewToWorldValid && gameWidth > 0 &&
            gameHeight > 0;
@@ -144,7 +149,7 @@ float Renderer::Impl::ownMostDepth() const {
 }
 
 bool Renderer::Impl::prepareOwnGround() {
-    mapWorld.setNearRing(effects.skyPanorama);  // 3.0.24-beta.61: the real horizon's near ring, from the next read
+    mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read
     mapWorld.setOutskirtsRelief(!effects.skyPanorama);  // 3.0.22-beta.16: likewise
     mapWorld.setWallsWanted(ownWallsWanted());  // 3.0.23-beta.6: before the own ground's switch (its re-read)
@@ -153,8 +158,9 @@ bool Renderer::Impl::prepareOwnGround() {
     const OwnGround* g = mapWorld.ownGround();
     OwnState& o = ownState;
     // 3.0.23-beta.6: «Своя земля» on - the whole of it; off - its walls alone, in the 3D view
-    if (g && (g->wallsOnly ? !ownWallsWanted() : !effects.ownGround)) g = nullptr;
+    if (g && (g->wallsOnly ? !ownWallsWanted() : g->nearOnly ? !nearOnlyWanted() : !effects.ownGround)) g = nullptr;
     o.wallsOnly = g && g->wallsOnly;
+    o.nearOnly = g && g->nearOnly;  // 3.0.24-beta.62
     if (!g) {
         if (o.serial) dropOwnGround();
         return false;
@@ -829,7 +835,12 @@ bool Renderer::Impl::drawOwnGround() {
             float nearest = 0.0f, farthest = 0.0f;
             if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest))
                 continue;
-            const int which = past ? 2 : nearest > fineDepth && k < g->distant.chunks.size() ? 1 : 0;
+            // 3.0.24-beta.62: the near ring alone - ours the plain ground's, drawn by the card past the sight alone
+            // (a chunk all this side of it the game's own)
+            if (g->nearOnly && !past && (!onCard || farthest < camera::sightNow())) continue;
+            const int which = past                                                          ? 2
+                              : (g->nearOnly || nearest > fineDepth) && k < g->distant.chunks.size() ? 1
+                                                                                                     : 0;
             ++chunks;
             uint8_t& fresh = o.fresh[which][k];
             if (fresh == 2) {  // 3.0.4-beta.28: in the light before it moved - a few a picture
@@ -1174,9 +1185,12 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     OwnState& o = ownState;
     o.modelsDrawn = 0;
     const OwnGround* g = mapWorld.ownGround();
-    if (!g || !effects.ownFarModels || !o.modelLikeKnown || g->models.chunks.empty() || !o.up) return;
+    if (!g || (!effects.ownFarModels && !o.nearOnly) || !o.modelLikeKnown || g->models.chunks.empty() || !o.up)
+        return;
     o.learning.fit();
-    const float from = own_ground::ownFrom(p);  // 3.0.4-beta.22: where the own ground's depth is squeezed
+    // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
+    // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane)
+    const float from = nearRingDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
     DrawSetup ms = o.modelLike;
     ms.cull = d3d7::CULL_NONE;
     ms.stage[0].mipFilter = d3d7::TFP_LINEAR;
@@ -1424,7 +1438,9 @@ bool Renderer::Impl::drawOwnWater() {
     if (!own_ground::viewOf(viewToWorld, view)) return true;
     crumb("own water");
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const float from = own_ground::ownFrom(p);  // 3.0.4-beta.22: where the own ground's depth is squeezed
+    // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
+    // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane)
+    const float from = nearRingDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const bool fogged = o.shading.fogged();

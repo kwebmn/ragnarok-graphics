@@ -618,6 +618,9 @@ const std::vector<IniSetting>& iniSettings() {
         {"view3d", "far_landmarks", Page::Game, Control::Choice, 0, 4, 1, {"0", "2", "3", "4"},
          {Text::FarLandmarksOff, Text::FarLandmarks2, Text::FarLandmarks3, Text::FarLandmarks4},
          Text::View3dFarLandmarks, Text::View3dFarLandmarksHint, "", nullptr, &E::farLandmarks},
+        // 3.0.24-beta.62 (the owner: «всем»): the neighbouring maps in 3D past the map's edge (core/near_ring)
+        {"view3d", "near_maps", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dNearMaps,
+         Text::View3dNearMapsHint, "", &E::nearMaps},
         // 3.0.19-beta.33 (the owner: «я так траву в 3д и не увидел»): the grass as blades in the world
         {"view3d", "grass", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dGrass,
          Text::View3dGrassHint, "", &E::grass3d},

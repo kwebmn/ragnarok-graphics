@@ -173,6 +173,7 @@ std::vector<Group> build() {
     out.push_back(group(Area::View3d, Text::CatView3dSky,
                         {B("view3d.panorama"),
                          D("view3d.far_landmarks", "view3d.panorama").need("view3d.panorama"),  // 3.0.24-beta.58
+                         B("view3d.near_maps"),                                                    // 3.0.24-beta.62
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
                          B("view3d.dawn")}));
     out.push_back(group(Area::View3d, Text::FxGroupPlants,
