@@ -85,28 +85,51 @@ TEST(real_horizon_mesh_water) {
     gnd::Ground g = flat(5, 1, 0.0f);
     for (int i = 1; i <= 3; ++i)
         for (float& v : g.cells[size_t(i)].h) v = 30.0f;  // under the water at 20 (up is -y)
-    const FarMesh w = waterOf(g, 20.0f);
+    const FarMesh w = waterOf(g, 20.0f, false);
     CHECK_EQ(w.v.size(), size_t(4));  // one run, one quad
     CHECK_EQ(w.i.size(), size_t(6));
     for (const FarVertex& v : w.v) CHECK(std::fabs(v.pos[1] - 20.0f) < 1e-4f);
-    CHECK(waterOf(flat(5, 1, 0.0f), 20.0f).v.empty());
+    CHECK(waterOf(flat(5, 1, 0.0f), 20.0f, false).v.empty());
 }
 
-TEST(real_horizon_mesh_raise) {
+// 3.0.24-beta.60 (R-56R8F6: Izlude's island a plateau): the landmarks' raise stretches their models up from the ground
+// under each one, by the instance's distance from the eye; the ground itself stays as it is
+TEST(real_horizon_mesh_raise_models) {
     FarMesh m;
-    FarVertex near{}, far{};
-    near.pos[0] = 100.0f * kUnitsPerCell, near.pos[1] = -10.0f;  // 100 cells away, 10 over the median 0
-    far.pos[0] = 1000.0f * kUnitsPerCell, far.pos[1] = -10.0f;   // 1000 cells away
-    m.v = {near, far};
-    raise(m, 0.0f, 0.0f, 0.0f, 4.0f);
-    CHECK(std::fabs(m.v[0].pos[1] + 10.0f) < 1e-4f);
-    CHECK(std::fabs(m.v[1].pos[1] + 40.0f) < 1e-3f);
-    FarMesh under;
-    FarVertex below{};
-    below.pos[0] = 1000.0f * kUnitsPerCell, below.pos[1] = 5.0f;  // under the median: as it is
-    under.v = {below};
-    raise(under, 0.0f, 0.0f, 0.0f, 4.0f);
-    CHECK(std::fabs(under.v[0].pos[1] - 5.0f) < 1e-4f);
+    for (float y : {-20.0f, 5.0f}) {  // a top 20 up, a foundation 5 under the ground at 0
+        FarVertex v{};
+        v.pos[0] = 1000.0f * kUnitsPerCell, v.pos[1] = y;
+        m.v.push_back(v);
+    }
+    FarVertex nearTop{};
+    nearTop.pos[0] = 100.0f * kUnitsPerCell, nearTop.pos[1] = -20.0f;
+    m.v.push_back(nearTop);
+    m.parts = {{0, 2, 0.0f, 1000.0f * kUnitsPerCell, 0.0f}, {2, 1, 0.0f, 100.0f * kUnitsPerCell, 0.0f}};
+    raiseModels(m, 4.0f);
+    CHECK(std::fabs(m.v[0].pos[1] + 80.0f) < 1e-3f);  // 1000 cells: x4 from its ground
+    CHECK(std::fabs(m.v[1].pos[1] - 5.0f) < 1e-4f);   // under the ground: as it is
+    CHECK(std::fabs(m.v[2].pos[1] + 20.0f) < 1e-4f);  // 100 cells: none
+    raiseModels(m, 1.0f);  // off
+    CHECK(std::fabs(m.v[0].pos[1] + 80.0f) < 1e-3f);
+}
+
+// the ground's height at a place (its cell's corners between them) - an instance's foot
+TEST(real_horizon_mesh_ground_at) {
+    gnd::Ground g = flat(2, 1, 0.0f);
+    g.cells[1].h[1] = g.cells[1].h[3] = -10.0f;  // the second cell rising to 10 at its far side
+    CHECK(std::fabs(groundAt(g, -5.0f, 0.0f)) < 1e-4f);           // the first cell's middle
+    CHECK(std::fabs(groundAt(g, 5.0f, 0.0f) + 5.0f) < 1e-4f);     // halfway up the second
+    CHECK(std::isnan(groundAt(g, 50.0f, 0.0f)));                   // off the ground
+}
+
+// a sea map's water over its cells with no ground too (the game's sea has no floor under it): its islands' cliffs go
+// down into it, not into the void
+TEST(real_horizon_mesh_sea_water) {
+    gnd::Ground g = flat(4, 1, 0.0f);
+    g.cells[1].top = g.cells[2].top = -1;  // no ground: the open sea
+    CHECK(waterOf(g, 20.0f, false).v.empty());
+    const FarMesh w = waterOf(g, 20.0f, true);
+    CHECK_EQ(w.v.size(), size_t(4));  // one run over the two
 }
 
 TEST(real_horizon_mesh_place_and_level) {

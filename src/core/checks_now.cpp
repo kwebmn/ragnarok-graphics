@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.60 (the owner's R-56R8F6: Izlude on a striped plateau)
+        {"real_horizon_60", "3.0.24-beta.60", "view3d.panorama",
+         {"3D view: Izlude at its own height, no stripes under the far land",
+          "3D-режим: Ізлюд на своїй висоті, без смуг під далекою землею",
+          "3D-режим: Изллюд на своей высоте, без полос под дальней землёй"},
+         {"In prt_fild08 raise the camera and look east: Izlude on its island at the sea's level, its houses a little "
+          "taller (the far towns' buildings rise now, not their ground), the sea round it; under the far land an even "
+          "ground, no curtain of stripes.",
+          "На prt_fild08 підніміть камеру й подивіться на схід: Ізлюд на своєму острові на рівні моря, будинки трохи "
+          "вищі (тепер піднімаються будівлі далеких міст, а не їхня земля), море довкола; під далекою землею рівна "
+          "земля, без завіси смуг.",
+          "На prt_fild08 поднимите камеру и посмотрите на восток: Изллюд на своём острове на уровне моря, дома чуть "
+          "выше (теперь поднимаются здания дальних городов, а не их земля), море вокруг; под дальней землёй ровная "
+          "земля, без завесы полос."}},
         // 3.0.24-beta.59 (the owner on beta.58: «смотрится квадратно», «дымка, туман всю картину портит»)
         {"real_horizon_59", "3.0.24-beta.59", "view3d.panorama",
          {"3D view: the horizon in its own pictures, the haze lighter",

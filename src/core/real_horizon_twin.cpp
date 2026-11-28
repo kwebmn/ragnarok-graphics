@@ -43,6 +43,7 @@ void proceduralStrip(Strip& s, const horizon::Climate& c, float mapRadius, int s
     runAll(run, size_t(bands), [&](size_t b) {
         rows(s, c, mapRadius, steps, s.h * int(b) / bands, s.h * (int(b) + 1) / bands);
     });
+    evenLastRow(s);  // 3.0.24-beta.60: what the sky pass goes on with under the strip
 }
 
 }  // namespace uagfx::realhz

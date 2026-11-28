@@ -29,11 +29,18 @@ struct FarVertex {
 
 constexpr uint8_t kTwoSided = 1;  // a triangle seen from both sides alike (a leaf, a cliff's wall, the water)
 
+// 3.0.24-beta.60: a model instance's vertices, the ground under it (its foot) and its place - the landmarks' raise
+struct FarPart {
+    uint32_t first = 0, count = 0;
+    float base = 0, x = 0, z = 0;
+};
+
 struct FarMesh {
     std::vector<FarVertex> v;
     std::vector<uint32_t> i;
     std::vector<int32_t> tex;    // a triangle's texture (the bake's table), -1: its vertices' colour alone
     std::vector<uint8_t> flags;  // a triangle's kTwoSided
+    std::vector<FarPart> parts;  // the models' instances (modelsOf)
 };
 
 // A texture by its name in the map's files: its index in the strip's table (-1: drawn in its mean colour) and its mean
@@ -56,8 +63,13 @@ bool keepModel(float height, float width, bool town, size_t& smallSeen);
 FarMesh modelsOf(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files,
                  const TextureOf& tex);
 
-// The water: runs of cells under `level` (their mean height past it) along each row, a quad each, at the level
-FarMesh waterOf(const gnd::Ground& g, float level);
+// The water: runs of cells under `level` (their mean height past it) along each row, a quad each, at the level;
+// 3.0.24-beta.60 (R-56R8F6): a sea map's (`sea`) cells with no ground too - the game's open sea has no floor
+FarMesh waterOf(const gnd::Ground& g, float level, bool sea);
+// More than a third of the map's cells under its water or with no ground: its water over all of them (waterOf)
+bool openSea(const gnd::Ground& g, float level);
+// The ground's height at a place of the map (its cell's corners between them); NaN off it
+float groundAt(const gnd::Ground& g, float x, float z);
 
 float medianHeight(const FarMesh& ground);
 // More than a third of the ground under its water: a sea map, levelled by its water
@@ -65,8 +77,9 @@ bool seaMap(const FarMesh& ground, float water);
 // The neighbour's lift: by the waters for a sea map, else by the medians
 float liftOf(const FarMesh& ground, const FarMesh& ours, bool sea, float ourWater, float theirWater);
 void place(FarMesh& m, float dx, float dz, float lift);  // world units
-// Heights over `med` times raiseOf(each vertex's distance from the eye in cells, k)
-void raise(FarMesh& m, float med, float eyeX, float eyeZ, float k);
+// 3.0.24-beta.60 (R-56R8F6: the ground raised made Izlude's island a plateau): the landmarks' models stretched up from
+// their foot by raiseOf(the instance's distance from the eye at the middle, in cells, k); the ground as it is
+void raiseModels(FarMesh& m, float k);
 // The triangles whose middle lies within |x| < halfX and |z| < halfZ (this map's own place: the game draws it) gone
 void dropInside(FarMesh& m, float halfX, float halfZ);
 // The land under the gaps between the maps: rings of quads a few degrees wide from r0 to r1 cells around the eye, at
