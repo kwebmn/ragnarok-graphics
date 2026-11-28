@@ -162,3 +162,26 @@ TEST(schema_effects_keys_read_and_write_within_their_ranges) {
         }
     }
 }
+
+// 3.0.24-beta.58 (the owner 28.11: «K = 4, с подьемом»): [view3d] far_landmarks - the real horizon's far towns and
+// castles raised by distance (off, x2, x3, x4) on «Гра» right after the panorama's switch, x4 at first; read back as
+// written, a word past its range leaves the default
+TEST(schema_far_landmarks) {
+    const IniSetting* s = findSetting("view3d.far_landmarks");
+    CHECK(s && s->page == Page::Game && s->control == Control::Choice);
+    CHECK(s && s->tokens.size() == 4 && s->choices.size() == 4);
+    CHECK(s && std::string(s->tokens[0]) == "0" && std::string(s->tokens[1]) == "2" &&
+          std::string(s->tokens[2]) == "3" && std::string(s->tokens[3]) == "4");
+    CHECK(s && s->number == &EffectSettings::farLandmarks);
+    CHECK(s && tokenOf(*s, parseConfig("")) == "4");
+    for (const char* word : {"0", "2", "3", "4"})
+        CHECK(s && tokenOf(*s, parseConfig(std::string("[view3d]\nfar_landmarks = ") + word + "\n")) == word);
+    CHECK(s && tokenOf(*s, parseConfig("[view3d]\nfar_landmarks = 9\n")) == "4");
+    const std::vector<IniSetting>& all = iniSettings();
+    size_t panorama = all.size(), landmarks = all.size();
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (sectionKey(all[i]) == "view3d.panorama") panorama = i;
+        if (sectionKey(all[i]) == "view3d.far_landmarks") landmarks = i;
+    }
+    CHECK(panorama < all.size() && landmarks == panorama + 1);
+}

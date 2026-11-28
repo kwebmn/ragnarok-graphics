@@ -404,3 +404,12 @@ TEST(live_config_every_setting_kept_among_the_effects_applies_alone) {
     if (!lost.empty()) std::printf("  not applied when changed alone: %s\n", lost.c_str());
     CHECK_EQ(lost, std::string());
 }
+
+// 3.0.24-beta.58: [view3d] far_landmarks taken at once (the bake's key holds it: baked anew from the cache's miss)
+TEST(live_config_far_landmarks_applies_now) {
+    const LiveUpdate u = liveUpdate(parseConfig("[view3d]\nfar_landmarks = 4\n"),
+                                    parseConfig("[view3d]\nfar_landmarks = 2\n"));
+    CHECK_EQ(u.next.effects.farLandmarks, 2);
+    CHECK_EQ(u.applied.size(), size_t(1));
+    if (!u.applied.empty()) CHECK_EQ(u.applied[0], std::string("view3d.far_landmarks 4 -> 2"));
+}
