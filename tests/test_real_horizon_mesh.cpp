@@ -115,3 +115,21 @@ TEST(real_horizon_mesh_place_and_level) {
     CHECK(std::fabs(liftOf(groundOf(flat(2, 2, -6.0f), green), ours, false, 0, 0) - 9.0f) < 1e-4f);
     CHECK(std::fabs(medianHeight(ours) - 3.0f) < 1e-4f);
 }
+
+// 3.0.24-beta.58 (task 5): a far map's black cells at its edges (the «outside» the game shows no one) are not land -
+// the mock-up's rule: a texture this dark on average is left out
+TEST(real_horizon_mesh_void_cells) {
+    gnd::Ground g = flat(2, 1, 0.0f);
+    g.textures.push_back("black.bmp");
+    gnd::Surface dark;
+    dark.texture = 1;
+    dark.lightmap = 0;
+    g.surfaces.push_back(dark);
+    g.cells[1].top = 1;
+    const auto avg = [](const std::string& name, float rgb[3]) {
+        if (name != "black.bmp") return green(name, rgb);
+        rgb[0] = rgb[1] = rgb[2] = 0.0004f;
+        return true;
+    };
+    CHECK_EQ(groundOf(g, avg).v.size(), size_t(4));  // the grass cell alone
+}
