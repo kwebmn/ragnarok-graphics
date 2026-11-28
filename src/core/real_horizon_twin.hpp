@@ -7,6 +7,6 @@
 
 namespace uagfx::realhz {
 
-void proceduralStrip(Strip& s, const horizon::Climate& c, float mapRadius, int steps, int threads);
+void proceduralStrip(Strip& s, const horizon::Climate& c, float mapRadius, int steps, const ParallelFor& run = nullptr);
 
 }  // namespace uagfx::realhz

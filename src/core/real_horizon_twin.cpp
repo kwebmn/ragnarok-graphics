@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <thread>
 #include <vector>
 
 #include "core/horizon_terrain.hpp"
@@ -39,16 +38,11 @@ void rows(Strip& s, const horizon::Climate& c, float mapRadius, int steps, int r
 
 }  // namespace
 
-void proceduralStrip(Strip& s, const horizon::Climate& c, float mapRadius, int steps, int threads) {
-    const int bands = std::clamp(threads, 1, std::min(64, s.h));
-    if (bands == 1) {
-        rows(s, c, mapRadius, steps, 0, s.h);
-        return;
-    }
-    std::vector<std::thread> pool;
-    for (int b = 0; b < bands; ++b)
-        pool.emplace_back([&, b] { rows(s, c, mapRadius, steps, s.h * b / bands, s.h * (b + 1) / bands); });
-    for (std::thread& t : pool) t.join();
+void proceduralStrip(Strip& s, const horizon::Climate& c, float mapRadius, int steps, const ParallelFor& run) {
+    const int bands = std::min(32, s.h);
+    runAll(run, size_t(bands), [&](size_t b) {
+        rows(s, c, mapRadius, steps, s.h * int(b) / bands, s.h * (int(b) + 1) / bands);
+    });
 }
 
 }  // namespace uagfx::realhz
