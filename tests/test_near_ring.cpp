@@ -103,3 +103,46 @@ TEST(near_ring_ring_only_and_moved) {
     for (const terrain::Vertex& v : mesh.vertices) hi = std::max(hi, v.pos[0]);
     CHECK(std::fabs(hi + 100.0f) < 1e-3f);  // west's east edge at our west edge: x -100
 }
+
+// a neighbour's middle in world units from ours, as merge places its cells (rounded to the ground's cells)
+TEST(near_ring_offset_of) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground east = flat(10, 10, 0.0f, "grass.bmp", 200);
+    float x = 0, z = 0;
+    nearring::offsetOf(ours, {&east, 41.0f, -40.0f, 0.0f}, x, z);
+    CHECK(std::fabs(x - 210.0f) < 1e-3f);   // 20.5 ground cells rounded to 21
+    CHECK(std::fabs(z + 200.0f) < 1e-3f);
+}
+
+// the lift: medians alike; two sea maps by their waters
+TEST(near_ring_lift_of) {
+    const gnd::Ground ours = flat(10, 10, 5.0f, "grass.bmp", 200);
+    const gnd::Ground high = flat(10, 10, -15.0f, "grass.bmp", 200);
+    CHECK(std::fabs(nearring::liftOf(ours, high, false, 0, false, 0) - 20.0f) < 1e-4f);
+    gnd::Ground sea = flat(10, 10, 30.0f, "sand.bmp", 200);  // all of it under its water at 20 (up is -y)
+    CHECK(std::fabs(nearring::liftOf(ours, sea, true, 12.0f, true, 20.0f) + 8.0f) < 1e-4f);
+}
+
+// the ring's vertices coloured as the outskirts' are: a grey of their slope's light against flat ground's (127.5 the
+// edge's own) and the corner of this map's edge they lie nearest, how far off in sixteenths of a cell
+TEST(near_ring_shade_like_the_outskirts) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const terrain::Atlas atlas = terrain::lightmapAtlas(ring);
+    terrain::Mesh mesh = terrain::build(ring, 1, atlas, nullptr, nullptr, nullptr);
+    nearring::moveToOurs(mesh, m, ours);
+    nearring::shadeRing(mesh, ours, terrain::Sun{});
+    bool seen = false;
+    for (const terrain::Vertex& v : mesh.vertices) {
+        const int grey = int(v.color & 0xFFu);
+        CHECK(grey >= 127 && grey <= 128);  // flat: the edge's own light
+        if (std::fabs(v.pos[0] - 150.0f) < 1e-3f && std::fabs(v.pos[2]) < 1e-3f) {
+            seen = true;
+            CHECK_EQ(v.blend & 0xFFFFFFu, uint32_t(10 * 21 + 20));  // the east edge's corner at row 10
+            CHECK_EQ(v.blend >> 24, uint32_t(80));                  // 5 cells off
+        }
+    }
+    CHECK(seen);
+}

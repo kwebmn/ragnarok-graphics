@@ -22,6 +22,44 @@ float smooth(float t) {
 
 }  // namespace
 
+namespace {
+
+// a piece's first cell in our grid
+void firstCell(const gnd::Ground& ours, const Piece& p, int& x, int& y) {
+    x = int(std::lround(float(ours.width) * 0.5f + p.dx * 0.5f - float(p.g->width) * 0.5f));
+    y = int(std::lround(float(ours.height) * 0.5f + p.dz * 0.5f - float(p.g->height) * 0.5f));
+}
+
+float medianOf(const gnd::Ground& g) {
+    std::vector<float> ys;
+    for (const gnd::Cell& c : g.cells)
+        if (c.top >= 0) ys.insert(ys.end(), c.h, c.h + 4);
+    if (ys.empty()) return 0.0f;
+    std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() / 2), ys.end());
+    return ys[ys.size() / 2];
+}
+
+}  // namespace
+
+void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z) {
+    int fx = 0, fy = 0;
+    firstCell(ours, p, fx, fy);
+    x = (float(fx) + float(p.g->width) * 0.5f - float(ours.width) * 0.5f) * ours.zoom;
+    z = (float(fy) + float(p.g->height) * 0.5f - float(ours.height) * 0.5f) * ours.zoom;
+}
+
+float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
+             float theirLevel) {
+    if (ourWater && theirWater) {
+        size_t under = 0, all = 0;
+        for (const gnd::Cell& c : theirs.cells)
+            if (c.top >= 0)
+                for (float h : c.h) under += h > theirLevel ? 1 : 0, ++all;  // up is -y
+        if (under * 3 > all) return ourLevel - theirLevel;
+    }
+    return medianOf(ours) - medianOf(theirs);
+}
+
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
     Merged m;
     const int w = ours.width, h = ours.height;
@@ -30,8 +68,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
     int minX = 0, minY = 0, maxX = w, maxY = h;
     for (size_t p = 0; p < pieces.size(); ++p) {
         const gnd::Ground& g = *pieces[p].g;
-        px[p] = int(std::lround(float(w) * 0.5f + pieces[p].dx * 0.5f - float(g.width) * 0.5f));
-        py[p] = int(std::lround(float(h) * 0.5f + pieces[p].dz * 0.5f - float(g.height) * 0.5f));
+        firstCell(ours, pieces[p], px[p], py[p]);
         minX = std::min(minX, px[p]), minY = std::min(minY, py[p]);
         maxX = std::max(maxX, px[p] + g.width), maxY = std::max(maxY, py[p] + g.height);
     }
@@ -148,6 +185,44 @@ void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours) {
     const float sz = -(float(m.oy) + float(ours.height) * 0.5f - float(m.g.height) * 0.5f) * m.g.zoom;
     for (terrain::Vertex& v : mesh.vertices) v.pos[0] += sx, v.pos[2] += sz;
     for (terrain::Chunk& c : mesh.chunks) c.lo[0] += sx, c.hi[0] += sx, c.lo[2] += sz, c.hi[2] += sz;
+}
+
+void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun) {
+    std::vector<float> n(mesh.vertices.size() * 3, 0.0f);
+    for (const terrain::Batch& b : mesh.batches)
+        for (uint32_t i = 0; i + 2 < b.indexCount; i += 3) {
+            const uint32_t k[3] = {b.firstVertex + mesh.indices[b.firstIndex + i],
+                                   b.firstVertex + mesh.indices[b.firstIndex + i + 1],
+                                   b.firstVertex + mesh.indices[b.firstIndex + i + 2]};
+            const float* p0 = mesh.vertices[k[0]].pos;
+            const float* p1 = mesh.vertices[k[1]].pos;
+            const float* p2 = mesh.vertices[k[2]].pos;
+            const float u[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+            const float v[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
+            float f[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+            if (f[1] > 0) f[0] = -f[0], f[1] = -f[1], f[2] = -f[2];  // up is -y
+            for (uint32_t q : k)
+                for (int a = 0; a < 3; ++a) n[size_t(q) * 3 + size_t(a)] += f[a];
+        }
+    const float flat[3] = {0.0f, 1.0f, 0.0f};  // the game's normal of a flat top: into the ground
+    const float flatLight = float((terrain::lit(0xFFFFFFFFu, sun, flat) >> 8) & 0xFFu);
+    const float w = float(ours.width), h = float(ours.height);
+    for (size_t q = 0; q < mesh.vertices.size(); ++q) {
+        terrain::Vertex& v = mesh.vertices[q];
+        float* nv = &n[q * 3];
+        const float l = std::sqrt(nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2]);
+        const float into[3] = {l > 1e-9f ? -nv[0] / l : 0.0f, l > 1e-9f ? -nv[1] / l : 1.0f,
+                               l > 1e-9f ? -nv[2] / l : 0.0f};
+        const float light = float((terrain::lit(0xFFFFFFFFu, sun, into) >> 8) & 0xFFu);
+        const float ratio = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
+        const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
+        v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
+        const float gx = v.pos[0] / ours.zoom + w * 0.5f, gz = v.pos[2] / ours.zoom + h * 0.5f;
+        const int cx = int(std::lround(std::clamp(gx, 0.0f, w))), cz = int(std::lround(std::clamp(gz, 0.0f, h)));
+        const float off = std::hypot(std::max({0.0f, -gx, gx - w}), std::max({0.0f, -gz, gz - h}));
+        v.blend = (uint32_t(cz) * uint32_t(ours.width + 1) + uint32_t(cx)) & 0xFFFFFFu;
+        v.blend |= uint32_t(std::clamp(std::lround(off * 16.0f), 0L, 255L)) << 24;
+    }
 }
 
 }  // namespace uagfx::nearring
