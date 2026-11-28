@@ -28,11 +28,21 @@ struct Merged {
 };
 
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces);
+// A piece's middle from ours in world units, as merge places its cells (rounded to the ground's cells) - its models'
+void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
+// Its lift to this map's level (the far horizon's rule): two maps with water, the neighbour's ground a third under its
+// own - by their waters; else by their ground's medians
+float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
+             float theirLevel);
 // The neighbours' corners within `cells` of this map's place eased (smoothstep) from its edge's heights to their own
 void stitch(Merged& m, int cells);
 // The merged ground with this map's own cells taken away (no top, no walls): the ring alone
 gnd::Ground ringOnly(const Merged& m);
 // A mesh built of the merged ground (terrain::build: its middle at 0) moved so that this map's middle is at 0
 void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
+// The ring's vertices coloured as core/outskirts colours its land (the renderer's ownColours, the third mesh): a grey
+// of their slope's light by the map's sun against flat ground's (127.5 the edge's own), and in `blend` the corner of
+// this map's edge they lie nearest with how far off in sixteenths of a cell
+void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun);
 
 }  // namespace uagfx::nearring
