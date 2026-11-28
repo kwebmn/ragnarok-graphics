@@ -15,6 +15,7 @@
 namespace uagfx::nearring {
 
 constexpr int kStitch = 8;  // cells past this map's edge its heights ease over
+constexpr int kNearTexels = 256;  // the neighbours' textures at most this a side (their larger levels let go)
 
 struct Piece {
     const gnd::Ground* g = nullptr;
@@ -26,6 +27,11 @@ struct Merged {
     gnd::Ground g;
     int ox = 0, oy = 0;          // this map's first cell in it
     std::vector<uint8_t> near;   // a cell's: 1 a neighbour's
+    struct Rect {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // a piece's cells [x0, x1) x [y0, y1) in it
+    };
+    std::vector<Rect> rects;     // the pieces', in their order
+    bool covers(int x, int y) const;  // a cell of it (outside it too) within a piece's rectangle
 };
 
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces);
@@ -45,6 +51,9 @@ void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
 // of their slope's light by the map's sun against flat ground's (127.5 the edge's own), and in `blend` the corner of
 // this map's edge they lie nearest with how far off in sixteenths of a cell
 void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun);
+// A copy of `g` whose cells with no ground lie 20 units under its water at `level` (the first surface's): an open sea
+// laid by terrain::water over them too
+gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,

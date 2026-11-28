@@ -73,6 +73,9 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
         maxX = std::max(maxX, px[p] + g.width), maxY = std::max(maxY, py[p] + g.height);
     }
     m.ox = -minX, m.oy = -minY;
+    for (size_t p = 0; p < pieces.size(); ++p)
+        m.rects.push_back({px[p] + m.ox, py[p] + m.oy, px[p] + m.ox + pieces[p].g->width,
+                           py[p] + m.oy + pieces[p].g->height});
     gnd::Ground& out = m.g;
     out.width = maxX - minX, out.height = maxY - minY, out.zoom = ours.zoom;
     gnd::Cell empty;
@@ -152,6 +155,12 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
             }
     }
     return m;
+}
+
+bool Merged::covers(int x, int y) const {
+    for (const Rect& r : rects)
+        if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return true;
+    return false;
 }
 
 void stitch(Merged& m, int cells) {
@@ -269,6 +278,18 @@ void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<
         c.lo[0] += dx, c.hi[0] += dx, c.lo[1] += lift, c.hi[1] += lift, c.lo[2] += dz, c.hi[2] += dz;
         to.chunks.push_back(c);
     }
+}
+
+gnd::Ground seaFloor(const gnd::Ground& g, float level) {
+    gnd::Ground s = g;
+    if (s.surfaces.empty()) return s;
+    for (gnd::Cell& c : s.cells) {
+        if (c.top >= 0) continue;
+        for (float& h : c.h) h = level + 20.0f;  // up is -y
+        c.top = 0;
+        c.front = c.right = -1;
+    }
+    return s;
 }
 
 }  // namespace uagfx::nearring
