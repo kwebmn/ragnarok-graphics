@@ -31,6 +31,13 @@ public:
     bool openBytes(std::string bytes, const std::function<bool(const std::string&)>& keep, std::string& error);
     size_t count() const { return entries_.size(); }
     bool has(const std::string& name) const { return entries_.count(name) != 0; }  // a normal name
+    // 3.0.24-beta.58: a normal name's size once inflated (the real horizon's cache key) - false: not kept
+    bool sizeOf(const std::string& name, uint64_t& size) const {
+        const auto it = entries_.find(name);
+        if (it == entries_.end()) return false;
+        size = it->second.size;
+        return true;
+    }
     std::vector<std::string> names() const;  // 0.43: the normal names kept
     // Opens the archive again: an Index holds no file.
     bool read(const std::string& name, std::vector<uint8_t>& out, std::string& error) const;

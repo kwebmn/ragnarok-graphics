@@ -94,4 +94,26 @@ void draw(Strip& s, const FarMesh& m, float eyeY, float haze, int threads) {
     for (std::thread& t : pool) t.join();
 }
 
+void mirror(Strip& s, int axisX, int axisZ) {
+    const bool fx = axisX < 0, fz = axisZ < 0;
+    if ((!fx && !fz) || s.w <= 0 || s.h <= 0) return;
+    const int w = s.w;
+    std::vector<uint8_t> land(s.land.size()), light(s.light.size());
+    std::vector<float> depth(s.depth.size());
+    for (int y = 0; y < s.h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const int from = fx && fz ? (x + w / 2) % w : fx ? ((w / 2 - 1 - x) % w + w) % w : w - 1 - x;
+            const size_t to = size_t(y) * size_t(w) + size_t(x), at = size_t(y) * size_t(w) + size_t(from);
+            std::copy(&s.land[at * 4], &s.land[at * 4] + 4, &land[to * 4]);
+            std::copy(&s.light[at * 4], &s.light[at * 4] + 4, &light[to * 4]);
+            depth[to] = s.depth.empty() ? 0.0f : s.depth[at];
+            const uint8_t cover = land[to * 4 + 3];  // both layers premultiplied by it: n -> -n is cover - value
+            if (fx) light[to * 4] = uint8_t(std::max(0, int(cover) - int(light[to * 4])));
+            if (fz) light[to * 4 + 1] = uint8_t(std::max(0, int(cover) - int(light[to * 4 + 1])));
+        }
+    s.land = std::move(land);
+    s.light = std::move(light);
+    if (!s.depth.empty()) s.depth = std::move(depth);
+}
+
 }  // namespace uagfx::realhz

@@ -110,3 +110,15 @@ TEST(zip_tells_the_rest_and_reads_by_place) {
     }
     std::remove(path.c_str());
 }
+
+// 3.0.24-beta.58 (the real horizon's cache key): an entry's size once inflated, without reading it
+TEST(zip_tells_an_entry_size) {
+    zip::Index z;
+    std::string error;
+    CHECK(z.openBytes(fixture::zipBytes({fixture::item("data/a.gnd", std::string(3000, 'g'), true)}),
+                      [](const std::string&) { return true; }, error));
+    uint64_t size = 0;
+    CHECK(z.sizeOf("data\\a.gnd", size));
+    CHECK_EQ(size, uint64_t(3000));
+    CHECK(!z.sizeOf("data\\b.gnd", size));
+}
