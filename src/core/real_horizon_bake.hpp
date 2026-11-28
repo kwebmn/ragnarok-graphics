@@ -34,8 +34,10 @@ struct BakeStats {
 
 // The eye over this map's middle: its ground's median height less this (up is -y)
 constexpr float kEyeOver = 30.0f;
-// The land under the gaps: from here out to kLandFar cells
-constexpr float kLandNear = 150.0f, kLandFar = 2400.0f;
+// The land under the gaps: from here out to kLandFar cells (3.0.24-beta.59: from 50 - under the strip's lowest rows)
+constexpr float kLandNear = 50.0f, kLandFar = 2400.0f;
+// 3.0.24-beta.59: a neighbour's models this near this map's own place left out (world units)
+constexpr float kNearMargin = 200.0f;
 // The neighbours built at once (their triangles held till drawn)
 constexpr size_t kGroup = 4;
 

@@ -12,6 +12,7 @@
 #include "core/own_models.hpp"
 #include "core/pack_source.hpp"
 #include "core/real_horizon_mesh.hpp"
+#include "core/real_horizon_texture.hpp"
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
 
@@ -29,12 +30,14 @@ struct Average {
     std::array<float, 3> rgb{};
 };
 
-// What the bake keeps while it runs: the files read on its own thread (one at a time), the textures' averages and the
-// models read once a name - filled between the groups, only looked in by the group's builders
+// What the bake keeps while it runs: the files read on its own thread (one at a time), the textures (small, with their
+// levels: core/real_horizon_texture) and the models read once a name - filled between the groups, only looked in by
+// the group's builders
 struct Kept {
     const ReadFile& read;
     explicit Kept(const ReadFile& r) : read(r) {}
-    std::unordered_map<std::string, Average> averages;
+    std::unordered_map<std::string, int> textureIndex;  // -1: not read
+    std::vector<FarTexture> textures;
     std::unordered_map<std::string, std::unique_ptr<rsm::Model>> models;  // null: not read
     double readMs = 0;
 
@@ -44,10 +47,11 @@ struct Kept {
         readMs += msSince(t0);
         return ok;
     }
-    bool average(const std::string& name, float rgb[3]) const {
-        const auto it = averages.find(name);
-        if (it == averages.end() || !it->second.ok) return false;
-        std::copy(it->second.rgb.begin(), it->second.rgb.end(), rgb);
+    bool texture(const std::string& name, int& index, float rgb[3]) const {
+        const auto it = textureIndex.find(name);
+        if (it == textureIndex.end() || it->second < 0) return false;
+        index = it->second;
+        std::copy(textures[size_t(index)].mean, textures[size_t(index)].mean + 3, rgb);
         return true;
     }
     const rsm::Model* model(const std::string& file) const {
@@ -56,54 +60,65 @@ struct Kept {
     }
 };
 
-// A texture's mean colour, linear (its shown colour squared), the magenta see-through and clear texels left out
-Average averageOf(const std::vector<uint8_t>& bytes) {
-    Average a;
+// A picture decoded and kept small (the magenta key, a TGA's alpha)
+bool textureOf(const std::vector<uint8_t>& bytes, FarTexture& out) {
     std::vector<uint32_t> argb;
     int w = 0, h = 0;
     bool alpha = false;
-    if (!pack::decodeBmp(bytes.data(), bytes.size(), argb, w, h) &&
-        !pack::decodeTga(bytes.data(), bytes.size(), argb, w, h, alpha))
-        return a;
-    double sum[3] = {0, 0, 0};
-    size_t n = 0;
-    for (uint32_t p : argb) {
-        if ((p & 0xFFFFFFu) == 0xFF00FFu || (alpha && (p >> 24) < 128)) continue;
-        for (int k = 0; k < 3; ++k) {
-            const double c = double((p >> (16 - 8 * k)) & 255u) / 255.0;
-            sum[k] += c * c;
-        }
-        ++n;
-    }
-    if (n == 0) return a;
-    a.ok = true;
-    for (int k = 0; k < 3; ++k) a.rgb[size_t(k)] = float(sum[k] / double(n));
-    return a;
+    if (pack::decodeBmp(bytes.data(), bytes.size(), argb, w, h)) return farTextureOf(argb, w, h, false, out);
+    return pack::decodeTga(bytes.data(), bytes.size(), argb, w, h, alpha) && farTextureOf(argb, w, h, alpha, out);
 }
 
-// The names not kept yet read here, one at a time; decoded (`decode`) through `run`; then kept
-template <typename T, typename Decode>
-void fill(Kept& kept, std::unordered_map<std::string, T>& into, const std::vector<std::string>& names,
-          const std::string& folder, const ParallelFor& run, Decode decode) {
+// The models not kept yet read here, one at a time; parsed through `run`; then kept
+void fillModels(Kept& kept, const std::vector<std::string>& names, const ParallelFor& run) {
     std::vector<std::string> wanted;
     for (const std::string& n : names)
-        if (!n.empty() && !into.count(n) && std::find(wanted.begin(), wanted.end(), n) == wanted.end())
+        if (!n.empty() && !kept.models.count(n) && std::find(wanted.begin(), wanted.end(), n) == wanted.end())
             wanted.push_back(n);
     std::vector<std::vector<uint8_t>> bytes(wanted.size());
     std::vector<char> got(wanted.size(), 0);
-    for (size_t i = 0; i < wanted.size(); ++i) got[i] = kept.file(folder + wanted[i], bytes[i]) ? 1 : 0;
-    std::vector<T> made(wanted.size());
+    for (size_t i = 0; i < wanted.size(); ++i) got[i] = kept.file("data\\model\\" + wanted[i], bytes[i]) ? 1 : 0;
+    std::vector<std::unique_ptr<rsm::Model>> made(wanted.size());
     runAll(run, wanted.size(), [&](size_t i) {
-        if (got[i]) made[i] = decode(bytes[i]);
+        if (got[i]) {
+            auto m = std::make_unique<rsm::Model>();
+            std::string error;
+            if (rsm::parse(bytes[i].data(), bytes[i].size(), *m, error)) made[i] = std::move(m);
+        }
         bytes[i] = {};
     });
-    for (size_t i = 0; i < wanted.size(); ++i) into.emplace(wanted[i], std::move(made[i]));
+    for (size_t i = 0; i < wanted.size(); ++i) kept.models.emplace(wanted[i], std::move(made[i]));
+}
+
+// The textures not kept yet: read here, decoded and made small through `run`, then put in the table
+void fillTextures(Kept& kept, const std::vector<std::string>& names, const ParallelFor& run) {
+    std::vector<std::string> wanted;
+    for (const std::string& n : names)
+        if (!n.empty() && !kept.textureIndex.count(n) && std::find(wanted.begin(), wanted.end(), n) == wanted.end())
+            wanted.push_back(n);
+    std::vector<std::vector<uint8_t>> bytes(wanted.size());
+    std::vector<char> got(wanted.size(), 0);
+    for (size_t i = 0; i < wanted.size(); ++i) got[i] = kept.file("data\\texture\\" + wanted[i], bytes[i]) ? 1 : 0;
+    std::vector<FarTexture> made(wanted.size());
+    runAll(run, wanted.size(), [&](size_t i) {
+        got[i] = got[i] && textureOf(bytes[i], made[i]) ? 1 : 0;
+        bytes[i] = {};
+    });
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        if (!got[i]) {
+            kept.textureIndex.emplace(wanted[i], -1);
+            continue;
+        }
+        kept.textureIndex.emplace(wanted[i], int(kept.textures.size()));
+        kept.textures.push_back(std::move(made[i]));
+    }
 }
 
 // This map: its ground's median (the neighbours levelled to it), the eye over it, the land under the gaps
 struct Ours {
     FarMesh ground;
     float water = 0.0f, landY = 0.0f, eyeY = 0.0f;
+    float halfX = 0.0f, halfZ = 0.0f;  // its own place (world units from its middle): the game draws it
     bool waterKnown = false;
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
@@ -119,6 +134,7 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
         o.water = w.waterLevel, o.waterKnown = w.waterKnown;
     o.ground = groundOf(g, nullptr);  // all its cells: the median, the low tenth
     if (o.ground.v.empty()) return false;
+    o.halfX = float(g.width) * g.zoom * 0.5f, o.halfZ = float(g.height) * g.zoom * 0.5f;
     o.eyeY = medianHeight(o.ground) - kEyeOver;
     // the land under: at its water when some of it lies under it, else its low tenth (the mock-up's)
     std::vector<float> ys;
@@ -130,17 +146,40 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     }
     std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() * 9 / 10), ys.end());
     o.landY = under * 50 > ys.size() ? o.water + 2.0f : ys[ys.size() * 9 / 10] + 4.0f;
-    // its colour: its most common top texture's
-    std::map<int, size_t> uses;
-    for (const gnd::Cell& c : g.cells)
-        if (c.top >= 0 && size_t(c.top) < g.surfaces.size()) ++uses[g.surfaces[size_t(c.top)].texture];
-    int most = -1;
-    size_t best = 0;
-    for (const auto& [t, n] : uses)
-        if (n > best && t >= 0 && size_t(t) < g.textures.size()) best = n, most = t;
-    if (most >= 0) {
-        fill(kept, kept.averages, {g.textures[size_t(most)]}, "data\\texture\\", nullptr, averageOf);
-        kept.average(g.textures[size_t(most)], o.albedo);
+    // its colour: the most common ground at its edge (3.0.24-beta.59: a town's grass outside its walls, not its
+    // cobbles) that is not the void, in its cells' mean tint; else its most common ground's
+    constexpr int kEdge = 12;
+    std::map<int, size_t> atEdge, all;
+    std::map<int, double> tintSum;
+    for (int j = 0; j < g.height; ++j)
+        for (int i = 0; i < g.width; ++i) {
+            const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
+            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) continue;
+            const gnd::Surface& s = g.surfaces[size_t(c.top)];
+            if (s.texture < 0 || size_t(s.texture) >= g.textures.size()) continue;
+            ++all[s.texture];
+            if (i >= kEdge && j >= kEdge && i < g.width - kEdge && j < g.height - kEdge) continue;
+            ++atEdge[s.texture];
+            const float lum =
+                (float((s.color >> 16) & 255) + float((s.color >> 8) & 255) + float(s.color & 255)) / 765.0f;
+            tintSum[s.texture] += double(lum * lum);
+        }
+    for (const std::map<int, size_t>* counts : {&atEdge, &all}) {
+        std::vector<std::pair<size_t, int>> order;
+        for (const auto& [texture, n] : *counts) order.emplace_back(n, texture);
+        std::sort(order.rbegin(), order.rend());
+        if (order.size() > 4) order.resize(4);
+        std::vector<std::string> names;
+        for (const auto& o : order) names.push_back(g.textures[size_t(o.second)]);
+        fillTextures(kept, names, nullptr);
+        for (const auto& [n, texture] : order) {
+            int index = -1;
+            float rgb[3];
+            if (!kept.texture(g.textures[size_t(texture)], index, rgb) || rgb[0] + rgb[1] + rgb[2] < 0.0036f) continue;
+            const float tint = counts == &atEdge && n > 0 ? float(tintSum[texture] / double(n)) : 1.0f;
+            for (int k = 0; k < 3; ++k) o.albedo[k] = rgb[k] * tint;
+            return true;
+        }
     }
     return true;
 }
@@ -153,14 +192,19 @@ struct Loaded {
     bool ground = false, world = false;
 };
 
-// Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground
+// Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground. Its models at
+// this map's edge (within kNearMargin of it - a field's copy of the town's wall it borders) left out: drawn from this
+// map's middle they stood behind the town's own, seen past them from where the player walks (R-GD27VW)
 FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const Ours& ours, float k) {
     FarMesh out;
     if (!l.ground) return out;
-    const AverageOf avg = [&kept](const std::string& name, float rgb[3]) { return kept.average(name, rgb); };
-    FarMesh ground = groundOf(l.g, avg), models, water;
+    const TextureOf tex = [&kept](const std::string& name, int& index, float rgb[3]) {
+        return kept.texture(name, index, rgb);
+    };
+    FarMesh ground = groundOf(l.g, tex), models, water;
     if (ground.v.empty()) return out;
     const bool town = landmark(n.map);
+    const float dx = n.dx * kUnitsPerCell, dz = n.dz * kUnitsPerCell;
     if (l.world) {
         std::vector<rsw::Model> keep;
         std::vector<const rsm::Model*> files;
@@ -168,24 +212,27 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const
         for (const rsw::Model& mo : l.w.models) {
             const rsm::Model* m = kept.model(mo.file);
             if (!m) continue;
+            if (std::fabs(dx + mo.pos[0]) < ours.halfX + kNearMargin &&
+                std::fabs(dz + mo.pos[2]) < ours.halfZ + kNearMargin)
+                continue;
             const float height = (m->hi[1] - m->lo[1]) * std::fabs(mo.scale[1]);
             const float width = std::max(m->hi[0] - m->lo[0], m->hi[2] - m->lo[2]) * std::fabs(mo.scale[0]);
             if (!keepModel(height, width, town, small)) continue;
             keep.push_back(mo);
             files.push_back(m);
         }
-        std::vector<std::string> textures;
-        models = fromMesh(own_models::place(keep, files, l.g.width, l.g.height, l.g.zoom, textures), textures, avg);
+        models = modelsOf(keep, files, tex);
         if (l.w.waterKnown) water = waterOf(l.g, l.w.waterLevel);
     }
     const bool sea = l.world && l.w.waterKnown && ours.waterKnown && seaMap(ground, l.w.waterLevel);
     const float lift = liftOf(ground, ours.ground, sea, ours.water, l.w.waterLevel);
-    for (FarMesh* m : {&ground, &models, &water}) place(*m, n.dx * kUnitsPerCell, n.dz * kUnitsPerCell, lift);
+    for (FarMesh* m : {&ground, &models, &water}) place(*m, dx, dz, lift);
     if (town) {  // the landmarks raised by distance, over their own ground's median
         const float med = medianHeight(ground);
         raise(ground, med, 0.0f, 0.0f, k);
         raise(models, med, 0.0f, 0.0f, k);
     }
+    for (FarMesh* m : {&ground, &water}) dropInside(*m, ours.halfX, ours.halfZ);  // over this map's own place
     out = std::move(ground);
     append(out, models);
     append(out, water);
@@ -240,16 +287,11 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             if (l.world)
                 for (const rsw::Model& mo : l.w.models) modelFiles.push_back(mo.file);
         }
-        fill(kept, kept.models, modelFiles, "data\\model\\", run, [](const std::vector<uint8_t>& b) {
-            auto m = std::make_unique<rsm::Model>();
-            std::string error;
-            if (!rsm::parse(b.data(), b.size(), *m, error)) m.reset();
-            return m;
-        });
+        fillModels(kept, modelFiles, run);
         for (const std::string& f : modelFiles)
             if (const rsm::Model* m = kept.model(f))
                 textures.insert(textures.end(), m->textures.begin(), m->textures.end());
-        fill(kept, kept.averages, textures, "data\\texture\\", run, averageOf);
+        fillTextures(kept, textures, run);
         std::vector<FarMesh> built(count);
         runAll(run, count, [&](size_t i) { built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k); });
         loaded.clear();
@@ -261,11 +303,16 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             }
             if (built[i].i.empty()) continue;
             const Clock::time_point d0 = Clock::now();
-            draw(out, built[i], ours.eyeY, ask.haze, run);
+            draw(out, built[i], ours.eyeY, ask.haze, run, &kept.textures);
             stats.drawMs += msSince(d0);
             built[i] = FarMesh{};  // freed
             ++stats.read;
         }
+    }
+    if (!stats.stopped) {
+        const Clock::time_point d0 = Clock::now();
+        finish(out);  // the silhouettes' coverage
+        stats.drawMs += msSince(d0);
     }
     stats.readMs = kept.readMs;
     stats.wallMs = msSince(t0);

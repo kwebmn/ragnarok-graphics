@@ -7,6 +7,8 @@
 #include "core/gnd.hpp"
 #include "core/real_horizon.hpp"
 #include "core/real_horizon_mesh.hpp"
+#include "core/rsm.hpp"
+#include "core/rsw.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -37,9 +39,18 @@ gnd::Ground flat(int w, int h, float y, int vx = -1, int vy = -1) {
     return g;
 }
 
-bool green(const std::string& name, float rgb[3]) {
+// its mean alone (no table of textures: drawn in that colour)
+bool green(const std::string& name, int& index, float rgb[3]) {
     if (name != "grass.bmp") return false;
+    index = -1;
     rgb[0] = 0.1f, rgb[1] = 0.5f, rgb[2] = 0.1f;
+    return true;
+}
+
+// in the table at 3
+bool tabled(const std::string& name, int& index, float rgb[3]) {
+    if (!green(name, index, rgb)) return false;
+    index = 3;
     return true;
 }
 
@@ -126,10 +137,150 @@ TEST(real_horizon_mesh_void_cells) {
     dark.lightmap = 0;
     g.surfaces.push_back(dark);
     g.cells[1].top = 1;
-    const auto avg = [](const std::string& name, float rgb[3]) {
-        if (name != "black.bmp") return green(name, rgb);
+    const auto avg = [](const std::string& name, int& index, float rgb[3]) {
+        if (name != "black.bmp") return green(name, index, rgb);
+        index = 7;
         rgb[0] = rgb[1] = rgb[2] = 0.0004f;
         return true;
     };
     CHECK_EQ(groundOf(g, avg).v.size(), size_t(4));  // the grass cell alone
+}
+
+// 3.0.24-beta.59 (the owner on beta.58: «смотрится квадратно»): the far ground drawn with its pictures - a cell's
+// triangles name its texture, its corners carry the surface's UVs, the colour is the surface's tint alone
+TEST(real_horizon_mesh_ground_textured) {
+    gnd::Ground g = flat(1, 1, 0.0f);
+    gnd::Surface& s = g.surfaces[0];
+    const float us[4] = {0.0f, 0.25f, 0.0f, 0.25f}, vs[4] = {0.5f, 0.5f, 0.75f, 0.75f};
+    for (int k = 0; k < 4; ++k) s.u[k] = us[k], s.v[k] = vs[k];
+    s.color = 0xFFFFFFFFu;
+    const FarMesh m = groundOf(g, tabled);
+    CHECK_EQ(m.i.size(), size_t(6));
+    CHECK(m.tex.size() == 2 && m.tex[0] == 3 && m.tex[1] == 3);
+    CHECK(m.flags.size() == 2 && m.flags[0] == 0);  // one-sided: seen from above
+    CHECK(m.v.size() == 4 && std::fabs(m.v[3].uv[0] - 0.25f) < 1e-6f && std::fabs(m.v[3].uv[1] - 0.75f) < 1e-6f);
+    CHECK(std::fabs(m.v[0].albedo[1] - 1.0f) < 1e-4f);  // the tint: the picture gives the colour
+}
+
+// a ridge between two cells: their shared corners' normals the mean of both slopes (no crease), the outer ones each
+// cell's own; a step past kCrease keeps its edge
+TEST(real_horizon_mesh_ground_smooth) {
+    gnd::Ground g = flat(2, 1, 0.0f);
+    gnd::Cell& a = g.cells[0];
+    gnd::Cell& b = g.cells[1];
+    a.h[1] = a.h[3] = -10.0f;  // up toward the middle (up is -y)
+    b.h[0] = b.h[2] = -10.0f;
+    const FarMesh m = groundOf(g, green);
+    CHECK_EQ(m.v.size(), size_t(8));
+    CHECK(std::fabs(m.v[1].normal[0]) < 1e-4f);  // cell a's x1 corner: the ridge's top, level
+    CHECK(m.v[0].normal[0] < -0.3f);              // cell a's x0 corner: its own slope (facing -x)
+    CHECK(m.v[5].normal[0] > 0.3f);               // cell b's x1 corner: facing +x
+}
+
+// the shadow at each corner from the cell's lightmap there (dark on its left half, lit on the right)
+TEST(real_horizon_mesh_ground_shadow_corners) {
+    gnd::Ground g = flat(1, 1, 0.0f);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x) g.lightmaps[0].brightness[y * 8 + x] = x < 4 ? 0 : 255;
+    const FarMesh m = groundOf(g, green);
+    CHECK(m.v[0].shadow < 0.01f && m.v[2].shadow < 0.01f);  // x0
+    CHECK(m.v[1].shadow > 0.99f && m.v[3].shadow > 0.99f);  // x1
+}
+
+// a cliff: the cell's front wall down to the next row's cell, both sides alike
+TEST(real_horizon_mesh_ground_walls) {
+    gnd::Ground g = flat(1, 2, 0.0f);
+    for (float& h : g.cells[0].h) h = -40.0f;  // the first row 40 up
+    g.cells[0].front = 0;
+    const FarMesh m = groundOf(g, green);
+    CHECK_EQ(m.i.size(), size_t(18));  // two tops and the wall
+    CHECK(m.flags.size() == 6 && m.flags[4] == kTwoSided && m.flags[5] == kTwoSided);
+    float lo = 1e9f, hi = -1e9f;
+    for (size_t k = 8; k < 12; ++k) lo = std::min(lo, m.v[k].pos[1]), hi = std::max(hi, m.v[k].pos[1]);
+    CHECK(std::fabs(lo + 40.0f) < 1e-4f && std::fabs(hi) < 1e-4f);
+}
+
+// the models: a face its texture's triangle, its UVs, a two-sided face (a leaf) flagged; a mirrored instance's faces
+// turned back so their normals still face out
+TEST(real_horizon_mesh_models) {
+    rsm::Model file;
+    file.textures = {"grass.bmp", "leaf.tga"};
+    rsm::Face roof;  // level, its corners turning so its normal faces up (-y)
+    const float r[3][3] = {{0, -10, 0}, {10, -10, 0}, {0, -10, 10}};
+    for (int k = 0; k < 3; ++k)
+        for (int a = 0; a < 3; ++a) roof.pos[k][a] = r[k][a];
+    roof.uv[1][0] = 1.0f;
+    roof.texture = 0;
+    rsm::Face leaf = roof;
+    leaf.texture = 1;
+    leaf.twoSided = true;
+    file.faces = {roof, leaf};
+    const auto tex = [](const std::string& name, int& index, float rgb[3]) {
+        rgb[0] = rgb[1] = rgb[2] = 0.5f;
+        index = name == "grass.bmp" ? 3 : 4;
+        return true;
+    };
+    rsw::Model at;
+    const FarMesh m = modelsOf({at}, {&file}, tex);
+    CHECK_EQ(m.i.size(), size_t(6));
+    CHECK(m.tex.size() == 2 && m.tex[0] == 3 && m.tex[1] == 4);
+    CHECK(m.flags.size() == 2 && m.flags[0] == 0 && m.flags[1] == kTwoSided);
+    const auto up = [](const FarMesh& mesh) {
+        const float* p0 = mesh.v[mesh.i[0]].pos;
+        const float* p1 = mesh.v[mesh.i[1]].pos;
+        const float* p2 = mesh.v[mesh.i[2]].pos;
+        const float a[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
+        const float b[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
+        return a[2] * b[0] - a[0] * b[2];  // the y of a x b
+    };
+    const float ny = up(m);
+    rsw::Model mirrored;
+    mirrored.scale[0] = -1.0f;
+    const FarMesh mm = modelsOf({mirrored}, {&file}, tex);
+    CHECK((ny < 0) == (up(mm) < 0));  // the same way after the mirror
+    CHECK(std::fabs(m.v[m.i[1]].uv[0] - 1.0f) < 1e-6f);
+    CHECK(modelsOf({at}, {nullptr}, tex).i.empty());
+}
+
+// 3.0.24-beta.59 (the offline strip of prt_fild08: a black wedge in Prontera): a model's face in a picture as dark as
+// the ground's void (black.bmp - a door's or an arch's dark inside) left out, as the mock-up left it
+TEST(real_horizon_mesh_models_void) {
+    rsm::Model file;
+    file.textures = {"black.bmp", "wall.bmp"};
+    rsm::Face face;
+    const float r[3][3] = {{0, -10, 0}, {10, -10, 0}, {0, -10, 10}};
+    for (int k = 0; k < 3; ++k)
+        for (int a = 0; a < 3; ++a) face.pos[k][a] = r[k][a];
+    face.texture = 0;
+    rsm::Face wall = face;
+    wall.texture = 1;
+    file.faces = {face, wall};
+    const auto tex = [](const std::string& name, int& index, float rgb[3]) {
+        const float v = name == "black.bmp" ? 0.0004f : 0.4f;
+        rgb[0] = rgb[1] = rgb[2] = v;
+        index = name == "black.bmp" ? 0 : 1;
+        return true;
+    };
+    const FarMesh m = modelsOf({rsw::Model{}}, {&file}, tex);
+    CHECK(m.tex.size() == 1 && m.tex[0] == 1);
+}
+
+// 3.0.24-beta.59 (the offline strip of gef_fild07: black bands at Geffen's walls): a cell's wall in a picture as dark
+// as the void (the map's black border) left out, as its tops are
+TEST(real_horizon_mesh_ground_void_walls) {
+    gnd::Ground g = flat(1, 2, 0.0f);
+    for (float& h : g.cells[0].h) h = -40.0f;
+    g.textures.push_back("black.bmp");
+    gnd::Surface dark;
+    dark.texture = 1;
+    dark.lightmap = 0;
+    g.surfaces.push_back(dark);
+    g.cells[0].front = 1;
+    const auto tex = [](const std::string& name, int& index, float rgb[3]) {
+        if (name != "black.bmp") return green(name, index, rgb);
+        index = 7;
+        rgb[0] = rgb[1] = rgb[2] = 0.0004f;
+        return true;
+    };
+    CHECK_EQ(groundOf(g, tex).i.size(), size_t(12));  // the two tops alone
 }
