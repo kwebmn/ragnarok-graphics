@@ -4,6 +4,7 @@
 
 #include "core/horizon.hpp"
 #include "core/real_horizon_twin.hpp"
+#include "real_horizon_pool.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -14,8 +15,8 @@ TEST(real_horizon_twin_strip) {
     Strip a, b;
     begin(a, 128, 16);
     begin(b, 128, 16);
-    proceduralStrip(a, c, 1500.0f, 32, 1);
-    proceduralStrip(b, c, 1500.0f, 32, 4);
+    proceduralStrip(a, c, 1500.0f, 32);
+    proceduralStrip(b, c, 1500.0f, 32, hostPool(4));
     CHECK(a.land == b.land);
     CHECK(a.light == b.light);
     int low = 0, top = 0;

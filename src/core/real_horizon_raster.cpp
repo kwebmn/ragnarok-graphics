@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <thread>
 
 #include "core/horizon.hpp"
 
@@ -64,6 +63,15 @@ void drawBand(Strip& s, const FarMesh& m, const std::vector<Projected>& p, float
 
 }  // namespace
 
+void runAll(const ParallelFor& run, size_t count, const std::function<void(size_t)>& body) {
+    if (count == 0) return;
+    if (run) {
+        run(count, body);
+        return;
+    }
+    for (size_t i = 0; i < count; ++i) body(i);
+}
+
 void begin(Strip& s, int w, int h) {
     s.w = std::max(1, w), s.h = std::max(1, h);
     s.land.assign(size_t(s.w) * size_t(s.h) * 4, 0);
@@ -71,7 +79,7 @@ void begin(Strip& s, int w, int h) {
     s.depth.assign(size_t(s.w) * size_t(s.h), std::numeric_limits<float>::infinity());
 }
 
-void draw(Strip& s, const FarMesh& m, float eyeY, float haze, int threads) {
+void draw(Strip& s, const FarMesh& m, float eyeY, float haze, const ParallelFor& run) {
     if (s.w <= 0 || s.h <= 0 || m.i.empty()) return;
     std::vector<Projected> p(m.v.size());
     for (size_t k = 0; k < m.v.size(); ++k) {
@@ -83,15 +91,10 @@ void draw(Strip& s, const FarMesh& m, float eyeY, float haze, int threads) {
         p[k].y = horizon::rowOfRise(len > 0 ? up / len : 0.0f) * float(s.h);
         p[k].dist = flat;
     }
-    const int bands = std::clamp(threads, 1, std::min(64, s.h));
-    if (bands == 1) {
-        drawBand(s, m, p, haze, 0, s.h);
-        return;
-    }
-    std::vector<std::thread> pool;
-    for (int b = 0; b < bands; ++b)
-        pool.emplace_back([&, b] { drawBand(s, m, p, haze, s.h * b / bands, s.h * (b + 1) / bands); });
-    for (std::thread& t : pool) t.join();
+    const int bands = std::min(kBands, s.h);
+    runAll(run, size_t(bands), [&](size_t b) {
+        drawBand(s, m, p, haze, s.h * int(b) / bands, s.h * (int(b) + 1) / bands);
+    });
 }
 
 void mirror(Strip& s, int axisX, int axisZ) {

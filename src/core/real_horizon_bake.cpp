@@ -4,11 +4,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <condition_variable>
 #include <map>
 #include <memory>
-#include <mutex>
-#include <thread>
 #include <unordered_map>
 
 #include "core/gnd.hpp"
@@ -32,78 +29,75 @@ struct Average {
     std::array<float, 3> rgb{};
 };
 
-// What the builders share: the reads one at a time, the textures' averages and the models read once a name
-struct Shared {
-    explicit Shared(const ReadFile& r) : read(r) {}
+// What the bake keeps while it runs: the files read on its own thread (one at a time), the textures' averages and the
+// models read once a name - filled between the groups, only looked in by the group's builders
+struct Kept {
     const ReadFile& read;
-    std::mutex readLock, avgLock, modelLock;
+    explicit Kept(const ReadFile& r) : read(r) {}
     std::unordered_map<std::string, Average> averages;
-    std::unordered_map<std::string, std::shared_ptr<const rsm::Model>> models;  // null: not read
+    std::unordered_map<std::string, std::unique_ptr<rsm::Model>> models;  // null: not read
     double readMs = 0;
+
+    bool file(const std::string& entry, std::vector<uint8_t>& out) {
+        const Clock::time_point t0 = Clock::now();
+        const bool ok = read && read(entry, out);
+        readMs += msSince(t0);
+        return ok;
+    }
+    bool average(const std::string& name, float rgb[3]) const {
+        const auto it = averages.find(name);
+        if (it == averages.end() || !it->second.ok) return false;
+        std::copy(it->second.rgb.begin(), it->second.rgb.end(), rgb);
+        return true;
+    }
+    const rsm::Model* model(const std::string& file) const {
+        const auto it = models.find(file);
+        return it == models.end() ? nullptr : it->second.get();
+    }
 };
 
-bool readFile(Shared& sh, const std::string& entry, std::vector<uint8_t>& out) {
-    std::lock_guard<std::mutex> l(sh.readLock);
-    const Clock::time_point t0 = Clock::now();
-    const bool ok = sh.read && sh.read(entry, out);
-    sh.readMs += msSince(t0);
-    return ok;
-}
-
 // A texture's mean colour, linear (its shown colour squared), the magenta see-through and clear texels left out
-bool averageOf(Shared& sh, const std::string& name, float rgb[3]) {
-    {
-        std::lock_guard<std::mutex> l(sh.avgLock);
-        const auto it = sh.averages.find(name);
-        if (it != sh.averages.end()) {
-            if (it->second.ok) std::copy(it->second.rgb.begin(), it->second.rgb.end(), rgb);
-            return it->second.ok;
-        }
-    }
+Average averageOf(const std::vector<uint8_t>& bytes) {
     Average a;
-    std::vector<uint8_t> bytes;
     std::vector<uint32_t> argb;
     int w = 0, h = 0;
     bool alpha = false;
-    if (readFile(sh, "data\\texture\\" + name, bytes) &&
-        (pack::decodeBmp(bytes.data(), bytes.size(), argb, w, h) ||
-         pack::decodeTga(bytes.data(), bytes.size(), argb, w, h, alpha))) {
-        double sum[3] = {0, 0, 0};
-        size_t n = 0;
-        for (uint32_t p : argb) {
-            if ((p & 0xFFFFFFu) == 0xFF00FFu || (alpha && (p >> 24) < 128)) continue;
-            for (int k = 0; k < 3; ++k) {
-                const double c = double((p >> (16 - 8 * k)) & 255u) / 255.0;
-                sum[k] += c * c;
-            }
-            ++n;
+    if (!pack::decodeBmp(bytes.data(), bytes.size(), argb, w, h) &&
+        !pack::decodeTga(bytes.data(), bytes.size(), argb, w, h, alpha))
+        return a;
+    double sum[3] = {0, 0, 0};
+    size_t n = 0;
+    for (uint32_t p : argb) {
+        if ((p & 0xFFFFFFu) == 0xFF00FFu || (alpha && (p >> 24) < 128)) continue;
+        for (int k = 0; k < 3; ++k) {
+            const double c = double((p >> (16 - 8 * k)) & 255u) / 255.0;
+            sum[k] += c * c;
         }
-        if (n > 0) {
-            a.ok = true;
-            for (int k = 0; k < 3; ++k) a.rgb[size_t(k)] = float(sum[k] / double(n));
-        }
+        ++n;
     }
-    if (a.ok) std::copy(a.rgb.begin(), a.rgb.end(), rgb);  // else the caller's own stays
-    std::lock_guard<std::mutex> l(sh.avgLock);
-    sh.averages.emplace(name, a);
-    return a.ok;
+    if (n == 0) return a;
+    a.ok = true;
+    for (int k = 0; k < 3; ++k) a.rgb[size_t(k)] = float(sum[k] / double(n));
+    return a;
 }
 
-std::shared_ptr<const rsm::Model> modelOf(Shared& sh, const std::string& file) {
-    {
-        std::lock_guard<std::mutex> l(sh.modelLock);
-        const auto it = sh.models.find(file);
-        if (it != sh.models.end()) return it->second;
-    }
-    std::shared_ptr<rsm::Model> m;
-    std::vector<uint8_t> bytes;
-    std::string error;
-    if (readFile(sh, "data\\model\\" + file, bytes)) {
-        m = std::make_shared<rsm::Model>();
-        if (!rsm::parse(bytes.data(), bytes.size(), *m, error)) m.reset();
-    }
-    std::lock_guard<std::mutex> l(sh.modelLock);
-    return sh.models.emplace(file, m).first->second;
+// The names not kept yet read here, one at a time; decoded (`decode`) through `run`; then kept
+template <typename T, typename Decode>
+void fill(Kept& kept, std::unordered_map<std::string, T>& into, const std::vector<std::string>& names,
+          const std::string& folder, const ParallelFor& run, Decode decode) {
+    std::vector<std::string> wanted;
+    for (const std::string& n : names)
+        if (!n.empty() && !into.count(n) && std::find(wanted.begin(), wanted.end(), n) == wanted.end())
+            wanted.push_back(n);
+    std::vector<std::vector<uint8_t>> bytes(wanted.size());
+    std::vector<char> got(wanted.size(), 0);
+    for (size_t i = 0; i < wanted.size(); ++i) got[i] = kept.file(folder + wanted[i], bytes[i]) ? 1 : 0;
+    std::vector<T> made(wanted.size());
+    runAll(run, wanted.size(), [&](size_t i) {
+        if (got[i]) made[i] = decode(bytes[i]);
+        bytes[i] = {};
+    });
+    for (size_t i = 0; i < wanted.size(); ++i) into.emplace(wanted[i], std::move(made[i]));
 }
 
 // This map: its ground's median (the neighbours levelled to it), the eye over it, the land under the gaps
@@ -114,20 +108,18 @@ struct Ours {
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
 
-bool oursOf(Shared& sh, const std::string& map, Ours& o) {
+bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     std::vector<uint8_t> bytes;
     std::string error;
     gnd::Ground g;
-    if (!readFile(sh, "data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
+    if (!kept.file("data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
         return false;
     rsw::World w;
-    if (readFile(sh, "data\\" + map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error))
+    if (kept.file("data\\" + map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error))
         o.water = w.waterLevel, o.waterKnown = w.waterKnown;
-    const AverageOf avg = [&sh](const std::string& name, float rgb[3]) { return averageOf(sh, name, rgb); };
-    o.ground = groundOf(g, avg);
+    o.ground = groundOf(g, nullptr);  // all its cells: the median, the low tenth
     if (o.ground.v.empty()) return false;
-    const float base = medianHeight(o.ground);
-    o.eyeY = base - kEyeOver;
+    o.eyeY = medianHeight(o.ground) - kEyeOver;
     // the land under: at its water when some of it lies under it, else its low tenth (the mock-up's)
     std::vector<float> ys;
     ys.reserve(o.ground.v.size());
@@ -146,47 +138,48 @@ bool oursOf(Shared& sh, const std::string& map, Ours& o) {
     size_t best = 0;
     for (const auto& [t, n] : uses)
         if (n > best && t >= 0 && size_t(t) < g.textures.size()) best = n, most = t;
-    if (most >= 0) averageOf(sh, g.textures[size_t(most)], o.albedo);
+    if (most >= 0) {
+        fill(kept, kept.averages, {g.textures[size_t(most)]}, "data\\texture\\", nullptr, averageOf);
+        kept.average(g.textures[size_t(most)], o.albedo);
+    }
     return true;
 }
 
-// A neighbour's far triangles, placed and levelled; empty: its ground not read
-FarMesh neighbourOf(Shared& sh, const Neighbour& n, const Ours& ours, float k) {
-    FarMesh out;
-    std::vector<uint8_t> bytes;
-    std::string error;
+// A neighbour's files once read and parsed
+struct Loaded {
+    std::vector<uint8_t> gndBytes, rswBytes;
     gnd::Ground g;
-    if (!readFile(sh, "data\\" + n.map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
-        return out;
     rsw::World w;
-    const bool hasWorld =
-        readFile(sh, "data\\" + n.map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error);
-    bytes = {};
-    const AverageOf avg = [&sh](const std::string& name, float rgb[3]) { return averageOf(sh, name, rgb); };
-    FarMesh ground = groundOf(g, avg), models, water;
+    bool ground = false, world = false;
+};
+
+// Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground
+FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const Ours& ours, float k) {
+    FarMesh out;
+    if (!l.ground) return out;
+    const AverageOf avg = [&kept](const std::string& name, float rgb[3]) { return kept.average(name, rgb); };
+    FarMesh ground = groundOf(l.g, avg), models, water;
     if (ground.v.empty()) return out;
     const bool town = landmark(n.map);
-    if (hasWorld) {
+    if (l.world) {
         std::vector<rsw::Model> keep;
         std::vector<const rsm::Model*> files;
-        std::vector<std::shared_ptr<const rsm::Model>> hold;
         size_t small = 0;
-        for (const rsw::Model& mo : w.models) {
-            std::shared_ptr<const rsm::Model> m = modelOf(sh, mo.file);
+        for (const rsw::Model& mo : l.w.models) {
+            const rsm::Model* m = kept.model(mo.file);
             if (!m) continue;
             const float height = (m->hi[1] - m->lo[1]) * std::fabs(mo.scale[1]);
             const float width = std::max(m->hi[0] - m->lo[0], m->hi[2] - m->lo[2]) * std::fabs(mo.scale[0]);
             if (!keepModel(height, width, town, small)) continue;
             keep.push_back(mo);
-            files.push_back(m.get());
-            hold.push_back(std::move(m));
+            files.push_back(m);
         }
         std::vector<std::string> textures;
-        models = fromMesh(own_models::place(keep, files, g.width, g.height, g.zoom, textures), textures, avg);
-        if (w.waterKnown) water = waterOf(g, w.waterLevel);
+        models = fromMesh(own_models::place(keep, files, l.g.width, l.g.height, l.g.zoom, textures), textures, avg);
+        if (l.w.waterKnown) water = waterOf(l.g, l.w.waterLevel);
     }
-    const bool sea = hasWorld && w.waterKnown && ours.waterKnown && seaMap(ground, w.waterLevel);
-    const float lift = liftOf(ground, ours.ground, sea, ours.water, w.waterLevel);
+    const bool sea = l.world && l.w.waterKnown && ours.waterKnown && seaMap(ground, l.w.waterLevel);
+    const float lift = liftOf(ground, ours.ground, sea, ours.water, l.w.waterLevel);
     for (FarMesh* m : {&ground, &models, &water}) place(*m, n.dx * kUnitsPerCell, n.dz * kUnitsPerCell, lift);
     if (town) {  // the landmarks raised by distance, over their own ground's median
         const float med = medianHeight(ground);
@@ -202,91 +195,79 @@ FarMesh neighbourOf(Shared& sh, const Neighbour& n, const Ours& ours, float k) {
 }  // namespace
 
 bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read, const std::function<bool()>& stop,
-          Strip& out, BakeStats& stats) {
+          const ParallelFor& run, Strip& out, BakeStats& stats) {
     const Clock::time_point t0 = Clock::now();
     stats = BakeStats{};
     const std::vector<Neighbour> ns = neighbours(sheet, ask.map);
     stats.neighbours = int(ns.size());
     if (ns.empty()) return false;
-    Shared sh(read);
+    Kept kept(read);
     Ours ours;
-    if (!oursOf(sh, ask.map, ours)) {
-        stats.readMs = sh.readMs, stats.wallMs = msSince(t0);
+    if (!oursOf(kept, ask.map, ours)) {
+        stats.readMs = kept.readMs, stats.wallMs = msSince(t0);
         return false;
     }
     begin(out, ask.w, ask.h);
-    const int threads = std::clamp(ask.threads, 1, 16);
-    double drawMs = 0;
     {
         const Clock::time_point d0 = Clock::now();
-        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar), ours.eyeY, ask.haze, threads);
-        drawMs += msSince(d0);
+        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar), ours.eyeY, ask.haze, run);
+        stats.drawMs += msSince(d0);
     }
-    // the builders run ahead of the drawing by `threads` neighbours at most (each map's triangles held till drawn)
-    const size_t count = ns.size(), ahead = size_t(threads);
-    std::vector<FarMesh> built(count);
-    std::vector<char> ready(count, 0);
-    std::mutex lock;
-    std::condition_variable changed;
-    size_t next = 0, drawn = 0;
-    bool stopping = false;
-    double buildMs = 0;
-    const auto work = [&] {
-        for (;;) {
-            size_t i = 0;
-            {
-                std::unique_lock<std::mutex> l(lock);
-                changed.wait(l, [&] { return stopping || next >= count || next < drawn + ahead; });
-                if (stopping || next >= count) return;
-                i = next++;
-            }
-            FarMesh m;
-            const Clock::time_point b0 = Clock::now();
-            if (!(stop && stop())) m = neighbourOf(sh, ns[i], ours, ask.k);
-            const double took = msSince(b0);
-            {
-                std::lock_guard<std::mutex> l(lock);
-                built[i] = std::move(m);
-                ready[i] = 1;
-                buildMs += took;
-            }
-            changed.notify_all();
-        }
-    };
-    std::vector<std::thread> pool;
-    for (int t = 0; t < std::min<int>(threads, int(count)); ++t) pool.emplace_back(work);
-    for (size_t i = 0; i < count; ++i) {
-        {
-            std::unique_lock<std::mutex> l(lock);
-            changed.wait(l, [&] { return ready[i] != 0; });
-        }
+    for (size_t g0 = 0; g0 < ns.size() && !stats.stopped; g0 += kGroup) {
         if (stop && stop()) {
             stats.stopped = true;
             break;
         }
-        if (!built[i].i.empty()) {
+        const size_t count = std::min(kGroup, ns.size() - g0);
+        const Clock::time_point b0 = Clock::now();
+        const double readBefore = kept.readMs;
+        std::vector<Loaded> loaded(count);
+        for (size_t i = 0; i < count; ++i) {
+            const std::string& map = ns[g0 + i].map;
+            loaded[i].ground = kept.file("data\\" + map + ".gnd", loaded[i].gndBytes);
+            loaded[i].world = kept.file("data\\" + map + ".rsw", loaded[i].rswBytes);
+        }
+        runAll(run, count, [&](size_t i) {
+            Loaded& l = loaded[i];
+            std::string error;
+            l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
+            l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
+            l.gndBytes = {}, l.rswBytes = {};
+        });
+        std::vector<std::string> modelFiles, textures;
+        for (const Loaded& l : loaded) {
+            if (l.ground) textures.insert(textures.end(), l.g.textures.begin(), l.g.textures.end());
+            if (l.world)
+                for (const rsw::Model& mo : l.w.models) modelFiles.push_back(mo.file);
+        }
+        fill(kept, kept.models, modelFiles, "data\\model\\", run, [](const std::vector<uint8_t>& b) {
+            auto m = std::make_unique<rsm::Model>();
+            std::string error;
+            if (!rsm::parse(b.data(), b.size(), *m, error)) m.reset();
+            return m;
+        });
+        for (const std::string& f : modelFiles)
+            if (const rsm::Model* m = kept.model(f))
+                textures.insert(textures.end(), m->textures.begin(), m->textures.end());
+        fill(kept, kept.averages, textures, "data\\texture\\", run, averageOf);
+        std::vector<FarMesh> built(count);
+        runAll(run, count, [&](size_t i) { built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k); });
+        loaded.clear();
+        stats.buildMs += std::max(0.0, msSince(b0) - (kept.readMs - readBefore));
+        for (size_t i = 0; i < count; ++i) {
+            if (stop && stop()) {
+                stats.stopped = true;
+                break;
+            }
+            if (built[i].i.empty()) continue;
             const Clock::time_point d0 = Clock::now();
-            draw(out, built[i], ours.eyeY, ask.haze, threads);
-            drawMs += msSince(d0);
+            draw(out, built[i], ours.eyeY, ask.haze, run);
+            stats.drawMs += msSince(d0);
+            built[i] = FarMesh{};  // freed
             ++stats.read;
         }
-        {
-            std::lock_guard<std::mutex> l(lock);
-            built[i] = FarMesh{};  // freed
-            ++drawn;
-        }
-        changed.notify_all();
     }
-    {
-        std::lock_guard<std::mutex> l(lock);
-        stopping = true;
-    }
-    changed.notify_all();
-    for (std::thread& t : pool) t.join();
-    std::lock_guard<std::mutex> l(sh.readLock);
-    stats.readMs = sh.readMs;
-    stats.buildMs = std::max(0.0, buildMs - sh.readMs);
-    stats.drawMs = drawMs;
+    stats.readMs = kept.readMs;
     stats.wallMs = msSince(t0);
     return !stats.stopped && stats.read > 0;
 }

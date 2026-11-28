@@ -8,6 +8,7 @@
 
 #include "core/horizon.hpp"
 #include "core/real_horizon_bake.hpp"
+#include "real_horizon_pool.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -88,12 +89,11 @@ World world() {
     return w;
 }
 
-BakeAsk askOf(int threads) {
+BakeAsk askOf() {
     BakeAsk a;
     a.map = "here";
     a.w = 1024, a.h = 384;
     a.haze = 2.6e-5f;
-    a.threads = threads;
     return a;
 }
 
@@ -108,7 +108,7 @@ TEST(real_horizon_bake_neighbours) {
     const World w = world();
     Strip s;
     BakeStats st;
-    CHECK(bake(w.sheet, askOf(1), w.reader(), nullptr, s, st));
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
     CHECK_EQ(st.neighbours, 3);
     CHECK_EQ(st.read, 2);  // the west one has no files
     const uint8_t* east = at(s, 0.0f, -0.015f);
@@ -125,12 +125,12 @@ TEST(real_horizon_bake_off_sheet_and_stop) {
     const World w = world();
     Strip s;
     BakeStats st;
-    BakeAsk a = askOf(1);
+    BakeAsk a = askOf();
     a.map = "nowhere";
-    CHECK(!bake(w.sheet, a, w.reader(), nullptr, s, st));
+    CHECK(!bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
     CHECK_EQ(st.neighbours, 0);
     BakeStats st2;
-    CHECK(!bake(w.sheet, askOf(2), w.reader(), [] { return true; }, s, st2));
+    CHECK(!bake(w.sheet, askOf(), w.reader(), [] { return true; }, hostPool(2), s, st2));
     CHECK(st2.stopped);
 }
 
@@ -138,8 +138,8 @@ TEST(real_horizon_bake_threads) {
     const World w = world();
     Strip a, b;
     BakeStats sa, sb;
-    CHECK(bake(w.sheet, askOf(1), w.reader(), nullptr, a, sa));
-    CHECK(bake(w.sheet, askOf(4), w.reader(), nullptr, b, sb));
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, a, sa));
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, hostPool(4), b, sb));
     CHECK(a.land == b.land);
     CHECK(a.light == b.light);
 }

@@ -8,6 +8,7 @@
 #include "core/real_horizon.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/real_horizon_raster.hpp"
+#include "real_horizon_pool.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -44,7 +45,7 @@ const uint8_t* at(const std::vector<uint8_t>& layer, int x, int y) { return &lay
 TEST(real_horizon_raster_rows) {
     Strip s;
     begin(s, kW, kH);
-    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.5f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f, 1);  // its top at rise ~0.0995
+    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.5f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f);  // its top at rise ~0.0995
     CHECK(at(s.land, 1, rowOf(0.05f))[3] == 255);
     CHECK(at(s.land, 1, rowOf(0.2f))[3] == 0);
     CHECK(at(s.land, 1, rowOf(0.12f))[3] == 0);
@@ -54,7 +55,7 @@ TEST(real_horizon_raster_rows) {
 TEST(real_horizon_raster_seam) {
     Strip s;
     begin(s, kW, kH);
-    draw(s, wall(1000.0f, 0.0f, 0.12f, 200.0f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f, 1);  // u 0.98 .. 0.02
+    draw(s, wall(1000.0f, 0.0f, 0.12f, 200.0f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f);  // u 0.98 .. 0.02
     const int row = rowOf(0.05f);
     CHECK(at(s.land, 0, row)[3] == 255);
     CHECK(at(s.land, kW - 1, row)[3] == 255);
@@ -65,8 +66,8 @@ TEST(real_horizon_raster_seam) {
 TEST(real_horizon_raster_depth) {
     Strip s;
     begin(s, kW, kH);
-    draw(s, wall(2000.0f, 1.0f, 0.1f, 300.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f, 1);  // far: red
-    draw(s, wall(1000.0f, 1.0f, 0.1f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f, 1);  // near: blue
+    draw(s, wall(2000.0f, 1.0f, 0.1f, 300.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f);  // far: red
+    draw(s, wall(1000.0f, 1.0f, 0.1f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f);  // near: blue
     const int x = int(horizon::uOf(std::cos(1.0f), std::sin(1.0f)) * kW);
     const uint8_t* low = at(s.land, x, rowOf(0.02f));
     CHECK(low[2] > 200 && low[0] < 20);  // the near blue in front
@@ -82,8 +83,8 @@ TEST(real_horizon_raster_threads) {
     Strip a, b;
     begin(a, kW, kH);
     begin(b, kW, kH);
-    draw(a, m, 0.0f, 2.6e-5f, 1);
-    draw(b, m, 0.0f, 2.6e-5f, 4);
+    draw(a, m, 0.0f, 2.6e-5f);
+    draw(b, m, 0.0f, 2.6e-5f, hostPool(4));
     CHECK(a.land == b.land);
     CHECK(a.light == b.light);
 }
@@ -91,7 +92,7 @@ TEST(real_horizon_raster_threads) {
 TEST(real_horizon_raster_premultiplied) {
     Strip s;
     begin(s, kW, kH);
-    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f, 1);
+    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f);
     const int row = rowOf(0.05f);
     CHECK(at(s.land, 1, row)[3] == 255);
     const uint8_t* empty = at(s.land, kW / 2, row);
@@ -114,7 +115,7 @@ TEST(real_horizon_land_ring) {
     }
     Strip s;  // drawn: the land under the horizon's rows, below the eye
     begin(s, kW, kH);
-    draw(s, ring, 0.0f, 2.6e-5f, 2);
+    draw(s, ring, 0.0f, 2.6e-5f, hostPool(2));
     CHECK(at(s.land, kW / 3, rowOf(-0.01f))[3] == 255);
     CHECK(at(s.land, kW / 3, rowOf(0.05f))[3] == 0);
 }
@@ -124,8 +125,8 @@ TEST(real_horizon_land_ring) {
 TEST(real_horizon_raster_mirror) {
     Strip s;
     begin(s, kW, kH);
-    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f, 1);  // east, facing the eye (-x)
-    draw(s, wall(1000.0f, 1.5707963f, 0.05f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f, 1);  // north, facing -z
+    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f);  // east, facing the eye (-x)
+    draw(s, wall(1000.0f, 1.5707963f, 0.05f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f);  // north, facing -z
     const int row = rowOf(0.05f);
     Strip x = s;
     mirror(x, -1, 1);
