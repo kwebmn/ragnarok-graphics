@@ -1,0 +1,22 @@
+#pragma once
+// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 4): the real horizon's strip kept on disk
+// (uaro-graphics\cache\horizon\<map>.hz) - a later visit reads it at once. Its key: the bake's version, the landmarks'
+// raise K, the world sheet's hash, each neighbour's name and size, the strip's size; another key - baked anew.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/real_horizon_raster.hpp"
+
+namespace uagfx::realhz {
+
+constexpr int kBakeVersion = 1;
+
+std::string cacheKey(int version, float k, uint64_t sheetHash, const std::vector<std::string>& neighbourStamps, int w,
+                     int h);
+// A header (magic, the key) and both layers deflated
+std::string encode(const std::string& key, const Strip& s);
+// False: not a strip, cut short, or made under another key
+bool decode(const std::string& bytes, const std::string& key, Strip& out);
+
+}  // namespace uagfx::realhz
