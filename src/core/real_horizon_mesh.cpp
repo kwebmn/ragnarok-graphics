@@ -9,6 +9,7 @@ namespace uagfx::realhz {
 namespace {
 
 constexpr float kWater[3] = {0.10f, 0.22f, 0.30f};  // linear: the far water's own colour (the sky lights it)
+constexpr float kVoid = 0.0012f;  // linear (0.035 shown, the mock-up's): a texture this dark is the edges' void
 
 void quad(FarMesh& m, const float p[4][3], const float albedo[3], float shadow) {
     // the quad's normal: its two triangles' (from (x + 1, y) to (x, y + 1), as core/terrain cuts a cell), averaged
@@ -63,6 +64,7 @@ FarMesh groundOf(const gnd::Ground& g, const AverageOf& avg) {
             float albedo[3] = {0.5f, 0.5f, 0.5f};
             if (s.texture >= 0 && size_t(s.texture) < g.textures.size())
                 std::copy(&colours[size_t(s.texture) * 3], &colours[size_t(s.texture) * 3] + 3, albedo);
+            if (albedo[0] + albedo[1] + albedo[2] < 3.0f * kVoid) continue;  // the edges' black «outside»
             const float tint[3] = {float((s.color >> 16) & 255) / 255.0f, float((s.color >> 8) & 255) / 255.0f,
                                    float(s.color & 255) / 255.0f};
             for (int k = 0; k < 3; ++k) albedo[k] *= tint[k] * tint[k];  // its colour, linear
