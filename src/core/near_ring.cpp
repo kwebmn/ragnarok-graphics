@@ -88,6 +88,29 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
     std::unordered_map<std::string, int> textureAt, lightmapAt;
     for (size_t t = 0; t < ours.textures.size(); ++t) textureAt.emplace(ours.textures[t], int(t));
     for (size_t l = 0; l < ours.lightmaps.size(); ++l) lightmapAt.emplace(keyOf(ours.lightmaps[l]), int(l));
+    {  // ours' mean cell where terrain::meanLightCell of ours points (the outskirts' light), as lightmapAtlas makes it
+        double sum[4] = {0, 0, 0, 0};
+        size_t count = 0;
+        for (const gnd::Cell& c : ours.cells) {
+            if (c.top < 0 || size_t(c.top) >= ours.surfaces.size()) continue;
+            const size_t lm = ours.surfaces[size_t(c.top)].lightmap;
+            if (lm >= ours.lightmaps.size()) continue;
+            for (int k = 0; k < 64; ++k) {
+                sum[0] += ours.lightmaps[lm].brightness[k];
+                for (int ch = 0; ch < 3; ++ch) sum[1 + ch] += ours.lightmaps[lm].rgb[k * 3 + ch];
+            }
+            count += 64;
+        }
+        const auto mean = [&](int k) {
+            return uint8_t(count ? std::lround(sum[k] / double(count)) : (k ? 0 : 255));
+        };
+        gnd::Lightmap cell;
+        for (int k = 0; k < 64; ++k) {
+            cell.brightness[k] = mean(0);
+            for (int ch = 0; ch < 3; ++ch) cell.rgb[k * 3 + ch] = mean(1 + ch);
+        }
+        out.lightmaps.push_back(cell);  // not shared: its place is ours.lightmaps.size()
+    }
     for (int j = 0; j < h; ++j)
         for (int i = 0; i < w; ++i) {
             const size_t at = size_t(j + m.oy) * size_t(out.width) + size_t(i + m.ox);
