@@ -64,6 +64,8 @@ TEST(near_ring_merge_places_and_indices) {
     CHECK(std::fabs(n.h[0] + 6.0f) < 1e-4f);
     CHECK(at(m, 25, 25).top < 0);  // the corner no map covers
     CHECK(!m.near[size_t(5) * 40 + 5] && m.near[size_t(5) * 40 + 25] && m.near[size_t(25) * 40 + 5]);
+    CHECK(m.rects.size() == 2 && m.rects[0].x0 == 20 && m.rects[0].x1 == 40 && m.rects[1].y0 == 20);
+    CHECK(m.covers(30, 10) && m.covers(10, 30) && !m.covers(30, 30) && !m.covers(10, 10));
 }
 
 TEST(near_ring_merge_ours_and_first_win) {
@@ -173,4 +175,17 @@ TEST(near_ring_append_mesh) {
     CHECK(a.chunks[1].firstVertex == 4 && a.chunks[1].firstBatch == 1);
     CHECK(std::fabs(a.vertices[4].pos[0] - 101.0f) < 1e-4f && std::fabs(a.vertices[4].pos[1] + 2.0f) < 1e-4f);
     CHECK(std::fabs(a.chunks[1].lo[0] - 101.0f) < 1e-4f && std::fabs(a.vertices[4].pos[2] - 30.0f) < 1e-4f);
+}
+
+// an open sea's cells with no ground given a floor under its water (terrain::water lays its quads over cells with a
+// top): the sea round an island drawn, not a hole
+TEST(near_ring_sea_floor) {
+    gnd::Ground g = flat(4, 1, 0.0f, "sand.bmp", 200);
+    g.cells[1].top = g.cells[2].top = -1;
+    const gnd::Ground s = nearring::seaFloor(g, 30.0f);
+    CHECK(s.cells[1].top == 0 && s.cells[2].top == 0);
+    CHECK(std::fabs(s.cells[1].h[0] - 50.0f) < 1e-4f);  // 20 under the water at 30 (up is -y)
+    CHECK(std::fabs(s.cells[0].h[0]) < 1e-4f);          // a cell with ground as it was
+    const terrain::Mesh water = terrain::water(s, 30.0f, 0.0f);
+    CHECK(water.vertices.size() >= 8);  // the two cells at least
 }
