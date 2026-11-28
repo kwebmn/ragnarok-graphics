@@ -118,3 +118,31 @@ TEST(real_horizon_land_ring) {
     CHECK(at(s.land, kW / 3, rowOf(-0.01f))[3] == 255);
     CHECK(at(s.land, kW / 3, rowOf(0.05f))[3] == 0);
 }
+
+// 3.0.24-beta.58 (task 5): the strip turned into the game's world when its axes point against the files' (map::Axes)
+// - x the other way: east comes west, a normal's x the other way; z: north comes south
+TEST(real_horizon_raster_mirror) {
+    Strip s;
+    begin(s, kW, kH);
+    draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f, 1);  // east, facing the eye (-x)
+    draw(s, wall(1000.0f, 1.5707963f, 0.05f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f, 1);  // north, facing -z
+    const int row = rowOf(0.05f);
+    Strip x = s;
+    mirror(x, -1, 1);
+    CHECK(at(x.land, kW / 2, row)[0] > 200);  // the red wall west
+    CHECK_EQ(int(at(x.land, 1, row)[3]), 0);
+    CHECK(at(x.light, kW / 2, row)[0] > 245);  // its normal +x now
+    CHECK(at(x.land, kW / 4, row)[2] > 200);  // north stays
+    Strip z = s;
+    mirror(z, 1, -1);
+    CHECK(at(z.land, 3 * kW / 4, row)[2] > 200);  // the blue wall south
+    CHECK(at(z.light, 3 * kW / 4, row)[1] > 245);  // its normal +z now
+    CHECK(at(z.land, 1, row)[0] > 200);  // east stays
+    Strip both = s;
+    mirror(both, -1, -1);
+    CHECK(at(both.land, kW / 2 + 1, row)[0] > 200);
+    CHECK(at(both.land, 3 * kW / 4, row)[2] > 200);
+    Strip same = s;
+    mirror(same, 1, 1);
+    CHECK(same.land == s.land && same.light == s.light);
+}

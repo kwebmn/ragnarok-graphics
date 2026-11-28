@@ -22,4 +22,8 @@ void begin(Strip& s, int w, int h);
 // haze 1 - exp(-distance x haze); the rows in `threads` bands (the same bytes whatever their number)
 void draw(Strip& s, const FarMesh& m, float eyeY, float haze, int threads);
 
+// The strip turned into the game's world when its axes point against the files' (map::Axes signs; 0 or 1 as they
+// are): x the other way - u to 0.5 - u, z - to 1 - u, both - to u + 0.5; the normals' parts with them. Even widths.
+void mirror(Strip& s, int axisX, int axisZ);
+
 }  // namespace uagfx::realhz
