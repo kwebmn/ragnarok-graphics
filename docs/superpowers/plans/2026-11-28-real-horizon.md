@@ -97,7 +97,8 @@ work/hz: fpr3, strip.py, game.py).
   horizon::uOf and rowOfRise (rise = (eyeY − y) / |d|); a triangle with |Δu| > 0.5 split at the seam; depth = the
   horizontal distance, nearer wins; land = albedo (linear, as skyPanorama reads it) and coverage; light = normal
   x, z, shadow, haze 1 − exp(−dist × haze); bands of rows by `threads`.
-- [ ] Tests: `real_horizon_raster_rows` (a far wall at rise 0.1 fills the row rowOfRise(0.1)), `real_horizon_raster_seam`
+- [ ] Tests: `real_horizon_raster_rows` (a far wall at rise 0.1 fills the row rowOfRise(0.1)),
+  `real_horizon_raster_seam`
   (a quad across u 0.98..0.02 fills both ends, not u 0.5), `real_horizon_raster_depth` (the nearer of two overlapping
   quads), `real_horizon_raster_threads` (1 and 4 threads give the same bytes), `real_horizon_raster_premultiplied`
   (a covered texel's alpha 255, an empty one 0 in both layers).
