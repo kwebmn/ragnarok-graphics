@@ -115,6 +115,10 @@ struct DepthPiece {
     float share[kMostPieceCorners][3];
 };
 int cutByDepths(const float zd[3], const float* cuts, int count, DepthPiece out[kMostDepthPieces]);
+// 3.0.24-beta.62 (the near ring): the cuts of a far model's or water's triangle drawn from view depth `start` on - at
+// `start`, and where the depth is squeezed (`squeeze`, ownFrom) when that lies past it - for cutByDepths; its pieces of
+// band 1 on are the ones drawn, none of them across either. The number of cuts (1 or 2)
+int pastCuts(float start, float squeeze, float out[2]);
 
 // Whether a box of the world (lo, hi) may show: not when all of it lies behind the near plane, past `most` or off one
 // side of the screen (width x height game pixels); nearest: its corners' least view depth (0 round the eye);

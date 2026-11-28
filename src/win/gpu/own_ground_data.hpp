@@ -32,6 +32,9 @@ struct OwnGround {
     // 3.0.24-beta.62 (the owner: «всем»): read with «Своя земля» off for the near ring alone - the game's ground stays
     // its own; ours drawn past the game's sight only (ground_vs cuts it there), the ring whole
     bool nearOnly = false;
+    // 3.0.24-beta.62: the first of the neighbours' chunks in `models` and in `water` (after the map's own) - drawn at
+    // any depth, the game has none of them; past the end: none
+    size_t nearModelsFrom = ~size_t(0), nearWaterFrom = ~size_t(0);
     // 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): indoors (no land past a house's edges) the
     // third mesh holds the walls raised over its pits instead (core/pit_walls) - the 3D view's alone too
     bool pitWalls = false;

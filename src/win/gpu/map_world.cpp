@@ -648,6 +648,7 @@ void MapWorld::loop() {
                     // 3.0.24-beta.61: the neighbours' models after ours - each file read once, kept by the far
                     // horizon's rule (all of a town's, a field's big ones and every 8th other), their textures small
                     size_t nearModels = 0;
+                    own->nearModelsFrom = own->models.chunks.size();  // 3.0.24-beta.62: theirs after ours
                     if (merged) {
                         std::map<std::string, int> textureAt;
                         for (size_t t = 0; t < modelTextureNames.size(); ++t)
@@ -700,7 +701,8 @@ void MapWorld::loop() {
                     // (3.0.24-beta.62: for the near ring alone the plain one - ours drawn past the sight only)
                     own->mesh = terrain::build(full, own->nearOnly ? 1 : sizeof(void*) == 8 ? 3 : 2, own->atlas, laid,
                                                &resting, &sun);
-                    own->distant = terrain::build(full, 1, own->atlas, nullptr, nullptr, &sun);
+                    // (3.0.24-beta.62: for the near ring alone that one is all - no second plain one)
+                    if (!own->nearOnly) own->distant = terrain::build(full, 1, own->atlas, nullptr, nullptr, &sun);
                     {  // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): the land past its edges - the 3D view's horizon
                         outskirts::Options ring;
                         ring.relief = outskirtsRelief;  // 3.0.22-beta.16: the panorama's land past it instead
@@ -775,8 +777,10 @@ void MapWorld::loop() {
                     }
                     // 3.0.20-beta.41: the grass's cells of the whole map (60 ms here, not on the renderer's thread);
                     // 3.0.20-beta.42: the land's own within the map's rectangle too (the open cells it fills)
-                    own->cells = ground_cells::ofMeshes({&own->mesh, &own->distant, &own->outskirts}, full.width,
-                                                        full.height, full.zoom, 1, 1, 1);
+                    // (3.0.24-beta.62: none for the near ring alone - the grass keeps the game's ground's)
+                    if (!own->nearOnly)
+                        own->cells = ground_cells::ofMeshes({&own->mesh, &own->distant, &own->outskirts}, full.width,
+                                                            full.height, full.zoom, 1, 1, 1);
                     {  // 3.0.20-beta.46 (R-HGTAKK): the cells whose own texture is not green - no grass's ground
                         std::vector<ground_cells::Picture> pictures(own->textures.size());
                         for (size_t i = 0; i < own->textures.size(); ++i) {

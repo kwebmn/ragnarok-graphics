@@ -138,7 +138,7 @@ bool Renderer::Impl::ownWallsWanted() const {
 bool Renderer::Impl::nearRingDrawn() const {
     const OwnGround* g = mapWorld.ownGround();
     return g && g->nearRing && ownState.serial == g->serial && ownState.groundUp && !ownState.wallsOnly &&
-           camera::wideView() && mapOutdoors;
+           camera::wideView() && mapOutdoors && (!ownState.nearOnly || groundCardReadyFor(*g));  // .62: card alone
 }
 
 float Renderer::Impl::ownMostDepth() const {
@@ -709,7 +709,11 @@ bool Renderer::Impl::drawOwnGround() {
     // 3.0.4-beta.15: the record of the last picture again when nothing it was made of changed
     // 3.0.20-beta.23 (the owner's «берем», item 1): the own ground from the card once all of it is up there - a piece
     // more put up each picture until then, the processor's way meanwhile
+    const bool gameModelsHere = !g->wallsOnly && !g->nearOnly;  // 3.0.24-beta.62: else drawGameModelsAlone's
     const bool onCard = ensureGroundCard(*g);
+    // 3.0.24-beta.62: the near ring alone only from the card (ground_vs cuts the map's own ground at the sight) - while
+    // it goes up, or on the processor's way, none of it: the game's world to the sight and the haze there, as before
+    if (g->nearOnly && !onCard) return true;
     OwnState::Made now;
     std::memcpy(now.view, viewToWorld, sizeof now.view);
     now.width = gameWidth, now.height = gameHeight, now.serial = o.serial, now.blends = blends;
@@ -837,7 +841,7 @@ bool Renderer::Impl::drawOwnGround() {
                 continue;
             // 3.0.24-beta.62: the near ring alone - ours the plain ground's, drawn by the card past the sight alone
             // (a chunk all this side of it the game's own)
-            if (g->nearOnly && !past && (!onCard || farthest < camera::sightNow())) continue;
+            if (g->nearOnly && !past && farthest < camera::sightNow()) continue;
             const int which = past                                                          ? 2
                               : (g->nearOnly || nearest > fineDepth) && k < g->distant.chunks.size() ? 1
                                                                                                      : 0;
@@ -988,8 +992,9 @@ bool Renderer::Impl::drawOwnGround() {
             CpuTimeWithin t(cpuPartTicks[kCpuFarModels], cpuPartTicks[kCpuOwnGround]);
             if (!g->wallsOnly) drawOwnModels(view, p, axes);  // 3.0.4-beta.14: the models past the far plane
         }
-        // 3.0.20-beta.4: the ones the driver left out (the processor's way, while the card's is missing)
-        if (!cardModelsReady()) {  // 3.0.20-beta.16: their own part of the drawing's time
+        // 3.0.20-beta.4: the ones the driver left out (the processor's way, while the card's is missing);
+        // 3.0.24-beta.62: with the walls or the near ring alone drawGameModelsAlone's (they were drawn twice)
+        if (gameModelsHere && !cardModelsReady()) {  // 3.0.20-beta.16: their own part of the drawing's time
             CpuTimeWithin t(cpuPartTicks[kCpuGameModels], cpuPartTicks[kCpuOwnGround]);
             drawGameModels(view, p, o.rec, &o.drawLayer, o.shading);
         }
@@ -1030,8 +1035,8 @@ bool Renderer::Impl::drawOwnGround() {
             seamPass = seamOwnBand = false;
             ownPass = false;
             // 3.0.20-beta.4: the game's still models drawn here when it leaves them
-            gameModelsNow.drawn(o.modelLikeKnown);
-            if (!gameModelsNow.frame().empty() && !cardModelsReady()) {  // 3.0.20-beta.7: for the log
+            if (gameModelsHere) gameModelsNow.drawn(o.modelLikeKnown);
+            if (gameModelsHere && !gameModelsNow.frame().empty() && !cardModelsReady()) {  // .20-b7: for the log
                 noteGameCasters();  // 3.0.20-beta.12: the reflections and the torches' shadows take them
                 ++gameDrawnFrames;
                 gameDrawnTriangles += o.gameTriangles;
@@ -1044,14 +1049,14 @@ bool Renderer::Impl::drawOwnGround() {
     }
     {  // 3.0.20-beta.11: from the card, every picture (3.0.20-beta.16: its own time)
         CpuTimeWithin t(cpuPartTicks[kCpuGameModels], cpuPartTicks[kCpuOwnGround]);
-        if (cardModelsReady()) drawGameModelsCard(o.shading);
+        if (gameModelsHere && cardModelsReady()) drawGameModelsCard(o.shading);
         noteGameModelsForFar();  // 3.0.20-beta.18: the far models learn their colours from ours
     }
     {  // 3.0.20-beta.13: their leaves as the game's trees (3.0.20-beta.16: their own time)
         CpuTimeWithin t(cpuPartTicks[kCpuGameLeaves], cpuPartTicks[kCpuOwnGround]);
-        drawGameLeaves(o.shading);
+        if (gameModelsHere) drawGameLeaves(o.shading);
     }
-    probeModels(o.shading);  // 3.0.20-beta.61: the models' dump looks at the picture (a report's frame alone)
+    if (gameModelsHere) probeModels(o.shading);  // 3.0.20-beta.61: the models' dump looks at the picture
     ++o.frames;
     o.slowest = std::max(o.slowest, built);
     o.most = std::max(o.most, vertices);
@@ -1219,7 +1224,14 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     std::vector<float> seen;      // a batch's vertices in the view, each worked out once
     std::vector<int32_t> putAt;   // a batch's vertex in its texture's draw, -1 not yet
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
-    for (const terrain::Chunk& box : mesh.chunks) {
+    const float squeeze = own_ground::ownFrom(p);  // 3.0.24-beta.62: no piece across it (own_ground::pastCuts)
+    for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
+        const terrain::Chunk& box = mesh.chunks[chunk];
+        // 3.0.24-beta.62: the neighbours' (the near ring's, after ours) from just past the near plane - the game draws
+        // none of them; ours from the far plane (or the sight)
+        const float start = chunk >= g->nearModelsFrom ? p.nearZ + 0.5f : from;
+        float cuts[2];
+        const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
             lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
@@ -1227,8 +1239,8 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
         }
         float nearest = 0.0f, farthest = 0.0f;
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||
-            farthest < from)
-            continue;  // none of it past the far plane: the game's own
+            farthest < start)
+            continue;  // none of it past where it begins: the game's own
         for (uint32_t b = box.firstBatch; b < box.firstBatch + box.batchCount; ++b) {
             const terrain::Batch& bt = mesh.batches[b];
             const size_t tex = bt.texture >= 0 && size_t(bt.texture) < o.modelIds.size() ? size_t(bt.texture)
@@ -1271,8 +1283,11 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
                 const uint32_t lv[3] = {mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]};
                 const float zd[3] = {seen[size_t(lv[0]) * 3 + 2], seen[size_t(lv[1]) * 3 + 2],
                                      seen[size_t(lv[2]) * 3 + 2]};
-                if (zd[0] < from && zd[1] < from && zd[2] < from) continue;  // the game's own
-                if (zd[0] >= from && zd[1] >= from && zd[2] >= from) {  // all of it: its corners as they are
+                const float least = std::min(zd[0], std::min(zd[1], zd[2]));
+                const float most = std::max(zd[0], std::max(zd[1], zd[2]));
+                if (most < start) continue;  // the game's own
+                // all of it past its start, one side of the squeeze: its corners as they are
+                if (least >= start && (least >= squeeze || most < squeeze)) {
                     if (pd.verts.size() + 3 > 65535) {
                         emit(tex);
                         putAt.assign(bt.vertexCount, -1);
@@ -1291,41 +1306,48 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
                     ++o.modelsDrawn;
                     continue;
                 }
-                // across the far plane: the part past it (own_ground::pastDepth), its corners made anew
-                float share[4][3];
-                const int corners = own_ground::pastDepth(zd, from, share);
-                if (corners < 3) continue;
-                if (pd.verts.size() + 4 > 65535) {
-                    emit(tex);
-                    putAt.assign(bt.vertexCount, -1);
-                }
-                const size_t base = pd.verts.size();
-                bool ok = true;
-                for (int q = 0; q < corners && ok; ++q) {
-                    float at[3] = {0, 0, 0}, u = 0.0f, v = 0.0f, ch[4] = {0, 0, 0, 0};
-                    for (int k = 0; k < 3; ++k) {
-                        const terrain::Vertex& mv = mesh.vertices[bt.firstVertex + lv[k]];
-                        const uint32_t c = shaded(o.learning.colourOf(bt.firstVertex + lv[k]), mv.pos);
-                        for (int a = 0; a < 3; ++a) at[a] += share[q][k] * seen[size_t(lv[k]) * 3 + size_t(a)];
-                        u += share[q][k] * mv.uv[0];
-                        v += share[q][k] * mv.uv[1];
-                        for (int n = 0; n < 4; ++n) ch[n] += share[q][k] * float((c >> (n * 8)) & 0xFF);
+                // across where it begins or the squeeze: its pieces past its start (own_ground::cutByDepths), their
+                // corners made anew
+                own_ground::DepthPiece pieces[own_ground::kMostDepthPieces];
+                const int made = own_ground::cutByDepths(zd, cuts, cutCount, pieces);
+                for (int pc = 0; pc < made; ++pc) {
+                    const own_ground::DepthPiece& piece = pieces[pc];
+                    const int corners = piece.corners;
+                    if (piece.band < 1 || corners < 3) continue;
+                    if (pd.verts.size() + size_t(corners) > 65535) {
+                        emit(tex);
+                        putAt.assign(bt.vertexCount, -1);
                     }
-                    uint32_t colour = 0;
-                    for (int n = 0; n < 4; ++n) colour |= uint32_t(std::clamp(int(ch[n] + 0.5f), 0, 255)) << (n * 8);
-                    own_ground::Tl1 t{};
-                    ok = corner(at, colour, u, v, t);
-                    pd.verts.push_back(t);
-                }
-                if (!ok) {
-                    pd.verts.resize(base);
-                    continue;
-                }
-                for (int q = 1; q + 1 < corners; ++q) {  // a fan round the first corner
-                    pd.idx.push_back(uint16_t(base));
-                    pd.idx.push_back(uint16_t(base + size_t(q)));
-                    pd.idx.push_back(uint16_t(base + size_t(q) + 1));
-                    ++o.modelsDrawn;
+                    const size_t base = pd.verts.size();
+                    bool ok = true;
+                    for (int q = 0; q < corners && ok; ++q) {
+                        float at[3] = {0, 0, 0}, u = 0.0f, v = 0.0f, ch[4] = {0, 0, 0, 0};
+                        for (int k = 0; k < 3; ++k) {
+                            const terrain::Vertex& mv = mesh.vertices[bt.firstVertex + lv[k]];
+                            const uint32_t c = shaded(o.learning.colourOf(bt.firstVertex + lv[k]), mv.pos);
+                            const float* s = &seen[size_t(lv[k]) * 3];
+                            for (int a = 0; a < 3; ++a) at[a] += piece.share[q][k] * s[a];
+                            u += piece.share[q][k] * mv.uv[0];
+                            v += piece.share[q][k] * mv.uv[1];
+                            for (int n = 0; n < 4; ++n) ch[n] += piece.share[q][k] * float((c >> (n * 8)) & 0xFF);
+                        }
+                        uint32_t colour = 0;
+                        for (int n = 0; n < 4; ++n)
+                            colour |= uint32_t(std::clamp(int(ch[n] + 0.5f), 0, 255)) << (n * 8);
+                        own_ground::Tl1 t{};
+                        ok = corner(at, colour, u, v, t);
+                        pd.verts.push_back(t);
+                    }
+                    if (!ok) {
+                        pd.verts.resize(base);
+                        continue;
+                    }
+                    for (int q = 1; q + 1 < corners; ++q) {  // a fan round the first corner
+                        pd.idx.push_back(uint16_t(base));
+                        pd.idx.push_back(uint16_t(base + size_t(q)));
+                        pd.idx.push_back(uint16_t(base + size_t(q) + 1));
+                        ++o.modelsDrawn;
+                    }
                 }
             }
         }
@@ -1405,6 +1427,7 @@ bool Renderer::Impl::drawOwnWater() {
     o.waterDrawn = true;
     const OwnGround* g = mapWorld.ownGround();
     if (!g || g->serial != o.serial || g->water.chunks.empty()) return true;
+    if (g->nearOnly && !nearRingDrawn()) return true;  // 3.0.24-beta.62: the ring alone not shown - none of it
     // its picture: the game's own water's this picture (the far water then the same as the near), else the map's own
     // copy of the one the game would show now (a picture every waterAnim ticks of 16 ms, FUN_004e3b80), else the last
     // of the game's; its state the game's water's, else its models' made the water's (texture by diffuse, blended)
@@ -1473,7 +1496,14 @@ bool Renderer::Impl::drawOwnWater() {
         phase = water::phaseAfter(o.wavePhase, g->waveSpeed, int((GetTickCount64() - o.wavePhaseAt) / 16));
     const terrain::Mesh& mesh = g->water;
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
-    for (const terrain::Chunk& box : mesh.chunks) {
+    const float squeeze = own_ground::ownFrom(p);  // 3.0.24-beta.62: no piece across it (own_ground::pastCuts)
+    for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
+        const terrain::Chunk& box = mesh.chunks[chunk];
+        // 3.0.24-beta.62: the neighbours' water (the near ring's, after ours) from just past the near plane - the
+        // game lays none of it; ours from the far plane (or the sight)
+        const float start = chunk >= g->nearWaterFrom ? p.nearZ + 0.5f : from;
+        float cuts[2];
+        const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
             lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
@@ -1481,8 +1511,8 @@ bool Renderer::Impl::drawOwnWater() {
         }
         float nearest = 0.0f, farthest = 0.0f;
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||
-            farthest < from)
-            continue;  // none of it past the far plane: the game's own
+            farthest < start)
+            continue;  // none of it past where it begins: the game's own
         const terrain::Batch& bt = mesh.batches[box.firstBatch];
         for (uint32_t i = bt.firstIndex; i + 3 <= bt.firstIndex + bt.indexCount; i += 3) {
             const terrain::Vertex* tv[3];
@@ -1491,46 +1521,53 @@ bool Renderer::Impl::drawOwnWater() {
                 tv[k] = &mesh.vertices[bt.firstVertex + mesh.indices[i + size_t(k)]];
                 const int gx = int(std::lround(tv[k]->pos[0] / g->zoom + float(g->width) / 2.0f));
                 const int gy = int(std::lround(tv[k]->pos[2] / g->zoom + float(g->height) / 2.0f));
-                const float y = water::waveAt(gx, gy, g->wavePitch, phase, g->waterLevel, g->waveHeight);
+                // its waves over its own level (3.0.24-beta.62: a neighbour's water at its own, ours at the map's)
+                const float y = water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
                 const float w[3] = {tv[k]->pos[0] * sign[0], y * sign[1], tv[k]->pos[2] * sign[2]};
                 own_ground::toView(view, w, c[k]);
             }
             const float zd[3] = {c[0][2], c[1][2], c[2][2]};
-            if (zd[0] < from && zd[1] < from && zd[2] < from) continue;  // the game's own
-            float share[4][3];
-            const int corners = own_ground::pastDepth(zd, from, share);
-            if (corners < 3) continue;
-            if (o.waterVerts.size() + 4 > 65535) emit();
-            const size_t base = o.waterVerts.size();
-            bool ok = true;
-            for (int q = 0; q < corners && ok; ++q) {
-                float at[3] = {0, 0, 0}, u = 0.0f, v = 0.0f;
-                for (int k = 0; k < 3; ++k) {
-                    for (int a = 0; a < 3; ++a) at[a] += share[q][k] * c[k][a];
-                    u += share[q][k] * tv[k]->uv[0];
-                    v += share[q][k] * tv[k]->uv[1];
+            if (zd[0] < start && zd[1] < start && zd[2] < start) continue;  // the game's own
+            // its pieces past its start, none across the squeeze (3.0.24-beta.62)
+            own_ground::DepthPiece pieces[own_ground::kMostDepthPieces];
+            const int made = own_ground::cutByDepths(zd, cuts, cutCount, pieces);
+            for (int pc = 0; pc < made; ++pc) {
+                const own_ground::DepthPiece& piece = pieces[pc];
+                const int corners = piece.corners;
+                if (piece.band < 1 || corners < 3) continue;
+                if (o.waterVerts.size() + size_t(corners) > 65535) emit();
+                const size_t base = o.waterVerts.size();
+                bool ok = true;
+                for (int q = 0; q < corners && ok; ++q) {
+                    float at[3] = {0, 0, 0}, u = 0.0f, v = 0.0f;
+                    for (int k = 0; k < 3; ++k) {
+                        for (int a = 0; a < 3; ++a) at[a] += piece.share[q][k] * c[k][a];
+                        u += piece.share[q][k] * tv[k]->uv[0];
+                        v += piece.share[q][k] * tv[k]->uv[1];
+                    }
+                    own_ground::Tl2 placed;
+                    ok = own_ground::placeView(p, at, placed);
+                    own_ground::Tl1 t{};
+                    t.x = placed.x, t.y = placed.y, t.z = placed.z, t.rhw = placed.rhw;
+                    t.diffuse = colour;
+                    t.specular = fogged ? o.shading.specularAt(at[2]) : plain;
+                    t.u = u, t.v = v;
+                    o.waterVerts.push_back(t);
                 }
-                own_ground::Tl2 placed;
-                ok = own_ground::placeView(p, at, placed);
-                own_ground::Tl1 t{};
-                t.x = placed.x, t.y = placed.y, t.z = placed.z, t.rhw = placed.rhw;
-                t.diffuse = colour;
-                t.specular = fogged ? o.shading.specularAt(at[2]) : plain;
-                t.u = u, t.v = v;
-                o.waterVerts.push_back(t);
-            }
-            if (!ok) {
-                o.waterVerts.resize(base);
-                continue;
-            }
-            for (int q = 1; q + 1 < corners; ++q) {  // a fan round the first corner
-                o.waterIdx.push_back(uint16_t(base));
-                o.waterIdx.push_back(uint16_t(base + size_t(q)));
-                o.waterIdx.push_back(uint16_t(base + size_t(q) + 1));
-                ++triangles;
+                if (!ok) {
+                    o.waterVerts.resize(base);
+                    continue;
+                }
+                for (int q = 1; q + 1 < corners; ++q) {  // a fan round the first corner
+                    o.waterIdx.push_back(uint16_t(base));
+                    o.waterIdx.push_back(uint16_t(base + size_t(q)));
+                    o.waterIdx.push_back(uint16_t(base + size_t(q) + 1));
+                    ++triangles;
+                }
             }
         }
     }
+
     // 3.0.20-beta.31 (the owner's «6,7,8,9», 6 and 7): in the 3D view the sea past the map's wet edges
     // (outskirts::seaFrame, four quads round the map) at every depth - the game has none there: each triangle cut at
     // the near plane, then where the depth is squeezed (one depth each piece, as the own ground's); its picture every
@@ -1539,7 +1576,7 @@ bool Renderer::Impl::drawOwnWater() {
         const std::vector<float>& frame = g->seaFrame;
         const float tile = 1.0f / (4.0f * g->zoom);
         // the depths its triangles are cut at, ascending: where the depth is squeezed, where the fog begins and ends
-        float seaCuts[own_ground::kMostDepthCuts] = {from, 0.0f, 0.0f, 0.0f};
+        float seaCuts[own_ground::kMostDepthCuts] = {squeeze, 0.0f, 0.0f, 0.0f};  // .62: not `from` (the sight)
         int seaCutCount = 1;
         if (fogged && std::fabs(o.shading.fogB()) > 1e-6f)
             for (const float alpha : {255.0f, 0.0f}) {

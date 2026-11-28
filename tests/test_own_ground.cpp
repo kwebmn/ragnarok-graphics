@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -509,4 +510,36 @@ TEST(own_ground_as_far_as_the_3d_haze_lets_one_see) {
     CHECK(own_ground::mostDepthOf(true, 1500.0f) >= view3d::hazeReach(1450.0f, 1500.0f) + view3d::kHazeWholePast);
     CHECK(own_ground::mostDepthOf(true, 1500.0f) <= 1600.0f);
     CHECK(own_ground::mostDepthOf(true, 1000.0f) >= 1000.0f && own_ground::mostDepthOf(true, 1000.0f) <= 1100.0f);
+}
+
+// 3.0.24-beta.62 (the near ring): a far model's or water's triangle drawn from `start` on is cut there and where the
+// depth is squeezed - no piece runs across either (R-W7A5XC: the game's depth at one corner, the squeezed one at
+// another); the neighbours' from just past the near plane
+TEST(own_ground_past_cuts_at_start_and_squeeze) {
+    float cuts[2] = {0, 0};
+    CHECK_EQ(own_ground::pastCuts(1200.0f, 1490.0f, cuts), 2);
+    CHECK(cuts[0] == 1200.0f && cuts[1] == 1490.0f);
+    CHECK_EQ(own_ground::pastCuts(1490.0f, 1490.0f, cuts), 1);
+    CHECK(cuts[0] == 1490.0f);
+    CHECK_EQ(own_ground::pastCuts(1600.0f, 1490.0f, cuts), 1);
+    CHECK(cuts[0] == 1600.0f);  // past the squeeze already: from its start alone
+    // a triangle from 1000 to 1700: the pieces past 1200 - one to the squeeze, one past it - each on one side of both
+    const float zd[3] = {1000.0f, 1700.0f, 1700.0f};
+    const int count = own_ground::pastCuts(1200.0f, 1490.0f, cuts);
+    own_ground::DepthPiece pieces[own_ground::kMostDepthPieces];
+    const int made = own_ground::cutByDepths(zd, cuts, count, pieces);
+    int kept = 0;
+    for (int k = 0; k < made; ++k) {
+        if (pieces[k].band < 1) continue;
+        ++kept;
+        float least = 1e9f, most = -1e9f;
+        for (int c = 0; c < pieces[k].corners; ++c) {
+            const float z = pieces[k].share[c][0] * zd[0] + pieces[k].share[c][1] * zd[1] +
+                            pieces[k].share[c][2] * zd[2];
+            least = std::min(least, z), most = std::max(most, z);
+        }
+        CHECK(least >= 1200.0f - 0.01f);
+        CHECK(most <= 1490.0f + 0.01f || least >= 1490.0f - 0.01f);
+    }
+    CHECK_EQ(kept, 2);
 }

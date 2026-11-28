@@ -2189,3 +2189,11 @@ TEST(config_reset_all_returns_the_theme_groups_and_accent) {
     CHECK(back["interface.theme_trade"] == "same");
     CHECK(back["interface.accent"] == "auto");
 }
+
+// 3.0.24-beta.62: the neighbouring maps in 3D ([view3d] near_maps, on for everyone) are off with every effect - Pause
+// shows the game's own look, the safe mode draws none of the own ground's work
+TEST(config_near_maps_off_with_effects) {
+    CHECK(EffectSettings{}.nearMaps);
+    CHECK(!effectsOff().nearMaps);
+    CHECK(!effectsHeld().nearMaps);
+}
