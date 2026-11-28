@@ -8,6 +8,25 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.58 (the owner 28.11: «делай» - the real horizon, K = 4, on by default)
+        {"real_horizon_58", "3.0.24-beta.58", "view3d.panorama",
+         {"3D view: the real horizon - the neighbouring maps on it",
+          "3D-режим: справжній обрій — сусідні карти на ньому",
+          "3D-режим: настоящий горизонт — соседние карты на нём"},
+         {"In the 3D view stand in gef_fild07 and look east: Geffen and its tower over the fields; north-west - "
+          "Glast Heim. In prt_fild08 look north: Prontera's walls, east - Izlude. A map's first visit takes 1-2 s (the "
+          "far land fades in), the next at once. Alt+O, «3D-режим» → «Небо й обрій» → «Далекі орієнтири»: x2 or "
+          "«Вимкнено» - the towns lower. A map not on the world map (an event's) keeps its region's mountains.",
+          "У 3D-режимі станьте на gef_fild07 і подивіться на схід: Геффен і його вежа над полями; на північний "
+          "захід — Гласт Хейм. На prt_fild08 подивіться на північ: стіни Пронтери, на схід — Ізлюд. Перший прихід "
+          "на карту — 1-2 с (далека земля з'являється плавно), наступні — одразу. Alt+O, «3D-режим» → «Небо й "
+          "обрій» → «Далекі орієнтири»: x2 чи «Вимкнено» — міста нижчі. Карта, якої немає на світовій мапі "
+          "(подієва), лишається з горами свого регіону.",
+          "В 3D-режиме встаньте на gef_fild07 и посмотрите на восток: Геффен и его башня над полями; на северо-запад "
+          "— Гласт Хейм. На prt_fild08 посмотрите на север: стены Пронтеры, на восток — Изллюд. Первый приход на "
+          "карту — 1-2 с (дальняя земля появляется плавно), следующие — сразу. Alt+O, «3D-режим» → «Небо й обрій» "
+          "→ «Далекі орієнтири»: x2 или «Вимкнено» — города ниже. Карта, которой нет на карте мира (событийная), "
+          "остаётся с горами своего региона."}},
         // 3.0.24-beta.56 (the owner's «давай» on items 4-7 of 28.11)
         {"keys_named_56", "3.0.24-beta.56", "",
          {"Your keys named; Alt+` the next window; no monsters' list in towns",
