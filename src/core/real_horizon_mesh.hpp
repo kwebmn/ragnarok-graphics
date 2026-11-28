@@ -50,6 +50,9 @@ float liftOf(const FarMesh& ground, const FarMesh& ours, bool sea, float ourWate
 void place(FarMesh& m, float dx, float dz, float lift);  // world units
 // Heights over `med` times raiseOf(each vertex's distance from the eye in cells, k)
 void raise(FarMesh& m, float med, float eyeX, float eyeZ, float k);
+// The land under the gaps between the maps: rings of quads a few degrees wide from r0 to r1 cells around the eye, at
+// height y (the lower ground), in one colour
+FarMesh landRing(float y, const float albedo[3], float r0, float r1);
 // One mesh after another (the ground, the models, the water of a map) into `to`
 void append(FarMesh& to, const FarMesh& from);
 

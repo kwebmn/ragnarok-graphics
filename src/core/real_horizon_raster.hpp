@@ -1,0 +1,25 @@
+#pragma once
+// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 3): the real horizon's strip drawn on the
+// CPU from far triangles, in the two layers today's strip has so the sky's skyPanorama lights it as before: land =
+// the albedo (linear) and the coverage, light = the normal's x and z (x 0.5 + 0.5), the map's shadow and the haze -
+// both premultiplied by the coverage. Columns u = horizon::uOf, rows by horizon::rowOfRise. No Windows here.
+#include <cstdint>
+#include <vector>
+
+#include "core/real_horizon_mesh.hpp"
+
+namespace uagfx::realhz {
+
+struct Strip {
+    int w = 0, h = 0;
+    std::vector<uint8_t> land, light;  // RGBA8 each, rows top down
+    std::vector<float> depth;          // the horizontal distance of what is drawn (a far one never over a near one)
+};
+
+void begin(Strip& s, int w, int h);
+
+// The mesh drawn from the eye at (0, eyeY, 0): a triangle across u 0/1 drawn at both ends, the nearer one kept, the
+// haze 1 - exp(-distance x haze); the rows in `threads` bands (the same bytes whatever their number)
+void draw(Strip& s, const FarMesh& m, float eyeY, float haze, int threads);
+
+}  // namespace uagfx::realhz
