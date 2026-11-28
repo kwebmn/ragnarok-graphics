@@ -120,6 +120,13 @@ int cutByDepths(const float zd[3], const float* cuts, int count, DepthPiece out[
     return made;
 }
 
+int pastCuts(float start, float squeeze, float out[2]) {
+    out[0] = start;
+    if (squeeze <= start) return 1;
+    out[1] = squeeze;
+    return 2;
+}
+
 bool boxInView(const View& v, const camera::Projection& p, int width, int height, const float lo[3], const float hi[3],
                float most, float& nearest, float* farthest) {
     // 3.0.4-beta.12: by the view's planes - through the eye and the screen's edges, the near one, `most` - which hold

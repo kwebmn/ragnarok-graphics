@@ -1446,13 +1446,16 @@ struct Renderer::Impl {
         // 3.0.22-beta.30 (the owner's video session: the sky black a moment after Pause): Pause's however long
         // 3.0.23-beta.6 (R-NCQWGU: the walls alone dropped each picture and made again of pictures let go - grey, 0
         // of 4 textures): kept while the 3D view wants the room walls; let go 10 s after, read again at its return
-        if (effects.ownGround || effects.held || ownWallsWanted()) {
+        // 3.0.24-beta.62: and while the near ring alone is wanted (the 3D view outdoors) - the map's pictures went up
+        // once; its reads stop 10 s after it is not
+        if (effects.ownGround || effects.held || ownWallsWanted() || nearOnlyWanted()) {
             ownOffSince = 0;
         } else if (!ownOffSince) {
             ownOffSince = GetTickCount64();
         } else if (GetTickCount64() - ownOffSince > 10000) {
             if (ownState.serial) dropOwnGround();
             mapWorld.setWallsWanted(false);
+            mapWorld.setNearRing(false);
             mapWorld.setOwnGround(false);
         }
         waterCopied = false;  // 0.19: its water copies what is under it anew
@@ -1974,6 +1977,11 @@ struct Renderer::Impl {
     float cardGroundMorph[2] = {0, 0};    // the picture's morphFrom, fineDepth
     uint32_t groundCardDraws = 0, groundCardFrames = 0;  // the minute's, for the log
     bool groundOnCard() const { return groundVs && !groundCardFailed && effects.ownGroundCard; }
+    // 3.0.24-beta.62: g's own ground all up on the card (ensureGroundCard has put the last of it)
+    bool groundCardReadyFor(const OwnGround& g) const {
+        return groundOnCard() && groundCard && groundCardSerial == g.serial && groundLayout.all != 0 &&
+               groundCardUp >= groundLayout.all;
+    }
     bool ensureGroundCard(const OwnGround& g);  // made for g, a piece more put up; true: all of it is up
     void sendGroundColours(const OwnGround& g, int which, size_t chunk);
     // 3.0.20-beta.12 (the owner's «да, делай» - stage 3): the game's still models we drew this picture into the

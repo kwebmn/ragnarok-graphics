@@ -199,6 +199,7 @@ EffectSettings effectsOff() {
     e.ownGround = false;  // 3.0.4-beta.10
     e.ownFarModels = false;  // 3.0.4-beta.14
     e.ownGroundCard = false;  // 3.0.20-beta.23
+    e.nearMaps = false;       // 3.0.24-beta.62: the neighbouring maps in 3D - the own ground's work
     e.leavesCard = false;     // 3.0.20-beta.34
     e.groundSeams = false;
     e.materials = false;
