@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.24-beta.58 — what's new · 2026-11-28
+
+The real horizon in the 3D view:
+- The horizon now shows the real neighbouring maps from the world map: fields, towns, castles, the sea, each where it lies. From gef_fild07 Geffen and its tower show in the east, Glast Heim in the north-west; from prt_fild08 Prontera's walls in the north.
+- Far towns and castles are raised the more the farther they are, so they can be seen from afar. The setting: Alt+O → «3D-режим» → «Небо й обрій» → «Далекі орієнтири» (x4 by default; x3, x2, off).
+- The processor makes the horizon in the background: a map's first visit takes 1-2 s (the far land fades in), later it comes from uaro-graphics\cache\horizon at once. A map not on the world map keeps its region's mountains and hills.
+- The graphics card no longer draws the horizon itself: the shader that took over a minute to compile on weak laptops is gone. After the update the shaders compile anew once.
+
 # uaRO Graphics 3.0.24-beta.57 — what's new · 2026-11-28
 
 The full check over the MCP:
