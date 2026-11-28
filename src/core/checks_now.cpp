@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»; stage 1: «Своя земля» on)
+        {"near_ring_61", "3.0.24-beta.61", "effects.own_ground",
+         {"3D view: the neighbouring maps in 3D past the edge («Своя земля» on)",
+          "3D-режим: сусідні карти в 3D за краєм («Своя земля» увімкнена)",
+          "3D-режим: соседние карты в 3D за краем («Своя земля» включена)"},
+         {"Direct3D 12, «Своя земля» on. In prt_fild08 raise the camera and look north: right past the wall Prontera's "
+          "real streets and roofs, not a flat band; east - Izlude by its bay; south and west - the next fields' "
+          "forests and hills. The map's own land and the neighbours' meet with no step. The haze comes only where "
+          "the neighbours end. A map's first visit reads its neighbours (1-2 s more); the log says «near ring: ...».",
+          "Direct3D 12, «Своя земля» увімкнена. На prt_fild08 підніміть камеру й подивіться на північ: одразу за "
+          "стіною справжні вулиці й дахи Пронтери, а не пласка смуга; на схід — Ізлюд біля затоки; на південь і "
+          "захід — ліси й пагорби сусідніх полів. Земля карти й сусідів сходиться без сходинки. Серпанок — лише там, "
+          "де сусіди закінчуються. Перший прихід на карту читає сусідів (на 1-2 с довше); у журналі «near ring: ...».",
+          "Direct3D 12, «Своя земля» включена. На prt_fild08 поднимите камеру и посмотрите на север: сразу за стеной "
+          "настоящие улицы и крыши Пронтеры, а не плоская полоса; на восток — Изллюд у залива; на юг и запад — леса "
+          "и холмы соседних полей. Земля карты и соседей сходится без ступеньки. Дымка — только там, где соседи "
+          "кончаются. Первый приход на карту читает соседей (на 1-2 с дольше); в журнале «near ring: ...»."}},
         // 3.0.24-beta.60 (the owner's R-56R8F6: Izlude on a striped plateau)
         {"real_horizon_60", "3.0.24-beta.60", "view3d.panorama",
          {"3D view: Izlude at its own height, no stripes under the far land",
