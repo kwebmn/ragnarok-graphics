@@ -27,6 +27,7 @@ public:
         int w = 0, h = 0;                  // the card's level (horizon::levelForCard)
         float mapRadius = 0.0f;            // the climate's land lies past it
         int axisX = 1, axisZ = 1;          // map::Axes' signs (1 while not known)
+        float nearCut = 0.0f;              // 3.0.24-beta.61: the near ring drawn in 3D this far past the map
         bool operator==(const Ask& o) const;
         bool operator!=(const Ask& o) const { return !(*this == o); }
         std::string text() const;  // all of it (realhz::Show's key)
@@ -61,6 +62,7 @@ private:
 // The ask for a map now (both renderers' horizonFrame): its climate's region, the strip of the card's level, the
 // map's size, the axes found (1 while not known)
 HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
-                             const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes);
+                             const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
+                             float nearCut = 0.0f);
 
 }  // namespace uagfx::gpu

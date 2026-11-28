@@ -141,17 +141,19 @@ bool keep(const std::string& gameDir, const std::string& path, const std::string
 
 bool HorizonBaker::Ask::operator==(const Ask& o) const {
     return map == o.map && gameDir == o.gameDir && region == o.region && k == o.k && w == o.w && h == o.h &&
-           mapRadius == o.mapRadius && axisX == o.axisX && axisZ == o.axisZ;
+           mapRadius == o.mapRadius && axisX == o.axisX && axisZ == o.axisZ && nearCut == o.nearCut;
 }
 
 std::string HorizonBaker::Ask::text() const {
     char s[96];
-    std::snprintf(s, sizeof s, " %.2f %dx%d %.0f %d %d", double(k), w, h, double(mapRadius), axisX, axisZ);
+    std::snprintf(s, sizeof s, " %.2f %dx%d %.0f %d %d %.0f", double(k), w, h, double(mapRadius), axisX, axisZ,
+                  double(nearCut));
     return map + " " + region + s;
 }
 
 HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
-                             const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes) {
+                             const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
+                             float nearCut) {
     HorizonBaker::Ask a;
     a.map = map;
     a.gameDir = gameDir;
@@ -161,6 +163,7 @@ HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir,
     a.mapRadius = 0.5f * float(std::max(g.width, g.height)) * g.zoom;
     a.axisX = axes.known() ? axes.x : 1;
     a.axisZ = axes.known() ? axes.z : 1;
+    a.nearCut = std::max(0.0f, nearCut);
     return a;
 }
 
@@ -276,6 +279,7 @@ void HorizonBaker::loop() {
         const std::string path = folderOf(a.gameDir) + "\\" + a.map + ".hz";
         if (!ns.empty()) {
             std::vector<std::string> stamps{stampOf(*files, a.map)};
+            if (a.nearCut > 0.0f) stamps.push_back("near " + std::to_string(int(a.nearCut)));  // 3.0.24-beta.61
             for (const realhz::Neighbour& n : ns) stamps.push_back(stampOf(*files, n.map));
             const std::string key = realhz::cacheKey(realhz::kBakeVersion, a.k, fnv(sheetText), stamps, a.w, a.h);
             if (cached(path, key, strip)) {
@@ -288,6 +292,7 @@ void HorizonBaker::loop() {
                 b.k = a.k;
                 b.w = a.w, b.h = a.h;
                 b.haze = horizon::climateOf(a.region).haze;
+                b.nearCut = a.nearCut;
                 const realhz::ReadFile read = [&files](const std::string& e, std::vector<uint8_t>& out) {
                     return files->read(e, out);
                 };

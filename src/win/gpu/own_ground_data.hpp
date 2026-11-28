@@ -25,6 +25,10 @@ struct OwnGround {
     ground_cells::Grid cells;
     // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): the land past its edges (core/outskirts.hpp) - the 3D view's horizon
     terrain::Mesh outskirts;
+    // 3.0.24-beta.61 (the near ring, core/near_ring): the third mesh holds the neighbours' real ground (then the
+    // outskirts in the sheet's gaps); how far it reaches from the map's middle (world units, the farther way)
+    bool nearRing = false;
+    float nearReach = 0.0f;
     // 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): indoors (no land past a house's edges) the
     // third mesh holds the walls raised over its pits instead (core/pit_walls) - the 3D view's alone too
     bool pitWalls = false;

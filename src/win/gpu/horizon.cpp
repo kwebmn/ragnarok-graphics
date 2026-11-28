@@ -91,7 +91,13 @@ void Renderer::Impl::horizonFrame() {
     const ground_heights::Ground* g = mapWorld.ground();
     if (!g || g->width <= 0 || g->height <= 0) return;  // the map's ground not read yet: its size not known
     const horizon::Level level = horizon::levelForCard(effect_groups::cardLevel(true, adapterMb));
-    const HorizonBaker::Ask a = horizonAsk(mapName, gameDir, effects.farLandmarks, level, *g, mapWorld.axes());
+    // 3.0.24-beta.61: the near ring drawn in 3D - the strip leaves out what it draws
+    const OwnGround* ringOf = nearRingDrawn() ? mapWorld.ownGround() : nullptr;
+    const float nearCut = ringOf ? std::max(0.0f, ringOf->nearReach - float(std::max(ringOf->width, ringOf->height)) *
+                                                                       ringOf->zoom * 0.5f)
+                                 : 0.0f;
+    const HorizonBaker::Ask a =
+        horizonAsk(mapName, gameDir, effects.farLandmarks, level, *g, mapWorld.axes(), nearCut);
     horizonBaker.ask(a);
     HorizonBaker::Result r;
     if (horizonBaker.take(r)) {

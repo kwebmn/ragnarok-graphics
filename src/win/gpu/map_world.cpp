@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include "core/gnd.hpp"
 #include "core/grf/grf.hpp"
 #include "core/jpeg_image.hpp"
+#include "core/near_ring.hpp"
 #include "core/outdoors.hpp"
 #include "core/outskirts.hpp"
 #include "core/pit_walls.hpp"
@@ -20,6 +22,9 @@
 #include "core/own_models.hpp"
 #include "core/room_blocks.hpp"
 #include "core/pack_source.hpp"
+#include "core/real_horizon.hpp"
+#include "core/real_horizon_mesh.hpp"
+#include "core/world_map.hpp"
 #include "core/layout.hpp"
 #include "core/updates.hpp"
 #include "core/zip.hpp"
@@ -59,6 +64,7 @@ struct MapWorld::Shared {
     bool roomWalls = true;                  // 3.0.20-beta.71: [view3d] room_walls
     bool wallsWanted = false;               // 3.0.23-beta.6: the own ground for its walls alone
     bool outskirtsRelief = true;            // 3.0.22-beta.16: off under the horizon panorama
+    bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
     std::unique_ptr<OwnGround> doneOwn;
     bool doneOk = false;
     bool doneReady = false;
@@ -144,6 +150,14 @@ void MapWorld::setOutskirtsRelief(bool wanted) {
     outskirtsRelief_ = wanted;
     EnterCriticalSection(&shared_->lock);
     shared_->outskirtsRelief = wanted;
+    LeaveCriticalSection(&shared_->lock);
+}
+
+void MapWorld::setNearRing(bool wanted) {
+    if (wanted == nearRing_) return;
+    nearRing_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->nearRing = wanted;
     LeaveCriticalSection(&shared_->lock);
 }
 
@@ -442,6 +456,7 @@ void MapWorld::loop() {
             const bool roomWalls = shared_->roomWalls;  // 3.0.20-beta.71
             const bool wallsWanted = shared_->wallsWanted;  // 3.0.23-beta.6
             const bool outskirtsRelief = shared_->outskirtsRelief;  // 3.0.22-beta.16
+            const bool nearRing = shared_->nearRing;  // 3.0.24-beta.61
             LeaveCriticalSection(&shared_->lock);
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
@@ -487,11 +502,60 @@ void MapWorld::loop() {
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);
                     }
+                    // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»; core/near_ring):
+                    // outdoors the neighbours on the world sheet - read, lifted to this map's level, merged with it
+                    // (their textures and lightmaps after ours): the third mesh of their real ground below
+                    struct NearMap {
+                        std::string map;
+                        gnd::Ground g;
+                        rsw::World w;
+                        bool world = false;
+                        float dx = 0, dz = 0, lift = 0;
+                    };
+                    std::vector<NearMap> nearMaps;
+                    std::unique_ptr<nearring::Merged> merged;
+                    const ULONGLONG nearFrom = GetTickCount64();
+                    if (nearRing && !own->wallsOnly && outdoors(name)) {
+                        std::vector<uint8_t> sb;
+                        worldmap::Sheet sheet;
+                        if (win::gamefiles::readWhole(layout::join(dir, layout::kReferenceWorld), sb) &&
+                            worldmap::parse(std::string(sb.begin(), sb.end()), sheet))
+                            for (const realhz::Neighbour& n : realhz::neighbours(sheet, name, 1)) {
+                                NearMap nm;
+                                nm.map = n.map;
+                                nm.dx = n.dx, nm.dz = n.dz;
+                                std::vector<uint8_t> nb;
+                                std::string nwhy;
+                                if (!readGame("data\\" + n.map + ".gnd", nb) ||
+                                    !gnd::parse(nb.data(), nb.size(), nm.g, nwhy))
+                                    continue;  // its files not here: the outskirts on that side
+                                nm.world = readGame("data\\" + n.map + ".rsw", nb) &&
+                                           rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
+                                nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
+                                                           nm.world && nm.w.waterKnown, nm.w.waterLevel);
+                                nearMaps.push_back(std::move(nm));
+                            }
+                        if (!nearMaps.empty()) {
+                            std::vector<nearring::Piece> pieces;
+                            for (const NearMap& nm : nearMaps) pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
+                            merged = std::make_unique<nearring::Merged>(nearring::merge(full, pieces));
+                            nearring::stitch(*merged, nearring::kStitch);
+                        }
+                    }
+                    // a picture at most kNearTexels a side (a neighbour's: its larger levels let go)
+                    const auto smallPicture = [](OwnGround::Picture p) {
+                        while ((p.width > nearring::kNearTexels || p.height > nearring::kNearTexels) &&
+                               p.levels.size() > 1) {
+                            p.levels.erase(p.levels.begin());
+                            p.width = std::max(p.width >> 1, 1), p.height = std::max(p.height >> 1, 1);
+                        }
+                        return p;
+                    };
                     own->map = name;
                     own->width = full.width;
                     own->height = full.height;
                     own->zoom = full.zoom;
-                    own->atlas = terrain::lightmapAtlas(full);
+                    own->atlas = terrain::lightmapAtlas(merged ? merged->g : full);  // ours first: the same places
                     own->sunless = sun_shadows::sunlessOf(full);  // 3.0.20-beta.50: for the trial of real shadows
                     own->shade = sun_shadows::shadeOf(full);
                     own->cornerNormals = own_ground::cornerNormals(full);  // 3.0.4-beta.26: the smooth hills' light
@@ -531,6 +595,9 @@ void MapWorld::loop() {
                                  missing.c_str(),
                                  whiteRisk ? " - the game's own ground on this map, not a white one" : "");
                     }
+                    if (merged)  // 3.0.24-beta.61: the neighbours' textures after ours, small
+                        for (size_t t = full.textures.size(); t < merged->g.textures.size(); ++t)
+                            own->textures.push_back(smallPicture(picture(merged->g.textures[t], true)));
                     // 3.0.4-beta.14: its models, each file read once, placed as the map places them
                     std::vector<std::string> modelNames;
                     std::vector<rsm::Model> files;
@@ -570,6 +637,52 @@ void MapWorld::loop() {
                     // 3.0.6-beta.3 (R-RSK2JR «дирка на сходах в комодо»): the ground after its models - where one
                     // rests on it, its smooth patch no higher than the game's plain cells
                     const std::vector<uint8_t> resting = terrain::restingOn(full, own->models);
+                    // 3.0.24-beta.61: the neighbours' models after ours - each file read once, kept by the far
+                    // horizon's rule (all of a town's, a field's big ones and every 8th other), their textures small
+                    size_t nearModels = 0;
+                    if (merged) {
+                        std::map<std::string, int> textureAt;
+                        for (size_t t = 0; t < modelTextureNames.size(); ++t)
+                            textureAt.emplace(lower(modelTextureNames[t]), int(t));
+                        std::map<std::string, std::unique_ptr<rsm::Model>> nearFiles;
+                        for (const NearMap& nm : nearMaps) {
+                            if (!nm.world) continue;
+                            std::vector<rsw::Model> keep;
+                            std::vector<const rsm::Model*> keepFiles;
+                            size_t smallSeen = 0;
+                            const bool town = realhz::landmark(nm.map);
+                            for (const rsw::Model& mo : nm.w.models) {
+                                std::unique_ptr<rsm::Model>& f = nearFiles[lower(mo.file)];
+                                if (!f) {
+                                    std::vector<uint8_t> mb;
+                                    f = std::make_unique<rsm::Model>();
+                                    if (!readGame("data\\model\\" + mo.file, mb) ||
+                                        !rsm::parse(mb.data(), mb.size(), *f, why))
+                                        f->faces.clear();
+                                }
+                                if (f->faces.empty()) continue;
+                                const float height = (f->hi[1] - f->lo[1]) * std::fabs(mo.scale[1]);
+                                const float width = std::max(f->hi[0] - f->lo[0], f->hi[2] - f->lo[2]) *
+                                                    std::fabs(mo.scale[0]);
+                                if (!realhz::keepModel(height, width, town, smallSeen)) continue;
+                                keep.push_back(mo);
+                                keepFiles.push_back(f.get());
+                            }
+                            std::vector<std::string> names;
+                            const terrain::Mesh placed =
+                                own_models::place(keep, keepFiles, nm.g.width, nm.g.height, nm.g.zoom, names);
+                            std::vector<int> remap;
+                            for (const std::string& t : names) {
+                                const auto at = textureAt.emplace(lower(t), int(own->modelTextures.size()));
+                                if (at.second) own->modelTextures.push_back(smallPicture(picture(t, true)));
+                                remap.push_back(at.first->second);
+                            }
+                            float ox = 0, oz = 0;
+                            nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, ox, oz);
+                            nearring::appendMesh(own->models, placed, remap, ox, nm.lift, oz);
+                            nearModels += keep.size();
+                        }
+                    }
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun
                     // was up to twice as bright as the game's
@@ -587,7 +700,37 @@ void MapWorld::loop() {
                         for (const char c : name) seed = (seed ^ uint8_t(c)) * 16777619u;
                         ring.seed = seed;
                         // 3.0.20-beta.31: the sea past it (3.0.20-beta.42: made with it, one plan for both)
+                        // 3.0.24-beta.61: where a neighbour lies its real ground, not the land made up
+                        if (merged)
+                            ring.covered = [&merged](int x, int y) {
+                                return merged->covers(x + merged->ox, y + merged->oy);
+                            };
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
+                        if (merged) {
+                            terrain::Mesh ringMesh =
+                                terrain::build(nearring::ringOnly(*merged), 1, own->atlas, nullptr, nullptr, &sun);
+                            nearring::moveToOurs(ringMesh, *merged, full);
+                            nearring::shadeRing(ringMesh, full, sun);
+                            const size_t nearCells = ringMesh.vertices.size() / 4;
+                            nearring::appendMesh(ringMesh, own->outskirts, {});
+                            own->outskirts = std::move(ringMesh);
+                            own->nearRing = true;
+                            for (const NearMap& nm : nearMaps) {
+                                float ox = 0, oz = 0;
+                                nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, ox, oz);
+                                own->nearReach = std::max({own->nearReach,
+                                                           std::fabs(ox) + float(nm.g.width) * nm.g.zoom * 0.5f,
+                                                           std::fabs(oz) + float(nm.g.height) * nm.g.zoom * 0.5f});
+                            }
+                            std::string names;
+                            for (const NearMap& nm : nearMaps) names += (names.empty() ? "" : ", ") + nm.map;
+                            LOG_INFO("near ring: %s - %zu neighbours (%s), ~%zu cells of theirs, %zu models, reach "
+                                     "%.0f, lightmaps %dx%d, %zu textures, %llu ms",
+                                     name.c_str(), nearMaps.size(), names.c_str(), nearCells, nearModels,
+                                     double(own->nearReach), own->atlas.width, own->atlas.height,
+                                     own->textures.size(),
+                                     static_cast<unsigned long long>(GetTickCount64() - nearFrom));
+                        }
                         // 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): in a house or a hall
                         // the makers' pits standing for walls (the Pyramids' mazes) given upright walls for the 3D
                         // view, in the third mesh (no land past a house's edges is drawn) - their height the

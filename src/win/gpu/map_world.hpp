@@ -106,6 +106,10 @@ public:
     // mountains - off while the horizon panorama is on (its own land rises past the map's edge; the outskirts' hid its
     // mountains' feet, their olive slopes a second land before it); from the next map read
     void setOutskirtsRelief(bool wanted);
+    // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную»; core/near_ring): outdoors the neighbours on
+    // the world sheet read with the map - their real ground as the third mesh (the outskirts left in the sheet's
+    // gaps), their models with the far models, their water; from the next map read
+    void setNearRing(bool wanted);
     const OwnGround* ownGround() const { return own_ && own_->map == shown_ ? own_.get() : nullptr; }
     void ownPicturesUp();
     // 3.0.6-beta.3: the last read asked for not taken yet (asked, under way, or done and not polled) - «Тест графіки»
@@ -144,6 +148,7 @@ private:
     bool flatWallsWanted_ = false;    // 3.0.23-beta.8
     terrain::Mesh flatWalls_;         // 3.0.23-beta.8
     bool outskirtsRelief_ = true;     // 3.0.22-beta.16
+    bool nearRing_ = false;           // 3.0.24-beta.61
     uint32_t asked_ = 0, taken_ = 0;  // 3.0.6-beta.3: the reads' numbers - the last asked for, the last taken
     std::unique_ptr<OwnGround> own_;
     uint32_t ownSerial_ = 0;

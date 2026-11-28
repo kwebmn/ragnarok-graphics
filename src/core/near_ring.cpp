@@ -82,7 +82,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
     for (float& v : empty.h) v = 0.0f;
     empty.top = empty.front = empty.right = -1;
     out.cells.assign(size_t(out.width) * size_t(out.height), empty);
-    m.near.assign(out.cells.size(), 0);
+    m.theirs.assign(out.cells.size(), 0);
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
@@ -151,7 +151,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
                 n.top = rebased(c.top), n.front = rebased(c.front), n.right = rebased(c.right);
                 out.cells[at] = n;
                 taken[at] = 1;
-                m.near[at] = 1;
+                m.theirs[at] = 1;
             }
     }
     return m;
@@ -170,7 +170,7 @@ void stitch(Merged& m, int cells) {
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const size_t at = size_t(j) * size_t(g.width) + size_t(i);
-            if (!m.near[at] && g.cells[at].top >= 0) w1 = std::max(w1, i + 1), h1 = std::max(h1, j + 1);
+            if (!m.theirs[at] && g.cells[at].top >= 0) w1 = std::max(w1, i + 1), h1 = std::max(h1, j + 1);
         }
     if (w1 <= w0 || h1 <= h0 || cells <= 0) return;
     // our height at a grid point of our border: the mean of our cells' corners there
@@ -182,7 +182,7 @@ void stitch(Merged& m, int cells) {
                 const int ci = gx + dx, cj = gy + dy;
                 if (ci < w0 || cj < h0 || ci >= w1 || cj >= h1) continue;
                 const size_t at = size_t(cj) * size_t(g.width) + size_t(ci);
-                if (m.near[at] || g.cells[at].top < 0) continue;
+                if (m.theirs[at] || g.cells[at].top < 0) continue;
                 sum += g.cells[at].h[(dx == -1 ? 1 : 0) | (dy == -1 ? 2 : 0)];
                 ++n;
             }
@@ -191,7 +191,7 @@ void stitch(Merged& m, int cells) {
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const size_t at = size_t(j) * size_t(g.width) + size_t(i);
-            if (!m.near[at]) continue;
+            if (!m.theirs[at]) continue;
             gnd::Cell& c = g.cells[at];
             for (int k = 0; k < 4; ++k) {
                 const int gx = i + (k & 1), gy = j + (k >> 1);
@@ -208,7 +208,7 @@ void stitch(Merged& m, int cells) {
 gnd::Ground ringOnly(const Merged& m) {
     gnd::Ground g = m.g;
     for (size_t at = 0; at < g.cells.size(); ++at)
-        if (!m.near[at]) g.cells[at].top = g.cells[at].front = g.cells[at].right = -1;
+        if (!m.theirs[at]) g.cells[at].top = g.cells[at].front = g.cells[at].right = -1;
     return g;
 }
 
