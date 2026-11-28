@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.24-beta.61 — what's new · 2026-11-29
+
+The neighbouring maps in 3D past the map's edge (first step, Direct3D 12 with «Своя земля»):
+- Past the map's edge there is now the neighbouring maps' real land: relief, textures, shadows, trees and houses - instead of a flat made-up band. From prt_fild08 Prontera's streets show right past the wall, Izlude by its bay to the east.
+- The map's land and the neighbours' meet with no step; the made-up land stays only where the world map has no map.
+- The haze begins where the neighbours end, and the far horizon no longer repeats them.
+- For now it shows with «Своя земля»; for everyone in the next beta.
+
 # uaRO Graphics 3.0.24-beta.60 — what's new · 2026-11-29
 
 The real horizon in the 3D view:
