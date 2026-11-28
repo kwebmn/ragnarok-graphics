@@ -222,16 +222,16 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const
             files.push_back(m);
         }
         models = modelsOf(keep, files, tex);
-        if (l.w.waterKnown) water = waterOf(l.g, l.w.waterLevel);
+        for (FarPart& p : models.parts) {  // each instance's foot: the ground under it
+            const float y = groundAt(l.g, p.x, p.z);
+            if (!std::isnan(y)) p.base = y;
+        }
+        if (l.w.waterKnown) water = waterOf(l.g, l.w.waterLevel, openSea(l.g, l.w.waterLevel));
     }
     const bool sea = l.world && l.w.waterKnown && ours.waterKnown && seaMap(ground, l.w.waterLevel);
     const float lift = liftOf(ground, ours.ground, sea, ours.water, l.w.waterLevel);
     for (FarMesh* m : {&ground, &models, &water}) place(*m, dx, dz, lift);
-    if (town) {  // the landmarks raised by distance, over their own ground's median
-        const float med = medianHeight(ground);
-        raise(ground, med, 0.0f, 0.0f, k);
-        raise(models, med, 0.0f, 0.0f, k);
-    }
+    if (town) raiseModels(models, k);  // the landmarks' buildings taller by distance (3.0.24-beta.60: not the ground)
     for (FarMesh* m : {&ground, &water}) dropInside(*m, ours.halfX, ours.halfZ);  // over this map's own place
     out = std::move(ground);
     append(out, models);
@@ -312,6 +312,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     if (!stats.stopped) {
         const Clock::time_point d0 = Clock::now();
         finish(out);  // the silhouettes' coverage
+        evenLastRow(out);  // what the sky pass goes on with under the strip
         stats.drawMs += msSince(d0);
     }
     stats.readMs = kept.readMs;

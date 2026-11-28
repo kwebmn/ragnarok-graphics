@@ -226,3 +226,24 @@ TEST(real_horizon_raster_soft_edges) {
     }
     CHECK(partial > 5 && whole > 20);
 }
+
+// 3.0.24-beta.60 (R-56R8F6: stripes under Izlude): the strip's lowest row made one colour - its own mean - since the
+// sky pass goes on with it under the strip (a varied row drew a curtain of stripes down there)
+TEST(real_horizon_raster_even_last_row) {
+    Strip s;
+    begin(s, 8, 4);
+    for (int x = 0; x < 8; ++x) {
+        uint8_t* land = &s.land[(size_t(3) * 8 + size_t(x)) * 4];
+        uint8_t* light = &s.light[(size_t(3) * 8 + size_t(x)) * 4];
+        land[0] = x < 4 ? 200 : 0, land[1] = 0, land[2] = x < 4 ? 0 : 200, land[3] = 255;
+        light[0] = light[1] = 128, light[2] = 255, light[3] = x < 4 ? 10 : 30;
+    }
+    s.land[(size_t(2) * 8) * 4] = 77;  // a row above: as it is
+    evenLastRow(s);
+    for (int x = 0; x < 8; ++x) {
+        const uint8_t* land = &s.land[(size_t(3) * 8 + size_t(x)) * 4];
+        CHECK(land[0] == 100 && land[2] == 100 && land[3] == 255);
+        CHECK(s.light[(size_t(3) * 8 + size_t(x)) * 4 + 3] == 20);
+    }
+    CHECK(s.land[(size_t(2) * 8) * 4] == 77);
+}

@@ -243,6 +243,7 @@ FarMesh modelsOf(const std::vector<rsw::Model>& instances, const std::vector<con
         std::unordered_map<CornerKey, uint32_t, CornerHash> shared;
         std::vector<float> sums;  // the instance's vertices' normals, summed
         const uint32_t base = uint32_t(m.v.size());
+        const size_t firstTriangle = m.i.size();
         for (const rsm::Face& f : file->faces) {
             if (f.texture < 0 || size_t(f.texture) >= file->textures.size()) continue;
             const std::string& name = file->textures[size_t(f.texture)];
@@ -292,11 +293,30 @@ FarMesh modelsOf(const std::vector<rsw::Model>& instances, const std::vector<con
             normalize(s, kUp);
             std::copy(s, s + 3, m.v[k].normal);
         }
+        if (m.i.size() > firstTriangle)
+            m.parts.push_back({base, uint32_t(m.v.size()) - base, at.pos[1], at.pos[0], at.pos[2]});
     }
     return m;
 }
 
-FarMesh waterOf(const gnd::Ground& g, float level) {
+bool openSea(const gnd::Ground& g, float level) {
+    size_t wet = 0;
+    for (const gnd::Cell& c : g.cells)
+        wet += c.top < 0 || (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f > level ? 1 : 0;  // up is -y
+    return wet * 3 > g.cells.size();
+}
+
+float groundAt(const gnd::Ground& g, float x, float z) {
+    const float gx = x / g.zoom + float(g.width) * 0.5f, gz = z / g.zoom + float(g.height) * 0.5f;
+    const int i = int(std::floor(gx)), j = int(std::floor(gz));
+    if (g.zoom <= 0 || i < 0 || j < 0 || i >= g.width || j >= g.height) return std::nanf("");
+    const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
+    const float fu = gx - float(i), fv = gz - float(j);
+    const float top = c.h[0] + (c.h[1] - c.h[0]) * fu, bottom = c.h[2] + (c.h[3] - c.h[2]) * fu;
+    return top + (bottom - top) * fv;
+}
+
+FarMesh waterOf(const gnd::Ground& g, float level, bool sea) {
     FarMesh m;
     const float hw = float(g.width) * 0.5f, hh = float(g.height) * 0.5f;
     for (int j = 0; j < g.height; ++j) {
@@ -305,7 +325,7 @@ FarMesh waterOf(const gnd::Ground& g, float level) {
             bool wet = false;
             if (i < g.width) {
                 const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
-                wet = c.top >= 0 && (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f > level;  // under it: up is -y
+                wet = c.top >= 0 ? (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f > level : sea;  // under it: up is -y
             }
             if (wet && from < 0) from = i;
             if (!wet && from >= 0) {
@@ -341,14 +361,18 @@ float liftOf(const FarMesh& ground, const FarMesh& ours, bool sea, float ourWate
 
 void place(FarMesh& m, float dx, float dz, float lift) {
     for (FarVertex& v : m.v) v.pos[0] += dx, v.pos[1] += lift, v.pos[2] += dz;
+    for (FarPart& p : m.parts) p.x += dx, p.base += lift, p.z += dz;
 }
 
-void raise(FarMesh& m, float med, float eyeX, float eyeZ, float k) {
+void raiseModels(FarMesh& m, float k) {
     if (!(k > 1.0f)) return;
-    for (FarVertex& v : m.v) {
-        if (v.pos[1] >= med) continue;  // at the median or under it: as it is (up is -y)
-        const float dx = v.pos[0] - eyeX, dz = v.pos[2] - eyeZ;
-        v.pos[1] = med + (v.pos[1] - med) * raiseOf(std::sqrt(dx * dx + dz * dz) / kUnitsPerCell, k);
+    for (const FarPart& p : m.parts) {
+        const float f = raiseOf(std::sqrt(p.x * p.x + p.z * p.z) / kUnitsPerCell, k);
+        if (!(f > 1.0f)) continue;
+        for (uint32_t q = p.first; q < p.first + p.count && q < m.v.size(); ++q) {
+            float& y = m.v[q].pos[1];
+            if (y < p.base) y = p.base + (y - p.base) * f;  // over its foot (up is -y); under the ground as it is
+        }
     }
 }
 
@@ -398,6 +422,10 @@ void append(FarMesh& to, const FarMesh& from) {
     for (size_t t = 0; t < added; ++t) {
         to.tex.push_back(t < from.tex.size() ? from.tex[t] : -1);
         to.flags.push_back(t < from.flags.size() ? from.flags[t] : 0);
+    }
+    for (FarPart p : from.parts) {
+        p.first += base;
+        to.parts.push_back(p);
     }
 }
 
