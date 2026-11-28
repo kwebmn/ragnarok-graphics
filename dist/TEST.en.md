@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.24-beta.60 — what's new · 2026-11-29
+
+The real horizon in the 3D view:
+- Izlude and the other towns by the sea no longer stand on a tall plateau with striped cliffs: the sea round them is drawn now also where there is no ground under the water.
+- No more curtain of vertical stripes under the far land - an even ground there.
+- Far towns and castles are raised by their buildings, not their ground: houses and towers taller, hills and islands at their own height.
+- A map's first visit makes its horizon anew once more (1-2 s).
+
 # uaRO Graphics 3.0.24-beta.59 — what's new · 2026-11-29
 
 The real horizon in the 3D view - no longer blocky or hazy:
