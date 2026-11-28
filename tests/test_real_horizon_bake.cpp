@@ -44,6 +44,35 @@ std::string gndOf(int w, int h, float y, const std::string& tex) {
     return s;
 }
 
+// a w x h ground (zoom 10), flat at 0: its cells within `border` of its edge in `edge`, the others in `inner`
+std::string gndTwo(int w, int h, const std::string& inner, const std::string& edge, int border) {
+    std::string s = "GRGN";
+    s += char(1), s += char(7);
+    put<int32_t>(s, w), put<int32_t>(s, h), put<float>(s, 10.0f);
+    put<int32_t>(s, 2), put<int32_t>(s, 80);
+    for (const std::string& tex : {inner, edge}) {
+        std::string name = tex;
+        name.resize(80, '\0');
+        s += name;
+    }
+    put<int32_t>(s, 1), put<int32_t>(s, 8), put<int32_t>(s, 8), put<int32_t>(s, 1);
+    s.append(64, char(255));
+    s.append(192, char(0));
+    put<int32_t>(s, 2);
+    for (int16_t texture = 0; texture < 2; ++texture) {
+        for (int k = 0; k < 8; ++k) put<float>(s, 0.0f);
+        put<int16_t>(s, texture), put<uint16_t>(s, 0);
+        s.append(4, char(255));
+    }
+    for (int j = 0; j < h; ++j)
+        for (int i = 0; i < w; ++i) {
+            for (int q = 0; q < 4; ++q) put<float>(s, 0.0f);
+            const bool atEdge = i < border || j < border || i >= w - border || j >= h - border;
+            put<int32_t>(s, atEdge ? 1 : 0), put<int32_t>(s, -1), put<int32_t>(s, -1);
+        }
+    return s;
+}
+
 // a 2 x 2 picture of one colour, 24 bits as the game's textures
 std::string bmpOf(uint32_t argb) {
     std::string b(54 + 16, '\0');
@@ -142,4 +171,17 @@ TEST(real_horizon_bake_threads) {
     CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, hostPool(4), b, sb));
     CHECK(a.land == b.land);
     CHECK(a.light == b.light);
+}
+
+// 3.0.24-beta.59 (the offline strip of Prontera: grey land under the horizon - its cobbles): the land under the gaps in
+// the colour of this map's edge (a town's grass outside its walls), not of its most common ground
+TEST(real_horizon_bake_land_by_the_edge) {
+    World w = world();
+    w.files["data\\here.gnd"] = gndTwo(80, 80, "c.bmp", "g.bmp", 10);  // grey cobbles inside, grass round them
+    w.files["data\\texture\\c.bmp"] = bmpOf(0xFF909090u);
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    const uint8_t* west = at(s, 0.5f, -0.015f);  // no neighbour there: the land under
+    CHECK(west[3] > 200 && west[1] > 2 * west[0] && west[1] > 2 * west[2]);  // green
 }

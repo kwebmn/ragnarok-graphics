@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.59 (the owner on beta.58: «смотрится квадратно», «дымка, туман всю картину портит»)
+        {"real_horizon_59", "3.0.24-beta.59", "view3d.panorama",
+         {"3D view: the horizon in its own pictures, the haze lighter",
+          "3D-режим: обрій у власних текстурах, серпанок легший",
+          "3D-режим: горизонт в своих текстурах, дымка легче"},
+         {"In prt_fild08 look north: Prontera's houses, roofs and trees in their own pictures, the walls without dark "
+          "stripes, the shade a soft grey-blue, not black. In gef_fild07 look east: Geffen's walls, purple roofs and "
+          "the tower. Raise the camera: the field's far ground meets the land beyond, no white band of haze before "
+          "it. The first visit of a map takes 1-2 s again (the old strips are made anew).",
+          "На prt_fild08 подивіться на північ: будинки, дахи й дерева Пронтери у власних текстурах, стіни без темних "
+          "смуг, тінь м'яка сіро-блакитна, не чорна. На gef_fild07 подивіться на схід: стіни Геффена, фіолетові дахи "
+          "й вежа. Підніміть камеру: далека земля поля сходиться із землею за ним, без білої смуги серпанку перед нею. "
+          "Перший прихід на карту знову 1-2 с (старі смуги готуються наново).",
+          "На prt_fild08 посмотрите на север: дома, крыши и деревья Пронтеры в своих текстурах, стены без тёмных "
+          "полос, тень мягкая серо-голубая, не чёрная. На gef_fild07 посмотрите на восток: стены Геффена, фиолетовые "
+          "крыши и башня. Поднимите камеру: дальняя земля поля сходится с землёй за ним, без белой полосы дымки перед "
+          "ней. Первый приход на карту снова 1-2 с (старые полосы готовятся заново)."}},
         // 3.0.24-beta.58 (the owner 28.11: «делай» - the real horizon, K = 4, on by default)
         {"real_horizon_58", "3.0.24-beta.58", "view3d.panorama",
          {"3D view: the real horizon - the neighbouring maps on it",

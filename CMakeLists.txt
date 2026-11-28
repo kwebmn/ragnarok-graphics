@@ -105,6 +105,10 @@ target_include_directories(uagfx_core PUBLIC src)
 target_compile_options(uagfx_core PRIVATE -Wall -Wextra)
 # 3.0.22-beta.11: the horizon's CPU twin marches rays - optimised in every build (the host's is Debug)
 set_source_files_properties(src/core/horizon_terrain.cpp PROPERTIES COMPILE_OPTIONS "-O2")
+# 3.0.24-beta.59: the real horizon's bake too - the host tests and tools/real_horizon_preview time it as players get it
+set_source_files_properties(src/core/real_horizon_raster.cpp src/core/real_horizon_mesh.cpp
+                            src/core/real_horizon_texture.cpp src/core/real_horizon_bake.cpp
+                            PROPERTIES COMPILE_OPTIONS "-O2")
 target_link_libraries(uagfx_core PUBLIC uagfx_miniz uagfx_webp uagfx_stb uagfx_minimp3 uagfx_libdeflate)
 
 # 3.0.18-beta.7: RmlUi 6.3's core (third_party/rmlui, MIT; its FreeType font engine left out - ours is GDI's).
@@ -257,4 +261,8 @@ else()
     add_executable(horizon_preview tools/horizon_preview.cpp)
     target_compile_options(horizon_preview PRIVATE -O2 -Wall -Wextra)
     target_link_libraries(horizon_preview PRIVATE uagfx_core pthread)
+    # 3.0.24-beta.59: the real horizon's strip off the player's PC, from map files kept here
+    add_executable(real_horizon_preview tools/real_horizon_preview.cpp)
+    target_compile_options(real_horizon_preview PRIVATE -O2 -Wall -Wextra)
+    target_link_libraries(real_horizon_preview PRIVATE uagfx_core pthread)
 endif()

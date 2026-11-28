@@ -8,6 +8,7 @@
 #include "core/real_horizon.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/real_horizon_raster.hpp"
+#include "core/real_horizon_texture.hpp"
 #include "real_horizon_pool.hpp"
 #include "test.hpp"
 
@@ -46,6 +47,7 @@ TEST(real_horizon_raster_rows) {
     Strip s;
     begin(s, kW, kH);
     draw(s, wall(1000.0f, 0.0f, 0.05f, 100.5f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f);  // its top at rise ~0.0995
+    finish(s);
     CHECK(at(s.land, 1, rowOf(0.05f))[3] == 255);
     CHECK(at(s.land, 1, rowOf(0.2f))[3] == 0);
     CHECK(at(s.land, 1, rowOf(0.12f))[3] == 0);
@@ -56,6 +58,7 @@ TEST(real_horizon_raster_seam) {
     Strip s;
     begin(s, kW, kH);
     draw(s, wall(1000.0f, 0.0f, 0.12f, 200.0f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f);  // u 0.98 .. 0.02
+    finish(s);
     const int row = rowOf(0.05f);
     CHECK(at(s.land, 0, row)[3] == 255);
     CHECK(at(s.land, kW - 1, row)[3] == 255);
@@ -68,6 +71,7 @@ TEST(real_horizon_raster_depth) {
     begin(s, kW, kH);
     draw(s, wall(2000.0f, 1.0f, 0.1f, 300.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f);  // far: red
     draw(s, wall(1000.0f, 1.0f, 0.1f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f);  // near: blue
+    finish(s);
     const int x = int(horizon::uOf(std::cos(1.0f), std::sin(1.0f)) * kW);
     const uint8_t* low = at(s.land, x, rowOf(0.02f));
     CHECK(low[2] > 200 && low[0] < 20);  // the near blue in front
@@ -85,6 +89,8 @@ TEST(real_horizon_raster_threads) {
     begin(b, kW, kH);
     draw(a, m, 0.0f, 2.6e-5f);
     draw(b, m, 0.0f, 2.6e-5f, hostPool(4));
+    finish(a);
+    finish(b);
     CHECK(a.land == b.land);
     CHECK(a.light == b.light);
 }
@@ -93,6 +99,7 @@ TEST(real_horizon_raster_premultiplied) {
     Strip s;
     begin(s, kW, kH);
     draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 0.5f, 0.5f, 0.5f), 0.0f, 2.6e-5f);
+    finish(s);
     const int row = rowOf(0.05f);
     CHECK(at(s.land, 1, row)[3] == 255);
     const uint8_t* empty = at(s.land, kW / 2, row);
@@ -116,6 +123,7 @@ TEST(real_horizon_land_ring) {
     Strip s;  // drawn: the land under the horizon's rows, below the eye
     begin(s, kW, kH);
     draw(s, ring, 0.0f, 2.6e-5f, hostPool(2));
+    finish(s);
     CHECK(at(s.land, kW / 3, rowOf(-0.01f))[3] == 255);
     CHECK(at(s.land, kW / 3, rowOf(0.05f))[3] == 0);
 }
@@ -127,6 +135,7 @@ TEST(real_horizon_raster_mirror) {
     begin(s, kW, kH);
     draw(s, wall(1000.0f, 0.0f, 0.05f, 100.0f, 1.0f, 0.0f, 0.0f), 0.0f, 2.6e-5f);  // east, facing the eye (-x)
     draw(s, wall(1000.0f, 1.5707963f, 0.05f, 100.0f, 0.0f, 0.0f, 1.0f), 0.0f, 2.6e-5f);  // north, facing -z
+    finish(s);
     const int row = rowOf(0.05f);
     Strip x = s;
     mirror(x, -1, 1);
@@ -146,4 +155,74 @@ TEST(real_horizon_raster_mirror) {
     Strip same = s;
     mirror(same, 1, 1);
     CHECK(same.land == s.land && same.light == s.light);
+}
+
+// 3.0.24-beta.59 (R-3G7PXB: Prontera's walls striped light and dark): a thin wall's two faces at one distance - the
+// face turned to the eye is drawn whichever comes first; the one turned away only where nothing faces the eye
+TEST(real_horizon_raster_front_wins) {
+    FarMesh out = wall(1000.0f, 0.0f, 0.05f, 100.0f, 1.0f, 0.0f, 0.0f);  // its corners turn away from the eye: red
+    FarMesh in = out;  // the same place, its corners turned toward the eye: blue
+    std::swap(in.i[1], in.i[2]);
+    std::swap(in.i[3], in.i[5]);
+    for (FarVertex& v : in.v) v.albedo[0] = 0.0f, v.albedo[2] = 1.0f;
+    for (int order = 0; order < 2; ++order) {
+        Strip s;
+        begin(s, kW, kH);
+        draw(s, order ? out : in, 0.0f, 2.6e-5f);
+        draw(s, order ? in : out, 0.0f, 2.6e-5f);
+        finish(s);
+        const uint8_t* c = at(s.land, 1, rowOf(0.05f));
+        CHECK(c[2] > 200 && c[0] < 20);  // blue: the face toward the eye
+    }
+}
+
+// a textured wall: its picture's colours where it is kept, nothing where it is see-through (a leaf's gaps)
+TEST(real_horizon_raster_textured) {
+    std::vector<uint32_t> argb(16 * 16);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) argb[size_t(y) * 16 + size_t(x)] = y < 8 ? 0xFF20C020u : 0xFFFF00FFu;
+    std::vector<FarTexture> table(1);
+    CHECK(farTextureOf(argb, 16, 16, false, table[0]));
+    FarMesh m = wall(1000.0f, 0.0f, 0.1f, 200.0f, 1.0f, 1.0f, 1.0f);
+    // v runs down the wall: its top half (v 0..0.5) green, its lower half see-through
+    m.v[0].uv[0] = 0.0f, m.v[0].uv[1] = 1.0f;
+    m.v[1].uv[0] = 1.0f, m.v[1].uv[1] = 1.0f;
+    m.v[2].uv[0] = 0.0f, m.v[2].uv[1] = 0.0f;
+    m.v[3].uv[0] = 1.0f, m.v[3].uv[1] = 0.0f;
+    m.tex = {0, 0};
+    m.flags = {kTwoSided, kTwoSided};
+    Strip s;
+    begin(s, kW, kH);
+    draw(s, m, 0.0f, 2.6e-5f, nullptr, &table);
+    finish(s);
+    const uint8_t* high = at(s.land, 1, rowOf(0.15f));
+    CHECK(high[3] == 255 && high[1] > 2 * high[0] && high[1] > 100);  // green, linear
+    CHECK_EQ(int(at(s.land, 1, rowOf(0.03f))[3]), 0);  // see-through
+}
+
+// a slanting edge: the texels it crosses partly covered (the silhouette smooth), premultiplied by it
+TEST(real_horizon_raster_soft_edges) {
+    FarMesh m;
+    const float p[3][3] = {{1000.0f, 0.0f, -20.0f}, {1000.0f, 0.0f, 60.0f}, {1000.0f, -150.0f, -20.0f}};
+    for (const auto& q : p) {
+        FarVertex v{};
+        for (int k = 0; k < 3; ++k) v.pos[k] = q[k];
+        v.albedo[0] = v.albedo[1] = v.albedo[2] = 1.0f;
+        v.normal[0] = -1.0f;
+        v.shadow = 1.0f;
+        m.v.push_back(v);
+    }
+    m.i = {0, 1, 2};
+    Strip s;
+    begin(s, kW, kH);
+    draw(s, m, 0.0f, 2.6e-5f);
+    finish(s);
+    int partial = 0, whole = 0;
+    for (size_t k = 0; k < size_t(kW) * kH; ++k) {
+        const uint8_t a = s.land[k * 4 + 3];
+        partial += a > 0 && a < 255 ? 1 : 0;
+        whole += a == 255 ? 1 : 0;
+        CHECK(s.land[k * 4] <= a);  // premultiplied
+    }
+    CHECK(partial > 5 && whole > 20);
 }

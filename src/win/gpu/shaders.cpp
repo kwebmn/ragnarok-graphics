@@ -1542,7 +1542,10 @@ void hzLightFor(float night, float rise, out float3 sun, out float3 ambient) {
 float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves) {
     float rise = -dir.y;
     float v = (hzRiseHigh - rise) / (hzRiseHigh - hzRiseLow);
-    if (fade <= 0.0 || v < 0.0 || v > 1.0) return sky;
+    if (fade <= 0.0 || v < 0.0) return sky;
+    // 3.0.24-beta.59 (the owner on beta.58: «какая-то дымка, туман всю картину портит»; R-3G7PXB): under the strip its
+    // lowest row's land goes on - the far ground of the map hazes into the land beyond, not into the sky's white
+    v = min(v, 1.0);  // (hzFetch keeps to its last row)
     float u = frac(atan2(dir.z, dir.x) / 6.2831853 + 1.0);
     float4 colour = hzFetch(tex1, u, v);
     if (colour.a <= 0.002) return sky;
@@ -1561,7 +1564,11 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float3 toward = sunKnown ? normalize(float3(light.x, -light.y, light.z)) : normalize(float3(0.5, 0.7, 0.5));
     float3 sun, ambient;
     hzLightFor(night, toward.y, sun, ambient);  // toward up: its y the sine of the light's height
-    float3 lit = albedo * (ambient * (0.55 + 0.45 * n.y) + sun * max(dot(n, toward), 0.0) * saturate(detail.b));
+    // 3.0.24-beta.59 (R-3G7PXB: the real horizon's walls in shade near black, navy): the shade's light the sky's blue
+    // and a share of the sun's thrown back, the walls lit as the ground - a wall in shade about a third of one in the
+    // sun, as the game's own (tools/real_horizon_preview's twin)
+    float3 fill = ambient * (0.75 + 0.25 * n.y) + sun * 0.18;
+    float3 lit = albedo * (fill + sun * max(dot(n, toward), 0.0) * saturate(detail.b));
     // 3.0.22-beta.16 (R-PTSZNW «горы в небе»): hazed into the air a shade darker and bluer than the sky at the horizon
     // (core horizon::airOf) - into the sky's own colour the land's feet were lost in it, its peaks hung in the sky
     float3 shown = lerp(hzDisplay(lit), horizon * float3(0.80, 0.86, 0.94), saturate(detail.a));
@@ -3109,8 +3116,12 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
     }
     float dist = length(seen);
     float reach = max(sourceRect.w, 1.0);
-    float haze = smoothstep(reach * 0.1, reach, dist);
-    haze = haze * haze * (vault ? 0.92 : 0.78);
+    // 3.0.24-beta.59 (the owner on beta.58: «какая-то дымка, туман всю картину портит»): with the panorama's land
+    // behind (its part 128) the haze comes late and light - from 0.45 of the reach, 0.6 at most before it is whole -
+    // the map's far ground meets the land beyond as it is, not through a veil from 0.1 of the reach
+    bool panorama = !vault && (uint(uiPixels.z + 0.5) & 128u) != 0u;
+    float haze = smoothstep(reach * (panorama ? 0.45 : 0.1), reach, dist);
+    haze = haze * haze * (vault ? 0.92 : panorama ? 0.6 : 0.78);
     // 3.0.19-beta.21 (R-4JGBJS): whole 100 past the reach (core view3d::kHazeWholePast) - the own ground ends
     // there in the 3D view, the game's far plane (1500) no edge
     float whole = smoothstep(reach, reach + 100.0, dist);
