@@ -200,34 +200,65 @@ Reader::Reader(std::string gameDir) : dir_(std::move(gameDir)) {}
 Reader::Reader(std::string gameDir, bool updatesOnly) : dir_(std::move(gameDir)), updatesOnly_(updatesOnly) {}
 Reader::~Reader() = default;
 
+void Reader::list() {
+    if (listed_) return;
+    listed_ = true;
+    for (const auto& [path, isGrf] : archivePaths(dir_, updatesOnly_)) {
+        auto a = std::make_unique<Archive>();
+        a->path = path;
+        a->grf = isGrf;
+        archives_.push_back(std::move(a));
+    }
+}
+
+bool Reader::opened(Archive& a) {
+    if (!a.tried) {
+        a.tried = true;
+        std::string why;
+        const auto all = [](const std::string&) { return true; };
+        a.ok = a.grf ? openShared(a.path, a.g, why) : a.zip.open(a.path, all, why);  // 3.0.19-beta.44: shared
+        if (!a.ok) LOG_INFO("game files: %s cannot be read (%s)", a.path.c_str(), why.c_str());
+    }
+    return a.ok;
+}
+
 bool Reader::read(const std::string& entry, std::vector<uint8_t>& out, std::string* from) {
     if (readWhole(dir_ + "\\" + entry, out)) {
         if (from) *from = "the data folder";
         return true;
     }
-    if (!listed_) {
-        listed_ = true;
-        for (const auto& [path, isGrf] : archivePaths(dir_, updatesOnly_)) {
-            auto a = std::make_unique<Archive>();
-            a->path = path;
-            a->grf = isGrf;
-            archives_.push_back(std::move(a));
-        }
-    }
+    list();
     const std::string want = lower(entry);
     for (auto& ap : archives_) {
         Archive& a = *ap;
-        if (!a.tried) {
-            a.tried = true;
-            std::string why;
-            const auto all = [](const std::string&) { return true; };
-            a.ok = a.grf ? openShared(a.path, a.g, why) : a.zip.open(a.path, all, why);  // 3.0.19-beta.44: shared
-            if (!a.ok) LOG_INFO("game files: %s cannot be read (%s)", a.path.c_str(), why.c_str());
-        }
-        if (!a.ok) continue;
+        if (!opened(a)) continue;
         std::string error;
         if (a.grf ? a.g.find(entry) && a.g.read(entry, out, error) : a.zip.has(want) && a.zip.read(want, out, error)) {
             if (from) *from = a.path.substr(a.path.find_last_of('\\') + 1);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Reader::sizeOf(const std::string& entry, uint64_t& size) {
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    if (GetFileAttributesExA((dir_ + "\\" + entry).c_str(), GetFileExInfoStandard, &d) &&
+        !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        size = (uint64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
+        return true;
+    }
+    list();
+    const std::string want = lower(entry);
+    for (auto& ap : archives_) {
+        Archive& a = *ap;
+        if (!opened(a)) continue;
+        if (a.grf) {
+            if (const grf::Entry* e = a.g.find(entry)) {
+                size = e->size;
+                return true;
+            }
+        } else if (a.zip.sizeOf(want, size)) {
             return true;
         }
     }

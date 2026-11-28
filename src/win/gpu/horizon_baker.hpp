@@ -1,0 +1,54 @@
+#pragma once
+// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 5; the owner 28.11: «то что игрок описал, но
+// для каждой карты и местности отдельно», «устраивает если 1-2 сек»): the 3D view's real horizon baked on a thread of
+// its own, off the renderer's frames - the map's neighbours on the world sheet (core/real_horizon_bake) read as the
+// game reads them (gamefiles::Reader), kept in uaro-graphics\cache\horizon\<map>.hz for the next visit; a map off
+// the sheet (or none of its neighbours read): its climate's invented land on the CPU (core/real_horizon_twin). The
+// strip turned into the game's axes (realhz::mirror) and taken by the renderer, which uploads it into the panorama's
+// two textures.
+#include <windows.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace uagfx::gpu {
+
+class HorizonBaker {
+public:
+    struct Ask {
+        std::string map, gameDir, region;  // region: horizon::climateRegion's
+        float k = 4.0f;                    // [view3d] far_landmarks
+        int w = 0, h = 0;                  // the card's level (horizon::levelForCard)
+        float mapRadius = 0.0f;            // the climate's land lies past it
+        int axisX = 1, axisZ = 1;          // map::Axes' signs (1 while not known)
+        bool operator==(const Ask& o) const;
+        bool operator!=(const Ask& o) const { return !(*this == o); }
+    };
+    struct Result {
+        Ask ask;
+        int w = 0, h = 0;
+        std::vector<uint8_t> land, light;  // RGBA8 rows: the panorama's two layers
+        bool real = false;                 // its neighbours'; false: its climate's
+    };
+    HorizonBaker();
+    ~HorizonBaker();
+    HorizonBaker(const HorizonBaker&) = delete;
+    HorizonBaker& operator=(const HorizonBaker&) = delete;
+    // Another ask than the last: the bake under way stops between neighbours, this one starts
+    void ask(const Ask& a);
+    // The last ask's strip once it is done - once
+    bool take(Result& out);
+
+private:
+    struct Shared;
+    static DWORD WINAPI threadMain(void* self);
+    void loop();
+    std::unique_ptr<Shared> shared_;
+    HANDLE thread_ = nullptr;
+    Ask last_;
+    bool asked_ = false;
+};
+
+}  // namespace uagfx::gpu
