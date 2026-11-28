@@ -118,7 +118,8 @@ bool oursOf(Shared& sh, const std::string& map, Ours& o) {
     std::vector<uint8_t> bytes;
     std::string error;
     gnd::Ground g;
-    if (!readFile(sh, "data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error)) return false;
+    if (!readFile(sh, "data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
+        return false;
     rsw::World w;
     if (readFile(sh, "data\\" + map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error))
         o.water = w.waterLevel, o.waterKnown = w.waterKnown;
@@ -155,7 +156,8 @@ FarMesh neighbourOf(Shared& sh, const Neighbour& n, const Ours& ours, float k) {
     std::vector<uint8_t> bytes;
     std::string error;
     gnd::Ground g;
-    if (!readFile(sh, "data\\" + n.map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error)) return out;
+    if (!readFile(sh, "data\\" + n.map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
+        return out;
     rsw::World w;
     const bool hasWorld =
         readFile(sh, "data\\" + n.map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error);
