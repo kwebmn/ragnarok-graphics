@@ -60,7 +60,29 @@ desert; the strip close by is a picture with the wrong parallax.
 - Windows (MCP): the frame's cost with the near ring on the laptop (Radeon 610M) and the desktop; prt_fild08 (Prontera
   north, Izlude east), gef_fild07 (Geffen east), a sea map (Alberta), a map in a corner of the sheet.
 
-## Open (to the owner)
+## Decided by the owner (29.11, after the mock-ups https://uaro.kiev.ua/docs/near-ring/)
 
-1. The reach: ground 160 cells and models 100 cells past the edge - or further (more of the card's time and memory)?
-2. The default: on for everyone (ground and models), or on with weak cards at «ground» alone, or off?
+1. «Вариант 1: соседи в 3D вплотную» - as the mock-ups draw them: the eight neighbours whole, not a 160-cell band
+   (kNearGround / kNearModels: the whole map).
+2. «всем» - on for everyone by default, ground and models.
+3. «да, делай так как предлагаешь» - a gap of the world sheet next to a sea map is sea, not land.
+
+## How (found in the code, 29.11)
+
+- The renderer draws past the game's sight (the 3D view's [view3d] distance, 1200 by default; the haze whole there)
+  only the own ground's parts: the map's own ground (`OwnGround`, «Своя земля», off by default), its far models
+  («Дома и деревья вдали») and the third mesh (today the invented outskirts; walls-only mode draws it with «Своя
+  земля» off). Direct3D 11 draws none of it.
+- So: the near ring becomes the third mesh (one merged ground of the neighbours: their cells at their offsets in GND
+  cells, lifted, stitched; their textures and lightmaps appended to the map's own - the lightmaps deduped), its models
+  appended to the far models; the own pass and the haze reach out to the near ring's end; a near mode for «Своя
+  земля» off (like walls-only: the map's own ground and models drawn only past the game's sight, the third mesh whole).
+
+## Betas
+
+- 3.0.24-beta.61: core/near_ring (the merge, the stitch, the cut of this map's place, the lightmaps' dedupe), the
+  third mesh from it in MapWorld (the outskirts kept in the sheet's gaps, sea beside a sea map), the neighbours'
+  models with the far models, the own pass and the haze to the ring's end, the far strip without the ring - seen
+  with «Своя земля» on.
+- 3.0.24-beta.62: the near mode with «Своя земля» off - on for everyone ([view3d] near_maps, on by default).
+- Then: the laptop's frames (MCP), the sea in the far strip's gaps, polish.
