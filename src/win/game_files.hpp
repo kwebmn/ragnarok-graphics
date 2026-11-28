@@ -24,9 +24,13 @@ public:
     Reader(std::string gameDir, bool updatesOnly);
     ~Reader();
     bool read(const std::string& entry, std::vector<uint8_t>& out, std::string* from = nullptr);
+    // 3.0.24-beta.58 (the real horizon's cache key): its size once read, where read() finds it, without reading it
+    bool sizeOf(const std::string& entry, uint64_t& size);
 
 private:
     struct Archive;
+    void list();               // the archives, listed when first needed
+    bool opened(Archive& a);   // opened when first looked in
     std::string dir_;
     std::vector<std::unique_ptr<Archive>> archives_;
     bool listed_ = false;
