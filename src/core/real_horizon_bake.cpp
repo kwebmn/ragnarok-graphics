@@ -195,7 +195,8 @@ struct Loaded {
 // Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground. Its models at
 // this map's edge (within kNearMargin of it - a field's copy of the town's wall it borders) left out: drawn from this
 // map's middle they stood behind the town's own, seen past them from where the player walks (R-GD27VW)
-FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const Ours& ours, float k) {
+FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const Ours& ours, float k,
+                    float nearCut) {
     FarMesh out;
     if (!l.ground) return out;
     const TextureOf tex = [&kept](const std::string& name, int& index, float rgb[3]) {
@@ -212,8 +213,8 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const
         for (const rsw::Model& mo : l.w.models) {
             const rsm::Model* m = kept.model(mo.file);
             if (!m) continue;
-            if (std::fabs(dx + mo.pos[0]) < ours.halfX + kNearMargin &&
-                std::fabs(dz + mo.pos[2]) < ours.halfZ + kNearMargin)
+            const float margin = std::max(kNearMargin, nearCut);  // 3.0.24-beta.61: the near ring's in 3D
+            if (std::fabs(dx + mo.pos[0]) < ours.halfX + margin && std::fabs(dz + mo.pos[2]) < ours.halfZ + margin)
                 continue;
             const float height = (m->hi[1] - m->lo[1]) * std::fabs(mo.scale[1]);
             const float width = std::max(m->hi[0] - m->lo[0], m->hi[2] - m->lo[2]) * std::fabs(mo.scale[0]);
@@ -232,7 +233,8 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const
     const float lift = liftOf(ground, ours.ground, sea, ours.water, l.w.waterLevel);
     for (FarMesh* m : {&ground, &models, &water}) place(*m, dx, dz, lift);
     if (town) raiseModels(models, k);  // the landmarks' buildings taller by distance (3.0.24-beta.60: not the ground)
-    for (FarMesh* m : {&ground, &water}) dropInside(*m, ours.halfX, ours.halfZ);  // over this map's own place
+    for (FarMesh* m : {&ground, &water})  // over this map's own place (3.0.24-beta.61: and the near ring's)
+        dropInside(*m, ours.halfX + nearCut, ours.halfZ + nearCut);
     out = std::move(ground);
     append(out, models);
     append(out, water);
@@ -293,7 +295,8 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
                 textures.insert(textures.end(), m->textures.begin(), m->textures.end());
         fillTextures(kept, textures, run);
         std::vector<FarMesh> built(count);
-        runAll(run, count, [&](size_t i) { built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k); });
+        runAll(run, count,
+               [&](size_t i) { built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k, ask.nearCut); });
         loaded.clear();
         stats.buildMs += std::max(0.0, msSince(b0) - (kept.readMs - readBefore));
         for (size_t i = 0; i < count; ++i) {

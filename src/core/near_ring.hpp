@@ -26,7 +26,7 @@ struct Piece {
 struct Merged {
     gnd::Ground g;
     int ox = 0, oy = 0;          // this map's first cell in it
-    std::vector<uint8_t> near;   // a cell's: 1 a neighbour's
+    std::vector<uint8_t> theirs;  // a cell's: 1 a neighbour's (not «near»: windef.h makes it nothing)
     struct Rect {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // a piece's cells [x0, x1) x [y0, y1) in it
     };

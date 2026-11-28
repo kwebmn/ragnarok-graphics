@@ -63,7 +63,7 @@ TEST(near_ring_merge_places_and_indices) {
     CHECK(n.top >= 0 && m.g.surfaces[size_t(n.top)].texture == 1 && m.g.surfaces[size_t(n.top)].lightmap == 2);
     CHECK(std::fabs(n.h[0] + 6.0f) < 1e-4f);
     CHECK(at(m, 25, 25).top < 0);  // the corner no map covers
-    CHECK(!m.near[size_t(5) * 40 + 5] && m.near[size_t(5) * 40 + 25] && m.near[size_t(25) * 40 + 5]);
+    CHECK(!m.theirs[size_t(5) * 40 + 5] && m.theirs[size_t(5) * 40 + 25] && m.theirs[size_t(25) * 40 + 5]);
     CHECK(m.rects.size() == 2 && m.rects[0].x0 == 20 && m.rects[0].x1 == 40 && m.rects[1].y0 == 20);
     CHECK(m.covers(30, 10) && m.covers(10, 30) && !m.covers(30, 30) && !m.covers(10, 10));
 }

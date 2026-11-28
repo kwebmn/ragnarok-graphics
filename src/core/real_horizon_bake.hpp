@@ -24,6 +24,9 @@ struct BakeAsk {
     float k = 4.0f;     // the landmarks' raise ([view3d] far_landmarks)
     int w = 0, h = 0;   // the strip's texels
     float haze = 0.0f;  // the climate's (horizon::Climate::haze)
+    // 3.0.24-beta.61 (the near ring): world units past this map within which its neighbours are drawn in 3D - their
+    // land and models left out of the strip (0: none drawn so)
+    float nearCut = 0.0f;
 };
 
 struct BakeStats {

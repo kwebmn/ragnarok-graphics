@@ -185,3 +185,16 @@ TEST(real_horizon_bake_land_by_the_edge) {
     const uint8_t* west = at(s, 0.5f, -0.015f);  // no neighbour there: the land under
     CHECK(west[3] > 200 && west[1] > 2 * west[0] && west[1] > 2 * west[2]);  // green
 }
+
+// 3.0.24-beta.61 (the near ring): with the neighbours drawn in 3D up close the strip leaves out what lies within
+// `nearCut` past this map (the ring draws it) - the east field gone from it, the land under in its place
+TEST(real_horizon_bake_near_cut) {
+    const World w = world();
+    BakeAsk a = askOf();
+    a.nearCut = 2500.0f;
+    Strip s;
+    BakeStats st;
+    bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st);
+    const uint8_t* east = at(s, 0.0f, -0.015f);
+    CHECK(east[3] > 200 && east[1] > 2 * east[0]);  // the land under (green), not the red field
+}

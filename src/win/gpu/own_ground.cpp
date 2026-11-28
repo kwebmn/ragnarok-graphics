@@ -130,7 +130,21 @@ bool Renderer::Impl::ownWallsWanted() const {
            gameHeight > 0;
 }
 
+bool Renderer::Impl::nearRingDrawn() const {
+    const OwnGround* g = mapWorld.ownGround();
+    return g && g->nearRing && ownState.serial == g->serial && ownState.groundUp && !ownState.wallsOnly &&
+           camera::wideView() && mapOutdoors;
+}
+
+float Renderer::Impl::ownMostDepth() const {
+    const float base = own_ground::mostDepthOf(camera::wideView(), camera::sightNow());
+    if (!nearRingDrawn()) return base;
+    const OwnGround* g = mapWorld.ownGround();
+    return std::max(base, g->nearReach + float(std::max(g->width, g->height)) * g->zoom * 0.5f);
+}
+
 bool Renderer::Impl::prepareOwnGround() {
+    mapWorld.setNearRing(effects.skyPanorama);  // 3.0.24-beta.61: the real horizon's near ring, from the next read
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read
     mapWorld.setOutskirtsRelief(!effects.skyPanorama);  // 3.0.22-beta.16: likewise
     mapWorld.setWallsWanted(ownWallsWanted());  // 3.0.23-beta.6: before the own ground's switch (its re-read)
@@ -782,7 +796,7 @@ bool Renderer::Impl::drawOwnGround() {
         o.lightPending = false;
         const float from = own_ground::ownFrom(p);  // 3.0.4-beta.23: the triangles across it cut there
         const float morphFrom = fineDepth * kMorphFrom;  // 3.0.4-beta.29: the smooth ground eased from here on
-        const float mostDepth = own_ground::mostDepthOf(camera::wideView(), camera::sightNow());  // .21, .24
+        const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
         // 3.0.19-beta.46 (the owner's «делай все»: 2.7 ms of the renderer's thread a frame on the fields in the 3D view
         // - some 100000 vertices projected, coloured and cut a chunk at a time): the chunks in view chosen in turn
         // (their light's turns as before), made on a few threads at once (ownChunk: each its own chunks), then put
@@ -1190,7 +1204,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     const terrain::Mesh& mesh = g->models;
     std::vector<float> seen;      // a batch's vertices in the view, each worked out once
     std::vector<int32_t> putAt;   // a batch's vertex in its texture's draw, -1 not yet
-    const float mostDepth = own_ground::mostDepthOf(camera::wideView(), camera::sightNow());  // .21, .24
+    const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
     for (const terrain::Chunk& box : mesh.chunks) {
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
@@ -1442,7 +1456,7 @@ bool Renderer::Impl::drawOwnWater() {
     if (o.wavePhaseKnown && !o.waterGame)
         phase = water::phaseAfter(o.wavePhase, g->waveSpeed, int((GetTickCount64() - o.wavePhaseAt) / 16));
     const terrain::Mesh& mesh = g->water;
-    const float mostDepth = own_ground::mostDepthOf(camera::wideView(), camera::sightNow());  // .21, .24
+    const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
     for (const terrain::Chunk& box : mesh.chunks) {
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {

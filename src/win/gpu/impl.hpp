@@ -1842,6 +1842,10 @@ struct Renderer::Impl {
     uint32_t ownTexture(int width, int height, int levels);
     void dropOwnGround();
     bool prepareOwnGround();  // its textures made and put up, a few a frame; true: drawn this picture
+    // 3.0.24-beta.61 (the near ring): whether the own ground draws the neighbours' real ground past the map this
+    // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
+    bool nearRingDrawn() const;
+    float ownMostDepth() const;
     void noteOwnGround(const FrameRecord& rec, const DrawCmd& d);
     void flushOwnNotes(LONGLONG* outer);  // 3.0.20-beta.38: the noted ones worked out (outer: the span it is in)
     void noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w);
