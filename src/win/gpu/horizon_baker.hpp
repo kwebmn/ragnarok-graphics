@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+#include "core/ground_heights.hpp"
+#include "core/horizon.hpp"
+#include "core/map_axes.hpp"
+
 namespace uagfx::gpu {
 
 class HorizonBaker {
@@ -25,6 +29,7 @@ public:
         int axisX = 1, axisZ = 1;          // map::Axes' signs (1 while not known)
         bool operator==(const Ask& o) const;
         bool operator!=(const Ask& o) const { return !(*this == o); }
+        std::string text() const;  // all of it (realhz::Show's key)
     };
     struct Result {
         Ask ask;
@@ -40,6 +45,8 @@ public:
     void ask(const Ask& a);
     // The last ask's strip once it is done - once
     bool take(Result& out);
+    // The next ask baked again even when it is the last one (the device lost its textures: read from the cache)
+    void again() { asked_ = false; }
 
 private:
     struct Shared;
@@ -50,5 +57,10 @@ private:
     Ask last_;
     bool asked_ = false;
 };
+
+// The ask for a map now (both renderers' horizonFrame): its climate's region, the strip of the card's level, the
+// map's size, the axes found (1 while not known)
+HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
+                             const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes);
 
 }  // namespace uagfx::gpu

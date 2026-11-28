@@ -16,6 +16,7 @@
 
 #include "core/cave_vault.hpp"
 #include "core/horizon.hpp"
+#include "core/real_horizon_show.hpp"
 #include "core/point_shadows.hpp"
 #include "core/pick.hpp"
 #include "core/effect_costs.hpp"
@@ -64,6 +65,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/gpu/shaders.hpp"
 #include "win/gpu/map_world.hpp"
+#include "win/gpu/horizon_baker.hpp"
 #include "win/gpu/upscaler.hpp"
 
 namespace uagfx::gpu {
@@ -151,8 +153,7 @@ constexpr UINT kRtvGrassMask = kRtvShafts + 1;  // 3.0.5-beta.12: where a blade'
 constexpr UINT kRtvGrassTiles = kRtvGrassMask + 1;  // 3.0.5-beta.20: the picture's 8 x 8 tiles with a marked root
 constexpr UINT kRtvAoDepth = kRtvGrassTiles + 1;  // 3.0.5-beta.21: the soft shadows' pixels' view depths
 constexpr UINT kRtvGrassRoots = kRtvAoDepth + 1;  // 3.0.20-beta.47: the 3D view's grass's roots (meadow_roots_ps)
-constexpr UINT kRtvHorizon = kRtvGrassRoots + 1;  // 3.0.22-beta.11: the horizon's strip, two targets (horizon.cpp)
-constexpr UINT kRtvCount = kRtvHorizon + 2;
+constexpr UINT kRtvCount = kRtvGrassRoots + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
@@ -629,7 +630,6 @@ struct Renderer::Impl {
     bool mistLogged = false;
     // 3.0.19-beta.6 (the 3D view, core/view3d; haze.cpp applySky3d): a sky where nothing is drawn, a haze to it
     ID3DBlob* sky3dPs = nullptr;
-    ID3DBlob* horizonBakePs = nullptr;  // 3.0.22-beta.11: the horizon's strip (horizon.cpp)
     ID3D12PipelineState* sky3dPipelines[4] = {};
     bool sky3dDone = false;
     // 3.0.20-beta.50 (the owner's «делай 1-9», 2 - a trial; core/sun_shadows, sun_shadows.cpp): real shadows in the 3D
@@ -688,18 +688,20 @@ struct Renderer::Impl {
     ID3D12Resource* shaftsTarget = nullptr;
     D3D12_RESOURCE_STATES shaftsState = D3D12_RESOURCE_STATE_RENDER_TARGET;
     // 3.0.22-beta.11 (core/horizon; horizon.cpp): the horizon panorama's strip - [0] its land's colour and coverage
-    // (the sky passes' t1), [1] the normal, the sun's shadow and the haze (t0) - and its bake's progress
+    // (the sky passes' t1), [1] the normal, the shadow and the haze (t0); 3.0.24-beta.58: baked on the CPU by the
+    // baker's thread (the map's real neighbours), its rows copied in a few a frame (horizonShow)
     ID3D12Resource* horizonTex[2] = {nullptr, nullptr};
-    D3D12_RESOURCE_STATES horizonState[2] = {D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RENDER_TARGET};
+    D3D12_RESOURCE_STATES horizonState[2] = {D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_DEST};
     UINT horizonSrv[2] = {0, 0};
     int horizonW = 0, horizonH = 0;
-    ID3D12PipelineState* horizonBakePipeline = nullptr;
-    horizon::Bake horizonBake;
+    HorizonBaker horizonBaker;
+    HorizonBaker::Result horizonPending;  // taken, its rows going up
+    realhz::Show horizonShow;
     bool horizonShown = false, horizonFailed = false;
     float horizonFade = 0.0f;
-    void horizonFrame();  // the sky's fill pass, first: the bake's next slice; whether the strip is shown now
-    bool horizonTextures(const horizon::Level& level);
-    bool horizonBakeSlice(int row0, int row1);  // false: the GPU lost
+    void horizonFrame();  // the sky's fill pass, first: the strip asked, taken, its next rows up; whether shown now
+    bool horizonTextures(int w, int h);
+    bool horizonUploadRows();  // false: no room in the frame's upload buffer (the next frame)
     UINT shaftsSrv = 0;
     int shaftsWidth = 0, shaftsHeight = 0;
     bool shaftsDone = false;

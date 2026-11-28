@@ -2041,7 +2041,6 @@ void Renderer::Impl::destroy() {
     releaseCom(mistPs);
     for (ID3D12PipelineState*& p : sky3dPipelines) releaseCom(p);  // 3.0.19-beta.6
     releaseCom(sky3dPs);
-    releaseCom(horizonBakePs);  // 3.0.22-beta.11
     for (ID3D12PipelineState*& p : sky3dHazePipelines) releaseCom(p);  // 3.0.20-beta.48
     releaseCom(sky3dHazePs);
     for (ID3D12PipelineState*& p : sunShadowPipelines) releaseCom(p);  // 3.0.20-beta.50
@@ -2062,9 +2061,11 @@ void Renderer::Impl::destroy() {
     for (ID3D12PipelineState*& p : halfAddPipelines) releaseCom(p);
     releaseCom(shaftsTarget);
     releaseCom(shaftsPs);
-    for (ID3D12Resource*& t : horizonTex) releaseCom(t);  // 3.0.22-beta.11: baked anew on the next device
-    releaseCom(horizonBakePipeline);
-    horizonBake = horizon::Bake{};
+    for (ID3D12Resource*& t : horizonTex) releaseCom(t);  // 3.0.22-beta.11: up again on the next device
+    for (D3D12_RESOURCE_STATES& s : horizonState) s = D3D12_RESOURCE_STATE_COPY_DEST;
+    horizonPending = HorizonBaker::Result{};  // 3.0.24-beta.58: read again from the cache
+    horizonShow = realhz::Show{};
+    horizonBaker.again();
     horizonW = horizonH = 0;
     horizonShown = horizonFailed = false;
     for (ID3D12PipelineState*& p : embersPipelines) releaseCom(p);  // 0.82
