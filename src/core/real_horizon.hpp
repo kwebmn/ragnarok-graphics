@@ -16,6 +16,7 @@ constexpr float kStepPx = 58.0f;          // a grid step on the sheet (a field's
 constexpr float kCellsPerStep = 400.0f;   // a field's cells across
 constexpr float kRaiseNear = 150.0f;      // cells from the eye: no raise up to here
 constexpr float kRaiseFull = 900.0f;      // the whole raise from here
+constexpr float kUnitsPerCell = 5.0f;     // world units a cell of the ground's grid (a .gnd cell is two)
 
 struct Neighbour {
     std::string map;

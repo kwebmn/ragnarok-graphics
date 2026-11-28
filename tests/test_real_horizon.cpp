@@ -1,5 +1,5 @@
 // 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 1): the real horizon's neighbours - the
-// world sheet's tiles within two grid steps, their offsets in cells; the landmarks (towns, castles); the raise by distance
+// world sheet's tiles within two grid steps, their offsets in cells; the landmarks; the raise by distance
 #include <cmath>
 #include <string>
 
