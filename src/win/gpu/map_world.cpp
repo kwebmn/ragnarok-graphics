@@ -159,6 +159,9 @@ void MapWorld::setNearRing(bool wanted) {
     EnterCriticalSection(&shared_->lock);
     shared_->nearRing = wanted;
     LeaveCriticalSection(&shared_->lock);
+    // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off - the near ring's own ground read for it alone, or let go
+    if (!wanted && own_ && own_->nearOnly) own_.reset();
+    if (wanted && !own_ && !ownWanted_) ask(shown_);
 }
 
 void MapWorld::setOwnGround(bool wanted) {
@@ -169,10 +172,10 @@ void MapWorld::setOwnGround(bool wanted) {
     LeaveCriticalSection(&shared_->lock);
     if (!wanted) {
         own_.reset();
-        if (wallsWanted_) ask(shown_);  // 3.0.23-beta.6: read again for its walls alone
+        if (wallsWanted_ || nearRing_) ask(shown_);  // 3.0.23-beta.6: for its walls alone (.24-beta.62: or its ring)
         return;
     }
-    if (!own_ || own_->wallsOnly) ask(shown_);  // read again, with it (whole)
+    if (!own_ || own_->wallsOnly || own_->nearOnly) ask(shown_);  // read again, with it (whole)
 }
 
 void MapWorld::setFlatWalls(bool wanted) {
@@ -221,7 +224,8 @@ void MapWorld::poll() {
         rooms_ = std::move(shared_->doneRooms);
         flatWalls_ = std::move(shared_->doneFlatWalls);  // 3.0.23-beta.8
         own_ = std::move(shared_->doneOwn);  // 3.0.4-beta.10
-        if (!ownWanted_ && !(wallsWanted_ && own_ && own_->wallsOnly)) own_.reset();  // read before it was turned off
+        if (!ownWanted_ && !(wallsWanted_ && own_ && own_->wallsOnly) && !(nearRing_ && own_ && own_->nearOnly))
+            own_.reset();  // read before it was turned off
         if (own_) own_->serial = ++ownSerial_;
         ready_ = shared_->doneOk;
         ++reads_;
@@ -462,9 +466,13 @@ void MapWorld::loop() {
             // memory (32-bit) - the game's own ground, the game goes on
             // 3.0.23-beta.6: or, «Своя земля» off, for the 3D view's walls of a map under a roof alone
             const bool wallsAlone = !ownWanted && wallsWanted && roomWalls && pitwalls::wallsFor(name);
-            if ((ownWanted || wallsAlone) && !gfrom.empty()) try {
+            // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, outdoors - read for the near ring alone: the
+            // neighbours' ground, ours past the game's sight, the models and the water there (the game's ground kept)
+            const bool nearAlone = !ownWanted && !wallsAlone && nearRing && outdoors(name);
+            if ((ownWanted || wallsAlone || nearAlone) && !gfrom.empty()) try {
                 own = std::make_unique<OwnGround>();
                 own->wallsOnly = wallsAlone;
+                own->nearOnly = nearAlone;
                 gnd::Ground full;
                 if (!gnd::parse(gb.data(), gb.size(), full, why)) {
                     LOG_INFO("own ground: %s.gnd (%s): %s", name.c_str(), gfrom.c_str(), why.c_str());
@@ -689,7 +697,9 @@ void MapWorld::loop() {
                     const terrain::Sun sun = w.lightKnown ? terrain::sunOf(w.lightLongitude, w.lightLatitude,
                                                                            w.lightDiffuse, w.lightAmbient)
                                                           : terrain::Sun{};
-                    own->mesh = terrain::build(full, sizeof(void*) == 8 ? 3 : 2, own->atlas, laid, &resting, &sun);
+                    // (3.0.24-beta.62: for the near ring alone the plain one - ours drawn past the sight only)
+                    own->mesh = terrain::build(full, own->nearOnly ? 1 : sizeof(void*) == 8 ? 3 : 2, own->atlas, laid,
+                                               &resting, &sun);
                     own->distant = terrain::build(full, 1, own->atlas, nullptr, nullptr, &sun);
                     {  // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): the land past its edges - the 3D view's horizon
                         outskirts::Options ring;
@@ -862,6 +872,8 @@ void MapWorld::loop() {
                     if (whiteRisk) own.reset();  // 3.0.18-beta.204
                     // 3.0.23-beta.6: for its walls alone - the far models and the water not wanted (the game's own,
                     // as with «Своя земля» off); none of its walls built: nothing to draw
+                    // 3.0.24-beta.62: for the near ring alone and none of it built (no neighbour read): nothing to draw
+                    if (own && own->nearOnly && !own->nearRing) own.reset();
                     if (own && own->wallsOnly) {
                         own->models = terrain::Mesh();
                         std::vector<OwnGround::Picture>().swap(own->modelTextures);

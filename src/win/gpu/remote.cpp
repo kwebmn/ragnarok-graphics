@@ -555,6 +555,7 @@ void Remote::setEffects(const EffectSettings& e) {
     w.u8(e.caveGrotto ? 1 : 0);
     w.u8(e.lean ? 1 : 0);  // 3.0.24-beta.43
     w.i32(e.farLandmarks);  // 3.0.24-beta.58: [view3d] far_landmarks
+    w.u8(e.nearMaps ? 1 : 0);  // 3.0.24-beta.62: [view3d] near_maps
     if (send(Msg::SetEffects, buffer_)) {
         effects_ = e;
         effectsSent_ = true;

@@ -120,7 +120,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // the game's ground, left out then, and the grass is off there; from the eyes the game draws its ground to 1500
     if (!seamPass && !ownPass && !s.ui && d.fvf == d3d7::FVF_TL2 && s.zWrite &&
         (seamsWanted() || hillsWanted() || grassCellsWanted()) &&
-        !(ownState.decided && ownState.frame && !ownState.wallsOnly && camera::wideView())) {  // .23-beta.6 walls
+        !(ownState.decided && ownState.frame && !ownState.wallsOnly && !ownState.nearOnly &&
+          camera::wideView())) {  // .23-beta.6 walls; .24-beta.62 the near ring alone
         CpuTime t(cpuPartTicks[kCpuGroundNotes]);
         noteGround(rec, d);  // 1.9; 1.15 the smooth hills of the next frame; 2.2.1 the grass's ground
     }
@@ -140,7 +141,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         if (ownState.frame) {  // 3.0.20-beta.38: noted, worked out on the frame's threads (flushOwnNotes: its time)
             noteOwnGround(rec, d);
             // 3.0.23-beta.6: the room walls alone - the game's ground noted (the walls' colours) and drawn as ever
-            if (!ownState.wallsOnly) return;
+            if (!ownState.wallsOnly && !ownState.nearOnly) return;  // 3.0.24-beta.62: the ring alone likewise
         }
     }
     // 3.0.4-beta.16 (R-35N5QN «когда отматываю до этого места становится темное»): the camera far out, all of the
@@ -155,7 +156,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 3.0.20-beta.9 (the owner's «делай все сразу»): the game's still models by us where no own ground is drawn this
     // picture - the view from above with «Своя земля» off, or its pictures not up yet
-    if (!inner && (!ownState.frame || ownState.wallsOnly) && !gameAloneDrawn && (s.ui || s.blend)) {  // .23-b6
+    if (!inner && (!ownState.frame || ownState.wallsOnly || ownState.nearOnly) && !gameAloneDrawn &&
+        (s.ui || s.blend)) {  // .23-b6; .24-b62
         CpuTime t(cpuPartTicks[kCpuGameModels]);
         if (!drawGameModelsAlone()) return;
     }
@@ -876,11 +878,18 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         std::memcpy(&words[0], &tint, 4);
         std::memcpy(&words[1], &groundLayout.all, 4);
         std::memcpy(&words[2], &groundLayout.fine, 4);
-        std::memcpy(&words[3], &cardGroundBits, 4);
+        // 3.0.24-beta.62 (the near ring alone): 64 - ours (before the third mesh) cut nearer than the sight
+        const uint32_t groundBits = cardGroundBits | (ownState.nearOnly ? 64u : 0u);
+        std::memcpy(&words[3], &groundBits, 4);
         const float hole8[8] = {cardFog ? cardFog->fogA() : 255.0f, cardFog ? cardFog->fogB() : 0.0f, words[0], 0.0f,
                                 words[1], words[2], cardGroundMorph[0], cardGroundMorph[1]};
         std::memcpy(c.hole, hole8, sizeof hole8);
         c.sharpen = words[3];
+        if (ownState.nearOnly) {  // the third mesh's first vertex, the sight (sourceClamp: a blit's alone else)
+            const uint32_t third = groundLayout.baseOf(2);
+            std::memcpy(&c.sourceClamp[2], &third, 4);
+            c.sourceClamp[3] = camera::sightNow();
+        }
         next.ground = cardGroundCount;
     }
     // 2.5: the draw goes on the gathered call when its state is the same and its vertices follow (draw_batch.hpp);

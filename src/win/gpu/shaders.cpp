@@ -331,7 +331,7 @@ PsIn leaf_vs(ModelIn i) { return modelCorner(i, true); }
 // the projection in r0-r11 and f0-farZ; the fog's line in holeX, holeY, its colour's bits in holeH (holeZ 0: no
 // silhouette); holeG the vertices on the card, holeUy the smooth mesh's (as uint), eased from holeUz to holeF; sharpen
 // the draw's bits (as uint - the hills' light alone reads it, never on the own ground; twin is the materials' sun):
-// its layer, past the squeeze 4, the map's axes turned 8 x, 16 y, 32 z
+// its layer, past the squeeze 4, the map's axes turned 8 x, 16 y, 32 z, 64 the near ring alone (3.0.24-beta.62)
 struct GroundOut {
     float4 pos : SV_Position;
     float4 diffuse : COLOR0;
@@ -379,6 +379,9 @@ GroundOut ground_vs(uint id : SV_VertexID) {
     float by = 1.0 - (cy * scale + 0.5 + jitterY) * 2.0 / targetSize.y;
     o.pos = float4(kx * f0 * v.x + bx * zd, by * zd - ky * f1 * v.y, zw, zd);
     o.cut = float4(beyond ? zd - split : split - zd, zd - nearZ, 1.0, 1.0);
+    // 3.0.24-beta.62 (the near ring alone, «Своя земля» off): the map's own ground (before the third mesh, holeZ's
+    // first vertex in sourceClamp.z) cut nearer than the 3D view's sight (sourceClamp.w) - the game draws its own there
+    if ((bits & 64u) != 0u && id < asuint(sourceClamp.z)) o.cut.z = zd - sourceClamp.w;
     o.diffuse = colourOf(colour);
     float haze = clamp(floor(holeX + holeY * zd + 0.5), 0.0, 255.0);
     uint tint = layer == 0u ? (asuint(holeH) & 0xFFFFFFu) : (blend & 0xFFFFFFu);

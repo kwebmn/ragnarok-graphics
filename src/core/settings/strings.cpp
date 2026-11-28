@@ -9257,6 +9257,15 @@ constexpr Entry kTexts[] = {
     {Text::FarLandmarks2, "x2", "x2", "x2"},
     {Text::FarLandmarks3, "x3", "x3", "x3"},
     {Text::FarLandmarks4, "x4", "x4", "x4"},
+    // 3.0.24-beta.62 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»)
+    {Text::View3dNearMaps, "Neighbouring maps up close", "Сусідні карти поруч", "Соседние карты рядом"},
+    {Text::View3dNearMapsHint,
+     "In the 3D view the neighbouring maps' real land, trees and houses right past the map's edge, as one world "
+     "(Direct3D 12). Off: a plain made-up land past the edge, the neighbours as a far picture alone.",
+     "У 3D-режимі одразу за краєм карти справжня земля, дерева й будинки сусідніх карт, як один світ (Direct3D 12). "
+     "Вимкнено - за краєм пласка вигадана земля, сусіди лише далекою картинкою.",
+     "В 3D-режиме сразу за краем карты настоящая земля, деревья и дома соседних карт, как один мир (Direct3D 12). "
+     "Выключено - за краем плоская выдуманная земля, соседи только дальней картинкой."},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "
