@@ -38,7 +38,6 @@
 #include "core/region_look.hpp"
 #include "win/gpu/wall_clock.hpp"
 #include "core/effect_groups.hpp"
-#include "win/gpu/horizon_constants.hpp"
 #include "core/sprite_exe.hpp"
 #include "core/scale.hpp"
 #include "core/shader_cache.hpp"
@@ -193,7 +192,6 @@ Renderer11::~Renderer11() {
     drop(mistPs_);
     drop(sky3dPs_);  // 3.0.19-beta.6
     drop(sky3dHazePs_);  // 3.0.20-beta.48
-    drop(horizonBakePs_);  // 3.0.22-beta.11
     drop(weatherPs_);
     drop(aoPs_);  // 2.5.1
     drop(aoBlurPs_);
@@ -245,9 +243,11 @@ Renderer11::~Renderer11() {
     drop(grassTilesPs_);  // 3.0.5-beta.20
     drop(grassNearPs_);
     dropTarget(grassTiles_);
-    dropTarget(horizon_[0]);  // 3.0.22-beta.11: baked anew on the next device
+    dropTarget(horizon_[0]);  // 3.0.22-beta.11: up again on the next device
     dropTarget(horizon_[1]);
-    horizonBake_ = horizon::Bake{};
+    horizonPending_ = HorizonBaker::Result{};  // 3.0.24-beta.58: read again from the cache
+    horizonShow_ = realhz::Show{};
+    horizonBaker_.again();
     horizonShown_ = horizonFailed_ = false;
     drop(groundCellsSrv_);
     drop(groundCellsData_);
@@ -502,7 +502,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
         bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
         bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
         bool lean = false;      // 2.5: with UAGFX_LEAN (draw_lean_ps: the world's extras left out)
-    } wants[75] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
+    } wants[74] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
                    {"present_vs", vs, shaderSource(), {}}, {"present_ps", ps, shaderSource(), {}},
                    {"clear_vs", vs, kClearSource, {}},     {"clear_ps", ps, kClearSource, {}},
                    {"grade_ps", ps, shaderSource(), {}},  // 0.59: the colours (Effects page)
@@ -567,8 +567,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
                    {"model_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.10: the game's still models
                    {"leaf_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.34: their leaves
                    {"meadow_roots_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.47: the 3D grass's roots
-                   {"sky3d_haze_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
-                   {"horizon_bake_ps", ps, shaderSource(), {}, true}};  // 3.0.22-beta.11: the horizon's strip
+                   {"sky3d_haze_ps", ps, shaderSource(), {}, true}};  // 3.0.20-beta.48: the 3D sky's haze apart
     const uint64_t key = shader_cache::keyOf(std::string(shaderSource()) + kClearSource + "direct3d 11");
     std::vector<shader_cache::Shader> kept;
     {
@@ -727,7 +726,6 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
     if (wants[71].code.empty() || !vsOf(wants[71], leafVs_)) leafVs_ = nullptr;  // 3.0.20-beta.34
     if (wants[72].code.empty() || !psOf(wants[72], grass3dRootsPs_)) grass3dRootsPs_ = nullptr;  // 3.0.20-beta.47
     if (wants[73].code.empty() || !psOf(wants[73], sky3dHazePs_)) sky3dHazePs_ = nullptr;  // 3.0.20-beta.48
-    if (wants[74].code.empty() || !psOf(wants[74], horizonBakePs_)) horizonBakePs_ = nullptr;  // 3.0.22-beta.11
     if (!wants[1].safe && !wants[22].safe) {  // 2.5.16: none where the player's compiler took the draw shader badly
         std::vector<shader_cache::Shader> all;
         for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
@@ -4320,7 +4318,7 @@ void Renderer11::skyPass(bool fill) {
     if (fill) skyFillDone_ = true;
     if (!sky3dPs_ || !sky3dHazePs_ || !camera::wideView() || !cameraValid_ || !target_.texture || !depthViews())
         return;
-    if (fill) horizonFrame();  // 3.0.22-beta.11: the horizon's strip - its bake's next slice
+    if (fill) horizonFrame();  // 3.0.22-beta.11: the horizon's strip (3.0.24-beta.58: its next rows up)
     Constants c{};
     const camera::Projection proj = camera::projectionFor(gameWidth_, gameHeight_);
     const float pv[6] = {proj.f0, proj.f1, proj.cx, proj.cy, proj.nearZ, proj.farZ};
@@ -4432,75 +4430,53 @@ void Renderer11::skyPass(bool fill) {
     worldPass(fill ? sky3dPs_ : sky3dHazePs_, c, false, 1, depthSrv_, t0, t1);
 }
 
-// 3.0.22-beta.11 (core/horizon; as Direct3D 12's horizon.cpp): the strip's rows row0..row1 drawn by horizon_bake_ps
-// into its two targets; the next pass binds its own target again (targetBound_)
-void Renderer11::horizonBakeSlice(int row0, int row1) {
-    targetBound_ = false;
-    ID3D11ShaderResourceView* none[4] = {nullptr, nullptr, nullptr, nullptr};
-    ctx_->PSSetShaderResources(0, 4, none);
-    ID3D11RenderTargetView* rtvs[2] = {horizon_[0].rtv, horizon_[1].rtv};
-    ctx_->OMSetRenderTargets(2, rtvs, nullptr);
-    const D3D11_VIEWPORT vp{0.0f, 0.0f, float(horizon_[0].width), float(horizon_[0].height), 0.0f, 1.0f};
-    ctx_->RSSetViewports(1, &vp);
-    const D3D11_RECT rows{0, row0, horizon_[0].width, row1};
-    ctx_->RSSetScissorRects(1, &rows);
-    Constants c{};
-    c.targetSize[0] = float(horizon_[0].width);
-    c.targetSize[1] = float(horizon_[0].height);
-    float packed[horizon::kPackedFloats];
-    horizon::pack(horizon::climateOf(horizonBake_.key.region), horizonBake_.key.mapRadius, horizonBake_.key.sun,
-                  horizonBake_.level, row0, row1, packed);
-    horizonConstants(packed, c);
-    setConstants(c);
-    ctx_->OMSetBlendState(blendState(false, d3d7::BLEND_ONE, d3d7::BLEND_ZERO, D3D11_COLOR_WRITE_ENABLE_ALL), nullptr,
-                          0xFFFFFFFF);
-    ctx_->OMSetDepthStencilState(depthState(false, false, d3d7::CMP_ALWAYS), 0);
-    ctx_->RSSetState(rasterState(d3d7::CULL_NONE));
-    ctx_->IASetInputLayout(nullptr);
-    ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    ctx_->VSSetShader(presentVs_, nullptr, 0);
-    ctx_->PSSetShader(horizonBakePs_, nullptr, 0);
-    ctx_->VSSetConstantBuffers(0, 1, &constants_);
-    ctx_->PSSetConstantBuffers(0, 1, &constants_);
-    ctx_->Draw(3, 0);
-    ID3D11RenderTargetView* unbound[2] = {nullptr, nullptr};
-    ctx_->OMSetRenderTargets(2, unbound, nullptr);  // read by the sky passes next
+// 3.0.24-beta.58 (the real horizon; as Direct3D 12's horizon.cpp): the baked strip's next rows copied in - a few
+// megabytes a frame, the land's rows then the light's (core realhz::Show)
+void Renderer11::horizonUploadRows() {
+    const int w = horizonPending_.w;
+    int layer = 0, row0 = 0, rows = 0;
+    if (!horizonShow_.next(std::max(1, int((4u << 20) / (unsigned(w) * 4u))), layer, row0, rows)) return;
+    const std::vector<uint8_t>& from = layer == 0 ? horizonPending_.land : horizonPending_.light;
+    const D3D11_BOX box{0, UINT(row0), 0, UINT(w), UINT(row0 + rows), 1};
+    ctx_->UpdateSubresource(horizon_[layer].texture, 0, &box, from.data() + size_t(row0) * size_t(w) * 4,
+                            UINT(w) * 4, 0);
+    horizonShow_.advance(rows, GetTickCount64());
+    if (!horizonShow_.uploading) {
+        LOG_INFO("horizon: %s - shown (%s, %dx%d; Direct3D 11)", horizonPending_.ask.map.c_str(),
+                 horizonPending_.real ? "its neighbours" : "its climate", horizonPending_.w, horizonPending_.h);
+        horizonPending_ = HorizonBaker::Result{};  // its rows are on the card
+    }
 }
 
+// 3.0.24-beta.58: Direct3D 11's strip at the middle level (4096 x 384) - the CPU bakes it now, the card's weak level
+// was its bake's cost
 void Renderer11::horizonFrame() {
     horizonShown_ = false;
-    if (!horizonBakePs_ || horizonFailed_) return;
+    if (horizonFailed_) return;
     if (!horizon::wanted(effects_.skyPanorama, camera::wideView(), outdoors_, view3d::hungMap(map_))) return;
     const ground_heights::Ground* g = mapWorld_.ground();
     if (!g || g->width <= 0 || g->height <= 0) return;  // the map's ground not read yet: its size not known
-    horizon::Key key;
-    key.region = horizon::climateRegion(map_, region_look::of(map_, 100).region);  // 3.0.22-beta.17
-    float toSun[3] = {0.0f, 0.0f, 0.0f};
-    if (skySun(toSun)) view3d::lightWay(toSun, key.sun);  // 3.0.22-beta.15: the sun's or the moon's way
-    key.weak = effect_groups::cardLevel(false, 0) <= 1;  // Direct3D 11: the weak level (as the automatic setup's)
-    key.mapRadius = 0.5f * float(std::max(g->width, g->height)) * g->zoom;
-    const horizon::Level level = horizon::levelForCard(1);  // Direct3D 11: the weak level
-    const ULONGLONG now = GetTickCount64();
-    const horizon::Slice s = horizon::step(horizonBake_, key, level, now);
-    if (s.restart && (horizon_[0].width != level.width || horizon_[0].height != level.height)) {
-        for (Target& t : horizon_) dropTarget(t);
-        if (!makeTarget(horizon_[0], level.width, level.height, DXGI_FORMAT_R8G8B8A8_UNORM) ||
-            !makeTarget(horizon_[1], level.width, level.height, DXGI_FORMAT_R8G8B8A8_UNORM)) {
-            horizonFailed_ = true;
-            LOG_ERROR("horizon: no video memory for its strip at %dx%d - the far ranges stay (Direct3D 11)",
-                      level.width, level.height);
-            return;
+    const horizon::Level level = horizon::levelForCard(2);
+    const HorizonBaker::Ask a = horizonAsk(map_, gameDir_, effects_.farLandmarks, level, *g, mapWorld_.axes());
+    horizonBaker_.ask(a);
+    HorizonBaker::Result r;
+    if (horizonBaker_.take(r)) {
+        if (horizon_[0].width != r.w || horizon_[0].height != r.h || !horizon_[0].texture || !horizon_[1].texture) {
+            for (Target& t : horizon_) dropTarget(t);
+            if (!makeTarget(horizon_[0], r.w, r.h, DXGI_FORMAT_R8G8B8A8_UNORM) ||
+                !makeTarget(horizon_[1], r.w, r.h, DXGI_FORMAT_R8G8B8A8_UNORM)) {
+                horizonFailed_ = true;
+                LOG_ERROR("horizon: no video memory for its strip at %dx%d - the far land stays away (Direct3D 11)",
+                          r.w, r.h);
+                return;
+            }
         }
+        horizonShow_.start(r.w, r.h, r.ask.text());
+        horizonPending_ = std::move(r);
     }
-    if (s.row1 > s.row0) horizonBakeSlice(s.row0, s.row1);
-    if (s.last && !s.relight)
-        LOG_INFO("horizon: %s - the %s climate baked (%dx%d, %d steps, %d shadow steps, %d frames, %llu ms; "
-                 "Direct3D 11)",
-                 map_.c_str(), key.region.empty() ? "default" : key.region.c_str(), level.width, level.height,
-                 level.steps, level.shadowSteps, horizonBake_.frames,
-                 static_cast<unsigned long long>(now - horizonBake_.startedAt));
-    horizonShown_ = horizonBake_.ready;
-    horizonFade_ = horizon::fadeOf(horizonBake_, now);
+    if (horizonShow_.uploading) horizonUploadRows();
+    horizonFade_ = horizonShow_.fade(a.text(), GetTickCount64());
+    horizonShown_ = horizonFade_ > 0.0f;
 }
 
 // 3.0.20-beta.57 (R-J3GKD9; haze.cpp's): the room the player stands in, 0 none; the rooms a cell on the card

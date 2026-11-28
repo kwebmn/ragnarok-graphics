@@ -41,9 +41,11 @@
 #include "win/gpu/sharp_art_stats.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/map_world.hpp"
+#include "win/gpu/horizon_baker.hpp"
 #include "core/frame.hpp"
 #include "core/ground_light.hpp"
 #include "core/horizon.hpp"
+#include "core/real_horizon_show.hpp"
 #include "core/image.hpp"
 #include "core/trees.hpp"
 #include "core/map_objects.hpp"
@@ -170,7 +172,10 @@ public:
         groundMapAt_ = GetTickCount64();
         groundMapChecked_ = false;
     }
-    void setGameDir(const std::string& dir) { mapWorld_.setGameDir(dir); }  // 2.5.1: the map files
+    void setGameDir(const std::string& dir) {  // 2.5.1: the map files (3.0.24-beta.58: the horizon's bake too)
+        gameDir_ = dir;
+        mapWorld_.setGameDir(dir);
+    }
     void noteObjectTexture(uint32_t id, uint8_t kind) { objectTextures_.note(id, objects::Kind(kind)); }  // 0.61
     void setUiSharp(bool sharp) { uiSharp_ = sharp; }
     void setWake(HANDLE event) { pacer_.setWake(event); }  // 3.0.3-beta.9
@@ -914,15 +919,18 @@ private:
     ID3D11PixelShader* mistPs_ = nullptr;
     ID3D11PixelShader* sky3dPs_ = nullptr;  // 3.0.19-beta.6
     ID3D11PixelShader* sky3dHazePs_ = nullptr;  // 3.0.20-beta.48: the haze apart (sky3d_haze_ps)
-    ID3D11PixelShader* horizonBakePs_ = nullptr;  // 3.0.22-beta.11: the horizon's strip (horizon_bake_ps)
     // 3.0.22-beta.11 (core/horizon; as Direct3D 12's horizon.cpp): the horizon panorama's strip - [0] its land's colour
-    // and coverage (the sky passes' t1), [1] the normal, the sun's shadow and the haze (t0) - and its bake's progress
+    // and coverage (the sky passes' t1), [1] the normal, the shadow and the haze (t0); 3.0.24-beta.58: baked on the CPU
+    // by the baker's thread (the map's real neighbours), its rows copied in a few a frame (horizonShow_)
     Target horizon_[2];
-    horizon::Bake horizonBake_;
+    HorizonBaker horizonBaker_;
+    HorizonBaker::Result horizonPending_;  // taken, its rows going up
+    realhz::Show horizonShow_;
     bool horizonShown_ = false, horizonFailed_ = false;
     float horizonFade_ = 0.0f;
-    void horizonFrame();  // the sky's fill pass, first: the bake's next slice; whether the strip is shown now
-    void horizonBakeSlice(int row0, int row1);
+    std::string gameDir_;
+    void horizonFrame();  // the sky's fill pass, first: the strip asked, taken, its next rows up; whether shown now
+    void horizonUploadRows();
     bool skyFillDone_ = false;
     bool frameFogSeen_ = false;  // 3.0.22-beta.19 (R-QB3SBW, as Direct3D 12's): the world's game fog this frame
     float frameFog_[3] = {0.0f, 0.0f, 0.0f};

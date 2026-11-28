@@ -10,6 +10,7 @@
 #include "core/real_horizon_bake.hpp"
 #include "core/real_horizon_cache.hpp"
 #include "core/real_horizon_twin.hpp"
+#include "core/region_look.hpp"
 #include "core/world_map.hpp"
 #include "win/game_files.hpp"
 #include "win/log.hpp"
@@ -143,6 +144,26 @@ bool HorizonBaker::Ask::operator==(const Ask& o) const {
            mapRadius == o.mapRadius && axisX == o.axisX && axisZ == o.axisZ;
 }
 
+std::string HorizonBaker::Ask::text() const {
+    char s[96];
+    std::snprintf(s, sizeof s, " %.2f %dx%d %.0f %d %d", double(k), w, h, double(mapRadius), axisX, axisZ);
+    return map + " " + region + s;
+}
+
+HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
+                             const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes) {
+    HorizonBaker::Ask a;
+    a.map = map;
+    a.gameDir = gameDir;
+    a.region = horizon::climateRegion(map, region_look::of(map, 100).region);  // 3.0.22-beta.17
+    a.k = float(std::clamp(farLandmarks, 1, 4));
+    a.w = level.width, a.h = level.height;
+    a.mapRadius = 0.5f * float(std::max(g.width, g.height)) * g.zoom;
+    a.axisX = axes.known() ? axes.x : 1;
+    a.axisZ = axes.known() ? axes.z : 1;
+    return a;
+}
+
 struct HorizonBaker::Shared {
     CRITICAL_SECTION lock;
     HANDLE wake = nullptr;
@@ -206,18 +227,8 @@ DWORD WINAPI HorizonBaker::threadMain(void* self) {
 
 void HorizonBaker::loop() {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    SYSTEM_INFO si{};
-    GetSystemInfo(&si);
-    // half the processor's threads (this one among them), eight at most: ~1 s on a desktop, the game's room kept
-    Helpers helpers(std::clamp(int(si.dwNumberOfProcessors) / 2 - 1, 0, 7));
-    const realhz::ParallelFor run =
-        helpers.count() > 0
-            ? realhz::ParallelFor([&helpers](size_t count, const std::function<void(size_t)>& body) {
-                  helpers.run(count, body);
-              })
-            : realhz::ParallelFor();
-    LOG_INFO("horizon: its bake on %d thread(s) (%lu of the processor's)", helpers.count() + 1,
-             static_cast<unsigned long>(si.dwNumberOfProcessors));
+    std::unique_ptr<Helpers> helpers;  // made at the first bake (a renderer not drawing the 3D view makes none)
+    realhz::ParallelFor run;
     std::unique_ptr<win::gamefiles::Reader> files;
     std::string filesOf;
     LONG done = 0;
@@ -231,6 +242,19 @@ void HorizonBaker::loop() {
         if (stop) return;
         if (serial == done || a.map.empty() || a.gameDir.empty() || a.w <= 0 || a.h <= 0) continue;
         done = serial;
+        if (!helpers) {
+            SYSTEM_INFO si{};
+            GetSystemInfo(&si);
+            // half the processor's threads (this one among them), eight at most: ~1 s on a desktop, room kept for
+            // the game and the renderer
+            helpers = std::make_unique<Helpers>(std::clamp(int(si.dwNumberOfProcessors) / 2 - 1, 0, 7));
+            if (helpers->count() > 0)
+                run = [h = helpers.get()](size_t count, const std::function<void(size_t)>& body) {
+                    h->run(count, body);
+                };
+            LOG_INFO("horizon: its bake on %d thread(s) (%lu of the processor's)", helpers->count() + 1,
+                     static_cast<unsigned long>(si.dwNumberOfProcessors));
+        }
         if (!files || filesOf != a.gameDir) {
             files = std::make_unique<win::gamefiles::Reader>(a.gameDir);
             filesOf = a.gameDir;

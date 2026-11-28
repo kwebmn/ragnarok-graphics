@@ -243,6 +243,10 @@ struct EffectSettings {
     // panorama - the region's land drawn by the card all round the 3D view's horizon (core/horizon), the far ranges
     // where it is not
     bool skyPanorama = true;
+    // 3.0.24-beta.58 (the owner 28.11: «то что игрок описал, но для каждой карты и местности отдельно», «K = 4, с
+    // подьемом»): [view3d] far_landmarks - the panorama's real neighbours (win/gpu/horizon_baker), the far towns and
+    // castles raised by distance so they read from afar: 1 as in the maps .. 4 (core realhz::raiseOf's k)
+    int farLandmarks = 4;
     // 3.0.16-beta.25 (the owner: «давай» - the body's stamp, from nostalRE): body_stamp - after the game's characters'
     // sprites (drawn writing no depth) each one's shape put into the depth a little behind its feet: an effect drawn
     // after them falls behind the body where it lies behind it (a ring's far half), in front where it lies in front
