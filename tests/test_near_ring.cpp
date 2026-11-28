@@ -53,11 +53,14 @@ TEST(near_ring_merge_places_and_indices) {
     CHECK(m.ox == 0 && m.oy == 0);
     CHECK_EQ(m.g.textures.size(), size_t(2));  // grass once, sand after it
     CHECK(m.g.textures[0] == "grass.bmp" && m.g.textures[1] == "sand.bmp");
-    CHECK_EQ(m.g.lightmaps.size(), size_t(2));  // east's alike to ours: once
+    // ours, then ours' mean cell (terrain::meanLightCell of ours: the outskirts' light), then north's; east's alike to
+    // ours: once
+    CHECK_EQ(m.g.lightmaps.size(), size_t(3));
+    CHECK(m.g.lightmaps[1].brightness[0] == 200 && m.g.lightmaps[1].brightness[63] == 200);
     const gnd::Cell& e = at(m, 25, 5);
     CHECK(e.top >= 0 && m.g.surfaces[size_t(e.top)].texture == 0 && m.g.surfaces[size_t(e.top)].lightmap == 0);
     const gnd::Cell& n = at(m, 5, 25);
-    CHECK(n.top >= 0 && m.g.surfaces[size_t(n.top)].texture == 1 && m.g.surfaces[size_t(n.top)].lightmap == 1);
+    CHECK(n.top >= 0 && m.g.surfaces[size_t(n.top)].texture == 1 && m.g.surfaces[size_t(n.top)].lightmap == 2);
     CHECK(std::fabs(n.h[0] + 6.0f) < 1e-4f);
     CHECK(at(m, 25, 25).top < 0);  // the corner no map covers
     CHECK(!m.near[size_t(5) * 40 + 5] && m.near[size_t(5) * 40 + 25] && m.near[size_t(25) * 40 + 5]);

@@ -2,8 +2,9 @@
 // 3.0.24-beta.61 (docs/superpowers/specs/2026-11-29-near-ring-design.md; the owner 29.11: «Вариант 1: соседи в 3D
 // вплотную», «всем»): the 3D view's near ring - this map's ground and its neighbours' on the world sheet merged into
 // one ground: their cells where the sheet puts them (to the ground's cells), lifted to this map's level, their
-// textures (by name, once) and lightmaps (an alike one once) after this map's own, whose indices stay as they are;
-// ours kept wherever a neighbour meets it, the first neighbour's where two meet; the seam eased into ours. The third
+// textures (by name, once) and lightmaps (an alike one once) after this map's own, whose indices stay as they are
+// (ours' mean cell right after ours: terrain::meanLightCell of ours, the outskirts' light, keeps its place); ours
+// kept wherever a neighbour meets it, the first neighbour's where two meet; the seam eased into ours. The third
 // mesh of the own ground is built of the ring alone (ringOnly), moved to this map's middle. No Windows here.
 #include <cstdint>
 #include <vector>
