@@ -541,6 +541,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             const float gapY = float(std::max({0, oy - g.height, -(oy + kChunkCells)}));
             const float dmin = std::hypot(gapX, gapY);
             if (dmin > float(o.ring)) continue;
+            if (o.covered && o.covered(ox + kChunkCells / 2, oy + kChunkCells / 2)) continue;  // a neighbour's land
             const int q = dmin < 32.0f ? 1 : dmin < 96.0f ? 2 : dmin < 192.0f ? 4 : dmin < 288.0f ? 8 : 16;
             const int n = kChunkCells / q;
             std::map<int, Part> parts;

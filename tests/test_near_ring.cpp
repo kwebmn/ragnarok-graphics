@@ -146,3 +146,28 @@ TEST(near_ring_shade_like_the_outskirts) {
     }
     CHECK(seen);
 }
+
+// one mesh after another: the batches' and chunks' first vertices and indices moved on, the textures renumbered, the
+// moved one's places shifted
+TEST(near_ring_append_mesh) {
+    terrain::Mesh a, b;
+    a.vertices.resize(4);
+    a.indices = {0, 1, 2};
+    a.batches = {{0, terrain::kGround, 0, 4, 0, 3}};
+    a.chunks.resize(1);
+    a.chunks[0].firstVertex = 0, a.chunks[0].vertexCount = 4, a.chunks[0].firstBatch = 0, a.chunks[0].batchCount = 1;
+    b.vertices.resize(3);
+    b.vertices[0].pos[0] = 1.0f;
+    b.indices = {0, 2, 1};
+    b.batches = {{1, terrain::kGround, 0, 3, 0, 3}};
+    b.chunks.resize(1);
+    b.chunks[0].firstVertex = 0, b.chunks[0].vertexCount = 3, b.chunks[0].firstBatch = 0, b.chunks[0].batchCount = 1;
+    b.chunks[0].lo[0] = b.chunks[0].hi[0] = 1.0f;
+    nearring::appendMesh(a, b, {5, 7}, 100.0f, -2.0f, 30.0f);
+    CHECK(a.vertices.size() == 7 && a.indices.size() == 6 && a.batches.size() == 2 && a.chunks.size() == 2);
+    CHECK(a.batches[1].firstVertex == 4 && a.batches[1].firstIndex == 3 && a.batches[1].texture == 7);
+    CHECK(a.indices[3] == 0 && a.indices[4] == 2);  // a batch's own
+    CHECK(a.chunks[1].firstVertex == 4 && a.chunks[1].firstBatch == 1);
+    CHECK(std::fabs(a.vertices[4].pos[0] - 101.0f) < 1e-4f && std::fabs(a.vertices[4].pos[1] + 2.0f) < 1e-4f);
+    CHECK(std::fabs(a.chunks[1].lo[0] - 101.0f) < 1e-4f && std::fabs(a.vertices[4].pos[2] - 30.0f) < 1e-4f);
+}

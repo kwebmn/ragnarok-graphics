@@ -225,4 +225,27 @@ void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun&
     }
 }
 
+void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx, float lift,
+                float dz) {
+    const uint32_t vertexBase = uint32_t(to.vertices.size()), indexBase = uint32_t(to.indices.size());
+    const uint32_t batchBase = uint32_t(to.batches.size());
+    for (terrain::Vertex v : from.vertices) {
+        v.pos[0] += dx, v.pos[1] += lift, v.pos[2] += dz;
+        v.plain += lift;
+        to.vertices.push_back(v);
+    }
+    to.indices.insert(to.indices.end(), from.indices.begin(), from.indices.end());  // each its batch's own
+    for (terrain::Batch b : from.batches) {
+        b.firstVertex += vertexBase, b.firstIndex += indexBase;
+        if (!textures.empty())
+            b.texture = b.texture >= 0 && size_t(b.texture) < textures.size() ? textures[size_t(b.texture)] : -1;
+        to.batches.push_back(b);
+    }
+    for (terrain::Chunk c : from.chunks) {
+        c.firstVertex += vertexBase, c.firstBatch += batchBase;
+        c.lo[0] += dx, c.hi[0] += dx, c.lo[1] += lift, c.hi[1] += lift, c.lo[2] += dz, c.hi[2] += dz;
+        to.chunks.push_back(c);
+    }
+}
+
 }  // namespace uagfx::nearring
