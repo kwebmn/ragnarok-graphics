@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.24-beta.63 — what's new · 2026-11-29
+
+The neighbouring maps in 3D stand where the warps lead to them:
+- The neighbouring maps are placed by the real warps between the maps, not by the rough world map: roads and bridges meet at the seam (Payon's south bridge, the road from prt_fild08 to Prontera).
+- No more gaps between neighbouring maps filled with flat made-up land (the olive strips across the river).
+- A map the warps would lay over another (like the guilds' map by Prontera) is not shown.
+
 # uaRO Graphics 3.0.24-beta.62 — what's new · 2026-11-29
 
 The neighbouring maps in 3D - for everyone (Direct3D 12):
