@@ -19,6 +19,17 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.88 (R-B5URTU's left: a dark fin standing in payon's river at the seam)
+        {"fin_88", "3.0.24-beta.88", "view3d.near_maps",
+         {"3D view: no dark upright slabs in the water by a map's edge",
+          "3D-режим: біля краю карти у воді немає темних стоячих плит",
+          "3D-режим: у края карты в воде нет тёмных стоячих плит"},
+         {"On payon look along the river at the map's south edge from the free camera: no dark upright slab stands "
+          "in the water, the river's surface is whole.",
+          "На payon гляньте з вільної камери вздовж річки на південному краю карти: у воді не стоїть темна плита, "
+          "поверхня річки ціла.",
+          "На payon посмотрите со свободной камеры вдоль реки на южном краю карты: в воде не стоит тёмная плита, "
+          "поверхность реки целая."}},
         // 3.0.24-beta.87 (R-B5URTU's left: a dry strip between payon's river and pay_fild07's 17 lower)
         {"rivers_87", "3.0.24-beta.87", "view3d.near_maps",
          {"3D view: a river goes on from one map into the next at one height",

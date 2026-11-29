@@ -285,6 +285,17 @@ TEST(near_ring_heal_the_blackened_edge) {
     CHECK_EQ(c.top, 0);  // the river bed's own surface
     for (float v : c.h) CHECK(std::fabs(v - (0.0f - nearring::kHealLift)) < 1e-4f && v > o.waterLevel);  // under it
     CHECK_EQ(g.cells[size_t(15 * 30 + 15)].top, 1);  // deep inside: as it is
+    // 3.0.24-beta.88 (R-B5URTU's left: a dark fin in payon's river at the seam - a healed cell's own walls, the
+    // filler's, standing from its new height to its neighbour's): a healed cell has no walls of its own
+    gnd::Ground walled = flat(30, 30, 0.0f, "riverbed.bmp", 200);
+    walled.surfaces.push_back(black);
+    for (int i = 0; i < 30; ++i) {
+        gnd::Cell& e = walled.cells[size_t(1 * 30 + i)];
+        e.top = 1;
+        e.front = e.right = 1;  // the makers' walls of it
+    }
+    nearring::healFiller(walled, o);
+    CHECK(walled.cells[size_t(1 * 30 + 3)].front == -1 && walled.cells[size_t(1 * 30 + 3)].right == -1);
 }
 
 // 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over

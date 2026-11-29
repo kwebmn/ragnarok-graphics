@@ -973,6 +973,9 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
         for (const Heal& e : wave) {  // the wave's own corners taken from before it alone
             gnd::Cell& c = g.cells[e.cell];
             c.top = g.cells[e.from].top;
+            // 3.0.24-beta.88 (R-B5URTU's left: a dark fin in payon's river): no walls of its own - the filler's stood
+            // from its new height to its neighbour's
+            c.front = c.right = -1;
             for (int k = 0; k < 4; ++k) {
                 base[e.cell * 4 + size_t(k)] = e.lid[k];
                 c.h[k] = e.lid[k] - kHealLift;
