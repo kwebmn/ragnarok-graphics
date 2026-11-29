@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.71 (R-R5PM44: «тут стык двойная стена, не очень както. и таких мест много»)
+        {"seam_wall_71", "3.0.24-beta.71", "view3d.near_maps",
+         {"3D view: one town wall at a seam, not two",
+          "3D-режим: на стику одна міська стіна, а не дві",
+          "3D-режим: на стыке одна городская стена, а не две"},
+         {"With «Сусідні карти поруч» drawn, by Prontera's east wall look along it: the field's copy of the wall (the "
+          "game's backdrop) is gone, the town's own stands alone.",
+          "Коли «Сусідні карти поруч» малюються, біля східної стіни Пронтери погляньте вздовж неї: копії стіни з поля "
+          "(тло гри) немає, стоїть лише стіна самого міста.",
+          "Когда «Сусідні карти поруч» рисуются, у восточной стены Пронтеры посмотрите вдоль неё: копии стены из поля "
+          "(фон игры) нет, стоит только стена самого города."}},
         // 3.0.24-beta.70 (R-WHF87X: «в дали за излудом плохо ... чтобы там не залито цветом»)
         {"far_sea_70", "3.0.24-beta.70", "view3d.panorama",
          {"3D view: the far horizon past Izlude the sea, not a flat olive plain",
