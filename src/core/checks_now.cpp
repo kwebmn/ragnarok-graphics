@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.66 (the full check 29.11: the 3D view black near Geffen, high over the map's edge looking out)
+        {"world_alone_66", "3.0.24-beta.66", "view3d.near_maps",
+         {"3D view: high over a map's edge looking out - the sky and the neighbours, not black",
+          "3D-режим: високо над краєм карти, погляд назовні - небо й сусіди, а не чорний кадр",
+          "3D-режим: высоко над краем карты, взгляд наружу - небо и соседи, а не чёрный кадр"},
+         {"Near the edge of a field (for one, gef_fild07 by Geffen's west), the 3D view behind the character, the free "
+          "camera on (Ctrl+Shift+C): fly up high (Space) and turn to look past the edge - the neighbours' land and the "
+          "sky stay, the picture never goes black.",
+          "Біля краю поля (наприклад, gef_fild07 біля заходу Геффена), 3D-режим за персонажем, вільна камера "
+          "(Ctrl+Shift+C): злетіть високо (Space) і подивіться за край - земля сусідів і небо лишаються, кадр не "
+          "чорніє.",
+          "У края поля (например, gef_fild07 у запада Геффена), 3D-режим за персонажем, свободная камера "
+          "(Ctrl+Shift+C): взлетите высоко (Space) и посмотрите за край - земля соседей и небо остаются, кадр не "
+          "чернеет."}},
         // 3.0.24-beta.65 (the full check 29.11: «Друзі й група» past the right edge of a small game window)
         {"social_inside_65", "3.0.24-beta.65", "",
          {"«Friends and party» inside a small game window",

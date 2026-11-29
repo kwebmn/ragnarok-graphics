@@ -516,6 +516,7 @@ struct Renderer::Impl {
     // out): this picture's draws, the interface's of them - told for a 3D picture with none of the game's ground
     uint32_t frameDraws = 0, frameUiDraws = 0;
     std::string worldAloneMap;
+    std::string worldAloneSkyMap;  // 3.0.24-beta.66: the map the sky over ours alone was told on
     int worldAloneTold = 0;
     DWORD worldAloneAt = 0;
     void tellWorldAlone();  // at the present, before the picture is put together

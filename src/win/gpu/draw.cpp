@@ -230,6 +230,19 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         LOG_INFO("portals: the warps shaded anew on %s - their rings' light spikes and floor at full resolution",
                  mapName.c_str());
     }
+    // 3.0.24-beta.66 (the full check 29.11, the laptop at gef_fild07 341,181: the 3D view high over the map's east edge
+    // looking out - black; .65's line: 438 draws, none of the game's ground, the own ground's ring drawn, no sky):
+    // none of the game's map in sight, and its ground was the one sign of a world - the sky and the haze never came,
+    // the ring stood in the map's fog (black there). A 3D picture with the camera known and the own ground or its
+    // ring drawn is a world: its passes go as on a picture with the game's ground
+    if (!inner && s.ui && !groundDrawn && ownState.drawn && camera::wideView() && viewToWorldValid) {
+        groundDrawn = true;
+        if (worldAloneSkyMap != mapName) {
+            worldAloneSkyMap = mapName;
+            LOG_INFO("3D view: %s - none of the game's ground in sight; the sky and the world's passes over ours",
+                     mapName.c_str());
+        }
+    }
     // 0.21: the world done - at the interface - its colours, then its glow.
     if (s.ui && !upscale && !finishWorld()) return;
     if (s.ui && !upscale && glowDrawn && !addGlowToTarget()) return;
