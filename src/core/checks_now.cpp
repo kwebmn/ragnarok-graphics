@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы»): the neighbours lifted by one sea
+        // between the maps, else by their dry land
+        {"heights_81", "3.0.24-beta.81", "view3d.near_maps",
+         {"3D view: one sea round izlude, no slab over the water",
+          "3D-режим: навколо izlude одне море, над водою немає плити",
+          "3D-режим: вокруг izlude одно море, над водой нет плиты"},
+         {"With «Сусідні карти поруч» drawn, on izlude raise the 3D view over its west side and look round: the sea "
+          "past the town and by prt_fild08's coast is one water at one height, the coast rises from it, no flat green "
+          "slab with a cliff and a black gap under it.",
+          "Коли «Сусідні карти поруч» малюються, на izlude підніміть 3D-камеру над його західним боком і огляньтеся: "
+          "море за містом і біля узбережжя prt_fild08 - одна вода на одній висоті, берег піднімається з неї, немає "
+          "рівної зеленої плити з обривом і чорною щілиною під нею.",
+          "Когда «Сусідні карти поруч» рисуются, на izlude поднимите 3D-камеру над его западной стороной и оглядитесь: "
+          "море за городом и у побережья prt_fild08 - одна вода на одной высоте, берег поднимается из неё, нет ровной "
+          "зелёной плиты с обрывом и чёрной щелью под ней."}},
         // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира, как должен выглядеть мир», ideas 6 and 2):
         // the next maps' real land past the near ring, the world map's open sea past a coast
         {"far_maps_80", "3.0.24-beta.80", "view3d.far_maps",

@@ -54,8 +54,15 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 // Its lift to this map's level (the far horizon's rule): two maps with water, the neighbour's ground a third under its
 // own - by their waters; else by their ground's medians
+// 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы» - its land neighbours lowered 65-80 by
+// the medians, a sea's map's its sea's bed: prt_fild08's sea 82 under izlude's, its coast a slab with a cliff): also by
+// their waters where one sea lies between them - both wet by the seam facing the other (kWetSide of the cells of the
+// kSideBand outer rows on that side under the water; (dx, dz) where it lies from ours, the game's cells: +x east,
+// +z north; none known: not this way); else by the medians of their dry land (over their water; all of it with none)
+constexpr int kSideBand = 4;
+constexpr float kWetSide = 0.25f;
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
-             float theirLevel);
+             float theirLevel, float dx = 0.0f, float dz = 0.0f);
 // The neighbours' corners within `cells` of this map's place eased (smoothstep) from its edge's heights to their own
 void stitch(Merged& m, int cells);
 // The merged ground with this map's own cells taken away (no top, no walls): the ring alone
