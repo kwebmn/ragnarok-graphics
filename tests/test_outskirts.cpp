@@ -679,3 +679,24 @@ TEST(outskirts_the_next_maps_in_their_own_colours) {
     }
     CHECK(far > 0 && near > 0);
 }
+
+// 3.0.24-beta.93 (the desktop check 29.11, morocc south: the near ring's field a table with cliff walls over the flat
+// land past it - census: the ring's outer edge 42 units over that land on average, gef_fild07 54): the land past the
+// ring eased to the ring's own edge within kRingEase cells of it (Options::ringHeight) - a slope, not a cliff
+TEST(outskirts_the_land_meets_the_rings_edge) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
+    outskirts::Options o;
+    o.relief = false;
+    // a neighbour's plateau at -80 east of ours: cells x 30 .. 60 of our grid, all rows
+    o.covered = [](int x, int) { return x >= 30 && x < 60; };
+    o.ringHeight = [](int x, int) { return x >= 30 && x < 60 ? -80.0f : std::nanf(""); };
+    const float byRing = outskirts::heightAt(g, o, 29.0f, 8.0f);  // a cell west of its edge
+    const float between = outskirts::heightAt(g, o, 22.0f, 8.0f);
+    const float plain = outskirts::heightAt(g, o, 8.0f, -60.0f);  // far from it, south of ours
+    CHECK(byRing < -70.0f);                   // up to the plateau's edge (up is -y)
+    CHECK(between > byRing && between < -20.0f);  // a slope towards ours
+    CHECK(plain > -40.0f);                    // the land's own far from it
+    outskirts::Options none = o;
+    none.ringHeight = nullptr;
+    CHECK(outskirts::heightAt(g, none, 29.0f, 8.0f) > -40.0f);  // none known: as before
+}

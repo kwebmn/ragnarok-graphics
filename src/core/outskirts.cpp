@@ -219,6 +219,45 @@ public:
             for (const uint32_t c : rim) sum += edges_[c].smooth, ++dry;
         meanHeight = dry ? float(sum / double(dry)) : 0.0f;
         settle();
+        if (o.ringHeight && o.covered) ringEase();  // 3.0.24-beta.93
+    }
+
+    // 3.0.24-beta.93: each corner's distance (cells, up to kRingEase) to the ring's own ground and its height there -
+    // chamfer 1 and 1.414, two sweeps, from the corners of the cells a neighbour covers with ground
+    void ringEase() {
+        const size_t n = size_t(side_) * size_t(rows_);
+        const float kOff = 1e9f, kDiag = 1.41421356f;
+        ringD_.assign(n, kOff);
+        ringH_.assign(n, 0.0f);
+        for (int j = -r_; j <= h_ + r_; ++j)
+            for (int i = -r_; i <= w_ + r_; ++i) {
+                if (!o_.covered(i, j)) continue;
+                const float hgt = o_.ringHeight(i, j);
+                if (!std::isfinite(hgt)) continue;
+                for (int k = 0; k < 4; ++k) {  // the cell's four corners
+                    const int ci = i + (k & 1), cj = j + (k >> 1);
+                    if (ci > w_ + r_ || cj > h_ + r_) continue;
+                    const size_t at = size_t(cj + r_) * size_t(side_) + size_t(ci + r_);
+                    ringD_[at] = 0.0f, ringH_[at] = hgt;
+                }
+            }
+        const auto step = [&](size_t at, int ci, int cj, float by) {
+            if (ci < 0 || cj < 0 || ci >= side_ || cj >= rows_) return;
+            const size_t o = size_t(cj) * size_t(side_) + size_t(ci);
+            if (ringD_[o] + by < ringD_[at]) ringD_[at] = ringD_[o] + by, ringH_[at] = ringH_[o];
+        };
+        for (int cj = 0; cj < rows_; ++cj)
+            for (int ci = 0; ci < side_; ++ci) {
+                const size_t at = size_t(cj) * size_t(side_) + size_t(ci);
+                step(at, ci - 1, cj, 1.0f), step(at, ci, cj - 1, 1.0f);
+                step(at, ci - 1, cj - 1, kDiag), step(at, ci + 1, cj - 1, kDiag);
+            }
+        for (int cj = rows_ - 1; cj >= 0; --cj)
+            for (int ci = side_ - 1; ci >= 0; --ci) {
+                const size_t at = size_t(cj) * size_t(side_) + size_t(ci);
+                step(at, ci + 1, cj, 1.0f), step(at, ci, cj + 1, 1.0f);
+                step(at, ci + 1, cj + 1, kDiag), step(at, ci - 1, cj + 1, kDiag);
+            }
     }
 
     bool any() const { return any_; }    // a cell of ground at all
@@ -284,6 +323,12 @@ public:
             FarPoint real;
             if (o_.farGround && o_.farGround(i, j, real) && real.share > 0.0f && std::isfinite(real.height))
                 base += (real.height - base) * std::min(real.share, 1.0f);
+            // 3.0.24-beta.93: by the ring's own edge its height (no cliff from a neighbour's table to the land)
+            if (!ringD_.empty()) {
+                const size_t at = size_t(j + r_) * size_t(side_) + size_t(i + r_);
+                if (ringD_[at] < float(kRingEase))
+                    base += (ringH_[at] - base) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at]));
+            }
         }
         kept = base;
         return base;
@@ -400,6 +445,7 @@ private:
     std::vector<float> exact_;              // the ground's corners' own heights
     std::vector<float> base_;               // 3.0.20-beta.43: the land's base, every corner as far as it goes
     std::map<int, float> spanOf_;
+    std::vector<float> ringD_, ringH_;  // 3.0.24-beta.93: ringEase's
     std::vector<bool> backside_;
     bool any_ = false, hung_ = false, sea_ = false;
     float wetShare_ = 0.0f;
