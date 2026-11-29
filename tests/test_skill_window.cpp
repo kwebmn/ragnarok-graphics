@@ -298,3 +298,22 @@ TEST(skill_window_corner_rows_cap_the_list) {
     CHECK_EQ(skillwin::layout(0, 0, 1.0f, d, sh, texts(), measure).shown, skillwin::kLeastRows);
     CHECK(skillwin::rowStep(1.5f) > 60);  // a row's height for the corner (46 at 1)
 }
+
+// 3.0.24-beta.64 (the full check 29.11, the desktop's English «Навички»: «Smith Two-handed Sword», «Weaponry
+// Research» cut at the tree's tile edge): in the tree a long name ends in «…» within its tile, as in the list
+TEST(skill_window_tree_long_name_fits_its_tile) {
+    skillwin::Data d = knight();
+    d.tabs[1].skills[0].name = "Smith Two-handed Sword of a Very Long Name";
+    skillwin::Show sh;
+    sh.tab = 1;
+    sh.tree = true;
+    const skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, texts(), measure);
+    bool seen = false;
+    for (const skillwin::Words& w : skillwin::words(L, d, sh, texts(), measure)) {
+        if (w.text.rfind("Smith", 0) != 0) continue;
+        seen = true;
+        CHECK(w.text.size() > 3 && w.text.compare(w.text.size() - 3, 3, "\xE2\x80\xA6") == 0);
+        CHECK(measure(w.text, w.px, w.bold) <= w.box.w + 0.01f);
+    }
+    CHECK(seen);
+}
