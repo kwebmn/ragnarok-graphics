@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.86 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: no ridge along a map's own edge any more (R-B5URTU, Payon). The game draws the map's border itself - the filler and the edge cells painted black, in Payon 15 over the river's water - and our cover had to lie over it: a mossy ridge with a dark fin in the water. In the 3D view these cells of the game's are now left out, and ground at the height of the land beside lies in their place, so the river goes on into the field.
+
 # uaRO Graphics 3.0.24-beta.85 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: no black strips along the maps' edges any more (R-B5URTU, Payon). Map makers paint the edge cells black by their surface colour in ordinary textures, and the game draws them black; in Payon's south such a row lies under the river's water, and at the seam with pay_fild01 a black strip ran through the water. Such cells within six of the edge are now covered as the filler is. Census: Payon 327 cells, Izlude 261, gef_fild07 868, prt_fild08 769.
