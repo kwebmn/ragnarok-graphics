@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.89 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: no dark slab stands in the river at Payon's south seam any more (R-B5URTU). It was a cliff wall of pay_fild07: its plateau at -92 broke off northwards to the map's open edge, and the wall ran down to the height 0 the editor leaves in empty cells. Empty cells by the neighbouring maps now have the height of the land past the ring, and the wall ends on it. Census: on Payon 10 such walls over 25 units, now 0.
+
 # uaRO Graphics 3.0.24-beta.88 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: no dark upright slabs in the water by a map's edge any more (R-B5URTU, Payon). The border's covered cells kept the filler's walls, and once the cover went down to the ground's height those walls stood from the new height to the next cell - a dark «fin» in the middle of the river. Covered cells now have no walls of their own.
