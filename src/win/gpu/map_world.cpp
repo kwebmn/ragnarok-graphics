@@ -1202,15 +1202,17 @@ void MapWorld::loop() {
                                 return merged->covers(x + merged->ox, y + merged->oy);
                             };
                             // 3.0.24-beta.93 (morocc south: a neighbour a table with cliffs over the land past it):
-                            // the ring's own ground there - the land by its edge eased to it
-                            ring.ringHeight = [&merged](int x, int y) {
-                                const nearring::Merged& mg = *merged;
-                                const int X = x + mg.ox, Y = y + mg.oy;
-                                if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return std::nanf("");
-                                const size_t at = size_t(Y) * size_t(mg.g.width) + size_t(X);
-                                const gnd::Cell& c = mg.g.cells[at];
-                                if (c.top < 0 || at >= mg.theirs.size() || !mg.theirs[at]) return std::nanf("");
-                                return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f;
+                            // the ring's own ground there - the land by its edge eased to it; 3.0.24-beta.95: under
+                            // its water that water's surface (no dry trench by a river's mouth)
+                            std::vector<float> surfaces;
+                            for (const NearMap& nm : nearMaps)
+                                surfaces.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
+                                                       ? nm.w.waterLevel + nm.lift
+                                                       : std::nanf(""));
+                            const float ourSurface = w.waterKnown ? w.waterLevel : std::nanf("");
+                            ring.ringHeight = [&merged, surfaces, ourSurface](int x, int y) {
+                                return nearring::ringHeightAt(*merged, x + merged->ox, y + merged->oy, surfaces,
+                                                              ourSurface);
                             };
                         }
                         // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's sea frame at its water's 23 over

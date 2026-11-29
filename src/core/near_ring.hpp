@@ -89,6 +89,10 @@ gnd::Ground ringOnly(const Merged& m);
 // given `corners` (the outskirts' heights at the merged grid's corners, (width + 1) x (height + 1); NaN: kept) - a
 // wall to them ends at the land past the ring
 void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>& corners);
+// 3.0.24-beta.95: the ring's ground at a cell of the merged grid for the land past it to meet (outskirts' ringHeight):
+// its mean height, or its water's surface where it lies under it (surfaces: each piece's, lifted; ourSurface: ours,
+// for our healed cells; NaN none) - NaN where none of the ring's
+float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surfaces, float ourSurface);
 // A mesh built of the merged ground (terrain::build: its middle at 0) moved so that this map's middle is at 0
 void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
 // The ring's vertices coloured as core/outskirts colours its land (the renderer's ownColours, the third mesh): a grey
