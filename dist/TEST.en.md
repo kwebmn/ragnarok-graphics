@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.95 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: no more light strips with straight edges on the sea by alb2trea's island and the other neighbouring maps' coasts. In .93 the land past the ring came to the neighbours' edge also where the sea lies past it: the bed rose from the deep to the dry coast over 16 cells and a wet «beach» grew out of the sea. Now the sea's bed past the ring stays deep and the neighbour's coast goes down into deep water, as the game's own maps' edges do. Land that merely lies lower than our water's level but is no sea (the meadows by Prontera) meets the ring as in .93.
+- 3D view: where a neighbour's edge lies under its water (a river's mouth on the far edge), the land past the ring meets that water's surface instead of sinking to its bed: no dry ditch beside the river.
+
 # uaRO Graphics 3.0.24-beta.94 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: Alberta's sea is dark again to the north-east. Past the map's north-east corner lies only the makers' filler under the water (the nearest ordinary cell 71 cells off), so the land past the edge found no picture of its own and the whole quarter past that corner was left empty: only water over the sky, hence a pale field with straight edges to the horizon. Now the map's most common picture is taken there and the bed lies as everywhere else.
