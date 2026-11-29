@@ -128,6 +128,30 @@ TEST(real_horizon_land_ring) {
     CHECK(at(s.land, kW / 3, rowOf(0.05f))[3] == 0);
 }
 
+// 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом ... не залито цветом»; Q3's rule in the
+// strip): the land under the gaps with a sea's holes - a quad whose middle is a hole by a sea's map is the sea, at the
+// water's height in the water's colour; the rest the land as before
+TEST(real_horizon_land_ring_with_sea_holes) {
+    const float green[3] = {0.1f, 0.4f, 0.1f};
+    const auto eastIsSea = [](float x, float) { return x > 0.0f ? 1.0f : 0.0f; };
+    const FarMesh ring = landRing(40.0f, green, 150.0f, 3000.0f, eastIsSea, 60.0f);
+    size_t sea = 0, land = 0;
+    for (const FarVertex& v : ring.v) {
+        const bool atSea = std::fabs(v.pos[1] - 60.0f) < 1e-4f;
+        CHECK(atSea || std::fabs(v.pos[1] - 40.0f) < 1e-4f);
+        if (atSea) {
+            ++sea;
+            CHECK(v.albedo[2] > v.albedo[1] && v.albedo[1] > v.albedo[0]);  // the water's blue
+        } else {
+            ++land;
+            CHECK(v.albedo[1] == 0.4f);
+        }
+    }
+    CHECK(sea > 0 && land > 0);
+    const FarMesh plain = landRing(40.0f, green, 150.0f, 3000.0f);  // no rule: all land, as before
+    for (const FarVertex& v : plain.v) CHECK(std::fabs(v.pos[1] - 40.0f) < 1e-4f);
+}
+
 // 3.0.24-beta.58 (task 5): the strip turned into the game's world when its axes point against the files' (map::Axes)
 // - x the other way: east comes west, a normal's x the other way; z: north comes south
 TEST(real_horizon_raster_mirror) {
