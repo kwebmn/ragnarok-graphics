@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.74 — what's new · 2026-11-29
+
+- 3D view: airships now fly in the sky over every map outdoors - the game's own model, the one moored at Izlude, Juno and Einbroch. Three ships one after another come out of the haze, cross slowly and go; they are seen from anywhere on the map. To turn them off: Alt+O → «3D-режим» → «Небо й обрій» → «Дирижаблі в небі». Direct3D 12.
+
 # uaRO Graphics 3.0.24-beta.73 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: no more long olive strip between two seas by Izlude. It was the edge of Izlude's own map, with the mainland's cliff and meadow. No one walks on it, so where a neighbouring map's water lies past that edge it is now laid on the sea bed. The short landing of Izlude's north way stays.
