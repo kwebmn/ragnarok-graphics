@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.84 — what's new · 2026-11-29
+
+- 3D view, «Наступні карти вдалині»: the next maps' seas are now as dark as the map's own. Their water stands at its own level, and the outskirts' land under it darkened only under the map's own water, so by alberta the turtle island's sea (tur_dun01) stayed a light cyan field with straight edges. The bed now darkens under the next maps' water too.
+
 # uaRO Graphics 3.0.24-beta.83 — what's new · 2026-11-29
 
 - 3D view, «Плавні шви між картами»: no water sheets by the seams any more. The easing lowered a neighbour's land by a seam below its own water's level: its water lay over the slope as a flat sheet with a saw of triangles at its edge (Prontera's corner by Izlude's sea). Dry land is now eased no lower than its own water. Census: on izlude 239 such cells of Prontera, on prt_fild08 326 of Prontera, 278 of prt_fild09 and 102 of prt_fild05; now 0.
