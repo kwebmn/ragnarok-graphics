@@ -266,6 +266,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.selected = int32_t(read32(window + kChosen));
     if (s.show.selected >= int(s.entries.size())) s.show.selected = -1;
     s.layout = sc::layout(targetWidth, targetHeight, s.scale, s.show.tab, s.entries.size());
+    int shownX = 0, shownY = 0, shownW = 0, shownH = 0;  // 3.0.24-beta.65: inside by the live window's own size
+    if (s.live.box(shownX, shownY, shownW, shownH)) sc::keepInside(s.layout, shownW, shownH, targetWidth, targetHeight);
     s.drag.apply(s.layout.x, s.layout.y, s.layout.w, s.layout.h, targetWidth, targetHeight, k,
                  48 * s.scale);  // .270: moved by its empty part
     s.show.scroll = std::clamp(s.show.scroll, 0, sc::mostScroll(s.layout, s.entries.size()));

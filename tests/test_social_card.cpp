@@ -119,3 +119,23 @@ TEST(social_card_its_key_again_closes_it) {
     CHECK(!socialcard::keyAgain(true, false, 0, 0));  // still hidden: nothing pressed
     CHECK(!socialcard::keyAgain(false, true, 0, 0));  // not hidden by us yet (just opened)
 }
+
+// 3.0.24-beta.65 (the full check 29.11: «Друзі й група» off the desktop's picture - 2244x1264 real pixels, the window
+// at x 1481 and 796 wide, its right 33 px past the edge): its place kept inside by the live window's own size, not
+// the old sheet's (narrower); a size not known yet (0) leaves the layout's place; a window wider than the picture at 0
+TEST(social_card_live_window_kept_inside) {
+    socialcard::Layout L = socialcard::layout(2244, 1264, 1.0f, socialcard::Tab::Friends, 3);
+    CHECK(L.x == 1481);  // two thirds across, as before
+    socialcard::keepInside(L, 796, 274, 2244, 1264);
+    CHECK(L.x == 2244 - 796);
+    CHECK(L.y + 274 <= 1264);
+    socialcard::Layout fits = socialcard::layout(2244, 1264, 1.0f, socialcard::Tab::Friends, 3);
+    socialcard::keepInside(fits, 600, 274, 2244, 1264);
+    CHECK(fits.x == 1481);  // it fits: left where it was
+    socialcard::Layout unknown = socialcard::layout(2244, 1264, 1.0f, socialcard::Tab::Friends, 3);
+    socialcard::keepInside(unknown, 0, 0, 2244, 1264);
+    CHECK(unknown.x == 1481 && unknown.y == fits.y);
+    socialcard::Layout tall = socialcard::layout(1024, 576, 1.0f, socialcard::Tab::Friends, 3);
+    socialcard::keepInside(tall, 1200, 700, 1024, 576);
+    CHECK(tall.x == 0 && tall.y == 0);
+}
