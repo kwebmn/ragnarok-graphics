@@ -862,6 +862,23 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("camera tilt", running.cameraTilt, file.cameraTilt));
         n.cameraTilt = file.cameraTilt;
     }
+    // 3.0.24-beta.64 (the full check over the MCP, 29.11 - «not taken» on the laptop): the free camera's speed and
+    // smoothness at once as Alt+O says (view3d.cpp reads them each frame); the game windows' count «Грати» starts -
+    // the settings app's, kept here alike
+    if (file.view3dFreeSpeed != running.view3dFreeSpeed) {
+        u.applied.push_back(change("3D view free speed", std::to_string(running.view3dFreeSpeed),
+                                   std::to_string(file.view3dFreeSpeed)));
+        n.view3dFreeSpeed = file.view3dFreeSpeed;
+    }
+    if (file.view3dFreeSmooth != running.view3dFreeSmooth) {
+        u.applied.push_back(change("3D view free smooth", flag(running.view3dFreeSmooth), flag(file.view3dFreeSmooth)));
+        n.view3dFreeSmooth = file.view3dFreeSmooth;
+    }
+    if (file.windowStartCount != running.windowStartCount) {
+        u.applied.push_back(change("windows at the start", std::to_string(running.windowStartCount),
+                                   std::to_string(file.windowStartCount)));
+        n.windowStartCount = file.windowStartCount;
+    }
     if (file.view3dFovFirst != running.view3dFovFirst) {  // 3.0.19-beta.10: the 3D view's, at its next frame
         u.applied.push_back(change("3D view fov first", std::to_string(running.view3dFovFirst),
                                    std::to_string(file.view3dFovFirst)));
