@@ -24,7 +24,10 @@
 #include "core/pack_source.hpp"
 #include "core/real_horizon.hpp"
 #include "core/real_horizon_mesh.hpp"
+#include "core/reference_index.hpp"
+#include "core/reference_pack.hpp"
 #include "core/world_map.hpp"
+#include "core/world_place.hpp"
 #include "core/layout.hpp"
 #include "core/updates.hpp"
 #include "core/zip.hpp"
@@ -37,6 +40,25 @@ namespace {
 std::string lower(std::string s) {
     for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
     return s;
+}
+
+// 3.0.24-beta.63 (R-NV4XPK, R-JKZHES «мосты не сходятся»): the warps between maps of the reference pack the settings
+// app keeps in uaro-graphics\reference (core/world_place) - read again when the pack is another; none: kept as they are
+void loadWarps(const std::string& dir, std::vector<worldplace::Link>& warps, std::string& from) {
+    std::vector<uint8_t> bytes;
+    refpack::Manifest m;
+    if (!win::gamefiles::readWhole(layout::join(dir, layout::kReferenceManifest), bytes) ||
+        !refpack::parse(std::string(bytes.begin(), bytes.end()), m))
+        return;
+    const std::string file = refpack::fileName(m);
+    if (file == from) return;
+    std::string json;
+    if (!win::gamefiles::readWhole(layout::join(dir, std::string(layout::kReference) + "\\" + file), bytes) ||
+        !refindex::gunzip(std::string(bytes.begin(), bytes.end()), json))
+        return;
+    warps = worldplace::linksOf(json);
+    from = file;
+    LOG_INFO("near ring: %zu warps between maps from the reference pack %s", warps.size(), file.c_str());
 }
 
 }  // namespace
@@ -320,6 +342,8 @@ void MapWorld::loop() {
     };
     std::vector<std::unique_ptr<Archive>> archives;
     std::string listedFor;
+    std::vector<worldplace::Link> warps;  // 3.0.24-beta.63: the near ring's neighbours placed by them
+    std::string warpsFrom;
     for (;;) {
         WaitForSingleObject(shared_->wake, INFINITE);
         EnterCriticalSection(&shared_->lock);
@@ -554,6 +578,50 @@ void MapWorld::loop() {
                                     nm.g = nearring::seaFloor(nm.g, nm.w.waterLevel);
                                 nearMaps.push_back(std::move(nm));
                             }
+                        // 3.0.24-beta.63 (R-NV4XPK, R-JKZHES - Payon's south bridge: «мосты не сходятся. и таких много
+                        // мест»): the sheet's tiles are a picture's (Payon 393 cells high for its 360: a 20-cell gap
+                        // filled with made-up land, pay_fild01 11 cells aside) - placed by the warps between the maps,
+                        // edges touching; else touching the ones beside them on the sheet; one over another left out
+                        if (!nearMaps.empty()) {
+                            loadWarps(dir, warps, warpsFrom);
+                            const auto tileOf = [&sheet](const std::string& m, worldplace::Map& at) {
+                                for (const worldmap::Tile& t : sheet.world)
+                                    if (t.map == m) at.l = float(t.l), at.t = float(t.t), at.sw = float(t.w),
+                                                    at.sh = float(t.h);
+                            };
+                            worldplace::Map oursAt;
+                            oursAt.map = name, oursAt.w = full.width * 2, oursAt.h = full.height * 2;
+                            tileOf(name, oursAt);
+                            std::vector<worldplace::Map> places;
+                            for (const NearMap& nm : nearMaps) {
+                                worldplace::Map at;
+                                at.map = nm.map, at.w = nm.g.width * 2, at.h = nm.g.height * 2;
+                                at.dx = nm.dx, at.dz = nm.dz;
+                                tileOf(nm.map, at);
+                                places.push_back(at);
+                            }
+                            worldplace::place(oursAt, places, warps);
+                            std::vector<NearMap> kept;
+                            std::string how;
+                            for (size_t i = 0; i < nearMaps.size(); ++i) {
+                                const worldplace::Map& at = places[i];
+                                char line[96];
+                                std::snprintf(line, sizeof line, "%s%s %s (%.0f, %.0f)", how.empty() ? "" : ", ",
+                                              at.map.c_str(),
+                                              !at.keep       ? "left out"
+                                              : at.via == 2 ? "by a warp"
+                                              : at.via == 1 ? "touching"
+                                                             : "by the sheet",
+                                              double(at.dx), double(at.dz));
+                                how += line;
+                                if (!at.keep) continue;
+                                nearMaps[i].dx = at.dx, nearMaps[i].dz = at.dz;
+                                kept.push_back(std::move(nearMaps[i]));
+                            }
+                            nearMaps = std::move(kept);
+                            LOG_INFO("near ring: %s - placed (%zu warps known): %s", name.c_str(), warps.size(),
+                                     how.c_str());
+                        }
                         if (!nearMaps.empty()) {
                             std::vector<nearring::Piece> pieces;
                             for (const NearMap& nm : nearMaps) pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
