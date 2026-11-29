@@ -13,6 +13,7 @@ namespace {
 
 constexpr float kHills = 14.0f, kMountains = 380.0f;  // units up
 constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
+constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};    // 3.0.24-beta.92: a next map's colour not known at a corner
 constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under the water a sea's map has
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
@@ -632,6 +633,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 if (std::isfinite(surface)) ratio *= bedShade(v.pos[1] - surface);
                 const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
                 v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
+                if (texture == o.farTexture && o.farTexture >= 0) {  // 3.0.24-beta.92: the next map's own colour
+                    const float* albedo = real.albedo[0] >= 0.0f ? real.albedo : kEarth;
+                    v.color = 0xFF000000u;
+                    for (int ch = 0; ch < 3; ++ch)
+                        v.color |= uint32_t(std::clamp(albedo[ch] * ratio * 127.5f, 0.0f, 255.0f) + 0.5f)
+                                   << (16 - 8 * ch);
+                }
                 const float span = plan.spanOf(texture);
                 v.uv[0] = float(cx) * span;
                 v.uv[1] = float(cy) * span;
@@ -669,8 +677,15 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                             if (d < least) least = d, ci = x0 + (k & 1), cj = y0 + (k >> 1);
                         }
                     }
-                    const int texture = plan.edge(ci, cj).texture;
+                    int texture = plan.edge(ci, cj).texture;
                     if (texture < 0) continue;
+                    // 3.0.24-beta.92: over the next maps (their share 1/2 or more, their colour known) the plain
+                    // picture
+                    if (o.farTexture >= 0 && o.farGround) {
+                        FarPoint mid;
+                        if (o.farGround(x0 + q / 2, y0 + q / 2, mid) && mid.share >= 0.5f && mid.albedo[0] >= 0.0f)
+                            texture = o.farTexture;
+                    }
                     Part& part = parts[texture];
                     if (part.grid.empty()) part.grid.assign(size_t(n + 1) * size_t(n + 1), -1);
                     const uint32_t a = vertexOf(part, texture, i, j), b = vertexOf(part, texture, i + 1, j);

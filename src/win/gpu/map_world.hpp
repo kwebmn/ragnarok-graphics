@@ -1,6 +1,8 @@
 #pragma once
 #include <windows.h>
 
+#include <array>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -132,6 +134,9 @@ private:
     void ask(const std::string& name);  // the loader's thread reads it
 
     std::unique_ptr<Shared> shared_;  // with the loader's thread
+    // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime): the next maps' pictures' mean colours by
+    // name (lower case; < 0 not read) - the loader's thread's alone, kept for the maps after
+    std::map<std::string, std::array<float, 3>> textureMeans_;
     HANDLE thread_ = nullptr;
     std::string gameDir_;
     std::string shown_;  // the map world_ is of

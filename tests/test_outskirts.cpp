@@ -647,3 +647,35 @@ TEST(outskirts_the_seas_bed_dark_under_a_next_maps_water) {
     }
     CHECK(deep > 0);
 }
+
+// 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon): the land over the next maps
+// (share 1) in their own colours - its quads in the plain picture (Options::farTexture), its vertices' colours that
+// map's albedo times their light; the rest of it in the edge's picture, grey as before
+TEST(outskirts_the_next_maps_in_their_own_colours) {
+    const gnd::Ground g = groundOf();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.farTexture = 5;
+    o.farGround = [](int x, int, outskirts::FarPoint& out) {
+        if (x < 40) return false;  // the next map far east
+        out.height = -20.0f, out.share = 1.0f, out.light = 1.0f;
+        out.albedo[0] = 0.8f, out.albedo[1] = 0.6f, out.albedo[2] = 0.3f;
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    int far = 0, near = 0;
+    for (const terrain::Batch& b : m.batches) {
+        for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k) {
+            const terrain::Vertex& v = m.vertices[k];
+            const int r = int((v.color >> 16) & 0xFFu), gr = int((v.color >> 8) & 0xFFu), bl = int(v.color & 0xFFu);
+            if (b.texture == 5) {
+                ++far;
+                CHECK(r > gr && gr > bl);  // sand's colours, red over green over blue
+            } else {
+                ++near;
+                CHECK(r == gr && gr == bl);  // grey as ever
+            }
+        }
+    }
+    CHECK(far > 0 && near > 0);
+}
