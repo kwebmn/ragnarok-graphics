@@ -51,6 +51,10 @@ struct OwnGround {
     // 3.0.24-beta.78 (R-8CFYCW): 1 a cell of the makers' filler round the ground (width x height) - the game draws
     // them black (BACKSIDE.BMP's colour #FF000000): their corners not learnt (the land past the edge took that black)
     std::vector<uint8_t> fillerCells;
+    // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river): the ring alone - 1 a cell of
+    // ours (width x height) the near ring draws healed at the ground's own height (our filler and blackened edge,
+    // nearring::healFiller); the game's faces over them left out of its draws in the 3D view (Renderer::dropBand)
+    std::vector<uint8_t> bandCells;
     // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options; core/room_blocks): a house's black blocks
     // beside its rooms given the rooms' wall pictures - for the 3D view alone: what a texture's faces show in the
     // view from above (roomblocks::Done::fromAbove: the makers' black, or kNotDrawn for the sides made), and 1 a

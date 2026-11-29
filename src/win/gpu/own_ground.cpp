@@ -437,6 +437,73 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
     o.notes.clear();
 }
 
+// 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler drawn at -30
+// over the water, the ring's lid over it): in the 3D view with the ring alone the game's ground faces over our edge
+// band (OwnGround::bandCells - the cells the ring draws healed at the ground's own height) flattened in the record's
+// upload, found once a picture on the frame's threads (each face's corners into the map's places, as ownCellOf)
+void Renderer::Impl::dropBand(const FrameRecord& rec) {
+    if (!vertexCpu) return;
+    if (!bandMade) {
+        bandMade = true;
+        bandFaces.clear();
+        const OwnGround* g = mapWorld.ownGround();
+        if (!g || !g->nearOnly || g->bandCells.empty() || !viewToWorldValid || !camera::wideView() ||
+            !nearRingDrawn())
+            return;
+        CpuTime t(cpuPartTicks[kCpuOwnGroundNotes]);
+        const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
+        const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+        const std::vector<DrawCmd>& draws = rec.draws();
+        const std::vector<uint8_t>& vb = rec.vertexBytes();
+        const size_t n = draws.size(), chunks = std::min<size_t>(n, 64);
+        if (bandParts.size() < chunks) bandParts.resize(chunks);
+        const float* m = viewToWorld;
+        parallelChunks(chunks, [&](size_t k) {
+            std::vector<uint32_t>& out = bandParts[k];
+            out.clear();
+            for (size_t i = n * k / chunks; i < n * (k + 1) / chunks; ++i) {
+                const DrawCmd& d = draws[i];
+                if (d.fvf != d3d7::FVF_TL2) continue;
+                const DrawSetup& s = rec.states()[d.state];
+                if (s.ui || !s.zWrite) continue;
+                if (d.vertexCount != 4 && !quadbatch::isBatch(d.vertexCount, d.indexCount)) continue;
+                if (d.vertexOffset + size_t(d.vertexCount) * sizeof(own_ground::Tl2) > vb.size()) continue;
+                const own_ground::Tl2* v = reinterpret_cast<const own_ground::Tl2*>(vb.data() + d.vertexOffset);
+                for (uint32_t q = 0; q + 4 <= d.vertexCount; q += 4) {
+                    float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f};
+                    bool seen = true;
+                    for (uint32_t c = 0; c < 4 && seen; ++c) {
+                        const own_ground::Tl2& at = v[q + c];
+                        if (!(at.rhw > 0.0f)) {
+                            seen = false;
+                            break;
+                        }
+                        const float vz = 1.0f / at.rhw, vx = (at.x - p.cx) * vz / p.f0, vy = (at.y - p.cy) * vz / p.f1;
+                        const float x = (vx * m[0] + vy * m[3] + vz * m[6] + m[9]) * float(axes.x);
+                        const float z = (vx * m[2] + vy * m[5] + vz * m[8] + m[11]) * float(axes.z);
+                        lo[0] = std::min(lo[0], x), hi[0] = std::max(hi[0], x);
+                        lo[1] = std::min(lo[1], z), hi[1] = std::max(hi[1], z);
+                    }
+                    if (seen && own_ground::bandFace(g->bandCells, g->width, g->height, g->zoom, lo, hi))
+                        out.push_back(uint32_t(d.vertexOffset + size_t(q) * sizeof(own_ground::Tl2)));
+                }
+            }
+        });
+        for (size_t k = 0; k < chunks; ++k) bandFaces.insert(bandFaces.end(), bandParts[k].begin(), bandParts[k].end());
+        if (!bandFaces.empty() && bandLogged != mapName) {
+            bandLogged = mapName;
+            LOG_INFO("near ring: %s - %zu of the game's ground faces over our edge band left out of this picture "
+                     "(the makers' filler and black edge: the ring draws it healed at the ground's own height)",
+                     mapName.c_str(), bandFaces.size());
+        }
+    }
+    for (const uint32_t at : bandFaces) {  // its four corners one point: nothing drawn
+        if (size_t(at) + 4 * sizeof(own_ground::Tl2) > vertexCpuBytes) continue;
+        own_ground::Tl2* v = reinterpret_cast<own_ground::Tl2*>(vertexCpu + at);
+        for (int c = 1; c < 4; ++c) v[c].x = v[0].x, v[c].y = v[0].y;
+    }
+}
+
 // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): a wall of the game's ground - its colour against the light
 // the own ground gives it (terrain::wallLight); in the log once kWallsChecked walls of the map's are seen
 void Renderer::Impl::noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w) {

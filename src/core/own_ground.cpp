@@ -258,6 +258,16 @@ bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float z
     return i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] != 0;
 }
 
+bool bandFace(const std::vector<uint8_t>& band, int width, int height, float zoom, const float lo[2], const float hi[2]) {
+    if (band.empty() || zoom <= 0.0f) return false;
+    const float cx = (lo[0] + hi[0]) * 0.5f, cz = (lo[1] + hi[1]) * 0.5f, half = zoom * 0.5f;
+    if (hi[0] - lo[0] < 1.0f)  // upright along z: the cells west and east of it
+        return fillerAt(band, width, height, zoom, cx - half, cz) || fillerAt(band, width, height, zoom, cx + half, cz);
+    if (hi[1] - lo[1] < 1.0f)  // upright along x: the cells south and north of it
+        return fillerAt(band, width, height, zoom, cx, cz - half) || fillerAt(band, width, height, zoom, cx, cz + half);
+    return fillerAt(band, width, height, zoom, cx, cz);
+}
+
 uint32_t Shading::cornerOr(int i, int j, uint32_t none) const {
     i = std::clamp(i, 0, width_);
     j = std::clamp(j, 0, height_);

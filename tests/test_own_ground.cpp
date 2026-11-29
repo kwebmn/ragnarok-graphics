@@ -632,3 +632,27 @@ TEST(own_ground_the_bent_lands_horizon_under_the_eye) {
     CHECK(std::fabs(own_ground::bendDip(b) - x / std::sqrt(1.0f + x * x)) < 1e-5f);
     CHECK(own_ground::bendDip(own_ground::Bend{}) == 0.0f);
 }
+
+// 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler at -30, our
+// lid over it): a face of the game's ground over our edge band (its box, the file's places) - a top whose middle lies
+// in a band cell, an upright wall with a band cell on either side of it; the others kept
+TEST(own_ground_a_face_over_the_edge_band) {
+    const int w = 4, h = 3;
+    const float zoom = 10.0f;  // the map from x -20 to 20, z -15 to 15
+    std::vector<uint8_t> band(size_t(w * h), 0);
+    band[size_t(0 * w + 0)] = 1;  // the cell (0, 0): x -20 .. -10, z -15 .. -5
+    const float topLo[2] = {-20.0f, -15.0f}, topHi[2] = {-10.0f, -5.0f};
+    CHECK(own_ground::bandFace(band, w, h, zoom, topLo, topHi));
+    const float otherLo[2] = {-10.0f, -15.0f}, otherHi[2] = {0.0f, -5.0f};
+    CHECK(!own_ground::bandFace(band, w, h, zoom, otherLo, otherHi));
+    // an upright wall at x -10 (between cells 0 and 1 of row 0): the band on its west side
+    const float wallLo[2] = {-10.2f, -15.0f}, wallHi[2] = {-9.8f, -5.0f};
+    CHECK(own_ground::bandFace(band, w, h, zoom, wallLo, wallHi));
+    // one at x 0 (between cells 1 and 2): no band either side
+    const float farLo[2] = {-0.2f, -15.0f}, farHi[2] = {0.2f, -5.0f};
+    CHECK(!own_ground::bandFace(band, w, h, zoom, farLo, farHi));
+    // one along x at z -5 (between rows 0 and 1 under cell 0): the band on its south side
+    const float alongLo[2] = {-20.0f, -5.2f}, alongHi[2] = {-10.0f, -4.8f};
+    CHECK(own_ground::bandFace(band, w, h, zoom, alongLo, alongHi));
+    CHECK(!own_ground::bandFace({}, w, h, zoom, topLo, topHi));  // no band known
+}

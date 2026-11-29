@@ -31,12 +31,16 @@ void Renderer::Impl::prepareGeometry(const FrameRecord& rec) {
     vertexBase = 0;
     indexBase = 0;
     indexBytes = 0;
+    vertexCpu = nullptr;
+    vertexCpuBytes = 0;
     const std::vector<uint8_t>& v = rec.vertexBytes();
     if (!v.empty()) {
         const Upload u = allocUpload(v.size(), 16);
         if (!u.cpu) return;  // no memory for this record's vertices: its draws are skipped (vertexBase 0)
         std::memcpy(u.cpu, v.data(), v.size());
         vertexBase = u.gpu;
+        vertexCpu = static_cast<uint8_t*>(u.cpu);  // 3.0.24-beta.86: dropBand's
+        vertexCpuBytes = v.size();
     }
     const std::vector<uint16_t>& i = rec.indices();
     if (!i.empty()) {
@@ -494,6 +498,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         flushDraws();  // 2.5: the draws gathered so far are of the vertices uploaded before these
         prepareGeometry(rec);
         if (!vertexBase) return;
+        if (!inner) dropBand(rec);  // 3.0.24-beta.86: the game's faces over our edge band, the ring drawing it
     }
     hilly = hilly && ensureHills();
     // Stage 6: a window tile whose twin was made at this scale is drawn from the twin, a texel per target pixel;

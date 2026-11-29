@@ -19,6 +19,20 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge with a fin over its river)
+        {"band_86", "3.0.24-beta.86", "view3d.near_maps",
+         {"3D view: no ridge along a map's own edge, the land goes on to the next map",
+          "3D-режим: уздовж краю своєї карти немає гряди, земля переходить у сусідню карту",
+          "3D-режим: вдоль края своей карты нет гряды, земля переходит в соседнюю карту"},
+         {"On payon fly the free camera over the river along the map's south edge: no mossy ridge or dark fin in the "
+          "water by the seam - the river goes on into the field past it. Look along the edges of other maps: the "
+          "ground at the seam as low as the land beside it.",
+          "На payon проведіть вільну камеру над річкою вздовж південного краю карти: біля шва у воді немає моховитої "
+          "гряди чи темного «плавця» - річка тече далі в поле. Гляньте вздовж країв інших карт: земля біля шва така ж "
+          "низька, як поряд.",
+          "На payon проведите свободную камеру над рекой вдоль южного края карты: у шва в воде нет моховой гряды или "
+          "тёмного «плавника» - река течёт дальше в поле. Посмотрите вдоль краёв других карт: земля у шва такая же "
+          "низкая, как рядом."}},
         // 3.0.24-beta.85 (R-B5URTU, payon: «мост поломаный, обрыв» - a black strip along the river at the seam, the
         // bridge cut there)
         {"edges_85", "3.0.24-beta.85", "view3d.near_maps",

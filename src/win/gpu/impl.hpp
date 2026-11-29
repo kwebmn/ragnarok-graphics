@@ -1447,6 +1447,7 @@ struct Renderer::Impl {
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
         airshipsDone = false;                    // 3.0.24-beta.74
+        bandMade = false;                        // 3.0.24-beta.86
         farBend = own_ground::Bend{};             // 3.0.24-beta.78
         gameFog.beginFrame();
         gameFogVertices = 0;
@@ -1912,6 +1913,16 @@ struct Renderer::Impl {
     own_ground::Bend farBendNow() const;
     void noteOwnGround(const FrameRecord& rec, const DrawCmd& d);
     void flushOwnNotes(LONGLONG* outer);  // 3.0.20-beta.38: the noted ones worked out (outer: the span it is in)
+    // 3.0.24-beta.86 (R-B5URTU's left): the game's ground faces over our edge band (OwnGround::bandCells) flattened in
+    // the record's upload (vertexCpu) - found once a picture (bandFaces: their first vertices' byte offsets), the ring
+    // drawing that band healed at the ground's own height
+    void dropBand(const FrameRecord& rec);
+    bool bandMade = false;
+    std::vector<uint32_t> bandFaces;
+    std::vector<std::vector<uint32_t>> bandParts;
+    std::string bandLogged;
+    uint8_t* vertexCpu = nullptr;  // prepareGeometry's upload of the record's vertices (written once, read by the card)
+    size_t vertexCpuBytes = 0;
     void noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w);
     void noteOwnModels(const FrameRecord& rec, const DrawCmd& d);  // 3.0.4-beta.14: the game's own models near
     void drawOwnModels(const own_ground::View& view, const camera::Projection& p, const map::Axes& axes);
