@@ -717,6 +717,14 @@ void MapWorld::loop() {
                             ourFiller.waterLevel = w.waterLevel;
                             healedOurs = nearring::healFiller(ours, ourFiller, &oursHealed);
                             merged = std::make_unique<nearring::Merged>(nearring::merge(ours, pieces, &oursHealed));
+                            // 3.0.24-beta.76 (R-3YAQNJ «потрібно заповнити порожнини»): the gaps of nothing between
+                            // the maps' ground filled across (not in a map hung in the sky)
+                            std::vector<uint8_t> keepOpen;
+                            for (const NearMap& nm : nearMaps) keepOpen.push_back(nearring::hungGround(nm.g) ? 1 : 0);
+                            const size_t gaps = nearring::fillGaps(*merged, nearring::kGapFill, keepOpen);
+                            if (gaps)
+                                LOG_INFO("near ring: %s - %zu cells of nothing between the maps' ground filled across",
+                                         name.c_str(), gaps);
                             nearring::stitch(*merged, nearring::kStitch);
                         }
                     }

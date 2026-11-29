@@ -411,3 +411,52 @@ TEST(near_ring_a_seas_backdrop_by_its_edge_laid_down) {
     gnd::Ground land = before;
     CHECK_EQ(nearring::sinkBackdrop(land, 45.0f, walk, [](int, int) { return false; }), size_t(0));  // land past it
 }
+
+// 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»): the cells
+// with nothing between two maps' ground (a gap of their places, a map's open margin) filled across from the ground on
+// both sides - the heights eased from one side's to the other's, the nearer side's surface; the ring draws them, the
+// outskirts leave them; a wider gap left to the outskirts
+TEST(near_ring_gaps_between_maps_filled) {
+    nearring::Merged m;
+    m.g = flat(4, 12, 60.0f, "grass.bmp", 200);
+    m.g.textures.push_back("sand.bmp");
+    gnd::Surface sand = m.g.surfaces[0];
+    sand.texture = 1;
+    m.g.surfaces.push_back(sand);
+    for (int y = 0; y < 12; ++y)
+        for (int x = 0; x < 4; ++x) {
+            gnd::Cell& c = m.g.cells[size_t(y) * 4 + size_t(x)];
+            if (y >= 4 && y < 8) c.top = -1;  // the gap: nothing
+            if (y >= 8) {
+                c.top = 1;
+                for (float& v : c.h) v = 100.0f;
+            }
+        }
+    m.theirs.assign(48, 0);
+    m.healed.assign(48, 0);
+    nearring::Merged wide = m;
+    CHECK_EQ(nearring::fillGaps(wide, 3), size_t(0));  // four rows: wider than three
+    CHECK_EQ(nearring::fillGaps(m, 8), size_t(16));
+    // the corners' rows 4 .. 8 eased from 60 to 100: 60, 70, 80, 90, 100
+    const gnd::Cell& low = m.g.cells[4 * 4 + 1];
+    CHECK(std::fabs(low.h[0] - 60.0f) < 1e-3f && std::fabs(low.h[2] - 70.0f) < 1e-3f);
+    const gnd::Cell& high = m.g.cells[7 * 4 + 2];
+    CHECK(std::fabs(high.h[0] - 90.0f) < 1e-3f && std::fabs(high.h[3] - 100.0f) < 1e-3f);
+    CHECK(low.top == 0 && high.top == 1);  // the nearer side's surface
+    CHECK(m.theirs[5 * 4 + 3] == 1);        // the ring draws them
+    CHECK(m.has(2, 6) && !wide.has(2, 6));
+}
+
+// 3.0.24-beta.76: hung in the sky - a fifth of the map's cells with no ground at least (yuno 29.8 %, gonryun 65.1 %);
+// Prontera's own open margin all round (6.8 %) no sky
+TEST(near_ring_a_map_hung_in_the_sky) {
+    gnd::Ground margin = flat(20, 20, 0.0f, "grass.bmp", 200);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 20; ++x)
+            if (x == 0 || y == 0 || x == 19 || y == 19) margin.cells[size_t(y) * 20 + size_t(x)].top = -1;
+    CHECK(!nearring::hungGround(margin));  // 76 of 400 open: a margin
+    gnd::Ground islands = margin;
+    for (int y = 4; y < 16; ++y)
+        for (int x = 4; x < 9; ++x) islands.cells[size_t(y) * 20 + size_t(x)].top = -1;  // + 60: 34 %
+    CHECK(nearring::hungGround(islands));
+}
