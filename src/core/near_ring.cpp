@@ -427,6 +427,23 @@ gnd::Ground ringOnly(const Merged& m) {
     return g;
 }
 
+void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>& corners) {
+    const int w = ring.width, h = ring.height;
+    if (w <= 0 || h <= 0 || ring.cells.size() < size_t(w) * size_t(h) ||
+        corners.size() < size_t(w + 1) * size_t(h + 1))
+        return;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            gnd::Cell& c = ring.cells[size_t(y) * size_t(w) + size_t(x)];
+            if (c.top >= 0) continue;
+            if (x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight) continue;  // ours
+            for (int k = 0; k < 4; ++k) {
+                const float v = corners[size_t(y + (k >> 1)) * size_t(w + 1) + size_t(x + (k & 1))];
+                if (std::isfinite(v)) c.h[k] = v;
+            }
+        }
+}
+
 void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours) {
     const float sx = -(float(m.ox) + float(ours.width) * 0.5f - float(m.g.width) * 0.5f) * m.g.zoom;
     const float sz = -(float(m.oy) + float(ours.height) * 0.5f - float(m.g.height) * 0.5f) * m.g.zoom;

@@ -19,8 +19,8 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
-        // 3.0.24-beta.88 (R-B5URTU's left: a dark fin standing in payon's river at the seam)
-        {"fin_88", "3.0.24-beta.88", "view3d.near_maps",
+        // 3.0.24-beta.88/.89 (R-B5URTU's left: a dark fin standing in payon's river at the seam)
+        {"fin_88", "3.0.24-beta.89", "view3d.near_maps",
          {"3D view: no dark upright slabs in the water by a map's edge",
           "3D-режим: біля краю карти у воді немає темних стоячих плит",
           "3D-режим: у края карты в воде нет тёмных стоячих плит"},

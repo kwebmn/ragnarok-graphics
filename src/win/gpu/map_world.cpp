@@ -1229,8 +1229,14 @@ void MapWorld::loop() {
                         }
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
                         if (merged) {
-                            terrain::Mesh ringMesh =
-                                terrain::build(nearring::ringOnly(*merged), 1, own->atlas, nullptr, nullptr, &sun);
+                            // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river): the ring's nothing at the
+                            // outskirts' height - its walls to it end at the land past the ring, not at the editor's 0
+                            gnd::Ground ringGround = nearring::ringOnly(*merged);
+                            nearring::nothingAtLand(ringGround, *merged,
+                                                    outskirts::heightsOf(full, ring, -merged->ox, -merged->oy,
+                                                                         merged->g.width - merged->ox,
+                                                                         merged->g.height - merged->oy));
+                            terrain::Mesh ringMesh = terrain::build(ringGround, 1, own->atlas, nullptr, nullptr, &sun);
                             nearring::moveToOurs(ringMesh, *merged, full);
                             nearring::shadeRing(ringMesh, full, sun);
                             const size_t nearCells = ringMesh.vertices.size() / 4;
