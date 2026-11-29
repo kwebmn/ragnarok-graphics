@@ -454,3 +454,30 @@ TEST(outskirts_left_out_cell_by_cell) {
     CHECK(!onIt);
     CHECK(pastIt);
 }
+
+// 3.0.24-beta.69 (Q3: a hole of the sheet by a sea's map - the owner 29.11 01:20 «если дыра листа рядом с морской
+// картой, рисовать там море»): a dry map's land sinks to the sea's bed where the near ring says a hole is sea (south
+// here), stays land elsewhere, and the sea's frame is made for it though its own edge is dry
+TEST(outskirts_a_hole_by_a_sea_map_is_sea) {
+    const gnd::Ground g = groundOf();  // all dry, its water at 0 (up along -y: the ground at -20 over it)
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.relief = false;
+    o.holeSea = [](int, int y) { return y < -4 ? 1.0f : 0.0f; };  // south of the map, past 4 cells: a sea's hole
+    o.seaHoles = true;
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    int south = 0, southUnder = 0, north = 0, northOver = 0;
+    for (const terrain::Vertex& v : m.vertices) {
+        const float cx = v.pos[0] / g.zoom + 8.0f, cy = v.pos[2] / g.zoom + 8.0f;
+        if (cx > 2.0f && cx < 14.0f && cy < -30.0f && cy > -200.0f) ++south, southUnder += v.pos[1] > o.waterLevel;
+        if (cx > 2.0f && cx < 14.0f && cy > 46.0f && cy < 200.0f) ++north, northOver += v.pos[1] < o.waterLevel;
+    }
+    CHECK(south > 0 && southUnder == south);  // the hole's land under the water (up along -y: under it greater)
+    CHECK(north > 0 && northOver == north);   // the land elsewhere as before
+    CHECK(outskirts::seaFrame(g, o).size() == 4 * 6 * 3);  // the frame made for it
+    o.seaHoles = false;
+    o.holeSea = nullptr;
+    CHECK(outskirts::seaFrame(g, o).empty());  // a dry map with no sea's hole: none, as before
+}

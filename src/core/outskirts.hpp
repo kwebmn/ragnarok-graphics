@@ -32,6 +32,11 @@ struct Options {
     // 3.0.24-beta.61 (the near ring): a cell round the map (its own grid; past its edges too) a neighbouring map lies on
     // - a chunk whose middle is one left out (the neighbour's real land drawn there)
     std::function<bool(int x, int y)> covered;
+    // 3.0.24-beta.69 (Q3, the near ring's nearring::holeSea): a corner past the edges (the map's grid) in a hole of the
+    // sheet by a sea's map, 0-1 - the land sunk to the sea's bed there; `seaHoles`: some such at all - the sea's frame
+    // made though the map's own edge is no sea's (its water's level)
+    std::function<float(int x, int y)> holeSea;
+    bool seaHoles = false;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the

@@ -364,6 +364,23 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     return made;
 }
 
+float holeSea(const std::vector<Box>& maps, int x, int y) {
+    float sea = 1e9f, land = 1e9f;
+    const float px = float(x) + 0.5f, py = float(y) + 0.5f;
+    for (const Box& b : maps) {
+        const float dx = std::max({float(b.r.x0) - px, 0.0f, px - float(b.r.x1)});
+        const float dy = std::max({float(b.r.y0) - py, 0.0f, py - float(b.r.y1)});
+        float& nearest = b.sea ? sea : land;
+        nearest = std::min(nearest, std::sqrt(dx * dx + dy * dy));
+    }
+    if (sea >= 1e8f) return 0.0f;
+    const auto ease = [](float t) {
+        t = std::clamp(t, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    return ease((land - sea) / kHoleEase) * ease((land - (kLandKeep - kHoleEase)) / kHoleEase);
+}
+
 bool seaMap(const gnd::Ground& g, float level) {
     const int w = g.width, h = g.height;
     if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return false;

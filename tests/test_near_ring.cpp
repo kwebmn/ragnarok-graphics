@@ -313,3 +313,21 @@ TEST(near_ring_water_of_a_neighbour) {
     }
     for (const terrain::Chunk& c : w.chunks) CHECK(c.lo[0] >= 100.0f);  // east of ours (x 100 our edge)
 }
+
+// 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «да, делай так как предлагаешь» - «если дыра листа рядом с морской картой,
+// рисовать там море, а не землю»; the full check 29.11: south of Alberta a raised flat green slab over the sea): a hole
+// of the sheet (no map on it) is sea where its nearest map is a sea's and no land's map lies within kLandKeep cells;
+// eased between - no sea at all with no sea's map about
+TEST(near_ring_holes_by_a_sea_map_are_sea) {
+    using nearring::Box;
+    // Alberta-like: ours a sea's map 0..280, a land map west of it (-200..-8) and a sea map east (280..420), all 0..280
+    const std::vector<Box> maps = {{{0, 0, 280, 280}, true}, {{-200, 0, -8, 280}, false}, {{280, 0, 420, 280}, true}};
+    CHECK(nearring::holeSea(maps, 140, -60) > 0.99f);   // south of ours, far from the land map: sea
+    CHECK(nearring::holeSea(maps, 350, -60) > 0.99f);   // south of the sea neighbour: sea
+    CHECK(nearring::holeSea(maps, -4, 140) < 0.01f);    // the thin gap between ours and the land map: no channel
+    CHECK(nearring::holeSea(maps, -100, -60) < 0.01f);  // south of the land map: land
+    const float between = nearring::holeSea(maps, -2, -40);  // the land map's corner: land at least half
+    CHECK(between < 0.5f);
+    const std::vector<Box> fields = {{{0, 0, 280, 280}, false}, {{280, 0, 560, 280}, false}};
+    CHECK(nearring::holeSea(fields, 140, -60) < 0.01f);  // no sea's map about: the land as before
+}
