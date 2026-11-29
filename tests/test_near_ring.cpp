@@ -331,3 +331,19 @@ TEST(near_ring_holes_by_a_sea_map_are_sea) {
     const std::vector<Box> fields = {{{0, 0, 280, 280}, false}, {{280, 0, 560, 280}, false}};
     CHECK(nearring::holeSea(fields, 140, -60) < 0.01f);  // no sea's map about: the land as before
 }
+
+// 3.0.24-beta.72 (the census of 176 maps after .71: 19211 neighbours' models left out by the seams, 10544 of them the
+// fields' own trees, 2288 Juno's rocks between its fields): a copy of ours by the seam left out only between a town and
+// a field (the field's backdrop of the town's walls), never of the game's common folders (trees and flowers, outdoor
+// and indoor props) - two fields keep all of theirs
+TEST(near_ring_seam_copies_only_a_towns_structures) {
+    const std::string wall = "\xC7\xC1\xB7\xD0\xC5\xD7\xB6\xF3\\\xBC\xBA_\xBC\xBA\xBA\xAE.rsm";  // 프론테라\성_성벽
+    const std::string tree = "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xB3\xAA\xB9\xAB" "01.rsm";  // 나무잡초꽃\나무01
+    const std::string bench = "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0\\bench01.rsm";  // 외부소품
+    const std::string rock = "\xC0\xAF\xB3\xEB\\rock01.rsm";  // 유노\ (Juno's own)
+    CHECK(nearring::seamCopy("prontera", "prt_fild05", wall));     // the field's backdrop of the town's wall
+    CHECK(nearring::seamCopy("prt_fild05", "prontera", wall));     // from the field: the town's beside our copy
+    CHECK(!nearring::seamCopy("prontera", "prt_fild05", tree));    // the field's trees stay
+    CHECK(!nearring::seamCopy("prontera", "prt_fild05", bench));   // common props stay
+    CHECK(!nearring::seamCopy("yuno_fild01", "yuno_fild02", rock));  // two fields: theirs stays
+}

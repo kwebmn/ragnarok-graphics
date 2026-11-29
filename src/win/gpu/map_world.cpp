@@ -764,7 +764,9 @@ void MapWorld::loop() {
                             for (const rsw::Model& mo : nm.w.models) {
                                 const bool bySeam = std::fabs(mx + mo.pos[0]) < ourHalfX + kSeamCopy &&
                                                     std::fabs(mz + mo.pos[2]) < ourHalfZ + kSeamCopy;
-                                if (bySeam && ourFiles.count(lower(mo.file))) {
+                                // 3.0.24-beta.72: a town's structures alone (nearring::seamCopy) - a field's trees stay
+                                if (bySeam && ourFiles.count(lower(mo.file)) &&
+                                    nearring::seamCopy(name, nm.map, mo.file)) {
                                     ++seamCopies;
                                     continue;
                                 }
