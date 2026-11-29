@@ -310,10 +310,11 @@ namespace {
 // (the cell's first corner - its least x and z - its own, the others fill only), its vertices' fog; a wall (upright)
 // apart, for the renderer's thread (its check logs). On any of the frame's threads (3.0.20-beta.38)
 // 3.0.24-beta.77: `colours` - its corners' colours noted this picture (else its fog alone, its walls while checked);
-// another cell's note of a corner taken already left out (Shading::taken: it changes nothing)
+// another cell's note of a corner taken already left out (Shading::taken: it changes nothing). 3.0.24-beta.78
+// (R-8CFYCW): a cell of the makers' filler (g's fillerCells) noted for its fog alone - the game draws it black
 void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const camera::Projection& p, const float* m,
                const map::Axes& axes, bool walls, bool colours, const own_ground::Shading& shading,
-               Renderer::Impl::OwnNotePart& out) {
+               const OwnGround* g, Renderer::Impl::OwnNotePart& out) {
     if (!walls && !colours) {
         for (uint32_t i = 0; i < count; ++i) {
             if (v[i].rhw <= 0.0f) return;
@@ -347,6 +348,9 @@ void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const
         return;
     }
     if (!colours) return;
+    if (g && own_ground::fillerAt(g->fillerCells, g->width, g->height, g->zoom, (lo[0] + hi[0]) * 0.5f,
+                                  (lo[1] + hi[1]) * 0.5f))
+        return;
     for (uint32_t i = 0; i < n; ++i) {
         const bool first = at[i][0] - lo[0] < 0.5f && at[i][1] - lo[1] < 0.5f;
         if (!first && shading.taken(at[i][0], at[i][1])) continue;
@@ -385,6 +389,8 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
     const uint32_t turn = o.notesTurn & 3u;
     const bool all = o.notesAllNow;
     const own_ground::Shading& shading = o.shading;
+    const OwnGround* ground = mapWorld.ownGround();  // 3.0.24-beta.78: its filler's cells
+    if (ground && ground->serial != o.serial) ground = nullptr;
     parallelChunks(chunks, [&](size_t k) {
         OwnNotePart& part = o.noteParts[k];
         part.corners.clear();
@@ -398,10 +404,10 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
             if (quadbatch::isBatch(d.vertexCount, d.indexCount)) {
                 for (uint32_t q = 0; q + 4 <= d.vertexCount; q += 4)
                     ownCellOf(cells + q, 4, d, p, viewToWorld, axes, walls, all || ((i + q / 4) & 3u) == turn,
-                              shading, part);
+                              shading, ground, part);
             } else {
                 ownCellOf(cells, d.vertexCount, d, p, viewToWorld, axes, walls, all || (i & 3u) == turn, shading,
-                          part);
+                          ground, part);
             }
         }
     });

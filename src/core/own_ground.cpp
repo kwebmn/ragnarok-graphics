@@ -211,6 +211,15 @@ void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean) {
     mean = moved;
 }
 
+bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z) {
+    if (filler.empty() || width <= 0 || height <= 0 || zoom <= 0.0f || filler.size() < size_t(width) * size_t(height))
+        return false;
+    const float fx = x / zoom + float(width) / 2.0f, fz = z / zoom + float(height) / 2.0f;
+    if (!(fx >= 0.0f) || !(fz >= 0.0f)) return false;
+    const int i = int(fx), j = int(fz);
+    return i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] != 0;
+}
+
 uint32_t Shading::cornerOr(int i, int j, uint32_t none) const {
     i = std::clamp(i, 0, width_);
     j = std::clamp(j, 0, height_);
