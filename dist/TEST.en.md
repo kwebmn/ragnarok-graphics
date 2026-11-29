@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.87 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: rivers go on from one map into the next at one height (R-B5URTU, Payon). pay_fild07's north side has three open rows and a border of filler, so its side was taken for dry: the field was set by its dry land, its water stood 17 under Payon's river, and a dry strip ran between them. A side is now judged by its first rows of real ground. Water also lies over the filled gaps between two waters now, and by a seam a neighbour's water comes smoothly to ours (a dry bank is not flooded). Census of the seams: the mean step on gef_fild07 20.6 → 15.5, gef_fild04 22.7 → 20.1, prt_fild08 15.2 → 12.4.
+
 # uaRO Graphics 3.0.24-beta.86 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: no ridge along a map's own edge any more (R-B5URTU, Payon). The game draws the map's border itself - the filler and the edge cells painted black, in Payon 15 over the river's water - and our cover had to lie over it: a mossy ridge with a dark fin in the water. In the 3D view these cells of the game's are now left out, and ground at the height of the land beside lies in their place, so the river goes on into the field.
