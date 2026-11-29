@@ -40,6 +40,12 @@ struct NotingTurn {
     }
 };
 
+// 3.0.24-beta.77 (the owner: «делать» - the far models kept on the card, their colours sent there): a leaf vertex's
+// shade (trees::shadeAt's tint, 0-2) packed - 10 bits a channel by 512, the top bit set (0: no shade) -, and a colour
+// shaded by it as drawOwnModels shades its leaves: each channel times the tint, kept to 255, rounded; the alpha kept
+uint32_t packShade(const float tint[3]);
+uint32_t shaded(uint32_t colour, uint32_t shade);
+
 // The game's colours of its models, learnt from its own draws of them near (the own ground's way, own_ground::Shading):
 // a triangle of the game's where one of ours lies (its middle, then each corner within 0.3) gives our corners its
 // colours - and tells that ours stand where the game's do; the rest lit as the game lights those it drew, a line

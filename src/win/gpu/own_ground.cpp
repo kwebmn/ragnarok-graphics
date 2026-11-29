@@ -29,6 +29,7 @@ constexpr int kRelitAPicture = 8;  // 3.0.4-beta.28: chunks made again a picture
 constexpr unsigned kWallsChecked = 32;  // 3.0.7-beta.3: the game's walls seen before the log tells how many are alike
 // 3.0.20-beta.23: the own ground's vertices put up on the card a picture (2 MB of them, their blends)
 constexpr uint32_t kGroundPiece = 65536;
+constexpr uint32_t kModelsColourPiece = 131072;  // 3.0.24-beta.77: the far models' colours a picture
 
 // a ground's mesh by its number (ChunkJob::which): the smooth one, the plain one, (3.0.20-beta.30) the outskirts
 const terrain::Mesh& meshOf(const OwnGround& g, int which) {
@@ -119,6 +120,12 @@ void Renderer::Impl::dropOwnGround() {
     if (groundCard) discard(groundCard);  // 3.0.20-beta.23: the card may still read it - let go with its list
     groundCard = nullptr;
     groundCardSerial = groundCardUp = 0;
+    if (modelsCard) discard(modelsCard);  // 3.0.24-beta.77: the models' likewise
+    modelsCard = nullptr;
+    modelsCardSerial = modelsCardUp = modelsColoursUp = 0;
+    modelsColoursReady = false;
+    modelsTintKey = ~0ull;
+    modelsTintUpTo = 0;
     for (std::vector<uint8_t>& f : groundCardFresh) std::vector<uint8_t>().swap(f);
 }
 
@@ -1031,15 +1038,25 @@ bool Renderer::Impl::drawOwnGround() {
             ownPass = true;
             // 3.0.20-beta.23: the draws from the card read its vertices (t6), with this picture's fog and easing
             const bool fromCard = std::any_of(o.drawCard.begin(), o.drawCard.end(), [](uint32_t n) { return n != 0; });
-            if (fromCard && groundCard) {
+            bool modelsFromCard = false;  // 3.0.24-beta.77: the models' buffer read too
+            for (size_t k = 0; k < o.drawCard.size() && k < o.drawBits.size() && !modelsFromCard; ++k)
+                modelsFromCard = o.drawCard[k] != 0 && (o.drawBits[k] & 128u) != 0;
+            if (fromCard && groundCard)
                 transition(groundCard, groundCardState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            if (modelsFromCard && modelsCard)
+                transition(modelsCard, modelsCardState, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            if (fromCard && (groundCard || modelsCard)) {
                 cardFog = &o.shading;
                 cardGroundMorph[0] = o.cardMorph[0], cardGroundMorph[1] = o.cardMorph[1];
             }
             for (size_t k = 0; k < o.rec.draws().size(); ++k) {
                 seamPass = o.drawLayer[k] == terrain::kOwnBand || o.drawLayer[k] == terrain::kNeighbour;
                 seamOwnBand = o.drawLayer[k] == terrain::kOwnBand;
-                cardGroundDraw = groundCard && k < o.drawCard.size() && o.drawCard[k] != 0;
+                const bool card = k < o.drawCard.size() && o.drawCard[k] != 0;
+                const bool ofModels = card && k < o.drawBits.size() && (o.drawBits[k] & 128u) != 0;  // .24-b77
+                if (card && !(ofModels ? modelsCard : groundCard)) continue;  // its buffer let go: nothing to read
+                cardGroundDraw = card;
+                modelsCardDraws += ofModels ? 1 : 0;
                 cardGroundCount = cardGroundDraw ? o.drawCard[k] : 0;
                 cardGroundBits = cardGroundDraw ? o.drawBits[k] : 0;
                 groundCardDraws += cardGroundDraw ? 1 : 0;
@@ -1113,13 +1130,14 @@ bool Renderer::Impl::drawOwnGround() {
                  "%u, the ground's colours %u, their mean %u, the hills' light %u, the fog %u, the state %u, the "
                  "models' colours %u, the rest %u; now the corners' mean #%08X, the fog %u-%u, stage ops %u/%u; the "
                  "slowest made in %.2f ms (%u chunks given their colours anew in it, %u at most in a picture); from "
-                 "the card in %u of the pictures, %.1f draws a picture",
+                 "the card in %u of the pictures, %.1f draws a picture (%.1f of them the far models')",
                  g->map.c_str(), o.minuteFrames, 100.0 * double(o.minuteReused) / double(o.minuteFrames), o.anew[0],
                  o.anew[1], o.anew[2], o.anew[3], o.anew[4], o.anew[5], o.anew[6], o.anew[7], o.shading.meanColour(),
                  o.shading.specularAt(100.0f) >> 24, o.shading.specularAt(1000.0f) >> 24, o.like.stage[0].colorOp,
                  o.like.stage[1].colorOp, o.minuteSlowest, o.minuteSlowestRecoloured, o.minuteMostRecoloured,
-                 groundCardFrames, groundCardFrames ? double(groundCardDraws) / double(groundCardFrames) : 0.0);
-        groundCardFrames = groundCardDraws = 0;
+                 groundCardFrames, groundCardFrames ? double(groundCardDraws) / double(groundCardFrames) : 0.0,
+                 groundCardFrames ? double(modelsCardDraws) / double(groundCardFrames) : 0.0);
+        groundCardFrames = groundCardDraws = modelsCardDraws = 0;
         o.minuteFrames = o.minuteReused = 0;
         o.minuteSlowest = 0;
         o.minuteSlowestRecoloured = o.minuteMostRecoloured = 0;
@@ -1265,7 +1283,47 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||
             farthest < start)
             continue;  // none of it past where it begins: the game's own
-        inView.push_back({uint32_t(chunk), start});
+        inView.push_back({uint32_t(chunk), start, nearest, farthest});
+    }
+    // 3.0.24-beta.77 (the owner: «делать» - the own world kept on the card): from the card once its buffer is up -
+    // a picture sends only its chunks' vertices' numbers by texture and side of the squeeze, ground_vs puts them
+    if (modelsOnCard() && ensureModelsCard(*g, axes)) {
+        modelLists.begin(o.modelIds.size(), false, nullptr);
+        for (const OwnState::ModelSeen& s : inView)
+            modelLists.add(mesh, 0, s.chunk, own_ground::card::hasNear(s.nearest, squeeze),
+                           own_ground::card::hasPast(s.farthest, squeeze));
+        const std::vector<own_ground::card::Draw>& planned = modelLists.plan();
+        const uint32_t turned = (axes.x < 0 ? 8u : 0u) | (axes.y < 0 ? 16u : 0u) | (axes.z < 0 ? 32u : 0u);
+        modelRooms.clear();
+        for (const own_ground::card::Draw& dr : planned) {
+            DrawCmd cmd;
+            cmd.state = state;
+            cmd.texture[0] = dr.texture < o.modelIds.size() ? o.modelIds[dr.texture] : 0;
+            cmd.primitive = d3d7::PT_TRIANGLELIST;
+            // its room carries the vertices' numbers, eight a vertex - a model's as the processor's were (draw() takes
+            // the ground's two sets of coordinates for its relief)
+            cmd.fvf = d3d7::FVF_TL1;
+            uint32_t n = (dr.count + 7) / 8;
+            if (n == 4) n = 5;  // never a quad's four: draw() takes those for sprites and effects
+            const uint32_t room = o.rec.drawRoom(cmd, n, 0);
+            modelRooms.push_back(room);
+            o.drawLayer.push_back(3);
+            o.drawCard.resize(size_t(room) + 1, 0u);
+            o.drawBits.resize(size_t(room) + 1, 0u);
+            o.drawCard[room] = dr.count;
+            o.drawBits[room] = (dr.past ? 4u : 0u) | turned | 64u | 128u;
+            o.modelsDrawn += dr.count / 3;
+        }
+        uint8_t* into = o.rec.vertexData();
+        const std::vector<DrawCmd>& recDraws = o.rec.draws();
+        modelLists.fill(
+            modelsLayout,
+            [&](size_t k) { return reinterpret_cast<uint32_t*>(into + recDraws[modelRooms[k]].vertexOffset); },
+            parallelChunks);
+        cardModelsOurs = g->nearModelsFrom < mesh.chunks.size() ? mesh.chunks[g->nearModelsFrom].firstVertex
+                                                                 : uint32_t(mesh.vertices.size());
+        cardModelsFrom = from;
+        return;
     }
     const size_t textureCount = o.modelIds.size() + 1;
     const auto doChunk = [&](OwnState::ModelJob& part, const OwnState::ModelSeen& in) {
@@ -1297,15 +1355,10 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
             const auto picture = tex < o.modelIds.size() ? textures.find(o.modelIds[tex]) : textures.end();
             const bool tinted = effects.treeTints && picture != textures.end() && picture->second.leafy;
             const trees::Season season = effects.treeSeasons ? mapSeason : trees::Season::Green;
-            const auto shaded = [&](uint32_t colour, const float* file) {
+            const auto shaded = [&](uint32_t colour, const float* file) {  // .24-b77: as the card's (packShade)
                 if (!tinted) return colour;
                 const trees::Shade sh = trees::shadeAt(file[0] * sign[0], file[2] * sign[2], season);
-                uint32_t out = colour & 0xFF000000u;
-                for (int n = 0; n < 3; ++n) {
-                    const float c = float((colour >> ((2 - n) * 8)) & 0xFF) * sh.tint[n];
-                    out |= uint32_t(std::clamp(c, 0.0f, 255.0f) + 0.5f) << ((2 - n) * 8);
-                }
-                return out;
+                return own_models::shaded(colour, own_models::packShade(sh.tint));
             };
             seen.resize(size_t(bt.vertexCount) * 3);
             putAt.assign(bt.vertexCount, -1);
@@ -1845,6 +1898,149 @@ void Renderer::Impl::sendGroundColours(const OwnGround& g, int which, size_t chu
     list->CopyBufferRegion(groundCard, UINT64(groundLayout.coloursAt()) * 16 + UINT64(first) * 4, slots[slot].upload,
                            u.offset, bytes);
     groundCardFresh[which][chunk] = 1;
+}
+
+// 3.0.24-beta.77 (the owner: «делать» - the own world kept on the card): the map's models past the far plane made on
+// the card - a default heap's buffer of own_ground_card's layout (the models its one mesh), their vertices put up
+// kGroundPiece a picture, then their colours (own_models::Learning's, the leaves' tints as drawOwnModels tints them);
+// the colours sent again when the learnt ones change (at most every kModelsColoursEvery pictures) or the tints'
+// settings do. True once the vertices and the colours have gone up: drawn from it (the colours sent again meanwhile)
+bool Renderer::Impl::ensureModelsCard(const OwnGround& g, const map::Axes& axes) {
+    namespace card = own_ground::card;
+    OwnState& o = ownState;
+    if (!modelsOnCard() || !open || g.models.vertices.empty()) return false;
+    const card::Meshes meshes{&g.models, nullptr, nullptr};
+    if (modelsCardSerial != g.serial) {
+        if (modelsCard) discard(modelsCard);  // the card may still read the last map's: let go with its list
+        modelsCard = nullptr;
+        modelsCardSerial = g.serial;
+        modelsCardUp = modelsColoursUp = 0;
+        modelsColoursReady = false;
+        modelsTintKey = ~0ull;  // the leaves' shades the new map's
+        modelsTintUpTo = 0;
+        modelsCardPictures = 0;
+        modelsLayout = card::layoutOf(meshes);
+        if (!modelsLayout.all) return false;
+        D3D12_HEAP_PROPERTIES heap{};
+        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+        D3D12_RESOURCE_DESC desc{};
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        desc.Width = UINT64(modelsLayout.size()) * 16;
+        desc.Height = 1;
+        desc.DepthOrArraySize = 1;
+        desc.MipLevels = 1;
+        desc.Format = DXGI_FORMAT_UNKNOWN;
+        desc.SampleDesc.Count = 1;
+        desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        const HRESULT hr =
+            device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST,
+                                            nullptr, __uuidof(ID3D12Resource), reinterpret_cast<void**>(&modelsCard));
+        if (modelsCardSrv == kNoSrv) modelsCardSrv = allocSrv();
+        if (FAILED(hr) || !modelsCard || modelsCardSrv == kNoSrv) {
+            LOG_ERROR("own models: no buffer on the card for %s's %u vertices (0x%08lX) - placed by the processor "
+                      "from now on",
+                      g.map.c_str(), modelsLayout.all, static_cast<unsigned long>(hr));
+            if (modelsCard) modelsCard->Release();
+            modelsCard = nullptr;
+            modelsCardFailed = true;
+            return false;
+        }
+        nameResource(modelsCard, "own models on the card");
+        modelsCardState = D3D12_RESOURCE_STATE_COPY_DEST;
+        D3D12_SHADER_RESOURCE_VIEW_DESC v{};
+        v.Format = DXGI_FORMAT_R32G32B32A32_UINT;
+        v.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+        v.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        v.Buffer.NumElements = modelsLayout.size();
+        device->CreateShaderResourceView(modelsCard, &v, cpuSrvHandle(modelsCardSrv));
+    }
+    if (!modelsCard) return false;
+    if (modelsCardUp < modelsLayout.all) {  // its vertices first
+        const uint32_t count = std::min(modelsLayout.all - modelsCardUp, kGroundPiece);
+        const UINT64 bytes = UINT64(count) * card::kVertexWords * 4;
+        const Upload u = allocUpload(bytes, 16);
+        if (!u.cpu) return false;
+        card::vertexWords(meshes, modelsCardUp, count, reinterpret_cast<uint32_t*>(u.cpu));
+        flushDraws();  // the draws gathered so far before the copies' barriers
+        transition(modelsCard, modelsCardState, D3D12_RESOURCE_STATE_COPY_DEST);
+        list->CopyBufferRegion(modelsCard, UINT64(modelsCardUp) * card::kVertexWords * 4, slots[slot].upload,
+                               u.offset, bytes);
+        modelsCardUp += count;
+        ++modelsCardPictures;
+        return false;
+    }
+    // then the colours, a piece a picture made on the own ground's threads right into the upload - a round of them
+    // anew when the learnt ones change (at most every kModelsColoursEvery pictures) or the tints' settings do; the
+    // leaves' shades (drawOwnModels' tints) worked out in the first round of their settings, kept for the next ones
+    const bool tints = effects.treeTints;
+    const trees::Season season = effects.treeSeasons ? mapSeason : trees::Season::Green;
+    const uint64_t key = (tints ? 1u : 0u) | uint64_t(uint8_t(season)) << 2 | uint64_t(axes.x < 0) << 10 |
+                         uint64_t(axes.z < 0) << 11;
+    ++modelsColoursSince;
+    const bool again = modelsColoursUp >= modelsLayout.all &&
+                       (key != modelsColoursKey ||
+                        own_ground::modelsColoursDue(modelsColoursChanges, o.learning.changes(), modelsColoursSince));
+    if (modelsColoursUp == 0 || again) {
+        if (key != modelsTintKey) {  // the leaves' vertices (their textures' look), their shades to be worked out
+            const terrain::Mesh& mesh = g.models;
+            modelsLeaf.assign(mesh.vertices.size(), 0);
+            modelsTint.assign(mesh.vertices.size(), 0u);
+            for (const terrain::Batch& bt : mesh.batches) {
+                const auto picture = bt.texture >= 0 && size_t(bt.texture) < o.modelIds.size()
+                                         ? textures.find(o.modelIds[size_t(bt.texture)])
+                                         : textures.end();
+                if (!tints || picture == textures.end() || !picture->second.leafy) continue;
+                const size_t last = std::min(size_t(bt.firstVertex) + bt.vertexCount, modelsLeaf.size());
+                std::fill(modelsLeaf.begin() + std::min(size_t(bt.firstVertex), last), modelsLeaf.begin() + last,
+                          uint8_t(1));
+            }
+            modelsTintKey = key;
+            modelsTintUpTo = 0;
+        }
+        modelsColoursUp = 0;
+        modelsColoursKey = key;
+        modelsColoursChanges = o.learning.changes();
+        modelsColoursSince = 0;
+    }
+    if (modelsColoursUp < modelsLayout.all) {
+        const uint32_t first = modelsColoursUp, count = std::min(modelsLayout.all - first, kModelsColourPiece);
+        const UINT64 bytes = UINT64(count) * 4;
+        const Upload u = allocUpload(bytes, 16);
+        if (!u.cpu) return modelsColoursReady;
+        uint32_t* into = reinterpret_cast<uint32_t*>(u.cpu);
+        const terrain::Mesh& mesh = g.models;
+        const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
+        const bool shadesDue = first + count > modelsTintUpTo;  // this round the first of these settings
+        constexpr size_t kParts = 32;  // parallelChunks' helpers take 16 or more
+        parallelChunks(kParts, [&](size_t part) {
+            const uint32_t from = first + uint32_t(uint64_t(count) * part / kParts);
+            const uint32_t to = first + uint32_t(uint64_t(count) * (part + 1) / kParts);
+            for (uint32_t v = from; v < to; ++v) {
+                uint32_t colour = o.learning.colourOf(v);
+                if (v < modelsLeaf.size() && modelsLeaf[v]) {
+                    if (shadesDue && v >= modelsTintUpTo)
+                        modelsTint[v] =
+                            own_models::packShade(trees::shadeAt(mesh.vertices[v].pos[0] * sign[0],
+                                                                 mesh.vertices[v].pos[2] * sign[2], season).tint);
+                    colour = own_models::shaded(colour, modelsTint[v]);
+                }
+                into[v - first] = colour;
+            }
+        });
+        if (shadesDue) modelsTintUpTo = first + count;
+        flushDraws();
+        transition(modelsCard, modelsCardState, D3D12_RESOURCE_STATE_COPY_DEST);
+        list->CopyBufferRegion(modelsCard, UINT64(modelsLayout.coloursAt()) * 16 + UINT64(first) * 4,
+                               slots[slot].upload, u.offset, bytes);
+        modelsColoursUp += count;
+        if (modelsColoursUp >= modelsLayout.all && !modelsColoursReady) {
+            modelsColoursReady = true;
+            LOG_INFO("own models: %s on the card - %u vertices, %.1f MB, put up in %d picture(s); ground_vs puts them",
+                     g.map.c_str(), modelsLayout.all, double(modelsLayout.size()) * 16.0 / 1048576.0,
+                     modelsCardPictures + 1);
+        }
+    }
+    return modelsColoursReady;
 }
 
 }  // namespace uagfx::gpu

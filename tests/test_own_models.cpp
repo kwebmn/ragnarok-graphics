@@ -125,3 +125,25 @@ TEST(own_models_keep_their_turn_over_the_pictures) {
     CHECK_EQ(turn.rounds, 1u);
     CHECK_EQ(turn.most, kMostNoted + 250);
 }
+
+// 3.0.24-beta.77 (the owner: «делать» - the far models kept on the card): a leaf vertex's shade (trees::shadeAt's
+// tint) packed once, 10 bits a channel by 512, its colour shaded by it as drawOwnModels shaded it - each channel
+// times the tint, kept to 255, rounded; the alpha kept; no shade (0) leaves the colour as it is
+TEST(own_models_a_leafs_shade_packed) {
+    const float none[3] = {1.0f, 1.0f, 1.0f};
+    const uint32_t same = own_models::packShade(none);
+    CHECK(same != 0u);
+    for (const uint32_t c : {0x00000000u, 0x80C86432u, 0xFFFFFFFFu, 0x7F010203u})
+        CHECK_EQ(own_models::shaded(c, same), c);
+    CHECK_EQ(own_models::shaded(0x80C86432u, 0u), 0x80C86432u);  // not a leaf's
+    const float tint[3] = {0.9f, 1.1f, 0.85f};
+    const uint32_t packed = own_models::packShade(tint);
+    const uint32_t colour = 0x80C86432u;  // a 0x80, r 0xC8, g 0x64, b 0x32
+    const uint32_t out = own_models::shaded(colour, packed);
+    CHECK_EQ(out >> 24, 0x80u);
+    const int want[3] = {int(200 * 0.9f + 0.5f), int(100 * 1.1f + 0.5f), int(50 * 0.85f + 0.5f)};
+    const int got[3] = {int((out >> 16) & 0xFF), int((out >> 8) & 0xFF), int(out & 0xFF)};
+    for (int n = 0; n < 3; ++n) CHECK(std::abs(got[n] - want[n]) <= 1);
+    const float bright[3] = {1.2f, 1.2f, 1.2f};
+    CHECK_EQ(own_models::shaded(0xFFFFFFFFu, own_models::packShade(bright)), 0xFFFFFFFFu);  // kept to 255
+}

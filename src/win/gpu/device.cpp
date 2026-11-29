@@ -2107,6 +2107,12 @@ void Renderer::Impl::destroy() {
     groundCardSrv = kNoSrv;
     groundCardSerial = groundCardUp = 0;
     groundCardFailed = false;
+    releaseCom(modelsCard);  // 3.0.24-beta.77
+    modelsCardSrv = kNoSrv;
+    modelsCardSerial = modelsCardUp = modelsColoursUp = 0;
+    modelsCardFailed = modelsColoursReady = false;
+    modelsTintKey = ~0ull;
+    modelsTintUpTo = 0;
     gameFacesSrv = kNoSrv;  // the heaps go with the device: made again with the next one
     gameFacesRoom = gameFacesUp = 0;
     gameFacesFailed = false;

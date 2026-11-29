@@ -558,7 +558,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     next.samplers = samplers;
     // 3.0.20-beta.11: t6 the game's still models' faces while they are drawn from the card; 3.0.20-beta.23 the own
     // ground's vertices
-    const UINT t6 = cardModelsDraw ? gameFacesSrv : cardGroundDraw ? groundCardSrv : kNoSrv;
+    const UINT t6 = cardModelsDraw   ? gameFacesSrv
+                    : cardGroundDraw ? ((cardGroundBits & 128u) != 0u ? modelsCardSrv : groundCardSrv)  // .24-b77
+                                     : kNoSrv;
     const auto sceneOf = [&](UINT t2, UINT t3, UINT t5) {
         next.scene = sceneTable(t2, t3, t2, t5, t6);
         next.hasScene = true;
@@ -890,8 +892,11 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         const uint32_t tint = cardFog ? cardFog->specularRgb() : 0u;
         float words[4];
         std::memcpy(&words[0], &tint, 4);
-        std::memcpy(&words[1], &groundLayout.all, 4);
-        std::memcpy(&words[2], &groundLayout.fine, 4);
+        // 3.0.24-beta.77: the models' buffer (128) - its vertices all, none of them eased (holeUy 0)
+        const bool ofModels = (cardGroundBits & 128u) != 0u;
+        const uint32_t none = 0;
+        std::memcpy(&words[1], ofModels ? &modelsLayout.all : &groundLayout.all, 4);
+        std::memcpy(&words[2], ofModels ? &none : &groundLayout.fine, 4);
         // 3.0.24-beta.62 (the near ring alone): 64 - ours (before the third mesh) cut nearer than the sight
         const uint32_t groundBits = cardGroundBits | (ownState.nearOnly ? 64u : 0u);
         std::memcpy(&words[3], &groundBits, 4);
@@ -899,7 +904,10 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
                                 words[1], words[2], cardGroundMorph[0], cardGroundMorph[1]};
         std::memcpy(c.hole, hole8, sizeof hole8);
         c.sharpen = words[3];
-        if (ownState.nearOnly) {  // the third mesh's first vertex, the sight (sourceClamp: a blit's alone else)
+        if (ofModels) {  // 3.0.24-beta.77: ours (before the neighbours') cut nearer than where the game's own end
+            std::memcpy(&c.sourceClamp[2], &cardModelsOurs, 4);
+            c.sourceClamp[3] = cardModelsFrom;
+        } else if (ownState.nearOnly) {  // the third mesh's first vertex, the sight (sourceClamp: a blit's alone else)
             const uint32_t third = groundLayout.baseOf(2);
             std::memcpy(&c.sourceClamp[2], &third, 4);
             c.sourceClamp[3] = camera::sightNow();
