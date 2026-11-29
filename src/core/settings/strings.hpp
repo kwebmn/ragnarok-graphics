@@ -1033,6 +1033,7 @@ enum class Text : uint16_t {
     View3dFarLandmarks, View3dFarLandmarksHint, FarLandmarksOff, FarLandmarks2, FarLandmarks3,  // 3.0.24-beta.58
     FarLandmarks4,
     View3dNearMaps, View3dNearMapsHint,  // 3.0.24-beta.62
+    View3dAirships, View3dAirshipsHint,  // 3.0.24-beta.74
     View3dGrass, View3dGrassHint, View3dThreat, View3dThreatHint,
     View3dAimPull, View3dAimPullHint, View3dFace, View3dFaceHint, View3dShoulder,
     View3dShoulderHint, View3dOwnModels, View3dOwnModelsHint, View3dWeather, View3dWeatherHint,
