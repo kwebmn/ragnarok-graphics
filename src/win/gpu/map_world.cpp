@@ -798,7 +798,10 @@ void MapWorld::loop() {
                             outskirts::Options ourFiller;
                             ourFiller.water = w.waterKnown;
                             ourFiller.waterLevel = w.waterLevel;
-                            healedOurs = nearring::healFiller(ours, ourFiller, &oursHealed);
+                            // 3.0.24-beta.86: the ring alone - the game's faces there left out in the 3D view
+                            // (Renderer::dropBand): the lid at the ground's own height, no ridge over the black
+                            healedOurs = nearring::healFiller(ours, ourFiller, &oursHealed, !own->nearOnly);
+                            if (own->nearOnly) own->bandCells = oursHealed;
                             // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... некрасиво»,
                             // idea 1): the neighbours' borders by the seams - the makers' ledges, trenches and ridges
                             // no one walks on - eased to the ground across (ours as it is, two neighbours to their
