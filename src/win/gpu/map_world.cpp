@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <deque>
 #include <map>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -742,13 +743,31 @@ void MapWorld::loop() {
                         for (size_t t = 0; t < modelTextureNames.size(); ++t)
                             textureAt.emplace(lower(modelTextureNames[t]), int(t));
                         std::map<std::string, std::unique_ptr<rsm::Model>> nearFiles;
+                        // 3.0.24-beta.71 (R-R5PM44 «тут стык двойная стена ... и таких мест много»): a field keeps by
+                        // its edge a copy of the town's wall it borders (the game's backdrop seen from the field) -
+                        // with the town drawn too there stood two walls; a neighbour's model of a file of ours within
+                        // kSeamCopy of our place left out (the far horizon's R-GD27VW leaves them all out there)
+                        std::set<std::string> ourFiles;
+                        for (const rsw::Model& mo : w.models) ourFiles.insert(lower(mo.file));
+                        constexpr float kSeamCopy = 200.0f;
+                        const float ourHalfX = float(full.width) * full.zoom * 0.5f;
+                        const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
+                        size_t seamCopies = 0;
                         for (const NearMap& nm : nearMaps) {
                             if (!nm.world) continue;
                             std::vector<rsw::Model> keep;
                             std::vector<const rsm::Model*> keepFiles;
                             size_t smallSeen = 0;
                             const bool town = realhz::landmark(nm.map);
+                            float mx = 0, mz = 0;
+                            nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, mx, mz);
                             for (const rsw::Model& mo : nm.w.models) {
+                                const bool bySeam = std::fabs(mx + mo.pos[0]) < ourHalfX + kSeamCopy &&
+                                                    std::fabs(mz + mo.pos[2]) < ourHalfZ + kSeamCopy;
+                                if (bySeam && ourFiles.count(lower(mo.file))) {
+                                    ++seamCopies;
+                                    continue;
+                                }
                                 std::unique_ptr<rsm::Model>& f = nearFiles[lower(mo.file)];
                                 if (!f) {
                                     std::vector<uint8_t> mb;
@@ -779,6 +798,9 @@ void MapWorld::loop() {
                             nearring::appendMesh(own->models, placed, remap, ox, nm.lift, oz);
                             nearModels += keep.size();
                         }
+                        if (seamCopies)
+                            LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
+                                     "ours: a field's backdrop of the town's wall)", name.c_str(), seamCopies);
                     }
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun
