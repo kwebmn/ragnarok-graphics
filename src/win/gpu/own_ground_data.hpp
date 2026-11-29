@@ -48,6 +48,9 @@ struct OwnGround {
     // 3.0.20-beta.48: 1 a texture of the .gnd's that is the makers' filler (outskirts::fillerTexture) - where the land
     // past the edges is drawn its batches are left out: the land lies there
     std::vector<uint8_t> fillerTextures;
+    // 3.0.24-beta.78 (R-8CFYCW): 1 a cell of the makers' filler round the ground (width x height) - the game draws
+    // them black (BACKSIDE.BMP's colour #FF000000): their corners not learnt (the land past the edge took that black)
+    std::vector<uint8_t> fillerCells;
     // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options; core/room_blocks): a house's black blocks
     // beside its rooms given the rooms' wall pictures - for the 3D view alone: what a texture's faces show in the
     // view from above (roomblocks::Done::fromAbove: the makers' black, or kNotDrawn for the sides made), and 1 a

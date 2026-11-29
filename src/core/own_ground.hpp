@@ -59,6 +59,9 @@ float depthOf(const camera::Projection& p, float zd);
 // behind the own ground's squeezed depth there, though nearer, and is hidden by it (the game's water between 1490 and
 // 1500 behind the own bed: a black strip, the far water beginning at 1500)
 inline float ownFrom(const camera::Projection& p) { return p.farZ - kSqueeze; }
+// 3.0.24-beta.78 (R-8CFYCW: the black band past gef_fild07's portal): whether the place (x, z) - the file's places,
+// the map's middle at 0 - lies in a cell of `filler` (width x height, 1 a cell of the makers' filler round the ground)
+bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
 // 3.0.4-beta.32 (R-Q3W727: a minute still in prontera, 3571 of 3600 pictures made anew for the models' colours): the
 // colours learnt from the game's models (own_models::Learning::changes, made then and now) reach the far models at
 // most every kModelsColoursEvery pictures - the game lights its swaying cherry trees, turning signs and clock hands

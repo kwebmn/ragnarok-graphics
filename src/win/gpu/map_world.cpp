@@ -565,8 +565,13 @@ void MapWorld::loop() {
                         filler.waterLevel = w.waterLevel;
                         own->fillerTextures = outskirts::splitFiller(full, filler);
                         size_t cells = 0;
+                        own->fillerCells.assign(size_t(full.width) * size_t(full.height), 0);
                         for (int y = 0; y < full.height; ++y)
-                            for (int x = 0; x < full.width; ++x) cells += outskirts::fillerCell(full, filler, x, y);
+                            for (int x = 0; x < full.width; ++x) {
+                                const bool f = outskirts::fillerCell(full, filler, x, y);
+                                own->fillerCells[size_t(y) * size_t(full.width) + size_t(x)] = f ? 1 : 0;
+                                cells += f ? 1 : 0;
+                            }
                         if (cells)
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);

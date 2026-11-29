@@ -560,3 +560,19 @@ TEST(own_ground_shading_a_corner_taken) {
     s.note(-10.0f, -20.0f, 0u, true);  // no colour: not noted
     CHECK(!s.taken(-10.0f, -20.0f));
 }
+
+// 3.0.24-beta.78 (R-8CFYCW «какаято стена за порталом»: a black band at gef_fild07's east edge - the game draws the
+// makers' filler cells (BACKSIDE.BMP, its colour #FF000000) black, the ring past the edge took that black from the
+// corners learnt): a cell of the filler by a place in it - the cell's corner at its least x and z, as Shading::note
+// counts them; outside the map none
+TEST(own_ground_a_filler_cell_by_its_place) {
+    const int w = 4, h = 3;
+    const float zoom = 10.0f;
+    std::vector<uint8_t> filler(size_t(w * h), 0);
+    filler[size_t(1 * w + 3)] = 1;  // the cell (3, 1): x from 10 to 20, z from -5 to 5
+    CHECK(own_ground::fillerAt(filler, w, h, zoom, 10.0f, -5.0f));
+    CHECK(own_ground::fillerAt(filler, w, h, zoom, 19.0f, 4.0f));
+    CHECK(!own_ground::fillerAt(filler, w, h, zoom, 0.0f, -5.0f));   // the cell (2, 1)
+    CHECK(!own_ground::fillerAt(filler, w, h, zoom, 25.0f, 0.0f));   // past the map
+    CHECK(!own_ground::fillerAt({}, w, h, zoom, 10.0f, -5.0f));      // none known
+}
