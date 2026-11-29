@@ -262,6 +262,47 @@ TEST(near_ring_heal_filler_of_a_neighbour_follows_the_ground) {
     for (float v : ours.cells[3].h) CHECK(std::fabs(v - (0.0f - nearring::kHealLift)) < 1e-4f);
 }
 
+// 3.0.24-beta.85 (R-B5URTU, payon: a black strip along its river at the seam - its edge row in an ordinary picture
+// blackened by its surface's colour #000000, under the river's water): the cells of an ordinary picture blackened so
+// within kBlackEdge of the map's edge healed as the filler is - under the water too (the lid there under it); deeper in
+// as they are
+TEST(near_ring_heal_the_blackened_edge) {
+    gnd::Ground g = flat(30, 30, 0.0f, "riverbed.bmp", 200);  // under its water at -15 (up is -y)
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;  // the same picture, its colour black
+    g.surfaces.push_back(black);
+    for (int i = 0; i < 30; ++i) g.cells[size_t(1 * 30 + i)].top = 1;  // its second row from the south edge
+    g.cells[size_t(15 * 30 + 15)].top = 1;                                // one deep inside
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = -15.0f;
+    CHECK(outskirts::blackEdgeCell(g, 3, 1) && !outskirts::blackEdgeCell(g, 15, 15) &&
+          !outskirts::blackEdgeCell(g, 3, 3));
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, o, &healed), size_t(30));
+    CHECK(healed[size_t(1 * 30 + 3)] && !healed[size_t(15 * 30 + 15)]);
+    const gnd::Cell& c = g.cells[size_t(1 * 30 + 3)];
+    CHECK_EQ(c.top, 0);  // the river bed's own surface
+    for (float v : c.h) CHECK(std::fabs(v - (0.0f - nearring::kHealLift)) < 1e-4f && v > o.waterLevel);  // under it
+    CHECK_EQ(g.cells[size_t(15 * 30 + 15)].top, 1);  // deep inside: as it is
+}
+
+// 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over
+// its own copy of the river, left out as copies of ours): a neighbour's model that goes on from one of ours end to end
+// - an elongated one offset along its long way by no more than 1.5 of its length - kept; one beside ours left out
+TEST(near_ring_a_seams_copy_that_goes_on) {
+    const std::vector<std::pair<float, float>> ours = {{-140.0f, -750.0f}, {-140.0f, -850.0f}};
+    CHECK(nearring::seamGoesOn(-140.0f, -940.0f, 0.0f, 1.0f, 100.0f, 40.0f, ours));   // along it: the next span
+    CHECK(!nearring::seamGoesOn(-140.0f, -1040.0f, 0.0f, 1.0f, 100.0f, 40.0f, ours));  // 190 on: too far alone
+    std::vector<std::pair<float, float>> chain = ours;
+    chain.push_back({-140.0f, -940.0f});  // the span kept before it: it goes on from that one
+    CHECK(nearring::seamGoesOn(-140.0f, -1040.0f, 0.0f, 1.0f, 100.0f, 40.0f, chain));
+    CHECK(!nearring::seamGoesOn(160.0f, -850.0f, 0.0f, 1.0f, 100.0f, 40.0f, ours));   // beside it: a copy
+    CHECK(!nearring::seamGoesOn(-140.0f, -1200.0f, 0.0f, 1.0f, 100.0f, 40.0f, ours)); // too far on
+    CHECK(!nearring::seamGoesOn(-140.0f, -940.0f, 0.0f, 1.0f, 50.0f, 45.0f, ours));   // no long way: a copy
+    CHECK(!nearring::seamGoesOn(-140.0f, -940.0f, 0.0f, 1.0f, 100.0f, 40.0f, {}));    // none of ours
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
