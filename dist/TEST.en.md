@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.94 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: Alberta's sea is dark again to the north-east. Past the map's north-east corner lies only the makers' filler under the water (the nearest ordinary cell 71 cells off), so the land past the edge found no picture of its own and the whole quarter past that corner was left empty: only water over the sky, hence a pale field with straight edges to the horizon. Now the map's most common picture is taken there and the bed lies as everywhere else.
+- 3D view: the neighbouring maps' water is no longer drawn twice where the maps overlap (by gef_fild07 there were 5592 such cells, by geffen more). Each map lays its water on its own cells only, the far maps' water only where there is neither ours nor a neighbour's.
+
 # uaRO Graphics 3.0.24-beta.93 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: neighbouring maps no longer stand as «tables» with cliffs over the land past them. The land past the ring had a height of its own and the neighbours' outer edge another, so walls stood between them (by morocc 42 units on average, by gef_fild07 54). Within 16 cells of the ring's edge the land now comes smoothly to its height. Census: the outer edge's mean step on morocc 42.3 → 0.8, gef_fild07 53.9 → 1.1, geffen 41.5 → 0.9, alberta 30.4 → 0.7.
