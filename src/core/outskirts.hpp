@@ -59,6 +59,10 @@ struct Options {
     // next maps' real ground past the near ring (nearring::FarGround) - at a corner (the map's grid) its FarPoint; the
     // land's own (its base, hills and mountains) eased to its height by its share, its vertices' light times theirs
     std::function<bool(int x, int y, FarPoint& out)> farGround;
+    // 3.0.24-beta.93 (the desktop check 29.11, morocc south: the ring's field a table with cliff walls over the land
+    // past it): the ring's own ground at a cell of our grid (its mean height; NaN none there) - the land within
+    // kRingEase cells of it eased to it
+    std::function<float(int x, int y)> ringHeight;
     // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon): a plain picture (white) of
     // the atlas's - the land over the next maps (their share 1/2 or more) drawn in it, its vertices' colours their own
     // albedo times the light (-1: the edge's picture as before)
@@ -82,6 +86,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
 // edge between - the game's sea's bed lies near black under its half-clear water, the land's bed under ours was lit as
 // dry land): the light of the land `depth` units under the water - less the deeper, kBedLeast at the least; 1 over it
 constexpr float kBedLeast = 0.12f, kBedFade = 10.0f;
+constexpr int kRingEase = 16;  // 3.0.24-beta.93: the land past the ring eased to its edge within this many cells
 float bedShade(float depth);
 // 3.0.20-beta.48 (the audit's question 3; the owner's «делай 1-9», 6): the makers' filler - a ground texture named
 // BACKSIDE.BMP or BLACK.BMP (its file's own name, any case, whatever its folder). Its cells lie round the ground at

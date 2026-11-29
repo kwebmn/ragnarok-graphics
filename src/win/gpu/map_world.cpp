@@ -1197,10 +1197,22 @@ void MapWorld::loop() {
                         ring.seed = seed;
                         // 3.0.20-beta.31: the sea past it (3.0.20-beta.42: made with it, one plan for both)
                         // 3.0.24-beta.61: where a neighbour lies its real ground, not the land made up
-                        if (merged)
+                        if (merged) {
                             ring.covered = [&merged](int x, int y) {
                                 return merged->covers(x + merged->ox, y + merged->oy);
                             };
+                            // 3.0.24-beta.93 (morocc south: a neighbour a table with cliffs over the land past it):
+                            // the ring's own ground there - the land by its edge eased to it
+                            ring.ringHeight = [&merged](int x, int y) {
+                                const nearring::Merged& mg = *merged;
+                                const int X = x + mg.ox, Y = y + mg.oy;
+                                if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return std::nanf("");
+                                const size_t at = size_t(Y) * size_t(mg.g.width) + size_t(X);
+                                const gnd::Cell& c = mg.g.cells[at];
+                                if (c.top < 0 || at >= mg.theirs.size() || !mg.theirs[at]) return std::nanf("");
+                                return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f;
+                            };
+                        }
                         // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's sea frame at its water's 23 over
                         // prt_fild07's meadows at 38 - 1.66 million cells of the neighbours under a frame on 74 maps):
                         // the frame left out over a neighbour keeping its own water - a land's, a sea's at our level;

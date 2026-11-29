@@ -19,6 +19,17 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.93 (the desktop check 29.11, morocc south: the neighbour's field a table with cliff walls)
+        {"ring_edge_93", "3.0.24-beta.93", "view3d.near_maps",
+         {"3D view: the neighbouring maps go over into the land past them, no tables with cliffs",
+          "3D-режим: сусідні карти переходять у землю за ними, без «столів» з обривами",
+          "3D-режим: соседние карты переходят в землю за ними, без «столов» с обрывами"},
+         {"On morocc raise the 3D camera and look south and west: the fields round the town slope down into the land "
+          "past them, no plateau standing on cliff walls over a flat plain. On geffen and gef_fild07 likewise.",
+          "На morocc підніміть 3D-камеру й гляньте на південь і захід: поля навколо міста схилом переходять у землю "
+          "за ними, немає плато на стінах-обривах над рівною рівниною. На geffen і gef_fild07 так само.",
+          "На morocc поднимите 3D-камеру и посмотрите на юг и запад: поля вокруг города склоном переходят в землю "
+          "за ними, нет плато на стенах-обрывах над ровной равниной. На geffen и gef_fild07 так же."}},
         // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon - our edge's grass)
         {"far_colours_92", "3.0.24-beta.92", "view3d.far_maps",
          {"3D view: the land far off in the next maps' own colours, not one flat lime",
