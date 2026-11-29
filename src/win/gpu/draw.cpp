@@ -66,6 +66,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     crumb(span);
     // 1.9: the driver's own draws (no hooks, nothing noted); 3.0.4-beta.10 the own ground's
     const bool inner = seamPass || darknessPass || ownPass || silhouettePass || stampPass;
+    if (!inner) ++frameDraws, frameUiDraws += s.ui ? 1u : 0u;  // 3.0.24-beta.65: for tellWorldAlone
     // 3.0.20-beta.59 (R-4Q8PHP «просматриваются порталы через стены»): in a house the game's blended draws that
     // stand in another room than the player's - not drawn
     if (!inner && !s.ui && s.blend && inAnotherRoom(rec, d)) return;

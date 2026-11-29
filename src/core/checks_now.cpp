@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.65 (the full check 29.11: «Друзі й група» past the right edge of a small game window)
+        {"social_inside_65", "3.0.24-beta.65", "",
+         {"«Friends and party» inside a small game window",
+          "«Друзі й група» всередині маленького вікна гри",
+          "«Друзі й група» внутри маленького окна игры"},
+         {"Play in a window smaller than the screen. Alt+Z, then Alt+H: «Друзі й група» and «Шепіт» stand whole inside "
+          "the game's picture, their right edge not cut.",
+          "Грайте у вікні, меншому за екран. Alt+Z, потім Alt+H: «Друзі й група» і «Шепіт» стоять цілими всередині "
+          "картинки гри, правий край не обрізаний.",
+          "Играйте в окне меньше экрана. Alt+Z, потом Alt+H: «Друзі й група» и «Шепіт» стоят целиком внутри "
+          "картинки игры, правый край не обрезан."}},
         // 3.0.24-beta.64 (the full check over the MCP on both PCs, 29.11)
         {"full_check_64", "3.0.24-beta.64", "",
          {"The full check's fixes: the free camera at once, the skills' tree names, the sound behind",
