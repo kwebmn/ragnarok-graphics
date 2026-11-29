@@ -10,6 +10,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/airships.hpp"
 #include "core/config.hpp"
 #include "core/full_colour.hpp"
 #include "core/gnd.hpp"
@@ -89,6 +90,7 @@ struct MapWorld::Shared {
     bool outskirtsRelief = true;            // 3.0.22-beta.16: off under the horizon panorama
     bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
     std::unique_ptr<OwnGround> doneOwn;
+    std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
     bool doneOk = false;
     bool doneReady = false;
     uint32_t askSerial = 0, doneSerial = 0;  // 3.0.6-beta.3: each ask's number, the finished read's
@@ -234,6 +236,7 @@ void MapWorld::ownPicturesUp() {
 
 void MapWorld::poll() {
     EnterCriticalSection(&shared_->lock);
+    if (!airship_ && shared_->airship) airship_ = shared_->airship;  // 3.0.24-beta.74
     const bool fresh = shared_->doneReady && shared_->doneName == shown_;
     if (shared_->doneReady && shared_->doneName == shown_) {
         world_ = std::move(shared_->done);
@@ -345,6 +348,7 @@ void MapWorld::loop() {
     std::string listedFor;
     std::vector<worldplace::Link> warps;  // 3.0.24-beta.63: the near ring's neighbours placed by them
     std::string warpsFrom;
+    bool airshipTried = false;  // 3.0.24-beta.74
     for (;;) {
         WaitForSingleObject(shared_->wake, INFINITE);
         EnterCriticalSection(&shared_->lock);
@@ -459,6 +463,35 @@ void MapWorld::loop() {
             }
             return pic;
         };
+        // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они
+        // двигались в небе»): the airship's model and pictures with the run's first map - Izlude's own (core/airships
+        // kModel), at the middle with no turn; the renderer turns and moves it
+        if (!airshipTried) {
+            airshipTried = true;
+            std::vector<uint8_t> mb;
+            rsm::Model file;
+            std::string why;
+            if (readGame(std::string("data\\model\\") + airships::kModel, mb) &&
+                rsm::parse(mb.data(), mb.size(), file, why)) {
+                auto made = std::make_shared<AirshipModel>();
+                rsw::Model at;
+                at.file = airships::kModel;
+                std::vector<std::string> names;
+                made->mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
+                unsigned read = 0;
+                for (const std::string& t : names) {
+                    made->pictures.push_back(picture(t, true));
+                    read += made->pictures.back().levels.empty() ? 0 : 1;
+                }
+                LOG_INFO("airships: the model read - %u triangles, %u of %u pictures",
+                         unsigned(made->mesh.indices.size() / 3), read, unsigned(names.size()));
+                EnterCriticalSection(&shared_->lock);
+                shared_->airship = std::move(made);
+                LeaveCriticalSection(&shared_->lock);
+            } else {
+                LOG_INFO("airships: the model not read (%s)", why.empty() ? "not among the game's files" : why.c_str());
+            }
+        }
         // 2.6.18: its ground's heights, where its .rsw came from or after it (the walls between a fire and a shadow)
         ground_heights::Ground ground;
         MapWorld::VaultRock rock;        // 3.0.20-beta.54

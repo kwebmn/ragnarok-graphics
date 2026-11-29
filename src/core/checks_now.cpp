@@ -8,6 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они
+        // двигались в небе»)
+        {"airships_74", "3.0.24-beta.74", "view3d.airships",
+         {"3D view: airships cross the sky over every map outdoors",
+          "3D-режим: дирижаблі перелітають небо над кожною картою",
+          "3D-режим: дирижабли пролетают по небу над каждой картой"},
+         {"In the 3D view on any field or town look up and round: within a minute or two an airship comes out of the "
+          "haze, flies slowly across and goes; three of them, one after another. «Дирижаблі в небі» turns them off.",
+          "У 3D-режимі на будь-якому полі чи в місті подивіться вгору й навколо: за хвилину-дві з серпанку виходить "
+          "дирижабль, повільно перелітає й зникає; їх три, один за одним. «Дирижаблі в небі» вимикає їх.",
+          "В 3D-режиме на любом поле или в городе посмотрите вверх и вокруг: за минуту-две из дымки выходит "
+          "дирижабль, медленно пролетает и уходит; их три, один за другим. «Дирижаблі в небі» выключает их."}},
         // 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»; the census of 176 maps)
         {"seams_water_73", "3.0.24-beta.73", "view3d.near_maps",
          {"3D view: no strip of land between two seas by Izlude, no flooded fields round a sea",

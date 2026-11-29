@@ -90,4 +90,12 @@ struct OwnGround {
     int waterAnim = 3;
 };
 
+// 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались в
+// небе»; core/airships): the airship's model, read once a run - placed at the map's middle with no turn (the file's
+// places, up along -y; its nose along -z), its batches' textures by index into `pictures`
+struct AirshipModel {
+    terrain::Mesh mesh;
+    std::vector<OwnGround::Picture> pictures;
+};
+
 }  // namespace uagfx::gpu

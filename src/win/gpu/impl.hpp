@@ -14,6 +14,7 @@
 #include <array>
 #include <vector>
 
+#include "core/airships.hpp"
 #include "core/cave_vault.hpp"
 #include "core/horizon.hpp"
 #include "core/real_horizon_show.hpp"
@@ -1445,6 +1446,7 @@ struct Renderer::Impl {
         ownState.decided = ownState.frame = ownState.drawn = ownState.likeTaken = false;  // 3.0.4-beta.10
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
+        airshipsDone = false;                    // 3.0.24-beta.74
         gameFog.beginFrame();
         gameFogVertices = 0;
         ownState.shading.beginFrame();
@@ -1915,6 +1917,22 @@ struct Renderer::Impl {
     bool drawGameModelsAlone();
     void noteGameFog(const FrameRecord& rec, const DrawCmd& d);
     FrameRecord gameRec;
+    // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались
+    // в небе»; win/gpu/airships.cpp): the 3D view's airships after the sky's haze, once a picture - their pictures on
+    // the card for the run; each ship's pass begun over the eye (core/airships)
+    bool airshipsDue() const;
+    bool drawAirships();
+    bool airshipsDone = false;
+    std::vector<uint32_t> airshipIds;
+    FrameRecord airRec, airUploads;
+    struct AirshipPass {
+        int64_t number = INT64_MIN;
+        float x = 0, z = 0, ground = 0;  // the file's places
+        double since = -1.0;             // met mid-way: faded in from then
+        std::string map;
+    };
+    AirshipPass airshipPasses[airships::kShips];
+    std::string airshipsTold;
     own_ground::Shading gameFog;
     bool gameAloneDrawn = false, gameLikeTaken = false;
     uint32_t gameFogVertices = 0;

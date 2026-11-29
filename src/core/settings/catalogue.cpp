@@ -176,6 +176,7 @@ std::vector<Group> build() {
                          // 3.0.24-beta.62; 3.0.24-beta.68 (the full check 29.11: a weak card's «auto» leaves the
                          // ground card off - the ring not drawn there; said plainly): it needs the ground card
                          B("view3d.near_maps").need("effects.own_ground_card"),
+                         D("view3d.airships"),  // 3.0.24-beta.74 (a detail: the group's seven basic rows full)
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
                          B("view3d.dawn")}));
     out.push_back(group(Area::View3d, Text::FxGroupPlants,
@@ -400,7 +401,8 @@ std::vector<Group> build() {
         "effects.underwater",     "effects.materials",        "effects.ground_seams",  "effects.smooth_hills",
         "effects.own_ground",     "effects.world_reflections", "effects.seasons",      "effects.rain_wet",
         "effects.night_windows",  "effects.shared_wind",      "effects.lit_dust",      "effects.rain_splashes",
-        "effects.dragonflies",    "ai.generate",             "view3d.near_maps"};  // .24-b68: the ring
+        "effects.dragonflies",    "ai.generate",             "view3d.near_maps",  // .24-b68: the ring
+        "view3d.airships"};  // 3.0.24-beta.74
     for (Group& g : out)
         for (Row& r : g.rows) {
             for (const EffectNeed& n : kEffectNeeds)

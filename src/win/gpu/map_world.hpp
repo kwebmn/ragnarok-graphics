@@ -111,6 +111,8 @@ public:
     // gaps), their models with the far models, their water; from the next map read
     void setNearRing(bool wanted);
     const OwnGround* ownGround() const { return own_ && own_->map == shown_ ? own_.get() : nullptr; }
+    // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
+    const AirshipModel* airship() const { return airship_.get(); }
     void ownPicturesUp();
     // 3.0.6-beta.3: the last read asked for not taken yet (asked, under way, or done and not polled) - «Тест графіки»
     // waits for the own world's
@@ -152,6 +154,7 @@ private:
     uint32_t asked_ = 0, taken_ = 0;  // 3.0.6-beta.3: the reads' numbers - the last asked for, the last taken
     std::unique_ptr<OwnGround> own_;
     uint32_t ownSerial_ = 0;
+    std::shared_ptr<const AirshipModel> airship_;  // 3.0.24-beta.74
 };
 
 }  // namespace uagfx::gpu

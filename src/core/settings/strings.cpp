@@ -9266,6 +9266,16 @@ constexpr Entry kTexts[] = {
      "Вимкнено - за краєм пласка вигадана земля, сусіди лише далекою картинкою.",
      "В 3D-режиме сразу за краем карты настоящая земля, деревья и дома соседних карт, как один мир (Direct3D 12). "
      "Выключено - за краем плоская выдуманная земля, соседи только дальней картинкой."},
+    // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались
+    // в небе»)
+    {Text::View3dAirships, "Airships in the sky", "Дирижаблі в небі", "Дирижабли в небе"},
+    {Text::View3dAirshipsHint,
+     "In the 3D view the game's airships cross the sky over every map outdoors - high up, slowly, one after another "
+     "(Direct3D 12). Off: an empty sky.",
+     "У 3D-режимі ігрові дирижаблі перелітають небо над кожною картою просто неба - високо, повільно, один за одним "
+     "(Direct3D 12). Вимкнено - небо порожнє.",
+     "В 3D-режиме игровые дирижабли пролетают по небу над каждой картой под открытым небом - высоко, медленно, один "
+     "за другим (Direct3D 12). Выключено - небо пустое."},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "
