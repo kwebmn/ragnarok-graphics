@@ -1520,8 +1520,9 @@ bool Renderer::Impl::noteOwnWater(const FrameRecord& rec, const DrawCmd& d) {
     if (d.vertexOffset + 4 * stride > vb.size()) return false;
     const uint8_t* at = vb.data() + d.vertexOffset;
     const bool strip = d.primitive == d3d7::PT_TRIANGLESTRIP;
-    if (!(g->waterType == 4 ? water::isLavaQuad(at, stride, d.vertexCount, d.indexCount, strip)
-                            : water::isWaterQuad(at, stride, d.vertexCount, d.indexCount, strip)))
+    // 3.0.24-beta.78: or the driver's gathering of them (its first)
+    if (!(g->waterType == 4 ? water::isLavaCells(at, stride, d.vertexCount, d.indexCount, strip)
+                            : water::isWaterCells(at, stride, d.vertexCount, d.indexCount, strip)))
         return false;
     o.waterTexture = d.texture[0];
     o.waterGame = true;

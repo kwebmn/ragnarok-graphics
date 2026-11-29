@@ -43,6 +43,7 @@
 #include "core/shader_cache.hpp"
 #include "core/step_tiles.hpp"
 #include "core/twin_grid.hpp"
+#include "core/quad_batch.hpp"
 #include "core/water.hpp"
 #include "core/window_plan.hpp"
 #include "core/layout.hpp"
@@ -1820,11 +1821,13 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 0.99, the modern water (as draw.cpp): a cell of the map's water by water_vs/water_ps, from the picture and the
     // depth before the frame's first water; without them as the game draws it.
     bool water = false;
+    // 3.0.24-beta.78: a run of cells gathered by the driver (core/quad_batch) alike
     if (!s.ui && effects_.water && waterVs_ && waterPs_ && cameraValid_ && d.fvf == d3d7::FVF_TL1 &&
-        d.vertexCount == 4 && s.blend && s.srcBlend == d3d7::BLEND_SRCALPHA &&
-        s.dstBlend == d3d7::BLEND_INVSRCALPHA &&
-        water::isWaterQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
-                           d.primitive == d3d7::PT_TRIANGLESTRIP))
+        (d.vertexCount == 4 || quadbatch::isBatch(d.vertexCount, d.indexCount)) && s.blend &&
+        s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA &&
+        d.vertexOffset + 4 * stride <= rec.vertexBytes().size() &&
+        water::isWaterCells(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
+                            d.primitive == d3d7::PT_TRIANGLESTRIP))
         water = (!toGlow || waterGlowPs_) && copyForWater();  // 1.0: in the glow, its own glow shader
     if (water && !waterTiming_) {  // 3.0.24-beta.53: a later run of the water's - timed with the water's
         flushBatch();

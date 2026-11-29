@@ -76,9 +76,10 @@ private:
         uint32_t quads = 0;
         Surface7* textures[2] = {nullptr, nullptr};
         uint32_t states = 0;  // DeviceStates' version as they came
+        DWORD fvf = 0;        // 3.0.24-beta.78: the ground's cells (TL2) or the water's (TL1)
     };
     QuadBatch batch_;
-    uint64_t batchedQuads_ = 0, batchDraws_ = 0;  // for the log
+    uint64_t batchedQuads_ = 0, batchDraws_ = 0, waterQuads_ = 0;  // for the log
     bool batchTold_ = false;
     void flushBatch();
     bool batched(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, DWORD vertexCount);

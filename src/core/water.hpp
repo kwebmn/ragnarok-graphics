@@ -21,6 +21,12 @@ float quadArea(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uin
 // 0.31: a cell of lava (water type 4: mag_dun01, mag_dun02, tak_run in UaRO.grf) - the same quad, opaque, each corner
 // in the map's light (one colour), blended alike.
 bool isLavaQuad(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);
+// 3.0.24-beta.78 (gef_fild07 far out: 6065 water draws a frame, 7.1 ms): the game's cells gathered by the driver
+// (core/quad_batch: quads in a row, 6 indices each) - water or lava by the first; one alone as above. Their face on the
+// screen: the sum of theirs
+bool isWaterCells(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);
+bool isLavaCells(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);
+float cellsArea(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);
 
 // 3.0.4-beta.23 (R-W7A5XC «полоска стала меньше»): the water's waves as uaRO.exe lifts them (0x4e59d0) - a corner of
 // the cells (gx, gy) at its level plus the sine of (gx + gy - 1) * pitch + phase whole degrees times the waves' height

@@ -2,6 +2,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/quad_batch.hpp"
 #include "core/water.hpp"
 #include "test.hpp"
 
@@ -102,4 +103,26 @@ TEST(water_quad_screen_area) {
     CHECK(std::abs(water::quadArea(v.data(), 32, 4, 0, true) - 300.0f) < 0.01f);  // 20 x 15 pixels
     CHECK_EQ(water::quadArea(v.data(), 32, 3, 0, true), 0.0f);                    // not a quad of four
     CHECK_EQ(water::quadArea(v.data(), 32, 4, 6, false), 0.0f);                   // by index: not the game's
+}
+
+// 3.0.24-beta.78 (the owner: «и 7» - gef_fild07 far out: «water: 6065 draws a frame», 7.1 ms): the game's water
+// cells gathered as the ground's (core/quad_batch: quads in a row, 6 indices each) are water cells all the same - by
+// the first; their face the sum of theirs; a cell drawn alone as before; lava and other batches not water
+TEST(water_cells_gathered_are_water) {
+    std::vector<uint8_t> v;
+    std::vector<uint16_t> idx;
+    for (int k = 0; k < 3; ++k) quadbatch::append(v, idx, cell(k, 1).data(), 32);
+    CHECK(water::isWaterCells(v.data(), 32, 12, uint32_t(idx.size()), false));
+    CHECK(water::isWaterCells(cell(2, 2).data(), 32, 4, 0, true));    // one alone, as before
+    CHECK(!water::isWaterCells(cell(2, 2).data(), 32, 4, 0, false));  // not the game's strip
+    CHECK(!water::isWaterCells(v.data(), 32, 12, 17, false));         // not a gathering of quads
+    std::vector<uint8_t> lava;
+    std::vector<uint16_t> lavaIdx;
+    for (int k = 0; k < 2; ++k) quadbatch::append(lava, lavaIdx, cell(k, 0, 0xFF808080u).data(), 32);
+    CHECK(!water::isWaterCells(lava.data(), 32, 8, uint32_t(lavaIdx.size()), false));
+    CHECK(water::isLavaCells(lava.data(), 32, 8, uint32_t(lavaIdx.size()), false));
+    const float one = water::quadArea(cell(0, 1).data(), 32, 4, 0, true);
+    CHECK(one > 0.0f);
+    CHECK(std::fabs(water::cellsArea(v.data(), 32, 12, uint32_t(idx.size()), false) - 3.0f * one) < 1e-3f);
+    CHECK(std::fabs(water::cellsArea(cell(0, 1).data(), 32, 4, 0, true) - one) < 1e-3f);
 }

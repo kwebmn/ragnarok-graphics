@@ -17,6 +17,7 @@
 #include "core/layout.hpp"
 #include "core/sprite_exe.hpp"
 #include "core/quad_batch.hpp"
+#include "core/water.hpp"
 #include "core/view3d.hpp"
 #include "core/wings.hpp"
 #include "win/context.hpp"
@@ -366,21 +367,28 @@ HRESULT STDMETHODCALLTYPE Device7::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, D
 
 // 3.0.19-beta.50 (core/quad_batch): a ground cell - a 4-vertex TL2 strip - joins the cells gathered while the textures
 // and the states are those they came with (each of their changes records the gathered first)
+// 3.0.24-beta.78 (the owner: «и 7» - gef_fild07 far out: «water: 6065 draws a frame», 7.1 ms): and a cell of the map's
+// water - a 4-vertex TL1 strip of the water's quarter grid (core/water isWaterQuad; not lava's: its light is noted a
+// cell at a time) - joins the water's cells likewise; the renderers take such a run as its cells (isWaterCells)
 bool Device7::batched(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, DWORD vertexCount) {
-    if (!g_batchGround || type != D3DPT_TRIANGLESTRIP || fvf != d3d7::FVF_TL2 || vertexCount != 4 || !vertices)
-        return false;
+    if (!g_batchGround || type != D3DPT_TRIANGLESTRIP || vertexCount != 4 || !vertices) return false;
+    const bool water = fvf == d3d7::FVF_TL1 &&
+                       water::isWaterQuad(static_cast<const uint8_t*>(vertices), FrameRecord::stride(fvf), 4, 0, true);
+    if (fvf != d3d7::FVF_TL2 && !water) return false;
     if (batch_.quads &&
-        (batch_.textures[0] != textures_[0] || batch_.textures[1] != textures_[1] ||
+        (batch_.fvf != fvf || batch_.textures[0] != textures_[0] || batch_.textures[1] != textures_[1] ||
          batch_.states != states_.version() || batch_.quads >= quadbatch::kMostQuads))
         flushBatch();
     if (!batch_.quads) {
         batch_.textures[0] = textures_[0];
         batch_.textures[1] = textures_[1];
         batch_.states = states_.version();
+        batch_.fvf = fvf;
     }
     quadbatch::append(batch_.vertices, batch_.indices, static_cast<const uint8_t*>(vertices),
                       FrameRecord::stride(fvf));
     ++batch_.quads;
+    waterQuads_ += water ? 1 : 0;
     return true;
 }
 
@@ -389,14 +397,15 @@ void Device7::flushBatch() {
     win::Guard guard;
     QuadBatch b;
     std::swap(b, batch_);  // record() may come back here (a draw of the driver's own): the batch empty by then
-    record(D3DPT_TRIANGLELIST, d3d7::FVF_TL2, b.vertices.data(), DWORD(b.quads * 4), b.indices.data(),
+    record(D3DPT_TRIANGLELIST, b.fvf, b.vertices.data(), DWORD(b.quads * 4), b.indices.data(),
            DWORD(b.indices.size()));
     batchedQuads_ += b.quads;
     ++batchDraws_;
     if (!batchTold_ && batchDraws_ >= 50) {
         batchTold_ = true;
-        LOG_INFO("draws: the ground's cells gathered - %llu cells in %llu draws so far, not a draw each "
-                 "([quality] batch_ground)", (unsigned long long)batchedQuads_, (unsigned long long)batchDraws_);
+        LOG_INFO("draws: the ground's and the water's cells gathered - %llu cells (%llu of them water) in %llu draws "
+                 "so far, not a draw each ([quality] batch_ground)", (unsigned long long)batchedQuads_,
+                 (unsigned long long)waterQuads_, (unsigned long long)batchDraws_);
     }
     if (!batch_.quads) {  // none gathered meanwhile: their room kept for the next ones
         b.vertices.clear();
