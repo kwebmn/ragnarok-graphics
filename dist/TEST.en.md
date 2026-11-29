@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.81 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: the neighbouring maps are now set at a truer height. Where one sea lies between two maps (water reaching the seam on both sides), they are levelled by their water. Otherwise by the middle height of their dry land, not of all of it with the sea bed. By izlude, prt_fild08's land no longer stands as a flat slab over the water with a cliff into a «sunken» sea 82 units lower: it is one sea with a coast now. Census of the seams: the neighbours' land under water on gef_fild07 5478 → 120 cells, on izlude 16526 → 547.
+
 # uaRO Graphics 3.0.24-beta.80 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: past the neighbouring maps now the next maps' real land - their hills, valleys, woods and lakes - in place of a flat green plain. The heights come from the game's maps, the light from their shadows. The gaps between them and the neighbouring maps are closed. Setting «Наступні карти вдалині» (on).
