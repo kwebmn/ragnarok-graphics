@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.69 (Q3, the owner 29.11 01:20: «если дыра листа рядом с морской картой, рисовать там море»)
+        {"sea_holes_69", "3.0.24-beta.69", "view3d.near_maps",
+         {"3D view: the sea, not a flat field, in the world map's holes beside the sea",
+          "3D-режим: море, а не рівне поле, у дірах карти світу біля моря",
+          "3D-режим: море, а не ровное поле, в дырах карты мира у моря"},
+         {"With «Сусідні карти поруч» drawn: in Alberta (120,60) look south, in prt_fild08 (330,230) look east past "
+          "Izlude - the sea goes on past the edge, no raised flat green slab; between Alberta and Payon's fields the "
+          "land stays land.",
+          "Коли «Сусідні карти поруч» малюються: в Альберті (120,60) погляньте на південь, у prt_fild08 (330,230) - на "
+          "схід за Ізлюд: море йде за край, без піднятої рівної зеленої плити; між Альбертою й полями Пайона земля "
+          "лишається землею.",
+          "Когда «Сусідні карти поруч» рисуются: в Альберте (120,60) посмотрите на юг, в prt_fild08 (330,230) - на "
+          "восток за Изллюд: море идёт за край, без поднятой ровной зелёной плиты; между Альбертой и полями Пайона "
+          "земля остаётся землёй."}},
         // 3.0.24-beta.68 (the owner: «сделай» - the near ring off on weak cards as now, said plainly)
         {"near_maps_why_68", "3.0.24-beta.68", "view3d.near_maps",
          {"«Сусідні карти поруч» says what it needs",

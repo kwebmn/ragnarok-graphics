@@ -543,6 +543,7 @@ void MapWorld::loop() {
                         gnd::Ground g;
                         rsw::World w;
                         bool world = false;
+                        bool sea = false;  // 3.0.24-beta.69: a sea's map (seaMap) - a hole beside it sea
                         float dx = 0, dz = 0, lift = 0;
                     };
                     std::vector<NearMap> nearMaps;
@@ -574,8 +575,8 @@ void MapWorld::loop() {
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel);
                                 // 3.0.24-beta.62: a sea's map (Izlude, Alberta) a sea floor under its open cells - its
                                 // water laid over them below, no holes in its sea
-                                if (nm.world && nm.w.waterKnown && nearring::seaMap(nm.g, nm.w.waterLevel))
-                                    nm.g = nearring::seaFloor(nm.g, nm.w.waterLevel);
+                                nm.sea = nm.world && nm.w.waterKnown && nearring::seaMap(nm.g, nm.w.waterLevel);
+                                if (nm.sea) nm.g = nearring::seaFloor(nm.g, nm.w.waterLevel);
                                 nearMaps.push_back(std::move(nm));
                             }
                         // 3.0.24-beta.63 (R-NV4XPK, R-JKZHES - Payon's south bridge: «мосты не сходятся. и таких много
@@ -804,6 +805,27 @@ void MapWorld::loop() {
                             ring.covered = [&merged](int x, int y) {
                                 return merged->covers(x + merged->ox, y + merged->oy);
                             };
+                        // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «если дыра листа рядом с морской картой,
+                        // рисовать там море, а не землю»; the full check: south of Alberta a flat green slab over the
+                        // sea): a hole by a sea's map (ours or a neighbour) sea - the land sunk to the bed, our frame
+                        std::vector<nearring::Box> holeMaps;
+                        if (merged) {
+                            holeMaps.push_back({{merged->ox, merged->oy, merged->ox + full.width,
+                                                 merged->oy + full.height},
+                                                w.waterKnown && nearring::seaMap(full, w.waterLevel)});
+                            for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k)
+                                holeMaps.push_back({merged->rects[k], nearMaps[k].sea});
+                            size_t seas = 0;
+                            for (const nearring::Box& b : holeMaps) seas += b.sea ? 1 : 0;
+                            if (seas && w.waterKnown) {
+                                ring.seaHoles = true;
+                                ring.holeSea = [&merged, &holeMaps](int x, int y) {
+                                    return nearring::holeSea(holeMaps, x + merged->ox, y + merged->oy);
+                                };
+                                LOG_INFO("near ring: %s - the sheet's holes by %zu sea's map(s) of %zu are sea",
+                                         name.c_str(), seas, holeMaps.size());
+                            }
+                        }
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
                         if (merged) {
                             terrain::Mesh ringMesh =

@@ -264,17 +264,19 @@ public:
             // the sheet's last cells eased onto the mean it ends at: no crease round the map kSettle cells off
             base += (meanHeight - base) * smoothBetween(0.6f * float(kSettle), float(kSettle), d);
             const EdgePoint& e = edge(i, j);
+            // 3.0.24-beta.69 (Q3): or in a hole of the sheet by a sea's map
+            const float wet = o_.holeSea && o_.water ? std::max(e.wet, o_.holeSea(i, j)) : e.wet;
             // 3.0.20-beta.31: past a wet edge the sea's bed - flat, 15 units under the water's level at least
             if (o_.water) {
                 const float bed = std::max(e.smooth, o_.waterLevel + 15.0f);
-                base += (bed - base) * e.wet * smoothBetween(0.0f, 8.0f, d);
+                base += (bed - base) * wet * smoothBetween(0.0f, 8.0f, d);
             }
             if (o_.relief) {
                 const float cx = float(i), cy = float(j);
                 const float hills = kHills * fbm(cx / 26.0f, cy / 26.0f, o_.seed) * smoothBetween(0.0f, 12.0f, d);
                 const float mountains = kMountains * smoothBetween(40.0f, 240.0f, d) *
                                         (0.3f + 0.7f * ridged(cx / 110.0f, cy / 110.0f, o_.seed + 7u));
-                base -= (hills + mountains) * (1.0f - e.wet);
+                base -= (hills + mountains) * (1.0f - wet);
             }
         }
         kept = base;
@@ -408,7 +410,8 @@ struct Part {
 // fills, their rows' runs joined downwards
 std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& plan) {
     std::vector<float> out;
-    if (!o.water || !plan.any() || plan.hung() || !plan.sea()) return out;
+    // 3.0.24-beta.69 (Q3): or a hole of the sheet by a sea's map round it
+    if (!o.water || !plan.any() || plan.hung() || !(plan.sea() || o.seaHoles)) return out;
     const float x0 = -0.5f * float(g.width) * g.zoom, x1 = -x0, z0 = -0.5f * float(g.height) * g.zoom, z1 = -z0;
     const float r = float(o.ring) * g.zoom, X0 = x0 - r, X1 = x1 + r, Z0 = z0 - r, Z1 = z1 + r;
     const auto quad = [&](float ax, float az, float bx, float bz) {

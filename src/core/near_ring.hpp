@@ -74,6 +74,17 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes
 bool seaMap(const gnd::Ground& g, float level);
+// 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «да, делай так как предлагаешь» - «если дыра листа рядом с морской
+// картой, рисовать там море, а не землю»; the full check: south of Alberta a raised flat green slab over the sea): a map
+// on the merged grid - its cells' rectangle and whether it is a sea's (seaMap); a hole's sea, 0-1 (the cell (x, y) on no
+// map): its nearest map a sea's and no land's map within kLandKeep cells - no channel between two maps -, eased over
+// kHoleEase cells; 0 with no sea's map about
+constexpr float kLandKeep = 24.0f, kHoleEase = 8.0f;
+struct Box {
+    Merged::Rect r;
+    bool sea = false;
+};
+float holeSea(const std::vector<Box>& maps, int x, int y);
 // A neighbour's water on the cells the game lays it on (terrain::water's: a top with a corner under its level less the
 // waves' height) where the ring puts it (moved by offsetOf from ours, lifted by p.lift) - flat at its level, its cells
 // joined into rectangles within kWaterChunk cells a side (the renderer places each triangle on the processor every
