@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.72 (the census of 176 maps: .71 left out the fields' own trees by the seams too)
+        {"seam_trees_72", "3.0.24-beta.72", "view3d.near_maps",
+         {"3D view: the neighbours' trees by a seam stay; only a town's wall copies go",
+          "3D-режим: дерева сусідів біля стику лишаються; зникають лише копії міських стін",
+          "3D-режим: деревья соседей у стыка остаются; исчезают только копии городских стен"},
+         {"With «Сусідні карти поруч» drawn, on a field by another field (prt_fild07 looking at prt_fild08) the "
+          "neighbour's trees and bushes stand right up to the seam; by Prontera's walls still one wall.",
+          "Коли «Сусідні карти поруч» малюються, на полі біля іншого поля (prt_fild07, погляд на prt_fild08) дерева й "
+          "кущі сусіда стоять до самого стику; біля стін Пронтери як і раніше одна стіна.",
+          "Когда «Сусідні карти поруч» рисуются, на поле у другого поля (prt_fild07, взгляд на prt_fild08) деревья и "
+          "кусты соседа стоят до самого стыка; у стен Пронтеры по-прежнему одна стена."}},
         // 3.0.24-beta.71 (R-R5PM44: «тут стык двойная стена, не очень както. и таких мест много»)
         {"seam_wall_71", "3.0.24-beta.71", "view3d.near_maps",
          {"3D view: one town wall at a seam, not two",

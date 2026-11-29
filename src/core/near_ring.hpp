@@ -7,6 +7,7 @@
 // kept wherever a neighbour meets it, the first neighbour's where two meet; the seam eased into ours. The third
 // mesh of the own ground is built of the ring alone (ringOnly), moved to this map's middle. No Windows here.
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "core/gnd.hpp"
@@ -85,6 +86,12 @@ struct Box {
     bool sea = false;
 };
 float holeSea(const std::vector<Box>& maps, int x, int y);
+// 3.0.24-beta.72 (R-R5PM44 «двойная стена»; the census of 176 maps after .71: 19211 models left out by the seams, 10544
+// of them the fields' own trees): whether a neighbour's model of a file of ours by the seam is a copy to leave out -
+// only between a town and a field (a field keeps a backdrop of the town's walls by its edge; a map with «fild» in its
+// name is a field), never of the game's common folders (나무잡초꽃 trees and flowers, 외부소품 and 내부소품 props);
+// `file` as the .rsw names it (CP949)
+bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std::string& file);
 // A neighbour's water on the cells the game lays it on (terrain::water's: a top with a corner under its level less the
 // waves' height) where the ring puts it (moved by offsetOf from ours, lifted by p.lift) - flat at its level, its cells
 // joined into rectangles within kWaterChunk cells a side (the renderer places each triangle on the processor every

@@ -381,6 +381,19 @@ float holeSea(const std::vector<Box>& maps, int x, int y) {
     return ease((land - sea) / kHoleEase) * ease((land - (kLandKeep - kHoleEase)) / kHoleEase);
 }
 
+bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std::string& file) {
+    const auto field = [](const std::string& m) { return m.find("fild") != std::string::npos; };
+    if (field(ourMap) && field(theirMap)) return false;
+    static const char* const kCommon[] = {
+        "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9",  // 나무잡초꽃: trees, weeds, flowers
+        "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0",            // 외부소품: outdoor props
+        "\xB3\xBB\xBA\xCE\xBC\xD2\xC7\xB0"};           // 내부소품: indoor props
+    const std::string folder = file.substr(0, file.find('\\'));
+    for (const char* c : kCommon)
+        if (folder == c) return false;
+    return true;
+}
+
 bool seaMap(const gnd::Ground& g, float level) {
     const int w = g.width, h = g.height;
     if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return false;
