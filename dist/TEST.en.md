@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.24-beta.62 — what's new · 2026-11-29
+
+The neighbouring maps in 3D - for everyone (Direct3D 12):
+- The neighbouring maps past the edge now show without «Своя земля» too: the game's own land stays near you, the real neighbours in 3D past the edge. On and off in Alt+O → «3D-режим» → «Небо й обрій» → «Сусідні карти поруч» (on).
+- The neighbours have their water now: Izlude's bay, Alberta's sea, the next fields' rivers.
+- The neighbours' houses and trees show close by too when you walk up to the map's edge, not only from afar.
+- The black border round the maps no longer stands as a line or a trench at the seam with a neighbour.
+- Off with every effect (Pause, the safe mode).
+
 # uaRO Graphics 3.0.24-beta.61 — what's new · 2026-11-29
 
 The neighbouring maps in 3D past the map's edge (first step, Direct3D 12 with «Своя земля»):
