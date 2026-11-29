@@ -700,3 +700,45 @@ TEST(outskirts_the_land_meets_the_rings_edge) {
     none.ringHeight = nullptr;
     CHECK(outskirts::heightAt(g, none, 29.0f, 8.0f) > -40.0f);  // none known: as before
 }
+
+// 3.0.24-beta.94 (the desktop check 29.11, alberta: past its north-east corner a light cyan field to the horizon -
+// the outskirts' quarter past that corner empty, the sea's frame alone over the sky): a map's corner of the makers'
+// filler under its water (alberta: 1529 cells of BLACK.BMP within 48 of it, no other top nearer than 71) - the edge's
+// picture vote (to kWindow x 8) found none there and every quad by it was left out; the map's most common then
+TEST(outskirts_a_wet_filler_corner_keeps_its_land) {
+    gnd::Ground g;
+    g.width = g.height = 120;
+    g.zoom = 10.0f;
+    g.textures = {"a.bmp", "BLACK.BMP"};
+    gnd::Lightmap l{};
+    for (int i = 0; i < 64; ++i) l.brightness[i] = 200;
+    g.lightmaps.push_back(l);
+    for (int t = 0; t < 2; ++t) {
+        gnd::Surface s;
+        s.u[0] = 0.0f, s.u[1] = 0.25f, s.u[2] = 0.0f, s.u[3] = 0.25f;
+        s.v[0] = 0.0f, s.v[1] = 0.0f, s.v[2] = 0.25f, s.v[3] = 0.25f;
+        s.texture = int16_t(t);
+        s.lightmap = 0;
+        g.surfaces.push_back(s);
+    }
+    for (int y = 0; y < 120; ++y)
+        for (int x = 0; x < 120; ++x) {
+            gnd::Cell c;
+            const bool filler = x >= 50 && y >= 50;  // the corner's 70 x 70: the makers' filler deep under the water
+            for (float& h : c.h) h = filler ? 60.0f : 0.0f;
+            c.top = filler ? 1 : 0;
+            g.cells.push_back(c);
+        }
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 10.0f;  // the ground at 0 over it, the filler at 60 under it (up along -y)
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    size_t past = 0;  // the land's corners past the north-east corner (cells 125 on both ways)
+    for (const terrain::Vertex& v : m.vertices) {
+        const float cx = v.pos[0] / g.zoom + 60.0f, cy = v.pos[2] / g.zoom + 60.0f;
+        past += cx > 125.0f && cy > 125.0f ? 1 : 0;
+    }
+    CHECK(past > 100);
+    for (const terrain::Batch& b : m.batches) CHECK(b.texture != 1);  // never the filler's picture
+}

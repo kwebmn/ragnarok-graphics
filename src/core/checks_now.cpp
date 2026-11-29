@@ -19,6 +19,23 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.94 (the desktop check 29.11-30.11: alberta's north-east a light field to the horizon; the census:
+        // the neighbours' water twice where their maps overlap - gef_fild07 5592 cells, geffen)
+        {"sea_corner_94", "3.0.24-beta.94", "view3d.near_maps",
+         {"3D view: Alberta's sea dark all round, no light field north-east; one water where maps overlap",
+          "3D-режим: море Альберти темне навколо, без світлого поля на північному сході; одна вода, де карти "
+          "накладаються",
+          "3D-режим: море Альберты тёмное вокруг, без светлого поля на северо-востоке; одна вода, где карты "
+          "накладываются"},
+         {"On alberta raise the 3D camera and look north and east: the sea past the town dark to the horizon, no pale "
+          "cyan field with straight edges. On gef_fild07 and geffen the water by the seams one even sheet, no darker "
+          "bands or flicker where two maps meet.",
+          "На alberta підніміть 3D-камеру й гляньте на північ і схід: море за містом темне до горизонту, немає блідо-"
+          "блакитного поля з прямими краями. На gef_fild07 і geffen вода біля швів одна рівна, без темніших смуг чи "
+          "мерехтіння там, де сходяться дві карти.",
+          "На alberta поднимите 3D-камеру и посмотрите на север и восток: море за городом тёмное до горизонта, нет "
+          "бледно-голубого поля с прямыми краями. На gef_fild07 и geffen вода у швов одна ровная, без более тёмных "
+          "полос или мерцания там, где сходятся две карты."}},
         // 3.0.24-beta.93 (the desktop check 29.11, morocc south: the neighbour's field a table with cliff walls)
         {"ring_edge_93", "3.0.24-beta.93", "view3d.near_maps",
          {"3D view: the neighbouring maps go over into the land past them, no tables with cliffs",

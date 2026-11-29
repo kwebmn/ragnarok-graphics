@@ -139,6 +139,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
     out.cells.assign(size_t(out.width) * size_t(out.height), empty);
     m.theirs.assign(out.cells.size(), 0);
     m.healed.assign(out.cells.size(), 0);
+    m.owner.assign(out.cells.size(), int16_t(-2));  // 3.0.24-beta.94
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
@@ -176,6 +177,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             const size_t from = size_t(j) * size_t(w) + size_t(i);
             out.cells[at] = ours.cells[from];
             taken[at] = 1;
+            m.owner[at] = -1;
             if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
         }
     for (size_t p = 0; p < pieces.size(); ++p) {
@@ -210,6 +212,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                 out.cells[at] = n;
                 taken[at] = 1;
                 m.theirs[at] = 1;
+                m.owner[at] = int16_t(p);
             }
     }
     return m;
@@ -1173,7 +1176,7 @@ bool seaMap(const gnd::Ground& g, float level) {
 }
 
 terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
-                      const std::vector<float>* surface) {
+                      const std::vector<float>* surface, const std::function<bool(int x, int y)>& mine) {
     terrain::Mesh out;
     if (!p.g) return out;
     const gnd::Ground& g = *p.g;
@@ -1184,6 +1187,8 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
     for (size_t i = 0; i < wet.size(); ++i) {
         const gnd::Cell& c = g.cells[i];
         wet[i] = c.top >= 0 && (c.h[0] > highest || c.h[1] > highest || c.h[2] > highest || c.h[3] > highest);
+        // 3.0.24-beta.94: another's in the merged grid (ours, or a neighbour placed before) - its water there
+        if (wet[i] && mine && !mine(int(i % size_t(w)), int(i / size_t(w)))) wet[i] = 0;
     }
     // 3.0.24-beta.87: the cells by a seam with water across - their own quads at the surface's corners (1 such)
     std::vector<uint8_t> sloped(size_t(w) * size_t(h), 0);
@@ -1199,7 +1204,7 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
                     known = std::isfinite(s);
                     under = under || c.h[k] > s - waveHeight;
                 }
-                if (!known) continue;
+                if (!known || (mine && !mine(x, y))) continue;
                 // its own water's height changed alone - a dry bank under the slope left dry (no sheet over it)
                 const bool own = wet[size_t(y) * size_t(w) + size_t(x)] != 0;
                 wet[size_t(y) * size_t(w) + size_t(x)] = 0;  // its flat water left out there

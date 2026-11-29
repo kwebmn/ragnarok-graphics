@@ -177,11 +177,14 @@ public:
             }
         // a texture's cells a picture: the mean over its cells
         std::map<int, std::pair<double, int>> spans;
+        std::map<int, size_t> uses;  // 3.0.24-beta.94: the map's most common picture but the filler's
         for (int y = 0; y < h_; ++y)
             for (int x = 0; x < w_; ++x) {
                 const gnd::Cell* c = top(x, y);
                 if (!c) continue;
                 const gnd::Surface& s = g.surfaces[size_t(c->top)];
+                if (s.texture >= 0 && (size_t(s.texture) >= backside_.size() || !backside_[size_t(s.texture)]))
+                    ++uses[s.texture];
                 const float span = 0.5f * (std::fabs(s.u[1] - s.u[0]) + std::fabs(s.v[2] - s.v[0]));
                 if (span <= 0.0f) continue;
                 spans[s.texture].first += span;
@@ -189,6 +192,9 @@ public:
             }
         for (const auto& t : spans)
             spanOf_[t.first] = std::clamp(float(t.second.first / t.second.second), 0.0625f, 1.0f);
+        size_t most = 0;
+        for (const auto& u : uses)
+            if (u.second > most) most = u.second, common_ = u.first;
         // the ground's edge: its corners that are an open cell's the land fills too. 3.0.20-beta.31: a sea's map - a
         // quarter of them under the water at least (alberta 0.29, comodo 0.38, izlude 0.91); a river's or a lake's
         // at the edge (prt_fild08 0.17, pay_fild01 0.13) no sea: the edge all dry
@@ -433,6 +439,9 @@ private:
             for (const auto& t : textures)
                 if (t.second > most) most = t.second, p.texture = t.first;
         }
+        // 3.0.24-beta.94 (alberta's north-east corner: the filler under its sea 71 cells round it): none near - the
+        // map's most common (every quad by such a corner was left out: the sea's frame alone over the sky)
+        if (p.texture < 0) p.texture = common_;
         return p;
     }
     const gnd::Ground& g_;
@@ -446,6 +455,7 @@ private:
     std::vector<float> base_;               // 3.0.20-beta.43: the land's base, every corner as far as it goes
     std::map<int, float> spanOf_;
     std::vector<float> ringD_, ringH_;  // 3.0.24-beta.93: ringEase's
+    int common_ = -1;                   // 3.0.24-beta.94: the map's most common picture but the filler's
     std::vector<bool> backside_;
     bool any_ = false, hung_ = false, sea_ = false;
     float wetShare_ = 0.0f;

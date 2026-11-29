@@ -1426,11 +1426,24 @@ void MapWorld::loop() {
                     int nearWaterKind = -1;
                     size_t nearWaterQuads = 0;
                     if (own->nearRing)
-                        for (const NearMap& nm : nearMaps) {
+                        for (size_t k = 0; k < nearMaps.size(); ++k) {
+                            const NearMap& nm = nearMaps[k];
                             if (!nm.world || !nm.w.waterKnown || nm.w.waterType == 4) continue;
+                            // 3.0.24-beta.94 (gef_fild07 358 + 5500 cells, geffen 13507: their water drawn twice where
+                            // they lie over ours or another's): on its own cells of the merged grid alone
+                            std::function<bool(int, int)> mine;
+                            if (merged && k < merged->rects.size() && merged->owner.size() == merged->g.cells.size()) {
+                                const nearring::Merged& mg = *merged;
+                                const nearring::Merged::Rect r = mg.rects[k];
+                                mine = [&mg, r, k](int x, int y) {
+                                    const int X = r.x0 + x, Y = r.y0 + y;
+                                    if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return true;
+                                    return mg.owner[size_t(Y) * size_t(mg.g.width) + size_t(X)] == int16_t(k);
+                                };
+                            }
                             const terrain::Mesh theirs =
                                 nearring::waterOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, nm.w.waterLevel,
-                                                  nm.w.waveHeight, nm.surface.empty() ? nullptr : &nm.surface);
+                                                  nm.w.waveHeight, nm.surface.empty() ? nullptr : &nm.surface, mine);
                             if (theirs.vertices.empty()) continue;
                             nearring::appendMesh(own->water, theirs, {});
                             nearWaterQuads += theirs.vertices.size() / 4;
@@ -1440,8 +1453,22 @@ void MapWorld::loop() {
                     if (own->nearRing)
                         for (const FarMap& fm : farMaps) {
                             if (!fm.world || !fm.w.waterKnown || fm.w.waterType == 4) continue;
+                            // 3.0.24-beta.94: not over the ring's or ours (the merged grid's cells taken)
+                            std::function<bool(int, int)> free;
+                            if (merged && merged->owner.size() == merged->g.cells.size()) {
+                                const nearring::Merged& mg = *merged;
+                                int fx = 0, fy = 0;
+                                nearring::firstCellOf(full, {&fm.g, fm.dx, fm.dz, fm.lift}, fx, fy);
+                                free = [&mg, fx, fy](int x, int y) {
+                                    const int X = fx + x + mg.ox, Y = fy + y + mg.oy;
+                                    if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return true;
+                                    const size_t at = size_t(Y) * size_t(mg.g.width) + size_t(X);
+                                    // a gap filled across has its own (gapWaterOf)
+                                    return mg.owner[at] == int16_t(-2) && !(at < mg.filled.size() && mg.filled[at]);
+                                };
+                            }
                             const terrain::Mesh theirs = nearring::waterOf(
-                                full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel, fm.w.waveHeight);
+                                full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel, fm.w.waveHeight, nullptr, free);
                             if (theirs.vertices.empty()) continue;
                             nearring::appendMesh(own->water, theirs, {});
                             farWaterQuads += theirs.vertices.size() / 4;
