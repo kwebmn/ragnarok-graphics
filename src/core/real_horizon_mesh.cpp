@@ -84,6 +84,18 @@ void albedoOf(const Look& l, const float tint[3], float out[3]) {
     for (int k = 0; k < 3; ++k) out[k] = (l.index >= 0 ? 1.0f : l.mean[k]) * tint[k];
 }
 
+// the edges' «outside»: a picture as dark as the void, or (3.0.24-beta.82, morocc's west: cmd_fild05's edges in their
+// ordinary pictures blackened by their surfaces' colour #000000) a surface's own colour that dark
+bool voidOf(const Look& l, const gnd::Surface& s) {
+    if (l.known && l.mean[0] + l.mean[1] + l.mean[2] < 3.0f * kVoid) return true;
+    float sum = 0.0f;
+    for (const int shift : {16, 8, 0}) {
+        const float c = float((s.color >> shift) & 255u) / 255.0f;
+        sum += c * c;  // linear, as the tint
+    }
+    return sum < 3.0f * kVoid;
+}
+
 }  // namespace
 
 FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex) {
@@ -114,10 +126,9 @@ FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex) {
         for (int i = 0; i < w; ++i) {
             const gnd::Surface* s = surfaceOf(cell(i, j).top);
             if (!s) continue;
-            if (s->texture >= 0 && size_t(s->texture) < looks.size()) {
-                const Look& l = looks[size_t(s->texture)];
-                if (l.known && l.mean[0] + l.mean[1] + l.mean[2] < 3.0f * kVoid) continue;  // the edges' «outside»
-            }
+            Look l;
+            if (s->texture >= 0 && size_t(s->texture) < looks.size()) l = looks[size_t(s->texture)];
+            if (voidOf(l, *s)) continue;  // the edges' «outside»
             float p[4][3], n1[3], n2[3];
             for (int k = 0; k < 4; ++k) corner(i, j, k, p[k]);
             cross(p[0], p[1], p[2], n1);
@@ -170,7 +181,7 @@ FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex) {
         if (!s || (std::fabs(p[0][1] - p[2][1]) < 0.01f && std::fabs(p[1][1] - p[3][1]) < 0.01f)) return;
         Look l;
         if (s->texture >= 0 && size_t(s->texture) < looks.size()) l = looks[size_t(s->texture)];
-        if (l.known && l.mean[0] + l.mean[1] + l.mean[2] < 3.0f * kVoid) return;  // the map's black border
+        if (voidOf(l, *s)) return;  // the map's black border
         float tint[3], albedo[3], n[3];
         tintOf(*s, tint);
         albedoOf(l, tint, albedo);

@@ -67,10 +67,15 @@ inline float ownFrom(const camera::Projection& p) { return p.farZ - kSqueeze; }
 struct Bend {
     float eye[3] = {0.0f, 0.0f, 0.0f};  // the file's places
     float from = 0.0f, k = 0.0f;        // k 0: none
+    float horizon = 0.0f;               // 3.0.24-beta.82: where the land's own horizon lies (bendDip)
 };
 constexpr float kBendLeast = 30.0f, kBendMost = 3000.0f;
 Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon);
 float bendDrop(const Bend& b, float x, float z);
+// 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the far landmarks' strip floated over a band of sky):
+// how far under the eye's level the land's own horizon lies - the sine of the eye's line to it (the sky's rise, -dir.y,
+// that far down); 0 with no bend. The strip of the far landmarks goes down by it, its feet on that horizon
+float bendDip(const Bend& b);
 void bendPlace(const Bend& b, float f[3]);
 // a box (the file's places) grown down by the most its land drops - the farthest of its corners' drop
 void bendBox(const Bend& b, float lo[3], float hi[3]);

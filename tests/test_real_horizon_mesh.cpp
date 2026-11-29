@@ -307,3 +307,22 @@ TEST(real_horizon_mesh_ground_void_walls) {
     };
     CHECK_EQ(groundOf(g, tex).i.size(), size_t(12));  // the two tops alone
 }
+
+// 3.0.24-beta.82 (the desktop check 29.11, morocc looking west: a long black slab on the horizon - cmd_fild05's edges
+// in its ordinary pictures blackened by their surfaces' colour #000000, the makers' «outside»): a top or a wall whose
+// surface's colour is that dark left out as the void's are
+TEST(real_horizon_mesh_ground_black_tint) {
+    gnd::Ground g = flat(2, 2, 0.0f);
+    for (float& h : g.cells[0].h) h = -40.0f;
+    gnd::Surface blackened;
+    blackened.texture = 0;  // grass.bmp, its picture as it is
+    blackened.lightmap = 0;
+    blackened.color = 0xFF000000u;
+    g.surfaces.push_back(blackened);
+    g.cells[3].top = 1;    // a blackened top
+    g.cells[0].front = 1;  // a blackened wall down from cell 0 to cell 2
+    g.cells[0].right = 0;  // a wall in the ordinary surface: kept
+    const FarMesh m = groundOf(g, green);
+    CHECK_EQ(m.i.size(), size_t(3 * 6 + 6));  // three tops and the ordinary wall
+    for (const FarVertex& v : m.v) CHECK(v.albedo[0] + v.albedo[1] + v.albedo[2] > 0.01f);
+}

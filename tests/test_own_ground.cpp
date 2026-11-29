@@ -618,3 +618,17 @@ TEST(own_ground_a_box_grown_by_the_bend) {
     own_ground::bendBox(b, nlo, nhi);
     CHECK(nhi[1] == 5.0f);
 }
+
+// 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the far landmarks' strip floated over a band of sky -
+// the bent land's horizon lies under the eye's level, the strip at it): how far under the eye's level the bent land's
+// own horizon lies (the rise of the eye's line to it, as the sky's -dir.y: its sine), 0 with no bend
+TEST(own_ground_the_bent_lands_horizon_under_the_eye) {
+    const float eye[3] = {0.0f, -100.0f, 0.0f};  // 100 over the ground at y 0
+    const own_ground::Bend flat = own_ground::bendFor(eye, 0.0f, 0.0f, 4000.0f);
+    CHECK(std::fabs(own_ground::bendDip(flat) - 0.05f / std::sqrt(1.0f + 0.05f * 0.05f)) < 1e-5f);  // 2h/H
+    const float high[3] = {0.0f, -300.0f, 0.0f};
+    const own_ground::Bend b = own_ground::bendFor(high, 0.0f, 1200.0f, 4000.0f);
+    const float x = (300.0f + own_ground::bendDrop(b, 4000.0f, 0.0f)) / 4000.0f;  // the line to the horizon's land
+    CHECK(std::fabs(own_ground::bendDip(b) - x / std::sqrt(1.0f + x * x)) < 1e-5f);
+    CHECK(own_ground::bendDip(own_ground::Bend{}) == 0.0f);
+}

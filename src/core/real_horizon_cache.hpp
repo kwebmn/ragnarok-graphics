@@ -10,9 +10,10 @@
 
 namespace uagfx::realhz {
 
-constexpr int kBakeVersion = 4;  // 3.0.24-beta.59: the pictures, the faces turned to the eye, the soft edges;
+constexpr int kBakeVersion = 5;  // 3.0.24-beta.59: the pictures, the faces turned to the eye, the soft edges;
                                  // 3.0.24-beta.60: the models raised, not the ground; the open sea; the even last row;
-                                 // 3.0.24-beta.70: the gaps by a sea's map the sea (Q3, R-WHF87X)
+                                 // 3.0.24-beta.70: the gaps by a sea's map the sea (Q3, R-WHF87X);
+                                 // 3.0.24-beta.82: blackened surfaces left out, the near ring's fields whole
 
 std::string cacheKey(int version, float k, uint64_t sheetHash, const std::vector<std::string>& neighbourStamps, int w,
                      int h);

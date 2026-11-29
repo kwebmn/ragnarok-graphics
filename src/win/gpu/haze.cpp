@@ -251,6 +251,9 @@ bool Renderer::Impl::skyPass(bool fill) {
         t0 = horizonSrv[1];
         c.uiPixels[2] = float(skyPartsNow() | view3d::kPanoramaPart);
         c.hole[0] = horizonFade;
+        // 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the strip floated over a band of sky): the
+        // strip down by how far under the eye's level the bent land's horizon lies, its feet on it
+        c.hole[1] = own_ground::bendDip(farBend);
     }
     return worldPass(pso, w, h, c, t0, true, t1);
 }

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <set>
 #include <unordered_map>
 
 #include "core/gnd.hpp"
@@ -273,6 +274,12 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
                         sea});
     };
     boxOf(-ours.halfX, -ours.halfZ, ours.halfX, ours.halfZ, ours.sea);
+    // 3.0.24-beta.82 (the desktop check 29.11, morocc looking south: moc_fild12's part past the cut's box hung over the
+    // bent 3D world as thin dark lines): with the near ring drawn in 3D its fields left out of the strip whole - still
+    // read, their places on the sheet for the gaps' sea
+    std::set<std::string> inRing;
+    if (ask.nearCut > 0.0f)
+        for (const Neighbour& n : neighbours(sheet, ask.map, 1)) inRing.insert(n.map);
     for (size_t g0 = 0; g0 < ns.size() && !stats.stopped; g0 += kGroup) {
         if (stop && stop()) {
             stats.stopped = true;
@@ -315,7 +322,10 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             }
         std::vector<FarMesh> built(count);
         runAll(run, count,
-               [&](size_t i) { built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k, ask.nearCut); });
+               [&](size_t i) {
+                   if (!inRing.count(ns[g0 + i].map))
+                       built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k, ask.nearCut);
+               });
         loaded.clear();
         stats.buildMs += std::max(0.0, msSince(b0) - (kept.readMs - readBefore));
         for (size_t i = 0; i < count; ++i) {

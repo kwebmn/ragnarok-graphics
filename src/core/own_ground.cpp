@@ -221,7 +221,15 @@ Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon
     // the horizon where the eye's line touches the land: d = sqrt(from^2 + h / k) (the rise's (y(d) - h) / d at its
     // most, y(d) = -k (d - from)^2)
     b.k = height / room;
+    b.horizon = horizon;
     return b;
+}
+
+float bendDip(const Bend& b) {
+    if (b.k <= 0.0f || !(b.horizon > b.from)) return 0.0f;
+    // the line to the horizon's land: (h + k (H - from)^2) / H with h = k (H^2 - from^2), so 2 k (H - from)
+    const float x = 2.0f * b.k * (b.horizon - b.from);
+    return x / std::sqrt(1.0f + x * x);
 }
 
 float bendDrop(const Bend& b, float x, float z) {
