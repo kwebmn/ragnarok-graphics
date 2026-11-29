@@ -198,3 +198,18 @@ TEST(real_horizon_bake_near_cut) {
     const uint8_t* east = at(s, 0.0f, -0.015f);
     CHECK(east[3] > 200 && east[1] > 2 * east[0]);  // the land under (green), not the red field
 }
+
+// 3.0.24-beta.82 (the desktop check 29.11, morocc looking south: thin dark lines and a floating slab of moc_fild12 over
+// the horizon - the part of a near ring's field past the cut's box, left in the strip unbent over the bent 3D world):
+// with the near ring drawn in 3D its fields (one step on the sheet) left out of the strip whole, however small the cut
+TEST(real_horizon_bake_near_ring_whole) {
+    const World w = world();
+    BakeAsk a = askOf();
+    a.nearCut = 100.0f;  // the east field lies wholly past the cut's box
+    Strip s;
+    BakeStats st;
+    bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st);
+    const uint8_t* east = at(s, 0.0f, -0.015f);
+    CHECK(east[3] > 200 && east[1] > 2 * east[0]);  // the land under (green), not the red field
+    CHECK_EQ(st.read, 0);  // both fields of the near ring left unread
+}

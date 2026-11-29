@@ -1552,9 +1552,12 @@ void hzLightFor(float night, float rise, out float3 sun, out float3 ambient) {
 }
 // The panorama over the sky along dir (the world's, y down), its land lit by the night and the map's sun, its feet
 // into the horizon's colour by the baked haze, faded in by `fade` once its bake is done; 3.0.22-beta.15 `sunMoves`
-// (view3d::kSunMovesPart): the sun under the horizon, the moon opposite it lights the land
-float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves) {
-    float rise = -dir.y;
+// (view3d::kSunMovesPart): the sun under the horizon, the moon opposite it lights the land; 3.0.24-beta.82 (the desktop
+// check 29.11, izlude from high up: the strip floated over a band of sky) `dip` - the bent land's horizon under the
+// eye's level (core own_ground::bendDip): the strip that far down, its feet on that horizon
+float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves,
+                   float dip) {
+    float rise = -dir.y + dip;
     float v = (hzRiseHigh - rise) / (hzRiseHigh - hzRiseLow);
     if (fade <= 0.0 || v < 0.0) return sky;
     // 3.0.24-beta.59 (the owner on beta.58: «какая-то дымка, туман всю картину портит»; R-3G7PXB): under the strip its
@@ -1589,7 +1592,7 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     return lerp(sky, shown, cover * fade);
 }
 
-float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, float parts, float fade) {
+float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, float parts, float fade, float dip) {
     float rise = -dir.y;  // the world's y points down
     uint has = uint(parts + 0.5);
     float3 zenith = lerp(float3(0.30, 0.52, 0.86), float3(0.015, 0.025, 0.07), night);
@@ -1674,7 +1677,7 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
     // 3.0.22-beta.11: the region's land drawn by the card (128, view3d::kPanoramaPart) - the ranges fading out as it
     // fades in
     [branch] if ((has & 128u) != 0u)
-        shown = skyPanorama(lerp(shown, whole, fade), dir, horizon, night, toSun, fade, (has & 256u) != 0u);
+        shown = skyPanorama(lerp(shown, whole, fade), dir, horizon, night, toSun, fade, (has & 256u) != 0u, dip);
     return shown;
 }
 
@@ -1812,7 +1815,7 @@ float4 water(WaterIn i) {
     if (fogEnable == 0 && fogColor.a > 1.5 && holeY > 0.5) {
         float3 calm = normalize(float3(-slope.x * 0.2, -1.0, -slope.y * 0.2));
         sky = skyAlong(reflect(-toEye, calm), fogColor.rgb, holeX, float3(holeG, holeUy, holeUz), t,
-                       max(holeY - 1.0, 0.0), 0.0) * 0.92;  // 3.0.20-beta.49: holeY 1 and the sky's parts
+                       max(holeY - 1.0, 0.0), 0.0, 0.0) * 0.92;  // 3.0.20-beta.49: holeY 1 and the sky's parts
     }
     float hit;
     float3 seen = waterReflection(i.view, reflect(normalize(i.view), nv), (life & 64) != 0, hit);
@@ -2915,7 +2918,7 @@ float3 riftSun() { return float3(asfloat(stage0.x), asfloat(stage0.y), asfloat(s
 float3 riftSky(float3 dir) {
     float night = saturate(twinX);
     float3 horizon = lerp(float3(0.76, 0.83, 0.90), float3(0.09, 0.11, 0.17), night);
-    return skyAlong(dir, horizon, night, riftSun(), sharpen, night > 0.3 ? 1.0 : 0.0, 0.0) +
+    return skyAlong(dir, horizon, night, riftSun(), sharpen, night > 0.3 ? 1.0 : 0.0, 0.0, 0.0) +
            fireworksAt(dir, sharpen) * smoothstep(0.30, 0.75, night);
 }
 // 3.0.24-beta.13: by day the sun's light falls through the rift - a shaft along it (a slanted cylinder of the rift's
@@ -3157,7 +3160,7 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
         float soft = float((uint(uiPixels.z + 0.5) & 4u) | 8u);  // the dawn's glow; no stars, moon, sun's disc
         // 3.0.22-beta.21 (the owner's R-CRTNNN, payon: «какие-то квадраты, не поля»): the air's colour - the sky's
         // along the way, a shade darker and bluer under the horizon (core horizon::airOf, the panorama's own haze)
-        tone = skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft, 0.0) *
+        tone = skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft, 0.0, 0.0) *
                lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.86, 0.94), smoothstep(0.0, -0.02, -way.y));
         // 3.0.22-beta.13 (R-XHUSQB «дымка, или что-то белое», R-D4PY2Y «чего домик в дали белый?»): the panorama's land
         // in it - what is far fades into the land behind it; 3.0.22-beta.21: from 0.6 of the reach on alone, where the
@@ -3166,11 +3169,12 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
         [branch] if ((uint(uiPixels.z + 0.5) & 128u) != 0u) {
             float landShare = smoothstep(reach * 0.6, reach, dist);
             [branch] if (landShare > 0.0)
-                tone = lerp(tone, skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft + 128.0, holeX),
-                            landShare);
+                tone = lerp(tone, skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft + 128.0, holeX,
+                                           holeY), landShare);
         }
-        [branch] if (whole > 0.0)  // 3.0.22-beta.11: holeX the panorama's fade
-            tone = lerp(tone, skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, uiPixels.z, holeX), whole);
+        [branch] if (whole > 0.0)  // 3.0.22-beta.11: holeX the panorama's fade; 3.0.24-beta.82: holeY its dip
+            tone = lerp(tone, skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, uiPixels.z, holeX, holeY),
+                        whole);
         tone = gameFogOver(tone, -way.y);  // 3.0.22-beta.19
     }
     return float4(tone, haze);
@@ -3187,9 +3191,10 @@ float4 sky3d_ps(PresentOut i) : SV_Target {
     float3 dir = normalize(ray.x * float3(r0, r1, r2) + ray.y * float3(r3, r4, r5) + ray.z * float3(r6, r7, r8));
     if (vault) return float4(underVault(dir, horizon), 1.0);
     // 3.0.20-beta.32: shared with the water's reflection; 3.0.20-beta.49: uiPixels.z the sky's parts;
-    // 3.0.22-beta.11: holeX the horizon panorama's fade; 3.0.22-beta.19: the game's fog over its horizon
-    return float4(gameFogOver(skyAlong(dir, horizon, night, sourceClamp.xyz, sharpen, uiPixels.z, holeX), -dir.y),
-                  1.0);
+    // 3.0.22-beta.11: holeX the horizon panorama's fade; 3.0.22-beta.19: the game's fog over its horizon;
+    // 3.0.24-beta.82: holeY the bent land's horizon under the eye's level (the panorama that far down)
+    return float4(
+        gameFogOver(skyAlong(dir, horizon, night, sourceClamp.xyz, sharpen, uiPixels.z, holeX, holeY), -dir.y), 1.0);
 }
 
 // 0.82, the skills' sparks (torches.cpp applyEmbers), added on: about each place a skill burns or shines (t1, two

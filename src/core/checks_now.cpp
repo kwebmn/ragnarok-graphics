@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.82 (the desktop check 29.11 over MCP: a black slab and dark lines in the far landmarks, the strip
+        // floating over a band of sky from high up)
+        {"far_landmarks_82", "3.0.24-beta.82", "view3d.far_landmarks",
+         {"3D view: the far landmarks without black slabs, lines in the sky or a gap under them",
+          "3D-режим: «Далекі орієнтири» без чорних плит, ліній у небі й щілини під ними",
+          "3D-режим: «Далекі орієнтири» без чёрных плит, линий в небе и щели под ними"},
+         {"On morocc raise the 3D camera high and look west: no long black slab on the horizon, the beach of the field "
+          "beyond instead. Look south: no thin dark lines or a floating piece of land over the horizon. On izlude from "
+          "high up the far land and towns stand on the world's edge, no pale band of sky under them.",
+          "На morocc підніміть 3D-камеру високо й гляньте на захід: на обрії немає довгої чорної плити, натомість "
+          "пляж дальнього поля. Гляньте на південь: над обрієм немає тонких темних ліній чи шматка землі, що висить. "
+          "На izlude згори дальні землі й міста стоять на краю світу, під ними немає блідої смуги неба.",
+          "На morocc поднимите 3D-камеру высоко и посмотрите на запад: на горизонте нет длинной чёрной плиты, вместо "
+          "неё пляж дальнего поля. Посмотрите на юг: над горизонтом нет тонких тёмных линий или висящего куска земли. "
+          "На izlude сверху дальние земли и города стоят на краю мира, под ними нет бледной полосы неба."}},
         // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы»): the neighbours lifted by one sea
         // between the maps, else by their dry land
         {"heights_81", "3.0.24-beta.81", "view3d.near_maps",
