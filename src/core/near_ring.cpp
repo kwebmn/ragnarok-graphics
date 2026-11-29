@@ -60,7 +60,7 @@ float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, 
     return medianOf(ours) - medianOf(theirs);
 }
 
-Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
+Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed) {
     Merged m;
     const int w = ours.width, h = ours.height;
     // each piece's first cell in our grid: its middle at ours plus its offset (the game's cells, two a ground cell)
@@ -83,6 +83,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
     empty.top = empty.front = empty.right = -1;
     out.cells.assign(size_t(out.width) * size_t(out.height), empty);
     m.theirs.assign(out.cells.size(), 0);
+    m.healed.assign(out.cells.size(), 0);
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
@@ -117,8 +118,10 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
     for (int j = 0; j < h; ++j)
         for (int i = 0; i < w; ++i) {
             const size_t at = size_t(j + m.oy) * size_t(out.width) + size_t(i + m.ox);
-            out.cells[at] = ours.cells[size_t(j) * size_t(w) + size_t(i)];
+            const size_t from = size_t(j) * size_t(w) + size_t(i);
+            out.cells[at] = ours.cells[from];
             taken[at] = 1;
+            if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
         }
     for (size_t p = 0; p < pieces.size(); ++p) {
         const gnd::Ground& g = *pieces[p].g;
@@ -160,17 +163,22 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces) {
 bool Merged::covers(int x, int y) const {
     for (const Rect& r : rects)
         if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return true;
-    return false;
+    // 3.0.24-beta.62: our healed filler - the ring draws it
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    return at < healed.size() && healed[at] != 0;
 }
 
 void stitch(Merged& m, int cells) {
     gnd::Ground& g = m.g;
     const int w0 = m.ox, h0 = m.oy;  // our place in the merged grid: cells [w0, w1) x [h0, h1)
+    // ours: this map's cells - our healed filler too (3.0.24-beta.62: the ring draws it, the seam eased to it)
+    const auto ours = [&m](size_t at) { return !m.theirs[at] || (at < m.healed.size() && m.healed[at]); };
     int w1 = w0, h1 = h0;
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const size_t at = size_t(j) * size_t(g.width) + size_t(i);
-            if (!m.theirs[at] && g.cells[at].top >= 0) w1 = std::max(w1, i + 1), h1 = std::max(h1, j + 1);
+            if (ours(at) && g.cells[at].top >= 0) w1 = std::max(w1, i + 1), h1 = std::max(h1, j + 1);
         }
     if (w1 <= w0 || h1 <= h0 || cells <= 0) return;
     // our height at a grid point of our border: the mean of our cells' corners there
@@ -182,7 +190,7 @@ void stitch(Merged& m, int cells) {
                 const int ci = gx + dx, cj = gy + dy;
                 if (ci < w0 || cj < h0 || ci >= w1 || cj >= h1) continue;
                 const size_t at = size_t(cj) * size_t(g.width) + size_t(ci);
-                if (m.theirs[at] || g.cells[at].top < 0) continue;
+                if (!ours(at) || g.cells[at].top < 0) continue;
                 sum += g.cells[at].h[(dx == -1 ? 1 : 0) | (dy == -1 ? 2 : 0)];
                 ++n;
             }
@@ -191,7 +199,7 @@ void stitch(Merged& m, int cells) {
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const size_t at = size_t(j) * size_t(g.width) + size_t(i);
-            if (!m.theirs[at]) continue;
+            if (ours(at)) continue;
             gnd::Cell& c = g.cells[at];
             for (int k = 0; k < 4; ++k) {
                 const int gx = i + (k & 1), gy = j + (k >> 1);
@@ -278,6 +286,82 @@ void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<
         c.lo[0] += dx, c.hi[0] += dx, c.lo[1] += lift, c.hi[1] += lift, c.lo[2] += dz, c.hi[2] += dz;
         to.chunks.push_back(c);
     }
+}
+
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (healed) healed->assign(n, 0);
+    if (!n || g.cells.size() < n) return 0;
+    // a cell's state: -1 no top, 0 the real ground, 1 a filler's waiting, 2 healed
+    std::vector<int8_t> state(n, -1);
+    size_t waiting = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            const bool filler = outskirts::fillerCell(g, o, x, y);
+            state[i] = filler ? 1 : g.cells[i].top >= 0 ? 0 : -1;
+            waiting += filler ? 1 : 0;
+        }
+    if (!waiting) return 0;
+    std::vector<float> base(n * 4, 0.0f);  // a healed cell's corners before its lift: what the next wave takes
+    const auto cornerOf = [&](size_t i, int k) { return state[i] == 2 ? base[i * 4 + size_t(k)] : g.cells[i].h[k]; };
+    static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    size_t made = 0;
+    struct Heal {
+        size_t cell, from;
+        float lid[4];
+    };
+    std::vector<Heal> wave;
+    for (int step = 0; step < kHealReach; ++step) {
+        wave.clear();
+        for (size_t i = 0; i < n; ++i) {
+            if (state[i] != 1) continue;
+            const int x = int(i % size_t(w)), y = int(i / size_t(w));
+            size_t from = n;
+            for (const auto& d : kWays) {
+                const int sx = x + d[0], sy = y + d[1];
+                if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+                const size_t s = size_t(sy) * size_t(w) + size_t(sx);
+                if (state[s] == 0 || state[s] == 2) {
+                    from = s;
+                    break;
+                }
+            }
+            if (from == n) continue;
+            Heal e{i, from, {0, 0, 0, 0}};
+            float mean = 0.0f;
+            for (int k = 0; k < 4; ++k) mean += cornerOf(from, k) * 0.25f;
+            for (int k = 0; k < 4; ++k) {
+                const int gx = x + (k & 1), gy = y + (k >> 1);
+                float sum = 0.0f;
+                int count = 0;
+                for (int cy = gy - 1; cy <= gy; ++cy)
+                    for (int cx = gx - 1; cx <= gx; ++cx) {
+                        if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+                        const size_t a = size_t(cy) * size_t(w) + size_t(cx);
+                        if (state[a] != 0 && state[a] != 2) continue;
+                        sum += cornerOf(a, (gx - cx) | ((gy - cy) << 1));
+                        ++count;
+                    }
+                e.lid[k] = std::min(count ? sum / float(count) : mean, g.cells[i].h[k]);  // the higher (up is -y)
+            }
+            wave.push_back(e);
+        }
+        if (wave.empty()) break;
+        for (const Heal& e : wave) {  // the wave's own corners taken from before it alone
+            gnd::Cell& c = g.cells[e.cell];
+            c.top = g.cells[e.from].top;
+            for (int k = 0; k < 4; ++k) {
+                base[e.cell * 4 + size_t(k)] = e.lid[k];
+                c.h[k] = e.lid[k] - kHealLift;
+            }
+            state[e.cell] = 2;
+            if (healed) (*healed)[e.cell] = 1;
+            ++made;
+        }
+    }
+    return made;
 }
 
 gnd::Ground seaFloor(const gnd::Ground& g, float level) {

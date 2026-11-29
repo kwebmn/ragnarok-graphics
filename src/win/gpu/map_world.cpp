@@ -522,6 +522,7 @@ void MapWorld::loop() {
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
+                    size_t healedOurs = 0, healedTheirs = 0;  // 3.0.24-beta.62: the makers' filler healed
                     const ULONGLONG nearFrom = GetTickCount64();
                     if (nearRing && !own->wallsOnly && outdoors(name)) {
                         std::vector<uint8_t> sb;
@@ -539,6 +540,11 @@ void MapWorld::loop() {
                                     continue;  // its files not here: the outskirts on that side
                                 nm.world = readGame("data\\" + n.map + ".rsw", nb) &&
                                            rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
+                                // 3.0.24-beta.62: its black filler round it its real ground's (no black at the seam)
+                                outskirts::Options theirFiller;
+                                theirFiller.water = nm.world && nm.w.waterKnown;
+                                theirFiller.waterLevel = nm.w.waterLevel;
+                                healedTheirs += nearring::healFiller(nm.g, theirFiller);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel);
                                 nearMaps.push_back(std::move(nm));
@@ -546,7 +552,15 @@ void MapWorld::loop() {
                         if (!nearMaps.empty()) {
                             std::vector<nearring::Piece> pieces;
                             for (const NearMap& nm : nearMaps) pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
-                            merged = std::make_unique<nearring::Merged>(nearring::merge(full, pieces));
+                            // 3.0.24-beta.62: our filler healed and handed to the ring - a lid over the game's black
+                            // (the near ring alone keeps the game's ground), the seam eased to it
+                            gnd::Ground ours = full;
+                            std::vector<uint8_t> oursHealed;
+                            outskirts::Options ourFiller;
+                            ourFiller.water = w.waterKnown;
+                            ourFiller.waterLevel = w.waterLevel;
+                            healedOurs = nearring::healFiller(ours, ourFiller, &oursHealed);
+                            merged = std::make_unique<nearring::Merged>(nearring::merge(ours, pieces, &oursHealed));
                             nearring::stitch(*merged, nearring::kStitch);
                         }
                     }
@@ -737,10 +751,13 @@ void MapWorld::loop() {
                             std::string names;
                             for (const NearMap& nm : nearMaps) names += (names.empty() ? "" : ", ") + nm.map;
                             LOG_INFO("near ring: %s - %zu neighbours (%s), ~%zu cells of theirs, %zu models, reach "
-                                     "%.0f, lightmaps %dx%d, %zu textures, %llu ms",
+                                     "%.0f, lightmaps %dx%d, %zu textures, the makers' filler healed: %zu of ours, "
+                                     "%zu of theirs; %s; %llu ms",
                                      name.c_str(), nearMaps.size(), names.c_str(), nearCells, nearModels,
                                      double(own->nearReach), own->atlas.width, own->atlas.height,
-                                     own->textures.size(),
+                                     own->textures.size(), healedOurs, healedTheirs,
+                                     own->nearOnly ? "alone («Своя земля» off: the game's ground kept)"
+                                                   : "with «Своя земля»",
                                      static_cast<unsigned long long>(GetTickCount64() - nearFrom));
                         }
                         // 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): in a house or a hall

@@ -7,6 +7,7 @@
 
 #include "core/gnd.hpp"
 #include "core/near_ring.hpp"
+#include "core/outskirts.hpp"
 #include "core/terrain.hpp"
 #include "test.hpp"
 
@@ -34,6 +35,20 @@ gnd::Ground flat(int w, int h, float y, const std::string& tex, uint8_t light) {
         g.cells.push_back(c);
     }
     return g;
+}
+
+// g with the makers' black filler (black.bmp, its own surface 1) on the cells x0..x1 of every row, at height y
+void fillerOn(gnd::Ground& g, int x0, int x1, float y) {
+    g.textures.push_back("black.bmp");
+    gnd::Surface black = g.surfaces[0];
+    black.texture = int16_t(g.textures.size() - 1);
+    g.surfaces.push_back(black);
+    for (int j = 0; j < g.height; ++j)
+        for (int i = x0; i <= x1; ++i) {
+            gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
+            c.top = int32_t(g.surfaces.size() - 1);
+            for (float& v : c.h) v = y;
+        }
 }
 
 const gnd::Cell& at(const nearring::Merged& m, int i, int j) {
@@ -188,4 +203,69 @@ TEST(near_ring_sea_floor) {
     CHECK(std::fabs(s.cells[0].h[0]) < 1e-4f);          // a cell with ground as it was
     const terrain::Mesh water = terrain::water(s, 30.0f, 0.0f);
     CHECK(water.vertices.size() >= 8);  // the two cells at least
+}
+
+// 3.0.24-beta.62: the makers' filler round a ground (black.bmp, backside.bmp - mostly under the ground, up to 120
+// units; level with it in geffen and morocc; now and then over it) given the nearest real cell's surface, a lid over
+// the game's black - at the ground's height, or the filler's own where that is higher, a little over it
+TEST(near_ring_heal_filler_takes_the_real_cell) {
+    gnd::Ground g = flat(6, 2, -50.0f, "grass.bmp", 200);
+    fillerOn(g, 4, 5, 0.0f);  // 50 under the ground (up is -y)
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed), size_t(4));
+    CHECK(healed.size() == 12 && healed[4] && healed[5] && healed[11] && !healed[3] && !healed[0]);
+    for (int i = 4; i < 6; ++i) {
+        const gnd::Cell& c = g.cells[size_t(i)];
+        CHECK_EQ(c.top, 0);  // the real cell's surface
+        for (float v : c.h) CHECK(std::fabs(v - (-50.0f - nearring::kHealLift)) < 1e-4f);
+    }
+    CHECK(std::fabs(g.cells[3].h[1] + 50.0f) < 1e-4f);  // the real ones as they were
+}
+
+TEST(near_ring_heal_filler_over_a_higher_one) {
+    gnd::Ground g = flat(4, 1, -50.0f, "grass.bmp", 200);
+    fillerOn(g, 3, 3, -90.0f);  // 40 over the ground
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}), size_t(1));
+    const gnd::Cell& c = g.cells[3];
+    CHECK_EQ(c.top, 0);
+    for (float v : c.h) CHECK(std::fabs(v - (-90.0f - nearring::kHealLift)) < 1e-4f);  // over the game's black
+}
+
+TEST(near_ring_heal_filler_leaves_the_sea_bed) {
+    gnd::Ground g = flat(4, 1, -50.0f, "grass.bmp", 200);
+    fillerOn(g, 2, 3, 0.0f);
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = -10.0f;  // the filler under the water: the map's sea bed (alberta's)
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, o, &healed), size_t(0));
+    CHECK(g.cells[2].top == 1 && !healed[2]);
+}
+
+TEST(near_ring_merge_hands_our_healed_cells_over) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
+    std::vector<uint8_t> healed(400, 0);
+    for (int j = 0; j < 20; ++j) healed[size_t(j) * 20 + 19] = 1;  // our east column
+    const nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}}, &healed);
+    CHECK(m.theirs[size_t(5) * 40 + 19] && m.healed[size_t(5) * 40 + 19]);
+    CHECK(!m.theirs[size_t(5) * 40 + 18] && !m.healed[size_t(5) * 40 + 25] && m.theirs[size_t(5) * 40 + 25]);
+    CHECK(m.covers(19, 5) && !m.covers(18, 5) && m.covers(25, 5));
+    const gnd::Ground ring = nearring::ringOnly(m);
+    CHECK(ring.cells[size_t(5) * 40 + 19].top >= 0 && ring.cells[size_t(5) * 40 + 18].top < 0);
+}
+
+TEST(near_ring_stitch_from_our_healed_edge) {
+    gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    std::vector<uint8_t> healed(400, 0);
+    for (int j = 0; j < 20; ++j) {
+        healed[size_t(j) * 20 + 19] = 1;
+        for (float& v : ours.cells[size_t(j) * 20 + 19].h) v = -10.0f;  // the lid over our filler
+    }
+    const gnd::Ground east = flat(20, 20, -40.0f, "grass.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}}, &healed);
+    nearring::stitch(m, 8);
+    CHECK(std::fabs(at(m, 19, 5).h[1] + 10.0f) < 1e-4f);  // the lid as it was: ours
+    CHECK(std::fabs(at(m, 20, 5).h[0] + 10.0f) < 1e-4f);  // the neighbour's seam corner at the lid's
+    CHECK(std::fabs(at(m, 28, 5).h[0] + 40.0f) < 1e-4f);  // 8 cells off: its own
 }

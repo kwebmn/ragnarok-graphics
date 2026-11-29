@@ -10,12 +10,17 @@
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/outskirts.hpp"
 #include "core/terrain.hpp"
 
 namespace uagfx::nearring {
 
 constexpr int kStitch = 8;  // cells past this map's edge its heights ease over
 constexpr int kNearTexels = 256;  // the neighbours' textures at most this a side (their larger levels let go)
+// 3.0.24-beta.62: the makers' filler healed out to this many cells from the real ground, its lid this much over the
+// game's own black (up is -y) - the near ring alone draws over the game's ground there
+constexpr int kHealReach = 8;
+constexpr float kHealLift = 0.3f;
 
 struct Piece {
     const gnd::Ground* g = nullptr;
@@ -27,6 +32,8 @@ struct Merged {
     gnd::Ground g;
     int ox = 0, oy = 0;          // this map's first cell in it
     std::vector<uint8_t> theirs;  // a cell's: 1 a neighbour's (not «near»: windef.h makes it nothing)
+    // 3.0.24-beta.62: a cell of ours the ring draws all the same - our filler, healed (healFiller); in `theirs` too
+    std::vector<uint8_t> healed;
     struct Rect {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // a piece's cells [x0, x1) x [y0, y1) in it
     };
@@ -34,7 +41,9 @@ struct Merged {
     bool covers(int x, int y) const;  // a cell of it (outside it too) within a piece's rectangle
 };
 
-Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces);
+// 3.0.24-beta.62: `oursHealed` (ours' cells, 1 a healed filler's) - those of ours the ring draws (theirs and healed)
+Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,
+             const std::vector<uint8_t>* oursHealed = nullptr);
 // A piece's middle from ours in world units, as merge places its cells (rounded to the ground's cells) - its models'
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 // Its lift to this map's level (the far horizon's rule): two maps with water, the neighbour's ground a third under its
@@ -54,6 +63,13 @@ void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun&
 // A copy of `g` whose cells with no ground lie 20 units under its water at `level` (the first surface's): an open sea
 // laid by terrain::water over them too
 gnd::Ground seaFloor(const gnd::Ground& g, float level);
+// 3.0.24-beta.62 (the near ring's seams): the makers' filler round a ground (outskirts::fillerCell - a dry top of
+// BLACK.BMP or BACKSIDE.BMP; of 50 maps looked at, 300-1000 cells round each field, most 30-120 units under the
+// ground, level with it in geffen and morocc, now and then over it) given the nearest real cell's surface out to
+// kHealReach cells, a wave a cell at a time: each corner the real (or healed) corners' height there, else its
+// source's mean - at the filler's own where that is higher - and kHealLift over that: a lid over the game's own black.
+// `healed` (when given): g's cells, 1 a healed one. The cells healed
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr);
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,
