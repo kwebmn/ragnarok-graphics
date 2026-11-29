@@ -47,6 +47,9 @@ struct Layout {
     std::vector<panel::Box> buttons;  // actions(tab)'s
 };
 Layout layout(int targetW, int targetH, float scale, Tab tab, size_t count);
+// 3.0.24-beta.65 (the full check 29.11: off the right of a 2244x1264 picture by 33 px): the place kept inside by the
+// live window's own size (its markup's box, wider than the old sheet); 0 - not known yet, the place left
+void keepInside(Layout& L, int shownW, int shownH, int targetW, int targetH);
 int mostScroll(const Layout& L, size_t count);
 enum class Part : uint8_t { None, Tab, Row, Button, Close };
 struct Hit {

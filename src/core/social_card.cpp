@@ -75,6 +75,11 @@ Layout layout(int targetW, int targetH, float scale, Tab tab, size_t count) {
     return L;
 }
 
+void keepInside(Layout& L, int shownW, int shownH, int targetW, int targetH) {
+    if (shownW > 0) L.x = std::clamp(L.x, 0, std::max(0, targetW - shownW));
+    if (shownH > 0) L.y = std::clamp(L.y, 0, std::max(0, targetH - shownH));
+}
+
 int mostScroll(const Layout& L, size_t count) { return std::max(0, int(count) - int(L.rows.size())); }
 
 Hit hitTest(const Layout& L, int scroll, size_t count, float x, float y) {
