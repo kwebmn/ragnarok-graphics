@@ -89,6 +89,7 @@ struct MapWorld::Shared {
     bool wallsWanted = false;               // 3.0.23-beta.6: the own ground for its walls alone
     bool outskirtsRelief = true;            // 3.0.22-beta.16: off under the horizon panorama
     bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
+    bool easeSeams = true;                  // 3.0.24-beta.79: their borders by the seams eased
     std::unique_ptr<OwnGround> doneOwn;
     std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
     bool doneOk = false;
@@ -187,6 +188,14 @@ void MapWorld::setNearRing(bool wanted) {
     // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off - the near ring's own ground read for it alone, or let go
     if (!wanted && own_ && own_->nearOnly) own_.reset();
     if (wanted && !own_ && !ownWanted_) ask(shown_);
+}
+
+void MapWorld::setEaseSeams(bool wanted) {
+    if (wanted == easeSeams_) return;
+    easeSeams_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->easeSeams = wanted;
+    LeaveCriticalSection(&shared_->lock);
 }
 
 void MapWorld::setOwnGround(bool wanted) {
@@ -521,6 +530,7 @@ void MapWorld::loop() {
             const bool wallsWanted = shared_->wallsWanted;  // 3.0.23-beta.6
             const bool outskirtsRelief = shared_->outskirtsRelief;  // 3.0.22-beta.16
             const bool nearRing = shared_->nearRing;  // 3.0.24-beta.61
+            const bool easeSeams = shared_->easeSeams;  // 3.0.24-beta.79
             LeaveCriticalSection(&shared_->lock);
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
@@ -724,8 +734,8 @@ void MapWorld::loop() {
                             // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... некрасиво»,
                             // idea 1): the neighbours' borders by the seams - the makers' ledges, trenches and ridges
                             // no one walks on - eased to the ground across (ours as it is, two neighbours to their
-                            // middle); their models there moved with their ground
-                            {
+                            // middle); their models there moved with their ground ([view3d] ease_seams)
+                            if (easeSeams) {
                                 std::vector<nearring::Border> borders(nearMaps.size());
                                 for (size_t k = 0; k < nearMaps.size(); ++k) {
                                     NearMap& nm = nearMaps[k];

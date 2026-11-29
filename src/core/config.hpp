@@ -261,6 +261,10 @@ struct EffectSettings {
     // none where the land bends; elsewhere - Direct3D 11, the game's world alone - it hides where the world ends)
     bool worldBend = true;
     bool view3dHaze = false;
+    // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», idea 1):
+    // [view3d] ease_seams - the near ring's neighbours' borders by the seams (the makers' ledges, trenches and ridges
+    // no one walks on) eased to the ground across (nearring::softenBorders); from the next map read
+    bool easeSeams = true;
     // 3.0.16-beta.25 (the owner: «давай» - the body's stamp, from nostalRE): body_stamp - after the game's characters'
     // sprites (drawn writing no depth) each one's shape put into the depth a little behind its feet: an effect drawn
     // after them falls behind the body where it lies behind it (a ring's far half), in front where it lies in front

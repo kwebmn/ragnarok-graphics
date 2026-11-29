@@ -9298,6 +9298,17 @@ constexpr Entry kTexts[] = {
      "В 3D-режиме дальняя земля тонет в цвете неба примерно с половины пути до края мира, даже там, где земля "
      "изгибается за горизонт. Выключено - дальняя земля в своих цветах. Воздух песчаной бури, темнота подземелья и, "
      "где земля не изгибается, дымка, прячущая край мира, остаются."},
+    {Text::View3dEaseSeams, "Smooth seams between maps", "Плавні шви між картами", "Плавные швы между картами"},
+    {Text::View3dEaseSeamsHint,
+     "In the 3D view with «Neighbouring maps up close» the neighbouring maps' edges no one walks on - the makers' ledges, "
+     "trenches and ridges by the seams - become slopes to the ground across, their trees with them (Direct3D 12; "
+     "from the next map). Off: the edges as the maps have them.",
+     "У 3D-режимі з «Сусідні карти поруч» краї сусідніх карт, якими ніхто не ходить, - уступи, рови й гребені біля "
+     "швів - стають схилами до землі по той бік, разом із деревами на них (Direct3D 12; з наступної карти). Вимкнено - "
+     "краї такі, як у картах.",
+     "В 3D-режиме с «Соседние карты рядом» края соседних карт, по которым никто не ходит, - уступы, рвы и гребни у "
+     "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них (Direct3D 12; со следующей карты). "
+     "Выключено - края такие, как в картах."},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "

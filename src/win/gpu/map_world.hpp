@@ -110,6 +110,9 @@ public:
     // the world sheet read with the map - their real ground as the third mesh (the outskirts left in the sheet's
     // gaps), their models with the far models, their water; from the next map read
     void setNearRing(bool wanted);
+    // 3.0.24-beta.79 (the owner: «стыки между картами ... некрасиво»; [view3d] ease_seams): the neighbours' borders
+    // by the seams eased (nearring::softenBorders); from the next map read
+    void setEaseSeams(bool wanted);
     const OwnGround* ownGround() const { return own_ && own_->map == shown_ ? own_.get() : nullptr; }
     // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
     const AirshipModel* airship() const { return airship_.get(); }
@@ -151,6 +154,7 @@ private:
     terrain::Mesh flatWalls_;         // 3.0.23-beta.8
     bool outskirtsRelief_ = true;     // 3.0.22-beta.16
     bool nearRing_ = false;           // 3.0.24-beta.61
+    bool easeSeams_ = true;           // 3.0.24-beta.79
     uint32_t asked_ = 0, taken_ = 0;  // 3.0.6-beta.3: the reads' numbers - the last asked for, the last taken
     std::unique_ptr<OwnGround> own_;
     uint32_t ownSerial_ = 0;
