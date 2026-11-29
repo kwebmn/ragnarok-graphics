@@ -47,6 +47,7 @@ struct Merged {
     // own: the outskirts leave them)
     int ourWidth = 0, ourHeight = 0;
     std::vector<uint8_t> filled;
+    std::vector<float> gapWater;  // 3.0.24-beta.87: a filled cell's corners' water surface (4 a cell), NaN none
     bool has(int x, int y) const;  // a cell of it with ground (a top)
 };
 
@@ -71,6 +72,7 @@ void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 // kSideBand outer rows on that side under the water; (dx, dz) where it lies from ours, the game's cells: +x east,
 // +z north; none known: not this way); else by the medians of their dry land (over their water; all of it with none)
 constexpr int kSideBand = 4;
+constexpr int kSideSkip = 8;  // 3.0.24-beta.87: the side's border (open, filler, blackened) passed over at most
 constexpr float kWetSide = 0.25f;
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
              float theirLevel, float dx = 0.0f, float dz = 0.0f);
@@ -136,8 +138,15 @@ constexpr int kBorderFull = 16, kBorderMost = 24;  // eased whole up to kBorderF
 // down towards the sea's bed, a saw of water where the slope crossed its level): a map with water - its dry land eased
 // no lower than this over its water (its water stays on the cells it was on)
 constexpr float kDryOverWater = 0.5f;
+// 3.0.24-beta.87 (R-B5URTU's left: payon's river at -15 running into pay_fild01's water at 2.2 - a dry strip and a
+// step between two waters at the seam): waterAcrossAt - the water's level across (of the cell just past g's edge, in
+// g's own heights; NaN none or dry there); with g's own water `surface` (its corners, (width + 1) x (height + 1)) out:
+// within kBorderMost of such a seam - over all its corners there, wet or eased - its water's surface from the level
+// across to its own, smooth; NaN elsewhere (waterOf lays it so)
 size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
-                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved = nullptr);
+                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved = nullptr,
+                    const std::function<float(int x, int y)>& waterAcrossAt = nullptr,
+                    std::vector<float>* surface = nullptr);
 // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6 «надо
 // делать»): the next maps past the near ring on our grid (the outskirts' far ground) - each piece placed and lifted as
 // a neighbour, its topped cells' corners' heights; a corner how much it is theirs: 1 inside, less within kFarEase of a
@@ -164,8 +173,10 @@ struct Border {
     bool water = false;
     float waterLevel = 0.0f;
     std::vector<float> moved;   // out: each cell's change of height
+    std::vector<float> surface; // 3.0.24-beta.87 out: its water's surface by a seam with water across (softenBorder)
 };
-size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps);
+// 3.0.24-beta.87: ourWater/ourLevel - our map's water: across a seam with ours where our cell there is under it
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, bool ourWater = false, float ourLevel = 0.0f);
 constexpr float kSeaBed = 20.0f;   // a sea floor's cells under its water (seaFloor's)
 constexpr int kBackdropEdge = 12;  // cells from the edge a backdrop's land lies within
 constexpr int kBackdropPast = 6;   // cells past the edge the world is looked at
@@ -177,7 +188,14 @@ constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's la
 // side's surface; in `theirs` and `filled`. Not ours (the game's and the outskirts'), not deeper than kGapMargin within
 // a piece's rectangle (a map's own holes), not in a piece `keepOpen` names (hung in the sky: yuno, gonryun)
 constexpr int kGapFill = 8, kGapMargin = 4;
-size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {});
+// 3.0.24-beta.87 (R-B5URTU's left: a dry strip between payon's river and pay_fild07's over its open rows filled):
+// waterAt - the water's surface over a cell of the merged grid (ours or a neighbour's, lifted; NaN none or dry): a gap
+// whose two sides both have it gets it too (Merged::gapWater), eased between them as the heights are
+size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {},
+                const std::function<float(int x, int y)>& waterAt = nullptr);
+// the water over the gaps filled (Merged::gapWater) - a quad a cell at its corners' surface where some corner of the
+// gap's ground lies under it; in our places (ours: this map's own ground, the merged grid's zoom)
+terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours);
 // a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
 // rest 6.8 % at most - Prontera's open margin all round)
 bool hungGround(const gnd::Ground& g);
@@ -198,7 +216,10 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
 // picture: Izlude's sea is 11622 cells), its picture every four cells as the game's (texture coordinates past 1:
 // drawn wrapped)
 constexpr int kWaterChunk = 32;
-terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight);
+// 3.0.24-beta.87: `surface` (its corners' water surface, softenBorder's; NaN none) - a cell with all four known laid
+// a quad of its own at them where some corner of its ground lies under them; its flat water left out there
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
+                      const std::vector<float>* surface = nullptr);
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,

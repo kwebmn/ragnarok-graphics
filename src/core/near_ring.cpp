@@ -62,15 +62,23 @@ bool sideWet(const gnd::Ground& g, float level, int side) {
     const int w = g.width, h = g.height;
     if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return false;
     size_t wet = 0, all = 0;
-    for (int b = 0; b < kSideBand; ++b) {
-        const int along = side < 2 ? h : w;
-        for (int k = 0; k < along; ++k) {
+    // 3.0.24-beta.87 (R-B5URTU's left: pay_fild07's river past three open rows and its black-and-filler border): each
+    // line in from the side its first kSideBand cells of real ground - the open ones, the makers' filler and its
+    // blackened edge passed over (kSideSkip at the most)
+    const int along = side < 2 ? h : w;
+    for (int k = 0; k < along; ++k) {
+        int taken = 0;
+        for (int b = 0; b < kSideBand + kSideSkip && taken < kSideBand; ++b) {
             const int x = side == 0 ? b : side == 1 ? w - 1 - b : k;
             const int y = side == 2 ? b : side == 3 ? h - 1 - b : k;
-            if (x < 0 || y < 0 || x >= w || y >= h) continue;
+            if (x < 0 || y < 0 || x >= w || y >= h) break;
             const gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
-            if (c.top < 0) continue;
-            ++all;
+            if (c.top < 0 || outskirts::blackEdgeCell(g, x, y)) continue;
+            if (size_t(c.top) < g.surfaces.size()) {
+                const int t = g.surfaces[size_t(c.top)].texture;
+                if (t >= 0 && size_t(t) < g.textures.size() && outskirts::fillerTexture(g.textures[size_t(t)])) continue;
+            }
+            ++all, ++taken;
             wet += c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level ? 1 : 0;
         }
     }
@@ -230,7 +238,8 @@ bool hungGround(const gnd::Ground& g) {
     return open * 5 >= all;  // a fifth at least (yuno 29.8 %, gonryun 65.1 %; Prontera's margin 6.8 %)
 }
 
-size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen) {
+size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
+                const std::function<float(int x, int y)>& waterAt) {
     gnd::Ground& g = m.g;
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
@@ -250,7 +259,9 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen) {
     struct Fill {
         size_t cell;
         gnd::Cell c;
+        float water[4];  // 3.0.24-beta.87: its corners' water surface, NaN none
     };
+    const float none = std::nanf("");
     std::vector<Fill> fills;  // worked out from the ground as it was, then put in
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -265,33 +276,104 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen) {
             if (across > most && along > most) continue;
             gnd::Cell c;
             c.front = c.right = -1;
+            float water[4] = {none, none, none, none};
             if (along <= across) {  // between the rows: corner rows down + 1 .. up eased
                 const gnd::Cell &a = g.cells[at(x, down)], &b = g.cells[at(x, up)];
+                const auto share = [&](int row) { return float(row - (down + 1)) / float(up - (down + 1)); };
                 const auto ease = [&](int row, int side) {
-                    const float t = float(row - (down + 1)) / float(up - (down + 1));
-                    return a.h[2 + side] + (b.h[side] - a.h[2 + side]) * t;
+                    return a.h[2 + side] + (b.h[side] - a.h[2 + side]) * share(row);
                 };
                 c.h[0] = ease(y, 0), c.h[1] = ease(y, 1), c.h[2] = ease(y + 1, 0), c.h[3] = ease(y + 1, 1);
                 c.top = y - down <= up - y ? a.top : b.top;
+                const float wa = waterAt ? waterAt(x, down) : none, wb = waterAt ? waterAt(x, up) : none;
+                if (std::isfinite(wa) && std::isfinite(wb))
+                    for (int k = 0; k < 4; ++k) water[k] = wa + (wb - wa) * share(y + (k >> 1));
             } else {  // between the columns
                 const gnd::Cell &a = g.cells[at(left, y)], &b = g.cells[at(right, y)];
+                const auto share = [&](int col) { return float(col - (left + 1)) / float(right - (left + 1)); };
                 const auto ease = [&](int col, int side) {
-                    const float t = float(col - (left + 1)) / float(right - (left + 1));
-                    return a.h[1 + 2 * side] + (b.h[2 * side] - a.h[1 + 2 * side]) * t;
+                    return a.h[1 + 2 * side] + (b.h[2 * side] - a.h[1 + 2 * side]) * share(col);
                 };
                 c.h[0] = ease(x, 0), c.h[1] = ease(x + 1, 0), c.h[2] = ease(x, 1), c.h[3] = ease(x + 1, 1);
                 c.top = x - left <= right - x ? a.top : b.top;
+                const float wa = waterAt ? waterAt(left, y) : none, wb = waterAt ? waterAt(right, y) : none;
+                if (std::isfinite(wa) && std::isfinite(wb))
+                    for (int k = 0; k < 4; ++k) water[k] = wa + (wb - wa) * share(x + (k & 1));
             }
-            fills.push_back({at(x, y), c});
+            fills.push_back({at(x, y), c, {water[0], water[1], water[2], water[3]}});
         }
     if (m.theirs.size() < n) m.theirs.resize(n, 0);
     if (m.filled.size() < n) m.filled.resize(n, 0);
+    if (waterAt && m.gapWater.size() < n * 4) m.gapWater.resize(n * 4, none);
     for (const Fill& f : fills) {
         g.cells[f.cell] = f.c;
         m.theirs[f.cell] = 1;
         m.filled[f.cell] = 1;
+        if (waterAt)
+            for (int k = 0; k < 4; ++k) m.gapWater[f.cell * 4 + size_t(k)] = f.water[k];
     }
     return fills.size();
+}
+
+terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours) {
+    terrain::Mesh out;
+    const gnd::Ground& g = m.g;
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || m.gapWater.size() < n * 4 || m.filled.size() < n || g.cells.size() < n) return out;
+    const float zoom = ours.zoom > 0.0f ? ours.zoom : g.zoom;
+    for (int cy0 = 0; cy0 < h; cy0 += kWaterChunk)
+        for (int cx0 = 0; cx0 < w; cx0 += kWaterChunk) {
+            terrain::Chunk ch;
+            ch.cellX = cx0, ch.cellY = cy0;
+            ch.firstVertex = uint32_t(out.vertices.size());
+            ch.firstBatch = uint32_t(out.batches.size());
+            terrain::Batch b;
+            b.texture = 0;
+            b.firstVertex = ch.firstVertex;
+            b.firstIndex = uint32_t(out.indices.size());
+            for (int y = cy0; y < std::min(cy0 + kWaterChunk, h); ++y)
+                for (int x = cx0; x < std::min(cx0 + kWaterChunk, w); ++x) {
+                    const size_t i = size_t(y) * size_t(w) + size_t(x);
+                    if (!m.filled[i]) continue;
+                    const float* s = &m.gapWater[i * 4];
+                    bool known = true, under = false;
+                    for (int k = 0; k < 4; ++k) {
+                        known = known && std::isfinite(s[k]);
+                        under = under || g.cells[i].h[k] > s[k];  // up is -y
+                    }
+                    if (!known || !under) continue;
+                    const uint32_t first = uint32_t(out.vertices.size()) - b.firstVertex;
+                    for (int k = 0; k < 4; ++k) {
+                        const int cx = x + (k & 1), cy = y + (k >> 1);
+                        terrain::Vertex v{};
+                        v.pos[0] = (float(cx - m.ox) - float(ours.width) * 0.5f) * zoom;
+                        v.pos[1] = s[k];
+                        v.pos[2] = (float(cy - m.oy) - float(ours.height) * 0.5f) * zoom;
+                        v.plain = v.pos[1];
+                        v.normal[1] = -1.0f;
+                        v.uv[0] = float(cx) * 0.25f;
+                        v.uv[1] = float(cy) * 0.25f;
+                        v.color = 0x90FFFFFFu;
+                        out.vertices.push_back(v);
+                    }
+                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) out.indices.push_back(first + k);
+                }
+            b.vertexCount = uint32_t(out.vertices.size()) - b.firstVertex;
+            b.indexCount = uint32_t(out.indices.size()) - b.firstIndex;
+            if (!b.vertexCount) continue;
+            ch.vertexCount = b.vertexCount;
+            ch.batchCount = 1;
+            for (int a = 0; a < 3; ++a) ch.lo[a] = 1e30f, ch.hi[a] = -1e30f;
+            for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k)
+                for (int a = 0; a < 3; ++a) {
+                    ch.lo[a] = std::min(ch.lo[a], out.vertices[k].pos[a]);
+                    ch.hi[a] = std::max(ch.hi[a], out.vertices[k].pos[a]);
+                }
+            out.batches.push_back(b);
+            out.chunks.push_back(ch);
+        }
+    return out;
 }
 
 void stitch(Merged& m, int cells) {
@@ -413,11 +495,67 @@ void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<
     }
 }
 
+namespace {
+
+// 3.0.24-beta.87: a map's water's surface within kBorderMost of its sides with water across - every corner's distance
+// to such a side (Dijkstra, 1 and 1.414 a step), the level across carried along; from it to the map's own, smooth
+void waterSlope(int w, int h, float level, const std::function<float(int x, int y)>& waterAcrossAt,
+                std::vector<float>& surface) {
+    const int cw = w + 1, ch = h + 1;
+    const size_t corners = size_t(cw) * size_t(ch);
+    const float kFar = 1e9f, kDiag = 1.41421356f;
+    std::vector<float> dist(corners, kFar), from(corners, std::nanf(""));
+    using Item = std::pair<float, size_t>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
+    const auto seed = [&](int cx, int cy, int ax, int ay) {
+        const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
+        const float a = waterAcrossAt(ax, ay);
+        if (!std::isfinite(a) || dist[c] == 0.0f) return;
+        dist[c] = 0.0f, from[c] = a;
+        queue.push({0.0f, c});
+    };
+    for (int cy = 0; cy < ch; ++cy) {
+        seed(0, cy, -1, std::min(cy, h - 1));
+        seed(w, cy, w, std::min(cy, h - 1));
+    }
+    for (int cx = 0; cx < cw; ++cx) {
+        seed(cx, 0, std::min(cx, w - 1), -1);
+        seed(cx, h, std::min(cx, w - 1), h);
+    }
+    while (!queue.empty()) {
+        const auto [d, c] = queue.top();
+        queue.pop();
+        if (d > dist[c] || d > float(kBorderMost)) continue;
+        const int cx = int(c % size_t(cw)), cy = int(c / size_t(cw));
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int x = cx + dx, y = cy + dy;
+                if ((!dx && !dy) || x < 0 || y < 0 || x >= cw || y >= ch) continue;
+                const size_t o = size_t(y) * size_t(cw) + size_t(x);
+                const float nd = d + (dx && dy ? kDiag : 1.0f);
+                if (nd >= dist[o]) continue;
+                dist[o] = nd, from[o] = from[c];
+                queue.push({nd, o});
+            }
+    }
+    for (size_t c = 0; c < corners; ++c) {
+        if (!(dist[c] <= float(kBorderMost)) || !std::isfinite(from[c])) continue;
+        float t = std::clamp(dist[c] / float(kBorderMost), 0.0f, 1.0f);
+        t = t * t * (3.0f - 2.0f * t);
+        surface[c] = from[c] + (level - from[c]) * t;
+    }
+}
+
+}  // namespace
+
 size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
-                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved) {
+                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved,
+                    const std::function<float(int x, int y)>& waterAcrossAt, std::vector<float>* surface) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (moved) moved->assign(n, 0.0f);
+    if (surface) surface->assign(n ? size_t(w + 1) * size_t(h + 1) : 0, std::nanf(""));
+    if (surface && n && water && waterAcrossAt) waterSlope(w, h, waterLevel, waterAcrossAt, *surface);
     if (!n || g.cells.size() < n || walk.size() < n || !acrossAt) return 0;
     // the cells kept as they are: walked on, under the water (up is -y); one of no top (the makers' nothing round the
     // edge) let through - its height no one's, nothing drawn there
@@ -708,7 +846,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     return f;
 }
 
-size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, bool ourWater, float ourLevel) {
     const auto mean = [](const gnd::Cell& c) { return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f; };
     const auto inside = [](const gnd::Ground& g, int x, int y) {
         return x >= 0 && y >= 0 && x < g.width && y < g.height &&
@@ -746,7 +884,25 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
             }
             return std::nanf("");
         };
-        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel, acrossAt, &m.moved);
+        // 3.0.24-beta.87: the water across - ours where our cell is under our water, another's where its is
+        const auto waterAcrossAt = [&](int x, int y) {
+            const int gx = m.x0 + x, gy = m.y0 + y;
+            const auto wet = [](const gnd::Cell& c, float level) {
+                return c.top >= 0 && (c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level);
+            };
+            if (inside(ours, gx, gy)) {
+                const gnd::Cell& c = ours.cells[size_t(gy) * size_t(ours.width) + size_t(gx)];
+                return ourWater && wet(c, ourLevel) ? ourLevel - m.lift : std::nanf("");
+            }
+            for (size_t j = 0; j < maps.size(); ++j) {
+                const Border& o = maps[j];
+                if (j == k || !o.g || !inside(*o.g, gx - o.x0, gy - o.y0)) continue;
+                const gnd::Cell& c = o.g->cells[size_t(gy - o.y0) * size_t(o.g->width) + size_t(gx - o.x0)];
+                return o.water && wet(c, o.waterLevel) ? o.waterLevel + o.lift - m.lift : std::nanf("");
+            }
+            return std::nanf("");
+        };
+        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel, acrossAt, &m.moved, waterAcrossAt, &m.surface);
     }
     return made;
 }
@@ -942,7 +1098,8 @@ bool seaMap(const gnd::Ground& g, float level) {
     return all > 0 && wet * 4 >= all;
 }
 
-terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight) {
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
+                      const std::vector<float>* surface) {
     terrain::Mesh out;
     if (!p.g) return out;
     const gnd::Ground& g = *p.g;
@@ -954,6 +1111,26 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
         const gnd::Cell& c = g.cells[i];
         wet[i] = c.top >= 0 && (c.h[0] > highest || c.h[1] > highest || c.h[2] > highest || c.h[3] > highest);
     }
+    // 3.0.24-beta.87: the cells by a seam with water across - their own quads at the surface's corners (1 such)
+    std::vector<uint8_t> sloped(size_t(w) * size_t(h), 0);
+    const bool slopes = surface && surface->size() >= size_t(w + 1) * size_t(h + 1);
+    const auto surfaceAt = [&](int cx, int cy) { return (*surface)[size_t(cy) * size_t(w + 1) + size_t(cx)]; };
+    if (slopes)
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
+                bool known = c.top >= 0, under = false;
+                for (int k = 0; k < 4 && known; ++k) {
+                    const float s = surfaceAt(x + (k & 1), y + (k >> 1));
+                    known = std::isfinite(s);
+                    under = under || c.h[k] > s - waveHeight;
+                }
+                if (!known) continue;
+                // its own water's height changed alone - a dry bank under the slope left dry (no sheet over it)
+                const bool own = wet[size_t(y) * size_t(w) + size_t(x)] != 0;
+                wet[size_t(y) * size_t(w) + size_t(x)] = 0;  // its flat water left out there
+                sloped[size_t(y) * size_t(w) + size_t(x)] = own && under ? 1 : 0;
+            }
     const auto at = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
     float ox = 0, oz = 0;
     offsetOf(ours, p, ox, oz);
@@ -969,6 +1146,25 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
             b.texture = 0;
             b.firstVertex = ch.firstVertex;
             b.firstIndex = uint32_t(out.indices.size());
+            for (int y0 = cy0; y0 < cy1 && slopes; ++y0)  // 3.0.24-beta.87: a quad a cell on the slope
+                for (int x0 = cx0; x0 < cx1; ++x0) {
+                    if (!sloped[at(x0, y0)]) continue;
+                    const uint32_t first = uint32_t(out.vertices.size()) - b.firstVertex;
+                    for (int k = 0; k < 4; ++k) {
+                        const int cx = x0 + (k & 1), cy = y0 + (k >> 1);
+                        terrain::Vertex v{};
+                        v.pos[0] = (float(cx) - half[0]) * g.zoom + ox;
+                        v.pos[1] = surfaceAt(cx, cy) + p.lift;
+                        v.pos[2] = (float(cy) - half[1]) * g.zoom + oz;
+                        v.plain = v.pos[1];
+                        v.normal[1] = -1.0f;
+                        v.uv[0] = float(cx) * 0.25f;
+                        v.uv[1] = float(cy) * 0.25f;
+                        v.color = 0x90FFFFFFu;
+                        out.vertices.push_back(v);
+                    }
+                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) out.indices.push_back(first + k);
+                }
             for (int y0 = cy0; y0 < cy1; ++y0)
                 for (int x0 = cx0; x0 < cx1; ++x0) {
                     if (!wet[at(x0, y0)]) continue;

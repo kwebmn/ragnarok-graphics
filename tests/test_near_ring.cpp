@@ -479,6 +479,21 @@ TEST(near_ring_gaps_between_maps_filled) {
     m.healed.assign(48, 0);
     nearring::Merged wide = m;
     CHECK_EQ(nearring::fillGaps(wide, 3), size_t(0));  // four rows: wider than three
+    // 3.0.24-beta.87 (R-B5URTU's left: a dry strip between two waters over a gap filled): the water of both sides over
+    // a gap's cells - eased between them as the heights are; none where one side is dry
+    nearring::Merged wet = m;
+    const auto waterAt = [](int, int y) { return y < 4 ? 50.0f : y >= 8 ? 70.0f : std::nanf(""); };
+    nearring::fillGaps(wet, 8, {}, waterAt);
+    CHECK_EQ(wet.gapWater.size(), size_t(48 * 4));
+    const auto surf = [&](int x, int y, int k) { return wet.gapWater[(size_t(y) * 4 + size_t(x)) * 4 + size_t(k)]; };
+    CHECK(std::fabs(surf(1, 4, 0) - 50.0f) < 1e-3f && std::fabs(surf(1, 7, 2) - 70.0f) < 1e-3f);
+    CHECK(surf(1, 5, 0) > 50.0f && surf(1, 5, 0) < 70.0f);
+    CHECK(std::isnan(surf(1, 2, 0)));  // not a gap's cell
+    const terrain::Mesh gw = nearring::gapWaterOf(wet, wet.g);
+    CHECK(gw.vertices.size() >= 16);  // the four rows' cells under it (their beds 60 .. 100 under 50 .. 70)
+    nearring::Merged half = m;
+    nearring::fillGaps(half, 8, {}, [](int, int y) { return y < 4 ? 50.0f : std::nanf(""); });
+    for (const float v : half.gapWater) CHECK(std::isnan(v));  // one side dry: none
     CHECK_EQ(nearring::fillGaps(m, 8), size_t(16));
     // the corners' rows 4 .. 8 eased from 60 to 100: 60, 70, 80, 90, 100
     const gnd::Cell& low = m.g.cells[4 * 4 + 1];
@@ -573,6 +588,57 @@ TEST(near_ring_a_dry_border_kept_over_its_water) {
     gnd::Ground dryMap = flat(30, 4, 0.0f, "grass.bmp", 200);  // no water: down to the bed across as before
     nearring::softenBorder(dryMap, walk, false, 0.0f, across, nullptr);
     CHECK(dryMap.cells[size_t(2 * 30 + 29)].h[1] > 50.0f);
+}
+
+// 3.0.24-beta.87 (R-B5URTU's left: payon's river at -15 running into pay_fild01's water at 2.2 - a dry strip and a
+// step between two waters at the seam): a neighbour with water whose seam has water across - its water's surface
+// within kBorderMost of that seam from the level across to its own (smooth), all its cells there, wet or eased
+TEST(near_ring_water_slopes_across_a_seam) {
+    gnd::Ground g = flat(40, 4, 30.0f, "riverbed.bmp", 200);  // its bed 20 under its water at 10 (up is -y)
+    std::vector<uint8_t> walk(size_t(40 * 4), 0);
+    for (int j = 0; j < 4; ++j) walk[size_t(j * 40)] = 1;
+    const auto across = [](int x, int) { return x >= 40 ? 0.0f : std::nanf(""); };           // our river's bed
+    const auto waterAcross = [](int x, int) { return x >= 40 ? -10.0f : std::nanf(""); };    // our water at -10
+    std::vector<float> surface;
+    nearring::softenBorder(g, walk, true, 10.0f, across, nullptr, waterAcross, &surface);
+    CHECK_EQ(surface.size(), size_t(41 * 5));
+    const auto at = [&](int cx, int cy) { return surface[size_t(cy) * 41 + size_t(cx)]; };
+    CHECK(std::fabs(at(40, 2) - (-10.0f)) < 0.5f);                       // by the seam: ours
+    CHECK(std::fabs(at(40 - nearring::kBorderMost, 2) - 10.0f) < 0.5f);  // the band's end: its own
+    CHECK(at(30, 2) > at(40, 2) && at(30, 2) < at(20, 2));               // between: ours to its own
+    CHECK(std::isnan(at(5, 2)));                                         // past the band: none
+    gnd::Ground dry = flat(40, 4, 30.0f, "riverbed.bmp", 200);
+    std::vector<float> none;
+    nearring::softenBorder(dry, walk, true, 10.0f, across, nullptr, [](int, int) { return std::nanf(""); }, &none);
+    for (const float v : none) CHECK(std::isnan(v));  // no water across: as it was
+}
+
+// 3.0.24-beta.87: a neighbour's water over that band - a quad a cell at its corners' surface (lifted), where some
+// corner of its ground lies under it; its flat water elsewhere as before
+TEST(near_ring_water_on_its_slope) {
+    const gnd::Ground ours = flat(4, 4, 0.0f, "grass.bmp", 200);
+    const gnd::Ground next = flat(4, 1, 30.0f, "riverbed.bmp", 200);
+    std::vector<float> surface(size_t(5 * 2), std::nanf(""));
+    for (int cy = 0; cy < 2; ++cy)
+        for (int cx = 2; cx <= 4; ++cx) surface[size_t(cy * 5 + cx)] = 10.0f - 5.0f * float(cx - 2);  // 10, 5, 0
+    const nearring::Piece p{&next, 8.0f, 0.0f, -3.0f};
+    const terrain::Mesh m = nearring::waterOf(ours, p, 10.0f, 0.0f, &surface);
+    int sloped = 0, flatOnes = 0;
+    for (const terrain::Vertex& v : m.vertices) {
+        if (std::fabs(v.pos[1] - (10.0f - 3.0f)) < 1e-3f) ++flatOnes;  // its level, lifted
+        if (v.pos[1] < 6.5f) ++sloped;                                   // up the slope
+    }
+    CHECK(sloped >= 4);   // the two cells of the slope's own heights
+    CHECK(flatOnes >= 4);  // the first two cells flat at its level
+    float least = 1e9f;
+    for (const terrain::Vertex& v : m.vertices) least = std::min(least, v.pos[1]);
+    CHECK(std::fabs(least - (0.0f - 3.0f)) < 1e-3f);  // the slope's top by the seam, lifted
+    // its dry land under the slope left dry (no sheet of water over a bank: only its own water's height changes)
+    gnd::Ground bank = flat(4, 1, 30.0f, "riverbed.bmp", 200);
+    for (float& v : bank.cells[3].h) v = 5.0f;  // over its water at 10, under the slope's 0 .. -5 there
+    const nearring::Piece pb{&bank, 8.0f, 0.0f, -3.0f};
+    const terrain::Mesh mb = nearring::waterOf(ours, pb, 10.0f, 0.0f, &surface);
+    for (const terrain::Vertex& v : mb.vertices) CHECK(v.pos[1] > 1.5f);  // none at its far corner's -3
 }
 
 // 3.0.24-beta.79: the ring's neighbours eased by their seams together - across ours ours (it stays), between two
@@ -728,4 +794,26 @@ TEST(near_ring_a_lift_by_one_sea_or_the_dry_land) {
     // two dry maps: their medians as ever
     const gnd::Ground a = flat(20, 20, -10.0f, "grass.bmp", 200), b = flat(20, 20, 5.0f, "grass.bmp", 200);
     CHECK(std::fabs(nearring::liftOf(a, b, false, 0.0f, false, 0.0f, 40.0f, 0.0f) - (-15.0f)) < 1e-3f);
+}
+
+// 3.0.24-beta.87 (R-B5URTU's left: pay_fild07's river by payon's lay past three open rows and its black-and-filler
+// border - its side taken for dry, its water 17 under payon's): a side's wetness by its first rows of real ground, the
+// open cells, the makers' filler and the blackened edge passed over
+TEST(near_ring_a_wet_side_past_its_border) {
+    gnd::Ground ours = flat(40, 40, 0.0f, "riverbed.bmp", 200);  // all under its water at -15 (up is -y)
+    gnd::Ground field = flat(40, 40, 30.0f, "riverbed.bmp", 200);  // its river's bed, under its water at 10
+    for (int i = 0; i < 40; ++i) {
+        field.cells[size_t(39 * 40 + i)].top = -1;  // its north row open
+        field.cells[size_t(38 * 40 + i)].top = -1;
+    }
+    fillerOn(field, 0, 39, 0.0f);  // a filler's columns over all of it at first: then only its rows 36 and 37
+    for (int j = 0; j < 36; ++j)
+        for (int i = 0; i < 40; ++i) {
+            gnd::Cell& c = field.cells[size_t(j * 40 + i)];
+            c.top = 0;
+            for (float& v : c.h) v = j >= 33 ? 30.0f : -20.0f;  // its river along the north side, dry land south
+        }
+    for (int i = 0; i < 40; ++i) field.cells[size_t(38 * 40 + i)].top = field.cells[size_t(39 * 40 + i)].top = -1;
+    // the field south of ours (its north side by our south): one water by the seam - by the waters, 10 to -15
+    CHECK(std::fabs(nearring::liftOf(ours, field, true, -15.0f, true, 10.0f, 0.0f, -80.0f) - (-25.0f)) < 1e-3f);
 }

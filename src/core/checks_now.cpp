@@ -19,6 +19,17 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.87 (R-B5URTU's left: a dry strip between payon's river and pay_fild07's 17 lower)
+        {"rivers_87", "3.0.24-beta.87", "view3d.near_maps",
+         {"3D view: a river goes on from one map into the next at one height",
+          "3D-режим: річка переходить з однієї карти в сусідню на одній висоті",
+          "3D-режим: река переходит из одной карты в соседнюю на одной высоте"},
+         {"On payon fly the free camera over the river along the map's south edge and on into the fields past it: "
+          "one water at one height, no dry strip or step between the town's river and the field's.",
+          "На payon проведіть вільну камеру над річкою вздовж південного краю карти й далі в поля за ним: одна вода "
+          "на одній висоті, між річкою міста й річкою поля немає сухої смуги чи сходинки.",
+          "На payon проведите свободную камеру над рекой вдоль южного края карты и дальше в поля за ним: одна вода "
+          "на одной высоте, между рекой города и рекой поля нет сухой полосы или ступеньки."}},
         // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge with a fin over its river)
         {"band_86", "3.0.24-beta.86", "view3d.near_maps",
          {"3D view: no ridge along a map's own edge, the land goes on to the next map",

@@ -612,6 +612,8 @@ void MapWorld::loop() {
                         bool world = false;
                         bool sea = false;  // 3.0.24-beta.69: a sea's map (seaMap) - a hole beside it sea
                         float dx = 0, dz = 0, lift = 0;
+                        // 3.0.24-beta.87: its water's surface by a seam with water across (softenBorder's)
+                        std::vector<float> surface;
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -820,7 +822,19 @@ void MapWorld::loop() {
                                     b.water = nm.world && nm.w.waterKnown;
                                     b.waterLevel = nm.w.waterLevel;
                                 }
-                                const size_t eased = nearring::softenBorders(ours, borders);
+                                // 3.0.24-beta.87: and their water by a seam with water across sloped to it
+                                const size_t eased = nearring::softenBorders(ours, borders, w.waterKnown, w.waterLevel);
+                                size_t slopedMaps = 0;
+                                for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                    std::vector<float>& s = borders[k].surface;
+                                    if (std::any_of(s.begin(), s.end(), [](float v) { return std::isfinite(v); })) {
+                                        nearMaps[k].surface = std::move(s);
+                                        ++slopedMaps;
+                                    }
+                                }
+                                if (slopedMaps)
+                                    LOG_INFO("near ring: %s - %zu neighbour(s)' water sloped by a seam to the water "
+                                             "across (a river from one map into another's)", name.c_str(), slopedMaps);
                                 size_t modelsMoved = 0;
                                 for (size_t k = 0; k < nearMaps.size(); ++k) {
                                     NearMap& nm = nearMaps[k];
@@ -849,7 +863,33 @@ void MapWorld::loop() {
                             // the maps' ground filled across (not in a map hung in the sky)
                             std::vector<uint8_t> keepOpen;
                             for (const NearMap& nm : nearMaps) keepOpen.push_back(nearring::hungGround(nm.g) ? 1 : 0);
-                            const size_t gaps = nearring::fillGaps(*merged, nearring::kGapFill, keepOpen);
+                            // 3.0.24-beta.87 (R-B5URTU's left): a gap between two waters gets their water too - the
+                            // surface over a cell of the merged grid: ours' or the neighbour's whose it is, where wet
+                            const nearring::Merged& mg = *merged;
+                            const auto mergedWater = [&](int x, int y) {
+                                const float none = std::nanf("");
+                                if (x < 0 || y < 0 || x >= mg.g.width || y >= mg.g.height) return none;
+                                const gnd::Cell& c = mg.g.cells[size_t(y) * size_t(mg.g.width) + size_t(x)];
+                                if (c.top < 0) return none;
+                                float level = none;
+                                if (x >= mg.ox && y >= mg.oy && x < mg.ox + mg.ourWidth && y < mg.oy + mg.ourHeight) {
+                                    if (w.waterKnown && w.waterType != 4) level = w.waterLevel;
+                                } else {
+                                    for (size_t k = 0; k < mg.rects.size() && k < nearMaps.size(); ++k) {
+                                        const nearring::Merged::Rect& r = mg.rects[k];
+                                        if (x < r.x0 || y < r.y0 || x >= r.x1 || y >= r.y1) continue;
+                                        const NearMap& nm = nearMaps[k];
+                                        if (nm.world && nm.w.waterKnown && nm.w.waterType != 4)
+                                            level = nm.w.waterLevel + nm.lift;
+                                        break;
+                                    }
+                                }
+                                if (!std::isfinite(level)) return none;
+                                for (const float v : c.h)
+                                    if (v > level) return level;  // up is -y: a corner under it
+                                return none;
+                            };
+                            const size_t gaps = nearring::fillGaps(*merged, nearring::kGapFill, keepOpen, mergedWater);
                             if (gaps)
                                 LOG_INFO("near ring: %s - %zu cells of nothing between the maps' ground filled across",
                                          name.c_str(), gaps);
@@ -1304,8 +1344,9 @@ void MapWorld::loop() {
                     if (own->nearRing)
                         for (const NearMap& nm : nearMaps) {
                             if (!nm.world || !nm.w.waterKnown || nm.w.waterType == 4) continue;
-                            const terrain::Mesh theirs = nearring::waterOf(
-                                full, {&nm.g, nm.dx, nm.dz, nm.lift}, nm.w.waterLevel, nm.w.waveHeight);
+                            const terrain::Mesh theirs =
+                                nearring::waterOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, nm.w.waterLevel,
+                                                  nm.w.waveHeight, nm.surface.empty() ? nullptr : &nm.surface);
                             if (theirs.vertices.empty()) continue;
                             nearring::appendMesh(own->water, theirs, {});
                             nearWaterQuads += theirs.vertices.size() / 4;
@@ -1322,6 +1363,16 @@ void MapWorld::loop() {
                             farWaterQuads += theirs.vertices.size() / 4;
                             if (nearWaterKind < 0) nearWaterKind = fm.w.waterType;
                         }
+                    size_t gapWaterQuads = 0;  // 3.0.24-beta.87: over the gaps filled between two waters
+                    if (own->nearRing && merged) {
+                        const terrain::Mesh gapWater = nearring::gapWaterOf(*merged, full);
+                        if (!gapWater.vertices.empty()) {
+                            nearring::appendMesh(own->water, gapWater, {});
+                            gapWaterQuads = gapWater.vertices.size() / 4;
+                            LOG_INFO("near ring: %s - water over %zu cells of the gaps filled between two waters",
+                                     name.c_str(), gapWaterQuads);
+                        }
+                    }
                     std::vector<FarMap>().swap(farMaps);  // their grounds no longer wanted
                     if (nearWaterQuads || farWaterQuads)
                         LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d)",
