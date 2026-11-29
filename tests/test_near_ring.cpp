@@ -377,7 +377,9 @@ TEST(near_ring_walk_of_a_gat) {
     const int32_t w = 4, h = 2;
     std::memcpy(&gat[6], &w, 4);
     std::memcpy(&gat[10], &h, 4);
-    const auto type = [&gat](int x, int y, uint32_t t) { std::memcpy(&gat[size_t(14 + (y * 4 + x) * 20 + 16)], &t, 4); };
+    const auto type = [&gat](int x, int y, uint32_t t) {
+        std::memcpy(&gat[size_t(14 + (y * 4 + x) * 20 + 16)], &t, 4);
+    };
     for (int y = 0; y < 2; ++y)
         for (int x = 0; x < 4; ++x) type(x, y, x == 1 ? 5u : 1u);
     type(3, 1, 0);  // the east cell's north-east quarter walked on
