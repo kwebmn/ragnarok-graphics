@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.82 — what's new · 2026-11-29
+
+- 3D view, «Далекі орієнтири»: no black slabs on the horizon any more. Map makers paint the cells past a map's edge black by their surface colour (in ordinary textures), and they went into the landmarks' strip as black land: by morocc in the west a long black slab stood (the edge of cmd_fild05). Such cells are now left out, as black textures are.
+- 3D view, «Далекі орієнтири»: no thin dark lines or pieces of land hanging over the horizon any more. The fields of «Сусідні карти поруч» are drawn in 3D, and the strip cut them by a rectangle, so a narrow band of a field past it (by morocc, the edge of moc_fild12) hung in the sky over the bent land. These fields now stay out of the strip whole.
+- 3D view, «Земля за обрій»: the strip's far lands and towns no longer float over a band of sky with the camera raised high. The bent land ends under the eye's level - the lower the higher the camera - and the strip now goes down as far, standing on the world's edge.
+
 # uaRO Graphics 3.0.24-beta.81 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: the neighbouring maps are now set at a truer height. Where one sea lies between two maps (water reaching the seam on both sides), they are levelled by their water. Otherwise by the middle height of their dry land, not of all of it with the sea bed. By izlude, prt_fild08's land no longer stands as a flat slab over the water with a cliff into a «sunken» sea 82 units lower: it is one sea with a coast now. Census of the seams: the neighbours' land under water on gef_fild07 5478 → 120 cells, on izlude 16526 → 547.
