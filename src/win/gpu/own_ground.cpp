@@ -1654,23 +1654,28 @@ bool Renderer::Impl::drawOwnWater() {
     const terrain::Mesh& mesh = g->water;
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
     const float squeeze = own_ground::ownFrom(p);  // 3.0.24-beta.62: no piece across it (own_ground::pastCuts)
+    // 3.0.24-beta.77 (R-EE2R7D: the own water 1.08 ms a picture): the chunks in view found first, their triangles made
+    // on the own ground's threads (a job a run of them, in their order), then put into the draws in that order
+    std::vector<OwnState::WaterSeen>& inView = o.waterInView;
+    inView.clear();
     for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
         const terrain::Chunk& box = mesh.chunks[chunk];
         // 3.0.24-beta.62: the neighbours' water (the near ring's, after ours) from just past the near plane - the
         // game lays none of it; ours from the far plane (or the sight). Theirs flat (rectangles of many cells:
         // nearring::waterOf), cut where the fog begins and ends too, as the sea's frame
-        const bool theirs = chunk >= g->nearWaterFrom;
-        const float start = theirs ? p.nearZ + 0.5f : from;
-        float cuts[own_ground::kMostDepthCuts];
-        int cutCount = own_ground::pastCuts(start, squeeze, cuts);
-        if (theirs && fogged && std::fabs(o.shading.fogB()) > 1e-6f)
+        OwnState::WaterSeen s;
+        s.chunk = uint32_t(chunk);
+        s.theirs = chunk >= g->nearWaterFrom;
+        s.start = s.theirs ? p.nearZ + 0.5f : from;
+        s.cutCount = own_ground::pastCuts(s.start, squeeze, s.cuts);
+        if (s.theirs && fogged && std::fabs(o.shading.fogB()) > 1e-6f)
             for (const float alpha : {255.0f, 0.0f}) {
                 const float fogAt = (alpha - o.shading.fogA()) / o.shading.fogB();
-                if (std::isfinite(fogAt) && fogAt > start + 1.0f && fogAt < 1.0e6f && cutCount < 4)
-                    cuts[cutCount++] = fogAt;
+                if (std::isfinite(fogAt) && fogAt > s.start + 1.0f && fogAt < 1.0e6f && s.cutCount < 4)
+                    s.cuts[s.cutCount++] = fogAt;
             }
-        for (int a = 1; a < cutCount; ++a)  // in order (the fog's after the first: past its start)
-            for (int b = a; b > 0 && cuts[b] < cuts[b - 1]; --b) std::swap(cuts[b], cuts[b - 1]);
+        for (int a = 1; a < s.cutCount; ++a)  // in order (the fog's after the first: past its start)
+            for (int b = a; b > 0 && s.cuts[b] < s.cuts[b - 1]; --b) std::swap(s.cuts[b], s.cuts[b - 1]);
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
             lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
@@ -1678,8 +1683,12 @@ bool Renderer::Impl::drawOwnWater() {
         }
         float nearest = 0.0f, farthest = 0.0f;
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||
-            farthest < start)
+            farthest < s.start)
             continue;  // none of it past where it begins: the game's own
+        inView.push_back(s);
+    }
+    const auto doChunk = [&](OwnState::WaterJob& job, const OwnState::WaterSeen& s) {
+        const terrain::Chunk& box = mesh.chunks[s.chunk];
         const terrain::Batch& bt = mesh.batches[box.firstBatch];
         for (uint32_t i = bt.firstIndex; i + 3 <= bt.firstIndex + bt.indexCount; i += 3) {
             const terrain::Vertex* tv[3];
@@ -1689,22 +1698,28 @@ bool Renderer::Impl::drawOwnWater() {
                 const int gx = int(std::lround(tv[k]->pos[0] / g->zoom + float(g->width) / 2.0f));
                 const int gy = int(std::lround(tv[k]->pos[2] / g->zoom + float(g->height) / 2.0f));
                 // its waves over its own level (3.0.24-beta.62: a neighbour's flat at its own, ours at the map's)
-                const float y = theirs ? tv[k]->pos[1]
-                                       : water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
+                const float y = s.theirs ? tv[k]->pos[1]
+                                         : water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
                 const float w[3] = {tv[k]->pos[0] * sign[0], y * sign[1], tv[k]->pos[2] * sign[2]};
                 own_ground::toView(view, w, c[k]);
             }
             const float zd[3] = {c[0][2], c[1][2], c[2][2]};
-            if (zd[0] < start && zd[1] < start && zd[2] < start) continue;  // the game's own
+            if (zd[0] < s.start && zd[1] < s.start && zd[2] < s.start) continue;  // the game's own
             // its pieces past its start, none across the squeeze (3.0.24-beta.62)
             own_ground::DepthPiece pieces[own_ground::kMostDepthPieces];
-            const int made = own_ground::cutByDepths(zd, cuts, cutCount, pieces);
+            const int made = own_ground::cutByDepths(zd, s.cuts, s.cutCount, pieces);
             for (int pc = 0; pc < made; ++pc) {
                 const own_ground::DepthPiece& piece = pieces[pc];
                 const int corners = piece.corners;
                 if (piece.band < 1 || corners < 3) continue;
-                if (o.waterVerts.size() + size_t(corners) > 65535) emit();
-                const size_t base = o.waterVerts.size();
+                if (job.used == 0 || job.pieces[job.used - 1].verts.size() + size_t(corners) > 65535) {
+                    if (job.used == job.pieces.size()) job.pieces.emplace_back();
+                    job.pieces[job.used].verts.clear();
+                    job.pieces[job.used].idx.clear();
+                    ++job.used;
+                }
+                OwnState::ModelPending& into = job.pieces[job.used - 1];
+                const size_t base = into.verts.size();
                 bool ok = true;
                 for (int q = 0; q < corners && ok; ++q) {
                     float at[3] = {0, 0, 0}, u = 0.0f, v = 0.0f;
@@ -1720,20 +1735,40 @@ bool Renderer::Impl::drawOwnWater() {
                     t.diffuse = colour;
                     t.specular = fogged ? o.shading.specularAt(at[2]) : plain;
                     t.u = u, t.v = v;
-                    o.waterVerts.push_back(t);
+                    into.verts.push_back(t);
                 }
                 if (!ok) {
-                    o.waterVerts.resize(base);
+                    into.verts.resize(base);
                     continue;
                 }
                 for (int q = 1; q + 1 < corners; ++q) {  // a fan round the first corner
-                    o.waterIdx.push_back(uint16_t(base));
-                    o.waterIdx.push_back(uint16_t(base + size_t(q)));
-                    o.waterIdx.push_back(uint16_t(base + size_t(q) + 1));
-                    ++triangles;
+                    into.idx.push_back(uint16_t(base));
+                    into.idx.push_back(uint16_t(base + size_t(q)));
+                    into.idx.push_back(uint16_t(base + size_t(q) + 1));
+                    ++job.triangles;
                 }
             }
         }
+    };
+    const size_t jobs = std::min(inView.size(), kModelJobs);
+    if (o.waterJobs.size() < jobs) o.waterJobs.resize(jobs);
+    parallelChunks(jobs, [&](size_t job) {
+        OwnState::WaterJob& out = o.waterJobs[job];
+        out.used = out.triangles = 0;
+        const size_t first = inView.size() * job / jobs, last = inView.size() * (job + 1) / jobs;
+        for (size_t s = first; s < last; ++s) doChunk(out, inView[s]);
+    });
+    for (size_t job = 0; job < jobs; ++job) {  // into the draws in the chunks' order (a draw 65535 corners at most)
+        const OwnState::WaterJob& out = o.waterJobs[job];
+        for (size_t k = 0; k < out.used; ++k) {
+            const OwnState::ModelPending& piece = out.pieces[k];
+            if (piece.idx.empty()) continue;
+            if (o.waterVerts.size() + piece.verts.size() > 65535) emit();
+            const size_t base = o.waterVerts.size();
+            o.waterVerts.insert(o.waterVerts.end(), piece.verts.begin(), piece.verts.end());
+            for (const uint16_t i : piece.idx) o.waterIdx.push_back(uint16_t(base + i));
+        }
+        triangles += out.triangles;
     }
 
     // 3.0.20-beta.31 (the owner's «6,7,8,9», 6 and 7): in the 3D view the sea past the map's wet edges
