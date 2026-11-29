@@ -624,6 +624,11 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.74 (the owner: «чтобы их было видно на каждой карте»): the airships in the sky (core/airships)
         {"view3d", "airships", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAirships,
          Text::View3dAirshipsHint, "", &E::airships},
+        // 3.0.24-beta.78 (the owner: «дымку надо убрать»): the far land under the horizon, the haze off by it
+        {"view3d", "world_bend", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dWorldBend,
+         Text::View3dWorldBendHint, "", &E::worldBend},
+        {"view3d", "haze", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dHaze,
+         Text::View3dHazeHint, "", &E::view3dHaze},
         // 3.0.19-beta.33 (the owner: «я так траву в 3д и не увидел»): the grass as blades in the world
         {"view3d", "grass", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dGrass,
          Text::View3dGrassHint, "", &E::grass3d},

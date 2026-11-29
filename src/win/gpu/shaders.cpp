@@ -358,11 +358,22 @@ GroundOut ground_vs(uint id : SV_VertexID) {
     uint colour = k == 0u ? colours.x : (k == 1u ? colours.y : (k == 2u ? colours.z : colours.w));
     uint blend = k == 0u ? blends.x : (k == 1u ? blends.y : (k == 2u ? blends.z : blends.w));
     float3 f = asfloat(a.xyz);
+    float plain = asfloat(a.w);
+    // 3.0.24-beta.78 (the owner: «дымка - ее надо убрать»; own_ground::bendDrop, card::putVertex): the far land bent
+    // under the horizon - past sourceClamp.x down (+y in the file's places) by sourceClamp.y times the square of how
+    // far past it lies from the eye (r9-r11 in the world: its file places by the axes' turn)
+    if (sourceClamp.y > 0.0) {
+        float ex = (bits & 8u) != 0u ? -r9 : r9, ez = (bits & 32u) != 0u ? -r11 : r11;
+        float past = max(length(float2(f.x - ex, f.z - ez)) - sourceClamp.x, 0.0);
+        float drop = sourceClamp.y * past * past;
+        f.y += drop;
+        plain += drop;
+    }
     float3 v = groundView(f, bits);
     if (id < asuint(holeUy) && v.z > holeUz) {  // the smooth ground eased onto the plain one as it nears the change
         float e = min((v.z - holeUz) / (holeF - holeUz), 1.0);
         float m = e * e * (3.0 - 2.0 * e);
-        v = groundView(float3(f.x, f.y + (asfloat(a.w) - f.y) * m, f.z), bits);
+        v = groundView(float3(f.x, f.y + (plain - f.y) * m, f.z), bits);
     }
     float zd = v.z;
     float lift = layer == 2u ? 0.05 : (layer == 1u ? 0.12 : 0.0);
@@ -3127,6 +3138,9 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
     haze = haze * haze * (vault ? 0.92 : panorama ? 0.6 : 0.78);
     // 3.0.19-beta.21 (R-4JGBJS): whole 100 past the reach (core view3d::kHazeWholePast) - the own ground ends
     // there in the 3D view, the game's far plane (1500) no edge
+    // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать»): none over the land outdoors where it bends
+    // under the horizon (twinW 1: its end hidden by the land itself) - the world's end alone, as before
+    if (!vault && twinW > 0.5) haze = 0.0;
     float whole = smoothstep(reach, reach + 100.0, dist);
     haze = max(haze, whole);
     if (haze < 0.003) discard;

@@ -13,6 +13,7 @@
 #include "core/own_ground_card.hpp"
 #include "core/quad_batch.hpp"
 #include "core/trees.hpp"
+#include "core/view3d.hpp"
 #include "core/water.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
@@ -156,6 +157,20 @@ float Renderer::Impl::ownMostDepth() const {
     if (!nearRingDrawn()) return base;
     const OwnGround* g = mapWorld.ownGround();
     return std::max(base, g->nearReach + float(std::max(g->width, g->height)) * g->zoom * 0.5f);
+}
+
+own_ground::Bend Renderer::Impl::farBendNow() const {
+    const OwnGround* g = mapWorld.ownGround();
+    if (!effects.worldBend || !camera::wideView() || !mapOutdoors || !viewToWorldValid || !g ||
+        g->serial != ownState.serial || g->wallsOnly || view3d::hungMap(mapName) || g->outskirts.chunks.empty())
+        return {};  // a map hung in the sky keeps its edge over the sky (no land round it to bend)
+    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
+    const float eye[3] = {viewToWorld[9] * sign[0], viewToWorld[10] * sign[1], viewToWorld[11] * sign[2]};
+    float groundWorld = 0.0f;
+    const float ground = mapWorld.groundAt(viewToWorld[9], viewToWorld[11], groundWorld) ? groundWorld * sign[1]
+                                                                                         : eye[1] + 100.0f;
+    return own_ground::bendFor(eye, ground, camera::sightNow(), kBendHorizon * ownMostDepth());
 }
 
 bool Renderer::Impl::prepareOwnGround() {
@@ -682,6 +697,7 @@ bool Renderer::Impl::drawOwnGround() {
     QueryPerformanceCounter(&start);
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    farBend = farBendNow();  // 3.0.24-beta.78: this picture's bend of the far land
     flushOwnNotes(&cpuPartTicks[kCpuOwnGround]);  // 3.0.20-beta.38: the game's ground noted so far, worked out
     o.shading.fit();
     // the corners the game gave another colour: the chunks round them made again
@@ -940,6 +956,7 @@ bool Renderer::Impl::drawOwnGround() {
         making.putting.fogA = o.shading.fogA();  // 255 and 0 when not fogged: specularAt(0) everywhere, as before
         making.putting.fogB = o.shading.fogB();
         making.putting.fogRgb = o.shading.specularRgb();
+        making.putting.bend = farBend;  // 3.0.24-beta.78
         uint32_t recoloured = 0;  // 3.0.20-beta.18: for the minute's line
         for (const OwnState::ChunkJob& job : jobs) recoloured += job.recolour ? 1u : 0u;
         if (recoloured > o.minuteMostRecoloured) o.minuteMostRecoloured = recoloured;
@@ -1398,7 +1415,8 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
             putAt.assign(bt.vertexCount, -1);
             for (uint32_t v = 0; v < bt.vertexCount; ++v) {
                 const float* f = mesh.vertices[bt.firstVertex + v].pos;
-                const float w[3] = {f[0] * sign[0], f[1] * sign[1], f[2] * sign[2]};
+                const float drop = own_ground::bendDrop(farBend, f[0], f[2]);  // 3.0.24-beta.78
+                const float w[3] = {f[0] * sign[0], (f[1] + drop) * sign[1], f[2] * sign[2]};
                 own_ground::toView(view, w, &seen[size_t(v) * 3]);
             }
             // a corner of ours: its place on the screen, its colour, its fog, its texture's coordinates
@@ -1707,7 +1725,8 @@ bool Renderer::Impl::drawOwnWater() {
                 // its waves over its own level (3.0.24-beta.62: a neighbour's flat at its own, ours at the map's)
                 const float y = s.theirs ? tv[k]->pos[1]
                                          : water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
-                const float w[3] = {tv[k]->pos[0] * sign[0], y * sign[1], tv[k]->pos[2] * sign[2]};
+                const float drop = own_ground::bendDrop(farBend, tv[k]->pos[0], tv[k]->pos[2]);  // .24-b78
+                const float w[3] = {tv[k]->pos[0] * sign[0], (y + drop) * sign[1], tv[k]->pos[2] * sign[2]};
                 own_ground::toView(view, w, c[k]);
             }
             const float zd[3] = {c[0][2], c[1][2], c[2][2]};
@@ -1799,6 +1818,7 @@ bool Renderer::Impl::drawOwnWater() {
             float c[3][3], f[3][3];
             for (int k = 0; k < 3; ++k) {
                 for (int a = 0; a < 3; ++a) f[k][a] = frame[t + size_t(k) * 3 + size_t(a)];
+                own_ground::bendPlace(farBend, f[k]);  // 3.0.24-beta.78 (the frame in tiles: outskirts::kSeaTile)
                 const float w[3] = {f[k][0] * sign[0], f[k][1] * sign[1], f[k][2] * sign[2]};
                 own_ground::toView(view, w, c[k]);
             }

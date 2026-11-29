@@ -449,8 +449,17 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
     const float x0 = -0.5f * float(g.width) * g.zoom, x1 = -x0, z0 = -0.5f * float(g.height) * g.zoom, z1 = -z0;
     const float r = float(o.ring) * g.zoom, X0 = x0 - r, X1 = x1 + r, Z0 = z0 - r, Z1 = z1 + r;
     const auto quad = [&](float ax, float az, float bx, float bz) {
-        const float c[4][2] = {{ax, az}, {bx, az}, {ax, bz}, {bx, bz}};
-        for (const int k : {0, 1, 2, 1, 3, 2}) out.insert(out.end(), {c[k][0], o.waterLevel, c[k][1]});
+        // 3.0.24-beta.78: in tiles of kSeaTile cells at most
+        const float tile = float(kSeaTile) * g.zoom;
+        const int nx = std::max(1, int(std::ceil((bx - ax) / tile - 1e-4f)));
+        const int nz = std::max(1, int(std::ceil((bz - az) / tile - 1e-4f)));
+        for (int j = 0; j < nz; ++j)
+            for (int i = 0; i < nx; ++i) {
+                const float px = ax + (bx - ax) * float(i) / float(nx), qx = ax + (bx - ax) * float(i + 1) / float(nx);
+                const float pz = az + (bz - az) * float(j) / float(nz), qz = az + (bz - az) * float(j + 1) / float(nz);
+                const float c[4][2] = {{px, pz}, {qx, pz}, {px, qz}, {qx, qz}};
+                for (const int k : {0, 1, 2, 1, 3, 2}) out.insert(out.end(), {c[k][0], o.waterLevel, c[k][1]});
+            }
     };
     const auto quadOf = [&](const CellBox& b) {
         quad(x0 + float(b.x0) * g.zoom, z0 + float(b.y0) * g.zoom, x0 + float(b.x1) * g.zoom,

@@ -146,6 +146,10 @@ bool Renderer::Impl::skyPass(bool fill) {
     }
     c.twin[0] = night;
     c.twin[1] = vault ? 1.0f : 0.0f;
+    // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать»): no veil over the land where it bends under
+    // the horizon (farBend; [view3d] haze off, no sandstorm) - its end hidden by the land itself
+    if (!vault)
+        c.twin[2] = farBend.k > 0.0f && !effects.view3dHaze && sandStormNow() <= 0.0f ? 1.0f : 0.0f;
     c.sharpen = waterTime();
     // 3.0.19-beta.32: a dungeon's vault (t1: its heights a cell; fogColor its cell's units, its cells, the up axis's
     // sign; twinW/twinH the ground's x and z signs)
