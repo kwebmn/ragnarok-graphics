@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.67 — what's new · 2026-11-29
+
+- 3D view with the effects off («Якість ефектів» — «Вимкнено: власна картинка гри»): a plain sky instead of a wall of the game's fog colour (lime, black). The game's fog is no longer drawn in the 3D view under the open sky; dungeons keep it.
+- Chat: the game's colours that read poorly on the dark ground (such as the red «The deal has been canceled.») are lightened until readable, the same hue.
+- The chat room opens right of the character's block, not over it.
+
 # uaRO Graphics 3.0.24-beta.66 — what's new · 2026-11-29
 
 - 3D view: the free camera high over a map's edge looking out now shows the sky and the neighbouring maps, not a black picture (found by the full check near Geffen).
