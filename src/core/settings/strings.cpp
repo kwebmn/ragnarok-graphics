@@ -9309,6 +9309,22 @@ constexpr Entry kTexts[] = {
      "В 3D-режиме с «Соседние карты рядом» края соседних карт, по которым никто не ходит, - уступы, рвы и гребни у "
      "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них (Direct3D 12; со следующей карты). "
      "Выключено - края такие, как в картах."},
+    {Text::View3dFarMaps, "The next maps far off", "Наступні карти вдалині", "Следующие карты вдали"},
+    {Text::View3dFarMapsHint,
+     "In the 3D view with «Neighbouring maps up close» past them the next maps' real land - their hills, valleys, "
+     "woods and water - in place of a flat made-up plain (Direct3D 12; from the next map). Off: the plain.",
+     "У 3D-режимі з «Сусідні карти поруч» за ними справжня земля наступних карт - їхні пагорби, долини, ліси й вода - "
+     "замість пласкої вигаданої рівнини (Direct3D 12; з наступної карти). Вимкнено - рівнина.",
+     "В 3D-режиме с «Соседние карты рядом» за ними настоящая земля следующих карт - их холмы, долины, леса и вода - "
+     "вместо плоской выдуманной равнины (Direct3D 12; со следующей карты). Выключено - равнина."},
+    {Text::View3dWorldSea, "The sea of the world map", "Море з карти світу", "Море с карты мира"},
+    {Text::View3dWorldSeaHint,
+     "In the 3D view with «Neighbouring maps up close» on a map with water, past a coast the open sea where the "
+     "world map shows it - the land made up there sinks under it (Direct3D 12; from the next map). Off: the land.",
+     "У 3D-режимі з «Сусідні карти поруч» на карті з водою за узбережжям відкрите море там, де його показує карта "
+     "світу, - вигадана земля там іде під воду (Direct3D 12; з наступної карти). Вимкнено - земля.",
+     "В 3D-режиме с «Соседние карты рядом» на карте с водой за побережьем открытое море там, где его показывает карта "
+     "мира, - выдуманная земля там уходит под воду (Direct3D 12; со следующей карты). Выключено - земля."},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "

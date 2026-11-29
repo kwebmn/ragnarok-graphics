@@ -507,6 +507,152 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
     return made;
 }
 
+outskirts::FarPoint FarGround::at(int x, int y) const {
+    outskirts::FarPoint p;
+    const int i = x - x0, j = y - y0;
+    const size_t n = size_t(w) * size_t(h);
+    if (i < 0 || j < 0 || i >= w || j >= h || share.size() < n || height.size() < n || light.size() < n) return p;
+    const size_t k = size_t(j) * size_t(w) + size_t(i);
+    p.height = height[k], p.share = share[k], p.light = light[k];
+    return p;
+}
+
+FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
+                      const std::function<bool(int x, int y)>& alsoLand) {
+    FarGround f;
+    f.x0 = -margin, f.y0 = -margin;
+    f.w = ours.width + 2 * margin + 1, f.h = ours.height + 2 * margin + 1;
+    if (f.w <= 0 || f.h <= 0) return f;
+    const size_t n = size_t(f.w) * size_t(f.h);
+    // each corner's heights and lights of the pieces lying on it, all of them (two side by side: one land)
+    std::vector<float> sum(n, 0.0f), lit(n, 0.0f);
+    std::vector<uint16_t> count(n, 0);
+    for (const Piece& p : pieces) {
+        if (!p.g || p.g->width <= 0 || p.g->height <= 0 ||
+            p.g->cells.size() < size_t(p.g->width) * size_t(p.g->height))
+            continue;
+        const gnd::Ground& g = *p.g;
+        int fx = 0, fy = 0;
+        firstCell(ours, p, fx, fy);
+        // a cell's light: its top's lightmap's mean brightness, against the piece's mean over its topped cells
+        const auto lightOf = [&g](const gnd::Cell& c) {
+            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return 1.0f;
+            const size_t lm = g.surfaces[size_t(c.top)].lightmap;
+            if (lm >= g.lightmaps.size()) return 1.0f;
+            float s = 0.0f;
+            for (const uint8_t v : g.lightmaps[lm].brightness) s += float(v);
+            return s / 64.0f;
+        };
+        double litSum = 0.0;
+        size_t litCount = 0;
+        for (const gnd::Cell& c : g.cells)
+            if (c.top >= 0) litSum += lightOf(c), ++litCount;
+        const float litMean = litCount ? std::max(float(litSum / double(litCount)), 1.0f) : 1.0f;
+        for (int ly = 0; ly < g.height; ++ly)
+            for (int lx = 0; lx < g.width; ++lx) {
+                const gnd::Cell& c = g.cells[size_t(ly) * size_t(g.width) + size_t(lx)];
+                if (c.top < 0) continue;
+                const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f);
+                for (int k = 0; k < 4; ++k) {
+                    const int X = fx + lx + (k & 1) - f.x0, Y = fy + ly + (k >> 1) - f.y0;
+                    if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) continue;
+                    const size_t o = size_t(Y) * size_t(f.w) + size_t(X);
+                    sum[o] += c.h[k] + p.lift;
+                    lit[o] += l;
+                    if (count[o] < 0xFFFF) ++count[o];
+                }
+            }
+    }
+    // distances on the corners (chamfer 1 and 1.414, two passes) from where `from` holds - off the box counts as
+    // `offBox`; each its nearest source's corner (src)
+    const float kFar = 1e9f, kDiag = 1.41421356f;
+    const auto chamfer = [&](const std::function<bool(size_t)>& from, bool offBox, std::vector<float>& d,
+                             std::vector<int32_t>* src) {
+        d.assign(n, kFar);
+        if (src) src->assign(n, -1);
+        for (size_t o = 0; o < n; ++o)
+            if (from(o)) {
+                d[o] = 0.0f;
+                if (src) (*src)[o] = int32_t(o);
+            }
+        const auto step = [&](size_t o, int x, int y, float by) {
+            if (x < 0 || y < 0 || x >= f.w || y >= f.h) {
+                if (offBox && by < d[o]) d[o] = by;  // the box's edge: a source just past it
+                return;
+            }
+            const size_t q = size_t(y) * size_t(f.w) + size_t(x);
+            if (d[q] + by < d[o]) {
+                d[o] = d[q] + by;
+                if (src) (*src)[o] = (*src)[q];
+            }
+        };
+        for (int y = 0; y < f.h; ++y)
+            for (int x = 0; x < f.w; ++x) {
+                const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+                step(o, x - 1, y, 1.0f), step(o, x, y - 1, 1.0f);
+                step(o, x - 1, y - 1, kDiag), step(o, x + 1, y - 1, kDiag);
+            }
+        for (int y = f.h - 1; y >= 0; --y)
+            for (int x = f.w - 1; x >= 0; --x) {
+                const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+                step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f);
+                step(o, x + 1, y + 1, kDiag), step(o, x - 1, y + 1, kDiag);
+            }
+    };
+    std::vector<uint8_t> land(n, 0);  // theirs or the ring's: no edge between them
+    for (int y = 0; y < f.h; ++y)
+        for (int x = 0; x < f.w; ++x) {
+            const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+            land[o] = count[o] || (alsoLand && alsoLand(x + f.x0, y + f.y0)) ? 1 : 0;
+        }
+    // the gaps closed (land grown by kFarGap, then shrunk by it): theirs - the nearest of theirs' height and light
+    {
+        std::vector<float> grown, shrunk, toTheirs;
+        std::vector<int32_t> nearest;
+        chamfer([&](size_t o) { return land[o] != 0; }, false, grown, nullptr);
+        chamfer([&](size_t o) { return grown[o] > float(kFarGap); }, true, shrunk, nullptr);
+        chamfer([&](size_t o) { return count[o] != 0; }, false, toTheirs, &nearest);
+        for (size_t o = 0; o < n; ++o) {
+            if (land[o] || !(grown[o] <= float(kFarGap)) || !(shrunk[o] > float(kFarGap)) || nearest[o] < 0) continue;
+            const size_t s = size_t(nearest[o]);
+            sum[o] = sum[s] / float(count[s]), lit[o] = lit[s] / float(count[s]), count[o] = 1;
+            land[o] = 1;
+        }
+    }
+    // how far in from where none lies: the outer edge 0, kFarEase cells in whole
+    std::vector<float> in(n, kFar);
+    for (size_t o = 0; o < n; ++o)
+        if (!land[o]) in[o] = 0.0f;
+    const auto relax = [&](size_t o, int x, int y, float step) {
+        if (x < 0 || y < 0 || x >= f.w || y >= f.h) return;  // off the box: none lies there
+        in[o] = std::min(in[o], in[size_t(y) * size_t(f.w) + size_t(x)] + step);
+    };
+    for (int y = 0; y < f.h; ++y)
+        for (int x = 0; x < f.w; ++x) {
+            const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+            if (x == 0 || y == 0 || x == f.w - 1 || y == f.h - 1) in[o] = std::min(in[o], land[o] ? 1.0f : 0.0f);
+            relax(o, x - 1, y, 1.0f), relax(o, x, y - 1, 1.0f);
+            relax(o, x - 1, y - 1, kDiag), relax(o, x + 1, y - 1, kDiag);
+        }
+    for (int y = f.h - 1; y >= 0; --y)
+        for (int x = f.w - 1; x >= 0; --x) {
+            const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+            relax(o, x + 1, y, 1.0f), relax(o, x, y + 1, 1.0f);
+            relax(o, x + 1, y + 1, kDiag), relax(o, x - 1, y + 1, kDiag);
+        }
+    f.height.assign(n, 0.0f);
+    f.share.assign(n, 0.0f);
+    f.light.assign(n, 1.0f);
+    for (size_t o = 0; o < n; ++o) {
+        if (!count[o]) continue;
+        f.height[o] = sum[o] / float(count[o]);
+        f.light[o] = lit[o] / float(count[o]);
+        float s = std::clamp((in[o] - 1.0f) / float(kFarEase), 0.0f, 1.0f);  // its own edge (1 from none) 0
+        f.share[o] = s * s * (3.0f - 2.0f * s);
+    }
+    return f;
+}
+
 size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
     const auto mean = [](const gnd::Cell& c) { return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f; };
     const auto inside = [](const gnd::Ground& g, int x, int y) {

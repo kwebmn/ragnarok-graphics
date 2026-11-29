@@ -560,3 +560,35 @@ TEST(outskirts_the_seas_frame_in_tiles) {
         CHECK(*std::max_element(zs, zs + 3) - *std::min_element(zs, zs + 3) <= most);
     }
 }
+
+// 3.0.24-beta.80 (idea 6): the far maps' real ground (Options::farGround) - the land past the edge eased to it by how
+// much a corner is theirs, as it was where none lies; its vertices' light by theirs
+TEST(outskirts_the_far_maps_ground_taken) {
+    const gnd::Ground g = groundOf();  // 16 x 16
+    outskirts::Options none;
+    none.relief = false;
+    outskirts::Options o = none;
+    o.farGround = [](int x, int, outskirts::FarPoint& p) {
+        p.share = x >= 90 && x <= 110 ? 1.0f : x >= 80 && x <= 120 ? 0.5f : 0.0f;
+        p.height = -200.0f;
+        p.light = 0.5f;
+        return p.share > 0.0f;
+    };
+    CHECK(std::fabs(outskirts::heightAt(g, o, 100.0f, 8.0f) - (-200.0f)) < 1e-2f);
+    const float own = outskirts::heightAt(g, none, 115.0f, 8.0f);
+    CHECK(std::fabs(outskirts::heightAt(g, o, 115.0f, 8.0f) - (own + (-200.0f - own) * 0.5f)) < 1e-2f);
+    CHECK(std::fabs(outskirts::heightAt(g, o, 200.0f, 8.0f) - outskirts::heightAt(g, none, 200.0f, 8.0f)) < 1e-4f);
+    // a vertex deep in theirs half as bright as there unlit by them (127.5: the edge's own light)
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Mesh lit = outskirts::build(g, atlas, terrain::Sun{}, o);
+    const terrain::Mesh plain = outskirts::build(g, atlas, terrain::Sun{}, none);
+    const auto greyAt = [&g](const terrain::Mesh& m, float cx, float cy) {
+        for (const terrain::Vertex& v : m.vertices)
+            if (std::fabs(v.pos[0] / g.zoom + 8.0f - cx) < 0.5f && std::fabs(v.pos[2] / g.zoom + 8.0f - cy) < 0.5f)
+                return int(v.color & 0xFFu);
+        return -1;
+    };
+    const int a = greyAt(lit, 96.0f, 8.0f), b = greyAt(plain, 96.0f, 8.0f);
+    CHECK(a >= 0 && b > 0);
+    CHECK(std::abs(a * 2 - b) <= 2);
+}

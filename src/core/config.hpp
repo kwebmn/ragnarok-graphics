@@ -265,6 +265,12 @@ struct EffectSettings {
     // [view3d] ease_seams - the near ring's neighbours' borders by the seams (the makers' ledges, trenches and ridges
     // no one walks on) eased to the ground across (nearring::softenBorders); from the next map read
     bool easeSeams = true;
+    // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», ideas 6 and
+    // 2): [view3d] far_maps - past the near ring the next maps' real ground (their hills and valleys, their light,
+    // their water) in the made-up land's place; [view3d] world_sea - past a coast the open sea of the world map's
+    // painting (worldmap::ocean); both from the next map read
+    bool farMaps = true;
+    bool worldSea = true;
     // 3.0.16-beta.25 (the owner: «давай» - the body's stamp, from nostalRE): body_stamp - after the game's characters'
     // sprites (drawn writing no depth) each one's shape put into the depth a little behind its feet: an effect drawn
     // after them falls behind the body where it lies behind it (a ring's far half), in front where it lies in front

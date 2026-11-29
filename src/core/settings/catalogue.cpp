@@ -179,6 +179,8 @@ std::vector<Group> build() {
                          D("view3d.airships"),  // 3.0.24-beta.74 (a detail: the group's seven basic rows full)
                          D("view3d.world_bend"), D("view3d.haze"),  // 3.0.24-beta.78
                          D("view3d.ease_seams").need("view3d.near_maps"),  // 3.0.24-beta.79
+                         D("view3d.far_maps").need("view3d.near_maps"),    // 3.0.24-beta.80
+                         D("view3d.world_sea").need("view3d.near_maps"),
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
                          B("view3d.dawn")}));
     out.push_back(group(Area::View3d, Text::FxGroupPlants,
@@ -406,7 +408,8 @@ std::vector<Group> build() {
         "effects.dragonflies",    "ai.generate",             "view3d.near_maps",  // .24-b68: the ring
         "view3d.airships",  // 3.0.24-beta.74
         "view3d.world_bend",  "view3d.haze",  // 3.0.24-beta.78
-        "view3d.ease_seams"};  // 3.0.24-beta.79
+        "view3d.ease_seams",  // 3.0.24-beta.79
+        "view3d.far_maps",   "view3d.world_sea"};  // 3.0.24-beta.80
     for (Group& g : out)
         for (Row& r : g.rows) {
             for (const EffectNeed& n : kEffectNeeds)

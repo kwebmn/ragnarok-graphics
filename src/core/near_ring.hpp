@@ -116,6 +116,21 @@ std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int heig
 constexpr int kBorderFull = 16, kBorderMost = 24;  // eased whole up to kBorderFull, less to none at kBorderMost
 size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
                     const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved = nullptr);
+// 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6 «надо
+// делать»): the next maps past the near ring on our grid (the outskirts' far ground) - each piece placed and lifted as
+// a neighbour, its topped cells' corners' heights; a corner how much it is theirs: 1 inside, less within kFarEase of a
+// piece's edge, 0 off them (two over one: the more theirs); its light the corner's cells' lightmaps against the
+// piece's mean (0.3-2). Corners `margin` round our ground. alsoLand: a corner (our grid) of the near ring's own land -
+// no edge of theirs against it (none of theirs there either). A gap narrower than 2 kFarGap between land (theirs, the
+// ring's) closed with theirs - its height the nearest of theirs (the sheet's places leave a few cells between)
+constexpr int kFarEase = 12, kFarGap = 8;
+struct FarGround {
+    int x0 = 0, y0 = 0, w = 0, h = 0;  // its corners' box on our grid: x0 .. x0 + w - 1
+    std::vector<float> height, share, light;
+    outskirts::FarPoint at(int x, int y) const;  // off them: share 0
+};
+FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
+                      const std::function<bool(int x, int y)>& alsoLand = nullptr);
 // The ring's neighbours eased by their seams together (softenBorder each): across a seam with ours our height (it
 // stays: the game's own near), between two neighbours the middle of their two edges (both eased to it: they meet)
 struct Border {

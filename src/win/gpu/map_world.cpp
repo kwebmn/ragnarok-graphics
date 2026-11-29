@@ -25,6 +25,7 @@
 #include "core/room_blocks.hpp"
 #include "core/pack_source.hpp"
 #include "core/real_horizon.hpp"
+#include "core/world_ocean.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/reference_index.hpp"
 #include "core/reference_pack.hpp"
@@ -90,6 +91,8 @@ struct MapWorld::Shared {
     bool outskirtsRelief = true;            // 3.0.22-beta.16: off under the horizon panorama
     bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
     bool easeSeams = true;                  // 3.0.24-beta.79: their borders by the seams eased
+    bool farMaps = true;                    // 3.0.24-beta.80: the next maps' real ground past the ring
+    bool worldSea = true;                   // 3.0.24-beta.80: the world map painting's open sea past a coast
     std::unique_ptr<OwnGround> doneOwn;
     std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
     bool doneOk = false;
@@ -195,6 +198,15 @@ void MapWorld::setEaseSeams(bool wanted) {
     easeSeams_ = wanted;
     EnterCriticalSection(&shared_->lock);
     shared_->easeSeams = wanted;
+    LeaveCriticalSection(&shared_->lock);
+}
+
+void MapWorld::setFarMaps(bool farMaps, bool worldSea) {
+    if (farMaps == farMaps_ && worldSea == worldSea_) return;
+    farMaps_ = farMaps, worldSea_ = worldSea;
+    EnterCriticalSection(&shared_->lock);
+    shared_->farMaps = farMaps;
+    shared_->worldSea = worldSea;
     LeaveCriticalSection(&shared_->lock);
 }
 
@@ -531,6 +543,8 @@ void MapWorld::loop() {
             const bool outskirtsRelief = shared_->outskirtsRelief;  // 3.0.22-beta.16
             const bool nearRing = shared_->nearRing;  // 3.0.24-beta.61
             const bool easeSeams = shared_->easeSeams;  // 3.0.24-beta.79
+            const bool farMapsWanted = shared_->farMaps;  // 3.0.24-beta.80
+            const bool worldSeaWanted = shared_->worldSea;
             LeaveCriticalSection(&shared_->lock);
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
@@ -599,6 +613,22 @@ void MapWorld::loop() {
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
+                    // 3.0.24-beta.80 (idea 6): the next maps past the ring - their real ground in the outskirts'
+                    // place, their water with the neighbours'
+                    struct FarMap {
+                        std::string map;
+                        gnd::Ground g;
+                        rsw::World w;
+                        bool world = false;
+                        float dx = 0, dz = 0, lift = 0;
+                    };
+                    std::vector<FarMap> farMaps;
+                    std::unique_ptr<nearring::FarGround> farGround;
+                    // 3.0.24-beta.80 (idea 2): our tile on the sheet (the world map painting's pixels)
+                    struct {
+                        bool known = false;
+                        float l = 0, t = 0, w = 0, h = 0;
+                    } ourTile;
                     size_t healedOurs = 0, healedTheirs = 0;  // 3.0.24-beta.62: the makers' filler healed
                     const ULONGLONG nearFrom = GetTickCount64();
                     if (sizeof(void*) == 8 && nearRing && !own->wallsOnly && outdoors(name)) {  // .62: 64-bit alone
@@ -646,6 +676,10 @@ void MapWorld::loop() {
                             worldplace::Map oursAt;
                             oursAt.map = name, oursAt.w = full.width * 2, oursAt.h = full.height * 2;
                             tileOf(name, oursAt);
+                            for (const worldmap::Tile& t : sheet.world)  // 3.0.24-beta.80 (idea 2)
+                                if (t.map == name)
+                                    ourTile.known = true, ourTile.l = float(t.l), ourTile.t = float(t.t),
+                                    ourTile.w = float(t.w), ourTile.h = float(t.h);
                             std::vector<worldplace::Map> places;
                             for (const NearMap& nm : nearMaps) {
                                 worldplace::Map at;
@@ -675,6 +709,38 @@ void MapWorld::loop() {
                             nearMaps = std::move(kept);
                             LOG_INFO("near ring: %s - placed (%zu warps known): %s", name.c_str(), warps.size(),
                                      how.c_str());
+                        }
+                        // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть
+                        // мир», idea 6 «надо делать»): the next maps past these on the sheet - their real ground in
+                        // the made-up land's place (by the sheet, lifted to ours; their filler healed), their water
+                        if (!nearMaps.empty() && farMapsWanted) {
+                            std::set<std::string> taken = {name};
+                            for (const realhz::Neighbour& n : realhz::neighbours(sheet, name, 1)) taken.insert(n.map);
+                            std::string farHow;
+                            for (const realhz::Neighbour& n : realhz::neighbours(sheet, name, 2)) {
+                                if (taken.count(n.map)) continue;
+                                FarMap fm;
+                                fm.map = n.map;
+                                fm.dx = n.dx, fm.dz = n.dz;
+                                std::vector<uint8_t> fb;
+                                std::string fwhy;
+                                if (!readGame("data\\" + n.map + ".gnd", fb) ||
+                                    !gnd::parse(fb.data(), fb.size(), fm.g, fwhy))
+                                    continue;
+                                fm.world = readGame("data\\" + n.map + ".rsw", fb) &&
+                                           rsw::parse(fb.data(), fb.size(), fm.w, fwhy);
+                                outskirts::Options farFiller;
+                                farFiller.water = fm.world && fm.w.waterKnown;
+                                farFiller.waterLevel = fm.w.waterLevel;
+                                nearring::healFiller(fm.g, farFiller, nullptr, false);
+                                fm.lift = nearring::liftOf(full, fm.g, w.waterKnown, w.waterLevel,
+                                                           fm.world && fm.w.waterKnown, fm.w.waterLevel);
+                                farHow += (farHow.empty() ? "" : ", ") + n.map;
+                                farMaps.push_back(std::move(fm));
+                            }
+                            if (!farMaps.empty())
+                                LOG_INFO("near ring: %s - the next %zu maps' real ground past it: %s", name.c_str(),
+                                         farMaps.size(), farHow.c_str());
                         }
                         // 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»): a sea's
                         // neighbour's land by its edge that no one walks on (its .gat) - the makers' backdrop of the
@@ -783,6 +849,20 @@ void MapWorld::loop() {
                                 LOG_INFO("near ring: %s - %zu cells of nothing between the maps' ground filled across",
                                          name.c_str(), gaps);
                             nearring::stitch(*merged, nearring::kStitch);
+                            // 3.0.24-beta.80 (idea 6): the next maps on our grid - eased by their edges against
+                            // nothing, whole up to the ring's own land and ours
+                            if (!farMaps.empty()) {
+                                std::vector<nearring::Piece> farPieces;  // («far» a macro of Windows' headers)
+                                for (const FarMap& fm : farMaps) farPieces.push_back({&fm.g, fm.dx, fm.dz, fm.lift});
+                                const nearring::Merged& mr = *merged;
+                                const int ow = full.width, oh = full.height;
+                                farGround = std::make_unique<nearring::FarGround>(nearring::farGroundOf(
+                                    full, farPieces, outskirts::kRing + 2 * outskirts::kChunkCells,
+                                    [&mr, ow, oh](int x, int y) {
+                                        const bool ourOwn = x >= 0 && y >= 0 && x < ow && y < oh;
+                                        return ourOwn || mr.covers(x + mr.ox, y + mr.oy);
+                                    }));
+                            }
                         }
                     }
                     // a picture at most kNearTexels a side (a neighbour's: its larger levels let go)
@@ -998,6 +1078,19 @@ void MapWorld::loop() {
                         // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «если дыра листа рядом с морской картой,
                         // рисовать там море, а не землю»; the full check: south of Alberta a flat green slab over the
                         // sea): a hole by a sea's map (ours or a neighbour) sea - the land sunk to the bed, our frame
+                        // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie - our sea's frame left out
+                        // over it where it is wholly theirs (a land's lifted by medians lies under a sea's map's water:
+                        // the near ring's rule of .73 for them too), kept over their edges eased to it
+                        if (farGround) {
+                            ring.farGround = [&farGround](int x, int y, outskirts::FarPoint& p) {
+                                p = farGround->at(x, y);
+                                return p.share > 0.0f;
+                            };
+                            const std::function<bool(int, int)> nearOwn = ring.ownWater;
+                            ring.ownWater = [nearOwn, &farGround](int x, int y) {
+                                return (nearOwn && nearOwn(x, y)) || farGround->at(x, y).share > 0.99f;
+                            };
+                        }
                         std::vector<nearring::Box> holeMaps;
                         if (merged) {
                             holeMaps.push_back({{merged->ox, merged->oy, merged->ox + full.width,
@@ -1014,6 +1107,30 @@ void MapWorld::loop() {
                                 };
                                 LOG_INFO("near ring: %s - the sheet's holes by %zu sea's map(s) of %zu are sea",
                                          name.c_str(), seas, holeMaps.size());
+                            }
+                        }
+                        // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира», idea 2): past a
+                        // coast the world map painting's open sea (worldmap::ocean) - the land sunk to the sea's bed,
+                        // our sea's frame over it; a map with water of its own ([view3d] world_sea)
+                        if (ourTile.known && w.waterKnown && worldSeaWanted && ourTile.w > 0.0f && ourTile.h > 0.0f) {
+                            const float tl = ourTile.l, tt = ourTile.t, tw = ourTile.w, th = ourTile.h;
+                            const int gw = full.width, gh = full.height;
+                            const auto oceanAt = [tl, tt, tw, th, gw, gh](int x, int y) {  // the sheet's y down: south
+                                return worldmap::ocean(tl + float(x) / float(gw) * tw,
+                                                       tt + th - float(y) / float(gh) * th);
+                            };
+                            size_t oceanSeen = 0;
+                            for (int y = -outskirts::kRing; y <= gh + outskirts::kRing; y += 16)
+                                for (int x = -outskirts::kRing; x <= gw + outskirts::kRing; x += 16)
+                                    oceanSeen += oceanAt(x, y) ? 1 : 0;
+                            if (oceanSeen) {
+                                const std::function<float(int, int)> holes = ring.holeSea;
+                                ring.seaHoles = true;
+                                ring.holeSea = [holes, oceanAt](int x, int y) {
+                                    return oceanAt(x, y) ? 1.0f : holes ? holes(x, y) : 0.0f;
+                                };
+                                LOG_INFO("near ring: %s - the world map's open sea round it (%zu of its samples)",
+                                         name.c_str(), oceanSeen);
                             }
                         }
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
@@ -1140,9 +1257,21 @@ void MapWorld::loop() {
                             nearWaterQuads += theirs.vertices.size() / 4;
                             if (nearWaterKind < 0) nearWaterKind = nm.w.waterType;
                         }
-                    if (nearWaterQuads)
-                        LOG_INFO("near ring: %s - its neighbours' water, %zu cells (kind %d)", name.c_str(),
-                                 nearWaterQuads, nearWaterKind);
+                    size_t farWaterQuads = 0;  // 3.0.24-beta.80 (idea 6): the next maps' too
+                    if (own->nearRing)
+                        for (const FarMap& fm : farMaps) {
+                            if (!fm.world || !fm.w.waterKnown || fm.w.waterType == 4) continue;
+                            const terrain::Mesh theirs = nearring::waterOf(
+                                full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel, fm.w.waveHeight);
+                            if (theirs.vertices.empty()) continue;
+                            nearring::appendMesh(own->water, theirs, {});
+                            farWaterQuads += theirs.vertices.size() / 4;
+                            if (nearWaterKind < 0) nearWaterKind = fm.w.waterType;
+                        }
+                    std::vector<FarMap>().swap(farMaps);  // their grounds no longer wanted
+                    if (nearWaterQuads || farWaterQuads)
+                        LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d)",
+                                 name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind);
                     // its pictures: ours, or the first watery neighbour's where we have none (3.0.24-beta.62)
                     const int waterKind = w.waterKnown && own->nearWaterFrom > 0 ? w.waterType
                                           : nearWaterKind >= 0                    ? nearWaterKind

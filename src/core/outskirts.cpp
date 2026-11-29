@@ -278,6 +278,10 @@ public:
                                         (0.3f + 0.7f * ridged(cx / 110.0f, cy / 110.0f, o_.seed + 7u));
                 base -= (hills + mountains) * (1.0f - wet);
             }
+            // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie
+            FarPoint real;
+            if (o_.farGround && o_.farGround(i, j, real) && real.share > 0.0f && std::isfinite(real.height))
+                base += (real.height - base) * std::min(real.share, 1.0f);
         }
         kept = base;
         return base;
@@ -595,7 +599,10 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 v.normal[0] = dx / len, v.normal[1] = -1.0f / len, v.normal[2] = dz / len;
                 const float into[3] = {-v.normal[0], -v.normal[1], -v.normal[2]};
                 const float light = float((terrain::lit(0xFFFFFFFFu, sun, into) >> 8) & 0xFFu);
-                const float ratio = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
+                float ratio = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
+                FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
+                if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
+                    ratio *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
                 const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
                 v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
                 const float span = plan.spanOf(texture);
