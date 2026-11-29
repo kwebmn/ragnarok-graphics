@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.73 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: no more long olive strip between two seas by Izlude. It was the edge of Izlude's own map, with the mainland's cliff and meadow. No one walks on it, so where a neighbouring map's water lies past that edge it is now laid on the sea bed. The short landing of Izlude's north way stays.
+- 3D view: the sea frame round a map no longer floods neighbouring fields. For example, seen from Prontera, prt_fild07 stood under 15 units of water. Census of 176 maps: 1.66 million cells under water on 71 maps before; now only the coasts of sea neighbours whose water level differs, as before.
+- 3D view: the neighbouring maps' black border (the map makers' filler) now lies at the height of the real ground beside it and no longer stands as a ledge over the sea. Such ledges were on 92 maps.
+
 # uaRO Graphics 3.0.24-beta.72 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: the neighbouring fields' trees, bushes and rocks stand by the seams again - beta .71 removed them together with the town wall copies. Now only copies of a town's structures between a town and a field go (a census of 176 maps: 3480 models on 58 maps instead of 19211 on 172).
