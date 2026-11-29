@@ -50,6 +50,8 @@ struct Merged {
     int ourWidth = 0, ourHeight = 0;
     std::vector<uint8_t> filled;
     std::vector<float> gapWater;  // 3.0.24-beta.87: a filled cell's corners' water surface (4 a cell), NaN none
+    // 3.0.24-beta.94: each cell's owner - ours -1, a piece its index (the first placed there), -2 none
+    std::vector<int16_t> owner;
     bool has(int x, int y) const;  // a cell of it with ground (a top)
 };
 
@@ -231,8 +233,10 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
 constexpr int kWaterChunk = 32;
 // 3.0.24-beta.87: `surface` (its corners' water surface, softenBorder's; NaN none) - a cell with all four known laid
 // a quad of its own at them where some corner of its ground lies under them; its flat water left out there
+// 3.0.24-beta.94: `mine` - whether its cell (x, y) is its own in the merged grid (null: all): another's left out
 terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
-                      const std::vector<float>* surface = nullptr);
+                      const std::vector<float>* surface = nullptr,
+                      const std::function<bool(int x, int y)>& mine = nullptr);
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,

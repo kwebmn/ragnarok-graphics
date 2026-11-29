@@ -359,6 +359,31 @@ TEST(near_ring_a_sea_maps_bed_dark) {
     CHECK((mesh.vertices[1].color & 0xFFu) == 0x80u);  // the other: as it was
 }
 
+// 3.0.24-beta.94 (the census of 30.11: the neighbours' wet cells over ours or another's - gef_fild07 358 and 5500,
+// geffen 13507 - their water drawn twice there, a band of doubled water by the seams): the merged grid knows each
+// cell's owner (ours -1, the pieces by their order, -2 none), a neighbour's water on its own cells alone
+TEST(near_ring_water_on_its_own_cells_alone) {
+    const gnd::Ground ours = flat(4, 4, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(4, 4, 30.0f, "sand.bmp", 200), b = flat(4, 4, 30.0f, "sand.bmp", 200);
+    // a east of ours, b over a's east half (two of its columns)
+    const std::vector<nearring::Piece> pieces = {{&a, 8.0f, 0.0f, 0.0f}, {&b, 12.0f, 0.0f, 0.0f}};
+    const nearring::Merged m = nearring::merge(ours, pieces);
+    CHECK_EQ(m.owner.size(), m.g.cells.size());
+    CHECK_EQ(m.owner[size_t(1 * m.g.width + m.ox + 1)], int16_t(-1));  // ours
+    const nearring::Merged::Rect& rb = m.rects[1];
+    CHECK_EQ(m.owner[size_t(rb.y0 * m.g.width + rb.x0)], int16_t(0));      // b's first column: a's before it
+    CHECK_EQ(m.owner[size_t(rb.y0 * m.g.width + rb.x0 + 3)], int16_t(1));  // past a: b's
+    const auto mine = [&](int x, int y) {
+        return m.owner[size_t((rb.y0 + y) * m.g.width + rb.x0 + x)] == int16_t(1);
+    };
+    const terrain::Mesh all = nearring::waterOf(ours, pieces[1], 10.0f, 0.0f);
+    const terrain::Mesh own = nearring::waterOf(ours, pieces[1], 10.0f, 0.0f, nullptr, mine);
+    float leastAll = 1e9f, leastOwn = 1e9f;
+    for (const terrain::Vertex& v : all.vertices) leastAll = std::min(leastAll, v.pos[0]);
+    for (const terrain::Vertex& v : own.vertices) leastOwn = std::min(leastOwn, v.pos[0]);
+    CHECK(!own.vertices.empty() && leastOwn > leastAll + 15.0f);  // its first two columns, a's, left out
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
