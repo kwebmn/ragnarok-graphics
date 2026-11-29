@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.75 — what's new · 2026-11-29
+
+- 3D view: airships no longer fly into each other. Each new pass checks its way against the ships already in the sky and takes one on which they never come nearer than 600 units.
+- 3D view, «Сусідні карти поруч»: in Prontera, looking at the neighbouring maps, the frame rate fell to 45. The neighbours' far models (trees, houses) were worked out on one processor core - 4.5 ms a frame, up to 17 ms in the worst frames. Now they are worked out on several cores.
+
 # uaRO Graphics 3.0.24-beta.74 — what's new · 2026-11-29
 
 - 3D view: airships now fly in the sky over every map outdoors - the game's own model, the one moored at Izlude, Juno and Einbroch. Three ships one after another come out of the haze, cross slowly and go; they are seen from anywhere on the map. To turn them off: Alt+O → «3D-режим» → «Небо й обрій» → «Дирижаблі в небі». Direct3D 12.
