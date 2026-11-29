@@ -40,6 +40,11 @@ struct Merged {
     };
     std::vector<Rect> rects;     // the pieces', in their order
     bool covers(int x, int y) const;  // a cell of it (outside it too) within a piece's rectangle
+    // 3.0.24-beta.76: this map's own cells in it (from ox, oy); the cells fillGaps filled (in `theirs` too, covers'
+    // own: the outskirts leave them)
+    int ourWidth = 0, ourHeight = 0;
+    std::vector<uint8_t> filled;
+    bool has(int x, int y) const;  // a cell of it with ground (a top)
 };
 
 // 3.0.24-beta.62: `oursHealed` (ours' cells, 1 a healed filler's) - those of ours the ring draws (theirs and healed)
@@ -104,6 +109,17 @@ constexpr float kSeaBed = 20.0f;   // a sea floor's cells under its water (seaFl
 constexpr int kBackdropEdge = 12;  // cells from the edge a backdrop's land lies within
 constexpr int kBackdropPast = 6;   // cells past the edge the world is looked at
 constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's landing)
+// 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»: by
+// prt_fild06 two rows of nothing past prt_fild08's ground, and in the five-row gap of the places the outskirts' bed 94
+// between beds of 100 and 110 - a pale band across the sea): a cell with nothing whose row or column meets ground on
+// both sides within `most` cells filled across - its corners eased from one side's edge to the other's, the nearer
+// side's surface; in `theirs` and `filled`. Not ours (the game's and the outskirts'), not deeper than kGapMargin within
+// a piece's rectangle (a map's own holes), not in a piece `keepOpen` names (hung in the sky: yuno, gonryun)
+constexpr int kGapFill = 8, kGapMargin = 4;
+size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {});
+// a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
+// rest 6.8 % at most - Prontera's open margin all round)
+bool hungGround(const gnd::Ground& g);
 // The piece's first cell in our grid (merge's place for it)
 void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y);
 // 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»: izlude's north - Prontera's cliff

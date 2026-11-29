@@ -73,6 +73,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
         maxX = std::max(maxX, px[p] + g.width), maxY = std::max(maxY, py[p] + g.height);
     }
     m.ox = -minX, m.oy = -minY;
+    m.ourWidth = w, m.ourHeight = h;  // 3.0.24-beta.76
     for (size_t p = 0; p < pieces.size(); ++p)
         m.rects.push_back({px[p] + m.ox, py[p] + m.oy, px[p] + m.ox + pieces[p].g->width,
                            py[p] + m.oy + pieces[p].g->height});
@@ -163,10 +164,88 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
 bool Merged::covers(int x, int y) const {
     for (const Rect& r : rects)
         if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return true;
-    // 3.0.24-beta.62: our healed filler - the ring draws it
+    // 3.0.24-beta.62: our healed filler - the ring draws it; 3.0.24-beta.76: and the gaps filled
     if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
-    return at < healed.size() && healed[at] != 0;
+    return (at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0);
+}
+
+bool Merged::has(int x, int y) const {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    return at < g.cells.size() && g.cells[at].top >= 0;
+}
+
+bool hungGround(const gnd::Ground& g) {
+    const size_t all = g.width > 0 && g.height > 0 ? size_t(g.width) * size_t(g.height) : 0;
+    if (!all || g.cells.size() < all) return false;
+    size_t open = 0;
+    for (size_t i = 0; i < all; ++i) open += g.cells[i].top < 0 ? 1 : 0;
+    return open * 5 >= all;  // a fifth at least (yuno 29.8 %, gonryun 65.1 %; Prontera's margin 6.8 %)
+}
+
+size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen) {
+    gnd::Ground& g = m.g;
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || g.cells.size() < n || most < 1) return 0;
+    const auto at = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
+    const auto ground = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && g.cells[at(x, y)].top >= 0; };
+    const auto mayFill = [&](int x, int y) {
+        if (x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight) return false;  // ours
+        for (size_t k = 0; k < m.rects.size(); ++k) {
+            const Merged::Rect& r = m.rects[k];
+            if (x < r.x0 || y < r.y0 || x >= r.x1 || y >= r.y1) continue;
+            if (k < keepOpen.size() && keepOpen[k]) return false;
+            if (std::min({x - r.x0, y - r.y0, r.x1 - 1 - x, r.y1 - 1 - y}) >= kGapMargin) return false;
+        }
+        return true;
+    };
+    struct Fill {
+        size_t cell;
+        gnd::Cell c;
+    };
+    std::vector<Fill> fills;  // worked out from the ground as it was, then put in
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (ground(x, y) || !mayFill(x, y)) continue;
+            int left = -1, right = -1, down = -1, up = -1;  // the nearest ground each way within `most`
+            for (int d = 1; d <= most && left < 0; ++d) left = ground(x - d, y) ? x - d : -1;
+            for (int d = 1; d <= most && right < 0; ++d) right = ground(x + d, y) ? x + d : -1;
+            for (int d = 1; d <= most && down < 0; ++d) down = ground(x, y - d) ? y - d : -1;
+            for (int d = 1; d <= most && up < 0; ++d) up = ground(x, y + d) ? y + d : -1;
+            const int across = left >= 0 && right >= 0 ? right - left - 1 : INT32_MAX;
+            const int along = down >= 0 && up >= 0 ? up - down - 1 : INT32_MAX;
+            if (across > most && along > most) continue;
+            gnd::Cell c;
+            c.front = c.right = -1;
+            if (along <= across) {  // between the rows: corner rows down + 1 .. up eased
+                const gnd::Cell &a = g.cells[at(x, down)], &b = g.cells[at(x, up)];
+                const auto ease = [&](int row, int side) {
+                    const float t = float(row - (down + 1)) / float(up - (down + 1));
+                    return a.h[2 + side] + (b.h[side] - a.h[2 + side]) * t;
+                };
+                c.h[0] = ease(y, 0), c.h[1] = ease(y, 1), c.h[2] = ease(y + 1, 0), c.h[3] = ease(y + 1, 1);
+                c.top = y - down <= up - y ? a.top : b.top;
+            } else {  // between the columns
+                const gnd::Cell &a = g.cells[at(left, y)], &b = g.cells[at(right, y)];
+                const auto ease = [&](int col, int side) {
+                    const float t = float(col - (left + 1)) / float(right - (left + 1));
+                    return a.h[1 + 2 * side] + (b.h[2 * side] - a.h[1 + 2 * side]) * t;
+                };
+                c.h[0] = ease(x, 0), c.h[1] = ease(x + 1, 0), c.h[2] = ease(x, 1), c.h[3] = ease(x + 1, 1);
+                c.top = x - left <= right - x ? a.top : b.top;
+            }
+            fills.push_back({at(x, y), c});
+        }
+    if (m.theirs.size() < n) m.theirs.resize(n, 0);
+    if (m.filled.size() < n) m.filled.resize(n, 0);
+    for (const Fill& f : fills) {
+        g.cells[f.cell] = f.c;
+        m.theirs[f.cell] = 1;
+        m.filled[f.cell] = 1;
+    }
+    return fills.size();
 }
 
 void stitch(Merged& m, int cells) {

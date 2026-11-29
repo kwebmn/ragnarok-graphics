@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»)
+        {"gaps_filled_76", "3.0.24-beta.76", "view3d.near_maps",
+         {"3D view: no dark lines or pale bands between the maps",
+          "3D-режим: між картами немає темних ліній і світлих смуг",
+          "3D-режим: между картами нет тёмных линий и светлых полос"},
+         {"With «Сусідні карти поруч» drawn, on prt_fild06's south-west shore look south past the sea to Izlude and "
+          "prt_fild08: the sea runs on without a straight pale band, and no dark line lies between the maps' ground.",
+          "Коли «Сусідні карти поруч» малюються, з південно-західного берега prt_fild06 подивіться на південь через "
+          "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
+          "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
+          "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
         // 3.0.24-beta.75 (R-EE2R7D «почемуто фпс упал»: the models past the far plane 4.5 ms a frame, up to 16.9)
         {"far_models_threads_75", "3.0.24-beta.75", "view3d.near_maps",
          {"3D view: frames steady in Prontera looking over the neighbouring maps",
