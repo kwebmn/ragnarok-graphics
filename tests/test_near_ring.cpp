@@ -269,3 +269,47 @@ TEST(near_ring_stitch_from_our_healed_edge) {
     CHECK(std::fabs(at(m, 20, 5).h[0] + 10.0f) < 1e-4f);  // the neighbour's seam corner at the lid's
     CHECK(std::fabs(at(m, 28, 5).h[0] + 40.0f) < 1e-4f);  // 8 cells off: its own
 }
+
+// 3.0.24-beta.62: the neighbours' water in the ring - a sea's map (a quarter of its edge under its water, as the
+// outskirts' sea) given a sea floor under its open cells; its water laid as the game lays it, where the sheet puts it
+TEST(near_ring_sea_map_by_its_edge) {
+    gnd::Ground g = flat(10, 10, 0.0f, "sand.bmp", 200);
+    CHECK(nearring::seaMap(g, -10.0f));  // all of it 10 under the water (up is -y)
+    CHECK(!nearring::seaMap(g, 10.0f));
+    for (int j = 1; j < 9; ++j)
+        for (int i = 1; i < 9; ++i)
+            for (float& v : g.cells[size_t(j) * 10 + size_t(i)].h) v = -40.0f;  // an island: its edge alone wet
+    CHECK(nearring::seaMap(g, -10.0f));
+}
+
+TEST(near_ring_water_of_a_neighbour) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    gnd::Ground east = flat(20, 20, -40.0f, "grass.bmp", 200);
+    for (int j = 0; j < 20; ++j)
+        for (float& v : east.cells[size_t(j) * 20 + 3].h) v = 10.0f;  // a stream under its water at 0
+    const nearring::Piece p{&east, 40.0f, 0.0f, -6.0f};
+    const terrain::Mesh w = nearring::waterOf(ours, p, 0.0f, 0.0f);
+    // flat, its cells joined into rectangles a chunk (the processor places each triangle every picture): fewer than
+    // a quad a cell, all of the stream's 20 cells covered once
+    CHECK(!w.vertices.empty() && w.vertices.size() < size_t(20 * 4));
+    float ox = 0, oz = 0;
+    nearring::offsetOf(ours, p, ox, oz);
+    double area = 0.0;
+    for (const terrain::Batch& b : w.batches)
+        for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+            const terrain::Vertex& a = w.vertices[b.firstVertex + w.indices[i]];
+            const terrain::Vertex& c = w.vertices[b.firstVertex + w.indices[i + 1]];
+            const terrain::Vertex& d = w.vertices[b.firstVertex + w.indices[i + 2]];
+            const double cross = double(c.pos[0] - a.pos[0]) * double(d.pos[2] - a.pos[2]) -
+                                 double(c.pos[2] - a.pos[2]) * double(d.pos[0] - a.pos[0]);
+            area += std::fabs(cross) * 0.5 / 100.0;  // cells of 10 x 10
+        }
+    CHECK(std::fabs(area - 20.0) < 1e-3);
+    for (const terrain::Vertex& v : w.vertices) {
+        CHECK(std::fabs(v.pos[1] + 6.0f) < 1e-4f);  // its level, lifted
+        const float cell = (v.pos[0] - ox) / 10.0f + 10.0f;  // in its own cells
+        CHECK(cell >= 3.0f - 1e-3f && cell <= 4.0f + 1e-3f);
+        CHECK(std::fabs(v.uv[0] - cell * 0.25f) < 1e-4f);  // a picture every four cells, as the game's (wrapped)
+    }
+    for (const terrain::Chunk& c : w.chunks) CHECK(c.lo[0] >= 100.0f);  // east of ours (x 100 our edge)
+}

@@ -547,6 +547,10 @@ void MapWorld::loop() {
                                 healedTheirs += nearring::healFiller(nm.g, theirFiller);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel);
+                                // 3.0.24-beta.62: a sea's map (Izlude, Alberta) a sea floor under its open cells - its
+                                // water laid over them below, no holes in its sea
+                                if (nm.world && nm.w.waterKnown && nearring::seaMap(nm.g, nm.w.waterLevel))
+                                    nm.g = nearring::seaFloor(nm.g, nm.w.waterLevel);
                                 nearMaps.push_back(std::move(nm));
                             }
                         if (!nearMaps.empty()) {
@@ -838,9 +842,36 @@ void MapWorld::loop() {
                         own->waveHeight = w.waveHeight;  // 3.0.4-beta.23: the game holds pitch and speed whole
                         own->wavePitch = int(w.wavePitch);
                         own->waveSpeed = int(w.waveSpeed);
+                    }
+                    // 3.0.24-beta.62: the neighbours' water after ours (drawn at any depth), each at its own level
+                    // lifted - but at our sea's where our sea's frame lies round us already; lava left out
+                    own->nearWaterFrom = own->water.chunks.size();
+                    int nearWaterKind = -1;
+                    size_t nearWaterQuads = 0;
+                    if (own->nearRing)
+                        for (const NearMap& nm : nearMaps) {
+                            if (!nm.world || !nm.w.waterKnown || nm.w.waterType == 4) continue;
+                            const float level = nm.w.waterLevel + nm.lift;
+                            if (!own->seaFrame.empty() && w.waterKnown && std::fabs(level - w.waterLevel) < 1.0f)
+                                continue;
+                            const terrain::Mesh theirs = nearring::waterOf(
+                                full, {&nm.g, nm.dx, nm.dz, nm.lift}, nm.w.waterLevel, nm.w.waveHeight);
+                            if (theirs.vertices.empty()) continue;
+                            nearring::appendMesh(own->water, theirs, {});
+                            nearWaterQuads += theirs.vertices.size() / 4;
+                            if (nearWaterKind < 0) nearWaterKind = nm.w.waterType;
+                        }
+                    if (nearWaterQuads)
+                        LOG_INFO("near ring: %s - its neighbours' water, %zu cells (kind %d)", name.c_str(),
+                                 nearWaterQuads, nearWaterKind);
+                    // its pictures: ours, or the first watery neighbour's where we have none (3.0.24-beta.62)
+                    const int waterKind = w.waterKnown && own->nearWaterFrom > 0 ? w.waterType
+                                          : nearWaterKind >= 0                    ? nearWaterKind
+                                                                                  : w.waterType;
+                    if (!own->water.vertices.empty()) {
                         // its 32 pictures as the game reads them (FUN_004e3b80: water%d%02d.jpg under 워터; a kind
                         // it has none of: the kind modulo 6), as many as there are one after another
-                        for (int kind : {w.waterType, w.waterType % 6}) {
+                        for (int kind : {waterKind, waterKind % 6}) {
                             for (int f = 0; f < 32 && !own->water.vertices.empty(); ++f) {
                                 char file[40];
                                 std::snprintf(file, sizeof file, "\xBF\xF6\xC5\xCD\\water%d%02d.jpg", kind, f);
@@ -848,12 +879,11 @@ void MapWorld::loop() {
                                 if (pic.levels.empty()) break;
                                 own->waterPictures.push_back(std::move(pic));
                             }
-                            if (!own->waterPictures.empty() || kind == w.waterType % 6) break;
+                            if (!own->waterPictures.empty() || kind == waterKind % 6) break;
                         }
-                        if (!own->water.vertices.empty())
-                            LOG_INFO("own ground: %s's %s - level %.1f, waves %.1f, %u cells, %u pictures",
-                                     name.c_str(), w.waterType == 4 ? "lava" : "water", w.waterLevel, w.waveHeight,
-                                     unsigned(own->water.vertices.size() / 4), unsigned(own->waterPictures.size()));
+                        LOG_INFO("own ground: %s's %s - level %.1f, waves %.1f, %u cells, %u pictures",
+                                 name.c_str(), w.waterType == 4 ? "lava" : "water", w.waterLevel, w.waveHeight,
+                                 unsigned(own->water.vertices.size() / 4), unsigned(own->waterPictures.size()));
                     }
                     LOG_INFO("own ground: %s - %u cells' worth in %u chunks, %u triangles, %u of %u textures, "
                              "lightmaps %dx%d; %u cells under models kept no higher than the game's",

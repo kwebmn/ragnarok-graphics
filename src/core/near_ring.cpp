@@ -364,6 +364,93 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     return made;
 }
 
+bool seaMap(const gnd::Ground& g, float level) {
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return false;
+    const auto ground = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < w && y < h && g.cells[size_t(y) * size_t(w) + size_t(x)].top >= 0;
+    };
+    size_t wet = 0, all = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!ground(x, y) || (ground(x - 1, y) && ground(x + 1, y) && ground(x, y - 1) && ground(x, y + 1)))
+                continue;
+            for (const float v : g.cells[size_t(y) * size_t(w) + size_t(x)].h) wet += v > level ? 1 : 0, ++all;
+        }
+    return all > 0 && wet * 4 >= all;
+}
+
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight) {
+    terrain::Mesh out;
+    if (!p.g) return out;
+    const gnd::Ground& g = *p.g;
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return out;
+    const float highest = level - waveHeight;  // up is -y
+    std::vector<uint8_t> wet(size_t(w) * size_t(h), 0);
+    for (size_t i = 0; i < wet.size(); ++i) {
+        const gnd::Cell& c = g.cells[i];
+        wet[i] = c.top >= 0 && (c.h[0] > highest || c.h[1] > highest || c.h[2] > highest || c.h[3] > highest);
+    }
+    const auto at = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
+    float ox = 0, oz = 0;
+    offsetOf(ours, p, ox, oz);
+    const float half[2] = {float(w) / 2.0f, float(h) / 2.0f}, y = level + p.lift;
+    for (int cy0 = 0; cy0 < h; cy0 += kWaterChunk)
+        for (int cx0 = 0; cx0 < w; cx0 += kWaterChunk) {
+            const int cx1 = std::min(cx0 + kWaterChunk, w), cy1 = std::min(cy0 + kWaterChunk, h);
+            terrain::Chunk ch;
+            ch.cellX = cx0, ch.cellY = cy0;
+            ch.firstVertex = uint32_t(out.vertices.size());
+            ch.firstBatch = uint32_t(out.batches.size());
+            terrain::Batch b;
+            b.texture = 0;
+            b.firstVertex = ch.firstVertex;
+            b.firstIndex = uint32_t(out.indices.size());
+            for (int y0 = cy0; y0 < cy1; ++y0)
+                for (int x0 = cx0; x0 < cx1; ++x0) {
+                    if (!wet[at(x0, y0)]) continue;
+                    int x1 = x0 + 1, y1 = y0 + 1;  // the widest run, then as many rows of it as are wet
+                    while (x1 < cx1 && wet[at(x1, y0)]) ++x1;
+                    for (bool whole = true; whole && y1 < cy1;) {
+                        for (int x = x0; x < x1 && whole; ++x) whole = wet[at(x, y1)] != 0;
+                        if (whole) ++y1;
+                    }
+                    for (int yy = y0; yy < y1; ++yy)
+                        for (int x = x0; x < x1; ++x) wet[at(x, yy)] = 0;
+                    const uint32_t first = uint32_t(out.vertices.size()) - b.firstVertex;
+                    for (int k = 0; k < 4; ++k) {  // (x0, y0), (x1, y0), (x0, y1), (x1, y1) as terrain::water's
+                        const int cx = k & 1 ? x1 : x0, cy = k >> 1 ? y1 : y0;
+                        terrain::Vertex v{};
+                        v.pos[0] = (float(cx) - half[0]) * g.zoom + ox;
+                        v.pos[1] = y;
+                        v.pos[2] = (float(cy) - half[1]) * g.zoom + oz;
+                        v.plain = y;
+                        v.normal[1] = -1.0f;
+                        v.uv[0] = float(cx) * 0.25f;
+                        v.uv[1] = float(cy) * 0.25f;
+                        v.color = 0x90FFFFFFu;
+                        out.vertices.push_back(v);
+                    }
+                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) out.indices.push_back(first + k);
+                }
+            b.vertexCount = uint32_t(out.vertices.size()) - b.firstVertex;
+            b.indexCount = uint32_t(out.indices.size()) - b.firstIndex;
+            if (!b.vertexCount) continue;
+            ch.vertexCount = b.vertexCount;
+            ch.batchCount = 1;
+            for (int a = 0; a < 3; ++a) ch.lo[a] = 1e30f, ch.hi[a] = -1e30f;
+            for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k)
+                for (int a = 0; a < 3; ++a) {
+                    ch.lo[a] = std::min(ch.lo[a], out.vertices[k].pos[a]);
+                    ch.hi[a] = std::max(ch.hi[a], out.vertices[k].pos[a]);
+                }
+            out.batches.push_back(b);
+            out.chunks.push_back(ch);
+        }
+    return out;
+}
+
 gnd::Ground seaFloor(const gnd::Ground& g, float level) {
     gnd::Ground s = g;
     if (s.surfaces.empty()) return s;

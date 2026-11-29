@@ -70,6 +70,17 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // source's mean - at the filler's own where that is higher - and kHealLift over that: a lid over the game's own black.
 // `healed` (when given): g's cells, 1 a healed one. The cells healed
 size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr);
+// 3.0.24-beta.62 (the neighbours' water): whether g is a sea's map - of the corners of its ground's edge (its cells
+// with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
+// outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes
+bool seaMap(const gnd::Ground& g, float level);
+// A neighbour's water on the cells the game lays it on (terrain::water's: a top with a corner under its level less the
+// waves' height) where the ring puts it (moved by offsetOf from ours, lifted by p.lift) - flat at its level, its cells
+// joined into rectangles within kWaterChunk cells a side (the renderer places each triangle on the processor every
+// picture: Izlude's sea is 11622 cells), its picture every four cells as the game's (texture coordinates past 1:
+// drawn wrapped)
+constexpr int kWaterChunk = 32;
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight);
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,
