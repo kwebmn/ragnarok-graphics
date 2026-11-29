@@ -541,9 +541,11 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             const float gapY = float(std::max({0, oy - g.height, -(oy + kChunkCells)}));
             const float dmin = std::hypot(gapX, gapY);
             if (dmin > float(o.ring)) continue;
-            if (o.covered && o.covered(ox + kChunkCells / 2, oy + kChunkCells / 2)) continue;  // a neighbour's land
             const int q = dmin < 32.0f ? 1 : dmin < 96.0f ? 2 : dmin < 192.0f ? 4 : dmin < 288.0f ? 8 : 16;
             const int n = kChunkCells / q;
+            // 3.0.24-beta.61/.62: a neighbour's land (the near ring) - each quad left out whose middle lies on it, a
+            // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
+            const auto onNeighbour = [&o, q](int x, int y) { return o.covered && o.covered(x + q / 2, y + q / 2); };
             std::map<int, Part> parts;
             const auto vertexOf = [&](Part& part, int texture, int i, int j) -> uint32_t {
                 int32_t& at = part.grid[size_t(j) * size_t(n + 1) + size_t(i)];
@@ -588,6 +590,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     const int x0 = ox + i * q, y0 = oy + j * q;
                     // the ground's own, or a hole it closes round (q 1 wherever a chunk touches the rectangle)
                     if (q == 1 && !plan.covered(x0, y0)) continue;
+                    if (onNeighbour(x0, y0)) continue;
                     const float mx = float(x0) + 0.5f * float(q), my = float(y0) + 0.5f * float(q);
                     const float bx = std::clamp(mx, 0.0f, float(g.width)), by = std::clamp(my, 0.0f, float(g.height));
                     if (std::hypot(mx - bx, my - by) > float(o.ring)) continue;
@@ -612,10 +615,10 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         const uint32_t u0 = under(part, p0, down), u1 = under(part, p1, down);
                         part.indices.insert(part.indices.end(), {p0, p1, u0, p1, u1, u0});
                     };
-                    if (i == 0) hang(a, c, kSkirt);
-                    if (i == n - 1) hang(b, d, kSkirt);
-                    if (j == 0) hang(a, b, kSkirt);
-                    if (j == n - 1) hang(c, d, kSkirt);
+                    if (i == 0 || onNeighbour(x0 - q, y0)) hang(a, c, kSkirt);
+                    if (i == n - 1 || onNeighbour(x0 + q, y0)) hang(b, d, kSkirt);
+                    if (j == 0 || onNeighbour(x0, y0 - q)) hang(a, b, kSkirt);
+                    if (j == n - 1 || onNeighbour(x0, y0 + q)) hang(c, d, kSkirt);
                     if (q == 1) {  // 3.0.20-beta.42: by the ground's own cells, wherever they lie
                         if (plan.ground(x0 - 1, y0)) hang(a, c, kCurtain);  // the ground west of it
                         if (plan.ground(x0 + 1, y0)) hang(b, d, kCurtain);  // east

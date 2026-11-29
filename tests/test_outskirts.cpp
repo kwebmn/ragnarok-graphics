@@ -429,3 +429,28 @@ TEST(outskirts_left_out_where_a_neighbour_lies) {
     CHECK(!part.chunks.empty() && part.chunks.size() < whole.chunks.size());
     for (const terrain::Chunk& c : part.chunks) CHECK(c.lo[0] < float(g.width) * 0.5f * g.zoom);  // none east of it
 }
+
+// 3.0.24-beta.62: the land left out cell by cell where a neighbour lies - a chunk (32 cells) whose middle is free was
+// drawn whole over a neighbour's ground under part of it, one whose middle lay on it left a hole beside it
+TEST(outskirts_left_out_cell_by_cell) {
+    const gnd::Ground g = groundOf();  // 16 x 16
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.covered = [&g](int x, int) { return x >= g.width && x < g.width + 8; };  // a neighbour 8 cells wide, east
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    bool onIt = false, pastIt = false;
+    for (const terrain::Batch& bt : m.batches)  // a batch's indices from its first vertex
+        for (uint32_t i = bt.firstIndex; i + 3 <= bt.firstIndex + bt.indexCount; i += 3) {
+            float x = 0, z = 0;
+            for (uint32_t k = 0; k < 3; ++k) {
+                const terrain::Vertex& v = m.vertices[bt.firstVertex + m.indices[i + k]];
+                x += v.pos[0] / 3.0f, z += v.pos[2] / 3.0f;
+            }
+            const float cx = x / g.zoom + float(g.width) / 2.0f, cy = z / g.zoom + float(g.height) / 2.0f;
+            if (cy < 0.0f || cy > float(g.height)) continue;  // beside the map's east edge alone
+            if (cx > float(g.width) + 0.05f && cx < float(g.width + 8) - 0.05f) onIt = true;
+            if (cx > float(g.width + 8) + 0.05f && cx < float(g.width + 16)) pastIt = true;
+        }
+    CHECK(!onIt);
+    CHECK(pastIt);
+}
