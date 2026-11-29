@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.90 — what's new · 2026-11-30
+
+- 3D view, «Наступні карти вдалині»: the dark slab in the river at Payon's south seam is gone (R-B5URTU). Where Payon, pay_fild01 and pay_fild07 meet a small hole is left; the next maps' gap filling gave it a far map's height (−91), and the land past the ring jumped up there as a 90-unit wall. A gap by the ring is now filled only from a next map lying within eight cells.
+
 # uaRO Graphics 3.0.24-beta.89 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: no dark slab stands in the river at Payon's south seam any more (R-B5URTU). It was a cliff wall of pay_fild07: its plateau at -92 broke off northwards to the map's open edge, and the wall ran down to the height 0 the editor leaves in empty cells. Empty cells by the neighbouring maps now have the height of the land past the ring, and the wall ends on it. Census: on Payon 10 such walls over 25 units, now 0.
