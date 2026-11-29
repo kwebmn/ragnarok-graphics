@@ -288,7 +288,7 @@ void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<
     }
 }
 
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed) {
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, bool overFiller) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (healed) healed->assign(n, 0);
@@ -344,7 +344,8 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
                         sum += cornerOf(a, (gx - cx) | ((gy - cy) << 1));
                         ++count;
                     }
-                e.lid[k] = std::min(count ? sum / float(count) : mean, g.cells[i].h[k]);  // the higher (up is -y)
+                const float ground = count ? sum / float(count) : mean;
+                e.lid[k] = overFiller ? std::min(ground, g.cells[i].h[k]) : ground;  // the higher (up is -y)
             }
             wave.push_back(e);
         }
@@ -392,6 +393,58 @@ bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std:
     for (const char* c : kCommon)
         if (folder == c) return false;
     return true;
+}
+
+std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int height) {
+    std::vector<uint8_t> out;
+    if (gat.size() < 14 || std::memcmp(gat.data(), "GRAT", 4) != 0 || width <= 0 || height <= 0) return out;
+    int32_t w = 0, h = 0;
+    std::memcpy(&w, gat.data() + 6, 4);
+    std::memcpy(&h, gat.data() + 10, 4);
+    if (w != width * 2 || h != height * 2 || gat.size() < 14 + size_t(w) * size_t(h) * 20) return out;
+    out.assign(size_t(width) * size_t(height), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            uint32_t type = 0;
+            std::memcpy(&type, gat.data() + 14 + (size_t(y) * size_t(w) + size_t(x)) * 20 + 16, 4);
+            if (type != 1 && type != 5) out[size_t(y / 2) * size_t(width) + size_t(x / 2)] = 1;
+        }
+    return out;
+}
+
+void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y) { firstCell(ours, p, x, y); }
+
+size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
+                    const std::function<bool(int x, int y)>& mapWaterPast) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || g.cells.size() < n || walk.size() != n || !mapWaterPast) return 0;
+    std::vector<uint8_t> nearWalk(n, 0);  // within kWalkKeep of a cell walked on
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!walk[size_t(y) * size_t(w) + size_t(x)]) continue;
+            for (int sy = std::max(0, y - kWalkKeep); sy <= std::min(h - 1, y + kWalkKeep); ++sy)
+                for (int sx = std::max(0, x - kWalkKeep); sx <= std::min(w - 1, x + kWalkKeep); ++sx)
+                    nearWalk[size_t(sy) * size_t(w) + size_t(sx)] = 1;
+        }
+    size_t sunk = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            gnd::Cell& c = g.cells[i];
+            const bool land = c.top >= 0 && (c.h[0] < level || c.h[1] < level || c.h[2] < level || c.h[3] < level);
+            const int d = std::min({x, y, w - 1 - x, h - 1 - y});
+            if (!land || nearWalk[i] || d > kBackdropEdge) continue;
+            int px = x, py = y;  // past its nearest edge
+            if (d == x) px = -kBackdropPast;
+            else if (d == w - 1 - x) px = w - 1 + kBackdropPast;
+            else if (d == y) py = -kBackdropPast;
+            else py = h - 1 + kBackdropPast;
+            if (!mapWaterPast(px, py)) continue;
+            for (float& v : c.h) v = level + kSeaBed;  // up is -y
+            ++sunk;
+        }
+    return sunk;
 }
 
 bool seaMap(const gnd::Ground& g, float level) {
@@ -486,7 +539,7 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level) {
     if (s.surfaces.empty()) return s;
     for (gnd::Cell& c : s.cells) {
         if (c.top >= 0) continue;
-        for (float& h : c.h) h = level + 20.0f;  // up is -y
+        for (float& h : c.h) h = level + kSeaBed;  // up is -y
         c.top = 0;
         c.front = c.right = -1;
     }

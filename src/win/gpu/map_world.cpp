@@ -571,7 +571,9 @@ void MapWorld::loop() {
                                 outskirts::Options theirFiller;
                                 theirFiller.water = nm.world && nm.w.waterKnown;
                                 theirFiller.waterLevel = nm.w.waterLevel;
-                                healedTheirs += nearring::healFiller(nm.g, theirFiller);
+                                // 3.0.24-beta.73 (R-RSEB5W): at its real ground's height, over its filler's own too
+                                // (the game never draws its black) - izlude's band stood 45 over its sea
+                                healedTheirs += nearring::healFiller(nm.g, theirFiller, nullptr, false);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel);
                                 // 3.0.24-beta.62: a sea's map (Izlude, Alberta) a sea floor under its open cells - its
@@ -623,6 +625,52 @@ void MapWorld::loop() {
                             nearMaps = std::move(kept);
                             LOG_INFO("near ring: %s - placed (%zu warps known): %s", name.c_str(), warps.size(),
                                      how.c_str());
+                        }
+                        // 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»): a sea's
+                        // neighbour's land by its edge that no one walks on (its .gat) - the makers' backdrop of the
+                        // land past it (izlude's north: Prontera's cliff and meadow, 45 over its sea, a long strip
+                        // between prt_fild06's sea and its own) - laid on its sea's bed where past that edge lies a
+                        // map's water (ours or a neighbour's; a hole of the sheet none - its sea a guess)
+                        size_t sunkBackdrop = 0;
+                        std::string sunkWhere;
+                        if (!nearMaps.empty()) {
+                            std::vector<std::pair<int, int>> first(nearMaps.size());
+                            for (size_t k = 0; k < nearMaps.size(); ++k)
+                                nearring::firstCellOf(full, {&nearMaps[k].g, nearMaps[k].dx, nearMaps[k].dz,
+                                                             nearMaps[k].lift},
+                                                      first[k].first, first[k].second);
+                            const auto under = [](const gnd::Cell& c, float level) {  // up is -y
+                                return c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level;
+                            };
+                            const auto mapWaterAt = [&](int x, int y) {  // our grid
+                                if (x >= 0 && y >= 0 && x < full.width && y < full.height) {
+                                    const gnd::Cell& c = full.cells[size_t(y) * size_t(full.width) + size_t(x)];
+                                    return c.top >= 0 && w.waterKnown && under(c, w.waterLevel);
+                                }
+                                for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                    const NearMap& o = nearMaps[k];
+                                    const int lx = x - first[k].first, ly = y - first[k].second;
+                                    if (lx < 0 || ly < 0 || lx >= o.g.width || ly >= o.g.height) continue;
+                                    const gnd::Cell& c = o.g.cells[size_t(ly) * size_t(o.g.width) + size_t(lx)];
+                                    return c.top >= 0 && o.world && o.w.waterKnown && under(c, o.w.waterLevel);
+                                }
+                                return false;
+                            };
+                            for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                NearMap& nm = nearMaps[k];
+                                std::vector<uint8_t> gat;
+                                if (!nm.sea || !readGame("data\\" + nm.map + ".gat", gat)) continue;
+                                const size_t sunk = nearring::sinkBackdrop(
+                                    nm.g, nm.w.waterLevel, nearring::walkOf(gat, nm.g.width, nm.g.height),
+                                    [&](int x, int y) { return mapWaterAt(first[k].first + x, first[k].second + y); });
+                                if (!sunk) continue;
+                                sunkBackdrop += sunk;
+                                sunkWhere += (sunkWhere.empty() ? "" : ", ") + nm.map + " " + std::to_string(sunk);
+                            }
+                            if (sunkBackdrop)
+                                LOG_INFO("near ring: %s - the sea's maps' land by their edges no one walks on laid on "
+                                         "their sea's bed where a map's water lies past it: %s", name.c_str(),
+                                         sunkWhere.c_str());
                         }
                         if (!nearMaps.empty()) {
                             std::vector<nearring::Piece> pieces;
@@ -829,6 +877,26 @@ void MapWorld::loop() {
                             ring.covered = [&merged](int x, int y) {
                                 return merged->covers(x + merged->ox, y + merged->oy);
                             };
+                        // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's sea frame at its water's 23 over
+                        // prt_fild07's meadows at 38 - 1.66 million cells of the neighbours under a frame on 74 maps):
+                        // the frame left out over a neighbour keeping its own water - a land's, a sea's at our level;
+                        // a sea's at another kept under it (no step of water at its edge)
+                        std::vector<uint8_t> keepsOwn;
+                        if (merged) {
+                            for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k) {
+                                const NearMap& nm = nearMaps[k];
+                                keepsOwn.push_back(!nm.sea || !(nm.world && nm.w.waterKnown) || !w.waterKnown ||
+                                                   std::fabs(nm.w.waterLevel + nm.lift - w.waterLevel) < 1.0f);
+                            }
+                            ring.ownWater = [&merged, &keepsOwn](int x, int y) {
+                                const int X = x + merged->ox, Y = y + merged->oy;
+                                for (size_t k = 0; k < keepsOwn.size(); ++k) {
+                                    const nearring::Merged::Rect& r = merged->rects[k];
+                                    if (keepsOwn[k] && X >= r.x0 && X < r.x1 && Y >= r.y0 && Y < r.y1) return true;
+                                }
+                                return false;
+                            };
+                        }
                         // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «если дыра листа рядом с морской картой,
                         // рисовать там море, а не землю»; the full check: south of Alberta a flat green slab over the
                         // sea): a hole by a sea's map (ours or a neighbour) sea - the land sunk to the bed, our frame
@@ -959,16 +1027,14 @@ void MapWorld::loop() {
                         own->waveSpeed = int(w.waveSpeed);
                     }
                     // 3.0.24-beta.62: the neighbours' water after ours (drawn at any depth), each at its own level
-                    // lifted - but at our sea's where our sea's frame lies round us already; lava left out
+                    // lifted; lava left out. 3.0.24-beta.73: every one - our sea's frame no longer lies over them
+                    // (outskirts::seaFrame leaves the near ring's rectangles out)
                     own->nearWaterFrom = own->water.chunks.size();
                     int nearWaterKind = -1;
                     size_t nearWaterQuads = 0;
                     if (own->nearRing)
                         for (const NearMap& nm : nearMaps) {
                             if (!nm.world || !nm.w.waterKnown || nm.w.waterType == 4) continue;
-                            const float level = nm.w.waterLevel + nm.lift;
-                            if (!own->seaFrame.empty() && w.waterKnown && std::fabs(level - w.waterLevel) < 1.0f)
-                                continue;
                             const terrain::Mesh theirs = nearring::waterOf(
                                 full, {&nm.g, nm.dx, nm.dz, nm.lift}, nm.w.waterLevel, nm.w.waveHeight);
                             if (theirs.vertices.empty()) continue;

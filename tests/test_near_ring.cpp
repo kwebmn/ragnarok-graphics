@@ -3,6 +3,7 @@
 // them, lifted, their textures and lightmaps after ours; ours kept wherever they meet; the seam eased; the ring alone
 // for the third mesh, moved to this map's middle
 #include <cmath>
+#include <cstring>
 #include <string>
 
 #include "core/gnd.hpp"
@@ -242,6 +243,25 @@ TEST(near_ring_heal_filler_leaves_the_sea_bed) {
     CHECK(g.cells[2].top == 1 && !healed[2]);
 }
 
+// 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»: izlude's band of BLACK.BMP at the
+// editor's 0, 45 over its sea, healed at its own height - a raised olive strip between two seas; the census of 176
+// maps: such rims on 92): a neighbour's filler (the game never draws it - no black to hide) healed at the real ground's
+// height, over the filler's own too - under the sea there
+TEST(near_ring_heal_filler_of_a_neighbour_follows_the_ground) {
+    gnd::Ground g = flat(4, 1, 60.0f, "sand.bmp", 200);  // the sea's bed, 60 under the editor's 0 (up is -y)
+    fillerOn(g, 3, 3, 0.0f);                              // the filler at 0, dry over the sea at 45
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 45.0f;
+    CHECK_EQ(nearring::healFiller(g, o, nullptr, false), size_t(1));
+    CHECK_EQ(g.cells[3].top, 0);
+    for (float v : g.cells[3].h) CHECK(std::fabs(v - (60.0f - nearring::kHealLift)) < 1e-4f);  // under the sea
+    gnd::Ground ours = flat(4, 1, 60.0f, "sand.bmp", 200);
+    fillerOn(ours, 3, 3, 0.0f);
+    CHECK_EQ(nearring::healFiller(ours, o), size_t(1));  // ours: over the game's black as before
+    for (float v : ours.cells[3].h) CHECK(std::fabs(v - (0.0f - nearring::kHealLift)) < 1e-4f);
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
@@ -346,4 +366,48 @@ TEST(near_ring_seam_copies_only_a_towns_structures) {
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", tree));    // the field's trees stay
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", bench));   // common props stay
     CHECK(!nearring::seamCopy("yuno_fild01", "yuno_fild02", rock));  // two fields: theirs stays
+}
+
+// 3.0.24-beta.73: a map's .gat by its ground's cells (two by two each) - 1 one a character walks on (a type other than
+// 1 or 5); none when the .gat is not the ground's twice
+TEST(near_ring_walk_of_a_gat) {
+    std::vector<uint8_t> gat(14 + 8 * 20, 0);
+    std::memcpy(gat.data(), "GRAT", 4);
+    gat[4] = 1, gat[5] = 2;
+    const int32_t w = 4, h = 2;
+    std::memcpy(&gat[6], &w, 4);
+    std::memcpy(&gat[10], &h, 4);
+    const auto type = [&gat](int x, int y, uint32_t t) { std::memcpy(&gat[size_t(14 + (y * 4 + x) * 20 + 16)], &t, 4); };
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 4; ++x) type(x, y, x == 1 ? 5u : 1u);
+    type(3, 1, 0);  // the east cell's north-east quarter walked on
+    const std::vector<uint8_t> walk = nearring::walkOf(gat, 2, 1);
+    CHECK(walk.size() == 2 && !walk[0] && walk[1]);
+    CHECK(nearring::walkOf(gat, 3, 1).empty());  // not the ground's twice
+}
+
+// 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»: izlude's north - Prontera's cliff
+// and meadow at the editor's 0, 45 over its sea, its north way's landing on it - a long strip between two seas in the
+// ring): a sea's map's land by its edge laid on its sea's bed where past that edge lies a map's water; the cells round
+// the way walked on kept, its island in the middle kept, all kept where past the edge is land
+TEST(near_ring_a_seas_backdrop_by_its_edge_laid_down) {
+    gnd::Ground g = flat(30, 30, 60.0f, "sand.bmp", 200);  // the sea's bed, its water at 45 (up is -y)
+    const auto raise = [&g](int x0, int x1, int y0, int y1) {
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x)
+                for (float& v : g.cells[size_t(y) * 30 + size_t(x)].h) v = 0.0f;
+    };
+    raise(0, 29, 27, 29);   // the north band
+    raise(13, 16, 13, 16);  // the island in the middle
+    std::vector<uint8_t> walk(900, 0);
+    walk[14 * 30 + 14] = 1;  // the island walked on
+    walk[28 * 30 + 2] = 1;   // the way's landing on the band
+    const gnd::Ground before = g;
+    // water past the north and the east edges (the band's east end looks east)
+    CHECK_EQ(nearring::sinkBackdrop(g, 45.0f, walk, [](int x, int y) { return y >= 30 || x >= 30; }), size_t(90 - 18));
+    for (float v : g.cells[28 * 30 + 20].h) CHECK(std::fabs(v - (45.0f + nearring::kSeaBed)) < 1e-4f);  // under it
+    CHECK(std::fabs(g.cells[28 * 30 + 4].h[0]) < 1e-4f);   // by the way's landing: kept
+    CHECK(std::fabs(g.cells[15 * 30 + 15].h[0]) < 1e-4f);  // the island as it was
+    gnd::Ground land = before;
+    CHECK_EQ(nearring::sinkBackdrop(land, 45.0f, walk, [](int, int) { return false; }), size_t(0));  // land past it
 }

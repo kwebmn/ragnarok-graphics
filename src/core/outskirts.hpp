@@ -37,6 +37,11 @@ struct Options {
     // made though the map's own edge is no sea's (its water's level)
     std::function<float(int x, int y)> holeSea;
     bool seaHoles = false;
+    // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's frame at its water's 23 over prt_fild07's meadows at 38 - a
+    // field under 15 units of sea; 1.66 million cells of the neighbours under a frame on 74 maps): a cell round the map
+    // (its own grid) on a neighbour that keeps its own water - a land's, or a sea's at the frame's level - the sea's
+    // frame left out there (a sea's at another level kept under it: no step of water at its edge)
+    std::function<bool(int x, int y)> ownWater;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the
