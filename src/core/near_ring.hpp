@@ -80,6 +80,11 @@ float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, 
 void stitch(Merged& m, int cells);
 // The merged ground with this map's own cells taken away (no top, no walls): the ring alone
 gnd::Ground ringOnly(const Merged& m);
+// 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river - pay_fild07's plateau's wall down to its open
+// margin's 0): ring's cells with no top that are not ours (a neighbour's open margin, the nothing round the ring)
+// given `corners` (the outskirts' heights at the merged grid's corners, (width + 1) x (height + 1); NaN: kept) - a
+// wall to them ends at the land past the ring
+void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>& corners);
 // A mesh built of the merged ground (terrain::build: its middle at 0) moved so that this map's middle is at 0
 void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
 // The ring's vertices coloured as core/outskirts colours its land (the renderer's ownColours, the third mesh): a grey

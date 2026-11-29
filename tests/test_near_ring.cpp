@@ -314,6 +314,30 @@ TEST(near_ring_a_seams_copy_that_goes_on) {
     CHECK(!nearring::seamGoesOn(-140.0f, -940.0f, 0.0f, 1.0f, 100.0f, 40.0f, {}));    // none of ours
 }
 
+// 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river - pay_fild07's plateau at -92, its wall down to its
+// open margin's 0, the outskirts at -95 past it): the ring's cells of nothing (not ours) given the outskirts' heights
+// there - a wall to them ends at the land past the ring, not at the editor's 0
+TEST(near_ring_nothing_at_the_outskirts_height) {
+    nearring::Merged m;
+    m.g = flat(4, 3, -92.0f, "grass.bmp", 200);  // a neighbour's plateau
+    for (int x = 0; x < 4; ++x) {
+        gnd::Cell& open = m.g.cells[size_t(2 * 4 + x)];  // its open margin: no top, the editor's 0
+        open.top = -1;
+        for (float& v : open.h) v = 0.0f;
+        m.g.cells[size_t(1 * 4 + x)].front = 0;  // its wall to the margin
+    }
+    m.ox = 0, m.oy = 0, m.ourWidth = 1, m.ourHeight = 1;  // ours: the cell (0, 0) alone
+    m.theirs.assign(12, 1);
+    m.theirs[0] = 0;
+    std::vector<float> corners(size_t(5 * 4), -95.0f);  // the outskirts' heights at the merged grid's corners
+    gnd::Ground ring = nearring::ringOnly(m);
+    nearring::nothingAtLand(ring, m, corners);
+    for (int x = 0; x < 4; ++x)
+        for (const float v : ring.cells[size_t(2 * 4 + x)].h) CHECK(std::fabs(v + 95.0f) < 1e-4f);
+    CHECK(std::fabs(ring.cells[0].h[0] + 92.0f) < 1e-4f);  // ours (no top in the ring) as it is
+    CHECK(std::fabs(ring.cells[size_t(1 * 4 + 1)].h[0] + 92.0f) < 1e-4f);  // a cell with ground as it is
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
