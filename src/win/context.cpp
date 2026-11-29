@@ -1723,7 +1723,10 @@ void Context::present(const Rect& source, bool waitForVblank) {
     o.crossPresent = config.crossPresent;  // 3.0.19-beta.9: through the screen's card (gpu/cross_present.cpp)
     // 0.91: quieter in the background; the crowd's limiter thinned out. 3.0.3-beta.3: the music of the main game
     // window alone, unless [windows] others_music
-    soundFrame(foreground, mainWindow_ || config.windowOthersMusic, mainWindow_ || config.windowOthersSounds);
+    // 3.0.24-beta.64 (the owner 29.11 during the full check: «выключить еще и звук»): the volume behind other windows
+    // by the window's real place - a game driven over the MCP counts as in front for its frames alone
+    const bool reallyFront = !window || GetForegroundWindow() == window;
+    soundFrame(reallyFront, mainWindow_ || config.windowOthersMusic, mainWindow_ || config.windowOthersSounds);
     notifier::frame(window, foreground, mainWindow_, config);  // 3.0.4-beta.3: whispers and the like from behind
     g_parts.mark("notifier", nowMs());
     // 3.0.2-beta.13 (beta.12's measure: a map's 102 loading pictures waited 1.68 s for their presents, 60 a second):
