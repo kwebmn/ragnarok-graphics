@@ -396,7 +396,8 @@ void MapWorld::loop() {
             Archive& a = *archives[i];
             open(a);
             if (!a.ok) continue;
-            if (a.grf ? a.g.find(entry) && a.g.read(entry, bytes, error) : a.zip.has(entry) && a.zip.read(entry, bytes, error))
+            if (a.grf ? a.g.find(entry) && a.g.read(entry, bytes, error)
+                      : a.zip.has(entry) && a.zip.read(entry, bytes, error))
                 from = a.path.substr(a.path.find_last_of('\\') + 1);
         }
         rsw::World w;
@@ -413,7 +414,8 @@ void MapWorld::loop() {
                 hidden += e.id > 629;
             }
             LOG_INFO("map objects: %s from %s - %u lamps, %u effects (%u torches, %u the game does not show)",
-                     name.c_str(), from.c_str(), unsigned(w.lights.size()), unsigned(w.effects.size()), torches, hidden);
+                     name.c_str(), from.c_str(), unsigned(w.lights.size()), unsigned(w.effects.size()), torches,
+                     hidden);
         }
         std::string readWhy;  // (3.0.20-beta.54: the readers here - the walls' colour indoors reads pictures too)
         // a file of the game's: the data folder first, then its archives (names as written, or lower case)
