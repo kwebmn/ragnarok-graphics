@@ -8,6 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.62 (the owner 29.11: «всем»; stage 2: «Своя земля» off too, [view3d] near_maps on)
+        {"near_ring_62", "3.0.24-beta.62", "view3d.near_maps",
+         {"3D view: the neighbouring maps for everyone, their water, no black line at the seam",
+          "3D-режим: сусідні карти для всіх, їхня вода, без чорної лінії на шві",
+          "3D-режим: соседние карты для всех, их вода, без чёрной линии на шве"},
+         {"Direct3D 12, «Своя земля» off (as everyone has it). In prt_fild08 raise the camera: past the edge the "
+          "neighbours in 3D - north Prontera's houses right behind the wall, east Izlude with the water of its bay, "
+          "the fields' rivers. Walk up to an edge: their houses and trees stand close by too, not only far off. Where "
+          "the map meets a neighbour no black line or trench. Nearby the game's own land as before. Alt+O - 3D-режим "
+          "- Небо й обрій - «Сусідні карти поруч» off: the old picture back.",
+          "Direct3D 12, «Своя земля» вимкнена (як у всіх). На prt_fild08 підніміть камеру: за краєм сусіди в 3D — на "
+          "півночі будинки Пронтери одразу за стіною, на сході Ізлюд з водою затоки, річки сусідніх полів. Підійдіть "
+          "до краю: їхні будинки й дерева стоять і поруч, а не лише вдалині. Там, де карта сходиться із сусідом, "
+          "немає чорної лінії чи рову. Поблизу земля гри, як раніше. Alt+O — «3D-режим» — «Небо й обрій» — «Сусідні "
+          "карти поруч» вимкнути: повертається стара картина.",
+          "Direct3D 12, «Своя земля» выключена (как у всех). На prt_fild08 поднимите камеру: за краем соседи в 3D — "
+          "на севере дома Пронтеры сразу за стеной, на востоке Изллюд с водой залива, реки соседних полей. Подойдите "
+          "к краю: их дома и деревья стоят и рядом, а не только вдали. Там, где карта сходится с соседом, нет чёрной "
+          "линии или рва. Вблизи земля игры, как раньше. Alt+O — «3D-режим» — «Небо й обрій» — «Сусідні карти "
+          "поруч» выключить: возвращается старая картина."}},
         // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»; stage 1: «Своя земля» on)
         {"near_ring_61", "3.0.24-beta.61", "effects.own_ground",
          {"3D view: the neighbouring maps in 3D past the edge («Своя земля» on)",
