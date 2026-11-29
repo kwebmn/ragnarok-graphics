@@ -121,6 +121,10 @@ std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int heig
 // walked land, its water and what lies deeper in as they were. moved: each cell's change of height (+y down: its
 // models moved alike). Returns the cells eased
 constexpr int kBorderFull = 16, kBorderMost = 24;  // eased whole up to kBorderFull, less to none at kBorderMost
+// 3.0.24-beta.83 (the desktop check 29.11, prontera's corner by izlude's sea: sheets of its water over its border eased
+// down towards the sea's bed, a saw of water where the slope crossed its level): a map with water - its dry land eased
+// no lower than this over its water (its water stays on the cells it was on)
+constexpr float kDryOverWater = 0.5f;
 size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
                     const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved = nullptr);
 // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6 «надо

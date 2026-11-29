@@ -516,6 +516,24 @@ TEST(near_ring_a_borders_water_kept) {
     CHECK(g.cells[size_t(2 * 30 + 28)].h[0] == 30.0f);  // the sea's bed as it was
 }
 
+// 3.0.24-beta.83 (the desktop check 29.11, prontera's corner by izlude's sea: sheets of prontera's water over its
+// border eased down towards the sea's bed, a saw of water where the slope crossed its level): the dry land eased no
+// lower than just over its own water - its water stays on the cells it was on
+TEST(near_ring_a_dry_border_kept_over_its_water) {
+    gnd::Ground g = flat(30, 4, 0.0f, "grass.bmp", 200);  // dry at 0 over its water at 10 (up is -y)
+    std::vector<uint8_t> walk(size_t(30 * 4), 0);
+    for (int j = 0; j < 4; ++j) walk[size_t(j * 30)] = 1;
+    const auto across = [](int x, int) { return x >= 30 ? 60.0f : std::nanf(""); };  // a sea's bed across, at 60
+    nearring::softenBorder(g, walk, true, 10.0f, across, nullptr);
+    for (const gnd::Cell& c : g.cells)
+        for (const float v : c.h) CHECK(v <= 10.0f - nearring::kDryOverWater + 1e-4f);  // over the water still
+    const gnd::Cell& seam = g.cells[size_t(2 * 30 + 29)];
+    CHECK(seam.h[1] > 10.0f - nearring::kDryOverWater - 1e-3f);  // eased down to just over it
+    gnd::Ground dryMap = flat(30, 4, 0.0f, "grass.bmp", 200);  // no water: down to the bed across as before
+    nearring::softenBorder(dryMap, walk, false, 0.0f, across, nullptr);
+    CHECK(dryMap.cells[size_t(2 * 30 + 29)].h[1] > 50.0f);
+}
+
 // 3.0.24-beta.79: the ring's neighbours eased by their seams together - across ours ours (it stays), between two
 // neighbours the middle of their edges (both eased to it: they meet)
 TEST(near_ring_borders_eased_to_meet) {
