@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.77 — what's new · 2026-11-29
+
+- 3D view, speed: the far houses and trees (the map's own and the neighbouring maps') now live on the graphics card. Their vertices go up once a map, and a frame sends only the numbers of the ones in view. Before, the processor worked out every vertex each frame: up to 4.5 ms a frame in Prontera with its neighbours.
+- 3D view, speed: the game's ground colours for the own ground are taken from a quarter of its cells a frame in turn (the fog from all of them). On a new map or newly seen land, from all of them until the corners are known.
+- 3D view, speed: the far water is worked out on several cores. Also fixed 3.0.24-beta.75: there, by mistake, the far models were worked out on one core.
+
 # uaRO Graphics 3.0.24-beta.76 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: the gaps between maps are filled. Where neighbouring maps did not quite meet (a gap of up to 8 cells) or a map's edge was empty, there was a dark line with no ground, and in the sea a straight pale band of shallows. Now the gap is filled with real ground or sea bed, its heights easing from one side to the other. Maps hung in the sky (Juno, Gonryun) are left as they are.
