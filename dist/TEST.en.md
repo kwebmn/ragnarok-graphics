@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.91 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: a neighbouring sea map's sea is now as dark as the map's own. alb2trea by Alberta has its bed 65 under its water with light lightmaps, and its sea was a light cyan field with a straight seam to Alberta's dark sea. The beds of neighbouring sea maps now darken with depth, as the outskirts' bed does; the neighbours' rivers stay as the game has them.
+
 # uaRO Graphics 3.0.24-beta.90 — what's new · 2026-11-30
 
 - 3D view, «Наступні карти вдалині»: the dark slab in the river at Payon's south seam is gone (R-B5URTU). Where Payon, pay_fild01 and pay_fild07 meet a small hole is left; the next maps' gap filling gave it a far map's height (−91), and the land past the ring jumped up there as a 90-unit wall. A gap by the ring is now filled only from a next map lying within eight cells.
