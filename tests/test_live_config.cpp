@@ -413,3 +413,37 @@ TEST(live_config_far_landmarks_applies_now) {
     CHECK_EQ(u.applied.size(), size_t(1));
     if (!u.applied.empty()) CHECK_EQ(u.applied[0], std::string("view3d.far_landmarks 4 -> 2"));
 }
+
+// 3.0.24-beta.64 (the full check over the MCP, 29.11 - its level A on the laptop: view3d.free_speed, free_smooth and
+// windows.start_count «not taken»): every setting Alt+O says applies at once (appliesNow) reaches the running settings
+// when the file changes - liveUpdate copies each one by hand, and those three were left out
+TEST(live_every_setting_said_at_once_is_taken) {
+    const Config running = parseConfig("");
+    std::vector<std::string> missed;
+    for (const settings::IniSetting& s : settings::iniSettings()) {
+        const std::string key = settings::sectionKey(s);
+        if (!appliesNow(key)) continue;
+        const std::string now = settings::tokenOf(s, running);
+        std::string other;  // a value it takes other than the running one
+        if (s.control == settings::Control::Check || s.control == settings::Control::Choice) {
+            for (const char* t : s.tokens)
+                if (now != t) {
+                    other = t;
+                    break;
+                }
+        } else if (s.control == settings::Control::Slider || s.control == settings::Control::Number) {
+            for (const int v : {s.min, s.max, s.min + s.step})
+                if (std::to_string(v) != now) {
+                    other = std::to_string(v);
+                    break;
+                }
+        }
+        if (other.empty()) continue;
+        const Config file = parseConfig("[" + std::string(s.section) + "]\n" + s.key + " = " + other + "\n");
+        if (settings::tokenOf(s, file) != other) continue;  // the file's parse alone does not take it: not ours here
+        const LiveUpdate u = liveUpdate(running, file);
+        if (settings::tokenOf(s, u.next) != other) missed.push_back(key + " (" + now + " -> " + other + ")");
+    }
+    for (const std::string& m : missed) std::printf("  not taken at once: %s\n", m.c_str());
+    CHECK_EQ(missed.size(), size_t(0));
+}
