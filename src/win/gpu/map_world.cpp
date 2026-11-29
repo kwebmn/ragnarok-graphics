@@ -713,8 +713,6 @@ void MapWorld::loop() {
                                          sunkWhere.c_str());
                         }
                         if (!nearMaps.empty()) {
-                            std::vector<nearring::Piece> pieces;
-                            for (const NearMap& nm : nearMaps) pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
                             // 3.0.24-beta.62: our filler healed and handed to the ring - a lid over the game's black
                             // (the near ring alone keeps the game's ground), the seam eased to it
                             gnd::Ground ours = full;
@@ -723,6 +721,48 @@ void MapWorld::loop() {
                             ourFiller.water = w.waterKnown;
                             ourFiller.waterLevel = w.waterLevel;
                             healedOurs = nearring::healFiller(ours, ourFiller, &oursHealed);
+                            // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... некрасиво»,
+                            // idea 1): the neighbours' borders by the seams - the makers' ledges, trenches and ridges
+                            // no one walks on - eased to the ground across (ours as it is, two neighbours to their
+                            // middle); their models there moved with their ground
+                            {
+                                std::vector<nearring::Border> borders(nearMaps.size());
+                                for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                    NearMap& nm = nearMaps[k];
+                                    nearring::Border& b = borders[k];
+                                    b.g = &nm.g;
+                                    b.lift = nm.lift;
+                                    nearring::firstCellOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, b.x0, b.y0);
+                                    std::vector<uint8_t> gat;
+                                    if (readGame("data\\" + nm.map + ".gat", gat))
+                                        b.walk = nearring::walkOf(gat, nm.g.width, nm.g.height);
+                                    b.water = nm.world && nm.w.waterKnown;
+                                    b.waterLevel = nm.w.waterLevel;
+                                }
+                                const size_t eased = nearring::softenBorders(ours, borders);
+                                size_t modelsMoved = 0;
+                                for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                    NearMap& nm = nearMaps[k];
+                                    const std::vector<float>& mv = borders[k].moved;
+                                    if (!nm.world || mv.empty()) continue;
+                                    for (rsw::Model& mo : nm.w.models) {
+                                        const float fx = mo.pos[0] / nm.g.zoom + float(nm.g.width) / 2.0f;
+                                        const float fy = mo.pos[2] / nm.g.zoom + float(nm.g.height) / 2.0f;
+                                        const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
+                                        if (cx < 0 || cy < 0 || cx >= nm.g.width || cy >= nm.g.height) continue;
+                                        const float d = mv[size_t(cy) * size_t(nm.g.width) + size_t(cx)];
+                                        if (d == 0.0f) continue;
+                                        mo.pos[1] += d;  // down along +y, with its ground
+                                        ++modelsMoved;
+                                    }
+                                }
+                                if (eased)
+                                    LOG_INFO("near ring: %s - the neighbours' borders by the seams eased: %zu cells, "
+                                             "%zu of their models moved with them",
+                                             name.c_str(), eased, modelsMoved);
+                            }
+                            std::vector<nearring::Piece> pieces;
+                            for (const NearMap& nm : nearMaps) pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
                             merged = std::make_unique<nearring::Merged>(nearring::merge(ours, pieces, &oursHealed));
                             // 3.0.24-beta.76 (R-3YAQNJ «потрібно заповнити порожнини»): the gaps of nothing between
                             // the maps' ground filled across (not in a map hung in the sky)

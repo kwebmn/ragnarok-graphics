@@ -105,6 +105,29 @@ bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std:
 // cell from y 0 - four heights and a type) by the ground's cells, two by two of it each: 1 one a character walks on (a
 // type other than 1 or 5); empty when it is not the ground's twice
 std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int height);
+// 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», «посмотри на
+// нарисованную карту мира», idea 1 «надо делать»): a neighbour's border by a seam - its land no one walks on (walk:
+// walkOf's) within kBorderMost cells of a side where another map's ground lies across, reached from that side over
+// such land alone (no walked cell, no water; one of no top let through) - eased to a slope from its walked land's edge
+// to the height across (acrossAt: of the cell (x, y) just past g's edge, in g's own heights; NaN none): the makers'
+// ledges, trenches and ridges between two maps gone - whole within kBorderFull cells of the seam, less past it; its
+// walked land, its water and what lies deeper in as they were. moved: each cell's change of height (+y down: its
+// models moved alike). Returns the cells eased
+constexpr int kBorderFull = 16, kBorderMost = 24;  // eased whole up to kBorderFull, less to none at kBorderMost
+size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
+                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved = nullptr);
+// The ring's neighbours eased by their seams together (softenBorder each): across a seam with ours our height (it
+// stays: the game's own near), between two neighbours the middle of their two edges (both eased to it: they meet)
+struct Border {
+    gnd::Ground* g = nullptr;
+    float lift = 0.0f;          // its heights + lift: ours (up is -y)
+    int x0 = 0, y0 = 0;         // its first cell in our grid (firstCellOf)
+    std::vector<uint8_t> walk;  // walkOf's; empty: none read - left as it is
+    bool water = false;
+    float waterLevel = 0.0f;
+    std::vector<float> moved;   // out: each cell's change of height
+};
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps);
 constexpr float kSeaBed = 20.0f;   // a sea floor's cells under its water (seaFloor's)
 constexpr int kBackdropEdge = 12;  // cells from the edge a backdrop's land lies within
 constexpr int kBackdropPast = 6;   // cells past the edge the world is looked at

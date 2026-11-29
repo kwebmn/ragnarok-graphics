@@ -462,3 +462,78 @@ TEST(near_ring_a_map_hung_in_the_sky) {
         for (int x = 4; x < 9; ++x) islands.cells[size_t(y) * 20 + size_t(x)].top = -1;  // + 60: 34 %
     CHECK(nearring::hungGround(islands));
 }
+
+// 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», idea 1
+// «надо делать»): a neighbour's border by a seam - the land no one walks on within kBorderMost cells of a side where
+// another map's ground lies across - eased to a slope from its walked land to that height: a ridge by the seam gone,
+// the walked land, its water and what lies deeper in as they were
+TEST(near_ring_a_border_eased_to_the_seam) {
+    gnd::Ground g = flat(40, 6, 0.0f, "grass.bmp", 200);  // up is -y
+    std::vector<uint8_t> walk(size_t(40 * 6), 0);
+    for (int j = 0; j < 6; ++j)
+        for (int i = 0; i < 40; ++i) {
+            gnd::Cell& c = g.cells[size_t(j * 40 + i)];
+            if (i < 10) walk[size_t(j * 40 + i)] = 1;          // the walked land, at 0
+            if (i >= 30) for (float& v : c.h) v = -60.0f;      // a ridge by the east edge
+        }
+    std::vector<float> moved;
+    const auto across = [](int x, int) { return x >= 40 ? 0.0f : std::nanf(""); };  // east: a map at 0
+    const size_t eased = nearring::softenBorder(g, walk, false, 0.0f, across, &moved);
+    CHECK(eased > 0);
+    const auto h = [&g](int i, int j) {
+        const gnd::Cell& c = g.cells[size_t(j * 40 + i)];
+        return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) / 4.0f;
+    };
+    CHECK(std::fabs(h(39, 3)) < 6.0f);         // by the seam: the height across
+    CHECK(h(35, 3) > -45.0f);                   // the ridge brought down towards it
+    CHECK(h(5, 3) == 0.0f);                     // the walked land as it was
+    CHECK(moved[size_t(3 * 40 + 39)] > 50.0f);  // down by most of the ridge (+y)
+    CHECK(moved[size_t(3 * 40 + 5)] == 0.0f);
+    // deeper in than kBorderMost from a seam, and no map across: as they were
+    gnd::Ground wide = flat(80, 4, 0.0f, "grass.bmp", 200);
+    std::vector<uint8_t> none(size_t(80 * 4), 0);
+    for (gnd::Cell& c : wide.cells) for (float& v : c.h) v = -60.0f;
+    for (int j = 0; j < 4; ++j) none[size_t(j * 80)] = 1;
+    const auto east80 = [](int x, int) { return x >= 80 ? 0.0f : std::nanf(""); };
+    nearring::softenBorder(wide, none, false, 0.0f, east80, nullptr);
+    const gnd::Cell& deep = wide.cells[size_t(1 * 80 + 80 - nearring::kBorderMost - 2)];
+    CHECK(deep.h[0] == -60.0f);
+    gnd::Ground alone = flat(20, 4, -60.0f, "grass.bmp", 200);
+    const auto nothing = [](int, int) { return std::nanf(""); };
+    CHECK(nearring::softenBorder(alone, std::vector<uint8_t>(size_t(80), 0), false, 0.0f, nothing, nullptr) == 0);
+}
+
+TEST(near_ring_a_borders_water_kept) {
+    gnd::Ground g = flat(30, 4, 0.0f, "grass.bmp", 200);
+    std::vector<uint8_t> walk(size_t(30 * 4), 0);
+    for (int j = 0; j < 4; ++j) {
+        walk[size_t(j * 30)] = 1;
+        for (int i = 20; i < 30; ++i)
+            for (float& v : g.cells[size_t(j * 30 + i)].h) v = 30.0f;  // under its water at 10 (up is -y)
+    }
+    const auto across = [](int x, int) { return x >= 30 ? -40.0f : std::nanf(""); };
+    nearring::softenBorder(g, walk, true, 10.0f, across, nullptr);
+    CHECK(g.cells[size_t(2 * 30 + 28)].h[0] == 30.0f);  // the sea's bed as it was
+}
+
+// 3.0.24-beta.79: the ring's neighbours eased by their seams together - across ours ours (it stays), between two
+// neighbours the middle of their edges (both eased to it: they meet)
+TEST(near_ring_borders_eased_to_meet) {
+    gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    gnd::Ground a = flat(10, 10, -40.0f, "grass.bmp", 200), b = flat(10, 10, 40.0f, "grass.bmp", 200);
+    std::vector<nearring::Border> maps(2);
+    maps[0].g = &a, maps[0].x0 = 10, maps[0].y0 = 0;   // east of ours
+    maps[1].g = &b, maps[1].x0 = 20, maps[1].y0 = 0;   // east of a
+    for (nearring::Border& m : maps) {
+        m.walk.assign(100, 0);
+        for (int j = 0; j < 10; ++j) m.walk[size_t(j * 10 + 5)] = 1;  // a way down its middle column
+    }
+    const size_t eased = nearring::softenBorders(ours, maps);
+    CHECK(eased > 0);
+    const auto hAt = [](const gnd::Ground& g, int i, int j, int k) { return g.cells[size_t(j * 10 + i)].h[k]; };
+    CHECK(std::fabs(hAt(a, 0, 5, 0) - 0.0f) < 1.0f);  // a's west edge: ours, at 0
+    CHECK(std::fabs(hAt(a, 9, 5, 1) - hAt(b, 0, 5, 0)) < 1.0f);  // a and b meet
+    CHECK(std::fabs(hAt(a, 9, 5, 1)) < 3.0f);         // in the middle of -40 and 40
+    CHECK(hAt(a, 5, 5, 0) == -40.0f);                 // their ways as they were
+    CHECK(maps[0].moved.size() == 100 && maps[0].moved[size_t(5 * 10)] > 30.0f);
+}
