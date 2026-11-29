@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.78 — what's new · 2026-11-29
+
+- 3D view, speed: the game's water cells now go in big batches, like the ground's cells. On gef_fild07 far out there were 6065 water draws a frame, now a few dozen: about 7 ms of processor work less on maps with lakes and the sea.
+- 3D view: the far land past the edge where the game itself stops drawing bends down a little, as on a round world. The world's end hides behind the horizon, so the haze over the far land is gone. New settings in Alt+O → «3D-режим» → «Небо й обрій»: «Земля за обрій» (on) and «Серпанок над далекою землею» (off). A sandstorm's air and dungeons' dark stay.
+- 3D view, «Сусідні карти поруч»: past gef_fild07's portal to Geffen there is no black band at the foot of the slope any more. The land by the map's edge took the colour of the black filler cells the game rings the map with.
+
 # uaRO Graphics 3.0.24-beta.77 — what's new · 2026-11-29
 
 - 3D view, speed: the far houses and trees (the map's own and the neighbouring maps') now live on the graphics card. Their vertices go up once a map, and a frame sends only the numbers of the ones in view. Before, the processor worked out every vertex each frame: up to 4.5 ms a frame in Prontera with its neighbours.
