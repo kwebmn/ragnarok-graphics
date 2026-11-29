@@ -2,6 +2,6 @@
 
 namespace uagfx {
 
-const char* const kVersion = "3.0.24-beta.64";
+const char* const kVersion = "3.0.24-beta.65";
 
 }  // namespace uagfx
