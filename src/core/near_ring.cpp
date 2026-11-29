@@ -529,6 +529,10 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
         const float target = edge + (across[c] - edge) * smooth(dW / std::max(dW + dE, 1e-3f));
         const float weight = smooth(1.0f - (dE - float(kBorderFull)) / float(kBorderMost - kBorderFull));
         eased[c] = std::isfinite(old[c]) ? old[c] + (target - old[c]) * weight : target;
+        // 3.0.24-beta.83: no lower than just over its own water (up is -y), as low as it was if lower already
+        const float lowest = waterLevel - kDryOverWater;
+        if (water && eased[c] > lowest)
+            eased[c] = std::isfinite(old[c]) ? std::max(lowest, std::min(eased[c], old[c])) : lowest;
     }
     size_t made = 0;
     for (int y = 0; y < h; ++y)

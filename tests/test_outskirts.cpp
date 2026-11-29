@@ -592,3 +592,36 @@ TEST(outskirts_the_far_maps_ground_taken) {
     CHECK(a >= 0 && b > 0);
     CHECK(std::abs(a * 2 - b) <= 2);
 }
+
+// 3.0.24-beta.83 (the desktop check 29.11, alberta: the map's own water dark navy, the sea past it a light cyan with a
+// hard edge between - the game's sea's bed lies near black under its half-clear water, the land's bed under ours was
+// lit as dry land): the land under the water darker the deeper it lies, to kBedLeast of its light
+TEST(outskirts_the_seas_bed_dark_under_the_water) {
+    gnd::Ground g = groundOf();
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 8; ++x)
+            for (float& h : g.cells[size_t(y) * 16 + size_t(x)].h) h = 10.0f;  // the west half under the water
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    int deep = 0, dry = 0;
+    for (const terrain::Vertex& v : m.vertices) {
+        const int grey = int(v.color & 0xFFu);
+        const float cx = v.pos[0] / g.zoom + 8.0f;
+        // the bed west of the map, 15 under (the chunks' skirts and the ground's curtains hang under their own land)
+        if (cx < -2.0f && v.pos[1] > o.waterLevel + 14.0f && v.pos[1] < o.waterLevel + 16.0f) {
+            ++deep;
+            CHECK(grey <= int(127.5f * outskirts::bedShade(v.pos[1] - o.waterLevel) * 2.0f + 1.0f));
+            CHECK(grey < 60);
+        }
+        if (v.pos[1] < o.waterLevel - 5.0f) {
+            ++dry;
+            CHECK(grey >= 44);  // the dry land as lit as it was (its slopes 0.35 of the flat's at the least)
+        }
+    }
+    CHECK(deep > 0 && dry > 0);
+    CHECK(outskirts::bedShade(0.0f) == 1.0f);
+    CHECK(outskirts::bedShade(15.0f) < 0.3f && outskirts::bedShade(100.0f) >= outskirts::kBedLeast);
+}

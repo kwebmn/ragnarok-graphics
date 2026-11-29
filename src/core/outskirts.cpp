@@ -489,6 +489,11 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
 
 }  // namespace
 
+float bedShade(float depth) {
+    if (!(depth > 0.0f)) return 1.0f;  // up along -y: over the water, or no depth known
+    return std::max(kBedLeast, std::exp(-depth / kBedFade));
+}
+
 bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y) {
     if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
@@ -603,6 +608,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
                     ratio *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
+                if (o.water) ratio *= bedShade(v.pos[1] - o.waterLevel);  // 3.0.24-beta.83: the sea's bed dark
                 const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
                 v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
                 const float span = plan.spanOf(texture);

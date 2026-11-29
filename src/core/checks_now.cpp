@@ -19,6 +19,22 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.83 (the desktop check 29.11 over MCP: water sheets by the seams, the far sea light cyan, a white
+        // ghost of an airship)
+        {"sea_83", "3.0.24-beta.83", "view3d.near_maps",
+         {"3D view: no water sheets by the seams, the far sea as dark as the near",
+          "3D-режим: біля швів немає водяних плит, дальнє море таке ж темне, як ближнє",
+          "3D-режим: у швов нет водяных плит, дальнее море такое же тёмное, как ближнее"},
+         {"On izlude raise the 3D camera and look at Prontera's south-east corner: no sheet of water over the slope "
+          "and no saw of water triangles by the seam. On alberta look over the sea: the water past the map is as dark "
+          "as the map's own, no light cyan with a hard edge between. An airship far off is in its own colours, not a "
+          "white ghost.",
+          "На izlude підніміть 3D-камеру й гляньте на південно-східний кут Пронтери: над схилом немає плити води й "
+          "біля шва немає «пилки» з водяних трикутників. На alberta гляньте на море: вода за картою така ж темна, як "
+          "своя, немає світло-блакитної з різкою межею. Дирижабль удалині у своїх кольорах, а не білий привид.",
+          "На izlude поднимите 3D-камеру и посмотрите на юго-восточный угол Пронтеры: над склоном нет плиты воды и у "
+          "шва нет «пилы» из водяных треугольников. На alberta посмотрите на море: вода за картой такая же тёмная, как "
+          "своя, нет светло-голубой с резкой границей. Дирижабль вдали в своих цветах, а не белый призрак."}},
         // 3.0.24-beta.82 (the desktop check 29.11 over MCP: a black slab and dark lines in the far landmarks, the strip
         // floating over a band of sky from high up)
         {"far_landmarks_82", "3.0.24-beta.82", "view3d.far_landmarks",

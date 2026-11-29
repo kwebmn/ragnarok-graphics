@@ -160,7 +160,10 @@ bool Renderer::Impl::drawAirships() {
         const float dx = ship.pos[0] - eye[0], dy = ship.pos[1] - eye[1], dz = ship.pos[2] - eye[2];
         const float away = std::sqrt(dx * dx + dy * dy + dz * dz);
         if (away > kFarthest) continue;
-        const float haze = kHazeMost * smoothUnit((away - kHazeFrom) / (kHazeWhole - kHazeFrom));
+        // 3.0.24-beta.83 (the desktop check 29.11: a ship over alberta's sea a white ghost - its fade's see-through and
+        // the horizon's colour together): its own haze only with the far land's ([view3d] haze, off since .78)
+        const float haze = effects.view3dHaze ? kHazeMost * smoothUnit((away - kHazeFrom) / (kHazeWhole - kHazeFrom))
+                                              : 0.0f;
         const uint32_t alpha = uint32_t(std::clamp(ship.fade * 255.0f, 0.0f, 255.0f) + 0.5f) << 24;
         // its vertices turned as rsw::placeInMap turns (x' = c x + s z, z' = -s x + c z), moved, into the view; lit
         seen.resize(mesh.vertices.size() * 3);

@@ -69,6 +69,11 @@ struct Options {
 // sea: seaFrame's of the same map, made with it (one plan for both)
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
                     std::vector<float>* sea = nullptr);
+// 3.0.24-beta.83 (the desktop check 29.11, alberta: the map's water dark navy, the sea past it light cyan with a hard
+// edge between - the game's sea's bed lies near black under its half-clear water, the land's bed under ours was lit as
+// dry land): the light of the land `depth` units under the water - less the deeper, kBedLeast at the least; 1 over it
+constexpr float kBedLeast = 0.12f, kBedFade = 10.0f;
+float bedShade(float depth);
 // 3.0.20-beta.48 (the audit's question 3; the owner's «делай 1-9», 6): the makers' filler - a ground texture named
 // BACKSIDE.BMP or BLACK.BMP (its file's own name, any case, whatever its folder). Its cells lie round the ground at
 // the editor's height 0 whatever the ground beside them (of 19 maps looked at: level with it in geffen, morocc,
