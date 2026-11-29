@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.72 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: the neighbouring fields' trees, bushes and rocks stand by the seams again - beta .71 removed them together with the town wall copies. Now only copies of a town's structures between a town and a field go (a census of 176 maps: 3480 models on 58 maps instead of 19211 on 172).
+
 # uaRO Graphics 3.0.24-beta.71 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: no more double wall at a seam with a town - the field's copy of the town's wall by its edge (the game's backdrop) is not drawn, the town's own wall stays.
