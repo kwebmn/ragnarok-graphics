@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.93 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: neighbouring maps no longer stand as «tables» with cliffs over the land past them. The land past the ring had a height of its own and the neighbours' outer edge another, so walls stood between them (by morocc 42 units on average, by gef_fild07 54). Within 16 cells of the ring's edge the land now comes smoothly to its height. Census: the outer edge's mean step on morocc 42.3 → 0.8, gef_fild07 53.9 → 1.1, geffen 41.5 → 0.9, alberta 30.4 → 0.7.
+
 # uaRO Graphics 3.0.24-beta.92 — what's new · 2026-11-30
 
 - 3D view, «Наступні карти вдалині»: the land far off is now in the next maps' own colours. The land past the ring used to wear the texture of our map's edge (Prontera's grass), and one flat lime plain ran to the horizon. Over the next maps each vertex now takes the mean colour of their textures (sand, rock, grass, forest), and the game's light - day, evening, night - lies over it as before.
