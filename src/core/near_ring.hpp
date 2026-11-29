@@ -91,6 +91,11 @@ void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
 // of their slope's light by the map's sun against flat ground's (127.5 the edge's own), and in `blend` the corner of
 // this map's edge they lie nearest with how far off in sixteenths of a cell
 void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun);
+// 3.0.24-beta.91 (the desktop check 29.11, alberta: alb2trea's sea light cyan by alberta's dark one): the ring's
+// vertices (our places, moveToOurs's) under a sea's map's water - seaAt (the merged grid's cell: its water's level,
+// lifted; NaN none, or not a sea's map) - darker the deeper (outskirts::bedShade)
+void darkenSeaBeds(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours,
+                   const std::function<float(int x, int y)>& seaAt);
 // A copy of `g` whose cells with no ground lie 20 units under its water at `level` (the first surface's): an open sea
 // laid by terrain::water over them too
 gnd::Ground seaFloor(const gnd::Ground& g, float level);

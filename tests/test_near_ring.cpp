@@ -338,6 +338,27 @@ TEST(near_ring_nothing_at_the_outskirts_height) {
     CHECK(std::fabs(ring.cells[size_t(1 * 4 + 1)].h[0] + 92.0f) < 1e-4f);  // a cell with ground as it is
 }
 
+// 3.0.24-beta.91 (the desktop check 29.11, alberta: alb2trea's sea a light cyan field with a straight seam to alberta's
+// dark one - its bed 65 under its water, its own light lightmaps): a sea's map's bed in the ring darker the deeper it
+// lies under its water, as the outskirts' bed (outskirts::bedShade); a land's map's (a river) as it is
+TEST(near_ring_a_sea_maps_bed_dark) {
+    nearring::Merged m;
+    m.g = flat(4, 2, 0.0f, "sand.bmp", 200);
+    m.ox = 0, m.oy = 0, m.ourWidth = 0, m.ourHeight = 0;
+    terrain::Mesh mesh;
+    for (int k = 0; k < 2; ++k) {
+        terrain::Vertex v{};
+        v.pos[0] = k == 0 ? -10.0f : 10.0f;  // the cells x 1 and 2 (our places: the merged grid's middle at 0)
+        v.pos[1] = 60.0f;                    // 60 under the water at 0 (up is -y)
+        v.color = 0xFF808080u;
+        mesh.vertices.push_back(v);
+    }
+    const auto seaAt = [](int x, int) { return x < 2 ? 0.0f : std::nanf(""); };  // the west half a sea's map's
+    nearring::darkenSeaBeds(mesh, m, m.g, seaAt);
+    CHECK((mesh.vertices[0].color & 0xFFu) < 0x40u);   // a sea's bed: dark
+    CHECK((mesh.vertices[1].color & 0xFFu) == 0x80u);  // the other: as it was
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
