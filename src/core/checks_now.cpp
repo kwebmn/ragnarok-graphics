@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.67 (the owner on the full check: «1. простое небо», «2. реши» - the chat's red, the room's place)
+        {"sky_chat_room_67", "3.0.24-beta.67", "",
+         {"3D view with the effects off: a plain sky; the chat's red lines readable; the chat room beside the block",
+          "3D-режим без ефектів: просте небо; червоні рядки чату читаються; чат-кімната поруч із блоком",
+          "3D-режим без эффектов: простое небо; красные строки чата читаются; чат-комната рядом с блоком"},
+         {"Alt+O, «Якість ефектів» - «Вимкнено: власна картинка гри», then the 3D view in a field: a blue sky with "
+          "clouds over the "
+          "horizon, not a wall of the fog's colour (lime, black). Cancel a trade: «The deal has been canceled.» in a "
+          "light red, easy to read. Open a chat room: its window right of the character's block, not over it.",
+          "Alt+O, «Якість ефектів» - «Вимкнено: власна картинка гри», потім 3D-режим у полі: синє небо з хмарами над "
+          "горизонтом, а не "
+          "стіна кольору туману (салатова, чорна). Скасуйте обмін: «The deal has been canceled.» світло-червоним, "
+          "читається легко. Відкрийте чат-кімнату: її вікно праворуч від блоку персонажа, а не поверх нього.",
+          "Alt+O, «Якість ефектів» - «Вимкнено: власна картинка гри», затем 3D-режим в поле: синее небо с облаками "
+          "над горизонтом, а "
+          "не стена цвета тумана (салатовая, чёрная). Отмените обмен: «The deal has been canceled.» светло-красным, "
+          "читается легко. Откройте чат-комнату: её окно справа от блока персонажа, а не поверх него."}},
         // 3.0.24-beta.66 (the full check 29.11: the 3D view black near Geffen, high over the map's edge looking out)
         {"world_alone_66", "3.0.24-beta.66", "view3d.near_maps",
          {"3D view: high over a map's edge looking out - the sky and the neighbours, not black",

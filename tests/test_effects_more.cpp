@@ -186,6 +186,15 @@ TEST(game_fog_drawn_but_under_the_open_sky_with_the_fix) {
     CHECK(!gameFogDrawn(false, false, false));  // the game asked for none
 }
 
+// 3.0.24-beta.67 (the owner on the full check 29.11: «1. простое небо» - the 3D view on «Без ефектів» had the game's
+// fog for a sky: lime over prt_fild08, black over gef_fild07): in the 3D view under the open sky the game's fog is
+// never drawn - made for its camera from above, it stood as a coloured wall; a dungeon keeps its dark fog
+TEST(game_fog_never_in_the_3d_view_outdoors) {
+    CHECK(!gameFogDrawn(true, false, true, true));  // the 3D view, a field, effects off: none
+    CHECK(gameFogDrawn(true, false, false, true));  // the 3D view in a dungeon: its dark fog kept
+    CHECK(gameFogDrawn(true, false, true, false));  // from above as ever: the game's as it asks
+}
+
 TEST(clock_auto_by_default_a_moment_by_its_word) {
     // 2.6.11: [effects] clock - auto (the computer's) or one of five moments; a change of it alone is a change
     CHECK_EQ(parseConfig("").effects.clock, int(daylight::kClockAuto));

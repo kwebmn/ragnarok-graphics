@@ -100,6 +100,13 @@ bool command(const std::string& utf8, const std::string& replyTo, Command& out);
 bool commandHints(const std::string& utf8);  // «/», «/p» ... typed and no space yet: the hints shown
 
 uint32_t gameRgb(uint32_t colorRef);  // the game's 0x00BBGGRR as 0xRRGGBB
+// 3.0.24-beta.67 (the full check 29.11: «The deal has been canceled.» in the game's pure red on the chat's dark
+// ground, 2.39:1; the owner: «реши»): the ground as the check measured it (the chat's card over the world), a
+// colour's contrast on it (WCAG's), and a game's colour under the chat's own red's (kRed, 3.8:1) lifted toward
+// white till it reads as well - its hue kept; one that reads well left as the game gave it
+constexpr uint32_t kGround = 0x444549;
+double contrastOnGround(uint32_t rgb);
+uint32_t readable(uint32_t rgb);
 // A line the game pushed into its chat (UTF-8), from where it came, in the game's colour
 Line fromGame(Source source, const std::string& text, uint32_t colorRef, const Texts& t, uint64_t ms);
 // One near selling or buying: «S>», «B>», «WTS», «WTB», «продам», «куплю», «обмін» ...
