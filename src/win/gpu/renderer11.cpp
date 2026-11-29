@@ -1760,7 +1760,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             c.reproject[9 + k] = pal.deep[k];
         }
     }
-    c.fogEnable = gameFogDrawn(s.fog, effects_.noGameFog, outdoors_) ? 1u : 0u;  // 2.6.10
+    c.fogEnable = gameFogDrawn(s.fog, effects_.noGameFog, outdoors_, camera::wideView()) ? 1u : 0u;  // .24-b67
     c.fogColor[0] = float((s.fogColor >> 16) & 255) / 255.0f;
     c.fogColor[1] = float((s.fogColor >> 8) & 255) / 255.0f;
     c.fogColor[2] = float(s.fogColor & 255) / 255.0f;

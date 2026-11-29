@@ -380,3 +380,19 @@ TEST(chat_panel_view_has_the_pills_ground) {
     CHECK(std::abs(v.pills[0].x - (L.lines.x + p.x)) < 0.5f && std::abs(v.pills[0].w - p.w) < 0.5f);
     CHECK(v.pills[0].h > 0 && v.pills[0].h < L.rowH);
 }
+
+// 3.0.24-beta.67 (the full check 29.11: «The deal has been canceled.» in the game's pure red on the chat's dark ground,
+// 2.39:1; the owner: «реши»): a colour of the game's that reads worse than the chat's own red (kRed, 3.8:1) on that
+// ground lifted toward white, its hue kept; a colour that reads well left as the game gave it
+TEST(chat_panel_game_colours_readable_on_its_ground) {
+    using namespace uagfx::chatpanel;
+    const uint32_t red = readable(0xFF0000);
+    CHECK(contrastOnGround(0xFF0000) < 3.0);
+    CHECK(contrastOnGround(red) >= 3.8);
+    CHECK((red >> 16 & 0xFF) == 0xFF && (red >> 8 & 0xFF) == (red & 0xFF) && (red & 0xFF) < 0xA0);  // still red
+    CHECK(readable(0x9BCD9B) == 0x9BCD9B);  // reads well: as the game's
+    CHECK(readable(0xFFFFFF) == 0xFFFFFF);
+    const Texts t;
+    const Line sys = fromGame(Source::Other, "The deal has been canceled.", 0x0000FF, t, 0);
+    CHECK(!sys.spans.empty() && sys.spans[0].rgb == red);
+}

@@ -7,7 +7,11 @@ namespace uagfx {
 // Dungeons, houses, towers, castles, instances and the like do not.
 bool outdoors(const std::string& map);
 // 2.6.10: whether the game's own fog is drawn - as the state asks, but under the open sky with no_game_fog
-inline bool gameFogDrawn(bool stateFog, bool noGameFog, bool openSky) { return stateFog && !(noGameFog && openSky); }
+// 3.0.24-beta.67 (the owner: «простое небо» for the 3D view on «Без ефектів»): in the 3D view under the open sky
+// never - the game's fog, made for its camera from above, stood there as a coloured wall over the sky
+inline bool gameFogDrawn(bool stateFog, bool noGameFog, bool openSky, bool view3d = false) {
+    return stateFog && !((noGameFog || view3d) && openSky);
+}
 // 0.35: the desert - Morroc, its fields and its ruins (not the pyramids inside) - shimmers far off in the heat.
 bool desert(const std::string& map);
 // 2.5.17: how much a map's floor under a roof reflects what stands on it (the floor reflections), 0-1: smooth floors

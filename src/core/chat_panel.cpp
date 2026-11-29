@@ -184,6 +184,35 @@ panel::Box badgeBox(const Layout& L, int i, const Show& sh, const Texts& t, cons
 
 uint32_t gameRgb(uint32_t c) { return (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF); }
 
+namespace {
+double linearOf(uint32_t channel) {
+    const double v = double(channel & 255) / 255.0;
+    return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+}
+double luminanceOf(uint32_t rgb) {
+    return 0.2126 * linearOf(rgb >> 16) + 0.7152 * linearOf(rgb >> 8) + 0.0722 * linearOf(rgb);
+}
+}  // namespace
+
+double contrastOnGround(uint32_t rgb) {
+    const double a = luminanceOf(rgb), b = luminanceOf(kGround);
+    return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+}
+
+uint32_t readable(uint32_t rgb) {
+    constexpr double kLeast = 3.8;  // the chat's own red (kRed) on its ground
+    if (contrastOnGround(rgb) >= kLeast) return rgb;
+    for (int step = 1; step <= 64; ++step) {
+        const double t = double(step) / 64.0;
+        const auto toWhite = [t](uint32_t c) {
+            return uint32_t(std::lround(double(c & 255) + (255.0 - double(c & 255)) * t));
+        };
+        const uint32_t out = toWhite(rgb >> 16) << 16 | toWhite(rgb >> 8) << 8 | toWhite(rgb);
+        if (contrastOnGround(out) >= kLeast) return out;
+    }
+    return 0xFFFFFF;
+}
+
 bool tradeLike(const std::string& utf8) {
     const std::string s = lowerUtf8(utf8);
     static const char* const kWords[] = {
@@ -279,7 +308,8 @@ Line fromGame(Source source, const std::string& gameText, uint32_t colorRef, con
                                  : tidied(gameText, t);  // 3.0.12-beta.3: never a player's words
     Line l;
     l.ms = ms;
-    const uint32_t own = colorRef == 0 || colorRef == 0xFFFFFF ? kText : gameRgb(colorRef);
+    // 3.0.24-beta.67: the game's colour as readable on the chat's ground as the chat's own red
+    const uint32_t own = colorRef == 0 || colorRef == 0xFFFFFF ? kText : readable(gameRgb(colorRef));
     std::string who, rest, before, after;
     switch (source) {
         case Source::Public:

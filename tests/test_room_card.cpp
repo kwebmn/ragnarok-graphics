@@ -74,3 +74,26 @@ TEST(room_card_layout_and_hits) {
     CHECK(L.setup.w == 0 && L.kick.w == 0 && L.owner.w == 0 && L.friendAdd.w > 0);
 }
 
+
+// 3.0.24-beta.67 (the full check 29.11: the room's window over the character's block at the top left on both PCs; the
+// owner: «реши»): a window that would stand over the block goes right of it when it fits before the screen's edge,
+// else under it; no block (not shown) or no overlap - its place as it was
+TEST(room_card_beside_the_character_block) {
+    using uagfx::roomcard::Layout;
+    Layout L;
+    L.x = 24, L.y = 202;
+    uagfx::roomcard::besideBlock(L, 1140, 590, 0, 0, 521, 465, 2244, 1264, 1.0f);  // the desktop's 29.11
+    CHECK(L.x == 533 && L.y == 202);
+    Layout narrow;
+    narrow.x = 24, narrow.y = 92;
+    uagfx::roomcard::besideBlock(narrow, 900, 300, 0, 0, 300, 250, 1024, 576, 1.0f);  // no room on the right
+    CHECK(narrow.x == 24 && narrow.y == 262);
+    Layout none;
+    none.x = 24, none.y = 202;
+    uagfx::roomcard::besideBlock(none, 1140, 590, 0, 0, 0, 0, 2244, 1264, 1.0f);  // the block not shown
+    CHECK(none.x == 24 && none.y == 202);
+    Layout apart;
+    apart.x = 700, apart.y = 202;
+    uagfx::roomcard::besideBlock(apart, 600, 300, 0, 0, 521, 465, 2244, 1264, 1.0f);  // not over it
+    CHECK(apart.x == 700 && apart.y == 202);
+}

@@ -52,6 +52,10 @@ struct Layout {
 uint32_t rgbOf(uint32_t bgr);  // the game's 0x00BBGGRR as 0xRRGGBB
 // At the screen's left, a sixth down (inside the screen); a tool's box empty (w 0) when it is not shown
 Layout layout(const Card& c, int targetW, int targetH, float scale);
+// 3.0.24-beta.67 (the full check 29.11: the room's window over the character's block; the owner: «реши»): `w` x `h`
+// at the layout's place over the block (bx, by, bw, bh; 0 - not shown) - right of it when it fits before the
+// screen's edge, else under it
+void besideBlock(Layout& L, int w, int h, int bx, int by, int bw, int bh, int targetW, int targetH, float scale);
 Hit hitTest(const Layout& L, float x, float y);  // the picture's pixels
 
 

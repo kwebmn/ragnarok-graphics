@@ -83,4 +83,15 @@ Hit hitTest(const Layout& L, float x, float y) {
     return Hit{};
 }
 
+void besideBlock(Layout& L, int w, int h, int bx, int by, int bw, int bh, int targetW, int targetH, float scale) {
+    if (bw <= 0 || bh <= 0 || w <= 0 || h <= 0) return;
+    if (L.x >= bx + bw || L.x + w <= bx || L.y >= by + bh || L.y + h <= by) return;  // not over it
+    const int gap = int(std::lround(12.0f * (scale > 0 ? scale : 1.0f)));
+    if (bx + bw + gap + w <= targetW) {
+        L.x = bx + bw + gap;
+        return;
+    }
+    L.y = std::clamp(by + bh + gap, 0, std::max(0, targetH - h));
+}
+
 }  // namespace uagfx::roomcard
