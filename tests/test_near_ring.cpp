@@ -537,3 +537,91 @@ TEST(near_ring_borders_eased_to_meet) {
     CHECK(hAt(a, 5, 5, 0) == -40.0f);                 // their ways as they were
     CHECK(maps[0].moved.size() == 100 && maps[0].moved[size_t(5 * 10)] > 30.0f);
 }
+
+// 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6 «надо
+// делать»): the next maps past the near ring on our grid - their corners' heights (lifted to ours) where they lie,
+// how much each is theirs (1 inside, less within kFarEase of their edge, none off them)
+TEST(near_ring_the_far_maps_on_our_grid) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground next = flat(40, 40, -50.0f, "grass.bmp", 200);
+    // its middle 60 game cells (30 ground cells) east of ours, 10 down: its first cell at (5 + 30 - 20, 5 - 20) on ours
+    const std::vector<nearring::Piece> pieces = {{&next, 60.0f, 0.0f, -10.0f}};
+    const nearring::FarGround fg = nearring::farGroundOf(ours, pieces, 80);
+    int fx = 0, fy = 0;
+    nearring::firstCellOf(ours, pieces[0], fx, fy);
+    const outskirts::FarPoint mid = fg.at(fx + 20, fy + 20);
+    CHECK(std::fabs(mid.height - (-60.0f)) < 1e-3f);  // its -50 lifted by -10 (up is -y)
+    CHECK(mid.share > 0.99f);
+    CHECK(std::fabs(mid.light - 1.0f) < 1e-3f);       // one light all over: as its mean
+    CHECK(fg.at(fx, fy + 20).share < 0.01f);          // its edge
+    const float byEdge = fg.at(fx + 3, fy + 20).share;
+    CHECK(byEdge > 0.0f && byEdge < 1.0f);            // within kFarEase of it
+    CHECK(fg.at(fx - 5, fy + 20).share == 0.0f);      // off it
+    CHECK(fg.at(5000, 5000).share == 0.0f);           // off the grid
+    // its light by its lightmaps against its mean: a darker half darker, the other brighter
+    gnd::Ground two = flat(40, 40, 0.0f, "grass.bmp", 200);
+    gnd::Lightmap dark = two.lightmaps[0];
+    for (uint8_t& b : dark.brightness) b = 100;
+    two.lightmaps.push_back(dark);
+    gnd::Surface shade = two.surfaces[0];
+    shade.lightmap = 1;
+    two.surfaces.push_back(shade);
+    for (int j = 0; j < 40; ++j)
+        for (int i = 0; i < 20; ++i) two.cells[size_t(j * 40 + i)].top = 1;
+    const std::vector<nearring::Piece> twoAt = {{&two, 60.0f, 0.0f, 0.0f}};
+    const nearring::FarGround lit = nearring::farGroundOf(ours, twoAt, 80);
+    nearring::firstCellOf(ours, twoAt[0], fx, fy);
+    CHECK(lit.at(fx + 8, fy + 20).light < 0.8f);
+    CHECK(lit.at(fx + 32, fy + 20).light > 1.2f);
+}
+
+// two next maps side by side: theirs together - their shared edge wholly theirs (no sea between them), only the outer
+// edge of the two eased
+TEST(near_ring_the_far_maps_side_by_side) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, -20.0f, "grass.bmp", 200), b = flat(40, 40, -20.0f, "grass.bmp", 200);
+    const std::vector<nearring::Piece> two = {{&a, 100.0f, 0.0f, 0.0f}, {&b, 180.0f, 0.0f, 0.0f}};  // b east of a
+    const nearring::FarGround fg = nearring::farGroundOf(ours, two, 200);
+    int ax = 0, ay = 0, bx = 0, by = 0;
+    nearring::firstCellOf(ours, two[0], ax, ay);
+    nearring::firstCellOf(ours, two[1], bx, by);
+    CHECK(bx == ax + 40);                              // touching
+    CHECK(fg.at(bx, by + 20).share > 0.99f);           // their shared edge
+    CHECK(fg.at(ax, ay + 20).share < 0.01f);           // a's outer edge
+    CHECK(fg.at(bx + 40, by + 20).share < 0.01f);      // b's
+}
+
+// the near ring's own land beside one of them (`alsoLand`): no edge of theirs there - wholly theirs up to it
+TEST(near_ring_the_far_maps_by_the_ring) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, -20.0f, "grass.bmp", 200);
+    const std::vector<nearring::Piece> one = {{&a, 100.0f, 0.0f, 0.0f}};
+    int ax = 0, ay = 0;
+    nearring::firstCellOf(ours, one[0], ax, ay);
+    const auto ring = [ax](int x, int) { return x < ax && x >= ax - 30; };  // the ring's land west of it
+    const nearring::FarGround fg = nearring::farGroundOf(ours, one, 200, ring);
+    CHECK(fg.at(ax, ay + 20).share > 0.99f);        // by the ring: whole
+    CHECK(fg.at(ax - 5, ay + 20).share == 0.0f);    // the ring's own: none of theirs
+    CHECK(fg.at(ax + 40, ay + 20).share < 0.01f);   // its outer edge eased as before
+}
+
+// a narrow gap between two of them (the sheet's places, not touching): closed with theirs - whole across it, its
+// height the nearer one's; a wide one left open
+TEST(near_ring_the_far_maps_gap_closed) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, -20.0f, "grass.bmp", 200), b = flat(40, 40, -30.0f, "grass.bmp", 200);
+    const std::vector<nearring::Piece> narrow = {{&a, 100.0f, 0.0f, 0.0f}, {&b, 192.0f, 0.0f, 0.0f}};  // 6 cells
+    const nearring::FarGround fg = nearring::farGroundOf(ours, narrow, 200);
+    int ax = 0, ay = 0, bx = 0, by = 0;
+    nearring::firstCellOf(ours, narrow[0], ax, ay);
+    nearring::firstCellOf(ours, narrow[1], bx, by);
+    CHECK(bx - (ax + 40) == 6);
+    const outskirts::FarPoint mid = fg.at(ax + 41, ay + 20);  // in the gap, by a
+    CHECK(mid.share > 0.9f);
+    CHECK(std::fabs(mid.height - (-20.0f)) < 1e-3f);
+    CHECK(std::fabs(fg.at(bx - 1, by + 20).height - (-30.0f)) < 1e-3f);  // by b: b's
+    const std::vector<nearring::Piece> wide = {{&a, 100.0f, 0.0f, 0.0f}, {&b, 240.0f, 0.0f, 0.0f}};  // 30 cells
+    const nearring::FarGround open = nearring::farGroundOf(ours, wide, 200);
+    nearring::firstCellOf(ours, wide[0], ax, ay);
+    CHECK(open.at(ax + 55, ay + 20).share == 0.0f);
+}

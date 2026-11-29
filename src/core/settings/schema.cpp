@@ -632,6 +632,11 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.79 (the owner: «стыки между картами ... некрасиво»): the neighbours' borders by the seams eased
         {"view3d", "ease_seams", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dEaseSeams,
          Text::View3dEaseSeamsHint, "", &E::easeSeams},
+        // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира»): the next maps, the world map's sea
+        {"view3d", "far_maps", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFarMaps,
+         Text::View3dFarMapsHint, "", &E::farMaps},
+        {"view3d", "world_sea", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dWorldSea,
+         Text::View3dWorldSeaHint, "", &E::worldSea},
         // 3.0.19-beta.33 (the owner: «я так траву в 3д и не увидел»): the grass as blades in the world
         {"view3d", "grass", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dGrass,
          Text::View3dGrassHint, "", &E::grass3d},

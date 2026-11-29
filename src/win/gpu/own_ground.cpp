@@ -176,6 +176,7 @@ own_ground::Bend Renderer::Impl::farBendNow() const {
 bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
+    mapWorld.setFarMaps(effects.farMaps, effects.worldSea);  // 3.0.24-beta.80 ([view3d] far_maps, world_sea)
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read
     mapWorld.setOutskirtsRelief(!effects.skyPanorama);  // 3.0.22-beta.16: likewise
     mapWorld.setWallsWanted(ownWallsWanted());  // 3.0.23-beta.6: before the own ground's switch (its re-read)

@@ -26,6 +26,11 @@ constexpr int kRing = 320;        // cells off the edges (the 3D view's farthest
 constexpr int kChunkCells = 32;
 constexpr int kWindow = 6;        // cells round a point of the edge it is smoothed over
 constexpr int kSettle = 60;       // 3.0.20-beta.43: cells off the ground the land's base is the edge's mean by
+// 3.0.24-beta.80 (idea 6): a corner of the next maps' real ground - its height (up along -y), how much it is theirs
+// (0-1), their light there against their mean (their lightmaps: a wood darker, a meadow brighter)
+struct FarPoint {
+    float height = 0.0f, share = 0.0f, light = 1.0f;
+};
 struct Options {
     int ring = kRing;
     bool water = false;  // the map's water: its level (up along -y, under it greater)
@@ -45,6 +50,10 @@ struct Options {
     // (its own grid) on a neighbour that keeps its own water - a land's, or a sea's at the frame's level - the sea's
     // frame left out there (a sea's at another level kept under it: no step of water at its edge)
     std::function<bool(int x, int y)> ownWater;
+    // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6): the
+    // next maps' real ground past the near ring (nearring::FarGround) - at a corner (the map's grid) its FarPoint; the
+    // land's own (its base, hills and mountains) eased to its height by its share, its vertices' light times theirs
+    std::function<bool(int x, int y, FarPoint& out)> farGround;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the
