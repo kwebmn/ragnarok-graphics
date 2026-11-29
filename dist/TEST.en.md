@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.24-beta.64 — what's new · 2026-11-29
+
+Fixes from the full check on two PCs:
+- The 3D view's free camera speed and smoothness now act at once, without restarting the game.
+- «Навички», the tree: long (English) names end in «…» inside their tile instead of being cut mid-letter.
+- «Гучність у фоні» works while the helper drives the game over the MCP too.
+- The window check no longer records garbage instead of text.
+
 # uaRO Graphics 3.0.24-beta.63 — what's new · 2026-11-29
 
 The neighbouring maps in 3D stand where the warps lead to them:
