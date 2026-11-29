@@ -1785,6 +1785,7 @@ struct Renderer::Impl {
         struct ModelSeen {
             uint32_t chunk = 0;
             float start = 0.0f;  // the view depth it is drawn from
+            float nearest = 0.0f, farthest = 0.0f;  // 3.0.24-beta.77: its box's view depths (the card's sides)
         };
         struct ModelFull {  // a texture's piece of 65535 corners, kept whole
             size_t texture = 0;
@@ -2030,6 +2031,31 @@ struct Renderer::Impl {
     }
     bool ensureGroundCard(const OwnGround& g);  // made for g, a piece more put up; true: all of it is up
     void sendGroundColours(const OwnGround& g, int which, size_t chunk);
+    // 3.0.24-beta.77 (R-EE2R7D «почемуто фпс упал»; the owner: «делать» - the own world kept on the card): the models
+    // past the far plane on the card too - their vertices put up once a map in own_ground_card's layout (the models as
+    // its one mesh), their colours (own_models::Learning's, the trees' tints) sent again when those change; a picture
+    // sends only its chunks' vertices' numbers (modelLists) and ground_vs puts them - bit 128 this buffer, 64 ours cut
+    // nearer than where the game's own end (cardModelsOurs: the neighbours' first vertex; cardModelsFrom)
+    ID3D12Resource* modelsCard = nullptr;
+    D3D12_RESOURCE_STATES modelsCardState = D3D12_RESOURCE_STATE_COPY_DEST;
+    UINT modelsCardSrv = kNoSrv;
+    uint32_t modelsCardSerial = 0, modelsCardUp = 0, modelsColoursUp = 0;
+    own_ground::card::Layout modelsLayout;
+    bool modelsCardFailed = false, modelsColoursReady = false;
+    size_t modelsColoursChanges = 0;
+    uint64_t modelsColoursKey = 0;
+    int modelsColoursSince = 0;
+    std::vector<uint8_t> modelsLeaf;   // 1 a vertex of a leaves' texture (with the tints on)
+    std::vector<uint32_t> modelsTint;  // its shade (own_models::packShade), worked out up to modelsTintUpTo
+    uint64_t modelsTintKey = ~0ull;
+    uint32_t modelsTintUpTo = 0;
+    own_ground::card::Lists modelLists;
+    std::vector<uint32_t> modelRooms;
+    uint32_t cardModelsOurs = 0;
+    float cardModelsFrom = 0.0f;
+    uint32_t modelsCardDraws = 0, modelsCardPictures = 0;
+    bool modelsOnCard() const { return groundOnCard() && !modelsCardFailed; }
+    bool ensureModelsCard(const OwnGround& g, const map::Axes& axes);  // a piece more put up; true: drawn from it
     // 3.0.20-beta.12 (the owner's «да, делай» - stage 3): the game's still models we drew this picture into the
     // casters (sunVerts, sunCasters) - the water's reflections and the torches' shadows take them as the game's own
     void noteGameCasters();

@@ -246,6 +246,24 @@ void Learning::fit() {
     }
 }
 
+uint32_t packShade(const float tint[3]) {
+    uint32_t out = 1u << 31;
+    for (int n = 0; n < 3; ++n)  // r, g, b from the low bits
+        out |= uint32_t(std::clamp(int(tint[n] * 512.0f + 0.5f), 0, 1023)) << (n * 10);
+    return out;
+}
+
+uint32_t shaded(uint32_t colour, uint32_t shade) {
+    if (!(shade & (1u << 31))) return colour;
+    uint32_t out = colour & 0xFF000000u;
+    for (int n = 0; n < 3; ++n) {
+        const float t = float((shade >> (n * 10)) & 1023u) / 512.0f;
+        const float c = float((colour >> ((2 - n) * 8)) & 0xFF) * t;
+        out |= uint32_t(std::clamp(c, 0.0f, 255.0f) + 0.5f) << ((2 - n) * 8);
+    }
+    return out;
+}
+
 uint32_t Learning::colourOf(uint32_t vertex) const {
     if (vertex < learnt_.size() && learnt_[vertex]) return learnt_[vertex] == 1u ? 0u : learnt_[vertex];
     if (!mesh_ || vertex >= mesh_->vertices.size()) return 0xFFFFFFFFu;
