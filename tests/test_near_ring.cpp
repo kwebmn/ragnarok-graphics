@@ -805,6 +805,16 @@ TEST(near_ring_the_far_maps_gap_closed) {
     const nearring::FarGround open = nearring::farGroundOf(ours, wide, 200);
     nearring::firstCellOf(ours, wide[0], ax, ay);
     CHECK(open.at(ax + 55, ay + 20).share == 0.0f);
+    // 3.0.24-beta.90 (R-B5URTU's left: a dark fin in payon's river - a hole where payon, pay_fild01 and pay_fild07
+    // meet given a far map's height, -91, by the closing): a gap by the ring's land alone (no far map within kFarGap
+    // of it) not closed from a far map further off
+    const gnd::Ground far = flat(40, 40, -91.0f, "grass.bmp", 200);
+    const std::vector<nearring::Piece> away = {{&far, 400.0f, 0.0f, 0.0f}};  // far east, well past kFarGap
+    const auto ringLand = [](int x, int y) {  // the ring's land: all but a hole of two cells north-east of ours
+        return !(x >= 12 && x < 14 && y >= 4 && y < 6);
+    };
+    const nearring::FarGround byRing = nearring::farGroundOf(ours, away, 200, ringLand);
+    CHECK(byRing.at(12, 4).share == 0.0f && byRing.at(13, 5).share == 0.0f);
 }
 
 // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы»: its land neighbours lowered 65-80 by the

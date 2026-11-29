@@ -824,6 +824,9 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
         chamfer([&](size_t o) { return count[o] != 0; }, false, toTheirs, &nearest);
         for (size_t o = 0; o < n; ++o) {
             if (land[o] || !(grown[o] <= float(kFarGap)) || !(shrunk[o] > float(kFarGap)) || nearest[o] < 0) continue;
+            // 3.0.24-beta.90 (R-B5URTU's left: a hole where payon, pay_fild01 and pay_fild07 meet given a far map's
+            // -91 - a dark fin in the river): from theirs within kFarGap alone - a gap by the ring's land is not theirs
+            if (!(toTheirs[o] <= float(kFarGap))) continue;
             const size_t s = size_t(nearest[o]);
             sum[o] = sum[s] / float(count[s]), lit[o] = lit[s] / float(count[s]), count[o] = 1;
             land[o] = 1;
