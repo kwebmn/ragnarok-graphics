@@ -72,6 +72,8 @@ constexpr float kBendLeast = 30.0f, kBendMost = 3000.0f;
 Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon);
 float bendDrop(const Bend& b, float x, float z);
 void bendPlace(const Bend& b, float f[3]);
+// a box (the file's places) grown down by the most its land drops - the farthest of its corners' drop
+void bendBox(const Bend& b, float lo[3], float hi[3]);
 // 3.0.24-beta.78 (R-8CFYCW: the black band past gef_fild07's portal): whether the place (x, z) - the file's places,
 // the map's middle at 0 - lies in a cell of `filler` (width x height, 1 a cell of the makers' filler round the ground)
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
