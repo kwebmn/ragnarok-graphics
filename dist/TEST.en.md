@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.71 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: no more double wall at a seam with a town - the field's copy of the town's wall by its edge (the game's backdrop) is not drawn, the town's own wall stays.
+
 # uaRO Graphics 3.0.24-beta.70 — what's new · 2026-11-29
 
 - 3D view, the far horizon: the gaps between maps beside sea maps are now sea, not a flat olive plain in your map's colour (past Izlude from Prontera). Each map's horizon is baked anew on the first visit.
