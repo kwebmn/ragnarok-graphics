@@ -307,12 +307,13 @@ public:
         // 3.0.20-beta.43: the sheet settled between the ground's edge and the edge's mean (settle) - beta.30's base
         // went by each corner's nearest corner of the edge alone, its ridges and valleys straight out
         float base = base_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
+        float wet = 0.0f;  // the sea's share here (its bed past a wet edge, in a hole of the sheet by a sea's map)
         if (d > 0.0f) {
             // the sheet's last cells eased onto the mean it ends at: no crease round the map kSettle cells off
             base += (meanHeight - base) * smoothBetween(0.6f * float(kSettle), float(kSettle), d);
             const EdgePoint& e = edge(i, j);
             // 3.0.24-beta.69 (Q3): or in a hole of the sheet by a sea's map
-            const float wet = o_.holeSea && o_.water ? std::max(e.wet, o_.holeSea(i, j)) : e.wet;
+            wet = o_.holeSea && o_.water ? std::max(e.wet, o_.holeSea(i, j)) : e.wet;
             // 3.0.20-beta.31: past a wet edge the sea's bed - flat, 15 units under the water's level at least
             if (o_.water) {
                 const float bed = std::max(e.smooth, o_.waterLevel + 15.0f);
@@ -329,11 +330,14 @@ public:
             FarPoint real;
             if (o_.farGround && o_.farGround(i, j, real) && real.share > 0.0f && std::isfinite(real.height))
                 base += (real.height - base) * std::min(real.share, 1.0f);
-            // 3.0.24-beta.93: by the ring's own edge its height (no cliff from a neighbour's table to the land)
-            if (!ringD_.empty()) {
+            // 3.0.24-beta.93: by the ring's own edge its height (no cliff from a neighbour's table to the land);
+            // 3.0.24-beta.95: the sea's bed never (a beach out of the sea by alb2trea's coast) - the coast meets it
+            // deep; land under our water's level that is no sea eased all the same (prontera's 23 over its meadows)
+            if (!ringD_.empty() && wet < 1.0f) {
                 const size_t at = size_t(j + r_) * size_t(side_) + size_t(i + r_);
                 if (ringD_[at] < float(kRingEase))
-                    base += (ringH_[at] - base) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at]));
+                    base += (ringH_[at] - base) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at])) *
+                            (1.0f - wet);
             }
         }
         kept = base;

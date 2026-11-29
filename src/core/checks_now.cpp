@@ -19,6 +19,20 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.95 (the desktop check 30.11 on .94: light strips on alberta's sea by alb2trea's island)
+        {"coast_95", "3.0.24-beta.95", "view3d.near_maps",
+         {"3D view: no light strips on the sea by the neighbouring maps' coasts; rivers at their edges with no trench",
+          "3D-режим: немає світлих смуг на морі біля берегів сусідніх карт; річки біля їхніх країв без канави",
+          "3D-режим: нет светлых полос на море у берегов соседних карт; реки у их краёв без канавы"},
+         {"On alberta raise the 3D camera and look north-east to the island: the sea round it dark, no pale strips "
+          "with straight edges on the water. On payon and pay_fild01 look where the neighbours' rivers leave the "
+          "maps: the land past them meets the water's surface, no dry ditch beside the river.",
+          "На alberta підніміть 3D-камеру й гляньте на північний схід, на острів: море навколо темне, немає блідих "
+          "смуг з прямими краями на воді. На payon і pay_fild01 гляньте, де річки сусідів виходять за карти: земля "
+          "за ними сходиться з поверхнею води, немає сухої канави біля річки.",
+          "На alberta поднимите 3D-камеру и посмотрите на северо-восток, на остров: море вокруг тёмное, нет бледных "
+          "полос с прямыми краями на воде. На payon и pay_fild01 посмотрите, где реки соседей выходят за карты: "
+          "земля за ними сходится с поверхностью воды, нет сухой канавы у реки."}},
         // 3.0.24-beta.94 (the desktop check 29.11-30.11: alberta's north-east a light field to the horizon; the census:
         // the neighbours' water twice where their maps overlap - gef_fild07 5592 cells, geffen)
         {"sea_corner_94", "3.0.24-beta.94", "view3d.near_maps",

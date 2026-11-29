@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "test.hpp"
 
@@ -741,4 +742,64 @@ TEST(outskirts_a_wet_filler_corner_keeps_its_land) {
     }
     CHECK(past > 100);
     for (const terrain::Batch& b : m.batches) CHECK(b.texture != 1);  // never the filler's picture
+}
+
+// 3.0.24-beta.95 (the desktop check 30.11, alberta on .94: light cyan strips with straight edges on the sea by
+// alb2trea - .93's ease lifted the outskirts' sea bed (58, the water at 43) to a neighbour's dry coast at -13.7 over
+// 16 cells, a beach out of the sea): a sea's bed never eased up to the ring - its coast meets the deep water as the
+// game's own maps' edges do; the land over the water eased as before
+TEST(outskirts_the_sea_keeps_its_bed_by_the_rings_coast) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -25.0f;  // the ground at -20 under it: a sea's map, the land past it its sea's bed
+    o.covered = [](int x, int) { return x >= 30 && x < 60; };
+    o.ringHeight = [](int x, int) { return x >= 30 && x < 60 ? -80.0f : std::nanf(""); };  // a dry coast there
+    outskirts::Options none = o;
+    none.ringHeight = nullptr;
+    const float bed = outskirts::heightAt(g, none, 29.0f, 8.0f);
+    CHECK(bed > -25.0f);  // the sea's bed past the edge: under the water (up along -y)
+    CHECK(std::fabs(outskirts::heightAt(g, o, 29.0f, 8.0f) - bed) < 0.01f);  // kept by the coast
+}
+
+// 3.0.24-beta.95: the ring's ground under its own water - the land past it eased to that water's surface, not down
+// to its bed (a river's mouth at a neighbour's outer edge: a dry trench beside it)
+TEST(outskirts_the_rings_water_is_its_shore) {
+    gnd::Ground ring;
+    ring.width = 4, ring.height = 4, ring.zoom = 10.0f;
+    gnd::Cell c;
+    for (float& h : c.h) h = 40.0f;  // its bed at 40, its water at 10 (up along -y)
+    c.top = 0;
+    ring.cells.assign(16, c);
+    const std::vector<nearring::Piece> pieces = {{&ring, 300.0f, 0.0f, 0.0f}};
+    const gnd::Ground ours = groundOf();
+    const nearring::Merged m = nearring::merge(ours, pieces);
+    const nearring::Merged::Rect& r = m.rects[0];
+    const std::vector<float> surfaces = {10.0f};
+    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, surfaces, std::nanf("")) - 10.0f) < 0.01f);
+    const std::vector<float> dry = {std::nanf("")};
+    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, dry, std::nanf("")) - 40.0f) < 0.01f);
+    CHECK(std::isnan(nearring::ringHeightAt(m, m.ox + 3, m.oy + 3, surfaces, std::nanf(""))));  // ours: none
+}
+
+// 3.0.24-beta.95: the land past the ring lower than our water's level but no sea of the outskirts (prontera's 23 over
+// prt_fild07's meadows at 38: 299 of its ring's outer sides) - eased to the ring as any land, no table back
+TEST(outskirts_land_under_our_waters_level_meets_the_ring) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -10.0f;  // under the ground (up along -y): its edge dry, no sea
+    o.covered = [](int x, int) { return x >= 30 && x < 60; };
+    o.ringHeight = [](int x, int) { return x >= 30 && x < 60 ? -80.0f : std::nanf(""); };
+    o.farGround = [](int x, int, outskirts::FarPoint& p) {  // the next maps' land at 5: under the water's level
+        if (x < 18) return false;
+        p.share = 1.0f, p.height = 5.0f;
+        return true;
+    };
+    outskirts::Options none = o;
+    none.ringHeight = nullptr;
+    CHECK(outskirts::heightAt(g, none, 29.0f, 8.0f) > -10.0f);  // the land there under the water's level
+    CHECK(outskirts::heightAt(g, o, 29.0f, 8.0f) < -70.0f);     // eased to the ring all the same
 }

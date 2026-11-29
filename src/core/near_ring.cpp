@@ -227,6 +227,20 @@ bool Merged::covers(int x, int y) const {
     return (at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0);
 }
 
+float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surfaces, float ourSurface) {
+    if (x < 0 || y < 0 || x >= m.g.width || y >= m.g.height) return std::nanf("");
+    const size_t at = size_t(y) * size_t(m.g.width) + size_t(x);
+    if (at >= m.g.cells.size() || at >= m.theirs.size() || !m.theirs[at]) return std::nanf("");
+    const gnd::Cell& c = m.g.cells[at];
+    if (c.top < 0) return std::nanf("");
+    const float mean = (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f;
+    const int owner = at < m.owner.size() ? int(m.owner[at]) : -2;
+    const float surface = owner == -1                                       ? ourSurface
+                          : owner >= 0 && size_t(owner) < surfaces.size() ? surfaces[size_t(owner)]
+                                                                            : std::nanf("");
+    return std::isfinite(surface) && mean > surface ? surface : mean;  // up along -y: under it its surface
+}
+
 bool Merged::has(int x, int y) const {
     if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
