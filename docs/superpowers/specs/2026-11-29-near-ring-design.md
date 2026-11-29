@@ -84,5 +84,19 @@ desert; the strip close by is a picture with the wrong parallax.
   third mesh from it in MapWorld (the outskirts kept in the sheet's gaps, sea beside a sea map), the neighbours'
   models with the far models, the own pass and the haze to the ring's end, the far strip without the ring - seen
   with «Своя земля» on.
-- 3.0.24-beta.62: the near mode with «Своя земля» off - on for everyone ([view3d] near_maps, on by default).
-- Then: the laptop's frames (MCP), the sea in the far strip's gaps, polish.
+- 3.0.24-beta.62: the near mode with «Своя земля» off - on for everyone ([view3d] near_maps, on by default; off
+  with every effect: Pause, the safe mode). Found and done with it:
+  - the near ring alone (OwnGround::nearOnly): the game's ground kept; the map's own plain ground drawn by the card
+    past the sight alone (ground_vs bit 64), the third mesh whole; nothing of it before the ground is up on the card;
+    kept while the 3D view wants it (the 10-s drop of an unwanted own ground would have greyed it), its reads stopped
+    10 s after;
+  - the own far models and water from the sight when the ring is drawn (trees vanished between it and the far plane),
+    their pieces cut at the squeeze too (own_ground::pastCuts); the neighbours' models and water at any depth (in .61
+    none of them within 1490: no houses near an edge);
+  - the makers' black filler (BLACK.BMP/BACKSIDE.BMP; 300-1000 cells round each field, mostly 30-120 under the
+    ground) healed: the nearest real cell's surface, a lid 0.3 over the game's black - ours handed to the ring, the
+    neighbours' in place; the made-up land left out quad by quad where a neighbour lies;
+  - the neighbours' water: flat at its level, its cells joined into rectangles (prt_fild08's neighbours: 36407 cells
+    in 1083), a sea's map's open cells a sea floor;
+  - the game's still models drawn once with the walls or the ring alone (drawOwnGround drew them too).
+- Then: the laptop's frames (MCP), the sea in the sheet's gaps beside a sea map (question 3), polish.
