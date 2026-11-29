@@ -655,7 +655,7 @@ void MapWorld::loop() {
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
                                 healedTheirs += nearring::healFiller(nm.g, theirFiller, nullptr, false);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
-                                                           nm.world && nm.w.waterKnown, nm.w.waterLevel);
+                                                           nm.world && nm.w.waterKnown, nm.w.waterLevel, nm.dx, nm.dz);
                                 // 3.0.24-beta.62: a sea's map (Izlude, Alberta) a sea floor under its open cells - its
                                 // water laid over them below, no holes in its sea
                                 nm.sea = nm.world && nm.w.waterKnown && nearring::seaMap(nm.g, nm.w.waterLevel);
@@ -734,7 +734,7 @@ void MapWorld::loop() {
                                 farFiller.waterLevel = fm.w.waterLevel;
                                 nearring::healFiller(fm.g, farFiller, nullptr, false);
                                 fm.lift = nearring::liftOf(full, fm.g, w.waterKnown, w.waterLevel,
-                                                           fm.world && fm.w.waterKnown, fm.w.waterLevel);
+                                                           fm.world && fm.w.waterKnown, fm.w.waterLevel, fm.dx, fm.dz);
                                 farHow += (farHow.empty() ? "" : ", ") + n.map;
                                 farMaps.push_back(std::move(fm));
                             }

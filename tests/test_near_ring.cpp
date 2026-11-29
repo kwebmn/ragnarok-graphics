@@ -625,3 +625,27 @@ TEST(near_ring_the_far_maps_gap_closed) {
     nearring::firstCellOf(ours, wide[0], ax, ay);
     CHECK(open.at(ax + 55, ay + 20).share == 0.0f);
 }
+
+// 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы»: its land neighbours lowered 65-80 by the
+// medians - a sea's map's is its sea's bed - prt_fild08's sea 82 under izlude's, its coast a slab with a cliff): one
+// sea between two maps - both wet by the seam facing the other - by their waters; else by their dry land's medians
+TEST(near_ring_a_lift_by_one_sea_or_the_dry_land) {
+    // ours: a sea's map - its west half's bed at 80 under its water at 45, its east half land at 0 (up is -y)
+    gnd::Ground ours = flat(40, 40, 0.0f, "sand.bmp", 200);
+    for (int j = 0; j < 40; ++j)
+        for (int i = 0; i < 30; ++i)
+            for (float& v : ours.cells[size_t(j * 40 + i)].h) v = 80.0f;
+    // west of it a field: its land at -30, its east strip its sea's bed at 60 under its water at 47
+    gnd::Ground field = flat(40, 40, -30.0f, "grass.bmp", 200);
+    for (int j = 0; j < 40; ++j)
+        for (int i = 34; i < 40; ++i)
+            for (float& v : field.cells[size_t(j * 40 + i)].h) v = 60.0f;
+    CHECK(std::fabs(nearring::liftOf(ours, field, true, 45.0f, true, 47.0f, -80.0f, 0.0f) - (-2.0f)) < 1e-3f);
+    // the same field north of ours: its sea not by the seam - by the dry land, ours at 0 and its at -30
+    CHECK(std::fabs(nearring::liftOf(ours, field, true, 45.0f, true, 47.0f, 0.0f, 80.0f) - 30.0f) < 1e-3f);
+    // no direction known: by the dry land as well
+    CHECK(std::fabs(nearring::liftOf(ours, field, true, 45.0f, true, 47.0f) - 30.0f) < 1e-3f);
+    // two dry maps: their medians as ever
+    const gnd::Ground a = flat(20, 20, -10.0f, "grass.bmp", 200), b = flat(20, 20, 5.0f, "grass.bmp", 200);
+    CHECK(std::fabs(nearring::liftOf(a, b, false, 0.0f, false, 0.0f, 40.0f, 0.0f) - (-15.0f)) < 1e-3f);
+}

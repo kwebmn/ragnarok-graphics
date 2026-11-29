@@ -40,6 +40,43 @@ float medianOf(const gnd::Ground& g) {
     return ys[ys.size() / 2];
 }
 
+// 3.0.24-beta.81: the median of its dry land's corners (over its water, up is -y) - all of them with no water or a
+// tenth of them dry at most
+float dryMedianOf(const gnd::Ground& g, bool water, float level) {
+    if (!water) return medianOf(g);
+    std::vector<float> ys;
+    size_t all = 0;
+    for (const gnd::Cell& c : g.cells)
+        if (c.top >= 0)
+            for (const float y : c.h) {
+                ++all;
+                if (y < level) ys.push_back(y);
+            }
+    if (ys.size() * 10 <= all) return medianOf(g);
+    std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() / 2), ys.end());
+    return ys[ys.size() / 2];
+}
+
+// its side's kSideBand outer rows (0 west, 1 east, 2 south - y 0 -, 3 north) under its water at kWetSide of them
+bool sideWet(const gnd::Ground& g, float level, int side) {
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return false;
+    size_t wet = 0, all = 0;
+    for (int b = 0; b < kSideBand; ++b) {
+        const int along = side < 2 ? h : w;
+        for (int k = 0; k < along; ++k) {
+            const int x = side == 0 ? b : side == 1 ? w - 1 - b : k;
+            const int y = side == 2 ? b : side == 3 ? h - 1 - b : k;
+            if (x < 0 || y < 0 || x >= w || y >= h) continue;
+            const gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
+            if (c.top < 0) continue;
+            ++all;
+            wet += c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level ? 1 : 0;
+        }
+    }
+    return all > 0 && float(wet) >= kWetSide * float(all);
+}
+
 }  // namespace
 
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z) {
@@ -50,15 +87,23 @@ void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z) {
 }
 
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
-             float theirLevel) {
+             float theirLevel, float dx, float dz) {
     if (ourWater && theirWater) {
         size_t under = 0, all = 0;
         for (const gnd::Cell& c : theirs.cells)
             if (c.top >= 0)
                 for (float h : c.h) under += h > theirLevel ? 1 : 0, ++all;  // up is -y
         if (under * 3 > all) return ourLevel - theirLevel;
+        // 3.0.24-beta.81: one sea between them - both wet by the seam facing the other
+        if (dx != 0.0f || dz != 0.0f) {
+            const bool across = std::fabs(dx) >= std::fabs(dz);
+            const int ourSide = across ? (dx > 0.0f ? 1 : 0) : (dz > 0.0f ? 3 : 2);
+            const int theirSide = across ? (dx > 0.0f ? 0 : 1) : (dz > 0.0f ? 2 : 3);
+            if (sideWet(ours, ourLevel, ourSide) && sideWet(theirs, theirLevel, theirSide))
+                return ourLevel - theirLevel;
+        }
     }
-    return medianOf(ours) - medianOf(theirs);
+    return dryMedianOf(ours, ourWater, ourLevel) - dryMedianOf(theirs, theirWater, theirLevel);
 }
 
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed) {
