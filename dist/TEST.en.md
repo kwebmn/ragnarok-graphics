@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.76 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: the gaps between maps are filled. Where neighbouring maps did not quite meet (a gap of up to 8 cells) or a map's edge was empty, there was a dark line with no ground, and in the sea a straight pale band of shallows. Now the gap is filled with real ground or sea bed, its heights easing from one side to the other. Maps hung in the sky (Juno, Gonryun) are left as they are.
+
 # uaRO Graphics 3.0.24-beta.75 — what's new · 2026-11-29
 
 - 3D view: airships no longer fly into each other. Each new pass checks its way against the ships already in the sky and takes one on which they never come nearer than 600 units.
