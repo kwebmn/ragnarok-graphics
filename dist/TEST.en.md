@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.65 — what's new · 2026-11-29
+
+- «Друзі й група» and «Шепіт» no longer stick out past the right edge when the game runs in a small window.
+- 3D view: a log line when a picture holds none of the game's map - to find the black picture near Geffen.
+
 # uaRO Graphics 3.0.24-beta.64 — what's new · 2026-11-29
 
 Fixes from the full check on two PCs:
