@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.83 — what's new · 2026-11-29
+
+- 3D view, «Плавні шви між картами»: no water sheets by the seams any more. The easing lowered a neighbour's land by a seam below its own water's level: its water lay over the slope as a flat sheet with a saw of triangles at its edge (Prontera's corner by Izlude's sea). Dry land is now eased no lower than its own water. Census: on izlude 239 such cells of Prontera, on prt_fild08 326 of Prontera, 278 of prt_fild09 and 102 of prt_fild05; now 0.
+- 3D view: the far sea past a map is now as dark as the map's own. The water is half clear, and under our far water lay the outskirts' light land, so the sea was light cyan with a hard edge where the game's own water ends (alberta). The bed under the water now darkens with depth, as the game's does.
+- 3D view, «Дирижаблі в небі»: far airships no longer turn into white ghosts. Their haze now comes on together with «Серпанок над далекою землею» (off since 3.0.24-beta.78).
+
 # uaRO Graphics 3.0.24-beta.82 — what's new · 2026-11-29
 
 - 3D view, «Далекі орієнтири»: no black slabs on the horizon any more. Map makers paint the cells past a map's edge black by their surface colour (in ordinary textures), and they went into the landmarks' strip as black land: by morocc in the west a long black slab stood (the edge of cmd_fild05). Such cells are now left out, as black textures are.
