@@ -173,7 +173,9 @@ std::vector<Group> build() {
     out.push_back(group(Area::View3d, Text::CatView3dSky,
                         {B("view3d.panorama"),
                          D("view3d.far_landmarks", "view3d.panorama").need("view3d.panorama"),  // 3.0.24-beta.58
-                         B("view3d.near_maps"),                                                    // 3.0.24-beta.62
+                         // 3.0.24-beta.62; 3.0.24-beta.68 (the full check 29.11: a weak card's «auto» leaves the
+                         // ground card off - the ring not drawn there; said plainly): it needs the ground card
+                         B("view3d.near_maps").need("effects.own_ground_card"),
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
                          B("view3d.dawn")}));
     out.push_back(group(Area::View3d, Text::FxGroupPlants,
@@ -398,7 +400,7 @@ std::vector<Group> build() {
         "effects.underwater",     "effects.materials",        "effects.ground_seams",  "effects.smooth_hills",
         "effects.own_ground",     "effects.world_reflections", "effects.seasons",      "effects.rain_wet",
         "effects.night_windows",  "effects.shared_wind",      "effects.lit_dust",      "effects.rain_splashes",
-        "effects.dragonflies",    "ai.generate"};
+        "effects.dragonflies",    "ai.generate",             "view3d.near_maps"};  // .24-b68: the ring
     for (Group& g : out)
         for (Row& r : g.rows) {
             for (const EffectNeed& n : kEffectNeeds)
