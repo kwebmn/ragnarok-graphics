@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.64 (the full check over the MCP on both PCs, 29.11)
+        {"full_check_64", "3.0.24-beta.64", "",
+         {"The full check's fixes: the free camera at once, the skills' tree names, the sound behind",
+          "Виправлення повної перевірки: вільна камера одразу, назви в дереві навичок, звук позаду",
+          "Исправления полной проверки: свободная камера сразу, названия в дереве навыков, звук позади"},
+         {"Alt+O - «3D-режим»: change the free camera's speed and smoothness while playing - they act at once, no "
+          "restart. «Навички» (Alt+S), the tree, English names: a long name ends in «…» inside its tile, not cut. With "
+          "«Гучність у фоні» at 0 the game is silent behind other windows.",
+          "Alt+O — «3D-режим»: змініть швидкість і плавність вільної камери під час гри — діють одразу, без "
+          "перезапуску. «Навички» (Alt+S), дерево, англійські назви: довга назва закінчується «…» у своїй плитці, а "
+          "не обрізана. З «Гучність у фоні» на 0 гра мовчить позаду інших вікон.",
+          "Alt+O — «3D-режим»: измените скорость и плавность свободной камеры во время игры — действуют сразу, без "
+          "перезапуска. «Навички» (Alt+S), дерево, английские названия: длинное название заканчивается «…» в своей "
+          "плитке, а не обрезано. С «Гучність у фоні» на 0 игра молчит позади других окон."}},
         // 3.0.24-beta.63 (R-NV4XPK, R-JKZHES: «мосты не сходятся. и таких много мест»)
         {"near_ring_63", "3.0.24-beta.63", "view3d.near_maps",
          {"3D view: the neighbouring maps placed by the warps - roads and bridges meet",
