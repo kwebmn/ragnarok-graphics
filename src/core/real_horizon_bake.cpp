@@ -9,6 +9,7 @@
 #include <unordered_map>
 
 #include "core/gnd.hpp"
+#include "core/near_ring.hpp"
 #include "core/own_models.hpp"
 #include "core/pack_source.hpp"
 #include "core/real_horizon_mesh.hpp"
@@ -120,6 +121,7 @@ struct Ours {
     float water = 0.0f, landY = 0.0f, eyeY = 0.0f;
     float halfX = 0.0f, halfZ = 0.0f;  // its own place (world units from its middle): the game draws it
     bool waterKnown = false;
+    bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap)
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
 
@@ -132,6 +134,7 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     rsw::World w;
     if (kept.file("data\\" + map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error))
         o.water = w.waterLevel, o.waterKnown = w.waterKnown;
+    o.sea = o.waterKnown && nearring::seaMap(g, o.water);  // 3.0.24-beta.70
     o.ground = groundOf(g, nullptr);  // all its cells: the median, the low tenth
     if (o.ground.v.empty()) return false;
     o.halfX = float(g.width) * g.zoom * 0.5f, o.halfZ = float(g.height) * g.zoom * 0.5f;
@@ -190,6 +193,7 @@ struct Loaded {
     gnd::Ground g;
     rsw::World w;
     bool ground = false, world = false;
+    bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap) - the gaps beside it sea
 };
 
 // Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground. Its models at
@@ -257,11 +261,18 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         return false;
     }
     begin(out, ask.w, ask.h);
-    {
-        const Clock::time_point d0 = Clock::now();
-        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar), ours.eyeY, ask.haze, run);
-        stats.drawMs += msSince(d0);
-    }
+    // 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом плохо ... чтобы там не залито цветом»; Q3's
+    // rule, the owner 29.11 01:20: «если дыра листа рядом с морской картой, рисовать там море»): the maps on the sheet
+    // round this one (the ground's cells, a tenth of a world unit; ours first) and whether each is a sea's - the land
+    // under the gaps drawn last (the strip keeps depth: the gaps alone), the sea in the holes by a sea's map
+    std::vector<nearring::Box> maps;
+    constexpr float kCell = 10.0f;  // world units a cell of the maps' ground
+    const auto boxOf = [&](float x0, float z0, float x1, float z1, bool sea) {
+        maps.push_back({{int(std::floor(x0 / kCell)), int(std::floor(z0 / kCell)), int(std::ceil(x1 / kCell)),
+                         int(std::ceil(z1 / kCell))},
+                        sea});
+    };
+    boxOf(-ours.halfX, -ours.halfZ, ours.halfX, ours.halfZ, ours.sea);
     for (size_t g0 = 0; g0 < ns.size() && !stats.stopped; g0 += kGroup) {
         if (stop && stop()) {
             stats.stopped = true;
@@ -281,6 +292,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             std::string error;
             l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
             l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
+            l.sea = l.ground && l.world && l.w.waterKnown && nearring::seaMap(l.g, l.w.waterLevel);  // .24-b70
             l.gndBytes = {}, l.rswBytes = {};
         });
         std::vector<std::string> modelFiles, textures;
@@ -294,6 +306,13 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             if (const rsm::Model* m = kept.model(f))
                 textures.insert(textures.end(), m->textures.begin(), m->textures.end());
         fillTextures(kept, textures, run);
+        for (size_t i = 0; i < count; ++i)  // 3.0.24-beta.70: its place on the sheet, for the gaps' sea
+            if (loaded[i].ground) {
+                const float x = ns[g0 + i].dx * kUnitsPerCell, z = ns[g0 + i].dz * kUnitsPerCell;
+                const float hx = float(loaded[i].g.width) * loaded[i].g.zoom * 0.5f;
+                const float hz = float(loaded[i].g.height) * loaded[i].g.zoom * 0.5f;
+                boxOf(x - hx, z - hz, x + hx, z + hz, loaded[i].sea);
+            }
         std::vector<FarMesh> built(count);
         runAll(run, count,
                [&](size_t i) { built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k, ask.nearCut); });
@@ -314,6 +333,14 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     }
     if (!stats.stopped) {
         const Clock::time_point d0 = Clock::now();
+        bool anySea = false;
+        for (const nearring::Box& b : maps) anySea = anySea || b.sea;
+        const std::function<float(float, float)> seaAt = [&maps](float x, float z) {
+            return nearring::holeSea(maps, int(std::floor(x / kCell)), int(std::floor(z / kCell)));
+        };
+        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr,
+                           ours.waterKnown ? ours.water : ours.landY),
+             ours.eyeY, ask.haze, run);
         finish(out);  // the silhouettes' coverage
         evenLastRow(out);  // what the sky pass goes on with under the strip
         stats.drawMs += msSince(d0);

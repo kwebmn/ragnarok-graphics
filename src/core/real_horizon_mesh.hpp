@@ -84,7 +84,11 @@ void raiseModels(FarMesh& m, float k);
 void dropInside(FarMesh& m, float halfX, float halfZ);
 // The land under the gaps between the maps: rings of quads a few degrees wide from r0 to r1 cells around the eye, at
 // height y (the lower ground), in one colour
-FarMesh landRing(float y, const float albedo[3], float r0, float r1);
+// 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом ... не залито цветом»; Q3's rule in the
+// strip): `seaAt(x, z)` (world units from this map's middle, 0-1) - a quad whose middle is a hole by a sea's map (over
+// a half) the sea, at `seaY` in the far water's colour; none: all the land as before
+FarMesh landRing(float y, const float albedo[3], float r0, float r1,
+                 const std::function<float(float x, float z)>& seaAt = nullptr, float seaY = 0.0f);
 // One mesh after another (the ground, the models, the water of a map) into `to`
 void append(FarMesh& to, const FarMesh& from);
 

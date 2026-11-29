@@ -393,7 +393,8 @@ void dropInside(FarMesh& m, float halfX, float halfZ) {
     m.flags.resize(std::min(m.flags.size(), kept));
 }
 
-FarMesh landRing(float y, const float albedo[3], float r0, float r1) {
+FarMesh landRing(float y, const float albedo[3], float r0, float r1,
+                 const std::function<float(float x, float z)>& seaAt, float seaY) {
     FarMesh m;
     constexpr int kSegments = 96;  // 3.75 degrees a quad
     std::vector<float> radii;
@@ -402,11 +403,14 @@ FarMesh landRing(float y, const float albedo[3], float r0, float r1) {
     for (size_t k = 0; k + 1 < radii.size(); ++k)
         for (int j = 0; j < kSegments; ++j) {
             const float a0 = 6.2831853f * float(j) / kSegments, a1 = 6.2831853f * float(j + 1) / kSegments;
-            const float p[4][3] = {{radii[k] * std::cos(a0), y, radii[k] * std::sin(a0)},
-                                   {radii[k] * std::cos(a1), y, radii[k] * std::sin(a1)},
-                                   {radii[k + 1] * std::cos(a0), y, radii[k + 1] * std::sin(a0)},
-                                   {radii[k + 1] * std::cos(a1), y, radii[k + 1] * std::sin(a1)}};
-            flatQuad(m, p, albedo);
+            const float mid = 0.5f * (a0 + a1), rm = 0.5f * (radii[k] + radii[k + 1]);
+            const bool sea = seaAt && seaAt(rm * std::cos(mid), rm * std::sin(mid)) > 0.5f;
+            const float h = sea ? seaY : y;
+            const float p[4][3] = {{radii[k] * std::cos(a0), h, radii[k] * std::sin(a0)},
+                                   {radii[k] * std::cos(a1), h, radii[k] * std::sin(a1)},
+                                   {radii[k + 1] * std::cos(a0), h, radii[k + 1] * std::sin(a0)},
+                                   {radii[k + 1] * std::cos(a1), h, radii[k + 1] * std::sin(a1)}};
+            flatQuad(m, p, sea ? kWater : albedo);
         }
     return m;
 }

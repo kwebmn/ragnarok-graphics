@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.70 (R-WHF87X: «в дали за излудом плохо ... чтобы там не залито цветом»)
+        {"far_sea_70", "3.0.24-beta.70", "view3d.panorama",
+         {"3D view: the far horizon past Izlude the sea, not a flat olive plain",
+          "3D-режим: далекий горизонт за Ізлюдом - море, а не рівна оливкова рівнина",
+          "3D-режим: дальний горизонт за Изллюдом - море, а не ровная оливковая равнина"},
+         {"In Prontera (147,163) look east over the wall in the 3D view: past Izlude the sea runs to the horizon; the "
+          "first visit to a map bakes its horizon anew (a second or two).",
+          "У Пронтері (147,163) погляньте на схід через стіну в 3D-режимі: за Ізлюдом море йде до горизонту; перший "
+          "прихід на карту випікає її горизонт заново (секунду-дві).",
+          "В Пронтере (147,163) посмотрите на восток через стену в 3D-режиме: за Изллюдом море идёт до горизонта; "
+          "первый приход на карту выпекает её горизонт заново (секунду-две)."}},
         // 3.0.24-beta.69 (Q3, the owner 29.11 01:20: «если дыра листа рядом с морской картой, рисовать там море»)
         {"sea_holes_69", "3.0.24-beta.69", "view3d.near_maps",
          {"3D view: the sea, not a flat field, in the world map's holes beside the sea",
