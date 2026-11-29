@@ -19,20 +19,24 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
-        // 3.0.24-beta.75 (R-EE2R7D «почемуто фпс упал»: the models past the far plane 4.5 ms a frame, up to 16.9)
-        {"far_models_threads_75", "3.0.24-beta.75", "view3d.near_maps",
-         {"3D view: frames steady in Prontera looking over the neighbouring maps",
-          "3D-режим: кадри рівні в Пронтері, коли дивишся на сусідні карти",
-          "3D-режим: кадры ровные в Пронтере, когда смотришь на соседние карты"},
-         {"With «Сусідні карти поруч» drawn, in Prontera turn the 3D view round slowly over the fields and the towns "
-          "past its walls: the frame rate stays near the limit (the neighbours' trees and houses are now made on "
-          "several cores). Airships never pass through each other.",
-          "Коли «Сусідні карти поруч» малюються, у Пронтері повільно поверніть 3D-камеру по полях і містах за стінами: "
-          "частота кадрів тримається біля межі (дерева й будинки сусідів тепер рахуються на кількох ядрах). Дирижаблі "
+        // 3.0.24-beta.77 (the owner: «игра ... существенно тормозит по графике» - «делать»): the far models on the
+        // card, the game's ground noted a quarter a picture, the far water on threads (.75's airships' line kept)
+        {"far_world_card_77", "3.0.24-beta.77", "view3d.near_maps",
+         {"3D view: more frames in Prontera, the far houses and trees as before",
+          "3D-режим: більше кадрів у Пронтері, далекі будинки й дерева як були",
+          "3D-режим: больше кадров в Пронтере, дальние дома и деревья как были"},
+         {"With «Сусідні карти поруч» and «Будинки й дерева вдалині» on, in Prontera turn the 3D view round slowly "
+          "over the fields and the towns past its walls: the frame rate is higher than in 3.0.24-beta.76, the far "
+          "houses and trees stand where they stood, in the same colours, none black or blinking; the sea past Izlude "
+          "moves as before. Airships never pass through each other.",
+          "Коли «Сусідні карти поруч» і «Будинки й дерева вдалині» увімкнені, у Пронтері повільно поверніть 3D-камеру "
+          "по полях і містах за стінами: кадрів більше, ніж у 3.0.24-beta.76, далекі будинки й дерева стоять де "
+          "стояли, тих самих кольорів, жодне не чорне й не блимає; море за Ізлюдом рухається як було. Дирижаблі "
           "ніколи не проходять один крізь одного.",
-          "Когда «Сусідні карти поруч» рисуются, в Пронтере медленно поверните 3D-камеру по полям и городам за "
-          "стенами: частота кадров держится у предела (деревья и дома соседей теперь считаются на нескольких "
-          "ядрах). Дирижабли никогда не проходят друг сквозь друга."}},
+          "Когда «Сусідні карти поруч» и «Будинки й дерева вдалині» включены, в Пронтере медленно поверните "
+          "3D-камеру по полям и городам за стенами: кадров больше, чем в 3.0.24-beta.76, дальние дома и деревья "
+          "стоят где стояли, тех же цветов, ни одно не чёрное и не мигает; море за Изллюдом движется как было. "
+          "Дирижабли никогда не проходят друг сквозь друга."}},
         // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они
         // двигались в небе»)
         {"airships_74", "3.0.24-beta.74", "view3d.airships",
