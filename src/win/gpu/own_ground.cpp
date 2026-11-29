@@ -125,9 +125,9 @@ void Renderer::Impl::dropOwnGround() {
 // At the picture's first ground draw of the game's: the map's own ground read (MapWorld), its textures made and their
 // pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
 // texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
-bool Renderer::Impl::nearOnlyWanted() const {
-    return !effects.ownGround && effects.nearMaps && camera::wideView() && mapOutdoors && viewToWorldValid &&
-           gameWidth > 0 && gameHeight > 0;
+bool Renderer::Impl::nearOnlyWanted() const {  // the 64-bit renderer's alone (MapWorld reads it there alone)
+    return sizeof(void*) == 8 && !effects.ownGround && effects.nearMaps && camera::wideView() && mapOutdoors &&
+           viewToWorldValid && gameWidth > 0 && gameHeight > 0;
 }
 
 bool Renderer::Impl::ownWallsWanted() const {
@@ -1190,8 +1190,10 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     OwnState& o = ownState;
     o.modelsDrawn = 0;
     const OwnGround* g = mapWorld.ownGround();
-    if (!g || (!effects.ownFarModels && !o.nearOnly) || !o.modelLikeKnown || g->models.chunks.empty() || !o.up)
-        return;
+    // the map's own past the far plane by its switch (the near ring alone: always); 3.0.24-beta.62: the neighbours'
+    // whenever the ring is drawn - they are its own
+    const bool oursWanted = effects.ownFarModels || o.nearOnly, ringWanted = nearRingDrawn();
+    if (!g || (!oursWanted && !ringWanted) || !o.modelLikeKnown || g->models.chunks.empty() || !o.up) return;
     o.learning.fit();
     // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
     // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane)
@@ -1229,7 +1231,9 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
         const terrain::Chunk& box = mesh.chunks[chunk];
         // 3.0.24-beta.62: the neighbours' (the near ring's, after ours) from just past the near plane - the game draws
         // none of them; ours from the far plane (or the sight)
-        const float start = chunk >= g->nearModelsFrom ? p.nearZ + 0.5f : from;
+        const bool theirs = chunk >= g->nearModelsFrom;
+        if (theirs ? !ringWanted : !oursWanted) continue;
+        const float start = theirs ? p.nearZ + 0.5f : from;
         float cuts[2];
         const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
         float lo[3], hi[3];

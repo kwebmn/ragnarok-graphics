@@ -468,7 +468,8 @@ void MapWorld::loop() {
             const bool wallsAlone = !ownWanted && wallsWanted && roomWalls && pitwalls::wallsFor(name);
             // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, outdoors - read for the near ring alone: the
             // neighbours' ground, ours past the game's sight, the models and the water there (the game's ground kept)
-            const bool nearAlone = !ownWanted && !wallsAlone && nearRing && outdoors(name);
+            // (the 64-bit renderer's alone: the ring's ~100 MB has no room in the game's own process)
+            const bool nearAlone = sizeof(void*) == 8 && !ownWanted && !wallsAlone && nearRing && outdoors(name);
             if ((ownWanted || wallsAlone || nearAlone) && !gfrom.empty()) try {
                 own = std::make_unique<OwnGround>();
                 own->wallsOnly = wallsAlone;
@@ -524,7 +525,7 @@ void MapWorld::loop() {
                     std::unique_ptr<nearring::Merged> merged;
                     size_t healedOurs = 0, healedTheirs = 0;  // 3.0.24-beta.62: the makers' filler healed
                     const ULONGLONG nearFrom = GetTickCount64();
-                    if (nearRing && !own->wallsOnly && outdoors(name)) {
+                    if (sizeof(void*) == 8 && nearRing && !own->wallsOnly && outdoors(name)) {  // .62: 64-bit alone
                         std::vector<uint8_t> sb;
                         worldmap::Sheet sheet;
                         if (win::gamefiles::readWhole(layout::join(dir, layout::kReferenceWorld), sb) &&
