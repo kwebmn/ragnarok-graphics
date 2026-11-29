@@ -33,6 +33,8 @@ struct FarPoint {
     float height = 0.0f, share = 0.0f, light = 1.0f;
     // 3.0.24-beta.83: its own water's level there (up along -y), NaN where it has none - its bed darker under it
     float water = std::numeric_limits<float>::quiet_NaN();
+    // 3.0.24-beta.92: its own colour there (its pictures' means, 0-1), < 0 none
+    float albedo[3] = {-1.0f, -1.0f, -1.0f};
 };
 struct Options {
     int ring = kRing;
@@ -57,6 +59,10 @@ struct Options {
     // next maps' real ground past the near ring (nearring::FarGround) - at a corner (the map's grid) its FarPoint; the
     // land's own (its base, hills and mountains) eased to its height by its share, its vertices' light times theirs
     std::function<bool(int x, int y, FarPoint& out)> farGround;
+    // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon): a plain picture (white) of
+    // the atlas's - the land over the next maps (their share 1/2 or more) drawn in it, its vertices' colours their own
+    // albedo times the light (-1: the edge's picture as before)
+    int farTexture = -1;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the

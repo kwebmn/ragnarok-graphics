@@ -777,6 +777,25 @@ TEST(near_ring_the_far_maps_water_where_it_lies) {
     CHECK(std::isnan(nearring::farGroundOf(ours, pieces, 80).at(fx + 30, fy + 20).water));  // no water known
 }
 
+// 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon - our edge's grass): the next
+// maps' own colours - each corner the mean of its cells' pictures' means (Piece::means) times their surfaces' colour
+TEST(near_ring_the_far_maps_colours) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    gnd::Ground sand = flat(40, 40, -20.0f, "sand.bmp", 200);
+    std::vector<nearring::Piece> pieces = {{&sand, 60.0f, 0.0f, 0.0f}};
+    const std::vector<float> means = {0.8f, 0.6f, 0.3f};  // sand.bmp's mean, 0-1
+    pieces[0].means = &means;
+    const nearring::FarGround fg = nearring::farGroundOf(ours, pieces, 80);
+    int fx = 0, fy = 0;
+    nearring::firstCellOf(ours, pieces[0], fx, fy);
+    const outskirts::FarPoint mid = fg.at(fx + 20, fy + 20);
+    CHECK(std::fabs(mid.albedo[0] - 0.8f) < 1e-3f && std::fabs(mid.albedo[1] - 0.6f) < 1e-3f &&
+          std::fabs(mid.albedo[2] - 0.3f) < 1e-3f);
+    CHECK(fg.at(5000, 5000).albedo[0] < 0.0f);  // off them: none
+    pieces[0].means = nullptr;
+    CHECK(nearring::farGroundOf(ours, pieces, 80).at(fx + 20, fy + 20).albedo[0] < 0.0f);  // no pictures known
+}
+
 // two next maps side by side: theirs together - their shared edge wholly theirs (no sea between them), only the outer
 // edge of the two eased
 TEST(near_ring_the_far_maps_side_by_side) {

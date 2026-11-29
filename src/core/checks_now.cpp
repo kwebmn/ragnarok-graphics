@@ -19,6 +19,20 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon - our edge's grass)
+        {"far_colours_92", "3.0.24-beta.92", "view3d.far_maps",
+         {"3D view: the land far off in the next maps' own colours, not one flat lime",
+          "3D-режим: дальня земля у власних кольорах наступних карт, а не одна рівна салатова",
+          "3D-режим: дальняя земля в собственных цветах следующих карт, а не одна ровная салатовая"},
+         {"On prontera raise the 3D camera high and look round: past the neighbouring maps the land has the colours "
+          "of the fields there (greens, browns, sand, rock), not one flat lime to the horizon. On morocc the far "
+          "land sandy, by geffen green and grey.",
+          "На prontera підніміть 3D-камеру високо й огляньтеся: за сусідніми картами земля має кольори тамтешніх "
+          "полів (зелені, бурі, пісок, камінь), а не одну рівну салатову до обрію. Біля morocc дальня земля піщана, "
+          "біля geffen зелена й сіра.",
+          "На prontera поднимите 3D-камеру высоко и оглядитесь: за соседними картами земля имеет цвета тамошних "
+          "полей (зелёные, бурые, песок, камень), а не одну ровную салатовую до горизонта. У morocc дальняя земля "
+          "песчаная, у geffen зелёная и серая."}},
         // 3.0.24-beta.91 (the desktop check 29.11: alb2trea's sea light cyan by alberta's dark one)
         {"sea_beds_91", "3.0.24-beta.91", "view3d.near_maps",
          {"3D view: a neighbouring sea as dark as the map's own",

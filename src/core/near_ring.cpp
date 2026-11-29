@@ -738,6 +738,8 @@ outskirts::FarPoint FarGround::at(int x, int y) const {
     const size_t k = size_t(j) * size_t(w) + size_t(i);
     p.height = height[k], p.share = share[k], p.light = light[k];
     if (water.size() >= n) p.water = water[k];
+    if (albedo.size() >= n * 3)
+        for (int c = 0; c < 3; ++c) p.albedo[c] = albedo[k * 3 + size_t(c)];
     return p;
 }
 
@@ -752,6 +754,8 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     std::vector<float> sum(n, 0.0f), lit(n, 0.0f);
     std::vector<uint16_t> count(n, 0);
     f.water.assign(n, std::nanf(""));  // 3.0.24-beta.83: their water's level where their cells are wet
+    std::vector<float> colourSum(n * 3, 0.0f);  // 3.0.24-beta.92: their pictures' colours round each corner
+    std::vector<uint16_t> colourCount(n, 0);
     for (const Piece& p : pieces) {
         if (!p.g || p.g->width <= 0 || p.g->height <= 0 ||
             p.g->cells.size() < size_t(p.g->width) * size_t(p.g->height))
@@ -781,6 +785,21 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 bool wet = false;  // up is -y: a corner under its water
                 if (p.water)
                     for (const float v : c.h) wet = wet || v > p.waterLevel;
+                // 3.0.24-beta.92: its colour - its picture's mean times its surface's (the black edge none)
+                float colour[3] = {-1.0f, -1.0f, -1.0f};
+                if (p.means && size_t(c.top) < g.surfaces.size()) {
+                    const gnd::Surface& s = g.surfaces[size_t(c.top)];
+                    const size_t t = size_t(s.texture);
+                    if (s.texture >= 0 && t * 3 + 2 < p.means->size() && (*p.means)[t * 3] >= 0.0f) {
+                        float sum = 0.0f;
+                        for (int ch = 0; ch < 3; ++ch) {
+                            const float tint = float((s.color >> (16 - 8 * ch)) & 255u) / 255.0f;
+                            colour[ch] = (*p.means)[t * 3 + size_t(ch)] * tint;
+                            sum += colour[ch];
+                        }
+                        if (sum < 0.03f) colour[0] = -1.0f;
+                    }
+                }
                 for (int k = 0; k < 4; ++k) {
                     const int X = fx + lx + (k & 1) - f.x0, Y = fy + ly + (k >> 1) - f.y0;
                     if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) continue;
@@ -789,6 +808,10 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                     lit[o] += l;
                     if (count[o] < 0xFFFF) ++count[o];
                     if (wet && std::isnan(f.water[o])) f.water[o] = p.waterLevel + p.lift;
+                    if (colour[0] >= 0.0f && colourCount[o] < 0xFFFF) {
+                        for (int ch = 0; ch < 3; ++ch) colourSum[o * 3 + size_t(ch)] += colour[ch];
+                        ++colourCount[o];
+                    }
                 }
             }
     }
@@ -848,6 +871,11 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
             if (!(toTheirs[o] <= float(kFarGap))) continue;
             const size_t s = size_t(nearest[o]);
             sum[o] = sum[s] / float(count[s]), lit[o] = lit[s] / float(count[s]), count[o] = 1;
+            if (colourCount[s]) {  // 3.0.24-beta.92: and its colour
+                for (int ch = 0; ch < 3; ++ch)
+                    colourSum[o * 3 + size_t(ch)] = colourSum[s * 3 + size_t(ch)] / float(colourCount[s]);
+                colourCount[o] = 1;
+            }
             land[o] = 1;
         }
     }
@@ -875,10 +903,14 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     f.height.assign(n, 0.0f);
     f.share.assign(n, 0.0f);
     f.light.assign(n, 1.0f);
+    f.albedo.assign(n * 3, -1.0f);
     for (size_t o = 0; o < n; ++o) {
         if (!count[o]) continue;
         f.height[o] = sum[o] / float(count[o]);
         f.light[o] = lit[o] / float(count[o]);
+        if (colourCount[o])
+            for (int ch = 0; ch < 3; ++ch)
+                f.albedo[o * 3 + size_t(ch)] = colourSum[o * 3 + size_t(ch)] / float(colourCount[o]);
         float s = std::clamp((in[o] - 1.0f) / float(kFarEase), 0.0f, 1.0f);  // its own edge (1 from none) 0
         f.share[o] = s * s * (3.0f - 2.0f * s);
     }

@@ -897,9 +897,50 @@ void MapWorld::loop() {
                             // 3.0.24-beta.80 (idea 6): the next maps on our grid - eased by their edges against
                             // nothing, whole up to the ring's own land and ours
                             if (!farMaps.empty()) {
+                                // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon):
+                                // their pictures' mean colours - each read once (textureMeans_, kept for the next maps)
+                                std::vector<std::vector<float>> farMeans(farMaps.size());
+                                size_t meansRead = 0, meansUsed = 0;
+                                for (size_t k = 0; k < farMaps.size(); ++k) {
+                                    const gnd::Ground& fg = farMaps[k].g;
+                                    std::vector<uint8_t> used(fg.textures.size(), 0);
+                                    for (const gnd::Cell& c : fg.cells)
+                                        if (c.top >= 0 && size_t(c.top) < fg.surfaces.size()) {
+                                            const int tex = fg.surfaces[size_t(c.top)].texture;
+                                            if (tex >= 0 && size_t(tex) < used.size()) used[size_t(tex)] = 1;
+                                        }
+                                    farMeans[k].assign(fg.textures.size() * 3, -1.0f);
+                                    for (size_t tex = 0; tex < used.size(); ++tex) {
+                                        if (!used[tex]) continue;
+                                        const std::string key = lower(fg.textures[tex]);
+                                        auto known = textureMeans_.find(key);
+                                        if (known == textureMeans_.end()) {
+                                            std::array<float, 3> mean{-1.0f, -1.0f, -1.0f};
+                                            const OwnGround::Picture pic = picture(fg.textures[tex], false, false);
+                                            if (!pic.levels.empty() && !pic.levels[0].empty()) {
+                                                double s[3] = {0.0, 0.0, 0.0};
+                                                for (const uint32_t px : pic.levels[0]) {
+                                                    s[0] += (px >> 16) & 255u, s[1] += (px >> 8) & 255u;
+                                                    s[2] += px & 255u;
+                                                }
+                                                const double all = double(pic.levels[0].size()) * 255.0;
+                                                for (int ch = 0; ch < 3; ++ch) mean[size_t(ch)] = float(s[ch] / all);
+                                            }
+                                            known = textureMeans_.emplace(key, mean).first;
+                                            ++meansRead;
+                                        }
+                                        for (int ch = 0; ch < 3; ++ch)
+                                            farMeans[k][tex * 3 + size_t(ch)] = known->second[size_t(ch)];
+                                        ++meansUsed;
+                                    }
+                                }
+                                LOG_INFO("near ring: %s - the next maps' own colours from %zu pictures (%zu read now)",
+                                         name.c_str(), meansUsed, meansRead);
                                 std::vector<nearring::Piece> farPieces;  // («far» a macro of Windows' headers)
-                                for (const FarMap& fm : farMaps) {
+                                for (size_t k = 0; k < farMaps.size(); ++k) {
+                                    const FarMap& fm = farMaps[k];
                                     nearring::Piece fp{&fm.g, fm.dx, fm.dz, fm.lift};
+                                    fp.means = &farMeans[k];
                                     // 3.0.24-beta.83: their own water (lava none) - the outskirts' bed dark under it
                                     fp.water = fm.world && fm.w.waterKnown && fm.w.waterType != 4;
                                     fp.waterLevel = fm.w.waterLevel;
@@ -972,6 +1013,16 @@ void MapWorld::loop() {
                     if (merged)  // 3.0.24-beta.61: the neighbours' textures after ours, small
                         for (size_t t = full.textures.size(); t < merged->g.textures.size(); ++t)
                             own->textures.push_back(smallPicture(picture(merged->g.textures[t], true)));
+                    // 3.0.24-beta.92: a plain white picture - the land over the next maps in their own colours
+                    // (outskirts::Options::farTexture)
+                    int farWhite = -1;
+                    if (merged && farGround) {
+                        OwnGround::Picture white;
+                        white.width = white.height = 4;
+                        for (const size_t texels : {16u, 4u, 1u}) white.levels.emplace_back(texels, 0xFFFFFFFFu);
+                        farWhite = int(own->textures.size());
+                        own->textures.push_back(std::move(white));
+                    }
                     // 3.0.4-beta.14: its models, each file read once, placed as the map places them
                     std::vector<std::string> modelNames;
                     std::vector<rsm::Model> files;
@@ -1138,6 +1189,7 @@ void MapWorld::loop() {
                     {  // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): the land past its edges - the 3D view's horizon
                         outskirts::Options ring;
                         ring.relief = outskirtsRelief;  // 3.0.22-beta.16: the panorama's land past it instead
+                        ring.farTexture = farWhite;     // 3.0.24-beta.92: the next maps in their own colours
                         ring.water = w.waterKnown;
                         ring.waterLevel = w.waterLevel;
                         uint32_t seed = 2166136261u;  // the map's name hashed (FNV-1a): its own hills, every time

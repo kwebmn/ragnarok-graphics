@@ -603,9 +603,10 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
                 // begins, the map's mean a few cells on (Shading::landColour; the vertex's blend names the corner) -
                 // not the colour at the map's rectangle: a filler cell's grey there darkened the land to the horizon
                 const uint32_t edge = o.shading.landColour(tv.blend & 0xFFFFFFu, float(tv.blend >> 24) / 16.0f);
-                const float slope = float(tv.color & 0xFFu) / 127.5f;
                 uint32_t c = edge & 0xFF000000u;
                 for (int part = 0; part < 3; ++part) {
+                    // 3.0.24-beta.92: each channel its own (the next maps' colour; grey elsewhere: all alike)
+                    const float slope = float((tv.color >> (part * 8)) & 0xFFu) / 127.5f;
                     const float channel = float((edge >> (part * 8)) & 0xFF) * slope;
                     c |= uint32_t(std::clamp(int(channel + 0.5f), 0, 255)) << (part * 8);
                 }
