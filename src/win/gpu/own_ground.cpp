@@ -906,10 +906,12 @@ bool Renderer::Impl::drawOwnGround() {
             const bool past = n >= mapChunks;
             const size_t k = past ? n - mapChunks : n;
             const terrain::Chunk& box = past ? g->outskirts.chunks[k] : g->mesh.chunks[k];
+            float flo[3] = {box.lo[0], box.lo[1], box.lo[2]}, fhi[3] = {box.hi[0], box.hi[1], box.hi[2]};
+            own_ground::bendBox(farBend, flo, fhi);  // 3.0.24-beta.78: grown down by the bend
             float lo[3], hi[3];
             for (int a = 0; a < 3; ++a) {
-                lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
-                hi[a] = std::max(box.lo[a] * sign[a], box.hi[a] * sign[a]);
+                lo[a] = std::min(flo[a] * sign[a], fhi[a] * sign[a]);
+                hi[a] = std::max(flo[a] * sign[a], fhi[a] * sign[a]);
             }
             float nearest = 0.0f, farthest = 0.0f;
             if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest))
@@ -1325,10 +1327,12 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
         const bool theirs = chunk >= g->nearModelsFrom;
         if (theirs ? !ringWanted : !oursWanted) continue;
         const float start = theirs ? p.nearZ + 0.5f : from;
+        float flo[3] = {box.lo[0], box.lo[1], box.lo[2]}, fhi[3] = {box.hi[0], box.hi[1], box.hi[2]};
+        own_ground::bendBox(farBend, flo, fhi);  // 3.0.24-beta.78: grown down by the bend
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
-            lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
-            hi[a] = std::max(box.lo[a] * sign[a], box.hi[a] * sign[a]);
+            lo[a] = std::min(flo[a] * sign[a], fhi[a] * sign[a]);
+            hi[a] = std::max(flo[a] * sign[a], fhi[a] * sign[a]);
         }
         float nearest = 0.0f, farthest = 0.0f;
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||
@@ -1701,10 +1705,12 @@ bool Renderer::Impl::drawOwnWater() {
             }
         for (int a = 1; a < s.cutCount; ++a)  // in order (the fog's after the first: past its start)
             for (int b = a; b > 0 && s.cuts[b] < s.cuts[b - 1]; --b) std::swap(s.cuts[b], s.cuts[b - 1]);
+        float flo[3] = {box.lo[0], box.lo[1], box.lo[2]}, fhi[3] = {box.hi[0], box.hi[1], box.hi[2]};
+        own_ground::bendBox(farBend, flo, fhi);  // 3.0.24-beta.78: grown down by the bend
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
-            lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
-            hi[a] = std::max(box.lo[a] * sign[a], box.hi[a] * sign[a]);
+            lo[a] = std::min(flo[a] * sign[a], fhi[a] * sign[a]);
+            hi[a] = std::max(flo[a] * sign[a], fhi[a] * sign[a]);
         }
         float nearest = 0.0f, farthest = 0.0f;
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||

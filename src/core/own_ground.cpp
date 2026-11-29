@@ -233,6 +233,14 @@ float bendDrop(const Bend& b, float x, float z) {
 
 void bendPlace(const Bend& b, float f[3]) { f[1] += bendDrop(b, f[0], f[2]); }
 
+void bendBox(const Bend& b, float lo[3], float hi[3]) {
+    if (b.k <= 0.0f) return;
+    float most = 0.0f;
+    for (const float x : {lo[0], hi[0]})
+        for (const float z : {lo[2], hi[2]}) most = std::max(most, bendDrop(b, x, z));
+    hi[1] += most;  // down along +y
+}
+
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z) {
     if (filler.empty() || width <= 0 || height <= 0 || zoom <= 0.0f || filler.size() < size_t(width) * size_t(height))
         return false;

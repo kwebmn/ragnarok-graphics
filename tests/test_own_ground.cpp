@@ -603,3 +603,18 @@ TEST(own_ground_the_far_land_bent_under_the_horizon) {
     own_ground::bendPlace(none, g);
     CHECK(g[1] == 7.0f);
 }
+
+// 3.0.24-beta.78: a chunk's box (the file's places) grown down by the most its land drops with the bend - the box's
+// test of what is in view keeps a chunk the bend brings into the picture
+TEST(own_ground_a_box_grown_by_the_bend) {
+    const float eye[3] = {0.0f, -100.0f, 0.0f};
+    const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, 1000.0f, 3000.0f);
+    float lo[3] = {1900.0f, -50.0f, 0.0f}, hi[3] = {2100.0f, 20.0f, 100.0f};
+    own_ground::bendBox(b, lo, hi);
+    const float most = own_ground::bendDrop(b, 2100.0f, 100.0f);  // its corner farthest from the eye
+    CHECK(std::fabs(hi[1] - (20.0f + most)) < 1e-3f);
+    CHECK(lo[1] == -50.0f && lo[0] == 1900.0f && hi[0] == 2100.0f);
+    float nlo[3] = {-10.0f, -5.0f, -10.0f}, nhi[3] = {10.0f, 5.0f, 10.0f};  // before `from`: as it was
+    own_ground::bendBox(b, nlo, nhi);
+    CHECK(nhi[1] == 5.0f);
+}

@@ -19,6 +19,36 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.78 (the owner on gef_fild07: «дымку надо убрать», «вдали полосы», «фпс маленький когда смотрю на
+        // мир издалека» - ideas 4, 5, 7): the far land under the horizon, no haze over it, the water's cells gathered
+        {"far_view_78", "3.0.24-beta.78", "view3d.world_bend",
+         {"3D view far out: no haze, no edge of the world, more frames over water",
+          "3D-режим здалека: без серпанку, без краю світу, більше кадрів над водою",
+          "3D-режим издалека: без дымки, без края мира, больше кадров над водой"},
+         {"On gef_fild07 raise the 3D view high and look over the fields: the far land in its own colours, no white "
+          "veil; it goes down behind the horizon, no flat band or edge where it ends. The frame rate over the lake is "
+          "higher than in 3.0.24-beta.77. «Земля за обрій» and «Серпанок над далекою землею» are in Alt+O - «3D-режим» "
+          "- «Небо й обрій».",
+          "На gef_fild07 підніміть 3D-камеру високо й подивіться на поля: далека земля у своїх кольорах, без білої "
+          "пелени; вона йде вниз за обрій, без рівної смуги чи краю там, де закінчується. Кадрів над озером більше, "
+          "ніж у 3.0.24-beta.77. «Земля за обрій» і «Серпанок над далекою землею» - в Alt+O - «3D-режим» - «Небо й "
+          "обрій».",
+          "На gef_fild07 поднимите 3D-камеру высоко и посмотрите на поля: дальняя земля в своих цветах, без белой "
+          "пелены; она уходит вниз за горизонт, без ровной полосы или края там, где кончается. Кадров над озером "
+          "больше, чем в 3.0.24-beta.77. «Земля за обрій» и «Серпанок над далекою землею» - в Alt+O - «3D-режим» - "
+          "«Небо й обрій»."}},
+        // 3.0.24-beta.78 (R-8CFYCW «какаято стена за порталом»): the black band at the foot of the neighbour past the
+        // portal - the ring's land took the game's black filler cells' colour
+        {"portal_band_78", "3.0.24-beta.78", "view3d.near_maps",
+         {"3D view: no black band past gef_fild07's east portal",
+          "3D-режим: за східним порталом gef_fild07 немає чорної смуги",
+          "3D-режим: за восточным порталом gef_fild07 нет чёрной полосы"},
+         {"With «Сусідні карти поруч» drawn, stand by gef_fild07's portal to Geffen (333, 187) and look east: the "
+          "ground at the foot of the slope towards Geffen is green, no black band under it.",
+          "Коли «Сусідні карти поруч» малюються, станьте біля порталу gef_fild07 до Геффена (333, 187) і подивіться на "
+          "схід: земля біля підніжжя схилу до Геффена зелена, під ним немає чорної смуги.",
+          "Когда «Сусідні карти поруч» рисуются, встаньте у портала gef_fild07 в Геффен (333, 187) и посмотрите на "
+          "восток: земля у подножия склона к Геффену зелёная, под ним нет чёрной полосы."}},
         // 3.0.24-beta.77 (the owner: «игра ... существенно тормозит по графике» - «делать»): the far models on the
         // card, the game's ground noted a quarter a picture, the far water on threads (.75's airships' line kept)
         {"far_world_card_77", "3.0.24-beta.77", "view3d.near_maps",
