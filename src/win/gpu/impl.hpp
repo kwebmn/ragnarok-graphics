@@ -1450,6 +1450,7 @@ struct Renderer::Impl {
         gameFog.beginFrame();
         gameFogVertices = 0;
         ownState.shading.beginFrame();
+        ownState.notesTurnMoved = false;  // 3.0.24-beta.77
         // 3.0.4-beta.14; 3.0.4-beta.33: the game's model triangles noted in turn (3.0.4-beta.34: kept over the clear)
         ownState.modelsTurn.next();
         // off for 10 s (the switch) - its textures and the map's own ground let go; for less (Pause, to compare) kept
@@ -1715,6 +1716,10 @@ struct Renderer::Impl {
         bool wallsTold = false;
         std::vector<const DrawCmd*> notes;  // 3.0.20-beta.38: the frame's ground draws noted, not worked out yet
         const FrameRecord* notesRec = nullptr;
+        // 3.0.24-beta.77 (R-EE2R7D: the game's ground noted 1.24 ms a picture): its cells' colours a quarter a picture
+        // in turn (their fog all of them) - all of them while many corners are new (a map's first pictures, new land)
+        uint32_t notesTurn = 0, notesSeenAt = 0;
+        bool notesTurnMoved = false, notesAllNow = true;
         std::vector<OwnNotePart> noteParts;
         std::string wallApartDraw;  // 3.0.18-beta.5: the first wall apart's draw, for the log
         FrameRecord rec, uploads;
