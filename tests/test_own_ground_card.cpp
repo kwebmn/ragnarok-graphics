@@ -290,3 +290,34 @@ TEST(own_ground_card_lists_leave_the_fillers_textures_out) {
     lists.add(plain, 2, 1, true, false);
     CHECK(lists.plan().size() == 1 && lists.plan()[0].texture == 1);
 }
+
+// 3.0.24-beta.78 (the owner: «дымка - ее надо убрать»): with the far land bent (Putting::bend) a vertex past its
+// `from` is put and clipped as the unbent one lowered by its drop (the plain height alike) - before `from` as ever
+TEST(own_ground_card_puts_and_clips_the_far_land_bent) {
+    card::Putting pu = puttingOf();
+    const float eye[3] = {50.0f, 300.0f, -40.0f};  // the file's places (axes y -1: the world's -300)
+    pu.bend = own_ground::bendFor(eye, 320.0f, 150.0f, 900.0f);
+    CHECK(pu.bend.k > 0.0f);
+    terrain::Vertex v = vertexOf(0.0f, 0.0f, 0x00112233u);
+    v.pos[0] = 60.0f, v.pos[1] = 10.0f, v.pos[2] = 600.0f, v.plain = 14.0f;
+    const float drop = own_ground::bendDrop(pu.bend, v.pos[0], v.pos[2]);
+    CHECK(drop > 1.0f);
+    terrain::Vertex low = v;
+    low.pos[1] += drop, low.plain += drop;
+    card::Putting flat = pu;
+    flat.bend = own_ground::Bend{};
+    own_ground::Tl2 t{}, want{};
+    CHECK(card::putVertex(pu, v, false, terrain::kGround, t));
+    CHECK(card::putVertex(flat, low, false, terrain::kGround, want));
+    CHECK(std::fabs(t.x - want.x) < 1e-3f && std::fabs(t.y - want.y) < 1e-3f && std::fabs(t.z - want.z) < 1e-6f);
+    const card::Clip c = card::clipOf(pu, v, true, terrain::kGround, false);
+    const card::Clip d = card::clipOf(flat, low, true, terrain::kGround, false);
+    CHECK(std::fabs(c.x - d.x) < 1e-2f && std::fabs(c.y - d.y) < 1e-2f && std::fabs(c.w - d.w) < 1e-3f);
+    terrain::Vertex nearV = v;  // before `from`: as ever
+    nearV.pos[2] = -30.0f;
+    CHECK(own_ground::bendDrop(pu.bend, nearV.pos[0], nearV.pos[2]) == 0.0f);
+    own_ground::Tl2 a{}, b{};
+    const bool bentPut = card::putVertex(pu, nearV, false, terrain::kGround, a);
+    CHECK(bentPut == card::putVertex(flat, nearV, false, terrain::kGround, b));
+    CHECK(a.x == b.x && a.y == b.y && a.z == b.z);
+}

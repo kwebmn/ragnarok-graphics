@@ -5,10 +5,31 @@
 #include <set>
 #include <vector>
 
+#include <algorithm>
+
 #include "core/outskirts.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
+
+namespace {
+
+// 3.0.24-beta.78: the sea's frame's area (its triangles' x and z) and the ring's round a map of g's size
+float frameArea(const std::vector<float>& frame) {
+    double sum = 0.0;
+    for (size_t k = 0; k + 8 < frame.size(); k += 9) {
+        const double ax = frame[k], az = frame[k + 2], bx = frame[k + 3], bz = frame[k + 5];
+        const double cx = frame[k + 6], cz = frame[k + 8];
+        sum += std::fabs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) * 0.5;
+    }
+    return float(sum);
+}
+float ringArea(const gnd::Ground& g, int ring) {
+    const double w = double(g.width) * g.zoom, h = double(g.height) * g.zoom, r = double(ring) * g.zoom;
+    return float((w + 2.0 * r) * (h + 2.0 * r) - w * h);
+}
+
+}  // namespace
 
 namespace {
 
@@ -131,7 +152,8 @@ TEST(outskirts_a_sea_bed_and_the_seas_frame_past_a_wet_edge) {
     }
     CHECK(westNear > 0 && westDry == 0 && eastNear > 0);  // the west's bed all under the water
     const std::vector<float> frame = outskirts::seaFrame(g, o);
-    CHECK(frame.size() == 4 * 6 * 3);  // four quads, two triangles each, x y z a corner
+    // the four quads round the map (3.0.24-beta.78: in tiles) - their whole area, x y z a corner
+    CHECK(std::fabs(frameArea(frame) - ringArea(g, o.ring)) < 1.0f);
     for (size_t i = 1; i < frame.size(); i += 3) CHECK(frame[i] == o.waterLevel);
     float most = 0.0f;
     for (size_t i = 0; i < frame.size(); i += 3) most = std::max(most, std::fabs(frame[i]) / g.zoom);
@@ -476,7 +498,7 @@ TEST(outskirts_a_hole_by_a_sea_map_is_sea) {
     }
     CHECK(south > 0 && southUnder == south);  // the hole's land under the water (up along -y: under it greater)
     CHECK(north > 0 && northOver == north);   // the land elsewhere as before
-    CHECK(outskirts::seaFrame(g, o).size() == 4 * 6 * 3);  // the frame made for it
+    CHECK(std::fabs(frameArea(outskirts::seaFrame(g, o)) - ringArea(g, o.ring)) < 1.0f);  // the frame made for it
     o.seaHoles = false;
     o.holeSea = nullptr;
     CHECK(outskirts::seaFrame(g, o).empty());  // a dry map with no sea's hole: none, as before
@@ -514,5 +536,27 @@ TEST(outskirts_the_seas_frame_leaves_the_neighbours_out) {
     CHECK(under(70.5f, 8.5f));    // past its east side
     CHECK(!under(45.5f, 8.5f));   // the neighbour's own: none of ours
     CHECK(!under(8.5f, 8.5f));    // the map's own water its own
-    CHECK(frame.size() <= 16 * 6 * 3);  // a few boxes, not the cells
+    // a few boxes, not the cells - 3.0.24-beta.78: in tiles of kSeaTile cells at most (the far land's bend)
+    CHECK(frame.size() / 18 <= size_t((16 + 2 * outskirts::kRing) / outskirts::kSeaTile + 2) *
+                                    size_t((16 + 2 * outskirts::kRing) / outskirts::kSeaTile + 2));
+}
+
+// 3.0.24-beta.78 (the owner: «дымка - ее надо убрать»: the far land bent under the horizon a vertex at a time): the
+// sea's frame in tiles of kSeaTile cells at most - a quad as wide as the frame would stay flat across the bend
+TEST(outskirts_the_seas_frame_in_tiles) {
+    const gnd::Ground g = groundOf();
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.relief = false;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };
+    const std::vector<float> frame = outskirts::seaFrame(g, o);
+    CHECK(!frame.empty());
+    const float most = float(outskirts::kSeaTile) * g.zoom + 1e-3f;
+    for (size_t k = 0; k + 8 < frame.size(); k += 9) {
+        const float xs[3] = {frame[k], frame[k + 3], frame[k + 6]}, zs[3] = {frame[k + 2], frame[k + 5], frame[k + 8]};
+        CHECK(*std::max_element(xs, xs + 3) - *std::min_element(xs, xs + 3) <= most);
+        CHECK(*std::max_element(zs, zs + 3) - *std::min_element(zs, zs + 3) <= most);
+    }
 }

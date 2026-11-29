@@ -254,6 +254,13 @@ struct EffectSettings {
     // в небе»): [view3d] airships - the game's airship crossing the sky of every map outdoors (core/airships;
     // Direct3D 12), on: asked for on every map
     bool airships = true;
+    // 3.0.24-beta.78 (the owner 29.11: «есть какаято дымка - ее надо убрать, органичение на просмотр видно что в
+    // дали какието полосы появляются» - ideas 4 and 5 «надо делать»): [view3d] world_bend - past the game's sight the
+    // own far land bends under the horizon as on a round world (own_ground::bendFor; Direct3D 12): the world's end
+    // behind the horizon, no haze needed to hide it; [view3d] haze - the haze over the far land all the same (off:
+    // none where the land bends; elsewhere - Direct3D 11, the game's world alone - it hides where the world ends)
+    bool worldBend = true;
+    bool view3dHaze = false;
     // 3.0.16-beta.25 (the owner: «давай» - the body's stamp, from nostalRE): body_stamp - after the game's characters'
     // sprites (drawn writing no depth) each one's shape put into the depth a little behind its feet: an effect drawn
     // after them falls behind the body where it lies behind it (a ring's far half), in front where it lies in front

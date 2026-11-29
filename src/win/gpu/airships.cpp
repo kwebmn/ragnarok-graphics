@@ -165,9 +165,11 @@ bool Renderer::Impl::drawAirships() {
         // its vertices turned as rsw::placeInMap turns (x' = c x + s z, z' = -s x + c z), moved, into the view; lit
         seen.resize(mesh.vertices.size() * 3);
         tint.resize(mesh.vertices.size());
+        // 3.0.24-beta.78: lowered as the far land under it is (the bend at its middle: the ship kept whole)
+        const float sink = own_ground::bendDrop(farBend, ship.pos[0], ship.pos[2]);
         for (size_t v = 0; v < mesh.vertices.size(); ++v) {
             const terrain::Vertex& mv = mesh.vertices[v];
-            const float f[3] = {c * mv.pos[0] + s * mv.pos[2] + ship.pos[0], mv.pos[1] + ship.pos[1],
+            const float f[3] = {c * mv.pos[0] + s * mv.pos[2] + ship.pos[0], mv.pos[1] + ship.pos[1] + sink,
                                 -s * mv.pos[0] + c * mv.pos[2] + ship.pos[2]};
             const float w[3] = {f[0] * sign[0], f[1] * sign[1], f[2] * sign[2]};
             own_ground::toView(view, w, &seen[v * 3]);

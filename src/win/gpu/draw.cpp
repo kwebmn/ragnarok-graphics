@@ -908,6 +908,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
                                 words[1], words[2], cardGroundMorph[0], cardGroundMorph[1]};
         std::memcpy(c.hole, hole8, sizeof hole8);
         c.sharpen = words[3];
+        // 3.0.24-beta.78: the far land bent under the horizon (own_ground::bendDrop; sourceClamp.xy free here)
+        c.sourceClamp[0] = farBend.from;
+        c.sourceClamp[1] = farBend.k;
         if (ofModels) {  // 3.0.24-beta.77: ours (before the neighbours') cut nearer than where the game's own end
             std::memcpy(&c.sourceClamp[2], &cardModelsOurs, 4);
             c.sourceClamp[3] = cardModelsFrom;

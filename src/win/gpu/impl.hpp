@@ -1447,6 +1447,7 @@ struct Renderer::Impl {
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
         airshipsDone = false;                    // 3.0.24-beta.74
+        farBend = own_ground::Bend{};             // 3.0.24-beta.78
         gameFog.beginFrame();
         gameFogVertices = 0;
         ownState.shading.beginFrame();
@@ -1902,6 +1903,13 @@ struct Renderer::Impl {
     // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
     bool nearRingDrawn() const;
     float ownMostDepth() const;
+    // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали полосы»; [view3d] world_bend): this
+    // picture's bend of the far land under the horizon (own_ground::bendFor) - in the 3D view outdoors with the own
+    // world past the game's sight, from the sight to the land's horizon at kBendHorizon of where the world ends
+    // (ownMostDepth); k 0: none. drawOwnGround makes it, newPicture lets it go
+    own_ground::Bend farBend;
+    static constexpr float kBendHorizon = 0.9f;
+    own_ground::Bend farBendNow() const;
     void noteOwnGround(const FrameRecord& rec, const DrawCmd& d);
     void flushOwnNotes(LONGLONG* outer);  // 3.0.20-beta.38: the noted ones worked out (outer: the span it is in)
     void noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w);

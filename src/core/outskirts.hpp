@@ -19,6 +19,9 @@ namespace uagfx::outskirts {
 // quads the larger the further off; each chunk's edges hang a skirt down (no crack between two sizes), the map's edge
 // a curtain.
 // 3.0.20-beta.31: where the edge lies under the map's water its bed, flat under the level (seaFrame's sea over it)
+// 3.0.24-beta.78 (the far land bent under the horizon a vertex at a time): the sea's frame in tiles of this many cells
+// at most - a quad as wide as the frame stayed flat across the bend
+constexpr int kSeaTile = 64;
 constexpr int kRing = 320;        // cells off the edges (the 3D view's farthest sight some 3200 units)
 constexpr int kChunkCells = 32;
 constexpr int kWindow = 6;        // cells round a point of the edge it is smoothed over

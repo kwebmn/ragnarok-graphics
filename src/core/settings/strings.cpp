@@ -9276,6 +9276,28 @@ constexpr Entry kTexts[] = {
      "(Direct3D 12). Вимкнено - небо порожнє.",
      "В 3D-режиме игровые дирижабли пролетают по небу над каждой картой под открытым небом - высоко, медленно, один "
      "за другим (Direct3D 12). Выключено - небо пустое."},
+    {Text::View3dWorldBend, "Land beyond the horizon", "Земля за обрій", "Земля за горизонт"},  // 3.0.24-beta.78
+    {Text::View3dWorldBendHint,
+     "In the 3D view the far land past the game's own sight bends down a little, as on a round world: where the "
+     "world ends stays behind the horizon, no haze is needed to hide it (Direct3D 12). Off: the land flat to its end, "
+     "the haze over the far land again.",
+     "У 3D-режимі далека земля за межею, до якої малює сама гра, трохи вигинається вниз, як на круглому світі: край "
+     "світу лишається за обрієм, серпанок, щоб його сховати, не потрібен (Direct3D 12). Вимкнено - земля рівна до "
+     "самого краю, над далекою землею знову серпанок.",
+     "В 3D-режиме дальняя земля за границей, до которой рисует сама игра, немного изгибается вниз, как на круглом "
+     "мире: край мира остаётся за горизонтом, дымка, чтобы его спрятать, не нужна (Direct3D 12). Выключено - земля "
+     "ровная до самого края, над дальней землёй снова дымка."},
+    {Text::View3dHaze, "Haze over the far land", "Серпанок над далекою землею", "Дымка над дальней землёй"},
+    {Text::View3dHazeHint,
+     "In the 3D view the far land fades into the sky's colour from about half the way to the world's end, even where "
+     "the land bends past the horizon. Off: the far land in its own colours. A sandstorm's air, a dungeon's dark and, "
+     "where the land does not bend, the haze hiding the world's end stay.",
+     "У 3D-режимі далека земля тоне в кольорі неба приблизно з половини шляху до краю світу, навіть там, де земля "
+     "вигинається за обрій. Вимкнено - далека земля у своїх кольорах. Повітря піщаної бурі, темрява підземелля і, де "
+     "земля не вигинається, серпанок, що ховає край світу, лишаються.",
+     "В 3D-режиме дальняя земля тонет в цвете неба примерно с половины пути до края мира, даже там, где земля "
+     "изгибается за горизонт. Выключено - дальняя земля в своих цветах. Воздух песчаной бури, темнота подземелья и, "
+     "где земля не изгибается, дымка, прячущая край мира, остаются."},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "

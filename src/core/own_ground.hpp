@@ -59,6 +59,19 @@ float depthOf(const camera::Projection& p, float zd);
 // behind the own ground's squeezed depth there, though nearer, and is hidden by it (the game's water between 1490 and
 // 1500 behind the own bed: a black strip, the far water beginning at 1500)
 inline float ownFrom(const camera::Projection& p) { return p.farZ - kSqueeze; }
+// 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали какието полосы»): the far land bent under
+// the horizon - past `from` (the 3D view's sight: the game's own world ends there) a place drops by k times the square
+// of how far past it lies (down: +y in the file's places); k from the eye's height over the ground so that the land's
+// own horizon lies at `horizon` (the eye's line to the land rises up to it and falls past it): the world's end past
+// it is hidden by the land itself, no haze needed. The height kept within kBendLeast - kBendMost
+struct Bend {
+    float eye[3] = {0.0f, 0.0f, 0.0f};  // the file's places
+    float from = 0.0f, k = 0.0f;        // k 0: none
+};
+constexpr float kBendLeast = 30.0f, kBendMost = 3000.0f;
+Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon);
+float bendDrop(const Bend& b, float x, float z);
+void bendPlace(const Bend& b, float f[3]);
 // 3.0.24-beta.78 (R-8CFYCW: the black band past gef_fild07's portal): whether the place (x, z) - the file's places,
 // the map's middle at 0 - lies in a cell of `filler` (width x height, 1 a cell of the makers' filler round the ground)
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);

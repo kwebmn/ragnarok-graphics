@@ -576,3 +576,30 @@ TEST(own_ground_a_filler_cell_by_its_place) {
     CHECK(!own_ground::fillerAt(filler, w, h, zoom, 25.0f, 0.0f));   // past the map
     CHECK(!own_ground::fillerAt({}, w, h, zoom, 10.0f, -5.0f));      // none known
 }
+
+// 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали какието полосы»): the far land bent under
+// the horizon - nothing before `from` (the game's own world), past it down by k times the square (down: +y in the
+// file's places); k from the eye's height so the land's own horizon lies at `horizon` - the world's end past it
+TEST(own_ground_the_far_land_bent_under_the_horizon) {
+    const float eye[3] = {100.0f, -150.0f, -40.0f};  // 150 over the ground at y 0 (up is -y)
+    const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, 1500.0f, 4000.0f);
+    CHECK(b.k > 0.0f);
+    CHECK(own_ground::bendDrop(b, eye[0] + 1500.0f, eye[2]) == 0.0f);  // at `from`: none
+    CHECK(own_ground::bendDrop(b, eye[0], eye[2] + 900.0f) == 0.0f);
+    const float past = own_ground::bendDrop(b, eye[0] + 1600.0f, eye[2]);
+    CHECK(std::fabs(past - b.k * 100.0f * 100.0f) < 1e-4f);
+    float f[3] = {eye[0], 0.0f, eye[2] + 2500.0f};
+    own_ground::bendPlace(b, f);
+    CHECK(std::fabs(f[1] - b.k * 1000.0f * 1000.0f) < 1e-3f);  // down along +y
+    // the eye's line to the land rises up to the horizon and falls past it: the land's own horizon there
+    const auto rise = [&](float d) { return (-own_ground::bendDrop(b, eye[0] + d, eye[2]) - 150.0f) / d; };
+    CHECK(rise(4000.0f) > rise(3800.0f));
+    CHECK(rise(4000.0f) > rise(4200.0f));
+    // the eye under the ground's level or on it: a least height (a bend all the same); no room past `from`: none
+    CHECK(own_ground::bendFor(eye, -200.0f, 1500.0f, 4000.0f).k > 0.0f);
+    CHECK(own_ground::bendFor(eye, 0.0f, 1500.0f, 1500.0f).k == 0.0f);
+    const own_ground::Bend none;
+    float g[3] = {5000.0f, 7.0f, 0.0f};
+    own_ground::bendPlace(none, g);
+    CHECK(g[1] == 7.0f);
+}

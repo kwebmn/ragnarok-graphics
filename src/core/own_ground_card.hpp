@@ -59,6 +59,7 @@ struct Putting {
     float morphFrom = 0.0f, fineDepth = 0.0f;
     float fogA = 255.0f, fogB = 0.0f;
     uint32_t fogRgb = 0;
+    Bend bend;  // 3.0.24-beta.78: the far land bent under the horizon (own_ground::bendFor; k 0 none)
 };
 // the strips a little towards the camera (by layer: the ground, its own band, a neighbour's strip) - on the ground's
 // own points, the bands near them, as the seams'

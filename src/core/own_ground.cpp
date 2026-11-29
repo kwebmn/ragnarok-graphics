@@ -211,6 +211,28 @@ void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean) {
     mean = moved;
 }
 
+Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon) {
+    Bend b;
+    for (int k = 0; k < 3; ++k) b.eye[k] = eyeFile[k];
+    b.from = std::max(from, 0.0f);
+    const float room = horizon * horizon - b.from * b.from;
+    if (!(horizon > b.from + 1.0f) || !(room > 0.0f)) return b;
+    const float height = std::clamp(groundFile - eyeFile[1], kBendLeast, kBendMost);  // up is -y
+    // the horizon where the eye's line touches the land: d = sqrt(from^2 + h / k) (the rise's (y(d) - h) / d at its
+    // most, y(d) = -k (d - from)^2)
+    b.k = height / room;
+    return b;
+}
+
+float bendDrop(const Bend& b, float x, float z) {
+    if (b.k <= 0.0f) return 0.0f;
+    const float dx = x - b.eye[0], dz = z - b.eye[2];
+    const float past = std::sqrt(dx * dx + dz * dz) - b.from;
+    return past > 0.0f ? b.k * past * past : 0.0f;
+}
+
+void bendPlace(const Bend& b, float f[3]) { f[1] += bendDrop(b, f[0], f[2]); }
+
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z) {
     if (filler.empty() || width <= 0 || height <= 0 || zoom <= 0.0f || filler.size() < size_t(width) * size_t(height))
         return false;
