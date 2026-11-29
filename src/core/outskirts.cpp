@@ -405,6 +405,40 @@ struct Part {
     std::vector<int32_t> grid;  // a corner's vertex, -1 none yet
 };
 
+// the cells of [xa, xb) x [ya, yb) `in` takes as boxes: each row's runs, a run the same as the row's before joined to
+// its box (3.0.20-beta.42's way for the open cells; 3.0.24-beta.73 for the frame less the neighbours too)
+struct CellBox {
+    int x0, x1, y0, y1;  // cells: x0 .. x1 - 1, y0 .. y1 - 1
+    bool taken = false;  // joined to the row's after
+};
+template <class In>
+std::vector<CellBox> boxesOf(int xa, int xb, int ya, int yb, const In& in) {
+    std::vector<CellBox> open, done;
+    for (int y = ya; y <= yb; ++y) {
+        std::vector<CellBox> next;
+        for (int x = xa; y < yb && x < xb;) {
+            if (!in(x, y)) {
+                ++x;
+                continue;
+            }
+            int end = x;
+            while (end < xb && in(end, y)) ++end;
+            CellBox b{x, end, y, y + 1};
+            for (CellBox& before : open)
+                if (!before.taken && before.x0 == b.x0 && before.x1 == b.x1 && before.y1 == y) {
+                    b.y0 = before.y0;
+                    before.taken = true;
+                }
+            next.push_back(b);
+            x = end;
+        }
+        for (const CellBox& before : open)
+            if (!before.taken) done.push_back(before);
+        open.swap(next);
+    }
+    return done;
+}
+
 // 3.0.20-beta.31 (6 and 7: the sea past a map's wet edges), 3.0.20-beta.42 (over the open cells within the map too -
 // its own water ends where its ground does): four quads round the rectangle, then the open cells within it the land
 // fills, their rows' runs joined downwards
@@ -418,39 +452,25 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
         const float c[4][2] = {{ax, az}, {bx, az}, {ax, bz}, {bx, bz}};
         for (const int k : {0, 1, 2, 1, 3, 2}) out.insert(out.end(), {c[k][0], o.waterLevel, c[k][1]});
     };
-    quad(X0, Z0, X1, z0);  // north
-    quad(X0, z1, X1, Z1);  // south
-    quad(X0, z0, x0, z1);  // west
-    quad(x1, z0, X1, z1);  // east
-    struct Box {
-        int x0, x1, y0, y1;  // cells: x0 .. x1 - 1, y0 .. y1 - 1
-    };
-    std::vector<Box> open, done;
-    for (int y = 0; y <= g.height; ++y) {
-        std::vector<Box> next;
-        for (int x = 0; y < g.height && x < g.width;) {
-            if (!plan.covered(x, y)) {
-                ++x;
-                continue;
-            }
-            int end = x;
-            while (end < g.width && plan.covered(end, y)) ++end;
-            Box b{x, end, y, y + 1};
-            for (Box& before : open)
-                if (before.x0 == b.x0 && before.x1 == b.x1 && before.y1 == y) {  // the same run a row up: one box
-                    b.y0 = before.y0;
-                    before.y1 = -1;  // taken on
-                }
-            next.push_back(b);
-            x = end;
-        }
-        for (const Box& before : open)
-            if (before.y1 >= 0) done.push_back(before);
-        open.swap(next);
-    }
-    for (const Box& b : done)
+    const auto quadOf = [&](const CellBox& b) {
         quad(x0 + float(b.x0) * g.zoom, z0 + float(b.y0) * g.zoom, x0 + float(b.x1) * g.zoom,
              z0 + float(b.y1) * g.zoom);
+    };
+    if (o.ownWater) {
+        // 3.0.24-beta.73: round the map less the neighbours that keep their own water (Options::ownWater)
+        const int ring = o.ring;
+        const auto round = [&g, &o](int x, int y) {
+            return (x < 0 || y < 0 || x >= g.width || y >= g.height) && !o.ownWater(x, y);
+        };
+        for (const CellBox& b : boxesOf(-ring, g.width + ring, -ring, g.height + ring, round)) quadOf(b);
+    } else {
+        quad(X0, Z0, X1, z0);  // north
+        quad(X0, z1, X1, Z1);  // south
+        quad(X0, z0, x0, z1);  // west
+        quad(x1, z0, X1, z1);  // east
+    }
+    for (const CellBox& b : boxesOf(0, g.width, 0, g.height, [&plan](int x, int y) { return plan.covered(x, y); }))
+        quadOf(b);
     return out;
 }
 

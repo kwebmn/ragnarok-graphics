@@ -70,7 +70,11 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // kHealReach cells, a wave a cell at a time: each corner the real (or healed) corners' height there, else its
 // source's mean - at the filler's own where that is higher - and kHealLift over that: a lid over the game's own black.
 // `healed` (when given): g's cells, 1 a healed one. The cells healed
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr);
+// 3.0.24-beta.73 (R-RSEB5W; the census: raised rims on 92 maps): `overFiller` false - a neighbour's, the game never
+// draws its black: at the real ground's height alone, a filler over it (izlude's band at the editor's 0, 45 over its
+// sea) laid down to it
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr,
+                  bool overFiller = true);
 // 3.0.24-beta.62 (the neighbours' water): whether g is a sea's map - of the corners of its ground's edge (its cells
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes
@@ -92,6 +96,25 @@ float holeSea(const std::vector<Box>& maps, int x, int y);
 // name is a field), never of the game's common folders (나무잡초꽃 trees and flowers, 외부소품 and 내부소품 props);
 // `file` as the .rsw names it (CP949)
 bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std::string& file);
+// 3.0.24-beta.73: a map's .gat (core/ground_way's: "GRAT", two version bytes, its width and height, then 20 bytes a
+// cell from y 0 - four heights and a type) by the ground's cells, two by two of it each: 1 one a character walks on (a
+// type other than 1 or 5); empty when it is not the ground's twice
+std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int height);
+constexpr float kSeaBed = 20.0f;   // a sea floor's cells under its water (seaFloor's)
+constexpr int kBackdropEdge = 12;  // cells from the edge a backdrop's land lies within
+constexpr int kBackdropPast = 6;   // cells past the edge the world is looked at
+constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's landing)
+// The piece's first cell in our grid (merge's place for it)
+void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y);
+// 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»: izlude's north - Prontera's cliff
+// and meadow at the editor's 0, 45 over its sea, the town's north way's landing on it - stood a long strip between
+// prt_fild06's sea and its own in the ring): a sea's map's land (a cell with a corner over its water at `level`) within
+// kBackdropEdge of its edge and kWalkKeep off any cell walked on (`walk`: walkOf's) - the makers' backdrop of the land
+// past it - laid kSeaBed under the water where past that edge lies a map's water: `mapWaterPast(x, y)`, a cell of g's
+// grid past its edges (kBackdropPast off; a hole of the sheet none - its sea a guess, the outskirts' own). The cells
+// laid down
+size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
+                    const std::function<bool(int x, int y)>& mapWaterPast);
 // A neighbour's water on the cells the game lays it on (terrain::water's: a top with a corner under its level less the
 // waves' height) where the ring puts it (moved by offsetOf from ours, lifted by p.lift) - flat at its level, its cells
 // joined into rectangles within kWaterChunk cells a side (the renderer places each triangle on the processor every

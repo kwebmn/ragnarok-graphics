@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»; the census of 176 maps)
+        {"seams_water_73", "3.0.24-beta.73", "view3d.near_maps",
+         {"3D view: no strip of land between two seas by Izlude, no flooded fields round a sea",
+          "3D-режим: біля Ізлюда між двома морями немає смуги землі, поля біля моря не залиті",
+          "3D-режим: у Изллюда между двумя морями нет полосы земли, поля у моря не залиты"},
+         {"With «Сусідні карти поруч» drawn, from Prontera's south-east corner look east: the long olive strip between "
+          "the seas is gone (a short landing of Izlude's north way stays); from its south-west corner prt_fild07 is "
+          "meadow again, not water.",
+          "Коли «Сусідні карти поруч» малюються, з південно-східного кута Пронтери погляньте на схід: довгої оливкової "
+          "смуги між морями немає (лишається короткий виступ північного виходу Ізлюда); з південно-західного кута "
+          "prt_fild07 знову луг, а не вода.",
+          "Когда «Сусідні карти поруч» рисуются, из юго-восточного угла Пронтеры посмотрите на восток: длинной "
+          "оливковой полосы между морями нет (остаётся короткий выступ северного выхода Изллюда); из юго-западного "
+          "угла prt_fild07 снова луг, а не вода."}},
         // 3.0.24-beta.72 (the census of 176 maps: .71 left out the fields' own trees by the seams too)
         {"seam_trees_72", "3.0.24-beta.72", "view3d.near_maps",
          {"3D view: the neighbours' trees by a seam stay; only a town's wall copies go",

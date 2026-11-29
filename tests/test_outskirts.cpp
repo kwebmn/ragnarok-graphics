@@ -481,3 +481,38 @@ TEST(outskirts_a_hole_by_a_sea_map_is_sea) {
     o.holeSea = nullptr;
     CHECK(outskirts::seaFrame(g, o).empty());  // a dry map with no sea's hole: none, as before
 }
+
+// 3.0.24-beta.73 (the census after R-RSEB5W: prontera's frame at its water's 23 lay over prt_fild07, whose meadows lie
+// at 38 - a field under 15 units of sea; 1.66 million cells of the neighbours under a frame on 74 maps): with the near
+// ring's neighbours that keep their own water (Options::ownWater: a land's, a sea's at the frame's level) the frame lies
+// round the map less their rectangles
+TEST(outskirts_the_seas_frame_leaves_the_neighbours_out) {
+    const gnd::Ground g = groundOf();  // 16 x 16, its middle at 0
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.relief = false;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };
+    o.ownWater = [](int x, int y) { return x >= 30 && x < 60 && y >= -10 && y < 26; };  // a neighbour east, a gap of 14
+    const std::vector<float> frame = outskirts::seaFrame(g, o);
+    const auto under = [&frame, &g](float cx, float cy) {  // a place (cells) under one of the frame's triangles
+        const float px = (cx - 8.0f) * g.zoom, pz = (cy - 8.0f) * g.zoom;
+        for (size_t k = 0; k + 8 < frame.size(); k += 9) {
+            const float ax = frame[k], az = frame[k + 2], bx = frame[k + 3], bz = frame[k + 5];
+            const float cxx = frame[k + 6], czz = frame[k + 8];
+            const float d0 = (bx - ax) * (pz - az) - (bz - az) * (px - ax);
+            const float d1 = (cxx - bx) * (pz - bz) - (czz - bz) * (px - bx);
+            const float d2 = (ax - cxx) * (pz - czz) - (az - czz) * (px - cxx);
+            if ((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0)) return true;
+        }
+        return false;
+    };
+    CHECK(under(-40.5f, 8.5f));   // a hole west: the sea's
+    CHECK(under(22.5f, 8.5f));    // the gap between the map and the neighbour
+    CHECK(under(45.5f, 40.5f));   // past the neighbour's north side
+    CHECK(under(70.5f, 8.5f));    // past its east side
+    CHECK(!under(45.5f, 8.5f));   // the neighbour's own: none of ours
+    CHECK(!under(8.5f, 8.5f));    // the map's own water its own
+    CHECK(frame.size() <= 16 * 6 * 3);  // a few boxes, not the cells
+}
