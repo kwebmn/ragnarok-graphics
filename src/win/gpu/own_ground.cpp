@@ -1241,10 +1241,14 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     };
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const terrain::Mesh& mesh = g->models;
-    std::vector<float> seen;      // a batch's vertices in the view, each worked out once
-    std::vector<int32_t> putAt;   // a batch's vertex in its texture's draw, -1 not yet
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
     const float squeeze = own_ground::ownFrom(p);  // 3.0.24-beta.62: no piece across it (own_ground::pastCuts)
+    // 3.0.24-beta.75 (R-EE2R7D «почемуто фпс упал»: Prontera with its near ring, the models past the far plane 4.5 ms a
+    // frame on the processor, up to 16.9 - the dearest of 444 of its 477 long frames): the chunks in view found first,
+    // their pieces made on the own ground's threads (parallelChunks), a job its own by texture, then put into the draws
+    // by texture in the chunks' order - the draws one thread made
+    std::vector<OwnState::ModelSeen>& inView = o.modelsInView;
+    inView.clear();
     for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
         const terrain::Chunk& box = mesh.chunks[chunk];
         // 3.0.24-beta.62: the neighbours' (the near ring's, after ours) from just past the near plane - the game draws
@@ -1252,8 +1256,6 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
         const bool theirs = chunk >= g->nearModelsFrom;
         if (theirs ? !ringWanted : !oursWanted) continue;
         const float start = theirs ? p.nearZ + 0.5f : from;
-        float cuts[2];
-        const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
             lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
@@ -1263,12 +1265,33 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
         if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, mostDepth, nearest, &farthest) ||
             farthest < start)
             continue;  // none of it past where it begins: the game's own
+        inView.push_back({uint32_t(chunk), start});
+    }
+    const size_t textureCount = o.modelIds.size() + 1;
+    const auto doChunk = [&](OwnState::ModelJob& part, const OwnState::ModelSeen& in) {
+        const terrain::Chunk& box = mesh.chunks[in.chunk];
+        const float start = in.start;
+        float cuts[2];
+        const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
+        std::vector<float>& seen = part.seen;      // a batch's vertices in the view, each worked out once
+        std::vector<int32_t>& putAt = part.putAt;  // a batch's vertex in its texture's draw, -1 not yet
+        const auto finish = [&](size_t tex) {     // a texture's piece of 65535 corners kept whole, the next begun
+            OwnState::ModelPending& full = part.pending[tex];
+            if (full.idx.empty()) return;
+            if (part.fullCount == part.full.size()) part.full.emplace_back();
+            OwnState::ModelFull& f = part.full[part.fullCount++];
+            f.texture = tex;
+            std::swap(f.piece.verts, full.verts);
+            std::swap(f.piece.idx, full.idx);
+            full.verts.clear();
+            full.idx.clear();
+        };
         for (uint32_t b = box.firstBatch; b < box.firstBatch + box.batchCount; ++b) {
             const terrain::Batch& bt = mesh.batches[b];
             const size_t tex = bt.texture >= 0 && size_t(bt.texture) < o.modelIds.size() ? size_t(bt.texture)
                                                                                           : o.modelIds.size();
-            OwnState::ModelPending& pd = o.modelPending[tex];
-            if (pd.verts.size() + bt.vertexCount + 64 > 65535) emit(tex);
+            OwnState::ModelPending& pd = part.pending[tex];
+            if (pd.verts.size() + bt.vertexCount + 64 > 65535) finish(tex);
             // 3.0.4-beta.18: leaves - each tree's own shade (tree_tints) baked into its vertices by where they lie: a
             // draw of these holds many trees, the game's own leaves get theirs a draw at a time (leafShading)
             const auto picture = tex < o.modelIds.size() ? textures.find(o.modelIds[tex]) : textures.end();
@@ -1311,7 +1334,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
                 // all of it past its start, one side of the squeeze: its corners as they are
                 if (least >= start && (least >= squeeze || most < squeeze)) {
                     if (pd.verts.size() + 3 > 65535) {
-                        emit(tex);
+                        finish(tex);
                         putAt.assign(bt.vertexCount, -1);
                     }
                     for (int k = 0; k < 3; ++k) {
@@ -1325,7 +1348,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
                         }
                         pd.idx.push_back(uint16_t(putAt[lv[k]]));
                     }
-                    ++o.modelsDrawn;
+                    ++part.drawn;
                     continue;
                 }
                 // across where it begins or the squeeze: its pieces past its start (own_ground::cutByDepths), their
@@ -1337,7 +1360,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
                     const int corners = piece.corners;
                     if (piece.band < 1 || corners < 3) continue;
                     if (pd.verts.size() + size_t(corners) > 65535) {
-                        emit(tex);
+                        finish(tex);
                         putAt.assign(bt.vertexCount, -1);
                     }
                     const size_t base = pd.verts.size();
@@ -1368,13 +1391,41 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
                         pd.idx.push_back(uint16_t(base));
                         pd.idx.push_back(uint16_t(base + size_t(q)));
                         pd.idx.push_back(uint16_t(base + size_t(q) + 1));
-                        ++o.modelsDrawn;
+                        ++part.drawn;
                     }
                 }
             }
         }
+    };
+    const size_t jobs = std::min(inView.size(), kModelJobs);
+    if (o.modelJobs.size() < jobs) o.modelJobs.resize(jobs);
+    parallelChunks(jobs, [&](size_t job) {
+        OwnState::ModelJob& out = o.modelJobs[job];
+        out.drawn = out.fullCount = 0;
+        if (out.pending.size() != textureCount) out.pending.resize(textureCount);
+        for (OwnState::ModelPending& pd : out.pending) pd.verts.clear(), pd.idx.clear();
+        const size_t first = inView.size() * job / jobs, last = inView.size() * (job + 1) / jobs;
+        for (size_t s = first; s < last; ++s) doChunk(out, inView[s]);
+    });
+    // into the draws by texture, the jobs' pieces in their order (a draw 65535 corners at most)
+    for (size_t t = 0; t < textureCount; ++t) {
+        OwnState::ModelPending& into = o.modelPending[t];
+        const auto add = [&](const OwnState::ModelPending& piece) {
+            if (piece.idx.empty()) return;
+            if (into.verts.size() + piece.verts.size() > 65535) emit(t);
+            const size_t base = into.verts.size();
+            into.verts.insert(into.verts.end(), piece.verts.begin(), piece.verts.end());
+            for (const uint16_t i : piece.idx) into.idx.push_back(uint16_t(base + i));
+        };
+        for (size_t job = 0; job < jobs; ++job) {
+            const OwnState::ModelJob& out = o.modelJobs[job];
+            for (size_t f = 0; f < out.fullCount; ++f)
+                if (out.full[f].texture == t) add(out.full[f].piece);
+            add(out.pending[t]);
+        }
+        emit(t);
     }
-    for (size_t t = 0; t < o.modelPending.size(); ++t) emit(t);
+    for (size_t job = 0; job < jobs; ++job) o.modelsDrawn += o.modelJobs[job].drawn;
 }
 
 // 3.0.4-beta.20: a quad of the game's own water (on a map of lava, of lava: core/water.hpp) - its picture, the
