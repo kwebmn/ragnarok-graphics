@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.80 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: past the neighbouring maps now the next maps' real land - their hills, valleys, woods and lakes - in place of a flat green plain. The heights come from the game's maps, the light from their shadows. The gaps between them and the neighbouring maps are closed. Setting «Наступні карти вдалині» (on).
+- 3D view: on maps with water, past the coast now the open sea where the painted world map shows it - the made-up land there sinks under it. Setting «Море з карти світу» (on). Both are in Alt+O → «3D-режим» → «Небо й обрій», from the next map.
+
 # uaRO Graphics 3.0.24-beta.79 — what's new · 2026-11-29
 
 - 3D view, «Сусідні карти поруч»: the neighbouring maps' edges no one walks on - the makers' ledges, trenches and ridges by the seams - now become gentle slopes to the ground across the seam, their trees with them. From gef_fild07's portal to Geffen there is no green wall before the town any more. New setting in Alt+O → «3D-режим» → «Небо й обрій»: «Плавні шви між картами» (on; from the next map).
