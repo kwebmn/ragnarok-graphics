@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.85 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: no black strips along the maps' edges any more (R-B5URTU, Payon). Map makers paint the edge cells black by their surface colour in ordinary textures, and the game draws them black; in Payon's south such a row lies under the river's water, and at the seam with pay_fild01 a black strip ran through the water. Such cells within six of the edge are now covered as the filler is. Census: Payon 327 cells, Izlude 261, gef_fild07 868, prt_fild08 769.
+- 3D view, «Сусідні карти поруч»: Payon's south bridge no longer ends at the seam. Its two spans in pay_fild01 were taken for a copy of Payon's bridge and left out (as the towns' double walls in the fields are). A copy that goes on from our model along its length now stays; walls and houses beside ours are left out as before.
+
 # uaRO Graphics 3.0.24-beta.84 — what's new · 2026-11-29
 
 - 3D view, «Наступні карти вдалині»: the next maps' seas are now as dark as the map's own. Their water stands at its own level, and the outskirts' land under it darkened only under the map's own water, so by alberta the turtle island's sea (tur_dun01) stayed a light cyan field with straight edges. The bed now darkens under the next maps' water too.
