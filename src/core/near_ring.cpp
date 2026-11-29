@@ -489,6 +489,25 @@ void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun&
     }
 }
 
+void darkenSeaBeds(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours,
+                   const std::function<float(int x, int y)>& seaAt) {
+    if (!seaAt || ours.zoom <= 0.0f) return;
+    for (terrain::Vertex& v : mesh.vertices) {
+        // its cell of the merged grid (moveToOurs's way back)
+        const int x = int(std::floor(v.pos[0] / ours.zoom + float(ours.width) * 0.5f + float(m.ox)));
+        const int y = int(std::floor(v.pos[2] / ours.zoom + float(ours.height) * 0.5f + float(m.oy)));
+        const float level = seaAt(x, y);
+        if (!std::isfinite(level) || !(v.pos[1] > level)) continue;  // up is -y: under it
+        const float shade = outskirts::bedShade(v.pos[1] - level);
+        uint32_t c = v.color & 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8) {
+            const float part = float((v.color >> shift) & 0xFFu) * shade;
+            c |= uint32_t(std::clamp(part + 0.5f, 0.0f, 255.0f)) << shift;
+        }
+        v.color = c;
+    }
+}
+
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx, float lift,
                 float dz) {
     const uint32_t vertexBase = uint32_t(to.vertices.size()), indexBase = uint32_t(to.indices.size());

@@ -1239,6 +1239,20 @@ void MapWorld::loop() {
                             terrain::Mesh ringMesh = terrain::build(ringGround, 1, own->atlas, nullptr, nullptr, &sun);
                             nearring::moveToOurs(ringMesh, *merged, full);
                             nearring::shadeRing(ringMesh, full, sun);
+                            // 3.0.24-beta.91 (alberta: alb2trea's sea light cyan by alberta's dark one): a sea's map's
+                            // bed darker the deeper under its water, as the outskirts' (a river's as the game has it)
+                            const nearring::Merged& sm = *merged;
+                            nearring::darkenSeaBeds(ringMesh, sm, full, [&](int x, int y) {
+                                for (size_t k = 0; k < sm.rects.size() && k < nearMaps.size(); ++k) {
+                                    const nearring::Merged::Rect& r = sm.rects[k];
+                                    if (x < r.x0 || y < r.y0 || x >= r.x1 || y >= r.y1) continue;
+                                    const NearMap& nm = nearMaps[k];
+                                    return nm.sea && nm.world && nm.w.waterKnown && nm.w.waterType != 4
+                                               ? nm.w.waterLevel + nm.lift
+                                               : std::nanf("");
+                                }
+                                return std::nanf("");
+                            });
                             const size_t nearCells = ringMesh.vertices.size() / 4;
                             nearring::appendMesh(ringMesh, own->outskirts, {});
                             own->outskirts = std::move(ringMesh);

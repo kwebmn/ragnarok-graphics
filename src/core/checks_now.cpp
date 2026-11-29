@@ -19,6 +19,17 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.91 (the desktop check 29.11: alb2trea's sea light cyan by alberta's dark one)
+        {"sea_beds_91", "3.0.24-beta.91", "view3d.near_maps",
+         {"3D view: a neighbouring sea as dark as the map's own",
+          "3D-режим: сусіднє море таке ж темне, як своє",
+          "3D-режим: соседнее море такое же тёмное, как своё"},
+         {"On alberta raise the 3D camera and look east over the sea past the small island (alb2trea): its sea as dark "
+          "as alberta's own, no light cyan field with a straight seam.",
+          "На alberta підніміть 3D-камеру й гляньте на схід через море за острівцем (alb2trea): його море таке ж "
+          "темне, як у alberta, немає світло-блакитного поля з прямим швом.",
+          "На alberta поднимите 3D-камеру и посмотрите на восток через море за островком (alb2trea): его море такое "
+          "же тёмное, как у alberta, нет светло-голубого поля с прямым швом."}},
         // 3.0.24-beta.88-.90 (R-B5URTU's left: a dark fin standing in payon's river at the seam)
         {"fin_88", "3.0.24-beta.90", "view3d.near_maps",
          {"3D view: no dark upright slabs in the water by a map's edge",
