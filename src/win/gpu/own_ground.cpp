@@ -1473,6 +1473,9 @@ bool Renderer::Impl::drawOwnWater() {
     o.waterRec.reset();
     DrawSetup st = o.waterLike;
     st.cull = d3d7::CULL_NONE;  // the axes may turn the quads over
+    // 3.0.24-beta.62: the neighbours' water joined into rectangles - its picture repeated past 1 (the game's own lies
+    // within 0-1: alike either way)
+    st.stage[0].addressU = st.stage[0].addressV = d3d7::TADDRESS_WRAP;
     const uint32_t state = o.waterRec.addState(st);
     o.waterVerts.clear();
     o.waterIdx.clear();
@@ -1500,10 +1503,20 @@ bool Renderer::Impl::drawOwnWater() {
     for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
         const terrain::Chunk& box = mesh.chunks[chunk];
         // 3.0.24-beta.62: the neighbours' water (the near ring's, after ours) from just past the near plane - the
-        // game lays none of it; ours from the far plane (or the sight)
-        const float start = chunk >= g->nearWaterFrom ? p.nearZ + 0.5f : from;
-        float cuts[2];
-        const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
+        // game lays none of it; ours from the far plane (or the sight). Theirs flat (rectangles of many cells:
+        // nearring::waterOf), cut where the fog begins and ends too, as the sea's frame
+        const bool theirs = chunk >= g->nearWaterFrom;
+        const float start = theirs ? p.nearZ + 0.5f : from;
+        float cuts[own_ground::kMostDepthCuts];
+        int cutCount = own_ground::pastCuts(start, squeeze, cuts);
+        if (theirs && fogged && std::fabs(o.shading.fogB()) > 1e-6f)
+            for (const float alpha : {255.0f, 0.0f}) {
+                const float fogAt = (alpha - o.shading.fogA()) / o.shading.fogB();
+                if (std::isfinite(fogAt) && fogAt > start + 1.0f && fogAt < 1.0e6f && cutCount < 4)
+                    cuts[cutCount++] = fogAt;
+            }
+        for (int a = 1; a < cutCount; ++a)  // in order (the fog's after the first: past its start)
+            for (int b = a; b > 0 && cuts[b] < cuts[b - 1]; --b) std::swap(cuts[b], cuts[b - 1]);
         float lo[3], hi[3];
         for (int a = 0; a < 3; ++a) {
             lo[a] = std::min(box.lo[a] * sign[a], box.hi[a] * sign[a]);
@@ -1521,8 +1534,9 @@ bool Renderer::Impl::drawOwnWater() {
                 tv[k] = &mesh.vertices[bt.firstVertex + mesh.indices[i + size_t(k)]];
                 const int gx = int(std::lround(tv[k]->pos[0] / g->zoom + float(g->width) / 2.0f));
                 const int gy = int(std::lround(tv[k]->pos[2] / g->zoom + float(g->height) / 2.0f));
-                // its waves over its own level (3.0.24-beta.62: a neighbour's water at its own, ours at the map's)
-                const float y = water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
+                // its waves over its own level (3.0.24-beta.62: a neighbour's flat at its own, ours at the map's)
+                const float y = theirs ? tv[k]->pos[1]
+                                       : water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
                 const float w[3] = {tv[k]->pos[0] * sign[0], y * sign[1], tv[k]->pos[2] * sign[2]};
                 own_ground::toView(view, w, c[k]);
             }
