@@ -14,6 +14,7 @@
 #include "core/game_camera.hpp"
 #include "core/scale.hpp"
 #include "core/twin_grid.hpp"
+#include "core/quad_batch.hpp"
 #include "core/water.hpp"
 #include "win/gpu/ai_textures.hpp"
 #include "core/cast_look.hpp"
@@ -335,22 +336,25 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // the depth the frame had before its first water (copyScene); without them, as the game draws it.
     // 3.0.4-beta.20: and the own water past the far plane (ownWater 1, drawOwnWater)
     bool water = false;
-    if (!s.ui && waterWanted() && d.fvf == d3d7::FVF_TL1 && (d.vertexCount == 4 || ownWater == 1) && s.blend &&
+    // 3.0.24-beta.78: a run of cells gathered by the driver (core/quad_batch) alike
+    const bool cells = d.vertexCount == 4 || quadbatch::isBatch(d.vertexCount, d.indexCount);
+    if (!s.ui && waterWanted() && d.fvf == d3d7::FVF_TL1 && (cells || ownWater == 1) && s.blend &&
         s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA) {
         const std::vector<uint8_t>& v = rec.vertexBytes();
         const size_t stride = FrameRecord::stride(d.fvf);
         water = (ownWater == 1 || (d.vertexOffset + 4 * stride <= v.size() &&
-                                   water::isWaterQuad(v.data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
-                                                      d.primitive == d3d7::PT_TRIANGLESTRIP))) &&
+                                   water::isWaterCells(v.data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
+                                                       d.primitive == d3d7::PT_TRIANGLESTRIP))) &&
                 copyScene();
         if (water && mirrorDue() && !applyMirror()) return;  // 1.16: the world mirrored, before the first water
         if (water) {  // 3.0.24-beta.44: how many and how much of the picture (the log's water line)
             ++waterDrawTally;
             if (ownWater == 1) ++waterOwnTally;
             const std::vector<uint8_t>& v = rec.vertexBytes();
-            if (ownWater != 1 && d.vertexOffset + 4 * FrameRecord::stride(d.fvf) <= v.size())
-                waterAreaTally += water::quadArea(v.data() + d.vertexOffset, FrameRecord::stride(d.fvf), d.vertexCount,
-                                                  d.indexCount, d.primitive == d3d7::PT_TRIANGLESTRIP);
+            if (ownWater != 1 &&
+                d.vertexOffset + size_t(d.vertexCount) * FrameRecord::stride(d.fvf) <= v.size())
+                waterAreaTally += water::cellsArea(v.data() + d.vertexOffset, FrameRecord::stride(d.fvf), d.vertexCount,
+                                                   d.indexCount, d.primitive == d3d7::PT_TRIANGLESTRIP);
         }
     }
     if (water && !waterTiming) {  // 3.0.24-beta.53: a later run of the water's - timed with the water's

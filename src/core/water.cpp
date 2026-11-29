@@ -1,5 +1,7 @@
 #include "core/water.hpp"
 
+#include "core/quad_batch.hpp"
+
 #include <cmath>
 #include <cstring>
 
@@ -41,6 +43,24 @@ bool isWaterQuad(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t
 bool isLavaQuad(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip) {
     uint32_t diffuse = 0;
     return cellQuad(v, stride, vertexCount, indexCount, strip, diffuse) && (diffuse >> 24) == 0xFFu;
+}
+
+bool isWaterCells(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip) {
+    if (!strip && quadbatch::isBatch(vertexCount, indexCount)) return isWaterQuad(v, stride, 4, 0, true);
+    return isWaterQuad(v, stride, vertexCount, indexCount, strip);
+}
+
+bool isLavaCells(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip) {
+    if (!strip && quadbatch::isBatch(vertexCount, indexCount)) return isLavaQuad(v, stride, 4, 0, true);
+    return isLavaQuad(v, stride, vertexCount, indexCount, strip);
+}
+
+float cellsArea(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip) {
+    if (strip || !quadbatch::isBatch(vertexCount, indexCount))
+        return quadArea(v, stride, vertexCount, indexCount, strip);
+    float sum = 0.0f;
+    for (uint32_t q = 0; q + 4 <= vertexCount; q += 4) sum += quadArea(v + size_t(q) * stride, stride, 4, 0, true);
+    return sum;
 }
 
 float gameSin(int degrees) {
