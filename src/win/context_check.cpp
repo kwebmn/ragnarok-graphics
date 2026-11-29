@@ -280,7 +280,10 @@ void Context::tourFrame(uint64_t ms) {
             json::Value problems = json::Value::array();
             const SIZE px = window ? clientPixels(window, config.highResolution) : SIZE{0, 0};
             for (const std::string& doc : tour_.row.opened) {
-                for (const json::Value& one : uaui::check(doc, false).items())
+                // 3.0.24-beta.64 (the full check 29.11: «\x1b\0\0...» for a word): the check's value kept while its
+                // items are read - a range over a temporary's items read it freed (C++17 ends it before the loop)
+                const json::Value checked = uaui::check(doc, false);
+                for (const json::Value& one : checked.items())
                     if (!one["problems"].items().empty()) problems.push(one);
                 int x = 0, y = 0, w = 0, h = 0;
                 if (px.cx > 0 && uaui::boxOf(doc, x, y, w, h) && !checktour::inside(x, y, w, h, px.cx, px.cy))
