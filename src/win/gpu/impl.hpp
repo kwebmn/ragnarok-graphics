@@ -512,6 +512,13 @@ struct Renderer::Impl {
     bool aoFailed = false;
     bool aoDone = false;       // this frame's shadows are on the picture, or could not be
     bool groundDrawn = false;  // this frame has drawn ground (two UV sets): the map is there
+    // 3.0.24-beta.65 (the full check 29.11: the 3D view black at gef_fild07 341,181, high over the map's edge looking
+    // out): this picture's draws, the interface's of them - told for a 3D picture with none of the game's ground
+    uint32_t frameDraws = 0, frameUiDraws = 0;
+    std::string worldAloneMap;
+    int worldAloneTold = 0;
+    DWORD worldAloneAt = 0;
+    void tellWorldAlone();  // at the present, before the picture is put together
     ID3DBlob* aoPs = nullptr;
     ID3DBlob* aoBlurPs = nullptr;
     ID3DBlob* aoApplyPs = nullptr;
@@ -1467,6 +1474,7 @@ struct Renderer::Impl {
         silhouetteRaw.reset();  // 3.0.17-beta.24
         stampRec.reset();       // 3.0.16-beta.25
         aoDone = groundDrawn = gradeDone = torchDone = false;  // 0.20-0.23
+        frameDraws = frameUiDraws = 0;  // 3.0.24-beta.65
         nightDone = false;  // 0.63
         dayKept = dayWanted = false;  // 2.7.47, 3.0.5-beta.20
         softCopied = 0;     // 0.67

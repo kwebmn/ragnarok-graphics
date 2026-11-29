@@ -611,6 +611,24 @@ void Renderer::Impl::ownChunk(const OwnMaking& m, const OwnState::ChunkJob& job,
     }
 }
 
+// 3.0.24-beta.65 (the full check 29.11 on the laptop: gef_fild07 341,181, the 3D view's free camera high over the
+// map's east edge looking out - black, no sky, no neighbours; the same at the character's height): a 3D picture with
+// none of the game's ground drawn - what of ours went this picture, told 4 times a map at most, 10 s apart
+void Renderer::Impl::tellWorldAlone() {
+    if (!camera::wideView() || groundDrawn || mapName.empty()) return;
+    if (worldAloneMap != mapName) worldAloneMap = mapName, worldAloneTold = 0;
+    const DWORD now = GetTickCount();
+    if (worldAloneTold >= 4 || (worldAloneTold > 0 && now - worldAloneAt < 10000)) return;
+    ++worldAloneTold;
+    worldAloneAt = now;
+    LOG_INFO("3D view: %s - a picture with none of the game's ground: %u draws (%u of the interface); the own ground "
+             "wanted %d, decided %d, this picture's %d, drawn %d, the ring alone %d; the view %d, the sky %d, "
+             "upscaled %d",
+             mapName.c_str(), frameDraws, frameUiDraws, int(ownAnyWanted()), int(ownState.decided),
+             int(ownState.frame), int(ownState.drawn), int(ownState.nearOnly), int(viewToWorldValid), int(sky3dDone),
+             int(upscale));
+}
+
 bool Renderer::Impl::drawOwnGround() {
     OwnState& o = ownState;
     o.drawn = true;

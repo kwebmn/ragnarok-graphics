@@ -3430,6 +3430,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
         Sleep(15);  // no swap chain (0.4.1 review): no Present waits for vblank, keep the game's loop from spinning
         return;
     }
+    m.tellWorldAlone();  // 3.0.24-beta.65: a 3D picture with none of the game's ground - what of ours went
     if (!m.begin() || !m.composite()) return;  // part 3: the upscaled world and the interface layer first
     if (!m.upscale && !m.finishWorld()) return;  // 0.20, 0.21, 0.18: a frame without an interface
     if (!m.upscale && m.glowDrawn && !m.addGlowToTarget()) return;
