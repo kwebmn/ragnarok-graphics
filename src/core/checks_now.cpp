@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.68 (the owner: «сделай» - the near ring off on weak cards as now, said plainly)
+        {"near_maps_why_68", "3.0.24-beta.68", "view3d.near_maps",
+         {"«Сусідні карти поруч» says what it needs",
+          "«Сусідні карти поруч» каже, чого їм бракує",
+          "«Сусідні карти поруч» говорит, чего им не хватает"},
+         {"Alt+O, «3D-режим» - «Небо й обрій»: with «Своя земля швидше: рахує відеокарта» off (a weak card's «auto» "
+          "leaves it off) «Сусідні карти поруч» says «Щоб працювало, увімкніть: «Своя земля швидше: рахує "
+          "відеокарта»»; on Direct3D 11 - «Працює лише на Direct3D 12».",
+          "Alt+O, «3D-режим» - «Небо й обрій»: коли «Своя земля швидше: рахує відеокарта» вимкнена (на слабкій "
+          "відеокарті «auto» її вимикає), «Сусідні карти поруч» каже «Щоб працювало, увімкніть: «Своя земля "
+          "швидше: рахує відеокарта»»; на Direct3D 11 - «Працює лише на Direct3D 12».",
+          "Alt+O, «3D-режим» - «Небо й обрій»: когда «Своя земля швидше: рахує відеокарта» выключена (на слабой "
+          "видеокарте «auto» её выключает), «Сусідні карти поруч» говорит «Щоб працювало, увімкніть: «Своя земля "
+          "швидше: рахує відеокарта»»; на Direct3D 11 - «Працює лише на Direct3D 12»."}},
         // 3.0.24-beta.67 (the owner on the full check: «1. простое небо», «2. реши» - the chat's red, the room's place)
         {"sky_chat_room_67", "3.0.24-beta.67", "",
          {"3D view with the effects off: a plain sky; the chat's red lines readable; the chat room beside the block",
