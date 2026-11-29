@@ -170,6 +170,9 @@ public:
     // cell's first corner (its least x and z): its colour the corner's; any other only fills a corner not seen yet
     // (the game colours a corner in each cell round it, and taken in turn it changed four times a picture)
     void note(float x, float z, uint32_t diffuse, bool own);
+    // 3.0.24-beta.77: the corner at (x, z) noted already, or none there - another cell's note of it changes nothing
+    bool taken(float x, float z) const;
+    uint32_t seen() const { return seen_; }  // the corners noted so far
     // between the four corners round (x, z); one not seen yet takes the mean of those seen (none: white)
     uint32_t diffuseAt(float x, float z) const;
     void beginFrame();

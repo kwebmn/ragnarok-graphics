@@ -185,6 +185,13 @@ void Shading::note(float x, float z, uint32_t diffuse, bool own) {
         tooMany_ = true;
 }
 
+bool Shading::taken(float x, float z) const {
+    const int i = int(std::lround(x / zoom_ + float(width_) / 2.0f));
+    const int j = int(std::lround(z / zoom_ + float(height_) / 2.0f));
+    if (i < 0 || j < 0 || i > width_ || j > height_ || corners_.empty()) return true;
+    return corners_[size_t(j) * size_t(width_ + 1) + size_t(i)] != 0;
+}
+
 uint32_t Shading::mean() const {
     if (!seen_) return 0xFFFFFFFFu;
     uint32_t m = 0;

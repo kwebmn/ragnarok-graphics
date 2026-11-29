@@ -29,7 +29,10 @@ constexpr int kRelitAPicture = 8;  // 3.0.4-beta.28: chunks made again a picture
 constexpr unsigned kWallsChecked = 32;  // 3.0.7-beta.3: the game's walls seen before the log tells how many are alike
 // 3.0.20-beta.23: the own ground's vertices put up on the card a picture (2 MB of them, their blends)
 constexpr uint32_t kGroundPiece = 65536;
-constexpr uint32_t kModelsColourPiece = 131072;  // 3.0.24-beta.77: the far models' colours a picture
+constexpr uint32_t kModelsColourPiece = 131072;
+// 3.0.24-beta.77: all of the game's ground cells' colours noted while the corners seen are fewer than kNotesAllBelow or
+// the last picture's notes gave more than kNotesNewMost new ones (a map's first pictures, land never seen); a quarter
+constexpr uint32_t kNotesAllBelow = 64, kNotesNewMost = 256;  // 3.0.24-beta.77: the far models' colours a picture
 
 // a ground's mesh by its number (ChunkJob::which): the smooth one, the plain one, (3.0.20-beta.30) the outskirts
 const terrain::Mesh& meshOf(const OwnGround& g, int which) {
@@ -176,6 +179,7 @@ bool Renderer::Impl::prepareOwnGround() {
         dropOwnGround();
         o.serial = g->serial;
         o.shading.reset(g->width, g->height, g->zoom);
+        o.notesSeenAt = 0;  // 3.0.24-beta.77: all of its cells noted till its corners are seen
         o.wallCheck.reset(g->width, g->height, g->zoom);  // 3.0.7-beta.3
         o.wallApartDraw.clear();
         o.wallsTold = false;
@@ -305,8 +309,18 @@ namespace {
 // A ground cell's face (its `count` vertices from `v`): its corners in the file's places and the colours it gives them
 // (the cell's first corner - its least x and z - its own, the others fill only), its vertices' fog; a wall (upright)
 // apart, for the renderer's thread (its check logs). On any of the frame's threads (3.0.20-beta.38)
+// 3.0.24-beta.77: `colours` - its corners' colours noted this picture (else its fog alone, its walls while checked);
+// another cell's note of a corner taken already left out (Shading::taken: it changes nothing)
 void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const camera::Projection& p, const float* m,
-               const map::Axes& axes, bool walls, Renderer::Impl::OwnNotePart& out) {
+               const map::Axes& axes, bool walls, bool colours, const own_ground::Shading& shading,
+               Renderer::Impl::OwnNotePart& out) {
+    if (!walls && !colours) {
+        for (uint32_t i = 0; i < count; ++i) {
+            if (v[i].rhw <= 0.0f) return;
+            out.fog.add(1.0f / v[i].rhw, v[i].specular);
+        }
+        return;
+    }
     float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f};
     float at[8][2];
     const uint32_t n = std::min(count, 8u);
@@ -332,8 +346,10 @@ void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const
         out.walls.push_back(w);
         return;
     }
+    if (!colours) return;
     for (uint32_t i = 0; i < n; ++i) {
         const bool first = at[i][0] - lo[0] < 0.5f && at[i][1] - lo[1] < 0.5f;
+        if (!first && shading.taken(at[i][0], at[i][1])) continue;
         out.corners.push_back(Renderer::Impl::OwnNotePart::Corner{at[i][0], at[i][1], v[i].diffuse, first});
     }
 }
@@ -359,6 +375,16 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
     const std::vector<uint8_t>& vb = rec.vertexBytes();
     const size_t n = o.notes.size(), chunks = std::min<size_t>(n, 64);
     if (o.noteParts.size() < chunks) o.noteParts.resize(chunks);
+    if (!o.notesTurnMoved) {  // 3.0.24-beta.77: the picture's first notes - the next quarter's turn, or all of them
+        o.notesTurnMoved = true;
+        ++o.notesTurn;
+        const uint32_t seen = o.shading.seen();
+        o.notesAllNow = seen < kNotesAllBelow || seen - std::min(seen, o.notesSeenAt) > kNotesNewMost;
+        o.notesSeenAt = seen;
+    }
+    const uint32_t turn = o.notesTurn & 3u;
+    const bool all = o.notesAllNow;
+    const own_ground::Shading& shading = o.shading;
     parallelChunks(chunks, [&](size_t k) {
         OwnNotePart& part = o.noteParts[k];
         part.corners.clear();
@@ -367,13 +393,15 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
         for (size_t i = n * k / chunks; i < n * (k + 1) / chunks; ++i) {
             const DrawCmd& d = *o.notes[i];
             if (d.vertexOffset + size_t(d.vertexCount) * sizeof(own_ground::Tl2) > vb.size()) continue;
-            const own_ground::Tl2* all = reinterpret_cast<const own_ground::Tl2*>(vb.data() + d.vertexOffset);
+            const own_ground::Tl2* cells = reinterpret_cast<const own_ground::Tl2*>(vb.data() + d.vertexOffset);
             // 3.0.19-beta.50 (core/quad_batch): the driver's gathered cells - a cell each 4 vertices
             if (quadbatch::isBatch(d.vertexCount, d.indexCount)) {
                 for (uint32_t q = 0; q + 4 <= d.vertexCount; q += 4)
-                    ownCellOf(all + q, 4, d, p, viewToWorld, axes, walls, part);
+                    ownCellOf(cells + q, 4, d, p, viewToWorld, axes, walls, all || ((i + q / 4) & 3u) == turn,
+                              shading, part);
             } else {
-                ownCellOf(all, d.vertexCount, d, p, viewToWorld, axes, walls, part);
+                ownCellOf(cells, d.vertexCount, d, p, viewToWorld, axes, walls, all || (i & 3u) == turn, shading,
+                          part);
             }
         }
     });

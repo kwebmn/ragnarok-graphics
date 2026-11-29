@@ -543,3 +543,20 @@ TEST(own_ground_past_cuts_at_start_and_squeeze) {
     }
     CHECK_EQ(kept, 2);
 }
+
+// 3.0.24-beta.77 (R-EE2R7D: «the game's ground for the own ground's colours» 1.24 ms a picture): a corner taken - noted
+// already, or none there - is one another cell's note (not its own) leaves as it is: the frame's threads leave those
+// out before the shading's own turn
+TEST(own_ground_shading_a_corner_taken) {
+    own_ground::Shading s;
+    s.reset(4, 4, 10.0f);  // corner (i, j) at x = (i - 2) * 10, z = (j - 2) * 10
+    CHECK(!s.taken(-20.0f, -20.0f));
+    CHECK_EQ(s.seen(), 0u);
+    s.note(-20.0f, -20.0f, 0xFF808080u, false);
+    CHECK(s.taken(-20.0f, -20.0f));
+    CHECK_EQ(s.seen(), 1u);
+    CHECK(!s.taken(-10.0f, -20.0f));
+    CHECK(s.taken(500.0f, 0.0f));  // none there
+    s.note(-10.0f, -20.0f, 0u, true);  // no colour: not noted
+    CHECK(!s.taken(-10.0f, -20.0f));
+}
