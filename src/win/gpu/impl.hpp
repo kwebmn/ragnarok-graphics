@@ -1867,6 +1867,21 @@ struct Renderer::Impl {
         FrameRecord waterRec;
         std::vector<own_ground::Tl1> waterVerts;
         std::vector<uint16_t> waterIdx;
+        // 3.0.24-beta.77 (R-EE2R7D: the own water 1.08 ms a picture): its chunks in view, then a thread's run of them
+        // (drawOwnWater) - pieces of 65535 corners at most, in their order
+        struct WaterSeen {
+            uint32_t chunk = 0;
+            bool theirs = false;
+            float start = 0.0f;
+            float cuts[own_ground::kMostDepthCuts] = {};
+            int cutCount = 0;
+        };
+        struct WaterJob {
+            std::vector<ModelPending> pieces;
+            size_t used = 0, triangles = 0;
+        };
+        std::vector<WaterSeen> waterInView;
+        std::vector<WaterJob> waterJobs;
         size_t waterTriangles = 0, waterMost = 0;  // past the far plane: the last picture, the most in one
         uint32_t waterFrames = 0;
     } ownState;
@@ -1964,7 +1979,9 @@ struct Renderer::Impl {
     // 3.0.20-beta.8: the list's nodes placed in turns of kGameNodesAJob on the own ground's threads - each turn's
     // placed faces and its scratch
     static constexpr size_t kGameNodesAJob = 8;
-    static constexpr size_t kModelJobs = 12;  // 3.0.24-beta.75: the models past the far plane's jobs at most
+    // 3.0.24-beta.75: the models past the far plane's jobs at most; 3.0.24-beta.77: 16 - parallelChunks takes its
+    // helpers for 16 or more (with 12 the jobs ran on the renderer's thread alone); the far water's likewise
+    static constexpr size_t kModelJobs = 16;
     std::vector<gamemodels::Placed> gameOuts;
     std::vector<std::vector<gamemodels::Corner>> gameScratch;
     // 3.0.20-beta.11 (the owner's «делай все сразу», step 2): the game's still models from the card - their faces in
