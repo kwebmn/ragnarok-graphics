@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.79 — what's new · 2026-11-29
+
+- 3D view, «Сусідні карти поруч»: the neighbouring maps' edges no one walks on - the makers' ledges, trenches and ridges by the seams - now become gentle slopes to the ground across the seam, their trees with them. From gef_fild07's portal to Geffen there is no green wall before the town any more. New setting in Alt+O → «3D-режим» → «Небо й обрій»: «Плавні шви між картами» (on; from the next map).
+
 # uaRO Graphics 3.0.24-beta.78 — what's new · 2026-11-29
 
 - 3D view, speed: the game's water cells now go in big batches, like the ground's cells. On gef_fild07 far out there were 6065 water draws a frame, now a few dozen: about 7 ms of processor work less on maps with lakes and the sea.
