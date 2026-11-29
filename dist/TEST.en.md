@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.88 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: no dark upright slabs in the water by a map's edge any more (R-B5URTU, Payon). The border's covered cells kept the filler's walls, and once the cover went down to the ground's height those walls stood from the new height to the next cell - a dark «fin» in the middle of the river. Covered cells now have no walls of their own.
+
 # uaRO Graphics 3.0.24-beta.87 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: rivers go on from one map into the next at one height (R-B5URTU, Payon). pay_fild07's north side has three open rows and a border of filler, so its side was taken for dry: the field was set by its dry land, its water stood 17 under Payon's river, and a dry strip ran between them. A side is now judged by its first rows of real ground. Water also lies over the filled gaps between two waters now, and by a seam a neighbour's water comes smoothly to ours (a dry bank is not flooded). Census of the seams: the mean step on gef_fild07 20.6 → 15.5, gef_fild04 22.7 → 20.1, prt_fild08 15.2 → 12.4.
