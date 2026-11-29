@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <queue>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -365,6 +366,188 @@ void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<
         c.lo[0] += dx, c.hi[0] += dx, c.lo[1] += lift, c.hi[1] += lift, c.lo[2] += dz, c.hi[2] += dz;
         to.chunks.push_back(c);
     }
+}
+
+size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
+                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (moved) moved->assign(n, 0.0f);
+    if (!n || g.cells.size() < n || walk.size() < n || !acrossAt) return 0;
+    // the cells kept as they are: walked on, under the water (up is -y); one of no top (the makers' nothing round the
+    // edge) let through - its height no one's, nothing drawn there
+    std::vector<uint8_t> keep(n, 0);
+    for (size_t i = 0; i < n; ++i) {
+        const gnd::Cell& c = g.cells[i];
+        bool wet = false;
+        if (water && c.top >= 0)
+            for (const float v : c.h) wet = wet || v > waterLevel;
+        keep[i] = (walk[i] && c.top >= 0) || wet ? 1 : 0;
+    }
+    const int cw = w + 1, ch = h + 1;
+    const size_t corners = size_t(cw) * size_t(ch);
+    const auto cellAt = [w, h](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
+    // a corner free: all its cells eased-able; its old height their corners' mean; walked: one of its cells walked on
+    std::vector<uint8_t> free(corners, 0), walked(corners, 0);
+    std::vector<float> old(corners, 0.0f);
+    std::vector<int32_t> walkCell(corners, -1);
+    for (int cy = 0; cy < ch; ++cy)
+        for (int cx = 0; cx < cw; ++cx) {
+            const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
+            bool any = false, allFree = true;
+            float sum = 0.0f;
+            int count = 0;
+            for (int dy = -1; dy <= 0; ++dy)
+                for (int dx = -1; dx <= 0; ++dx) {
+                    const int x = cx + dx, y = cy + dy;
+                    if (!cellAt(x, y)) continue;
+                    const size_t i = size_t(y) * size_t(w) + size_t(x);
+                    any = true;
+                    allFree = allFree && !keep[i];
+                    if (walk[i] && g.cells[i].top >= 0) walked[c] = 1, walkCell[c] = int32_t(i);
+                    if (g.cells[i].top < 0) continue;  // no top: its height no one's
+                    sum += g.cells[i].h[(cx - x) | ((cy - y) << 1)];
+                    ++count;
+                }
+            free[c] = any && allFree ? 1 : 0;
+            old[c] = count ? sum / float(count) : std::nanf("");
+        }
+    // the walked land's distance (corners, chamfer 1 and 1.414, two passes) and its nearest walked cell
+    const float kFar = 1e9f, kDiag = 1.41421356f;
+    std::vector<float> toWalk(corners, kFar);
+    std::vector<int32_t> nearWalk(corners, -1);
+    for (size_t c = 0; c < corners; ++c)
+        if (walked[c]) toWalk[c] = 0.0f, nearWalk[c] = walkCell[c];
+    const auto relax = [&](size_t c, int x, int y, float step) {
+        if (x < 0 || y < 0 || x >= cw || y >= ch) return;
+        const size_t o = size_t(y) * size_t(cw) + size_t(x);
+        if (toWalk[o] + step < toWalk[c]) toWalk[c] = toWalk[o] + step, nearWalk[c] = nearWalk[o];
+    };
+    for (int cy = 0; cy < ch; ++cy)
+        for (int cx = 0; cx < cw; ++cx) {
+            const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
+            relax(c, cx - 1, cy, 1.0f), relax(c, cx, cy - 1, 1.0f);
+            relax(c, cx - 1, cy - 1, kDiag), relax(c, cx + 1, cy - 1, kDiag);
+        }
+    for (int cy = ch - 1; cy >= 0; --cy)
+        for (int cx = cw - 1; cx >= 0; --cx) {
+            const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
+            relax(c, cx + 1, cy, 1.0f), relax(c, cx, cy + 1, 1.0f);
+            relax(c, cx + 1, cy + 1, kDiag), relax(c, cx - 1, cy + 1, kDiag);
+        }
+    // the seam's distance over free corners alone (Dijkstra from the free corners of a side with a map across)
+    std::vector<float> toSeam(corners, kFar), across(corners, 0.0f);
+    using Item = std::pair<float, size_t>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
+    const auto seed = [&](int cx, int cy, int ax, int ay) {
+        const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
+        if (!free[c] || toSeam[c] == 0.0f) return;
+        const float a = acrossAt(ax, ay);
+        if (!std::isfinite(a)) return;
+        toSeam[c] = 0.0f, across[c] = a;
+        queue.push({0.0f, c});
+    };
+    for (int cy = 0; cy < ch; ++cy) {
+        seed(0, cy, -1, std::min(cy, h - 1));
+        seed(w, cy, w, std::min(cy, h - 1));
+    }
+    for (int cx = 0; cx < cw; ++cx) {
+        seed(cx, 0, std::min(cx, w - 1), -1);
+        seed(cx, h, std::min(cx, w - 1), h);
+    }
+    while (!queue.empty()) {
+        const auto [d, c] = queue.top();
+        queue.pop();
+        if (d > toSeam[c] || d > float(kBorderMost)) continue;
+        const int cx = int(c % size_t(cw)), cy = int(c / size_t(cw));
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int x = cx + dx, y = cy + dy;
+                if ((!dx && !dy) || x < 0 || y < 0 || x >= cw || y >= ch) continue;
+                const size_t o = size_t(y) * size_t(cw) + size_t(x);
+                const float nd = d + (dx && dy ? kDiag : 1.0f);
+                if (!free[o] || nd >= toSeam[o]) continue;
+                toSeam[o] = nd, across[o] = across[c];
+                queue.push({nd, o});
+            }
+    }
+    const auto smooth = [](float t) {
+        t = std::clamp(t, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    std::vector<float> eased(corners, std::nanf(""));
+    for (size_t c = 0; c < corners; ++c) {
+        const float dE = toSeam[c], dW = toWalk[c];
+        if (!free[c] || dE > float(kBorderMost) || nearWalk[c] < 0) continue;
+        const gnd::Cell& wc = g.cells[size_t(nearWalk[c])];
+        const float edge = (wc.h[0] + wc.h[1] + wc.h[2] + wc.h[3]) * 0.25f;
+        const float target = edge + (across[c] - edge) * smooth(dW / std::max(dW + dE, 1e-3f));
+        const float weight = smooth(1.0f - (dE - float(kBorderFull)) / float(kBorderMost - kBorderFull));
+        eased[c] = std::isfinite(old[c]) ? old[c] + (target - old[c]) * weight : target;
+    }
+    size_t made = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            if (keep[i]) continue;
+            gnd::Cell& c = g.cells[i];
+            float before = 0.0f, after = 0.0f;
+            bool any = false;
+            const bool topped = c.top >= 0;
+            for (int k = 0; k < 4; ++k) {
+                const size_t at = size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1));
+                before += c.h[k];
+                if (std::isfinite(eased[at])) c.h[k] = eased[at], any = true;
+                after += c.h[k];
+            }
+            if (!any || !topped) continue;  // no top: nothing drawn (its heights for the gaps' fill)
+            ++made;
+            if (moved) (*moved)[i] = (after - before) * 0.25f;
+        }
+    return made;
+}
+
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
+    const auto mean = [](const gnd::Cell& c) { return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f; };
+    const auto inside = [](const gnd::Ground& g, int x, int y) {
+        return x >= 0 && y >= 0 && x < g.width && y < g.height &&
+               g.cells.size() >= size_t(g.width) * size_t(g.height);
+    };
+    // each one's cells' heights before any is eased (NaN: no top) - the two sides of a seam meet at their middle
+    std::vector<std::vector<float>> before(maps.size());
+    for (size_t k = 0; k < maps.size(); ++k) {
+        const gnd::Ground* g = maps[k].g;
+        if (!g) continue;
+        before[k].resize(g->cells.size());
+        for (size_t i = 0; i < g->cells.size(); ++i)
+            before[k][i] = g->cells[i].top >= 0 ? mean(g->cells[i]) : std::nanf("");
+    }
+    size_t made = 0;
+    for (size_t k = 0; k < maps.size(); ++k) {
+        Border& m = maps[k];
+        if (!m.g || m.walk.size() < size_t(m.g->width) * size_t(m.g->height)) continue;
+        const int w = m.g->width, h = m.g->height;
+        const auto acrossAt = [&](int x, int y) {
+            const int gx = m.x0 + x, gy = m.y0 + y;
+            if (inside(ours, gx, gy)) {
+                const gnd::Cell& c = ours.cells[size_t(gy) * size_t(ours.width) + size_t(gx)];
+                return c.top >= 0 ? mean(c) - m.lift : std::nanf("");
+            }
+            for (size_t j = 0; j < maps.size(); ++j) {
+                const Border& o = maps[j];
+                if (j == k || !o.g || !inside(*o.g, gx - o.x0, gy - o.y0)) continue;
+                const float theirs = before[j][size_t(gy - o.y0) * size_t(o.g->width) + size_t(gx - o.x0)];
+                if (!std::isfinite(theirs)) return std::nanf("");
+                const int ex = std::clamp(x, 0, w - 1), ey = std::clamp(y, 0, h - 1);
+                const float mine = before[k][size_t(ey) * size_t(w) + size_t(ex)];
+                const float meet = std::isfinite(mine) ? ((theirs + o.lift) + (mine + m.lift)) * 0.5f : theirs + o.lift;
+                return meet - m.lift;
+            }
+            return std::nanf("");
+        };
+        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel, acrossAt, &m.moved);
+    }
+    return made;
 }
 
 size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, bool overFiller) {
