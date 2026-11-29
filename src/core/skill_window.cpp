@@ -505,7 +505,9 @@ std::vector<Words> words(const Layout& L, const Data& d, const Show& sh, const T
             const panel::Box name{r.x + 38 * s, r.y + 4 * s, r.w - 44 * s, 17 * s};
             const panel::Box level{r.x + 38 * s, r.y + 21 * s, r.w - 44 * s, 15 * s};
             const uint32_t rgb = k.lock != Lock::None ? kMuted : k.level > 0 ? kText : 0xC9D0DC;
-            if (inView(L, name)) out.push_back(Words{name, k.name, rgb, 12 * s, true, Align::Left});
+            // 3.0.24-beta.64 (the full check 29.11: English names cut at the tile's edge): «…» as in the list
+            if (inView(L, name))
+                out.push_back(Words{name, fitName(k.name, name.w, 12 * s, true, m), rgb, 12 * s, true, Align::Left});
             const bool planned = skillplan::extra(k) > 0;
             const int shownLv = planned ? k.target : k.level;
             const std::string lv =
