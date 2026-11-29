@@ -8,6 +8,7 @@
 // mesh of the own ground is built of the ring alone (ringOnly), moved to this map's middle. No Windows here.
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/gnd.hpp"
@@ -48,6 +49,14 @@ struct Merged {
     std::vector<uint8_t> filled;
     bool has(int x, int y) const;  // a cell of it with ground (a top)
 };
+
+// 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over
+// its own copy of the river, left out as copies of ours): a neighbour's model at (x, z) (our places) of a file of ours
+// that goes on from the nearest of `ours` (that file's places) end to end - an elongated one (its long way `length`,
+// along (axisX, axisZ), 1.5 times its `width` at least) offset along that way, no more than 1.5 of its length off: kept
+// (a bridge's next span, a road's); one beside ours (a field's backdrop of the town's wall) a copy as before
+bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float width,
+                const std::vector<std::pair<float, float>>& ours);
 
 // 3.0.24-beta.62: `oursHealed` (ours' cells, 1 a healed filler's) - those of ours the ring draws (theirs and healed)
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,

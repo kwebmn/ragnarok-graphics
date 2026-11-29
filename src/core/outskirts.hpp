@@ -88,6 +88,13 @@ bool fillerTexture(const std::string& name);
 // whether the cell (x, y) is a filler's the land takes: its top of a filler's texture, none of its corners under the
 // map's water; false off the map
 bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y);
+// 3.0.24-beta.85 (R-B5URTU, payon: a black strip along its river at the seam): a cell within kBlackEdge of the map's
+// edge whose top is an ordinary picture blackened by its surface's colour (each channel kBlackMost at the most) - the
+// makers' black border in their own pictures (the census of 74 maps: 29096 such cells by the edges, 3757 six to twenty
+// cells in, 11227 deeper on 20 maps - pits and seas, left as they are); under the water or not
+constexpr int kBlackEdge = 6;
+constexpr unsigned kBlackMost = 8;
+bool blackEdgeCell(const gnd::Ground& g, int x, int y);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'
 // surfaces copied - so that a renderer can leave their batches out where the land is drawn (the 3D view) and draw
 // them elsewhere (the top view: the map's black border as ever). 1 a texture so appended, by the ground's textures

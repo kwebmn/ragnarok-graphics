@@ -592,7 +592,9 @@ void MapWorld::loop() {
                         own->fillerCells.assign(size_t(full.width) * size_t(full.height), 0);
                         for (int y = 0; y < full.height; ++y)
                             for (int x = 0; x < full.width; ++x) {
-                                const bool f = outskirts::fillerCell(full, filler, x, y);
+                                // 3.0.24-beta.85 (R-B5URTU): the edge's cells blackened by their colour too
+                                const bool f = outskirts::fillerCell(full, filler, x, y) ||
+                                               outskirts::blackEdgeCell(full, x, y);
                                 own->fillerCells[size_t(y) * size_t(full.width) + size_t(x)] = f ? 1 : 0;
                                 cells += f ? 1 : 0;
                             }
@@ -981,6 +983,11 @@ void MapWorld::loop() {
                         // kSeamCopy of our place left out (the far horizon's R-GD27VW leaves them all out there)
                         std::set<std::string> ourFiles;
                         for (const rsw::Model& mo : w.models) ourFiles.insert(lower(mo.file));
+                        // 3.0.24-beta.85 (R-B5URTU «мост поломаный»): our places of each file - a neighbour's copy
+                        // going on from one of them end to end kept (nearring::seamGoesOn)
+                        std::map<std::string, std::vector<std::pair<float, float>>> ourAt;
+                        for (const rsw::Model& mo : w.models) ourAt[lower(mo.file)].push_back({mo.pos[0], mo.pos[2]});
+                        size_t seamGoingOn = 0;
                         constexpr float kSeamCopy = 200.0f;
                         const float ourHalfX = float(full.width) * full.zoom * 0.5f;
                         const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
@@ -993,15 +1000,7 @@ void MapWorld::loop() {
                             const bool town = realhz::landmark(nm.map);
                             float mx = 0, mz = 0;
                             nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, mx, mz);
-                            for (const rsw::Model& mo : nm.w.models) {
-                                const bool bySeam = std::fabs(mx + mo.pos[0]) < ourHalfX + kSeamCopy &&
-                                                    std::fabs(mz + mo.pos[2]) < ourHalfZ + kSeamCopy;
-                                // 3.0.24-beta.72: a town's structures alone (nearring::seamCopy) - a field's trees stay
-                                if (bySeam && ourFiles.count(lower(mo.file)) &&
-                                    nearring::seamCopy(name, nm.map, mo.file)) {
-                                    ++seamCopies;
-                                    continue;
-                                }
+                            const auto fileOf = [&](const rsw::Model& mo) -> const rsm::Model* {
                                 std::unique_ptr<rsm::Model>& f = nearFiles[lower(mo.file)];
                                 if (!f) {
                                     std::vector<uint8_t> mb;
@@ -1010,13 +1009,58 @@ void MapWorld::loop() {
                                         !rsm::parse(mb.data(), mb.size(), *f, why))
                                         f->faces.clear();
                                 }
-                                if (f->faces.empty()) continue;
+                                return f->faces.empty() ? nullptr : f.get();
+                            };
+                            // 3.0.24-beta.72: a town's structures by the seam of files of ours its copies (seamCopy -
+                            // a field's trees stay); 3.0.24-beta.85: but those going on from ours end to end kept, one
+                            // after another (a bridge's spans: the second goes on from the first)
+                            std::vector<size_t> copies;
+                            for (size_t k = 0; k < nm.w.models.size(); ++k) {
+                                const rsw::Model& mo = nm.w.models[k];
+                                const bool bySeam = std::fabs(mx + mo.pos[0]) < ourHalfX + kSeamCopy &&
+                                                    std::fabs(mz + mo.pos[2]) < ourHalfZ + kSeamCopy;
+                                if (bySeam && ourFiles.count(lower(mo.file)) &&
+                                    nearring::seamCopy(name, nm.map, mo.file))
+                                    copies.push_back(k);
+                            }
+                            std::vector<char> leftOut(nm.w.models.size(), 0);
+                            for (const size_t k : copies) leftOut[k] = 1;
+                            for (bool more = !copies.empty(); more;) {
+                                more = false;
+                                for (const size_t k : copies) {
+                                    if (!leftOut[k]) continue;
+                                    const rsw::Model& mo = nm.w.models[k];
+                                    const rsm::Model* f = fileOf(mo);
+                                    if (!f) continue;
+                                    const float ex = (f->hi[0] - f->lo[0]) * std::fabs(mo.scale[0]);
+                                    const float ez = (f->hi[2] - f->lo[2]) * std::fabs(mo.scale[2]);
+                                    const float r = mo.rot[1] * 3.14159265f / 180.0f, c = std::cos(r), s = std::sin(r);
+                                    // its long way turned as rsw::placeInMap turns (x' = c x + s z, z' = -s x + c z)
+                                    const float ax = ex >= ez ? c : s, az = ex >= ez ? -s : c;
+                                    std::vector<std::pair<float, float>>& places = ourAt[lower(mo.file)];
+                                    if (!nearring::seamGoesOn(mx + mo.pos[0], mz + mo.pos[2], ax, az,
+                                                              std::max(ex, ez), std::min(ex, ez), places))
+                                        continue;
+                                    places.push_back({mx + mo.pos[0], mz + mo.pos[2]});
+                                    leftOut[k] = 0;
+                                    ++seamGoingOn;
+                                    more = true;
+                                }
+                            }
+                            for (size_t k = 0; k < nm.w.models.size(); ++k) {
+                                const rsw::Model& mo = nm.w.models[k];
+                                if (leftOut[k]) {
+                                    ++seamCopies;
+                                    continue;
+                                }
+                                const rsm::Model* f = fileOf(mo);
+                                if (!f) continue;
                                 const float height = (f->hi[1] - f->lo[1]) * std::fabs(mo.scale[1]);
                                 const float width = std::max(f->hi[0] - f->lo[0], f->hi[2] - f->lo[2]) *
                                                     std::fabs(mo.scale[0]);
                                 if (!realhz::keepModel(height, width, town, smallSeen)) continue;
                                 keep.push_back(mo);
-                                keepFiles.push_back(f.get());
+                                keepFiles.push_back(f);
                             }
                             std::vector<std::string> names;
                             const terrain::Mesh placed =
@@ -1032,9 +1076,10 @@ void MapWorld::loop() {
                             nearring::appendMesh(own->models, placed, remap, ox, nm.lift, oz);
                             nearModels += keep.size();
                         }
-                        if (seamCopies)
+                        if (seamCopies || seamGoingOn)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
-                                     "ours: a field's backdrop of the town's wall)", name.c_str(), seamCopies);
+                                     "ours: a field's backdrop of the town's wall), %zu kept going on from ours (a "
+                                     "bridge's spans)", name.c_str(), seamCopies, seamGoingOn);
                     }
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun

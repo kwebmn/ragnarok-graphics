@@ -762,7 +762,8 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
-            const bool filler = outskirts::fillerCell(g, o, x, y);
+            // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour
+            const bool filler = outskirts::fillerCell(g, o, x, y) || outskirts::blackEdgeCell(g, x, y);
             state[i] = filler ? 1 : g.cells[i].top >= 0 ? 0 : -1;
             waiting += filler ? 1 : 0;
         }
@@ -843,6 +844,21 @@ float holeSea(const std::vector<Box>& maps, int x, int y) {
         return t * t * (3.0f - 2.0f * t);
     };
     return ease((land - sea) / kHoleEase) * ease((land - (kLandKeep - kHoleEase)) / kHoleEase);
+}
+
+bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float width,
+                const std::vector<std::pair<float, float>>& ours) {
+    if (!(length >= 1.5f * width) || length <= 0.0f || ours.empty()) return false;  // no long way: a copy
+    const float axis = std::sqrt(axisX * axisX + axisZ * axisZ);
+    if (axis <= 0.0f) return false;
+    float best = 1e30f, bx = 0.0f, bz = 0.0f;
+    for (const auto& p : ours) {
+        const float d = std::hypot(x - p.first, z - p.second);
+        if (d < best) best = d, bx = x - p.first, bz = z - p.second;
+    }
+    if (best > 1.5f * length + 1.0f) return false;  // too far on to be its next span
+    const float along = std::fabs(bx * axisX + bz * axisZ) / axis;
+    return along >= 0.9f * best;  // within some 25 degrees of its long way: end to end
 }
 
 bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std::string& file) {

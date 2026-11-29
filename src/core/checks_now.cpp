@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.85 (R-B5URTU, payon: «мост поломаный, обрыв» - a black strip along the river at the seam, the
+        // bridge cut there)
+        {"edges_85", "3.0.24-beta.85", "view3d.near_maps",
+         {"3D view: no black strip along a map's edge, payon's south bridge whole",
+          "3D-режим: уздовж краю карти немає чорної смуги, південний міст Пайона цілий",
+          "3D-режим: вдоль края карты нет чёрной полосы, южный мост Пайона целый"},
+         {"On payon fly the free camera over the river along the map's south edge: no black strip in the water by "
+          "the seam, the bridge goes on over the river into the field past it. On other fields look along an edge: no "
+          "thin black line where two maps meet.",
+          "На payon проведіть вільну камеру над річкою вздовж південного краю карти: біля шва у воді немає чорної "
+          "смуги, міст тягнеться через річку далі в поле. На інших полях гляньте вздовж краю: там, де сходяться дві "
+          "карти, немає тонкої чорної лінії.",
+          "На payon проведите свободную камеру над рекой вдоль южного края карты: у шва в воде нет чёрной полосы, "
+          "мост тянется через реку дальше в поле. На других полях посмотрите вдоль края: там, где сходятся две "
+          "карты, нет тонкой чёрной линии."}},
         // 3.0.24-beta.84 (the desktop check of .83: tur_dun01's sea by alberta still light - a next map's own water)
         {"far_sea_84", "3.0.24-beta.84", "view3d.far_maps",
          {"3D view: the next maps' seas as dark as the map's own",

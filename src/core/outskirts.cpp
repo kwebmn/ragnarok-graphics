@@ -505,6 +505,21 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y) {
     return t >= 0 && size_t(t) < g.textures.size() && fillerTexture(g.textures[size_t(t)]) && dryCell(c, o);
 }
 
+bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    if (std::min({x, y, g.width - 1 - x, g.height - 1 - y}) >= kBlackEdge) return false;
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    if (at >= g.cells.size()) return false;
+    const gnd::Cell& c = g.cells[at];
+    if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
+    const gnd::Surface& s = g.surfaces[size_t(c.top)];
+    if (s.texture >= 0 && size_t(s.texture) < g.textures.size() && fillerTexture(g.textures[size_t(s.texture)]))
+        return false;  // the filler's own rule (fillerCell)
+    for (const int shift : {16, 8, 0})
+        if (((s.color >> shift) & 255u) > kBlackMost) return false;
+    return true;
+}
+
 std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o) {
     const size_t before = g.textures.size();
     std::map<int32_t, int32_t> copies;  // a filler's surface -> its copy
