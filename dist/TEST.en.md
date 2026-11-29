@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.68 — what's new · 2026-11-29
+
+- «Сусідні карти поруч» now says plainly what it lacks: on a weak card «auto» turns «Своя земля швидше: рахує відеокарта» off, and without it the neighbouring maps are not drawn (on a Radeon 610M they would cost 7–34 ms a picture). On Direct3D 11 - «Працює лише на Direct3D 12».
+
 # uaRO Graphics 3.0.24-beta.67 — what's new · 2026-11-29
 
 - 3D view with the effects off («Якість ефектів» — «Вимкнено: власна картинка гри»): a plain sky instead of a wall of the game's fog colour (lime, black). The game's fog is no longer drawn in the 3D view under the open sky; dungeons keep it.
