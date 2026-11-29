@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.66 — what's new · 2026-11-29
+
+- 3D view: the free camera high over a map's edge looking out now shows the sky and the neighbouring maps, not a black picture (found by the full check near Geffen).
+
 # uaRO Graphics 3.0.24-beta.65 — what's new · 2026-11-29
 
 - «Друзі й група» and «Шепіт» no longer stick out past the right edge when the game runs in a small window.
