@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.63 (R-NV4XPK, R-JKZHES: «мосты не сходятся. и таких много мест»)
+        {"near_ring_63", "3.0.24-beta.63", "view3d.near_maps",
+         {"3D view: the neighbouring maps placed by the warps - roads and bridges meet",
+          "3D-режим: сусідні карти стоять за переходами — дороги й мости сходяться",
+          "3D-режим: соседние карты стоят по переходам — дороги и мосты сходятся"},
+         {"On Payon's south bridge (122, 35) look south: the bridge goes on into the next field's bridge over the same "
+          "river, no flat olive strips across the water or along the seam. In prt_fild08 north: the road runs into "
+          "Prontera's south gate. Wherever two maps meet - no gap of made-up land between them. The log says «near "
+          "ring: <map> - placed ...» with each neighbour «by a warp» or «touching».",
+          "На південному мосту Пайону (122, 35) подивіться на південь: міст переходить у міст сусіднього поля над тією "
+          "ж річкою, без пласких оливкових смуг через воду чи вздовж шва. На prt_fild08 на північ: дорога входить у "
+          "південну браму Пронтери. Де б дві карти не сходилися — між ними немає смуги вигаданої землі. У журналі "
+          "«near ring: <карта> - placed ...», кожен сусід «by a warp» або «touching».",
+          "На южном мосту Пайона (122, 35) посмотрите на юг: мост переходит в мост соседнего поля над той же рекой, "
+          "без плоских оливковых полос через воду или вдоль шва. На prt_fild08 на север: дорога входит в южные ворота "
+          "Пронтеры. Где бы две карты ни сходились — между ними нет полосы выдуманной земли. В журнале «near ring: "
+          "<карта> - placed ...», каждый сосед «by a warp» или «touching»."}},
         // 3.0.24-beta.62 (the owner 29.11: «всем»; stage 2: «Своя земля» off too, [view3d] near_maps on)
         {"near_ring_62", "3.0.24-beta.62", "view3d.near_maps",
          {"3D view: the neighbouring maps for everyone, their water, no black line at the seam",
