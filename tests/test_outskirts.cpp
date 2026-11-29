@@ -625,3 +625,25 @@ TEST(outskirts_the_seas_bed_dark_under_the_water) {
     CHECK(outskirts::bedShade(0.0f) == 1.0f);
     CHECK(outskirts::bedShade(15.0f) < 0.3f && outskirts::bedShade(100.0f) >= outskirts::kBedLeast);
 }
+
+// 3.0.24-beta.83: and under a next map's own water (outskirts::FarPoint::water) - darker by its depth there
+TEST(outskirts_the_seas_bed_dark_under_a_next_maps_water) {
+    const gnd::Ground g = groundOf();  // all dry at -20, no water of its own
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.farGround = [](int x, int, outskirts::FarPoint& out) {
+        if (x > -40) return false;  // a next map far west: its bed at 40 under its water at 0
+        out.height = 40.0f, out.share = 1.0f, out.light = 1.0f, out.water = 0.0f;
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    int deep = 0;
+    for (const terrain::Vertex& v : m.vertices) {
+        const float cx = v.pos[0] / g.zoom + 8.0f;
+        if (cx < -60.0f && std::fabs(v.pos[1] - 40.0f) < 0.5f) {
+            ++deep;
+            CHECK(int(v.color & 0xFFu) < 40);
+        }
+    }
+    CHECK(deep > 0);
+}

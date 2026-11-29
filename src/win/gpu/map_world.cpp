@@ -853,7 +853,13 @@ void MapWorld::loop() {
                             // nothing, whole up to the ring's own land and ours
                             if (!farMaps.empty()) {
                                 std::vector<nearring::Piece> farPieces;  // («far» a macro of Windows' headers)
-                                for (const FarMap& fm : farMaps) farPieces.push_back({&fm.g, fm.dx, fm.dz, fm.lift});
+                                for (const FarMap& fm : farMaps) {
+                                    nearring::Piece fp{&fm.g, fm.dx, fm.dz, fm.lift};
+                                    // 3.0.24-beta.83: their own water (lava none) - the outskirts' bed dark under it
+                                    fp.water = fm.world && fm.w.waterKnown && fm.w.waterType != 4;
+                                    fp.waterLevel = fm.w.waterLevel;
+                                    farPieces.push_back(fp);
+                                }
                                 const nearring::Merged& mr = *merged;
                                 const int ow = full.width, oh = full.height;
                                 farGround = std::make_unique<nearring::FarGround>(nearring::farGroundOf(
