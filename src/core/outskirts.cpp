@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -608,7 +609,12 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
                     ratio *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
-                if (o.water) ratio *= bedShade(v.pos[1] - o.waterLevel);  // 3.0.24-beta.83: the sea's bed dark
+                // 3.0.24-beta.83: the sea's bed dark under the water over it - ours, or a next map's own there (the
+                // higher of the two: up along -y the less)
+                float surface = o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN();
+                if (real.share > 0.0f && std::isfinite(real.water))
+                    surface = std::isfinite(surface) ? std::min(surface, real.water) : real.water;
+                if (std::isfinite(surface)) ratio *= bedShade(v.pos[1] - surface);
                 const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
                 v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
                 const float span = plan.spanOf(texture);

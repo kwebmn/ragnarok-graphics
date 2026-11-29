@@ -563,6 +563,7 @@ outskirts::FarPoint FarGround::at(int x, int y) const {
     if (i < 0 || j < 0 || i >= w || j >= h || share.size() < n || height.size() < n || light.size() < n) return p;
     const size_t k = size_t(j) * size_t(w) + size_t(i);
     p.height = height[k], p.share = share[k], p.light = light[k];
+    if (water.size() >= n) p.water = water[k];
     return p;
 }
 
@@ -576,6 +577,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     // each corner's heights and lights of the pieces lying on it, all of them (two side by side: one land)
     std::vector<float> sum(n, 0.0f), lit(n, 0.0f);
     std::vector<uint16_t> count(n, 0);
+    f.water.assign(n, std::nanf(""));  // 3.0.24-beta.83: their water's level where their cells are wet
     for (const Piece& p : pieces) {
         if (!p.g || p.g->width <= 0 || p.g->height <= 0 ||
             p.g->cells.size() < size_t(p.g->width) * size_t(p.g->height))
@@ -602,6 +604,9 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 const gnd::Cell& c = g.cells[size_t(ly) * size_t(g.width) + size_t(lx)];
                 if (c.top < 0) continue;
                 const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f);
+                bool wet = false;  // up is -y: a corner under its water
+                if (p.water)
+                    for (const float v : c.h) wet = wet || v > p.waterLevel;
                 for (int k = 0; k < 4; ++k) {
                     const int X = fx + lx + (k & 1) - f.x0, Y = fy + ly + (k >> 1) - f.y0;
                     if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) continue;
@@ -609,6 +614,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                     sum[o] += c.h[k] + p.lift;
                     lit[o] += l;
                     if (count[o] < 0xFFFF) ++count[o];
+                    if (wet && std::isnan(f.water[o])) f.water[o] = p.waterLevel + p.lift;
                 }
             }
     }

@@ -593,6 +593,27 @@ TEST(near_ring_the_far_maps_on_our_grid) {
     CHECK(lit.at(fx + 32, fy + 20).light > 1.2f);
 }
 
+// 3.0.24-beta.83 (the desktop check 29.11, alberta: tur_dun01's sea light cyan over the outskirts' lit land): where a
+// next map's own water lies (its wet cells' corners) the level of it, lifted as its land; none elsewhere
+TEST(near_ring_the_far_maps_water_where_it_lies) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    gnd::Ground next = flat(40, 40, -20.0f, "grass.bmp", 200);
+    for (int j = 0; j < 40; ++j)
+        for (int i = 20; i < 40; ++i)
+            for (float& v : next.cells[size_t(j * 40 + i)].h) v = 30.0f;  // its east half under its water at 10
+    std::vector<nearring::Piece> pieces = {{&next, 60.0f, 0.0f, -10.0f}};
+    pieces[0].water = true;
+    pieces[0].waterLevel = 10.0f;
+    const nearring::FarGround fg = nearring::farGroundOf(ours, pieces, 80);
+    int fx = 0, fy = 0;
+    nearring::firstCellOf(ours, pieces[0], fx, fy);
+    CHECK(std::fabs(fg.at(fx + 30, fy + 20).water - 0.0f) < 1e-3f);  // its 10 lifted by -10
+    CHECK(std::isnan(fg.at(fx + 10, fy + 20).water));                // its dry half
+    CHECK(std::isnan(fg.at(5000, 5000).water));                       // off the grid
+    pieces[0].water = false;
+    CHECK(std::isnan(nearring::farGroundOf(ours, pieces, 80).at(fx + 30, fy + 20).water));  // no water known
+}
+
 // two next maps side by side: theirs together - their shared edge wholly theirs (no sea between them), only the outer
 // edge of the two eased
 TEST(near_ring_the_far_maps_side_by_side) {

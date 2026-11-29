@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,8 @@ constexpr int kSettle = 60;       // 3.0.20-beta.43: cells off the ground the la
 // (0-1), their light there against their mean (their lightmaps: a wood darker, a meadow brighter)
 struct FarPoint {
     float height = 0.0f, share = 0.0f, light = 1.0f;
+    // 3.0.24-beta.83: its own water's level there (up along -y), NaN where it has none - its bed darker under it
+    float water = std::numeric_limits<float>::quiet_NaN();
 };
 struct Options {
     int ring = kRing;

@@ -19,6 +19,17 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.84 (the desktop check of .83: tur_dun01's sea by alberta still light - a next map's own water)
+        {"far_sea_84", "3.0.24-beta.84", "view3d.far_maps",
+         {"3D view: the next maps' seas as dark as the map's own",
+          "3D-режим: моря наступних карт такі ж темні, як своє",
+          "3D-режим: моря следующих карт такие же тёмные, как своё"},
+         {"On alberta raise the 3D camera and look north-east over the sea towards the turtle island: its sea is as "
+          "dark as alberta's own, no light cyan field with straight edges.",
+          "На alberta підніміть 3D-камеру й гляньте на північний схід через море, до черепашого острова: його море "
+          "таке ж темне, як у alberta, немає світло-блакитного поля з прямими краями.",
+          "На alberta поднимите 3D-камеру и посмотрите на северо-восток через море, на черепаший остров: его море "
+          "такое же тёмное, как у alberta, нет светло-голубого поля с прямыми краями."}},
         // 3.0.24-beta.83 (the desktop check 29.11 over MCP: water sheets by the seams, the far sea light cyan, a white
         // ghost of an airship)
         {"sea_83", "3.0.24-beta.83", "view3d.near_maps",

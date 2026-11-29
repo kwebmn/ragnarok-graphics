@@ -27,6 +27,8 @@ struct Piece {
     const gnd::Ground* g = nullptr;
     float dx = 0, dz = 0;  // its middle from ours, the game's cells (two a ground cell): +x east, +z north
     float lift = 0;        // world units added to its heights (up is -y)
+    bool water = false;    // 3.0.24-beta.83 (farGroundOf): its own water and its level (unlifted)
+    float waterLevel = 0;
 };
 
 struct Merged {
@@ -138,6 +140,7 @@ constexpr int kFarEase = 12, kFarGap = 8;
 struct FarGround {
     int x0 = 0, y0 = 0, w = 0, h = 0;  // its corners' box on our grid: x0 .. x0 + w - 1
     std::vector<float> height, share, light;
+    std::vector<float> water;  // 3.0.24-beta.83: a wet cell's corner its piece's water level, lifted (NaN: none)
     outskirts::FarPoint at(int x, int y) const;  // off them: share 0
 };
 FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
