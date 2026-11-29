@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.92 — what's new · 2026-11-30
+
+- 3D view, «Наступні карти вдалині»: the land far off is now in the next maps' own colours. The land past the ring used to wear the texture of our map's edge (Prontera's grass), and one flat lime plain ran to the horizon. Over the next maps each vertex now takes the mean colour of their textures (sand, rock, grass, forest), and the game's light - day, evening, night - lies over it as before.
+
 # uaRO Graphics 3.0.24-beta.91 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: a neighbouring sea map's sea is now as dark as the map's own. alb2trea by Alberta has its bed 65 under its water with light lightmaps, and its sea was a light cyan field with a straight seam to Alberta's dark sea. The beds of neighbouring sea maps now darken with depth, as the outskirts' bed does; the neighbours' rivers stay as the game has them.
