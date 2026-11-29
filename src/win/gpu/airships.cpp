@@ -140,12 +140,20 @@ bool Renderer::Impl::drawAirships() {
         if (a.number != number || a.map != mapName) {
             // a pass begun over the eye; met mid-way (the map begun, the first picture, a pass missed) faded in
             const bool met = a.map != mapName || a.number == INT64_MIN || a.number + 1 != number;
+            // 3.0.24-beta.75 (the owner: «чтобы дерижабли друг об друга не врезались»): its way kept clear of the
+            // ships already in the sky while both fly (airships::clearFlight)
+            std::vector<airships::Flight> others;
+            for (int j = 0; j < airships::kShips; ++j)
+                if (j != k && airshipPasses[j].map == mapName && airshipPasses[j].number != INT64_MIN)
+                    others.push_back(airshipPasses[j].flight);
             a.number = number;
             a.map = mapName;
-            a.x = eye[0], a.z = eye[2], a.ground = ground;
+            a.flight = airships::clearFlight(seed, k, number, eye[0], eye[2], ground,
+                                             seconds - along * airships::passSeconds(), others);
             a.since = met ? seconds : -1.0;
         }
-        airships::Ship ship = airships::placeOn(airships::passOf(seed, k, number), a.x, a.z, a.ground, along);
+        airships::Ship ship;
+        if (!airships::shipAt(a.flight, seconds, ship)) continue;
         if (a.since >= 0.0) ship.fade *= smoothUnit(float((seconds - a.since) / kFadeIn));
         if (ship.fade < 0.01f) continue;
         const float r = ship.yaw * 3.14159265f / 180.0f, c = std::cos(r), s = std::sin(r);

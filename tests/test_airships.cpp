@@ -71,3 +71,56 @@ TEST(airships_a_ship_along_its_pass) {
     CHECK(start.fade < 1e-3f && end.fade < 1e-3f);
     CHECK(std::fabs(mid.yaw - airships::yawFor(1, 0)) < 1e-4f);
 }
+
+// 3.0.24-beta.75 (the owner 29.11: «давай так чтобы дерижабли друг об друга не врезались»): a pass's variants, a flight
+// by the clock, and a new pass kept clear of the ships already in the sky
+TEST(airships_a_pass_has_variants) {
+    const airships::Pass a = airships::passOf(99u, 2, 5, 0), b = airships::passOf(99u, 2, 5, 1);
+    CHECK(a.way[0] != b.way[0] || a.off != b.off || a.height != b.height);
+    const airships::Pass c = airships::passOf(99u, 2, 5);  // the first variant by default
+    CHECK(a.way[0] == c.way[0] && a.off == c.off && a.height == c.height);
+}
+
+TEST(airships_a_flight_by_the_clock) {
+    airships::Flight f;
+    f.pass = airships::passOf(7u, 0, 3);
+    f.place[0] = 50, f.place[1] = -40, f.ground = 10, f.begun = 1000.0;
+    airships::Ship s;
+    CHECK(!airships::shipAt(f, 999.0, s));  // not yet
+    CHECK(!airships::shipAt(f, 1000.0 + airships::passSeconds() + 1.0, s));  // gone
+    CHECK(airships::shipAt(f, 1000.0 + 0.5 * airships::passSeconds(), s));
+    const airships::Ship mid = airships::placeOn(f.pass, 50, -40, 10, 0.5);
+    CHECK(std::fabs(s.pos[0] - mid.pos[0]) < 1e-2f && std::fabs(s.pos[2] - mid.pos[2]) < 1e-2f);
+}
+
+TEST(airships_two_flights_clear_or_not) {
+    airships::Flight a;
+    a.pass.way[0] = 1, a.pass.way[1] = 0, a.pass.off = 1000, a.pass.height = 400;
+    a.place[0] = 0, a.place[1] = 0, a.ground = 0, a.begun = 0.0;
+    airships::Flight same = a;
+    CHECK(!airships::clear(a, same));  // one line, one time, one height: they meet
+    airships::Flight later = a;
+    later.begun = a.begun + airships::passSeconds() + 5.0;
+    CHECK(airships::clear(a, later));  // one after the other
+    airships::Flight apart = a;
+    apart.pass.off = a.pass.off + 1.5f * airships::kGapAcross;  // parallel, well apart
+    CHECK(airships::clear(a, apart));
+    airships::Flight across = a;  // crossing its line at its middle when it is there
+    across.pass.way[0] = 0, across.pass.way[1] = 1, across.pass.off = 0;
+    across.place[1] = 1000;
+    CHECK(!airships::clear(a, across));
+}
+
+TEST(airships_a_new_pass_kept_clear) {
+    // the ship in the sky flies what ship 1's first variant would: the new pass takes another, clear of it
+    airships::Flight other;
+    other.pass = airships::passOf(4242u, 1, 17, 0);
+    other.place[0] = 300, other.place[1] = -200, other.ground = 0, other.begun = 500.0;
+    const airships::Flight f = airships::clearFlight(4242u, 1, 17, 300, -200, 0, 500.0, {other});
+    CHECK(airships::clear(f, other));
+    CHECK(f.pass.way[0] != other.pass.way[0] || f.pass.off != other.pass.off);
+    const airships::Flight again = airships::clearFlight(4242u, 1, 17, 300, -200, 0, 500.0, {other});
+    CHECK(again.pass.way[0] == f.pass.way[0] && again.pass.off == f.pass.off);  // the same every time
+    const airships::Flight alone = airships::clearFlight(4242u, 1, 17, 300, -200, 0, 500.0, {});
+    CHECK(alone.pass.way[0] == other.pass.way[0] && alone.pass.off == other.pass.off);  // nothing near: the first
+}

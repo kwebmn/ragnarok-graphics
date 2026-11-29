@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace uagfx::airships {
 namespace {
@@ -24,8 +25,9 @@ float smooth(float t) {
 
 }  // namespace
 
-Pass passOf(uint32_t seed, int ship, int64_t number) {
-    const uint64_t h = mix(mix(uint64_t(seed) << 32 ^ uint64_t(uint32_t(ship)) * 0x51ED27u) ^ uint64_t(number));
+Pass passOf(uint32_t seed, int ship, int64_t number, int variant) {
+    const uint64_t base = mix(mix(uint64_t(seed) << 32 ^ uint64_t(uint32_t(ship)) * 0x51ED27u) ^ uint64_t(number));
+    const uint64_t h = variant ? mix(base ^ uint64_t(uint32_t(variant)) * 0xD1B54A32D192ED03ull) : base;
     Pass p;
     const float a = unit(h, 0) * 6.2831853f;
     p.way[0] = std::cos(a), p.way[1] = std::sin(a);
@@ -57,6 +59,47 @@ Ship placeOn(const Pass& p, float placeX, float placeZ, float groundY, double al
     s.yaw = yawFor(p.way[0], p.way[1]);
     s.fade = smooth(float(along) / kFadeShare) * smooth(float(1.0 - along) / kFadeShare);
     return s;
+}
+
+bool shipAt(const Flight& f, double seconds, Ship& out) {
+    const double along = (seconds - f.begun) / passSeconds();
+    if (along < 0.0 || along > 1.0) return false;
+    out = placeOn(f.pass, f.place[0], f.place[1], f.ground, along);
+    return true;
+}
+
+namespace {
+
+size_t meetings(const Flight& a, const Flight& b) {  // the looks at which they are too near
+    const double from = std::max(a.begun, b.begun), to = std::min(a.begun, b.begun) + passSeconds();
+    size_t met = 0;
+    for (double t = from; t <= to + 1e-9; t += kGapStep) {
+        Ship sa, sb;
+        if (!shipAt(a, std::min(t, to), sa) || !shipAt(b, std::min(t, to), sb)) continue;
+        const float across = std::hypot(sa.pos[0] - sb.pos[0], sa.pos[2] - sb.pos[2]);
+        met += across < kGapAcross && std::fabs(sa.pos[1] - sb.pos[1]) < kGapHeight ? 1 : 0;
+    }
+    return met;
+}
+
+}  // namespace
+
+bool clear(const Flight& a, const Flight& b) { return meetings(a, b) == 0; }
+
+Flight clearFlight(uint32_t seed, int ship, int64_t number, float placeX, float placeZ, float ground, double begun,
+                   const std::vector<Flight>& others) {
+    Flight best;
+    size_t bestMet = SIZE_MAX;
+    for (int v = 0; v < kVariants; ++v) {
+        Flight f;
+        f.pass = passOf(seed, ship, number, v);
+        f.place[0] = placeX, f.place[1] = placeZ, f.ground = ground, f.begun = begun;
+        size_t met = 0;
+        for (const Flight& o : others) met += meetings(f, o);
+        if (met == 0) return f;
+        if (met < bestMet) best = f, bestMet = met;
+    }
+    return best;
 }
 
 }  // namespace uagfx::airships

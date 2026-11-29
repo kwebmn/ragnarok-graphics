@@ -1781,6 +1781,24 @@ struct Renderer::Impl {
             std::vector<uint16_t> idx;
         };
         std::vector<ModelPending> modelPending;  // by texture
+        // 3.0.24-beta.75 (R-EE2R7D): the chunks in view, then a thread's part of them (drawOwnModels)
+        struct ModelSeen {
+            uint32_t chunk = 0;
+            float start = 0.0f;  // the view depth it is drawn from
+        };
+        struct ModelFull {  // a texture's piece of 65535 corners, kept whole
+            size_t texture = 0;
+            ModelPending piece;
+        };
+        struct ModelJob {
+            std::vector<ModelPending> pending;  // by texture
+            std::vector<ModelFull> full;
+            size_t fullCount = 0, drawn = 0;
+            std::vector<float> seen;
+            std::vector<int32_t> putAt;
+        };
+        std::vector<ModelSeen> modelsInView;
+        std::vector<ModelJob> modelJobs;
         own_models::NotingTurn modelsTurn;  // the game's model triangles noted this picture (3.0.4-beta.33: in turn)
         uint32_t modelFrames = 0;
         size_t modelsDrawn = 0;             // past the far plane, the last picture
@@ -1927,8 +1945,8 @@ struct Renderer::Impl {
     FrameRecord airRec, airUploads;
     struct AirshipPass {
         int64_t number = INT64_MIN;
-        float x = 0, z = 0, ground = 0;  // the file's places
-        double since = -1.0;             // met mid-way: faded in from then
+        airships::Flight flight;  // 3.0.24-beta.75: clear of the others (airships::clearFlight)
+        double since = -1.0;      // met mid-way: faded in from then
         std::string map;
     };
     AirshipPass airshipPasses[airships::kShips];
@@ -1940,6 +1958,7 @@ struct Renderer::Impl {
     // 3.0.20-beta.8: the list's nodes placed in turns of kGameNodesAJob on the own ground's threads - each turn's
     // placed faces and its scratch
     static constexpr size_t kGameNodesAJob = 8;
+    static constexpr size_t kModelJobs = 12;  // 3.0.24-beta.75: the models past the far plane's jobs at most
     std::vector<gamemodels::Placed> gameOuts;
     std::vector<std::vector<gamemodels::Corner>> gameScratch;
     // 3.0.20-beta.11 (the owner's «делай все сразу», step 2): the game's still models from the card - their faces in

@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.75 (R-EE2R7D «почемуто фпс упал»: the models past the far plane 4.5 ms a frame, up to 16.9)
+        {"far_models_threads_75", "3.0.24-beta.75", "view3d.near_maps",
+         {"3D view: frames steady in Prontera looking over the neighbouring maps",
+          "3D-режим: кадри рівні в Пронтері, коли дивишся на сусідні карти",
+          "3D-режим: кадры ровные в Пронтере, когда смотришь на соседние карты"},
+         {"With «Сусідні карти поруч» drawn, in Prontera turn the 3D view round slowly over the fields and the towns "
+          "past its walls: the frame rate stays near the limit (the neighbours' trees and houses are now made on "
+          "several cores). Airships never pass through each other.",
+          "Коли «Сусідні карти поруч» малюються, у Пронтері повільно поверніть 3D-камеру по полях і містах за стінами: "
+          "частота кадрів тримається біля межі (дерева й будинки сусідів тепер рахуються на кількох ядрах). Дирижаблі "
+          "ніколи не проходять один крізь одного.",
+          "Когда «Сусідні карти поруч» рисуются, в Пронтере медленно поверните 3D-камеру по полям и городам за стенами: "
+          "частота кадров держится у предела (деревья и дома соседей теперь считаются на нескольких ядрах). Дирижабли "
+          "никогда не проходят друг сквозь друга."}},
         // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они
         // двигались в небе»)
         {"airships_74", "3.0.24-beta.74", "view3d.airships",

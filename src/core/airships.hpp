@@ -6,6 +6,7 @@
 // began over (the renderer keeps it: the eye then), kLowest-kHighest over the ground there; each pass its own way, off
 // and height by the seed (the map's name) and its number
 #include <cstdint>
+#include <vector>
 
 namespace uagfx::airships {
 
@@ -25,7 +26,9 @@ struct Pass {
     float off = 0;          // its middle off the place, to the way's left (+) or right (-)
     float height = 0;
 };
-Pass passOf(uint32_t seed, int ship, int64_t number);
+// 3.0.24-beta.75: `variant` another pass for the same number (clearFlight's choice)
+Pass passOf(uint32_t seed, int ship, int64_t number, int variant = 0);
+inline double passSeconds() { return double(kPassLength) / double(kSpeed); }
 // the pass a ship flies at `seconds` (any clock) and how far along it, 0-1; the ships 1 / kShips of a pass apart
 int64_t passAt(double seconds, int ship, double& along);
 // the turn (rsw rot[1], degrees) that puts the model's nose (-z at none) along the way
@@ -38,5 +41,23 @@ struct Ship {
 };
 // a ship `along` its pass begun over the place (placeX, placeZ) with the ground there at groundY
 Ship placeOn(const Pass& p, float placeX, float placeZ, float groundY, double along);
+
+// 3.0.24-beta.75 (the owner 29.11: «давай так чтобы дерижабли друг об друга не врезались»): a pass flown - begun over
+// a place at a moment of the clock; two ships nearer than kGapAcross side by side and kGapHeight in height (the model
+// 356 long, 242 high) meet, looked at every kGapStep seconds while both fly; a new pass takes the first of kVariants
+// kept clear of every ship in the sky (none clear: the one that meets them least)
+constexpr float kGapAcross = 600.0f, kGapHeight = 330.0f;
+constexpr double kGapStep = 1.0;
+constexpr int kVariants = 12;
+struct Flight {
+    Pass pass;
+    float place[2] = {0, 0};  // x, z of the file's places
+    float ground = 0;
+    double begun = 0;  // the clock's seconds at its start
+};
+bool shipAt(const Flight& f, double seconds, Ship& out);  // false before its start and after its end
+bool clear(const Flight& a, const Flight& b);
+Flight clearFlight(uint32_t seed, int ship, int64_t number, float placeX, float placeZ, float ground, double begun,
+                   const std::vector<Flight>& others);
 
 }  // namespace uagfx::airships
