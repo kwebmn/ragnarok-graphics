@@ -21,19 +21,19 @@ const std::vector<Check>& all() {
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
         // 3.0.24-beta.97 (the desktop check 30.11 with [view3d] hide_part: light strips by alb2trea's island - gaps
         // between the near ring's cells at a step with no wall)
-        {"ring_gaps_97", "3.0.24-beta.97", "view3d.near_maps",
+        {"ring_gaps_97", "3.0.24-beta.98", "view3d.near_maps",
          {"3D view: no light strips or slits in the neighbouring maps' ground and sea",
           "3D-режим: немає світлих смуг і щілин у землі та морі сусідніх карт",
           "3D-режим: нет светлых полос и щелей в земле и море соседних карт"},
          {"On alberta raise the 3D camera and look north-east at the island: the sea round it one dark sheet, no pale "
-          "strips along straight lines. On morocc, payon and prontera look along the seams between the maps: no light "
-          "slits or dashed lines in the ground or the water.",
+          "strips along straight lines and no dark fence standing out of the water along the town's east edge (.98). "
+          "On morocc, payon and prontera look along the seams between the maps: no light slits or dashed lines.",
           "На alberta підніміть 3D-камеру й гляньте на північний схід, на острів: море навколо - одне темне полотно, "
-          "немає блідих смуг уздовж прямих. На morocc, payon і prontera гляньте вздовж швів між картами: немає "
-          "світлих щілин чи пунктирних ліній у землі чи воді.",
+          "немає блідих смуг уздовж прямих і темного паркану з води вздовж східного краю міста (.98). На morocc, "
+          "payon і prontera гляньте вздовж швів між картами: немає світлих щілин чи пунктирних ліній.",
           "На alberta поднимите 3D-камеру и посмотрите на северо-восток, на остров: море вокруг - одно тёмное полотно, "
-          "нет бледных полос вдоль прямых. На morocc, payon и prontera посмотрите вдоль швов между картами: нет "
-          "светлых щелей или пунктирных линий в земле или воде."}},
+          "нет бледных полос вдоль прямых и тёмного забора из воды вдоль восточного края города (.98). На morocc, "
+          "payon и prontera посмотрите вдоль швов между картами: нет светлых щелей или пунктирных линий."}},
         // 3.0.24-beta.96 (the desktop check 30.11: the 3D view's switches since .74 did nothing under Direct3D 12 - the
         // effects' message to the 64-bit renderer stopped at near_maps)
         {"view3d_switches_96", "3.0.24-beta.96", "view3d.world_bend",
