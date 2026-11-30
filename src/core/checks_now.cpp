@@ -19,6 +19,17 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.100 (the desktop check 30.11: a dark line round hugel's sea at its edge)
+        {"sea_edge_100", "3.0.24-beta.100", "view3d.near_maps",
+         {"3D view: hugel's sea goes on past the town's edge, no dark line along it",
+          "3D-режим: море hugel тягнеться за край міста, без темної лінії вздовж нього",
+          "3D-режим: море hugel тянется за край города, без тёмной линии вдоль него"},
+         {"On hugel raise the 3D camera and look east over the sea: no thin dark line outlining the town's own water "
+          "where it meets the sea past it; the water one sheet across.",
+          "На hugel підніміть 3D-камеру й гляньте на схід над морем: немає тонкої темної лінії по контуру власної "
+          "води міста там, де вона сходиться з морем за ним; вода - одне полотно.",
+          "На hugel поднимите 3D-камеру и посмотрите на восток над морем: нет тонкой тёмной линии по контуру "
+          "собственной воды города там, где она сходится с морем за ним; вода - одно полотно."}},
         // 3.0.24-beta.99 (the desktop check 30.11: payon's south river - a dashed dark line along the seam, a lime
         // patch floating on the water at the three maps' corner)
         {"river_seam_99", "3.0.24-beta.99", "view3d.near_maps",

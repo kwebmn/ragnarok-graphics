@@ -670,3 +670,17 @@ TEST(own_ground_a_corner_on_our_outline) {
     const float between[3] = {20.0f, 5.0f, -14.0f};  // on the edge, not at a corner
     CHECK(!own_ground::outlineCorner(between, 10.0f, 4, 4, gx, gy));
 }
+
+// 3.0.24-beta.100: a vertex at a whole corner of the map's grid, on its outline or inside (the water over our healed
+// lids waves as the game's own)
+TEST(own_ground_a_corner_of_our_grid) {
+    int gx = -1, gy = -1;
+    const float inside[3] = {0.0f, 5.0f, -10.0f};  // a 4 x 4 map of zoom 10
+    CHECK(own_ground::gridCorner(inside, 10.0f, 4, 4, gx, gy) && gx == 2 && gy == 1);
+    const float onEast[3] = {20.0f, 5.0f, 0.0f};
+    CHECK(own_ground::gridCorner(onEast, 10.0f, 4, 4, gx, gy) && gx == 4 && gy == 2);
+    const float past[3] = {30.0f, 5.0f, 0.0f};
+    CHECK(!own_ground::gridCorner(past, 10.0f, 4, 4, gx, gy));
+    const float between[3] = {4.0f, 5.0f, 0.0f};
+    CHECK(!own_ground::gridCorner(between, 10.0f, 4, 4, gx, gy));
+}

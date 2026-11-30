@@ -80,6 +80,8 @@ float bendDip(const Bend& b);
 // whether a vertex (the map's middle at 0, x and z) lies on the map's outline at a whole corner (gx, gy) - within
 // 0.05 of a cell
 bool outlineCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy);
+// 3.0.24-beta.100: a whole corner of the map's grid, on its outline or inside (the water over our healed lids)
+bool gridCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy);
 void bendPlace(const Bend& b, float f[3]);
 // a box (the file's places) grown down by the most its land drops - the farthest of its corners' drop
 void bendBox(const Bend& b, float lo[3], float hi[3]);
