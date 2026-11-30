@@ -19,6 +19,18 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.106 (the owner 30.11: «когда двигаешься то трава мигает» - frames in a row at payon's bridge:
+        // the tufts on the river's steep mossy bank and by its water blinking as the camera moved)
+        {"grass_steady_106", "3.0.24-beta.106", "view3d.grass",
+         {"3D view: the grass holds still on steep banks and by the water as you move",
+          "3D-режим: трава не мигає на крутих берегах і біля води, коли ви рухаєтесь",
+          "3D-режим: трава не мигает на крутых берегах и у воды, когда вы двигаетесь"},
+         {"On payon by the south bridge (122, 31) look at the river's steep mossy bank and move the camera or walk: "
+          "the grass on it no longer blinks; on a cliff's face there is none, on gentler slopes it grows lower.",
+          "На payon біля південного мосту (122, 31) гляньте на крутий замшілий берег річки й рухайте камеру чи "
+          "йдіть: трава на ньому більше не мигає; на стрімкій стіні її немає, на пологіших схилах вона нижча.",
+          "На payon у южного моста (122, 31) посмотрите на крутой замшелый берег реки и двигайте камеру или идите: "
+          "трава на нём больше не мигает; на отвесной стене её нет, на более пологих склонах она ниже."}},
         // 3.0.24-beta.105 (the owner 30.11: «когда двигаешься то трава мигает» - payon's south bridge; frames in a
         // row: the reflection under the bridge in and out from frame to frame)
         {"reflection_steady_105", "3.0.24-beta.105", "effects.world_reflections",

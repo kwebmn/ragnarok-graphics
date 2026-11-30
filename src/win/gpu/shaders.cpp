@@ -3663,8 +3663,16 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
         y = max(0.5 * (span.x + span.y), edge);
         tp = clamp(tq, float2(1.0, 1.0), size - 2.0);
     }
-    if (y > uiPixels.w) return none;  // under the water (up is -y)
+    // 3.0.24-beta.106 (the owner 30.11: «когда двигаешься то трава мигает» - payon's river bank; frames in a row: the
+    // tufts on its steep moss and by its water in and out from frame to frame as the camera moved): by the water's
+    // edge a tuft going down to nothing over 1.5 units, not cut whole as its found height crossed the level; on a
+    // slope steeper than some 30 degrees fewer and shorter, none past some 50 (a cliff's face: its root's height found
+    // anew each frame came and went there)
+    float dry = saturate((uiPixels.w - y) / 1.5);  // the water's level (up is -y)
+    if (dry <= 0.0) return none;  // under the water
     if (cellKnown && (y < span.x - 0.75 || y > span.y + 0.75)) return none;  // a deck, a bridge over the ground
+    float flatness = cellKnown ? 1.0 - smoothstep(0.8, 1.6, (span.y - span.x) * sourceClamp.z) : 1.0;
+    if (flatness <= 0.0) return none;  // a cliff's face
     // 3.0.20-beta.26 (R-PKPE9D «впечатление что трава мигает»): its colour between the pixels round it, how green a
     // chance against its own
     float3 rc = groundColourAt(tp);
@@ -3703,7 +3711,8 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float taper = 1.0 - smoothstep(gridReach * 0.5, gridReach * 0.97, dist);  // core grass3d taperOf
     float tall = (0.7 + 0.3 * hash12(cell + 2.1)) * (1.6 + 3.0 * clump * sqrt(clump)) * (flower ? 1.1 : 1.0) *
                  (1.0 + 0.35 * min(need, float(rings - 1))) * growKeep * growGreen * byEdge * taper *
-                 (0.4 + 0.6 * saturate(hold.z));  // core tallOf, heightAt, troddenTo
+                 (0.4 + 0.6 * saturate(hold.z)) *
+                 dry * bladeGrow(flatness, hash12(cell + 8.8));  // 3.0.24-beta.106: by the water, on a slope
     if (tall < 0.05) return none;
     float hue = valueNoise(xz * 0.045 + float2(20.0, 5.0));  // the field's patches of lighter and darker green
     float3 marks = float3(floor(saturate(hue) * 127.0 + 0.5) * 2.0 + (flower ? 1.0 : 0.0),
