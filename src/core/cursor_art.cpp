@@ -324,48 +324,53 @@ panel::Picture edgeArrow(int px) {
     return p;
 }
 
-panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px) {
-    px = std::max(1, px);
-    panel::Picture p;
-    p.width = p.height = 48 * px;
-    p.px.assign(size_t(p.width) * size_t(p.height), 0);
-    const int c = p.width / 2;
-    const Rgb col = colourOf(hold);
+Art crosshair(CrosshairStyle style, Hold hold, float size) {
+    Art art;
+    if (size <= 0) return art;
+    const float k = size / 24.0f, edgePx = std::max(1.0f, 0.4f * k);
+    const float shadowX = 0.6f * k, shadowY = 0.8f * k, soft = std::max(1.2f, 1.2f * k);
+    const uint32_t fill = hold == Hold::Idle ? 0xD6E2F8u : hold == Hold::Aimed ? 0xFAD678u : 0xF05C48u;
+    const uint32_t edge = 0x181E34u;  // the game's cursors' dark rim
+    const P c{12.0f, 12.0f};
+    std::vector<Piece> body;
     if (style == CrosshairStyle::Corners) {
-        const int r = (hold == Hold::Idle ? 12 : hold == Hold::Aimed ? 9 : 8) * px, len = 6 * px;
-        const int rim = 2 * px + 2, body = px;
-        for (const int pass : {0, 1}) {  // the rim under, the colour over
-            const int w = pass == 0 ? rim : body;
-            const uint32_t v = pass == 0 ? opaque(kRim) : opaque(col);
-            for (const int sx : {-1, 1})
-                for (const int sy : {-1, 1}) {
-                    const int x0 = c + sx * r, y0 = c + sy * r;  // the corner; its arms toward the middle
-                    const int ya = std::min(y0, y0 - sy * len), yb = std::max(y0, y0 - sy * len);
-                    const int xa = std::min(x0, x0 - sx * len), xb = std::max(x0, x0 - sx * len);
-                    const int half = w / 2, grow = pass == 0 ? 1 : 0;
-                    fill(p, x0 - half, ya - half * grow, x0 - half + w, yb + 1 + half * grow, v);
-                    fill(p, xa - half * grow, y0 - half, xb + 1 + half * grow, y0 - half + w, v);
-                }
-        }
-    } else {
-        const int r = (hold == Hold::Idle ? 11 : hold == Hold::Aimed ? 9 : 8) * px;
-        for (int y = 0; y < p.height; ++y)
-            for (int x = 0; x < p.width; ++x) {
-                const float d = std::hypot(float(x) + 0.5f - float(c), float(y) + 0.5f - float(c));
-                if (d >= float(r - px) && d <= float(r))
-                    put(p, x, y, opaque(col));
-                else if (d >= float(r - px - 1) && d <= float(r + 1))
-                    put(p, x, y, opaque(kRim));
+        const float r = hold == Hold::Idle ? 4.6f : hold == Hold::Aimed ? 3.8f : 3.4f, len = 2.6f, w = 0.65f;
+        for (const float sx : {-1.0f, 1.0f})
+            for (const float sy : {-1.0f, 1.0f}) {
+                const P corner{c.x + sx * r, c.y + sy * r};  // its arms toward the middle
+                body.push_back(Piece{Piece::Kind::Capsule, {corner, P{corner.x, corner.y - sy * len}}, w});
+                body.push_back(Piece{Piece::Kind::Capsule, {corner, P{corner.x - sx * len, corner.y}}, w});
             }
-        if (hold == Hold::Locked)  // four gems pointing in, beyond the ring
+    } else {
+        const float r = hold == Hold::Idle ? 4.2f : hold == Hold::Aimed ? 3.6f : 3.2f;
+        body.push_back(Piece{Piece::Kind::Ring, {c}, r, 1.3f});
+        if (hold == Hold::Locked)  // four small arrowheads pointing in, beyond the ring
             for (int a = 0; a < 4; ++a) {
-                const float ang = (45.0f + 90.0f * float(a)) * 3.14159265f / 180.0f, far = float(r + 7 * px);
-                stamp(p, gem, col, 7 * px, 5 * px, 135.0f - 90.0f * float(a), float(c) + std::sin(ang) * far,
-                      float(c) - std::cos(ang) * far);
+                const float ang = (45.0f + 90.0f * float(a)) * 3.14159265f / 180.0f;
+                const float ux = std::sin(ang), uy = -std::cos(ang), tip = r + 1.1f, base = r + 2.5f, half = 0.9f;
+                body.push_back(Piece{Piece::Kind::Polygon,
+                                     {P{c.x + ux * tip, c.y + uy * tip},
+                                      P{c.x + ux * base - uy * half, c.y + uy * base + ux * half},
+                                      P{c.x + ux * base + uy * half, c.y + uy * base - ux * half}}});
             }
     }
-    stamp(p, dot, col, dot.width * px, dot.height * px, 0.0f, float(c), float(c));
-    return p;
+    body.push_back(Piece{Piece::Kind::Circle, {c}, 0.85f});  // the dot
+    const int pad = int(std::ceil(soft + std::max(shadowX, shadowY) + 1));
+    const int side = int(std::ceil(size)) + 2 * pad;
+    art.picture.width = art.picture.height = side;
+    art.picture.px.assign(size_t(side) * size_t(side), 0u);
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
+            const P p{(float(x) + 0.5f - float(pad)) / k, (float(y) + 0.5f - float(pad)) / k};
+            uint32_t& px = art.picture.px[size_t(y) * size_t(side) + size_t(x)];
+            const float sh = union_(body, P{p.x - shadowX / k, p.y - shadowY / k}) * k;  // the shadow, soft
+            over(px, 0x000000, 0.28f * std::clamp((soft - sh) / (2 * soft), 0.0f, 1.0f));
+            const float b = union_(body, p) * k;
+            const float cover = std::clamp(0.5f - b, 0.0f, 1.0f);
+            if (cover > 0) over(px, mix(edge, fill, std::clamp(-b - edgePx + 0.5f, 0.0f, 1.0f)), cover);
+        }
+    art.hotX = art.hotY = float(pad) + 12.0f * k;
+    return art;
 }
 
 }  // namespace uagfx::cursorart

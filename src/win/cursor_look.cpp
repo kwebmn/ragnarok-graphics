@@ -14,7 +14,6 @@
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
-#include "win/game_cursors.hpp"
 #include "win/view3d.hpp"
 
 namespace uagfx::win::cursorlook {
@@ -40,7 +39,7 @@ struct Slot {
 // 3.0.24-beta.116 (the 3D combat concept): the 3D view's crosshair of a style and a state, made at a size
 struct Cross {
     ca::Art art;
-    int px = 0;
+    int px = 0;  // the size it was made at
 };
 
 struct State {
@@ -130,24 +129,22 @@ void frame(CursorLook look, double k) {
     view3dwin::crosshairPoint(cx, cy);
     const uint32_t mode = read32(kModeNow);
     const ca::Shape shape = shapeNow(mode ? int(read32(mode + kCursorAction)) : 0);
-    // 3.0.24-beta.116 (the 3D combat concept, the owner: «прицел ... стилизовать под игру», «уголки или кольцо»):
-    // while the mouse turns the 3D view, the crosshair in the game's cursors' style from its own cursors.spr; without
-    // that file the shapes as before
+    // 3.0.24-beta.116 (the 3D combat concept, the owner: «прицел ... стилизовать под игру», «уголки или кольцо»);
+    // 3.0.24-beta.119 («огромный и корявый»): while the mouse turns the 3D view, the crosshair drawn smooth as the
+    // interface's cursors, as big as they are ([view3d] crosshair, its state by the aimed and the locked one)
     const ca::Art* art = nullptr;
     int key = 0;
-    const std::vector<spr::Image>* frames = view3dwin::looking() ? gamecursors::frames() : nullptr;
-    if (frames && frames->size() > 18) {
+    if (view3dwin::looking()) {
         const CrosshairStyle style = view3dwin::crosshairStyle();
         const int hold = std::clamp(view3dwin::crosshairHold(), 0, 2);
-        const int px = std::max(1, int(std::lround(2.0 * uistyle::partScale(k))));
+        const int size = int(s.size);
         Cross& c = s.cross[style == CrosshairStyle::Ring ? 1 : 0][hold];
-        if (c.px != px) {
-            c.art.picture = ca::crosshair(style, ca::Hold(hold), (*frames)[18], (*frames)[6], px);
-            c.art.hotX = c.art.hotY = float(c.art.picture.width / 2);
-            c.px = px;
+        if (c.px != size) {
+            c.art = ca::crosshair(style, ca::Hold(hold), float(size));
+            c.px = size;
         }
         art = &c.art;
-        key = 700000 + (style == CrosshairStyle::Ring ? 100000 : 0) + hold * 10000 + px;
+        key = 700000 + (style == CrosshairStyle::Ring ? 100000 : 0) + hold * 10000 + size;
     } else {
         Slot& slot = s.slots[int(shape)];
         if (!slot.made) {

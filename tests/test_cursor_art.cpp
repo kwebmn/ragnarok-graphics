@@ -123,61 +123,50 @@ TEST(config_cursor_look_in_the_app) {
     CHECK(liveUpdate(parseConfig(""), parseConfig("[interface]\ncursor = dark\n")).next.cursorLook == CursorLook::Dark);
 }
 
-// 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): the 3D view's crosshair
-// in the game's cursors' style - corners or a round ring about the game's dot (cursors.spr frame 18), pale idle, warm
-// over a monster, red over the locked one
+// 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»); 3.0.24-beta.119 (the
+// owner: «некрасиво выглядит прицел, огромный и корявый»): drawn smooth as the interface's cursors, in their 24-unit
+// box `size` pixels wide - thin corners or a thin round ring about a small dot, a dark edge, a soft shadow; pale idle,
+// warm over a monster, red over the locked one
 namespace {
-spr::Image dot7() {  // a 7 x 7 dot: a pale middle (lum > 0.45) in a dark rim
-    spr::Image d;
-    d.width = d.height = 7;
-    d.rgba.assign(7 * 7 * 4, 0);
-    for (int y = 2; y <= 4; ++y)
-        for (int x = 2; x <= 4; ++x) {
-            const bool mid = x == 3 && y == 3;
-            const size_t i = size_t(y * 7 + x) * 4;
-            d.rgba[i] = d.rgba[i + 1] = d.rgba[i + 2] = mid ? 250 : 20;
-            d.rgba[i + 3] = 255;
-        }
-    return d;
+uint32_t px2(const panel::Picture& p, float x, float y) {
+    return p.px[size_t(int(y)) * size_t(p.width) + size_t(int(x))];
 }
-uint32_t at(const panel::Picture& p, int x, int y) { return p.px[size_t(y) * size_t(p.width) + size_t(x)]; }
-uint32_t rgbOf(uint32_t px) { return px & 0xFFFFFF; }
+int red(uint32_t c) { return int((c >> 16) & 0xFF); }
+int blue(uint32_t c) { return int(c & 0xFF); }
+// The opaque pixels' span across the middle row
+int spanOf(const panel::Picture& p) {
+    const int y = p.height / 2;
+    int x0 = p.width, x1 = -1;
+    for (int x = 0; x < p.width; ++x)
+        if (alphaOf(px2(p, float(x), float(y))) > 128) x0 = std::min(x0, x), x1 = std::max(x1, x);
+    return x1 >= x0 ? x1 - x0 + 1 : 0;
+}
 }  // namespace
 
-TEST(crosshair_states_tint) {
-    const spr::Image d = dot7(), gem = dot7();
-    const int px = 2;
-    const panel::Picture idle = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Idle, d, gem, px);
-    const panel::Picture aimed = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Aimed, d, gem, px);
-    const panel::Picture locked = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Locked, d, gem, px);
-    CHECK(idle.width == 48 * px && idle.height == 48 * px);
-    const int c = idle.width / 2;
-    // the upper left corner's horizontal arm, half way along it: idle r 12, aimed 9, locked 8 (x px)
-    CHECK(rgbOf(at(idle, c - 12 * px + 3 * px, c - 12 * px)) == 0xD6E2F8);   // pale 214, 226, 248
-    CHECK(rgbOf(at(aimed, c - 9 * px + 3 * px, c - 9 * px)) == 0xFAD678);    // warm 250, 214, 120
-    CHECK(rgbOf(at(locked, c - 8 * px + 3 * px, c - 8 * px)) == 0xF05C48);   // red 240, 92, 72
-    CHECK((at(idle, c - 9 * px + 3 * px, c - 9 * px) >> 24) == 0);           // idle's corner farther out
-    // the dot in the middle, tinted: its pale middle toward the colour (keep 0.25 + 0.75 lum)
-    CHECK((at(locked, c, c) >> 24) == 0xFF);
-    CHECK(((at(locked, c, c) >> 16) & 0xFF) > 200);
+TEST(crosshair_smooth_small_as_a_cursor) {
+    const float size = 74.0f;  // the cursor's box on a 2244 x 1264 window (34 at the interface's size 1, x 2.19)
+    const cursorart::Art idle = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Idle, size);
+    CHECK(idle.picture.width > 0 && idle.picture.width < 110);
+    CHECK(std::fabs(idle.hotX - float(idle.picture.width) / 2.0f) < 1.0f);
+    const int corners = spanOf(idle.picture);  // across the middle row: the dot only (the corners stand above and below)
+    CHECK(corners > 0 && corners < 12);
+    const cursorart::Art ring = cursorart::crosshair(CrosshairStyle::Ring, cursorart::Hold::Idle, size);
+    const int across = spanOf(ring.picture);  // the ring's two sides and the dot: about 30 px, not 100
+    CHECK(across > 20 && across < 40);
 }
 
-TEST(crosshair_ring_round_with_the_dot) {
-    const spr::Image d = dot7(), gem = dot7();
-    const int px = 2;
-    const panel::Picture ring = cursorart::crosshair(CrosshairStyle::Ring, cursorart::Hold::Idle, d, gem, px);
-    const int c = ring.width / 2, r = 11 * px;
-    CHECK(rgbOf(at(ring, c + r - 1, c)) == 0xD6E2F8);   // the ring's pale body on the right
-    CHECK(rgbOf(at(ring, c, c - r + 1)) == 0xD6E2F8);   // and on top: round, not the game's flat ellipse
-    CHECK((at(ring, c + r / 2, c) >> 24) == 0);         // clear between the ring and the dot
-    CHECK((at(ring, c, c) >> 24) == 0xFF);              // the dot
-    const panel::Picture locked = cursorart::crosshair(CrosshairStyle::Ring, cursorart::Hold::Locked, d, gem, px);
-    int gems = 0;  // the locked one: four gems pointing in at 45 degrees, beyond the ring
-    const int far = 8 * px + 7 * px;
-    for (int k = 0; k < 4; ++k) {
-        const int gx = c + (k == 0 || k == 3 ? 1 : -1) * int(far * 0.7071f);
-        const int gy = c + (k < 2 ? -1 : 1) * int(far * 0.7071f);
-        if ((at(locked, gx, gy) >> 24) != 0) ++gems;
-    }
-    CHECK(gems == 4);
+TEST(crosshair_smooth_states_tint) {
+    const float size = 74.0f, k = size / 24.0f;
+    const cursorart::Art idle = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Idle, size);
+    const cursorart::Art aimed = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Aimed, size);
+    const cursorart::Art locked = cursorart::crosshair(CrosshairStyle::Corners, cursorart::Hold::Locked, size);
+    // the upper left corner's horizontal arm, a unit in from its corner: idle at 4.6 units out, aimed 3.8, locked 3.4
+    const auto arm = [&](const cursorart::Art& a, float r) {
+        return px2(a.picture, a.hotX - (r - 1.0f) * k, a.hotY - r * k);
+    };
+    CHECK(alphaOf(arm(idle, 4.6f)) == 255 && blue(arm(idle, 4.6f)) > 200);  // pale blue
+    CHECK(alphaOf(arm(aimed, 3.8f)) == 255 && red(arm(aimed, 3.8f)) > 200 && blue(arm(aimed, 3.8f)) < 160);  // warm
+    CHECK(alphaOf(arm(locked, 3.4f)) == 255 && red(arm(locked, 3.4f)) > 200 && blue(arm(locked, 3.4f)) < 100);  // red
+    CHECK(alphaOf(px2(idle.picture, idle.hotX, idle.hotY)) == 255);  // the dot
+    CHECK(alphaOf(px2(idle.picture, idle.hotX + 2.2f * k, idle.hotY)) < 100);  // clear between the dot and corners
 }
