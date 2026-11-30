@@ -17,15 +17,17 @@ using namespace uagfx;
 TEST(grass3d_grid_round_the_eye) {
     const grass3d::Grid g = grass3d::gridFor(false);
     CHECK(g.side == grass3d::kSide && g.step > 0.0f);
-    CHECK(g.blades() == uint32_t(g.side) * uint32_t(g.side) * uint32_t(g.rings));  // 3.0.20-beta.25: each ring's
+    CHECK(g.clumps() == uint32_t(g.side) * uint32_t(g.side) * uint32_t(g.rings));  // 3.0.20-beta.25: each ring's
     CHECK(g.reachOf(0) > 40.0f && g.reachOf(0) < 80.0f);   // the first ring about the eye
-    // 3.0.20-beta.47 (the meadow): a tuft of four bent blades of three links in the first ring, of three blades of
-    // two links further off - 15 and 9 vertices a blade
-    CHECK(grass3d::bladeVertices(grass3d::kLinksNear) == 15u && grass3d::bladeVertices(grass3d::kLinksFar) == 9u);
-    CHECK(g.tuftVertices(0) == 60u && g.tuftVertices(1) == 27u && g.tuftVertices(2) == 27u);
-    CHECK(g.vertices() == g.roots() * (60u + 27u * 2u));
+    // 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень» - way Б): a clump of three
+    // crossed cards in the first ring, two further off, six vertices a card; a clump about each 0.9 units; under a
+    // million vertices a frame (the blades' some 5.5 million)
+    CHECK(grass3d::kCardsNear == 3u && grass3d::kCardsFar == 2u && grass3d::kCardVertices == 6u);
+    CHECK(g.tuftVertices(0) == 18u && g.tuftVertices(1) == 12u && g.tuftVertices(2) == 12u);
+    CHECK(g.vertices() == g.roots() * (18u + 12u * 2u));
+    CHECK(g.vertices() < 1000000u && g.step >= 0.8f && g.step <= 1.0f);
     const grass3d::Grid thin = grass3d::gridFor(true);  // a weak card's, keep_fps's: fewer, a little further apart
-    CHECK(thin.blades() * 2u <= g.blades() && thin.step > g.step);
+    CHECK(thin.clumps() * 2u <= g.clumps() && thin.step > g.step);
     CHECK(thin.reach() > 30.0f);
 }
 
@@ -48,13 +50,13 @@ TEST(config_view3d_grass_on_by_default_and_live) {
 TEST(grass3d_rings_reach_further_each_twice_as_sparse) {
     const grass3d::Grid g = grass3d::gridFor(false);
     CHECK(g.rings == grass3d::kRings && g.rings == 3);
-    CHECK(g.roots() == uint32_t(g.side) * uint32_t(g.side) && g.blades() == g.roots() * 3u);  // its rings' roots
+    CHECK(g.roots() == uint32_t(g.side) * uint32_t(g.side) && g.clumps() == g.roots() * 3u);  // its rings' roots
     CHECK(g.stepOf(1) == 2.0f * g.step && g.reachOf(1) == 2.0f * g.reachOf(0));
     CHECK(g.reach() == g.reachOf(2) && g.reach() > 200.0f && g.fullTo() * 2.0f == g.reachOf(0));
     CHECK(grass3d::ringOf(g, 10.0f) == 0 && grass3d::ringOf(g, g.reachOf(0) + 1.0f) == 1);
     CHECK(grass3d::ringOf(g, g.reach() - 1.0f) == 2 && grass3d::ringOf(g, g.reach() + 1.0f) == -1);
     const grass3d::Grid thin = grass3d::gridFor(true);  // a weak card's: two rings of fewer roots
-    CHECK(thin.rings == 2 && thin.blades() * 2u < g.blades() && thin.reach() > 80.0f);
+    CHECK(thin.rings == 2 && thin.clumps() * 2u < g.clumps() && thin.reach() > 80.0f);
 }
 
 // a root's level - the times its half units' cell halves evenly both ways (at most the last ring's); the level wanted
@@ -85,7 +87,9 @@ TEST(grass3d_a_root_keeps_its_place_and_the_finer_ones_grow_in) {
         if (k == 300) CHECK(density == 0.0f);
         before = density;
     }
-    CHECK(grass3d::widthAt(10.0f, full) == 1.0f && grass3d::widthAt(55.0f, full) == 2.0f);  // as wide on the screen
+    // 3.0.24-beta.111: a card wider a level wanted (the sparser clumps far off still cover), no wider past the last
+    CHECK(grass3d::cardWidthAt(0.0f, 3) == 1.0f && std::fabs(grass3d::cardWidthAt(1.0f, 3) - 1.6f) < 1e-5f);
+    CHECK(std::fabs(grass3d::cardWidthAt(5.0f, 3) - 2.2f) < 1e-5f);
     CHECK(grass3d::heightAt(0.0f, 3) == 1.0f && std::fabs(grass3d::heightAt(1.0f, 3) - 1.35f) < 1e-5f);
     CHECK(std::fabs(grass3d::heightAt(5.0f, 3) - 1.7f) < 1e-5f);
 }
@@ -122,50 +126,32 @@ TEST(grass3d_a_root_by_an_edge_grows_not_blinks) {
     }
 }
 
-// 3.0.20-beta.26 (R-PKPE9D, under DLSS's jitter: a far blade under two pixels wide flickered from frame to frame): a
-// blade narrower than kMinPixels on the target drawn that wide, as much fainter
-TEST(grass3d_a_thin_blade_wider_and_fainter) {
-    float wider = 0.0f, alpha = 0.0f;
-    grass3d::fadeOf(5.0f, wider, alpha);
-    CHECK(wider == 1.0f && alpha == 1.0f);
-    grass3d::fadeOf(grass3d::kMinPixels / 2.0f, wider, alpha);
-    CHECK(wider == 2.0f && alpha == 0.5f);
-    grass3d::fadeOf(0.1f, wider, alpha);  // 3.0.20-beta.27: six times at most, its coverage the same
-    CHECK(wider == grass3d::kMostWider && std::fabs(alpha - 1.0f / grass3d::kMostWider) < 1e-6f);
-    grass3d::fadeOf(0.0f, wider, alpha);  // none across: none
-    CHECK(alpha == 0.0f && wider == 1.0f);
-}
-
-// 3.0.20-beta.47 (the owner's «делай 1-9», 1 - «Трава-луг»; R-YAB82P «трава гораздо лучше, но в 3д она не
-// смотрится»): the meadow's blades - which corner of which blade of which tuft a vertex is (the renderers' meadow_vs
-// counts the same way); the furthest ring's first, each ring's tufts row by row from the furthest row (the painter's
-// order: a near blade over a far one, their colours no longer one)
-TEST(grass3d_a_vertex_is_a_corner_of_a_blade_of_a_tuft) {
+// 3.0.24-beta.111 (way Б): which corner of which card of which clump a vertex is (the renderers' meadow_vs counts the
+// same way); the furthest ring's first, each ring's clumps row by row from the furthest row (the painter's order)
+TEST(grass3d_a_vertex_is_a_corner_of_a_card_of_a_clump) {
     const grass3d::Grid g = grass3d::gridFor(false);
-    grass3d::Corner c = grass3d::cornerOf(g, 0);
-    CHECK(c.ring == g.rings - 1 && c.tuft == 0u && c.member == 0u && c.joint == 0u && c.side == -1);
-    // a far blade's nine: a quad (two triangles) then its point
-    const int joints[9] = {0, 0, 1, 1, 0, 1, 1, 1, 2}, sides[9] = {-1, 1, -1, -1, 1, 1, -1, 1, 0};
-    for (uint32_t k = 0; k < 9; ++k) {
-        c = grass3d::cornerOf(g, k);
-        CHECK(int(c.joint) == joints[k] && c.side == sides[k] && c.member == 0u && c.tuft == 0u);
+    // a card: bottom left, bottom right, top right; bottom left, top right, top left
+    const int joints[6] = {0, 0, 1, 0, 1, 1}, sides[6] = {-1, 1, 1, -1, 1, -1};
+    for (uint32_t k = 0; k < 6; ++k) {
+        const grass3d::Corner c = grass3d::cornerOf(g, k);
+        CHECK(c.ring == g.rings - 1 && c.tuft == 0u && c.member == 0u);
+        CHECK(int(c.joint) == joints[k] && c.side == sides[k]);
     }
-    c = grass3d::cornerOf(g, 9);
-    CHECK(c.member == 1u && c.joint == 0u && c.tuft == 0u);
-    c = grass3d::cornerOf(g, 27);
+    grass3d::Corner c = grass3d::cornerOf(g, 6);
+    CHECK(c.member == 1u && c.joint == 0u && c.side == -1 && c.tuft == 0u);
+    c = grass3d::cornerOf(g, 12);  // a far clump's two cards done: the next clump
     CHECK(c.tuft == 1u && c.member == 0u && c.ring == g.rings - 1);
-    // the rings in turn, the first ring's last: four blades of three links
-    const uint32_t outer = g.roots() * 27u;  // a further ring's vertices
+    const uint32_t outer = g.roots() * 12u;  // a further ring's vertices
     c = grass3d::cornerOf(g, outer);
     CHECK(c.ring == g.rings - 2 && c.tuft == 0u);
     c = grass3d::cornerOf(g, outer * 2u);
-    CHECK(c.ring == 0 && c.tuft == 0u && c.member == 0u && c.joint == 0u);
-    c = grass3d::cornerOf(g, outer * 2u + 14u);  // its first blade's point: the third joint
-    CHECK(c.ring == 0 && c.member == 0u && c.joint == 3u && c.side == 0);
-    c = grass3d::cornerOf(g, outer * 2u + 15u * 3u + 6u);  // the fourth blade's second quad
-    CHECK(c.member == 3u && c.joint == 1u && c.side == -1);
+    CHECK(c.ring == 0 && c.tuft == 0u && c.member == 0u && c.joint == 0u && c.side == -1);
+    c = grass3d::cornerOf(g, outer * 2u + 12u + 5u);  // the first ring's clump's third card's last corner
+    CHECK(c.ring == 0 && c.tuft == 0u && c.member == 2u && c.joint == 1u && c.side == -1);
+    c = grass3d::cornerOf(g, outer * 2u + 18u);
+    CHECK(c.ring == 0 && c.tuft == 1u && c.member == 0u);
     c = grass3d::cornerOf(g, g.vertices() - 1u);
-    CHECK(c.ring == 0 && c.tuft == g.roots() - 1u && c.member == 3u && c.joint == 3u && c.side == 0);
+    CHECK(c.ring == 0 && c.tuft == g.roots() - 1u && c.member == 2u && c.joint == 1u && c.side == -1);
 }
 
 TEST(grass3d_tufts_are_drawn_from_the_furthest_row) {
@@ -214,10 +200,6 @@ TEST(grass3d_the_meadow_has_clumps_and_an_edge) {
     // by the green's edge the grass goes down to nothing, not ends in a wall: by the share of green round the root
     CHECK(grass3d::edgeOf(0.2f) == 0.0f && grass3d::edgeOf(0.9f) == 1.0f);
     CHECK(grass3d::edgeOf(0.5f) > 0.2f && grass3d::edgeOf(0.5f) < 0.8f);
-    // the fourth blade of a near tuft gone before the first ring's edge (a further ring draws three)
-    const grass3d::Grid g = grass3d::gridFor(false);
-    CHECK(grass3d::fourthOf(g, 10.0f) == 1.0f && grass3d::fourthOf(g, g.reachOf(0) * 0.95f) == 0.0f);
-    CHECK(grass3d::fourthOf(g, g.fullTo() * 1.5f) > 0.0f && grass3d::fourthOf(g, g.fullTo() * 1.5f) < 1.0f);
 }
 
 // 3.0.20-beta.58 (the owner: «когда двигаешься трава становится маленькой, когда останавливаешься большой»): the
@@ -253,13 +235,14 @@ TEST(grass3d_a_tufts_height_by_the_share_the_steps_left) {
 // tufts go down to nothing toward the grass's reach - none sprouts at its edge
 TEST(grass3d_the_field_tapers_to_nothing_at_its_reach) {
     const grass3d::Grid g = grass3d::gridFor(false);
-    CHECK(std::fabs(g.reach() - 220.0f) < 0.01f);
+    const float r = g.reach();  // 3.0.24-beta.111's clumps: some 216 units (the blades' 220)
+    CHECK(r > 210.0f && r < 225.0f);
     CHECK_EQ(grass3d::taperOf(g, 0.0f), 1.0f);
-    CHECK_EQ(grass3d::taperOf(g, 110.0f), 1.0f);       // whole to the reach's half
-    CHECK(grass3d::taperOf(g, 160.0f) < 0.6f);
-    CHECK(grass3d::taperOf(g, 160.0f) > 0.4f);
-    CHECK(grass3d::taperOf(g, 200.0f) < 0.07f);        // where the last roots used to sprout whole
-    CHECK_EQ(grass3d::taperOf(g, 214.0f), 0.0f);
+    CHECK_EQ(grass3d::taperOf(g, r * 0.5f), 1.0f);      // whole to the reach's half
+    CHECK(grass3d::taperOf(g, r * 0.727f) < 0.6f);
+    CHECK(grass3d::taperOf(g, r * 0.727f) > 0.4f);
+    CHECK(grass3d::taperOf(g, r * 0.909f) < 0.07f);     // where the last roots used to sprout whole
+    CHECK_EQ(grass3d::taperOf(g, r * 0.973f), 0.0f);
     CHECK_EQ(grass3d::taperOf(g, 500.0f), 0.0f);
     float before = 1.0f;
     for (float d = 100.0f; d <= 220.0f; d += 2.0f) {  // never up again: nothing grows as the eye goes away

@@ -2268,6 +2268,12 @@ struct Renderer::Impl {
     // swapped with grass3dRoots each frame) into grass3dRoots by meadow_hold_ps; the eye they were found from, the map
     // and the grid (a history only while all four hold). Without the pass or its pictures: the frame's own as before
     ID3DBlob* grass3dHoldPs = nullptr;
+    // 3.0.24-beta.111 (way Б «пучки-картинки»): the cards' picture (core grass_card) with its mips, made once
+    ID3D12Resource* grass3dCard = nullptr;
+    D3D12_RESOURCE_STATES grass3dCardState = D3D12_RESOURCE_STATE_COPY_DEST;
+    UINT grass3dCardSrv = kNoSrv;
+    bool grass3dCardFailed = false;
+    bool ensureGrassCard();  // false: none (no grass in the 3D view)
     ID3D12PipelineState* grass3dHoldPipeline = nullptr;
     ID3D12Resource* grass3dRootsNow = nullptr;
     D3D12_RESOURCE_STATES grass3dRootsNowState = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -2399,15 +2405,17 @@ struct Renderer::Impl {
                     UINT srv1 = kNoSrv,                 // t1: srv0 again unless given
                     const D3D12_RECT* clip = nullptr,   // 0.23: only these pixels
                     UINT vertices = 3,                  // 1.7: the vertex shader's own quads (critters_vs)
-                    UINT sceneT5 = kNoSrv);             // 2.2.1: the scene table's t5 (the grass: the ground)
+                    UINT sceneT5 = kNoSrv,              // 2.2.1: the scene table's t5 (the grass: the ground)
+                    const StageSetup* sampler1 = nullptr);  // 3.0.24-beta.111: s1 its own (the grass's cards)
     // 2.2.2: an effect pass over the world's picture - the upscaler's world while it upscales (DLSS, TAA, ui_native),
     // else the target (twenty passes wrote both calls out, the same arguments twice)
     bool worldPass(ID3D12PipelineState* pso, int w, int h, Constants& c, UINT srv0, bool scene, UINT srv1 = kNoSrv,
-                   const D3D12_RECT* clip = nullptr, UINT vertices = 3, UINT sceneT5 = kNoSrv) {
+                   const D3D12_RECT* clip = nullptr, UINT vertices = 3, UINT sceneT5 = kNoSrv,
+                   const StageSetup* sampler1 = nullptr) {
         return upscale ? effectPass(pso, world, worldState, rtvHandle(kRtvWorld), w, h, c, srv0, scene, srv1, clip,
-                                    vertices, sceneT5)
+                                    vertices, sceneT5, sampler1)
                        : effectPass(pso, target, targetState, rtvHandle(kRtvTarget), w, h, c, srv0, scene, srv1, clip,
-                                    vertices, sceneT5);
+                                    vertices, sceneT5, sampler1);
     }
     float waterTime();            // seconds since the first water, an hour round (the shaders')
     double effectSeconds();       // 3.0.6-beta.2: the same never round - the ages taken here

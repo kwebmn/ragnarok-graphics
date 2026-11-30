@@ -1069,6 +1069,12 @@ private:
     // frame's own (grass3dRootsNow_) and the last frame's held ones (grass3dRootsLast_, swapped with grass3dRoots_)
     // into grass3dRoots_ by meadow_hold_ps; the eye, the map and the grid they were found by
     ID3D11PixelShader* grass3dHoldPs_ = nullptr;
+    // 3.0.24-beta.111 (Direct3D 12's grass3dCard): the cards' picture with its mips, its sampler (s1), made once
+    ID3D11Texture2D* grassCard_ = nullptr;
+    ID3D11ShaderResourceView* grassCardSrv_ = nullptr;
+    ID3D11SamplerState* grassCardSampler_ = nullptr;
+    bool grassCardFailed_ = false;
+    bool ensureGrassCard();
     Target grass3dRootsNow_;
     Target grass3dRootsLast_;
     float grass3dLastEye_[3] = {0.0f, 0.0f, 0.0f};
