@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.103 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: payon's south bridge is one bridge again - both halves at one height. The second half is the bridge's copy on the next map pay_fild01, kept so that the bridge does not break off at the map's edge. It stood at the neighbour's height (its lift and its eased seam), so the halves overlapped with a step and the railing did not meet. Now such a copy is put at the height of our span it goes on from.
+- 3D view, «Погода у 3D-режимі»: the falling leaves now look like leaves - small, pointed at both ends, with a darker vein. Before they were brown ellipses the size of a palm, hanging as round spots against the sky.
+
 # uaRO Graphics 3.0.24-beta.102 — what's new · 2026-11-30
 
 - 3D view, «Далекі орієнтири»: no magenta squares in an arc on the far tower north of geffen any more. The far landmarks' pictures made only the exact magenta 0xFF00FF see-through, while this tower's flags have a slightly different one, so they stayed magenta squares. Now the landmarks key magenta by the same rule as the game's ground and models nearby. The horizon is baked again once.
