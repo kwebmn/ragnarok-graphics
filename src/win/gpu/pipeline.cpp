@@ -258,6 +258,7 @@ bool Renderer::Impl::createPipelines(std::string& error) {
                    {"meadow_vs", "vs_5_0", &grass3dVs},           {"meadow_ps", "ps_5_0", &grass3dPs},
                    {"meadow_roots_ps", "ps_5_0", &grass3dRootsPs},  // 3.0.20-beta.47: the 3D view's grass, a meadow
                    {"meadow_hold_ps", "ps_5_0", &grass3dHoldPs},  // 3.0.24-beta.110: its roots held frame to frame
+                   {"meadow_near_ps", "ps_5_0", &grass3dNearestPs},  // 3.0.24-beta.124: the nearest blade
                    {"weather3d_vs", "vs_5_0", &weather3dVs},      {"weather3d_ps", "ps_5_0", &weather3dPs},
                    {"model_vs", "vs_5_0", &modelVs},  // 3.0.20-beta.11: the game's still models from the card
                    {"ground_vs", "vs_5_0", &groundVs},  // 3.0.20-beta.23: the own ground from the card

@@ -504,8 +504,75 @@ bool Renderer::Impl::applyGrass3d() {
     cardSampler.magFilter = d3d7::TFG_LINEAR;
     cardSampler.minFilter = d3d7::TFN_LINEAR;
     cardSampler.mipFilter = d3d7::TFP_LINEAR;
-    return worldPass(pso, w, h, c, grass3dRootsSrv, true, grass3dCardSrv, nullptr, grid.vertices(), cells,
-                     &cardSampler);
+    // 3.0.24-beta.124 (the owner: «мигает ... надо режче мышку водить»): the nearest blade each pixel shows first
+    // (meadow_near_ps into its own picture, the least depth kept), then only it laid there (meadow_ps, t5, holeZ 1) -
+    // the overlaps no longer by the rows' order, which turned with the view
+    UINT nearest = kNoSrv;
+    if (ensureGrass3dNearest(w, h)) {
+        transition(grass3dNearest, grass3dNearestState, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        const float farAway[4] = {1e6f, 0.0f, 0.0f, 0.0f};
+        list->ClearRenderTargetView(rtvHandle(kRtvGrassNearest), farAway, 0, nullptr);
+        if (effectPass(grass3dNearestPipeline, grass3dNearest, grass3dNearestState, rtvHandle(kRtvGrassNearest), w, h,
+                       c, grass3dRootsSrv, true, grass3dCardSrv, nullptr, grid.vertices(), kNoSrv, &cardSampler)) {
+            transition(grass3dNearest, grass3dNearestState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            nearest = grass3dNearestSrv;
+        }
+    }
+    (void)cells;
+    c.hole[3] = nearest != kNoSrv ? 1.0f : 0.0f;
+    const bool drawn = worldPass(pso, w, h, c, grass3dRootsSrv, true, grass3dCardSrv, nullptr, grid.vertices(),
+                                 nearest, &cardSampler);
+    c.hole[3] = 0.0f;
+    return drawn;
+}
+
+// 3.0.24-beta.124: the nearest blade's picture (R32_FLOAT, the world's size) and its pipeline (meadow_vs's clumps,
+// meadow_near_ps, blend MIN); false when they cannot be made - the blades laid by their order as before (logged once)
+bool Renderer::Impl::ensureGrass3dNearest(int w, int h) {
+    if (!grass3dNearestPs || !grass3dVs || grass3dNearestFailed) return false;
+    if (!grass3dNearestPipeline) {
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC p = fullScreenPipeline(root, grass3dVs, grass3dNearestPs,
+                                                                  DXGI_FORMAT_R32_FLOAT, 1);
+        D3D12_RENDER_TARGET_BLEND_DESC& b = p.BlendState.RenderTarget[0];
+        b.BlendEnable = TRUE;
+        b.SrcBlend = b.DestBlend = D3D12_BLEND_ONE;
+        b.BlendOp = D3D12_BLEND_OP_MIN;
+        b.SrcBlendAlpha = b.DestBlendAlpha = D3D12_BLEND_ONE;
+        b.BlendOpAlpha = D3D12_BLEND_OP_MIN;
+        b.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_RED;
+        if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                       reinterpret_cast<void**>(&grass3dNearestPipeline)))) {
+            grass3dNearestPipeline = nullptr;
+            grass3dNearestFailed = true;
+            LOG_ERROR("3D grass: the nearest blade's pipeline failed - the blades laid by their order as before");
+            return false;
+        }
+    }
+    if (grass3dNearest && w == grass3dNearestWidth && h == grass3dNearestHeight) return true;
+    discard(grass3dNearest);
+    grass3dNearest = nullptr;
+    D3D12_CLEAR_VALUE farAway{};
+    farAway.Format = DXGI_FORMAT_R32_FLOAT;
+    farAway.Color[0] = 1e6f;
+    grass3dNearest = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
+                                     D3D12_RESOURCE_STATE_RENDER_TARGET, &farAway);
+    grass3dNearestState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    if (grass3dNearest && grass3dNearestSrv == kNoSrv) grass3dNearestSrv = allocSrv();
+    if (!grass3dNearest || grass3dNearestSrv == kNoSrv) {
+        discard(grass3dNearest);
+        grass3dNearest = nullptr;
+        grass3dNearestFailed = true;
+        LOG_ERROR("3D grass: no video memory for the nearest blade's picture at %dx%d - laid by their order", w, h);
+        return false;
+    }
+    grass3dNearestWidth = w;
+    grass3dNearestHeight = h;
+    nameResource(grass3dNearest, "3D grass, the nearest blade");
+    device->CreateRenderTargetView(grass3dNearest, nullptr, rtvHandle(kRtvGrassNearest));
+    device->CreateShaderResourceView(grass3dNearest, nullptr, cpuSrvHandle(grass3dNearestSrv));
+    LOG_INFO("3D grass: the nearest blade a pixel shows found first (%dx%d) - the overlaps no longer by the order", w,
+             h);
+    return true;
 }
 
 // 3.0.24-beta.111 (the owner: the 3D grass «огромные стебли, не выглядит как трава, толстые очень» - way Б): the cards'

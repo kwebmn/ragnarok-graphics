@@ -265,6 +265,7 @@ private:
     bool glowDrawn_ = false;   // ... and some did this frame
     bool glowFailed_ = false;  // not made at this size
     bool makeTarget(Target& t, int width, int height, DXGI_FORMAT format);
+    bool ensureGrass3dNearest(int w, int h);  // 3.0.24-beta.124
     // sixteen (2.5.20): D16 for the 16-bit world, else D32
     bool makeDepth(int width, int height, ID3D11Texture2D*& depth, ID3D11DepthStencilView*& dsv, bool sixteen);
     // 1.0.1: the game's fireflies drawn anew (torches11.cpp, firefly_ps as Direct3D 12's): taken from its draws, each
@@ -1069,6 +1070,12 @@ private:
     // frame's own (grass3dRootsNow_) and the last frame's held ones (grass3dRootsLast_, swapped with grass3dRoots_)
     // into grass3dRoots_ by meadow_hold_ps; the eye, the map and the grid they were found by
     ID3D11PixelShader* grass3dHoldPs_ = nullptr;
+    // 3.0.24-beta.124 (Direct3D 12's grass3dNearest): the nearest blade each pixel shows (meadow_near_ps, blend MIN)
+    // before the blades are laid - only it laid there (meadow_ps, t5)
+    ID3D11PixelShader* grass3dNearestPs_ = nullptr;
+    Target grass3dNearest_;
+    ID3D11BlendState* nearestBlend_ = nullptr;
+    bool grass3dNearestFailed_ = false;
     // 3.0.24-beta.111 (Direct3D 12's grass3dCard): the cards' picture with its mips, its sampler (s1), made once
     ID3D11Texture2D* grassCard_ = nullptr;
     ID3D11ShaderResourceView* grassCardSrv_ = nullptr;

@@ -262,6 +262,9 @@ Renderer11::~Renderer11() {
     dropTarget(grass3dRootsLast_);  // 3.0.24-beta.108
     dropTarget(grass3dRootsNow_);  // 3.0.24-beta.110
     drop(grass3dHoldPs_);
+    drop(grass3dNearestPs_);  // 3.0.24-beta.124
+    dropTarget(grass3dNearest_);
+    drop(nearestBlend_);
     drop(grassCardSampler_);  // 3.0.24-beta.111
     drop(grassCardSrv_);
     drop(grassCard_);
@@ -513,7 +516,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
         bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
         bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
         bool lean = false;      // 2.5: with UAGFX_LEAN (draw_lean_ps: the world's extras left out)
-    } wants[75] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
+    } wants[76] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
                    {"present_vs", vs, shaderSource(), {}}, {"present_ps", ps, shaderSource(), {}},
                    {"clear_vs", vs, kClearSource, {}},     {"clear_ps", ps, kClearSource, {}},
                    {"grade_ps", ps, shaderSource(), {}},  // 0.59: the colours (Effects page)
@@ -579,7 +582,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
                    {"leaf_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.34: their leaves
                    {"meadow_roots_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.47: the 3D grass's roots
                    {"sky3d_haze_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
-                   {"meadow_hold_ps", ps, shaderSource(), {}, true}};  // 3.0.24-beta.110: the 3D grass's roots held
+                   {"meadow_hold_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.110: the 3D grass's roots held
+                   {"meadow_near_ps", ps, shaderSource(), {}, true}};  // 3.0.24-beta.124: the nearest blade
     const uint64_t key = shader_cache::keyOf(std::string(shaderSource()) + kClearSource + "direct3d 11");
     std::vector<shader_cache::Shader> kept;
     {
@@ -739,6 +743,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
     if (wants[72].code.empty() || !psOf(wants[72], grass3dRootsPs_)) grass3dRootsPs_ = nullptr;  // 3.0.20-beta.47
     if (wants[73].code.empty() || !psOf(wants[73], sky3dHazePs_)) sky3dHazePs_ = nullptr;  // 3.0.20-beta.48
     if (wants[74].code.empty() || !psOf(wants[74], grass3dHoldPs_)) grass3dHoldPs_ = nullptr;  // 3.0.24-beta.110
+    if (wants[75].code.empty() || !psOf(wants[75], grass3dNearestPs_)) grass3dNearestPs_ = nullptr;  // .124
     if (!wants[1].safe && !wants[22].safe) {  // 2.5.16: none where the player's compiler took the draw shader badly
         std::vector<shader_cache::Shader> all;
         for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
@@ -3685,26 +3690,77 @@ void Renderer11::applyGrass3d() {
     const D3D11_RECT whole{0, 0, w, ht};
     ctx_->RSSetScissorRects(1, &whole);
     setConstants(c);
-    ctx_->OMSetBlendState(blendState(true, d3d7::BLEND_SRCALPHA, d3d7::BLEND_INVSRCALPHA,
-                                     D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN |
-                                         D3D11_COLOR_WRITE_ENABLE_BLUE),
-                          nullptr, 0xFFFFFFFF);
     ctx_->OMSetDepthStencilState(depthState(false, false, d3d7::CMP_ALWAYS), 0);
     ctx_->RSSetState(rasterState(d3d7::CULL_NONE));
     ctx_->IASetInputLayout(nullptr);
     ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx_->VSSetShader(grass3dVs_, nullptr, 0);
-    ctx_->PSSetShader(grass3dPs_, nullptr, 0);
     ctx_->VSSetConstantBuffers(0, 1, &constants_);
     ctx_->PSSetConstantBuffers(0, 1, &constants_);
     passSamplers();
     ctx_->PSSetSamplers(1, 1, &grassCardSampler_);  // 3.0.24-beta.111: the cards' picture with its mips
-    ID3D11ShaderResourceView* views[6] = {grass3dRoots_.srv, grassCardSrv_, scene_.srv, depthSrv_, nullptr, cells};
+    ID3D11ShaderResourceView* views[6] = {grass3dRoots_.srv, grassCardSrv_, scene_.srv, depthSrv_, nullptr, nullptr};
+    (void)cells;
+    // 3.0.24-beta.124 (the owner: «мигает ... надо режче мышку водить»): the nearest blade each pixel shows first
+    // (meadow_near_ps into its own picture, blend MIN), then only it laid there (meadow_ps, t5, holeZ 1) - the overlaps
+    // no longer by the rows' order, which turned with the view
+    if (grass3dNearestPs_ && ensureGrass3dNearest(w, ht)) {
+        const float farAway[4] = {1e6f, 0.0f, 0.0f, 0.0f};
+        ctx_->ClearRenderTargetView(grass3dNearest_.rtv, farAway);
+        ctx_->OMSetRenderTargets(1, &grass3dNearest_.rtv, nullptr);
+        ctx_->OMSetBlendState(nearestBlend_, nullptr, 0xFFFFFFFF);
+        ctx_->PSSetShader(grass3dNearestPs_, nullptr, 0);
+        ctx_->VSSetShaderResources(0, 6, views);
+        ctx_->PSSetShaderResources(0, 6, views);
+        ctx_->Draw(grid.vertices(), 0);
+        ctx_->PSSetShaderResources(0, 6, none);
+        ctx_->OMSetRenderTargets(1, &target_.rtv, nullptr);
+        views[5] = grass3dNearest_.srv;
+        c.hole[3] = 1.0f;
+        setConstants(c);
+    }
+    ctx_->OMSetBlendState(blendState(true, d3d7::BLEND_SRCALPHA, d3d7::BLEND_INVSRCALPHA,
+                                     D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN |
+                                         D3D11_COLOR_WRITE_ENABLE_BLUE),
+                          nullptr, 0xFFFFFFFF);
+    ctx_->PSSetShader(grass3dPs_, nullptr, 0);
     ctx_->VSSetShaderResources(0, 6, views);  // the clumps from their roots' picture; the picture's depth hides them
     ctx_->PSSetShaderResources(0, 6, views);
     ctx_->Draw(grid.vertices(), 0);
     ctx_->PSSetShaderResources(0, 6, none);
     ctx_->VSSetShaderResources(0, 6, none);
+}
+
+// 3.0.24-beta.124 (Direct3D 12's ensureGrass3dNearest): the nearest blade's picture (R32_FLOAT, the target's size)
+// and its blend (MIN); false when they cannot be made - the blades laid by their order as before (logged once)
+bool Renderer11::ensureGrass3dNearest(int w, int h) {
+    if (grass3dNearestFailed_) return false;
+    if (!nearestBlend_) {
+        D3D11_BLEND_DESC d{};
+        D3D11_RENDER_TARGET_BLEND_DESC& b = d.RenderTarget[0];
+        b.BlendEnable = TRUE;
+        b.SrcBlend = b.DestBlend = D3D11_BLEND_ONE;
+        b.BlendOp = D3D11_BLEND_OP_MIN;
+        b.SrcBlendAlpha = b.DestBlendAlpha = D3D11_BLEND_ONE;
+        b.BlendOpAlpha = D3D11_BLEND_OP_MIN;
+        b.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_RED;
+        if (FAILED(device_->CreateBlendState(&d, &nearestBlend_))) {
+            nearestBlend_ = nullptr;
+            grass3dNearestFailed_ = true;
+            LOG_ERROR("3D grass (Direct3D 11): the nearest blade's blend failed - laid by their order as before");
+            return false;
+        }
+    }
+    if (grass3dNearest_.texture && grass3dNearest_.width == w && grass3dNearest_.height == h) return true;
+    dropTarget(grass3dNearest_);
+    if (!makeTarget(grass3dNearest_, w, h, DXGI_FORMAT_R32_FLOAT)) {
+        grass3dNearestFailed_ = true;
+        LOG_ERROR("3D grass (Direct3D 11): no memory for the nearest blade's picture at %dx%d - laid by their order",
+                  w, h);
+        return false;
+    }
+    LOG_INFO("3D grass (Direct3D 11): the nearest blade a pixel shows found first (%dx%d)", w, h);
+    return true;
 }
 
 // 3.0.24-beta.111 (Direct3D 12's ensureGrassCard): the cards' picture (core grass_card) with its mips and its sampler,
