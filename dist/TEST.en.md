@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.105 — what's new · 2026-11-30
+
+- Water: the reflections no longer blink as the camera moves. Under payon's south bridge the water turned dark and light from one frame to the next: the reflection's ray looked for where it goes behind the picture's surface in ever longer steps, and at edges (the bridge's side, the banks) it hit in one frame and slipped between the steps in the next. The water then took the picture's reflection one frame and «Відображення світу у воді» with another colour the next. Now the place where the ray goes behind the surface is found between the last two steps, and the reflection fades out smoothly towards its limit instead of vanishing whole. Found with the new frames tool: frames in a row that show what changes from frame to frame.
+
 # uaRO Graphics 3.0.24-beta.104 — what's new · 2026-11-30
 
 - For the flicker's analysis: the game's MCP has a frames tool - so many frames in a row as they are drawn (2-24), each into logs\frames-NN.png. What changes from one frame to the next (the grass blinking as you move) shows only so: a single shot every half second does not catch it. While the frames are written the game runs slower.
