@@ -161,6 +161,11 @@ uint32_t lockAfter(uint32_t locked, bool kept, const std::vector<uint32_t>& hitt
     return hitting.empty() ? 0 : hitting.front();
 }
 
+Press leftPressOf(uint32_t aimed, uint32_t locked, bool lockKept) {
+    if (aimed) return Press::LockAndGame;
+    return locked && lockKept ? Press::AttackLocked : Press::Game;
+}
+
 bool monsterClass(int cls) { return cls >= 1001 && cls <= 3999; }
 
 uint32_t skillTargetOf(int wait, uint32_t pointed, int pointedClass, uint32_t aimed, uint32_t own, bool shift) {

@@ -130,6 +130,15 @@ uint32_t tabNext(const std::vector<uint32_t>& order, uint32_t current, int dir);
 // The lock after a frame (the locked one dies or goes -> «кто бьет»): kept while `kept` (in the world, within the keep
 // reach - on the screen or not); else the nearest of `hitting` (the pad's hittingMe), else none; no lock: none
 uint32_t lockAfter(uint32_t locked, bool kept, const std::vector<uint32_t>& hitting);
+// 3.0.24-beta.115: the catch zone (the owner: «в кадре») - a round this share of the screen's height about the
+// crosshair (46 px at 720 high); the monster whose pick box is nearest in it is the aimed one
+constexpr float kCatch = 0.064f;
+// A left press on the world while the mouse turns the view (the owner: «если мискликнул ... считать это обычным
+// ударом. если монстр не закреплен то идти»): a monster aimed - it is locked and the game's own click (its cursor is
+// on it) attacks it; none and the lock kept - the locked one attacked by the keys' way, the press not the game's (no
+// walk); else the game's own click (a walk)
+enum class Press : uint8_t { Game, LockAndGame, AttackLocked };
+Press leftPressOf(uint32_t aimed, uint32_t locked, bool lockKept);
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
 // моба скіл який вимагає кліка по мобу» - the own picture is left out, and the crosshair pulled onto a monster moves
 // the game's cursor each frame, which forgets the monster it hovered, uaRO.exe FUN_00562580): whom a skill the game

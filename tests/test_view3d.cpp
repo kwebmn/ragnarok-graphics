@@ -1099,3 +1099,27 @@ TEST(lock_kept_off_screen_until_gone_or_far) {
     CHECK(view3d::lockAfter(5, true, {8}) == 5);  // in the world and near: kept, on the screen or not
     CHECK(view3d::lockAfter(5, true, {}) == 5);
 }
+
+// 3.0.24-beta.115 (the 3D combat concept, the owner: «если мискликнул ... считать это обычным ударом. если монстр не
+// закреплен то идти»; the catch zone «в кадре» - 6.4 % of the height round the crosshair)
+TEST(left_press_on_aimed_locks_it) {
+    CHECK(view3d::leftPressOf(5, 0, false) == view3d::Press::LockAndGame);
+    CHECK(view3d::leftPressOf(5, 9, true) == view3d::Press::LockAndGame);  // another one aimed: it is locked now
+}
+
+TEST(left_press_off_with_lock_attacks_it) {
+    CHECK(view3d::leftPressOf(0, 9, true) == view3d::Press::AttackLocked);
+}
+
+TEST(left_press_walks_without_lock) {
+    CHECK(view3d::leftPressOf(0, 0, false) == view3d::Press::Game);
+    CHECK(view3d::leftPressOf(0, 9, false) == view3d::Press::Game);  // the lock gone: the game's walk
+}
+
+TEST(catch_zone_takes_46px_at_720) {
+    const float cx = 640, cy = 360, reach = view3d::kCatch * 720.0f;
+    const std::vector<view3d::AimBox> near{{7, cx + 40, cy - 30, cx + 80, cy + 30}};  // its edge 40 px off
+    const std::vector<view3d::AimBox> far{{8, cx + 50, cy - 30, cx + 90, cy + 30}};   // 50 px off
+    CHECK(view3d::aimAt(near, cx, cy, reach, 0, reach).id == 7);
+    CHECK(view3d::aimAt(far, cx, cy, reach, 0, reach).id == 0);
+}

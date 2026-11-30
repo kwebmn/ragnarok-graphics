@@ -314,6 +314,13 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         claimed(m);
         return 0;
     }
+    // 3.0.24-beta.115 (the 3D combat concept, the owner: «если мискликнул ... считать это обычным ударом. если монстр
+    // не закреплен то идти»): a press on the world - the monster in the catch zone locked (the game's click attacks
+    // it); none and one locked: the locked attacked, the press kept from the game (no walk); else the game's walk
+    if (m == WM_LBUTTONDOWN && view3dwin::pressLeft((wp & MK_SHIFT) != 0)) {
+        claimed(m);
+        return 0;
+    }
     // 3.0.13-beta.11 (pick 42 of «50 идей»): a press the game gets - Shift on a player: followed for good; a plain one
     // on the world: the following ends (the game's own windows' presses aside); Esc too
     if (m == WM_LBUTTONDOWN && (wp & MK_SHIFT) && pointedActor()) uapad::runtime::followActor(pointedActor());
