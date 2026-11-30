@@ -227,6 +227,30 @@ bool Merged::covers(int x, int y) const {
     return (at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0);
 }
 
+size_t closeSteps(gnd::Ground& g, float least) {
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return 0;
+    size_t made = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
+            for (int side = 0; side < 2; ++side) {  // 0 its right side, 1 its far one (terrain::build's walls)
+                const int nx = x + (side == 0 ? 1 : 0), ny = y + (side == 1 ? 1 : 0);
+                if (nx >= w || ny >= h) continue;
+                const gnd::Cell& o = g.cells[size_t(ny) * size_t(w) + size_t(nx)];
+                int32_t& wall = side == 0 ? c.right : c.front;
+                if (wall >= 0 || (c.top < 0 && o.top < 0)) continue;
+                // the shared edge's two corners on each side (up along -y)
+                const float a0 = side == 0 ? c.h[1] : c.h[2], a1 = c.h[3];
+                const float b0 = o.h[0], b1 = side == 0 ? o.h[2] : o.h[1];
+                if (std::max(std::fabs(a0 - b0), std::fabs(a1 - b1)) <= least) continue;
+                wall = c.top >= 0 ? c.top : o.top;
+                ++made;
+            }
+        }
+    return made;
+}
+
 float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surfaces, float ourSurface) {
     if (x < 0 || y < 0 || x >= m.g.width || y >= m.g.height) return std::nanf("");
     const size_t at = size_t(y) * size_t(m.g.width) + size_t(x);

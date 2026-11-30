@@ -89,6 +89,10 @@ gnd::Ground ringOnly(const Merged& m);
 // given `corners` (the outskirts' heights at the merged grid's corners, (width + 1) x (height + 1); NaN: kept) - a
 // wall to them ends at the land past the ring
 void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>& corners);
+// 3.0.24-beta.96 (light strips along alb2trea's edges: its sea floor at 63 by its bed at 107.7 with no wall between -
+// a gap one sees the sky through): each step over `least` along a shared edge with no wall gets one, of the drawn
+// cell's own picture (the near or left one's, else the other's) - towards a neighbour with no top too; how many made
+size_t closeSteps(gnd::Ground& ring, float least);
 // 3.0.24-beta.95: the ring's ground at a cell of the merged grid for the land past it to meet (outskirts' ringHeight):
 // its mean height, or its water's surface where it lies under it (surfaces: each piece's, lifted; ourSurface: ours,
 // for our healed cells; NaN none) - NaN where none of the ring's

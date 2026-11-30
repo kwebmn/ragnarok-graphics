@@ -384,6 +384,32 @@ TEST(near_ring_water_on_its_own_cells_alone) {
     CHECK(!own.vertices.empty() && leastOwn > leastAll + 15.0f);  // its first two columns, a's, left out
 }
 
+// 3.0.24-beta.96 (the desktop check 30.11: light strips along alb2trea's edges - its open border filled as a sea floor
+// at 63 by its bed at 107.7, no wall between: a gap 45 high one sees the sky through, under the water): a step along a
+// shared edge with no wall gets one (the drawn cell's own picture), towards a neighbour with no top as well
+TEST(near_ring_steps_with_no_wall_closed) {
+    gnd::Ground g;
+    g.width = 3, g.height = 2, g.zoom = 10.0f;
+    gnd::Cell flat;
+    flat.top = 0;
+    flat.front = flat.right = -1;
+    for (float& v : flat.h) v = 0.0f;
+    g.cells.assign(6, flat);
+    gnd::Cell& deep = g.cells[1];  // (1, 0): 40 under its west neighbour (up along -y)
+    for (float& v : deep.h) v = 40.0f;
+    deep.top = 3;
+    g.cells[2].top = -1;  // (2, 0): no top (the nothing past the ring), at 0
+    g.cells[3].right = 7;  // (0, 1) - (1, 1): a wall there already, the same heights
+    const size_t made = nearring::closeSteps(g, 0.5f);
+    CHECK_EQ(g.cells[0].right, int32_t(0));  // (0, 0) - (1, 0): the step closed with (0, 0)'s own
+    CHECK_EQ(g.cells[1].right, int32_t(3));  // (1, 0) - (2, 0): towards the nothing, (1, 0)'s own
+    CHECK_EQ(g.cells[1].front, int32_t(3));  // (1, 0) - (1, 1): 40 over
+    CHECK_EQ(g.cells[0].front, int32_t(-1));  // (0, 0) - (0, 1): level
+    CHECK_EQ(g.cells[3].right, int32_t(7));   // kept
+    CHECK_EQ(g.cells[2].front, int32_t(-1));  // (2, 0) - (2, 1): no top above, (2, 1) level with it
+    CHECK_EQ(made, size_t(3));
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
