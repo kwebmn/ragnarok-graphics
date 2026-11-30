@@ -1002,6 +1002,19 @@ void Renderer::Impl::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
     waterTop = waterLevelKnown ? std::min(waterTop, top) : top;
     waterLevelNoted = true;
     waterLevelKnown = true;
+    // 3.0.24-beta.107 (the owner 30.11, payon's south bridge: the world in the water dropping and coming back from
+    // frame to frame as the camera moved): the mirror's plane the map's still water (core water::mirrorPlane), not the
+    // corner of whichever cell the game drew first - the waves lift each its own way
+    const float corner = waterLevel;
+    const rsw::World* rw = mapWorld.world();
+    waterLevel = water::mirrorPlane(corner, rw && rw->waterKnown, rw ? rw->waterLevel : 0.0f,
+                                    rw ? rw->waveHeight : 0.0f);
+    if (planeToldFor != mapName) {
+        planeToldFor = mapName;
+        LOG_INFO("water: the mirror's plane %.2f on %s (the file's level %s%.2f, waves %.2f; the corner seen %.2f)",
+                 waterLevel, mapName.c_str(), rw && rw->waterKnown ? "" : "unknown ", rw ? rw->waterLevel : 0.0f,
+                 rw ? rw->waveHeight : 0.0f, corner);
+    }
 }
 
 // 3.0.18-beta.204 (R-7XY449, a tester's «зайшов і відразу побіліло»): a draw's texture that is not there (let go, or

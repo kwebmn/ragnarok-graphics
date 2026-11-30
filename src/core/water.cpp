@@ -108,4 +108,9 @@ float quadArea(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uin
     return tri(0, 1, 2) + tri(1, 3, 2);  // a strip: 0 1 2, then 2 1 3
 }
 
+float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight) {
+    if (!mapKnown) return seen;
+    return std::fabs(seen - mapLevel) <= std::fabs(waveHeight) + 1.0f ? mapLevel : seen;
+}
+
 }  // namespace uagfx::water
