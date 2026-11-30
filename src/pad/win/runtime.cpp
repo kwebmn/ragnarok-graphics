@@ -2227,6 +2227,16 @@ std::vector<uint32_t> targetOrder() {
     return uapad::targetOrder(S().session->world(), GetTickCount(), {}, &hurtNow());
 }
 
+bool slotKnown(int slot) {
+    if (!worldKnown() || slot < 0 || slot >= kHotkeySlots) return false;
+    const WorldState& w = S().session->world();
+    const Hotkey& key = w.hotkey(slot);
+    if (key.id == 0) return false;
+    if (key.type == 0) return w.findUsable(uint16_t(key.id)).has_value();
+    const std::optional<SkillInfo> sk = w.skill(uint16_t(key.id));
+    return sk && sk->lv > 0;
+}
+
 std::vector<MonsterCell> monsterCells() {
     std::vector<MonsterCell> out;
     if (!worldKnown()) return out;
