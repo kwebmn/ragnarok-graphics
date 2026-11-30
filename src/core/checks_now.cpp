@@ -19,6 +19,19 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.107 (the owner 30.11: «когда двигаешься то трава мигает» - frames in a row at payon's bridge:
+        // the world in the water dropping and coming back for a frame as the camera moved)
+        {"mirror_plane_107", "3.0.24-beta.107", "effects.world_reflections",
+         {"Water: the world in it stays in place as the camera moves",
+          "Вода: відображення світу у воді не стрибає, коли камера рухається",
+          "Вода: отражение мира в воде не прыгает, когда камера движется"},
+         {"On payon by the south bridge (122, 31) look from the water at the bridge and move the camera: the dark "
+          "reflection of the bridge's underside under its arches stays in place, no longer drops for a frame and "
+          "leaves the water light.",
+          "На payon біля південного мосту (122, 31) гляньте від води на міст і рухайте камеру: темне відображення "
+          "низу мосту під арками стоїть на місці, більше не падає вниз на кадр і не лишає воду світлою.",
+          "На payon у южного моста (122, 31) посмотрите от воды на мост и двигайте камеру: тёмное отражение низа "
+          "моста под арками стоит на месте, больше не падает вниз на кадр и не оставляет воду светлой."}},
         // 3.0.24-beta.106 (the owner 30.11: «когда двигаешься то трава мигает» - frames in a row at payon's bridge:
         // the tufts on the river's steep mossy bank and by its water blinking as the camera moved)
         {"grass_steady_106", "3.0.24-beta.106", "view3d.grass",

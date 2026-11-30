@@ -3453,6 +3453,17 @@ void Renderer11::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
     }
     waterTop_ = waterLevelKnown_ ? std::min(waterTop_, top) : top;
     waterLevelNoted_ = waterLevelKnown_ = true;
+    // 3.0.24-beta.107 (draw.cpp noteWaterLevel): the mirror's plane the map's still water, not the corner seen
+    const float corner = waterLevel_;
+    const rsw::World* rw = mapWorld_.world();
+    waterLevel_ = water::mirrorPlane(corner, rw && rw->waterKnown, rw ? rw->waterLevel : 0.0f,
+                                     rw ? rw->waveHeight : 0.0f);
+    if (planeToldFor_ != map_) {
+        planeToldFor_ = map_;
+        LOG_INFO("water: the mirror's plane %.2f on %s (the file's level %s%.2f, waves %.2f; the corner seen %.2f)",
+                 waterLevel_, map_.c_str(), rw && rw->waterKnown ? "" : "unknown ", rw ? rw->waterLevel : 0.0f,
+                 rw ? rw->waveHeight : 0.0f, corner);
+    }
 }
 
 // 2.5.4 (ground.cpp noteGround): a draw of the ground - its triangles in the world, for the grass's cells

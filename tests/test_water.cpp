@@ -126,3 +126,17 @@ TEST(water_cells_gathered_are_water) {
     CHECK(std::fabs(water::cellsArea(v.data(), 32, 12, uint32_t(idx.size()), false) - 3.0f * one) < 1e-3f);
     CHECK(std::fabs(water::cellsArea(cell(0, 1).data(), 32, 4, 0, true) - one) < 1e-3f);
 }
+
+// 3.0.24-beta.107 (the owner 30.11: «когда двигаешься то трава мигает» - payon's south bridge: the world in the water
+// dropping and coming back from frame to frame as the camera moved): the plane the world is mirrored about is the map's
+// still water (its file's level), not the first corner the frame's water was seen at - two corners the waves lift
+// apart give one plane; the frame's water far from the file's (another map's, a level the file does not tell) its own
+TEST(water_mirror_plane_is_the_maps_still_level) {
+    CHECK(water::mirrorPlane(10.9f, true, 10.0f, 1.0f) == 10.0f);
+    CHECK(water::mirrorPlane(9.1f, true, 10.0f, 1.0f) == 10.0f);
+    CHECK(water::mirrorPlane(11.9f, true, 10.0f, 1.0f) == 10.0f);  // the waves' height and a unit
+    CHECK(water::mirrorPlane(-3.5f, true, -3.0f, 0.0f) == -3.0f);  // no waves: still within a unit
+    CHECK(water::mirrorPlane(30.0f, true, 10.0f, 1.0f) == 30.0f);   // not the file's water: the corner seen
+    CHECK(water::mirrorPlane(10.9f, false, 10.0f, 1.0f) == 10.9f);  // no file: the corner seen
+    CHECK(water::mirrorPlane(7.0f, true, 10.0f, -2.5f) == 10.0f);   // a height given below 0: its size
+}

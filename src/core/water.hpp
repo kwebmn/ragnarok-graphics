@@ -39,4 +39,11 @@ int wavePhaseOf(const int* gx, const int* gy, const float* h, int n, int pitch, 
 // The phase `ticks` game ticks (16 ms) on: its speed added each, past 180 a turn back (FUN_004e3b80)
 int phaseAfter(int phase, int speed, int ticks);
 
+// 3.0.24-beta.107 (the owner 30.11: «когда двигаешься то трава мигает» - payon's south bridge, the world in the water
+// dropping and coming back from frame to frame as the camera moved): the plane the world is mirrored about (mirror.cpp,
+// the creatures' water) - the map's still water, its file's level, when the corner `seen` of the frame's first water is
+// within the waves' height and a unit of it; else that corner (no file, or water the file does not tell). Until now the
+// corner itself: the game draws the cells in another order as the camera moves, and the waves lift each its own way
+float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight);
+
 }  // namespace uagfx::water
