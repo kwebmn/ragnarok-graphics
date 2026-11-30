@@ -637,6 +637,11 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dFarMapsHint, "", &E::farMaps},
         {"view3d", "world_sea", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dWorldSea,
          Text::View3dWorldSeaHint, "", &E::worldSea},
+        // 3.0.24-beta.96: a check - one part of the 3D world left out (the debug page)
+        {"view3d", "hide_part", Page::Debug, Control::Choice, 0, 6, 1, {"0", "1", "2", "3", "4", "5", "6"},
+         {Text::HidePartNone, Text::HidePartRing, Text::HidePartOutskirts, Text::HidePartTheirWater,
+          Text::HidePartOurWater, Text::HidePartFrame, Text::HidePartFarModels},
+         Text::View3dHidePart, Text::View3dHidePartHint, "", nullptr, &E::hidePart},
         // 3.0.19-beta.33 (the owner: «я так траву в 3д и не увидел»): the grass as blades in the world
         {"view3d", "grass", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dGrass,
          Text::View3dGrassHint, "", &E::grass3d},

@@ -4,7 +4,9 @@
 
 #include "core/bridge_ring.hpp"
 #include "core/bridge_wire.hpp"
+#include "core/config.hpp"
 #include "core/d3d7.hpp"
+#include "core/settings/schema.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -349,4 +351,41 @@ TEST(bridge_ring_reserve_refuses_without_room) {
     CHECK(t.ring.peek(h, data) && h.type == 1 && h.size == 112);  // what was there untouched
     t.ring.consume();
     CHECK(t.ring.reserve(3, 1, 0, 1) != nullptr);  // room again
+}
+
+// 3.0.24-beta.96 (the desktop check 30.11: [view3d] world_bend, haze, ease_seams, far_maps, world_sea and airships did
+// nothing under Direct3D 12 - the effects' message to the 64-bit renderer stopped at near_maps, .62; the soft skills
+// too): every switch and number of the effects the settings' schema binds crosses, each with a value not its default
+TEST(bridge_every_effect_setting_crosses) {
+    EffectSettings e;
+    for (const settings::IniSetting& s : settings::iniSettings()) {
+        if (s.flag) e.*s.flag = !(e.*s.flag);
+        if (s.number) e.*s.number = e.*s.number == s.max ? s.min : s.max;
+    }
+    std::vector<uint8_t> bytes;
+    WireWriter w(bytes);
+    writeEffects(w, e);
+    WireReader rd(bytes.data(), bytes.size());
+    EffectSettings got;
+    CHECK(readEffects(rd, got));
+    size_t checked = 0;
+    for (const settings::IniSetting& s : settings::iniSettings()) {
+        if (s.flag) {
+            ++checked;
+            if (got.*s.flag != e.*s.flag) std::printf("    not across: %s\n", settings::sectionKey(s).c_str());
+            CHECK(got.*s.flag == e.*s.flag);
+        }
+        if (s.number) {
+            ++checked;
+            if (got.*s.number != e.*s.number) std::printf("    not across: %s\n", settings::sectionKey(s).c_str());
+            CHECK_EQ(got.*s.number, e.*s.number);
+        }
+    }
+    CHECK(checked > 150);
+    CHECK(got.held == e.held && got.seasonFade == e.seasonFade);
+    // an older driver's shorter message: what it sent read, the rest as it was
+    std::vector<uint8_t> shorter(bytes.begin(), bytes.begin() + 40);
+    WireReader cut(shorter.data(), shorter.size());
+    EffectSettings old;
+    CHECK(!readEffects(cut, old) || old.glow == e.glow);
 }

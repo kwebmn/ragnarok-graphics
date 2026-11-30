@@ -975,6 +975,9 @@ bool Renderer::Impl::drawOwnGround() {
              ++n) {
             const bool past = n >= mapChunks;
             const size_t k = past ? n - mapChunks : n;
+            // 3.0.24-beta.96: [view3d] hide_part - the near ring's ground (1) or the land past it (2) left out
+            if (past && (effects.hidePart == 1 ? k < g->ringChunks : effects.hidePart == 2 && k >= g->ringChunks))
+                continue;
             const terrain::Chunk& box = past ? g->outskirts.chunks[k] : g->mesh.chunks[k];
             float flo[3] = {box.lo[0], box.lo[1], box.lo[2]}, fhi[3] = {box.hi[0], box.hi[1], box.hi[2]};
             own_ground::bendBox(farBend, flo, fhi);  // 3.0.24-beta.78: grown down by the bend
@@ -1390,7 +1393,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     // by texture in the chunks' order - the draws one thread made
     std::vector<OwnState::ModelSeen>& inView = o.modelsInView;
     inView.clear();
-    for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
+    for (size_t chunk = 0; chunk < mesh.chunks.size() && effects.hidePart != 6; ++chunk) {  // .96: hide_part
         const terrain::Chunk& box = mesh.chunks[chunk];
         // 3.0.24-beta.62: the neighbours' (the near ring's, after ours) from just past the near plane - the game draws
         // none of them; ours from the far plane (or the sight)
@@ -1765,6 +1768,7 @@ bool Renderer::Impl::drawOwnWater() {
         OwnState::WaterSeen s;
         s.chunk = uint32_t(chunk);
         s.theirs = chunk >= g->nearWaterFrom;
+        if (effects.hidePart == (s.theirs ? 3 : 4)) continue;  // 3.0.24-beta.96: [view3d] hide_part
         s.start = s.theirs ? p.nearZ + 0.5f : from;
         s.cutCount = own_ground::pastCuts(s.start, squeeze, s.cuts);
         if (s.theirs && fogged && std::fabs(o.shading.fogB()) > 1e-6f)
@@ -1877,7 +1881,7 @@ bool Renderer::Impl::drawOwnWater() {
     // (outskirts::seaFrame, four quads round the map) at every depth - the game has none there: each triangle cut at
     // the near plane, then where the depth is squeezed (one depth each piece, as the own ground's); its picture every
     // four cells, as the game's water's
-    if (camera::wideView() && mapOutdoors && g->seaFrame.size() >= 9) {
+    if (camera::wideView() && mapOutdoors && g->seaFrame.size() >= 9 && effects.hidePart != 5) {
         const std::vector<float>& frame = g->seaFrame;
         const float tile = 1.0f / (4.0f * g->zoom);
         // the depths its triangles are cut at, ascending: where the depth is squeezed, where the fog begins and ends

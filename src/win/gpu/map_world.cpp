@@ -1320,6 +1320,7 @@ void MapWorld::loop() {
                                 return std::nanf("");
                             });
                             const size_t nearCells = ringMesh.vertices.size() / 4;
+                            own->ringChunks = ringMesh.chunks.size();  // 3.0.24-beta.96 ([view3d] hide_part)
                             nearring::appendMesh(ringMesh, own->outskirts, {});
                             own->outskirts = std::move(ringMesh);
                             own->nearRing = true;

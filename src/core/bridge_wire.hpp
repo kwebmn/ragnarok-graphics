@@ -8,6 +8,10 @@
 #include "core/frame.hpp"
 #include "core/image.hpp"
 
+namespace uagfx {
+struct EffectSettings;
+}
+
 namespace uagfx::bridge {
 
 // Part 3: the 32-bit driver and the 64-bit renderer process exchange plain bytes, little-endian, field by field -
@@ -99,6 +103,11 @@ struct StudioKeys {
     int32_t x = 0, y = 0;
 };
 void writeStudioKeys(WireWriter& w, const StudioKeys& k);
+// 3.0.24-beta.96 (the 64-bit renderer never had [view3d] world_bend, haze, ease_seams, far_maps, world_sea, airships:
+// Msg::SetEffects stopped at near_maps): the effects' settings field by field (Remote::setEffects, the renderer's
+// serve) - false for a message cut short in its first part; what an older driver did not send stays as it was
+void writeEffects(WireWriter& w, const EffectSettings& e);
+bool readEffects(WireReader& rd, EffectSettings& e);
 bool readStudioKeys(WireReader& rd, StudioKeys& k);  // false: cut short
 
 }  // namespace uagfx::bridge
