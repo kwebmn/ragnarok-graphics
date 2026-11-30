@@ -53,6 +53,7 @@ constexpr ULONGLONG kForgetMs = 12000;  // no hit with it this long: no target
 constexpr size_t kMostNodes = 4096;
 
 struct State {
+    uint32_t preferred = 0;  // 3.0.24-beta.116: prefer - the 3D view's lock
     uint32_t target = 0;  // the actor's id
     uint32_t dismissed = 0;  // 3.0.18-beta.120 (the concept «Ігровий інтерфейс»): ✕ - hidden for this target
     bool mine = false;    // the character hit it (not only it the character)
@@ -435,6 +436,8 @@ void packet(const packets::Event& e) {
     }
 }
 
+void prefer(uint32_t id) { state().preferred = id; }
+
 uint32_t fighting() {
     const State& s = state();
     return s.target && GetTickCount64() - s.lastAt <= kForgetMs ? s.target : 0;
@@ -451,6 +454,15 @@ void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int tar
         return;
     }
     const ULONGLONG now = GetTickCount64();
+    // 3.0.24-beta.116: the 3D view's lock first, kept while it is in the world
+    if (s.preferred && classOf(s.preferred) >= 0) {
+        if (s.preferred != s.target) {
+            s.mob = 0;
+            s.target = s.preferred;
+            s.mine = true;
+        }
+        s.lastAt = now;
+    }
     if (s.target && now - s.lastAt > kForgetMs) forget(s, "left alone");
     const auto index = reference::index();
     if (!s.target || !index || s.target == s.dismissed ||

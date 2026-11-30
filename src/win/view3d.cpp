@@ -19,6 +19,7 @@
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/model_census.hpp"
+#include "win/target_card.hpp"
 #include "win/uaui.hpp"
 #include "win/walk_mode.hpp"
 #include "win/world_mouse.hpp"
@@ -1161,6 +1162,7 @@ void frame(const Config& config) {
     s.freeSmooth = config.view3dFreeSmooth;
     uapad::runtime::crosshairMode(s.mode != view3d::Mode::Off);  // 3.0.24-beta.115: the keys' pick (the 3D combat)
     s.crosshair = config.view3dCrosshair;                         // 3.0.24-beta.116
+    targetpanel::prefer(s.mode != view3d::Mode::Off ? s.locked : 0);  // 3.0.24-beta.116: the card shows the lock
     if (!inGameWorld() && (s.held.on || s.holdAsked)) {  // 3.0.22-beta.30: the world left under Pause - not held
         s.held = view3d::Held{};
         s.wantedBeforeHold = view3d::Mode::Off;

@@ -21,6 +21,9 @@ void packet(const packets::Event& e);
 // 3.0.11-beta.99 (the owner: «hp для мобов должно быть доступно и в обычном режиме»): the one the character fights,
 // whether the card is on or not (the HP bars' and the ring's target with the mouse); 0 none
 uint32_t fighting();
+// 3.0.24-beta.116 (the 3D combat concept https://uaro.kiev.ua/docs/combat-3d/: the card shows the locked monster): the
+// 3D view's lock, 0 none - the card's monster while it is in the world, before the one the hits tell
+void prefer(uint32_t id);
 // 3.0.11-beta.86: padHints - [interface] pad_hints, the controller's buttons at the card's end while played with it
 void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int targetHeight);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
