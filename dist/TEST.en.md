@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.101 — what's new · 2026-11-30
+
+- For the analysis: in uaro-render64.log the line about the game's ground faces over our edge band now also tells how many upright faces were seen and how many of them left out, and how many of the game's draws of another shape were passed over (the dark line along hugel's sea).
+
 # uaRO Graphics 3.0.24-beta.100 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: hugel's sea is no longer outlined by a dark line along the town's edge. The makers' black filler at the map's edge is replaced by ground at the next bed's height, and on a sea edge that bed lies under the water's level. But in the file those cells are dry, so neither the game's water nor ours lay over them, and the edge showed as a dark strip of bed with no water (census: 237 such cells on hugel). Now water lies over them, waving with the same wave as the game's water beside it.
