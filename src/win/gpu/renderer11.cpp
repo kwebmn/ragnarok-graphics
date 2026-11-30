@@ -3657,8 +3657,9 @@ void Renderer11::applyGrass3d() {
     if (hold) {
         std::swap(grass3dRoots_, grass3dRootsLast_);
         const float dx = eye[0] - grass3dLastEye_[0], dz = eye[2] - grass3dLastEye_[2];
+        // 3.0.24-beta.122 (the owner: «надо режче мышку водить»): a flick of the view moves the eye past 25
         history = !grass3dLastMap_.empty() && grass3dLastMap_ == map_ && grass3dLastSide_ == grid.side &&
-                  grass3dLastRings_ == grid.rings && grass3dLastStep_ == grid.step && dx * dx + dz * dz < 25.0f * 25.0f;
+                  grass3dLastRings_ == grid.rings && grass3dLastStep_ == grid.step && dx * dx + dz * dz < 60.0f * 60.0f;
     }
     maskPass(grass3dRootsPs_, hold ? grass3dRootsNow_ : grass3dRoots_, c, nullptr, depthSrv_, scene_.srv,
              held ? trampleSrv_ : nullptr, cells);

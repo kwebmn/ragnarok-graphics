@@ -55,11 +55,11 @@ const std::vector<Check>& all() {
          {"3D view: the grass stands still while you walk; the lock's ring on the ground",
           "3D-режим: трава не блимає, коли ви йдете; кільце закріпленого на землі",
           "3D-режим: трава не мигает, когда вы идёте; кольцо закреплённого на земле"},
-         {"Walk and turn the camera over a meadow in the 3D view: the tufts keep their height and colour. Lock a "
+         {"Walk and turn the camera sharply over a meadow in the 3D view (.122): the tufts keep their height. Lock a "
           "monster with Tab: a thin red ring lies on the ground under it, a small red chevron over its head (.121).",
-          "Пройдіться й покрутіть камеру над лугом у 3D-режимі: пучки тримають висоту й колір. Закріпіть монстра Tab: "
+          "Пройдіться й різко покрутіть камеру над лугом у 3D-режимі (.122): пучки тримають висоту. Закріпіть Tab: "
           "під ним на землі тонке червоне кільце, над головою малий червоний шеврон (.121).",
-          "Пройдитесь и покрутите камеру над лугом в 3D-режиме: пучки держат высоту и цвет. Закрепите монстра Tab: "
+          "Пройдитесь и резко покрутите камеру над лугом в 3D-режиме (.122): пучки держат высоту. Закрепите Tab: "
           "под ним на земле тонкое красное кольцо, над головой маленький красный шеврон (.121)."}},
         // 3.0.24-beta.119 (the owner on .116's: «некрасиво выглядит прицел, огромный и корявый») - .116's check
         {"crosshair_small_119", "3.0.24-beta.119", "view3d.crosshair",
