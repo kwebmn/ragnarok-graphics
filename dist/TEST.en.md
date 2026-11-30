@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.123 — what's new · 2026-11-30
+
+- 3D view, grass: the far grass no longer blinks while you walk or turn the camera. The ground's heights for the grass come from what the game drew in the frame before, and in the 3D view the game works its far ground out only one frame in 8 (the «far ground less often» speed-up): seven frames of eight the far cells were missing from that, and their tufts withered, growing back on the eighth. Now a tuft on a cell missing from this frame's notes keeps its height.
+
 # uaRO Graphics 3.0.24-beta.122 — what's new · 2026-11-30
 
 - 3D view, grass: it no longer blinks when you turn the camera sharply with the mouse or walk. Tufts off the picture, behind the camera or behind a tree or a house were taken as gone, and when they came back into the picture they grew again from a third of their height; on a sharp turn a whole band of grass grew before your eyes, and a tree's edge sweeping over the meadow left a wave behind it. Now such a tuft keeps its height while it is not seen and comes into the picture whole; it grows anew only where there really was no grass. A jerk of the camera no longer resets the grass (the limit went from 25 to 60 units a frame).
