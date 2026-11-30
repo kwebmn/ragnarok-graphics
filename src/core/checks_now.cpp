@@ -19,6 +19,19 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.105 (the owner 30.11: «когда двигаешься то трава мигает» - payon's south bridge; frames in a
+        // row: the reflection under the bridge in and out from frame to frame)
+        {"reflection_steady_105", "3.0.24-beta.105", "effects.world_reflections",
+         {"Water: the reflections hold still as the camera moves",
+          "Вода: відображення не мигають, коли камера рухається",
+          "Вода: отражения не мигают, когда камера движется"},
+         {"On payon by the south bridge (122, 31) look from the water at the bridge and move the camera slowly: under "
+          "the bridge the water no longer turns dark and light from frame to frame, the banks in the river stay "
+          "still.",
+          "На payon біля південного мосту (122, 31) гляньте від води на міст і повільно рухайте камеру: під мостом "
+          "вода більше не стає то темною, то світлою від кадру до кадру, береги у річці стоять спокійно.",
+          "На payon у южного моста (122, 31) посмотрите от воды на мост и медленно двигайте камеру: под мостом вода "
+          "больше не становится то тёмной, то светлой от кадра к кадру, берега в реке стоят спокойно."}},
         // 3.0.24-beta.103 (the owner's frame 30.11: payon's south bridge in two halves at two heights; brown discs in
         // the sky)
         {"bridge_leaves_103", "3.0.24-beta.103", "view3d.near_maps",

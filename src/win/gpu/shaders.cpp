@@ -1412,17 +1412,37 @@ bool viewToPixel(float3 q, out float2 tp) { return viewToPixelIn(q, targetSize, 
 // growing 1.6 times (about a third as far, a third of the reads)
 float3 reflectionMarch(float3 p, float3 r, float2 size, int steps, float grow, out float weight) {
     weight = 0.0;
-    float dist = 2.0;
+    float dist = 2.0, last = 0.0;
     float2 tp;
     [loop] for (int k = 0; k < steps; ++k) {
         float3 q = p + r * dist;
         if (!viewToPixelIn(q, size, tp)) break;
         float behind = q.z - viewDepth(sceneDepth.Load(int3(int2(tp), 0)));
-        if (behind > 0.0 && behind < 3.0 + dist * 0.12) {
-            float2 edge = min(tp, size - tp) / (0.08 * size);
-            weight = saturate(min(edge.x, edge.y)) * saturate(1.5 - dist / 400.0);
-            return sceneColor.Load(int3(int2(tp), 0)).rgb;
+        float thick = 3.0 + dist * 0.12;
+        if (behind > 0.0 && behind < thick) {
+            // 3.0.24-beta.105 (the owner 30.11: «когда двигаешься то трава мигает» - payon's river by its bridge: the
+            // reflection under the bridge and of its banks in and out from frame to frame as the camera moved): where
+            // the way went behind the picture's surface found between the last step and this one (four halvings),
+            // not at the step - its place no longer jumps a step at a time; and the hit fading out by the window's far
+            // end, not gone whole past it
+            float lo = last, hi = dist;
+            [unroll] for (int h2 = 0; h2 < 4; ++h2) {
+                float mid = 0.5 * (lo + hi);
+                float3 mq = p + r * mid;
+                float2 mp;
+                bool inside = viewToPixelIn(mq, size, mp);
+                float mb = inside ? mq.z - viewDepth(sceneDepth.Load(int3(int2(mp), 0))) : 1.0;
+                if (mb > 0.0) hi = mid;
+                else lo = mid;
+            }
+            float2 hp = tp;
+            if (!viewToPixelIn(p + r * hi, size, hp)) hp = tp;
+            float2 edge = min(hp, size - hp) / (0.08 * size);
+            float byEnd = 1.0 - smoothstep(thick * 0.6, thick, behind);
+            weight = saturate(min(edge.x, edge.y)) * saturate(1.5 - hi / 400.0) * byEnd;
+            return sceneColor.Load(int3(int2(hp), 0)).rgb;
         }
+        last = dist;
         dist *= grow;
     }
     return float3(0.0, 0.0, 0.0);
