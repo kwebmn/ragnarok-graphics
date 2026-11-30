@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.109 (the owner 30.11 after .108: «зашел, посмотрел. мигает»): tufts found every other frame no
+        // longer come and go; the blades' edges soft under DLSS's jitter
+        {"grass_steady_109", "3.0.24-beta.109", "view3d.grass",
+         {"3D view: the grass on the bush by the totems holds still",
+          "3D-режим: трава на кущі біля тотемів стоїть спокійно",
+          "3D-режим: трава на кусте у тотемов стоит спокойно"},
+         {"On payon at 96, 66 look at the mossy bush by the totems with DLAA on: standing still the tufts on it no "
+          "longer blink in colour or come and go, their edges do not flicker; walking left and right they grow and "
+          "fade smoothly.",
+          "На payon біля 96, 66 гляньте з DLAA на мохнатий кущ біля тотемів: коли стоїте, пучки на ньому більше не "
+          "мигають кольором і не зникають, їхні краї не мерехтять; коли йдете вліво й вправо, вони плавно "
+          "з'являються й зникають.",
+          "На payon у 96, 66 посмотрите с DLAA на мохнатый куст у тотемов: когда стоите, пучки на нём больше не "
+          "мигают цветом и не пропадают, их края не мерцают; когда идёте влево и вправо, они плавно появляются и "
+          "исчезают."}},
         // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon 96,66: the bush by the totems, under
         // DLAA, even standing still; frames in a row: a tuft's colour pale and olive by turns)
         {"grass_colour_steady_108", "3.0.24-beta.108", "view3d.grass",
