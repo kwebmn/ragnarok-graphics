@@ -63,6 +63,10 @@ struct Merged {
 // (a bridge's next span, a road's); one beside ours (a field's backdrop of the town's wall) a copy as before
 bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float width,
                 const std::vector<std::pair<float, float>>& ours);
+// 3.0.24-beta.103 (the owner's frame, payon's south bridge: its halves overlapping, the neighbour's lower): a seam copy
+// kept (seamGoesOn) at the height of the nearest of our places it goes on from (heights: each place's); none - `own`
+float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>>& places,
+                     const std::vector<float>& heights, float own);
 
 // 3.0.24-beta.62: `oursHealed` (ours' cells, 1 a healed filler's) - those of ours the ring draws (theirs and healed)
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,

@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.103 (the owner's frame 30.11: payon's south bridge in two halves at two heights; brown discs in
+        // the sky)
+        {"bridge_leaves_103", "3.0.24-beta.103", "view3d.near_maps",
+         {"3D view: payon's south bridge one deck end to end; falling leaves look like leaves",
+          "3D-режим: південний міст payon - один настил від краю до краю; листя падає листям",
+          "3D-режим: южный мост payon - один настил от края до края; листья падают листьями"},
+         {"On payon go down to the south bridge (122, 31) and look along it from the water: its two halves meet at "
+          "one height, the railing goes on without a step. In the air the falling leaves are small pointed leaves, "
+          "not brown round spots.",
+          "На payon спустіться до південного мосту (122, 31) і гляньте вздовж нього від води: обидві його половини "
+          "сходяться на одній висоті, поруччя йде без сходинки. У повітрі листя - маленькі загострені листочки, а не "
+          "коричневі круглі плями.",
+          "На payon спуститесь к южному мосту (122, 31) и посмотрите вдоль него от воды: обе его половины сходятся "
+          "на одной высоте, перила идут без ступеньки. В воздухе листья - маленькие заострённые листочки, а не "
+          "коричневые круглые пятна."}},
         // 3.0.24-beta.102 (the desktop check 30.11: magenta squares on a far tower north of geffen)
         {"landmark_key_102", "3.0.24-beta.102", "view3d.far_landmarks",
          {"3D view: no magenta squares on the far landmarks",
