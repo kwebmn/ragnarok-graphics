@@ -606,7 +606,16 @@ void Renderer::Impl::drawGameLeavesCard(const own_ground::Shading& fog) {
         const bool dense = effects.denseCrowns && camera::wideView() && !toView;
         // 3.0.20-beta.73 ([view3d] crown_volume): and each leaf face once more stood up on the trunk's line - a body
         // for the crown seen from the side (core foliage::crownStood, leaf_vs leafStood; beta.79: once, not twice)
-        const bool volume = effects.crownVolume && camera::wideView() && !toView;
+        // 3.0.24-beta.128 (R-SJR7U5 «трава в воздухе»): a crown raised on its trunk only (core foliage::crownRaised) -
+        // a bush's leaves lie on the ground, and stood up they rose over its top, plates of leaves against the sky
+        float leavesBottom = -1e30f, nodeBottom = -1e30f;
+        for (const gamemodels::CardRun& r : *runs) {
+            if (!r.count) continue;
+            nodeBottom = std::max(nodeBottom, r.hi[1]);
+            if (leafyTexture(r.texture)) leavesBottom = std::max(leavesBottom, r.hi[1]);
+        }
+        const bool volume = effects.crownVolume && camera::wideView() && !toView &&
+                            foliage::crownRaised(leavesBottom, nodeBottom);
         for (const gamemodels::CardRun& r : *runs) {
             if (!r.count || !leafyTexture(r.texture)) continue;
             leafCardPacked.clear();

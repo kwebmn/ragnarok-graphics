@@ -3706,7 +3706,10 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float dry = saturate((uiPixels.w - y) / 1.5);  // the water's level (up is -y)
     if (dry <= 0.0) return none;  // under the water
     if (cellKnown && (y < span.x - 0.75 || y > span.y + 0.75)) return none;  // a deck, a bridge over the ground
-    float flatness = cellKnown ? 1.0 - smoothstep(0.8, 1.6, (span.y - span.x) * sourceClamp.z) : 1.0;
+    // 3.0.24-beta.128 (R-YVRSQ5 «висит в воздухе»: a pale veil of tufts over Payon's rock face): whole to some 24
+    // degrees, none past some 40 (core grass3d flatnessOf; .106's 39-58 left a 45-degree face all grown - the upright
+    // cards half in the rock and half hanging over it)
+    float flatness = cellKnown ? 1.0 - smoothstep(0.45, 0.85, (span.y - span.x) * sourceClamp.z) : 1.0;
     if (flatness <= 0.0) return none;  // a cliff's face
     // 3.0.20-beta.26 (R-PKPE9D «впечатление что трава мигает»): its colour between the pixels round it, how green a
     // chance against its own
@@ -3964,8 +3967,12 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     float4 card = tex1.Sample(samp1, i.uv);
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
-    if (sceneZ < i.viewZ - 0.08) discard;  // something nearer in front of it
-    float a = card.a * i.fade;
+    // 3.0.24-beta.128 (the owner: «мигает именно по поверхности»): fading into the surface behind it over 0.8 (core
+    // grass3d surfaceFadeOf), not cut whole 0.08 behind it - a stepped line where the cards go into the ground or a
+    // rock ran over the pixels as the camera moved
+    float soft = saturate((sceneZ - i.viewZ + 0.08) / 0.88);
+    if (soft <= 0.0) discard;  // something nearer in front of it
+    float a = card.a * i.fade * soft;
     if (a < 0.02) discard;
     // 3.0.24-beta.124: only the nearest blade laid where one covers the pixel (meadow_near_ps's, t5; holeZ 1 while it
     // is there) - the cards' overlaps no longer by the order they are drawn in
@@ -3984,8 +3991,8 @@ float meadow_near_ps(BladeOut i) : SV_Target {
     float4 card = tex1.Sample(samp1, i.uv);
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
-    if (sceneZ < i.viewZ - 0.08) discard;
-    if (card.a * i.fade < 0.5) discard;
+    float soft = saturate((sceneZ - i.viewZ + 0.08) / 0.88);  // 3.0.24-beta.128: as meadow_ps's
+    if (card.a * i.fade * soft < 0.5) discard;
     return float4(i.viewZ, 0.0, 0.0, 0.0);
 }
 

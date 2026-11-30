@@ -63,6 +63,10 @@ void turnedAbout(const float middle[3], const float turn[3], float p[3]) {
     p[2] = middle[2] + d[0] * turn[1] + d[2] * turn[0];
 }
 
+bool crownRaised(float leavesBottomY, float nodeBottomY) {
+    return nodeBottomY - leavesBottomY >= kStoodLeastLift;
+}
+
 void crownStood(int, float out[3]) {
     out[0] = 0.0f;  // the way by the face's own number (stoodWay)
     out[1] = 0.0f;

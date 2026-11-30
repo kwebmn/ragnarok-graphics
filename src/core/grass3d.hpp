@@ -208,6 +208,25 @@ inline float closeFadeOf(float z, float nearZ) {
     const float a = (z - nearZ - 1.0f) / kCloseFade;
     return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
 }
+// 3.0.24-beta.128 (R-YVRSQ5 «висит в воздухе»: a pale veil of tufts over Payon's rock face): a root's share by its
+// cell's slope (its heights' range across its side): whole to some 24 degrees, none past some 40 - a tuft's cards
+// stand upright, and on a steep face one half went into the rock and the other hung over it (.106's band, 39-58
+// degrees, left a 45-degree face all grown; meadow_roots_ps flatness)
+constexpr float kSlopeFrom = 0.45f, kSlopeTo = 0.85f;
+inline float flatnessOf(float slope) {
+    const float a = (slope - kSlopeFrom) / (kSlopeTo - kSlopeFrom);
+    const float t = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+// 3.0.24-beta.128 (the owner: «такое впечатление что мигает именно по поверхности»): a blade's part `inFront` before
+// the surface behind it (the scene's depth there, along the look) - none kSurfaceSlack behind it, whole kSurfaceSoft
+// before it, eased between: it was cut whole kSurfaceSlack behind, a stepped line where the cards go into the ground or
+// a rock that ran over the pixels as the camera moved (meadow_ps, meadow_near_ps)
+constexpr float kSurfaceSlack = 0.08f, kSurfaceSoft = 0.8f;
+inline float surfaceFadeOf(float inFront) {
+    const float a = (inFront + kSurfaceSlack) / (kSurfaceSoft + kSurfaceSlack);
+    return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+}
 // 3.0.24-beta.126: a root on its ground whose colour is not green this frame keeps a tuft of no height (kAlive), eased
 // to as any other height - a pale rock's pixel green one frame and not the next as the camera moved: the tuft whole
 // and none (meadow_roots_ps; `base` its height but for its green share `green`)
