@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.125 — what's new · 2026-11-30
+
+- 3D view, grass: it no longer «grows» ahead of you as you walk. Far off the grass is thinner, and the tufts added as you came closer, the edge the grass reaches and the near tufts' third card came in growing out of the ground — on the move this showed as grass growing ahead. Now a tuft is its whole height at once and comes in by fading in (its coverage).
+
 # uaRO Graphics 3.0.24-beta.124 — what's new · 2026-11-30
 
 - 3D view, grass: it no longer «flips» when you turn the camera sharply with the mouse. The tufts are semi-transparent and were laid over each other in the order of their rows, and the rows' direction depended on where the camera looks: as soon as the view crossed a diagonal, every overlapping pair of tufts swapped places at once — the meadow «flipped» for a moment, most visibly far off where the tufts lie thick. Now the nearest blade at each point of the screen is found first and only it is drawn — the picture no longer depends on the order or the camera's turn. The grass takes one more pass to draw.
