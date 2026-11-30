@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.107 — what's new · 2026-11-30
+
+- Water, «Відображення світу у воді»: the world's reflection in the water no longer jumps as the camera moves. Under the arches of payon's south bridge the dark reflection of the bridge's underside dropped down for single frames, and the water flashed lighter for a moment. The driver took the plane the world is turned over about from the corner of the first water cell the game drew in the frame. As the camera moves, the game draws the cells in another order and the waves lift each its own way, so the plane jumped by the waves' height. Now the plane stands at the still water level from the map's file. The dragonflies over the water keep to it as well. Found with frames in a row: in the flashing frame the bridge's reflection had moved down.
+
 # uaRO Graphics 3.0.24-beta.106 — what's new · 2026-11-30
 
 - 3D view, «Трава у 3D-режимі»: the grass no longer blinks on steep banks and by the water as you move. Each tuft's root finds its height on the picture every frame; on payon river's steep mossy bank and right by the water that decision (on the ground or not, over the water or under it) flipped from frame to frame as the camera moved, and blades came and went. Now by the water a tuft goes down to nothing smoothly, and on slopes steeper than some 30° the grass thins and lowers; on a face steeper than some 50° there is none - it does not grow there. Found with frames in a row: with the grass off the blinking there is gone.
