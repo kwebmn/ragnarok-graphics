@@ -338,6 +338,25 @@ TEST(near_ring_nothing_at_the_outskirts_height) {
     CHECK(std::fabs(ring.cells[size_t(1 * 4 + 1)].h[0] + 92.0f) < 1e-4f);  // a cell with ground as it is
 }
 
+// 3.0.24-beta.97 (the desktop check 30.11 on .97: a dark fence along alberta's east edge over the sea - the walls
+// closeSteps made from alb2trea's border up to alberta's open cells at the editor's 0, 43 over the water): our cells
+// with no top (the land past the ring takes them) at the outskirts' heights too; ours with ground as they are
+TEST(near_ring_our_open_cells_at_the_outskirts_height) {
+    nearring::Merged m;
+    m.g = flat(3, 1, 50.0f, "sea.bmp", 200);  // ours: (0, 0) ground at 50, (1, 0) open at the editor's 0
+    gnd::Cell& open = m.g.cells[1];
+    open.top = -1;
+    for (float& v : open.h) v = 0.0f;
+    m.ox = 0, m.oy = 0, m.ourWidth = 2, m.ourHeight = 1;
+    m.theirs.assign(3, 0);
+    m.theirs[2] = 1;  // (2, 0): a neighbour's
+    std::vector<float> corners(size_t(4 * 2), 49.0f);
+    gnd::Ground ring = nearring::ringOnly(m);
+    nearring::nothingAtLand(ring, m, corners);
+    for (const float v : ring.cells[1].h) CHECK(std::fabs(v - 49.0f) < 1e-4f);  // the land's
+    CHECK(std::fabs(ring.cells[0].h[0] - 50.0f) < 1e-4f);  // ours with ground: the game draws it there
+}
+
 // 3.0.24-beta.91 (the desktop check 29.11, alberta: alb2trea's sea a light cyan field with a straight seam to alberta's
 // dark one - its bed 65 under its water, its own light lightmaps): a sea's map's bed in the ring darker the deeper it
 // lies under its water, as the outskirts' bed (outskirts::bedShade); a land's map's (a river) as it is

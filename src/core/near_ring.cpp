@@ -477,7 +477,12 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
         for (int x = 0; x < w; ++x) {
             gnd::Cell& c = ring.cells[size_t(y) * size_t(w) + size_t(x)];
             if (c.top >= 0) continue;
-            if (x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight) continue;  // ours
+            // ours with ground: the game draws it there (3.0.24-beta.97: ours with none - the land past the ring takes
+            // it, at its height: no wall up to the editor's 0 over the sea)
+            const size_t at = size_t(y) * size_t(w) + size_t(x);
+            if (x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight && at < m.g.cells.size() &&
+                m.g.cells[at].top >= 0)
+                continue;
             for (int k = 0; k < 4; ++k) {
                 const float v = corners[size_t(y + (k >> 1)) * size_t(w + 1) + size_t(x + (k & 1))];
                 if (std::isfinite(v)) c.h[k] = v;
