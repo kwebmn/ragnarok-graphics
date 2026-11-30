@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.115 (the 3D combat concept https://uaro.kiev.ua/docs/combat-3d/, stage 1; the owner: «ближайший
+        // моб выбирается совсем не тот ... когда бьешь он бежит к дальнему мобу»)
+        {"combat_targets_115", "3.0.24-beta.115", "",
+         {"3D view: the keys hit the one hitting you or the nearest, never a far monster",
+          "3D-режим: клавіші б'ють того, хто б'є вас, або найближчого, а не далекого монстра",
+          "3D-режим: клавиши бьют того, кто бьёт вас, или ближайшего, а не дальнего монстра"},
+         {"Among monsters in the 3D view press Space or 1-9 with nothing locked: the character attacks the one hitting "
+          "it, else the nearest. Tab locks those hitting you first; a left click on a monster near the crosshair "
+          "locks it, a click past the monsters hits the locked one.",
+          "Серед монстрів у 3D-режимі натисніть Пробіл або 1-9, нічого не закріпивши: персонаж атакує того, хто б'є "
+          "його, інакше найближчого. Tab спершу закріплює тих, хто б'є вас; ЛКМ по монстру біля прицілу закріплює "
+          "його, клік повз монстрів б'є закріпленого.",
+          "Среди монстров в 3D-режиме нажмите Пробел или 1-9, ничего не закрепив: персонаж атакует того, кто бьёт "
+          "его, иначе ближайшего. Tab сначала закрепляет тех, кто бьёт вас; ЛКМ по монстру у прицела закрепляет "
+          "его, клик мимо монстров бьёт закреплённого."}},
         // 3.0.24-beta.114 (the owner on .113: «когда хожу мигает там где трава»; .112's ring order swapped
         // overlapping clumps each 0.8 units of a walk)
         {"grass_walk_114", "3.0.24-beta.114", "view3d.grass",
