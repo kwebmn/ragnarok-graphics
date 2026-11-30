@@ -9325,6 +9325,19 @@ constexpr Entry kTexts[] = {
      "світу, - вигадана земля там іде під воду (Direct3D 12; з наступної карти). Вимкнено - земля.",
      "В 3D-режиме с «Соседние карты рядом» на карте с водой за побережьем открытое море там, где его показывает карта "
      "мира, - выдуманная земля там уходит под воду (Direct3D 12; со следующей карты). Выключено - земля."},
+    // 3.0.24-beta.96
+    {Text::View3dHidePart, "3D view: a part left out", "3D-режим: прибрати частину", "3D-режим: убрать часть"},
+    {Text::View3dHidePartHint,
+     "To find which part of the 3D world draws a fault: that part alone is left out at once. Off: the whole world.",
+     "Щоб знайти, яка частина 3D-світу дає ваду: прибирається лише вона, одразу. Вимкнено — увесь світ.",
+     "Чтобы найти, какая часть 3D-мира даёт изъян: убирается только она, сразу. Выключено — весь мир."},
+    {Text::HidePartNone, "Off", "Вимк", "Выкл"},
+    {Text::HidePartRing, "The neighbouring maps' ground", "Земля сусідніх карт", "Земля соседних карт"},
+    {Text::HidePartOutskirts, "The land past them", "Земля за ними", "Земля за ними"},
+    {Text::HidePartTheirWater, "The neighbours' water", "Вода сусідів", "Вода соседей"},
+    {Text::HidePartOurWater, "This map's water", "Вода цієї карти", "Вода этой карты"},
+    {Text::HidePartFrame, "The sea past the edge", "Море за краєм", "Море за краем"},
+    {Text::HidePartFarModels, "Houses and trees far off", "Будинки й дерева вдалині", "Дома и деревья вдали"},
     {Text::View3dGrass, "Grass in the 3D view", "Трава у 3D-режимі", "Трава в 3D-режиме"},  // 3.0.19-beta.33
     {Text::View3dGrassHint,
      "In the 3D view the grass grows as blades on the green ground round you, swaying in the wind and trodden by "

@@ -271,6 +271,11 @@ struct EffectSettings {
     // painting (worldmap::ocean); both from the next map read
     bool farMaps = true;
     bool worldSea = true;
+    // 3.0.24-beta.96 (the desktop check 30.11: light strips by alb2trea's island - which of the 3D world's parts is
+    // missing there): [view3d] hide_part, a check on the debug page - one part left out of the 3D view at once: 0 none,
+    // 1 the near ring's ground, 2 the land past it (the outskirts), 3 the neighbours' water, 4 our water, 5 the sea's
+    // frame, 6 the far models
+    int hidePart = 0;
     // 3.0.16-beta.25 (the owner: «давай» - the body's stamp, from nostalRE): body_stamp - after the game's characters'
     // sprites (drawn writing no depth) each one's shape put into the depth a little behind its feet: an effect drawn
     // after them falls behind the body where it lies behind it (a ring's far half), in front where it lies in front
