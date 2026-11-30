@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.119 — what's new · 2026-11-30
+
+- 3D view, the crosshair: it is now as small as the usual cursor (it was three times bigger) and drawn smooth like the interface's cursors: four thin corners or a thin ring about a small dot, with a dark edge and a light shadow. The colours stay: pale — nobody, warm — a monster near the crosshair, red — the locked one (the ring also gets four small arrowheads pointing in). The look is chosen in Alt+O → «3D-режим» → «Камера й приціл» → «Приціл».
+
 # uaRO Graphics 3.0.24-beta.118 — what's new · 2026-11-30
 
 - 3D view, combat (stage 4, piles): monsters standing in one cell are drawn as a fan — a little apart, a third of a cell from the middle, each in its own place in turn. Each one is seen and can be aimed at on its own; where the monster really stands does not change, the game and the server see it at the same place. When a monster leaves the pile it eases back to its own place. In a pile Tab and the attack keys take first the one hitting you, then the most hurt (by its HP bar). Switch: Alt+O → «3D-режим» → «Камера й приціл» → «Монстри в одній клітинці - віялом» (in the detailed settings), on. Two more 3D view fixes: a skill's wait is now followed every frame (Alt held too), and an F-key goes to the pad only when it knows what that hotbar cell holds — otherwise the skill works as in the game itself.
