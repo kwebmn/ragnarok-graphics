@@ -66,6 +66,13 @@ bool ownHidden();                        // 3.0.19-beta.15: the character's own 
 // on the crosshair's target or the character itself (core view3d::skillTargetOf), the wait ended; true: the press
 // is not the game's any more
 bool castWaiting(bool shift);
+// 3.0.24-beta.115 (the 3D combat concept): where the crosshair is drawn while the mouse turns the view - the middle of
+// the game's screen (the game's cursor point goes onto the aimed monster); false: not looking
+bool crosshairPoint(int& x, int& y);
+// A left press on the world while looking, no skill waiting (core view3d::leftPressOf): a monster in the catch zone
+// locked (the game's click attacks it: false), none and the lock kept - the locked attacked, true: the press is not
+// the game's (no walk); Shift held: the game's (its follow); else false (the game's walk)
+bool pressLeft(bool shift);
 // 3.0.19-beta.36: the 3D view's right and forward laid flat along the ground (the world's x, z), from the view it
 // wrote last; false off the 3D view
 bool viewAxes(float right[2], float forward[2]);

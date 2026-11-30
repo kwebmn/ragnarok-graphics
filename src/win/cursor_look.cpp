@@ -117,6 +117,9 @@ void frame(CursorLook look, double k) {
         s.doc.show(false);
         return;
     }
+    // 3.0.24-beta.115 (the 3D combat concept): the crosshair stays in the middle while the game's cursor point goes
+    // onto the aimed monster (win/view3d's catch zone) - drawn there, the game's own cursor's faces still dropped
+    view3dwin::crosshairPoint(cx, cy);
     const uint32_t mode = read32(kModeNow);
     const ca::Shape shape = shapeNow(mode ? int(read32(mode + kCursorAction)) : 0);
     Slot& slot = s.slots[int(shape)];

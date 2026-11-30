@@ -97,6 +97,7 @@ struct State {
     bool walkBefore = false;  // the walk mode as it was before the 3D view
     int castsTold = 0;        // 3.0.19-beta.31: castWaiting's lines
     int wheelsTold = 0;       // 3.0.19-beta.34: the wheel's locks told
+    int pressesTold = 0;      // 3.0.24-beta.115: pressLeft's lines
     float viewNow[12] = {};   // 3.0.19-beta.36: the view matrix written last (viewAxes)
     bool aimPull = false;     // 3.0.19-beta.36: [view3d] aim_pull
     bool cameraWalls = true;  // 3.0.20-beta.70: [view3d] camera_walls - by the models' own triangles
@@ -457,8 +458,12 @@ void mouse(State& s) {
         }
     }
     // 3.0.19-beta.36 (the owner: «автонаводка на мобов раздражает»): pulled only with [view3d] aim_pull
-    const view3d::Aim a = view3d::aimAt(s.aims, float(cx), float(cy), s.aimPull ? kPullReach * float(h) : 0.0f,
-                                        s.locked, s.aimPull ? kLockReach * float(h) : 0.0f);
+    // 3.0.24-beta.115 (the 3D combat concept: the catch zone «в кадре»): the monster nearest the crosshair within
+    // kCatch of the height is aimed always - the game's cursor point on it (its hover, its click), the drawn crosshair
+    // staying in the middle (crosshairPoint); aim_pull reaches the locked one farther as before
+    const float zone = view3d::kCatch * float(h);
+    const view3d::Aim a = view3d::aimAt(s.aims, float(cx), float(cy), s.aimPull ? std::max(zone, kPullReach * float(h))
+                                        : zone, s.locked, s.aimPull ? kLockReach * float(h) : zone);
     const int ax = int(std::lround(a.x)), ay = int(std::lround(a.y));
     if (a.id != s.aimed && a.id && (ax != cx || ay != cy) && s.pullsTold < 10) {
         ++s.pullsTold;
@@ -1388,6 +1393,46 @@ bool viewAxes(float right[2], float forward[2]) {
 // world +0xC4, its player +0x3C, whose SendMsg (vtable + 8) takes 0x29 (the target, the skill, the range) then 0x5A
 // (the level); the mode's SendMsg (vtable + 0x14) 0x4E ends the wait (FUN_00566c80 after every left press). The weight
 // past 89 % of the most: no skill (the game says it, message 0x133), 10000 aside
+bool crosshairPoint(int& x, int& y) {
+    const State& s = g_state;
+    int w = 0, h = 0;
+    if (s.mode == view3d::Mode::Off || !s.looking || !readGame(kGameW, &w, 4) || !readGame(kGameH, &h, 4) || w <= 0 ||
+        h <= 0)
+        return false;
+    x = w / 2;
+    y = h / 2;
+    return true;
+}
+
+bool pressLeft(bool shift) {
+    State& s = g_state;
+    if (s.mode == view3d::Mode::Off || !s.looking || shift || !cursorOverWorld() || skillWaits()) return false;
+    const bool kept = s.locked && uapad::runtime::keepsLock(s.locked);
+    switch (view3d::leftPressOf(s.aimed, s.locked, kept)) {
+        case view3d::Press::LockAndGame:
+            if (s.locked != s.aimed) {
+                s.locked = s.aimed;
+                s.lockSeen = GetTickCount();
+                if (s.pressesTold < 10) {
+                    ++s.pressesTold;
+                    LOG_INFO("3D view: a left press on %u - locked, the game's click attacks it", s.locked);
+                }
+            }
+            uapad::runtime::preferTarget(s.locked);
+            return false;
+        case view3d::Press::AttackLocked:
+            uapad::runtime::keyAction(uapad::Action{uapad::Action::Kind::Attack, 0});
+            if (s.pressesTold < 10) {
+                ++s.pressesTold;
+                LOG_INFO("3D view: a left press off the monsters - the locked %u attacked (no walk)", s.locked);
+            }
+            return true;
+        case view3d::Press::Game:
+            return false;
+    }
+    return false;
+}
+
 bool castWaiting(bool shift) {
     State& s = g_state;
     if (s.mode == view3d::Mode::Off || !s.looking || !cursorOverWorld()) return false;  // a game's window: its press
