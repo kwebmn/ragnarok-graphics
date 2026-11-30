@@ -19,6 +19,18 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.113 (the owner on .112: «когда двигаю камеру то мигает», «и когда идешь»; turning in place it
+        // held still - DLSS took the cards' history by the ground's motion)
+        {"grass_dlss_113", "3.0.24-beta.113", "quality.dlss",
+         {"DLSS/DLAA: the 3D grass holds still while walking and moving the camera",
+          "DLSS/DLAA: трава в 3D-режимі не мигає, коли йдете й рухаєте камеру",
+          "DLSS/DLAA: трава в 3D-режиме не мигает, когда идёте и двигаете камеру"},
+         {"With DLAA or DLSS on, walk over a meadow in the 3D view and move the camera round the character: the "
+          "grass no longer smears or blinks. Also look at the characters' edges as they run: no trail behind them.",
+          "З увімкненим DLAA чи DLSS пройдіться лугом у 3D-режимі й порухайте камеру навколо персонажа: трава "
+          "більше не розмазується й не мигає. Гляньте й на краї персонажів, коли вони біжать: за ними немає сліду.",
+          "С включённым DLAA или DLSS пройдитесь по лугу в 3D-режиме и подвигайте камеру вокруг персонажа: трава "
+          "больше не размазывается и не мигает. Посмотрите и на края персонажей, когда они бегут: за ними нет следа."}},
         // 3.0.24-beta.112 (the owner 30.11 on .111: «похоже», «оставляй такую, можно гуще», «мигает когда иду»,
         // «когда камеру двигаю тоже мигает»)
         {"grass_steady_112", "3.0.24-beta.112", "view3d.grass",

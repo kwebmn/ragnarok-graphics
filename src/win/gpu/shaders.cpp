@@ -2184,7 +2184,12 @@ float4 taa_ps(PresentOut i) : SV_Target {
 }
 
 // 0.22.3: the world's alpha - the coverage of its characters and effects - as DLSS's mask.
-float mask_ps(PresentOut i) : SV_Target { return tex0.Load(int3(int2(i.pos.xy), 0)).a; }
+// 3.0.24-beta.113 (the owner on the 3D grass's cards: «мигает когда иду», «когда камеру двигаю тоже мигает»; turning
+// in place it held still): three times the coverage - a pixel a third covered or more takes no history. The cards'
+// thin blades cover a pixel in part (their edges, their mips far off), so DLSS took part of its history there by the
+// ground's motion under them, and the clumps standing over it move otherwise as the eye goes: smeared and blinking.
+// Where the ground shows between the blades its history stays (rightly); the characters' soft edges take none either
+float mask_ps(PresentOut i) : SV_Target { return saturate(tex0.Load(int3(int2(i.pos.xy), 0)).a * 3.0); }
 
 float4 water_ps(WaterIn i) : SV_Target { return water(i); }
 
