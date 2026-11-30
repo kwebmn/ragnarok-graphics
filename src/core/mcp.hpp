@@ -42,6 +42,9 @@ struct Tool {
 const std::vector<Tool>& tools();
 // The arguments' check before the game is asked: "" right, else what is wrong
 std::string checkArgs(const std::string& tool, const json::Value& args);
+// 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»): the `frames` tool's n-th frame (1 first), the
+// game folder's uaro-graphics\ inside - logs\frames-NN.png
+std::string framesFile(int n);
 
 // 3.0.22-beta.35: a key with its modifiers as `key` takes it - "alt+e", "ctrl+shift+v", "enter", "f12", "up"
 struct KeyCombo {
