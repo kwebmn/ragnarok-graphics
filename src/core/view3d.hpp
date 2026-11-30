@@ -3,6 +3,7 @@
 #include <functional>
 #include <string>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace uagfx::view3d {
@@ -158,6 +159,20 @@ struct Edge {
     float x = 0, y = 0, angle = 0;
 };
 std::optional<Edge> edgeOf(float side, float ahead, float halfFovDeg, int w, int h);
+// 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): monsters standing in one cell (the server's cells)
+// drawn apart in the 3D view - evenly round the cell `radius` world units out (a third of a cell: 5 / 3), in their
+// ids' order from 45 degrees (so a monster keeps its turn while the pile changes); one alone not in the map. Each
+// eased toward its place at kFanSpeed world units a second (a third of a cell in 0.25 s), never past it.
+struct Piled {
+    uint32_t id = 0;
+    int cellX = 0, cellY = 0;
+};
+struct Offset {
+    float dx = 0, dz = 0;
+};
+constexpr float kFanRadius = 5.0f / 3.0f, kFanSpeed = kFanRadius / 0.25f;
+std::unordered_map<uint32_t, Offset> fanOf(const std::vector<Piled>& monsters, float radius);
+Offset easeTo(Offset now, Offset want, float seconds);
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
 // моба скіл який вимагає кліка по мобу» - the own picture is left out, and the crosshair pulled onto a monster moves
 // the game's cursor each frame, which forgets the monster it hovered, uaRO.exe FUN_00562580): whom a skill the game

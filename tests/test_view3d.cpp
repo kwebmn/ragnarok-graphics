@@ -1174,3 +1174,48 @@ TEST(edge_left_behind) {
         CHECK(e->angle < -135.0f && e->angle >= -180.0f);  // pointing left and down
     }
 }
+
+// 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): monsters in one cell drawn apart - evenly round the
+// cell a third of a cell out (5/3 world units), by their ids' order from 45 degrees; one alone stays; eased
+namespace {
+float angleOf(const view3d::Offset& o) {
+    float a = std::atan2(o.dz, o.dx) * 180.0f / 3.14159265f;
+    return a < 0 ? a + 360.0f : a;
+}
+}  // namespace
+
+TEST(fan_two_opposite) {
+    const auto f = view3d::fanOf({{5, 10, 10}, {9, 10, 10}}, 5.0f / 3.0f);
+    CHECK(f.size() == 2);
+    const view3d::Offset a = f.at(5), b = f.at(9);
+    CHECK(std::fabs(a.dx + b.dx) < 1e-4f && std::fabs(a.dz + b.dz) < 1e-4f);
+    CHECK(std::fabs(std::hypot(a.dx, a.dz) - 5.0f / 3.0f) < 1e-4f);
+    CHECK(std::fabs(angleOf(a) - 45.0f) < 0.01f);
+}
+
+TEST(fan_alone_no_offset) {
+    const auto f = view3d::fanOf({{5, 10, 10}, {9, 11, 10}}, 5.0f / 3.0f);  // neighbours, not one cell
+    CHECK(f.empty());
+}
+
+TEST(fan_three_120_apart) {
+    const auto f = view3d::fanOf({{9, 3, 4}, {5, 3, 4}, {7, 3, 4}}, 1.0f);
+    CHECK(f.size() == 3);
+    CHECK(std::fabs(angleOf(f.at(5)) - 45.0f) < 0.01f);
+    CHECK(std::fabs(angleOf(f.at(7)) - 165.0f) < 0.01f);
+    CHECK(std::fabs(angleOf(f.at(9)) - 285.0f) < 0.01f);
+}
+
+TEST(fan_places_kept_by_id_order) {
+    const auto two = view3d::fanOf({{9, 3, 4}, {5, 3, 4}}, 1.0f);
+    const auto three = view3d::fanOf({{7, 3, 4}, {9, 3, 4}, {5, 3, 4}}, 1.0f);  // another comes, in any order
+    CHECK(std::fabs(angleOf(two.at(5)) - angleOf(three.at(5))) < 0.01f);  // the first keeps its place
+    CHECK(angleOf(three.at(5)) < angleOf(three.at(7)) && angleOf(three.at(7)) < angleOf(three.at(9)));  // no swaps
+}
+
+TEST(fan_ease_halfway) {
+    const view3d::Offset half = view3d::easeTo({0, 0}, {1, 0}, 0.5f / view3d::kFanSpeed);
+    CHECK(std::fabs(half.dx - 0.5f) < 1e-4f && std::fabs(half.dz) < 1e-4f);
+    const view3d::Offset there = view3d::easeTo({0, 0}, {1, 0}, 1.0f);
+    CHECK(there.dx == 1.0f && there.dz == 0.0f);  // no overshoot
+}

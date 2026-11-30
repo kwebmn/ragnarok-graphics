@@ -1,6 +1,7 @@
 #include "core/view3d.hpp"
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstring>
 
@@ -181,6 +182,29 @@ std::optional<Edge> edgeOf(float side, float ahead, float halfFovDeg, int w, int
     e.y = float(h) / 2.0f + behind * (float(h) / 2.0f - kEdgeMargin) * 0.9f;
     e.angle = (right ? 1.0f : -1.0f) * (90.0f + 90.0f * behind);
     return e;
+}
+
+std::unordered_map<uint32_t, Offset> fanOf(const std::vector<Piled>& monsters, float radius) {
+    std::map<std::pair<int, int>, std::vector<uint32_t>> cells;
+    for (const Piled& m : monsters) cells[{m.cellX, m.cellY}].push_back(m.id);
+    std::unordered_map<uint32_t, Offset> out;
+    for (auto& [cell, ids] : cells) {
+        if (ids.size() < 2) continue;
+        std::sort(ids.begin(), ids.end());
+        const float n = float(ids.size());
+        for (size_t k = 0; k < ids.size(); ++k) {
+            const float a = (45.0f + 360.0f * float(k) / n) * 3.14159265f / 180.0f;
+            out[ids[k]] = Offset{radius * std::cos(a), radius * std::sin(a)};
+        }
+    }
+    return out;
+}
+
+Offset easeTo(Offset now, Offset want, float seconds) {
+    const float dx = want.dx - now.dx, dz = want.dz - now.dz, d = std::hypot(dx, dz);
+    const float step = kFanSpeed * std::max(0.0f, seconds);
+    if (d <= step || d <= 1e-6f) return want;
+    return Offset{now.dx + dx * step / d, now.dz + dz * step / d};
 }
 
 bool monsterClass(int cls) { return cls >= 1001 && cls <= 3999; }
