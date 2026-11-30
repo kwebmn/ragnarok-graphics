@@ -32,6 +32,8 @@ enum class MapStyle : uint8_t { Picture, Scheme };
 enum class TargetRing : uint8_t { Off, Pad, Always };
 // 3.0.11-beta.95: [interface] mob_hp - the monsters' HP bars: none, the target's, the target's and the wounded's, all
 enum class MobHp : uint8_t { Off, Target, Wounded, All };
+// 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): [view3d] crosshair
+enum class CrosshairStyle : uint8_t { Corners, Ring };
 // 3.0.11-beta.88 (stage 4): how the controller's left stick walks - holding the game's cursor out (as before), or the
 // pad asking for the cell itself with an arrow on the ground
 enum class PadWalk : uint8_t { Mouse, Arrow };
@@ -1190,6 +1192,9 @@ struct Config {
     // 3.0.19-beta.36 (the owner: «автонаводка на мобов раздражает, можно без нее?»): [view3d] aim_pull - the
     // crosshair pulled onto a monster near it and the one Tab locked; off: the monster right under it alone
     bool view3dAimPull = false;
+    // 3.0.24-beta.116 (the 3D combat concept: «уголки или кольцо… выбор в настройках»): [view3d] crosshair - the 3D
+    // view's crosshair in the game's cursors' style, four corners or a round ring about the game's dot
+    CrosshairStyle view3dCrosshair = CrosshairStyle::Corners;
     // 3.0.19-beta.39: [view3d] face - standing, the character turned where the camera looks (core view3d::faceToward)
     bool view3dFace = true;
     // 3.0.19-beta.54 (the owner: «может персонажа по центру поставить в 3д?»): [view3d] shoulder - behind, the camera
@@ -1369,6 +1374,7 @@ const char* wayOnGroundToken(WayOnGround w);  // 3.0.11-beta.33
 const char* mapStyleToken(MapStyle m);         // 3.0.11-beta.120
 const char* targetRingToken(TargetRing r);    // 3.0.11-beta.87
 const char* mobHpToken(MobHp m);              // 3.0.11-beta.95
+const char* crosshairToken(CrosshairStyle s);  // 3.0.24-beta.116
 const char* padWalkToken(PadWalk w);          // 3.0.11-beta.88
 const char* walkLookToken(WalkLook w);        // 3.0.11-beta.103
 const char* cursorLookToken(CursorLook l);    // 3.0.11-beta.198

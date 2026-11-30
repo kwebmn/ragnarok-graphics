@@ -903,6 +903,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("3D view threat's arc", flag(running.view3dThreat), flag(file.view3dThreat)));
         n.view3dThreat = file.view3dThreat;
     }
+    if (file.view3dCrosshair != running.view3dCrosshair) {  // 3.0.24-beta.116
+        u.applied.push_back(change("3D view crosshair", crosshairToken(running.view3dCrosshair),
+                                   crosshairToken(file.view3dCrosshair)));
+        n.view3dCrosshair = file.view3dCrosshair;
+    }
     if (file.view3dAimPull != running.view3dAimPull) {  // 3.0.19-beta.36
         u.applied.push_back(change("3D view crosshair pull", flag(running.view3dAimPull), flag(file.view3dAimPull)));
         n.view3dAimPull = file.view3dAimPull;

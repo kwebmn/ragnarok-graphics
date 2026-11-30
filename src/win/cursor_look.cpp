@@ -14,6 +14,7 @@
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
+#include "win/game_cursors.hpp"
 #include "win/view3d.hpp"
 
 namespace uagfx::win::cursorlook {
@@ -36,7 +37,14 @@ struct Slot {
     bool made = false;
 };
 
+// 3.0.24-beta.116 (the 3D combat concept): the 3D view's crosshair of a style and a state, made at a size
+struct Cross {
+    ca::Art art;
+    int px = 0;
+};
+
 struct State {
+    Cross cross[2][3];  // 3.0.24-beta.116: [style][state]
     CursorLook look = CursorLook::Game;
     float k = 0, size = 0;
     // 3.0.18-beta.69 (the big six, B): drawn by uaUI (its cursor layer, the last of all)
@@ -122,12 +130,34 @@ void frame(CursorLook look, double k) {
     view3dwin::crosshairPoint(cx, cy);
     const uint32_t mode = read32(kModeNow);
     const ca::Shape shape = shapeNow(mode ? int(read32(mode + kCursorAction)) : 0);
-    Slot& slot = s.slots[int(shape)];
-    if (!slot.made) {
-        slot.art = ca::make(shape, s.look, s.size);
-        slot.made = slot.upload = true;
+    // 3.0.24-beta.116 (the 3D combat concept, the owner: «прицел ... стилизовать под игру», «уголки или кольцо»):
+    // while the mouse turns the 3D view, the crosshair in the game's cursors' style from its own cursors.spr; without
+    // that file the shapes as before
+    const ca::Art* art = nullptr;
+    int key = 0;
+    const std::vector<spr::Image>* frames = view3dwin::looking() ? gamecursors::frames() : nullptr;
+    if (frames && frames->size() > 18) {
+        const CrosshairStyle style = view3dwin::crosshairStyle();
+        const int hold = std::clamp(view3dwin::crosshairHold(), 0, 2);
+        const int px = std::max(1, int(std::lround(2.0 * uistyle::partScale(k))));
+        Cross& c = s.cross[style == CrosshairStyle::Ring ? 1 : 0][hold];
+        if (c.px != px) {
+            c.art.picture = ca::crosshair(style, ca::Hold(hold), (*frames)[18], (*frames)[6], px);
+            c.art.hotX = c.art.hotY = float(c.art.picture.width / 2);
+            c.px = px;
+        }
+        art = &c.art;
+        key = 700000 + (style == CrosshairStyle::Ring ? 100000 : 0) + hold * 10000 + px;
+    } else {
+        Slot& slot = s.slots[int(shape)];
+        if (!slot.made) {
+            slot.art = ca::make(shape, s.look, s.size);
+            slot.made = slot.upload = true;
+        }
+        art = &slot.art;
+        key = int(shape) * 1000 + int(s.size);
     }
-    if (slot.art.picture.width <= 0) return;
+    if (art->picture.width <= 0) return;
     if (!s.doc.made()) {
         s.doc.passive = true;
         s.doc.cursor = true;
@@ -143,10 +173,10 @@ void frame(CursorLook look, double k) {
                    });
     }
     if (!s.doc.made()) return;
-    const Rml::String src = uaui::picture(&slot.art.picture, int(shape) * 1000 + int(s.size), s.srcPrev);
-    const float w = float(slot.art.picture.width), h = float(slot.art.picture.height);
+    const Rml::String src = uaui::picture(&art->picture, key, s.srcPrev);
+    const float w = float(art->picture.width), h = float(art->picture.height);
     if (src != s.src || w != s.w || h != s.h) s.src = src, s.w = w, s.h = h, s.doc.dirtyAll();
-    s.doc.place(int(std::lround(float(cx) * s.k - slot.art.hotX)), int(std::lround(float(cy) * s.k - slot.art.hotY)));
+    s.doc.place(int(std::lround(float(cx) * s.k - art->hotX)), int(std::lround(float(cy) * s.k - art->hotY)));
     s.doc.show(true);
     s.docShown = true;
 }

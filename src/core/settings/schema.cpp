@@ -670,6 +670,10 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.19-beta.36 (the concept's threat's arc): a red arc on the side one out of sight hits from
         {"view3d", "threat", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dThreat,
          Text::View3dThreatHint, ""},
+        // 3.0.24-beta.116 (the 3D combat concept: «уголки или кольцо… выбор в настройках»): the crosshair's look
+        {"view3d", "crosshair", Page::Game, Control::Choice, 0, 0, 0, {"corners", "ring"},
+         {Text::View3dCrosshairCorners, Text::View3dCrosshairRing}, Text::View3dCrosshair, Text::View3dCrosshairHint,
+         ""},
         // 3.0.19-beta.36 (the owner: «автонаводка на мобов раздражает»): the crosshair's pull, off
         {"view3d", "aim_pull", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAimPull,
          Text::View3dAimPullHint, ""},
@@ -1734,6 +1738,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "view3d.distance") return std::to_string(c.view3dDistance);
     if (k == "view3d.threat") return c.view3dThreat ? "1" : "0";  // 3.0.19-beta.36
     if (k == "view3d.aim_pull") return c.view3dAimPull ? "1" : "0";
+    if (k == "view3d.crosshair") return crosshairToken(c.view3dCrosshair);  // 3.0.24-beta.116
     if (k == "view3d.face") return c.view3dFace ? "1" : "0";  // 3.0.19-beta.39
     if (k == "view3d.shoulder") return c.view3dShoulder ? "1" : "0";  // 3.0.19-beta.54
     if (k == "view3d.own_models") return c.view3dOwnModels ? "1" : "0";  // 3.0.20-beta.4
