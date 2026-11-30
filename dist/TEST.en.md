@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.122 — what's new · 2026-11-30
+
+- 3D view, grass: it no longer blinks when you turn the camera sharply with the mouse or walk. Tufts off the picture, behind the camera or behind a tree or a house were taken as gone, and when they came back into the picture they grew again from a third of their height; on a sharp turn a whole band of grass grew before your eyes, and a tree's edge sweeping over the meadow left a wave behind it. Now such a tuft keeps its height while it is not seen and comes into the picture whole; it grows anew only where there really was no grass. A jerk of the camera no longer resets the grass (the limit went from 25 to 60 units a frame).
+
 # uaRO Graphics 3.0.24-beta.121 — what's new · 2026-11-30
 
 - 3D view, combat: over the locked monster there is now a small red chevron, as over the pad's target (it was the game's gem doubled — too big). With the red ring on the ground it shows who is locked.
