@@ -3713,6 +3713,22 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
                  (1.0 + 0.35 * min(need, float(rings - 1))) * growKeep * growGreen * byEdge * taper *
                  (0.4 + 0.6 * saturate(hold.z)) *
                  dry * bladeGrow(flatness, hash12(cell + 8.8));  // 3.0.24-beta.106: by the water, on a slope
+    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon's bush by the totems, under DLAA, even
+    // standing still): a root's colour and its tuft's height eased from the last frame's - the same root (its cell of
+    // the world's grid) in the last roots' picture (tex0), a texel the eye's move away (holeX, holeY the last eye;
+    // holeH 1 while it holds), its height there within a unit of this one. Under DLSS's jitter the picture round a
+    // root on a mottled texture changes from frame to frame, its neighbours seen and not: its colour jumped each frame
+    // (core grass3d lastTexel, kEaseColour, kEaseHeight)
+    if (holeH > 0.5) {
+        int2 lt = int2(cid - (floor(float2(holeX, holeY) / pitch) - float(side / 2)));
+        if (all(lt >= int2(0, 0)) && all(lt < int2(side, side))) {
+            float4 before = tex0.Load(int3(lt.x, lt.y + ring * side, 0));
+            if (before.g > 0.0 && abs(before.r - y) < 1.0) {
+                rc = lerp(unpackBytes(before.b) / 255.0, saturate(rc), 0.2);
+                tall = lerp(before.g, tall, 0.3);
+            }
+        }
+    }
     if (tall < 0.05) return none;
     float hue = valueNoise(xz * 0.045 + float2(20.0, 5.0));  // the field's patches of lighter and darker green
     float3 marks = float3(floor(saturate(hue) * 127.0 + 0.5) * 2.0 + (flower ? 1.0 : 0.0),

@@ -2076,6 +2076,8 @@ void Renderer::Impl::destroy() {
     for (ID3D12PipelineState*& p : grass3dMaskPipelines) releaseCom(p);  // 3.0.20-beta.26
     releaseCom(grass3dRootsPipeline);  // 3.0.20-beta.47
     releaseCom(grass3dRoots);
+    releaseCom(grass3dRootsLast);  // 3.0.24-beta.108
+    grass3dLastMap.clear();
     for (ID3D12PipelineState*& p : weather3dPipelines) releaseCom(p);  // 3.0.19-beta.40
     releaseCom(grassMaskPipeline);  // 3.0.5-beta.12
     releaseCom(grassMask);

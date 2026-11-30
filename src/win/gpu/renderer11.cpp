@@ -6,6 +6,7 @@
 #include <dxgi1_5.h>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -257,6 +258,8 @@ Renderer11::~Renderer11() {
     drop(grass3dPs_);
     drop(grass3dRootsPs_);  // 3.0.20-beta.47
     dropTarget(grass3dRoots_);
+    dropTarget(grass3dRootsLast_);  // 3.0.24-beta.108
+    grass3dLastMap_.clear();
     drop(weather3dVs_);  // 3.0.19-beta.40
     drop(weather3dPs_);
     drop(crittersPs_);
@@ -3617,14 +3620,39 @@ void Renderer11::applyGrass3d() {
     // picture (four floats); then the tufts from it
     if (grass3dRoots_.width != grid.side || grass3dRoots_.height != grid.side * grid.rings) {
         dropTarget(grass3dRoots_);
+        dropTarget(grass3dRootsLast_);  // 3.0.24-beta.108
+        grass3dLastMap_.clear();
         if (!makeTarget(grass3dRoots_, grid.side, grid.side * grid.rings, DXGI_FORMAT_R32G32B32A32_FLOAT)) {
             LOG_ERROR("3D grass: no video memory for its roots at %dx%d - no grass in the 3D view (Direct3D 11)",
                       grid.side, grid.side * grid.rings);
             drop(grass3dRootsPs_);  // not tried again
             return;
         }
+        // the last frame's beside it - none (no memory for it): the roots found anew each frame as before
+        if (!makeTarget(grass3dRootsLast_, grid.side, grid.side * grid.rings, DXGI_FORMAT_R32G32B32A32_FLOAT))
+            dropTarget(grass3dRootsLast_);
     }
-    maskPass(grass3dRootsPs_, grass3dRoots_, c, nullptr, depthSrv_, scene_.srv, held ? trampleSrv_ : nullptr, cells);
+    // 3.0.24-beta.108 (Direct3D 12's applyGrass3d): the last frame's roots for this frame's colours (tex0; hole 0-1
+    // the eye they were found from, 2 one while they hold) - the two pictures swapped, the other found into
+    const float* eye = viewToWorld_ + 9;
+    bool history = false;
+    if (grass3dRootsLast_.texture) {
+        std::swap(grass3dRoots_, grass3dRootsLast_);
+        const float dx = eye[0] - grass3dLastEye_[0], dz = eye[2] - grass3dLastEye_[2];
+        history = !grass3dLastMap_.empty() && grass3dLastMap_ == map_ && grass3dLastSide_ == grid.side &&
+                  grass3dLastRings_ == grid.rings && grass3dLastStep_ == grid.step && dx * dx + dz * dz < 25.0f * 25.0f;
+    }
+    c.hole[0] = grass3dLastEye_[0];
+    c.hole[1] = grass3dLastEye_[2];
+    c.hole[2] = history ? 1.0f : 0.0f;
+    maskPass(grass3dRootsPs_, grass3dRoots_, c, history ? grass3dRootsLast_.srv : nullptr, depthSrv_, scene_.srv,
+             held ? trampleSrv_ : nullptr, cells);
+    std::copy(eye, eye + 3, grass3dLastEye_);
+    grass3dLastMap_ = map_;
+    grass3dLastSide_ = grid.side;
+    grass3dLastRings_ = grid.rings;
+    grass3dLastStep_ = grid.step;
+    c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
     targetBound_ = false;  // the next draw binds the target, the viewport and the game's shaders again
     ID3D11ShaderResourceView* none[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     ctx_->PSSetShaderResources(0, 6, none);

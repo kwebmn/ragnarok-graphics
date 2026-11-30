@@ -302,3 +302,26 @@ TEST(grass3d_tufts_are_painted_far_to_near_every_way) {
         CHECK_EQ(wrong, 0);
     }
 }
+
+// 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»): a root's place in the last frame's roots' picture -
+// the same cell of the world's grid, a texel the eye's move away (meadow_roots_ps eases its colour from it)
+TEST(grass3d_a_root_found_again_in_the_last_frames_picture) {
+    int column = -1, row = -1;
+    // the eye still: the same texel
+    CHECK(grass3d::lastTexel(220, 0.5f, 10.2f, -3.1f, 10.2f, -3.1f, 7, 9, column, row));
+    CHECK(column == 7 && row == 9);
+    // the eye a pitch on along x since: the root a texel further along the last picture
+    CHECK(grass3d::lastTexel(220, 0.5f, 10.7f, -3.1f, 10.2f, -3.1f, 7, 9, column, row));
+    CHECK(column == 8 && row == 9);
+    // two pitches back along z: two texels back
+    CHECK(grass3d::lastTexel(220, 0.5f, 10.2f, -4.1f, 10.2f, -3.1f, 7, 9, column, row));
+    CHECK(column == 7 && row == 7);
+    // a move inside the same pitch: the grid not moved, the same texel
+    CHECK(grass3d::lastTexel(220, 2.0f, 10.1f, -3.1f, 10.9f, -3.9f, 50, 60, column, row));
+    CHECK(column == 50 && row == 60);
+    // off the last picture: at its edge the root was not in it
+    CHECK(!grass3d::lastTexel(220, 0.5f, 10.7f, -3.1f, 10.2f, -3.1f, 219, 9, column, row));
+    CHECK(!grass3d::lastTexel(220, 0.5f, 10.2f, -3.6f, 10.2f, -3.1f, 7, 0, column, row));
+    // the way it eases: a fifth of this frame's colour, a third of its height
+    CHECK(grass3d::kEaseColour == 0.2f && grass3d::kEaseHeight == 0.3f);
+}
