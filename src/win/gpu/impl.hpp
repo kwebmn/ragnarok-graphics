@@ -154,7 +154,8 @@ constexpr UINT kRtvGrassMask = kRtvShafts + 1;  // 3.0.5-beta.12: where a blade'
 constexpr UINT kRtvGrassTiles = kRtvGrassMask + 1;  // 3.0.5-beta.20: the picture's 8 x 8 tiles with a marked root
 constexpr UINT kRtvAoDepth = kRtvGrassTiles + 1;  // 3.0.5-beta.21: the soft shadows' pixels' view depths
 constexpr UINT kRtvGrassRoots = kRtvAoDepth + 1;  // 3.0.20-beta.47: the 3D view's grass's roots (meadow_roots_ps)
-constexpr UINT kRtvCount = kRtvGrassRoots + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
+constexpr UINT kRtvGrassRootsNow = kRtvGrassRoots + 1;  // 3.0.24-beta.110: the frame's own roots, before they are held
+constexpr UINT kRtvCount = kRtvGrassRootsNow + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
@@ -2262,9 +2263,15 @@ struct Renderer::Impl {
     UINT grass3dRootsSrv = kNoSrv;
     int grass3dRootsWidth = 0, grass3dRootsHeight = 0;
     bool grass3dRootsFailed = false;
-    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»): the last frame's roots, swapped with
-    // grass3dRoots each time they are found - meadow_roots_ps eases a root's colour and height from it; the eye they
-    // were found from, the map and the grid (a history only while all four hold)
+    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»), 3.0.24-beta.110: the roots held from frame to
+    // frame - the frame's own (meadow_roots_ps into grass3dRootsNow) and the last frame's held ones (grass3dRootsLast,
+    // swapped with grass3dRoots each frame) into grass3dRoots by meadow_hold_ps; the eye they were found from, the map
+    // and the grid (a history only while all four hold). Without the pass or its pictures: the frame's own as before
+    ID3DBlob* grass3dHoldPs = nullptr;
+    ID3D12PipelineState* grass3dHoldPipeline = nullptr;
+    ID3D12Resource* grass3dRootsNow = nullptr;
+    D3D12_RESOURCE_STATES grass3dRootsNowState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    UINT grass3dRootsNowSrv = kNoSrv;
     ID3D12Resource* grass3dRootsLast = nullptr;
     D3D12_RESOURCE_STATES grass3dRootsLastState = D3D12_RESOURCE_STATE_RENDER_TARGET;
     UINT grass3dRootsLastSrv = kNoSrv;

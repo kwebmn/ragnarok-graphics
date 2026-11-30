@@ -19,6 +19,18 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.110 (the owner 30.11 after .109: «не вижу траву» - the players' compiler gave up on .109's roots)
+        {"grass_back_110", "3.0.24-beta.110", "view3d.grass",
+         {"3D view: the grass is there again",
+          "3D-режим: трава знову є",
+          "3D-режим: трава снова есть"},
+         {"In the 3D view the grass grows again (3.0.24-beta.109 lost it: its shader did not compile on Windows' "
+          "compiler). On payon at 96, 66 the tufts on the mossy bush by the totems stand steady, standing or walking.",
+          "У 3D-режимі трава знову росте (у 3.0.24-beta.109 вона зникла: її шейдер не збирався компілятором "
+          "Windows). На payon біля 96, 66 пучки на мохнатому кущі біля тотемів стоять спокійно, коли ви стоїте чи "
+          "йдете.",
+          "В 3D-режиме трава снова растёт (в 3.0.24-beta.109 она пропала: её шейдер не собирался компилятором "
+          "Windows). На payon у 96, 66 пучки на мохнатом кусте у тотемов стоят спокойно, когда вы стоите или идёте."}},
         // 3.0.24-beta.109 (the owner 30.11 after .108: «зашел, посмотрел. мигает»): tufts found every other frame no
         // longer come and go; the blades' edges soft under DLSS's jitter
         {"grass_steady_109", "3.0.24-beta.109", "view3d.grass",

@@ -2077,6 +2077,8 @@ void Renderer::Impl::destroy() {
     releaseCom(grass3dRootsPipeline);  // 3.0.20-beta.47
     releaseCom(grass3dRoots);
     releaseCom(grass3dRootsLast);  // 3.0.24-beta.108
+    releaseCom(grass3dRootsNow);  // 3.0.24-beta.110
+    releaseCom(grass3dHoldPipeline);
     grass3dLastMap.clear();
     for (ID3D12PipelineState*& p : weather3dPipelines) releaseCom(p);  // 3.0.19-beta.40
     releaseCom(grassMaskPipeline);  // 3.0.5-beta.12
@@ -2096,6 +2098,7 @@ void Renderer::Impl::destroy() {
     releaseCom(grass3dVs);  // 3.0.19-beta.33
     releaseCom(grass3dPs);
     releaseCom(grass3dRootsPs);
+    releaseCom(grass3dHoldPs);  // 3.0.24-beta.110
     releaseCom(weather3dVs);  // 3.0.19-beta.40
     releaseCom(modelVs);      // 3.0.20-beta.11
     releaseCom(groundVs);     // 3.0.20-beta.23
