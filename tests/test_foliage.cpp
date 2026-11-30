@@ -232,3 +232,14 @@ TEST(config_view3d_crown_volume_off_by_default_and_live) {
     const settings::IniSetting* row = settings::findSetting("view3d.crown_volume");
     CHECK(row && row->flag == &EffectSettings::crownVolume);
 }
+
+// 3.0.24-beta.128 (R-SJR7U5 «трава в воздухе»: plates of leaves over a bush on Payon's ridge against the sky): only a
+// crown raised on its trunk gets the stood copies ([view3d] crown_volume) - its leaves' bottom kStoodLeastLift over the
+// node's own (the boxes' greatest y, y down); a bush's leaves lie on the ground, stood up they rose over its top
+TEST(foliage_only_a_trees_crown_is_stood_up) {
+    CHECK(!foliage::crownRaised(0.0f, 0.0f));     // a bush: its leaves down to the ground
+    CHECK(!foliage::crownRaised(-3.0f, 0.0f));    // a bush on a little stem
+    CHECK(foliage::crownRaised(-15.0f, 0.0f));    // a tree: the crown on 15 of trunk
+    CHECK(foliage::crownRaised(-46.0f, -40.0f));  // on a ledge 40 up, its crown 6 over its foot
+    CHECK(foliage::kStoodLeastLift >= 4.0f && foliage::kStoodLeastLift <= 10.0f);
+}

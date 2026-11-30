@@ -323,7 +323,15 @@ void Renderer11::drawGameLeavesCard11() {
         // 3.0.20-beta.51 ([view3d] dense_crowns, as Direct3D 12's): a still tree's leaves twice more, turned
         const bool dense = effects_.denseCrowns && camera::wideView() && !toView;
         // 3.0.20-beta.73 ([view3d] crown_volume, as Direct3D 12's): each leaf face once more, stood up
-        const bool volume = effects_.crownVolume && camera::wideView() && !toView;
+        // 3.0.24-beta.128 (R-SJR7U5, as Direct3D 12's): a crown raised on its trunk only - not a bush's
+        float leavesBottom = -1e30f, nodeBottom = -1e30f;
+        for (const gamemodels::CardRun& r : *runs) {
+            if (!r.count) continue;
+            nodeBottom = std::max(nodeBottom, r.hi[1]);
+            if (leafyTexture(r.texture)) leavesBottom = std::max(leavesBottom, r.hi[1]);
+        }
+        const bool volume = effects_.crownVolume && camera::wideView() && !toView &&
+                            foliage::crownRaised(leavesBottom, nodeBottom);
         for (const gamemodels::CardRun& r : *runs) {
             if (!r.count || !leafyTexture(r.texture)) continue;
             leafCardDraws_.push_back(ModelDraw11{uint32_t(leafCardData_.size()), r.count});

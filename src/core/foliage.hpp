@@ -49,6 +49,12 @@ constexpr float kStoodSize = 0.85f;
 // upright leaf, a hanging frond stand already
 constexpr float kStoodFlat = 0.6f;
 void crownStood(int copy, float out[3]);
+// 3.0.24-beta.128 (R-SJR7U5 «трава в воздухе»: plates of leaves over a bush on Payon's ridge against the sky): only a
+// crown raised on its trunk gets the stood copies - its leaves' bottom (`leavesBottomY`, the leafy boxes' greatest y,
+// y down) kStoodLeastLift over the node's own (`nodeBottomY`, all its boxes'); a bush's leaves lie on the ground, and
+// stood up they rose over its top
+constexpr float kStoodLeastLift = 6.0f;
+bool crownRaised(float leavesBottomY, float nodeBottomY);
 // the way a face's stood copy goes by its number among the faces (leaf_vs: the instance's face): up for an even one
 float stoodWay(uint32_t face);
 // A leaf face's corners stood so (leaf_vs's sums); `face` its number (the way when the turn gives none). False, the

@@ -520,3 +520,38 @@ TEST(grass3d_a_tuft_at_the_camera_fades) {
     const float mid = grass3d::closeFadeOf(nearZ + 1.0f + 0.5f * grass3d::kCloseFade, nearZ);
     CHECK(mid > 0.4f && mid < 0.6f);
 }
+
+// 3.0.24-beta.128 (R-YVRSQ5 «висит в воздухе»: a pale veil of tufts over Payon's rock face): a root's share by its
+// cell's slope (its heights' range across its side) - whole to some 24 degrees (kSlopeFrom), none past some 40
+// (kSlopeTo); a tuft's cards stand upright, and on a steep face one half went into the rock and the other hung over
+// it (.106's band, 39-58 degrees, left a 45-degree face all grown)
+TEST(grass3d_no_tufts_on_a_steep_face) {
+    CHECK(grass3d::flatnessOf(0.0f) == 1.0f && grass3d::flatnessOf(0.3f) == 1.0f);  // a meadow's hill
+    CHECK(grass3d::flatnessOf(grass3d::kSlopeFrom) == 1.0f);
+    CHECK(grass3d::flatnessOf(1.0f) == 0.0f);  // 45 degrees: the rock face of the report
+    CHECK(grass3d::flatnessOf(grass3d::kSlopeTo) == 0.0f);
+    CHECK(grass3d::kSlopeFrom >= 0.4f && grass3d::kSlopeFrom <= 0.5f && grass3d::kSlopeTo <= 0.9f);
+    float before = 2.0f;
+    for (int k = 0; k <= 100; ++k) {
+        const float f = grass3d::flatnessOf(float(k) / 50.0f);
+        CHECK(f <= before);
+        before = f;
+    }
+}
+
+// 3.0.24-beta.128 (the owner: «такое впечатление что мигает именно по поверхности»): a blade's part right before the
+// surface behind it (the scene's depth there) fades over kSurfaceSoft - it was cut whole at kSurfaceSlack behind it,
+// a stepped line where the cards go into the ground or a rock that ran over the pixels as the camera moved
+TEST(grass3d_a_blade_fades_into_the_surface) {
+    CHECK(grass3d::surfaceFadeOf(-grass3d::kSurfaceSlack - 0.01f) == 0.0f);  // behind it: none
+    CHECK(grass3d::surfaceFadeOf(grass3d::kSurfaceSoft) == 1.0f);           // well before it: whole
+    const float at = grass3d::surfaceFadeOf(0.0f);                           // at the surface: a little
+    CHECK(at > 0.0f && at < 0.2f);
+    float before = -1.0f;
+    for (int k = -20; k <= 100; ++k) {
+        const float f = grass3d::surfaceFadeOf(float(k) / 100.0f);
+        CHECK(f >= before);
+        before = f;
+    }
+    CHECK(grass3d::kSurfaceSoft >= 0.5f && grass3d::kSurfaceSoft <= 1.2f);
+}

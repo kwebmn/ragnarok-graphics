@@ -57,15 +57,18 @@ const std::vector<Check>& all() {
           "3D-режим: трава не мигает, когда вы идёте; кольцо закреплённого на земле"},
          {"Walk and turn the camera sharply over a meadow in the 3D view (.124: quick turns; .127: by a mossy "
           "rock - the grass round the character stays whole as the camera swings, the turn even; Alt+O, 3D view, "
-          "Camera and aim, Smooth mouse turn to compare): the tufts keep their height and do not blink. Lock a "
+          "Camera and aim, Smooth mouse turn to compare; .128: no grass on steep rock faces, none blinking along the "
+          "ground, no plates of leaves over bushes): the tufts keep their height and do not blink. Lock a "
           "monster with Tab: a thin red ring lies on the ground under it, a small red chevron over its head (.121).",
           "Пройдіться й різко покрутіть камеру над лугом у 3D-режимі (.124: різкі повороти; .127: біля замшілої "
           "скелі - трава навколо персонажа лишається цілою, поворот рівний; порівняти: Alt+O, 3D-режим, «Камера й "
-          "приціл», «Плавний поворот мишею»): пучки тримають висоту й не блимають. Закріпіть Tab: під ним на землі "
+          "приціл», «Плавний поворот мишею»; .128: без трави на крутих скелях, без мигання по поверхні, без пластин "
+          "листя над кущами): пучки тримають висоту й не блимають. Закріпіть Tab: під ним на землі "
           "тонке червоне кільце, над головою малий червоний шеврон (.121).",
           "Пройдитесь и резко покрутите камеру над лугом в 3D-режиме (.124: резкие повороты; .127: у замшелой "
           "скалы - трава вокруг персонажа остаётся целой, поворот ровный; сравнить: Alt+O, 3D-режим, «Камера и "
-          "прицел», «Плавный поворот мышью»): пучки держат высоту и не мигают. Закрепите Tab: под ним на земле "
+          "прицел», «Плавный поворот мышью»; .128: без травы на крутых скалах, без мигания по поверхности, без "
+          "пластин листвы над кустами): пучки держат высоту и не мигают. Закрепите Tab: под ним на земле "
           "тонкое красное кольцо, над головой маленький красный шеврон (.121)."}},
         // 3.0.24-beta.119 (the owner on .116's: «некрасиво выглядит прицел, огромный и корявый») - .116's check
         {"crosshair_small_119", "3.0.24-beta.119", "view3d.crosshair",
