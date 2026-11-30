@@ -1632,17 +1632,6 @@ bool lockOffScreen(float& side, float& ahead, float& halfFovDeg, int& w, int& h)
     return true;
 }
 
-bool lockedBox(uint32_t& id, std::array<float, 4>& box) {
-    const State& s = g_state;
-    if (s.mode == view3d::Mode::Off || !s.locked) return false;
-    float b[4], at[3];
-    if (!readActorBox(s.locked, b)) return false;                            // not on the screen
-    if (readActorWorld(s.locked, at) && !seenActor(s.locked, at)) return false;  // behind a hill, a house
-    id = s.locked;
-    box = {b[0], b[1], b[2], b[3]};
-    return true;
-}
-
 int crosshairHold() {
     const State& s = g_state;
     if (!s.aimed) return 0;
