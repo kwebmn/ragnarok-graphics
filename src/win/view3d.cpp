@@ -98,6 +98,7 @@ struct State {
     int castsTold = 0;        // 3.0.19-beta.31: castWaiting's lines
     int wheelsTold = 0;       // 3.0.19-beta.34: the wheel's locks told
     int pressesTold = 0;      // 3.0.24-beta.115: pressLeft's lines
+    CrosshairStyle crosshair = CrosshairStyle::Corners;  // 3.0.24-beta.116: [view3d] crosshair
     float viewNow[12] = {};   // 3.0.19-beta.36: the view matrix written last (viewAxes)
     bool aimPull = false;     // 3.0.19-beta.36: [view3d] aim_pull
     bool cameraWalls = true;  // 3.0.20-beta.70: [view3d] camera_walls - by the models' own triangles
@@ -1159,6 +1160,7 @@ void frame(const Config& config) {
     s.freeScale = float(config.view3dFreeSpeed) / 100.0f;  // 3.0.22-beta.24
     s.freeSmooth = config.view3dFreeSmooth;
     uapad::runtime::crosshairMode(s.mode != view3d::Mode::Off);  // 3.0.24-beta.115: the keys' pick (the 3D combat)
+    s.crosshair = config.view3dCrosshair;                         // 3.0.24-beta.116
     if (!inGameWorld() && (s.held.on || s.holdAsked)) {  // 3.0.22-beta.30: the world left under Pause - not held
         s.held = view3d::Held{};
         s.wantedBeforeHold = view3d::Mode::Off;
@@ -1402,6 +1404,14 @@ bool crosshairPoint(int& x, int& y) {
     x = w / 2;
     y = h / 2;
     return true;
+}
+
+CrosshairStyle crosshairStyle() { return g_state.crosshair; }
+
+int crosshairHold() {
+    const State& s = g_state;
+    if (!s.aimed) return 0;
+    return s.aimed == s.locked ? 2 : 1;
 }
 
 bool pressLeft(bool shift) {

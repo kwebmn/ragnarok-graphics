@@ -1001,6 +1001,9 @@ Config parseConfig(const std::string& text) {
             c.cameraTilt = val == "lower" || val == "ground" ? val : "game";
         } else if (key == "view3d.threat") {  // 3.0.19-beta.36
             setBool(val, c.view3dThreat);
+        } else if (key == "view3d.crosshair") {  // 3.0.24-beta.116: the 3D view's crosshair
+            if (val == "corners") c.view3dCrosshair = CrosshairStyle::Corners;
+            if (val == "ring") c.view3dCrosshair = CrosshairStyle::Ring;
         } else if (key == "view3d.aim_pull") {  // 3.0.19-beta.36
             setBool(val, c.view3dAimPull);
         } else if (key == "view3d.face") {  // 3.0.19-beta.39
@@ -1413,6 +1416,8 @@ const char* cursorLookToken(CursorLook l) {
 const char* targetRingToken(TargetRing r) {
     return r == TargetRing::Off ? "off" : r == TargetRing::Always ? "always" : "pad";
 }
+
+const char* crosshairToken(CrosshairStyle s) { return s == CrosshairStyle::Ring ? "ring" : "corners"; }
 
 const char* mobHpToken(MobHp m) {
     return m == MobHp::Off ? "off" : m == MobHp::Target ? "target" : m == MobHp::All ? "all" : "wounded";

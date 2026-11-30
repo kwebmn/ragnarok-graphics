@@ -1123,3 +1123,15 @@ TEST(catch_zone_takes_46px_at_720) {
     CHECK(view3d::aimAt(near, cx, cy, reach, 0, reach).id == 7);
     CHECK(view3d::aimAt(far, cx, cy, reach, 0, reach).id == 0);
 }
+
+// 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): [view3d] crosshair
+TEST(config_view3d_crosshair_corners_by_default) {
+    CHECK(parseConfig("").view3dCrosshair == CrosshairStyle::Corners);
+    CHECK(parseConfig("[view3d]\ncrosshair = ring\n").view3dCrosshair == CrosshairStyle::Ring);
+    CHECK(std::string(crosshairToken(CrosshairStyle::Ring)) == "ring");
+    const settings::IniSetting* row = settings::findSetting("view3d.crosshair");
+    CHECK(row != nullptr);
+    CHECK(appliesNow("view3d.crosshair"));
+    CHECK(liveUpdate(parseConfig(""), parseConfig("[view3d]\ncrosshair = ring\n")).next.view3dCrosshair ==
+          CrosshairStyle::Ring);
+}

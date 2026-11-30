@@ -69,6 +69,9 @@ bool castWaiting(bool shift);
 // 3.0.24-beta.115 (the 3D combat concept): where the crosshair is drawn while the mouse turns the view - the middle of
 // the game's screen (the game's cursor point goes onto the aimed monster); false: not looking
 bool crosshairPoint(int& x, int& y);
+// 3.0.24-beta.116 (the looks): [view3d] crosshair, and its state - 0 nobody aimed, 1 a monster aimed, 2 the locked one
+CrosshairStyle crosshairStyle();
+int crosshairHold();
 // A left press on the world while looking, no skill waiting (core view3d::leftPressOf): a monster in the catch zone
 // locked (the game's click attacks it: false), none and the lock kept - the locked attacked, true: the press is not
 // the game's (no walk); Shift held: the game's (its follow); else false (the game's walk)

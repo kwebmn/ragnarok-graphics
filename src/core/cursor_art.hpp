@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "core/config.hpp"
+#include "core/spr.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::cursorart {
@@ -26,5 +27,15 @@ struct Art {
 };
 // The shape in the look, its 24-unit box `size` pixels wide; the game's look: nothing
 Art make(Shape shape, CursorLook look, float size);
+
+// 3.0.24-beta.116 (the 3D combat concept https://uaro.kiev.ua/docs/combat-3d/, the owner: «уголки или кольцо… выбор в
+// настройках», «прицел ... стилизовать под игру»): the 3D view's crosshair in the game's cursors' style, a square 48
+// game cursor pixels wide (`px` screen pixels each) with the crosshair's point in the middle. Corners: four corners
+// (6 long, at 12 idle / 9 aimed / 8 locked from the middle) in the cursors' dark rim; Ring: a round ring (radius 11 /
+// 9 / 8) - the locked one's with four gems (cursors.spr frame 6) pointing in at 45 degrees. Both about the game's dot
+// (frame 18) tinted as the cursors are: its pale parts toward the colour, the rest the rim. Pale idle, warm a monster
+// aimed, red the locked one aimed.
+enum class Hold : uint8_t { Idle, Aimed, Locked };
+panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px);
 
 }  // namespace uagfx::cursorart

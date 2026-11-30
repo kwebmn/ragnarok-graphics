@@ -9355,13 +9355,24 @@ constexpr Entry kTexts[] = {
      "В 3D-режиме красная дуга у края экрана с той стороны, откуда бьёт монстр вне поля зрения, — гаснет за полторы "
      "секунды."},
     {Text::View3dAimPull, "Crosshair pull", "Притягування прицілу", "Притягивание прицела"},  // 3.0.19-beta.36
-    {Text::View3dAimPullHint,
-     "In the 3D view the crosshair is pulled onto a monster near it and onto the one Tab locked. Off: it stays where "
-     "the mouse puts it - the monster right under it is the one aimed at.",
-     "У 3D-режимі приціл притягується до монстра поруч і до захопленого Tab. Вимкнено — приціл стоїть там, куди "
-     "його ставить миша: ціль — монстр саме під ним.",
-     "В 3D-режиме прицел притягивается к монстру рядом и к захваченному Tab. Выключено — прицел стоит там, куда его "
-     "ставит мышь: цель — монстр прямо под ним."},
+    {Text::View3dAimPullHint,  // 3.0.24-beta.116: the crosshair stays in the middle, a monster near it aimed always
+     "In the 3D view the monster locked with Tab is caught farther from the crosshair - 14 % of the screen's height "
+     "instead of 6.4 %. The crosshair itself always stays in the middle; a monster near it is aimed either way.",
+     "У 3D-режимі монстр, закріплений Tab, ловиться далі від прицілу - 14 % висоти екрана замість 6,4 %. Сам приціл "
+     "завжди стоїть у центрі; монстр біля нього береться на приціл в обох випадках.",
+     "В 3D-режиме монстр, закреплённый Tab, ловится дальше от прицела - 14 % высоты экрана вместо 6,4 %. Сам прицел "
+     "всегда стоит в центре; монстр рядом с ним берётся на прицел в обоих случаях."},
+    // 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»)
+    {Text::View3dCrosshair, "Crosshair", "Приціл", "Прицел"},
+    {Text::View3dCrosshairHint,
+     "The 3D view's crosshair in the game's cursors' style: «Corners» - four corners about the dot, «Ring» - a round "
+     "ring about the dot. Pale - nobody aimed, warm - a monster near the crosshair, red - the locked one.",
+     "Приціл 3D-режиму в стилі курсорів гри: «Кутики» - чотири кутики навколо крапки, «Кільце» - кругле кільце "
+     "навколо крапки. Блідий - ніхто не в прицілі, теплий - монстр біля прицілу, червоний - закріплений.",
+     "Прицел 3D-режима в стиле курсоров игры: «Уголки» - четыре уголка вокруг точки, «Кольцо» - круглое кольцо "
+     "вокруг точки. Бледный - никто не в прицеле, тёплый - монстр у прицела, красный - закреплённый."},
+    {Text::View3dCrosshairCorners, "Corners", "Кутики", "Уголки"},
+    {Text::View3dCrosshairRing, "Ring", "Кільце", "Кольцо"},
     {Text::View3dFace, "Character faces the camera's way", "Персонаж дивиться за камерою",
      "Персонаж смотрит за камерой"},  // 3.0.19-beta.39
     {Text::View3dFaceHint,

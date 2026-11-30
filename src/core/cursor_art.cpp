@@ -236,4 +236,101 @@ Art make(Shape shape, CursorLook look, float size) {
     return art;
 }
 
+namespace {
+
+struct Rgb {
+    uint8_t r, g, b;
+};
+constexpr Rgb kRim{24, 30, 52};  // the game's cursors' dark rim (the concept page's OUTLINE)
+
+Rgb colourOf(Hold h) {
+    return h == Hold::Idle ? Rgb{214, 226, 248} : h == Hold::Aimed ? Rgb{250, 214, 120} : Rgb{240, 92, 72};
+}
+
+uint32_t opaque(Rgb c) { return 0xFF000000u | (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | uint32_t(c.b); }
+
+// The cursors' tint (the concept page's): a pale pixel (luma over 0.45) the colour by 0.25 + 0.75 of its luma, the
+// rest the rim; a clear one 0
+uint32_t tinted(const spr::Image& im, int x, int y, Rgb c) {
+    if (x < 0 || y < 0 || x >= im.width || y >= im.height) return 0;
+    const size_t i = (size_t(y) * size_t(im.width) + size_t(x)) * 4;
+    if (im.rgba.size() < i + 4 || im.rgba[i + 3] == 0) return 0;
+    const float luma = float(int(im.rgba[i]) * 299 + int(im.rgba[i + 1]) * 587 + int(im.rgba[i + 2]) * 114) / 255000.0f;
+    if (luma <= 0.45f) return opaque(kRim);
+    const float k = 0.25f + 0.75f * luma;
+    return opaque(Rgb{uint8_t(float(c.r) * k), uint8_t(float(c.g) * k), uint8_t(float(c.b) * k)});
+}
+
+void put(panel::Picture& p, int x, int y, uint32_t v) {
+    if (v != 0 && x >= 0 && y >= 0 && x < p.width && y < p.height) p.px[size_t(y) * size_t(p.width) + size_t(x)] = v;
+}
+
+void fill(panel::Picture& p, int x0, int y0, int x1, int y1, uint32_t v) {
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) put(p, x, y, v);
+}
+
+// A sprite tinted and turned `deg` (counter-clockwise as seen), resized to w x h (nearest), its middle at (cx, cy)
+void stamp(panel::Picture& p, const spr::Image& im, Rgb c, int w, int h, float deg, float cx, float cy) {
+    if (im.width <= 0 || im.height <= 0 || w <= 0 || h <= 0) return;
+    const float a = deg * 3.14159265f / 180.0f, ca = std::cos(a), sa = std::sin(a);
+    const int reach = int(std::ceil(std::hypot(float(w), float(h)) / 2.0f)) + 1;
+    for (int dy = -reach; dy <= reach; ++dy)
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const float px = float(dx) + 0.5f, py = float(dy) + 0.5f;  // the pixel's middle, turned back
+            const float ux = px * ca - py * sa, uy = px * sa + py * ca;
+            const float bx = ux + float(w) / 2.0f, by = uy + float(h) / 2.0f;
+            if (bx < 0 || by < 0 || bx >= float(w) || by >= float(h)) continue;
+            const int sx = std::min(im.width - 1, int(bx * float(im.width) / float(w)));
+            const int sy = std::min(im.height - 1, int(by * float(im.height) / float(h)));
+            put(p, int(std::floor(cx)) + dx, int(std::floor(cy)) + dy, tinted(im, sx, sy, c));
+        }
+}
+
+}  // namespace
+
+panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px) {
+    px = std::max(1, px);
+    panel::Picture p;
+    p.width = p.height = 48 * px;
+    p.px.assign(size_t(p.width) * size_t(p.height), 0);
+    const int c = p.width / 2;
+    const Rgb col = colourOf(hold);
+    if (style == CrosshairStyle::Corners) {
+        const int r = (hold == Hold::Idle ? 12 : hold == Hold::Aimed ? 9 : 8) * px, len = 6 * px;
+        const int rim = 2 * px + 2, body = px;
+        for (const int pass : {0, 1}) {  // the rim under, the colour over
+            const int w = pass == 0 ? rim : body;
+            const uint32_t v = pass == 0 ? opaque(kRim) : opaque(col);
+            for (const int sx : {-1, 1})
+                for (const int sy : {-1, 1}) {
+                    const int x0 = c + sx * r, y0 = c + sy * r;  // the corner; its arms toward the middle
+                    const int ya = std::min(y0, y0 - sy * len), yb = std::max(y0, y0 - sy * len);
+                    const int xa = std::min(x0, x0 - sx * len), xb = std::max(x0, x0 - sx * len);
+                    const int half = w / 2, grow = pass == 0 ? 1 : 0;
+                    fill(p, x0 - half, ya - half * grow, x0 - half + w, yb + 1 + half * grow, v);
+                    fill(p, xa - half * grow, y0 - half, xb + 1 + half * grow, y0 - half + w, v);
+                }
+        }
+    } else {
+        const int r = (hold == Hold::Idle ? 11 : hold == Hold::Aimed ? 9 : 8) * px;
+        for (int y = 0; y < p.height; ++y)
+            for (int x = 0; x < p.width; ++x) {
+                const float d = std::hypot(float(x) + 0.5f - float(c), float(y) + 0.5f - float(c));
+                if (d >= float(r - px) && d <= float(r))
+                    put(p, x, y, opaque(col));
+                else if (d >= float(r - px - 1) && d <= float(r + 1))
+                    put(p, x, y, opaque(kRim));
+            }
+        if (hold == Hold::Locked)  // four gems pointing in, beyond the ring
+            for (int a = 0; a < 4; ++a) {
+                const float ang = (45.0f + 90.0f * float(a)) * 3.14159265f / 180.0f, far = float(r + 7 * px);
+                stamp(p, gem, col, 7 * px, 5 * px, 135.0f - 90.0f * float(a), float(c) + std::sin(ang) * far,
+                      float(c) - std::cos(ang) * far);
+            }
+    }
+    stamp(p, dot, col, dot.width * px, dot.height * px, 0.0f, float(c), float(c));
+    return p;
+}
+
 }  // namespace uagfx::cursorart
