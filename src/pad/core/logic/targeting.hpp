@@ -25,6 +25,17 @@ constexpr int kNpcReach = 20;
 std::vector<uint32_t> targetCandidates(const WorldState& world, uint32_t nowMs,
                                        const std::unordered_map<uint32_t, uint32_t>& blacklistUntil);
 
+// 3.0.24-beta.115 (the 3D combat concept: Tab «бьющие и потом ближайшие», the keys: who hits, else the nearest now):
+// a monster that hit or attacked us within kHitMeMs is «hitting». The order: the monsters within kTargetReach, not
+// blacklisted - the hitting ones first, each group by straight-line distance, then (`hurt`: id -> its HP per cent,
+// the ones not in it last) the most hurt first, then id.
+constexpr uint32_t kHitMeMs = 5000;
+std::vector<uint32_t> targetOrder(const WorldState& world, uint32_t nowMs,
+                                  const std::unordered_map<uint32_t, uint32_t>& blacklistUntil,
+                                  const std::unordered_map<uint32_t, int>* hurt = nullptr);
+// The monsters hitting us within kKeepReach (the blacklist not asked), nearest first, then id
+std::vector<uint32_t> hittingMe(const WorldState& world, uint32_t nowMs);
+
 // How well monster `id` matches the map direction (dirX, dirY) (+y north, any length): degrees off the
 // direction plus 2 per cell of distance, lower is better. Nothing when it is more than 45 degrees off,
 // more than kTargetReach away, on our own cell or unknown.
