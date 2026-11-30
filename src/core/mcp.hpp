@@ -45,6 +45,9 @@ std::string checkArgs(const std::string& tool, const json::Value& args);
 // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»): the `frames` tool's n-th frame (1 first), the
 // game folder's uaro-graphics\ inside - logs\frames-NN.png
 std::string framesFile(int n);
+// 3.0.24-beta.121 (the owner: «трава всеще мигает. заходи проверяй» - a 2244-wide window came back half its size):
+// a screenshot's or the frames' `crop` [x, y, w, h], shares of the picture (checked by checkArgs) - false: none
+bool cropOf(const json::Value& args, float& x, float& y, float& w, float& h);
 
 // 3.0.22-beta.35: a key with its modifiers as `key` takes it - "alt+e", "ctrl+shift+v", "enter", "f12", "up"
 struct KeyCombo {

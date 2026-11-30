@@ -38,10 +38,10 @@ const std::vector<Check>& all() {
          {"3D view: skills land by themselves; Ctrl with the key - by hand",
           "3D-режим: уміння лягають самі; Ctrl з клавішею - вручну",
           "3D-режим: умения ложатся сами; Ctrl с клавишей - вручную"},
-         {"In the 3D view press a skill's F-key: an attack skill goes to the locked one, else the one hitting you or the "
-          "nearest; Storm Gust and the like by the pad's rules, Sanctuary under you; Heal to the ally at the crosshair, "
-          "else to you. Ctrl with the F-key: place it by hand (left click), right click cancels. Turn away from the "
-          "locked one: an arrow at the screen's edge.",
+         {"In the 3D view press a skill's F-key: an attack skill goes to the locked one, else the one hitting you "
+          "or the nearest; Storm Gust and the like by the pad's rules, Sanctuary under you; Heal to the ally at the "
+          "crosshair, else to you. Ctrl with the F-key: place it by hand (left click), right click cancels. Turn away "
+          "from the locked one: an arrow at the screen's edge.",
           "У 3D-режимі натисніть F-клавішу вміння: бойове йде в закріпленого, інакше в того, хто б'є вас, чи в "
           "найближчого; Storm Gust і подібні - за правилами пада, Sanctuary - під вас; Heal - союзнику біля прицілу, "
           "інакше вам. Ctrl з F-клавішею - поставити вручну (ЛКМ), ПКМ скасовує. Відверніться від закріпленого: "
@@ -56,11 +56,11 @@ const std::vector<Check>& all() {
           "3D-режим: трава не блимає, коли ви йдете; кільце закріпленого на землі",
           "3D-режим: трава не мигает, когда вы идёте; кольцо закреплённого на земле"},
          {"Walk and turn the camera over a meadow in the 3D view: the tufts keep their height and colour. Lock a "
-          "monster with Tab: a thin red ring lies on the ground under it (the gem over its head as before).",
+          "monster with Tab: a thin red ring lies on the ground under it, a small red chevron over its head (.121).",
           "Пройдіться й покрутіть камеру над лугом у 3D-режимі: пучки тримають висоту й колір. Закріпіть монстра Tab: "
-          "під ним на землі тонке червоне кільце (самоцвіт над головою, як і був).",
+          "під ним на землі тонке червоне кільце, над головою малий червоний шеврон (.121).",
           "Пройдитесь и покрутите камеру над лугом в 3D-режиме: пучки держат высоту и цвет. Закрепите монстра Tab: "
-          "под ним на земле тонкое красное кольцо (самоцвет над головой, как и был)."}},
+          "под ним на земле тонкое красное кольцо, над головой маленький красный шеврон (.121)."}},
         // 3.0.24-beta.119 (the owner on .116's: «некрасиво выглядит прицел, огромный и корявый») - .116's check
         {"crosshair_small_119", "3.0.24-beta.119", "view3d.crosshair",
          {"3D view: a small smooth crosshair; the lock's marks",

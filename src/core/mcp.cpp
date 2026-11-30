@@ -69,17 +69,21 @@ const std::vector<Tool>& table() {
          "mode, the time of day the picture uses, the game's window (its size, its frame, in front or not).",
          R"({"type":"object","properties":{}})"},
         {"screenshot",
-         "The frame as the player sees it now, as a JPEG (1280 pixels wide unless `width` says, 320-1920). Look after "
-         "every change of the scene. The game's window must be shown (not minimised).",
-         R"({"type":"object","properties":{"width":{"type":"integer","minimum":320,"maximum":1920}}})"},
+         "The frame as the player sees it now, as a JPEG (1280 pixels wide unless `width` says, 320-1920; `crop` "
+         "[x, y, w, h] - shares 0-1 of the picture: that part at the picture's own size). Look after every change of "
+         "the scene. The game's window must be shown (not minimised).",
+         R"({"type":"object","properties":{"width":{"type":"integer","minimum":320,"maximum":1920},)"
+         R"("crop":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":4,"maxItems":4}}})"},
         // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»)
         {"frames",
          "Frames in a row as they are drawn (`count` 2-24; 640 pixels wide unless `width` says, 320-1280), each into "
          "the game folder's uaro-graphics\\logs\\frames-NN.png - for what changes from one frame to the next (a "
          "flicker, a blink); the answer lists the files (the watchdog's files tool gets them). The frames are slower "
-         "while they are written.",
+         "while they are written. `crop` [x, y, w, h] (shares 0-1): that part at the picture's own size.",
          R"({"type":"object","properties":{"count":{"type":"integer","minimum":2,"maximum":24},)"
-         R"("width":{"type":"integer","minimum":320,"maximum":1280}},"required":["count"]})"},
+         R"("width":{"type":"integer","minimum":320,"maximum":1280},)"
+         R"("crop":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":4,"maxItems":4}},)"
+         R"("required":["count"]})"},
         {"chat",
          "A line typed into the game's chat and sent, as the player would: words to the players near, or a command - "
          "@warp prontera 156 204 (a GM's), /sit, /emotion... At most 200 characters, one line.",
@@ -508,13 +512,45 @@ std::string framesFile(int n) {
     return name;
 }
 
+namespace {
+
+// 3.0.24-beta.121: `crop` - four numbers, a part inside the picture (shares 0-1), not empty
+std::string checkCrop(const json::Value& args) {
+    if (!args.has("crop")) return "";
+    const json::Value& c = args["crop"];
+    if (c.type() != json::Value::Array || c.items().size() != 4)
+        return "crop: [x, y, w, h], shares of the picture 0-1";
+    float v[4];
+    for (size_t i = 0; i < 4; ++i) {
+        if (c[i].type() != json::Value::Number) return "crop: [x, y, w, h], shares of the picture 0-1";
+        v[i] = float(c[i].asNumber());
+    }
+    if (v[0] < 0 || v[1] < 0 || v[2] <= 0 || v[3] <= 0 || v[0] + v[2] > 1.0001f || v[1] + v[3] > 1.0001f)
+        return "crop: a part inside the picture (x + w and y + h at most 1, w and h over 0)";
+    return "";
+}
+
+}  // namespace
+
+bool cropOf(const json::Value& args, float& x, float& y, float& w, float& h) {
+    if (args.type() != json::Value::Object || !args.has("crop") || !checkCrop(args).empty()) return false;
+    const json::Value& c = args["crop"];
+    x = float(c[0].asNumber());
+    y = float(c[1].asNumber());
+    w = float(c[2].asNumber());
+    h = float(c[3].asNumber());
+    return true;
+}
+
 std::string checkArgs(const std::string& tool, const json::Value& args) {
     if (args.type() != json::Value::Object) return "the arguments must be an object";
     if (tool == "screenshot") {
         if (args.has("width") && !wholeIn(args["width"], 320, 1920)) return "width: a whole number, 320-1920";
+        if (std::string e = checkCrop(args); !e.empty()) return e;  // 3.0.24-beta.121
     } else if (tool == "frames") {  // 3.0.24-beta.104
         if (!wholeIn(args["count"], 2, 24)) return "count: a whole number, 2-24";
         if (args.has("width") && !wholeIn(args["width"], 320, 1280)) return "width: a whole number, 320-1280";
+        if (std::string e = checkCrop(args); !e.empty()) return e;  // 3.0.24-beta.121
     } else if (tool == "chat") {
         const json::Value& l = args["line"];
         if (l.type() != json::Value::String || l.asString().empty() || l.asString().size() > 200 ||

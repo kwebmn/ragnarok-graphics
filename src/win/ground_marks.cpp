@@ -531,6 +531,17 @@ void draw(FrameRecord& record, int width, int height) {
         groundway::ring(at[0] + dx, y, at[2] + dz, kRadius, kEdge, kSides, false, view, p, kShade, kBias, s.verts);
         groundway::ring(at[0] + dx, y, at[2] + dz, kRadius, kWidth, kSides, false, view, p, kLockRed, kBias + 0.2f,
                         s.verts);
+        // 3.0.24-beta.121 (the owner: «там теперь красная стрелка вниз, она огромная» - the game's gem doubled): a
+        // small red chevron over its head, as the pad's target's gold one
+        float lockBox[4];
+        if (readActorBox(lock, lockBox)) {
+            const float cw = std::max(12.0f, float(height) * 0.016f), ch = cw * 0.7f;
+            float tip = lockBox[1] - cw * 0.3f, bar = 0;
+            if (mobhpwin::targetBarTop(lock, lockBox, height, bar)) tip = std::min(tip, bar - 3);
+            const float mid = (lockBox[0] + lockBox[2]) / 2;
+            groundway::chevron(mid, tip + 2, cw + 6, ch + 4, 0x90000000u, s.flat);
+            groundway::chevron(mid, tip, cw, ch, kLockRed, s.flat);
+        }
     }
     const bool ringed = target != lock && ringAt(target, kGold, false, false);
     const float where[3] = {at[0], at[1], at[2]};

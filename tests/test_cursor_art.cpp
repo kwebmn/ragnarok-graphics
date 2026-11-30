@@ -170,3 +170,17 @@ TEST(crosshair_smooth_states_tint) {
     CHECK(alphaOf(px2(idle.picture, idle.hotX, idle.hotY)) == 255);  // the dot
     CHECK(alphaOf(px2(idle.picture, idle.hotX + 2.2f * k, idle.hotY)) < 100);  // clear between the dot and corners
 }
+
+// 3.0.24-beta.116: a picture of the game's tinted as the crosshair of a state (the edge arrow's gem: red)
+TEST(tinted_red_for_the_lock) {
+    spr::Image d;
+    d.width = 3;
+    d.height = 1;
+    d.rgba = {250, 250, 250, 255, 20, 20, 20, 255, 0, 0, 0, 0};  // pale, dark, clear
+    const panel::Picture p = cursorart::tinted(d, cursorart::Hold::Locked);
+    CHECK(p.width == 3 && p.height == 1);
+    CHECK(((p.px[0] >> 16) & 0xFF) > 220 && ((p.px[0] >> 8) & 0xFF) < 100);  // red
+    CHECK((p.px[1] & 0xFFFFFF) == 0x181E34);                                  // the rim
+    CHECK(p.px[2] == 0);
+}
+

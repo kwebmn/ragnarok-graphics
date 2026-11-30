@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/mcp.hpp"
+#include "core/shot_spec.hpp"
 #include "core/version.hpp"
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
@@ -84,6 +85,9 @@ struct Job {
     // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»): `frames` - so many frames in a row, a file each
     int count = 0;
     std::vector<std::string> files;
+    // 3.0.24-beta.121 (the owner: «трава всеще мигает. заходи проверяй»): `crop` - that part at the picture's own size
+    bool crop = false;
+    float cropX = 0, cropY = 0, cropW = 1, cropH = 1;
 };
 
 constexpr DWORD kAnswerMs = 10000, kShotAnswerMs = 15000;
@@ -202,6 +206,7 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         g_job.state = State::Waiting;
         g_job.width = args.has("width") ? int(args["width"].asInt(1280)) : tool == "frames" ? 640 : 1280;
         g_job.count = tool == "frames" ? int(args["count"].asInt(2)) : 0;
+        g_job.crop = mcp::cropOf(args, g_job.cropX, g_job.cropY, g_job.cropW, g_job.cropH);
         g_job.at = GetTickCount64();
         ResetEvent(g_done);
     }
@@ -423,6 +428,7 @@ std::string shotWanted(int pictureWidth) {
     if (frames) g_job.files.push_back(file);
     if (!frames || int(g_job.files.size()) >= g_job.count) g_job.state = State::ShotSent;
     g_job.at = GetTickCount64();
+    if (g_job.crop) return shotspec::withCrop(file, g_job.cropX, g_job.cropY, g_job.cropW, g_job.cropH);
     return n > 1 ? file + "|/" + std::to_string(n) : file;
 }
 

@@ -172,3 +172,25 @@ TEST(mcp_frames_in_a_row) {
     CHECK(!mcp::checkArgs("frames", a).empty());  // count asked
     CHECK_EQ(mcp::framesFile(3), std::string("logs\\frames-03.png"));
 }
+
+// 3.0.24-beta.121 (the owner: «трава всеще мигает. заходи проверяй» - a 2244-wide window came back half its size, a
+// thin blade's flicker averaged away): `crop` [x, y, w, h], shares of the picture - that part at its own size
+TEST(mcp_shots_crop_a_part_at_its_own_size) {
+    json::Value a;
+    std::string error;
+    CHECK(json::parse(R"({"count":12,"crop":[0.3,0.5,0.4,0.3]})", a, error));
+    CHECK(mcp::checkArgs("frames", a).empty());
+    CHECK(json::parse(R"({"crop":[0.0,0.0,1.0,1.0]})", a, error));
+    CHECK(mcp::checkArgs("screenshot", a).empty());
+    CHECK(json::parse(R"({"crop":[0.8,0.5,0.4,0.3]})", a, error));
+    CHECK(!mcp::checkArgs("screenshot", a).empty());  // past the right edge
+    CHECK(json::parse(R"({"count":4,"crop":[0.1,0.1,0.0,0.2]})", a, error));
+    CHECK(!mcp::checkArgs("frames", a).empty());  // nothing wide
+    CHECK(json::parse(R"({"crop":[0.1,0.1]})", a, error));
+    CHECK(!mcp::checkArgs("screenshot", a).empty());  // four numbers
+    float x = 0, y = 0, w = 0, h = 0;
+    CHECK(json::parse(R"({"crop":[0.25,0.5,0.5,0.25]})", a, error));
+    CHECK(mcp::cropOf(a, x, y, w, h) && x == 0.25f && y == 0.5f && w == 0.5f && h == 0.25f);
+    CHECK(json::parse(R"({"width":640})", a, error));
+    CHECK(!mcp::cropOf(a, x, y, w, h));
+}
