@@ -87,7 +87,7 @@ const uint32_t* aiTexels(const UploadCmd& u, const uint32_t* pixels, std::vector
 bool keyMagenta(std::vector<uint32_t>& argb) {
     bool any = false;
     for (uint32_t& c : argb)
-        if (((c >> 16) & 0xFFu) >= 0xFEu && ((c >> 8) & 0xFFu) <= 3u && (c & 0xFFu) >= 0xFEu) {
+        if (magentaKey(c)) {
             c = 0x00080808u;
             any = true;
         }

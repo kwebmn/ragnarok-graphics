@@ -42,6 +42,11 @@ void halve(const std::vector<uint32_t>& in, int w, int h, std::vector<uint32_t>&
 // clear, the colour under it near black (0x00080808), as the game keys its textures (0x0421 in its 16 bits: the AI
 // textures know it); true when the picture had any (R-6JBVTG: Izlude's bridge and wall ground textures, 6-8 % of it)
 bool keyMagenta(std::vector<uint32_t>& argb);
+// 3.0.24-beta.102: the game's see-through magenta (keyMagenta's rule: red and blue 254 or more, green 3 or less) - the
+// far landmarks' pictures keyed by it too (0xFF00FF alone left magenta squares on a far tower)
+inline bool magentaKey(uint32_t argb) {
+    return ((argb >> 16) & 0xFFu) >= 0xFEu && ((argb >> 8) & 0xFFu) <= 3u && (argb & 0xFFu) >= 0xFEu;
+}
 
 // What a texel of an upload in full colour was in the 16-bit texture (f): the AI textures know a texture by those.
 uint32_t gameTexel(PixelFormat f, uint32_t texel);
