@@ -41,6 +41,59 @@ std::vector<uint32_t> targetCandidates(const WorldState& world, uint32_t nowMs,
     return ids;
 }
 
+namespace {
+
+bool hitting(const WorldState& world, uint32_t id, uint32_t nowMs) {
+    const std::optional<uint32_t> hit = world.hitMeMs(id);
+    if (!hit) return false;
+    const int32_t ago = int32_t(nowMs - *hit);
+    return ago >= 0 && uint32_t(ago) <= kHitMeMs;
+}
+
+}  // namespace
+
+std::vector<uint32_t> targetOrder(const WorldState& world, uint32_t nowMs,
+                                  const std::unordered_map<uint32_t, uint32_t>& blacklistUntil,
+                                  const std::unordered_map<uint32_t, int>* hurt) {
+    const Cell me = world.selfPos(nowMs);
+    // not hitting (0 / 1), squared straight-line distance, HP per cent (101 not known), id
+    std::vector<std::tuple<int, int, int, uint32_t>> scored;
+    for (const auto& [id, actor] : world.actors()) {
+        if (!world.isMonster(actor) || blacklisted(blacklistUntil, id, nowMs)) continue;
+        const std::optional<Cell> pos = world.actorPos(id, nowMs);
+        if (!pos || cellDistance(me, *pos) > kTargetReach) continue;
+        const int dx = pos->x - me.x, dy = pos->y - me.y;
+        int hp = 0;
+        if (hurt) {
+            const auto h = hurt->find(id);
+            hp = h != hurt->end() ? h->second : 101;
+        }
+        scored.emplace_back(hitting(world, id, nowMs) ? 0 : 1, dx * dx + dy * dy, hp, id);
+    }
+    std::sort(scored.begin(), scored.end());
+    std::vector<uint32_t> ids;
+    ids.reserve(scored.size());
+    for (const auto& s : scored) ids.push_back(std::get<3>(s));
+    return ids;
+}
+
+std::vector<uint32_t> hittingMe(const WorldState& world, uint32_t nowMs) {
+    const Cell me = world.selfPos(nowMs);
+    std::vector<std::pair<int, uint32_t>> scored;  // squared straight-line distance, id
+    for (const auto& [id, actor] : world.actors()) {
+        if (!world.isMonster(actor) || !hitting(world, id, nowMs)) continue;
+        const std::optional<Cell> pos = world.actorPos(id, nowMs);
+        if (!pos || cellDistance(me, *pos) > kKeepReach) continue;
+        const int dx = pos->x - me.x, dy = pos->y - me.y;
+        scored.emplace_back(dx * dx + dy * dy, id);
+    }
+    std::sort(scored.begin(), scored.end());
+    std::vector<uint32_t> ids;
+    ids.reserve(scored.size());
+    for (const auto& s : scored) ids.push_back(s.second);
+    return ids;
+}
+
 std::optional<double> aimScore(const WorldState& world, uint32_t nowMs, uint32_t id, double dirX, double dirY,
                                int most) {
     auto pos = world.actorPos(id, nowMs);

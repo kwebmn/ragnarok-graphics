@@ -109,3 +109,59 @@ TEST(targeting_aim_skips_blacklisted_own_cell_far_and_non_monsters) {
     fx::addMob(w, 110000004, Cell{115, 114});  // 15 cells away diagonally: still in reach
     CHECK_EQ(pickInDirection(w, 0, 1, 1, bl), 110000004u);
 }
+
+// 3.0.24-beta.115 (the 3D combat concept: Tab «бьющие и потом ближайшие», the keys: who hits, else the nearest now)
+namespace {
+void hitsMe(WorldState& w, uint32_t id, uint32_t at) { w.apply(EvAction{id, fx::kSelf, 0}, at); }
+}  // namespace
+
+TEST(order_attacker_before_nearer_idle) {
+    WorldState w = fx::world();
+    fx::addMob(w, 110000001, Cell{102, 100});  // 2 cells, idle
+    fx::addMob(w, 110000002, Cell{107, 100});  // 7 cells, hitting us
+    hitsMe(w, 110000002, 1000);
+    CHECK(targetOrder(w, 2000, {}) == (std::vector<uint32_t>{110000002, 110000001}));
+    CHECK(hittingMe(w, 2000) == (std::vector<uint32_t>{110000002}));
+}
+
+TEST(order_two_attackers_nearest_first) {
+    WorldState w = fx::world();
+    fx::addMob(w, 110000001, Cell{109, 100});
+    fx::addMob(w, 110000002, Cell{103, 100});
+    fx::addMob(w, 110000003, Cell{101, 100});  // the nearest, idle
+    hitsMe(w, 110000001, 1000);
+    hitsMe(w, 110000002, 1500);
+    CHECK(targetOrder(w, 2000, {}) == (std::vector<uint32_t>{110000002, 110000001, 110000003}));
+}
+
+TEST(order_old_hit_is_not_hitting) {
+    WorldState w = fx::world();
+    fx::addMob(w, 110000001, Cell{102, 100});
+    fx::addMob(w, 110000002, Cell{107, 100});
+    hitsMe(w, 110000002, 1000);
+    CHECK(targetOrder(w, 1000 + kHitMeMs, {}).front() == 110000002u);  // 5 s: still hitting
+    CHECK(targetOrder(w, 7000, {}) == (std::vector<uint32_t>{110000001, 110000002}));  // 6 s ago: not any more
+    CHECK(hittingMe(w, 7000).empty());
+}
+
+TEST(order_skips_blacklisted_and_far) {
+    WorldState w = fx::world();
+    fx::addMob(w, 110000001, Cell{102, 100});
+    fx::addMob(w, 110000002, Cell{120, 100});  // 20 cells: off the order, still hitting within the keep reach
+    fx::addMob(w, 110000003, Cell{104, 100});
+    hitsMe(w, 110000002, 1000);
+    hitsMe(w, 110000003, 1000);
+    const std::unordered_map<uint32_t, uint32_t> black{{110000003, 9000}};
+    CHECK(targetOrder(w, 2000, black) == (std::vector<uint32_t>{110000001}));
+    CHECK(hittingMe(w, 2000) == (std::vector<uint32_t>{110000003, 110000002}));
+}
+
+TEST(order_same_cell_most_hurt_first) {
+    WorldState w = fx::world();
+    fx::addMob(w, 110000001, Cell{103, 100});
+    fx::addMob(w, 110000002, Cell{103, 100});  // the same cell
+    fx::addMob(w, 110000003, Cell{103, 100});
+    const std::unordered_map<uint32_t, int> hurt{{110000002, 40}, {110000003, 90}};
+    CHECK(targetOrder(w, 0, {}, &hurt) == (std::vector<uint32_t>{110000002, 110000003, 110000001}));
+    CHECK(targetOrder(w, 0, {}) == (std::vector<uint32_t>{110000001, 110000002, 110000003}));
+}
