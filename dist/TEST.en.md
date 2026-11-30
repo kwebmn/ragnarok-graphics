@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.99 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: no dashed dark line along the seam of payon's south river with the next map any more. The game waves its water right up to the map's edge, while the neighbour's water lay flat beside it, and where a wave dipped a dark slit opened. Now the neighbour's water by our map is laid a quad to each of the seam's cells, and its corners on our edge wave with the same wave as the game's water.
+- 3D view: no green patch floats on the water in the corner of three maps any more. A gap filled between maps took the banks' heights, while the water over it came from the waters on both sides, so its ground could stand up to 31 units over the water (census: payon 9 such cells, izlude 10). Now a filled gap's bed stays under the water over it, after the seams are stitched as well.
+
 # uaRO Graphics 3.0.24-beta.98 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: no dark fence stands out of the sea along Alberta's east edge any more. The walls .97 closes the gaps with went from alb2trea's edge up to Alberta's own empty cells, and those stand at the editor's zero in its file, 43 units over the water. The land past the edge is what really draws those cells, at its own height, so the walls to them now go to that height too.
