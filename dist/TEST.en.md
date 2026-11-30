@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.98 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: no dark fence stands out of the sea along Alberta's east edge any more. The walls .97 closes the gaps with went from alb2trea's edge up to Alberta's own empty cells, and those stand at the editor's zero in its file, 43 units over the water. The land past the edge is what really draws those cells, at its own height, so the walls to them now go to that height too.
+
 # uaRO Graphics 3.0.24-beta.97 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: no more gaps in the neighbouring maps' ground one sees the sky through - the light strips on the sea by alb2trea's island came from them. Where two neighbouring cells stand at different heights with no wall between them (a map's open edge filled next to its bed 45 units deeper, an eased seam and the like), a vertical slit was left. From above, through the water, one saw the sky under the world in it. Now each such step is closed by a wall of the cell's own picture. Census: 1827 such steps by alberta, 6525 by morocc, 5558 by prontera, up to 265 units high; now none.
