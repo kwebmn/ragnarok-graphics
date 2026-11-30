@@ -29,14 +29,14 @@ struct Art {
 Art make(Shape shape, CursorLook look, float size);
 
 // 3.0.24-beta.116 (the 3D combat concept https://uaro.kiev.ua/docs/combat-3d/, the owner: «уголки или кольцо… выбор в
-// настройках», «прицел ... стилизовать под игру»): the 3D view's crosshair in the game's cursors' style, a square 48
-// game cursor pixels wide (`px` screen pixels each) with the crosshair's point in the middle. Corners: four corners
-// (6 long, at 12 idle / 9 aimed / 8 locked from the middle) in the cursors' dark rim; Ring: a round ring (radius 11 /
-// 9 / 8) - the locked one's with four gems (cursors.spr frame 6) pointing in at 45 degrees. Both about the game's dot
-// (frame 18) tinted as the cursors are: its pale parts toward the colour, the rest the rim. Pale idle, warm a monster
-// aimed, red the locked one aimed.
+// настройках»); 3.0.24-beta.119 (the owner: «некрасиво выглядит прицел, огромный и корявый» - .116's was the game's
+// dot and corners in pixels four times over): the 3D view's crosshair drawn smooth as the interface's cursors - in
+// their 24-unit box `size` pixels wide (make's), its point in the middle: Corners four thin corners (at 4.6 units
+// idle, 3.8 aimed, 3.4 locked), Ring a thin round ring (4.2 / 3.6 / 3.2; the locked one's with four arrowheads
+// pointing in), both about a small dot; the cursors' dark edge, a soft shadow; pale idle, warm a monster aimed, red
+// the locked one aimed (the game's cursors' colours)
 enum class Hold : uint8_t { Idle, Aimed, Locked };
-panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px);
+Art crosshair(CrosshairStyle style, Hold hold, float size);
 // A picture of the game's tinted as the crosshair of `hold` is (the lock's marks: Locked, red)
 panel::Picture tinted(const spr::Image& im, Hold hold);
 // 3.0.24-beta.117 (the 3D combat concept: the locked one off the screen): an arrow pointing up, red in the cursors'
