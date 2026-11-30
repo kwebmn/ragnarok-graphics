@@ -38,6 +38,15 @@ long takeWheel();  // DirectInput's wheel counts kept since the last take
 // 3.0.19-beta.34 (the 3D view's concept: «1–9 ... по цели под прицелом или по захваченной»): the 3D view's target for
 // the keys' attack and slots (Controller::preferTarget); 0 none
 void preferTarget(uint32_t id);
+// 3.0.24-beta.115 (the 3D combat concept): the 3D view on - the controller's crosshair mode (Controller::
+// setCrosshairMode); whether the pad's world is known (its session in the game); the world's order (targetOrder:
+// hitting the character first, then nearest), the monsters hitting it (hittingMe); whether a lock is kept (the
+// monster in the world within kKeepReach - on the screen or not). On the game's thread.
+void crosshairMode(bool on);
+bool worldKnown();
+std::vector<uint32_t> targetOrder();
+std::vector<uint32_t> hittingMe();
+bool keepsLock(uint32_t id);
 // The mouse's moves since the last take; false: no poll held yet (the runtime not on the mouse - the cursor's own move
 // is the view's then)
 bool takeLook(long& dx, long& dy);

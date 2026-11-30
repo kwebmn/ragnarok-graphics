@@ -2207,6 +2207,36 @@ void preferTarget(uint32_t id) {
     if (healthy() && s.session) s.session->control().preferTarget(id);
 }
 
+void crosshairMode(bool on) {
+    State& s = S();
+    if (healthy() && s.session) s.session->control().setCrosshairMode(on);
+}
+
+bool worldKnown() {
+    State& s = S();
+    return healthy() && s.session && s.session->world().inGame();
+}
+
+std::vector<uint32_t> targetOrder() {
+    if (!worldKnown()) return {};
+    return uapad::targetOrder(S().session->world(), GetTickCount(), {});
+}
+
+std::vector<uint32_t> hittingMe() {
+    if (!worldKnown()) return {};
+    return uapad::hittingMe(S().session->world(), GetTickCount());
+}
+
+bool keepsLock(uint32_t id) {
+    if (!worldKnown() || id == 0) return false;
+    const WorldState& w = S().session->world();
+    const auto a = w.actors().find(id);
+    if (a == w.actors().end() || !w.isMonster(a->second)) return false;
+    const uint32_t now = GetTickCount();
+    const std::optional<Cell> at = w.actorPos(id, now);
+    return at && cellDistance(w.selfPos(now), *at) <= kKeepReach;
+}
+
 bool takeLook(long& dx, long& dy) {
     State& s = S();
     dx = s.hold.dx;

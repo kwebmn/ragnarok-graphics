@@ -147,6 +147,20 @@ uint32_t nextLock(const std::vector<AimBox>& boxes, float cx, float cy, uint32_t
     return order[0].second;
 }
 
+uint32_t tabNext(const std::vector<uint32_t>& order, uint32_t current, int dir) {
+    if (order.empty()) return 0;
+    const auto at = std::find(order.begin(), order.end(), current);
+    if (at == order.end() || current == 0) return dir < 0 ? order.back() : order.front();
+    const size_t i = size_t(at - order.begin()), n = order.size();
+    return order[dir < 0 ? (i + n - 1) % n : (i + 1) % n];
+}
+
+uint32_t lockAfter(uint32_t locked, bool kept, const std::vector<uint32_t>& hitting) {
+    if (locked == 0) return 0;
+    if (kept) return locked;
+    return hitting.empty() ? 0 : hitting.front();
+}
+
 bool monsterClass(int cls) { return cls >= 1001 && cls <= 3999; }
 
 uint32_t skillTargetOf(int wait, uint32_t pointed, int pointedClass, uint32_t aimed, uint32_t own, bool shift) {
