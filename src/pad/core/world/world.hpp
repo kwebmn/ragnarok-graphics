@@ -86,6 +86,9 @@ public:
     // which the pad does not read, and those dressed as monsters look like monsters.
     bool isNpc(const Actor& a) const;
     std::optional<uint32_t> lastHitMs(uint32_t target) const;  // last time *we* hit `target`
+    // 3.0.24-beta.115 (the 3D combat concept: «кто бьет»): the last time `id` hit or attacked *us* (an action of
+    // 0x008a on us but sit, stand and pick up - a dodge counts; a skill of 0x01de/0x0114/0x0115 on us not ours)
+    std::optional<uint32_t> hitMeMs(uint32_t id) const;
 
     const std::unordered_map<uint32_t, GroundItem>& groundItems() const { return items_; }
     std::optional<InvEntry> findUsable(uint16_t itemId) const;
@@ -116,6 +119,7 @@ private:
     uint32_t ownPet_ = 0;
     std::unordered_map<uint32_t, Actor> actors_;
     std::unordered_map<uint32_t, uint32_t> lastHit_;
+    std::unordered_map<uint32_t, uint32_t> lastHitMe_;  // 3.0.24-beta.115: hitMeMs
     std::unordered_map<uint32_t, GroundItem> items_;
     std::unordered_map<uint16_t, InvEntry> inventory_;  // by protocol index
     std::unordered_map<uint16_t, SkillInfo> skills_;

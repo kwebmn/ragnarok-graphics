@@ -16,6 +16,7 @@ void WorldState::reset(uint32_t selfId) {
 void WorldState::clearMap() {
     actors_.clear();
     lastHit_.clear();
+    lastHitMe_.clear();
     items_.clear();
     lastMove_.reset();
     sitting_ = false;
@@ -52,6 +53,12 @@ bool WorldState::isNpc(const Actor& a) const {
 bool WorldState::isMonster(const Actor& a) const {
     // Mob db ids; pets carry battle_config.pet_hair_style (100) in the hair field.
     return a.cls >= 1001 && a.cls <= 3999 && a.hair == 0 && a.id != ownPet_;
+}
+
+std::optional<uint32_t> WorldState::hitMeMs(uint32_t id) const {
+    const auto it = lastHitMe_.find(id);
+    if (it == lastHitMe_.end()) return std::nullopt;
+    return it->second;
 }
 
 std::optional<uint32_t> WorldState::lastHitMs(uint32_t target) const {
@@ -153,6 +160,7 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
                 } else {
                     actors_.erase(e.id);
                     lastHit_.erase(e.id);
+                    lastHitMe_.erase(e.id);
                 }
             } else if constexpr (std::is_same_v<T, EvActor>) {
                 if (e.id == selfId_) return;
@@ -183,6 +191,9 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
             } else if constexpr (std::is_same_v<T, EvPetInfo>) {
                 if (e.type == 0) ownPet_ = e.id;
             } else if constexpr (std::is_same_v<T, EvAction>) {
+                // 3.0.24-beta.115: an attack on us (types 1 pick up, 2 sit, 3 stand are none)
+                if (e.dst == selfId_ && e.src != selfId_ && e.src != 0 && e.type != 1 && e.type != 2 && e.type != 3)
+                    lastHitMe_[e.src] = nowMs;
                 if (e.src != selfId_) return;
                 if (e.type == 2 || e.type == 3) {
                     sitting_ = e.type == 2;
@@ -191,6 +202,7 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
                 }
             } else if constexpr (std::is_same_v<T, EvSkillHit>) {
                 if (e.src == selfId_ && e.dst != selfId_) lastHit_[e.dst] = nowMs;
+                if (e.dst == selfId_ && e.src != selfId_ && e.src != 0) lastHitMe_[e.src] = nowMs;  // beta.115
             } else if constexpr (std::is_same_v<T, EvGroundItem>) {
                 items_[e.id] = GroundItem{e.id, e.item, e.pos};
             } else if constexpr (std::is_same_v<T, EvGroundItemGone>) {
