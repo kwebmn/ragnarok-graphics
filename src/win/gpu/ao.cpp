@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "core/grass3d.hpp"
+#include "core/grass_card.hpp"
 #include "core/d3d7.hpp"
 #include "core/daylight.hpp"
 #include "core/game_camera.hpp"
@@ -39,15 +40,17 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC fullScreenPipeline(ID3D12RootSignature* root,
 
 bool Renderer::Impl::effectPass(ID3D12PipelineState* pso, ID3D12Resource* dst, D3D12_RESOURCE_STATES& dstState,
                                 D3D12_CPU_DESCRIPTOR_HANDLE dstRtv, int dstW, int dstH, Constants& c, UINT srv0,
-                                bool scene, UINT srv1, const D3D12_RECT* clip, UINT vertices, UINT sceneT5) {
+                                bool scene, UINT srv1, const D3D12_RECT* clip, UINT vertices, UINT sceneT5,
+                                const StageSetup* sampler1) {
     StageSetup linearClamp;
     linearClamp.addressU = linearClamp.addressV = d3d7::TADDRESS_CLAMP;
     linearClamp.magFilter = d3d7::TFG_LINEAR;
     linearClamp.minFilter = d3d7::TFN_LINEAR;
     linearClamp.mipFilter = d3d7::TFP_NONE;
-    if (!makeRoom(linearClamp, linearClamp, 0, scene ? 5 : 2)) return false;  // before the pass records anything
+    const StageSetup& s1 = sampler1 ? *sampler1 : linearClamp;  // 3.0.24-beta.111: the grass's cards' own
+    if (!makeRoom(linearClamp, s1, 0, scene ? 5 : 2)) return false;  // before the pass records anything
     placeSamples(false);
-    const D3D12_GPU_DESCRIPTOR_HANDLE samplers = samplerTable(linearClamp, linearClamp, 0);
+    const D3D12_GPU_DESCRIPTOR_HANDLE samplers = samplerTable(linearClamp, s1, 0);
     const D3D12_GPU_DESCRIPTOR_HANDLE textures = textureTable(srv0, srv1 == kNoSrv ? srv0 : srv1);
     transition(dst, dstState, D3D12_RESOURCE_STATE_RENDER_TARGET);
     const D3D12_VIEWPORT vp{0.0f, 0.0f, float(dstW), float(dstH), 0.0f, 1.0f};
@@ -444,13 +447,14 @@ bool Renderer::Impl::applyGrass3d() {
         c.sourceClamp[3] = float(g.width) + 1024.0f * float(g.height);
         cells = groundCellsSrv;
     }
+    if (!ensureGrassCard()) return true;  // 3.0.24-beta.111: no cards' picture - no grass in the 3D view
     if (grass3dLogged != mapName) {
         grass3dLogged = mapName;
-        LOG_INFO("3D grass: on %s - a meadow: %u roots round the eye in %d rings, %.1f apart at first (%.0f each "
-                 "way, %.0f in all), tufts of %u bent blades near and %u further off, each root found once a frame "
-                 "(%dx%d)%s",
-                 mapName.c_str(), grid.blades(), grid.rings, double(grid.step), double(grid.reachOf(0)),
-                 double(grid.reach()), grass3d::kBladesNear, grass3d::kBladesFar, grid.side, grid.side * grid.rings,
+        LOG_INFO("3D grass: on %s - a meadow of cards: %u clumps round the eye in %d rings, %.1f apart at first (%.0f "
+                 "each way, %.0f in all), %u crossed cards a clump near and %u further off, each root found once a "
+                 "frame (%dx%d)%s",
+                 mapName.c_str(), grid.clumps(), grid.rings, double(grid.step), double(grid.reachOf(0)),
+                 double(grid.reach()), grass3d::kCardsNear, grass3d::kCardsFar, grid.side, grid.side * grid.rings,
                  cells != kNoSrv ? ", on the map's own ground" : "");
     }
     // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»), 3.0.24-beta.110: the roots first, each once -
@@ -493,8 +497,63 @@ bool Renderer::Impl::applyGrass3d() {
         grass3dLastRings = grid.rings;
         grass3dLastStep = grid.step;
     }
-    return worldPass(pso, w, h, c, grass3dRootsSrv, true, held ? trampleSrv : grass3dRootsSrv, nullptr,
-                     grid.vertices(), cells);
+    // 3.0.24-beta.111: the clumps' cards (meadow_vs, meadow_ps) - the cards' picture t1, sampled by s1 with its mips
+    StageSetup cardSampler;
+    cardSampler.addressU = cardSampler.addressV = d3d7::TADDRESS_CLAMP;
+    cardSampler.magFilter = d3d7::TFG_LINEAR;
+    cardSampler.minFilter = d3d7::TFN_LINEAR;
+    cardSampler.mipFilter = d3d7::TFP_LINEAR;
+    return worldPass(pso, w, h, c, grass3dRootsSrv, true, grass3dCardSrv, nullptr, grid.vertices(), cells,
+                     &cardSampler);
+}
+
+// 3.0.24-beta.111 (the owner: the 3D grass «огромные стебли, не выглядит как трава, толстые очень» - way Б): the cards'
+// picture (core grass_card) and its mips, uploaded once; false when it cannot be made (logged once: no grass in the
+// 3D view)
+bool Renderer::Impl::ensureGrassCard() {
+    if (grass3dCard) return true;
+    if (grass3dCardFailed) return false;
+    const std::vector<grass_card::Level> levels = grass_card::make();
+    grass3dCard = createTexture2D(device, levels[0].width, levels[0].height, int(levels.size()),
+                                  DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_NONE,
+                                  D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
+    if (grass3dCard && grass3dCardSrv == kNoSrv) grass3dCardSrv = allocSrv();
+    if (!grass3dCard || grass3dCardSrv == kNoSrv) {
+        releaseCom(grass3dCard);
+        grass3dCardFailed = true;  // not tried again
+        LOG_ERROR("3D grass: no video memory for its cards' picture - no grass in the 3D view");
+        return false;
+    }
+    grass3dCardState = D3D12_RESOURCE_STATE_COPY_DEST;
+    nameResource(grass3dCard, "3D grass cards' picture");
+    device->CreateShaderResourceView(grass3dCard, nullptr, cpuSrvHandle(grass3dCardSrv));
+    for (size_t k = 0; k < levels.size(); ++k) {
+        const grass_card::Level& l = levels[k];
+        const UINT rowBytes = UINT(l.width) * 4u, pitch = (rowBytes + 255u) & ~255u;
+        const Upload u = allocUpload(UINT64(pitch) * UINT64(l.height), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+        if (!u.cpu) {  // tried again next frame
+            releaseCom(grass3dCard);
+            return false;
+        }
+        for (int y = 0; y < l.height; ++y)
+            std::memcpy(u.cpu + size_t(y) * pitch, l.rgba.data() + size_t(y) * rowBytes, rowBytes);
+        D3D12_TEXTURE_COPY_LOCATION src{}, to{};
+        src.pResource = slots[slot].upload;
+        src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        src.PlacedFootprint.Offset = u.offset;
+        src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        src.PlacedFootprint.Footprint.Width = UINT(l.width);
+        src.PlacedFootprint.Footprint.Height = UINT(l.height);
+        src.PlacedFootprint.Footprint.Depth = 1;
+        src.PlacedFootprint.Footprint.RowPitch = pitch;
+        to.pResource = grass3dCard;
+        to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        to.SubresourceIndex = UINT(k);
+        list->CopyTextureRegion(&to, 0, 0, 0, &src, nullptr);
+    }
+    transition(grass3dCard, grass3dCardState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    LOG_INFO("3D grass: the cards' picture %dx%d, %zu levels", levels[0].width, levels[0].height, levels.size());
+    return true;
 }
 
 // 3.0.20-beta.47: the 3D view's grass's roots' picture and its pipeline; false when they cannot be made (logged

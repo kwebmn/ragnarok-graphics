@@ -9,22 +9,17 @@ namespace uagfx::grass3d {
 // game's own distance. The renderers' grass3d_vs makes a triangle a blade, its root on what the picture shows under
 // it, on a grid the world's own round the eye (the blades stay put as it moves): side x side of them, step apart,
 // thinned past 60 % of its reach. Fewer and further apart for a weak card or keep_fps (EffectSettings::grassThin).
-constexpr int kSide = 220, kSideThin = 140;
-constexpr float kStep = 0.5f, kStepThin = 0.6f;
-// 3.0.19-beta.38 (R-ZMGYMM «трава есть но слабая и практически не видно», R-WGTX3Z «травы нету»): a tuft of kTuft
-// blades a root, taller, turned to the camera, darker at the root and lighter at the tip - one thin blade of the
-// ground's own colour was lost in it
-// 3.0.20-beta.47 (the owner's «делай 1-9», 1 - «Трава-луг»; R-YAB82P «трава гораздо лучше, но в 3д она не
-// смотрится»: short straight triangles of one height and the ground's own colour - a brush): the meadow. A tuft of
-// bent blades - kBladesNear of kLinksNear links in the first ring, kBladesFar of kLinksFar further off (a link a quad,
-// the last a point); the field's own clumps and bald spots (tallOf, chanceOf by its noise), the blades going down to
-// nothing by the green's edge (edgeOf), a root's colour that of the ground round it. A root is found once a frame, a
-// texel of the roots' picture (side wide, a ring a band of side rows; the renderers' meadow_roots_ps) - beta.33-46
-// searched it anew for each of a tuft's nine vertices. Looked at on prt_fild08's own ground pictures before the
-// shader: /root/uagfx-tools/audit/meadow/meadow_sim.py
-constexpr uint32_t kBladesNear = 4, kBladesFar = 3;
-constexpr uint32_t kLinksNear = 3, kLinksFar = 2;
-constexpr uint32_t bladeVertices(uint32_t links) { return links * 6u - 3u; }
+// 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень» - way Б, «пучки-картинки»): a
+// clump of cards each 0.9 units (the same reach - 120 a side; 1.1 and 80 for a weak card), 43 200 root slots for the
+// blades' 145 200
+constexpr int kSide = 120, kSideThin = 80;
+constexpr float kStep = 0.9f, kStepThin = 1.1f;
+// 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень», way Б of
+// uaro.kiev.ua/docs/grass-3d/): a clump of crossed cards - kCardsNear in the first ring, kCardsFar further off -,
+// each a picture of many thin blades (core grass_card), six vertices a card (two triangles). Until now
+// (3.0.20-beta.47, the meadow) a tuft of four bent blades 0.22-0.33 wide, widened past 27.5 units to keep their width
+// on the screen: some 5.5 million vertices a frame; now some 600 000
+constexpr uint32_t kCardsNear = 3, kCardsFar = 2, kCardVertices = 6;
 // 3.0.20-beta.25 (R-6YX3UF «трава в 3д режимі трошки далі не видна і якась вона не дуже»: none past some 55 units, its
 // edge thinned at random): rings of roots round the eye - the first as the grid was, each further one twice as far
 // out, its roots twice as far apart (side x side of them again, those of the rings within left out).
@@ -40,10 +35,8 @@ struct Grid {
     float step = kStep;
     int rings = kRings;
     uint32_t roots() const { return uint32_t(side) * uint32_t(side); }  // a ring's
-    uint32_t blades() const { return roots() * uint32_t(rings); }        // the roots of them all
-    uint32_t tuftVertices(int ring) const {
-        return ring == 0 ? kBladesNear * bladeVertices(kLinksNear) : kBladesFar * bladeVertices(kLinksFar);
-    }
+    uint32_t clumps() const { return roots() * uint32_t(rings); }        // the roots of them all
+    uint32_t tuftVertices(int ring) const { return (ring == 0 ? kCardsNear : kCardsFar) * kCardVertices; }
     uint32_t vertices() const { return roots() * (tuftVertices(0) + tuftVertices(1) * uint32_t(rings - 1)); }
     float stepOf(int ring) const { return step * float(1 << ring); }
     float fullTo() const { return float(side / 4) * step; }  // every root up to it
@@ -51,9 +44,9 @@ struct Grid {
     float reach() const { return reachOf(rings - 1); }
 };
 inline Grid gridFor(bool thin) { return thin ? Grid{kSideThin, kStepThin, kRingsThin} : Grid{kSide, kStep, kRings}; }
-// 3.0.20-beta.47: which corner a vertex is - the furthest ring's tufts first (the painter's order: the near blades
-// over the far), a tuft's blades in turn, a blade's quads from its root (two triangles each), then its point. joint:
-// 0 the root ... the links' number the tip; side: -1, 1, 0 the tip itself
+// which corner a vertex is - the furthest ring's clumps first (the painter's order: the near cards over the far), a
+// clump's cards in turn, a card's two triangles: bottom left, bottom right, top right; bottom left, top right, top
+// left. joint: 0 the bottom, 1 the top; side: -1 left, 1 right
 struct Corner {
     int ring = 0;
     uint32_t tuft = 0, member = 0, joint = 0;
@@ -69,20 +62,14 @@ inline Corner cornerOf(const Grid& g, uint32_t vertex) {
         c.ring = g.rings - 1 - int(turn);
         local = vertex - turn * ringVertices;
     }
-    const uint32_t links = c.ring == 0 ? kLinksNear : kLinksFar;
-    const uint32_t perBlade = bladeVertices(links), perTuft = g.tuftVertices(c.ring);
+    const uint32_t perTuft = g.tuftVertices(c.ring);
     c.tuft = local / perTuft;
-    const uint32_t v = local % perTuft, k = v % perBlade;
-    c.member = v / perBlade;
-    if (k >= 6u * (links - 1u)) {  // its point: the last joint's two corners, then the tip
-        const uint32_t t = k - 6u * (links - 1u);
-        c.joint = t == 2u ? links : links - 1u;
-        c.side = t == 0u ? -1 : t == 1u ? 1 : 0;
-    } else {
-        const int joints[6] = {0, 0, 1, 1, 0, 1}, sides[6] = {-1, 1, -1, -1, 1, 1};
-        c.joint = k / 6u + uint32_t(joints[k % 6u]);
-        c.side = sides[k % 6u];
-    }
+    const uint32_t v = local % perTuft, k = v % kCardVertices;
+    c.member = v / kCardVertices;
+    const uint32_t joints[6] = {0, 0, 1, 0, 1, 1};
+    const int sides[6] = {-1, 1, 1, -1, 1, -1};
+    c.joint = joints[k];
+    c.side = sides[k];
     return c;
 }
 // the root (its column and row on a ring's grid) of the tuft drawn n-th: row by row from the furthest, the rows
@@ -121,12 +108,6 @@ inline float edgeOf(float share) {
     const float a = (share - kEdgeFrom) / kEdgeBand;
     return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
 }
-// the fourth blade of a first-ring tuft: whole near, gone before the ring's edge (the next ring draws three)
-inline float fourthOf(const Grid& g, float dist) {
-    const float a = (dist - g.fullTo() * 1.25f) / (g.fullTo() * 0.55f);
-    const float t = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
-    return 1.0f - t * t * (3.0f - 2.0f * t);
-}
 // the ring a root `dist` from the eye is of; -1 past them all
 inline int ringOf(const Grid& g, float dist) {
     for (int k = 0; k < g.rings; ++k)
@@ -157,8 +138,12 @@ inline float taperOf(const Grid& g, float dist) {
     const float t = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
     return 1.0f - t * t * (3.0f - 2.0f * t);
 }
-// a blade's width (times the nearest's) - as wide on the screen past `full` - and height (a third more a level wanted)
-inline float widthAt(float dist, float full) { return dist <= full ? 1.0f : dist / full; }
+// 3.0.24-beta.111: a card's width (times the nearest's) - kCardWideMore more a level wanted, so the sparser clumps far
+// off still cover - and a tuft's height (a third more a level wanted)
+constexpr float kCardWide = 1.3f, kCardWideRange = 0.6f, kCardWideMore = 0.6f, kCardTall = 0.8f;
+inline float cardWidthAt(float need, int rings) {
+    return 1.0f + kCardWideMore * (need < float(rings - 1) ? need : float(rings - 1));
+}
 inline float heightAt(float need, int rings) {
     return 1.0f + 0.35f * (need < float(rings - 1) ? need : float(rings - 1));
 }
@@ -216,22 +201,4 @@ inline bool lastTexel(int side, float pitch, float eyeX, float eyeZ, float lastX
     lastRow = row + int(std::floor(eyeZ / pitch) - std::floor(lastZ / pitch));
     return lastColumn >= 0 && lastRow >= 0 && lastColumn < side && lastRow < side;
 }
-// 3.0.20-beta.26 (R-PKPE9D, under DLSS's jitter): a blade narrower than kMinPixels on the target drawn that wide, as
-// much fainter - a far blade under two pixels wide flickered from frame to frame
-// 3.0.20-beta.27: at most kMostWider times (a blade seen nearly edge on), its coverage the same - alpha 1 / wider
-constexpr float kMinPixels = 2.0f, kMostWider = 6.0f;  // 3.0.20-beta.29: 2 (R-DWKJEN: side-on blades faded)
-inline void fadeOf(float pixels, float& wider, float& alpha) {
-    if (pixels >= kMinPixels) {
-        wider = alpha = 1.0f;
-        return;
-    }
-    if (pixels <= 0.0f) {
-        wider = 1.0f;
-        alpha = 0.0f;
-        return;
-    }
-    wider = kMinPixels / pixels < kMostWider ? kMinPixels / pixels : kMostWider;
-    alpha = 1.0f / wider;
-}
-
 }  // namespace uagfx::grass3d

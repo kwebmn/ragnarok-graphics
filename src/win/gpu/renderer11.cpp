@@ -15,6 +15,7 @@
 #include <string>
 
 #include "core/grass3d.hpp"
+#include "core/grass_card.hpp"
 #include "core/cast_look.hpp"
 #include "core/cave_look.hpp"
 #include "core/mage_looks.hpp"
@@ -261,6 +262,10 @@ Renderer11::~Renderer11() {
     dropTarget(grass3dRootsLast_);  // 3.0.24-beta.108
     dropTarget(grass3dRootsNow_);  // 3.0.24-beta.110
     drop(grass3dHoldPs_);
+    drop(grassCardSampler_);  // 3.0.24-beta.111
+    drop(grassCardSrv_);
+    drop(grassCard_);
+    grassCardFailed_ = false;
     grass3dLastMap_.clear();
     drop(weather3dVs_);  // 3.0.19-beta.40
     drop(weather3dPs_);
@@ -3611,13 +3616,14 @@ void Renderer11::applyGrass3d() {
         c.sourceClamp[2] = 1.0f / g.side;
         c.sourceClamp[3] = float(g.width) + 1024.0f * float(g.height);
     }
+    if (!ensureGrassCard()) return;  // 3.0.24-beta.111: no cards' picture - no grass in the 3D view
     if (grass3dLogged_ != map_) {
         grass3dLogged_ = map_;
-        LOG_INFO("3D grass: on %s - a meadow: %u roots round the eye in %d rings, %.1f apart at first (%.0f in all), "
-                 "tufts of %u bent blades near and %u further off, each root found once a frame (%dx%d, Direct3D "
-                 "11)%s",
-                 map_.c_str(), grid.blades(), grid.rings, double(grid.step), double(grid.reach()),
-                 grass3d::kBladesNear, grass3d::kBladesFar, grid.side, grid.side * grid.rings,
+        LOG_INFO("3D grass: on %s - a meadow of cards: %u clumps round the eye in %d rings, %.1f apart at first (%.0f "
+                 "in all), %u crossed cards a clump near and %u further off, each root found once a frame (%dx%d, "
+                 "Direct3D 11)%s",
+                 map_.c_str(), grid.clumps(), grid.rings, double(grid.step), double(grid.reach()),
+                 grass3d::kCardsNear, grass3d::kCardsFar, grid.side, grid.side * grid.rings,
                  cells ? ", on the map's own ground" : "");
     }
     // 3.0.20-beta.47 (the meadow, as Direct3D 12's applyGrass3d): the roots first, each once - a texel of their
@@ -3690,12 +3696,54 @@ void Renderer11::applyGrass3d() {
     ctx_->VSSetConstantBuffers(0, 1, &constants_);
     ctx_->PSSetConstantBuffers(0, 1, &constants_);
     passSamplers();
-    ID3D11ShaderResourceView* views[6] = {grass3dRoots_.srv, nullptr, scene_.srv, depthSrv_, nullptr, cells};
-    ctx_->VSSetShaderResources(0, 6, views);  // the tufts from their roots' picture; the picture's depth hides them
+    ctx_->PSSetSamplers(1, 1, &grassCardSampler_);  // 3.0.24-beta.111: the cards' picture with its mips
+    ID3D11ShaderResourceView* views[6] = {grass3dRoots_.srv, grassCardSrv_, scene_.srv, depthSrv_, nullptr, cells};
+    ctx_->VSSetShaderResources(0, 6, views);  // the clumps from their roots' picture; the picture's depth hides them
     ctx_->PSSetShaderResources(0, 6, views);
     ctx_->Draw(grid.vertices(), 0);
     ctx_->PSSetShaderResources(0, 6, none);
     ctx_->VSSetShaderResources(0, 6, none);
+}
+
+// 3.0.24-beta.111 (Direct3D 12's ensureGrassCard): the cards' picture (core grass_card) with its mips and its sampler,
+// made once; false when they cannot be made (logged once: no grass in the 3D view)
+bool Renderer11::ensureGrassCard() {
+    if (grassCard_ && grassCardSrv_ && grassCardSampler_) return true;
+    if (grassCardFailed_) return false;
+    const std::vector<grass_card::Level> levels = grass_card::make();
+    D3D11_TEXTURE2D_DESC d{};
+    d.Width = UINT(levels[0].width);
+    d.Height = UINT(levels[0].height);
+    d.MipLevels = UINT(levels.size());
+    d.ArraySize = 1;
+    d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    d.SampleDesc.Count = 1;
+    d.Usage = D3D11_USAGE_IMMUTABLE;
+    d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    std::vector<D3D11_SUBRESOURCE_DATA> data(levels.size());
+    for (size_t k = 0; k < levels.size(); ++k) {
+        data[k].pSysMem = levels[k].rgba.data();
+        data[k].SysMemPitch = UINT(levels[k].width) * 4u;
+    }
+    D3D11_SAMPLER_DESC s{};
+    s.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    s.MaxAnisotropy = 1;
+    s.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    s.MaxLOD = D3D11_FLOAT32_MAX;
+    if (FAILED(device_->CreateTexture2D(&d, data.data(), &grassCard_)) ||
+        FAILED(device_->CreateShaderResourceView(grassCard_, nullptr, &grassCardSrv_)) ||
+        FAILED(device_->CreateSamplerState(&s, &grassCardSampler_))) {
+        drop(grassCardSampler_);
+        drop(grassCardSrv_);
+        drop(grassCard_);
+        grassCardFailed_ = true;  // not tried again
+        LOG_ERROR("3D grass: no video memory for its cards' picture - no grass in the 3D view (Direct3D 11)");
+        return false;
+    }
+    LOG_INFO("3D grass: the cards' picture %dx%d, %zu levels (Direct3D 11)", levels[0].width, levels[0].height,
+             levels.size());
+    return true;
 }
 
 void Renderer11::applyGrass() {

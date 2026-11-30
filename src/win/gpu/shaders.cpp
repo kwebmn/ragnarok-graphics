@@ -3507,9 +3507,9 @@ struct BladeOut {
     float3 colour : TEXCOORD0;
     float viewZ : TEXCOORD1;
     float tip : TEXCOORD2;    // how far up the blade, 0-1
-    float fade : TEXCOORD3;   // 3.0.20-beta.26: a thin blade's alpha (core grass3d::fadeOf)
-    float4 head : TEXCOORD4;  // a flower's colour; a: from where up its stem it shows (0: no flower)
-    float across : TEXCOORD5;  // -1 and 1 the blade's edges
+    float fade : TEXCOORD3;   // its alpha
+    float4 head : TEXCOORD4;  // a flower's colour; a: 1 a clump with flowers (0: none)
+    float2 uv : TEXCOORD5;    // 3.0.24-beta.111: on the cards' picture (core grass_card)
 };
 // 3.0.20-beta.26 (R-PKPE9D «впечатление что трава мигает»): core grass3d's greenness and growOf, the same sums
 float bladeGreen(float3 c) {
@@ -3757,41 +3757,35 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
 
 BladeOut meadow_vs(uint id : SV_VertexID) {
     BladeOut o;
-    o.pos = float4(2.0, 2.0, 2.0, 1.0);  // off the picture: no blade
+    o.pos = float4(2.0, 2.0, 2.0, 1.0);  // off the picture: no card
     o.colour = float3(0.0, 0.0, 0.0);
     o.viewZ = 0.0;
     o.tip = 0.0;
     o.fade = 0.0;
     o.head = float4(0.0, 0.0, 0.0, 0.0);
-    o.across = 0.0;
-    // which corner of which blade of which tuft (core grass3d::cornerOf): the furthest ring's tufts first
+    o.uv = float2(0.0, 0.0);
+    // 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень» - way Б of
+    // uaro.kiev.ua/docs/grass-3d/, «пучки-картинки»): a clump of crossed cards, each a picture of many thin blades
+    // (core grass_card), where the meadow's root stands. Which corner of which card of which clump (core
+    // grass3d::cornerOf): the furthest ring's clumps first, three cards in the first ring and two further off, a card
+    // two triangles - bottom left, bottom right, top right; bottom left, top right, top left
     uint side = max(uint(twinX + 0.5), 1u);
     uint rings = max(uint(twinH + 0.5), 1u);
-    uint ringVertices = side * side * 27u, outer = ringVertices * (rings - 1u);
+    uint ringVertices = side * side * 12u, outer = ringVertices * (rings - 1u);
     uint ring = 0u, local = id - outer;
     if (id < outer) {
         uint turn = id / ringVertices;
         ring = rings - 1u - turn;
         local = id - turn * ringVertices;
     }
-    uint links = ring == 0u ? 3u : 2u;
-    uint perBlade = links * 6u - 3u, perTuft = ring == 0u ? 60u : 27u;
-    uint tuft = local / perTuft, within = local % perTuft;
-    uint member = within / perBlade, k = within % perBlade;
-    uint joint = links;
-    float edgeOf = 0.0;  // -1, 1 the blade's edges; 0 its tip
-    if (k >= 6u * (links - 1u)) {  // its point: the last joint's two corners, then the tip
-        uint t = k - 6u * (links - 1u);
-        joint = t == 2u ? links : links - 1u;
-        edgeOf = t == 0u ? -1.0 : t == 1u ? 1.0 : 0.0;
-    } else {
-        uint c6 = k % 6u;
-        joint = k / 6u + (c6 == 2u || c6 == 3u || c6 == 5u ? 1u : 0u);
-        edgeOf = c6 == 0u || c6 == 2u || c6 == 3u ? -1.0 : 1.0;
-    }
-    // the tuft drawn at this turn: row by row from the furthest, the rows across the way the eye looks (tuftAt)
+    uint cards = ring == 0u ? 3u : 2u;
+    uint tuft = local / (cards * 6u), within = local % (cards * 6u);
+    uint card = within / 6u, k = within % 6u;
+    float sideOf = k == 0u || k == 3u || k == 5u ? -1.0 : 1.0;
+    float upOf = k == 2u || k == 4u || k == 5u ? 1.0 : 0.0;
+    // the clump drawn at this turn: row by row from the furthest, the rows across the way the eye looks (tuftAt)
     float3 ahead = float3(r6, r7, r8);
-    // 3.0.20-beta.69: inside a row from the furthest too (the tufts' overlaps flipped at the view's diagonals)
+    // 3.0.20-beta.69: inside a row from the furthest too (the overlaps flipped at the view's diagonals)
     uint a = tuft % side, b = tuft / side;
     uint column = ahead.x >= 0.0 ? side - 1u - a : a, row = ahead.z >= 0.0 ? side - 1u - b : b;
     if (abs(ahead.z) < abs(ahead.x)) {
@@ -3809,75 +3803,51 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     float y = root.x;
     float full = float(side / 4u) * step0;
     float dist = length(xz - eye.xz);
-    float wide = dist <= full ? 1.0 : dist / full;  // core widthAt: as wide on the screen past `full`
+    float need = dist <= full ? 0.0 : log2(dist / full);
     float3 rc = unpackBytes(root.z) / 255.0;
     float3 marks = unpackBytes(root.w);
     float hue = floor(marks.x * 0.5) / 127.0;
     bool flower = fmod(marks.x, 2.0) > 0.5;
     float2 hold = marks.yz / 255.0 * 2.0 - 1.0;
     if (abs(hold.x) < 0.01 && abs(hold.y) < 0.01) hold = float2(0.0, 0.0);  // a byte's half step is no push
-    // a blade of the tuft: its stem (0) the tallest and upright, the rest fanned out round it, shorter, bent over
-    float fm = float(member);
-    float2 seed = cell + float2(fm * 3.7, fm * 1.3);
-    float own = hash12(seed + 2.9);
-    float h = tall * (member == 0u ? 1.0 : 0.55 + 0.4 * own);
-    if (member == 3u) h *= 1.0 - smoothstep(full * 1.25, full * 1.8, dist);  // core fourthOf
-    if (h < 0.05) return o;
-    float fan = hash12(cell + 7.3) * 6.2832 + fm * 2.4 + (own - 0.5) * 0.9;
-    float2 outward = float2(cos(fan), sin(fan));
-    // the wind in waves over the field (the top view's gusts went in 2.7.10 - too faint from above; from the side
-    // a wave shows), a little flutter of the blade's own, the steps' push
+    // the card: its way along the ground (the clump's cards evenly round), its width - wider a level wanted, so the
+    // sparser clumps far off still cover (core kCardWide, kCardWideRange, cardWidthAt) - and its height (kCardTall of
+    // the tuft's)
+    float fc = float(card);
+    float own = hash12(cell + float2(fc * 3.7, fc * 1.3) + 2.9);
+    float turnBy = hash12(cell + 7.3) * 3.14159 + fc * 3.14159 / float(cards);
+    float2 along = float2(cos(turnBy), sin(turnBy));
+    float wide = (1.3 + 0.6 * hash12(cell + 3.3)) * (1.0 + 0.6 * min(need, float(rings - 1u)));
+    float h = tall * 0.8 * (0.85 + 0.3 * own);
+    // its top edge leans: the wind in waves over the field, a little flutter of its own, the steps' push, a little
+    // its own way across
     float2 wind = sourceRect.zw + float2(0.05, 0.04);
     float2 way = normalize(wind);
     float wave = dot(xz, way) * 0.09 - sharpen * 1.4 +
                  1.7 * sin(dot(xz, float2(-way.y, way.x)) * 0.05 + sharpen * 0.2);
-    float2 lean = outward * ((member == 0u ? 0.3 : 0.6 + 0.8 * own) * 0.30 * h) +
-                  wind * ((0.25 + 0.45 * (0.5 + 0.5 * sin(wave))) * h);
+    float2 lean = wind * ((0.15 + 0.30 * (0.5 + 0.5 * sin(wave))) * h);
     lean += float2(sin(sharpen * 1.3 + own * 6.2832), cos(sharpen * 1.1 + own * 4.4)) * (0.03 * h);
-    lean += hold * (1.6 * h);
+    lean += hold * (1.2 * h);
+    lean += float2(-along.y, along.x) * ((own - 0.5) * 0.35 * h);
     float over2 = dot(lean, lean) / max(h * h, 1e-4);
-    float droop = min(0.45, 0.5 * over2);  // the further it leans the lower its tip
-    float apart = member == 0u ? 0.0 : 0.05;
-    float3 p0 = float3(xz.x + outward.x * apart, y, xz.y + outward.y * apart);
-    float3 p2 = float3(p0.x + lean.x, y - h * (1.0 - droop), p0.z + lean.y);
-    float3 p1 = float3(p0.x + lean.x * 0.25, y - h * 0.62, p0.z + lean.y * 0.25);
-    float3 base = bladeView(p0);
-    if (base.z <= nearZ + 1.0 || bladeView(p2).z <= nearZ + 0.5) return o;  // the blade in front of the eye whole
-    // how far up the blade this joint is and how wide the blade there (the root's width 1); a flower's stem thin,
-    // its head a bud at its top (3.0.20-beta.29, R-DWKJEN: heads flat on the field lay about like shards)
-    bool stem = flower && member == 0u;
-    float f = float(joint) / float(links);
-    float share = (1.0 - f) * (1.0 + 0.6 * f);
-    if (stem) {
-        if (links == 3u) {
-            f = joint == 0u ? 0.0 : joint == 1u ? 0.55 : joint == 2u ? 0.8 : 1.0;
-            share = joint <= 1u ? 0.5 : joint == 2u ? 1.9 : 0.0;
-        } else {
-            f = joint == 0u ? 0.0 : joint == 1u ? 0.7 : 1.0;
-            share = joint == 0u ? 0.5 : joint == 1u ? 1.9 : 0.0;
-        }
-        o.head = float4(flowerColour(hash12(cell + 17.9), int(sourceRect.y + 0.5)) * (0.75 + 0.4 * rc.g),
-                        links == 3u ? 0.6 : 0.45);
-    }
-    float3 middle = (1.0 - f) * (1.0 - f) * p0 + 2.0 * f * (1.0 - f) * p1 + f * f * p2;
-    // across the blade: along the ground, square to the way it bends. 3.0.20-beta.26 (R-PKPE9D, under DLSS's jitter):
-    // one under kMinPixels across on the target that wide, at most kMostWider (6) times, as much fainter (core
-    // grass3d::fadeOf); 3.0.20-beta.35 (R-G8FGSV): widened across the view, not along its own way
-    float2 across2 = float2(-outward.y, outward.x) * ((0.11 + 0.055 * hash12(seed + 5.5)) * wide);
-    float2 right = float2(r0, r2);
-    right = dot(right, right) > 1e-8 ? normalize(right) : float2(1.0, 0.0);
-    float halfAcross = abs(dot(across2, right));  // its half width across the view, world units
-    float acrossPx = 2.0 * halfAcross / base.z * f0 * scale;  // target pixels
-    float wider = acrossPx >= 2.0 ? 1.0 : min(2.0 / max(acrossPx, 1e-3), 6.0);
-    o.fade = acrossPx >= 2.0 ? 1.0 : (acrossPx > 0.0 ? 1.0 / wider : 0.0);
-    if (o.fade < 0.03) return o;
-    across2 += right * (halfAcross * (wider - 1.0) * (dot(across2, right) < 0.0 ? -1.0 : 1.0));
-    float3 at = float3(middle.x + across2.x * share * edgeOf, middle.y, middle.z + across2.y * share * edgeOf);
+    float droop = min(0.4, 0.5 * over2);  // the further it leans the lower its top
+    // the clump in front of the eye whole: none of its cards (all the card's corners agree)
+    if (bladeView(float3(xz.x, y, xz.y)).z <= nearZ + 1.0) return o;
+    if (bladeView(float3(xz.x + lean.x, y - h * (1.0 - droop), xz.y + lean.y)).z <= nearZ + 0.5) return o;
+    float3 at = float3(xz.x + along.x * wide * 0.5 * sideOf, y, xz.y + along.y * wide * 0.5 * sideOf);
+    at += float3(lean.x, -h * (1.0 - droop), lean.y) * upOf;
     float3 v = bladeView(at);
-    // each blade a little its own, the field's patches of hue
-    o.colour = rc * (0.95 + 0.10 * hash12(seed + 8.8)) * (0.9 + 0.2 * hue);
-    o.tip = f;
-    o.across = edgeOf;
+    // the picture: one of its two variants side by side, flipped or not, by the clump's own numbers
+    float variant = hash12(cell + float2(fc * 5.1, 9.9)) < 0.5 ? 0.0 : 0.5;
+    float u = sideOf < 0.0 ? 0.0 : 1.0;
+    if (hash12(cell + float2(fc * 2.3, 4.1)) < 0.5) u = 1.0 - u;
+    o.uv = float2(variant + u * 0.5, 1.0 - upOf);
+    // each card a little its own, the field's patches of hue
+    o.colour = rc * (0.95 + 0.10 * own) * (0.9 + 0.2 * hue);
+    o.tip = upOf;
+    o.fade = 1.0;
+    if (flower && card == 0u)  // a clump with flowers: its first card's heads (the picture's R) in the map's colours
+        o.head = float4(flowerColour(hash12(cell + 17.9), int(sourceRect.y + 0.5)) * (0.75 + 0.4 * rc.g), 1.0);
     float2 px = float2(v.x / v.z * f0 + cx, v.y / v.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
     o.pos = float4(px.x * 2.0 / targetSize.x - 1.0, 1.0 - px.y * 2.0 / targetSize.y, 0.5, 1.0);
     o.viewZ = v.z;
@@ -3885,21 +3855,17 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
 }
 
 float4 meadow_ps(BladeOut i) : SV_Target {
+    // 3.0.24-beta.111 (way Б): the cards' picture (core grass_card; t1, s1 a linear sampler with mips) - R a flower's
+    // head, G the blades' shade (dark at their roots, light to their tips), A their coverage - by the root's colour
+    float4 card = tex1.Sample(samp1, i.uv);
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
     if (sceneZ < i.viewZ - 0.08) discard;  // something nearer in front of it
-    // 3.0.24-beta.109 (the owner: «на стебле травы мигает цвет»): a blade's edge pixels by the share of them it covers
-    // (its across's change a pixel: their distance to its edge) - not all or nothing, so DLSS's jitter (the grass in
-    // its mask: the frame's own colour taken there) no longer flips its edges a pixel at a time each frame
-    float cover = saturate((1.0 - abs(i.across)) / max(fwidth(i.across), 1e-4) + 0.5);
-    if (i.head.a > 0.0 && i.tip > i.head.a) return float4(i.head.rgb, i.fade * cover);  // a flower's bud
-    // 3.0.20-beta.47: darker at the root, lighter and a little yellower at the tip (0.60 to 1.22 of the ground's
-    // colour; beta.27's 0.65 to 1.25 ran even), its edges a little darker than its middle
-    float t = saturate(i.tip);
-    float up = 0.5 * sqrt(t) + 0.5 * t;
-    float3 c = i.colour * (0.60 + 0.62 * up) * float3(1.0 + 0.05 * t, 1.0 + 0.03 * t, 1.0 - 0.025 * t);
-    c *= 0.90 + 0.10 * (1.0 - abs(i.across));
-    return float4(c, i.fade * cover);
+    float a = card.a * i.fade;
+    if (a < 0.02) discard;
+    float3 c = i.colour * (0.25 + 0.95 * card.g) * (0.94 + 0.10 * i.tip);
+    if (i.head.a > 0.0 && card.r > 0.5) c = i.head.rgb;
+    return float4(c, a);
 }
 
 // 3.0.19-beta.40 (the owner's «делаем все по порядку»: in the 3D view the weather fell as flat layers over the

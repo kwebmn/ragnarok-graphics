@@ -2078,6 +2078,8 @@ void Renderer::Impl::destroy() {
     releaseCom(grass3dRoots);
     releaseCom(grass3dRootsLast);  // 3.0.24-beta.108
     releaseCom(grass3dRootsNow);  // 3.0.24-beta.110
+    releaseCom(grass3dCard);  // 3.0.24-beta.111
+    grass3dCardFailed = false;
     releaseCom(grass3dHoldPipeline);
     grass3dLastMap.clear();
     for (ID3D12PipelineState*& p : weather3dPipelines) releaseCom(p);  // 3.0.19-beta.40
