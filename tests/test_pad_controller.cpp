@@ -2390,3 +2390,77 @@ TEST(ctl_pad_attack_goes_to_the_3d_views_target) {
     c.tick(pad(kPadA), w, view(), 1000);
     CHECK_EQ(c.target(), 110000003u);
 }
+
+// 3.0.24-beta.115 (the 3D combat concept): in the 3D view (crosshair mode) the keys' attack takes the one hitting the
+// character, else the nearest; an auto-picked target is picked again until our first hit when one is 2 steps nearer
+namespace {
+TickOutput pressAttack(Controller& c, WorldState& w, uint32_t now) {
+    c.keyAction(Action{Action::Kind::Attack});
+    PadState p = pad();
+    p.keyActs = true;
+    return c.tick(p, w, view(), now);
+}
+}  // namespace
+
+TEST(crosshair_mode_attack_takes_the_attacker) {
+    Controller c(Config{});
+    c.setCrosshairMode(true);
+    WorldState w = world();
+    addMob(w, 110000001, Cell{102, 100});  // the nearest, idle
+    addMob(w, 110000002, Cell{107, 100});  // hitting us
+    w.apply(EvAction{110000002, kSelf, 0}, 900);
+    pressAttack(c, w, 1000);
+    CHECK_EQ(c.target(), 110000002u);
+}
+
+TEST(crosshair_mode_repicks_before_first_hit) {
+    Controller c(Config{});
+    c.setCrosshairMode(true);
+    WorldState w = world();
+    addMob(w, 110000001, Cell{106, 100});
+    pressAttack(c, w, 1000);
+    CHECK_EQ(c.target(), 110000001u);
+    addMob(w, 110000002, Cell{102, 100});  // 4 steps nearer, came before our first hit
+    c.tick(pad(), w, view(), 1100);
+    CHECK_EQ(c.target(), 110000002u);
+    addMob(w, 110000003, Cell{101, 100});  // 1 step nearer: not worth a switch
+    c.tick(pad(), w, view(), 1200);
+    CHECK_EQ(c.target(), 110000002u);
+}
+
+TEST(crosshair_mode_keeps_target_after_hit) {
+    Controller c(Config{});
+    c.setCrosshairMode(true);
+    WorldState w = world();
+    addMob(w, 110000001, Cell{106, 100});
+    pressAttack(c, w, 1000);
+    w.apply(EvAction{kSelf, 110000001, 0}, 1050);  // our hit lands: the fight is on
+    addMob(w, 110000002, Cell{102, 100});
+    c.tick(pad(), w, view(), 1100);
+    CHECK_EQ(c.target(), 110000001u);
+}
+
+TEST(crosshair_mode_never_switches_picked) {
+    Controller c(Config{});
+    c.setCrosshairMode(true);
+    WorldState w = world();
+    addMob(w, 110000001, Cell{106, 100});
+    c.preferTarget(110000001);  // the 3D view's lock
+    pressAttack(c, w, 1000);
+    addMob(w, 110000002, Cell{102, 100});
+    c.tick(pad(), w, view(), 1100);
+    CHECK_EQ(c.target(), 110000001u);
+}
+
+TEST(crosshair_mode_off_as_before) {
+    Controller c(Config{});
+    WorldState w = world();
+    addMob(w, 110000001, Cell{102, 100});
+    addMob(w, 110000002, Cell{107, 100});
+    w.apply(EvAction{110000002, kSelf, 0}, 900);
+    pressAttack(c, w, 1000);
+    CHECK_EQ(c.target(), 110000001u);  // the nearest, as ever
+    addMob(w, 110000003, Cell{101, 100});
+    c.tick(pad(), w, view(), 1100);
+    CHECK_EQ(c.target(), 110000001u);
+}

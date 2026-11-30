@@ -37,6 +37,7 @@ constexpr uint32_t kRingSettleMs = 150;
 constexpr double kRingTurn = 10.0 * kPi / 180.0;
 constexpr uint32_t kMarkAgainMs = 1000;
 constexpr uint32_t kReattackMs = 1000;  // standing still without a hit of ours this long: ask again
+constexpr int kRepickSteps = 2;  // 3.0.24-beta.115: an auto-picked target before our first hit gives way this nearer
 constexpr uint32_t kPickupGiveUpMs = 1000;  // still on the ground a second after we asked: not ours to take
 constexpr int kStopAhead = 2;
 constexpr int kPickupRadius = 10;
@@ -115,8 +116,12 @@ std::string cellsText(const Cell& a, const Cell& b) {
 
 }  // namespace
 
+std::vector<uint32_t> Controller::candidates(const WorldState& world, uint32_t now) const {
+    return crosshair_ ? targetOrder(world, now, blacklist_, &hurt_) : targetCandidates(world, now, blacklist_);
+}
+
 uint32_t Controller::takeNearest(const WorldState& world, uint32_t now, const char* why, TickOutput& out) {
-    const std::vector<uint32_t> c = targetCandidates(world, now, blacklist_);
+    const std::vector<uint32_t> c = candidates(world, now);
     if (c.empty()) return 0;
     const Cell me = world.selfPos(now);
     std::string note = std::string(why) + ": nearest of " + std::to_string(c.size()) + " within reach:";
@@ -150,7 +155,7 @@ void Controller::keyStep(const WorldState& world, uint32_t now, TickOutput& out)
 
 // Tab: the monsters within reach nearest first - the one after the target (the nearest when none), round again
 void Controller::cycleTarget(int dir, const WorldState& world, uint32_t now, TickOutput& out) {
-    const std::vector<uint32_t> c = targetCandidates(world, now, blacklist_);
+    const std::vector<uint32_t> c = candidates(world, now);
     if (c.empty()) {
         deny(out, "no monsters around");
         return;
@@ -170,7 +175,7 @@ void Controller::cycleTarget(int dir, const WorldState& world, uint32_t now, Tic
 }
 
 uint32_t Controller::nearestTarget(const WorldState& world, uint32_t now) const {
-    auto c = targetCandidates(world, now, blacklist_);
+    auto c = candidates(world, now);
     return c.empty() ? 0 : c.front();
 }
 
@@ -1223,6 +1228,20 @@ void Controller::maintainTarget(bool attackHeld, const WorldState& world, uint32
         target_ = 0;
         attackSent_ = false;
         engagedSinceMs_.reset();
+    }
+    // 3.0.24-beta.115 (the 3D combat concept, «если я иду и монстр отошел то считать ближайших в реальном времени»):
+    // an auto-picked target with none of our hits on it yet gives way to the order's first 2 steps nearer
+    if (crosshair_ && target_ != 0 && !picked_ && !approach_ && !world.lastHitMs(target_)) {
+        const std::vector<uint32_t> c = candidates(world, now);
+        if (!c.empty() && c.front() != target_) {
+            const Cell me = world.selfPos(now);
+            const std::optional<Cell> at = world.actorPos(target_, now), best = world.actorPos(c.front(), now);
+            if (at && best && cellDistance(me, *at) - cellDistance(me, *best) >= kRepickSteps) {
+                out.notes.push_back("target " + std::to_string(target_) + " not hit yet - " +
+                                    std::to_string(c.front()) + " is nearer");
+                setTarget(c.front(), now, out);
+            }
+        }
     }
     // A press fights the target until it is gone; holding A goes on to the next one.
     if (attackHeld)
