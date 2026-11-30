@@ -90,6 +90,11 @@ public:
     // (its crosshair's, the one its Tab locked; 0 none) - a key's attack or slot takes it for the target first, while
     // it is in the world
     void preferTarget(uint32_t id) { preferred_ = id; }
+    // 3.0.24-beta.115 (the 3D combat concept): the 3D view on - the targets in targetOrder's (hitting the character
+    // first, then nearest; `hurt` the HP per cents of the monsters on the screen, most hurt first in a tie), and an
+    // auto-picked target picked again until our first hit lands when the order's first is 2 steps nearer
+    void setCrosshairMode(bool on) { crosshair_ = on; }
+    void setHurt(std::unordered_map<uint32_t, int> hurt) { hurt_ = std::move(hurt); }
 
     void setBindings(const Bindings& bindings);
     const Bindings& bindings() const { return bindings_; }
@@ -224,6 +229,7 @@ private:
     void stepApproach(const WorldState& world, uint32_t now, TickOutput& out);
     void maintainTarget(bool attackHeld, const WorldState& world, uint32_t now, TickOutput& out);
     uint32_t nearestTarget(const WorldState& world, uint32_t now) const;
+    std::vector<uint32_t> candidates(const WorldState& world, uint32_t now) const;  // beta.115: the mode's order
     // The target a press goes for as it is: alive, and being fought or picked with the right stick. Any
     // other remembered target gives way to the nearest monster.
     bool keepsTarget(const WorldState& world) const;
@@ -287,6 +293,8 @@ private:
     std::vector<Action> keyActions_;  // 3.0.18-beta.209: the keys' actions waiting for the tick
     int keyCycle_ = 0;                // Tab (+) and Shift+Tab (-) pressed since the last tick
     uint32_t preferred_ = 0;  // 3.0.19-beta.34: preferTarget
+    bool crosshair_ = false;                  // 3.0.24-beta.115: setCrosshairMode
+    std::unordered_map<uint32_t, int> hurt_;  // 3.0.24-beta.115: setHurt
     bool keyFiring_ = false;          // a key's slot: no «whom?» choice (the D-pad's, not the keys')
     std::unordered_map<uint32_t, uint32_t> markedMs_;   // actor id -> when we last showed its "!"
     std::optional<Approach> approach_;
