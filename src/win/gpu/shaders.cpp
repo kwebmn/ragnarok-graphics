@@ -3740,6 +3740,16 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     float2 moved = floor(float2(r9, r11) / pitch) - floor(float2(holeX, holeY) / pitch);  // the grid's, texels
     int2 lt = int2(at.x, at.y - ring * side) + int2(moved);
     if (any(lt < int2(0, 0)) || any(lt >= int2(side, side))) return now;
+    // 3.0.24-beta.112 (the owner: «мигает когда иду»): a root passing between two rings as the eye moves - out of this
+    // ring's band one way, into it the other - goes and comes whole: the other ring holds it. It withered in one and
+    // sprouted in the other, two clumps on one spot for some frames along the ring's edge
+    float step0 = max(twinY, 0.05);
+    float2 cid = floor(float2(r9, r11) / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
+    float2 cell = cid * float(1 << ring);
+    float2 xz = (cell + 0.3 + 0.4 * float2(hash12(cell + 11.3), hash12(cell + 5.7))) * step0;
+    float reach = float(side / 4) * step0 * float(2 << ring), inner = ring > 0 ? reach * 0.5 : 0.0;
+    float dNow = length(xz - float2(r9, r11)), dLast = length(xz - float2(holeX, holeY));
+    if ((dNow < reach && dNow >= inner) != (dLast < reach && dLast >= inner)) return now;
     float4 before = tex1.Load(int3(lt.x, lt.y + ring * side, 0));
     float4 held = now;
     if (now.g > 0.0 && before.g > 0.0) {
@@ -3783,15 +3793,20 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     uint card = within / 6u, k = within % 6u;
     float sideOf = k == 0u || k == 3u || k == 5u ? -1.0 : 1.0;
     float upOf = k == 2u || k == 4u || k == 5u ? 1.0 : 0.0;
-    // the clump drawn at this turn: row by row from the furthest, the rows across the way the eye looks (tuftAt)
-    float3 ahead = float3(r6, r7, r8);
-    // 3.0.20-beta.69: inside a row from the furthest too (the overlaps flipped at the view's diagonals)
-    uint a = tuft % side, b = tuft / side;
-    uint column = ahead.x >= 0.0 ? side - 1u - a : a, row = ahead.z >= 0.0 ? side - 1u - b : b;
-    if (abs(ahead.z) < abs(ahead.x)) {
-        row = ahead.z >= 0.0 ? side - 1u - a : a;
-        column = ahead.x >= 0.0 ? side - 1u - b : b;
-    }
+    // 3.0.24-beta.112 (the owner: «мигает когда иду», «когда камеру двигаю тоже мигает»): the clump drawn at this
+    // turn - in rings round the window's middle from the outermost in (core grass3d::clumpAt), the painter's order by
+    // distance from the eye whichever way it looks. The rows across the view (tuftAt) flipped every overlap as the
+    // view turned past an axis or a diagonal
+    uint total = side * side;
+    uint m = total - 1u - min(tuft, total - 1u);
+    uint kr = uint(sqrt(float(m))) / 2u;
+    if ((2u * kr + 2u) * (2u * kr + 2u) <= m) kr += 1u;
+    if (kr > 0u && (2u * kr) * (2u * kr) > m) kr -= 1u;
+    uint pr = m - 4u * kr * kr, sr = 2u * kr + 1u, qr = pr / sr;
+    int ki = int(kr), ti = int(pr % sr);
+    int ra = qr == 0u ? ki : qr == 1u ? ki - ti : qr == 2u ? -(ki + 1) : -(ki + 1) + ti;
+    int rb = qr == 0u ? -(ki + 1) + ti : qr == 1u ? ki : qr == 2u ? ki - ti : -(ki + 1);
+    uint column = uint(int(side / 2u) + ra), row = uint(int(side / 2u) + rb);
     float4 root = tex0.Load(int3(int(column), int(row + ring * side), 0));
     float tall = root.y;
     if (tall <= 0.0) return o;
@@ -3815,10 +3830,14 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     // the tuft's)
     float fc = float(card);
     float own = hash12(cell + float2(fc * 3.7, fc * 1.3) + 2.9);
-    float turnBy = hash12(cell + 7.3) * 3.14159 + fc * 3.14159 / float(cards);
+    // 3.0.24-beta.112: the cards 60 degrees apart in every ring (core kCardTurn), the third gone before the first
+    // ring's edge (thirdOf): a clump crossing it keeps its cards
+    float turnBy = hash12(cell + 7.3) * 3.14159 + fc * 1.0471976;
     float2 along = float2(cos(turnBy), sin(turnBy));
     float wide = (1.3 + 0.6 * hash12(cell + 3.3)) * (1.0 + 0.6 * min(need, float(rings - 1u)));
     float h = tall * 0.8 * (0.85 + 0.3 * own);
+    if (card == 2u) h *= 1.0 - smoothstep(full * 1.25, full * 1.8, dist);
+    if (h < 0.05) return o;
     // its top edge leans: the wind in waves over the field, a little flutter of its own, the steps' push, a little
     // its own way across
     float2 wind = sourceRect.zw + float2(0.05, 0.04);
