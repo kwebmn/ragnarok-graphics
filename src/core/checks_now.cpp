@@ -19,6 +19,23 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.117 (the 3D combat concept, stage 3 - skills; the owner approved the scheme: «да, годится»)
+        {"combat_skills_117", "3.0.24-beta.117", "",
+         {"3D view: skills land by themselves; Ctrl with the key - by hand",
+          "3D-режим: уміння лягають самі; Ctrl з клавішею - вручну",
+          "3D-режим: умения ложатся сами; Ctrl с клавишей - вручную"},
+         {"In the 3D view press a skill's F-key: an attack skill goes to the locked one, else the one hitting you or the "
+          "nearest; Storm Gust and the like by the pad's rules, Sanctuary under you; Heal to the ally at the crosshair, "
+          "else to you. Ctrl with the F-key: place it by hand (left click), right click cancels. Turn away from the "
+          "locked one: an arrow at the screen's edge.",
+          "У 3D-режимі натисніть F-клавішу вміння: бойове йде в закріпленого, інакше в того, хто б'є вас, чи в "
+          "найближчого; Storm Gust і подібні - за правилами пада, Sanctuary - під вас; Heal - союзнику біля прицілу, "
+          "інакше вам. Ctrl з F-клавішею - поставити вручну (ЛКМ), ПКМ скасовує. Відверніться від закріпленого: "
+          "стрілка біля краю екрана.",
+          "В 3D-режиме нажмите F-клавишу умения: боевое идёт в закреплённого, иначе в того, кто бьёт вас, или в "
+          "ближайшего; Storm Gust и подобные - по правилам пада, Sanctuary - под вас; Heal - союзнику у прицела, "
+          "иначе вам. Ctrl с F-клавишей - поставить вручную (ЛКМ), ПКМ отменяет. Отвернитесь от закреплённого: "
+          "стрелка у края экрана."}},
         // 3.0.24-beta.116 (the 3D combat concept, stage 2 - the looks; the owner: «уголки или кольцо… выбор в
         // настройках», the marks «вроде нормально»)
         {"combat_looks_116", "3.0.24-beta.116", "view3d.crosshair",
