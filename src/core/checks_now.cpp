@@ -19,6 +19,15 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.114 (the owner on .113: «когда хожу мигает там где трава»; .112's ring order swapped
+        // overlapping clumps each 0.8 units of a walk)
+        {"grass_walk_114", "3.0.24-beta.114", "view3d.grass",
+         {"3D view: the grass holds still while you walk",
+          "3D-режим: трава не мигає, коли ви йдете",
+          "3D-режим: трава не мигает, когда вы идёте"},
+         {"Walk straight over a meadow in the 3D view: the clumps no longer flicker under and ahead of the character.",
+          "Пройдіться прямо лугом у 3D-режимі: пучки більше не мерехтять під персонажем і попереду нього.",
+          "Пройдитесь прямо по лугу в 3D-режиме: пучки больше не мерцают под персонажем и впереди него."}},
         // 3.0.24-beta.113 (the owner on .112: «когда двигаю камеру то мигает», «и когда идешь»; turning in place it
         // held still - DLSS took the cards' history by the ground's motion)
         {"grass_dlss_113", "3.0.24-beta.113", "quality.dlss",
