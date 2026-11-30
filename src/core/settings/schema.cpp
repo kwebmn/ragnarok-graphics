@@ -697,6 +697,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dFreeSpeedHint, " %"},
         {"view3d", "free_smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFreeSmooth,
          Text::View3dFreeSmoothHint, ""},
+        // 3.0.24-beta.127: the view behind and from the eyes following the mouse evenly
+        {"view3d", "mouse_smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dMouseSmooth,
+         Text::View3dMouseSmoothHint, ""},
         // 3.0.4-beta.6: the time left on the buff icons
         {"buffs", "timers", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::BuffTimers,
          Text::BuffTimersHint, ""},
@@ -1749,6 +1752,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "view3d.fast_ground") return c.view3dFastGround ? "1" : "0";  // 3.0.19-beta.42
     if (k == "view3d.free_speed") return std::to_string(c.view3dFreeSpeed);  // 3.0.22-beta.24
     if (k == "view3d.free_smooth") return c.view3dFreeSmooth ? "1" : "0";
+    if (k == "view3d.mouse_smooth") return c.view3dMouseSmooth ? "1" : "0";  // 3.0.24-beta.127
     if (k == "buffs.timers") return c.buffTimers ? "1" : "0";                   // 3.0.4-beta.6
     if (k.compare(0, 7, "notify.") == 0) {                   // 3.0.4-beta.3
         const NotifySettings& n = c.notify;

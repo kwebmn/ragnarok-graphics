@@ -1605,7 +1605,11 @@ bool Renderer::Impl::composite() {
         linearClamp.minFilter = d3d7::TFN_LINEAR;
         if (!makeRoom(linearClamp, linearClamp, 0)) return false;
         const D3D12_GPU_DESCRIPTOR_HANDLE samplers = samplerTable(linearClamp, linearClamp, 0);
-        const D3D12_GPU_DESCRIPTOR_HANDLE textures = textureTable(depthSrv, depthSrv);
+        // 3.0.24-beta.127 (the owner: with DLAA the grass blinks more): the 3D grass's nearest blades (meadow_near_ps)
+        // as t1 where they were laid at this size - the blades' own motion, not the rock's or the far land's behind
+        const bool blades = grass3dNearestLaid && grass3dNearest && grass3dNearestSrv != kNoSrv &&
+                            grass3dNearestWidth == renderWidth && grass3dNearestHeight == renderHeight;
+        const D3D12_GPU_DESCRIPTOR_HANDLE textures = textureTable(depthSrv, blades ? grass3dNearestSrv : depthSrv);
         transition(worldDepth, worldDepthState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         transition(motion, motionState, D3D12_RESOURCE_STATE_RENDER_TARGET);
         const D3D12_CPU_DESCRIPTOR_HANDLE rtv = rtvHandle(kRtvMotion);
@@ -1623,6 +1627,7 @@ bool Renderer::Impl::composite() {
         c.sourceRect[2] = c.sourceRect[3] = 1.0f;
         c.jitter[0] = jitter[0];
         c.jitter[1] = jitter[1];
+        c.hole[3] = blades ? 1.0f : 0.0f;  // 3.0.24-beta.127
         const bool moving = cameraValid && prevCameraValid;
         if (moving) {
             camera::reprojection(camera, prevCamera, c.reproject);

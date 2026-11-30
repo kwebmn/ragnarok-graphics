@@ -1230,3 +1230,57 @@ TEST(config_view3d_fan_on_by_default) {
     CHECK(appliesNow("view3d.fan"));
     CHECK(!liveUpdate(parseConfig(""), parseConfig("[view3d]\nfan = 0\n")).next.view3dFan);
 }
+
+// 3.0.24-beta.127 (the owner on .126: «мигает на скале», «трава которая впереди и на скале когда иду»; his own swings
+// measured: the camera behind 45 from the character, and the grass's finer tufts thinned out 27-54 from the eye -
+// round the character, where one looks): the grass counts its rings and their thinning from a point kGrassFromFeet
+// from the feet toward the eye behind; from the eye itself from the eyes and in the free camera
+TEST(view3d_the_grass_thins_out_from_by_the_character) {
+    const float feet[3] = {100.0f, 0.0f, 200.0f};
+    const float eye[3] = {100.0f, -30.0f, 245.0f};  // 45 behind, up
+    float x = 0.0f, z = 0.0f;
+    view3d::grassCentre(view3d::Mode::Behind, false, feet, eye, x, z);
+    CHECK(std::fabs(x - 100.0f) < 1e-4f && std::fabs(z - (200.0f + view3d::kGrassFromFeet)) < 1e-4f);
+    CHECK(view3d::kGrassFromFeet >= 10.0f && view3d::kGrassFromFeet <= 20.0f);
+    // the character within a third of the first ring's full reach of it whatever way the camera swings round
+    for (int a = 0; a < 360; a += 15) {
+        const float r = 45.0f, rad = float(a) * 3.14159265f / 180.0f;
+        const float e[3] = {feet[0] + r * std::sin(rad), -30.0f, feet[2] + r * std::cos(rad)};
+        view3d::grassCentre(view3d::Mode::Behind, false, feet, e, x, z);
+        CHECK(std::hypot(x - feet[0], z - feet[2]) <= view3d::kGrassFromFeet + 1e-3f);
+    }
+    const float near[3] = {100.0f, -10.0f, 208.0f};  // the wheel brought the camera in: the eye itself
+    view3d::grassCentre(view3d::Mode::Behind, false, feet, near, x, z);
+    CHECK(std::fabs(x - 100.0f) < 1e-4f && std::fabs(z - 208.0f) < 1e-4f);
+    view3d::grassCentre(view3d::Mode::First, false, feet, eye, x, z);  // from the eyes: the eye
+    CHECK(std::fabs(x - eye[0]) < 1e-4f && std::fabs(z - eye[2]) < 1e-4f);
+    view3d::grassCentre(view3d::Mode::Behind, true, feet, eye, x, z);  // the free camera: the eye
+    CHECK(std::fabs(x - eye[0]) < 1e-4f && std::fabs(z - eye[2]) < 1e-4f);
+    view3d::grassCentre(view3d::Mode::Behind, false, feet, feet, x, z);  // on the feet: the feet
+    CHECK(std::fabs(x - feet[0]) < 1e-4f && std::fabs(z - feet[2]) < 1e-4f);
+}
+
+// 3.0.24-beta.127 (the owner's own swings measured frame by frame: the picture's step 41, 105, 43 and -35, -153, -71
+// pixels, a frame with none mid-swing - the mouse's moves come unevenly into the frames): the view behind and from the
+// eyes follows the mouse's look over kLookFollow seconds ([view3d] mouse_smooth) - a frame's double step shared with
+// the next, the turn whole in the end, the short way round
+TEST(view3d_the_mouse_turn_is_followed_evenly) {
+    CHECK(view3d::kLookFollow > 0.005f && view3d::kLookFollow < 0.02f);
+    const float steps[] = {40, 40, 0, 80, 40, 40, 100, 0, 40};  // the mouse's turn each frame, degrees x 10
+    view3d::Look wanted{0.0f, 0.0f}, shown{0.0f, 0.0f};
+    float worst = 0.0f, last = 0.0f;
+    for (const float s : steps) {
+        wanted.yaw += s / 10.0f;
+        const float before = shown.yaw;
+        view3d::followLook(shown, wanted, 1.0f / 60.0f);
+        const float step = shown.yaw - before;
+        worst = std::max(worst, std::fabs(step - last));
+        last = step;
+    }
+    CHECK(worst < 6.0f);  // the raw steps jump by 10 degrees a frame at worst
+    for (int i = 0; i < 20; ++i) view3d::followLook(shown, wanted, 1.0f / 60.0f);
+    CHECK(std::fabs(shown.yaw - wanted.yaw) < 0.01f);  // whole in the end
+    view3d::Look a{355.0f, 0.0f}, b{5.0f, -10.0f};
+    view3d::followLook(a, b, 1.0f / 60.0f);
+    CHECK((a.yaw > 355.0f || a.yaw < 5.0f) && a.pitch < 0.0f && a.pitch > -10.0f);  // through north
+}

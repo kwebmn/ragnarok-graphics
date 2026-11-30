@@ -462,6 +462,13 @@ bool Renderer::Impl::applyGrass3d() {
     // found from, 2 one while they hold) - the two held pictures swapped, the last frame's read, the other held into;
     // then the tufts from it
     const float* eye = viewToWorld + 9;
+    // 3.0.24-beta.127 (the owner on .126: «мигает на скале», «трава которая впереди ... когда иду»): the grid's rings
+    // and their thinning from camera::grassCentre (behind: by the character - from the eye 45 off the tufts round the
+    // character thinned and came back as the camera swung), the eye's when not known; hole 4-5 (the meadow's shaders)
+    float centre[3] = {eye[0], eye[1], eye[2]};
+    camera::grassCentre(centre[0], centre[2]);
+    c.hole[4] = centre[0];
+    c.hole[5] = centre[2];
     const bool hold = grass3dHoldPipeline && grass3dRootsNow && grass3dRootsLast;
     bool history = false;
     if (hold) {
@@ -469,7 +476,7 @@ bool Renderer::Impl::applyGrass3d() {
         std::swap(grass3dRootsState, grass3dRootsLastState);
         std::swap(grass3dRootsSrv, grass3dRootsLastSrv);
         device->CreateRenderTargetView(grass3dRoots, nullptr, rtvHandle(kRtvGrassRoots));
-        const float dx = eye[0] - grass3dLastEye[0], dz = eye[2] - grass3dLastEye[2];
+        const float dx = centre[0] - grass3dLastEye[0], dz = centre[2] - grass3dLastEye[2];
         // 3.0.24-beta.122 (the owner: «надо режче мышку водить»): a flick of the view moves the eye past 25
         history = !grass3dLastMap.empty() && grass3dLastMap == mapName && grass3dLastSide == grid.side &&
                   grass3dLastRings == grid.rings && grass3dLastStep == grid.step && dx * dx + dz * dz < 60.0f * 60.0f;
@@ -492,7 +499,7 @@ bool Renderer::Impl::applyGrass3d() {
             return false;
         transition(grass3dRoots, grass3dRootsState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
-        std::copy(eye, eye + 3, grass3dLastEye);
+        std::copy(centre, centre + 3, grass3dLastEye);  // 3.0.24-beta.127: the centre's
         grass3dLastMap = mapName;
         grass3dLastSide = grid.side;
         grass3dLastRings = grid.rings;
@@ -516,6 +523,7 @@ bool Renderer::Impl::applyGrass3d() {
                        c, grass3dRootsSrv, true, grass3dCardSrv, nullptr, grid.vertices(), kNoSrv, &cardSampler)) {
             transition(grass3dNearest, grass3dNearestState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             nearest = grass3dNearestSrv;
+            grass3dNearestLaid = true;  // 3.0.24-beta.127: DLSS's motion by them too (motion_ps)
         }
     }
     (void)cells;

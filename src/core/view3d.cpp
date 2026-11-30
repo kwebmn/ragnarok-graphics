@@ -588,11 +588,26 @@ void glideStep(float eye[3], Glide& g, const float f[3], const float right[3], i
     keepWithin(eye, feet);
 }
 
-void easeLook(Look& shown, const Look& wanted, float seconds) {
-    const float k = 1.0f - std::exp(-std::max(seconds, 0.0f) / kLookEase);
+namespace {
+void easeBy(Look& shown, const Look& wanted, float seconds, float tau) {
+    const float k = 1.0f - std::exp(-std::max(seconds, 0.0f) / tau);
     float yaw = std::fmod(shown.yaw + shortWay(shown.yaw, wanted.yaw) * k, 360.0f);
     shown.yaw = yaw < 0.0f ? yaw + 360.0f : yaw;
     shown.pitch += (wanted.pitch - shown.pitch) * k;
+}
+}  // namespace
+
+void easeLook(Look& shown, const Look& wanted, float seconds) { easeBy(shown, wanted, seconds, kLookEase); }
+
+void followLook(Look& shown, const Look& wanted, float seconds) { easeBy(shown, wanted, seconds, kLookFollow); }
+
+void grassCentre(Mode mode, bool free, const float feet[3], const float eye[3], float& x, float& z) {
+    x = eye[0], z = eye[2];
+    if (mode != Mode::Behind || free) return;
+    const float dx = eye[0] - feet[0], dz = eye[2] - feet[2], d = std::sqrt(dx * dx + dz * dz);
+    if (!(d > kGrassFromFeet)) return;  // the wheel brought the eye in: the eye itself
+    x = feet[0] + dx / d * kGrassFromFeet;
+    z = feet[2] + dz / d * kGrassFromFeet;
 }
 
 float flightSeconds(const std::vector<Waypoint>& points, float speed) {

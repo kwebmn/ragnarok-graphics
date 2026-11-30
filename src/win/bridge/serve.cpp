@@ -102,10 +102,18 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
             float factors[3] = {1.0f, 1.0f, 1.0f};  // 3.0.20-beta.80: the game's ground factors
             if (rd.left() >= 12)
                 for (float& f : factors) f = rd.f32();
+            bool grass = false;  // 3.0.24-beta.127: where the 3D grass counts its rings from
+            float gx = 0.0f, gz = 0.0f;
+            if (rd.left() >= 9) {
+                grass = rd.u8() != 0;
+                gx = rd.f32();
+                gz = rd.f32();
+            }
             if (rd.ok()) {
                 camera::setFov(fov);
                 camera::setSight(sight);
                 camera::setGroundFactors(factors);
+                camera::setGrassCentre(grass, gx, gz);
                 renderer_.setCamera(valid, view, targetZ);
             }
             break;

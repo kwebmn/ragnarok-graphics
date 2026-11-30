@@ -35,6 +35,25 @@ namespace {
 std::atomic<float> g_sight{kFar};  // 3.0.19-beta.24
 }  // namespace
 
+namespace {
+std::atomic<bool> g_grassKnown{false};  // 3.0.24-beta.127
+std::atomic<float> g_grassX{0.0f}, g_grassZ{0.0f};
+}  // namespace
+
+void setGrassCentre(bool known, float x, float z) {
+    const bool ok = known && std::isfinite(x) && std::isfinite(z);
+    g_grassX.store(ok ? x : 0.0f, std::memory_order_relaxed);
+    g_grassZ.store(ok ? z : 0.0f, std::memory_order_relaxed);
+    g_grassKnown.store(ok, std::memory_order_relaxed);
+}
+
+bool grassCentre(float& x, float& z) {
+    if (!g_grassKnown.load(std::memory_order_relaxed)) return false;
+    x = g_grassX.load(std::memory_order_relaxed);
+    z = g_grassZ.load(std::memory_order_relaxed);
+    return true;
+}
+
 void setSight(float units) {
     g_sight.store(std::isfinite(units) && units > kNear && units <= kFar ? units : kFar, std::memory_order_relaxed);
 }

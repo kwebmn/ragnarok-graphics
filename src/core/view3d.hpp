@@ -243,6 +243,19 @@ void glideStep(float eye[3], Glide& g, const float f[3], const float right[3], i
 // The look shown eased toward the mouse's (yaw the short way round), kLookEase seconds the time constant
 constexpr float kLookEase = 0.18f;
 void easeLook(Look& shown, const Look& wanted, float seconds);
+// 3.0.24-beta.127 (the owner's own swings measured frame by frame: the picture's step 41, 105, 43 and -35, -153, -71
+// pixels, a frame with none mid-swing - the mouse's moves come unevenly into the frames, and the grass's thin blades
+// showed it most): the look behind and from the eyes following the mouse's over kLookFollow seconds ([view3d]
+// mouse_smooth) - a frame's double step shared with the next, some 9 ms behind at a steady turn
+constexpr float kLookFollow = 0.016f;
+void followLook(Look& shown, const Look& wanted, float seconds);
+// 3.0.24-beta.127 (the owner on .126: «мигает на скале», «трава которая впереди и на скале когда иду»): where the 3D
+// grass counts its rings and their thinning from - behind, kGrassFromFeet from the feet toward the eye (the camera
+// stands 45 off, and the first ring's finer tufts thinned out 27-54 from the eye, round the character - where one
+// looks, the tufts coming and going as the camera swung or the character walked); the eye nearer the feet than
+// that, from the eyes and the free camera: the eye
+constexpr float kGrassFromFeet = 15.0f;
+void grassCentre(Mode mode, bool free, const float feet[3], const float eye[3], float& x, float& z);
 // 3.0.22-beta.24: the cinema camera's flight - the points set with Ctrl+Shift+P (the eye and the look) flown through
 // on one smooth curve (Catmull-Rom, its ends held) at a steady pace, the start and the end eased (kFlightRamp of the
 // time each); the look along the same curve, yaw the short way between two points. The pace: `speed` units a second

@@ -162,7 +162,7 @@ std::vector<Group> build() {
                          B("view3d.crosshair"), D("view3d.fan"), D("view3d.shoulder"), D("view3d.face"),
                          D("view3d.aim_pull"),
                          D("view3d.threat"), D("view3d.camera_walls"), D("view3d.near_fade"), B("view3d.free_speed"),
-                         B("view3d.free_smooth")}));  // 3.0.22-beta.24: the cinema camera
+                         B("view3d.free_smooth"), D("view3d.mouse_smooth")}));  // 3.0.22-beta.24: the cinema camera
     out.push_back(group(Area::View3d, Text::CatView3dRooms,
                         {B("view3d.ceiling"), D("view3d.one_room", "view3d.ceiling").need("view3d.ceiling"),
                          B("view3d.vault"), D("view3d.vault_rock", "view3d.vault").need("view3d.vault"),

@@ -1225,6 +1225,10 @@ float2 motion_ps(PresentOut i) : SV_Target {
     float gx = (float(p.x) - jitterX) / scale;
     float gy = (float(p.y) - jitterY) / scale;
     float zc = farZ * nearZ / (farZ - sz * (farZ - nearZ));
+    // 3.0.24-beta.127 (the owner: with DLAA the grass blinks more): where a blade of the 3D grass is nearer (the
+    // nearest blade's depth, meadow_near_ps; holeZ 1) - its motion, not the ground's or the far land's behind it: DLAA
+    // took the blades' history from where the rock behind them had been and the quick turns showed them blinking
+    if (holeZ > 0.5) zc = min(zc, tex1.Load(int3(p, 0)).r);
     float xc = (gx - cx) * zc / f0;
     float yc = (gy - cy) * zc / f1;
     float vx = xc * r0 + yc * r3 + zc * r6 + r9;
@@ -3565,13 +3569,16 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float step0 = max(twinY, 0.05);
     float pitch = step0 * float(1 << ring);
     float3 eye = float3(r9, r10, r11);
-    float2 cid = floor(eye.xz / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
+    // 3.0.24-beta.127 (the owner on .126: «мигает на скале»): the grid and its rings round the grass's centre (hole
+    // 4-5, core view3d::grassCentre: behind, by the character), not the eye 45 off
+    float2 centre = float2(holeG, holeUy);
+    float2 cid = floor(centre / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
     float2 cell = cid * float(1 << ring);  // the root's half unit's cell - the same one in every ring
     if (hash12(cell) > twinW) return none;  // grass_ps's chance of a blade there
     float2 xz = (cell + 0.3 + 0.4 * float2(hash12(cell + 11.3), hash12(cell + 5.7))) * step0;  // grassNear's spot
     float full = float(side / 4) * step0;  // every root up to it (core Grid::fullTo)
     float reach = full * float(2 << ring);
-    float dist = length(xz - eye.xz);
+    float dist = length(xz - centre);
     if (dist >= reach || dist < (ring > 0 ? reach * 0.5 : 0.0)) return none;  // past it, or the ring within's
     // 3.0.24-beta.126: every root of its ring's band found, whatever its level's presence there - meadow_vs fades
     // the tufts by it (core grass3d fadeOf), and the hold keeps a faded one's height and colour for when it comes in
@@ -3779,7 +3786,8 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     int ring = at.y / side;
     float step0 = max(twinY, 0.05);
     float pitch = step0 * float(1 << ring);
-    float2 cid = floor(float2(r9, r11) / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
+    float2 centre = float2(holeG, holeUy);  // 3.0.24-beta.127: the grass's centre now, holeX-Y the last one
+    float2 cid = floor(centre / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
     float2 cell = cid * float(1 << ring);
     float2 xz = (cell + 0.3 + 0.4 * float2(hash12(cell + 11.3), hash12(cell + 5.7))) * step0;
     // 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»; core grass3d heldTexel): the
@@ -3789,7 +3797,7 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     // Not in the last grid at all: this frame's whole
     float full = float(side / 4) * step0;
     float reach = full * float(2 << ring), inner = ring > 0 ? reach * 0.5 : 0.0;
-    float dNow = length(xz - float2(r9, r11)), dLast = length(xz - float2(holeX, holeY));
+    float dNow = length(xz - centre), dLast = length(xz - float2(holeX, holeY));
     if (!(dNow < reach && dNow >= inner)) return now;  // not this ring's root now (none): no ghost of it withering
     int was = -1;
     [unroll] for (int k = 0; k < 4; ++k)
@@ -3868,12 +3876,13 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     if (tall <= 0.0) return o;
     float step0 = max(twinY, 0.05);
     float3 eye = float3(r9, r10, r11);
-    float2 cid = floor(eye.xz / (step0 * float(1u << ring))) - float(side / 2u) + float2(float(column), float(row));
+    float2 centre = float2(holeG, holeUy);  // 3.0.24-beta.127: the grid round the grass's centre (meadow_roots_ps)
+    float2 cid = floor(centre / (step0 * float(1u << ring))) - float(side / 2u) + float2(float(column), float(row));
     float2 cell = cid * float(1u << ring);
     float2 xz = (cell + 0.3 + 0.4 * float2(hash12(cell + 11.3), hash12(cell + 5.7))) * step0;
     float y = root.x;
     float full = float(side / 4u) * step0;
-    float dist = length(xz - eye.xz);
+    float dist = length(xz - centre);
     float need = dist <= full ? 0.0 : log2(dist / full);
     float3 rc = unpackBytes(root.z) / 255.0;
     float3 marks = unpackBytes(root.w);
