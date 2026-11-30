@@ -656,3 +656,17 @@ TEST(own_ground_a_face_over_the_edge_band) {
     CHECK(own_ground::bandFace(band, w, h, zoom, alongLo, alongHi));
     CHECK(!own_ground::bandFace({}, w, h, zoom, topLo, topHi));  // no band known
 }
+
+// 3.0.24-beta.99: a vertex on our map's outline at a whole corner - its corner (the renderer waves a neighbour's water
+// there as the game's own)
+TEST(own_ground_a_corner_on_our_outline) {
+    int gx = -1, gy = -1;
+    const float onEast[3] = {20.0f, 5.0f, -10.0f};  // a 4 x 4 map of zoom 10: x 20 its east edge, z -10 a row
+    CHECK(own_ground::outlineCorner(onEast, 10.0f, 4, 4, gx, gy) && gx == 4 && gy == 1);
+    const float inside[3] = {0.0f, 5.0f, 0.0f};
+    CHECK(!own_ground::outlineCorner(inside, 10.0f, 4, 4, gx, gy));
+    const float past[3] = {30.0f, 5.0f, -10.0f};  // a cell past it
+    CHECK(!own_ground::outlineCorner(past, 10.0f, 4, 4, gx, gy));
+    const float between[3] = {20.0f, 5.0f, -14.0f};  // on the edge, not at a corner
+    CHECK(!own_ground::outlineCorner(between, 10.0f, 4, 4, gx, gy));
+}

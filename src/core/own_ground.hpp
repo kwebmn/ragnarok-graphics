@@ -76,6 +76,10 @@ float bendDrop(const Bend& b, float x, float z);
 // how far under the eye's level the land's own horizon lies - the sine of the eye's line to it (the sky's rise, -dir.y,
 // that far down); 0 with no bend. The strip of the far landmarks goes down by it, its feet on that horizon
 float bendDip(const Bend& b);
+// 3.0.24-beta.99 (a dashed slit along payon's river seam: the game's water waves at its edge, a neighbour's lies flat):
+// whether a vertex (the map's middle at 0, x and z) lies on the map's outline at a whole corner (gx, gy) - within
+// 0.05 of a cell
+bool outlineCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy);
 void bendPlace(const Bend& b, float f[3]);
 // a box (the file's places) grown down by the most its land drops - the farthest of its corners' drop
 void bendBox(const Bend& b, float lo[3], float hi[3]);

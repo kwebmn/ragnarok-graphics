@@ -47,6 +47,18 @@ bool place(const View& v, const camera::Projection& p, const map::Axes& axes, co
     return placeView(p, c, out);
 }
 
+bool outlineCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy) {
+    if (zoom <= 0.0f || width <= 0 || height <= 0) return false;
+    const float cx = pos[0] / zoom + float(width) * 0.5f, cy = pos[2] / zoom + float(height) * 0.5f;
+    const float rx = std::round(cx), ry = std::round(cy);
+    if (std::fabs(cx - rx) > 0.05f || std::fabs(cy - ry) > 0.05f) return false;
+    const int x = int(rx), y = int(ry);
+    if (x < 0 || y < 0 || x > width || y > height) return false;
+    if (x != 0 && y != 0 && x != width && y != height) return false;  // inside
+    gx = x, gy = y;
+    return true;
+}
+
 bool placeView(const camera::Projection& p, const float c[3], Tl2& out) {
     if (c[2] <= p.nearZ) return false;
     const float inv = 1.0f / c[2];
