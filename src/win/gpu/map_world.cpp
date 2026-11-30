@@ -1302,6 +1302,14 @@ void MapWorld::loop() {
                                                     outskirts::heightsOf(full, ring, -merged->ox, -merged->oy,
                                                                          merged->g.width - merged->ox,
                                                                          merged->g.height - merged->oy));
+                            // 3.0.24-beta.96 (the desktop check 30.11: light strips along alb2trea's edges - a sea
+                            // floor at 63 by a bed at 107.7, no wall between; census: alberta 1827 such steps, morocc
+                            // 6525, up to 265 high): every step with no wall gets one - no gap one sees the sky through
+                            const size_t closed = nearring::closeSteps(ringGround, 0.5f);
+                            if (closed)
+                                LOG_INFO("near ring: %s - %zu steps between cells closed by walls (gaps one saw the "
+                                         "sky through)",
+                                         name.c_str(), closed);
                             terrain::Mesh ringMesh = terrain::build(ringGround, 1, own->atlas, nullptr, nullptr, &sun);
                             nearring::moveToOurs(ringMesh, *merged, full);
                             nearring::shadeRing(ringMesh, full, sun);
