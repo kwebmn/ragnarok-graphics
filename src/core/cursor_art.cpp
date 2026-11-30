@@ -265,28 +265,6 @@ void put(panel::Picture& p, int x, int y, uint32_t v) {
     if (v != 0 && x >= 0 && y >= 0 && x < p.width && y < p.height) p.px[size_t(y) * size_t(p.width) + size_t(x)] = v;
 }
 
-void fill(panel::Picture& p, int x0, int y0, int x1, int y1, uint32_t v) {
-    for (int y = y0; y < y1; ++y)
-        for (int x = x0; x < x1; ++x) put(p, x, y, v);
-}
-
-// A sprite tinted and turned `deg` (counter-clockwise as seen), resized to w x h (nearest), its middle at (cx, cy)
-void stamp(panel::Picture& p, const spr::Image& im, Rgb c, int w, int h, float deg, float cx, float cy) {
-    if (im.width <= 0 || im.height <= 0 || w <= 0 || h <= 0) return;
-    const float a = deg * 3.14159265f / 180.0f, ca = std::cos(a), sa = std::sin(a);
-    const int reach = int(std::ceil(std::hypot(float(w), float(h)) / 2.0f)) + 1;
-    for (int dy = -reach; dy <= reach; ++dy)
-        for (int dx = -reach; dx <= reach; ++dx) {
-            const float px = float(dx) + 0.5f, py = float(dy) + 0.5f;  // the pixel's middle, turned back
-            const float ux = px * ca - py * sa, uy = px * sa + py * ca;
-            const float bx = ux + float(w) / 2.0f, by = uy + float(h) / 2.0f;
-            if (bx < 0 || by < 0 || bx >= float(w) || by >= float(h)) continue;
-            const int sx = std::min(im.width - 1, int(bx * float(im.width) / float(w)));
-            const int sy = std::min(im.height - 1, int(by * float(im.height) / float(h)));
-            put(p, int(std::floor(cx)) + dx, int(std::floor(cy)) + dy, tinted(im, sx, sy, c));
-        }
-}
-
 }  // namespace
 
 panel::Picture tinted(const spr::Image& im, Hold hold) {
