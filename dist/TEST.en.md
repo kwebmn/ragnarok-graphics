@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.97 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: no more gaps in the neighbouring maps' ground one sees the sky through - the light strips on the sea by alb2trea's island came from them. Where two neighbouring cells stand at different heights with no wall between them (a map's open edge filled next to its bed 45 units deeper, an eased seam and the like), a vertical slit was left. From above, through the water, one saw the sky under the world in it. Now each such step is closed by a wall of the cell's own picture. Census: 1827 such steps by alberta, 6525 by morocc, 5558 by prontera, up to 265 units high; now none.
+
 # uaRO Graphics 3.0.24-beta.96 — what's new · 2026-11-30
 
 - Direct3D 12: the 3D view's switches added after «Сусідні карти поруч» finally reach the renderer. The effects' message to the 64-bit drawing process stopped at «Сусідні карти поруч» (.62), so «Земля за обрій», «Серпанок над далекою землею», «Плавні шви між картами», «Наступні карти вдалині», «Море з карти світу», «Дирижаблі в небі» and «Уміння не сліплять» always stayed at their defaults there, whatever Alt+O said. Now, after the old fields, every switch and number of the effects in the settings' schema crosses, and a test checks that each one does.
