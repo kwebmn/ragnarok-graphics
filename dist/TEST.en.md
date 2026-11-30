@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.124 — what's new · 2026-11-30
+
+- 3D view, grass: it no longer «flips» when you turn the camera sharply with the mouse. The tufts are semi-transparent and were laid over each other in the order of their rows, and the rows' direction depended on where the camera looks: as soon as the view crossed a diagonal, every overlapping pair of tufts swapped places at once — the meadow «flipped» for a moment, most visibly far off where the tufts lie thick. Now the nearest blade at each point of the screen is found first and only it is drawn — the picture no longer depends on the order or the camera's turn. The grass takes one more pass to draw.
+
 # uaRO Graphics 3.0.24-beta.123 — what's new · 2026-11-30
 
 - 3D view, grass: the far grass no longer blinks while you walk or turn the camera. The ground's heights for the grass come from what the game drew in the frame before, and in the 3D view the game works its far ground out only one frame in 8 (the «far ground less often» speed-up): seven frames of eight the far cells were missing from that, and their tufts withered, growing back on the eighth. Now a tuft on a cell missing from this frame's notes keeps its height.
