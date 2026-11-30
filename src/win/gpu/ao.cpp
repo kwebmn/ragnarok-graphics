@@ -453,12 +453,14 @@ bool Renderer::Impl::applyGrass3d() {
                  double(grid.reach()), grass3d::kBladesNear, grass3d::kBladesFar, grid.side, grid.side * grid.rings,
                  cells != kNoSrv ? ", on the map's own ground" : "");
     }
-    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»): the last frame's roots for this frame's
-    // colours (meadow_roots_ps tex0; hole 0-1 the eye they were found from, 2 one while they hold) - the two pictures
-    // swapped, the one found the last time read, the other found into
+    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»), 3.0.24-beta.110: the roots first, each once -
+    // a texel of their picture; then held from frame to frame (meadow_hold_ps: hole 0-1 the eye the last ones were
+    // found from, 2 one while they hold) - the two held pictures swapped, the last frame's read, the other held into;
+    // then the tufts from it
     const float* eye = viewToWorld + 9;
+    const bool hold = grass3dHoldPipeline && grass3dRootsNow && grass3dRootsLast;
     bool history = false;
-    if (grass3dRootsLast) {
+    if (hold) {
         std::swap(grass3dRoots, grass3dRootsLast);
         std::swap(grass3dRootsState, grass3dRootsLastState);
         std::swap(grass3dRootsSrv, grass3dRootsLastSrv);
@@ -466,23 +468,31 @@ bool Renderer::Impl::applyGrass3d() {
         const float dx = eye[0] - grass3dLastEye[0], dz = eye[2] - grass3dLastEye[2];
         history = !grass3dLastMap.empty() && grass3dLastMap == mapName && grass3dLastSide == grid.side &&
                   grass3dLastRings == grid.rings && grass3dLastStep == grid.step && dx * dx + dz * dz < 25.0f * 25.0f;
-        if (history) transition(grass3dRootsLast, grass3dRootsLastState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     }
-    c.hole[0] = grass3dLastEye[0];
-    c.hole[1] = grass3dLastEye[2];
-    c.hole[2] = history ? 1.0f : 0.0f;
-    // 3.0.20-beta.47: the roots first, each once - a texel of their picture; then the tufts from it
-    if (!effectPass(grass3dRootsPipeline, grass3dRoots, grass3dRootsState, rtvHandle(kRtvGrassRoots), grid.side,
-                    grid.side * grid.rings, c, history ? grass3dRootsLastSrv : sceneColorSrv, true,
-                    held ? trampleSrv : sceneColorSrv, nullptr, 3, cells))
+    ID3D12Resource* found = hold ? grass3dRootsNow : grass3dRoots;
+    D3D12_RESOURCE_STATES& foundState = hold ? grass3dRootsNowState : grass3dRootsState;
+    if (!effectPass(grass3dRootsPipeline, found, foundState, rtvHandle(hold ? kRtvGrassRootsNow : kRtvGrassRoots),
+                    grid.side, grid.side * grid.rings, c, sceneColorSrv, true, held ? trampleSrv : sceneColorSrv,
+                    nullptr, 3, cells))
         return false;
-    transition(grass3dRoots, grass3dRootsState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    std::copy(eye, eye + 3, grass3dLastEye);
-    grass3dLastMap = mapName;
-    grass3dLastSide = grid.side;
-    grass3dLastRings = grid.rings;
-    grass3dLastStep = grid.step;
-    c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
+    transition(found, foundState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    if (hold) {
+        if (history) transition(grass3dRootsLast, grass3dRootsLastState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        c.hole[0] = grass3dLastEye[0];
+        c.hole[1] = grass3dLastEye[2];
+        c.hole[2] = history ? 1.0f : 0.0f;
+        if (!effectPass(grass3dHoldPipeline, grass3dRoots, grass3dRootsState, rtvHandle(kRtvGrassRoots), grid.side,
+                        grid.side * grid.rings, c, grass3dRootsNowSrv, false,
+                        history ? grass3dRootsLastSrv : grass3dRootsNowSrv))
+            return false;
+        transition(grass3dRoots, grass3dRootsState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
+        std::copy(eye, eye + 3, grass3dLastEye);
+        grass3dLastMap = mapName;
+        grass3dLastSide = grid.side;
+        grass3dLastRings = grid.rings;
+        grass3dLastStep = grid.step;
+    }
     return worldPass(pso, w, h, c, grass3dRootsSrv, true, held ? trampleSrv : grass3dRootsSrv, nullptr,
                      grid.vertices(), cells);
 }
@@ -502,11 +512,23 @@ bool Renderer::Impl::ensureGrass3dRoots(int w, int h) {
             return false;
         }
     }
+    if (!grass3dHoldPipeline && grass3dHoldPs) {  // 3.0.24-beta.110: none - the frame's own roots as before
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC p =
+            fullScreenPipeline(root, presentVs, grass3dHoldPs, DXGI_FORMAT_R32G32B32A32_FLOAT, 1);
+        if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                       reinterpret_cast<void**>(&grass3dHoldPipeline)))) {
+            grass3dHoldPipeline = nullptr;
+            releaseCom(grass3dHoldPs);  // not tried again
+            LOG_ERROR("3D grass: the pipeline holding its roots failed - each frame's own as before");
+        }
+    }
     if (grass3dRoots && w == grass3dRootsWidth && h == grass3dRootsHeight) return true;
     discard(grass3dRoots);
     grass3dRoots = nullptr;
     discard(grass3dRootsLast);  // 3.0.24-beta.108
     grass3dRootsLast = nullptr;
+    discard(grass3dRootsNow);  // 3.0.24-beta.110
+    grass3dRootsNow = nullptr;
     grass3dLastMap.clear();
     grass3dRootsWidth = w;
     grass3dRootsHeight = h;
@@ -526,6 +548,23 @@ bool Renderer::Impl::ensureGrass3dRoots(int w, int h) {
         grass3dRootsLast = nullptr;
     }
     if (grass3dRootsLast) nameResource(grass3dRootsLast, "3D grass roots, the last frame's");
+    // 3.0.24-beta.110: the frame's own roots, before meadow_hold_ps holds them - none: they go straight to grass3dRoots
+    if (grass3dRootsLast && grass3dHoldPipeline) {
+        grass3dRootsNow = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32B32A32_FLOAT,
+                                          D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                                          &none);
+        grass3dRootsNowState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        if (grass3dRootsNow && grass3dRootsNowSrv == kNoSrv) grass3dRootsNowSrv = allocSrv();
+        if (grass3dRootsNow && grass3dRootsNowSrv == kNoSrv) {
+            discard(grass3dRootsNow);
+            grass3dRootsNow = nullptr;
+        }
+        if (grass3dRootsNow) {
+            nameResource(grass3dRootsNow, "3D grass roots, the frame's own");
+            device->CreateRenderTargetView(grass3dRootsNow, nullptr, rtvHandle(kRtvGrassRootsNow));
+            device->CreateShaderResourceView(grass3dRootsNow, nullptr, cpuSrvHandle(grass3dRootsNowSrv));
+        }
+    }
     if (grass3dRoots && grass3dRootsSrv == kNoSrv) grass3dRootsSrv = allocSrv();
     if (!grass3dRoots || grass3dRootsSrv == kNoSrv) {
         discard(grass3dRoots);

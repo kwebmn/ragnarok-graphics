@@ -1065,8 +1065,11 @@ private:
     ID3D11PixelShader* grass3dPs_ = nullptr;
     ID3D11PixelShader* grass3dRootsPs_ = nullptr;  // 3.0.20-beta.47: the meadow's roots, each found once a frame
     Target grass3dRoots_;
-    // 3.0.24-beta.108 (Direct3D 12's grass3dRootsLast): the last frame's roots, swapped with grass3dRoots_ each time
-    // they are found; the eye, the map and the grid they were found by
+    // 3.0.24-beta.108 (Direct3D 12's grass3dRootsLast), 3.0.24-beta.110: the roots held from frame to frame - the
+    // frame's own (grass3dRootsNow_) and the last frame's held ones (grass3dRootsLast_, swapped with grass3dRoots_)
+    // into grass3dRoots_ by meadow_hold_ps; the eye, the map and the grid they were found by
+    ID3D11PixelShader* grass3dHoldPs_ = nullptr;
+    Target grass3dRootsNow_;
     Target grass3dRootsLast_;
     float grass3dLastEye_[3] = {0.0f, 0.0f, 0.0f};
     std::string grass3dLastMap_;

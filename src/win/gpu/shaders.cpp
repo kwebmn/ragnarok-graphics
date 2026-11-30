@@ -3545,8 +3545,9 @@ float3 unpackBytes(float packed) {
 // (grassNear's), there by the same chance (twinW: grass_ps's twinY), a flower in the same patches (uiPixels.z the
 // flowers' share, sourceRect.y the map's palette). A ring the half units of its own step's corners alone (core grass3d
 // levelOf): a further ring's root the same root nearer, the finer ones growing in round it (presenceOf)
-float4 meadowRootNow(int2 at) {  // 3.0.24-beta.109: meadow_roots_ps's root as this frame finds it alone
+float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
+    int2 at = int2(i.pos.xy);
     int side = max(int(twinX + 0.5), 1);
     int rings = max(int(twinH + 0.5), 1);
     int ring = at.y / side;
@@ -3720,34 +3721,38 @@ float4 meadowRootNow(int2 at) {  // 3.0.24-beta.109: meadow_roots_ps's root as t
     return float4(y, tall, packBytes(floor(saturate(rc) * 255.0 + 0.5)), packBytes(marks));
 }
 // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon's bush by the totems, under DLAA, even
-// standing still): a root as found this frame (meadowRootNow) eased from the last frame's - the same root (its cell of
-// the world's grid) in the last roots' picture (tex0), a texel the eye's move away (core grass3d lastTexel; holeX,
-// holeY the last eye, holeH 1 while it holds): its colour a fifth and its tuft's height a third of this frame's
-// (kEaseColour, kEaseHeight) while its height stays within a unit. Under DLSS's jitter the picture round a root on a
-// mottled texture changed from frame to frame, its neighbours seen and not: its colour jumped each frame.
-// 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): and a root found one frame and not the next no longer
-// comes and goes whole - one not there the last time sprouts at kSprout of its height, one not found this time keeps
-// kWither of its last height (core grass3d), so a root found every other frame stands steady, lower
-float4 meadow_roots_ps(PresentOut i) : SV_Target {
+// standing still), 3.0.24-beta.110 (the owner: «не вижу траву» - .109 put this into meadow_roots_ps after its own root,
+// and the players' compiler (FXC) gave up on it: «internal error: compilation aborted unexpectedly»): the roots held
+// from frame to frame, a pass of its own - this frame's roots as meadow_roots_ps found them (tex0) and the last
+// frame's held ones (tex1) into the held ones the tufts are drawn from. The same root (its cell of the world's grid)
+// a texel the eye's move away there (core grass3d lastTexel; holeX, holeY the last eye, holeH 1 while it holds): found
+// both times on one surface, its colour a fifth and its tuft's height a third of this frame's (kEaseColour,
+// kEaseHeight); not there the last time, it sprouts at kSprout of its height; not found now, it keeps kWither of its
+// last (core grass3d heightAfter). Under DLSS's jitter the picture round a root on a mottled texture changed from
+// frame to frame, its neighbours seen and not, and some roots were found every other frame: colours and tufts blinked
+float4 meadow_hold_ps(PresentOut i) : SV_Target {
     int2 at = int2(i.pos.xy);
-    float4 now = meadowRootNow(at);
+    float4 now = tex0.Load(int3(at, 0));
     if (holeH <= 0.5) return now;
     int side = max(int(twinX + 0.5), 1);
     int ring = at.y / side;
-    if (ring >= max(int(twinH + 0.5), 1) || at.x >= side) return now;
     float pitch = max(twinY, 0.05) * float(1 << ring);
     float2 moved = floor(float2(r9, r11) / pitch) - floor(float2(holeX, holeY) / pitch);  // the grid's, texels
     int2 lt = int2(at.x, at.y - ring * side) + int2(moved);
     if (any(lt < int2(0, 0)) || any(lt >= int2(side, side))) return now;
-    float4 before = tex0.Load(int3(lt.x, lt.y + ring * side, 0));
+    float4 before = tex1.Load(int3(lt.x, lt.y + ring * side, 0));
+    float4 held = now;
     if (now.g > 0.0 && before.g > 0.0) {
-        if (abs(before.r - now.r) >= 1.0) return now;  // another surface there now: a root of its own
-        float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.2);
-        return float4(now.r, lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
+        if (abs(before.r - now.r) < 1.0) {  // the same surface: eased (another one there now: a root of its own)
+            float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.2);
+            held = float4(now.r, lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
+        }
+    } else if (now.g > 0.0) {
+        held = float4(now.r, now.g * 0.3, now.b, now.a);  // sprouting
+    } else if (before.g * 0.7 >= 0.05) {
+        held = float4(before.r, before.g * 0.7, before.b, before.a);  // withering
     }
-    if (now.g > 0.0) return float4(now.r, now.g * 0.3, now.b, now.a);  // sprouting
-    float left = before.g * 0.7;  // withering
-    return left >= 0.05 ? float4(before.r, left, before.b, before.a) : now;
+    return held;
 }
 
 BladeOut meadow_vs(uint id : SV_VertexID) {

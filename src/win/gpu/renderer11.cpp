@@ -259,6 +259,8 @@ Renderer11::~Renderer11() {
     drop(grass3dRootsPs_);  // 3.0.20-beta.47
     dropTarget(grass3dRoots_);
     dropTarget(grass3dRootsLast_);  // 3.0.24-beta.108
+    dropTarget(grass3dRootsNow_);  // 3.0.24-beta.110
+    drop(grass3dHoldPs_);
     grass3dLastMap_.clear();
     drop(weather3dVs_);  // 3.0.19-beta.40
     drop(weather3dPs_);
@@ -506,7 +508,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
         bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
         bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
         bool lean = false;      // 2.5: with UAGFX_LEAN (draw_lean_ps: the world's extras left out)
-    } wants[74] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
+    } wants[75] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
                    {"present_vs", vs, shaderSource(), {}}, {"present_ps", ps, shaderSource(), {}},
                    {"clear_vs", vs, kClearSource, {}},     {"clear_ps", ps, kClearSource, {}},
                    {"grade_ps", ps, shaderSource(), {}},  // 0.59: the colours (Effects page)
@@ -571,7 +573,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
                    {"model_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.10: the game's still models
                    {"leaf_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.34: their leaves
                    {"meadow_roots_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.47: the 3D grass's roots
-                   {"sky3d_haze_ps", ps, shaderSource(), {}, true}};  // 3.0.20-beta.48: the 3D sky's haze apart
+                   {"sky3d_haze_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
+                   {"meadow_hold_ps", ps, shaderSource(), {}, true}};  // 3.0.24-beta.110: the 3D grass's roots held
     const uint64_t key = shader_cache::keyOf(std::string(shaderSource()) + kClearSource + "direct3d 11");
     std::vector<shader_cache::Shader> kept;
     {
@@ -730,6 +733,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
     if (wants[71].code.empty() || !vsOf(wants[71], leafVs_)) leafVs_ = nullptr;  // 3.0.20-beta.34
     if (wants[72].code.empty() || !psOf(wants[72], grass3dRootsPs_)) grass3dRootsPs_ = nullptr;  // 3.0.20-beta.47
     if (wants[73].code.empty() || !psOf(wants[73], sky3dHazePs_)) sky3dHazePs_ = nullptr;  // 3.0.20-beta.48
+    if (wants[74].code.empty() || !psOf(wants[74], grass3dHoldPs_)) grass3dHoldPs_ = nullptr;  // 3.0.24-beta.110
     if (!wants[1].safe && !wants[22].safe) {  // 2.5.16: none where the player's compiler took the draw shader badly
         std::vector<shader_cache::Shader> all;
         for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
@@ -3621,6 +3625,7 @@ void Renderer11::applyGrass3d() {
     if (grass3dRoots_.width != grid.side || grass3dRoots_.height != grid.side * grid.rings) {
         dropTarget(grass3dRoots_);
         dropTarget(grass3dRootsLast_);  // 3.0.24-beta.108
+        dropTarget(grass3dRootsNow_);  // 3.0.24-beta.110
         grass3dLastMap_.clear();
         if (!makeTarget(grass3dRoots_, grid.side, grid.side * grid.rings, DXGI_FORMAT_R32G32B32A32_FLOAT)) {
             LOG_ERROR("3D grass: no video memory for its roots at %dx%d - no grass in the 3D view (Direct3D 11)",
@@ -3628,31 +3633,41 @@ void Renderer11::applyGrass3d() {
             drop(grass3dRootsPs_);  // not tried again
             return;
         }
-        // the last frame's beside it - none (no memory for it): the roots found anew each frame as before
-        if (!makeTarget(grass3dRootsLast_, grid.side, grid.side * grid.rings, DXGI_FORMAT_R32G32B32A32_FLOAT))
+        // the last frame's and the frame's own beside it - none (no memory, no pass): the frame's own as before
+        if (grass3dHoldPs_ &&
+            (!makeTarget(grass3dRootsLast_, grid.side, grid.side * grid.rings, DXGI_FORMAT_R32G32B32A32_FLOAT) ||
+             !makeTarget(grass3dRootsNow_, grid.side, grid.side * grid.rings, DXGI_FORMAT_R32G32B32A32_FLOAT))) {
             dropTarget(grass3dRootsLast_);
+            dropTarget(grass3dRootsNow_);
+        }
     }
-    // 3.0.24-beta.108 (Direct3D 12's applyGrass3d): the last frame's roots for this frame's colours (tex0; hole 0-1
-    // the eye they were found from, 2 one while they hold) - the two pictures swapped, the other found into
+    // 3.0.24-beta.108, 3.0.24-beta.110 (Direct3D 12's applyGrass3d): the frame's own roots, then held from frame to
+    // frame (meadow_hold_ps; hole 0-1 the eye the last ones were found from, 2 one while they hold) - the two held
+    // pictures swapped, the last frame's read, the other held into
     const float* eye = viewToWorld_ + 9;
+    const bool hold = grass3dHoldPs_ && grass3dRootsNow_.texture && grass3dRootsLast_.texture;
     bool history = false;
-    if (grass3dRootsLast_.texture) {
+    if (hold) {
         std::swap(grass3dRoots_, grass3dRootsLast_);
         const float dx = eye[0] - grass3dLastEye_[0], dz = eye[2] - grass3dLastEye_[2];
         history = !grass3dLastMap_.empty() && grass3dLastMap_ == map_ && grass3dLastSide_ == grid.side &&
                   grass3dLastRings_ == grid.rings && grass3dLastStep_ == grid.step && dx * dx + dz * dz < 25.0f * 25.0f;
     }
-    c.hole[0] = grass3dLastEye_[0];
-    c.hole[1] = grass3dLastEye_[2];
-    c.hole[2] = history ? 1.0f : 0.0f;
-    maskPass(grass3dRootsPs_, grass3dRoots_, c, history ? grass3dRootsLast_.srv : nullptr, depthSrv_, scene_.srv,
+    maskPass(grass3dRootsPs_, hold ? grass3dRootsNow_ : grass3dRoots_, c, nullptr, depthSrv_, scene_.srv,
              held ? trampleSrv_ : nullptr, cells);
-    std::copy(eye, eye + 3, grass3dLastEye_);
-    grass3dLastMap_ = map_;
-    grass3dLastSide_ = grid.side;
-    grass3dLastRings_ = grid.rings;
-    grass3dLastStep_ = grid.step;
-    c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
+    if (hold) {
+        c.hole[0] = grass3dLastEye_[0];
+        c.hole[1] = grass3dLastEye_[2];
+        c.hole[2] = history ? 1.0f : 0.0f;
+        maskPass(grass3dHoldPs_, grass3dRoots_, c, grass3dRootsNow_.srv, nullptr, nullptr,
+                 history ? grass3dRootsLast_.srv : grass3dRootsNow_.srv, nullptr);
+        c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
+        std::copy(eye, eye + 3, grass3dLastEye_);
+        grass3dLastMap_ = map_;
+        grass3dLastSide_ = grid.side;
+        grass3dLastRings_ = grid.rings;
+        grass3dLastStep_ = grid.step;
+    }
     targetBound_ = false;  // the next draw binds the target, the viewport and the game's shaders again
     ID3D11ShaderResourceView* none[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     ctx_->PSSetShaderResources(0, 6, none);
