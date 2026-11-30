@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.96 — what's new · 2026-11-30
+
+- Direct3D 12: the 3D view's switches added after «Сусідні карти поруч» finally reach the renderer. The effects' message to the 64-bit drawing process stopped at «Сусідні карти поруч» (.62), so «Земля за обрій», «Серпанок над далекою землею», «Плавні шви між картами», «Наступні карти вдалині», «Море з карти світу», «Дирижаблі в небі» and «Уміння не сліплять» always stayed at their defaults there, whatever Alt+O said. Now, after the old fields, every switch and number of the effects in the settings' schema crosses, and a test checks that each one does.
+- For checks: on the debug page a new item «3D-режим: прибрати частину». It leaves one part of the 3D world out at once: the neighbouring maps' ground, the land past them, the neighbours' water, this map's water, the sea past the edge, or the houses and trees far off. So it shows which part makes a fault.
+
 # uaRO Graphics 3.0.24-beta.95 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: no more light strips with straight edges on the sea by alb2trea's island and the other neighbouring maps' coasts. In .93 the land past the ring came to the neighbours' edge also where the sea lies past it: the bed rose from the deep to the dry coast over 16 cells and a wet «beach» grew out of the sea. Now the sea's bed past the ring stays deep and the neighbour's coast goes down into deep water, as the game's own maps' edges do. Land that merely lies lower than our water's level but is no sea (the meadows by Prontera) meets the ring as in .93.
