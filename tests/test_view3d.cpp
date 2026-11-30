@@ -1147,3 +1147,30 @@ TEST(f_key_ours_while_looking) {
     CHECK(view3d::waitWayOf(false, false, 100) == view3d::WaitWay::Game);  // Alt held: the free cursor's own way
     CHECK(view3d::waitWayOf(true, false, view3d::kWaitAfterKeyMs + 1) == view3d::WaitWay::Game);  // not that key's
 }
+
+// 3.0.24-beta.117 (the 3D combat concept: «за краем экрана к нему ведёт стрелка»): the locked one off the screen - an
+// arrow at the left or right edge, lower the more it is behind, pointing its way
+TEST(edge_none_on_screen) {
+    CHECK(!view3d::edgeOf(0.0f, 10.0f, 35.0f, 1280, 720).has_value());  // straight ahead
+    CHECK(!view3d::edgeOf(3.0f, 10.0f, 35.0f, 1280, 720).has_value());  // 17 degrees off: in the frame
+}
+
+TEST(edge_right) {
+    const auto e = view3d::edgeOf(10.0f, 2.0f, 35.0f, 1280, 720);
+    CHECK(e.has_value());
+    if (e) {
+        CHECK(std::fabs(e->x - (1280.0f - view3d::kEdgeMargin)) < 0.5f);
+        CHECK(e->y >= 360.0f && e->y < 460.0f);       // near the middle's height: little behind
+        CHECK(e->angle > 90.0f && e->angle < 135.0f);  // pointing right, a little down
+    }
+}
+
+TEST(edge_left_behind) {
+    const auto e = view3d::edgeOf(-5.0f, -10.0f, 35.0f, 1280, 720);
+    CHECK(e.has_value());
+    if (e) {
+        CHECK(std::fabs(e->x - view3d::kEdgeMargin) < 0.5f);
+        CHECK(e->y > 460.0f);                           // well behind: low on the edge
+        CHECK(e->angle < -135.0f && e->angle >= -180.0f);  // pointing left and down
+    }
+}

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <optional>
 #include <vector>
 
 namespace uagfx::view3d {
@@ -147,6 +148,16 @@ Press leftPressOf(uint32_t aimed, uint32_t locked, bool lockKept);
 constexpr uint32_t kWaitAfterKeyMs = 500;
 enum class WaitWay : uint8_t { Game, Auto };
 WaitWay waitWayOf(bool looking, bool ctrlAtPress, uint32_t msSincePress);
+// 3.0.24-beta.117 (the 3D combat concept: «за краем экрана к нему ведёт стрелка»): the locked monster off the
+// screen - `side` and `ahead` its way from the eye along the view's right and forward laid flat (world units); within
+// `halfFovDeg` of ahead none (in the frame, or over or under it); else an arrow kEdgeMargin in from the right edge
+// (to the right, behind straight too) or the left one, at the middle's height when just beside, lower the more it is
+// behind (90 % of the way down at its back); its way on the screen in degrees (0 up, 90 right, -90 left, +-180 down)
+constexpr float kEdgeMargin = 28.0f;
+struct Edge {
+    float x = 0, y = 0, angle = 0;
+};
+std::optional<Edge> edgeOf(float side, float ahead, float halfFovDeg, int w, int h);
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
 // моба скіл який вимагає кліка по мобу» - the own picture is left out, and the crosshair pulled onto a monster moves
 // the game's cursor each frame, which forgets the monster it hovered, uaRO.exe FUN_00562580): whom a skill the game

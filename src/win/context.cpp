@@ -180,6 +180,7 @@
 #include "win/light_skills.hpp"
 #include "win/loading_bar.hpp"
 #include "win/log.hpp"
+#include "win/edge_arrow.hpp"
 #include "win/lock_marks.hpp"
 #include "win/low_hp_edge.hpp"
 #include "win/uaui.hpp"
@@ -1530,6 +1531,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("uaui_showcase", nowMs());
     lockmarkswin::frame(pk);  // 3.0.24-beta.116: the 3D view's lock - its ring and gem over the world
     g_parts.mark("lockmarks", nowMs());
+    edgearrowwin::frame(pk);  // 3.0.24-beta.117: the 3D view's lock off the screen - an arrow at the edge
+    g_parts.mark("edgearrow", nowMs());
     // 3.0.11-beta.198: [interface] cursor (3.0.18-beta.69: before uaUI's end - its document shown this frame)
     cursorlook::frame(ui.cursorLook, pk);
     g_parts.mark("cursorlook", nowMs());

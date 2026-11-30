@@ -80,12 +80,17 @@ TEST(key_hints_lines) {
     CHECK(window.size() == 1 && window[0].keys == "Alt" && window[0].words.find("вікн") != std::string::npos);
     n.behind = true;
     const std::vector<kh::Part> behind = kh::partsOf(Moment::View3d, n, settings::Lang::Uk);
-    CHECK_EQ(keysOf(behind), std::string("[Alt][Колесо][Shift][Tab][Ctrl+Shift+V]"));
+    // 3.0.24-beta.117 (the 3D combat concept): Tab locks who hits, then the nearest; Ctrl with a skill's F-key by hand
+    CHECK_EQ(keysOf(behind), std::string("[Alt][Колесо][Shift][Tab][Ctrl+F1-F9][Ctrl+Shift+V]"));
+    const kh::Part* tab = partWith(behind, "Tab");
+    CHECK(tab && tab->words == "закріпити: хто б'є, потім найближчий");
+    const kh::Part* hand = partWith(behind, "Ctrl+F1-F9");
+    CHECK(hand && hand->words == "уміння вручну за прицілом");
     const kh::Part* next = partWith(behind, "Ctrl+Shift+V");
     CHECK(next && next->words == "від першої особи");
     n.behind = false;  // from the eyes: no distance, no camera round the character; the next view the usual one
     const std::vector<kh::Part> eyes = kh::partsOf(Moment::View3d, n, settings::Lang::Uk);
-    CHECK_EQ(keysOf(eyes), std::string("[Alt][Tab][Ctrl+Shift+V]"));
+    CHECK_EQ(keysOf(eyes), std::string("[Alt][Tab][Ctrl+F1-F9][Ctrl+Shift+V]"));
     next = partWith(eyes, "Ctrl+Shift+V");
     CHECK(next && next->words == "звичайний вигляд");
     CHECK_EQ(keysOf(kh::partsOf(Moment::FreeCamera, n, settings::Lang::Uk)),

@@ -39,5 +39,8 @@ enum class Hold : uint8_t { Idle, Aimed, Locked };
 panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px);
 // A picture of the game's tinted as the crosshair of `hold` is (the lock's marks: Locked, red)
 panel::Picture tinted(const spr::Image& im, Hold hold);
+// 3.0.24-beta.117 (the 3D combat concept: the locked one off the screen): an arrow pointing up, red in the cursors'
+// dark rim, 14 x 14 cursor pixels of `px` screen pixels (turned to its way by the screen's document)
+panel::Picture edgeArrow(int px);
 
 }  // namespace uagfx::cursorart

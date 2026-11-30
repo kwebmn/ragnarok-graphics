@@ -300,6 +300,30 @@ panel::Picture tinted(const spr::Image& im, Hold hold) {
     return p;
 }
 
+panel::Picture edgeArrow(int px) {
+    px = std::max(1, px);
+    panel::Picture p;
+    p.width = p.height = 14 * px;
+    p.px.assign(size_t(p.width) * size_t(p.height), 0);
+    const float s = float(p.width);
+    // the triangle (s/2, 0) - (s, s) - (0, s): inside when below both slanted sides
+    const auto inside = [&](float x, float y, float inset) {
+        const float top = inset * 2.2f, bottom = s - inset, half = (bottom - top) / 2.0f;
+        if (y < top || y > bottom) return false;
+        const float reach = half * (y - top) / std::max(1.0f, bottom - top) * 2.0f / 2.0f;
+        return std::fabs(x - s / 2.0f) <= reach;
+    };
+    for (int y = 0; y < p.height; ++y)
+        for (int x = 0; x < p.width; ++x) {
+            const float fx = float(x) + 0.5f, fy = float(y) + 0.5f;
+            if (inside(fx, fy, float(px)))
+                put(p, x, y, opaque(colourOf(Hold::Locked)));
+            else if (inside(fx, fy, 0.0f))
+                put(p, x, y, opaque(kRim));
+        }
+    return p;
+}
+
 panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px) {
     px = std::max(1, px);
     panel::Picture p;

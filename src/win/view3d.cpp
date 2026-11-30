@@ -1486,6 +1486,22 @@ bool crosshairPoint(int& x, int& y) {
 
 CrosshairStyle crosshairStyle() { return g_state.crosshair; }
 
+bool lockOffScreen(float& side, float& ahead, float& halfFovDeg, int& w, int& h) {
+    const State& s = g_state;
+    if (s.mode == view3d::Mode::Off || !s.locked || !s.eyeKnown) return false;
+    float b[4], at[3], right[2], forward[2];
+    if (readActorBox(s.locked, b) || !uapad::runtime::keepsLock(s.locked)) return false;  // on the screen: the marks
+    if (!readActorWorld(s.locked, at) || !viewAxes(right, forward) || !readGame(kGameW, &w, 4) ||
+        !readGame(kGameH, &h, 4) || w <= 0 || h <= 0)
+        return false;
+    const float dx = at[0] - s.eyeNow[0], dz = at[2] - s.eyeNow[2];
+    side = dx * right[0] + dz * right[1];
+    ahead = dx * forward[0] + dz * forward[1];
+    const float vertical = s.fov * 3.14159265f / 180.0f;  // the view's vertical field of view
+    halfFovDeg = std::atan(std::tan(vertical / 2.0f) * float(w) / float(h)) * 180.0f / 3.14159265f;
+    return true;
+}
+
 bool lockedBox(uint32_t& id, std::array<float, 4>& box) {
     const State& s = g_state;
     if (s.mode == view3d::Mode::Off || !s.locked) return false;
