@@ -3921,9 +3921,26 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     if (sceneZ < i.viewZ - 0.08) discard;  // something nearer in front of it
     float a = card.a * i.fade;
     if (a < 0.02) discard;
+    // 3.0.24-beta.124: only the nearest blade laid where one covers the pixel (meadow_near_ps's, t5; holeZ 1 while it
+    // is there) - the cards' overlaps no longer by the order they are drawn in
+    if (holeZ > 0.5 && i.viewZ > mirrorTex.Load(int3(int2(i.pos.xy), 0)).r + 0.05) discard;
     float3 c = i.colour * (0.25 + 0.95 * card.g) * (0.94 + 0.10 * i.tip);
     if (i.head.a > 0.0 && card.r > 0.5) c = i.head.rgb;
     return float4(c, a);
+}
+
+// 3.0.24-beta.124 (the owner: «мигает», «надо режче мышку водить ... медленно не мигает»): the nearest blade each pixel
+// shows, before the blades are laid. They are laid by their alpha in rows across the way the eye looks (core grass3d
+// tuftAt), and the rows turn with the view: at a diagonal every overlapping pair swapped its order at once and the
+// meadow blinked - a quick turn of the mouse crossed the diagonals again and again. Here: a card's depth where its
+// blade covers the pixel (half its coverage and more), the least of them kept (its target's blend MIN; cleared far)
+float meadow_near_ps(BladeOut i) : SV_Target {
+    float4 card = tex1.Sample(samp1, i.uv);
+    float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
+    float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
+    if (sceneZ < i.viewZ - 0.08) discard;
+    if (card.a * i.fade < 0.5) discard;
+    return float4(i.viewZ, 0.0, 0.0, 0.0);
 }
 
 // 3.0.19-beta.40 (the owner's «делаем все по порядку»: in the 3D view the weather fell as flat layers over the

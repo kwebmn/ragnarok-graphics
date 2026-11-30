@@ -155,7 +155,8 @@ constexpr UINT kRtvGrassTiles = kRtvGrassMask + 1;  // 3.0.5-beta.20: the pictur
 constexpr UINT kRtvAoDepth = kRtvGrassTiles + 1;  // 3.0.5-beta.21: the soft shadows' pixels' view depths
 constexpr UINT kRtvGrassRoots = kRtvAoDepth + 1;  // 3.0.20-beta.47: the 3D view's grass's roots (meadow_roots_ps)
 constexpr UINT kRtvGrassRootsNow = kRtvGrassRoots + 1;  // 3.0.24-beta.110: the frame's own roots, before they are held
-constexpr UINT kRtvCount = kRtvGrassRootsNow + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
+constexpr UINT kRtvGrassNearest = kRtvGrassRootsNow + 1;  // 3.0.24-beta.124: the nearest blade a pixel shows
+constexpr UINT kRtvCount = kRtvGrassNearest + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
@@ -2268,6 +2269,16 @@ struct Renderer::Impl {
     // swapped with grass3dRoots each frame) into grass3dRoots by meadow_hold_ps; the eye they were found from, the map
     // and the grid (a history only while all four hold). Without the pass or its pictures: the frame's own as before
     ID3DBlob* grass3dHoldPs = nullptr;
+    // 3.0.24-beta.124 (the owner: «мигает ... надо режче мышку водить»): the nearest blade each pixel shows
+    // (meadow_near_ps, its depth, blend MIN) before the blades are laid - only it laid there (meadow_ps)
+    ID3DBlob* grass3dNearestPs = nullptr;
+    ID3D12PipelineState* grass3dNearestPipeline = nullptr;
+    ID3D12Resource* grass3dNearest = nullptr;
+    D3D12_RESOURCE_STATES grass3dNearestState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    UINT grass3dNearestSrv = kNoSrv;
+    int grass3dNearestWidth = 0, grass3dNearestHeight = 0;
+    bool grass3dNearestFailed = false;
+    bool ensureGrass3dNearest(int w, int h);
     // 3.0.24-beta.111 (way Б «пучки-картинки»): the cards' picture (core grass_card) with its mips, made once
     ID3D12Resource* grass3dCard = nullptr;
     D3D12_RESOURCE_STATES grass3dCardState = D3D12_RESOURCE_STATE_COPY_DEST;

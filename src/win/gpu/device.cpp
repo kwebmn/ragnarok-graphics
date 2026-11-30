@@ -2081,6 +2081,10 @@ void Renderer::Impl::destroy() {
     releaseCom(grass3dCard);  // 3.0.24-beta.111
     grass3dCardFailed = false;
     releaseCom(grass3dHoldPipeline);
+    releaseCom(grass3dNearestPipeline);  // 3.0.24-beta.124
+    releaseCom(grass3dNearest);
+    grass3dNearestWidth = grass3dNearestHeight = 0;
+    grass3dNearestFailed = false;
     grass3dLastMap.clear();
     for (ID3D12PipelineState*& p : weather3dPipelines) releaseCom(p);  // 3.0.19-beta.40
     releaseCom(grassMaskPipeline);  // 3.0.5-beta.12
