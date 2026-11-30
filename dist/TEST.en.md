@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.108 — what's new · 2026-11-30
+
+- 3D view, «Трава у 3D-режимі»: the grass blades no longer blink in colour, standing still or moving. On payon by the totems (96, 66) the pale tufts on the mossy bush turned light and olive from frame to frame. The driver took each tuft's colour anew every frame from the picture under its root and four points round it. Under DLAA the picture shifts a little every frame, so on the bush's mottled texture the colour under a root, and whether its neighbouring points were seen, changed every frame. Now a root (it stands on the world's grid) finds itself in the last frame, and its colour and its tuft's height ease towards the new ones instead of jumping. Found with frames in a row taken standing still.
+
 # uaRO Graphics 3.0.24-beta.107 — what's new · 2026-11-30
 
 - Water, «Відображення світу у воді»: the world's reflection in the water no longer jumps as the camera moves. Under the arches of payon's south bridge the dark reflection of the bridge's underside dropped down for single frames, and the water flashed lighter for a moment. The driver took the plane the world is turned over about from the corner of the first water cell the game drew in the frame. As the camera moves, the game draws the cells in another order and the waves lift each its own way, so the plane jumped by the waves' height. Now the plane stands at the still water level from the map's file. The dragonflies over the water keep to it as well. Found with frames in a row: in the flashing frame the bridge's reflection had moved down.
