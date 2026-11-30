@@ -1,8 +1,10 @@
 // 3.0.19-beta.33 (the owner: «кстати, я так траву в 3д и не увидел»; the 3D view's concept: «объёмная трава с
 // цветами»): the 3D view's grass as blades in the world round the eye - their grid, and its switch [view3d] grass
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <deque>
+#include <vector>
 
 #include "core/config.hpp"
 #include "core/footsteps.hpp"
@@ -154,29 +156,55 @@ TEST(grass3d_a_vertex_is_a_corner_of_a_card_of_a_clump) {
     CHECK(c.ring == 0 && c.tuft == g.roots() - 1u && c.member == 2u && c.joint == 1u && c.side == -1);
 }
 
-TEST(grass3d_tufts_are_drawn_from_the_furthest_row) {
-    int column = -1, row = -1;
-    // (3.0.20-beta.69: inside a row from the furthest too - a little to +x here, the largest column first)
-    grass3d::tuftAt(4, 0, 0.1f, 0.9f, column, row);  // looking along +z: the row of the largest z first
-    CHECK(row == 3 && column == 3);
-    grass3d::tuftAt(4, 15, 0.1f, 0.9f, column, row);
-    CHECK(row == 0 && column == 0);
-    grass3d::tuftAt(4, 0, 0.1f, -0.9f, column, row);  // along -z: the row of the least z
-    CHECK(row == 0 && column == 3);
-    grass3d::tuftAt(4, 0, 0.9f, 0.1f, column, row);  // along +x: the furthest column, row by row along it
-    CHECK(column == 3 && row == 3);
-    grass3d::tuftAt(4, 5, -0.9f, 0.1f, column, row);  // along -x: the second column's second from the furthest
-    CHECK(column == 1 && row == 2);
-    // every tuft once, whichever way
-    const float ways[3][2] = {{0.3f, 0.8f}, {-0.7f, 0.2f}, {0.6f, -0.6f}};
-    for (const float* way : {ways[0], ways[1], ways[2]}) {
-        bool seen[25] = {};
-        for (uint32_t n = 0; n < 25; ++n) {
-            grass3d::tuftAt(5, n, way[0], way[1], column, row);
-            CHECK(column >= 0 && column < 5 && row >= 0 && row < 5 && !seen[row * 5 + column]);
-            if (column >= 0 && column < 5 && row >= 0 && row < 5) seen[row * 5 + column] = true;
+// 3.0.24-beta.112 (the owner: «мигает когда иду», «когда камеру двигаю тоже мигает»): the clumps drawn in rings round
+// the window's middle from the outermost in - the painter's order by distance from the eye whichever way it looks.
+// tuftAt's rows across the view flipped every overlap's order as the view turned past an axis or a diagonal
+TEST(grass3d_clumps_are_drawn_in_rings_from_the_outermost) {
+    for (int side : {6, 136}) {
+        const uint32_t total = uint32_t(side) * uint32_t(side);
+        std::vector<bool> seen(total, false);
+        const float middle = float(side / 2) - 0.5f;
+        float before = 1e9f;
+        bool once = true, never_out = true, inward = true;
+        for (uint32_t n = 0; n < total; ++n) {
+            int column = -1, row = -1;
+            grass3d::clumpAt(side, n, column, row);
+            if (column < 0 || row < 0 || column >= side || row >= side) {
+                never_out = false;
+                continue;
+            }
+            const size_t i = size_t(row) * size_t(side) + size_t(column);
+            if (seen[i]) once = false;
+            seen[i] = true;
+            const float d = std::max(std::fabs(float(column) - middle), std::fabs(float(row) - middle));
+            if (d > before + 1e-4f) inward = false;
+            before = d;
         }
+        CHECK(never_out && once && inward);
+        bool all = true;
+        for (bool s : seen) all = all && s;
+        CHECK(all);
+        int column = -1, row = -1;
+        grass3d::clumpAt(side, 0, column, row);  // the first an outermost one
+        CHECK(std::max(std::fabs(float(column) - middle), std::fabs(float(row) - middle)) == middle);
+        grass3d::clumpAt(side, total - 1u, column, row);  // the last one of the four round the middle
+        CHECK(std::abs(column - side / 2) <= 1 && std::abs(row - side / 2) <= 1);
     }
+}
+
+// 3.0.24-beta.112: a near clump's third card gone before the first ring's edge (the next ring's clumps have two), the
+// clumps' cards at the same turns in every ring - a clump crossing the ring's edge no longer changes its cards
+TEST(grass3d_the_third_card_goes_before_the_rings_edge) {
+    const grass3d::Grid g = grass3d::gridFor(false);
+    CHECK(grass3d::thirdOf(g, 10.0f) == 1.0f && grass3d::thirdOf(g, g.reachOf(0) * 0.95f) == 0.0f);
+    CHECK(grass3d::thirdOf(g, g.fullTo() * 1.5f) > 0.0f && grass3d::thirdOf(g, g.fullTo() * 1.5f) < 1.0f);
+    float before = 1.0f;
+    for (float d = 0.0f; d < g.reachOf(0); d += 0.5f) {
+        const float now = grass3d::thirdOf(g, d);
+        CHECK(now <= before);
+        before = now;
+    }
+    CHECK(std::fabs(grass3d::kCardTurn - 3.14159265f / 3.0f) < 1e-5f);  // 60 degrees apart, three or two
 }
 
 TEST(grass3d_a_roots_colour_goes_whole_in_one_number) {
@@ -260,31 +288,6 @@ TEST(grass3d_the_field_tapers_to_nothing_at_its_reach) {
 // row the tufts went by their column's number whichever way the eye looked - near to far for half of the ways, and
 // the other way round once the view crossed a diagonal: the blades' overlaps flipped there. A tuft's neighbour that
 // stands further along the view is always drawn before it.
-TEST(grass3d_tufts_are_painted_far_to_near_every_way) {
-    const int side = 6;
-    for (int deg = 5; deg < 360; deg += 10) {
-        const float rad = float(deg) * 3.14159265f / 180.0f;
-        const float fx = std::cos(rad), fz = std::sin(rad);
-        int order[6][6];
-        for (uint32_t n = 0; n < uint32_t(side * side); ++n) {
-            int column = -1, row = -1;
-            grass3d::tuftAt(side, n, fx, fz, column, row);
-            order[row][column] = int(n);
-        }
-        int wrong = 0;
-        const int steps[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int row = 0; row < side; ++row)
-            for (int column = 0; column < side; ++column)
-                for (const auto& s : steps) {
-                    const int c = column + s[0], r = row + s[1];
-                    if (c < 0 || r < 0 || c >= side || r >= side) continue;
-                    const float further = float(s[0]) * fx + float(s[1]) * fz;  // along the view
-                    if (further > 0.0f && order[r][c] > order[row][column]) ++wrong;
-                }
-        if (wrong) std::printf("  looking %d degrees: %d neighbours drawn over a nearer tuft\n", deg, wrong);
-        CHECK_EQ(wrong, 0);
-    }
-}
 
 // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»): a root's place in the last frame's roots' picture -
 // the same cell of the world's grid, a texel the eye's move away (meadow_roots_ps eases its colour from it)

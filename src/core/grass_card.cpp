@@ -8,7 +8,7 @@ namespace uagfx::grass_card {
 namespace {
 
 constexpr int kVariant = kHeight;  // a variant's width: square
-constexpr int kBlades = 28, kHeads = 3;
+constexpr int kBlades = 38, kHeads = 3;  // 3.0.24-beta.112 (the owner: «можно гуще»): 28 before
 constexpr float kMargin = 12.0f;  // pixels by the edges and the seam with no blade
 
 // the picture's own numbers, 0-1 (not <random>'s: the same on every compiler)

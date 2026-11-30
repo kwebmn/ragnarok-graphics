@@ -12,8 +12,9 @@ namespace uagfx::grass3d {
 // 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень» - way Б, «пучки-картинки»): a
 // clump of cards each 0.9 units (the same reach - 120 a side; 1.1 and 80 for a weak card), 43 200 root slots for the
 // blades' 145 200
-constexpr int kSide = 120, kSideThin = 80;
-constexpr float kStep = 0.9f, kStepThin = 1.1f;
+// 3.0.24-beta.112 (the owner: «оставляй такую, можно гуще»): each 0.8 units (136 a side: the same reach), 55 488
+constexpr int kSide = 136, kSideThin = 80;
+constexpr float kStep = 0.8f, kStepThin = 1.1f;
 // 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень», way Б of
 // uaro.kiev.ua/docs/grass-3d/): a clump of crossed cards - kCardsNear in the first ring, kCardsFar further off -,
 // each a picture of many thin blades (core grass_card), six vertices a card (two triangles). Until now
@@ -72,20 +73,36 @@ inline Corner cornerOf(const Grid& g, uint32_t vertex) {
     c.side = sides[k];
     return c;
 }
-// the root (its column and row on a ring's grid) of the tuft drawn n-th: row by row from the furthest, the rows
-// across the way the eye looks (forwardX, forwardZ: the view's forward along the ground)
-// 3.0.20-beta.69 (the check list's 3, «чуть-чуть заметное мелькание» as the view turns): inside a row from the
-// furthest too - they went by their number whichever way the eye looked: near to far for half of the ways, and the
-// blades' overlaps (laid by their alpha) flipped as the view crossed a diagonal
-inline void tuftAt(int side, uint32_t n, float forwardX, float forwardZ, int& column, int& row) {
-    const int a = int(n % uint32_t(side)), b = int(n / uint32_t(side));
-    if (std::fabs(forwardZ) >= std::fabs(forwardX)) {
-        column = forwardX >= 0.0f ? side - 1 - a : a;
-        row = forwardZ >= 0.0f ? side - 1 - b : b;
+// 3.0.24-beta.112 (the owner: «мигает когда иду», «когда камеру двигаю тоже мигает»): the clump (its column and row
+// on a ring's grid) drawn n-th - in rings round the window's middle from the outermost in: the painter's order by
+// distance from the eye, whichever way it looks (the meadow_vs counts the same way). Until now tuftAt's rows from the
+// furthest across the view: as the view turned past an axis or a diagonal every overlap's order flipped, and the
+// cards' overlaps (wide, many) blinked whole
+inline void clumpAt(int side, uint32_t n, int& column, int& row) {
+    const uint32_t total = uint32_t(side) * uint32_t(side);
+    const uint32_t m = total - 1u - (n < total ? n : total - 1u);  // from the middle out
+    uint32_t k = uint32_t(std::sqrt(float(m))) / 2u;
+    while ((2u * k + 2u) * (2u * k + 2u) <= m) ++k;
+    while (k > 0u && (2u * k) * (2u * k) > m) --k;
+    // ring k: the cells max(|a + 0.5|, |b + 0.5|) = k + 0.5 round the middle - four sides of 2k + 1
+    const uint32_t p = m - 4u * k * k, s = 2u * k + 1u, q = p / s;
+    const int ki = int(k), ti = int(p % s);
+    int a = 0, b = 0;
+    if (q == 0u) {
+        a = ki;
+        b = -(ki + 1) + ti;
+    } else if (q == 1u) {
+        b = ki;
+        a = ki - ti;
+    } else if (q == 2u) {
+        a = -(ki + 1);
+        b = ki - ti;
     } else {
-        row = forwardZ >= 0.0f ? side - 1 - a : a;
-        column = forwardX >= 0.0f ? side - 1 - b : b;
+        b = -(ki + 1);
+        a = -(ki + 1) + ti;
     }
+    column = side / 2 + a;
+    row = side / 2 + b;
 }
 // three bytes in one float's 24 bits (the roots' picture: a root's colour; its hue, flower and the steps' push)
 inline float packBytes(int a, int b, int c) { return float(a + b * 256 + c * 65536); }
@@ -141,6 +158,14 @@ inline float taperOf(const Grid& g, float dist) {
 // 3.0.24-beta.111: a card's width (times the nearest's) - kCardWideMore more a level wanted, so the sparser clumps far
 // off still cover - and a tuft's height (a third more a level wanted)
 constexpr float kCardWide = 1.3f, kCardWideRange = 0.6f, kCardWideMore = 0.6f, kCardTall = 0.8f;
+// 3.0.24-beta.112: a clump's cards kCardTurn apart in every ring (three near, two further: the same first two), the
+// third one gone before the first ring's edge (thirdOf) - a clump crossing it no longer changed its cards
+constexpr float kCardTurn = 3.14159265f / 3.0f;
+inline float thirdOf(const Grid& g, float dist) {
+    const float a = (dist - g.fullTo() * 1.25f) / (g.fullTo() * 0.55f);
+    const float t = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
 inline float cardWidthAt(float need, int rings) {
     return 1.0f + kCardWideMore * (need < float(rings - 1) ? need : float(rings - 1));
 }
