@@ -2227,6 +2227,16 @@ std::vector<uint32_t> hittingMe() {
     return uapad::hittingMe(S().session->world(), GetTickCount());
 }
 
+void preferFriend(uint32_t id) {
+    State& s = S();
+    if (healthy() && s.session) s.session->control().preferFriend(id);
+}
+
+void preferNpc(uint32_t id) {
+    State& s = S();
+    if (healthy() && s.session) s.session->control().preferNpc(id);
+}
+
 bool keepsLock(uint32_t id) {
     if (!worldKnown() || id == 0) return false;
     const WorldState& w = S().session->world();

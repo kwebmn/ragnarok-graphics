@@ -36,6 +36,8 @@ constexpr uint8_t kBuildCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x34};  // push 
 constexpr uint32_t kRenderer = 0x6EE3D8;      // CRenderer*: +0 f0, +4 f1, +8/+0xc the slopes, +0x24/+0x28 w, h
 constexpr uint32_t kGroundHeight = 0x42A8C0;  // thiscall (ground, x, z): its height there - the build's own
 constexpr uint32_t kModeWorld = 0xC4, kWorldGround = 0x40;  // the game mode's world, its ground (as the build reads)
+// 3.0.24-beta.117: the character's account id (castWaiting's), the hotkey bar's row shown (0-2, as win/hotbar reads)
+constexpr uint32_t kOwnAccount = 0x771F7C, kBarRow = 0x771458;
 constexpr uint32_t kGameW = 0x6EBE1C, kGameH = 0x6EBE20;    // the game's size (its mouse kept within it)
 constexpr uint32_t kMouseRmb = 0x6EE6F0 + 0x24;             // CMouse: the right button down
 // CView: the yaw and its target (degrees), the eye, the up, the player's place; the view matrix and its inverse
@@ -100,6 +102,14 @@ struct State {
     int wheelsTold = 0;       // 3.0.19-beta.34: the wheel's locks told
     int pressesTold = 0;      // 3.0.24-beta.115: pressLeft's lines
     CrosshairStyle crosshair = CrosshairStyle::Corners;  // 3.0.24-beta.116: [view3d] crosshair
+    // 3.0.24-beta.117 (the 3D combat concept: skills by themselves): the persons' and the NPCs' boxes (readAims); the
+    // last F-key's press - its hotkey slot, when, Ctrl held; the game's skill wait of the last frame
+    std::vector<view3d::AimBox> persons, npcs;
+    int fSlot = -1;
+    DWORD fAt = 0;
+    bool fCtrl = false;
+    int waitWas = 0;
+    int waysTold = 0;
     float viewNow[12] = {};   // 3.0.19-beta.36: the view matrix written last (viewAxes)
     bool aimPull = false;     // 3.0.19-beta.36: [view3d] aim_pull
     bool cameraWalls = true;  // 3.0.20-beta.70: [view3d] camera_walls - by the models' own triangles
@@ -325,9 +335,20 @@ void release(State& s) {
 void readAims(State& s) {
     readActorBoxes(s.boxes, &s.classes);
     s.aims.clear();
+    s.persons.clear();  // 3.0.24-beta.117: the players, homunculi and mercenaries (support skills' targets)
+    s.npcs.clear();     // and the NPCs (R talks to the one in the catch zone)
+    uint32_t own = 0;
+    readGame(kOwnAccount, &own, 4);
     for (const auto& [id, b] : s.boxes) {
         const auto c = s.classes.find(id);
-        if (c != s.classes.end() && view3d::monsterClass(c->second)) s.aims.push_back({id, b[0], b[1], b[2], b[3]});
+        if (c == s.classes.end()) continue;
+        const view3d::AimBox box{id, b[0], b[1], b[2], b[3]};
+        if (view3d::monsterClass(c->second))
+            s.aims.push_back(box);
+        else if (c->second > 45 && c->second < 1000)  // the NPCs (45 a warp)
+            s.npcs.push_back(box);
+        else if (c->second >= 0 && (c->second < 45 || c->second >= 1000) && id != own)
+            s.persons.push_back(box);
     }
 }
 
@@ -389,6 +410,48 @@ int skillWaitKind() {
     return int(wait);
 }
 bool skillWaits() { return skillWaitKind() != 0; }
+
+// 3.0.24-beta.117: the game's wait for a skill's target ended (its mode's message 0x4E, as castWaiting ends it)
+bool endWait() {
+    using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t self, int msg, int a, int b, int c);
+    constexpr uint32_t kModeClass = 0x69F388;
+    constexpr int kWaitEnds = 0x4E;
+    const uint32_t mode = readGameMode();
+    uint32_t vtable = 0, fn = 0;
+    if (!mode || !readGame(mode, &vtable, 4) || vtable != kModeClass || !readGame(vtable + 0x14, &fn, 4) ||
+        fn < 0x401000 || fn >= 0x6A0000)
+        return false;
+    reinterpret_cast<ModeMsgFn>(uintptr_t(fn))(mode, kWaitEnds, 0, 0, 0);
+    return true;
+}
+
+// 3.0.24-beta.117 (the 3D combat concept: skills by themselves, by hand Ctrl + the skill's key): a wait the game began
+// this frame after an F-key - the controller casts that slot (its target rules) and the game's wait ends; with Ctrl
+// held at the press, or not looking, the game's own
+void resolveWait(State& s) {
+    const int wait = skillWaitKind();
+    const bool began = wait != 0 && s.waitWas == 0;
+    s.waitWas = wait;
+    if (!began || s.fSlot < 0 || !s.fAt) return;
+    const DWORD since = GetTickCount() - s.fAt;
+    const int slot = s.fSlot;
+    s.fAt = 0;
+    if (view3d::waitWayOf(s.looking, s.fCtrl, since) == view3d::WaitWay::Game) {
+        if (s.waysTold < 10 && s.fCtrl) {
+            ++s.waysTold;
+            LOG_INFO("3D view: Ctrl with the F-key - the game's own wait %d (a click at the crosshair, the right "
+                     "button cancels)", wait);
+        }
+        return;
+    }
+    uapad::runtime::keyAction(uapad::Action{uapad::Action::Kind::Slot, uint8_t(slot)});
+    const bool ended = endWait();
+    if (s.waysTold < 10) {
+        ++s.waysTold;
+        LOG_INFO("3D view: the wait %d after the F-key - slot %d cast by the pad's rules, the game's wait %s", wait,
+                 slot, ended ? "ended" : "not ended");
+    }
+}
 
 // The mouse's own moves turn the view (the pad runtime holds the game's cursor and keeps them; without it the cursor's
 // own move since the last frame); the game's cursor at the crosshair - pulled onto a monster near it (its clicks and
@@ -473,6 +536,10 @@ void mouse(State& s) {
                  a.id == s.locked ? " (the locked one)" : "", ax - cx, ay - cy);
     }
     s.aimed = a.id;
+    // 3.0.24-beta.117 (the 3D combat concept): the ally and the NPC in the catch zone - support skills and R go there
+    uapad::runtime::preferFriend(view3d::aimAt(s.persons, float(cx), float(cy), zone, 0, 0).id);
+    uapad::runtime::preferNpc(view3d::aimAt(s.npcs, float(cx), float(cy), zone, 0, 0).id);
+    resolveWait(s);
     // 3.0.19-beta.34: the keys' attack and slots; 3.0.24-beta.115 (the owner: «ближайший моб выбирается совсем не тот
     // ... он бежит к дальнему мобу»): the lock only - never the one under the crosshair, which looks over the head into
     // the distance; with nothing locked the pad's own pick (hitting the character, else the nearest now)
@@ -1041,6 +1108,15 @@ void install() {
 
 bool key(UINT m, WPARAM wp, LPARAM lp) {
     State& s = g_state;
+    // 3.0.24-beta.117 (the 3D combat concept): an F-key's press noted - the game reads its keys itself, they stay its
+    // own; the wait it begins is the controller's (mouse(), view3d::waitWayOf), with Ctrl held the game's
+    if (m == WM_KEYDOWN && wp >= VK_F1 && wp <= VK_F9 && ((lp >> 30) & 1) == 0 && s.mode != view3d::Mode::Off) {
+        uint8_t row = 0;
+        readGame(kBarRow, &row, 1);
+        s.fSlot = int(row < 3 ? row : 0) * 9 + int(wp - VK_F1);
+        s.fAt = GetTickCount();
+        s.fCtrl = GetKeyState(VK_CONTROL) < 0;
+    }
     if (m == WM_CHAR && s.skipChar) {  // Ctrl+Shift+V's letter (0x16)
         s.skipChar = false;
         return wp == 0x16;
@@ -1460,7 +1536,7 @@ bool castWaiting(bool shift) {
     State& s = g_state;
     if (s.mode == view3d::Mode::Off || !s.looking || !cursorOverWorld()) return false;  // a game's window: its press
     constexpr uint32_t kModeClass = 0x69F388, kWait = 0x3C4, kSkill = 0x3C8, kRange = 0x3CC, kLevel = 0x3D0;
-    constexpr uint32_t kPlayer = 0x3C, kOwnAccount = 0x771F7C, kWeight = 0x772048, kWeightMost = 0x772050;
+    constexpr uint32_t kPlayer = 0x3C, kWeight = 0x772048, kWeightMost = 0x772050;
     constexpr int kUseOn = 0x29, kUseLevel = 0x5A, kWaitEnds = 0x4E;
     using ActorMsgFn = int(__attribute__((thiscall)) *)(uint32_t self, uint32_t sender, int msg, int a, int b, int c);
     using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t self, int msg, int a, int b, int c);

@@ -78,7 +78,7 @@ guesses**.
   Placed by hand (approved as proposed: «зажать клавишу-модификатор: круг идёт за прицелом, ЛКМ ставит, ПКМ
   отменяет»): the modifier with the skill's key - the game's own wait for a place stays, its circle at the crosshair,
   LMB places it, RMB cancels. The modifier is my call: Ctrl (Shift orbits the camera and is the game's own while a
-  skill waits; Alt frees the cursor and Alt+F-keys are the game's chat macros).
+  skill waits; Alt frees the cursor - the game's chat macros are Alt+1...Alt+0, not the F-keys as I first said).
 - **Support:** the crosshair on an ally - to that ally; a party member clicked in the party block - to them; else to
   the character itself. No aiming at a friend for each heal (TERA's way rejected).
 - **Pick up and talk:** the keys already there (the keyboard concept, [keys] pick_up F and talk R, the walk mode's

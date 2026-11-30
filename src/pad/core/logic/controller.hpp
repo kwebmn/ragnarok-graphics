@@ -95,6 +95,12 @@ public:
     // auto-picked target picked again until our first hit lands when the order's first is 2 steps nearer
     void setCrosshairMode(bool on) { crosshair_ = on; }
     void setHurt(std::unordered_map<uint32_t, int> hurt) { hurt_ = std::move(hurt); }
+    // 3.0.24-beta.117 (the 3D combat concept: «прицел на союзнике — умение ему ... иначе — себе»): the 3D view's
+    // player, homunculus or mercenary in its catch zone (0 none) - a support skill from a key goes to it
+    void preferFriend(uint32_t id) { preferredFriend_ = id; }
+    // 3.0.24-beta.117 (the 3D combat concept: R «сначала то, что под прицелом»): the 3D view's NPC in its catch zone
+    // (0 none) - talked to first while it is an NPC in the world within kNpcReach
+    void preferNpc(uint32_t id) { preferredNpc_ = id; }
 
     void setBindings(const Bindings& bindings);
     const Bindings& bindings() const { return bindings_; }
@@ -295,6 +301,8 @@ private:
     uint32_t preferred_ = 0;  // 3.0.19-beta.34: preferTarget
     bool crosshair_ = false;                  // 3.0.24-beta.115: setCrosshairMode
     std::unordered_map<uint32_t, int> hurt_;  // 3.0.24-beta.115: setHurt
+    uint32_t preferredFriend_ = 0;            // 3.0.24-beta.117: preferFriend
+    uint32_t preferredNpc_ = 0;               // 3.0.24-beta.117: preferNpc
     bool keyFiring_ = false;          // a key's slot: no «whom?» choice (the D-pad's, not the keys')
     std::unordered_map<uint32_t, uint32_t> markedMs_;   // actor id -> when we last showed its "!"
     std::optional<Approach> approach_;

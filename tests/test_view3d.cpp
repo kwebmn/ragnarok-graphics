@@ -1135,3 +1135,15 @@ TEST(config_view3d_crosshair_corners_by_default) {
     CHECK(liveUpdate(parseConfig(""), parseConfig("[view3d]\ncrosshair = ring\n")).next.view3dCrosshair ==
           CrosshairStyle::Ring);
 }
+
+// 3.0.24-beta.117 (the 3D combat concept: skills by themselves; by hand «Ctrl + клавиша умения»): the game's wait for
+// a skill's target or place, begun by an F-key looking with no Ctrl - the controller's; with Ctrl - the game's own
+TEST(ctrl_f_key_is_the_games) {
+    CHECK(view3d::waitWayOf(true, true, 100) == view3d::WaitWay::Game);
+}
+
+TEST(f_key_ours_while_looking) {
+    CHECK(view3d::waitWayOf(true, false, 100) == view3d::WaitWay::Auto);
+    CHECK(view3d::waitWayOf(false, false, 100) == view3d::WaitWay::Game);  // Alt held: the free cursor's own way
+    CHECK(view3d::waitWayOf(true, false, view3d::kWaitAfterKeyMs + 1) == view3d::WaitWay::Game);  // not that key's
+}

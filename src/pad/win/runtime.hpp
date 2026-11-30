@@ -47,6 +47,10 @@ bool worldKnown();
 std::vector<uint32_t> targetOrder();
 std::vector<uint32_t> hittingMe();
 bool keepsLock(uint32_t id);
+// 3.0.24-beta.117 (the 3D combat concept): the 3D view's ally (a player, homunculus or mercenary) and NPC in its catch
+// zone, 0 none - a support skill from a key goes to the ally (Controller::preferFriend), R talks to the NPC first
+void preferFriend(uint32_t id);
+void preferNpc(uint32_t id);
 // The mouse's moves since the last take; false: no poll held yet (the runtime not on the mouse - the cursor's own move
 // is the view's then)
 bool takeLook(long& dx, long& dy);
