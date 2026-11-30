@@ -356,7 +356,7 @@ TEST(grass3d_a_root_found_again_in_the_last_frames_picture) {
     CHECK(!grass3d::lastTexel(220, 0.5f, 10.2f, -3.6f, 10.2f, -3.1f, 7, 0, column, row));
     // the way it eases: a twentieth of this frame's colour (3.0.24-beta.120: «трава когда ходишь блымает» - a fifth
     // followed the pixels round the root as the eye moved), a third of its height
-    CHECK(grass3d::kEaseColour == 0.05f && grass3d::kEaseHeight == 0.3f);
+    CHECK(grass3d::kEaseColour == 0.05f && grass3d::kEaseHeight == 0.06f);  // 3.0.24-beta.126: a sixteenth
 }
 
 // 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): a root found one frame and not the next no longer comes and
@@ -365,7 +365,7 @@ TEST(grass3d_a_root_found_now_and_then_stands_steady) {
     CHECK(grass3d::heightAfter(0.0f, 2.0f) == 2.0f * grass3d::kSprout);         // sprouting
     CHECK(std::fabs(grass3d::heightAfter(2.0f, 0.0f) - 1.7f) < 1e-6f);           // withering (.120: slower)
     CHECK(grass3d::heightAfter(0.058f, 0.0f) == 0.0f);                           // gone
-    CHECK(std::fabs(grass3d::heightAfter(1.0f, 2.0f) - 1.3f) < 1e-6f);           // eased
+    CHECK(std::fabs(grass3d::heightAfter(1.0f, 2.0f) - 1.06f) < 1e-6f);          // eased
     // found every other frame: after a while it swings little round a steady height, never to nothing
     float h = 0.0f, low = 1e9f, high = 0.0f;
     for (int k = 0; k < 200; ++k) {
@@ -402,4 +402,121 @@ TEST(grass3d_a_root_not_seen_is_held) {
     float h = 3.0f;
     for (int k = 0; k < 30; ++k) h = grass3d::heightAfter(h, k < 20 ? -1.0f : 3.0f);
     CHECK(h == 3.0f);
+}
+
+// 3.0.24-beta.126 (the owner on .125: «когда трава на скале и когда вожу возле нее камеру то она мигает и бывает
+// меняет свой размер»): the camera behind stands 45 from the character, and the first ring's finer roots thin out from
+// 27 to 54 from the eye - round the character; each tuft went from whole to none over 9 % of its distance (growOf's
+// band), some 4 units of a swing of the camera. Now each one fades over half its level's band, all of them whole at 1
+// and none at 0
+TEST(grass3d_a_tuft_thins_out_slowly_as_the_eye_goes) {
+    for (const float u : {0.0f, 0.37f, 0.999f}) {
+        CHECK(grass3d::fadeOf(1.0f, u) == 1.0f);
+        CHECK(grass3d::fadeOf(0.0f, u) == 0.0f);
+    }
+    for (int i = 0; i <= 20; ++i) {
+        const float u = float(i) / 20.0f;
+        float before = 0.0f;
+        for (int k = 0; k <= 100; ++k) {
+            const float p = float(k) / 100.0f;
+            const float f = grass3d::fadeOf(p, u);
+            CHECK(f >= before);  // only fades in as the presence rises
+            before = f;
+            if (k + 13 <= 100) CHECK(grass3d::fadeOf(p + 0.13f, u) - f <= 0.27f);  // never whole over growOf's band
+        }
+    }
+    // the field still thins evenly: on the whole half the tufts at half the presence
+    float sum = 0.0f;
+    for (int i = 0; i < 1000; ++i) sum += grass3d::fadeOf(0.5f, (float(i) + 0.5f) / 1000.0f);
+    CHECK(std::fabs(sum / 1000.0f - 0.5f) < 0.01f);
+}
+
+namespace {
+// the texel of the root of half units' cell (cellX, cellZ) in `ring` of the grid round the eye (eyeX, eyeZ) - the
+// renderers' meadow_roots_ps: cid = floor(eye / pitch) - side / 2 + texel
+void texelOf(const grass3d::Grid& g, int ring, int cellX, int cellZ, float eyeX, float eyeZ, int& column, int& row) {
+    const float pitch = g.stepOf(ring);
+    column = cellX / (1 << ring) - (int(std::floor(eyeX / pitch)) - g.side / 2);
+    row = cellZ / (1 << ring) - (int(std::floor(eyeZ / pitch)) - g.side / 2);
+}
+}  // namespace
+
+// 3.0.24-beta.126: a root held across the rings - where the same root was in the last frame's grid, whichever ring's
+// band it lay in then (.112 took this frame's root whole as it crossed, and a root not seen then - its ground behind a
+// rock's edge, a tree - was lost until seen again: a tuft gone as the camera swung)
+TEST(grass3d_a_root_is_held_as_it_crosses_the_rings) {
+    const grass3d::Grid g = grass3d::gridFor(false);
+    int ring = -1, column = -1, row = -1, c = -1, r = -1;
+    // the eye still: the same ring, the same texel
+    const int cx = 40, cz = 8;  // a level-2 root, 32 off the eye at (0.4, 0.4)
+    const float x = (float(cx) + 0.5f) * g.step, z = (float(cz) + 0.5f) * g.step;
+    CHECK(grass3d::heldTexel(g, cx, cz, x, z, 0.4f, 0.4f, ring, column, row));
+    texelOf(g, 0, cx, cz, 0.4f, 0.4f, c, r);
+    CHECK(ring == 0 && column == c && row == r);
+    // the eye a pitch along x since: as lastTexel
+    int lc = -1, lr = -1;
+    texelOf(g, 0, cx, cz, 1.2f, 0.4f, c, r);
+    CHECK(grass3d::lastTexel(g.side, g.step, 1.2f, 0.4f, 0.4f, 0.4f, c, r, lc, lr));
+    CHECK(grass3d::heldTexel(g, cx, cz, x, z, 0.4f, 0.4f, ring, column, row));
+    CHECK(ring == 0 && column == lc && row == lr);
+    // the eye gone 30 away from it since: in the second ring's band now, in the first's then - held from there
+    const float far = x - g.reachOf(0) - 5.0f;
+    CHECK(grass3d::ringOf(g, x - far) == 1);
+    CHECK(grass3d::heldTexel(g, cx, cz, x, z, 0.4f, 0.4f, ring, column, row));
+    texelOf(g, 0, cx, cz, 0.4f, 0.4f, c, r);
+    CHECK(ring == 0 && column == c && row == r);
+    // and back: in the first ring's band now, in the second's then
+    CHECK(grass3d::heldTexel(g, cx, cz, x, z, far, 0.4f, ring, column, row));
+    texelOf(g, 1, cx, cz, far, 0.4f, c, r);
+    CHECK(ring == 1 && column == c && row == r);
+    // a finer root (an odd cell, the first ring's only) in the second ring's band then: not in its grid
+    CHECK(!grass3d::heldTexel(g, 41, 9, (41.5f) * g.step, 9.5f * g.step, far, 0.4f, ring, column, row));
+    // past the reach then: none held
+    CHECK(!grass3d::heldTexel(g, cx, cz, x, z, x - g.reach() - 10.0f, 0.4f, ring, column, row));
+    // in the band then but just off that ring's grid (its last column past the eye's): none held
+    CHECK(grass3d::ringOf(g, 68.5f * g.step - 0.79f) == 0);
+    CHECK(!grass3d::heldTexel(g, 68, 0, 68.5f * g.step, 0.4f, 0.79f, 0.4f, ring, column, row));
+}
+
+// 3.0.24-beta.126 (the owner on .125: «когда трава на скале ... мигает»): a pale rock's light streaks lie at the edge
+// of green - its pixel light one frame and its moss the next as the camera moved, the root's green share whole and
+// none. A root on its ground keeps a tuft of no height (kAlive) while its colour is not green, and its height eases
+// a sixteenth a frame (kEaseHeight; a third swung it by half): it stands steady at the share it settles at
+TEST(grass3d_a_tuft_on_a_pale_rock_stands_steady) {
+    const float light[3] = {205.0f / 255.0f, 196.0f / 255.0f, 150.0f / 255.0f};
+    const float moss[3] = {120.0f / 255.0f, 140.0f / 255.0f, 70.0f / 255.0f};
+    const float u = 0.6f;
+    const float lightShare = grass3d::growOf(grass3d::greenness(light[0], light[1], light[2]), u);
+    const float mossShare = grass3d::growOf(grass3d::greenness(moss[0], moss[1], moss[2]), u);
+    CHECK(lightShare == 0.0f && mossShare == 1.0f);
+    CHECK(grass3d::tallNow(3.0f, 0.0f) == grass3d::kAlive && grass3d::kAlive > 0.0f);  // alive, not none
+    CHECK(grass3d::tallNow(3.0f, 0.5f) == 1.5f);
+    float h = 3.0f, low = 1e9f, high = -1e9f;
+    for (int k = 0; k < 400; ++k) {
+        h = grass3d::heightAfter(h, grass3d::tallNow(3.0f, k % 3 == 0 ? mossShare : lightShare));
+        if (k >= 200) {
+            low = std::min(low, h);
+            high = std::max(high, h);
+        }
+    }
+    CHECK(low > 0.0f && high - low < 0.15f * high);
+    CHECK(grass3d::kEaseHeight <= 0.06f);
+    // its colour turned green for good: it grows to its height in a second or so, not withering on the way
+    h = grass3d::kAlive;
+    int frames = 0;
+    while (h < 0.9f * 3.0f && frames < 200) {
+        h = grass3d::heightAfter(h, grass3d::tallNow(3.0f, 1.0f));
+        ++frames;
+    }
+    CHECK(frames < 60);
+}
+
+// 3.0.24-beta.126: a tuft at the camera fades as the camera comes to it - it was left out whole at nearZ + 1
+TEST(grass3d_a_tuft_at_the_camera_fades) {
+    const float nearZ = 2.0f;
+    CHECK(grass3d::closeFadeOf(nearZ + 1.0f, nearZ) == 0.0f && grass3d::closeFadeOf(nearZ, nearZ) == 0.0f);
+    CHECK(grass3d::closeFadeOf(nearZ + 1.0f + grass3d::kCloseFade, nearZ) == 1.0f);
+    CHECK(grass3d::closeFadeOf(100.0f, nearZ) == 1.0f);
+    const float mid = grass3d::closeFadeOf(nearZ + 1.0f + 0.5f * grass3d::kCloseFade, nearZ);
+    CHECK(mid > 0.4f && mid < 0.6f);
 }

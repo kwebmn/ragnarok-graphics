@@ -191,6 +191,31 @@ inline float growOf(float p, float u) {
     const float a = (p * (1.0f + kGrowBand) - u) / kGrowBand;
     return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
 }
+// 3.0.24-beta.126 (the owner on .125: «когда трава на скале и когда вожу возле нее камеру то она мигает и бывает
+// меняет свой размер»): a tuft's share by its level's presence (presenceOf) and its own number u (0-1) - it fades over
+// kFadeStagger of the band, the tufts one after another by u. The camera behind stands 45 from the character and the
+// first ring's finer roots thin out from 27 to 54 from the eye, round the character: by growOf each tuft went from
+// whole to none over 9 % of its distance, some 4 units of a swing of the camera (meadow_vs)
+constexpr float kFadeStagger = 0.5f;
+inline float fadeOf(float presence, float u) {
+    const float a = (presence - kFadeStagger * u) / (1.0f - kFadeStagger);
+    return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+}
+// 3.0.24-beta.126: a tuft at the camera fades out over kCloseFade before it is left out (its root nearZ + 1 from the
+// eye; `z` its root's distance along the look) - it went whole as the camera came to it (meadow_vs)
+constexpr float kCloseFade = 2.5f;
+inline float closeFadeOf(float z, float nearZ) {
+    const float a = (z - nearZ - 1.0f) / kCloseFade;
+    return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+}
+// 3.0.24-beta.126: a root on its ground whose colour is not green this frame keeps a tuft of no height (kAlive), eased
+// to as any other height - a pale rock's pixel green one frame and not the next as the camera moved: the tuft whole
+// and none (meadow_roots_ps; `base` its height but for its green share `green`)
+constexpr float kAlive = 0.001f;
+inline float tallNow(float base, float green) {
+    const float t = base * green;
+    return t > kAlive ? t : kAlive;
+}
 // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon's bush by the totems, under DLAA): where the
 // root of texel (column, row) of a ring's band - found round the eye (eyeX, eyeZ), its roots `pitch` apart - was in
 // the last frame's band, found round (lastX, lastZ): the same cell of the world's grid, a texel the eye's move away;
@@ -198,7 +223,9 @@ inline float growOf(float p, float u) {
 // height (kEaseHeight) from it - the picture round a root changed from frame to frame under the jitter
 // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает»): the colour a twentieth (a fifth followed the pixels round
 // the root as the eye moved); a root missed one frame keeps 0.85 of its height (0.7 dimmed it by a third)
-constexpr float kEaseColour = 0.05f, kEaseHeight = 0.3f;
+// 3.0.24-beta.126 (the owner on .125: «трава на скале ... мигает»): its height a sixteenth (a third followed a pale
+// rock's pixel's green share from frame to frame - the tuft swung by half its height)
+constexpr float kEaseColour = 0.05f, kEaseHeight = 0.06f;
 // 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): a root not there the last frame sprouts at kSprout of its
 // height, one not found this frame keeps kWither of its last (gone under kGone) - found every other frame, it stands
 constexpr float kSprout = 0.3f, kWither = 0.85f, kGone = 0.05f;
@@ -218,5 +245,21 @@ inline bool lastTexel(int side, float pitch, float eyeX, float eyeZ, float lastX
     lastColumn = column + int(std::floor(eyeX / pitch) - std::floor(lastX / pitch));
     lastRow = row + int(std::floor(eyeZ / pitch) - std::floor(lastZ / pitch));
     return lastColumn >= 0 && lastRow >= 0 && lastColumn < side && lastRow < side;
+}
+// 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»): where the root of half units' cell
+// (cellX, cellZ), at (rootX, rootZ) in the world, was in the last frame's grid round the eye then (lastX, lastZ) -
+// whichever ring's band it lay in: that ring and its texel there; false when it lay past the reach, its level below
+// that ring's (not in its grid) or off its grid. A root crossing between two rings as the camera swung was this
+// frame's whole (.112), and one not seen then - its ground behind a rock's edge, a tree - was lost until seen again
+// (meadow_hold_ps)
+inline bool heldTexel(const Grid& g, int cellX, int cellZ, float rootX, float rootZ, float lastX, float lastZ,
+                      int& ring, int& column, int& row) {
+    const float dx = rootX - lastX, dz = rootZ - lastZ;
+    ring = ringOf(g, std::sqrt(dx * dx + dz * dz));
+    if (ring < 0 || levelOf(cellX, cellZ, g.rings - 1) < ring) return false;
+    const float pitch = g.stepOf(ring);
+    column = cellX / (1 << ring) - (int(std::floor(lastX / pitch)) - g.side / 2);
+    row = cellZ / (1 << ring) - (int(std::floor(lastZ / pitch)) - g.side / 2);
+    return column >= 0 && row >= 0 && column < g.side && row < g.side;
 }
 }  // namespace uagfx::grass3d

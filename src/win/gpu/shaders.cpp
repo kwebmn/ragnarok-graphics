@@ -3573,16 +3573,8 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float reach = full * float(2 << ring);
     float dist = length(xz - eye.xz);
     if (dist >= reach || dist < (ring > 0 ? reach * 0.5 : 0.0)) return none;  // past it, or the ring within's
-    int2 ic = int2(cell);
-    uint level = min(min(firstbitlow(uint(ic.x)), firstbitlow(uint(ic.y))), uint(rings - 1));
-    float need = dist <= full ? 0.0 : log2(dist / full);
-    // 3.0.20-beta.62 (the owner: «трава вдали дорисовывается, что-то надо придумать, чтобы не так заметно было»): the
-    // last level's roots stand to the reach - they came and went one by one over its last third (155-220 units),
-    // each sprouting to its whole height in some 8 units of the walk, a third taller than a near one and as wide on
-    // the screen; all the tufts go down to nothing from the reach's half to its end instead (taper below)
-    float presence = int(level) + 1 >= rings ? 1.0 : saturate(float(level) + 1.0 - need);
-    float growKeep = bladeGrow(presence, hash12(cell + 4.4));  // 3.0.20-beta.26: grows in, not blinks
-    if (growKeep <= 0.0) return none;
+    // 3.0.24-beta.126: every root of its ring's band found, whatever its level's presence there - meadow_vs fades
+    // the tufts by it (core grass3d fadeOf), and the hold keeps a faded one's height and colour for when it comes in
     // 3.0.20-beta.47: the field's own clumps and bald spots (core grass3d tallOf, chanceOf)
     float clump = saturate((valueNoise(xz * 0.085) * 0.65 + valueNoise(xz * 0.2295 + 9.0) * 0.35 - 0.22) / 0.56);
     if (hash12(cell + 13.9) > 0.75 + 0.25 * clump) return none;
@@ -3714,7 +3706,12 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float3 rc = groundColourAt(tp);
     float green = bladeGreen(rc);
     float growGreen = bladeGrow(green, hash12(cell + 21.7));
-    if (growGreen <= 0.0) return off ? unseen : none;  // not green ground (off the picture: the edge's, not its own)
+    // 3.0.24-beta.126 (the owner on .125: «когда трава на скале и когда вожу возле нее камеру то она мигает и бывает
+    // меняет свой размер»): a root on its own ground whose pixel is not green this frame stays, its tuft of no height
+    // (core grass3d tallNow) eased to as any height - a pale rock's light streaks lie at the edge of green, its pixel
+    // green one frame and not the next as the camera moved: the tuft withered and sprouted. Off the picture the
+    // colour is the edge's, not its own: held
+    if (off && growGreen <= 0.0) return unseen;
     // 3.0.20-beta.47: the ground round the root, four places kEdgeOff from it (where the picture shows the ground
     // there, not something standing before it) - the blades its colour, not one texel's; by the share of green the
     // grass goes down to nothing at the green's edge, not ends in a wall (core grass3d edgeOf)
@@ -3747,13 +3744,16 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float taper = 1.0 - smoothstep(gridReach * 0.5, gridReach * 0.97, dist);  // core grass3d taperOf
     if (taper <= 0.0) return none;
     // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the tuft its whole height whatever
-    // its distance - the field's thinning far off (growKeep) and the reach's end (taper) by its cards' coverage in
-    // meadow_vs, not by a height that grew out of the ground as one walked up
-    float tall = (0.7 + 0.3 * hash12(cell + 2.1)) * (1.6 + 3.0 * clump * sqrt(clump)) * (flower ? 1.1 : 1.0) *
-                 (1.0 + 0.35 * min(need, float(rings - 1))) * growGreen * byEdge *
+    // its distance - the field's thinning far off (its level's presence) and the reach's end (taper) by its cards'
+    // coverage in meadow_vs, not by a height that grew out of the ground as one walked up
+    // 3.0.24-beta.126: its height but for its green share (core grass3d tallNow below) and the level wanted where it
+    // stands - meadow_vs takes that by the eye's distance as it draws (core heightAt): a root held unseen kept the
+    // height of where the eye had been, and grew or shrank as it was seen again
+    float base = (0.7 + 0.3 * hash12(cell + 2.1)) * (1.6 + 3.0 * clump * sqrt(clump)) * (flower ? 1.1 : 1.0) *
                  (0.4 + 0.6 * saturate(hold.z)) *
                  dry * bladeGrow(flatness, hash12(cell + 8.8));  // 3.0.24-beta.106: by the water, on a slope
-    if (tall < 0.05) return none;
+    if (base < 0.05) return none;
+    float tall = max(base * growGreen * byEdge, 0.001);  // core grass3d kAlive
     float hue = valueNoise(xz * 0.045 + float2(20.0, 5.0));  // the field's patches of lighter and darker green
     float3 marks = float3(floor(saturate(hue) * 127.0 + 0.5) * 2.0 + (flower ? 1.0 : 0.0),
                           floor(saturate(hold.x * 0.5 + 0.5) * 255.0 + 0.5),
@@ -3775,22 +3775,33 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     float4 now = tex0.Load(int3(at, 0));
     if (holeH <= 0.5) return now;
     int side = max(int(twinX + 0.5), 1);
+    int rings = max(int(twinH + 0.5), 1);
     int ring = at.y / side;
-    float pitch = max(twinY, 0.05) * float(1 << ring);
-    float2 moved = floor(float2(r9, r11) / pitch) - floor(float2(holeX, holeY) / pitch);  // the grid's, texels
-    int2 lt = int2(at.x, at.y - ring * side) + int2(moved);
-    if (any(lt < int2(0, 0)) || any(lt >= int2(side, side))) return now;
-    // 3.0.24-beta.112 (the owner: «мигает когда иду»): a root passing between two rings as the eye moves - out of this
-    // ring's band one way, into it the other - goes and comes whole: the other ring holds it. It withered in one and
-    // sprouted in the other, two clumps on one spot for some frames along the ring's edge
     float step0 = max(twinY, 0.05);
+    float pitch = step0 * float(1 << ring);
     float2 cid = floor(float2(r9, r11) / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
     float2 cell = cid * float(1 << ring);
     float2 xz = (cell + 0.3 + 0.4 * float2(hash12(cell + 11.3), hash12(cell + 5.7))) * step0;
-    float reach = float(side / 4) * step0 * float(2 << ring), inner = ring > 0 ? reach * 0.5 : 0.0;
+    // 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»; core grass3d heldTexel): the
+    // same root in the last frame's grid - in whichever ring's band it lay then (meadow_roots_ps's bands, the same
+    // sums), its texel there. .112 took a root crossing between two rings as this frame's whole, and one not seen as it
+    // crossed - its ground behind a rock's edge, a tree - was lost until seen again: a tuft gone as the camera swung.
+    // Not in the last grid at all: this frame's whole
+    float full = float(side / 4) * step0;
+    float reach = full * float(2 << ring), inner = ring > 0 ? reach * 0.5 : 0.0;
     float dNow = length(xz - float2(r9, r11)), dLast = length(xz - float2(holeX, holeY));
-    if ((dNow < reach && dNow >= inner) != (dLast < reach && dLast >= inner)) return now;
-    float4 before = tex1.Load(int3(lt.x, lt.y + ring * side, 0));
+    if (!(dNow < reach && dNow >= inner)) return now;  // not this ring's root now (none): no ghost of it withering
+    int was = -1;
+    [unroll] for (int k = 0; k < 4; ++k)
+        if (was < 0 && k < rings && dLast < full * float(2 << k)) was = k;
+    if (was < 0) return now;
+    int2 ic = int2(cell);
+    uint level = min(min(firstbitlow(uint(ic.x)), firstbitlow(uint(ic.y))), uint(rings - 1));
+    if (int(level) < was) return now;
+    float pitchWas = step0 * float(1 << was);
+    int2 lt = int2(cell / float(1 << was) - (floor(float2(holeX, holeY) / pitchWas) - float(side / 2)));
+    if (any(lt < int2(0, 0)) || any(lt >= int2(side, side))) return now;
+    float4 before = tex1.Load(int3(lt.x, lt.y + was * side, 0));
     float4 held = now;
     // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает»): the colour a twentieth of this frame's (a second or so
     // to follow the light, not a blink as the eye moves over the pixels round the root), the base eased as the height
@@ -3800,7 +3811,9 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     } else if (now.g > 0.0 && before.g > 0.0) {
         if (abs(before.r - now.r) < 1.0) {  // the same surface: eased (another one there now: a root of its own)
             float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.05);
-            held = float4(lerp(before.r, now.r, 0.3), lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
+            // 3.0.24-beta.126: its height a sixteenth a frame (core grass3d kEaseHeight; a third followed a pale
+            // rock's pixel's green share from frame to frame - the tuft swung by half its height)
+            held = float4(lerp(before.r, now.r, 0.3), lerp(before.g, now.g, 0.06), packBytes(floor(rc + 0.5)), now.a);
         }
     } else if (now.g > 0.0) {
         // sprouting (3.0.24-beta.122: not seen the last frame - whole, into the picture as it is)
@@ -3878,7 +3891,9 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     float turnBy = hash12(cell + 7.3) * 3.14159 + fc * 1.0471976;
     float2 along = float2(cos(turnBy), sin(turnBy));
     float wide = (1.3 + 0.6 * hash12(cell + 3.3)) * (1.0 + 0.6 * min(need, float(rings - 1u)));
-    float h = tall * 0.8 * (0.85 + 0.3 * own);
+    // 3.0.24-beta.126: a third taller a level wanted by the eye's distance now (core grass3d heightAt) - it was in the
+    // held height, of where the eye had been when the root was last seen
+    float h = tall * 0.8 * (0.85 + 0.3 * own) * (1.0 + 0.35 * min(need, float(rings - 1u)));
     if (h < 0.05) return o;
     // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the field's thinning far off (the
     // roots' presence by their level, meadow_roots_ps's growKeep), the reach's end (taper) and the third card's going
@@ -3886,7 +3901,11 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     int2 ic = int2(cell);
     uint level = min(min(firstbitlow(uint(ic.x)), firstbitlow(uint(ic.y))), rings - 1u);
     float presence = level + 1u >= rings ? 1.0 : saturate(float(level) + 1.0 - need);
-    float coming = bladeGrow(presence, hash12(cell + 4.4)) *
+    // 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»): each tuft fades over half its
+    // level's band, one after another (core grass3d fadeOf) - the camera behind stands 45 from the character and the
+    // first ring's finer tufts thin out 27-54 from the eye, round the character: one went whole to none over 9 % of
+    // its distance (bladeGrow), some 4 units of a swing of the camera
+    float coming = saturate((presence - 0.5 * hash12(cell + 4.4)) * 2.0) *
                    (1.0 - smoothstep(full * float(1u << rings) * 0.5, full * float(1u << rings) * 0.97, dist));
     if (card == 2u) coming *= 1.0 - smoothstep(full * 1.25, full * 1.8, dist);
     if (coming <= 0.01) return o;
@@ -3903,8 +3922,13 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     float over2 = dot(lean, lean) / max(h * h, 1e-4);
     float droop = min(0.4, 0.5 * over2);  // the further it leans the lower its top
     // the clump in front of the eye whole: none of its cards (all the card's corners agree)
-    if (bladeView(float3(xz.x, y, xz.y)).z <= nearZ + 1.0) return o;
-    if (bladeView(float3(xz.x + lean.x, y - h * (1.0 - droop), xz.y + lean.y)).z <= nearZ + 0.5) return o;
+    float rootZ = bladeView(float3(xz.x, y, xz.y)).z;
+    if (rootZ <= nearZ + 1.0) return o;
+    float topZ = bladeView(float3(xz.x + lean.x, y - h * (1.0 - droop), xz.y + lean.y)).z;
+    if (topZ <= nearZ + 0.5) return o;
+    // 3.0.24-beta.126: fading out over 2.5 before it is left out (core grass3d closeFadeOf) - it went whole as the
+    // camera came to it, a rock's grass by the camera pushed against the rock
+    float close = saturate((min(rootZ, topZ + 0.5) - nearZ - 1.0) / 2.5);
     float3 at = float3(xz.x + along.x * wide * 0.5 * sideOf, y, xz.y + along.y * wide * 0.5 * sideOf);
     at += float3(lean.x, -h * (1.0 - droop), lean.y) * upOf;
     float3 v = bladeView(at);
@@ -3916,7 +3940,7 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     // each card a little its own, the field's patches of hue
     o.colour = rc * (0.95 + 0.10 * own) * (0.9 + 0.2 * hue);
     o.tip = upOf;
-    o.fade = coming;
+    o.fade = coming * close;
     if (flower && card == 0u)  // a clump with flowers: its first card's heads (the picture's R) in the map's colours
         o.head = float4(flowerColour(hash12(cell + 17.9), int(sourceRect.y + 0.5)) * (0.75 + 0.4 * rc.g), 1.0);
     float2 px = float2(v.x / v.z * f0 + cx, v.y / v.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
