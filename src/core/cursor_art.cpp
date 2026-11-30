@@ -289,6 +289,17 @@ void stamp(panel::Picture& p, const spr::Image& im, Rgb c, int w, int h, float d
 
 }  // namespace
 
+panel::Picture tinted(const spr::Image& im, Hold hold) {
+    panel::Picture p;
+    p.width = std::max(0, im.width);
+    p.height = std::max(0, im.height);
+    p.px.assign(size_t(p.width) * size_t(p.height), 0);
+    for (int y = 0; y < p.height; ++y)
+        for (int x = 0; x < p.width; ++x)
+            p.px[size_t(y) * size_t(p.width) + size_t(x)] = tinted(im, x, y, colourOf(hold));
+    return p;
+}
+
 panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px) {
     px = std::max(1, px);
     panel::Picture p;

@@ -37,5 +37,7 @@ Art make(Shape shape, CursorLook look, float size);
 // aimed, red the locked one aimed.
 enum class Hold : uint8_t { Idle, Aimed, Locked };
 panel::Picture crosshair(CrosshairStyle style, Hold hold, const spr::Image& dot, const spr::Image& gem, int px);
+// A picture of the game's tinted as the crosshair of `hold` is (the lock's marks: Locked, red)
+panel::Picture tinted(const spr::Image& im, Hold hold);
 
 }  // namespace uagfx::cursorart
