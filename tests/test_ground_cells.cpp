@@ -237,3 +237,61 @@ TEST(ground_cells_no_grass_on_mossy_cobbles) {
     };
     CHECK(ground_cells::grassyCells(g, pictureOf) == grassy);
 }
+
+// 3.0.24-beta.120 (the owner: «трава когда ходишь блымает» - the 3D grass found its height on the frame's picture,
+// a pixel up or down each frame): each cell's four corners' heights from its own faces, for the grass to stand on the
+// map's ground itself; packed for the card as the lowest, the highest and the corners over the lowest in halves
+namespace {
+void slope(std::vector<seams::Triangle>& out, int ix, int iz, float side, const float y[4]) {  // corners 00 10 01 11
+    seams::Vertex c[4];
+    for (int k = 0; k < 4; ++k) {
+        c[k].pos[0] = (float(ix) + float(k & 1)) * side + 3.0f;
+        c[k].pos[1] = y[k];
+        c[k].pos[2] = (float(iz) + float(k >> 1)) * side - 7.0f;
+    }
+    seams::Triangle a, b;
+    a.v[0] = c[0], a.v[1] = c[1], a.v[2] = c[2];
+    b.v[0] = c[2], b.v[1] = c[1], b.v[2] = c[3];
+    out.push_back(a);
+    out.push_back(b);
+}
+float corner(const ground_cells::Grid& g, int x, int z, int k) {
+    return g.corners[(size_t(z) * size_t(g.width) + size_t(x)) * 4 + size_t(k)];
+}
+}  // namespace
+
+TEST(ground_cells_corners_of_a_sloped_cell) {
+    std::vector<seams::Triangle> tris;
+    const float y[4] = {-10.0f, -12.0f, -11.0f, -14.0f};
+    slope(tris, 4, 5, 10.0f, y);
+    cell(tris, 5, 5, 10.0f, -3.0f);
+    const ground_cells::Grid g = ground_cells::build(tris);
+    CHECK(g.corners.size() == size_t(g.width) * size_t(g.height) * 4);
+    const int x = int(std::floor((4.0f * 10.0f + 3.0f + 5.0f - g.originX) / g.side));
+    const int z = int(std::floor((5.0f * 10.0f - 7.0f + 5.0f - g.originZ) / g.side));
+    for (int k = 0; k < 4; ++k) CHECK(std::fabs(corner(g, x, z, k) - y[k]) < 1e-4f);
+    for (int k = 0; k < 4; ++k) CHECK(std::fabs(corner(g, x + 1, z, k) + 3.0f) < 1e-4f);  // the flat one beside it
+}
+
+TEST(ground_cells_corners_unknown_without_ground) {
+    std::vector<seams::Triangle> tris;
+    cell(tris, 0, 0, 10.0f, -2.0f);
+    cell(tris, 2, 0, 10.0f, -2.0f);  // the cell between them has none
+    const ground_cells::Grid g = ground_cells::build(tris);
+    const int x = int(std::floor((1.0f * 10.0f + 3.0f + 5.0f - g.originX) / g.side));
+    CHECK(!ground_cells::cornersKnown(g, x, 0));
+    CHECK(ground_cells::cornersKnown(g, x - 1, 0));
+}
+
+TEST(ground_cells_packed_for_the_card) {
+    std::vector<seams::Triangle> tris;
+    const float y[4] = {-10.0f, -12.0f, -11.0f, -14.0f};
+    slope(tris, 0, 0, 10.0f, y);
+    const ground_cells::Grid g = ground_cells::build(tris);
+    const std::vector<float> rgba = ground_cells::packed(g);
+    CHECK(rgba.size() == size_t(g.width) * size_t(g.height) * 4);
+    CHECK(rgba[0] == -14.0f && rgba[1] == -10.0f);  // the lowest and the highest, as the span's
+    float c[4];
+    ground_cells::unpackCorners(rgba[0], rgba[2], rgba[3], c);
+    for (int k = 0; k < 4; ++k) CHECK(std::fabs(c[k] - y[k]) < 0.01f);
+}

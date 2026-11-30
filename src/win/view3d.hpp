@@ -73,6 +73,10 @@ bool crosshairPoint(int& x, int& y);
 // 3.0.24-beta.116 (the looks): [view3d] crosshair, and its state - 0 nobody aimed, 1 a monster aimed, 2 the locked one
 CrosshairStyle crosshairStyle();
 int crosshairHold();
+// 3.0.24-beta.120: the lock while the 3D view is on (0 none) - its red ring on the ground (win/ground_marks); a piled
+// monster's fan offset (the world's x, z; false: none)
+uint32_t lockedNow();
+bool fanOffset(uint32_t id, float& dx, float& dz);
 // The locked monster's pick box (the game's pixels) while it is on the screen and the ground and the models let see
 // it (seenActor) - the lock's marks (win/lock_marks); false: none
 bool lockedBox(uint32_t& id, std::array<float, 4>& box);

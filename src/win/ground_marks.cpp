@@ -31,6 +31,7 @@ constexpr float kRadius = 4.2f, kWidth = 0.9f, kEdge = 1.7f, kLift = 0.4f, kBias
 constexpr int kSides = 40;
 constexpr float kTimerWidth = 0.7f;  // 3.0.16-beta.21: a time ring's
 constexpr uint32_t kGold = 0xF5E6CB8A, kShade = 0x70000000, kWhite = 0xC8FFFFFF, kGreen = 0xF05BD36C;
+constexpr uint32_t kLockRed = 0xF0F05C48;  // 3.0.24-beta.120: the 3D view's lock (the crosshair's red)
 // 3.0.11-beta.88: the walk without the mouse's arrow - faint white over a dark edge, a small gold ring at its end
 constexpr float kArrowWidth = 1.0f, kArrowHead = 3.2f, kArrowHeadWidth = 3.0f;
 constexpr uint32_t kArrowWhite = 0x96FFFFFF, kArrowShade = 0x50000000, kArrowGold = 0xC8E6CB8A;
@@ -519,7 +520,19 @@ void draw(FrameRecord& record, int width, int height) {
         if (notched) groundway::notches(at[0], y, at[2], kRadius, kWidth, view, p, argb, kBias + 0.2f, s.verts);
         return true;
     };
-    const bool ringed = ringAt(target, kGold, false, false);
+    // 3.0.24-beta.120 (the owner on .116's game ring cursor drawn over the sprite: «кружек под мобом смотрится
+    // плохо»): the 3D view's locked monster - a red ring on the ground as the pad's target's, against the world's
+    // depth, at its fan's place in a pile; the pad's gold one not under it too
+    const uint32_t lock = view3dwin::lockedNow();
+    if (lock && readActorWorld(lock, at)) {
+        float dx = 0, dz = 0;
+        view3dwin::fanOffset(lock, dx, dz);
+        const float y = at[1] - kLift;
+        groundway::ring(at[0] + dx, y, at[2] + dz, kRadius, kEdge, kSides, false, view, p, kShade, kBias, s.verts);
+        groundway::ring(at[0] + dx, y, at[2] + dz, kRadius, kWidth, kSides, false, view, p, kLockRed, kBias + 0.2f,
+                        s.verts);
+    }
+    const bool ringed = target != lock && ringAt(target, kGold, false, false);
     const float where[3] = {at[0], at[1], at[2]};
     ringAt(next, kWhite, true, false);
     ringAt(mate, kGreen, false, true);

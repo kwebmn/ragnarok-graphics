@@ -50,6 +50,17 @@ const std::vector<Check>& all() {
           "ближайшего; Storm Gust и подобные - по правилам пада, Sanctuary - под вас; Heal - союзнику у прицела, "
           "иначе вам. Ctrl с F-клавишей - поставить вручную (ЛКМ), ПКМ отменяет. Отвернитесь от закреплённого: "
           "стрелка у края экрана."}},
+        // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает. надо починить», «кружек под мобом смотрится плохо»)
+        {"grass_on_the_map_120", "3.0.24-beta.120", "view3d.grass",
+         {"3D view: the grass stands still while you walk; the lock's ring on the ground",
+          "3D-режим: трава не блимає, коли ви йдете; кільце закріпленого на землі",
+          "3D-режим: трава не мигает, когда вы идёте; кольцо закреплённого на земле"},
+         {"Walk and turn the camera over a meadow in the 3D view: the tufts keep their height and colour. Lock a "
+          "monster with Tab: a thin red ring lies on the ground under it (the gem over its head as before).",
+          "Пройдіться й покрутіть камеру над лугом у 3D-режимі: пучки тримають висоту й колір. Закріпіть монстра Tab: "
+          "під ним на землі тонке червоне кільце (самоцвіт над головою, як і був).",
+          "Пройдитесь и покрутите камеру над лугом в 3D-режиме: пучки держат высоту и цвет. Закрепите монстра Tab: "
+          "под ним на земле тонкое красное кольцо (самоцвет над головой, как и был)."}},
         // 3.0.24-beta.119 (the owner on .116's: «некрасиво выглядит прицел, огромный и корявый») - .116's check
         {"crosshair_small_119", "3.0.24-beta.119", "view3d.crosshair",
          {"3D view: a small smooth crosshair; the lock's marks",
@@ -79,15 +90,6 @@ const std::vector<Check>& all() {
           "Среди монстров в 3D-режиме нажмите Пробел или 1-9, ничего не закрепив: персонаж атакует того, кто бьёт "
           "его, иначе ближайшего. Tab сначала закрепляет тех, кто бьёт вас; ЛКМ по монстру у прицела закрепляет "
           "его, клик мимо монстров бьёт закреплённого."}},
-        // 3.0.24-beta.114 (the owner on .113: «когда хожу мигает там где трава»; .112's ring order swapped
-        // overlapping clumps each 0.8 units of a walk)
-        {"grass_walk_114", "3.0.24-beta.114", "view3d.grass",
-         {"3D view: the grass holds still while you walk",
-          "3D-режим: трава не мигає, коли ви йдете",
-          "3D-режим: трава не мигает, когда вы идёте"},
-         {"Walk straight over a meadow in the 3D view: the clumps no longer flicker under and ahead of the character.",
-          "Пройдіться прямо лугом у 3D-режимі: пучки більше не мерехтять під персонажем і попереду нього.",
-          "Пройдитесь прямо по лугу в 3D-режиме: пучки больше не мерцают под персонажем и впереди него."}},
         // 3.0.24-beta.113 (the owner on .112: «когда двигаю камеру то мигает», «и когда идешь»; turning in place it
         // held still - DLSS took the cards' history by the ground's motion)
         {"grass_dlss_113", "3.0.24-beta.113", "quality.dlss",

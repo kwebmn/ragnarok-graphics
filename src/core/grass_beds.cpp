@@ -68,6 +68,10 @@ void addTo(ground_cells::Grid& g, const std::vector<Box>& beds) {
                 float* s = &g.span[(size_t(z) * size_t(g.width) + size_t(x)) * 2];
                 s[0] = std::min(s[0], b.lo[1]);  // a cell with no ground (lowest > highest) takes the bed's alone
                 s[1] = std::max(s[1], b.hi[1]);
+                // 3.0.24-beta.120: its corners the ground's, not the bed's top - not known: found on the picture there
+                const size_t c = (size_t(z) * size_t(g.width) + size_t(x)) * 4;
+                if (g.corners.size() >= c + 4) std::fill(g.corners.begin() + long(c), g.corners.begin() + long(c + 4),
+                                                         ground_cells::kNoCorner);
             }
     }
 }

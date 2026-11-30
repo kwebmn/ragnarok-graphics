@@ -330,7 +330,7 @@ bool Renderer::Impl::ensureGroundCells() {
         return false;
     if (!groundCellsData) {
         groundCellsData = createTexture2D(device, ground_cells::kMostSide, ground_cells::kMostSide, 1,
-                                          DXGI_FORMAT_R32G32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
+                                          DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
                                           D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
         groundCellsSrv = groundCellsData ? allocSrv() : kNoSrv;
         if (!groundCellsData || groundCellsSrv == kNoSrv) {
@@ -342,17 +342,19 @@ bool Renderer::Impl::ensureGroundCells() {
         groundCellsState = D3D12_RESOURCE_STATE_COPY_DEST;
         device->CreateShaderResourceView(groundCellsData, nullptr, cpuSrvHandle(groundCellsSrv));
     }
-    const UINT pitch = UINT(ground_cells::kMostSide) * 2 * sizeof(float);  // 2048: a multiple of 256
+    // 3.0.24-beta.120: four floats a cell - the lowest, the highest, the corners over the lowest (ground_cells::packed)
+    const UINT pitch = UINT(ground_cells::kMostSide) * 4 * sizeof(float);  // 4096: a multiple of 256
     const Upload u = allocUpload(size_t(pitch) * size_t(g.height), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     if (!u.cpu) return false;
+    const std::vector<float> cellsPacked = ground_cells::packed(g);
     for (int row = 0; row < g.height; ++row)
         std::memcpy(static_cast<uint8_t*>(u.cpu) + size_t(row) * pitch,
-                    g.span.data() + size_t(row) * size_t(g.width) * 2, size_t(g.width) * 2 * sizeof(float));
+                    cellsPacked.data() + size_t(row) * size_t(g.width) * 4, size_t(g.width) * 4 * sizeof(float));
     D3D12_TEXTURE_COPY_LOCATION src{}, to{};
     src.pResource = slots[slot].upload;
     src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     src.PlacedFootprint.Offset = u.offset;
-    src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32G32_FLOAT;
+    src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
     src.PlacedFootprint.Footprint.Width = UINT(g.width);
     src.PlacedFootprint.Footprint.Height = UINT(g.height);
     src.PlacedFootprint.Footprint.Depth = 1;

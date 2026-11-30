@@ -1,5 +1,7 @@
 #include "core/ground_cells.hpp"
 
+#include <cstring>
+
 #include <algorithm>
 #include <cmath>
 
@@ -8,6 +10,100 @@
 // 3.0.5-beta.9: floorInt for int(std::floor(...)) - the same answers without the 32-bit build's x87 library call, six a
 // ground triangle each frame (R-VMPQKX)
 namespace uagfx::ground_cells {
+
+namespace {
+
+// 3.0.24-beta.120: a vertex at one of cell (ix, iz)'s corners (the world's x, z within 2 % of the side) names its
+// height there
+void noteCorner(Grid& g, int ix, int iz, float x, float z, float y) {
+    const float fx = (x - g.originX) / g.side - float(ix), fz = (z - g.originZ) / g.side - float(iz);
+    const float rx = std::round(fx), rz = std::round(fz);
+    if (std::fabs(fx - rx) > 0.02f || std::fabs(fz - rz) > 0.02f || rx < 0.0f || rx > 1.0f || rz < 0.0f ||
+        rz > 1.0f)
+        return;
+    g.corners[(size_t(iz) * size_t(g.width) + size_t(ix)) * 4 + size_t(rz) * 2 + size_t(rx)] = y;
+}
+
+// IEEE half floats (the card's f16tof32)
+uint16_t toHalf(float f) {
+    uint32_t x = 0;
+    std::memcpy(&x, &f, 4);
+    const uint32_t sign = (x >> 16) & 0x8000u, mant = x & 0x7FFFFFu;
+    const int exp = int((x >> 23) & 0xFFu) - 127 + 15;
+    if (exp >= 31) return uint16_t(sign | 0x7BFFu);  // the most there is
+    if (exp <= 0) {
+        if (exp < -10) return uint16_t(sign);
+        const uint32_t m = mant | 0x800000u, shift = uint32_t(14 - exp);
+        uint32_t h = m >> shift;
+        if ((m >> (shift - 1)) & 1u) ++h;
+        return uint16_t(sign | h);
+    }
+    uint32_t h = (uint32_t(exp) << 10) | (mant >> 13);
+    if (mant & 0x1000u) ++h;  // rounded to the nearest
+    return uint16_t(sign | h);
+}
+
+float fromHalf(uint16_t h) {
+    const uint32_t sign = uint32_t(h & 0x8000u) << 16, exp = (h >> 10) & 0x1Fu, mant = h & 0x3FFu;
+    if (exp == 0) {
+        const float v = std::ldexp(float(mant), -24);
+        return sign ? -v : v;
+    }
+    const uint32_t x = sign | ((exp - 15 + 127) << 23) | (mant << 13);
+    float f = 0.0f;
+    std::memcpy(&f, &x, 4);
+    return f;
+}
+
+float bitsOf(uint32_t x) {
+    float f = 0.0f;
+    std::memcpy(&f, &x, 4);
+    return f;
+}
+
+}  // namespace
+
+bool cornersKnown(const Grid& g, int x, int z) {
+    if (x < 0 || z < 0 || x >= g.width || z >= g.height || g.corners.size() < size_t(g.width) * size_t(g.height) * 4)
+        return false;
+    const float* c = &g.corners[(size_t(z) * size_t(g.width) + size_t(x)) * 4];
+    return c[0] < kNoCorner && c[1] < kNoCorner && c[2] < kNoCorner && c[3] < kNoCorner;
+}
+
+std::vector<float> packed(const Grid& g) {
+    const size_t cells = size_t(g.width) * size_t(g.height);
+    std::vector<float> out(cells * 4, 0.0f);
+    if (g.span.size() < cells * 2) return out;
+    for (int z = 0; z < g.height; ++z)
+        for (int x = 0; x < g.width; ++x) {
+            const size_t i = size_t(z) * size_t(g.width) + size_t(x);
+            out[i * 4] = g.span[i * 2];
+            out[i * 4 + 1] = g.span[i * 2 + 1];
+            if (!cornersKnown(g, x, z) || g.span[i * 2] > g.span[i * 2 + 1]) {
+                out[i * 4 + 2] = out[i * 4 + 3] = bitsOf(0xFFFFFFFFu);
+                continue;
+            }
+            const float* c = &g.corners[i * 4];
+            const float low = g.span[i * 2];
+            const auto pair = [&](float a, float b) {
+                return bitsOf(uint32_t(toHalf(std::max(0.0f, a - low))) |
+                              (uint32_t(toHalf(std::max(0.0f, b - low))) << 16));
+            };
+            out[i * 4 + 2] = pair(c[0], c[1]);
+            out[i * 4 + 3] = pair(c[2], c[3]);
+        }
+    return out;
+}
+
+void unpackCorners(float lowest, float b, float a, float out[4]) {
+    uint32_t xb = 0, xa = 0;
+    std::memcpy(&xb, &b, 4);
+    std::memcpy(&xa, &a, 4);
+    out[0] = lowest + fromHalf(uint16_t(xb & 0xFFFFu));
+    out[1] = lowest + fromHalf(uint16_t(xb >> 16));
+    out[2] = lowest + fromHalf(uint16_t(xa & 0xFFFFu));
+    out[3] = lowest + fromHalf(uint16_t(xa >> 16));
+}
 
 Grid build(const std::vector<seams::Triangle>& ground) {
     Grid g;
@@ -49,6 +145,7 @@ Grid build(const std::vector<seams::Triangle>& ground) {
         g.span[i] = 1e30f;
         g.span[i + 1] = -1e30f;
     }
+    g.corners.assign(size_t(g.width) * size_t(g.height) * 4, kNoCorner);
     for (const seams::Triangle& t : ground) {
         // the ground's own faces only: the cliffs' walls stand up between two heights
         const float ax = t.v[1].pos[0] - t.v[0].pos[0], ay = t.v[1].pos[1] - t.v[0].pos[1],
@@ -64,6 +161,7 @@ Grid build(const std::vector<seams::Triangle>& ground) {
         for (const seams::Vertex& v : t.v) {
             s[0] = std::min(s[0], v.pos[1]);
             s[1] = std::max(s[1], v.pos[1]);
+            noteCorner(g, ix, iz, v.pos[0], v.pos[2], v.pos[1]);
         }
     }
     return g;
@@ -86,7 +184,9 @@ Grid ofMeshes(const std::vector<const terrain::Mesh*>& meshes, int width, int he
         g.span[i] = 1e30f;
         g.span[i + 1] = -1e30f;
     }
+    g.corners.assign(size_t(w) * size_t(h) * 4, kNoCorner);
     const float up = signY < 0 ? -1.0f : 1.0f;
+    const float sx = signX < 0 ? -1.0f : 1.0f, sz = signZ < 0 ? -1.0f : 1.0f;
     for (const terrain::Mesh* mesh : meshes) {
         if (!mesh) continue;
         for (const terrain::Batch& b : mesh->batches) {
@@ -116,11 +216,13 @@ Grid ofMeshes(const std::vector<const terrain::Mesh*>& meshes, int width, int he
                 if (signX < 0) ix = w - 1 - ix;
                 if (signZ < 0) iz = h - 1 - iz;
                 float* s = &g.span[(size_t(iz) * size_t(w) + size_t(ix)) * 2];
-                for (const terrain::Vertex* p : v)
+                for (const terrain::Vertex* p : v) {
                     for (const float y : {p->pos[1] * up, p->plain * up}) {
                         s[0] = std::min(s[0], y);
                         s[1] = std::max(s[1], y);
                     }
+                    noteCorner(g, ix, iz, p->pos[0] * sx, p->pos[2] * sz, p->pos[1] * up);  // 3.0.24-beta.120
+                }
             }
         }
     }

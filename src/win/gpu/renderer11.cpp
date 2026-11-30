@@ -3595,7 +3595,7 @@ void Renderer11::applyGrass3d() {
         D3D11_TEXTURE2D_DESC d{};
         d.Width = d.Height = UINT(ground_cells::kMostSide);
         d.MipLevels = d.ArraySize = 1;
-        d.Format = DXGI_FORMAT_R32G32_FLOAT;
+        d.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;  // 3.0.24-beta.120: the corners too (ground_cells::packed)
         d.SampleDesc.Count = 1;
         d.Usage = D3D11_USAGE_DEFAULT;
         d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -3606,7 +3606,8 @@ void Renderer11::applyGrass3d() {
     const bool cellsKnown = spans && groundCellsSrv_;
     if (cellsKnown && !groundCellsUp_) {
         const D3D11_BOX box{0, 0, 0, UINT(g.width), UINT(g.height), 1};
-        ctx_->UpdateSubresource(groundCellsData_, 0, &box, g.span.data(), UINT(g.width) * 2 * sizeof(float), 0);
+        const std::vector<float> cellsPacked = ground_cells::packed(g);
+        ctx_->UpdateSubresource(groundCellsData_, 0, &box, cellsPacked.data(), UINT(g.width) * 4 * sizeof(float), 0);
         groundCellsUp_ = true;
     }
     ID3D11ShaderResourceView* cells = cellsKnown && groundCellsUp_ ? groundCellsSrv_ : nullptr;
@@ -3792,7 +3793,7 @@ void Renderer11::applyGrass() {
         D3D11_TEXTURE2D_DESC d{};
         d.Width = d.Height = UINT(ground_cells::kMostSide);
         d.MipLevels = d.ArraySize = 1;
-        d.Format = DXGI_FORMAT_R32G32_FLOAT;
+        d.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;  // 3.0.24-beta.120: the corners too (ground_cells::packed)
         d.SampleDesc.Count = 1;
         d.Usage = D3D11_USAGE_DEFAULT;
         d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -3804,7 +3805,8 @@ void Renderer11::applyGrass() {
     }
     if (grid && groundCellsSrv_ && !groundCellsUp_) {
         const D3D11_BOX box{0, 0, 0, UINT(g.width), UINT(g.height), 1};
-        ctx_->UpdateSubresource(groundCellsData_, 0, &box, g.span.data(), UINT(g.width) * 2 * sizeof(float), 0);
+        const std::vector<float> cellsPacked = ground_cells::packed(g);
+        ctx_->UpdateSubresource(groundCellsData_, 0, &box, cellsPacked.data(), UINT(g.width) * 4 * sizeof(float), 0);
         groundCellsUp_ = true;
     }
     if (grid && groundCellsUp_) {
