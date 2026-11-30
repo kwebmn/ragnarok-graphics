@@ -1214,6 +1214,10 @@ struct Config {
     // turn eased (core view3d::glideStep, easeLook); off: at once as before
     int view3dFreeSpeed = 100;
     bool view3dFreeSmooth = true;
+    // 3.0.24-beta.127 (the owner's swings measured: the mouse's moves come unevenly into the frames - the picture's
+    // step 41, 105, 43 px): [view3d] mouse_smooth - the view behind and from the eyes follows the mouse's turn over
+    // some 16 ms (core view3d::followLook), a frame's double step shared with the next; off: each frame's own as before
+    bool view3dMouseSmooth = true;
     bool buffTimers = true;  // 3.0.4-beta.6, [buffs] timers: the time left on the buff icons (win/buff_overlay)
     bool clientUpdates = true;  // 3.0.2-beta.5: [client] updates - the GRFs in updates\ over the game's archives
     // 2.12: [renderer] safe_mode - Direct3D 11 without the risky parts (core/safe_mode), asked by the player

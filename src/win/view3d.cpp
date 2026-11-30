@@ -136,6 +136,7 @@ struct State {
     double lookAt = 0.0;
     float freeScale = 1.0f;
     bool freeSmooth = true;
+    bool mouseSmooth = true;  // 3.0.24-beta.127: [view3d] mouse_smooth
     std::vector<view3d::Waypoint> points;
     uint32_t pointsWorld = 0;
     bool flying = false;
@@ -176,6 +177,11 @@ struct State {
     POINT parked{};              // 3.0.19-beta.15: the Windows cursor put there last frame (the screen's pixels)
     bool parkedValid = false, cursorMoved = false;
     long pixels = 0, counts = 0, mostPixels = 0, jumps = 0;  // for the log
+    // 3.0.24-beta.127: how unevenly the turn came frame to frame - the mouse's own x steps and the look shown's yaw
+    // steps: the sum of each step's change from the one before against the sum of the steps (for the log)
+    long dxSum = 0, dxJerk = 0, lastDx = 0;
+    float shownTurn = 0.0f, shownJerk = 0.0f, lastShownStep = 0.0f, lastShownYaw = 0.0f;
+    bool shownYawKnown = false;
     bool skipTab = false, wantLock = false;
     uint32_t locked = 0, aimed = 0;  // Tab's monster, the one the crosshair is on
     DWORD lockSeen = 0;
@@ -536,6 +542,9 @@ void mouse(State& s) {
         dx = dy = 0;
     }
     s.pixels += std::labs(dx) + std::labs(dy);
+    s.dxSum += std::labs(dx);  // 3.0.24-beta.127
+    s.dxJerk += std::labs(dx - s.lastDx);
+    s.lastDx = dx;
     s.counts += std::labs(cdx) + std::labs(cdy);
     s.mostPixels = std::max(s.mostPixels, std::max(std::labs(dx), std::labs(dy)));
     if (s.centred && (dx || dy)) view3d::turn(s.look, float(dx), float(dy), perUnit * s.mouseSpeed, s.sign);
@@ -852,9 +861,14 @@ void tell(State& s, uint32_t view, const float eye[3], const float feet[3], cons
              feet[2], up[0], up[1], up[2], *at(view, 0x1C), *at(view, 0x24), s.behindNow, s.frames);
     // 3.0.19-beta.15: the mouse in these seconds - the cursor's pixels (or counts) that turned it, its most a frame,
     // the jumps dropped, DirectInput's counts beside
-    LOG_INFO("3D view: the mouse - %ld moved (%s), %ld at most a frame, %ld jump(s) dropped; DirectInput's counts %ld",
-             s.pixels, s.cursorMoved ? "the cursor's pixels" : "counts", s.mostPixels, s.jumps, s.counts);
+    LOG_INFO("3D view: the mouse - %ld moved (%s), %ld at most a frame, %ld jump(s) dropped; DirectInput's counts "
+             "%ld; the steps' unevenness (3.0.24-beta.127): the mouse's %.2f, the turn shown %.2f%s",
+             s.pixels, s.cursorMoved ? "the cursor's pixels" : "counts", s.mostPixels, s.jumps, s.counts,
+             s.dxSum > 0 ? double(s.dxJerk) / double(s.dxSum) : 0.0,
+             s.shownTurn > 0.0f ? double(s.shownJerk / s.shownTurn) : 0.0, s.mouseSmooth ? "" : " (mouse_smooth off)");
     s.pixels = s.counts = s.mostPixels = s.jumps = 0;
+    s.dxSum = s.dxJerk = 0;
+    s.shownTurn = s.shownJerk = 0.0f;
 }
 
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 1 - the cinema camera): the flight's keys taken (a point at the eye and
@@ -934,10 +948,20 @@ void lookShown(State& s) {
         }
     } else if (s.free && s.freeSmooth && s.shownKnown) {
         view3d::easeLook(s.shown, s.look, seconds);
+    } else if (!s.free && s.mouseSmooth && s.shownKnown) {  // 3.0.24-beta.127: the mouse's uneven moves shared
+        view3d::followLook(s.shown, s.look, seconds);
     } else {
         s.shown = s.look;
     }
     s.shownKnown = true;
+    if (s.shownYawKnown) {  // 3.0.24-beta.127: the shown turn's steps (the log's unevenness)
+        const float step = std::fmod(s.shown.yaw - s.lastShownYaw + 540.0f, 360.0f) - 180.0f;
+        s.shownTurn += std::fabs(step);
+        s.shownJerk += std::fabs(step - s.lastShownStep);
+        s.lastShownStep = step;
+    }
+    s.lastShownYaw = s.shown.yaw;
+    s.shownYawKnown = true;
 }
 
 void __attribute__((thiscall)) build(uint32_t view) {
@@ -1126,6 +1150,11 @@ void __attribute__((thiscall)) build(uint32_t view) {
     if (s.free) std::copy(eye, eye + 3, s.freeEye);  // kept over the ground
     std::copy(eye, eye + 3, s.eyeNow);
     s.eyeKnown = true;
+    {  // 3.0.24-beta.127 (the owner on .126: «мигает на скале»): the 3D grass's rings from by the character behind
+        float gx = 0.0f, gz = 0.0f;
+        view3d::grassCentre(s.mode, s.free, feet, eye, gx, gz);
+        camera::setGrassCentre(true, gx, gz);
+    }
     float nm[12], inv[12];
     view3d::lookAt(eye, target, up, nm);
     if (!camera::plausibleView(nm)) return;
@@ -1352,7 +1381,9 @@ void frame(const Config& config) {
     s.shoulder = config.view3dShoulder;  // 3.0.19-beta.54
     s.freeScale = float(config.view3dFreeSpeed) / 100.0f;  // 3.0.22-beta.24
     s.freeSmooth = config.view3dFreeSmooth;
+    s.mouseSmooth = config.view3dMouseSmooth;  // 3.0.24-beta.127
     uapad::runtime::crosshairMode(s.mode != view3d::Mode::Off);  // 3.0.24-beta.115: the keys' pick (the 3D combat)
+    if (s.mode == view3d::Mode::Off) camera::setGrassCentre(false, 0.0f, 0.0f);  // 3.0.24-beta.127: the eye's
     s.crosshair = config.view3dCrosshair;                         // 3.0.24-beta.116
     fanStep(s, config.view3dFan && s.mode != view3d::Mode::Off && inGameWorld());  // 3.0.24-beta.118
     // 3.0.24-beta.117: the game's skill wait followed every frame (Alt held too: a wait the free cursor began is

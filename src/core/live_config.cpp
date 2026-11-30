@@ -874,6 +874,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("3D view free smooth", flag(running.view3dFreeSmooth), flag(file.view3dFreeSmooth)));
         n.view3dFreeSmooth = file.view3dFreeSmooth;
     }
+    if (file.view3dMouseSmooth != running.view3dMouseSmooth) {  // 3.0.24-beta.127
+        u.applied.push_back(
+            change("3D view mouse smooth", flag(running.view3dMouseSmooth), flag(file.view3dMouseSmooth)));
+        n.view3dMouseSmooth = file.view3dMouseSmooth;
+    }
     if (file.windowStartCount != running.windowStartCount) {
         u.applied.push_back(change("windows at the start", std::to_string(running.windowStartCount),
                                    std::to_string(file.windowStartCount)));

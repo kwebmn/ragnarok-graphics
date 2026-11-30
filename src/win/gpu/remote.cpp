@@ -313,6 +313,11 @@ void Remote::setCamera(bool valid, const float view[12], float targetZ) {
     float factors[3];
     camera::groundFactors(factors);  // 3.0.20-beta.80: the factors the game draws its ground with
     for (float f : factors) w.f32(f);
+    float gx = 0.0f, gz = 0.0f;  // 3.0.24-beta.127: where the 3D grass counts its rings from
+    const bool grass = camera::grassCentre(gx, gz);
+    w.u8(grass ? 1 : 0);
+    w.f32(gx);
+    w.f32(gz);
     send(Msg::Camera, buffer_);
 }
 

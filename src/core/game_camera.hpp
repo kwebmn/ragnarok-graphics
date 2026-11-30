@@ -85,6 +85,12 @@ bool wideView();
 // process from the bridge's Camera message as the field of view; out of (kNear, kFar]: kFar
 void setSight(float units);
 float sightNow();
+// 3.0.24-beta.127 (the owner on .126: «мигает на скале», «трава которая впереди ... когда иду»): where the 3D view's
+// grass counts its rings and their thinning from (core view3d::grassCentre: behind, by the character - the eye 45 off
+// thinned the tufts round the character), the world's x and z; in the renderer's process from the bridge's Camera
+// message as the field of view. Not known (the 3D view off, an old game side): false - the eye's then
+void setGrassCentre(bool known, float x, float z);
+bool grassCentre(float& x, float& z);
 // 3.0.20-beta.80 (the owner: «засветление стен» - «иногда случается, иногда нет»): the factors uaRO.exe draws every
 // surface of its ground with this moment (FUN_004E5E20: 0x7710E4, E8, EC - the server's night, a dungeon's darkness)
 // - the own ground's walls in them, as its tops in the game's corners already are. In the renderer's process from the

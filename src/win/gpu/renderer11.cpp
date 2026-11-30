@@ -3657,11 +3657,17 @@ void Renderer11::applyGrass3d() {
     // frame (meadow_hold_ps; hole 0-1 the eye the last ones were found from, 2 one while they hold) - the two held
     // pictures swapped, the last frame's read, the other held into
     const float* eye = viewToWorld_ + 9;
+    // 3.0.24-beta.127 (Direct3D 12's applyGrass3d): the grid's rings from camera::grassCentre, the eye's when not
+    // known; hole 4-5
+    float centre[3] = {eye[0], eye[1], eye[2]};
+    camera::grassCentre(centre[0], centre[2]);
+    c.hole[4] = centre[0];
+    c.hole[5] = centre[2];
     const bool hold = grass3dHoldPs_ && grass3dRootsNow_.texture && grass3dRootsLast_.texture;
     bool history = false;
     if (hold) {
         std::swap(grass3dRoots_, grass3dRootsLast_);
-        const float dx = eye[0] - grass3dLastEye_[0], dz = eye[2] - grass3dLastEye_[2];
+        const float dx = centre[0] - grass3dLastEye_[0], dz = centre[2] - grass3dLastEye_[2];
         // 3.0.24-beta.122 (the owner: «надо режче мышку водить»): a flick of the view moves the eye past 25
         history = !grass3dLastMap_.empty() && grass3dLastMap_ == map_ && grass3dLastSide_ == grid.side &&
                   grass3dLastRings_ == grid.rings && grass3dLastStep_ == grid.step && dx * dx + dz * dz < 60.0f * 60.0f;
@@ -3675,7 +3681,7 @@ void Renderer11::applyGrass3d() {
         maskPass(grass3dHoldPs_, grass3dRoots_, c, grass3dRootsNow_.srv, nullptr, nullptr,
                  history ? grass3dRootsLast_.srv : grass3dRootsNow_.srv, nullptr);
         c.hole[0] = c.hole[1] = c.hole[2] = 0.0f;
-        std::copy(eye, eye + 3, grass3dLastEye_);
+        std::copy(centre, centre + 3, grass3dLastEye_);  // 3.0.24-beta.127: the centre's
         grass3dLastMap_ = map_;
         grass3dLastSide_ = grid.side;
         grass3dLastRings_ = grid.rings;

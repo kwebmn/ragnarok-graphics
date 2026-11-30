@@ -1018,6 +1018,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.view3dFastGround);
         } else if (key == "view3d.free_smooth") {  // 3.0.22-beta.24
             setBool(val, c.view3dFreeSmooth);
+        } else if (key == "view3d.mouse_smooth") {  // 3.0.24-beta.127
+            setBool(val, c.view3dMouseSmooth);
         } else if (key == "view3d.free_speed") {  // 3.0.22-beta.24
             int n = 0;
             if (toInt(val, -100000, 100000, n)) c.view3dFreeSpeed = std::clamp(n, 10, 300);

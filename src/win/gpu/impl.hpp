@@ -1511,6 +1511,7 @@ struct Renderer::Impl {
         }
         grassDone = false;  // 0.81
         grass3dDone = false;  // 3.0.19-beta.33
+        grass3dNearestLaid = false;  // 3.0.24-beta.127
         groundLifeDone = false;  // 1.7
         crittersDone = false;
         materialsMade = 0;  // 1.8
@@ -2278,6 +2279,8 @@ struct Renderer::Impl {
     UINT grass3dNearestSrv = kNoSrv;
     int grass3dNearestWidth = 0, grass3dNearestHeight = 0;
     bool grass3dNearestFailed = false;
+    // 3.0.24-beta.127: the nearest blades laid this frame - DLSS's motion takes their depth where they are nearer
+    bool grass3dNearestLaid = false;
     bool ensureGrass3dNearest(int w, int h);
     // 3.0.24-beta.111 (way Б «пучки-картинки»): the cards' picture (core grass_card) with its mips, made once
     ID3D12Resource* grass3dCard = nullptr;

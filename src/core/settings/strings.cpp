@@ -9527,6 +9527,18 @@ constexpr Entry kTexts[] = {
      "Свободная камера плавно набирает скорость и останавливается, а мышь поворачивает её мягче — для съёмки. В "
      "свободной камере Ctrl+Shift+P ставит точку полёта (до 9), Ctrl+Shift+O плавно пролетает через них и "
      "останавливает полёт, Ctrl+Shift+L стирает точки. Выключено — трогается и останавливается сразу, как раньше."},
+    // 3.0.24-beta.127
+    {Text::View3dMouseSmooth, "Smooth mouse turn", "Плавний поворот мишею", "Плавный поворот мышью"},
+    {Text::View3dMouseSmoothHint,
+     "The camera behind and from the eyes follows the mouse over a sixtieth of a second: the mouse's moves reach the "
+     "frames unevenly - one frame got twice the turn and the next half, and the picture, the grass most, jerked on a "
+     "quick turn. Off: each frame turns by the mouse's own move, as before.",
+     "Камера ззаду й від очей іде за мишею протягом шістдесятої частки секунди: рухи миші доходять до кадрів "
+     "нерівно - один кадр отримував подвійний поворот, наступний половину, і на швидкому повороті картинка, а "
+     "найбільше трава, смикалася. Вимкнено: кожен кадр повертає на власний рух миші, як раніше.",
+     "Камера сзади и от глаз идёт за мышью в течение шестидесятой доли секунды: движения мыши доходят до кадров "
+     "неровно - один кадр получал двойной поворот, следующий половину, и на быстром повороте картинка, а больше "
+     "всего трава, дёргалась. Выключено: каждый кадр поворачивает на собственное движение мыши, как раньше."},
     {Text::FlightPointNote, "Flight point {1} of 9 - Ctrl+Shift+O: fly through them",
      "Точка польоту {1} із 9 — Ctrl+Shift+O: пролетіти", "Точка полёта {1} из 9 — Ctrl+Shift+O: пролететь"},
     {Text::FlightClearedNote, "Flight points cleared", "Точки польоту стерто", "Точки полёта стёрты"},

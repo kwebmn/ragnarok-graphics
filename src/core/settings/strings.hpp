@@ -1050,7 +1050,8 @@ enum class Text : uint16_t {
     View3dCrownVolume, View3dCrownVolumeHint,  // 3.0.20-beta.73: a body for the crowns
     View3dCrownLight, View3dCrownLightHint,    // 3.0.20-beta.79: a crown's light by its shape
     View3dFastGround, View3dFastGroundHint, View3dFreeSpeed, View3dFreeSpeedHint, View3dFreeSmooth,
-    View3dFreeSmoothHint, FlightPointNote, FlightClearedNote, FlightTwoPointsNote, FlightMostNote,
+    View3dFreeSmoothHint, View3dMouseSmooth, View3dMouseSmoothHint, FlightPointNote, FlightClearedNote,
+    FlightTwoPointsNote, FlightMostNote,
     QualityBatchGround, QualityBatchGroundHint,
     // 3.0.20-beta.17 (the owner: «сделай этот процес чтобы был гораздо приятнее»): the game's card for several answers;
     // «Нове звернення» sent on a thread of its own with its progress
