@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.126 — what's new · 2026-11-30
+
+- 3D view, grass by rocks: it no longer blinks or changes its size as you turn the camera. There were three causes. A mossy rock's light streaks lie at the edge of «green»: the pixel under a tuft's root was green one frame and not the next, and the tuft grew and vanished. Now a tuft's height follows the colour slowly. The camera behind stands 45 units from the character, and the finer tufts thin out right around the character: each one vanished within 4 units of the camera's move. Now each fades gradually, one by one. A tuft whose root was hidden by a rock or a tree just as it passed between two rings of the grass vanished until the root was seen again. Now it is kept. Tufts at the camera itself now fade instead of vanishing whole. A tuft's size is worked out from where the camera is now, not from where it was when its root was last seen.
+- Trodden grass now settles more smoothly, in about half a second.
+
 # uaRO Graphics 3.0.24-beta.125 — what's new · 2026-11-30
 
 - 3D view, grass: it no longer «grows» ahead of you as you walk. Far off the grass is thinner, and the tufts added as you came closer, the edge the grass reaches and the near tufts' third card came in growing out of the ground — on the move this showed as grass growing ahead. Now a tuft is its whole height at once and comes in by fading in (its coverage).
