@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.111 — what's new · 2026-11-30
+
+- 3D view, «Трава у 3D-режимі»: the grass is now clumps of thin blades instead of thick wide stems. Each clump is two or three crossed transparent cards, each with some 28 thin blades painted on it, dark at the root and light to the tip. One of them now and then carries a flower in the map's colours. Clumps stand about every 0.9 units. Far off a card grows a little wider so the sparser clumps still cover the meadow. They grow where the grass grew before. Some 600 thousand vertices a frame now instead of 5.5 million, and roots looked for at 43 thousand places instead of 145 thousand. Far off the blades on a card blend softly instead of shimmering. Density and height get tuned once you have looked. Way «Б» of uaro.kiev.ua/docs/grass-3d/.
+
 # uaRO Graphics 3.0.24-beta.110 — what's new · 2026-11-30
 
 - 3D view, «Трава у 3D-режимі»: the grass is there again. In 3.0.24-beta.109 it was gone: the reworked shader of the grass's roots did not compile on Windows' compiler on the players' computers («internal error: compilation aborted unexpectedly»). The checking compiler in the build let it pass. Now the roots' shader is again as in 3.0.24-beta.107. Holding the roots from frame to frame (the smooth colour, the sprouting and withering of 3.0.24-beta.109) moved into a small pass of its own. The blades' smoothed edges of 3.0.24-beta.109 stay.
