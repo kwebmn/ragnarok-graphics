@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.121 — what's new · 2026-11-30
+
+- 3D view, combat: over the locked monster there is now a small red chevron, as over the pad's target (it was the game's gem doubled — too big). With the red ring on the ground it shows who is locked.
+- For the checks: the MCP tool takes a part of the frame at full size (no halving on big windows) — to see thin blades flicker.
+
 # uaRO Graphics 3.0.24-beta.120 — what's new · 2026-11-30
 
 - 3D view, grass: the tufts no longer blink while you walk or turn the camera. Until now each tuft looked for its ground on the frame's picture anew every frame and took its colour from there too — so with each move of the camera its height and colour jumped a little. Now a tuft stands on the map's own heights (its cells' corners), the same in every frame; its colour only slowly follows the light, and a tuft missed for a moment fades smoothly instead of vanishing. «Трава у 3D-режимі» — Alt+O → «3D-режим» → «Трава й дерева».
