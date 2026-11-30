@@ -199,6 +199,17 @@ inline float growOf(float p, float u) {
 // false when it was off that band. meadow_roots_ps eases a root's colour (kEaseColour of this frame's) and its tuft's
 // height (kEaseHeight) from it - the picture round a root changed from frame to frame under the jitter
 constexpr float kEaseColour = 0.2f, kEaseHeight = 0.3f;
+// 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): a root not there the last frame sprouts at kSprout of its
+// height, one not found this frame keeps kWither of its last (gone under kGone) - found every other frame, it stands
+constexpr float kSprout = 0.3f, kWither = 0.7f, kGone = 0.05f;
+// its tuft's height this frame from the last frame's (`last`, 0: none) and this frame's own (`now`, 0: none), both of
+// one surface - the shaders' meadow_roots_ps, the same sums
+inline float heightAfter(float last, float now) {
+    if (now > 0.0f && last > 0.0f) return last + (now - last) * kEaseHeight;
+    if (now > 0.0f) return now * kSprout;
+    const float left = last * kWither;
+    return left >= kGone ? left : 0.0f;
+}
 inline bool lastTexel(int side, float pitch, float eyeX, float eyeZ, float lastX, float lastZ, int column, int row,
                       int& lastColumn, int& lastRow) {
     lastColumn = column + int(std::floor(eyeX / pitch) - std::floor(lastX / pitch));

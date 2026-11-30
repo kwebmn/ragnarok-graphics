@@ -325,3 +325,31 @@ TEST(grass3d_a_root_found_again_in_the_last_frames_picture) {
     // the way it eases: a fifth of this frame's colour, a third of its height
     CHECK(grass3d::kEaseColour == 0.2f && grass3d::kEaseHeight == 0.3f);
 }
+
+// 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): a root found one frame and not the next no longer comes and
+// goes whole - it sprouts and withers over frames; found every other frame it settles at a steady height
+TEST(grass3d_a_root_found_now_and_then_stands_steady) {
+    CHECK(grass3d::heightAfter(0.0f, 2.0f) == 2.0f * grass3d::kSprout);         // sprouting
+    CHECK(std::fabs(grass3d::heightAfter(2.0f, 0.0f) - 1.4f) < 1e-6f);           // withering
+    CHECK(grass3d::heightAfter(0.06f, 0.0f) == 0.0f);                            // gone
+    CHECK(std::fabs(grass3d::heightAfter(1.0f, 2.0f) - 1.3f) < 1e-6f);           // eased
+    // found every other frame: after a while it swings little round a steady height, never to nothing
+    float h = 0.0f, low = 1e9f, high = 0.0f;
+    for (int k = 0; k < 200; ++k) {
+        h = grass3d::heightAfter(h, (k & 1) ? 0.0f : 3.0f);
+        if (k >= 100) {
+            low = std::min(low, h);
+            high = std::max(high, h);
+        }
+    }
+    CHECK(low > 0.5f);
+    CHECK(high - low < 0.5f * high);
+    // a root gone for good withers to nothing in under a dozen frames
+    h = 3.0f;
+    int frames = 0;
+    while (h > 0.0f && frames < 50) {
+        h = grass3d::heightAfter(h, 0.0f);
+        ++frames;
+    }
+    CHECK(frames <= 12);
+}

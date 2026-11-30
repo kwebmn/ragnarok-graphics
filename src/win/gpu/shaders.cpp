@@ -3545,9 +3545,8 @@ float3 unpackBytes(float packed) {
 // (grassNear's), there by the same chance (twinW: grass_ps's twinY), a flower in the same patches (uiPixels.z the
 // flowers' share, sourceRect.y the map's palette). A ring the half units of its own step's corners alone (core grass3d
 // levelOf): a further ring's root the same root nearer, the finer ones growing in round it (presenceOf)
-float4 meadow_roots_ps(PresentOut i) : SV_Target {
+float4 meadowRootNow(int2 at) {  // 3.0.24-beta.109: meadow_roots_ps's root as this frame finds it alone
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
-    int2 at = int2(i.pos.xy);
     int side = max(int(twinX + 0.5), 1);
     int rings = max(int(twinH + 0.5), 1);
     int ring = at.y / side;
@@ -3713,28 +3712,42 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
                  (1.0 + 0.35 * min(need, float(rings - 1))) * growKeep * growGreen * byEdge * taper *
                  (0.4 + 0.6 * saturate(hold.z)) *
                  dry * bladeGrow(flatness, hash12(cell + 8.8));  // 3.0.24-beta.106: by the water, on a slope
-    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon's bush by the totems, under DLAA, even
-    // standing still): a root's colour and its tuft's height eased from the last frame's - the same root (its cell of
-    // the world's grid) in the last roots' picture (tex0), a texel the eye's move away (holeX, holeY the last eye;
-    // holeH 1 while it holds), its height there within a unit of this one. Under DLSS's jitter the picture round a
-    // root on a mottled texture changes from frame to frame, its neighbours seen and not: its colour jumped each frame
-    // (core grass3d lastTexel, kEaseColour, kEaseHeight)
-    if (holeH > 0.5) {
-        int2 lt = int2(cid - (floor(float2(holeX, holeY) / pitch) - float(side / 2)));
-        if (all(lt >= int2(0, 0)) && all(lt < int2(side, side))) {
-            float4 before = tex0.Load(int3(lt.x, lt.y + ring * side, 0));
-            if (before.g > 0.0 && abs(before.r - y) < 1.0) {
-                rc = lerp(unpackBytes(before.b) / 255.0, saturate(rc), 0.2);
-                tall = lerp(before.g, tall, 0.3);
-            }
-        }
-    }
     if (tall < 0.05) return none;
     float hue = valueNoise(xz * 0.045 + float2(20.0, 5.0));  // the field's patches of lighter and darker green
     float3 marks = float3(floor(saturate(hue) * 127.0 + 0.5) * 2.0 + (flower ? 1.0 : 0.0),
                           floor(saturate(hold.x * 0.5 + 0.5) * 255.0 + 0.5),
                           floor(saturate(hold.y * 0.5 + 0.5) * 255.0 + 0.5));
     return float4(y, tall, packBytes(floor(saturate(rc) * 255.0 + 0.5)), packBytes(marks));
+}
+// 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon's bush by the totems, under DLAA, even
+// standing still): a root as found this frame (meadowRootNow) eased from the last frame's - the same root (its cell of
+// the world's grid) in the last roots' picture (tex0), a texel the eye's move away (core grass3d lastTexel; holeX,
+// holeY the last eye, holeH 1 while it holds): its colour a fifth and its tuft's height a third of this frame's
+// (kEaseColour, kEaseHeight) while its height stays within a unit. Under DLSS's jitter the picture round a root on a
+// mottled texture changed from frame to frame, its neighbours seen and not: its colour jumped each frame.
+// 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): and a root found one frame and not the next no longer
+// comes and goes whole - one not there the last time sprouts at kSprout of its height, one not found this time keeps
+// kWither of its last height (core grass3d), so a root found every other frame stands steady, lower
+float4 meadow_roots_ps(PresentOut i) : SV_Target {
+    int2 at = int2(i.pos.xy);
+    float4 now = meadowRootNow(at);
+    if (holeH <= 0.5) return now;
+    int side = max(int(twinX + 0.5), 1);
+    int ring = at.y / side;
+    if (ring >= max(int(twinH + 0.5), 1) || at.x >= side) return now;
+    float pitch = max(twinY, 0.05) * float(1 << ring);
+    float2 moved = floor(float2(r9, r11) / pitch) - floor(float2(holeX, holeY) / pitch);  // the grid's, texels
+    int2 lt = int2(at.x, at.y - ring * side) + int2(moved);
+    if (any(lt < int2(0, 0)) || any(lt >= int2(side, side))) return now;
+    float4 before = tex0.Load(int3(lt.x, lt.y + ring * side, 0));
+    if (now.g > 0.0 && before.g > 0.0) {
+        if (abs(before.r - now.r) >= 1.0) return now;  // another surface there now: a root of its own
+        float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.2);
+        return float4(now.r, lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
+    }
+    if (now.g > 0.0) return float4(now.r, now.g * 0.3, now.b, now.a);  // sprouting
+    float left = before.g * 0.7;  // withering
+    return left >= 0.05 ? float4(before.r, left, before.b, before.a) : now;
 }
 
 BladeOut meadow_vs(uint id : SV_VertexID) {
@@ -3870,14 +3883,18 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
     if (sceneZ < i.viewZ - 0.08) discard;  // something nearer in front of it
-    if (i.head.a > 0.0 && i.tip > i.head.a) return float4(i.head.rgb, i.fade);  // a flower's bud
+    // 3.0.24-beta.109 (the owner: «на стебле травы мигает цвет»): a blade's edge pixels by the share of them it covers
+    // (its across's change a pixel: their distance to its edge) - not all or nothing, so DLSS's jitter (the grass in
+    // its mask: the frame's own colour taken there) no longer flips its edges a pixel at a time each frame
+    float cover = saturate((1.0 - abs(i.across)) / max(fwidth(i.across), 1e-4) + 0.5);
+    if (i.head.a > 0.0 && i.tip > i.head.a) return float4(i.head.rgb, i.fade * cover);  // a flower's bud
     // 3.0.20-beta.47: darker at the root, lighter and a little yellower at the tip (0.60 to 1.22 of the ground's
     // colour; beta.27's 0.65 to 1.25 ran even), its edges a little darker than its middle
     float t = saturate(i.tip);
     float up = 0.5 * sqrt(t) + 0.5 * t;
     float3 c = i.colour * (0.60 + 0.62 * up) * float3(1.0 + 0.05 * t, 1.0 + 0.03 * t, 1.0 - 0.025 * t);
     c *= 0.90 + 0.10 * (1.0 - abs(i.across));
-    return float4(c, i.fade);
+    return float4(c, i.fade * cover);
 }
 
 // 3.0.19-beta.40 (the owner's «делаем все по порядку»: in the 3D view the weather fell as flat layers over the
