@@ -8,7 +8,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
+#include "core/mcp.hpp"
 #include "core/version.hpp"
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
@@ -78,6 +81,9 @@ struct Job {
     int width = 1280;  // a screenshot's
     std::string shotFile;
     ULONGLONG at = 0;
+    // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»): `frames` - so many frames in a row, a file each
+    int count = 0;
+    std::vector<std::string> files;
 };
 
 constexpr DWORD kAnswerMs = 10000, kShotAnswerMs = 15000;
@@ -194,12 +200,14 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         g_job.tool = tool;
         g_job.args = json::dump(args);
         g_job.state = State::Waiting;
-        g_job.width = args.has("width") ? int(args["width"].asInt(1280)) : 1280;
+        g_job.width = args.has("width") ? int(args["width"].asInt(1280)) : tool == "frames" ? 640 : 1280;
+        g_job.count = tool == "frames" ? int(args["count"].asInt(2)) : 0;
         g_job.at = GetTickCount64();
         ResetEvent(g_done);
     }
-    const bool shot = tool == "screenshot";
-    const bool answered = WaitForSingleObject(g_done, shot ? kShotAnswerMs : kAnswerMs) == WAIT_OBJECT_0;
+    const bool frames = tool == "frames", shot = tool == "screenshot" || frames;
+    const DWORD waitMs = frames ? kShotAnswerMs + DWORD(g_job.count) * 1500u : shot ? kShotAnswerMs : kAnswerMs;
+    const bool answered = WaitForSingleObject(g_done, waitMs) == WAIT_OBJECT_0;
     Job j;
     {
         Locked l;
@@ -209,6 +217,14 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
     if (!answered || j.state != State::Done)
         return failure("the game did not answer in time - a map loading? (10 s; a screenshot 15 s)");
     if (!shot || j.result.isError) return j.result;
+    if (frames) {  // 3.0.24-beta.104: the files listed (the watchdog's files tool gets them)
+        std::string list;
+        for (int n = 1; n <= int(j.files.size()); ++n) list += (n > 1 ? ", " : "") + mcp::framesFile(n);
+        mcp::CallResult r;
+        r.content.push_back(mcp::Content::textOf(std::to_string(j.files.size()) + " frames in a row, " +
+                                                 std::to_string(j.width) + " wide: " + list));
+        return r;
+    }
     const std::string png = fileBytes(j.shotFile);
     if (png.empty()) return failure("the screenshot could not be read");
     mcp::CallResult r;
@@ -355,12 +371,13 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
         Locked l;
         Job& j = g_job;
         g_seen = seen;
-        const bool shotWaits = j.tool == "screenshot" && (j.state == State::Waiting || j.state == State::ShotAsked);
+        const bool shotTool = j.tool == "screenshot" || j.tool == "frames";  // 3.0.24-beta.104: frames too
+        const bool shotWaits = shotTool && (j.state == State::Waiting || j.state == State::ShotAsked);
         if (shotWaits && !seen.shown) {  // 3.0.22-beta.35: minimised - no picture made, said at once
             j.result = failure("the game's window is minimised - no picture to take (the other tools work)");
             j.state = State::Done;
             SetEvent(g_done);
-        } else if (j.state == State::Waiting && j.tool == "screenshot") {
+        } else if (j.state == State::Waiting && shotTool) {
             j.state = State::ShotAsked;  // shotWanted puts it into this frame's present
         } else if (j.state == State::Waiting) {
             tool = j.tool;
@@ -368,7 +385,9 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
             seq = j.seq;
             j.state = State::None;  // taken: run below, out of the lock
         } else if (j.state == State::ShotSent) {
-            if (wholePng(j.shotFile)) {
+            bool whole = wholePng(j.shotFile);
+            for (const std::string& f : j.files) whole = whole && wholePng(f);  // 3.0.24-beta.104: each of them
+            if (whole) {
                 j.state = State::Done;
                 SetEvent(g_done);
             } else if (GetTickCount64() - j.at > kShotWaitMs) {
@@ -394,12 +413,15 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
 std::string shotWanted(int pictureWidth) {
     Locked l;
     if (g_job.state != State::ShotAsked || g_gameDir.empty()) return "";
-    const std::string file = g_gameDir + kShotName;
+    const bool frames = g_job.tool == "frames";  // 3.0.24-beta.104: a file each frame till so many are asked
+    const std::string file = frames ? g_gameDir + "\\uaro-graphics\\" + mcp::framesFile(int(g_job.files.size()) + 1)
+                                    : g_gameDir + kShotName;
     DeleteFileA(file.c_str());
     const int want = std::clamp(g_job.width, 320, 1920);
     const int n = std::clamp(pictureWidth > 0 ? int(std::ceil(double(pictureWidth) / double(want))) : 1, 1, 8);
     g_job.shotFile = file;
-    g_job.state = State::ShotSent;
+    if (frames) g_job.files.push_back(file);
+    if (!frames || int(g_job.files.size()) >= g_job.count) g_job.state = State::ShotSent;
     g_job.at = GetTickCount64();
     return n > 1 ? file + "|/" + std::to_string(n) : file;
 }

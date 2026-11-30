@@ -1,5 +1,7 @@
 #include "core/mcp.hpp"
 
+#include <cstdio>
+
 #include <regex>
 #include <cctype>
 #include <cmath>
@@ -70,6 +72,14 @@ const std::vector<Tool>& table() {
          "The frame as the player sees it now, as a JPEG (1280 pixels wide unless `width` says, 320-1920). Look after "
          "every change of the scene. The game's window must be shown (not minimised).",
          R"({"type":"object","properties":{"width":{"type":"integer","minimum":320,"maximum":1920}}})"},
+        // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»)
+        {"frames",
+         "Frames in a row as they are drawn (`count` 2-24; 640 pixels wide unless `width` says, 320-1280), each into "
+         "the game folder's uaro-graphics\\logs\\frames-NN.png - for what changes from one frame to the next (a "
+         "flicker, a blink); the answer lists the files (the watchdog's files tool gets them). The frames are slower "
+         "while they are written.",
+         R"({"type":"object","properties":{"count":{"type":"integer","minimum":2,"maximum":24},)"
+         R"("width":{"type":"integer","minimum":320,"maximum":1280}},"required":["count"]})"},
         {"chat",
          "A line typed into the game's chat and sent, as the player would: words to the players near, or a command - "
          "@warp prontera 156 204 (a GM's), /sit, /emotion... At most 200 characters, one line.",
@@ -492,10 +502,19 @@ std::string httpResponse(int status, const std::string& contentType, const std::
 
 const std::vector<Tool>& tools() { return table(); }
 
+std::string framesFile(int n) {
+    char name[32];
+    std::snprintf(name, sizeof name, "logs\\frames-%02d.png", n);
+    return name;
+}
+
 std::string checkArgs(const std::string& tool, const json::Value& args) {
     if (args.type() != json::Value::Object) return "the arguments must be an object";
     if (tool == "screenshot") {
         if (args.has("width") && !wholeIn(args["width"], 320, 1920)) return "width: a whole number, 320-1920";
+    } else if (tool == "frames") {  // 3.0.24-beta.104
+        if (!wholeIn(args["count"], 2, 24)) return "count: a whole number, 2-24";
+        if (args.has("width") && !wholeIn(args["width"], 320, 1280)) return "width: a whole number, 320-1280";
     } else if (tool == "chat") {
         const json::Value& l = args["line"];
         if (l.type() != json::Value::String || l.asString().empty() || l.asString().size() > 200 ||

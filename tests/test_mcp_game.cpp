@@ -153,3 +153,22 @@ TEST(mcp_tour_args) {
     for (const mcp::Tool& t : mcp::tools()) listed = listed || std::string(t.name) == "tour";
     CHECK(listed);
 }
+
+// 3.0.24-beta.104 (the owner 30.11: «когда двигаешься то трава мигает, не знаю как ты этот баг отловишь но
+// постарайся»): frames in a row as they are drawn - a frame's flicker seen only from one frame to the next
+TEST(mcp_frames_in_a_row) {
+    bool listed = false;
+    for (const mcp::Tool& t : mcp::tools()) listed = listed || std::string(t.name) == "frames";
+    CHECK(listed);
+    json::Value a;
+    std::string error;
+    CHECK(json::parse(R"({"count":12,"width":640})", a, error));
+    CHECK(mcp::checkArgs("frames", a).empty());
+    CHECK(json::parse(R"({"count":40})", a, error));
+    CHECK(!mcp::checkArgs("frames", a).empty());  // 2-24
+    CHECK(json::parse(R"({"count":4,"width":2000})", a, error));
+    CHECK(!mcp::checkArgs("frames", a).empty());  // 320-1280
+    CHECK(json::parse(R"({})", a, error));
+    CHECK(!mcp::checkArgs("frames", a).empty());  // count asked
+    CHECK_EQ(mcp::framesFile(3), std::string("logs\\frames-03.png"));
+}
