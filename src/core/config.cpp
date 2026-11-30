@@ -1001,6 +1001,8 @@ Config parseConfig(const std::string& text) {
             c.cameraTilt = val == "lower" || val == "ground" ? val : "game";
         } else if (key == "view3d.threat") {  // 3.0.19-beta.36
             setBool(val, c.view3dThreat);
+        } else if (key == "view3d.fan") {  // 3.0.24-beta.118: monsters in one cell drawn apart
+            setBool(val, c.view3dFan);
         } else if (key == "view3d.crosshair") {  // 3.0.24-beta.116: the 3D view's crosshair
             if (val == "corners") c.view3dCrosshair = CrosshairStyle::Corners;
             if (val == "ring") c.view3dCrosshair = CrosshairStyle::Ring;

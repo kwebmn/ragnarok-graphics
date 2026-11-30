@@ -18,6 +18,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
+#include "win/mob_hp.hpp"
 #include "win/model_census.hpp"
 #include "win/target_card.hpp"
 #include "win/uaui.hpp"
@@ -110,6 +111,9 @@ struct State {
     bool fCtrl = false;
     int waitWas = 0;
     int waysTold = 0;
+    double fanAt = 0.0;  // 3.0.24-beta.118: fanStep's last time
+    size_t fanTold = 0;
+    int fansTold = 0;
     float viewNow[12] = {};   // 3.0.19-beta.36: the view matrix written last (viewAxes)
     bool aimPull = false;     // 3.0.19-beta.36: [view3d] aim_pull
     bool cameraWalls = true;  // 3.0.20-beta.70: [view3d] camera_walls - by the models' own triangles
@@ -221,6 +225,38 @@ bool ownHiddenNow() {  // 3.0.19-beta.15: from the eyes, or the eye pulled in ri
 void __attribute__((thiscall)) playerRender(uint32_t actor, uint32_t matrix) {
     if (ownHiddenNow() && actor == playerNow()) return;
     reinterpret_cast<RenderFn>(g_playerRender)(actor, matrix);
+}
+
+// 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): the monsters' own render - a piled one's world place
+// (+4 x, +0xC z) moved by its fan offset while its Render draws it (its sprite, its shadow, its pick box), put back
+// after; the classes' tables of the monsters seen in a pile ours, the character's never
+constexpr uint32_t kActorIdAt = 0x208;
+struct MonsterTable {
+    uint32_t table = 0;
+    uintptr_t original = 0;
+};
+MonsterTable g_monsterTables[4];
+int g_monsterTablesN = 0;
+std::unordered_map<uint32_t, view3d::Offset> g_fan;  // the fan's offsets this frame (fanStep), by the monster's id
+
+void __attribute__((thiscall)) monsterRender(uint32_t actor, uint32_t matrix) {
+    const uint32_t table = *reinterpret_cast<const uint32_t*>(uintptr_t(actor));
+    uintptr_t original = 0;
+    for (int i = 0; i < g_monsterTablesN; ++i)
+        if (g_monsterTables[i].table == table) original = g_monsterTables[i].original;
+    if (!original) return;
+    const auto f = g_fan.find(*reinterpret_cast<const uint32_t*>(uintptr_t(actor + kActorIdAt)));
+    if (f == g_fan.end() || (f->second.dx == 0.0f && f->second.dz == 0.0f)) {
+        reinterpret_cast<RenderFn>(original)(actor, matrix);
+        return;
+    }
+    float* place = reinterpret_cast<float*>(uintptr_t(actor + 4));
+    const float x = place[0], z = place[2];
+    place[0] = x + f->second.dx;
+    place[2] = z + f->second.dz;
+    reinterpret_cast<RenderFn>(original)(actor, matrix);
+    place[0] = x;
+    place[2] = z;
 }
 
 void hidePlayerRender() {
@@ -508,6 +544,12 @@ void mouse(State& s) {
         LOG_INFO("3D view: Shift - the camera round the character (its facing waits); let go - back where it was");
     }
     readAims(s);
+    {  // 3.0.24-beta.118: the HP per cents of the monsters on the screen - in a pile the most hurt first
+        std::unordered_map<uint32_t, int> hurt;
+        for (const view3d::AimBox& b : s.aims)
+            if (const int hp = mobhpwin::hp(b.id); hp >= 0) hurt[b.id] = hp;
+        uapad::runtime::hurt(std::move(hurt));
+    }
     lockStep(s, float(cx), float(cy));
     // 3.0.19-beta.34 (the concept: «Колесо: ... от первого лица: смена цели среди тех, что в прицеле»): from the eyes
     // the wheel steps the lock - down the next one, up the one before
@@ -1221,6 +1263,74 @@ void faceTheView(State& s, bool on) {
     }
 }
 
+// 3.0.24-beta.118: the render of the class of each piled monster ours (once a table; the character's left alone)
+void hookMonsterRender(const std::unordered_map<uint32_t, view3d::Offset>& piled) {
+    static std::vector<uint32_t> tried;
+    static DWORD lastTry = 0;
+    const DWORD now = GetTickCount();
+    if (g_monsterTablesN >= 4 || now - lastTry < 1000) return;
+    lastTry = now;
+    uint32_t playerTable = 0;
+    if (const uint32_t player = playerNow()) readGame(player, &playerTable, 4);
+    std::vector<ActorAt> actors;
+    readActors(actors);
+    for (const ActorAt& a : actors) {
+        if (!piled.count(a.id) || g_monsterTablesN >= 4) continue;
+        uint32_t table = 0, fn = 0;
+        uint8_t code[3] = {};
+        if (!readGame(a.actor, &table, 4) || !table || table == playerTable) continue;
+        bool known = std::find(tried.begin(), tried.end(), table) != tried.end();
+        for (int i = 0; i < g_monsterTablesN; ++i) known = known || g_monsterTables[i].table == table;
+        if (known) continue;
+        tried.push_back(table);
+        if (!readGame(table + kRenderSlot, &fn, 4) || !fn ||
+            fn == uint32_t(reinterpret_cast<uintptr_t>(&monsterRender)) || !readGame(fn, code, sizeof code) ||
+            code[0] != 0x55 || code[1] != 0x8B || code[2] != 0xEC) {
+            LOG_INFO("3D view: the fan - the render of %u's class not found (its table 0x%08X slot 3 0x%08X)", a.id,
+                     table, fn);
+            continue;
+        }
+        auto* slot = reinterpret_cast<uint32_t*>(uintptr_t(table + kRenderSlot));
+        DWORD old = 0;
+        if (!VirtualProtect(slot, 4, PAGE_READWRITE, &old)) continue;
+        g_monsterTables[g_monsterTablesN++] = MonsterTable{table, fn};
+        *slot = uint32_t(reinterpret_cast<uintptr_t>(&monsterRender));
+        VirtualProtect(slot, 4, old, &old);
+        LOG_INFO("3D view: the fan - the monsters' render (table 0x%08X slot 3, 0x%08X) ours", table, fn);
+    }
+}
+
+// 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): the fan's offsets this frame - the pad's world's cells
+// (core view3d::fanOf), eased; off: none
+void fanStep(State& s, bool on) {
+    const double now = preciseNow();
+    const float seconds = s.fanAt > 0 ? float(std::min(0.1, std::max(0.0, now - s.fanAt))) : 0.0f;
+    s.fanAt = now;
+    if (!on) {
+        g_fan.clear();
+        return;
+    }
+    std::vector<view3d::Piled> monsters;
+    for (const uapad::runtime::MonsterCell& c : uapad::runtime::monsterCells())
+        monsters.push_back(view3d::Piled{c.id, c.x, c.y});
+    const std::unordered_map<uint32_t, view3d::Offset> want = view3d::fanOf(monsters, view3d::kFanRadius);
+    for (const auto& [id, o] : want) g_fan.emplace(id, view3d::Offset{});  // from where it stands
+    for (auto it = g_fan.begin(); it != g_fan.end();) {
+        const auto w = want.find(it->first);
+        it->second = view3d::easeTo(it->second, w != want.end() ? w->second : view3d::Offset{}, seconds);
+        if (w == want.end() && it->second.dx == 0.0f && it->second.dz == 0.0f)
+            it = g_fan.erase(it);
+        else
+            ++it;
+    }
+    if (!want.empty()) hookMonsterRender(want);
+    if (want.size() != s.fanTold && s.fansTold < 10) {
+        ++s.fansTold;
+        LOG_INFO("3D view: the fan - %zu monster(s) in a pile drawn apart", want.size());
+    }
+    s.fanTold = want.size();
+}
+
 void frame(const Config& config) {
     State& s = g_state;
     s.fovFirst = config.view3dFovFirst;
@@ -1238,6 +1348,7 @@ void frame(const Config& config) {
     s.freeSmooth = config.view3dFreeSmooth;
     uapad::runtime::crosshairMode(s.mode != view3d::Mode::Off);  // 3.0.24-beta.115: the keys' pick (the 3D combat)
     s.crosshair = config.view3dCrosshair;                         // 3.0.24-beta.116
+    fanStep(s, config.view3dFan && s.mode != view3d::Mode::Off && inGameWorld());  // 3.0.24-beta.118
     targetpanel::prefer(s.mode != view3d::Mode::Off ? s.locked : 0);  // 3.0.24-beta.116: the card shows the lock
     if (!inGameWorld() && (s.held.on || s.holdAsked)) {  // 3.0.22-beta.30: the world left under Pause - not held
         s.held = view3d::Held{};

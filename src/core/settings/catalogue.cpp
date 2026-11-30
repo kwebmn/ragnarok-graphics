@@ -159,7 +159,8 @@ std::vector<Group> build() {
     // --- «3D-режим»
     out.push_back(group(Area::View3d, Text::CatView3dCamera,
                         {B("view3d.fov_first"), B("view3d.fov_behind"), B("view3d.mouse"), B("view3d.distance"),
-                         B("view3d.crosshair"), D("view3d.shoulder"), D("view3d.face"), D("view3d.aim_pull"),
+                         B("view3d.crosshair"), D("view3d.fan"), D("view3d.shoulder"), D("view3d.face"),
+                         D("view3d.aim_pull"),
                          D("view3d.threat"), D("view3d.camera_walls"), D("view3d.near_fade"), B("view3d.free_speed"),
                          B("view3d.free_smooth")}));  // 3.0.22-beta.24: the cinema camera
     out.push_back(group(Area::View3d, Text::CatView3dRooms,

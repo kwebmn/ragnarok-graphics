@@ -5,6 +5,7 @@
 #include <dinput.h>
 
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 #include "pad/core/config/bindings.hpp"
@@ -51,6 +52,15 @@ bool keepsLock(uint32_t id);
 // zone, 0 none - a support skill from a key goes to the ally (Controller::preferFriend), R talks to the NPC first
 void preferFriend(uint32_t id);
 void preferNpc(uint32_t id);
+// 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): the pad's world's monsters and their cells now (the
+// 3D view's fan); the HP per cents of the monsters on the screen (the order's ties - the most hurt first - and the
+// controller's, Controller::setHurt)
+struct MonsterCell {
+    uint32_t id = 0;
+    int x = 0, y = 0;
+};
+std::vector<MonsterCell> monsterCells();
+void hurt(std::unordered_map<uint32_t, int> percents);
 // The mouse's moves since the last take; false: no poll held yet (the runtime not on the mouse - the cursor's own move
 // is the view's then)
 bool takeLook(long& dx, long& dy);

@@ -2217,9 +2217,31 @@ bool worldKnown() {
     return healthy() && s.session && s.session->world().inGame();
 }
 
+std::unordered_map<uint32_t, int>& hurtNow() {  // 3.0.24-beta.118: hurt's per cents
+    static std::unordered_map<uint32_t, int> h;
+    return h;
+}
+
 std::vector<uint32_t> targetOrder() {
     if (!worldKnown()) return {};
-    return uapad::targetOrder(S().session->world(), GetTickCount(), {});
+    return uapad::targetOrder(S().session->world(), GetTickCount(), {}, &hurtNow());
+}
+
+std::vector<MonsterCell> monsterCells() {
+    std::vector<MonsterCell> out;
+    if (!worldKnown()) return out;
+    const WorldState& w = S().session->world();
+    const uint32_t now = GetTickCount();
+    for (const auto& [id, a] : w.actors())
+        if (w.isMonster(a))
+            if (const std::optional<Cell> at = w.actorPos(id, now)) out.push_back(MonsterCell{id, at->x, at->y});
+    return out;
+}
+
+void hurt(std::unordered_map<uint32_t, int> percents) {
+    hurtNow() = percents;
+    State& s = S();
+    if (healthy() && s.session) s.session->control().setHurt(std::move(percents));
 }
 
 std::vector<uint32_t> hittingMe() {
