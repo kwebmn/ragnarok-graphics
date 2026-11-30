@@ -41,3 +41,16 @@ TEST(real_horizon_texture_small_and_alpha) {
     CHECK(c[3] < 0.01f);
     CHECK(!farTextureOf({}, 0, 0, false, t));
 }
+
+// 3.0.24-beta.102 (the desktop check 30.11: magenta squares on a far tower over geffen's north - the far landmarks'
+// pictures keyed by 0xFF00FF exactly; the game's (and full_colour::keyMagenta's) all but magenta too): the same key
+TEST(real_horizon_texture_near_magenta_cut) {
+    std::vector<uint32_t> argb(16 * 16, 0xFFFE01FEu);  // all but magenta, as the game's flags' pictures have it
+    FarTexture t;
+    CHECK(farTextureOf(argb, 16, 16, false, t));
+    CHECK(t.cut);
+    CHECK_EQ(int(t.levels[0][3]), 0);  // its alpha: cut
+    std::vector<uint32_t> pink(16 * 16, 0xFFF080F0u);  // a pink that is no key
+    FarTexture p;
+    CHECK(farTextureOf(pink, 16, 16, false, p) && !p.cut);
+}

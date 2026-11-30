@@ -1,5 +1,7 @@
 #include "core/real_horizon_texture.hpp"
 
+#include "core/full_colour.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -42,7 +44,8 @@ bool farTextureOf(const std::vector<uint32_t>& argb, int w, int h, bool alpha, F
             for (int y = y0; y < y1; ++y)
                 for (int x = x0; x < x1; ++x, ++n) {
                     const uint32_t p = argb[size_t(y) * size_t(w) + size_t(x)];
-                    const float a = alpha ? float(p >> 24) / 255.0f : ((p & 0xFFFFFFu) == 0xFF00FFu ? 0.0f : 1.0f);
+                    // 3.0.24-beta.102: the game's key, all but magenta too (full_colour::magentaKey)
+                    const float a = alpha ? float(p >> 24) / 255.0f : (full_colour::magentaKey(p) ? 0.0f : 1.0f);
                     for (int k = 0; k < 3; ++k) {
                         const float c = float((p >> (16 - 8 * k)) & 255u) / 255.0f;
                         sum[k] += c * c * a;

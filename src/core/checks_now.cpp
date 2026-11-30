@@ -19,6 +19,19 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.102 (the desktop check 30.11: magenta squares on a far tower north of geffen)
+        {"landmark_key_102", "3.0.24-beta.102", "view3d.far_landmarks",
+         {"3D view: no magenta squares on the far landmarks",
+          "3D-режим: немає пурпурових квадратів на далеких орієнтирах",
+          "3D-режим: нет пурпурных квадратов на дальних ориентирах"},
+         {"On geffen raise the 3D camera and look north: the far tower over the forest on the horizon has no magenta "
+          "squares in an arc round it (its flags see-through as the game shows them). The horizon is baked again once "
+          "on the first map.",
+          "На geffen підніміть 3D-камеру й гляньте на північ: далека вежа над лісом на обрії без пурпурових квадратів "
+          "дугою довкола (її прапорці прозорі, як у грі). Обрій один раз запікається наново на першій карті.",
+          "На geffen поднимите 3D-камеру и посмотрите на север: дальняя башня над лесом на горизонте без пурпурных "
+          "квадратов дугой вокруг (её флажки прозрачны, как в игре). Горизонт один раз запекается заново на первой "
+          "карте."}},
         // 3.0.24-beta.100 (the desktop check 30.11: a dark line round hugel's sea at its edge)
         {"sea_edge_100", "3.0.24-beta.100", "view3d.near_maps",
          {"3D view: hugel's sea goes on past the town's edge, no dark line along it",
