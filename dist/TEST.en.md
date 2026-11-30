@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.100 — what's new · 2026-11-30
+
+- 3D view, «Сусідні карти поруч»: hugel's sea is no longer outlined by a dark line along the town's edge. The makers' black filler at the map's edge is replaced by ground at the next bed's height, and on a sea edge that bed lies under the water's level. But in the file those cells are dry, so neither the game's water nor ours lay over them, and the edge showed as a dark strip of bed with no water (census: 237 such cells on hugel). Now water lies over them, waving with the same wave as the game's water beside it.
+
 # uaRO Graphics 3.0.24-beta.99 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: no dashed dark line along the seam of payon's south river with the next map any more. The game waves its water right up to the map's edge, while the neighbour's water lay flat beside it, and where a wave dipped a dark slit opened. Now the neighbour's water by our map is laid a quad to each of the seam's cells, and its corners on our edge wave with the same wave as the game's water.
