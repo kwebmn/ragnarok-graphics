@@ -329,10 +329,26 @@ void readAims(State& s) {
 }
 
 // Tab pressed: the next monster locked; the locked one not on the screen for a while: let go
+// 3.0.24-beta.115 (the 3D combat concept: Tab «бьющие и потом ближайшие», the locked dies -> «кто бьет»): with the
+// pad's world known, Tab steps its order (hitting the character first, then nearest - not the screen's) and the lock
+// stays while the monster is in the world within the keep reach (off the screen too); gone: the nearest hitting the
+// character, else none. Without the world (the pad's runtime off) as before: by the crosshair, let go 5 s off screen.
 void lockStep(State& s, float cx, float cy) {
     const DWORD now = GetTickCount();
+    const bool world = uapad::runtime::worldKnown();
     if (s.wantLock) {
         s.wantLock = false;
+        if (world) {
+            const std::vector<uint32_t> order = uapad::runtime::targetOrder();
+            s.locked = view3d::tabNext(order, s.locked, 1);
+            s.lockSeen = now;
+            if (s.locked)
+                LOG_INFO("3D view: Tab - locked on %u (%zu in the order, %zu hitting)", s.locked, order.size(),
+                         uapad::runtime::hittingMe().size());
+            else
+                LOG_INFO("3D view: Tab - no monster near, nothing locked");
+            return;
+        }
         s.locked = view3d::nextLock(s.aims, cx, cy, s.locked);
         s.lockSeen = now;
         if (s.locked)
@@ -342,6 +358,16 @@ void lockStep(State& s, float cx, float cy) {
         return;
     }
     if (!s.locked) return;
+    if (world) {
+        const uint32_t was = s.locked;
+        s.locked = view3d::lockAfter(was, uapad::runtime::keepsLock(was), uapad::runtime::hittingMe());
+        if (s.locked != was) {
+            s.lockSeen = now;
+            LOG_INFO("3D view: the locked %u gone - the lock to %u%s", was, s.locked,
+                     s.locked ? " (hitting the character)" : " (none hitting: nothing locked)");
+        }
+        return;
+    }
     for (const view3d::AimBox& b : s.aims)
         if (b.id == s.locked) s.lockSeen = now;
     if (now - s.lockSeen > kLockLostMs) {
@@ -440,7 +466,10 @@ void mouse(State& s) {
                  a.id == s.locked ? " (the locked one)" : "", ax - cx, ay - cy);
     }
     s.aimed = a.id;
-    uapad::runtime::preferTarget(s.locked ? s.locked : s.aimed);  // 3.0.19-beta.34: the keys' attack and slots
+    // 3.0.19-beta.34: the keys' attack and slots; 3.0.24-beta.115 (the owner: «ближайший моб выбирается совсем не тот
+    // ... он бежит к дальнему мобу»): the lock only - never the one under the crosshair, which looks over the head into
+    // the distance; with nothing locked the pad's own pick (hitting the character, else the nearest now)
+    uapad::runtime::preferTarget(s.locked);
     *x = ax;
     *y = ay;
     s.putX = ax;
@@ -1124,6 +1153,7 @@ void frame(const Config& config) {
     s.shoulder = config.view3dShoulder;  // 3.0.19-beta.54
     s.freeScale = float(config.view3dFreeSpeed) / 100.0f;  // 3.0.22-beta.24
     s.freeSmooth = config.view3dFreeSmooth;
+    uapad::runtime::crosshairMode(s.mode != view3d::Mode::Off);  // 3.0.24-beta.115: the keys' pick (the 3D combat)
     if (!inGameWorld() && (s.held.on || s.holdAsked)) {  // 3.0.22-beta.30: the world left under Pause - not held
         s.held = view3d::Held{};
         s.wantedBeforeHold = view3d::Mode::Off;

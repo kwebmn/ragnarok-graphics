@@ -123,6 +123,13 @@ Aim aimAt(const std::vector<AimBox>& boxes, float cx, float cy, float reach, uin
 uint32_t nextLock(const std::vector<AimBox>& boxes, float cx, float cy, uint32_t current, int dir = 1);
 // The game's classes it names monsters (as mob_hp's): 1001-3999
 bool monsterClass(int cls);
+// 3.0.24-beta.115 (the 3D combat concept: Tab «бьющие и потом ближайшие»): Tab's next lock in the world's order (the
+// pad's targetOrder: hitting the character first, then nearest) - the one after `current` (dir < 0 before), round
+// again; `current` not in it: the first (dir < 0 the last); none: 0
+uint32_t tabNext(const std::vector<uint32_t>& order, uint32_t current, int dir);
+// The lock after a frame (the locked one dies or goes -> «кто бьет»): kept while `kept` (in the world, within the keep
+// reach - on the screen or not); else the nearest of `hitting` (the pad's hittingMe), else none; no lock: none
+uint32_t lockAfter(uint32_t locked, bool kept, const std::vector<uint32_t>& hitting);
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
 // моба скіл який вимагає кліка по мобу» - the own picture is left out, and the crosshair pulled onto a monster moves
 // the game's cursor each frame, which forgets the monster it hovered, uaRO.exe FUN_00562580): whom a skill the game

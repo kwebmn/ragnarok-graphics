@@ -1071,3 +1071,31 @@ TEST(view3d_a_triangle_on_the_way_hides) {
     CHECK(view3d::solidHides(0.9f, 200.0f));           // 20 units before it
     CHECK(!view3d::solidHides(0.5f, 1.0f));            // a place right at the eye: nothing between
 }
+
+// 3.0.24-beta.115 (the 3D combat concept): Tab in the world's order (hitting first, then nearest); the locked one dies
+// or goes -> «кто бьет»; kept off the screen while in the world and within the keep reach
+TEST(tab_steps_the_order_round) {
+    const std::vector<uint32_t> order{7, 3, 9};
+    CHECK(view3d::tabNext(order, 7, 1) == 3);
+    CHECK(view3d::tabNext(order, 9, 1) == 7);
+    CHECK(view3d::tabNext(order, 7, -1) == 9);
+    CHECK(view3d::tabNext({}, 7, 1) == 0);
+}
+
+TEST(tab_from_none_takes_the_first) {
+    const std::vector<uint32_t> order{7, 3, 9};
+    CHECK(view3d::tabNext(order, 0, 1) == 7);
+    CHECK(view3d::tabNext(order, 42, 1) == 7);   // the locked one left the order: from its start
+    CHECK(view3d::tabNext(order, 42, -1) == 9);
+}
+
+TEST(heir_is_nearest_hitting_or_none) {
+    CHECK(view3d::lockAfter(5, false, {8, 4}) == 8);  // gone: the nearest hitting the character
+    CHECK(view3d::lockAfter(5, false, {}) == 0);      // none hitting: no lock (no run to a far one)
+    CHECK(view3d::lockAfter(0, false, {8}) == 0);     // nothing was locked: nothing taken
+}
+
+TEST(lock_kept_off_screen_until_gone_or_far) {
+    CHECK(view3d::lockAfter(5, true, {8}) == 5);  // in the world and near: kept, on the screen or not
+    CHECK(view3d::lockAfter(5, true, {}) == 5);
+}
