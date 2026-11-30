@@ -480,6 +480,13 @@ void resolveWait(State& s) {
         }
         return;
     }
+    if (!uapad::runtime::slotKnown(slot)) {  // the pad does not know that slot: the game's own wait
+        if (s.waysTold < 10) {
+            ++s.waysTold;
+            LOG_INFO("3D view: the wait %d after the F-key - slot %d not known to the pad, the game's own", wait, slot);
+        }
+        return;
+    }
     uapad::runtime::keyAction(uapad::Action{uapad::Action::Kind::Slot, uint8_t(slot)});
     const bool ended = endWait();
     if (s.waysTold < 10) {

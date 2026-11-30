@@ -60,6 +60,9 @@ struct MonsterCell {
     int x = 0, y = 0;
 };
 std::vector<MonsterCell> monsterCells();
+// Whether the pad's world knows what the hotkey slot holds - a learned skill or an item in the bag (the 3D view takes
+// an F-key's wait only then; else the game's own)
+bool slotKnown(int slot);
 void hurt(std::unordered_map<uint32_t, int> percents);
 // The mouse's moves since the last take; false: no poll held yet (the runtime not on the mouse - the cursor's own move
 // is the view's then)
