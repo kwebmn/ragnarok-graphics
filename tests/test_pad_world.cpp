@@ -88,6 +88,55 @@ TEST(world_hits_sitting_death) {
     CHECK(!w.dead());
 }
 
+// 3.0.24-beta.115 (the 3D combat concept: «кто бьет», «бьющие и потом ближайшие»): who hits the character
+TEST(world_records_a_monster_hitting_us) {
+    WorldState w = inGame();
+    CHECK(!w.hitMeMs(110000001).has_value());
+    w.apply(EvAction{110000001, kMe, 0}, 700);
+    CHECK(w.hitMeMs(110000001) && *w.hitMeMs(110000001) == 700u);
+    w.apply(EvAction{110000001, kMe, 11}, 900);  // we dodged it: it still attacks us
+    CHECK(w.hitMeMs(110000001) && *w.hitMeMs(110000001) == 900u);
+    w.apply(EvAction{110000002, 110000003, 0}, 950);  // a fight of others
+    CHECK(!w.hitMeMs(110000002).has_value());
+    CHECK(!w.lastHitMs(110000001).has_value());  // its hit on us is not ours on it
+}
+
+TEST(world_skill_on_us_records_its_caster) {
+    WorldState w = inGame();
+    w.apply(EvSkillHit{19, 110000004, kMe}, 400);
+    CHECK(w.hitMeMs(110000004) && *w.hitMeMs(110000004) == 400u);
+    w.apply(EvSkillHit{28, kMe, kMe}, 500);  // our own skill on us
+    CHECK(!w.hitMeMs(kMe).has_value());
+}
+
+TEST(world_own_sit_is_not_a_hit_on_us) {
+    WorldState w = inGame();
+    w.apply(EvAction{kMe, 0, 2}, 100);
+    w.apply(EvAction{110000001, kMe, 2}, 110);  // sit, stand and pick up are no attacks
+    w.apply(EvAction{110000001, kMe, 3}, 120);
+    w.apply(EvAction{110000001, kMe, 1}, 130);
+    CHECK(!w.hitMeMs(110000001).has_value());
+    CHECK(!w.hitMeMs(kMe).has_value());
+}
+
+TEST(world_vanished_attacker_forgotten) {
+    WorldState w = inGame();
+    w.apply(EvActor{110000001, 1002, 0, 200, Cell{102, 100}, Cell{102, 100}}, 0);
+    w.apply(EvAction{110000001, kMe, 0}, 100);
+    w.apply(EvVanish{110000001, 1}, 200);
+    CHECK(!w.hitMeMs(110000001).has_value());
+}
+
+TEST(world_reset_forgets_attackers) {
+    WorldState w = inGame();
+    w.apply(EvAction{110000001, kMe, 0}, 100);
+    w.apply(EvMapChange{"prt_fild08.gat", Cell{50, 50}}, 150);
+    CHECK(!w.hitMeMs(110000001).has_value());
+    w.apply(EvAction{110000002, kMe, 0}, 200);
+    w.reset(kMe);
+    CHECK(!w.hitMeMs(110000002).has_value());
+}
+
 TEST(world_map_change_clears_area) {
     WorldState w = inGame();
     w.apply(EvActor{110000001, 1002, 0, 200, Cell{2, 2}, Cell{2, 2}}, 0);
