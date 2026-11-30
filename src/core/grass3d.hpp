@@ -73,37 +73,25 @@ inline Corner cornerOf(const Grid& g, uint32_t vertex) {
     c.side = sides[k];
     return c;
 }
-// 3.0.24-beta.112 (the owner: «мигает когда иду», «когда камеру двигаю тоже мигает»): the clump (its column and row
-// on a ring's grid) drawn n-th - in rings round the window's middle from the outermost in: the painter's order by
-// distance from the eye, whichever way it looks (the meadow_vs counts the same way). Until now tuftAt's rows from the
-// furthest across the view: as the view turned past an axis or a diagonal every overlap's order flipped, and the
-// cards' overlaps (wide, many) blinked whole
-inline void clumpAt(int side, uint32_t n, int& column, int& row) {
-    const uint32_t total = uint32_t(side) * uint32_t(side);
-    const uint32_t m = total - 1u - (n < total ? n : total - 1u);  // from the middle out
-    uint32_t k = uint32_t(std::sqrt(float(m))) / 2u;
-    while ((2u * k + 2u) * (2u * k + 2u) <= m) ++k;
-    while (k > 0u && (2u * k) * (2u * k) > m) --k;
-    // ring k: the cells max(|a + 0.5|, |b + 0.5|) = k + 0.5 round the middle - four sides of 2k + 1
-    const uint32_t p = m - 4u * k * k, s = 2u * k + 1u, q = p / s;
-    const int ki = int(k), ti = int(p % s);
-    int a = 0, b = 0;
-    if (q == 0u) {
-        a = ki;
-        b = -(ki + 1) + ti;
-    } else if (q == 1u) {
-        b = ki;
-        a = ki - ti;
-    } else if (q == 2u) {
-        a = -(ki + 1);
-        b = ki - ti;
+// the root (its column and row on a ring's grid) of the tuft drawn n-th: row by row from the furthest, the rows
+// across the way the eye looks (forwardX, forwardZ: the view's forward along the ground)
+// 3.0.20-beta.69 (the check list's 3, «чуть-чуть заметное мелькание» as the view turns): inside a row from the
+// furthest too - they went by their number whichever way the eye looked: near to far for half of the ways, and the
+// blades' overlaps (laid by their alpha) flipped as the view crossed a diagonal
+inline void tuftAt(int side, uint32_t n, float forwardX, float forwardZ, int& column, int& row) {
+    const int a = int(n % uint32_t(side)), b = int(n / uint32_t(side));
+    if (std::fabs(forwardZ) >= std::fabs(forwardX)) {
+        column = forwardX >= 0.0f ? side - 1 - a : a;
+        row = forwardZ >= 0.0f ? side - 1 - b : b;
     } else {
-        b = -(ki + 1);
-        a = -(ki + 1) + ti;
+        row = forwardZ >= 0.0f ? side - 1 - a : a;
+        column = forwardX >= 0.0f ? side - 1 - b : b;
     }
-    column = side / 2 + a;
-    row = side / 2 + b;
 }
+// 3.0.24-beta.114 (the owner on .113: «когда хожу мигает там где трава»): this order again. 3.0.24-beta.112 drew the
+// clumps in rings round the window's middle (clumpAt) - steady as the view turned, but the middle jumps a cell every
+// 0.8 units of a walk, and some 3 600 overlapping neighbours swapped their order at each jump (0.9 %); the rows keep
+// every neighbour's order as the window moves
 // three bytes in one float's 24 bits (the roots' picture: a root's colour; its hue, flower and the steps' push)
 inline float packBytes(int a, int b, int c) { return float(a + b * 256 + c * 65536); }
 inline void unpackBytes(float packed, int out[3]) {

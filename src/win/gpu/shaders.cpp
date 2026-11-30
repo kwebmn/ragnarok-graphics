@@ -3798,20 +3798,17 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     uint card = within / 6u, k = within % 6u;
     float sideOf = k == 0u || k == 3u || k == 5u ? -1.0 : 1.0;
     float upOf = k == 2u || k == 4u || k == 5u ? 1.0 : 0.0;
-    // 3.0.24-beta.112 (the owner: «мигает когда иду», «когда камеру двигаю тоже мигает»): the clump drawn at this
-    // turn - in rings round the window's middle from the outermost in (core grass3d::clumpAt), the painter's order by
-    // distance from the eye whichever way it looks. The rows across the view (tuftAt) flipped every overlap as the
-    // view turned past an axis or a diagonal
-    uint total = side * side;
-    uint m = total - 1u - min(tuft, total - 1u);
-    uint kr = uint(sqrt(float(m))) / 2u;
-    if ((2u * kr + 2u) * (2u * kr + 2u) <= m) kr += 1u;
-    if (kr > 0u && (2u * kr) * (2u * kr) > m) kr -= 1u;
-    uint pr = m - 4u * kr * kr, sr = 2u * kr + 1u, qr = pr / sr;
-    int ki = int(kr), ti = int(pr % sr);
-    int ra = qr == 0u ? ki : qr == 1u ? ki - ti : qr == 2u ? -(ki + 1) : -(ki + 1) + ti;
-    int rb = qr == 0u ? -(ki + 1) + ti : qr == 1u ? ki : qr == 2u ? ki - ti : -(ki + 1);
-    uint column = uint(int(side / 2u) + ra), row = uint(int(side / 2u) + rb);
+    // the clump drawn at this turn: row by row from the furthest, the rows across the way the eye looks (core
+    // grass3d::tuftAt; 3.0.20-beta.69: inside a row from the furthest too). 3.0.24-beta.114 (the owner on .113: «когда
+    // хожу мигает там где трава»): these rows again - .112's rings round the window's middle swapped some 3 600
+    // overlapping neighbours each time the window moved a cell in a walk; the rows keep every neighbour's order
+    float3 ahead = float3(r6, r7, r8);
+    uint a = tuft % side, b = tuft / side;
+    uint column = ahead.x >= 0.0 ? side - 1u - a : a, row = ahead.z >= 0.0 ? side - 1u - b : b;
+    if (abs(ahead.z) < abs(ahead.x)) {
+        row = ahead.z >= 0.0 ? side - 1u - a : a;
+        column = ahead.x >= 0.0 ? side - 1u - b : b;
+    }
     float4 root = tex0.Load(int3(int(column), int(row + ring * side), 0));
     float tall = root.y;
     if (tall <= 0.0) return o;
