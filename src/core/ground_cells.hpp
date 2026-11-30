@@ -18,7 +18,19 @@ struct Grid {
     int width = 0, height = 0;             // cells
     std::vector<float> span;               // width * height pairs, row by row: the lowest and the highest y, or
                                            // lowest > highest: no ground there
+    // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает» - the 3D grass found its height on the frame's picture,
+    // a pixel up or down each frame): each cell's corners' heights (y) from its own faces - 4 a cell, row by row: x0 z0,
+    // x1 z0, x0 z1, x1 z1 - kNoCorner where not known (no ground, a bed, a corner no face names)
+    std::vector<float> corners;
 };
+constexpr float kNoCorner = 1e30f;
+bool cornersKnown(const Grid& g, int x, int z);
+// For the card, row by row 4 floats a cell: the lowest and the highest y (the span's - the readers of .rg as before),
+// then the corners over the lowest as two halves each (x0 z0 | x1 z0, x0 z1 | x1 z1: low 16 bits the first) - or both
+// all ones (a NaN) when the corners are not known
+std::vector<float> packed(const Grid& g);
+// The card's twin of the decode (meadow_roots_ps): the corners' heights from the lowest and the two packed floats
+void unpackCorners(float lowest, float b, float a, float out[4]);
 
 constexpr int kMostSide = 256;  // cells a side at most: the texture's
 

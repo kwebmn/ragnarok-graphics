@@ -196,10 +196,12 @@ inline float growOf(float p, float u) {
 // the last frame's band, found round (lastX, lastZ): the same cell of the world's grid, a texel the eye's move away;
 // false when it was off that band. meadow_roots_ps eases a root's colour (kEaseColour of this frame's) and its tuft's
 // height (kEaseHeight) from it - the picture round a root changed from frame to frame under the jitter
-constexpr float kEaseColour = 0.2f, kEaseHeight = 0.3f;
+// 3.0.24-beta.120 (the owner: «трава когда ходишь блымает»): the colour a twentieth (a fifth followed the pixels round
+// the root as the eye moved); a root missed one frame keeps 0.85 of its height (0.7 dimmed it by a third)
+constexpr float kEaseColour = 0.05f, kEaseHeight = 0.3f;
 // 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): a root not there the last frame sprouts at kSprout of its
 // height, one not found this frame keeps kWither of its last (gone under kGone) - found every other frame, it stands
-constexpr float kSprout = 0.3f, kWither = 0.7f, kGone = 0.05f;
+constexpr float kSprout = 0.3f, kWither = 0.85f, kGone = 0.05f;
 // its tuft's height this frame from the last frame's (`last`, 0: none) and this frame's own (`now`, 0: none), both of
 // one surface - the shaders' meadow_roots_ps, the same sums
 inline float heightAfter(float last, float now) {

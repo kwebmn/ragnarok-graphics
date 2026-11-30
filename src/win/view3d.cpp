@@ -1606,6 +1606,16 @@ bool crosshairPoint(int& x, int& y) {
 
 CrosshairStyle crosshairStyle() { return g_state.crosshair; }
 
+uint32_t lockedNow() { return g_state.mode != view3d::Mode::Off ? g_state.locked : 0; }
+
+bool fanOffset(uint32_t id, float& dx, float& dz) {
+    const auto f = g_fan.find(id);
+    if (f == g_fan.end()) return false;
+    dx = f->second.dx;
+    dz = f->second.dz;
+    return true;
+}
+
 bool lockOffScreen(float& side, float& ahead, float& halfFovDeg, int& w, int& h) {
     const State& s = g_state;
     if (s.mode == view3d::Mode::Off || !s.locked || !s.eyeKnown) return false;

@@ -3582,16 +3582,28 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float clump = saturate((valueNoise(xz * 0.085) * 0.65 + valueNoise(xz * 0.2295 + 9.0) * 0.35 - 0.22) / 0.56);
     if (hash12(cell + 13.9) > 0.75 + 0.25 * clump) return none;
     float y = eye.y + 13.0;  // the feet's, about (y down: the eyes 13 over them)
-    bool cellKnown = false;
+    bool cellKnown = false, cornersKnown = false;
     float2 span = float2(0.0, 0.0);
     if (sourceClamp.z > 0.0) {
         int cellsAcross = int(fmod(sourceClamp.w, 1024.0) + 0.5), cellsDown = int(sourceClamp.w / 1024.0);
         int2 cellAt = int2(floor((xz - sourceClamp.xy) * sourceClamp.z));
         if (all(cellAt >= int2(0, 0)) && cellAt.x < cellsAcross && cellAt.y < cellsDown) {
-            span = mirrorTex.Load(int3(cellAt, 0)).rg;
+            float4 cellData = mirrorTex.Load(int3(cellAt, 0));
+            span = cellData.rg;
             if (span.x > span.y) return none;  // none of the map's own ground in that cell
             cellKnown = true;
             y = 0.5 * (span.x + span.y);
+            // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает» - its height was found on the frame's picture,
+            // a pixel up or down each frame as the eye moved): the cell's corners known (core ground_cells::packed, two
+            // halves over its lowest each) - the root stands on the map's own ground there, the same in every frame
+            uint packedB = asuint(cellData.b), packedA = asuint(cellData.a);
+            if (packedB != 0xFFFFFFFFu) {
+                float c00 = span.x + f16tof32(packedB & 0xFFFFu), c10 = span.x + f16tof32(packedB >> 16);
+                float c01 = span.x + f16tof32(packedA & 0xFFFFu), c11 = span.x + f16tof32(packedA >> 16);
+                float2 within = saturate((xz - sourceClamp.xy) * sourceClamp.z - float2(cellAt));
+                y = lerp(lerp(c00, c10, within.x), lerp(c01, c11, within.x), within.y);
+                cornersKnown = true;
+            }
         }
     }
     float2 size = uiPixels.xy;  // the picture's (targetSize here the roots' own)
@@ -3605,7 +3617,12 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float2 tq = float2(q.x / q.z * f0 + cx, q.y / q.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
     bool rooted = false, off = !(all(tq >= 0.0) && all(tq < size));
     float edge = -1e30;  // where its line leaves the picture's bottom, its ground under it (y down)
-    if (!off) {
+    if (cornersKnown) {  // 3.0.24-beta.120: on the map's own ground - no search on the picture
+        float reachOff = 9.0 / q.z * max(f0, f1) * scale;  // a blade's most on the picture, leaning
+        if (off && (any(tq < -reachOff) || any(tq > size + reachOff))) return none;
+        rooted = true;
+        tp = off ? clamp(tq, float2(1.0, 1.0), size - 2.0) : tq;
+    } else if (!off) {
         // 3.0.20-beta.35 (R-G8FGSV «прямо форму она меняет постоянно»): its height by halves along its upright line
         // between its cell's heights - where the picture's surface crosses it, a pixel up or down at most.
         // 3.0.20-beta.41 (the audit): a point of the line is under the ground only where the picture's surface lies
@@ -3757,15 +3774,18 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     if ((dNow < reach && dNow >= inner) != (dLast < reach && dLast >= inner)) return now;
     float4 before = tex1.Load(int3(lt.x, lt.y + ring * side, 0));
     float4 held = now;
+    // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает»): the colour a twentieth of this frame's (a second or so
+    // to follow the light, not a blink as the eye moves over the pixels round the root), the base eased as the height
+    // (the roots on cells with no corners known still found on the picture), a root missed one frame withering slowly
     if (now.g > 0.0 && before.g > 0.0) {
         if (abs(before.r - now.r) < 1.0) {  // the same surface: eased (another one there now: a root of its own)
-            float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.2);
-            held = float4(now.r, lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
+            float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.05);
+            held = float4(lerp(before.r, now.r, 0.3), lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
         }
     } else if (now.g > 0.0) {
         held = float4(now.r, now.g * 0.3, now.b, now.a);  // sprouting
-    } else if (before.g * 0.7 >= 0.05) {
-        held = float4(before.r, before.g * 0.7, before.b, before.a);  // withering
+    } else if (before.g * 0.85 >= 0.05) {
+        held = float4(before.r, before.g * 0.85, before.b, before.a);  // withering
     }
     return held;
 }

@@ -354,16 +354,17 @@ TEST(grass3d_a_root_found_again_in_the_last_frames_picture) {
     // off the last picture: at its edge the root was not in it
     CHECK(!grass3d::lastTexel(220, 0.5f, 10.7f, -3.1f, 10.2f, -3.1f, 219, 9, column, row));
     CHECK(!grass3d::lastTexel(220, 0.5f, 10.2f, -3.6f, 10.2f, -3.1f, 7, 0, column, row));
-    // the way it eases: a fifth of this frame's colour, a third of its height
-    CHECK(grass3d::kEaseColour == 0.2f && grass3d::kEaseHeight == 0.3f);
+    // the way it eases: a twentieth of this frame's colour (3.0.24-beta.120: «трава когда ходишь блымает» - a fifth
+    // followed the pixels round the root as the eye moved), a third of its height
+    CHECK(grass3d::kEaseColour == 0.05f && grass3d::kEaseHeight == 0.3f);
 }
 
 // 3.0.24-beta.109 (the owner: «зашел, посмотрел. мигает»): a root found one frame and not the next no longer comes and
 // goes whole - it sprouts and withers over frames; found every other frame it settles at a steady height
 TEST(grass3d_a_root_found_now_and_then_stands_steady) {
     CHECK(grass3d::heightAfter(0.0f, 2.0f) == 2.0f * grass3d::kSprout);         // sprouting
-    CHECK(std::fabs(grass3d::heightAfter(2.0f, 0.0f) - 1.4f) < 1e-6f);           // withering
-    CHECK(grass3d::heightAfter(0.06f, 0.0f) == 0.0f);                            // gone
+    CHECK(std::fabs(grass3d::heightAfter(2.0f, 0.0f) - 1.7f) < 1e-6f);           // withering (.120: slower)
+    CHECK(grass3d::heightAfter(0.058f, 0.0f) == 0.0f);                           // gone
     CHECK(std::fabs(grass3d::heightAfter(1.0f, 2.0f) - 1.3f) < 1e-6f);           // eased
     // found every other frame: after a while it swings little round a steady height, never to nothing
     float h = 0.0f, low = 1e9f, high = 0.0f;
@@ -376,12 +377,13 @@ TEST(grass3d_a_root_found_now_and_then_stands_steady) {
     }
     CHECK(low > 0.5f);
     CHECK(high - low < 0.5f * high);
-    // a root gone for good withers to nothing in under a dozen frames
+    // a root gone for good withers to nothing in under half a second (3.0.24-beta.120: a root missed one frame no
+    // longer dims by a third)
     h = 3.0f;
     int frames = 0;
     while (h > 0.0f && frames < 50) {
         h = grass3d::heightAfter(h, 0.0f);
         ++frames;
     }
-    CHECK(frames <= 12);
+    CHECK(frames <= 30);
 }
