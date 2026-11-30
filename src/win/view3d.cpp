@@ -581,7 +581,6 @@ void mouse(State& s) {
     // 3.0.24-beta.117 (the 3D combat concept): the ally and the NPC in the catch zone - support skills and R go there
     uapad::runtime::preferFriend(view3d::aimAt(s.persons, float(cx), float(cy), zone, 0, 0).id);
     uapad::runtime::preferNpc(view3d::aimAt(s.npcs, float(cx), float(cy), zone, 0, 0).id);
-    resolveWait(s);
     // 3.0.19-beta.34: the keys' attack and slots; 3.0.24-beta.115 (the owner: «ближайший моб выбирается совсем не тот
     // ... он бежит к дальнему мобу»): the lock only - never the one under the crosshair, which looks over the head into
     // the distance; with nothing locked the pad's own pick (hitting the character, else the nearest now)
@@ -1349,6 +1348,9 @@ void frame(const Config& config) {
     uapad::runtime::crosshairMode(s.mode != view3d::Mode::Off);  // 3.0.24-beta.115: the keys' pick (the 3D combat)
     s.crosshair = config.view3dCrosshair;                         // 3.0.24-beta.116
     fanStep(s, config.view3dFan && s.mode != view3d::Mode::Off && inGameWorld());  // 3.0.24-beta.118
+    // 3.0.24-beta.117: the game's skill wait followed every frame (Alt held too: a wait the free cursor began is
+    // never taken for an F-key's when the mouse turns the view again)
+    if (s.mode != view3d::Mode::Off) resolveWait(s);
     targetpanel::prefer(s.mode != view3d::Mode::Off ? s.locked : 0);  // 3.0.24-beta.116: the card shows the lock
     if (!inGameWorld() && (s.held.on || s.holdAsked)) {  // 3.0.22-beta.30: the world left under Pause - not held
         s.held = view3d::Held{};
