@@ -3,6 +3,7 @@
 #include <d3d12.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -458,6 +459,9 @@ void Renderer::Impl::dropBand(const FrameRecord& rec) {
         const size_t n = draws.size(), chunks = std::min<size_t>(n, 64);
         if (bandParts.size() < chunks) bandParts.resize(chunks);
         const float* m = viewToWorld;
+        // 3.0.24-beta.101 (hugel: a dark line along its sea's edge stays - the game's walls up to the filler's 0 not
+        // caught?): what the pass saw, for its log line - draws passed over by their shape, upright faces caught
+        std::atomic<uint32_t> otherShapes{0}, uprightSeen{0}, uprightCaught{0}, nearMissed{0};
         parallelChunks(chunks, [&](size_t k) {
             std::vector<uint32_t>& out = bandParts[k];
             out.clear();
@@ -466,7 +470,10 @@ void Renderer::Impl::dropBand(const FrameRecord& rec) {
                 if (d.fvf != d3d7::FVF_TL2) continue;
                 const DrawSetup& s = rec.states()[d.state];
                 if (s.ui || !s.zWrite) continue;
-                if (d.vertexCount != 4 && !quadbatch::isBatch(d.vertexCount, d.indexCount)) continue;
+                if (d.vertexCount != 4 && !quadbatch::isBatch(d.vertexCount, d.indexCount)) {
+                    ++otherShapes;
+                    continue;
+                }
                 if (d.vertexOffset + size_t(d.vertexCount) * sizeof(own_ground::Tl2) > vb.size()) continue;
                 const own_ground::Tl2* v = reinterpret_cast<const own_ground::Tl2*>(vb.data() + d.vertexOffset);
                 for (uint32_t q = 0; q + 4 <= d.vertexCount; q += 4) {
@@ -484,8 +491,18 @@ void Renderer::Impl::dropBand(const FrameRecord& rec) {
                         lo[0] = std::min(lo[0], x), hi[0] = std::max(hi[0], x);
                         lo[1] = std::min(lo[1], z), hi[1] = std::max(hi[1], z);
                     }
-                    if (seen && own_ground::bandFace(g->bandCells, g->width, g->height, g->zoom, lo, hi))
+                    if (!seen) continue;
+                    const bool upright = hi[0] - lo[0] < 1.0f || hi[1] - lo[1] < 1.0f;
+                    uprightSeen += upright ? 1u : 0u;
+                    if (own_ground::bandFace(g->bandCells, g->width, g->height, g->zoom, lo, hi)) {
                         out.push_back(uint32_t(d.vertexOffset + size_t(q) * sizeof(own_ground::Tl2)));
+                        uprightCaught += upright ? 1u : 0u;
+                    } else if (!upright) {  // a face a cell wide or more both ways near the band: a wall seen askew?
+                        const float west = lo[0] - g->zoom, east = hi[0] + g->zoom;
+                        if (own_ground::fillerAt(g->bandCells, g->width, g->height, g->zoom, west, lo[1]) ||
+                            own_ground::fillerAt(g->bandCells, g->width, g->height, g->zoom, east, hi[1]))
+                            ++nearMissed;
+                    }
                 }
             }
         });
@@ -493,8 +510,11 @@ void Renderer::Impl::dropBand(const FrameRecord& rec) {
         if (!bandFaces.empty() && bandLogged != mapName) {
             bandLogged = mapName;
             LOG_INFO("near ring: %s - %zu of the game's ground faces over our edge band left out of this picture "
-                     "(the makers' filler and black edge: the ring draws it healed at the ground's own height)",
-                     mapName.c_str(), bandFaces.size());
+                     "(the makers' filler and black edge: the ring draws it healed at the ground's own height); "
+                     "upright faces %u seen, %u of them caught; %u faces by the band not caught; %u draws of the "
+                     "game's of another shape passed over",
+                     mapName.c_str(), bandFaces.size(), unsigned(uprightSeen), unsigned(uprightCaught),
+                     unsigned(nearMissed), unsigned(otherShapes));
         }
     }
     for (const uint32_t at : bandFaces) {  // its four corners one point: nothing drawn
