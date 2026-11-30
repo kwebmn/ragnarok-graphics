@@ -3552,6 +3552,11 @@ float3 unpackBytes(float packed) {
 // levelOf): a further ring's root the same root nearer, the finer ones growing in round it (presenceOf)
 float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
+    // 3.0.24-beta.122 (the owner: «поводи мышкой и увидишь мигание ... надо режче мышку водить»): its g under 0 - not
+    // seen this frame (behind the eye, off the picture, its ground covered by a tree or a house): the hold keeps it as
+    // it was (a quick turn grew a band of tufts from a third where the picture had just turned; a tree's edge sweeping
+    // over the meadow withered and grew them back)
+    float4 unseen = float4(0.0, -1.0, 0.0, 0.0);
     int2 at = int2(i.pos.xy);
     int side = max(int(twinX + 0.5), 1);
     int rings = max(int(twinH + 0.5), 1);
@@ -3613,15 +3618,19 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     // the edges went over the roots as the camera turned. Off the picture it stands on its cell's ground (its heights'
     // middle; its foot unseen), its colour the picture's nearest - while its blade may still reach the picture
     float3 q = bladeView(float3(xz.x, y, xz.y));
-    if (q.z <= nearZ) return none;
+    if (q.z <= nearZ) return unseen;  // behind the eye
     float2 tq = float2(q.x / q.z * f0 + cx, q.y / q.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
     bool rooted = false, off = !(all(tq >= 0.0) && all(tq < size));
     float edge = -1e30;  // where its line leaves the picture's bottom, its ground under it (y down)
     if (cornersKnown) {  // 3.0.24-beta.120: on the map's own ground - no search on the picture
         float reachOff = 9.0 / q.z * max(f0, f1) * scale;  // a blade's most on the picture, leaning
-        if (off && (any(tq < -reachOff) || any(tq > size + reachOff))) return none;
+        if (off && (any(tq < -reachOff) || any(tq > size + reachOff))) return unseen;
         rooted = true;
         tp = off ? clamp(tq, float2(1.0, 1.0), size - 2.0) : tq;
+        if (!off) {  // 3.0.24-beta.122: its ground covered (a tree, a house before it): not seen
+            float rawRoot = sceneDepth.Load(int3(int2(tp), 0));
+            if (rawRoot < 0.99999 && viewDepth(rawRoot) < q.z - (2.0 + 0.03 * q.z)) return unseen;
+        }
     } else if (!off) {
         // 3.0.20-beta.35 (R-G8FGSV «прямо форму она меняет постоянно»): its height by halves along its upright line
         // between its cell's heights - where the picture's surface crosses it, a pixel up or down at most.
@@ -3675,13 +3684,13 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
             rooted = false;
         }
         if (!rooted) {
-            if (!off) return none;  // no ground of its seen there: hidden, a hole, covered down all its line
+            if (!off) return unseen;  // no ground of its seen there: hidden, covered down all its line (.122: held)
             edge = bottom;          // in the air down to the picture's edge: its ground under it
         }
     }
     if (!rooted) {  // its ground off the picture: its cell's middle, never over the edge its line leaves by
         float reachPx = 9.0 / q.z * max(f0, f1) * scale;  // a blade's most on the picture, leaning
-        if (!cellKnown || any(tq < -reachPx) || any(tq > size + reachPx)) return none;
+        if (!cellKnown || any(tq < -reachPx) || any(tq > size + reachPx)) return unseen;
         y = max(0.5 * (span.x + span.y), edge);
         tp = clamp(tq, float2(1.0, 1.0), size - 2.0);
     }
@@ -3700,7 +3709,7 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float3 rc = groundColourAt(tp);
     float green = bladeGreen(rc);
     float growGreen = bladeGrow(green, hash12(cell + 21.7));
-    if (growGreen <= 0.0) return none;  // not green ground
+    if (growGreen <= 0.0) return off ? unseen : none;  // not green ground (off the picture: the edge's, not its own)
     // 3.0.20-beta.47: the ground round the root, four places kEdgeOff from it (where the picture shows the ground
     // there, not something standing before it) - the blades its colour, not one texel's; by the share of green the
     // grass goes down to nothing at the green's edge, not ends in a wall (core grass3d edgeOf)
@@ -3777,13 +3786,16 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает»): the colour a twentieth of this frame's (a second or so
     // to follow the light, not a blink as the eye moves over the pixels round the root), the base eased as the height
     // (the roots on cells with no corners known still found on the picture), a root missed one frame withering slowly
-    if (now.g > 0.0 && before.g > 0.0) {
+    if (now.g < 0.0) {
+        held = before;  // 3.0.24-beta.122: not seen this frame - as it was (none stays none, a tuft its tuft)
+    } else if (now.g > 0.0 && before.g > 0.0) {
         if (abs(before.r - now.r) < 1.0) {  // the same surface: eased (another one there now: a root of its own)
             float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.05);
             held = float4(lerp(before.r, now.r, 0.3), lerp(before.g, now.g, 0.3), packBytes(floor(rc + 0.5)), now.a);
         }
     } else if (now.g > 0.0) {
-        held = float4(now.r, now.g * 0.3, now.b, now.a);  // sprouting
+        // sprouting (3.0.24-beta.122: not seen the last frame - whole, into the picture as it is)
+        if (before.g == 0.0) held = float4(now.r, now.g * 0.3, now.b, now.a);
     } else if (before.g * 0.85 >= 0.05) {
         held = float4(before.r, before.g * 0.85, before.b, before.a);  // withering
     }

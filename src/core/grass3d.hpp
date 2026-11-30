@@ -204,9 +204,12 @@ constexpr float kEaseColour = 0.05f, kEaseHeight = 0.3f;
 constexpr float kSprout = 0.3f, kWither = 0.85f, kGone = 0.05f;
 // its tuft's height this frame from the last frame's (`last`, 0: none) and this frame's own (`now`, 0: none), both of
 // one surface - the shaders' meadow_roots_ps, the same sums
+// 3.0.24-beta.122 (the owner: «поводи мышкой ... надо режче мышку водить»): under 0 - not seen (off the picture, behind
+// the eye, covered by a tree or a house): held as it was; one not seen the last frame comes into the picture whole
 inline float heightAfter(float last, float now) {
+    if (now < 0.0f) return last;
     if (now > 0.0f && last > 0.0f) return last + (now - last) * kEaseHeight;
-    if (now > 0.0f) return now * kSprout;
+    if (now > 0.0f) return last < 0.0f ? now : now * kSprout;
     const float left = last * kWither;
     return left >= kGone ? left : 0.0f;
 }

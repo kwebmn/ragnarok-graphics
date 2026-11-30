@@ -470,8 +470,9 @@ bool Renderer::Impl::applyGrass3d() {
         std::swap(grass3dRootsSrv, grass3dRootsLastSrv);
         device->CreateRenderTargetView(grass3dRoots, nullptr, rtvHandle(kRtvGrassRoots));
         const float dx = eye[0] - grass3dLastEye[0], dz = eye[2] - grass3dLastEye[2];
+        // 3.0.24-beta.122 (the owner: «надо режче мышку водить»): a flick of the view moves the eye past 25
         history = !grass3dLastMap.empty() && grass3dLastMap == mapName && grass3dLastSide == grid.side &&
-                  grass3dLastRings == grid.rings && grass3dLastStep == grid.step && dx * dx + dz * dz < 25.0f * 25.0f;
+                  grass3dLastRings == grid.rings && grass3dLastStep == grid.step && dx * dx + dz * dz < 60.0f * 60.0f;
     }
     ID3D12Resource* found = hold ? grass3dRootsNow : grass3dRoots;
     D3D12_RESOURCE_STATES& foundState = hold ? grass3dRootsNowState : grass3dRootsState;

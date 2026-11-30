@@ -387,3 +387,19 @@ TEST(grass3d_a_root_found_now_and_then_stands_steady) {
     }
     CHECK(frames <= 30);
 }
+
+// 3.0.24-beta.122 (the owner: «поводи мышкой и увидишь мигание ... надо режче мышку водить»): a root not seen this
+// frame (off the picture, behind the eye, covered by a tree or a house: under 0) keeps its tuft as it was; one not
+// seen the last frame comes into the picture whole, not sprouting from a third (a quick turn showed a band of short,
+// growing grass where the picture had just turned)
+TEST(grass3d_a_root_not_seen_is_held) {
+    CHECK(grass3d::heightAfter(2.0f, -1.0f) == 2.0f);    // turned away from, covered: as it was
+    CHECK(grass3d::heightAfter(-1.0f, 2.0f) == 2.0f);    // into the picture: whole
+    CHECK(grass3d::heightAfter(0.0f, 2.0f) == 2.0f * grass3d::kSprout);  // a root new where it was none: sprouts
+    CHECK(grass3d::heightAfter(-1.0f, -1.0f) < 0.0f);    // still not seen
+    CHECK(grass3d::heightAfter(0.0f, -1.0f) == 0.0f);    // none stays none while not seen
+    // a quick turn away and back: the tuft never shrinks
+    float h = 3.0f;
+    for (int k = 0; k < 30; ++k) h = grass3d::heightAfter(h, k < 20 ? -1.0f : 3.0f);
+    CHECK(h == 3.0f);
+}
