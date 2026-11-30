@@ -94,6 +94,11 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
 // a gap one sees the sky through): each step over `least` along a shared edge with no wall gets one, of the drawn
 // cell's own picture (the near or left one's, else the other's) - towards a neighbour with no top too; how many made
 size_t closeSteps(gnd::Ground& ring, float least);
+// 3.0.24-beta.100 (a dark line along hugel's sea edges): water at the level over our healed lids (band: healFiller's)
+// that lie under it where the file's cell had none (the game draws no water there, our own water follows the file) -
+// a quad a cell, our map's places (the middle at 0)
+terrain::Mesh bandWaterOf(const gnd::Ground& file, const gnd::Ground& healed, const std::vector<uint8_t>& band,
+                          float level, float waveHeight);
 // 3.0.24-beta.95: the ring's ground at a cell of the merged grid for the land past it to meet (outskirts' ringHeight):
 // its mean height, or its water's surface where it lies under it (surfaces: each piece's, lifted; ourSurface: ours,
 // for our healed cells; NaN none) - NaN where none of the ring's

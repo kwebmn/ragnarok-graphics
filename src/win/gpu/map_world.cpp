@@ -1495,6 +1495,26 @@ void MapWorld::loop() {
                                      name.c_str(), gapWaterQuads);
                         }
                     }
+                    // 3.0.24-beta.100 (a dark line along hugel's sea edges: its edge filler healed down to the sea's
+                    // bed, dry in the file - neither the game's water nor ours over it; census hugel 237 cells): water
+                    // over our healed lids under our water's level, drawn as the neighbours' (from the near plane)
+                    if (own->nearRing && merged && w.waterKnown && own->bandCells.size() == full.cells.size()) {
+                        gnd::Ground healedOurs = full;
+                        for (int y = 0; y < full.height; ++y)
+                            for (int x = 0; x < full.width; ++x) {
+                                const size_t at = size_t(y + merged->oy) * size_t(merged->g.width) +
+                                                  size_t(x + merged->ox);
+                                if (at < merged->g.cells.size())
+                                    healedOurs.cells[size_t(y) * size_t(full.width) + size_t(x)] = merged->g.cells[at];
+                            }
+                        const terrain::Mesh lids =
+                            nearring::bandWaterOf(full, healedOurs, own->bandCells, w.waterLevel, w.waveHeight);
+                        if (!lids.vertices.empty()) {
+                            nearring::appendMesh(own->water, lids, {});
+                            LOG_INFO("near ring: %s - water over %zu of our edge's cells healed under its level",
+                                     name.c_str(), lids.vertices.size() / 4);
+                        }
+                    }
                     std::vector<FarMap>().swap(farMaps);  // their grounds no longer wanted
                     if (nearWaterQuads || farWaterQuads)
                         LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d)",

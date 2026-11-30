@@ -445,6 +445,30 @@ TEST(near_ring_water_by_our_edge_a_quad_a_cell) {
     CHECK(std::fabs(least - 20.0f) < 1e-3f);  // the seam at our east edge (x 20 by our middle)
 }
 
+// 3.0.24-beta.100 (the desktop check 30.11: a dark line along hugel's sea edges - its edge filler healed down to the
+// sea's bed, under the water's level, but dry in the file: neither the game's water nor ours over it; census: hugel 237
+// such lids): water over our healed lids that lie under our water's level where the cell had none
+TEST(near_ring_water_over_our_healed_lids) {
+    const gnd::Ground full = flat(3, 1, 0.0f, "sea.bmp", 200);  // the file: all at 0, dry over the water at 10
+    gnd::Ground healed = full;
+    for (float& v : healed.cells[1].h) v = 20.0f;   // healed down to the bed: under the water
+    for (float& v : healed.cells[2].h) v = -5.0f;   // healed over it: dry
+    gnd::Ground wetFile = full;
+    for (float& v : wetFile.cells[0].h) v = 20.0f;  // a cell wet in the file: the game's own water there
+    const std::vector<uint8_t> band = {1, 1, 1};
+    const terrain::Mesh water = nearring::bandWaterOf(full, healed, band, 10.0f, 0.0f);
+    CHECK_EQ(water.vertices.size(), size_t(4));  // the cell 1 alone
+    float x0 = 1e9f;
+    for (const terrain::Vertex& v : water.vertices) {
+        x0 = std::min(x0, v.pos[0]);
+        CHECK(std::fabs(v.pos[1] - 10.0f) < 1e-4f);  // at the water's level
+    }
+    CHECK(std::fabs(x0 - -5.0f) < 1e-3f);  // its west side (the map's middle at 0: x from -15 to 15)
+    gnd::Ground healedWet = wetFile;
+    for (float& v : healedWet.cells[0].h) v = 20.0f;
+    CHECK(nearring::bandWaterOf(wetFile, healedWet, {1, 0, 0}, 10.0f, 0.0f).vertices.empty());  // the game's water
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);

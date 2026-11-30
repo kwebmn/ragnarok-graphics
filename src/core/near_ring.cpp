@@ -251,6 +251,30 @@ size_t closeSteps(gnd::Ground& g, float least) {
     return made;
 }
 
+terrain::Mesh bandWaterOf(const gnd::Ground& file, const gnd::Ground& healed, const std::vector<uint8_t>& band,
+                          float level, float waveHeight) {
+    const int w = file.width, h = file.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || file.cells.size() < n || healed.cells.size() < n || band.size() < n) return {};
+    const float highest = level - waveHeight;  // up along -y: under it greater
+    const auto wetIn = [highest](const gnd::Cell& c) {
+        return c.h[0] > highest || c.h[1] > highest || c.h[2] > highest || c.h[3] > highest;
+    };
+    gnd::Ground only = file;  // the lids under the water whose file's cell is dry, alone (terrain::water's cells)
+    for (size_t i = 0; i < n; ++i) {
+        gnd::Cell& c = only.cells[i];
+        const bool lid = band[i] && healed.cells[i].top >= 0 && wetIn(healed.cells[i]) &&
+                         !(file.cells[i].top >= 0 && wetIn(file.cells[i]));
+        if (lid) {
+            c = healed.cells[i];
+            c.top = std::max(c.top, int32_t(0));
+        } else {
+            c.top = -1;
+        }
+    }
+    return terrain::water(only, level, waveHeight);
+}
+
 float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surfaces, float ourSurface) {
     if (x < 0 || y < 0 || x >= m.g.width || y >= m.g.height) return std::nanf("");
     const size_t at = size_t(y) * size_t(m.g.width) + size_t(x);
