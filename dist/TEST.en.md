@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.120 — what's new · 2026-11-30
+
+- 3D view, grass: the tufts no longer blink while you walk or turn the camera. Until now each tuft looked for its ground on the frame's picture anew every frame and took its colour from there too — so with each move of the camera its height and colour jumped a little. Now a tuft stands on the map's own heights (its cells' corners), the same in every frame; its colour only slowly follows the light, and a tuft missed for a moment fades smoothly instead of vanishing. «Трава у 3D-режимі» — Alt+O → «3D-режим» → «Трава й дерева».
+- 3D view, combat: the ring under the locked monster now lies on the ground — thin and red like the pad's target ring, hidden by whoever stands before it; the game's pixel ring cursor over the monster is gone. The gem over its head stays.
+
 # uaRO Graphics 3.0.24-beta.119 — what's new · 2026-11-30
 
 - 3D view, the crosshair: it is now as small as the usual cursor (it was three times bigger) and drawn smooth like the interface's cursors: four thin corners or a thin ring about a small dot, with a dark edge and a light shadow. The colours stay: pale — nobody, warm — a monster near the crosshair, red — the locked one (the ring also gets four small arrowheads pointing in). The look is chosen in Alt+O → «3D-режим» → «Камера й приціл» → «Приціл».
