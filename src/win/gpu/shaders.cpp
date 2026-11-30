@@ -3592,10 +3592,15 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     if (sourceClamp.z > 0.0) {
         int cellsAcross = int(fmod(sourceClamp.w, 1024.0) + 0.5), cellsDown = int(sourceClamp.w / 1024.0);
         int2 cellAt = int2(floor((xz - sourceClamp.xy) * sourceClamp.z));
-        if (all(cellAt >= int2(0, 0)) && cellAt.x < cellsAcross && cellAt.y < cellsDown) {
+        // 3.0.24-beta.123 (the owner: «мигает ... дальняя трава, не та что под ногами»): the cells are the last frame's
+        // ground, and the game works its far ground out one frame in 8 ([view3d] fast_ground) - far cells gone from
+        // them seven frames of eight, their tufts withered and grew back. A root on a cell this frame does not name,
+        // or off its grid, is not seen - held as it was (a cell of no ground for good never had a tuft to hold)
+        if (!(all(cellAt >= int2(0, 0)) && cellAt.x < cellsAcross && cellAt.y < cellsDown)) return unseen;
+        {
             float4 cellData = mirrorTex.Load(int3(cellAt, 0));
             span = cellData.rg;
-            if (span.x > span.y) return none;  // none of the map's own ground in that cell
+            if (span.x > span.y) return unseen;  // none of the ground noted in that cell this frame
             cellKnown = true;
             y = 0.5 * (span.x + span.y);
             // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает» - its height was found on the frame's picture,
