@@ -166,6 +166,10 @@ Press leftPressOf(uint32_t aimed, uint32_t locked, bool lockKept) {
     return locked && lockKept ? Press::AttackLocked : Press::Game;
 }
 
+WaitWay waitWayOf(bool looking, bool ctrlAtPress, uint32_t msSincePress) {
+    return looking && !ctrlAtPress && msSincePress <= kWaitAfterKeyMs ? WaitWay::Auto : WaitWay::Game;
+}
+
 bool monsterClass(int cls) { return cls >= 1001 && cls <= 3999; }
 
 uint32_t skillTargetOf(int wait, uint32_t pointed, int pointedClass, uint32_t aimed, uint32_t own, bool shift) {

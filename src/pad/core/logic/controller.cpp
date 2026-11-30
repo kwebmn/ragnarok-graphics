@@ -798,7 +798,15 @@ uint32_t Controller::npcTag(const WorldState& world, uint32_t now) const {
 void Controller::talk(const WorldState& world, uint32_t now, TickOutput& out) {
     // 3.0.11-beta.256: the stick's way now, else the NPC tagged (pointed at before), else the nearest
     const bool pointing = talkDirX_ != 0 || talkDirY_ != 0;
+    // 3.0.24-beta.117: the 3D view's NPC in its catch zone first (an NPC in the world within kNpcReach)
+    uint32_t aimedNpc = 0;
+    if (!pointing && preferredNpc_ != 0)
+        if (const auto a = world.actors().find(preferredNpc_); a != world.actors().end() && world.isNpc(a->second))
+            if (const auto at = world.actorPos(preferredNpc_, now);
+                at && cellDistance(world.selfPos(now), *at) <= kNpcReach)
+                aimedNpc = preferredNpc_;
     const uint32_t npc = pointing ? pickNpc(world, now, talkDirX_, talkDirY_)
+                         : aimedNpc != 0 ? aimedNpc
                          : npcChoice_ != 0 ? npcChoice_
                                            : pickNpc(world, now);
     if (npc == 0) {
@@ -999,6 +1007,16 @@ void Controller::useSlot(int slot, bool repeat, const WorldState& world, uint32_
                                     std::to_string(choosing_->who.size()) + " to choose");
                 return;
             }
+        }
+    }
+    // 3.0.24-beta.117: a support skill from a key on the 3D view's ally in its catch zone, while it is in the world
+    if (keyFiring_ && key.type != 0 && preferredFriend_ != 0 && world.actors().count(preferredFriend_) != 0) {
+        const auto sk = world.skill(uint16_t(key.id));
+        if (sk && sk->lv > 0 && choosesWhom(*sk)) {
+            out.notes.push_back(hotkeyName(slot) + ": skill " + std::to_string(sk->id) + " on " +
+                                std::to_string(preferredFriend_) + " (the 3D view's crosshair)");
+            act(decideSupport(key, world, preferredFriend_, now), slot, repeat, key, world, 0, now, out);
+            return;
         }
     }
     const uint32_t target = keepsTarget(world) ? target_ : 0;

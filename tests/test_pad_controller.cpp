@@ -2464,3 +2464,47 @@ TEST(crosshair_mode_off_as_before) {
     c.tick(pad(), w, view(), 1100);
     CHECK_EQ(c.target(), 110000001u);
 }
+
+// 3.0.24-beta.117 (the 3D combat concept: support «прицел на союзнике — умение ему ... иначе — себе»): a support
+// skill from a key goes to the 3D view's ally in the catch zone, else to the character itself
+TEST(support_key_goes_to_the_aimed_ally) {
+    Controller c(Config{});
+    WorldState w = partyWorld();
+    c.setFriends({kMate, kMate2});
+    c.preferFriend(kMate);
+    c.keyAction(Action{Action::Kind::Slot, 1});  // F2: Heal from a key
+    PadState p = pad();
+    p.keyActs = true;
+    TickOutput o = c.tick(p, w, view(), 1000);
+    CHECK(o.packets.size() == 1 && pid(pkt(o, 0)) == 0x0072 && rd16(pkt(o, 0).data(), 10) == 28 &&
+          rd32(pkt(o, 0).data(), 21) == kMate);
+}
+
+TEST(support_key_without_ally_goes_to_self) {
+    Controller c(Config{});
+    WorldState w = partyWorld();
+    c.setFriends({kMate, kMate2});
+    c.keyAction(Action{Action::Kind::Slot, 1});
+    PadState p = pad();
+    p.keyActs = true;
+    TickOutput o = c.tick(p, w, view(), 1000);
+    CHECK(o.packets.size() == 1 && pid(pkt(o, 0)) == 0x0072 && rd32(pkt(o, 0).data(), 21) == kSelf);
+}
+
+// 3.0.24-beta.117 (the 3D combat concept: «R — говорить ... сначала то, что под прицелом, иначе ближайшее»): the key's
+// talk goes to the 3D view's NPC in its catch zone first, else the nearest as before
+TEST(talk_prefers_the_npc_under_the_crosshair) {
+    Controller c(Config{});
+    WorldState w = npcWorld();
+    c.preferNpc(110000102);  // 10 cells west, under the crosshair; the nearest is 3 cells east
+    c.keyAction(Action{Action::Kind::Talk});
+    PadState p = pad();
+    p.keyActs = true;
+    TickOutput o = c.tick(p, w, view(), 1000);
+    CHECK(!o.packets.empty() && pid(pkt(o, 0)) == 0x0090 && rd32(pkt(o, 0).data(), 2) == 110000102u);
+    Controller d(Config{});
+    d.preferNpc(0);
+    d.keyAction(Action{Action::Kind::Talk});
+    o = d.tick(p, w, view(), 1000);
+    CHECK(!o.packets.empty() && rd32(pkt(o, 0).data(), 2) == 110000101u);  // none aimed: the nearest
+}

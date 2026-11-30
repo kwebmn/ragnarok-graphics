@@ -139,6 +139,14 @@ constexpr float kCatch = 0.064f;
 // walk); else the game's own click (a walk)
 enum class Press : uint8_t { Game, LockAndGame, AttackLocked };
 Press leftPressOf(uint32_t aimed, uint32_t locked, bool lockKept);
+// 3.0.24-beta.117 (the 3D combat concept: skills by themselves, by hand «Ctrl + клавиша умения»): the game's wait for
+// a skill's target or place begun within kWaitAfterKeyMs of an F-key's press (the game reads its keys itself - they
+// stay its own) - looking with no Ctrl held at the press: the pad's controller casts it (its target rules: the lock,
+// the one hitting the character, the ally in the catch zone; a ground skill by its kind) and the game's wait ends;
+// else the game's own wait (its click at the crosshair, the right button cancels)
+constexpr uint32_t kWaitAfterKeyMs = 500;
+enum class WaitWay : uint8_t { Game, Auto };
+WaitWay waitWayOf(bool looking, bool ctrlAtPress, uint32_t msSincePress);
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
 // моба скіл який вимагає кліка по мобу» - the own picture is left out, and the crosshair pulled onto a monster moves
 // the game's cursor each frame, which forgets the monster it hovered, uaRO.exe FUN_00562580): whom a skill the game
