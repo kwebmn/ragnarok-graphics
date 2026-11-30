@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.110 — what's new · 2026-11-30
+
+- 3D view, «Трава у 3D-режимі»: the grass is there again. In 3.0.24-beta.109 it was gone: the reworked shader of the grass's roots did not compile on Windows' compiler on the players' computers («internal error: compilation aborted unexpectedly»). The checking compiler in the build let it pass. Now the roots' shader is again as in 3.0.24-beta.107. Holding the roots from frame to frame (the smooth colour, the sprouting and withering of 3.0.24-beta.109) moved into a small pass of its own. The blades' smoothed edges of 3.0.24-beta.109 stay.
+
 # uaRO Graphics 3.0.24-beta.109 — what's new · 2026-11-30
 
 - 3D view, «Трава у 3D-режимі»: the grass on the mossy bush by payon's totems (96, 66) no longer blinks while you stand still. After 3.0.24-beta.108 the tufts' colour eased smoothly, but some tufts on the bush found their root one frame and not the next, and came and went every frame. Now a tuft that was not there the last frame sprouts over a few frames, and one not found withers over a few frames. A tuft found every other frame stands steady, only lower. The blades' edges are now smoothed: an edge pixel is painted by the share the blade covers, not all or nothing. So DLAA's jitter of a fraction of a pixel no longer flips the edges every frame.
