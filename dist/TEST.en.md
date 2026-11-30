@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.106 — what's new · 2026-11-30
+
+- 3D view, «Трава у 3D-режимі»: the grass no longer blinks on steep banks and by the water as you move. Each tuft's root finds its height on the picture every frame; on payon river's steep mossy bank and right by the water that decision (on the ground or not, over the water or under it) flipped from frame to frame as the camera moved, and blades came and went. Now by the water a tuft goes down to nothing smoothly, and on slopes steeper than some 30° the grass thins and lowers; on a face steeper than some 50° there is none - it does not grow there. Found with frames in a row: with the grass off the blinking there is gone.
+
 # uaRO Graphics 3.0.24-beta.105 — what's new · 2026-11-30
 
 - Water: the reflections no longer blink as the camera moves. Under payon's south bridge the water turned dark and light from one frame to the next: the reflection's ray looked for where it goes behind the picture's surface in ever longer steps, and at edges (the bridge's side, the banks) it hit in one frame and slipped between the steps in the next. The water then took the picture's reflection one frame and «Відображення світу у воді» with another colour the next. Now the place where the ray goes behind the surface is found between the last two steps, and the reflection fades out smoothly towards its limit instead of vanishing whole. Found with the new frames tool: frames in a row that show what changes from frame to frame.
