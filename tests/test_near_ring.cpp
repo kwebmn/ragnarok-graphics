@@ -469,6 +469,17 @@ TEST(near_ring_water_over_our_healed_lids) {
     CHECK(nearring::bandWaterOf(wetFile, healedWet, {1, 0, 0}, 10.0f, 0.0f).vertices.empty());  // the game's water
 }
 
+// 3.0.24-beta.103 (the owner's frame 30.11, payon's south bridge: its two halves overlapping, the neighbour's lower -
+// pay_fild01's copy kept going on from ours (.85) placed by pay_fild01's lift and its border's ease): a copy kept at
+// the height of the nearest of ours it goes on from
+TEST(near_ring_a_seam_copy_at_our_height) {
+    const std::vector<std::pair<float, float>> places = {{0.0f, 0.0f}, {100.0f, 0.0f}};
+    const std::vector<float> heights = {5.0f, 7.0f};
+    CHECK(std::fabs(nearring::seamCopyHeight(110.0f, 0.0f, places, heights, -30.0f) - 7.0f) < 1e-4f);
+    CHECK(std::fabs(nearring::seamCopyHeight(-20.0f, 3.0f, places, heights, -30.0f) - 5.0f) < 1e-4f);
+    CHECK(std::fabs(nearring::seamCopyHeight(0.0f, 0.0f, {}, {}, -30.0f) - -30.0f) < 1e-4f);  // none: its own
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);

@@ -1080,7 +1080,11 @@ void MapWorld::loop() {
                         // 3.0.24-beta.85 (R-B5URTU «мост поломаный»): our places of each file - a neighbour's copy
                         // going on from one of them end to end kept (nearring::seamGoesOn)
                         std::map<std::string, std::vector<std::pair<float, float>>> ourAt;
-                        for (const rsw::Model& mo : w.models) ourAt[lower(mo.file)].push_back({mo.pos[0], mo.pos[2]});
+                        std::map<std::string, std::vector<float>> ourY;  // 3.0.24-beta.103: each place's height
+                        for (const rsw::Model& mo : w.models) {
+                            ourAt[lower(mo.file)].push_back({mo.pos[0], mo.pos[2]});
+                            ourY[lower(mo.file)].push_back(mo.pos[1]);
+                        }
                         size_t seamGoingOn = 0;
                         constexpr float kSeamCopy = 200.0f;
                         const float ourHalfX = float(full.width) * full.zoom * 0.5f;
@@ -1119,6 +1123,9 @@ void MapWorld::loop() {
                             }
                             std::vector<char> leftOut(nm.w.models.size(), 0);
                             for (const size_t k : copies) leftOut[k] = 1;
+                            // 3.0.24-beta.103 (the owner's frame: payon's south bridge in two halves, the neighbour's
+                            // lower): a copy kept at the height of ours it goes on from (its lift and ease undone)
+                            std::map<size_t, float> keptY;
                             for (bool more = !copies.empty(); more;) {
                                 more = false;
                                 for (const size_t k : copies) {
@@ -1135,7 +1142,12 @@ void MapWorld::loop() {
                                     if (!nearring::seamGoesOn(mx + mo.pos[0], mz + mo.pos[2], ax, az,
                                                               std::max(ex, ez), std::min(ex, ez), places))
                                         continue;
+                                    std::vector<float>& heights = ourY[lower(mo.file)];
+                                    const float y = nearring::seamCopyHeight(mx + mo.pos[0], mz + mo.pos[2], places,
+                                                                             heights, mo.pos[1] + nm.lift);
+                                    keptY[k] = y - nm.lift;  // its own map's place (the ring lifts it by nm.lift)
                                     places.push_back({mx + mo.pos[0], mz + mo.pos[2]});
+                                    heights.push_back(y);
                                     leftOut[k] = 0;
                                     ++seamGoingOn;
                                     more = true;
@@ -1154,6 +1166,7 @@ void MapWorld::loop() {
                                                     std::fabs(mo.scale[0]);
                                 if (!realhz::keepModel(height, width, town, smallSeen)) continue;
                                 keep.push_back(mo);
+                                if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
                                 keepFiles.push_back(f);
                             }
                             std::vector<std::string> names;

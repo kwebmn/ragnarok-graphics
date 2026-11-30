@@ -275,6 +275,16 @@ terrain::Mesh bandWaterOf(const gnd::Ground& file, const gnd::Ground& healed, co
     return terrain::water(only, level, waveHeight);
 }
 
+float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>>& places,
+                     const std::vector<float>& heights, float own) {
+    float best = 1e30f, at = own;
+    for (size_t i = 0; i < places.size() && i < heights.size(); ++i) {
+        const float d = std::hypot(places[i].first - x, places[i].second - z);
+        if (d < best) best = d, at = heights[i];
+    }
+    return at;
+}
+
 float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surfaces, float ourSurface) {
     if (x < 0 || y < 0 || x >= m.g.width || y >= m.g.height) return std::nanf("");
     const size_t at = size_t(y) * size_t(m.g.width) + size_t(x);

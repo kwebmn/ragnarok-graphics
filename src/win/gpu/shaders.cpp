@@ -3946,8 +3946,16 @@ float4 weather3d_ps(FlakeOut i) : SV_Target {
     if (kind == 2) {
         shape = exp(-uv.y * uv.y * 2.5) * saturate(1.2 - abs(uv.x));  // a streak, fading at its ends
     } else if (kind == 3) {
-        float2 e = uv / float2(max(abs(sin(i.spin)), 0.2), 0.62);  // a leaf tumbling, its width turning
-        shape = saturate(1.0 - dot(e, e)) * 1.5;
+        // 3.0.24-beta.103 (the owner's frame 30.11 in payon: brown discs hanging in the sky): a leaf - pointed at both
+        // ends, a darker vein along it, its width turning as it tumbles
+        float turn = max(abs(sin(i.spin)), 0.2);
+        float along = uv.y / 0.9;
+        float wide = turn * 0.5 * saturate(1.0 - along * along);
+        float across = abs(uv.x) / max(wide, 0.001);
+        shape = (1.0 - smoothstep(0.7, 1.0, across)) * (abs(along) < 1.0 ? 1.0 : 0.0);
+        float a3 = saturate(shape) * i.alpha;
+        if (a3 < 0.004) discard;
+        return float4(i.colour * (0.72 + 0.28 * smoothstep(0.0, 0.2, across)), a3);
     } else {
         shape = exp(-dot(uv, uv) * 2.6);  // a soft round flake, a mote
     }
