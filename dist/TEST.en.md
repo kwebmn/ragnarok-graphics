@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.128 — what's new · 2026-11-30
+
+- 3D view, grass on rocks: it no longer hangs in the air. The tufts are upright cards, and on a steep slope half of a card went into the rock while the other half hung over it as a pale veil. Now the grass is whole on slopes up to about 24°, thins further on and is gone from about 40°. Until now it grew even at 45°.
+- 3D view, grass: it no longer blinks along the surface. Where a tuft's card goes into the ground or a rock, it was cut by a hard stepped line that ran over the pixels as the camera moved. Now the blade fades out smoothly right at the surface.
+- «Crowns with a body» (a trial, Ctrl+~ → «Trials»): the upright copies of leaves now only for trees, whose crown is raised on a trunk. Bushes on the ground no longer stick out as plates of leaves against the sky.
+
 # uaRO Graphics 3.0.24-beta.127 — what's new · 2026-11-30
 
 - 3D view, grass by the character: it no longer fades and comes back as you turn the camera or walk. The camera behind stands 45 units from the character, and the grass thinned out by the distance from the camera: the finer tufts faded between 27 and 54 units from it, right around the character and on the rock beside them. Now the grass counts its rings from a point by the character: it is always whole around them and thins out further beyond.
