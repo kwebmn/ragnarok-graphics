@@ -3745,8 +3745,12 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     if (footprint > 0.5) hold = trampleAt(xz).xyz;
     float gridReach = full * float(1 << rings);  // the grass's reach (core Grid::reach)
     float taper = 1.0 - smoothstep(gridReach * 0.5, gridReach * 0.97, dist);  // core grass3d taperOf
+    if (taper <= 0.0) return none;
+    // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the tuft its whole height whatever
+    // its distance - the field's thinning far off (growKeep) and the reach's end (taper) by its cards' coverage in
+    // meadow_vs, not by a height that grew out of the ground as one walked up
     float tall = (0.7 + 0.3 * hash12(cell + 2.1)) * (1.6 + 3.0 * clump * sqrt(clump)) * (flower ? 1.1 : 1.0) *
-                 (1.0 + 0.35 * min(need, float(rings - 1))) * growKeep * growGreen * byEdge * taper *
+                 (1.0 + 0.35 * min(need, float(rings - 1))) * growGreen * byEdge *
                  (0.4 + 0.6 * saturate(hold.z)) *
                  dry * bladeGrow(flatness, hash12(cell + 8.8));  // 3.0.24-beta.106: by the water, on a slope
     if (tall < 0.05) return none;
@@ -3875,8 +3879,17 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     float2 along = float2(cos(turnBy), sin(turnBy));
     float wide = (1.3 + 0.6 * hash12(cell + 3.3)) * (1.0 + 0.6 * min(need, float(rings - 1u)));
     float h = tall * 0.8 * (0.85 + 0.3 * own);
-    if (card == 2u) h *= 1.0 - smoothstep(full * 1.25, full * 1.8, dist);
     if (h < 0.05) return o;
+    // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the field's thinning far off (the
+    // roots' presence by their level, meadow_roots_ps's growKeep), the reach's end (taper) and the third card's going
+    // (thirdOf) by the cards' coverage - the tufts came in growing out of the ground as one walked up to them
+    int2 ic = int2(cell);
+    uint level = min(min(firstbitlow(uint(ic.x)), firstbitlow(uint(ic.y))), rings - 1u);
+    float presence = level + 1u >= rings ? 1.0 : saturate(float(level) + 1.0 - need);
+    float coming = bladeGrow(presence, hash12(cell + 4.4)) *
+                   (1.0 - smoothstep(full * float(1u << rings) * 0.5, full * float(1u << rings) * 0.97, dist));
+    if (card == 2u) coming *= 1.0 - smoothstep(full * 1.25, full * 1.8, dist);
+    if (coming <= 0.01) return o;
     // its top edge leans: the wind in waves over the field, a little flutter of its own, the steps' push, a little
     // its own way across
     float2 wind = sourceRect.zw + float2(0.05, 0.04);
@@ -3903,7 +3916,7 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     // each card a little its own, the field's patches of hue
     o.colour = rc * (0.95 + 0.10 * own) * (0.9 + 0.2 * hue);
     o.tip = upOf;
-    o.fade = 1.0;
+    o.fade = coming;
     if (flower && card == 0u)  // a clump with flowers: its first card's heads (the picture's R) in the map's colours
         o.head = float4(flowerColour(hash12(cell + 17.9), int(sourceRect.y + 0.5)) * (0.75 + 0.4 * rc.g), 1.0);
     float2 px = float2(v.x / v.z * f0 + cx, v.y / v.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
