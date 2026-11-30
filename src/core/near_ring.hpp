@@ -23,6 +23,7 @@ constexpr int kNearTexels = 256;  // the neighbours' textures at most this a sid
 // game's own black (up is -y) - the near ring alone draws over the game's ground there
 constexpr int kHealReach = 8;
 constexpr float kHealLift = 0.3f;
+constexpr float kGapUnder = 2.0f;  // 3.0.24-beta.99: a gap filled under water across - its ground this far under it
 
 struct Piece {
     const gnd::Ground* g = nullptr;

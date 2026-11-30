@@ -341,6 +341,10 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
                 if (std::isfinite(wa) && std::isfinite(wb))
                     for (int k = 0; k < 4; ++k) water[k] = wa + (wb - wa) * share(x + (k & 1));
             }
+            // 3.0.24-beta.99 (a lime patch floating on payon's river: the banks' edges eased across stood 31 over the
+            // water laid across): under water across - its ground under that water
+            for (int k = 0; k < 4; ++k)
+                if (std::isfinite(water[k])) c.h[k] = std::max(c.h[k], water[k] + kGapUnder);  // up along -y
             fills.push_back({at(x, y), c, {water[0], water[1], water[2], water[3]}});
         }
     if (m.theirs.size() < n) m.theirs.resize(n, 0);
@@ -457,6 +461,17 @@ void stitch(Merged& m, int cells) {
                 const float edge = ourAt(ex, ey);
                 if (std::isnan(edge)) continue;
                 c.h[k] = edge + (c.h[k] - edge) * smooth(float(d) / float(cells));
+            }
+        }
+    // 3.0.24-beta.99 (a lime patch on payon's river: a gap's ground stitched up over the water laid across it): a gap
+    // filled under water across keeps its ground under that water
+    const size_t all = size_t(g.width) * size_t(g.height);
+    if (m.filled.size() >= all && m.gapWater.size() >= all * 4)
+        for (size_t at = 0; at < all; ++at) {
+            if (!m.filled[at]) continue;
+            for (int k = 0; k < 4; ++k) {
+                const float s = m.gapWater[at * 4 + size_t(k)];
+                if (std::isfinite(s)) g.cells[at].h[k] = std::max(g.cells[at].h[k], s + kGapUnder);
             }
         }
 }
@@ -1254,6 +1269,23 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
                 sloped[size_t(y) * size_t(w) + size_t(x)] = own && under ? 1 : 0;
             }
     const auto at = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
+    // 3.0.24-beta.99 (a dashed slit along payon's river seam): its cells touching our map a quad each, flat - a corner
+    // at every cell's on the seam, for the renderer to wave as the game waves its own water there
+    std::vector<uint8_t> byOurs(size_t(w) * size_t(h), 0);
+    {
+        int fx = 0, fy = 0;
+        firstCell(ours, p, fx, fy);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                if (!wet[at(x, y)]) continue;
+                const int X = fx + x, Y = fy + y;
+                const bool inside = X >= 0 && Y >= 0 && X < ours.width && Y < ours.height;
+                const bool near = X >= -1 && Y >= -1 && X <= ours.width && Y <= ours.height;
+                if (inside || !near) continue;
+                byOurs[at(x, y)] = 1;
+                wet[at(x, y)] = 0;  // out of the merged rectangles
+            }
+    }
     float ox = 0, oz = 0;
     offsetOf(ours, p, ox, oz);
     const float half[2] = {float(w) / 2.0f, float(h) / 2.0f}, y = level + p.lift;
@@ -1268,6 +1300,25 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
             b.texture = 0;
             b.firstVertex = ch.firstVertex;
             b.firstIndex = uint32_t(out.indices.size());
+            for (int y0 = cy0; y0 < cy1; ++y0)  // 3.0.24-beta.99: a quad a cell by our map, flat
+                for (int x0 = cx0; x0 < cx1; ++x0) {
+                    if (!byOurs[at(x0, y0)]) continue;
+                    const uint32_t first = uint32_t(out.vertices.size()) - b.firstVertex;
+                    for (int k = 0; k < 4; ++k) {
+                        const int cx = x0 + (k & 1), cy = y0 + (k >> 1);
+                        terrain::Vertex v{};
+                        v.pos[0] = (float(cx) - half[0]) * g.zoom + ox;
+                        v.pos[1] = y;
+                        v.pos[2] = (float(cy) - half[1]) * g.zoom + oz;
+                        v.plain = y;
+                        v.normal[1] = -1.0f;
+                        v.uv[0] = float(cx) * 0.25f;
+                        v.uv[1] = float(cy) * 0.25f;
+                        v.color = 0x90FFFFFFu;
+                        out.vertices.push_back(v);
+                    }
+                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) out.indices.push_back(first + k);
+                }
             for (int y0 = cy0; y0 < cy1 && slopes; ++y0)  // 3.0.24-beta.87: a quad a cell on the slope
                 for (int x0 = cx0; x0 < cx1; ++x0) {
                     if (!sloped[at(x0, y0)]) continue;

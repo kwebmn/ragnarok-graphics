@@ -1802,9 +1802,15 @@ bool Renderer::Impl::drawOwnWater() {
                 tv[k] = &mesh.vertices[bt.firstVertex + mesh.indices[i + size_t(k)]];
                 const int gx = int(std::lround(tv[k]->pos[0] / g->zoom + float(g->width) / 2.0f));
                 const int gy = int(std::lround(tv[k]->pos[2] / g->zoom + float(g->height) / 2.0f));
-                // its waves over its own level (3.0.24-beta.62: a neighbour's flat at its own, ours at the map's)
-                const float y = s.theirs ? tv[k]->pos[1]
-                                         : water::waveAt(gx, gy, g->wavePitch, phase, tv[k]->pos[1], g->waveHeight);
+                // its waves over its own level (3.0.24-beta.62: a neighbour's flat at its own, ours at the map's);
+                // 3.0.24-beta.99 (a dashed slit along payon's river seam where the game's wave dipped by a flat
+                // neighbour): a neighbour's corner on our outline waved as the game waves its own water there
+                int ex = 0, ey = 0;
+                const bool seam =
+                    s.theirs && own_ground::outlineCorner(tv[k]->pos, g->zoom, g->width, g->height, ex, ey);
+                const float y = s.theirs && !seam ? tv[k]->pos[1]
+                                                  : water::waveAt(seam ? ex : gx, seam ? ey : gy, g->wavePitch, phase,
+                                                                  tv[k]->pos[1], g->waveHeight);
                 const float drop = own_ground::bendDrop(farBend, tv[k]->pos[0], tv[k]->pos[2]);  // .24-b78
                 const float w[3] = {tv[k]->pos[0] * sign[0], (y + drop) * sign[1], tv[k]->pos[2] * sign[2]};
                 own_ground::toView(view, w, c[k]);

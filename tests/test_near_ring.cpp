@@ -429,6 +429,22 @@ TEST(near_ring_steps_with_no_wall_closed) {
     CHECK_EQ(made, size_t(3));
 }
 
+// 3.0.24-beta.99 (the desktop check 30.11: a dashed dark line along payon's river seam - the game's water waves at
+// its edge, the neighbour's flat beside it, a slit opening where the wave dips): a neighbour's water cells touching
+// our map one quad each - a corner at every cell's on the seam, for the renderer to wave them as the game's
+TEST(near_ring_water_by_our_edge_a_quad_a_cell) {
+    const gnd::Ground ours = flat(4, 4, 0.0f, "grass.bmp", 200);
+    const gnd::Ground wet = flat(4, 4, 30.0f, "sand.bmp", 200);  // all of it under its water at 10
+    const nearring::Piece east{&wet, 8.0f, 0.0f, 0.0f};  // right by ours, east of it (8 of the game's cells)
+    const terrain::Mesh water = nearring::waterOf(ours, east, 10.0f, 0.0f);
+    float least = 1e9f;
+    for (const terrain::Vertex& v : water.vertices) least = std::min(least, v.pos[0]);
+    size_t onSeam = 0;
+    for (const terrain::Vertex& v : water.vertices) onSeam += std::fabs(v.pos[0] - least) < 1e-3f ? 1 : 0;
+    CHECK(onSeam >= 8);  // its west column's four cells: two corners each on the seam (merged: two in all)
+    CHECK(std::fabs(least - 20.0f) < 1e-3f);  // the seam at our east edge (x 20 by our middle)
+}
+
 TEST(near_ring_merge_hands_our_healed_cells_over) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
@@ -585,6 +601,26 @@ TEST(near_ring_a_seas_backdrop_by_its_edge_laid_down) {
 // with nothing between two maps' ground (a gap of their places, a map's open margin) filled across from the ground on
 // both sides - the heights eased from one side's to the other's, the nearer side's surface; the ring draws them, the
 // outskirts leave them; a wider gap left to the outskirts
+// 3.0.24-beta.99 (the desktop check 30.11: a lime patch floating on payon's river at the three maps' corner - a gap's
+// ground eased between the banks' edges stood 31 over the water laid across it; census: payon 9 such cells, izlude
+// 10): a gap filled under water across keeps its ground under that water
+TEST(near_ring_a_gaps_ground_under_its_water) {
+    nearring::Merged m;
+    m.g = flat(4, 8, 10.0f, "grass.bmp", 200);  // the banks' edges at 10 (up along -y)
+    for (int y = 2; y < 6; ++y)
+        for (int x = 0; x < 4; ++x) m.g.cells[size_t(y) * 4 + size_t(x)].top = -1;  // the gap
+    m.theirs.assign(32, 0);
+    m.healed.assign(32, 0);
+    const auto waterAt = [](int, int y) { return y < 2 || y >= 6 ? 50.0f : std::nanf(""); };  // water 50 both sides
+    CHECK_EQ(nearring::fillGaps(m, 8, {}, waterAt), size_t(16));
+    nearring::stitch(m, nearring::kStitch);  // the seams' stitch after it as well
+    for (int y = 2; y < 6; ++y)
+        for (int x = 0; x < 4; ++x) {
+            const size_t at = size_t(y) * 4 + size_t(x);
+            for (int k = 0; k < 4; ++k) CHECK(m.g.cells[at].h[k] > m.gapWater[at * 4 + size_t(k)]);  // under it
+        }
+}
+
 TEST(near_ring_gaps_between_maps_filled) {
     nearring::Merged m;
     m.g = flat(4, 12, 60.0f, "grass.bmp", 200);

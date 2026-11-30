@@ -19,6 +19,21 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.99 (the desktop check 30.11: payon's south river - a dashed dark line along the seam, a lime
+        // patch floating on the water at the three maps' corner)
+        {"river_seam_99", "3.0.24-beta.99", "view3d.near_maps",
+         {"3D view: payon's south river one water across the seam, no dashed line, no patch on it",
+          "3D-режим: південна річка payon - одна вода через шов, без пунктиру й латки на ній",
+          "3D-режим: южная река payon - одна вода через шов, без пунктира и заплатки на ней"},
+         {"On payon stand by the south bridge (121, 30), raise the 3D camera a little and look east along the river: "
+          "no dashed dark line where payon's water meets the next map's, no small green patch floating on the water "
+          "where three maps meet.",
+          "На payon станьте біля південного мосту (121, 30), трохи підніміть 3D-камеру й гляньте на схід уздовж "
+          "річки: немає темного пунктиру там, де вода payon сходиться з водою сусідньої карти, немає маленької "
+          "зеленої латки на воді там, де сходяться три карти.",
+          "На payon встаньте у южного моста (121, 30), немного поднимите 3D-камеру и посмотрите на восток вдоль "
+          "реки: нет тёмного пунктира там, где вода payon сходится с водой соседней карты, нет маленькой зелёной "
+          "заплатки на воде там, где сходятся три карты."}},
         // 3.0.24-beta.97 (the desktop check 30.11 with [view3d] hide_part: light strips by alb2trea's island - gaps
         // between the near ring's cells at a step with no wall)
         {"ring_gaps_97", "3.0.24-beta.98", "view3d.near_maps",
