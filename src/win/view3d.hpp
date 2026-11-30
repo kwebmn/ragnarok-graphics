@@ -76,6 +76,9 @@ int crosshairHold();
 // The locked monster's pick box (the game's pixels) while it is on the screen and the ground and the models let see
 // it (seenActor) - the lock's marks (win/lock_marks); false: none
 bool lockedBox(uint32_t& id, std::array<float, 4>& box);
+// 3.0.24-beta.117: the locked monster kept but off the screen - its way from the eye along the view's right and
+// forward laid flat, the view's half horizontal field of view, the game's screen (the edge arrow); false: none
+bool lockOffScreen(float& side, float& ahead, float& halfFovDeg, int& w, int& h);
 // A left press on the world while looking, no skill waiting (core view3d::leftPressOf): a monster in the catch zone
 // locked (the game's click attacks it: false), none and the lock kept - the locked attacked, true: the press is not
 // the game's (no walk); Shift held: the game's (its follow); else false (the game's walk)

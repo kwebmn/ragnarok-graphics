@@ -170,6 +170,19 @@ WaitWay waitWayOf(bool looking, bool ctrlAtPress, uint32_t msSincePress) {
     return looking && !ctrlAtPress && msSincePress <= kWaitAfterKeyMs ? WaitWay::Auto : WaitWay::Game;
 }
 
+std::optional<Edge> edgeOf(float side, float ahead, float halfFovDeg, int w, int h) {
+    if (w <= 0 || h <= 0 || (side == 0.0f && ahead == 0.0f)) return std::nullopt;
+    const float off = std::atan2(side, ahead) * 180.0f / 3.14159265f;  // 0 ahead, 90 right, +-180 behind
+    if (std::fabs(off) <= halfFovDeg) return std::nullopt;
+    const float behind = std::clamp((std::fabs(off) - halfFovDeg) / std::max(1.0f, 180.0f - halfFovDeg), 0.0f, 1.0f);
+    Edge e;
+    const bool right = side >= 0.0f;
+    e.x = right ? float(w) - kEdgeMargin : kEdgeMargin;
+    e.y = float(h) / 2.0f + behind * (float(h) / 2.0f - kEdgeMargin) * 0.9f;
+    e.angle = (right ? 1.0f : -1.0f) * (90.0f + 90.0f * behind);
+    return e;
+}
+
 bool monsterClass(int cls) { return cls >= 1001 && cls <= 3999; }
 
 uint32_t skillTargetOf(int wait, uint32_t pointed, int pointedClass, uint32_t aimed, uint32_t own, bool shift) {

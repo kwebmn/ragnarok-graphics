@@ -9632,7 +9632,10 @@ constexpr Entry kTexts[] = {
     {Text::KeyHintCursor, "the cursor for the windows", "курсор для вікон", "курсор для окон"},
     {Text::KeyHintDistance, "nearer / farther", "ближче / далі", "ближе / дальше"},
     {Text::KeyHintRound, "the camera round the character", "камера навколо персонажа", "камера вокруг персонажа"},
-    {Text::KeyHintTarget, "the monster by the crosshair", "монстр біля прицілу", "монстр у прицела"},
+    // 3.0.24-beta.117 (the 3D combat concept: Tab «бьющие и потом ближайшие»; by hand «Ctrl + клавиша умения»)
+    {Text::KeyHintTarget, "lock: who hits you, then the nearest", "закріпити: хто б'є, потім найближчий",
+     "закрепить: кто бьёт, потом ближайший"},
+    {Text::KeyHintByHand, "a skill by hand at the crosshair", "уміння вручну за прицілом", "умение вручную по прицелу"},
     {Text::KeyHintToEyes, "first-person view", "від першої особи", "от первого лица"},
     {Text::KeyHintToUsual, "the usual view", "звичайний вигляд", "обычный вид"},
     {Text::KeyHintHoldAlt, "hold it to press in the window", "затисніть, щоб натискати у вікні",

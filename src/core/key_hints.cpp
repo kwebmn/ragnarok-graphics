@@ -64,6 +64,7 @@ std::vector<Part> partsOf(Moment m, const Now& n, settings::Lang l) {
                 out.push_back({"Shift", say(l, Text::KeyHintRound)});
             }
             out.push_back({"Tab", say(l, Text::KeyHintTarget)});
+            out.push_back({"Ctrl+F1-F9", say(l, Text::KeyHintByHand)});  // 3.0.24-beta.117: the game's own wait
             out.push_back({"Ctrl+Shift+V", say(l, n.behind ? Text::KeyHintToEyes : Text::KeyHintToUsual)});
             return out;
         }

@@ -1083,6 +1083,7 @@ enum class Text : uint16_t {
     InterfaceView3dButtons, InterfaceView3dButtonsHint, CharOwnBehind, CharOwnEyes,
     // 3.0.21-beta.13: the key hints (core/key_hints) - the keys' names, what they do, their switch
     KeyWheel, KeySpace, KeyClick, KeyClickAlone, KeyHintCursor, KeyHintDistance, KeyHintRound, KeyHintTarget,
+    KeyHintByHand,
     KeyHintToEyes, KeyHintToUsual, KeyHintHoldAlt, KeyHintPoint, KeyHintPointMore, KeyHintFlight,
     KeyHintFlightStop, KeyHintPointsClear, KeyHintTimeStop, KeyHintClockBack, KeyHintFly, KeyHintUp, KeyHintDown,
     KeyHintFaster, KeyHintBack,
