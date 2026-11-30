@@ -193,6 +193,18 @@ inline float growOf(float p, float u) {
     const float a = (p * (1.0f + kGrowBand) - u) / kGrowBand;
     return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
 }
+// 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon's bush by the totems, under DLAA): where the
+// root of texel (column, row) of a ring's band - found round the eye (eyeX, eyeZ), its roots `pitch` apart - was in
+// the last frame's band, found round (lastX, lastZ): the same cell of the world's grid, a texel the eye's move away;
+// false when it was off that band. meadow_roots_ps eases a root's colour (kEaseColour of this frame's) and its tuft's
+// height (kEaseHeight) from it - the picture round a root changed from frame to frame under the jitter
+constexpr float kEaseColour = 0.2f, kEaseHeight = 0.3f;
+inline bool lastTexel(int side, float pitch, float eyeX, float eyeZ, float lastX, float lastZ, int column, int row,
+                      int& lastColumn, int& lastRow) {
+    lastColumn = column + int(std::floor(eyeX / pitch) - std::floor(lastX / pitch));
+    lastRow = row + int(std::floor(eyeZ / pitch) - std::floor(lastZ / pitch));
+    return lastColumn >= 0 && lastRow >= 0 && lastColumn < side && lastRow < side;
+}
 // 3.0.20-beta.26 (R-PKPE9D, under DLSS's jitter): a blade narrower than kMinPixels on the target drawn that wide, as
 // much fainter - a far blade under two pixels wide flickered from frame to frame
 // 3.0.20-beta.27: at most kMostWider times (a blade seen nearly edge on), its coverage the same - alpha 1 / wider

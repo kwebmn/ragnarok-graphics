@@ -2262,6 +2262,16 @@ struct Renderer::Impl {
     UINT grass3dRootsSrv = kNoSrv;
     int grass3dRootsWidth = 0, grass3dRootsHeight = 0;
     bool grass3dRootsFailed = false;
+    // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет»): the last frame's roots, swapped with
+    // grass3dRoots each time they are found - meadow_roots_ps eases a root's colour and height from it; the eye they
+    // were found from, the map and the grid (a history only while all four hold)
+    ID3D12Resource* grass3dRootsLast = nullptr;
+    D3D12_RESOURCE_STATES grass3dRootsLastState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    UINT grass3dRootsLastSrv = kNoSrv;
+    float grass3dLastEye[3] = {0.0f, 0.0f, 0.0f};
+    std::string grass3dLastMap;  // "" none
+    int grass3dLastSide = 0, grass3dLastRings = 0;
+    float grass3dLastStep = 0.0f;
     bool ensureGrass3dRoots(int w, int h);
     bool grass3dDone = false;
     std::string grass3dLogged;

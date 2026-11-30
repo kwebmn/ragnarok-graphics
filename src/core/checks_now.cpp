@@ -19,6 +19,18 @@ const std::vector<Check>& all() {
           "море на Ізлюд і prt_fild08: море тягнеться без прямої світлої смуги, між землею карт немає темної лінії.",
           "Когда «Сусідні карти поруч» рисуются, с юго-западного берега prt_fild06 посмотрите на юг через море на "
           "Изллюд и prt_fild08: море тянется без прямой светлой полосы, между землёй карт нет тёмной линии."}},
+        // 3.0.24-beta.108 (the owner 30.11: «на стебле травы мигает цвет» - payon 96,66: the bush by the totems, under
+        // DLAA, even standing still; frames in a row: a tuft's colour pale and olive by turns)
+        {"grass_colour_steady_108", "3.0.24-beta.108", "view3d.grass",
+         {"3D view: the grass blades keep their colour, standing or moving",
+          "3D-режим: травинки не мигають кольором, коли ви стоїте чи рухаєтесь",
+          "3D-режим: травинки не мигают цветом, когда вы стоите или двигаетесь"},
+         {"On payon at 96, 66 look at the mossy bush by the totems in the 3D view, stand still, then walk left and "
+          "right: the pale tufts on it keep their colour, no longer turn light and dark from frame to frame.",
+          "На payon біля 96, 66 гляньте у 3D-режимі на мохнатий кущ біля тотемів, постійте, потім пройдіться вліво й "
+          "вправо: бліді пучки на ньому тримають колір, більше не стають то світлими, то темними від кадру до кадру.",
+          "На payon у 96, 66 посмотрите в 3D-режиме на мохнатый куст у тотемов, постойте, потом пройдитесь влево и "
+          "вправо: бледные пучки на нём держат цвет, больше не становятся то светлыми, то тёмными от кадра к кадру."}},
         // 3.0.24-beta.107 (the owner 30.11: «когда двигаешься то трава мигает» - frames in a row at payon's bridge:
         // the world in the water dropping and coming back for a frame as the camera moved)
         {"mirror_plane_107", "3.0.24-beta.107", "effects.world_reflections",
