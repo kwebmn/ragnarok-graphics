@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.104 — what's new · 2026-11-30
+
+- For the flicker's analysis: the game's MCP has a frames tool - so many frames in a row as they are drawn (2-24), each into logs\frames-NN.png. What changes from one frame to the next (the grass blinking as you move) shows only so: a single shot every half second does not catch it. While the frames are written the game runs slower.
+
 # uaRO Graphics 3.0.24-beta.103 — what's new · 2026-11-30
 
 - 3D view, «Сусідні карти поруч»: payon's south bridge is one bridge again - both halves at one height. The second half is the bridge's copy on the next map pay_fild01, kept so that the bridge does not break off at the map's edge. It stood at the neighbour's height (its lift and its eased seam), so the halves overlapped with a step and the railing did not meet. Now such a copy is put at the height of our span it goes on from.
