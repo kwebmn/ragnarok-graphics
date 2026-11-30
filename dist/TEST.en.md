@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.109 — what's new · 2026-11-30
+
+- 3D view, «Трава у 3D-режимі»: the grass on the mossy bush by payon's totems (96, 66) no longer blinks while you stand still. After 3.0.24-beta.108 the tufts' colour eased smoothly, but some tufts on the bush found their root one frame and not the next, and came and went every frame. Now a tuft that was not there the last frame sprouts over a few frames, and one not found withers over a few frames. A tuft found every other frame stands steady, only lower. The blades' edges are now smoothed: an edge pixel is painted by the share the blade covers, not all or nothing. So DLAA's jitter of a fraction of a pixel no longer flips the edges every frame.
+
 # uaRO Graphics 3.0.24-beta.108 — what's new · 2026-11-30
 
 - 3D view, «Трава у 3D-режимі»: the grass blades no longer blink in colour, standing still or moving. On payon by the totems (96, 66) the pale tufts on the mossy bush turned light and olive from frame to frame. The driver took each tuft's colour anew every frame from the picture under its root and four points round it. Under DLAA the picture shifts a little every frame, so on the bush's mottled texture the colour under a root, and whether its neighbouring points were seen, changed every frame. Now a root (it stands on the world's grid) finds itself in the last frame, and its colour and its tuft's height ease towards the new ones instead of jumping. Found with frames in a row taken standing still.
