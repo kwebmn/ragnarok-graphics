@@ -1219,3 +1219,14 @@ TEST(fan_ease_halfway) {
     const view3d::Offset there = view3d::easeTo({0, 0}, {1, 0}, 1.0f);
     CHECK(there.dx == 1.0f && there.dz == 0.0f);  // no overshoot
 }
+
+// 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): [view3d] fan - on unless the file says 0
+TEST(config_view3d_fan_on_by_default) {
+    CHECK(parseConfig("").view3dFan);
+    CHECK(!parseConfig("[view3d]\nfan = 0\n").view3dFan);
+    const settings::IniSetting* row = settings::findSetting("view3d.fan");
+    CHECK(row != nullptr);
+    if (row) CHECK(settings::tokenOf(*row, parseConfig("")) == "1");
+    CHECK(appliesNow("view3d.fan"));
+    CHECK(!liveUpdate(parseConfig(""), parseConfig("[view3d]\nfan = 0\n")).next.view3dFan);
+}

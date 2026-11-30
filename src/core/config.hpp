@@ -1195,6 +1195,8 @@ struct Config {
     // 3.0.24-beta.116 (the 3D combat concept: «уголки или кольцо… выбор в настройках»): [view3d] crosshair - the 3D
     // view's crosshair in the game's cursors' style, four corners or a round ring about the game's dot
     CrosshairStyle view3dCrosshair = CrosshairStyle::Corners;
+    // 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): [view3d] fan - monsters in one cell drawn apart
+    bool view3dFan = true;
     // 3.0.19-beta.39: [view3d] face - standing, the character turned where the camera looks (core view3d::faceToward)
     bool view3dFace = true;
     // 3.0.19-beta.54 (the owner: «может персонажа по центру поставить в 3д?»): [view3d] shoulder - behind, the camera

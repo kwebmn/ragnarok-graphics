@@ -674,6 +674,9 @@ const std::vector<IniSetting>& iniSettings() {
         {"view3d", "crosshair", Page::Game, Control::Choice, 0, 0, 0, {"corners", "ring"},
          {Text::View3dCrosshairCorners, Text::View3dCrosshairRing}, Text::View3dCrosshair, Text::View3dCrosshairHint,
          ""},
+        // 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): monsters in one cell drawn apart, on
+        {"view3d", "fan", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFan, Text::View3dFanHint,
+         ""},
         // 3.0.19-beta.36 (the owner: «автонаводка на мобов раздражает»): the crosshair's pull, off
         {"view3d", "aim_pull", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAimPull,
          Text::View3dAimPullHint, ""},
@@ -1739,6 +1742,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "view3d.threat") return c.view3dThreat ? "1" : "0";  // 3.0.19-beta.36
     if (k == "view3d.aim_pull") return c.view3dAimPull ? "1" : "0";
     if (k == "view3d.crosshair") return crosshairToken(c.view3dCrosshair);  // 3.0.24-beta.116
+    if (k == "view3d.fan") return c.view3dFan ? "1" : "0";                  // 3.0.24-beta.118
     if (k == "view3d.face") return c.view3dFace ? "1" : "0";  // 3.0.19-beta.39
     if (k == "view3d.shoulder") return c.view3dShoulder ? "1" : "0";  // 3.0.19-beta.54
     if (k == "view3d.own_models") return c.view3dOwnModels ? "1" : "0";  // 3.0.20-beta.4

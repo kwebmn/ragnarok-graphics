@@ -9372,6 +9372,16 @@ constexpr Entry kTexts[] = {
      "Прицел 3D-режима в стиле курсоров игры: «Уголки» - четыре уголка вокруг точки, «Кольцо» - круглое кольцо "
      "вокруг точки. Бледный - никто не в прицеле, тёплый - монстр у прицела, красный - закреплённый."},
     {Text::View3dCrosshairCorners, "Corners", "Кутики", "Уголки"},
+    // 3.0.24-beta.118 (the 3D combat concept, piles «как справа»)
+    {Text::View3dFan, "Monsters in one cell - fanned", "Монстри в одній клітинці - віялом",
+     "Монстры в одной клетке - веером"},
+    {Text::View3dFanHint,
+     "In the 3D view monsters standing in one cell are drawn a little apart, in a fan - each one seen and aimed at on "
+     "its own. Where they really stand does not change.",
+     "У 3D-режимі монстри, що стоять в одній клітинці, малюються трохи нарізно, віялом, - кожного видно й можна взяти "
+     "на приціл окремо. Справжнє місце не змінюється.",
+     "В 3D-режиме монстры, стоящие в одной клетке, рисуются немного врозь, веером, - каждого видно и можно взять на "
+     "прицел отдельно. Настоящее место не меняется."},
     {Text::View3dCrosshairRing, "Ring", "Кільце", "Кольцо"},
     {Text::View3dFace, "Character faces the camera's way", "Персонаж дивиться за камерою",
      "Персонаж смотрит за камерой"},  // 3.0.19-beta.39
