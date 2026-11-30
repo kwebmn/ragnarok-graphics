@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.102 — what's new · 2026-11-30
+
+- 3D view, «Далекі орієнтири»: no magenta squares in an arc on the far tower north of geffen any more. The far landmarks' pictures made only the exact magenta 0xFF00FF see-through, while this tower's flags have a slightly different one, so they stayed magenta squares. Now the landmarks key magenta by the same rule as the game's ground and models nearby. The horizon is baked again once.
+
 # uaRO Graphics 3.0.24-beta.101 — what's new · 2026-11-30
 
 - For the analysis: in uaro-render64.log the line about the game's ground faces over our edge band now also tells how many upright faces were seen and how many of them left out, and how many of the game's draws of another shape were passed over (the dark line along hugel's sea).
