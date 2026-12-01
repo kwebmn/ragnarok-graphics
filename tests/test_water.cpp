@@ -158,23 +158,28 @@ TEST(water_a_wave_too_short_for_its_pixels_goes) {
     }
 }
 
-// 3.0.24-beta.129: the reflection's march by the water's own distance in the 3D view - 28 steps near, 14 growing 1.45
-// times past 250 (reaching as far: its hits fade out by 400 along the way), none past 700; the game's top view and a
-// weak card's lean water as before (the open sea's every pixel marched all 28 to the sky)
-TEST(water_the_reflections_march_by_the_waters_distance) {
+// 3.0.24-beta.130 (the owner on .129: «направил на скалу, там если двигать мышкой то блымает отражение в воде»): the
+// reflection's march the same at every distance - .129 took 14 coarser steps past 250 of the water's depth along the
+// look, and that line swept the water as the view turned: the rock's reflection jumped at it. In the 3D view it fades
+// out by the water's own distance (500 to 700 - the same as the view turns), none past; the top view as before
+TEST(water_the_reflections_march_the_same_and_fades_far_off) {
     int steps = 0;
     float grow = 0.0f;
-    water::marchOf(false, true, 100.0f, steps, grow);
+    water::marchOf(false, steps, grow);
     CHECK(steps == 28 && grow == 1.22f);
-    water::marchOf(false, true, 400.0f, steps, grow);
-    CHECK(steps == 14 && grow == 1.45f);
-    CHECK(2.0f * std::pow(1.45f, 14.0f) > 300.0f);  // the middle march still reaches past the hits' fading
-    water::marchOf(false, true, 900.0f, steps, grow);
-    CHECK(steps == 0);
-    water::marchOf(false, false, 900.0f, steps, grow);  // the game's top view: as before
-    CHECK(steps == 28 && grow == 1.22f);
-    water::marchOf(true, true, 100.0f, steps, grow);  // a weak card's lean water
+    water::marchOf(true, steps, grow);  // a weak card's lean water
     CHECK(steps == 10 && grow == 1.6f);
+    CHECK(water::reflectionFarOff(true, 100.0f) == 1.0f && water::reflectionFarOff(true, 500.0f) == 1.0f);
+    const float mid = water::reflectionFarOff(true, 600.0f);
+    CHECK(mid > 0.4f && mid < 0.6f);
+    CHECK(water::reflectionFarOff(true, 700.0f) == 0.0f && water::reflectionFarOff(true, 2000.0f) == 0.0f);
+    CHECK(water::reflectionFarOff(false, 2000.0f) == 1.0f);  // the game's top view: as before
+    float before = 2.0f;
+    for (int k = 0; k <= 100; ++k) {  // only fading as the water is further: no step
+        const float f = water::reflectionFarOff(true, float(k) * 10.0f);
+        CHECK(f <= before && before - f < 0.08f + (k == 0 ? 2.0f : 0.0f));  // a smoothstep over 200: at most 0.075
+        before = f;
+    }
 }
 
 // 3.0.24-beta.129: deep water - the bed through it a fiftieth at most: none of its shifted reads, no light on it
