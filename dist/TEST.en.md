@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.134 — what's new · 2026-12-01
+
+- 3D view, water (report R-DBYJYP «the reflection in the water blinks», gef_fild07): the world's reflection in the water no longer blinks. It was gathered twice a frame and came out incomplete every other frame: the shore's trees and rocks in the water came and went even with the camera still. Now it is gathered once a frame, whole.
+- Also, with «One sea»: the world in the water is mirrored about the water's real level, not a unit below it.
+
 # uaRO Graphics 3.0.24-beta.133 — what's new · 2026-12-01
 
 - 3D view, boats: they now appear on rivers and lakes that run past the map's edge, as long as no open sea lies just past that edge. In 3.0.24-beta.132 such water was left to the ships on every map with a sea drawn round it, so Payon, prt_fild08 and Umbala had no boats.
