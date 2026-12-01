@@ -1612,7 +1612,7 @@ void MapWorld::loop() {
                                         keepOff[size_t(y) * size_t(full.width) + size_t(x)] = 1;
                             }
                         own->lakes =
-                            vessels::lakesOf(full, w.waterLevel, w.waveHeight, !own->seaFrame.empty(), keepOff);
+                            vessels::lakesOf(full, w.waterLevel, w.waveHeight, own->sea, keepOff);
                         size_t room = 0;
                         for (const vessels::Lake& l : own->lakes) room += l.roomCells.size();
                         LOG_INFO("vessels: %s - the open sea round it %zu squares of %d cells for ships; %zu lake(s) "

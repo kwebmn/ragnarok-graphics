@@ -342,7 +342,7 @@ bool Lake::inRoom(float cx, float cy) const {
     return room[size_t(y) * size_t(width) + size_t(x)] != 0;
 }
 
-std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, bool sea,
+std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, const SeaGrid& sea,
                           const std::vector<uint8_t>& keepOff) {
     std::vector<Lake> lakes;
     const int W = g.width, H = g.height;
@@ -375,6 +375,16 @@ std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, b
             d = std::min({d, at(x + 1, y) + 3, at(x, y + 1) + 3, at(x + 1, y + 1) + 4, at(x - 1, y + 1) + 4});
         }
     const int least = int(std::ceil(kRoom * 3.0f));
+    // a cell by an edge with the open sea just past it (the file's places of a point kSeaStep and a half cells out)
+    const float out = 1.5f * float(kSeaStep), halfW = float(W) / 2.0f, halfH = float(H) / 2.0f, zoom = g.zoom;
+    const auto seaPast = [&](int x, int y) {
+        if (sea.open.empty()) return false;
+        const float cx = (float(x) + 0.5f - halfW) * zoom, cy = (float(y) + 0.5f - halfH) * zoom;
+        return (x < kSeaBand && sea.openAt((-out - halfW) * zoom, cy)) ||
+               (x >= W - kSeaBand && sea.openAt((float(W) + out - halfW) * zoom, cy)) ||
+               (y < kSeaBand && sea.openAt(cx, (-out - halfH) * zoom)) ||
+               (y >= H - kSeaBand && sea.openAt(cx, (float(H) + out - halfH) * zoom));
+    };
     std::vector<int> body(n, -1);
     std::vector<size_t> stack, members;
     int bodies = 0;
@@ -391,7 +401,8 @@ std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, b
             members.push_back(i);
             const int x = int(i % size_t(W)), y = int(i / size_t(W));
             bx0 = std::min(bx0, x), bx1 = std::max(bx1, x), by0 = std::min(by0, y), by1 = std::max(by1, y);
-            edge = edge || x < kSeaBand || y < kSeaBand || x >= W - kSeaBand || y >= H - kSeaBand;
+            if (!edge && (x < kSeaBand || y < kSeaBand || x >= W - kSeaBand || y >= H - kSeaBand))
+                edge = seaPast(x, y);
             const int nx[4] = {x - 1, x + 1, x, x}, ny[4] = {y, y, y - 1, y + 1};
             for (int k = 0; k < 4; ++k) {
                 if (nx[k] < 0 || ny[k] < 0 || nx[k] >= W || ny[k] >= H) continue;
@@ -400,7 +411,7 @@ std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, b
             }
         }
         ++bodies;
-        if (sea && edge) continue;  // the sea's, round the map
+        if (edge) continue;  // the sea's, round the map
         Lake l;
         l.x0 = bx0, l.y0 = by0, l.width = bx1 - bx0 + 1, l.height = by1 - by0 + 1, l.mapW = W;
         l.cells = int(members.size());

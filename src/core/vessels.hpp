@@ -96,10 +96,12 @@ bool shipAt(const Voyage& v, double seconds, Placed& out);  // false before it a
 bool clear(const Voyage& a, const Voyage& b);
 
 // The map's lakes and rivers a boat may keep to: its water's bodies (terrain::waterFlat's wet cells, four ways joined)
-// with room - cells kRoom or more from anything else (dry land, a cell of `keepOff`, the map's edge); on a map with a
-// sea round it (`sea`) not those within kSeaBand of its edge (the sea's). The kLakesMost biggest, at least kLeastRoom
-// cells of room each (the real maps 1.12: prt_fild08's river in four pieces of 24-229, payon's 1184, prt_fild04's lake
-// 13530 - a puddle of a few cells no boat's). `keepOff` (width x height, may be empty): cells no boat goes - players
+// with room - cells kRoom or more from anything else (dry land, a cell of `keepOff`, the map's edge); not one within
+// kSeaBand of an edge where `sea`'s open sea lies just past it (kSeaStep and a half cells out: the ships' -
+// 3.0.24-beta.133: .131 gave every body at the edge of a map with a sea's frame to the ships, and payon, prt_fild08 and
+// umbala, the sea drawn in the world sheet's gaps round them, had their rivers left with no boat). The kLakesMost
+// biggest, at least kLeastRoom cells of room each (the real maps 1.12: prt_fild08's river in four pieces of 24-229,
+// payon's 1184, prt_fild04's lake 13530 - a puddle of a few cells no boat's). `keepOff` (width x height, may be empty): cells no boat goes - players
 // walk there, a model of the map's stands over them
 constexpr float kRoom = 5.0f;  // cells: half the longest boat (86) and some
 constexpr int kSeaBand = 4, kLakesMost = 4, kLeastRoom = 40;
@@ -112,7 +114,7 @@ struct Lake {
     float deepest[2] = {0, 0};                   // its roomiest cell's middle (cells)
     bool inRoom(float cx, float cy) const;       // cells of the map's grid, fractional
 };
-std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, bool sea,
+std::vector<Lake> lakesOf(const gnd::Ground& g, float level, float waveHeight, const SeaGrid& sea,
                           const std::vector<uint8_t>& keepOff);
 
 // A boat on a lake: it turns to a spot of room it sees straight (every point of the way in room), goes there - eased at

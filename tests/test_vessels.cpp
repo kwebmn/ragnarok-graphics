@@ -72,6 +72,19 @@ float lineOff(const vessels::Voyage& v, float x, float z) {  // the eye's distan
     return std::fabs((x - v.from[0]) * dz - (z - v.from[1]) * dx) / len;
 }
 
+// 3.0.24-beta.133: the open sea round a 60 x 60 cells map (x and z -300..300) past the sides asked - the bed 20 under
+// its water at 10 there, land elsewhere; the frame over all
+vessels::SeaGrid seaPast(bool east, bool south, bool west, bool north) {
+    terrain::Mesh land;
+    quad(land, 300, -2000, 2000, 2000, east ? 30.0f : -20.0f);
+    quad(land, -2000, -2000, -300, 2000, west ? 30.0f : -20.0f);
+    quad(land, -300, -2000, 300, -300, north ? 30.0f : -20.0f);
+    quad(land, -300, 300, 300, 2000, south ? 30.0f : -20.0f);
+    std::vector<float> frame;
+    frameOver(frame, -2000, -2000, 2000, 2000, 10);
+    return vessels::seaOf(land, frame, 60, 60, 10.0f, 10.0f);
+}
+
 // a 60 x 60 cells ground, dry at 0; `wet` cells 30 deep (its water at 10, waves 1)
 gnd::Ground groundWith(const std::vector<std::vector<int>>& boxes) {
     gnd::Ground g;
@@ -266,11 +279,14 @@ TEST(vessels_ships_go_and_keep_apart) {
     }
 }
 
-// the lakes: the closed one with room kRoom off its shores; the narrow river none; the water at the edge the sea's on a
-// map with a sea, a lake's on one without; the cells kept off and those round them not room
+// the lakes: the closed one with room kRoom off its shores; the narrow river none; the water at the edge the sea's
+// where the open sea lies just past it, a lake's elsewhere (3.0.24-beta.133: .131's every body at a sea's map's edge
+// left payon's, prt_fild08's and umbala's rivers no boat - the sea drawn in the world sheet's gaps round them); the
+// cells kept off and those round them not room
 TEST(vessels_the_lakes_of_a_map) {
     const gnd::Ground g = groundWith({{20, 20, 39, 39}, {0, 5, 59, 7}, {40, 44, 59, 59}});
-    const std::vector<vessels::Lake> withSea = vessels::lakesOf(g, 10.0f, 1.0f, true, {});
+    const vessels::SeaGrid all = seaPast(true, true, true, true), none;
+    const std::vector<vessels::Lake> withSea = vessels::lakesOf(g, 10.0f, 1.0f, all, {});
     CHECK(withSea.size() == 1);
     if (withSea.size() == 1) {
         const vessels::Lake& l = withSea[0];
@@ -279,26 +295,31 @@ TEST(vessels_the_lakes_of_a_map) {
         CHECK(l.inRoom(30.0f, 30.0f) && !l.inRoom(21.5f, 30.0f) && !l.inRoom(30.0f, 38.5f) && !l.inRoom(5.0f, 6.0f));
         CHECK(std::fabs(l.deepest[0] - 30.0f) < 2.0f && std::fabs(l.deepest[1] - 30.0f) < 2.0f);
     }
-    const std::vector<vessels::Lake> without = vessels::lakesOf(g, 10.0f, 1.0f, false, {});
+    const std::vector<vessels::Lake> without = vessels::lakesOf(g, 10.0f, 1.0f, none, {});
     CHECK(without.size() == 2);
     if (without.size() == 2) CHECK(without[0].cells == 400 && without[1].cells == 320);
+    // the sea past the north edge alone: the water at the east and south edges a lake's still
+    const std::vector<vessels::Lake> north = vessels::lakesOf(g, 10.0f, 1.0f, seaPast(false, false, false, true), {});
+    CHECK(north.size() == 2);
+    const std::vector<vessels::Lake> east = vessels::lakesOf(g, 10.0f, 1.0f, seaPast(true, false, false, false), {});
+    CHECK(east.size() == 1);
     std::vector<uint8_t> off(3600, 0);  // a pier by the west shore: it and the cells round it no room
     for (int y = 29; y <= 30; ++y)
         for (int x = 21; x <= 22; ++x) off[size_t(y) * 60 + size_t(x)] = 1;
-    const std::vector<vessels::Lake> kept = vessels::lakesOf(g, 10.0f, 1.0f, true, off);
+    const std::vector<vessels::Lake> kept = vessels::lakesOf(g, 10.0f, 1.0f, all, off);
     CHECK(kept.size() == 1);
     if (kept.size() == 1)
         CHECK(!kept[0].inRoom(24.5f, 29.5f) && !kept[0].inRoom(26.5f, 30.5f) && kept[0].inRoom(33.0f, 33.0f));
     // a puddle with a few cells of room: no boat's
-    CHECK(vessels::lakesOf(groundWith({{20, 20, 31, 31}}), 10.0f, 1.0f, false, {}).empty());
-    CHECK(vessels::lakesOf(groundWith({{0, 5, 59, 7}}), 10.0f, 1.0f, false, {}).empty());
+    CHECK(vessels::lakesOf(groundWith({{20, 20, 31, 31}}), 10.0f, 1.0f, none, {}).empty());
+    CHECK(vessels::lakesOf(groundWith({{0, 5, 59, 7}}), 10.0f, 1.0f, none, {}).empty());
 }
 
 // a boat an hour on an L of a lake: never off its room, under way and at rest by turns, its bow turning no faster than
 // kTurn; another seed another way
 TEST(vessels_a_boat_keeps_to_its_lake) {
     const gnd::Ground g = groundWith({{10, 10, 49, 24}, {10, 10, 24, 49}});
-    const std::vector<vessels::Lake> lakes = vessels::lakesOf(g, 10.0f, 1.0f, false, {});
+    const std::vector<vessels::Lake> lakes = vessels::lakesOf(g, 10.0f, 1.0f, vessels::SeaGrid(), {});
     CHECK(lakes.size() == 1);
     if (lakes.size() != 1) return;
     const vessels::Lake& lake = lakes[0];
