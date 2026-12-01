@@ -1780,6 +1780,13 @@ bool Renderer::Impl::drawOwnWater() {
     // the map's edge), and the game's quads of it left out (draw(): a draw a cell)
     const bool oneSea = camera::wideView() && effects.oneSea && !g->waterFlat.chunks.empty() && g->waterType != 4;
     o.oneSea = oneSea;
+    // 3.0.24-beta.134: one sea leaves the game's own water quads out, and with them noteWaterLevel - the mirror's plane
+    // stayed the corner of whichever quad came first on the map, before its file was read (R-DBYJYP's gef_fild07: 21
+    // for its water at 20 - the world in it a unit low); our flat water's own level instead
+    if (oneSea) {
+        waterLevel = g->waterLevel * sign[1];
+        waterLevelKnown = true;
+    }
     const terrain::Mesh& ours = oneSea ? g->waterFlat : mesh;
     const size_t oursCount = oneSea ? ours.chunks.size() : std::min(g->nearWaterFrom, mesh.chunks.size());
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring

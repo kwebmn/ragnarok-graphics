@@ -3644,6 +3644,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
             [&m](const std::function<void(const gamemodels::Node&)>& each) { m.gameCards.each(each); });
     }
     m.gameModelsNow.presented();  // 3.0.20-beta.7: the frame's game models let go at its present alone (R-Y2JJKH)
+    m.handCastersToMirror();  // 3.0.24-beta.134: the frame's casters whole for the next frame's mirror
     m.newPicture();  // 0.19-0.23: the next frame's water, shadows, torches, colours, depth of field
     if (m.upscale) {  // part 3: the next frame - a new jitter, this camera the previous one, a clean layer
         ++m.upscaleFrame;

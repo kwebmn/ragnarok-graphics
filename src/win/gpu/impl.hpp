@@ -1445,6 +1445,19 @@ struct Renderer::Impl {
     // out of the game's draw. 3.0.20-beta.7 (R-Y2JJKH): the frame's own until its present (gameModelsNow.presented) - a
     // new picture is started by a clear of the whole picture too, the frame's first draw after the list: not here
     gamemodels::FrameState gameModelsNow;
+    // 3.0.24-beta.134 (R-DBYJYP «мигает отражение в воде», gef_fild07; measured with a still camera: the water by the
+    // far shore 5.9 % of its pixels changing frame to frame, 0.01 % with «World reflections» off, the waves and one sea
+    // no matter - the mirror's tree trunks there one frame, gone the next): the frame's casters handed to the next
+    // frame's mirror once, at its present, all of them worked out. newPicture swapped them at the game's clear too, with
+    // whatever had been noted by then - a part of a frame's, the mirror whole one frame and a part the next (Direct3D
+    // 11 swaps at its present alone)
+    void handCastersToMirror() {
+        flushCasters();
+        if (mirrorCollecting() && !sunCasters.empty()) {
+            mirrorVerts.swap(sunVerts);
+            mirrorCasters.swap(sunCasters);
+        }
+    }
     void newPicture() {
         ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
         ownState.decided = ownState.frame = ownState.drawn = ownState.likeTaken = false;  // 3.0.4-beta.10
@@ -1539,10 +1552,8 @@ struct Renderer::Impl {
         groundGroups.clear();
         groundTextures.clear();
         seamsDone = false;
-        if (mirrorCollecting() && !sunCasters.empty()) {  // 1.16: the last frame's casters for this one's mirror
-            mirrorVerts.swap(sunVerts);
-            mirrorCasters.swap(sunCasters);
-        }
+        // 1.16: the last frame's casters for this one's mirror - 3.0.24-beta.134: handed over at the present alone
+        // (handCastersToMirror), not here: the game's clear begins a picture too
         mirrorDone = mirrorMade = false;
         sunVerts.clear();  // 1.12
         sunCasters.clear();
