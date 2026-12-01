@@ -6,6 +6,7 @@
 #include "core/ground_cells.hpp"
 #include "core/sun_shadows.hpp"
 #include "core/terrain.hpp"
+#include "core/vessels.hpp"
 
 namespace uagfx::gpu {
 
@@ -99,6 +100,10 @@ struct OwnGround {
     // water's while none of the game's own water is near (the game's then: the same picture as its own)
     std::vector<Picture> waterPictures;
     int waterAnim = 3;
+    // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»; core/vessels): the open sea
+    // round it the ships sail (its outskirts and sea's frame) and the lakes and rivers its boats keep to
+    vessels::SeaGrid sea;
+    std::vector<vessels::Lake> lakes;
 };
 
 // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались в
@@ -107,6 +112,13 @@ struct OwnGround {
 struct AirshipModel {
     terrain::Mesh mesh;
     std::vector<OwnGround::Picture> pictures;
+};
+
+// 3.0.24-beta.131 (core/vessels): the ships' and the boats' models, read once a run - each at the middle with no turn,
+// at its kind's scale (the file's places, up along -y; its bottom at 0); one not read: no batches
+struct VesselModels {
+    AirshipModel ships[vessels::kShipKinds];
+    AirshipModel boats[vessels::kBoatKinds];
 };
 
 }  // namespace uagfx::gpu

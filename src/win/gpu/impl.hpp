@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/airships.hpp"
+#include "core/vessels.hpp"
 #include "core/cave_vault.hpp"
 #include "core/horizon.hpp"
 #include "core/real_horizon_show.hpp"
@@ -1451,6 +1452,7 @@ struct Renderer::Impl {
         ownState.oneSea = false;  // 3.0.24-beta.129
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
         airshipsDone = false;                    // 3.0.24-beta.74
+        vesselsDone = false;                     // 3.0.24-beta.131
         bandMade = false;                        // 3.0.24-beta.86
         farBend = own_ground::Bend{};             // 3.0.24-beta.78
         gameFog.beginFrame();
@@ -2001,6 +2003,32 @@ struct Renderer::Impl {
     };
     AirshipPass airshipPasses[airships::kShips];
     std::string airshipsTold;
+    // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»; win/gpu/vessels.cpp): the 3D
+    // view's ships on the open sea round the map and boats on its lakes (core/vessels), once a picture before its
+    // water - their pictures on the card for the run; each ship slot's voyage begun from the eye, each lake's boat
+    bool vesselsDue() const;
+    bool drawVessels();
+    bool vesselsDone = false;
+    std::vector<uint32_t> vesselIds[vessels::kShipKinds + vessels::kBoatKinds];
+    FrameRecord vesselRec;
+    struct ShipSlot {
+        vessels::Voyage voyage;
+        bool sailing = false;
+        int64_t number = 0;
+        double waitUntil = 0.0, since = -1.0;  // since: met mid-way, faded in from then
+    };
+    static constexpr int kShipSlots = 2;
+    ShipSlot shipSlots[kShipSlots];
+    struct LakeBoat {
+        vessels::Boat boat;
+        int kind = 0;
+        size_t lake = 0;
+    };
+    std::vector<LakeBoat> lakeBoats;
+    std::string vesselMap;
+    uint32_t vesselSerial = 0;
+    double vesselClock = 0.0;
+    bool vesselsTold = false;
     own_ground::Shading gameFog;
     bool gameAloneDrawn = false, gameLikeTaken = false;
     uint32_t gameFogVertices = 0;
