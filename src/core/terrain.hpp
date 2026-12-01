@@ -108,5 +108,9 @@ std::vector<uint8_t> restingOn(const gnd::Ground& g, const Mesh& models);
 // up along -y), flat at the level (the waves' rise and fall, a unit or so, left out), its corners' texture coordinates
 // the cell's place modulo four a quarter each; by the ground's chunks, one batch each (the water's one texture)
 Mesh water(const gnd::Ground& g, float level, float waveHeight);
+// 3.0.24-beta.129 (the owner's «делай 1-5», 1 - one sea in the 3D view): the same water, its cells joined into
+// rectangles within each chunk (greedy: along the row, then down), flat at the level, its picture by the world's place
+// - a quarter a cell from the map's corner, repeated by the sampler's wrap (a quad a cell drawn each frame before)
+Mesh waterFlat(const gnd::Ground& g, float level, float waveHeight);
 
 }  // namespace uagfx::terrain

@@ -637,6 +637,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dFarMapsHint, "", &E::farMaps},
         {"view3d", "world_sea", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dWorldSea,
          Text::View3dWorldSeaHint, "", &E::worldSea},
+        // 3.0.24-beta.129: the map's water ours, one flat sea with its neighbours'
+        {"view3d", "one_sea", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dOneSea,
+         Text::View3dOneSeaHint, "", &E::oneSea},
         // 3.0.24-beta.96: a check - one part of the 3D world left out (the debug page)
         {"view3d", "hide_part", Page::Debug, Control::Choice, 0, 6, 1, {"0", "1", "2", "3", "4", "5", "6"},
          {Text::HidePartNone, Text::HidePartRing, Text::HidePartOutskirts, Text::HidePartTheirWater,

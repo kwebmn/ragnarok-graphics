@@ -87,6 +87,9 @@ struct OwnGround {
     // 3.0.4-beta.20 (the own ground on every map): its water as the game lays it (core/terrain.hpp water) - drawn past
     // the game's far plane, where the game lays none; its kind (4 lava) and level
     terrain::Mesh water;
+    // 3.0.24-beta.129 ([view3d] one_sea): our part of it joined into rectangles, flat (core terrain::waterFlat) - the
+    // 3D view's, with `water`'s neighbours' chunks (from nearWaterFrom) after it
+    terrain::Mesh waterFlat;
     int waterType = -1;
     float waterLevel = 0.0f;
     // 3.0.4-beta.23: its waves as the game lifts them (core/water.hpp waveAt): their height, pitch and speed

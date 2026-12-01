@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -139,4 +140,86 @@ TEST(water_mirror_plane_is_the_maps_still_level) {
     CHECK(water::mirrorPlane(30.0f, true, 10.0f, 1.0f) == 30.0f);   // not the file's water: the corner seen
     CHECK(water::mirrorPlane(10.9f, false, 10.0f, 1.0f) == 10.9f);  // no file: the corner seen
     CHECK(water::mirrorPlane(7.0f, true, 10.0f, -2.5f) == 10.0f);   // a height given below 0: its size
+}
+
+// 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее и не грузила карту и красивее?»,
+// «делай 1-5»): a wave's share by how many pixels its length spans there (water_ps waveSlopeLimited) - whole from 6,
+// none under 2: far off the short ones fell between the pixels and made a band of stripes under the horizon
+TEST(water_a_wave_too_short_for_its_pixels_goes) {
+    CHECK(water::keepOfWave(6.0f, 1.0f) == 1.0f && water::keepOfWave(60.0f, 1.0f) == 1.0f);
+    CHECK(water::keepOfWave(2.0f, 1.0f) == 0.0f && water::keepOfWave(1.0f, 1.0f) == 0.0f);
+    const float mid = water::keepOfWave(4.0f, 1.0f);
+    CHECK(mid > 0.4f && mid < 0.6f);
+    float before = -1.0f;
+    for (int k = 1; k <= 100; ++k) {  // the pixel ever smaller: the wave only comes in
+        const float keep = water::keepOfWave(1.0f, 1.0f / float(k));
+        CHECK(keep >= before);
+        before = keep;
+    }
+}
+
+// 3.0.24-beta.129: the reflection's march by the water's own distance in the 3D view - 28 steps near, 14 growing 1.45
+// times past 250 (reaching as far: its hits fade out by 400 along the way), none past 700; the game's top view and a
+// weak card's lean water as before (the open sea's every pixel marched all 28 to the sky)
+TEST(water_the_reflections_march_by_the_waters_distance) {
+    int steps = 0;
+    float grow = 0.0f;
+    water::marchOf(false, true, 100.0f, steps, grow);
+    CHECK(steps == 28 && grow == 1.22f);
+    water::marchOf(false, true, 400.0f, steps, grow);
+    CHECK(steps == 14 && grow == 1.45f);
+    CHECK(2.0f * std::pow(1.45f, 14.0f) > 300.0f);  // the middle march still reaches past the hits' fading
+    water::marchOf(false, true, 900.0f, steps, grow);
+    CHECK(steps == 0);
+    water::marchOf(false, false, 900.0f, steps, grow);  // the game's top view: as before
+    CHECK(steps == 28 && grow == 1.22f);
+    water::marchOf(true, true, 100.0f, steps, grow);  // a weak card's lean water
+    CHECK(steps == 10 && grow == 1.6f);
+}
+
+// 3.0.24-beta.129: deep water - the bed through it a fiftieth at most: none of its shifted reads, no light on it
+TEST(water_the_bed_shows_through_shallow_water_only) {
+    CHECK(water::bedShows(2.0f, 0.5f) && water::bedShows(30.0f, 1.0f));  // clear water shows a deep bed
+    CHECK(!water::bedShows(40.0f, 0.0f) && !water::bedShows(400.0f, 0.5f));
+    CHECK(water::bedShows(0.0f, 0.0f));
+}
+
+// 3.0.24-beta.129 (the owner: «вода как будто с одной повторяющейся текстурой»): the share of the turned picture -
+// wide soft patches over the world, 0-1, evened out far off
+TEST(water_the_two_pictures_mix_in_wide_patches) {
+    float low = 1e9f, high = -1e9f;
+    for (int x = 0; x < 2000; x += 25)
+        for (int z = 0; z < 2000; z += 25) {
+            const float m = water::tileMix(float(x), float(z), 100.0f);
+            CHECK(m >= 0.0f && m <= 1.0f);
+            low = std::min(low, m);
+            high = std::max(high, m);
+        }
+    CHECK(low < 0.25f && high > 0.75f);  // both pictures show somewhere
+    // wide: neighbouring cells alike
+    CHECK(std::fabs(water::tileMix(100.0f, 100.0f, 100.0f) - water::tileMix(110.0f, 100.0f, 100.0f)) < 0.1f);
+    CHECK(std::fabs(water::tileMix(333.0f, 777.0f, 2000.0f) - 0.5f) < 1e-4f);  // far off: even
+}
+
+// 3.0.24-beta.129 («делай 1-5», 3): the sky map's place of a way and back - the azimuth across, the rise up by the
+// square root (more rows by the horizon), a tenth under the horizon at its bottom
+TEST(water_the_sky_map_holds_every_way_over_the_water) {
+    CHECK(water::kSkyMapW == 256 && water::kSkyMapH == 64);
+    for (int i = 0; i < 16; ++i)
+        for (int j = 1; j < 16; ++j) {
+            const float u = (float(i) + 0.5f) / 16.0f, v = float(j) / 16.0f;
+            float dir[3], u2 = 0.0f, v2 = 0.0f;
+            water::skyMapWay(u, v, dir);
+            CHECK(std::fabs(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] - 1.0f) < 1e-4f);  // a way
+            water::skyMapUv(dir, u2, v2);
+            CHECK(std::fabs(u2 - u) < 1e-4f && std::fabs(v2 - v) < 1e-4f);  // and back
+        }
+    float u = 0.0f, v = 0.0f;
+    const float zenith[3] = {0.0f, -1.0f, 0.0f}, horizon[3] = {1.0f, 0.0f, 0.0f}, under[3] = {0.0f, 1.0f, 0.0f};
+    water::skyMapUv(zenith, u, v);
+    CHECK(std::fabs(v - 1.0f) < 1e-5f);
+    water::skyMapUv(horizon, u, v);
+    CHECK(v > 0.25f && v < 0.35f);  // the horizon's row low on it: more of it over the horizon's band
+    water::skyMapUv(under, u, v);
+    CHECK(v == 0.0f);  // straight down: its bottom row
 }

@@ -156,7 +156,8 @@ constexpr UINT kRtvAoDepth = kRtvGrassTiles + 1;  // 3.0.5-beta.21: the soft sha
 constexpr UINT kRtvGrassRoots = kRtvAoDepth + 1;  // 3.0.20-beta.47: the 3D view's grass's roots (meadow_roots_ps)
 constexpr UINT kRtvGrassRootsNow = kRtvGrassRoots + 1;  // 3.0.24-beta.110: the frame's own roots, before they are held
 constexpr UINT kRtvGrassNearest = kRtvGrassRootsNow + 1;  // 3.0.24-beta.124: the nearest blade a pixel shows
-constexpr UINT kRtvCount = kRtvGrassNearest + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
+constexpr UINT kRtvWaterSky = kRtvGrassNearest + 1;  // 3.0.24-beta.129: the sky the water reflects
+constexpr UINT kRtvCount = kRtvWaterSky + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
@@ -1447,6 +1448,7 @@ struct Renderer::Impl {
         ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
         ownState.decided = ownState.frame = ownState.drawn = ownState.likeTaken = false;  // 3.0.4-beta.10
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
+        ownState.oneSea = false;  // 3.0.24-beta.129
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
         airshipsDone = false;                    // 3.0.24-beta.74
         bandMade = false;                        // 3.0.24-beta.86
@@ -1474,6 +1476,7 @@ struct Renderer::Impl {
             mapWorld.setOwnGround(false);
         }
         waterCopied = false;  // 0.19: its water copies what is under it anew
+        waterSkyReady = false;  // 3.0.24-beta.129: its sky map drawn anew with them
         waterTiming = false;  // 3.0.24-beta.42: one left open with the last frame's list goes untold
         waterMore = false;    // 3.0.24-beta.53
         darknessRec.reset();  // 2.6.18
@@ -1861,6 +1864,9 @@ struct Renderer::Impl {
         // quads (lava's: the map's light); drawn before the picture's first of the game's own, or at the interface
         uint32_t waterTexture = 0, waterColour = 0;
         bool waterLikeKnown = false, waterDrawn = false, waterWaitLogged = false;
+        // 3.0.24-beta.129 ([view3d] one_sea): the map's water drawn whole by us this frame (core terrain::waterFlat,
+        // from the camera on) - the game's quads of it left out (draw())
+        bool oneSea = false;
         bool waterGame = false;  // this picture's waterTexture the game's own (its first water quad)
         // 3.0.4-beta.23: the phase of the game's waves, read from its first water quad of a picture, and when
         int wavePhase = 0;
@@ -1875,6 +1881,7 @@ struct Renderer::Impl {
         // 3.0.24-beta.77 (R-EE2R7D: the own water 1.08 ms a picture): its chunks in view, then a thread's run of them
         // (drawOwnWater) - pieces of 65535 corners at most, in their order
         struct WaterSeen {
+            const terrain::Mesh* mesh = nullptr;  // 3.0.24-beta.129: ours joined (one sea) or the water's own
             uint32_t chunk = 0;
             bool theirs = false;
             float start = 0.0f;
@@ -2288,6 +2295,17 @@ struct Renderer::Impl {
     UINT grass3dCardSrv = kNoSrv;
     bool grass3dCardFailed = false;
     bool ensureGrassCard();  // false: none (no grass in the 3D view)
+    // 3.0.24-beta.129 (the owner's «делай 1-5», 3): the sky the water reflects drawn once a frame into a small picture
+    // (water_sky_ps, core water::kSkyMapW x kSkyMapH) after the water's copies in the 3D view under the open sky - its
+    // draws read it (t1, stage0.y bit 30) in place of skyAlong's clouds, stars and ranges for each of their pixels
+    ID3DBlob* waterSkyPs = nullptr;
+    ID3D12PipelineState* waterSkyPipeline = nullptr;
+    ID3D12Resource* waterSky = nullptr;
+    D3D12_RESOURCE_STATES waterSkyState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    UINT waterSkySrv = kNoSrv;
+    bool waterSkyFailed = false;
+    bool waterSkyReady = false;  // this frame's
+    bool drawWaterSky();
     ID3D12PipelineState* grass3dHoldPipeline = nullptr;
     ID3D12Resource* grass3dRootsNow = nullptr;
     D3D12_RESOURCE_STATES grass3dRootsNowState = D3D12_RESOURCE_STATE_RENDER_TARGET;

@@ -3,6 +3,9 @@
 #include <d3d12.h>
 
 #include "core/d3d7.hpp"
+#include "core/game_camera.hpp"
+#include "core/view3d.hpp"
+#include "core/water.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 
@@ -188,6 +191,63 @@ bool Renderer::Impl::copyScene() {
         return false;
     }
     waterReady = true;
+    waterSkyReady = drawWaterSky();  // 3.0.24-beta.129
+    return true;
+}
+
+// 3.0.24-beta.129 (the owner's «делай 1-5», 3: «быстрее и не грузила карту»): the sky the water reflects, once a frame
+// into kSkyMapW x kSkyMapH (water_sky_ps with the water draws' own sky: draw()'s) - in the 3D view under the open sky;
+// false: none (each water pixel works its sky out as before)
+bool Renderer::Impl::drawWaterSky() {
+    if (!camera::wideView() || !mapOutdoors || !waterSkyPs || !presentVs || waterSkyFailed) return false;
+    constexpr int kW = water::kSkyMapW, kH = water::kSkyMapH;
+    if (!waterSkyPipeline) {
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC p =
+            fullScreenPipeline(root, presentVs, waterSkyPs, DXGI_FORMAT_R8G8B8A8_UNORM, 1);
+        if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                       reinterpret_cast<void**>(&waterSkyPipeline)))) {
+            waterSkyPipeline = nullptr;
+            waterSkyFailed = true;
+            LOG_ERROR("water: the sky map's pipeline failed - each water pixel works its sky out as before");
+            return false;
+        }
+    }
+    if (!waterSky) {
+        const D3D12_RESOURCE_FLAGS drawn = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+        waterSky = createTexture2D(device, kW, kH, 1, DXGI_FORMAT_R8G8B8A8_UNORM, drawn,
+                                   D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr);
+        waterSkyState = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        if (waterSky && waterSkySrv == kNoSrv) waterSkySrv = allocSrv();
+        if (!waterSky || waterSkySrv == kNoSrv) {
+            discard(waterSky);
+            waterSky = nullptr;
+            waterSkyFailed = true;
+            LOG_ERROR("water: no video memory for the sky map - each water pixel works its sky out as before");
+            return false;
+        }
+        nameResource(waterSky, "water, the sky it reflects");
+        device->CreateRenderTargetView(waterSky, nullptr, rtvHandle(kRtvWaterSky));
+        device->CreateShaderResourceView(waterSky, nullptr, cpuSrvHandle(waterSkySrv));
+        LOG_INFO("water: the sky it reflects drawn once a frame into %dx%d (water_sky_ps) - not worked out each pixel",
+                 kW, kH);
+    }
+    Constants c{};
+    const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
+    const view3d::Sky sky = view3d::skyOf(night, !mapOutdoors);
+    std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
+    c.fogColor[3] = 2.0f;
+    c.hole[0] = night;
+    c.hole[1] = 1.0f + float(skyPartsNow());
+    float toSun[3] = {0.0f, 0.0f, 0.0f};
+    if (skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);
+    c.sharpen = waterTime();
+    c.targetSize[0] = float(kW);
+    c.targetSize[1] = float(kH);
+    transition(waterSky, waterSkyState, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    if (!effectPass(waterSkyPipeline, waterSky, waterSkyState, rtvHandle(kRtvWaterSky), kW, kH, c, sceneColorSrv,
+                    false))
+        return false;
+    transition(waterSky, waterSkyState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     return true;
 }
 

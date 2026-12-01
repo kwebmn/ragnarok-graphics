@@ -767,3 +767,51 @@ TEST(terrain_knows_where_a_model_rests_on_the_ground) {
     CHECK(r[4 * 8 + 2] == 0 && r[4 * 8 + 5] == 0 && r[3 * 8 + 3] == 0);
     CHECK(r[0 * 8 + 6] == 0);
 }
+
+// 3.0.24-beta.129 (the owner's «делай 1-5», 1 - one sea): the map's water for the 3D view - its cells joined into
+// rectangles within each chunk (a quad a cell before: 13121 quads on cmd_fild02, every one worked each frame), flat at
+// the level, its picture by the world's place (every four cells, the sampler's wrap) - the same cells covered
+TEST(terrain_flat_water_joins_its_cells) {
+    gnd::Ground g;
+    g.width = 20, g.height = 12, g.zoom = 10.0f;
+    g.surfaces.resize(1);
+    g.cells.resize(size_t(g.width) * size_t(g.height));
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
+            c.top = 0;
+            const bool island = x >= 5 && x <= 7 && y >= 3 && y <= 6;  // dry land in the sea
+            for (float& h : c.h) h = island ? -5.0f : 8.0f;  // the sea's bed 8 under the ground's 0
+        }
+    g.cells[size_t(10) * size_t(g.width) + 15].top = -1;  // no top: no water
+    const terrain::Mesh cells = terrain::water(g, 1.0f, 0.4f);
+    const terrain::Mesh flat = terrain::waterFlat(g, 1.0f, 0.4f);
+    // the same cells: each cell's middle under exactly one rectangle of the flat water, as under one quad of the cells'
+    const auto covers = [](const terrain::Mesh& m, float x, float z) {
+        int n = 0;
+        for (size_t q = 0; q + 3 < m.vertices.size(); q += 4) {
+            float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f};
+            for (size_t k = q; k < q + 4; ++k) {
+                lo[0] = std::min(lo[0], m.vertices[k].pos[0]), hi[0] = std::max(hi[0], m.vertices[k].pos[0]);
+                lo[1] = std::min(lo[1], m.vertices[k].pos[2]), hi[1] = std::max(hi[1], m.vertices[k].pos[2]);
+            }
+            n += x > lo[0] && x < hi[0] && z > lo[1] && z < hi[1];
+        }
+        return n;
+    };
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            const float wx = (float(x) + 0.5f - 10.0f) * 10.0f, wz = (float(y) + 0.5f - 6.0f) * 10.0f;
+            CHECK_EQ(covers(flat, wx, wz), covers(cells, wx, wz));
+        }
+    CHECK(flat.vertices.size() * 6 < cells.vertices.size());  // far fewer
+    for (const terrain::Vertex& v : flat.vertices) {
+        CHECK(v.pos[1] == 1.0f);  // flat at the level
+        // its picture by the world's place: a quarter a cell, from the map's corner
+        CHECK(std::fabs(v.uv[0] - (v.pos[0] / 10.0f + 10.0f) * 0.25f) < 1e-4f);
+        CHECK(std::fabs(v.uv[1] - (v.pos[2] / 10.0f + 6.0f) * 0.25f) < 1e-4f);
+    }
+    CHECK_EQ(flat.chunks.size(), cells.chunks.size());  // the same chunks (their boxes for the view)
+    for (size_t k = 0; k < flat.chunks.size() && k < cells.chunks.size(); ++k)
+        CHECK(flat.chunks[k].cellX == cells.chunks[k].cellX && flat.chunks[k].cellY == cells.chunks[k].cellY);
+}

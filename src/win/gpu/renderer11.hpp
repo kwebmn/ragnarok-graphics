@@ -875,6 +875,13 @@ private:
     bool waterCopied_ = false;  // this frame's copies made (or could not be)
     bool waterMore_ = false;    // 3.0.24-beta.53: a later run of the water's timed (kTimeWaterMore11)
     bool waterReady_ = false;   // ... and the water is drawn from them
+    // 3.0.24-beta.129 (Direct3D 12's drawWaterSky): the sky the water reflects, once a frame into a small picture
+    // after its copies (water_sky_ps) - its draws read it at t1 (stage0.y bit 30)
+    ID3D11PixelShader* waterSkyPs_ = nullptr;
+    Target waterSky_;
+    bool waterSkyFailed_ = false;
+    bool waterSkyReady_ = false;
+    bool drawWaterSky();
     bool cameraValid_ = false;
     float viewToWorld_[12] = {};
     LARGE_INTEGER waterClock_{};

@@ -263,6 +263,8 @@ Renderer11::~Renderer11() {
     dropTarget(grass3dRootsNow_);  // 3.0.24-beta.110
     drop(grass3dHoldPs_);
     drop(grass3dNearestPs_);  // 3.0.24-beta.124
+    drop(waterSkyPs_);  // 3.0.24-beta.129
+    dropTarget(waterSky_);
     dropTarget(grass3dNearest_);
     drop(nearestBlend_);
     drop(grassCardSampler_);  // 3.0.24-beta.111
@@ -516,7 +518,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
         bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
         bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
         bool lean = false;      // 2.5: with UAGFX_LEAN (draw_lean_ps: the world's extras left out)
-    } wants[76] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
+    } wants[77] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
                    {"present_vs", vs, shaderSource(), {}}, {"present_ps", ps, shaderSource(), {}},
                    {"clear_vs", vs, kClearSource, {}},     {"clear_ps", ps, kClearSource, {}},
                    {"grade_ps", ps, shaderSource(), {}},  // 0.59: the colours (Effects page)
@@ -583,7 +585,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
                    {"meadow_roots_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.47: the 3D grass's roots
                    {"sky3d_haze_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
                    {"meadow_hold_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.110: the 3D grass's roots held
-                   {"meadow_near_ps", ps, shaderSource(), {}, true}};  // 3.0.24-beta.124: the nearest blade
+                   {"meadow_near_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.124: the nearest blade
+                   {"water_sky_ps", ps, shaderSource(), {}, true}};  // 3.0.24-beta.129: the sky the water reflects
     const uint64_t key = shader_cache::keyOf(std::string(shaderSource()) + kClearSource + "direct3d 11");
     std::vector<shader_cache::Shader> kept;
     {
@@ -744,6 +747,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
     if (wants[73].code.empty() || !psOf(wants[73], sky3dHazePs_)) sky3dHazePs_ = nullptr;  // 3.0.20-beta.48
     if (wants[74].code.empty() || !psOf(wants[74], grass3dHoldPs_)) grass3dHoldPs_ = nullptr;  // 3.0.24-beta.110
     if (wants[75].code.empty() || !psOf(wants[75], grass3dNearestPs_)) grass3dNearestPs_ = nullptr;  // .124
+    if (wants[76].code.empty() || !psOf(wants[76], waterSkyPs_)) waterSkyPs_ = nullptr;  // 3.0.24-beta.129
     if (!wants[1].safe && !wants[22].safe) {  // 2.5.16: none where the player's compiler took the draw shader badly
         std::vector<shader_cache::Shader> all;
         for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
@@ -1870,6 +1874,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         // bed (Direct3D 12's since 2.4, never set here until now)
         c.twin[3] = waterLife();
         if (mirrorMade_) c.stage0[1] |= 1u << 27;  // 2.5.9 (draw.cpp 1.16): the world mirrored (t5)
+        if (waterSkyReady_ && waterSky_.srv) c.stage0[1] |= 1u << 30;  // 3.0.24-beta.129: its sky map (t1)
         if (camera::wideView() && c.fogEnable == 0) {  // 3.0.19-beta.41: the 3D view's horizon its sky (water_ps)
             const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
             const view3d::Sky sky = view3d::skyOf(night, !outdoors_);
@@ -2105,7 +2110,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     is.raster = rasterState(d3dmap::cullOf(s.cull), behindGround(s, d.fvf, groundDrawn_) &&
                                                         !((light_ & light::kWorld16) && world16Ok_));
     is.srvs[0] = srvs[0];
-    is.srvs[1] = srvs[1];
+    is.srvs[1] = water && waterSkyReady_ && waterSky_.srv ? waterSky_.srv : srvs[1];  // 3.0.24-beta.129: its sky map
     is.srvs[2] = mat;
     is.srvs[3] = hilly ? hillsSrv_ : nullptr;  // 2.5.9
     is.layout = layout_[d.fvf == d3d7::FVF_TL2 ? 1 : 0];
@@ -2331,6 +2336,34 @@ bool Renderer11::copyForWater() {
     }
     ctx_->CopyResource(depthCopy_, depth_);
     waterReady_ = true;
+    waterSkyReady_ = drawWaterSky();  // 3.0.24-beta.129
+    return true;
+}
+
+// 3.0.24-beta.129 (Direct3D 12's drawWaterSky): the sky the water reflects, once a frame into kSkyMapW x kSkyMapH -
+// in the 3D view under the open sky; false: none (each water pixel works its sky out as before)
+bool Renderer11::drawWaterSky() {
+    if (!camera::wideView() || !outdoors_ || !waterSkyPs_ || waterSkyFailed_) return false;
+    constexpr int kW = water::kSkyMapW, kH = water::kSkyMapH;
+    if (!waterSky_.texture && !makeTarget(waterSky_, kW, kH, DXGI_FORMAT_R8G8B8A8_UNORM)) {
+        waterSkyFailed_ = true;
+        LOG_ERROR("water (Direct3D 11): no memory for the sky map - each water pixel works its sky out as before");
+        return false;
+    }
+    Constants c{};
+    const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
+    const view3d::Sky sky = view3d::skyOf(night, !outdoors_);
+    std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
+    c.fogColor[3] = 2.0f;
+    c.hole[0] = night;
+    c.hole[1] = 1.0f + float(skyPartsNow());
+    float toSun[3] = {0.0f, 0.0f, 0.0f};
+    if (skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);
+    c.sharpen = waterTime();
+    c.targetSize[0] = float(kW);
+    c.targetSize[1] = float(kH);
+    maskPass(waterSkyPs_, waterSky_, c, scene_.srv, nullptr);
+    targetBound_ = false;  // the next draw binds the target, the viewport and the game's shaders again
     return true;
 }
 
@@ -2882,6 +2915,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     }
     endWaterTiming();  // 3.0.24-beta.42: before the frame's queries close
     waterCopied_ = waterReady_ = false;  // 0.99
+    waterSkyReady_ = false;  // 3.0.24-beta.129
     waterMore_ = false;                  // 3.0.24-beta.53
     materialsMade_ = 0;  // 1.14
     flames_.clear();

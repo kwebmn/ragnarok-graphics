@@ -2088,6 +2088,9 @@ void Renderer::Impl::destroy() {
     releaseCom(grass3dHoldPipeline);
     releaseCom(grass3dNearestPipeline);  // 3.0.24-beta.124
     releaseCom(grass3dNearest);
+    releaseCom(waterSkyPipeline);  // 3.0.24-beta.129
+    releaseCom(waterSky);
+    waterSkyFailed = waterSkyReady = false;
     grass3dNearestWidth = grass3dNearestHeight = 0;
     grass3dNearestFailed = false;
     grass3dLastMap.clear();
