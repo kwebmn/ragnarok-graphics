@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.132 — what's new · 2026-12-01
+
+- 3D view, ships (after report R-PJA97A: «the ship ... farther out at sea»): a ship sails only the open sea, 300 units or more off any land, and passes 600–1200 off you. It no longer goes into straits between cliffs or by the mountains past the map's edge. It also keeps off the neighbouring maps' models in the water: piers, rocks, moored ships. Two ships never meet.
+- Ships no longer appear or vanish in sight. A new ship comes out only from past the sight's end, and none appears mid-sea as you enter a map. If its way ends where you can see it (you walked to the shore or flew the camera toward it), it doesn't vanish: it turns smoothly and sails on, or lies at anchor until it can leave.
+
 # uaRO Graphics 3.0.24-beta.131 — what's new · 2026-12-01
 
 - 3D view: ships at sea and boats on lakes. By a map on the sea (Alberta, Izlude, Comodo, cmd_fild02's beach) the game's ships sail the open sea far past the map's edge: Alberta's galleon, Izlude's ship, Moscovia's oared ship. They come out of the haze and go into it again, one or two at a time, swaying on the waves. They never come into the map's own water, so they never pass through a pier, a rock or a player.
