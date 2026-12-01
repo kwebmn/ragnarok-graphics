@@ -54,6 +54,19 @@ vessels::SeaGrid testSea() {
     return vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f);
 }
 
+// 3.0.24-beta.132 (the owner on .131, R-PJA97A: «горы возле корабля смотрятся не очень. сам корабль возможно имеет
+// смысл где-то дальше в море нарисовать» - Izlude's ship in a strait between two cliffs of the land past the edge): a
+// sea only in a strait 200 wide between land - the frame over all of it
+vessels::SeaGrid straitSea() {
+    terrain::Mesh land;
+    quad(land, -2000, -2000, 600, 2000, -20);  // land west of the strait (the map in it)
+    quad(land, 600, -2000, 800, 2000, 30);     // the strait's bed
+    quad(land, 800, -2000, 2000, 2000, -20);   // land east of it
+    std::vector<float> frame;
+    frameOver(frame, -2000, -2000, 2000, 2000, 10);
+    return vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f);
+}
+
 float lineOff(const vessels::Voyage& v, float x, float z) {  // the eye's distance to the voyage's line
     const float dx = v.to[0] - v.from[0], dz = v.to[1] - v.from[1], len = std::hypot(dx, dz);
     return std::fabs((x - v.from[0]) * dz - (z - v.from[1]) * dx) / len;
@@ -111,6 +124,26 @@ TEST(vessels_the_bow_along_the_way) {
             }
 }
 
+// 3.0.24-beta.132 (the owner: «и учти чтобы корабли не врезались»): a model standing in the sea (a neighbour's pier,
+// a rock, a moored ship) - its squares no sea and the room round it less; one high over the water (a cliff's top) none
+TEST(vessels_models_in_the_sea_are_kept_off) {
+    terrain::Mesh models;
+    quad(models, 880, -20, 920, 20, 10.0f - 60.0f);       // a rock 60 over the water at (900, 0)
+    quad(models, 880, 580, 920, 620, 10.0f - 500.0f);     // something 500 up at (900, 600)
+    terrain::Mesh land;
+    quad(land, 200, -2000, 2000, 2000, 30);
+    quad(land, -2000, -2000, -200, 2000, -20);
+    quad(land, -200, -2000, 200, -200, 30);
+    quad(land, -200, 200, 200, 2000, 30);
+    std::vector<float> frame;
+    frameOver(frame, -2000, -2000, 1500, 2000, 10);
+    const vessels::SeaGrid with = vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f, &models);
+    const vessels::SeaGrid without = vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f);
+    CHECK(!with.openAt(900.0f, 0.0f) && without.openAt(900.0f, 0.0f));
+    CHECK(with.roomAt(900.0f, 250.0f) < vessels::kOffLand && without.roomAt(900.0f, 250.0f) >= vessels::kOffLand);
+    CHECK(with.openAt(900.0f, 600.0f));
+}
+
 // the open sea: under the frame, over the bed, off the map, off land and the island; a square by the island open, not
 // clear (its neighbour is the island's); past the frame none
 TEST(vessels_the_open_sea_round_a_map) {
@@ -130,7 +163,7 @@ TEST(vessels_the_open_sea_round_a_map) {
 // kNearest-kFarthest off the eye; the same for the same seed, slot and number; none on a map without a sea
 TEST(vessels_a_voyage_over_the_open_sea) {
     const vessels::SeaGrid sea = testSea();
-    const float reach = 900.0f;
+    const float reach = 1600.0f;
     int found = 0;
     for (int64_t n = 0; n < 12; ++n) {
         vessels::Voyage v;
@@ -145,16 +178,64 @@ TEST(vessels_a_voyage_over_the_open_sea) {
         for (float t = 0.0f; t <= len; t += 10.0f) {
             const float x = v.from[0] + (v.to[0] - v.from[0]) * t / len;
             const float z = v.from[1] + (v.to[1] - v.from[1]) * t / len;
-            if (std::hypot(x - 150.0f, z) <= reach - vessels::kSample) CHECK(sea.openAt(x, z));
+            if (std::hypot(x - 150.0f, z) > reach - vessels::kSample) continue;
+            CHECK(sea.openAt(x, z));
+            CHECK(sea.roomAt(x, z) >= vessels::kOffLand - float(vessels::kSeaStep) * 10.0f);  // between two looks
         }
         vessels::Voyage again;
         CHECK(vessels::voyageOf(sea, 77u, 0, n, 150.0f, 0.0f, reach, 10.0, {}, again));
         CHECK(again.from[0] == v.from[0] && again.to[1] == v.to[1] && again.kind == v.kind);
     }
     CHECK(found >= 6);
+    // .132: wide of every land - none through the strait, none past its 100 of room
+    const vessels::SeaGrid strait = straitSea();
+    CHECK(strait.openAt(700.0f, 0.0f) && strait.roomAt(700.0f, 0.0f) < vessels::kOffLand);
+    CHECK(sea.roomAt(900.0f, 0.0f) >= vessels::kOffLand && sea.roomAt(260.0f, 0.0f) < vessels::kOffLand);
+    CHECK(sea.roomAt(0.0f, 0.0f) == 0.0f && sea.roomAt(-600.0f, 0.0f) == 0.0f);
+    for (int64_t n = 0; n < 12; ++n) {
+        vessels::Voyage v;
+        CHECK(!vessels::voyageOf(strait, 77u, 0, n, 150.0f, 0.0f, reach, 10.0, {}, v));
+    }
     const vessels::SeaGrid none = vessels::seaOf({}, {}, 40, 40, 10.0f, 10.0f);
     vessels::Voyage v;
     CHECK(none.openCount() == 0 && !vessels::voyageOf(none, 77u, 0, 1, 150.0f, 0.0f, reach, 0.0, {}, v));
+}
+
+// 3.0.24-beta.132 (the owner: «и не пропадали близко к игроку»): a ship at its voyage's end still in sight sails on
+// from there - the least turn that takes it out of sight wide of land, clear of the others; facing the frame's end it
+// turns; at anchor (`hold`) it lies at its end, and a voyage by it there meets it
+TEST(vessels_a_ship_sails_on_from_where_it_is) {
+    const vessels::SeaGrid sea = testSea();
+    vessels::Voyage on;
+    CHECK(vessels::voyageOn(sea, 1, 900.0f, 0.0f, -kPi / 2.0f, 150.0f, 0.0f, 1600.0f, 50.0, {}, on));
+    CHECK(on.kind == 1 && on.from[0] == 900.0f && on.from[1] == 0.0f && on.begun == 50.0 && on.hold == 0.0);
+    CHECK(std::hypot(on.to[0] - 150.0f, on.to[1]) > 1600.0f - 1.0f);
+    const float heading = std::atan2(on.to[1] - on.from[1], on.to[0] - on.from[0]);
+    CHECK(std::fabs(heading + kPi / 2.0f) < 1e-3f);  // straight on: no turn wanted
+    const float len = std::hypot(on.to[0] - on.from[0], on.to[1] - on.from[1]);
+    for (float t = 0.0f; t + vessels::kSample < len; t += vessels::kSample) {
+        const float x = on.from[0] + (on.to[0] - on.from[0]) * t / len;
+        const float z = on.from[1] + (on.to[1] - on.from[1]) * t / len;
+        CHECK(sea.roomAt(x, z) >= vessels::kOffLand);
+    }
+    vessels::Voyage turned;  // east, toward the frame's end 600 off: a turn
+    CHECK(vessels::voyageOn(sea, 0, 900.0f, 0.0f, 0.0f, 150.0f, 0.0f, 1600.0f, 0.0, {}, turned));
+    const float h2 = std::atan2(turned.to[1] - turned.from[1], turned.to[0] - turned.from[0]);
+    CHECK(std::fabs(h2) > 0.2f && std::fabs(h2) <= vessels::kTurnStep * float(vessels::kTurnsMost) + 1e-3f);
+    vessels::Voyage anchored;
+    anchored.kind = 0;
+    anchored.from[0] = anchored.to[0] = 900.0f, anchored.from[1] = anchored.to[1] = 0.0f;
+    anchored.begun = 0.0, anchored.hold = 600.0;
+    vessels::Placed p;
+    CHECK(vessels::shipAt(anchored, 300.0, p) && p.pos[0] == 900.0f && p.pos[1] == 0.0f);
+    CHECK(!vessels::shipAt(anchored, 601.0, p) && anchored.end() == 600.0);
+    vessels::Voyage by = on;  // from the anchored ship's place at once: they meet
+    by.begun = 10.0;
+    CHECK(!vessels::clear(anchored, by));
+    vessels::Voyage none;
+    CHECK(!vessels::voyageOn(sea, 0, 900.0f, 0.0f, -kPi / 2.0f, 150.0f, 0.0f, 1600.0f, 10.0, {anchored}, none) ||
+          vessels::clear(anchored, none));
+    CHECK(!vessels::voyageOn(straitSea(), 0, 700.0f, 0.0f, -kPi / 2.0f, 150.0f, 0.0f, 1600.0f, 0.0, {}, none));
 }
 
 // along a voyage at its kind's speed, faded in and out at its ends; two at one place at one time meet, one after the
@@ -179,8 +260,8 @@ TEST(vessels_ships_go_and_keep_apart) {
     const vessels::SeaGrid sea = testSea();
     for (int64_t n = 0; n < 8; ++n) {
         vessels::Voyage first, second;
-        if (!vessels::voyageOf(sea, 5u, 0, n, 150.0f, 0.0f, 900.0f, 0.0, {}, first)) continue;
-        if (vessels::voyageOf(sea, 5u, 1, n, 150.0f, 0.0f, 900.0f, first.seconds() * 0.3, {first}, second))
+        if (!vessels::voyageOf(sea, 5u, 0, n, 150.0f, 0.0f, 1600.0f, 0.0, {}, first)) continue;
+        if (vessels::voyageOf(sea, 5u, 1, n, 150.0f, 0.0f, 1600.0f, first.seconds() * 0.3, {first}, second))
             CHECK(vessels::clear(first, second));
     }
 }

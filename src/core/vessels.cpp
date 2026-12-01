@@ -91,9 +91,19 @@ bool SeaGrid::clearAt(float x, float z) const {
     return true;
 }
 
+float SeaGrid::roomAt(float x, float z) const {
+    if (!openAt(x, z) || room.size() != open.size()) return 0.0f;
+    const float cx = x / zoom + float(mapW) / 2.0f, cy = z / zoom + float(mapH) / 2.0f;
+    const size_t q = size_t(std::floor((cy - float(y0)) / float(kSeaStep))) * size_t(width) +
+                     size_t(std::floor((cx - float(x0)) / float(kSeaStep)));
+    const float squares = float(room[q]) / 3.0f - 0.5f;  // to the nearest square's near edge, not its middle
+    return std::max(squares, 0.0f) * float(kSeaStep) * zoom;
+}
+
 size_t SeaGrid::openCount() const { return size_t(std::count(open.begin(), open.end(), uint8_t(1))); }
 
-SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom, float level) {
+SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom, float level,
+              const terrain::Mesh* models) {
     SeaGrid s;
     s.mapW = mapW, s.mapH = mapH, s.zoom = zoom;
     if (frame.size() < 9 || zoom <= 0.0f || mapW <= 0 || mapH <= 0) return s;
@@ -163,14 +173,60 @@ SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int ma
                     highest[q] = std::min(highest[q], top);
                 }
         }
+    // 3.0.24-beta.132: the models standing in it (their boxes, as the land's)
+    std::vector<uint8_t> blocked(n, 0);
+    if (models)
+        for (const terrain::Batch& b : models->batches)
+            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                float tlo[2] = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+                float thi[2] = {std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
+                float lowest = std::numeric_limits<float>::lowest();
+                bool ok = true;
+                for (int k = 0; k < 3 && ok; ++k) {
+                    const size_t v = size_t(b.firstVertex) + size_t(models->indices[i + uint32_t(k)]);
+                    if (v >= models->vertices.size()) {
+                        ok = false;
+                        break;
+                    }
+                    const float* p = models->vertices[v].pos;
+                    const float c[2] = {p[0] / zoom + half[0], p[2] / zoom + half[1]};
+                    for (int a = 0; a < 2; ++a) tlo[a] = std::min(tlo[a], c[a]), thi[a] = std::max(thi[a], c[a]);
+                    lowest = std::max(lowest, p[1]);  // up along -y: the greatest the lowest
+                }
+                if (!ok || lowest < level - kMastHeight || thi[0] < float(s.x0) || thi[1] < float(s.y0) ||
+                    tlo[0] >= float(s.x0 + s.width * kSeaStep) || tlo[1] >= float(s.y0 + s.height * kSeaStep))
+                    continue;
+                for (int sy = squareOf(tlo[1], s.y0, s.height); sy <= squareOf(thi[1], s.y0, s.height); ++sy)
+                    for (int sx = squareOf(tlo[0], s.x0, s.width); sx <= squareOf(thi[0], s.x0, s.width); ++sx)
+                        blocked[size_t(sy) * size_t(s.width) + size_t(sx)] = 1;
+            }
     s.open.assign(n, 0);
     for (int sy = 0; sy < s.height; ++sy)
         for (int sx = 0; sx < s.width; ++sx) {
             const int cx = s.x0 + sx * kSeaStep, cy = s.y0 + sy * kSeaStep;
             const bool onMap = cx < mapW && cx + kSeaStep > 0 && cy < mapH && cy + kSeaStep > 0;
             const size_t q = size_t(sy) * size_t(s.width) + size_t(sx);
-            s.open[q] = !onMap && surface[q] && known[q] && highest[q] > level + kSeaDepth ? 1 : 0;
+            s.open[q] = !onMap && !blocked[q] && surface[q] && known[q] && highest[q] > level + kSeaDepth ? 1 : 0;
         }
+    // 3.0.24-beta.132: how far each open square lies from one not (past the grid: not)
+    constexpr int kFar = 60000;
+    std::vector<int> d(n, 0);
+    for (size_t q = 0; q < n; ++q) d[q] = s.open[q] ? kFar : 0;
+    const auto at = [&](int x, int y) {
+        return x < 0 || y < 0 || x >= s.width || y >= s.height ? 0 : d[size_t(y) * size_t(s.width) + size_t(x)];
+    };
+    for (int y = 0; y < s.height; ++y)
+        for (int x = 0; x < s.width; ++x) {
+            int& v = d[size_t(y) * size_t(s.width) + size_t(x)];
+            if (v) v = std::min({v, at(x - 1, y) + 3, at(x, y - 1) + 3, at(x - 1, y - 1) + 4, at(x + 1, y - 1) + 4});
+        }
+    for (int y = s.height - 1; y >= 0; --y)
+        for (int x = s.width - 1; x >= 0; --x) {
+            int& v = d[size_t(y) * size_t(s.width) + size_t(x)];
+            if (v) v = std::min({v, at(x + 1, y) + 3, at(x, y + 1) + 3, at(x + 1, y + 1) + 4, at(x - 1, y + 1) + 4});
+        }
+    s.room.resize(n);
+    for (size_t q = 0; q < n; ++q) s.room[q] = uint16_t(std::min(d[q], 65535));
     return s;
 }
 
@@ -180,19 +236,22 @@ double Voyage::seconds() const {
     return speed > 0.0f ? len / double(speed) : 0.0;
 }
 
+double Voyage::end() const { return begun + seconds() + hold; }
+
 bool shipAt(const Voyage& v, double seconds, Placed& out) {
     const double length = v.seconds();
-    if (length <= 0.0) return false;
-    const double along = (seconds - v.begun) / length;
-    if (along < 0.0 || along > 1.0) return false;
+    if (seconds < v.begun || seconds > v.end() || (length <= 0.0 && v.hold <= 0.0)) return false;
+    const double along = length > 0.0 ? std::min((seconds - v.begun) / length, 1.0) : 1.0;
     for (int k = 0; k < 2; ++k) out.pos[k] = v.from[k] + float(along) * (v.to[k] - v.from[k]);
-    out.heading = std::atan2(v.to[1] - v.from[1], v.to[0] - v.from[0]);
-    out.fade = smooth(float(along) / kShipFade) * smooth(float(1.0 - along) / kShipFade);
+    out.heading = length > 0.0 ? std::atan2(v.to[1] - v.from[1], v.to[0] - v.from[0]) : 0.0f;
+    // out of the haze at its start, into it at its end (none at anchor: it is in sight)
+    out.fade = smooth(float(along) / kShipFade) * (v.hold > 0.0 ? 1.0f : smooth(float(1.0 - along) / kShipFade));
+    if (length <= 0.0) out.fade = 1.0f;
     return true;
 }
 
 bool clear(const Voyage& a, const Voyage& b) {
-    const double from = std::max(a.begun, b.begun), to = std::min(a.begun + a.seconds(), b.begun + b.seconds());
+    const double from = std::max(a.begun, b.begun), to = std::min(a.end(), b.end());
     for (double t = from; t <= to + 1e-9; t += 1.0) {
         Placed pa, pb;
         const double at = std::min(t, to);
@@ -212,17 +271,17 @@ bool voyageOf(const SeaGrid& sea, uint32_t seed, int slot, int64_t number, float
         const float way[2] = {std::cos(a), std::sin(a)}, left[2] = {-way[1], way[0]};
         const float off = (kNearest + unit(h, 1) * (kFarthest - kNearest)) * (unit(h, 3) < 0.5f ? -1.0f : 1.0f);
         const float mid[2] = {eyeX + left[0] * off, eyeZ + left[1] * off};
-        if (!sea.clearAt(mid[0], mid[1])) continue;
+        if (std::fabs(off) > reach - 2.0f * kSample || sea.roomAt(mid[0], mid[1]) < kOffLand) continue;
         float ends[2] = {0.0f, 0.0f};
         bool ok = true;
-        for (int e = 0; e < 2 && ok; ++e) {  // back, then on: to out of sight, every look clear
+        for (int e = 0; e < 2 && ok; ++e) {  // back, then on: to out of sight, every look wide of land
             const float dir = e == 0 ? -1.0f : 1.0f;
             float t = 0.0f;
             for (;;) {
                 t += kSample;
                 const float x = mid[0] + way[0] * t * dir, z = mid[1] + way[1] * t * dir;
                 if (std::hypot(x - eyeX, z - eyeZ) > reach) break;
-                if (!sea.clearAt(x, z) || t > 40000.0f) {
+                if (sea.roomAt(x, z) < kOffLand || t > 40000.0f) {
                     ok = false;
                     break;
                 }
@@ -234,6 +293,38 @@ bool voyageOf(const SeaGrid& sea, uint32_t seed, int slot, int64_t number, float
         const float pick = unit(h, 2);
         v.kind = pick < 0.5f ? 0 : pick < 0.8f ? 1 : 2;  // the galleon the most often
         for (int k = 0; k < 2; ++k) v.from[k] = mid[k] + way[k] * ends[0], v.to[k] = mid[k] + way[k] * ends[1];
+        v.begun = begun;
+        bool meets = false;
+        for (const Voyage& o : others) meets = meets || !clear(v, o);
+        if (meets) continue;
+        out = v;
+        return true;
+    }
+    return false;
+}
+
+bool voyageOn(const SeaGrid& sea, int kind, float x, float z, float heading, float eyeX, float eyeZ, float reach,
+              double begun, const std::vector<Voyage>& others, Voyage& out) {
+    if (sea.open.empty() || !(reach > 0.0f)) return false;
+    for (int turn = 0; turn <= 2 * kTurnsMost; ++turn) {  // straight on, then 15 degrees either way, 30, ...
+        const int k = (turn + 1) / 2;
+        const float a = heading + (turn % 2 == 1 ? 1.0f : -1.0f) * float(k) * kTurnStep;
+        const float way[2] = {std::cos(a), std::sin(a)};
+        float t = 0.0f;
+        bool ok = true;
+        for (;;) {
+            t += kSample;
+            const float px = x + way[0] * t, pz = z + way[1] * t;
+            if (std::hypot(px - eyeX, pz - eyeZ) > reach) break;
+            if (sea.roomAt(px, pz) < kOffLand || t > 40000.0f) {
+                ok = false;
+                break;
+            }
+        }
+        if (!ok) continue;
+        Voyage v;
+        v.kind = std::clamp(kind, 0, kShipKinds - 1);
+        v.from[0] = x, v.from[1] = z, v.to[0] = x + way[0] * t, v.to[1] = z + way[1] * t;
         v.begun = begun;
         bool meets = false;
         for (const Voyage& o : others) meets = meets || !clear(v, o);
