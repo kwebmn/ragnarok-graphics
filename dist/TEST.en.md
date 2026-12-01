@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.24-beta.129 — what's new · 2026-12-01
+
+- 3D view, water — one sea. The map's water is now drawn whole by the client, flat, together with the neighbouring maps' water and the sea round the map. The dark dashes along the map's edge are gone: the game's waves dipped below the flat sea, and the ground showed through the slit. On maps with lakes the water is now a few draws instead of one per cell. The waves stay on its surface. To switch it off and compare: Alt+O → «3D view» → «Sky and horizon» → «One sea».
+- Water, waves: the small ripples far off now fade out where they get smaller than a few pixels — no striped band under the horizon. The ripples' noise is replaced by three short waves: cheaper.
+- The water no longer repeats its picture in a grid: the water picture is taken twice, at another size and angle, and mixed in wide patches.
+- The water is lighter on the card: the sky it reflects is drawn once a frame into a small picture instead of for every water pixel; the search for reflections is shorter far off and skipped very far; deep water no longer works out the bed showing through, and looks for foam only by the shore.
+
 # uaRO Graphics 3.0.24-beta.128 — what's new · 2026-11-30
 
 - 3D view, grass on rocks: it no longer hangs in the air. The tufts are upright cards, and on a steep slope half of a card went into the rock while the other half hung over it as a pale veil. Now the grass is whole on slopes up to about 24°, thins further on and is gone from about 40°. Until now it grew even at 45°.
