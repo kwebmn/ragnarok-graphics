@@ -1888,7 +1888,8 @@ float4 water(WaterIn i) {
     float mixAB = 0.5 +
                   0.35 * sin(dot(wq, float2(0.0131, 0.0089)) + 0.7) * sin(dot(wq, float2(-0.0074, 0.0117)) + 2.1) +
                   0.15 * sin(dot(wq, float2(0.031, -0.024)));
-    mixAB = lerp(mixAB, 0.5, smoothstep(300.0, 900.0, waterZ));
+    // 3.0.24-beta.130: evened out by the water's own distance (still as the view turns), not its depth along the look
+    mixAB = lerp(mixAB, 0.5, smoothstep(300.0, 900.0, length(i.view)));
     float3 tint = lerp(tintA, tintB, saturate(mixAB)) * i.diffuse.rgb;
     float absorb = 1.0 - exp(-path * kAbsorb);
     float3 body = lerp(bed * lerp(float3(1.0, 1.0, 1.0), tint * 1.3, 0.3), tint * 0.45, absorb);
@@ -1916,17 +1917,22 @@ float4 water(WaterIn i) {
                            0.0) * 0.92;  // 3.0.20-beta.49: holeY 1 and the sky's parts
         }
     }
-    // 3.0.24-beta.129: the march by the water's own distance in the 3D view (its open sky: fogColor's alpha 2) - 28
-    // steps near, 14 growing 1.45 times past 250 (as far), none past 700 (its hits fade out by 400 along the way): the
-    // open sea's every pixel marched all 28 to the sky (core water::marchOf); the game's top view as before
+    // 3.0.24-beta.129: in the 3D view (its open sky: fogColor's alpha 2) the open sea's every pixel marched all 28
+    // steps to the sky. 3.0.24-beta.130 (the owner on .129: «направил на скалу, там если двигать мышкой то блымает
+    // отражение в воде» - .129's coarser march past 250 of the water's depth along the look swept the water as the view
+    // turned, the rock's reflection jumping at its line): the march the same at every distance, its hit fading out by
+    // the water's own distance (500-700: the same as the view turns), none marched past (core water::marchOf,
+    // reflectionFarOff); the game's top view as before
     float hit = 0.0;
     float3 seen = float3(0.0, 0.0, 0.0);
     bool wide = fogColor.a > 1.5;
     bool lean = (life & 64) != 0;
-    int steps = lean ? 10 : (wide && waterZ > 700.0) ? 0 : (wide && waterZ > 250.0) ? 14 : 28;
-    float grow = lean ? 1.6 : steps == 14 ? 1.45 : 1.22;
-    [branch] if (steps > 0)
-        seen = reflectionMarch(i.view, reflect(normalize(i.view), nv), targetSize, steps, grow, hit);
+    float farOff = wide ? 1.0 - smoothstep(500.0, 700.0, length(i.view)) : 1.0;
+    [branch] if (farOff > 0.0) {
+        seen = reflectionMarch(i.view, reflect(normalize(i.view), nv), targetSize, lean ? 10 : 28, lean ? 1.6 : 1.22,
+                               hit);
+        hit *= farOff;
+    }
 #ifndef UAGFX_SAFE
     if (((stage0.y >> 27) & 1) != 0) {  // 1.16: the world mirrored (t5) where the picture has nothing to reflect
         float4 mirrored = mirrorTex.SampleLevel(samp0, saturate(i.pos.xy / targetSize + slope * 0.02), 0);

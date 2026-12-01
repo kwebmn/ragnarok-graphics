@@ -49,9 +49,13 @@ float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight);
 // «делай 1-5»; water_ps, the same sums): a wave's share by the pixels its length `len` spans where a pixel covers
 // `fw` world units - whole from 6, none under 2 (far off the short waves fell between the pixels: a band of stripes)
 float keepOfWave(float len, float fw);
-// the reflection's march by the water's own view distance `z`: 28 steps growing 1.22 times near; in the 3D view
-// (`wide`) 14 growing 1.45 past 250, none past 700; a weak card's lean water 10 growing 1.6
-void marchOf(bool lean, bool wide, float z, int& steps, float& grow);
+// the reflection's march: 28 steps growing 1.22 times at every distance (3.0.24-beta.130: .129's coarser march past 250
+// of the water's depth along the look swept the water as the view turned - a rock's reflection jumped at its line); a
+// weak card's lean water 10 growing 1.6
+void marchOf(bool lean, int& steps, float& grow);
+// 3.0.24-beta.130: the reflection's share by the water's own distance `dist` (the way's length: the same as the view
+// turns) - in the 3D view (`wide`) whole to 500, none past 700 (no march there); the top view whole
+float reflectionFarOff(bool wide, float dist);
 // whether the bed comes through `thick` units of water at its clarity (0-1) more than a fiftieth
 bool bedShows(float thick, float clarity);
 // the share of the water's picture turned and at 0.62 of its size, 0-1, at the world's (x, z): wide soft patches,

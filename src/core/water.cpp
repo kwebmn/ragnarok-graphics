@@ -120,9 +120,16 @@ float keepOfWave(float len, float fw) {
     return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
 }
 
-void marchOf(bool lean, bool wide, float z, int& steps, float& grow) {
-    steps = lean ? 10 : (wide && z > 700.0f) ? 0 : (wide && z > 250.0f) ? 14 : 28;
-    grow = lean ? 1.6f : steps == 14 ? 1.45f : 1.22f;
+void marchOf(bool lean, int& steps, float& grow) {
+    steps = lean ? 10 : 28;
+    grow = lean ? 1.6f : 1.22f;
+}
+
+float reflectionFarOff(bool wide, float dist) {
+    if (!wide) return 1.0f;
+    const float a = (dist - 500.0f) / 200.0f;
+    const float t = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+    return 1.0f - t * t * (3.0f - 2.0f * t);
 }
 
 bool bedShows(float thick, float clarity) {
