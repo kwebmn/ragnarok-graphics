@@ -611,4 +611,73 @@ Mesh water(const gnd::Ground& g, float level, float waveHeight) {
     return m;
 }
 
+Mesh waterFlat(const gnd::Ground& g, float level, float waveHeight) {
+    const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
+    const float highest = level - waveHeight;
+    const auto wet = [&](int x, int y) {
+        const gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
+        return c.top >= 0 && (c.h[0] > highest || c.h[1] > highest || c.h[2] > highest || c.h[3] > highest);
+    };
+    Mesh m;
+    if (g.cells.size() < size_t(g.width) * size_t(g.height)) return m;
+    std::vector<uint8_t> used(size_t(kChunk) * size_t(kChunk));
+    for (int cy0 = 0; cy0 < g.height; cy0 += kChunk)
+        for (int cx0 = 0; cx0 < g.width; cx0 += kChunk) {
+            Chunk ch;
+            ch.cellX = cx0, ch.cellY = cy0;
+            ch.firstVertex = uint32_t(m.vertices.size());
+            ch.firstBatch = uint32_t(m.batches.size());
+            Batch b;
+            b.texture = 0;
+            b.firstVertex = ch.firstVertex;
+            b.firstIndex = uint32_t(m.indices.size());
+            const int cx1 = std::min(cx0 + kChunk, g.width), cy1 = std::min(cy0 + kChunk, g.height);
+            std::fill(used.begin(), used.end(), uint8_t(0));
+            const auto taken = [&](int x, int y) -> uint8_t& {
+                return used[size_t(y - cy0) * size_t(kChunk) + size_t(x - cx0)];
+            };
+            for (int y = cy0; y < cy1; ++y)
+                for (int x = cx0; x < cx1; ++x) {
+                    if (taken(x, y) || !wet(x, y)) continue;
+                    int x1 = x + 1;  // along the row
+                    while (x1 < cx1 && !taken(x1, y) && wet(x1, y)) ++x1;
+                    int y1 = y + 1;  // then down, while the whole run is wet and free
+                    for (bool whole = true; whole && y1 < cy1; y1 += whole ? 1 : 0) {
+                        for (int k = x; k < x1 && whole; ++k) whole = !taken(k, y1) && wet(k, y1);
+                    }
+                    for (int yy = y; yy < y1; ++yy)
+                        for (int xx = x; xx < x1; ++xx) taken(xx, yy) = 1;
+                    const uint32_t first = uint32_t(m.vertices.size()) - b.firstVertex;
+                    for (int k = 0; k < 4; ++k) {  // (x, y), (x1, y), (x, y1), (x1, y1) as water()'s corners
+                        const int px = (k & 1) ? x1 : x, py = (k >> 1) ? y1 : y;
+                        Vertex v{};
+                        v.pos[0] = (float(px) - half[0]) * g.zoom;
+                        v.pos[1] = level;
+                        v.pos[2] = (float(py) - half[1]) * g.zoom;
+                        v.plain = level;
+                        v.normal[1] = -1.0f;
+                        v.uv[0] = float(px) * 0.25f;
+                        v.uv[1] = float(py) * 0.25f;
+                        v.color = 0x90FFFFFFu;
+                        m.vertices.push_back(v);
+                    }
+                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) m.indices.push_back(first + k);
+                }
+            b.vertexCount = uint32_t(m.vertices.size()) - b.firstVertex;
+            b.indexCount = uint32_t(m.indices.size()) - b.firstIndex;
+            if (!b.vertexCount) continue;
+            ch.vertexCount = b.vertexCount;
+            ch.batchCount = 1;
+            for (int a = 0; a < 3; ++a) ch.lo[a] = 1e30f, ch.hi[a] = -1e30f;
+            for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k)
+                for (int a = 0; a < 3; ++a) {
+                    ch.lo[a] = std::min(ch.lo[a], m.vertices[k].pos[a]);
+                    ch.hi[a] = std::max(ch.hi[a], m.vertices[k].pos[a]);
+                }
+            m.batches.push_back(b);
+            m.chunks.push_back(ch);
+        }
+    return m;
+}
+
 }  // namespace uagfx::terrain

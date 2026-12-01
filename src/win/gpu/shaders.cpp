@@ -1372,6 +1372,26 @@ float2 waveSlope(float2 p, float t) {
     return g;
 }
 
+// 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее ... и красивее?», «делай 1-5»): the
+// waves band-limited - the five travelling waves and three short ones in place of the ripples' noise (three noises a
+// pixel), each going down to nothing as its length falls under some 6 pixels of the picture there (`fw` the world
+// units a pixel spans, the larger way) and gone under 2: far off the short ones made a band of stripes under the
+// horizon as a pixel fell between their crests (core water::keepOfWave)
+float2 waveSlopeLimited(float2 p, float t, float fw) {
+    const float2 dir[8] = {float2(0.96, 0.28), float2(-0.51, 0.86), float2(0.2, -0.98), float2(-0.93, -0.37),
+                           float2(0.66, 0.75), float2(-0.29, -0.96), float2(0.88, -0.47), float2(-0.72, 0.69)};
+    const float len[8] = {23.0, 13.0, 7.3, 4.1, 2.3, 1.55, 1.07, 0.74};
+    const float speed[8] = {2.1, 1.6, 1.2, 0.9, 0.7, 0.58, 0.48, 0.4};
+    const float amp[8] = {0.30, 0.18, 0.08, 0.04, 0.02, 0.011, 0.007, 0.0045};
+    float2 g = float2(0.0, 0.0);
+    [unroll] for (int k = 0; k < 8; ++k) {
+        float keep = saturate((len[k] / max(fw, 1e-4) - 2.0) * 0.25);
+        float w = 6.2831853 / len[k];
+        g += dir[k] * (amp[k] * w * keep * cos(w * (dot(dir[k], p) - speed[k] * t)));
+    }
+    return g;
+}
+
 // 0.21, light on the bed: where the moving surface focuses the sun (its height field concave), bright and narrow.
 float causticAt(float2 p, float t) {
     const float2 dir[4] = {float2(0.83, 0.56), float2(-0.37, 0.93), float2(-0.95, -0.31), float2(0.45, -0.89)};
@@ -1706,6 +1726,40 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
 }
 
 // 3.0.24-beta.43: `lean` a weak card's (water_ps's bit 64) - fewer, longer steps
+// 3.0.24-beta.129 (the owner's «делай 1-5», 3): the sky the water reflects drawn once a frame into a small picture -
+// kSkyMapW across its azimuth, kSkyMapH up its rise from a tenth under the horizon to the zenith by the square root
+// (more rows by the horizon, where the water looks); the water reads it (t1 of its draws, stage0.y bit 30) in place of
+// skyAlong's clouds, stars and ranges for each of its pixels (core water::skyMapUv, skyMapWay)
+static const float kSkyMapW = 256.0, kSkyMapH = 64.0;
+float2 skyMapUv(float3 dir) {
+    float rise = -dir.y;  // the world's y down
+    float v = sqrt(saturate((rise + 0.1) / 1.1));
+    float u = atan2(dir.z, dir.x) / 6.2831853 + 0.5;
+    return float2(u, v);
+}
+float3 skyMapWay(float2 uv) {
+    float rise = -0.1 + 1.1 * uv.y * uv.y;
+    float az = (uv.x - 0.5) * 6.2831853;
+    float across = sqrt(saturate(1.0 - rise * rise));
+    return float3(across * cos(az), -rise, across * sin(az));
+}
+float4 water_sky_ps(PresentOut i) : SV_Target {
+    float3 dir = skyMapWay(i.pos.xy / float2(kSkyMapW, kSkyMapH));
+    // the water draw's own: the horizon (fogColor), the night (holeX), the parts (holeY - 1), the way to the sun
+    return float4(skyAlong(dir, fogColor.rgb, holeX, float3(holeG, holeUy, holeUz), sharpen, max(holeY - 1.0, 0.0),
+                           0.0, 0.0), 1.0);
+}
+float3 skyFromMap(float3 dir) {  // between its four texels round the way (no sampler: the azimuth wraps round)
+    float2 at = skyMapUv(dir) * float2(kSkyMapW, kSkyMapH) - 0.5;
+    float2 f = at - floor(at);
+    int2 a = int2(floor(at));
+    int x0 = (a.x % 256 + 256) % 256, x1 = (x0 + 1) % 256;
+    int y0 = clamp(a.y, 0, 63), y1 = clamp(a.y + 1, 0, 63);
+    float3 c00 = tex1.Load(int3(x0, y0, 0)).rgb, c10 = tex1.Load(int3(x1, y0, 0)).rgb;
+    float3 c01 = tex1.Load(int3(x0, y1, 0)).rgb, c11 = tex1.Load(int3(x1, y1, 0)).rgb;
+    return lerp(lerp(c00, c10, f.x), lerp(c01, c11, f.x), f.y);
+}
+
 float3 waterReflection(float3 p, float3 r, bool lean, out float weight) {
     return lean ? reflectionMarch(p, r, targetSize, 10, 1.6, weight) : reflectionIn(p, r, targetSize, weight);
 }
@@ -1763,15 +1817,10 @@ float4 water(WaterIn i) {
     uint life = uint(twinH + 0.5);
     // 0.22.2: the world's axes turned, for the noise: no rows along them.
     float2 fp = float2(dot(i.world.xz, float2(0.8, 0.6)), dot(i.world.xz, float2(-0.6, 0.8)));
-    float2 slope = waveSlope(i.world.xz, t);
-    // Ripples of noise on the swells, so that their glints do not line up. 3.0.24-beta.53 (the owner's «делай все»,
-    // item 12): not on a weak card's lean water (64) - three noises a pixel over all of it; a real branch
-    [branch] if ((life & 64) == 0) {
-        float2 rq = fp * 0.55 + t * float2(0.21, 0.13);
-        float n0 = valueNoise(rq);
-        float2 g = float2(valueNoise(rq + float2(0.15, 0.0)) - n0, valueNoise(rq + float2(0.0, 0.15)) - n0) / 0.15;
-        slope += float2(0.8 * g.x - 0.6 * g.y, 0.6 * g.x + 0.8 * g.y) * 0.05;
-    }
+    // 3.0.24-beta.129: the waves band-limited by the world units a pixel spans (the larger way: along the look at a
+    // grazing angle) - waveSlopeLimited; the ripples' three noises gone
+    float fw = max(length(ddx(i.world.xz)), length(ddy(i.world.xz)));
+    float2 slope = waveSlopeLimited(i.world.xz, t, fw);
     slope *= 0.15 + 1.6 * waves;
     // 3.0.20-beta.32: in the 3D view the far water calmer - from the eyes its ripples a field of glitter, a lake far
     // off a mirror of the sky
@@ -1801,26 +1850,47 @@ float4 water(WaterIn i) {
     float waterZ = i.view.z;
     float2 dz = float2(ddx(waterZ), ddy(waterZ));  // the water's depth from pixel to pixel (outside any branch)
     float thick = max(bedDepth(sceneDepth.Load(int3(px, 0))) - waterZ, 0.0);
-    // The bed through the waves - shifted by how far the waves tilt the water from flat (its up in the view:
-    // -y of the world); where the shifted pixel is in front of the water, straight through.
-    float2 tilt = nv.xy + float2(r1, r4);
-    float2 shift = tilt * (36.0 * scale) * saturate(thick / 6.0) * (0.2 + waves);
-    int2 rp = clamp(int2(i.pos.xy + shift), int2(0, 0), int2(targetSize) - 1);
-    float bedZ = bedDepth(sceneDepth.Load(int3(rp, 0)));
-    if (bedZ < waterZ) {
-        rp = px;
-        bedZ = waterZ + thick;
+    float kAbsorb = lerp(0.22, 0.012, twinY);
+    // 3.0.24-beta.129 (core water::bedShows): where the bed comes through a fiftieth at most (deep water) none of its
+    // shifted reads and no light on it - the open sea read the picture and its depth there for nothing
+    float3 bed;
+    float path;
+    [branch] if (thick * kAbsorb < 4.2) {
+        // The bed through the waves - shifted by how far the waves tilt the water from flat (its up in the view:
+        // -y of the world); where the shifted pixel is in front of the water, straight through.
+        float2 tilt = nv.xy + float2(r1, r4);
+        float2 shift = tilt * (36.0 * scale) * saturate(thick / 6.0) * (0.2 + waves);
+        int2 rp = clamp(int2(i.pos.xy + shift), int2(0, 0), int2(targetSize) - 1);
+        float bedZ = bedDepth(sceneDepth.Load(int3(rp, 0)));
+        if (bedZ < waterZ) {
+            rp = px;
+            bedZ = waterZ + thick;
+        }
+        bed = sceneColor.Load(int3(rp, 0)).rgb;
+        path = max(bedZ - waterZ, 0.0);
+        // 0.21: the sun's light focused by the waves on the bed, where it is shallow and light.
+        float3 ray = normalize(i.world - eye);
+        float2 bedXz = i.world.xz + ray.xz * (path / max(dot(ray, float3(r6, r7, r8)), 0.2));
+        float shallow = exp(-path * lerp(0.3, 0.05, twinY));
+        if ((life & 32) != 0) bed *= 1.0 + causticAt(bedXz, t) * shallow * waves;
+    } else {
+        bed = sceneColor.Load(int3(px, 0)).rgb;  // the place's light below
+        path = thick;
     }
-    float3 bed = sceneColor.Load(int3(rp, 0)).rgb;
-    float path = max(bedZ - waterZ, 0.0);
-    // 0.21: the sun's light focused by the waves on the bed, where it is shallow and light.
-    float3 ray = normalize(i.world - eye);
-    float2 bedXz = i.world.xz + ray.xz * (path / max(dot(ray, float3(r6, r7, r8)), 0.2));
-    float shallow = exp(-path * lerp(0.3, 0.05, twinY));
-    if ((life & 32) != 0) bed *= 1.0 + causticAt(bedXz, t) * shallow * waves;
-    // The game's own water picture gives the water its colour.
-    float3 tint = tex0.Sample(samp0, i.uv + slope * 0.04).rgb * i.diffuse.rgb;
-    float absorb = 1.0 - exp(-path * lerp(0.22, 0.012, twinY));
+    // The game's own water picture gives the water its colour. 3.0.24-beta.129 (the owner: «вода как будто с одной
+    // повторяющейся текстурой»): the picture twice - as it lies and turned, at 0.62 of its size, mixed by wide soft
+    // patches over the world (core water::tileMix) and evenly far off - the one picture every four cells made a grid
+    // over the open sea
+    float2 uvTurned = float2(dot(i.uv, float2(0.80, 0.60)), dot(i.uv, float2(-0.60, 0.80))) * 0.62 + float2(0.37, 0.11);
+    float3 tintA = tex0.Sample(samp0, i.uv + slope * 0.04).rgb;
+    float3 tintB = tex0.Sample(samp0, uvTurned + slope * 0.03).rgb;
+    float2 wq = i.world.xz;
+    float mixAB = 0.5 +
+                  0.35 * sin(dot(wq, float2(0.0131, 0.0089)) + 0.7) * sin(dot(wq, float2(-0.0074, 0.0117)) + 2.1) +
+                  0.15 * sin(dot(wq, float2(0.031, -0.024)));
+    mixAB = lerp(mixAB, 0.5, smoothstep(300.0, 900.0, waterZ));
+    float3 tint = lerp(tintA, tintB, saturate(mixAB)) * i.diffuse.rgb;
+    float absorb = 1.0 - exp(-path * kAbsorb);
     float3 body = lerp(bed * lerp(float3(1.0, 1.0, 1.0), tint * 1.3, 0.3), tint * 0.45, absorb);
     body = lerp(body, tint, 0.1);
     // The place's light, from the bed's brightness: night, dungeons.
@@ -1838,11 +1908,25 @@ float4 water(WaterIn i) {
     // scattered into noise no one could tell for a sky
     if (fogEnable == 0 && fogColor.a > 1.5 && holeY > 0.5) {
         float3 calm = normalize(float3(-slope.x * 0.2, -1.0, -slope.y * 0.2));
-        sky = skyAlong(reflect(-toEye, calm), fogColor.rgb, holeX, float3(holeG, holeUy, holeUz), t,
-                       max(holeY - 1.0, 0.0), 0.0, 0.0) * 0.92;  // 3.0.20-beta.49: holeY 1 and the sky's parts
+        float3 way = reflect(-toEye, calm);
+        [branch] if (((stage0.y >> 30) & 1) != 0) {  // 3.0.24-beta.129: the frame's sky map (water_sky_ps)
+            sky = skyFromMap(way) * 0.92;
+        } else {
+            sky = skyAlong(way, fogColor.rgb, holeX, float3(holeG, holeUy, holeUz), t, max(holeY - 1.0, 0.0), 0.0,
+                           0.0) * 0.92;  // 3.0.20-beta.49: holeY 1 and the sky's parts
+        }
     }
-    float hit;
-    float3 seen = waterReflection(i.view, reflect(normalize(i.view), nv), (life & 64) != 0, hit);
+    // 3.0.24-beta.129: the march by the water's own distance in the 3D view (its open sky: fogColor's alpha 2) - 28
+    // steps near, 14 growing 1.45 times past 250 (as far), none past 700 (its hits fade out by 400 along the way): the
+    // open sea's every pixel marched all 28 to the sky (core water::marchOf); the game's top view as before
+    float hit = 0.0;
+    float3 seen = float3(0.0, 0.0, 0.0);
+    bool wide = fogColor.a > 1.5;
+    bool lean = (life & 64) != 0;
+    int steps = lean ? 10 : (wide && waterZ > 700.0) ? 0 : (wide && waterZ > 250.0) ? 14 : 28;
+    float grow = lean ? 1.6 : steps == 14 ? 1.45 : 1.22;
+    [branch] if (steps > 0)
+        seen = reflectionMarch(i.view, reflect(normalize(i.view), nv), targetSize, steps, grow, hit);
 #ifndef UAGFX_SAFE
     if (((stage0.y >> 27) & 1) != 0) {  // 1.16: the world mirrored (t5) where the picture has nothing to reflect
         float4 mirrored = mirrorTex.SampleLevel(samp0, saturate(i.pos.xy / targetSize + slope * 0.02), 0);
@@ -1866,7 +1950,7 @@ float4 water(WaterIn i) {
     // 0.22.2: foam where the water meets the shore - near a pixel whose ground stands at or above the water there
     // (the water's own depth carried over by its slope on the screen), not over the whole of shallow water -
     // broken by noise that drifts with the waves.
-    if ((life & 8) != 0) {
+    [branch] if ((life & 8) != 0 && thick < 3.0) {  // 3.0.24-beta.129: none past 3 deep (its share by 1 - thick / 3)
         float shore = 0.0;
         float reach = 5.0 * scale;
         [unroll] for (int k = 0; k < 4; ++k) {

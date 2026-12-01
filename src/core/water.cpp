@@ -2,6 +2,7 @@
 
 #include "core/quad_batch.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -113,4 +114,47 @@ float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight) {
     return std::fabs(seen - mapLevel) <= std::fabs(waveHeight) + 1.0f ? mapLevel : seen;
 }
 
+
+float keepOfWave(float len, float fw) {
+    const float a = (len / std::max(fw, 1e-4f) - 2.0f) * 0.25f;
+    return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+}
+
+void marchOf(bool lean, bool wide, float z, int& steps, float& grow) {
+    steps = lean ? 10 : (wide && z > 700.0f) ? 0 : (wide && z > 250.0f) ? 14 : 28;
+    grow = lean ? 1.6f : steps == 14 ? 1.45f : 1.22f;
+}
+
+bool bedShows(float thick, float clarity) {
+    const float c = clarity <= 0.0f ? 0.0f : clarity >= 1.0f ? 1.0f : clarity;
+    return thick * (0.22f + (0.012f - 0.22f) * c) < 4.2f;
+}
+
+float tileMix(float x, float z, float viewZ) {
+    const float m = 0.5f +
+                    0.35f * std::sin(x * 0.0131f + z * 0.0089f + 0.7f) * std::sin(x * -0.0074f + z * 0.0117f + 2.1f) +
+                    0.15f * std::sin(x * 0.031f - z * 0.024f);
+    const float a = (viewZ - 300.0f) / 600.0f;
+    const float s = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
+    const float even = s * s * (3.0f - 2.0f * s);
+    const float v = m + (0.5f - m) * even;
+    return v <= 0.0f ? 0.0f : v >= 1.0f ? 1.0f : v;
+}
+
+void skyMapUv(const float dir[3], float& u, float& v) {
+    const float rise = -dir[1];
+    const float a = (rise + 0.1f) / 1.1f;
+    v = std::sqrt(a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a);
+    u = std::atan2(dir[2], dir[0]) / 6.2831853f + 0.5f;
+}
+
+void skyMapWay(float u, float v, float dir[3]) {
+    const float rise = -0.1f + 1.1f * v * v;
+    const float az = (u - 0.5f) * 6.2831853f;
+    const float a = 1.0f - rise * rise;
+    const float across = std::sqrt(a <= 0.0f ? 0.0f : a);
+    dir[0] = across * std::cos(az);
+    dir[1] = -rise;
+    dir[2] = across * std::sin(az);
+}
 }  // namespace uagfx::water

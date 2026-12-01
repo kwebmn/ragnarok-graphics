@@ -45,5 +45,23 @@ int phaseAfter(int phase, int speed, int ticks);
 // within the waves' height and a unit of it; else that corner (no file, or water the file does not tell). Until now the
 // corner itself: the game draws the cells in another order as the camera moves, and the waves lift each its own way
 float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight);
+// 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее и не грузила карту и красивее?»,
+// «делай 1-5»; water_ps, the same sums): a wave's share by the pixels its length `len` spans where a pixel covers
+// `fw` world units - whole from 6, none under 2 (far off the short waves fell between the pixels: a band of stripes)
+float keepOfWave(float len, float fw);
+// the reflection's march by the water's own view distance `z`: 28 steps growing 1.22 times near; in the 3D view
+// (`wide`) 14 growing 1.45 past 250, none past 700; a weak card's lean water 10 growing 1.6
+void marchOf(bool lean, bool wide, float z, int& steps, float& grow);
+// whether the bed comes through `thick` units of water at its clarity (0-1) more than a fiftieth
+bool bedShows(float thick, float clarity);
+// the share of the water's picture turned and at 0.62 of its size, 0-1, at the world's (x, z): wide soft patches,
+// evened out from 300 to 900 of the water's view distance `z` (the one picture every four cells made a grid)
+float tileMix(float x, float z, float viewZ);
+// 3.0.24-beta.129 («делай 1-5», 3): the sky the water reflects drawn once a frame into a picture kSkyMapW across its
+// azimuth and kSkyMapH up its rise - from a tenth under the horizon to the zenith by the square root, more rows by the
+// horizon (water_sky_ps, skyFromMap); a way (the world's, y down) to its place on it (0-1 each) and back
+constexpr int kSkyMapW = 256, kSkyMapH = 64;
+void skyMapUv(const float dir[3], float& u, float& v);
+void skyMapWay(float u, float v, float dir[3]);
 
 }  // namespace uagfx::water

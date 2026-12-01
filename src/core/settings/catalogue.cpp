@@ -182,6 +182,7 @@ std::vector<Group> build() {
                          D("view3d.ease_seams").need("view3d.near_maps"),  // 3.0.24-beta.79
                          D("view3d.far_maps").need("view3d.near_maps"),    // 3.0.24-beta.80
                          D("view3d.world_sea").need("view3d.near_maps"),
+                         D("view3d.one_sea"),  // 3.0.24-beta.129
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
                          B("view3d.dawn")}));
     out.push_back(group(Area::View3d, Text::FxGroupPlants,

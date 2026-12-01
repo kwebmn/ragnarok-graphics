@@ -1774,24 +1774,38 @@ bool Renderer::Impl::drawOwnWater() {
     if (o.wavePhaseKnown && !o.waterGame)
         phase = water::phaseAfter(o.wavePhase, g->waveSpeed, int((GetTickCount64() - o.wavePhaseAt) / 16));
     const terrain::Mesh& mesh = g->water;
+    // 3.0.24-beta.129 (the owner's «делай 1-5», 1; [view3d] one_sea): in the 3D view our water whole from the camera
+    // on, joined into rectangles and flat (terrain::waterFlat), the neighbours' and the sea round the map flat with it
+    // - one sea: the game's waves no longer dip under a flat one (R-K425VA «полосы в воде»: a dashed dark slit along
+    // the map's edge), and the game's quads of it left out (draw(): a draw a cell)
+    const bool oneSea = camera::wideView() && effects.oneSea && !g->waterFlat.chunks.empty() && g->waterType != 4;
+    o.oneSea = oneSea;
+    const terrain::Mesh& ours = oneSea ? g->waterFlat : mesh;
+    const size_t oursCount = oneSea ? ours.chunks.size() : std::min(g->nearWaterFrom, mesh.chunks.size());
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
     const float squeeze = own_ground::ownFrom(p);  // 3.0.24-beta.62: no piece across it (own_ground::pastCuts)
     // 3.0.24-beta.77 (R-EE2R7D: the own water 1.08 ms a picture): the chunks in view found first, their triangles made
     // on the own ground's threads (a job a run of them, in their order), then put into the draws in that order
     std::vector<OwnState::WaterSeen>& inView = o.waterInView;
     inView.clear();
-    for (size_t chunk = 0; chunk < mesh.chunks.size(); ++chunk) {
-        const terrain::Chunk& box = mesh.chunks[chunk];
+    const size_t oursThenTheirs = oursCount + (mesh.chunks.size() - std::min(g->nearWaterFrom, mesh.chunks.size()));
+    for (size_t n = 0; n < oursThenTheirs; ++n) {
+        // 3.0.24-beta.129: ours first (joined in one sea), then the neighbours' of the water's own mesh
+        const bool theirs = n >= oursCount;
+        const terrain::Mesh& chunksOf = theirs ? mesh : ours;
+        const size_t chunk = theirs ? g->nearWaterFrom + (n - oursCount) : n;
+        const terrain::Chunk& box = chunksOf.chunks[chunk];
         // 3.0.24-beta.62: the neighbours' water (the near ring's, after ours) from just past the near plane - the
         // game lays none of it; ours from the far plane (or the sight). Theirs flat (rectangles of many cells:
         // nearring::waterOf), cut where the fog begins and ends too, as the sea's frame
         OwnState::WaterSeen s;
+        s.mesh = &chunksOf;
         s.chunk = uint32_t(chunk);
-        s.theirs = chunk >= g->nearWaterFrom;
+        s.theirs = theirs;
         if (effects.hidePart == (s.theirs ? 3 : 4)) continue;  // 3.0.24-beta.96: [view3d] hide_part
-        s.start = s.theirs ? p.nearZ + 0.5f : from;
+        s.start = s.theirs || oneSea ? p.nearZ + 0.5f : from;  // 3.0.24-beta.129: one sea's ours from the camera too
         s.cutCount = own_ground::pastCuts(s.start, squeeze, s.cuts);
-        if (s.theirs && fogged && std::fabs(o.shading.fogB()) > 1e-6f)
+        if ((s.theirs || oneSea) && fogged && std::fabs(o.shading.fogB()) > 1e-6f)
             for (const float alpha : {255.0f, 0.0f}) {
                 const float fogAt = (alpha - o.shading.fogA()) / o.shading.fogB();
                 if (std::isfinite(fogAt) && fogAt > s.start + 1.0f && fogAt < 1.0e6f && s.cutCount < 4)
@@ -1813,6 +1827,7 @@ bool Renderer::Impl::drawOwnWater() {
         inView.push_back(s);
     }
     const auto doChunk = [&](OwnState::WaterJob& job, const OwnState::WaterSeen& s) {
+        const terrain::Mesh& mesh = *s.mesh;  // 3.0.24-beta.129: ours joined (one sea) or the water's own
         const terrain::Chunk& box = mesh.chunks[s.chunk];
         const terrain::Batch& bt = mesh.batches[box.firstBatch];
         for (uint32_t i = bt.firstIndex; i + 3 <= bt.firstIndex + bt.indexCount; i += 3) {
@@ -1828,9 +1843,11 @@ bool Renderer::Impl::drawOwnWater() {
                 // 3.0.24-beta.100: and inside it (the water over our healed lids, by the game's own)
                 int ex = 0, ey = 0;
                 const bool seam = s.theirs && own_ground::gridCorner(tv[k]->pos, g->zoom, g->width, g->height, ex, ey);
-                const float y = s.theirs && !seam ? tv[k]->pos[1]
-                                                  : water::waveAt(seam ? ex : gx, seam ? ey : gy, g->wavePitch, phase,
-                                                                  tv[k]->pos[1], g->waveHeight);
+                // 3.0.24-beta.129: one sea flat all over - its waves on its face (water_ps), none by its corners
+                const float y = oneSea || (s.theirs && !seam)
+                                    ? tv[k]->pos[1]
+                                    : water::waveAt(seam ? ex : gx, seam ? ey : gy, g->wavePitch, phase, tv[k]->pos[1],
+                                                    g->waveHeight);
                 const float drop = own_ground::bendDrop(farBend, tv[k]->pos[0], tv[k]->pos[2]);  // .24-b78
                 const float w[3] = {tv[k]->pos[0] * sign[0], (y + drop) * sign[1], tv[k]->pos[2] * sign[2]};
                 own_ground::toView(view, w, c[k]);

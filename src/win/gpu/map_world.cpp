@@ -1529,6 +1529,10 @@ void MapWorld::loop() {
                         }
                     }
                     std::vector<FarMap>().swap(farMaps);  // their grounds no longer wanted
+                    // 3.0.24-beta.129 ([view3d] one_sea): our water joined into rectangles for the 3D view (lava left
+                    // the game's)
+                    if (w.waterKnown && w.waterType != 4)
+                        own->waterFlat = terrain::waterFlat(full, w.waterLevel, w.waveHeight);
                     if (nearWaterQuads || farWaterQuads)
                         LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d)",
                                  name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind);
@@ -1572,6 +1576,7 @@ void MapWorld::loop() {
                         own->models = terrain::Mesh();
                         std::vector<OwnGround::Picture>().swap(own->modelTextures);
                         own->outskirts = terrain::Mesh();  // 3.0.20-beta.30
+                        own->waterFlat = terrain::Mesh();  // 3.0.24-beta.129: the game's water near then
                         // 3.0.20-beta.42: and the sea with it - without the land the sea lay round the dry sides too
                         std::vector<float>().swap(own->seaFrame);
                         std::vector<uint8_t>().swap(own->edgeCorners);

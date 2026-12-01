@@ -50,6 +50,21 @@ const std::vector<Check>& all() {
           "ближайшего; Storm Gust и подобные - по правилам пада, Sanctuary - под вас; Heal - союзнику у прицела, "
           "иначе вам. Ctrl с F-клавишей - поставить вручную (ЛКМ), ПКМ отменяет. Отвернитесь от закреплённого: "
           "стрелка у края экрана."}},
+        // 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее ... и красивее?», «делай
+        // 1-5»; R-K425VA «полосы в воде»)
+        {"water_one_sea_129", "3.0.24-beta.129", "view3d.one_sea",
+         {"3D view: the sea - no dashes, no band at the horizon, no grid",
+          "3D-режим: море - без пунктиру, без смуги біля обрію, без сітки",
+          "3D-режим: море - без пунктира, без полосы у горизонта, без сетки"},
+         {"Look over a sea in the 3D view (cmd_fild02 by the beach): no dark dashes along the map's edge, no striped "
+          "band under the horizon, no picture repeating in a grid; the sky and its clouds in the water. To compare: "
+          "Alt+O, 3D view, Sky and horizon, One sea.",
+          "Подивіться на море в 3D-режимі (cmd_fild02 біля пляжу): без темного пунктиру по краю карти, без смугастої "
+          "смуги під обрієм, без малюнка, що повторюється сіткою; небо й хмари у воді. Порівняти: Alt+O, 3D-режим, "
+          "«Небо й обрій», «Одне море».",
+          "Посмотрите на море в 3D-режиме (cmd_fild02 у пляжа): без тёмного пунктира по краю карты, без полосатой "
+          "полосы под горизонтом, без рисунка, повторяющегося сеткой; небо и облака в воде. Сравнить: Alt+O, "
+          "3D-режим, «Небо и горизонт», «Одно море»."}},
         // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает. надо починить», «кружек под мобом смотрится плохо»)
         {"grass_on_the_map_120", "3.0.24-beta.120", "view3d.grass",
          {"3D view: the grass stands still while you walk; the lock's ring on the ground",

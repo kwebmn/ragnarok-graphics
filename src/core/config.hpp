@@ -273,6 +273,11 @@ struct EffectSettings {
     // painting (worldmap::ocean); both from the next map read
     bool farMaps = true;
     bool worldSea = true;
+    // 3.0.24-beta.129 (the owner's «делай 1-5», 1): [view3d] one_sea - in the 3D view the map's water all ours (core
+    // terrain::waterFlat: its cells joined into rectangles, flat at the level) from the camera on, the game's quads of
+    // it left out - with the neighbours' water and the sea round the map one flat sea: no slit where the game's waves
+    // dipped by a flat one (R-K425VA «полосы в воде»), and no draw a cell
+    bool oneSea = true;
     // 3.0.24-beta.96 (the desktop check 30.11: light strips by alb2trea's island - which of the 3D world's parts is
     // missing there): [view3d] hide_part, a check on the debug page - one part left out of the 3D view at once: 0 none,
     // 1 the near ring's ground, 2 the land past it (the outskirts), 3 the neighbours' water, 4 our water, 5 the sea's

@@ -350,6 +350,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
                                    water::isWaterCells(v.data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
                                                        d.primitive == d3d7::PT_TRIANGLESTRIP))) &&
                 copyScene();
+        // 3.0.24-beta.129 ([view3d] one_sea): the game's own quads of the map's water left out - drawOwnWater drew it
+        // whole this frame (before the game's sorted list), flat with the sea round it
+        if (water && ownWater != 1 && ownState.oneSea) return;
         if (water && mirrorDue() && !applyMirror()) return;  // 1.16: the world mirrored, before the first water
         if (water) {  // 3.0.24-beta.44: how many and how much of the picture (the log's water line)
             ++waterDrawTally;
@@ -541,6 +544,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
             srv[i] = t[i]->srv;
         }
     }
+    // 3.0.24-beta.129: the water's second picture the frame's sky map (water_sky_ps; stage0.y bit 30 below)
+    if (water && waterSkyReady && waterSkySrv != kNoSrv) srv[1] = waterSkySrv;
     const D3D12_GPU_DESCRIPTOR_HANDLE samplers = samplerTable(sampled[0], sampled[1], aniso, mipBias);
     // 3.0.5-beta.3: back to this draw's own span after the passes it set off (finishWorld at the interface's first
     // draw, the soft shadows and the grass at the world's first blended one, its material) - R-8Q9FJP's login screen
@@ -790,6 +795,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         c.twin[1] = float(effects.waterClarity) / 100.0f;
         c.twin[3] = waterLife();  // 1.7
         if (mirrorMade) c.stage0[1] |= 1u << 27;  // 1.16: the world mirrored (t5)
+        if (waterSkyReady && waterSkySrv != kNoSrv) c.stage0[1] |= 1u << 30;  // 3.0.24-beta.129: its sky map (t1)
         if (camera::wideView() && c.fogEnable == 0) {  // 3.0.19-beta.41: the 3D view's horizon its sky (water_ps)
             const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
             const view3d::Sky sky = view3d::skyOf(night, !mapOutdoors);
