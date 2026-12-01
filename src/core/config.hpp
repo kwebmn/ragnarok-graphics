@@ -256,6 +256,11 @@ struct EffectSettings {
     // в небе»): [view3d] airships - the game's airship crossing the sky of every map outdoors (core/airships;
     // Direct3D 12), on: asked for on every map
     bool airships = true;
+    // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки», «делай»): [view3d] sea_ships
+    // - the game's ships under way on the open sea round a map, far out past its edge; [view3d] lake_boats - its boats
+    // on the map's lakes and rivers, off their shores (core/vessels; Direct3D 12, the 3D view)
+    bool seaShips = true;
+    bool lakeBoats = true;
     // 3.0.24-beta.78 (the owner 29.11: «есть какаято дымка - ее надо убрать, органичение на просмотр видно что в
     // дали какието полосы появляются» - ideas 4 and 5 «надо делать»): [view3d] world_bend - past the game's sight the
     // own far land bends under the horizon as on a round world (own_ground::bendFor; Direct3D 12): the world's end

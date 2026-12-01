@@ -175,10 +175,12 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (!inner && ownState.frame && !ownState.wallsOnly && !ownState.waterDrawn && !s.ui && s.blend && !s.zWrite) {
         CpuTime t(cpuPartTicks[kCpuOwnWater]);
         noteOwnWaterAhead(rec, size_t(&d - rec.draws().data()));
+        if (vesselsDue() && !drawVessels()) return;  // 3.0.24-beta.131: before the water, which lies over their hulls
         if (!drawOwnWater()) return;
     }
     if (!inner && ownState.frame && !ownState.wallsOnly && !ownState.waterDrawn && s.ui) {
         CpuTime t(cpuPartTicks[kCpuOwnWater]);
+        if (vesselsDue() && !drawVessels()) return;  // 3.0.24-beta.131
         if (!drawOwnWater()) return;
     }
     // 3.0.20-beta.9: the game's model state of the picture from its first model draw (ours drawn in it, own ground or

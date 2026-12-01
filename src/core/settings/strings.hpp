@@ -1034,6 +1034,7 @@ enum class Text : uint16_t {
     FarLandmarks4,
     View3dNearMaps, View3dNearMapsHint,  // 3.0.24-beta.62
     View3dAirships, View3dAirshipsHint,  // 3.0.24-beta.74
+    View3dSeaShips, View3dSeaShipsHint, View3dLakeBoats, View3dLakeBoatsHint,  // 3.0.24-beta.131
     View3dWorldBend, View3dWorldBendHint, View3dHaze, View3dHazeHint,  // 3.0.24-beta.78
     View3dEaseSeams, View3dEaseSeamsHint,                              // 3.0.24-beta.79
     View3dFarMaps, View3dFarMapsHint, View3dWorldSea, View3dWorldSeaHint,  // 3.0.24-beta.80

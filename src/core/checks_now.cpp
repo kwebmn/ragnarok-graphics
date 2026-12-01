@@ -50,6 +50,22 @@ const std::vector<Check>& all() {
           "ближайшего; Storm Gust и подобные - по правилам пада, Sanctuary - под вас; Heal - союзнику у прицела, "
           "иначе вам. Ctrl с F-клавишей - поставить вручную (ЛКМ), ПКМ отменяет. Отвернитесь от закреплённого: "
           "стрелка у края экрана."}},
+        // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки», «делай»)
+        {"vessels_131", "3.0.24-beta.131", "view3d.sea_ships",
+         {"3D view: ships at sea, boats on lakes", "3D-режим: кораблі в морі, човни на озерах",
+          "3D-режим: корабли в море, лодки на озёрах"},
+         {"Stand by a sea in the 3D view (alberta's piers, cmd_fild02's beach) and look out a minute or two: a ship "
+          "comes out of the haze far past the map's edge, crosses swaying and goes into it again. On a map with a lake "
+          "or a river (hugel, payon's fields, mjolnir) a boat goes about it slowly, resting now and then, never by the "
+          "shore. To switch: Alt+O, 3D view, Sky and horizon, Ships at sea, Boats on lakes.",
+          "Станьте біля моря в 3D-режимі (причали alberta, пляж cmd_fild02) і подивіться хвилину-дві: корабель "
+          "виринає з серпанку далеко за краєм карти, пропливає, гойдаючись, і знову в ньому зникає. На карті з озером "
+          "чи річкою (hugel, поля payon, mjolnir) човен повільно ходить по воді, часом зупиняється, ніколи не біля "
+          "берега. Перемкнути: Alt+O, 3D-режим, «Небо й обрій», «Кораблі в морі», «Човни на озерах».",
+          "Встаньте у моря в 3D-режиме (причалы alberta, пляж cmd_fild02) и посмотрите минуту-две: корабль выходит "
+          "из дымки далеко за краем карты, проплывает, покачиваясь, и снова в ней пропадает. На карте с озером или "
+          "рекой (hugel, поля payon, mjolnir) лодка медленно ходит по воде, иногда останавливается, никогда не у "
+          "берега. Переключить: Alt+O, 3D-режим, «Небо и горизонт», «Корабли в море», «Лодки на озёрах»."}},
         // 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее ... и красивее?», «делай
         // 1-5»; R-K425VA «полосы в воде»)
         {"water_one_sea_129", "3.0.24-beta.129", "view3d.one_sea",

@@ -9276,6 +9276,29 @@ constexpr Entry kTexts[] = {
      "(Direct3D 12). Вимкнено - небо порожнє.",
      "В 3D-режиме игровые дирижабли пролетают по небу над каждой картой под открытым небом - высоко, медленно, один "
      "за другим (Direct3D 12). Выключено - небо пустое."},
+    // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»)
+    {Text::View3dSeaShips, "Ships at sea", "Кораблі в морі", "Корабли в море"},
+    {Text::View3dSeaShipsHint,
+     "In the 3D view the game's ships - Alberta's galleon, Izlude's ship, Moscovia's oared ship - sail the open sea "
+     "round a map by the sea, far out past its edge: out of the haze and into it again, one or two at a time, swaying "
+     "on the waves (Direct3D 12). They never come into the map's own water. Off: an empty sea.",
+     "У 3D-режимі ігрові кораблі - галеон Альберти, корабель Ізлюда, весловий корабель Московії - пливуть відкритим "
+     "морем довкола приморської карти, далеко за її краєм: виринають із серпанку й знову в ньому зникають, один-два "
+     "водночас, гойдаючись на хвилях (Direct3D 12). У воду самої карти не заходять. Вимкнено - море порожнє.",
+     "В 3D-режиме игровые корабли - галеон Альберты, корабль Изллюда, весельный корабль Московии - плывут открытым "
+     "морем вокруг приморской карты, далеко за её краем: выходят из дымки и снова в ней пропадают, один-два "
+     "одновременно, покачиваясь на волнах (Direct3D 12). В воду самой карты не заходят. Выключено - море пустое."},
+    {Text::View3dLakeBoats, "Boats on lakes", "Човни на озерах", "Лодки на озёрах"},
+    {Text::View3dLakeBoatsHint,
+     "In the 3D view a boat of the game's - Ayothaya's rowboat, the island canoe, Comodo's catamaran - goes about a "
+     "lake or river of the map where there is room: from one spot to another, slowly, resting between, never by the "
+     "shore, the places players walk or under piers and bridges (Direct3D 12). Off: no boats.",
+     "У 3D-режимі ігровий човен - човен Аюттхаї, острівне каное, катамаран Комодо - ходить озером чи річкою карти, "
+     "де є місце: від місця до місця, повільно, з перепочинками, ніколи не біля берега, не там, де ходять гравці, і "
+     "не під причалами й мостами (Direct3D 12). Вимкнено - човнів немає.",
+     "В 3D-режиме игровая лодка - лодка Аюттхаи, островное каноэ, катамаран Комодо - ходит по озеру или реке карты, "
+     "где есть место: от места к месту, медленно, с передышками, никогда не у берега, не там, где ходят игроки, и "
+     "не под причалами и мостами (Direct3D 12). Выключено - лодок нет."},
     {Text::View3dWorldBend, "Land beyond the horizon", "Земля за обрій", "Земля за горизонт"},  // 3.0.24-beta.78
     {Text::View3dWorldBendHint,
      "In the 3D view the far land past the game's own sight bends down a little, as on a round world: where the "

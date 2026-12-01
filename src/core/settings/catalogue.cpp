@@ -178,6 +178,7 @@ std::vector<Group> build() {
                          // ground card off - the ring not drawn there; said plainly): it needs the ground card
                          B("view3d.near_maps").need("effects.own_ground_card"),
                          D("view3d.airships"),  // 3.0.24-beta.74 (a detail: the group's seven basic rows full)
+                         D("view3d.sea_ships"), D("view3d.lake_boats"),  // 3.0.24-beta.131
                          D("view3d.world_bend"), D("view3d.haze"),  // 3.0.24-beta.78
                          D("view3d.ease_seams").need("view3d.near_maps"),  // 3.0.24-beta.79
                          D("view3d.far_maps").need("view3d.near_maps"),    // 3.0.24-beta.80
@@ -410,6 +411,7 @@ std::vector<Group> build() {
         "effects.night_windows",  "effects.shared_wind",      "effects.lit_dust",      "effects.rain_splashes",
         "effects.dragonflies",    "ai.generate",             "view3d.near_maps",  // .24-b68: the ring
         "view3d.airships",  // 3.0.24-beta.74
+        "view3d.sea_ships",  "view3d.lake_boats",  // 3.0.24-beta.131
         "view3d.world_bend",  "view3d.haze",  // 3.0.24-beta.78
         "view3d.ease_seams",  // 3.0.24-beta.79
         "view3d.far_maps",   "view3d.world_sea"};  // 3.0.24-beta.80

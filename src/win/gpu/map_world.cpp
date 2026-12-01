@@ -11,6 +11,7 @@
 #include <new>
 
 #include "core/airships.hpp"
+#include "core/vessels.hpp"
 #include "core/config.hpp"
 #include "core/full_colour.hpp"
 #include "core/gnd.hpp"
@@ -95,6 +96,7 @@ struct MapWorld::Shared {
     bool worldSea = true;                   // 3.0.24-beta.80: the world map painting's open sea past a coast
     std::unique_ptr<OwnGround> doneOwn;
     std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
+    std::shared_ptr<const VesselModels> vessels;  // 3.0.24-beta.131: likewise
     bool doneOk = false;
     bool doneReady = false;
     uint32_t askSerial = 0, doneSerial = 0;  // 3.0.6-beta.3: each ask's number, the finished read's
@@ -258,6 +260,7 @@ void MapWorld::ownPicturesUp() {
 void MapWorld::poll() {
     EnterCriticalSection(&shared_->lock);
     if (!airship_ && shared_->airship) airship_ = shared_->airship;  // 3.0.24-beta.74
+    if (!vessels_ && shared_->vessels) vessels_ = shared_->vessels;  // 3.0.24-beta.131
     const bool fresh = shared_->doneReady && shared_->doneName == shown_;
     if (shared_->doneReady && shared_->doneName == shown_) {
         world_ = std::move(shared_->done);
@@ -370,6 +373,7 @@ void MapWorld::loop() {
     std::vector<worldplace::Link> warps;  // 3.0.24-beta.63: the near ring's neighbours placed by them
     std::string warpsFrom;
     bool airshipTried = false;  // 3.0.24-beta.74
+    bool vesselsTried = false;  // 3.0.24-beta.131
     for (;;) {
         WaitForSingleObject(shared_->wake, INFINITE);
         EnterCriticalSection(&shared_->lock);
@@ -514,6 +518,41 @@ void MapWorld::loop() {
             } else {
                 LOG_INFO("airships: the model not read (%s)", why.empty() ? "not among the game's files" : why.c_str());
             }
+        }
+        // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»; core/vessels): the
+        // ships' and the boats' models and pictures with the run's first map, each at its kind's scale
+        if (!vesselsTried) {
+            vesselsTried = true;
+            auto made = std::make_shared<VesselModels>();
+            unsigned read = 0, triangles = 0;
+            std::string missing;
+            const auto readOne = [&](const vessels::Kind& kind, AirshipModel& into) {
+                std::vector<uint8_t> mb;
+                rsm::Model file;
+                std::string why;
+                if (!readGame(std::string("data\\model\\") + kind.file, mb) ||
+                    !rsm::parse(mb.data(), mb.size(), file, why)) {
+                    missing += missing.empty() ? "" : ", ";
+                    missing += why.empty() ? "not among the game's files" : why;
+                    return;
+                }
+                rsw::Model at;
+                at.file = kind.file;
+                at.scale[0] = at.scale[1] = at.scale[2] = kind.scale;
+                std::vector<std::string> names;
+                into.mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
+                for (const std::string& t : names) into.pictures.push_back(picture(t, true));
+                ++read;
+                triangles += unsigned(into.mesh.indices.size() / 3);
+            };
+            for (int k = 0; k < vessels::kShipKinds; ++k) readOne(vessels::kShips[k], made->ships[k]);
+            for (int k = 0; k < vessels::kBoatKinds; ++k) readOne(vessels::kBoats[k], made->boats[k]);
+            LOG_INFO("vessels: %u of %d models read (ships and boats), %u triangles%s%s", read,
+                     vessels::kShipKinds + vessels::kBoatKinds, triangles, missing.empty() ? "" : "; not read: ",
+                     missing.c_str());
+            EnterCriticalSection(&shared_->lock);
+            shared_->vessels = std::move(made);
+            LeaveCriticalSection(&shared_->lock);
         }
         // 2.6.18: its ground's heights, where its .rsw came from or after it (the walls between a fire and a shadow)
         ground_heights::Ground ground;
@@ -1533,6 +1572,51 @@ void MapWorld::loop() {
                     // the game's)
                     if (w.waterKnown && w.waterType != 4)
                         own->waterFlat = terrain::waterFlat(full, w.waterLevel, w.waveHeight);
+                    // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»;
+                    // core/vessels): the open sea round the map its ships sail - its sea's frame over land sunk under the water -,
+                    // and the lakes its boats keep to: off their shores, the cells players walk (its .gat) and every
+                    // cell under a model of the map's reaching within kOver of the water (piers, bridges, rocks)
+                    if (w.waterKnown && w.waterType != 4) {
+                        own->sea = vessels::seaOf(own->outskirts, own->seaFrame, full.width, full.height, full.zoom,
+                                                  w.waterLevel);
+                        std::vector<uint8_t> keepOff(full.cells.size(), 0);
+                        std::vector<uint8_t> gatBytes;
+                        if (readGame("data\\" + name + ".gat", gatBytes)) {
+                            std::vector<uint8_t> walk = nearring::walkOf(gatBytes, full.width, full.height);
+                            if (walk.size() == keepOff.size()) keepOff = std::move(walk);
+                        }
+                        constexpr float kOver = 120.0f;  // the catamaran's mast 78 and some
+                        const float halfW = float(full.width) / 2.0f, halfH = float(full.height) / 2.0f;
+                        const terrain::Mesh& mm = own->models;
+                        for (const terrain::Batch& b : mm.batches)
+                            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                                float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f}, lowest = -1e30f;
+                                for (uint32_t k = 0; k < 3; ++k) {
+                                    const size_t v = size_t(b.firstVertex) + size_t(mm.indices[i + k]);
+                                    if (v >= mm.vertices.size()) continue;
+                                    const float* p = mm.vertices[v].pos;
+                                    const float c[2] = {p[0] / full.zoom + halfW, p[2] / full.zoom + halfH};
+                                    for (int a = 0; a < 2; ++a)
+                                        lo[a] = std::min(lo[a], c[a]), hi[a] = std::max(hi[a], c[a]);
+                                    lowest = std::max(lowest, p[1]);  // up along -y: the greatest the lowest
+                                }
+                                if (lowest < w.waterLevel - kOver) continue;  // high over the water: a bridge's deck
+                                const int x0 = std::max(int(std::floor(lo[0])), 0);
+                                const int y0 = std::max(int(std::floor(lo[1])), 0);
+                                const int x1 = std::min(int(std::floor(hi[0])), full.width - 1);
+                                const int y1 = std::min(int(std::floor(hi[1])), full.height - 1);
+                                for (int y = y0; y <= y1; ++y)
+                                    for (int x = x0; x <= x1; ++x)
+                                        keepOff[size_t(y) * size_t(full.width) + size_t(x)] = 1;
+                            }
+                        own->lakes =
+                            vessels::lakesOf(full, w.waterLevel, w.waveHeight, !own->seaFrame.empty(), keepOff);
+                        size_t room = 0;
+                        for (const vessels::Lake& l : own->lakes) room += l.roomCells.size();
+                        LOG_INFO("vessels: %s - the open sea round it %zu squares of %d cells for ships; %zu lake(s) "
+                                 "for boats, %zu cells of room", name.c_str(), own->sea.openCount(),
+                                 vessels::kSeaStep, own->lakes.size(), room);
+                    }
                     if (nearWaterQuads || farWaterQuads)
                         LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d)",
                                  name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind);
@@ -1579,6 +1663,7 @@ void MapWorld::loop() {
                         own->waterFlat = terrain::Mesh();  // 3.0.24-beta.129: the game's water near then
                         // 3.0.20-beta.42: and the sea with it - without the land the sea lay round the dry sides too
                         std::vector<float>().swap(own->seaFrame);
+                        own->sea = vessels::SeaGrid();  // 3.0.24-beta.131: no ships on a sea not drawn
                         std::vector<uint8_t>().swap(own->edgeCorners);
                     }
                     if (room == own_ground::Room::Coarse) {  // the plain ground near too (distant empty: mesh all)

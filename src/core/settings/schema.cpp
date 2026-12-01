@@ -624,6 +624,11 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.74 (the owner: «чтобы их было видно на каждой карте»): the airships in the sky (core/airships)
         {"view3d", "airships", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAirships,
          Text::View3dAirshipsHint, "", &E::airships},
+        // 3.0.24-beta.131 (the owner: «в море корабли плавать должны, а в озерах лодки»): core/vessels
+        {"view3d", "sea_ships", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dSeaShips,
+         Text::View3dSeaShipsHint, "", &E::seaShips},
+        {"view3d", "lake_boats", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dLakeBoats,
+         Text::View3dLakeBoatsHint, "", &E::lakeBoats},
         // 3.0.24-beta.78 (the owner: «дымку надо убрать»): the far land under the horizon, the haze off by it
         {"view3d", "world_bend", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dWorldBend,
          Text::View3dWorldBendHint, "", &E::worldBend},
