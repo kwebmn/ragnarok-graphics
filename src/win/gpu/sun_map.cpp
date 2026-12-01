@@ -19,7 +19,7 @@ namespace {
 constexpr size_t kMostSunVerts = 600000;
 // 3.0.19-beta.26 (R-24ZKYP: from behind at moc_fild10's oasis the casters 1.85-2.42 ms a frame - every palm to the
 // sight's 1200 into the world): in the 3D view a draw's first corner past this is no caster - a palm that far shows in
-// the water near the horizon, hazed
+// the water near the horizon, hazed. 3.0.24-beta.135: a triangle with a corner past it (the game's draws; casterOf)
 constexpr float kCasterReachWide = 600.0f;
 
 }  // namespace
@@ -91,11 +91,13 @@ static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& 
     const std::vector<uint8_t>& vb = rec.vertexBytes();
     const size_t stride = FrameRecord::stride(d.fvf);
     if (d.vertexOffset + size_t(d.vertexCount) * stride > vb.size()) return;
-    if (camera::wideView() && d.vertexCount) {  // 3.0.19-beta.26: far off in the 3D view - none
-        float rhw = 0.0f;
-        std::memcpy(&rhw, vb.data() + d.vertexOffset + 12, sizeof rhw);
-        if (rhw > 0.0f && 1.0f / rhw > kCasterReachWide) return;
-    }
+    // 3.0.19-beta.26: far off in the 3D view - none. 3.0.24-beta.135 (R-DBYJYP «мигает отражение в воде», gef_fild07;
+    // measured with a still camera: the water by the far shore 5.95 % of its pixels changing frame to frame, 0.02 %
+    // with [view3d] fast_ground off): by each triangle's corners, not the draw's first - the game's ground cells come
+    // in runs (core/quad_batch), a run whose first cell was near took its far cells too, and those the game works out
+    // one frame in 8 past 620 (ground_thin): the mirror's shore there one frame, gone the next; and a run's first cell
+    // itself thinned out flipped the whole run's in and out
+    const bool wide = camera::wideView();
     const std::vector<uint16_t>& ix = rec.indices();
     const uint32_t n = d.indexCount ? d.indexCount : d.vertexCount;
     const bool strip = d.primitive == d3d7::PT_TRIANGLESTRIP;
@@ -116,6 +118,7 @@ static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& 
         std::memcpy(v, vb.data() + d.vertexOffset + size_t(at) * stride, sizeof(float) * 4);
         std::memcpy(v + 4, vb.data() + d.vertexOffset + size_t(at) * stride + 24, sizeof(float) * 2);
         if (v[3] <= 0.0f) return false;
+        if (wide && 1.0f / v[3] > kCasterReachWide) return false;  // .135: its triangle past the reach
         const float vz = 1.0f / v[3], vx = (v[0] - p.cx) * vz / p.f0, vy = (v[1] - p.cy) * vz / p.f1;
         float colour;  // 1.16: the game's colour, its bits as they are (the mirror's B8G8R8A8)
         std::memcpy(&colour, vb.data() + d.vertexOffset + size_t(at) * stride + 16, sizeof colour);
