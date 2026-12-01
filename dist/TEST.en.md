@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.130 — what's new · 2026-12-01
+
+- 3D view, water: the reflection of a rock or the shore in the water no longer blinks as you turn the camera. In 3.0.24-beta.129 the search for reflections got coarser past 250 units of depth along the look and stopped past 700. That line swept across the water as the view turned, and the reflection jumped at it. Now reflections are searched alike at every distance and fade out smoothly far off by the water's real distance (500–700), which does not change as you turn.
+
 # uaRO Graphics 3.0.24-beta.129 — what's new · 2026-12-01
 
 - 3D view, water — one sea. The map's water is now drawn whole by the client, flat, together with the neighbouring maps' water and the sea round the map. The dark dashes along the map's edge are gone: the game's waves dipped below the flat sea, and the ground showed through the slit. On maps with lakes the water is now a few draws instead of one per cell. The waves stay on its surface. To switch it off and compare: Alt+O → «3D view» → «Sky and horizon» → «One sea».
