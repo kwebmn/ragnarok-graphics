@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.135 — what's new · 2026-12-01
+
+- 3D view, water (report R-DBYJYP «the reflection in the water blinks», gef_fild07): the shore's reflection in the water no longer blinks. The real cause: «fast ground» works the game's far ground cells out one frame in 8, and the reflection took them in the frames they were there — the shore in the water came and went even with the camera still. Now only ground that is there every frame goes into the reflection. 3.0.24-beta.134 did not fix this.
+
 # uaRO Graphics 3.0.24-beta.134 — what's new · 2026-12-01
 
 - 3D view, water (report R-DBYJYP «the reflection in the water blinks», gef_fild07): the world's reflection in the water no longer blinks. It was gathered twice a frame and came out incomplete every other frame: the shore's trees and rocks in the water came and went even with the camera still. Now it is gathered once a frame, whole.
