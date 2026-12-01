@@ -31,8 +31,13 @@ uint32_t seedOf(const std::string& map) {  // FNV-1a: the map's own voyages and 
     return h;
 }
 
-constexpr float kFadeIn = 4.0f;                       // seconds a ship met mid-voyage comes out of the air
 constexpr float kBeyond = 300.0f;                     // a voyage's ends this far past the 3D view's sight
+// 3.0.24-beta.132 (the owner: «и не пропадали близко к игроку»): a ship goes only past the sight and this; drawn faded
+// out over it (the haze takes it there anyway); its bow turned kShipTurn a second at most; at anchor looked on again
+// every kAnchorLook seconds
+constexpr float kOutOfSight = 250.0f;
+constexpr float kShipTurn = 0.12f;
+constexpr double kAnchorLook = 8.0;
 constexpr double kGapLeast = 25.0, kGapMost = 90.0;   // seconds between one slot's voyages
 constexpr double kRetry = 15.0;                       // none found from here: looked for again then
 constexpr float kBoatsSeen = 400.0f;                  // a boat drawn within the sight and this
@@ -98,48 +103,79 @@ bool Renderer::Impl::drawVessels() {
     const float eye[3] = {viewToWorld[9] * sign[0], viewToWorld[10] * sign[1], viewToWorld[11] * sign[2]};
     const float sight = camera::sightNow();
     std::vector<Shown> shown;
-    // the ships: each slot's voyage begun from where the eye is then, out of sight to out of sight; met mid-voyage
-    // (the map's first) faded in; between two voyages a while of an empty sea
+    // the ships: each slot's voyage begun from where the eye is then, out of sight to out of sight; between two voyages
+    // a while of an empty sea. 3.0.24-beta.132 (the owner: «и не пропадали близко к игроку», «и учти чтобы корабли не
+    // врезались»): none comes out of the air in sight any more (.131 met the map's first mid-voyage); one whose
+    // voyage ends in sight (the eye went toward it) sails on from there by the least turn, or lies at anchor till it
+    // can; each way clear of the other slot's
     if (effects.seaShips && !g->sea.open.empty()) {
+        const float reach = sight + kBeyond;
         for (int k = 0; k < kShipSlots; ++k) {
             ShipSlot& s = shipSlots[k];
+            std::vector<vessels::Voyage> others;
+            for (int j = 0; j < kShipSlots; ++j)
+                if (j != k && shipSlots[j].sailing) others.push_back(shipSlots[j].voyage);
             if (!s.sailing && seconds >= s.waitUntil) {
-                std::vector<vessels::Voyage> others;
-                for (int j = 0; j < kShipSlots; ++j)
-                    if (j != k && shipSlots[j].sailing) others.push_back(shipSlots[j].voyage);
                 vessels::Voyage v;
                 ++s.number;
-                if (vessels::voyageOf(g->sea, seed, k, s.number, eye[0], eye[2], sight + kBeyond, seconds, others,
-                                      v)) {
-                    s.since = -1.0;
-                    if (s.number == 1) {  // under way already as the map begins, if still clear of the others so
-                        vessels::Voyage mid = v;
-                        mid.begun = seconds - (0.25 + 0.4 * double(k)) * v.seconds();
-                        bool clearOf = true;
-                        for (const vessels::Voyage& o : others) clearOf = clearOf && vessels::clear(mid, o);
-                        if (clearOf) v = mid, s.since = seconds;
-                    }
+                if (vessels::voyageOf(g->sea, seed, k, s.number, eye[0], eye[2], reach, seconds, others, v)) {
                     s.voyage = v;
                     s.sailing = true;
+                    s.shownSet = false;
+                    const float dx = v.to[0] - v.from[0], dz = v.to[1] - v.from[1], len = std::hypot(dx, dz);
+                    LOG_INFO("vessels: %s - ship %d (kind %d) sets out out of sight, passing %.0f off the eye, %.0f s",
+                             mapName.c_str(), k, v.kind,
+                             len > 0.0f ? std::fabs((eye[0] - v.from[0]) * dz - (eye[2] - v.from[1]) * dx) / len : 0.0f,
+                             v.seconds());
                 } else {
                     s.waitUntil = seconds + kRetry;
                 }
             }
             if (!s.sailing) continue;
+            if (seconds >= s.voyage.end()) {
+                const float end[2] = {s.voyage.to[0], s.voyage.to[1]};
+                if (std::hypot(end[0] - eye[0], end[1] - eye[2]) > sight + kOutOfSight) {  // gone into the haze
+                    s.sailing = false;
+                    const uint32_t h = (seed ^ uint32_t(s.number) * 2654435761u ^ uint32_t(k) * 40503u) % 1000u;
+                    s.waitUntil = seconds + kGapLeast + (kGapMost - kGapLeast) * double(h) / 1000.0;
+                    continue;
+                }
+                vessels::Voyage next;
+                if (vessels::voyageOn(g->sea, s.voyage.kind, end[0], end[1], s.shown, eye[0], eye[2], reach, seconds,
+                                      others, next)) {
+                    LOG_INFO("vessels: %s - ship %d's voyage ends in sight (%.0f off the eye): it sails on",
+                             mapName.c_str(), k, std::hypot(end[0] - eye[0], end[1] - eye[2]));
+                    s.voyage = next;
+                } else {
+                    if (s.voyage.hold <= 0.0)
+                        LOG_INFO("vessels: %s - ship %d's voyage ends in sight (%.0f off the eye), no way on: "
+                                 "at anchor", mapName.c_str(), k, std::hypot(end[0] - eye[0], end[1] - eye[2]));
+                    s.voyage.hold += kAnchorLook;  // at anchor a while, looked on again then
+                }
+            }
             vessels::Placed p;
             if (!vessels::shipAt(s.voyage, seconds, p)) {
                 s.sailing = false;
-                const uint32_t h = (seed ^ uint32_t(s.number) * 2654435761u ^ uint32_t(k) * 40503u) % 1000u;
-                s.waitUntil = seconds + kGapLeast + (kGapMost - kGapLeast) * double(h) / 1000.0;
                 continue;
             }
-            if (s.since >= 0.0) p.fade *= smoothUnit(float((seconds - s.since) / kFadeIn));
-            if (p.fade < 0.01f) continue;
+            const float way = s.voyage.seconds() > 0.0 ? p.heading : s.shown;
+            if (!s.shownSet) {
+                s.shown = way, s.shownSet = true;
+            } else {
+                float err = way - s.shown;
+                while (err > kPi) err -= 2.0f * kPi;
+                while (err < -kPi) err += 2.0f * kPi;
+                s.shown += std::clamp(err, -kShipTurn * dt, kShipTurn * dt);
+            }
+            // in sight whole, faded out past it
+            const float away = std::hypot(p.pos[0] - eye[0], p.pos[1] - eye[2]);
+            const float fade = 1.0f - smoothUnit((away - sight) / kOutOfSight);
+            if (fade < 0.01f) continue;
             Shown v;
             v.kind = std::clamp(s.voyage.kind, 0, vessels::kShipKinds - 1);
             v.model = kinds[v.kind];
             v.of = &vessels::kShips[v.kind];
-            v.pos[0] = p.pos[0], v.pos[1] = p.pos[1], v.heading = p.heading, v.fade = p.fade;
+            v.pos[0] = p.pos[0], v.pos[1] = p.pos[1], v.heading = s.shown, v.fade = fade;
             v.sway = vessels::swayOf(true, seconds, seed + uint32_t(k) * 101u);
             shown.push_back(v);
         }

@@ -1577,8 +1577,10 @@ void MapWorld::loop() {
                     // and the lakes its boats keep to: off their shores, the cells players walk (its .gat) and every
                     // cell under a model of the map's reaching within kOver of the water (piers, bridges, rocks)
                     if (w.waterKnown && w.waterType != 4) {
+                        // 3.0.24-beta.132 (the owner: «и учти чтобы корабли не врезались»): the models standing in
+                        // it kept off too (the near ring's piers, rocks, moored ships)
                         own->sea = vessels::seaOf(own->outskirts, own->seaFrame, full.width, full.height, full.zoom,
-                                                  w.waterLevel);
+                                                  w.waterLevel, &own->models);
                         std::vector<uint8_t> keepOff(full.cells.size(), 0);
                         std::vector<uint8_t> gatBytes;
                         if (readGame("data\\" + name + ".gat", gatBytes)) {

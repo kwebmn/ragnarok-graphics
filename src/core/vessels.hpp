@@ -39,44 +39,68 @@ struct SeaGrid {
     int mapW = 0, mapH = 0;
     float zoom = 10.0f;
     std::vector<uint8_t> open;
+    // 3.0.24-beta.132: each open square's distance to the nearest one not (land, the map, past the frame) - chamfer
+    // 3-4 in thirds of a square
+    std::vector<uint16_t> room;
     bool openAt(float x, float z) const;   // the file's places (x, z; the map's middle 0)
     bool clearAt(float x, float z) const;  // its square and the eight round it open
+    float roomAt(float x, float z) const;  // units of open sea round it (to the nearest edge of a square not), 0 none
     size_t openCount() const;
 };
-SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom, float level);
+// 3.0.24-beta.132 (the owner: «и учти чтобы корабли не врезались»): `models` (the map's and the near ring's, may be
+// null) - every square a model's triangle touches that reaches within kMastHeight over the water no sea (a neighbour's
+// pier, a rock, a moored ship); one higher up (a cliff's top, a bridge's deck) none
+constexpr float kMastHeight = 300.0f;  // the galleon's masts 229 and some
+SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom, float level,
+              const terrain::Mesh* models = nullptr);
 
-// A ship's voyage: from where it comes out of sight to where it goes out of it, in a straight line over squares all
-// clear (SeaGrid::clearAt every kSample), passing the eye kNearest-kFarthest off (that point open too); `reach` the
-// sight's end (the 3D view's sight and some). kVariants ways tried for a voyage by the seed, the slot and its number;
-// the first that comes out of and goes into sight at both ends and meets no voyage of `others` (kGapAcross apart while
-// both sail)
-constexpr float kNearest = 300.0f, kFarthest = 1000.0f;
+// A ship's voyage: from where it comes out of sight to where it goes out of it, in a straight line kOffLand or more
+// off any land all the way (SeaGrid::roomAt every kSample), passing the eye kNearest-kFarthest off (that point as
+// open); `reach` the sight's end (the 3D view's sight and some). kVariants ways tried for a voyage by the seed, the
+// slot and its number; the first that comes out of and goes into sight at both ends and meets no voyage of `others`
+// (kGapAcross apart while both sail). 3.0.24-beta.132 (the owner on .131, R-PJA97A: «горы возле корабля смотрятся не
+// очень. сам корабль возможно имеет смысл где-то дальше в море нарисовать» - .131's way clear by one square of 80 and
+// 300 off the eye took Izlude's ship into a strait between two cliffs of the land past the edge): out at sea - 300 off
+// every land, 600-1200 off the eye; 48 ways a voyage (the real maps offline: cmd_fild02's beach 7 of 20 voyages found,
+// 1144 off the eye; alberta's piers 20 of 20, 1045; the strait of the report none)
+constexpr float kNearest = 600.0f, kFarthest = 1200.0f;
+constexpr float kOffLand = 300.0f;
 constexpr float kSample = 40.0f;
-constexpr int kVariants = 24;
+constexpr int kVariants = 48;
 constexpr float kGapAcross = 450.0f;
 constexpr float kShipFade = 0.06f;  // of a voyage at each end it comes out of the haze and goes into it
 struct Voyage {
     int kind = 0;
     float from[2] = {0, 0}, to[2] = {0, 0};  // x, z of the file's places
     double begun = 0.0;                       // the clock's seconds at its start
-    double seconds() const;                   // its length at its kind's speed
+    double hold = 0.0;  // 3.0.24-beta.132: seconds it lies at `to` once there - at anchor, its way on not clear yet
+    double seconds() const;  // its sailing's at its kind's speed
+    double end() const;      // begun, its sailing and its hold
 };
 bool voyageOf(const SeaGrid& sea, uint32_t seed, int slot, int64_t number, float eyeX, float eyeZ, float reach,
+              double begun, const std::vector<Voyage>& others, Voyage& out);
+// 3.0.24-beta.132 (the owner: «и не пропадали близко к игроку»): a ship at (x, z) sailing `heading` (atan2(z, x))
+// whose voyage ends in sight (the eye went toward it) sails on - from there, the least turn (kTurnStep at a time,
+// either way, kTurnsMost of them at most) whose way goes out of sight kOffLand or more off any land, clear of
+// `others`
+constexpr float kTurnStep = 0.2617994f;  // 15 degrees
+constexpr int kTurnsMost = 6;
+bool voyageOn(const SeaGrid& sea, int kind, float x, float z, float heading, float eyeX, float eyeZ, float reach,
               double begun, const std::vector<Voyage>& others, Voyage& out);
 struct Placed {
     float pos[2] = {0, 0};  // x, z of the file's places
     float heading = 0.0f;   // radians, atan2(z, x) of its way
     float fade = 0.0f;      // 0 at its ends, 1 between
 };
-bool shipAt(const Voyage& v, double seconds, Placed& out);  // false before it and after it
+bool shipAt(const Voyage& v, double seconds, Placed& out);  // false before it and after it (its hold at `to`)
 bool clear(const Voyage& a, const Voyage& b);
 
 // The map's lakes and rivers a boat may keep to: its water's bodies (terrain::waterFlat's wet cells, four ways joined)
 // with room - cells kRoom or more from anything else (dry land, a cell of `keepOff`, the map's edge); on a map with a
 // sea round it (`sea`) not those within kSeaBand of its edge (the sea's). The kLakesMost biggest, at least kLeastRoom
 // cells of room each (the real maps 1.12: prt_fild08's river in four pieces of 24-229, payon's 1184, prt_fild04's lake
-// 13530 - a puddle of a few cells no boat's). `keepOff` (width x height, may be empty): cells no boat goes - players walk there, a model of the
-// map's stands over them
+// 13530 - a puddle of a few cells no boat's). `keepOff` (width x height, may be empty): cells no boat goes - players
+// walk there, a model of the map's stands over them
 constexpr float kRoom = 5.0f;  // cells: half the longest boat (86) and some
 constexpr int kSeaBand = 4, kLakesMost = 4, kLeastRoom = 40;
 struct Lake {

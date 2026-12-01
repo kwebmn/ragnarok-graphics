@@ -2015,7 +2015,9 @@ struct Renderer::Impl {
         vessels::Voyage voyage;
         bool sailing = false;
         int64_t number = 0;
-        double waitUntil = 0.0, since = -1.0;  // since: met mid-way, faded in from then
+        double waitUntil = 0.0;
+        float shown = 0.0f;  // 3.0.24-beta.132: its bow's heading, eased toward its way (a turn sailing on)
+        bool shownSet = false;
     };
     static constexpr int kShipSlots = 2;
     ShipSlot shipSlots[kShipSlots];
