@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.131 — what's new · 2026-12-01
+
+- 3D view: ships at sea and boats on lakes. By a map on the sea (Alberta, Izlude, Comodo, cmd_fild02's beach) the game's ships sail the open sea far past the map's edge: Alberta's galleon, Izlude's ship, Moscovia's oared ship. They come out of the haze and go into it again, one or two at a time, swaying on the waves. They never come into the map's own water, so they never pass through a pier, a rock or a player.
+- On a map's lakes and rivers with room (Payon's and Prontera's fields, prt_fild08, Mjolnir, Umbala, Al De Baran's canals) a boat of the game's goes about: Ayothaya's rowboat, the island canoe or Comodo's catamaran. It goes slowly from one spot to another and rests now and then. It never comes by the shore, where players walk, or under piers and bridges.
+- The water lies over their hulls: the part under it is hidden, and the ships show in clear water and in the reflections. To switch them off: Alt+O → «3D view» → «Sky and horizon» → «Ships at sea» and «Boats on lakes» (Direct3D 12).
+
 # uaRO Graphics 3.0.24-beta.130 — what's new · 2026-12-01
 
 - 3D view, water: the reflection of a rock or the shore in the water no longer blinks as you turn the camera. In 3.0.24-beta.129 the search for reflections got coarser past 250 units of depth along the look and stopped past 700. That line swept across the water as the view turned, and the reflection jumped at it. Now reflections are searched alike at every distance and fade out smoothly far off by the water's real distance (500–700), which does not change as you turn.
