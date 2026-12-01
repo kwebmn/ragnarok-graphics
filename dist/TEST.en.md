@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.133 — what's new · 2026-12-01
+
+- 3D view, boats: they now appear on rivers and lakes that run past the map's edge, as long as no open sea lies just past that edge. In 3.0.24-beta.132 such water was left to the ships on every map with a sea drawn round it, so Payon, prt_fild08 and Umbala had no boats.
+
 # uaRO Graphics 3.0.24-beta.132 — what's new · 2026-12-01
 
 - 3D view, ships (after report R-PJA97A: «the ship ... farther out at sea»): a ship sails only the open sea, 300 units or more off any land, and passes 600–1200 off you. It no longer goes into straits between cliffs or by the mountains past the map's edge. It also keeps off the neighbouring maps' models in the water: piers, rocks, moored ships. Two ships never meet.
