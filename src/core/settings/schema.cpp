@@ -293,7 +293,7 @@ const std::vector<IniSetting>& iniSettings() {
          {Text::InterfaceBuffsOverflowMore, Text::InterfaceBuffsOverflowColumn}, Text::InterfaceBuffsOverflow,
          Text::InterfaceBuffsOverflowHint, ""},
         // 3.0.11-beta.42: the windows
-        {"interface", "items", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceItems,
+        {"interface", "items", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceItems,
          Text::InterfaceItemsHint, ""},
         // 3.0.11-beta.186: the line on a thing picked up, in place of the game's box
         {"interface", "item_toast", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceItemToast,
@@ -302,7 +302,7 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceStatusHint, ""},
         {"interface", "skills", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSkills,
          Text::InterfaceSkillsHint, ""},  // 3.0.11-beta.96
-        {"interface", "equip", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceEquip,
+        {"interface", "equip", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceEquip,
          Text::InterfaceEquipHint, ""},  // 3.0.11-beta.97
         {"interface", "npc_talk", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceNpc,
          Text::InterfaceNpcHint, ""},  // 3.0.11-beta.98
@@ -340,17 +340,17 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceHomunDefend, Text::InterfaceHomunDefendHint, ""},
         {"interface", "homun_skills", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceHomunSkills, Text::InterfaceHomunSkillsHint, ""},
-        {"interface", "shop", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceShop,
+        {"interface", "shop", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceShop,
          Text::InterfaceShopHint, ""},  // 3.0.11-beta.100
         // 3.0.24-beta.9: items via packets, stage 3 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "shop_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "shop_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceShopPackets, Text::InterfaceShopPacketsHint, ""},
-        {"interface", "storage", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceStorage,
+        {"interface", "storage", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceStorage,
          Text::InterfaceStorageHint, ""},  // 3.0.11-beta.115
         // 3.0.24-beta.4: items via packets, stage 1 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "storage_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "storage_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceStoragePackets, Text::InterfaceStoragePacketsHint, ""},
-        {"interface", "trade", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceTrade,
+        {"interface", "trade", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceTrade,
          Text::InterfaceTradeHint, ""},  // 3.0.11-beta.116
         {"interface", "menu", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMenu,
          Text::InterfaceMenuHint, ""},  // 3.0.11-beta.140
@@ -373,22 +373,22 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceCharSelect, Text::InterfaceCharSelectHint, ""},  // 3.0.11-beta.152
         {"interface", "char_make", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceCharMake, Text::InterfaceCharMakeHint, ""},  // 3.0.11-beta.153
-        {"interface", "cart", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceCart,
+        {"interface", "cart", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCart,
          Text::InterfaceCartHint, ""},  // 3.0.11-beta.154
         // 3.0.24-beta.8: items via packets, stage 2 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "cart_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "cart_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceCartPackets, Text::InterfaceCartPacketsHint, ""},
-        {"interface", "counts", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceCounts,
+        {"interface", "counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCounts,
          Text::InterfaceCountsHint, ""},  // 3.0.11-beta.155
-        {"interface", "vending", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceVending,
+        {"interface", "vending", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceVending,
          Text::InterfaceVendingHint, ""},  // 3.0.11-beta.156
         // 3.0.24-beta.18: items via packets, stage 4 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "vend_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "vend_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceVendPackets, Text::InterfaceVendPacketsHint, ""},
         // 3.0.24-beta.20: «Речі» and «Спорядження» by our own packets - the testers' box
-        {"interface", "items_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "items_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceItemsPackets, Text::InterfaceItemsPacketsHint, ""},
-        {"interface", "picks", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfacePicks,
+        {"interface", "picks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfacePicks,
          Text::InterfacePicksHint, ""},  // 3.0.11-beta.157
         {"interface", "party_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfacePartySetup, Text::InterfacePartySetupHint, ""},  // 3.0.11-beta.158
@@ -407,18 +407,18 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceServersHint, ""},  // 3.0.11-beta.164
         {"interface", "guild", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceGuild,
          Text::InterfaceGuildHint, ""},  // 3.0.11-beta.165
-        {"interface", "my_shop", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::InterfaceMyShop,
+        {"interface", "my_shop", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMyShop,
          Text::InterfaceMyShopHint, ""},  // 3.0.11-beta.166
-        {"interface", "vend_setup", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "vend_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceVendSetup, Text::InterfaceVendSetupHint, ""},  // 3.0.16-beta.33
         // 3.0.24-beta.27: the friends' «Запросити в групу» by our own packet - the testers' box
-        {"interface", "party_invite", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "party_invite", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfacePartyInvite, Text::InterfacePartyInviteHint, ""},
         // 3.0.24-beta.24: «Обмін»'s buttons by our own packets - the testers' box
-        {"interface", "trade_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "trade_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceTradePackets, Text::InterfaceTradePacketsHint, ""},
         // 3.0.24-beta.23: «Відкрити лавку» by our own packet - the testers' box; «Моя лавка»'s sale chime
-        {"interface", "vend_open_packets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+        {"interface", "vend_open_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceVendOpenPackets, Text::InterfaceVendOpenPacketsHint, ""},
         {"interface", "sale_chime", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceSaleChime, Text::InterfaceSaleChimeHint, ""},

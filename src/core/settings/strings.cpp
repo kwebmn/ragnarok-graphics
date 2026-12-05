@@ -8848,13 +8848,13 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceVendOpenPacketsHint,
      "The shop's button sends the server's packet itself: the name, each thing's place, amount and price; what the "
      "server would refuse (no name, no price, more things than places) is said over the prices and not sent. Needs "
-     "the shop's window on. For the testers: off - the game's own way.",
+     "the shop's window on. Off - the game's own way.",
      "Кнопка лавки сама надсилає пакет серверу: назву, місце, кількість і ціну кожної речі; те, що сервер відхилив "
      "би (без назви, без ціни, речей більше, ніж місць), видно над цінами й не надсилається. Потрібне увімкнене "
-     "вікно лавки. Для тестерів: вимкнено — як у грі.",
+     "вікно лавки. Вимкнено — як у грі.",
      "Кнопка лавки сама отправляет пакет серверу: название, место, количество и цену каждой вещи; то, что сервер "
      "отклонил бы (без названия, без цены, вещей больше, чем мест), видно над ценами и не отправляется. Нужно "
-     "включённое окно лавки. Для тестеров: выключено — как в игре."},
+     "включённое окно лавки. Выключено — как в игре."},
     {Text::InterfaceSaleChime, "My shop: a soft chime on a sale", "Моя лавка: тихий звук, коли щось продано",
      "Моя лавка: тихий звук, когда что-то продано"},
     {Text::InterfaceSaleChimeHint,
@@ -8865,24 +8865,24 @@ constexpr Entry kTexts[] = {
      "Обмін: свої пакети для кнопок (бета)", "Обмен: свои пакеты для кнопок (бета)"},
     {Text::InterfaceTradePacketsHint,
      "«Ready», «Trade» and «Cancel» send the server's packet themselves; the zeny typed and the things go as in the "
-     "game. Needs «Trade» on. For the testers: off - the game's own way.",
+     "game. Needs «Trade» on. Off - the game's own way.",
      "«Готово», «Обмін» і «Скасувати» самі надсилають пакет серверу; набрані зені й речі — як у грі. Потрібен "
-     "увімкнений «Обмін». Для тестерів: вимкнено — як у грі.",
+     "увімкнений «Обмін». Вимкнено — як у грі.",
      "«Готово», «Обмен» и «Отменить» сами отправляют пакет серверу; набранные зени и вещи — как в игре. Нужен "
-     "включённый «Обмен». Для тестеров: выключено — как в игре."},
+     "включённый «Обмен». Выключено — как в игре."},
     {Text::SocialInvite, "Invite to the party", "Запросити в групу", "Пригласить в группу"},  // 3.0.24-beta.27
     {Text::InterfacePartyInvite, "Friends: invite to the party (beta)", "Друзі: запросити в групу (бета)",
      "Друзья: пригласить в группу (бета)"},
     {Text::InterfacePartyInviteHint,
      "A friend in the game, not of your party, gets «Invite to the party» by their row - our own packet with their "
      "account from the server's friends' list (a friend added today - after the next login). Needs the friends' "
-     "card on. For the testers: off - no such button.",
+     "card on. Off - no such button.",
      "Друг у грі, не з вашої групи, отримує «Запросити в групу» біля свого рядка — наш пакет з його акаунтом зі "
      "списку друзів сервера (друг, доданий сьогодні, — після наступного входу). Потрібна увімкнена картка друзів. "
-     "Для тестерів: вимкнено — такої кнопки немає.",
+     "Вимкнено — такої кнопки немає.",
      "Друг в игре, не из вашей группы, получает «Пригласить в группу» у своей строки — наш пакет с его аккаунтом из "
      "списка друзей сервера (друг, добавленный сегодня, — после следующего входа). Нужна включённая карточка друзей. "
-     "Для тестеров: выключено — такой кнопки нет."},
+     "Выключено — такой кнопки нет."},
     {Text::ItemsMarketAverage, "average {1} z · {2} deals", "середня {1} z · угод {2}",
      "средняя {1} z · сделок {2}"},  // 3.0.24-beta.29: the site's deals of 180 days, from three
     {Text::LauncherRunningCount, "The game is running · windows: {1}", "Гра вже запущена · вікон: {1}",
@@ -10220,11 +10220,11 @@ constexpr Entry kTexts[] = {
      "Склад: новая передача вещей (бета)"},
     {Text::InterfaceStoragePacketsHint,
      "«Kafra storage» puts and takes things itself, as the server answers - one press, one move; the reason shown "
-     "when the storage does not take a thing. Needs «Kafra storage» on. For the testers: off - the game's own way.",
+     "when the storage does not take a thing. Needs «Kafra storage» on. Off - the game's own way.",
      "«Склад Кафри» сам кладе й забирає речі, як відповідає сервер — одне натискання, одна передача; якщо склад не "
-     "прийняв річ, видно чому. Потрібен увімкнений «Склад Кафри». Для тестерів: вимкнено — як у грі.",
+     "прийняв річ, видно чому. Потрібен увімкнений «Склад Кафри». Вимкнено — як у грі.",
      "«Склад Кафры» сам кладёт и забирает вещи, как отвечает сервер — одно нажатие, одна передача; если склад не "
-     "принял вещь, видно почему. Нужен включённый «Склад Кафры». Для тестеров: выключено — как в игре."},
+     "принял вещь, видно почему. Нужен включённый «Склад Кафры». Выключено — как в игре."},
     // 3.0.24-beta.5 (the owner: «нету кнопки с альт-о сбросить настройки в по умолчанию»)
     {Text::SettingsResetAll, "All to defaults", "Усе за замовчуванням", "Всё по умолчанию"},
     {Text::SettingsResetAllSure, "Once more - reset all", "Ще раз — скинути все", "Ещё раз — сбросить всё"},
@@ -10237,11 +10237,11 @@ constexpr Entry kTexts[] = {
      "Тележка: новая передача вещей (бета)"},
     {Text::InterfaceCartPacketsHint,
      "«Cart» moves things itself, as the server answers - one press, one move, a stack asks how many; the reason "
-     "shown when the cart does not take a thing. Needs «Cart» on. For the testers: off - the game's own way.",
+     "shown when the cart does not take a thing. Needs «Cart» on. Off - the game's own way.",
      "«Візок» сам переносить речі, як відповідає сервер — одне натискання, одна передача, пачка питає скільки; "
-     "якщо візок не прийняв річ, видно чому. Потрібен увімкнений «Візок». Для тестерів: вимкнено — як у грі.",
+     "якщо візок не прийняв річ, видно чому. Потрібен увімкнений «Візок». Вимкнено — як у грі.",
      "«Тележка» сама переносит вещи, как отвечает сервер — одно нажатие, одна передача, пачка спрашивает сколько; "
-     "если тележка не приняла вещь, видно почему. Нужна включённая «Тележка». Для тестеров: выключено — как в игре."},
+     "если тележка не приняла вещь, видно почему. Нужна включённая «Тележка». Выключено — как в игре."},
     // 3.0.24-beta.9: «Магазин» via packets - the deal's refusals (the server closes its shop: talk to the NPC again)
     {Text::ItemsNoZeny, "Not enough zeny - talk to the NPC again", "Не вистачає зені — поговоріть з NPC ще раз",
      "Не хватает зени — поговорите с NPC ещё раз"},
@@ -10253,13 +10253,12 @@ constexpr Entry kTexts[] = {
      "Магазины NPC: новая сделка (бета)"},
     {Text::InterfaceShopPacketsHint,
      "«NPC shops» send the cart themselves in one deal and wait for the server's answer: done - the window closes, "
-     "refused - why, in its note. Needs «NPC shops» on. For the testers: off - the game's own way.",
+     "refused - why, in its note. Needs «NPC shops» on. Off - the game's own way.",
      "«Крамниці NPC» самі надсилають кошик однією угодою й чекають відповіді сервера: готово — вікно "
-     "закривається, відмова — чому, у його підказці. Потрібні увімкнені «Крамниці NPC». Для тестерів: вимкнено — "
-     "як у грі.",
+     "закривається, відмова — чому, у його підказці. Потрібні увімкнені «Крамниці NPC». Вимкнено — як у грі.",
      "«Магазины NPC» сами отправляют корзину одной сделкой и ждут ответа сервера: готово — окно закрывается, "
      "отказ — "
-     "почему, в его подсказке. Нужны включённые «Магазины NPC». Для тестеров: выключено — как в игре."},
+     "почему, в его подсказке. Нужны включённые «Магазины NPC». Выключено — как в игре."},
     // 3.0.24-beta.11 (core/cave_look): Comodo's cave in the 3D view
     {Text::View3dCaveRift, "Comodo: the sky in the vault's rift", "Комодо: небо в розломі склепіння",
      "Комодо: небо в разломе свода"},
@@ -10297,11 +10296,11 @@ constexpr Entry kTexts[] = {
      "Лавка торговца: новая покупка (бета)"},
     {Text::InterfaceVendPacketsHint,
      "«Merchant's shop» sends the purchase itself and waits for the things: they came - the shop closes, refused - "
-     "why, in its hint. Needs «Merchant's shop» on. For the testers: off - the game's own way.",
+     "why, in its hint. Needs «Merchant's shop» on. Off - the game's own way.",
      "«Лавка торговця» сама надсилає покупку й чекає речей: прийшли — лавка закривається, відмова — чому, у її "
-     "підказці. Потрібна увімкнена «Лавка торговця». Для тестерів: вимкнено — як у грі.",
+     "підказці. Потрібна увімкнена «Лавка торговця». Вимкнено — як у грі.",
      "«Лавка торговца» сама отправляет покупку и ждёт вещей: пришли — лавка закрывается, отказ — почему, в её "
-     "подсказке. Нужна включённая «Лавка торговца». Для тестеров: выключено — как в игре."},
+     "подсказке. Нужна включённая «Лавка торговца». Выключено — как в игре."},
     // 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2)
     {Text::InterfaceItemsPackets, "Items: our own packets - use, wear, drop (beta)",
      "Речі: свої пакети — використати, вдягнути, викинути (бета)",
@@ -10309,13 +10308,13 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceItemsPacketsHint,
      "«Items» and «Equipment» send the server's packet themselves: a double click uses or wears a thing, a drag onto "
      "the ground drops it (how many - asked), «Equipment» takes off; the cell waits for the server's answer. Cards "
-     "into slots stay the game's. Needs «Items» on. For the testers: off - the game's own way.",
+     "into slots stay the game's. Needs «Items» on. Off - the game's own way.",
      "«Речі» та «Спорядження» самі надсилають пакет серверу: подвійний клік використовує чи вдягає річ, "
      "перетягування на землю викидає (скільки — спитаємо), «Спорядження» знімає; клітинка чекає відповіді сервера. "
-     "Карти в гнізда — як у грі. Потрібні увімкнені «Речі». Для тестерів: вимкнено — як у грі.",
+     "Карти в гнізда — як у грі. Потрібні увімкнені «Речі». Вимкнено — як у грі.",
      "«Вещи» и «Снаряжение» сами отправляют пакет серверу: двойной клик использует или надевает вещь, "
      "перетаскивание на землю выбрасывает (сколько — спросим), «Снаряжение» снимает; ячейка ждёт ответа сервера. "
-     "Карты в гнёзда — как в игре. Нужны включённые «Вещи». Для тестеров: выключено — как в игре."},
+     "Карты в гнёзда — как в игре. Нужны включённые «Вещи». Выключено — как в игре."},
     // 3.0.24-beta.31 (core/play_limit): the server's daily play-time limit - the chat's line, the box after its kick
     {Text::PlayLimitReached, "Daily play-time limit ({1} h) reached - the server disconnects you in {2} s.",
      "Денний ліміт гри ({1} год) вичерпано — сервер від'єднає вас через {2} с.",

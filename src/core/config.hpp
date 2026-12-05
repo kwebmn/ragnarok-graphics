@@ -985,7 +985,7 @@ struct Config {
     // place of the game's own skill tree while it is open; on with the new minimap
     bool skillsWindow = false;
     // 3.0.11-beta.97: [interface] equip - «Спорядження» (core/equip_window) in place of the game's equipment window
-    bool equipWindow = true;  // 3.0.24-beta.47: on again (the audit's question 6, settings::itemWindowsBack)
+    bool equipWindow = false;  // 3.0.24-beta.148: on with the new interface (config.cpp), as the other windows
     // 3.0.11-beta.98: [interface] npc_talk - the NPC talk (core/npc_talk) in place of the game's text and menu windows
     bool npcWindow = false;
     // 3.0.11-beta.255 (the NPC concept, question 6): [interface] npc_remember - the option chosen last time at the
@@ -1022,11 +1022,11 @@ struct Config {
     bool homunAi = true, homunAggressive = false, homunDefend = true, homunSkills = true;
     // 3.0.11-beta.100: [interface] shop - the NPCs' shops (core/shop_window) in place of the game's deal windows
     bool shopWindow = false;
-    bool shopPackets = false;  // 3.0.24-beta.9: [interface] shop_packets - «Магазин»'s deal by our own packets
+    bool shopPackets = true;  // 3.0.24-beta.9: [interface] shop_packets - «Магазин»'s deal by our own packets
     // 3.0.11-beta.115: [interface] storage - the Kafra storage (win/storage_window: «Склад», «Речі» beside it) in
     // place of the game's storage window
-    bool storageWindow = true;  // 3.0.24-beta.47: on again (its own packets)
-    bool storagePackets = false;  // 3.0.24-beta.4: [interface] storage_packets - «Склад» by the driver's own packets
+    bool storageWindow = false;  // 3.0.24-beta.148: on with the new interface (config.cpp)
+    bool storagePackets = true;  // 3.0.24-beta.4: [interface] storage_packets - «Склад» by the driver's own packets
     // 3.0.11-beta.116: [interface] trade - the trade (win/trade_window: «Обмін», «Речі» beside it) in place of the
     // game's trade window
     bool tradeWindow = false;
@@ -1058,15 +1058,16 @@ struct Config {
     bool charMakeWindow = false;
     // 3.0.11-beta.154: [interface] cart - the merchant's cart (win/cart_window) as «Візок»
     bool cartWindow = false;
-    bool cartPackets = false;  // 3.0.24-beta.8: [interface] cart_packets - «Візок» by the driver's own packets
+    bool cartPackets = true;  // 3.0.24-beta.8: [interface] cart_packets - «Візок» by the driver's own packets
     // 3.0.11-beta.155: [interface] counts - the game's «how many» window (win/ask_card) as a count card
-    bool countWindow = true;  // 3.0.24-beta.47: on again
+    bool countWindow = false;  // 3.0.24-beta.148: on with the new interface (config.cpp)
     // 3.0.11-beta.156: [interface] vending - another's shop (win/vend_shop) as «Лавка»
     bool vendWindow = false;
-    bool vendPackets = false;  // 3.0.24-beta.18: [interface] vend_packets - «Лавка»'s purchase by our own packet
+    bool vendPackets = true;  // 3.0.24-beta.18: [interface] vend_packets - «Лавка»'s purchase by our own packet
     // 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2): [interface]
-    // items_packets - «Речі» and «Спорядження» use, wear, take off and drop by our own packets (the testers' box)
-    bool itemsPackets = false;
+    // items_packets - «Речі» and «Спорядження» use, wear, take off and drop by our own packets (the testers' box);
+    // 3.0.24-beta.148: this and the other windows' own packets on by default (the owner's «Да, с пакетами»)
+    bool itemsPackets = true;
     // 3.0.11-beta.157: [interface] picks - the magnifier's and a card's choice of things (win/pick_card)
     bool pickWindows = false;
     // 3.0.11-beta.158: [interface] party_setup - the party's settings (Alt+P, win/party_setup) as a card
@@ -1095,13 +1096,13 @@ struct Config {
     bool vendSetupWindow = false;
     // 3.0.24-beta.23: [interface] vend_open_packets - «Відкрити лавку» opens the shop by our own packet (the testers'
     // box); sale_chime - «Моя лавка»: a soft chime when a thing sells
-    bool vendOpenPackets = false;
+    bool vendOpenPackets = true;
     bool saleChime = true;
     // 3.0.24-beta.24: [interface] trade_packets - «Обмін»'s «Готово», «Обмін», «Скасувати» by our own packets (the
     // testers' box)
-    bool tradePackets = false;
+    bool tradePackets = true;
     // 3.0.24-beta.27: [interface] party_invite - the friends' card's «Запросити в групу» by our own packet (testers)
-    bool partyInvite = false;
+    bool partyInvite = true;
     // 3.0.11-beta.168: [interface] whisper_setup - the whisper's settings (win/whisper_setup) as a card of switches
     bool whisperSetupWindow = false;
     // 3.0.11-beta.169: [interface] macros - the chat's macros (Alt+M, win/macro_card) as a card

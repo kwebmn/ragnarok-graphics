@@ -68,11 +68,18 @@ std::vector<IniEdit> worldScaleReset(const std::map<std::string, std::string>& i
 const char* const kItemWindows[11] = {"items",  "equip",  "storage", "trade",   "cart",      "shop",
                                       "vending", "counts", "picks",   "my_shop", "vend_setup"};
 
-std::vector<IniEdit> itemWindowsOff(const std::map<std::string, std::string>& ini) {
-    if (ini.count("utility.item_windows_off")) return {};
+const char* const kItemPackets[8] = {"shop_packets",  "storage_packets", "cart_packets",      "vend_packets",
+                                     "items_packets", "trade_packets",   "vend_open_packets", "party_invite"};
+
+std::vector<IniEdit> itemWindowsOn(const std::map<std::string, std::string>& ini) {
+    if (ini.count("utility.item_windows_on")) return {};
     std::vector<IniEdit> e;
-    for (const char* key : kItemWindows) e.push_back({"interface", key, "0"});
-    e.push_back({"utility", "item_windows_off", "1"});
+    const auto own = ini.find("interface.minimap");
+    if (own == ini.end() || own->second != "0") {  // the new interface - else the game's own stays
+        for (const char* key : kItemWindows) e.push_back({"interface", key, "1"});
+        for (const char* key : kItemPackets) e.push_back({"interface", key, "1"});
+    }
+    e.push_back({"utility", "item_windows_on", "1"});
     return e;
 }
 
@@ -83,15 +90,6 @@ std::vector<IniEdit> windowsOpaqueOnce(const std::map<std::string, std::string>&
     if (it != ini.end() && std::atoi(it->second.c_str()) == 90) e.push_back({"interface", "window_opacity", "100"});
     e.push_back({"utility", "windows_opaque", "1"});
     return e;
-}
-
-std::vector<IniEdit> itemWindowsBack(const std::map<std::string, std::string>& ini) {
-    if (ini.count("utility.item_windows_back")) return {};
-    return {{"interface", "equip", "1"},
-            {"interface", "storage", "1"},
-            {"interface", "storage_packets", "1"},
-            {"interface", "counts", "1"},
-            {"utility", "item_windows_back", "1"}};
 }
 
 std::string machineKey(const Machine& m) {
