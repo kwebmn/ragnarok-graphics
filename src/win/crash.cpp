@@ -4,11 +4,13 @@
 
 #include <dbghelp.h>
 
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <string>
 
 #include "core/exception_words.hpp"
+#include "core/process_exit.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::win {
@@ -19,6 +21,7 @@ std::terminate_handler g_previousTerminate = nullptr;
 char g_dump[MAX_PATH] = {};
 volatile bool g_crashDumped = false;  // 3.0.18-beta.145: a crash's dump written this run
 LONG g_once = 0;
+volatile bool g_processEnds = false;  // 3.0.24-beta.150
 
 LONG WINAPI onCrash(EXCEPTION_POINTERS* e) {
     if (InterlockedExchange(&g_once, 1) == 0 && e && e->ExceptionRecord) {
@@ -68,7 +71,12 @@ LONG WINAPI onCrash(EXCEPTION_POINTERS* e) {
                 DeleteFileA(g_dump);
         }
     }
-    return g_previous ? g_previous(e) : EXCEPTION_CONTINUE_SEARCH;
+    // 3.0.24-beta.150: not the game's dialog when the process ends; and a filter that hands back here - once
+    static volatile LONG chaining = 0;
+    if (g_processEnds || !g_previous || InterlockedExchange(&chaining, 1) != 0) return EXCEPTION_CONTINUE_SEARCH;
+    const LONG answer = g_previous(e);
+    InterlockedExchange(&chaining, 0);
+    return answer;
 }
 
 // 3.0.21-beta.14 (R-DP7PVN: a game ended a second after a picture's load and its log said nothing - no exception
@@ -126,5 +134,18 @@ void installCrashHandler(const std::string& gameDir, const char* dumpName) {
     g_previous = SetUnhandledExceptionFilter(onCrash);
     g_previousTerminate = std::set_terminate(onTerminate);  // 3.0.21-beta.14
 }
+
+void keepCrashHandlerFirst() {
+    if (!g_dump[0]) return;  // not installed
+    const LPTOP_LEVEL_EXCEPTION_FILTER was = SetUnhandledExceptionFilter(onCrash);
+    const auto raw = [](LPTOP_LEVEL_EXCEPTION_FILTER f) { return reinterpret_cast<const void*>(uintptr_t(f)); };
+    g_previous = reinterpret_cast<LPTOP_LEVEL_EXCEPTION_FILTER>(
+        uintptr_t(processexit::handOnTo(raw(was), raw(onCrash), raw(g_previous))));
+    if (was != onCrash)
+        LOG_INFO("crash: the driver's crash handler first again - the one put before it (0x%08X, the game's) after it",
+                 unsigned(uintptr_t(was)));
+}
+
+void crashHandlerProcessEnds() { g_processEnds = true; }
 
 }  // namespace uagfx::win

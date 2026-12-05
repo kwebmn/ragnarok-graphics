@@ -190,8 +190,9 @@ elseif(WIN32)
     target_compile_options(ddraw PRIVATE -Wall -Wextra)
     target_link_libraries(ddraw PRIVATE uagfx_pad uagfx_uikit uagfx_core uagfx_rmlui uuid)
     # 2.5.5: its link map beside it - the profile's places in ddraw.dll (offsets) are found in it afterwards
+    # 3.0.24-beta.150: its own entry (win/exports uagfxEntry) - no C runtime teardown when the process ends
     target_link_options(ddraw PRIVATE -static -static-libgcc -static-libstdc++ -s
-                        "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/ddraw.map")
+                        "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/ddraw.map" "-Wl,--entry=_uagfxEntry@12")
 
     # 3.0.1-beta.5: our own libraries in place of the client's old ones (docs/superpowers/specs/
     # 2026-10-23-own-client-libraries-design.md) - uaRO Graphics puts them in the game's root, the originals aside.

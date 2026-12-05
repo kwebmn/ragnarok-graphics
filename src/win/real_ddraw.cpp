@@ -340,6 +340,7 @@ Startup decide() {
     const int slot = wlog::open(layout::join(dir, layout::now(layout::File::DriverLog)), s.config.logLevel);
     wlog::setLevel(s.config.logLevel);  // 3.0.24-beta.141: open since the driver's load (start_watch), at Info
     installCrashHandler(dir);  // 0.52: where a crash happened, and a minidump
+    keepCrashHandlerFirst();   // 3.0.24-beta.150: before the game's own, set by its WinMain
     LOG_INFO("uaRO Graphics %s in %s", kVersion, modulePath(GetModuleHandleA(nullptr)).c_str());
     tellGameScreen();  // 3.0.17-beta.18: where the game's screen came from
     if (slot > 1)  // 3.0.3-beta.1: the logs of a game started while another runs

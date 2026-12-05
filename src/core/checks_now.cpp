@@ -8,6 +8,30 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.150 (5.12, the owner: «давай» - the exit crashes R-2UHBNM, R-SES5EP first; the builder's task 3):
+        // no runtime teardown when the game ends, the heaps told; the crash handler before the game's; the phrases
+        {"exit_crash_150", "3.0.24-beta.150", "",
+         {"The game ends without a crash; the newer client's words in the new items' descriptions",
+          "Гра закривається без вильоту; слова новішого клієнта в описах нових предметів",
+          "Игра закрывается без вылета; слова более нового клиента в описаниях новых предметов"},
+         {"Leave the game the usual way 5 times (Exit in the game's menu) - no crash report at the next start. The end "
+          "of uaro-graphics.log: «heap check (DirectDraw released): ... heaps whole», «heap check (the process ends): "
+          "... heaps whole», «exit: the process ends - the driver's static objects left to Windows». A line «heaps "
+          "BROKEN» - send the report. Its start: «crash: the driver's crash handler first again ... (0x004E8890, the "
+          "game's) after it». @item 6096 (Fish With Blue Back): its right click starts «A blue freshwater fish. This "
+          "is considered food for Leaf Cat pets.», then «Weight: 1».",
+          "Вийдіть з гри звичайно 5 разів (Exit у меню гри) - наступний запуск без звіту про виліт. Кінець "
+          "uaro-graphics.log: «heap check (DirectDraw released): ... heaps whole», «heap check (the process ends): "
+          "... heaps whole», «exit: the process ends - the driver's static objects left to Windows». Рядок «heaps "
+          "BROKEN» - надішліть звіт. Його початок: «crash: the driver's crash handler first again ... (0x004E8890, the "
+          "game's) after it». @item 6096 (Fish With Blue Back): правий клік починається «A blue freshwater fish. This "
+          "is considered food for Leaf Cat pets.», далі «Weight: 1».",
+          "Выйдите из игры обычным способом 5 раз (Exit в меню игры) - следующий запуск без отчёта о вылете. Конец "
+          "uaro-graphics.log: «heap check (DirectDraw released): ... heaps whole», «heap check (the process ends): "
+          "... heaps whole», «exit: the process ends - the driver's static objects left to Windows». Строка «heaps "
+          "BROKEN» - отправьте отчёт. Его начало: «crash: the driver's crash handler first again ... (0x004E8890, the "
+          "game's) after it». @item 6096 (Fish With Blue Back): правый клик начинается «A blue freshwater fish. This "
+          "is considered food for Leaf Cat pets.», затем «Weight: 1»."}},
         // 3.0.24-beta.149 (5.12, the owner: «а можно еще описание предметов в клиенте вытащить?», «новых», «Сервер +
         // фраза из клиента»): the server's items' descriptions from its item list, the unidentified ones, the slots
         {"item_descriptions_149", "3.0.24-beta.149", "",

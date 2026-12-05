@@ -76,6 +76,15 @@ TEST(server_item_names_descriptions_from_the_server_s_list) {
     CHECK_EQ(std::count(out.begin(), out.end(), '#'), std::ptrdiff_t(2 * (1 + 3288)));  // no '#' in a line
 }
 
+TEST(server_item_names_the_newer_client_s_words_first) {  // 3.0.24-beta.150: the builder's phrases
+    const std::string out = si::completed(si::Table::Descriptions, "501#\r\nA potion\r\n#\r\n");
+    CHECK(out.find("6096#\r\nA blue freshwater fish. This is considered food for Leaf Cat pets.\r\n"
+                   "Weight: ^7777771^000000\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("25233#\r\nNecessity for making dolls and teddy bears. This is considered food for Teddy Bear "
+                   "pets.\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("6755#\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);  // its words garbled: none
+}
+
 
 namespace {
 // The game's own split of a table (uaRO.exe FUN_004fe760): a '#' ends a token unless the token starts with "//"; '\r'

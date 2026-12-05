@@ -15,5 +15,11 @@ bool writeHangDump();
 // a watch while another thread stands somewhere (the 64-bit renderer's, host/hang_watch) asks the loader nothing then;
 // false: no dbghelp.dll
 bool prepareHangDump();
+// 3.0.24-beta.150: the game's WinMain puts its own crash filter on top of the driver's (set at the driver's load since
+// 3.0.24-beta.141) - at the game's DirectDraw the driver's goes first again, the game's after it (core/process_exit)
+void keepCrashHandlerFirst();
+// 3.0.24-beta.150: the process ends (ddraw.dll's DLL_PROCESS_DETACH) - a crash from here is told and dumped, the
+// game's own crash dialog not asked for
+void crashHandlerProcessEnds();
 
 }  // namespace uagfx::win
