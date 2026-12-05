@@ -51,12 +51,14 @@ float floorShine(const std::string& map) {
         "prt_castle", "prt_church", "prtg_cas", "payg_cas", "gefg_cas", "aldeg_cas", "schg_cas", "arug_cas",
         "nguild_",    "gl_cas",     "gl_church", "gl_knt",  "gl_in",    "c_tower",   "alde_dun", "tha_t",
         "lhz_dun",    "lhz_in",     "kh_dun",   "kh_kiehl", "kh_rossi", "kh_vila",   "ra_temple", "ra_temin",
-        "ra_temsky",  "ra_san",     "ice_dun",  "xmas_dun", "jupe_core", "juperos_"};
+        "ra_temsky",  "ra_san",     "ice_dun",  "xmas_dun", "jupe_core", "juperos_",
+        // 3.0.24-beta.143: the server's maps the client has by ra_san04's and ra_temsky's files (data\resnametable.txt)
+        "que_san04",  "que_temsky"};
     for (const char* k : kSmooth)
         if (map.compare(0, std::char_traits<char>::length(k), k) == 0) return 1.0f;
     if (map.find("dun") != std::string::npos) return 0.0f;  // the caves, the mines, the sewers, the tombs
     if (map.find("_in") != std::string::npos || map.find("room") != std::string::npos ||
-        map.compare(0, 4, "job_") == 0)
+        map.compare(0, 4, "job_") == 0 || map == "z_agit")  // 3.0.24-beta.143: z_agit by job_prist's files
         return 0.5f;  // houses: wooden and tiled floors, a faint gloss
     return 0.0f;
 }

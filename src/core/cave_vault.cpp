@@ -611,7 +611,9 @@ bool forMap(const std::string& map) {
     std::string m;
     for (char c : map) m += char(std::tolower(static_cast<unsigned char>(c)));
     // 3.0.24-beta.10: the Comodo town's cave - a rock roof over it in the 3D view (its fields cmd_fild open)
-    return m.find("dun") != std::string::npos || m.rfind("anthell", 0) == 0 || m == "comodo";
+    // 3.0.24-beta.143: Bossnia - the server's maps the client has by gef_dun03's files (data\resnametable.txt)
+    return m.find("dun") != std::string::npos || m.rfind("anthell", 0) == 0 || m == "comodo" ||
+           m.rfind("bossnia_", 0) == 0;
 }
 
 bool postsFor(const std::string& map) { return forMap(map) && map != "comodo"; }
