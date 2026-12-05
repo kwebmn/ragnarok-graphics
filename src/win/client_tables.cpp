@@ -83,9 +83,16 @@ bool readClientFile(const std::string& entry, std::string& out) {
     std::vector<uint8_t> bytes;
     if (!files->read(entry, bytes, nullptr)) return false;
     out.assign(bytes.begin(), bytes.end());
-    // 3.0.24-beta.145: the server's items' lines as the game's own read has them (win/updates_hook: withServerItems)
+    // 3.0.24-beta.145: the server's items' lines as the game's own read has them (win/updates_hook: withServerItems);
+    // 3.0.24-beta.147: a picture's line where this reader finds its files - updates\'s GRFs too, as the game's lookup
     const serveritems::Table t = serveritems::tableOf(entry.c_str());
-    if (t != serveritems::Table::None) out = serveritems::completed(t, out);
+    if (t != serveritems::Table::None) {
+        gamefiles::Reader* const reader = files.get();
+        out = serveritems::completed(t, out, nullptr, [reader](const std::string& path) {
+            uint64_t size = 0;
+            return reader->sizeOf(path, size);
+        });
+    }
     return true;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 // 3.0.24-beta.137 (the owner 5.12 on the uAthena update: «надо делать» - the server's items the client has no name
@@ -26,16 +27,38 @@ struct Look {
     const char* picture;      // idnum2itemresnametable.txt
     const char* unpicture;    // num2itemresnametable.txt
     const char* unname;       // num2itemdisplaynametable.txt: spaces as '_'
+    // 3.0.24-beta.147: which of its pictures the HD client has itself (its icon and its sprite on the ground) - 1 the
+    // picture, 2 the unidentified one; the others come with the builder's update (updates\2026-12-05-server-items.grf)
+    uint8_t known;
 };
 const Look* looks(size_t& count);
 
-// 3.0.24-beta.145: and the pictures' tables and the unidentified names (the looks')
-enum class Table : uint8_t { None, Names, Descriptions, Pictures, UnidentifiedPictures, UnidentifiedNames };
+// 3.0.24-beta.147 (the owner's «да» 5.12 to the builder's server-items.grf): a server's card's illustration - the
+// picture its right click shows (Num2CardIllustNameTable.txt; texture\유저인터페이스\cardbmp\<name>.bmp) as the newer
+// client names it - 266 of the pictures in the update, 48 the HD client's own
+struct Illustration {
+    uint16_t id;
+    const char* name;  // CP949
+};
+const Illustration* illustrations(size_t& count);
+
+// 3.0.24-beta.145: and the pictures' tables and the unidentified names (the looks'); .147 the cards' illustrations
+enum class Table : uint8_t {
+    None, Names, Descriptions, Pictures, UnidentifiedPictures, UnidentifiedNames, CardIllustrations
+};
 // A path of the game's (data\english\idnum2itemdisplaynametable.txt ...), any case: which of the tables, if any
 Table tableOf(const char* path);
 
+// 3.0.24-beta.147: whether the game has a file ("data\texture\...", CP949 as the game names it) - its archives,
+// updates\'s, its folder
+using Has = std::function<bool(const std::string& path)>;
+
 // The table's text with a line (names, pictures) or a block (descriptions: number#, its lines, #) for each entry whose
-// number it has none of - line ends as the text's own; the text as it is when none is missing. `added`: how many
-std::string completed(Table t, const std::string& text, size_t* added = nullptr);
+// number it has none of - line ends as the text's own; the text as it is when none is missing. `added`: how many.
+// 3.0.24-beta.147: a picture's line only where `has` finds its files (its icon, its .spr and .act; an illustration
+// its cardbmp) - without `has`, the pictures the HD client has itself alone (Look::known), no illustration; `missing`
+// how many were left out so
+std::string completed(Table t, const std::string& text, size_t* added = nullptr, const Has& has = {},
+                      size_t* missing = nullptr);
 
 }  // namespace uagfx::serveritems
