@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.140 (the client build session 5.12: the 23 maps are the client's aliases; player logs: «map
+        // objects: arug_cas05.rsw / lhz_airport.rsw is in neither ...»)
+        {"res_names_140", "3.0.24-beta.140", "",
+         {"Maps the game knows by another name: the driver finds their files",
+          "Карти, які гра знає під іншим ім'ям: драйвер знаходить їхні файли",
+          "Карты, которые игра знает под другим именем: драйвер находит их файлы"},
+         {"lhz_airport, the PvP and guild rooms, arug_cas04/05, 06guild_01-08, bossnia_01-04 (196 maps of the server). "
+          "uaro-graphics.log at the start: «game files: N names the game loads by others (data\\resnametable.txt from "
+          "data.grf)»; on such a map «map objects: lhz_airport from data.grf - ...» instead of «is in neither».",
+          "lhz_airport, PvP- і гільдійські кімнати, arug_cas04/05, 06guild_01-08, bossnia_01-04 (196 карт сервера). "
+          "uaro-graphics.log на старті: «game files: N names the game loads by others (data\\resnametable.txt from "
+          "data.grf)»; на такій карті «map objects: lhz_airport from data.grf - ...» замість «is in neither».",
+          "lhz_airport, PvP- и гильдейские комнаты, arug_cas04/05, 06guild_01-08, bossnia_01-04 (196 карт сервера). "
+          "uaro-graphics.log на старте: «game files: N names the game loads by others (data\\resnametable.txt from "
+          "data.grf)»; на такой карте «map objects: lhz_airport from data.grf - ...» вместо «is in neither»."}},
         // 3.0.24-beta.139 (the owner 5.12 «делай» on «своя метка клиента для сервера»)
         {"login_mark_139", "3.0.24-beta.139", "",
          {"Network: the map login marked as uaRO Graphics",
