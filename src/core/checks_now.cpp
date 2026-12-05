@@ -8,6 +8,27 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.151 (5.12, the owner's «да» to the crash reports and malangdo): the game's cache under its own
+        // lock while a map's models load; a player's figure's class checked by the client's names (R-NX46YS)
+        {"malangdo_lock_151", "3.0.24-beta.151", "",
+         {"Malangdo opens without a crash; the log tells the cache's waits",
+          "Malangdo відкривається без вильоту; журнал показує очікування кешу",
+          "Malangdo открывается без вылета; журнал показывает ожидания кэша"},
+         {"@warp malangdo 3 times (and once by its ship from alberta) - no crash, the map's models all come. "
+          "uaro-graphics.log at the start: «resources: 5 of the game's 5 cache functions with no lock take its lock "
+          "while a map's models load», «actor class: a player's figure's class checked by the names (caught)». After "
+          "malangdo lines «resources: a file's unload waited ... ms for the map's model loader» may come - the moments "
+          "the crash came from, now waited for. A freeze on malangdo - send the report.",
+          "@warp malangdo 3 рази (і раз кораблем з alberta) - без вильоту, усі моделі карти з'являються. "
+          "uaro-graphics.log на початку: «resources: 5 of the game's 5 cache functions with no lock take its lock "
+          "while a map's models load», «actor class: a player's figure's class checked by the names (caught)». Після "
+          "malangdo можуть бути рядки «resources: a file's unload waited ... ms for the map's model loader» - моменти, "
+          "з яких був виліт, тепер з очікуванням. Гра завмерла на malangdo - надішліть звіт.",
+          "@warp malangdo 3 раза (и раз кораблём из alberta) - без вылета, все модели карты появляются. "
+          "uaro-graphics.log в начале: «resources: 5 of the game's 5 cache functions with no lock take its lock "
+          "while a map's models load», «actor class: a player's figure's class checked by the names (caught)». После "
+          "malangdo могут быть строки «resources: a file's unload waited ... ms for the map's model loader» - моменты, "
+          "из-за которых был вылет, теперь с ожиданием. Игра зависла на malangdo - отправьте отчёт."}},
         // 3.0.24-beta.150 (5.12, the owner: «давай» - the exit crashes R-2UHBNM, R-SES5EP first; the builder's task 3):
         // no runtime teardown when the game ends, the heaps told; the crash handler before the game's; the phrases
         {"exit_crash_150", "3.0.24-beta.150", "",

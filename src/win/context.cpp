@@ -173,6 +173,8 @@
 #include "win/gpu/adapters.hpp"
 #include "win/equip_patch.hpp"
 #include "win/item_name_guard.hpp"
+#include "win/actor_class_guard.hpp"
+#include "win/resource_lock.hpp"
 #include "win/game_camera.hpp"
 #include "win/part_marks.hpp"
 #include "win/safe_read.hpp"
@@ -549,6 +551,8 @@ bool Context::open(std::string& error) {
     installResTreeFix();               // 3.0.23-beta.4: malangdo's entry (R-WS4ETW, R-NE7JVF)
     installWearGuard();                // 3.0.18-beta.174: an item worn at more places than the game takes (R-ZGN2US)
     installItemNameGuard();            // 3.0.24-beta.136: an item with no shown name (R-SRDKYB)
+    actorclassguard::install();        // 3.0.24-beta.151: a player's figure sent a class with no name (R-NX46YS)
+    resourcelock::install();           // 3.0.24-beta.151: the game's cache under its own lock (malangdo)
     installBlindFix();                 // 2.6.18: blindness's darkness over the whole screen (R-MCVUC8)
     installGridCell();                 // 3.0.11-beta.215: no cell under the mouse while the controller plays
     ensureMercAi();                    // 3.0.11-beta.217: AI\AI_M.lua - hiring a mercenary errored without it
