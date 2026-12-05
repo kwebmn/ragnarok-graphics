@@ -8,6 +8,24 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.136 (the testers' docs of 5.12, R-DZPF2T and R-SRDKYB: crashes at a guild storage's thing and
+        // at an item with no name; «коли зламали вещь не відображається що вона зламана»)
+        {"storage_names_136", "3.0.24-beta.136", "interface.storage",
+         {"Storage: a big guild storage, items with no name, broken things",
+          "Склад: великий склад гільдії, речі без назви, зламані речі",
+          "Склад: большой склад гильдии, вещи без названия, сломанные вещи"},
+         {"Open a guild storage with over 1000 things in «Склад»: clothes and weapons under «Спорядження», not "
+          "«Витратне»; a right click on any thing shows its card, no crash. Getting an item the client has no name "
+          "for (the Dead Branch Box from an old box) no longer closes the game. A broken thing's card starts with a "
+          "red «Broken» line.",
+          "Відкрийте в «Склад» склад гільдії, де понад 1000 речей: одяг і зброя у «Спорядження», а не у «Витратне»; "
+          "ПКМ на будь-якій речі показує її картку, без вильоту. Отримати річ, якої клієнт не знає за назвою (Dead "
+          "Branch Box зі старої скриньки), більше не закриває гру. Картка зламаної речі починається червоним "
+          "рядком «Зламано».",
+          "Откройте в «Склад» склад гильдии, где больше 1000 вещей: одежда и оружие в «Спорядження», а не в "
+          "«Витратне»; ПКМ на любой вещи показывает её карточку, без вылета. Получить вещь, которой клиент не знает "
+          "по названию (Dead Branch Box из старой шкатулки), больше не закрывает игру. Карточка сломанной вещи "
+          "начинается красной строкой «Сломано»."}},
         // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»)
         {"gaps_filled_76", "3.0.24-beta.76", "view3d.near_maps",
          {"3D view: no dark lines or pale bands between the maps",

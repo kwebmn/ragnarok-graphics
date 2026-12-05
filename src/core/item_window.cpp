@@ -76,6 +76,13 @@ Tab tabOf(int type) {
     return Tab::Etc;
 }
 
+int kindOfServer(int serverType, int places) {
+    if (places != 0) return 5;
+    if (serverType == 0 || serverType == 2 || serverType == 11 || serverType == 18) return 2;
+    if (serverType == 4 || serverType == 5 || serverType == 6 || serverType == 8 || serverType == 10) return serverType;
+    return 3;
+}
+
 Use useOf(const Item& it) {
     if (!it.index) return Use::None;
     switch (it.type) {

@@ -54,6 +54,10 @@ constexpr int kTabs = 6;
 // A thing's own tab - as the game's window sorts them (FUN_004ba410): 0, 1, 2, 0x12 to use; 4, 5, 8, 9, 0xB-0xF the
 // gear, the ammo (10, 0x11) with it now; 6 the cards; the rest
 Tab tabOf(int type);
+// 3.0.24-beta.136 (R-DZPF2T, the tester's guild storage: clothes under «Витратне»): a thing the game's own list does
+// not hold, its kind from the server's list (its byte +4) as the game's - worn somewhere: the gear; 0, 2, 11 (used,
+// used later), 18 to use; 6 a card; 10 the ammo; 4, 5, 8 the gear; the rest «Різне»
+int kindOfServer(int serverType, int places);
 enum class Use : uint8_t { None, Use, Confirm, Wear, Card, Ammo };  // Confirm: used after a second ask
 // What a double click does with it, as the game's window (FUN_004b9a10): the items used, the gear worn (identified
 // only), a card into a slot, the arrows worn

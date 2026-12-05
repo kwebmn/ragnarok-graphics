@@ -729,3 +729,17 @@ TEST(item_window_buttons_hit) {
     const itemwin::Hit h = itemwin::hitTest(L, 0, 0, 140, 410);
     CHECK(h.part == itemwin::Part::Act && h.index == 1);
 }
+
+// 3.0.24-beta.136 (R-DZPF2T): a guild storage's thing the game's list misses goes to its own tab by the server's kind
+TEST(item_window_kind_of_server) {
+    namespace iw = uagfx::itemwin;
+    CHECK(iw::tabOf(iw::kindOfServer(2, 0)) == iw::Tab::Use);
+    CHECK(iw::tabOf(iw::kindOfServer(11, 0)) == iw::Tab::Use);
+    CHECK(iw::tabOf(iw::kindOfServer(5, 0x100)) == iw::Tab::Gear);
+    CHECK(iw::tabOf(iw::kindOfServer(2, 0x100)) == iw::Tab::Gear);  // worn somewhere: the gear whatever it says
+    CHECK(iw::tabOf(iw::kindOfServer(10, 0)) == iw::Tab::Gear);     // the ammo
+    CHECK(iw::tabOf(iw::kindOfServer(6, 0)) == iw::Tab::Cards);
+    CHECK(iw::tabOf(iw::kindOfServer(3, 0)) == iw::Tab::Etc);
+    CHECK(iw::tabOf(iw::kindOfServer(7, 0)) == iw::Tab::Etc);  // a pet's egg
+}
+

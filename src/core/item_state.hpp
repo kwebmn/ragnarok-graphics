@@ -21,6 +21,7 @@ struct Item {
     uint8_t refine = 0, attribute = 0;
     uint16_t cards[4] = {};
     uint16_t places = 0;  // equipment: where it is worn (0 a stackable)
+    uint8_t type = 0;     // 3.0.24-beta.136: the server's kind (a list's byte +4; 0 from 0x00f4, which has none)
 };
 enum class Where : uint8_t { Bag, Storage, Cart, Shop };  // 3.0.24-beta.8: the cart; .9: an NPC deal's answer
 struct Change {

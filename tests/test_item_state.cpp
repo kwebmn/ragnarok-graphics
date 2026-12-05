@@ -194,3 +194,19 @@ TEST(item_state_equip_answers) {
     c = s.feed(worn.data(), worn.size());
     CHECK(c && c->index == 9 && c->result == 0);
 }
+
+// 3.0.24-beta.136 (the tester's guild storage, R-DZPF2T: clothes under «Витратне»): each list's thing keeps the
+// server's kind (its byte +4) - the storage window's tab for a thing the game's own list does not give
+TEST(item_state_lists_keep_the_kind) {
+    is::State s;
+    Bytes st = stackList(0x01f0, {{1, 30}});
+    st[4 + 4] = 2;  // usable
+    s.feed(st.data(), st.size());
+    Bytes eq = equipList(0x00a6, 3, 2101, 0);
+    eq[4 + 4] = 5;  // armour
+    s.feed(eq.data(), eq.size());
+    CHECK(s.storage().size() == 2);
+    CHECK(s.storage()[0].type == 2);
+    CHECK(s.storage()[1].type == 5);
+    CHECK(s.storage()[1].places == 2);
+}

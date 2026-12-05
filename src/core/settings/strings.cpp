@@ -6291,6 +6291,8 @@ constexpr Entry kTexts[] = {
     {Text::CardSlots, "Slots", "Слоти", "Слоты"},
     {Text::CardEmpty, "empty", "порожньо", "пусто"},
     {Text::CardUnknown, "Not identified", "Не опізнано", "Не опознано"},
+    {Text::CardBroken, "Broken - a repairer can mend it", "Зламано - полагодити може ремонтник",
+     "Сломано - починить может ремонтник"},
     {Text::CardNotLearned, "Not learned", "Не вивчено", "Не изучено"},
     {Text::CardLevel, "Level {1}", "Рівень {1}", "Уровень {1}"},
     // 3.0.11-beta.150: the requests and the NPC's inputs

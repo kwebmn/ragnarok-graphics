@@ -80,6 +80,7 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
             Item it;
             it.index = r16(p, at);
             it.id = r16(p, at + 2);
+            it.type = p[at + 4];
             it.identified = p[at + 5] != 0;
             if (equip) {
                 it.amount = 1;
