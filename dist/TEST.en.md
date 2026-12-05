@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.136 — what's new · 2026-12-05
+
+- Guild storage (the testers' doc of 5.12, report R-DZPF2T): a big guild storage (over 1000 things) no longer breaks the «Склад» window. Clothes and weapons are under «Спорядження» now, not «Витратне», and a right click on any thing shows its card instead of crashing the game. The cause: «Склад» took only the first 1000 things of the game's list, and the tester's storage holds 1070.
+- Crash on getting an item with no name (report R-SRDKYB, the testers' doc of 5.12): the game closed when it had to show the name of an item missing from the client's name table. The client has 2828 such numbers, the Dead Branch Box from the old boxes among them. Now such an item has an empty name and the game goes on.
+- Item card (the testers' doc of 5.12): a broken thing now says so - the card's first line is red: «Broken - a repairer can mend it».
+
 # uaRO Graphics 3.0.24-beta.135 — what's new · 2026-12-01
 
 - 3D view, water (report R-DBYJYP «the reflection in the water blinks», gef_fild07): the shore's reflection in the water no longer blinks. The real cause: «fast ground» works the game's far ground cells out one frame in 8, and the reflection took them in the frames they were there — the shore in the water came and went even with the camera still. Now only ground that is there every frame goes into the reflection. 3.0.24-beta.134 did not fix this.
