@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.148 — what's new · 2026-12-05
+
+- The new interface's windows of things are on by default again: the bag, the equipment, the Kafra storage, the NPC shops, the trade, the cart, the players' shops and the how-many window open in the new look, and each sends its own actions to the server - a thing moves at one press. Turned on once for everyone: a window you turn off later in Alt+O → «Full» → «Interface» → «Windows in the new look» stays off. If you play with «New interface» off, nothing changes.
+
 # uaRO Graphics 3.0.24-beta.147 — what's new · 2026-12-05
 
 - 502 more of the server's items (weapons, potions, boxes - e.g. Diva Axe, Red Syrup) now have their own pictures in the bag, on the hotbar, in «obtained» and on the ground, and 314 of the server's cards show their illustration on a right click. The pictures come once with the client's update (updates\2026-12-05-server-items.grf, 23 MB) when you start the game with «Play»; until then such items keep the red «no» sign.
