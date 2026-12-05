@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.147 — what's new · 2026-12-05
+
+- 502 more of the server's items (weapons, potions, boxes - e.g. Diva Axe, Red Syrup) now have their own pictures in the bag, on the hotbar, in «obtained» and on the ground, and 314 of the server's cards show their illustration on a right click. The pictures come once with the client's update (updates\2026-12-05-server-items.grf, 23 MB) when you start the game with «Play»; until then such items keep the red «no» sign.
+
 # uaRO Graphics 3.0.24-beta.146 — what's new · 2026-12-05
 
 - Assumptio's glow no longer turns into a pale square around the character. The game drew it with a setting left over from a skill effect shown before it (Wind Walk, for one) and then filled the frame's whole rectangle. Now the glow keeps the character's shape. It can be turned off in Alt+O → Effects → Game fixes → «No square around Assumptio's glow».
