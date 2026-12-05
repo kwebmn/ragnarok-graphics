@@ -8,6 +8,30 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.152 (5.12, the owner's «вылетело» on .151 - R-SF57VE, malangdo, Ctrl+Shift+V): a
+        // character's light from the lightmap with no game mode guarded, each guard's none told with the mode
+        // manager's bytes; the cache's waits told per map's load
+        {"malangdo_mode_152", "3.0.24-beta.152", "",
+         {"Malangdo with the 3D view without a crash; the log tells why the game mode was none",
+          "Malangdo з 3D-видом без вильоту; журнал показує, чому режиму гри не було",
+          "Malangdo с 3D-видом без вылета; журнал показывает, почему режима игры не было"},
+         {"@warp malangdo and stay 2 minutes: Ctrl+Shift+V on and off there 5 times, walk, fight - no crash. "
+          "uaro-graphics.log at the start: «mode guard: a character's light taken from the map's lightmap no longer "
+          "crashes the game (uaRO.exe 0x545AA9)». A line «mode guard: ... met no game mode (... times; thread ...) - "
+          "the mode manager: ...» is the place the game crashed at, now passed - send the report: the line tells why. "
+          "After a map with waits: «resources: a map's model load gone by - the game's thread waited ...».",
+          "@warp malangdo і побудьте там 2 хвилини: Ctrl+Shift+V 5 разів увімкнути й вимкнути, походити, побитися - "
+          "без вильоту. uaro-graphics.log на початку: «mode guard: a character's light taken from the map's lightmap "
+          "no longer crashes the game (uaRO.exe 0x545AA9)». Рядок «mode guard: ... met no game mode (... times; "
+          "thread ...) - the mode manager: ...» - це місце, де гра вилітала, тепер пройдене: надішліть звіт, рядок "
+          "покаже причину. Після карти з очікуваннями: «resources: a map's model load gone by - the game's thread "
+          "waited ...».",
+          "@warp malangdo и побудьте там 2 минуты: Ctrl+Shift+V 5 раз включить и выключить, походить, подраться - "
+          "без вылета. uaro-graphics.log в начале: «mode guard: a character's light taken from the map's lightmap "
+          "no longer crashes the game (uaRO.exe 0x545AA9)». Строка «mode guard: ... met no game mode (... times; "
+          "thread ...) - the mode manager: ...» - это место, где игра вылетала, теперь пройденное: отправьте отчёт, "
+          "строка покажет причину. После карты с ожиданиями: «resources: a map's model load gone by - the game's "
+          "thread waited ...»."}},
         // 3.0.24-beta.151 (5.12, the owner's «да» to the crash reports and malangdo): the game's cache under its own
         // lock while a map's models load; a player's figure's class checked by the client's names (R-NX46YS)
         {"malangdo_lock_151", "3.0.24-beta.151", "",

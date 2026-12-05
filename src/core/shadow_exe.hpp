@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace uagfx::shadow_exe {
 
@@ -41,10 +42,29 @@ struct Site {
     uint8_t checkSize;
     const char* what;  // the log's words
 };
-constexpr size_t kSiteCount = 3;
+constexpr size_t kSiteCount = 4;
 extern const Site kSites[kSiteCount];
 std::array<uint8_t, 10> originalAt(uint32_t at);  // mov ecx, 0x74b578; call 0x4f6ad0 - as this build has it at `at`
 Guard guardFor(uint32_t wayOut);                   // the guard with that way on (guard(): the shadow's)
 void callFrom(uint32_t call, uint32_t to, uint8_t out[5]);  // a call at `call` to `to`
+
+// 3.0.24-beta.152 (R-SF57VE: uaRO.exe+0x145ab0 on malangdo, the fourth place): why none is not known - the mode manager
+// sets its game mode (+4) and kind (+0x58) only around a mode's run (FUN_004f6ae0), yet the places met none inside
+// CGameMode's own frame. Each guard, with none, first tells the driver its place: `note` - void __stdcall (uint32_t
+// place) - gets it with the game's registers kept (pushad/popad), then the guard goes the place's way on as before
+constexpr size_t kNotingGuardSize = 30;
+struct NotingGuard {
+    uint8_t code[kNotingGuardSize];
+};
+NotingGuard guardNoting(uint32_t wayOut, uint8_t place, uint32_t note);
+// Whether the n-th none of a place (from 1) goes to the log: the first three, then the tenth, the hundredth, ...
+bool tellNoMode(uint32_t n);
+// The mode manager (CModeMgr) and its bytes: +0 its loop's flag, +4 the mode, +8 the map's name now (40 bytes), +0x30
+// the next one's, +0x58 the kind (1: the game), +0x5C the next kind
+constexpr uint32_t kManager = 0x74B578;
+constexpr size_t kManagerSize = 0x60;
+// Those bytes in the log's words: «loop 1, mode 0x..., kind 1 (0x00000001), next 1, «a.rsw» -> «b.rsw»» - a byte of a
+// name that is no letter as \xNN, a name with no end in its 40 bytes cut there with «…»
+std::string managerState(const uint8_t* bytes);
 
 }  // namespace uagfx::shadow_exe

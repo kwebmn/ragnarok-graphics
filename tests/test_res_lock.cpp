@@ -48,3 +48,19 @@ TEST(res_lock_the_unload_s_copied_start_ends_before_the_tree_patches_in_it) {
     }
     CHECK(unload);
 }
+
+// 3.0.24-beta.152 (the owner's .151 log: the five lines went to prontera's «a file's check» at 0.00 ms, malangdo's
+// waits not told): the waits counted for each load of a map's models and for each of the five functions apart
+TEST(res_lock_the_waits_counted_per_load_and_function) {
+    rl::Tally t;
+    CHECK(!rl::seen(t, 0));                  // no loader yet: nothing to start
+    CHECK_EQ(rl::count(t, 0x100, 1), 1u);   // a load: its first wait of «a file's check»
+    CHECK_EQ(rl::count(t, 0x100, 1), 2u);
+    CHECK_EQ(rl::count(t, 0x100, 0), 1u);   // another function: its own count
+    CHECK(!rl::seen(t, 0x100));              // the same load
+    CHECK(rl::seen(t, 0x104));               // another loader: a new load
+    CHECK_EQ(rl::count(t, 0x104, 1), 1u);
+    CHECK(rl::seen(t, 0));                   // no loader between two maps
+    CHECK_EQ(rl::count(t, 0x104, 1), 1u);   // the same handle for the next map: a new load all the same
+    CHECK_EQ(rl::count(t, 0x104, 5), 0u);   // past the five: none
+}

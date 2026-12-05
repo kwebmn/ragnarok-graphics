@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 
 #include "core/res_lock.hpp"
@@ -25,10 +26,57 @@ using NoneFn = uint32_t(__attribute__((thiscall)) *)(uint32_t self);
 
 uintptr_t g_fn[kMost] = {};
 const char* g_what[kMost] = {};
-uint32_t g_waits = 0;
-uint32_t g_skips = 0;
-double g_waitMs = 0;
-double g_longestMs = 0;
+// 3.0.24-beta.152: each load of a map's models told apart (core/res_lock Tally) - its waits per function, its sum at
+// its end; all the counts under one lock (the game's thread and the loader's may both come here)
+SRWLOCK g_tallyLock = SRWLOCK_INIT;
+std::atomic<uint32_t> g_tallyLoader{0};  // the tally's loader: seen as it is with no lock taken
+reslock::Tally g_tally;
+uint32_t g_waits = 0, g_skips = 0, g_loadWaits = 0, g_loadSkips = 0;
+double g_waitMs = 0, g_longestMs = 0, g_loadMs = 0, g_loadLongestMs = 0;
+
+// The loader seen now (its handle; 0: none) - a load gone by told in one line when anything waited in it
+void noteLoader(uint32_t loader) {
+    if (g_tallyLoader.load(std::memory_order_relaxed) == loader) return;
+    AcquireSRWLockExclusive(&g_tallyLock);
+    if (reslock::seen(g_tally, loader) && (g_loadWaits || g_loadSkips)) {
+        LOG_INFO("resources: a map's model load gone by - the game's thread waited for its loader %u times, %.1f ms in "
+                 "all, the longest %.2f ms; %u calls inside a DirectDraw call left as the game does",
+                 g_loadWaits, g_loadMs, g_loadLongestMs, g_loadSkips);
+        g_loadWaits = g_loadSkips = 0;
+        g_loadMs = g_loadLongestMs = 0;
+    }
+    g_tallyLoader.store(g_tally.loader, std::memory_order_relaxed);
+    ReleaseSRWLockExclusive(&g_tallyLock);
+}
+
+struct Turn {
+    uint32_t n = 0;    // this function's in this load (from 1)
+    uint32_t all = 0;  // the waits (or the skips) since the start
+    double allMs = 0, longestMs = 0;
+};
+
+// A wait (or a skip inside a DirectDraw call) counted - the log's lines by core/res_lock tell(n)
+Turn turn(uint32_t loader, size_t i, bool waited, double ms) {
+    AcquireSRWLockExclusive(&g_tallyLock);
+    Turn t;
+    t.n = reslock::count(g_tally, loader, i);
+    g_tallyLoader.store(g_tally.loader, std::memory_order_relaxed);
+    if (waited) {
+        t.all = ++g_waits;
+        g_waitMs += ms;
+        if (ms > g_longestMs) g_longestMs = ms;
+        ++g_loadWaits;
+        g_loadMs += ms;
+        if (ms > g_loadLongestMs) g_loadLongestMs = ms;
+    } else {
+        t.all = ++g_skips;
+        ++g_loadSkips;
+    }
+    t.allMs = g_waitMs;
+    t.longestMs = g_longestMs;
+    ReleaseSRWLockExclusive(&g_tallyLock);
+    return t;
+}
 
 double msSince(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
     static const double hz = [] {
@@ -44,7 +92,9 @@ class Held {
 public:
     Held(uint32_t self, size_t i) {
         if (self != kResMgr) return;
-        const bool loader = *reinterpret_cast<volatile uint32_t*>(uintptr_t(kLoader)) != 0;
+        const uint32_t loaderNow = *reinterpret_cast<volatile uint32_t*>(uintptr_t(kLoader));
+        noteLoader(loaderNow);
+        const bool loader = loaderNow != 0;
         const bool made = (*reinterpret_cast<volatile uint32_t*>(uintptr_t(kMade)) & 1) != 0;
         const bool inCall = loader && made && Context::get().heldHere();
         const reslock::Take take = reslock::take(loader, made, inCall);
@@ -55,9 +105,10 @@ public:
             return;
         }
         if (take == reslock::Take::Try) {
-            if (reslock::tell(++g_skips))
+            const Turn t = turn(loaderNow, i, false, 0);
+            if (reslock::tell(t.n))
                 LOG_INFO("resources: %s inside a DirectDraw call while the map's model loader had the cache - left "
-                         "as the game does (%u)", g_what[i], g_skips);
+                         "as the game does (its %u in this load; %u since the start)", g_what[i], t.n, t.all);
             return;
         }
         LARGE_INTEGER a{}, b{};
@@ -66,11 +117,10 @@ public:
         QueryPerformanceCounter(&b);
         lock_ = lock;
         const double ms = msSince(a, b);
-        g_waitMs += ms;
-        if (ms > g_longestMs) g_longestMs = ms;
-        if (reslock::tell(++g_waits))
-            LOG_INFO("resources: %s waited %.2f ms for the map's model loader (%u times, %.1f ms in all, the longest "
-                     "%.2f ms)", g_what[i], ms, g_waits, g_waitMs, g_longestMs);
+        const Turn t = turn(loaderNow, i, true, ms);
+        if (reslock::tell(t.n))
+            LOG_INFO("resources: %s waited %.2f ms for the map's model loader (its %u in this load; since the start %u "
+                     "times, %.1f ms in all, the longest %.2f ms)", g_what[i], ms, t.n, t.all, t.allMs, t.longestMs);
     }
     ~Held() {
         if (lock_) LeaveCriticalSection(lock_);
