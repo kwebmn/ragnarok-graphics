@@ -397,7 +397,8 @@ void MapWorld::loop() {
                 archives.push_back(std::move(a));
             }
         }
-        const std::string entry = "data\\" + name + ".rsw";
+        // 3.0.24-beta.140: by the game's alias table, as the game loads it (06guild_01 -> guild_vs2's files)
+        const std::string entry = win::gamefiles::Reader::realName(dir, "data\\" + name + ".rsw");
         std::vector<uint8_t> bytes;
         std::string from, error;
         if (win::gamefiles::readWhole(dir + "\\" + entry, bytes)) from = "the data folder";
@@ -444,7 +445,8 @@ void MapWorld::loop() {
         }
         std::string readWhy;  // (3.0.20-beta.54: the readers here - the walls' colour indoors reads pictures too)
         // a file of the game's: the data folder first, then its archives (names as written, or lower case)
-        const auto readGame = [&](const std::string& entry, std::vector<uint8_t>& out) {
+        const auto readGame = [&](const std::string& given, std::vector<uint8_t>& out) {
+            const std::string entry = win::gamefiles::Reader::realName(dir, given);  // 3.0.24-beta.140
             const std::string low = lower(entry);
             bool got = win::gamefiles::readWhole(dir + "\\" + entry, out);
             for (size_t i = 0; i < archives.size() && !got; ++i) {
@@ -561,7 +563,7 @@ void MapWorld::loop() {
         terrain::Mesh flatWallsMesh;     // 3.0.23-beta.8: Direct3D 11's room walls
         std::unique_ptr<OwnGround> own;  // 3.0.4-beta.10
         if (ok) {
-            const std::string gnd = "data\\" + name + ".gnd";
+            const std::string gnd = win::gamefiles::Reader::realName(dir, "data\\" + name + ".gnd");  // .140
             std::vector<uint8_t> gb;
             std::string gfrom, why;
             if (win::gamefiles::readWhole(dir + "\\" + gnd, gb)) gfrom = "the data folder";

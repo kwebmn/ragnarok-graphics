@@ -26,6 +26,10 @@ public:
     bool read(const std::string& entry, std::vector<uint8_t>& out, std::string* from = nullptr);
     // 3.0.24-beta.58 (the real horizon's cache key): its size once read, where read() finds it, without reading it
     bool sizeOf(const std::string& entry, uint64_t& size);
+    // 3.0.24-beta.140: the name the game loads for `entry` - its alias table (data\resnametable.txt, core/res_names),
+    // read once a process: "data\06guild_01.rsw" -> "data\guild_vs2.rsw"; else `entry` itself. read() and sizeOf()
+    // go by it (not the updates-only readers)
+    static std::string realName(const std::string& gameDir, const std::string& entry);
 
 private:
     struct Archive;
@@ -35,6 +39,7 @@ private:
     std::vector<std::unique_ptr<Archive>> archives_;
     bool listed_ = false;
     bool updatesOnly_ = false;
+    bool aliases_ = true;  // false: the reader of the alias table itself
 };
 
 }  // namespace uagfx::win::gamefiles

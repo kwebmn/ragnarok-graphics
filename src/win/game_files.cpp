@@ -12,6 +12,7 @@
 #include "core/config.hpp"
 #include "core/grf/grf.hpp"
 #include "core/layout.hpp"
+#include "core/res_names.hpp"
 #include "core/updates.hpp"
 #include "core/zip.hpp"
 #include "win/log.hpp"
@@ -222,7 +223,25 @@ bool Reader::opened(Archive& a) {
     return a.ok;
 }
 
-bool Reader::read(const std::string& entry, std::vector<uint8_t>& out, std::string* from) {
+std::string Reader::realName(const std::string& gameDir, const std::string& entry) {
+    // the game reads its table at its start; here when first asked, on whichever thread asks (C++11 statics: once)
+    static const resnames::Table* const table = [&gameDir] {
+        auto* t = new resnames::Table;
+        Reader plain(gameDir);
+        plain.aliases_ = false;
+        std::vector<uint8_t> bytes;
+        std::string from;
+        if (plain.read("data\\resnametable.txt", bytes, &from)) t->parse(std::string(bytes.begin(), bytes.end()));
+        LOG_INFO("game files: %u names the game loads by others (data\\resnametable.txt%s%s)", unsigned(t->size()),
+                 from.empty() ? ", not found" : " from ", from.c_str());
+        return t;
+    }();
+    std::string real = table->real(entry);
+    return real.empty() ? entry : real;
+}
+
+bool Reader::read(const std::string& given, std::vector<uint8_t>& out, std::string* from) {
+    const std::string entry = aliases_ && !updatesOnly_ ? realName(dir_, given) : given;  // 3.0.24-beta.140
     if (readWhole(dir_ + "\\" + entry, out)) {
         if (from) *from = "the data folder";
         return true;
@@ -241,7 +260,8 @@ bool Reader::read(const std::string& entry, std::vector<uint8_t>& out, std::stri
     return false;
 }
 
-bool Reader::sizeOf(const std::string& entry, uint64_t& size) {
+bool Reader::sizeOf(const std::string& given, uint64_t& size) {
+    const std::string entry = aliases_ && !updatesOnly_ ? realName(dir_, given) : given;  // 3.0.24-beta.140
     WIN32_FILE_ATTRIBUTE_DATA d{};
     if (GetFileAttributesExA((dir_ + "\\" + entry).c_str(), GetFileExInfoStandard, &d) &&
         !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
