@@ -18,6 +18,36 @@ bool isShadowEntry(const uint8_t bytes[6]) {
     return std::memcmp(bytes, kEntry, sizeof kEntry) == 0;
 }
 
+bool presetLeftOver(uint32_t returnAddress, uint32_t flags) {
+    return (flags & 5) == 5 && (returnAddress == kSpriteFaceSorted[0] || returnAddress == kSpriteFaceSorted[1]);
+}
+
+const char* presetLook(uint32_t preset) {
+    switch (preset) {
+    case 0:
+        return "the texture times the vertex colour";
+    case 1:
+    case 2:
+    case 8:
+        return "the texture times the vertex colour, its alpha the texture's";
+    case 3:
+        return "the vertex colour added, its alpha the vertex colour's";
+    case 4:
+        return "blended to the vertex colour, its alpha the vertex colour's";
+    case 6:
+        return "the texture inverted, its alpha the vertex colour's";
+    case 7:
+        return "the texture alone";
+    case 13:
+        return "the vertex colour added, its alpha the texture's";
+    default:
+        return preset < 16 ? "the texture times the vertex colour, its alpha the vertex colour's"
+                           : "none - the stages as the draw before left them";
+    }
+}
+
+bool presetFillsQuad(uint32_t preset) { return preset == 3 || preset == 4 || preset == 6; }
+
 bool auraExtra(int id) { return id == 200 || id == 201 || id == 397 || id == 398; }
 
 uint8_t ownerSeed(uint32_t actor) {

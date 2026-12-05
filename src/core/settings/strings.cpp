@@ -10409,6 +10409,17 @@ constexpr Entry kTexts[] = {
      "{7} / {8} — камера, 1–9 — панель, Enter — чат",
      "{1} — режим ходьбы: W A S D — ходьба, {6} — цель, {2} — атака, {3} — подобрать, {4} — NPC, {5} — сесть, "
      "{7} / {8} — камера, 1–9 — панель, Enter — чат"},
+    {Text::FxFixGlowSquare, "No square around Assumptio's glow", "Без квадрата навколо сяйва Assumptio",
+     "Без квадрата вокруг свечения Assumptio"},  // 3.0.24-beta.146 (R-QVKRKE)
+    {Text::FxFixGlowSquareHint,
+     "The game draws Assumptio's glow (the light over a character) with a setting left from a skill effect drawn "
+     "before it, and the glow becomes a pale square around the character. With this on, the glow keeps the "
+     "character's shape.",
+     "Гра малює сяйво Assumptio (світло поверх персонажа) з налаштуванням, що лишилося від ефекту вміння перед ним, "
+     "і сяйво стає блідим квадратом навколо персонажа. Коли ввімкнено, сяйво повторює форму персонажа.",
+     "Игра рисует свечение Assumptio (свет поверх персонажа) с настройкой, оставшейся от эффекта умения перед ним, "
+     "и свечение становится бледным квадратом вокруг персонажа. Когда включено, свечение повторяет форму "
+     "персонажа."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

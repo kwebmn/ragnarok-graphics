@@ -90,6 +90,26 @@ int castPercent(int skillPercent);
 // What that gives: `light` laid over `under` (0-1).
 inline float laidOver(float under, float light) { return under + light * (1.0f - under); }
 
+// 3.0.24-beta.146 (the testers 5.12 «опять квадрат / до теперь його вообще не було»; R-QVKRKE, R-X5KV3X, R-BFWDKF,
+// R-9VCE45, R-P75FMG): Assumptio's glow a pale square round the character. FUN_00547E20 draws a sprite's frame (a
+// character's body, head, headgear) on a face from the renderer's pool (FUN_004127D0: the faces handed out in turn
+// every frame, never cleared) and sets its texture, blending and vertices - never its texture preset (kFacePreset).
+// The faces it sorts with flags 1 and 4 (mode 5: Assumptio's body and head again, larger, SRCALPHA and ONE) go to the
+// renderer's list at +0x158, whose each face gets the stages of its preset (FUN_00410320, its switch at 0x410C5C)
+// before its draw; the presets are the skills' STR layers' (FUN_00437690 and the like set them). A pooled face keeps
+// the preset of the effect that had it before - 3 adds the vertex colour, 4 blends to it, 6 inverts the texture,
+// each with the vertex colour's alpha: the frame's see-through texels drew the vertex colour, the quad whole. Its
+// two calls of the sort return to kSpriteFaceSorted. ([effects] fix_glow_square: such a face's preset 0 - the
+// texture times the vertex colour, as the game starts.)
+constexpr uint32_t kFacePreset = 0x1C;
+constexpr uint32_t kSpriteFaceSorted[2] = {0x548124, 0x54813E};
+// Whether a face sorted now (the sort's return address, its flags) is such a frame's in the list that reads presets.
+bool presetLeftOver(uint32_t returnAddress, uint32_t flags);
+// What the game's preset `preset` makes of stage 0, for the log (past 15: none set).
+const char* presetLook(uint32_t preset);
+// Whether it draws the vertex colour where the texture is see-through, alpha and all (3, 4, 6): a square.
+bool presetFillsQuad(uint32_t preset);
+
 // What a draw is of, and a seed of its primitive's own (its fireflies flash each its own way).
 struct Tag {
     Kind kind = Kind::None;

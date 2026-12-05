@@ -532,6 +532,11 @@ struct EffectSettings {
     // (the game's preset 6) kept to its own draw - the game never set it back, so the world after it came out a
     // negative or its ground washed white (core/states DeviceStates::dropComplement). A fix, in every set.
     bool fixNegative = true;
+    // 3.0.24-beta.146 (the testers' «опять квадрат», R-QVKRKE): a sprite frame added as light (Assumptio's glow of the
+    // body and the head) drawn with the texture preset 0 - the game leaves it the one a skill effect's face had before
+    // in its pool, the quad's see-through texels then the vertex colour (core/effect_exe presetLeftOver; win/
+    // effect_hook). A fix, in every set.
+    bool fixGlowSquare = true;
     // 0.84: round characters - the torches' light across a character as if it were round (0.79 with the rim light;
     // now its own switch). Off by default.
     bool roundLight = false;

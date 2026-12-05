@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 #include "core/d3d7.hpp"
 #include "core/effect_exe.hpp"
@@ -168,6 +169,29 @@ TEST(effect_exe_knows_fireflies_and_the_sort_functions_entry) {
     const uint8_t shadow[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x64};
     CHECK(effect_exe::isShadowEntry(shadow));
     CHECK(!effect_exe::isShadowEntry(entry));
+}
+
+TEST(effect_exe_knows_a_sprite_frames_face_left_with_an_effects_preset) {
+    // 3.0.24-beta.146 (the testers 5.12 «опять квадрат»; R-QVKRKE, R-X5KV3X, R-BFWDKF): FUN_00547E20 draws a sprite's
+    // frame on a face from the renderer's pool (FUN_004127D0) and never sets its texture preset (+0x1C); the list of
+    // faces added as light (flags 1 and 4) sets the stages by it (FUN_00410320). Its two calls of the sort return here.
+    CHECK_EQ(effect_exe::kFacePreset, 0x1Cu);
+    CHECK(effect_exe::presetLeftOver(0x548124, 5));          // mode 5: SRCALPHA, ONE - Assumptio's glow
+    CHECK(effect_exe::presetLeftOver(0x54813E, 5 | 0x100));  // another mode into the same list
+    CHECK(!effect_exe::presetLeftOver(0x548124, 1));         // a blended list's: the preset is not read there
+    CHECK(!effect_exe::presetLeftOver(0x54813E, 4));         // bit 0 off: not a blended list at all
+    CHECK(!effect_exe::presetLeftOver(0x437A0B, 5));         // an effect's layer sets its own preset
+    CHECK(!effect_exe::presetLeftOver(0, 5));
+    // What a preset left there draws (the game's switch at 0x410C5C): 3, 4 and 6 the vertex colour where the texture
+    // is see-through - the whole quad; 0 the texture times the vertex colour, as the game starts
+    CHECK(std::string(effect_exe::presetLook(0)) == "the texture times the vertex colour");
+    CHECK(std::string(effect_exe::presetLook(3)) == "the vertex colour added, its alpha the vertex colour's");
+    CHECK(std::string(effect_exe::presetLook(4)) == "blended to the vertex colour, its alpha the vertex colour's");
+    CHECK(std::string(effect_exe::presetLook(6)) == "the texture inverted, its alpha the vertex colour's");
+    CHECK(std::string(effect_exe::presetLook(16)) == "none - the stages as the draw before left them");
+    CHECK(effect_exe::presetFillsQuad(3) && effect_exe::presetFillsQuad(4) && effect_exe::presetFillsQuad(6));
+    CHECK(!effect_exe::presetFillsQuad(0) && !effect_exe::presetFillsQuad(1) && !effect_exe::presetFillsQuad(2));
+    CHECK(!effect_exe::presetFillsQuad(16));
 }
 
 TEST(effect_exe_softens_by_how_the_draw_blends) {
