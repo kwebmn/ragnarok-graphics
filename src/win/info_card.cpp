@@ -65,6 +65,9 @@ constexpr int kButtonMsg = 6, kCloseButton = 0x87;
 // as shown (FUN_00505d60's, «Coin Flip» - 3.0.11-beta.200: not its AEGIS name) - its text +0x78, its length +0x7C
 constexpr uint32_t kInfo = 0x60, kCount = kInfo + 0x10, kSlots = kInfo + 0x1C, kNameText = kInfo + 0x30;
 constexpr uint32_t kNameLen = kInfo + 0x34, kKnown = kInfo + 0x3C, kRefine = kInfo + 0x40;
+// 3.0.24-beta.136 (the testers' doc: «коли зламали вещь не відображається що вона зламана»): broken +0x3D - the
+// equipment list's (0x00a4) and the wear's IsDamaged, put next to identified (uaRO.exe 0x5824fc)
+constexpr uint32_t kBroken = kInfo + 0x3D;
 constexpr uint32_t kAegisText = 0x78, kAegisLen = 0x7C;
 // The session's skills (a list: a node's next +0, its level +0x14, its AEGIS name's char* +0x24)
 constexpr uint32_t kSkills = 0x771148 + 0x2D8, kSkillLevel = 0x14, kSkillName = 0x24;
@@ -308,13 +311,14 @@ std::string forgedLine(const int cards[4], unsigned codePage) {
 void itemCard(State& s, One& o, uint32_t window) {
     const std::string number = text(read32(window + kNameText), read32(window + kNameLen));
     o.itemId = std::atoi(number.c_str());  // 3.0.18-beta.242
-    uint8_t known = 0;
+    uint8_t known = 0, broken = 0;
     readGame(window + kKnown, &known, 1);
+    readGame(window + kBroken, &broken, 1);
     const int refine = int(read32(window + kRefine)), count = int(read32(window + kCount));
     int cards[4];
     for (int i = 0; i < 4; ++i) cards[i] = int(read32(window + kSlots + 4 * uint32_t(i)));
     std::string what = number + '|' + std::to_string(int(known)) + '|' + std::to_string(refine) + '|' +
-                       std::to_string(count);
+                       std::to_string(count) + '|' + std::to_string(int(broken != 0));
     for (const int c : cards) what += '|' + std::to_string(c);
     what += '@' + std::to_string(s.scale);
     if (what != o.thing) o.viewing = -1, o.thing = what;  // another thing: its own words again
@@ -344,6 +348,8 @@ void itemCard(State& s, One& o, uint32_t window) {
     if (known && g_elementColours)
         if (const int e = itemelements::ofThing(id, cards))
             c.lines.insert(c.lines.begin(), say(settings::Text::CardLabelProperty) + ": " + elementWord(e));
+    // 3.0.24-beta.136: a broken thing says so first, in red (the game's own cards never did)
+    if (broken) c.lines.insert(c.lines.begin(), "^E5533D" + say(settings::Text::CardBroken));
     // a forged or a named thing keeps its maker in the cards' places (255, 254, 0xFF00): no cards shown then
     const bool special = cards[0] == 0xFF || cards[0] == 0xFE || cards[0] == 0xFF00 || cards[0] < 0;
     if (known && !special)

@@ -69,7 +69,9 @@ constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0
 constexpr int kStorageDragMsg = 0x3C, kBagDragMsg = 0x11, kDropMsg = 0x12, kEndDragMsg = 0x13;
 // The storage: the session's list (+0xF40, its count +0xF44), each node's ITEM_INFO at +8 as the bag's
 constexpr uint32_t kSession = 0x771148, kStorage = kSession + 0xF40, kStorageCount = kSession + 0xF44, kInfo = 8;
-constexpr size_t kInfoSize = 0x48, kMostNodes = 1000;
+// 3.0.24-beta.136 (R-DZPF2T, the tester's guild storage of 1070 things - 2338 places): the list read whole; 1000 left
+// the rest out (no card of the game's for them, their tab by a kind of 0 - «Витратне»), a crash at the card
+constexpr size_t kInfoSize = 0x48, kMostNodes = 4000;
 constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530, kTipMs = 400;
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 
@@ -282,6 +284,7 @@ void readStoragePackets(State& s) {
             it.id = int(x.id);
             it.identified = x.identified;
             it.refine = x.refine;
+            it.type = iw::kindOfServer(x.type, x.places);  // 3.0.24-beta.136: its tab (was 0 - «Витратне»)
             const std::string id = std::to_string(x.id);
             const auto w = names.find(id);
             it.name = w == names.end() ? "#" + id : utf8Of(widened(hotbar::spaced(w->second), s.codePage));
@@ -422,6 +425,15 @@ const char* dropAt(const iw::Item& it) {
 
 bool card(const State& s, size_t at) {
     if (at >= s.infos.size()) return false;
+    // 3.0.24-beta.136 (R-DZPF2T: uaRO.exe 0x478569 read at 0x34): a thing the game's list does not hold has no
+    // ITEM_INFO - the game's card would read it at 0
+    if (!s.infos[at]) {
+        static int told = 0;
+        if (told++ < 10)
+            LOG_INFO("storage: #%d has no record in the game's own list - its card not asked of the game",
+                     at < s.items.size() ? s.items[at].id : 0);
+        return false;
+    }
     const uint32_t window = reinterpret_cast<MakeFn>(uintptr_t(kMakeWindow))(kWindowMgr, kItemCard);
     const uint32_t send = window ? read32(read32(window) + kSendMsgSlot) : 0;
     if (!send) return false;

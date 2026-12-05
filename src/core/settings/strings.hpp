@@ -615,7 +615,7 @@ enum class Text : uint16_t {
     InterfaceMenu, InterfaceMenuHint, MenuTitle, MenuDead, MenuRevive, MenuSavePoint, MenuCharSelect, MenuExit,
     MenuBack,
     // 3.0.11-beta.149: the item card and the skill card
-    InterfaceCards, InterfaceCardsHint, CardSlots, CardEmpty, CardUnknown, CardNotLearned, CardLevel,
+    InterfaceCards, InterfaceCardsHint, CardSlots, CardEmpty, CardUnknown, CardBroken, CardNotLearned, CardLevel,
     // 3.0.11-beta.150: the requests and the NPC's inputs
     InterfaceAsks, InterfaceAsksHint, AskTradeTitle, AskTrade, AskTradeAny, AskPartyTitle, AskParty, AskPartyAny,
     AskGuildTitle, AskGuild, AskGuildAny, AskFriendTitle, AskFriend, AskFriendAny, AskNumberTitle, AskTextTitle,
