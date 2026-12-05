@@ -351,6 +351,7 @@ enum class Text : uint16_t {
     DebugMergeDrawsHint, DebugFastPick,
     DebugFastPickHint, DebugFastFtol, DebugFastFtolHint, DebugFastTextures, DebugFastTexturesHint,
     DebugQuickAcks, DebugQuickAcksHint,  // 3.0.11-beta.128
+    DebugLoginMark, DebugLoginMarkHint,  // 3.0.24-beta.139
     DeveloperOnly, // 2.6: the list's heading, the header's button
     DebugTools, DebugStudio, DebugCompact, DebugPalettes, DebugPreview, DebugKeys,  // 2.6: the Debug page's tools
     // 2.6: the Main page

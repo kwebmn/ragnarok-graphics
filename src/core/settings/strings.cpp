@@ -3628,6 +3628,15 @@ constexpr Entry kTexts[] = {
      "пізніше помічає свій втрачений пакет і світ довше стоїть. Вимкнено: як заведено у Windows.",
      "Соединение игры подтверждает каждый пакет сервера сразу — Windows ждёт до 200 мс на одиночный, поэтому сервер "
      "позже замечает свой потерянный пакет и мир дольше стоит. Выключено: как принято в Windows."},
+    {Text::DebugLoginMark, "Tell the server it is uaRO Graphics", "Казати серверу, що це uaRO Graphics",
+     "Говорить серверу, что это uaRO Graphics"},
+    {Text::DebugLoginMarkHint,
+     "The game's map login carries uaRO Graphics' mark, its version and the interface's language - in bytes the "
+     "server does not read today, the way BornRok marks its own. Off: the login goes as the game writes it.",
+     "Вхід гри на карту несе позначку uaRO Graphics, її версію та мову інтерфейсу — у байтах, які сервер сьогодні не "
+     "читає, як позначає свій BornRok. Вимкнено: вхід іде так, як його пише гра.",
+     "Вход игры на карту несёт отметку uaRO Graphics, её версию и язык интерфейса — в байтах, которые сервер сегодня "
+     "не читает, как отмечает свой BornRok. Выключено: вход идёт так, как его пишет игра."},
     {Text::DeveloperOnly, "Developer only", "Лише розробнику", "Только разработчику"},
     {Text::DebugTools, "Tools", "Інструменти", "Инструменты"},
     {Text::DebugStudio, "Open uaRO Studio", "Відкрити uaRO Studio", "Открыть uaRO Studio"},

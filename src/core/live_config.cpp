@@ -210,6 +210,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("quick_acks", flag(running.quickAcks), flag(file.quickAcks)));
         n.quickAcks = file.quickAcks;
     }
+    if (file.loginMark != running.loginMark) {  // 3.0.24-beta.139: from the next map login
+        u.applied.push_back(change("login_mark", flag(running.loginMark), flag(file.loginMark)));
+        n.loginMark = file.loginMark;
+    }
     if (file.netBadge != running.netBadge) {  // 3.0.11-beta.122: the round trip's badge, at once
         u.applied.push_back(change("net_badge", flag(running.netBadge), flag(file.netBadge)));
         n.netBadge = file.netBadge;
@@ -1065,6 +1069,7 @@ bool appliesNow(const std::string& k) {
            k == "renderer.cross_present" ||  // 3.0.19-beta.9
            k == "debug.profile" || k == "debug.xray" || k == "debug.seams_view" || k == "frames.fps_counter" ||
            k == "debug.quick_acks" ||  // 3.0.11-beta.128
+           k == "debug.login_mark" ||  // 3.0.24-beta.139
            k == "mcp.enabled" || k == "mcp.port" ||  // 3.0.22-beta.32
            k == "utility.language" ||  // 3.0.11-beta.174
            k == "report.disconnects" ||  // 3.0.20-beta.60

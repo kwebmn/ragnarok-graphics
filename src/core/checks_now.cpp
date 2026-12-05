@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.139 (the owner 5.12 «делай» on «своя метка клиента для сервера»)
+        {"login_mark_139", "3.0.24-beta.139", "",
+         {"Network: the map login marked as uaRO Graphics",
+          "Мережа: вхід на карту позначено як uaRO Graphics",
+          "Сеть: вход на карту отмечен как uaRO Graphics"},
+         {"Enter the game: it logs in and changes maps as before. uaro-graphics\\logs\\uaro-pad.log: «map login "
+          "marked: UAG 3024, language 1» (2 Ukrainian, 3 Russian) at each map server. The server does not read the "
+          "mark yet. Off: the settings app, Diagnostics, «Tell the server it is uaRO Graphics».",
+          "Увійдіть у гру: вхід і перехід між картами як раніше. uaro-graphics\\logs\\uaro-pad.log: «map login marked: "
+          "UAG 3024, language 1» (2 українська, 3 російська) на кожному сервері карт. Сервер позначку поки не читає. "
+          "Вимкнути: програма налаштувань, «Діагностика», «Казати серверу, що це uaRO Graphics».",
+          "Войдите в игру: вход и переход между картами как раньше. uaro-graphics\\logs\\uaro-pad.log: «map login "
+          "marked: UAG 3024, language 1» (2 украинский, 3 русский) на каждом сервере карт. Сервер отметку пока не "
+          "читает. Выключить: программа настроек, «Диагностика», «Говорить серверу, что это uaRO Graphics»."}},
         // 3.0.24-beta.138 (the owner 2.12: «куда пропала настройка звука и музыки в игре?»; 5.12 «делай»)
         {"game_sound_place_138", "3.0.24-beta.138", "",
          {"Settings: the game's music and sounds under «Sound and notifications»",

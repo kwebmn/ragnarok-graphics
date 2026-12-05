@@ -15,5 +15,7 @@ int patchClientPointers();
 // Sends our own request through the original send(); finishes a partial send right away.
 bool sendAll(SOCKET s, const uint8_t* data, int len);
 int lastError();
+// 3.0.24-beta.139: [debug] login_mark - the next map login carries uaRO Graphics' mark (core/login_mark)
+void setLoginMark(bool on);
 
 }  // namespace uapad::hooks

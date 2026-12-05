@@ -1223,6 +1223,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.fastTextures);
         } else if (key == "debug.quick_acks") {  // 3.0.11-beta.128: the server's packets acknowledged at once
             setBool(val, c.quickAcks);
+        } else if (key == "debug.login_mark") {  // 3.0.24-beta.139: the map login marked as uaRO Graphics'
+            setBool(val, c.loginMark);
         } else if (key == "mcp.enabled") {  // 3.0.22-beta.32
             setBool(val, c.mcpEnabled);
         } else if (key == "mcp.port") {

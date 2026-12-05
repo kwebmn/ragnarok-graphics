@@ -1343,6 +1343,9 @@ struct Config {
     // 3.0.11-beta.128 (the network plan's step 5): [debug] quick_acks - the game's socket acknowledges each of the
     // server's packets at once (SIO_TCP_SET_ACK_FREQUENCY 1, win/net_watch); off: Windows' delayed ACKs (2)
     bool quickAcks = true;
+    // 3.0.24-beta.139 (the owner 5.12 «делай» on «своя метка клиента для сервера»): [debug] login_mark - the game's map
+    // login carries uaRO Graphics' mark and the interface's language (core/login_mark), where the server reads nothing
+    bool loginMark = true;
     // 3.0.22-beta.32 (the owner 20.11: «пускай будет мсп у всех»): [mcp] enabled - the MCP server for an AI helper
     // (core/mcp, win/mcp_server) on 127.0.0.1 alone, off; port - its port
     bool mcpEnabled = false;

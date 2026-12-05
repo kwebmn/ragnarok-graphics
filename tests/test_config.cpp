@@ -1505,6 +1505,17 @@ TEST(config_interface_hotbar_supplies) {
     CHECK(liveUpdate(noUi(""), noUi("hotbar_supplies = 1\n")).next.hotbarSupplies);
 }
 
+// 3.0.24-beta.139: [debug] login_mark - the game's map login carries uaRO Graphics' mark (core/login_mark); on by
+// default, from the next map login when changed
+TEST(config_debug_login_mark) {
+    CHECK(noUi("").loginMark);
+    CHECK(!noUi("[debug]\nlogin_mark = 0\n").loginMark);
+    const settings::IniSetting* s = settings::findSetting("debug.login_mark");
+    CHECK(s != nullptr);
+    CHECK(appliesNow("debug.login_mark"));
+    CHECK(!liveUpdate(noUi(""), noUi("[debug]\nlogin_mark = 0\n")).next.loginMark);
+}
+
 // 3.0.11-beta.128 (the network plan's step 5): [debug] quick_acks - the game's socket acknowledges each of the server's
 // packets at once (Windows waits up to 200 ms for a lone one): the server sees a lost packet sooner; on, the
 // developer's page, at once
