@@ -222,3 +222,27 @@ TEST(a_list_with_nothing_to_do_is_recorded) {
     CHECK(w.files[fake::path(L"uaro-graphics\\client-patch.txt")].find("over data/texture/scr_logo.bmp") !=
           std::string::npos);  // the build's file, not the patch's: never taken away
 }
+
+// 3.0.24-beta.144: the watchdog's game start (MCP) brings the site's files first, as «Грати» does, and says what it did
+TEST(the_watchdogs_start_puts_the_sites_files_and_says_so) {
+    fake::Windows& w = site();
+    const std::wstring dir = app::exeFolder();
+    CHECK_EQ(app::clientPatchNow(dir),
+             std::string("the client's files: 2 put (data/texture/scr_logo.bmp, uaro-flags.grf)"));
+    CHECK_EQ(w.files[fake::path(L"uaro-flags.grf")], kFlags);
+    CHECK_EQ(app::clientPatchNow(dir), std::string("the client's files as the site lists them (2)"));
+    w.web[kList] = "{\"format\":1,\"client\":\"uaRO\",\"version\":\"p2\",\"files\":[" +
+                   listed("data/texture/scr_logo.bmp", kLogo) + "]}";  // the flags withdrawn
+    CHECK_EQ(app::clientPatchNow(dir), std::string("the client's files: 1 taken away (uaro-flags.grf)"));
+    CHECK(w.files.count(fake::path(L"uaro-flags.grf")) == 0);
+}
+
+TEST(the_watchdogs_start_says_why_the_files_were_not_put) {
+    fake::reset();  // no site
+    CHECK(app::clientPatchNow(app::exeFolder()).rfind("the client's files not asked: ", 0) == 0);
+    fake::Windows& w = site();
+    w.gameRunning = true;  // a window of the game open already (the start's «another»)
+    CHECK_EQ(app::clientPatchNow(app::exeFolder()),
+             std::string("the client's files not put: the game is running - its files are put once it is closed"));
+    CHECK(w.files.count(fake::path(L"uaro-flags.grf")) == 0);
+}

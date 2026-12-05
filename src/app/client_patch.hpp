@@ -30,6 +30,10 @@ PatchCheck checkClientPatch(const std::wstring& dir);
 // or uaRO Studio of this folder running, a fetch or a check failed - the files that were there stay.
 bool applyClientPatch(const std::wstring& dir, const PatchCheck& c,
                       const std::function<bool(uint64_t done, uint64_t total)>& progress, std::string& error);
+// 3.0.24-beta.144: the watchdog's game start (MCP) - the site's list asked now and put as «Грати» puts it, no window:
+// what it did in words («the client's files: 4 put (data/mapnametable.txt, ...)», «... as the site lists them (4)»,
+// «... not put: why»); the game starts after it either way
+std::string clientPatchNow(const std::wstring& dir);
 
 // «Гра»'s check on a thread of its own (app/client_patch_thread.cpp): at the app's start and after a put
 struct PatchState {

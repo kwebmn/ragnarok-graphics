@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "app/args.hpp"
+#include "app/client_patch.hpp"
 #include "app/model.hpp"
 #include "app/modes.hpp"
 #include "app/page.hpp"
@@ -713,8 +714,12 @@ void run(LPARAM p, Model& model, settings::Lang lang) {
         // the game's start (a call that needs the model): as the launcher's play does
         job->result = said("the game runs already (another: true starts one more window)", true);
     } else {
+        // 3.0.24-beta.144: the client's new files first, as «Грати» brings them - the site's list asked now (the app's
+        // check at its start may be older than the list); the game starts after it either way
+        const std::string files = clientPatchNow(model.paths().dir);
+        startClientPatchCheck(model.paths().dir);  // the window's «Грати» sees the folder as it is now
         const std::wstring err = model.launchGame(lang);
-        job->result = err.empty() ? said("the game started") : said(utf8(err), true);
+        job->result = err.empty() ? said("the game started; " + files) : said(utf8(err) + "; " + files, true);
         if (err.empty()) {  // 3.0.24-beta.40: its window in front once there - at full screen it draws only so
             HANDLE t = CreateThread(nullptr, 0, &frontWhenShown, nullptr, 0, nullptr);
             if (t) CloseHandle(t);

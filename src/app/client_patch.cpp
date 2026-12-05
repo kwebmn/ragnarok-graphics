@@ -55,6 +55,14 @@ bool writeRecord(const std::wstring& dir, const PatchCheck& c, const std::set<st
     return writeFileAtomic(join(dir, wide(layout::kClientPatchRecord)), client_patch::record(m));
 }
 
+// 3.0.24-beta.144: a few of the paths, the rest counted
+std::string some(const std::vector<client_patch::File>& files) {
+    std::string out;
+    for (size_t i = 0; i < files.size() && i < 4; ++i) out += (i ? ", " : "") + files[i].path;
+    if (files.size() > 4) out += " and " + std::to_string(files.size() - 4) + " more";
+    return out;
+}
+
 }  // namespace
 
 client_patch::Manifest clientOf(const std::wstring& dir) {
@@ -185,6 +193,21 @@ bool applyClientPatch(const std::wstring& dir, const PatchCheck& c,
         return false;
     }
     return true;
+}
+
+std::string clientPatchNow(const std::wstring& dir) {
+    const PatchCheck c = checkClientPatch(dir);
+    if (!c.asked) return "the client's files not asked: " + (c.error.empty() ? std::string("no answer") : c.error);
+    std::string error;
+    if (!applyClientPatch(dir, c, [](uint64_t, uint64_t) { return true; }, error))
+        return "the client's files not put: " + error;
+    if (!c.work()) return "the client's files as the site lists them (" + std::to_string(c.manifest.files.size()) + ")";
+    std::string out = "the client's files:";
+    if (!c.needed.empty()) out += " " + std::to_string(c.needed.size()) + " put (" + some(c.needed) + ")";
+    if (!c.remove.empty())
+        out += std::string(c.needed.empty() ? " " : ", ") + std::to_string(c.remove.size()) + " taken away (" +
+               some(c.remove) + ")";
+    return out;
 }
 
 }  // namespace uagfx::app
