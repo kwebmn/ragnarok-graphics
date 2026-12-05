@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.151 — what's new · 2026-12-05
+
+- A fix for the crash when entering malangdo and other big maps: while the game's thread loaded the map's models, the game removed old files from its cache at the same time without its own lock and broke the cache. Now that clean-up waits for the loader; the waits show in the log. A fix for the crash when the server sent a player's figure a mercenary's class (a report from 3 December): the game no longer takes such a class, the figure keeps the class it had.
+
 # uaRO Graphics 3.0.24-beta.150 — what's new · 2026-12-05
 
 - A fix for the crash when you leave the game (two reports from 5 December): at the game's end uaRO Graphics leaves its memory to Windows instead of freeing it piece by piece, as Windows advises, and its log tells whether the memory was whole by then. A crash during play is caught by uaRO Graphics again (since 3.0.24-beta.141 the game's own crash window took it first, and no report was made). 52 of the server's new materials and pet foods have a line about the item itself from a newer English client on top of their description («A blue freshwater fish. This is considered food for Leaf Cat pets.»).
