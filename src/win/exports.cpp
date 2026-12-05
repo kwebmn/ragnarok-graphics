@@ -4,11 +4,14 @@
 
 #include <string>
 
+#include "core/process_exit.hpp"
 #include "core/renderer_choice.hpp"
 #include "win/game_screen_hook.hpp"
 #include "win/sound_hook.hpp"
 #include "win/context.hpp"
+#include "win/crash.hpp"
 #include "win/dx7/ddraw7.hpp"
+#include "win/heap_check.hpp"
 #include "win/log.hpp"
 #include "win/map_entry_hook.hpp"
 #include "win/packet_tap.hpp"
@@ -202,7 +205,7 @@ extern "C" HRESULT WINAPI Proxy_SetAppCompatData(DWORD a, DWORD b) {
     return fn ? fn(a, b) : E_FAIL;
 }
 
-BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(inst);
         uagfx::win::startwatch::install();  // 3.0.18-beta.223: a start that never comes to the window told
@@ -217,10 +220,26 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         uagfx::win::installUpdates();     // 3.0.2-beta.5: updates\'s GRFs, before the game reads its files
     }
     if (reason == DLL_PROCESS_DETACH) {
+        if (reserved) {  // 3.0.24-beta.150: the process ends - its heaps told (the exit crashes R-2UHBNM, R-SES5EP)
+            uagfx::win::crashHandlerProcessEnds();
+            uagfx::win::logHeapCheck("the process ends", true);
+        }
         uagfx::win::startwatch::atExit();  // 3.0.24-beta.141
         uagfx::win::logModulesAtExit();
         uagfx::win::mapEntryAtExit();  // 3.0.11-beta.148 (2.6.17): a quick restart holds its first selection
         uagfx::win::unmountPad();
     }
+    return TRUE;
+}
+
+// 3.0.24-beta.150: ddraw.dll's entry (-Wl,--entry in CMakeLists) - the C runtime's DllMainCRTStartup in turn (it calls
+// DllMain), but not its teardown when the process ends (core/process_exit): the driver's DllMain alone then, its static
+// objects left to Windows. The game crashed in that teardown at its exit (R-2UHBNM .143, R-SES5EP .148).
+extern "C" BOOL WINAPI DllMainCRTStartup(HANDLE dll, DWORD reason, LPVOID reserved);
+extern "C" BOOL WINAPI uagfxEntry(HANDLE dll, DWORD reason, LPVOID reserved) {
+    if (uagfx::processexit::runtimeTeardown(reason, reserved != nullptr))
+        return DllMainCRTStartup(dll, reason, reserved);
+    DllMain(static_cast<HINSTANCE>(dll), reason, reserved);
+    LOG_INFO("exit: the process ends - the driver's static objects left to Windows, not freed one by one");
     return TRUE;
 }

@@ -11,6 +11,7 @@
 #include "win/dx7/clipper.hpp"
 #include "win/dx7/d3d7.hpp"
 #include "win/dx7/formats.hpp"
+#include "win/heap_check.hpp"
 #include "win/dx7/surface7.hpp"
 #include "win/log.hpp"
 
@@ -83,6 +84,7 @@ ULONG STDMETHODCALLTYPE DirectDraw7::Release() {
 DirectDraw7::~DirectDraw7() {
     win::Context::get().close();
     LOG_INFO("DirectDraw released, renderer closed");
+    win::logHeapCheck("DirectDraw released", false);  // 3.0.24-beta.150: the exit crashes - broken by then?
 }
 
 HRESULT STDMETHODCALLTYPE DirectDraw7::CreateClipper(DWORD, LPDIRECTDRAWCLIPPER* out, IUnknown* outer) {
