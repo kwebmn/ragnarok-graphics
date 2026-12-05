@@ -52,6 +52,9 @@ public:
     static Context& get();
     void lock() { EnterCriticalSection(&cs_); }
     void unlock() { LeaveCriticalSection(&cs_); }
+    // 3.0.24-beta.151: whether this thread is inside one of the driver's DirectDraw calls (holds the lock) - a
+    // game's lock is never waited for there (win/resource_lock; R-STGQE9)
+    bool heldHere() const { return uintptr_t(cs_.OwningThread) == GetCurrentThreadId(); }
 
     Config config;
     // 2.2: the effects as drawn - the set and the groups made into the switches (effect_groups::effective). 2.5.11:
