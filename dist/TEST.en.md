@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.140 — what's new · 2026-12-05
+
+- Maps the game knows by another name (lhz_airport, the PvP and guild rooms, arug_cas04/05, 06guild_01–08, bossnia_01–04 — 196 maps of the server): the game takes their files by its table data\resnametable.txt, but our parts did not find them — no map lights or objects, no 3D world. The driver now reads the same table as the game.
+
 # uaRO Graphics 3.0.24-beta.139 — what's new · 2026-12-05
 
 - Network: the game's map login now carries uaRO Graphics' mark — its version and the interface's language, the way BornRok marks its own. It sits in bytes the server does not read today, so nothing changes in the game until the server reads it. Off: the settings app, Diagnostics, «Tell the server it is uaRO Graphics».
