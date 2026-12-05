@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.146 — what's new · 2026-12-05
+
+- Assumptio's glow no longer turns into a pale square around the character. The game drew it with a setting left over from a skill effect shown before it (Wind Walk, for one) and then filled the frame's whole rectangle. Now the glow keeps the character's shape. It can be turned off in Alt+O → Effects → Game fixes → «No square around Assumptio's glow».
+
 # uaRO Graphics 3.0.24-beta.145 — what's new · 2026-12-05
 
 - The server's cards the client lacks (596) now show the card picture in the bag, on the hotbar and in the «obtained» message instead of a red «no» sign. 92 more server items that look like the client's (e.g. Claymore_C, «Illusion War Axe») take their pictures.
