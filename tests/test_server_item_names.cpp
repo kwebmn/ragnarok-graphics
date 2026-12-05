@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstddef>
 #include <set>
 #include <string>
 #include <vector>
@@ -10,6 +12,14 @@ namespace si = uagfx::serveritems;
 // 3.0.24-beta.137: the two tables by their names, in any folder and case; others not
 TEST(server_item_names_tables_by_name) {
     CHECK(si::tableOf("data\\english\\idnum2itemdisplaynametable.txt") == si::Table::Names);
+    // 3.0.24-beta.149: the unidentified descriptions ("num2..." - never the "idnum2..." one) and the slots' counts
+    CHECK(si::tableOf("data\\english\\num2itemdesctable.txt") == si::Table::UnidentifiedDescriptions);
+    CHECK(si::tableOf("data\\english\\idnum2itemdesctable.txt") == si::Table::Descriptions);
+    CHECK(si::tableOf("data\\itemslotcounttable.txt") == si::Table::SlotCounts);
+    CHECK(si::tableOf("data\\itemSlotCountTable.txt") == si::Table::SlotCounts);  // as uaRO.exe names it
+    // the game's event tables: a name whole
+    CHECK(si::tableOf("data\\EventNum2itemDescTable.txt") == si::Table::None);
+    CHECK(si::tableOf("data\\EventIdNum2itemDescTable.txt") == si::Table::None);
     CHECK(si::tableOf("DATA\\IDNUM2ITEMDISPLAYNAMETABLE.TXT") == si::Table::Names);
     CHECK(si::tableOf("data\\idnum2itemdesctable.txt") == si::Table::Descriptions);
     CHECK(si::tableOf("idnum2itemdesctable.txt") == si::Table::Descriptions);
@@ -33,15 +43,39 @@ TEST(server_item_names_names_added_once) {
     CHECK(si::completed(si::Table::Names, own).find("\r\n") == std::string::npos);  // its own line ends
 }
 
-// A stone's description as a block: number#, its lines (CRLF), #
+// A stone's description as a block: number#, its lines (CRLF), #. 3.0.24-beta.149: every other item of the server's
+// one made from its item list (tools/server_item_descs.py) - the Dead Branch Box too
 TEST(server_item_names_descriptions_blocks) {
     size_t added = 0;
     const std::string out = si::completed(si::Table::Descriptions, "501#\r\nA potion\r\n#\r\n", &added);
-    CHECK(added == 216);
+    CHECK(added == 3288);
     CHECK(out.find("8000#\r\n^0000FFSTR +1^000000\r\nAn enchantment put into a hidden card cell by the Enchanter "
                    "(cell 1 strength).\r\nFound on: weapons, headgear, accessories.\r\n#\r\n") != std::string::npos);
-    CHECK(out.find("12999#") == std::string::npos);  // a name alone brings no description
+    CHECK(out.find("12999#\r\nContains ^0000883 Dead Branch^000000.\r\n^ffffff_^000000\r\nWeight: ^7777771^000000"
+                   "\r\n#\r\n") != std::string::npos);
 }
+
+// 3.0.24-beta.149 (the owner 5.12: «а можно еще описание предметов ... новых», «Сервер + фраза из клиента»): the
+// descriptions as the client's own read and as our item card reads them - the class, the attack, the weight, the
+// levels, the slots and the jobs from the server's item list (Diva Axe: no effect there), what a script does in the
+// client's words, «Has a special effect.» for a part with no words; never another server's text
+TEST(server_item_names_descriptions_from_the_server_s_list) {
+    const std::string out = si::completed(si::Table::Descriptions, "501#\r\nA potion\r\n#\r\n");
+    CHECK(out.find("1320#\r\nWeapon Class: ^777777One-handed Axe^000000\r\nAttack Strength: ^777777180^000000\r\n"
+                   "Weight: ^777777180^000000\r\nWeapon Level: ^7777774^000000\r\nRequired Level: ^77777799^000000"
+                   "\r\nSlot: ^7777771^000000\r\nJobs: ^777777Novice, Knight, Crusader, Blacksmith, Alchemist and "
+                   "Assassin^000000\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("11621#\r\nRestores ^000088325 HP^000000.\r\n^ffffff_^000000\r\nWeight: ^7777777^000000\r\n"
+                   "#\r\n") != std::string::npos);
+    CHECK(out.find("4514#\r\nIncrease damage on Undead monsters by 20%.\r\nItem Class: ^777777Card^000000\r\n"
+                   "Compound on: ^777777Weapon^000000\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("4994#\r\nHas a special effect.\r\nItem Class: ^777777Card^000000\r\nCompound on: "
+                   "^777777Armor^000000\r\n") != std::string::npos);  // its refine's bonuses: a condition
+    const size_t box = out.find("13915#\r\nLends ^000088");
+    CHECK(box != std::string::npos && out.find("^000000 for 7 days.\r\n", box) != std::string::npos);
+    CHECK_EQ(std::count(out.begin(), out.end(), '#'), std::ptrdiff_t(2 * (1 + 3288)));  // no '#' in a line
+}
+
 
 namespace {
 // The game's own split of a table (uaRO.exe FUN_004fe760): a '#' ends a token unless the token starts with "//"; '\r'
@@ -215,4 +249,25 @@ TEST(server_item_names_a_servers_card_gets_its_illustration_where_it_is) {
     CHECK_EQ(int(added), 1);
     CHECK_EQ(int(missing), int(count) - 1);
     CHECK(si::completed(si::Table::CardIllustrations, table) == table);  // no way to ask: none
+}
+
+// 3.0.24-beta.149: an unidentified weapon's or armor's right click - the client's own words and its weight; the
+// slots' counts - «Diva Axe [1]» in the bag, as the client's own items
+TEST(server_item_names_unidentified_descriptions_and_slots) {
+    size_t added = 0;
+    const std::string un = si::completed(si::Table::UnidentifiedDescriptions, "1301#\r\nUnknown\r\n#\r\n", &added);
+    CHECK(added == 994);  // the server's new weapons (684) and armor (310)
+    CHECK(un.find("1320#\r\nUnknown item\r\nrequiring Appraisal.\r\nCan be identified by\r\nusing a Magnifier.\r\n"
+                  "Weight: ^777777180^000000\r\n#\r\n") != std::string::npos);
+    CHECK(un.find("11621#") == std::string::npos);  // a potion is never unidentified
+    const std::string slots = si::completed(si::Table::SlotCounts, "1301#3#\r\n1320#0#\r\n", &added);
+    CHECK(added > 100);
+    CHECK(slots.find("1320#1#") == std::string::npos);  // the table's own line stays
+    CHECK(si::completed(si::Table::SlotCounts, "1301#3#\r\n").find("\r\n1320#1#\r\n") != std::string::npos);
+    const std::vector<std::string> t = gameTokens(slots, false);
+    CHECK(t.size() % 2 == 0);
+    size_t bad = 0;
+    for (size_t k = 0; k < t.size(); ++k)
+        if (!allDigits(t[k])) ++bad;
+    CHECK_EQ(int(bad), 0);
 }
