@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.145 — what's new · 2026-12-05
+
+- The server's cards the client lacks (596) now show the card picture in the bag, on the hotbar and in the «obtained» message instead of a red «no» sign. 92 more server items that look like the client's (e.g. Claymore_C, «Illusion War Axe») take their pictures.
+- Maps whose minimap in the client is blank (z_agit, itemmall, schg_cas04/05 and others) or missing show «Scheme» - the map's walkable cells.
+
 # uaRO Graphics 3.0.24-beta.144 — what's new · 2026-12-05
 
 - Starting the game over MCP first brings the client's new files from the site, as «Play» does, and says what it put.
