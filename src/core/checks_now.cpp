@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.143 (5.12, the 23 new maps walked through: Bossnia and the sanctuary maps unlike their own)
+        {"new_maps_look_143", "3.0.24-beta.143", "",
+         {"Bossnia and the sanctuary maps look as the maps they are made of",
+          "Bossnia та карти святилища виглядають як карти, з яких їх зроблено",
+          "Bossnia и карты святилища выглядят как карты, из которых они сделаны"},
+         {"@warp bossnia_01 in the 3D view: a rock vault over the passages as on gef_dun03, the sound echoes as in a "
+          "cave. uaro-graphics.log: «3D sky: bossnia_01 - a vault over its passages ...». The floors of que_temsky and "
+          "que_san04 reflect as on ra_temsky and ra_san04, z_agit's floor has a faint gloss as job_prist's.",
+          "@warp bossnia_01 у 3D: над проходами кам'яне склепіння, як на gef_dun03, звук луною, як у печері. "
+          "uaro-graphics.log: «3D sky: bossnia_01 - a vault over its passages ...». Підлоги que_temsky і que_san04 "
+          "відбивають, як на ra_temsky і ra_san04, підлога z_agit ледь блищить, як у job_prist.",
+          "@warp bossnia_01 в 3D: над проходами каменный свод, как на gef_dun03, звук эхом, как в пещере. "
+          "uaro-graphics.log: «3D sky: bossnia_01 - a vault over its passages ...». Полы que_temsky и que_san04 "
+          "отражают, как на ra_temsky и ra_san04, пол z_agit слегка блестит, как у job_prist."}},
         // 3.0.24-beta.142 (5.12: .137-.141 died at the start - a '#' in a server item name, the game's table split)
         {"game_starts_142", "3.0.24-beta.142", "",
          {"The game starts again (the server's item names no longer break its table)",

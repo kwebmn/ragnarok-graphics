@@ -37,7 +37,8 @@ Place placeOf(const std::string& map, bool outdoors, bool autumn) {
     p.snow = startsWithAny(map, kSnow);
     p.underwater = startsWithAny(map, kUnder);
     p.cave = !p.underwater && !outdoors && (has(map, "dun") || has(map, "sew") || startsWith(map, "anthell") ||
-                                            startsWith(map, "orcsdun") || startsWith(map, "abyss")) &&
+                                            startsWith(map, "orcsdun") || startsWith(map, "abyss") ||
+                                            startsWith(map, "bossnia_")) &&  // 3.0.24-beta.143: gef_dun03's files
              !startsWithAny(map, kDry);
     p.swamp = startsWithAny(map, kSwamp);
     if (outdoors && !p.sand && !p.snow) {

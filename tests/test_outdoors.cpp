@@ -1,6 +1,7 @@
 #include "core/outdoors.hpp"
 #include "core/cave_vault.hpp"
 #include "core/sound_place.hpp"
+#include "core/living.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -89,4 +90,33 @@ TEST(outdoors_comodo_town_in_a_cave_its_fields_open) {
     CHECK(!uagfx::cave_vault::forMap("cmd_fild02"));
     CHECK(uagfx::sound::roomOf("comodo") == uagfx::sound::Room::Cave);
     CHECK(uagfx::sound::roomOf("cmd_fild02") == uagfx::sound::Room::Open);
+}
+
+// 3.0.24-beta.143 (the owner 5.12 «надо тест на новые карты»: the 23 maps the server opened again, walked through
+// on the desktop): the client has them by other maps' files (data\resnametable.txt) - each looks as the map it is,
+// by name: Bossnia (gef_dun03) a cave with its vault, que_san04/que_temsky the sanctuary's and the Pope's polished
+// floors (ra_san04, ra_temsky), z_agit the priests' house (job_prist)
+TEST(outdoors_the_new_maps_look_as_the_maps_they_are) {
+    const char* const pairs[][2] = {
+        {"dic_dun03", "dic_dun02"},   {"que_san04", "ra_san04"},    {"que_temsky", "ra_temsky"},
+        {"z_agit", "job_prist"},      {"arug_cas04", "arug_cas03"}, {"arug_cas05", "arug_cas03"},
+        {"schg_cas04", "schg_cas01"}, {"schg_cas05", "schg_cas01"}, {"itemmall", "auction_01"},
+        {"force_4-1", "force_map1"},  {"force_5-1", "force_map1"},  {"06guild_01", "guild_vs2"},
+        {"06guild_02", "guild_vs2"},  {"06guild_03", "guild_vs2"},  {"06guild_04", "guild_vs2"},
+        {"06guild_05", "guild_vs2"},  {"06guild_06", "guild_vs2"},  {"06guild_07", "guild_vs2"},
+        {"06guild_08", "guild_vs2"},  {"bossnia_01", "gef_dun03"},  {"bossnia_02", "gef_dun03"},
+        {"bossnia_03", "gef_dun03"},  {"bossnia_04", "gef_dun03"}};
+    for (const auto& p : pairs) {
+        const std::string map = p[0], was = p[1];
+        CHECK(outdoors(map) == outdoors(was) && grassGrows(map) == grassGrows(was) && desert(map) == desert(was));
+        CHECK(castleGrounds(map) == castleGrounds(was) && floorShine(map) == floorShine(was));
+        CHECK(cave_vault::forMap(map) == cave_vault::forMap(was));
+        CHECK(cave_vault::postsFor(map) == cave_vault::postsFor(was));
+        CHECK(cave_vault::ceilingFor(map, outdoors(map)) == cave_vault::ceilingFor(was, outdoors(was)));
+        CHECK(sound::roomOf(map) == sound::roomOf(was));
+        CHECK(living::placeOf(map, outdoors(map), false) == living::placeOf(was, outdoors(was), false));
+        if (!(floorShine(map) == floorShine(was)) || !(cave_vault::forMap(map) == cave_vault::forMap(was)) ||
+            !(sound::roomOf(map) == sound::roomOf(was)))
+            std::printf("  %s looks other than %s\n", map.c_str(), was.c_str());
+    }
 }
