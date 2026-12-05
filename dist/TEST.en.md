@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.138 — what's new · 2026-12-05
+
+- Settings (Alt+O): the game's music and sounds are now where one looks for them — the first group, «The game's music and sounds», in «Sound and notifications»: «Music» and «Sounds» with their volumes, as the game's own options window had them. The first entry keeps the game's other four.
+
 # uaRO Graphics 3.0.24-beta.137 — what's new · 2026-12-05
 
 - Item names from the server (the server update of 5.12): the server knows 8023 items, and the client had no name for 3288 of them — the chat said «You got (1).», windows showed nothing. Now when the game reads its name table, the driver adds the names from the server's item list, and the Enchanter's 216 stones with their descriptions too.
