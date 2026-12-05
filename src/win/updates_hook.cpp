@@ -191,6 +191,8 @@ void* withServerItems(const char* name, void* data, uint32_t* size) {
 // The game's file from an update: a copy as the game's own makes it (VirtualAlloc, 8 bytes more; it frees it); else
 // the game's own, its reads one at a time (3.0.18-beta.251)
 void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* size) {
+    static volatile LONG first = 0;  // 3.0.24-beta.141: the log open from the driver's load - the start's way told
+    if (name && InterlockedExchange(&first, 1) == 0) LOG_INFO("start: the game's first file read: %s", name);
     void* copy = nullptr;
     if (g_updates) {
         EnterCriticalSection(&g_lock);
