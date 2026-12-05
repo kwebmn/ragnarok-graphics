@@ -1,14 +1,18 @@
 #include "pad/win/hooks.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <vector>
 
+#include "core/login_mark.hpp"
+#include "core/version.hpp"
 #include "pad/core/call_targets.hpp"
 #include "pad/win/iat.hpp"
 #include "win/iat.hpp"
 #include "pad/win/log.hpp"
 #include "pad/win/remote.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/real_ddraw.hpp"
 
 namespace uapad::hooks {
 namespace {
@@ -39,13 +43,47 @@ int WSAAPI h_recv(SOCKET s, char* buf, int len, int flags) {
     return n;
 }
 
+// 3.0.24-beta.139 (the owner 5.12 «делай» on «своя метка клиента для сервера»): [debug] login_mark - the map login
+// carries uaRO Graphics' mark (core/login_mark). Only a connection's first send can be it: the sockets that have sent
+std::atomic<bool> g_loginMark{true};
+SRWLOCK g_sentLock = SRWLOCK_INIT;  // MinGW here has no std::mutex
+std::vector<SOCKET> g_sent;
+
+bool firstSend(SOCKET s) {
+    AcquireSRWLockExclusive(&g_sentLock);
+    const bool first = std::find(g_sent.begin(), g_sent.end(), s) == g_sent.end();
+    if (first) g_sent.push_back(s);
+    ReleaseSRWLockExclusive(&g_sentLock);
+    return first;
+}
+
+void forgetSocket(SOCKET s) {
+    AcquireSRWLockExclusive(&g_sentLock);
+    g_sent.erase(std::remove(g_sent.begin(), g_sent.end(), s), g_sent.end());
+    ReleaseSRWLockExclusive(&g_sentLock);
+}
+
 int WSAAPI h_send(SOCKET s, const char* buf, int len, int flags) {
+    namespace lm = uagfx::loginmark;
+    if (firstSend(s) && buf && len >= int(lm::kLoginSize) && g_loginMark.load(std::memory_order_relaxed)) {
+        std::vector<uint8_t> out(reinterpret_cast<const uint8_t*>(buf), reinterpret_cast<const uint8_t*>(buf) + len);
+        const int lang = lm::langIndex(uagfx::win::language());
+        const uint16_t version = lm::versionWord(uagfx::kVersion);
+        if (lm::mark(out.data(), out.size(), lang, version)) {
+            LOG_INFO("map login marked: UAG %u, language %d", unsigned(version), lang);
+            const char* marked = reinterpret_cast<const char*>(out.data());
+            const int n = o_send(s, marked, len, flags);
+            if (n > 0) runtime::onSent(s, marked, n);
+            return n;
+        }
+    }
     const int n = o_send(s, buf, len, flags);
     if (n > 0) runtime::onSent(s, buf, n);
     return n;
 }
 
 int WSAAPI h_closesocket(SOCKET s) {
+    forgetSocket(s);
     runtime::onClose(s);
     return o_closesocket(s);
 }
@@ -175,6 +213,8 @@ int patchClientPointers() {
 }
 
 int lastError() { return o_wsagetlasterror ? o_wsagetlasterror() : 0; }
+
+void setLoginMark(bool on) { g_loginMark.store(on, std::memory_order_relaxed); }
 
 bool sendAll(SOCKET s, const uint8_t* data, int len) {
     if (!o_send) return false;

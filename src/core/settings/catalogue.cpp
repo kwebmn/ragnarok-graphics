@@ -382,6 +382,7 @@ std::vector<Group> build() {
                         {diag("debug.weak_card"), diag("debug.shader_variants"), diag("debug.record_scene"),
                          diag("debug.state_cache"), diag("debug.merge_draws"), diag("debug.fast_pick"),
                          diag("debug.fast_ftol"), diag("debug.fast_textures"), diag("debug.quick_acks"),
+                         diag("debug.login_mark"),  // 3.0.24-beta.139
                          diag("quality.dlss_jitter"), diag("quality.dlss_motion"), diag("renderer.bridge_present"),
                          diag("renderer.bridge_dpi_scale"), diag("roext.window_x"), diag("roext.window_y"),
                          diag("ai.generate")}));

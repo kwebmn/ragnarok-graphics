@@ -99,6 +99,7 @@
 #include "win/stat_window.hpp"
 #include "win/window_stack.hpp"
 #include "pad/win/client_memory.hpp"
+#include "pad/win/hooks.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/ground_marks.hpp"
 #include "win/pad_assign.hpp"
@@ -1291,6 +1292,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("netwatchwin", nowMs());
     netsmoothwin::setOn(ui.smoothFixes);  // 3.0.11-beta.123: [interface] smooth_fixes
     netwatchwin::setQuickAcks(config.quickAcks);  // 3.0.11-beta.128: [debug] quick_acks
+    uapad::hooks::setLoginMark(config.loginMark);  // 3.0.24-beta.139: [debug] login_mark
     netpredictwin::setOn(ui.predictWalk);     // 3.0.11-beta.130: [interface] predict_walk
     minimapproto::frame(window, minimapShow, pk, pw, ph);
     g_parts.mark("minimapproto", nowMs());
