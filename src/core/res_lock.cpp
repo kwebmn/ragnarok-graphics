@@ -32,4 +32,16 @@ const Fn* functions(size_t& count) {
     return kFns;
 }
 
+bool seen(Tally& t, uint32_t loader) {
+    if (loader == t.loader) return false;
+    t = Tally{};
+    t.loader = loader;
+    return true;
+}
+
+uint32_t count(Tally& t, uint32_t loader, size_t fn) {
+    seen(t, loader);
+    return fn < kFunctions ? ++t.n[fn] : 0;
+}
+
 }  // namespace uagfx::reslock

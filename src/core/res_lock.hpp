@@ -30,4 +30,16 @@ struct Fn {
 };
 const Fn* functions(size_t& count);
 
+// 3.0.24-beta.152 (the .151 log: its first five lines all prontera's «a file's check», malangdo's waits not told): the
+// waits counted for each load of a map's models (its loader's handle; none between two maps) and each function apart
+constexpr size_t kFunctions = 5;
+struct Tally {
+    uint32_t loader = 0;              // the load counted: its loader's handle (0: none now)
+    uint32_t n[kFunctions] = {};      // each function's waits in it
+};
+// The loader seen now (0: none): true when it is another than the one counted - its counts start anew
+bool seen(Tally& t, uint32_t loader);
+// The function's wait in this load (from 1) - 0 for one past the five
+uint32_t count(Tally& t, uint32_t loader, size_t fn);
+
 }  // namespace uagfx::reslock
