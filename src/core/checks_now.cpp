@@ -8,6 +8,27 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.145 (5.12, «сделай по максимуму»: a server's card a red «no» sign in the bag; z_agit, itemmall,
+        // schg_cas04/05 with the client's blank minimaps)
+        {"card_pictures_145", "3.0.24-beta.145", "",
+         {"The server's cards have a picture, blank minimaps show the scheme",
+          "Карти сервера мають картинку, порожні мінікарти показують схему",
+          "У карт сервера есть картинка, пустые миникарты показывают схему"},
+         {"@item 4505 (Scaraba Card): the bag and «obtained» show the card's picture, not a red «no» sign - as 595 "
+          "more of the server's cards and 92 items like the client's (Claymore_C, «Illusion War Axe»). @warp z_agit "
+          "100 100 (also itemmall, schg_cas04): the minimap draws «Scheme», the map's walkable cells, not an empty "
+          "square. uaro-graphics.log: «item pictures: ...idnum2itemresnametable.txt - 688 ... added», «minimap: "
+          "z_agit's picture ... blank».",
+          "@item 4505 (Scaraba Card): у сумці й у «obtained» картинка карти, а не червоний знак заборони - так само ще "
+          "595 карт сервера і 92 предмети, схожі на клієнтські (Claymore_C, «Illusion War Axe»). @warp z_agit 100 100 "
+          "(і itemmall, schg_cas04): мінікарта малює «Scheme» - прохідні клітинки карти, а не порожній квадрат. "
+          "uaro-graphics.log: «item pictures: ...idnum2itemresnametable.txt - 688 ... added», «minimap: z_agit's "
+          "picture ... blank».",
+          "@item 4505 (Scaraba Card): в сумке и в «obtained» картинка карты, а не красный знак запрета - так же ещё "
+          "595 карт сервера и 92 предмета, похожих на клиентские (Claymore_C, «Illusion War Axe»). @warp z_agit 100 "
+          "100 (и itemmall, schg_cas04): миникарта рисует «Scheme» - проходимые клетки карты, а не пустой квадрат. "
+          "uaro-graphics.log: «item pictures: ...idnum2itemresnametable.txt - 688 ... added», «minimap: z_agit's "
+          "picture ... blank»."}},
         // 3.0.24-beta.144 (5.12, «чтобы ты или сборщик все проверили и сами загрузили»): the names of the server's new
         // maps come with the client's files from the site; the MCP start brings them as «Грати» does
         {"map_names_144", "3.0.24-beta.144", "",

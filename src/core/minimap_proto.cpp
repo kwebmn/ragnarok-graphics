@@ -377,6 +377,13 @@ MapPicture prepare(const std::vector<uint32_t>& given, int width, int height) {
     return m;
 }
 
+bool blank(const MapPicture& m) {  // 3.0.24-beta.145
+    if (m.levels.empty()) return true;
+    const MapPicture::Level& l = m.levels.front();
+    const size_t seen = size_t(std::count_if(l.px.begin(), l.px.end(), [](uint32_t c) { return (c >> 24) != 0; }));
+    return seen * 1000 < l.px.size();
+}
+
 namespace {
 
 // The map's picture through a view into a box of the picture: each pixel its cell's (the game's magenta: none).

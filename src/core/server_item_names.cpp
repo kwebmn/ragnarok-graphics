@@ -11,6 +11,10 @@ const Entry kEntries[] = {
 #include "core/server_item_names_data.inc"
 };
 
+const Look kLooks[] = {  // 3.0.24-beta.145
+#include "core/server_item_looks_data.inc"
+};
+
 bool endsWith(const char* path, const char* tail) {
     const size_t n = std::strlen(path), m = std::strlen(tail);
     if (n < m) return false;
@@ -68,10 +72,19 @@ const Entry* entries(size_t& count) {
     return kEntries;
 }
 
+const Look* looks(size_t& count) {
+    count = sizeof kLooks / sizeof kLooks[0];
+    return kLooks;
+}
+
 Table tableOf(const char* path) {
     if (!path) return Table::None;
     if (endsWith(path, "idnum2itemdisplaynametable.txt")) return Table::Names;
     if (endsWith(path, "idnum2itemdesctable.txt")) return Table::Descriptions;
+    // 3.0.24-beta.145: the pictures' and the unidentified names' (a name whole: "num2..." never ends "idnum2...")
+    if (endsWith(path, "idnum2itemresnametable.txt")) return Table::Pictures;
+    if (endsWith(path, "num2itemresnametable.txt")) return Table::UnidentifiedPictures;
+    if (endsWith(path, "num2itemdisplaynametable.txt")) return Table::UnidentifiedNames;
     return Table::None;
 }
 
@@ -82,26 +95,38 @@ std::string completed(Table t, const std::string& text, size_t* added) {
     const std::unordered_set<int> have = numbersIn(text);
     std::string more;
     size_t n = 0;
-    for (const Entry& e : kEntries) {
-        if (have.count(e.id)) continue;
-        if (t == Table::Names) {
-            const std::string name = tableName(e.name);  // 3.0.24-beta.142
-            if (name.empty()) continue;
-            more += std::to_string(e.id) + "#" + name + "#" + eol;
-        } else {
-            if (!*e.desc) continue;
-            const std::string desc(e.desc);
-            std::string body;
-            for (size_t at = 0;;) {
-                const size_t end = desc.find('\n', at);
-                body += tableLine(desc.substr(at, end == std::string::npos ? std::string::npos : end - at));
-                if (end == std::string::npos) break;
-                body += eol;
-                at = end + 1;
-            }
-            more += std::to_string(e.id) + "#" + eol + body + eol + "#" + eol;
+    if (t == Table::Pictures || t == Table::UnidentifiedPictures || t == Table::UnidentifiedNames) {
+        for (const Look& l : kLooks) {  // 3.0.24-beta.145: the looks the client has
+            const char* v = t == Table::Pictures               ? l.picture
+                            : t == Table::UnidentifiedPictures ? l.unpicture
+                                                               : l.unname;
+            if (have.count(l.id) || !*v) continue;
+            more += std::to_string(l.id) + "#" + v + "#" + eol;
+            ++n;
         }
-        ++n;
+    }
+    if (t == Table::Names || t == Table::Descriptions) {
+        for (const Entry& e : kEntries) {
+            if (have.count(e.id)) continue;
+            if (t == Table::Names) {
+                const std::string name = tableName(e.name);  // 3.0.24-beta.142
+                if (name.empty()) continue;
+                more += std::to_string(e.id) + "#" + name + "#" + eol;
+            } else {
+                if (!*e.desc) continue;
+                const std::string desc(e.desc);
+                std::string body;
+                for (size_t at = 0;;) {
+                    const size_t end = desc.find('\n', at);
+                    body += tableLine(desc.substr(at, end == std::string::npos ? std::string::npos : end - at));
+                    if (end == std::string::npos) break;
+                    body += eol;
+                    at = end + 1;
+                }
+                more += std::to_string(e.id) + "#" + eol + body + eol + "#" + eol;
+            }
+            ++n;
+        }
     }
     if (added) *added = n;
     if (!n) return text;

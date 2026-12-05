@@ -12,7 +12,6 @@ TEST(server_item_names_tables_by_name) {
     CHECK(si::tableOf("DATA\\IDNUM2ITEMDISPLAYNAMETABLE.TXT") == si::Table::Names);
     CHECK(si::tableOf("data\\idnum2itemdesctable.txt") == si::Table::Descriptions);
     CHECK(si::tableOf("idnum2itemdesctable.txt") == si::Table::Descriptions);
-    CHECK(si::tableOf("data\\num2itemdisplaynametable.txt") == si::Table::None);  // the unidentified names
     CHECK(si::tableOf("data\\xidnum2itemdisplaynametable.txt") == si::Table::None);
     CHECK(si::tableOf(nullptr) == si::Table::None);
 }
@@ -103,4 +102,57 @@ TEST(server_item_names_descriptions_keep_the_game_s_numbers) {
     const std::string out = si::completed(si::Table::Descriptions, table, &added);
     CHECK(added > 0);
     CHECK_EQ(int(numbersOf(out)), int(1 + added));
+}
+
+// 3.0.24-beta.145 (the owner 5.12 «сделай по максимуму»: a server's card - the Scaraba Card 4505 - a red «no» sign in
+// the bag and in «obtained»): the picture tables and the unidentified names by their names, in any folder and case
+TEST(server_item_names_picture_tables_by_name) {
+    CHECK(si::tableOf("data\\english\\idnum2itemresnametable.txt") == si::Table::Pictures);
+    CHECK(si::tableOf("DATA\\NUM2ITEMRESNAMETABLE.TXT") == si::Table::UnidentifiedPictures);
+    CHECK(si::tableOf("data\\num2itemdisplaynametable.txt") == si::Table::UnidentifiedNames);
+    CHECK(si::tableOf("data\\num2itemresnametable.txt.bak") == si::Table::None);
+    CHECK(si::tableOf("data\\xnum2itemresnametable.txt") == si::Table::None);
+}
+
+namespace {
+const std::string kCard = "\xc0\xcc\xb8\xa7\xbe\xf8\xb4\xc2\xc4\xab\xb5\xe5";  // every card's picture in the client
+const std::string kClaymore = "\xc5\xa9\xb7\xb9\xc0\xcc\xb8\xf0\xbe\xee";
+const std::string kBastard = "\xb9\xd9\xbd\xba\xc5\xb8\xb5\xe5\xbc\xd2\xb5\xe5";  // the unidentified two-handed swords'
+}  // namespace
+
+// A server's card takes the cards' own picture, as each of the client's cards does; once
+TEST(server_item_names_a_servers_card_gets_the_cards_picture) {
+    size_t added = 0;
+    const std::string table = "4001#" + kCard + "#\r\n";
+    const std::string out = si::completed(si::Table::Pictures, table, &added);
+    CHECK(added > 500);
+    CHECK(out.rfind(table, 0) == 0);
+    CHECK(out.find("\r\n4505#" + kCard + "#\r\n") != std::string::npos);
+    size_t again = 1;
+    CHECK(si::completed(si::Table::Pictures, out, &again) == out && again == 0);
+    CHECK(si::completed(si::Table::UnidentifiedPictures, table).find("\n4505#" + kCard + "#\r\n") != std::string::npos);
+    CHECK(si::completed(si::Table::UnidentifiedNames, "4001#Card#\n").find("\n4505#Card#\n") != std::string::npos);
+}
+
+// An item of a look the client has takes its pictures and its unidentified name: Claymore_C (1190) Claymore's (1163);
+// one with no such look (the Taurus Sword 1100) nothing
+TEST(server_item_names_a_same_look_item_takes_its_pictures) {
+    const std::string start = "1163#" + kClaymore + "#\n";
+    CHECK(si::completed(si::Table::Pictures, start).find("\n1190#" + kClaymore + "#\n") != std::string::npos);
+    const std::string unidentified = si::completed(si::Table::UnidentifiedPictures, start);
+    CHECK(unidentified.find("\n1190#" + kBastard + "#\n") != std::string::npos);
+    CHECK(si::completed(si::Table::UnidentifiedNames, start).find("\n1190#Two-Handed_Sword#\n") != std::string::npos);
+    CHECK(si::completed(si::Table::Pictures, start).find("\n1100#") == std::string::npos);
+}
+
+// The game's pairs kept in the three: every pair a number and a name
+TEST(server_item_names_picture_tables_keep_the_game_s_pairs) {
+    for (const si::Table t : {si::Table::Pictures, si::Table::UnidentifiedPictures, si::Table::UnidentifiedNames}) {
+        const std::vector<std::string> tok = gameTokens(si::completed(t, "//file start\r\n4001#x#\r\n"), false);
+        CHECK(tok.size() > 1000 && tok.size() % 2 == 0);
+        size_t bad = 0;
+        for (size_t k = 0; k + 1 < tok.size(); k += 2)
+            if (!allDigits(tok[k]) || tok[k + 1].empty()) ++bad;
+        CHECK_EQ(int(bad), 0);
+    }
 }

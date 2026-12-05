@@ -120,6 +120,10 @@ inline void keyPink(std::vector<uint32_t>& argb) {
         if (keyedPink(c)) c = 0;
 }
 MapPicture prepare(const std::vector<uint32_t>& argb, int width, int height);
+// 3.0.24-beta.145 (the owner 5.12: the server's z_agit, schg_cas04/05 and itemmall stand on the client's job_prist,
+// schg_cas01 and auction_01, whose pictures are the magenta key alone): nothing to see - no picture, or fewer than one
+// pixel in a thousand of its own (the rest the key)
+bool blank(const MapPicture& m);
 // 3.0.11-beta.201 (the tester: «є 2 типи порталів ... треба прибрати "зайві" (червоні портали)»): the game's map
 // pictures mark the warps with pure red dots - the minimap marks them itself; each dot (its pure red middle and its
 // soft red edge) filled from round it, ring by ring. The dots taken out

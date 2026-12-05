@@ -715,3 +715,17 @@ TEST(minimap_proto_marks_thinned_where_they_cover_each_other) {
     const std::vector<bool> all = minimap::thinned(marks, near, map, 1.0f, 1.0f);
     CHECK(all.size() == marks.size() && all[2] && all[5] && !all[1]);  // only the one right under the warp
 }
+
+// 3.0.24-beta.145 (the owner 5.12 «сделай по максимуму»: the server's z_agit, schg_cas04/05 and itemmall show the
+// client's pictures of job_prist, schg_cas01 and auction_01 - 512x512 of the magenta key alone): such a picture blank
+// («Схема» then in its place), a map's real one - even a dungeon's few corridors - not
+TEST(minimap_proto_a_picture_of_the_key_alone_is_blank) {
+    CHECK(minimap::blank(minimap::MapPicture{}));
+    std::vector<uint32_t> argb(64 * 64, 0xFFFF00FF);
+    CHECK(minimap::blank(minimap::prepare(argb, 64, 64)));
+    for (int x = 10; x < 40; ++x) argb[size_t(32 * 64 + x)] = 0xFF5A5A5A;  // a corridor of 30 pixels in 4096
+    CHECK(!minimap::blank(minimap::prepare(argb, 64, 64)));
+    std::vector<uint32_t> speck(64 * 64, 0xFFFF00FF);
+    speck[100] = 0xFF101010;  // one stray pixel in 4096: still nothing to see
+    CHECK(minimap::blank(minimap::prepare(speck, 64, 64)));
+}

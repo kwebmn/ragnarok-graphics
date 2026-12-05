@@ -17,12 +17,25 @@ struct Entry {
 };
 const Entry* entries(size_t& count);
 
-enum class Table : uint8_t { None, Names, Descriptions };
-// A path of the game's (data\english\idnum2itemdisplaynametable.txt ...), any case: which of the two tables, if any
+// 3.0.24-beta.145 (the owner 5.12 «сделай по максимуму»: a server's card - the Scaraba Card - a red «no» sign in the
+// bag and in «obtained»): a server's item whose look the client has (tools/server_item_looks.py) - a card the
+// cards' own picture, Claymore_C Claymore's - its pictures' names (CP949) as the client's tables name them,
+// identified and not, and its unidentified name ("" none)
+struct Look {
+    uint16_t id;
+    const char* picture;      // idnum2itemresnametable.txt
+    const char* unpicture;    // num2itemresnametable.txt
+    const char* unname;       // num2itemdisplaynametable.txt: spaces as '_'
+};
+const Look* looks(size_t& count);
+
+// 3.0.24-beta.145: and the pictures' tables and the unidentified names (the looks')
+enum class Table : uint8_t { None, Names, Descriptions, Pictures, UnidentifiedPictures, UnidentifiedNames };
+// A path of the game's (data\english\idnum2itemdisplaynametable.txt ...), any case: which of the tables, if any
 Table tableOf(const char* path);
 
-// The table's text with a line (names) or a block (descriptions: number#, its lines, #) for each entry whose number
-// it has none of - line ends as the text's own; the text as it is when none is missing. `added`: how many
+// The table's text with a line (names, pictures) or a block (descriptions: number#, its lines, #) for each entry whose
+// number it has none of - line ends as the text's own; the text as it is when none is missing. `added`: how many
 std::string completed(Table t, const std::string& text, size_t* added = nullptr);
 
 }  // namespace uagfx::serveritems
