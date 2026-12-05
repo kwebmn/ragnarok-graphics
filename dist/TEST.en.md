@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.149 — what's new · 2026-12-05
+
+- The server's new items (weapons, armor, cards, potions, boxes, materials - over 2700) have a description on right click: the type, the attack or defense, the weight, the property, the levels, the slots and the jobs, and above them what the item does, in the client's own words («STR +2», «Increase damage on Undead monsters by 20%.», «Restores 325 HP.», «Contains 3 Dead Branch.»). All of it comes from the server's item list, so a description says what the item does on our server. New weapons and armor not yet identified show «Unknown item requiring Appraisal…», and items with slots show «[1]» in their name, as the client's own.
+
 # uaRO Graphics 3.0.24-beta.148 — what's new · 2026-12-05
 
 - The new interface's windows of things are on by default again: the bag, the equipment, the Kafra storage, the NPC shops, the trade, the cart, the players' shops and the how-many window open in the new look, and each sends its own actions to the server - a thing moves at one press. Turned on once for everyone: a window you turn off later in Alt+O → «Full» → «Interface» → «Windows in the new look» stays off. If you play with «New interface» off, nothing changes.
