@@ -218,6 +218,7 @@ TEST(effect_groups_fourteen_by_what_the_eye_is_on) {
         {"smooth_light", GameFixes}, {"soft_particles", GameFixes}, {"map_fade", GameFixes},
         {"no_game_fog", GameFixes},
         {"fix_negative", GameFixes},  // 3.0.18-beta.229 (R-H2CQCJ)
+        {"fix_glow_square", GameFixes},  // 3.0.24-beta.146 (R-QVKRKE)
     };
     CHECK_EQ(int(sizeof kWhere / sizeof kWhere[0]), memberCount());
     for (const auto& w : kWhere) {

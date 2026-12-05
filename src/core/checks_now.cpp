@@ -8,6 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.146 (5.12, the testers' «опять квадрат / до теперь його вообще не було»; R-QVKRKE, R-X5KV3X,
+        // R-BFWDKF): Assumptio's glow on a pooled face that kept a skill effect's texture preset (core/effect_exe)
+        {"glow_square_146", "3.0.24-beta.146", "",
+         {"Assumptio's glow has the character's shape, no square", "Сяйво Assumptio має форму персонажа, без квадрата",
+          "Свечение Assumptio повторяет форму персонажа, без квадрата"},
+         {"Cast skills with big effects (Wind Walk, Magnificat, Gloria), then Assumptio on yourself, walk and "
+          "@warp prt_in 219 36: the glow pulses round the body and the head, no pale square behind the character. "
+          "uaro-graphics.log: «a sprite frame added as light (Assumptio's glow) on a face that kept a skill effect's "
+          "texture preset N ... drawn with preset 0». Alt+O, Effects, Game fixes: «No square around Assumptio's "
+          "glow» off - the square may come back.",
+          "Скастуйте вміння з великими ефектами (Wind Walk, Magnificat, Gloria), потім Assumptio на себе, пройдіться "
+          "і @warp prt_in 219 36: сяйво пульсує навколо тіла й голови, блідого квадрата за персонажем немає. "
+          "uaro-graphics.log: «a sprite frame added as light (Assumptio's glow) on a face that kept a skill effect's "
+          "texture preset N ... drawn with preset 0». Alt+O, Effects, Game fixes: «No square around Assumptio's "
+          "glow» вимкнено - квадрат може повернутися.",
+          "Скастуйте умения с большими эффектами (Wind Walk, Magnificat, Gloria), потом Assumptio на себя, пройдитесь "
+          "и @warp prt_in 219 36: свечение пульсирует вокруг тела и головы, бледного квадрата за персонажем нет. "
+          "uaro-graphics.log: «a sprite frame added as light (Assumptio's glow) on a face that kept a skill effect's "
+          "texture preset N ... drawn with preset 0». Alt+O, Effects, Game fixes: «No square around Assumptio's "
+          "glow» выключено - квадрат может вернуться."}},
         // 3.0.24-beta.145 (5.12, «сделай по максимуму»: a server's card a red «no» sign in the bag; z_agit, itemmall,
         // schg_cas04/05 with the client's blank minimaps)
         {"card_pictures_145", "3.0.24-beta.145", "",

@@ -75,7 +75,33 @@ void __attribute__((thiscall)) effectRender(uint32_t effect, void* matrix) {
     g_current = before;
 }
 
+// 3.0.24-beta.146 (the testers' «опять квадрат», core/effect_exe presetLeftOver): a sprite frame added as light -
+// Assumptio's glow of the body and the head - on a pooled face that kept a skill effect's texture preset: preset 0
+// ([effects] fix_glow_square), the texture times the vertex colour. The proof in the log: what the face carried.
+void leftPreset(uint32_t face) {
+    Context& c = Context::get();
+    auto* preset = reinterpret_cast<uint32_t*>(uintptr_t(face) + effect_exe::kFacePreset);
+    const uint32_t was = *preset;
+    if (was == 0) return;
+    const bool fix = c.enhanced() && c.effects().fixGlowSquare;
+    if (fix) *preset = 0;
+    static unsigned seen = 0, squares = 0;
+    ++seen;
+    if (effect_exe::presetFillsQuad(was)) ++squares;
+    if (seen <= 3 || seen % 1000 == 0)
+        LOG_INFO("effects: a sprite frame added as light (Assumptio's glow) on a face that kept a skill effect's "
+                 "texture preset %u - %s%s; %s ([effects] fix_glow_square; %u such faces so far, %u of them the "
+                 "square)",
+                 unsigned(was), effect_exe::presetLook(was),
+                 effect_exe::presetFillsQuad(was) ? ": the square round the character" : "",
+                 fix ? "drawn with preset 0, the texture times the vertex colour" : "left as the game has it",
+                 seen, squares);
+}
+
 void __attribute__((thiscall)) sortFace(uint32_t renderer, uint32_t face, uint32_t flags) {
+    // 3.0.24-beta.146: the game's call of the sort - where it returns to
+    const uint32_t from = uint32_t(reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+    if (face && effect_exe::presetLeftOver(from, flags)) leftPreset(face);
     const Tag tag = g_owner.faceTag(g_current, flags);  // 2.6.3: a character's sprite - the character's seed
     if ((tag.kind != Kind::None || tag.seed) && face) {
         const uint32_t vertices = *reinterpret_cast<const uint32_t*>(uintptr_t(face));

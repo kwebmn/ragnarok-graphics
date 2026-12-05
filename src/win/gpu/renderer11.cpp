@@ -1989,9 +1989,11 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             ++told;
             LOG_INFO("AI textures: a sprite frame added as light (Assumptio's glow of the body and the head) drawn "
                      "from the game's own picture, not its HD copy - Direct3D 11, blend %u/%u, effect %u, the shaders' "
-                     "bits 0x%08x, into the glow %d",
+                     "bits 0x%08x, into the glow %d; stage 0 colour %u (%u, %u), alpha %u (%u, %u)",
                      unsigned(s.srcBlend), unsigned(s.dstBlend), unsigned(d.effectId), unsigned(c.alphaTest),
-                     toGlow ? 1 : 0);
+                     toGlow ? 1 : 0, unsigned(s.stage[0].colorOp), unsigned(s.stage[0].colorArg1),  // .146
+                     unsigned(s.stage[0].colorArg2), unsigned(s.stage[0].alphaOp), unsigned(s.stage[0].alphaArg1),
+                     unsigned(s.stage[0].alphaArg2));
         }
     }
     if (toGlow) glowDrawn_ = true;
