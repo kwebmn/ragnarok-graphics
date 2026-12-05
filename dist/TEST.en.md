@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.150 — what's new · 2026-12-05
+
+- A fix for the crash when you leave the game (two reports from 5 December): at the game's end uaRO Graphics leaves its memory to Windows instead of freeing it piece by piece, as Windows advises, and its log tells whether the memory was whole by then. A crash during play is caught by uaRO Graphics again (since 3.0.24-beta.141 the game's own crash window took it first, and no report was made). 52 of the server's new materials and pet foods have a line about the item itself from a newer English client on top of their description («A blue freshwater fish. This is considered food for Leaf Cat pets.»).
+
 # uaRO Graphics 3.0.24-beta.149 — what's new · 2026-12-05
 
 - The server's new items (weapons, armor, cards, potions, boxes, materials - over 2700) have a description on right click: the type, the attack or defense, the weight, the property, the levels, the slots and the jobs, and above them what the item does, in the client's own words («STR +2», «Increase damage on Undead monsters by 20%.», «Restores 325 HP.», «Contains 3 Dead Branch.»). All of it comes from the server's item list, so a description says what the item does on our server. New weapons and armor not yet identified show «Unknown item requiring Appraisal…», and items with slots show «[1]» in their name, as the client's own.
