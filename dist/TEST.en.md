@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.152 — what's new · 2026-12-05
+
+- A fix for a crash on malangdo when the game took a character's light from the map's lightmap while there was no "game mode" at that moment (the owner's report, right after turning on the 3D view). Now in that case the game simply skips that light for one frame. This has already happened in three other places and why the mode is missing is not known yet, so each such case now goes to the log together with the game's state. The cache's waits while a map's models load are now logged for each map, not only the first five in the whole game.
+
 # uaRO Graphics 3.0.24-beta.151 — what's new · 2026-12-05
 
 - A fix for the crash when entering malangdo and other big maps: while the game's thread loaded the map's models, the game removed old files from its cache at the same time without its own lock and broke the cache. Now that clean-up waits for the loader; the waits show in the log. A fix for the crash when the server sent a player's figure a mercenary's class (a report from 3 December): the game no longer takes such a class, the figure keeps the class it had.
