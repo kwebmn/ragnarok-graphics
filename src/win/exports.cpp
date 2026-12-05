@@ -217,6 +217,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
         uagfx::win::installUpdates();     // 3.0.2-beta.5: updates\'s GRFs, before the game reads its files
     }
     if (reason == DLL_PROCESS_DETACH) {
+        uagfx::win::startwatch::atExit();  // 3.0.24-beta.141
         uagfx::win::logModulesAtExit();
         uagfx::win::mapEntryAtExit();  // 3.0.11-beta.148 (2.6.17): a quick restart holds its first selection
         uagfx::win::unmountPad();

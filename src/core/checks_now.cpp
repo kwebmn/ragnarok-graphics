@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.141 (5.12: .140 on the owner's PC gone within 5 s of its start, not a line in any log)
+        {"early_log_141", "3.0.24-beta.141", "",
+         {"The game's log from its very start: a crash before the window is told",
+          "Лог гри від самого запуску: падіння до вікна записане",
+          "Лог игры с самого запуска: падение до окна записано"},
+         {"uaro-graphics.log starts with «start: uaRO Graphics ... loaded in ...», then «start: the game's first file "
+          "read: ...». A game gone before its window: «crash: exception ... at <module>+0x...» or «start: the game "
+          "ends ... before its window».",
+          "uaro-graphics.log починається з «start: uaRO Graphics ... loaded in ...», далі «start: the game's first "
+          "file read: ...». Гра, що зникла до вікна: «crash: exception ... at <module>+0x...» або «start: the game "
+          "ends ... before its window».",
+          "uaro-graphics.log начинается с «start: uaRO Graphics ... loaded in ...», дальше «start: the game's first "
+          "file read: ...». Игра, пропавшая до окна: «crash: exception ... at <module>+0x...» или «start: the game "
+          "ends ... before its window»."}},
         // 3.0.24-beta.140 (the client build session 5.12: the 23 maps are the client's aliases; player logs: «map
         // objects: arug_cas05.rsw / lhz_airport.rsw is in neither ...»)
         {"res_names_140", "3.0.24-beta.140", "",

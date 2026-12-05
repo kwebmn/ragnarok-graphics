@@ -9,6 +9,7 @@
 
 #include "core/layout.hpp"
 #include "core/start_watch.hpp"
+#include "core/version.hpp"
 #include "win/crash.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -26,6 +27,7 @@ constexpr size_t kWords = 1024;  // 4 KB of the stack
 HANDLE g_main = nullptr;  // the game's main thread
 DWORD g_mainId = 0;
 HANDLE g_passed = nullptr;
+volatile LONG g_reached = 0;  // 3.0.24-beta.141: the game's DirectDraw made
 ULONGLONG g_since = 0;
 uint32_t g_stack[kWords];
 
@@ -188,6 +190,13 @@ DWORD WINAPI watch(void*) {
 
 void install() {
     g_since = GetTickCount64();
+    if (GetModuleHandleA("dinput.dll")) {  // 3.0.24-beta.141: the game alone (it imports DINPUT.dll), not setup.exe
+        const std::string dir = gameDir();
+        wlog::open(layout::join(dir, layout::now(layout::File::DriverLog)), LogLevel::Info);
+        installCrashHandler(dir);
+        LOG_INFO("start: uaRO Graphics %s loaded in %s (process %lu) - the log from here, before the game's window",
+                 kVersion, modulePath(GetModuleHandleA(nullptr)).c_str(), GetCurrentProcessId());
+    }
     g_mainId = GetCurrentThreadId();
     g_main = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, g_mainId);
     g_passed = CreateEventA(nullptr, TRUE, FALSE, nullptr);
@@ -196,7 +205,14 @@ void install() {
 }
 
 void passed() {
+    InterlockedExchange(&g_reached, 1);
     if (g_passed) SetEvent(g_passed);
+}
+
+void atExit() {
+    if (!g_reached)
+        LOG_INFO("start: the game ends %llu ms after the driver's load, before its window (no DirectDraw made)",
+                 static_cast<unsigned long long>(GetTickCount64() - g_since));
 }
 
 }  // namespace uagfx::win::startwatch

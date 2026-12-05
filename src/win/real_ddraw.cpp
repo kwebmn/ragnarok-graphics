@@ -338,6 +338,7 @@ Startup decide() {
     const bool haveIni = readTextFile(iniPath, ini);
     s.config = parseConfig(ini);
     const int slot = wlog::open(layout::join(dir, layout::now(layout::File::DriverLog)), s.config.logLevel);
+    wlog::setLevel(s.config.logLevel);  // 3.0.24-beta.141: open since the driver's load (start_watch), at Info
     installCrashHandler(dir);  // 0.52: where a crash happened, and a minidump
     LOG_INFO("uaRO Graphics %s in %s", kVersion, modulePath(GetModuleHandleA(nullptr)).c_str());
     tellGameScreen();  // 3.0.17-beta.18: where the game's screen came from
