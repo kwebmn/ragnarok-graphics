@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.141 — what's new · 2026-12-05
+
+- The game's log is kept from its very start, not from the moment its window appears: a game that closes right after it starts now shows where in uaro-graphics.log (such a start left not a single line before).
+
 # uaRO Graphics 3.0.24-beta.140 — what's new · 2026-12-05
 
 - Maps the game knows by another name (lhz_airport, the PvP and guild rooms, arug_cas04/05, 06guild_01–08, bossnia_01–04 — 196 maps of the server): the game takes their files by its table data\resnametable.txt, but our parts did not find them — no map lights or objects, no 3D world. The driver now reads the same table as the game.
