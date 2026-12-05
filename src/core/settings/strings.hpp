@@ -685,7 +685,7 @@ enum class Text : uint16_t {
     InterfaceMerc, InterfaceMercHint, MercArcher, MercSpearman, MercSwordsman, MercEnds, MercLoyalty, MercSummons,
     MercKills, MercDismiss,
     // 3.0.11-beta.162: the game's options
-    InterfaceOptions, InterfaceOptionsHint, OptionsTitle, OptionsMusic, OptionsSounds, OptionsAttackSnap,
+    InterfaceOptions, InterfaceOptionsHint, OptionsTitle, GameSoundHead, OptionsMusic, OptionsSounds, OptionsAttackSnap,
     OptionsSkillSnap, OptionsItemSnap, OptionsOpaque, OptionsSnapHint,
     // 3.0.11-beta.163: the friends and the party
     InterfaceSocial, InterfaceSocialHint, SocialFriends, SocialParty, SocialOffline, SocialEmpty, SocialNoParty,

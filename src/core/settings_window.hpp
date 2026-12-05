@@ -34,6 +34,7 @@ const std::vector<Nav>& nav();
 
 // The first entry's two groups (the catalogue's groups are 0 and up)
 constexpr int kLookGroup = -1, kGameGroup = -2;
+constexpr int kGameSoundGroup = -3;  // 3.0.24-beta.138: the game's music and sounds, under «Звук і сповіщення»
 
 struct Line {
     enum class What : uint8_t { Row, Sub };  // Sub: the small heading over a group's details («Додатково»)

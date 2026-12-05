@@ -27,13 +27,24 @@ Line row(Kind kind, const std::string& key, int group, int entry, settings::Text
     return l;
 }
 
-// The first entry's rows: the three choices, then the game's own six
+// The first entry's rows: the three choices, then the game's own four - its music and sounds (0, 1) stand under
+// «Звук і сповіщення» (3.0.24-beta.138, the owner on 2.12: «куда пропала настройка звука и музыки в игре?», «делай»)
+constexpr int kGameSounds = 2;
 std::vector<Line> firstLines() {
     std::vector<Line> out;
     for (int i = 0; i < settings::presets::kChoices; ++i)
         out.push_back(row(Kind::Picture, "picture." + std::to_string(i), kLookGroup, 0, settings::Text::LookHead));
-    for (int i = 0; i < 6; ++i)
+    for (int i = kGameSounds; i < 6; ++i)
         out.push_back(row(Kind::Game, "game." + std::to_string(i), kGameGroup, 0, settings::Text::OptionsTitle));
+    return out;
+}
+
+// 3.0.24-beta.138: the game's music and sounds - the first group of «Звук і сповіщення» (`entry` its place)
+std::vector<Line> gameSoundLines(int entry) {
+    std::vector<Line> out;
+    for (int i = 0; i < kGameSounds; ++i)
+        out.push_back(
+            row(Kind::Game, "game." + std::to_string(i), kGameSoundGroup, entry, settings::Text::GameSoundHead));
     return out;
 }
 
@@ -55,9 +66,9 @@ bool setDecides(const Config& shown) { return shown.effects.preset != EffectPres
 const std::vector<Nav>& nav() {
     static const std::vector<Nav> list = [] {
         std::vector<Nav> out;
-        out.push_back(Nav{settings::Text::LookHead, -1, settings::presets::kChoices + 6});
+        out.push_back(Nav{settings::Text::LookHead, -1, settings::presets::kChoices + 6 - kGameSounds});
         for (int a = 0; a < cat::kAreaCount; ++a) {
-            int rows = 0;
+            int rows = cat::Area(a) == cat::Area::Sound ? kGameSounds : 0;
             for (const cat::Group& g : cat::groups())
                 if (g.area == cat::Area(a))
                     for (const cat::Row& r : g.rows) rows += inGame(r) ? 1 : 0;
@@ -79,6 +90,7 @@ std::vector<Line> lines(int entry) {
         head(out);
         return out;
     }
+    if (list[size_t(entry)].area == int(cat::Area::Sound)) out = gameSoundLines(entry);  // 3.0.24-beta.138
     const std::vector<cat::Group>& groups = cat::groups();
     for (size_t g = 0; g < groups.size(); ++g) {
         if (int(groups[g].area) != list[size_t(entry)].area) continue;
@@ -122,7 +134,9 @@ std::vector<Line> lines(int entry) {
 std::vector<Line> find(const std::string& query, settings::Lang l) {
     std::vector<Line> out;
     if (query.find_first_not_of(' ') == std::string::npos) return out;
-    for (Line& line : firstLines()) {
+    std::vector<Line> named = gameSoundLines(entryOf(cat::Area::Sound));  // 3.0.24-beta.138: the music first
+    for (Line& line : firstLines()) named.push_back(std::move(line));
+    for (Line& line : named) {
         const int i = line.key.back() - '0';
         const settings::Text name = line.kind == Kind::Game
                                         ? kGameNames[i]

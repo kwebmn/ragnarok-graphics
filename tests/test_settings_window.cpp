@@ -38,7 +38,7 @@ TEST(settings_window_lists_the_areas_that_live_in_the_game) {
     if (nav.size() != 9) return;
     CHECK(nav[8].name == settings::Text::SettingsChanged && nav[8].area == settingswin::kChangedArea);
     CHECK(settingswin::lines(8).empty());  // its lines are changedLines(): they go by the settings
-    CHECK(nav[0].name == settings::Text::LookHead && nav[0].area == -1 && nav[0].rows == 9);
+    CHECK(nav[0].name == settings::Text::LookHead && nav[0].area == -1 && nav[0].rows == 7);
     const settings::Text names[7] = {settings::Text::LookPicture, settings::Text::View3dHeading,
                                      settings::Text::ViewInterface, settings::Text::CatControls,
                                      settings::Text::CatSound,     settings::Text::CatSpeed,
@@ -53,19 +53,21 @@ TEST(settings_window_lists_the_areas_that_live_in_the_game) {
     for (const settings::catalogue::Group& g : settings::catalogue::groups())
         for (const settings::catalogue::Row& r : g.rows)
             inGame += settings::catalogue::homeOf(r) == settings::catalogue::Home::Game ? 1 : 0;
-    CHECK_EQ(rows, inGame);
+    CHECK_EQ(rows, inGame + 2);  // 3.0.24-beta.138: and the game's own music and sounds under «Звук і сповіщення»
     CHECK(rows > 400);
 }
 
-// The first entry: the simple start's three choices, then the game's own six - what the game's Alt+O had
+// The first entry: the simple start's three choices, then the game's own four - what the game's Alt+O had but its
+// music and sounds (3.0.24-beta.138, the owner: «куда пропала настройка звука и музыки», «делай»: under «Звук і
+// сповіщення» now)
 TEST(settings_window_first_entry_keeps_the_game_s_own) {
     const std::vector<settingswin::Line> first = settingswin::lines(0);
-    CHECK_EQ(int(first.size()), 9);
-    if (first.size() != 9) return;
+    CHECK_EQ(int(first.size()), 7);
+    if (first.size() != 7) return;
     CHECK(first[0].kind == settingswin::Kind::Picture && first[0].key == "picture.0" && first[0].heads);
     CHECK(first[0].groupName == settings::Text::LookHead && !first[1].heads && !first[2].heads);
-    CHECK(first[3].kind == settingswin::Kind::Game && first[3].key == "game.0" && first[3].heads);
-    CHECK(first[3].groupName == settings::Text::OptionsTitle && first[8].key == "game.5");
+    CHECK(first[3].kind == settingswin::Kind::Game && first[3].key == "game.2" && first[3].heads);
+    CHECK(first[3].groupName == settings::Text::OptionsTitle && first[6].key == "game.5");
     for (const settingswin::Line& l : first) CHECK(l.what == settingswin::Line::What::Row);
     CHECK(settingswin::lines(-1).empty() && settingswin::lines(99).empty());
 }
@@ -79,6 +81,10 @@ TEST(settings_window_a_group_shows_all_its_rows) {
     CHECK(sound > 0);
     if (sound <= 0) return;
     const std::vector<settingswin::Line> all = settingswin::lines(sound);
+    // 3.0.24-beta.138: the game's own music and sounds first, under their own name
+    CHECK(all.size() > 2 && all[0].kind == settingswin::Kind::Game && all[0].key == "game.0" && all[0].heads);
+    CHECK(all.size() > 2 && all[1].key == "game.1" && !all[1].heads);
+    CHECK(all[0].groupName == settings::Text::GameSoundHead);
     // «Звук»: the output, the world's sounds with their volume - and not the engine (it waits for the game's start)
     CHECK(holds(all, "sound.output") && holds(all, "sound.ambience") && holds(all, "sound.ambience_volume"));
     CHECK(!holds(all, "sound.engine") && !holds(all, "sound.rate"));
@@ -91,7 +97,7 @@ TEST(settings_window_a_group_shows_all_its_rows) {
         if (l.key == "notify.on") notifyGroup = l.group;
         heads += l.heads ? 1 : 0;
     }
-    CHECK_EQ(heads, 2);  // two groups: «Звук», «Сповіщення»
+    CHECK_EQ(heads, 3);  // three groups: the game's music and sounds, «Звук», «Сповіщення»
     int before = 0, after = 0, subs = 0, tops = 0;
     bool afterSub = false, order = true;
     for (const settingswin::Line& l : all) {
@@ -130,6 +136,7 @@ TEST(settings_window_lists_only_what_applies_at_once) {
         for (const settingswin::Line& l : settingswin::lines(int(e))) {
             if (l.what != settingswin::Line::What::Row) continue;
             ++rows;
+            if (l.kind == settingswin::Kind::Game) continue;  // 3.0.24-beta.138: the game's music and sounds, its own
             CHECK(l.kind == settingswin::Kind::Keys && settings::findSetting(l.key) != nullptr);
             CHECK(appliesNow(l.key));
             CHECK(seen.insert(l.key).second);  // once over the whole list
@@ -171,6 +178,7 @@ TEST(settings_window_search) {
     const std::vector<settingswin::Line> music = settingswin::find("музика", settings::Lang::Uk);
     CHECK(!music.empty());
     if (!music.empty()) CHECK(music[0].kind == settingswin::Kind::Game && music[0].key == "game.0" && music[0].heads);
+    if (!music.empty()) CHECK(music[0].entry == entryNamed(settings::Text::CatSound));  // 3.0.24-beta.138: its place
     const std::vector<settingswin::Line> map = settingswin::find("мінікарт", settings::Lang::Uk);
     CHECK(map.size() >= 3);
     CHECK(holds(map, "interface.minimap_npcs") && holds(map, "interface.net_badge"));  // a detail found too
