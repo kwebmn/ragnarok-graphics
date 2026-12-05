@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.143 — what's new · 2026-12-05
+
+- The server's new maps look like the maps whose files they are made of. In the 3D view Bossnia (bossnia_01–04) has a rock vault over it as Geffenia (gef_dun03) has, and the sound echoes as in a cave. The floors of que_san04 and que_temsky reflect as in the sanctuary and the Pope's office (ra_san04, ra_temsky), and z_agit's floor has a faint gloss as job_prist's.
+
 # uaRO Graphics 3.0.24-beta.142 — what's new · 2026-12-05
 
 - The game starts again: since 3.0.24-beta.137 it closed right after its start. The cause was one item name from the server (32404) with a «#» in it: the game splits its name table at that sign, and with it the game read past the end of its list. Names are now added without «#», and item 32404 is named «Engine pile bunker».
