@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.142 (5.12: .137-.141 died at the start - a '#' in a server item name, the game's table split)
+        {"game_starts_142", "3.0.24-beta.142", "",
+         {"The game starts again (the server's item names no longer break its table)",
+          "Гра знову запускається (імена предметів із сервера більше не ламають її таблицю)",
+          "Игра снова запускается (имена предметов с сервера больше не ломают её таблицу)"},
+         {"The game comes to its login screen. uaro-graphics.log: «item names: ...IdNum2ItemDisplayNameTable.txt - "
+          "3288 ... added», then «item names: ...IdNum2itemDescTable.txt - 216 ... added», then «uaRO Graphics "
+          "3.0.24-beta.142 in ...». Item 32404 is named «Engine pile bunker».",
+          "Гра доходить до екрана входу. uaro-graphics.log: «item names: ...IdNum2ItemDisplayNameTable.txt - 3288 ... "
+          "added», далі «item names: ...IdNum2itemDescTable.txt - 216 ... added», далі «uaRO Graphics 3.0.24-beta.142 "
+          "in ...». Предмет 32404 зветься «Engine pile bunker».",
+          "Игра доходит до экрана входа. uaro-graphics.log: «item names: ...IdNum2ItemDisplayNameTable.txt - 3288 ... "
+          "added», дальше «item names: ...IdNum2itemDescTable.txt - 216 ... added», дальше «uaRO Graphics "
+          "3.0.24-beta.142 in ...». Предмет 32404 называется «Engine pile bunker»."}},
         // 3.0.24-beta.141 (5.12: .140 on the owner's PC gone within 5 s of its start, not a line in any log)
         {"early_log_141", "3.0.24-beta.141", "",
          {"The game's log from its very start: a crash before the window is told",

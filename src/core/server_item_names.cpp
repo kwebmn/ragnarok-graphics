@@ -36,6 +36,31 @@ std::unordered_set<int> numbersIn(const std::string& text) {
     return out;
 }
 
+// 3.0.24-beta.142 (5.12: .137-.141 died at the game's start, «не запускается новая версия»): the game splits its
+// tables at '#' and takes the names' tokens in pairs, number and name, until it meets the list's end exactly (uaRO.exe
+// FUN_00500420); one '#' in the server's 32404 «Engine_pile_bunker____#_!todo_check_english_name» made the count odd
+// and the game read past its list. A name ends before its '#' (the server's note after it), with no '_' at its end;
+// a "//" start (a note to the game) cut; nothing left - no line
+std::string tableName(const char* raw) {
+    std::string s(raw);
+    s = s.substr(0, s.find('#'));
+    for (char& c : s)
+        if (c == '\r' || c == '\n') c = '_';
+    while (!s.empty() && s.back() == '_') s.pop_back();
+    while (s.compare(0, 2, "//") == 0) s.erase(0, 1);
+    return s;
+}
+
+// A description's line as the game reads it: no '#' (it splits the line), not digits alone or a "//" start (the game
+// takes those for an item's number or a note)
+std::string tableLine(std::string s) {
+    for (char& c : s)
+        if (c == '#' || c == '\r') c = ' ';
+    if (s.compare(0, 2, "//") == 0 || (!s.empty() && s.find_first_not_of("0123456789") == std::string::npos))
+        s.insert(0, " ");
+    return s;
+}
+
 }  // namespace
 
 const Entry* entries(size_t& count) {
@@ -60,12 +85,20 @@ std::string completed(Table t, const std::string& text, size_t* added) {
     for (const Entry& e : kEntries) {
         if (have.count(e.id)) continue;
         if (t == Table::Names) {
-            more += std::to_string(e.id) + "#" + e.name + "#" + eol;
+            const std::string name = tableName(e.name);  // 3.0.24-beta.142
+            if (name.empty()) continue;
+            more += std::to_string(e.id) + "#" + name + "#" + eol;
         } else {
             if (!*e.desc) continue;
-            std::string lines(e.desc);
+            const std::string desc(e.desc);
             std::string body;
-            for (char c : lines) body += c == '\n' ? eol : std::string(1, c);
+            for (size_t at = 0;;) {
+                const size_t end = desc.find('\n', at);
+                body += tableLine(desc.substr(at, end == std::string::npos ? std::string::npos : end - at));
+                if (end == std::string::npos) break;
+                body += eol;
+                at = end + 1;
+            }
             more += std::to_string(e.id) + "#" + eol + body + eol + "#" + eol;
         }
         ++n;
