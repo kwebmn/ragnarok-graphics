@@ -15,6 +15,7 @@
 #include "core/grf/grf.hpp"
 #include "core/layout.hpp"
 #include "core/read_ahead.hpp"
+#include "core/server_item_names.hpp"
 #include "core/updates.hpp"
 #include "core/updates_exe.hpp"
 #include "win/entry_hook.hpp"
@@ -161,6 +162,32 @@ void* paletteStandIn(void* self, const char* name, uint32_t* size) {
     return copy;
 }
 
+// 3.0.24-beta.137 (the owner 5.12: the server's items the client has no name for - «You got (1).»): the item name and
+// description tables with a line for each of the server's items they lack (core/server_item_names) - a copy as the
+// game's own makes one, the read one freed as the game frees it; the game's and the driver's readers alike
+void* withServerItems(const char* name, void* data, uint32_t* size) {
+    const serveritems::Table t = serveritems::tableOf(name);
+    if (t == serveritems::Table::None || !size) return data;
+    size_t added = 0;
+    std::string text;
+    try {
+        text = serveritems::completed(t, std::string(static_cast<const char*>(data), *size), &added);
+    } catch (const std::bad_alloc&) {
+        return data;
+    }
+    if (!added) return data;
+    void* const copy = VirtualAlloc(nullptr, text.size() + 8, MEM_COMMIT, PAGE_READWRITE);
+    if (!copy) return data;
+    std::memcpy(copy, text.data(), text.size());
+    VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
+    *size = uint32_t(text.size());
+    static volatile LONG told = 0;
+    if (InterlockedIncrement(&told) <= 12)
+        LOG_INFO("item names: %s - %zu of the server's items it had none of added, by the server's item list", name,
+                 added);
+    return copy;
+}
+
 // The game's file from an update: a copy as the game's own makes it (VirtualAlloc, 8 bytes more; it frees it); else
 // the game's own, its reads one at a time (3.0.18-beta.251)
 void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* size) {
@@ -182,9 +209,12 @@ void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* 
         }
         LeaveCriticalSection(&g_lock);
     }
-    if (copy) return copy;
-    void* const data = readInTurn(reinterpret_cast<GetDataFn>(g_getData), self, name, size);
-    return data || !name ? data : paletteStandIn(self, name, size);  // 3.0.19-beta.1
+    void* data = copy;
+    if (!data) {
+        data = readInTurn(reinterpret_cast<GetDataFn>(g_getData), self, name, size);
+        if (!data && name) data = paletteStandIn(self, name, size);  // 3.0.19-beta.1
+    }
+    return data && name ? withServerItems(name, data, size) : data;  // 3.0.24-beta.137
 }
 
 bool inUpdates(const char* name) {
