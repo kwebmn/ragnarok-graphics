@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.142 — what's new · 2026-12-05
+
+- The game starts again: since 3.0.24-beta.137 it closed right after its start. The cause was one item name from the server (32404) with a «#» in it: the game splits its name table at that sign, and with it the game read past the end of its list. Names are now added without «#», and item 32404 is named «Engine pile bunker».
+
 # uaRO Graphics 3.0.24-beta.141 — what's new · 2026-12-05
 
 - The game's log is kept from its very start, not from the moment its window appears: a game that closes right after it starts now shows where in uaro-graphics.log (such a start left not a single line before).
