@@ -15,6 +15,11 @@ struct Entry {
     uint16_t id;
     const char* name;  // as the table names it: spaces as '_'
     const char* desc;  // its description's lines ('\n' between), "" none
+    // 3.0.24-beta.149 (the owner 5.12: «а можно еще описание предметов ... новых»): desc made from the server's item
+    // list where the server sends none (tools/server_item_descs.py); a weapon's or armor's unidentified description
+    // (num2itemdesctable.txt, "" none) and its slots (itemslotcounttable.txt: «Diva Axe [1]»)
+    const char* unknown;
+    uint8_t slots;
 };
 const Entry* entries(size_t& count);
 
@@ -42,9 +47,11 @@ struct Illustration {
 };
 const Illustration* illustrations(size_t& count);
 
-// 3.0.24-beta.145: and the pictures' tables and the unidentified names (the looks'); .147 the cards' illustrations
+// 3.0.24-beta.145: and the pictures' tables and the unidentified names (the looks'); .147 the cards' illustrations;
+// .149 the unidentified descriptions and the slots' counts
 enum class Table : uint8_t {
-    None, Names, Descriptions, Pictures, UnidentifiedPictures, UnidentifiedNames, CardIllustrations
+    None, Names, Descriptions, Pictures, UnidentifiedPictures, UnidentifiedNames, CardIllustrations,
+    UnidentifiedDescriptions, SlotCounts
 };
 // A path of the game's (data\english\idnum2itemdisplaynametable.txt ...), any case: which of the tables, if any
 Table tableOf(const char* path);

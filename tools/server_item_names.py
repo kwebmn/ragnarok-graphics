@@ -7,50 +7,89 @@ of the server's were shown with no name («You got (1).»). The driver adds a li
 its name table (core/server_item_names, win/updates_hook). The Enchanter's stones (db/client_iteminfo.txt - what the
 server sends BornRok as 0x7b00) also bring their descriptions. Run it again when the server's item_db changes:
 
+3.0.24-beta.149 (the owner 5.12: «а можно еще описание предметов ... новых», «Сервер + фраза из клиента»): every
+other one gets a description made from the server's item list (tools/server_item_descs.py), a weapon's or armor's
+unidentified description and its slots (itemslotcounttable.txt); the client's names for the items a box holds.
+
   python3 tools/server_item_names.py /root/uAthena CLIENT_TABLE [OUT]
       /root/uAthena: its origin/main (git show) is read; CLIENT_TABLE: the client's
       data\\english\\idnum2itemdisplaynametable.txt (the HD client's, from its data.grf)
 """
+import os
 import re
+import string
 import subprocess
 import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import server_item_descs as descs  # noqa: E402
 
 
 def show(repo, path):
     return subprocess.run(['git', '-C', repo, 'show', 'origin/main:' + path], capture_output=True, check=True).stdout
 
 
-def c_string(raw):
-    """bytes as a C string literal (the game's code page kept byte for byte)"""
-    out = ''
+def c_pieces(raw, width=110):
+    """bytes as C string literals, byte for byte (the game's code page), each `width` characters at most"""
+    out, cur, hexed = [], '', False
     for b in raw:
         c = chr(b)
         if c in '"\\':
-            out += '\\' + c
+            tok = '\\' + c
+        elif b == 10:
+            tok = '\\n'
         elif 32 <= b < 127:
-            out += c
+            tok = c
         else:
-            out += '\\x%02x""' % b  # "" ends the escape: the next character is never read as a hex digit
-    return '"' + out + '"'
+            tok = '\\x%02x' % b
+        sep = '""' if hexed and tok == c and c in string.hexdigits else ''  # a hex digit never read into the escape
+        if cur and len(cur) + len(sep) + len(tok) + 2 > width:
+            out.append('"' + cur + '"')
+            cur, sep = '', ''
+        cur += sep + tok
+        hexed = tok.startswith('\\x')
+    return out + ['"' + cur + '"']
+
+
+def c_row(item, texts, last):
+    """'    {item, "a", "b", last},' - or, longer than a line (120), a field a line, a long one over several"""
+    fields = [c_pieces(t) for t in texts] + [[str(last)]]
+    if all(len(f) == 1 for f in fields):
+        one = '    {%s},' % ', '.join([str(item)] + [f[0] for f in fields])
+        if len(one) <= 120:
+            return one
+    lines = ['    {%d,' % item]
+    for k, pieces in enumerate(fields):
+        for j, piece in enumerate(pieces):
+            end = '' if j + 1 < len(pieces) else (',' if k + 1 < len(fields) else '},')
+            lines.append('     ' + piece + end)
+    return '\n'.join(lines)
+
+
+def db_lines(repo, *paths):
+    for path in paths:
+        for line in show(repo, path).decode('latin-1').split('\n'):
+            line = line.rstrip('\r')
+            if line and not line.startswith('//') and line.split(',')[0].strip().isdigit():
+                yield line
 
 
 def main(argv):
     repo, table = argv[0], argv[1]
     out = argv[2] if len(argv) > 2 else 'src/core/server_item_names_data.inc'
-    have = set()
+    have, client = set(), {}
     for line in open(table, 'rb').read().split(b'\n'):
-        m = re.match(rb'^(\d+)#', line.strip())
+        m = re.match(rb'^(\d+)#([^#]*)#', line.strip())
         if m:
             have.add(int(m.group(1)))
-    names = {}
-    for path in ('db/item_db.txt', 'db/item_db2.txt'):  # item_db2 (the server's own) after: its line wins
-        for line in show(repo, path).split(b'\n'):
-            line = line.rstrip(b'\r')
-            if not line or line.startswith(b'//'):
-                continue
-            parts = line.split(b',')
-            if len(parts) > 3 and parts[0].strip().isdigit():
-                names[int(parts[0])] = (parts[2].strip(), b'')
+            client[int(m.group(1))] = m.group(2).decode('latin-1').replace('_', ' ').strip()
+    names, lines = {}, {}
+    for line in db_lines(repo, 'db/item_db.txt', 'db/item_db2.txt'):  # item_db2 (the server's own) after: it wins
+        parts = line.split(',')
+        if len(parts) > 19:
+            names[int(parts[0])] = (parts[2].strip().encode('latin-1'), b'')
+            lines[int(parts[0])] = line
     for line in show(repo, 'db/client_iteminfo.txt').split(b'\n'):
         line = line.rstrip(b'\r')
         if not line or line.startswith(b'//'):
@@ -58,7 +97,19 @@ def main(argv):
         parts = line.split(b'\t')
         if len(parts) >= 3 and parts[0].isdigit():
             names[int(parts[0])] = (parts[1].strip(), parts[2].replace(b'\\n', b'\n'))
-    rows = []
+    items = {i: client.get(i) or n.decode('latin-1').replace('_', ' ') for i, (n, _) in names.items()}
+    skills = {}
+    for line in db_lines(repo, 'db/skill_db.txt'):
+        m = re.match(r'^(\d+),.*,\s*([A-Za-z0-9_]+),([^,]+)$', line)
+        if m:
+            skills[int(m.group(1))] = skills[m.group(2).upper()] = m.group(3).strip()
+    mobs = {}
+    for line in db_lines(repo, 'db/mob_db.txt', 'db/mob_db2.txt'):
+        parts = line.split(',')
+        if len(parts) > 3:
+            mobs[int(parts[0])] = parts[3].strip()
+    ctx = descs.Ctx(items, skills, mobs)
+    rows, made = [], 0
     for item in sorted(names):
         if item in have or item > 0xFFFF:
             continue
@@ -66,13 +117,19 @@ def main(argv):
         name = name.replace(b' ', b'_')
         if not name:
             continue
-        rows.append('    {%d, %s, %s},' % (item, c_string(name), c_string(desc)))
+        line = lines.get(item)
+        unknown, slots = (descs.unknown(line), descs.slots_of(line)) if line else ('', 0)
+        if not desc and line:
+            desc = descs.describe(line, ctx).encode('latin-1')
+            made += 1
+        rows.append(c_row(item, (name, desc, unknown.encode('latin-1')), slots))
     head = ('// Generated by tools/server_item_names.py from uAthena origin/main (db/item_db.txt, db/item_db2.txt,\n'
-            '// db/client_iteminfo.txt) - the items the HD client names none of. Do not edit; run the tool again.\n')
+            '// db/client_iteminfo.txt, skill_db, mob_db) - the items the HD client names none of, their descriptions\n'
+            '// (tools/server_item_descs.py where the server sends none), the unidentified ones and the slots.\n'
+            '// Do not edit; run the tool again.\n')
     with open(out, 'w', encoding='ascii', newline='\n') as f:
         f.write(head + '\n'.join(rows) + '\n')
-    described = sum(1 for i in names if i not in have and names[i][1])
-    print('%s: %d items (%d with a description)' % (out, len(rows), described))
+    print('%s: %d items, %d descriptions made from the item list' % (out, len(rows), made))
 
 
 if __name__ == '__main__':

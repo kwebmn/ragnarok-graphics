@@ -107,6 +107,8 @@ Table tableOf(const char* path) {
     if (endsWith(path, "num2itemresnametable.txt")) return Table::UnidentifiedPictures;
     if (endsWith(path, "num2itemdisplaynametable.txt")) return Table::UnidentifiedNames;
     if (endsWith(path, "num2cardillustnametable.txt")) return Table::CardIllustrations;  // 3.0.24-beta.147
+    if (endsWith(path, "num2itemdesctable.txt")) return Table::UnidentifiedDescriptions;  // 3.0.24-beta.149
+    if (endsWith(path, "itemslotcounttable.txt")) return Table::SlotCounts;
     return Table::None;
 }
 
@@ -151,16 +153,21 @@ std::string completed(Table t, const std::string& text, size_t* added, const Has
         }
     }
     if (missing) *missing = gone;
-    if (t == Table::Names || t == Table::Descriptions) {
+    if (t == Table::Names || t == Table::Descriptions || t == Table::UnidentifiedDescriptions ||
+        t == Table::SlotCounts) {
         for (const Entry& e : kEntries) {
             if (have.count(e.id)) continue;
             if (t == Table::Names) {
                 const std::string name = tableName(e.name);  // 3.0.24-beta.142
                 if (name.empty()) continue;
                 more += std::to_string(e.id) + "#" + name + "#" + eol;
+            } else if (t == Table::SlotCounts) {  // 3.0.24-beta.149: a pair, number and slots, as the game's own
+                if (!e.slots) continue;
+                more += std::to_string(e.id) + "#" + std::to_string(e.slots) + "#" + eol;
             } else {
-                if (!*e.desc) continue;
-                const std::string desc(e.desc);
+                const char* const text = t == Table::Descriptions ? e.desc : e.unknown;
+                if (!text || !*text) continue;
+                const std::string desc(text);
                 std::string body;
                 for (size_t at = 0;;) {
                     const size_t end = desc.find('\n', at);

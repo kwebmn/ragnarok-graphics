@@ -1,7 +1,9 @@
+#include <map>
 #include <string>
 #include <vector>
 
 #include "core/item_desc.hpp"
+#include "core/server_item_names.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -113,4 +115,41 @@ TEST(item_desc_two_facts_on_one_line) {
     CHECK(r.paragraphs.empty());
     CHECK(itemdesc::keyOf(r.facts[1].key) == itemdesc::Key::Attack && r.facts[1].value == "199");
     CHECK(itemdesc::keyOf(r.facts[3].key) == itemdesc::Key::Element && r.facts[3].value == "Holy");
+}
+
+// 3.0.24-beta.149: the descriptions the driver makes for the server's items (tools/server_item_descs.py) read as the
+// client's own - every value a fact, each effect its own paragraph, «Has a special effect.» one too
+TEST(item_desc_the_server_s_items_descriptions_read_as_facts) {
+    namespace si = uagfx::serveritems;
+    size_t count = 0;
+    const si::Entry* e = si::entries(count);
+    std::map<int, std::string> desc;
+    for (size_t k = 0; k < count; ++k) desc[e[k].id] = e[k].desc;
+    const auto lines = [&desc](int id) {
+        std::vector<std::string> out;
+        std::string line;
+        for (const char c : desc[id] + "\n") {
+            if (c == '\n') {
+                out.push_back(line);
+                line.clear();
+            } else {
+                line += c;
+            }
+        }
+        return out;
+    };
+    const itemdesc::Read axe = itemdesc::read(lines(1320));  // Diva Axe: no effect on the server
+    CHECK(axe.paragraphs.empty());
+    std::vector<std::string> keys;
+    for (const itemdesc::Fact& f : axe.facts) keys.push_back(f.key);
+    CHECK(keys == (std::vector<std::string>{"Weapon Class", "Attack Strength", "Weight", "Weapon Level",
+                                            "Required Level", "Slot", "Jobs"}));
+    for (const itemdesc::Fact& f : axe.facts) CHECK(itemdesc::keyOf(f.key) != itemdesc::Key::Unknown);
+    CHECK(axe.facts.back().value == "Novice, Knight, Crusader, Blacksmith, Alchemist and Assassin");
+    const itemdesc::Read card = itemdesc::read(lines(4514));  // Pom Spider Card
+    CHECK(card.paragraphs == (std::vector<std::string>{"Increase damage on Undead monsters by 20%."}));
+    CHECK(card.facts.size() == 3 && card.facts[1].value == "Weapon");
+    const itemdesc::Read box = itemdesc::read(lines(13811));  // Food Box Vol 1: six things, each a line
+    CHECK(box.paragraphs.size() == 7 && box.paragraphs[0] == "Contains:");
+    CHECK(box.facts.size() == 1 && box.facts[0].key == "Weight");
 }

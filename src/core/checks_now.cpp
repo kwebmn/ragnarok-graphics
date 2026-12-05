@@ -8,6 +8,33 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.149 (5.12, the owner: «а можно еще описание предметов в клиенте вытащить?», «новых», «Сервер +
+        // фраза из клиента»): the server's items' descriptions from its item list, the unidentified ones, the slots
+        {"item_descriptions_149", "3.0.24-beta.149", "",
+         {"The server's new items have descriptions, their slots and the unidentified text",
+          "Нові предмети сервера мають опис, слоти й текст неопізнаного предмета",
+          "У новых предметов сервера есть описание, слоты и текст неопознанного предмета"},
+         {"@item 1320 (Diva Axe): the bag names it «Diva Axe [1]»; its right click shows «Weapon Class: One-handed "
+          "Axe», «Attack Strength: 180», «Weight: 180», «Weapon Level: 4», «Required Level: 99», «Slot: 1», the jobs. "
+          "@item 11621 (Red Syrup): «Restores 325 HP.»; @item 4514 (Pom Spider Card): «Increase damage on Undead "
+          "monsters by 20%.»; @item 12999 (Dead Branch Box): «Contains 3 Dead Branch.». @item2 1320 1 0 0 0 0 0 0 0 "
+          "(an unidentified one): «Unknown item requiring Appraisal...». The new bag's card shows the same in rows. "
+          "uaro-graphics.log: «item descriptions: ...idnum2itemdesctable.txt - 2776 ... added», «item descriptions: "
+          "...num2itemdesctable.txt - 882 ... added», «item slots: ...itemSlotCountTable.txt - 529 ... added».",
+          "@item 1320 (Diva Axe): у сумці «Diva Axe [1]»; правий клік показує «Weapon Class: One-handed Axe», "
+          "«Attack Strength: 180», «Weight: 180», «Weapon Level: 4», «Required Level: 99», «Slot: 1» і професії. "
+          "@item 11621 (Red Syrup): «Restores 325 HP.»; @item 4514 (Pom Spider Card): «Increase damage on Undead "
+          "monsters by 20%.»; @item 12999 (Dead Branch Box): «Contains 3 Dead Branch.». @item2 1320 1 0 0 0 0 0 0 0 "
+          "(неопізнана): «Unknown item requiring Appraisal...». Картка нової сумки показує те саме рядками. "
+          "uaro-graphics.log: «item descriptions: ...idnum2itemdesctable.txt - 2776 ... added», «item descriptions: "
+          "...num2itemdesctable.txt - 882 ... added», «item slots: ...itemSlotCountTable.txt - 529 ... added».",
+          "@item 1320 (Diva Axe): в сумке «Diva Axe [1]»; правый клик показывает «Weapon Class: One-handed Axe», "
+          "«Attack Strength: 180», «Weight: 180», «Weapon Level: 4», «Required Level: 99», «Slot: 1» и профессии. "
+          "@item 11621 (Red Syrup): «Restores 325 HP.»; @item 4514 (Pom Spider Card): «Increase damage on Undead "
+          "monsters by 20%.»; @item 12999 (Dead Branch Box): «Contains 3 Dead Branch.». @item2 1320 1 0 0 0 0 0 0 0 "
+          "(неопознанная): «Unknown item requiring Appraisal...». Карточка новой сумки показывает то же строками. "
+          "uaro-graphics.log: «item descriptions: ...idnum2itemdesctable.txt - 2776 ... added», «item descriptions: "
+          "...num2itemdesctable.txt - 882 ... added», «item slots: ...itemSlotCountTable.txt - 529 ... added»."}},
         // 3.0.24-beta.148 (5.12, the owner: «по дефолту были новые интерфейсы», «Да, с пакетами», «Включить всем
         // один раз»): the windows of things on with the new interface, their own packets on, for everyone once
         {"item_windows_on_148", "3.0.24-beta.148", "",

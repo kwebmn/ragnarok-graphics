@@ -191,9 +191,12 @@ void* withServerItems(void* self, const char* name, void* data, uint32_t* size) 
     } catch (const std::bad_alloc&) {
         return data;
     }
-    const bool words = t == serveritems::Table::Names || t == serveritems::Table::Descriptions;
-    const char* const what = words ? "names" : t == serveritems::Table::CardIllustrations ? "card illustrations"
-                                                                                          : "pictures";
+    using T = serveritems::Table;  // 3.0.24-beta.149: the descriptions and the slots by their own words
+    const char* const what = t == T::Names || t == T::UnidentifiedNames                ? "names"
+                             : t == T::Descriptions || t == T::UnidentifiedDescriptions ? "descriptions"
+                             : t == T::SlotCounts                                       ? "slots"
+                             : t == T::CardIllustrations                                ? "card illustrations"
+                                                                                        : "pictures";
     static volatile LONG told = 0;
     char left[200] = "";
     if (missing)
