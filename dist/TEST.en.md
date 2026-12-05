@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.139 — what's new · 2026-12-05
+
+- Network: the game's map login now carries uaRO Graphics' mark — its version and the interface's language, the way BornRok marks its own. It sits in bytes the server does not read today, so nothing changes in the game until the server reads it. Off: the settings app, Diagnostics, «Tell the server it is uaRO Graphics».
+
 # uaRO Graphics 3.0.24-beta.138 — what's new · 2026-12-05
 
 - Settings (Alt+O): the game's music and sounds are now where one looks for them — the first group, «The game's music and sounds», in «Sound and notifications»: «Music» and «Sounds» with their volumes, as the game's own options window had them. The first entry keeps the game's other four.
