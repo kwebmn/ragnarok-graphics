@@ -182,9 +182,10 @@ void* withServerItems(const char* name, void* data, uint32_t* size) {
     VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
     *size = uint32_t(text.size());
     static volatile LONG told = 0;
-    if (InterlockedIncrement(&told) <= 12)
-        LOG_INFO("item names: %s - %zu of the server's items it had none of added, by the server's item list", name,
-                 added);
+    const bool words = t == serveritems::Table::Names || t == serveritems::Table::Descriptions;
+    if (InterlockedIncrement(&told) <= 24)  // 3.0.24-beta.145: and the pictures' tables, the unidentified names
+        LOG_INFO("item %s: %s - %zu of the server's items it had none of added, by the server's item list",
+                 words ? "names" : "pictures", name, added);
     return copy;
 }
 

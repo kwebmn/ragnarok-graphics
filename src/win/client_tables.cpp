@@ -10,6 +10,7 @@
 #include "core/hotbar_panel.hpp"
 #include "core/info_card.hpp"
 #include "core/pack_source.hpp"
+#include "core/server_item_names.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
@@ -82,6 +83,9 @@ bool readClientFile(const std::string& entry, std::string& out) {
     std::vector<uint8_t> bytes;
     if (!files->read(entry, bytes, nullptr)) return false;
     out.assign(bytes.begin(), bytes.end());
+    // 3.0.24-beta.145: the server's items' lines as the game's own read has them (win/updates_hook: withServerItems)
+    const serveritems::Table t = serveritems::tableOf(entry.c_str());
+    if (t != serveritems::Table::None) out = serveritems::completed(t, out);
     return true;
 }
 

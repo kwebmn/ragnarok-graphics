@@ -101,6 +101,10 @@ struct State {
     // switched on the map wanted till the settings say it
     minimap::MapPicture scheme;
     std::string schemeKey;
+    // 3.0.24-beta.145 (the owner 5.12: z_agit, schg_cas04/05, itemmall - the client's blank pictures): the map's own
+    // picture none or blank (minimap::blank) - «Схема» shown in its place whatever the switch, where its cells are
+    // known
+    bool noPicture = false;
     int styleWant = -1;
     ULONGLONG styleWantAt = 0;
     bool hdOn = true, hdAsked = false;
@@ -230,11 +234,14 @@ void loadPicture(State& s) {
     if (s.files->read(entry, bytes, &from) && pack::decodeBmp(bytes.data(), bytes.size(), argb, s.picW, s.picH)) {
         s.prepared = minimap::prepare(argb, s.picW, s.picH);
         s.bmp = std::move(bytes);
-        LOG_INFO("minimap: %s's picture %dx%d from %s", s.map.c_str(), s.picW, s.picH, from.c_str());
+        s.noPicture = minimap::blank(s.prepared);  // 3.0.24-beta.145
+        LOG_INFO("minimap: %s's picture %dx%d from %s%s", s.map.c_str(), s.picW, s.picH, from.c_str(),
+                 s.noPicture ? " - blank (the key colour alone): «Схема» in its place" : "");
         return;
     }
     s.picW = s.picH = 0;
-    LOG_INFO("minimap: %s has no picture of its own - the ground alone", s.map.c_str());
+    s.noPicture = true;  // 3.0.24-beta.145
+    LOG_INFO("minimap: %s has no picture of its own - «Схема» in its place where its cells are known", s.map.c_str());
 }
 
 // 3.0.11-beta.6: the client's names of maps (data\mapnametable.txt) for the warps' words, read once
@@ -638,10 +645,13 @@ bool readLook(float& east, float& north) {
     return true;
 }
 
+// 3.0.24-beta.145: «Схема» chosen, or the map's own picture none or blank
+bool schemeWanted(const State& s) { return s.show.scheme || s.noPicture; }
+
 // 3.0.11-beta.72: the map's picture shown - four times bigger once found ([interface] minimap_hd), else the game's;
 // 3.0.11-beta.120: «Схема» when chosen and the map's cells are known
 const minimap::MapPicture* shownPicture(const State& s) {
-    if (s.show.scheme && !s.scheme.levels.empty()) return &s.scheme;
+    if (schemeWanted(s) && !s.scheme.levels.empty()) return &s.scheme;
     const minimap::MapPicture* p = s.hdOn && s.hd ? s.hd.get() : &s.prepared;
     return p->levels.empty() ? nullptr : p;
 }
@@ -649,7 +659,7 @@ const minimap::MapPicture* shownPicture(const State& s) {
 // 3.0.11-beta.120: «Схема» made when chosen - the map's walkable cells, the part the player stands in lighter (4
 // pixels a cell); nothing for a map the walkable file lacks (the game's picture then)
 void schemeFrame(State& s) {
-    if (!s.show.scheme || !s.index || !s.index->walk) return;
+    if (!schemeWanted(s) || !s.index || !s.index->walk) return;  // 3.0.24-beta.145: or no picture of its own
     const auto it = s.index->walk->find(s.map);
     if (it == s.index->walk->end() || it->second.w != s.size.w || it->second.h != s.size.h) {
         if (!s.scheme.levels.empty()) {
@@ -768,7 +778,7 @@ minimap::Scene sceneOf(const State& s) {
     sc.kafraFace = s.kafraFace.width > 0 ? &s.kafraFace : nullptr;  // 3.0.11-beta.201: the layer's button
     sc.layers = layersOf(s.show);
     sc.hoverLayer = s.hoverLayer;
-    sc.scheme = s.show.scheme && !s.scheme.levels.empty();  // 3.0.11-beta.120
+    sc.scheme = schemeWanted(s) && !s.scheme.levels.empty();  // 3.0.11-beta.120; 3.0.24-beta.145 no picture
     sc.path = s.path;
     if (!s.plot.empty() && s.plotMap == s.map) {  // 3.0.11-beta.71: the points set - the last a pin
         sc.pin = true;
