@@ -36,6 +36,7 @@ CRITICAL_SECTION g_lock;
 CRITICAL_SECTION g_turn;
 bool g_inTurn = false;     // g_turn made (the game's GetData known)
 bool g_updates = false;    // the folder's GRFs mounted over the game's
+bool g_lookups = false;    // 3.0.24-beta.147: the game's CFileMgr::IsExist as this build has it (its first bytes known)
 volatile LONG g_waits = 0;  // the reads that waited for another thread's
 std::string g_dir;
 std::vector<std::string> g_files;  // updates\'s GRFs, the later first
@@ -162,30 +163,55 @@ void* paletteStandIn(void* self, const char* name, uint32_t* size) {
     return copy;
 }
 
+bool __attribute__((thiscall)) hasFile(void* self, const char* name);
+
+// 3.0.24-beta.147 (the owner's «да» 5.12 to the builder's server-items.grf): whether the game finds a file - updates\'s
+// GRFs, its archives, its folder - by its own CFileMgr::IsExist (the hooked one when the updates are mounted); no way
+// to ask (another build): an empty function, the HD client's own pictures alone
+serveritems::Has gameLookup(void* self) {
+    if (!self || !g_lookups) return {};
+    return [self](const std::string& path) {
+        return g_hasFile ? hasFile(self, path.c_str())
+                         : reinterpret_cast<HasFileFn>(uintptr_t(updates_exe::kHasFile))(self, path.c_str());
+    };
+}
+
 // 3.0.24-beta.137 (the owner 5.12: the server's items the client has no name for - «You got (1).»): the item name and
 // description tables with a line for each of the server's items they lack (core/server_item_names) - a copy as the
-// game's own makes one, the read one freed as the game frees it; the game's and the driver's readers alike
-void* withServerItems(const char* name, void* data, uint32_t* size) {
+// game's own makes one, the read one freed as the game frees it; the game's and the driver's readers alike. 3.0.24-
+// beta.147: a picture's line (and a card's illustration) only where the game finds its files
+void* withServerItems(void* self, const char* name, void* data, uint32_t* size) {
     const serveritems::Table t = serveritems::tableOf(name);
     if (t == serveritems::Table::None || !size) return data;
-    size_t added = 0;
+    size_t added = 0, missing = 0;
     std::string text;
     try {
-        text = serveritems::completed(t, std::string(static_cast<const char*>(data), *size), &added);
+        text = serveritems::completed(t, std::string(static_cast<const char*>(data), *size), &added, gameLookup(self),
+                                      &missing);
     } catch (const std::bad_alloc&) {
         return data;
     }
-    if (!added) return data;
+    const bool words = t == serveritems::Table::Names || t == serveritems::Table::Descriptions;
+    const char* const what = words ? "names" : t == serveritems::Table::CardIllustrations ? "card illustrations"
+                                                                                          : "pictures";
+    static volatile LONG told = 0;
+    char left[200] = "";
+    if (missing)
+        std::snprintf(left, sizeof left, "; %zu left out - their pictures in none of the game's files (updates\\"
+                      "2026-12-05-server-items.grf not downloaded yet, or another client)", missing);
+    if (!added) {
+        if (missing && InterlockedIncrement(&told) <= 24)
+            LOG_INFO("item %s: %s - none of the server's items added%s", what, name, left);
+        return data;
+    }
     void* const copy = VirtualAlloc(nullptr, text.size() + 8, MEM_COMMIT, PAGE_READWRITE);
     if (!copy) return data;
     std::memcpy(copy, text.data(), text.size());
     VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
     *size = uint32_t(text.size());
-    static volatile LONG told = 0;
-    const bool words = t == serveritems::Table::Names || t == serveritems::Table::Descriptions;
     if (InterlockedIncrement(&told) <= 24)  // 3.0.24-beta.145: and the pictures' tables, the unidentified names
-        LOG_INFO("item %s: %s - %zu of the server's items it had none of added, by the server's item list",
-                 words ? "names" : "pictures", name, added);
+        LOG_INFO("item %s: %s - %zu of the server's items it had none of added, by the server's item list%s", what,
+                 name, added, left);
     return copy;
 }
 
@@ -217,7 +243,7 @@ void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* 
         data = readInTurn(reinterpret_cast<GetDataFn>(g_getData), self, name, size);
         if (!data && name) data = paletteStandIn(self, name, size);  // 3.0.19-beta.1
     }
-    return data && name ? withServerItems(name, data, size) : data;  // 3.0.24-beta.137
+    return data && name ? withServerItems(self, name, data, size) : data;  // 3.0.24-beta.137
 }
 
 bool inUpdates(const char* name) {
@@ -275,6 +301,7 @@ void installUpdates() {
     // 3.0.18-beta.251 (R-NGSWJM): GetData hooked whatever the updates - its reads one at a time
     const bool lookupsKnown = known(updates_exe::kHasFile, updates_exe::kHasFileBytes) &&
                               known(updates_exe::kFileExists, updates_exe::kFileExistsBytes);
+    g_lookups = lookupsKnown;  // 3.0.24-beta.147
     const updates::HookPlan plan = updates::hookPlan(known(updates_exe::kGetData, updates_exe::kGetDataBytes), on,
                                                      g_files.size(), lookupsKnown);
     if (!plan.inTurn) {

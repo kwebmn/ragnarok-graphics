@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cstring>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace uagfx::serveritems {
@@ -14,6 +15,21 @@ const Entry kEntries[] = {
 const Look kLooks[] = {  // 3.0.24-beta.145
 #include "core/server_item_looks_data.inc"
 };
+
+const Illustration kIllustrations[] = {  // 3.0.24-beta.147
+#include "core/server_card_illusts_data.inc"
+};
+
+// the game's folders, CP949: 유저인터페이스 (the interface's pictures), 아이템 (the items' sprites)
+const char* const kUi = "\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\xc6\xe4\xc0\xcc\xbd\xba";
+const char* const kItemSprites = "\xbe\xc6\xc0\xcc\xc5\xdb";
+
+// 3.0.24-beta.147: a picture the game can show - its icon and its sprite on the ground
+bool pictureThere(const std::string& picture, const Has& has) {
+    return has(std::string("data\\texture\\") + kUi + "\\item\\" + picture + ".bmp") &&
+           has(std::string("data\\sprite\\") + kItemSprites + "\\" + picture + ".spr") &&
+           has(std::string("data\\sprite\\") + kItemSprites + "\\" + picture + ".act");
+}
 
 bool endsWith(const char* path, const char* tail) {
     const size_t n = std::strlen(path), m = std::strlen(tail);
@@ -77,6 +93,11 @@ const Look* looks(size_t& count) {
     return kLooks;
 }
 
+const Illustration* illustrations(size_t& count) {
+    count = sizeof kIllustrations / sizeof kIllustrations[0];
+    return kIllustrations;
+}
+
 Table tableOf(const char* path) {
     if (!path) return Table::None;
     if (endsWith(path, "idnum2itemdisplaynametable.txt")) return Table::Names;
@@ -85,26 +106,51 @@ Table tableOf(const char* path) {
     if (endsWith(path, "idnum2itemresnametable.txt")) return Table::Pictures;
     if (endsWith(path, "num2itemresnametable.txt")) return Table::UnidentifiedPictures;
     if (endsWith(path, "num2itemdisplaynametable.txt")) return Table::UnidentifiedNames;
+    if (endsWith(path, "num2cardillustnametable.txt")) return Table::CardIllustrations;  // 3.0.24-beta.147
     return Table::None;
 }
 
-std::string completed(Table t, const std::string& text, size_t* added) {
+std::string completed(Table t, const std::string& text, size_t* added, const Has& has, size_t* missing) {
     if (added) *added = 0;
+    if (missing) *missing = 0;
     if (t == Table::None) return text;
     const std::string eol = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
     const std::unordered_set<int> have = numbersIn(text);
     std::string more;
-    size_t n = 0;
+    size_t n = 0, gone = 0;
+    std::unordered_map<std::string, bool> there;  // 3.0.24-beta.147: a picture asked once (the cards' one 596 times)
+    const auto pictured = [&](const char* picture) {
+        const auto it = there.find(picture);
+        return it != there.end() ? it->second : (there[picture] = pictureThere(picture, has));
+    };
     if (t == Table::Pictures || t == Table::UnidentifiedPictures || t == Table::UnidentifiedNames) {
         for (const Look& l : kLooks) {  // 3.0.24-beta.145: the looks the client has
             const char* v = t == Table::Pictures               ? l.picture
                             : t == Table::UnidentifiedPictures ? l.unpicture
                                                                : l.unname;
             if (have.count(l.id) || !*v) continue;
+            // 3.0.24-beta.147: a picture where its files are (asked), else the HD client's own alone
+            const uint8_t bit = t == Table::Pictures ? 1 : 2;
+            if (t != Table::UnidentifiedNames && (has ? !pictured(v) : !(l.known & bit))) {
+                ++gone;
+                continue;
+            }
             more += std::to_string(l.id) + "#" + v + "#" + eol;
             ++n;
         }
     }
+    if (t == Table::CardIllustrations) {  // 3.0.24-beta.147: the builder's list, each where the game has its picture
+        for (const Illustration& i : kIllustrations) {
+            if (have.count(i.id)) continue;
+            if (!has || !has(std::string("data\\texture\\") + kUi + "\\cardbmp\\" + i.name + ".bmp")) {
+                ++gone;
+                continue;
+            }
+            more += std::to_string(i.id) + "#" + i.name + "#" + eol;
+            ++n;
+        }
+    }
+    if (missing) *missing = gone;
     if (t == Table::Names || t == Table::Descriptions) {
         for (const Entry& e : kEntries) {
             if (have.count(e.id)) continue;

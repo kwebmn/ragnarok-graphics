@@ -1,3 +1,4 @@
+#include <set>
 #include <string>
 #include <vector>
 
@@ -155,4 +156,63 @@ TEST(server_item_names_picture_tables_keep_the_game_s_pairs) {
             if (!allDigits(tok[k]) || tok[k + 1].empty()) ++bad;
         CHECK_EQ(int(bad), 0);
     }
+}
+
+namespace {
+const std::string kUi = "\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\xc6\xe4\xc0\xcc\xbd\xba";  // 유저인터페이스
+const std::string kItemDir = "\xbe\xc6\xc0\xcc\xc5\xdb";                         // 아이템
+const std::string kShiningAxe = "\xba\xfb\xb3\xaa\xb4\xc2\xbe\xe7\xb3\xaf\xb5\xb5\xb3\xa2";  // 1320's, a newer client's
+const std::string kScaraba = "\xbd\xba\xc4\xab\xb6\xf3\xb9\xd9\xc4\xab\xb5\xe5";  // the Scaraba Card's illustration
+std::set<std::string> filesOf(const std::string& picture) {
+    return {"data\\texture\\" + kUi + "\\item\\" + picture + ".bmp",
+            "data\\sprite\\" + kItemDir + "\\" + picture + ".spr",
+            "data\\sprite\\" + kItemDir + "\\" + picture + ".act"};
+}
+}  // namespace
+
+// 3.0.24-beta.147 (the owner's «да» 5.12 to the builder's server-items.grf): a picture from the update (1320's, the
+// newer client's) named only where the game has its icon and its sprite on the ground - a player without the GRF (or
+// of the other client) keeps the red sign, never a name of no file; with no way to ask, the HD client's own alone
+TEST(server_item_names_a_picture_from_the_update_only_where_its_files_are) {
+    const std::string table = "4001#" + kCard + "#\n";
+    std::set<std::string> there = filesOf(kCard);
+    for (const std::string& f : filesOf(kShiningAxe)) there.insert(f);
+    std::set<std::string> asked;
+    const si::Has has = [&](const std::string& path) {
+        asked.insert(path);
+        return there.count(path) != 0;
+    };
+    size_t added = 0, missing = 0;
+    const std::string out = si::completed(si::Table::Pictures, table, &added, has, &missing);
+    CHECK(out.find("\n1320#" + kShiningAxe + "#\n") != std::string::npos);
+    CHECK(out.find("\n4505#" + kCard + "#\n") != std::string::npos);
+    for (const std::string& f : filesOf(kShiningAxe)) CHECK(asked.count(f) == 1);
+    CHECK(missing > 0);  // the variants' pictures (Claymore's) not in this game's files
+    CHECK(out.find("\n1190#") == std::string::npos);
+    // its .act missing: no line
+    there.erase("data\\sprite\\" + kItemDir + "\\" + kShiningAxe + ".act");
+    CHECK(si::completed(si::Table::Pictures, table, nullptr, has).find("\n1320#") == std::string::npos);
+    // no way to ask: the HD client's own pictures (the cards', Claymore's) as before, not the update's
+    const std::string plain = si::completed(si::Table::Pictures, table);
+    CHECK(plain.find("\n4505#" + kCard + "#\n") != std::string::npos);
+    CHECK(plain.find("\n1190#" + kClaymore + "#\n") != std::string::npos);
+    CHECK(plain.find("\n1320#") == std::string::npos);
+}
+
+// The cards' illustrations (right click, Num2CardIllustNameTable.txt): the server's cards' from the update, each only
+// where the game has its cardbmp picture
+TEST(server_item_names_a_servers_card_gets_its_illustration_where_it_is) {
+    CHECK(si::tableOf("data\\Num2CardIllustNameTable.txt") == si::Table::CardIllustrations);
+    CHECK(si::tableOf("data\\english\\num2cardillustnametable.txt") == si::Table::CardIllustrations);
+    size_t count = 0;
+    CHECK(si::illustrations(count) != nullptr && count > 300);
+    const std::string table = "4001#sorry#\r\n";
+    const std::string bmp = "data\\texture\\" + kUi + "\\cardbmp\\" + kScaraba + ".bmp";
+    size_t added = 0, missing = 0;
+    const std::string out = si::completed(
+        si::Table::CardIllustrations, table, &added, [&](const std::string& p) { return p == bmp; }, &missing);
+    CHECK(out.find("\r\n4505#" + kScaraba + "#\r\n") != std::string::npos);
+    CHECK_EQ(int(added), 1);
+    CHECK_EQ(int(missing), int(count) - 1);
+    CHECK(si::completed(si::Table::CardIllustrations, table) == table);  // no way to ask: none
 }

@@ -8,6 +8,30 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.147 (5.12, the owner's «да» to the builder's server-items.grf, «Оновлення клієнта» row 63): the
+        // server's items' pictures and cards' illustrations from the update, named only where the game finds them
+        {"item_pictures_147", "3.0.24-beta.147", "",
+         {"The server's items have their own pictures, its cards their illustrations",
+          "Предмети сервера мають власні картинки, карти - ілюстрації",
+          "У предметов сервера свои картинки, у карт - иллюстрации"},
+         {"Start the game with «Play» in the app: it downloads updates\\2026-12-05-server-items.grf (23 MB) once. "
+          "@item 11621 (Red Syrup) and @item 1320 (Diva Axe): the bag and «obtained» show their icons, not a red "
+          "«no» sign; drop one - its picture lies on the ground. Right click the Scaraba Card (@item 4505): its "
+          "illustration. uaro-graphics.log: «item pictures: ...idnum2itemresnametable.txt - 1190 ... added», «item "
+          "card illustrations: ...num2cardillustnametable.txt - 314 ... added». Without the update: «... left out - "
+          "their pictures in none of the game's files» and the red sign stays.",
+          "Запустіть гру кнопкою «Грати» в програмі: вона один раз завантажить updates\\2026-12-05-server-items.grf "
+          "(23 МБ). @item 11621 (Red Syrup) і @item 1320 (Diva Axe): у сумці й в «obtained» їхні іконки, а не "
+          "червоний знак заборони; викиньте один - на землі лежить його картинка. Правий клік на Scaraba Card "
+          "(@item 4505): її ілюстрація. uaro-graphics.log: «item pictures: ...idnum2itemresnametable.txt - 1190 ... "
+          "added», «item card illustrations: ...num2cardillustnametable.txt - 314 ... added». Без оновлення: «... "
+          "left out - their pictures in none of the game's files», і червоний знак лишається.",
+          "Запустите игру кнопкой «Играть» в программе: она один раз скачает updates\\2026-12-05-server-items.grf "
+          "(23 МБ). @item 11621 (Red Syrup) и @item 1320 (Diva Axe): в сумке и в «obtained» их иконки, а не "
+          "красный знак запрета; выбросьте один - на земле лежит его картинка. Правый клик по Scaraba Card "
+          "(@item 4505): её иллюстрация. uaro-graphics.log: «item pictures: ...idnum2itemresnametable.txt - 1190 ... "
+          "added», «item card illustrations: ...num2cardillustnametable.txt - 314 ... added». Без обновления: «... "
+          "left out - their pictures in none of the game's files», и красный знак остаётся."}},
         // 3.0.24-beta.146 (5.12, the testers' «опять квадрат / до теперь його вообще не було»; R-QVKRKE, R-X5KV3X,
         // R-BFWDKF): Assumptio's glow on a pooled face that kept a skill effect's texture preset (core/effect_exe)
         {"glow_square_146", "3.0.24-beta.146", "",
