@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.144 (5.12, «чтобы ты или сборщик все проверили и сами загрузили»): the names of the server's new
+        // maps come with the client's files from the site; the MCP start brings them as «Грати» does
+        {"map_names_144", "3.0.24-beta.144", "",
+         {"The server's new maps have names", "Нові карти сервера мають назви", "У новых карт сервера есть названия"},
+         {"The names come from the site with the client's files (data\\english\\mapnametable.txt and three copies). "
+          "@warp que_san04: the minimap says «Holy Ground», force_5-1 «Time Limit Fight», dic_dun03 «Skarava Hall», "
+          "not the map's code. uaro-graphics.log: «minimap: 830 names of maps from the client's mapnametable.txt».",
+          "Назви приходять із сайту разом із файлами клієнта (data\\english\\mapnametable.txt і три копії). "
+          "@warp que_san04: мінікарта пише «Holy Ground», force_5-1 - «Time Limit Fight», dic_dun03 - «Skarava "
+          "Hall», а не код карти. uaro-graphics.log: «minimap: 830 names of maps from the client's "
+          "mapnametable.txt».",
+          "Названия приходят с сайта вместе с файлами клиента (data\\english\\mapnametable.txt и три копии). "
+          "@warp que_san04: миникарта пишет «Holy Ground», force_5-1 - «Time Limit Fight», dic_dun03 - «Skarava "
+          "Hall», а не код карты. uaro-graphics.log: «minimap: 830 names of maps from the client's "
+          "mapnametable.txt»."}},
         // 3.0.24-beta.143 (5.12, the 23 new maps walked through: Bossnia and the sanctuary maps unlike their own)
         {"new_maps_look_143", "3.0.24-beta.143", "",
          {"Bossnia and the sanctuary maps look as the maps they are made of",
