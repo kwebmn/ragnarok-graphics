@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.137 — what's new · 2026-12-05
+
+- Item names from the server (the server update of 5.12): the server knows 8023 items, and the client had no name for 3288 of them — the chat said «You got (1).», windows showed nothing. Now when the game reads its name table, the driver adds the names from the server's item list, and the Enchanter's 216 stones with their descriptions too.
+- Monster cards (the server update of 5.12): the server sends our client 1471 monsters uaRO.exe cannot draw as a look-alike (on the Dewata fields, as a Priest). The target card, «Довідник» and the MVP panel showed that look-alike. Now the driver finds the real monster by the name the server sent.
+
 # uaRO Graphics 3.0.24-beta.136 — what's new · 2026-12-05
 
 - Guild storage (the testers' doc of 5.12, report R-DZPF2T): a big guild storage (over 1000 things) no longer breaks the «Склад» window. Clothes and weapons are under «Спорядження» now, not «Витратне», and a right click on any thing shows its card instead of crashing the game. The cause: «Склад» took only the first 1000 things of the game's list, and the tester's storage holds 1070.
