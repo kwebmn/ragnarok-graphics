@@ -14,6 +14,7 @@
 
 #include "core/ui_glide.hpp"
 #include "core/bar_hint.hpp"
+#include "core/mob_looks.hpp"
 #include "core/reference_pages.hpp"
 #include "core/settings/strings.hpp"
 #include "core/target_card.hpp"
@@ -63,6 +64,8 @@ struct State {
     int targetW = 0, targetH = 0;
     int mob = 0;
     tc::Data data;
+    // 3.0.24-beta.137: the names the server told (0x0095) by the actor - a look-alike's real monster (core/mob_looks)
+    std::map<uint32_t, std::string> names;
     tc::Layout layout;
     bool hover = false, hoverBook = false;
     std::map<std::pair<int, int>, panel::Picture> pictures;  // by monster and side
@@ -84,6 +87,25 @@ State& state() {
 
 uint32_t own() { return read32(kOwnAccount); }
 
+// 3.0.24-beta.137 (the uAthena update's moblook): a monster the server sends as a known look-alike - the real one, by
+// the name it told for the actor (the reference's names), else the class as it is
+int realClass(uint32_t id, int cls) {
+    if (cls <= 0 || !moblooks::isLook(cls)) return cls;
+    const State& s = state();
+    const auto n = s.names.find(id);
+    const auto index = reference::index();
+    if (n == s.names.end() || !index) return cls;
+    const int real = moblooks::realOf(cls, n->second, [&index](int c) {
+        const auto m = index->mobs.find(c);
+        return m == index->mobs.end() ? std::string() : m->second.name;
+    });
+    static int told = 0;
+    if (real != cls && told++ < 20)
+        LOG_INFO("target: the actor %u sent as #%d is «%s» - #%d (the server's look-alike for the old client)", id, cls,
+                 n->second.c_str(), real);
+    return real;
+}
+
 // The class of the world's actor with this id; -1 none (gone, out of sight)
 int classOf(uint32_t id) {
     const uint32_t mode = readGameMode(), world = mode ? read32(mode + kWorld) : 0;
@@ -92,7 +114,7 @@ int classOf(uint32_t id) {
     uint32_t node = read32(head);
     for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
         const uint32_t actor = read32(node + 8);
-        if (actor && read32(actor + kActorId) == id) return int(read32(actor + kActorClass));
+        if (actor && read32(actor + kActorId) == id) return realClass(id, int(read32(actor + kActorClass)));
     }
     return -1;
 }
@@ -414,6 +436,11 @@ bool uiFrame(State& s) {
 
 void packet(const packets::Event& e) {
     State& s = state();
+    if (const auto* n = std::get_if<packets::ActorName>(&e)) {  // 3.0.24-beta.137: for realClass
+        if (s.names.size() > 512) s.names.clear();
+        s.names[n->id] = n->name;
+        return;
+    }
     const uint32_t me = own();
     if (!me) return;
     const ULONGLONG now = GetTickCount64();

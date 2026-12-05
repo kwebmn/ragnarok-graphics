@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.137 (the owner 5.12 on the uAthena update: «надо делать» - items with no name, monsters sent
+        // as look-alikes)
+        {"server_names_137", "3.0.24-beta.137", "",
+         {"Server items' names; monsters' cards of the real monster",
+          "Назви речей сервера; картки справжніх монстрів",
+          "Названия вещей сервера; карточки настоящих монстров"},
+         {"Items the client had no name for show their server name (the Dead Branch Box from an old box, the "
+          "Enchanter's stones with their words) - no more «You got (1).». On the Dewata fields or in the Juno "
+          "dungeon point at a monster: its card and «Довідник» show the monster the server named, not a Priest or "
+          "another look-alike.",
+          "Речі, яких клієнт не знав за назвою, мають назву з сервера (Dead Branch Box зі старої скриньки, камені "
+          "Чародея з описом) - більше ніякого «You got (1).». На полях Dewata чи в підземеллі Juno наведіть на "
+          "монстра: його картка й «Довідник» показують того, кого назвав сервер, а не Priest чи іншого схожого.",
+          "Вещи, которых клиент не знал по названию, имеют название с сервера (Dead Branch Box из старой "
+          "шкатулки, камни Чародея с описанием) - больше никакого «You got (1).». На полях Dewata или в подземелье "
+          "Juno наведите на монстра: его карточка и «Довідник» показывают того, кого назвал сервер, а не Priest "
+          "или другого похожего."}},
         // 3.0.24-beta.136 (the testers' docs of 5.12, R-DZPF2T and R-SRDKYB: crashes at a guild storage's thing and
         // at an item with no name; «коли зламали вещь не відображається що вона зламана»)
         {"storage_names_136", "3.0.24-beta.136", "interface.storage",
