@@ -8,6 +8,27 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.148 (5.12, the owner: «по дефолту были новые интерфейсы», «Да, с пакетами», «Включить всем
+        // один раз»): the windows of things on with the new interface, their own packets on, for everyone once
+        {"item_windows_on_148", "3.0.24-beta.148", "",
+         {"The new interface's windows of things on by default, with their own packets",
+          "Вікна речей нового інтерфейсу ввімкнені за замовчуванням, зі своїми пакетами",
+          "Окна вещей нового интерфейса включены по умолчанию, со своими пакетами"},
+         {"Start the game once: uaro-graphics.log says «settings: the windows of things on once with their own "
+          "packets». Alt+E opens the bag in the new look, Alt+Q the equipment; the Kafra's storage, an NPC's shop, a "
+          "trade, the cart and another player's shop open in the new look too, and a thing moves at one press. "
+          "Alt+O → «Full» → «Interface» → «Windows in the new look»: these windows and their «(beta)» rows are on. "
+          "Turn one off and restart the game: it stays off. With «New interface» off nothing changes.",
+          "Запустіть гру один раз: в uaro-graphics.log рядок «settings: the windows of things on once with their own "
+          "packets». Alt+E відкриває сумку в новому вигляді, Alt+Q — спорядження; склад Кафри, крамниця NPC, обмін, "
+          "візок і лавка іншого гравця теж у новому вигляді, річ переходить за одне натискання. Alt+O → «Повністю» "
+          "→ «Інтерфейс» → «Вікна в новому вигляді»: ці вікна та їхні рядки «(бета)» ввімкнені. Вимкніть одне й "
+          "перезапустіть гру: воно лишається вимкненим. З вимкненим «Новий інтерфейс» нічого не змінюється.",
+          "Запустите игру один раз: в uaro-graphics.log строка «settings: the windows of things on once with their "
+          "own packets». Alt+E открывает сумку в новом виде, Alt+Q — снаряжение; склад Кафры, магазин NPC, обмен, "
+          "тележка и лавка другого игрока тоже в новом виде, вещь переходит за одно нажатие. Alt+O → «Полностью» → "
+          "«Интерфейс» → «Окна в новом виде»: эти окна и их строки «(бета)» включены. Выключите одно и перезапустите "
+          "игру: оно остаётся выключенным. С выключенным «Новый интерфейс» ничего не меняется."}},
         // 3.0.24-beta.147 (5.12, the owner's «да» to the builder's server-items.grf, «Оновлення клієнта» row 63): the
         // server's items' pictures and cards' illustrations from the update, named only where the game finds them
         {"item_pictures_147", "3.0.24-beta.147", "",

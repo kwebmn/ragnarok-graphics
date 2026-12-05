@@ -74,17 +74,17 @@ FirstStart firstStart(bool usedBefore, const std::string& kept, const std::strin
 // world_scale_reset marking it done, so that a share the player picks after it stays. The edits for a file's keys
 // (readIni); none once marked. The driver at the game's start and the settings app when it opens.
 std::vector<IniEdit> worldScaleReset(const std::map<std::string, std::string>& ini);
-// 3.0.24-beta.1 (the owner: the item windows «не активным по умолчанию» - «всем»): until the interface sends the
-// server's packets itself, the windows of things are the game's own - each [interface] key of kItemWindows to 0 and
-// [utility] item_windows_off = 1, once (a window turned on after it stays on)
+// 3.0.24-beta.148 (the owner 5.12: «сделай так чтобы в настройках новый интерфейс по дефолту были новые интерфейсы»,
+// «Да, с пакетами», «Включить всем один раз»): the windows of things (kItemWindows) with their own packets
+// (kItemPackets) on for every install once - [utility] item_windows_on = 1 the mark; a player of the game's own
+// interface ([interface] minimap = 0) the mark alone; a window turned off after the mark stays off. In place of
+// 3.0.24-beta.1's «the game's own for everyone» (item_windows_off) and 3.0.24-beta.47's «back» (item_windows_back)
 extern const char* const kItemWindows[11];
-std::vector<IniEdit> itemWindowsOff(const std::map<std::string, std::string>& ini);
+extern const char* const kItemPackets[8];
+std::vector<IniEdit> itemWindowsOn(const std::map<std::string, std::string>& ini);
 // 3.0.24-beta.46 (the audit 28.11, the owner's «да»): windows opaque by default - [interface] window_opacity at the
 // old default 90 to 100 and [utility] windows_opaque = 1, once (a player's own value other than 90 stays)
 std::vector<IniEdit> windowsOpaqueOnce(const std::map<std::string, std::string>& ini);
-// 3.0.24-beta.47 (the audit 28.11, the owner's «да» to its question 6): «Спорядження», «Склад» (with its own packets)
-// and the count window on again, once ([utility] item_windows_back; a player's later choice stays)
-std::vector<IniEdit> itemWindowsBack(const std::map<std::string, std::string>& ini);
 // 3.0.11-beta.58 (the autopilot, the owner: «делай»): an install set up before it moves over once ([utility]
 // autopilot = 1) - its effects set as its card's memory gave it (1 weak, 2 medium, 3 strong) to the automatic one, and
 // with the automatic set (not the super-light mode) keep_fps 0 or 45 to 60; a set the player picked stays. The driver

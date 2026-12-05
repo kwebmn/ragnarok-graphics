@@ -278,22 +278,29 @@ TEST(first_start_sets_up_a_copied_install_silently) {
     CHECK(firstStart(true, "", "UHD|128|1920x1080", false) == FirstStart::Record);
 }
 
-// 3.0.24-beta.1 (the owner: «интерфейс с итемами просто сделать не активным по умолчанию» - «всем»): the item windows
-// (bag, equipment, storage, trade, cart, shops, counts, picks, own shop) the game's own for every install, once - a
-// window turned on again after the mark stays on
-TEST(item_windows_off_once_for_everyone) {
-    const std::vector<IniEdit> e = itemWindowsOff(readIni("[interface]\nitems = 1\nchat = 1\n"));
-    CHECK_EQ(e.size(), size_t(12));
-    for (size_t i = 0; i + 1 < e.size(); ++i) CHECK(e[i].section == "interface" && e[i].value == "0");
-    CHECK(e.back().section == "utility" && e.back().key == "item_windows_off" && e.back().value == "1");
-    const auto has = [&e](const char* key) {
-        return std::any_of(e.begin(), e.end(), [key](const IniEdit& x) { return x.key == key; });
+// 3.0.24-beta.148 (the owner 5.12: «сделай так чтобы в настройках новый интерфейс по дефолту были новые интерфейсы»,
+// then «Да, с пакетами» and «Включить всем один раз»): the windows of things on for every install once, with their own
+// packets - .1's «the game's own for everyone» and .47's «back» gone; the game's own interface chosen ([interface]
+// minimap = 0) - the mark alone; a window turned off after the mark stays off
+TEST(item_windows_on_once_with_their_packets) {
+    const std::vector<IniEdit> e = itemWindowsOn(
+        readIni("[interface]\nitems = 0\ntrade_packets = 0\nchat = 1\n[utility]\nitem_windows_off = 1\n"));
+    const auto value = [&e](const char* key) {
+        for (const IniEdit& x : e)
+            if (x.key == key) return x.value;
+        return std::string("<none>");
     };
-    for (const char* k : {"items", "equip", "storage", "trade", "cart", "shop", "vending", "counts", "picks", "my_shop",
-                          "vend_setup"})
-        CHECK(has(k));
-    CHECK(!has("chat"));
-    CHECK(itemWindowsOff(readIni("[interface]\nitems = 1\n[utility]\nitem_windows_off = 1\n")).empty());
+    for (const char* k : {"items", "equip", "storage", "trade", "cart", "shop", "vending", "counts", "picks",
+                          "my_shop", "vend_setup", "shop_packets", "storage_packets", "cart_packets", "vend_packets",
+                          "items_packets", "trade_packets", "vend_open_packets", "party_invite"})
+        CHECK(value(k) == "1");
+    CHECK_EQ(e.size(), size_t(20));
+    for (size_t i = 0; i + 1 < e.size(); ++i) CHECK(e[i].section == "interface");
+    CHECK(e.back().section == "utility" && e.back().key == "item_windows_on" && e.back().value == "1");
+    CHECK(value("chat") == "<none>" && value("minimap") == "<none>");
+    CHECK(itemWindowsOn(readIni("[interface]\nitems = 0\n[utility]\nitem_windows_on = 1\n")).empty());
+    const std::vector<IniEdit> own = itemWindowsOn(readIni("[interface]\nminimap = 0\nitems = 0\n"));
+    CHECK(own.size() == 1 && own[0].section == "utility" && own[0].key == "item_windows_on");
 }
 
 // 3.0.24-beta.38 (the laptop's run, AMD Radeon 610M: 2022 MB «of its own» - the BIOS's 2 GB - passed for a card of its
@@ -352,20 +359,4 @@ TEST(windows_opaque_once_from_the_old_default) {
     CHECK(own.size() == 1 && own[0].key == "windows_opaque");  // the player's 85 kept, only the mark
     CHECK(windowsOpaqueOnce(readIni("[interface]\nwindow_opacity = 90\n[utility]\nwindows_opaque = 1\n")).empty());
     CHECK_EQ(uagfx::Config{}.windowOpacity, 100);  // a new install: opaque
-}
-
-// 3.0.24-beta.47 (the audit 28.11, the owner's «да» to question 6): «Спорядження», «Склад» (its own packets) and the
-// count window on again for everyone once, after the audit's fixes; a player's later choice stays
-TEST(item_windows_back_once) {
-    const std::vector<IniEdit> e = itemWindowsBack(readIni("[interface]\nequip = 0\nstorage = 0\n"));
-    const auto value = [&e](const char* key) {
-        for (const IniEdit& x : e)
-            if (x.key == key) return x.value;
-        return std::string("<none>");
-    };
-    CHECK(value("equip") == "1" && value("storage") == "1" && value("counts") == "1");
-    CHECK(value("storage_packets") == "1" && value("item_windows_back") == "1");
-    CHECK(itemWindowsBack(readIni("[interface]\nequip = 0\n[utility]\nitem_windows_back = 1\n")).empty());
-    const uagfx::Config d{};
-    CHECK(d.equipWindow && d.storageWindow && d.countWindow);  // a new install: on
 }

@@ -883,12 +883,15 @@ TEST(config_interface_minimap) {
     // 3.0.21-beta.7: not «Налаштування» ("options 0 -> 1" before, between the mercenary and the friends) - it is on
     // with either look
     // 3.0.24-beta.1 (the owner: the item windows off by default): «Речі», «Спорядження», the shops, «Склад», «Обмін»,
-    // «Візок», counts, «Лавка», picks and one's own shop no longer come with it
+    // «Візок», counts, «Лавка», picks and one's own shop no longer came with it; 3.0.24-beta.148 (the owner: «по
+    // дефолту были новые интерфейсы»): they come with it again
     const std::vector<std::string> want = {
-        "minimap 0 -> 1", "buffs off -> column", "status 0 -> 1", "skills 0 -> 1", "npc_talk 0 -> 1", "menu 0 -> 1",
-        "cards 0 -> 1", "asks 0 -> 1", "messages 0 -> 1", "login 0 -> 1", "char_select 0 -> 1", "char_make 0 -> 1",
-        "party_setup 0 -> 1", "pet 0 -> 1", "homun 0 -> 1", "merc 0 -> 1", "social 0 -> 1", "servers 0 -> 1",
-        "guild 0 -> 1", "whisper_setup 0 -> 1", "macros 0 -> 1", "tips 0 -> 1", "loading_bar 0 -> 1",
+        "minimap 0 -> 1", "buffs off -> column", "items 0 -> 1", "status 0 -> 1", "skills 0 -> 1", "equip 0 -> 1",
+        "npc_talk 0 -> 1", "shop 0 -> 1", "storage 0 -> 1", "trade 0 -> 1", "menu 0 -> 1", "cards 0 -> 1",
+        "asks 0 -> 1", "messages 0 -> 1", "login 0 -> 1", "char_select 0 -> 1", "char_make 0 -> 1", "cart 0 -> 1",
+        "counts 0 -> 1", "vending 0 -> 1", "picks 0 -> 1", "party_setup 0 -> 1", "pet 0 -> 1", "homun 0 -> 1",
+        "merc 0 -> 1", "social 0 -> 1", "servers 0 -> 1", "guild 0 -> 1", "my_shop 0 -> 1", "vend_setup 0 -> 1",
+        "whisper_setup 0 -> 1", "macros 0 -> 1", "tips 0 -> 1", "loading_bar 0 -> 1",
         "emotes 0 -> 1", "commands 0 -> 1", "chat_rooms 0 -> 1", "detail_console 0 -> 1", "popups 0 -> 1",
         "whispers 0 -> 1", "cast 0 -> 1", "chat 0 -> 1", "hotbar 0 -> 1", "tracker 0 -> 1", "party 0 -> 1",
         "target 0 -> 1", "character off -> bars"
@@ -1236,7 +1239,7 @@ TEST(config_reads_the_windows) {
     CHECK(!noUi("").itemsWindow && !noUi("").statusWindow);
     CHECK(noUi("items = 1\n").itemsWindow && noUi("status = 1\n").statusWindow);
     const Config c = noUi("minimap = 1\nstatus = 0\n");
-    CHECK(!c.itemsWindow && !c.statusWindow);  // 3.0.24-beta.1: the item windows no longer come with it
+    CHECK(c.itemsWindow && !c.statusWindow);  // 3.0.24-beta.1: not with it; 3.0.24-beta.148: with it again
     for (const char* key : {"interface.items", "interface.status"}) {
         const settings::IniSetting* s = settings::findSetting(key);
         CHECK(s != nullptr);
@@ -1361,7 +1364,7 @@ TEST(config_mob_hp) {
 // in the new look; on with the new minimap unless the file says, a box of «Інтерфейс», at once
 TEST(config_interface_shop) {
     CHECK(!noUi("").shopWindow);
-    CHECK(!noUi("minimap = 1\n").shopWindow);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").shopWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(!noUi("minimap = 1\nshop = 0\n").shopWindow);
     CHECK(noUi("shop = 1\n").shopWindow);
     const settings::IniSetting* s = settings::findSetting("interface.shop");
@@ -1373,7 +1376,7 @@ TEST(config_interface_shop) {
 // 3.0.11-beta.115 (the windows plan's stage 6): [interface] storage - the Kafra storage in the new look («Склад» beside
 // «Речі»); on with the new minimap unless the file says, a box of «Інтерфейс», at once
 TEST(config_interface_storage) {
-    CHECK(noUi("").storageWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.47: on again (its own packets)
+    CHECK(!noUi("").storageWindow);  // 3.0.24-beta.148: with the new interface alone, as its other parts
     CHECK(noUi("minimap = 1\n").storageWindow);
     CHECK(!noUi("minimap = 1\nstorage = 0\n").storageWindow);
     CHECK(noUi("storage = 1\n").storageWindow);
@@ -1388,7 +1391,7 @@ TEST(config_interface_storage) {
 // on with the new minimap unless the file says, a box of «Інтерфейс», at once
 TEST(config_interface_trade) {
     CHECK(!noUi("").tradeWindow);
-    CHECK(!noUi("minimap = 1\n").tradeWindow);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").tradeWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(!noUi("minimap = 1\ntrade = 0\n").tradeWindow);
     CHECK(noUi("trade = 1\n").tradeWindow);
     const settings::IniSetting* s = settings::findSetting("interface.trade");
@@ -1641,7 +1644,7 @@ TEST(config_interface_char_make) {
 // 3.0.11-beta.154: [interface] cart - the merchant's cart as «Візок», on with the new minimap, at once
 TEST(config_interface_cart) {
     CHECK(!noUi("").cartWindow);
-    CHECK(!noUi("minimap = 1\n").cartWindow);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").cartWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(!noUi("minimap = 1\ncart = 0\n").cartWindow);
     CHECK(noUi("cart = 1\n").cartWindow);
     const settings::IniSetting* s = settings::findSetting("interface.cart");
@@ -1652,7 +1655,7 @@ TEST(config_interface_cart) {
 
 // 3.0.11-beta.155: [interface] counts - the game's «how many» window as a card, on with the new minimap, at once
 TEST(config_interface_counts) {
-    CHECK(noUi("").countWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.47: on again
+    CHECK(!noUi("").countWindow);  // 3.0.24-beta.148: with the new interface alone, as its other parts
     CHECK(noUi("minimap = 1\n").countWindow);
     CHECK(!noUi("minimap = 1\ncounts = 0\n").countWindow);
     CHECK(noUi("counts = 1\n").countWindow);
@@ -1665,7 +1668,7 @@ TEST(config_interface_counts) {
 // 3.0.11-beta.156: [interface] vending - another's shop as «Лавка», on with the new minimap, at once
 TEST(config_interface_vending) {
     CHECK(!noUi("").vendWindow);
-    CHECK(!noUi("minimap = 1\n").vendWindow);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").vendWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(!noUi("minimap = 1\nvending = 0\n").vendWindow);
     CHECK(noUi("vending = 1\n").vendWindow);
     const settings::IniSetting* s = settings::findSetting("interface.vending");
@@ -1677,7 +1680,7 @@ TEST(config_interface_vending) {
 // 3.0.11-beta.157: [interface] picks - the magnifier's and a card's choice of things, on with the new minimap, at once
 TEST(config_interface_picks) {
     CHECK(!noUi("").pickWindows);
-    CHECK(!noUi("minimap = 1\n").pickWindows);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").pickWindows);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(!noUi("minimap = 1\npicks = 0\n").pickWindows);
     CHECK(noUi("picks = 1\n").pickWindows);
     const settings::IniSetting* s = settings::findSetting("interface.picks");
@@ -1793,7 +1796,7 @@ TEST(config_interface_guild) {
 // 3.0.11-beta.166: [interface] my_shop - one's own open shop as a card, on with the new minimap, at once
 TEST(config_interface_my_shop) {
     CHECK(!noUi("").myShopWindow);
-    CHECK(!noUi("minimap = 1\n").myShopWindow);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").myShopWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(!noUi("minimap = 1\nmy_shop = 0\n").myShopWindow);
     CHECK(noUi("my_shop = 1\n").myShopWindow);
     const settings::IniSetting* s = settings::findSetting("interface.my_shop");
@@ -2051,7 +2054,7 @@ TEST(config_reads_the_chat_fade) {
 // file, as [interface] my_shop (one's own open shop - on with the new minimap)
 TEST(config_interface_vend_setup) {
     CHECK(!noUi("").vendSetupWindow);
-    CHECK(!noUi("minimap = 1\n").vendSetupWindow);  // 3.0.24-beta.1: off by default
+    CHECK(noUi("minimap = 1\n").vendSetupWindow);  // 3.0.24-beta.1: off by default; 3.0.24-beta.148: on again
     CHECK(noUi("my_shop = 1\n").vendSetupWindow);
     CHECK(!noUi("minimap = 1\nmy_shop = 0\n").vendSetupWindow);
     CHECK(!noUi("my_shop = 1\nvend_setup = 0\n").vendSetupWindow);
@@ -2207,4 +2210,28 @@ TEST(config_near_maps_off_with_effects) {
     CHECK(EffectSettings{}.nearMaps);
     CHECK(!effectsOff().nearMaps);
     CHECK(!effectsHeld().nearMaps);
+}
+
+// 3.0.24-beta.148 (the owner 5.12: «сделай так чтобы в настройках новый интерфейс по дефолту были новые интерфейсы»,
+// then «Да, с пакетами»): the windows of things on with the new interface as its other parts - unless the file names
+// them - with their own packets (the testers' boxes) on; the game's own interface ([interface] minimap = 0) keeps the
+// game's windows, as the switch says («Off - the game's own interface»)
+TEST(config_item_windows_on_with_the_new_interface) {
+    const Config d = parseConfig("");
+    for (const bool on : {d.itemsWindow, d.equipWindow, d.shopWindow, d.storageWindow, d.tradeWindow, d.cartWindow,
+                          d.countWindow, d.vendWindow, d.pickWindows, d.myShopWindow, d.vendSetupWindow, d.shopPackets,
+                          d.storagePackets, d.cartPackets, d.vendPackets, d.itemsPackets, d.tradePackets,
+                          d.vendOpenPackets, d.partyInvite})
+        CHECK(on);
+    const Config own = noUi("");
+    for (const bool on : {own.itemsWindow, own.equipWindow, own.shopWindow, own.storageWindow, own.tradeWindow,
+                          own.cartWindow, own.countWindow, own.vendWindow, own.pickWindows, own.myShopWindow,
+                          own.vendSetupWindow})
+        CHECK(!on);
+    const Config named = parseConfig("[interface]\nitems = 0\ntrade_packets = 0\nmy_shop = 0\n");
+    CHECK(!named.itemsWindow && named.tradeWindow && !named.tradePackets && named.shopPackets);
+    CHECK(!named.myShopWindow && !named.vendSetupWindow);  // «Відкрити лавку» follows «Моя лавка» (3.0.18-beta.103)
+    // Alt+O's «Defaults» (core/settings_window defaults): the same
+    const Config shipped = settingswin::defaults(3);
+    CHECK(shipped.itemsWindow && shipped.tradeWindow && shipped.vendPackets && shipped.partyInvite);
 }

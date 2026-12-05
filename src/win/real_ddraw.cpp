@@ -359,27 +359,25 @@ Startup decide() {
                 LOG_ERROR("settings: uaro-graphics.ini could not be written ([utility] world_scale_reset)");
             s.config.worldScale = 100;
         }
-    // 3.0.24-beta.1 (the owner: the item windows the game's own for everyone, once): as the settings app does
+    // 3.0.24-beta.148 (the owner 5.12: the new interface's windows of things by default, «с пакетами», «всем один
+    // раз»): as the settings app does - in place of .1's «the game's own» and .47's «back»
     if (haveIni)
-        if (const std::vector<settings::IniEdit> edits = settings::itemWindowsOff(settings::readIni(ini));
+        if (const std::vector<settings::IniEdit> edits = settings::itemWindowsOn(settings::readIni(ini));
             !edits.empty()) {
             const bool written = editIniFile(iniPath, edits);
-            for (bool* b : {&s.config.itemsWindow, &s.config.equipWindow, &s.config.shopWindow,
-                            &s.config.storageWindow, &s.config.tradeWindow, &s.config.cartWindow,
-                            &s.config.countWindow, &s.config.vendWindow, &s.config.pickWindows,
-                            &s.config.myShopWindow, &s.config.vendSetupWindow})
-                *b = false;
-            LOG_INFO("settings: the windows of things the game's own once (3.0.24: «Речі», «Спорядження», «Склад», "
-                     "«Обмін», «Візок», the shops, counts, picks)%s",
-                     written ? "" : " - uaro-graphics.ini not written: this game only");
-        }
-    // 3.0.24-beta.47 (the audit 28.11, its question 6 «да»): «Спорядження», «Склад», the count window on again once
-    if (haveIni)
-        if (const std::vector<settings::IniEdit> edits = settings::itemWindowsBack(settings::readIni(ini));
-            !edits.empty()) {
-            const bool written = editIniFile(iniPath, edits);
-            s.config.equipWindow = s.config.storageWindow = s.config.countWindow = s.config.storagePackets = true;
-            LOG_INFO("settings: «Спорядження», «Склад» and the count window on again once (3.0.24-beta.47)%s",
+            const bool on = edits.size() > 1;  // the mark alone: the game's own interface chosen
+            if (on)
+                for (bool* b : {&s.config.itemsWindow,    &s.config.equipWindow,     &s.config.shopWindow,
+                                &s.config.storageWindow,  &s.config.tradeWindow,     &s.config.cartWindow,
+                                &s.config.countWindow,    &s.config.vendWindow,      &s.config.pickWindows,
+                                &s.config.myShopWindow,   &s.config.vendSetupWindow, &s.config.shopPackets,
+                                &s.config.storagePackets, &s.config.cartPackets,     &s.config.vendPackets,
+                                &s.config.itemsPackets,   &s.config.tradePackets,    &s.config.vendOpenPackets,
+                                &s.config.partyInvite})
+                    *b = true;
+            LOG_INFO("settings: the windows of things on once with their own packets (3.0.24-beta.148: «Речі», "
+                     "«Спорядження», «Склад», «Обмін», «Візок», the shops, counts, picks)%s%s",
+                     on ? "" : " - not here: the game's own interface chosen ([interface] minimap = 0)",
                      written ? "" : " - uaro-graphics.ini not written: this game only");
         }
     // 3.0.24-beta.46 (the audit 28.11, the owner's «да»): the windows opaque, once (an old default 90 to 100)

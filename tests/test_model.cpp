@@ -36,15 +36,17 @@ void backup(const std::wstring& name, const std::string& ini) {
 
 // 3.0.9-beta.7: the mark of the world scale's reset, written to a file read without it; 3.0.11-beta.58: and the
 // autopilot's move (a file without a set is on the automatic one: keep_fps 60 with it) with its mark
-// 3.0.24-beta.1: the item windows the game's own once, after the world scale's mark
+// 3.0.24-beta.148: the item windows on once with their own packets, after the world scale's mark (.1's «off» and
+// .47's «back» gone)
 const std::vector<IniEdit> kMarked{
-    {"utility", "world_scale_reset", "1"}, {"interface", "items", "0"}, {"interface", "equip", "0"},
-    {"interface", "storage", "0"}, {"interface", "trade", "0"}, {"interface", "cart", "0"}, {"interface", "shop", "0"},
-    {"interface", "vending", "0"}, {"interface", "counts", "0"}, {"interface", "picks", "0"},
-    {"interface", "my_shop", "0"}, {"interface", "vend_setup", "0"}, {"utility", "item_windows_off", "1"},
+    {"utility", "world_scale_reset", "1"}, {"interface", "items", "1"}, {"interface", "equip", "1"},
+    {"interface", "storage", "1"}, {"interface", "trade", "1"}, {"interface", "cart", "1"}, {"interface", "shop", "1"},
+    {"interface", "vending", "1"}, {"interface", "counts", "1"}, {"interface", "picks", "1"},
+    {"interface", "my_shop", "1"}, {"interface", "vend_setup", "1"}, {"interface", "shop_packets", "1"},
+    {"interface", "storage_packets", "1"}, {"interface", "cart_packets", "1"}, {"interface", "vend_packets", "1"},
+    {"interface", "items_packets", "1"}, {"interface", "trade_packets", "1"}, {"interface", "vend_open_packets", "1"},
+    {"interface", "party_invite", "1"}, {"utility", "item_windows_on", "1"},
     {"utility", "windows_opaque", "1"},  // 3.0.24-beta.46: the windows opaque once (no 90 there: the mark alone)
-    {"interface", "equip", "1"}, {"interface", "storage", "1"}, {"interface", "storage_packets", "1"},  // .47
-    {"interface", "counts", "1"}, {"utility", "item_windows_back", "1"},
     {"frames", "keep_fps", "60"}, {"utility", "autopilot", "1"}};
 
 // A key of an ini as readIni gives it; "<none>" when it is not there.
@@ -742,6 +744,24 @@ TEST(model_mode_place_and_version_survive_reset) {
     CHECK_EQ(m.seenVersion(), std::string("2.6.0"));
 }
 
+// 3.0.24-beta.148 (the item windows on once): a file with the mark keeps a player's own choice, and the mark stays
+// across a profile of before and «Типові» - else the next load would turn the profile's windows on again
+TEST(model_keeps_the_item_windows_mark_across_a_reset) {
+    fake::Windows& w = fake::reset();
+    const std::wstring ini = fake::path(kIni);
+    w.files[ini] = "[interface]\r\ntrade = 0\r\n[utility]\r\nitem_windows_on = 1\r\n";
+    fake::gameKey(w.registry.common, 1920, 1080, false);
+    app::Model m;
+    CHECK_EQ(valueOf(w.files[ini], "interface.trade"), std::string("0"));
+    w.files[fake::path(L"uaro-graphics\\profiles\\old.ini")] = "[interface]\r\ntrade = 0\r\nitems = 0\r\n";
+    CHECK(m.loadProfile(L"old", Lang::En).empty());
+    CHECK_EQ(valueOf(w.files[ini], "interface.items"), std::string("0"));
+    CHECK_EQ(valueOf(w.files[ini], "utility.item_windows_on"), std::string("1"));
+    CHECK(m.resetDefaults(Lang::En).empty());
+    CHECK_EQ(valueOf(w.files[ini], "interface.trade"), std::string("<none>"));  // the defaults' own, not written
+    CHECK_EQ(valueOf(w.files[ini], "utility.item_windows_on"), std::string("1"));
+}
+
 TEST(model_recommends_a_word_each_row_takes) {
     fake::Windows& w = fake::reset();
     fake::gameKey(w.registry.common, 1920, 1080, false);
@@ -770,9 +790,8 @@ TEST(model_settles_an_old_files_groups_at_its_start) {
     // a file of the new groups is left as it is (3.0.9-beta.7: with the world scale's mark - a file of now)
     const std::string fresh = "[effects]\r\npreset = auto\r\ngroup_plants = 0\r\n[utility]\r\nworld_scale_reset = 1\r\n"
                               "autopilot = 1\r\n"            // 3.0.11-beta.58: and the autopilot's mark
-                              "item_windows_off = 1\r\n"     // 3.0.24-beta.1: and the item windows' mark
                               "windows_opaque = 1\r\n"       // 3.0.24-beta.46: and the opaque windows' mark
-                              "item_windows_back = 1\r\n";   // 3.0.24-beta.47: and the item windows' back
+                              "item_windows_on = 1\r\n";     // 3.0.24-beta.148: and the item windows' mark
     w.files[fake::path(kIni)] = fresh;
     m.load();
     CHECK(w.files[fake::path(kIni)] == fresh);

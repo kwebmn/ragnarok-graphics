@@ -461,6 +461,12 @@ Config parseConfig(const std::string& text) {
     bool serverSet = false;                       // 3.0.11-beta.164
     bool guildSet = false;                        // 3.0.11-beta.165
     bool vendSetupSet = false;                    // 3.0.18-beta.103
+    // 3.0.24-beta.148: the windows of things named by the file - else on with the new interface
+    bool itemsSet = false, equipSet = false, shopSet = false, storageSet = false, tradeSet = false, cartSet = false;
+    bool countSet = false, vendSet = false, picksSet = false, myShopSet = false;
+    const auto named = [](const std::string& v) {
+        return v == "0" || v == "1" || v == "on" || v == "off" || v == "true" || v == "false";
+    };
     bool whisperSetupSet = false;                 // 3.0.11-beta.168
     bool macroSet = false;                        // 3.0.11-beta.169
     bool tipSet = false;                          // 3.0.11-beta.204
@@ -735,6 +741,7 @@ Config parseConfig(const std::string& text) {
             if (val == "more") c.buffsOverflow = BuffsOverflow::More;
             if (val == "column") c.buffsOverflow = BuffsOverflow::Column;
         } else if (key == "interface.items") {  // 3.0.11-beta.42: «Речі»
+            itemsSet = named(val);
             setBool(val, c.itemsWindow);
         } else if (key == "interface.item_toast") {  // 3.0.11-beta.186
             setBool(val, c.itemToast);
@@ -745,6 +752,7 @@ Config parseConfig(const std::string& text) {
             skillsSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
             setBool(val, c.skillsWindow);
         } else if (key == "interface.equip") {  // 3.0.11-beta.97: «Спорядження»
+            equipSet = named(val);
             setBool(val, c.equipWindow);
         } else if (key == "interface.npc_talk") {  // 3.0.11-beta.98: the NPC talk
             npcSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
@@ -784,14 +792,17 @@ Config parseConfig(const std::string& text) {
         } else if (key == "interface.homun_skills") {
             setBool(val, c.homunSkills);
         } else if (key == "interface.shop") {  // 3.0.11-beta.100: the NPCs' shops
+            shopSet = named(val);
             setBool(val, c.shopWindow);
         } else if (key == "interface.shop_packets") {  // 3.0.24-beta.9: items via packets, the testers' box
             setBool(val, c.shopPackets);
         } else if (key == "interface.storage") {  // 3.0.11-beta.115: the Kafra storage
+            storageSet = named(val);
             setBool(val, c.storageWindow);
         } else if (key == "interface.storage_packets") {  // 3.0.24-beta.4: items via packets, the testers' box
             setBool(val, c.storagePackets);
         } else if (key == "interface.trade") {  // 3.0.11-beta.116: the trade
+            tradeSet = named(val);
             setBool(val, c.tradeWindow);
         } else if (key == "interface.menu") {  // 3.0.11-beta.140: the menu and the death screen
             menuSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
@@ -821,18 +832,22 @@ Config parseConfig(const std::string& text) {
             charMakeSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
             setBool(val, c.charMakeWindow);
         } else if (key == "interface.cart") {  // 3.0.11-beta.154: the merchant's cart
+            cartSet = named(val);
             setBool(val, c.cartWindow);
         } else if (key == "interface.cart_packets") {  // 3.0.24-beta.8: items via packets, the testers' box
             setBool(val, c.cartPackets);
         } else if (key == "interface.counts") {  // 3.0.11-beta.155: the game's «how many» window
+            countSet = named(val);
             setBool(val, c.countWindow);
         } else if (key == "interface.vending") {  // 3.0.11-beta.156: another's shop
+            vendSet = named(val);
             setBool(val, c.vendWindow);
         } else if (key == "interface.vend_packets") {  // 3.0.24-beta.18: items via packets, the testers' box
             setBool(val, c.vendPackets);
         } else if (key == "interface.items_packets") {  // 3.0.24-beta.20: «Речі»'s own packets, the testers' box
             setBool(val, c.itemsPackets);
         } else if (key == "interface.picks") {  // 3.0.11-beta.157: the choice of things
+            picksSet = named(val);
             setBool(val, c.pickWindows);
         } else if (key == "interface.party_setup") {  // 3.0.11-beta.158: the party's settings
             partySetupSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
@@ -869,6 +884,7 @@ Config parseConfig(const std::string& text) {
             vendSetupSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
             setBool(val, c.vendSetupWindow);
         } else if (key == "interface.my_shop") {  // 3.0.11-beta.166: one's own open shop
+            myShopSet = named(val);
             setBool(val, c.myShopWindow);
         } else if (key == "interface.whisper_setup") {  // 3.0.11-beta.168: the whisper's settings
             whisperSetupSet =
@@ -1294,9 +1310,20 @@ Config parseConfig(const std::string& text) {
     if (c.newMinimap && !hotbarSet) c.hotbar = true;      // 3.0.11-beta.40
     if (c.newMinimap && !castSet) c.castLabel = true;     // 3.0.11-beta.48
     if (c.newMinimap && !chatSet) c.chat = true;          // 3.0.11-beta.41
-    // 3.0.24-beta.1 (the owner: «интерфейс с итемами просто сделать не активным по умолчанию»): the item windows -
-    // «Речі», «Спорядження», «Магазин», «Склад», «Обмін», «Візок», counts, «Лавка», picks, own shop - no longer on
-    // with the new look: the game's own unless the file turns them on
+    // 3.0.24-beta.1 (the owner: «интерфейс с итемами просто сделать не активным по умолчанию») turned the windows of
+    // things off; 3.0.24-beta.148 (the owner 5.12: «по дефолту были новые интерфейсы», «Да, с пакетами»): on again
+    // with the new look, as its other parts - «Речі», «Спорядження», «Магазин», «Склад», «Обмін», «Візок», counts,
+    // «Лавка», picks, own shop - their own packets on (config.hpp); the game's own where the file says so
+    if (c.newMinimap && !itemsSet) c.itemsWindow = true;
+    if (c.newMinimap && !equipSet) c.equipWindow = true;
+    if (c.newMinimap && !shopSet) c.shopWindow = true;
+    if (c.newMinimap && !storageSet) c.storageWindow = true;
+    if (c.newMinimap && !tradeSet) c.tradeWindow = true;
+    if (c.newMinimap && !cartSet) c.cartWindow = true;
+    if (c.newMinimap && !countSet) c.countWindow = true;
+    if (c.newMinimap && !vendSet) c.vendWindow = true;
+    if (c.newMinimap && !picksSet) c.pickWindows = true;
+    if (c.newMinimap && !myShopSet) c.myShopWindow = true;
     if (c.newMinimap && !statusSet) c.statusWindow = true;
     if (c.newMinimap && !skillsSet) c.skillsWindow = true;  // 3.0.11-beta.96
     if (c.newMinimap && !npcSet) c.npcWindow = true;        // 3.0.11-beta.98
