@@ -6794,6 +6794,7 @@ constexpr Entry kTexts[] = {
      "громкостью, прилипание курсора к цели, непрозрачные окна игры). Выключено: собственное окно настроек игры — "
      "для проверки, если наше не работает; настроек uaRO Graphics в игре тогда нет."},
     {Text::OptionsTitle, "Game options", "Налаштування гри", "Настройки игры"},
+    {Text::GameSoundHead, "The game's music and sounds", "Музика і звуки гри", "Музыка и звуки игры"},
     {Text::OptionsMusic, "Music", "Музика", "Музыка"},
     {Text::OptionsSounds, "Sounds", "Звуки", "Звуки"},
     {Text::OptionsAttackSnap, "Snap: the attack", "Прилипання: атака", "Прилипание: атака"},

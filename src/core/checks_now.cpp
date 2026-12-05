@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.138 (the owner 2.12: «куда пропала настройка звука и музыки в игре?»; 5.12 «делай»)
+        {"game_sound_place_138", "3.0.24-beta.138", "",
+         {"Settings: the game's music and sounds under «Sound and notifications»",
+          "Налаштування: музика і звуки гри у «Звук і сповіщення»",
+          "Настройки: музыка и звуки игры в «Звук и уведомления»"},
+         {"Alt+O, «Sound and notifications»: «The game's music and sounds» first - «Music» and «Sounds» with their "
+          "volumes, as the game's own options window had them. The first entry keeps the game's other four.",
+          "Alt+O, «Звук і сповіщення»: першою стоїть «Музика і звуки гри» - «Музика» і «Звуки» з гучністю, як у "
+          "власному вікні налаштувань гри. У першому розділі лишилися інші чотири налаштування гри.",
+          "Alt+O, «Звук и уведомления»: первой стоит «Музыка и звуки игры» - «Музыка» и «Звуки» с громкостью, как "
+          "в собственном окне настроек игры. В первом разделе остались другие четыре настройки игры."}},
         // 3.0.24-beta.137 (the owner 5.12 on the uAthena update: «надо делать» - items with no name, monsters sent
         // as look-alikes)
         {"server_names_137", "3.0.24-beta.137", "",
