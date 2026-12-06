@@ -144,6 +144,19 @@ TEST(game_windows_keys_the_games_own_are_left) {
     CHECK(gamewindows::keyAction(0x70, kCtrl, kAlt, !kShift, all).action == Action::None);  // F1: the hotkey bar
 }
 
+// 3.0.24-beta.159 (a player: «doing @ automaticly switches client window»): AltGr is Ctrl+Alt to Windows - where the
+// keyboard's layout types a character with it (the Spanish and Swiss AltGr+2 «@», the French AltGr+0) that is typing:
+// no window, no panel; Ctrl+Tab as ever
+TEST(game_windows_keys_altgr_typing_is_left) {
+    const WindowKeys all = WindowKeys::All;
+    constexpr bool kTypes = true;
+    CHECK(gamewindows::keyAction('2', kCtrl, kAlt, !kShift, all, kTypes).action == Action::None);
+    CHECK(gamewindows::keyAction('0', kCtrl, kAlt, !kShift, all, kTypes).action == Action::None);
+    CHECK(gamewindows::keyAction(gamewindows::kTab, kCtrl, !kAlt, !kShift, all, kTypes).action == Action::Back);
+    const gamewindows::KeyAction a = gamewindows::keyAction('2', kCtrl, kAlt, !kShift, all, !kTypes);
+    CHECK(a.action == Action::Window && a.number == 2);  // a layout with nothing there (US): the switch
+}
+
 TEST(game_windows_keys_as_the_setting_says) {
     CHECK(gamewindows::keyAction('3', kCtrl, kAlt, !kShift, WindowKeys::Back).action == Action::None);
     CHECK(gamewindows::keyAction('0', kCtrl, kAlt, !kShift, WindowKeys::Back).action == Action::None);

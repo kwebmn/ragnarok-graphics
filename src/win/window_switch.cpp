@@ -347,6 +347,28 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     return r;
 }
 
+// 3.0.24-beta.159 (a player: «doing @ automaticly switches client window»): AltGr is Ctrl+Alt to Windows - whether
+// the keyboard's layout types a character with the key so (the Spanish and Swiss AltGr+2 «@», the French AltGr+0):
+// the layout asked with both Ctrl and Alt down, its dead keys left as they were (ToUnicodeEx's flag 4, Windows 10)
+bool typesWithAltGr(unsigned vk, LPARAM lParam) {
+    BYTE state[256] = {};
+    state[VK_CONTROL] = state[VK_LCONTROL] = state[VK_MENU] = state[VK_RMENU] = 0x80;
+    const HKL layout = GetKeyboardLayout(0);
+    UINT scan = UINT(lParam >> 16) & 0xFFu;
+    if (!scan) scan = MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, layout);
+    WCHAR out[8] = {};
+    const int n = ToUnicodeEx(vk, scan, state, out, 8, 4, layout);
+    const bool types = n < 0 || (n > 0 && out[0] >= 0x20 && out[0] != 0x7F);  // a dead key or a character
+    static bool told = false;
+    if (types && !told) {
+        told = true;
+        LOG_INFO("windows: Ctrl+Alt (AltGr) with the key %02X types %s U+%04X on this keyboard's layout - typing, not "
+                 "the window switch (Ctrl+Tab and the windows' panel switch)", vk, n < 0 ? "the dead key" : "the letter",
+                 unsigned(out[0]));
+    }
+    return types;
+}
+
 // Window a is above window b (nearer the top of Windows' order)
 bool above(HWND a, HWND b) {
     int steps = 0;
@@ -437,8 +459,9 @@ void WindowSwitch::publish(bool frontNow) {
 
 bool WindowSwitch::key(unsigned vk, LPARAM lParam) {
     if (vk == VK_ESCAPE && panel_.closeMenu()) return true;  // 3.0.3-beta.10: its menu closed, not the game's opened
-    const gamewindows::KeyAction a = gamewindows::keyAction(vk, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0,
-                                                            GetKeyState(VK_SHIFT) < 0, keys_);
+    const bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
+    const bool typing = ctrl && alt && vk != VK_TAB && typesWithAltGr(vk, lParam);  // 3.0.24-beta.159: AltGr's «@»
+    const gamewindows::KeyAction a = gamewindows::keyAction(vk, ctrl, alt, GetKeyState(VK_SHIFT) < 0, keys_, typing);
     if (a.action == gamewindows::Action::None || (a.action == gamewindows::Action::Panel && !panel_.on())) return false;
     if (lParam & (1 << 30)) return true;  // held down: taken as its first press was, nothing done again
     if (a.action == gamewindows::Action::Panel)

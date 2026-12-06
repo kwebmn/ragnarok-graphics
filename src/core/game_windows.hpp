@@ -112,7 +112,10 @@ struct KeyAction {
 };
 // A key going down in the game window: Ctrl+Tab back (with Shift too; not with Alt - Windows' own Ctrl+Alt+Tab),
 // Ctrl+Alt+1-8 (and the number pad's) window N, Ctrl+Alt+0 the panel shown or hidden - as [windows] switch_keys has
-// it; the game's own (Alt+digit chat macros, Ctrl+digit emotions, Shift with any) left alone
-KeyAction keyAction(unsigned vk, bool ctrl, bool alt, bool shift, WindowKeys keys);
+// it; the game's own (Alt+digit chat macros, Ctrl+digit emotions, Shift with any) left alone. 3.0.24-beta.159 (a
+// player: «doing @ automaticly switches client window»): `typesAChar` - the keyboard's layout types a character with
+// the key so (AltGr is Ctrl+Alt to Windows: the Spanish and Swiss AltGr+2 «@», the French AltGr+0) - typing, no
+// window and no panel
+KeyAction keyAction(unsigned vk, bool ctrl, bool alt, bool shift, WindowKeys keys, bool typesAChar = false);
 
 }  // namespace uagfx::gamewindows
