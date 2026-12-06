@@ -8,6 +8,43 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»; the owner's «делать»): the next
+        // maps' land past the near ring in their own textures, small - each chunk's own picture (core/far_tiles)
+        {"far_textures_155", "3.0.24-beta.155", "view3d.far_textures",
+         {"3D view: hills and mountains far off in the next maps' own textures",
+          "3D-режим: пагорби й гори вдалині в текстурах наступних карт",
+          "3D-режим: холмы и горы вдали в текстурах следующих карт"},
+         {"On cmd_fild02 (then prontera, morocc) raise the 3D camera high and look past the neighbouring maps: the "
+          "land and mountains far off wear the next maps' own textures (grass, sand, rock, roads, the sea's floor), "
+          "not plain colours; no lines or seams between their squares or along the maps' edges. uaro-graphics.log: "
+          "«far textures: <map> - N chunks over the next maps in their own pictures (K KB), baked in T ms ...». To "
+          "compare: Alt+O, 3D view, Sky and horizon, The next maps' textures (off: their plain colours as before).",
+          "На cmd_fild02 (потім prontera, morocc) підніміть 3D-камеру високо й гляньте за сусідні карти: земля й "
+          "гори вдалині в текстурах наступних карт (трава, пісок, камінь, дороги, морське дно), а не однотонні; "
+          "немає ліній і швів між їхніми квадратами чи вздовж країв карт. uaro-graphics.log: «far textures: <map> - "
+          "N chunks over the next maps in their own pictures (K KB), baked in T ms ...». Щоб порівняти: Alt+O, "
+          "3D-режим, «Небо й обрій», «Текстури наступних карт» (вимкнено - їхні однотонні кольори, як раніше).",
+          "На cmd_fild02 (затем prontera, morocc) поднимите 3D-камеру высоко и посмотрите за соседние карты: земля "
+          "и горы вдали в текстурах следующих карт (трава, песок, камень, дороги, морское дно), а не однотонные; "
+          "нет линий и швов между их квадратами или вдоль краёв карт. uaro-graphics.log: «far textures: <map> - N "
+          "chunks over the next maps in their own pictures (K KB), baked in T ms ...». Чтобы сравнить: Alt+O, "
+          "3D-режим, «Небо и горизонт», «Текстуры следующих карт» (выключено - их однотонные цвета, как раньше)."}},
+        // 3.0.24-beta.155 (R-P2WMJ4: uaRO.exe 0x48587E after our «a choice pressed»): while a party is made the game
+        // makes no experience row - our card pressed its two pointers' heap garbage
+        {"party_setup_155", "3.0.24-beta.155", "",
+         {"Making a party: the «Party settings» card without a crash",
+          "Створення групи: картка «Налаштування групи» без вильоту",
+          "Создание группы: карточка «Настройки группы» без вылета"},
+         {"Make a new party from the party window (Alt+Z): the «Party settings» card shows two rows - «Things picked "
+          "up» and its sharing - with no «Experience» (the game has none while a party is made). Press their choices "
+          "and Done: no crash, the game asks the party's name. In a party's settings later all three rows as before.",
+          "Створіть нову групу з вікна групи (Alt+Z): картка «Налаштування групи» показує два рядки - «Підбір речей» "
+          "і його розподіл - без «Досвід» (поки групу створюють, у грі його немає). Натисніть їхні варіанти й "
+          "«Готово»: вильоту немає, гра питає назву групи. У налаштуваннях наявної групи - всі три рядки, як раніше.",
+          "Создайте новую группу из окна группы (Alt+Z): карточка «Настройки группы» показывает две строки - «Подбор "
+          "вещей» и его распределение - без «Опыт» (пока группу создают, в игре его нет). Нажмите их варианты и "
+          "«Готово»: вылета нет, игра спрашивает название группы. В настройках существующей группы - все три "
+          "строки, как раньше."}},
         // 3.0.24-beta.154 (6.12, R-9D2DCR - the .152 line's answer: the game's mode manager written over by projected
         // vertices): a model node's vertices into a room of ours - the game's own holds 3000 and malangdo's ship
         // (3431) wrote past it over its mode manager and its resources' tree; bif_fild01/02's lookout 3428,
