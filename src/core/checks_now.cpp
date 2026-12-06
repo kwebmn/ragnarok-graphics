@@ -12,23 +12,6 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
-        // 3.0.24-beta.161 (the owner: «скил мерчанта говорят не работает»): skills at 0 SP no longer passive to the
-        // game's bar and skill tree (core/skill_sp_gate_exe)
-        {"skill_zero_sp_161", "3.0.24-beta.161", "",
-         {"Item Appraisal and Prepare Potion work from the skills bar (skills at 0 SP)",
-          "Item Appraisal і Prepare Potion працюють з панелі навичок (навички за 0 SP)",
-          "Item Appraisal и Prepare Potion работают с панели навыков (навыки за 0 SP)"},
-         {"A Merchant with an unknown thing in the bag: drag Item Appraisal from «Skills» (Alt+S) to the skills bar "
-          "and press its key - the list of things to appraise opens. An Alchemist: Prepare Potion from the bar opens "
-          "its list. uaro-graphics.log has once: «skills at 0 SP: usable from the bar and the skill tree».",
-          "Торговець із невідомою річчю в сумці: перетягніть Item Appraisal з «Навички» (Alt+S) на панель навичок і "
-          "натисніть його клавішу - відкривається список речей для визначення. Алхімік: Prepare Potion з панелі "
-          "відкриває свій список. В uaro-graphics.log один раз: «skills at 0 SP: usable from the bar and the skill "
-          "tree».",
-          "Торговец с неопознанной вещью в сумке: перетащите Item Appraisal из «Навыки» (Alt+S) на панель навыков и "
-          "нажмите его клавишу - открывается список вещей для опознания. Алхимик: Prepare Potion с панели "
-          "открывает свой список. В uaro-graphics.log один раз: «skills at 0 SP: usable from the bar and the skill "
-          "tree»."}},
         // 3.0.24-beta.159 (a player: «doing @ automaticly switches client window»): AltGr is Ctrl+Alt to Windows - a
         // key the keyboard's layout types a character with so is typing, not the window switch
         {"altgr_typing_159", "3.0.24-beta.159", "",
