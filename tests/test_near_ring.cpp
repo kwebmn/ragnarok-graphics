@@ -673,7 +673,8 @@ TEST(near_ring_walk_of_a_gat) {
     };
     for (int y = 0; y < 2; ++y)
         for (int x = 0; x < 4; ++x) type(x, y, x == 1 ? 5u : 1u);
-    type(3, 1, 0);  // the east cell's north-east quarter walked on
+    type(2, 0, 0);  // the east cell's south-west quarter walked on (3.0.24-beta.160: the last column and row the
+                    // editors' zeros - read as the one before them)
     const std::vector<uint8_t> walk = nearring::walkOf(gat, 2, 1);
     CHECK(walk.size() == 2 && !walk[0] && walk[1]);
     CHECK(nearring::walkOf(gat, 3, 1).empty());  // not the ground's twice
@@ -1115,4 +1116,174 @@ TEST(near_ring_a_wet_side_past_its_border) {
     for (int i = 0; i < 40; ++i) field.cells[size_t(38 * 40 + i)].top = field.cells[size_t(39 * 40 + i)].top = -1;
     // the field south of ours (its north side by our south): one water by the seam - by the waters, 10 to -15
     CHECK(std::fabs(nearring::liftOf(ours, field, true, -15.0f, true, 10.0f, 0.0f, -80.0f) - (-25.0f)) < 1e-3f);
+}
+
+// 3.0.24-beta.160 (the owner 6.12 «да, делай оба пункта»: gef_fild07's copy of Geffen stood in a pit by its seam, from
+// Geffen's ring the pit stayed as it was - its border not eased: the .gat's last column walked on): of 21 maps' .gat
+// the last column (and row) all walked on, the one before it none - the editors' zeros: read as the one before them
+TEST(near_ring_walk_of_a_gat_past_its_editors_zeros) {
+    std::vector<uint8_t> gat(14 + 36 * 20, 0);
+    std::memcpy(gat.data(), "GRAT", 4);
+    gat[4] = 1, gat[5] = 2;
+    const int32_t w = 6, h = 6;
+    std::memcpy(&gat[6], &w, 4);
+    std::memcpy(&gat[10], &h, 4);
+    const auto type = [&gat](int x, int y, uint32_t t) {
+        std::memcpy(&gat[size_t(14 + (y * 6 + x) * 20 + 16)], &t, 4);
+    };
+    for (int y = 0; y < 6; ++y)
+        for (int x = 0; x < 6; ++x) type(x, y, x == 5 || y == 5 ? 0u : 1u);  // closed, the last column and row zeros
+    std::vector<uint8_t> walk = nearring::walkOf(gat, 3, 3);
+    CHECK(walk.size() == 9);
+    for (const uint8_t v : walk) CHECK(v == 0);
+    type(4, 1, 0);  // by the east edge, the column before the last walked on: the edge's cell walked
+    type(2, 4, 0);  // and by the north edge
+    walk = nearring::walkOf(gat, 3, 3);
+    CHECK(walk.size() == 9 && walk[2] && walk[7] && !walk[0] && !walk[8]);
+}
+
+namespace {
+
+// a field 40 x 30 (zoom 10, its middle at 0, 0) by a town past its east edge: its walked land west of x 26 at -30; a
+// strip no one walks on x 26..29 at -30 (between the copy's two walls); the copy's floor x 30..39, rows 5..24 at +10
+// (40 under the field, up is -y), its ends rows 0..4 and 25..29 at -30; the copy's models along x 27 and x 39
+struct CopyField {
+    gnd::Ground g = flat(40, 30, -30.0f, "grass.bmp", 200);
+    std::vector<uint8_t> walk = std::vector<uint8_t>(1200, 0);
+    std::vector<std::pair<float, float>> copyAt;
+    CopyField() {
+        g.textures.push_back("paving.bmp");
+        gnd::Surface paving = g.surfaces[0];
+        paving.texture = 1;
+        g.surfaces.push_back(paving);
+        for (int j = 0; j < 30; ++j)
+            for (int i = 0; i < 40; ++i) {
+                gnd::Cell& c = g.cells[size_t(j * 40 + i)];
+                if (i < 26) walk[size_t(j * 40 + i)] = 1;
+                if (i >= 30 && j >= 5 && j <= 24) {
+                    for (float& v : c.h) v = 10.0f;
+                    c.top = 1;
+                }
+            }
+        const auto at = [](float cx, float cy) { return std::make_pair((cx - 20.0f) * 10.0f, (cy - 15.0f) * 10.0f); };
+        for (int r = 4; r <= 25; r += 3) copyAt.push_back(at(27.5f, float(r) + 0.5f));  // its outer wall
+        for (int r = 5; r <= 24; r += 4) copyAt.push_back(at(39.5f, float(r) + 0.5f));  // its houses by the edge
+    }
+    float mean(int i, int j) const {
+        const gnd::Cell& c = g.cells[size_t(j * 40 + i)];
+        return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f;
+    }
+};
+
+size_t count(const std::vector<uint8_t>& v) {
+    size_t n = 0;
+    for (const uint8_t x : v) n += x ? 1 : 0;
+    return n;
+}
+
+}  // namespace
+
+// the copy's floor: in its hull, no one walks on it, kFloorDrop under the walked land round it or more, reaching the
+// map's edge - not the strip between its walls at the field's height, not a pit off the edge, not under the water
+TEST(near_ring_a_copys_floor_found) {
+    const CopyField f;
+    const std::vector<uint8_t> floor = nearring::copyFloorOf(f.g, f.walk, false, 0.0f, f.copyAt);
+    CHECK(floor.size() == 1200);
+    CHECK_EQ(count(floor), size_t(200));
+    CHECK(floor.size() == 1200 && floor[15 * 40 + 35] && floor[5 * 40 + 39] && !floor[15 * 40 + 28] &&
+          !floor[2 * 40 + 35] && !floor[15 * 40 + 20]);
+    CopyField off;  // its east columns at the field's height: the pit off the edge
+    for (int j = 0; j < 30; ++j)
+        for (int i = 35; i < 40; ++i)
+            for (float& v : off.g.cells[size_t(j * 40 + i)].h) v = -30.0f;
+    CHECK(count(nearring::copyFloorOf(off.g, off.walk, false, 0.0f, off.copyAt)) == 0);
+    CHECK(count(nearring::copyFloorOf(f.g, f.walk, true, 0.0f, f.copyAt)) == 0);  // its water at 0 over the pit
+    CHECK(count(nearring::copyFloorOf(f.g, f.walk, false, 0.0f, {})) == 0);     // no copy
+    // its stairs' landing by it (x 28..29, rows 14..15) 15 under the field: joined to it; such a dip off it not
+    CopyField stairs;
+    for (int j = 14; j <= 15; ++j)
+        for (int i = 28; i <= 29; ++i)
+            for (float& v : stairs.g.cells[size_t(j * 40 + i)].h) v = -15.0f;
+    for (float& v : stairs.g.cells[size_t(9 * 40 + 27)].h) v = -15.0f;
+    const std::vector<uint8_t> withStairs = nearring::copyFloorOf(stairs.g, stairs.walk, false, 0.0f, stairs.copyAt);
+    CHECK_EQ(count(withStairs), size_t(204));
+    CHECK(withStairs.size() == 1200 && withStairs[14 * 40 + 28] && !withStairs[9 * 40 + 27]);
+    // the models standing on it
+    const std::vector<std::pair<float, float>> places = {
+        {(35.5f - 20.0f) * 10.0f, 0.0f}, {(28.5f - 20.0f) * 10.0f, 0.0f}, {(39.2f - 20.0f) * 10.0f, -95.0f}};
+    CHECK((nearring::onFloor(f.g, floor, places) == std::vector<size_t>{0, 2}));
+}
+
+// levelled: its corners by the field's cells beside it at theirs (a hill by its south end too), a smooth fill
+// between; at the map's edge free; the rest as it was
+TEST(near_ring_a_copys_floor_levelled) {
+    CopyField f;
+    for (int j = 0; j <= 4; ++j)
+        for (int i = 26; i < 40; ++i)
+            for (float& v : f.g.cells[size_t(j * 40 + i)].h) v = -50.0f;  // a hill by its south end
+    const std::vector<uint8_t> floor = nearring::copyFloorOf(f.g, f.walk, false, 0.0f, f.copyAt);
+    CHECK_EQ(count(floor), size_t(200));
+    std::vector<float> moved;
+    CHECK_EQ(nearring::levelFloor(f.g, floor, &moved), size_t(200));
+    const auto cell = [&f](int i, int j) -> const gnd::Cell& { return f.g.cells[size_t(j * 40 + i)]; };
+    CHECK(std::fabs(cell(30, 15).h[0] + 30.0f) < 0.01f);  // by the strip: the field's
+    CHECK(std::fabs(cell(35, 5).h[0] + 50.0f) < 0.01f);   // by the hill: the hill's
+    CHECK(std::fabs(cell(35, 24).h[2] + 30.0f) < 0.01f);  // by its north end: the field's
+    float lo = 1e9f, hi = -1e9f;
+    for (int j = 5; j <= 24; ++j)
+        for (int i = 30; i < 40; ++i)
+            for (const float v : cell(i, j).h) lo = std::min(lo, v), hi = std::max(hi, v);
+    CHECK(lo > -50.01f && hi < -29.99f);
+    CHECK(cell(39, 15).h[1] < -30.0f && cell(39, 15).h[1] > -50.0f);  // at the map's edge: between them
+    CHECK(moved.size() == 1200 && moved[15 * 40 + 35] < -35.0f);      // up by most of the pit
+    CHECK(moved.size() == 1200 && moved[15 * 40 + 28] == 0.0f);
+    CHECK(f.mean(28, 15) == -30.0f && f.mean(35, 2) == -50.0f);
+    // by the field alone: its height all over
+    CopyField alone;
+    CHECK_EQ(nearring::levelFloor(alone.g, floor, nullptr), size_t(200));
+    float most = 0.0f;
+    for (int j = 5; j <= 24; ++j)
+        for (int i = 30; i < 40; ++i)
+            for (const float v : alone.g.cells[size_t(j * 40 + i)].h) most = std::max(most, std::fabs(v + 30.0f));
+    CHECK(most < 0.05f);
+    CHECK(nearring::levelFloor(alone.g, {}, nullptr) == 0);
+}
+
+// the floor's faces their own textures (copies, named as theirs): its tops, its walls, the walls beside facing it; the
+// ring's copy of the ground given the old ones back
+TEST(near_ring_a_copys_floor_its_own_textures) {
+    CopyField f;
+    f.g.textures.push_back("wall.bmp");
+    gnd::Surface wall = f.g.surfaces[0];
+    wall.texture = 2;
+    f.g.surfaces.push_back(wall);  // 2: the pit's walls
+    for (int j = 0; j < 30; ++j) f.g.cells[size_t(j * 40 + 29)].right = 2;  // the strip's walls down to the floor
+    f.g.cells[size_t(4 * 40 + 35)].front = 2;                                  // the south end's wall to it
+    f.g.cells[size_t(2 * 40 + 35)].front = 2;                                  // a wall off it
+    const std::vector<uint8_t> floor = nearring::copyFloorOf(f.g, f.walk, false, 0.0f, f.copyAt);
+    const gnd::Ground before = f.g;
+    std::vector<int32_t> originalOf;
+    const std::vector<uint8_t> own = nearring::splitFloor(f.g, floor, originalOf);
+    CHECK(own.size() == f.g.textures.size() && f.g.textures.size() == 5);  // paving and wall again
+    CHECK(f.g.textures.size() == 5 && f.g.textures[3] == "paving.bmp" && f.g.textures[4] == "wall.bmp");
+    const auto texture = [&f](int32_t s) { return s < 0 ? -1 : int(f.g.surfaces[size_t(s)].texture); };
+    const auto cell = [&f](int i, int j) -> const gnd::Cell& { return f.g.cells[size_t(j * 40 + i)]; };
+    CHECK(own.size() == 5 && own[size_t(texture(cell(35, 15).top))]);       // the floor's top
+    CHECK(own.size() == 5 && own[size_t(texture(cell(29, 15).right))]);     // the strip's wall facing it
+    CHECK(own.size() == 5 && own[size_t(texture(cell(35, 4).front))]);      // the south end's wall facing it
+    CHECK(own.size() == 5 && !own[size_t(texture(cell(29, 2).right))]);     // the strip's wall off it
+    CHECK(own.size() == 5 && !own[size_t(texture(cell(35, 2).front))]);
+    CHECK(own.size() == 5 && !own[size_t(texture(cell(20, 15).top))]);
+    CHECK(originalOf.size() == f.g.surfaces.size());
+    gnd::Ground ring = f.g;
+    nearring::unsplit(ring, originalOf);
+    bool same = true;
+    for (size_t i = 0; i < ring.cells.size(); ++i)
+        same = same && ring.cells[i].top == before.cells[i].top && ring.cells[i].front == before.cells[i].front &&
+               ring.cells[i].right == before.cells[i].right;
+    CHECK(same);
+    std::vector<int32_t> none;
+    gnd::Ground plain = before;
+    CHECK(nearring::splitFloor(plain, std::vector<uint8_t>(1200, 0), none).empty());
+    CHECK(plain.surfaces.size() == before.surfaces.size());
 }

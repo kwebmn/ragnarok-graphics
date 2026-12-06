@@ -158,6 +158,9 @@ bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std:
 // 3.0.24-beta.73: a map's .gat (core/ground_way's: "GRAT", two version bytes, its width and height, then 20 bytes a
 // cell from y 0 - four heights and a type) by the ground's cells, two by two of it each: 1 one a character walks on (a
 // type other than 1 or 5); empty when it is not the ground's twice
+// 3.0.24-beta.160 (the owner 6.12 «да, делай оба пункта»: from Geffen's ring gef_fild07's border by the seam - its
+// copy of Geffen's floor, a pit 40 under the field - not eased: its edge's cells walked on): of 21 maps' .gat the last
+// column and row all of type 0, the one before them none - the editors' zeros, read as the one before them
 std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int height);
 // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»: from gef_fild07 in 3D its own copy of Geffen's walls and houses by its
 // east edge - the makers' backdrop, the town seen from the field - stood 120-350 in front of the real town the ring
@@ -190,6 +193,33 @@ std::vector<size_t> backdropOf(const std::string& field, const std::string& town
                                float fieldHalfX, float fieldHalfZ,
                                const std::map<std::string, std::vector<std::pair<float, float>>>& townAt, float x0,
                                float z0, float x1, float z1);
+// 3.0.24-beta.160 (the owner 6.12 «да, делай оба пункта»: gef_fild07's copy of Geffen hidden in 3D, its floor stayed -
+// a paved pit 40 under the field by the seam, dark walls round it; the census of the 18 fields by a town,
+// /root/uagfx-tools/audit/backdrop/floorcensus: gef_fild00, gef_fild04 and gef_fild07's copies of Geffen stand in such
+// pits, some 1000 cells each, the rest level with their fields): the field's cells under its painted copy of the town -
+// inside the hull of the copy's models (their places `copyAt`, the .rsw's x, z), no one walks on them, dry, their mean
+// kFloorDrop or more under the walked land within kFloorRing round the hull (up is -y), and those joined to them
+// kFloorJoin or more under it within kFloorGrow of the hull (gef_fild07's gate stairs' landing 16 under the field); of
+// them the parts reaching the map's edge (the seam's side) alone. width x height, 1 a cell of the floor; empty: none
+constexpr float kFloorDrop = 20.0f, kFloorJoin = 10.0f;
+constexpr int kFloorRing = 6, kFloorGrow = 6;
+std::vector<uint8_t> copyFloorOf(const gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
+                                 const std::vector<std::pair<float, float>>& copyAt);
+// The floor's cells levelled with the land round it: its corners a smooth fill (each the mean of the four beside it)
+// between the corners of the field's cells beside it as they are; at the map's edge left free - the town's border past
+// the seam eased to it after (softenBorders; the town's own edge a ridge 40 over Geffen's fields, a pit by gef_fild04's
+// west end). moved: each cell's change of height (+y down). The cells levelled
+size_t levelFloor(gnd::Ground& g, const std::vector<uint8_t>& floor, std::vector<float>* moved = nullptr);
+// The floor's faces given textures of their own (copies of theirs, named as they are): its cells' tops and walls and
+// the walls beside it facing it - for the own ground to leave them out where the ring draws the floor levelled
+// (OwnGround::fillerTextures). 1 a texture of the copies (g's textures' count; empty: none made); originalOf: each
+// surface's own before the split (the old ones their own index)
+std::vector<uint8_t> splitFloor(gnd::Ground& g, const std::vector<uint8_t>& floor, std::vector<int32_t>& originalOf);
+// g's cells' surfaces back to the ones splitFloor copied them from (the ring's copy of our ground: its floor drawn)
+void unsplit(gnd::Ground& g, const std::vector<int32_t>& originalOf);
+// Of the places (the .rsw's x, z in g's world) those on a cell of the floor, their indices
+std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& floor,
+                            const std::vector<std::pair<float, float>>& places);
 // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», «посмотри на
 // нарисованную карту мира», idea 1 «надо делать»): a neighbour's border by a seam - its land no one walks on (walk:
 // walkOf's) within kBorderMost cells of a side where another map's ground lies across, reached from that side over
