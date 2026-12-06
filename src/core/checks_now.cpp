@@ -12,6 +12,52 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»; the owner: «прятать копию и показывать настоящий Геффен»): a
+        // field's painted copy of the town beside it hidden in the 3D view's near ring, the real town shown past the
+        // seam - 617 models on 18 fields by the census (gef_fild07 46, gef_fild00 59, prt_fild05 53, moc_fild07 45)
+        {"real_towns_159", "3.0.24-beta.159", "view3d.real_towns",
+         {"3D view: from gef_fild07 the real Geffen past the seam - no painted copy in front of it",
+          "3D-режим: з gef_fild07 за швом справжній Геффен - без намальованої копії перед ним",
+          "3D-режим: с gef_fild07 за швом настоящий Геффен - без нарисованной копии перед ним"},
+         {"In the 3D view with «Neighbouring maps up close» on, @warp gef_fild07 320 190 and look east: Geffen's own "
+          "wall, towers and houses past the seam, no second row of walls and houses in front of them; walk to the "
+          "edge - the camera does not bump into the hidden copy. uaro-graphics.log: «render64: near ring: gef_fild07 "
+          "- 46 of its models its painted copy of geffen beside it ...» and «models: gef_fild07 in the 3D view - 46 "
+          "of its models a field's painted copy of the town beside it ...». From Geffen look west: the field without "
+          "the copy. Also prt_fild05 by Prontera, moc_fild07 by Morocc. To compare: Alt+O, 3D view, Sky and horizon, "
+          "Real town instead of its copy (from the next map).",
+          "У 3D-режимі з увімкненим «Сусідні карти поруч» зробіть @warp gef_fild07 320 190 і гляньте на схід: за "
+          "швом стіна, вежі й будинки самого Геффена, без другого ряду стін і будинків перед ними; підійдіть до краю - "
+          "камера не впирається в сховану копію. uaro-graphics.log: «render64: near ring: gef_fild07 - 46 of its "
+          "models its painted copy of geffen beside it ...» і «models: gef_fild07 in the 3D view - 46 of its models a "
+          "field's painted copy of the town beside it ...». З Геффена гляньте на захід: поле без копії. Також "
+          "prt_fild05 біля Пронтери, moc_fild07 біля Морока. Порівняти: Alt+O, 3D view, Sky and horizon, Real town "
+          "instead of its copy (з наступної карти).",
+          "В 3D-режиме с включённым «Соседние карты рядом» сделайте @warp gef_fild07 320 190 и посмотрите на восток: "
+          "за швом стена, башни и дома самого Геффена, без второго ряда стен и домов перед ними; подойдите к краю - "
+          "камера не упирается в спрятанную копию. uaro-graphics.log: «render64: near ring: gef_fild07 - 46 of its "
+          "models its painted copy of geffen beside it ...» и «models: gef_fild07 in the 3D view - 46 of its models a "
+          "field's painted copy of the town beside it ...». Из Геффена посмотрите на запад: поле без копии. Также "
+          "prt_fild05 у Пронтеры, moc_fild07 у Морока. Сравнить: Alt+O, 3D view, Sky and horizon, Real town instead "
+          "of its copy (со следующей карты)."}},
+        // 3.0.24-beta.159 (a player: «doing @ automaticly switches client window»): AltGr is Ctrl+Alt to Windows - a
+        // key the keyboard's layout types a character with so is typing, not the window switch
+        {"altgr_typing_159", "3.0.24-beta.159", "",
+         {"Ctrl+Alt+digit still switches the game windows; AltGr+2 «@» on a Spanish or Swiss layout does not",
+          "Ctrl+Alt+цифра й далі перемикає вікна гри; AltGr+2 «@» на іспанській чи швейцарській розкладці - ні",
+          "Ctrl+Alt+цифра по-прежнему переключает окна игры; AltGr+2 «@» на испанской или швейцарской раскладке - нет"},
+         {"With two game windows open, on your usual layout (English, Ukrainian, Russian) Ctrl+Alt+2 goes to window 2 "
+          "as before. With a layout where AltGr+2 types «@» (Spanish, Swiss; French AltGr+0) typing @ in the chat "
+          "stays in this window, and uaro-graphics.log has once: «windows: Ctrl+Alt (AltGr) with the key 32 types the "
+          "letter U+0040 ... - typing, not the window switch».",
+          "З двома відкритими вікнами гри на вашій звичній розкладці (англійська, українська, російська) Ctrl+Alt+2 "
+          "переходить у вікно 2, як і раніше. На розкладці, де AltGr+2 друкує «@» (іспанська, швейцарська; французька "
+          "AltGr+0), набір @ у чаті лишається в цьому вікні, а в uaro-graphics.log один раз: «windows: Ctrl+Alt "
+          "(AltGr) with the key 32 types the letter U+0040 ... - typing, not the window switch».",
+          "С двумя открытыми окнами игры на вашей обычной раскладке (английская, украинская, русская) Ctrl+Alt+2 "
+          "переходит в окно 2, как и раньше. На раскладке, где AltGr+2 печатает «@» (испанская, швейцарская; "
+          "французская AltGr+0), набор @ в чате остаётся в этом окне, а в uaro-graphics.log один раз: «windows: "
+          "Ctrl+Alt (AltGr) with the key 32 types the letter U+0040 ... - typing, not the window switch»."}},
         // 3.0.24-beta.157 (the owner 6.12, entering malangdo's house: «ResourceError : Can't find file
         // 유저인터페이스\map\mal_in02.bmp»): the game's box for a minimap's missing picture not shown - 131 of the
         // client's maps have none; the game takes a blank one, our minimap its «Scheme»
