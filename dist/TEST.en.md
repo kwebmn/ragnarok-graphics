@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.157 — what's new · 2026-12-06
+
+- No more «ResourceError : Can't find file ...\map\mal_in02.bmp» box on entering malangdo's houses and on other maps with no minimap picture (131 in the client). The game showed it over itself and waited for «OK». Now there is no box: the game takes a blank picture as before, and the minimap shows the map as its Scheme. Boxes about other missing files stay as they were.
+
 # uaRO Graphics 3.0.24-beta.156 — what's new · 2026-12-06
 
 - The horizon in the 3D view on malangdo and other maps in the sea off the world sheet: now the open ocean all round, with a few islands far off. Until now there was a green plain, like Prontera's. When a map's edge lies almost all under its water, the driver takes the ocean's horizon (a report from malangdo).
