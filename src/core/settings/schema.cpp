@@ -640,6 +640,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира»): the next maps, the world map's sea
         {"view3d", "far_maps", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFarMaps,
          Text::View3dFarMapsHint, "", &E::farMaps},
+        // 3.0.24-beta.155 (R-PE6GJP): the next maps' land in their own pictures, small
+        {"view3d", "far_textures", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFarTextures,
+         Text::View3dFarTexturesHint, "", &E::farTextures},
         {"view3d", "world_sea", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dWorldSea,
          Text::View3dWorldSeaHint, "", &E::worldSea},
         // 3.0.24-beta.129: the map's water ours, one flat sea with its neighbours'

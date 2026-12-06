@@ -13,6 +13,7 @@
 #include "core/airships.hpp"
 #include "core/vessels.hpp"
 #include "core/config.hpp"
+#include "core/far_tiles.hpp"
 #include "core/full_colour.hpp"
 #include "core/gnd.hpp"
 #include "core/grf/grf.hpp"
@@ -93,6 +94,7 @@ struct MapWorld::Shared {
     bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
     bool easeSeams = true;                  // 3.0.24-beta.79: their borders by the seams eased
     bool farMaps = true;                    // 3.0.24-beta.80: the next maps' real ground past the ring
+    bool farTextures = true;                // 3.0.24-beta.155: their land in their own pictures (fartiles)
     bool worldSea = true;                   // 3.0.24-beta.80: the world map painting's open sea past a coast
     std::unique_ptr<OwnGround> doneOwn;
     std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
@@ -203,12 +205,13 @@ void MapWorld::setEaseSeams(bool wanted) {
     LeaveCriticalSection(&shared_->lock);
 }
 
-void MapWorld::setFarMaps(bool farMaps, bool worldSea) {
-    if (farMaps == farMaps_ && worldSea == worldSea_) return;
-    farMaps_ = farMaps, worldSea_ = worldSea;
+void MapWorld::setFarMaps(bool farMaps, bool worldSea, bool farTextures) {
+    if (farMaps == farMaps_ && worldSea == worldSea_ && farTextures == farTextures_) return;
+    farMaps_ = farMaps, worldSea_ = worldSea, farTextures_ = farTextures;
     EnterCriticalSection(&shared_->lock);
     shared_->farMaps = farMaps;
     shared_->worldSea = worldSea;
+    shared_->farTextures = farTextures;  // 3.0.24-beta.155
     LeaveCriticalSection(&shared_->lock);
 }
 
@@ -586,6 +589,7 @@ void MapWorld::loop() {
             const bool easeSeams = shared_->easeSeams;  // 3.0.24-beta.79
             const bool farMapsWanted = shared_->farMaps;  // 3.0.24-beta.80
             const bool worldSeaWanted = shared_->worldSea;
+            const bool farTexturesWanted = shared_->farTextures;  // 3.0.24-beta.155
             LeaveCriticalSection(&shared_->lock);
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
@@ -1347,7 +1351,103 @@ void MapWorld::loop() {
                                          name.c_str(), oceanSeen);
                             }
                         }
+                        // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»; the owner's «делать»;
+                        // [view3d] far_textures): over the next maps each chunk its own picture of their pictures
+                        // (core/far_tiles), baked as the outskirts ask for it - their pictures read once each, small
+                        // (fartiles::kTheirTexels a side at most), those their cells within the outskirts' reach wear
+                        std::map<std::string, OwnGround::Picture> farPictures;  // by the name in lower case
+                        std::vector<fartiles::Source> farSources;
+                        size_t farTiles = 0, farTileBytes = 0;
+                        ULONGLONG farReadMs = 0, farBakeMs = 0;
+                        if (farGround && farTexturesWanted) {
+                            const ULONGLONG readFrom = GetTickCount64();
+                            const int reach = outskirts::kRing + 2 * outskirts::kChunkCells;
+                            for (const FarMap& fm : farMaps) {
+                                const gnd::Ground& fg = fm.g;
+                                if (fg.width <= 0 || fg.height <= 0 ||
+                                    fg.cells.size() < size_t(fg.width) * size_t(fg.height))
+                                    continue;
+                                fartiles::Source src;
+                                src.g = &fg;
+                                const nearring::Piece fp{&fg, fm.dx, fm.dz, fm.lift};
+                                nearring::firstCellOf(full, fp, src.x0, src.y0);
+                                std::vector<uint8_t> used(fg.textures.size(), 0);
+                                for (int ly = 0; ly < fg.height; ++ly)
+                                    for (int lx = 0; lx < fg.width; ++lx) {
+                                        const int X = src.x0 + lx, Y = src.y0 + ly;
+                                        if (X < -reach || Y < -reach || X >= full.width + reach ||
+                                            Y >= full.height + reach)
+                                            continue;
+                                        const gnd::Cell& c = fg.cells[size_t(ly) * size_t(fg.width) + size_t(lx)];
+                                        if (c.top < 0 || size_t(c.top) >= fg.surfaces.size()) continue;
+                                        const int tex = fg.surfaces[size_t(c.top)].texture;
+                                        if (tex >= 0 && size_t(tex) < used.size()) used[size_t(tex)] = 1;
+                                    }
+                                src.textures.resize(fg.textures.size());
+                                bool any = false;
+                                for (size_t t = 0; t < used.size(); ++t) {
+                                    if (!used[t]) continue;
+                                    const std::string key = lower(fg.textures[t]);
+                                    auto it = farPictures.find(key);
+                                    if (it == farPictures.end()) {
+                                        OwnGround::Picture p = picture(fg.textures[t], false);
+                                        const int most = fartiles::kTheirTexels;
+                                        while ((p.width > most || p.height > most) && p.levels.size() > 1) {
+                                            p.levels.erase(p.levels.begin());
+                                            p.width = std::max(p.width >> 1, 1), p.height = std::max(p.height >> 1, 1);
+                                        }
+                                        it = farPictures.emplace(key, std::move(p)).first;
+                                    }
+                                    if (it->second.levels.empty()) continue;
+                                    src.textures[t] = fartiles::Texture{it->second.width, it->second.height,
+                                                                        &it->second.levels};
+                                    any = true;
+                                }
+                                if (!any) continue;
+                                fartiles::prepare(src);  // past their edges their nearest cells
+                                farSources.push_back(std::move(src));
+                            }
+                            farReadMs = GetTickCount64() - readFrom;
+                        }
+                        if (!farSources.empty()) {
+                            ring.farTile = [&](int ox, int oy, float dmin) {
+                                const ULONGLONG bakeFrom = GetTickCount64();
+                                outskirts::FarTile tile;
+                                const int side = fartiles::texelsOfCell(dmin) * outskirts::kChunkCells;
+                                // where none of theirs lies, the far ground's own colour there (its pictures' means)
+                                const nearring::FarGround& fgr = *farGround;
+                                std::vector<uint32_t> px = fartiles::bake(
+                                    farSources, ox, oy, outskirts::kChunkCells, side, [&fgr](float x, float y) {
+                                        const outskirts::FarPoint p = fgr.at(int(std::lround(x)), int(std::lround(y)));
+                                        const float* a = p.albedo[0] >= 0.0f ? p.albedo : outskirts::kEarth;
+                                        uint32_t c = 0xFF000000u;
+                                        for (int ch = 0; ch < 3; ++ch)
+                                            c |= uint32_t(std::clamp(int(a[ch] * 255.0f + 0.5f), 0, 255))
+                                                 << (16 - 8 * ch);
+                                        return c;
+                                    });
+                                if (px.empty()) return tile;
+                                OwnGround::Picture pic;
+                                pic.width = pic.height = side;
+                                pic.levels = fartiles::levelsOf(std::move(px), side);
+                                pic.clamp = true;
+                                for (const std::vector<uint32_t>& l : pic.levels) farTileBytes += l.size() * 4;
+                                tile.texture = int(own->textures.size());
+                                tile.side = side;
+                                own->textures.push_back(std::move(pic));
+                                ++farTiles;
+                                farBakeMs += GetTickCount64() - bakeFrom;
+                                return tile;
+                            };
+                        }
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
+                        ring.farTile = nullptr;  // its pictures and sources this block's alone
+                        if (farGround && farTexturesWanted)
+                            LOG_INFO("far textures: %s - %zu chunks over the next maps in their own pictures (%zu KB), "
+                                     "baked in %llu ms from %zu of theirs read in %llu ms (%zu maps)",
+                                     name.c_str(), farTiles, farTileBytes / 1024,
+                                     static_cast<unsigned long long>(farBakeMs), farPictures.size(),
+                                     static_cast<unsigned long long>(farReadMs), farSources.size());
                         if (merged) {
                             // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river): the ring's nothing at the
                             // outskirts' height - its walls to it end at the land past the ring, not at the editor's 0

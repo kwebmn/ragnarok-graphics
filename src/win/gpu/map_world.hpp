@@ -117,7 +117,7 @@ public:
     void setEaseSeams(bool wanted);
     // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира», ideas 6 and 2; [view3d] far_maps, world_sea):
     // the next maps' real ground past the ring, the world map painting's open sea past a coast; from the next map read
-    void setFarMaps(bool farMaps, bool worldSea);
+    void setFarMaps(bool farMaps, bool worldSea, bool farTextures);  // 3.0.24-beta.155: far_textures
     const OwnGround* ownGround() const { return own_ && own_->map == shown_ ? own_.get() : nullptr; }
     // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
     const AirshipModel* airship() const { return airship_.get(); }
@@ -166,6 +166,7 @@ private:
     bool nearRing_ = false;           // 3.0.24-beta.61
     bool easeSeams_ = true;           // 3.0.24-beta.79
     bool farMaps_ = true, worldSea_ = true;  // 3.0.24-beta.80
+    bool farTextures_ = true;  // 3.0.24-beta.155
     uint32_t asked_ = 0, taken_ = 0;  // 3.0.6-beta.3: the reads' numbers - the last asked for, the last taken
     std::unique_ptr<OwnGround> own_;
     uint32_t ownSerial_ = 0;

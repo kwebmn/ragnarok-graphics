@@ -177,7 +177,8 @@ own_ground::Bend Renderer::Impl::farBendNow() const {
 bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
-    mapWorld.setFarMaps(effects.farMaps, effects.worldSea);  // 3.0.24-beta.80 ([view3d] far_maps, world_sea)
+    // 3.0.24-beta.80 ([view3d] far_maps, world_sea); 3.0.24-beta.155 (far_textures)
+    mapWorld.setFarMaps(effects.farMaps, effects.worldSea, effects.farTextures);
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read
     mapWorld.setOutskirtsRelief(!effects.skyPanorama);  // 3.0.22-beta.16: likewise
     mapWorld.setWallsWanted(ownWallsWanted());  // 3.0.23-beta.6: before the own ground's switch (its re-read)
@@ -946,7 +947,12 @@ bool Renderer::Impl::drawOwnGround() {
         ks.alphaTest = true;
         ks.alphaFunc = d3d7::CMP_GREATEREQUAL;
         ks.alphaRef = 0x80;
+        // 3.0.24-beta.155 (R-PE6GJP): a chunk's own picture of the next maps (OwnGround::Picture::clamp) clamped -
+        // its edge texels on the chunk's edges, the next chunk's alike; repeated, the far side's bled in
+        DrawSetup cs = st;
+        cs.stage[0].addressU = cs.stage[0].addressV = d3d7::TADDRESS_CLAMP;
         const uint32_t state = o.rec.addState(st), blendState = o.rec.addState(bs), keyedState = o.rec.addState(ks);
+        const uint32_t clampState = o.rec.addState(cs);
         // 3.0.20-beta.20: a layer's texture's draw - its state, its pictures (the record's room made by place below)
         // 3.0.20-beta.71 (core/room_blocks): a house's blocks dressed in their rooms' wall pictures show them in
         // the 3D view alone - from above their faces take the makers' black they had
@@ -954,7 +960,8 @@ bool Renderer::Impl::drawOwnGround() {
         const auto drawOf = [&](uint8_t layer, size_t t) {
             DrawCmd cmd;
             const bool keyed = t < g->textures.size() && g->textures[t].keyed;
-            cmd.state = layer == terrain::kGround ? (keyed ? keyedState : state) : blendState;
+            const bool clamped = t < g->textures.size() && g->textures[t].clamp;  // 3.0.24-beta.155
+            cmd.state = layer == terrain::kGround ? (keyed ? keyedState : clamped ? clampState : state) : blendState;
             const size_t shown = !dressedShown && t < g->fromAbove.size() && g->fromAbove[t] >= 0
                                      ? size_t(g->fromAbove[t])
                                      : t;

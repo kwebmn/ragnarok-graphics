@@ -2,11 +2,13 @@
 // world an island in the sky): the land round a map past its ground's edges - the edge's heights going over into hills
 // and mountains to the horizon, the edge's texture, a lightmap cell of the map's mean light, each chunk's skirt
 #include <cmath>
+#include <map>
 #include <set>
 #include <vector>
 
 #include <algorithm>
 
+#include "core/far_tiles.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "test.hpp"
@@ -679,6 +681,52 @@ TEST(outskirts_the_next_maps_in_their_own_colours) {
         }
     }
     CHECK(far > 0 && near > 0);
+}
+
+// 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»): over the next maps each chunk its own picture
+// of their pictures (Options::farTile) - asked once a chunk, its quads in it, their UVs its edge texels' centres at the
+// chunk's edges, their colours grey (the picture carries theirs); the plain picture no longer
+TEST(outskirts_the_next_maps_in_their_chunks_pictures) {
+    const gnd::Ground g = groundOf();  // 16 x 16
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.farTexture = 5;
+    o.farGround = [](int x, int, outskirts::FarPoint& out) {
+        if (x < 40) return false;  // the next map far east
+        out.height = -20.0f, out.share = 1.0f, out.light = 1.0f;
+        out.albedo[0] = 0.8f, out.albedo[1] = 0.6f, out.albedo[2] = 0.3f;
+        return true;
+    };
+    std::map<std::pair<int, int>, int> asked;
+    std::map<int, int> sideOf;
+    int next = 100;
+    o.farTile = [&](int ox, int oy, float dmin) {
+        ++asked[{ox, oy}];
+        const outskirts::FarTile t{next++, fartiles::texelsOfCell(dmin) * outskirts::kChunkCells};
+        sideOf[t.texture] = t.side;
+        return t;
+    };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    for (const auto& a : asked) CHECK(a.second == 1);
+    int tiles = 0, checked = 0;
+    for (const terrain::Chunk& ch : m.chunks)
+        for (uint32_t b = ch.firstBatch; b < ch.firstBatch + ch.batchCount; ++b) {
+            const terrain::Batch& bt = m.batches[b];
+            CHECK(bt.texture != 5);
+            if (bt.texture < 100) continue;
+            ++tiles;
+            const int side = sideOf[bt.texture];
+            for (uint32_t k = bt.firstVertex; k < bt.firstVertex + bt.vertexCount; ++k) {
+                const terrain::Vertex& v = m.vertices[k];
+                const int r = int((v.color >> 16) & 0xFFu), gr = int((v.color >> 8) & 0xFFu), bl = int(v.color & 0xFFu);
+                CHECK(r == gr && gr == bl);
+                const float cx = std::round(v.pos[0] / g.zoom + 8.0f), cy = std::round(v.pos[2] / g.zoom + 8.0f);
+                CHECK(std::fabs(v.uv[0] - fartiles::uvOf(cx - float(ch.cellX), outskirts::kChunkCells, side)) < 1e-4f);
+                CHECK(std::fabs(v.uv[1] - fartiles::uvOf(cy - float(ch.cellY), outskirts::kChunkCells, side)) < 1e-4f);
+                ++checked;
+            }
+        }
+    CHECK(tiles > 0 && tiles == int(asked.size()) && checked > 0);
 }
 
 // 3.0.24-beta.93 (the desktop check 29.11, morocc south: the near ring's field a table with cliff walls over the flat

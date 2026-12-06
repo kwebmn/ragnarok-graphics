@@ -36,6 +36,12 @@ struct FarPoint {
     // 3.0.24-beta.92: its own colour there (its pictures' means, 0-1), < 0 none
     float albedo[3] = {-1.0f, -1.0f, -1.0f};
 };
+constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};  // 3.0.24-beta.92: a next map's colour not known at a corner
+// 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»): a chunk's own picture over the next maps
+// (core/far_tiles, baked by the caller when first asked) - its texture in the atlas and its side; texture -1 none
+struct FarTile {
+    int texture = -1, side = 0;
+};
 struct Options {
     int ring = kRing;
     bool water = false;  // the map's water: its level (up along -y, under it greater)
@@ -67,6 +73,10 @@ struct Options {
     // the atlas's - the land over the next maps (their share 1/2 or more) drawn in it, its vertices' colours their own
     // albedo times the light (-1: the edge's picture as before)
     int farTexture = -1;
+    // 3.0.24-beta.155 (R-PE6GJP): the chunk's own picture of the next maps' pictures, asked once a chunk (its first
+    // corner on our grid, its least distance off the map's edge) - its quads over them drawn in it (their UVs
+    // fartiles::uvOf, their colours grey: the picture carries theirs); none (-1): farTexture as before
+    std::function<FarTile(int ox, int oy, float dmin)> farTile;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the
