@@ -8,6 +8,48 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.156 (R-GHNBP2, malangdo: «горизонт чтото не такой как надо. возможно если там океан то имеет
+        // смысл рисовать воду»): the climate strip marched to its land (1024 steps); the open ocean round a map whose
+        // outline lies under its water
+        {"horizon_ocean_156", "3.0.24-beta.156", "view3d.panorama",
+         {"3D view: malangdo's horizon the open ocean, no mountains floating in the sky",
+          "3D-режим: обрій malangdo - відкритий океан, без гір у повітрі",
+          "3D-режим: горизонт malangdo - открытый океан, без гор в воздухе"},
+         {"On malangdo (then jawaii) in the 3D view look at the horizon all round: the open sea with a few islands far "
+          "off, no green plain past the sea, no mountains or green patches floating over a band of sky. "
+          "uaro-graphics.log: «horizon: malangdo - the Ocean climate on the CPU (N ms, 2048x192)», the next time «... "
+          "from the cache». On a map of the world sheet (prt_fild08) its horizon as before. To compare: Alt+O, 3D "
+          "view, Sky and horizon, Horizon panorama.",
+          "На malangdo (потім jawaii) у 3D-режимі гляньте на обрій довкола: відкрите море з кількома островами "
+          "вдалині, без зеленої рівнини за морем, без гір і зелених плям, що висять над смугою неба. "
+          "uaro-graphics.log: «horizon: malangdo - the Ocean climate on the CPU (N ms, 2048x192)», наступного разу "
+          "«... from the cache». На карті листа світу (prt_fild08) обрій як раніше. Щоб порівняти: Alt+O, 3D-режим, "
+          "«Небо й обрій», «Панорама обрію».",
+          "На malangdo (затем jawaii) в 3D-режиме посмотрите на горизонт вокруг: открытое море с несколькими "
+          "островами вдали, без зелёной равнины за морем, без гор и зелёных пятен, висящих над полосой неба. "
+          "uaro-graphics.log: «horizon: malangdo - the Ocean climate on the CPU (N ms, 2048x192)», в следующий раз "
+          "«... from the cache». На карте листа мира (prt_fild08) горизонт как раньше. Чтобы сравнить: Alt+O, "
+          "3D-режим, «Небо и горизонт», «Панорама горизонта»."}},
+        // 3.0.24-beta.156 (R-GHNBP2: «какая то проблема с дальностью прорисовки»): a map with no near ring reaches
+        // out as a ring would (own_ground::loneReach) - its water not cut at the sight's 1250, the world's bend on
+        {"lone_reach_156", "3.0.24-beta.156", "view3d.near_maps",
+         {"3D view: malangdo seen far - the sea whole to the horizon, no white band",
+          "3D-режим: malangdo видно далеко - море суцільне до обрію, без білої смуги",
+          "3D-режим: malangdo видно далеко - море сплошное до горизонта, без белой полосы"},
+         {"On malangdo in the 3D view look across the sea away from the island and over it: the water goes on with no "
+          "white band between the near water and the sea past the map's edge; the island's far side and its ships "
+          "seen from afar, the sea curving away under the horizon as on maps with neighbours (alberta). The frame "
+          "rate as on alberta. Needs Alt+O, 3D view, Sky and horizon, Neighbouring maps up close on (off: as before, "
+          "the view ends at the sight).",
+          "На malangdo у 3D-режимі гляньте через море від острова і над ним: вода тягнеться далі без білої смуги між "
+          "ближньою водою і морем за краєм карти; дальній бік острова і кораблі видно здалеку, море йде під обрій, "
+          "як на картах із сусідами (alberta). Частота кадрів як на alberta. Потрібно Alt+O, 3D-режим, «Небо й "
+          "обрій», «Сусідні карти поруч» увімкнено (вимкнено - як раніше, вид закінчується на дальності огляду).",
+          "На malangdo в 3D-режиме посмотрите через море от острова и над ним: вода тянется дальше без белой полосы "
+          "между ближней водой и морем за краем карты; дальнюю сторону острова и корабли видно издалека, море уходит "
+          "под горизонт, как на картах с соседями (alberta). Частота кадров как на alberta. Нужно Alt+O, 3D-режим, "
+          "«Небо и горизонт», «Соседние карты рядом» включено (выключено - как раньше, вид заканчивается на дальности "
+          "обзора)."}},
         // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»; the owner's «делать»): the next
         // maps' land past the near ring in their own textures, small - each chunk's own picture (core/far_tiles)
         {"far_textures_155", "3.0.24-beta.155", "view3d.far_textures",
