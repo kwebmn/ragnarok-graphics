@@ -97,7 +97,7 @@ void Renderer::Impl::horizonFrame() {
                                                                        ringOf->zoom * 0.5f)
                                  : 0.0f;
     const HorizonBaker::Ask a =
-        horizonAsk(mapName, gameDir, effects.farLandmarks, level, *g, mapWorld.axes(), nearCut);
+        horizonAsk(mapName, gameDir, effects.farLandmarks, level, *g, mapWorld.axes(), mapWorld.world(), nearCut);
     horizonBaker.ask(a);
     HorizonBaker::Result r;
     if (horizonBaker.take(r)) {

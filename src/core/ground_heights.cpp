@@ -172,6 +172,20 @@ bool heightAt(const Ground& g, float x, float z, float& y) {
     return true;
 }
 
+float rimUnderWater(const Ground& g, float level) {
+    if (g.width <= 0 || g.height <= 0 || g.corners.size() < size_t(g.width) * size_t(g.height) * 4) return 0.0f;
+    size_t under = 0, all = 0;
+    const auto corner = [&](int x, int y) {  // the outline's corner (x, y), 0..width by 0..height
+        const int cx = std::min(x, g.width - 1), cy = std::min(y, g.height - 1);
+        const int k = (x > cx ? 1 : 0) + (y > cy ? 2 : 0);
+        under += g.corners[(size_t(cy) * size_t(g.width) + size_t(cx)) * 4 + size_t(k)] > level ? 1 : 0;
+        ++all;
+    };
+    for (int x = 0; x <= g.width; ++x) corner(x, 0), corner(x, g.height);
+    for (int y = 1; y < g.height; ++y) corner(0, y), corner(g.width, y);
+    return float(under) / float(all);
+}
+
 map::Point outOfWall(const Ground& g, const map::Point& place) {
     float top = 0.0f;
     if (!heightAt(g, place.x, place.z, top) || !(top < place.y - kSetIn)) return place;  // up along -y

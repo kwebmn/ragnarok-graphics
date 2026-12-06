@@ -350,3 +350,47 @@ TEST(horizon_karst_towers_stand_apart) {
         CHECK(longest < kSamples / 30);  // none wider than 12 degrees of the ring
     }
 }
+
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «горизонт чтото не такой как надо. возможно если там океан то имеет смысл
+// рисовать воду»): a map off the world sheet in the sea - its outline mostly under its water - takes the open ocean
+// with a few islands far off, not its region's land (malangdo, of none: Prontera's green hills past the sea)
+TEST(horizon_ocean_round_a_map_in_the_sea) {
+    CHECK(horizon::climateRegion("malangdo", "", true) == "Ocean");
+    CHECK(horizon::climateRegion("malangdo", "", false).empty());
+    CHECK(horizon::climateRegion("jawaii", "", true) == "Comodo");          // its tropical sea as before
+    CHECK(horizon::climateRegion("alberta", "Alberta", true) == "Alberta");  // a sea's region keeps its own
+    CHECK(horizon::climateRegion("ama_in01", "Amatsu", true) == "Ocean");
+    CHECK(horizon::climateRegion("ama_in01", "Amatsu", false) == "Amatsu");
+    const horizon::Climate ocean = horizon::climateOf("Ocean");
+    CHECK(ocean.land == Land::Sea);
+    for (const char* r : {"", "Alberta", "Comodo", "Payon", "Niflheim", "Glast Heim", "Veins", "Rachel"})
+        CHECK(horizon::climateOf(r).seed != ocean.seed);
+    // its islands few: some land along the horizon all round, far less than in Comodo's sea of rocky islands
+    const auto landAlong = [](const horizon::Climate& c) {
+        int land = 0;
+        for (int k = 0; k < 720; ++k) {
+            const float a = 6.2831853f * float(k) / 720.0f, rise = -0.001f, flat = std::sqrt(1.0f - rise * rise);
+            const horizon::Hit h = horizon::march(c, 950.0f, horizon::kEyeHeight, flat * std::cos(a), rise,
+                                                  flat * std::sin(a), horizon::kClimateSteps, 6.2831853f / 2048.0f);
+            land += h.hit && !horizon::onSea(c, h.height) ? 1 : 0;
+        }
+        return land;
+    };
+    const int few = landAlong(ocean), many = landAlong(horizon::climateOf("Comodo"));
+    std::printf("  the land along the horizon: the ocean's %d of 720, Comodo's %d\n", few, many);
+    CHECK(few > 0 && few * 3 < many);
+}
+
+// 3.0.24-beta.156: a sea's strip under its horizon the sea - a ray down within the map meets it there (the land's
+// climates leave that to the game's own world): what the sky pass goes on with under the strip, not the sky's white
+TEST(horizon_sea_under_its_horizon) {
+    const float rise = -0.2f, flat = std::sqrt(1.0f - rise * rise), pixel = 6.2831853f / 2048.0f;
+    for (const char* region : {"Ocean", "Comodo", "Alberta"}) {
+        const horizon::Climate c = horizon::climateOf(region);
+        const horizon::Hit h = horizon::march(c, 950.0f, horizon::kEyeHeight, flat, rise, 0.0f, 64, pixel);
+        CHECK(h.hit && h.coverage == 1.0f && horizon::onSea(c, h.height));
+    }
+    const horizon::Hit land =
+        horizon::march(horizon::climateOf("Prontera"), 950.0f, horizon::kEyeHeight, flat, rise, 0.0f, 64, pixel);
+    CHECK(!land.hit && land.coverage == 0.0f);
+}

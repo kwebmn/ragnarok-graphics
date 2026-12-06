@@ -55,7 +55,7 @@ float farLand(const Climate& c, float x, float z, float far, float hills) {
     }
     case Land::Sea: {  // islands out of the sea (below 0)
         const float isl = 0.5f + 0.5f * fbm(mx, mz, 6, c.seed + 3);
-        const float land = smooth(0.56f, 0.70f, isl);
+        const float land = smooth(c.islands, c.islands + 0.14f, isl);  // 3.0.24-beta.156: the ocean's fewer
         const float e = 0.5f + 0.5f * eroded(mx * 3.0f, mz * 3.0f, 7, c.seed + 11);
         // 3.0.22-beta.13 (R-VDN9YH): low near the map, whole far off as the other lands' mountains - Comodo's stood
         // whole a step past the beach, a green wall up to the strip's roof
@@ -200,7 +200,18 @@ Hit march(const Climate& c, float mapRadius, float eyeHeight, float dirX, float 
     if (flat < 1e-4f) return out;
     const float maxH = std::max(c.mountAmp, 0.0f) + c.hillAmp + 200.0f, tMax = 80000.0f;
     float t = mapRadius / flat, prev = t, least = 1e9f;
-    if (eyeHeight + dirUp * t <= 0.0f) return out;  // it meets the ground within the map: the game's own
+    if (eyeHeight + dirUp * t <= 0.0f) {  // it meets the ground within the map: the game's own
+        // 3.0.24-beta.156 (R-GHNBP2): a sea's there the sea - under the strip (the sky pass goes on with its last
+        // row) the sea where the game's world leaves a gap, not the sky's white
+        if (c.land != Land::Sea) return out;
+        out.hit = true;
+        out.distance = t;
+        out.x = dirX * t;
+        out.z = dirZ * t;
+        out.height = 0.0f;
+        out.coverage = 1.0f;
+        return out;
+    }
     int i = 0;
     for (; i < steps && t < tMax; ++i) {
         const float x = dirX * t, y = eyeHeight + dirUp * t, z = dirZ * t;

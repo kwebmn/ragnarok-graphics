@@ -23,13 +23,19 @@ struct Climate {
     float mountStart = 3000.0f, mountFull = 9000.0f;       // where they begin to rise and stand whole
     float snowLine = 1500.0f, treeLine = 1300.0f;
     float haze = 2.6e-5f;  // the air's thickness: 1 - exp(-distance x haze) of the haze's colour
+    // 3.0.24-beta.156: Land::Sea's islands - where its island mask's land begins (0..1; the higher, the fewer)
+    float islands = 0.56f;
     Rgb grass, forest, rock, snow, sand;
 };
 // region_look's names ("Prontera", "Glast Heim"...); "" or unknown -> the default (Prontera's)
 Climate climateOf(const std::string& region);
 // 3.0.22-beta.17 (R-AN347W, jawaii: snowy Alps behind a tropical island): the region whose climate `map` takes - its
-// own (region_look's) or, with none, another's where its land is like it (jawaii the sea's, Comodo's)
-std::string climateRegion(const std::string& map, const std::string& lookRegion);
+// own (region_look's) or, with none, another's where its land is like it (jawaii the sea's, Comodo's).
+// 3.0.24-beta.156 (R-GHNBP2, malangdo of none: Prontera's green hills past the ocean): `seaRound` - its outline
+// mostly under its water (kOceanRim of it, ground_heights::rimUnderWater) - "Ocean", the open sea with a few islands
+// far off, unless its own climate is a sea's already (Alberta's, Comodo's; jawaii's Comodo)
+constexpr float kOceanRim = 0.5f;
+std::string climateRegion(const std::string& map, const std::string& lookRegion, bool seaRound = false);
 
 // The strip: the full circle wide, «rise» (the sine of the elevation, as the sky's skyAlong uses it) from kRiseLow at
 // the bottom row to kRiseHigh at the top
@@ -73,6 +79,10 @@ struct Key {
 //   [38-43] projection:   sand rgb, 0, 0, 0
 constexpr int kPackedFloats = 44;
 constexpr float kEyeHeight = 40.0f;  // the bake's eye over the map's ground
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «горизонт чтото не такой как надо»): the climate strip's ray steps at most (a
+// map off the world sheet) - the weak level's 64 ran out on the rays between the near land and the far peaks: the
+// peaks floated over a band of sky, the land along the horizon a flat wall where the steps ran out
+constexpr int kClimateSteps = 1024;
 void pack(const Climate& c, float mapRadius, const float sun[3], const Level& level, int row0, int row1,
           float out[kPackedFloats]);
 

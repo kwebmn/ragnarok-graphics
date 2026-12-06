@@ -16,6 +16,7 @@
 #include "core/ground_heights.hpp"
 #include "core/horizon.hpp"
 #include "core/map_axes.hpp"
+#include "core/rsw.hpp"
 
 namespace uagfx::gpu {
 
@@ -59,10 +60,10 @@ private:
     bool asked_ = false;
 };
 
-// The ask for a map now (both renderers' horizonFrame): its climate's region, the strip of the card's level, the
-// map's size, the axes found (1 while not known)
+// The ask for a map now (both renderers' horizonFrame): its climate's region (the ocean's in the sea: its world's
+// water over most of its outline), the strip of the card's level, the map's size, the axes found (1 while not known)
 HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
                              const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
-                             float nearCut = 0.0f);
+                             const rsw::World* world, float nearCut = 0.0f);
 
 }  // namespace uagfx::gpu
