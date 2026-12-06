@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.24-beta.156 — what's new · 2026-12-06
+
+- The horizon in the 3D view on malangdo and other maps in the sea off the world sheet: now the open ocean all round, with a few islands far off. Until now there was a green plain, like Prontera's. When a map's edge lies almost all under its water, the driver takes the ocean's horizon (a report from malangdo).
+- Fixed mountains hanging in the sky over the horizon of such maps. The ray that draws the horizon's strip stopped before it reached the far peaks. Now it goes on to its land. The strip is drawn anew by itself the first time you enter the map.
+- Maps with no neighbours (malangdo) are now seen in the 3D view as far as maps with neighbours. Until now the map's water ended at the sight's distance, and between it and the sea past the map's edge there was a white band of sky. Now the whole map is seen, and the world curves away under the horizon, as on alberta. Works with Alt+O, 3D view, Sky and horizon, Neighbouring maps up close on and the own ground up on the video card. Turned off, it is as before.
+
 # uaRO Graphics 3.0.24-beta.155 — what's new · 2026-12-06
 
 - The land far off past the neighbouring maps in the 3D view now wears the next maps' own textures, made small: grass, sand, rock, roads, the sea's floor. Until now it had one colour per point, and mountains far off looked plain (a report from cmd_fild02). For each square of the far land (32 by 32 cells) the driver makes its own picture from the next maps' textures while the map loads. The maps' edges and their black borders are filled with the same maps' land nearby, with no stripes. Works in Direct3D 12. To turn it off: Alt+O, 3D view, Sky and horizon, The next maps' textures (from the next map on). Then the plain colours come back as before.
