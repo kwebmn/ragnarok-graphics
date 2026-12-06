@@ -18,6 +18,14 @@ struct GameRow {
     uint32_t value;    // the chosen one (0 or 1)
 };
 constexpr GameRow kRows[3] = {{0x60, 0x68}, {0x6C, 0x74}, {0x78, 0x80}};
+// 3.0.24-beta.155 (R-P2WMJ4, 3.0.21 on lhz_fild01: uaRO.exe 0x48587E read at 0x3f7d9fbe a moment after our «a choice
+// pressed»): the window's mode (+0x88, set as it is made - 0x484990) tells the rows the game made. kModeSettings (a
+// party's settings, made by 0xF5): all three; 5 (a party being made, 0xB4 - its OK asks the name, window 0x35): the
+// things' two alone - 0x484A02 jumps past the experience row, and its two pointers (+0x60, +0x64) keep whatever the
+// heap held (the constructor 0x484930 clears +0x84 and +0x88 alone). A choice pressed «from» such a pointer has the
+// game call it (0x48585B: the sender is that row's)
+constexpr uint32_t kMode = 0x88, kModeSettings = 0x46;
+bool rowMade(uint32_t mode, int row);  // whether the game made the row's two radio buttons
 
 struct Texts {
     std::string title, ok, cancel, leaderOnly;

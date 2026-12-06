@@ -95,3 +95,16 @@ TEST(party_setup_things_set_when_the_party_is_made) {
     const std::vector<partysetup::Words> w2 = partysetup::words(L, sh, t);
     CHECK(std::none_of(w2.begin(), w2.end(), [&](const partysetup::Words& x) { return x.text == t.thingsFixed; }));
 }
+
+// 3.0.24-beta.155 (R-P2WMJ4: uaRO.exe 0x48587E read at 0x3f7d9fbe a moment after our «a choice pressed»): the game
+// makes the experience row's buttons for a party's settings alone - while a party is made their two pointers are
+// whatever the heap held, and a press «from» one has the game call it
+TEST(party_setup_rows_made_by_the_windows_mode) {
+    namespace ps = uagfx::partysetup;
+    CHECK(ps::kMode == 0x88 && ps::kModeSettings == 0x46);
+    for (int r = 0; r < 3; ++r) CHECK(ps::rowMade(ps::kModeSettings, r));  // 0x484A02 falls into row 0, then 1 and 2
+    CHECK(!ps::rowMade(5, 0));  // a party being made: 0x484A02 jumps past it
+    CHECK(ps::rowMade(5, 1) && ps::rowMade(5, 2));                          // the things' rows made in any mode
+    CHECK(!ps::rowMade(0, 0) && ps::rowMade(0, 1));                         // a mode not set: as made
+    CHECK(!ps::rowMade(ps::kModeSettings, 3) && !ps::rowMade(ps::kModeSettings, -1));
+}

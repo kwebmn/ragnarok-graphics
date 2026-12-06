@@ -126,12 +126,28 @@ void send(State& s, uint32_t sender, int id, const char* what) {
     s.key.clear();
 }
 
+// 3.0.24-beta.155 (R-P2WMJ4): a row's radio button - only one the game made (its window's mode) and a game object (its
+// vtable in uaRO.exe's): the experience row's pointers are the heap's leftovers while a party is being made
+uint32_t radio(uint32_t window, int row, int choice) {
+    if (row < 0 || row > 2 || choice < 0 || choice > 1 || !ps::rowMade(read32(window + ps::kMode), row)) return 0;
+    const uint32_t button = read32(window + ps::kRows[row].buttons + 4 * uint32_t(choice));
+    return gameObject(button) ? button : 0;
+}
+
 void choose(State& s, int row, int choice) {
     const uint32_t window = gameSetup();
     if (!window || row < 0 || row > 2 || choice < 0 || choice > 1) return;
     if (!ps::changeable(s.show, row)) return;  // 3.0.11-beta.200: the things' as the party was made
-    const uint32_t button = read32(window + ps::kRows[row].buttons + 4 * uint32_t(choice));
-    if (button) send(s, button, ps::kChooseMsg, "a choice pressed (its radio button)");
+    const uint32_t button = radio(window, row, choice);
+    if (button) {
+        send(s, button, ps::kChooseMsg, "a choice pressed (its radio button)");
+    } else {
+        static int told = 0;
+        if (told++ < 5)
+            LOG_INFO("party setup: row %d's choice not pressed - the game made no radio button there (its window's "
+                     "mode 0x%X)",
+                     row, unsigned(read32(window + ps::kMode)));
+    }
 }
 
 }  // namespace
@@ -162,7 +178,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetH = targetHeight;
     for (int r = 0; r < 3; ++r) {
         s.show.values[r] = read32(window + ps::kRows[r].value) ? 1 : 0;
-        s.show.present[r] = read32(window + ps::kRows[r].buttons) && read32(window + ps::kRows[r].buttons + 4);
+        s.show.present[r] = radio(window, r, 0) && radio(window, r, 1);  // 3.0.24-beta.155: made ones alone
     }
     s.show.canChange = read32(kParty) == 0 || read32(kLeader) != 0;
     s.show.thingsFixed = read32(kParty) != 0;  // 3.0.11-beta.200: a party already - its experience alone sent
