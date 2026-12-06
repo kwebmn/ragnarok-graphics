@@ -331,3 +331,21 @@ TEST(ground_heights_bare_cells_by_the_files_place) {
     none.width = 2, none.height = 2;
     CHECK(!ground_heights::bareAt(none, 5.0f, -5.0f));  // not known: as before
 }
+
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «если там океан то имеет смысл рисовать воду»): how much of a map's outline lies
+// under its water - a map in the sea (all of it there) takes the open ocean for its horizon
+TEST(ground_heights_rim_under_water) {
+    ground_heights::Ground g;
+    g.width = 4, g.height = 4;
+    g.corners.assign(size_t(4 * 4 * 4), -10.0f);  // 10 up: dry over a level 5 up (up along -y)
+    CHECK_EQ(ground_heights::rimUnderWater(g, -5.0f), 0.0f);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 2; ++x)
+            for (int k = 0; k < 4; ++k) g.corners[(size_t(y) * 4 + size_t(x)) * 4 + size_t(k)] = 10.0f;  // west: deep
+    // the outline's 16 corners: two of the south's five, two of the north's, the west side's three between them
+    CHECK(std::fabs(ground_heights::rimUnderWater(g, -5.0f) - 7.0f / 16.0f) < 1e-6f);
+    for (float& h : g.corners) h = 10.0f;
+    CHECK_EQ(ground_heights::rimUnderWater(g, -5.0f), 1.0f);
+    const ground_heights::Ground none;
+    CHECK_EQ(ground_heights::rimUnderWater(none, -5.0f), 0.0f);
+}

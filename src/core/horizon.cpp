@@ -111,6 +111,15 @@ Climate of(const std::string& region) {
         if (region == "Comodo") c.grass = {0.24f, 0.48f, 0.16f};
         return c;
     }
+    if (region == "Ocean") {  // 3.0.24-beta.156 (R-GHNBP2): the open sea round a map in it, a few islands far off
+        Climate c = with(base, Land::Sea, 97);
+        c.islands = 0.70f;
+        c.mountAmp = 1200.0f;
+        c.mountFreq = 1.0f / 6500.0f;
+        c.snowLine = 99999.0f;
+        c.haze = 2.8e-5f;
+        return c;
+    }
     if (region == "Hugel") {  // gentle rolling hills
         Climate c = with(base, Land::Hills, 59);
         c.mountAmp = 1800.0f;
@@ -167,10 +176,11 @@ Climate of(const std::string& region) {
 
 Climate climateOf(const std::string& region) { return of(region); }
 
-std::string climateRegion(const std::string& map, const std::string& lookRegion) {
-    if (!lookRegion.empty()) return lookRegion;
-    if (map == "jawaii") return "Comodo";  // a tropical island in the sea
-    return lookRegion;
+std::string climateRegion(const std::string& map, const std::string& lookRegion, bool seaRound) {
+    std::string own = lookRegion;
+    if (own.empty() && map == "jawaii") own = "Comodo";  // a tropical island in the sea
+    if (seaRound && of(own).land != Land::Sea) return "Ocean";
+    return own;
 }
 
 Level levelForCard(int card) {

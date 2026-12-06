@@ -153,11 +153,14 @@ std::string HorizonBaker::Ask::text() const {
 
 HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
                              const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
-                             float nearCut) {
+                             const rsw::World* world, float nearCut) {
     HorizonBaker::Ask a;
     a.map = map;
     a.gameDir = gameDir;
-    a.region = horizon::climateRegion(map, region_look::of(map, 100).region);  // 3.0.22-beta.17
+    // 3.0.24-beta.156 (R-GHNBP2, malangdo): a map in the sea - its outline mostly under its water - the open ocean
+    const bool seaRound = world && world->waterKnown &&
+                          ground_heights::rimUnderWater(g, world->waterLevel) >= horizon::kOceanRim;
+    a.region = horizon::climateRegion(map, region_look::of(map, 100).region, seaRound);  // 3.0.22-beta.17
     a.k = float(std::clamp(farLandmarks, 1, 4));
     a.w = level.width, a.h = level.height;
     a.mapRadius = 0.5f * float(std::max(g.width, g.height)) * g.zoom;
@@ -315,8 +318,10 @@ void HorizonBaker::loop() {
         }
         if (!real) {  // off the sheet: the climate's invented land, at the weak cards' size (cached too)
             const horizon::Level lv = horizon::levelForCard(1);
-            char radius[32];
-            std::snprintf(radius, sizeof radius, " %.0f", double(a.mapRadius));
+            // 3.0.24-beta.156 (R-GHNBP2): marched kClimateSteps (the weak level's 64 floated the far peaks) - the
+            // steps in the key, the strips of 64 baked anew
+            char radius[48];
+            std::snprintf(radius, sizeof radius, " %.0f, %d steps", double(a.mapRadius), horizon::kClimateSteps);
             const std::string key = realhz::cacheKey(realhz::kBakeVersion, 0.0f, fnv(a.region),
                                                      {"climate " + a.region + radius}, lv.width, lv.height);
             const ULONGLONG c0 = GetTickCount64();
@@ -326,7 +331,8 @@ void HorizonBaker::loop() {
                          static_cast<unsigned long long>(GetTickCount64() - c0));
             } else {
                 realhz::begin(strip, lv.width, lv.height);
-                realhz::proceduralStrip(strip, horizon::climateOf(a.region), a.mapRadius, lv.steps, run);
+                realhz::proceduralStrip(strip, horizon::climateOf(a.region), a.mapRadius, horizon::kClimateSteps,
+                                        run);
                 if (another()) continue;
                 keep(a.gameDir, path, key, strip);
                 LOG_INFO("horizon: %s - the %s climate on the CPU (%llu ms, %dx%d)", a.map.c_str(),

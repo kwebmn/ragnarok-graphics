@@ -45,6 +45,10 @@ bool bareAt(const Ground& g, float x, float z);
 bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error);
 // The ground's height at the map file's (x, z) - its cell's top across its corners; false off the map.
 bool heightAt(const Ground& g, float x, float z, float& y);
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «если там океан то имеет смысл рисовать воду»): the share of the map's outline
+// under the water at `level` - its corners round the map (a corner's height the cell's it begins, the last row's and
+// column's far corners theirs) deeper than the level, up along -y; 0 with no ground known
+float rimUnderWater(const Ground& g, float level);
 // 3.0.18-beta.191 (R-F7U2Q6 «огонь за стенами не прячится с факлов»): a map torch's place (the file's) out of the wall
 // its makers set it into - a place whose cell's top stands more than kSetIn above it moved across to the nearest side
 // of that cell whose neighbour's top is not (the face it hangs on), half a unit past it; as it was when that side is
