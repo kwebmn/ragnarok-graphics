@@ -249,3 +249,39 @@ TEST(solids_bars_stop_at_a_holey_walls_opaque_part) {
     const float eyeHigh[3] = {0, -39, 0};
     CHECK(s.meetsSeen(eyeHigh, high) < 0.0f);              // through a hole (the top quarter)
 }
+
+// 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): a model the 3D view hides (a field's painted copy of the town beside it,
+// win/model_census) no wall for the camera - its triangles, the holey ones too, let go; still known (no box for it)
+TEST(solids_a_hidden_node_is_no_wall) {
+    std::vector<float> v;
+    std::vector<solids::Face> f;
+    wall(v, f, 10.0f, -20.0f, 20.0f, -40.0f, 0.0f);
+    std::vector<float> v2;
+    std::vector<solids::Face> f2;
+    wall(v2, f2, 30.0f, -20.0f, 20.0f, -40.0f, 0.0f);
+    std::vector<float> v3;
+    std::vector<solids::Face> f3;
+    wall(v3, f3, 20.0f, -20.0f, 20.0f, -40.0f, 0.0f, true);  // holey, its opacity known: the bars' alone
+    uint8_t bits[solids::kMaskBytes];
+    std::fill(bits, bits + solids::kMaskBytes, uint8_t(0xFF));
+    solids::Set s;
+    const int16_t mask = s.addMask(5, bits);
+    for (solids::Face& face : f3) face.mask = mask;
+    s.add(1, v.data(), v.size() / 3, f.data(), f.size());
+    s.add(2, v2.data(), v2.size() / 3, f2.data(), f2.size());
+    s.add(3, v3.data(), v3.size() / 3, f3.data(), f3.size());
+    const float eye[3] = {0, -20, 0}, far[3] = {40, -20, 0};
+    CHECK(std::fabs(s.meets(eye, far) - 0.25f) < 0.01f);  // the first wall at x 10
+    s.drop(1);
+    CHECK(std::fabs(s.meets(eye, far) - 0.75f) < 0.01f);  // the next at x 30
+    CHECK(std::fabs(s.meetsSeen(eye, far) - 0.5f) < 0.01f);  // the bars: the holey one at x 20
+    s.drop(3);
+    CHECK(std::fabs(s.meetsSeen(eye, far) - 0.75f) < 0.01f);
+    CHECK(s.has(1) && s.has(3));  // known: not its box in its place
+    s.drop(9);                    // never seen: known from now on (none of it a wall)
+    CHECK(s.has(9));
+    s.add(9, v.data(), v.size() / 3, f.data(), f.size());
+    CHECK(std::fabs(s.meets(eye, far) - 0.75f) < 0.01f);
+    s.drop(2);
+    CHECK(s.meets(eye, far) < 0.0f);
+}

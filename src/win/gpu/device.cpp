@@ -2475,6 +2475,12 @@ void Renderer::setStartSink(StartSink sink, void* context) {
     if (remote_) remote_->setStartSink(sink, context);
 }
 
+void Renderer::setLeftOutSink(LeftOutSink sink, void* context) {  // 3.0.24-beta.159
+    impl_->leftOutSink = sink;
+    impl_->leftOutContext = context;
+    if (remote_) remote_->setLeftOutSink(sink, context);
+}
+
 void Renderer::setIconSink(IconSink sink, void* context) {
     impl_->iconSink = sink;
     impl_->iconContext = context;
@@ -3412,6 +3418,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
     Impl& m = *impl_;
     Impl::CpuTime presentCpu(m.cpuTicks);       // 0.86
     RunTime presentRun(m.runCycles, m.runTsc);  // 3.0.19-beta.52
+    m.tellLeftOut();                            // 3.0.24-beta.159
     uint32_t picked = 0;  // 2.3, uaRO Studio: the frame after the key is whole - what it drew under the cursor
     if (m.pick.due(picked) && m.ai) m.ai->writePick(picked, int(m.pick.x()), int(m.pick.y()));
     if (m.abWanted) {

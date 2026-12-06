@@ -688,9 +688,9 @@ void boxesOnTheWay(uint32_t node, int depth, const float head[3], const float ey
             // 3.0.20-beta.70 (the owner's pick 1): a model the game has drawn is known by its own triangles
             // (win/model_census solidsNow) - its box is no wall then
             uint32_t root = 0;
-            if (g_state.cameraWalls && readGame(model + kModelRoot, &root, 4) && root &&
-                modelcensus::solidsNow().has(root))
-                continue;
+            if (!readGame(model + kModelRoot, &root, 4)) root = 0;
+            if (root && modelcensus::leftOut(root)) continue;  // 3.0.24-beta.159: hidden (a field's copy of a town)
+            if (g_state.cameraWalls && root && modelcensus::solidsNow().has(root)) continue;
             view3d::Box mb;
             if (modelBox(model, mb)) out.push_back(mb);
         }

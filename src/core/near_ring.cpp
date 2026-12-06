@@ -1216,6 +1216,87 @@ std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int heig
     return out;
 }
 
+std::string fileKey(const std::string& file) {
+    std::string k(file);
+    for (char& c : k)
+        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    return k;
+}
+
+float fromBox(float x, float z, float x0, float z0, float x1, float z1) {
+    const float dx = std::max(std::max(x0 - x, 0.0f), x - x1);
+    const float dz = std::max(std::max(z0 - z, 0.0f), z - z1);
+    return std::hypot(dx, dz);
+}
+
+std::vector<uint8_t> decksOf(const std::vector<uint8_t>& gat, const gnd::Ground& g) {
+    std::vector<uint8_t> out;
+    if (gat.size() < 14 || std::memcmp(gat.data(), "GRAT", 4) != 0 || g.width <= 0 || g.height <= 0) return out;
+    int32_t w = 0, h = 0;
+    std::memcpy(&w, gat.data() + 6, 4);
+    std::memcpy(&h, gat.data() + 10, 4);
+    if (w != g.width * 2 || h != g.height * 2 || gat.size() < 14 + size_t(w) * size_t(h) * 20 ||
+        g.cells.size() < size_t(g.width) * size_t(g.height))
+        return out;
+    out.assign(size_t(w) * size_t(h), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const gnd::Cell& c = g.cells[size_t(y / 2) * size_t(g.width) + size_t(x / 2)];
+            if (c.top < 0) continue;  // no ground there to be over
+            float corners[4];
+            std::memcpy(corners, gat.data() + 14 + (size_t(y) * size_t(w) + size_t(x)) * 20, sizeof corners);
+            const float walk = 0.25f * (corners[0] + corners[1] + corners[2] + corners[3]);
+            const float ground = 0.25f * (c.h[0] + c.h[1] + c.h[2] + c.h[3]);
+            if (std::isfinite(walk) && walk < ground - kDeck) out[size_t(y) * size_t(w) + size_t(x)] = 1;
+        }
+    return out;
+}
+
+std::vector<size_t> backdropOf(const std::string& field, const std::string& town, const std::vector<FieldModel>& models,
+                               float fieldHalfX, float fieldHalfZ,
+                               const std::map<std::string, std::vector<std::pair<float, float>>>& townAt, float x0,
+                               float z0, float x1, float z1) {
+    std::vector<size_t> out;
+    if (field.find("fild") == std::string::npos || town.find("fild") != std::string::npos) return out;
+    // each file's twin by the seam: one of the town's within kTwinReach of the field's ground
+    std::map<std::string, bool> twin;
+    for (const auto& [key, places] : townAt)
+        for (const auto& p : places)
+            if (fromBox(p.first, p.second, -fieldHalfX, -fieldHalfZ, fieldHalfX, fieldHalfZ) <= kTwinReach)
+                twin[key] = true;
+    // the ends a span may go on from: the town's places of its file and the field's decks of it
+    std::map<std::string, std::vector<std::pair<float, float>>> ends;
+    for (const FieldModel& m : models)
+        if (m.deck) ends[fileKey(m.file)].push_back({m.x, m.z});
+    std::vector<size_t> copies;
+    for (size_t i = 0; i < models.size(); ++i) {
+        const FieldModel& m = models[i];
+        const std::string key = fileKey(m.file);
+        if (m.deck || !townAt.count(key) || !twin.count(key) || !seamCopy(field, town, m.file)) continue;
+        if (fromBox(m.x, m.z, x0, z0, x1, z1) > kBackdropReach) continue;
+        copies.push_back(i);
+    }
+    std::vector<char> kept(models.size(), 0);
+    for (bool more = !copies.empty(); more;) {  // a bridge's spans one after another
+        more = false;
+        for (const size_t i : copies) {
+            if (kept[i]) continue;
+            const FieldModel& m = models[i];
+            const std::string key = fileKey(m.file);
+            std::vector<std::pair<float, float>> from = townAt.at(key);
+            const auto own = ends.find(key);
+            if (own != ends.end()) from.insert(from.end(), own->second.begin(), own->second.end());
+            if (!seamGoesOn(m.x, m.z, m.axisX, m.axisZ, m.length, m.width, from)) continue;
+            kept[i] = 1;
+            ends[key].push_back({m.x, m.z});
+            more = true;
+        }
+    }
+    for (const size_t i : copies)
+        if (!kept[i]) out.push_back(i);
+    return out;
+}
+
 void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y) { firstCell(ours, p, x, y); }
 
 size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,

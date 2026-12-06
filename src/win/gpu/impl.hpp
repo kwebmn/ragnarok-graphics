@@ -395,6 +395,11 @@ struct Renderer::Impl {
     AiTextures* ai = nullptr;  // AI textures, when on (startAiTextures)
     Renderer::IconSink iconSink = nullptr;  // where AI icons go (Renderer::setIconSink)
     void* iconContext = nullptr;
+    // 3.0.24-beta.159 (Renderer::setLeftOutSink): where the near ring's left-out models are told; the ground (its
+    // serial) last told of, 0: none
+    Renderer::LeftOutSink leftOutSink = nullptr;
+    void* leftOutContext = nullptr;
+    uint32_t leftOutTold = 0;
     bool upscale = false;  // on now
     ID3D12Resource* world = nullptr;
     ID3D12Resource* worldDepth = nullptr;  // R32 typeless: D32 to draw into, R32 to read
@@ -1926,6 +1931,7 @@ struct Renderer::Impl {
     // 3.0.24-beta.61 (the near ring): whether the own ground draws the neighbours' real ground past the map this
     // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
     bool nearRingDrawn() const;
+    void tellLeftOut();  // 3.0.24-beta.159: each present - the left-out models told as the ring comes and goes
     // 3.0.24-beta.156 (R-GHNBP2, malangdo): with the ring on, a map that has none drawn (off the world sheet) with its
     // own ground in the 3D view drawn as far as a ring would reach (own_ground::loneReach); farReachDrawn: either - the
     // own pass past the sight, the haze whole where it ends

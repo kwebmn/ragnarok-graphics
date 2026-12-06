@@ -192,6 +192,17 @@ void Remote::handle(Msg type, const uint8_t* data, uint32_t size) {
             iconSink_(iconContext_, key, w, h, argb.data());
             break;
         }
+        case Msg::LeftOutModels: {  // 3.0.24-beta.159: the map's models a field's painted copy of a town
+            const std::string map = rd.str();
+            const uint32_t count = rd.u32();
+            if (!rd.ok() || count > 65536 || !leftOutSink_) break;
+            const uint8_t* bytes = count ? rd.take(size_t(count) * 9 * 4) : nullptr;
+            if (count && !bytes) break;
+            std::vector<float> places(size_t(count) * 9);
+            if (count) std::memcpy(places.data(), bytes, places.size() * 4);
+            leftOutSink_(leftOutContext_, map, places.data(), count);
+            break;
+        }
         case Msg::StartProgress: {  // 0.40: shown over the game's window while it waits for the Hello
             start::Progress p;
             const uint8_t stage = rd.u8();

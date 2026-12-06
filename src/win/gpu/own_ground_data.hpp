@@ -37,6 +37,10 @@ struct OwnGround {
     // 3.0.24-beta.62: the first of the neighbours' chunks in `models` and in `water` (after the map's own) - drawn at
     // any depth, the game has none of them; past the end: none
     size_t nearModelsFrom = ~size_t(0), nearWaterFrom = ~size_t(0);
+    // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»; [view3d] real_towns): the map's models left out of `models` - a field's
+    // painted copy of the town beside it in the ring (nearring::backdropOf); each its .rsw's pos, rot, scale (9 floats,
+    // as the game's actor holds them from +0): the driver hides the game's own of them while the ring is drawn
+    std::vector<float> leftOutOwn;
     // 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): indoors (no land past a house's edges) the
     // third mesh holds the walls raised over its pits instead (core/pit_walls) - the 3D view's alone too
     bool pitWalls = false;

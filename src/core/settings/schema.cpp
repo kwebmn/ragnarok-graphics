@@ -637,6 +637,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.79 (the owner: «стыки между картами ... некрасиво»): the neighbours' borders by the seams eased
         {"view3d", "ease_seams", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dEaseSeams,
          Text::View3dEaseSeamsHint, "", &E::easeSeams},
+        // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): a field's painted copy of the town beside it hidden, the town shown
+        {"view3d", "real_towns", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dRealTowns,
+         Text::View3dRealTownsHint, "", &E::realTowns},
         // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира»): the next maps, the world map's sea
         {"view3d", "far_maps", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFarMaps,
          Text::View3dFarMapsHint, "", &E::farMaps},

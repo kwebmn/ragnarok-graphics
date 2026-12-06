@@ -210,6 +210,28 @@ void drawChildren(uint8_t* node, uint32_t parent, uint32_t b, uint32_t c, float*
     std::memset(node + mc::kNodeSeeThrough, 0, 4);
 }
 
+// 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): the near ring's left-out models as they came (any thread) and as taken at
+// a frame (the game's thread) - the map, the places; the actors' root nodes found at them, hidden while g_hiding
+struct LeftOutIn {
+    CRITICAL_SECTION lock;
+    std::string map;
+    std::vector<float> places;
+    uint32_t serial = 0;
+    LeftOutIn() { InitializeCriticalSection(&lock); }
+};
+LeftOutIn& leftOutIn() {
+    static LeftOutIn in;
+    return in;
+}
+uint32_t g_leftOutTaken = 0;
+std::string g_leftOutMap;
+std::vector<float> g_leftOutPlaces;
+std::unordered_set<uint32_t> g_leftOutRoots;
+uint32_t g_leftOutActors = ~0u;  // the map's actors at the last look (~0: look again)
+DWORD g_leftOutCameAt = 0, g_leftOutLookedAt = 0;
+bool g_leftOutMapOk = false, g_leftOutTold = false, g_hiding = false;
+uint32_t g_leftOutHidden = 0;  // draws left out since the last log line
+
 const float* viewInverse() {
     const uintptr_t view = view3dwin::lastView();
     if (!view) return nullptr;
@@ -292,6 +314,12 @@ bool oursMoving(const uint8_t* node, const mc::Colouring& how) {
 void __attribute__((thiscall)) drawHook(uint8_t* node, uint32_t a, uint32_t b, uint32_t c) {
     if (g_depth >= kDeepest || !node) {
         reinterpret_cast<NodeDrawFn>(g_draw)(node, a, b, c);
+        return;
+    }
+    // 3.0.24-beta.159 (R-SC9HX6): a field's painted copy of the town the near ring draws past the seam - an actor's
+    // root (drawn by the actor, outside any node's draw) and all under it not drawn
+    if (g_hiding && g_depth == 0 && g_leftOutRoots.count(uint32_t(uintptr_t(node)))) {
+        ++g_leftOutHidden;
         return;
     }
     // 3.0.20-beta.65: the dump's frame's own number, as the game holds it while it draws that frame's models - by the
@@ -659,6 +687,101 @@ void noteProjection(const float* points, const float* matrix, int count) {
 
 const solids::Set& solidsNow() { return g_solids; }
 
+void leftOutCame(const std::string& map, const float* places, size_t count) {
+    LeftOutIn& in = leftOutIn();
+    EnterCriticalSection(&in.lock);
+    in.map = map;
+    in.places.assign(places, places ? places + count * 9 : places);
+    ++in.serial;
+    LeaveCriticalSection(&in.lock);
+}
+
+bool leftOut(uint32_t root) { return g_hiding && g_leftOutRoots.count(root) != 0; }
+
+namespace {
+
+// a hidden actor's nodes no walls for the camera: its root's and all under it (each node's children +0xAC: MSVC's
+// std::list - next +0, the child +8), as drawChildren goes
+void dropSolids(uint32_t node, int depth) {
+    if (!node || depth > kDeepest) return;
+    g_solids.drop(node);
+    uint32_t head = 0, e = 0;
+    if (!readGame(node + kNodeChildren, &head, 4) || !head || !readGame(head, &e, 4)) return;
+    for (int n = 0; e && e != head && n < 256; ++n) {
+        uint32_t child = 0;
+        if (readGame(e + 8, &child, 4)) dropSolids(child, depth + 1);
+        if (!readGame(e, &e, 4)) break;
+    }
+}
+
+// 3.0.24-beta.159: each frame - the list taken when it came; on its map in the 3D view, the map's actors looked through
+// for its places (pos, rot, scale as its .rsw has them: the game copies them as they are) when it came, when more
+// actors came (the game's thread adds the far ones after the map's start) and, places not found yet, twice a second
+// for two minutes (an actor whose model is not read yet has no root)
+void leftOutFrame() {
+    LeftOutIn& in = leftOutIn();
+    EnterCriticalSection(&in.lock);
+    if (in.serial != g_leftOutTaken) {
+        g_leftOutTaken = in.serial;
+        g_leftOutMap = in.map;
+        g_leftOutPlaces = in.places;
+        g_leftOutRoots.clear();
+        g_leftOutActors = ~0u;
+        g_leftOutMapOk = false;
+        g_leftOutTold = false;
+        g_leftOutCameAt = GetTickCount();
+    }
+    LeaveCriticalSection(&in.lock);
+    g_hiding = false;
+    if (g_leftOutPlaces.empty() || !view3dwin::active()) return;
+    if (!g_leftOutMapOk) {
+        if (readGameMap() != g_leftOutMap) return;
+        g_leftOutMapOk = true;
+    }
+    const size_t places = g_leftOutPlaces.size() / 9;
+    const DWORD tick = GetTickCount();
+    uint32_t view = view3dwin::lastView(), world = 0, first = 0, last = 0;
+    if (view && readGame(view + kViewWorldAt, &world, 4) && world && readGame(world + kWorldActors, &first, 4) &&
+        readGame(world + kWorldActors + 4, &last, 4) && last >= first && last - first <= 4 * 65536) {
+        const uint32_t actors = (last - first) / 4;
+        const bool missing = g_leftOutRoots.size() < places && tick - g_leftOutCameAt < 120000 &&
+                             tick - g_leftOutLookedAt >= 500;
+        if (actors != g_leftOutActors || missing) {
+            g_leftOutActors = actors;
+            g_leftOutLookedAt = tick;
+            std::vector<char> found(places, 0);
+            size_t roots = 0;
+            for (uint32_t p = first; p < last; p += 4) {
+                uint32_t actor = 0, root = 0;
+                float nine[9];
+                if (!readGame(p, &actor, 4) || !actor || !readGame(actor, nine, sizeof nine) ||
+                    !readGame(actor + kActorNode, &root, 4) || !root)
+                    continue;
+                for (size_t k = 0; k < places; ++k) {
+                    if (found[k]) continue;  // two alike at one place: one actor each
+                    const float* r = g_leftOutPlaces.data() + k * 9;
+                    bool same = true;
+                    for (int i = 0; i < 9 && same; ++i) same = std::fabs(nine[i] - r[i]) <= 0.01f;
+                    if (!same) continue;
+                    found[k] = 1;
+                    ++roots;
+                    if (g_leftOutRoots.insert(root).second) dropSolids(root, 0);
+                    break;
+                }
+            }
+            if (!g_leftOutTold && (roots == places || tick - g_leftOutCameAt >= 120000)) {
+                g_leftOutTold = true;
+                LOG_INFO("models: %s in the 3D view - %zu of its models a field's painted copy of the town beside it, "
+                         "the near ring drawing the town past the seam: %zu of them found among the game's %u models, "
+                         "hidden ([view3d] real_towns)", g_leftOutMap.c_str(), places, roots, actors);
+            }
+        }
+    }
+    g_hiding = !g_leftOutRoots.empty();
+}
+
+}  // namespace
+
 void mapChanged() {
     g_solids.clear();  // 3.0.20-beta.70
     g_holes.clear();
@@ -671,6 +794,10 @@ void mapChanged() {
     g_frameMatrices.clear();
     g_told = g_toldMoving = 0;
     ++g_map;
+    g_leftOutRoots.clear();  // 3.0.24-beta.159: the places stay - the new map's may have come before it
+    g_leftOutActors = ~0u;
+    g_leftOutMapOk = false;
+    g_hiding = false;
 }
 
 void dumpAround() {
@@ -733,6 +860,7 @@ void noteGrow(uint32_t vector, uint32_t atPlace, uint32_t n) {
 
 void frame() {
     if (!g_draw) return;
+    leftOutFrame();  // 3.0.24-beta.159
     const LONGLONG t = now();
     const double frameMs = g_lastFrame && g_perMs > 0 ? double(t - g_lastFrame) / g_perMs : 0.0;
     g_lastFrame = t;
@@ -788,6 +916,10 @@ void frame() {
                  g_oursFrames ? double(g_ours + g_oursMoving) / g_oursFrames : 0.0,
                  g_oursFrames ? double(g_oursMoving) / g_oursFrames : 0.0, g_keptBlended, g_moved);
     g_ours = g_oursFrames = g_keptBlended = g_moved = g_oursMoving = 0;
+    if (g_leftOutHidden)  // 3.0.24-beta.159
+        LOG_INFO("models: %u draws of %zu models left out - a field's painted copy of the town the near ring draws "
+                 "past the seam", g_leftOutHidden, g_leftOutRoots.size());
+    g_leftOutHidden = 0;
 }
 
 }  // namespace uagfx::win::modelcensus

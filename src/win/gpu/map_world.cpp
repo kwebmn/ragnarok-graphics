@@ -93,6 +93,7 @@ struct MapWorld::Shared {
     bool outskirtsRelief = true;            // 3.0.22-beta.16: off under the horizon panorama
     bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
     bool easeSeams = true;                  // 3.0.24-beta.79: their borders by the seams eased
+    bool realTowns = true;                  // 3.0.24-beta.159: a field's painted copy of a town left out
     bool farMaps = true;                    // 3.0.24-beta.80: the next maps' real ground past the ring
     bool farTextures = true;                // 3.0.24-beta.155: their land in their own pictures (fartiles)
     bool worldSea = true;                   // 3.0.24-beta.80: the world map painting's open sea past a coast
@@ -202,6 +203,14 @@ void MapWorld::setEaseSeams(bool wanted) {
     easeSeams_ = wanted;
     EnterCriticalSection(&shared_->lock);
     shared_->easeSeams = wanted;
+    LeaveCriticalSection(&shared_->lock);
+}
+
+void MapWorld::setRealTowns(bool wanted) {
+    if (wanted == realTowns_) return;
+    realTowns_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->realTowns = wanted;
     LeaveCriticalSection(&shared_->lock);
 }
 
@@ -587,6 +596,7 @@ void MapWorld::loop() {
             const bool outskirtsRelief = shared_->outskirtsRelief;  // 3.0.22-beta.16
             const bool nearRing = shared_->nearRing;  // 3.0.24-beta.61
             const bool easeSeams = shared_->easeSeams;  // 3.0.24-beta.79
+            const bool realTowns = shared_->realTowns;  // 3.0.24-beta.159
             const bool farMapsWanted = shared_->farMaps;  // 3.0.24-beta.80
             const bool worldSeaWanted = shared_->worldSea;
             const bool farTexturesWanted = shared_->farTextures;  // 3.0.24-beta.155
@@ -659,6 +669,9 @@ void MapWorld::loop() {
                         float dx = 0, dz = 0, lift = 0;
                         // 3.0.24-beta.87: its water's surface by a seam with water across (softenBorder's)
                         std::vector<float> surface;
+                        // 3.0.24-beta.159: a field's by our town - its .gat's decks (nearring::decksOf) over its
+                        // ground as read, before the ring heals and eases it
+                        std::vector<uint8_t> decks;
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -696,6 +709,14 @@ void MapWorld::loop() {
                                     continue;  // its files not here: the outskirts on that side
                                 nm.world = readGame("data\\" + n.map + ".rsw", nb) &&
                                            rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
+                                // 3.0.24-beta.159 ([view3d] real_towns): a field by our town - where its walk map
+                                // stands over its ground, for its backdrop of us (nearring::backdropOf)
+                                if (realTowns && nm.world && realhz::landmark(name) &&
+                                    n.map.find("fild") != std::string::npos) {
+                                    std::vector<uint8_t> gat;
+                                    if (readGame("data\\" + n.map + ".gat", gat))
+                                        nm.decks = nearring::decksOf(gat, nm.g);
+                                }
                                 // 3.0.24-beta.62: its black filler round it its real ground's (no black at the seam)
                                 outskirts::Options theirFiller;
                                 theirFiller.water = nm.world && nm.w.waterKnown;
@@ -1090,6 +1111,61 @@ void MapWorld::loop() {
                     }
                     std::vector<const rsm::Model*> perInstance;
                     for (size_t k : fileOf) perInstance.push_back(filesOk[k] ? &files[k] : nullptr);
+                    // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»; [view3d] real_towns): a field's painted copy of the town
+                    // beside it in the ring (its makers' backdrop by the seam: gef_fild07's 46 of Geffen's walls,
+                    // towers and houses 120-350 in front of the real ones) left out of ours - the town's own drawn
+                    // there instead; the game's own of them hidden by the driver while the ring is drawn (leftOutOwn)
+                    std::vector<char> ownLeftOut(w.models.size(), 0);
+                    if (merged && realTowns && name.find("fild") != std::string::npos) {
+                        std::vector<uint8_t> gat, decks;
+                        if (readGame("data\\" + name + ".gat", gat)) decks = nearring::decksOf(gat, full);
+                        const int gw = full.width * 2, gh = full.height * 2;
+                        std::vector<nearring::FieldModel> fieldModels(w.models.size());
+                        for (size_t i = 0; i < w.models.size(); ++i) {
+                            const rsw::Model& mo = w.models[i];
+                            nearring::FieldModel& fm = fieldModels[i];
+                            fm.file = mo.file, fm.x = mo.pos[0], fm.z = mo.pos[2];
+                            const int gx = int(std::floor(mo.pos[0] / 5.0f + float(full.width)));
+                            const int gy = int(std::floor(mo.pos[2] / 5.0f + float(full.height)));
+                            if (!decks.empty() && gx >= 0 && gy >= 0 && gx < gw && gy < gh)
+                                fm.deck = decks[size_t(gy) * size_t(gw) + size_t(gx)] != 0;
+                            if (!filesOk[fileOf[i]]) continue;
+                            const rsm::Model& f = files[fileOf[i]];
+                            const float ex = (f.hi[0] - f.lo[0]) * std::fabs(mo.scale[0]);
+                            const float ez = (f.hi[2] - f.lo[2]) * std::fabs(mo.scale[2]);
+                            const float r = mo.rot[1] * 3.14159265f / 180.0f, c = std::cos(r), sn = std::sin(r);
+                            fm.axisX = ex >= ez ? c : sn, fm.axisZ = ex >= ez ? -sn : c;  // as the seam rule's below
+                            fm.length = std::max(ex, ez), fm.width = std::min(ex, ez);
+                        }
+                        const float hx = float(full.width) * full.zoom * 0.5f;
+                        const float hz = float(full.height) * full.zoom * 0.5f;
+                        for (const NearMap& nm : nearMaps) {
+                            if (!nm.world || !realhz::landmark(nm.map)) continue;
+                            float mx = 0, mz = 0;
+                            nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, mx, mz);
+                            std::map<std::string, std::vector<std::pair<float, float>>> townAt;
+                            for (const rsw::Model& mo : nm.w.models)
+                                townAt[nearring::fileKey(mo.file)].push_back({mx + mo.pos[0], mz + mo.pos[2]});
+                            const float thx = float(nm.g.width) * nm.g.zoom * 0.5f;
+                            const float thz = float(nm.g.height) * nm.g.zoom * 0.5f;
+                            size_t left = 0;
+                            for (const size_t i : nearring::backdropOf(name, nm.map, fieldModels, hx, hz, townAt,
+                                                                       mx - thx, mz - thz, mx + thx, mz + thz))
+                                if (!ownLeftOut[i]) ownLeftOut[i] = 1, ++left;
+                            if (left)
+                                LOG_INFO("near ring: %s - %zu of its models its painted copy of %s beside it (the town "
+                                         "drawn past the seam): left out of ours, the game's own hidden while the "
+                                         "ring is drawn ([view3d] real_towns)", name.c_str(), left, nm.map.c_str());
+                        }
+                        for (size_t i = 0; i < w.models.size(); ++i) {
+                            if (!ownLeftOut[i]) continue;
+                            perInstance[i] = nullptr;
+                            const rsw::Model& mo = w.models[i];
+                            own->leftOutOwn.insert(own->leftOutOwn.end(), mo.pos, mo.pos + 3);
+                            own->leftOutOwn.insert(own->leftOutOwn.end(), mo.rot, mo.rot + 3);
+                            own->leftOutOwn.insert(own->leftOutOwn.end(), mo.scale, mo.scale + 3);
+                        }
+                    }
                     std::vector<std::string> modelTextureNames;
                     own->models = own_models::place(w.models, perInstance, full.width, full.height, full.zoom,
                                                     modelTextureNames);
@@ -1121,12 +1197,15 @@ void MapWorld::loop() {
                         // with the town drawn too there stood two walls; a neighbour's model of a file of ours within
                         // kSeamCopy of our place left out (the far horizon's R-GD27VW leaves them all out there)
                         std::set<std::string> ourFiles;
-                        for (const rsw::Model& mo : w.models) ourFiles.insert(lower(mo.file));
+                        for (size_t i = 0; i < w.models.size(); ++i)
+                            if (!ownLeftOut[i]) ourFiles.insert(lower(w.models[i].file));  // .159: the shown ones
                         // 3.0.24-beta.85 (R-B5URTU «мост поломаный»): our places of each file - a neighbour's copy
                         // going on from one of them end to end kept (nearring::seamGoesOn)
                         std::map<std::string, std::vector<std::pair<float, float>>> ourAt;
                         std::map<std::string, std::vector<float>> ourY;  // 3.0.24-beta.103: each place's height
-                        for (const rsw::Model& mo : w.models) {
+                        for (size_t i = 0; i < w.models.size(); ++i) {
+                            const rsw::Model& mo = w.models[i];
+                            if (ownLeftOut[i]) continue;  // 3.0.24-beta.159
                             ourAt[lower(mo.file)].push_back({mo.pos[0], mo.pos[2]});
                             ourY[lower(mo.file)].push_back(mo.pos[1]);
                         }
@@ -1134,7 +1213,8 @@ void MapWorld::loop() {
                         constexpr float kSeamCopy = 200.0f;
                         const float ourHalfX = float(full.width) * full.zoom * 0.5f;
                         const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
-                        size_t seamCopies = 0;
+                        size_t seamCopies = 0, backdropLeft = 0;
+                        const bool fieldOfOurs = name.find("fild") != std::string::npos;
                         for (const NearMap& nm : nearMaps) {
                             if (!nm.world) continue;
                             std::vector<rsw::Model> keep;
@@ -1157,12 +1237,28 @@ void MapWorld::loop() {
                             // 3.0.24-beta.72: a town's structures by the seam of files of ours its copies (seamCopy -
                             // a field's trees stay); 3.0.24-beta.85: but those going on from ours end to end kept, one
                             // after another (a bridge's spans: the second goes on from the first)
+                            // 3.0.24-beta.159 ([view3d] real_towns): a town beside a field of ours - our copy of it
+                            // left out above, the town's own stay but where ours by it are still shown (a bridge)
+                            std::set<std::string> nearOurs;
+                            const bool townByOurField = realTowns && fieldOfOurs && town;
+                            if (townByOurField) {
+                                const float thx = float(nm.g.width) * nm.g.zoom * 0.5f;
+                                const float thz = float(nm.g.height) * nm.g.zoom * 0.5f;
+                                for (size_t i = 0; i < w.models.size(); ++i) {
+                                    const rsw::Model& mo = w.models[i];
+                                    if (!ownLeftOut[i] && nearring::fromBox(mo.pos[0], mo.pos[2], mx - thx, mz - thz,
+                                                                            mx + thx, mz + thz) <=
+                                                              nearring::kBackdropReach)
+                                        nearOurs.insert(lower(mo.file));
+                                }
+                            }
+                            const std::set<std::string>& copiedFiles = townByOurField ? nearOurs : ourFiles;
                             std::vector<size_t> copies;
                             for (size_t k = 0; k < nm.w.models.size(); ++k) {
                                 const rsw::Model& mo = nm.w.models[k];
                                 const bool bySeam = std::fabs(mx + mo.pos[0]) < ourHalfX + kSeamCopy &&
                                                     std::fabs(mz + mo.pos[2]) < ourHalfZ + kSeamCopy;
-                                if (bySeam && ourFiles.count(lower(mo.file)) &&
+                                if (bySeam && copiedFiles.count(lower(mo.file)) &&
                                     nearring::seamCopy(name, nm.map, mo.file))
                                     copies.push_back(k);
                             }
@@ -1198,6 +1294,40 @@ void MapWorld::loop() {
                                     more = true;
                                 }
                             }
+                            // 3.0.24-beta.159 (R-SC9HX6; [view3d] real_towns): from the town, the field beside it -
+                            // its painted copy of us past kSeamCopy too (gef_fild07's row 230 off Geffen's edge), by
+                            // nearring::backdropOf in the field's own world
+                            if (realTowns && realhz::landmark(name) && nm.map.find("fild") != std::string::npos) {
+                                std::map<std::string, std::vector<std::pair<float, float>>> usAt;
+                                for (const rsw::Model& mo : w.models)
+                                    usAt[nearring::fileKey(mo.file)].push_back({mo.pos[0] - mx, mo.pos[2] - mz});
+                                const int gw = nm.g.width * 2, gh = nm.g.height * 2;
+                                std::vector<nearring::FieldModel> fieldModels(nm.w.models.size());
+                                for (size_t k = 0; k < nm.w.models.size(); ++k) {
+                                    const rsw::Model& mo = nm.w.models[k];
+                                    nearring::FieldModel& fm = fieldModels[k];
+                                    fm.file = mo.file, fm.x = mo.pos[0], fm.z = mo.pos[2];
+                                    const int gx = int(std::floor(mo.pos[0] / 5.0f + float(nm.g.width)));
+                                    const int gy = int(std::floor(mo.pos[2] / 5.0f + float(nm.g.height)));
+                                    if (!nm.decks.empty() && gx >= 0 && gy >= 0 && gx < gw && gy < gh)
+                                        fm.deck = nm.decks[size_t(gy) * size_t(gw) + size_t(gx)] != 0;
+                                    if (!usAt.count(nearring::fileKey(mo.file))) continue;  // no copy: no sizes
+                                    const rsm::Model* f = fileOf(mo);
+                                    if (!f) continue;
+                                    const float ex = (f->hi[0] - f->lo[0]) * std::fabs(mo.scale[0]);
+                                    const float ez = (f->hi[2] - f->lo[2]) * std::fabs(mo.scale[2]);
+                                    const float r = mo.rot[1] * 3.14159265f / 180.0f, c = std::cos(r);
+                                    const float sn = std::sin(r);
+                                    fm.axisX = ex >= ez ? c : sn, fm.axisZ = ex >= ez ? -sn : c;
+                                    fm.length = std::max(ex, ez), fm.width = std::min(ex, ez);
+                                }
+                                const float fhx = float(nm.g.width) * nm.g.zoom * 0.5f;
+                                const float fhz = float(nm.g.height) * nm.g.zoom * 0.5f;
+                                for (const size_t k :
+                                     nearring::backdropOf(nm.map, name, fieldModels, fhx, fhz, usAt, -ourHalfX - mx,
+                                                          -ourHalfZ - mz, ourHalfX - mx, ourHalfZ - mz))
+                                    if (!leftOut[k] && !keptY.count(k)) leftOut[k] = 1, ++backdropLeft;
+                            }
                             for (size_t k = 0; k < nm.w.models.size(); ++k) {
                                 const rsw::Model& mo = nm.w.models[k];
                                 if (leftOut[k]) {
@@ -1230,8 +1360,9 @@ void MapWorld::loop() {
                         }
                         if (seamCopies || seamGoingOn)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
-                                     "ours: a field's backdrop of the town's wall), %zu kept going on from ours (a "
-                                     "bridge's spans)", name.c_str(), seamCopies, seamGoingOn);
+                                     "ours: a field's backdrop of the town's wall; %zu of them its painted copy of "
+                                     "us past it, [view3d] real_towns), %zu kept going on from ours (a bridge's "
+                                     "spans)", name.c_str(), seamCopies, backdropLeft, seamGoingOn);
                     }
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun

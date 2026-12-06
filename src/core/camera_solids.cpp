@@ -104,8 +104,8 @@ void Set::clear() {
 void Set::add(uint32_t id, const float* vertices, size_t vertexCount, const Face* faces, size_t faceCount) {
     if (!vertices || !faces || !vertexCount || !faceCount || known_.count(id)) return;
     if (triangles() + openCorners_.size() / 9 + faceCount > kMostTriangles) return;
-    Part part{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}, uint32_t(triangles()), 0};
-    Part open{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}, uint32_t(openCorners_.size() / 9), 0};
+    Part part{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}, uint32_t(triangles()), 0, id};
+    Part open{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}, uint32_t(openCorners_.size() / 9), 0, id};
     const size_t maskCount = masks_.size() / kMaskBytes;
     for (size_t k = 0; k < faceCount; ++k) {
         const Face& f = faces[k];
@@ -153,6 +153,14 @@ void Set::add(uint32_t id, const float* vertices, size_t vertexCount, const Face
         return;
     }
     parts_.push_back(part);
+}
+
+void Set::drop(uint32_t id) {
+    known_.emplace(id, uint32_t(parts_.size()));
+    for (Part& p : parts_)
+        if (p.id == id) p.count = 0;
+    for (Part& p : openParts_)
+        if (p.id == id) p.count = 0;
 }
 
 float Set::meets(const float from[3], const float to[3]) const {

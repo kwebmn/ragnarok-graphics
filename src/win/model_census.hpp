@@ -1,5 +1,7 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "core/camera_solids.hpp"
 
@@ -31,5 +33,12 @@ void dumpAround();
 // 3.0.20-beta.70 (the owner's pick 1 of the camera's options; core/camera_solids): the still nodes captured on this
 // map as triangles in the world - for the 3D view's camera, in place of their models' boxes; the game's thread's
 const solids::Set& solidsNow();
+// 3.0.24-beta.159 (R-SC9HX6 «два Геффена»; the renderer's Renderer::LeftOutSink): the map's models that are a field's
+// painted copy of the town beside it in the 3D view's near ring - `count` places of 9 floats, each its .rsw's pos, rot,
+// scale as the game's actor holds them from +0. While the 3D view is on their actors' nodes are not drawn and none of
+// their triangles is the camera's wall; none (or another map's) - drawn again. Any thread: taken at the next frame.
+void leftOutCame(const std::string& map, const float* places, size_t count);
+// whether the actor of this root node (+0x28) is so hidden now (view3d's boxes leave it out)
+bool leftOut(uint32_t root);
 
 }  // namespace uagfx::win::modelcensus
