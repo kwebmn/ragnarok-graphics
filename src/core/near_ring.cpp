@@ -1209,8 +1209,10 @@ std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int heig
     out.assign(size_t(width) * size_t(height), 0);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
+            // 3.0.24-beta.160: the last column and row the editors' zeros - the one before them read
+            const int sx = std::min(x, w - 2), sy = std::min(y, h - 2);
             uint32_t type = 0;
-            std::memcpy(&type, gat.data() + 14 + (size_t(y) * size_t(w) + size_t(x)) * 20 + 16, 4);
+            std::memcpy(&type, gat.data() + 14 + (size_t(sy) * size_t(w) + size_t(sx)) * 20 + 16, 4);
             if (type != 1 && type != 5) out[size_t(y / 2) * size_t(width) + size_t(x / 2)] = 1;
         }
     return out;
@@ -1294,6 +1296,257 @@ std::vector<size_t> backdropOf(const std::string& field, const std::string& town
     }
     for (const size_t i : copies)
         if (!kept[i]) out.push_back(i);
+    return out;
+}
+
+namespace {
+
+// the hull of points (Andrew's monotone chain), anticlockwise; fewer than 3 apart: as they are
+std::vector<std::pair<float, float>> hullOf(std::vector<std::pair<float, float>> p) {
+    std::sort(p.begin(), p.end());
+    p.erase(std::unique(p.begin(), p.end()), p.end());
+    if (p.size() < 3) return p;
+    const auto cross = [](const std::pair<float, float>& o, const std::pair<float, float>& a,
+                          const std::pair<float, float>& b) {
+        return (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first);
+    };
+    std::vector<std::pair<float, float>> h(2 * p.size());
+    size_t k = 0;
+    for (size_t i = 0; i < p.size(); ++i) {
+        while (k >= 2 && cross(h[k - 2], h[k - 1], p[i]) <= 0.0f) --k;
+        h[k++] = p[i];
+    }
+    for (size_t i = p.size() - 1, t = k + 1; i > 0; --i) {
+        while (k >= t && cross(h[k - 2], h[k - 1], p[i - 1]) <= 0.0f) --k;
+        h[k++] = p[i - 1];
+    }
+    h.resize(k - 1);
+    return h;
+}
+
+// how far (x, y) is from the hull's outline: < 0 inside it (anticlockwise: every edge's left)
+float fromHull(const std::vector<std::pair<float, float>>& h, float x, float y) {
+    bool inside = h.size() >= 3;
+    float best = 1e30f;
+    for (size_t i = 0; i < h.size(); ++i) {
+        const auto& a = h[i];
+        const auto& b = h[(i + 1) % h.size()];
+        const float dx = b.first - a.first, dy = b.second - a.second;
+        if (dx * (y - a.second) - dy * (x - a.first) < 0.0f) inside = false;
+        const float l2 = dx * dx + dy * dy;
+        const float t = l2 > 0.0f ? std::clamp(((x - a.first) * dx + (y - a.second) * dy) / l2, 0.0f, 1.0f) : 0.0f;
+        best = std::min(best, std::hypot(x - a.first - t * dx, y - a.second - t * dy));
+    }
+    return inside ? -best : best;
+}
+
+float meanOf(const gnd::Cell& c) { return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f; }
+
+}  // namespace
+
+std::vector<uint8_t> copyFloorOf(const gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
+                                 const std::vector<std::pair<float, float>>& copyAt) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || g.cells.size() < n || walk.size() != n || copyAt.size() < 3) return {};
+    std::vector<std::pair<float, float>> places;
+    for (const auto& p : copyAt)
+        places.push_back({p.first / g.zoom + float(w) * 0.5f, p.second / g.zoom + float(h) * 0.5f});
+    const std::vector<std::pair<float, float>> hull = hullOf(std::move(places));
+    if (hull.size() < 3) return {};
+    std::vector<float> from(n);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            from[size_t(y) * size_t(w) + size_t(x)] = fromHull(hull, float(x) + 0.5f, float(y) + 0.5f);
+    // the walked land round it
+    double sum = 0.0;
+    size_t round = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (walk[i] && g.cells[i].top >= 0 && from[i] > 0.0f && from[i] <= float(kFloorRing))
+            sum += meanOf(g.cells[i]), ++round;
+    if (!round) return {};
+    const float land = float(sum / double(round));
+    const auto sunk = [&](size_t i, float drop) {
+        const gnd::Cell& c = g.cells[i];
+        if (c.top < 0 || walk[i] || meanOf(c) < land + drop) return false;
+        if (water)
+            for (const float v : c.h)
+                if (v > waterLevel) return false;  // a corner under its water (up is -y)
+        return true;
+    };
+    std::vector<uint8_t> out(n, 0), seen(n, 0);
+    std::vector<size_t> part, queue;
+    bool any = false;
+    for (size_t start = 0; start < n; ++start) {
+        if (seen[start] || from[start] > 0.5f || !sunk(start, kFloorDrop)) continue;
+        part.clear(), queue.assign(1, start);
+        seen[start] = 1;
+        bool edge = false;
+        while (!queue.empty()) {
+            const size_t i = queue.back();
+            queue.pop_back();
+            part.push_back(i);
+            const int x = int(i % size_t(w)), y = int(i / size_t(w));
+            edge = edge || x == 0 || y == 0 || x == w - 1 || y == h - 1;
+            static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (const auto& d : kWays) {
+                const int nx = x + d[0], ny = y + d[1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                const size_t o = size_t(ny) * size_t(w) + size_t(nx);
+                if (seen[o] || from[o] > float(kFloorGrow) || !sunk(o, kFloorJoin)) continue;
+                seen[o] = 1;
+                queue.push_back(o);
+            }
+        }
+        if (!edge) continue;  // a pit off the edge: the field's own
+        for (const size_t i : part) out[i] = 1;
+        any = true;
+    }
+    return any ? out : std::vector<uint8_t>{};
+}
+
+size_t levelFloor(gnd::Ground& g, const std::vector<uint8_t>& floor, std::vector<float>* moved) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (moved) moved->assign(n, 0.0f);
+    if (!n || g.cells.size() < n || floor.size() != n) return 0;
+    const int cw = w + 1, ch = h + 1;
+    const size_t corners = size_t(cw) * size_t(ch);
+    // a corner's state: 0 not the floor's, 1 free (its cells the floor's alone), 2 held at its value
+    std::vector<uint8_t> state(corners, 0);
+    std::vector<float> value(corners, 0.0f);
+    double floorSum = 0.0;
+    size_t floorCorners = 0;
+    for (int cy = 0; cy < ch; ++cy)
+        for (int cx = 0; cx < cw; ++cx) {
+            const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
+            bool ofFloor = false;
+            float held = 0.0f, mine = 0.0f;
+            int heldCount = 0, mineCount = 0;
+            for (int y = cy - 1; y <= cy; ++y)
+                for (int x = cx - 1; x <= cx; ++x) {
+                    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                    const size_t i = size_t(y) * size_t(w) + size_t(x);
+                    const gnd::Cell& cell = g.cells[i];
+                    if (cell.top < 0) continue;  // no top: its height no one's
+                    const float v = cell.h[(cx - x) | ((cy - y) << 1)];
+                    if (floor[i])
+                        ofFloor = true, mine += v, ++mineCount;
+                    else
+                        held += v, ++heldCount;
+                }
+            if (!ofFloor) continue;
+            floorSum += mine / float(mineCount), ++floorCorners;
+            if (heldCount)  // by a cell of the land round it: at that cell's (their mean)
+                state[c] = 2, value[c] = held / float(heldCount);
+            else
+                state[c] = 1;  // the floor's alone (at the map's edge too): free
+        }
+    if (!floorCorners) return 0;
+    double heldSum = 0.0;
+    size_t heldCount = 0;
+    for (size_t c = 0; c < corners; ++c)
+        if (state[c] == 2) heldSum += value[c], ++heldCount;
+    const float start = heldCount ? float(heldSum / double(heldCount)) : float(floorSum / double(floorCorners));
+    std::vector<size_t> free;  // the free corners in rows' order (the passes go over them alone)
+    for (size_t c = 0; c < corners; ++c)
+        if (state[c] == 1) value[c] = start, free.push_back(c);
+    // each free corner the mean of the corners beside it (over-relaxed: a few hundred passes for a pit 20 x 60)
+    constexpr float kOver = 1.85f;
+    for (int pass = 0; pass < 4000 && !free.empty(); ++pass) {
+        float most = 0.0f;
+        for (const size_t c : free) {
+            const int cx = int(c % size_t(cw)), cy = int(c / size_t(cw));
+            float sum = 0.0f;
+            int count = 0;
+            static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (const auto& d : kWays) {
+                const int x = cx + d[0], y = cy + d[1];
+                if (x < 0 || y < 0 || x >= cw || y >= ch) continue;
+                const size_t o = size_t(y) * size_t(cw) + size_t(x);
+                if (!state[o]) continue;
+                sum += value[o], ++count;
+            }
+            if (!count) continue;
+            const float next = value[c] + kOver * (sum / float(count) - value[c]);
+            most = std::max(most, std::fabs(next - value[c]));
+            value[c] = next;
+        }
+        if (most < 0.001f) break;
+    }
+    size_t made = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            gnd::Cell& c = g.cells[i];
+            if (!floor[i] || c.top < 0) continue;
+            const float before = meanOf(c);
+            for (int k = 0; k < 4; ++k) c.h[k] = value[size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1))];
+            if (moved) (*moved)[i] = meanOf(c) - before;
+            ++made;
+        }
+    return made;
+}
+
+std::vector<uint8_t> splitFloor(gnd::Ground& g, const std::vector<uint8_t>& floor, std::vector<int32_t>& originalOf) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    const size_t textures = g.textures.size(), surfaces = g.surfaces.size();
+    originalOf.resize(surfaces);
+    for (size_t s = 0; s < surfaces; ++s) originalOf[s] = int32_t(s);
+    if (!n || g.cells.size() < n || floor.size() != n) return {};
+    std::map<int32_t, int32_t> copies;  // a surface -> its copy
+    std::map<int, int> again;           // a texture -> its own named again
+    const auto split = [&](int32_t& s) {
+        if (s < 0 || size_t(s) >= surfaces) return;  // none, or a copy already
+        auto copy = copies.find(s);
+        if (copy == copies.end()) {
+            gnd::Surface made = g.surfaces[size_t(s)];
+            if (made.texture >= 0 && size_t(made.texture) < textures) {
+                auto t = again.find(made.texture);
+                if (t == again.end()) {
+                    g.textures.push_back(g.textures[size_t(made.texture)]);
+                    t = again.emplace(int(made.texture), int(g.textures.size() - 1)).first;
+                }
+                made.texture = int16_t(t->second);
+            }
+            g.surfaces.push_back(made);
+            originalOf.push_back(s);
+            copy = copies.emplace(s, int32_t(g.surfaces.size() - 1)).first;
+        }
+        s = copy->second;
+    };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!floor[size_t(y) * size_t(w) + size_t(x)]) continue;
+            gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
+            split(c.top), split(c.front), split(c.right);
+            if (x > 0) split(g.cells[size_t(y) * size_t(w) + size_t(x - 1)].right);  // the west one's wall to it
+            if (y > 0) split(g.cells[size_t(y - 1) * size_t(w) + size_t(x)].front);  // the south one's
+        }
+    if (g.textures.size() == textures) return {};
+    std::vector<uint8_t> own(g.textures.size(), 0);
+    for (size_t t = textures; t < g.textures.size(); ++t) own[t] = 1;
+    return own;
+}
+
+void unsplit(gnd::Ground& g, const std::vector<int32_t>& originalOf) {
+    const auto back = [&originalOf](int32_t& s) {
+        if (s >= 0 && size_t(s) < originalOf.size()) s = originalOf[size_t(s)];
+    };
+    for (gnd::Cell& c : g.cells) back(c.top), back(c.front), back(c.right);
+}
+
+std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& floor,
+                            const std::vector<std::pair<float, float>>& places) {
+    std::vector<size_t> out;
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || floor.size() != size_t(w) * size_t(h)) return out;
+    for (size_t k = 0; k < places.size(); ++k) {
+        const int x = int(std::floor(places[k].first / g.zoom + float(w) * 0.5f));
+        const int y = int(std::floor(places[k].second / g.zoom + float(h) * 0.5f));
+        if (x >= 0 && y >= 0 && x < w && y < h && floor[size_t(y) * size_t(w) + size_t(x)]) out.push_back(k);
+    }
     return out;
 }
 

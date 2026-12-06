@@ -9348,17 +9348,17 @@ constexpr Entry kTexts[] = {
      "Настоящий город вместо копии"},  // 3.0.24-beta.159
     {Text::View3dRealTownsHint,
      "In the 3D view with «Neighbouring maps up close» a field keeps by its edge a painted copy of the town beside "
-     "it - walls, towers and houses the makers put there to be seen from the field. On: the copy is hidden and the "
-     "real town is drawn past the seam (Direct3D 12; from the next map). Off: the copy stays, the town's own walls by "
-     "the seam are left out.",
+     "it - walls, towers and houses the makers put there to be seen from the field. On: the copy is hidden, the sunken "
+     "floor under it levelled with the field, and the real town is drawn past the seam (Direct3D 12; from the next "
+     "map). Off: the copy stays, the town's own walls by the seam are left out.",
      "У 3D-режимі з «Сусідні карти поруч» поле біля свого краю має намальовану копію сусіднього міста - стіни, вежі й "
-     "будинки, які автори карти поставили, щоб їх було видно з поля. Увімкнено - копію сховано, за швом видно "
-     "справжнє місто (Direct3D 12; з наступної карти). Вимкнено - копія лишається, а стіни самого міста біля шва не "
-     "показуються.",
+     "будинки, які автори карти поставили, щоб їх було видно з поля. Увімкнено - копію сховано, запалу підлогу під "
+     "нею вирівняно з полем, за швом видно справжнє місто (Direct3D 12; з наступної карти). Вимкнено - копія "
+     "лишається, а стіни самого міста біля шва не показуються.",
      "В 3D-режиме с «Соседние карты рядом» поле у своего края держит нарисованную копию соседнего города - стены, "
-     "башни и дома, которые авторы карты поставили, чтобы их было видно с поля. Включено - копия спрятана, за швом "
-     "виден настоящий город (Direct3D 12; со следующей карты). Выключено - копия остаётся, а стены самого города у шва "
-     "не показываются."},
+     "башни и дома, которые авторы карты поставили, чтобы их было видно с поля. Включено - копия спрятана, утопленный "
+     "пол под ней выровнен с полем, за швом виден настоящий город (Direct3D 12; со следующей карты). Выключено - "
+     "копия остаётся, а стены самого города у шва не показываются."},
     {Text::View3dFarMaps, "The next maps far off", "Наступні карти вдалині", "Следующие карты вдали"},
     {Text::View3dFarMapsHint,
      "In the 3D view with «Neighbouring maps up close» past them the next maps' real land - their hills, valleys, "
