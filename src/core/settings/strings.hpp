@@ -1039,6 +1039,7 @@ enum class Text : uint16_t {
     View3dWorldBend, View3dWorldBendHint, View3dHaze, View3dHazeHint,  // 3.0.24-beta.78
     View3dEaseSeams, View3dEaseSeamsHint,                              // 3.0.24-beta.79
     View3dFarMaps, View3dFarMapsHint, View3dWorldSea, View3dWorldSeaHint,  // 3.0.24-beta.80
+    View3dFarTextures, View3dFarTexturesHint,  // 3.0.24-beta.155
     View3dOneSea, View3dOneSeaHint,  // 3.0.24-beta.129
     View3dHidePart, View3dHidePartHint, HidePartNone, HidePartRing, HidePartOutskirts, HidePartTheirWater,
     HidePartOurWater, HidePartFrame, HidePartFarModels,  // 3.0.24-beta.96

@@ -8,12 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "core/far_tiles.hpp"
+
 namespace uagfx::outskirts {
 namespace {
 
 constexpr float kHills = 14.0f, kMountains = 380.0f;  // units up
 constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
-constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};    // 3.0.24-beta.92: a next map's colour not known at a corner
 constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under the water a sea's map has
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
@@ -665,6 +666,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
             const auto onNeighbour = [&o, q](int x, int y) { return o.covered && o.covered(x + q / 2, y + q / 2); };
             std::map<int, Part> parts;
+            FarTile tile;  // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
+            bool tileAsked = false;
             const auto vertexOf = [&](Part& part, int texture, int i, int j) -> uint32_t {
                 int32_t& at = part.grid[size_t(j) * size_t(n + 1) + size_t(i)];
                 if (at >= 0) return uint32_t(at);
@@ -693,7 +696,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 if (std::isfinite(surface)) ratio *= bedShade(v.pos[1] - surface);
                 const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
                 v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
-                if (texture == o.farTexture && o.farTexture >= 0) {  // 3.0.24-beta.92: the next map's own colour
+                const bool tiled = tile.texture >= 0 && texture == tile.texture;  // 3.0.24-beta.155: its colour grey
+                if (!tiled && texture == o.farTexture && o.farTexture >= 0) {  // 3.0.24-beta.92: the next map's own
                     const float* albedo = real.albedo[0] >= 0.0f ? real.albedo : kEarth;
                     v.color = 0xFF000000u;
                     for (int ch = 0; ch < 3; ++ch)
@@ -701,8 +705,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                    << (16 - 8 * ch);
                 }
                 const float span = plan.spanOf(texture);
-                v.uv[0] = float(cx) * span;
-                v.uv[1] = float(cy) * span;
+                v.uv[0] = tiled ? fartiles::uvOf(float(cx - ox), kChunkCells, tile.side) : float(cx) * span;
+                v.uv[1] = tiled ? fartiles::uvOf(float(cy - oy), kChunkCells, tile.side) : float(cy) * span;
                 v.lm[0] = lm[0], v.lm[1] = lm[1];
                 // 3.0.20-beta.42: its corner of the ground and how far off, for its colour (the renderer's)
                 const uint32_t off = uint32_t(std::clamp(std::lround(plan.distance(cx, cy) * 16.0f), 0L, 255L));
@@ -741,10 +745,17 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     if (texture < 0) continue;
                     // 3.0.24-beta.92: over the next maps (their share 1/2 or more, their colour known) the plain
                     // picture
-                    if (o.farTexture >= 0 && o.farGround) {
+                    if ((o.farTexture >= 0 || o.farTile) && o.farGround) {
                         FarPoint mid;
-                        if (o.farGround(x0 + q / 2, y0 + q / 2, mid) && mid.share >= 0.5f && mid.albedo[0] >= 0.0f)
-                            texture = o.farTexture;
+                        if (o.farGround(x0 + q / 2, y0 + q / 2, mid) && mid.share >= 0.5f && mid.albedo[0] >= 0.0f) {
+                            // 3.0.24-beta.155 (R-PE6GJP): the chunk's own picture of theirs, else the plain one
+                            if (o.farTile && !tileAsked) tile = o.farTile(ox, oy, dmin), tileAsked = true;
+                            if (tile.texture >= 0) {
+                                texture = tile.texture;
+                            } else if (o.farTexture >= 0) {
+                                texture = o.farTexture;
+                            }
+                        }
                     }
                     Part& part = parts[texture];
                     if (part.grid.empty()) part.grid.assign(size_t(n + 1) * size_t(n + 1), -1);

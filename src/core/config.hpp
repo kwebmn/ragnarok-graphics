@@ -278,6 +278,10 @@ struct EffectSettings {
     // painting (worldmap::ocean); both from the next map read
     bool farMaps = true;
     bool worldSea = true;
+    // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»; the owner's «делать»): [view3d]
+    // far_textures - the next maps' land in their own pictures, small (core/far_tiles: a chunk's own), not in one
+    // colour a place (3.0.24-beta.92); from the next map read
+    bool farTextures = true;
     // 3.0.24-beta.129 (the owner's «делай 1-5», 1): [view3d] one_sea - in the 3D view the map's water all ours (core
     // terrain::waterFlat: its cells joined into rectangles, flat at the level) from the camera on, the game's quads of
     // it left out - with the neighbours' water and the sea round the map one flat sea: no slit where the game's waves

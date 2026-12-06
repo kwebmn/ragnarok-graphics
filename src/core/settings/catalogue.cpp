@@ -182,6 +182,7 @@ std::vector<Group> build() {
                          D("view3d.world_bend"), D("view3d.haze"),  // 3.0.24-beta.78
                          D("view3d.ease_seams").need("view3d.near_maps"),  // 3.0.24-beta.79
                          D("view3d.far_maps").need("view3d.near_maps"),    // 3.0.24-beta.80
+                         D("view3d.far_textures").need("view3d.far_maps"),  // 3.0.24-beta.155
                          D("view3d.world_sea").need("view3d.near_maps"),
                          D("view3d.one_sea"),  // 3.0.24-beta.129
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
@@ -415,7 +416,8 @@ std::vector<Group> build() {
         "view3d.sea_ships",  "view3d.lake_boats",  // 3.0.24-beta.131
         "view3d.world_bend",  "view3d.haze",  // 3.0.24-beta.78
         "view3d.ease_seams",  // 3.0.24-beta.79
-        "view3d.far_maps",   "view3d.world_sea"};  // 3.0.24-beta.80
+        "view3d.far_maps",   "view3d.world_sea",  // 3.0.24-beta.80
+        "view3d.far_textures"};  // 3.0.24-beta.155
     for (Group& g : out)
         for (Row& r : g.rows) {
             for (const EffectNeed& n : kEffectNeeds)
