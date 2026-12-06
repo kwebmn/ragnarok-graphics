@@ -121,14 +121,14 @@ bool covers(const Box& outer, const Box& inner) {
            outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom;
 }
 
-KeyAction keyAction(unsigned vk, bool ctrl, bool alt, bool shift, WindowKeys keys) {
+KeyAction keyAction(unsigned vk, bool ctrl, bool alt, bool shift, WindowKeys keys, bool typesAChar) {
     KeyAction a;
     if (keys == WindowKeys::Off || !ctrl) return a;
     if (vk == kTab && !alt) {
         a.action = Action::Back;
         return a;
     }
-    if (keys != WindowKeys::All || !alt || shift) return a;
+    if (keys != WindowKeys::All || !alt || shift || typesAChar) return a;
     const int digit = vk >= '0' && vk <= '9' ? int(vk - '0') : vk >= kPad0 && vk <= kPad0 + 9 ? int(vk - kPad0) : -1;
     if (digit == 0) a.action = Action::Panel;
     if (digit >= 1 && digit <= kMost) {
