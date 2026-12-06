@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.154 — what's new · 2026-12-06
+
+- Found and fixed the cause of the crashes on malangdo. The game projects a model's vertices into its own buffer of 3000 vertices and never checks that the model fits. The big ship on malangdo has 3431 vertices, and the game wrote the extra 431 over its own data: the game mode's state and the list of loaded files. Hence the crashes a second after entering the map and "no game mode" in the log. Now models' vertices go into our buffer of 65,536 vertices. That is as many as a model can have at all. The same fix covers bif_fild01 and bif_fild02 (the lookout tower, 3428 vertices) and dicastes02 (4652 vertices): the game has no other such models.
+
 # uaRO Graphics 3.0.24-beta.153 — what's new · 2026-12-06
 
 - Item name tooltips in the game's old inventory window show over the window again (a player's report: the tooltip hid under the inventory window). It is a small game window of the same kind as the words over characters' heads, and the driver drew such windows first, under all windows.
