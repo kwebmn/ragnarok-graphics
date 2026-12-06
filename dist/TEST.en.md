@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.159 — what's new · 2026-12-06
+
+- 3D view, «Neighbouring maps up close»: a field no longer shows its painted copy of the town beside it in front of the real town. From gef_fild07 you now see Geffen's own walls, towers and houses past the seam instead of a second row of walls in front of them (R-SC9HX6); the camera no longer bumps into the hidden copy. From the town the field is shown without the copy too. The same on the other fields by a town: Prontera, Morocc, Payon, Alberta, Hugel, Glast Heim and the guild castles - bridges by the seams stay. Alt+O, 3D view, Sky and horizon, «Real town instead of its copy» (on; from the next map).
+- Several game windows: AltGr+2 that types «@» on a Spanish or Swiss keyboard (AltGr+0 on a French one) no longer switches to window 2 - Windows sees AltGr as Ctrl+Alt. A key that types a character on your layout is typing; Ctrl+Alt+digit on layouts without such a character switches the windows as before.
+
 # uaRO Graphics 3.0.24-beta.158 — what's new · 2026-12-06
 
 - «Checking now» (Alt+O) is cut from 156 checks to 29: out are the ones already seen working (in the game, by the logs or in the checks over MCP), the ones a later beta redid, and the windows of the dark theme played with every day; the small checks of one place are now one card each - 3D combat, 3D water, the seams between maps, the far view, Comodo, settings, keys, windows, the light theme, a weak card, storage and cart, shops and trade, «Items» and the item card, friends and party.
