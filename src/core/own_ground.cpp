@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "core/outskirts.hpp"
+
 namespace uagfx::own_ground {
 
 bool viewOf(const float viewToWorld[12], View& out) {
@@ -228,6 +230,12 @@ void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean) {
     if (moved) toldMean_ = now;
     tooMany_ = false;
     mean = moved;
+}
+
+float loneReach(int width, int height, float zoom) {
+    if (width <= 0 || height <= 0 || !(zoom > 0.0f)) return 0.0f;
+    const float side = float(std::max(width, height)) * zoom;
+    return std::min({2.0f * side, side + float(outskirts::kRing) * zoom, kMostDepth});
 }
 
 Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon) {

@@ -122,6 +122,11 @@ inline float fineDepthOf(float zoom, float f1, bool wide) {
 // 3.0.19-beta.24: the 3D view's sight (camera::sightNow, [view3d] distance) + kPastSight
 constexpr float kMostDepth = 4000.0f, kPastSight = 50.0f;
 inline float mostDepthOf(bool wide, float sight) { return wide ? sight + kPastSight : kMostDepth; }
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «какая то проблема с дальностью прорисовки»): in the 3D view a map with no near
+// ring drawn (off the world sheet, the ring on) as far as a ring of maps its size would reach - two of its sides (a
+// side past its edge, from its farthest place), no further than its outskirts (outskirts::kRing cells past its edge)
+// nor kMostDepth; 0 for no size
+float loneReach(int width, int height, float zoom);
 
 // A vertex of the own ground at its place in the map's file (the axes make it the world's) as the game would put it on
 // the screen - its colours and texture coordinates left; false behind the near plane

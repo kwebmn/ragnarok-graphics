@@ -130,8 +130,9 @@ bool Renderer::Impl::skyPass(bool fill) {
     const view3d::Sky sky = view3d::skyOf(night, vault);  // the horizon's colour, the haze's reach
     std::copy(sky.horizon, sky.horizon + 3, c.sourceRect);
     c.sourceRect[3] = view3d::hazeReach(sky.reach, camera::sightNow());  // 3.0.19-beta.24: whole at the sight
-    // 3.0.24-beta.61 (the near ring): whole where the neighbours' ground ends, not at the sight
-    if (nearRingDrawn()) c.sourceRect[3] = std::max(c.sourceRect[3], ownMostDepth() - view3d::kHazeWholePast);
+    // 3.0.24-beta.61 (the near ring): whole where the neighbours' ground ends, not at the sight; 3.0.24-beta.156: or
+    // a map with none's own far reach (loneReachDrawn)
+    if (farReachDrawn()) c.sourceRect[3] = std::max(c.sourceRect[3], ownMostDepth() - view3d::kHazeWholePast);
     // 3.0.22-beta.23: a sandstorm's air - the sight short, the horizon the sand's (weather_ps thickens the rest)
     if (const float storm = vault ? 0.0f : sandStormNow(); storm > 0.0f) {
         c.sourceRect[3] *= 1.0f - 0.75f * storm;

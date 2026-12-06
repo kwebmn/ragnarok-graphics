@@ -153,11 +153,23 @@ bool Renderer::Impl::nearRingDrawn() const {
            camera::wideView() && mapOutdoors && (!ownState.nearOnly || groundCardReadyFor(*g));  // .62: card alone
 }
 
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «какая то проблема с дальностью прорисовки»): before, such a map ended at the
+// sight's 1250 - its own water cut off there, the sea past its edge drawn at every depth, the sky seen in a band
+// between them; the world's bend off (its horizon short of the sight). Its own ground's (not the ring alone's), all up
+// on the card - drawn from there the far chunks cost little (3.0.19-beta.21, R-4JGBJS: on the CPU, up to 16 ms)
+bool Renderer::Impl::loneReachDrawn() const {
+    const OwnGround* g = mapWorld.ownGround();
+    return g && !g->nearRing && effects.nearMaps && ownState.serial == g->serial && ownState.groundUp &&
+           !ownState.wallsOnly && !ownState.nearOnly && camera::wideView() && mapOutdoors &&
+           !g->outskirts.chunks.empty() && !view3d::hungMap(mapName) && groundCardReadyFor(*g);
+}
+
 float Renderer::Impl::ownMostDepth() const {
     const float base = own_ground::mostDepthOf(camera::wideView(), camera::sightNow());
-    if (!nearRingDrawn()) return base;
     const OwnGround* g = mapWorld.ownGround();
-    return std::max(base, g->nearReach + float(std::max(g->width, g->height)) * g->zoom * 0.5f);
+    if (nearRingDrawn()) return std::max(base, g->nearReach + float(std::max(g->width, g->height)) * g->zoom * 0.5f);
+    if (loneReachDrawn()) return std::max(base, own_ground::loneReach(g->width, g->height, g->zoom));
+    return base;
 }
 
 own_ground::Bend Renderer::Impl::farBendNow() const {
@@ -1385,8 +1397,9 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     if (!g || (!oursWanted && !ringWanted) || !o.modelLikeKnown || g->models.chunks.empty() || !o.up) return;
     o.learning.fit();
     // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
-    // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane)
-    const float from = nearRingDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
+    // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane);
+    // 3.0.24-beta.156: a map with no ring's far reach as well
+    const float from = farReachDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
     DrawSetup ms = o.modelLike;
     ms.cull = d3d7::CULL_NONE;
     ms.stage[0].mipFilter = d3d7::TFP_LINEAR;
@@ -1745,8 +1758,9 @@ bool Renderer::Impl::drawOwnWater() {
     crumb("own water");
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
-    // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane)
-    const float from = nearRingDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
+    // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane);
+    // 3.0.24-beta.156: a map with no ring's far reach as well
+    const float from = farReachDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const bool fogged = o.shading.fogged();

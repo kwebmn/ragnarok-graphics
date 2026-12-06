@@ -604,6 +604,23 @@ TEST(own_ground_the_far_land_bent_under_the_horizon) {
     CHECK(g[1] == 7.0f);
 }
 
+// 3.0.24-beta.156 (R-GHNBP2, malangdo: «какая то проблема с дальностью прорисовки»): a map with no near ring (off
+// the world sheet) reaches out in the 3D view as a ring of maps its size would - two of its sides (a side past its
+// edge, from the farthest place in it), no further than its outskirts nor the far depth: its water and land whole, not
+// cut at the sight's 1250 (the sea past its edge drawn at every depth, the sky seen in a band between); the world's
+// bend on with it (its horizon at the sight's reach lies short of the sight: none)
+TEST(own_ground_a_map_with_no_ring_reaches_out_as_a_ring) {
+    CHECK(std::fabs(own_ground::loneReach(180, 190, 10.0f) - 3800.0f) < 1e-3f);  // malangdo
+    CHECK(std::fabs(own_ground::loneReach(40, 30, 10.0f) - 800.0f) < 1e-3f);     // small: the sight's over it
+    CHECK(own_ground::loneReach(400, 400, 10.0f) == own_ground::kMostDepth);
+    CHECK(own_ground::loneReach(0, 190, 10.0f) == 0.0f);
+    const float eye[3] = {0.0f, -150.0f, 0.0f}, sight = 1200.0f, horizonShare = 0.9f;  // impl.hpp kBendHorizon
+    const float base = own_ground::mostDepthOf(true, sight);
+    CHECK(own_ground::bendFor(eye, 0.0f, sight, horizonShare * base).k == 0.0f);
+    const float reach = std::max(base, own_ground::loneReach(180, 190, 10.0f));
+    CHECK(own_ground::bendFor(eye, 0.0f, sight, horizonShare * reach).k > 0.0f);
+}
+
 // 3.0.24-beta.78: a chunk's box (the file's places) grown down by the most its land drops with the bend - the box's
 // test of what is in view keeps a chunk the bend brings into the picture
 TEST(own_ground_a_box_grown_by_the_bend) {
