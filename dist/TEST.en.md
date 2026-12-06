@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.161 — what's new · 2026-12-06
+
+- Item Appraisal (Merchant) and Prepare Potion (Alchemist) work from the skills bar again. Since 22 November the server asks no SP for them, and the game took a skill that costs 0 SP for a passive one: on the bar its icon stood but its key did nothing, its cell could not be dragged off the bar, and in the game's own skills window a double click on it did nothing. Now the game tells a passive skill by its kind, not by its price. With an unknown thing in the bag, Item Appraisal on the bar opens the list of things to appraise.
+
 # uaRO Graphics 3.0.24-beta.160 — what's new · 2026-12-06
 
 - 3D view, «Neighbouring maps up close»: no paved pit with dark walls under the hidden copy of Geffen on gef_fild07 any more - its floor is levelled with the field's grass up to Geffen's wall, the copy's lamps, benches and flower pots hidden with it. The same by gef_fild00 (east of Geffen) and gef_fild04 (north of it). From Geffen the field shows without the copy's towers and stairs, its edge eased into the town's wall. Alt+O, 3D view, Sky and horizon, «Real town instead of its copy» (from the next map).
