@@ -12,44 +12,6 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
-        // 3.0.24-beta.160 (the owner's «да, делай оба пункта одной бетой»): the sunken floor under a field's painted
-        // copy of the town levelled with the field in the 3D view (gef_fild07, gef_fild00, gef_fild04), its props
-        // hidden; the GAT editors' zeros no longer block the seams' easing on the east and north. The .159 card's field
-        // side seen working over MCP 6.12 - its town side here
-        {"copy_floor_160", "3.0.24-beta.160", "view3d.real_towns",
-         {"3D view: the paved pit under gef_fild07's hidden copy of Geffen levelled; from Geffen no copy's towers",
-          "3D-режим: мощену яму під схованою копією Геффена на gef_fild07 вирівняно; з Геффена без веж копії",
-          "3D-режим: мощёная яма под спрятанной копией Геффена на gef_fild07 выровнена; из Геффена без башен копии"},
-         {"In the 3D view with «Neighbouring maps up close» on, @warp gef_fild07 320 190, raise the camera and look "
-          "east: where the copy of Geffen stood the ground goes level from the field's grass to Geffen's wall - no "
-          "paved pit with dark walls, none of the copy's lamps, benches or flower pots. uaro-graphics.log: «render64: "
-          "near ring: gef_fild07 - its painted copy of the town's sunken floor levelled ... 1146 cells ...». Then from "
-          "another map @warp geffen 30 120 (the ring is made on entering a map) and look west: the field's edge "
-          "without the copy's towers and stairs, its floor eased to Geffen's wall; log: «... the fields' painted "
-          "copies of it: their sunken floors levelled ... gef_fild07 1146 cells ...». Also gef_fild00 west of Geffen, "
-          "gef_fild04 south of it. Any map with a neighbour east or north of it: that seam's ledge eased as the west "
-          "and south ones. To compare: Alt+O, 3D view, Sky and horizon, Real town instead of its copy (from the next "
-          "map).",
-          "У 3D-режимі з увімкненим «Сусідні карти поруч» зробіть @warp gef_fild07 320 190, підніміть камеру й гляньте "
-          "на схід: де стояла копія Геффена, земля йде рівно від трави поля до стіни Геффена - без мощеної ями з "
-          "темними стінками, без ліхтарів, лавок і вазонів копії. uaro-graphics.log: «render64: near ring: gef_fild07 "
-          "- its painted copy of the town's sunken floor levelled ... 1146 cells ...». Потім з іншої карти зробіть "
-          "@warp geffen 30 120 (кільце будується при вході на карту) і гляньте на захід: край поля без веж і сходів "
-          "копії, його підлога плавно переходить у стіну Геффена; у журналі «... the fields' painted copies of it: "
-          "their sunken floors levelled ... gef_fild07 1146 cells ...». Також gef_fild00 на захід від Геффена, "
-          "gef_fild04 на південь. Будь-яка карта із сусідом на сході чи півночі: уступ біля того шва згладжено, як "
-          "біля західного й південного. Порівняти: Alt+O, 3D view, Sky and horizon, Real town instead of its copy (з "
-          "наступної карти).",
-          "В 3D-режиме с включённым «Соседние карты рядом» сделайте @warp gef_fild07 320 190, поднимите камеру и "
-          "посмотрите на восток: где стояла копия Геффена, земля идёт ровно от травы поля до стены Геффена - без "
-          "мощёной ямы с тёмными стенками, без фонарей, скамеек и вазонов копии. uaro-graphics.log: «render64: near "
-          "ring: gef_fild07 - its painted copy of the town's sunken floor levelled ... 1146 cells ...». Потом с другой "
-          "карты сделайте @warp geffen 30 120 (кольцо строится при входе на карту) и посмотрите на запад: край поля "
-          "без башен и лестницы копии, его пол плавно переходит в стену Геффена; в журнале «... the fields' painted "
-          "copies of it: their sunken floors levelled ... gef_fild07 1146 cells ...». Также gef_fild00 к западу от "
-          "Геффена, gef_fild04 к югу. Любая карта с соседом на востоке или севере: уступ у того шва сглажен, как у "
-          "западного и южного. Сравнить: Alt+O, 3D view, Sky and horizon, Real town instead of its copy (со следующей "
-          "карты)."}},
         // 3.0.24-beta.159 (a player: «doing @ automaticly switches client window»): AltGr is Ctrl+Alt to Windows - a
         // key the keyboard's layout types a character with so is typing, not the window switch
         {"altgr_typing_159", "3.0.24-beta.159", "",

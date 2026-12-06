@@ -1,6 +1,6 @@
 # uaRO Graphics 3.0.24-beta.160 — what's new · 2026-12-06
 
-- 3D view, «Neighbouring maps up close»: no paved pit with dark walls under the hidden copy of Geffen on gef_fild07 any more - its floor is levelled with the field's grass up to Geffen's wall, the copy's lamps, benches and flower pots hidden with it. The same by gef_fild00 (west of Geffen) and gef_fild04 (south of it). From Geffen the field shows without the copy's towers and stairs, its edge eased into the town's wall. Alt+O, 3D view, Sky and horizon, «Real town instead of its copy» (from the next map).
+- 3D view, «Neighbouring maps up close»: no paved pit with dark walls under the hidden copy of Geffen on gef_fild07 any more - its floor is levelled with the field's grass up to Geffen's wall, the copy's lamps, benches and flower pots hidden with it. The same by gef_fild00 (east of Geffen) and gef_fild04 (north of it). From Geffen the field shows without the copy's towers and stairs, its edge eased into the town's wall. Alt+O, 3D view, Sky and horizon, «Real town instead of its copy» (from the next map).
 - 3D view: seams with a neighbouring map to the east and to the north are now eased like the west and south ones - the maps' files' last row of cells kept them from it since 3.0.24-beta.79. Alt+O, 3D view, Sky and horizon, «Smooth seams between maps».
 - Skills bar: the SP price of Item Appraisal, Prepare Potion and Twilight Alchemy 1-3 is now the server's (0, 0 and 1 SP) - the bar showed 10, 5 and 200 and dimmed Twilight Alchemy when short of SP.
 
