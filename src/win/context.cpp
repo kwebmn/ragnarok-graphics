@@ -174,6 +174,7 @@
 #include "win/equip_patch.hpp"
 #include "win/item_name_guard.hpp"
 #include "win/actor_class_guard.hpp"
+#include "win/missing_file_box.hpp"
 #include "win/resource_lock.hpp"
 #include "win/game_camera.hpp"
 #include "win/part_marks.hpp"
@@ -553,6 +554,7 @@ bool Context::open(std::string& error) {
     installItemNameGuard();            // 3.0.24-beta.136: an item with no shown name (R-SRDKYB)
     actorclassguard::install();        // 3.0.24-beta.151: a player's figure sent a class with no name (R-NX46YS)
     resourcelock::install();           // 3.0.24-beta.151: the game's cache under its own lock (malangdo)
+    missingfilebox::install();         // 3.0.24-beta.157: no box for a minimap's missing picture (mal_in02)
     installBlindFix();                 // 2.6.18: blindness's darkness over the whole screen (R-MCVUC8)
     installGridCell();                 // 3.0.11-beta.215: no cell under the mouse while the controller plays
     ensureMercAi();                    // 3.0.11-beta.217: AI\AI_M.lua - hiring a mercenary errored without it
