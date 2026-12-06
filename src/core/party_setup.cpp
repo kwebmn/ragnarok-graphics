@@ -6,6 +6,8 @@
 #include "core/ui_style.hpp"
 
 namespace uagfx::partysetup {
+
+bool rowMade(uint32_t mode, int row) { return row == 0 ? mode == kModeSettings : row == 1 || row == 2; }
 namespace {
 
 // At scale 1: the card 420 wide, 18 in; its title 32; a row's name 20 over its two choices 34; the buttons 38
