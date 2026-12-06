@@ -105,8 +105,8 @@ TEST(exe_hot_model_loop_bytes_are_the_games_call_a_vertex) {
 
 TEST(exe_hot_model_stub_calls_ours_and_leaves_the_loop_as_it_would) {
     uint8_t b[exehot::kModelStubSize] = {};
-    const uint32_t at = 0x10000000, ours = 0x10001000;
-    exehot::modelStub(at, ours, b);
+    const uint32_t at = 0x10000000, ours = 0x10001000, room = 0x20000000;  // 3.0.24-beta.154: out our room
+    exehot::modelStub(at, ours, room, b);
     const auto word = [&](size_t i) {
         uint32_t v = 0;
         std::memcpy(&v, b + i, 4);
@@ -114,11 +114,49 @@ TEST(exe_hot_model_stub_calls_ours_and_leaves_the_loop_as_it_would) {
     };
     CHECK(b[0] == 0x8B && b[1] == 0x45 && b[2] == 0xCC);                 // mov eax, [ebp-0x34]: the count
     CHECK(b[3] == 0x8D && b[4] == 0x95 && word(5) == 0xFFFFFF78u);         // lea edx, [ebp-0x88]: the matrix
-    CHECK(b[10] == 0x68 && word(11) == exehot::kModelOut);                 // push out
+    CHECK(b[10] == 0x68 && word(11) == room);                              // push out
     CHECK(b[17] == 0xFF && b[18] == 0x35 && word(19) == exehot::kRenderer);  // push [the renderer]
     CHECK(b[23] == 0xE8 && at + 28 + word(24) == ours);                    // call ours
     CHECK(b[28] == 0x83 && b[29] == 0xC4 && b[30] == 20);                  // its 5 arguments off the stack
-    CHECK(b[45] == 0x81 && b[46] == 0xC6 && word(47) == exehot::kModelOut);  // esi past the last out vertex
+    CHECK(b[45] == 0x81 && b[46] == 0xC6 && word(47) == room);             // esi past the last out vertex
     CHECK(b[53] == 0x89 && b[54] == 0x45 && b[55] == 0xEC);                // its counter [ebp-0x14] 0
     CHECK(b[56] == 0xE9 && at + uint32_t(exehot::kModelStubSize) + word(57) == exehot::kModelLoopEnd);  // on past it
+}
+
+// 3.0.24-beta.154 (R-9D2DCR: malangdo's ship, 3431 vertices, projected into the game's 3000 - its mode manager and its
+// resources' tree written over): ours holds every corner a face can name
+TEST(exe_hot_model_room_holds_every_corner_a_face_can_name) {
+    CHECK(exehot::kModelSlots == 3000);                               // its first call presets 0xBB8 (0x4DEA21)
+    CHECK(exehot::kModelOut + exehot::kModelSlots * 32 == 0x748850u);  // up to the next global
+    CHECK(exehot::kModelRoom == 65536);                                // a face's corners are 16 bits
+    CHECK(exehot::modelCount(3431, exehot::kModelRoom) == 3431);       // malangdo's ship whole
+    CHECK(exehot::modelCount(4652, exehot::kModelRoom) == 4652);       // dicastes02's
+    CHECK(exehot::modelCount(70000, exehot::kModelRoom) == 65536);
+    CHECK(exehot::modelCount(3431, exehot::kModelSlots) == 3000);      // the game's own: never past its end
+    CHECK(exehot::modelCount(-3, exehot::kModelRoom) == 0);
+}
+
+TEST(exe_hot_model_faces_read_the_room_the_loop_writes) {
+    const uint8_t* b = exehot::kModelFacesBytes;
+    CHECK(exehot::kModelFaces == 0x4DEB74 && exehot::kModelFacesSize == 18);
+    const uint8_t regs[3] = {0xC6, 0xC2, 0xC1};  // add esi, add edx, add ecx: a face's three corners
+    uint8_t moved[exehot::kModelFacesSize] = {};
+    exehot::movedFaces(0x12340000u, moved);
+    for (int k = 0; k < 3; ++k) {
+        uint32_t was = 0, now = 0;
+        std::memcpy(&was, b + k * 6 + 2, 4);
+        std::memcpy(&now, moved + k * 6 + 2, 4);
+        CHECK(b[k * 6] == 0x81 && b[k * 6 + 1] == regs[k] && was == exehot::kModelOut);
+        CHECK(moved[k * 6] == 0x81 && moved[k * 6 + 1] == regs[k] && now == 0x12340000u);
+    }
+}
+
+TEST(exe_hot_model_room_preset_as_the_games_own) {
+    std::vector<uint8_t> room(4 * 32, 0x5A);
+    exehot::presetRoom(room.data(), 4);
+    for (size_t v = 0; v < 4; ++v)
+        for (size_t i = 0; i < 32; ++i) {
+            const uint8_t want = i == 0x17 ? 0xFF : 0;  // +0x14 0xFF000000 (its first call's), the rest nothing yet
+            CHECK(room[v * 32 + i] == want);
+        }
 }

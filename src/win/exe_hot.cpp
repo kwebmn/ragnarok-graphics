@@ -56,15 +56,38 @@ void tellOnce() {
              (unsigned long long)g_growOwn);
 }
 
+// 3.0.24-beta.154 (R-9D2DCR, malangdo: the game's mode manager and its resources' tree written over by projected
+// vertices): the models' vertices into a room of ours (exehot::kModelRoom) - the game's own holds 3000, and malangdo's
+// ship (3431) wrote past it; the counts over 3000 told, each once (a few)
+uint8_t* g_room = nullptr;
+int g_bigTold[4] = {};
+
+void tellBig(int count, int written) {
+    for (int& told : g_bigTold) {
+        if (told == count) return;
+        if (told) continue;
+        told = count;
+        LOG_INFO("models: a node of %d vertices projected - the game's own buffer holds %u (malangdo's ship, 3431, "
+                 "wrote past it over the game's mode and resources); %s",
+                 count, exehot::kModelSlots,
+                 written == count ? "ours holds it whole" : "its first ones alone - no room of ours");
+        return;
+    }
+}
+
 // 3.0.19-beta.53: the model's vertices in a row (exehot::modelStub's call, cdecl); the stack made 16 bytes for SSE
 __attribute__((force_align_arg_pointer)) void modelProjection(const uint8_t* renderer, const float* points,
                                                               const float* m, float* out, int count) {
     if (!renderer || count <= 0) return;
     const View v = viewOf(renderer);
-    exehot::projectMany(v.f[0], v.f[1], v.centre[0], v.centre[1], v.nearZ, v.k, points, m, out, count);
+    // 3.0.24-beta.154: never past the end of the place it goes into - ours or (none made) the game's 3000
+    const bool ours = g_room && reinterpret_cast<uint8_t*>(out) == g_room;
+    const int written = exehot::modelCount(count, ours ? exehot::kModelRoom : exehot::kModelSlots);
+    if (count > int(exehot::kModelSlots)) tellBig(count, written);
+    exehot::projectMany(v.f[0], v.f[1], v.centre[0], v.centre[1], v.nearZ, v.k, points, m, out, written);
     modelcensus::noteProjection(points, m, count);  // 3.0.20-beta.3: a static node captured once a map
     ++g_nodes;
-    g_vertices += uint64_t(count);
+    g_vertices += uint64_t(written);
 }
 
 // 3.0.19-beta.53: the game's vertex pool grown at its end with nothing written (exehot::growAtEnd), else its own
@@ -145,15 +168,53 @@ void install() {
     bool models = false;
     auto* stub = static_cast<uint8_t*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     if (stub) {
-        exehot::modelStub(uint32_t(uintptr_t(stub)), uint32_t(uintptr_t(&modelProjection)), stub);
+        // 3.0.24-beta.154 (R-9D2DCR): a room for any node's vertices - the faces' three adds this build's: they read
+        // from it first, then the loop writes there (none of the game's threads draws a model yet)
+        uint8_t faces[exehot::kModelFacesSize] = {};
+        const bool facesHere = projection && readGame(exehot::kModelFaces, faces, sizeof faces) &&
+                               exehot::sameBytes(faces, exehot::kModelFacesBytes, sizeof faces);
+        if (facesHere)
+            g_room = static_cast<uint8_t*>(VirtualAlloc(nullptr, size_t(exehot::kModelRoom) * 32,
+                                                        MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        bool moved = false;
+        if (g_room) {
+            exehot::presetRoom(g_room, exehot::kModelRoom);
+            uint8_t movedFaces[exehot::kModelFacesSize];
+            exehot::movedFaces(uint32_t(uintptr_t(g_room)), movedFaces);
+            moved = writeGame(exehot::kModelFaces, movedFaces, sizeof movedFaces);
+            if (moved) {
+                FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(uintptr_t(exehot::kModelFaces)),
+                                      exehot::kModelFacesSize);
+            } else {
+                VirtualFree(g_room, 0, MEM_RELEASE);
+                g_room = nullptr;
+            }
+        }
+        const uint32_t out = g_room ? uint32_t(uintptr_t(g_room)) : exehot::kModelOut;
+        exehot::modelStub(uint32_t(uintptr_t(stub)), uint32_t(uintptr_t(&modelProjection)), out, stub);
         FlushInstructionCache(GetCurrentProcess(), stub, 64);
         models = projection && jumpTo(exehot::kModelLoop, exehot::kModelLoopBytes, exehot::kModelLoopSize, stub,
                                       "models' projection loop");
-        if (!models) VirtualFree(stub, 0, MEM_RELEASE);
+        if (!models) {
+            VirtualFree(stub, 0, MEM_RELEASE);
+            if (moved) {  // the game's own loop writes its own buffer: its faces read it again
+                writeGame(exehot::kModelFaces, exehot::kModelFacesBytes, exehot::kModelFacesSize);
+                FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(uintptr_t(exehot::kModelFaces)),
+                                      exehot::kModelFacesSize);
+            }
+            if (g_room) VirtualFree(g_room, 0, MEM_RELEASE);
+            g_room = nullptr;
+        }
     }
     LOG_INFO("speed: uaRO.exe's models' vertices (0x%X) %s, their vertex pool (0x%X) %s", exehot::kModelLoop,
              models ? "projected in a row by ours" : "a call each (its own)", exehot::kGrow,
              grow ? "grown without blanks" : "filled with blanks (its own)");
+    // 3.0.24-beta.154 (R-9D2DCR)
+    LOG_INFO("models: their projected vertices %s", g_room ? "in a room of ours for 65536 (the game's own holds 3000 - "
+                                                             "malangdo's ship, 3431, wrote past it over its mode and "
+                                                             "resources)"
+                                                  : models ? "in the game's own 3000 - a node over it cut there"
+                                                           : "the game's own way (its 3000, no check)");
 }
 
 }  // namespace uagfx::win::exehotwin

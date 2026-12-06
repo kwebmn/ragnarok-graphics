@@ -8,6 +8,28 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.154 (6.12, R-9D2DCR - the .152 line's answer: the game's mode manager written over by projected
+        // vertices): a model node's vertices into a room of ours - the game's own holds 3000 and malangdo's ship
+        // (3431) wrote past it over its mode manager and its resources' tree; bif_fild01/02's lookout 3428,
+        // dicastes02's 4652
+        {"malangdo_ship_154", "3.0.24-beta.154", "",
+         {"Malangdo, bif_fild01/02 and dicastes02 without a crash: the big models fit",
+          "Malangdo, bif_fild01/02 і dicastes02 без вильоту: великі моделі вміщаються",
+          "Malangdo, bif_fild01/02 и dicastes02 без вылета: большие модели помещаются"},
+         {"@warp malangdo, look at the big ship by the pier (in the 3D view too) and stay 2 minutes - no crash. "
+          "uaro-graphics.log at the start: «models: their projected vertices in a room of ours for 65536 ...»; once "
+          "the ship is in sight: «models: a node of 3431 vertices projected - ... ours holds it whole». No «mode "
+          "guard: ... met no game mode» line any more. The same on bif_fild01 by the flower lookout (3428).",
+          "@warp malangdo, подивіться на великий корабель біля пристані (і в 3D-виді) і побудьте там 2 хвилини - без "
+          "вильоту. uaro-graphics.log на початку: «models: their projected vertices in a room of ours for 65536 "
+          "...»; щойно корабель у полі зору: «models: a node of 3431 vertices projected - ... ours holds it whole». "
+          "Рядка «mode guard: ... met no game mode» більше немає. Те саме на bif_fild01 біля квіткової оглядової "
+          "вежі (3428).",
+          "@warp malangdo, посмотрите на большой корабль у пристани (и в 3D-виде) и побудьте там 2 минуты - без "
+          "вылета. uaro-graphics.log в начале: «models: their projected vertices in a room of ours for 65536 ...»; "
+          "как только корабль в поле зрения: «models: a node of 3431 vertices projected - ... ours holds it whole». "
+          "Строки «mode guard: ... met no game mode» больше нет. То же на bif_fild01 у цветочной смотровой башни "
+          "(3428)."}},
         // 3.0.24-beta.153 (6.12, the reports' round - the owner's «берись»): the game's own tooltip over its windows
         // (R-G24V3K: the old inventory's item names under it); the item windows' icons' first reads told (R-WVP27C)
         {"item_tooltip_153", "3.0.24-beta.153", "",
@@ -31,30 +53,6 @@ const std::vector<Check>& all() {
           "with its windows ...». Затем «Вещи» снова включить и открыть склад, где много вещей: через 2 с после "
           "того, как появятся все значки, - «client tables: N icons read over S s on the game's thread ...»; если "
           "они появлялись медленно - отправьте отчёт."}},
-        // 3.0.24-beta.152 (5.12, the owner's «вылетело» on .151 - R-SF57VE, malangdo, Ctrl+Shift+V): a
-        // character's light from the lightmap with no game mode guarded, each guard's none told with the mode
-        // manager's bytes; the cache's waits told per map's load
-        {"malangdo_mode_152", "3.0.24-beta.152", "",
-         {"Malangdo with the 3D view without a crash; the log tells why the game mode was none",
-          "Malangdo з 3D-видом без вильоту; журнал показує, чому режиму гри не було",
-          "Malangdo с 3D-видом без вылета; журнал показывает, почему режима игры не было"},
-         {"@warp malangdo and stay 2 minutes: Ctrl+Shift+V on and off there 5 times, walk, fight - no crash. "
-          "uaro-graphics.log at the start: «mode guard: a character's light taken from the map's lightmap no longer "
-          "crashes the game (uaRO.exe 0x545AA9)». A line «mode guard: ... met no game mode (... times; thread ...) - "
-          "the mode manager: ...» is the place the game crashed at, now passed - send the report: the line tells why. "
-          "After a map with waits: «resources: a map's model load gone by - the game's thread waited ...».",
-          "@warp malangdo і побудьте там 2 хвилини: Ctrl+Shift+V 5 разів увімкнути й вимкнути, походити, побитися - "
-          "без вильоту. uaro-graphics.log на початку: «mode guard: a character's light taken from the map's lightmap "
-          "no longer crashes the game (uaRO.exe 0x545AA9)». Рядок «mode guard: ... met no game mode (... times; "
-          "thread ...) - the mode manager: ...» - це місце, де гра вилітала, тепер пройдене: надішліть звіт, рядок "
-          "покаже причину. Після карти з очікуваннями: «resources: a map's model load gone by - the game's thread "
-          "waited ...».",
-          "@warp malangdo и побудьте там 2 минуты: Ctrl+Shift+V 5 раз включить и выключить, походить, подраться - "
-          "без вылета. uaro-graphics.log в начале: «mode guard: a character's light taken from the map's lightmap "
-          "no longer crashes the game (uaRO.exe 0x545AA9)». Строка «mode guard: ... met no game mode (... times; "
-          "thread ...) - the mode manager: ...» - это место, где игра вылетала, теперь пройденное: отправьте отчёт, "
-          "строка покажет причину. После карты с ожиданиями: «resources: a map's model load gone by - the game's "
-          "thread waited ...»."}},
         // 3.0.24-beta.151 (5.12, the owner's «да» to the crash reports and malangdo): the game's cache under its own
         // lock while a map's models load; a player's figure's class checked by the client's names (R-NX46YS)
         {"malangdo_lock_151", "3.0.24-beta.151", "",
