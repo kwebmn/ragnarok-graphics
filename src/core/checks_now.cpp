@@ -8,7 +8,7 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.24-beta.158 (6.12, the owner's «давай»: «сократить до того, что действительно осталось проверить»): 156
+        // 3.0.24-beta.158 (6.12, the owner's «давай» to my offer to cut it to what is still open): 156
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
