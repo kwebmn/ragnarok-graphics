@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.24-beta.158 — what's new · 2026-12-06
+
+- «Checking now» (Alt+O) is cut from 156 checks to 29: out are the ones already seen working (in the game, by the logs or in the checks over MCP), the ones a later beta redid, and the windows of the dark theme played with every day; the small checks of one place are now one card each - 3D combat, 3D water, the seams between maps, the far view, Comodo, settings, keys, windows, the light theme, a weak card, storage and cart, shops and trade, «Items» and the item card, friends and party.
+
 # uaRO Graphics 3.0.24-beta.157 — what's new · 2026-12-06
 
 - No more «ResourceError : Can't find file ...\map\mal_in02.bmp» box on entering malangdo's houses and on other maps with no minimap picture (131 in the client). The game showed it over itself and waited for «OK». Now there is no box: the game takes a blank picture as before, and the minimap shows the map as its Scheme. Boxes about other missing files stay as they were.
