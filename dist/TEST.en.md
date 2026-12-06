@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.155 — what's new · 2026-12-06
+
+- The land far off past the neighbouring maps in the 3D view now wears the next maps' own textures, made small: grass, sand, rock, roads, the sea's floor. Until now it had one colour per point, and mountains far off looked plain (a report from cmd_fild02). For each square of the far land (32 by 32 cells) the driver makes its own picture from the next maps' textures while the map loads. The maps' edges and their black borders are filled with the same maps' land nearby, with no stripes. Works in Direct3D 12. To turn it off: Alt+O, 3D view, Sky and horizon, The next maps' textures (from the next map on). Then the plain colours come back as before.
+- Fixed a crash when making a party. While a party is being made the game makes no "Experience" row in its settings window, and our "Party settings" card pressed that row's buttons. In fact there was leftover memory in their place. Now the card shows only the rows the game really made.
+
 # uaRO Graphics 3.0.24-beta.154 — what's new · 2026-12-06
 
 - Found and fixed the cause of the crashes on malangdo. The game projects a model's vertices into its own buffer of 3000 vertices and never checks that the model fits. The big ship on malangdo has 3431 vertices, and the game wrote the extra 431 over its own data: the game mode's state and the list of loaded files. Hence the crashes a second after entering the map and "no game mode" in the log. Now models' vertices go into our buffer of 65,536 vertices. That is as many as a model can have at all. The same fix covers bif_fild01 and bif_fild02 (the lookout tower, 3428 vertices) and dicastes02 (4652 vertices): the game has no other such models.
