@@ -8,6 +8,28 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.157 (the owner 6.12, entering malangdo's house: «ResourceError : Can't find file
+        // 유저인터페이스\map\mal_in02.bmp»): the game's box for a minimap's missing picture not shown - 131 of the
+        // client's maps have none; the game takes a blank one, our minimap its «Scheme»
+        {"minimap_box_157", "3.0.24-beta.157", "",
+         {"No «Can't find file ...\\map\\....bmp» box on a map with no minimap picture",
+          "Без вікна «Can't find file ...\\map\\....bmp» на карті без картинки мінікарти",
+          "Без окна «Can't find file ...\\map\\....bmp» на карте без картинки миникарты"},
+         {"Walk into a house on malangdo (or @warp mal_in02 100 100) - no «ResourceError : Can't find file» box over "
+          "the game; the minimap shows the map as its Scheme. uaro-graphics.log at the start: «files: the game's "
+          "«Can't find file» box for a minimap's picture not shown (caught)»; on the map: «files: «Can't find file "
+          "유저인터페이스\\map\\mal_in02.bmp» - a minimap's picture the client lacks ...». The same on ra_in01 and "
+          "spl_in01.",
+          "Зайдіть у будинок на malangdo (або @warp mal_in02 100 100) - без вікна «ResourceError : Can't find file» "
+          "поверх гри; мінікарта показує карту як Scheme. uaro-graphics.log на початку: «files: the game's «Can't "
+          "find file» box for a minimap's picture not shown (caught)»; на карті: «files: «Can't find file "
+          "유저인터페이스\\map\\mal_in02.bmp» - a minimap's picture the client lacks ...». Те саме на ra_in01 і "
+          "spl_in01.",
+          "Зайдите в дом на malangdo (или @warp mal_in02 100 100) - без окна «ResourceError : Can't find file» "
+          "поверх игры; миникарта показывает карту как Scheme. uaro-graphics.log в начале: «files: the game's «Can't "
+          "find file» box for a minimap's picture not shown (caught)»; на карте: «files: «Can't find file "
+          "유저인터페이스\\map\\mal_in02.bmp» - a minimap's picture the client lacks ...». То же на ra_in01 и "
+          "spl_in01."}},
         // 3.0.24-beta.156 (R-GHNBP2, malangdo: «горизонт чтото не такой как надо. возможно если там океан то имеет
         // смысл рисовать воду»): the climate strip marched to its land (1024 steps); the open ocean round a map whose
         // outline lies under its water
