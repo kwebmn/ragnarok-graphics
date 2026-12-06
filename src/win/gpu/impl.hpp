@@ -1926,6 +1926,11 @@ struct Renderer::Impl {
     // 3.0.24-beta.61 (the near ring): whether the own ground draws the neighbours' real ground past the map this
     // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
     bool nearRingDrawn() const;
+    // 3.0.24-beta.156 (R-GHNBP2, malangdo): with the ring on, a map that has none drawn (off the world sheet) with its
+    // own ground in the 3D view drawn as far as a ring would reach (own_ground::loneReach); farReachDrawn: either - the
+    // own pass past the sight, the haze whole where it ends
+    bool loneReachDrawn() const;
+    bool farReachDrawn() const { return nearRingDrawn() || loneReachDrawn(); }
     float ownMostDepth() const;
     // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали полосы»; [view3d] world_bend): this
     // picture's bend of the far land under the horizon (own_ground::bendFor) - in the 3D view outdoors with the own
