@@ -8,6 +8,29 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.24-beta.153 (6.12, the reports' round - the owner's «берись»): the game's own tooltip over its windows
+        // (R-G24V3K: the old inventory's item names under it); the item windows' icons' first reads told (R-WVP27C)
+        {"item_tooltip_153", "3.0.24-beta.153", "",
+         {"The old inventory's item names over the window; the icons' reads told",
+          "Назви речей старого інвентаря поверх вікна; читання значків у журналі",
+          "Названия вещей старого инвентаря поверх окна; чтение значков в журнале"},
+         {"Alt+O -> «Interface» -> «Windows in the new look» -> «Show each window»: «Items» off, then Alt+E - the "
+          "game's own inventory. Hover a thing and press on it: its name's box over the window, whole. In "
+          "uaro-graphics.log once: «windows draw: the game's tooltip (its mode's + 0x1C, the words' class) drawn with "
+          "its windows ...». Then «Items» on again and open a storage with many things: 2 s after its icons are all "
+          "in, «client tables: N icons read over S s on the game's thread ...» - send a report if they came slowly.",
+          "Alt+O -> «Інтерфейс» -> «Вікна в новому вигляді» -> «Показати кожне вікно»: «Речі» вимкнути, потім Alt+E - "
+          "власний інвентар гри. Наведіть на річ і натисніть на неї: рамка з назвою поверх вікна, ціла. У "
+          "uaro-graphics.log один раз: «windows draw: the game's tooltip (its mode's + 0x1C, the words' class) drawn "
+          "with its windows ...». Потім «Речі» знову ввімкнути й відкрити склад, де багато речей: через 2 с після "
+          "того, як з'являться всі значки, - «client tables: N icons read over S s on the game's thread ...»; якщо "
+          "вони з'являлися повільно - надішліть звіт.",
+          "Alt+O -> «Интерфейс» -> «Окна в новом виде» -> «Показать каждое окно»: «Вещи» выключить, затем Alt+E - "
+          "собственный инвентарь игры. Наведите на вещь и нажмите на неё: рамка с названием поверх окна, целая. В "
+          "uaro-graphics.log один раз: «windows draw: the game's tooltip (its mode's + 0x1C, the words' class) drawn "
+          "with its windows ...». Затем «Вещи» снова включить и открыть склад, где много вещей: через 2 с после "
+          "того, как появятся все значки, - «client tables: N icons read over S s on the game's thread ...»; если "
+          "они появлялись медленно - отправьте отчёт."}},
         // 3.0.24-beta.152 (5.12, the owner's «вылетело» on .151 - R-SF57VE, malangdo, Ctrl+Shift+V): a
         // character's light from the lightmap with no game mode guarded, each guard's none told with the mode
         // manager's bytes; the cache's waits told per map's load

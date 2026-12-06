@@ -22,3 +22,15 @@ TEST(world_windows_not_the_interface) {
     CHECK(!worldwindows::worldWindow(0x6988C8));  // the shop's bar (0x32)
     CHECK(!worldwindows::worldWindow(0));
 }
+
+// 3.0.24-beta.153 (R-G24V3K «Опис предметів з інвентаря ховається за вікном самого інвентаря»): the game mode's own
+// tooltip - the balloon at its + 0x1C that CMode 0x4F5880 makes for a hover over the game's windows (the old
+// inventory's item names), of the words' class - is the interface's: drawn in the game's order, over its window
+TEST(world_windows_the_mode_s_tooltip_is_the_interface_s) {
+    const uint32_t tip = 0x0A1B2C30, words = 0x0B00F040;
+    CHECK(!worldwindows::worldWindowOf(0x696068, tip, tip));    // the inventory's item name
+    CHECK(worldwindows::worldWindowOf(0x696068, words, tip));   // the words over a head
+    CHECK(worldwindows::worldWindowOf(0x696D4C, words, tip));   // an actor's gauge
+    CHECK(worldwindows::worldWindowOf(0x696068, words, 0));     // no tooltip now
+    CHECK(!worldwindows::worldWindowOf(0x699248, words, tip));  // the menu: the interface's as ever
+}
