@@ -61,7 +61,26 @@ void projectMany(float f0, float f1, int cx, int cy, float nearZ, float k, const
 // to `call` (cdecl: the renderer, the points, the matrix, out, the count), then the loop's state on its way out - esi
 // past the last out vertex, edi past the last point, its counter [ebp-0x14] and eax 0 - and on at kModelLoopEnd
 constexpr size_t kModelStubSize = 61;
-void modelStub(uint32_t at, uint32_t call, uint8_t out[kModelStubSize]);
+// 3.0.24-beta.154: `room` the place it projects into (and esi's past its last vertex)
+void modelStub(uint32_t at, uint32_t call, uint32_t room, uint8_t out[kModelStubSize]);
+
+// 3.0.24-beta.154 (R-9D2DCR, the owner's desktop on malangdo: the game's mode manager 0x74B578 and its resources' tree
+// 0x74BAD8 found written over by projected vertices - x, y, z, rhw every 32 bytes): the loop's out is a buffer of
+// kModelSlots vertices (its first call presets them, 0x4DEA21), and nothing checks a node's count against it.
+// malangdo's ship (malangdo\배.rsm, one node of 3431 vertices) wrote 431 past its end, over the globals from 0x748850 on
+// (the mode manager the 3361st, the resources' tree the 3404th); of data.grf's 4201 models two more are over it:
+// bif_fild01/02's lookout (bifrost\꽃전망대01.rsm) 3428 and dicastes02's (dicastes\운영청.rsm) 4652. Ours: a room of
+// kModelRoom - a face names its corners by 16 bits, none past it - the loop writing there, the faces reading there
+// (kModelFaces' three adds moved to it)
+constexpr uint32_t kModelSlots = 3000, kModelRoom = 65536;
+// the vertices a node's projection writes into `room`: its own count, `room` at most
+int modelCount(int count, uint32_t room);
+constexpr uint32_t kModelFaces = 0x4DEB74;  // a face's three corners: add esi/edx/ecx, kModelOut
+constexpr size_t kModelFacesSize = 18;
+extern const uint8_t kModelFacesBytes[kModelFacesSize];
+void movedFaces(uint32_t room, uint8_t out[kModelFacesSize]);
+// as the game's first call presets its own: each vertex's +0x14 (its specular) 0xFF000000, the rest nothing
+void presetRoom(uint8_t* room, size_t vertices);
 
 bool sameBytes(const uint8_t* have, const uint8_t* want, size_t n);
 

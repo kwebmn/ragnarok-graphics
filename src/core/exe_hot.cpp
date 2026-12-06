@@ -40,7 +40,25 @@ void projectMany(float f0, float f1, int cx, int cy, float nearZ, float k, const
     for (int i = 0; i < count; ++i, points += 3, out += 8) project(f0, f1, cx, cy, nearZ, k, points, m, out);
 }
 
-void modelStub(uint32_t at, uint32_t call, uint8_t out[kModelStubSize]) {
+// add esi, 0x731150; add edx, 0x731150; add ecx, 0x731150
+const uint8_t kModelFacesBytes[kModelFacesSize] = {0x81, 0xC6, 0x50, 0x11, 0x73, 0x00, 0x81, 0xC2, 0x50,
+                                                   0x11, 0x73, 0x00, 0x81, 0xC1, 0x50, 0x11, 0x73, 0x00};
+
+int modelCount(int count, uint32_t room) { return count <= 0 ? 0 : uint32_t(count) > room ? int(room) : count; }
+
+void movedFaces(uint32_t room, uint8_t out[kModelFacesSize]) {
+    std::memcpy(out, kModelFacesBytes, kModelFacesSize);
+    for (size_t k = 0; k < 3; ++k) std::memcpy(out + k * 6 + 2, &room, 4);
+}
+
+void presetRoom(uint8_t* room, size_t vertices) {
+    if (!room) return;
+    std::memset(room, 0, vertices * 32);
+    const uint32_t specular = 0xFF000000u;
+    for (size_t v = 0; v < vertices; ++v) std::memcpy(room + v * 32 + 0x14, &specular, 4);
+}
+
+void modelStub(uint32_t at, uint32_t call, uint32_t room, uint8_t out[kModelStubSize]) {
     uint8_t* b = out;
     const auto put = [&b](std::initializer_list<uint8_t> bytes) {
         for (const uint8_t v : bytes) *b++ = v;
@@ -52,7 +70,7 @@ void modelStub(uint32_t at, uint32_t call, uint8_t out[kModelStubSize]) {
     put({0x8B, 0x45, 0xCC});                    // mov eax, [ebp-0x34]: the count
     put({0x8D, 0x95, 0x78, 0xFF, 0xFF, 0xFF});  // lea edx, [ebp-0x88]: the matrix
     put({0x50, 0x68});                          // push eax; push out
-    word(kModelOut);
+    word(room);
     put({0x52, 0x57, 0xFF, 0x35});  // push edx; push edi (the points); push [the renderer]
     word(kRenderer);
     put({0xE8});  // call ours
@@ -62,7 +80,7 @@ void modelStub(uint32_t at, uint32_t call, uint8_t out[kModelStubSize]) {
     put({0x8D, 0x0C, 0x40});  // lea ecx, [eax + eax * 2]
     put({0x8D, 0x3C, 0x8F});  // lea edi, [edi + ecx * 4]: past the last point
     put({0x8B, 0xF0, 0xC1, 0xE6, 0x05, 0x81, 0xC6});  // mov esi, eax; shl esi, 5; add esi, out
-    word(kModelOut);
+    word(room);
     put({0x33, 0xC0, 0x89, 0x45, 0xEC});  // xor eax, eax; mov [ebp-0x14], eax
     put({0xE9});                          // jmp past the loop
     word(kModelLoopEnd - (at + uint32_t(kModelStubSize)));
