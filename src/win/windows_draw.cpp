@@ -150,14 +150,35 @@ void holdOwnGauge(std::vector<std::pair<uint32_t, int32_t>>& held) {
     }
 }
 
-bool worldGauge(uint32_t window) {
-    return worldwindows::worldWindow(*reinterpret_cast<const uint32_t*>(uintptr_t(window)));
+// 3.0.24-beta.153 (R-G24V3K «Опис предметів з інвентаря ховається за вікном самого інвентаря»): the game mode's own
+// tooltip - CMode 0x4F5880 (uaRO.exe) keeps the balloon it makes for a hover over the game's windows at the mode's
+// + 0x1C, of the words' class 0x696068 - is drawn with the game's windows, in its order (it adds or raises it last),
+// not first with the world's under them
+constexpr uint32_t kModeTip = 0x1C;
+int g_tipTold = 0;
+
+uint32_t modeTip() {
+    const uint32_t mode = *reinterpret_cast<const uint32_t*>(uintptr_t(kModeNowAt));
+    uint32_t tip = 0;
+    return mode && readGame(mode + kModeTip, &tip, 4) ? tip : 0;
+}
+
+bool worldGauge(uint32_t window, uint32_t tip) {
+    const uint32_t table = *reinterpret_cast<const uint32_t*>(uintptr_t(window));
+    const bool world = worldwindows::worldWindowOf(table, window, tip);
+    if (!world && worldwindows::worldWindow(table) && g_tipTold < 1) {
+        ++g_tipTold;
+        LOG_INFO("windows draw: the game's tooltip (its mode's + 0x1C, the words' class) drawn with its windows, over "
+                 "the window it tells about - not with the world's under them");
+    }
+    return world;
 }
 
 // The shown windows of the manager's list that are (gauges) or are not (the rest) the world's - the bars, the words
 // and the signs over the characters - their shown flags held at 0 (kept in `held` to put back)
 size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, int32_t>>& held) {
     const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
+    const uint32_t tip = modeTip();  // 3.0.24-beta.153 (R-G24V3K)
     size_t seen = 0, others = 0;
     for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
          node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
@@ -165,7 +186,7 @@ size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, 
         const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
         auto* shown = reinterpret_cast<int32_t*>(uintptr_t(w + kWindowShown));
         if (!w || !*shown) continue;
-        if (worldGauge(w) != gauges) {
+        if (worldGauge(w, tip) != gauges) {
             ++others;
             continue;
         }

@@ -14,4 +14,8 @@ bool worldWindow(uint32_t vtable) {
     return std::find(std::begin(kWorld), std::end(kWorld), vtable) != std::end(kWorld);
 }
 
+bool worldWindowOf(uint32_t vtable, uint32_t window, uint32_t modeTip) {
+    return worldWindow(vtable) && !(modeTip && window == modeTip);
+}
+
 }  // namespace uagfx::worldwindows

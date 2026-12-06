@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/icon_reads.hpp"
 #include "core/read_budget.hpp"
 #include "core/buff_panel.hpp"
 #include "core/hotbar_panel.hpp"
@@ -211,7 +212,12 @@ const panel::Picture* icon(const std::string& file, int side, float radius) {
     static readbudget::Budget budget(kIconReadMs, kFrameMs);  // 3.0.20-beta.2
     static uint32_t waited = 0;
     static bool waitTold = false;
+    static iconreads::Burst burst;  // 3.0.24-beta.153 (R-WVP27C): the first reads told by bursts
     if (file.empty() || side <= 0) return nullptr;
+    if (burst.reads) {
+        const std::string line = iconreads::over(burst, clockMs());
+        if (!line.empty()) LOG_INFO("%s", line.c_str());
+    }
     Read& r = icons[file];
     // 3.0.11-beta.74 (the owner: «иконки скилов, предметов ... грузить в текстур которые обработаны»): the AI texture
     // pack's picture (4x the game's) when it has one and [interface] pack_icons is on; read again when that changes
@@ -219,10 +225,13 @@ const panel::Picture* icon(const std::string& file, int side, float radius) {
     const int want = packpictures::iconsStamp();
     const bool due = want != r.madeFor || (r.retryAt && now >= r.retryAt);
     const double readFrom = due ? clockMs() : 0.0;
-    if (due && !budget.allowed(readFrom) && ++waited && !waitTold && waited >= 20) {
-        waitTold = true;  // once a game: the icons' reads spread over the frames
-        LOG_INFO("client tables: the icons' first reads kept to %.0f ms a frame - %u waited for the next frames",
-                 kIconReadMs, waited);
+    if (due && !budget.allowed(readFrom)) {
+        iconreads::waited(burst);
+        if (++waited >= 20 && !waitTold) {
+            waitTold = true;  // once a game: the icons' reads spread over the frames
+            LOG_INFO("client tables: the icons' first reads kept to %.0f ms a frame - %u waited for the next frames",
+                     kIconReadMs, waited);
+        }
     }
     if (due && budget.allowed(readFrom)) {
         const bool first = r.madeFor == -2;
@@ -240,7 +249,12 @@ const panel::Picture* icon(const std::string& file, int side, float radius) {
         for (auto& [key, made] : r.sized)
             made.picture = r.argb.empty() ? panel::Picture{}
                                           : buffpanel::iconPicture(r.argb, r.w, r.h, true, key.first, made.radius);
-        budget.spend(clockMs() - readFrom);
+        const double tookMs = clockMs() - readFrom;
+        budget.spend(tookMs);
+        const iconreads::From kind = from.rfind("the AI", 0) == 0 ? iconreads::From::Pack
+                                     : found                      ? iconreads::From::Game
+                                                                  : iconreads::From::None;
+        iconreads::read(burst, readFrom + tookMs, kind, tookMs, file + (found ? ".bmp from " : ".bmp ") + from);
     }
     if (r.argb.empty()) return nullptr;
     const auto key = std::make_pair(side, int(radius * 10));
