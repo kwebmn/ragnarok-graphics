@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.24-beta.153 — what's new · 2026-12-06
+
+- Item name tooltips in the game's old inventory window show over the window again (a player's report: the tooltip hid under the inventory window). It is a small game window of the same kind as the words over characters' heads, and the driver drew such windows first, under all windows.
+- For the storage's slow icons the log now tells how many icons were read, over how long and from where (the AI texture pack or the game's files), and which one was the slowest. The icons will be made faster by that line.
+
 # uaRO Graphics 3.0.24-beta.152 — what's new · 2026-12-05
 
 - A fix for a crash on malangdo when the game took a character's light from the map's lightmap while there was no "game mode" at that moment (the owner's report, right after turning on the 3D view). Now in that case the game simply skips that light for one frame. This has already happened in three other places and why the mode is missing is not known yet, so each such case now goes to the log together with the game's state. The cache's waits while a map's models load are now logged for each map, not only the first five in the whole game.
