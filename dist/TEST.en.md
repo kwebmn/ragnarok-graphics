@@ -1,3 +1,40 @@
+# uaRO Graphics 3.0.24 — what's new · 2026-12-06
+
+The world around you in 3D — the neighbouring maps, the real horizon, one sea with ships and airships — grass that no longer blinks and combat in 3D, the server's new items with their names, pictures and descriptions, a light theme, the crashes on Malangdo and on leaving the game, and Item Appraisal from the bar again.
+
+## 3D view
+
+- **Neighbouring maps up close** (Direct3D 12): past the map's edge stands the neighbours' real land — hills, houses, trees, rivers and the sea — placed by the warps between the maps, with the seams eased; farther off the next maps in their own colours and textures. A field's painted copy of the town beside it is hidden, the real town shows (Geffen and its fields). Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+- **The real horizon:** the world map's fields, towns, castles and sea, each where it lies; far towns and castles raised so they can be seen; maps out in the sea (Malangdo) have the open ocean round them. «Far landmarks» in the same group.
+- **One sea:** the map's water, the neighbours' and the sea round them drawn as one; the ripples fade far off, the water no longer repeats one picture in a grid, reflections no longer blink. «One sea» in the same group.
+- **Ships at sea, boats on lakes and airships in the sky** — the game's own models. «Ships at sea», «Boats on lakes», «Airships in the sky» in the same group.
+- **Grass** no longer blinks as you walk or turn the camera, no longer hangs in the air over rocks and fades softly where it meets the ground. Alt+O → «3D view» → «Grass and trees» → «Grass in the 3D view».
+- **Combat:** the attack keys take the monster hitting you or the nearest one, not a far one under the crosshair; skills land by themselves; monsters in one cell stand apart in a fan; the crosshair is as small as the usual cursor. Alt+O → «3D view» → «Camera and aim».
+- **Comodo lies in a cave:** a rock vault with crystals and a rift showing the night sky with stars and fireworks; the caves by Comodo have the vault too. Alt+O → «3D view» → «Rooms and caves».
+
+## Game and interface
+
+- **The server's new items** have their names, pictures (in the bag, on the bar, on the ground), card illustrations and descriptions on a right click; the target card, «Reference» and the MVP panel name the server's new monsters rightly; maps the game knows by another name have their lights, objects and 3D world; a map with no minimap picture shows its scheme.
+- **The windows of things** — the bag, equipment, storage, cart, shops and trade — in the new look for everyone: «How many» with 1 / 10 / half / all, the item card with what its cards give and what an NPC pays, a guarded sale to NPCs, a shop's earnings as the server paid them.
+- **Dark and light themes:** Alt+O → «Interface» → «Theme and colours».
+- **Settings:** Alt+O opens in a simple mode with cards (the full mode is one click away), «All to defaults» at the bottom; the game's music and sounds are in «Sound and notifications».
+- **Chat:** in the open line ↑ ↓ bring back the lines sent before; a line said again shows ×2; a line to a party or guild you are not in no longer goes to everyone near.
+- **Windows:** «Skills» and the NPC shop grow by their lower right corner in whole rows; Alt+H opens the friends; Alt+` brings the next open window on top.
+- **Your own keys** for the walk mode: Alt+O → «Controls» → «The walk mode's keys».
+- **Party:** invite a player by name and create a party with no command.
+- **Item Appraisal and Prepare Potion** work from the skills bar again: the server made them cost 0 SP and the game took them for passive skills. The bar shows the server's SP prices.
+- **Weak graphics cards:** «Keep the frame rate» lowers edge smoothing first; water and torches cost less; AMD's integrated graphics are known by name; a slow computer no longer waits for the shaders at every start.
+- **The daily play limit:** the server's message in your language.
+
+## Fixes
+
+- The crashes on Malangdo (its big ship overflowed the game's buffer), on leaving the game, when making a party, on getting an item with no name and two while a map changes.
+- No more «ResourceError : Can't find file ...bmp» box on maps with no minimap picture.
+- The ground no longer turns white after fly wings; Assumptio's glow is no longer a pale square.
+- AltGr+2 «@» on Spanish or Swiss keyboards no longer switches the game window.
+- Item names show over the old inventory window again; a big guild storage (over 1000 things) opens.
+- The update closes the uaRO app by itself.
+
 # uaRO Graphics 3.0.24-beta.161 — what's new · 2026-12-06
 
 - Item Appraisal (Merchant) and Prepare Potion (Alchemist) work from the skills bar again. Since 22 November the server asks no SP for them, and the game took a skill that costs 0 SP for a passive one: on the bar its icon stood but its key did nothing, its cell could not be dragged off the bar, and in the game's own skills window a double click on it did nothing. Now the game tells a passive skill by its kind, not by its price. With an unknown thing in the bag, Item Appraisal on the bar opens the list of things to appraise.
