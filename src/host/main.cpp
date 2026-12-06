@@ -206,6 +206,8 @@ private:
     static void iconDone(void* self, uint64_t key, int width, int height, const uint32_t* argb);
     // 0.40: what the start does, to the driver: it shows it over the game's window until the Hello.
     static void startProgress(void* self, const start::Progress& p);
+    // 3.0.24-beta.159: the near ring's left-out models (Renderer::LeftOutSink) to the driver
+    static void leftOut(void* self, const std::string& map, const float* places, size_t count);
     void checkLateDlss();  // DLSS started in the background: on, or the reason it is not
 
     win::bridge::Channel channel_;
@@ -218,6 +220,7 @@ private:
     std::vector<uint8_t> out_;
     std::vector<uint8_t> iconOut_;  // its own: an icon comes back in the middle of other work
     std::vector<uint8_t> startOut_;  // 0.40
+    std::vector<uint8_t> leftOutOut_;  // 3.0.24-beta.159
     LateDlss late_;
     bool lateHeldTold_ = false;  // 3.0.20-beta.76
 };
@@ -241,6 +244,16 @@ void Host::iconDone(void* self, uint64_t key, int width, int height, const uint3
     w.i32(height);
     if (width > 0 && height > 0 && argb) w.bytes(argb, size_t(width) * size_t(height) * 4);  // 0x0: there is none
     h.channel_.send(Msg::IconDone, h.iconOut_);
+}
+
+void Host::leftOut(void* self, const std::string& map, const float* places, size_t count) {
+    Host& h = *static_cast<Host*>(self);
+    h.leftOutOut_.clear();
+    WireWriter w(h.leftOutOut_);
+    w.str(map);
+    w.u32(uint32_t(places ? count : 0));
+    if (places && count) w.bytes(places, count * 9 * sizeof(float));
+    h.channel_.send(Msg::LeftOutModels, h.leftOutOut_);
 }
 
 int Host::run(const Args& a) {
@@ -305,6 +318,7 @@ int Host::run(const Args& a) {
     if (HANDLE wake = OpenEventA(SYNCHRONIZE, FALSE, gamewindows::wakeName(a.parent).c_str())) renderer_.setWake(wake);
     LOG_INFO("uaro-render64 %s (64-bit) draws on %s", kVersion, renderer_.adapterName().c_str());
     renderer_.setIconSink(&Host::iconDone, this);
+    renderer_.setLeftOutSink(&Host::leftOut, this);  // 3.0.24-beta.159
     if (a.ai.on()) {
         startProgress(this, start::Progress{start::Stage::AiTextures, 0, 0});  // 0.40
         renderer_.startAiTextures(a.dir, a.ai);  // its own log line, on or why not

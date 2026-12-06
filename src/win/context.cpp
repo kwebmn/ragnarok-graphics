@@ -561,6 +561,12 @@ bool Context::open(std::string& error) {
     installHitHook();                  // 0.96: the hits' sounds (the flash itself is effects.hit_flash)
     weightrules::install();            // 3.0.11-beta.202: the game's line about the weight at uaRO's 70 %
     renderer->setIconSink(&crisp::iconReady, nullptr);
+    // 3.0.24-beta.159 (R-SC9HX6): the near ring's left-out models - the game's own of them hidden in the 3D view
+    renderer->setLeftOutSink(
+        [](void*, const std::string& map, const float* places, size_t count) {
+            modelcensus::leftOutCame(map, places, count);
+        },
+        nullptr);
     renderer->setGameTexels(&dx7::gameTexels, nullptr);  // 3.0.20-beta.82 (R-9VCE45)
     renderer->setGameDir(gameDir());  // 0.25: the maps' files (uaro-render64.exe has the folder already)
     crisp::setAiIcons(config.ai.on() && config.ai.icons && (renderer->remote() || aiHere) && config.crispText,

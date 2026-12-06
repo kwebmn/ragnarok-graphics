@@ -4,6 +4,7 @@
 // for the third mesh, moved to this map's middle
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <string>
 
 #include "core/gnd.hpp"
@@ -584,6 +585,78 @@ TEST(near_ring_seam_copies_only_a_towns_structures) {
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", tree));    // the field's trees stay
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", bench));   // common props stay
     CHECK(!nearring::seamCopy("yuno_fild01", "yuno_fild02", rock));  // two fields: theirs stays
+}
+
+// 3.0.24-beta.159 (R-SC9HX6 «два Геффена»: from gef_fild07 in 3D its own copy of Geffen's walls and houses by its
+// east edge stood 120-350 in front of the real town the near ring draws past the seam): a field's backdrop of the town
+// beside it - its models of the town's own files within kBackdropReach of the town's ground whose twin the town has
+// by the seam - left out; a bridge's span (a deck, or going on from the town's end to end) and the rest stay
+TEST(near_ring_a_fields_backdrop_of_the_town) {
+    const std::string wall = "\xB0\xD4\xC6\xE4\xB4\xCF\xBE\xC6\\\xBC\xBA\xBA\xAE" "01.rsm";  // 게페니아\성벽01
+    const std::string span = "\xB0\xD4\xC6\xE4\xB4\xCF\xBE\xC6\\\xB4\xD9\xB8\xAE.rsm";        // 게페니아\다리
+    const std::string house = "\xB0\xD4\xC6\xE4\xB4\xCF\xBE\xC6\\\xB9\xCE\xB0\xA1" "05.rsm";  // 게페니아\민가05
+    const std::string gate = "\xB0\xD4\xC6\xE4\xB4\xCF\xBE\xC6\\\xB4\xEB\xB9\xAE.rsm";        // 게페니아\대문
+    const std::string tree = "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xB3\xAA\xB9\xAB" "01.rsm";  // 나무잡초꽃\나무01
+    // the field 1900 a side (its middle 0, 0); the town's ground east of its edge (950): x 950..2150, z -610..590 -
+    // its own of those files (its gate 500 past the field's edge: no twin by the seam)
+    const std::map<std::string, std::vector<std::pair<float, float>>> townAt = {
+        {nearring::fileKey(wall), {{1070.0f, 110.0f}, {1070.0f, -130.0f}}},
+        {nearring::fileKey(span), {{980.0f, 300.0f}}},
+        {nearring::fileKey(gate), {{1450.0f, 0.0f}}},
+        {nearring::fileKey(tree), {{1200.0f, 0.0f}}}};
+    const auto model = [](const std::string& file, float x, float z, bool alongX, bool deck = false) {
+        nearring::FieldModel m;
+        m.file = file, m.x = x, m.z = z, m.length = 100.0f, m.width = 40.0f, m.deck = deck;
+        m.axisX = alongX ? 1.0f : 0.0f, m.axisZ = alongX ? 0.0f : 1.0f;
+        return m;
+    };
+    const std::vector<nearring::FieldModel> models = {
+        model(wall, 720.0f, 0.0f, false),      // 0: 230 from the town - the copy of its wall
+        model(wall, 935.0f, 50.0f, false),     // 1: by the edge, along it
+        model(wall, 600.0f, 0.0f, false),      // 2: 350 off - the field's own
+        model(tree, 900.0f, 0.0f, false),      // 3: the common trees - the field's
+        model(house, 900.0f, 100.0f, false),   // 4: a file the town has none of
+        model(span, 880.0f, -200.0f, false, true),  // 5: a deck - a character walks over the ground on it
+        model(span, 880.0f, 300.0f, true),     // 6: the town's span goes on from it end to end - a bridge
+        model(span, 780.0f, 300.0f, true),     // 7: and the next one on from that
+        model(wall, 900.0f, 700.0f, false),    // 8: past the town's corner, 121 from it
+        model(wall, 700.0f, 900.0f, false),    // 9: past the corner, 398 from it
+        model(gate, 900.0f, -400.0f, false)};  // 10: the town's gate stands 500 in: the field's own gate
+    const std::vector<size_t> left =
+        nearring::backdropOf("gef_fild07", "geffen", models, 950.0f, 950.0f, townAt, 950.0f, -610.0f, 2150.0f, 590.0f);
+    CHECK((left == std::vector<size_t>{0, 1, 8}));
+    // only a field's of a town: two fields, a town's own, the other way round - none
+    CHECK(nearring::backdropOf("gef_fild07", "gef_fild08", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
+    CHECK(nearring::backdropOf("geffen", "gef_fild07", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
+    CHECK(nearring::backdropOf("geffen", "prontera", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
+    CHECK(nearring::fileKey("A\\B.RSM") == "a\\b.rsm");
+    CHECK(nearring::fromBox(900.0f, 700.0f, 950.0f, -610.0f, 2150.0f, 590.0f) > 120.0f);
+    CHECK(nearring::fromBox(1000.0f, 0.0f, 950.0f, -610.0f, 2150.0f, 590.0f) == 0.0f);  // inside
+}
+
+// 3.0.24-beta.159: a .gat's cells over the ground by more than kDeck (up is -y) - a deck a character walks on (a
+// bridge's, a pier's); the walk map's cells at the ground's height (a gate on the ground, a wall's foot) none
+TEST(near_ring_decks_of_a_gat) {
+    gnd::Ground g = flat(2, 1, 18.0f, "grass.bmp", 200);  // a river's bed at 18
+    std::vector<uint8_t> gat(14 + 8 * 20, 0);
+    std::memcpy(gat.data(), "GRAT", 4);
+    gat[4] = 1, gat[5] = 2;
+    const int32_t w = 4, h = 2;
+    std::memcpy(&gat[6], &w, 4);
+    std::memcpy(&gat[10], &h, 4);
+    const auto cell = [&gat](int x, int y, float height, uint32_t type) {
+        for (int k = 0; k < 4; ++k) std::memcpy(&gat[size_t(14 + (y * 4 + x) * 20 + 4 * k)], &height, 4);
+        std::memcpy(&gat[size_t(14 + (y * 4 + x) * 20 + 16)], &type, 4);
+    };
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 4; ++x) cell(x, y, 18.0f, 0);  // the ground's own height
+    cell(0, 0, -40.0f, 0);  // the bridge's deck, walked on
+    cell(1, 0, -40.0f, 1);  // its rail: not walked on, over the ground all the same
+    cell(2, 0, 12.0f, 1);   // 6 over the ground: no deck
+    const std::vector<uint8_t> decks = nearring::decksOf(gat, g);
+    CHECK(decks.size() == 8);
+    CHECK(decks.size() == 8 && decks[0] && decks[1] && !decks[2] && !decks[3] && !decks[4]);
+    CHECK(nearring::decksOf(gat, flat(3, 1, 18.0f, "grass.bmp", 200)).empty());  // not the ground's twice
 }
 
 // 3.0.24-beta.73: a map's .gat by its ground's cells (two by two each) - 1 one a character walks on (a type other than

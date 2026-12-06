@@ -153,6 +153,19 @@ bool Renderer::Impl::nearRingDrawn() const {
            camera::wideView() && mapOutdoors && (!ownState.nearOnly || groundCardReadyFor(*g));  // .62: card alone
 }
 
+// 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): the map's models left out as a field's painted copy of the town beside it
+// (OwnGround::leftOutOwn) told while the ring is drawn - the game's own of them hidden then - and none when it is not:
+// the copy back where no town is drawn past the seam
+void Renderer::Impl::tellLeftOut() {
+    if (!leftOutSink) return;
+    const OwnGround* g = mapWorld.ownGround();
+    const uint32_t now = g && !g->leftOutOwn.empty() && nearRingDrawn() ? g->serial : 0;
+    if (now == leftOutTold) return;
+    leftOutTold = now;
+    if (now) leftOutSink(leftOutContext, g->map, g->leftOutOwn.data(), g->leftOutOwn.size() / 9);
+    else leftOutSink(leftOutContext, std::string(), nullptr, 0);
+}
+
 // 3.0.24-beta.156 (R-GHNBP2, malangdo: «какая то проблема с дальностью прорисовки»): before, such a map ended at the
 // sight's 1250 - its own water cut off there, the sea past its edge drawn at every depth, the sky seen in a band
 // between them; the world's bend off (its horizon short of the sight). Its own ground's (not the ring alone's), all up
@@ -189,6 +202,7 @@ own_ground::Bend Renderer::Impl::farBendNow() const {
 bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
+    mapWorld.setRealTowns(effects.realTowns);  // 3.0.24-beta.159: a field's copy of a town out ([view3d] real_towns)
     // 3.0.24-beta.80 ([view3d] far_maps, world_sea); 3.0.24-beta.155 (far_textures)
     mapWorld.setFarMaps(effects.farMaps, effects.worldSea, effects.farTextures);
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read

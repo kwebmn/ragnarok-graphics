@@ -1038,6 +1038,7 @@ enum class Text : uint16_t {
     View3dSeaShips, View3dSeaShipsHint, View3dLakeBoats, View3dLakeBoatsHint,  // 3.0.24-beta.131
     View3dWorldBend, View3dWorldBendHint, View3dHaze, View3dHazeHint,  // 3.0.24-beta.78
     View3dEaseSeams, View3dEaseSeamsHint,                              // 3.0.24-beta.79
+    View3dRealTowns, View3dRealTownsHint,                              // 3.0.24-beta.159
     View3dFarMaps, View3dFarMapsHint, View3dWorldSea, View3dWorldSeaHint,  // 3.0.24-beta.80
     View3dFarTextures, View3dFarTexturesHint,  // 3.0.24-beta.155
     View3dOneSea, View3dOneSeaHint,  // 3.0.24-beta.129

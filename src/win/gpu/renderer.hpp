@@ -218,6 +218,12 @@ public:
     // its copy on the card checked against them (Direct3D 11: Assumptio's glow, the first three times a game)
     using GameTexels = bool (*)(void* context, uint32_t texture, const Rect& r, std::vector<uint32_t>& argb);
     void setGameTexels(GameTexels source, void* context);
+    // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»; [view3d] real_towns): the map's models that are a field's painted copy
+    // of the town beside it in the 3D view's near ring - told when the ring is drawn (`count` places of 9 floats: each
+    // its .rsw's pos, rot, scale) and when it is not any more (none, the map empty). In the driver the sink gets them
+    // from the bridge (win/model_census hides the game's own); in uaro-render64.exe it sends them over the bridge.
+    using LeftOutSink = void (*)(void* context, const std::string& map, const float* places, size_t count);
+    void setLeftOutSink(LeftOutSink sink, void* context);
     // 3.0.22-beta.10 (R-3SA4RB, core/ground_light.hpp): a report - the next ground draw's light map checked against
     // the game's memory, both as pictures (Direct3D 11)
     void askGroundLightCheck();

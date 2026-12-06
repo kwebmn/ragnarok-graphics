@@ -48,6 +48,9 @@ public:
     // id: as it was. A node that would pass kMostTriangles is not taken (has() stays false: its box stands for it).
     void add(uint32_t id, const float* vertices, size_t vertexCount, const Face* faces, size_t faceCount);
     bool has(uint32_t id) const { return known_.count(id) != 0; }
+    // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): a node the 3D view hides (win/model_census) - its triangles no wall
+    // from now on (the holey ones neither); known all the same (has(): no box in its place), told later or not
+    void drop(uint32_t id);
     // The share (0-1] of the way from `from` to `to` at which it first meets a triangle, from either side; -1: none
     float meets(const float from[3], const float to[3]) const;
     // 3.0.23-beta.11: as meets, the faces with holes too where their picture is opaque - what the eye sees through
@@ -65,6 +68,7 @@ private:
     struct Part {
         float lo[3], hi[3];
         uint32_t first, count;  // triangles
+        uint32_t id;            // 3.0.24-beta.159: its node's (drop)
     };
     std::vector<Part> parts_;
     std::vector<float> corners_;  // nine a triangle

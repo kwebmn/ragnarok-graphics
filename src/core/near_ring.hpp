@@ -7,6 +7,8 @@
 // kept wherever a neighbour meets it, the first neighbour's where two meet; the seam eased into ours. The third
 // mesh of the own ground is built of the ring alone (ringOnly), moved to this map's middle. No Windows here.
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -157,6 +159,37 @@ bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std:
 // cell from y 0 - four heights and a type) by the ground's cells, two by two of it each: 1 one a character walks on (a
 // type other than 1 or 5); empty when it is not the ground's twice
 std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int height);
+// 3.0.24-beta.159 (R-SC9HX6 «два Геффена»: from gef_fild07 in 3D its own copy of Geffen's walls and houses by its
+// east edge - the makers' backdrop, the town seen from the field - stood 120-350 in front of the real town the ring
+// draws past the seam; the census of the fields by the towns, /root/uagfx-tools/audit/backdrop: such copies stand
+// within 300 of the town, their twins in it within 450 of the field; a field's own building of a town's file - Payon's
+// gate on pay_fild01 - has its twin 924 in): a field's model that is its backdrop of a town beside it in the ring -
+// seamCopy's (a field and a town, not the common folders), within kBackdropReach of the town's ground, the town
+// having one of its file within kTwinReach of the field's; not a deck (decksOf: a bridge's span a character walks on)
+// and not going on end to end (seamGoesOn) from the town's of its file, a deck of its file or another so kept
+constexpr float kBackdropReach = 300.0f;
+constexpr float kTwinReach = 450.0f;
+constexpr float kDeck = 10.0f;  // a .gat cell this far over its ground cell (world units, up is -y): a deck
+struct FieldModel {
+    std::string file;                                   // as the .rsw names it (CP949)
+    float x = 0, z = 0;                                 // its place in the field's world (the .rsw's x, z)
+    float axisX = 1, axisZ = 0, length = 0, width = 0;  // its long way and sizes there (0: its file not read)
+    bool deck = false;                                  // decksOf's at its place
+};
+// a file's name as the backdrop's lists key it: its ASCII letters small
+std::string fileKey(const std::string& file);
+// how far (x, z) is from the rectangle x0..x1, z0..z1 (0 inside it)
+float fromBox(float x, float z, float x0, float z0, float x1, float z1);
+// The .gat's cells (its width x height, row by row from y 0) over their ground cell by more than kDeck - 1 a deck a
+// character walks on or beside (a bridge's span, its rail, a pier); empty when the .gat is not the ground's twice
+std::vector<uint8_t> decksOf(const std::vector<uint8_t>& gat, const gnd::Ground& g);
+// The field's models that are its backdrop of the town (their indices, ascending): `fieldHalfX`, `fieldHalfZ` its
+// ground's half sizes (its middle at 0, 0); `townAt` the town's places of each file (by fileKey) in the field's world;
+// x0..x1, z0..z1 the town's ground there
+std::vector<size_t> backdropOf(const std::string& field, const std::string& town, const std::vector<FieldModel>& models,
+                               float fieldHalfX, float fieldHalfZ,
+                               const std::map<std::string, std::vector<std::pair<float, float>>>& townAt, float x0,
+                               float z0, float x1, float z1);
 // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», «посмотри на
 // нарисованную карту мира», idea 1 «надо делать»): a neighbour's border by a seam - its land no one walks on (walk:
 // walkOf's) within kBorderMost cells of a side where another map's ground lies across, reached from that side over
