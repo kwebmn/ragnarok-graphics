@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.1 — what's new · 2026-12-08
+
+- Fewer warnings in uaro-graphics.log: when the minimap's words under the cursor, a message box's buttons or a tooltip's lines got fewer, the interface library (RmlUi) read the rows already gone for a moment and wrote «RmlUi warns: Could not get value from data variable …» into the log. Now the rows that are gone are taken away first. Nothing changes on the screen.
+
 # uaRO Graphics 3.0.24 — what's new · 2026-12-06
 
 The world around you in 3D — the neighbouring maps, the real horizon, one sea with ships and airships — grass that no longer blinks and combat in 3D, the server's new items with their names, pictures and descriptions, a light theme, the crashes on Malangdo and on leaving the game, and Item Appraisal from the bar again.
