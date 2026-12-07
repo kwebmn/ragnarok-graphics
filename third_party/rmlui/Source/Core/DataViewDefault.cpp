@@ -431,7 +431,10 @@ String DataViewText::BuildText() const
 	return result;
 }
 
-DataViewFor::DataViewFor(Element* element) : DataView(element, 0) {}
+// uaRO Graphics 3.0.25-beta.1 (the warnings «Could not get value from data variable 'words[6].x'», 'buttons[0].main'):
+// first among the views at its depth - the copies it makes are its element's brothers, and the views on them, of the
+// same sort order, were updated before it in no fixed order (by their place in memory) and read the rows gone
+DataViewFor::DataViewFor(Element* element) : DataView(element, -1) {}
 
 bool DataViewFor::Initialize(DataModel& model, Element* element, const String& in_expression, const String& /*modifier*/)
 {
