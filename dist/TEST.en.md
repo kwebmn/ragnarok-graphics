@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.2 — what's new · 2026-12-08
+
+- The character walks by a click again after buying or selling at an NPC. When the shop sent the deal by its own packet (the default), the game stayed «talking to an NPC» and turned no click on the ground into a step until another map or a relog. Now the shop ends the deal the way the game's own OK button does. The deal's answer no longer goes to the next shop opened (it could close at once).
+
 # uaRO Graphics 3.0.25-beta.1 — what's new · 2026-12-08
 
 - Fewer warnings in uaro-graphics.log: when the minimap's words under the cursor, a message box's buttons or a tooltip's lines got fewer, the interface library (RmlUi) read the rows already gone for a moment and wrote «RmlUi warns: Could not get value from data variable …» into the log. Now the rows that are gone are taken away first. Nothing changes on the screen.
