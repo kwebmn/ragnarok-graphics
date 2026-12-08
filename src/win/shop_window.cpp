@@ -83,6 +83,11 @@ const uint8_t kAddSaleCode[] = {0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68, 0x48, 0x24, 
 // The game mode's SendMsg: 0x28 sell, 0x29 buy from the NPC (its a) - the packet 0x00c5
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kAskSell = 0x28, kAskBuy = 0x29;
+// 3.0.25-beta.2 (R-GX33QA): the deal's end - the game mode's 0x2B, as the game's own cart ends it after its OK (0x25
+// buy / 0x26 sell, then 0x2B) and its cancel: the deal's windows (0x16-0x19, the card 0xC, the bar 0x32) deleted and
+// the mode's «talking to an NPC» (+0x278, set by the deal's choice 0x00c4) cleared. While that is set the game turns
+// no click on the ground into a walk (0x566E2A); the answers 0x00ca / 0x00cb delete the windows but leave it set
+constexpr int kDealEnd = 0x2B;
 constexpr ULONGLONG kReadMs = 200, kWaitMs = 3000;
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 // 3.0.11-beta.101 (the owner: «и чтобы описание вещи можно было посмотреть»): the game's item card (UI window 0xC at
@@ -430,9 +435,16 @@ void confirm(State& s, const char* by) {
             }
         }
         const itemactions::Result r = itemnet::deal(buy, rows);
+        // 3.0.25-beta.2 (R-GX33QA: «персонаж не може двигатись» after buying an incubator): the deal ended as the
+        // game's own OK ends it - its answer is the server's word in the chat (the game's own), the server's shop
+        // closed either way. Left «talking to an NPC», the character stood till another map
+        const bool ended = r == itemactions::Result::Sent && modeMsg(kDealEnd, 0, 0, 0);
         LOG_INFO("shop: %s - %zu row(s) %s for %lld z by the driver's own packet: %s", by, rows.size(),
                  buy ? "to buy" : "to sell", sum.total,
-                 r == itemactions::Result::Sent ? "sent, its answer awaited" : "not sent");
+                 r != itemactions::Result::Sent ? "not sent"
+                 : ended ? "sent, the deal ended as the game's own OK ends it (the game mode's 0x2B)"
+                         : "sent, the deal NOT ended (no game mode)");
+        if (r == itemactions::Result::Sent) emptyCart(s);
         s.key.clear();
         return;
     }
@@ -652,6 +664,9 @@ void toggleCard(State& s, int ware, const char* by) {
 static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
                        int targetHeight) {
     State& s = state();
+    // 3.0.24-beta.9: the deal's wait's time-out (3.0.25-beta.2: ticked shown or not - the deal ends as it is sent, its
+    // answer comes with the shop gone)
+    if (g_packets) itemnet::frame();
     if (on != s.on) {
         s.on = on;
         s.key.clear();
@@ -758,14 +773,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
             case sw::Part::Close: s.show.hoverClose = true; break;
             case sw::Part::Search: s.show.hoverSearch = true; break;
             default: break;
-        }
-    }
-    if (g_packets) {  // 3.0.24-beta.9: the deal's answer - done: the cart emptied and the deal closed; else the
-        itemnet::frame();  // reason stays in the note (the server closes its shop either way)
-        const int answer = itemnet::takeDealAnswer();
-        if (answer == 0) {
-            emptyCart(s);
-            closeDeal(s, "the deal done");
         }
     }
     std::string key = itemnet::lastWords() + ';' + std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) +

@@ -51,6 +51,7 @@ Result Queue::askDeal(bool buy, const itempackets::Pairs& rows, bool connected, 
     out = buy ? itempackets::buyList(rows) : itempackets::sellList(rows);
     dealAt_ = nowMs + 1;
     vend_ = false;
+    vendAnswer_ = -2;  // 3.0.25-beta.2: an answer left from before is not this deal's
     return Result::Sent;
 }
 
@@ -63,6 +64,7 @@ Result Queue::askVend(uint32_t merchant, const itempackets::Pairs& rows, bool co
     out = itempackets::vendBuy(merchant, rows);
     dealAt_ = nowMs + 1;
     vend_ = true;
+    vendAnswer_ = -2;
     return Result::Sent;
 }
 
@@ -109,12 +111,15 @@ Outcome Queue::onChange(const itemstate::Change& c) {
         dealAt_ = 0;
         vend_ = false;
         lastResult_ = 0;
+        vendAnswer_ = 0;
         return Outcome::Done;
     }
     if (c.where == itemstate::Where::Shop) {  // 3.0.24-beta.9: the deal's answer
         if (!dealAt_) return Outcome::None;
         dealAt_ = 0;
         lastResult_ = c.result;
+        if (vend_) vendAnswer_ = c.result;  // 3.0.25-beta.2: «Лавка»'s only
+        vend_ = false;
         return c.result == 0 ? Outcome::Done : Outcome::Refused;
     }
     if (c.closed) {  // the storage gone (or the cart emptied): what waited on it ends
@@ -149,6 +154,8 @@ Outcome Queue::tick(uint32_t nowMs) {
     if (dealAt_ && nowMs + 1 - dealAt_ >= kTimeoutMs) {  // 3.0.24-beta.9: the deal unanswered
         dealAt_ = 0;
         lastResult_ = -1;
+        if (vend_) vendAnswer_ = -1;  // 3.0.25-beta.2: «Лавка»'s only
+        vend_ = false;
         return Outcome::TimedOut;
     }
     const auto old = std::find_if(waits_.begin(), waits_.end(),

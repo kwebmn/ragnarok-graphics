@@ -465,7 +465,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.zeny = int32_t(read32(kZeny));
     if (g_packets) {  // 3.0.24-beta.18: our purchase's answer - the things came: the shop closed by its own cancel;
         itemnet::frame();  // refused or unanswered: why, in the hint's place
-        const int answer = itemnet::takeDealAnswer();
+        const int answer = itemnet::takeVendAnswer();
         if (answer == 0) {
             press(s, kCancelButton);
         } else if (answer != -2) {

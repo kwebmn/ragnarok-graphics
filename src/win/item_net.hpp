@@ -41,7 +41,8 @@ itemactions::Result drop(uint16_t index, uint32_t amount);
 bool openShop(const std::string& sign, const std::vector<itempackets::VendRow>& rows);
 // 3.0.24-beta.24: a packet of ours with no wait (the trade's buttons); false: not sent (no connection)
 bool sendOwn(const itempackets::Bytes& bytes);
-// Its answer once: -2 none yet, -1 no answer in time, 0 done, 1 zeny, 2 weight, 3 other (a shop's: 4 its stock)
-int takeDealAnswer();
+// «Лавка»'s purchase's answer once: -2 none yet, -1 no answer in time, 0 done, 1 zeny, 2 weight, 4 its stock.
+// 3.0.25-beta.2 (R-GX33QA): an NPC deal's answer is not kept - the NPC shop ends its deal as it sends
+int takeVendAnswer();
 
 }  // namespace uagfx::win::itemnet

@@ -12,6 +12,27 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.2 (R-GX33QA, a tester: «випустив пета через інкубатор і персонаж не може двигатись»): a
+        // purchase or a sale by the shop's own packet ends the NPC's deal as the game's own OK does (the game mode's
+        // 0x2B) - before, the game stayed «talking to an NPC» and took no click on the ground for a walk till another
+        // map; the deal's answer is no longer kept for the next shop opened (it closed that shop at once)
+        {"shop_deal_end_25b2", "3.0.25-beta.2", "interface.shop_packets",
+         {"After buying or selling at an NPC's shop the character walks by a click on the ground",
+          "Після купівлі чи продажу в NPC персонаж ходить кліком по землі",
+          "После покупки или продажи у NPC персонаж ходит кликом по земле"},
+         {"Buy anything at an NPC's shop (a pet incubator, a potion) with the shop's button - then click on the "
+          "ground: the character walks at once, no new map or relog needed. Sell something the same way and click "
+          "again. Talk to the same NPC once more: its «Buy / Sell» choice stays open. uaro-graphics.log: «shop: ... "
+          "by the driver's own packet: sent, the deal ended as the game's own OK ends it (the game mode's 0x2B)».",
+          "Купіть будь-що в магазині NPC (інкубатор для пета, зілля) кнопкою магазину - тоді клацніть по землі: "
+          "персонаж одразу йде, без нової карти чи перезаходу. Так само продайте щось і клацніть знову. Заговоріть із "
+          "тим самим NPC ще раз: його вибір «Купити / Продати» лишається відкритим. У uaro-graphics.log: «shop: ... "
+          "by the driver's own packet: sent, the deal ended as the game's own OK ends it (the game mode's 0x2B)».",
+          "Купите что-нибудь в магазине NPC (инкубатор для питомца, зелье) кнопкой магазина - затем кликните по "
+          "земле: персонаж сразу идёт, без новой карты или перезахода. Так же продайте что-нибудь и кликните снова. "
+          "Заговорите с тем же NPC ещё раз: его выбор «Купить / Продать» остаётся открытым. В uaro-graphics.log: "
+          "«shop: ... by the driver's own packet: sent, the deal ended as the game's own OK ends it (the game mode's "
+          "0x2B)»."}},
         // 3.0.24-beta.159 (a player: «doing @ automaticly switches client window»): AltGr is Ctrl+Alt to Windows - a
         // key the keyboard's layout types a character with so is typing, not the window switch
         {"altgr_typing_159", "3.0.24-beta.159", "",

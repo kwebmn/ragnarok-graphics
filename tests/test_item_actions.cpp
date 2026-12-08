@@ -146,6 +146,47 @@ TEST(item_actions_vend_purchase_ends_by_the_bag_or_its_refusal) {
     CHECK_EQ(q.lastResult(), 4);
 }
 
+// 3.0.25-beta.2 (R-GX33QA): only «Лавка»'s purchase keeps its answer for its window to take, once. An NPC deal's
+// answer is never kept: the NPC shop ends its deal as it sends (as the game's own OK does), and an answer left over
+// was taken by the next shop opened - an NPC's or a player's - as its own: that shop closed at once
+TEST(item_actions_only_the_vend_purchase_keeps_its_answer) {
+    ia::Queue q;
+    itempackets::Bytes out;
+    is::Change answer;
+    answer.where = is::Where::Shop;
+    answer.result = 0;
+    CHECK(q.askDeal(true, {{611, 1}}, true, 0, out) == ia::Result::Sent);
+    CHECK(q.onChange(answer) == ia::Outcome::Done);
+    CHECK_EQ(q.takeVendAnswer(), -2);  // the NPC deal's: not kept
+    CHECK(q.askVend(2000123, {{5, 3}}, true, 0, out) == ia::Result::Sent);
+    is::Change came;
+    came.where = is::Where::Bag;
+    came.index = 7;
+    came.delta = 3;
+    CHECK(q.onChange(came) == ia::Outcome::Done);
+    CHECK_EQ(q.takeVendAnswer(), 0);   // bought
+    CHECK_EQ(q.takeVendAnswer(), -2);  // taken once
+    CHECK(q.askVend(2000123, {{5, 3}}, true, 0, out) == ia::Result::Sent);
+    answer.result = 4;
+    CHECK(q.onChange(answer) == ia::Outcome::Refused);
+    CHECK_EQ(q.takeVendAnswer(), 4);
+    CHECK(q.askVend(2000123, {{5, 3}}, true, 0, out) == ia::Result::Sent);
+    CHECK(q.tick(ia::kTimeoutMs + 5) == ia::Outcome::TimedOut);
+    CHECK_EQ(q.takeVendAnswer(), -1);  // unanswered
+    CHECK(q.askDeal(false, {{7, 3}}, true, 0, out) == ia::Result::Sent);
+    CHECK(q.tick(ia::kTimeoutMs + 5) == ia::Outcome::TimedOut);
+    CHECK_EQ(q.takeVendAnswer(), -2);  // the NPC deal's time-out: not kept either
+    // a new purchase's answer is its own: one left from before is gone with it, and with another map
+    CHECK(q.askVend(2000123, {{5, 3}}, true, 0, out) == ia::Result::Sent);
+    answer.result = 1;
+    CHECK(q.onChange(answer) == ia::Outcome::Refused);
+    CHECK(q.askVend(2000123, {{5, 1}}, true, 0, out) == ia::Result::Sent);
+    CHECK_EQ(q.takeVendAnswer(), -2);
+    CHECK(q.onChange(came) == ia::Outcome::Done);
+    q.dropAll();
+    CHECK_EQ(q.takeVendAnswer(), -2);
+}
+
 TEST(item_state_vend_refusal) {
     is::State s;
     const std::vector<uint8_t> refused{0x35, 0x01, 0x07, 0x00, 0x03, 0x00, 0x01};
