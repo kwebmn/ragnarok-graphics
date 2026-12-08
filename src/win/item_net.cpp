@@ -30,7 +30,6 @@ struct State {
     std::string words;
     ULONGLONG wordsUntil = 0;
     int told = 0;
-    int dealAnswer = -2;  // 3.0.24-beta.9
     bool vendWaiting = false;  // 3.0.24-beta.18: the deal waiting is our purchase at a player's shop
 };
 State& st() {
@@ -83,18 +82,17 @@ void packet(uint16_t id, const uint8_t* p) {
     // refusal (0x0135) says why
     if (s.vendWaiting && (o == itemactions::Outcome::Done || o == itemactions::Outcome::Refused)) {
         s.vendWaiting = false;
-        s.dealAnswer = s.queue.lastResult();
-        if (s.dealAnswer == 1) say(s, settings::Text::ItemsVendNoZeny);
-        else if (s.dealAnswer == 2) say(s, settings::Text::ItemsVendTooHeavy);
-        else if (s.dealAnswer != 0) say(s, settings::Text::ItemsVendRefused);
+        const int answer = s.queue.lastResult();  // kept for «Лавка» by the queue (takeVendAnswer)
+        if (answer == 1) say(s, settings::Text::ItemsVendNoZeny);
+        else if (answer == 2) say(s, settings::Text::ItemsVendTooHeavy);
+        else if (answer != 0) say(s, settings::Text::ItemsVendRefused);
         if (s.told++ < 200)
-            LOG_INFO("items: the shop's purchase %s (%d)", s.dealAnswer ? "refused" : "done - the things came",
-                     s.dealAnswer);
+            LOG_INFO("items: the shop's purchase %s (%d)", answer ? "refused" : "done - the things came", answer);
         return;
     }
-    if (c->where == itemstate::Where::Shop) {  // 3.0.24-beta.9: the deal answered
+    // 3.0.24-beta.9: the deal answered (3.0.25-beta.2: told, not kept - the deal ended as it was sent)
+    if (c->where == itemstate::Where::Shop) {
         if (o == itemactions::Outcome::None) return;  // not ours (the game's own window sent it)
-        s.dealAnswer = c->result;
         if (c->result == 1) say(s, settings::Text::ItemsNoZeny);
         else if (c->result == 2) say(s, settings::Text::ItemsTooHeavy);
         else if (c->result != 0) say(s, settings::Text::ItemsShopRefused);
@@ -142,7 +140,6 @@ itemactions::Result deal(bool buy, const itempackets::Pairs& rows) {
         s.queue.dropAll();
         say(s, settings::Text::ItemsNotConnected);
     }
-    if (r == itemactions::Result::Sent) s.dealAnswer = -2;
     if (s.told++ < 200)
         LOG_INFO("items: the NPC deal - %s %zu row(s): %s", buy ? "buy" : "sell", rows.size(),
                  r == itemactions::Result::Sent ? "sent" : r == itemactions::Result::Busy ? "the one before waits"
@@ -159,10 +156,7 @@ itemactions::Result vend(uint32_t merchant, const itempackets::Pairs& rows) {
         s.queue.dropAll();
         say(s, settings::Text::ItemsNotConnected);
     }
-    if (r == itemactions::Result::Sent) {
-        s.dealAnswer = -2;
-        s.vendWaiting = true;
-    }
+    if (r == itemactions::Result::Sent) s.vendWaiting = true;
     if (s.told++ < 200)
         LOG_INFO("items: the shop's purchase (merchant %u) - %zu row(s): %s", unsigned(merchant), rows.size(),
                  r == itemactions::Result::Sent ? "sent" : r == itemactions::Result::Busy ? "the one before waits"
@@ -264,19 +258,13 @@ itemactions::Result drop(uint16_t index, uint32_t amount) {
     return sent(s, itemactions::Kind::Drop, index, r, out);
 }
 
-int takeDealAnswer() {
-    State& s = st();
-    const int a = s.dealAnswer;
-    if (a != -2) s.dealAnswer = -2;
-    return a;
-}
+int takeVendAnswer() { return st().queue.takeVendAnswer(); }
 
 void frame() {
     State& s = st();
     const bool dealWaited = s.queue.dealWaiting();
     if (s.queue.tick(GetTickCount()) != itemactions::Outcome::TimedOut) return;
     if (dealWaited && !s.queue.dealWaiting()) {  // 3.0.24-beta.9: the deal unanswered
-        s.dealAnswer = -1;
         s.vendWaiting = false;
         say(s, settings::Text::ItemsNoAnswer);
         if (s.told++ < 200) LOG_INFO("items: the NPC deal - no answer in 2 s");

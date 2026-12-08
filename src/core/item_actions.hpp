@@ -43,6 +43,14 @@ public:
                    itempackets::Bytes& out);
     int lastResult() const { return lastResult_; }
     bool dealWaiting() const { return dealAt_ != 0; }
+    // 3.0.25-beta.2 (R-GX33QA): «Лавка»'s purchase's answer, for its window to take once: 0 bought, else refused, -1
+    // unanswered; -2 none. An NPC deal's answer is never kept: the NPC shop ends its deal as it sends (as the game's
+    // own OK does), and an answer left over was taken by the next shop opened as its own - that shop closed at once
+    int takeVendAnswer() {
+        const int a = vendAnswer_;
+        vendAnswer_ = -2;
+        return a;
+    }
     Outcome onChange(const itemstate::Change& c);
     Outcome tick(uint32_t nowMs);
     bool waiting(itemstate::Where w, uint16_t index) const;
@@ -50,6 +58,7 @@ public:
         waits_.clear();
         dealAt_ = 0;
         vend_ = false;
+        vendAnswer_ = -2;  // 3.0.25-beta.2: its shop is gone too
     }
     Kind lastKind() const { return last_.kind; }  // the action an Outcome was about
     uint16_t lastIndex() const { return last_.index; }
@@ -68,6 +77,7 @@ private:
     uint32_t dealAt_ = 0;  // the deal sent then (+1: never 0), 0 none waits
     bool vend_ = false;    // 3.0.24-beta.18: the deal waiting is a vending purchase
     int lastResult_ = -1;
+    int vendAnswer_ = -2;  // 3.0.25-beta.2: takeVendAnswer's
 };
 
 }  // namespace uagfx::itemactions
