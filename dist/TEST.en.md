@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.14 — what's new · 2026-12-09
+
+- Seasons: a new box «The game's sakura in spring alone» under «Seasons on the map», on with them. The game itself sends sakura petals over Prontera and Payon's archers' village all year, in the winter too; now they fly only in that land's spring, while its trees blossom (Prontera: April and May; Payon: March and April; «Season» → «Spring»: always). It switches at once, no restart. Amatsu's sakura (the server's) stays as it is. Direct3D 12 and 11.
+
 # uaRO Graphics 3.0.25-beta.13 — what's new · 2026-12-09
 
 - Seasons: two new boxes under «Seasons on the map», off until you choose them. «Icicles on the eaves»: while the snow lies in a town, icicles hang along its roofs' eaves - most of them short, now and then a long one, a glint running down one now and then. «Breath in the frost»: where the snow lies under the open sky, the players breathe out a little cloud at the face every few seconds, each in its own rhythm; it rises and melts away where it was breathed out. Direct3D 12 and 11.
