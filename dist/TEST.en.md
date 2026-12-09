@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.25-beta.16 — what's new · 2026-12-10
+
+- Winter: the snow in the light stays white, not lilac. «Cool winter colours» now cool the shade above all, the lit snow half as much. Direct3D 12 and 11.
+- Winter: Geffen's snow is no longer bluer than in Lutie itself. Where a region's own look is cold already (violet Geffen, Alberta) the winter's cool colours and «Winter light as in Lutie» are weaker; Lutie itself keeps its own colours alone, as before the seasons.
+- Winter: on Geffen's squares the stone shows through the trodden snow less often and lighter - no dark patches that read as slush.
+- Winter: the field roads' edge no longer runs in steps along the map's cells - it winds smoothly.
+- Winter: after a map loads its roads, roofs and paths come in more slowly - over 3 s instead of 1.5, so the snow does not visibly turn greyer.
+
 # uaRO Graphics 3.0.25-beta.15 — what's new · 2026-12-10
 
 - Winter: the snow lies white and whole, as in the mock-up. Its light is taken from a larger scale: the map's shadows and the roofs' slopes stay, while the stones' joints and the roof tiles no longer show through it. On the grass the snow lies over the dried grass - no straw through it. Direct3D 12 and 11.
