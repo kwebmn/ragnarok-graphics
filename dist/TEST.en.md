@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.13 — what's new · 2026-12-09
+
+- Seasons: two new boxes under «Seasons on the map», off until you choose them. «Icicles on the eaves»: while the snow lies in a town, icicles hang along its roofs' eaves - most of them short, now and then a long one, a glint running down one now and then. «Breath in the frost»: where the snow lies under the open sky, the players breathe out a little cloud at the face every few seconds, each in its own rhythm; it rises and melts away where it was breathed out. Direct3D 12 and 11.
+- Settings: the rows of the garlands, Lutie's tree and the fireworks say when they show. With «Holiday» on «Auto» before 15 December: «The holiday is 15.12-15.01 by the computer's calendar; to see it now: «Holiday» → «Always»». The tree's row also says where it stands - in the flowerbed north-west of the fountain - and that it shows on entering Prontera anew.
+- Leaves from the trees: nothing falls from the winter's frosted crowns any more; in spring sakura petals fall from the blooming ones. It used to keep falling all year.
+
 # uaRO Graphics 3.0.25-beta.12 — what's new · 2026-12-09
 
 - 3D view: on leaving it the 2D camera turns back as it was before the 3D view (north, as a rule). It used to stay turned where the 3D view had looked, and a house could hide the character. If you moved to another map in the 3D view, the camera is as the game puts it there: 45° in buildings, outdoors as it was. The same after leaving for the character select from the 3D view.
