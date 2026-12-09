@@ -38,6 +38,7 @@ const Costly kCostly[] = {
     {"wet_walls", "ground_life", &EffectSettings::wetWalls},
     {"seasons", "ground_life", &EffectSettings::seasons},
     {"rain_wet", "ground_life", &EffectSettings::rainWet},
+    {"trodden_paths", "ground_life", &EffectSettings::troddenPaths},  // 3.0.25-beta.3
 };
 
 // 2.5.16: what is drawn inside the world's own draws (the draw shader's extras: without them most draws take its

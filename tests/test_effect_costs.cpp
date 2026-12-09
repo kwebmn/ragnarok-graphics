@@ -211,7 +211,7 @@ TEST(effect_costs_the_living_ground_timed_and_its_switches) {
     for (const effect_costs::TimedPass& p : effect_costs::kTimedPasses)
         timed = timed || std::string(p.key) == "ground_life";
     CHECK(timed);
-    for (const char* key : {"sand_drift", "wet_walls", "seasons", "rain_wet"})
+    for (const char* key : {"sand_drift", "wet_walls", "seasons", "rain_wet", "trodden_paths"})  // 3.0.25-beta.3
         CHECK(effect_costs::passOf(key) == "ground_life");
     EffectSettings e = effectsOff();
     e.sandDrift = e.ao = true;
