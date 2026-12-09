@@ -49,6 +49,12 @@ bool heightAt(const Ground& g, float x, float z, float& y);
 // under the water at `level` - its corners round the map (a corner's height the cell's it begins, the last row's and
 // column's far corners theirs) deeper than the level, up along -y; 0 with no ground known
 float rimUnderWater(const Ground& g, float level);
+// 3.0.25-beta.10 (the desktop check 9.12: Izlude's sea iced over in winter as a lake): the same share inside the frame
+// many maps' files ring them with - outlines of flat ground over the water (Izlude 1 cell, Alberta and Prontera 3), at
+// most kMostFrame of them passed by; an outline in from the edge read off the cells inside it, their outer corners.
+// The seasons' test of a sea (no ice on it, its winter sea)
+constexpr int kMostFrame = 8;
+float seaRimUnderWater(const Ground& g, float level);
 // 3.0.18-beta.191 (R-F7U2Q6 «огонь за стенами не прячится с факлов»): a map torch's place (the file's) out of the wall
 // its makers set it into - a place whose cell's top stands more than kSetIn above it moved across to the nearest side
 // of that cell whose neighbour's top is not (the face it hangs on), half a unit past it; as it was when that side is

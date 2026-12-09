@@ -2440,14 +2440,18 @@ float Renderer11::winterSky() const {
     return effects_.seasons && effects_.seasonSky && outdoors_ ? std::clamp(year_.snow / 0.5f, 0.0f, 1.0f) : 0.0f;
 }
 
-bool Renderer11::seaWater() const {  // a sixth of the map's outline under its water at least: a sea
+// a sixth of the map's outline under its water at least: a sea; 3.0.25-beta.10 (Izlude's sea iced over as a lake): the
+// outline inside the frame of flat ground many maps' files ring them with (core ground_heights::seaRimUnderWater)
+bool Renderer11::seaWater() const {
     if (seaOf_ != map_) {
         const ground_heights::Ground* g = mapWorld_.ground();
         const rsw::World* w = mapWorld_.world();
         if (!g || !w) return false;  // not read yet: no ice, no sea till it is
-        seaKept_ = w->waterKnown && ground_heights::rimUnderWater(*g, w->waterLevel) >= 1.0f / 6.0f;
+        const float rim = w->waterKnown ? ground_heights::seaRimUnderWater(*g, w->waterLevel) : 0.0f;
+        seaKept_ = rim >= 1.0f / 6.0f;
         seaOf_ = map_;
-        LOG_INFO("water: %s's a %s (Direct3D 11)", map_.c_str(), seaKept_ ? "sea" : "lake or river (no sea)");
+        LOG_INFO("water: %s's a %s (%.2f of its outline under the water, Direct3D 11)", map_.c_str(),
+                 seaKept_ ? "sea" : "lake or river (no sea)", double(rim));
     }
     return seaKept_;
 }

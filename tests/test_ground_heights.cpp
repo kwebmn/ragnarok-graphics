@@ -349,3 +349,34 @@ TEST(ground_heights_rim_under_water) {
     const ground_heights::Ground none;
     CHECK_EQ(ground_heights::rimUnderWater(none, -5.0f), 0.0f);
 }
+
+// 3.0.25-beta.10 (the desktop check 9.12: Izlude's sea iced over in winter as a lake, Alberta's no winter sea's -
+// their files ring the map with a frame of flat ground over the water, 1 and 3 cells, and the outline read was that
+// frame's): the sea's test looks in past such a frame
+TEST(ground_heights_sea_rim_past_the_frame) {
+    const auto map = [](int frame, float frameHeight) {  // 12 x 12 of sea (10 deep) in a frame `frame` cells wide
+        ground_heights::Ground g;
+        g.width = 12, g.height = 12;
+        g.corners.assign(size_t(12 * 12 * 4), 10.0f);
+        for (int y = 0; y < 12; ++y)
+            for (int x = 0; x < 12; ++x)
+                if (x < frame || y < frame || x >= 12 - frame || y >= 12 - frame)
+                    for (int k = 0; k < 4; ++k) g.corners[(size_t(y) * 12 + size_t(x)) * 4 + size_t(k)] = frameHeight;
+        return g;
+    };
+    const ground_heights::Ground izlude = map(1, 0.0f), alberta = map(3, -20.0f);  // dry frames over a level 5 down
+    CHECK_EQ(ground_heights::rimUnderWater(izlude, 5.0f), 0.0f);  // the frame's outline: dry
+    CHECK(ground_heights::seaRimUnderWater(izlude, 5.0f) >= 1.0f / 6.0f);
+    CHECK(ground_heights::seaRimUnderWater(alberta, 5.0f) >= 1.0f / 6.0f);
+    // a lake in a frame: the land round it not flat (a slope by the west), the lake not at the outline in from it
+    ground_heights::Ground lake = map(4, -10.0f);
+    for (int y = 1; y < 11; ++y)
+        for (int k = 0; k < 4; ++k) lake.corners[(size_t(y) * 12 + 2) * 4 + size_t(k)] = -12.0f - float(y);
+    CHECK(ground_heights::seaRimUnderWater(lake, 5.0f) < 1.0f / 6.0f);
+    // all one flat land (Geffen's plain round its walls): no sea, looked in no further than the map has outlines
+    CHECK_EQ(ground_heights::seaRimUnderWater(map(6, -40.0f), 5.0f), 0.0f);
+    const ground_heights::Ground ocean = map(2, 30.0f);  // a flat frame under the water: the sea's own outline
+    CHECK_EQ(ground_heights::seaRimUnderWater(ocean, 5.0f), 1.0f);
+    const ground_heights::Ground none;
+    CHECK_EQ(ground_heights::seaRimUnderWater(none, 5.0f), 0.0f);
+}
