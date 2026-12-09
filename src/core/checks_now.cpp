@@ -15,45 +15,50 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.15 (the owner 10.12 «слабый снег на карте, то есть оно все не такое белое как должно быть. при
         // загрузке кстати более белее и потом становится серее», the winter page's 1-4 «давай», 5-6 «сразу», 9 «да»,
         // 10 «добавить»). 3.0.25-beta.14's sakura card out: seen working over MCP 9.12
-        {"winter_white_25b15", "3.0.25-beta.15", "effects.seasons",
-         {"White winter snow: no grey after the map loads, streets of trodden snow, a light snow between the snowfalls",
-          "Білий зимовий сніг: не сіріє після завантаження, вулиці з утоптаного снігу, легкий сніг між снігопадами",
-          "Белый зимний снег: не сереет после загрузки, улицы из утоптанного снега, лёгкий снег между снегопадами"},
-         {"«Season» → «Winter» (or «Auto» - December is winter). In Prontera and Geffen the snow lies white and whole: "
-          "the stones' joints and the roof tiles no longer show through it, the map's shadows and the roofs' slopes "
-          "stay; the streets and squares are trodden snow, a little greyer, the stone showing in spots alone; on the "
-          "fields the grass is under the snow, no straw through it, the roads light trodden snow with a soft ragged "
-          "edge. Right after a map loads the snow no longer turns greyer a few seconds later - the roads ease in over "
-          "1.5 s; uaro-graphics.log «living ground: X's roads, roofs and paths under the snow from now - the cells "
-          "came "
-          "N s after the map showed». Between the snowfalls a few flakes fall all the time (Payon and Alberta now and "
-          "then): Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» - the new "
-          "boxes «Light snow between the snowfalls» and «Winter light as in Lutie» (the shades a little lilac), both "
-          "on; «Icicles on the eaves» and «Breath in the frost» on now too. In Payon and Alberta in January the snow "
-          "lies nearly whole («Season» → «Winter» shows January; under «Auto» in December - over about half the "
-          "ground).",
-          "«Пора року» → «Зима» (або «Авто» — грудень і так зима). У Пронтері й Гефені сніг лежить білий і суцільний: "
-          "шви між каменями й черепиця крізь нього більше не проступають, тіні карти й схили дахів лишаються; вулиці й "
-          "площі — утоптаний сніг, трохи сіріший, камінь видно лише місцями; у полях трава під снігом, без соломи "
-          "крізь нього, дороги — світлий утоптаний сніг з м'яким нерівним краєм. Одразу після завантаження карти сніг "
-          "більше не сіріє за кілька секунд — дороги проявляються за 1,5 с; у uaro-graphics.log «living ground: X's "
-          "roads, roofs and paths under the snow from now - the cells came N s after the map showed». Між снігопадами "
-          "весь час падають рідкі сніжинки (у Пайоні й Альберті — часом): Alt+O → «Картинка» → «День, ніч і пори "
-          "року» → «Пори року на карті», «Детально · N ›» — нові галочки «Легкий сніг між снігопадами» і «Зимове "
-          "світло, як у Лютіє» (тіні трохи бузкові), обидві увімкнені; «Бурульки на карнизах» і «Пара з рота на "
-          "морозі» тепер теж увімкнені. У Пайоні й Альберті в січні сніг лежить майже суцільно («Пора року» → «Зима» "
-          "показує січень; на «Авто» в грудні — десь на половині землі).",
-          "«Время года» → «Зима» (или «Авто» — декабрь и так зима). В Пронтере и Гефене снег лежит белый и сплошной: "
-          "швы между камнями и черепица сквозь него больше не проступают, тени карты и скаты крыш остаются; улицы и "
-          "площади — утоптанный снег, чуть серее, камень виден только местами; в полях трава под снегом, без соломы "
-          "сквозь него, дороги — светлый утоптанный снег с мягким неровным краем. Сразу после загрузки карты снег "
-          "больше не сереет через несколько секунд — дороги проявляются за 1,5 с; в uaro-graphics.log «living ground: "
-          "X's roads, roofs and paths under the snow from now - the cells came N s after the map showed». Между "
-          "снегопадами всё время падают редкие снежинки (в Пайоне и Альберте — иногда): Alt+O → «Картинка» → «День, "
-          "ночь и времена года» → «Времена года на карте», «Подробно · N ›» — новые галочки «Лёгкий снег между "
-          "снегопадами» и «Зимний свет, как в Лютие» (тени чуть лиловые), обе включены; «Сосульки на карнизах» и «Пар "
-          "изо рта на морозе» теперь тоже включены. В Пайоне и Альберте в январе снег лежит почти сплошь («Время года» "
-          "→ «Зима» показывает январь; на «Авто» в декабре — примерно на половине земли)."}},
+        // 3.0.25-beta.16 (the desktop check of .15 10.12 over MCP: the snow white, its colour past the mock-up's -
+        // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
+        {"winter_white_25b16", "3.0.25-beta.16", "effects.seasons",
+         {"White winter snow, not lilac: no grey after the map loads, Geffen no bluer than Lutie, roads without "
+          "steps",
+          "Білий зимовий сніг, не бузковий: не сіріє після завантаження, Гефен не синіший за Лютіє, дороги без "
+          "сходинок",
+          "Белый зимний снег, не лиловый: не сереет после загрузки, Гефен не синее Лютие, дороги без ступенек"},
+         {"«Season» → «Winter» (or «Auto» - December is winter). The snow lies white and whole in Prontera, Geffen "
+          "and the fields; in the light it stays white - «Cool winter colours» now cool the shade above all, the "
+          "lit snow half as much. In Geffen the snow is no bluer than in Lutie itself: its own violet look leaves "
+          "the winter's cool colours and lilac light little room, and Lutie has its own colours alone, as before "
+          "the seasons. Geffen's squares are trodden snow with the stone through in rare light spots (no dark "
+          "slush patches); the field roads' edge without the cells' steps. Right after a map loads the roads ease "
+          "in over 3 s (was 1.5); uaro-graphics.log «living ground: X's roads, roofs and paths under the snow from "
+          "now - the cells came N s after the map showed». Between the snowfalls a few flakes fall all the time "
+          "(Payon and Alberta now and then): Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», "
+          "«In detail · N ›» - «Light snow between the snowfalls», «Winter light as in Lutie», «Icicles on the "
+          "eaves» and «Breath in the frost» all on. In Payon and Alberta in January the snow lies nearly whole "
+          "(«Season» → «Winter» shows January).",
+          "«Пора року» → «Зима» (або «Авто» — грудень і так зима). Сніг лежить білий і суцільний у Пронтері, "
+          "Гефені та в полях; на світлі він лишається білим — «Холодні зимові барви» тепер холодять передусім "
+          "тінь, освітлений сніг удвічі менше. У Гефені сніг не синіший, ніж у самій Лютіє: його власний фіалковий "
+          "вигляд лишає зимовим холодним барвам і бузковому світлу мало місця, а Лютіє має лише свої барви, як до "
+          "пір року. Площі Гефена — утоптаний сніг, камінь видно рідкими світлими плямами (без темних плям, схожих "
+          "на сльоту); край доріг у полях без сходинок по клітинках. Одразу після завантаження карти дороги "
+          "проявляються за 3 с (було 1,5); у uaro-graphics.log «living ground: X's roads, roofs and paths under "
+          "the snow from now - the cells came N s after the map showed». Між снігопадами весь час падають рідкі "
+          "сніжинки (у Пайоні й Альберті — часом): Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на "
+          "карті», «Детально · N ›» — «Легкий сніг між снігопадами», «Зимове світло, як у Лютіє», «Бурульки на "
+          "карнизах» і «Пара з рота на морозі» увімкнені. У Пайоні й Альберті в січні сніг лежить майже суцільно "
+          "(«Пора року» → «Зима» показує січень).",
+          "«Время года» → «Зима» (или «Авто» — декабрь и так зима). Снег лежит белый и сплошной в Пронтере, Гефене "
+          "и в полях; на свету он остаётся белым — «Холодные зимние краски» теперь холодят прежде всего тень, "
+          "освещённый снег вдвое меньше. В Гефене снег не синее, чем в самой Лютие: его собственный фиолетовый вид "
+          "оставляет зимним холодным краскам и лиловому свету мало места, а у Лютие только свои краски, как до "
+          "времён года. Площади Гефена — утоптанный снег, камень виден редкими светлыми пятнами (без тёмных пятен, "
+          "похожих на слякоть); край дорог в полях без ступенек по клеткам. Сразу после загрузки карты дороги "
+          "проявляются за 3 с (было 1,5); в uaro-graphics.log «living ground: X's roads, roofs and paths under the "
+          "snow from now - the cells came N s after the map showed». Между снегопадами всё время падают редкие "
+          "снежинки (в Пайоне и Альберте — иногда): Alt+O → «Картинка» → «День, ночь и времена года» → «Времена "
+          "года на карте», «Подробно · N ›» — «Лёгкий снег между снегопадами», «Зимний свет, как в Лютие», "
+          "«Сосульки на карнизах» и «Пар изо рта на морозе» включены. В Пайоне и Альберте в январе снег лежит "
+          "почти сплошь («Время года» → «Зима» показывает январь)."}},
         // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта
         // на морозе», «ты про елку говорил в пронте. я ее так и не нашел», «а чего сакура в пронте постоянно летает
         // даже зимой?»)

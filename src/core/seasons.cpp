@@ -97,16 +97,23 @@ Look withFallen(Look l, float fallen) {
     return l;
 }
 
-Cool coolOf(float snowLying) {
+Cool coolOf(float snowLying, float room) {
     static const float kCool[3] = {-0.045f, -0.02f, 0.03f};
-    const float w = std::clamp(snowLying / 0.6f, 0.0f, 1.0f);
+    const float w = std::clamp(snowLying / 0.6f, 0.0f, 1.0f) * std::clamp(room, 0.0f, 1.0f);
     Cool c;
     for (int k = 0; k < 3; ++k) c.tint[k] = 1.0f + w * kCool[k];
     c.saturation = 1.0f - 0.08f * w;
     return c;
 }
 
-float winterLightOf(float snowLying) { return std::clamp(snowLying / 0.6f, 0.0f, 1.0f); }
+float winterLightOf(float snowLying, float room) {
+    return std::clamp(snowLying / 0.6f, 0.0f, 1.0f) * std::clamp(room, 0.0f, 1.0f);
+}
+
+float winterRoomOf(const float tint[3]) {
+    const float bluer = tint[2] / std::max(tint[0], 0.01f) - 1.0f;  // Geffen's 0.08, Lutie's 0.10, Prontera's -0.04
+    return std::clamp(1.0f - bluer / 0.1f, 0.0f, 1.0f);
+}
 
 living::Place withTrees(living::Place place, trees::Season shown) {
     if (shown == trees::Season::Rime) place.leaves = -1;

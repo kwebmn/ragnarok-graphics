@@ -2447,8 +2447,10 @@ bool Renderer11::coolWanted() const {
     return effects_.seasons && effects_.seasonCool && outdoors_ && year_.snow > 0.0f;
 }
 
-float Renderer11::winterLight() const {  // 3.0.25-beta.15: as Direct3D 12's (weather.cpp)
-    return effects_.seasons && effects_.seasonLight && outdoors_ ? seasons::winterLightOf(year_.snow) : 0.0f;
+float Renderer11::winterLight() const {  // 3.0.25-beta.15: as Direct3D 12's (weather.cpp); .16 its room
+    if (!effects_.seasons || !effects_.seasonLight || !outdoors_) return 0.0f;
+    const region_look::Look look = region_look::of(map_, effects_.regionLooks ? effects_.regionLooksStrength : 0);
+    return seasons::winterLightOf(year_.snow, seasons::winterRoomOf(look.tint));
 }
 
 float Renderer11::winterSky() const {
@@ -3072,7 +3074,9 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     // 2.5.21: the region's look only when it changes the picture - with region_looks off this was a pass for nothing
     // on every map of a region, and with super-light's 16-bit world (no copy of it into scene_) a black world
     // 3.0.25-beta.5 (the seasons page's 19): and the winter's cool look while the snow lies
-    const seasons::Cool cool = coolWanted() ? seasons::coolOf(year_.snow) : seasons::Cool{};
+    // 3.0.25-beta.16: less in a cold region, its tint to night_ps apart (as Direct3D 12's, ao.cpp)
+    const seasons::Cool cool =
+        coolWanted() ? seasons::coolOf(year_.snow, seasons::winterRoomOf(look.tint)) : seasons::Cool{};
     if ((!night && !day && !region_look::changes(look) && !coolWanted() && winterLight() <= 0.0f) || !nightPs_ ||
         !target_.texture)
         return;
@@ -3081,7 +3085,7 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     c.footprint = float(std::clamp(effects_.nightNow - 100, 0, 100)) / 100.0f;  // 2.7.16: «Глибока ніч»
     c.twin[3] = effects_.moonLight ? float(std::clamp(effects_.moonStrength, 0, 200)) / 100.0f : 0.0f;  // 2.7.18
     const daylight::Light light = daylight::at(day ? effects_.dayNow : -1);  // 0.74: the time of day's tint
-    for (int k = 0; k < 3; ++k) c.twin[k] = light.tint[k] * look.tint[k] * cool.tint[k];  // 0.79: and the region's
+    for (int k = 0; k < 3; ++k) c.twin[k] = light.tint[k] * look.tint[k];  // 0.79: and the region's
     c.sourceRect[3] = look.saturation * cool.saturation - 1.0f;
     c.uiPixels[0] = float(target_.width);
     c.uiPixels[1] = float(target_.height);
@@ -3106,6 +3110,7 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     const bool skyLaid = skyFillDone_ && camera::wideView() && depthViews();
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;
     c.fogColor[1] = winterLight();  // 3.0.25-beta.15: Lutie's winter light
+    for (int k = 0; k < 3; ++k) c.sourceClamp[k] = cool.tint[k] - 1.0f;  // 3.0.25-beta.16: the cool look's
     worldPass(nightPs_, c, 2, 0, beams || skyLaid ? depthSrv_ : nullptr);  // the copy just made
 }
 
