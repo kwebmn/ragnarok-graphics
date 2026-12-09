@@ -3853,6 +3853,7 @@ void Renderer11::applyGrass3d() {
     }
     // 3.0.25-beta.4 (Direct3D 12's applyGrass3d): the winter's straw - sourceRect.x, t0 the map's cells, hole 6-7
     ID3D11ShaderResourceView* roots0 = nullptr;
+    c.sourceRect[1] = autumnMeadow();  // 3.0.25-beta.7: the bright autumn's yellowing
     if (const float winter = winterMeadow(); winter > 0.0f) {
         c.sourceRect[0] = winter;
         if (troddenMade() && uploadTrodden()) {

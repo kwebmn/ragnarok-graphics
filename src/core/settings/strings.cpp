@@ -3421,6 +3421,44 @@ constexpr Entry kTexts[] = {
      "Коли «Свято» — «Завжди», ще й першу хвилину кожної години.",
      "В полночь на Новый год по часам компьютера — десять минут фейерверка в небе, везде под открытым небом. Когда "
      "«Праздник» — «Всегда», ещё и первую минуту каждого часа."},
+    // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28)
+    {Text::FxSeasonBlossom, "Blossom in spring", "Цвітіння навесні", "Цветение весной"},
+    {Text::FxSeasonBlossomHint,
+     "In spring some of the crowns bloom whole, white to pink - by the land: Payon, Alberta and Amatsu in March and "
+     "April, Prontera, Geffen and Juno in April and May, Rachel in May. Needs «Autumn and winter crowns».",
+     "Навесні частина крон цвіте цілком, від білого до рожевого — за краєм: Пайон, Альберта й Амацу в березні й "
+     "квітні, Пронтера, Гефен і Юнона у квітні й травні, Рахель у травні. Потрібні «Осінні та зимові крони».",
+     "Весной часть крон цветёт целиком, от белого до розового — по краю: Пайон, Альберта и Амацу в марте и апреле, "
+     "Пронтера, Гефен и Юнона в апреле и мае, Рахель в мае. Нужны «Осенние и зимние кроны»."},
+    {Text::FxBrightAutumn, "Bright autumn", "Яскрава осінь", "Яркая осень"},
+    {Text::FxBrightAutumnHint,
+     "From September to November most crowns turn whole - each its own yellow, gold, orange or red; the grass is "
+     "drier (with «Grass by the season»), the 3D view's grass yellow. The crowns need «Autumn and winter crowns».",
+     "З вересня по листопад більшість крон жовтіє цілком — кожна своїм жовтим, золотим, помаранчевим чи червоним; "
+     "трава сухіша (з «Трава за сезоном»), трава 3D-режиму жовта. Кронам потрібні «Осінні та зимові крони».",
+     "С сентября по ноябрь большинство крон желтеет целиком — каждая своим жёлтым, золотым, оранжевым или красным; "
+     "трава суше (с «Трава по сезону»), трава 3D-режима жёлтая. Кронам нужны «Осенние и зимние кроны»."},
+    {Text::FxSeasonUi, "Winter interface", "Зимовий інтерфейс", "Зимний интерфейс"},
+    {Text::FxSeasonUiHint,
+     "From December to February snow lies along the tops of the game's windows, frost in their corners. "
+     "«Season» → «Winter» shows it on any day.",
+     "З грудня по лютий на верхньому краї вікон гри лежить сніг, у кутах іній. «Пора року» → «Зима» показує це "
+     "будь-якого дня.",
+     "С декабря по февраль на верхнем краю окон игры лежит снег, в углах иней. «Время года» → «Зима» показывает это в "
+     "любой день."},
+    {Text::FxSeasonLogin, "Winter login screen", "Зимовий екран входу", "Зимний экран входа"},
+    {Text::FxSeasonLoginHint,
+     "From December to February snow falls on the login screen and over the launcher's winter picture.",
+     "З грудня по лютий на екрані входу й над зимовою картинкою лаунчера падає сніг.",
+     "С декабря по февраль на экране входа и над зимней картинкой лаунчера падает снег."},
+    {Text::FxSeasonMinimap, "Winter minimap", "Зимова мінікарта", "Зимняя миникарта"},
+    {Text::FxSeasonMinimapHint,
+     "While the snow lies on the map, the minimap and the big map show it too - the game's own picture, whiter; the "
+     "water stays.",
+     "Поки на карті лежить сніг, мінікарта й велика карта теж його показують — власна картинка гри, біліша; вода "
+     "лишається.",
+     "Пока на карте лежит снег, миникарта и большая карта тоже его показывают — собственная картинка игры, белее; "
+     "вода остаётся."},
     {Text::FxHoliday, "Holiday", "Свято", "Праздник"},
     {Text::FxHolidayHint,
      "When the holiday's parts show - the garlands, Lutie's tree in Prontera, the fireworks: from 15 December to 15 "

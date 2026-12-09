@@ -107,6 +107,7 @@ struct MapPicture {
     // 3.0.23-beta.3 (R-ZUPEYR): one of its own for each prepared picture - a cache's key (its buffer's address is not:
     // the next map's picture may take the same memory)
     uint64_t serial = 0;
+    float snow = 0.0f;  // 3.0.25-beta.7: whitened for this snow (whiten, wintry); 0: as painted
 };
 // See-through: no alpha, or min(red, blue) over green by more than 110 (inline: the world map's too, without the rest)
 inline bool keyedPink(uint32_t argb) {
@@ -120,6 +121,12 @@ inline void keyPink(std::vector<uint32_t>& argb) {
         if (keyedPink(c)) c = 0;
 }
 MapPicture prepare(const std::vector<uint32_t>& argb, int width, int height);
+// 3.0.25-beta.7 (the seasons page's 28: «миникарта белее зимой»): the picture as the snow lies (`snow` 0-1, seasons::
+// pictureSnow) - its land whitened towards the snow's colours (lit to shade by its own light, Lutie's), the grass
+// most; the water (blue over the rest) and the darkest lines kept; a picture of its own (serial). whiten: in place
+// (the bigger picture's thread: no second copy in the game's memory)
+void whiten(MapPicture& m, float snow);
+MapPicture wintry(const MapPicture& m, float snow);
 // 3.0.24-beta.145 (the owner 5.12: the server's z_agit, schg_cas04/05 and itemmall stand on the client's job_prist,
 // schg_cas01 and auction_01, whose pictures are the magenta key alone): nothing to see - no picture, or fewer than one
 // pixel in a thousand of its own (the rest the key)

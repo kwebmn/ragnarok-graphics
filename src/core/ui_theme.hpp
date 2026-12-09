@@ -36,9 +36,10 @@ struct Look {
     Tone tone = Tone::Dark;
     std::array<GroupTone, kGroups> groups{};  // Same: the tone above
     uint32_t accent = 0;                      // 0: the tone's (dark: the gold #e6cb8a, light: the blue #2f5fd0)
+    bool winter = false;  // 3.0.25-beta.7 (the seasons page's 26): frost on the windows (winterCss)
 };
 inline bool operator==(const Look& a, const Look& b) {
-    return a.tone == b.tone && a.groups == b.groups && a.accent == b.accent;
+    return a.tone == b.tone && a.groups == b.groups && a.accent == b.accent && a.winter == b.winter;
 }
 inline bool operator!=(const Look& a, const Look& b) { return !(a == b); }
 
@@ -56,6 +57,12 @@ void read(const std::string& text, Theme& t, std::string& bad);
 // «border-radius: N» times the radius, each «border: N» / «border-width: N» times the edge; 3.0.24-beta.19: a grey
 // word on the accent's ground light or dark by that ground
 std::string themedCss(const Theme& t, const std::string& css);
+// 3.0.25-beta.7 (the seasons page's 26: «зимняя тема окон»): winter's rules after the theme's - frost in the windows'
+// corners and flakes along their tops (uaUI's ua-frost), white on the dark grounds, a cold blue on the light; the soft
+// shadow kept beside it where the effects draw one
+std::string winterCss(const Theme& t);
+// The groups that wear it: the windows, the items', the trade's, the settings' - not the HUD's, not the chat's strip
+bool frosted(Group g);
 
 // A window's group by its document's name (core: the names uaUI's documents are made with); unknown: Windows
 Group groupOf(const std::string& docName);

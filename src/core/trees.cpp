@@ -38,9 +38,11 @@ float noise(float x, float z, float cell, uint32_t salt) {
 Season seasonOf(const std::string& map, int month) {
     if (startsWith(map, "xmas")) return Season::Rime;
     // 3.0.25-beta.4 (the owner 9.12 «делай все»): the crowns in rime in the winter of the map's land, not Lutie's alone
-    if (climate::rimeIn(climate::of(map), month)) return Season::Rime;
-    if (month < 9 || month > 11) return Season::Green;
-    return evergreen(map) ? Season::Green : Season::Autumn;
+    const climate::Winter winter = climate::of(map);
+    if (climate::rimeIn(winter, month)) return Season::Rime;
+    if (evergreen(map)) return Season::Green;
+    if (climate::bloomIn(winter, month)) return Season::Blossom;  // 3.0.25-beta.7: spring's, by the land
+    return month < 9 || month > 11 ? Season::Green : Season::Autumn;
 }
 
 bool evergreen(const std::string& map) {
@@ -76,11 +78,49 @@ Shade shadeAt(float x, float z, Season season) {
         s.autumnAmount = std::clamp((turn - 0.55f) / 0.15f, 0.0f, 1.0f) * 0.85f;
     }
     if (season == Season::Rime) s.rime = 0.45f + 0.25f * light;
+    if (season == Season::Blossom && turn > 0.6f) {
+        // 3.0.25-beta.7 (the seasons page's 10: «часть крон в цвету — целиком, бело-розовые, не крапинками»): white to
+        // pink by the tree's own hue
+        static const float kWhite[3] = {1.10f, 1.07f, 1.08f}, kPink[3] = {1.15f, 0.88f, 1.00f};
+        const float k = std::clamp((hue - 0.3f) / 0.4f, 0.0f, 1.0f);
+        for (int c = 0; c < 3; ++c) s.autumn[c] = kWhite[c] + (kPink[c] - kWhite[c]) * k;
+        s.autumnAmount = std::clamp((turn - 0.6f) / 0.1f, 0.0f, 1.0f) * 0.9f + 0.1f;
+        s.whole = s.blossom = true;
+    }
+    if (season == Season::AutumnFull && turn > 0.35f) {
+        // 3.0.25-beta.7 (item 11: «каждая крона своим цветом»): most crowns turned whole, each its colour by its hue -
+        // yellow, gold, orange, red, copper - the gentlest some green still
+        static const float kTurns[5][3] = {{1.24f, 1.08f, 0.46f}, {1.22f, 1.02f, 0.50f}, {1.30f, 0.84f, 0.40f},
+                                           {1.30f, 0.62f, 0.36f}, {1.12f, 0.72f, 0.46f}};
+        const float at = std::clamp(hue, 0.0f, 0.999f) * 4.0f;
+        const int i = int(at);
+        const float f = at - float(i);
+        for (int c = 0; c < 3; ++c) s.autumn[c] = kTurns[i][c] + (kTurns[i + 1][c] - kTurns[i][c]) * f;
+        s.autumnAmount = 0.7f + 0.25f * light;
+        s.whole = true;
+    }
     return s;
 }
 
-Season shown(Season season, const std::string& map, bool seasonsOn) {
-    return season == Season::Rime && !seasonsOn && !startsWith(map, "xmas") ? Season::Green : season;
+const char* word(Season s) {
+    switch (s) {
+    case Season::Autumn: return "autumn";
+    case Season::Rime: return "rime";
+    case Season::Blossom: return "blossom";
+    case Season::AutumnFull: return "bright autumn";
+    default: return "green";
+    }
+}
+
+float packTurn(const Shade& s) {
+    if (s.autumnAmount <= 0.0f) return 0.0f;
+    return s.autumnAmount + (s.blossom ? 2.0f : s.whole ? 1.0f : 0.0f);
+}
+
+Season shown(Season season, const std::string& map, bool seasonsOn, bool blossom, bool brightAutumn) {
+    if (season == Season::Rime) return !seasonsOn && !startsWith(map, "xmas") ? Season::Green : season;
+    if (season == Season::Blossom) return seasonsOn && blossom ? season : Season::Green;
+    return season == Season::Autumn && seasonsOn && brightAutumn ? Season::AutumnFull : season;
 }
 
 float snowCapsOf(float snow) {

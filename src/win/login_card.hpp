@@ -39,6 +39,9 @@ void connectFailed();
 // logged in again with «Одразу в гру» once its window shows (a minute at most), if «Полиця» keeps its password
 void relogin();
 void draw(FrameRecord& record, gpu::Renderer& renderer);
+// 3.0.25-beta.7 (the seasons page's 27: «зимний экран входа»): snow falling over the login screen, under its card
+// (core/login_snow) - [effects] seasons and season_login, December to February
+void setWinter(bool on);
 // 3.0.11-beta.175 (the login concept's shelf): «kweb додано на полицю · Скасувати» at the screen's top for 6 s after
 // the login the card sent was accepted and put on the shelf - drawn over the windows (the character select, or the
 // world with «Одразу в гру»), its «Скасувати» takes the login off again

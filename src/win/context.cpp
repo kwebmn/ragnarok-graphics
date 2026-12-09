@@ -18,6 +18,7 @@
 #include "core/address_room.hpp"
 #include "core/climate.hpp"
 #include "core/seasons.hpp"
+#include "core/trees.hpp"
 #include "win/dx7/ground_batch.hpp"
 #include "win/dx7/game_texels.hpp"
 
@@ -355,6 +356,14 @@ void Context::writeUsage(const std::string& lines) {
     if (full) return;
     std::ofstream f(path, std::ios::binary | std::ios::app);
     f.write(lines.data(), std::streamsize(lines.size()));
+}
+
+// 3.0.25-beta.7 (the seasons page's 26-27): a part of the winter's interface - [effects] seasons and its own box,
+// December to February («Season» → «Winter»: on any day)
+static bool winterPart(const EffectSettings& fx, bool part) {
+    if (!fx.seasons || !part) return false;
+    const int month = seasons::monthFor(fx.season, trees::monthNow());
+    return month == 12 || month <= 2;
 }
 
 EffectSettings Context::madeEffects(const EffectSettings& file) const {
@@ -1302,10 +1311,14 @@ void Context::present(const Rect& source, bool waitForVblank) {
     minimapShow.classic = config.minimapClassic;  // 3.0.11-beta.222
     minimapShow.scheme = config.minimapStyle == MapStyle::Scheme;  // 3.0.11-beta.120: the maps' picture
     minimapShow.netBadge = config.netBadge;                         // 3.0.11-beta.122: the round trip's badge
+    if (const EffectSettings& fx = effects(); fx.seasons && fx.seasonMinimap)  // 3.0.25-beta.7: the winter's picture
+        minimapShow.winterMonth = seasons::monthFor(fx.season, trees::monthNow());
     uaui::setMotion(config.uauiMotion);  // 3.0.18-beta.58
     uaui::setEffects(config.uauiEffects);  // 3.0.18-beta.61
     // 3.0.18-beta.75 (stage 6): uaUI always - the old painters are gone ([interface] uaui read and dropped)
-    uaui::begin(window, true, gameCodePage(config), pk, pw, ph, lookOf(config));  // 3.0.18-beta.11: uaUI's frame, its parts next
+    uitheme::Look look = lookOf(config);
+    look.winter = winterPart(effects(), effects().seasonUi);  // 3.0.25-beta.7: winter's frost on the windows
+    uaui::begin(window, true, gameCodePage(config), pk, pw, ph, look);  // 3.0.18-beta.11: uaUI's frame, its parts next
     g_parts.mark("uaui begin", nowMs());
     netwatchwin::frame();  // 3.0.11-beta.122: the map server's connection read each second (the minimap's badge)
     nettrailwin::frame(config.reportDisconnects, map_, foreground);  // 3.0.20-beta.60: a lost connection told
@@ -1457,6 +1470,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     weightrules::frame();  // 3.0.11-beta.202: msgstringtable's line about the weight at 70 %
     g_parts.mark("weightrules", nowMs());
     sitehttp::pump();  // 3.0.11-beta.180: the site's answers on the game's thread (the login screen's site account)
+    loginwin::setWinter(winterPart(effects(), effects().seasonLogin));  // 3.0.25-beta.7: the snow over it
     loginwin::frame(window, ui.loginWindow, config.loginStatus, config.loginNews, config.loginView,
                     gameCodePage(config), pk, pw, ph);  // .151, .173, .174, .177
     g_parts.mark("loginwin", nowMs());

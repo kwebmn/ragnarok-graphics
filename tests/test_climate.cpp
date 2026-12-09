@@ -89,3 +89,53 @@ TEST(climate_winter_rime_shown_with_the_seasons_alone) {
     CHECK(trees::shown(Season::Rime, "xmas_fild01", false) == Season::Rime);
     CHECK(trees::shown(Season::Autumn, "prt_fild08", false) == Season::Autumn);
 }
+
+// 3.0.25-beta.7 (the owner 9.12 «делай все, все нравится» - the seasons page's 10): spring's blossom by the land - a
+// light winter's lands in March and April, a normal one's in April and May, a heavy one's in May; none in the desert,
+// the tropics, Niflheim's dead woods
+TEST(climate_blossom_by_the_land) {
+    using climate::Winter;
+    CHECK(climate::bloomIn(Winter::Light, 3) && climate::bloomIn(Winter::Light, 4));
+    CHECK(!climate::bloomIn(Winter::Light, 5));
+    CHECK(!climate::bloomIn(Winter::Normal, 3) && climate::bloomIn(Winter::Normal, 4));
+    CHECK(climate::bloomIn(Winter::Normal, 5) && !climate::bloomIn(Winter::Normal, 6));
+    CHECK(!climate::bloomIn(Winter::Heavy, 4) && climate::bloomIn(Winter::Heavy, 5));
+    for (int m = 1; m <= 12; ++m) CHECK(!climate::bloomIn(Winter::None, m) && !climate::bloomIn(Winter::Rime, m));
+    using trees::Season;
+    CHECK(trees::seasonOf("pay_fild01", 3) == Season::Blossom);
+    CHECK(trees::seasonOf("prt_fild08", 4) == Season::Blossom);
+    CHECK(trees::seasonOf("prt_fild08", 3) == Season::Green);
+    CHECK(trees::seasonOf("ra_fild01", 4) == Season::Green);  // the thaw still
+    CHECK(trees::seasonOf("ra_fild01", 5) == Season::Blossom);
+    CHECK(trees::seasonOf("moc_fild12", 4) == Season::Green);
+    CHECK(trees::seasonOf("niflheim", 4) == Season::Green);
+    CHECK(trees::seasonOf("prt_fild08", 10) == Season::Autumn);  // autumn's as before
+}
+
+// 3.0.25-beta.7 (items 10, 11): the blossom and the bright autumn parts of «Seasons on the map», each its own box
+TEST(climate_blossom_and_bright_autumn_shown_by_their_boxes) {
+    using trees::Season;
+    CHECK(trees::shown(Season::Blossom, "prt_fild08", false, true, true) == Season::Green);
+    CHECK(trees::shown(Season::Blossom, "prt_fild08", true, false, true) == Season::Green);
+    CHECK(trees::shown(Season::Blossom, "prt_fild08", true, true, false) == Season::Blossom);
+    CHECK(trees::shown(Season::Autumn, "prt_fild08", true, true, true) == Season::AutumnFull);
+    CHECK(trees::shown(Season::Autumn, "prt_fild08", true, true, false) == Season::Autumn);
+    CHECK(trees::shown(Season::Autumn, "prt_fild08", false, true, true) == Season::Autumn);
+    CHECK(trees::shown(Season::Rime, "prt_fild08", true) == Season::Rime);  // the winter's as before
+}
+
+// 3.0.25-beta.7 (item 11): the bright autumn's grass drier - where the land has an autumn, in its months alone
+TEST(climate_bright_autumn_grass_drier) {
+    const living::Place field = living::placeOf("prt_fild08", true, true);
+    for (int m = 9; m <= 11; ++m) {
+        const seasons::Look l = seasons::of("prt_fild08", m, true, field);
+        CHECK(seasons::withBrightAutumn(l, m).dry > l.dry + 0.1f);
+    }
+    const seasons::Look july = seasons::of("prt_fild08", 7, true, field);
+    CHECK(seasons::withBrightAutumn(july, 7).dry == july.dry);
+    const living::Place sand = living::placeOf("moc_fild12", true, false);
+    const seasons::Look desert = seasons::of("moc_fild12", 10, true, sand);
+    CHECK(seasons::withBrightAutumn(desert, 10).dry == 0.0f);
+    const seasons::Look april = seasons::of("prt_fild08", 4, true, field);
+    CHECK(seasons::same(seasons::withBrightAutumn(april, 4), april));
+}

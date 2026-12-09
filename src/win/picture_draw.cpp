@@ -373,6 +373,37 @@ void drawShade(FrameRecord& record, int x, int y, int w, int h, float k, float a
     record.draw(cmd, v, 6, nullptr, 0);
 }
 
+void drawFills(FrameRecord& record, const std::vector<FillQuad>& quads, float k) {
+    if (quads.empty() || k <= 0) return;
+    const float half = 0.5f / float(g_partStretch);
+    DrawSetup s;  // as drawFill's: the vertices' colour alone, premultiplied
+    s.ui = true;
+    s.blend = true;
+    s.srcBlend = d3d7::BLEND_ONE;
+    s.dstBlend = d3d7::BLEND_INVSRCALPHA;
+    s.stage[0].colorOp = s.stage[0].alphaOp = d3d7::TOP_SELECTARG1;
+    s.stage[0].colorArg1 = s.stage[0].alphaArg1 = d3d7::TA_DIFFUSE;
+    s.stage[1].colorOp = s.stage[1].alphaOp = d3d7::TOP_DISABLE;
+    DrawCmd cmd;
+    cmd.state = record.addState(s);
+    cmd.effect = uint8_t(effect_exe::Kind::Panel);
+    cmd.primitive = d3d7::PT_TRIANGLELIST;
+    cmd.fvf = d3d7::FVF_TL1;
+    static std::vector<glint::Vertex> v;
+    v.clear();
+    for (const FillQuad& q : quads) {
+        const uint32_t a = q.argb >> 24;
+        if (q.w <= 0 || q.h <= 0 || !a) continue;
+        const float x0 = (q.x - half) / k, y0 = (q.y - half) / k, x1 = (q.x + q.w - half) / k;
+        const float y1 = (q.y + q.h - half) / k;
+        const auto pre = [&](int shift) { return (((q.argb >> shift) & 0xFFu) * a + 127) / 255 << shift; };
+        const uint32_t c = a << 24 | pre(16) | pre(8) | pre(0);
+        v.insert(v.end(), {{x0, y0, 0, 1, c, 0, 0, 0}, {x1, y0, 0, 1, c, 0, 1, 0}, {x0, y1, 0, 1, c, 0, 0, 1},
+                           {x1, y0, 0, 1, c, 0, 1, 0}, {x1, y1, 0, 1, c, 0, 1, 1}, {x0, y1, 0, 1, c, 0, 0, 1}});
+    }
+    if (!v.empty()) record.draw(cmd, v.data(), uint32_t(v.size()), nullptr, 0);
+}
+
 void drawFill(FrameRecord& record, float x, float y, float w, float h, float k, uint32_t argb) {
     const uint32_t a = argb >> 24;
     if (w <= 0 || h <= 0 || !a || k <= 0) return;

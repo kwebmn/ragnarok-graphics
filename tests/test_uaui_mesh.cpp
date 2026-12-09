@@ -225,3 +225,53 @@ TEST(uaui_mesh_keeps_what_was_cut_away_whole) {
     masked.hull[2] = 90;
     CHECK(uaui::meshAt(below, pts, ix, 20, 50, nullptr, &masked, 2.0f, 0.5f));
 }
+
+// 3.0.25-beta.7 (the seasons page's 26: «зимняя тема окон»): frost on a window - snow along its top, needles in from
+// its corners (the top's longer); the middle clear for the words; the same each time for one window
+TEST(uaui_mesh_frosts_a_window_from_its_corners) {
+    const uint32_t ink = 0x73636A73u;  // #dcebff at 45 %, premultiplied
+    std::vector<uaui::Point> pts;
+    std::vector<int> ix;
+    const float w = 400, h = 300, dp = 1;
+    uaui::frost(w, h, 12, dp, ink, 7u, pts, ix);
+    CHECK(!pts.empty() && ix.size() % 3 == 0 && ix.size() > 300);
+    for (const int i : ix) CHECK(i >= 0 && size_t(i) < pts.size());
+    float top = 0, bottom = 0;
+    bool middleClear = true, cap = false;
+    for (const uaui::Point& p : pts) {
+        CHECK(p.x >= -2 && p.x <= w + 2 && p.y >= -2 && p.y <= h + 2);
+        CHECK((p.argb >> 24) <= (ink >> 24) * 135 / 100 + 1);  // the needles the ink at most, the snow a third over
+        const float a = float(p.argb >> 24);
+        (p.y < h / 2 ? top : bottom) += a;
+        if (p.argb && p.x > 0.3f * w && p.x < 0.7f * w && p.y > 0.3f * h && p.y < 0.7f * h) middleClear = false;
+        if (p.argb && p.y < 9 && p.x > 0.3f * w && p.x < 0.7f * w) cap = true;  // the snow along its top
+    }
+    CHECK(top > bottom * 1.3f);  // the top's frost longer
+    CHECK(bottom > 0);           // the bottom's corners some
+    CHECK(middleClear && cap);
+    std::vector<uaui::Point> again;
+    std::vector<int> againIx;
+    uaui::frost(w, h, 12, dp, ink, 7u, again, againIx);
+    CHECK(again.size() == pts.size() && againIx == ix);
+    for (size_t i = 0; i < pts.size() && i < again.size(); ++i) CHECK(again[i].x == pts[i].x && again[i].y == pts[i].y);
+    std::vector<uaui::Point> other;
+    std::vector<int> otherIx;
+    uaui::frost(w, h, 12, dp, ink, 8u, other, otherIx);
+    bool differ = other.size() != pts.size();
+    for (size_t i = 0; i < pts.size() && i < other.size() && !differ; ++i) differ = other[i].x != pts[i].x;
+    CHECK(differ);  // each window its own
+}
+
+TEST(uaui_mesh_frost_keeps_a_small_window_readable) {
+    std::vector<uaui::Point> pts;
+    std::vector<int> ix;
+    const float w = 180, h = 90, dp = 1.5f;  // a small box at 150 %
+    uaui::frost(w, h, 18, dp, 0x73636A73u, 3u, pts, ix);
+    CHECK(!pts.empty());
+    for (const uaui::Point& p : pts)
+        if (p.argb) CHECK(!(p.x > 0.3f * w && p.x < 0.7f * w && p.y > 0.35f * h && p.y < 0.65f * h));
+    std::vector<uaui::Point> none;
+    std::vector<int> noneIx;
+    uaui::frost(0, 0, 12, 1, 0x73636A73u, 3u, none, noneIx);  // no box: nothing
+    CHECK(none.empty() && noneIx.empty());
+}

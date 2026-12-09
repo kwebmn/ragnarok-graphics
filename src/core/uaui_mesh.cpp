@@ -330,4 +330,160 @@ bool meshAt(Meshed& c, const std::vector<Point>& points, const std::vector<int>&
     return true;
 }
 
+namespace {
+
+// 3.0.25-beta.7: the frost's own numbers - the same for a seed each time
+struct Dice {
+    uint32_t s;
+    float next() {  // 0-1
+        s = s * 1664525u + 1013904223u;
+        return float(s >> 8) / 16777216.0f;
+    }
+};
+
+uint32_t faded(uint32_t argb, float k) {  // premultiplied: each channel times k
+    k = std::clamp(k, 0.0f, 1.0f);
+    uint32_t out = 0;
+    for (int sh = 0; sh <= 24; sh += 8) out |= uint32_t(float((argb >> sh) & 0xFFu) * k + 0.5f) << sh;
+    return out;
+}
+
+// a soft line from a to b: its middle c0 to c1, its sides (half `width` out) nothing
+void softLine(float ax, float ay, float bx, float by, float width, uint32_t c0, uint32_t c1, std::vector<Point>& pts,
+              std::vector<int>& ix) {
+    const float dx = bx - ax, dy = by - ay, len = std::sqrt(dx * dx + dy * dy);
+    if (len < 1e-3f) return;
+    const float nx = -dy / len * width * 0.5f, ny = dx / len * width * 0.5f;
+    const int base = int(pts.size());
+    const Point six[6] = {{ax + nx, ay + ny, 0}, {ax, ay, c0}, {ax - nx, ay - ny, 0},
+                          {bx + nx, by + ny, 0}, {bx, by, c1}, {bx - nx, by - ny, 0}};
+    pts.insert(pts.end(), six, six + 6);
+    for (const int k : {0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4}) ix.push_back(base + k);
+}
+
+// A corner's frame: (x, y) its root inside the curve, (sx, sy) towards the box's middle; `edge` how far a line may go
+// out of the root towards the box's own edges (its own frame: x or y under -edge)
+struct Corner {
+    float x, y, sx, sy, edge;
+    void line(float ax, float ay, float bx, float by, float width, uint32_t c0, uint32_t c1, std::vector<Point>& pts,
+              std::vector<int>& ix) const {
+        float k = 1.0f;  // cut where it would leave the box
+        if (bx < -edge && ax > bx) k = std::min(k, (ax + edge) / (ax - bx));
+        if (by < -edge && ay > by) k = std::min(k, (ay + edge) / (ay - by));
+        if (k <= 0.05f) return;
+        bx = ax + (bx - ax) * k;
+        by = ay + (by - ay) * k;
+        softLine(x + sx * ax, y + sy * ay, x + sx * bx, y + sy * by, width, c0, c1, pts, ix);
+    }
+};
+
+// a needle from (x0, y0) in the corner's frame along `angle` (0 along the top or bottom edge, π/2 down or up the side)
+// `length` long - its stem wandering a little and bending away from the edges, feathers in pairs along it (a fern's,
+// forward), shorter towards its tip; `ink` at its root fading along
+void needle(const Corner& c, float x0, float y0, float angle, float length, float dp, uint32_t ink, Dice& dice,
+            std::vector<Point>& pts, std::vector<int>& ix) {
+    constexpr int kSteps = 7;
+    const float bend = (0.7853982f - angle) * (0.15f + 0.25f * dice.next());  // towards the diagonal
+    float px = x0, py = y0, a = angle;
+    for (int i = 1; i <= kSteps; ++i) {
+        const float t0 = float(i - 1) / kSteps, t1 = float(i) / kSteps;
+        a += bend / kSteps + (dice.next() - 0.5f) * 0.12f;
+        const float step = length / kSteps;
+        const float nx = px + std::cos(a) * step, ny = py + std::sin(a) * step;
+        c.line(px, py, nx, ny, (1.7f - 0.6f * t0) * dp, faded(ink, 1.0f - 0.75f * t0), faded(ink, 1.0f - 0.75f * t1),
+               pts, ix);
+        for (const float at : {0.45f, 1.0f}) {
+            const float t = t0 + (t1 - t0) * at;
+            if (t > 0.92f) continue;
+            const float fx = px + (nx - px) * at, fy = py + (ny - py) * at;
+            const float reach = length * 0.2f * (1.0f - t) * (0.75f + 0.5f * dice.next());
+            for (const float side : {-1.0f, 1.0f}) {
+                const float fa = a + side * (1.0f + 0.15f * dice.next());
+                const float rr = reach * (0.8f + 0.4f * dice.next());
+                c.line(fx, fy, fx + std::cos(fa) * rr, fy + std::sin(fa) * rr, 1.1f * dp,
+                       faded(ink, 0.85f * (1.0f - 0.75f * t)), 0, pts, ix);
+            }
+        }
+        px = nx;
+        py = ny;
+    }
+}
+
+// premultiplied `argb` brighter by k (its alpha too, at most whole)
+uint32_t brighter(uint32_t argb, float k) {
+    const float a = float(argb >> 24);
+    k = std::min(k, a > 0.0f ? 255.0f / a : 1.0f);
+    uint32_t out = 0;
+    for (int sh = 0; sh <= 24; sh += 8) out |= uint32_t(std::min(255.0f, float((argb >> sh) & 0xFFu) * k + 0.5f)) << sh;
+    return out;
+}
+
+// the snow lying along the top, between the corners' curves: its lower edge in lumps, thinner and fainter into the
+// curves; `body` its colour, `rim` a soft line under it (its shadow: the light theme's way to see white on white)
+void snowCap(float w, float r, float dp, uint32_t body, uint32_t rim, Dice& dice, std::vector<Point>& pts,
+             std::vector<int>& ix) {
+    const float x0 = std::max(r * 0.55f, 3.0f * dp), x1 = w - x0;
+    if (x1 - x0 < 20.0f * dp) return;
+    const float p1 = dice.next() * 6.283f, p2 = dice.next() * 6.283f, p3 = dice.next() * 6.283f;
+    const float top = 0.6f * dp, ends = 16.0f * dp;
+    const int n = std::max(2, int((x1 - x0) / (4.0f * dp)));
+    int prev = -1;
+    for (int i = 0; i <= n; ++i) {
+        const float x = x0 + (x1 - x0) * float(i) / float(n), u = x / dp;
+        const float fade = std::clamp(std::min(x - x0, x1 - x) / ends, 0.0f, 1.0f);
+        const float lumps = 4.4f + 1.3f * std::sin(u * 0.045f + p1) + 0.8f * std::sin(u * 0.11f + p2) +
+                            0.45f * std::sin(u * 0.27f + p3);
+        const float d = top + (lumps * dp - top) * (0.4f + 0.6f * fade);
+        const int base = int(pts.size());
+        pts.push_back({x, top, faded(body, fade)});
+        pts.push_back({x, std::max(top, d - 1.2f * dp), faded(body, 0.85f * fade)});
+        pts.push_back({x, d, faded(rim, fade)});
+        pts.push_back({x, d + 1.5f * dp, 0});
+        if (prev >= 0)
+            for (int k = 0; k < 3; ++k)  // its body, its edge into the rim, the rim's fall to nothing
+                ix.insert(ix.end(), {prev + k, base + k, base + k + 1, prev + k, base + k + 1, prev + k + 1});
+        prev = base;
+    }
+}
+
+}  // namespace
+
+void frost(float w, float h, float r, float dp, uint32_t argb, uint32_t seed, std::vector<Point>& points,
+           std::vector<int>& indices) {
+    const float alpha = float(argb >> 24);
+    if (w < 24.0f * dp || h < 24.0f * dp || alpha <= 0.0f) return;
+    Dice dice{seed * 2654435761u + 12345u};
+    // the snow along the top: on a dark ground the frost's own colour brighter, on a light one white with the frost's
+    // colour its shadow
+    const float light = (0.299f * float((argb >> 16) & 0xFF) + 0.587f * float((argb >> 8) & 0xFF) +
+                         0.114f * float(argb & 0xFF)) / alpha;
+    const bool onDark = light >= 0.6f;
+    snowCap(w, r, dp, onDark ? brighter(argb, 1.35f) : 0xE6E6E6E6u, argb, dice, points, indices);
+    const float inset = std::max(r * 0.3f, 2.0f * dp) + dp;  // inside the corner's curve
+    // the top's needles longer, the bottom's shorter; never near the middle: the words there
+    const float along = std::min(80.0f * dp, 0.24f * w), down = std::min(56.0f * dp, 0.26f * h);
+    struct Place {
+        Corner corner;
+        float k;
+        int count;
+    };
+    const float edge = inset - dp;
+    const Place places[4] = {{{inset, inset, 1, 1, edge}, 1.0f, 6},
+                             {{w - inset, inset, -1, 1, edge}, 1.0f, 6},
+                             {{inset, h - inset, 1, -1, edge}, 0.55f, 3},
+                             {{w - inset, h - inset, -1, -1, edge}, 0.55f, 3}};
+    const float spread = 10.0f * dp;  // the roots along the edges near the corner, not one point (a web's)
+    for (const Place& p : places)
+        for (int i = 0; i < p.count; ++i) {
+            const float t = (float(i) + 0.15f + 0.7f * dice.next()) / float(p.count);
+            const float a = t * 1.5707963f;  // from along the edge to down the side, the diagonal's shorter
+            const float reach = std::cos(a) * along + std::sin(a) * down;
+            const float length = p.k * reach * (1.0f - 0.45f * std::sin(2.0f * a)) * (0.75f + 0.3f * dice.next());
+            const float off = spread * p.k * (0.5f + 0.5f * dice.next());
+            const float side = (a - 0.7853982f) / 0.7853982f;  // -1 the edge's, 1 the side's
+            const float rx = side < 0.0f ? -side * off : 0.0f, ry = side > 0.0f ? side * off : 0.0f;
+            needle(p.corner, rx, ry, a, length, dp, argb, dice, points, indices);
+        }
+}
+
 }  // namespace uagfx::uaui

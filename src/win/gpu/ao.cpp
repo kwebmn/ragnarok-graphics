@@ -488,6 +488,7 @@ bool Renderer::Impl::applyGrass3d() {
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 8): the winter's straw - sourceRect.x the snow
     // lying, t0 the map's cells (none on a painted road), hole 6-7 how many across and down (0: not known)
     UINT roots0 = sceneColorSrv;
+    c.sourceRect[1] = autumnMeadow();  // 3.0.25-beta.7: the bright autumn's yellowing
     if (const float winter = winterMeadow(); winter > 0.0f) {
         c.sourceRect[0] = winter;
         if (troddenMade() && uploadTrodden()) {

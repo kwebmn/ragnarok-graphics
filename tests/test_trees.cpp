@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "core/game_camera.hpp"
@@ -104,4 +106,66 @@ TEST(trees_snow_on_the_tiers_by_the_snow_lying) {
     CHECK(std::fabs(std::floor(half * 0.5f) / float(trees::kCapsSteps) - 0.5f) < 1e-6f);
     const float most = trees::packRimeAndCaps(1.0f, 0.0f);  // a rime of 1 never read as a step of snow
     CHECK(std::floor(most * 0.5f) == 0.0f);
+}
+
+// 3.0.25-beta.7 (the seasons page's 10): spring's blossom - some crowns, whole, white to pink
+TEST(trees_blossom_some_crowns_whole_white_to_pink) {
+    int bloomed = 0;
+    float pinkest = 0.0f, whitest = 1.0f;
+    for (int i = 0; i < 400; ++i) {
+        const trees::Shade s = trees::shadeAt(13.0f * float(i), 7.0f * float(i % 37), Season::Blossom);
+        for (const float t : s.tint) CHECK(t > 0.8f && t < 1.25f);
+        CHECK(s.rime == 0.0f);
+        if (s.autumnAmount <= 0.0f) continue;
+        ++bloomed;
+        CHECK(s.blossom && s.whole && s.autumnAmount <= 1.0f);
+        CHECK(s.autumn[0] >= s.autumn[1] && s.autumn[2] >= s.autumn[1]);  // white to pink: no green, no yellow
+        CHECK(s.autumn[1] > 0.7f);                                         // pale
+        pinkest = std::max(pinkest, s.autumn[0] - s.autumn[1]);
+        whitest = std::min(whitest, s.autumn[0] - s.autumn[1]);
+    }
+    CHECK(bloomed > 40 && bloomed < 300);  // some, not all
+    CHECK(pinkest > 0.2f && whitest < 0.1f);  // both kinds
+}
+
+// 3.0.25-beta.7 (item 11): the bright autumn - most crowns turned, whole, each its own colour
+TEST(trees_bright_autumn_most_crowns_each_its_own_colour) {
+    int turned = 0, turnedBefore = 0;
+    std::vector<float> reds;
+    for (int i = 0; i < 400; ++i) {
+        const float x = 13.0f * float(i), z = 7.0f * float(i % 37);
+        const trees::Shade s = trees::shadeAt(x, z, Season::AutumnFull);
+        turnedBefore += trees::shadeAt(x, z, Season::Autumn).autumnAmount > 0.0f ? 1 : 0;
+        if (s.autumnAmount <= 0.0f) continue;
+        ++turned;
+        CHECK(s.whole && !s.blossom && s.autumnAmount >= 0.6f && s.autumnAmount <= 1.0f);
+        CHECK(s.autumn[0] > s.autumn[2]);  // warm
+        reds.push_back(s.autumn[1] / s.autumn[0]);
+    }
+    CHECK(turned > turnedBefore + 60 && turned < 400);  // more than autumn's, some still green
+    float lo = 10.0f, hi = 0.0f;
+    for (const float r : reds) lo = std::min(lo, r), hi = std::max(hi, r);
+    CHECK(hi - lo > 0.3f);  // gold to red
+}
+
+// 3.0.25-beta.7: the log's words for the crowns
+TEST(trees_season_words_for_the_log) {
+    CHECK(std::string(trees::word(Season::Blossom)) == "blossom");
+    CHECK(std::string(trees::word(Season::AutumnFull)) == "bright autumn");
+    CHECK(std::string(trees::word(Season::Green)) == "green");
+}
+
+// 3.0.25-beta.7: leafLight's r3 - the share turned (0-1) in patches as before; whole crowns 1 over, blossom 2 over
+TEST(trees_turn_packed_for_the_shader) {
+    trees::Shade s;
+    CHECK(trees::packTurn(s) == 0.0f);
+    s.autumnAmount = 0.5f;
+    CHECK(trees::packTurn(s) == 0.5f);
+    s.whole = true;
+    CHECK(trees::packTurn(s) == 1.5f);
+    s.blossom = true;
+    s.autumnAmount = 1.0f;
+    CHECK(trees::packTurn(s) == 3.0f);
+    s.autumnAmount = 0.0f;
+    CHECK(trees::packTurn(s) == 0.0f);  // none: none, whatever the way
 }

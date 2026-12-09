@@ -53,6 +53,13 @@ void drawShade(FrameRecord& record, int x, int y, int w, int h, float k, float a
 // 3.0.11-beta.95: a quad of one colour (ARGB, its alpha its own) over (x, y, w, h) of a part's pixels (the monsters'
 // HP bars)
 void drawFill(FrameRecord& record, float x, float y, float w, float h, float k, uint32_t argb);
+// 3.0.25-beta.7 (the seasons page's 27: the login screen's snow): many such quads in one draw - each (x, y, w, h) of a
+// part's pixels, its ARGB (its alpha its own)
+struct FillQuad {
+    float x, y, w, h;
+    uint32_t argb;
+};
+void drawFills(FrameRecord& record, const std::vector<FillQuad>& quads, float k);
 // The words' width at a size (the target's pixels), as drawWords draws them
 int wordsWidth(const std::wstring& text, float px, bool bold);
 // 3.0.18-beta.177: «words measured N (K kept), fonts made M» since the last take - the driver's 30 s line

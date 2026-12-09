@@ -400,11 +400,16 @@ LeafLook Renderer11::leafLookNow() const {
     l.throughLight = trees::throughLight(sun.length, float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f);
     // 3.0.25-beta.4: tree_seasons as Direct3D 12's (its box did nothing here), the winter's rime with the seasons on
     // the map, the snow on the pines' tiers
-    l.season = effects_.treeSeasons ? trees::shown(season_, map_, effects_.seasons) : trees::Season::Green;
+    l.season = crownsShown();  // 3.0.25-beta.7: the blossom, the bright autumn
     l.snowCaps = effects_.seasons && effects_.seasonTreeSnow ? trees::snowCapsOf(year_.snow) : 0.0f;
     l.viewToWorld = cameraValid_ ? viewToWorld_ : nullptr;
     l.projection = camera::projectionFor(gameWidth_, gameHeight_);
     return l;
+}
+
+// 3.0.25-beta.7: the crowns' season on the map (as Direct3D 12's line)
+void Renderer11::logCrowns() const {
+    if (!map_.empty()) LOG_INFO("trees: %s - the crowns %s", map_.c_str(), trees::word(crownsShown()));
 }
 
 }  // namespace uagfx::gpu

@@ -229,7 +229,7 @@ inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* c
         c.sourceClamp[k] = sh.tint[k];
         c.reproject[k] = sh.autumn[k];
     }
-    c.reproject[3] = sh.autumnAmount;
+    c.reproject[3] = trees::packTurn(sh);  // 3.0.25-beta.7: a whole crown's, the blossom's over the patches'
     c.reproject[5] = trees::packRimeAndCaps(sh.rime, look.snowCaps);
 }
 

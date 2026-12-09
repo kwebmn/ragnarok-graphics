@@ -41,6 +41,13 @@ void shade(std::vector<Point>& points, std::vector<int>& indices, const Gradient
 // 3.0.18-beta.61: a soft ring round the box (x, y, w, h, corner radius r): `argb` at its edge to nothing `blur` out
 void softRing(float x, float y, float w, float h, float r, float blur, uint32_t argb, std::vector<Point>& points,
               std::vector<int>& indices);
+// 3.0.25-beta.7 (the seasons page's 26: «зимняя тема окон»): frost on a box w x h (its corners' radius r, `dp` the
+// pixels of a dp) - snow lying along its top (its lower edge in lumps, above the title's line) and feathery needles
+// in from its corners along its edges, the top's longer (the cold settles there); soft lines (their sides fading to
+// nothing), `argb` (premultiplied) at their roots fading along; its middle clear for the words; `seed` the box's own -
+// the same pattern each time it is meshed
+void frost(float w, float h, float r, float dp, uint32_t argb, uint32_t seed, std::vector<Point>& points,
+           std::vector<int>& indices);
 
 // One draw of RmlUi's: its triangles (`indices`, three a triangle) moved by (dx, dy), through `m` (RmlUi's 4x4
 // column-major transform; null none), clipped to `clip` (null none; a cut triangle a fan, its colour and uv

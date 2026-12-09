@@ -12,6 +12,7 @@
 #include "app/files.hpp"
 #include "app/text.hpp"
 #include "app/ui.hpp"
+#include "core/login_snow.hpp"
 #include "core/version.hpp"
 
 namespace uagfx::app {
@@ -26,6 +27,8 @@ using settings::Text;
 constexpr wchar_t kClass[] = L"uagfxLauncher";
 constexpr UINT_PTR kArtTimer = 1;
 constexpr int kFadeTickMs = 40, kHoldTickMs = 1000;
+constexpr int kSnowTickMs = 50;  // 3.0.25-beta.7: the snow over the winter picture, 20 a second
+constexpr int kWinterArt = 3;    // art-winter.jpg
 constexpr UINT kDpiChangedAfterParent = 0x02E3;  // WM_DPICHANGED_AFTERPARENT (Windows 10 1703)
 
 // The game's own palette (uaUI style A, the concept page E86nmjnrRPw7s2iqnwW2VF)
@@ -611,6 +614,15 @@ void LauncherView::compose() {
     pic_.clipX1 = pic_.clipY1 = 1 << 30;
     const launcherview::Layout& L = layout_;
     const float s = L.s, edge = std::max(1.0f, s);
+    // 3.0.25-beta.7 (the seasons page's 27): snow falling over the winter picture, under the cards (core/login_snow)
+    if (snowing()) {
+        static std::vector<loginsnow::Flake> flakes;
+        loginsnow::flakes(double(GetTickCount64()) / 1000.0, w, h, s, flakes);
+        for (const loginsnow::Flake& f : flakes) {
+            panel::circle(pic_, f.x, f.y, f.size * 0.9f, 0xE8F0FF, f.alpha * 0.25f);  // a soft rim
+            panel::circle(pic_, f.x, f.y, f.size * 0.5f, 0xFFFFFF, f.alpha);
+        }
+    }
     // 3.0.18-beta.195: «Журнал змін» over the art darker (the launcher's own picture; the top bar stays over it)
     if (logging_ && !data_.firstRun) panel::roundRect(pic_, pb(Box{0, 0, float(w), float(h)}), 0, kShadeRgb, 0.74f);
     // 3.0.18-beta.203 (the owner: «лого на картинке с заставки самого клиента взять»): the logo, its box's size
@@ -1075,6 +1087,11 @@ void LauncherView::paint(HDC target) {
 
 // --- the art's timer: a second's tick while a picture is held, 25 a second while the next one fades in ---
 
+// 3.0.25-beta.7 (the seasons page's 27): the snow falls while the winter picture shows (or comes), the box on
+bool LauncherView::snowing() const {
+    return data_.winterSnow && (artIndex_ == kWinterArt || (fading_ && nextIndex_ == kWinterArt));
+}
+
 bool LauncherView::inFront() const {
     const HWND root = GetAncestor(hwnd_, GA_ROOT);
     return root && GetForegroundWindow() == root && !IsIconic(root);
@@ -1083,7 +1100,7 @@ bool LauncherView::inFront() const {
 void LauncherView::updateTimer() {
     if (!hwnd_) return;
     const bool run = shown_ && !data_.gameRunning && art_[0].w > 0;
-    const int want = !run ? 0 : fading_ ? kFadeTickMs : kHoldTickMs;
+    const int want = !run ? 0 : fading_ ? kFadeTickMs : snowing() ? kSnowTickMs : kHoldTickMs;
     if (want == timerMs_) return;
     KillTimer(hwnd_, kArtTimer);
     timerMs_ = want;
@@ -1113,6 +1130,7 @@ void LauncherView::tick() {
     if (!inFront()) return;  // held still behind other windows
     if (!fading_) {
         heldMs_ += dt;
+        if (snowing()) InvalidateRect(hwnd_, nullptr, FALSE);  // 3.0.25-beta.7: the snow on (the picture kept)
         if (heldMs_ < launcherart::kHoldMs) return;
         heldMs_ = 0;
         std::string bytes;

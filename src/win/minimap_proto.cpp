@@ -21,6 +21,7 @@
 #include "core/reference_live.hpp"
 #include "core/reference_pages.hpp"
 #include "core/route_follow.hpp"
+#include "core/seasons.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
@@ -108,6 +109,14 @@ struct State {
     int styleWant = -1;
     ULONGLONG styleWantAt = 0;
     bool hdOn = true, hdAsked = false;
+    // 3.0.25-beta.7 (the seasons page's 28: «миникарта белее зимой»): the snow the map's picture is drawn with (the
+    // map's in the month chosen, snowFrame), the game's own picture's whitened copy (of the picture `winterOf`), the
+    // snow the bigger one was asked with (made whitened on its thread)
+    float snow = 0.0f, hdSnow = 0.0f;
+    std::string snowMap;
+    int snowMonth = -1;
+    minimap::MapPicture winter;
+    uint64_t winterOf = 0;
     minimap::MapSize size;
     minimap::Cell cell;
     bool cellKnown = false;
@@ -653,6 +662,8 @@ bool schemeWanted(const State& s) { return s.show.scheme || s.noPicture; }
 const minimap::MapPicture* shownPicture(const State& s) {
     if (schemeWanted(s) && !s.scheme.levels.empty()) return &s.scheme;
     const minimap::MapPicture* p = s.hdOn && s.hd ? s.hd.get() : &s.prepared;
+    // 3.0.25-beta.7: the game's own picture whitened in winter (the bigger one is made so)
+    if (p == &s.prepared && !s.winter.levels.empty() && s.winterOf == s.prepared.serial) p = &s.winter;
     return p->levels.empty() ? nullptr : p;
 }
 
@@ -696,10 +707,41 @@ void hdFrame(State& s, bool on) {
     if (!on) return;
     if (!s.hdAsked) {
         s.hdAsked = true;
-        maphd::ask(s.map, s.bmp);
+        s.hdSnow = s.snow;
+        maphd::ask(s.map, s.bmp, s.snow);  // 3.0.25-beta.7: whitened there in winter
     }
     if (std::shared_ptr<const minimap::MapPicture> p = maphd::take(s.map)) {
-        s.hd = std::move(p);
+        if (p->snow == s.hdSnow) {  // 3.0.25-beta.7: one asked for another snow left - the next one is coming
+            s.hd = std::move(p);
+            s.dirty = s.bigDirty = true;
+        }
+    }
+}
+
+// 3.0.25-beta.7 (the seasons page's 28: «миникарта белее зимой»): the snow the map's picture is drawn with - the
+// map's in the month chosen (`month`: Show's winterMonth, 0 off), in eighths (each step a picture made again); the
+// game's own picture whitened on a copy, the bigger one asked again for another snow
+void snowFrame(State& s, int month) {
+    if (s.snowMap != s.map || s.snowMonth != month) {
+        s.snowMap = s.map;
+        s.snowMonth = month;
+        const float snow = month > 0 ? std::round(seasons::pictureSnow(s.map, month) * 8.0f) / 8.0f : 0.0f;
+        if (snow > 0.0f)
+            LOG_INFO("minimap: %s's picture whitened by the snow lying (%.3f, [effects] season_minimap)", s.map.c_str(),
+                     double(snow));
+        else if (s.snow > 0.0f)
+            LOG_INFO("minimap: %s's picture as painted", s.map.c_str());
+        s.snow = snow;
+    }
+    const float own = s.prepared.levels.empty() ? 0.0f : s.snow;
+    if (s.winterOf != s.prepared.serial || s.winter.snow != own) {
+        s.winter = own > 0.0f ? minimap::wintry(s.prepared, own) : minimap::MapPicture{};
+        s.winterOf = s.prepared.serial;
+        s.dirty = s.bigDirty = true;
+    }
+    if (s.hdAsked && s.hdSnow != s.snow) {
+        s.hdAsked = false;
+        s.hd.reset();
         s.dirty = s.bigDirty = true;
     }
 }
@@ -1004,6 +1046,7 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
         s.dirty = s.bigDirty = true;
         s.paintedAt = s.bigPaintedAt = 0;  // 3.0.11-beta.57: another map's at once, not the last one's a while
     }
+    snowFrame(s, show.winterMonth);  // 3.0.25-beta.7: before the bigger picture is asked
     hdFrame(s, show.hd);  // 3.0.11-beta.72
     // the game's own minimap, each time the game makes it again (a new map, Ctrl+Tab): hidden as Ctrl+Tab hides it
     if (gameMinimapShown()) {

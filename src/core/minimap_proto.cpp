@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -313,6 +314,42 @@ int dropWarpDots(std::vector<uint32_t>& argb, int width, int height) {
         }
     }
     return dots;
+}
+
+MapPicture wintry(const MapPicture& m, float snow) {
+    MapPicture w = m;
+    whiten(w, snow);
+    return w;
+}
+
+void whiten(MapPicture& w, float snow) {
+    static std::atomic<uint64_t> serials{uint64_t(1) << 62};  // apart from prepare's; the bigger picture's thread too
+    if (snow <= 0.0f) return;
+    w.serial = ++serials;
+    w.snow = snow;
+    const float deep = std::clamp(snow * 1.25f, 0.0f, 1.0f);
+    static const float kLit[3] = {237.0f, 241.0f, 244.0f}, kShade[3] = {158.0f, 163.0f, 171.0f};  // r, g, b
+    for (MapPicture::Level& level : w.levels)
+        for (uint32_t& c : level.px) {
+            const uint32_t a = c >> 24;
+            if (!a) continue;
+            float rgb[3];  // r, g, b, not premultiplied
+            for (int k = 0; k < 3; ++k) rgb[k] = float((c >> (16 - 8 * k)) & 0xFF) * 255.0f / float(a);
+            const float r = rgb[0], g = rgb[1], b = rgb[2];
+            if (b > r + 10.0f && b >= g - 6.0f) continue;  // the water
+            const float light = (0.299f * r + 0.587f * g + 0.114f * b) / 255.0f;
+            const float lines = std::clamp((light - 0.12f) / 0.1f, 0.0f, 1.0f);  // the darkest kept
+            if (lines <= 0.0f) continue;
+            const float lit = std::clamp((light - 0.2f) / 0.5f, 0.0f, 1.0f);
+            const float amount = deep * lines * (g >= r && g >= b ? 0.92f : 0.72f);  // the grass most
+            uint32_t out = a << 24;
+            for (int k = 0; k < 3; ++k) {
+                const float to = kShade[k] + (kLit[k] - kShade[k]) * lit * lit * (3.0f - 2.0f * lit);
+                const float v = std::clamp(rgb[k] + (to - rgb[k]) * amount, 0.0f, 255.0f);
+                out |= uint32_t(v * float(a) / 255.0f + 0.5f) << (16 - 8 * k);
+            }
+            c = out;
+        }
 }
 
 MapPicture prepare(const std::vector<uint32_t>& given, int width, int height) {

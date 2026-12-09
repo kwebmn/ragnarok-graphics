@@ -1437,6 +1437,7 @@ struct Renderer::Impl {
         mapSeason = trees::seasonOf(mapName, month);
         mapPlace = living::placeOf(mapName, outdoors(mapName), mapSeason == trees::Season::Autumn);
         yearTarget = seasons::of(mapName, month, outdoors(mapName), mapPlace);
+        if (effects.seasons && effects.seasonAutumn) yearTarget = seasons::withBrightAutumn(yearTarget, month);  // .7
         if (newMap) mapYear = yearTarget;
         mapPlace = seasons::withYear(mapPlace, yearTarget);  // 2.7.5: no insects in winter
     }
@@ -2432,6 +2433,10 @@ struct Renderer::Impl {
     // 3.0.25-beta.4 (the seasons page's 8): the 3D grass's winter - dry straw, sparser and lower, from under the snow
     // (meadow_roots_ps sourceRect.x the snow lying; the map's cells tell its grass from its roads)
     float winterMeadow() const { return effects.seasons && effects.seasonGrass && mapOutdoors ? mapYear.snow : 0.0f; }
+    // 3.0.25-beta.7 (the seasons page's 11: «3D-трава желтеет»): the bright autumn's grass yellowing - its dry, no snow
+    float autumnMeadow() const {
+        return effects.seasons && effects.seasonAutumn && mapOutdoors && mapYear.snow <= 0.0f ? mapYear.dry : 0.0f;
+    }
     bool troddenWanted() const {
         return ((effects.troddenPaths || effects.troddenGrass) && mapGrass) || winterWays() || winterMeadow() > 0.0f;
     }
@@ -2449,7 +2454,9 @@ struct Renderer::Impl {
     // 3.0.25-beta.4: the crowns' season (tree_seasons; the winter's rime beyond Lutie's with the seasons on the map,
     // trees::shown) and the snow on the pines' tiers ([effects] season_tree_snow, by the snow lying)
     trees::Season treeSeasonShown() const {
-        return effects.treeSeasons ? trees::shown(mapSeason, mapName, effects.seasons) : trees::Season::Green;
+        return effects.treeSeasons ? trees::shown(mapSeason, mapName, effects.seasons, effects.seasonBlossom,
+                                                  effects.seasonAutumn)
+                                   : trees::Season::Green;  // 3.0.25-beta.7: the blossom, the bright autumn
     }
     float treeSnowCaps() const {
         return effects.seasons && effects.seasonTreeSnow ? trees::snowCapsOf(mapYear.snow) : 0.0f;

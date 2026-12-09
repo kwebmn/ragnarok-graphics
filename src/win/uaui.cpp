@@ -630,6 +630,66 @@ private:
 };
 ShadowInstancer* g_shadow = nullptr;
 
+// 3.0.25-beta.7 (the seasons page's 26: «зимняя тема окон»): decorator: ua-frost(<colour>) - snow along the element's
+// top and frost in its corners (core uaui::frost), each window's own pattern by its document (the same as it is
+// resized); the winter's rules (core ui_theme winterCss) put it on the windows from December to February
+class Frost final : public Rml::Decorator {
+public:
+    Rml::Colourb colour{220, 235, 255, 115};
+    struct Data {
+        Rml::Geometry geometry;
+    };
+    Rml::DecoratorDataHandle GenerateElementData(Rml::Element* e, Rml::BoxArea) const override {
+        auto* d = new Data;
+        const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
+        const float r = e->GetComputedValues().border_top_left_radius();
+        Rml::Context* ctx = e->GetContext();
+        const float dp = ctx ? ctx->GetDensityIndependentPixelRatio() : 1.0f;
+        const Rml::ColourbPremultiplied c = colour.ToPremultiplied(e->GetComputedValues().opacity());
+        const uint32_t argb = uint32_t(c.alpha) << 24 | uint32_t(c.red) << 16 | uint32_t(c.green) << 8 | c.blue;
+        uint32_t seed = 2166136261u;  // FNV-1a of the document's name and the element's place in it
+        const std::string name = (e->GetOwnerDocument() ? e->GetOwnerDocument()->GetSourceURL() : std::string()) +
+                                 e->GetTagName() + e->GetId();
+        for (const char ch : name) seed = (seed ^ uint8_t(ch)) * 16777619u;
+        std::vector<::uagfx::uaui::Point> pts;
+        std::vector<int> ix;
+        ::uagfx::uaui::frost(size.x, size.y, r, dp, argb, seed, pts, ix);
+        Rml::Mesh mesh;
+        for (const auto& p : pts) {
+            Rml::Vertex v;
+            v.position = {p.x, p.y};
+            v.colour = Rml::ColourbPremultiplied(Rml::byte(p.argb >> 16), Rml::byte(p.argb >> 8), Rml::byte(p.argb),
+                                                 Rml::byte(p.argb >> 24));
+            v.tex_coord = {0, 0};
+            mesh.vertices.push_back(v);
+        }
+        mesh.indices = ix;
+        if (ctx && !mesh.indices.empty()) d->geometry = ctx->GetRenderManager().MakeGeometry(std::move(mesh));
+        return reinterpret_cast<Rml::DecoratorDataHandle>(d);
+    }
+    void ReleaseElementData(Rml::DecoratorDataHandle h) const override { delete reinterpret_cast<Data*>(h); }
+    void RenderElement(Rml::Element* e, Rml::DecoratorDataHandle h) const override {
+        if (auto* d = reinterpret_cast<Data*>(h)) d->geometry.Render(e->GetAbsoluteOffset(Rml::BoxArea::Border));
+    }
+};
+
+class FrostInstancer final : public Rml::DecoratorInstancer {
+public:
+    FrostInstancer() {
+        colour_ = RegisterProperty("color", "#dcebff73").AddParser("color").GetId();
+        RegisterShorthand("decorator", "color", Rml::ShorthandType::FallThrough);
+    }
+    Rml::SharedPtr<Rml::Decorator> InstanceDecorator(const Rml::String&, const Rml::PropertyDictionary& p,
+                                                     const Rml::DecoratorInstancerInterface&) override {
+        auto d = Rml::MakeShared<Frost>();
+        if (const Rml::Property* c = p.GetProperty(colour_)) d->colour = c->Get<Rml::Colourb>();
+        return d;
+    }
+
+private:
+    Rml::PropertyId colour_{};
+};
+
 
 class Fonts final : public Rml::FontEngineInterface {
 public:
@@ -881,6 +941,8 @@ public:
             // 3.0.18-beta.54: in the theme chosen; 3.0.24-beta.19: a style sheet a group (uaui:theme-<group>.rcss)
             const uitheme::Theme& theme = state().themes[size_t(group)];
             f->data = uitheme::themedCss(theme, kTheme);
+            // 3.0.25-beta.7 (the seasons page's 26): winter's frost on the windows, before the admin's and the player's
+            if (state().look.winter && uitheme::frosted(group)) f->data += uitheme::winterCss(theme);
             // 3.0.18-beta.71: the admin's rules from the updates over the built-in ones, the player's over both
             const std::string admin = shipped("theme.rcss");
             if (!admin.empty()) f->data += "\n" + uitheme::themedCss(theme, admin);
@@ -1101,6 +1163,8 @@ bool start(State& s) {
     static ShadowInstancer shadow;  // 3.0.18-beta.61
     g_shadow = &shadow;
     Rml::Factory::RegisterDecoratorInstancer("ua-shadow", g_shadow);
+    static FrostInstancer frost;  // 3.0.25-beta.7
+    Rml::Factory::RegisterDecoratorInstancer("ua-frost", &frost);
     Rml::Factory::RegisterElementInstancer("ua-split", &g_splitInstancer);  // 3.0.18-beta.27
     // the numbers as the interface writes them - «5 157» (core/char_block grouped); for every model of the context
     Rml::DataModelConstructor m = s.context->CreateDataModel("ua");
@@ -1819,9 +1883,10 @@ void themeFrame(State& s, const uitheme::Look& look, bool lookAtFile) {
     }
     char accent[16] = "the tone's";
     if (look.accent) std::snprintf(accent, sizeof accent, "#%06x", unsigned(look.accent));
-    LOG_INFO("uaui: the theme %s%s, the accent %s%s%s%s", look.tone == uitheme::Tone::Light ? "light" : "dark",
-             groups.c_str(), accent, text.empty() ? "" : ", the palette's file over it",
-             bad.empty() ? "" : " - a line not understood: ", bad.c_str());
+    LOG_INFO("uaui: the theme %s%s, the accent %s%s%s%s%s", look.tone == uitheme::Tone::Light ? "light" : "dark",
+             groups.c_str(), accent, look.winter ? ", winter's frost on the windows ([effects] season_ui)" : "",
+             text.empty() ? "" : ", the palette's file over it", bad.empty() ? "" : " - a line not understood: ",
+             bad.c_str());
 }
 
 }  // namespace

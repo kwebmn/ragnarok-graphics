@@ -311,3 +311,21 @@ TEST(ui_theme_light_cells_have_a_ground_of_their_own) {
     CHECK(light.find("#181c2640") != std::string::npos);  // the ink's line at 0.25
     CHECK(light.find("#fffffe") == std::string::npos && light.find("#fffffd") == std::string::npos);
 }
+
+// 3.0.25-beta.7 (the seasons page's 26: «зимняя тема окон»): winter's rules - frost on the windows (ua-frost), the soft
+// shadow kept beside it; white on the dark grounds, a cold blue on the light; the windows' groups, not the HUD's
+TEST(ui_theme_winter_frosts_the_windows) {
+    const uitheme::Theme dark = uitheme::named("dark"), light = uitheme::named("light");
+    const std::string d = uitheme::winterCss(dark), l = uitheme::winterCss(light);
+    CHECK(d.find("ua-frost(") != std::string::npos && d.find(".lw") != std::string::npos);
+    CHECK(d.find(".ua-window") != std::string::npos);
+    CHECK(d.find("ua-shadow(16dp #00000059), ua-frost(") != std::string::npos);  // the shadow kept
+    CHECK(d.find("#dcebff") != std::string::npos && l.find("#dcebff") == std::string::npos);
+    CHECK(d != l);
+    CHECK(uitheme::frosted(uitheme::Group::Windows) && uitheme::frosted(uitheme::Group::Items));
+    CHECK(uitheme::frosted(uitheme::Group::Trade) && uitheme::frosted(uitheme::Group::Settings));
+    CHECK(!uitheme::frosted(uitheme::Group::Hud) && !uitheme::frosted(uitheme::Group::Chat));
+    uitheme::Look a, b;
+    b.winter = true;
+    CHECK(a != b);  // the themes made again when winter comes
+}
