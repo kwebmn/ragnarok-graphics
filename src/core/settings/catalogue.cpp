@@ -644,6 +644,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
             parts.push_back(tr(l, Text::WhyHolidayDays));
         if (tree) parts.push_back(tr(l, Text::WhyHolidayTree));
     }
+    // 3.0.25-beta.14: the game's own sakura - its two places and the trees' blossom there (core/game_weather)
+    if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;

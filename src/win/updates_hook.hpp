@@ -27,5 +27,8 @@ std::vector<std::string> takeSlowReads();
 // seasons and holiday_tree, as the effects are made) on the holiday's days ([effects] holiday: core/holiday's kAuto,
 // kAlways, kNever). Needs the game's GetData hooked (installUpdates)
 void setHolidayTree(bool wanted, int holiday);
+// 3.0.25-beta.14 (core/game_weather): the maps the client's own data\etcinfo.txt gives its sakura (as the game read
+// it at its start: "prontera", "pay_arche"); none before it is read, or with the game's GetData not hooked
+std::vector<std::string> clientSakuraMaps();
 
 }  // namespace uagfx::win

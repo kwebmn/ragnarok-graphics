@@ -326,7 +326,8 @@ enum class Text : uint16_t {
     FxHolidayGarlands, FxHolidayGarlandsHint, FxHolidayTree, FxHolidayTreeHint, FxHolidayFireworks,
     FxHolidayFireworksHint, FxSeasonBlossom, FxSeasonBlossomHint, FxBrightAutumn, FxBrightAutumnHint, FxSeasonUi,
     FxSeasonUiHint, FxSeasonLogin, FxSeasonLoginHint, FxSeasonMinimap, FxSeasonMinimapHint,
-    FxSeasonIcicles, FxSeasonIciclesHint, FxSeasonBreath, FxSeasonBreathHint, FxHoliday,
+    FxSeasonIcicles, FxSeasonIciclesHint, FxSeasonBreath, FxSeasonBreathHint, FxSeasonSakura, FxSeasonSakuraHint,
+    FxHoliday,
     FxHolidayHint, FxHolidayAuto, FxHolidayAlways, FxHolidayNever, FxSeasonFade,
     FxSeasonFadeHint, FxPollen, FxPollenHint, FxIndoorDust,
     FxIndoorDustHint, FxRainSplashes,
@@ -1089,6 +1090,7 @@ enum class Text : uint16_t {
     // 3.0.21-beta.4: a row says why it does nothing now (core/settings/catalogue whyNot)
     WhyDirect3D12, WhyView3d, WhyNeeds, WhyNextMap,
     WhyHolidayDays, WhyHolidayNever, WhyHolidayTree, WhyFireworksWhen,  // 3.0.25-beta.13
+    WhySakuraWhere,                                                      // 3.0.25-beta.14
     // 3.0.21-beta.5 (R-KQRYFF): the login card - the login typed plays in another game window
     LoginHintBusy,
     // 3.0.21-beta.6 (variant 4, step 4): the settings app holds what is set before the game starts
