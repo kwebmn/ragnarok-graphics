@@ -45,6 +45,14 @@ int phaseAfter(int phase, int speed, int ticks);
 // within the waves' height and a unit of it; else that corner (no file, or water the file does not tell). Until now the
 // corner itself: the game draws the cells in another order as the camera moves, and the waves lift each its own way
 float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight);
+// 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white under the winter's snow): the line the living ground's
+// snow stops at (ground_life_ps, sourceRect.y) - the grass's: the highest the map's waves have come (`top`, up is -y)
+// and 0.05; none known (no water drawn on the map yet): far below. The game's water writes no depth: under it the pass
+// saw the sea's floor, flat and facing up, and laid the snow over the water's colour
+float snowWaterLine(bool known, float top);
+// the share of the snow kept at a height `y` (the shader's twin): whole a unit and more over the line, none at it and
+// under it - the floor seen through the water, the water's own face
+float snowOverWater(float y, float line);
 // 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее и не грузила карту и красивее?»,
 // «делай 1-5»; water_ps, the same sums): a wave's share by the pixels its length `len` spans where a pixel covers
 // `fw` world units - whole from 6, none under 2 (far off the short waves fell between the pixels: a band of stripes)

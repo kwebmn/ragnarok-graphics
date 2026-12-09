@@ -142,6 +142,29 @@ TEST(water_mirror_plane_is_the_maps_still_level) {
     CHECK(water::mirrorPlane(7.0f, true, 10.0f, -2.5f) == 10.0f);   // a height given below 0: its size
 }
 
+// 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white under the winter's snow): the living ground's snow none
+// under the water - the game's water writes no depth, and the pass saw the sea's floor under it, flat and facing up.
+// Its line the grass's (the waves' highest crest and 0.05, up is -y); none known: far below
+TEST(water_snow_line_is_the_grass_line) {
+    CHECK(water::snowWaterLine(false, 45.0f) >= 1e8f);  // no water on the map yet: none taken away
+    CHECK(std::fabs(water::snowWaterLine(true, 44.0f) - 44.05f) < 1e-4f);
+    CHECK(std::fabs(water::snowWaterLine(true, -12.0f) - (-11.95f)) < 1e-4f);
+}
+
+TEST(water_snow_none_under_the_water) {
+    const float line = water::snowWaterLine(true, 44.0f);
+    CHECK(water::snowOverWater(60.0f, line) == 0.0f);    // the sea's floor, seen through the water
+    CHECK(water::snowOverWater(45.0f, line) == 0.0f);    // the water's own face (the sea round the map)
+    CHECK(water::snowOverWater(44.05f, line) == 0.0f);   // at the line
+    CHECK(water::snowOverWater(40.0f, line) == 1.0f);    // the shore over it: whole
+    CHECK(water::snowOverWater(43.05f, line) == 1.0f);   // a unit over the line: whole
+    const float edge = water::snowOverWater(43.55f, line);  // between: soft
+    CHECK(edge > 0.4f && edge < 0.6f);
+    const float none = water::snowWaterLine(false, 0.0f);
+    CHECK(water::snowOverWater(5000.0f, none) == 1.0f);  // no water known: everywhere as before
+    CHECK(water::snowOverWater(-5000.0f, none) == 1.0f);
+}
+
 // 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее и не грузила карту и красивее?»,
 // «делай 1-5»): a wave's share by how many pixels its length spans there (water_ps waveSlopeLimited) - whole from 6,
 // none under 2: far off the short ones fell between the pixels and made a band of stripes under the horizon
