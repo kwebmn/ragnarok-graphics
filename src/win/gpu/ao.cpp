@@ -17,6 +17,7 @@
 #include "core/step_tiles.hpp"
 #include "core/water.hpp"
 #include "win/gpu/impl.hpp"
+#include "win/gpu/wall_clock.hpp"  // 3.0.25-beta.15: the ways' clock
 #include "win/log.hpp"
 
 namespace uagfx::gpu {
@@ -312,6 +313,7 @@ bool Renderer::Impl::applyNight() {
     dayWanted = torchDue();
     nightLook = c;
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;  // after the look is kept: the lights' pass has other use for it
+    c.fogColor[1] = winterLight();          // 3.0.25-beta.15: Lutie's winter light
     return worldPass(nightPipelines[code], sceneWidth, sceneHeight, c, sceneColorSrv, true);
 }
 
@@ -971,6 +973,14 @@ bool Renderer::Impl::applyGroundLife() {
         c.sourceClamp[0] = float(troddenWidth);
         c.sourceClamp[1] = float(troddenHeight);
     }
+    // 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells
+    // come 2-3.5 s after it shows (MapWorld's bare cells first) - its roads, roofs and paths were none until then,
+    // all at once after; now eased in from their coming (sourceClamp.w, core trodden::WaysClock)
+    c.sourceClamp[3] = waysClock.at(paths != kNoSrv, wallSeconds());
+    if (waysClock.cameNow)
+        LOG_INFO("living ground: %s's %s from now - the cells came %.1f s after the map showed", mapName.c_str(),
+                 c.sourceRect[0] > 0.0f ? "roads, roofs and paths under the snow" : "trodden paths",
+                 waysClock.cameAfter);
     if (!groundLifeLogged)
         LOG_INFO("living ground: on %s (%s%s%s%s), the snow %.2f%s%s%s", mapName.c_str(),
                  c.twin[0] > 0.0f   ? "sand"

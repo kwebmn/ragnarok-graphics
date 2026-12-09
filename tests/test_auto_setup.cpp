@@ -360,3 +360,19 @@ TEST(windows_opaque_once_from_the_old_default) {
     CHECK(windowsOpaqueOnce(readIni("[interface]\nwindow_opacity = 90\n[utility]\nwindows_opaque = 1\n")).empty());
     CHECK_EQ(uagfx::Config{}.windowOpacity, 100);  // a new install: opaque
 }
+
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 9 «Сосульки и пар — включить по умолчанию на зиму?» - «да»): the
+// icicles and the breath on by default, on once for every install that had them off ([utility] winter_bits_on the
+// mark); turned off after the mark, they stay off
+TEST(auto_setup_winter_bits_on_once) {
+    const std::vector<IniEdit> e = winterBitsOnce(readIni("[effects]\nseason_icicles = 0\nseason_breath = 0\n"));
+    CHECK_EQ(e.size(), size_t(3));
+    CHECK(e.size() == 3 && e[0].section == "effects" && e[0].key == "season_icicles" && e[0].value == "1");
+    CHECK(e.size() == 3 && e[1].section == "effects" && e[1].key == "season_breath" && e[1].value == "1");
+    CHECK(e.size() == 3 && e[2].section == "utility" && e[2].key == "winter_bits_on" && e[2].value == "1");
+    const std::vector<IniEdit> fresh = winterBitsOnce(readIni("[effects]\nseasons = 1\n"));
+    CHECK_EQ(fresh.size(), size_t(3));  // none named: on as the new default, written once
+    CHECK(winterBitsOnce(readIni("[effects]\nseason_icicles = 0\n[utility]\nwinter_bits_on = 1\n")).empty());
+    uagfx::EffectSettings fx;
+    CHECK(fx.seasonIcicles && fx.seasonBreath);  // a new install: on
+}

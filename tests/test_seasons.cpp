@@ -120,3 +120,14 @@ TEST(seasons_no_pollen_in_the_snow) {
     thaw.snow = 0.05f;  // the last of it melting: still none
     CHECK(!seasons::pollenIn(thaw, true));
 }
+
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): Lutie's winter light - the shades a little lilac, the
+// light a little brighter and cooler - by the snow lying, whole from 0.6 of it
+TEST(seasons_winter_light_by_the_snow_lying) {
+    CHECK(seasons::winterLightOf(0.0f) == 0.0f);
+    CHECK(seasons::winterLightOf(-0.2f) == 0.0f);
+    CHECK(seasons::winterLightOf(0.6f) == 1.0f);
+    CHECK(seasons::winterLightOf(0.9f) == 1.0f);
+    const float patches = seasons::winterLightOf(0.3f);
+    CHECK(patches > 0.4f && patches < 0.6f);
+}

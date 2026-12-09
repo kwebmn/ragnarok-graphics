@@ -3276,11 +3276,12 @@ constexpr Entry kTexts[] = {
     {Text::FxSeasonSnow, "Snow in winter", "Сніг узимку", "Снег зимой"},
     {Text::FxSeasonSnowHint,
      "In winter snow lies on the ground, the roofs and the tops of the rocks, in Lutie's colours; the map's own "
-     "shadows stay. How much by the land: Rachel and Moscovia deep, Payon and Alberta a little, Niflheim a frost.",
+     "shadows stay. How much by the land: Rachel and Moscovia deep, Payon and Alberta less and melting first, "
+     "Niflheim a frost.",
      "Узимку сніг лежить на землі, дахах і верхівках скель, у кольорах Лютіє; власні тіні карти лишаються. Скільки — "
-     "за краєм: у Рахелі й Московії глибокий, у Пайоні й Альберті трохи, у Ніфльгеймі іній.",
+     "за краєм: у Рахелі й Московії глибокий, у Пайоні й Альберті менше й тане першим, у Ніфльгеймі іній.",
      "Зимой снег лежит на земле, крышах и верхушках скал, в цветах Лютие; собственные тени карты остаются. Сколько — "
-     "по краю: в Рахеле и Московии глубокий, в Пайоне и Альберте немного, в Нифльхейме иней."},
+     "по краю: в Рахеле и Московии глубокий, в Пайоне и Альберте меньше и тает первым, в Нифльхейме иней."},
     {Text::FxSeasonGrass, "Grass by the season", "Трава за сезоном", "Трава по сезону"},
     {Text::FxSeasonGrassHint,
      "From September to February the green ground goes drier, towards straw; from March to May it is greener.",
@@ -3289,10 +3290,12 @@ constexpr Entry kTexts[] = {
     // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится»)
     {Text::FxSeasonRoads, "Roads of packed snow", "Дороги з утоптаного снігу", "Дороги из утоптанного снега"},
     {Text::FxSeasonRoadsHint,
-     "Under the winter's snow the roads the map's makers painted are packed: greyer, the ground showing here and "
-     "there.",
-     "Під зимовим снігом дороги, які намалювали автори карти, утоптані: сіріші, подекуди видно землю.",
-     "Под зимним снегом дороги, которые нарисовали авторы карты, утоптаны: серее, местами видна земля."},
+     "Under the winter's snow the roads the map's makers painted - a town's paved streets and squares too - are "
+     "packed snow: a little greyer than the snow round them, the stone or the earth showing in spots.",
+     "Під зимовим снігом дороги, які намалювали автори карти, — і мощені вулиці та площі міст — утоптаний сніг: "
+     "трохи сіріший за сніг довкола, місцями видно камінь чи землю.",
+     "Под зимним снегом дороги, которые нарисовали авторы карты, — и мощёные улицы и площади городов — утоптанный "
+     "снег: чуть серее снега вокруг, местами виден камень или земля."},
     {Text::FxSeasonPaths, "Paths trodden in the snow", "Стежки, протоптані в снігу", "Тропы, протоптанные в снегу"},
     {Text::FxSeasonPathsHint,
      "In winter the paths between the map's portals are trodden in the snow, without Trodden paths on too.",
@@ -3491,6 +3494,24 @@ constexpr Entry kTexts[] = {
      "Сама игра пускает лепестки сакуры над Пронтерой и деревней лучников Пайона круглый год, даже зимой. С этой "
      "галочкой они летят только весной этой земли, пока цветут деревья (Пронтера — апрель и май, Пайон — март и "
      "апрель; «Время года» → «Весна» — всегда); зимой, летом и осенью их нет."},
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 5 «сразу»)
+    {Text::FxSeasonFlurries, "Light snow between the snowfalls", "Легкий сніг між снігопадами",
+     "Лёгкий снег между снегопадами"},
+    {Text::FxSeasonFlurriesHint,
+     "Where the land's winter lays snow, a few flakes fall all the time between the snowfalls; in Payon and Alberta "
+     "now and then. The snowfall by the schedule comes as before.",
+     "Де в краю зима й лежить сніг, між снігопадами весь час падають рідкі сніжинки; у Пайоні й Альберті — часом. "
+     "Снігопад за розкладом іде, як і раніше.",
+     "Где у края зима и лежит снег, между снегопадами всё время падают редкие снежинки; в Пайоне и Альберте — иногда. "
+     "Снегопад по расписанию идёт, как и прежде."},
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»)
+    {Text::FxSeasonLight, "Winter light as in Lutie", "Зимове світло, як у Лютіє", "Зимний свет, как в Лютие"},
+    {Text::FxSeasonLightHint,
+     "While the snow lies, the shades turn a little lilac and the light a little brighter and cooler, as in Lutie - "
+     "softer than there.",
+     "Поки лежить сніг, тіні стають трохи бузковими, а світло — трохи яскравішим і холоднішим, як у Лютіє, — "
+     "м'якше, ніж там.",
+     "Пока лежит снег, тени становятся чуть лиловыми, а свет — чуть ярче и холоднее, как в Лютие, — мягче, чем там."},
     {Text::FxHoliday, "Holiday", "Свято", "Праздник"},
     {Text::FxHolidayHint,
      "When the holiday's parts show - the garlands, Lutie's tree in Prontera, the fireworks: from 15 December to 15 "

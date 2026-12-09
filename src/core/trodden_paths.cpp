@@ -289,4 +289,25 @@ std::vector<float> texels(const Mask& m, const groundway::Heights& heights, cons
     return out;
 }
 
+float waysIn(double seconds) {
+    if (!(seconds > 0.0)) return 0.0f;
+    const float s = float(std::min(seconds / double(kWaysEase), 1.0));
+    return s * s * (3.0f - 2.0f * s);
+}
+
+float WaysClock::at(bool cellsUp, double now) {
+    cameNow = false;
+    if (!cellsUp) {
+        if (since >= 0.0 || without < 0.0) without = now;  // a map loaded anew (or the first)
+        since = -1.0;
+        return 0.0f;
+    }
+    if (since < 0.0) {
+        since = now;
+        cameAfter = without >= 0.0 ? now - without : 0.0;
+        cameNow = true;
+    }
+    return waysIn(now - since);
+}
+
 }  // namespace uagfx::trodden

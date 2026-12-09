@@ -1,4 +1,6 @@
 #pragma once
+
+#include "core/climate.hpp"
 #include <cstdint>
 #include <string>
 
@@ -57,7 +59,18 @@ struct Now {
     float amount = 1.0f;
     float blizzard = 0.0f;
 };
-Now now(Kind mapKind, bool snowfall, bool blizzard, bool snowLies, bool heavy, double unixSeconds);
+// 3.0.25-beta.15: `flurry` the light snow between the snowfalls (flurryFor; 0: its box off) - the larger of it and
+// the schedule's snowfall; the blizzard by the schedule's snowfall alone (the map's own snow whole)
+Now now(Kind mapKind, bool snowfall, bool blizzard, bool snowLies, bool heavy, double unixSeconds,
+        float flurry = 0.0f);
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 5 «сразу»: «Лёгкий снег идёт всегда»): a light snow between the
+// scheduled snowfalls where the land's winter lays snow ([effects] season_flurries) - kFlurry of the snowfall's flakes,
+// always over a normal or a heavy winter's land; over a light one's (Payon, Alberta) now and then - one in each
+// kFlurryEvery, rising over kFlurryRise, whole kFlurryHold, the same moment on every computer; none over a frost's
+// (Niflheim) or where there is no winter. How much of it at `unixSeconds` (0-kFlurry)
+constexpr float kFlurry = 0.3f;
+constexpr int kFlurryEvery = 30 * 60, kFlurryRise = 90, kFlurryHold = 6 * 60;
+float flurryFor(climate::Winter land, double unixSeconds);
 struct QuadCells {
     uint32_t across[3] = {0, 0, 0};
     uint32_t count[3] = {0, 0, 0};

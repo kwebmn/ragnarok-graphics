@@ -182,3 +182,44 @@ TEST(trodden_paths_mark_the_painted_roads_on_the_card) {
     const std::vector<float> none = trodden::texels(m, h, {1, 0, 1});  // another size: no roads known
     CHECK(std::fabs(none[0] - 0.0f) < 1e-6f && std::fabs(none[2] - 1.0f) < 1e-6f);
 }
+
+// 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells reach
+// the card 2-3.5 s after its world shows (MapWorld's bare cells waited for) - the ways they bring (the winter's roads
+// packed, the roofs, the paths) eased in from the first frame they are there, not at once; gone with them (a map
+// loaded anew), eased in again
+TEST(trodden_ways_eased_in_after_the_cells) {
+    CHECK(trodden::waysIn(0.0) == 0.0f);
+    CHECK(trodden::waysIn(-1.0) == 0.0f);
+    CHECK(trodden::waysIn(double(trodden::kWaysEase)) == 1.0f);
+    CHECK(trodden::waysIn(100.0) == 1.0f);
+    const float half = trodden::waysIn(double(trodden::kWaysEase) / 2.0);
+    CHECK(half > 0.3f && half < 0.7f);
+    CHECK(trodden::kWaysEase >= 1.0f && trodden::kWaysEase <= 3.0f);
+    trodden::WaysClock clock;
+    CHECK(clock.at(false, 10.0) == 0.0f);  // no cells yet
+    CHECK(clock.at(true, 10.5) == 0.0f);   // the first frame with them
+    const float mid = clock.at(true, 10.5 + double(trodden::kWaysEase) / 2.0);
+    CHECK(mid > 0.3f && mid < 0.7f);
+    CHECK(clock.at(true, 30.0) == 1.0f);
+    CHECK(clock.at(false, 31.0) == 0.0f);  // the map loaded anew: its cells gone
+    CHECK(clock.at(true, 33.0) == 0.0f);   // and eased in again from their coming
+    CHECK(clock.at(true, 33.0 + double(trodden::kWaysEase)) == 1.0f);
+}
+
+// 3.0.25-beta.15: the log's «the cells came N s after the map showed» - once, at their coming
+TEST(trodden_ways_clock_tells_how_late_the_cells_came) {
+    trodden::WaysClock clock;
+    clock.at(false, 100.0);  // the map's first frame, no cells
+    clock.at(false, 101.0);
+    CHECK(!clock.cameNow);
+    clock.at(true, 102.8);  // they come
+    CHECK(clock.cameNow);
+    CHECK(std::fabs(clock.cameAfter - 2.8) < 1e-9);
+    clock.at(true, 103.0);
+    CHECK(!clock.cameNow);  // told once
+    clock.at(false, 200.0);  // a map loaded anew
+    clock.at(false, 202.0);
+    clock.at(true, 203.5);
+    CHECK(clock.cameNow);
+    CHECK(std::fabs(clock.cameAfter - 3.5) < 1e-9);
+}

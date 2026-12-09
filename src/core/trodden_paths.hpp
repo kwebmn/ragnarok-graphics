@@ -39,6 +39,23 @@ Mask build(const walkpath::Cells& cells, const std::vector<walkpath::Cell>& warp
 // A .gat cell's side in the game's world: cell (x, y)'s middle at ((x + 0.5) - w / 2) * kCellSide on the world's x,
 // ((y + 0.5) - h / 2) * kCellSide on its z (the game's own, as the walk arrow finds the player's cell)
 constexpr float kCellSide = 5.0f;
+
+// 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells reach
+// the card 2-3.5 s after its world shows (the renderers' TroddenWorker waits for MapWorld's bare cells) - till then
+// ground_life_ps has no ways: the paved town under the whole white snow, then its roads packed at once. The ways
+// they bring (the winter's roads, the roofs, the paths) eased in over kWaysEase from the first frame they are
+// there: how much of them `seconds` after it (0-1, smooth)
+constexpr float kWaysEase = 1.5f;
+float waysIn(double seconds);
+// A renderer's: the moment its map's cells came (`cellsUp` this frame, `now` its clock in seconds) - gone with
+// them (a map loaded anew), eased in again from their coming
+struct WaysClock {
+    double since = -1.0;     // when the cells came (-1: not here)
+    double without = -1.0;   // when the frames without them began - a map's first
+    double cameAfter = 0.0;  // how long after that they came (the log's)
+    bool cameNow = false;    // in this frame
+    float at(bool cellsUp, double now);
+};
 // The tread at the game's world x and z, between the cells' middles (bilinear), 0-1; 0 off the mask
 float treadAt(const Mask& m, float worldX, float worldZ);
 // [effects] trodden_grass: whether the grass about the game's world x and z is trodden away - its tread over a

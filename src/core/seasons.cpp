@@ -106,6 +106,8 @@ Cool coolOf(float snowLying) {
     return c;
 }
 
+float winterLightOf(float snowLying) { return std::clamp(snowLying / 0.6f, 0.0f, 1.0f); }
+
 living::Place withTrees(living::Place place, trees::Season shown) {
     if (shown == trees::Season::Rime) place.leaves = -1;
     if (shown == trees::Season::Blossom) place.leaves = 2;

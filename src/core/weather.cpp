@@ -1,5 +1,6 @@
 #include "core/weather.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/climate.hpp"
@@ -64,7 +65,7 @@ float burstAt(double unixSeconds, int every, int rise, int hold, uint32_t salt) 
     return s * s * (3.0f - 2.0f * s);
 }
 
-constexpr uint32_t kSnowSalt = 0x5A17u, kBlizzardSalt = 0xB112u;
+constexpr uint32_t kSnowSalt = 0x5A17u, kBlizzardSalt = 0xB112u, kFlurrySalt = 0xF1u;  // 3.0.25-beta.15
 
 }  // namespace
 
@@ -96,18 +97,31 @@ Kind drawnKind(int choice, const std::string& map, int month, bool seasonal) {
     return seasonal && (choice <= kWeatherAuto || choice >= kWeathers) ? weather::seasonal(k, map, month) : k;
 }
 
-Now now(Kind mapKind, bool snowfall, bool blizzard, bool snowLies, bool heavy, double unixSeconds) {
+Now now(Kind mapKind, bool snowfall, bool blizzard, bool snowLies, bool heavy, double unixSeconds, float flurry) {
     Now n;
     n.kind = mapKind;
-    if (mapKind == Kind::None && snowfall && snowLies) {
-        const float fall = snowfallAt(unixSeconds);
-        if (fall > 0.0f) {
+    float storm = 1.0f;  // how much of a blizzard the snow carries: the map's own whole, the schedule's by its fall
+    if (mapKind == Kind::None && snowLies) {
+        const float fall = snowfall ? snowfallAt(unixSeconds) : 0.0f;
+        const float amount = std::max(fall, std::max(flurry, 0.0f));
+        if (amount > 0.0f) {
             n.kind = Kind::Snow;
-            n.amount = fall;
+            n.amount = amount;
+            storm = fall;
         }
     }
-    if (n.kind == Kind::Snow && blizzard && heavy) n.blizzard = blizzardAt(unixSeconds) * n.amount;
+    if (n.kind == Kind::Snow && blizzard && heavy) n.blizzard = blizzardAt(unixSeconds) * storm;
     return n;
+}
+
+float flurryFor(climate::Winter land, double unixSeconds) {
+    switch (land) {
+    case climate::Winter::Normal:
+    case climate::Winter::Heavy: return kFlurry;
+    case climate::Winter::Light:
+        return kFlurry * burstAt(unixSeconds, kFlurryEvery, kFlurryRise, kFlurryHold, kFlurrySalt);
+    default: return 0.0f;
+    }
 }
 
 float stormAt(double unixSeconds) { return burstAt(unixSeconds, kStormEvery, kStormRise, kStormHold, 0u); }

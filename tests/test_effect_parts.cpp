@@ -183,17 +183,19 @@ TEST(effect_parts_the_sandstorm_off_as_it_comes) {
     CHECK(tokenOf(*s, on) == "0");
 }
 
-TEST(effect_winter_trifles_have_their_boxes_off) {
+TEST(effect_winter_trifles_have_their_boxes_on) {
     // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта на
-    // морозе»): their own boxes under «Пори року», off until chosen, off under Pause
+    // морозе»): their own boxes under «Пори року», off under Pause; 3.0.25-beta.15 (the owner 10.12 «да»): on by
+    // default - and the light snow between the snowfalls and the winter light (the winter page's 5, 6 «сразу»)
     const Config defaults = parseConfig("");
-    for (const char* key : {"effects.season_icicles", "effects.season_breath"}) {
+    for (const char* key : {"effects.season_icicles", "effects.season_breath", "effects.season_flurries",
+                            "effects.season_light"}) {
         CHECK(boxOf(key) == "effects.seasons");
         const IniSetting* s = findSetting(key);
         CHECK(s != nullptr);
         if (!s) continue;
         CHECK(s->control == Control::Check);
-        CHECK(tokenOf(*s, defaults) == "0");
+        CHECK(tokenOf(*s, defaults) == "1");
         CHECK(effect_groups::memberOf(key) == nullptr);
         Config on = parseConfig(std::string("[effects]\n") + (key + 8) + " = 1\n");
         CHECK(tokenOf(*s, on) == "1");

@@ -685,6 +685,9 @@ struct EffectSettings {
     bool seasonSky = true;       // seasons: the 3D view's winter sky and the far land under snow
     bool seasonShortDay = true;  // seasons: the winter's day shorter by the computer's clock
     bool seasonCool = true;      // seasons: the picture a little cooler while the snow lies
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 5 and 6 «сразу»): on with the winter
+    bool seasonFlurries = true;  // seasons: a light snow between the snowfalls (weather::flurryFor)
+    bool seasonLight = true;     // seasons: Lutie's winter light - lilac shades, a brighter, cooler light
     // 3.0.25-beta.6 (the seasons page's 20-25): the towns' winter and the holiday
     bool seasonRoofs = true;       // seasons: the roofs white under the snow, their edges drawn
     bool seasonWindows = true;     // seasons: the windows lit at dusk in winter (night_windows)
@@ -702,8 +705,9 @@ struct EffectSettings {
     bool seasonMinimap = true;  // seasons: the minimap's and the big map's picture whiter while the snow lies
     // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам — поиск карнизов
     // уже есть от гирлянд; пар изо рта на морозе»): off until chosen
-    bool seasonIcicles = false;  // seasons: icicles along the towns' eaves while the snow lies (core/garlands)
-    bool seasonBreath = false;   // seasons: the characters' breath where the snow lies outdoors (core/breath)
+    // 3.0.25-beta.15 (the owner 10.12 «да»): on by default (settings::winterBitsOnce on once for every install)
+    bool seasonIcicles = true;  // seasons: icicles along the towns' eaves while the snow lies (core/garlands)
+    bool seasonBreath = true;   // seasons: the characters' breath where the snow lies outdoors (core/breath)
     // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (its data\etcinfo.txt's - Prontera's, Payon's
     // archers' village's all year) in its land's spring alone (core/game_weather)
     bool seasonSakura = true;

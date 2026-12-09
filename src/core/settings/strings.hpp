@@ -327,6 +327,7 @@ enum class Text : uint16_t {
     FxHolidayFireworksHint, FxSeasonBlossom, FxSeasonBlossomHint, FxBrightAutumn, FxBrightAutumnHint, FxSeasonUi,
     FxSeasonUiHint, FxSeasonLogin, FxSeasonLoginHint, FxSeasonMinimap, FxSeasonMinimapHint,
     FxSeasonIcicles, FxSeasonIciclesHint, FxSeasonBreath, FxSeasonBreathHint, FxSeasonSakura, FxSeasonSakuraHint,
+    FxSeasonFlurries, FxSeasonFlurriesHint, FxSeasonLight, FxSeasonLightHint,
     FxHoliday,
     FxHolidayHint, FxHolidayAuto, FxHolidayAlways, FxHolidayNever, FxSeasonFade,
     FxSeasonFadeHint, FxPollen, FxPollenHint, FxIndoorDust,

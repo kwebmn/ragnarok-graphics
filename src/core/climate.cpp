@@ -29,7 +29,9 @@ Winter of(const std::string& map) {
 float snowIn(Winter w, int month) {
     // December, January, February; 3.0.25-beta.5 (item 5): February the deepest, March's thaw a little left (a heavy
     // winter's from November to April)
-    static const float kNormal[4] = {0.45f, 0.7f, 0.8f, 0.2f}, kLight[3] = {0.25f, 0.45f, 0.3f};
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 10: «добавить»): a light winter's January nearly whole,
+    // its December and February more than patches (were 0.25, 0.45, 0.3); still none in March - it melts first
+    static const float kNormal[4] = {0.45f, 0.7f, 0.8f, 0.2f}, kLight[3] = {0.35f, 0.62f, 0.45f};
     static const float kHeavy[6] = {0.3f, 0.7f, 0.85f, 0.9f, 0.7f, 0.25f}, kRime[3] = {0.15f, 0.25f, 0.15f};
     const int winter = month == 12 ? 0 : month >= 1 && month <= 3 ? month : -1;  // December 0 ... March 3
     switch (w) {

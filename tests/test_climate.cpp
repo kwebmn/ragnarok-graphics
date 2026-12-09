@@ -139,3 +139,17 @@ TEST(climate_bright_autumn_grass_drier) {
     const seasons::Look april = seasons::of("prt_fild08", 4, true, field);
     CHECK(seasons::same(seasons::withBrightAutumn(april, 4), april));
 }
+
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 10 «Пайон и Альберта — больше снега в январе?» - «добавить»): a
+// light winter's January nearly whole, still under a normal one's; its December and February more than patches; it
+// melts first - none in March
+TEST(climate_light_winter_more_snow) {
+    using climate::Winter;
+    CHECK(climate::snowIn(Winter::Light, 1) >= 0.6f);
+    CHECK(climate::snowIn(Winter::Light, 1) < climate::snowIn(Winter::Normal, 1));
+    CHECK(climate::snowIn(Winter::Light, 12) >= 0.35f);
+    CHECK(climate::snowIn(Winter::Light, 2) >= 0.45f);
+    CHECK(climate::snowIn(Winter::Light, 2) < climate::snowIn(Winter::Light, 1));
+    CHECK(climate::snowIn(Winter::Light, 3) == 0.0f);
+    CHECK(climate::snowIn(Winter::Rime, 1) < climate::snowIn(Winter::Light, 12));  // frost, no snow lying
+}

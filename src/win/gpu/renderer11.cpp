@@ -2409,9 +2409,12 @@ int Renderer11::monthShown() const { return seasons::monthFor(effects_.season, t
 weather::Now Renderer11::weatherNow() const {
     if (!effects_.weather || effects_.weatherAmount <= 0 || !weatherPs_) return weather::Now{weather::Kind::None};
     const bool lies = effects_.seasons && outdoors_ && year_.snow > 0.0f;
+    const climate::Winter land = climate::of(map_);  // 3.0.25-beta.15: the light snow between the snowfalls
+    const float flurry =
+        effects_.seasons && effects_.seasonFlurries ? weather::flurryFor(land, wallSeconds()) : 0.0f;
     return weather::now(weather_, effects_.seasons && effects_.seasonSnowfall,
-                        effects_.seasons && effects_.seasonBlizzard, lies, climate::of(map_) == climate::Winter::Heavy,
-                        wallSeconds());
+                        effects_.seasons && effects_.seasonBlizzard, lies, land == climate::Winter::Heavy,
+                        wallSeconds(), flurry);
 }
 
 void Renderer11::takeWeather() {
@@ -2427,6 +2430,12 @@ void Renderer11::takeWeather() {
             LOG_INFO("weather: the winter's next snowfall over %s in %d min (Direct3D 11)", map_.c_str(),
                      int(wait / 60.0 + 0.5));
     }
+    if (effects_.weather && effects_.seasons && effects_.seasonFlurries && outdoors_ && year_.snow > 0.0f &&
+        weather_ == weather::Kind::None)  // 3.0.25-beta.15
+        LOG_INFO("weather: a light snow over %s between the snowfalls%s (Direct3D 11)", map_.c_str(),
+                 climate::of(map_) == climate::Winter::Light ? " - now and then (a light winter)"
+                 : weather::flurryFor(climate::of(map_), 0.0) > 0.0f ? " - all the time"
+                                                                      : " - none here");
 }
 
 seasons::Look Renderer11::yearShown() const {
@@ -2436,6 +2445,10 @@ seasons::Look Renderer11::yearShown() const {
 
 bool Renderer11::coolWanted() const {
     return effects_.seasons && effects_.seasonCool && outdoors_ && year_.snow > 0.0f;
+}
+
+float Renderer11::winterLight() const {  // 3.0.25-beta.15: as Direct3D 12's (weather.cpp)
+    return effects_.seasons && effects_.seasonLight && outdoors_ ? seasons::winterLightOf(year_.snow) : 0.0f;
 }
 
 float Renderer11::winterSky() const {
@@ -3060,7 +3073,9 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     // on every map of a region, and with super-light's 16-bit world (no copy of it into scene_) a black world
     // 3.0.25-beta.5 (the seasons page's 19): and the winter's cool look while the snow lies
     const seasons::Cool cool = coolWanted() ? seasons::coolOf(year_.snow) : seasons::Cool{};
-    if ((!night && !day && !region_look::changes(look) && !coolWanted()) || !nightPs_ || !target_.texture) return;
+    if ((!night && !day && !region_look::changes(look) && !coolWanted() && winterLight() <= 0.0f) || !nightPs_ ||
+        !target_.texture)
+        return;
     Constants c{};
     c.sharpen = night ? float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f : 0.0f;
     c.footprint = float(std::clamp(effects_.nightNow - 100, 0, 100)) / 100.0f;  // 2.7.16: «Глибока ніч»
@@ -3090,6 +3105,7 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     // 3.0.20-beta.48: the 3D view's sky is in the picture already - night_ps leaves it (after the look is kept)
     const bool skyLaid = skyFillDone_ && camera::wideView() && depthViews();
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;
+    c.fogColor[1] = winterLight();  // 3.0.25-beta.15: Lutie's winter light
     worldPass(nightPs_, c, 2, 0, beams || skyLaid ? depthSrv_ : nullptr);  // the copy just made
 }
 
@@ -3665,6 +3681,12 @@ void Renderer11::applyGroundLife() {
         c.sourceClamp[0] = float(troddenWidth_);
         c.sourceClamp[1] = float(troddenHeight_);
     }
+    // 3.0.25-beta.15 (as ao.cpp's): the roads, the roofs and the paths eased in from their cells' coming
+    c.sourceClamp[3] = waysClock_.at(paths != nullptr, wallSeconds());
+    if (waysClock_.cameNow)
+        LOG_INFO("living ground: %s's %s from now - the cells came %.1f s after the map showed (Direct3D 11)",
+                 map_.c_str(), c.sourceRect[0] > 0.0f ? "roads, roofs and paths under the snow" : "trodden paths",
+                 waysClock_.cameAfter);
     if (!groundLifeLogged_)
         LOG_INFO("living ground: on %s (%s%s%s%s, Direct3D 11), the snow %.2f%s%s%s", map_.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
