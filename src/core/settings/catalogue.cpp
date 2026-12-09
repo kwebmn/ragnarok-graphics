@@ -7,6 +7,7 @@
 
 #include "core/effect_groups.hpp"
 #include "core/effect_where.hpp"
+#include "core/holiday.hpp"
 #include "core/live_config.hpp"
 #include "core/outdoors.hpp"
 #include "core/settings/effects_layout.hpp"
@@ -628,6 +629,21 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (!rows.empty()) parts.push_back(fmt(tr(l, Text::WhyNeeds), {rows}));
     // 3.0.21-beta.10: the map cannot show it (the weather indoors, the year in the desert, grass in a cave)
     if (!now.map.empty() && notHere(r, now.map, shown.effects)) parts.push_back(tr(l, Text::WhyNotHere));
+    // 3.0.25-beta.13 (the owner 9.12: the tree «так и не нашел» - «Свято» on «Авто» before its days): the holiday's
+    // parts - their days while it is off by the calendar, «Ніколи» chosen; the tree's place and Prontera entered anew;
+    // the fireworks' minutes (a date not known: no days said)
+    const bool garlands = r.key == "effects.holiday_garlands", tree = r.key == "effects.holiday_tree",
+               fireworks = r.key == "effects.holiday_fireworks";
+    if (garlands || tree || fireworks) {
+        const int choice = shown.effects.holiday;
+        if (choice == holiday::kNever)
+            parts.push_back(tr(l, Text::WhyHolidayNever));
+        else if (fireworks && now.month > 0)
+            parts.push_back(tr(l, Text::WhyFireworksWhen));
+        else if (!fireworks && now.month > 0 && !holiday::on(choice, now.month, now.day))
+            parts.push_back(tr(l, Text::WhyHolidayDays));
+        if (tree) parts.push_back(tr(l, Text::WhyHolidayTree));
+    }
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;

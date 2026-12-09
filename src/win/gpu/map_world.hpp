@@ -126,9 +126,11 @@ public:
     const OwnGround* ownGround() const { return own_ && own_->map == shown_ ? own_.get() : nullptr; }
     // 3.0.25-beta.6 (the seasons page's 21; [effects] holiday_garlands): a town's garlands' bulbs along its roofs'
     // eaves (core/garlands), the file's places - read with the map while wanted; turned on in a town read without
-    // them, it is read again. None: not wanted, not a town, not read yet
-    void setGarlands(bool wanted);
+    // them, it is read again. None: not wanted, not a town, not read yet. 3.0.25-beta.13 ([effects] season_icicles):
+    // its icicles along the same eaves, found with them - wanted for either
+    void setEaves(bool wanted);
     const std::vector<garlands::Bulb>& garlands() const { return garlands_; }
+    const std::vector<garlands::Icicle>& icicles() const { return icicles_; }
     // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
     const AirshipModel* airship() const { return airship_.get(); }
     // 3.0.24-beta.131 (core/vessels): the ships' and boats' models, read with the run's first map; null until then
@@ -157,8 +159,9 @@ private:
     std::vector<grass_beds::Box> beds_;  // 3.0.1-beta.3: in the file's places
     std::vector<cave_vault::Post> posts_;  // 3.0.20-beta.46
     std::vector<garlands::Bulb> garlands_;  // 3.0.25-beta.6
-    bool garlandsWanted_ = false;           // 3.0.25-beta.6
-    bool garlandsRead_ = false;             // this map read with them wanted
+    std::vector<garlands::Icicle> icicles_;  // 3.0.25-beta.13
+    bool eavesWanted_ = false;               // 3.0.25-beta.6: the garlands, .13 the icicles
+    bool eavesRead_ = false;                 // this map read with them wanted
     float walls_ = 0.0f;                   // 3.0.20-beta.52
     float wallsColour_[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54
     bool wallsColourKnown_ = false;

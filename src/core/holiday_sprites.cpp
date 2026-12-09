@@ -50,36 +50,66 @@ struct Eye {
 
 }  // namespace
 
-void build(const View& v, const std::vector<garlands::Bulb>& bulbs, float night, double now, float fireworks,
-           Frame& out) {
+void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter& winter, float night, double now,
+           float fireworks, Frame& out) {
     out.count = 0;
-    out.bulbs = out.sparks = 0;
+    out.bulbs = out.sparks = out.icicles = out.puffs = 0;
     out.x0 = out.y0 = 1e30f;
     out.x1 = out.y1 = -1e30f;
     if (!v.viewToWorld || v.width <= 0 || v.height <= 0) return;
     const Eye eye(v);
     if (!eye.ok) return;
     const float w = float(v.width), h = float(v.height);
+    // the quad holiday_vs makes for it (the same reach): a light round its middle with its streak; an icicle round
+    // the middle of its root and tip; a puff its lumps past its radius
     const auto put = [&](float sx, float sy, float size, float depth, int kind, float tx, float ty, float bright,
-                         const float* rgb) {
-        const float half = 3.2f * size + std::hypot(tx, ty);
-        if (sx < -half || sy < -half || sx > w + half || sy > h + half || out.count >= kMost) return false;
+                         const float* rgb, float extra = 0.0f) {
+        float mx = sx, my = sy, half = 3.2f * size + std::hypot(tx, ty);
+        if (kind == 3) mx = sx + tx * 0.5f, my = sy + ty * 0.5f, half = 0.5f * std::hypot(tx, ty) + size + 2.0f;
+        if (kind == 4) half = 1.3f * size + 1.0f;
+        if (mx < -half || my < -half || mx > w + half || my > h + half || out.count >= kMost) return false;
         float* d = out.data[3 * out.count];
         d[0] = sx, d[1] = sy, d[2] = size, d[3] = depth;
         float* e = out.data[3 * out.count + 1];
         e[0] = float(kind), e[1] = tx, e[2] = ty, e[3] = bright;
         float* c = out.data[3 * out.count + 2];
-        c[0] = rgb[0], c[1] = rgb[1], c[2] = rgb[2], c[3] = 0.0f;
-        out.x0 = std::min(out.x0, sx - half);
-        out.y0 = std::min(out.y0, sy - half);
-        out.x1 = std::max(out.x1, sx + half);
-        out.y1 = std::max(out.y1, sy + half);
+        c[0] = rgb[0], c[1] = rgb[1], c[2] = rgb[2], c[3] = extra;
+        out.x0 = std::min(out.x0, mx - half);
+        out.y0 = std::min(out.y0, my - half);
+        out.x1 = std::max(out.x1, mx + half);
+        out.y1 = std::max(out.y1, my + half);
         ++out.count;
         return true;
     };
+    // 3.0.25-beta.13: the breath first - a few, at the characters' faces; white and a little cold, dimmer at night
+    const float daylight = 1.0f - 0.55f * std::clamp(night, 0.0f, 1.0f);
+    if (winter.puffs) {
+        const float rgb[3] = {0.93f * daylight, 0.96f * daylight, 1.0f * daylight};
+        for (const breath::Puff& p : *winter.puffs) {
+            breath::PuffNow pn;
+            if (!breath::puffAt(p, float(now), pn) || pn.thick <= 0.0f) continue;
+            const float at[3] = {pn.x, pn.y, pn.z};
+            float sx = 0.0f, sy = 0.0f, z = 0.0f;
+            if (!eye.screen(at, sx, sy, z)) continue;
+            const float radius = pn.radius * v.proj.f0 * v.scale / z;
+            if (radius < 0.75f) continue;
+            // its way on the screen (radians): where it is a moment later; none - up, as it rises
+            float way = -1.5707964f;
+            breath::PuffNow later;
+            float lx = 0.0f, ly = 0.0f, lz = 0.0f;
+            if (breath::puffAt(p, std::min(float(now) + 0.05f, p.born + breath::kLife), later)) {
+                const float at2[3] = {later.x, later.y, later.z};
+                if (eye.screen(at2, lx, ly, lz) && std::hypot(lx - sx, ly - sy) > 1e-3f)
+                    way = std::atan2(ly - sy, lx - sx);
+            }
+            if (put(sx, sy, radius, std::max(z - p.pull, 1.0f), 4, p.seed, way, pn.thick, rgb)) ++out.puffs;
+        }
+    }
     // the garlands: each bulb twinkling on its own, brighter at night, fading far off in the 3D view
+    const bool icicles = winter.icicles && !winter.icicles->empty() && v.axes.known();
     if (v.axes.known()) {
-        const size_t room = kMost - kForSparks;
+        // 3.0.25-beta.13: with the icicles, the bulbs half the room
+        const size_t room = icicles ? (kMost - kForSparks) / 2 : kMost - kForSparks;
         const float light = 0.5f + 0.5f * std::clamp(night, 0.0f, 1.0f);
         for (const garlands::Bulb& b : bulbs) {
             if (out.count >= room) break;
@@ -93,6 +123,46 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, float night,
             if (fade <= 0.0f) continue;
             const float* rgb = kBulbColours[b.colour % garlands::kColours];
             if (put(sx, sy, size, z, 0, 0.0f, 0.0f, light * twinkle * fade, rgb)) ++out.bulbs;
+        }
+    }
+    // 3.0.25-beta.13: the icicles - those in sight and a pixel and more long, the nearest first when they are more
+    // than the room; faded far off in the 3D view
+    if (icicles) {
+        struct Seen {
+            float sx, sy, z, tx, ty, width, fade;
+            const garlands::Icicle* icicle;
+        };
+        static thread_local std::vector<Seen> seen;
+        seen.clear();
+        for (const garlands::Icicle& i : *winter.icicles) {
+            const map::Point r = map::toWorld(v.axes, map::Point{i.x, i.y, i.z});
+            const map::Point t = map::toWorld(v.axes, map::Point{i.x, i.y + i.length, i.z});
+            const float root[3] = {r.x, r.y, r.z}, tip[3] = {t.x, t.y, t.z};
+            float sx = 0.0f, sy = 0.0f, z = 0.0f, px = 0.0f, py = 0.0f, pz = 0.0f;
+            if (!eye.screen(root, sx, sy, z) || !eye.screen(tip, px, py, pz)) continue;
+            const float tx = px - sx, ty = py - sy, span = std::hypot(tx, ty);
+            if (span < 1.5f) continue;
+            const float half = 0.5f * span + 4.0f;
+            if (sx + tx * 0.5f < -half || sy + ty * 0.5f < -half || sx + tx * 0.5f > w + half ||
+                sy + ty * 0.5f > h + half)
+                continue;
+            const float fade = v.wide ? 1.0f - smooth(300.0f, 700.0f, z) : 1.0f;
+            if (fade <= 0.0f) continue;
+            seen.push_back(Seen{sx, sy, z, tx, ty, std::max(0.8f, i.width * v.proj.f0 * v.scale / z), fade, &i});
+        }
+        const size_t room = kMost - kForSparks > out.count ? kMost - kForSparks - out.count : 0;
+        if (seen.size() > room) {
+            std::nth_element(seen.begin(), seen.begin() + long(room), seen.end(),
+                             [](const Seen& a, const Seen& b) { return a.z < b.z; });
+            seen.resize(room);
+        }
+        // ice, white and a little blue, dimmer at night; now and then a glint running down it (kGlintEvery seconds
+        // apart, each its own moment by its phase: a few of them at a time)
+        const float rgb[3] = {0.8f * daylight, 0.9f * daylight, 1.0f * daylight};
+        for (const Seen& e : seen) {
+            const float cycle = float(std::fmod(now / double(kGlintEvery) + double(e.icicle->phase), 1.0));
+            const float glint = cycle < kGlintShare ? cycle / kGlintShare : -1.0f;
+            if (put(e.sx, e.sy, e.width, e.z, 3, e.tx, e.ty, e.fade, rgb, glint)) ++out.icicles;
         }
     }
     if (fireworks <= 0.0f) return;

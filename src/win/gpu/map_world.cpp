@@ -81,9 +81,10 @@ struct MapWorld::Shared {
     ground_heights::Ground doneGround;  // 2.6.18: its .gnd's heights (none: not read)
     std::vector<grass_beds::Box> doneBeds;  // 3.0.1-beta.3: its flower beds' tops
     std::vector<cave_vault::Post> donePosts;  // 3.0.20-beta.46: a dungeon's posts
-    bool garlands = false;                     // 3.0.25-beta.6: a town's garlands wanted
+    bool eaves = false;                        // 3.0.25-beta.6: a town's garlands wanted, .13 or its icicles
     std::vector<garlands::Bulb> doneGarlands;  // and its bulbs
-    bool doneGarlandsWanted = false;
+    std::vector<garlands::Icicle> doneIcicles;  // 3.0.25-beta.13
+    bool doneEavesWanted = false;
     float doneWalls = 0.0f;                   // 3.0.20-beta.52: indoors, the walls' height by the models
     float doneWallsColour[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54: and their upper part's colour
     bool doneWallsColourKnown = false;
@@ -153,7 +154,8 @@ void MapWorld::setMap(const std::string& name) {
     beds_.clear();
     posts_.clear();
     garlands_.clear();  // 3.0.25-beta.6
-    garlandsRead_ = false;
+    icicles_.clear();   // 3.0.25-beta.13
+    eavesRead_ = false;
     walls_ = 0.0f;
     wallsColourKnown_ = false;
     rock_ = VaultRock{};
@@ -204,18 +206,19 @@ void MapWorld::setNearRing(bool wanted) {
     if (wanted && !own_ && !ownWanted_) ask(shown_);
 }
 
-void MapWorld::setGarlands(bool wanted) {
-    if (wanted == garlandsWanted_) return;
-    garlandsWanted_ = wanted;
+void MapWorld::setEaves(bool wanted) {
+    if (wanted == eavesWanted_) return;
+    eavesWanted_ = wanted;
     EnterCriticalSection(&shared_->lock);
-    shared_->garlands = wanted;
+    shared_->eaves = wanted;
     LeaveCriticalSection(&shared_->lock);
     if (!wanted) {
         garlands_.clear();
-        garlandsRead_ = false;
+        icicles_.clear();
+        eavesRead_ = false;
         return;
     }
-    if (!garlandsRead_ && town(shown_)) ask(shown_);  // read again for them
+    if (!eavesRead_ && town(shown_)) ask(shown_);  // read again for them
 }
 
 void MapWorld::setEaseSeams(bool wanted) {
@@ -300,8 +303,12 @@ void MapWorld::poll() {
         beds_ = std::move(shared_->doneBeds);
         posts_ = std::move(shared_->donePosts);
         garlands_ = std::move(shared_->doneGarlands);  // 3.0.25-beta.6
-        garlandsRead_ = shared_->doneGarlandsWanted;
-        if (!garlandsWanted_) garlands_.clear();  // read before they were turned off
+        icicles_ = std::move(shared_->doneIcicles);    // 3.0.25-beta.13
+        eavesRead_ = shared_->doneEavesWanted;
+        if (!eavesWanted_) {  // read before they were turned off
+            garlands_.clear();
+            icicles_.clear();
+        }
         walls_ = shared_->doneWalls;
         std::copy(shared_->doneWallsColour, shared_->doneWallsColour + 3, wallsColour_);
         wallsColourKnown_ = shared_->doneWallsColourKnown;
@@ -2226,10 +2233,11 @@ void MapWorld::loop() {
         // holiday_garlands): a town's garlands - its roofs' eaves (core/garlands), each model as the map places it,
         // its plants' none; each file read once (not kept: a town's hundred and more)
         EnterCriticalSection(&shared_->lock);
-        const bool garlandsWanted = shared_->garlands;
+        const bool eavesWanted = shared_->eaves;
         LeaveCriticalSection(&shared_->lock);
         std::vector<garlands::Bulb> bulbs;
-        if (ok && garlandsWanted && town(name) && !ground.corners.empty()) try {
+        std::vector<garlands::Icicle> icicles;  // 3.0.25-beta.13: along the same eaves
+        if (ok && eavesWanted && town(name) && !ground.corners.empty()) try {
             std::map<std::string, std::vector<size_t>> byFile;
             for (size_t i = 0; i < w.models.size(); ++i)
                 if (!garlands::plantModel(w.models[i].file)) byFile[lower(w.models[i].file)].push_back(i);
@@ -2251,11 +2259,14 @@ void MapWorld::loop() {
                 }
             }
             bulbs = finder.bulbs();
-            LOG_INFO("map objects: %s - %u garland bulbs along its roofs' eaves (%u of its %u models' files, its "
-                     "plants' none)",
-                     name.c_str(), unsigned(bulbs.size()), unsigned(byFile.size()), unsigned(w.models.size()));
+            icicles = finder.icicles();
+            LOG_INFO("map objects: %s - %u garland bulbs and %u icicles along its roofs' eaves (%u of its %u models' "
+                     "files, its plants' none)",
+                     name.c_str(), unsigned(bulbs.size()), unsigned(icicles.size()), unsigned(byFile.size()),
+                     unsigned(w.models.size()));
         } catch (const std::bad_alloc&) {
             bulbs.clear();
+            icicles.clear();
             LOG_INFO("map objects: %s - no room to read its models for the garlands: none", name.c_str());
         }
         // 3.0.20-beta.52 (the owner's «делай 1-9», 5): indoors - a house, a castle's hall - the walls' height by its
@@ -2315,7 +2326,8 @@ void MapWorld::loop() {
         shared_->doneBeds = std::move(beds);
         shared_->donePosts = std::move(posts);
         shared_->doneGarlands = std::move(bulbs);  // 3.0.25-beta.6
-        shared_->doneGarlandsWanted = garlandsWanted;
+        shared_->doneIcicles = std::move(icicles);  // 3.0.25-beta.13
+        shared_->doneEavesWanted = eavesWanted;
         shared_->doneWalls = walls;
         std::copy(wallsColour, wallsColour + 3, shared_->doneWallsColour);
         shared_->doneWallsColourKnown = wallsColourKnown;

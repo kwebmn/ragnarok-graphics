@@ -67,6 +67,8 @@ struct Now {
     std::string map;       // the map's name; "" not known - nothing is said of the map
     bool ownEntry = true;  // the row is listed in its own area's entry: a row of «3D-режим» there does not say the
                            // view it needs (the entry's note says it once); in the search and «Змінені» it does
+    // 3.0.25-beta.13: the computer's calendar - the holiday's parts say their days by it (0: not known, none said)
+    int month = 0, day = 0;
 };
 
 // 3.0.21-beta.2 (step 2: the console's laboratory): the trials by area, in the catalogue's order; the diagnostics

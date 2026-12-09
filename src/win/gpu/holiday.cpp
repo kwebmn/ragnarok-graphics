@@ -48,9 +48,41 @@ float Renderer::Impl::fireworksNow() const {
     return holiday::fireworksAt(effects.holiday, c.month, c.day, c.hour, c.minute, c.second);
 }
 
+bool Renderer::Impl::iciclesWanted() const {
+    return effects.seasons && effects.seasonIcicles && mapOutdoors && mapYear.snow > 0.0f && town(mapName);
+}
+
+bool Renderer::Impl::breathWanted() const {
+    return effects.seasons && effects.seasonBreath && mapOutdoors && mapYear.snow > 0.0f;
+}
+
+// 3.0.25-beta.13: the players' mouths this frame - their round shadows and sprites in the record from `from` on (the
+// sprite caches' cells as the textures hold them now), into the world - and the breath followed on
+void Renderer::Impl::noteBreath(const FrameRecord& rec, size_t from) {
+    breathNoted = true;
+    if (!viewToWorldValid) return;
+    const breath::TextureOf textureOf = [this](uint32_t id, breath::TextureCells& t) {
+        const auto it = textures.find(id);
+        if (it == textures.end()) return false;
+        t.cells = &it->second.spriteCells;
+        t.width = it->second.width;
+        t.height = it->second.height;
+        return true;
+    };
+    const std::vector<breath::Mouth> mouths =
+        breath::mouthsOf(rec, from, textureOf, viewToWorld, camera::projectionFor(gameWidth, gameHeight));
+    breathTracker.update(mouths, float(effectSeconds()), windNow.x * windNow.strength, windNow.z * windNow.strength);
+    if (breathLoggedMap != mapName && !mouths.empty()) {
+        breathLoggedMap = mapName;
+        LOG_INFO("breath: on %s - %u characters breathing in the frost", mapName.c_str(), unsigned(mouths.size()));
+    }
+}
+
 bool Renderer::Impl::holidayDue() const {
     if (holidayDone || !groundDrawn || !holidayVs || !holidayPs) return false;
-    return (garlandsWanted() && !mapWorld.garlands().empty()) || fireworksNow() > 0.0f;
+    return (garlandsWanted() && !mapWorld.garlands().empty()) || fireworksNow() > 0.0f ||
+           (iciclesWanted() && !mapWorld.icicles().empty()) ||  // 3.0.25-beta.13
+           (breathWanted() && !breathTracker.puffs().empty());
 }
 
 bool Renderer::Impl::applyHoliday() {
@@ -79,14 +111,18 @@ bool Renderer::Impl::applyHoliday() {
         v.centre[2] = tz * m[8] + m[11];
         v.centreKnown = true;
     }
-    static holiday_sprites::Frame frame;  // 48 KB: not on the stack
+    static holiday_sprites::Frame frame;  // 120 KB: not on the stack
     const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
-    holiday_sprites::build(v, bulbs, night, effectSeconds(), fireworks, frame);
+    holiday_sprites::Winter winter;  // 3.0.25-beta.13
+    if (iciclesWanted()) winter.icicles = &mapWorld.icicles();
+    if (breathWanted()) winter.puffs = &breathTracker.puffs();
+    holiday_sprites::build(v, bulbs, winter, night, effectSeconds(), fireworks, frame);
     if (holidayLoggedMap != mapName || (fireworks > 0.0f) != holidayFireworksLogged) {
         holidayLoggedMap = mapName;
         holidayFireworksLogged = fireworks > 0.0f;
-        LOG_INFO("holiday lights: on %s - %u garland bulbs (%u in sight)%s", mapName.c_str(), unsigned(bulbs.size()),
-                 frame.bulbs, fireworks > 0.0f ? ", the fireworks" : "");
+        LOG_INFO("holiday lights: on %s - %u garland bulbs (%u in sight), %u icicles (%u in sight)%s", mapName.c_str(),
+                 unsigned(bulbs.size()), frame.bulbs, winter.icicles ? unsigned(winter.icicles->size()) : 0u,
+                 frame.icicles, fireworks > 0.0f ? ", the fireworks" : "");
     }
     if (!frame.count) return true;
     if (!ensureScene("holiday lights")) return true;

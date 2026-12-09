@@ -1,6 +1,7 @@
 #include <cmath>
 
 #include "core/seasons.hpp"
+#include "core/trees.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -60,6 +61,20 @@ TEST(seasons_no_insects_while_snow_lies) {
     // and no flowers in the grass under the snow (R-NV24QA: yellow and violet among the white)
     CHECK(field.flowers >= 0 && winter.flowers < 0);
     CHECK(seasons::withYear(field, seasons::of("prt_fild08", 7, true, field)).flowers == field.flowers);
+}
+
+TEST(seasons_leaves_fall_as_the_crowns_show) {
+    // 3.0.25-beta.13 (the owner 9.12 «а чего сакура в пронте постоянно летает даже зимой?»): what falls from the
+    // crowns ([effects] leaf_fall) follows the crowns shown - nothing from the winter's rime, sakura petals from the
+    // spring's blossom, the rest as the place has it
+    const living::Place town = living::placeOf("prontera", true, false);
+    CHECK_EQ(town.leaves, 0);
+    CHECK_EQ(seasons::withTrees(town, trees::Season::Rime).leaves, -1);
+    CHECK_EQ(seasons::withTrees(town, trees::Season::Blossom).leaves, 2);
+    CHECK_EQ(seasons::withTrees(town, trees::Season::Green).leaves, 0);
+    const living::Place autumn = living::placeOf("prontera", true, true);
+    CHECK_EQ(seasons::withTrees(autumn, trees::Season::AutumnFull).leaves, 1);
+    CHECK_EQ(seasons::withTrees(living::placeOf("amatsu", true, false), trees::Season::Green).leaves, 2);
 }
 
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3): the year changing in sight - the snow lies down and melts by a

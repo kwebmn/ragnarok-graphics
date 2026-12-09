@@ -2519,6 +2519,7 @@ void Renderer::setMap(const std::string& map) {
     impl_->mapDesert = desert(map);      // 0.35: its heat haze far off
     impl_->takeWeather();  // 0.39: its weather; 2.6.22: chosen; 3.0.25-beta.5: the season's (weather::drawnKind)
     impl_->footTracker.clear();  // 0.80
+    impl_->breathTracker.clear();  // 3.0.25-beta.13
     impl_->waterLevelKnown = false;  // 1.7
     impl_->critterWorld.setPlace(impl_->mapPlace);
     impl_->crittersTime = 0.0f;

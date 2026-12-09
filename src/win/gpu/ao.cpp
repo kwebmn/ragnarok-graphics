@@ -1245,11 +1245,12 @@ bool Renderer::Impl::finishWorld() {
     if (mistDue() && !applyMist()) return false;      // 0.34: far off and over the ground, before the colours
     if (sky3dDue() && !applySky3d()) return false;    // 3.0.19-beta.6: the 3D view's sky and haze
     if (airshipsDue() && !drawAirships()) return false;  // 3.0.24-beta.74: past the haze, their own
-    // 3.0.25-beta.6: a town's garlands read with it - their bulbs taken here (the torches' pass may not poll)
-    const bool wantGarlands = garlandsWanted();
-    mapWorld.setGarlands(wantGarlands);
-    if (wantGarlands) mapWorld.poll();
-    if (holidayDue() && !applyHoliday()) return false;  // the garlands, the fireworks
+    // 3.0.25-beta.6: a town's garlands read with it - their bulbs taken here (the torches' pass may not poll);
+    // 3.0.25-beta.13: its icicles along the same eaves
+    const bool wantEaves = garlandsWanted() || iciclesWanted();
+    mapWorld.setEaves(wantEaves);
+    if (wantEaves) mapWorld.poll();
+    if (holidayDue() && !applyHoliday()) return false;  // the garlands, the fireworks, the icicles, the breath
     if (shaftsDue() && !applyShafts()) return false;  // 0.73: the light in the air
     if (heatDue() && !applyHeat()) return false;      // 0.35: the hot air shimmering over all of that
     if (bloomDue() && !applyBloom()) return false;  // 0.78: before the colours

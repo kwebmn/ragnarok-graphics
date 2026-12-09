@@ -182,3 +182,24 @@ TEST(effect_parts_the_sandstorm_off_as_it_comes) {
     on.effects = effectsOff();
     CHECK(tokenOf(*s, on) == "0");
 }
+
+TEST(effect_winter_trifles_have_their_boxes_off) {
+    // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта на
+    // морозе»): their own boxes under «Пори року», off until chosen, off under Pause
+    const Config defaults = parseConfig("");
+    for (const char* key : {"effects.season_icicles", "effects.season_breath"}) {
+        CHECK(boxOf(key) == "effects.seasons");
+        const IniSetting* s = findSetting(key);
+        CHECK(s != nullptr);
+        if (!s) continue;
+        CHECK(s->control == Control::Check);
+        CHECK(tokenOf(*s, defaults) == "0");
+        CHECK(effect_groups::memberOf(key) == nullptr);
+        Config on = parseConfig(std::string("[effects]\n") + (key + 8) + " = 1\n");
+        CHECK(tokenOf(*s, on) == "1");
+        on.effects = effectsOff();
+        CHECK(tokenOf(*s, on) == "0");
+    }
+    // 2.7.45's «breath» stays gone: its old line read and left
+    CHECK(parseConfig("[effects]\nbreath = 1\n").effects == parseConfig("").effects);
+}

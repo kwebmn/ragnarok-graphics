@@ -1646,6 +1646,8 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         flushBatch();  // 0.90
         applyActorShadows(rec, size_t(&d - rec.draws().data()));
     }
+    // 3.0.25-beta.13 ([effects] season_breath): the players' mouths from the same draw on, once a frame
+    if (passes && !breathNoted_ && breathWanted()) noteBreath(rec, size_t(&d - rec.draws().data()));
     bindTarget();
     // Stage 6: a window tile whose twin was made at this scale is drawn from the twin, a texel per target pixel.
     const bool twin = d.twin && s.ui && twinMatches(d.twinScale, scale_) && textures_.count(d.twin);
@@ -2816,7 +2818,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     }
     if (ai_) ai_->work();  // 0.47: the AI textures' pictures read meanwhile go in
     collectVariants();     // 2.5.16: the draw shaders made meanwhile
-    mapWorld_.setGarlands(garlandsWanted());  // 3.0.25-beta.6: a town's garlands read with it
+    mapWorld_.setEaves(garlandsWanted() || iciclesWanted());  // 3.0.25-beta.6: a town's garlands (.13 icicles)
     mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
     trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
@@ -2943,6 +2945,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     mistDone_ = weatherDone_ = false;  // 2.5
     sky3dDone_ = false;  // 3.0.19-beta.6
     holidayDone_ = false;  // 3.0.25-beta.6
+    breathNoted_ = false;  // 3.0.25-beta.13
     skyFillDone_ = false;  // 3.0.20-beta.48
     frameFogSeen_ = false;  // 3.0.22-beta.19
     frameRoom_ = -1;       // 3.0.20-beta.59

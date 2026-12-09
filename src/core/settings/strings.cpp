@@ -2667,11 +2667,12 @@ constexpr Entry kTexts[] = {
      "Листья с деревьев"},
     {Text::FxLeafFallHint,
      "Now and then a leaf comes off a tree in sight, turns as it falls and lies on the ground a while - golden in "
-     "autumn, sakura petals in Amatsu (Direct3D 12).",
+     "autumn, sakura petals in Amatsu and from the trees in spring's bloom, none from the winter's frosted trees "
+     "(Direct3D 12).",
      "Час від часу з дерева поруч зривається листок, кружляє, падає й трохи лежить на землі — восени золотий, в Амацу "
-     "пелюстки сакури (Direct3D 12).",
+     "й навесні з квітучих дерев пелюстки сакури, узимку із заінеєних дерев нічого (Direct3D 12).",
      "Время от времени с дерева рядом срывается лист, кружится, падает и немного лежит на земле — осенью золотой, в "
-     "Амацу лепестки сакуры (Direct3D 12)."},
+     "Амацу и весной с цветущих деревьев лепестки сакуры, зимой с заиндевевших деревьев ничего (Direct3D 12)."},
     {Text::FxEmbers, "Embers from the fires",
      "Іскри з вогнищ",
      "Угольки от огня"},
@@ -3459,6 +3460,24 @@ constexpr Entry kTexts[] = {
      "лишається.",
      "Пока на карте лежит снег, миникарта и большая карта тоже его показывают — собственная картинка игры, белее; "
      "вода остаётся."},
+    // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта на
+    // морозе»)
+    {Text::FxSeasonIcicles, "Icicles on the eaves", "Бурульки на карнизах", "Сосульки на карнизах"},
+    {Text::FxSeasonIciclesHint,
+     "While the snow lies in a town, icicles hang along its roofs' eaves - most of them short, now and then a long "
+     "one; a glint runs down one now and then. The town's map is read anew for them.",
+     "Поки в місті лежить сніг, уздовж карнизів його дахів висять бурульки — здебільшого короткі, зрідка довга; часом "
+     "по одній пробігає відблиск. Карта міста для них читається знову.",
+     "Пока в городе лежит снег, вдоль карнизов его крыш висят сосульки — в основном короткие, изредка длинная; иногда "
+     "по одной пробегает блик. Карта города для них читается заново."},
+    {Text::FxSeasonBreath, "Breath in the frost", "Пара з рота на морозі", "Пар изо рта на морозе"},
+    {Text::FxSeasonBreathHint,
+     "Where the snow lies under the open sky, the characters breathe out a little cloud of vapour every few seconds, "
+     "each in its own rhythm; it rises and melts away where it was breathed out.",
+     "Там, де під відкритим небом лежить сніг, персонажі що кілька секунд видихають хмаринку пари, кожен у своєму "
+     "ритмі; вона піднімається й тане там, де її видихнули.",
+     "Там, где под открытым небом лежит снег, персонажи каждые несколько секунд выдыхают облачко пара, каждый в своём "
+     "ритме; оно поднимается и тает там, где его выдохнули."},
     {Text::FxHoliday, "Holiday", "Свято", "Праздник"},
     {Text::FxHolidayHint,
      "When the holiday's parts show - the garlands, Lutie's tree in Prontera, the fireworks: from 15 December to 15 "
@@ -9901,6 +9920,23 @@ constexpr Entry kTexts[] = {
     {Text::WhyNeeds, "To work it needs on: {1}", "Щоб працювало, увімкніть: {1}", "Чтобы работало, включите: {1}"},
     {Text::WhyNextMap, "A change shows from the next map", "Зміна діє з наступної карти",
      "Изменение действует со следующей карты"},
+    // 3.0.25-beta.13 (the owner 9.12 «ты про елку говорил в пронте. я ее так и не нашел»): the holiday's parts
+    {Text::WhyHolidayDays,
+     "The holiday is 15.12-15.01 by the computer's calendar; to see it now: «Holiday» → «Always»",
+     "Свято — з 15.12 до 15.01 за календарем комп'ютера; щоб побачити зараз: «Свято» → «Завжди»",
+     "Праздник — с 15.12 по 15.01 по календарю компьютера; чтобы увидеть сейчас: «Праздник» → «Всегда»"},
+    {Text::WhyHolidayNever, "«Holiday»: «Never»", "«Свято»: «Ніколи»", "«Праздник»: «Никогда»"},
+    {Text::WhyHolidayTree,
+     "It stands in the flowerbed north-west of the fountain - it shows on entering Prontera anew",
+     "Стоїть у квітнику на північний захід від фонтана — з'являється, коли знову зайти в Пронтеру",
+     "Стоит в цветнике к северо-западу от фонтана — появляется, когда снова зайти в Пронтеру"},
+    {Text::WhyFireworksWhen,
+     "At the new year's midnight: 1.1, 00:00–00:10 by the computer's clock; with «Holiday» → «Always» each hour's "
+     "first minute",
+     "У новорічну північ: 1.1, 00:00–00:10 за годинником комп'ютера; із «Свято» → «Завжди» — першу хвилину кожної "
+     "години",
+     "В новогоднюю полночь: 1.1, 00:00–00:10 по часам компьютера; с «Праздник» → «Всегда» — первую минуту каждого "
+     "часа"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/airships.hpp"
+#include "core/breath.hpp"
 #include "core/vessels.hpp"
 #include "core/cave_vault.hpp"
 #include "core/horizon.hpp"
@@ -1441,6 +1442,7 @@ struct Renderer::Impl {
         if (effects.seasons && effects.seasonAutumn) yearTarget = seasons::withBrightAutumn(yearTarget, month);  // .7
         if (newMap) mapYear = yearTarget;
         mapPlace = seasons::withYear(mapPlace, yearTarget);  // 2.7.5: no insects in winter
+        mapPlace = seasons::withTrees(mapPlace, treeSeasonShown());  // 3.0.25-beta.13: no leaves from rime
     }
     // once a frame: the year shown a step nearer the map's (a stall counts a quarter of a second at most)
     void easeYear() {
@@ -1545,6 +1547,7 @@ struct Renderer::Impl {
         trodden.poll(troddenWanted(), mapWorld);  // 3.0.25-beta.3: the map's trodden paths asked, taken
         crittersDone = false;
         holidayDone = false;  // 3.0.25-beta.6
+        breathNoted = false;  // 3.0.25-beta.13
         materialsMade = 0;  // 1.8
         // 1.15 smooth hills, 2.2.1 the grass's ground, 1.16 the mirror's casters: the last frame's for this one, built
         // at the present. 2.7.1: a frame's first clear (the game clears all of the picture as it starts a frame,
@@ -1620,6 +1623,17 @@ struct Renderer::Impl {
     std::string holidayLoggedMap;
     bool garlandsWanted() const;  // a town's, the holiday's days ([effects] holiday_garlands)
     float fireworksNow() const;   // the show's strength now (0 none)
+    // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи: сосульки по карнизам ... пар изо рта на морозе»): a town's
+    // icicles while its snow lies ([effects] season_icicles); the players' breath where the snow lies outdoors
+    // ([effects] season_breath) - their mouths noted from the frame's record once a frame (noteBreath, as the
+    // characters' shadows walk it), their puffs followed by breathTracker
+    bool iciclesWanted() const;
+    bool breathWanted() const;
+    bool breathDue() const { return breathWanted() && groundDrawn && !breathNoted; }
+    void noteBreath(const FrameRecord& rec, size_t from);
+    breath::Tracker breathTracker;
+    bool breathNoted = false;
+    std::string breathLoggedMap;
     bool holidayDue() const;
     bool applyHoliday();  // false: lost
     double crittersTime = 0.0;  // 3.0.6-beta.2: the effects' seconds, never round
