@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "core/afterimage.hpp"
@@ -120,6 +121,12 @@ private:
     bool overPortalTold_ = false;  // 3.0.13-beta.15: [effects] aura_portals - where the portals were drawn
     bool ownAuraTold_ = false;     // 3.0.19-beta.13: the character's own aura left out from the eyes (the 3D view)
     bool eyeEffectTold_[2] = {};   // 3.0.19-beta.39: an effect left out at the eyes (anyone's, the character's own)
+    // 3.0.25-beta.14 ([effects] season_sakura; core/game_weather): the game's own sakura left out outside its land's
+    // spring - looked at again each half second while it is drawn; the map and the verdict last told
+    bool sakuraHidden();
+    unsigned long long sakuraAt_ = 0;
+    bool sakuraHidden_ = false;
+    std::string sakuraMap_;
     // 3.0.19-beta.18 (R-57KBSF): the 3D view's actors' sprites with their depth nearer (core view3d::spriteDepth)
     std::vector<uint8_t> upright_;
     bool uprightTold_ = false;

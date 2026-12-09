@@ -704,6 +704,9 @@ struct EffectSettings {
     // уже есть от гирлянд; пар изо рта на морозе»): off until chosen
     bool seasonIcicles = false;  // seasons: icicles along the towns' eaves while the snow lies (core/garlands)
     bool seasonBreath = false;   // seasons: the characters' breath where the snow lies outdoors (core/breath)
+    // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (its data\etcinfo.txt's - Prontera's, Payon's
+    // archers' village's all year) in its land's spring alone (core/game_weather)
+    bool seasonSakura = true;
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

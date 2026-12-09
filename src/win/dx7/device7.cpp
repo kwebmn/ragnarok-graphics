@@ -11,11 +11,14 @@
 #include "core/device_caps.hpp"
 #include "core/foliage.hpp"
 #include "core/frame.hpp"
+#include "core/game_weather.hpp"
 #include "core/glint.hpp"
 #include "core/mage_looks.hpp"
 #include "core/version.hpp"
 #include "core/layout.hpp"
+#include "core/seasons.hpp"
 #include "core/sprite_exe.hpp"
+#include "core/trees.hpp"
 #include "core/quad_batch.hpp"
 #include "core/water.hpp"
 #include "core/view3d.hpp"
@@ -28,6 +31,7 @@
 #include "win/effect_hook.hpp"
 #include "win/game_camera.hpp"
 #include "win/threat_arc.hpp"
+#include "win/updates_hook.hpp"
 #include "win/view3d.hpp"
 #include "win/ground_marks.hpp"
 #include "win/ground_way.hpp"
@@ -466,6 +470,39 @@ void Device7::captureEffect(const effect_exe::Tag& tag, const DrawSetup& setup, 
     capture_.wrote(text.size());
 }
 
+// 3.0.25-beta.14 (core/game_weather): the game's own sakura on this map hidden now - the seasons and their box, the
+// client's own table's map (win/updates_hook clientSakuraMaps), not its land's blossom by «Пора року»'s month;
+// looked at again each half second while it is drawn (a box, the season, the map changed), the verdict told as it
+// changes
+bool Device7::sakuraHidden() {
+    const unsigned long long now = GetTickCount64();
+    if (sakuraAt_ != 0 && now - sakuraAt_ < 500) return sakuraHidden_;
+    sakuraAt_ = now;
+    const EffectSettings& fx = win::Context::get().effects();
+    std::string map;
+    bool hide = false;
+    int month = 0;
+    try {
+        map = win::readGameMap();
+        month = seasons::monthFor(fx.season, trees::monthNow());
+        hide = game_weather::sakuraHidden(map, month, fx.seasons && fx.seasonSakura, win::clientSakuraMaps());
+    } catch (const std::bad_alloc&) {
+        return sakuraHidden_;
+    }
+    if (!map.empty() && (map != sakuraMap_ || hide != sakuraHidden_)) {
+        if (hide)
+            LOG_INFO("game weather: the game's sakura over %s left out - not its land's spring in month %d (the "
+                     "client's own data\\etcinfo.txt; [effects] season_sakura)",
+                     map.c_str(), month);
+        else
+            LOG_INFO("game weather: the game's sakura over %s shown (month %d; seasons %d, season_sakura %d)",
+                     map.c_str(), month, int(fx.seasons), int(fx.seasonSakura));
+    }
+    sakuraMap_ = map;
+    sakuraHidden_ = hide;
+    return hide;
+}
+
 HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, DWORD vertexCount,
                         const WORD* indices, DWORD indexCount) {
     if (fvf != d3d7::FVF_TL1 && fvf != d3d7::FVF_TL2)
@@ -591,6 +628,9 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
             return D3D_OK;
         }
     }
+    // 3.0.25-beta.14 (the owner 9.12 «а чего сакура в пронте постоянно летает даже зимой?», «1 делай»): the game's own
+    // sakura (its data\etcinfo.txt's - Prontera's, Payon's archers' village's, all year) in its land's spring alone
+    if (tag.id == game_weather::kSakuraEffect && c.enhanced() && sakuraHidden()) return D3D_OK;
     cmd.effect = uint8_t(tag.kind);
     cmd.effectSeed = tag.seed;
     cmd.effectId = tag.id;  // 2.7.21: Ruwach's orbs light by it

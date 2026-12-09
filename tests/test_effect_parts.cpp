@@ -203,3 +203,23 @@ TEST(effect_winter_trifles_have_their_boxes_off) {
     // 2.7.45's «breath» stays gone: its old line read and left
     CHECK(parseConfig("[effects]\nbreath = 1\n").effects == parseConfig("").effects);
 }
+
+TEST(effect_season_sakura_has_its_box_on) {
+    // 3.0.25-beta.14 (the owner 9.12 «1 делай»: the game's own sakura over Prontera all year, by its data\etcinfo.txt):
+    // shown in the land's spring alone - its own box under «Пори року», on as the seasons' others, off under Pause
+    const Config defaults = parseConfig("");
+    const char* key = "effects.season_sakura";
+    CHECK(boxOf(key) == "effects.seasons");
+    const IniSetting* s = findSetting(key);
+    CHECK(s != nullptr);
+    if (!s) return;
+    CHECK(s->control == Control::Check);
+    CHECK(tokenOf(*s, defaults) == "1");
+    CHECK(defaults.effects.seasonSakura);
+    CHECK(effect_groups::memberOf(key) == nullptr);
+    Config off = parseConfig("[effects]\nseason_sakura = 0\n");
+    CHECK(tokenOf(*s, off) == "0" && !off.effects.seasonSakura);
+    Config on = parseConfig("");
+    on.effects = effectsOff();
+    CHECK(tokenOf(*s, on) == "0");
+}

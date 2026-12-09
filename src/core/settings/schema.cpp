@@ -1307,6 +1307,10 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonIciclesHint, "", &E::seasonIcicles},
         {"effects", "season_breath", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxSeasonBreath,
          Text::FxSeasonBreathHint, "", &E::seasonBreath},
+        // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (data\etcinfo.txt's) in its land's spring
+        // alone - on as the seasons' other boxes (core/game_weather)
+        {"effects", "season_sakura", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonSakura,
+         Text::FxSeasonSakuraHint, "", &E::seasonSakura},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,

@@ -3478,6 +3478,19 @@ constexpr Entry kTexts[] = {
      "ритмі; вона піднімається й тане там, де її видихнули.",
      "Там, где под открытым небом лежит снег, персонажи каждые несколько секунд выдыхают облачко пара, каждый в своём "
      "ритме; оно поднимается и тает там, где его выдохнули."},
+    // 3.0.25-beta.14 (the owner 9.12 «а чего сакура в пронте постоянно летает даже зимой?», «1 делай»)
+    {Text::FxSeasonSakura, "The game's sakura in spring alone", "Сакура гри лише навесні",
+     "Сакура игры только весной"},
+    {Text::FxSeasonSakuraHint,
+     "The game itself sends sakura petals over Prontera and Payon's archers' village all year, in the winter too. "
+     "With this box they fly in that land's spring alone, while its trees blossom (Prontera: April and May; Payon: "
+     "March and April; «Season» → «Spring»: always); in the winter, the summer and the autumn there are none.",
+     "Сама гра пускає пелюстки сакури над Пронтерою й селищем лучників Пайона цілий рік, навіть узимку. З цією "
+     "галочкою вони летять лише навесні цієї землі, поки цвітуть дерева (Пронтера — квітень і травень, Пайон — "
+     "березень і квітень; «Пора року» → «Весна» — завжди); узимку, влітку й восени їх немає.",
+     "Сама игра пускает лепестки сакуры над Пронтерой и деревней лучников Пайона круглый год, даже зимой. С этой "
+     "галочкой они летят только весной этой земли, пока цветут деревья (Пронтера — апрель и май, Пайон — март и "
+     "апрель; «Время года» → «Весна» — всегда); зимой, летом и осенью их нет."},
     {Text::FxHoliday, "Holiday", "Свято", "Праздник"},
     {Text::FxHolidayHint,
      "When the holiday's parts show - the garlands, Lutie's tree in Prontera, the fireworks: from 15 December to 15 "
@@ -9937,6 +9950,11 @@ constexpr Entry kTexts[] = {
      "години",
      "В новогоднюю полночь: 1.1, 00:00–00:10 по часам компьютера; с «Праздник» → «Всегда» — первую минуту каждого "
      "часа"},
+    // 3.0.25-beta.14: where the game's own sakura is at all, when it flies
+    {Text::WhySakuraWhere,
+     "The game's sakura is over Prontera and Payon's archers' village alone; it flies there while the trees blossom",
+     "Сакура гри є лише над Пронтерою й селищем лучників Пайона; там вона летить, поки цвітуть дерева",
+     "Сакура игры есть только над Пронтерой и деревней лучников Пайона; там она летит, пока цветут деревья"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

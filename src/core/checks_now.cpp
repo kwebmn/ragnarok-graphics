@@ -12,6 +12,32 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.14 (the owner 9.12 «посмотри на листья в пронте по мсп», «1 делай»): the game's own sakura
+        // (its data\etcinfo.txt's) in its land's spring alone
+        {"game_sakura_25b14", "3.0.25-beta.14", "effects.seasons",
+         {"The game's sakura over Prontera only in spring",
+          "Сакура гри над Пронтерою лише навесні",
+          "Сакура игры над Пронтерой только весной"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», in the group's «In detail · N ›» a new "
+          "box «The game's sakura in spring alone», on. «Season» → «Winter» (or «Auto» - December is winter): no "
+          "sakura petals fly over Prontera any more; uaro-graphics.log «game weather: the game's sakura over prontera "
+          "left out - not its land's spring in month 1 …». «Season» → «Spring»: they fly again at once, no restart "
+          "(«… shown (month 4 …)»). The box off - they fly all year, as the game has them; under Pause - as the game. "
+          "At the start the log «game weather: the client's own data\\etcinfo.txt - its sakura over prontera, "
+          "pay_arche».",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», у «Детально · N ›» групи нова "
+          "галочка «Сакура гри лише навесні», увімкнена. «Пора року» → «Зима» (або «Авто» — грудень і так зима): "
+          "над Пронтерою більше не летять пелюстки сакури; у uaro-graphics.log «game weather: the game's sakura over "
+          "prontera left out - not its land's spring in month 1 …». «Пора року» → «Весна»: летять знову, одразу, без "
+          "перезапуску («… shown (month 4 …)»). Галочку зняти — летять цілий рік, як у грі; під «Паузою» — як у грі. "
+          "На старті в лозі «game weather: the client's own data\\etcinfo.txt - its sakura over prontera, pay_arche».",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», в «Подробно · N ›» группы "
+          "новая галочка «Сакура игры только весной», включённая. «Время года» → «Зима» (или «Авто» — декабрь и так "
+          "зима): над Пронтерой больше не летят лепестки сакуры; в uaro-graphics.log «game weather: the game's sakura "
+          "over prontera left out - not its land's spring in month 1 …». «Время года» → «Весна»: летят снова, сразу, "
+          "без перезапуска («… shown (month 4 …)»). Галочку снять — летят круглый год, как в игре; под «Паузой» — как "
+          "в игре. На старте в логе «game weather: the client's own data\\etcinfo.txt - its sakura over prontera, "
+          "pay_arche»."}},
         // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта
         // на морозе», «ты про елку говорил в пронте. я ее так и не нашел», «а чего сакура в пронте постоянно летает
         // даже зимой?»)

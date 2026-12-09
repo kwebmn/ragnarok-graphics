@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/config.hpp"
+#include "core/game_weather.hpp"
 #include "core/grf/grf.hpp"
 #include "core/holiday.hpp"
 #include "core/holiday_tree.hpp"
@@ -251,6 +252,33 @@ void* withHolidayTree(const char* name, void* data, uint32_t* size) {
     return copy;
 }
 
+// 3.0.25-beta.14 (the owner 9.12 «посмотри на листья в пронте по мсп», «1 делай»; core/game_weather): the client's
+// own weather table as the game reads it - data\etcinfo.txt, the game's first file, once at its start - its sakura's
+// maps kept for the game's draws (dx7 device7: the sakura in its land's spring alone); the file itself as it is
+SRWLOCK g_weatherLock = SRWLOCK_INIT;
+std::vector<std::string> g_sakuraMaps;
+
+void noteGameWeather(const char* name, const void* data, uint32_t size) {
+    static const char kTable[] = "etcinfo.txt";
+    const size_t n = std::strlen(name), t = sizeof kTable - 1;
+    if (n < t || _stricmp(name + n - t, kTable) != 0 || (n > t && name[n - t - 1] != '\\' && name[n - t - 1] != '/'))
+        return;
+    std::vector<std::string> maps;
+    std::string list;
+    try {
+        maps = game_weather::mapsWith(std::string_view(static_cast<const char*>(data), size), "sakura");
+        for (const std::string& m : maps) list += (list.empty() ? "" : ", ") + m;
+    } catch (const std::bad_alloc&) {
+        return;
+    }
+    AcquireSRWLockExclusive(&g_weatherLock);
+    g_sakuraMaps.swap(maps);
+    ReleaseSRWLockExclusive(&g_weatherLock);
+    LOG_INFO("game weather: the client's own %s - its sakura over %s (shown in their land's spring alone with "
+             "[effects] seasons and season_sakura)",
+             name, list.empty() ? "no map" : list.c_str());
+}
+
 // The game's file from an update: a copy as the game's own makes it (VirtualAlloc, 8 bytes more; it frees it); else
 // the game's own, its reads one at a time (3.0.18-beta.251)
 void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* size) {
@@ -279,6 +307,7 @@ void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* 
         data = readInTurn(reinterpret_cast<GetDataFn>(g_getData), self, name, size);
         if (!data && name) data = paletteStandIn(self, name, size);  // 3.0.19-beta.1
     }
+    if (data && name && size) noteGameWeather(name, data, *size);  // 3.0.25-beta.14
     if (data && name) data = withHolidayTree(name, data, size);  // 3.0.25-beta.6
     return data && name ? withServerItems(self, name, data, size) : data;  // 3.0.24-beta.137
 }
@@ -316,6 +345,18 @@ bool known(uint32_t entry, const uint8_t* expect) {
 void setHolidayTree(bool wanted, int holiday) {
     g_holiday.store(holiday);
     g_treeWanted.store(wanted);
+}
+
+std::vector<std::string> clientSakuraMaps() {
+    std::vector<std::string> out;
+    AcquireSRWLockShared(&g_weatherLock);
+    try {
+        out = g_sakuraMaps;
+    } catch (const std::bad_alloc&) {
+        out.clear();
+    }
+    ReleaseSRWLockShared(&g_weatherLock);
+    return out;
 }
 
 void installUpdates() {
