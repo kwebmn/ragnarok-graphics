@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.9 — what's new · 2026-12-09
+
+- Holiday under Direct3D 12: «Holiday» → «Always» did not reach the Direct3D 12 picture — there the garlands on the roofs and the hourly fireworks showed only on the holiday's own days (from 15 December). Now «Always» works under Direct3D 12 as under Direct3D 11.
+- Winter: no more pollen floating in the air over the snow — while snow lies (with «Snow in winter») the air is clear or it snows; the pollen comes back where the ground is green.
+- Chat: the repeat count «×N» after a repeated line sits on a dark chip — before, its pale chip made it hard to read (2.6:1).
+
 # uaRO Graphics 3.0.25-beta.8 — what's new · 2026-12-09
 
 - Winter, the snow over the launcher and the login screen («Winter login screen»): in beta 7 the flakes came out small and few — on the dark side they looked like stars, over the light snow of the launcher's winter picture they were not seen at all. Now there are about twice as many, the near ones bigger, and each has a soft grey-blue rim: the snow is seen over the light snow and the dark alike. On the login screen the flakes are round, not square.
