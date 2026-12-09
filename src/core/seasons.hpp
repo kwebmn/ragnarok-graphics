@@ -27,6 +27,9 @@ int monthFor(int choice, int localMonth);  // localMonth: the computer's, 1-12
 // 2.7.5: the place as its year has it - no butterflies, dragonflies nor fireflies while snow lies (the birds stay);
 // 2.7.6: no flowers in the grass either
 living::Place withYear(living::Place place, const Look& year);
+// 3.0.25-beta.9: the pollen in the air - none while the snow lies (`snowShown`: the seasons' snow on the ground drawn,
+// [effects] seasons and season_snow)
+bool pollenIn(const Look& year, bool snowShown);
 
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3 - the city whitening in sight for the channel's videos): the year
 // changing on the same map (the «Пора року» chosen anew, a new month) shown little by little - each of snow, dry and

@@ -91,3 +91,17 @@ TEST(seasons_picture_snow_by_the_month_and_the_map) {
     CHECK(seasons::pictureSnow("prt_in", 1) == 0.0f);
     CHECK(seasons::pictureSnow("pay_dun00", 1) == 0.0f);
 }
+
+// 3.0.25-beta.9 (the desktop check 9.12: «weather: pollen over prontera» in January, the snow lying): no pollen in the
+// air while the snow lies on the ground as drawn ([effects] seasons, season_snow); without it the ground is green and
+// the pollen as before
+TEST(seasons_no_pollen_in_the_snow) {
+    seasons::Look winter;
+    winter.snow = 0.45f;
+    CHECK(!seasons::pollenIn(winter, true));
+    CHECK(seasons::pollenIn(winter, false));
+    CHECK(seasons::pollenIn(seasons::Look{}, true));
+    seasons::Look thaw;
+    thaw.snow = 0.05f;  // the last of it melting: still none
+    CHECK(!seasons::pollenIn(thaw, true));
+}

@@ -396,3 +396,11 @@ TEST(chat_panel_game_colours_readable_on_its_ground) {
     const Line sys = fromGame(Source::Other, "The deal has been canceled.", 0x0000FF, t, 0);
     CHECK(!sys.spans.empty() && sys.spans[0].rgb == red);
 }
+
+// 3.0.25-beta.9 (the desktop check 9.12, ui: «×5» #9aa3b5 on #5a5c5f, 2.64:1): the repeat's muted letters read on their
+// pill as the chat's own colours on its ground (3.8:1, kRed's)
+TEST(chat_panel_repeat_pill_reads) {
+    using namespace uagfx::chatpanel;
+    CHECK(contrastOn(kMuted, pillGround()) >= 3.8);
+    CHECK(contrastOn(kMuted, kGround) == contrastOnGround(kMuted));
+}

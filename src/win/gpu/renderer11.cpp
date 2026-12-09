@@ -5030,8 +5030,9 @@ void Renderer11::applyWeather() {
     // lays snow (as much of it as has come), a heavy winter's blizzard in it
     const weather::Now sky = weatherNow();
     const bool own = sky.kind != weather::Kind::None;
+    const bool snowShown = effects_.seasons && effects_.seasonSnow;  // 3.0.25-beta.9: no pollen over the snow
     const bool motes = !own && effects_.motes && effects_.motesAmount > 0 && !map_.empty() &&
-                       (outdoors_ ? effects_.pollen : effects_.indoorDust);
+                       (outdoors_ ? effects_.pollen && seasons::pollenIn(year_, snowShown) : effects_.indoorDust);
     if (!weatherPs_ || (!own && !motes) || !target_.texture) return;
     gradeNow();  // 3.0.5-beta.4: the colours put off meet the world before the weather, as before
     Constants c{};

@@ -1382,7 +1382,8 @@ struct Renderer::Impl {
     // 0.70: motes in the air where the map has no weather - pollen under the open sky, dust elsewhere
     bool motesWanted() const {  // 2.4: the pollen outdoors and the dust indoors each a box of its own
         return effects.motes && effects.motesAmount > 0 && weatherPs && !mapName.empty() &&
-               (mapOutdoors ? effects.pollen : effects.indoorDust);
+               (mapOutdoors ? effects.pollen && seasons::pollenIn(mapYear, effects.seasons && effects.seasonSnow)
+                            : effects.indoorDust);  // 3.0.25-beta.9: no pollen over the snow
     }
     bool weatherWanted() const {  // 3.0.25-beta.5: and the schedule's snow (weatherNow)
         return mapWeatherWanted() || motesWanted() || weatherNow().kind != weather::Kind::None;

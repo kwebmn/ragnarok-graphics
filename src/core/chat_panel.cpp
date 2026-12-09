@@ -194,9 +194,20 @@ double luminanceOf(uint32_t rgb) {
 }
 }  // namespace
 
-double contrastOnGround(uint32_t rgb) {
-    const double a = luminanceOf(rgb), b = luminanceOf(kGround);
+double contrastOn(uint32_t rgb, uint32_t ground) {
+    const double a = luminanceOf(rgb), b = luminanceOf(ground);
     return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+}
+
+double contrastOnGround(uint32_t rgb) { return contrastOn(rgb, kGround); }
+
+uint32_t pillGround() {
+    const auto mix = [](uint32_t under, uint32_t over, float alpha, int shift) {
+        const float u = float((under >> shift) & 255), o = float((over >> shift) & 255);
+        return uint32_t(std::lround(u + (o - u) * alpha)) << shift;
+    };
+    return mix(kGround, kPillRgb, kPillAlpha, 16) | mix(kGround, kPillRgb, kPillAlpha, 8) |
+           mix(kGround, kPillRgb, kPillAlpha, 0);
 }
 
 uint32_t readable(uint32_t rgb) {
