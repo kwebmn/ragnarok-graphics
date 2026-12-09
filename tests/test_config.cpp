@@ -950,6 +950,25 @@ TEST(config_interface_loading_bar) {
     CHECK(listed);
 }
 
+// 3.0.25-beta.3 (Reddit 9.12, a player: «convey the areas you cannot walk better than the original game»; the owner
+// «бери все»): [interface] wall_cell - a red cell under the mouse where the character cannot walk (walls, water,
+// cliffs: the game shows no cell there); off by default (a new look), a box beside «Cell under the mouse», at once
+TEST(config_interface_wall_cell) {
+    CHECK(!parseConfig("").wallCell);
+    CHECK(parseConfig("[interface]\nwall_cell = 1\n").wallCell);
+    const settings::IniSetting* s = settings::findSetting("interface.wall_cell");
+    CHECK(s != nullptr);
+    if (!s) return;
+    CHECK(s->page == settings::Page::Interface && s->control == settings::Control::Check);
+    CHECK_EQ(settings::tokenOf(*s, parseConfig("")), std::string("0"));
+    CHECK(appliesNow("interface.wall_cell"));
+    CHECK(liveUpdate(parseConfig(""), parseConfig("[interface]\nwall_cell = 1\n")).next.wallCell);
+    bool listed = false;
+    for (const settings::InterfaceSection& sec : settings::interfaceSections())
+        for (const char* k : sec.keys) listed = listed || std::strcmp(k, "interface.wall_cell") == 0;
+    CHECK(listed);
+}
+
 // 3.0.11-beta.72 (the owner: «сами картинки карт маленькие и не аккуратные»): [interface] minimap_hd - the map's
 // picture four times bigger when the game has one (the AI pack's, the old client's texture_x4.zip); on by default, a
 // box of «Інтерфейс», applied at once

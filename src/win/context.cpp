@@ -1359,6 +1359,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     groundmarks::skillCells(ui.skillCells);                // 3.0.11-beta.142: a ground skill's cells
     threatarcwin::setOn(config.view3dThreat);                  // 3.0.19-beta.36: the 3D view's threat's arc
     groundmarks::mouseCell(ui.mouseCell);                  // 3.0.16-beta.7: the cell under the mouse
+    groundmarks::wallCell(ui.wallCell);                    // 3.0.25-beta.3: red where one cannot walk
     uapad::runtime::setRing(ui.targetRing != TargetRing::Off);  // 3.0.11-beta.95: the pad's fake mark off then
     uapad::runtime::setDirectWalk(config.padWalk == PadWalk::Arrow);  // 3.0.11-beta.88: the stick without the mouse
     uapad::runtime::setTiles(ui.padTiles);                        // 3.0.11-beta.90: Start opens the tile

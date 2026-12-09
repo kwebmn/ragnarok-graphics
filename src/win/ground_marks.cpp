@@ -40,6 +40,7 @@ constexpr float kFadeInMs = 120, kFadeOutMs = 200;
 constexpr double kFlashMs = 450, kFlashHoldMs = 150;  // 3.0.11-beta.142: a cast's cells - whole, then fading
 constexpr double kRunMs = 600;
 constexpr uint32_t kMouseFill = 0x2EFFFFFF, kMouseLine = 0xA0FFFFFF;  // 3.0.16-beta.7: the cell under the mouse
+constexpr uint32_t kWallFill = 0x38E04848, kWallLine = 0xC0F05A5A;  // 3.0.25-beta.3: there, where one cannot walk
 
 struct Walk {
     WalkLook look = WalkLook::Chevrons;
@@ -145,10 +146,26 @@ uint32_t gameWaiting(uint32_t& skill) {
     return mode;
 }
 
+// 3.0.25-beta.3 (Reddit 9.12, a player: «convey the areas you cannot walk better than the original game»; the owner
+// «бери все»): whether a left click on the ground under the mouse would be the game's walk - the mode's cursor its
+// arrow (no monster, NPC, item or warp under it: cursors.act's action +0x38 0), nothing dragged (+0x32C) and its
+// +0x270 clear (set with its time by FUN_00551900, cleared 5 s on at 0x566EF0) - the game's ground handler
+// FUN_005664d0 shows no cell of its own while either is set
+bool clickWouldWalk() {
+    constexpr uint32_t kModeClass = 0x69F388, kCursorAction = 0x38, kNoCell = 0x270, kDrag = 0x32C;
+    const uint32_t mode = readGameMode();
+    uint32_t cls = 0, action = 1, noCell = 1, drag = 1;
+    return mode && readGame(mode, &cls, 4) && cls == kModeClass && readGame(mode + kCursorAction, &action, 4) &&
+           action == 0 && readGame(mode + kNoCell, &noCell, 4) && noCell == 0 && readGame(mode + kDrag, &drag, 4) &&
+           drag == 0;
+}
+
 struct State {
     TargetRing ring = TargetRing::Pad;
     bool cellsOn = true;  // 3.0.11-beta.142: [interface] skill_cells
     bool mouseCellOn = false;  // 3.0.16-beta.7: [interface] mouse_cell
+    bool wallCellOn = false;   // 3.0.25-beta.3: [interface] wall_cell
+    int wallTold = 0;          // its first red cells told the log
     bool timersOn = false;     // 3.0.16-beta.21: [interface] ground_timers
     int mouseTold = 0;
     uint32_t coloursSeen[4] = {};
@@ -295,6 +312,15 @@ void mouseCell(bool on) {
              on ? "the cell under the mouse in the new look" : "the game's own");
 }
 
+void wallCell(bool on) {
+    State& s = state();
+    if (on == s.wallCellOn) return;
+    s.wallCellOn = on;
+    s.wallTold = 0;
+    LOG_INFO("wall cell: [interface] wall_cell = %d - %s", on ? 1 : 0,
+             on ? "a red cell under the mouse where the character cannot walk" : "none there, as the game");
+}
+
 bool cancelGameAim(const char* why) {
     constexpr uint32_t kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kEndWait = 0x4E;
     using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
@@ -389,11 +415,15 @@ void draw(FrameRecord& record, int width, int height) {
                 }
         }
     }
+    // 3.0.25-beta.3: the cell under the mouse where a click would walk - red when the character cannot walk there (the
+    // .gat's type, looked at with the heights below)
+    int wallX = 0, wallY = 0;
+    const bool wallAsked = s.wallCellOn && !padNow && !aiming && lastPick(wallX, wallY) && clickWouldWalk();
     // 3.0.16-beta.21: the own walls', Pneuma's, Sanctuary's and traps' time rings
     std::vector<groundtimers::Ring> timeRings;
     if (s.timersOn) timeRings = groundunitswin::rings();
     if (!target && !next && !mate && !arrowShown && s.flashes.empty() && !aiming && !mouseCellShown &&
-        timeRings.empty())
+        timeRings.empty() && !wallAsked)
         return;
     float view[12];
     if (!readGameCamera(view)) return;
@@ -461,7 +491,7 @@ void draw(FrameRecord& record, int width, int height) {
     }
     float feet[3];
     int fw = 0, fh = 0, fcs = 0;
-    if ((!s.flashes.empty() || aiming || mouseCellShown || !timeRings.empty()) &&
+    if ((!s.flashes.empty() || aiming || mouseCellShown || !timeRings.empty() || wallAsked) &&
         readPlayerWorld(feet, fw, fh, fcs)) {  // .142: heights
         float sign = 0;
         const groundway::Heights* heights = heightsHere(s, feet, fw, fh, fcs, sign);
@@ -469,6 +499,17 @@ void draw(FrameRecord& record, int width, int height) {
             groundway::placeTris(groundway::cellsShape({{cellX, cellY}}, kMouseFill, kMouseLine, 1.0f, *heights, fcs,
                                                        sign, kLift),
                                  view, p, kBias, s.verts);
+        if (heights && wallAsked && !heights->walkable(wallX, wallY)) {  // 3.0.25-beta.3: a soft red square
+            const size_t before = s.verts.size();
+            groundway::placeTris(groundway::cellsShape({{wallX, wallY}}, kWallFill, kWallLine, 1.0f, *heights, fcs,
+                                                       sign, kLift),
+                                 view, p, kBias, s.verts);
+            if (s.wallTold < 8 && s.verts.size() > before) {
+                ++s.wallTold;
+                LOG_INFO("wall cell: %d, %d - the character cannot walk there (the .gat's type %u): red", wallX, wallY,
+                         unsigned(heights->types[size_t(wallY) * size_t(heights->w) + size_t(wallX)]));
+            }
+        }
         int px = 0, py = 0, pw = 0, ph = 0;
         if (heights && aiming && readPlayerCell(px, py, pw, ph)) {  // 3.0.11-beta.144: the mouse's aim, whole
             std::vector<std::pair<int, int>> cells;

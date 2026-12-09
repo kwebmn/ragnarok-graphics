@@ -20,9 +20,16 @@ namespace uagfx::groundway {
 struct Heights {
     int w = 0, h = 0;
     std::vector<float> corners;  // 4 a cell
+    // 3.0.25-beta.3 (Reddit 9.12, the owner «бери все» - a red cell where the character cannot walk): the cells' types,
+    // one a cell as the corners
+    std::vector<uint8_t> types;
     // The height at a place of the map in cells (x east, y north; a cell's middle at +0.5): between its cell's
     // corners; false off the map
     bool at(float x, float y, float& out) const;
+    // 3.0.25-beta.3: whether the game walks on the cell - every type but 1 (walls, deep water) and 5 (cliffs one shoots
+    // over), as its click's check FUN_00560210 and its cell under the mouse (FUN_005664d0 at 0x5669C5) take them;
+    // false off the map or with no types read
+    bool walkable(int x, int y) const;
 };
 bool parseGat(const std::string& bytes, Heights& out);
 

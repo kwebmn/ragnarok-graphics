@@ -235,7 +235,8 @@ std::vector<Group> build() {
                          B("interface.who_hits"), B("interface.target_ring"), B("interface.mob_card"),
                          B("interface.death_recap"), B("interface.screen_shake"), D("interface.quick_teleport"),
                          D("interface.esc_cutin"), D("interface.follow"), D("interface.skill_cells"),
-                         D("interface.mouse_cell"), D("interface.ground_timers"), D("interface.potion_warn"),
+                         D("interface.mouse_cell"), D("interface.wall_cell"), D("interface.ground_timers"),
+                         D("interface.potion_warn"),
                          D("interface.party_alarm")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecGround,
                         {B("interface.drop_names"), B("interface.drop_highlight"), B("interface.signs")}));
