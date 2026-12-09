@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.10 — what's new · 2026-12-09
+
+- Winter: Izlude's and Alberta's water now counts as a sea, not a lake. Their map files ring the map with a frame of flat ground 1–3 cells wide, and the sea test read that frame — so in winter Izlude's sea froze over like a lake (with «Ice on lakes and rivers»), and Alberta's sea never turned into the grey winter sea. Now the test looks past the frame; Prontera, Geffen and the fields stay as they were.
+
 # uaRO Graphics 3.0.25-beta.9 — what's new · 2026-12-09
 
 - Holiday under Direct3D 12: «Holiday» → «Always» did not reach the Direct3D 12 picture — there the garlands on the roofs and the hourly fireworks showed only on the holiday's own days (from 15 December). Now «Always» works under Direct3D 12 as under Direct3D 11.
