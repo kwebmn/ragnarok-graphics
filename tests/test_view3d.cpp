@@ -1285,3 +1285,25 @@ TEST(view3d_the_mouse_turn_is_followed_evenly) {
     view3d::followLook(a, b, 1.0f / 60.0f);
     CHECK((a.yaw > 355.0f || a.yaw < 5.0f) && a.pitch < 0.0f && a.pitch > -10.0f);  // through north
 }
+
+// 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check: after the 3D view, where it had looked south, the game's own
+// camera stayed turned so, a house over the character): the 3D view's end turns the game's own camera back
+TEST(view3d_end_turns_the_game_camera_back) {
+    using Why = view3d::TurnBack::Why;
+    // on the map it began on: the turn it had then - north, or the player's own (a building's turned by hand)
+    view3d::TurnBack t = view3d::turnBack(0.0f, "prontera", "prontera", std::nullopt);
+    CHECK(t.yaw == 0.0f && t.why == Why::Before);
+    t = view3d::turnBack(52.0f, "prt_in", "prt_in", 45.0f);
+    CHECK(t.yaw == 52.0f && t.why == Why::Before);
+    // on another: the turn that map's start put - a building's 45, a map's own
+    t = view3d::turnBack(0.0f, "prontera", "prt_in", 45.0f);
+    CHECK(t.yaw == 45.0f && t.why == Why::MapStart);
+    // outdoors the game keeps the turn it had: the one before the view
+    t = view3d::turnBack(310.0f, "prontera", "prt_fild08", std::nullopt);
+    CHECK(t.yaw == 310.0f && t.why == Why::KeptOutdoors);
+    // nothing known of it (not a number): the map start's, else the game's launch turn - north
+    t = view3d::turnBack(std::nanf(""), "prontera", "prontera", std::nullopt);
+    CHECK(t.yaw == 0.0f && t.why == Why::Launch);
+    t = view3d::turnBack(std::nanf(""), "prontera", "prt_in", 45.0f);
+    CHECK(t.yaw == 45.0f && t.why == Why::MapStart);
+}

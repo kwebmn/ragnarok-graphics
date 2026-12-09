@@ -260,3 +260,13 @@ TEST(camera_wide_view_is_the_3d_views) {
     setFov(15.0f);
     CHECK(!wideView());
 }
+
+// 3.0.25-beta.12 (the owner 9.12 «сделай»: the 2D camera turned back as the 3D view ends): the turn the game's start of
+// a map puts - a building's 45 (uaRO.exe 0x55a343), a map of its own camera its own (0x55a40a, put over the building's);
+// outdoors none - the game keeps the turn it had
+TEST(camera_map_start_turn_as_the_game_puts_it) {
+    CHECK(!mapStartTurn(false, false, 0).has_value());
+    CHECK(mapStartTurn(true, false, 0).value_or(-1.0f) == 45.0f);
+    CHECK(mapStartTurn(false, true, 90).value_or(-1.0f) == 90.0f);
+    CHECK(mapStartTurn(true, true, 300).value_or(-1.0f) == 300.0f);
+}

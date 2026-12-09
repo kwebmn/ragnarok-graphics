@@ -12,6 +12,25 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check's proposal): the game's own camera turned back as the
+        // 3D view ends - not left where the 3D view looked
+        {"camera_back_25b12", "3.0.25-beta.12", "",
+         {"The 2D camera after the 3D view: turned back as it was",
+          "2D-камера після 3D-режиму: повертається, як була",
+          "2D-камера после 3D-режима: возвращается, как была"},
+         {"In Prontera turn the 3D view on (its button on the interface or Ctrl+Shift+V), look the other way - south - "
+          "and leave it: the 2D camera is turned as it was before the 3D view (north, as a rule), not where the 3D view "
+          "looked; a house no longer hides the character. uaro-graphics.log: «3D view: the game's own camera turned "
+          "back to …». Went into a building while in the 3D view - after it the camera as the game puts it there (45°).",
+          "У Пронтері увімкніть 3D-режим (його кнопка на інтерфейсі або Ctrl+Shift+V), подивіться в інший бік — на "
+          "південь — і вийдіть: 2D-камера повернута так, як була до 3D-режиму (зазвичай на північ), а не туди, куди "
+          "дивився 3D-режим; будинок більше не закриває персонажа. У uaro-graphics.log: «3D view: the game's own "
+          "camera turned back to …». Зайшли в будинок у 3D-режимі — після виходу камера така, як гра ставить її там "
+          "(45°).",
+          "В Пронтере включите 3D-режим (его кнопка на интерфейсе или Ctrl+Shift+V), посмотрите в другую сторону — на "
+          "юг — и выйдите: 2D-камера повернута так, как была до 3D-режима (обычно на север), а не туда, куда смотрел "
+          "3D-режим; дом больше не закрывает персонажа. В uaro-graphics.log: «3D view: the game's own camera turned "
+          "back to …». Зашли в дом в 3D-режиме — после выхода камера такая, как игра ставит её там (45°)."}},
         // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28, the seasons' fourth beta): spring's blossom, the bright
         // autumn, the winter's windows, login screen, launcher and minimap
         {"winter_25b7", "3.0.25-beta.7", "effects.seasons",

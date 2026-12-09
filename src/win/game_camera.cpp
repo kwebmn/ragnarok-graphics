@@ -273,6 +273,23 @@ bool readCameraLimits(bool& outdoor, bool& ownLimits, int& limitFrom, int& limit
     return true;
 }
 
+std::optional<float> readMapStartTurn() {
+    const Asked asked(__builtin_return_address(0));
+    const uint32_t mode = gameMode();
+    if (!mode) return std::nullopt;
+    bool building = !g_startedOutdoor, own = g_startedOwn;
+    if (mode != g_startedMode) {  // its start not seen: the flags as the game holds them
+        int32_t outdoor = 1, ownLimits = 0;
+        if (!read(mode + camera::kModeOutdoor, &outdoor, 4) || !read(mode + camera::kModeOwnLimits, &ownLimits, 4))
+            return std::nullopt;
+        building = outdoor == 0;
+        own = ownLimits != 0;
+    }
+    int16_t ownYaw = 0;
+    if (own && !read(mode + camera::kModeOwnYaw, &ownYaw, 2)) return std::nullopt;
+    return camera::mapStartTurn(building, own, ownYaw);
+}
+
 bool keepCameraFree(bool wanted) {
     const Asked asked(__builtin_return_address(0));
     g_freeWanted = wanted;

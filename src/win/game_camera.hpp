@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -131,6 +132,9 @@ bool writeCameraPose(float yaw, float distance, bool exact);
 bool resetCameraPose();
 // the map's camera: outdoors or a building (as the game holds it now), its own limits (core::graphics_test zoomRange)
 bool readCameraLimits(bool& outdoor, bool& ownLimits, int& limitFrom, int& limitSpan);
+// 3.0.25-beta.12: the turn the game's start of the map now put (core camera::mapStartTurn: a building's 45, a map's own
+// camera's own; none outdoors) - by the flags its start left ([camera] indoor holds a building's outdoor flag at 1 since)
+std::optional<float> readMapStartTurn();
 // The game's memory read without a fault where nothing is mapped
 bool readGame(uint32_t address, void* out, size_t size);
 // 3.0.18-beta.161 (the owner: «делай 1 и 2»): the reads of the game's memory on its thread counted - each present
