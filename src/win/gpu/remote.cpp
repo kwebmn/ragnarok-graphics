@@ -373,6 +373,13 @@ void Remote::setMap(const std::string& map) {
     send(Msg::Map, buffer_);
 }
 
+void Remote::setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps) {  // 3.0.25-beta.3
+    buffer_.clear();
+    WireWriter w(buffer_);
+    bridge::writeMapWarps(w, map, warps);
+    send(Msg::MapWarps, buffer_);
+}
+
 void Remote::setDrawQuality(int anisotropy, bool alphaToCoverage, uint8_t aiKinds, uint8_t aiSprites) {
     buffer_.clear();
     WireWriter w(buffer_);

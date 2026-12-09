@@ -4216,7 +4216,8 @@ float4 weather3d_ps(FlakeOut i) : SV_Target {
 }
 
 // 1.7, the ground of the living world (ao.cpp applyGroundLife), before the characters, blended over by its alpha:
-// twinX sand drifting over desert ground in the wind (sand_drift), twinW the walls of a damp cave with water running
+// twinX sand drifting over desert ground in the wind (sand_drift); twinY (3.0.25-beta.3) the trodden paths (tex1 their
+// cells, twinH a cell's side, sourceClamp.xy their size); twinW the walls of a damp cave with water running
 // down them where light falls (wet_walls); 2.7.45: the snow's glints (twinY) gone. sharpen the time;
 // r0-r11 the view -> the world; the picture's copy t2.
 float4 ground_life_ps(PresentOut i) : SV_Target {
@@ -4291,6 +4292,38 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float3 wet = col * lerp(0.78, 0.9, up) + float3(0.55, 0.6, 0.65) * (along * 0.25 + run * 0.15);
             float k = sourceClamp.z * 0.8;
             o = lerp(o, wet, k / max(a + k, 1e-3));
+            a = saturate(max(a, k));
+        }
+    }
+    // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the
+    // paths trodden between the map's warps - tex1 a .gat cell a texel (core/trodden_paths texels: the tread, the
+    // ground's height), twinY on, twinH a cell's side, sourceClamp.xy the cells across and down. The grass on them worn
+    // towards earth, ragged at their edges; on what faces up within a few units of the ground's height alone (not a
+    // crown or a roof over a path), on green alone (the map's sand, earth and paving as they are)
+    if (twinY > 0.0) {
+        float2 cell = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5;
+        int2 most = int2(sourceClamp.xy) - 1;
+        int2 c0 = int2(floor(cell));
+        float2 f = cell - float2(c0);
+        int2 a0 = clamp(c0, int2(0, 0), most), a1 = clamp(c0 + 1, int2(0, 0), most);
+        float2 s00 = tex1.Load(int3(a0.x, a0.y, 0)).xy, s10 = tex1.Load(int3(a1.x, a0.y, 0)).xy;
+        float2 s01 = tex1.Load(int3(a0.x, a1.y, 0)).xy, s11 = tex1.Load(int3(a1.x, a1.y, 0)).xy;
+        float2 here = lerp(lerp(s00, s10, f.x), lerp(s01, s11, f.x), f.y);
+        float p = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? here.x : 0.0;
+        if (p > 0.004) {
+            float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
+            float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
+            float3 n = normalize(cross(d - u, r - l));
+            float3 nw = n.x * float3(r0, r1, r2) + n.y * float3(r3, r4, r5) + n.z * float3(r6, r7, r8);
+            float up = smoothstep(0.55, 0.85, abs(nw.y));
+            float onGround = 1.0 - smoothstep(4.0, 10.0, abs(w.y - here.y));
+            float hue = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+            float grassy = saturate((col.g - col.r) * 8.0 + 0.6) * saturate(hue * 5.0);
+            float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
+            float k = smoothstep(0.2, 0.7, p + (rag - 0.5) * 0.35) * up * onGround * grassy * 0.85;
+            float3 earth = float3(luma * 1.22, luma * 1.04, luma * 0.68);  // warm, as the maps' own dirt roads
+            float3 trod = lerp(col * float3(0.95, 0.88, 0.75), earth, 0.65);
+            o = lerp(o, trod, k / max(a + k, 1e-3));
             a = saturate(max(a, k));
         }
     }

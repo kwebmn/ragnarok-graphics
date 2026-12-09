@@ -1088,6 +1088,11 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxMorningFogHint, "", &E::morningFog},
         {"effects", "sand_drift", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSandDrift,
          Text::FxSandDriftHint, "", &E::sandDrift},
+        // 3.0.25-beta.3 (Reddit 9.12, the owner «бери все»): the paths trodden between a map's warps, two boxes
+        {"effects", "trodden_paths", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxTroddenPaths,
+         Text::FxTroddenPathsHint, "", &E::troddenPaths},
+        {"effects", "trodden_grass", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxTroddenGrass,
+         Text::FxTroddenGrassHint, "", &E::troddenGrass},
         {"effects", "wet_walls", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxWetWalls,
          Text::FxWetWallsHint, "", &E::wetWalls},
         {"effects", "swamp", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSwamp,

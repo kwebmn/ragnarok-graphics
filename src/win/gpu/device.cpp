@@ -2154,6 +2154,7 @@ void Renderer::Impl::destroy() {
     releaseCom(stepsPs);
     releaseCom(stepsData);
     releaseCom(trampleData);  // 2.6.8
+    releaseCom(troddenData);  // 3.0.25-beta.3
     releaseBloom();  // 0.78
     releaseCom(bloomDownPipeline);
     releaseCom(bloomBlurPipeline);
@@ -2501,6 +2502,7 @@ void Renderer::setMap(const std::string& map) {
     if (d3d11_) return d3d11_->setMap(map);  // 0.79: the region's look
     if (remote_) return remote_->setMap(map);
     impl_->mapWorld.setMap(map);
+    impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
     impl_->mapOutdoors = outdoors(map);  // 0.33: the open sky's effects
@@ -2532,6 +2534,15 @@ void Renderer::setGameDir(const std::string& dir) {
     if (remix_ || remote_) return;  // uaro-render64.exe is given it at its start
     impl_->gameDir = dir;  // 3.0.22-beta.8: the texel probe's picture
     impl_->mapWorld.setGameDir(dir);
+    impl_->trodden.setGameDir(dir);  // 3.0.25-beta.3: the map's .gat
+}
+
+// 3.0.25-beta.3: the map's warps (the driver's reference) - its trodden paths are made between them
+void Renderer::setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps) {
+    if (remix_) return;
+    if (d3d11_) return d3d11_->setMapWarps(map, warps);
+    if (remote_) return remote_->setMapWarps(map, warps);
+    impl_->trodden.setWarps(map, warps);
 }
 
 void Renderer::setCamera(bool valid, const float view[12], float targetZ) {

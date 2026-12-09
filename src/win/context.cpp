@@ -70,6 +70,7 @@
 #include "win/minimap_proto.hpp"
 #include "win/pack_pictures.hpp"
 #include "win/quest_progress_win.hpp"
+#include "win/reference_load.hpp"  // 3.0.25-beta.3: the map's warps (the trodden paths)
 #include "win/reference_window.hpp"
 #include "win/buff_column.hpp"
 #include "win/buff_overlay.hpp"
@@ -1610,6 +1611,18 @@ void Context::present(const Rect& source, bool waitForVblank) {
         }
     }
     watchNewMapTyping();  // 3.0.17-beta.20, 3.0.18-beta.186
+    // 3.0.25-beta.3 ([effects] trodden_paths, trodden_grass): the map's warps from the reference once it is read - the
+    // renderer joins them over the map's .gat into the paths trodden between them
+    if ((config.effects.troddenPaths || config.effects.troddenGrass) && !map_.empty() && warpsSent_ != map_)
+        if (const std::shared_ptr<const refindex::Index> index = reference::index()) {
+            std::vector<std::pair<int, int>> warps;
+            const auto it = index->maps.find(map_);
+            if (it != index->maps.end())
+                for (const refindex::Warp& w : it->second.warps) warps.emplace_back(w.x, w.y);
+            renderer->setMapWarps(map_, warps);
+            warpsSent_ = map_;
+            LOG_INFO("trodden paths: %s's %zu warps to the renderer", map_.c_str(), warps.size());
+        }
     // 3.0.18-beta.5 (the owner: «засветление стен» - the game's walls on in_sphinx1, moc_pryd05 half of the map's
     // light): the light uaRO.exe holds for the map (its way 0x74A858, diffuse 0x74A868, all round 0x74A828, as
     // FUN_004e4190 lights the ground by them), its environment at 0x7710B8 (the dark byte, the factors after it) and

@@ -41,6 +41,7 @@
 #include "win/gpu/sharp_art_stats.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/map_world.hpp"
+#include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
 #include "core/frame.hpp"
 #include "core/ground_light.hpp"
@@ -166,6 +167,7 @@ public:
         weather_ = weather::chosen(effects_.weatherKind, map);  // 2.6.22: the map's own, or the one chosen
         mistLogged_ = weatherLogged_ = false;
         mapWorld_.setMap(map);  // 2.5.1: its file - the lamps' lights
+        trodden_.newMap(map);   // 3.0.25-beta.3
         if (!map.empty()) fadeStart_ = waterTime();  // 2.5.2: the world comes in from black (0.83)
         groundMap_ = groundlight::Tally{};  // 3.0.22-beta.10: the new map's ground, its light map checked anew
         groundMapFrames_ = 0;
@@ -175,6 +177,11 @@ public:
     void setGameDir(const std::string& dir) {  // 2.5.1: the map files (3.0.24-beta.58: the horizon's bake too)
         gameDir_ = dir;
         mapWorld_.setGameDir(dir);
+        trodden_.setGameDir(dir);  // 3.0.25-beta.3: the map's .gat
+    }
+    // 3.0.25-beta.3: the map's warps (the driver's reference) - its trodden paths are made between them
+    void setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps) {
+        trodden_.setWarps(map, warps);
     }
     void noteObjectTexture(uint32_t id, uint8_t kind) { objectTextures_.note(id, objects::Kind(kind)); }  // 0.61
     void setUiSharp(bool sharp) { uiSharp_ = sharp; }
@@ -697,8 +704,15 @@ private:
     bool rainWetShown() const { return effects_.rainWet && effects_.weather && weather_ == weather::Kind::Rain; }
     bool groundLifeWanted() const {
         return groundLifePs_ && ((effects_.sandDrift && place_.sand) || (effects_.wetWalls && place_.cave) ||
-                                 seasonsShown() || rainWetShown());
+                                 seasonsShown() || rainWetShown() || troddenShown());
     }
+    // 3.0.25-beta.3: the trodden paths (as Direct3D 12's, impl.hpp) - their cells on the card as RG32F
+    bool troddenWanted() const { return (effects_.troddenPaths || effects_.troddenGrass) && grass_; }
+    bool troddenShown() const {
+        return effects_.troddenPaths && grass_ && trodden_.made() && !trodden_.made()->texels.empty() &&
+               !troddenFailed_;
+    }
+    bool uploadTrodden();
     bool grass3dWanted() const {  // 3.0.19-beta.37
         return effects_.grass && effects_.grassAmount > 0 && effects_.grass3d && grass3dVs_ && grass3dPs_ &&
                grass3dRootsPs_ &&
@@ -1015,6 +1029,11 @@ private:
     bool roomsFailed_ = false;
     ID3D11Texture2D* trampleData_ = nullptr;    // its texels (grass_ps's t1)
     ID3D11ShaderResourceView* trampleSrv_ = nullptr;
+    TroddenWorker trodden_;  // 3.0.25-beta.3
+    ID3D11Texture2D* troddenData_ = nullptr;
+    ID3D11ShaderResourceView* troddenSrv_ = nullptr;
+    int troddenWidth_ = 0, troddenHeight_ = 0;
+    bool troddenFailed_ = false;
     bool trampleFailed_ = false;
     std::vector<map::Point> frameFeet_;  // the round shadows' middles drawn this frame, in the world
     bool stepsDone_ = false, stepsLogged_ = false, desert_ = false;

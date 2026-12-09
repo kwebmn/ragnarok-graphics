@@ -63,7 +63,8 @@ Group group(Area area, Text name, std::vector<Said> rows) {
 // (core/settings/effects_layout). The boxes below are details - a group shows seven basic rows at most.
 const char* const kDetailBoxes[] = {"no_server_night", "morning_fog",  "aura_portals", "footprints",  "round_light",
                                     "hit_flash",       "death_flash",  "body_tints",   "body_stamp",  "map_glows",
-                                    "glint",           "ground_seams", "tree_tints",   "dew"};
+                                    "glint",           "ground_seams", "tree_tints",   "dew",
+                                    "trodden_paths",   "trodden_grass"};  // 3.0.25-beta.3
 struct EffectNeed {
     const char* key;
     const char* needs;
@@ -71,6 +72,7 @@ struct EffectNeed {
 const EffectNeed kEffectNeeds[] = {
     {"effects.footprints", "effects.actor_shadows"}, {"effects.skill_sparks", "effects.fire_light"},
     {"effects.flowers", "effects.grass"},            {"effects.dew", "effects.grass"},
+    {"effects.trodden_grass", "effects.grass"},  // 3.0.25-beta.3
     {"effects.swamp", "effects.water"},              {"effects.world_reflections", "effects.water"},
     {"effects.ripples", "effects.water"},            {"effects.rain_wet", "effects.weather"},
     {"effects.wet_ground", "effects.weather"},       {"effects.night_windows", "effects.materials"},

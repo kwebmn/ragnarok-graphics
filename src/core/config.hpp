@@ -588,6 +588,11 @@ struct EffectSettings {
     bool sandDrift = false;
     // (2.7.45: snow_sparkle gone - after three rounds in Lutie its glints were hardly seen; the user: «может уберем»)
     bool wetWalls = false;
+    // 3.0.25-beta.3 (Reddit 9.12, a player's remake: «created paths connecting the map portals»; the owner «бери
+    // все»): the paths trodden between a map's warps (core/trodden_paths) where the grass grows - the ground's tint on
+    // them (ground_life_ps) and the grass thinned on them, each a box of its own. Off by default.
+    bool troddenPaths = false;
+    bool troddenGrass = false;
     // 1.7.2: the living world, the water (with water): swamp - a swamp's bubbles and mist. Off by default. (2.7.2: the
     // fish under the surface and the surf - its swash and the wet sand above it - gone at the user's word: too faint
     // to be seen; the foam along the shore stays the water's own, water_foam.)

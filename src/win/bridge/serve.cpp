@@ -172,6 +172,12 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
             if (rd.ok()) renderer_.setMap(map);
             break;
         }
+        case Msg::MapWarps: {  // 3.0.25-beta.3: the trodden paths' ends
+            std::string map;
+            std::vector<std::pair<int, int>> warps;
+            if (uagfx::bridge::readMapWarps(rd, map, warps)) renderer_.setMapWarps(map, warps);
+            break;
+        }
         default: return false;
     }
     return true;

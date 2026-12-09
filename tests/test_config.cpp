@@ -286,6 +286,15 @@ TEST(config_effects_shadows_and_light) {
     CHECK(parseConfig("[effects]\nao_strength = 101\nglow_light = -5\n").effects == d);
 }
 
+// 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the paths
+// trodden between a map's warps - the ground's tint and the grass thinned on them, each a box of its own, both off
+TEST(config_effects_trodden_paths) {
+    const EffectSettings d = parseConfig("").effects;
+    CHECK(!d.troddenPaths && !d.troddenGrass);
+    const EffectSettings e = parseConfig("[effects]\ntrodden_paths = 1\ntrodden_grass = 1\n").effects;
+    CHECK(e.troddenPaths && e.troddenGrass);
+}
+
 TEST(config_effects_colour) {
     // 0.21: the picture's colours, off unless asked for; contrast and brightness 50-150 %. 3.0.25-beta.3 (the owner
     // 9.12 «бери все», after players on Reddit called a remake's colours «eye-searing»): saturation and contrast start

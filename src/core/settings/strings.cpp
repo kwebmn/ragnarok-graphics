@@ -2610,6 +2610,23 @@ constexpr Entry kTexts[] = {
      "In the desert about Morroc and Veins the wind drives thin streams of sand over the ground (Direct3D 12).",
      "У пустелі довкола Морока й Вейнсу вітер жене по землі тонкі струмені піску (Direct3D 12).",
      "В пустыне вокруг Морока и Вейнса ветер гонит по земле тонкие струйки песка (Direct3D 12)."},
+    // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»)
+    {Text::FxTroddenPaths, "Trodden paths", "Протоптані стежки", "Протоптанные тропы"},
+    {Text::FxTroddenPathsHint,
+     "On the fields the grass is worn into earthen paths between the map's portals: where the ways meet they join "
+     "into one, where they part they grow fainter. On grass only - the map's own roads stay as drawn.",
+     "На полях трава витоптана в земляні стежки між порталами карти: де шляхи сходяться, вони зливаються в одну "
+     "стежку, де розходяться - бліднуть. Лише на траві - дороги самої карти лишаються як намальовані.",
+     "На полях трава вытоптана в земляные тропы между порталами карты: где пути сходятся, они сливаются в одну "
+     "тропу, где расходятся - бледнеют. Только на траве - дороги самой карты остаются как нарисованы."},
+    {Text::FxTroddenGrass, "Grass thinned on the paths", "Рідша трава на стежках", "Реже трава на тропах"},
+    {Text::FxTroddenGrassHint,
+     "The blades of grass thin out along the trodden paths between the map's portals: none on a path's middle, "
+     "ragged at its edges. Works with Grass on; the paths' own colour is the box above.",
+     "Травинки рідшають уздовж протоптаних стежок між порталами карти: посередині стежки їх немає, по краях - "
+     "нерівно. Працює з увімкненою травою; колір самих стежок - пункт вище.",
+     "Травинки редеют вдоль протоптанных троп между порталами карты: посередине тропы их нет, по краям - "
+     "неровно. Работает с включённой травой; цвет самих троп - пункт выше."},
     {Text::FxWetWalls, "Water running down the walls", "Вода стікає стінами", "Вода стекает по стенам"},
     {Text::FxWetWallsHint,
      "In damp caves and dungeons thin trickles of water run down the walls where the light falls on them "

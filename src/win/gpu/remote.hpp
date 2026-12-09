@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/game_models.hpp"
@@ -52,6 +53,7 @@ public:
     void sendGameModel(const gamemodels::Node& n);             // 3.0.20-beta.3
     void sendGameModelsFrame(const gamemodels::Frame& f);      // 3.0.20-beta.4
     void setMap(const std::string& map);
+    void setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps);  // 3.0.25-beta.3
     void sendIcon(uint64_t key, int width, int height, const uint32_t* argb);
     void setIconSink(Renderer::IconSink sink, void* context) {
         iconSink_ = sink;

@@ -271,6 +271,10 @@ void Renderer::Impl::dropHalls() {
     // its joints and blinked as the camera moved)
     if (mapWorld.bareKnown())
         ground_cells::dropWhere(groundCells, [this](float x, float z) { return mapWorld.bareAt(x, z); });
+    // 3.0.25-beta.3 ([effects] trodden_grass): nor on the trodden paths' middles, thinned unevenly at their edges
+    if (effects.troddenGrass && mapGrass)
+        if (const TroddenWorker::Made* t = trodden.made())
+            ground_cells::dropWhere(groundCells, [t](float x, float z) { return trodden::thinned(t->mask, x, z); });
     if (!mapWorld.hallsKnown()) return;
     const size_t n = ground_cells::dropWhere(groundCells, [this](float x, float z) { return mapWorld.insideAt(x, z); });
     if (n == 0 || hallsLogged) return;
@@ -286,8 +290,10 @@ void Renderer::Impl::useOwnCells() {
     if (!g || g->serial != ownState.serial || g->wallsOnly || g->nearOnly) return;  // .23-b6; .24-b62 the game's
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     const int axesKey = (axes.x < 0 ? 1 : 0) | (axes.y < 0 ? 2 : 0) | (axes.z < 0 ? 4 : 0) | 8;
-    if (groundCellsFrom == g->serial && ownCellsAxes == axesKey) return;  // they are the own ground's already
-    if (ownCellsOf != g->serial || ownCellsAxes != axesKey) {
+    // 3.0.25-beta.3: the trodden paths made since (their grass thinned) - the cells again
+    const unsigned troddenKey = effects.troddenGrass && mapGrass && trodden.made() ? trodden.serial() : 0;
+    if (groundCellsFrom == g->serial && ownCellsAxes == axesKey && ownCellsTrodden == troddenKey) return;
+    if (ownCellsOf != g->serial || ownCellsAxes != axesKey || ownCellsTrodden != troddenKey) {
         LARGE_INTEGER from, to, frequency;
         QueryPerformanceCounter(&from);
         // made with the map (MapWorld's thread) for the file's own axes; any other: here, now
@@ -301,6 +307,7 @@ void Renderer::Impl::useOwnCells() {
         ownCells = groundCells;
         ownCellsOf = g->serial;
         ownCellsAxes = axesKey;
+        ownCellsTrodden = troddenKey;
         QueryPerformanceCounter(&to);
         QueryPerformanceFrequency(&frequency);
         size_t with = 0;
