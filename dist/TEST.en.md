@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.12 — what's new · 2026-12-09
+
+- 3D view: on leaving it the 2D camera turns back as it was before the 3D view (north, as a rule). It used to stay turned where the 3D view had looked, and a house could hide the character. If you moved to another map in the 3D view, the camera is as the game puts it there: 45° in buildings, outdoors as it was. The same after leaving for the character select from the 3D view.
+
 # uaRO Graphics 3.0.25-beta.11 — what's new · 2026-12-09
 
 - Winter: snow no longer lies on the water. The game's water writes no depth, and «Snow in winter» saw the sea's floor under it — flat and facing up — and covered it with snow over the water's colour: Izlude's sea stayed white, Alberta's had light streaks. Now the snow stops at the water's edge — where the grass does.
