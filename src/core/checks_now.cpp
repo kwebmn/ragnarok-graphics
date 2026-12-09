@@ -12,6 +12,69 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths joining the map's portals; the owner «бери все»): the
+        // paths trodden between the portals on the fields, off at first
+        {"trodden_paths_25b3", "3.0.25-beta.3", "effects.trodden_paths",
+         {"Trodden paths between the portals on the fields", "Протоптані стежки між порталами на полях",
+          "Протоптанные тропы между порталами на полях"},
+         {"Turn on Alt+O → «Picture» → «Ground and walls» → «In detail · N ›» → «Trodden paths», and in «Grass and "
+          "trees» → «In detail · N ›» → «Grass thinned on the paths» (with «Grass» on). Go out to a field - "
+          "prt_fild08 south of Prontera, pay_fild01: within a few seconds the grass between the map's portals is worn "
+          "into earthen paths; where two ways meet they run as one, where they part each branch is fainter; the map's "
+          "own roads stay as drawn; no path over a wall, a cliff or water. The blades of grass thin out on the paths, "
+          "ragged at their edges. uaro-graphics.log: «trodden paths: prt_fild08 - N warps joined, …» and «living "
+          "ground: on prt_fild08 (…, the trodden paths)».",
+          "Увімкніть Alt+O → «Картинка» → «Земля і стіни» → «Детально · N ›» → «Протоптані стежки», а в «Трава й "
+          "дерева» → «Детально · N ›» → «Рідша трава на стежках» (з увімкненою «Трава»). Вийдіть у поле - prt_fild08 "
+          "на південь від Пронтери, pay_fild01: за кілька секунд трава між порталами карти протоптується в земляні "
+          "стежки; де два шляхи сходяться, вони йдуть одним, де розходяться - кожна гілка блідіша; власні дороги "
+          "карти лишаються як намальовані; жодної стежки через стіну, урвище чи воду. Травинки на стежках рідшають, "
+          "нерівно по краях. У uaro-graphics.log: «trodden paths: prt_fild08 - N warps joined, …» і «living ground: "
+          "on prt_fild08 (…, the trodden paths)».",
+          "Включите Alt+O → «Картинка» → «Земля и стены» → «Подробно · N ›» → «Протоптанные тропы», а в «Трава и "
+          "деревья» → «Подробно · N ›» → «Реже трава на тропах» (при включённой «Трава»). Выйдите в поле - "
+          "prt_fild08 к югу от Пронтеры, pay_fild01: через несколько секунд трава между порталами карты "
+          "протаптывается в земляные тропы; где два пути сходятся, они идут одним, где расходятся - каждая ветка "
+          "бледнее; собственные дороги карты остаются как нарисованы; ни одной тропы через стену, обрыв или воду. "
+          "Травинки на тропах редеют, неровно по краям. В uaro-graphics.log: «trodden paths: prt_fild08 - N warps "
+          "joined, …» и «living ground: on prt_fild08 (…, the trodden paths)»."}},
+        // 3.0.25-beta.3 (Reddit 9.12: «convey the areas you cannot walk»; the owner «бери все»): the cell under the
+        // mouse red over a wall, deep water or a cliff, off at first
+        {"wall_cell_25b3", "3.0.25-beta.3", "interface.wall_cell",
+         {"A red cell under the mouse where one cannot walk", "Червона клітинка під мишею, де не пройти",
+          "Красная клетка под мышью, где не пройти"},
+         {"Turn on Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Red cell where you can't walk». Hold the "
+          "mouse over a wall, a house, deep water or a cliff: the cell under it is a soft red square; over ground one "
+          "can walk on - nothing (or the white «Cell under the mouse» if that is on). While an item is dragged or a "
+          "skill aimed - no red. A click there still walks to the nearest place one can reach, as the game always "
+          "did. uaro-graphics.log: «wall cell: X, Y - the character cannot walk there (the .gat's type N): red».",
+          "Увімкніть Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Червона клітинка, де не пройти». Наведіть "
+          "мишу на стіну, будинок, глибоку воду чи урвище: клітинка під нею - м'який червоний квадрат; над землею, "
+          "якою можна йти, - нічого (або біла «Клітинка під мишею», якщо вона ввімкнена). Поки тягнете річ чи цілите "
+          "вміння - червоної немає. Клік туди, як і завжди в грі, веде до найближчого місця, куди можна пройти. У "
+          "uaro-graphics.log: «wall cell: X, Y - the character cannot walk there (the .gat's type N): red».",
+          "Включите Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Красная клетка, где не пройти». Наведите мышь "
+          "на стену, дом, глубокую воду или обрыв: клетка под ней - мягкий красный квадрат; над землёй, по которой "
+          "можно идти, - ничего (или белая «Клетка под мышью», если она включена). Пока тащите вещь или целитесь "
+          "умением - красной нет. Клик туда, как и всегда в игре, ведёт к ближайшему месту, куда можно пройти. В "
+          "uaro-graphics.log: «wall cell: X, Y - the character cannot walk there (the .gat's type N): red»."}},
+        // 3.0.25-beta.3 (Reddit 9.12: a remake's colours «eye-searing», its materials «too realistic»; the owner
+        // «бери все»): the grade from 100 %, the materials' glint in the surface's own colour
+        {"colours_as_game_25b3", "3.0.25-beta.3", "effects.grade",
+         {"Colours as the game's: saturation and contrast from 100 %",
+          "Кольори як у грі: насиченість і контраст від 100 %", "Цвета как в игре: насыщенность и контраст от 100 %"},
+         {"Alt+O → «Picture» → «Whole screen» → «Colour» → «In detail · N ›»: «Saturation» and «Contrast» stand at "
+          "100 % (were 115 and 108) if you never moved them; your own values stay. With «Colour» on, the world's "
+          "colours are the game's, not richer. With «Materials: stone, brick, bark» on («Ground and walls»), the "
+          "glints on roofs and walls are their own colour: a red roof glints reddish, not white.",
+          "Alt+O → «Картинка» → «Весь екран» → «Колір» → «Детально · N ›»: «Насиченість» і «Контраст» стоять на "
+          "100 % (були 115 і 108), якщо ви їх не рухали; ваші власні значення лишаються. З увімкненим «Колір» "
+          "кольори світу як у грі, не яскравіші. З «Матеріали: камінь, цегла, кора» («Земля і стіни») відблиски на "
+          "дахах і стінах - їхнього власного кольору: червоний дах блищить червонуватим, не білим.",
+          "Alt+O → «Картинка» → «Весь экран» → «Цветокоррекция» → «Подробно · N ›»: «Насыщенность» и «Контраст» "
+          "стоят на 100 % (были 115 и 108), если вы их не двигали; ваши собственные значения остаются. С включённой "
+          "«Цветокоррекцией» цвета мира как в игре, не ярче. С «Материалы: камень, кирпич, кора» («Земля и стены») "
+          "блики на крышах и стенах - их собственного цвета: красная крыша блестит красноватым, не белым."}},
         // 3.0.25-beta.2 (R-GX33QA, a tester: «випустив пета через інкубатор і персонаж не може двигатись»): a
         // purchase or a sale by the shop's own packet ends the NPC's deal as the game's own OK does (the game mode's
         // 0x2B) - before, the game stayed «talking to an NPC» and took no click on the ground for a walk till another
