@@ -7,6 +7,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/climate.hpp"
 #include "core/game_camera.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
@@ -149,6 +150,9 @@ bool Renderer::Impl::applyWaterfalls() {
     c.uiPixels[0] = float(w);
     c.uiPixels[1] = float(h);
     c.sharpen = waterTime();
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 13): frozen where the lakes freeze (waterfall_ps)
+    if (effects.seasons && effects.seasonFalls && mapOutdoors)
+        c.footprint = climate::iceIn(climate::of(mapName), mapYear.snow);
     list->SetGraphicsRoot32BitConstants(kRootConstants, kConstantCount, &c, 0);
     list->SetGraphicsRootDescriptorTable(kRootSamplers, samplerTable(linearClamp, linearClamp, 0));
     list->SetGraphicsRootDescriptorTable(kRootTextures, textureTable(sceneColorSrv, sceneColorSrv));
@@ -160,7 +164,9 @@ bool Renderer::Impl::applyWaterfalls() {
     boundPipeline = nullptr;  // the next draws bind everything again
     boundTextures = boundSamplers = ~0ull;
     pass = kPassNone;
-    if (!waterfallsLogged) LOG_INFO("waterfalls: the map file's drawn (%u in view)", unsigned(vertices.size() / 6));
+    if (!waterfallsLogged)
+        LOG_INFO("waterfalls: the map file's drawn (%u in view)%s", unsigned(vertices.size() / 6),
+                 c.footprint > 0.0f ? ", frozen" : "");
     waterfallsLogged = true;
     return true;
 }

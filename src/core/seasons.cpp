@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/climate.hpp"
+#include "core/weather.hpp"
 
 namespace uagfx::seasons {
 
@@ -22,6 +23,7 @@ Look of(const std::string& map, int month, bool outdoors, const living::Place& p
     }
     if (winter == climate::Winter::None || place.flowers == 3) return l;  // no seasons in the tropics
     l.snow = climate::snowIn(winter, month);
+    l.wet = climate::thawIn(winter, month);  // 3.0.25-beta.5 (item 5): the thaw's puddles
     if (l.snow > 0.0f) l.dry = 0.3f;
     switch (month) {
     case 3: l.lush = l.snow > 0.0f ? 0.0f : 0.3f; break;
@@ -56,10 +58,39 @@ Look ease(const Look& shown, const Look& target, float seconds, float fadeSecond
     l.snow = toward(shown.snow, target.snow, step);
     l.dry = toward(shown.dry, target.dry, step);
     l.lush = toward(shown.lush, target.lush, step);
+    l.wet = toward(shown.wet, target.wet, step);
     return l;
 }
 
-bool same(const Look& a, const Look& b) { return a.snow == b.snow && a.dry == b.dry && a.lush == b.lush; }
+bool same(const Look& a, const Look& b) {
+    return a.snow == b.snow && a.dry == b.dry && a.lush == b.lush && a.wet == b.wet;
+}
+
+float fallenAt(double unixSeconds) {
+    const double length = double(2 * weather::kSnowRise + weather::kSnowHold);
+    float most = 0.0f;
+    for (int back = 0; back < 2; ++back) {  // this span's snowfall and the last one's, perhaps still melting
+        const double into = unixSeconds - weather::snowfallStart(unixSeconds - back * double(weather::kSnowEvery));
+        if (into <= 0.0) continue;
+        const double f = into <= length ? into / length : 1.0 - (into - length) / kMeltSeconds;
+        most = std::max(most, float(std::clamp(f, 0.0, 1.0)) * kFallen);
+    }
+    return most;
+}
+
+Look withFallen(Look l, float fallen) {
+    if (l.snow > 0.0f) l.snow = std::min(1.0f, l.snow + std::max(fallen, 0.0f));
+    return l;
+}
+
+Cool coolOf(float snowLying) {
+    static const float kCool[3] = {-0.045f, -0.02f, 0.03f};
+    const float w = std::clamp(snowLying / 0.6f, 0.0f, 1.0f);
+    Cool c;
+    for (int k = 0; k < 3; ++k) c.tint[k] = 1.0f + w * kCool[k];
+    c.saturation = 1.0f - 0.08f * w;
+    return c;
+}
 
 int monthFor(int choice, int localMonth) {
     static const int kMonths[kSeasons] = {0, 4, 7, 10, 1};  // April, July, October, January

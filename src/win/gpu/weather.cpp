@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/climate.hpp"
 #include "core/game_camera.hpp"
+#include "core/trees.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 
@@ -81,10 +83,13 @@ bool Renderer::Impl::applyWeather() {
     c.scale = float(upscale ? worldScale : scale);
     c.uiPixels[0] = float(w);
     c.uiPixels[1] = float(h);
-    c.twin[0] = float(int(mapWeather));
-    c.footprint = float(std::clamp(effects.weatherAmount, 0, 200)) / 100.0f;
+    // 3.0.25-beta.5 (the seasons page's 15, 16): the map's own weather, or the schedule's snow where the land's winter
+    // lays snow (as much of it as has come), a heavy winter's blizzard in it
+    const weather::Now sky = weatherNow();
+    c.twin[0] = float(int(sky.kind));
+    c.footprint = float(std::clamp(effects.weatherAmount, 0, 200)) / 100.0f * sky.amount;
     // 0.70: no weather of the map's own - motes, weather_ps's kinds 5 (pollen) and 6 (dust); the pollen fewer at night
-    const bool motes = !mapWeatherWanted();
+    const bool motes = sky.kind == weather::Kind::None;
     if (motes) {
         const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
         c.twin[0] = mapOutdoors ? 5.0f : 6.0f;
@@ -114,6 +119,23 @@ bool Renderer::Impl::applyWeather() {
     } else {
         stormTold = false;
     }
+    // 3.0.25-beta.5 (item 16): a heavy winter's blizzard - its snow thick and fast on the wind, its air white over it
+    // (weather_ps's kind 7)
+    if (sky.blizzard > 0.0f) {
+        c.footprint *= 1.0f + 2.0f * sky.blizzard;
+        c.sourceRect[3] *= 1.0f + 2.0f * sky.blizzard;
+        if (!blizzardTold) LOG_INFO("weather: a blizzard over %s ([effects] season_blizzard)", mapName.c_str());
+        blizzardTold = true;
+    } else {
+        blizzardTold = false;
+    }
+    if (!motes && sky.kind != mapWeather) {
+        if (!snowfallTold)
+            LOG_INFO("weather: the winter's snowfall over %s ([effects] season_snowfall)", mapName.c_str());
+        snowfallTold = true;
+    } else {
+        snowfallTold = false;
+    }
     if (motes && !mapOutdoors && effects.litDust) {  // 1.23: the dust shows in the light (weather_ps)
         if (!copySceneColor()) return false;
         c.twin[1] = 1.0f;
@@ -132,7 +154,7 @@ bool Renderer::Impl::applyWeather() {
     const weather::QuadCells cells = weather::quadCells(kind, float(w) / c.scale, float(h) / c.scale);
     const uint32_t particles = cells.count[0] + cells.count[1] + cells.count[2];
     if (!weatherLogged)
-        LOG_INFO("weather: %s over %s%s", motes ? (mapOutdoors ? "pollen" : "dust") : weatherName(mapWeather),
+        LOG_INFO("weather: %s over %s%s", motes ? (mapOutdoors ? "pollen" : "dust") : weatherName(sky.kind),
                  mapName.c_str(),
                  quads ? (", " + std::to_string(particles) + " cells' particles as quads").c_str() : "");
     weatherLogged = true;
@@ -146,9 +168,16 @@ bool Renderer::Impl::applyWeather() {
     } else if (!(worldPass(pso, w, h, c, sceneColorSrv, false))) {
         return false;
     }
+    if (sky.blizzard > 0.0f) {  // 3.0.25-beta.5: the blizzard's white air over its snow
+        Constants air = c;
+        air.twin[0] = 7.0f;
+        air.twin[2] = sky.blizzard;
+        air.twin[3] = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;  // dimmer by night
+        if (!worldPass(pso, w, h, air, sceneColorSrv, false)) return false;
+    }
     // 0.64: the rain's splashes on the ground, where it is known (the camera read)
     ID3D12PipelineState* splash = alphaPipeline(splashPs, splashPipelines, upscale ? 1 : samples, "rain's splashes");
-    if (motes || mapWeather != weather::Kind::Rain || !effects.rainSplashes || !viewToWorldValid || !splash)
+    if (motes || sky.kind != weather::Kind::Rain || !effects.rainSplashes || !viewToWorldValid || !splash)
         return true;  // 2.4: the splashes a box of their own
     if (!copySceneDepth()) return false;
     const camera::Projection proj = camera::projectionFor(gameWidth, gameHeight);
@@ -204,6 +233,70 @@ bool Renderer::Impl::applyWeather3d(int kind, const weather3d::Field& f) {
                  kind, mapName.c_str(), f.count, double(f.side), double(f.high));
     }
     return worldPass(pso, w, h, c, sceneColorSrv, true, kNoSrv, nullptr, f.vertices());
+}
+
+// 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, items 5, 12-19)
+int Renderer::Impl::monthShown() const { return seasons::monthFor(effects.season, trees::monthNow()); }
+
+weather::Now Renderer::Impl::weatherNow() const {
+    if (!effects.weather || effects.weatherAmount <= 0 || !weatherPs) return weather::Now{weather::Kind::None};
+    const bool lies = effects.seasons && mapOutdoors && mapYear.snow > 0.0f;
+    return weather::now(mapWeather, effects.seasons && effects.seasonSnowfall,
+                        effects.seasons && effects.seasonBlizzard, lies, climate::of(mapName) == climate::Winter::Heavy,
+                        wallSeconds());
+}
+
+void Renderer::Impl::takeWeather() {
+    mapWeatherChosen = weather::chosen(effects.weatherKind, mapName);
+    mapWeather =
+        weather::drawnKind(effects.weatherKind, mapName, monthShown(), effects.seasons && effects.seasonSnowfall);
+    // the testers' clock: when the schedule's snow comes here next
+    if (effects.weather && effects.seasons && effects.seasonSnowfall && mapOutdoors && mapYear.snow > 0.0f &&
+        mapWeather == weather::Kind::None) {
+        const double wait = weather::untilSnowfall(wallSeconds());
+        if (wait <= 0.0)
+            LOG_INFO("weather: the winter's snowfall over %s now", mapName.c_str());
+        else
+            LOG_INFO("weather: the winter's next snowfall over %s in %d min", mapName.c_str(), int(wait / 60.0 + 0.5));
+    }
+}
+
+seasons::Look Renderer::Impl::yearShown() const {
+    if (!effects.seasons || !effects.seasonSnowfall || !effects.seasonDrifts || !mapOutdoors) return mapYear;
+    return seasons::withFallen(mapYear, seasons::fallenAt(wallSeconds()));
+}
+
+bool Renderer::Impl::coolWanted() const {
+    return effects.seasons && effects.seasonCool && mapOutdoors && mapYear.snow > 0.0f;
+}
+
+float Renderer::Impl::winterSky() const {
+    return effects.seasons && effects.seasonSky && mapOutdoors ? std::clamp(mapYear.snow / 0.5f, 0.0f, 1.0f) : 0.0f;
+}
+
+// the map's water a sea's: a sixth of its outline under its water at least (core ground_heights::rimUnderWater) - a
+// river runs out at two places of it, a lake none
+bool Renderer::Impl::seaWater() const {
+    if (seaOf != mapName) {
+        const ground_heights::Ground* g = mapWorld.ground();
+        const rsw::World* w = mapWorld.world();
+        if (!g || !w) return false;  // not read yet: no ice, no sea till it is
+        seaKept = w->waterKnown && ground_heights::rimUnderWater(*g, w->waterLevel) >= 1.0f / 6.0f;
+        seaOf = mapName;
+        LOG_INFO("water: %s's a %s", mapName.c_str(), seaKept ? "sea" : "lake or river (no sea)");
+    }
+    return seaKept;
+}
+
+float Renderer::Impl::iceNow() const {
+    if (!effects.seasons || !effects.seasonIce || !mapOutdoors) return 0.0f;
+    const float ice = climate::iceIn(climate::of(mapName), mapYear.snow);
+    return ice > 0.0f && mapWorld.ground() && !seaWater() ? ice : 0.0f;
+}
+
+float Renderer::Impl::winterSeaNow() const {
+    if (!effects.seasons || !effects.seasonSea || !mapOutdoors || mapYear.snow <= 0.0f) return 0.0f;
+    return seaWater() ? std::clamp(mapYear.snow / 0.5f, 0.0f, 1.0f) : 0.0f;
 }
 
 const char* weatherName(weather::Kind k) {

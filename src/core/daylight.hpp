@@ -15,6 +15,10 @@ struct Light {
 
 // minute: of the day, 0-1439; below 0 the cycle is off - the usual sun (as from behind the camera's left), no tint.
 Light at(int minute);
+// 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, item 18): the winter's short day - the clock's minute
+// as the day's own, the sun up at 6:00 and down at 20:00 of it: `shortDay` 0 the usual (the minute as it is), 1 the
+// deepest winter's - up at 7:30, down at 17:00, the night the longer
+int winterMinute(int minute, float shortDay);
 
 // 2.6.11, [effects] clock: the time of day all that goes by the hour takes (the day's sun, the night, the creatures
 // of the day, the dew, the morning fog) - the computer's clock, or a moment the player chose, kept fixed: dawn 6:30,

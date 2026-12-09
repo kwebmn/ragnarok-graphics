@@ -51,6 +51,17 @@ int Lapse::minute(double now, double perSecond) {
     return std::clamp(int(minute_), 0, 1439);
 }
 
+int winterMinute(int minute, float shortDay) {
+    const float s = std::clamp(shortDay, 0.0f, 1.0f);
+    if (!(s > 0.0f) || minute < 0) return minute;
+    const double rise = 360.0 + 90.0 * s, set = 1200.0 - 180.0 * s;  // 7:30 and 17:00 at the deepest
+    const double m = double(minute % 1440);
+    const double own = m >= rise && m <= set ? 360.0 + (m - rise) * 840.0 / (set - rise)
+                                             : 1200.0 + std::fmod(m - set + 1440.0, 1440.0) * 600.0 /
+                                                            (1440.0 - (set - rise));
+    return int(std::lround(own)) % 1440;
+}
+
 Light at(int minute) {
     Light l;
     if (minute < 0) return l;

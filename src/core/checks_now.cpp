@@ -12,6 +12,62 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's second beta): its
+        // air and water - the schedule's snowfall and the snow it lays, the north's blizzards, ice, frozen falls, the
+        // sea, the sky, the short day, the cool colours
+        {"winter_25b5", "3.0.25-beta.5", "effects.seasons",
+         {"Winter's air and water: snowfalls, blizzards, ice, frozen waterfalls, the sea, the sky, the short day",
+          "Зимове повітря й вода: снігопади, хуртовини, лід, замерзлі водоспади, море, небо, короткий день",
+          "Зимний воздух и вода: снегопады, метели, лёд, замёрзшие водопады, море, небо, короткий день"},
+         {"Turn on Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» and the new boxes under it "
+          "(«Snowfall by the schedule», «Snow builds up and melts», «Blizzards in the north», «Ice on lakes and "
+          "rivers», «Frozen waterfalls», «The sea in winter», «Winter sky and horizon», «Short winter day», «Cool "
+          "winter colours»); «Season» → «Winter». The snowfalls and blizzards need «Weather: rain, snow, sand» → "
+          "«Precipitation», the ice and the sea «Water» → «Modern water». geffen: the lake round the town under ice - "
+          "light, matte, cracked, snow along its banks and in drifts. izlude or alberta: the sea greyer and calmer, "
+          "slush along the shore. Prontera's fields: once in two hours some twenty minutes of snow, for everyone at "
+          "the same moment - uaro-graphics.log on entering a map: «weather: the winter's next snowfall over "
+          "prt_fild08 in N min»; while it falls the ground grows whiter, after it melts for an hour. Where it rains, "
+          "in winter it snows (with «Weather» → «Auto (the map's own)»); no leaves fall in Payon. ra_fild01 (Rachel) "
+          "or Lutie: in a snowfall, once in half an hour, a minute or so of blizzard - thick fast snow on the wind, "
+          "white air, the distance hidden; the log «weather: a blizzard over …». In the 3D view the sky paler, the "
+          "clouds greyer and more, dawn and dusk pink, the panorama's far land white. With «Clock» → «Auto (the "
+          "computer's clock)» the winter's day breaks at 7:30 and darkens at 17:00. The colours a little cooler on "
+          "the snow. «Season» → «Spring» on ra_fild01: the last snow in patches, the ground wet, with puddles. "
+          "Direct3D 12 only: the map file's waterfalls frozen, with icicles (the log «waterfalls: … frozen»). The "
+          "rest Direct3D 12 and 11 alike.",
+          "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» і нові галочки під нею "
+          "(«Снігопад за розкладом», «Сніг накопичується й тане», «Хуртовини на півночі», «Лід на озерах і річках», "
+          "«Замерзлі водоспади», «Море взимку», «Зимове небо й обрій», «Короткий зимовий день», «Холодні зимові "
+          "барви»); «Пора року» → «Зима». Снігопадам і хуртовинам потрібні «Погода: дощ, сніг, пісок» → «Опади», "
+          "льоду й морю — «Вода» → «Сучасна вода». geffen: озеро навколо міста під льодом — світлим, матовим, у "
+          "тріщинах, зі снігом біля берегів і наметами. izlude чи alberta: море сіріше й тихіше, біля берега шуга. "
+          "Поля Пронтери: раз на дві години хвилин двадцять іде сніг, в усіх в одну мить — у uaro-graphics.log при "
+          "вході на карту: «weather: the winter's next snowfall over prt_fild08 in N min»; поки падає, земля "
+          "білішає, потім з годину тане. Де йде дощ, узимку падає сніг (з «Погода» → «Авто (своя погода карти)»); у "
+          "Пайоні листя не летить. ra_fild01 (Рахель) чи Лютіє: у снігопад раз на пів години хвилину-півтори "
+          "хуртовина — густий швидкий сніг за вітром, біле повітря, далечінь ховається; у лозі «weather: a blizzard "
+          "over …». У 3D-режимі небо блідіше, хмари сіріші й густіші, світанок і захід рожеві, далека земля панорами "
+          "біла. З «Годинник» → «Авто (годинник комп'ютера)» зимовий день світає о 7:30 і смеркає о 17:00. Барви на "
+          "снігу трохи холодніші. «Пора року» → «Весна» на ra_fild01: останній сніг плямами, мокра земля з "
+          "калюжами. Лише Direct3D 12: водоспади з файлу карти замерзлі, з бурульками (у лозі «waterfalls: … "
+          "frozen»). Решта — Direct3D 12 і 11 однаково.",
+          "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте» и новые галочки под "
+          "ней («Снегопад по расписанию», «Снег копится и тает», «Метели на севере», «Лёд на озёрах и реках», "
+          "«Замёрзшие водопады», «Море зимой», «Зимнее небо и горизонт», «Короткий зимний день», «Холодные зимние "
+          "краски»); «Время года» → «Зима». Снегопадам и метелям нужны «Погода: дождь, снег, песок» → «Осадки», льду "
+          "и морю — «Вода» → «Современная вода». geffen: озеро вокруг города подо льдом — светлым, матовым, в "
+          "трещинах, со снегом у берегов и сугробами. izlude или alberta: море серее и тише, у берега шуга. Поля "
+          "Пронтеры: раз в два часа минут двадцать идёт снег, у всех в один момент — в uaro-graphics.log при входе на "
+          "карту: «weather: the winter's next snowfall over prt_fild08 in N min»; пока падает, земля белеет, потом "
+          "около часа тает. Где идёт дождь, зимой падает снег (с «Погода» → «Авто (своя погода карты)»); в Пайоне "
+          "листья не летят. ra_fild01 (Рахель) или Лютие: в снегопад раз в полчаса минуту-полторы метель — густой "
+          "быстрый снег по ветру, белый воздух, даль скрывается; в логе «weather: a blizzard over …». В 3D-режиме "
+          "небо бледнее, облака серее и гуще, рассвет и закат розовые, дальняя земля панорамы белая. С «Часы» → "
+          "«Авто (часы компьютера)» зимний день светает в 7:30 и темнеет в 17:00. Краски на снегу чуть холоднее. "
+          "«Время года» → «Весна» на ra_fild01: последний снег пятнами, мокрая земля с лужами. Только Direct3D 12: "
+          "водопады из файла карты замёрзшие, с сосульками (в логе «waterfalls: … frozen»). Остальное — Direct3D 12 "
+          "и 11 одинаково."}},
         // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's first beta): Lutie's
         // snow by the land's winter, its roads and paths, the prints in it, rime and snow on the trees, the 3D grass's
         // straw; Direct3D 11 as 12

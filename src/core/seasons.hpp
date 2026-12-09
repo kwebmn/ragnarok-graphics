@@ -14,6 +14,7 @@ struct Look {
     float snow = 0.0f;
     float dry = 0.0f;   // the green ground towards straw
     float lush = 0.0f;  // the green ground greener
+    float wet = 0.0f;   // 3.0.25-beta.5 (item 5): the thaw's wet ground, its puddles (climate::thawIn)
 };
 
 Look of(const std::string& map, int month, bool outdoors, const living::Place& place);
@@ -32,5 +33,21 @@ living::Place withYear(living::Place place, const Look& year);
 // lush goes toward its new value by a whole step in fadeSeconds (0: at once); a new map takes its year at once
 Look ease(const Look& shown, const Look& target, float seconds, float fadeSeconds);
 bool same(const Look& a, const Look& b);
+
+// 3.0.25-beta.5 (item 5: «во время снегопада слой растёт, потом медленно тает»): the snow the scheduled snowfall
+// (weather::snowfallAt) lays - growing while it falls to kFallen, melting over kMeltSeconds after; 0 between
+constexpr float kFallen = 0.25f;
+constexpr double kMeltSeconds = 60.0 * 60.0;
+float fallenAt(double unixSeconds);
+// the year's look with that fallen snow on it - where its winter lays snow at all
+Look withFallen(Look l, float fallen);
+
+// item 19: winter's cool look over the whole picture as the snow lies (0-1) - a little bluer and paler, soft: the
+// night's pass multiplies the colours by the tint and their saturation by the saturation
+struct Cool {
+    float tint[3] = {1.0f, 1.0f, 1.0f};
+    float saturation = 1.0f;
+};
+Cool coolOf(float snowLying);
 
 }  // namespace uagfx::seasons

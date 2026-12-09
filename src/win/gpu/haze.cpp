@@ -84,7 +84,8 @@ int Renderer::Impl::skyPartsNow() const {
     return view3d::skyParts(effects.skyStars, effects.skyMoon, effects.skyDawn,
                             view3d::rangesFor(effects.skyRanges, mapOutdoors, hung, sea, mapPlace.sand,
                                               mapPlace.snow),
-                            effects.dayCycle);  // 3.0.22-beta.15: the moon opposite the moving sun
+                            effects.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
+           view3d::winterPart(winterSky());     // 3.0.25-beta.5: the winter's sky and land
 }
 
 // 3.0.19-beta.6 (the 3D view, core/view3d): the game's camera from behind or from the eyes sees past all the game ever
@@ -138,6 +139,11 @@ bool Renderer::Impl::skyPass(bool fill) {
         c.sourceRect[3] *= 1.0f - 0.75f * storm;
         const float sand[3] = {0.70f, 0.56f, 0.38f};
         for (int k = 0; k < 3; ++k) c.sourceRect[k] += (sand[k] - c.sourceRect[k]) * 0.85f * storm;
+    } else if (const float blizzard = vault ? 0.0f : weatherNow().blizzard; blizzard > 0.0f) {
+        // 3.0.25-beta.5 (the seasons page's 16): a blizzard's air - the sight short, the horizon the snow's
+        c.sourceRect[3] *= 1.0f - 0.7f * blizzard;
+        const float snow[3] = {0.80f, 0.83f, 0.87f};
+        for (int k = 0; k < 3; ++k) c.sourceRect[k] += (snow[k] - c.sourceRect[k]) * 0.8f * blizzard;
     }
     float toSun[3] = {0.0f, 0.0f, 0.0f};
     if (!vault && skySun(toSun)) std::copy(toSun, toSun + 3, c.sourceClamp);  // 3.0.22-beta.15: by the clock
@@ -150,7 +156,9 @@ bool Renderer::Impl::skyPass(bool fill) {
     // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать»): no veil over the land where it bends under
     // the horizon (farBend; [view3d] haze off, no sandstorm) - its end hidden by the land itself
     if (!vault)
-        c.twin[2] = farBend.k > 0.0f && !effects.view3dHaze && sandStormNow() <= 0.0f ? 1.0f : 0.0f;
+        c.twin[2] = farBend.k > 0.0f && !effects.view3dHaze && sandStormNow() <= 0.0f && weatherNow().blizzard <= 0.0f
+                        ? 1.0f
+                        : 0.0f;
     c.sharpen = waterTime();
     // 3.0.19-beta.32: a dungeon's vault (t1: its heights a cell; fogColor its cell's units, its cells, the up axis's
     // sign; twinW/twinH the ground's x and z signs)

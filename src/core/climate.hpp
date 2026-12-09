@@ -17,5 +17,14 @@ float snowIn(Winter w, int month);
 // The crowns in rime (trees::Season::Rime) that month: December to February where the land has a winter, from November
 // to March where it is heavy
 bool rimeIn(Winter w, int month);
+// 3.0.25-beta.5 (item 5: «декабрь — пятнами, январь — весь, февраль — глубже, март — оттепель с лужами»): the thaw -
+// how wet the ground is with melting snow in `month` (its puddles, 0-1): a normal winter's March, a light one's March,
+// a heavy one's April
+float thawIn(Winter w, int month);
+// item 18: how short the day is in `month` - 0 the year's usual, 1 the deepest winter's (December, January)
+float shortDayIn(Winter w, int month);
+// item 12: how much of the land's still water is frozen with `snowLying` on its ground (0-1) - a normal or a heavy
+// winter's lakes and rivers once the snow lies whole; a light winter's run on
+float iceIn(Winter w, float snowLying);
 
 }  // namespace uagfx::climate

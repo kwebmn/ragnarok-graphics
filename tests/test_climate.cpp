@@ -43,7 +43,9 @@ TEST(climate_snow_by_the_month) {
     CHECK(climate::snowIn(Winter::Light, 1) < climate::snowIn(Winter::Normal, 1));
     CHECK(climate::snowIn(Winter::Rime, 1) < climate::snowIn(Winter::Light, 1));  // frost, no snow lying
     CHECK(climate::snowIn(Winter::Heavy, 11) > 0.0f && climate::snowIn(Winter::Heavy, 3) > 0.0f);  // longer
-    CHECK(climate::snowIn(Winter::Normal, 11) == 0.0f && climate::snowIn(Winter::Normal, 3) == 0.0f);
+    CHECK(climate::snowIn(Winter::Normal, 11) == 0.0f && climate::snowIn(Winter::Normal, 4) == 0.0f);
+    // 3.0.25-beta.5 (item 5): March's thaw - a little left of February's deepest
+    CHECK(climate::snowIn(Winter::Normal, 3) < climate::snowIn(Winter::Normal, 2));
     CHECK(climate::snowIn(Winter::None, 1) == 0.0f);
 }
 

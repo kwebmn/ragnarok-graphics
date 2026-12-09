@@ -2512,7 +2512,7 @@ void Renderer::setMap(const std::string& map) {
     impl_->torchKeeper.clear();  // 2.6.17: a new map's torches
     impl_->mapShine = floorShine(map);   // 2.5.17: the floor reflections on smooth floors alone
     impl_->mapDesert = desert(map);      // 0.35: its heat haze far off
-    impl_->mapWeather = weather::chosen(impl_->effects.weatherKind, map);  // 0.39: its weather; 2.6.22: chosen
+    impl_->takeWeather();  // 0.39: its weather; 2.6.22: chosen; 3.0.25-beta.5: the season's (weather::drawnKind)
     impl_->footTracker.clear();  // 0.80
     impl_->waterLevelKnown = false;  // 1.7
     impl_->critterWorld.setPlace(impl_->mapPlace);
@@ -2689,15 +2689,17 @@ void Renderer::setEffects(const EffectSettings& e) {
     if (e == m.effects) return;
     const bool was = m.glowWanted();
     const bool season = e.season != m.effects.season, weatherKind = e.weatherKind != m.effects.weatherKind;
+    // 3.0.25-beta.5: the season's weather turned on or off (weather::drawnKind)
+    const bool seasonal = e.seasons != m.effects.seasons || e.seasonSnowfall != m.effects.seasonSnowfall;
     m.effects = e;
     if (season && !m.mapName.empty()) {  // 2.6.22: another season chosen - the map's year at once
         const living::Place was = m.mapPlace;
         m.takeSeason();
         if (!(m.mapPlace == was)) m.critterWorld.setPlace(m.mapPlace);  // 2.7.5: its creatures anew if they change
     }
-    if (weatherKind && !m.mapName.empty()) {  // 2.6.22: another weather chosen - at once, the log told it anew
-        m.mapWeather = weather::chosen(e.weatherKind, m.mapName);
-        m.weatherLogged = false;
+    if ((weatherKind || season || seasonal) && !m.mapName.empty()) {  // 2.6.22: another weather chosen - at once
+        m.takeWeather();
+        m.weatherLogged = false;  // the log told it anew
     }
     LOG_INFO("effects: smooth map light %s; torches %s, new flame %s, brightness %d%%, glow %d%%, light %d%%, flicker "
              "%d%%; chimney smoke %s, density %d%%; lamps %s, light %d%%; fire of skills lights %s, %d%%, "

@@ -16,6 +16,8 @@
 #include "win/context.hpp"
 
 #include "core/address_room.hpp"
+#include "core/climate.hpp"
+#include "core/seasons.hpp"
 #include "win/dx7/ground_batch.hpp"
 #include "win/dx7/game_texels.hpp"
 
@@ -1680,7 +1682,12 @@ void Context::present(const Rect& source, bool waitForVblank) {
         const int server = fx.clock == daylight::kClockServer
                                ? serverClock_.minute(serverNightNow(), double(GetTickCount64()) / 1000.0)
                                : -1;
-        applyClock(fx, t.wHour * 60 + t.wMinute, server);
+        // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, item 18): the winter's short day where the
+        // map's land has a winter (core/climate), by the month of the season shown
+        const float shortDay = fx.seasons && fx.seasonShortDay && !map_.empty()
+                                   ? climate::shortDayIn(climate::of(map_), seasons::monthFor(fx.season, t.wMonth))
+                                   : 0.0f;
+        applyClock(fx, t.wHour * 60 + t.wMinute, server, shortDay);
     }
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 2): Ctrl+Shift+T - the time running fast in the clock's place
     if (const int lapsed = timelapsewin::frame(fx.clock, fx.dayNow, fx.timelapseSpeed); lapsed >= 0)
