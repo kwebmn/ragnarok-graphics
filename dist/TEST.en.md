@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.25-beta.3 — what's new · 2026-12-09
+
+- Trodden paths (off at first): on the fields the grass between the map's portals is worn into earthen paths. Where the ways meet they run as one; where they part, each branch is fainter. The map's own roads stay as drawn. Alt+O → «Picture» → «Ground and walls» → «In detail · N ›» → «Trodden paths». With «Grass» on, «Grass and trees» → «In detail · N ›» → «Grass thinned on the paths» thins the blades on them. Direct3D 11 and 12.
+- Red cell where you can't walk (off at first): over a wall, a house, deep water or a cliff, the cell under the mouse shows a soft red square. Alt+O → «Interface» → «Fight» → «In detail · N ›». A click there walks to the nearest place one can reach, as the game always did.
+- Colours as the game's: «Colour»'s saturation and contrast now start at 100 % (were 115 and 108). The update moves a file that still holds exactly 115 and 108 to 100, once; your own values stay.
+- With «Materials: stone, brick, bark» on, a roof or a wall now glints in its own hue, not white.
+
 # uaRO Graphics 3.0.25-beta.2 — what's new · 2026-12-08
 
 - The character walks by a click again after buying or selling at an NPC. When the shop sent the deal by its own packet (the default), the game stayed «talking to an NPC» and turned no click on the ground into a step until another map or a relog. Now the shop ends the deal the way the game's own OK button does. The deal's answer no longer goes to the next shop opened (it could close at once).
