@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.25-beta.15 — what's new · 2026-12-10
+
+- Winter: the snow lies white and whole, as in the mock-up. Its light is taken from a larger scale: the map's shadows and the roofs' slopes stay, while the stones' joints and the roof tiles no longer show through it. On the grass the snow lies over the dried grass - no straw through it. Direct3D 12 and 11.
+- Winter: the towns' streets and squares are trodden snow, a little greyer, the stone showing in spots alone (30-75 % of the paving's stone showed through the snow before). The fields' roads are light trodden snow with a soft ragged edge instead of steps along the map's cells.
+- Winter: right after a map loads the snow no longer turns greyer at once a few seconds later - the roads, roofs and paths come in softly over 1.5 s as soon as the map's cells are ready.
+- Seasons: a new box «Light snow between the snowfalls», on: between the scheduled snowfalls a few flakes fall all the time (in Payon and Alberta now and then).
+- Seasons: a new box «Winter light as in Lutie», on: while the snow lies the shades are a little lilac, the light a touch cooler and brighter.
+- Seasons: «Icicles on the eaves» and «Breath in the frost» are now on by default (and once for everyone who had not turned them on).
+- Seasons: more snow in Payon and Alberta - nearly whole in January, over about half the ground in December and February; in March it still melts first.
+
 # uaRO Graphics 3.0.25-beta.14 — what's new · 2026-12-09
 
 - Seasons: a new box «The game's sakura in spring alone» under «Seasons on the map», on with them. The game itself sends sakura petals over Prontera and Payon's archers' village all year, in the winter too; now they fly only in that land's spring, while its trees blossom (Prontera: April and May; Payon: March and April; «Season» → «Spring»: always). It switches at once, no restart. Amatsu's sakura (the server's) stays as it is. Direct3D 12 and 11.
