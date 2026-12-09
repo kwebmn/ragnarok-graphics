@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.25-beta.4 — what's new · 2026-12-09
+
+- Winter like Lutie's: from December to February the snow lies whole, not in specks - cool white in the light, grey in the map's own shadows, soft at its edge. How much by the land: Rachel and Moscovia deep and longer (November to March), Prontera, Geffen, Juno, Einbroch and Lighthalzen in full, Payon, Alberta, Amatsu, Louyang and Gonryun in patches, Niflheim and Glast Heim a frost; the desert and the tropics none. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map»; «Season» → «Winter» shows January's.
+- Under it, each its own box: «Roads of packed snow» - the roads the map's makers painted greyer, the ground showing here and there; «Paths trodden in the snow» - the paths between the portals, without «Trodden paths» on; «Snow on the trees» - snow on each tier of the pines and the crowns' tops.
+- With «Seasons on the map» on, the crowns are in rime on every land that has a winter, not in Lutie alone (with «Autumn and winter crowns»).
+- Footprints now show in the winter's snow too, where it lies (Alt+O → «Picture» → «Characters and monsters» → «In detail · N ›» → «Footprints in snow and sand»).
+- The 3D view's grass in winter: dry straw out of the snow, lower and sparser, no flowers («Grass by the season»).
+- Direct3D 11 draws the seasons, the wet walls in the rain and the footprints as Direct3D 12 does - their «Direct3D 12» mark is gone; «Autumn and winter crowns» off now works there too.
+
 # uaRO Graphics 3.0.25-beta.3 — what's new · 2026-12-09
 
 - Trodden paths (off at first): on the fields the grass between the map's portals is worn into earthen paths. Where the ways meet they run as one; where they part, each branch is fainter. The map's own roads stay as drawn. Alt+O → «Picture» → «Ground and walls» → «In detail · N ›» → «Trodden paths». With «Grass» on, «Grass and trees» → «In detail · N ›» → «Grass thinned on the paths» thins the blades on them. Direct3D 11 and 12.
