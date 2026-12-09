@@ -1,6 +1,18 @@
+# uaRO Graphics 3.0.25-beta.6 — what's new · 2026-12-09
+
+- Winter, part three: the roofs and the holiday. Alt+O → «Picture» → «Day, night and seasons» → «In detail · N ›»: under «Seasons on the map» seven new boxes, each its own, and the «Holiday» choice. «Seasons on the map» itself stays off until you turn it on; the new boxes are on with it.
+- «White roofs»: while the snow lies, the houses' sloping roofs and the high ledges are white too, with a soft darker line along their edges. Needs «Snow in winter».
+- «Garlands on the roofs»: in every town from 15 December to 15 January, coloured bulbs along the houses' eaves — twinkling, brighter at night, hidden behind roofs and walls (Prontera has some 3000). They are read with the town's houses: they come a few seconds after you enter a town, or turn them on there.
+- «Lutie's tree in Prontera»: through the holiday Lutie's Christmas tree with its lights stands in the flowerbed north-west of Prontera's fountain. It appears after entering Prontera again.
+- «New Year's fireworks»: on New Year's night, 00:00–00:10 by the computer's clock, rockets rise and burst over the picture, on any outdoor map; in the 3D view in the sky before the camera, hidden behind the houses.
+- «Holiday»: «Auto (15.12-15.01)» by the calendar; «Always» — the holiday on any day, and the fireworks also in each hour's first minute (to see them now); «Never».
+- «Windows lit earlier in winter»: with «Windows lit at night», in winter the windows light up earlier at dusk.
+- «Winter sounds» and «Snow crunching underfoot»: with Alt+O → «Sound and notifications» → «Sound» → «Sounds of the world», on winter maps the wind blows, the birds and insects are quiet, the brooks are lower; your steps crunch on the snow.
+- Direct3D 12 and 11 alike.
+
 # uaRO Graphics 3.0.25-beta.5 — what's new · 2026-12-09
 
-- Winter, part two: its air and water. Under Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» nine new boxes, each its own; all off until you turn them on.
+- Winter, part two: its air and water. Alt+O → «Picture» → «Day, night and seasons» → «In detail · N ›»: under «Seasons on the map» nine new boxes, each its own; all off until you turn them on.
 - «Snowfall by the schedule»: where the winter's snow lies, once in two hours some twenty minutes of snow - for every player at the same moment. Where a map has rain, in winter it snows, and no leaves fall in Payon (with «Weather» → «Auto (the map's own)»). Needs «Weather: rain, snow, sand» → «Precipitation».
 - «Snow builds up and melts»: after a snowfall the ground whiter, then it melts for an hour; February the deepest, March's thaw wet ground and puddles - the north's (Rachel, Moscovia) in April.
 - «Blizzards in the north»: in a snowfall in Rachel, Moscovia and Lutie, once in half an hour, a minute or so of blizzard - thick fast snow on the wind, white air, the distance hidden.
@@ -14,7 +26,7 @@
 # uaRO Graphics 3.0.25-beta.4 — what's new · 2026-12-09
 
 - Winter like Lutie's: from December to February the snow lies whole, not in specks - cool white in the light, grey in the map's own shadows, soft at its edge. How much by the land: Rachel and Moscovia deep and longer (November to March), Prontera, Geffen, Juno, Einbroch and Lighthalzen in full, Payon, Alberta, Amatsu, Louyang and Gonryun in patches, Niflheim and Glast Heim a frost; the desert and the tropics none. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map»; «Season» → «Winter» shows January's.
-- Under it, each its own box: «Roads of packed snow» - the roads the map's makers painted greyer, the ground showing here and there; «Paths trodden in the snow» - the paths between the portals, without «Trodden paths» on; «Snow on the trees» - snow on each tier of the pines and the crowns' tops.
+- Under it in the group's «In detail · N ›», each its own box: «Roads of packed snow» - the roads the map's makers painted greyer, the ground showing here and there; «Paths trodden in the snow» - the paths between the portals, without «Trodden paths» on; «Snow on the trees» - snow on each tier of the pines and the crowns' tops.
 - With «Seasons on the map» on, the crowns are in rime on every land that has a winter, not in Lutie alone (with «Autumn and winter crowns»).
 - Footprints now show in the winter's snow too, where it lies (Alt+O → «Picture» → «Characters and monsters» → «In detail · N ›» → «Footprints in snow and sand»).
 - The 3D view's grass in winter: dry straw out of the snow, lower and sparser, no flowers («Grass by the season»).
