@@ -1194,15 +1194,12 @@ void frame(HWND game, bool on, bool status, bool news, loginview::View view, uns
 // 3.0.25-beta.7 (the seasons page's 27): snow falling over the login screen - one draw, under the card and the cursor
 void snowOver(FrameRecord& record, const State& s) {
     static std::vector<loginsnow::Flake> flakes;
+    static std::vector<loginsnow::Dot> dots;
     static std::vector<FillQuad> quads;
     loginsnow::flakes(double(GetTickCount64()) / 1000.0, s.targetW, s.targetH, s.scale, flakes);
+    loginsnow::dots(flakes, dots);  // 3.0.25-beta.8: the launcher's three layers, round as pluses (beta 7's squares)
     quads.clear();
-    for (const loginsnow::Flake& f : flakes) {
-        const uint32_t a = uint32_t(f.alpha * 255.0f + 0.5f);
-        const float rim = f.size * 1.7f;  // a soft rim round its white middle
-        quads.push_back({f.x - rim * 0.5f, f.y - rim * 0.5f, rim, rim, (a / 4) << 24 | 0xE8F0FFu});
-        quads.push_back({f.x - f.size * 0.5f, f.y - f.size * 0.5f, f.size, f.size, a << 24 | 0xFFFFFFu});
-    }
+    for (const loginsnow::Dot& d : dots) quads.push_back({d.x, d.y, d.w, d.h, d.argb});
     drawFills(record, quads, s.k);
 }
 

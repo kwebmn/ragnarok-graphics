@@ -31,7 +31,8 @@ const std::vector<Check>& all() {
           "login screen (the log «login: the winter's snow over the login screen on»); the minimap and the big map "
           "whiter where snow lies, the water kept - the log «minimap: prt_fild08's picture whitened by the snow lying "
           "(…)». The launcher: snow falling over its winter picture (December to February, while that picture shows "
-          "and the launcher is in front). Direct3D 12 and 11 alike.",
+          "and the launcher is in front); from 3.0.25-beta.8 the flakes bigger and more, each with a soft grey-blue "
+          "rim - seen over the light snow too, round on the login screen. Direct3D 12 and 11 alike.",
           "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», а в «Детально · N ›» групи — "
           "нові галочки під нею («Цвітіння навесні», «Яскрава осінь», «Зимовий інтерфейс», «Зимовий екран входу», "
           "«Зимова мінікарта»); кронам потрібні «Осінні та зимові крони» і «Дерева різних відтінків». «Пора року» → "
@@ -44,8 +45,9 @@ const std::vector<Check>& all() {
           "«uaui: the theme …, winter's frost on the windows ([effects] season_ui)»; на екрані входу падає сніг (у "
           "лозі «login: the winter's snow over the login screen on»); мінікарта й велика карта біліші там, де лежить "
           "сніг, вода лишається — у лозі «minimap: prt_fild08's picture whitened by the snow lying (…)». Лаунчер: над "
-          "зимовою картинкою падає сніг (з грудня по лютий, поки ця картинка на екрані й лаунчер попереду). Direct3D "
-          "12 і 11 однаково.",
+          "зимовою картинкою падає сніг (з грудня по лютий, поки ця картинка на екрані й лаунчер попереду); з "
+          "3.0.25-beta.8 сніжинки більші й частіші, кожна з м'яким сіро-блакитним обідком — їх видно й над світлим "
+          "снігом, на екрані входу круглі. Direct3D 12 і 11 однаково.",
           "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», а в «Подробно · N ›» "
           "группы — новые галочки под ней («Цветение весной», «Яркая осень», «Зимний интерфейс», «Зимний экран входа», "
           "«Зимняя миникарта»); кронам нужны «Осенние и зимние кроны» и «Деревья разных оттенков». «Время года» → "
@@ -58,8 +60,9 @@ const std::vector<Check>& all() {
           "theme …, winter's frost on the windows ([effects] season_ui)»; на экране входа падает снег (в логе «login: "
           "the winter's snow over the login screen on»); миникарта и большая карта белее там, где лежит снег, вода "
           "остаётся — в логе «minimap: prt_fild08's picture whitened by the snow lying (…)». Лаунчер: над зимней "
-          "картинкой падает снег (с декабря по февраль, пока эта картинка на экране и лаунчер впереди). Direct3D 12 и "
-          "11 одинаково."}},
+          "картинкой падает снег (с декабря по февраль, пока эта картинка на экране и лаунчер впереди); с "
+          "3.0.25-beta.8 снежинки крупнее и чаще, у каждой мягкий серо-голубой ободок — их видно и над светлым снегом, "
+          "на экране входа круглые. Direct3D 12 и 11 одинаково."}},
         // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's third beta): the
         // roofs white, the holiday (garlands, Lutie's tree in Prontera, the new year's fireworks), the windows lit
         // earlier, the winter's sounds
