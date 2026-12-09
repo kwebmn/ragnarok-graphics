@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/breath.hpp"
 #include "core/critters.hpp"
 #include "core/draw_batch.hpp"
 #include "core/footsteps.hpp"
@@ -165,6 +166,7 @@ public:
         shine_ = floorShine(map);  // 2.5.17
         desert_ = desert(map);  // 2.5.2: the prints in the sand
         footTracker_.clear();
+        breathTracker_.clear();  // 3.0.25-beta.13
         lavaLogged_ = false;
         takeSeason(true);  // 2.5.4: as Direct3D 12's; 2.6.22: the chosen season's; 3.0.22-beta.24: at once
         logCrowns();       // 3.0.25-beta.7
@@ -1191,6 +1193,15 @@ private:
     std::string holidayLoggedMap_;
     bool garlandsWanted() const;  // a town's, the holiday's days ([effects] holiday_garlands)
     float fireworksNow() const;   // the show's strength now (0 none)
+    // 3.0.25-beta.13 ([effects] season_icicles, season_breath; as Direct3D 12's holiday.cpp): a town's icicles while
+    // its snow lies; the players' breath where the snow lies outdoors - their mouths noted once a frame from the
+    // record (noteBreath), their puffs followed by breathTracker_ (waterTime's clock)
+    bool iciclesWanted() const;
+    bool breathWanted() const;
+    void noteBreath(const FrameRecord& rec, size_t from);
+    breath::Tracker breathTracker_;
+    bool breathNoted_ = false;
+    std::string breathLoggedMap_;
     void applyHoliday();
     // 2.5.5: the light in the air, the shared wind
     ID3D11PixelShader* shaftsPs_ = nullptr;

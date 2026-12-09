@@ -700,6 +700,10 @@ struct EffectSettings {
     bool seasonUi = true;       // seasons: snow along the game windows' tops, frost in their corners (Dec-Feb)
     bool seasonLogin = true;    // seasons: snow falling on the login screen and over the launcher's winter picture
     bool seasonMinimap = true;  // seasons: the minimap's and the big map's picture whiter while the snow lies
+    // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам — поиск карнизов
+    // уже есть от гирлянд; пар изо рта на морозе»): off until chosen
+    bool seasonIcicles = false;  // seasons: icicles along the towns' eaves while the snow lies (core/garlands)
+    bool seasonBreath = false;   // seasons: the characters' breath where the snow lies outdoors (core/breath)
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

@@ -530,6 +530,45 @@ TEST(catalogue_theme_is_basic_groups_and_accent_detail) {
 
 // 3.0.24-beta.41 (the laptop's effects run: «Тіні від факелів» and «Відбиття світу у воді» on in «Класика» showed
 // nothing - both are drawn in the remaster mode alone): the row says so in the classic mode; auto leaves it to the card
+// 3.0.25-beta.13 (the owner 9.12 «ты про елку говорил в пронте. я ее так и не нашел» - «Свято» on «Авто» on the 9th
+// of December): the holiday's parts say their days while the holiday is not on, «Ніколи» chosen, the tree where it
+// stands and that it comes with Prontera entered anew, the fireworks their minutes; a date not known says no days
+TEST(catalogue_holiday_parts_say_their_days) {
+    const auto why = [&](const char* key, const Config& c, const catalogue::Now& now, Lang l = Lang::Uk) {
+        const catalogue::Row* r = catalogue::find(key);
+        return r ? catalogue::whyNot(*r, c, now, l) : std::string("?");
+    };
+    const Config autoDays = parseConfig("[effects]\nseasons = 1\n");
+    const Config always = parseConfig("[effects]\nseasons = 1\nholiday = always\n");
+    const Config never = parseConfig("[effects]\nseasons = 1\nholiday = never\n");
+    catalogue::Now dec9;
+    dec9.month = 12;
+    dec9.day = 9;
+    const std::string days =
+        "Свято — з 15.12 до 15.01 за календарем комп'ютера; щоб побачити зараз: «Свято» → «Завжди»";
+    const std::string tree =
+        "Стоїть у квітнику на північний захід від фонтана — з'являється, коли знову зайти в Пронтеру";
+    CHECK_EQ(why("effects.holiday_garlands", autoDays, dec9), days);
+    CHECK_EQ(why("effects.holiday_tree", autoDays, dec9), days + " · " + tree);
+    CHECK_EQ(why("effects.holiday_garlands", autoDays, dec9, Lang::Ru),
+             std::string("Праздник — с 15.12 по 15.01 по календарю компьютера; чтобы увидеть сейчас: «Праздник» → "
+                         "«Всегда»"));
+    CHECK_EQ(why("effects.holiday_garlands", always, dec9), std::string());
+    CHECK_EQ(why("effects.holiday_tree", always, dec9), tree);
+    CHECK_EQ(why("effects.holiday_garlands", never, dec9), std::string("«Свято»: «Ніколи»"));
+    catalogue::Now dec20 = dec9;
+    dec20.day = 20;
+    CHECK_EQ(why("effects.holiday_garlands", autoDays, dec20), std::string());
+    catalogue::Now unknown;  // no date: no days said
+    CHECK_EQ(why("effects.holiday_garlands", autoDays, unknown), std::string());
+    const std::string minutes =
+        "У новорічну північ: 1.1, 00:00–00:10 за годинником комп'ютера; із «Свято» → «Завжди» — першу хвилину кожної "
+        "години";
+    CHECK_EQ(why("effects.holiday_fireworks", autoDays, dec9), minutes);
+    CHECK_EQ(why("effects.holiday_fireworks", always, dec9), minutes);
+    CHECK_EQ(why("effects.holiday_fireworks", never, dec9), std::string("«Свято»: «Ніколи»"));
+}
+
 TEST(catalogue_remaster_only_rows_say_why) {
     const auto why = [&](const char* key, const Config& c, Lang l = Lang::Uk) {
         const catalogue::Row* r = catalogue::find(key);

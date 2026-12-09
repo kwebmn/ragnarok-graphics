@@ -4634,7 +4634,8 @@ float4 critters_ps(CritterIn i) : SV_Target {
 // 3.0.25-beta.6 (the seasons page's 21 and 23; holiday.cpp, holiday11.cpp; core/holiday_sprites): the holiday's
 // lights - a quad each (holiday_vs, six vertices a light), added over the world. t1 three texels a light: its middle
 // (target pixels), size (pixels), view depth (0: none - over everything); its kind (0 a garland's bulb, 1 a firework's
-// spark, 2 a burst's flash), its streak behind it (pixels), how bright; its colour
+// spark, 2 a burst's flash; 3.0.25-beta.13: 3 an icicle, 4 a puff of breath - laid over), its streak behind it
+// (pixels), how bright; its colour
 struct HolidayIn {
     float4 pos : SV_Position;
     nointerpolation uint k : TEXCOORD0;
@@ -4646,22 +4647,83 @@ HolidayIn holiday_vs(uint id : SV_VertexID) {
     float2 corner = float2(v == 1 || v == 4 || v == 5 ? 1.0 : -1.0, v == 2 || v == 3 || v == 5 ? 1.0 : -1.0);
     float4 s = tex1.Load(int3(3 * k, 0, 0));
     float4 q = tex1.Load(int3(3 * k + 1, 0, 0));
+    float2 mid = s.xy;
     float reach = s.z * 3.2 + length(q.yz);
-    float2 px = s.xy + corner * reach;
+    if (q.x > 3.5) {  // 3.0.25-beta.13: a puff of breath, its lumps a little past its radius
+        reach = s.z * 1.3 + 1.0;
+    } else if (q.x > 2.5) {  // an icicle: round the middle of its root and its tip
+        mid = s.xy + q.yz * 0.5;
+        reach = 0.5 * length(q.yz) + s.z + 2.0;
+    }
+    float2 px = mid + corner * reach;
     o.pos = float4(px.x * 2.0 / targetSize.x - 1.0, 1.0 - px.y * 2.0 / targetSize.y, 0.0, 1.0);
     o.k = k;
     return o;
 }
 
+// 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи: сосульки по карнизам»; core/holiday_sprites kind 3): an icicle - a
+// thin cone from its root (s.xy, s.z pixels wide there) down to its tip (s.xy + q.yz): ice, white and a little blue,
+// clearer in its middle and thicker at its edges, a bright line down one side and a shadowed other (seen on white
+// snow and on a dark wall alike); a glint running down it now and then (c.a: where, 0 the root - 1 the tip). Laid over
+// the world by its cover (premultiplied); q.w how much of it shows
+float4 holidayIcicle(float2 p, float4 s, float4 q, float4 c) {
+    float len = max(length(q.yz), 1e-3);
+    float2 dir = q.yz / len;
+    float2 rel = p - s.xy;
+    float t = dot(rel, dir) / len;  // 0 the root, 1 the tip
+    float across = dot(rel, float2(-dir.y, dir.x));
+    float hw = 0.5 * s.z * pow(saturate(1.0 - t), 0.85) + 0.3;
+    float cover = saturate(hw - abs(across) + 0.5);  // its edge smoothed over a pixel
+    cover *= saturate((1.0 - t) * len * 0.6 + 0.3) * saturate(t * len + 1.0);
+    if (cover <= 0.0) discard;
+    float side = across / max(hw, 0.35);  // -1 - 1 across it
+    float lit = saturate(1.0 - abs(side + 0.45) * 2.4);  // the bright line
+    float3 ice = c.rgb * (0.86 - 0.24 * saturate(side)) + dot(c.rgb, float3(0.33, 0.33, 0.34)) * lit * 0.4;
+    float a = (0.5 + 0.35 * saturate(abs(side))) * cover;
+    if (c.a >= 0.0) {  // the glint: a short light running down it
+        float off = (t - c.a) * len / max(s.z * 1.5, 2.0);  // FXC: pow() of a negative is NaN - squared by hand
+        float g = exp(-off * off * 2.0) * (1.0 - c.a * 0.5);
+        ice += float3(1.0, 1.0, 1.0) * g * 0.8 * dot(c.rgb, float3(0.33, 0.33, 0.34));
+        a = max(a, g * cover);
+    }
+    a *= q.w;
+    if (a < 0.003) discard;
+    return float4(ice * a, a);
+}
+
+// 3.0.25-beta.13 (the owner 9.12 «пар изо рта на морозе»; core/holiday_sprites kind 4): a puff of breath - a short
+// plume along its way on the screen (q.z, radians): its body, a lump ahead where it goes and a smaller one behind
+// toward the mouth, bent by its own number (q.y); white where it is thick, a cold grey at its thin edge and under it
+// (seen on the snow too: 2.7.41's «почти белое терялось на снегу»); laid over the world by its thickness q.w
+// (premultiplied)
+float4 holidayPuff(float2 p, float4 s, float4 q, float3 col) {
+    float r = max(s.z, 0.75);
+    float2 d = (p - s.xy) / r;
+    float2 dir = float2(cos(q.z), sin(q.z));
+    float2 nrm = float2(-dir.y, dir.x);
+    float bend = (q.y - 0.5) * 0.5;
+    float2 ahead = d - dir * 0.5 - nrm * bend * 0.6;
+    float2 behind = d + dir * 0.45 + nrm * bend * 0.4;
+    float dens = exp(-dot(d, d) * 2.4) + exp(-dot(ahead, ahead) * 4.0) * 0.85 + exp(-dot(behind, behind) * 6.0) * 0.6;
+    dens = saturate(dens * 0.75) * saturate((1.3 - length(d)) * 4.0);
+    float a = dens * q.w * 0.85;
+    if (a < 0.003) discard;
+    float3 c = col * lerp(0.74, 1.0, saturate(dens * 1.3 - 0.15)) * lerp(0.85, 1.0, saturate(0.55 - d.y * 0.5));
+    return float4(c * a, a);
+}
+
 float4 holiday_ps(HolidayIn i) : SV_Target {
     float4 s = tex1.Load(int3(3 * i.k, 0, 0));
     float4 q = tex1.Load(int3(3 * i.k + 1, 0, 0));
-    float3 col = tex1.Load(int3(3 * i.k + 2, 0, 0)).rgb;
+    float4 c4 = tex1.Load(int3(3 * i.k + 2, 0, 0));
+    float3 col = c4.rgb;
     float2 p = i.pos.xy;
     if (s.w > 0.0) {  // behind a roof, a wall, the character: hidden
         float raw = sceneDepth.Load(int3(int2(p), 0));
         if ((raw >= 0.99999 ? 1e6 : viewDepth(raw)) < s.w - 1.5) discard;
     }
+    if (q.x > 3.5) return holidayPuff(p, s, q, col);  // 3.0.25-beta.13
+    if (q.x > 2.5) return holidayIcicle(p, s, q, c4);
     float r = max(s.z, 0.5);
     float3 o;
     if (q.x > 1.5) {  // a burst's flash: a soft round glow

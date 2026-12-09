@@ -258,7 +258,7 @@ void World::birds(const Switches& on, const Frame& f) {
 // What falls, rises or flies off and goes: leaves from the crowns, embers from the fires, drops, bubbles.
 void World::motes(const Switches& on, const Frame& f) {
     // Leaves: about one every few seconds a crown, more in autumn.
-    if (on.leaves && !f.crowns.empty()) {
+    if (on.leaves && place_.leaves >= 0 && !f.crowns.empty()) {  // 3.0.25-beta.13: none from crowns under rime
         leafCarry_ += f.dt * float(std::min<size_t>(f.crowns.size(), 12)) * (place_.leaves ? 0.6f : 0.3f);
         while (leafCarry_ >= 1.0f) {
             leafCarry_ -= 1.0f;

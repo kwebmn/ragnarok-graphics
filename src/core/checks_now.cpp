@@ -12,6 +12,50 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта
+        // на морозе», «ты про елку говорил в пронте. я ее так и не нашел», «а чего сакура в пронте постоянно летает
+        // даже зимой?»)
+        {"winter_trifles_25b13", "3.0.25-beta.13", "effects.seasons",
+         {"Icicles on the eaves, breath in the frost; the holiday's days told in Alt+O; nothing falls from frosted trees",
+          "Бурульки на карнизах, пара з рота на морозі; дні свята в Alt+O; із заінеєних дерев нічого не падає",
+          "Сосульки на карнизах, пар изо рта на морозе; дни праздника в Alt+O; с заиндевевших деревьев ничего не "
+          "падает"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», in the group's «In detail · N ›» two "
+          "new boxes, off until chosen: «Icicles on the eaves» and «Breath in the frost»; «Season» → «Winter» (or "
+          "«Auto» - December is winter). In Prontera icicles hang along the roofs' eaves - most short, now and then a "
+          "long one, a glint running down one now and then; uaro-graphics.log «map objects: prontera - … garland bulbs "
+          "and N icicles along its roofs' eaves» and «holiday lights: on prontera - … N icicles (M in sight)». Stand on "
+          "the snow under the open sky: your character and the other players breathe out a little cloud at the face "
+          "every few seconds, it rises and melts away - the log «breath: on prontera - N characters breathing in the "
+          "frost»; no snow (summer, dungeons, houses) - none. With «Holiday» on «Auto» before 15 December the rows of "
+          "the garlands, the tree and the fireworks say their days and how to see them now («Holiday» → «Always»); the "
+          "tree's says where it stands (the flowerbed north-west of the fountain) and that it comes with Prontera "
+          "entered anew. «Season» → «Winter» with Alt+O → «Picture» → «Grass and trees» → «Leaves from the trees»: "
+          "nothing falls from the frosted crowns; «Spring» - sakura petals from the blooming ones (Direct3D 12).",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», у «Детально · N ›» групи дві нові "
+          "галочки, вимкнені, доки їх не вибрати: «Бурульки на карнизах» і «Пара з рота на морозі»; «Пора року» → "
+          "«Зима» (або «Авто» — грудень і так зима). У Пронтері вздовж карнизів дахів висять бурульки — здебільшого "
+          "короткі, зрідка довга, часом по одній пробігає відблиск; у uaro-graphics.log «map objects: prontera - … "
+          "garland bulbs and N icicles along its roofs' eaves» і «holiday lights: on prontera - … N icicles (M in "
+          "sight)». Постійте на снігу під відкритим небом: ваш персонаж та інші гравці що кілька секунд видихають "
+          "хмаринку біля обличчя, вона піднімається й тане — у лозі «breath: on prontera - N characters breathing in "
+          "the frost»; без снігу (літо, підземелля, будинки) — нічого. Зі «Свято» на «Авто» до 15.12 рядки гірлянд, "
+          "ялинки й феєрверку пишуть свої дні й як побачити зараз («Свято» → «Завжди»); у ялинки — де вона стоїть (у "
+          "квітнику на північний захід від фонтана) і що з'являється, коли знову зайти в Пронтеру. «Пора року» → "
+          "«Зима» з Alt+O → «Картинка» → «Трава й дерева» → «Листя з дерев»: із заінеєних крон нічого не падає; "
+          "«Весна» — з квітучих падають пелюстки сакури (Direct3D 12).",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», в «Подробно · N ›» группы две "
+          "новые галочки, выключенные, пока их не выбрать: «Сосульки на карнизах» и «Пар изо рта на морозе»; «Время "
+          "года» → «Зима» (или «Авто» — декабрь и так зима). В Пронтере вдоль карнизов крыш висят сосульки — в "
+          "основном короткие, изредка длинная, иногда по одной пробегает блик; в uaro-graphics.log «map objects: "
+          "prontera - … garland bulbs and N icicles along its roofs' eaves» и «holiday lights: on prontera - … N "
+          "icicles (M in sight)». Постойте на снегу под открытым небом: ваш персонаж и другие игроки каждые несколько "
+          "секунд выдыхают облачко у лица, оно поднимается и тает — в логе «breath: on prontera - N characters "
+          "breathing in the frost»; без снега (лето, подземелья, дома) — ничего. С «Праздник» на «Авто» до 15.12 "
+          "строки гирлянд, ёлки и фейерверка пишут свои дни и как увидеть сейчас («Праздник» → «Всегда»); у ёлки — "
+          "где она стоит (в цветнике к северо-западу от фонтана) и что появляется, когда снова зайти в Пронтеру. "
+          "«Время года» → «Зима» с Alt+O → «Картинка» → «Трава и деревья» → «Листья с деревьев»: с заиндевевших крон "
+          "ничего не падает; «Весна» — с цветущих падают лепестки сакуры (Direct3D 12)."}},
         // 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check's proposal): the game's own camera turned back as the
         // 3D view ends - not left where the 3D view looked
         {"camera_back_25b12", "3.0.25-beta.12", "",

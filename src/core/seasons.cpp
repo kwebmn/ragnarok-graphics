@@ -106,6 +106,12 @@ Cool coolOf(float snowLying) {
     return c;
 }
 
+living::Place withTrees(living::Place place, trees::Season shown) {
+    if (shown == trees::Season::Rime) place.leaves = -1;
+    if (shown == trees::Season::Blossom) place.leaves = 2;
+    return place;
+}
+
 bool pollenIn(const Look& year, bool snowShown) { return !snowShown || year.snow <= 0.0f; }
 
 int monthFor(int choice, int localMonth) {

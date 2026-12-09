@@ -113,10 +113,12 @@ bool plantModel(const std::string& file) {
 void Finder::reset() {
     bulbs_.clear();
     seen_.clear();
+    icicles_.clear();
+    seenIcicles_.clear();
 }
 
 void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
-    if (bulbs_.size() >= most_) return;
+    if (bulbs_.size() >= most_ && icicles_.size() >= mostIcicles_) return;
     const size_t triangles = corners.size() / 9;
     std::vector<uint8_t> slope(triangles, 0);
     std::unordered_map<uint64_t, int> edges;
@@ -137,7 +139,7 @@ void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
         for (int e = 0; e < 3; ++e) ++edges[edgeKey(t + 3 * e, t + 3 * ((e + 1) % 3))];
     }
     const std::vector<std::pair<float, float>> hull = hullOf(std::move(roofs));
-    for (size_t i = 0; i < triangles && bulbs_.size() < most_; ++i) {
+    for (size_t i = 0; i < triangles && (bulbs_.size() < most_ || icicles_.size() < mostIcicles_); ++i) {
         if (!slope[i]) continue;
         const float* t = corners.data() + 9 * i;
         int top = 0;  // the corner highest up (least y); the other two the lowest edge
@@ -165,8 +167,8 @@ void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
         const float ta = a[0] * ux + a[2] * uz, tb = b[0] * ux + b[2] * uz;
         const float perp = -a[0] * uz + a[2] * ux;
         const int64_t way = std::lround(std::atan2(uz, ux) / 0.3926991f);
-        for (int64_t k = int64_t(std::ceil(ta / kSpacing - 1e-3f)); k <= int64_t(std::floor(tb / kSpacing + 1e-3f));
-             ++k) {
+        for (int64_t k = int64_t(std::ceil(ta / kSpacing - 1e-3f));
+             bulbs_.size() < most_ && k <= int64_t(std::floor(tb / kSpacing + 1e-3f)); ++k) {
             const float f = std::clamp((float(k) * kSpacing - ta) / std::max(tb - ta, 1e-4f), 0.0f, 1.0f);
             const float y = a[1] + (b[1] - a[1]) * f;
             uint64_t key = mix(uint64_t(k));
@@ -181,7 +183,30 @@ void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
             bulb.colour = int(mix(key) % uint64_t(kColours));
             bulb.phase = float(mix(key ^ 0x5bd1e995u) >> 40) / float(1 << 24);
             bulbs_.push_back(bulb);
-            if (bulbs_.size() >= most_) return;
+        }
+        // 3.0.25-beta.13: the icicles along it - keyed as the bulbs (their own steps), each kept, moved and sized by
+        // its key's own numbers
+        for (int64_t k = int64_t(std::ceil(ta / kIcicleStep - 1e-3f));
+             icicles_.size() < mostIcicles_ && k <= int64_t(std::floor(tb / kIcicleStep + 1e-3f)); ++k) {
+            const float f0 = std::clamp((float(k) * kIcicleStep - ta) / std::max(tb - ta, 1e-4f), 0.0f, 1.0f);
+            uint64_t key = mix(uint64_t(k) ^ 0x1C1C1E5ull);
+            key = mix(key ^ uint64_t(std::lround(perp / 2.0f)));
+            key = mix(key ^ uint64_t(std::lround((a[1] + (b[1] - a[1]) * f0) / 2.0f)));
+            key = mix(key ^ uint64_t(way));
+            if (!seenIcicles_.insert(key).second) continue;
+            const auto share = [&](uint64_t salt) { return float(mix(key ^ salt) >> 40) / float(1 << 24); };
+            if (share(0xA5A5A5A5u) >= kIcicleShare) continue;
+            const float off = (share(0x3C3C3C3Cu) - 0.5f) * 0.6f * kIcicleStep;
+            const float f = std::clamp((float(k) * kIcicleStep + off - ta) / std::max(tb - ta, 1e-4f), 0.0f, 1.0f);
+            const float r = share(0x0F0F0F0Fu);
+            Icicle icicle;
+            icicle.x = a[0] + (b[0] - a[0]) * f;
+            icicle.y = a[1] + (b[1] - a[1]) * f;
+            icicle.z = a[2] + (b[2] - a[2]) * f;
+            icicle.length = kIcicleShortest + (kIcicleLongest - kIcicleShortest) * r * r * r;
+            icicle.width = std::min(kIcicleWidest, 0.28f + 0.14f * icicle.length);
+            icicle.phase = share(0x77777777u);
+            icicles_.push_back(icicle);
         }
     }
 }

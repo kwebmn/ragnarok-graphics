@@ -192,6 +192,36 @@ TEST(critters_falling_leaves_seen_against_the_green) {
     CHECK(leaves > 5);
 }
 
+TEST(critters_nothing_falls_from_crowns_that_shed_nothing) {
+    // 3.0.25-beta.13 (the owner 9.12: petals «даже зимой»): a place whose crowns shed nothing (leaves -1:
+    // seasons::withTrees, the winter's rime) - no leaf falls however many crowns are in sight; the blossom's petals pink
+    const auto fallen = [](int kind, int& pink) {
+        critters::World w;
+        living::Place p = living::placeOf("prontera", true, false);
+        p.leaves = kind;
+        w.setPlace(p);
+        critters::Switches on;
+        on.leaves = true;
+        critters::Frame f;
+        f.centreKnown = true;
+        f.dt = 0.1f;
+        for (int k = 0; k < 12; ++k)
+            f.crowns.push_back(critters::Crown{critters::Point{float(k) * 8.0f, -30.0f, 4.0f}, 6.0f});
+        for (int i = 0; i < 30; ++i) {
+            f.now += 0.1;
+            w.update(on, f);
+        }
+        pink = 0;
+        for (const critters::Sprite& s : w.sprites())
+            if (s.kind == critters::Leaf && s.p2 == 3.0f) ++pink;
+        return count(w.sprites(), critters::Leaf);
+    };
+    int pink = 0;
+    CHECK_EQ(fallen(-1, pink), 0);
+    CHECK(fallen(2, pink) > 5);
+    CHECK(pink > 5);
+}
+
 TEST(critters_splashes_rise_where_the_hero_wades) {
     // 2.7.35: the game has no swimming - where one walks in the water one wades, the steps (the round shadows'
     // middles) on the bed: 7 units under the surface is Comodo's middle depth, so a splash; 25 under is no place to

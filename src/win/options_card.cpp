@@ -319,6 +319,12 @@ static std::vector<SetRowView> buildRows(const State& s) {
     place.view3d = view3dwin::active();
     place.map = readGameMap();
     place.ownEntry = !searching && !offEntry;
+    {  // 3.0.25-beta.13: the holiday's parts say their days by the computer's calendar
+        SYSTEMTIME today;
+        GetLocalTime(&today);
+        place.month = int(today.wMonth);
+        place.day = int(today.wDay);
+    }
     std::vector<SetRowView> out;
     // 3.0.24-beta.3: «Перевіряємо зараз» - the simple page's first section, the full mode's first entry
     if ((simple || checksEntry) && s.checks > 0)

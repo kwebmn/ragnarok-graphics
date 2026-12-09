@@ -26,6 +26,8 @@ std::vector<float> gable() {
     return t;
 }
 
+constexpr size_t kNoLimit = 100000;
+
 bool flat(float, float, float& y) {
     y = 0.0f;
     return true;
@@ -144,4 +146,47 @@ TEST(garlands_a_bounded_number) {
         f.noteDraw(t, flat);
     }
     CHECK(f.bulbs().size() == garlands::kMostBulbs);
+}
+
+// 3.0.25-beta.13 (the owner 9.12 «сосульки по карнизам — поиск карнизов уже есть от гирлянд ... по идее надо»;
+// [effects] season_icicles): icicles along the same eaves - rooted on the edge, a share of the steps along it, most
+// short and a few long, the same however often and from whichever face the eave is seen
+TEST(garlands_icicles_along_the_same_eaves) {
+    garlands::Finder f;
+    f.noteDraw(gable(), flat);
+    const std::vector<garlands::Icicle> once = f.icicles();
+    // each eave 20 long: about 19 steps of kIcicleStep, kIcicleShare kept - some 20 in all on the two
+    CHECK(once.size() >= 12 && once.size() <= 30);
+    int south = 0, north = 0, longer = 0;
+    for (const garlands::Icicle& i : once) {
+        CHECK(std::fabs(i.y - -22.0f) < 0.01f);  // rooted on the edge
+        CHECK(i.x > -0.01f && i.x < 20.01f);
+        CHECK(i.length >= garlands::kIcicleShortest - 1e-4f && i.length <= garlands::kIcicleLongest + 1e-4f);
+        CHECK(i.width > 0.0f && i.width <= garlands::kIcicleWidest + 1e-4f && i.width < i.length);
+        CHECK(i.phase >= 0.0f && i.phase < 1.0f);
+        south += std::fabs(i.z + 8.0f) < 0.01f;
+        north += std::fabs(i.z - 8.0f) < 0.01f;
+        longer += i.length > 2.0f;
+    }
+    CHECK(south > 4 && north > 4 && south + north == int(once.size()));
+    CHECK(longer >= 1 && longer * 2 < int(once.size()));  // most of them short
+    f.noteDraw(gable(), flat);  // the next frame: the same icicles
+    CHECK(f.icicles().size() == once.size());
+    garlands::Finder back;  // its faces the other way round: the same icicles
+    std::vector<float> t = gable(), turned;
+    for (size_t k = t.size(); k >= 9; k -= 9) turned.insert(turned.end(), t.begin() + long(k) - 9, t.begin() + long(k));
+    back.noteDraw(turned, flat);
+    CHECK(back.icicles().size() == once.size());
+    f.reset();
+    CHECK(f.icicles().empty());
+}
+
+TEST(garlands_icicles_go_on_when_the_bulbs_are_full) {
+    // the bulbs' bound reached - the icicles still found (each its own bound), and the other way round
+    garlands::Finder noBulbs(0);
+    noBulbs.noteDraw(gable(), flat);
+    CHECK(noBulbs.bulbs().empty() && noBulbs.icicles().size() >= 12);
+    garlands::Finder few(kNoLimit, 3);
+    few.noteDraw(gable(), flat);
+    CHECK(few.icicles().size() == 3 && few.bulbs().size() == 10);
 }

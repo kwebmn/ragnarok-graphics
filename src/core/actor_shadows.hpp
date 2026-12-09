@@ -52,6 +52,10 @@ struct ShadowQuad {
 std::vector<ShadowQuad> cast(const std::vector<Blob>& blobs, const std::vector<Layer>& layers,
                              const std::vector<std::array<float, 2>>& dirs, const float dir[2], float length);
 
+// 3.0.25-beta.13 (the breath, core/breath): the blob a layer stands on - over its feet across them and above them,
+// its character's by the seed (`owned`) or else at their depth (5 units); -1 none
+int standsOn(const std::vector<Blob>& blobs, const Layer& l, bool* owned = nullptr);
+
 // 2.6.14: one of a character's shadows - its way on the screen (a unit), its length (of a layer's height above the
 // feet) and how dark (0-1, the layer's alpha times it)
 struct Cast {

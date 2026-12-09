@@ -52,6 +52,36 @@ float Renderer11::fireworksNow() const {
     return holiday::fireworksAt(effects_.holiday, c.month, c.day, c.hour, c.minute, c.second);
 }
 
+bool Renderer11::iciclesWanted() const {
+    return effects_.seasons && effects_.seasonIcicles && outdoors_ && year_.snow > 0.0f && town(map_);
+}
+
+bool Renderer11::breathWanted() const {
+    return effects_.seasons && effects_.seasonBreath && outdoors_ && year_.snow > 0.0f;
+}
+
+// 3.0.25-beta.13: the players' mouths this frame (core/breath mouthsOf) and the breath followed on
+void Renderer11::noteBreath(const FrameRecord& rec, size_t from) {
+    breathNoted_ = true;
+    if (!cameraValid_) return;
+    const breath::TextureOf textureOf = [this](uint32_t id, breath::TextureCells& t) {
+        const auto it = textures_.find(id);
+        if (it == textures_.end()) return false;
+        t.cells = &it->second.cells;
+        t.width = it->second.width;
+        t.height = it->second.height;
+        return true;
+    };
+    const std::vector<breath::Mouth> mouths =
+        breath::mouthsOf(rec, from, textureOf, viewToWorld_, camera::projectionFor(gameWidth_, gameHeight_));
+    breathTracker_.update(mouths, waterTime(), windNow_.x * windNow_.strength, windNow_.z * windNow_.strength);
+    if (breathLoggedMap_ != map_ && !mouths.empty()) {
+        breathLoggedMap_ = map_;
+        LOG_INFO("breath: on %s - %u characters breathing in the frost (Direct3D 11)", map_.c_str(),
+                 unsigned(mouths.size()));
+    }
+}
+
 void Renderer11::applyHoliday() {
     holidayDone_ = true;
     if (!holidayVs_ || !holidayPs_ || !cameraValid_ || !target_.texture) return;
@@ -59,7 +89,10 @@ void Renderer11::applyHoliday() {
     const float fireworks = fireworksNow();
     static const std::vector<garlands::Bulb> kNone;
     const std::vector<garlands::Bulb>& bulbs = wantGarlands ? mapWorld_.garlands() : kNone;
-    if (bulbs.empty() && fireworks <= 0.0f) return;
+    holiday_sprites::Winter winter;  // 3.0.25-beta.13
+    if (iciclesWanted() && !mapWorld_.icicles().empty()) winter.icicles = &mapWorld_.icicles();
+    if (breathWanted() && !breathTracker_.puffs().empty()) winter.puffs = &breathTracker_.puffs();
+    if (bulbs.empty() && fireworks <= 0.0f && !winter.icicles && !winter.puffs) return;
     if (!depthViews()) return;
     const float* m = viewToWorld_;
     const int w = target_.width, ht = target_.height;
@@ -78,14 +111,15 @@ void Renderer11::applyHoliday() {
         v.centre[2] = tz * m[8] + m[11];
         v.centreKnown = true;
     }
-    static holiday_sprites::Frame frame;  // 48 KB: not on the stack
+    static holiday_sprites::Frame frame;  // 120 KB: not on the stack
     const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
-    holiday_sprites::build(v, bulbs, night, double(waterTime()), fireworks, frame);
+    holiday_sprites::build(v, bulbs, winter, night, double(waterTime()), fireworks, frame);
     if (holidayLoggedMap_ != map_ || (fireworks > 0.0f) != holidayFireworksLogged_) {
         holidayLoggedMap_ = map_;
         holidayFireworksLogged_ = fireworks > 0.0f;
-        LOG_INFO("holiday lights: on %s - %u garland bulbs (%u in sight)%s", map_.c_str(), unsigned(bulbs.size()),
-                 frame.bulbs, fireworks > 0.0f ? ", the fireworks" : "");
+        LOG_INFO("holiday lights: on %s - %u garland bulbs (%u in sight), %u icicles (%u in sight)%s", map_.c_str(),
+                 unsigned(bulbs.size()), frame.bulbs, winter.icicles ? unsigned(winter.icicles->size()) : 0u,
+                 frame.icicles, fireworks > 0.0f ? ", the fireworks" : "");
     }
     if (!frame.count) return;
     if (!holidayData_) {

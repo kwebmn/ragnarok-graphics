@@ -1302,6 +1302,11 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonLoginHint, "", &E::seasonLogin},
         {"effects", "season_minimap", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonMinimap,
          Text::FxSeasonMinimapHint, "", &E::seasonMinimap},
+        // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены)»): off until chosen
+        {"effects", "season_icicles", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxSeasonIcicles,
+         Text::FxSeasonIciclesHint, "", &E::seasonIcicles},
+        {"effects", "season_breath", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxSeasonBreath,
+         Text::FxSeasonBreathHint, "", &E::seasonBreath},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,
