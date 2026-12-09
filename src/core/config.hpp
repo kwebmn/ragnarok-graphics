@@ -424,10 +424,12 @@ struct EffectSettings {
     // 0.19: the maps' water drawn anew - waves, the picture above it reflected, the sun's glints, the bed seen
     // through it and darker with depth, foam along the shore.
     // 0.21: the picture's colours (not the interface's): saturation and brightness 100 as the game, contrast too;
-    // warmth 50 neutral, less colder, more warmer; a vignette darkens the corners.
+    // warmth 50 neutral, less colder, more warmer; a vignette darkens the corners. 3.0.25-beta.3 (the owner 9.12
+    // «бери все», after players on Reddit called a remake's colours «eye-searing»): saturation and contrast start at
+    // 100 % as the game - they were 115 and 108 (a file still holding both: app/installer's step grade_as_game).
     bool grade = false;
-    int gradeSaturation = 115;  // %, 0-200
-    int gradeContrast = 108;    // %, 50-150
+    int gradeSaturation = 100;  // %, 0-200
+    int gradeContrast = 100;    // %, 50-150
     int gradeBrightness = 100;  // %, 50-150
     int gradeWarmth = 50;       // %, 0-100
     int gradeVignette = 25;     // %, 0-100

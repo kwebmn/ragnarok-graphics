@@ -1,7 +1,9 @@
 #include "app/installer.hpp"
 
+#include <map>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "app/app_disk.hpp"
 #include "app/client_patch.hpp"
@@ -157,6 +159,44 @@ Result failed(Journal& j, const std::wstring& what) {
     return r;
 }
 
+// [update] done: the one-time steps an update made in this settings file, by name (commas between).
+std::vector<std::string> stepsDone(const std::map<std::string, std::string>& keys) {
+    std::vector<std::string> out;
+    const auto it = keys.find("update.done");
+    if (it == keys.end()) return out;
+    std::string word;
+    for (const char c : it->second + ",") {
+        if (c != ',' && c != ' ' && c != '\t') {
+            word += c;
+        } else if (!word.empty()) {
+            out.push_back(word);
+            word.clear();
+        }
+    }
+    return out;
+}
+
+// 3.0.25-beta.3 (the owner 9.12 «бери все», after players on Reddit called a remake's colours «eye-searing»): the
+// colour starts as the game. A file still holding the pair the template shipped - saturation 115 and contrast 108,
+// both - gets 100 and 100, once ([update] done = grade_as_game): the old pair set again later is the player's. Any
+// other file is left as it is.
+std::string gradeAsGame(const std::string& text) {
+    const std::map<std::string, std::string> keys = settings::readIni(text);
+    std::vector<std::string> done = stepsDone(keys);
+    for (const std::string& step : done)
+        if (step == "grade_as_game") return text;
+    const auto saturation = keys.find("effects.grade_saturation"), contrast = keys.find("effects.grade_contrast");
+    if (saturation == keys.end() || saturation->second != "115" || contrast == keys.end() ||
+        contrast->second != "108")
+        return text;
+    done.push_back("grade_as_game");
+    std::string list;
+    for (const std::string& step : done) list += (list.empty() ? "" : ", ") + step;
+    return settings::applyIniEdits(text, {{"effects", "grade_saturation", "100"},
+                                          {"effects", "grade_contrast", "100"},
+                                          {"update", "done", list}});
+}
+
 }  // namespace
 
 Result putPackage(const std::wstring& dir, const std::wstring& staged, bool repair) {
@@ -281,6 +321,12 @@ Result finishInstall(const std::wstring& dir, bool scripts) {
     if (!fileExists(ourFile(dir, layout::File::Ini)) && readFile(join(dir, wide(layout::kIniTemplate)), templ) &&
         writeFileAtomic(ini, templ))
         r.log.push_back("installer: the settings file from the package's template");
+    std::string settingsText;
+    if (readFile(ini, settingsText)) {
+        const std::string stepped = gradeAsGame(settingsText);
+        if (stepped != settingsText && writeFileAtomic(ini, stepped))
+            r.log.push_back("installer: the colour's old shipped saturation and contrast - as the game's, 100 %");
+    }
     const std::string version = versionOf(dir);
     // 3.0.0-beta.2: a beta build puts the install on «Бета» (a tester joins so); a release build leaves the channel
     std::string current;
