@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.25-beta.7 — what's new · 2026-12-09
+
+- Seasons, part four: spring, a bright autumn and the winter's interface. Alt+O → «Picture» → «Day, night and seasons» → «In detail · N ›»: under «Seasons on the map» five new boxes, each its own. «Seasons on the map» itself stays off until you turn it on; the new boxes are on with it.
+- «Blossom in spring»: in spring some of the trees bloom whole, white to pink — by the land: Payon, Alberta and Amatsu in March and April, Prontera, Geffen and Juno in April and May, Rachel in May. Needs «Autumn and winter crowns».
+- «Bright autumn»: from September to November most crowns turn whole, each its own yellow, gold, orange or red (in place of the old patches); the grass is drier (with «Grass by the season»), the 3D view's grass yellow.
+- «Winter interface»: from December to February snow lies along the top edge of the new interface's windows and frost grows in their corners; the words are untouched.
+- «Winter login screen»: from December to February snow falls on the login screen, under its card; and over the launcher's winter picture while it shows.
+- «Winter minimap»: while the snow lies on the map, the minimap and the big map are whiter too — the game's own picture (and the sharp one) whitened, the water kept.
+- «Season» → «Spring», «Autumn» or «Winter» shows each of them on any day. Direct3D 12 and 11 alike.
+
 # uaRO Graphics 3.0.25-beta.6 — what's new · 2026-12-09
 
 - Winter, part three: the roofs and the holiday. Alt+O → «Picture» → «Day, night and seasons» → «In detail · N ›»: under «Seasons on the map» seven new boxes, each its own, and the «Holiday» choice. «Seasons on the map» itself stays off until you turn it on; the new boxes are on with it.
