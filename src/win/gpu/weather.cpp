@@ -274,16 +274,19 @@ float Renderer::Impl::winterSky() const {
     return effects.seasons && effects.seasonSky && mapOutdoors ? std::clamp(mapYear.snow / 0.5f, 0.0f, 1.0f) : 0.0f;
 }
 
-// the map's water a sea's: a sixth of its outline under its water at least (core ground_heights::rimUnderWater) - a
-// river runs out at two places of it, a lake none
+// the map's water a sea's: a sixth of its outline under its water at least - a river runs out at two places of it, a
+// lake none; 3.0.25-beta.10 (Izlude's sea iced over as a lake): the outline inside the frame of flat ground many maps'
+// files ring them with (core ground_heights::seaRimUnderWater)
 bool Renderer::Impl::seaWater() const {
     if (seaOf != mapName) {
         const ground_heights::Ground* g = mapWorld.ground();
         const rsw::World* w = mapWorld.world();
         if (!g || !w) return false;  // not read yet: no ice, no sea till it is
-        seaKept = w->waterKnown && ground_heights::rimUnderWater(*g, w->waterLevel) >= 1.0f / 6.0f;
+        const float rim = w->waterKnown ? ground_heights::seaRimUnderWater(*g, w->waterLevel) : 0.0f;
+        seaKept = rim >= 1.0f / 6.0f;
         seaOf = mapName;
-        LOG_INFO("water: %s's a %s", mapName.c_str(), seaKept ? "sea" : "lake or river (no sea)");
+        LOG_INFO("water: %s's a %s (%.2f of its outline under the water)", mapName.c_str(),
+                 seaKept ? "sea" : "lake or river (no sea)", double(rim));
     }
     return seaKept;
 }

@@ -172,18 +172,55 @@ bool heightAt(const Ground& g, float x, float z, float& y) {
     return true;
 }
 
-float rimUnderWater(const Ground& g, float level) {
-    if (g.width <= 0 || g.height <= 0 || g.corners.size() < size_t(g.width) * size_t(g.height) * 4) return 0.0f;
-    size_t under = 0, all = 0;
-    const auto corner = [&](int x, int y) {  // the outline's corner (x, y), 0..width by 0..height
-        const int cx = std::min(x, g.width - 1), cy = std::min(y, g.height - 1);
+namespace {
+
+bool groundKnown(const Ground& g) {
+    return g.width > 0 && g.height > 0 && g.corners.size() >= size_t(g.width) * size_t(g.height) * 4;
+}
+
+// each corner's height of the outline `in` cells in from the map's edge (in < half the map's smaller side): the cells
+// along it inside, their outer corners - the last row's and column's far ones (3.0.25-beta.10: at in 0 the outline
+// rimUnderWater always read)
+template <class Each>
+void outlineCorners(const Ground& g, int in, Each&& each) {
+    const int lastX = g.width - 1 - in, lastY = g.height - 1 - in;
+    const auto corner = [&](int x, int y) {  // the outline's corner (x, y), in..width - in by in..height - in
+        const int cx = std::min(x, lastX), cy = std::min(y, lastY);
         const int k = (x > cx ? 1 : 0) + (y > cy ? 2 : 0);
-        under += g.corners[(size_t(cy) * size_t(g.width) + size_t(cx)) * 4 + size_t(k)] > level ? 1 : 0;
-        ++all;
+        each(g.corners[(size_t(cy) * size_t(g.width) + size_t(cx)) * 4 + size_t(k)]);
     };
-    for (int x = 0; x <= g.width; ++x) corner(x, 0), corner(x, g.height);
-    for (int y = 1; y < g.height; ++y) corner(0, y), corner(g.width, y);
-    return float(under) / float(all);
+    for (int x = in; x <= g.width - in; ++x) corner(x, in), corner(x, g.height - in);
+    for (int y = in + 1; y < g.height - in; ++y) corner(in, y), corner(g.width - in, y);
+}
+
+float outlineUnderWater(const Ground& g, float level, int in) {
+    size_t under = 0, all = 0;
+    outlineCorners(g, in, [&](float h) {
+        under += h > level ? 1 : 0;
+        ++all;
+    });
+    return all ? float(under) / float(all) : 0.0f;
+}
+
+}  // namespace
+
+float rimUnderWater(const Ground& g, float level) {
+    return groundKnown(g) ? outlineUnderWater(g, level, 0) : 0.0f;
+}
+
+float seaRimUnderWater(const Ground& g, float level) {
+    if (!groundKnown(g)) return 0.0f;
+    int in = 0;
+    for (; in < kMostFrame && 2 * (in + 1) < std::min(g.width, g.height); ++in) {
+        float low = 0.0f, high = 0.0f;  // the outline's heights' extremes
+        bool first = true;
+        outlineCorners(g, in, [&](float h) {
+            low = first ? h : std::min(low, h), high = first ? h : std::max(high, h);
+            first = false;
+        });
+        if (!(high - low < 0.01f && high <= level)) break;  // not a frame's: flat ground over the water
+    }
+    return outlineUnderWater(g, level, in);
 }
 
 map::Point outOfWall(const Ground& g, const map::Point& place) {

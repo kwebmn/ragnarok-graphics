@@ -141,7 +141,9 @@ const std::vector<Check>& all() {
           "snow. «Season» → «Spring» on ra_fild01: the last snow in patches, the ground wet, with puddles. Direct3D 12 "
           "only: the map file's waterfalls frozen, with icicles (the log «waterfalls: … frozen»). The rest Direct3D 12 "
           "and 11 alike. From 3.0.25-beta.9 no pollen in the air while snow lies (with «Snow in winter»; the log "
-          "«weather: pollen over …» only where the ground is green).",
+          "«weather: pollen over …» only where the ground is green). From 3.0.25-beta.10 Izlude's and Alberta's water "
+          "a sea (before it, taken for a lake: Izlude's sea froze over) - the log «water: izlude's a sea (0.49 of its "
+          "outline under the water)».",
           "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», а в «Детально · N ›» групи — "
           "нові галочки під нею («Снігопад за розкладом», «Сніг накопичується й тане», «Хуртовини на півночі», «Лід на "
           "озерах і річках», «Замерзлі водоспади», «Море взимку», «Зимове небо й обрій», «Короткий зимовий день», "
@@ -158,7 +160,9 @@ const std::vector<Check>& all() {
           "смеркає о 17:00. Барви на снігу трохи холодніші. «Пора року» → «Весна» на ra_fild01: останній сніг плямами, "
           "мокра земля з калюжами. Лише Direct3D 12: водоспади з файлу карти замерзлі, з бурульками (у лозі "
           "«waterfalls: … frozen»). Решта — Direct3D 12 і 11 однаково. З 3.0.25-beta.9 у повітрі немає пилку, поки "
-          "лежить сніг (з «Сніг узимку»; у лозі «weather: pollen over …» лише там, де земля зелена).",
+          "лежить сніг (з «Сніг узимку»; у лозі «weather: pollen over …» лише там, де земля зелена). З 3.0.25-beta.10 "
+          "вода Ізлюда й Альберти — море (раніше її брало за озеро: море Ізлюда замерзало) — у лозі «water: izlude's a "
+          "sea (0.49 of its outline under the water)».",
           "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», а в «Подробно · N ›» "
           "группы — новые галочки под ней («Снегопад по расписанию», «Снег копится и тает», «Метели на севере», «Лёд "
           "на озёрах и реках», «Замёрзшие водопады», «Море зимой», «Зимнее небо и горизонт», «Короткий зимний день», "
@@ -175,7 +179,9 @@ const std::vector<Check>& all() {
           "холоднее. «Время года» → «Весна» на ra_fild01: последний снег пятнами, мокрая земля с лужами. Только "
           "Direct3D 12: водопады из файла карты замёрзшие, с сосульками (в логе «waterfalls: … frozen»). Остальное — "
           "Direct3D 12 и 11 одинаково. С 3.0.25-beta.9 в воздухе нет пыльцы, пока лежит снег (с «Снег зимой»; в логе "
-          "«weather: pollen over …» только там, где земля зелёная)."}},
+          "«weather: pollen over …» только там, где земля зелёная). С 3.0.25-beta.10 вода Излюда и Альберты — море "
+          "(раньше её принимало за озеро: море Излюда замерзало) — в логе «water: izlude's a sea (0.49 of its outline "
+          "under the water)»."}},
         // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's first beta): Lutie's
         // snow by the land's winter, its roads and paths, the prints in it, rime and snow on the trees, the 3D grass's
         // straw; Direct3D 11 as 12
