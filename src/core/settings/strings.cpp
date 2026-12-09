@@ -3367,6 +3367,71 @@ constexpr Entry kTexts[] = {
      "Поки лежить сніг, уся картинка трохи холодніша й блідіша — м'яко, у кольорах гри.",
      "Пока лежит снег, вся картинка чуть холоднее и бледнее — мягко, в цветах игры."},
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3): the year changing in sight
+    // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page's 20-25)
+    {Text::FxSeasonRoofs, "White roofs", "Білі дахи", "Белые крыши"},
+    {Text::FxSeasonRoofsHint,
+     "While the snow lies, it covers the houses' sloping roofs and the high ledges too, not only the flat ground; "
+     "the roofs' edges show a soft darker line under it.",
+     "Поки лежить сніг, він вкриває й похилі дахи будинків та високі виступи, а не лише рівну землю; краї дахів "
+     "під ним — м'якою темнішою лінією.",
+     "Пока лежит снег, он покрывает и покатые крыши домов и высокие выступы, а не только ровную землю; края крыш "
+     "под ним — мягкой более тёмной линией."},
+    {Text::FxSeasonWindows, "Windows lit earlier in winter", "Вікна раніше взимку", "Окна раньше зимой"},
+    {Text::FxSeasonWindowsHint,
+     "While the snow lies, the houses' windows light up already at dusk, not only late at night. Needs «Windows lit "
+     "at night».",
+     "Поки лежить сніг, вікна будинків загоряються вже в сутінках, а не лише пізно вночі. Потрібні «Вікна "
+     "світяться вночі».",
+     "Пока лежит снег, окна домов загораются уже в сумерках, а не только поздно ночью. Нужны «Окна светятся "
+     "ночью»."},
+    {Text::FxSeasonWind, "Winter sounds", "Звуки зими", "Звуки зимы"},
+    {Text::FxSeasonWindHint,
+     "While the snow lies: the songbirds, the insects and the frogs among the map's sounds are quiet, the brooks "
+     "and the little waves quieter (under ice), and a soft winter wind blows. Needs «Sounds of the world».",
+     "Поки лежить сніг: співочі птахи, комахи й жаби серед звуків карти мовчать, струмки й дрібні хвилі тихіші "
+     "(під кригою), і дме тихий зимовий вітер. Потрібні «Звуки світу».",
+     "Пока лежит снег: певчие птицы, насекомые и лягушки среди звуков карты молчат, ручьи и мелкие волны тише "
+     "(подо льдом), и дует тихий зимний ветер. Нужны «Звуки мира»."},
+    {Text::FxSeasonCrunch, "Snow crunching underfoot", "Скрип снігу під ногами", "Скрип снега под ногами"},
+    {Text::FxSeasonCrunchHint,
+     "While the snow lies, your character's steps crunch on it. Needs «Sounds of the world».",
+     "Поки лежить сніг, кроки вашого персонажа рипять по ньому. Потрібні «Звуки світу».",
+     "Пока лежит снег, шаги вашего персонажа скрипят по нему. Нужны «Звуки мира»."},
+    {Text::FxHolidayGarlands, "Garlands on the roofs", "Гірлянди на дахах", "Гирлянды на крышах"},
+    {Text::FxHolidayGarlandsHint,
+     "In the holiday's days, strings of coloured lights along the roofs' edges in the towns - twinkling, bright in "
+     "the evening and at night. «Holiday» says when.",
+     "У дні свята — нитки кольорових вогників уздовж країв дахів у містах: мерехтять, яскраві ввечері й уночі. "
+     "Коли — каже «Свято».",
+     "В дни праздника — нити цветных огоньков вдоль краёв крыш в городах: мерцают, яркие вечером и ночью. Когда — "
+     "говорит «Праздник»."},
+    {Text::FxHolidayTree, "Lutie's tree in Prontera", "Ялинка Лютьє в Пронтері", "Ёлка Лютье в Пронтере"},
+    {Text::FxHolidayTreeHint,
+     "In the holiday's days, Lutie's decorated tree - its gifts and its twinkling lights - stands in the flowerbed "
+     "by Prontera's fountain. Shows the next time Prontera is entered.",
+     "У дні свята прикрашена ялинка Лютьє — з подарунками й мерехтливими вогниками — стоїть у клумбі біля "
+     "фонтана Пронтери. З'являється, коли наступного разу зайти в Пронтеру.",
+     "В дни праздника украшенная ёлка Лютье — с подарками и мерцающими огоньками — стоит в клумбе у фонтана "
+     "Пронтеры. Появляется, когда в следующий раз зайти в Пронтеру."},
+    {Text::FxHolidayFireworks, "New Year's fireworks", "Новорічний феєрверк", "Новогодний фейерверк"},
+    {Text::FxHolidayFireworksHint,
+     "At the New Year's midnight by the computer's clock - ten minutes of fireworks in the sky, everywhere under the "
+     "open sky. With «Holiday» on «Always» - each hour's first minute too.",
+     "Опівночі на Новий рік за годинником комп'ютера — десять хвилин феєрверку в небі, скрізь під відкритим небом. "
+     "Коли «Свято» — «Завжди», ще й першу хвилину кожної години.",
+     "В полночь на Новый год по часам компьютера — десять минут фейерверка в небе, везде под открытым небом. Когда "
+     "«Праздник» — «Всегда», ещё и первую минуту каждого часа."},
+    {Text::FxHoliday, "Holiday", "Свято", "Праздник"},
+    {Text::FxHolidayHint,
+     "When the holiday's parts show - the garlands, Lutie's tree in Prontera, the fireworks: from 15 December to 15 "
+     "January by the computer's calendar, always (to see them on any day), or never.",
+     "Коли видно частини свята — гірлянди, ялинку Лютьє в Пронтері, феєрверк: з 15 грудня до 15 січня за "
+     "календарем комп'ютера, завжди (щоб побачити будь-коли) або ніколи.",
+     "Когда видны части праздника — гирлянды, ёлка Лютье в Пронтере, фейерверк: с 15 декабря по 15 января по "
+     "календарю компьютера, всегда (чтобы увидеть в любой день) или никогда."},
+    {Text::FxHolidayAuto, "Auto (15.12-15.01)", "Авто (15.12-15.01)", "Авто (15.12-15.01)"},
+    {Text::FxHolidayAlways, "Always", "Завжди", "Всегда"},
+    {Text::FxHolidayNever, "Never", "Ніколи", "Никогда"},
     {Text::FxSeasonFade, "Season change, seconds", "Зміна пори року, секунд", "Смена времени года, секунд"},
     {Text::FxSeasonFadeHint,
      "When «Season» is chosen anew on the same map, the snow lies down and melts, the grass dries and greens little by "

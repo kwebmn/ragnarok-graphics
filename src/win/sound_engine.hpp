@@ -25,5 +25,9 @@ void setOutput(const std::string& id);
 // 3.0.4-beta.7 (the user's idea 6): the maps' own sounds - birds, brooks, waves, the wind ([sound] ambience,
 // ambience_volume %); the engine runs for them whatever [sound] engine says
 void configureAmbience(bool on, int volume);
+// 3.0.25-beta.6 (the seasons page's 25; core/winter_sound.hpp): the winter's sounds with them while the snow lies -
+// the seasons on the map ([effects] seasons), its season (season: 0 the calendar's), the wind and the birds quiet
+// (season_wind), the steps' crunch (season_crunch). The snow by the map as the renderer's (core/seasons.hpp)
+void configureWinter(bool seasons, int season, bool wind, bool crunch);
 
 }  // namespace uagfx::win::audio

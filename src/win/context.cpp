@@ -373,6 +373,9 @@ const EffectSettings& Context::effects() const {
     if (!effectsMade_) {
         effects_ = madeEffects(config.effects);
         effectsMade_ = true;
+        // 3.0.25-beta.6: the holiday's tree (into Prontera's map as it is read) and the winter's sounds by them
+        setHolidayTree(effects_.seasons && effects_.holidayTree, effects_.holiday);
+        audio::configureWinter(effects_.seasons, effects_.season, effects_.seasonWind, effects_.seasonCrunch);
     }
     return effects_;
 }

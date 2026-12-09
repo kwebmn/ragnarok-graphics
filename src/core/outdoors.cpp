@@ -34,6 +34,10 @@ bool outdoors(const std::string& map) {
     for (const char* k : kIndoors)
         if (map.find(k) != std::string::npos) return false;
     if (map.find("fild") != std::string::npos) return true;
+    return town(map);
+}
+
+bool town(const std::string& map) {
     static const char* const kTowns[] = {"prontera", "geffen", "payon", "morocc", "alberta", "izlude", "aldebaran",
                                          "umbala", "yuno", "amatsu", "gonryun", "louyang", "ayothaya",
                                          "einbroch", "einbech", "lighthalzen", "hugel", "rachel", "veins", "xmas",

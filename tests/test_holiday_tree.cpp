@@ -1,0 +1,151 @@
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "core/holiday_tree.hpp"
+#include "core/rsw.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+
+// 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page's 22; my call on its question 7: the tree
+// in Prontera alone): Lutie's tree added to prontera.rsw as the game reads it, during the holiday
+
+namespace {
+
+void put(std::vector<uint8_t>& b, const void* p, size_t n) {
+    const uint8_t* s = static_cast<const uint8_t*>(p);
+    b.insert(b.end(), s, s + n);
+}
+template <typename T>
+void put(std::vector<uint8_t>& b, T v) {
+    put(b, &v, sizeof v);
+}
+void zeros(std::vector<uint8_t>& b, size_t n) { b.insert(b.end(), n, 0); }
+
+// a map file as Prontera's: GRSW 2.1, a fountain, the quadtree's 1365 boxes (max, min, half, middle) over 1560 x
+// 1960 units down to 6 levels, its ground at 0 to 1 and the fountain's 40 up
+std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = true) {
+    std::vector<uint8_t> b;
+    put(b, "GRSW", 4);
+    put<uint8_t>(b, major);
+    put<uint8_t>(b, minor);
+    zeros(b, 40 * 4);                              // ini, gnd, gat, src
+    for (float f : {0.0f, 0.0f, 1.0f, 2.0f, 0.5f}) put(b, f);  // water: level, type, height, speed, pitch
+    put<int32_t>(b, 3);                            // its pictures' pace
+    put<int32_t>(b, 45);                           // the light: longitude, latitude, diffuse, ambient, opacity
+    put<int32_t>(b, 45);
+    zeros(b, 6 * 4 + 4);
+    zeros(b, 16);  // the ground's box
+    put<int32_t>(b, 1);
+    put<int32_t>(b, 1);  // the fountain
+    zeros(b, 40);
+    put<int32_t>(b, 2);
+    put(b, 1.0f);
+    put<int32_t>(b, 0);
+    char file[80] = "\xC7\xC1\xB7\xD0\xC5\xD7\xB6\xF3\\\xBA\xD0\xBC\xF6\xB4\xEB.rsm";
+    put(b, file, 80);
+    zeros(b, 80);
+    for (float f : {0.0f, 0.0f, 40.0f, 0.0f, 0.0f, 0.0f, 2.3f, 2.3f, 2.3f}) put(b, f);
+    if (!tree) return b;
+    struct Box {
+        float lo[3], hi[3];
+    };
+    std::vector<Box> boxes;
+    auto grow = [&](auto&& self, float x0, float z0, float x1, float z1, int level) -> void {
+        boxes.push_back(Box{{x0, -40.0f, z0}, {x1, 1.0f, z1}});
+        if (level == 5) return;
+        const float xm = (x0 + x1) * 0.5f, zm = (z0 + z1) * 0.5f;
+        self(self, x0, z0, xm, zm, level + 1);
+        self(self, xm, z0, x1, zm, level + 1);
+        self(self, x0, zm, xm, z1, level + 1);
+        self(self, xm, zm, x1, z1, level + 1);
+    };
+    grow(grow, -780.0f, -980.0f, 780.0f, 980.0f, 0);
+    for (const Box& x : boxes) {
+        for (int a = 0; a < 3; ++a) put(b, x.hi[a]);
+        for (int a = 0; a < 3; ++a) put(b, x.lo[a]);
+        for (int a = 0; a < 3; ++a) put(b, (x.hi[a] - x.lo[a]) * 0.5f);
+        for (int a = 0; a < 3; ++a) put(b, (x.hi[a] + x.lo[a]) * 0.5f);
+    }
+    return b;
+}
+
+float boxAt(const std::vector<uint8_t>& b, size_t node, int at) {  // 0-2 max, 3-5 min, 6-8 half, 9-11 middle
+    float v = 0.0f;
+    std::memcpy(&v, b.data() + b.size() - 1365 * 48 + node * 48 + size_t(at) * 4, 4);
+    return v;
+}
+
+bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+
+bool endsWith(const std::string& s, const char* tail) {
+    const size_t n = std::strlen(tail);
+    return s.size() >= n && s.compare(s.size() - n, n, tail) == 0;
+}
+
+}  // namespace
+
+TEST(holiday_tree_for_prontera_alone) {
+    CHECK(holiday::treeMap("data\\prontera.rsw"));
+    CHECK(holiday::treeMap("DATA\\Prontera.RSW"));
+    CHECK(holiday::treeMap("data/prontera.rsw"));
+    CHECK(holiday::treeMap("prontera.rsw"));
+    CHECK(!holiday::treeMap("data\\prontera.gat"));
+    CHECK(!holiday::treeMap("data\\prt_fild08.rsw"));
+    CHECK(!holiday::treeMap("data\\xmas_prontera.rsw"));
+    CHECK(!holiday::treeMap(nullptr));
+}
+
+TEST(holiday_tree_added_to_the_map_file) {
+    const std::vector<uint8_t> in = prontera();
+    const std::vector<uint8_t> out = holiday::withTree(in.data(), in.size());
+    CHECK(out.size() == in.size() + size_t(holiday::kTreeModels) * 252 + size_t(holiday::kTreeTwinkles) * 120);
+    rsw::World w;
+    std::string error;
+    CHECK(rsw::parse(out.data(), out.size(), w, error));
+    CHECK(w.models.size() == size_t(1 + holiday::kTreeModels));
+    CHECK(w.effects.size() == size_t(holiday::kTreeTwinkles));
+    CHECK(w.models.size() > 1 && endsWith(w.models[0].file, "\xBA\xD0\xBC\xF6\xB4\xEB.rsm"));  // the fountain kept
+    int trunks = 0;
+    for (const rsw::Model& m : w.models) {
+        if (!endsWith(m.file, "xmas_\xB4\xAB\xB5\xA4\xC8\xF9\xC6\xAE\xB8\xAE" "1.rsm")) continue;  // the lowest tier
+        ++trunks;
+        CHECK(near(m.pos[0], -33.0f) && near(m.pos[1], -3.0f) && near(m.pos[2], 73.0f));
+        CHECK(near(m.scale[0], 0.4f) && near(m.scale[1], 0.4f) && near(m.scale[2], 0.4f));
+        CHECK(near(m.rot[1], 270.0f));
+    }
+    CHECK(trunks == 1);
+    for (size_t i = 1; i < w.models.size(); ++i) {  // all of it in the flowerbed (20 across), above the ground
+        const rsw::Model& m = w.models[i];
+        CHECK(std::hypot(m.pos[0] + 33.0f, m.pos[2] - 73.0f) < 13.0f);
+        CHECK(m.pos[1] < 1.0f && m.pos[1] > -60.0f);
+    }
+    for (const rsw::Effect& e : w.effects) {
+        CHECK(e.id == 165);  // Lutie's twinkles (banjjakii) round the tree
+        CHECK(std::hypot(e.pos[0] + 33.0f, e.pos[2] - 73.0f) < 16.0f && e.pos[1] < -5.0f);
+    }
+    // the quadtree: the boxes over the tree raised to its top (up along -y), the rest as they were
+    CHECK(boxAt(out, 0, 4) <= -50.0f);                              // the root's
+    CHECK(near(boxAt(out, 0, 7), (boxAt(out, 0, 1) - boxAt(out, 0, 4)) * 0.5f));
+    CHECK(near(boxAt(out, 0, 10), (boxAt(out, 0, 1) + boxAt(out, 0, 4)) * 0.5f));
+    CHECK(near(boxAt(out, 1, 4), -40.0f));                          // the first quarter (x < 0, z < 0)
+    CHECK(boxAt(out, 1 + 341 * 2, 4) <= -50.0f);                     // the third (x < 0, z > 0)
+    CHECK(near(boxAt(out, 1 + 341 * 3, 4), -40.0f));                 // the fourth (x > 0, z > 0)
+}
+
+TEST(holiday_tree_leaves_other_files_as_they_are) {
+    const std::vector<uint8_t> newer = prontera(2, 2);
+    CHECK(holiday::withTree(newer.data(), newer.size()).empty());  // a layout of another version: not touched
+    const std::vector<uint8_t> whole = prontera();
+    CHECK(holiday::withTree(whole.data(), 100).empty());  // cut short
+    const std::vector<uint8_t> noTree = prontera(2, 1, false);
+    const std::vector<uint8_t> out = holiday::withTree(noTree.data(), noTree.size());  // no quadtree: models alone
+    rsw::World w;
+    std::string error;
+    CHECK(rsw::parse(out.data(), out.size(), w, error) && w.models.size() == size_t(1 + holiday::kTreeModels));
+    const uint8_t junk[8] = {'G', 'R', 'S', 'X', 2, 1, 0, 0};
+    CHECK(holiday::withTree(junk, sizeof junk).empty());
+    CHECK(holiday::withTree(nullptr, 0).empty());
+}

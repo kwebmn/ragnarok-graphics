@@ -733,9 +733,9 @@ private:
     }
     // 3.0.25-beta.3: the trodden paths (as Direct3D 12's, impl.hpp) - their cells on the card as RG32F
     // 3.0.25-beta.4: and the winter's roads and paths under its snow (as Direct3D 12's winterWays, groundWays)
-    bool winterWays() const {
+    bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
-               (effects_.seasonRoads || effects_.seasonPaths);
+               (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs);
     }
     float winterMeadow() const {  // 3.0.25-beta.4: the 3D grass's winter (as Direct3D 12's)
         return effects_.seasons && effects_.seasonGrass && outdoors_ ? year_.snow : 0.0f;
@@ -749,7 +749,7 @@ private:
         if (!troddenMade()) return 0;
         const bool winter = winterWays();
         return (troddenShown() ? 1 : 0) + (winter && effects_.seasonRoads ? 2 : 0) +
-               (winter && effects_.seasonPaths ? 4 : 0);
+               (winter && effects_.seasonPaths ? 4 : 0) + (winter && effects_.seasonRoofs ? 8 : 0);
     }
     bool uploadTrodden();
     bool grass3dWanted() const {  // 3.0.19-beta.37
@@ -1165,6 +1165,16 @@ private:
     std::vector<torch::Flame> critterFlames_;    // 2.6.12: this frame's flames with the torches off
     float crittersTime_ = 0.0f, crittersStepsSeen_ = 0.0f;
     bool crittersLogged_ = false;
+    // 3.0.25-beta.6: the holiday's lights (holiday11.cpp; as Direct3D 12's holiday.cpp) - the garlands, the fireworks
+    ID3D11VertexShader* holidayVs_ = nullptr;
+    ID3D11PixelShader* holidayPs_ = nullptr;
+    ID3D11Texture2D* holidayData_ = nullptr;  // three texels a light (holiday_vs's and holiday_ps's t1)
+    ID3D11ShaderResourceView* holidayDataSrv_ = nullptr;
+    bool holidayDone_ = false, holidayFireworksLogged_ = false;
+    std::string holidayLoggedMap_;
+    bool garlandsWanted() const;  // a town's, the holiday's days ([effects] holiday_garlands)
+    float fireworksNow() const;   // the show's strength now (0 none)
+    void applyHoliday();
     // 2.5.5: the light in the air, the shared wind
     ID3D11PixelShader* shaftsPs_ = nullptr;
     int shaftLights_ = 0;  // the lights of this frame's torches' pass (lightData_)

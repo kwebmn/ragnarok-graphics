@@ -112,10 +112,16 @@ void readSettings() {
     if (g_read) return;
     g_read = true;
     std::string text;
-    if (readTextFile(ourFile(layout::File::Ini), text)) g_set = parseConfig(text).sound;
+    Config c;
+    if (readTextFile(ourFile(layout::File::Ini), text)) {
+        c = parseConfig(text);
+        g_set = c.sound;
+    }
     audio::configure(g_set.engine, g_set.reverb, g_set.background, g_set.limiter, g_set.headphones);  // 1.1, 1.2
     audio::setOutput(g_set.output);                                  // 3.0.4-beta.1
     audio::configureAmbience(g_set.ambience, g_set.ambienceVolume);  // 3.0.4-beta.7
+    // 3.0.25-beta.6: the winter's sounds as the file has them until the driver's effects are made
+    audio::configureWinter(c.effects.seasons, c.effects.season, c.effects.seasonWind, c.effects.seasonCrunch);
 }
 
 Tracked* track(void* handle, uint8_t kind) {

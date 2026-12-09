@@ -960,7 +960,7 @@ bool Renderer::Impl::applyGroundLife() {
         c.sourceClamp[1] = float(troddenHeight);
     }
     if (!groundLifeLogged)
-        LOG_INFO("living ground: on %s (%s%s%s%s), the snow %.2f%s%s", mapName.c_str(),
+        LOG_INFO("living ground: on %s (%s%s%s%s), the snow %.2f%s%s%s", mapName.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
@@ -970,7 +970,8 @@ bool Renderer::Impl::applyGroundLife() {
                                             : "",
                  (ways & 1) && paths != kNoSrv ? ", the trodden paths" : "", double(c.sourceRect[0]),
                  (ways & 2) && paths != kNoSrv ? ", its roads packed" : "",
-                 (ways & 4) && paths != kNoSrv ? ", the paths trodden in it" : "");
+                 (ways & 4) && paths != kNoSrv ? ", the paths trodden in it" : "",
+                 (ways & 8) && paths != kNoSrv ? ", the roofs white" : "");  // 3.0.25-beta.6
     groundLifeLogged = true;
     return worldPass(pso, w, h, c, sceneColorSrv, true, paths);
 }
@@ -1232,6 +1233,11 @@ bool Renderer::Impl::finishWorld() {
     if (mistDue() && !applyMist()) return false;      // 0.34: far off and over the ground, before the colours
     if (sky3dDue() && !applySky3d()) return false;    // 3.0.19-beta.6: the 3D view's sky and haze
     if (airshipsDue() && !drawAirships()) return false;  // 3.0.24-beta.74: past the haze, their own
+    // 3.0.25-beta.6: a town's garlands read with it - their bulbs taken here (the torches' pass may not poll)
+    const bool wantGarlands = garlandsWanted();
+    mapWorld.setGarlands(wantGarlands);
+    if (wantGarlands) mapWorld.poll();
+    if (holidayDue() && !applyHoliday()) return false;  // the garlands, the fireworks
     if (shaftsDue() && !applyShafts()) return false;  // 0.73: the light in the air
     if (heatDue() && !applyHeat()) return false;      // 0.35: the hot air shimmering over all of that
     if (bloomDue() && !applyBloom()) return false;  // 0.78: before the colours

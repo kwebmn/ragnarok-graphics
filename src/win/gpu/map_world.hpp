@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/cave_vault.hpp"
+#include "core/garlands.hpp"
 #include "core/grass_beds.hpp"
 #include "core/ground_heights.hpp"
 #include "core/map_axes.hpp"
@@ -123,6 +124,11 @@ public:
     // the next maps' real ground past the ring, the world map painting's open sea past a coast; from the next map read
     void setFarMaps(bool farMaps, bool worldSea, bool farTextures);  // 3.0.24-beta.155: far_textures
     const OwnGround* ownGround() const { return own_ && own_->map == shown_ ? own_.get() : nullptr; }
+    // 3.0.25-beta.6 (the seasons page's 21; [effects] holiday_garlands): a town's garlands' bulbs along its roofs'
+    // eaves (core/garlands), the file's places - read with the map while wanted; turned on in a town read without
+    // them, it is read again. None: not wanted, not a town, not read yet
+    void setGarlands(bool wanted);
+    const std::vector<garlands::Bulb>& garlands() const { return garlands_; }
     // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
     const AirshipModel* airship() const { return airship_.get(); }
     // 3.0.24-beta.131 (core/vessels): the ships' and boats' models, read with the run's first map; null until then
@@ -150,6 +156,9 @@ private:
     ground_heights::Ground ground_;  // 2.6.18
     std::vector<grass_beds::Box> beds_;  // 3.0.1-beta.3: in the file's places
     std::vector<cave_vault::Post> posts_;  // 3.0.20-beta.46
+    std::vector<garlands::Bulb> garlands_;  // 3.0.25-beta.6
+    bool garlandsWanted_ = false;           // 3.0.25-beta.6
+    bool garlandsRead_ = false;             // this map read with them wanted
     float walls_ = 0.0f;                   // 3.0.20-beta.52
     float wallsColour_[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54
     bool wallsColourKnown_ = false;

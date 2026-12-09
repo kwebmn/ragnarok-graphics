@@ -11,6 +11,7 @@
 #include <new>
 
 #include "core/airships.hpp"
+#include "core/garlands.hpp"
 #include "core/vessels.hpp"
 #include "core/config.hpp"
 #include "core/far_tiles.hpp"
@@ -80,6 +81,9 @@ struct MapWorld::Shared {
     ground_heights::Ground doneGround;  // 2.6.18: its .gnd's heights (none: not read)
     std::vector<grass_beds::Box> doneBeds;  // 3.0.1-beta.3: its flower beds' tops
     std::vector<cave_vault::Post> donePosts;  // 3.0.20-beta.46: a dungeon's posts
+    bool garlands = false;                     // 3.0.25-beta.6: a town's garlands wanted
+    std::vector<garlands::Bulb> doneGarlands;  // and its bulbs
+    bool doneGarlandsWanted = false;
     float doneWalls = 0.0f;                   // 3.0.20-beta.52: indoors, the walls' height by the models
     float doneWallsColour[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54: and their upper part's colour
     bool doneWallsColourKnown = false;
@@ -148,6 +152,8 @@ void MapWorld::setMap(const std::string& name) {
     ground_ = ground_heights::Ground{};
     beds_.clear();
     posts_.clear();
+    garlands_.clear();  // 3.0.25-beta.6
+    garlandsRead_ = false;
     walls_ = 0.0f;
     wallsColourKnown_ = false;
     rock_ = VaultRock{};
@@ -196,6 +202,20 @@ void MapWorld::setNearRing(bool wanted) {
     // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off - the near ring's own ground read for it alone, or let go
     if (!wanted && own_ && own_->nearOnly) own_.reset();
     if (wanted && !own_ && !ownWanted_) ask(shown_);
+}
+
+void MapWorld::setGarlands(bool wanted) {
+    if (wanted == garlandsWanted_) return;
+    garlandsWanted_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->garlands = wanted;
+    LeaveCriticalSection(&shared_->lock);
+    if (!wanted) {
+        garlands_.clear();
+        garlandsRead_ = false;
+        return;
+    }
+    if (!garlandsRead_ && town(shown_)) ask(shown_);  // read again for them
 }
 
 void MapWorld::setEaseSeams(bool wanted) {
@@ -279,6 +299,9 @@ void MapWorld::poll() {
         ground_ = std::move(shared_->doneGround);
         beds_ = std::move(shared_->doneBeds);
         posts_ = std::move(shared_->donePosts);
+        garlands_ = std::move(shared_->doneGarlands);  // 3.0.25-beta.6
+        garlandsRead_ = shared_->doneGarlandsWanted;
+        if (!garlandsWanted_) garlands_.clear();  // read before they were turned off
         walls_ = shared_->doneWalls;
         std::copy(shared_->doneWallsColour, shared_->doneWallsColour + 3, wallsColour_);
         wallsColourKnown_ = shared_->doneWallsColourKnown;
@@ -2155,10 +2178,7 @@ void MapWorld::loop() {
         }
         // a model's file read once (the data folder, then the archives); an empty model where it is not read
         std::deque<std::pair<std::string, rsm::Model>> readModels;  // a deque: a model given out stays where it is
-        const auto modelOf = [&](const std::string& file) -> const rsm::Model& {
-            const std::string key = lower(file);
-            for (const auto& known : readModels)
-                if (known.first == key) return known.second;
+        const auto readModel = [&](const std::string& file, rsm::Model& model) {
             const std::string entry = "data\\model\\" + file;
             std::vector<uint8_t> mb;
             std::string why;
@@ -2169,8 +2189,14 @@ void MapWorld::loop() {
                 found = a.grf ? a.g.find(entry) && a.g.read(entry, mb, why)
                               : a.zip.has(entry) && a.zip.read(entry, mb, why);
             }
-            rsm::Model model;
             if (!found || !rsm::parse(mb.data(), mb.size(), model, why)) model = rsm::Model{};
+        };
+        const auto modelOf = [&](const std::string& file) -> const rsm::Model& {
+            const std::string key = lower(file);
+            for (const auto& known : readModels)
+                if (known.first == key) return known.second;
+            rsm::Model model;
+            readModel(file, model);
             readModels.emplace_back(key, std::move(model));
             return readModels.back().second;
         };
@@ -2196,6 +2222,42 @@ void MapWorld::loop() {
         if (!beds.empty())
             LOG_INFO("map objects: %u flower beds' tops on %s - the grass grows on them", unsigned(beds.size()),
                      name.c_str());
+        // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page's 21; [effects]
+        // holiday_garlands): a town's garlands - its roofs' eaves (core/garlands), each model as the map places it,
+        // its plants' none; each file read once (not kept: a town's hundred and more)
+        EnterCriticalSection(&shared_->lock);
+        const bool garlandsWanted = shared_->garlands;
+        LeaveCriticalSection(&shared_->lock);
+        std::vector<garlands::Bulb> bulbs;
+        if (ok && garlandsWanted && town(name) && !ground.corners.empty()) try {
+            std::map<std::string, std::vector<size_t>> byFile;
+            for (size_t i = 0; i < w.models.size(); ++i)
+                if (!garlands::plantModel(w.models[i].file)) byFile[lower(w.models[i].file)].push_back(i);
+            garlands::Finder finder;
+            const auto floor = [&](float x, float z, float& y) { return ground_heights::heightAt(ground, x, z, y); };
+            std::vector<float> corners;
+            for (const auto& [key, instances] : byFile) {
+                rsm::Model model;
+                readModel(w.models[instances.front()].file, model);
+                for (size_t i : instances) {
+                    corners.clear();
+                    for (const rsm::Face& f : model.faces)
+                        for (int k = 0; k < 3; ++k) {
+                            float p[3] = {f.pos[k][0], f.pos[k][1], f.pos[k][2]};
+                            rsw::placeInMap(w.models[i], p);
+                            corners.insert(corners.end(), p, p + 3);
+                        }
+                    finder.noteDraw(corners, floor);
+                }
+            }
+            bulbs = finder.bulbs();
+            LOG_INFO("map objects: %s - %u garland bulbs along its roofs' eaves (%u of its %u models' files, its "
+                     "plants' none)",
+                     name.c_str(), unsigned(bulbs.size()), unsigned(byFile.size()), unsigned(w.models.size()));
+        } catch (const std::bad_alloc&) {
+            bulbs.clear();
+            LOG_INFO("map objects: %s - no room to read its models for the garlands: none", name.c_str());
+        }
         // 3.0.20-beta.52 (the owner's «делай 1-9», 5): indoors - a house, a castle's hall - the walls' height by its
         // tall models, for the 3D view's ceiling where the ground makes no walls
         float walls = 0.0f, wallsColour[3] = {0.0f, 0.0f, 0.0f};
@@ -2252,6 +2314,8 @@ void MapWorld::loop() {
         shared_->doneGround = std::move(ground);
         shared_->doneBeds = std::move(beds);
         shared_->donePosts = std::move(posts);
+        shared_->doneGarlands = std::move(bulbs);  // 3.0.25-beta.6
+        shared_->doneGarlandsWanted = garlandsWanted;
         shared_->doneWalls = walls;
         std::copy(wallsColour, wallsColour + 3, shared_->doneWallsColour);
         shared_->doneWallsColourKnown = wallsColourKnown;

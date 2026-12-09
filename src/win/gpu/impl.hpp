@@ -1542,6 +1542,7 @@ struct Renderer::Impl {
         groundLifeDone = false;  // 1.7
         trodden.poll(troddenWanted(), mapWorld);  // 3.0.25-beta.3: the map's trodden paths asked, taken
         crittersDone = false;
+        holidayDone = false;  // 3.0.25-beta.6
         materialsMade = 0;  // 1.8
         // 1.15 smooth hills, 2.2.1 the grass's ground, 1.16 the mirror's casters: the last frame's for this one, built
         // at the present. 2.7.1: a frame's first clear (the game clears all of the picture as it starts a frame,
@@ -1605,6 +1606,20 @@ struct Renderer::Impl {
     D3D12_RESOURCE_STATES crittersDataState = D3D12_RESOURCE_STATE_COPY_DEST;
     UINT crittersDataSrv = 0;
     bool crittersDone = false, crittersLogged = false;
+    // 3.0.25-beta.6: the holiday's lights (holiday.cpp, holiday_vs/holiday_ps) - the garlands and the fireworks
+    ID3DBlob* holidayPs = nullptr;
+    ID3DBlob* holidayVs = nullptr;
+    ID3D12PipelineState* holidayPipeline(UINT samples);
+    ID3D12PipelineState* holidayPipelines[4] = {};
+    ID3D12Resource* holidayData = nullptr;  // R32G32B32A32, three texels a light
+    D3D12_RESOURCE_STATES holidayDataState = D3D12_RESOURCE_STATE_COPY_DEST;
+    UINT holidayDataSrv = 0;
+    bool holidayDone = false, holidayFireworksLogged = false;
+    std::string holidayLoggedMap;
+    bool garlandsWanted() const;  // a town's, the holiday's days ([effects] holiday_garlands)
+    float fireworksNow() const;   // the show's strength now (0 none)
+    bool holidayDue() const;
+    bool applyHoliday();  // false: lost
     double crittersTime = 0.0;  // 3.0.6-beta.2: the effects' seconds, never round
     float crittersStepsSeen = 0.0f;
     critters::Switches critterSwitches() const;
@@ -2410,9 +2425,9 @@ struct Renderer::Impl {
     bool troddenFailed = false;
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2, 3): the cells under the winter's snow too -
     // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
-    bool winterWays() const {
+    bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
-               (effects.seasonRoads || effects.seasonPaths);
+               (effects.seasonRoads || effects.seasonPaths || effects.seasonRoofs);
     }
     // 3.0.25-beta.4 (the seasons page's 8): the 3D grass's winter - dry straw, sparser and lower, from under the snow
     // (meadow_roots_ps sourceRect.x the snow lying; the map's cells tell its grass from its roads)
@@ -2422,12 +2437,13 @@ struct Renderer::Impl {
     }
     bool troddenMade() const { return trodden.made() && !trodden.made()->texels.empty() && !troddenFailed; }
     bool troddenShown() const { return effects.troddenPaths && mapGrass && troddenMade(); }
-    // ground_life_ps's twinY: 1 the paths' earth on the grass, 2 the winter's roads, 4 the winter's paths; 0 none
+    // ground_life_ps's twinY: 1 the paths' earth on the grass, 2 the winter's roads, 4 the winter's paths, 8 (3.0.25-
+    // beta.6) the roofs white; 0 none
     int groundWays() const {
         if (!troddenMade()) return 0;
         const bool winter = winterWays();
         return (troddenShown() ? 1 : 0) + (winter && effects.seasonRoads ? 2 : 0) +
-               (winter && effects.seasonPaths ? 4 : 0);
+               (winter && effects.seasonPaths ? 4 : 0) + (winter && effects.seasonRoofs ? 8 : 0);
     }
     bool uploadTrodden();  // into the frame's list once made; false: not on the card
     // 3.0.25-beta.4: the crowns' season (tree_seasons; the winter's rime beyond Lutie's with the seasons on the map,

@@ -150,8 +150,9 @@ void Renderer11::materialConstants(bool ground, Constants& c) const {
     const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
     c.uiPixels[0] = outdoors_ ? 1.0f - night : 0.0f;  // the sun's light here
     c.uiPixels[1] = 1.0f;
-    // 1.21: the windows lit as the night comes (night_windows; outdoors)
-    if (effects_.nightWindows && outdoors_) c.uiPixels[2] = std::clamp((night - 0.3f) / 0.4f, 0.0f, 1.0f);
+    // 1.21: the windows lit as the night comes (night_windows; outdoors); 3.0.25-beta.6: in winter at dusk already
+    const float early = effects_.seasons && effects_.seasonWindows ? 0.2f * std::min(year_.snow / 0.5f, 1.0f) : 0.0f;
+    if (effects_.nightWindows && outdoors_) c.uiPixels[2] = std::clamp((night - 0.3f + early) / 0.4f, 0.0f, 1.0f);
 }
 
 // 2.5.9 (materials.cpp sunInWorld): the way to the sun in the world (up along -y) - along the ground the map's sun
