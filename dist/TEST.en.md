@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.8 — what's new · 2026-12-09
+
+- Winter, the snow over the launcher and the login screen («Winter login screen»): in beta 7 the flakes came out small and few — on the dark side they looked like stars, over the light snow of the launcher's winter picture they were not seen at all. Now there are about twice as many, the near ones bigger, and each has a soft grey-blue rim: the snow is seen over the light snow and the dark alike. On the login screen the flakes are round, not square.
+
 # uaRO Graphics 3.0.25-beta.7 — what's new · 2026-12-09
 
 - Seasons, part four: spring, a bright autumn and the winter's interface. Alt+O → «Picture» → «Day, night and seasons» → «In detail · N ›»: under «Seasons on the map» five new boxes, each its own. «Seasons on the map» itself stays off until you turn it on; the new boxes are on with it.
