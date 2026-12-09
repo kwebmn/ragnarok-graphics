@@ -83,6 +83,7 @@ const Member kMembers[] = {
     {"ao", Ground, 2, &E::ao},
     {"floor_reflections", Ground, 2, &E::floorReflections},
     {"glint", Ground, 2, &E::glint},
+    {"trodden_paths", Ground, 0, &E::troddenPaths},  // 3.0.25-beta.3 (Reddit 9.12): by hand only
 
     {"grass", Plants, 2, &E::grass},
     {"flowers", Plants, 2, &E::flowers},
@@ -92,6 +93,7 @@ const Member kMembers[] = {
     {"leaf_light", Plants, 2, &E::leafLight},
     {"tree_tints", Plants, 2, &E::treeTints},
     {"leaf_fall", Plants, 3, &E::leafFall},
+    {"trodden_grass", Plants, 0, &E::troddenGrass},  // 3.0.25-beta.3: by hand only
 
     {"water", Waters, 1, &E::water},
     {"ripples", Waters, 1, &E::ripples},

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/frame.hpp"
@@ -109,5 +110,10 @@ void writeStudioKeys(WireWriter& w, const StudioKeys& k);
 void writeEffects(WireWriter& w, const EffectSettings& e);
 bool readEffects(WireReader& rd, EffectSettings& e);
 bool readStudioKeys(WireReader& rd, StudioKeys& k);  // false: cut short
+// 3.0.25-beta.3 (the trodden paths, core/trodden_paths): Msg::MapWarps - the map and its warps' cells (x east, y
+// north), which the renderer joins over the map's .gat it reads itself; at most kMostWarps read
+constexpr int kMostWarps = 64;
+void writeMapWarps(WireWriter& w, const std::string& map, const std::vector<std::pair<int, int>>& warps);
+bool readMapWarps(WireReader& rd, std::string& map, std::vector<std::pair<int, int>>& warps);  // false: cut short
 
 }  // namespace uagfx::bridge

@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/config.hpp"
@@ -204,6 +205,9 @@ public:
     void setMap(const std::string& map);
     // 0.25: the game's folder - its data and DATA.INI (the driver's own renderer; uaro-render64.exe has it at start).
     void setGameDir(const std::string& dir);
+    // 3.0.25-beta.3 (the trodden paths, [effects] trodden_paths / trodden_grass): the map's warps' cells (x east, y
+    // north) from the driver's reference - the renderer joins them over the map's .gat it reads itself
+    void setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps);
     // AI icons (0.14): a picture the game copies into one of its windows - w x h straight ARGB, transparent where its
     // key skips - for the network; the picture made larger comes to the sink, keyed as asked. In the driver the sink
     // gets it from the bridge; in uaro-render64.exe the sink sends it over the bridge.

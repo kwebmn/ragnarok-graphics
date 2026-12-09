@@ -106,6 +106,7 @@ enum class Msg : uint32_t {
                         // flags: 1 fade_models, 2 silhouette
     GameModel,          // 3.0.20-beta.3: a static model node of the game's as it draws it (core/game_models write)
     GameModelsFrame,    // 3.0.20-beta.4: the frame's nodes drawn by the renderer, the colour factors (game_models Frame)
+    MapWarps,           // 3.0.25-beta.3: str map, u32 count, count x (i32 x, y) - its warps' cells (writeMapWarps)
     // renderer -> driver
     Hello = 100,        // u8 ok, str adapter (ok) or what failed; u8 DLSS ready (when ok)
     Log,                // u8 level, str text

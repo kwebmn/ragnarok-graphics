@@ -67,6 +67,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/gpu/shaders.hpp"
 #include "win/gpu/map_world.hpp"
+#include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
 #include "win/gpu/upscaler.hpp"
 
@@ -1536,6 +1537,7 @@ struct Renderer::Impl {
         grass3dDone = false;  // 3.0.19-beta.33
         grass3dNearestLaid = false;  // 3.0.24-beta.127
         groundLifeDone = false;  // 1.7
+        trodden.poll(troddenWanted(), mapWorld);  // 3.0.25-beta.3: the map's trodden paths asked, taken
         crittersDone = false;
         materialsMade = 0;  // 1.8
         // 1.15 smooth hills, 2.2.1 the grass's ground, 1.16 the mirror's casters: the last frame's for this one, built
@@ -1687,6 +1689,7 @@ struct Renderer::Impl {
     ground_cells::Grid ownCells;
     uint32_t ownCellsOf = 0, groundCellsFrom = 0;
     int ownCellsAxes = 0;
+    unsigned ownCellsTrodden = 0;  // 3.0.25-beta.3: the trodden paths they were thinned by (TroddenWorker::serial)
     bool groundCellsFresh = false;
     void useOwnCells();
     void hillsConstants(Constants& c) const;
@@ -2391,8 +2394,22 @@ struct Renderer::Impl {
     bool groundLifeDone = false, groundLifeLogged = false;
     bool groundLifeWanted() const {
         return groundLifePs && ((effects.sandDrift && mapPlace.sand) || (effects.wetWalls && mapPlace.cave) ||
-                                seasonsShown() || rainWetShown());
+                                seasonsShown() || rainWetShown() || troddenShown());
     }
+    // 3.0.25-beta.3 (Reddit 9.12, the owner «бери все»): the paths trodden between the map's warps where the grass
+    // grows ([effects] trodden_paths: their tint in ground_life_ps, its t1 - RG32F a .gat cell, the tread and the
+    // ground's height; trodden_grass: the grass's cells on them dropped, dropHalls) - made on a thread (trodden_worker)
+    TroddenWorker trodden;
+    ID3D12Resource* troddenData = nullptr;
+    D3D12_RESOURCE_STATES troddenState = D3D12_RESOURCE_STATE_COPY_DEST;
+    UINT troddenSrv = kNoSrv;
+    int troddenWidth = 0, troddenHeight = 0;
+    bool troddenFailed = false;
+    bool troddenWanted() const { return (effects.troddenPaths || effects.troddenGrass) && mapGrass; }
+    bool troddenShown() const {
+        return effects.troddenPaths && mapGrass && trodden.made() && !trodden.made()->texels.empty() && !troddenFailed;
+    }
+    bool uploadTrodden();  // into the frame's list once made; false: not on the card
     // 1.20: the year on the whole map, the rain's wet on the walls and roofs (ground_life_ps)
     bool seasonsShown() const {
         return effects.seasons && ((effects.seasonSnow && mapYear.snow > 0.0f) ||

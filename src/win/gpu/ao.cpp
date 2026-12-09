@@ -932,14 +932,73 @@ bool Renderer::Impl::applyGroundLife() {
         c.uiPixels[3] = windNow.z;
     }
     c.sharpen = waterTime();
+    // 3.0.25-beta.3: the trodden paths - t1 their cells (the tread, the ground's height), twin.y on, twin.w a cell's
+    // side, sourceClamp.xy the cells across and down
+    UINT paths = kNoSrv;
+    if (troddenShown() && uploadTrodden()) {
+        paths = troddenSrv;
+        c.twin[1] = 1.0f;
+        c.twin[3] = trodden::kCellSide;
+        c.sourceClamp[0] = float(troddenWidth);
+        c.sourceClamp[1] = float(troddenHeight);
+    }
     if (!groundLifeLogged)
-        LOG_INFO("living ground: on %s (%s%s%s)", mapName.c_str(),
+        LOG_INFO("living ground: on %s (%s%s%s%s)", mapName.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
-                 seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "");
+                 seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "",
+                 paths != kNoSrv ? ", the trodden paths" : "");
     groundLifeLogged = true;
-    return worldPass(pso, w, h, c, sceneColorSrv, true);
+    return worldPass(pso, w, h, c, sceneColorSrv, true, paths);
+}
+
+// 3.0.25-beta.3: the map's trodden paths (trodden_worker) onto the card once made - RG32F a .gat cell, the tread and
+// the ground's height - in this frame's list
+bool Renderer::Impl::uploadTrodden() {
+    const TroddenWorker::Made* m = trodden.made();
+    if (!m || m->texels.empty() || troddenFailed) return false;
+    const int w = m->mask.w, h = m->mask.h;
+    if (!trodden.fresh() && troddenData && w == troddenWidth && h == troddenHeight) return true;
+    if (!troddenData || w != troddenWidth || h != troddenHeight) {
+        discard(troddenData);
+        troddenData = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
+                                      D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
+        if (troddenData && troddenSrv == kNoSrv) troddenSrv = allocSrv();
+        if (!troddenData || troddenSrv == kNoSrv) {
+            LOG_ERROR("trodden paths: no video memory for %s's %dx%d cells - none drawn", mapName.c_str(), w, h);
+            releaseCom(troddenData);
+            troddenFailed = true;  // not tried again
+            return false;
+        }
+        troddenState = D3D12_RESOURCE_STATE_COPY_DEST;
+        troddenWidth = w;
+        troddenHeight = h;
+        nameResource(troddenData, "trodden paths");
+        device->CreateShaderResourceView(troddenData, nullptr, cpuSrvHandle(troddenSrv));
+    }
+    const UINT row = UINT(w) * 8, pitch = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
+                                           ~UINT(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
+    const Upload u = allocUpload(UINT64(pitch) * UINT64(h), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    if (!u.cpu) return false;
+    for (int y = 0; y < h; ++y) std::memcpy(u.cpu + size_t(y) * pitch, &m->texels[size_t(y) * size_t(w) * 2], row);
+    D3D12_TEXTURE_COPY_LOCATION src{}, to{};
+    src.pResource = slots[slot].upload;
+    src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    src.PlacedFootprint.Offset = u.offset;
+    src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32G32_FLOAT;
+    src.PlacedFootprint.Footprint.Width = UINT(w);
+    src.PlacedFootprint.Footprint.Height = UINT(h);
+    src.PlacedFootprint.Footprint.Depth = 1;
+    src.PlacedFootprint.Footprint.RowPitch = pitch;
+    to.pResource = troddenData;
+    to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    transition(troddenData, troddenState, D3D12_RESOURCE_STATE_COPY_DEST);
+    list->CopyTextureRegion(&to, 0, 0, 0, &src, nullptr);
+    transition(troddenData, troddenState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    trodden.uploaded();
+    LOG_INFO("trodden paths: %s's %dx%d cells on the card", mapName.c_str(), w, h);
+    return true;
 }
 
 // 0.80: the steps the characters left - prints in the snow and the sand, dust on dry ground - onto the ground.

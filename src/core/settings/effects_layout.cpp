@@ -80,6 +80,8 @@ const EffectLayout kEffects[] = {
     {"effects.dew", {}, {}, {}, 2},  // 1.7.1
     {"effects.morning_fog", {}, {}, {}, 2},  // 1.7.1
     {"effects.sand_drift", {}, {}, {}, 2},  // 1.7.1
+    {"effects.trodden_paths", {}, {}, {}, 2},  // 3.0.25-beta.3
+    {"effects.trodden_grass", {}, {}, {}, 2},  // 3.0.25-beta.3
     {"effects.wet_walls", {}, {}, {}, 2},  // 1.7.1
     {"effects.swamp", {}, {}, {}, 2},  // 1.7.2
     {"effects.butterflies", {"effects.dragonflies"}, {}, {}, 2},  // 1.7.3

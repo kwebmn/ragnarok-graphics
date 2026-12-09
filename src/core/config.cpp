@@ -214,6 +214,7 @@ EffectSettings effectsOff() {
     e.swamp = false;
     e.wetWalls = false;
     e.sandDrift = false;
+    e.troddenPaths = e.troddenGrass = false;  // 3.0.25-beta.3
     e.morningFog = false;
     e.dew = false;
     e.flowers = false;
@@ -339,6 +340,7 @@ bool drawnByRenderer(const EffectSettings& e) {
            e.swamp ||
            e.wetWalls ||
            e.sandDrift ||
+           e.troddenPaths || e.troddenGrass ||
            e.morningFog ||
            e.dew ||
            e.flowers ||

@@ -1,0 +1,54 @@
+#pragma once
+#include <cstdint>
+#include <vector>
+
+#include "core/ground_way.hpp"
+#include "core/walk_path.hpp"
+
+namespace uagfx::trodden {
+
+// 3.0.25-beta.3 (Reddit 9.12 - a player's remake: «created paths connecting the map portals ... whenever there's a
+// Y-shaped intersection, I make the paths more subtle by blending them with the grass»; the owner «бери все»): the
+// paths players tread between a map's warps. Each warp walked to from the others over the walked cells, the farthest
+// apart first; a cell some way crossed before costs 0.7 of a fresh one to cross again (people keep to a path that is
+// there), so the later ways join the earlier ones into trunks that fork toward their warps. A cell's tread grows with
+// the ways over it, each by its length against the longest's (a short way between two near warps a little) - a
+// fork's branches fainter than its trunk -, then widened to its sides and softened. No Windows here.
+
+constexpr int kJoin = 4;       // warps within this many cells of one before: one end (a map's exit is often two)
+constexpr int kMostEnds = 16;  // the ends a map's paths join at the most
+constexpr int kAllPairs = 6;   // up to this many ends each joined to each; more: each to its kNearest nearest
+constexpr int kNearest = 3;
+
+struct Mask {
+    int w = 0, h = 0;
+    std::vector<uint8_t> tread;  // a cell's, row by row from y 0 (south): 0 none .. 255 a road
+    uint8_t at(int x, int y) const {
+        return x >= 0 && y >= 0 && x < w && y < h && tread.size() >= size_t(w) * size_t(h)
+                   ? tread[size_t(y) * size_t(w) + size_t(x)]
+                   : 0;
+    }
+};
+
+// The map's paths: `cells` its walked cells (walkpath::cellsOf), `warps` its warps' cells (x east, y north) - each on
+// its nearest walked cell within 3; none left out of the mask's size, all 0 with fewer than two ends. `road`: 1 a
+// cell of a road the map's makers painted (its ground's own texture not green: sand, paving - MapWorld's bare cells),
+// row by row as the cells; empty: none known
+Mask build(const walkpath::Cells& cells, const std::vector<walkpath::Cell>& warps, const std::vector<uint8_t>& road = {});
+
+// A .gat cell's side in the game's world: cell (x, y)'s middle at ((x + 0.5) - w / 2) * kCellSide on the world's x,
+// ((y + 0.5) - h / 2) * kCellSide on its z (the game's own, as the walk arrow finds the player's cell)
+constexpr float kCellSide = 5.0f;
+// The tread at the game's world x and z, between the cells' middles (bilinear), 0-1; 0 off the mask
+float treadAt(const Mask& m, float worldX, float worldZ);
+// [effects] trodden_grass: whether the grass about the game's world x and z is trodden away - its tread over a
+// threshold between kThinFrom and kThinFrom + kThinSpread by its place (the same place the same each time), so the
+// grass at a path's edge thins unevenly, none on its middle
+constexpr float kThinFrom = 0.35f, kThinSpread = 0.35f;
+bool thinned(const Mask& m, float worldX, float worldZ);
+// [effects] trodden_paths: the card's texels - 2 floats a cell, row by row from y 0: its tread 0-1 and its ground's
+// height (the world's y, up is -y: the mean of the .gat's corners, the game's own height there); empty when the
+// heights are another map's (another size)
+std::vector<float> texels(const Mask& m, const groundway::Heights& heights);
+
+}  // namespace uagfx::trodden

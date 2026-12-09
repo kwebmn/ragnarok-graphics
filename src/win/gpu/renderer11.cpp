@@ -215,6 +215,8 @@ Renderer11::~Renderer11() {
     drop(stepsData_);
     drop(trampleSrv_);  // 2.6.8
     drop(trampleData_);
+    drop(troddenSrv_);  // 3.0.25-beta.3
+    drop(troddenData_);
     drop(vaultSrv_);  // 3.0.19-beta.32
     drop(vaultData_);
     drop(vaultRockSrv_);  // 3.0.20-beta.54
@@ -2735,6 +2737,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     if (ai_) ai_->work();  // 0.47: the AI textures' pictures read meanwhile go in
     collectVariants();     // 2.5.16: the draw shaders made meanwhile
     mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
+    trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
     if (!ensureSwapChain(window, UINT(std::max(1, outputWidth)), UINT(std::max(1, outputHeight)),
                          options.allowTearing)) {
@@ -3548,14 +3551,59 @@ void Renderer11::applyGroundLife() {
         c.uiPixels[3] = windNow_.z;
     }
     c.sharpen = waterTime();
+    // 3.0.25-beta.3: the trodden paths (as ao.cpp's) - t1 their cells, twin.y on, twin.w a cell's side
+    ID3D11ShaderResourceView* paths = nullptr;
+    if (troddenShown() && uploadTrodden()) {
+        paths = troddenSrv_;
+        c.twin[1] = 1.0f;
+        c.twin[3] = trodden::kCellSide;
+        c.sourceClamp[0] = float(troddenWidth_);
+        c.sourceClamp[1] = float(troddenHeight_);
+    }
     if (!groundLifeLogged_)
-        LOG_INFO("living ground: on %s (%s%s%s, Direct3D 11)", map_.c_str(),
+        LOG_INFO("living ground: on %s (%s%s%s%s, Direct3D 11)", map_.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
-                 seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "");
+                 seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "",
+                 paths ? ", the trodden paths" : "");
     groundLifeLogged_ = true;
-    worldPass(groundLifePs_, c, 1, 1, depthSrv_);
+    worldPass(groundLifePs_, c, 1, 1, depthSrv_, nullptr, paths);
+}
+
+// 3.0.25-beta.3: as Direct3D 12's uploadTrodden (ao.cpp) - the map's trodden paths onto the card once made
+bool Renderer11::uploadTrodden() {
+    const TroddenWorker::Made* m = trodden_.made();
+    if (!m || m->texels.empty() || troddenFailed_) return false;
+    const int w = m->mask.w, h = m->mask.h;
+    if (!trodden_.fresh() && troddenData_ && w == troddenWidth_ && h == troddenHeight_) return true;
+    if (!troddenData_ || w != troddenWidth_ || h != troddenHeight_) {
+        drop(troddenSrv_);
+        drop(troddenData_);
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = UINT(w);
+        d.Height = UINT(h);
+        d.MipLevels = d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R32G32_FLOAT;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(device_->CreateTexture2D(&d, nullptr, &troddenData_)) ||
+            FAILED(device_->CreateShaderResourceView(troddenData_, nullptr, &troddenSrv_))) {
+            drop(troddenSrv_);
+            drop(troddenData_);
+            troddenFailed_ = true;  // not tried again
+            LOG_ERROR("trodden paths: no video memory for %s's %dx%d cells (Direct3D 11) - none drawn", map_.c_str(),
+                      w, h);
+            return false;
+        }
+        troddenWidth_ = w;
+        troddenHeight_ = h;
+    }
+    ctx_->UpdateSubresource(troddenData_, 0, nullptr, m->texels.data(), UINT(w) * 8, 0);
+    trodden_.uploaded();
+    LOG_INFO("trodden paths: %s's %dx%d cells on the card (Direct3D 11)", map_.c_str(), w, h);
+    return true;
 }
 
 // 2.6.8: as Direct3D 12's uploadTrample (ao.cpp) - the steps' hold on the blades made into its grid and texture
@@ -3969,6 +4017,10 @@ void Renderer11::dropHalls() {
     // 3.0.20-beta.46 (R-HGTAKK): nor on the cells whose own texture is not green, where known (ground.cpp's)
     if (mapWorld_.bareKnown())
         ground_cells::dropWhere(groundCells_, [this](float x, float z) { return mapWorld_.bareAt(x, z); });
+    // 3.0.25-beta.3 ([effects] trodden_grass): nor on the trodden paths' middles, thinned unevenly at their edges
+    if (effects_.troddenGrass && grass_)
+        if (const TroddenWorker::Made* t = trodden_.made())
+            ground_cells::dropWhere(groundCells_, [t](float x, float z) { return trodden::thinned(t->mask, x, z); });
     if (!mapWorld_.hallsKnown()) return;
     const size_t n =
         ground_cells::dropWhere(groundCells_, [this](float x, float z) { return mapWorld_.insideAt(x, z); });

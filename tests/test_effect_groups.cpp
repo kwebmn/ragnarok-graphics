@@ -205,9 +205,11 @@ TEST(effect_groups_fourteen_by_what_the_eye_is_on) {
         {"relief", Ground}, {"materials", Ground}, {"ground_seams", Ground}, {"smooth_hills", Ground}, {"ao", Ground},
         {"own_ground", Ground},  // 3.0.4-beta.10
         {"floor_reflections", Ground}, {"glint", Ground},
+        {"trodden_paths", Ground},  // 3.0.25-beta.3 (Reddit 9.12)
         {"grass", Plants}, {"flowers", Plants}, {"dew", Plants}, {"foliage", Plants},
         {"tree_volume", Plants}, {"leaf_light", Plants}, {"tree_tints", Plants},
         {"leaf_fall", Plants},
+        {"trodden_grass", Plants},  // 3.0.25-beta.3
         {"water", Waters}, {"ripples", Waters}, {"splashes", Waters},
         {"underwater", Waters}, {"swamp", Waters}, {"world_reflections", Waters},
         {"butterflies", Creatures}, {"birds", Creatures}, {"night_fireflies", Creatures},

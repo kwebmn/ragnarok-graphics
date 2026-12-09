@@ -1,0 +1,165 @@
+// 3.0.25-beta.3 (Reddit 9.12 - a player's remake: «created paths connecting the map portals ... whenever there's a
+// Y-shaped intersection, I make the paths more subtle by blending them with the grass»; the owner «бери все»): the paths
+// players tread between a map's warps (core/trodden_paths)
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <vector>
+
+#include "core/trodden_paths.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+
+namespace {
+
+walkpath::Cells open(int w, int h) {
+    walkpath::Cells c;
+    c.w = w;
+    c.h = h;
+    c.walk.assign(size_t(w) * size_t(h), 1);
+    return c;
+}
+
+int rowMost(const trodden::Mask& m, int y, int x0, int x1) {
+    int most = 0;
+    for (int x = x0; x <= x1; ++x) most = std::max(most, int(m.at(x, y)));
+    return most;
+}
+
+}  // namespace
+
+TEST(trodden_paths_none_without_two_warps) {
+    const walkpath::Cells c = open(20, 20);
+    const trodden::Mask none = trodden::build(c, {});
+    CHECK(none.w == 20 && none.h == 20 && none.tread.size() == size_t(400));
+    CHECK(std::all_of(none.tread.begin(), none.tread.end(), [](uint8_t t) { return t == 0; }));
+    const trodden::Mask one = trodden::build(c, {{3, 3}});
+    CHECK(std::all_of(one.tread.begin(), one.tread.end(), [](uint8_t t) { return t == 0; }));
+    // two warps side by side are one way off the map, not a path
+    const trodden::Mask close = trodden::build(c, {{3, 3}, {5, 4}});
+    CHECK(std::all_of(close.tread.begin(), close.tread.end(), [](uint8_t t) { return t == 0; }));
+    CHECK_EQ(int(none.at(-1, 0)), 0);  // off the map
+}
+
+TEST(trodden_paths_join_two_warps_across_a_field) {
+    const trodden::Mask m = trodden::build(open(40, 40), {{20, 2}, {20, 37}});
+    for (int y = 4; y <= 35; ++y) CHECK(rowMost(m, y, 17, 23) >= 128);  // trodden all the way along
+    CHECK_EQ(rowMost(m, 20, 0, 12), 0);                                 // the field off it as it was
+    CHECK_EQ(rowMost(m, 20, 28, 39), 0);
+    CHECK(m.at(20, 20) > m.at(22, 20) && m.at(22, 20) > m.at(24, 20));  // soft to its sides
+}
+
+TEST(trodden_paths_go_round_a_wall) {
+    walkpath::Cells c = open(40, 40);
+    for (int x = 5; x <= 34; ++x) c.walk[size_t(20) * 40 + size_t(x)] = 0;  // a wall across, open at both ends
+    const trodden::Mask m = trodden::build(c, {{20, 2}, {20, 37}});
+    CHECK_EQ(int(m.at(20, 20)), 0);  // not over the wall's middle
+    CHECK(rowMost(m, 20, 0, 4) >= 128 || rowMost(m, 20, 35, 39) >= 128);  // round one of its ends
+}
+
+TEST(trodden_paths_skip_a_warp_one_cannot_reach) {
+    walkpath::Cells c = open(40, 40);
+    for (int x = 0; x < 40; ++x) c.walk[size_t(30) * 40 + size_t(x)] = 0;  // the north cut off
+    const trodden::Mask m = trodden::build(c, {{5, 5}, {34, 5}, {20, 36}});
+    CHECK(rowMost(m, 5, 10, 29) >= 128);  // the two in the south joined
+    CHECK_EQ(rowMost(m, 34, 0, 39), 0);   // none toward the north's
+}
+
+TEST(trodden_paths_fork_fainter_than_their_trunk) {
+    // one warp in the south, two a little apart in the north: the ways join into a trunk that forks near them
+    const trodden::Mask m = trodden::build(open(40, 40), {{20, 2}, {15, 37}, {25, 37}});
+    const int trunk = rowMost(m, 12, 0, 39), branch = rowMost(m, 33, 0, 39);
+    CHECK(trunk > branch);
+    CHECK(branch >= 100);  // the branches still trodden
+    int lines = 0;         // one path along the trunk's row, not two side by side
+    for (int x = 1; x < 39; ++x)
+        if (m.at(x, 12) >= 128 && m.at(x - 1, 12) < 128) ++lines;
+    CHECK_EQ(lines, 1);
+}
+
+TEST(trodden_paths_keep_to_a_painted_road) {
+    // a sand road bends away north and back; the straight way across the grass a little shorter, the road's cheaper
+    const walkpath::Cells c = open(60, 40);
+    std::vector<uint8_t> road(size_t(60) * 40, 0);
+    const auto lay = [&](int x0, int y0, int x1, int y1) {
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) road[size_t(y) * 60 + size_t(x)] = 1;
+    };
+    lay(4, 19, 6, 27);    // up from the west warp
+    lay(4, 25, 55, 27);   // along the north
+    lay(53, 19, 55, 27);  // down to the east warp
+    const trodden::Mask m = trodden::build(c, {{5, 20}, {54, 20}}, road);
+    CHECK(std::max({m.at(30, 25), m.at(30, 26), m.at(30, 27)}) >= 128);  // along the road, somewhere on its width
+    CHECK_EQ(rowMost(m, 20, 15, 45), 0);  // not across the grass
+    const trodden::Mask grass = trodden::build(c, {{5, 20}, {54, 20}});
+    CHECK(rowMost(grass, 20, 15, 45) >= 128);  // with no road known: straight across
+}
+
+TEST(trodden_paths_wind_across_an_open_field) {
+    const trodden::Mask m = trodden::build(open(100, 80), {{3, 40}, {96, 40}});
+    int most = 0;  // the farthest the path's middle strays from the straight line
+    for (int x = 8; x <= 91; ++x) {
+        int at = -1, best = 0;
+        for (int y = 0; y < 80; ++y)
+            if (m.at(x, y) > best) best = m.at(x, y), at = y;
+        CHECK(at >= 0);
+        most = std::max(most, std::abs(at - 40));
+    }
+    CHECK(most >= 2);  // not a ruler's line
+    CHECK(most <= 10);  // nor a wander off
+    CHECK(trodden::build(open(100, 80), {{3, 40}, {96, 40}}).tread == m.tread);  // the same each time
+}
+
+namespace {
+
+trodden::Mask made(int w, int h, uint8_t fill) {
+    trodden::Mask m;
+    m.w = w;
+    m.h = h;
+    m.tread.assign(size_t(w) * size_t(h), fill);
+    return m;
+}
+
+}  // namespace
+
+TEST(trodden_paths_read_at_the_games_world_places) {
+    trodden::Mask m = made(10, 6, 0);
+    m.tread[size_t(2) * 10 + 4] = 255;  // the cell (4, 2)
+    // a cell's middle in the world: ((x + 0.5) - w / 2) * 5, ((y + 0.5) - h / 2) * 5
+    CHECK(std::fabs((trodden::treadAt(m, -2.5f, -2.5f)) - (1.0f)) < 1e-4f);
+    CHECK(std::fabs((trodden::treadAt(m, 0.0f, -2.5f)) - (0.5f)) < 1e-4f);  // half way to (5, 2)
+    CHECK(std::fabs((trodden::treadAt(m, 20.0f, 10.0f)) - (0.0f)) < 1e-4f);
+    CHECK(std::fabs((trodden::treadAt(m, -500.0f, 0.0f)) - (0.0f)) < 1e-4f);  // off the map
+    CHECK(std::fabs((trodden::treadAt(trodden::Mask{}, 0.0f, 0.0f)) - (0.0f)) < 1e-4f);
+}
+
+TEST(trodden_paths_thin_the_grass_unevenly_at_their_edge) {
+    CHECK(trodden::thinned(made(40, 40, 255), 3.0f, 7.0f));    // the path's middle: bare
+    CHECK(!trodden::thinned(made(40, 40, 0), 3.0f, 7.0f));     // off it: as it grew
+    const trodden::Mask edge = made(40, 40, 140);              // 0.55: about its edge
+    int bare = 0, total = 0;
+    for (int z = -90; z < 90; z += 10)
+        for (int x = -90; x < 90; x += 10, ++total) bare += trodden::thinned(edge, float(x) + 5.0f, float(z) + 5.0f);
+    CHECK(bare > total / 6 && bare < total * 5 / 6);  // some cells bare, some not
+}
+
+TEST(trodden_paths_give_the_card_the_tread_and_the_grounds_height) {
+    trodden::Mask m = made(2, 1, 0);
+    m.tread[1] = 255;
+    groundway::Heights h;
+    h.w = 2;
+    h.h = 1;
+    h.corners = {1, 2, 3, 4, -10, -10, -10, -10};
+    const std::vector<float> t = trodden::texels(m, h);
+    CHECK_EQ(t.size(), size_t(4));
+    CHECK(std::fabs((t[0]) - (0.0f)) < 1e-6f);
+    CHECK(std::fabs((t[1]) - (2.5f)) < 1e-6f);  // the corners' mean
+    CHECK(std::fabs((t[2]) - (1.0f)) < 1e-6f);
+    CHECK(std::fabs((t[3]) - (-10.0f)) < 1e-6f);
+    groundway::Heights other;
+    other.w = 3;
+    other.h = 1;
+    other.corners.assign(12, 0.0f);
+    CHECK(trodden::texels(m, other).empty());  // another map's
+}

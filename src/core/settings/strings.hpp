@@ -245,6 +245,7 @@ enum class Text : uint16_t {
     FxTreeVolume, FxTreeVolumeHint, FxLeafLight, FxLeafLightHint, FxTreeTints, FxTreeTintsHint,
     // 1.7.1
     FxFlowers, FxFlowersHint, FxDew, FxDewHint, FxMorningFog, FxMorningFogHint, FxSandDrift, FxSandDriftHint,
+    FxTroddenPaths, FxTroddenPathsHint, FxTroddenGrass, FxTroddenGrassHint,  // 3.0.25-beta.3
     FxWetWalls, FxWetWallsHint,
     // 1.7.2
     FxSwamp, FxSwampHint,

@@ -47,6 +47,9 @@ TEST(effect_where_the_places) {
     CHECK(worksOn("effects.underwater", "iz_dun02", e) && worksOn("effects.swamp", "um_fild01", e));
     CHECK(worksOn("effects.region_looks", "payon", e));
     CHECK(!worksOn("effects.seasons", "moc_fild12", e));  // the desert has no seasons
+    // 3.0.25-beta.3: the trodden paths where the grass grows - a field, not a dungeon or a town's hall
+    for (const char* k : {"effects.trodden_paths", "effects.trodden_grass"})
+        CHECK(worksOn(k, "prt_fild08", e) && !worksOn(k, "pay_dun00", e) && !worksOn(k, "prt_in", e));
     // no map yet: everything is listed
     for (int i = 0; i < effect_groups::memberCount(); ++i)
         CHECK(worksOn(std::string("effects.") + effect_groups::members()[i].key, "", e));

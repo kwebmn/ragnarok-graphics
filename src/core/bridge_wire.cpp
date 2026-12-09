@@ -779,4 +779,24 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
     return rd.ok();
 }
 
+void writeMapWarps(WireWriter& w, const std::string& map, const std::vector<std::pair<int, int>>& warps) {
+    w.str(map);
+    w.u32(uint32_t(warps.size()));
+    for (const std::pair<int, int>& c : warps) {
+        w.i32(c.first);
+        w.i32(c.second);
+    }
+}
+
+bool readMapWarps(WireReader& rd, std::string& map, std::vector<std::pair<int, int>>& warps) {
+    warps.clear();
+    map = rd.str();
+    const uint32_t count = rd.u32();
+    for (uint32_t i = 0; i < count && rd.ok(); ++i) {
+        const int x = rd.i32(), y = rd.i32();
+        if (rd.ok() && int(warps.size()) < kMostWarps) warps.emplace_back(x, y);
+    }
+    return rd.ok();
+}
+
 }  // namespace uagfx::bridge

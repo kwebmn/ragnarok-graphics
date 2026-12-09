@@ -353,6 +353,24 @@ TEST(bridge_ring_reserve_refuses_without_room) {
     CHECK(t.ring.reserve(3, 1, 0, 1) != nullptr);  // room again
 }
 
+// 3.0.25-beta.3 (the trodden paths): the map's warps' cells cross to the renderer, which reads the map's .gat itself
+TEST(bridge_map_warps_cross) {
+    std::vector<uint8_t> bytes;
+    WireWriter w(bytes);
+    writeMapWarps(w, "prt_fild08", {{16, 187}, {170, 378}, {371, 212}});
+    WireReader rd(bytes.data(), bytes.size());
+    std::string map;
+    std::vector<std::pair<int, int>> warps;
+    CHECK(readMapWarps(rd, map, warps));
+    CHECK(map == "prt_fild08");
+    CHECK(warps.size() == 3 && warps[1].first == 170 && warps[1].second == 378);
+    std::vector<std::pair<int, int>> many(300, {5, 5});  // a broken count: at most kMostWarps read
+    bytes.clear();
+    writeMapWarps(w, "x", many);
+    WireReader rd2(bytes.data(), bytes.size());
+    CHECK(readMapWarps(rd2, map, warps) && warps.size() == size_t(kMostWarps));
+}
+
 // 3.0.24-beta.96 (the desktop check 30.11: [view3d] world_bend, haze, ease_seams, far_maps, world_sea and airships did
 // nothing under Direct3D 12 - the effects' message to the 64-bit renderer stopped at near_maps, .62; the soft skills
 // too): every switch and number of the effects the settings' schema binds crosses, each with a value not its default
