@@ -618,10 +618,9 @@ void LauncherView::compose() {
     if (snowing()) {
         static std::vector<loginsnow::Flake> flakes;
         loginsnow::flakes(double(GetTickCount64()) / 1000.0, w, h, s, flakes);
-        for (const loginsnow::Flake& f : flakes) {
-            panel::circle(pic_, f.x, f.y, f.size * 0.9f, 0xE8F0FF, f.alpha * 0.25f);  // a soft rim
-            panel::circle(pic_, f.x, f.y, f.size * 0.5f, 0xFFFFFF, f.alpha);
-        }
+        for (const loginsnow::Flake& f : flakes)  // 3.0.25-beta.8: each a grey-blue rim, the middle, the core
+            for (const loginsnow::Layer& l : loginsnow::kLayers)
+                panel::circle(pic_, f.x, f.y, f.size * l.radius, l.rgb, f.alpha * l.alpha);
     }
     // 3.0.18-beta.195: «Журнал змін» over the art darker (the launcher's own picture; the top bar stays over it)
     if (logging_ && !data_.firstRun) panel::roundRect(pic_, pb(Box{0, 0, float(w), float(h)}), 0, kShadeRgb, 0.74f);
