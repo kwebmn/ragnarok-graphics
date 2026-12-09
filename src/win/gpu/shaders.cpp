@@ -4395,6 +4395,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
     // .z the green ground drier (autumn, winter), .w greener (spring); sourceClamp.z the rain's wet on the walls, the
     // roofs and the models (rain_wet) - darker, a sheen where one looks along them. 2.4: .y (autumn's leaves on the
     // ground) and 1.9.8's pebbles (sourceClamp.y) are gone - specks a few pixels across over every paved square.
+    // 3.0.25-beta.11: .y the water's line the snow stops at (set with the snow alone)
     if (any(sourceRect > 0.0) || sourceClamp.z > 0.0 || twinY > 0.0) {
         float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
         float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
@@ -4442,6 +4443,10 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float lit = smoothstep(0.55, 1.05, luma / max(around, 0.04)) * (0.35 + 0.65 * smoothstep(0.12, 0.38, luma));
             float cover = snowUp * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
             cover *= 1.0 - smoothstep(0.7, 0.88, luma);  // already white
+            // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): none under the water - sourceRect.y its
+            // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
+            // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
+            cover *= 1.0 - saturate(w.y - sourceRect.y + 1.0);
             float3 snow = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), lit);
             snow *= (0.9 + 0.12 * saturate(0.5 + (luma - near4) * 5.0)) * (0.96 + 0.04 * valueNoise(w.xz * 0.12 + 2.2));
             // the roads packed (bit 2: the painted road's own pixels - its ground not green - on its cells), the paths

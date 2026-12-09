@@ -1820,6 +1820,9 @@ bool Renderer::Impl::drawOwnWater() {
     // for its water at 20 - the world in it a unit low); our flat water's own level instead
     if (oneSea) {
         waterLevel = g->waterLevel * sign[1];
+        // 3.0.25-beta.11: and the grass's and the snow's line (waterTop) - flat, its level; until now the last map's
+        // stayed when a map was come to in the 3D view (noteWaterLevel alone set it)
+        waterTop = waterLevelKnown ? std::min(waterTop, waterLevel) : waterLevel;
         waterLevelKnown = true;
     }
     const terrain::Mesh& ours = oneSea ? g->waterFlat : mesh;

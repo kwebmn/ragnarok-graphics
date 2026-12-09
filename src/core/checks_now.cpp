@@ -143,7 +143,8 @@ const std::vector<Check>& all() {
           "and 11 alike. From 3.0.25-beta.9 no pollen in the air while snow lies (with «Snow in winter»; the log "
           "«weather: pollen over …» only where the ground is green). From 3.0.25-beta.10 Izlude's and Alberta's water "
           "a sea (before it, taken for a lake: Izlude's sea froze over) - the log «water: izlude's a sea (0.49 of its "
-          "outline under the water)».",
+          "outline under the water)». From 3.0.25-beta.11 no snow on the water (before it, «Snow in winter» lay on the "
+          "sea's floor seen through it: Izlude's sea white) - the log «snow: none under izlude's water - its line …».",
           "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», а в «Детально · N ›» групи — "
           "нові галочки під нею («Снігопад за розкладом», «Сніг накопичується й тане», «Хуртовини на півночі», «Лід на "
           "озерах і річках», «Замерзлі водоспади», «Море взимку», «Зимове небо й обрій», «Короткий зимовий день», "
@@ -162,7 +163,8 @@ const std::vector<Check>& all() {
           "«waterfalls: … frozen»). Решта — Direct3D 12 і 11 однаково. З 3.0.25-beta.9 у повітрі немає пилку, поки "
           "лежить сніг (з «Сніг узимку»; у лозі «weather: pollen over …» лише там, де земля зелена). З 3.0.25-beta.10 "
           "вода Ізлюда й Альберти — море (раніше її брало за озеро: море Ізлюда замерзало) — у лозі «water: izlude's a "
-          "sea (0.49 of its outline under the water)».",
+          "sea (0.49 of its outline under the water)». З 3.0.25-beta.11 снігу на воді немає (раніше «Сніг узимку» "
+          "лягав на дно, видне крізь воду: море Ізлюда біле) — у лозі «snow: none under izlude's water - its line …».",
           "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», а в «Подробно · N ›» "
           "группы — новые галочки под ней («Снегопад по расписанию», «Снег копится и тает», «Метели на севере», «Лёд "
           "на озёрах и реках», «Замёрзшие водопады», «Море зимой», «Зимнее небо и горизонт», «Короткий зимний день», "
@@ -181,7 +183,8 @@ const std::vector<Check>& all() {
           "Direct3D 12 и 11 одинаково. С 3.0.25-beta.9 в воздухе нет пыльцы, пока лежит снег (с «Снег зимой»; в логе "
           "«weather: pollen over …» только там, где земля зелёная). С 3.0.25-beta.10 вода Излюда и Альберты — море "
           "(раньше её принимало за озеро: море Излюда замерзало) — в логе «water: izlude's a sea (0.49 of its outline "
-          "under the water)»."}},
+          "under the water)». С 3.0.25-beta.11 снега на воде нет (раньше «Снег зимой» ложился на дно, видное сквозь "
+          "воду: море Излюда белое) — в логе «snow: none under izlude's water - its line …»."}},
         // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's first beta): Lutie's
         // snow by the land's winter, its roads and paths, the prints in it, rime and snow on the trees, the 3D grass's
         // straw; Direct3D 11 as 12

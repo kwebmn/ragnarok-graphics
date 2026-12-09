@@ -15,6 +15,7 @@
 #include "core/lightning.hpp"
 #include "core/region_look.hpp"
 #include "core/step_tiles.hpp"
+#include "core/water.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 
@@ -939,6 +940,16 @@ bool Renderer::Impl::applyGroundLife() {
         c.sourceRect[0] = effects.seasonSnow ? yearShown().snow : 0.0f;  // 3.0.25-beta.5: the snowfall's on it
         c.sourceRect[2] = effects.seasonGrass ? mapYear.dry : 0.0f;
         c.sourceRect[3] = effects.seasonGrass ? mapYear.lush : 0.0f;
+    }
+    // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): no snow under the water - its line the grass's
+    // (core water::snowWaterLine); .y set with the snow alone
+    if (c.sourceRect[0] > 0.0f) {
+        c.sourceRect[1] = water::snowWaterLine(waterLevelKnown, waterTop);
+        if (waterLevelKnown && snowLineToldFor != mapName) {
+            snowLineToldFor = mapName;
+            LOG_INFO("snow: none under %s's water - its line %.2f (up is -y)", mapName.c_str(),
+                     double(c.sourceRect[1]));
+        }
     }
     if (rainWetShown()) c.sourceClamp[2] = 1.0f;
     // 3.0.25-beta.5 (the seasons page's 5): the thaw's wet ground, its puddles - as the rain's

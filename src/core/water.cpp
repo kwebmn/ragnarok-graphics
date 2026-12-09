@@ -115,6 +115,13 @@ float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight) {
 }
 
 
+float snowWaterLine(bool known, float top) { return known ? top + 0.05f : 1e9f; }
+
+float snowOverWater(float y, float line) {
+    const float under = y - line + 1.0f;  // as the shader: 1 - saturate(y - line + 1)
+    return under <= 0.0f ? 1.0f : under >= 1.0f ? 0.0f : 1.0f - under;
+}
+
 float keepOfWave(float len, float fw) {
     const float a = (len / std::max(fw, 1e-4f) - 2.0f) * 0.25f;
     return a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;

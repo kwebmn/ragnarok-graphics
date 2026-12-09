@@ -3634,6 +3634,15 @@ void Renderer11::applyGroundLife() {
         c.sourceRect[2] = effects_.seasonGrass ? year_.dry : 0.0f;
         c.sourceRect[3] = effects_.seasonGrass ? year_.lush : 0.0f;
     }
+    // 3.0.25-beta.11 (as ao.cpp's): no snow under the water - its line the grass's; .y set with the snow alone
+    if (c.sourceRect[0] > 0.0f) {
+        c.sourceRect[1] = water::snowWaterLine(waterLevelKnown_, waterTop_);
+        if (waterLevelKnown_ && snowLineToldFor_ != map_) {
+            snowLineToldFor_ = map_;
+            LOG_INFO("snow: none under %s's water - its line %.2f (up is -y, Direct3D 11)", map_.c_str(),
+                     double(c.sourceRect[1]));
+        }
+    }
     if (rainWetShown()) c.sourceClamp[2] = 1.0f;
     // 3.0.25-beta.5 (the seasons page's 5): the thaw's wet ground, its puddles - as the rain's
     if (seasonsShown() && effects_.seasonDrifts) c.sourceClamp[2] = std::max(c.sourceClamp[2], year_.wet);
