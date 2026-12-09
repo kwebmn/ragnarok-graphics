@@ -62,10 +62,14 @@ struct Cool {
     float tint[3] = {1.0f, 1.0f, 1.0f};
     float saturation = 1.0f;
 };
-Cool coolOf(float snowLying);
+Cool coolOf(float snowLying, float room = 1.0f);  // 3.0.25-beta.16: room, winterRoomOf
 // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): Lutie's winter light over the whole picture - the
 // shades a little lilac, the light a little brighter and cooler (night_ps, [effects] season_light) - how much of it
 // by the snow lying (0-1, whole from 0.6 of it)
-float winterLightOf(float snowLying);
+float winterLightOf(float snowLying, float room = 1.0f);
+// 3.0.25-beta.16 (the desktop check of .15 10.12: Geffen's snow bluer than Lutie's own - the region's violet, the
+// winter's cool look and its lilac light one over another): how much of the winter's colours a region's own look (its
+// tint, region_look::Look) leaves room for - 1 in a warm or plain region, none from a tenth bluer than red (Lutie)
+float winterRoomOf(const float tint[3]);
 
 }  // namespace uagfx::seasons

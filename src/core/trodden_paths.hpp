@@ -45,7 +45,7 @@ constexpr float kCellSide = 5.0f;
 // ground_life_ps has no ways: the paved town under the whole white snow, then its roads packed at once. The ways
 // they bring (the winter's roads, the roofs, the paths) eased in over kWaysEase from the first frame they are
 // there: how much of them `seconds` after it (0-1, smooth)
-constexpr float kWaysEase = 1.5f;
+constexpr float kWaysEase = 3.0f;  // 3.0.25-beta.16: was 1.5 s (Geffen's paving all road: greyer at once)
 float waysIn(double seconds);
 // A renderer's: the moment its map's cells came (`cellsUp` this frame, `now` its clock in seconds) - gone with
 // them (a map loaded anew), eased in again from their coming

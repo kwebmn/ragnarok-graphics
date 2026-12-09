@@ -9,6 +9,7 @@
 
 #include "core/climate.hpp"
 #include "core/game_camera.hpp"
+#include "core/region_look.hpp"
 #include "core/trees.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
@@ -280,9 +281,12 @@ bool Renderer::Impl::coolWanted() const {
     return effects.seasons && effects.seasonCool && mapOutdoors && mapYear.snow > 0.0f;
 }
 
-// 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's while the snow lies
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's while the snow lies;
+// 3.0.25-beta.16: less where the region's own look is cold already (seasons::winterRoomOf - none in Lutie itself)
 float Renderer::Impl::winterLight() const {
-    return effects.seasons && effects.seasonLight && mapOutdoors ? seasons::winterLightOf(mapYear.snow) : 0.0f;
+    if (!effects.seasons || !effects.seasonLight || !mapOutdoors) return 0.0f;
+    const region_look::Look look = region_look::of(mapName, effects.regionLooks ? effects.regionLooksStrength : 0);
+    return seasons::winterLightOf(mapYear.snow, seasons::winterRoomOf(look.tint));
 }
 
 float Renderer::Impl::winterSky() const {

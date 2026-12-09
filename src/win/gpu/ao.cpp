@@ -301,9 +301,12 @@ bool Renderer::Impl::applyNight() {
     c.twin[3] = effects.moonLight ? float(std::clamp(effects.moonStrength, 0, 200)) / 100.0f : 0.0f;  // 2.7.18
     const daylight::Light day = daylight::at(effects.dayCycle ? effects.dayNow : -1);  // 0.74
     const region_look::Look look = region_look::of(mapName, effects.regionLooks ? effects.regionLooksStrength : 0);
-    // 3.0.25-beta.5 (the seasons page's 19): the winter's cool look while the snow lies
-    const seasons::Cool cool = coolWanted() ? seasons::coolOf(mapYear.snow) : seasons::Cool{};
-    for (int k = 0; k < 3; ++k) c.twin[k] = day.tint[k] * look.tint[k] * cool.tint[k];  // 0.79: and the region's
+    // 3.0.25-beta.5 (the seasons page's 19): the winter's cool look while the snow lies. 3.0.25-beta.16 (the desktop
+    // check 10.12: the white snow lilac-blue, Geffen's past Lutie's own): less where the region's own look is cold
+    // (seasons::winterRoomOf), its tint to night_ps apart - whole in the shade, half on the snow's light
+    const seasons::Cool cool =
+        coolWanted() ? seasons::coolOf(mapYear.snow, seasons::winterRoomOf(look.tint)) : seasons::Cool{};
+    for (int k = 0; k < 3; ++k) c.twin[k] = day.tint[k] * look.tint[k];  // 0.79: and the region's
     c.sourceRect[3] = look.saturation * cool.saturation - 1.0f;
     c.sourceRect[0] = flashNow();  // 0.80
     c.uiPixels[0] = float(sceneWidth);
@@ -314,6 +317,7 @@ bool Renderer::Impl::applyNight() {
     nightLook = c;
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;  // after the look is kept: the lights' pass has other use for it
     c.fogColor[1] = winterLight();          // 3.0.25-beta.15: Lutie's winter light
+    for (int k = 0; k < 3; ++k) c.sourceClamp[k] = cool.tint[k] - 1.0f;  // 3.0.25-beta.16: the cool look's
     return worldPass(nightPipelines[code], sceneWidth, sceneHeight, c, sceneColorSrv, true);
 }
 

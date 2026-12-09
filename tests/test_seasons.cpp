@@ -131,3 +131,25 @@ TEST(seasons_winter_light_by_the_snow_lying) {
     const float patches = seasons::winterLightOf(0.3f);
     CHECK(patches > 0.4f && patches < 0.6f);
 }
+
+// 3.0.25-beta.16 (the desktop check of .15 10.12: Geffen's snow bluer than Lutie's own - the region's violet, the
+// winter's cool look and its lilac light one over another): the winter's colours give way where the region's own look
+// is cold already - whole in a warm or plain region, none from a tenth bluer than red (Lutie, Niflheim)
+TEST(seasons_winter_colours_give_way_to_a_cold_region) {
+    const float plain[3] = {1.0f, 1.0f, 1.0f}, prontera[3] = {1.02f, 1.0f, 0.98f}, lutie[3] = {0.96f, 1.0f, 1.06f};
+    const float geffen[3] = {0.97f, 0.98f, 1.05f}, alberta[3] = {0.98f, 1.01f, 1.03f};
+    CHECK(seasons::winterRoomOf(plain) == 1.0f);
+    CHECK(seasons::winterRoomOf(prontera) == 1.0f);
+    CHECK(seasons::winterRoomOf(lutie) == 0.0f);
+    const float g = seasons::winterRoomOf(geffen), a = seasons::winterRoomOf(alberta);
+    CHECK(g > 0.1f && g < 0.3f);
+    CHECK(a > 0.4f && a < 0.6f);
+    // the lilac light and the cool look by it
+    CHECK(seasons::winterLightOf(0.9f, 0.0f) == 0.0f);
+    CHECK(seasons::winterLightOf(0.9f, 0.25f) == 0.25f);
+    CHECK(seasons::winterLightOf(0.9f) == 1.0f);
+    const seasons::Cool none = seasons::coolOf(0.9f, 0.0f);
+    CHECK(none.tint[0] == 1.0f && none.tint[1] == 1.0f && none.tint[2] == 1.0f && none.saturation == 1.0f);
+    CHECK(seasons::coolOf(0.9f, 0.5f).tint[2] < seasons::coolOf(0.9f).tint[2]);
+    CHECK(seasons::coolOf(0.9f, 0.5f).tint[2] > 1.0f);
+}

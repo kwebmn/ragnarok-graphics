@@ -2214,6 +2214,11 @@ float4 night_ps(PresentOut i) : SV_Target {
     float3 c = sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb * float3(twinX, twinY, twinW);
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
     c = max(lerp(float3(grey, grey, grey), c, 1.0 + sourceRect.w), 0.0);
+    // 3.0.25-beta.16 (the desktop check 10.12: the white snow lilac-blue, Geffen's past Lutie's own): the winter's cool
+    // look (sourceClamp.xyz its tint less one, core seasons::coolOf - was in twin's for all alike) whole in the shade,
+    // half on the light: the snow's white stays white
+    float lumCool = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c *= 1.0 + sourceClamp.xyz * lerp(1.0, 0.5, smoothstep(0.55, 0.9, lumCool));
     // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's - the shades a
     // little lilac, the light a touch cooler and brighter, softer than Lutie's own (fogColor.y its strength 0-1: the
     // snow lying, core seasons::winterLightOf). The snow's own shade (0.6-0.8) on the lilac side, its light not
@@ -4350,6 +4355,20 @@ float ringLuma(int2 wp, int2 m, float reach, float turn) {
     return sum / 6.0;
 }
 
+// 3.0.25-beta.16: the painted roads' mark (tex1's x past 1.5, core trodden_paths) blended from the four cells round
+// `cell` (in cells, as ground_life_ps's own) - the winter's roads looked up aside of the point
+float roadMarkAt(float2 cell) {
+    int2 most = int2(sourceClamp.xy) - 1;
+    int2 c0 = int2(floor(cell));
+    float2 f = cell - float2(c0);
+    int2 a0 = clamp(c0, int2(0, 0), most), a1 = clamp(c0 + 1, int2(0, 0), most);
+    float4 marks = float4(tex1.Load(int3(a0.x, a0.y, 0)).x, tex1.Load(int3(a1.x, a0.y, 0)).x,
+                          tex1.Load(int3(a0.x, a1.y, 0)).x, tex1.Load(int3(a1.x, a1.y, 0)).x);
+    float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    float inside = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? 1.0 : 0.0;
+    return dot(step(1.5, marks), weigh) * inside;
+}
+
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -4481,10 +4500,16 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // 30-75 % over the whole road - the paved towns all road, grey), the road's edge ragged over a cell or two
             // (not the cells' steps); eased in with the cells' coming (sourceClamp.w, core trodden::waysIn - the map's
             // first seconds had none: white, then grey at once)
+            // 3.0.25-beta.16 (the desktop check 10.12: the field road's edge still in the cells' steps): its cells
+            // looked up a cell or so aside of the point, the side wandering over the ground - the steps' corners bent
             float packed = 0.0;
             if ((ways & 2u) != 0u) {
+                float2 aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
+                               float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
+                float roadAside =
+                    roadMarkAt(w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside * 2.0);
                 float edge = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
-                packed = smoothstep(0.25, 0.75, road + (edge - 0.5) * 0.6) * (1.0 - green);
+                packed = smoothstep(0.25, 0.75, roadAside + (edge - 0.5) * 0.6) * (1.0 - green);
             }
             if ((ways & 4u) != 0u) {
                 float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
@@ -4492,7 +4517,9 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             }
             packed *= onGround * saturate(sourceClamp.w);
             float spot = valueNoise(w.xz * 0.07 + 7.7) * 0.7 + valueNoise(w.xz * 0.27 + 2.1) * 0.3;
-            float showing = smoothstep(0.66, 0.82, spot) * 0.55;
+            // 3.0.25-beta.16 (the desktop check 10.12: Geffen's paving through in dark spots, as slush): fewer, a
+            // third through at most
+            float showing = smoothstep(0.70, 0.86, spot) * 0.32;
             snow = lerp(snow, lerp(snow * float3(0.93, 0.925, 0.92), col, showing), packed);
             snow *= 1.0 - 0.16 * eave;  // 3.0.25-beta.6: a roof's edge
             // 3.0.25-beta.15 (the winter page's 3): laid over the winter's dry grass, not averaged with it (the grass
