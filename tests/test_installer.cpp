@@ -239,6 +239,42 @@ TEST(installing_a_beta_build_joins_the_beta_channel) {
     CHECK(at(L"uaro-graphics\\uaro-graphics.ini").rfind("[display]\r\nmode = window\r\n", 0) == 0);
 }
 
+// 3.0.25-beta.3 (the owner 9.12 «бери все», after players on Reddit called a remake's colours «eye-searing»): the
+// colour starts as the game. A settings file still holding the pair the template shipped - saturation 115 and
+// contrast 108, both - gets 100 and 100; [update] done = grade_as_game records the step, made once a file. Any other
+// file stays as it is, byte for byte.
+TEST(finish_install_brings_the_shipped_colours_to_the_games_once) {
+    client();
+    const std::wstring ini = L"uaro-graphics\\uaro-graphics.ini";
+    put(ini, "[effects]\r\ngrade = 1\r\ngrade_saturation = 115\r\ngrade_contrast = 108\r\ngrade_vignette = 25\r\n");
+    CHECK(app::installer::finishInstall(app::exeFolder(), true).ok);
+    std::map<std::string, std::string> keys = settings::readIni(at(ini));
+    CHECK_EQ(keys["effects.grade_saturation"], std::string("100"));
+    CHECK_EQ(keys["effects.grade_contrast"], std::string("100"));
+    CHECK_EQ(keys["effects.grade_vignette"], std::string("25"));
+    CHECK_EQ(keys["effects.grade"], std::string("1"));
+    CHECK_EQ(keys["update.done"], std::string("grade_as_game"));
+    // the player sets the old pair again: theirs from now on
+    put(ini, at(ini) + "[effects]\r\ngrade_saturation = 115\r\ngrade_contrast = 108\r\n");
+    CHECK(app::installer::finishInstall(app::exeFolder(), true).ok);
+    keys = settings::readIni(at(ini));
+    CHECK_EQ(keys["effects.grade_saturation"], std::string("115"));
+    CHECK_EQ(keys["effects.grade_contrast"], std::string("108"));
+}
+
+TEST(finish_install_keeps_the_colours_a_player_chose) {
+    client();
+    const std::wstring ini = L"uaro-graphics\\uaro-graphics.ini";
+    put(ini, "[effects]\r\ngrade_saturation = 115\r\ngrade_contrast = 120\r\n");
+    CHECK(app::installer::finishInstall(app::exeFolder(), true).ok);
+    CHECK_EQ(at(ini), std::string("[effects]\r\ngrade_saturation = 115\r\ngrade_contrast = 120\r\n"));
+    put(ini, "[effects]\r\ngrade_saturation = 115\r\ngrade_contrast = 108\r\n[update]\r\ndone = grade_as_game\r\n");
+    CHECK(app::installer::finishInstall(app::exeFolder(), true).ok);
+    std::map<std::string, std::string> keys = settings::readIni(at(ini));
+    CHECK_EQ(keys["effects.grade_saturation"], std::string("115"));
+    CHECK_EQ(keys["effects.grade_contrast"], std::string("108"));
+}
+
 TEST(finish_install_writes_the_apps_entry) {
     client();
     put(L"uaro-graphics\\version.txt", "2.10.0 build 2026-10-22 18:00\r\n");

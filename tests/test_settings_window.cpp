@@ -238,14 +238,15 @@ TEST(settings_window_tells_what_is_off_its_default) {
     // as shipped: nothing to bring back
     CHECK(settingswin::changedLines(defaults, defaults).empty());
     CHECK(!settingswin::changed("effects.grade_brightness", defaults, defaults));
-    // R-MSAM96's file: the colour's sliders and the 3D view's
+    // R-MSAM96's file: the colour's sliders and the 3D view's (3.0.25-beta.3: its contrast and saturation 100 are the
+    // defaults now - the brightness alone is off them)
     const Config hurt = shownOf("grade_brightness = 50\ngrade_contrast = 100\ngrade_saturation = 100\n"
                                 "[view3d]\nmouse = 25\nfov_first = 50\n[quality]\nrender_scale = 50\n");
     CHECK(settingswin::changed("effects.grade_brightness", hurt, defaults));
     CHECK(settingswin::changed("view3d.mouse", hurt, defaults));
     CHECK(!settingswin::changed("effects.grade_vignette", hurt, defaults));
     const std::vector<settingswin::Line> lines = settingswin::changedLines(hurt, defaults);
-    CHECK_EQ(lines.size(), size_t(6));
+    CHECK_EQ(lines.size(), size_t(4));
     CHECK(holds(lines, "effects.grade_brightness") && holds(lines, "view3d.fov_first") &&
           holds(lines, "quality.render_scale"));
     int heads = 0;
@@ -259,11 +260,10 @@ TEST(settings_window_tells_what_is_off_its_default) {
     for (size_t g = 0; g < settings::catalogue::groups().size(); ++g)
         if (&settings::catalogue::groups()[g] == colour) group = int(g);
     const std::vector<settingswin::Reset> back = settingswin::resetsOf(group, hurt, defaults);
-    CHECK_EQ(back.size(), size_t(3));
+    CHECK_EQ(back.size(), size_t(1));
     std::set<std::string> to;
     for (const settingswin::Reset& r : back) to.insert(r.key + "=" + r.token);
-    CHECK(to == (std::set<std::string>{"effects.grade_brightness=100", "effects.grade_contrast=108",
-                                       "effects.grade_saturation=115"}));
+    CHECK(to == (std::set<std::string>{"effects.grade_brightness=100"}));
     CHECK(settingswin::resetsOf(group, defaults, defaults).empty());
     // an effect's own switch: a set decides it - no row of the player's is off while «Якість ефектів» is a set...
     const Config strong = shownOf("preset = strong\n");

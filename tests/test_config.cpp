@@ -287,11 +287,13 @@ TEST(config_effects_shadows_and_light) {
 }
 
 TEST(config_effects_colour) {
-    // 0.21: the picture's colours, off unless asked for; contrast and brightness 50-150 %.
+    // 0.21: the picture's colours, off unless asked for; contrast and brightness 50-150 %. 3.0.25-beta.3 (the owner
+    // 9.12 «бери все», after players on Reddit called a remake's colours «eye-searing»): saturation and contrast start
+    // at 100 %, as the game.
     const EffectSettings d = parseConfig("").effects;
     CHECK(!d.grade);
-    CHECK_EQ(d.gradeSaturation, 115);
-    CHECK_EQ(d.gradeContrast, 108);
+    CHECK_EQ(d.gradeSaturation, 100);
+    CHECK_EQ(d.gradeContrast, 100);
     CHECK_EQ(d.gradeBrightness, 100);
     CHECK_EQ(d.gradeWarmth, 50);
     CHECK_EQ(d.gradeVignette, 25);
