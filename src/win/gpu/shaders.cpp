@@ -727,7 +727,11 @@ float3 materialLight(float3 c, float4 m, float3 P, float3 N, float3 T, float3 B,
     float spec = pow(saturate(dot(n, H)), 10.0 + 70.0 * m.w) * m.w * uiPixels.y * (0.3 + 0.7 * sunLight);
     // 2.1.7: a glint only as bright as the place - white over a dark gap, it flashed as the camera turned
     spec *= saturate(dot(c, float3(0.3, 0.59, 0.11)) * 2.5);
-    return c + spec * 0.45 * s;
+    // 3.0.25-beta.3 (the Remaster rule - stylised, not realistic: players on Reddit 9.12 found a remake's materials
+    // «too realistic»; the owner «бери все»): the glint in the surface's own colour - a roof's red, a wall's ochre -
+    // not white laid over it; grey stone keeps a grey one
+    float3 own = c / max(max(c.r, max(c.g, c.b)), 1e-3);
+    return c + spec * 0.45 * s * lerp(float3(1.0, 1.0, 1.0), own, 0.7);
 }
 
 // 1.15, smooth hills (core/hills.hpp): the ground's normal between the corners of its cells, each corner's packed in
