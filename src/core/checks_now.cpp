@@ -12,6 +12,54 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28, the seasons' fourth beta): spring's blossom, the bright
+        // autumn, the winter's windows, login screen, launcher and minimap
+        {"winter_25b7", "3.0.25-beta.7", "effects.seasons",
+         {"Seasons, part 4: blossom in spring, bright autumn, snow on the windows, the login screen and the minimap",
+          "Пори року, частина 4: цвітіння навесні, яскрава осінь, сніг на вікнах, екран входу й мінікарта",
+          "Времена года, часть 4: цветение весной, яркая осень, снег на окнах, экран входа и миникарта"},
+         {"Turn on Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», and in the group's «In detail "
+          "· N ›» the new boxes under it («Blossom in spring», «Bright autumn», «Winter interface», «Winter login "
+          "screen», «Winter minimap»); the crowns need «Autumn and winter crowns» and «Trees of different shades». "
+          "«Season» → «Spring» (April): on prt_fild08 or pay_fild01 some of the trees bloom whole, white to pink - "
+          "uaro-graphics.log «trees: prt_fild08 - the crowns blossom» (Rachel's lands bloom in May alone). «Season» → "
+          "«Autumn»: most crowns turned whole, each its own yellow, gold, orange or red, the grass drier (with «Grass "
+          "by the season»), the 3D view's grass yellow - the log «trees: … - the crowns bright autumn»; without "
+          "«Bright autumn» the old patches. «Season» → «Winter» (by itself December to February): the new interface's "
+          "windows (NPC talk, pets, shops, emotions…) with snow lying along their top edge and frost in their corners "
+          "- the log «uaui: the theme …, winter's frost on the windows ([effects] season_ui)»; snow falling on the "
+          "login screen (the log «login: the winter's snow over the login screen on»); the minimap and the big map "
+          "whiter where snow lies, the water kept - the log «minimap: prt_fild08's picture whitened by the snow lying "
+          "(…)». The launcher: snow falling over its winter picture (December to February, while that picture shows "
+          "and the launcher is in front). Direct3D 12 and 11 alike.",
+          "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», а в «Детально · N ›» групи — "
+          "нові галочки під нею («Цвітіння навесні», «Яскрава осінь», «Зимовий інтерфейс», «Зимовий екран входу», "
+          "«Зимова мінікарта»); кронам потрібні «Осінні та зимові крони» і «Дерева різних відтінків». «Пора року» → "
+          "«Весна» (квітень): на prt_fild08 чи pay_fild01 частина дерев цвіте цілком, від білого до рожевого — у "
+          "uaro-graphics.log «trees: prt_fild08 - the crowns blossom» (землі Рахель цвітуть лише в травні). «Пора "
+          "року» → «Осінь»: більшість крон жовтіє цілком, кожна своїм жовтим, золотим, помаранчевим чи червоним, трава "
+          "сухіша (з «Трава за сезоном»), трава 3D-режиму жовта — у лозі «trees: … - the crowns bright autumn»; без "
+          "«Яскрава осінь» — старі плями. «Пора року» → «Зима» (саме — з грудня по лютий): вікна нового інтерфейсу "
+          "(розмова з NPC, улюбленці, крамниці, емоції…) зі снігом уздовж верхнього краю й інеєм у кутах — у лозі "
+          "«uaui: the theme …, winter's frost on the windows ([effects] season_ui)»; на екрані входу падає сніг (у "
+          "лозі «login: the winter's snow over the login screen on»); мінікарта й велика карта біліші там, де лежить "
+          "сніг, вода лишається — у лозі «minimap: prt_fild08's picture whitened by the snow lying (…)». Лаунчер: над "
+          "зимовою картинкою падає сніг (з грудня по лютий, поки ця картинка на екрані й лаунчер попереду). Direct3D "
+          "12 і 11 однаково.",
+          "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», а в «Подробно · N ›» "
+          "группы — новые галочки под ней («Цветение весной», «Яркая осень», «Зимний интерфейс», «Зимний экран входа», "
+          "«Зимняя миникарта»); кронам нужны «Осенние и зимние кроны» и «Деревья разных оттенков». «Время года» → "
+          "«Весна» (апрель): на prt_fild08 или pay_fild01 часть деревьев цветёт целиком, от белого до розового — в "
+          "uaro-graphics.log «trees: prt_fild08 - the crowns blossom» (земли Рахель цветут только в мае). «Время года» "
+          "→ «Осень»: большинство крон желтеет целиком, каждая своим жёлтым, золотым, оранжевым или красным, трава "
+          "суше (с «Трава по сезону»), трава 3D-режима жёлтая — в логе «trees: … - the crowns bright autumn»; без "
+          "«Яркая осень» — старые пятна. «Время года» → «Зима» (само — с декабря по февраль): окна нового интерфейса "
+          "(разговор с NPC, питомцы, лавки, эмоции…) со снегом вдоль верхнего края и инеем в углах — в логе «uaui: the "
+          "theme …, winter's frost on the windows ([effects] season_ui)»; на экране входа падает снег (в логе «login: "
+          "the winter's snow over the login screen on»); миникарта и большая карта белее там, где лежит снег, вода "
+          "остаётся — в логе «minimap: prt_fild08's picture whitened by the snow lying (…)». Лаунчер: над зимней "
+          "картинкой падает снег (с декабря по февраль, пока эта картинка на экране и лаунчер впереди). Direct3D 12 и "
+          "11 одинаково."}},
         // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's third beta): the
         // roofs white, the holiday (garlands, Lutie's tree in Prontera, the new year's fireworks), the windows lit
         // earlier, the winter's sounds

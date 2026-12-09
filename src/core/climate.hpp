@@ -26,5 +26,8 @@ float shortDayIn(Winter w, int month);
 // item 12: how much of the land's still water is frozen with `snowLying` on its ground (0-1) - a normal or a heavy
 // winter's lakes and rivers once the snow lies whole; a light winter's run on
 float iceIn(Winter w, float snowLying);
+// 3.0.25-beta.7 (the seasons page's 10): spring's blossom that month - a light winter's lands in March and April, a
+// normal one's in April and May, a heavy one's in May; none where the land has no winter or a frost alone
+bool bloomIn(Winter w, int month);
 
 }  // namespace uagfx::climate

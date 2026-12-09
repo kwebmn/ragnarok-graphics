@@ -25,6 +25,7 @@ struct Worker {
     bool busy = false;
     std::string asked;  // the request waiting
     std::vector<uint8_t> bmp;
+    float snow = 0.0f;  // 3.0.25-beta.7: the winter's minimap
     bool waiting = false;
     std::string doneMap;  // the last made, till handed
     std::shared_ptr<const minimap::MapPicture> done;
@@ -64,7 +65,8 @@ void openZips(Worker& w) {
     }
 }
 
-std::shared_ptr<const minimap::MapPicture> find(Worker& w, const std::string& map, const std::vector<uint8_t>& bmp) {
+std::shared_ptr<const minimap::MapPicture> find(Worker& w, const std::string& map, const std::vector<uint8_t>& bmp,
+                                                float snow) {
     const ULONGLONG t0 = GetTickCount64();
     std::vector<uint32_t> argb;
     int width = 0, height = 0;
@@ -92,7 +94,9 @@ std::shared_ptr<const minimap::MapPicture> find(Worker& w, const std::string& ma
         return nullptr;
     }
     auto made = std::make_shared<minimap::MapPicture>(minimap::prepare(argb, width, height));
-    LOG_INFO("minimap: %s's picture %dx%d from %s, made in %llu ms", map.c_str(), width, height, from.c_str(),
+    minimap::whiten(*made, snow);  // 3.0.25-beta.7: the winter's
+    LOG_INFO("minimap: %s's picture %dx%d from %s%s, made in %llu ms", map.c_str(), width, height, from.c_str(),
+             snow > 0.0f ? " (whitened by the snow lying)" : "",
              static_cast<unsigned long long>(GetTickCount64() - t0));
     return made;
 }
@@ -108,10 +112,11 @@ DWORD WINAPI work(void*) {
         }
         const std::string map = w.asked;
         const std::vector<uint8_t> bmp = std::move(w.bmp);
+        const float snow = w.snow;
         w.bmp.clear();
         w.waiting = false;
         LeaveCriticalSection(&w.lock);
-        std::shared_ptr<const minimap::MapPicture> made = find(w, map, bmp);
+        std::shared_ptr<const minimap::MapPicture> made = find(w, map, bmp, snow);
         EnterCriticalSection(&w.lock);
         w.doneMap = map;
         w.done = std::move(made);
@@ -121,11 +126,12 @@ DWORD WINAPI work(void*) {
 
 }  // namespace
 
-void ask(const std::string& map, std::vector<uint8_t> bmp) {
+void ask(const std::string& map, std::vector<uint8_t> bmp, float snow) {
     Worker& w = worker();
     EnterCriticalSection(&w.lock);
     w.asked = map;
     w.bmp = std::move(bmp);
+    w.snow = snow;
     w.waiting = true;
     if (!w.busy) {
         const HANDLE t = CreateThread(nullptr, 0, &work, nullptr, 0, nullptr);

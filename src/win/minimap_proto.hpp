@@ -37,6 +37,9 @@ struct Show {
     // 3.0.11-beta.122: [interface] net_badge - the round trip (win/net_watch); 3.0.11-beta.127 on its own plate under
     // the bar with a graph of the last minute
     bool netBadge = true;
+    // 3.0.25-beta.7 (the seasons page's 28): [effects] seasons + season_minimap - the month whose snow whitens the
+    // map's picture (seasons::pictureSnow); 0: as painted
+    int winterMonth = 0;
 };
 void frame(HWND game, const Show& show, double k, int targetWidth, int targetHeight);
 // 3.0.11-beta.35: its panel's box in the target while it shows (the buffs' column stands under it); false: not shown

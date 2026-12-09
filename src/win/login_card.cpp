@@ -20,6 +20,7 @@
 #include "core/server_status.hpp"
 #include "core/shelf_toast.hpp"
 #include "core/login_hints.hpp"
+#include "core/login_snow.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
@@ -107,6 +108,7 @@ struct State {
     bool on = false, shown = false, moved = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
+    bool winter = false;  // 3.0.25-beta.7: the snow falling over it (setWinter)
     int targetW = 0, targetH = 0;
     int oldX = 0;
     uint32_t window = 0;
@@ -1189,10 +1191,26 @@ void frame(HWND game, bool on, bool status, bool news, loginview::View view, uns
     });
 }
 
+// 3.0.25-beta.7 (the seasons page's 27): snow falling over the login screen - one draw, under the card and the cursor
+void snowOver(FrameRecord& record, const State& s) {
+    static std::vector<loginsnow::Flake> flakes;
+    static std::vector<FillQuad> quads;
+    loginsnow::flakes(double(GetTickCount64()) / 1000.0, s.targetW, s.targetH, s.scale, flakes);
+    quads.clear();
+    for (const loginsnow::Flake& f : flakes) {
+        const uint32_t a = uint32_t(f.alpha * 255.0f + 0.5f);
+        const float rim = f.size * 1.7f;  // a soft rim round its white middle
+        quads.push_back({f.x - rim * 0.5f, f.y - rim * 0.5f, rim, rim, (a / 4) << 24 | 0xE8F0FFu});
+        quads.push_back({f.x - f.size * 0.5f, f.y - f.size * 0.5f, f.size, f.size, a << 24 | 0xFFFFFFu});
+    }
+    drawFills(record, quads, s.k);
+}
+
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
     State& s = state();
     s.live.raise();  // 3.0.18-beta.43: at its place in the windows' stack
     if (!s.shown || s.k <= 0) return;
+    if (s.winter) snowOver(record, s);
     int cursor = -1, cx = 0, cy = 0;
     if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
     if (s.mode == State::Mode::Shelf) {  // 3.0.11-beta.176: «Полиця» in place of the card
@@ -1207,6 +1225,13 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
                       14 * s.scale, s.scale, s.k);  // 3.0.18-beta.43: under uaUI's card too
     }
     if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
+}
+
+void setWinter(bool on) {
+    State& s = state();
+    if (on != s.winter)
+        LOG_INFO("login: the winter's snow over the login screen %s ([effects] season_login)", on ? "on" : "off");
+    s.winter = on;
 }
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {

@@ -40,6 +40,9 @@ TEST(effect_parts_have_their_own_boxes_under_the_effect) {
         {"effects.seasons", "effects.season_wind"},     {"effects.seasons", "effects.season_crunch"},
         {"effects.seasons", "effects.holiday_garlands"}, {"effects.seasons", "effects.holiday_tree"},
         {"effects.seasons", "effects.holiday_fireworks"},
+        {"effects.seasons", "effects.season_blossom"},  {"effects.seasons", "effects.season_autumn"},  // 3.0.25-beta.7
+        {"effects.seasons", "effects.season_ui"},       {"effects.seasons", "effects.season_login"},
+        {"effects.seasons", "effects.season_minimap"},
         {"effects.motes", "effects.pollen"},           {"effects.motes", "effects.indoor_dust"},
         {"effects.weather", "effects.rain_splashes"},  {"effects.heat", "effects.desert_heat"},
         {"effects.shafts", "effects.sky_rays"},        {"effects.tree_tints", "effects.tree_seasons"},

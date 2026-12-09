@@ -41,6 +41,12 @@ constexpr double kMeltSeconds = 60.0 * 60.0;
 float fallenAt(double unixSeconds);
 // the year's look with that fallen snow on it - where its winter lays snow at all
 Look withFallen(Look l, float fallen);
+// 3.0.25-beta.7 (the seasons page's 11: «трава суше»): the bright autumn's grass drier - September to November where
+// the land has an autumn and no snow lies yet
+Look withBrightAutumn(Look l, int month);
+// 3.0.25-beta.7 (the seasons page's 28): how white the map's picture is drawn (minimap::wintry) - the snow lying that
+// month; none where the picture is painted snowy already (Lutie, the ice caves: living::Place's snow)
+float pictureSnow(const std::string& map, int month);
 
 // item 19: winter's cool look over the whole picture as the snow lies (0-1) - a little bluer and paler, soft: the
 // night's pass multiplies the colours by the tint and their saturation by the saturation

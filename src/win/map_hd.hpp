@@ -16,7 +16,8 @@ namespace uagfx::win::maphd {
 
 // The game's thread: `bmp` the game's own picture's file (the pack's keys; empty: by the name alone). The last asked
 // is made; the one before, if not begun, never.
-void ask(const std::string& map, std::vector<uint8_t> bmp);
+// 3.0.25-beta.7 (the seasons page's 28): `snow` over 0 - made whitened for it (minimap::whiten) on the thread
+void ask(const std::string& map, std::vector<uint8_t> bmp, float snow = 0.0f);
 // The game's thread: the picture made for `map`, handed once (nullptr: not yet, or there is none)
 std::shared_ptr<const minimap::MapPicture> take(const std::string& map);
 

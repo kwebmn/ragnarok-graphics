@@ -693,6 +693,13 @@ struct EffectSettings {
     bool holidayGarlands = true;   // seasons, the holiday: coloured lights along the towns' roofs
     bool holidayTree = true;       // seasons, the holiday: Lutie's tree on Prontera's square
     bool holidayFireworks = true;  // seasons, the holiday: the new year's fireworks
+    // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring's blossom, the bright autumn, the winter's interface,
+    // its login screen (and the launcher's), its minimap - each its own box under the seasons
+    bool seasonBlossom = true;  // seasons: some crowns in bloom in spring, whole, white to pink (core/trees)
+    bool seasonAutumn = true;   // seasons: most crowns turned whole, the grass drier, the 3D grass yellow
+    bool seasonUi = true;       // seasons: snow along the game windows' tops, frost in their corners (Dec-Feb)
+    bool seasonLogin = true;    // seasons: snow falling on the login screen and over the launcher's winter picture
+    bool seasonMinimap = true;  // seasons: the minimap's and the big map's picture whiter while the snow lies
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

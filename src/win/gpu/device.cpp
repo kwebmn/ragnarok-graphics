@@ -2509,6 +2509,7 @@ void Renderer::setMap(const std::string& map) {
     impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
+    LOG_INFO("trees: %s - the crowns %s", map.c_str(), trees::word(impl_->treeSeasonShown()));  // 3.0.25-beta.7
     impl_->mapOutdoors = outdoors(map);  // 0.33: the open sky's effects
     impl_->mapGrass = grassGrows(map);   // 3.0.18-beta.252: and a castle's courtyards
     impl_->mapCastle = castleGrounds(map);
@@ -2695,10 +2696,14 @@ void Renderer::setEffects(const EffectSettings& e) {
     const bool season = e.season != m.effects.season, weatherKind = e.weatherKind != m.effects.weatherKind;
     // 3.0.25-beta.5: the season's weather turned on or off (weather::drawnKind)
     const bool seasonal = e.seasons != m.effects.seasons || e.seasonSnowfall != m.effects.seasonSnowfall;
+    // 3.0.25-beta.7: the bright autumn's drier grass the map's year's, the crowns' season said again - their boxes
+    const bool crowns = e.seasons != m.effects.seasons || e.seasonAutumn != m.effects.seasonAutumn ||
+                        e.seasonBlossom != m.effects.seasonBlossom || e.treeSeasons != m.effects.treeSeasons;
     m.effects = e;
-    if (season && !m.mapName.empty()) {  // 2.6.22: another season chosen - the map's year at once
+    if ((season || crowns) && !m.mapName.empty()) {  // 2.6.22: another season chosen - the map's year at once
         const living::Place was = m.mapPlace;
         m.takeSeason();
+        LOG_INFO("trees: %s - the crowns %s", m.mapName.c_str(), trees::word(m.treeSeasonShown()));
         if (!(m.mapPlace == was)) m.critterWorld.setPlace(m.mapPlace);  // 2.7.5: its creatures anew if they change
     }
     if ((weatherKind || season || seasonal) && !m.mapName.empty()) {  // 2.6.22: another weather chosen - at once

@@ -662,8 +662,14 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
     // 1.8.2: golden, not brown; 1.24: in patches - some of the crown still green - and by the leaf's own light
     // (luma times the colour: the shade between the leaves stays, the crown is no flat orange)
     if (r3 > 0.0) {
-        float turned = r3 * smoothstep(0.25, 0.65, leafNoise(onLeaf * 2.4 + seed * 0.7 + 5.3));
-        c = lerp(c, luma * 1.75 * float3(r0, r1, r2), turned);
+        // 3.0.25-beta.7 (the seasons page's 10, 11; core trees packTurn): r3 over 1 - the whole crown turned (the
+        // bright autumn's), over 2 - the blossom's, paler and lit; a little of the leaves' own left in its depths
+        float way = r3 > 2.0 ? 2.0 : (r3 > 1.0 ? 1.0 : 0.0);
+        float share = r3 - way;
+        float n = leafNoise(onLeaf * 2.4 + seed * 0.7 + 5.3);
+        float turned = way > 0.5 ? share * lerp(0.8, 1.0, n) : share * smoothstep(0.25, 0.65, n);
+        float3 to = way > 1.5 ? (0.25 + luma * 1.4) * float3(r0, r1, r2) : luma * 1.75 * float3(r0, r1, r2);
+        c = lerp(c, to, turned);
     }
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 7): r5 the rime (its fraction) and the snow on
     // the tiers (twice core trees kCapsSteps' steps; trees::packRimeAndCaps)
@@ -3923,6 +3929,9 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     if (winter > 0.0) {  // 3.0.25-beta.4: dry straw, lit as the snow round it
         float3 straw = float3(0.74, 0.64, 0.40) * (0.55 + 0.5 * saturate(dot(rc, float3(0.299, 0.587, 0.114))));
         rc = lerp(rc, straw, saturate(winter * 1.6));
+    } else if (sourceRect.y > 0.0) {  // 3.0.25-beta.7 (the seasons page's 11): the bright autumn's blades yellow
+        float3 gold = float3(0.80, 0.68, 0.30) * (0.6 + 0.8 * saturate(dot(rc, float3(0.299, 0.587, 0.114))));
+        rc = lerp(rc, gold, saturate(sourceRect.y) * 0.55);
     }
     // the top view's flower (grassFlower: in patches, a few in each); none in the winter
     bool flower = hash12(cell + 31.7) < uiPixels.z && valueNoise(xz * 0.07 + 3.3) > 0.72 && winter <= 0.0;

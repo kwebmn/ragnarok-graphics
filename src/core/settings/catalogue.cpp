@@ -76,6 +76,7 @@ const EffectNeed kEffectNeeds[] = {
     {"effects.season_snowfall", "effects.weather"},  {"effects.season_blizzard", "effects.weather"},  // 3.0.25-beta.5
     {"effects.season_ice", "effects.water"},         {"effects.season_sea", "effects.water"},
     {"effects.season_falls", "effects.waterfalls"},
+    {"effects.season_blossom", "effects.tree_seasons"},  // 3.0.25-beta.7
     {"effects.season_windows", "effects.night_windows"},  // 3.0.25-beta.6
     {"effects.season_wind", "sound.ambience"},       {"effects.season_crunch", "sound.ambience"},
     {"effects.swamp", "effects.water"},              {"effects.world_reflections", "effects.water"},

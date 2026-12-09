@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/climate.hpp"
+#include "core/outdoors.hpp"
 #include "core/weather.hpp"
 
 namespace uagfx::seasons {
@@ -64,6 +65,19 @@ Look ease(const Look& shown, const Look& target, float seconds, float fadeSecond
 
 bool same(const Look& a, const Look& b) {
     return a.snow == b.snow && a.dry == b.dry && a.lush == b.lush && a.wet == b.wet;
+}
+
+Look withBrightAutumn(Look l, int month) {
+    static const float kDrier[3] = {0.3f, 0.55f, 0.7f};
+    if (l.dry <= 0.0f || l.snow > 0.0f || month < 9 || month > 11) return l;
+    l.dry = std::max(l.dry, kDrier[month - 9]);
+    return l;
+}
+
+float pictureSnow(const std::string& map, int month) {
+    const bool open = outdoors(map);
+    const living::Place place = living::placeOf(map, open, false);
+    return place.snow ? 0.0f : of(map, month, open, place).snow;
 }
 
 float fallenAt(double unixSeconds) {

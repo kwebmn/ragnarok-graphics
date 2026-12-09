@@ -51,6 +51,8 @@ struct LauncherData {
     std::wstring firstFound;  // 3.0.18-beta.199: the first start's set chosen for the card at once, "" none
     bool beta = false;        // 3.0.18-beta.202: the update channel - «Бета» lit, else «Реліз»
     bool lightUi = false;     // 3.0.24-beta.19: [interface] theme light - «Світлий» lit, else «Темний»
+    // 3.0.25-beta.7 (the seasons page's 27): [effects] seasons and season_login - snow over the winter picture
+    bool winterSnow = false;
     // 3.0.18-beta.196: the first start (no version seen, no game here) - the players' cards over the launcher: the
     // one for the card, each card's three looks in words
     bool firstRun = false;
@@ -88,6 +90,7 @@ public:
     HWND hwnd() const { return hwnd_; }
     void show(bool on);
     bool shown() const { return shown_; }
+    bool snowing() const;  // 3.0.25-beta.7: the snow over the winter picture
     void setData(const LauncherData& d);
     void setProgress(bool downloading, float share, double bytesPerSecond);
     // A part's box on the screen (a menu under or over it)

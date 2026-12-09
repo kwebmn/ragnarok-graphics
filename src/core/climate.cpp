@@ -48,6 +48,15 @@ bool rimeIn(Winter w, int month) {
     return w == Winter::Heavy && (month == 11 || month == 3);
 }
 
+bool bloomIn(Winter w, int month) {
+    switch (w) {
+    case Winter::Light: return month == 3 || month == 4;
+    case Winter::Normal: return month == 4 || month == 5;
+    case Winter::Heavy: return month == 5;
+    default: return false;  // the tropics', the desert's, Niflheim's dead woods
+    }
+}
+
 float thawIn(Winter w, int month) {
     switch (w) {
     case Winter::Normal: return month == 3 ? 0.6f : 0.0f;

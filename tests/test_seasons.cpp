@@ -78,3 +78,16 @@ TEST(seasons_change_little_by_little) {
     CHECK(std::fabs(shown.snow - 0.6f) < 1e-5f);
     CHECK(seasons::same(seasons::ease(autumn, winter, 0.016f, 0.0f), winter));  // 0: at once
 }
+
+// 3.0.25-beta.7 (the seasons page's 28): how white the map's picture is drawn - the snow lying that month; none where
+// the picture is painted snowy already (Lutie), under a roof, in the desert
+TEST(seasons_picture_snow_by_the_month_and_the_map) {
+    CHECK(seasons::pictureSnow("prt_fild08", 1) > 0.5f);
+    CHECK(seasons::pictureSnow("prt_fild08", 7) == 0.0f);
+    CHECK(seasons::pictureSnow("ra_fild01", 12) >= seasons::pictureSnow("prt_fild08", 12));
+    CHECK(seasons::pictureSnow("xmas_fild01", 1) == 0.0f);
+    CHECK(seasons::pictureSnow("xmas", 7) == 0.0f);
+    CHECK(seasons::pictureSnow("moc_fild12", 1) == 0.0f);
+    CHECK(seasons::pictureSnow("prt_in", 1) == 0.0f);
+    CHECK(seasons::pictureSnow("pay_dun00", 1) == 0.0f);
+}

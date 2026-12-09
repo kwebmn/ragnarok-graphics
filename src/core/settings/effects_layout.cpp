@@ -106,9 +106,10 @@ const EffectLayout kEffects[] = {
       "effects.season_ice", "effects.season_falls", "effects.season_sea", "effects.season_sky",
       "effects.season_short_day", "effects.season_cool", "effects.season_roofs", "effects.season_windows",
       "effects.season_wind", "effects.season_crunch", "effects.holiday_garlands", "effects.holiday_tree",
-      "effects.holiday_fireworks"},
+      "effects.holiday_fireworks", "effects.season_blossom", "effects.season_autumn", "effects.season_ui",
+      "effects.season_login", "effects.season_minimap"},
      {"effects.season_fade"}, {}, 2},  // 1.20; 3.0.25-beta.4: the winter's roads, paths and trees; .5 its air; .6 the
-                                       // towns', the sounds, the holiday
+                                       // towns', the sounds, the holiday; .7 spring, autumn, the interface
     {"effects.rain_wet", {}, {}, {}, 2},  // 1.20
     {"effects.night_windows", {}, {}, {}, 2},  // 1.21
     {"effects.shared_wind", {}, {}, {}, 2},  // 1.22

@@ -1601,6 +1601,8 @@ void MainWindow::refreshLauncher() {
     // the version and the update's word; 3.0.18-beta.202: the channel its own switch beside it
     d.beta = m.channel() == update::Channel::Beta;
     d.lightUi = m.token(*settings::findSetting("interface.theme")) == "light";  // 3.0.24-beta.19
+    d.winterSnow = m.token(*settings::findSetting("effects.seasons")) == "1" &&  // 3.0.25-beta.7
+                   m.token(*settings::findSetting("effects.season_login")) == "1";
     std::string state;
     if (d.update.kind == UpdateState::Done)
         state = utf8(d.update.offer.empty() ? wtr(lang_, Text::MainUpdateNone)

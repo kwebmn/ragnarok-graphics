@@ -121,10 +121,14 @@ public:
         const bool season = e.season != effects_.season, weatherKind = e.weatherKind != effects_.weatherKind;
         // 3.0.25-beta.5: the season's weather turned on or off (weather::drawnKind)
         const bool seasonal = e.seasons != effects_.seasons || e.seasonSnowfall != effects_.seasonSnowfall;
+        // 3.0.25-beta.7: the bright autumn's drier grass the map's year's, the crowns' season said again - their boxes
+        const bool crowns = e.seasons != effects_.seasons || e.seasonAutumn != effects_.seasonAutumn ||
+                            e.seasonBlossom != effects_.seasonBlossom || e.treeSeasons != effects_.treeSeasons;
         effects_ = e;
-        if (season && !map_.empty()) {  // 2.6.22: another season chosen - the map's year at once (setMap)
+        if ((season || crowns) && !map_.empty()) {  // 2.6.22: another season chosen - the map's year at once (setMap)
             const living::Place was = place_;
             takeSeason();
+            logCrowns();
             if (!(place_ == was)) critterWorld_.setPlace(place_);  // 2.7.5: its creatures anew if they change
         }
         if ((weatherKind || season || seasonal) && !map_.empty()) {  // 2.6.22: another weather chosen - at once
@@ -139,6 +143,7 @@ public:
         season_ = trees::seasonOf(map_, month);
         place_ = living::placeOf(map_, outdoors_, season_ == trees::Season::Autumn);
         yearTarget_ = seasons::of(map_, month, outdoors_, place_);
+        if (effects_.seasons && effects_.seasonAutumn) yearTarget_ = seasons::withBrightAutumn(yearTarget_, month);
         if (newMap) year_ = yearTarget_;
         place_ = seasons::withYear(place_, yearTarget_);  // 2.7.5: no insects in winter
     }
@@ -162,6 +167,7 @@ public:
         footTracker_.clear();
         lavaLogged_ = false;
         takeSeason(true);  // 2.5.4: as Direct3D 12's; 2.6.22: the chosen season's; 3.0.22-beta.24: at once
+        logCrowns();       // 3.0.25-beta.7
         waterLevelKnown_ = false;
         groundLifeLogged_ = grassLogged_ = false;
         critterWorld_.setPlace(place_);  // 2.5.4: a new map - everything goes
@@ -736,6 +742,16 @@ private:
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
                (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs);
+    }
+    // 3.0.25-beta.7: the crowns' season shown (as Direct3D 12's treeSeasonShown), told in the log
+    trees::Season crownsShown() const {
+        return effects_.treeSeasons ? trees::shown(season_, map_, effects_.seasons, effects_.seasonBlossom,
+                                                   effects_.seasonAutumn)
+                                    : trees::Season::Green;
+    }
+    void logCrowns() const;
+    float autumnMeadow() const {  // 3.0.25-beta.7: the bright autumn's grass yellowing (as Direct3D 12's)
+        return effects_.seasons && effects_.seasonAutumn && outdoors_ && year_.snow <= 0.0f ? year_.dry : 0.0f;
     }
     float winterMeadow() const {  // 3.0.25-beta.4: the 3D grass's winter (as Direct3D 12's)
         return effects_.seasons && effects_.seasonGrass && outdoors_ ? year_.snow : 0.0f;

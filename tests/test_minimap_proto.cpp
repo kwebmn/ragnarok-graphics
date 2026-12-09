@@ -729,3 +729,41 @@ TEST(minimap_proto_a_picture_of_the_key_alone_is_blank) {
     speck[100] = 0xFF101010;  // one stray pixel in 4096: still nothing to see
     CHECK(minimap::blank(minimap::prepare(speck, 64, 64)));
 }
+
+// 3.0.25-beta.7 (the seasons page's 28: «миникарта белее зимой»): the picture as the snow lies - the land whiter, the
+// water and the darkest lines kept, the see-through left see-through; a picture of its own for the caches
+TEST(minimap_wintry_whitens_the_land_keeps_water_and_lines) {
+    const auto px = [](int r, int g, int b) {
+        return 0xFF000000u | uint32_t(r) << 16 | uint32_t(g) << 8 | uint32_t(b);
+    };
+    const std::vector<uint32_t> argb = {px(90, 140, 60), px(150, 120, 80),  // grass, a dirt road
+                                        px(40, 90, 170), px(12, 12, 14),    // the sea, a black line
+                                        0x00000000u, px(120, 160, 90),      // see-through, light grass
+                                        px(70, 70, 75), px(200, 190, 170)};  // a grey wall, a pale plaza
+    const minimap::MapPicture m = minimap::prepare(argb, 4, 2);
+    const minimap::MapPicture none = minimap::wintry(m, 0.0f);
+    CHECK(none.levels.size() == m.levels.size() && none.levels[0].px == m.levels[0].px);
+    const minimap::MapPicture w = minimap::wintry(m, 1.0f);
+    CHECK(w.levels.size() == m.levels.size());
+    CHECK(w.serial != 0 && w.serial != m.serial && w.serial != none.serial);
+    CHECK(w.snow == 1.0f && none.snow == 0.0f && m.snow == 0.0f);  // the snow it was made for
+    const auto channel = [](uint32_t c, int sh) { return int((c >> sh) & 0xFF); };
+    const auto whiter = [&](size_t i, int by) {
+        const uint32_t a = m.levels[0].px[i], b = w.levels[0].px[i];
+        int sum = 0;
+        for (const int sh : {0, 8, 16}) sum += channel(b, sh) - channel(a, sh);
+        return sum >= by;
+    };
+    CHECK(whiter(0, 150) && whiter(5, 150));  // the grass white
+    CHECK(whiter(1, 120) && whiter(7, 40));   // the road and the plaza whiter
+    const uint32_t grass = w.levels[0].px[0];
+    CHECK(std::abs(channel(grass, 16) - channel(grass, 0)) < 30);  // white, not green
+    CHECK(w.levels[0].px[2] == m.levels[0].px[2]);  // the sea
+    CHECK(w.levels[0].px[3] == m.levels[0].px[3]);  // the black line
+    CHECK(w.levels[0].px[4] == 0u);                 // see-through
+    const minimap::MapPicture half = minimap::wintry(m, 0.4f);  // patches: between
+    CHECK(channel(half.levels[0].px[0], 16) > channel(m.levels[0].px[0], 16));
+    CHECK(channel(half.levels[0].px[0], 16) < channel(w.levels[0].px[0], 16));
+    const uint32_t small = w.levels.back().px[0];  // the smaller levels whiter too
+    CHECK(channel(small, 16) > channel(m.levels.back().px[0], 16));
+}

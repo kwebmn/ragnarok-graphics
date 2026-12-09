@@ -237,6 +237,19 @@ void read(const std::string& text, Theme& t, std::string& bad) {
     }
 }
 
+std::string winterCss(const Theme& t) {
+    const std::string ink = t.greys == Greys::Light ? "#5b80b380" : "#dcebff73";
+    const std::string shadow = themedCss(t, "ua-shadow(16dp #00000059)");  // as the theme's own rule
+    return "\n/* 3.0.25-beta.7 (the seasons page's 26): winter - frost in the windows' corners */\n"
+           ".lw, .ua-window, .sh .glass, .ig .glass { decorator: ua-frost(" +
+           ink + "); }\n.fx.sh .glass, .fx.ig .glass, .fx .ua-window { decorator: " + shadow + ", ua-frost(" + ink +
+           "); }\n";
+}
+
+bool frosted(Group g) {
+    return g == Group::Items || g == Group::Trade || g == Group::Windows || g == Group::Settings;
+}
+
 std::string themedCss(const Theme& t, const std::string& css) {
     if (t.greys == Greys::Keep && t.exact.empty() && !t.accent && t.radius == 1 && t.edge == 1) return css;
     std::string out;
