@@ -106,6 +106,8 @@ Cool coolOf(float snowLying) {
     return c;
 }
 
+bool pollenIn(const Look& year, bool snowShown) { return !snowShown || year.snow <= 0.0f; }
+
 int monthFor(int choice, int localMonth) {
     static const int kMonths[kSeasons] = {0, 4, 7, 10, 1};  // April, July, October, January
     return choice > kSeasonAuto && choice < kSeasons ? kMonths[choice] : localMonth;

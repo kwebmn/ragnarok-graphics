@@ -1069,8 +1069,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
     if (L.clear.w > 0 && sh.hoverClear) c.rect(u, L.clear, 5 * sc, kWhite, 0.14f);
     c.rect(u, v.caret, 0, whiteLine ? kInk : v.caretRgb, 0.95f);
     if (L.newer.w > 0) c.rect(u, L.newer, 6 * sc, kAccent, sh.hoverNewer ? 0.45f : 0.28f);
-    for (const panel::Box& b : v.pills)  // 3.0.24-beta.55 (the audit 28.11, CH3): the repeat «×2» a pill apart
-        c.rect(u, b, b.h / 2, kWhite, 0.12f, kWhite, 0.18f, 1.0f * sc);
+    for (const panel::Box& b : v.pills)  // 3.0.24-beta.55 (the audit 28.11, CH3): the repeat «×2» a pill apart;
+        c.rect(u, b, b.h / 2, cp::kPillRgb, cp::kPillAlpha, kWhite, 0.18f, 1.0f * sc);  // .25-beta.9: its ground dark
     if (L.hints.w > 0) c.rect(u, L.hints, 8 * sc, kCard, 0.96f, kWhite, 0.14f, 1.0f * sc);
     for (size_t i = 0; i < L.people.size(); ++i) {
         const bool on = i == 0 ? sh.person.empty() : sh.person == sh.people[i - 1];

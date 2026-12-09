@@ -584,6 +584,9 @@ void writeEffects(WireWriter& w, const EffectSettings& e) {
         if (s.flag) w.u8(e.*s.flag ? 1 : 0);
         if (s.number) w.i32(e.*s.number);
     }
+    // 3.0.25-beta.9 (the desktop check 9.12: «Holiday» → «Always» showed no garlands, no fireworks under Direct3D
+    // 12 - the 64-bit renderer kept the calendar's): the holiday's choice, after all the rest
+    w.u8(uint8_t(e.holiday));
 }
 
 bool readEffects(WireReader& rd, EffectSettings& e) {
@@ -776,6 +779,7 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
             if (s.flag) e.*s.flag = rd.u8() != 0;
             if (s.number) e.*s.number = rd.i32();
         }
+    if (rd.ok() && rd.left() >= 1) e.holiday = rd.u8();  // 3.0.25-beta.9: the holiday's choice
     return rd.ok();
 }
 

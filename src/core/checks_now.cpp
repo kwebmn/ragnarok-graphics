@@ -84,7 +84,9 @@ const std::vector<Check>& all() {
           "crunch on the snow (the log «world sounds: winter on …»). With «Windows lit at night» the windows light up "
           "earlier at dusk. The fireworks: on New Year's night 00:00-00:10 by the computer's clock, with «Holiday» → "
           "«Always» also each hour's first minute - rockets rise and burst over the picture, in the 3D view in the sky "
-          "before the camera, behind the houses hidden. Direct3D 12 and 11 alike.",
+          "before the camera, behind the houses hidden. Direct3D 12 and 11 alike - from 3.0.25-beta.9 «Holiday» → "
+          "«Always» under Direct3D 12 too (before it, there only the holiday's own days showed garlands and "
+          "fireworks).",
           "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», а в «Детально · N ›» групи — "
           "нові галочки під нею («Білі дахи», «Вікна раніше взимку», «Звуки зими», «Скрип снігу під ногами», «Гірлянди "
           "на дахах», «Ялинка Лютьє в Пронтері», «Новорічний феєрверк»); «Пора року» → «Зима»; «Свято» → «Завжди» "
@@ -98,7 +100,8 @@ const std::vector<Check>& all() {
           "комах, струмки тихіші, кроки по снігу скриплять (у лозі «world sounds: winter on …»). З «Вікна світяться "
           "вночі» вікна в сутінках спалахують раніше. Феєрверк: у новорічну ніч 00:00-00:10 за годинником комп'ютера, "
           "зі «Свято» → «Завжди» ще й першу хвилину кожної години — ракети злітають і розриваються над картинкою, у "
-          "3D-режимі в небі перед камерою, за будинками сховані. Direct3D 12 і 11 однаково.",
+          "3D-режимі в небі перед камерою, за будинками сховані. Direct3D 12 і 11 однаково — з 3.0.25-beta.9 «Свято» → "
+          "«Завжди» і під Direct3D 12 (раніше там гірлянди й феєрверк були лише у святкові дні).",
           "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», а в «Подробно · N ›» "
           "группы — новые галочки под ней («Белые крыши», «Окна раньше зимой», «Звуки зимы», «Скрип снега под ногами», "
           "«Гирлянды на крышах», «Ёлка Лютье в Пронтере», «Новогодний фейерверк»); «Время года» → «Зима»; «Праздник» → "
@@ -112,7 +115,8 @@ const std::vector<Check>& all() {
           "шаги по снегу скрипят (в логе «world sounds: winter on …»). С «Окна светятся ночью» окна в сумерках "
           "загораются раньше. Фейерверк: в новогоднюю ночь 00:00-00:10 по часам компьютера, с «Праздник» → «Всегда» "
           "ещё и первую минуту каждого часа — ракеты взлетают и рвутся над картинкой, в 3D-режиме в небе перед "
-          "камерой, за домами скрыты. Direct3D 12 и 11 одинаково."}},
+          "камерой, за домами скрыты. Direct3D 12 и 11 одинаково — с 3.0.25-beta.9 «Праздник» → «Всегда» и под "
+          "Direct3D 12 (раньше там гирлянды и фейерверк были только в праздничные дни)."}},
         // 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's second beta): its
         // air and water - the schedule's snowfall and the snow it lays, the north's blizzards, ice, frozen falls, the
         // sea, the sky, the short day, the cool colours
@@ -136,7 +140,8 @@ const std::vector<Check>& all() {
           "computer's clock)» the winter's day breaks at 7:30 and darkens at 17:00. The colours a little cooler on the "
           "snow. «Season» → «Spring» on ra_fild01: the last snow in patches, the ground wet, with puddles. Direct3D 12 "
           "only: the map file's waterfalls frozen, with icicles (the log «waterfalls: … frozen»). The rest Direct3D 12 "
-          "and 11 alike.",
+          "and 11 alike. From 3.0.25-beta.9 no pollen in the air while snow lies (with «Snow in winter»; the log "
+          "«weather: pollen over …» only where the ground is green).",
           "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», а в «Детально · N ›» групи — "
           "нові галочки під нею («Снігопад за розкладом», «Сніг накопичується й тане», «Хуртовини на півночі», «Лід на "
           "озерах і річках», «Замерзлі водоспади», «Море взимку», «Зимове небо й обрій», «Короткий зимовий день», "
@@ -152,7 +157,8 @@ const std::vector<Check>& all() {
           "далека земля панорами біла. З «Годинник» → «Авто (годинник комп'ютера)» зимовий день світає о 7:30 і "
           "смеркає о 17:00. Барви на снігу трохи холодніші. «Пора року» → «Весна» на ra_fild01: останній сніг плямами, "
           "мокра земля з калюжами. Лише Direct3D 12: водоспади з файлу карти замерзлі, з бурульками (у лозі "
-          "«waterfalls: … frozen»). Решта — Direct3D 12 і 11 однаково.",
+          "«waterfalls: … frozen»). Решта — Direct3D 12 і 11 однаково. З 3.0.25-beta.9 у повітрі немає пилку, поки "
+          "лежить сніг (з «Сніг узимку»; у лозі «weather: pollen over …» лише там, де земля зелена).",
           "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», а в «Подробно · N ›» "
           "группы — новые галочки под ней («Снегопад по расписанию», «Снег копится и тает», «Метели на севере», «Лёд "
           "на озёрах и реках», «Замёрзшие водопады», «Море зимой», «Зимнее небо и горизонт», «Короткий зимний день», "
@@ -168,7 +174,8 @@ const std::vector<Check>& all() {
           "«Часы» → «Авто (часы компьютера)» зимний день светает в 7:30 и темнеет в 17:00. Краски на снегу чуть "
           "холоднее. «Время года» → «Весна» на ra_fild01: последний снег пятнами, мокрая земля с лужами. Только "
           "Direct3D 12: водопады из файла карты замёрзшие, с сосульками (в логе «waterfalls: … frozen»). Остальное — "
-          "Direct3D 12 и 11 одинаково."}},
+          "Direct3D 12 и 11 одинаково. С 3.0.25-beta.9 в воздухе нет пыльцы, пока лежит снег (с «Снег зимой»; в логе "
+          "«weather: pollen over …» только там, где земля зелёная)."}},
         // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's first beta): Lutie's
         // snow by the land's winter, its roads and paths, the prints in it, rime and snow on the trees, the 3D grass's
         // straw; Direct3D 11 as 12

@@ -380,12 +380,18 @@ TEST(bridge_every_effect_setting_crosses) {
         if (s.flag) e.*s.flag = !(e.*s.flag);
         if (s.number) e.*s.number = e.*s.number == s.max ? s.min : s.max;
     }
+    // 3.0.25-beta.9 (the desktop check 9.12: no garlands under Direct3D 12 with «Holiday» → «Always»): the choices
+    // the 64-bit renderer goes by cross too
+    e.holiday = 1;
+    e.season = 4;
+    e.weatherKind = 3;
     std::vector<uint8_t> bytes;
     WireWriter w(bytes);
     writeEffects(w, e);
     WireReader rd(bytes.data(), bytes.size());
     EffectSettings got;
     CHECK(readEffects(rd, got));
+    CHECK(got.holiday == 1 && got.season == 4 && got.weatherKind == 3);
     size_t checked = 0;
     for (const settings::IniSetting& s : settings::iniSettings()) {
         if (s.flag) {

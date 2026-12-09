@@ -106,6 +106,13 @@ uint32_t gameRgb(uint32_t colorRef);  // the game's 0x00BBGGRR as 0xRRGGBB
 // white till it reads as well - its hue kept; one that reads well left as the game gave it
 constexpr uint32_t kGround = 0x444549;
 double contrastOnGround(uint32_t rgb);
+double contrastOn(uint32_t rgb, uint32_t ground);  // WCAG's, any two colours
+// 3.0.25-beta.9 (the desktop check 9.12: the repeat «×5» 2.64:1 - its pill's white ground lightened the chat's under
+// its muted letters): the pill's ground darker than the chat's (its rim stays light); over the chat's, as the check sees
+// it
+constexpr uint32_t kPillRgb = 0x000000;
+constexpr float kPillAlpha = 0.3f;
+uint32_t pillGround();
 uint32_t readable(uint32_t rgb);
 // A line the game pushed into its chat (UTF-8), from where it came, in the game's colour
 Line fromGame(Source source, const std::string& text, uint32_t colorRef, const Texts& t, uint64_t ms);
