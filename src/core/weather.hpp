@@ -31,6 +31,33 @@ bool hidesGameEffect(Kind sky, bool shown, int effectId);
 // sand, the sight cut short. How much of a storm at `unixSeconds` (the wall clock, 0-1, smooth)
 constexpr int kStormEvery = 40 * 60, kStormRise = 10, kStormHold = 30;  // seconds
 float stormAt(double unixSeconds);
+// 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, item 15): a snowfall now and then where
+// the land's winter lays snow ([effects] season_snowfall): one in each kSnowEvery, at the same moment on every
+// computer by the clock, rising over kSnowRise, whole kSnowHold - twenty minutes in all. How much of it at
+// `unixSeconds` (0-1)
+constexpr int kSnowEvery = 2 * 60 * 60, kSnowRise = 60, kSnowHold = 18 * 60;
+float snowfallAt(double unixSeconds);
+double snowfallStart(double unixSeconds);  // when the snowfall of the span `unixSeconds` is in starts
+double untilSnowfall(double unixSeconds);  // seconds to the next snowfall's start - 0 while one falls (the log's)
+// item 16 ([effects] season_blizzard): a blizzard now and then where the snow falls on a heavy winter's land (Lutie,
+// Rachel, Moscovia, the ice cave) - the snow thick on the wind, the sight short; its own moment, not the sandstorm's
+constexpr int kBlizzardEvery = 30 * 60, kBlizzardRise = 15, kBlizzardHold = 60;
+float blizzardAt(double unixSeconds);
+// item 15: «зимой вместо дождя — снег» - the weather `k` of `map` in `month`: its rain a snow and its falling leaves
+// none (the crowns in rime) while its land's winter lays snow (core/climate)
+Kind seasonal(Kind k, const std::string& map, int month);
+// The map's weather as the renderers keep it: the chosen (chosen) - with the seasons' snowfall on (`seasonal`) and the
+// weather the map's own, the season's (seasonal)
+Kind drawnKind(int choice, const std::string& map, int month, bool seasonal);
+// The weather drawn this moment: the map's (`mapKind`, None: none) or, with none, the schedule's snow where the land's
+// winter lays snow now (`snowLies`; the box `snowfall`) - how much of it (the map's own whole), and of a blizzard on a
+// heavy winter's land (`heavy`; the box `blizzard`) while snow falls
+struct Now {
+    Kind kind = Kind::None;
+    float amount = 1.0f;
+    float blizzard = 0.0f;
+};
+Now now(Kind mapKind, bool snowfall, bool blizzard, bool snowLies, bool heavy, double unixSeconds);
 struct QuadCells {
     uint32_t across[3] = {0, 0, 0};
     uint32_t count[3] = {0, 0, 0};

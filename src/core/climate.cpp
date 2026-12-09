@@ -1,5 +1,7 @@
 #include "core/climate.hpp"
 
+#include <algorithm>
+
 #include "core/trees.hpp"
 
 namespace uagfx::climate {
@@ -25,16 +27,17 @@ Winter of(const std::string& map) {
 }
 
 float snowIn(Winter w, int month) {
-    // December, January, February; a heavy winter's November and March too
-    static const float kNormal[3] = {0.45f, 0.7f, 0.5f}, kLight[3] = {0.25f, 0.45f, 0.3f};
-    static const float kHeavy[5] = {0.3f, 0.7f, 0.85f, 0.8f, 0.45f}, kRime[3] = {0.15f, 0.25f, 0.15f};
-    const int winter = month == 12 ? 0 : month == 1 ? 1 : month == 2 ? 2 : -1;
+    // December, January, February; 3.0.25-beta.5 (item 5): February the deepest, March's thaw a little left (a heavy
+    // winter's from November to April)
+    static const float kNormal[4] = {0.45f, 0.7f, 0.8f, 0.2f}, kLight[3] = {0.25f, 0.45f, 0.3f};
+    static const float kHeavy[6] = {0.3f, 0.7f, 0.85f, 0.9f, 0.7f, 0.25f}, kRime[3] = {0.15f, 0.25f, 0.15f};
+    const int winter = month == 12 ? 0 : month >= 1 && month <= 3 ? month : -1;  // December 0 ... March 3
     switch (w) {
     case Winter::Heavy:
-        return month == 11 ? kHeavy[0] : month == 3 ? kHeavy[4] : winter >= 0 ? kHeavy[winter + 1] : 0.0f;
+        return month == 11 ? kHeavy[0] : month == 4 ? kHeavy[5] : winter >= 0 ? kHeavy[winter + 1] : 0.0f;
     case Winter::Normal: return winter >= 0 ? kNormal[winter] : 0.0f;
-    case Winter::Light: return winter >= 0 ? kLight[winter] : 0.0f;
-    case Winter::Rime: return winter >= 0 ? kRime[winter] : 0.0f;
+    case Winter::Light: return winter >= 0 && winter < 3 ? kLight[winter] : 0.0f;
+    case Winter::Rime: return winter >= 0 && winter < 3 ? kRime[winter] : 0.0f;
     default: return 0.0f;
     }
 }
@@ -43,6 +46,26 @@ bool rimeIn(Winter w, int month) {
     if (w == Winter::None) return false;
     if (month == 12 || month == 1 || month == 2) return true;
     return w == Winter::Heavy && (month == 11 || month == 3);
+}
+
+float thawIn(Winter w, int month) {
+    switch (w) {
+    case Winter::Normal: return month == 3 ? 0.6f : 0.0f;
+    case Winter::Light: return month == 3 ? 0.4f : 0.0f;
+    case Winter::Heavy: return month == 4 ? 0.6f : 0.0f;
+    default: return 0.0f;  // no snow to melt: a frost's, the tropics'
+    }
+}
+
+float shortDayIn(Winter w, int month) {
+    if (w == Winter::None) return 0.0f;
+    return month == 12 || month == 1 ? 1.0f : month == 11 || month == 2 ? 0.5f : 0.0f;
+}
+
+float iceIn(Winter w, float snowLying) {
+    if (w != Winter::Normal && w != Winter::Heavy) return 0.0f;
+    const float t = std::clamp((snowLying - 0.4f) / 0.2f, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
 }
 
 }  // namespace uagfx::climate

@@ -1619,7 +1619,7 @@ void hzLightFor(float night, float rise, out float3 sun, out float3 ambient) {
 // check 29.11, izlude from high up: the strip floated over a band of sky) `dip` - the bent land's horizon under the
 // eye's level (core own_ground::bendDip): the strip that far down, its feet on that horizon
 float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves,
-                   float dip) {
+                   float dip, float winter) {
     float rise = -dir.y + dip;
     float v = (hzRiseHigh - rise) / (hzRiseHigh - hzRiseLow);
     if (fade <= 0.0 || v < 0.0) return sky;
@@ -1639,6 +1639,9 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float3 albedo = colour.rgb / colour.a;
     float3 n = float3(detail.r * 2.0 - 1.0, 0.0, detail.g * 2.0 - 1.0);
     n.y = sqrt(saturate(1.0 - n.x * n.x - n.z * n.z));
+    // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the
+    // climates' own snow (core horizon), the steep rock as it is: no green land past a white map's edge
+    albedo = lerp(albedo, float3(0.92, 0.94, 0.98), winter * smoothstep(0.55, 0.85, n.y));
     bool sunKnown = dot(toSun, toSun) > 0.25;
     float3 light = sunMoves && toSun.y > 0.0 ? -toSun : toSun;  // core view3d::lightWay
     float3 toward = sunKnown ? normalize(float3(light.x, -light.y, light.z)) : normalize(float3(0.5, 0.7, 0.5));
@@ -1658,7 +1661,11 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
 float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, float parts, float fade, float dip) {
     float rise = -dir.y;  // the world's y points down
     uint has = uint(parts + 0.5);
-    float3 zenith = lerp(float3(0.30, 0.52, 0.86), float3(0.015, 0.025, 0.07), night);
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 17; view3d::winterPart): the winter's sky - paler,
+    // its clouds greyer and more, its dawn and dusk pink, the panorama's land under snow
+    float winter = float((has >> 9) & 15u) / 15.0;
+    float3 zenith = lerp(lerp(float3(0.30, 0.52, 0.86), float3(0.50, 0.62, 0.78), winter * 0.7),
+                         float3(0.015, 0.025, 0.07), night);
     float3 sky = lerp(horizon, zenith, smoothstep(-0.03, 0.55, rise));
     bool sunKnown = dot(toSun, toSun) > 0.25;
     float3 sunWay = sunKnown ? normalize(toSun) : float3(0.0, -1.0, 0.0);
@@ -1676,8 +1683,10 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
         float2 flatSun = sunWay.xz / max(length(sunWay.xz), 1e-4);
         float side = 0.35 + 0.65 * saturate(0.5 + 0.5 * dot(flatDir, flatSun));
         float up = max(rise, 0.0);
-        sky = lerp(sky, float3(1.0, 0.56, 0.27), glow * exp(-up * 5.0) * side * 0.55);
-        sky += float3(0.35, 0.12, 0.10) * (glow * exp(-up * 2.0) * side * 0.25);  // a rose higher up
+        float3 dusk = lerp(float3(1.0, 0.56, 0.27), float3(0.98, 0.60, 0.62), winter);  // 3.0.25-beta.5: pink
+        sky = lerp(sky, dusk, glow * exp(-up * 5.0) * side * 0.55);
+        sky += lerp(float3(0.35, 0.12, 0.10), float3(0.32, 0.14, 0.20), winter) *
+               (glow * exp(-up * 2.0) * side * 0.25);  // a rose higher up
     }
     float lift = max(rise, 0.0) + 0.1;
     // 3.0.20-beta.62: the clouds and the veil worked out over the horizon alone (none under it: their share is 0
@@ -1687,7 +1696,7 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
         float2 flow = float2(t * 0.006, t * 0.003);
         float2 across = dir.xz / lift * 0.8 + flow;
         puff = fbm4(across) * 0.65 + fbm4(across * 2.7 + 5.1) * 0.35;
-        cover = smoothstep(0.5, 0.74, puff) * smoothstep(0.0, 0.2, rise);
+        cover = smoothstep(0.5 - 0.1 * winter, 0.74 - 0.06 * winter, puff) * smoothstep(0.0, 0.2, rise);
         veil = smoothstep(0.55, 0.9, fbm4(dir.xz / lift * 0.3 + float2(t * 0.002, -t * 0.0015) + 17.0)) *
                smoothstep(0.05, 0.3, rise);
     }
@@ -1727,7 +1736,9 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
     // a thin veil high up, slower than the clouds under it
     sky = lerp(sky, lerp(float3(0.96, 0.97, 0.99), horizon * 0.6, night * 0.9), veil * 0.22);
     float3 cloud = lerp(float3(0.97, 0.97, 0.98), float3(0.62, 0.65, 0.72), saturate((puff - 0.6) * 3.0));
-    cloud = lerp(cloud, cloud * float3(1.12, 0.86, 0.72), glow * 0.5);  // at dawn and dusk warm
+    cloud = lerp(cloud, cloud * float3(0.86, 0.88, 0.92), winter * 0.6);  // 3.0.25-beta.5: the winter's greyer
+    cloud = lerp(cloud, cloud * lerp(float3(1.12, 0.86, 0.72), float3(1.08, 0.86, 0.90), winter),
+                 glow * 0.5);  // at dawn and dusk warm (the winter's pink)
     cloud += sunLight * (pow(sunUp, 6.0) * 0.18);                       // lit from the sun's side
     cloud = lerp(cloud, horizon * 0.45, night * 0.85);
     // the moon's rim
@@ -1740,7 +1751,8 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
     // 3.0.22-beta.11: the region's land drawn by the card (128, view3d::kPanoramaPart) - the ranges fading out as it
     // fades in
     [branch] if ((has & 128u) != 0u)
-        shown = skyPanorama(lerp(shown, whole, fade), dir, horizon, night, toSun, fade, (has & 256u) != 0u, dip);
+        shown = skyPanorama(lerp(shown, whole, fade), dir, horizon, night, toSun, fade, (has & 256u) != 0u, dip,
+                            winter);
     return shown;
 }
 
@@ -1827,6 +1839,21 @@ float3 waterLife(float3 c, uint life, float2 xz, float t, float light) {
     return c;
 }
 
+// 3.0.25-beta.5 (the seasons page's 12): the ice's cracks - thin lines where the cells of a Voronoi meet (0-1), blur
+// a pixel's size in cells: wider and fainter far off, none where a cell is a few pixels
+float iceCracks(float2 p, float blur) {
+    float2 cell = floor(p);
+    float first = 8.0, second = 8.0;
+    [unroll] for (int y = -1; y <= 1; ++y)
+        [unroll] for (int x = -1; x <= 1; ++x) {
+            float2 k = cell + float2(x, y);
+            float d = length(p - (k + float2(hash12(k + 1.7), hash12(k + 9.1))));
+            second = d < first ? first : min(second, d);
+            first = min(first, d);
+        }
+    return (1.0 - smoothstep(0.0, 0.04 + blur, second - first)) * (1.0 - smoothstep(0.12, 0.35, blur));
+}
+
 float4 water(WaterIn i) {
     int2 px = int2(i.pos.xy);
     float t = sharpen;
@@ -1834,6 +1861,10 @@ float4 water(WaterIn i) {
     // 1.7: 2 a swamp's bubbles (water_life; 1 the fish and 4 the surf's swash gone in 2.7.2); 2.4: the water's own
     // parts, each a box of its own - 8 the foam along the shore, 16 the sun's glints, 32 the light on the bed
     uint life = uint(twinH + 0.5);
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 12, 14): life's bits 7-10 the ice on a lake or a
+    // river, 11-14 the sea's winter (15 steps each)
+    float ice = float((life >> 7) & 15u) / 15.0;
+    float wintry = float((life >> 11) & 15u) / 15.0;
     // 0.22.2: the world's axes turned, for the noise: no rows along them.
     float2 fp = float2(dot(i.world.xz, float2(0.8, 0.6)), dot(i.world.xz, float2(-0.6, 0.8)));
     // 3.0.24-beta.129: the waves band-limited by the world units a pixel spans (the larger way: along the look at a
@@ -1841,6 +1872,7 @@ float4 water(WaterIn i) {
     float fw = max(length(ddx(i.world.xz)), length(ddy(i.world.xz)));
     float2 slope = waveSlopeLimited(i.world.xz, t, fw);
     slope *= 0.15 + 1.6 * waves;
+    slope *= (1.0 - 0.9 * ice) * (1.0 - 0.5 * wintry);  // 3.0.25-beta.5: the ice still, the winter's sea calmer
     // 3.0.20-beta.32: in the 3D view the far water calmer - from the eyes its ripples a field of glitter, a lake far
     // off a mirror of the sky
     if (fogColor.a > 1.5) slope *= lerp(1.0, 0.3, smoothstep(150.0, 900.0, i.view.z));
@@ -1997,7 +2029,24 @@ float4 water(WaterIn i) {
         c = lerp(c, float3(0.92, 0.95, 0.97) * light, saturate(shore * 2.0) * froth * 0.55);
     }
     c = waterLife(c, life, i.world.xz, t, light);
-    return float4(c, saturate(thick / 0.8));  // the shore line fades in, no hard edge
+    // 3.0.25-beta.5: the winter's sea greyer, slush along its shore
+    float lit = 0.7 + 0.3 * light;  // the ice and the slush light of their own: a dark bed under them no darker
+    [branch] if (wintry > 0.0) {
+        float grey = dot(c, float3(0.299, 0.587, 0.114));
+        c = lerp(c, grey * float3(0.92, 0.96, 1.0), 0.45 * wintry);
+        float lumps = smoothstep(0.35, 0.65, valueNoise(fp * 0.35) * 0.6 + valueNoise(fp * 1.1) * 0.4);
+        c = lerp(c, float3(0.82, 0.86, 0.88) * lit, saturate(1.0 - thick / 2.2) * lumps * 0.7 * wintry);
+    }
+    // the ice: light and matte with a little of the sky in it, cracked, the snow on it by the banks and in drifts
+    float shown = saturate(thick / 0.8);  // the shore line fades in, no hard edge
+    [branch] if (ice > 0.0) {
+        float3 iceColour = lerp(float3(0.70, 0.79, 0.85), float3(0.86, 0.91, 0.95), valueNoise(fp * 0.03)) * lit;
+        iceColour = lerp(iceColour, reflection, 0.12) * (1.0 - 0.22 * iceCracks(fp * 0.035, fw * 0.05));
+        float banks = saturate(1.0 - thick / 1.6) + smoothstep(0.62, 0.8, valueNoise(fp * 0.04 + 3.7)) * 0.6;
+        c = lerp(c, lerp(iceColour, float3(0.93, 0.945, 0.958) * lit, saturate(banks)), ice);
+        shown = max(shown, ice * saturate(thick / 0.25));
+    }
+    return float4(c, shown);
 }
 
 // 0.20, soft shadows where surfaces meet (screen-space ambient occlusion): on the map and its models once they are
@@ -5134,6 +5183,15 @@ float4 weather_ps(PresentOut i) : SV_Target {
     float2 p = i.pos.xy / scale;  // game pixels
     float t = sharpen;
     int kind = int(twinX + 0.5);
+    if (kind == 7) {  // 3.0.25-beta.5 (the seasons page's 16): a blizzard's air over its snow (twinW), rolling on the
+                      // wind, dimmer by night (twinH)
+        float storm = saturate(twinW);
+        float way = sourceRect.w < 0.0 ? -1.0 : 1.0;
+        float rolling = 0.6 + 0.4 * fbm4(p * 0.004 - float2(way * t * 0.5, -t * 0.08));
+        float air = storm * 0.42 * rolling;
+        if (air < 0.003) discard;
+        return float4(float3(0.87, 0.90, 0.94) * lerp(1.0, 0.22, saturate(twinH)), saturate(air));
+    }
     float3 sum = float3(0.0, 0.0, 0.0);
     float a = 0.0;
     float lit;
@@ -5251,8 +5309,21 @@ float4 waterfall_ps(ShadowIn i) : SV_Target {
     float edge = smoothstep(0.0, 0.15, u) * smoothstep(0.0, 0.15, 1.0 - u) * smoothstep(0.0, 0.05, v);
     float foam = smoothstep(0.7, 1.0, v) * (0.75 + 0.25 * sin(t * 3.0 + u * 23.0));
     float a = ((0.3 + 0.35 * streak) * i.az.x + foam * 0.45) * edge;
-    if (a < 0.01) discard;
     float3 c = lerp(float3(0.58, 0.74, 0.86), float3(0.94, 0.97, 1.0), saturate(streak * 0.6 + foam));
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 13; footprint 0-1): the fall frozen - still ice in
+    // ridges, paler at its top, its foot broken into icicles, each lane's own length, narrowing to its point
+    float frozen = saturate(footprint);
+    if (frozen > 0.0) {
+        float ridge = 0.5 + 0.5 * sin(u * 113.0 + hash12(float2(lane, 5.0)) * 6.28);
+        float tip = 0.72 + 0.26 * hash12(float2(lane, 7.0));
+        float narrow = saturate((tip - v) / 0.22);
+        float hang = step(abs(frac(u * 36.0) - 0.5) * 2.0, narrow);
+        float sides = smoothstep(0.0, 0.12, u) * smoothstep(0.0, 0.12, 1.0 - u) * smoothstep(0.0, 0.04, v);
+        float3 ice = lerp(float3(0.70, 0.80, 0.88), float3(0.95, 0.97, 1.0), ridge * 0.5 + 0.25 * (1.0 - v));
+        c = lerp(c, ice, frozen);
+        a = lerp(a, (0.55 + 0.25 * ridge) * sides * hang * i.az.x, frozen);
+    }
+    if (a < 0.01) discard;
     return float4(c, saturate(a));
 }
 

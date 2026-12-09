@@ -102,8 +102,10 @@ const EffectLayout kEffects[] = {
     {"effects.sprite_light", {}, {"effects.sprite_light_strength"}, {}, 2},  // 1.17
     {"effects.seasons",
      {"effects.season_snow", "effects.season_roads", "effects.season_paths", "effects.season_tree_snow",
-      "effects.season_grass"},
-     {"effects.season_fade"}, {}, 2},  // 1.20; 3.0.25-beta.4: the winter's roads, paths and trees
+      "effects.season_grass", "effects.season_snowfall", "effects.season_drifts", "effects.season_blizzard",
+      "effects.season_ice", "effects.season_falls", "effects.season_sea", "effects.season_sky",
+      "effects.season_short_day", "effects.season_cool"},
+     {"effects.season_fade"}, {}, 2},  // 1.20; 3.0.25-beta.4: the winter's roads, paths and trees; .5 its air
     {"effects.rain_wet", {}, {}, {}, 2},  // 1.20
     {"effects.night_windows", {}, {}, {}, 2},  // 1.21
     {"effects.shared_wind", {}, {}, {}, 2},  // 1.22

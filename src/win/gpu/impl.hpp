@@ -782,6 +782,7 @@ struct Renderer::Impl {
     bool weatherDone = false;
     bool weatherLogged = false;
     weather::Kind mapWeather = weather::Kind::None;
+    weather::Kind mapWeatherChosen = weather::Kind::None;  // 3.0.25-beta.5: as chosen, before the season's change
     ID3DBlob* lavaPs = nullptr;     // 0.31: a cell of lava (draw.cpp), with the glow's second target
     ID3DBlob* lavaGlowPs = nullptr;
     std::string mapName;                    // the map the game shows (setMap)
@@ -1383,7 +1384,9 @@ struct Renderer::Impl {
         return effects.motes && effects.motesAmount > 0 && weatherPs && !mapName.empty() &&
                (mapOutdoors ? effects.pollen : effects.indoorDust);
     }
-    bool weatherWanted() const { return mapWeatherWanted() || motesWanted(); }
+    bool weatherWanted() const {  // 3.0.25-beta.5: and the schedule's snow (weatherNow)
+        return mapWeatherWanted() || motesWanted() || weatherNow().kind != weather::Kind::None;
+    }
     bool weatherDue() const { return weatherWanted() && groundDrawn && !weatherDone; }
     bool applyWeather();  // once a frame, the world finished; false: lost
     ID3D12PipelineState* weatherPipeline(UINT samples);
@@ -2436,9 +2439,10 @@ struct Renderer::Impl {
         return effects.seasons && effects.seasonTreeSnow ? trees::snowCapsOf(mapYear.snow) : 0.0f;
     }
     // 1.20: the year on the whole map, the rain's wet on the walls and roofs (ground_life_ps)
-    bool seasonsShown() const {
+    bool seasonsShown() const {  // 3.0.25-beta.5: and the thaw's wet ground
         return effects.seasons && ((effects.seasonSnow && mapYear.snow > 0.0f) ||
-                                   (effects.seasonGrass && (mapYear.dry > 0.0f || mapYear.lush > 0.0f)));
+                                   (effects.seasonGrass && (mapYear.dry > 0.0f || mapYear.lush > 0.0f)) ||
+                                   (effects.seasonDrifts && mapYear.wet > 0.0f));
     }
     bool rainWetShown() const { return effects.rainWet && effects.weather && mapWeather == weather::Kind::Rain; }
     bool groundLifeDue() const { return groundLifeWanted() && groundDrawn && !groundLifeDone && viewToWorldValid; }
@@ -2469,8 +2473,22 @@ struct Renderer::Impl {
     // (steps_ps sourceRect.x), not the map's own snow
     bool winterSnowLies() const {
         return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
-               mapWeather != weather::Kind::Snow;
+               mapWeatherChosen != weather::Kind::Snow;  // 3.0.25-beta.5: the season's own snowfall on it too
     }
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, items 5, 12-19; weather.cpp): the winter's air,
+    // water and day
+    int monthShown() const;           // the month of the season shown (effects.season)
+    weather::Now weatherNow() const;  // drawn this moment: the map's own or the schedule's snow (kind None: none)
+    void takeWeather();               // the map's: the chosen, the season's with the snowfall's box (drawnKind)
+    seasons::Look yearShown() const;  // the year with the scheduled snowfall's snow on it (item 5)
+    bool coolWanted() const;          // item 19: the picture cooler while the snow lies
+    float winterSky() const;          // item 17: the winter in the 3D sky (0-1)
+    float iceNow() const;             // item 12: the lakes' and rivers' ice (0-1) - the sea's none
+    float winterSeaNow() const;       // item 14: the sea's winter (0-1)
+    bool seaWater() const;            // the map's water a sea's - its outline a part under it (kept by map)
+    mutable std::string seaOf;        // the map seaWater told of
+    mutable bool seaKept = false;
+    bool snowfallTold = false, blizzardTold = false;
     float stepLife() const {
         const float prints = stepKind() == 3 ? 0.9f : stepKind() == 1 ? 25.0f : stepKind() ? 14.0f : 0.0f;
         return std::max(std::max(prints, ripplesWanted() ? kRippleLife : 0.0f), crittersNeedFeet() ? 2.0f : 0.0f);
@@ -2514,7 +2532,7 @@ struct Renderer::Impl {
     bool gradeWanted() const { return effects.grade; }
     bool nightDue() const {  // 0.74: also for the time of day's tint; 0.79: and the region's look
         return (effects.nightNow > 0 || (effects.dayCycle && effects.dayNow >= 0) ||
-                (effects.regionLooks && mapRegion) || flashNow() > 0.0f) &&
+                (effects.regionLooks && mapRegion) || flashNow() > 0.0f || coolWanted()) &&
                nightPs && groundDrawn && !nightDone;
     }
     bool mapRegion = false;  // 0.79: the map is of a region with a look of its own (core/region_look.hpp)

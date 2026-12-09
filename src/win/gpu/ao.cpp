@@ -299,8 +299,10 @@ bool Renderer::Impl::applyNight() {
     c.twin[3] = effects.moonLight ? float(std::clamp(effects.moonStrength, 0, 200)) / 100.0f : 0.0f;  // 2.7.18
     const daylight::Light day = daylight::at(effects.dayCycle ? effects.dayNow : -1);  // 0.74
     const region_look::Look look = region_look::of(mapName, effects.regionLooks ? effects.regionLooksStrength : 0);
-    for (int k = 0; k < 3; ++k) c.twin[k] = day.tint[k] * look.tint[k];  // 0.79: and the region's
-    c.sourceRect[3] = look.saturation - 1.0f;
+    // 3.0.25-beta.5 (the seasons page's 19): the winter's cool look while the snow lies
+    const seasons::Cool cool = coolWanted() ? seasons::coolOf(mapYear.snow) : seasons::Cool{};
+    for (int k = 0; k < 3; ++k) c.twin[k] = day.tint[k] * look.tint[k] * cool.tint[k];  // 0.79: and the region's
+    c.sourceRect[3] = look.saturation * cool.saturation - 1.0f;
     c.sourceRect[0] = flashNow();  // 0.80
     c.uiPixels[0] = float(sceneWidth);
     c.uiPixels[1] = float(sceneHeight);
@@ -933,11 +935,13 @@ bool Renderer::Impl::applyGroundLife() {
     c.twin[0] = effects.sandDrift && mapPlace.sand ? 1.0f : 0.0f;
     c.twin[2] = effects.wetWalls && mapPlace.cave ? 1.0f : 0.0f;
     if (seasonsShown()) {  // 1.20; 2.4: the snow and the grass each a box of its own, autumn's leaves gone (.y 0)
-        c.sourceRect[0] = effects.seasonSnow ? mapYear.snow : 0.0f;
+        c.sourceRect[0] = effects.seasonSnow ? yearShown().snow : 0.0f;  // 3.0.25-beta.5: the snowfall's on it
         c.sourceRect[2] = effects.seasonGrass ? mapYear.dry : 0.0f;
         c.sourceRect[3] = effects.seasonGrass ? mapYear.lush : 0.0f;
     }
     if (rainWetShown()) c.sourceClamp[2] = 1.0f;
+    // 3.0.25-beta.5 (the seasons page's 5): the thaw's wet ground, its puddles - as the rain's
+    if (seasonsShown() && effects.seasonDrifts) c.sourceClamp[2] = std::max(c.sourceClamp[2], mapYear.wet);
     if (windShared()) {  // 1.22: the sand drifts the shared wind's way
         c.uiPixels[2] = windNow.x;
         c.uiPixels[3] = windNow.z;
@@ -960,7 +964,10 @@ bool Renderer::Impl::applyGroundLife() {
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
-                 seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "",
+                 seasonsShown() ? ", the season" : "",
+                 rainWetShown()             ? ", wet in the rain"
+                 : c.sourceClamp[2] > 0.0f ? ", the thaw's wet ground"
+                                            : "",
                  (ways & 1) && paths != kNoSrv ? ", the trodden paths" : "", double(c.sourceRect[0]),
                  (ways & 2) && paths != kNoSrv ? ", its roads packed" : "",
                  (ways & 4) && paths != kNoSrv ? ", the paths trodden in it" : "");
@@ -1093,7 +1100,7 @@ bool Renderer::Impl::applySteps() {
     c.twin[0] = float(kind);
     c.twin[1] = float(tiles.columns);  // twinY by twinW tiles
     c.twin[2] = float(tiles.rows);
-    if (kind == 1 && winterSnowLies()) c.sourceRect[0] = mapYear.snow;  // 3.0.25-beta.4: where the winter's lies
+    if (kind == 1 && winterSnowLies()) c.sourceRect[0] = yearShown().snow;  // 3.0.25-beta.4: where the winter's lies
     if (!stepsLogged)
         LOG_INFO("footprints: %s on %s (tiles of %d pixels, %dx%d)", kind == 1 ? "in the snow"
                                                                      : kind == 2 ? "in the sand"

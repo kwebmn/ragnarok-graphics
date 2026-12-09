@@ -234,6 +234,8 @@ EffectSettings effectsOff() {
     // 2.4: the parts of the effects
     e.waterFoam = e.waterGlints = e.caustics = e.waterfalls = e.stepDust = e.seasonSnow = false;
     e.seasonRoads = e.seasonPaths = e.seasonTreeSnow = false;  // 3.0.25-beta.4
+    e.seasonSnowfall = e.seasonDrifts = e.seasonBlizzard = e.seasonIce = e.seasonFalls = false;  // 3.0.25-beta.5
+    e.seasonSea = e.seasonSky = e.seasonShortDay = e.seasonCool = false;
     e.seasonGrass = e.pollen = e.indoorDust = e.rainSplashes = e.desertHeat = e.sandstorm = false;
     e.moonLight = e.firefliesLight = e.moonBeams = e.lightOrbs = false;  // 2.7.18; 2.7.20; 2.7.25
     e.portalNew = false;  // 2.7.48
@@ -306,8 +308,11 @@ void applyLapse(EffectSettings& e, int minute) {
     e.nightNow = nightAmount(e, e.dayNow / 60, e.dayNow % 60);  // the night's own curve, the deep one too
 }
 
-void applyClock(EffectSettings& e, int localMinute, int serverMinute) {
-    const int minute = daylight::minuteOf(e.clock, localMinute, serverMinute);
+void applyClock(EffectSettings& e, int localMinute, int serverMinute, float shortDay) {
+    int minute = daylight::minuteOf(e.clock, localMinute, serverMinute);
+    // 3.0.25-beta.5 (item 18): the computer's clock as the winter's short day's own (a chosen moment, the server's
+    // night as they are)
+    if (e.clock == daylight::kClockAuto) minute = daylight::winterMinute(minute, shortDay);
     e.dayNow = minute;
     e.nightNow = nightAmount(e, minute / 60, minute % 60);  // 2.6.19: the night always the clock's
     // 2.7.16: «Глибока ніч» - past the strength's whole night (night_ps darkens further above 100), whatever it is

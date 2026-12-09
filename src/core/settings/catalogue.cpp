@@ -73,6 +73,9 @@ const EffectNeed kEffectNeeds[] = {
     {"effects.footprints", "effects.actor_shadows"}, {"effects.skill_sparks", "effects.fire_light"},
     {"effects.flowers", "effects.grass"},            {"effects.dew", "effects.grass"},
     {"effects.trodden_grass", "effects.grass"},  // 3.0.25-beta.3
+    {"effects.season_snowfall", "effects.weather"},  {"effects.season_blizzard", "effects.weather"},  // 3.0.25-beta.5
+    {"effects.season_ice", "effects.water"},         {"effects.season_sea", "effects.water"},
+    {"effects.season_falls", "effects.waterfalls"},
     {"effects.swamp", "effects.water"},              {"effects.world_reflections", "effects.water"},
     {"effects.ripples", "effects.water"},            {"effects.rain_wet", "effects.weather"},
     {"effects.wet_ground", "effects.weather"},       {"effects.night_windows", "effects.materials"},
@@ -413,8 +416,8 @@ std::vector<Group> build() {
         "effects.wet_walls",      "effects.butterflies",      "effects.birds",         "effects.night_fireflies",
         "effects.leaf_fall",      "effects.embers",           "effects.splashes",      "effects.cave_drips",
         "effects.underwater",     "effects.materials",        "effects.ground_seams",  "effects.smooth_hills",
-        "effects.own_ground",     "effects.world_reflections",  // 3.0.25-beta.4: the seasons, the rain's wet and
-                                                                 // the footprints drawn by Direct3D 11 too
+        "effects.own_ground",     "effects.world_reflections",  "effects.season_falls",  // 3.0.25-beta.5
+        // (3.0.25-beta.4: the seasons, the rain's wet and the footprints drawn by Direct3D 11 too - off the list)
         "effects.night_windows",  "effects.shared_wind",      "effects.lit_dust",      "effects.rain_splashes",
         "effects.dragonflies",    "ai.generate",             "view3d.near_maps",  // .24-b68: the ring
         "view3d.airships",  // 3.0.24-beta.74

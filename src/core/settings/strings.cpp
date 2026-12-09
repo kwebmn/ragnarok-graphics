@@ -2798,13 +2798,15 @@ constexpr Entry kTexts[] = {
      "Пори року на карті",
      "Времена года на карте"},
     {Text::FxSeasonsHint,
-     "By the computer's calendar: snow in winter, its roads and paths, snow on the trees and the grass's colour by "
-     "the season, each its own box below. Snowy maps keep snow on their roofs all year; the desert and the tropics "
-     "have no seasons.",
-     "За календарем комп'ютера: сніг узимку, його дороги й стежки, сніг на деревах і колір трави за сезоном, кожне "
-     "своєю галочкою нижче. Сніжні карти тримають сніг на дахах увесь рік; пустеля й тропіки без пір року.",
-     "По календарю компьютера: снег зимой, его дороги и тропы, снег на деревьях и цвет травы по сезону, каждое своей "
-     "галочкой ниже. Снежные карты держат снег на крышах весь год; пустыня и тропики без времён года."},
+     "By the computer's calendar: snow in winter, its roads and paths, snow on the trees, the grass's colour by the "
+     "season, the snowfall and the blizzards, the ice and the winter's sea, its sky and its short day - each its own "
+     "box below. Snowy maps keep snow on their roofs all year; the desert and the tropics have no seasons.",
+     "За календарем комп'ютера: сніг узимку, його дороги й стежки, сніг на деревах, колір трави за сезоном, снігопад і "
+     "хуртовини, лід і зимове море, зимове небо й короткий день — кожне своєю галочкою нижче. Сніжні карти тримають "
+     "сніг на дахах увесь рік; пустеля й тропіки без пір року.",
+     "По календарю компьютера: снег зимой, его дороги и тропы, снег на деревьях, цвет травы по сезону, снегопад и "
+     "метели, лёд и зимнее море, зимнее небо и короткий день — каждое своей галочкой ниже. Снежные карты держат снег "
+     "на крышах весь год; пустыня и тропики без времён года."},
     {Text::FxRainWet, "Wet walls and roofs", "Мокрі стіни й дахи", "Мокрые стены и крыши"},
     {Text::FxRainWetHint,
      "Where it rains, the walls, roofs and models get wet too, not only the ground: darker, with a sheen where you "
@@ -3300,6 +3302,70 @@ constexpr Entry kTexts[] = {
      "In winter snow lies on each tier of the pines and on the tops of the crowns, where snow lies on the ground.",
      "Узимку сніг лежить на кожному ярусі ялин і на верхівках крон, де сніг лежить на землі.",
      "Зимой снег лежит на каждом ярусе елей и на верхушках крон, где снег лежит на земле."},
+    // 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page's 5, 12-19)
+    {Text::FxSeasonSnowfall, "Snowfall by the schedule", "Снігопад за розкладом", "Снегопад по расписанию"},
+    {Text::FxSeasonSnowfallHint,
+     "Where the land has a winter, the snow falls once in two hours for twenty minutes, at the same moment for "
+     "everyone. In winter the rain falls as snow, and in Payon the leaves stop falling.",
+     "Де в краю є зима, сніг іде раз на дві години по двадцять хвилин — в усіх одночасно. Узимку замість дощу йде "
+     "сніг, а в Пайоні перестає падати листя.",
+     "Где у края есть зима, снег идёт раз в два часа по двадцать минут — у всех одновременно. Зимой вместо дождя идёт "
+     "снег, а в Пайоне перестают падать листья."},
+    {Text::FxSeasonDrifts, "Snow builds up and melts", "Сніг накопичується й тане", "Снег копится и тает"},
+    {Text::FxSeasonDriftsHint,
+     "While the snowfall goes on, the snow lies thicker, then melts back over an hour. February's snow is the "
+     "deepest; in March it thaws, with puddles on the ground.",
+     "Поки йде снігопад, сніг лежить товщим шаром, потім за годину тане назад. Найглибший сніг — у лютому; у березні "
+     "відлига, на землі калюжі.",
+     "Пока идёт снегопад, снег лежит толще, потом за час тает обратно. Самый глубокий снег — в феврале; в марте "
+     "оттепель, на земле лужи."},
+    {Text::FxSeasonBlizzard, "Blizzards in the north", "Хуртовини на півночі", "Метели на севере"},
+    {Text::FxSeasonBlizzardHint,
+     "In Lutie, Rachel, Moscovia and the ice cave, while the snow falls, a blizzard comes once in half an hour for a "
+     "minute and a half: the snow thick on the wind, in the 3D view the sight short.",
+     "У Лютіє, Рахелі, Московії та крижаній печері, поки йде сніг, раз на півгодини налітає хуртовина на півтори "
+     "хвилини: сніг густо мете за вітром, у 3D-режимі видно недалеко.",
+     "В Лютие, Рахеле, Московии и ледяной пещере, пока идёт снег, раз в полчаса налетает метель на полторы минуты: "
+     "снег густо метёт по ветру, в 3D-режиме видно недалеко."},
+    {Text::FxSeasonIce, "Ice on lakes and rivers", "Лід на озерах і річках", "Лёд на озёрах и реках"},
+    {Text::FxSeasonIceHint,
+     "Where the winter lays deep snow, the lakes and rivers freeze over: light ice with cracks, snow along the banks. "
+     "For the eye only: the cells stay water, there is no walking on it. The sea does not freeze.",
+     "Де зима кладе глибокий сніг, озера й річки замерзають: світлий лід із тріщинами, сніг уздовж берегів. Лише для "
+     "вигляду: клітинки лишаються водою, по льоду не пройти. Море не замерзає.",
+     "Где зима кладёт глубокий снег, озёра и реки замерзают: светлый лёд с трещинами, снег вдоль берегов. Только для "
+     "вида: клетки остаются водой, по льду не пройти. Море не замерзает."},
+    {Text::FxSeasonFalls, "Frozen waterfalls", "Замерзлі водоспади", "Замёрзшие водопады"},
+    {Text::FxSeasonFallsHint,
+     "Where the lakes freeze, the waterfalls stand still as ice, with icicles along their edge.",
+     "Де замерзають озера, водоспади застигають льодом, з бурульками по краю.",
+     "Где замерзают озёра, водопады застывают льдом, с сосульками по краю."},
+    {Text::FxSeasonSea, "The sea in winter", "Море взимку", "Море зимой"},
+    {Text::FxSeasonSeaHint,
+     "In winter the sea by a land with a winter is greyer and calmer, with slush along the shore.",
+     "Узимку море біля краю з зимою сіріше й тихіше, уздовж берега — крижана каша.",
+     "Зимой море у края с зимой серее и тише, вдоль берега — ледяная каша."},
+    {Text::FxSeasonSky, "Winter sky and horizon", "Зимове небо й обрій", "Зимнее небо и горизонт"},
+    {Text::FxSeasonSkyHint,
+     "In the 3D view the winter sky is paler, its clouds greyer and thicker, the dusk pink; the far land on the "
+     "horizon lies under snow too.",
+     "У 3D-режимі зимове небо блідіше, хмари сіріші й густіші, захід рожевий; далека земля на обрії теж під снігом.",
+     "В 3D-режиме зимнее небо бледнее, облака серее и гуще, закат розовый; дальняя земля на горизонте тоже под "
+     "снегом."},
+    {Text::FxSeasonShortDay, "Short winter day", "Короткий зимовий день", "Короткий зимний день"},
+    {Text::FxSeasonShortDayHint,
+     "From November to February the sun rises later and sets earlier by the computer's clock: in December and "
+     "January up at 7:30, down at 17:00 - the evening and the lamps come earlier. With «Clock» on «Auto (the "
+     "computer's clock)».",
+     "З листопада по лютий за годинником комп'ютера сонце сходить пізніше й сідає раніше: у грудні й січні — о 7:30 "
+     "і о 17:00, вечір і ліхтарі приходять раніше. Коли «Годинник» — «Авто (годинник комп'ютера)».",
+     "С ноября по февраль по часам компьютера солнце встаёт позже и садится раньше: в декабре и январе — в 7:30 и в "
+     "17:00, вечер и фонари приходят раньше. Когда «Часы» — «Авто (часы компьютера)»."},
+    {Text::FxSeasonCool, "Cool winter colours", "Холодні зимові барви", "Холодные зимние краски"},
+    {Text::FxSeasonCoolHint,
+     "While the snow lies, the whole picture is a little cooler and paler - softly, in the game's colours.",
+     "Поки лежить сніг, уся картинка трохи холодніша й блідіша — м'яко, у кольорах гри.",
+     "Пока лежит снег, вся картинка чуть холоднее и бледнее — мягко, в цветах игры."},
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3): the year changing in sight
     {Text::FxSeasonFade, "Season change, seconds", "Зміна пори року, секунд", "Смена времени года, секунд"},
     {Text::FxSeasonFadeHint,

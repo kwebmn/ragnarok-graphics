@@ -674,6 +674,16 @@ struct EffectSettings {
     bool seasonRoads = true;     // seasons: the roads as packed snow
     bool seasonPaths = true;     // seasons: the paths between the warps trodden in the snow
     bool seasonTreeSnow = true;  // seasons: snow on the pines' tiers and the crowns' tops
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 5, 12-19): the winter's air, water and day
+    bool seasonSnowfall = true;  // seasons: a snowfall by the schedule; in winter the rain falls as snow
+    bool seasonDrifts = true;    // seasons: the snow builds up while it falls and melts after; March's thaw
+    bool seasonBlizzard = true;  // seasons: a heavy winter's blizzard now and then while the snow falls
+    bool seasonIce = true;       // seasons: the lakes and rivers frozen
+    bool seasonFalls = true;     // seasons: the waterfalls frozen
+    bool seasonSea = true;       // seasons: the winter's sea greyer and calmer, slush by the shore
+    bool seasonSky = true;       // seasons: the 3D view's winter sky and the far land under snow
+    bool seasonShortDay = true;  // seasons: the winter's day shorter by the computer's clock
+    bool seasonCool = true;      // seasons: the picture a little cooler while the snow lies
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground
@@ -700,7 +710,8 @@ bool drawnByRenderer(const EffectSettings& e);
 int nightAmount(const EffectSettings& e, int hour, int minute);
 // 2.6.11: dayNow and nightNow by the clock the player chose ([effects] clock) or the computer's (localMinute);
 // 2.6.19: «От сервера» the server clock's minute (daylight::ServerClock; below 0 nothing heard)
-void applyClock(EffectSettings& e, int localMinute, int serverMinute = -1);
+// 3.0.25-beta.5 (item 18): `shortDay` - the winter's short day on the computer's clock (daylight::winterMinute)
+void applyClock(EffectSettings& e, int localMinute, int serverMinute = -1, float shortDay = 0.0f);
 // 3.0.22-beta.24: Ctrl+Shift+T's minute (core daylight::Lapse) in the clock's place - the day and its night by it
 void applyLapse(EffectSettings& e, int minute);
 

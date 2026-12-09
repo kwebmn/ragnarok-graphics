@@ -119,15 +119,17 @@ public:
     void saveScreenshot(const std::string& path);  // 0.54: the back buffer as it is now, to a PNG
     void setEffects(const EffectSettings& e) {  // 0.59: the colours (grade) are drawn here
         const bool season = e.season != effects_.season, weatherKind = e.weatherKind != effects_.weatherKind;
+        // 3.0.25-beta.5: the season's weather turned on or off (weather::drawnKind)
+        const bool seasonal = e.seasons != effects_.seasons || e.seasonSnowfall != effects_.seasonSnowfall;
         effects_ = e;
         if (season && !map_.empty()) {  // 2.6.22: another season chosen - the map's year at once (setMap)
             const living::Place was = place_;
             takeSeason();
             if (!(place_ == was)) critterWorld_.setPlace(place_);  // 2.7.5: its creatures anew if they change
         }
-        if (weatherKind && !map_.empty()) {  // 2.6.22: another weather chosen - at once, the log told it anew
-            weather_ = weather::chosen(e.weatherKind, map_);
-            weatherLogged_ = false;
+        if ((weatherKind || season || seasonal) && !map_.empty()) {  // 2.6.22: another weather chosen - at once
+            takeWeather();
+            weatherLogged_ = false;  // the log told it anew
         }
     }
     // 2.6.22: the map's trees, place and year by the month of the season chosen (effects.season)
@@ -164,7 +166,7 @@ public:
         groundLifeLogged_ = grassLogged_ = false;
         critterWorld_.setPlace(place_);  // 2.5.4: a new map - everything goes
         crittersTime_ = 0.0f;
-        weather_ = weather::chosen(effects_.weatherKind, map);  // 2.6.22: the map's own, or the one chosen
+        takeWeather();  // 2.6.22: the map's own, or the one chosen; 3.0.25-beta.5: the season's (drawnKind)
         mistLogged_ = weatherLogged_ = false;
         mapWorld_.setMap(map);  // 2.5.1: its file - the lamps' lights
         trodden_.newMap(map);   // 3.0.25-beta.3
@@ -331,8 +333,22 @@ private:
     // 3.0.25-beta.4: the winter's snow on the ground (as Direct3D 12's)
     bool winterSnowLies() const {
         return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
-               weather_ != weather::Kind::Snow;
+               weatherChosen_ != weather::Kind::Snow;  // 3.0.25-beta.5: the season's own snowfall on it too
     }
+    // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, items 5, 12-19; renderer11.cpp, as Direct3D 12's):
+    // the winter's air, water and day
+    int monthShown() const;
+    weather::Now weatherNow() const;  // drawn this moment: the map's own or the schedule's snow (kind None: none)
+    void takeWeather();               // the map's: the chosen, the season's with the snowfall's box (drawnKind)
+    seasons::Look yearShown() const;  // the year with the scheduled snowfall's snow on it (item 5)
+    bool coolWanted() const;          // item 19
+    float winterSky() const;          // item 17 (0-1)
+    float iceNow() const;             // item 12 (0-1)
+    float winterSeaNow() const;       // item 14 (0-1)
+    bool seaWater() const;            // the map's water a sea's (kept by map)
+    mutable std::string seaOf_;
+    mutable bool seaKept_ = false;
+    bool snowfallTold_ = false, blizzardTold_ = false;
     static constexpr float kRippleLife = 1.6f;
     bool ripplesWanted() const { return effects_.ripples && effects_.water && waterPs_; }
     float stepLife() const {
@@ -707,7 +723,8 @@ private:
     void applyStamps();
     bool seasonsShown() const {
         return effects_.seasons && ((effects_.seasonSnow && year_.snow > 0.0f) ||
-                                    (effects_.seasonGrass && (year_.dry > 0.0f || year_.lush > 0.0f)));
+                                    (effects_.seasonGrass && (year_.dry > 0.0f || year_.lush > 0.0f)) ||
+                                    (effects_.seasonDrifts && year_.wet > 0.0f));  // 3.0.25-beta.5: the thaw
     }
     bool rainWetShown() const { return effects_.rainWet && effects_.weather && weather_ == weather::Kind::Rain; }
     bool groundLifeWanted() const {
@@ -1000,6 +1017,7 @@ private:
     void dropHalls();
     float shine_ = 0.0f;  // 2.5.17: how much the map's floor reflects under a roof (floorShine)
     weather::Kind weather_ = weather::Kind::None;
+    weather::Kind weatherChosen_ = weather::Kind::None;  // 3.0.25-beta.5: as chosen, before the season's change
     float cameraTargetZ_ = 0.0f;  // the view depth of what the camera looks at (setCamera), 0 unknown
     float hole_[8] = {};          // 3.0.13-beta.26: the hole round the character (setSeeThrough)
     uint8_t holeFlags_ = 0;       // .30: 1 fade_models, 2 silhouette

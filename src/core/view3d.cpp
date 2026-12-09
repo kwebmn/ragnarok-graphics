@@ -673,6 +673,8 @@ bool hungMap(const std::string& name) {
     return false;
 }
 
+int winterPart(float winter) { return int(std::lround(std::clamp(winter, 0.0f, 1.0f) * 15.0f)) << kWinterShift; }
+
 void skySun(int minute, const float mapWay[3], float out[3]) {
     for (int k = 0; k < 3; ++k) out[k] = mapWay[k];
     const float len = std::sqrt(mapWay[0] * mapWay[0] + mapWay[1] * mapWay[1] + mapWay[2] * mapWay[2]);
