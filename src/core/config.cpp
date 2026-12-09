@@ -240,6 +240,7 @@ EffectSettings effectsOff() {
     e.holidayGarlands = e.holidayTree = e.holidayFireworks = false;
     e.seasonBlossom = e.seasonAutumn = e.seasonUi = e.seasonLogin = e.seasonMinimap = false;  // 3.0.25-beta.7
     e.seasonIcicles = e.seasonBreath = false;  // 3.0.25-beta.13
+    e.seasonFlurries = e.seasonLight = false;  // 3.0.25-beta.15
     e.seasonSakura = false;  // 3.0.25-beta.14: the game's sakura as the game shows it
     e.seasonGrass = e.pollen = e.indoorDust = e.rainSplashes = e.desertHeat = e.sandstorm = false;
     e.moonLight = e.firefliesLight = e.moonBeams = e.lightOrbs = false;  // 2.7.18; 2.7.20; 2.7.25

@@ -2426,6 +2426,7 @@ struct Renderer::Impl {
     ID3DBlob* groundLifePs = nullptr;
     ID3D12PipelineState* groundLifePipelines[4] = {};
     bool groundLifeDone = false, groundLifeLogged = false;
+    trodden::WaysClock waysClock;  // 3.0.25-beta.15: the roads, the roofs and the paths eased in from their cells
     bool groundLifeWanted() const {
         return groundLifePs && ((effects.sandDrift && mapPlace.sand) || (effects.wetWalls && mapPlace.cave) ||
                                 seasonsShown() || rainWetShown() || troddenShown());
@@ -2521,6 +2522,7 @@ struct Renderer::Impl {
     void takeWeather();               // the map's: the chosen, the season's with the snowfall's box (drawnKind)
     seasons::Look yearShown() const;  // the year with the scheduled snowfall's snow on it (item 5)
     bool coolWanted() const;          // item 19: the picture cooler while the snow lies
+    float winterLight() const;        // 3.0.25-beta.15: Lutie's light (night_ps fogColor.y), 0 none
     float winterSky() const;          // item 17: the winter in the 3D sky (0-1)
     float iceNow() const;             // item 12: the lakes' and rivers' ice (0-1) - the sea's none
     float winterSeaNow() const;       // item 14: the sea's winter (0-1)
@@ -2571,7 +2573,7 @@ struct Renderer::Impl {
     bool gradeWanted() const { return effects.grade; }
     bool nightDue() const {  // 0.74: also for the time of day's tint; 0.79: and the region's look
         return (effects.nightNow > 0 || (effects.dayCycle && effects.dayNow >= 0) ||
-                (effects.regionLooks && mapRegion) || flashNow() > 0.0f || coolWanted()) &&
+                (effects.regionLooks && mapRegion) || flashNow() > 0.0f || coolWanted() || winterLight() > 0.0f) &&
                nightPs && groundDrawn && !nightDone;
     }
     bool mapRegion = false;  // 0.79: the map is of a region with a look of its own (core/region_look.hpp)

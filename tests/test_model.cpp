@@ -47,6 +47,8 @@ const std::vector<IniEdit> kMarked{
     {"interface", "items_packets", "1"}, {"interface", "trade_packets", "1"}, {"interface", "vend_open_packets", "1"},
     {"interface", "party_invite", "1"}, {"utility", "item_windows_on", "1"},
     {"utility", "windows_opaque", "1"},  // 3.0.24-beta.46: the windows opaque once (no 90 there: the mark alone)
+    {"effects", "season_icicles", "1"}, {"effects", "season_breath", "1"},
+    {"utility", "winter_bits_on", "1"},  // 3.0.25-beta.15: the winter's icicles and breath on once
     {"frames", "keep_fps", "60"}, {"utility", "autopilot", "1"}};
 
 // A key of an ini as readIni gives it; "<none>" when it is not there.
@@ -791,7 +793,8 @@ TEST(model_settles_an_old_files_groups_at_its_start) {
     const std::string fresh = "[effects]\r\npreset = auto\r\ngroup_plants = 0\r\n[utility]\r\nworld_scale_reset = 1\r\n"
                               "autopilot = 1\r\n"            // 3.0.11-beta.58: and the autopilot's mark
                               "windows_opaque = 1\r\n"       // 3.0.24-beta.46: and the opaque windows' mark
-                              "item_windows_on = 1\r\n";     // 3.0.24-beta.148: and the item windows' mark
+                              "item_windows_on = 1\r\n"      // 3.0.24-beta.148: and the item windows' mark
+                              "winter_bits_on = 1\r\n";      // 3.0.25-beta.15: and the winter bits' mark
     w.files[fake::path(kIni)] = fresh;
     m.load();
     CHECK(w.files[fake::path(kIni)] == fresh);

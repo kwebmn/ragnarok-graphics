@@ -63,5 +63,9 @@ struct Cool {
     float saturation = 1.0f;
 };
 Cool coolOf(float snowLying);
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): Lutie's winter light over the whole picture - the
+// shades a little lilac, the light a little brighter and cooler (night_ps, [effects] season_light) - how much of it
+// by the snow lying (0-1, whole from 0.6 of it)
+float winterLightOf(float snowLying);
 
 }  // namespace uagfx::seasons

@@ -12,32 +12,48 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
-        // 3.0.25-beta.14 (the owner 9.12 «посмотри на листья в пронте по мсп», «1 делай»): the game's own sakura
-        // (its data\etcinfo.txt's) in its land's spring alone
-        {"game_sakura_25b14", "3.0.25-beta.14", "effects.seasons",
-         {"The game's sakura over Prontera only in spring",
-          "Сакура гри над Пронтерою лише навесні",
-          "Сакура игры над Пронтерой только весной"},
-         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», in the group's «In detail · N ›» a new "
-          "box «The game's sakura in spring alone», on. «Season» → «Winter» (or «Auto» - December is winter): no "
-          "sakura petals fly over Prontera any more; uaro-graphics.log «game weather: the game's sakura over prontera "
-          "left out - not its land's spring in month 1 …». «Season» → «Spring»: they fly again at once, no restart "
-          "(«… shown (month 4 …)»). The box off - they fly all year, as the game has them; under Pause - as the game. "
-          "At the start the log «game weather: the client's own data\\etcinfo.txt - its sakura over prontera, "
-          "pay_arche».",
-          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», у «Детально · N ›» групи нова "
-          "галочка «Сакура гри лише навесні», увімкнена. «Пора року» → «Зима» (або «Авто» — грудень і так зима): "
-          "над Пронтерою більше не летять пелюстки сакури; у uaro-graphics.log «game weather: the game's sakura over "
-          "prontera left out - not its land's spring in month 1 …». «Пора року» → «Весна»: летять знову, одразу, без "
-          "перезапуску («… shown (month 4 …)»). Галочку зняти — летять цілий рік, як у грі; під «Паузою» — як у грі. "
-          "На старті в лозі «game weather: the client's own data\\etcinfo.txt - its sakura over prontera, pay_arche».",
-          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», в «Подробно · N ›» группы "
-          "новая галочка «Сакура игры только весной», включённая. «Время года» → «Зима» (или «Авто» — декабрь и так "
-          "зима): над Пронтерой больше не летят лепестки сакуры; в uaro-graphics.log «game weather: the game's sakura "
-          "over prontera left out - not its land's spring in month 1 …». «Время года» → «Весна»: летят снова, сразу, "
-          "без перезапуска («… shown (month 4 …)»). Галочку снять — летят круглый год, как в игре; под «Паузой» — как "
-          "в игре. На старте в логе «game weather: the client's own data\\etcinfo.txt - its sakura over prontera, "
-          "pay_arche»."}},
+        // 3.0.25-beta.15 (the owner 10.12 «слабый снег на карте, то есть оно все не такое белое как должно быть. при
+        // загрузке кстати более белее и потом становится серее», the winter page's 1-4 «давай», 5-6 «сразу», 9 «да»,
+        // 10 «добавить»). 3.0.25-beta.14's sakura card out: seen working over MCP 9.12
+        {"winter_white_25b15", "3.0.25-beta.15", "effects.seasons",
+         {"White winter snow: no grey after the map loads, streets of trodden snow, a light snow between the snowfalls",
+          "Білий зимовий сніг: не сіріє після завантаження, вулиці з утоптаного снігу, легкий сніг між снігопадами",
+          "Белый зимний снег: не сереет после загрузки, улицы из утоптанного снега, лёгкий снег между снегопадами"},
+         {"«Season» → «Winter» (or «Auto» - December is winter). In Prontera and Geffen the snow lies white and whole: "
+          "the stones' joints and the roof tiles no longer show through it, the map's shadows and the roofs' slopes "
+          "stay; the streets and squares are trodden snow, a little greyer, the stone showing in spots alone; on the "
+          "fields the grass is under the snow, no straw through it, the roads light trodden snow with a soft ragged "
+          "edge. Right after a map loads the snow no longer turns greyer a few seconds later - the roads ease in over "
+          "1.5 s; uaro-graphics.log «living ground: X's roads, roofs and paths under the snow from now - the cells "
+          "came "
+          "N s after the map showed». Between the snowfalls a few flakes fall all the time (Payon and Alberta now and "
+          "then): Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» - the new "
+          "boxes «Light snow between the snowfalls» and «Winter light as in Lutie» (the shades a little lilac), both "
+          "on; «Icicles on the eaves» and «Breath in the frost» on now too. In Payon and Alberta in January the snow "
+          "lies nearly whole («Season» → «Winter» shows January; under «Auto» in December - over about half the "
+          "ground).",
+          "«Пора року» → «Зима» (або «Авто» — грудень і так зима). У Пронтері й Гефені сніг лежить білий і суцільний: "
+          "шви між каменями й черепиця крізь нього більше не проступають, тіні карти й схили дахів лишаються; вулиці й "
+          "площі — утоптаний сніг, трохи сіріший, камінь видно лише місцями; у полях трава під снігом, без соломи "
+          "крізь нього, дороги — світлий утоптаний сніг з м'яким нерівним краєм. Одразу після завантаження карти сніг "
+          "більше не сіріє за кілька секунд — дороги проявляються за 1,5 с; у uaro-graphics.log «living ground: X's "
+          "roads, roofs and paths under the snow from now - the cells came N s after the map showed». Між снігопадами "
+          "весь час падають рідкі сніжинки (у Пайоні й Альберті — часом): Alt+O → «Картинка» → «День, ніч і пори "
+          "року» → «Пори року на карті», «Детально · N ›» — нові галочки «Легкий сніг між снігопадами» і «Зимове "
+          "світло, як у Лютіє» (тіні трохи бузкові), обидві увімкнені; «Бурульки на карнизах» і «Пара з рота на "
+          "морозі» тепер теж увімкнені. У Пайоні й Альберті в січні сніг лежить майже суцільно («Пора року» → «Зима» "
+          "показує січень; на «Авто» в грудні — десь на половині землі).",
+          "«Время года» → «Зима» (или «Авто» — декабрь и так зима). В Пронтере и Гефене снег лежит белый и сплошной: "
+          "швы между камнями и черепица сквозь него больше не проступают, тени карты и скаты крыш остаются; улицы и "
+          "площади — утоптанный снег, чуть серее, камень виден только местами; в полях трава под снегом, без соломы "
+          "сквозь него, дороги — светлый утоптанный снег с мягким неровным краем. Сразу после загрузки карты снег "
+          "больше не сереет через несколько секунд — дороги проявляются за 1,5 с; в uaro-graphics.log «living ground: "
+          "X's roads, roofs and paths under the snow from now - the cells came N s after the map showed». Между "
+          "снегопадами всё время падают редкие снежинки (в Пайоне и Альберте — иногда): Alt+O → «Картинка» → «День, "
+          "ночь и времена года» → «Времена года на карте», «Подробно · N ›» — новые галочки «Лёгкий снег между "
+          "снегопадами» и «Зимний свет, как в Лютие» (тени чуть лиловые), обе включены; «Сосульки на карнизах» и «Пар "
+          "изо рта на морозе» теперь тоже включены. В Пайоне и Альберте в январе снег лежит почти сплошь («Время года» "
+          "→ «Зима» показывает январь; на «Авто» в декабре — примерно на половине земли)."}},
         // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены): сосульки по карнизам ... пар изо рта
         // на морозе», «ты про елку говорил в пронте. я ее так и не нашел», «а чего сакура в пронте постоянно летает
         // даже зимой?»)
@@ -47,7 +63,7 @@ const std::vector<Check>& all() {
           "Сосульки на карнизах, пар изо рта на морозе; дни праздника в Alt+O; с заиндевевших деревьев ничего не "
           "падает"},
          {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», in the group's «In detail · N ›» two "
-          "new boxes, off until chosen: «Icicles on the eaves» and «Breath in the frost»; «Season» → «Winter» (or "
+          "boxes, on since 3.0.25-beta.15: «Icicles on the eaves» and «Breath in the frost»; «Season» → «Winter» (or "
           "«Auto» - December is winter). In Prontera icicles hang along the roofs' eaves - most short, now and then a "
           "long one, a glint running down one now and then; uaro-graphics.log «map objects: prontera - … garland bulbs "
           "and N icicles along its roofs' eaves» and «holiday lights: on prontera - … N icicles (M in sight)». Stand on "
@@ -59,7 +75,7 @@ const std::vector<Check>& all() {
           "entered anew. «Season» → «Winter» with Alt+O → «Picture» → «Grass and trees» → «Leaves from the trees»: "
           "nothing falls from the frosted crowns; «Spring» - sakura petals from the blooming ones (Direct3D 12).",
           "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», у «Детально · N ›» групи дві нові "
-          "галочки, вимкнені, доки їх не вибрати: «Бурульки на карнизах» і «Пара з рота на морозі»; «Пора року» → "
+          "галочки, увімкнені з 3.0.25-beta.15: «Бурульки на карнизах» і «Пара з рота на морозі»; «Пора року» → "
           "«Зима» (або «Авто» — грудень і так зима). У Пронтері вздовж карнизів дахів висять бурульки — здебільшого "
           "короткі, зрідка довга, часом по одній пробігає відблиск; у uaro-graphics.log «map objects: prontera - … "
           "garland bulbs and N icicles along its roofs' eaves» і «holiday lights: on prontera - … N icicles (M in "
@@ -71,7 +87,7 @@ const std::vector<Check>& all() {
           "«Зима» з Alt+O → «Картинка» → «Трава й дерева» → «Листя з дерев»: із заінеєних крон нічого не падає; "
           "«Весна» — з квітучих падають пелюстки сакури (Direct3D 12).",
           "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», в «Подробно · N ›» группы две "
-          "новые галочки, выключенные, пока их не выбрать: «Сосульки на карнизах» и «Пар изо рта на морозе»; «Время "
+          "новые галочки, включённые с 3.0.25-beta.15: «Сосульки на карнизах» и «Пар изо рта на морозе»; «Время "
           "года» → «Зима» (или «Авто» — декабрь и так зима). В Пронтере вдоль карнизов крыш висят сосульки — в "
           "основном короткие, изредка длинная, иногда по одной пробегает блик; в uaro-graphics.log «map objects: "
           "prontera - … garland bulbs and N icicles along its roofs' eaves» и «holiday lights: on prontera - … N "

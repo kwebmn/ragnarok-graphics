@@ -1259,6 +1259,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.25-beta.5 (the owner 9.12 «делай все»): the winter's air, water and day
         {"effects", "season_snowfall", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonSnowfall,
          Text::FxSeasonSnowfallHint, "", &E::seasonSnowfall},
+        // 3.0.25-beta.15 (the owner 10.12, the winter page's 5 «сразу»): the light snow between the snowfalls
+        {"effects", "season_flurries", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxSeasonFlurries, Text::FxSeasonFlurriesHint, "", &E::seasonFlurries},
         {"effects", "season_drifts", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonDrifts,
          Text::FxSeasonDriftsHint, "", &E::seasonDrifts},
         {"effects", "season_blizzard", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonBlizzard,
@@ -1275,6 +1278,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonShortDayHint, "", &E::seasonShortDay},
         {"effects", "season_cool", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonCool,
          Text::FxSeasonCoolHint, "", &E::seasonCool},
+        // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): Lutie's winter light
+        {"effects", "season_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonLight,
+         Text::FxSeasonLightHint, "", &E::seasonLight},
         // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page's 20-25): the towns' winter, its
         // sounds and the holiday's parts
         {"effects", "season_roofs", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonRoofs,
@@ -1302,10 +1308,11 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonLoginHint, "", &E::seasonLogin},
         {"effects", "season_minimap", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonMinimap,
          Text::FxSeasonMinimapHint, "", &E::seasonMinimap},
-        // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены)»): off until chosen
-        {"effects", "season_icicles", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxSeasonIcicles,
+        // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи (по умолчанию выключены)»): off until chosen; 3.0.25-beta.15
+        // (the owner 10.12 «да»): on by default, on once for everyone (settings::winterBitsOnce)
+        {"effects", "season_icicles", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonIcicles,
          Text::FxSeasonIciclesHint, "", &E::seasonIcicles},
-        {"effects", "season_breath", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxSeasonBreath,
+        {"effects", "season_breath", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonBreath,
          Text::FxSeasonBreathHint, "", &E::seasonBreath},
         // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (data\etcinfo.txt's) in its land's spring
         // alone - on as the seasons' other boxes (core/game_weather)

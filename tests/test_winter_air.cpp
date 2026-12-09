@@ -218,3 +218,47 @@ TEST(winter_next_snowfall_told) {
     }
     CHECK(checked == 3);
 }
+
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 5 «сразу»): a light snow between the scheduled snowfalls where the
+// land's winter lays snow ([effects] season_flurries) - always over a normal or a heavy winter's land, now and then
+// over a light one's, none over a frost's or where there is no winter; the snowfall whole while it falls; a blizzard
+// with the schedule's snowfall alone
+TEST(winter_light_snow_between_snowfalls) {
+    using climate::Winter;
+    using weather::Kind;
+    const double t0 = 1765000800.0;
+    CHECK(weather::flurryFor(Winter::Normal, t0) == weather::kFlurry);
+    CHECK(weather::flurryFor(Winter::Heavy, t0 + 777.0) == weather::kFlurry);
+    CHECK(weather::flurryFor(Winter::Rime, t0) == 0.0f);
+    CHECK(weather::flurryFor(Winter::None, t0) == 0.0f);
+    CHECK(weather::kFlurry > 0.1f && weather::kFlurry < 0.5f);  // sparse flakes, not a snowfall
+    int falling = 0, clear = 0, whole = 0;
+    for (double t = t0; t < t0 + 6.0 * weather::kFlurryEvery; t += 5.0) {
+        const float f = weather::flurryFor(Winter::Light, t);
+        CHECK(f >= 0.0f && f <= weather::kFlurry);
+        if (f > 0.0f) ++falling; else ++clear;
+        if (f == weather::kFlurry) ++whole;
+    }
+    const double share = double(falling) / double(falling + clear);
+    CHECK(whole > 0 && clear > 0);
+    CHECK(share > 0.15 && share < 0.4);  // now and then
+    const double start = weather::snowfallStart(t0 + 1.0);
+    const double middle = start + weather::kSnowRise + weather::kSnowHold / 2.0;
+    const float light = weather::kFlurry;
+    weather::Now n = weather::now(Kind::None, true, true, true, false, start - 600.0, light);
+    CHECK(n.kind == Kind::Snow && n.amount == light && n.blizzard == 0.0f);  // between the snowfalls
+    n = weather::now(Kind::None, true, true, true, false, middle, light);
+    CHECK(n.kind == Kind::Snow && n.amount == 1.0f);  // the snowfall whole while it falls
+    n = weather::now(Kind::None, false, true, true, false, middle, light);
+    CHECK(n.kind == Kind::Snow && n.amount == light);  // the schedule's box off: the light snow alone
+    CHECK(weather::now(Kind::None, true, true, false, false, start - 600.0, light).kind == Kind::None);  // none lying
+    CHECK(weather::now(Kind::None, true, true, true, false, start - 600.0, 0.0f).kind == Kind::None);  // its box off
+    CHECK(weather::now(Kind::Leaves, true, true, true, false, start - 600.0, light).kind == Kind::Leaves);
+    // a heavy winter's blizzard while the schedule's snow falls, never in the light snow between
+    double blowing = -1.0;
+    for (double t = t0; t < t0 + 4.0 * weather::kSnowEvery && blowing < 0.0; t += 1.0)
+        if (weather::blizzardAt(t) == 1.0f && weather::snowfallAt(t) == 0.0f) blowing = t;
+    CHECK(blowing > 0.0);
+    CHECK(weather::now(Kind::None, true, true, true, true, blowing, light).blizzard == 0.0f);
+    CHECK(weather::now(Kind::Snow, true, true, true, true, blowing, light).blizzard == 1.0f);  // Lutie's own snow
+}

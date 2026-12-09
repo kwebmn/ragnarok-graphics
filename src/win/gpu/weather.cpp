@@ -241,9 +241,13 @@ int Renderer::Impl::monthShown() const { return seasons::monthFor(effects.season
 weather::Now Renderer::Impl::weatherNow() const {
     if (!effects.weather || effects.weatherAmount <= 0 || !weatherPs) return weather::Now{weather::Kind::None};
     const bool lies = effects.seasons && mapOutdoors && mapYear.snow > 0.0f;
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 5 «сразу»): a light snow between the snowfalls
+    const climate::Winter land = climate::of(mapName);
+    const float flurry =
+        effects.seasons && effects.seasonFlurries ? weather::flurryFor(land, wallSeconds()) : 0.0f;
     return weather::now(mapWeather, effects.seasons && effects.seasonSnowfall,
-                        effects.seasons && effects.seasonBlizzard, lies, climate::of(mapName) == climate::Winter::Heavy,
-                        wallSeconds());
+                        effects.seasons && effects.seasonBlizzard, lies, land == climate::Winter::Heavy,
+                        wallSeconds(), flurry);
 }
 
 void Renderer::Impl::takeWeather() {
@@ -259,6 +263,12 @@ void Renderer::Impl::takeWeather() {
         else
             LOG_INFO("weather: the winter's next snowfall over %s in %d min", mapName.c_str(), int(wait / 60.0 + 0.5));
     }
+    if (effects.weather && effects.seasons && effects.seasonFlurries && mapOutdoors && mapYear.snow > 0.0f &&
+        mapWeather == weather::Kind::None)  // 3.0.25-beta.15
+        LOG_INFO("weather: a light snow over %s between the snowfalls%s", mapName.c_str(),
+                 climate::of(mapName) == climate::Winter::Light ? " - now and then (a light winter)"
+                 : weather::flurryFor(climate::of(mapName), 0.0) > 0.0f ? " - all the time"
+                                                                         : " - none here");
 }
 
 seasons::Look Renderer::Impl::yearShown() const {
@@ -268,6 +278,11 @@ seasons::Look Renderer::Impl::yearShown() const {
 
 bool Renderer::Impl::coolWanted() const {
     return effects.seasons && effects.seasonCool && mapOutdoors && mapYear.snow > 0.0f;
+}
+
+// 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's while the snow lies
+float Renderer::Impl::winterLight() const {
+    return effects.seasons && effects.seasonLight && mapOutdoors ? seasons::winterLightOf(mapYear.snow) : 0.0f;
 }
 
 float Renderer::Impl::winterSky() const {

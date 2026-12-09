@@ -2214,6 +2214,15 @@ float4 night_ps(PresentOut i) : SV_Target {
     float3 c = sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb * float3(twinX, twinY, twinW);
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
     c = max(lerp(float3(grey, grey, grey), c, 1.0 + sourceRect.w), 0.0);
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's - the shades a
+    // little lilac, the light a touch cooler and brighter, softer than Lutie's own (fogColor.y its strength 0-1: the
+    // snow lying, core seasons::winterLightOf). The snow's own shade (0.6-0.8) on the lilac side, its light not
+    if (fogColor.y > 0.0) {
+        float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
+        float3 shadeTint = lerp(float3(1.0, 1.0, 1.0), float3(0.86, 0.85, 1.0), 0.6 * fogColor.y);
+        float3 lightTint = lerp(float3(1.0, 1.0, 1.0), float3(1.02, 1.02, 1.03), 0.6 * fogColor.y);
+        c *= lerp(shadeTint, lightTint, smoothstep(0.55, 0.9, lum));
+    }
     c += (c * 1.3 + float3(0.10, 0.11, 0.15)) * sourceRect.x;  // 0.80: a flash of lightning
     float l = dot(c, float3(0.2126, 0.7152, 0.0722));
     float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
@@ -4329,6 +4338,18 @@ float winterCover(float2 xz, float amount, float shift) {
     float edge = 1.0 - saturate(amount * 1.45);
     return smoothstep(edge - 0.1, edge + 0.1, drift + shift);
 }
+// 3.0.25-beta.15: the mean brightness of six of the picture's pixels on a ring of `reach` round `wp` (`turn` its
+// first one's angle) - ground_life_ps's snow's light against what is round it
+float ringLuma(int2 wp, int2 m, float reach, float turn) {
+    float sum = 0.0;
+    [unroll] for (int k = 0; k < 6; ++k) {
+        float ang = float(k) * 1.047198 + turn;
+        int2 at = clamp(wp + int2(float2(cos(ang), sin(ang)) * reach), int2(0, 0), m);
+        sum += dot(sceneColor.Load(int3(at, 0)).rgb, float3(0.299, 0.587, 0.114));
+    }
+    return sum / 6.0;
+}
+
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -4408,7 +4429,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // 3.0.25-beta.6 (the seasons page's 20): a roof - well over the ground (up along -y) - takes the snow on its
         // steeper slopes too (to 70 degrees; a wall none); its edges against what lies beyond (a jump in the depth)
         // a soft darker line under the snow
-        float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, cellY - w.y) : 0.0;
+        float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, cellY - w.y) * saturate(sourceClamp.w) : 0.0;
         float snowUp = max(up, smoothstep(0.3, 0.6, abs(nw.y)) * roof);
         float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) / max(v.z, 1.0);
         float eave = smoothstep(0.015, 0.05, jump) * roof;
@@ -4426,43 +4447,59 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // patches - whole by the land's winter (sourceRect.x: 0.25 patches, 0.7 all of it), soft at its edge;
             // cool white in the light, grey in the map's own shade (its lightmaps' and the models' shadows stay): the
             // light here against the ground round it and its own brightness; the texture's grain faintly through
+            // 3.0.25-beta.15 (the owner 10.12 «слабый снег на карте, то есть оно все не такое белое как должно быть»,
+            // the winter page's 1-4 «давай»): as the approved mock-up - its light from the picture a few pixels round
+            // the point, the brighter of each pair across it (a stone's joints, a tile's grain, a blade's shade swept
+            // over as the snow lies over them), against three rings round it (near, wider, a fifth of the picture off):
+            // the map's shadows, small or large, and the roofs' planes stay; whiter in the light, the ground's grain a
+            // quarter through (the 7x7 spread of the snow 0.06-0.08 down to some 0.035, the mock-up's 0.013-0.039)
             const float3 lw = float3(0.299, 0.587, 0.114);
             int2 m = int2(last);
-            float reach = 28.0 * max(scale, 1.0);
-            float around = 0.0;
-            [unroll] for (int k8 = 0; k8 < 8; ++k8) {
-                float ang = float(k8) * 0.785398;
-                int2 at = clamp(wp + int2(float2(cos(ang), sin(ang)) * reach), int2(0, 0), m);
-                around += dot(sceneColor.Load(int3(at, 0)).rgb, lw);
+            float sc = max(scale, 1.0);
+            float soft = 0.0;
+            [unroll] for (int k4 = 0; k4 < 4; ++k4) {
+                int2 across = int2(float2(cos(float(k4) * 0.785398), sin(float(k4) * 0.785398)) * (4.0 * sc));
+                soft += max(dot(sceneColor.Load(int3(clamp(wp + across, int2(0, 0), m), 0)).rgb, lw),
+                            dot(sceneColor.Load(int3(clamp(wp - across, int2(0, 0), m), 0)).rgb, lw));
             }
-            around *= 0.125;
-            float near4 = (dot(sceneColor.Load(int3(max(wp - int2(1, 0), int2(0, 0)), 0)).rgb, lw) +
-                           dot(sceneColor.Load(int3(min(wp + int2(1, 0), m), 0)).rgb, lw) +
-                           dot(sceneColor.Load(int3(max(wp - int2(0, 1), int2(0, 0)), 0)).rgb, lw) +
-                           dot(sceneColor.Load(int3(min(wp + int2(0, 1), m), 0)).rgb, lw)) * 0.25;
-            float lit = smoothstep(0.55, 1.05, luma / max(around, 0.04)) * (0.35 + 0.65 * smoothstep(0.12, 0.38, luma));
+            soft *= 0.25;
+            float around = (ringLuma(wp, m, 28.0 * sc, 0.0) + ringLuma(wp, m, 64.0 * sc, 0.349066) +
+                            ringLuma(wp, m, 0.2 * uiPixels.y, 0.698132)) / 3.0;
+            float lit = smoothstep(0.35, 1.05, soft / max(around, 0.04)) * (0.4 + 0.6 * smoothstep(0.1, 0.4, soft));
             float cover = snowUp * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
-            cover *= 1.0 - smoothstep(0.7, 0.88, luma);  // already white
+            cover *= 1.0 - smoothstep(0.93, 1.0, soft);  // already white (was from 0.7: the pale stones left bare)
             // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): none under the water - sourceRect.y its
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
             // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
             cover *= 1.0 - saturate(w.y - sourceRect.y + 1.0);
-            float3 snow = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), lit);
-            snow *= (0.9 + 0.12 * saturate(0.5 + (luma - near4) * 5.0)) * (0.96 + 0.04 * valueNoise(w.xz * 0.12 + 2.2));
+            float3 snow = lerp(float3(0.60, 0.62, 0.68), float3(0.93, 0.945, 0.958), lit);
+            snow += (luma - soft) * 0.25;
+            snow *= 0.965 + 0.035 * valueNoise(w.xz * 0.12 + 2.2);
             // the roads packed (bit 2: the painted road's own pixels - its ground not green - on its cells), the paths
-            // between the warps trodden in it (bit 4): greyer, the ground showing here and there
+            // between the warps trodden in it (bit 4). 3.0.25-beta.15 (the winter page's 2, 4): trodden snow a little
+            // greyer than the snow round it, the stone or the earth through in spots alone (some 5-15 % of it, were
+            // 30-75 % over the whole road - the paved towns all road, grey), the road's edge ragged over a cell or two
+            // (not the cells' steps); eased in with the cells' coming (sourceClamp.w, core trodden::waysIn - the map's
+            // first seconds had none: white, then grey at once)
             float packed = 0.0;
-            if ((ways & 2u) != 0u) packed = smoothstep(0.3, 0.7, road) * (1.0 - green);
+            if ((ways & 2u) != 0u) {
+                float edge = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
+                packed = smoothstep(0.25, 0.75, road + (edge - 0.5) * 0.6) * (1.0 - green);
+            }
             if ((ways & 4u) != 0u) {
                 float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
                 packed = max(packed, smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35));
             }
-            packed *= onGround;
-            float showing = smoothstep(0.62, 0.8, valueNoise(w.xz * 0.9 + 7.7)) * 0.45;
-            snow = lerp(snow, lerp(snow * float3(0.86, 0.85, 0.84), col, 0.3 + showing), packed);
+            packed *= onGround * saturate(sourceClamp.w);
+            float spot = valueNoise(w.xz * 0.07 + 7.7) * 0.7 + valueNoise(w.xz * 0.27 + 2.1) * 0.3;
+            float showing = smoothstep(0.66, 0.82, spot) * 0.55;
+            snow = lerp(snow, lerp(snow * float3(0.93, 0.925, 0.92), col, showing), packed);
             snow *= 1.0 - 0.16 * eave;  // 3.0.25-beta.6: a roof's edge
-            o = lerp(o, snow, cover / max(a + cover, 1e-3));
-            a = saturate(max(a, cover));
+            // 3.0.25-beta.15 (the winter page's 3): laid over the winter's dry grass, not averaged with it (the grass
+            // half through it, straw on the fields): over it as its own layer
+            float aOver = a + cover * (1.0 - a);
+            o = (o * a * (1.0 - cover) + snow * cover) / max(aOver, 1e-3);
+            a = saturate(aOver);
             snowed = cover;
         }
         if (sourceClamp.z > 0.0) {  // wet in the rain
@@ -4481,7 +4518,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float hue = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
             float grassy = saturate((col.g - col.r) * 8.0 + 0.6) * saturate(hue * 5.0);
             float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
-            float k = smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35) * up * onGround * grassy * 0.85 * (1.0 - snowed);
+            float k = smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35) * up * onGround * grassy * 0.85 *
+                      (1.0 - snowed) * saturate(sourceClamp.w);
             float3 earth = float3(luma * 1.22, luma * 1.04, luma * 0.68);  // warm, as the maps' own dirt roads
             float3 trod = lerp(col * float3(0.95, 0.88, 0.75), earth, 0.65);
             o = lerp(o, trod, k / max(a + k, 1e-3));

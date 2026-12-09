@@ -92,6 +92,11 @@ std::vector<IniEdit> windowsOpaqueOnce(const std::map<std::string, std::string>&
     return e;
 }
 
+std::vector<IniEdit> winterBitsOnce(const std::map<std::string, std::string>& ini) {
+    if (ini.count("utility.winter_bits_on")) return {};
+    return {{"effects", "season_icicles", "1"}, {"effects", "season_breath", "1"}, {"utility", "winter_bits_on", "1"}};
+}
+
 std::string machineKey(const Machine& m) {
     return m.adapter + "|" + std::to_string(m.vramMb) + "|" + std::to_string(m.screenWidth) + "x" +
            std::to_string(m.screenHeight);

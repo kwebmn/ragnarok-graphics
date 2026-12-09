@@ -391,6 +391,16 @@ Startup decide() {
                      edits.size() > 1 ? " - window_opacity 90 -> 100" : " - the player's own opacity kept",
                      written ? "" : " - uaro-graphics.ini not written: this game only");
         }
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 9 «да»): the winter's icicles and breath on once for every
+    // install (3.0.25-beta.13 had them off by default)
+    if (haveIni)
+        if (const std::vector<settings::IniEdit> edits = settings::winterBitsOnce(settings::readIni(ini));
+            !edits.empty()) {
+            const bool written = editIniFile(iniPath, edits);
+            s.config.effects.seasonIcicles = s.config.effects.seasonBreath = true;
+            LOG_INFO("settings: the winter's icicles and breath on once (3.0.25-beta.15)%s",
+                     written ? "" : " - uaro-graphics.ini not written: this game only");
+        }
     LOG_INFO("%s", padMountedText());  // 2.9
     logRoext();                         // 3.0.1-beta.8
     logUpdates();                       // 3.0.2-beta.5

@@ -350,6 +350,7 @@ private:
     void takeWeather();               // the map's: the chosen, the season's with the snowfall's box (drawnKind)
     seasons::Look yearShown() const;  // the year with the scheduled snowfall's snow on it (item 5)
     bool coolWanted() const;          // item 19
+    float winterLight() const;        // 3.0.25-beta.15: Lutie's light, as Direct3D 12's
     float winterSky() const;          // item 17 (0-1)
     float iceNow() const;             // item 12 (0-1)
     float winterSeaNow() const;       // item 14 (0-1)
@@ -1144,6 +1145,7 @@ private:
     ID3D11ShaderResourceView* groundCellsSrv_ = nullptr;
     bool groundCellsUp_ = false;  // this frame's grid in the texture
     bool groundLifeDone_ = false, grassDone_ = false, groundLifeLogged_ = false, grassLogged_ = false;
+    trodden::WaysClock waysClock_;  // 3.0.25-beta.15: as Direct3D 12's
     // 2.5.4: the living world
     ID3D11VertexShader* crittersVs_ = nullptr;
     // 3.0.19-beta.37 (the owner: «сделай» - the 3D view's grass on Direct3D 11 too): as Direct3D 12's (core/grass3d)
