@@ -317,7 +317,8 @@ enum class Text : uint16_t {
     // 2.4: the parts of the effects
     FxWaterFoam, FxWaterFoamHint, FxWaterGlints, FxWaterGlintsHint, FxCaustics, FxCausticsHint, FxWaterfalls,
     FxWaterfallsHint, FxStepDust, FxStepDustHint, FxSeasonSnow, FxSeasonSnowHint,
-    FxSeasonGrass, FxSeasonGrassHint, FxSeasonFade, FxSeasonFadeHint, FxPollen, FxPollenHint, FxIndoorDust,
+    FxSeasonGrass, FxSeasonGrassHint, FxSeasonRoads, FxSeasonRoadsHint, FxSeasonPaths, FxSeasonPathsHint,
+    FxSeasonTreeSnow, FxSeasonTreeSnowHint, FxSeasonFade, FxSeasonFadeHint, FxPollen, FxPollenHint, FxIndoorDust,
     FxIndoorDustHint, FxRainSplashes,
     FxRainSplashesHint, FxSandstorm, FxSandstormHint, FxDesertHeat, FxDesertHeatHint, FxSkyRays,
     FxSkyRaysHint, FxTreeSeasons, FxTreeSeasonsHint, FxDragonflies, FxDragonfliesHint,

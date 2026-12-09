@@ -665,7 +665,22 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
         float turned = r3 * smoothstep(0.25, 0.65, leafNoise(onLeaf * 2.4 + seed * 0.7 + 5.3));
         c = lerp(c, luma * 1.75 * float3(r0, r1, r2), turned);
     }
-    if (r5 > 0.0) c = lerp(c, float3(0.86, 0.92, 1.0) * (0.55 + luma), r5 * saturate(0.35 - q.y * 0.65));
+    // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 7): r5 the rime (its fraction) and the snow on
+    // the tiers (twice core trees kCapsSteps' steps; trees::packRimeAndCaps)
+    float capSteps = floor(r5 * 0.5);
+    float rime = r5 - capSteps * 2.0;
+    if (rime > 0.0) c = lerp(c, float3(0.86, 0.92, 1.0) * (0.55 + luma), rime * saturate(0.35 - q.y * 0.65));
+    if (capSteps > 0.0) {
+        // a leaf whose texel a few pixels up the screen is open lies on a tier's or a clump's top: snow on it, in
+        // Lutie's colours by the leaf's own light (grey in the crown's shade), in patches; more on the crown's top
+        float2 up = -dv * 3.0 * scale;
+        float open = (1.0 - tex0.SampleGrad(samp0, uv + up, du, dv).a) * 0.65 +
+                     (1.0 - tex0.SampleGrad(samp0, uv + up * 2.0, du, dv).a) * 0.35;
+        float lumps = smoothstep(0.3, 0.6, leafNoise(onLeaf * 6.0 + seed * 1.3 + 2.7) + 0.25);
+        float lying = saturate(open * 1.4) * lumps * saturate(0.75 - q.y * 0.45) * (capSteps / 32.0);
+        float3 snowLit = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), saturate(luma * 2.4));
+        c = lerp(c, snowLit, lying * 0.9);
+    }
     if (uiPixels.z > 0.0) {
         // 1.9.8: and each leaf's own relief - the picture's brightness as height, lit from the sun's side
         float tw, th;
@@ -3648,6 +3663,13 @@ float3 unpackBytes(float packed) {
 // (grassNear's), there by the same chance (twinW: grass_ps's twinY), a flower in the same patches (uiPixels.z the
 // flowers' share, sourceRect.y the map's palette). A ring the half units of its own step's corners alone (core grass3d
 // levelOf): a further ring's root the same root nearer, the finer ones growing in round it (presenceOf)
+// 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 8): under the winter's snow the picture is white - a
+// root's ground told grassy by the map's cells (`cellGrass`: no road the map's makers painted there) where the snow
+// lies on it (bright and grey: Lutie's colours, lit or in the shade)
+float winterGreen(float3 c, float cellGrass) {
+    float lo = min(c.r, min(c.g, c.b)), hi = max(c.r, max(c.g, c.b));
+    return cellGrass * smoothstep(0.4, 0.6, lo) * saturate(1.0 - (hi - lo) * 5.0);
+}
 float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
     // 3.0.24-beta.122 (the owner: «поводи мышкой и увидишь мигание ... надо режче мышку водить»): its g under 0 - not
@@ -3809,6 +3831,18 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     // chance against its own
     float3 rc = groundColourAt(tp);
     float green = bladeGreen(rc);
+    // 3.0.25-beta.4: the winter (sourceRect.x the snow lying; tex0 the map's cells, holeUz by holeF, core trodden
+    // texels - a painted road's tread + 2; core trodden kCellSide 5 units): the snow's straw, sparser
+    float winter = sourceRect.x;
+    float cellGrass = 1.0;
+    if (winter > 0.0) {
+        if (holeUz > 0.5) {
+            int2 most = int2(int(holeUz + 0.5), int(holeF + 0.5)) - 1;
+            int2 ci = int2(floor(xz / 5.0 + floor(float2(holeUz, holeF) * 0.5)));
+            cellGrass = all(ci >= int2(0, 0)) && all(ci <= most) && tex0.Load(int3(ci, 0)).x < 1.5 ? 1.0 : 0.0;
+        }
+        green = max(green, winterGreen(rc, cellGrass)) * lerp(1.0, 0.4, saturate(winter * 1.6));
+    }
     float growGreen = bladeGrow(green, hash12(cell + 21.7));
     // 3.0.24-beta.126 (the owner on .125: «когда трава на скале и когда вожу возле нее камеру то она мигает и бывает
     // меняет свой размер»): a root on its own ground whose pixel is not green this frame stays, its tuft of no height
@@ -3832,13 +3866,17 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
         seen *= rawThere < 0.99999 && abs(viewDepth(rawThere) - v.z) <= 2.0 + 0.03 * v.z ? 1.0 : 0.0;
         float3 there = groundColourAt(np);
         sum += there * seen;
-        greens += bladeGreen(there) * seen;
+        greens += (winter > 0.0 ? max(bladeGreen(there), winterGreen(there, cellGrass)) : bladeGreen(there)) * seen;
         count += seen;
     }
     float byEdge = saturate((greens / count - 0.25) / 0.6);
     rc = lerp(rc, sum / count, 0.8);
-    // the top view's flower (grassFlower: in patches, a few in each)
-    bool flower = hash12(cell + 31.7) < uiPixels.z && valueNoise(xz * 0.07 + 3.3) > 0.72;
+    if (winter > 0.0) {  // 3.0.25-beta.4: dry straw, lit as the snow round it
+        float3 straw = float3(0.74, 0.64, 0.40) * (0.55 + 0.5 * saturate(dot(rc, float3(0.299, 0.587, 0.114))));
+        rc = lerp(rc, straw, saturate(winter * 1.6));
+    }
+    // the top view's flower (grassFlower: in patches, a few in each); none in the winter
+    bool flower = hash12(cell + 31.7) < uiPixels.z && valueNoise(xz * 0.07 + 3.3) > 0.72 && winter <= 0.0;
     // the steps' hold: pushed away from the step (.xy), the share of its height left there (.z - 1 where no step
     // fell). 3.0.20-beta.58: by the share LEFT (core grass3d troddenTo) - it was taken for how hard the spot was
     // trodden, and the whole field stood at 0.4 of its height while any step held (while you walked)
@@ -3855,7 +3893,8 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     // height of where the eye had been, and grew or shrank as it was seen again
     float base = (0.7 + 0.3 * hash12(cell + 2.1)) * (1.6 + 3.0 * clump * sqrt(clump)) * (flower ? 1.1 : 1.0) *
                  (0.4 + 0.6 * saturate(hold.z)) *
-                 dry * bladeGrow(flatness, hash12(cell + 8.8));  // 3.0.24-beta.106: by the water, on a slope
+                 dry * bladeGrow(flatness, hash12(cell + 8.8)) *  // 3.0.24-beta.106: by the water, on a slope
+                 lerp(1.0, 0.55, saturate(winter * 1.6));          // 3.0.25-beta.4: lower in the winter
     if (base < 0.05) return none;
     float tall = max(base * growGreen * byEdge, 0.001);  // core grass3d kAlive
     float hue = valueNoise(xz * 0.045 + float2(20.0, 5.0));  // the field's patches of lighter and darker green
@@ -4224,6 +4263,14 @@ float4 weather3d_ps(FlakeOut i) : SV_Target {
 // cells, twinH a cell's side, sourceClamp.xy their size); twinW the walls of a damp cave with water running
 // down them where light falls (wet_walls); 2.7.45: the snow's glints (twinY) gone. sharpen the time;
 // r0-r11 the view -> the world; the picture's copy t2.
+// 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 1, 4): the winter's snow lying at a place of the world
+// by its amount (core seasons Look snow: 0.25 patches, 0.7 all of it) - ground_life_ps's drifts, steps_ps's prints in
+// them alone; `shift` moves the edge (less in deep shade)
+float winterCover(float2 xz, float amount, float shift) {
+    float drift = valueNoise(xz * 0.045) * 0.55 + valueNoise(xz * 0.16 + 4.1) * 0.3 + valueNoise(xz * 0.6 + 9.3) * 0.15;
+    float edge = 1.0 - saturate(amount * 1.45);
+    return smoothstep(edge - 0.1, edge + 0.1, drift + shift);
+}
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -4262,17 +4309,42 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         a = max(a, saturate(wet));
     }
 #ifndef UAGFX_SAFE
+    // 3.0.25-beta.4: the map's cells (tex1 a .gat cell a texel, core/trodden_paths texels: the tread - plus 2 on a road
+    // the map's makers painted - and the ground's height; twinY > 0 bound, its bits the ways shown: 1 the paths'
+    // earth on the grass (trodden_paths), 2 the winter's roads packed (season_roads), 4 the paths trodden in the
+    // winter's snow (season_paths); twinH a cell's side, sourceClamp.xy the cells across and down). Each texel's road
+    // mark taken apart from its tread before the four round the point are blended
+    float tread = 0.0, road = 0.0, cellY = 0.0;
+    uint ways = uint(max(twinY, 0.0) + 0.5);
+    if (twinY > 0.0) {
+        float2 cell = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5;
+        int2 most = int2(sourceClamp.xy) - 1;
+        int2 c0 = int2(floor(cell));
+        float2 f = cell - float2(c0);
+        int2 a0 = clamp(c0, int2(0, 0), most), a1 = clamp(c0 + 1, int2(0, 0), most);
+        float2 s00 = tex1.Load(int3(a0.x, a0.y, 0)).xy, s10 = tex1.Load(int3(a1.x, a0.y, 0)).xy;
+        float2 s01 = tex1.Load(int3(a0.x, a1.y, 0)).xy, s11 = tex1.Load(int3(a1.x, a1.y, 0)).xy;
+        float4 marks = float4(s00.x, s10.x, s01.x, s11.x);
+        float4 roads = step(1.5, marks);
+        float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+        float inside = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? 1.0 : 0.0;
+        tread = dot(marks - 2.0 * roads, weigh) * inside;
+        road = dot(roads, weigh) * inside;
+        cellY = dot(float4(s00.y, s10.y, s01.y, s11.y), weigh);
+    }
     // 1.20, the year and the rain on the whole map (core/seasons.hpp): sourceRect.x winter's snow on what faces up,
     // .z the green ground drier (autumn, winter), .w greener (spring); sourceClamp.z the rain's wet on the walls, the
     // roofs and the models (rain_wet) - darker, a sheen where one looks along them. 2.4: .y (autumn's leaves on the
     // ground) and 1.9.8's pebbles (sourceClamp.y) are gone - specks a few pixels across over every paved square.
-    if (any(sourceRect > 0.0) || sourceClamp.z > 0.0) {
+    if (any(sourceRect > 0.0) || sourceClamp.z > 0.0 || twinY > 0.0) {
         float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
         float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
         float3 n = normalize(cross(d - u, r - l));
         float3 nw = n.x * float3(r0, r1, r2) + n.y * float3(r3, r4, r5) + n.z * float3(r6, r7, r8);
         float up = smoothstep(0.55, 0.85, abs(nw.y));
         float green = saturate((col.g - max(col.r, col.b)) * 6.0);
+        // on what faces up within a few units of the ground's height alone (not a crown or a roof over a path)
+        float onGround = twinY > 0.0 ? 1.0 - smoothstep(4.0, 10.0, abs(w.y - cellY)) : 0.0;
         if (sourceRect.z > 0.0 || sourceRect.w > 0.0) {  // the grass's colour by the season
             float3 straw = float3(luma * 1.2, luma * 1.05, luma * 0.55);
             float3 c2 = lerp(col, straw, sourceRect.z * 0.7);
@@ -4281,13 +4353,45 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             o = lerp(o, c2, k / max(a + k, 1e-3));
             a = saturate(max(a, k));
         }
-        if (sourceRect.x > 0.0) {  // snow on what faces up
-            float drift = valueNoise(w.xz * 0.35) * 0.6 + valueNoise(w.xz * 1.3 + 4.1) * 0.4;
-            float cover = saturate(up * smoothstep(0.3, 0.6, drift + 0.3 * (up - 0.5))) * sourceRect.x;
+        float snowed = 0.0;
+        if (sourceRect.x > 0.0) {
+            // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page's 1-3): Lutie's snow, not
+            // patches - whole by the land's winter (sourceRect.x: 0.25 patches, 0.7 all of it), soft at its edge;
+            // cool white in the light, grey in the map's own shade (its lightmaps' and the models' shadows stay): the
+            // light here against the ground round it and its own brightness; the texture's grain faintly through
+            const float3 lw = float3(0.299, 0.587, 0.114);
+            int2 m = int2(last);
+            float reach = 28.0 * max(scale, 1.0);
+            float around = 0.0;
+            [unroll] for (int k8 = 0; k8 < 8; ++k8) {
+                float ang = float(k8) * 0.785398;
+                int2 at = clamp(wp + int2(float2(cos(ang), sin(ang)) * reach), int2(0, 0), m);
+                around += dot(sceneColor.Load(int3(at, 0)).rgb, lw);
+            }
+            around *= 0.125;
+            float near4 = (dot(sceneColor.Load(int3(max(wp - int2(1, 0), int2(0, 0)), 0)).rgb, lw) +
+                           dot(sceneColor.Load(int3(min(wp + int2(1, 0), m), 0)).rgb, lw) +
+                           dot(sceneColor.Load(int3(max(wp - int2(0, 1), int2(0, 0)), 0)).rgb, lw) +
+                           dot(sceneColor.Load(int3(min(wp + int2(0, 1), m), 0)).rgb, lw)) * 0.25;
+            float lit = smoothstep(0.55, 1.05, luma / max(around, 0.04)) * (0.35 + 0.65 * smoothstep(0.12, 0.38, luma));
+            float cover = up * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
             cover *= 1.0 - smoothstep(0.7, 0.88, luma);  // already white
-            float3 snow = float3(0.9, 0.93, 0.98) * clamp(luma * 1.6 + 0.25, 0.4, 1.0);
+            float3 snow = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), lit);
+            snow *= (0.9 + 0.12 * saturate(0.5 + (luma - near4) * 5.0)) * (0.96 + 0.04 * valueNoise(w.xz * 0.12 + 2.2));
+            // the roads packed (bit 2: the painted road's own pixels - its ground not green - on its cells), the paths
+            // between the warps trodden in it (bit 4): greyer, the ground showing here and there
+            float packed = 0.0;
+            if ((ways & 2u) != 0u) packed = smoothstep(0.3, 0.7, road) * (1.0 - green);
+            if ((ways & 4u) != 0u) {
+                float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
+                packed = max(packed, smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35));
+            }
+            packed *= onGround;
+            float showing = smoothstep(0.62, 0.8, valueNoise(w.xz * 0.9 + 7.7)) * 0.45;
+            snow = lerp(snow, lerp(snow * float3(0.86, 0.85, 0.84), col, 0.3 + showing), packed);
             o = lerp(o, snow, cover / max(a + cover, 1e-3));
             a = saturate(max(a, cover));
+            snowed = cover;
         }
         if (sourceClamp.z > 0.0) {  // wet in the rain
             float along = pow(1.0 - saturate(abs(dot(normalize(v), n))), 3.0);
@@ -4298,33 +4402,14 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             o = lerp(o, wet, k / max(a + k, 1e-3));
             a = saturate(max(a, k));
         }
-    }
-    // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the
-    // paths trodden between the map's warps - tex1 a .gat cell a texel (core/trodden_paths texels: the tread, the
-    // ground's height), twinY on, twinH a cell's side, sourceClamp.xy the cells across and down. The grass on them worn
-    // towards earth, ragged at their edges; on what faces up within a few units of the ground's height alone (not a
-    // crown or a roof over a path), on green alone (the map's sand, earth and paving as they are)
-    if (twinY > 0.0) {
-        float2 cell = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5;
-        int2 most = int2(sourceClamp.xy) - 1;
-        int2 c0 = int2(floor(cell));
-        float2 f = cell - float2(c0);
-        int2 a0 = clamp(c0, int2(0, 0), most), a1 = clamp(c0 + 1, int2(0, 0), most);
-        float2 s00 = tex1.Load(int3(a0.x, a0.y, 0)).xy, s10 = tex1.Load(int3(a1.x, a0.y, 0)).xy;
-        float2 s01 = tex1.Load(int3(a0.x, a1.y, 0)).xy, s11 = tex1.Load(int3(a1.x, a1.y, 0)).xy;
-        float2 here = lerp(lerp(s00, s10, f.x), lerp(s01, s11, f.x), f.y);
-        float p = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? here.x : 0.0;
-        if (p > 0.004) {
-            float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
-            float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
-            float3 n = normalize(cross(d - u, r - l));
-            float3 nw = n.x * float3(r0, r1, r2) + n.y * float3(r3, r4, r5) + n.z * float3(r6, r7, r8);
-            float up = smoothstep(0.55, 0.85, abs(nw.y));
-            float onGround = 1.0 - smoothstep(4.0, 10.0, abs(w.y - here.y));
+        // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the
+        // paths trodden between the map's warps (bit 1). The grass on them worn towards earth, ragged at their edges;
+        // on green alone (the map's sand, earth and paving as they are); 3.0.25-beta.4: not under the winter's snow
+        if ((ways & 1u) != 0u && tread > 0.004) {
             float hue = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
             float grassy = saturate((col.g - col.r) * 8.0 + 0.6) * saturate(hue * 5.0);
             float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
-            float k = smoothstep(0.2, 0.7, p + (rag - 0.5) * 0.35) * up * onGround * grassy * 0.85;
+            float k = smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35) * up * onGround * grassy * 0.85 * (1.0 - snowed);
             float3 earth = float3(luma * 1.22, luma * 1.04, luma * 0.68);  // warm, as the maps' own dirt roads
             float3 trod = lerp(col * float3(0.95, 0.88, 0.75), earth, 0.65);
             o = lerp(o, trod, k / max(a + k, 1e-3));
@@ -4702,6 +4787,9 @@ float4 steps_ps(PresentOut i) : SV_Target {
             a = max(a, stepPrint(part * 16 + int(round(log2(float(low)))), w, kind));
         }
     }
+    // 3.0.25-beta.4 (the seasons page's 4): in the winter's snow (sourceRect.x its amount; 0 the map's own snow,
+    // white all over) the prints where it lies alone
+    if (sourceRect.x > 0.0) a *= winterCover(w.xz, sourceRect.x, 0.0);
     if (a < 0.01) discard;
     float3 colour = kind == 1   ? float3(0.42, 0.48, 0.62)
                     : kind == 2 ? float3(0.50, 0.38, 0.24)

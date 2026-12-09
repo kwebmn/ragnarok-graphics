@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "core/trees.hpp"
+#include "core/climate.hpp"
 
 namespace uagfx::seasons {
 
@@ -13,12 +13,18 @@ Look of(const std::string& map, int month, bool outdoors, const living::Place& p
         l.snow = 0.7f;
         return l;
     }
-    if (trees::evergreen(map) || place.flowers == 3) return l;  // no seasons in the tropics
+    // 3.0.25-beta.4 (the owner 9.12 «делай все» - the climate table): the snow by the land's winter - Rachel's deep
+    // and longer, Payon's light, Niflheim's a frost on its dead ground (no autumn's grass, no spring's there)
+    const climate::Winter winter = climate::of(map);
+    if (winter == climate::Winter::Rime) {
+        l.snow = climate::snowIn(winter, month);
+        return l;
+    }
+    if (winter == climate::Winter::None || place.flowers == 3) return l;  // no seasons in the tropics
+    l.snow = climate::snowIn(winter, month);
+    if (l.snow > 0.0f) l.dry = 0.3f;
     switch (month) {
-    case 12: l.snow = 0.45f, l.dry = 0.3f; break;
-    case 1: l.snow = 0.7f, l.dry = 0.3f; break;
-    case 2: l.snow = 0.5f, l.dry = 0.3f; break;
-    case 3: l.lush = 0.3f; break;
+    case 3: l.lush = l.snow > 0.0f ? 0.0f : 0.3f; break;
     case 4: l.lush = 0.6f; break;
     case 5: l.lush = 0.45f; break;
     case 9: l.dry = 0.15f; break;

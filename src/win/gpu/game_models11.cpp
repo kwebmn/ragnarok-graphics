@@ -398,7 +398,10 @@ LeafLook Renderer11::leafLookNow() const {
     l.sun[0] = sun.shadow[0];
     l.sun[1] = sun.shadow[1];
     l.throughLight = trees::throughLight(sun.length, float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f);
-    l.season = season_;
+    // 3.0.25-beta.4: tree_seasons as Direct3D 12's (its box did nothing here), the winter's rime with the seasons on
+    // the map, the snow on the pines' tiers
+    l.season = effects_.treeSeasons ? trees::shown(season_, map_, effects_.seasons) : trees::Season::Green;
+    l.snowCaps = effects_.seasons && effects_.seasonTreeSnow ? trees::snowCapsOf(year_.snow) : 0.0f;
     l.viewToWorld = cameraValid_ ? viewToWorld_ : nullptr;
     l.projection = camera::projectionFor(gameWidth_, gameHeight_);
     return l;

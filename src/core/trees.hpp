@@ -15,6 +15,10 @@ enum class Season { Green, Autumn, Rime };
 // The map's trees by the month (1-12): rime in Lutie all year, autumn colours from September to November where the
 // trees are of the kind that turns (not the desert's palms, the jungle, the dead woods of Niflheim).
 Season seasonOf(const std::string& map, int month);
+// 3.0.25-beta.4: the season the crowns show - the winter's rime beyond Lutie's a part of the seasons on the map
+// ([effects] seasons, off by default as new looks are; the crowns' own tree_seasons is on for most), Lutie's all-year
+// rime and autumn's crowns as before
+Season shown(Season season, const std::string& map, bool seasonsOn);
 int monthNow();  // the computer's calendar, 1-12
 // 1.20: a map whose land has no seasons - the desert's, the jungle's, the dead woods', the tropics'
 bool evergreen(const std::string& map);
@@ -29,6 +33,15 @@ struct Shade {
 // The shade of the tree whose crown is about (x, z) of the world: smooth over the world (value noise about every 14
 // units), so a crown keeps it as the camera turns, and trees apart differ.
 Shade shadeAt(float x, float z, Season season);
+
+// 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 7, [effects] season_tree_snow): the snow on the pines'
+// tiers and the crowns' tops (leafLight) by the snow lying on the ground (seasons::Look snow, 0-1) - none under 0.2 (a
+// frost, a light winter's first patches), whole from 0.6
+float snowCapsOf(float snow);
+// leafLight's r5: the rime (0-1, kept under 1 - its fraction) and the tiers' snow in kCapsSteps steps, twice their
+// count (the shader: steps = floor(r5 / 2), rime = r5 - 2 steps)
+constexpr int kCapsSteps = 32;
+float packRimeAndCaps(float rime, float caps);
 
 // 3.0.4-beta.18 (the user: «когда кручу камеру деревья меняют текст[уру]»): where a draw of leaves lies in the world -
 // its vertices (x, y, z, rhw first, `stride` bytes apart) turned back by the camera (view -> world, row vectors) and

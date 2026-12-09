@@ -1898,11 +1898,12 @@ constexpr Entry kTexts[] = {
      "Насколько сильно настроение цветов региона."},
     {Text::FxFootprints, "Footprints in snow and sand", "Сліди на снігу й піску", "Следы на снегу и песке"},
     {Text::FxFootprintsHint,
-     "Characters leave footprints in the snow and the sand that slowly fade. Needs Shadows from the sun and fire. "
-     "Direct3D 12.",
-     "Персонажі лишають сліди на снігу й піску, що поволі зникають. Потрібні «Тіні від сонця й вогню». Direct3D 12.",
-     "Персонажи оставляют следы на снегу и песке, которые понемногу исчезают. Нужны «Тени от солнца и огня». "
-     "Direct3D 12."},
+     "Characters leave footprints in the snow - the map's own and the winter's - and the sand that slowly fade. "
+     "Needs Shadows from the sun and fire.",
+     "Персонажі лишають сліди на снігу — власному снігу карти й зимовому — і на піску, що поволі зникають. Потрібні "
+     "«Тіні від сонця й вогню».",
+     "Персонажи оставляют следы на снегу — собственном снегу карты и зимнем — и на песке, которые понемногу "
+     "исчезают. Нужны «Тени от солнца и огня»."},
     {Text::FxStorms, "Thunderstorms",
      "Грози",
      "Грозы"},
@@ -2797,20 +2798,21 @@ constexpr Entry kTexts[] = {
      "Пори року на карті",
      "Времена года на карте"},
     {Text::FxSeasonsHint,
-     "By the computer's calendar: snow in winter and the grass's colour by the season, each its own box below. Snowy "
-     "maps keep snow on their roofs all year; the desert and the tropics have no seasons (Direct3D 12).",
-     "За календарем комп'ютера: сніг узимку й колір трави за сезоном, кожне своєю галочкою нижче. Сніжні карти "
-     "тримають сніг на дахах увесь рік; пустеля й тропіки без пір року (Direct3D 12).",
-     "По календарю компьютера: снег зимой и цвет травы по сезону, каждое своей галочкой ниже. Снежные карты держат "
-     "снег на крышах весь год; пустыня и тропики без времён года (Direct3D 12)."},
+     "By the computer's calendar: snow in winter, its roads and paths, snow on the trees and the grass's colour by "
+     "the season, each its own box below. Snowy maps keep snow on their roofs all year; the desert and the tropics "
+     "have no seasons.",
+     "За календарем комп'ютера: сніг узимку, його дороги й стежки, сніг на деревах і колір трави за сезоном, кожне "
+     "своєю галочкою нижче. Сніжні карти тримають сніг на дахах увесь рік; пустеля й тропіки без пір року.",
+     "По календарю компьютера: снег зимой, его дороги и тропы, снег на деревьях и цвет травы по сезону, каждое своей "
+     "галочкой ниже. Снежные карты держат снег на крышах весь год; пустыня и тропики без времён года."},
     {Text::FxRainWet, "Wet walls and roofs", "Мокрі стіни й дахи", "Мокрые стены и крыши"},
     {Text::FxRainWetHint,
      "Where it rains, the walls, roofs and models get wet too, not only the ground: darker, with a sheen where you "
-     "look along them and water running down the walls. Needs Precipitation on (Direct3D 12).",
+     "look along them and water running down the walls. Needs Precipitation on.",
      "Де йде дощ, мокнуть не лише земля, а й стіни, дахи й моделі: темніші, з полиском, коли дивишся вздовж них, і "
-     "водою, що стікає стінами. Потрібні «Опади» (Direct3D 12).",
+     "водою, що стікає стінами. Потрібні «Опади».",
      "Где идёт дождь, мокнет не только земля, но и стены, крыши и модели: темнее, с блеском, когда смотришь вдоль "
-     "них, и водой, стекающей по стенам. Нужны «Осадки» (Direct3D 12)."},
+     "них, и водой, стекающей по стенам. Нужны «Осадки»."},
     {Text::FxNightWindows, "Windows lit at night", "Вікна світяться вночі", "Окна светятся ночью"},
     {Text::FxNightWindowsHint,
      "As the night comes the houses' windows light up warm, not all of them. The panes are found in the walls' "
@@ -3269,14 +3271,35 @@ constexpr Entry kTexts[] = {
      "Поза снігом і піском кожен крок під відкритим небом здіймає трохи пилу, також на бруківці.",
      "Вне снега и песка каждый шаг под открытым небом поднимает немного пыли, в том числе на брусчатке."},
     {Text::FxSeasonSnow, "Snow in winter", "Сніг узимку", "Снег зимой"},
-    {Text::FxSeasonSnowHint, "From December to February snow lies on the roofs, the tops of the rocks and the ground.",
-     "З грудня по лютий сніг лежить на дахах, верхівках скель і землі.",
-     "С декабря по февраль снег лежит на крышах, верхушках скал и земле."},
+    {Text::FxSeasonSnowHint,
+     "In winter snow lies on the ground, the roofs and the tops of the rocks, in Lutie's colours; the map's own "
+     "shadows stay. How much by the land: Rachel and Moscovia deep, Payon and Alberta a little, Niflheim a frost.",
+     "Узимку сніг лежить на землі, дахах і верхівках скель, у кольорах Лютіє; власні тіні карти лишаються. Скільки — "
+     "за краєм: у Рахелі й Московії глибокий, у Пайоні й Альберті трохи, у Ніфльгеймі іній.",
+     "Зимой снег лежит на земле, крышах и верхушках скал, в цветах Лютие; собственные тени карты остаются. Сколько — "
+     "по краю: в Рахеле и Московии глубокий, в Пайоне и Альберте немного, в Нифльхейме иней."},
     {Text::FxSeasonGrass, "Grass by the season", "Трава за сезоном", "Трава по сезону"},
     {Text::FxSeasonGrassHint,
      "From September to February the green ground goes drier, towards straw; from March to May it is greener.",
      "З вересня по лютий зелена земля сухіша, ближче до соломи; з березня по травень — зеленіша.",
      "С сентября по февраль зелёная земля суше, ближе к соломе; с марта по май — зеленее."},
+    // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится»)
+    {Text::FxSeasonRoads, "Roads of packed snow", "Дороги з утоптаного снігу", "Дороги из утоптанного снега"},
+    {Text::FxSeasonRoadsHint,
+     "Under the winter's snow the roads the map's makers painted are packed: greyer, the ground showing here and "
+     "there.",
+     "Під зимовим снігом дороги, які намалювали автори карти, утоптані: сіріші, подекуди видно землю.",
+     "Под зимним снегом дороги, которые нарисовали авторы карты, утоптаны: серее, местами видна земля."},
+    {Text::FxSeasonPaths, "Paths trodden in the snow", "Стежки, протоптані в снігу", "Тропы, протоптанные в снегу"},
+    {Text::FxSeasonPathsHint,
+     "In winter the paths between the map's portals are trodden in the snow, without Trodden paths on too.",
+     "Узимку стежки між порталами карти протоптані в снігу, навіть без увімкнених «Протоптаних стежок».",
+     "Зимой тропы между порталами карты протоптаны в снегу, даже без включённых «Протоптанных троп»."},
+    {Text::FxSeasonTreeSnow, "Snow on the trees", "Сніг на деревах", "Снег на деревьях"},
+    {Text::FxSeasonTreeSnowHint,
+     "In winter snow lies on each tier of the pines and on the tops of the crowns, where snow lies on the ground.",
+     "Узимку сніг лежить на кожному ярусі ялин і на верхівках крон, де сніг лежить на землі.",
+     "Зимой снег лежит на каждом ярусе елей и на верхушках крон, где снег лежит на земле."},
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3): the year changing in sight
     {Text::FxSeasonFade, "Season change, seconds", "Зміна пори року, секунд", "Смена времени года, секунд"},
     {Text::FxSeasonFadeHint,

@@ -1613,7 +1613,12 @@ void Context::present(const Rect& source, bool waitForVblank) {
     watchNewMapTyping();  // 3.0.17-beta.20, 3.0.18-beta.186
     // 3.0.25-beta.3 ([effects] trodden_paths, trodden_grass): the map's warps from the reference once it is read - the
     // renderer joins them over the map's .gat into the paths trodden between them
-    if ((config.effects.troddenPaths || config.effects.troddenGrass) && !map_.empty() && warpsSent_ != map_)
+    // 3.0.25-beta.4: and for the winter's roads, paths and 3D grass (the renderer knows the season and the land's
+    // winter; the cells tell the map's roads from its grass)
+    const EffectSettings& ways = config.effects;
+    const bool winterWays =
+        ways.seasons && ((ways.seasonSnow && (ways.seasonRoads || ways.seasonPaths)) || ways.seasonGrass);
+    if ((ways.troddenPaths || ways.troddenGrass || winterWays) && !map_.empty() && warpsSent_ != map_)
         if (const std::shared_ptr<const refindex::Index> index = reference::index()) {
             std::vector<std::pair<int, int>> warps;
             const auto it = index->maps.find(map_);

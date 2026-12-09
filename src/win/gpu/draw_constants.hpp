@@ -199,6 +199,7 @@ struct LeafLook {
     float sun[2] = {0.83f, 0.56f};
     float throughLight = 0.0f;  // trees::throughLight
     trees::Season season = trees::Season::Green;
+    float snowCaps = 0.0f;  // 3.0.25-beta.4: the snow on the pines' tiers (trees::snowCapsOf), 0-1
     const float* viewToWorld = nullptr;  // null: no camera, no shade of its own
     camera::Projection projection;
 };
@@ -208,7 +209,7 @@ struct LeafLook {
 // vertices, the card's leaves' from their node's box
 inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* crown, const LeafLook& look,
                           Constants& c) {
-    if (!look.volume && !look.through && !look.tints) return;
+    if (!look.volume && !look.through && !look.tints && look.snowCaps <= 0.0f) return;
     if (x1 - x0 < 2.0f || y1 - y0 < 2.0f) return;
     c.stage1[1] |= 1u << 27;
     c.sourceRect[0] = x0;
@@ -221,6 +222,7 @@ inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* c
     c.uiPixels[2] = look.volume ? 1.0f : 0.0f;
     c.reproject[4] = look.through ? look.throughLight : 0.0f;
     c.sourceClamp[0] = c.sourceClamp[1] = c.sourceClamp[2] = 1.0f;
+    c.reproject[5] = trees::packRimeAndCaps(0.0f, look.snowCaps);  // 3.0.25-beta.4: r5 - the tiers' snow, the rime
     if (!look.tints || !crown) return;
     const trees::Shade sh = trees::shadeAt(crown[0], crown[1], look.season);
     for (int k = 0; k < 3; ++k) {
@@ -228,7 +230,7 @@ inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* c
         c.reproject[k] = sh.autumn[k];
     }
     c.reproject[3] = sh.autumnAmount;
-    c.reproject[5] = sh.rime;
+    c.reproject[5] = trees::packRimeAndCaps(sh.rime, look.snowCaps);
 }
 
 // 3.0.20-beta.34: a tree of the card's leaves (Direct3D 12's drawGameLeavesCard, Direct3D 11's drawGameLeaves11) - its
@@ -321,7 +323,7 @@ inline void crownLightOf(const Constants& look, Constants& c) {
 }
 
 inline void leafShading(const FrameRecord& rec, const DrawCmd& d, const LeafLook& look, Constants& c) {
-    if (!look.volume && !look.through && !look.tints) return;
+    if (!look.volume && !look.through && !look.tints && look.snowCaps <= 0.0f) return;
     const std::vector<uint8_t>& v = rec.vertexBytes();
     const size_t stride = FrameRecord::stride(d.fvf);
     float x0 = FLT_MAX, y0 = FLT_MAX, x1 = -FLT_MAX, y1 = -FLT_MAX, rhw = 0.0f;

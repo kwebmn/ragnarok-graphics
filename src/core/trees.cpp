@@ -1,5 +1,7 @@
 #include "core/trees.hpp"
 
+#include "core/climate.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -35,13 +37,16 @@ float noise(float x, float z, float cell, uint32_t salt) {
 
 Season seasonOf(const std::string& map, int month) {
     if (startsWith(map, "xmas")) return Season::Rime;
+    // 3.0.25-beta.4 (the owner 9.12 «делай все»): the crowns in rime in the winter of the map's land, not Lutie's alone
+    if (climate::rimeIn(climate::of(map), month)) return Season::Rime;
     if (month < 9 || month > 11) return Season::Green;
     return evergreen(map) ? Season::Green : Season::Autumn;
 }
 
 bool evergreen(const std::string& map) {
+    // 3.0.25-beta.4: Einbroch and Lighthalzen off the list - the climate table's normal winter (and autumn's crowns)
     static const char* const kEvergreen[] = {"moc", "morocc", "ve_", "veins", "cmd", "comodo", "um_", "umbala",
-                                             "bra", "dew", "mal", "ayo", "nif", "gl_", "glast", "ein", "lhz"};
+                                             "bra", "dew", "mal", "ayo", "nif", "gl_", "glast"};
     for (const char* p : kEvergreen)
         if (startsWith(map, p)) return true;
     return false;
@@ -72,6 +77,20 @@ Shade shadeAt(float x, float z, Season season) {
     }
     if (season == Season::Rime) s.rime = 0.45f + 0.25f * light;
     return s;
+}
+
+Season shown(Season season, const std::string& map, bool seasonsOn) {
+    return season == Season::Rime && !seasonsOn && !startsWith(map, "xmas") ? Season::Green : season;
+}
+
+float snowCapsOf(float snow) {
+    const float t = std::clamp((snow - 0.2f) / 0.4f, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+float packRimeAndCaps(float rime, float caps) {
+    const float steps = std::round(std::clamp(caps, 0.0f, 1.0f) * float(kCapsSteps));
+    return std::clamp(rime, 0.0f, 0.99f) + 2.0f * steps;
 }
 
 bool crownPlace(const uint8_t* vertices, size_t stride, uint32_t count, const float viewToWorld[12],

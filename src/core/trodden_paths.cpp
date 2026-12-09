@@ -275,13 +275,14 @@ bool thinned(const Mask& m, float worldX, float worldZ) {
     return t > kThinFrom + kThinSpread * spot;
 }
 
-std::vector<float> texels(const Mask& m, const groundway::Heights& heights) {
+std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road) {
     const size_t n = size_t(std::max(m.w, 0)) * size_t(std::max(m.h, 0));
     if (n == 0 || heights.w != m.w || heights.h != m.h || heights.corners.size() < n * 4 || m.tread.size() < n)
         return {};
+    const bool roads = road.size() == n;
     std::vector<float> out(n * 2);
     for (size_t i = 0; i < n; ++i) {
-        out[i * 2] = float(m.tread[i]) / 255.0f;
+        out[i * 2] = float(m.tread[i]) / 255.0f + (roads && road[i] ? 2.0f : 0.0f);
         const float* c = &heights.corners[i * 4];
         out[i * 2 + 1] = (c[0] + c[1] + c[2] + c[3]) * 0.25f;
     }

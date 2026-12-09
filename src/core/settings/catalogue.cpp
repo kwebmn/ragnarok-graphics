@@ -408,12 +408,13 @@ std::vector<Group> build() {
         "view3d.room_walls",        "view3d.shadows",        "renderer.cross_present",
         "renderer.remix",         "display.hdr",              "display.ui_native",     "quality.taa",
         "effects.motes",          "effects.floor_reflections", "effects.shafts",       "effects.bloom",
-        "effects.footprints",     "effects.storms",           "effects.grass",         "effects.skill_sparks",
+        "effects.storms",           "effects.grass",         "effects.skill_sparks",
         "effects.map_fade",       "effects.ripples",          "effects.wet_ground",    "effects.sand_drift",
         "effects.wet_walls",      "effects.butterflies",      "effects.birds",         "effects.night_fireflies",
         "effects.leaf_fall",      "effects.embers",           "effects.splashes",      "effects.cave_drips",
         "effects.underwater",     "effects.materials",        "effects.ground_seams",  "effects.smooth_hills",
-        "effects.own_ground",     "effects.world_reflections", "effects.seasons",      "effects.rain_wet",
+        "effects.own_ground",     "effects.world_reflections",  // 3.0.25-beta.4: the seasons, the rain's wet and
+                                                                 // the footprints drawn by Direct3D 11 too
         "effects.night_windows",  "effects.shared_wind",      "effects.lit_dust",      "effects.rain_splashes",
         "effects.dragonflies",    "ai.generate",             "view3d.near_maps",  // .24-b68: the ring
         "view3d.airships",  // 3.0.24-beta.74

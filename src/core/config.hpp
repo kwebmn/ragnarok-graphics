@@ -669,6 +669,11 @@ struct EffectSettings {
     bool stepDust = true;       // footprints: the dust a step lifts on dry ground
     bool seasonSnow = true;     // seasons: winter's snow on what faces up
     bool seasonGrass = true;    // seasons: the green ground drier in autumn, greener in spring
+    // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page's 2, 3, 7): under the season's snow
+    // the map's painted roads packed, the paths between its warps trodden in it, snow on the trees' tiers
+    bool seasonRoads = true;     // seasons: the roads as packed snow
+    bool seasonPaths = true;     // seasons: the paths between the warps trodden in the snow
+    bool seasonTreeSnow = true;  // seasons: snow on the pines' tiers and the crowns' tops
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

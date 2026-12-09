@@ -323,7 +323,15 @@ private:
     void noteFoot(const FrameRecord& rec, const DrawCmd& d);
     int stepKind() const {  // 1 snow, 2 sand, 3 dust, 0 none
         if (!effects_.footprints || !stepsPs_) return 0;
-        return weather_ == weather::Kind::Snow ? 1 : desert_ ? 2 : outdoors_ && effects_.stepDust ? 3 : 0;
+        return weather_ == weather::Kind::Snow || winterSnowLies() ? 1
+               : desert_                                         ? 2
+               : outdoors_ && effects_.stepDust                  ? 3
+                                                                 : 0;
+    }
+    // 3.0.25-beta.4: the winter's snow on the ground (as Direct3D 12's)
+    bool winterSnowLies() const {
+        return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
+               weather_ != weather::Kind::Snow;
     }
     static constexpr float kRippleLife = 1.6f;
     bool ripplesWanted() const { return effects_.ripples && effects_.water && waterPs_; }
@@ -707,10 +715,24 @@ private:
                                  seasonsShown() || rainWetShown() || troddenShown());
     }
     // 3.0.25-beta.3: the trodden paths (as Direct3D 12's, impl.hpp) - their cells on the card as RG32F
-    bool troddenWanted() const { return (effects_.troddenPaths || effects_.troddenGrass) && grass_; }
-    bool troddenShown() const {
-        return effects_.troddenPaths && grass_ && trodden_.made() && !trodden_.made()->texels.empty() &&
-               !troddenFailed_;
+    // 3.0.25-beta.4: and the winter's roads and paths under its snow (as Direct3D 12's winterWays, groundWays)
+    bool winterWays() const {
+        return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
+               (effects_.seasonRoads || effects_.seasonPaths);
+    }
+    float winterMeadow() const {  // 3.0.25-beta.4: the 3D grass's winter (as Direct3D 12's)
+        return effects_.seasons && effects_.seasonGrass && outdoors_ ? year_.snow : 0.0f;
+    }
+    bool troddenWanted() const {
+        return ((effects_.troddenPaths || effects_.troddenGrass) && grass_) || winterWays() || winterMeadow() > 0.0f;
+    }
+    bool troddenMade() const { return trodden_.made() && !trodden_.made()->texels.empty() && !troddenFailed_; }
+    bool troddenShown() const { return effects_.troddenPaths && grass_ && troddenMade(); }
+    int groundWays() const {
+        if (!troddenMade()) return 0;
+        const bool winter = winterWays();
+        return (troddenShown() ? 1 : 0) + (winter && effects_.seasonRoads ? 2 : 0) +
+               (winter && effects_.seasonPaths ? 4 : 0);
     }
     bool uploadTrodden();
     bool grass3dWanted() const {  // 3.0.19-beta.37

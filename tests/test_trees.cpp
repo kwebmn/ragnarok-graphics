@@ -13,7 +13,7 @@ TEST(trees_seasons_by_the_map_and_the_month) {
     CHECK(trees::seasonOf("xmas_fild01", 6) == Season::Rime);
     CHECK(trees::seasonOf("prt_fild08", 10) == Season::Autumn);
     CHECK(trees::seasonOf("prt_fild08", 8) == Season::Green);
-    CHECK(trees::seasonOf("prt_fild08", 12) == Season::Green);
+    CHECK(trees::seasonOf("prt_fild08", 12) == Season::Rime);  // 3.0.25-beta.4: winter's rime (test_climate)
     CHECK(trees::seasonOf("moc_fild12", 10) == Season::Green);  // the desert's palms do not turn
     CHECK(trees::evergreen("um_fild01") && trees::evergreen("niflheim") && trees::evergreen("gl_church"));
     CHECK(!trees::evergreen("pay_fild01") && !trees::evergreen("prontera"));
@@ -85,4 +85,23 @@ TEST(trees_a_crown_s_place_does_not_turn_with_the_camera) {
         CHECK(std::fabs(wx - first[0]) < 0.05f && std::fabs(wz - first[1]) < 0.05f);
         CHECK(std::fabs(wx - 551.2f) < 0.05f && std::fabs(wz - 901.4f) < 0.05f);  // their mean
     }
+}
+
+// 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 7): snow on the pines' tiers by the snow lying on the
+// ground; leafLight's r5 holds it with the rime
+TEST(trees_snow_on_the_tiers_by_the_snow_lying) {
+    CHECK(trees::snowCapsOf(0.0f) == 0.0f);
+    CHECK(trees::snowCapsOf(0.15f) == 0.0f);  // Niflheim's frost: none
+    CHECK(trees::snowCapsOf(0.45f) > 0.3f && trees::snowCapsOf(0.45f) < 1.0f);
+    CHECK(trees::snowCapsOf(0.7f) == 1.0f);
+    // the shader's decode: the rime its fraction, the tiers' snow twice its steps
+    const float r5 = trees::packRimeAndCaps(0.6f, 1.0f);
+    const float steps = std::floor(r5 * 0.5f);
+    CHECK(std::fabs(steps / float(trees::kCapsSteps) - 1.0f) < 1e-6f);
+    CHECK(std::fabs((r5 - steps * 2.0f) - 0.6f) < 1e-5f);
+    CHECK(trees::packRimeAndCaps(0.6f, 0.0f) == 0.6f);  // the rime alone, as before
+    const float half = trees::packRimeAndCaps(0.0f, 0.5f);
+    CHECK(std::fabs(std::floor(half * 0.5f) / float(trees::kCapsSteps) - 0.5f) < 1e-6f);
+    const float most = trees::packRimeAndCaps(1.0f, 0.0f);  // a rime of 1 never read as a step of snow
+    CHECK(std::floor(most * 0.5f) == 0.0f);
 }
