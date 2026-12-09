@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.25-beta.11 — what's new · 2026-12-09
+
+- Winter: snow no longer lies on the water. The game's water writes no depth, and «Snow in winter» saw the sea's floor under it — flat and facing up — and covered it with snow over the water's colour: Izlude's sea stayed white, Alberta's had light streaks. Now the snow stops at the water's edge — where the grass does.
+- 3D view: the water line for grass and snow is this map's. Before, coming to a map already in the 3D view kept the last map's line.
+
 # uaRO Graphics 3.0.25-beta.10 — what's new · 2026-12-09
 
 - Winter: Izlude's and Alberta's water now counts as a sea, not a lake. Their map files ring the map with a frame of flat ground 1–3 cells wide, and the sea test read that frame — so in winter Izlude's sea froze over like a lake (with «Ice on lakes and rivers»), and Alberta's sea never turned into the grey winter sea. Now the test looks past the frame; Prontera, Geffen and the fields stay as they were.
