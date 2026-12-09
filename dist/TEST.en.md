@@ -1,3 +1,16 @@
+# uaRO Graphics 3.0.25-beta.5 — what's new · 2026-12-09
+
+- Winter, part two: its air and water. Under Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» nine new boxes, each its own; all off until you turn them on.
+- «Snowfall by the schedule»: where the winter's snow lies, once in two hours some twenty minutes of snow - for every player at the same moment. Where a map has rain, in winter it snows, and no leaves fall in Payon (with «Weather» → «Auto (the map's own)»). Needs «Weather: rain, snow, sand» → «Precipitation».
+- «Snow builds up and melts»: after a snowfall the ground whiter, then it melts for an hour; February the deepest, March's thaw wet ground and puddles - the north's (Rachel, Moscovia) in April.
+- «Blizzards in the north»: in a snowfall in Rachel, Moscovia and Lutie, once in half an hour, a minute or so of blizzard - thick fast snow on the wind, white air, the distance hidden.
+- «Ice on lakes and rivers»: where the winter is full (Prontera, Geffen, Juno, the north) the lakes and rivers freeze - light matte ice, cracked, snow along the banks. The sea never freezes.
+- «The sea in winter»: the sea greyer and calmer, slush along the shore.
+- «Frozen waterfalls»: the map file's waterfalls stand as ice with icicles (Direct3D 12 only - Direct3D 11 draws no waterfalls).
+- «Winter sky and horizon» (the 3D view): the sky paler, the clouds greyer and more, dawn and dusk pink, the panorama's far land under snow.
+- «Short winter day»: with «Clock» → «Auto (the computer's clock)» the winter's day breaks at 7:30 and darkens at 17:00 - the evening and the lamps sooner.
+- «Cool winter colours»: on the snowy maps the colours a little cooler and quieter.
+
 # uaRO Graphics 3.0.25-beta.4 — what's new · 2026-12-09
 
 - Winter like Lutie's: from December to February the snow lies whole, not in specks - cool white in the light, grey in the map's own shadows, soft at its edge. How much by the land: Rachel and Moscovia deep and longer (November to March), Prontera, Geffen, Juno, Einbroch and Lighthalzen in full, Payon, Alberta, Amatsu, Louyang and Gonryun in patches, Niflheim and Glast Heim a frost; the desert and the tropics none. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map»; «Season» → «Winter» shows January's.
