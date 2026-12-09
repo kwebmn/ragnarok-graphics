@@ -1142,6 +1142,11 @@ struct Config {
     // 3.0.16-beta.7 (the owner: «делай все» - ground cells): [interface] mouse_cell - the game's cell under the mouse
     // (grid.tga, uaRO.exe 0x4FAB0E) drawn anew as a ground skill's cell is (win/ground_marks); off: the game's own
     bool mouseCell = false;
+    // 3.0.25-beta.3 (Reddit 9.12, a player: «convey the areas you cannot walk better than the original game»; the owner
+    // «бери все»): [interface] wall_cell - a red cell under the mouse where the character cannot walk (walls, deep water,
+    // cliffs - the .gat's types 1 and 5: the game draws no cell there), while a click there would walk (the game's
+    // arrow; win/ground_marks); off: none, as the game
+    bool wallCell = false;
     // 3.0.16-beta.7 (the owner: «делай все» - shop signs, chat bubbles): [interface] signs - the shops' and the chat
     // rooms' signs over the characters (the game's world windows 0x69673C, 0x6966A4) as the new look's plates
     // (win/world_signs); off: the game's own

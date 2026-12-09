@@ -7167,6 +7167,18 @@ constexpr Entry kTexts[] = {
      "з її місцями, сіра для закритої. Клік відкриває їх, як і раніше.",
      "Таблички лавок и чат-комнат в новом виде: тёмная плашка с названием, золотая для лавки, синяя для комнаты с её "
      "местами, серая для закрытой. Клик открывает их, как и раньше."},
+    // 3.0.25-beta.3 (Reddit 9.12, the owner «бери все»)
+    {Text::InterfaceWallCell, "Red cell where you can't walk", "Червона клітинка, де не пройти",
+     "Красная клетка, где не пройти"},
+    {Text::InterfaceWallCellHint,
+     "Over a wall, deep water or a cliff the cell under the mouse turns red: the character can't walk there. The game "
+     "itself shows no cell there. A click there walks, as in the game, to the nearest free cell between it and the "
+     "character.",
+     "Над стіною, глибокою водою чи урвищем клітинка під мишею стає червоною: туди персонаж не пройде. Сама гра там "
+     "клітинки не показує. Клік туди, як і в грі, веде до найближчої вільної клітинки між ним і персонажем.",
+     "Над стеной, глубокой водой или обрывом клетка под мышью становится красной: туда персонаж не пройдёт. Сама игра "
+     "там клетку не показывает. Клик туда, как и в игре, ведёт к ближайшей свободной клетке между ним и "
+     "персонажем."},
     {Text::InterfaceGroundCounts, "Walls and traps on the hotbar", "Стіни й пастки на панелі",
      "Стены и ловушки на панели"},
     {Text::InterfaceGroundCountsHint,

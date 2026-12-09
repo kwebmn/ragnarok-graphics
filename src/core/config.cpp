@@ -292,7 +292,8 @@ Config classicLook(Config c) {
                     &c.partyAlarm,       &c.whoHits,          &c.bossBars,         &c.farBars,
                     &c.walkMark,         &c.delayRing,        &c.escCutin,         &c.follow,
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
-                    &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit})
+                    &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit,
+                    &c.wallCell})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -921,6 +922,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.skillCells);
         } else if (key == "interface.mouse_cell") {  // 3.0.16-beta.7: the cell under the mouse in the new look
             setBool(val, c.mouseCell);
+        } else if (key == "interface.wall_cell") {  // 3.0.25-beta.3: a red cell where the character cannot walk
+            setBool(val, c.wallCell);
         } else if (key == "interface.signs") {  // 3.0.16-beta.7: the shops' and chat rooms' signs as plates
             setBool(val, c.worldSigns);
         } else if (key == "interface.ground_counts") {  // 3.0.11-beta.143: walls standing, traps left on the bar

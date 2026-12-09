@@ -28,6 +28,12 @@ void skillCells(bool on);
 // edge on the ground's heights, where the game would show its own (its flag 0x76E780 0), not while the pad plays or
 // a ground skill's cells stand under the mouse
 void mouseCell(bool on);
+// 3.0.25-beta.3 (Reddit 9.12, a player: «convey the areas you cannot walk better than the original game»; the owner
+// «бери все»): [interface] wall_cell - the cell under the mouse (win/pick_hook lastPick) where the character cannot
+// walk (the .gat's types 1 and 5: walls, deep water, cliffs - the game draws no cell there) a soft red square with a
+// thin edge, while a click there would walk (the game's arrow: no actor, nothing dragged), not while the pad plays or
+// a ground skill's cells stand under the mouse
+void wallCell(bool on);
 // 3.0.16-beta.21 (the owner's pick 7 of «20 идей»): [interface] ground_timers - the character's own Safety Wall,
 // Pneuma, Sanctuary and traps each with a ring on the ground in its skill's colour, its bright part running down
 // round from the north as its time goes (core/ground_timers), pulsing its last 3 s; gone with its units

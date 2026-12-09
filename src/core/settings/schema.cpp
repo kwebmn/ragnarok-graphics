@@ -446,6 +446,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceSkillCells, Text::InterfaceSkillCellsHint, ""},  // 3.0.11-beta.142
         {"interface", "mouse_cell", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceMouseCell, Text::InterfaceMouseCellHint, ""},  // 3.0.16-beta.7
+        {"interface", "wall_cell", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceWallCell, Text::InterfaceWallCellHint, ""},  // 3.0.25-beta.3
         {"interface", "signs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSigns,
          Text::InterfaceSignsHint, ""},  // 3.0.16-beta.7
         {"interface", "ground_counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1726,6 +1728,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.whispers") return c.whisperWindows ? "1" : "0";       // 3.0.11-beta.212
     if (k == "interface.skill_cells") return c.skillCells ? "1" : "0";  // 3.0.11-beta.142
     if (k == "interface.mouse_cell") return c.mouseCell ? "1" : "0";    // 3.0.16-beta.7
+    if (k == "interface.wall_cell") return c.wallCell ? "1" : "0";      // 3.0.25-beta.3
     if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
     if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13
     if (k == "interface.combo_window") return c.comboWindow ? "1" : "0";

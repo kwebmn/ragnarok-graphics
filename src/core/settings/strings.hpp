@@ -742,6 +742,7 @@ enum class Text : uint16_t {
     CharFold, CharUnfold,
     InterfaceSkillCells, InterfaceSkillCellsHint,  // 3.0.11-beta.142
     InterfaceMouseCell, InterfaceMouseCellHint, InterfaceSigns, InterfaceSignsHint,  // 3.0.16-beta.7
+    InterfaceWallCell, InterfaceWallCellHint,                                        // 3.0.25-beta.3
     InterfaceGroundCounts, InterfaceGroundCountsHint,  // 3.0.11-beta.143
     InterfacePadWalk, InterfacePadWalkHint, InterfacePadWalkMouse, InterfacePadWalkArrow,  // 3.0.11-beta.88
     InterfaceWalkArrow, InterfaceWalkArrowHint, WalkArrowChevrons, WalkArrowSlim, WalkArrowConcept, WalkArrowRing,

@@ -13,9 +13,10 @@ using namespace uagfx;
 
 namespace {
 
-// A .gat of w x h cells, each its corners' heights from `height(x, y)` at the corner (x, y in cells)
-template <typename F>
-std::string gat(int w, int h, F height) {
+// A .gat of w x h cells, each its corners' heights from `height(x, y)` at the corner (x, y in cells) and its type
+// from `type(x, y)`
+template <typename F, typename T>
+std::string gatTyped(int w, int h, F height, T type) {
     std::string out = "GRAT\x01\x02";
     out.append(reinterpret_cast<const char*>(&w), 4);
     out.append(reinterpret_cast<const char*>(&h), 4);
@@ -23,10 +24,16 @@ std::string gat(int w, int h, F height) {
         for (int x = 0; x < w; ++x) {
             const float c[4] = {height(x, y), height(x + 1, y), height(x, y + 1), height(x + 1, y + 1)};
             out.append(reinterpret_cast<const char*>(c), 16);
-            const uint32_t type = 0;
-            out.append(reinterpret_cast<const char*>(&type), 4);
+            const uint32_t t = type(x, y);
+            out.append(reinterpret_cast<const char*>(&t), 4);
         }
     return out;
+}
+
+// The same, every cell of type 0 (walked on)
+template <typename F>
+std::string gat(int w, int h, F height) {
+    return gatTyped(w, h, height, [](int, int) { return uint32_t(0); });
 }
 
 }  // namespace
@@ -44,6 +51,21 @@ TEST(ground_way_gat_heights) {
     float wx = 0, wz = 0;
     groundway::cellToWorld(156, 196, 312, 392, 5, wx, wz);  // the middle cell of prontera: half a cell from 0
     CHECK(wx == 2.5f && wz == 2.5f);
+}
+
+// 3.0.25-beta.3 (Reddit 9.12, a player: «convey the areas you cannot walk better than the original game»; the owner
+// «бери все»): the .gat's types kept - the game walks on every cell but 1 (walls, deep water) and 5 (cliffs one shoots
+// over), as its click's check FUN_00560210 and its cell under the mouse (0x5669C5) take them
+TEST(ground_way_gat_tells_where_one_cannot_walk) {
+    groundway::Heights g;
+    CHECK(groundway::parseGat(gatTyped(4, 2, [](int, int) { return 0.0f; },
+                                       [](int x, int y) { return uint32_t(y == 0 ? x : x + 3); }),
+                              g));  // types: 0 1 2 3 along the south row, 3 4 5 6 along the north one
+    CHECK(g.walkable(0, 0) && !g.walkable(1, 0) && g.walkable(2, 0) && g.walkable(3, 0));
+    CHECK(g.walkable(0, 1) && g.walkable(1, 1) && !g.walkable(2, 1) && g.walkable(3, 1));
+    CHECK(!g.walkable(-1, 0) && !g.walkable(4, 0) && !g.walkable(0, 2) && !g.walkable(0, -1));  // off the map
+    const groundway::Heights none;  // nothing read: walked nowhere
+    CHECK(!none.walkable(0, 0));
 }
 
 TEST(ground_way_points_along_the_ground) {

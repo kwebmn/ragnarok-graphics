@@ -16,6 +16,12 @@ bool Heights::at(float x, float y, float& out) const {
     return true;
 }
 
+bool Heights::walkable(int x, int y) const {
+    if (x < 0 || y < 0 || x >= w || y >= h || types.size() < size_t(w) * size_t(h)) return false;
+    const uint8_t type = types[size_t(y) * size_t(w) + size_t(x)];
+    return type != 1 && type != 5;
+}
+
 bool parseGat(const std::string& bytes, Heights& out) {
     if (bytes.size() < 14 || bytes.compare(0, 4, "GRAT") != 0) return false;
     int32_t w = 0, h = 0;
@@ -26,8 +32,13 @@ bool parseGat(const std::string& bytes, Heights& out) {
     g.w = w;
     g.h = h;
     g.corners.resize(size_t(w) * size_t(h) * 4);
-    for (size_t i = 0; i < size_t(w) * size_t(h); ++i)
+    g.types.resize(size_t(w) * size_t(h));
+    for (size_t i = 0; i < size_t(w) * size_t(h); ++i) {
         std::memcpy(&g.corners[i * 4], bytes.data() + 14 + i * 20, 16);
+        uint32_t type = 0;  // 3.0.25-beta.3: its type, a 32-bit number (the game's are 0-6)
+        std::memcpy(&type, bytes.data() + 14 + i * 20 + 16, 4);
+        g.types[i] = uint8_t(std::min<uint32_t>(type, 255));
+    }
     out = std::move(g);
     return true;
 }
