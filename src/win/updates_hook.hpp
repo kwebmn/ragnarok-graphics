@@ -23,5 +23,9 @@ void takeFrameReads(framepace::GameFrame& frame);
 // 3.0.22-beta.2 (core/read_ahead): the game's slow archive reads on that thread since the last call (their names, 64
 // at most) - kept by map and read ahead at the next start and map (win/read_ahead)
 std::vector<std::string> takeSlowReads();
+// 3.0.25-beta.6 (core/holiday_tree.hpp): Lutie's tree in Prontera's map as the game reads it - wanted ([effects]
+// seasons and holiday_tree, as the effects are made) on the holiday's days ([effects] holiday: core/holiday's kAuto,
+// kAlways, kNever). Needs the game's GetData hooked (installUpdates)
+void setHolidayTree(bool wanted, int holiday);
 
 }  // namespace uagfx::win

@@ -2105,10 +2105,13 @@ void Renderer::Impl::destroy() {
     releaseCom(grassNearPs);
     for (ID3D12PipelineState*& p : groundLifePipelines) releaseCom(p);  // 1.7
     for (ID3D12PipelineState*& p : crittersPipelines) releaseCom(p);
+    for (ID3D12PipelineState*& p : holidayPipelines) releaseCom(p);  // 3.0.25-beta.6
     releaseCom(materialPso);  // 1.8
     releaseCom(materialPs);
     releaseCom(crittersPs);
     releaseCom(crittersVs);
+    releaseCom(holidayPs);  // 3.0.25-beta.6
+    releaseCom(holidayVs);
     releaseCom(grass3dVs);  // 3.0.19-beta.33
     releaseCom(grass3dPs);
     releaseCom(grass3dRootsPs);
@@ -2137,6 +2140,7 @@ void Renderer::Impl::destroy() {
     gameFacesFailed = false;
     releaseCom(weather3dPs);
     releaseCom(crittersData);
+    releaseCom(holidayData);  // 3.0.25-beta.6
     releaseCom(hillsData);  // 1.15
     releaseCom(groundCellsData);  // 2.2.1
     releaseCom(mirror);  // 1.16

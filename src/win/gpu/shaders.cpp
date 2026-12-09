@@ -4361,8 +4361,9 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
     // 3.0.25-beta.4: the map's cells (tex1 a .gat cell a texel, core/trodden_paths texels: the tread - plus 2 on a road
     // the map's makers painted - and the ground's height; twinY > 0 bound, its bits the ways shown: 1 the paths'
     // earth on the grass (trodden_paths), 2 the winter's roads packed (season_roads), 4 the paths trodden in the
-    // winter's snow (season_paths); twinH a cell's side, sourceClamp.xy the cells across and down). Each texel's road
-    // mark taken apart from its tread before the four round the point are blended
+    // winter's snow (season_paths), 8 (3.0.25-beta.6) the roofs white (season_roofs); twinH a cell's side,
+    // sourceClamp.xy the cells across and down). Each texel's road mark taken apart from its tread before the four
+    // round the point are blended
     float tread = 0.0, road = 0.0, cellY = 0.0;
     uint ways = uint(max(twinY, 0.0) + 0.5);
     if (twinY > 0.0) {
@@ -4394,6 +4395,13 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         float green = saturate((col.g - max(col.r, col.b)) * 6.0);
         // on what faces up within a few units of the ground's height alone (not a crown or a roof over a path)
         float onGround = twinY > 0.0 ? 1.0 - smoothstep(4.0, 10.0, abs(w.y - cellY)) : 0.0;
+        // 3.0.25-beta.6 (the seasons page's 20): a roof - well over the ground (up along -y) - takes the snow on its
+        // steeper slopes too (to 70 degrees; a wall none); its edges against what lies beyond (a jump in the depth)
+        // a soft darker line under the snow
+        float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, cellY - w.y) : 0.0;
+        float snowUp = max(up, smoothstep(0.3, 0.6, abs(nw.y)) * roof);
+        float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) / max(v.z, 1.0);
+        float eave = smoothstep(0.015, 0.05, jump) * roof;
         if (sourceRect.z > 0.0 || sourceRect.w > 0.0) {  // the grass's colour by the season
             float3 straw = float3(luma * 1.2, luma * 1.05, luma * 0.55);
             float3 c2 = lerp(col, straw, sourceRect.z * 0.7);
@@ -4423,7 +4431,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                            dot(sceneColor.Load(int3(max(wp - int2(0, 1), int2(0, 0)), 0)).rgb, lw) +
                            dot(sceneColor.Load(int3(min(wp + int2(0, 1), m), 0)).rgb, lw)) * 0.25;
             float lit = smoothstep(0.55, 1.05, luma / max(around, 0.04)) * (0.35 + 0.65 * smoothstep(0.12, 0.38, luma));
-            float cover = up * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
+            float cover = snowUp * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
             cover *= 1.0 - smoothstep(0.7, 0.88, luma);  // already white
             float3 snow = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), lit);
             snow *= (0.9 + 0.12 * saturate(0.5 + (luma - near4) * 5.0)) * (0.96 + 0.04 * valueNoise(w.xz * 0.12 + 2.2));
@@ -4438,6 +4446,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             packed *= onGround;
             float showing = smoothstep(0.62, 0.8, valueNoise(w.xz * 0.9 + 7.7)) * 0.45;
             snow = lerp(snow, lerp(snow * float3(0.86, 0.85, 0.84), col, 0.3 + showing), packed);
+            snow *= 1.0 - 0.16 * eave;  // 3.0.25-beta.6: a roof's edge
             o = lerp(o, snow, cover / max(a + cover, 1e-3));
             a = saturate(max(a, cover));
             snowed = cover;
@@ -4606,6 +4615,58 @@ float4 critters_ps(CritterIn i) : SV_Target {
     float3 o = c * a + glow * q.w;
     if (a < 0.002 && dot(o, o) < 1e-6) discard;
     return float4(o, a);
+}
+
+// 3.0.25-beta.6 (the seasons page's 21 and 23; holiday.cpp, holiday11.cpp; core/holiday_sprites): the holiday's
+// lights - a quad each (holiday_vs, six vertices a light), added over the world. t1 three texels a light: its middle
+// (target pixels), size (pixels), view depth (0: none - over everything); its kind (0 a garland's bulb, 1 a firework's
+// spark, 2 a burst's flash), its streak behind it (pixels), how bright; its colour
+struct HolidayIn {
+    float4 pos : SV_Position;
+    nointerpolation uint k : TEXCOORD0;
+};
+
+HolidayIn holiday_vs(uint id : SV_VertexID) {
+    HolidayIn o;
+    uint k = id / 6, v = id % 6;
+    float2 corner = float2(v == 1 || v == 4 || v == 5 ? 1.0 : -1.0, v == 2 || v == 3 || v == 5 ? 1.0 : -1.0);
+    float4 s = tex1.Load(int3(3 * k, 0, 0));
+    float4 q = tex1.Load(int3(3 * k + 1, 0, 0));
+    float reach = s.z * 3.2 + length(q.yz);
+    float2 px = s.xy + corner * reach;
+    o.pos = float4(px.x * 2.0 / targetSize.x - 1.0, 1.0 - px.y * 2.0 / targetSize.y, 0.0, 1.0);
+    o.k = k;
+    return o;
+}
+
+float4 holiday_ps(HolidayIn i) : SV_Target {
+    float4 s = tex1.Load(int3(3 * i.k, 0, 0));
+    float4 q = tex1.Load(int3(3 * i.k + 1, 0, 0));
+    float3 col = tex1.Load(int3(3 * i.k + 2, 0, 0)).rgb;
+    float2 p = i.pos.xy;
+    if (s.w > 0.0) {  // behind a roof, a wall, the character: hidden
+        float raw = sceneDepth.Load(int3(int2(p), 0));
+        if ((raw >= 0.99999 ? 1e6 : viewDepth(raw)) < s.w - 1.5) discard;
+    }
+    float r = max(s.z, 0.5);
+    float3 o;
+    if (q.x > 1.5) {  // a burst's flash: a soft round glow
+        float d = length(p - s.xy) / r;
+        o = col * exp(-d * d * 2.5) * 0.7;
+    } else {  // a bulb round; a spark along its streak, its tail dimmer
+        float along = 0.0;
+        float d = length(p - s.xy) / r;
+        if (q.x > 0.5 && dot(q.yz, q.yz) > 0.25) {
+            d = segment(p, s.xy, s.xy - q.yz) / r;
+            along = saturate(dot(p - s.xy, -q.yz) / dot(q.yz, q.yz));
+        }
+        float core = smoothstep(1.0, 0.3, d);
+        float halo = exp(-d * d * 0.5);
+        o = (lerp(col, float3(1.0, 1.0, 1.0), 0.55) * core + col * halo * 0.45) * (1.0 - 0.75 * along);
+    }
+    o *= q.w;
+    if (dot(o, o) < 1e-6) discard;
+    return float4(o, 0.0);
 }
 
 // 1.8, a level of a texture's material (materials.cpp): from the picture (t0, its levels read whole, wrapped - the

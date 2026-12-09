@@ -251,6 +251,7 @@ bool Renderer::Impl::createPipelines(std::string& error) {
                    {"half_over_ps", "ps_5_0", &halfOverPs},
                    {"ground_life_ps", "ps_5_0", &groundLifePs},   {"critters_ps", "ps_5_0", &crittersPs},
                    {"critters_vs", "vs_5_0", &crittersVs},        {"material_ps", "ps_5_0", &materialPs},
+                   {"holiday_vs", "vs_5_0", &holidayVs},          {"holiday_ps", "ps_5_0", &holidayPs},  // 3.0.25-b.6
                    {"mirror_vs", "vs_5_0", &mirrorVs},            {"mirror_ps", "ps_5_0", &mirrorPs},
                    {"torch_shadow_vs", "vs_5_0", &torchShadowVs}, {"torch_shadow_ps", "ps_5_0", &torchShadowPs},
                    {"sun_caster_vs", "vs_5_0", &sunCasterVs},     {"sun_caster_ps", "ps_5_0", &sunCasterPs},

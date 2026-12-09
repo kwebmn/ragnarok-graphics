@@ -76,6 +76,8 @@ const EffectNeed kEffectNeeds[] = {
     {"effects.season_snowfall", "effects.weather"},  {"effects.season_blizzard", "effects.weather"},  // 3.0.25-beta.5
     {"effects.season_ice", "effects.water"},         {"effects.season_sea", "effects.water"},
     {"effects.season_falls", "effects.waterfalls"},
+    {"effects.season_windows", "effects.night_windows"},  // 3.0.25-beta.6
+    {"effects.season_wind", "sound.ambience"},       {"effects.season_crunch", "sound.ambience"},
     {"effects.swamp", "effects.water"},              {"effects.world_reflections", "effects.water"},
     {"effects.ripples", "effects.water"},            {"effects.rain_wet", "effects.weather"},
     {"effects.wet_ground", "effects.weather"},       {"effects.night_windows", "effects.materials"},
@@ -140,6 +142,9 @@ void effectGroups(std::vector<Group>& out) {
                     grp.rows.push_back(std::move(s));
                 }
             }
+            // 3.0.25-beta.6: the holiday's days by the seasons' own parts (the garlands, the tree, the fireworks)
+            if (box == "effects.seasons" && findSetting("effects.holiday"))
+                grp.rows.push_back(D("effects.holiday", box).need(keep(switchKey)).need(keep(box)));
         }
         out.push_back(std::move(grp));
     }

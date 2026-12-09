@@ -6,6 +6,8 @@ namespace uagfx {
 // 0.33: whether a map lies under the open sky - a field or a town - by its name: the open sky's effects go over it.
 // Dungeons, houses, towers, castles, instances and the like do not.
 bool outdoors(const std::string& map);
+// 3.0.25-beta.6 (the seasons page's 21: the holiday's garlands on its roofs): a town - outdoors() by its towns' names
+bool town(const std::string& map);
 // 2.6.10: whether the game's own fog is drawn - as the state asks, but under the open sky with no_game_fog
 // 3.0.24-beta.67 (the owner: «простое небо» for the 3D view on «Без ефектів»): in the 3D view under the open sky
 // never - the game's fog, made for its camera from above, stood there as a coloured wall over the sky

@@ -120,3 +120,15 @@ TEST(outdoors_the_new_maps_look_as_the_maps_they_are) {
             std::printf("  %s looks other than %s\n", map.c_str(), was.c_str());
     }
 }
+
+// 3.0.25-beta.6 (the seasons page's 21): the holiday's garlands go on the towns' roofs alone
+TEST(outdoors_the_towns_by_name) {
+    CHECK(town("prontera"));
+    CHECK(town("xmas"));
+    CHECK(town("alberta"));
+    CHECK(town("moscovia"));
+    CHECK(!town("prt_fild08"));
+    CHECK(!town("prt_in"));
+    CHECK(!town("pay_dun00"));
+    CHECK(!town(""));
+}

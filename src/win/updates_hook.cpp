@@ -13,6 +13,8 @@
 
 #include "core/config.hpp"
 #include "core/grf/grf.hpp"
+#include "core/holiday.hpp"
+#include "core/holiday_tree.hpp"
 #include "core/layout.hpp"
 #include "core/read_ahead.hpp"
 #include "core/server_item_names.hpp"
@@ -218,6 +220,37 @@ void* withServerItems(void* self, const char* name, void* data, uint32_t* size) 
     return copy;
 }
 
+// 3.0.25-beta.6 (the seasons page's 22; core/holiday_tree.hpp): Prontera's map with Lutie's tree in it - [effects]
+// holiday_tree with the seasons on (setHolidayTree, from the effects made), on the holiday's days (holiday) by the
+// computer's calendar as the map is read; a copy as withServerItems' (the game's own let go)
+std::atomic<bool> g_treeWanted{false};
+std::atomic<int> g_holiday{holiday::kAuto};
+
+void* withHolidayTree(const char* name, void* data, uint32_t* size) {
+    if (!size || !g_treeWanted.load() || !holiday::treeMap(name)) return data;
+    SYSTEMTIME t{};
+    GetLocalTime(&t);
+    if (!holiday::on(g_holiday.load(), t.wMonth, t.wDay)) return data;
+    std::vector<uint8_t> tree;
+    try {
+        tree = holiday::withTree(static_cast<const uint8_t*>(data), *size);
+    } catch (const std::bad_alloc&) {
+        return data;
+    }
+    if (tree.empty()) {
+        LOG_INFO("holiday: %s is not a map file the tree goes into (another version) - as it is", name);
+        return data;
+    }
+    void* const copy = VirtualAlloc(nullptr, tree.size() + 8, MEM_COMMIT, PAGE_READWRITE);
+    if (!copy) return data;
+    std::memcpy(copy, tree.data(), tree.size());
+    VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
+    *size = uint32_t(tree.size());
+    LOG_INFO("holiday: Lutie's tree in %s - %d models and %d twinkles in the flowerbed by the fountain", name,
+             holiday::kTreeModels, holiday::kTreeTwinkles);
+    return copy;
+}
+
 // The game's file from an update: a copy as the game's own makes it (VirtualAlloc, 8 bytes more; it frees it); else
 // the game's own, its reads one at a time (3.0.18-beta.251)
 void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* size) {
@@ -246,6 +279,7 @@ void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* 
         data = readInTurn(reinterpret_cast<GetDataFn>(g_getData), self, name, size);
         if (!data && name) data = paletteStandIn(self, name, size);  // 3.0.19-beta.1
     }
+    if (data && name) data = withHolidayTree(name, data, size);  // 3.0.25-beta.6
     return data && name ? withServerItems(self, name, data, size) : data;  // 3.0.24-beta.137
 }
 
@@ -278,6 +312,11 @@ bool known(uint32_t entry, const uint8_t* expect) {
 }
 
 }  // namespace
+
+void setHolidayTree(bool wanted, int holiday) {
+    g_holiday.store(holiday);
+    g_treeWanted.store(wanted);
+}
 
 void installUpdates() {
     if (!GetModuleHandleA("dinput.dll")) return;  // the game alone (it imports DINPUT.dll), not setup.exe

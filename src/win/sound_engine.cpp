@@ -11,6 +11,11 @@
 #include <vector>
 
 #include "core/ambience.hpp"
+#include "core/living.hpp"
+#include "core/outdoors.hpp"
+#include "core/seasons.hpp"
+#include "core/trees.hpp"
+#include "core/winter_sound.hpp"
 #include "core/audio_output.hpp"
 #include "core/sound_mix.hpp"
 #include "core/sound_place.hpp"
@@ -95,6 +100,22 @@ struct Engine {
     };
     std::vector<AmbientVoice> ambientVoices;
     unsigned ambientPlayed = 0;
+    // 3.0.25-beta.6 (core/winter_sound.hpp): the winter's - its settings, the snow on the map worked out for them (a
+    // new map or new settings: again), the wind's loop and its voice, the crunches and their voices (taken in turn),
+    // the steps: the last place, the way walked since the last crunch, when it last moved
+    bool winterSeasons = false, winterWind = false, winterCrunch = false;
+    int winterSeason = 0;
+    std::string winterMap = "-";
+    float winterNow = 0.0f;  // 0 - 1: the snow lying (core seasons Look snow, 0.5 and over the depth of winter)
+    std::vector<int16_t> windPcm;
+    IXAudio2SourceVoice* wind = nullptr;
+    bool windGoing = false;
+    std::vector<std::vector<int16_t>> crunchPcm;
+    IXAudio2SourceVoice* crunches[3] = {nullptr, nullptr, nullptr};
+    unsigned crunchNext = 0, crunched = 0;
+    float stepAt[3] = {0, 0, 0}, stepWalked = 0.0f;
+    bool stepKnown = false;
+    uint64_t stepMoved = 0;
 };
 
 Engine& engine() {
@@ -192,6 +213,13 @@ void stop(Engine& e) {
     for (Engine::AmbientVoice& v : e.ambientVoices)  // 3.0.4-beta.7
         if (v.voice) v.voice->DestroyVoice();
     e.ambientVoices.clear();
+    if (e.wind) e.wind->DestroyVoice();  // 3.0.25-beta.6
+    e.wind = nullptr;
+    e.windGoing = false;
+    for (IXAudio2SourceVoice*& c : e.crunches) {
+        if (c) c->DestroyVoice();
+        c = nullptr;
+    }
     if (e.reverb) e.reverb->DestroyVoice();
     e.reverb = nullptr;
     if (e.master) e.master->DestroyVoice();
@@ -341,6 +369,98 @@ std::string lowerName(std::string s) {
 void quietAmbient(Engine& e) {
     for (Engine::AmbientVoice& v : e.ambientVoices)
         if (v.voice) v.voice->SetVolume(0.0f, XAUDIO2_COMMIT_NOW);
+    if (e.wind) e.wind->SetVolume(0.0f, XAUDIO2_COMMIT_NOW);  // 3.0.25-beta.6
+}
+
+// 3.0.25-beta.6: a mono voice of ours (core/winter_sound's 16-bit at kWinterRate) straight on the master, in the
+// middle of the speakers
+constexpr UINT32 kWinterRate = 22050;
+IXAudio2SourceVoice* winterVoice(Engine& e) {
+    WAVEFORMATEX f{};
+    f.wFormatTag = WAVE_FORMAT_PCM;
+    f.nChannels = 1;
+    f.nSamplesPerSec = kWinterRate;
+    f.wBitsPerSample = 16;
+    f.nBlockAlign = 2;
+    f.nAvgBytesPerSec = kWinterRate * 2;
+    XAUDIO2_SEND_DESCRIPTOR send{0, e.master};
+    XAUDIO2_VOICE_SENDS list{1, &send};
+    IXAudio2SourceVoice* made = nullptr;
+    if (FAILED(e.x->CreateSourceVoice(&made, &f, 0, 2.0f, nullptr, &list, nullptr))) return nullptr;
+    float pan[16] = {};
+    sound::pan(0.0f, e.angles, pan);
+    made->SetOutputMatrix(e.master, 1, e.outChannels, pan, XAUDIO2_COMMIT_NOW);
+    return made;
+}
+
+// the snow lying on `map` by the settings, as the renderer works it out (Impl::takeSeason): 0 - 1
+float winterOf(const Engine& e, const std::string& map) {
+    if (!e.winterSeasons || map.empty() || map == "-" || !outdoors(map)) return 0.0f;
+    const int month = seasons::monthFor(e.winterSeason, trees::monthNow());
+    const living::Place place =
+        living::placeOf(map, true, trees::seasonOf(map, month) == trees::Season::Autumn);
+    return std::clamp(seasons::of(map, month, true, place).snow / 0.5f, 0.0f, 1.0f);
+}
+
+// The winter's own sounds over the map's (`volume` the world sounds'): the wind's loop while the snow lies, a crunch
+// each two cells (ten units) the character walks on it - none for a jump (a warp, a teleport) or standing
+void winterFrame(Engine& e, const float at[3], float volume, uint64_t now) {
+    const bool blowing = e.winterWind && e.winterNow > 0.0f;
+    if (blowing && !e.wind) {
+        if (e.windPcm.empty()) e.windPcm = winter_sound::windLoop(int(kWinterRate));
+        e.wind = winterVoice(e);
+        if (e.wind) {
+            XAUDIO2_BUFFER b{};
+            b.AudioBytes = UINT32(e.windPcm.size() * 2);
+            b.pAudioData = reinterpret_cast<const BYTE*>(e.windPcm.data());
+            b.LoopCount = XAUDIO2_LOOP_INFINITE;
+            if (FAILED(e.wind->SubmitSourceBuffer(&b, nullptr))) {
+                e.wind->DestroyVoice();
+                e.wind = nullptr;
+            }
+        }
+    }
+    if (e.wind) {
+        if (blowing != e.windGoing) {
+            if (blowing) e.wind->Start(0, XAUDIO2_COMMIT_NOW);
+            else e.wind->Stop(0, XAUDIO2_COMMIT_NOW);
+            e.windGoing = blowing;
+        }
+        e.wind->SetVolume(blowing ? volume * 0.3f * e.winterNow : 0.0f, XAUDIO2_COMMIT_NOW);
+    }
+    const bool crunching = e.winterCrunch && e.winterNow > 0.3f;
+    if (!crunching || !e.stepKnown) {
+        std::copy(at, at + 3, e.stepAt);
+        e.stepKnown = true;
+        e.stepWalked = 5.0f;  // the first crunch a cell after setting off
+        return;
+    }
+    const float step = std::hypot(at[0] - e.stepAt[0], at[2] - e.stepAt[2]);
+    std::copy(at, at + 3, e.stepAt);
+    if (step > 30.0f) {  // a warp or a teleport, not a step
+        e.stepWalked = 5.0f;
+        return;
+    }
+    if (step > 0.01f) e.stepMoved = now;
+    else if (now - e.stepMoved > 250) e.stepWalked = 5.0f;  // standing: the next walk's first crunch soon
+    e.stepWalked += step;
+    if (e.stepWalked < 10.0f) return;
+    e.stepWalked -= 10.0f;
+    if (e.crunchPcm.empty())
+        for (uint32_t k = 0; k < 4; ++k) e.crunchPcm.push_back(winter_sound::crunch(int(kWinterRate), k + 1));
+    IXAudio2SourceVoice*& v = e.crunches[e.crunchNext % 3];
+    const std::vector<int16_t>& pcm = e.crunchPcm[(e.crunchNext / 3 + e.crunchNext) % e.crunchPcm.size()];
+    ++e.crunchNext;
+    if (!v) v = winterVoice(e);
+    if (!v) return;
+    v->Stop(0, XAUDIO2_COMMIT_NOW);
+    v->FlushSourceBuffers();
+    XAUDIO2_BUFFER b{};
+    b.Flags = XAUDIO2_END_OF_STREAM;
+    b.AudioBytes = UINT32(pcm.size() * 2);
+    b.pAudioData = reinterpret_cast<const BYTE*>(pcm.data());
+    v->SetVolume(volume * 0.5f * e.winterNow, XAUDIO2_COMMIT_NOW);
+    if (SUCCEEDED(v->SubmitSourceBuffer(&b, nullptr)) && SUCCEEDED(v->Start(0, XAUDIO2_COMMIT_NOW))) ++e.crunched;
 }
 
 // 3.0.4-beta.7 (the user's idea 6): the map's own sounds around the character - its .rsw's sound objects (read at
@@ -366,15 +486,27 @@ void ambienceFrame(Engine& e, const std::string& map, uint64_t now) {
                 e.ambientSounds[f.first] = s;
         }
     }
+    if (map != e.winterMap) {  // 3.0.25-beta.6: the winter on this map (new settings set winterMap to "-")
+        e.winterMap = map;
+        e.winterNow = winterOf(e, map);
+        e.stepKnown = false;
+        if (e.winterNow > 0.0f && (e.winterWind || e.winterCrunch))
+            LOG_INFO("world sounds: winter on %s (%.2f)%s%s", map.c_str(), double(e.winterNow),
+                     e.winterWind ? " - its birds and insects quiet, the brooks lower, the wind" : "",
+                     e.winterCrunch ? " - the steps crunch" : "");
+    }
     float at[3], rx = 1, rz = 0, fx = 0, fz = 1;
     const bool sounding = *reinterpret_cast<const int*>(uintptr_t(kSoundMode)) != 0 &&
                           *reinterpret_cast<const int*>(uintptr_t(kEffectsOn)) != 0;
-    if (e.ambientSounds.empty() || !sounding || !listenerAt(at) || !camera(rx, rz, fx, fz)) {
+    if (!sounding || !listenerAt(at) || !camera(rx, rz, fx, fz)) {
         quietAmbient(e);
         return;
     }
     const float volume = float(std::clamp(*reinterpret_cast<const int*>(uintptr_t(kEffectsVolume)), 0, 127)) / 127.0f *
                          float(std::clamp(e.ambienceVolume, 0, 100)) / 100.0f;
+    winterFrame(e, at, volume, now);  // 3.0.25-beta.6: on a map with no sounds of its own too
+    if (e.ambientSounds.empty()) return;
+    const float winter = e.winterWind ? e.winterNow : 0.0f;
     std::vector<bool> heard(e.ambientVoices.size(), false);
     for (const ambience::Heard& h : ambience::heard(e.ambient.sounds, at[0], at[1], at[2], rx, rz, fx, fz)) {
         const rsw::Sound& src = e.ambient.sounds[h.source];
@@ -412,7 +544,7 @@ void ambienceFrame(Engine& e, const std::string& map, uint64_t now) {
             const float wet = sendFor(e) * 0.5f, send[4] = {wet, wet, wet, wet};
             v.voice->SetOutputMatrix(e.reverb, s.channels, 2, send, XAUDIO2_COMMIT_NOW);
         }
-        v.voice->SetVolume(h.gain * volume, XAUDIO2_COMMIT_NOW);
+        v.voice->SetVolume(h.gain * volume * winter_sound::gainIn(file, winter), XAUDIO2_COMMIT_NOW);
         if (now < v.next) continue;
         const uint64_t lengthMs = uint64_t(s.bytes) * 1000 / std::max<uint64_t>(uint64_t(s.rate) * s.blockAlign, 1);
         XAUDIO2_BUFFER b{};
@@ -428,11 +560,12 @@ void ambienceFrame(Engine& e, const std::string& map, uint64_t now) {
     for (size_t i = 0; i < e.ambientVoices.size(); ++i)
         if (!heard[i] && e.ambientVoices[i].voice) e.ambientVoices[i].voice->SetVolume(0.0f, XAUDIO2_COMMIT_NOW);
     static uint64_t said = 0;  // what they did, once a minute
-    if (now - said > 60000 && e.ambientPlayed) {
+    if (now - said > 60000 && (e.ambientPlayed || e.crunched)) {
         said = now;
-        LOG_INFO("world sounds: %u played in the last minute on %s (%u files' voices)", e.ambientPlayed,
-                 e.ambienceMap.c_str(), unsigned(e.ambientVoices.size()));
+        LOG_INFO("world sounds: %u played in the last minute on %s (%u files' voices), %u steps crunched",
+                 e.ambientPlayed, e.ambienceMap.c_str(), unsigned(e.ambientVoices.size()), e.crunched);
         e.ambientPlayed = 0;
+        e.crunched = 0;
     }
 }
 
@@ -443,6 +576,17 @@ void configureAmbience(bool on, int volume) {
     if (e.ambience && !on) quietAmbient(e);
     e.ambience = on;
     e.ambienceVolume = volume;
+}
+
+void configureWinter(bool seasons, int season, bool wind, bool crunch) {
+    Engine& e = engine();
+    if (e.winterSeasons == seasons && e.winterSeason == season && e.winterWind == wind && e.winterCrunch == crunch)
+        return;
+    e.winterSeasons = seasons;
+    e.winterSeason = season;
+    e.winterWind = wind;
+    e.winterCrunch = crunch;
+    e.winterMap = "-";  // worked out again at the next frame
 }
 
 int playing() {

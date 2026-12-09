@@ -493,6 +493,7 @@ struct EffectSettings {
     int dayNow = -1;
     int clock = 0;  // 2.6.11: daylight::Clock - the computer's clock (0), or a moment the player chose
     int season = 0;  // 2.6.22: seasons::Choice - the computer's calendar (0), or a season the player chose
+    int holiday = 0;  // 3.0.25-beta.6: core/holiday's - its days by the calendar (0), always (1), never (2)
     int weatherKind = 0;  // 2.6.22: weather::Choice - the map's own (0), clear, or a weather the player chose
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 2): [effects] timelapse_speed - Ctrl+Shift+T's minutes of the day
     // a second (core daylight::Lapse); 12: an hour in 5 s, the day in 2 minutes
@@ -684,6 +685,14 @@ struct EffectSettings {
     bool seasonSky = true;       // seasons: the 3D view's winter sky and the far land under snow
     bool seasonShortDay = true;  // seasons: the winter's day shorter by the computer's clock
     bool seasonCool = true;      // seasons: the picture a little cooler while the snow lies
+    // 3.0.25-beta.6 (the seasons page's 20-25): the towns' winter and the holiday
+    bool seasonRoofs = true;       // seasons: the roofs white under the snow, their edges drawn
+    bool seasonWindows = true;     // seasons: the windows lit at dusk in winter (night_windows)
+    bool seasonWind = true;        // seasons: the winter's wind, birds and insects quiet, brooks lower (ambience)
+    bool seasonCrunch = true;      // seasons: the steps crunch on the snow
+    bool holidayGarlands = true;   // seasons, the holiday: coloured lights along the towns' roofs
+    bool holidayTree = true;       // seasons, the holiday: Lutie's tree on Prontera's square
+    bool holidayFireworks = true;  // seasons, the holiday: the new year's fireworks
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

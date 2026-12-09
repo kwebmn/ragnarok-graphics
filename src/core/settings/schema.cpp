@@ -1184,6 +1184,10 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "season", Page::Effects, Control::Choice, 0, 0, 0, {"auto", "spring", "summer", "autumn", "winter"},
          {Text::FxSeasonAuto, Text::FxSeasonSpring, Text::FxSeasonSummer, Text::FxSeasonAutumn, Text::FxSeasonWinter},
          Text::FxSeason, Text::FxSeasonHint, ""},
+        // 3.0.25-beta.6: the holiday (core/holiday.hpp) - its days by the calendar, always, never
+        {"effects", "holiday", Page::Effects, Control::Choice, 0, 0, 0, {"auto", "always", "never"},
+         {Text::FxHolidayAuto, Text::FxHolidayAlways, Text::FxHolidayNever}, Text::FxHoliday, Text::FxHolidayHint,
+         ""},
         // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 2, 3): Ctrl+Shift+T's minutes a second; the year's change
         // seconds
         {"effects", "timelapse_speed", Page::Effects, Control::Slider, 1, 60, 1, {}, {}, Text::FxTimelapseSpeed,
@@ -1271,6 +1275,22 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonShortDayHint, "", &E::seasonShortDay},
         {"effects", "season_cool", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonCool,
          Text::FxSeasonCoolHint, "", &E::seasonCool},
+        // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page's 20-25): the towns' winter, its
+        // sounds and the holiday's parts
+        {"effects", "season_roofs", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonRoofs,
+         Text::FxSeasonRoofsHint, "", &E::seasonRoofs},
+        {"effects", "season_windows", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonWindows,
+         Text::FxSeasonWindowsHint, "", &E::seasonWindows},
+        {"effects", "season_wind", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonWind,
+         Text::FxSeasonWindHint, "", &E::seasonWind},
+        {"effects", "season_crunch", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonCrunch,
+         Text::FxSeasonCrunchHint, "", &E::seasonCrunch},
+        {"effects", "holiday_garlands", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxHolidayGarlands, Text::FxHolidayGarlandsHint, "", &E::holidayGarlands},
+        {"effects", "holiday_tree", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHolidayTree,
+         Text::FxHolidayTreeHint, "", &E::holidayTree},
+        {"effects", "holiday_fireworks", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxHolidayFireworks, Text::FxHolidayFireworksHint, "", &E::holidayFireworks},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,
@@ -1891,6 +1911,9 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
                             : size_t(kSkillSoft)];
     if (k == "effects.season")  // 2.6.22
         return s.tokens[c.effects.season > 0 && c.effects.season < int(s.tokens.size()) ? size_t(c.effects.season) : 0];
+    if (k == "effects.holiday")  // 3.0.25-beta.6
+        return s.tokens[c.effects.holiday > 0 && c.effects.holiday < int(s.tokens.size()) ? size_t(c.effects.holiday)
+                                                                                           : 0];
     if (k == "effects.weather_kind")  // 2.6.22
         return s.tokens[c.effects.weatherKind > 0 && c.effects.weatherKind < int(s.tokens.size())
                             ? size_t(c.effects.weatherKind)

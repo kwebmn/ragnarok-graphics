@@ -280,6 +280,10 @@ Renderer11::~Renderer11() {
     drop(crittersPs_);
     drop(crittersDataSrv_);
     drop(crittersData_);
+    drop(holidayVs_);  // 3.0.25-beta.6
+    drop(holidayPs_);
+    drop(holidayDataSrv_);
+    drop(holidayData_);
     drop(shaftsPs_);
     dropTarget(shafts_);  // 2.5.7
     drop(hillsSrv_);  // 2.5.9
@@ -521,7 +525,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
         bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
         bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
         bool lean = false;      // 2.5: with UAGFX_LEAN (draw_lean_ps: the world's extras left out)
-    } wants[77] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
+    } wants[79] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
                    {"present_vs", vs, shaderSource(), {}}, {"present_ps", ps, shaderSource(), {}},
                    {"clear_vs", vs, kClearSource, {}},     {"clear_ps", ps, kClearSource, {}},
                    {"grade_ps", ps, shaderSource(), {}},  // 0.59: the colours (Effects page)
@@ -589,7 +593,9 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
                    {"sky3d_haze_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
                    {"meadow_hold_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.110: the 3D grass's roots held
                    {"meadow_near_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.124: the nearest blade
-                   {"water_sky_ps", ps, shaderSource(), {}, true}};  // 3.0.24-beta.129: the sky the water reflects
+                   {"water_sky_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.129: the sky the water reflects
+                   {"holiday_vs", vs, shaderSource(), {}, true},    // 3.0.25-beta.6: the holiday's lights
+                   {"holiday_ps", ps, shaderSource(), {}, true}};
     const uint64_t key = shader_cache::keyOf(std::string(shaderSource()) + kClearSource + "direct3d 11");
     std::vector<shader_cache::Shader> kept;
     {
@@ -751,6 +757,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
     if (wants[74].code.empty() || !psOf(wants[74], grass3dHoldPs_)) grass3dHoldPs_ = nullptr;  // 3.0.24-beta.110
     if (wants[75].code.empty() || !psOf(wants[75], grass3dNearestPs_)) grass3dNearestPs_ = nullptr;  // .124
     if (wants[76].code.empty() || !psOf(wants[76], waterSkyPs_)) waterSkyPs_ = nullptr;  // 3.0.24-beta.129
+    if (wants[77].code.empty() || !vsOf(wants[77], holidayVs_)) holidayVs_ = nullptr;  // 3.0.25-beta.6
+    if (wants[78].code.empty() || !psOf(wants[78], holidayPs_)) holidayPs_ = nullptr;
     if (!wants[1].safe && !wants[22].safe) {  // 2.5.16: none where the player's compiler took the draw shader badly
         std::vector<shader_cache::Shader> all;
         for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
@@ -1512,7 +1520,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     // torches' light before them
     // 0.90: a pass of the driver's own draws over what the game drew so far: the gathered call goes first
     if (s.ui && worldDrawn_ && (!stepsDone_ || !nightDone_ || !lightDone_ || !floorDone_ || !mistDone_ ||
-                                !sky3dDone_ || !shaftsDone_ || !heatDone_ || !bloomDone_ ||
+                                !sky3dDone_ || !holidayDone_ || !shaftsDone_ || !heatDone_ || !bloomDone_ ||
                                 !gradeDone_ || !weatherDone_ || !darknessLaid_ || !silhouetteLaid_))
         flushBatch();
     if (s.ui && worldDrawn_ && !stepsDone_) applySteps();  // 2.5.2: on the ground, under the night
@@ -1525,6 +1533,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (s.ui && worldDrawn_ && !floorDone_) applyFloorReflections();  // 2.5.3: lit, before the mists
     if (s.ui && worldDrawn_ && !mistDone_) applyMist();  // 2.5: over the ground, before the colours
     if (s.ui && worldDrawn_ && !sky3dDone_) applySky3d();  // 3.0.19-beta.6: the 3D view's sky and haze
+    if (s.ui && worldDrawn_ && !holidayDone_) applyHoliday();  // 3.0.25-beta.6: the garlands, the fireworks
     if (s.ui && worldDrawn_ && !shaftsDone_) applyShafts();  // 2.5.5: the light in the air
     if (s.ui && worldDrawn_ && !heatDone_) applyHeat();  // 2.5.3: the hot air over all of that
     if (s.ui && worldDrawn_ && !bloomDone_) applyBloom();  // 2.5.2: before the colours (ao.cpp finishWorld)
@@ -2803,6 +2812,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     }
     if (ai_) ai_->work();  // 0.47: the AI textures' pictures read meanwhile go in
     collectVariants();     // 2.5.16: the draw shaders made meanwhile
+    mapWorld_.setGarlands(garlandsWanted());  // 3.0.25-beta.6: a town's garlands read with it
     mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
     trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
@@ -2853,6 +2863,10 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
         // it was counted into the mists' (they end at once when off)
         pmark("the sky and the horizon");
         applySky3d();
+    }
+    if (worldDrawn_ && !holidayDone_) {  // 3.0.25-beta.6
+        pmark("holiday lights");
+        applyHoliday();
     }
     if (worldDrawn_ && !shaftsDone_) {
         pmark(effectName11(kTimeShafts11));
@@ -2924,6 +2938,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     lightDone_ = nightDone_ = dayKept_ = dayWanted_ = false;  // 0.61, 0.63, 2.7.47, 3.0.5-beta.20
     mistDone_ = weatherDone_ = false;  // 2.5
     sky3dDone_ = false;  // 3.0.19-beta.6
+    holidayDone_ = false;  // 3.0.25-beta.6
     skyFillDone_ = false;  // 3.0.20-beta.48
     frameFogSeen_ = false;  // 3.0.22-beta.19
     frameRoom_ = -1;       // 3.0.20-beta.59
@@ -3635,7 +3650,7 @@ void Renderer11::applyGroundLife() {
         c.sourceClamp[1] = float(troddenHeight_);
     }
     if (!groundLifeLogged_)
-        LOG_INFO("living ground: on %s (%s%s%s%s, Direct3D 11), the snow %.2f%s%s", map_.c_str(),
+        LOG_INFO("living ground: on %s (%s%s%s%s, Direct3D 11), the snow %.2f%s%s%s", map_.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
@@ -3645,7 +3660,8 @@ void Renderer11::applyGroundLife() {
                                             : "",
                  (ways & 1) && paths ? ", the trodden paths" : "", double(c.sourceRect[0]),
                  (ways & 2) && paths ? ", its roads packed" : "",
-                 (ways & 4) && paths ? ", the paths trodden in it" : "");
+                 (ways & 4) && paths ? ", the paths trodden in it" : "",
+                 (ways & 8) && paths ? ", the roofs white" : "");  // 3.0.25-beta.6
     groundLifeLogged_ = true;
     worldPass(groundLifePs_, c, 1, 1, depthSrv_, nullptr, paths);
 }
