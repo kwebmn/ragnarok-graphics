@@ -31,6 +31,18 @@ struct Held {
 };
 Held hold(Mode mode, bool free, uint32_t world, const float fields[6]);
 bool resumesHeld(const Held& h, Mode wanted, uint32_t world);
+// 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check: after the 3D view, where it had looked south, the game's
+// own camera stayed turned so, a house over the character): the game's own camera turned back as the 3D view ends.
+// `before` its turn as the view began (the game's turn target, degrees) on `beforeMap`; on that map still - that turn
+// (north, or the player's own); on another - the turn that map's start put (`started`: camera::mapStartTurn - a
+// building's 45, a map's own), none put (outdoors the game keeps the turn it had) - `before`; `before` not a number -
+// the start's, else the game's launch turn, north
+struct TurnBack {
+    enum class Why : uint8_t { Before, MapStart, KeptOutdoors, Launch };
+    float yaw = 0.0f;
+    Why why = Why::Before;
+};
+TurnBack turnBack(float before, const std::string& beforeMap, const std::string& mapNow, std::optional<float> started);
 
 constexpr float kGameFov = 15.0f;    // the game's own vertical field of view (degrees)
 constexpr float kFirstFov = 70.0f;   // from the eyes

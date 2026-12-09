@@ -94,6 +94,11 @@ struct State {
     int sightTold = 0;
     bool uprightTold = false;
     float zoomAtEntry = 0.0f;  // 3.0.19-beta.15: the game's zoom as the 3D view began (the wheel moves from there)
+    // 3.0.25-beta.12: the game's own camera's turn as the 3D view began and the map it began on - turned back to as it
+    // ends (core view3d::turnBack); owed when the world was left in it (the login, the character list)
+    float turnBefore = 0.0f;
+    std::string turnBeforeMap;
+    bool turnBeforeKnown = false, turnBackOwed = false;
     DWORD pulledAt = 0;        // 3.0.19-beta.15: brought in last - out again only kOutAfterMs later
     std::vector<view3d::Box> wayBoxes;  // 3.0.19-beta.12: the models on the way back this frame
     std::vector<uint32_t> waySeen;
@@ -778,6 +783,24 @@ constexpr uint32_t kHeldFields[6] = {kYaw, kYawTo, kTilt, kTiltTo, 0x24, kDistan
 
 double preciseNow();
 
+// 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check: after the 3D view, where it had looked south, the game's own
+// camera stayed turned so, a house over the character): the game's own camera turned back as the 3D view ends (core
+// view3d::turnBack) - at once, the turn and its target: the 2D view as it was, not the way the 3D view last looked
+void turnGameCameraBack(State& s, uint32_t view) {
+    if (!s.turnBeforeKnown) return;
+    s.turnBeforeKnown = s.turnBackOwed = false;
+    const std::string now = readGameMap();
+    const view3d::TurnBack t = view3d::turnBack(s.turnBefore, s.turnBeforeMap, now, readMapStartTurn());
+    const float looked = *at(view, kYawTo);
+    *at(view, kYaw) = t.yaw;
+    *at(view, kYawTo) = t.yaw;
+    static const char* const kWhy[] = {"as before the view", "as the map's start puts it",
+                                       "kept outdoors as before the view", "the game's launch turn"};
+    LOG_INFO("3D view: the game's own camera turned back to %.1f on %s - %s (the 3D view looked at %.1f; it began on %s "
+             "at %.1f)", double(t.yaw), now.c_str(), kWhy[int(t.why)], double(looked), s.turnBeforeMap.c_str(),
+             double(s.turnBefore));
+}
+
 void switchTo(State& s, uint32_t view) {
     const view3d::Mode from = s.mode, to = s.wanted;
     // 3.0.22-beta.30: Pause - the game's own camera meanwhile, all of the 3D view kept (Held) and the fields it wrote
@@ -800,6 +823,8 @@ void switchTo(State& s, uint32_t view) {
                  s.look.pitch, fields[5], s.behindNow);
         return;
     }
+    // 3.0.25-beta.12: Pause's view asked anew keeps the turn before its first beginning (the game's holds the view's)
+    const bool afterHold = from == view3d::Mode::Off && s.held.on;
     if (from == view3d::Mode::Off && s.held.on) {
         uint32_t world = 0;
         readGame(view + kViewWorld, &world, 4);
@@ -832,6 +857,11 @@ void switchTo(State& s, uint32_t view) {
     s.centred = false;
     if (from == view3d::Mode::Off && to != view3d::Mode::Off) {
         s.look.yaw = *at(view, kYawTo);  // from the game's own turn
+        if (!afterHold && !s.turnBackOwed) {  // 3.0.25-beta.12: the turn to give back as it ends
+            s.turnBefore = *at(view, kYawTo);
+            s.turnBeforeMap = readGameMap();
+            s.turnBeforeKnown = true;
+        }
         s.look.pitch = to == view3d::Mode::First ? 0.0f : -12.0f;
         s.wroteYaw = -1.0f;
         s.wroteTilt = 0.0f;
@@ -842,6 +872,7 @@ void switchTo(State& s, uint32_t view) {
     } else if (to == view3d::Mode::Off) {
         walkmodewin::setOn(s.walkBefore);  // the cursor the Windows one again, at the crosshair: above (.11, .18)
         s.locked = s.aimed = 0;
+        turnGameCameraBack(s, view);  // 3.0.25-beta.12
     } else if (to == view3d::Mode::First) {  // 3.0.19-beta.15: from behind looking down - level, not at the feet
         s.look.pitch = std::clamp(s.look.pitch + 12.0f, -25.0f, 25.0f);
     }
@@ -984,6 +1015,7 @@ void __attribute__((thiscall)) build(uint32_t view) {
     // 3.0.19-beta.18: the last frame's distance; 3.0.19-beta.37: the free camera's as from behind (seen, unless near)
     s.ownOut = view3d::ownOut(s.free ? view3d::Mode::Behind : s.mode, s.behindNow, s.ownOut);
     if (s.mode == view3d::Mode::Off) {
+        if (s.turnBackOwed && inGameWorld()) turnGameCameraBack(s, view);  // 3.0.25-beta.12: the world left in it
         original(view);
         // 3.0.19-beta.14 (R-W5K25A: the world left in the 3D view - a disconnect - and the next map drawn with its 60
         // degrees, our own models off their places): the game's own projection kept each frame (only written when off)
@@ -1396,6 +1428,7 @@ void frame(const Config& config) {
     }
     if (s.mode != view3d::Mode::Off && !inGameWorld()) {  // the login, the character list: the game's own
         s.mode = s.wanted = view3d::Mode::Off;
+        s.turnBackOwed = s.turnBeforeKnown;  // 3.0.25-beta.12: the game's camera turned back on its next world
         walkmodewin::setOn(s.walkBefore);
         release(s);  // 3.0.19-beta.11
         s.locked = s.aimed = 0;

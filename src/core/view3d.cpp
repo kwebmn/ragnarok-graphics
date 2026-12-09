@@ -43,6 +43,14 @@ bool resumesHeld(const Held& h, Mode wanted, uint32_t world) {
     return h.on && wanted == h.mode && world == h.world;
 }
 
+TurnBack turnBack(float before, const std::string& beforeMap, const std::string& mapNow, std::optional<float> started) {
+    using Why = TurnBack::Why;
+    if (!std::isfinite(before)) return started ? TurnBack{*started, Why::MapStart} : TurnBack{0.0f, Why::Launch};
+    if (mapNow == beforeMap) return {before, Why::Before};
+    if (started) return {*started, Why::MapStart};
+    return {before, Why::KeptOutdoors};
+}
+
 Mode next(Mode m) {
     switch (m) {
         case Mode::Off: return Mode::Behind;
