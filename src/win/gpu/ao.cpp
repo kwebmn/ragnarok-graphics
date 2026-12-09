@@ -483,8 +483,19 @@ bool Renderer::Impl::applyGrass3d() {
     }
     ID3D12Resource* found = hold ? grass3dRootsNow : grass3dRoots;
     D3D12_RESOURCE_STATES& foundState = hold ? grass3dRootsNowState : grass3dRootsState;
+    // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 8): the winter's straw - sourceRect.x the snow
+    // lying, t0 the map's cells (none on a painted road), hole 6-7 how many across and down (0: not known)
+    UINT roots0 = sceneColorSrv;
+    if (const float winter = winterMeadow(); winter > 0.0f) {
+        c.sourceRect[0] = winter;
+        if (troddenMade() && uploadTrodden()) {
+            roots0 = troddenSrv;
+            c.hole[6] = float(troddenWidth);
+            c.hole[7] = float(troddenHeight);
+        }
+    }
     if (!effectPass(grass3dRootsPipeline, found, foundState, rtvHandle(hold ? kRtvGrassRootsNow : kRtvGrassRoots),
-                    grid.side, grid.side * grid.rings, c, sceneColorSrv, true, held ? trampleSrv : sceneColorSrv,
+                    grid.side, grid.side * grid.rings, c, roots0, true, held ? trampleSrv : sceneColorSrv,
                     nullptr, 3, cells))
         return false;
     transition(found, foundState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -933,22 +944,26 @@ bool Renderer::Impl::applyGroundLife() {
     }
     c.sharpen = waterTime();
     // 3.0.25-beta.3: the trodden paths - t1 their cells (the tread, the ground's height), twin.y on, twin.w a cell's
-    // side, sourceClamp.xy the cells across and down
+    // side, sourceClamp.xy the cells across and down. 3.0.25-beta.4: twin.y the ways shown (groundWays) - the winter's
+    // roads and paths under its snow too
     UINT paths = kNoSrv;
-    if (troddenShown() && uploadTrodden()) {
+    const int ways = groundWays();
+    if (ways && uploadTrodden()) {
         paths = troddenSrv;
-        c.twin[1] = 1.0f;
+        c.twin[1] = float(ways);
         c.twin[3] = trodden::kCellSide;
         c.sourceClamp[0] = float(troddenWidth);
         c.sourceClamp[1] = float(troddenHeight);
     }
     if (!groundLifeLogged)
-        LOG_INFO("living ground: on %s (%s%s%s%s)", mapName.c_str(),
+        LOG_INFO("living ground: on %s (%s%s%s%s), the snow %.2f%s%s", mapName.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
                  seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "",
-                 paths != kNoSrv ? ", the trodden paths" : "");
+                 (ways & 1) && paths != kNoSrv ? ", the trodden paths" : "", double(c.sourceRect[0]),
+                 (ways & 2) && paths != kNoSrv ? ", its roads packed" : "",
+                 (ways & 4) && paths != kNoSrv ? ", the paths trodden in it" : "");
     groundLifeLogged = true;
     return worldPass(pso, w, h, c, sceneColorSrv, true, paths);
 }
@@ -1078,6 +1093,7 @@ bool Renderer::Impl::applySteps() {
     c.twin[0] = float(kind);
     c.twin[1] = float(tiles.columns);  // twinY by twinW tiles
     c.twin[2] = float(tiles.rows);
+    if (kind == 1 && winterSnowLies()) c.sourceRect[0] = mapYear.snow;  // 3.0.25-beta.4: where the winter's lies
     if (!stepsLogged)
         LOG_INFO("footprints: %s on %s (tiles of %d pixels, %dx%d)", kind == 1 ? "in the snow"
                                                                      : kind == 2 ? "in the sand"

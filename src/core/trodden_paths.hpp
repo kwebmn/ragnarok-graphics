@@ -48,7 +48,8 @@ constexpr float kThinFrom = 0.35f, kThinSpread = 0.35f;
 bool thinned(const Mask& m, float worldX, float worldZ);
 // [effects] trodden_paths: the card's texels - 2 floats a cell, row by row from y 0: its tread 0-1 and its ground's
 // height (the world's y, up is -y: the mean of the .gat's corners, the game's own height there); empty when the
-// heights are another map's (another size)
-std::vector<float> texels(const Mask& m, const groundway::Heights& heights);
+// heights are another map's (another size). 3.0.25-beta.4: `road` as build's (1 a road the map's makers painted) -
+// such a cell's tread + 2 (the winter's roads under trodden snow); another size than the mask's: none marked
+std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road = {});
 
 }  // namespace uagfx::trodden

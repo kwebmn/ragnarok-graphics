@@ -233,6 +233,7 @@ EffectSettings effectsOff() {
     e.fixGlowSquare = false;  // 3.0.24-beta.146
     // 2.4: the parts of the effects
     e.waterFoam = e.waterGlints = e.caustics = e.waterfalls = e.stepDust = e.seasonSnow = false;
+    e.seasonRoads = e.seasonPaths = e.seasonTreeSnow = false;  // 3.0.25-beta.4
     e.seasonGrass = e.pollen = e.indoorDust = e.rainSplashes = e.desertHeat = e.sandstorm = false;
     e.moonLight = e.firefliesLight = e.moonBeams = e.lightOrbs = false;  // 2.7.18; 2.7.20; 2.7.25
     e.portalNew = false;  // 2.7.48

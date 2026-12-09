@@ -29,6 +29,8 @@ TEST(effect_parts_have_their_own_boxes_under_the_effect) {
         {"effects.water", "effects.caustics"},         {"effects.water", "effects.waterfalls"},
         {"effects.footprints", "effects.step_dust"},
         {"effects.seasons", "effects.season_snow"},    {"effects.seasons", "effects.season_grass"},
+        {"effects.seasons", "effects.season_roads"},   {"effects.seasons", "effects.season_paths"},  // 3.0.25-beta.4
+        {"effects.seasons", "effects.season_tree_snow"},
         {"effects.motes", "effects.pollen"},           {"effects.motes", "effects.indoor_dust"},
         {"effects.weather", "effects.rain_splashes"},  {"effects.heat", "effects.desert_heat"},
         {"effects.shafts", "effects.sky_rays"},        {"effects.tree_tints", "effects.tree_seasons"},

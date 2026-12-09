@@ -51,7 +51,7 @@ std::shared_ptr<const TroddenWorker::Made> make(win::gamefiles::Reader& files, c
     made->map = map;
     const bool roads = road.size() == cells.walk.size();
     made->mask = trodden::build(cells, warps, roads ? road : std::vector<uint8_t>{});
-    made->texels = trodden::texels(made->mask, heights);
+    made->texels = trodden::texels(made->mask, heights, roads ? road : std::vector<uint8_t>{});  // 3.0.25-beta.4
     size_t trod = 0;
     for (uint8_t t : made->mask.tread) trod += t >= 64 ? 1 : 0;
     LOG_INFO("trodden paths: %s - %zu warps joined, %zu of its %dx%d cells trodden%s, in %llu ms", map.c_str(),

@@ -12,6 +12,43 @@ const std::vector<Check>& all() {
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
         // of one place merged into one card each
+        // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page, winter's first beta): Lutie's
+        // snow by the land's winter, its roads and paths, the prints in it, rime and snow on the trees, the 3D grass's
+        // straw; Direct3D 11 as 12
+        {"winter_25b4", "3.0.25-beta.4", "effects.seasons",
+         {"Winter on the maps: Lutie's snow, packed roads, rime, snowy pines",
+          "Зима на картах: сніг як у Лютіє, утоптані дороги, іній, ялини в снігу",
+          "Зима на картах: снег как в Лютие, утоптанные дороги, иней, ели в снегу"},
+         {"Turn on Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» and its boxes under it («Snow "
+          "in winter», «Roads of packed snow», «Paths trodden in the snow», «Snow on the trees», «Grass by the "
+          "season»); «Season» → «Winter» for January's deep snow. On prt_fild08 south of Prontera: the ground under "
+          "whole snow, cool white in the light and grey in the map's own shadows; the painted road packed, greyer, the "
+          "earth showing here and there; the paths between the portals trodden in it; the crowns in rime, snow on the "
+          "pines' tiers; in the 3D view dry straw out of the snow, lower and sparser, no flowers; with «Characters and "
+          "monsters» → «In detail · N ›» → «Footprints in snow and sand» your steps leave prints where the snow lies. "
+          "pay_fild01 - a light winter in patches; ra_fild01 deep; Morocc none. Direct3D 12 and 11 alike. "
+          "uaro-graphics.log: «living ground: on prt_fild08 (…, the season), the snow 0.70, its roads packed, the "
+          "paths trodden in it».",
+          "Увімкніть Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» і галочки під нею («Сніг "
+          "узимку», «Дороги з утоптаного снігу», «Стежки, протоптані в снігу», «Сніг на деревах», «Трава за "
+          "сезоном»); «Пора року» → «Зима» — глибокий сніг січня. На prt_fild08 на південь від Пронтери: земля під "
+          "суцільним снігом, холодно-білим на світлі й сірим у власних тінях карти; намальована дорога утоптана, "
+          "сіріша, подекуди видно землю; стежки між порталами протоптані в ньому; крони в інеї, сніг на ярусах ялин; "
+          "у 3D-режимі з-під снігу стирчить суха солома, нижча й рідша, без квітів; з «Персонажі та монстри» → "
+          "«Детально · N ›» → «Сліди на снігу й піску» ваші кроки лишають сліди там, де лежить сніг. pay_fild01 — "
+          "легка зима плямами; ra_fild01 — глибока; у Мороку зими немає. Direct3D 12 і 11 однаково. У "
+          "uaro-graphics.log: «living ground: on prt_fild08 (…, the season), the snow 0.70, its roads packed, the "
+          "paths trodden in it».",
+          "Включите Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте» и галочки под ней "
+          "(«Снег зимой», «Дороги из утоптанного снега», «Тропы, протоптанные в снегу», «Снег на деревьях», «Трава по "
+          "сезону»); «Время года» → «Зима» — глубокий снег января. На prt_fild08 к югу от Пронтеры: земля под "
+          "сплошным снегом, холодно-белым на свету и серым в собственных тенях карты; нарисованная дорога утоптана, "
+          "серее, местами видна земля; тропы между порталами протоптаны в нём; кроны в инее, снег на ярусах елей; в "
+          "3D-режиме из-под снега торчит сухая солома, ниже и реже, без цветов; с «Персонажи и монстры» → "
+          "«Подробно · N ›» → «Следы на снегу и песке» ваши шаги оставляют следы там, где лежит снег. pay_fild01 — "
+          "лёгкая зима пятнами; ra_fild01 — глубокая; в Мороке зимы нет. Direct3D 12 и 11 одинаково. В "
+          "uaro-graphics.log: «living ground: on prt_fild08 (…, the season), the snow 0.70, its roads packed, the "
+          "paths trodden in it»."}},
         // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths joining the map's portals; the owner «бери все»): the
         // paths trodden between the portals on the fields, off at first
         {"trodden_paths_25b3", "3.0.25-beta.3", "effects.trodden_paths",

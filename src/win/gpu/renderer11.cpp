@@ -3240,6 +3240,7 @@ void Renderer11::applySteps() {
     c.twin[0] = float(kind);
     c.twin[1] = float(tiles.columns);  // twinY by twinW tiles
     c.twin[2] = float(tiles.rows);
+    if (kind == 1 && winterSnowLies()) c.sourceRect[0] = year_.snow;  // 3.0.25-beta.4: where the winter's lies
     if (!stepsLogged_)
         LOG_INFO("footprints: %s on %s (Direct3D 11, tiles of %d pixels, %dx%d)", kind == 1 ? "in the snow"
                                                                                   : kind == 2 ? "in the sand"
@@ -3551,22 +3552,26 @@ void Renderer11::applyGroundLife() {
         c.uiPixels[3] = windNow_.z;
     }
     c.sharpen = waterTime();
-    // 3.0.25-beta.3: the trodden paths (as ao.cpp's) - t1 their cells, twin.y on, twin.w a cell's side
+    // 3.0.25-beta.3: the trodden paths (as ao.cpp's) - t1 their cells, twin.y on, twin.w a cell's side;
+    // 3.0.25-beta.4: twin.y the ways shown (groundWays), the winter's roads and paths too
     ID3D11ShaderResourceView* paths = nullptr;
-    if (troddenShown() && uploadTrodden()) {
+    const int ways = groundWays();
+    if (ways && uploadTrodden()) {
         paths = troddenSrv_;
-        c.twin[1] = 1.0f;
+        c.twin[1] = float(ways);
         c.twin[3] = trodden::kCellSide;
         c.sourceClamp[0] = float(troddenWidth_);
         c.sourceClamp[1] = float(troddenHeight_);
     }
     if (!groundLifeLogged_)
-        LOG_INFO("living ground: on %s (%s%s%s%s, Direct3D 11)", map_.c_str(),
+        LOG_INFO("living ground: on %s (%s%s%s%s, Direct3D 11), the snow %.2f%s%s", map_.c_str(),
                  c.twin[0] > 0.0f   ? "sand"
                  : c.twin[2] > 0.0f ? "damp walls"
                                     : "nothing of its own",
                  seasonsShown() ? ", the season" : "", rainWetShown() ? ", wet in the rain" : "",
-                 paths ? ", the trodden paths" : "");
+                 (ways & 1) && paths ? ", the trodden paths" : "", double(c.sourceRect[0]),
+                 (ways & 2) && paths ? ", its roads packed" : "",
+                 (ways & 4) && paths ? ", the paths trodden in it" : "");
     groundLifeLogged_ = true;
     worldPass(groundLifePs_, c, 1, 1, depthSrv_, nullptr, paths);
 }
@@ -3756,7 +3761,17 @@ void Renderer11::applyGrass3d() {
         history = !grass3dLastMap_.empty() && grass3dLastMap_ == map_ && grass3dLastSide_ == grid.side &&
                   grass3dLastRings_ == grid.rings && grass3dLastStep_ == grid.step && dx * dx + dz * dz < 60.0f * 60.0f;
     }
-    maskPass(grass3dRootsPs_, hold ? grass3dRootsNow_ : grass3dRoots_, c, nullptr, depthSrv_, scene_.srv,
+    // 3.0.25-beta.4 (Direct3D 12's applyGrass3d): the winter's straw - sourceRect.x, t0 the map's cells, hole 6-7
+    ID3D11ShaderResourceView* roots0 = nullptr;
+    if (const float winter = winterMeadow(); winter > 0.0f) {
+        c.sourceRect[0] = winter;
+        if (troddenMade() && uploadTrodden()) {
+            roots0 = troddenSrv_;
+            c.hole[6] = float(troddenWidth_);
+            c.hole[7] = float(troddenHeight_);
+        }
+    }
+    maskPass(grass3dRootsPs_, hold ? grass3dRootsNow_ : grass3dRoots_, c, roots0, depthSrv_, scene_.srv,
              held ? trampleSrv_ : nullptr, cells);
     if (hold) {
         c.hole[0] = grass3dLastEye_[0];

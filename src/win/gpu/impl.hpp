@@ -2405,11 +2405,36 @@ struct Renderer::Impl {
     UINT troddenSrv = kNoSrv;
     int troddenWidth = 0, troddenHeight = 0;
     bool troddenFailed = false;
-    bool troddenWanted() const { return (effects.troddenPaths || effects.troddenGrass) && mapGrass; }
-    bool troddenShown() const {
-        return effects.troddenPaths && mapGrass && trodden.made() && !trodden.made()->texels.empty() && !troddenFailed;
+    // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2, 3): the cells under the winter's snow too -
+    // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
+    bool winterWays() const {
+        return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
+               (effects.seasonRoads || effects.seasonPaths);
+    }
+    // 3.0.25-beta.4 (the seasons page's 8): the 3D grass's winter - dry straw, sparser and lower, from under the snow
+    // (meadow_roots_ps sourceRect.x the snow lying; the map's cells tell its grass from its roads)
+    float winterMeadow() const { return effects.seasons && effects.seasonGrass && mapOutdoors ? mapYear.snow : 0.0f; }
+    bool troddenWanted() const {
+        return ((effects.troddenPaths || effects.troddenGrass) && mapGrass) || winterWays() || winterMeadow() > 0.0f;
+    }
+    bool troddenMade() const { return trodden.made() && !trodden.made()->texels.empty() && !troddenFailed; }
+    bool troddenShown() const { return effects.troddenPaths && mapGrass && troddenMade(); }
+    // ground_life_ps's twinY: 1 the paths' earth on the grass, 2 the winter's roads, 4 the winter's paths; 0 none
+    int groundWays() const {
+        if (!troddenMade()) return 0;
+        const bool winter = winterWays();
+        return (troddenShown() ? 1 : 0) + (winter && effects.seasonRoads ? 2 : 0) +
+               (winter && effects.seasonPaths ? 4 : 0);
     }
     bool uploadTrodden();  // into the frame's list once made; false: not on the card
+    // 3.0.25-beta.4: the crowns' season (tree_seasons; the winter's rime beyond Lutie's with the seasons on the map,
+    // trees::shown) and the snow on the pines' tiers ([effects] season_tree_snow, by the snow lying)
+    trees::Season treeSeasonShown() const {
+        return effects.treeSeasons ? trees::shown(mapSeason, mapName, effects.seasons) : trees::Season::Green;
+    }
+    float treeSnowCaps() const {
+        return effects.seasons && effects.seasonTreeSnow ? trees::snowCapsOf(mapYear.snow) : 0.0f;
+    }
     // 1.20: the year on the whole map, the rain's wet on the walls and roofs (ground_life_ps)
     bool seasonsShown() const {
         return effects.seasons && ((effects.seasonSnow && mapYear.snow > 0.0f) ||
@@ -2435,7 +2460,16 @@ struct Renderer::Impl {
     bool stepsLogged = false;
     int stepKind() const {  // 1 snow, 2 sand, 3 dust, 0 none
         if (!effects.footprints || !stepsPs) return 0;
-        return mapWeather == weather::Kind::Snow ? 1 : mapDesert ? 2 : mapOutdoors && effects.stepDust ? 3 : 0;
+        return mapWeather == weather::Kind::Snow || winterSnowLies() ? 1
+               : mapDesert                                        ? 2
+               : mapOutdoors && effects.stepDust                  ? 3
+                                                                  : 0;
+    }
+    // 3.0.25-beta.4 (the seasons page's 4): the winter's snow on the ground - the prints in it where it lies
+    // (steps_ps sourceRect.x), not the map's own snow
+    bool winterSnowLies() const {
+        return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
+               mapWeather != weather::Kind::Snow;
     }
     float stepLife() const {
         const float prints = stepKind() == 3 ? 0.9f : stepKind() == 1 ? 25.0f : stepKind() ? 14.0f : 0.0f;

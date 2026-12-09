@@ -323,8 +323,13 @@ TEST(catalogue_a_row_says_why_it_does_nothing) {
     CHECK_EQ(why("effects.group_fire", parseConfig("[effects]\ngroup_fire = 0\n"), true, false), std::string());
     // another row it needs, and the renderer, in one line
     CHECK_EQ(why("effects.dew", on, true, false), std::string("Щоб працювало, увімкніть: «Трава»"));
+    CHECK_EQ(why("effects.lit_dust", parseConfig("[effects]\nmotes = 0\n"), false, false),
+             std::string("Працює лише на Direct3D 12 \xC2\xB7 Щоб працювало, увімкніть: "
+                         "«Пилок і порошинки в повітрі»"));
+    // 3.0.25-beta.4: the footprints drawn by Direct3D 11 too (Renderer11::applySteps) - its row alone
     CHECK_EQ(why("effects.footprints", parseConfig("[effects]\nactor_shadows = 0\n"), false, false),
-             std::string("Працює лише на Direct3D 12 \xC2\xB7 Щоб працювало, увімкніть: «Тіні від сонця й вогню»"));
+             std::string("Щоб працювало, увімкніть: «Тіні від сонця й вогню»"));
+    CHECK_EQ(why("effects.seasons", on, false, false), std::string());  // the seasons: Direct3D 11's ground life too
     // the 3D view's own area needs no telling that it is the 3D view's; a row of another area does
     CHECK_EQ(why("view3d.vault", on, true, false), std::string());
     CHECK_EQ(why("view3d.fast_ground", on, true, false), std::string("Працює лише у 3D-режимі"));

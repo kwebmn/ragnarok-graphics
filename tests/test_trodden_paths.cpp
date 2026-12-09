@@ -163,3 +163,22 @@ TEST(trodden_paths_give_the_card_the_tread_and_the_grounds_height) {
     other.corners.assign(12, 0.0f);
     CHECK(trodden::texels(m, other).empty());  // another map's
 }
+
+// 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2: the roads under trodden snow): a road the map's
+// makers painted (its ground's texture not green) marked on its texel - its tread + 2 (ground_life_ps takes each
+// texel's apart before it blends them)
+TEST(trodden_paths_mark_the_painted_roads_on_the_card) {
+    trodden::Mask m = made(2, 1, 0);
+    m.tread[1] = 255;
+    groundway::Heights h;
+    h.w = 2;
+    h.h = 1;
+    h.corners = {1, 2, 3, 4, -10, -10, -10, -10};
+    const std::vector<float> t = trodden::texels(m, h, {1, 0});
+    CHECK_EQ(t.size(), size_t(4));
+    CHECK(std::fabs(t[0] - 2.0f) < 1e-6f);  // a road, no tread
+    CHECK(std::fabs(t[1] - 2.5f) < 1e-6f);
+    CHECK(std::fabs(t[2] - 1.0f) < 1e-6f);  // trodden, not a road
+    const std::vector<float> none = trodden::texels(m, h, {1, 0, 1});  // another size: no roads known
+    CHECK(std::fabs(none[0] - 0.0f) < 1e-6f && std::fabs(none[2] - 1.0f) < 1e-6f);
+}

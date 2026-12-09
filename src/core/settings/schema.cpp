@@ -1245,6 +1245,13 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonSnowHint, "", &E::seasonSnow},
         {"effects", "season_grass", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonGrass,
          Text::FxSeasonGrassHint, "", &E::seasonGrass},
+        // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится»): the winter's roads, paths and trees
+        {"effects", "season_roads", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonRoads,
+         Text::FxSeasonRoadsHint, "", &E::seasonRoads},
+        {"effects", "season_paths", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonPaths,
+         Text::FxSeasonPathsHint, "", &E::seasonPaths},
+        {"effects", "season_tree_snow", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxSeasonTreeSnow, Text::FxSeasonTreeSnowHint, "", &E::seasonTreeSnow},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,

@@ -969,7 +969,8 @@ LeafLook Renderer::Impl::leafLook() const {
     sunOnScreen(l.sun);
     const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
     l.throughLight = trees::throughLight(daylight::at(effects.dayCycle ? effects.dayNow : -1).length, night);
-    l.season = effects.treeSeasons ? mapSeason : trees::Season::Green;  // 2.4: autumn's and Lutie's a box of their own
+    l.season = treeSeasonShown();  // 2.4: autumn's and Lutie's a box of their own; 3.0.25-beta.4: the winter's rime
+    l.snowCaps = treeSnowCaps();
     l.viewToWorld = viewToWorldValid ? viewToWorld : nullptr;
     l.projection = camera::projectionFor(gameWidth, gameHeight);
     return l;

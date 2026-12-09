@@ -1536,7 +1536,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
             // draw of these holds many trees, the game's own leaves get theirs a draw at a time (leafShading)
             const auto picture = tex < o.modelIds.size() ? textures.find(o.modelIds[tex]) : textures.end();
             const bool tinted = effects.treeTints && picture != textures.end() && picture->second.leafy;
-            const trees::Season season = effects.treeSeasons ? mapSeason : trees::Season::Green;
+            const trees::Season season = treeSeasonShown();
             const auto shaded = [&](uint32_t colour, const float* file) {  // .24-b77: as the card's (packShade)
                 if (!tinted) return colour;
                 const trees::Shade sh = trees::shadeAt(file[0] * sign[0], file[2] * sign[2], season);
@@ -2228,7 +2228,7 @@ bool Renderer::Impl::ensureModelsCard(const OwnGround& g, const map::Axes& axes)
     // anew when the learnt ones change (at most every kModelsColoursEvery pictures) or the tints' settings do; the
     // leaves' shades (drawOwnModels' tints) worked out in the first round of their settings, kept for the next ones
     const bool tints = effects.treeTints;
-    const trees::Season season = effects.treeSeasons ? mapSeason : trees::Season::Green;
+    const trees::Season season = treeSeasonShown();
     const uint64_t key = (tints ? 1u : 0u) | uint64_t(uint8_t(season)) << 2 | uint64_t(axes.x < 0) << 10 |
                          uint64_t(axes.z < 0) << 11;
     ++modelsColoursSince;
