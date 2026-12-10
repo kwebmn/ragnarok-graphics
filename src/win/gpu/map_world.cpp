@@ -785,7 +785,7 @@ void MapWorld::loop() {
                                 theirFiller.waterLevel = nm.w.waterLevel;
                                 // 3.0.24-beta.73 (R-RSEB5W): at its real ground's height, over its filler's own too
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
-                                healedTheirs += nearring::healFiller(nm.g, theirFiller, nullptr, false);
+                                healedTheirs += nearring::healFiller(nm.g, theirFiller);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel, nm.dx, nm.dz);
                                 // 3.0.24-beta.62: a sea's map (Izlude, Alberta) a sea floor under its open cells - its
@@ -864,7 +864,7 @@ void MapWorld::loop() {
                                 outskirts::Options farFiller;
                                 farFiller.water = fm.world && fm.w.waterKnown;
                                 farFiller.waterLevel = fm.w.waterLevel;
-                                nearring::healFiller(fm.g, farFiller, nullptr, false);
+                                nearring::healFiller(fm.g, farFiller);
                                 fm.lift = nearring::liftOf(full, fm.g, w.waterKnown, w.waterLevel,
                                                            fm.world && fm.w.waterKnown, fm.w.waterLevel, fm.dx, fm.dz);
                                 farHow += (farHow.empty() ? "" : ", ") + n.map;
@@ -1053,8 +1053,11 @@ void MapWorld::loop() {
                             ourFiller.water = w.waterKnown;
                             ourFiller.waterLevel = w.waterLevel;
                             // 3.0.24-beta.86: the ring alone - the game's faces there left out in the 3D view
-                            // (Renderer::dropBand): the lid at the ground's own height, no ridge over the black
-                            healedOurs = nearring::healFiller(ours, ourFiller, &oursHealed, !own->nearOnly);
+                            // (Renderer::dropBand): the lid at the ground's own height, no ridge over the black.
+                            // 3.0.25-beta.30 (hugel's rim: «Своя земля» on, a white strip 4.5 over the sea along its
+                            // east edge, a black band under it - the lid at the filler's 2.8, our walls from the bed up
+                            // to it): with our own ground likewise - its faces over the band left out (healOurBand)
+                            healedOurs = nearring::healOurBand(full, ours, ourFiller, oursHealed, own->fillerTextures);
                             if (!copyFloor.empty()) {  // 3.0.24-beta.160: the copy's floor levelled in the ring's
                                 nearring::unsplit(ours, floorSurfaces);
                                 const size_t made = nearring::levelFloor(ours, copyFloor);
@@ -1065,7 +1068,7 @@ void MapWorld::loop() {
                                          "on it hidden with the copy ([view3d] real_towns)",
                                          name.c_str(), made, floorProps);
                             }
-                            if (own->nearOnly) own->bandCells = oursHealed;
+                            own->bandCells = oursHealed;  // .25-beta.30: the band's water with our own ground too
                             // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... некрасиво»,
                             // idea 1): the neighbours' borders by the seams - the makers' ledges, trenches and ridges
                             // no one walks on - eased to the ground across (ours as it is, two neighbours to their

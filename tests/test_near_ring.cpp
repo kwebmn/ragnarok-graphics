@@ -208,8 +208,8 @@ TEST(near_ring_sea_floor) {
 }
 
 // 3.0.24-beta.62: the makers' filler round a ground (black.bmp, backside.bmp - mostly under the ground, up to 120
-// units; level with it in geffen and morocc; now and then over it) given the nearest real cell's surface, a lid over
-// the game's black - at the ground's height, or the filler's own where that is higher, a little over it
+// units; level with it in geffen and morocc; now and then over it) given the nearest real cell's surface, a lid at the
+// ground's height a little over it
 TEST(near_ring_heal_filler_takes_the_real_cell) {
     gnd::Ground g = flat(6, 2, -50.0f, "grass.bmp", 200);
     fillerOn(g, 4, 5, 0.0f);  // 50 under the ground (up is -y)
@@ -224,13 +224,15 @@ TEST(near_ring_heal_filler_takes_the_real_cell) {
     CHECK(std::fabs(g.cells[3].h[1] + 50.0f) < 1e-4f);  // the real ones as they were
 }
 
-TEST(near_ring_heal_filler_over_a_higher_one) {
+// 3.0.25-beta.30 (hugel's rim): a filler over the ground laid down to it - ours as a neighbour's (.73), the faces
+// over it of our own ground left out (healOurBand): no ridge over the black to hide
+TEST(near_ring_heal_filler_lays_a_higher_one_down) {
     gnd::Ground g = flat(4, 1, -50.0f, "grass.bmp", 200);
     fillerOn(g, 3, 3, -90.0f);  // 40 over the ground
     CHECK_EQ(nearring::healFiller(g, outskirts::Options{}), size_t(1));
     const gnd::Cell& c = g.cells[3];
     CHECK_EQ(c.top, 0);
-    for (float v : c.h) CHECK(std::fabs(v - (-90.0f - nearring::kHealLift)) < 1e-4f);  // over the game's black
+    for (float v : c.h) CHECK(std::fabs(v - (-50.0f - nearring::kHealLift)) < 1e-4f);  // at the ground's height
 }
 
 TEST(near_ring_heal_filler_leaves_the_sea_bed) {
@@ -254,13 +256,47 @@ TEST(near_ring_heal_filler_of_a_neighbour_follows_the_ground) {
     outskirts::Options o;
     o.water = true;
     o.waterLevel = 45.0f;
-    CHECK_EQ(nearring::healFiller(g, o, nullptr, false), size_t(1));
+    CHECK_EQ(nearring::healFiller(g, o), size_t(1));
     CHECK_EQ(g.cells[3].top, 0);
     for (float v : g.cells[3].h) CHECK(std::fabs(v - (60.0f - nearring::kHealLift)) < 1e-4f);  // under the sea
-    gnd::Ground ours = flat(4, 1, 60.0f, "sand.bmp", 200);
-    fillerOn(ours, 3, 3, 0.0f);
-    CHECK_EQ(nearring::healFiller(ours, o), size_t(1));  // ours: over the game's black as before
-    for (float v : ours.cells[3].h) CHECK(std::fabs(v - (0.0f - nearring::kHealLift)) < 1e-4f);
+}
+
+// 3.0.25-beta.30 (hugel's rim, the desktop 10.12 night, «Своя земля» on: a white strip 4.5 over the sea along the
+// map's east edge, a black band under it - the ring's lid over our filler at the filler's own height, 2.8 (BLACK.BMP,
+// 4.2 over the water at 7), our own ground's walls from the sea's bed at 28.8 up to it): our band healed at the real
+// ground's height as a neighbour's - under the sea there -, and our own ground's faces over it (the filler's tops, the
+// walls up to it) textures of their own the 3D view leaves out where the ring draws the band: nothing of ours over
+// the water by the edge
+TEST(near_ring_our_band_no_rim_over_the_sea) {
+    gnd::Ground file = flat(6, 3, 28.8f, "field.bmp", 200);  // the sea's bed, 21.8 under the water (up is -y)
+    fillerOn(file, 5, 5, 2.8f);                               // the edge's filler, 4.2 over it
+    for (int j = 0; j < 3; ++j) file.cells[size_t(j * 6 + 4)].right = 1;  // the bed's walls up to it, BLACK.BMP
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 7.0f;
+    gnd::Ground ours = file;
+    std::vector<uint8_t> healed, leftOut(file.textures.size(), 0);
+    CHECK_EQ(nearring::healOurBand(file, ours, o, healed, leftOut), size_t(3));
+    CHECK(healed.size() == 18 && healed[5] && healed[11] && healed[17] && !healed[4] && !healed[0]);
+    for (float v : ours.cells[5].h) CHECK(std::fabs(v - (28.8f - nearring::kHealLift)) < 1e-4f);  // under the sea
+    CHECK(ours.textures == file.textures && leftOut.size() == file.textures.size());  // the merged grid's order
+    const terrain::Mesh mesh = terrain::build(file, 1, terrain::lightmapAtlas(file));
+    size_t gone = 0, kept = 0;
+    for (const terrain::Batch& b : mesh.batches) {
+        const bool out = b.texture >= 0 && size_t(b.texture) < leftOut.size() && leftOut[size_t(b.texture)];
+        for (uint32_t i = 0; i < b.indexCount; ++i)
+            if (mesh.vertices[b.firstVertex + mesh.indices[b.firstIndex + i]].pos[1] < 7.0f - 0.5f)
+                ++(out ? gone : kept);
+    }
+    CHECK(gone > 0);            // the filler's tops and the walls up to them: left out
+    CHECK_EQ(kept, size_t(0));  // nothing of ours over the water
+    const auto texture = [&file](int32_t sf) { return sf < 0 ? -1 : int(file.surfaces[size_t(sf)].texture); };
+    CHECK(!leftOut[size_t(texture(file.cells[4].top))]);  // the bed beside it drawn
+    // no band: nothing split, nothing left out
+    gnd::Ground plainFile = flat(6, 3, 28.8f, "field.bmp", 200), plainOurs = plainFile;
+    std::vector<uint8_t> none, noneOut(1, 0);
+    CHECK_EQ(nearring::healOurBand(plainFile, plainOurs, o, none, noneOut), size_t(0));
+    CHECK(plainFile.textures.size() == 1 && noneOut.size() == 1 && !noneOut[0]);
 }
 
 // 3.0.24-beta.85 (R-B5URTU, payon: a black strip along its river at the seam - its edge row in an ordinary picture

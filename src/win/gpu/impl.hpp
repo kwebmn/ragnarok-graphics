@@ -1894,6 +1894,7 @@ struct Renderer::Impl {
             uint64_t gameModels = 0;  // 3.0.20-beta.4: the frame's game models (their ids, factors, way) hashed
             bool onCard = false;      // 3.0.20-beta.23: its ground from the card
             bool sunless = false;     // 3.0.20-beta.50: its light without the painted shadows
+            int hidePart = 0;         // 3.0.25-beta.30: [view3d] hide_part (a still camera kept the record before it)
             bool valid = false;
         } made;
         size_t gameTriangles = 0;  // 3.0.20-beta.4: the game's still models' in the record (drawGameModels)
@@ -1999,6 +2000,10 @@ struct Renderer::Impl {
     std::vector<uint32_t> bandFaces;
     std::vector<std::vector<uint32_t>> bandParts;
     std::string bandLogged;
+    // 3.0.25-beta.30 (hugel's rim with the ring alone: the game's black edge stays): faces by the band not caught - a
+    // few a part (x, z, y from - to; 1 an upright one), told once a minute while any are (bandMissTold)
+    std::vector<std::vector<std::array<float, 7>>> bandMissParts;
+    ULONGLONG bandMissTold = 0;
     uint8_t* vertexCpu = nullptr;  // prepareGeometry's upload of the record's vertices (written once, read by the card)
     size_t vertexCpuBytes = 0;
     void noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w);

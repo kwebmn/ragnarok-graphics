@@ -127,13 +127,12 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // BLACK.BMP or BACKSIDE.BMP; of 50 maps looked at, 300-1000 cells round each field, most 30-120 units under the
 // ground, level with it in geffen and morocc, now and then over it) given the nearest real cell's surface out to
 // kHealReach cells, a wave a cell at a time: each corner the real (or healed) corners' height there, else its
-// source's mean - at the filler's own where that is higher - and kHealLift over that: a lid over the game's own black.
+// source's mean - and kHealLift over that: a lid over the game's own black.
 // `healed` (when given): g's cells, 1 a healed one. The cells healed
-// 3.0.24-beta.73 (R-RSEB5W; the census: raised rims on 92 maps): `overFiller` false - a neighbour's, the game never
-// draws its black: at the real ground's height alone, a filler over it (izlude's band at the editor's 0, 45 over its
-// sea) laid down to it
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr,
-                  bool overFiller = true);
+// 3.0.24-beta.73 (R-RSEB5W; the census: raised rims on 92 maps): a neighbour's at the real ground's height alone, a
+// filler over it (izlude's band at the editor's 0, 45 over its sea) laid down to it; 3.0.25-beta.30 (hugel's rim):
+// ours too - the faces over it of our own ground left out (healOurBand), no ridge over the black left to hide
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr);
 // 3.0.24-beta.62 (the neighbours' water): whether g is a sea's map - of the corners of its ground's edge (its cells
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes
@@ -217,6 +216,14 @@ size_t levelFloor(gnd::Ground& g, const std::vector<uint8_t>& floor, std::vector
 std::vector<uint8_t> splitFloor(gnd::Ground& g, const std::vector<uint8_t>& floor, std::vector<int32_t>& originalOf);
 // g's cells' surfaces back to the ones splitFloor copied them from (the ring's copy of our ground: its floor drawn)
 void unsplit(gnd::Ground& g, const std::vector<int32_t>& originalOf);
+// 3.0.25-beta.30 (hugel's rim: «Своя земля» on, a white strip 4.5 over the sea along its east edge, a black band under
+// it): our band for the ring - `ours` (file's copy) healed (healFiller, the lids at the real ground's height; healed: 1
+// a band cell), and file's faces over the band (splitFloor: the filler's tops, its walls, the walls beside it facing
+// it) textures of their own, 1 in leftOut (OwnGround::fillerTextures - the 3D view leaves them out where the ring
+// draws the band, as Renderer::dropBand the game's with the ring alone); ours' textures kept in step with file's (the
+// merged grid's neighbours' after them, as the own ground's pictures). The cells healed
+size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,
+                   std::vector<uint8_t>& leftOut);
 // Of the places (the .rsw's x, z in g's world) those on a cell of the floor, their indices
 std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& floor,
                             const std::vector<std::pair<float, float>>& places);
