@@ -17,18 +17,19 @@ const std::vector<Check>& all() {
         // 10 «добавить»). 3.0.25-beta.14's sakura card out: seen working over MCP 9.12
         // 3.0.25-beta.16 (the desktop check of .15 10.12 over MCP: the snow white, its colour past the mock-up's -
         // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
-        {"winter_white_25b16", "3.0.25-beta.16", "effects.seasons",
-         {"White winter snow, not lilac: no grey after the map loads, Geffen no bluer than Lutie, roads without "
-          "steps",
-          "Білий зимовий сніг, не бузковий: не сіріє після завантаження, Гефен не синіший за Лютіє, дороги без "
-          "сходинок",
-          "Белый зимний снег, не лиловый: не сереет после загрузки, Гефен не синее Лютие, дороги без ступенек"},
+        // 3.0.25-beta.17 (the desktop check of .16 10.12 over MCP: the colours as the mock-up's, Geffen's spots gone;
+        // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
+        {"winter_white_25b17", "3.0.25-beta.17", "effects.seasons",
+         {"White winter snow, not lilac: no grey after the map loads, Geffen no bluer than Lutie, smooth road edges",
+          "Білий зимовий сніг, не бузковий: не сіріє після завантаження, Гефен не синіший за Лютіє, рівний край доріг",
+          "Белый зимний снег, не лиловый: не сереет после загрузки, Гефен не синее Лютие, ровный край дорог"},
          {"«Season» → «Winter» (or «Auto» - December is winter). The snow lies white and whole in Prontera, Geffen "
           "and the fields; in the light it stays white - «Cool winter colours» now cool the shade above all, the "
           "lit snow half as much. In Geffen the snow is no bluer than in Lutie itself: its own violet look leaves "
           "the winter's cool colours and lilac light little room, and Lutie has its own colours alone, as before "
           "the seasons. Geffen's squares are trodden snow with the stone through in rare light spots (no dark "
-          "slush patches); the field roads' edge without the cells' steps. Right after a map loads the roads ease "
+          "slush patches); the field roads' edge smooth, no steps along the tiles (3.0.25-beta.17), and a road a "
+          "tile wide whole along its length. Right after a map loads the roads ease "
           "in over 3 s (was 1.5); uaro-graphics.log «living ground: X's roads, roofs and paths under the snow from "
           "now - the cells came N s after the map showed». Between the snowfalls a few flakes fall all the time "
           "(Payon and Alberta now and then): Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», "
@@ -40,7 +41,8 @@ const std::vector<Check>& all() {
           "тінь, освітлений сніг удвічі менше. У Гефені сніг не синіший, ніж у самій Лютіє: його власний фіалковий "
           "вигляд лишає зимовим холодним барвам і бузковому світлу мало місця, а Лютіє має лише свої барви, як до "
           "пір року. Площі Гефена — утоптаний сніг, камінь видно рідкими світлими плямами (без темних плям, схожих "
-          "на сльоту); край доріг у полях без сходинок по клітинках. Одразу після завантаження карти дороги "
+          "на сльоту); край доріг у полях рівний, без сходинок по плитках (3.0.25-beta.17), а дорога завширшки в "
+          "одну плитку суцільна по всій довжині. Одразу після завантаження карти дороги "
           "проявляються за 3 с (було 1,5); у uaro-graphics.log «living ground: X's roads, roofs and paths under "
           "the snow from now - the cells came N s after the map showed». Між снігопадами весь час падають рідкі "
           "сніжинки (у Пайоні й Альберті — часом): Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на "
@@ -52,7 +54,8 @@ const std::vector<Check>& all() {
           "освещённый снег вдвое меньше. В Гефене снег не синее, чем в самой Лютие: его собственный фиолетовый вид "
           "оставляет зимним холодным краскам и лиловому свету мало места, а у Лютие только свои краски, как до "
           "времён года. Площади Гефена — утоптанный снег, камень виден редкими светлыми пятнами (без тёмных пятен, "
-          "похожих на слякоть); край дорог в полях без ступенек по клеткам. Сразу после загрузки карты дороги "
+          "похожих на слякоть); край дорог в полях ровный, без ступенек по плиткам (3.0.25-beta.17), а дорога "
+          "шириной в одну плитку сплошная по всей длине. Сразу после загрузки карты дороги "
           "проявляются за 3 с (было 1,5); в uaro-graphics.log «living ground: X's roads, roofs and paths under the "
           "snow from now - the cells came N s after the map showed». Между снегопадами всё время падают редкие "
           "снежинки (в Пайоне и Альберте — иногда): Alt+O → «Картинка» → «День, ночь и времена года» → «Времена "

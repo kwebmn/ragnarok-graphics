@@ -176,11 +176,83 @@ TEST(trodden_paths_mark_the_painted_roads_on_the_card) {
     h.corners = {1, 2, 3, 4, -10, -10, -10, -10};
     const std::vector<float> t = trodden::texels(m, h, {1, 0});
     CHECK_EQ(t.size(), size_t(4));
-    CHECK(std::fabs(t[0] - 2.0f) < 1e-6f);  // a road, no tread
+    const trodden::Mark road = trodden::markOf(t[0]), trodden_ = trodden::markOf(t[2]);
+    CHECK(road.road && std::fabs(road.tread - 0.0f) < 1e-6f);  // a road, no tread
     CHECK(std::fabs(t[1] - 2.5f) < 1e-6f);
-    CHECK(std::fabs(t[2] - 1.0f) < 1e-6f);  // trodden, not a road
+    CHECK(!trodden_.road && std::fabs(trodden_.tread - 1.0f) < 1e-6f);  // trodden, not a road
     const std::vector<float> none = trodden::texels(m, h, {1, 0, 1});  // another size: no roads known
     CHECK(std::fabs(none[0] - 0.0f) < 1e-6f && std::fabs(none[2] - 1.0f) < 1e-6f);
+}
+
+namespace {
+
+// a map of `w` x `h` cells, flat, its painted roads `road` (1 a road): each cell's texel taken apart
+std::vector<trodden::Mark> marksOf(int w, int h, const std::vector<uint8_t>& road) {
+    trodden::Mask m = made(w, h, 0);
+    groundway::Heights g;
+    g.w = w;
+    g.h = h;
+    g.corners.assign(size_t(w) * size_t(h) * 4, 0.0f);
+    const std::vector<float> t = trodden::texels(m, g, road);
+    std::vector<trodden::Mark> out;
+    for (size_t i = 0; i * 2 < t.size(); ++i) out.push_back(trodden::markOf(t[i * 2]));
+    return out;
+}
+
+}  // namespace
+
+// 3.0.25-beta.17 (the desktop check of .16, 10.12: the field road's edge still in its tiles' steps - the packed snow
+// cut where the painted ground turns green, a tile's square at a time): each texel carries its painted road's soft
+// edge - the roads' cells blurred kRoadSoft cells about - and the shaders pack the snow where it passes kRoadLevel
+TEST(trodden_paths_soften_the_painted_roads_edge) {
+    const int w = 24, h = 24;
+    std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 9; x < 15; ++x) road[size_t(y * w + x)] = 1;  // 6 cells wide, north to south
+    const std::vector<trodden::Mark> k = marksOf(w, h, road);
+    auto at = [&](int x, int y) { return k[size_t(y * w + x)]; };
+    CHECK(at(12, 12).road && at(12, 12).soft > 0.95f);  // its middle
+    CHECK(!at(2, 12).road && at(2, 12).soft < 0.02f);   // well off it
+    CHECK(at(9, 12).soft > trodden::kRoadLevel);        // its edge's cells over the level, the next under it
+    CHECK(at(8, 12).soft < trodden::kRoadLevel);
+    CHECK(at(7, 12).soft < at(8, 12).soft && at(8, 12).soft < at(9, 12).soft);  // falling off outward
+    CHECK(std::fabs(at(8, 12).soft - at(15, 12).soft) < 0.01f);                // as much on both sides
+}
+
+// a road stepping a tile (2 cells) aside every 3 tiles, as the fields' are painted: no cell's soft edge a jump from
+// its neighbour's (the painted mark's 0 to 1) - the steps' corners rounded, not squares
+TEST(trodden_paths_round_the_painted_roads_steps) {
+    const int w = 48, h = 40;
+    std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
+    for (int x = 0; x < w; ++x)
+        for (int y = 6 + (x / 6) * 2; y < 12 + (x / 6) * 2 && y < h; ++y) road[size_t(y * w + x)] = 1;
+    const std::vector<trodden::Mark> k = marksOf(w, h, road);
+    float most = 0.0f;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float here = k[size_t(y * w + x)].soft;
+            if (x + 1 < w) most = std::max(most, std::fabs(k[size_t(y * w + x + 1)].soft - here));
+            if (y + 1 < h) most = std::max(most, std::fabs(k[size_t((y + 1) * w + x)].soft - here));
+        }
+    CHECK(most < 0.36f);
+    CHECK(most > 0.2f);  // still a road's edge, not a haze
+}
+
+// a road a tile wide (2 cells) whole along its length: its middle well over the level (the snow packed all along it,
+// not in pieces), two cells off it under; a road along the map's edge as strong there as along its middle
+TEST(trodden_paths_keep_a_narrow_road_and_one_along_the_maps_edge) {
+    const int w = 24, h = 24;
+    std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
+    for (int y = 0; y < h; ++y) {
+        road[size_t(y * w + 11)] = road[size_t(y * w + 12)] = 1;
+        for (int x = 0; x < 4; ++x) road[size_t(y * w + x)] = 1;  // the west edge's
+    }
+    const std::vector<trodden::Mark> k = marksOf(w, h, road);
+    auto at = [&](int x, int y) { return k[size_t(y * w + x)]; };
+    CHECK(at(11, 12).soft > trodden::kRoadLevel + 0.1f);
+    CHECK(at(12, 0).soft > trodden::kRoadLevel + 0.1f);  // at the map's north edge too
+    CHECK(at(9, 12).soft < trodden::kRoadLevel);
+    CHECK(at(0, 12).soft > 0.95f);
 }
 
 // 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells reach
