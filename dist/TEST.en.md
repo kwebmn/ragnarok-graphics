@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.31 — what's new · 2026-12-11
+
+- Hugel in the 3D view: after the strip over the sea went (beta.30), a dark line was left in the water along the map's east edge. It was the water's reflection of the makers' black filler there: the picture leaves those faces of the game's ground out where the near maps' ring draws that edge, but the water's mirror still took them, 4 units of black over the sea turned over in it. Now the mirror leaves them out too, with «Own ground» on and off; the log says how many it left out once a map.
+
 # uaRO Graphics 3.0.25-beta.30 — what's new · 2026-12-11
 
 - Hugel in the 3D view with «Own ground» on: a white strip (olive out of winter) stood over the sea along the map's east edge, a black band under it. The makers' black filler there stands 4 units over the water while the sea's bed lies 22 under it; the near maps' ring laid its lid at the filler's height and our own ground kept the filler's walls. Now the lid lies at the bed's height, under the water, and our own ground leaves the filler's tops and walls out where the ring draws that edge, as the ring already does with the game's ground when «Own ground» is off: the sea runs on past the edge. The same on other maps whose edge filler stands over the ground. With «Own ground» off a dark line may still be seen there; the log now tells which of the game's faces by that edge were not left out, for the next beta to take them away too.
