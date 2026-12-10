@@ -24,6 +24,7 @@
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/item_net.hpp"
+#include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_memory.hpp"
 #include "win/info_card.hpp"
@@ -91,6 +92,7 @@ using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, ui
 struct Thing {  // a thing of the bag as the game keeps it
     uint32_t info = 0;
     int index = 0, id = 0, type = 0, count = 0, refine = 0;
+    int refineRaw = 0;  // 3.0.25-beta.23: as the game has it (the chance's; `refine` shown to +20)
     uint32_t location = 0, worn = 0;
     int cards[4] = {};
     bool identified = true;
@@ -254,6 +256,7 @@ bool thingAt(uint32_t info, Thing& t) {
     t.identified = raw[0x3C] != 0;
     const int refine = int(rd32(raw, 0x40));
     t.refine = refine > 0 && refine <= 20 ? refine : 0;
+    t.refineRaw = refine;
     return true;
 }
 
@@ -313,6 +316,7 @@ void readData(State& s) {
             if (t.identified) w.name = cardnames::named(w.name, w.cards, clienttables::cardWords());  // .112
             w.element = t.identified ? infocardwin::elementOf(t.id, w.cards) : 0;  // 3.0.18-beta.146
             w.icon = iconOf(s, t.id);
+            w.chance = chancewatch::refineShort(t.id, t.refineRaw, t.identified);  // 3.0.25-beta.23: "" while off
             if (refs) {
                 const auto it = refs->items.find(t.id);
                 if (it != refs->items.end()) w.slots = std::clamp(it->second.slots, 0, 4);
@@ -888,7 +892,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     for (const ew::Worn& w : s.data.slots)
         key += std::to_string(w.id) + '+' + std::to_string(w.refine) + 'x' + std::to_string(w.count) + ':' +
                std::to_string(w.cards[0]) + '.' + std::to_string(w.cards[1]) + '.' + std::to_string(w.cards[2]) + '.' +
-               std::to_string(w.cards[3]) + (w.icon ? "i" : "") + ',';
+               std::to_string(w.cards[3]) + (w.icon ? "i" : "") + w.chance + ',';  // .23: its chance
     for (const auto& [name, value] : s.data.stats) key += value + ',';
     for (const ew::Pick& p : s.data.picks) key += std::to_string(p.index) + (p.icon ? "i" : "") + ',';
     if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()) + (uaui::ready() ? "u" : "");

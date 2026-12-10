@@ -51,7 +51,7 @@ struct Model {
     Rml::String ground = "#00000000", title, hotkey, query, hint, also, weightWord, weightText, zeny, tone = "green";
     bool closeHot = false, typing = false, caret = false, bar = true, dropping = false, scrollable = false, tip = false;
     float fill = 0, thumbTop = 0, thumbH = 0, tipX = 0, tipY = 0;
-    Rml::String tip1, tip2, tip3, tip4, searchIcon;
+    Rml::String tip1, tip2, tip3, tip4, tip5, searchIcon;  // 3.0.25-beta.23: tip5 the refine chance
     // 3.0.24-beta.20: the keys' hint under the grid; the star's two drawn pictures (a word of the font has no ★ -
     // R-WP985Q): a starred thing's, and the one a pointed cell offers
     Rml::String keys, starIcon, starOnIcon;

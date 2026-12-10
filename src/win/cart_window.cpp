@@ -29,6 +29,7 @@
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/ask_card.hpp"
+#include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
 #include "win/info_card.hpp"
 #include "win/code_page.hpp"
@@ -241,6 +242,7 @@ void readCart(State& s) {
         it.identified = raw[0x3C] != 0;
         const int refine = int(rd32(raw, 0x40));
         it.refine = refine > 0 && refine <= 20 ? refine : 0;
+        it.chance = chancewatch::refineTip(it.id, refine, it.identified);  // 3.0.25-beta.23: "" while off
         const std::string id = std::to_string(it.id);
         std::string words;  // an unidentified one's own words, else the item's
         if (!it.identified) {

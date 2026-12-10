@@ -89,6 +89,12 @@ Event parse(const uint8_t* p, size_t size) {
             if (rd16(p, 0) == 0x00b4) return NpcSay{rd32(p, 4), text};
             return NpcMenu{rd32(p, 4), text};
         }
+        case 0x018d: {  // 3.0.25-beta.23: the making list, its things in order
+            if (size < 4 || rd16(p, 2) < 4 || rd16(p, 2) > size) return {};
+            ProduceList l;
+            for (size_t at = 4; at + 8 <= rd16(p, 2); at += 8) l.items.push_back(int(rd16(p, at)));
+            return l;
+        }
         case 0x01b3: {  // 3.0.24-beta.51: the NPC's picture
             if (size < 67) return {};
             const char* t = reinterpret_cast<const char*>(p + 2);

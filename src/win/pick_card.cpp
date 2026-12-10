@@ -22,6 +22,7 @@
 #include "pad/core/config/bindings.hpp"
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_memory.hpp"
 #include "win/info_card.hpp"
@@ -314,7 +315,12 @@ std::vector<pc::Entry> readCarts() {
 std::vector<pc::Entry> readList(const State& s, uint32_t window) {
     if (s.kind == Kind::AutoSpell) return readSpells(s, window);
     if (s.kind == Kind::Cart) return readCarts();
-    if (boxed(s.kind)) return readMenu(window, s.codePage, s.kind != Kind::Menu);
+    if (boxed(s.kind)) {
+        std::vector<pc::Entry> rows = readMenu(window, s.codePage, s.kind != Kind::Menu);
+        if (s.kind == Kind::Produce)  // 3.0.25-beta.23 (RO Classic+ 7): Pharmacy's chance under each potion ("" off)
+            for (size_t i = 0; i < rows.size(); ++i) rows[i].inside = chancewatch::pharmacyRow(i, rows.size());
+        return rows;
+    }
     std::vector<pc::Entry> out;
     const auto& names = clienttables::itemNames();
     const auto& unknown = clienttables::unknownNames();

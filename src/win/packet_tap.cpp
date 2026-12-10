@@ -10,6 +10,7 @@
 #include "win/skill_delay_watch.hpp"
 #include "win/sphere_watch.hpp"
 #include "win/combo_watch.hpp"
+#include "win/chances_watch.hpp"
 #include "win/collection_watch.hpp"
 #include "win/tk_mission.hpp"
 #include "win/upkeep_watch.hpp"
@@ -184,6 +185,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
         mvpwin::packet(e);  // 3.0.11-beta.280: the bosses seen dying
         huntwin::packet(e);  // 3.0.11-beta.278: the character's hits and the kills for «Полювання»
         collectionwatch::packet(e);  // 3.0.25-beta.22: the kills for all time, things into the bag for «Колекція»
+        chancewatch::packet(e);  // 3.0.25-beta.23: the making list's things for Pharmacy's chances
         deathrecapwin::packet(e);  // 3.0.11-beta.277: the hits on the character for its death screen
     }
     return id;

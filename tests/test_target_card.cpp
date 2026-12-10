@@ -99,3 +99,22 @@ TEST(target_card_level_says_the_kills) {
     d.kills = 5;
     CHECK_EQ(targetcard::levelText(d, t), lv);
 }
+
+// 3.0.25-beta.23 (RO Classic+ 7): a monster that can become a pet - the chance its taming item works now after its
+// level and the kills ([interface] taming_chance; -1 not a pet or off), hundredths of a per cent (the server's)
+TEST(target_card_level_says_the_taming_chance) {
+    targetcard::Data d = zombie();
+    targetcard::Texts t = texts();
+    t.kills = "вбито {1}";
+    t.taming = "приручення {1}";
+    const std::string lv = "Lv " + std::to_string(d.level);
+    d.taming = 2290;
+    CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 приручення 22.9 %");
+    d.kills = 7;
+    CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 вбито 7 \xC2\xB7 приручення 22.9 %");
+    d.taming = -1;
+    CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 вбито 7");
+    d.taming = 10000;
+    t.taming.clear();  // no words for it: not said
+    CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 вбито 7");
+}

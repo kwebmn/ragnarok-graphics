@@ -541,3 +541,26 @@ TEST(game_packets_the_npcs_picture) {
     CHECK(c->image == "kafra_04" && c->type == 2);
     CHECK(std::holds_alternative<std::monostate>(packets::parse(p.data(), 40)));  // cut short
 }
+
+// 3.0.25-beta.23 (RO Classic+ 7): the making list (0x018d <len>.W, then 8 bytes a thing: its number .W, 0x12 .W, the
+// maker's character .L - clif_skill_produce_mix_list), its things in the list's order for Pharmacy's chances
+TEST(game_packets_the_making_list) {
+    std::vector<uint8_t> p = packet(0x018d, 4 + 3 * 8);
+    put16(p, 2, uint16_t(p.size()));
+    const uint16_t things[] = {501, 545, 7135};
+    for (size_t i = 0; i < 3; ++i) {
+        put16(p, 4 + i * 8, things[i]);
+        put16(p, 6 + i * 8, 0x12);
+        put32(p, 8 + i * 8, 150001);
+    }
+    const packets::Event e = packets::parse(p.data(), p.size());
+    const auto* l = std::get_if<packets::ProduceList>(&e);
+    CHECK(l != nullptr);
+    if (!l) return;
+    CHECK(l->items == std::vector<int>({501, 545, 7135}));
+    CHECK(std::holds_alternative<std::monostate>(packets::parse(p.data(), 20)));  // cut short
+    put16(p, 2, 4);  // none in it
+    const packets::Event empty = packets::parse(p.data(), 4);
+    const auto* none = std::get_if<packets::ProduceList>(&empty);
+    CHECK(none != nullptr && none->items.empty());
+}

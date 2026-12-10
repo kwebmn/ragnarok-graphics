@@ -1,4 +1,5 @@
 #include "win/target_card.hpp"
+#include "win/chances_watch.hpp"
 #include "win/collection_watch.hpp"
 #include "win/game_memory.hpp"
 #include "win/own_windows.hpp"
@@ -162,7 +163,8 @@ tc::Texts texts() {
                      settings::tr(l, settings::Text::TargetBook),
                      settings::tr(l, settings::Text::TargetYourBar),  // 3.0.11-beta.68
                      settings::tr(l, settings::Text::TargetPadAttack), settings::tr(l, settings::Text::TargetPadNext),
-                     settings::tr(l, settings::Text::TargetKills)};  // 3.0.25-beta.22
+                     settings::tr(l, settings::Text::TargetKills),    // 3.0.25-beta.22
+                     settings::tr(l, settings::Text::TargetTaming)};  // 3.0.25-beta.23
 }
 
 bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
@@ -364,6 +366,7 @@ bool uiFrame(State& s) {
     const float dp = uaui::dp() * hudedit::sizeOf(hudlayout::Part::Target);
     const std::string key = std::to_string(s.mob) + ';' + std::to_string(s.data.hp) + ';' +
                             std::to_string(s.data.kills) + ';' +  // 3.0.25-beta.22
+                            std::to_string(s.data.taming) + ';' +  // 3.0.25-beta.23
                             (s.data.picture ? "p" : "") + (s.data.pad ? (s.data.padSony ? "S" : "X") : "") + ';' +
                             std::to_string(s.layout.w) + '#' + std::to_string(uistyle::generation());
     if (key != u.key) {
@@ -532,6 +535,7 @@ void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int tar
     s.data.padSony = pad.sony;
     s.data.hp = mobhpwin::hp(s.target);  // 3.0.11-beta.95: its HP bar, from its name line's per cent
     s.data.kills = collectionwatch::killsOf(cls);  // 3.0.25-beta.22: the kills of it for all time (-1 off)
+    s.data.taming = chancewatch::taming(cls, s.data.hp);  // 3.0.25-beta.23: a pet-to-be's chance now (-1 off)
     // its place: the top middle, under the game's own windows standing there
     const tc::Texts t = texts();
     tc::Layout L = tc::layout(s.data, t, targetWidth / 2, int(std::lround(10 * scale)), scale, s.hover);

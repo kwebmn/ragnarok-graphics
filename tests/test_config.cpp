@@ -2184,6 +2184,40 @@ TEST(config_interface_kill_counts_and_collection) {
     CHECK(u.next.killCounts && u.next.collection);
 }
 
+// 3.0.25-beta.23 (RO Classic+ 7 - the owner 10.12 «1, 3,4,5,6,7,8,9», «нужно сделать так чтобы эту функцию можно
+// было включать и выключать»): the chances as the server counts them, each its own box, off by default, at once, a
+// detail where the eye is - [interface] refine_chance (the things' tips, the equipment's slots) in «Головне»,
+// taming_chance (the target's card) in «Бій», pharmacy_chance (the making list of our choice card) in «Вікна»
+TEST(config_interface_chances) {
+    const Config d = noUi("");
+    CHECK(!d.refineChance && !d.tamingChance && !d.pharmacyChance);
+    const Config c = noUi("refine_chance = 1\ntaming_chance = 1\npharmacy_chance = 1\n");
+    CHECK(c.refineChance && c.tamingChance && c.pharmacyChance);
+    const std::pair<const char*, settings::Text> keys[] = {
+        {"interface.refine_chance", settings::Text::InterfaceSecMain},
+        {"interface.taming_chance", settings::Text::InterfaceSecFight},
+        {"interface.pharmacy_chance", settings::Text::InterfaceSecWindows}};
+    for (const auto& [key, group] : keys) {
+        const settings::IniSetting* s = settings::findSetting(key);
+        CHECK(s != nullptr);
+        if (!s) continue;
+        CHECK(s->page == settings::Page::Interface && s->control == settings::Control::Check);
+        CHECK_EQ(settings::tokenOf(*s, d), std::string("0"));
+        CHECK_EQ(settings::tokenOf(*s, c), std::string("1"));
+        CHECK(appliesNow(key));
+        const settings::catalogue::Group* g = settings::catalogue::groupOf(key);
+        CHECK(g != nullptr && g->area == settings::catalogue::Area::Interface && g->name == group);
+        const settings::catalogue::Row* r = settings::catalogue::find(key);
+        CHECK(r != nullptr);
+        if (!r) continue;
+        CHECK(r->level == settings::catalogue::Level::Detail);
+        for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+            CHECK(!settings::catalogue::whyNot(*r, c, true, false, l).empty());
+    }
+    const LiveUpdate u = liveUpdate(d, c);
+    CHECK(u.next.refineChance && u.next.tamingChance && u.next.pharmacyChance);
+}
+
 // 3.0.18-beta.144 (the owner: element things in their colour): [interface] element_colours - a thing with an
 // element its colour (its name, a line in its cell); on at first, a box of «Інтерфейс», at once
 TEST(config_interface_element_colours) {
