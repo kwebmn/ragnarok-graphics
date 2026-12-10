@@ -22,6 +22,10 @@ const std::map<std::string, std::string>& unknownNames();
 // 3.0.11-beta.42: an item's or a skill's icon by its file (data\texture\유저인터페이스\item\<file>.bmp, its magenta
 // keyed out) at `side` square, its corners rounded `radius`, premultiplied; read once a file (none: null, logged)
 const panel::Picture* icon(const std::string& file, int side, float radius);
+// 3.0.25-beta.28 (R-WVP27C «дуже довго почалось прогружати склад»): once a frame on the game's thread - the icons put
+// off by the read budget read ahead within it (core/icon_queue), not only when their window asks again (the item
+// windows read their lists every 200-500 ms: the icons came 1-2 at each such read, 100 in 5 s)
+void pumpIcons();
 // 3.0.11-beta.74 (the owner: «иконки скилов, предметов, и всего остального также по возможности грузить в текстур
 // которые обработаны»): an item's or a skill's icon's pixels - the AI texture pack's (4x the game's, its own alpha)
 // when it has one and [interface] pack_icons is on (win/pack_pictures), else the game's .bmp with its magenta

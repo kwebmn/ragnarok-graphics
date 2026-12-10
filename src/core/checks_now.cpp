@@ -27,6 +27,24 @@ const std::vector<Check>& all() {
         // panel's buffs - all as before, the character's own with seconds, none
         // 3.0.25-beta.27 (a player via the owner 10.12: «если на вендинге есть одинаковые итемы в продаже, то когда
         // чел тянит одну штуку, то в корзину перетягиваются все такие же»): «Лавка»'s purchase by each thing's place
+        // 3.0.25-beta.28 (R-WVP27C «дуже довго почалось прогружати склад»; the tester's log 10.12: 123 icons over
+        // 12.0 s for 289.5 ms of reading): the icons put off by the read budget read ahead a few a frame
+        {"store_icons_25b28", "3.0.25-beta.28", "",
+         {"«Storage»: its icons in a second or two, not over 10 s",
+          "«Склад»: значки за секунду-дві, а не за 10 с",
+          "«Склад»: значки за секунду-две, а не за 10 с"},
+         {"A Kafra storage with many different things (100 and more), opened the first time after the game's start: "
+          "their icons fill in within a second or two - before, the cells stood empty and filled a few at a time over "
+          "10-12 s. The game stays smooth meanwhile. uaro-graphics.log, once they are in: «client tables: N icons "
+          "read over X s on the game's thread ...» - X about 1-2 s for some 100 icons (it was 12.0 s for 123).",
+          "Склад Кафри з великою кількістю різних речей (100 і більше), відкритий уперше після запуску гри: їхні "
+          "значки з'являються за секунду-дві — раніше клітинки стояли порожні й заповнювалися по кілька 10–12 с. Гра "
+          "тим часом лишається плавною. У uaro-graphics.log, коли всі прийшли: «client tables: N icons read over X s "
+          "on the game's thread ...» — X близько 1–2 с на ~100 значків (було 12.0 s на 123).",
+          "Склад Кафры с большим количеством разных вещей (100 и больше), открытый впервые после запуска игры: их "
+          "значки появляются за секунду-две — раньше клетки стояли пустыми и заполнялись по несколько 10–12 с. Игра "
+          "тем временем остаётся плавной. В uaro-graphics.log, когда все пришли: «client tables: N icons read over X "
+          "s on the game's thread ...» — X около 1–2 с на ~100 значков (было 12.0 s на 123)."}},
         {"vend_same_25b27", "3.0.25-beta.27", "",
          {"«Shop»: one of two same items chosen - only it, and only it bought",
           "«Лавка»: з двох однакових речей вибрана одна — лише вона, і купується лише вона",
