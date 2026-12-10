@@ -10022,6 +10022,51 @@ constexpr Entry kTexts[] = {
      "картинку завантаження гри",
      "Действует, когда карта меняется в мире: первая карта после выбора персонажа и загрузки дольше 2,5 с показывают "
      "картинку загрузки игры"},  // 3.0.25-beta.21
+    // 3.0.25-beta.22 (RO Classic+ 4 and 3 - the owner's picks 10.12, each its own switch)
+    {Text::InterfaceKillCounts, "Kills for all time", "Вбито за весь час", "Убито за всё время"},
+    {Text::InterfaceKillCountsHint,
+     "How many of each monster this character has killed: after the level on the target's card and on the "
+     "Collection window's last tab. Counted on this computer from the moment it is on (a monster the character hit "
+     "that dies within 15 s).",
+     "Скільки монстрів кожного виду вбив цей персонаж: після рівня на картці цілі й на останній вкладці вікна "
+     "«Колекція». Лічиться на цьому комп'ютері відтоді, як увімкнено (монстр, якого бив персонаж і який помер за "
+     "15 с).",
+     "Сколько монстров каждого вида убил этот персонаж: после уровня на карточке цели и на последней вкладке окна "
+     "«Коллекция». Считается на этом компьютере с момента включения (монстр, которого бил персонаж и который умер "
+     "за 15 с)."},
+    {Text::InterfaceCollection, "Collection: cards, pets, kills", "Колекція: карти, улюбленці, вбиті",
+     "Коллекция: карты, питомцы, убитые"},
+    {Text::InterfaceCollectionHint,
+     "A window of the cards and pets this account ever held - in the bag, the cart, the storage, worn or in a "
+     "thing's slot - out of all the server has, and this character's kills. Its button on the character block, "
+     "Ctrl+L. Fills on this computer from the moment it is on.",
+     "Вікно з картами й улюбленцями, які цей акаунт будь-коли тримав — у сумці, візку, на складі, вдягнутими чи в "
+     "слоті речі, — серед усіх, що є на сервері, і вбитими цим персонажем. Його кнопка на блоці персонажа, Ctrl+L. "
+     "Заповнюється на цьому комп'ютері відтоді, як увімкнено.",
+     "Окно с картами и питомцами, которые этот аккаунт когда-либо держал — в сумке, тележке, на складе, надетыми "
+     "или в слоте вещи, — среди всех, что есть на сервере, и убитыми этим персонажем. Его кнопка на блоке "
+     "персонажа, Ctrl+L. Заполняется на этом компьютере с момента включения."},
+    {Text::InterfaceKeyCollection, "Key: Collection", "Клавіша: Колекція", "Клавиша: Коллекция"},
+    {Text::CharOwnCollection, "Collection", "Колекція", "Коллекция"},
+    {Text::CollectionCards, "Cards {1}/{2}", "Карти {1}/{2}", "Карты {1}/{2}"},
+    {Text::CollectionPets, "Pets {1}/{2}", "Улюбленці {1}/{2}", "Питомцы {1}/{2}"},
+    {Text::CollectionKills, "Kills {1}", "Вбито {1}", "Убито {1}"},
+    {Text::CollectionNone, "Nothing yet - it fills while you play with it on",
+     "Поки нічого — заповнюється, поки ви граєте з нею увімкненою",
+     "Пока ничего — заполняется, пока вы играете с ней включённой"},
+    {Text::CollectionLines, "{1}–{2} of {3}", "{1}–{2} з {3}", "{1}–{2} из {3}"},
+    {Text::TargetKills, "killed {1}", "вбито {1}", "убито {1}"},
+    {Text::WhyKillCounts,
+     "Counts from the moment it is on, on this computer: a monster this character hit that dies within 15 s",
+     "Лічить відтоді, як увімкнено, на цьому комп'ютері: монстр, якого бив цей персонаж і який помер за 15 с",
+     "Считает с момента включения, на этом компьютере: монстр, которого бил этот персонаж и который умер за 15 с"},
+    {Text::WhyCollection,
+     "Fills from the moment it is on: things coming into the bag, and the bag, the cart and the storage as their "
+     "windows show them; opens by its button on the character block or its key (Ctrl+L at first)",
+     "Заповнюється відтоді, як увімкнено: речі, що приходять у сумку, а також сумка, візок і склад, коли їхні вікна "
+     "їх показують; відкривається кнопкою на блоці персонажа або своєю клавішею (спершу Ctrl+L)",
+     "Заполняется с момента включения: вещи, приходящие в сумку, а также сумка, тележка и склад, когда их окна их "
+     "показывают; открывается кнопкой на блоке персонажа или своей клавишей (сначала Ctrl+L)"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

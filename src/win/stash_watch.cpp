@@ -8,6 +8,7 @@
 #include "core/settings/search.hpp"
 #include "core/settings/strings.hpp"
 #include "win/client_tables.hpp"
+#include "win/collection_watch.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
@@ -56,6 +57,7 @@ std::string ownerOf(stashbook::Kind kind, unsigned codePage) {
 }  // namespace
 
 void note(stashbook::Kind kind, const std::vector<uagfx::itemwin::Item>& items, unsigned codePage) {
+    collectionwatch::noteItems(items);  // 3.0.25-beta.22: the collection book (while [interface] collection is on)
     State& s = state();
     load(s);
     const std::string owner = ownerOf(kind, codePage);

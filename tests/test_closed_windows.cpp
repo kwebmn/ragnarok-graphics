@@ -76,3 +76,20 @@ TEST(closed_windows_the_3d_views_stand_in_the_row) {
     for (unsigned vk = 'A'; vk <= 'Z'; ++vk)
         if (closedwin::ownOfKey(vk, k, o)) CHECK(o != Own::Behind && o != Own::Eyes);
 }
+
+// 3.0.25-beta.22 (RO Classic+ 3 and 4): «Колекція» after «Що мене вбило» in the row while [interface] collection is
+// on, Ctrl+L its key (a letter the game leaves free)
+TEST(closed_windows_the_collection_in_the_row) {
+    using closedwin::Own;
+    closedwin::Switches on;
+    on.recap = on.collection = true;
+    const std::vector<Own> r = closedwin::row(on);
+    CHECK(r.size() == 3 && r[0] == Own::Recap && r[1] == Own::Collection && r[2] == Own::Settings);
+    closedwin::Switches off;
+    off.recap = true;
+    CHECK(closedwin::row(off).size() == 2);
+    Own o{};
+    CHECK(closedwin::ownOfKey('L', closedwin::kDefaultKeys, o) && o == Own::Collection);
+    CHECK_EQ(closedwin::keyName(Own::Collection, closedwin::kDefaultKeys), std::string("Ctrl+L"));
+    CHECK(std::string(closedwin::kFreeLetters).find('L') != std::string::npos);
+}

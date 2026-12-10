@@ -7,6 +7,7 @@
 #include "win/log.hpp"
 #include "win/mvp_panel.hpp"
 #include "win/recap_window.hpp"
+#include "win/collection_window.hpp"
 #include "win/tracker.hpp"
 #include "win/uaui.hpp"
 
@@ -31,6 +32,7 @@ std::vector<Button> buttonsOf(closedwin::Own o) {
         case closedwin::Own::Mvp: return mvpwin::padButtons();
         case closedwin::Own::Tracker: return trackerwin::padButtons();
         case closedwin::Own::Recap: return recapwin::padButtons();
+        case closedwin::Own::Collection: return collectionwin::padButtons();  // 3.0.25-beta.22
         default: return {};
     }
 }

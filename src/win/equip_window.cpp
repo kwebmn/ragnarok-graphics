@@ -28,6 +28,7 @@
 #include "win/game_memory.hpp"
 #include "win/info_card.hpp"
 #include "win/code_page.hpp"
+#include "win/collection_watch.hpp"
 #include "win/game_camera.hpp"
 #include "core/equip_sets.hpp"
 #include "win/head_picture.hpp"
@@ -296,6 +297,7 @@ void readData(State& s) {
         if (t.worn & kAmmoBit) worn.push_back(t);
     for (const Thing& t : worn) {
         if (!t.worn) continue;
+        collectionwatch::noteThing(t.id, t.cards);  // 3.0.25-beta.22: the collection book - the gear and its cards
         const std::vector<int> slots = ew::slotsOf(t.worn);
         for (size_t n = 0; n < slots.size(); ++n) {
             ew::Worn& w = d.slots[slots[n]];

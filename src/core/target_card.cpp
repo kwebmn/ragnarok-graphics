@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/hunt_stats.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/reference_pages.hpp"
 #include "core/ui_icons.hpp"
@@ -23,7 +24,6 @@ std::string replaced(std::string text, const std::string& value) {
     return text;
 }
 
-std::string levelText(const Data& d) { return "Lv " + std::to_string(d.level); }
 
 // The details' lines: its kind, its numbers, what hurts it, what heals it, the click's
 std::vector<std::pair<std::string, uint32_t>> lines(const Data& d, const Texts& t) {
@@ -39,12 +39,18 @@ std::vector<std::pair<std::string, uint32_t>> lines(const Data& d, const Texts& 
 
 }  // namespace
 
+std::string levelText(const Data& d, const Texts& t) {
+    const std::string lv = "Lv " + std::to_string(d.level);
+    if (d.kills < 0 || t.kills.empty()) return lv;
+    return lv + " \xC2\xB7 " + replaced(t.kills, hunt::grouped(d.kills));  // 3.0.25-beta.22
+}
+
 Layout layout(const Data& d, const Texts& t, int centreX, int top, float scale, bool details) {
     Layout L;
     const float s = scale > 0 ? scale : 1.0f;
     L.s = s;
     const float nameW = panel::wordsWidth(d.name, 16 * s, true) + 4 * s;
-    const float levelW = panel::wordsWidth(levelText(d), 13 * s, false) + 4 * s;
+    const float levelW = panel::wordsWidth(levelText(d, t), 13 * s, false) + 4 * s;
     const float chipW = d.element.empty() ? 0 : panel::wordsWidth(d.element, 12.5f * s, true) + 18 * s;
     float x = kPad * s;
     const bool hp = d.hp >= 0;  // 3.0.11-beta.95: the name's line up, the HP bar under it

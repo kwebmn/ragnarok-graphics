@@ -204,7 +204,11 @@ Event parse(const uint8_t* p, size_t size) {
         }
         case 0x00a0:  // 3.0.11-beta.41
             if (size < 23) return {};
-            return Pickup{rd16(p, 6), rd16(p, 4), p[22] == 0, rd16(p, 2), p[21]};
+            {
+                Pickup g{rd16(p, 6), rd16(p, 4), p[22] == 0, rd16(p, 2), p[21]};
+                for (size_t c = 0; c < 4; ++c) g.cards[c] = rd16(p, 11 + 2 * c);  // 3.0.25-beta.22
+                return g;
+            }
         case 0x00b1:
             if (size < 8) return {};
             return StatusLong{rd16(p, 2), rd32(p, 4)};

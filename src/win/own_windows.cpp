@@ -8,6 +8,7 @@
 #include "win/options_card.hpp"
 #include "win/paths.hpp"
 #include "win/recap_window.hpp"
+#include "win/collection_window.hpp"
 #include "win/reference_window.hpp"
 #include "win/tracker.hpp"
 #include "win/view3d.hpp"
@@ -70,6 +71,7 @@ bool lit(closedwin::Own o) {
         case Own::Tracker: return !trackerwin::hiddenNow();
         case Own::Party: return !closed(closedwin::Window::Party);
         case Own::Recap: return recapwin::isOpen();
+        case Own::Collection: return collectionwin::isOpen();  // 3.0.25-beta.22
         // 3.0.21-beta.12: the 3D view's looks - lit while theirs is the view
         case Own::Behind: return view3dwin::wanted() == view3d::Mode::Behind;
         case Own::Eyes: return view3dwin::wanted() == view3d::Mode::First;
@@ -86,6 +88,7 @@ void press(closedwin::Own o, const char* why) {
         case Own::Tracker: trackerwin::toggleHidden(why); break;
         case Own::Party: toggle(closedwin::Window::Party, why); break;
         case Own::Recap: recapwin::toggle(why); break;
+        case Own::Collection: collectionwin::toggle(why); break;  // 3.0.25-beta.22
         case Own::Settings:  // 3.0.18-beta.122: «Налаштування» (the console while the new options' look is off)
             if (!optionscardwin::toggleOpen(why)) Console::askOpen();
             break;

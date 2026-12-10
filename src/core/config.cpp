@@ -304,7 +304,7 @@ Config classicLook(Config c) {
                     &c.walkMark,         &c.delayRing,        &c.escCutin,         &c.follow,
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
                     &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit,
-                    &c.wallCell,         &c.seamlessMaps})
+                    &c.wallCell,         &c.seamlessMaps,     &c.killCounts,       &c.collection})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -733,6 +733,7 @@ Config parseConfig(const std::string& text) {
                                      : which == "tracker" ? closedwin::Own::Tracker
                                      : which == "party"   ? closedwin::Own::Party
                                      : which == "recap"   ? closedwin::Own::Recap
+                                     : which == "collection" ? closedwin::Own::Collection  // 3.0.25-beta.22
                                                           : closedwin::Own::Count;
             if (o != closedwin::Own::Count) {
                 if (val == "off") c.ownKeys[size_t(o)] = 0;
@@ -940,6 +941,10 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.mouseCell);
         } else if (key == "interface.wall_cell") {  // 3.0.25-beta.3: a red cell where the character cannot walk
             setBool(val, c.wallCell);
+        } else if (key == "interface.kill_counts") {  // 3.0.25-beta.22: the kills for all time
+            setBool(val, c.killCounts);
+        } else if (key == "interface.collection") {  // 3.0.25-beta.22: «Колекція»
+            setBool(val, c.collection);
         } else if (key == "interface.seamless_maps") {  // 3.0.25-beta.21: the world's picture kept while a map loads
             setBool(val, c.seamlessMaps);
         } else if (key == "interface.signs") {  // 3.0.16-beta.7: the shops' and chat rooms' signs as plates

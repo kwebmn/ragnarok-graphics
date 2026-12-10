@@ -1,4 +1,5 @@
 #include "win/target_card.hpp"
+#include "win/collection_watch.hpp"
 #include "win/game_memory.hpp"
 #include "win/own_windows.hpp"
 
@@ -160,7 +161,8 @@ tc::Texts texts() {
     return tc::Texts{settings::tr(l, settings::Text::TargetWeak), settings::tr(l, settings::Text::TargetHeals),
                      settings::tr(l, settings::Text::TargetBook),
                      settings::tr(l, settings::Text::TargetYourBar),  // 3.0.11-beta.68
-                     settings::tr(l, settings::Text::TargetPadAttack), settings::tr(l, settings::Text::TargetPadNext)};
+                     settings::tr(l, settings::Text::TargetPadAttack), settings::tr(l, settings::Text::TargetPadNext),
+                     settings::tr(l, settings::Text::TargetKills)};  // 3.0.25-beta.22
 }
 
 bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
@@ -361,6 +363,7 @@ bool uiFrame(State& s) {
     const tc::Texts t = texts();
     const float dp = uaui::dp() * hudedit::sizeOf(hudlayout::Part::Target);
     const std::string key = std::to_string(s.mob) + ';' + std::to_string(s.data.hp) + ';' +
+                            std::to_string(s.data.kills) + ';' +  // 3.0.25-beta.22
                             (s.data.picture ? "p" : "") + (s.data.pad ? (s.data.padSony ? "S" : "X") : "") + ';' +
                             std::to_string(s.layout.w) + '#' + std::to_string(uistyle::generation());
     if (key != u.key) {
@@ -368,7 +371,7 @@ bool uiFrame(State& s) {
         const tc::Data& d = s.data;
         u.w = float(s.layout.w);
         u.name = d.name;
-        u.level = "Lv " + std::to_string(d.level);
+        u.level = tc::levelText(d, t);  // 3.0.25-beta.22: the kills after it
         u.element = d.element;
         u.ecol = colourOf(d.elementRgb);
         u.eedge = colourOf(d.elementRgb, 153);  // its edge 0.6, its ground 0.22, as the picture's
@@ -528,6 +531,7 @@ void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int tar
     s.data.pad = pad.shown;
     s.data.padSony = pad.sony;
     s.data.hp = mobhpwin::hp(s.target);  // 3.0.11-beta.95: its HP bar, from its name line's per cent
+    s.data.kills = collectionwatch::killsOf(cls);  // 3.0.25-beta.22: the kills of it for all time (-1 off)
     // its place: the top middle, under the game's own windows standing there
     const tc::Texts t = texts();
     tc::Layout L = tc::layout(s.data, t, targetWidth / 2, int(std::lround(10 * scale)), scale, s.hover);

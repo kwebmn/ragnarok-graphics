@@ -257,6 +257,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceKeyParty, Text::InterfaceKeyHint, ""},
         {"interface", "key_recap", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
          Text::InterfaceKeyRecap, Text::InterfaceKeyHint, ""},
+        {"interface", "key_collection", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
+         Text::InterfaceKeyCollection, Text::InterfaceKeyHint, ""},  // 3.0.25-beta.22
         {"interface", "arrows_walk", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.18-beta.207
          Text::InterfaceArrowsWalk, Text::InterfaceArrowsWalkHint, ""},
         {"interface", "walk_mode", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.18-beta.208
@@ -450,6 +452,10 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceWallCell, Text::InterfaceWallCellHint, ""},  // 3.0.25-beta.3
         {"interface", "seamless_maps", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceSeamlessMaps, Text::InterfaceSeamlessMapsHint, ""},  // 3.0.25-beta.21
+        {"interface", "kill_counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceKillCounts, Text::InterfaceKillCountsHint, ""},  // 3.0.25-beta.22
+        {"interface", "collection", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceCollection, Text::InterfaceCollectionHint, ""},  // 3.0.25-beta.22
         {"interface", "signs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSigns,
          Text::InterfaceSignsHint, ""},  // 3.0.16-beta.7
         {"interface", "ground_counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1721,7 +1727,8 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
         const std::string w = k.substr(14);
         const closedwin::Own o = w == "hunt" ? closedwin::Own::Hunt : w == "mvp" ? closedwin::Own::Mvp
                                  : w == "tracker" ? closedwin::Own::Tracker : w == "party" ? closedwin::Own::Party
-                                                                                : closedwin::Own::Recap;
+                                 : w == "collection" ? closedwin::Own::Collection  // 3.0.25-beta.22
+                                                     : closedwin::Own::Recap;
         const char ch = c.ownKeys[size_t(o)];
         return ch ? std::string(1, char(std::tolower(ch))) : std::string("off");
     }
@@ -1815,6 +1822,8 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.mouse_cell") return c.mouseCell ? "1" : "0";    // 3.0.16-beta.7
     if (k == "interface.wall_cell") return c.wallCell ? "1" : "0";      // 3.0.25-beta.3
     if (k == "interface.seamless_maps") return c.seamlessMaps ? "1" : "0";  // 3.0.25-beta.21
+    if (k == "interface.kill_counts") return c.killCounts ? "1" : "0";      // 3.0.25-beta.22
+    if (k == "interface.collection") return c.collection ? "1" : "0";       // 3.0.25-beta.22
     if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
     if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13
     if (k == "interface.combo_window") return c.comboWindow ? "1" : "0";

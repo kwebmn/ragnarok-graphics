@@ -33,6 +33,8 @@ struct Data {
     // 3.0.11-beta.95 (the owner: «Полоски HP мобов - всем показывай»): its HP per cent from its name line
     // (core/mob_hp); -1 not known - no bar
     int hp = -1;
+    // 3.0.25-beta.22 (RO Classic+ 4): the character's kills of it for all time ([interface] kill_counts); -1 not shown
+    int kills = -1;
 };
 struct Texts {
     std::string weak;   // «Слабкий до: {1}»
@@ -40,7 +42,10 @@ struct Texts {
     std::string book;   // the book's tip: «Картка в довіднику»
     std::string bar;    // 3.0.11-beta.68: «Ваша панель: {1}»
     std::string attack, next;  // 3.0.11-beta.86: «Атака», «Інша ціль»
+    std::string kills;         // 3.0.25-beta.22: «вбито {1}» ("" not said)
 };
+// «Lv 12», the kills after it («Lv 12 · вбито 1 234») while they are shown
+std::string levelText(const Data& d, const Texts& t);
 
 struct Layout {
     float s = 1;

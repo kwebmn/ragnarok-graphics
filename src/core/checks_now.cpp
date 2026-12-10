@@ -19,6 +19,51 @@ const std::vector<Check>& all() {
         // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
         // 3.0.25-beta.17 (the desktop check of .16 10.12 over MCP: the colours as the mock-up's, Geffen's spots gone;
         // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
+        // 3.0.25-beta.22 (RO Classic+ 4 and 3 of the owner's pick 10.12, each its own switch): the kills for all time
+        // on the target's card; «Колекція» - the cards and pets the account held, the kills
+        {"kill_counts_25b22", "3.0.25-beta.22", "interface.kill_counts",
+         {"Kills for all time on the target's card (off by default)",
+          "Вбито за весь час на картці цілі (вимкнено за замовчуванням)",
+          "Убито за всё время на карточке цели (выключено по умолчанию)"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Kills for all time» on. Kill a few monsters of one "
+          "kind: the target's card says «Lv 3 · killed N» after the level, one more with each kill (a monster the "
+          "character hit that dies within 15 s). Another character on this computer counts its own. They are kept "
+          "in uaro-graphics\\kills.txt; uaro-graphics.log: «collection: a kill of #1002 - N for all time». Off: the "
+          "level alone, as before.",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Вбито за весь час» увімкнути. Вбийте кількох монстрів "
+          "одного виду: на картці цілі після рівня — «Lv 3 · вбито N», з кожним вбивством на одного більше (монстр, "
+          "якого бив персонаж і який помер за 15 с). Інший персонаж на цьому комп'ютері лічить своїх. Лічба — в "
+          "uaro-graphics\\kills.txt; у uaro-graphics.log: «collection: a kill of #1002 - N for all time». "
+          "Вимкнено — лише рівень, як раніше.",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Убито за всё время» включить. Убейте нескольких "
+          "монстров одного вида: на карточке цели после уровня — «Lv 3 · убито N», с каждым убийством на одного "
+          "больше (монстр, которого бил персонаж и который умер за 15 с). Другой персонаж на этом компьютере "
+          "считает своих. Счёт — в uaro-graphics\\kills.txt; в uaro-graphics.log: «collection: a kill of #1002 - N "
+          "for all time». Выключено — только уровень, как раньше."}},
+        {"collection_25b22", "3.0.25-beta.22", "interface.collection",
+         {"«Collection»: cards, pets and kills (off by default)",
+          "«Колекція»: карти, улюбленці й вбиті (вимкнено за замовчуванням)",
+          "«Коллекция»: карты, питомцы и убитые (выключено по умолчанию)"},
+         {"Alt+O → «Interface» → «Panels on the screen» → «In detail · N ›» → «Collection: cards, pets, kills» on. "
+          "A card icon shows in the character block's second row; it, Ctrl+L or the pad's Start tile opens "
+          "«Collection». Open the bag (Alt+E), the cart and the storage once: their cards and pet eggs get a gold dot "
+          "on the tabs «Cards N/M» and «Pets N/M»; a card in a worn thing's slot counts too, and a thing picked up "
+          "counts at once. «Kills» lists this character's kills, the most first. The wheel or the arrows under the "
+          "list scroll; its cross or Esc closes. Off: no icon, Ctrl+L stays the game's.",
+          "Alt+O → «Інтерфейс» → «Панелі на екрані» → «Детально · N ›» → «Колекція: карти, улюбленці, вбиті» "
+          "увімкнути. У другому ряду блоку персонажа з'являється значок картки; він, Ctrl+L або плитка Start на "
+          "паді відкривають «Колекцію». Відкрийте сумку (Alt+E), візок і склад один раз: їхні карти й яйця "
+          "улюбленців дістають золоту крапку на вкладках «Карти N/M» і «Улюбленці N/M»; карта в слоті вдягнутої "
+          "речі теж рахується, а підібрана річ — одразу. «Вбито» — вбиті цим персонажем, спершу найчастіші. Колесо "
+          "або стрілки під списком гортають; хрестик чи Esc закривають. Вимкнено — значка немає, Ctrl+L лишається "
+          "за грою.",
+          "Alt+O → «Интерфейс» → «Панели на экране» → «Подробно · N ›» → «Коллекция: карты, питомцы, убитые» "
+          "включить. Во втором ряду блока персонажа появляется значок карты; он, Ctrl+L или плитка Start на паде "
+          "открывают «Коллекцию». Откройте сумку (Alt+E), тележку и склад один раз: их карты и яйца питомцев "
+          "получают золотую точку на вкладках «Карты N/M» и «Питомцы N/M»; карта в слоте надетой вещи тоже "
+          "считается, а подобранная вещь — сразу. «Убито» — убитые этим персонажем, сначала самые частые. Колесо "
+          "или стрелки под списком листают; крестик или Esc закрывают. Выключено — значка нет, Ctrl+L остаётся за "
+          "игрой."}},
         // 3.0.25-beta.21 (RO Classic+'s «no loading screens», the owner's pick 10.12 «1, 3,4,5,6,7,8,9», each its own
         // switch): a map changed from the world keeps the world's picture while it loads
         {"seamless_maps_25b21", "3.0.25-beta.21", "",

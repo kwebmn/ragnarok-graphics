@@ -40,6 +40,8 @@ struct Item {
     // 3.0.11-beta.287 (the owner's feature 14): the site's market - «Ринок: від 12 000 z · лотів 3»
     std::string market;
     uint32_t elementRgb = 0;  // 3.0.18-beta.144: its element's colour (0 none) - a dot in its cell, its tip's name
+    // 3.0.25-beta.22: its slots (ITEM_INFO + 0x1C) - the collection book's cards (win/collection_watch)
+    int cards[4] = {};
 };
 
 // 3.0.19-beta.47 (R-XHRKGN: «Речі» 1-3 ms and «Склад» 1.2-2 ms a frame on a laptop - each frame a key string of every

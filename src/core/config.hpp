@@ -1203,6 +1203,12 @@ struct Config {
     // seamless_maps - a map changed from the world keeps the world's last picture on the screen while the next map
     // loads, the game's loading picture past 2.5 s and on the first map (core/seamless_map); off: the game's own
     bool seamlessMaps = false;
+    // 3.0.25-beta.22 (RO Classic+ 4 and 3 - the owner 10.12 «1, 3,4,5,6,7,8,9», «нужно сделать так чтобы эту функцию
+    // можно было включать и выключать»): [interface] kill_counts - each character's kills of each monster for all time
+    // (uaro-graphics\kills.txt), after the level on the target's card; [interface] collection - «Колекція» (Ctrl+L):
+    // the cards and pets the account ever held (uaro-graphics\collection.txt) and the kills (core/collection_book)
+    bool killCounts = false;
+    bool collection = false;
     // 3.0.16-beta.7 (the owner: «делай все» - shop signs, chat bubbles): [interface] signs - the shops' and the chat
     // rooms' signs over the characters (the game's world windows 0x69673C, 0x6966A4) as the new look's plates
     // (win/world_signs); off: the game's own
