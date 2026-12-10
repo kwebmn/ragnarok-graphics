@@ -111,14 +111,37 @@ static WriteDumpFn writeDumpFn() {
 
 bool prepareHangDump() { return writeDumpFn() != nullptr; }
 
-bool writeHangDump() {
+// 3.0.25-beta.18 (R-5CCAWA): the dump's threads but two - one standing inside a system call that keeps it (its
+// registers' look would wait there) and the one waiting for that look; the rest as dbghelp's own defaults, a memory
+// read that fails passed over
+static BOOL CALLBACK leaveOut(PVOID param, const PMINIDUMP_CALLBACK_INPUT in, PMINIDUMP_CALLBACK_OUTPUT out) {
+    if (!in || !out) return FALSE;
+    const DWORD* skip = static_cast<const DWORD*>(param);
+    switch (in->CallbackType) {
+        case IncludeThreadCallback:
+            return in->IncludeThread.ThreadId != skip[0] && in->IncludeThread.ThreadId != skip[1];
+        case IncludeModuleCallback:
+        case ModuleCallback:
+        case ThreadCallback:
+        case ThreadExCallback: return TRUE;
+        case ReadMemoryFailureCallback: out->Status = S_OK; return TRUE;
+        default: return FALSE;
+    }
+}
+
+bool writeHangDump(unsigned long skipThread, unsigned long skipAlso) {
     if (!g_dump[0] || g_crashDumped) return false;  // 3.0.18-beta.145: the crash's dump kept
     const WriteDumpFn write = writeDumpFn();
     if (!write) return false;
     HANDLE file = CreateFileA(g_dump, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD skip[2] = {DWORD(skipThread), DWORD(skipAlso)};
+    MINIDUMP_CALLBACK_INFORMATION callback{};
+    callback.CallbackRoutine = leaveOut;
+    callback.CallbackParam = skip;
     const BOOL ok = write(GetCurrentProcess(), GetCurrentProcessId(), file,
-                          MINIDUMP_TYPE(MiniDumpNormal | MiniDumpWithThreadInfo), nullptr, nullptr, nullptr);
+                          MINIDUMP_TYPE(MiniDumpNormal | MiniDumpWithThreadInfo), nullptr, nullptr,
+                          skip[0] || skip[1] ? &callback : nullptr);
     CloseHandle(file);
     if (!ok) DeleteFileA(g_dump);
     return ok != FALSE;

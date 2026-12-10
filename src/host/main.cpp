@@ -188,8 +188,21 @@ struct LateDlss {
 DWORD WINAPI startDlssLate(void* context) {
     auto* late = static_cast<LateDlss*>(context);
     std::string why;
-    const bool ok = late->dlss->init(late->folder, late->logs, late->mode, 0, true, why) &&
-                    late->dlss->attach(late->device, why);
+    // 3.0.25-beta.18 (R-5CCAWA: four of the renderer's deaths came while this start ran - the main thread stuck in a
+    // texture's creation at a map's start): its steps told in the log, and to the hang watch for its lines
+    const ULONGLONG began = GetTickCount64();
+    host::hangwatch::sideStep("Streamline's own start (slInit)");
+    bool ok = late->dlss->init(late->folder, late->logs, late->mode, 0, true, why);
+    const ULONGLONG started = GetTickCount64();
+    if (ok) {
+        LOG_INFO("DLSS: Streamline started in the background in %.1f s; the device given to it now",
+                 double(started - began) / 1000.0);
+        host::hangwatch::sideStep("the device given to Streamline (slSetD3DDevice, the checks)");
+        ok = late->dlss->attach(late->device, why);
+        LOG_INFO("DLSS: Streamline %s the device in %.1f s", ok ? "took" : "did not take",
+                 double(GetTickCount64() - started) / 1000.0);
+    }
+    host::hangwatch::sideStep(nullptr);
     late->why = why;
     late->state.store(ok ? 1 : 2, std::memory_order_release);
     return 0;

@@ -16,6 +16,9 @@ void start();              // once, on the renderer's own thread (the one that t
 // (told with it; core/hang_policy: from 1 s, with the renderer's own minidump)
 void busy(uint32_t what, int width = 0, int height = 0, int levels = 0);
 void idle();               // done with it
+// 3.0.25-beta.18 (R-5CCAWA: three of the renderer's deaths in a CreateTexture while DLSS started in the background):
+// what the renderer's other thread does meanwhile - DLSS's start's step, a string that stays; nullptr: nothing
+void sideStep(const char* step);
 void stop();
 // 3.0.20-beta.83 (host/faults.cpp): the calls on the calling thread's own stack, the newest first, named by the
 // images loaded now ("a.dll+0x1 < b.exe+0x2")
