@@ -206,10 +206,12 @@ TEST(effect_winter_trifles_have_their_boxes_on) {
     CHECK(parseConfig("[effects]\nbreath = 1\n").effects == parseConfig("").effects);
 }
 
-TEST(effect_holiday_snowmen_and_music_have_their_boxes_off) {
+TEST(effect_holiday_snowmen_and_music_have_their_boxes_on) {
     // 3.0.25-beta.21 (RO Classic+ 9 - the owner 10.12 «нужно сделать так чтобы эту функцию можно было включать и
     // выключать»): Lutie's snowmen and gifts round Prontera's fountain, Lutie's tune in Prontera - each its own box
-    // under «Пори року», off by default (a new look ships off), off under Pause
+    // under «Пори року», off under Pause. 3.0.25-beta.26 (the owner 10.12 on the test page's 1, «включать ли их по
+    // умолчанию в праздничные дни 15.12–15.01»: «включай»): on by default, as the garlands, the tree and the
+    // fireworks - shown with the seasons on the holiday's days ([effects] holiday = auto), each still its own box
     const Config defaults = parseConfig("");
     for (const char* key : {"effects.holiday_snowmen", "effects.holiday_music"}) {
         CHECK(boxOf(key) == "effects.seasons");
@@ -217,15 +219,18 @@ TEST(effect_holiday_snowmen_and_music_have_their_boxes_off) {
         CHECK(s != nullptr);
         if (!s) continue;
         CHECK(s->control == Control::Check);
-        CHECK(tokenOf(*s, defaults) == "0");
+        CHECK(tokenOf(*s, defaults) == "1");
         CHECK(effect_groups::memberOf(key) == nullptr);
+        const Config off = parseConfig(std::string("[effects]\n") + (key + 8) + " = 0\n");
+        CHECK(tokenOf(*s, off) == "0");
         Config on = parseConfig(std::string("[effects]\n") + (key + 8) + " = 1\n");
         CHECK(tokenOf(*s, on) == "1");
         on.effects = effectsOff();
         CHECK(tokenOf(*s, on) == "0");
     }
     const EffectSettings fx;
-    CHECK(!fx.holidaySnowmen && !fx.holidayMusic);
+    CHECK(fx.holidaySnowmen && fx.holidayMusic);
+    CHECK_EQ(fx.holiday, 0);  // on the holiday's days alone, by the calendar
 }
 
 TEST(effect_season_sakura_has_its_box_on) {
