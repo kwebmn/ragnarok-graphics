@@ -1299,6 +1299,11 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxHolidayTreeHint, "", &E::holidayTree},
         {"effects", "holiday_fireworks", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxHolidayFireworks, Text::FxHolidayFireworksHint, "", &E::holidayFireworks},
+        // 3.0.25-beta.21 (RO Classic+ 9): the snowmen round the tree, Lutie's tune in Prontera - off by default
+        {"effects", "holiday_snowmen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHolidaySnowmen,
+         Text::FxHolidaySnowmenHint, "", &E::holidaySnowmen},
+        {"effects", "holiday_music", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHolidayMusic,
+         Text::FxHolidayMusicHint, "", &E::holidayMusic},
         // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring, the bright autumn, the winter's interface
         {"effects", "season_blossom", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonBlossom,
          Text::FxSeasonBlossomHint, "", &E::seasonBlossom},

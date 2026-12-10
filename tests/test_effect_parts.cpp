@@ -206,6 +206,28 @@ TEST(effect_winter_trifles_have_their_boxes_on) {
     CHECK(parseConfig("[effects]\nbreath = 1\n").effects == parseConfig("").effects);
 }
 
+TEST(effect_holiday_snowmen_and_music_have_their_boxes_off) {
+    // 3.0.25-beta.21 (RO Classic+ 9 - the owner 10.12 «нужно сделать так чтобы эту функцию можно было включать и
+    // выключать»): Lutie's snowmen and gifts round Prontera's fountain, Lutie's tune in Prontera - each its own box
+    // under «Пори року», off by default (a new look ships off), off under Pause
+    const Config defaults = parseConfig("");
+    for (const char* key : {"effects.holiday_snowmen", "effects.holiday_music"}) {
+        CHECK(boxOf(key) == "effects.seasons");
+        const IniSetting* s = findSetting(key);
+        CHECK(s != nullptr);
+        if (!s) continue;
+        CHECK(s->control == Control::Check);
+        CHECK(tokenOf(*s, defaults) == "0");
+        CHECK(effect_groups::memberOf(key) == nullptr);
+        Config on = parseConfig(std::string("[effects]\n") + (key + 8) + " = 1\n");
+        CHECK(tokenOf(*s, on) == "1");
+        on.effects = effectsOff();
+        CHECK(tokenOf(*s, on) == "0");
+    }
+    const EffectSettings fx;
+    CHECK(!fx.holidaySnowmen && !fx.holidayMusic);
+}
+
 TEST(effect_season_sakura_has_its_box_on) {
     // 3.0.25-beta.14 (the owner 9.12 «1 делай»: the game's own sakura over Prontera all year, by its data\etcinfo.txt):
     // shown in the land's spring alone - its own box under «Пори року», on as the seasons' others, off under Pause

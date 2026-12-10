@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -12,6 +13,8 @@
 #include "core/audio_output.hpp"
 #include "core/client_libs.hpp"
 #include "core/config.hpp"
+#include "core/holiday.hpp"
+#include "core/holiday_tree.hpp"
 #include "core/sound_mix.hpp"
 #include "win/audio_devices.hpp"
 #include "win/game_camera.hpp"
@@ -74,6 +77,15 @@ constexpr uint32_t kVoicesAt = 0x421520;
 constexpr uint32_t kSoundMode = 0x7731A8, kDriver = 0x70E748, kSamples2D = 0x70E750, kProvider3D = 0x70EB34;
 const uint8_t kModeCode[] = {0xA1, 0xA8, 0x31, 0x77, 0x00};  // 0x421559: mov eax, [SOUNDMODE]
 constexpr uint32_t kModeAt = 0x421559;
+
+// 3.0.25-beta.21 (RO Classic+ 9 - the owner 10.12 «нужно сделать так чтобы эту функцию можно было включать и
+// выключать»; core/holiday_tree's lutieTune): in the holiday's days Prontera's tune (bgm\08.mp3) opened as Lutie's
+// (bgm\59.mp3) - [effects] holiday_music with the seasons on (setHolidayMusic, as the effects are made); Lutie's not
+// opened (its file missing): Prontera's as it is
+using OpenStreamFn = void*(WINAPI*)(void* driver, const char* name, int memory);
+OpenStreamFn g_openStream = nullptr;
+std::atomic<bool> g_musicWanted{false};
+std::atomic<int> g_musicHoliday{0};
 
 SoundSettings g_set;
 bool g_read = false, g_logged = false, g_front = true;
@@ -362,6 +374,22 @@ std::string fixMissing3D() {
            " 2D samples";
 }
 
+void* WINAPI openStream(void* driver, const char* name, int memory) {
+    if (g_musicWanted.load() && name) {
+        const std::string lutie = holiday::lutieTune(name);
+        SYSTEMTIME t{};
+        GetLocalTime(&t);
+        if (!lutie.empty() && holiday::on(g_musicHoliday.load(), t.wMonth, t.wDay)) {
+            if (void* s = g_openStream(driver, lutie.c_str(), memory)) {
+                LOG_INFO("holiday: Prontera's tune %s plays as Lutie's %s", name, lutie.c_str());
+                return s;
+            }
+            LOG_INFO("holiday: Lutie's tune %s did not open - Prontera's %s as it is", lutie.c_str(), name);
+        }
+    }
+    return g_openStream(driver, name, memory);
+}
+
 void WINAPI closeStream(void* s) {
     const Held held;
     readSettings();
@@ -522,12 +550,18 @@ void installSoundHooks() {
         g_output = reinterpret_cast<OutputFn>(reinterpret_cast<void*>(GetProcAddress(mss, "_UAGFX_output@8")));
     }
     hookImport("_AIL_start_stream@4", &startStream, g_startStream);
+    hookImport("_AIL_open_stream@12", &openStream, g_openStream);  // 3.0.25-beta.21: Lutie's tune in the holiday
     installPlay2D();
     hookImport("_AIL_set_sample_volume@8", &sampleVolume, g_sampleVolume);
     hookImport("_AIL_set_3D_sample_volume@8", &volume3D, g_volume3D);
     hookImport("_AIL_set_stream_volume@8", &streamVolume, g_streamVolume);
     hookImport("_AIL_start_sample@4", &startSample, g_start);
     hookImport("_AIL_start_3D_sample@4", &start3D, g_start3D);
+}
+
+void setHolidayMusic(bool wanted, int holiday) {
+    g_musicHoliday.store(holiday);
+    g_musicWanted.store(wanted);
 }
 
 bool playOwn(const void* image) {

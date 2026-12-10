@@ -323,7 +323,9 @@ enum class Text : uint16_t {
     FxSeasonFallsHint, FxSeasonSea, FxSeasonSeaHint, FxSeasonSky, FxSeasonSkyHint, FxSeasonShortDay,
     FxSeasonShortDayHint, FxSeasonCool, FxSeasonCoolHint, FxSeasonRoofs, FxSeasonRoofsHint,
     FxSeasonWindows, FxSeasonWindowsHint, FxSeasonWind, FxSeasonWindHint, FxSeasonCrunch, FxSeasonCrunchHint,
-    FxHolidayGarlands, FxHolidayGarlandsHint, FxHolidayTree, FxHolidayTreeHint, FxHolidayFireworks,
+    FxHolidayGarlands, FxHolidayGarlandsHint, FxHolidayTree, FxHolidayTreeHint,
+    FxHolidaySnowmen, FxHolidaySnowmenHint, FxHolidayMusic, FxHolidayMusicHint,  // 3.0.25-beta.21
+    FxHolidayFireworks,
     FxHolidayFireworksHint, FxSeasonBlossom, FxSeasonBlossomHint, FxBrightAutumn, FxBrightAutumnHint, FxSeasonUi,
     FxSeasonUiHint, FxSeasonLogin, FxSeasonLoginHint, FxSeasonMinimap, FxSeasonMinimapHint,
     FxSeasonIcicles, FxSeasonIciclesHint, FxSeasonBreath, FxSeasonBreathHint, FxSeasonSakura, FxSeasonSakuraHint,
@@ -1091,7 +1093,9 @@ enum class Text : uint16_t {
     ConsoleTabTrials, LabTrialsOf, LabNoTrials, LabSince, LabNeeds, LabAfterRestart, LabNextMap,
     // 3.0.21-beta.4: a row says why it does nothing now (core/settings/catalogue whyNot)
     WhyDirect3D12, WhyView3d, WhyNeeds, WhyNextMap,
-    WhyHolidayDays, WhyHolidayNever, WhyHolidayTree, WhyFireworksWhen,  // 3.0.25-beta.13
+    WhyHolidayDays, WhyHolidayNever,  // 3.0.25-beta.13
+    WhyHolidaySnowmen, WhyHolidayMusic,  // 3.0.25-beta.21
+    WhyHolidayTree, WhyFireworksWhen,
     WhySakuraWhere,                                                      // 3.0.25-beta.14
     WhySeamlessWhen,                                                     // 3.0.25-beta.21
     // 3.0.21-beta.5 (R-KQRYFF): the login card - the login typed plays in another game window
