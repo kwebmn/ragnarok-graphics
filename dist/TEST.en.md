@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.29 — what's new · 2026-12-10
+
+- Malangdo: the moss, the barrels and the banner's pole could hang in the air over the ship's deck - the ship itself was not drawn. The driver had left the ship to our renderer and skipped the game's own drawing of it, and the renderer did not have it. Now the renderer names any such model to the driver at once and the game draws it again (captured once more); both write it in the logs, so if it ever happens again its lines show where the model went missing.
+
 # uaRO Graphics 3.0.25-beta.28 — what's new · 2026-12-10
 
 - «Storage» and the other item windows: the icons of many things seen for the first time (a Kafra storage opened after the game's start) came a few at a time over 10-12 seconds. Now they are read ahead every frame within the same small share of the frame's time - all of them in a second or two, the game as smooth as before.
