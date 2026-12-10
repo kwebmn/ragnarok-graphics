@@ -203,6 +203,12 @@ void Remote::handle(Msg type, const uint8_t* data, uint32_t size) {
             leftOutSink_(leftOutContext_, map, places.data(), count);
             break;
         }
+        case Msg::GameModelsUnknown: {  // 3.0.25-beta.29 (R-3GTWBA): given back to the game (win/model_census)
+            std::vector<uint32_t> ids;
+            if (gamemodels::readUnknown(rd, ids) && !ids.empty() && unknownSink_)
+                unknownSink_(unknownContext_, ids.data(), ids.size());
+            break;
+        }
         case Msg::StartProgress: {  // 0.40: shown over the game's window while it waits for the Hello
             start::Progress p;
             const uint8_t stage = rd.u8();

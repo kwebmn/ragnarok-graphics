@@ -595,6 +595,9 @@ bool Context::open(std::string& error) {
             modelcensus::leftOutCame(map, places, count);
         },
         nullptr);
+    // 3.0.25-beta.29 (R-3GTWBA): the nodes the renderer has none of given back to the game
+    renderer->setUnknownModelsSink(
+        [](void*, const uint32_t* ids, size_t count) { modelcensus::unknownCame(ids, count); }, nullptr);
     renderer->setGameTexels(&dx7::gameTexels, nullptr);  // 3.0.20-beta.82 (R-9VCE45)
     renderer->setGameDir(gameDir());  // 0.25: the maps' files (uaro-render64.exe has the folder already)
     crisp::setAiIcons(config.ai.on() && config.ai.icons && (renderer->remote() || aiHere) && config.crispText,

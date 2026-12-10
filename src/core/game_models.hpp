@@ -43,7 +43,8 @@ struct Node {
 };
 
 void write(bridge::WireWriter& w, const Node& n);
-bool read(bridge::WireReader& r, Node& n);  // false: cut short or out of reason
+// false: cut short or out of reason; 3.0.25-beta.29 (R-3GTWBA): `why` - which (the bridge's log names it)
+bool read(bridge::WireReader& r, Node& n, const char** why = nullptr);
 
 // 3.0.20-beta.4 (stage 2b): a frame's nodes the renderer draws in place of the game's (the driver left them out of the
 // game's draw), the game's colour factors (0x7710E4/E8/EC) and whether it lights them by their places (0x7710B9)
@@ -63,6 +64,13 @@ struct Frame {
 };
 void write(bridge::WireWriter& w, const Frame& f);
 bool read(bridge::WireReader& r, Frame& f);
+
+// 3.0.25-beta.29 (R-3GTWBA, malangdo: the ship's deck things hung in the air - the driver left the ship's node to the
+// renderer, which had none of it): the frame's nodes the renderer has none of (Msg::GameModelsUnknown, u32 count and
+// the ids) - the driver gives them back to the game
+constexpr uint32_t kMostUnknown = 1024;
+void writeUnknown(bridge::WireWriter& w, const std::vector<uint32_t>& ids);
+bool readUnknown(bridge::WireReader& r, std::vector<uint32_t>& ids);  // false: cut short or over kMostUnknown
 
 // 3.0.20-beta.7 (R-Y2JJKH: the still models gone in the 3D view with «Моделі нашим рендером» on - the renderer let the
 // frame's list go at its new picture, which a clear of the whole picture starts too: the frame's first draw, after the

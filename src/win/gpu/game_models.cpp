@@ -27,6 +27,7 @@ void Renderer::Impl::addGameModel(const gamemodels::Node& n) {
         gameModelsUnchecked.clear();
         gapsClosedNodes = gapsClosedFaces = 0;
         gameModelsMap = n.map;
+        unknownLines = 0;  // 3.0.25-beta.29
     }
     // 3.0.20-beta.56 (R-2BX4BG «скала прозрачная какая-то», [view3d] close_gaps): a still model made for the view
     // from above - a cap hung over an open-topped base - with its gap closed (core/model_gaps), as it is kept
@@ -48,6 +49,34 @@ void Renderer::Impl::addGameModel(const gamemodels::Node& n) {
         checkGameModel(it->second);
     else
         gameModelsUnchecked.push_back(n.id);
+}
+
+// 3.0.25-beta.29 (R-3GTWBA, malangdo .155: the ship's deck things - moss, barrels, the banner's pole - hung in the air:
+// the driver had left the ship's node to us and skipped the game's own draw of it, and none of it was here - 1 of the
+// frame's nodes unknown all the visit, the 3431 vertices' ship missing from the models' dump; not seen again on .28,
+// the way it went missing not found): the frame's nodes not kept named to the driver, twice a second at most while
+// there are any - it gives them back to the game, each captured once more (win/model_census)
+void Renderer::Impl::tellUnknownModels(const gamemodels::Frame& frame, const std::vector<uint32_t>& moving) {
+    if (!unknownSink) return;
+    const uint64_t now = GetTickCount64();
+    if (now < unknownNextMs) return;
+    unknownNextMs = now + 500;
+    gameCards.unknownOf(frame.ids, moving, unknownNow, gamemodels::kMostUnknown);
+    if (unknownNow.empty()) return;
+    if (unknownLines < 3) {
+        ++unknownLines;
+        std::string ids;
+        for (size_t i = 0; i < unknownNow.size() && i < 4; ++i) {
+            char one[16];
+            std::snprintf(one, sizeof one, "%s%08X", i ? ", " : "", unknownNow[i]);
+            ids += one;
+        }
+        if (unknownNow.size() > 4) ids += ", ...";
+        LOG_INFO("game models: %zu of the frame's nodes are not here (%s; %zu kept, of the map's serial %u) - told to "
+                 "the driver, the game draws them again",
+                 unknownNow.size(), ids.c_str(), gameCards.nodes(), gameModelsMap);
+    }
+    unknownSink(unknownContext, unknownNow.data(), unknownNow.size());
 }
 
 // our own models' corners (placed from the map's files, in the game's world by the map's axes) - once they are up
@@ -442,6 +471,7 @@ void Renderer::Impl::drawGameModelsCard(const own_ground::Shading& fog) {
     }
     o.gameNodes = gameCardFrame.nodes;
     o.gameUnknown = gameCardFrame.unknown;
+    if (o.gameUnknown) tellUnknownModels(frame, movingNow);  // 3.0.25-beta.29 (R-3GTWBA)
     if (cardCounts.empty()) {
         cardMatrices = 0;
         noteGameCasters();  // 3.0.20-beta.40: the card's leaves' (a picture of leaves alone left them out)

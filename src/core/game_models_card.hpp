@@ -76,6 +76,10 @@ public:
     // 3.0.20-beta.37: part k of `parts` of them - the still ones, then the moving, cut into runs in that order
     void framePart(const std::vector<uint32_t>& ids, const std::vector<uint32_t>& moving, size_t k, size_t parts,
                    FramePart& out) const;
+    // 3.0.25-beta.29 (R-3GTWBA): the frame's nodes it has none of, as frameOf counts them (a still one not kept, a
+    // moving one not kept or kept as still) - `most` at most
+    void unknownOf(const std::vector<uint32_t>& ids, const std::vector<uint32_t>& moving, std::vector<uint32_t>& out,
+                   size_t most) const;
     // 3.0.20-beta.12 (stage 3: our models in the torches' shadows and the water's reflections): the frame's nodes'
     // runs, and a run's corners appended as the casters' vertices - x y z, u v, the colour's bits as a float
     void runsOf(const std::vector<uint32_t>& ids, std::vector<CardRun>& out) const;

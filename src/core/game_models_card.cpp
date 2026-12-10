@@ -138,6 +138,17 @@ void CardStore::frameOf(const std::vector<uint32_t>& ids, const std::vector<uint
     out.faces.resize(std::max(out.faces.size(), out.textures.size()));
 }
 
+void CardStore::unknownOf(const std::vector<uint32_t>& ids, const std::vector<uint32_t>& moving,
+                          std::vector<uint32_t>& out, size_t most) const {  // 3.0.25-beta.29 (R-3GTWBA)
+    out.clear();
+    for (size_t i = 0; i < ids.size() && out.size() < most; ++i)
+        if (!nodes_.count(ids[i])) out.push_back(ids[i]);
+    for (size_t m = 0; m < moving.size() && m < kCardMostMoving && out.size() < most; ++m) {
+        const auto it = nodes_.find(moving[m]);
+        if (it == nodes_.end() || !it->second.node.moving) out.push_back(moving[m]);
+    }
+}
+
 void CardStore::framePart(const std::vector<uint32_t>& ids, const std::vector<uint32_t>& moving, size_t k, size_t parts,
                           FramePart& part) const {
     CardFrame& out = part.frame;

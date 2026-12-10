@@ -2,6 +2,7 @@
 // vertices in the world (its node-to-view matrix times the view's inverse), faces, texture coordinates and colours as
 // it keeps them - and sent to the renderer whole
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include "core/bridge_wire.hpp"
@@ -290,4 +291,53 @@ TEST(game_models_frame_carries_the_ask_to_write_the_models_around) {
     bridge::WireReader pr(pb.data(), pb.size());
     gamemodels::Frame plainBack;
     CHECK(gamemodels::read(pr, plainBack) && !plainBack.dump);
+}
+
+// 3.0.25-beta.29 (R-3GTWBA): a node the renderer refused says why - the bridge's log names it (it went silently before)
+TEST(game_models_node_read_says_why_it_was_refused) {
+    gamemodels::Node n;
+    n.id = 9;
+    n.map = 2;
+    n.textures = {11};
+    n.vertices = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f};
+    gamemodels::Face f;
+    f.v[0] = 0, f.v[1] = 1, f.v[2] = 2;
+    n.faces = {f};
+    const auto refused = [](const gamemodels::Node& node, size_t cut) {
+        std::vector<uint8_t> bytes;
+        bridge::WireWriter w(bytes);
+        gamemodels::write(w, node);
+        bridge::WireReader r(bytes.data(), bytes.size() - cut);
+        gamemodels::Node back;
+        const char* why = nullptr;
+        const bool ok = gamemodels::read(r, back, &why);
+        return std::string(ok ? "kept" : why ? why : "(none)");
+    };
+    CHECK(refused(n, 0) == "kept");
+    CHECK(refused(n, 1) == "cut short");
+    gamemodels::Node corner = n;
+    corner.faces[0].v[2] = 3;
+    CHECK(refused(corner, 0) == "a face's corner past its vertices");
+    gamemodels::Node texture = n;
+    texture.faces[0].texture = 1;
+    CHECK(refused(texture, 0) == "a face's texture past its textures");
+}
+
+// 3.0.25-beta.29 (R-3GTWBA): the frame's nodes the renderer has none of, to the driver - it gives them back to the game
+TEST(game_models_unknown_nodes_go_over_the_wire) {
+    std::vector<uint8_t> bytes;
+    bridge::WireWriter w(bytes);
+    gamemodels::writeUnknown(w, {0x0A0B0C0Du, 7u});
+    bridge::WireReader r(bytes.data(), bytes.size());
+    std::vector<uint32_t> back{1};
+    CHECK(gamemodels::readUnknown(r, back) && r.left() == 0);
+    CHECK(back == (std::vector<uint32_t>{0x0A0B0C0Du, 7u}));
+    std::vector<uint32_t> many(gamemodels::kMostUnknown + 1, 5u);
+    std::vector<uint8_t> big;
+    bridge::WireWriter wb(big);
+    gamemodels::writeUnknown(wb, many);
+    bridge::WireReader rb(big.data(), big.size());
+    CHECK(!gamemodels::readUnknown(rb, back));  // out of reason: refused
+    bridge::WireReader cut(bytes.data(), bytes.size() - 2);
+    CHECK(!gamemodels::readUnknown(cut, back));
 }

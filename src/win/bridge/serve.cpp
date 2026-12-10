@@ -125,7 +125,14 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
         }
         case Msg::GameModel: {  // 3.0.20-beta.3
             gamemodels::Node n;
-            if (gamemodels::read(rd, n)) renderer_.addGameModel(n);
+            const char* why = "?";
+            if (gamemodels::read(rd, n, &why)) {
+                renderer_.addGameModel(n);
+            } else if (refusedNodes_ < 8) {  // 3.0.25-beta.29 (R-3GTWBA): it went silently before
+                ++refusedNodes_;
+                LOG_ERROR("game models: a node refused - %s (its id %08X, %u bytes) - not kept; the frame's nodes not "
+                          "here go back to the game", why, n.id, size);
+            }
             break;
         }
         case Msg::SeeThrough: {  // 3.0.13-beta.26

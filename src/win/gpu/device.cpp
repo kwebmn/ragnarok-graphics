@@ -2486,6 +2486,12 @@ void Renderer::setLeftOutSink(LeftOutSink sink, void* context) {  // 3.0.24-beta
     if (remote_) remote_->setLeftOutSink(sink, context);
 }
 
+void Renderer::setUnknownModelsSink(UnknownModelsSink sink, void* context) {  // 3.0.25-beta.29 (R-3GTWBA)
+    impl_->unknownSink = sink;
+    impl_->unknownContext = context;
+    if (remote_) remote_->setUnknownModelsSink(sink, context);
+}
+
 void Renderer::setIconSink(IconSink sink, void* context) {
     impl_->iconSink = sink;
     impl_->iconContext = context;
