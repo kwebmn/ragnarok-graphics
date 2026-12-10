@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/card_names.hpp"
+#include "core/game_edit.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
@@ -62,7 +63,10 @@ constexpr uint32_t kWindowMgr = 0x727ED8, kTradeAt = kWindowMgr + 0x10C, kTradeC
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kTradeSendMsg = 0x4840C0, kDropSlot = 0x2C;
 constexpr uint32_t kTradeDrop = 0x4848A0, kMakeWindow = 0x4D42D0;
 constexpr uint32_t kZenyEdit = 0x6C, kMineLocked = 0x70, kTheirsLocked = 0x74, kOkPressed = 0x78, kTraded = 0x7C;
-constexpr uint32_t kNameAt = 0xA0, kNameLength = 0xA4, kSetTextSlot = 0x98, kSetText = 0x446210;
+constexpr uint32_t kNameAt = 0xA0, kNameLength = 0xA4;
+// 3.0.25-beta.18 (R-U5M8GQ): the game focuses its zeny field at the window's start (uaRO.exe 0x4835FE); while it
+// has the focus its GetText (0x443300) takes the keyboard's words over the field's own - let go before its button
+constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr int kButtonMsg = 6, kOkButton = 0x76, kTradeButton = 0xA4, kCancelButton = 0x77, kZenyButton = 0xA0;
 constexpr int kItemCard = 0xC, kShowItem = 0x18;
 // The game mode (its SendMsg FUN_005707d0 at vtable + 0x14): 0x11 a bag thing's drag begun (as «Речі»'s press), its
@@ -81,6 +85,7 @@ using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
+using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 struct State {
     // 3.0.18-beta.95 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): live - laid out by RmlUi
@@ -300,16 +305,25 @@ const char* press(State& s, int button) {
         return pressOwn(s, button);  // 3.0.24-beta.24
     const uint32_t edit = read32(window + kZenyEdit);
     const bool zeny = button == kOkButton || button == kZenyButton;
-    const bool editable = edit && read32(read32(edit) + kSetTextSlot) == kSetText;
+    // 3.0.25-beta.18 (R-U5M8GQ): the zeny field's own class's SetText (0x4431C0) - the name field's (0x446210) was
+    // looked for, never there: the game offered what its own field held («1 або 10 зені»)
+    const uint32_t setText = edit ? gameedit::setTextFor(read32(read32(edit) + gameedit::kSetTextSlot)) : 0;
+    const bool editable = setText != 0;
     long long add = 0;
     if (zeny && editable) {
         const long long want = s.show.typed.empty() ? s.me.zeny : std::atoll(s.show.typed.c_str());
         add = std::clamp(want - s.me.zeny, 0LL, std::max(0LL, s.zenyNow));
-        reinterpret_cast<SetTextFn>(uintptr_t(kSetText))(edit, std::to_string(add).c_str());
+        if (read32(kFocus) == edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, 0);
+        reinterpret_cast<SetTextFn>(uintptr_t(setText))(edit, std::to_string(add).c_str());
+    } else if (zeny) {  // not the field known: its arrow would offer what the game's own field holds
+        if (s.told++ < 30)
+            LOG_ERROR("trade: the game's zeny field %s - the zeny typed not offered",
+                      edit ? "has a SetText not known" : "not there");
+        if (button == kZenyButton) return "the game's zeny field not known";
     }
     reinterpret_cast<SendMsgFn>(uintptr_t(kTradeSendMsg))(window, 0, kButtonMsg, button, 0, 0);
     if (button == kZenyButton && editable && gameWindow() == window && read32(window + kZenyEdit) == edit)
-        reinterpret_cast<SetTextFn>(uintptr_t(kSetText))(edit, "");
+        reinterpret_cast<SetTextFn>(uintptr_t(setText))(edit, "");
     s.show.typing = false;
     s.show.typed.clear();
     s.readAt = 0;
