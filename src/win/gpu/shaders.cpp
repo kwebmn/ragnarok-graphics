@@ -3739,6 +3739,11 @@ float winterGreen(float3 c, float cellGrass) {
     float lo = min(c.r, min(c.g, c.b)), hi = max(c.r, max(c.g, c.b));
     return cellGrass * smoothstep(0.4, 0.6, lo) * saturate(1.0 - (hi - lo) * 5.0);
 }
+// 3.0.25-beta.17: a cell's texel (core trodden texels) past its painted road's soft edge (each 4 of it): its tread,
+// plus 2 on a road the map's makers painted (core trodden markOf)
+float roadRest(float texel) {
+    return texel - floor(texel * 0.25) * 4.0;
+}
 float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
     // 3.0.24-beta.122 (the owner: «поводи мышкой и увидишь мигание ... надо режче мышку водить»): its g under 0 - not
@@ -3908,7 +3913,8 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
         if (holeUz > 0.5) {
             int2 most = int2(int(holeUz + 0.5), int(holeF + 0.5)) - 1;
             int2 ci = int2(floor(xz / 5.0 + floor(float2(holeUz, holeF) * 0.5)));
-            cellGrass = all(ci >= int2(0, 0)) && all(ci <= most) && tex0.Load(int3(ci, 0)).x < 1.5 ? 1.0 : 0.0;
+            bool painted = roadRest(tex0.Load(int3(ci, 0)).x) >= 1.5;  // 3.0.25-beta.17: past the soft edge
+            cellGrass = all(ci >= int2(0, 0)) && all(ci <= most) && !painted ? 1.0 : 0.0;
         }
         green = max(green, winterGreen(rc, cellGrass)) * lerp(1.0, 0.4, saturate(winter * 1.6));
     }
@@ -4356,8 +4362,9 @@ float ringLuma(int2 wp, int2 m, float reach, float turn) {
 }
 
 // 3.0.25-beta.16: the painted roads' mark (tex1's x past 1.5, core trodden_paths) blended from the four cells round
-// `cell` (in cells, as ground_life_ps's own) - the winter's roads looked up aside of the point
-float roadMarkAt(float2 cell) {
+// `cell` (in cells, as ground_life_ps's own) - the winter's roads looked up aside of the point. 3.0.25-beta.17: their
+// soft edge (each 4 of tex1's x a 255th of it: the painted cells blurred, core trodden kRoadSoft), not the cells' mark
+float roadSoftAt(float2 cell) {
     int2 most = int2(sourceClamp.xy) - 1;
     int2 c0 = int2(floor(cell));
     float2 f = cell - float2(c0);
@@ -4366,7 +4373,7 @@ float roadMarkAt(float2 cell) {
                           tex1.Load(int3(a0.x, a1.y, 0)).x, tex1.Load(int3(a1.x, a1.y, 0)).x);
     float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
     float inside = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? 1.0 : 0.0;
-    return dot(step(1.5, marks), weigh) * inside;
+    return dot(floor(marks * 0.25) / 255.0, weigh) * inside;
 }
 
 float4 ground_life_ps(PresentOut i) : SV_Target {
@@ -4424,6 +4431,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         float2 s00 = tex1.Load(int3(a0.x, a0.y, 0)).xy, s10 = tex1.Load(int3(a1.x, a0.y, 0)).xy;
         float2 s01 = tex1.Load(int3(a0.x, a1.y, 0)).xy, s11 = tex1.Load(int3(a1.x, a1.y, 0)).xy;
         float4 marks = float4(s00.x, s10.x, s01.x, s11.x);
+        marks -= floor(marks * 0.25) * 4.0;  // 3.0.25-beta.17: the soft edge's (roadSoftAt) off
         float4 roads = step(1.5, marks);
         float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
         float inside = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? 1.0 : 0.0;
@@ -4501,15 +4509,17 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // (not the cells' steps); eased in with the cells' coming (sourceClamp.w, core trodden::waysIn - the map's
             // first seconds had none: white, then grey at once)
             // 3.0.25-beta.16 (the desktop check 10.12: the field road's edge still in the cells' steps): its cells
-            // looked up a cell or so aside of the point, the side wandering over the ground - the steps' corners bent
+            // looked up a cell or so aside of the point, the side wandering over the ground - the steps' corners bent.
+            // 3.0.25-beta.17 (the check of .16: still the steps - the packed snow cut where the painted ground turned
+            // green, a tile's square at a time; a road a tile wide in pieces): from the roads' soft edge alone (core
+            // trodden kRoadSoft, packed past kRoadLevel 0.38), not the green - as smooth as the blur, wandering a cell
             float packed = 0.0;
             if ((ways & 2u) != 0u) {
                 float2 aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
                                float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
-                float roadAside =
-                    roadMarkAt(w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside * 2.0);
+                float roadSoft = roadSoftAt(w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside);
                 float edge = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
-                packed = smoothstep(0.25, 0.75, roadAside + (edge - 0.5) * 0.6) * (1.0 - green);
+                packed = smoothstep(0.26, 0.50, roadSoft + (edge - 0.5) * 0.25);
             }
             if ((ways & 4u) != 0u) {
                 float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
@@ -4519,7 +4529,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float spot = valueNoise(w.xz * 0.07 + 7.7) * 0.7 + valueNoise(w.xz * 0.27 + 2.1) * 0.3;
             // 3.0.25-beta.16 (the desktop check 10.12: Geffen's paving through in dark spots, as slush): fewer, a
             // third through at most
-            float showing = smoothstep(0.70, 0.86, spot) * 0.32;
+            // 3.0.25-beta.17: the stone or the earth through, not the grass (the packed snow's soft edge over it)
+            float showing = smoothstep(0.70, 0.86, spot) * 0.32 * (1.0 - green);
             snow = lerp(snow, lerp(snow * float3(0.93, 0.925, 0.92), col, showing), packed);
             snow *= 1.0 - 0.16 * eave;  // 3.0.25-beta.6: a roof's edge
             // 3.0.25-beta.15 (the winter page's 3): laid over the winter's dry grass, not averaged with it (the grass

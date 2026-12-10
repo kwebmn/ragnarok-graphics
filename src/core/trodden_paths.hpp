@@ -66,7 +66,22 @@ bool thinned(const Mask& m, float worldX, float worldZ);
 // [effects] trodden_paths: the card's texels - 2 floats a cell, row by row from y 0: its tread 0-1 and its ground's
 // height (the world's y, up is -y: the mean of the .gat's corners, the game's own height there); empty when the
 // heights are another map's (another size). 3.0.25-beta.4: `road` as build's (1 a road the map's makers painted) -
-// such a cell's tread + 2 (the winter's roads under trodden snow); another size than the mask's: none marked
+// such a cell's tread + 2 (the winter's roads under trodden snow); another size than the mask's: none marked.
+// 3.0.25-beta.17: past each 4 the painted roads' soft edge there (markOf)
 std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road = {});
+
+// 3.0.25-beta.17 (the desktop check of .16, 10.12: the field road's edge still in its tiles' steps): the painted roads'
+// cells blurred kRoadSoft cells about (a Gaussian's sigma; the map's edge carried on outward), 8 bits a cell - the
+// shaders pack the winter's snow where the blend of the four cells round a point passes kRoadLevel (ground_life_ps:
+// its edge as smooth as the blur, whatever the tiles' steps; a road a tile wide whole along its length)
+constexpr float kRoadSoft = 1.2f, kRoadLevel = 0.38f;
+// a texel's first float taken apart as the shaders do (ground_life_ps, roadSoftAt, the 3D grass's cellGrass): its
+// soft edge 0-1, whether a road was painted on the cell itself and its tread 0-1
+struct Mark {
+    float tread = 0.0f;
+    bool road = false;
+    float soft = 0.0f;
+};
+Mark markOf(float texel);
 
 }  // namespace uagfx::trodden
