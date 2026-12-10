@@ -13,8 +13,8 @@
 namespace uagfx::reconnect {
 
 // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): Autotrade - notice 15 with the character's own shop open: the server's
-// @autotrade left the shop trading without the game; its words say so, no report, never logged in again (a login
-// would end the shop)
+// @autotrade left the shop trading without the game; its words say so, no report, never logged in again (a new
+// login to the account ends the shop: the char server's kick map_quits an autotrader)
 enum class Cause : uint8_t { OtherLogin, Gm, StillOnline, ServerNotice, ServerClosed, Network, Unknown, Autotrade };
 Cause causeOf(const nettrail::Drop& d);
 
