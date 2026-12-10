@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.25-beta.22 — what's new · 2026-12-10
+
+- Kills for all time (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Kills for all time». The target's card says how many of that monster this character has killed - «Lv 3 · killed 1 234»; counted on this computer from the moment it is on.
+- «Collection» (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Panels on the screen» → «In detail · N ›» → «Collection: cards, pets, kills». A window (its card icon on the character block, Ctrl+L, the pad's Start tile) with every card and pet of the server, the ones your account ever held marked with a gold dot, and this character's kills; it fills from the bag, the cart, the storage, the gear worn and the things picked up.
+
 # uaRO Graphics 3.0.25-beta.21 — what's new · 2026-12-10
 
 - Map change without the loading screen (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Main» → «Map change without the loading screen». After a warp, a portal, a Kafra's teleport or a Butterfly Wing the world's picture stays on the screen while the next map loads (half a second as a rule) and the new map comes at once - no loading picture of the game. The first map after choosing a character and a load longer than 2.5 seconds show the loading picture as in the game. Works on Direct3D 12 and Direct3D 11.
