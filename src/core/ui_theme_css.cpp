@@ -258,6 +258,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .pp .buf .time { position: absolute; left: 0; top: 17dp; width: 16dp; height: 2dp; background-color: #00000080; }
 .pp .buf .time .fill { display: block; height: 2dp; background-color: #c9a55b; }
 .pp .buf .time .fill.end { background-color: #e5534b; }
+.pp .buf .secs { position: absolute; left: -3dp; bottom: -1dp; width: 22dp; text-align: center; font-size: 9dp;
+                 line-height: 10dp; font-weight: bold; color: #ffffff; font-effect: outline(2px #000000d9); }
 .pp .cells { display: block; }
 .pp .cell { display: inline-block; position: relative; width: 125dp; height: 30dp; margin-right: 6dp; }
 .pp .cell .face { left: 2dp; top: 6dp; width: 16dp; height: 16dp; border-radius: 8dp; }

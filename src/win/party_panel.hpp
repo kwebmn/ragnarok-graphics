@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/config.hpp"
 #include "core/frame.hpp"
 #include "core/game_packets.hpp"
 #include "core/window_panel.hpp"
@@ -58,5 +59,13 @@ struct Person {
 std::vector<Person> people();
 bool routeTo(const std::string& name);
 int expShare();
+// 3.0.25-beta.24 (RO Classic+ 5, [interface] smart_cast): the member whose row the cursor is over (uaUI's rows and
+// cells), its account; 0 none or the panel not shown. The skill the game waits a target for cast on the member as a
+// click on its row casts it (a place skill on its cell); false: none waited or its cell not known
+uint32_t hoveredMember();
+bool castOnMember(uint32_t account, std::string& said);
+// 3.0.25-beta.24 (RO Classic+ 6): [interface] party_buffs - all the members' buffs as the server tells them (as
+// before), only the character's own with their seconds left, or none
+void setBuffs(PartyBuffs look);
 
 }  // namespace uagfx::win::partywin

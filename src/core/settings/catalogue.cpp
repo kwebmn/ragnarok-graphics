@@ -85,7 +85,8 @@ const EffectNeed kEffectNeeds[] = {
     {"effects.wet_ground", "effects.weather"},       {"effects.night_windows", "effects.materials"},
     {"effects.lit_dust", "effects.motes"},           {"effects.lit_dust", "effects.indoor_dust"},
     // 3.0.21-beta.12: the 3D view's icons stand on the character block
-    {"interface.view3d_buttons", "interface.character"}};
+    {"interface.view3d_buttons", "interface.character"},
+    {"interface.party_buffs", "interface.party"}};  // 3.0.25-beta.24: the buffs stand on the party panel
 
 // A key as a pointer that stays (a Need holds one): the strings made while the groups are built are kept here
 const char* keep(const std::string& key) {
@@ -223,7 +224,9 @@ std::vector<Group> build() {
                          B("interface.seamless_maps")}));  // 3.0.25-beta.21
     out.push_back(group(Area::Interface, Text::InterfaceSecPanels,
                         {B("interface.character"), D("interface.view3d_buttons", "interface.character"),
-                         B("interface.target"), B("interface.party"), B("interface.buffs"),
+                         B("interface.target"), B("interface.party"),
+                         D("interface.party_buffs", "interface.party"),  // 3.0.25-beta.24
+                         B("interface.buffs"),
                          D("interface.buffs_overflow", "interface.buffs"), D("buffs.timers", "interface.buffs"),
                          B("interface.tracker"), B("interface.cast"), B("interface.exp_bars"),
                          D("interface.exp_gain"), D("interface.item_toast"), D("interface.hunt_panel"),
@@ -250,6 +253,7 @@ std::vector<Group> build() {
                          B("interface.who_hits"), B("interface.target_ring"), B("interface.mob_card"),
                          B("interface.death_recap"), B("interface.screen_shake"), D("interface.kill_counts"),
                          D("interface.taming_chance"),  // 3.0.25-beta.23
+                         D("interface.smart_cast"),     // 3.0.25-beta.24
                          D("interface.quick_teleport"),
                          D("interface.esc_cutin"), D("interface.follow"), D("interface.skill_cells"),
                          D("interface.mouse_cell"), D("interface.wall_cell"), D("interface.ground_timers"),
@@ -664,6 +668,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.refine_chance") parts.push_back(tr(l, Text::WhyRefineChance));      // 3.0.25-beta.23
     if (r.key == "interface.taming_chance") parts.push_back(tr(l, Text::WhyTamingChance));      // 3.0.25-beta.23
     if (r.key == "interface.pharmacy_chance") parts.push_back(tr(l, Text::WhyPharmacyChance));  // 3.0.25-beta.23
+    if (r.key == "interface.smart_cast") parts.push_back(tr(l, Text::WhySmartCast));            // 3.0.25-beta.24
+    if (r.key == "interface.party_buffs") parts.push_back(tr(l, Text::WhyPartyBuffs));          // 3.0.25-beta.24
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;

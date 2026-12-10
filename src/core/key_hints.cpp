@@ -20,8 +20,9 @@ std::string say(settings::Lang l, Text t) { return settings::tr(l, t); }
 const char* keyOf(Moment m) {
     // 3.0.22-beta.7: «item_picks» became «item_moves» - its line has Alt+right click first now, shown anew to all;
     // 3.0.22-beta.24: «free_camera» became «free_camera_points» (Ctrl+Shift+P in it now) the same way
-    static const char* const kKeys[kMoments] = {"view3d_window", "view3d_skill", "free_flight", "free_camera_points",
-                                                "time_lapse",    "view3d",       "item_moves"};
+    static const char* const kKeys[kMoments] = {"view3d_window", "view3d_skill",       "smart_cast",
+                                                "free_flight",   "free_camera_points", "time_lapse",
+                                                "view3d",        "item_moves"};
     return size_t(m) < size_t(kMoments) ? kKeys[size_t(m)] : "";
 }
 
@@ -29,6 +30,8 @@ std::array<bool, kMoments> momentsOf(const Now& n) {
     std::array<bool, kMoments> a{};
     a[size_t(Moment::View3dWindow)] = n.view3d && !n.freeCamera && n.looking && n.windowOpen;
     a[size_t(Moment::View3dSkill)] = n.view3d && !n.freeCamera && n.looking && n.skillWait != 0;
+    const bool aimWait = n.skillWait == 1 || n.skillWait == 2 || n.skillWait == 4;  // 3.0.25-beta.24
+    a[size_t(Moment::SmartCast)] = n.smartCast && !n.view3d && aimWait;
     a[size_t(Moment::Flight)] = n.view3d && n.freeCamera && n.flightPoints > 0;
     a[size_t(Moment::FreeCamera)] = n.view3d && n.freeCamera && n.flightPoints == 0;
     a[size_t(Moment::TimeLapse)] = n.lapse != 0;
@@ -43,6 +46,8 @@ std::vector<Part> partsOf(Moment m, const Now& n, settings::Lang l) {
         case Moment::View3dSkill:
             return {{say(l, Text::KeyClickAlone),
                      say(l, n.skillWait == 4 ? Text::KeyHintSkillFriend : Text::KeyHintSkillEnemy)}};
+        case Moment::SmartCast:  // 3.0.25-beta.24: point first - the key casts at once; Ctrl with it aims by hand
+            return {{"F1-F9", say(l, Text::KeyHintSmartPoint)}, {"Ctrl+F1-F9", say(l, Text::KeyHintSmartByHand)}};
         case Moment::Flight:  // 3.0.22-beta.24
             return {{"Ctrl+Shift+P", say(l, Text::KeyHintPointMore)},
                     {"Ctrl+Shift+O", say(l, n.flying ? Text::KeyHintFlightStop : Text::KeyHintFlight)},
@@ -111,6 +116,7 @@ uint32_t capOf(Moment m) {
     switch (m) {
         case Moment::View3dWindow:
         case Moment::View3dSkill:
+        case Moment::SmartCast:  // 3.0.25-beta.24: while the game waits
         case Moment::TimeLapse: return 0;  // 3.0.22-beta.24: while the time runs or stands
         case Moment::Flight:
         case Moment::FreeCamera: return 10000;

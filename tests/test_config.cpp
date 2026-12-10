@@ -2218,6 +2218,52 @@ TEST(config_interface_chances) {
     CHECK(u.next.refineChance && u.next.tamingChance && u.next.pharmacyChance);
 }
 
+// 3.0.25-beta.24 (RO Classic+ 5 and 6 of the owner's pick 10.12, each its own switch): [interface] smart_cast - a
+// skill's key casts at once on what is under the cursor (off at first); [interface] party_buffs - the party panel's
+// buffs: all as before, only the character's own with their seconds, or none
+TEST(config_interface_smart_cast_and_party_buffs) {
+    const Config d = noUi("");
+    CHECK(!d.smartCast);
+    CHECK(d.partyBuffs == PartyBuffs::All);
+    const Config c = noUi("smart_cast = 1\nparty_buffs = mine\n");
+    CHECK(c.smartCast);
+    CHECK(c.partyBuffs == PartyBuffs::Mine);
+    CHECK(noUi("party_buffs = off\n").partyBuffs == PartyBuffs::Off);
+    CHECK(noUi("party_buffs = nonsense\n").partyBuffs == PartyBuffs::All);
+    CHECK(!classicLook(c).smartCast);
+    const settings::IniSetting* sc = settings::findSetting("interface.smart_cast");
+    CHECK(sc != nullptr && sc->page == settings::Page::Interface && sc->control == settings::Control::Check);
+    if (sc) {
+        CHECK_EQ(settings::tokenOf(*sc, d), std::string("0"));
+        CHECK_EQ(settings::tokenOf(*sc, c), std::string("1"));
+    }
+    const settings::IniSetting* pb = settings::findSetting("interface.party_buffs");
+    CHECK(pb != nullptr && pb->page == settings::Page::Interface && pb->control == settings::Control::Choice);
+    if (pb) {
+        CHECK_EQ(pb->tokens.size(), size_t(3));
+        CHECK_EQ(pb->choices.size(), size_t(3));
+        CHECK_EQ(settings::tokenOf(*pb, d), std::string("all"));
+        CHECK_EQ(settings::tokenOf(*pb, c), std::string("mine"));
+    }
+    const std::pair<const char*, settings::Text> keys[] = {
+        {"interface.smart_cast", settings::Text::InterfaceSecFight},
+        {"interface.party_buffs", settings::Text::InterfaceSecPanels}};
+    for (const auto& [key, group] : keys) {
+        CHECK(appliesNow(key));
+        const settings::catalogue::Group* g = settings::catalogue::groupOf(key);
+        CHECK(g != nullptr && g->area == settings::catalogue::Area::Interface && g->name == group);
+        const settings::catalogue::Row* r = settings::catalogue::find(key);
+        CHECK(r != nullptr);
+        if (!r) continue;
+        CHECK(r->level == settings::catalogue::Level::Detail);
+        for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+            CHECK(!settings::catalogue::whyNot(*r, c, true, false, l).empty());
+    }
+    const LiveUpdate u = liveUpdate(d, c);
+    CHECK(u.next.smartCast);
+    CHECK(u.next.partyBuffs == PartyBuffs::Mine);
+}
+
 // 3.0.18-beta.144 (the owner: element things in their colour): [interface] element_colours - a thing with an
 // element its colour (its name, a line in its cell); on at first, a box of «Інтерфейс», at once
 TEST(config_interface_element_colours) {

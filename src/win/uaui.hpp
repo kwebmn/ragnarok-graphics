@@ -132,6 +132,9 @@ public:
     void raise(int z);  // 3.0.18-beta.43: its z-index (a window's: 10 + its place in the stack)
     void mark(bool on);  // 3.0.18-beta.44: its body's class «marked» (the theme's gold edge)
     bool box(int& x, int& y, int& w, int& h) const;  // false while not shown
+    // 3.0.25-beta.24: the element of this document RmlUi's hover is on now (the game's cursor, given it each frame);
+    // null: the cursor elsewhere
+    Rml::Element* hoverIn() const;
     // 3.0.18-beta.152 (the owner: every window sized by its corner): the whole document scaled from its top left
     // (RCSS transform) - box() and boxesOf() in the target's pixels as drawn; 1 as laid out
     void zoom(float z);

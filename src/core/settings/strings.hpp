@@ -1106,6 +1106,10 @@ enum class Text : uint16_t {
     InterfaceRefineChance, InterfaceRefineChanceHint, InterfaceTamingChance, InterfaceTamingChanceHint,
     InterfacePharmacyChance, InterfacePharmacyChanceHint, ChanceRefineTo, ChanceRefineBreaks, ChanceRefineTop,
     ChanceRefineShort, TargetTaming, PickChance, WhyRefineChance, WhyTamingChance, WhyPharmacyChance,
+    // 3.0.25-beta.24 (RO Classic+ 5 and 6): Smart Cast, the party panel's buffs
+    InterfaceSmartCast, InterfaceSmartCastHint, InterfacePartyBuffs, InterfacePartyBuffsHint, InterfacePartyBuffsAll,
+    InterfacePartyBuffsMine, InterfacePartyBuffsOff, WhySmartCast, WhyPartyBuffs, KeyHintSmartPoint,
+    KeyHintSmartByHand,
     // 3.0.21-beta.5 (R-KQRYFF): the login card - the login typed plays in another game window
     LoginHintBusy,
     // 3.0.21-beta.6 (variant 4, step 4): the settings app holds what is set before the game starts

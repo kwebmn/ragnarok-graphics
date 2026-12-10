@@ -16,10 +16,22 @@ namespace uagfx::keyhint {
 // two come together: the one where a player is stuck first. No Windows here.
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4»): Flight - the free camera with its points set (Ctrl+Shift+P, O, L),
 // TimeLapse - Ctrl+Shift+T's time running or stopped
-enum class Moment : uint8_t { View3dWindow, View3dSkill, Flight, FreeCamera, TimeLapse, View3d, ItemPicks, Count };
+// 3.0.25-beta.24 (RO Classic+ 5): SmartCast - [interface] smart_cast on, the game waiting for a skill's target the key
+// found nothing fit for under the cursor (the usual view)
+enum class Moment : uint8_t {
+    View3dWindow,
+    View3dSkill,
+    SmartCast,
+    Flight,
+    FreeCamera,
+    TimeLapse,
+    View3d,
+    ItemPicks,
+    Count
+};
 constexpr int kMoments = int(Moment::Count);
-const char* keyOf(Moment m);  // "view3d_window", "view3d_skill", "free_flight", "free_camera_points", "time_lapse",
-                              // "view3d", "item_moves"
+const char* keyOf(Moment m);  // "view3d_window", "view3d_skill", "smart_cast", "free_flight", "free_camera_points",
+                              // "time_lapse", "view3d", "item_moves"
 
 // What the game is in this frame
 struct Now {
@@ -29,7 +41,8 @@ struct Now {
     bool windowOpen = false;  // a window of the interface open
     bool altHeld = false;
     bool freeCamera = false;  // Ctrl+Shift+C
-    int skillWait = 0;        // the game waits for a skill's target: 2 an enemy's, 4 a friend's; 0 none
+    int skillWait = 0;        // the game waits for a skill's target: 1 a place's, 2 an enemy's, 4 a friend's; 0 none
+    bool smartCast = false;   // 3.0.25-beta.24: [interface] smart_cast on
     bool itemsShared = false; // the storage or the cart open (Alt+right click; their picks: Ctrl, Shift, Ctrl+A)
     int flightPoints = 0;     // 3.0.22-beta.24: the free camera's flight points set
     bool flying = false;      // and its flight on

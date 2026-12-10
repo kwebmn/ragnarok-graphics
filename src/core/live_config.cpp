@@ -404,6 +404,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("boss_bars", flag(running.bossBars), flag(file.bossBars)));
         n.bossBars = file.bossBars;
     }
+    if (file.partyBuffs != running.partyBuffs) {  // 3.0.25-beta.24: the party panel's buffs, at once
+        u.applied.push_back(
+            change("party_buffs", partyBuffsToken(running.partyBuffs), partyBuffsToken(file.partyBuffs)));
+        n.partyBuffs = file.partyBuffs;
+    }
     if (file.targetRing != running.targetRing) {  // 3.0.11-beta.87: the target's ring on the ground
         u.applied.push_back(
             change("target_ring", targetRingToken(running.targetRing), targetRingToken(file.targetRing)));
@@ -717,6 +722,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("refine_chance", &Config::refineChance);      // 3.0.25-beta.23: the blacksmith's chance in the tips
     flagAtOnce("taming_chance", &Config::tamingChance);      // 3.0.25-beta.23: taming on the target's card
     flagAtOnce("pharmacy_chance", &Config::pharmacyChance);  // 3.0.25-beta.23: Pharmacy's in the making list
+    flagAtOnce("smart_cast", &Config::smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
     if (file.hotbarSupplies != running.hotbarSupplies) {  // 3.0.16-beta.8: the supplies over the hotbar, at once
         u.applied.push_back(change("hotbar_supplies", flag(running.hotbarSupplies), flag(file.hotbarSupplies)));
         n.hotbarSupplies = file.hotbarSupplies;
