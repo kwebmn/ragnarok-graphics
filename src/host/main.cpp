@@ -183,6 +183,7 @@ struct LateDlss {
     // 3.0.20-beta.76 (core/late_start.hpp), the main thread's: the picture's handing over to Streamline keeps out of
     // a map's first seconds - the last map's name's tick (0: none so far), when the handing over first came due
     uint64_t mapAt = 0, switchAsked = 0;
+    bool mapHeld = false;  // 3.0.25-beta.20 (core/late_start holdsMap): a map has waited for the start - one at most
 };
 
 DWORD WINAPI startDlssLate(void* context) {
@@ -221,7 +222,10 @@ private:
     static void startProgress(void* self, const start::Progress& p);
     // 3.0.24-beta.159: the near ring's left-out models (Renderer::LeftOutSink) to the driver
     static void leftOut(void* self, const std::string& map, const float* places, size_t count);
-    void checkLateDlss();  // DLSS started in the background: on, or the reason it is not
+    // DLSS started in the background: on, or the reason it is not; `atOnce` (3.0.25-beta.20): not kept out of a map's
+    // first seconds - the map waited for it (holdMapForDlss), its pictures not made yet
+    void checkLateDlss(bool atOnce = false);
+    void holdMapForDlss();  // 3.0.25-beta.20 (core/late_start holdsMap)
 
     win::bridge::Channel channel_;
     gpu::Renderer renderer_;
@@ -408,7 +412,7 @@ int Host::run(const Args& a) {
     return 0;
 }
 
-void Host::checkLateDlss() {
+void Host::checkLateDlss(bool atOnce) {
     if (!late_.thread || late_.done) return;
     const int state = late_.state.load(std::memory_order_acquire);
     if (state == 0) return;
@@ -421,7 +425,7 @@ void Host::checkLateDlss() {
     // chain let go - not in a map's first seconds: after them
     const uint64_t now = GetTickCount64();
     if (!late_.switchAsked) late_.switchAsked = now;
-    if (!latestart::quiet(now, late_.mapAt, late_.switchAsked)) {
+    if (!atOnce && !latestart::quiet(now, late_.mapAt, late_.switchAsked)) {
         if (!lateHeldTold_) {
             lateHeldTold_ = true;
             LOG_INFO("DLSS: its start is done, a map has just begun - the picture goes over to Streamline after the "
@@ -432,8 +436,8 @@ void Host::checkLateDlss() {
     late_.done = true;
     // told before the step: the owner's renderer went silent about here (16.11 22:40:54) and was gone five seconds
     // later - with the hang watch's line the log tells where
-    LOG_INFO("DLSS: its start in the background is done (%.1f s) - the picture goes over to Streamline",
-             double(now - late_.started) / 1000.0);
+    LOG_INFO("DLSS: its start in the background is done (%.1f s) - the picture goes over to Streamline%s",
+             double(now - late_.started) / 1000.0, atOnce ? " before the map's pictures" : "");
     if (!renderer_.upgradeFactory(&host::Dlss::upgrade)) {
         LOG_ERROR("DLSS: Streamline could not take over the DXGI factory; drawing without it");
         return;
@@ -444,11 +448,39 @@ void Host::checkLateDlss() {
              double(GetTickCount64() - late_.started) / 1000.0);
 }
 
+// 3.0.25-beta.20 (option 1 of 10.12, core/late_start holdsMap): a map that begins while DLSS's start runs in the
+// background waits for its end - this thread makes none of the map's pictures while Streamline takes the device on
+// the other (every renderer death so far came so) - kHoldMostMs at most; then the picture goes over to Streamline at
+// once. The game meanwhile fills the bridge's ring and waits on it, as at a long load; the hang watch tells no stand
+void Host::holdMapForDlss() {
+    const bool starting = late_.thread && !late_.done && late_.state.load(std::memory_order_acquire) == 0;
+    if (!latestart::holdsMap(starting, true, late_.mapHeld)) return;
+    late_.mapHeld = true;
+    const uint64_t from = GetTickCount64();
+    LOG_INFO("DLSS: a map begins while its start runs in the background (%.1f s so far) - the map waits for it, "
+             "%u s at most", double(from - late_.started) / 1000.0, unsigned(latestart::kHoldMostMs / 1000));
+    host::hangwatch::idle();  // a known wait: no stand told
+    renderplace::step(renderplace::kDlssStart);  // the driver's words if the renderer dies meanwhile
+    WaitForSingleObject(late_.thread, DWORD(latestart::holdLeft(GetTickCount64(), from)));
+    renderplace::step(renderplace::kNone);
+    host::hangwatch::busy(uint32_t(Msg::Map));
+    const double waited = double(GetTickCount64() - from) / 1000.0;
+    if (late_.state.load(std::memory_order_acquire) == 0) {
+        LOG_ERROR("DLSS: its start still runs after the map waited %.1f s - the map goes on", waited);
+        return;
+    }
+    LOG_INFO("DLSS: the map waited %.1f s for its start", waited);
+    checkLateDlss(true);
+}
+
 void Host::dispatch(Msg type, const uint8_t* data, uint32_t size) {
     if (type == Msg::Present) return present(data, size);
     // 3.0.20-beta.76 (core/late_start.hpp): a map's name (not "": the name's bytes after their count) - the picture's
-    // handing over to Streamline keeps out of its first seconds
-    if (type == Msg::Map && size > 4) late_.mapAt = GetTickCount64();
+    // handing over to Streamline keeps out of its first seconds; 3.0.25-beta.20: a map while DLSS's start runs waits
+    if (type == Msg::Map && size > 4) {
+        holdMapForDlss();
+        late_.mapAt = GetTickCount64();  // after a wait: the map's own first seconds begin now
+    }
     if (type == Msg::SetSurface) {
         WireReader rd(data, size);
         const uint64_t handle = rd.u64();
