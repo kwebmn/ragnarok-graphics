@@ -72,6 +72,7 @@
 #include "win/answer_card.hpp"
 #include "win/minimap_proto.hpp"
 #include "win/pack_pictures.hpp"
+#include "win/client_tables.hpp"  // 3.0.25-beta.28: pumpIcons
 #include "win/quest_progress_win.hpp"
 #include "win/reference_load.hpp"  // 3.0.25-beta.3: the map's warps (the trodden paths)
 #include "win/reference_window.hpp"
@@ -1452,6 +1453,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     farbars::setOn(ui.farBars);      // 3.0.20-beta.84 (R-7WTVBF): [interface] far_bars
     ammosound::frame(ui.ammoSound);  // 3.0.11-beta.129: [interface] ammo_sound - the chime at 10 left and at none
     g_parts.mark("ammosound", nowMs());
+    clienttables::pumpIcons();  // 3.0.25-beta.28 (R-WVP27C): the icons put off read ahead, a few a frame
     // 3.0.11-beta.42: [interface] items and status - «Речі» and «Характеристики» while the game's own are open
     itemswin::frame(window, ui.itemsWindow, gameCodePage(config), pk, pw, ph, ui.itemToast);
     g_parts.mark("itemswin", nowMs());

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/icon_reads.hpp"
+#include "core/icon_queue.hpp"
 #include "core/read_budget.hpp"
 #include "core/buff_panel.hpp"
 #include "core/hotbar_panel.hpp"
@@ -194,67 +195,88 @@ double clockMs() {
 }
 }  // namespace
 
+namespace {
+struct Sized {
+    float radius = 0;
+    panel::Picture picture;  // made again in its place: the panels keep its address a frame
+};
+struct Read {
+    int madeFor = -2;  // 3.0.11-beta.74: packpictures::iconsStamp() it was read for (-2 never)
+    std::vector<uint32_t> argb;
+    int w = 0, h = 0;
+    std::map<std::pair<int, int>, Sized> sized;  // by the side and the radius (tenths)
+    ULONGLONG retryAt = 0;  // 3.0.18-beta.188: not found - read again then (a few times)
+    int retries = 0;
+};
+struct Icons {
+    std::map<std::string, Read> reads;
+    int told = 0, toldPack = 0;
+    readbudget::Budget budget{kIconReadMs, kFrameMs};  // 3.0.20-beta.2
+    uint32_t waited = 0;
+    bool waitTold = false;
+    iconreads::Burst burst;  // 3.0.24-beta.153 (R-WVP27C): the first reads told by bursts
+    iconqueue::Queue queue;  // 3.0.25-beta.28 (R-WVP27C): the ones put off, read ahead (pumpIcons)
+};
+Icons& iconState() {
+    static Icons st;
+    return st;
+}
+
+// 3.0.11-beta.74 (the owner: «иконки скилов, предметов ... грузить в текстур которые обработаны»): the AI texture
+// pack's picture (4x the game's) when it has one and [interface] pack_icons is on; read again when that changes
+bool dueNow(const Read& r, ULONGLONG now) {
+    return packpictures::iconsStamp() != r.madeFor || (r.retryAt && now >= r.retryAt);
+}
+
+void tellBurst(Icons& st) {
+    if (!st.burst.reads) return;
+    const std::string line = iconreads::over(st.burst, clockMs());
+    if (!line.empty()) LOG_INFO("%s", line.c_str());
+}
+
+void readIcon(Icons& st, const std::string& file, Read& r, ULONGLONG now, double readFrom) {
+    const bool first = r.madeFor == -2;
+    r.madeFor = packpictures::iconsStamp();
+    r.retryAt = 0;
+    std::string from;
+    const bool found = iconPixels(file, r.argb, r.w, r.h, &from);
+    if (!found && r.retries < 5) {  // 3.0.18-beta.188: again 3 s later - the game's files may have been busy
+        ++r.retries;
+        r.retryAt = now + 3000;
+    }
+    if (found && from.rfind("the AI", 0) == 0 && st.toldPack++ < 5)
+        LOG_INFO("client tables: the icon %s.bmp from %s, %dx%d", file.c_str(), from.c_str(), r.w, r.h);
+    if (!found && first && st.told++ < 20) LOG_INFO("client tables: the icon %s.bmp %s", file.c_str(), from.c_str());
+    for (auto& [key, made] : r.sized)
+        made.picture = r.argb.empty() ? panel::Picture{}
+                                      : buffpanel::iconPicture(r.argb, r.w, r.h, true, key.first, made.radius);
+    const double tookMs = clockMs() - readFrom;
+    st.budget.spend(tookMs);
+    const iconreads::From kind = from.rfind("the AI", 0) == 0 ? iconreads::From::Pack
+                                 : found                      ? iconreads::From::Game
+                                                              : iconreads::From::None;
+    iconreads::read(st.burst, readFrom + tookMs, kind, tookMs, file + (found ? ".bmp from " : ".bmp ") + from);
+}
+}  // namespace
+
 const panel::Picture* icon(const std::string& file, int side, float radius) {
-    struct Sized {
-        float radius = 0;
-        panel::Picture picture;  // made again in its place: the panels keep its address a frame
-    };
-    struct Read {
-        int madeFor = -2;  // 3.0.11-beta.74: packpictures::iconsStamp() it was read for (-2 never)
-        std::vector<uint32_t> argb;
-        int w = 0, h = 0;
-        std::map<std::pair<int, int>, Sized> sized;  // by the side and the radius (tenths)
-        ULONGLONG retryAt = 0;  // 3.0.18-beta.188: not found - read again then (a few times)
-        int retries = 0;
-    };
-    static std::map<std::string, Read> icons;
-    static int told = 0, toldPack = 0;
-    static readbudget::Budget budget(kIconReadMs, kFrameMs);  // 3.0.20-beta.2
-    static uint32_t waited = 0;
-    static bool waitTold = false;
-    static iconreads::Burst burst;  // 3.0.24-beta.153 (R-WVP27C): the first reads told by bursts
+    Icons& st = iconState();
     if (file.empty() || side <= 0) return nullptr;
-    if (burst.reads) {
-        const std::string line = iconreads::over(burst, clockMs());
-        if (!line.empty()) LOG_INFO("%s", line.c_str());
-    }
-    Read& r = icons[file];
-    // 3.0.11-beta.74 (the owner: «иконки скилов, предметов ... грузить в текстур которые обработаны»): the AI texture
-    // pack's picture (4x the game's) when it has one and [interface] pack_icons is on; read again when that changes
+    tellBurst(st);
+    Read& r = st.reads[file];
     const ULONGLONG now = GetTickCount64();
-    const int want = packpictures::iconsStamp();
-    const bool due = want != r.madeFor || (r.retryAt && now >= r.retryAt);
+    const bool due = dueNow(r, now);
     const double readFrom = due ? clockMs() : 0.0;
-    if (due && !budget.allowed(readFrom)) {
-        iconreads::waited(burst);
-        if (++waited >= 20 && !waitTold) {
-            waitTold = true;  // once a game: the icons' reads spread over the frames
+    if (due && !st.budget.allowed(readFrom)) {
+        iconreads::waited(st.burst);
+        st.queue.put(file);  // 3.0.25-beta.28: read ahead in the next frames (pumpIcons)
+        if (++st.waited >= 20 && !st.waitTold) {
+            st.waitTold = true;  // once a game: the icons' reads spread over the frames
             LOG_INFO("client tables: the icons' first reads kept to %.0f ms a frame - %u waited for the next frames",
-                     kIconReadMs, waited);
+                     kIconReadMs, st.waited);
         }
-    }
-    if (due && budget.allowed(readFrom)) {
-        const bool first = r.madeFor == -2;
-        r.madeFor = want;
-        r.retryAt = 0;
-        std::string from;
-        const bool found = iconPixels(file, r.argb, r.w, r.h, &from);
-        if (!found && r.retries < 5) {  // 3.0.18-beta.188: again 3 s later - the game's files may have been busy
-            ++r.retries;
-            r.retryAt = now + 3000;
-        }
-        if (found && from.rfind("the AI", 0) == 0 && toldPack++ < 5)
-            LOG_INFO("client tables: the icon %s.bmp from %s, %dx%d", file.c_str(), from.c_str(), r.w, r.h);
-        if (!found && first && told++ < 20) LOG_INFO("client tables: the icon %s.bmp %s", file.c_str(), from.c_str());
-        for (auto& [key, made] : r.sized)
-            made.picture = r.argb.empty() ? panel::Picture{}
-                                          : buffpanel::iconPicture(r.argb, r.w, r.h, true, key.first, made.radius);
-        const double tookMs = clockMs() - readFrom;
-        budget.spend(tookMs);
-        const iconreads::From kind = from.rfind("the AI", 0) == 0 ? iconreads::From::Pack
-                                     : found                      ? iconreads::From::Game
-                                                                  : iconreads::From::None;
-        iconreads::read(burst, readFrom + tookMs, kind, tookMs, file + (found ? ".bmp from " : ".bmp ") + from);
+    } else if (due) {
+        readIcon(st, file, r, now, readFrom);
     }
     if (r.argb.empty()) return nullptr;
     const auto key = std::make_pair(side, int(radius * 10));
@@ -262,6 +284,18 @@ const panel::Picture* icon(const std::string& file, int side, float radius) {
     if (it == r.sized.end())
         it = r.sized.emplace(key, Sized{radius, buffpanel::iconPicture(r.argb, r.w, r.h, true, side, radius)}).first;
     return &it->second.picture;
+}
+
+void pumpIcons() {
+    Icons& st = iconState();
+    if (!st.queue.size()) return;
+    st.queue.pump([&st] { return st.budget.allowed(clockMs()); },
+                  [&st](const std::string& file) {
+                      Read& r = st.reads[file];
+                      const ULONGLONG now = GetTickCount64();
+                      if (dueNow(r, now)) readIcon(st, file, r, now, clockMs());  // not read meanwhile
+                  });
+    tellBurst(st);
 }
 
 std::string skillAegis(int id) {
