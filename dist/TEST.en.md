@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.18 — what's new · 2026-12-10
+
+- Skills: Magnum Break's burst (and the other skills that are not a mage's) in «Redrawn» and «Redrawn, soft» is fire again - no flat white shape over it. A face of three corners the game lays over an effect stays faceted only in a mage's ice and stone (Storm Gust's spikes); the rest keep the game's own picture, tinted. A player's report.
+- Trade: the zeny typed in «Trade» is the zeny offered - 1 000 000 stays 1 000 000. Before, the game's own hidden zeny field kept the first keys it caught (1 or 10) and offered that at «Ready». The driver now puts the sum into that field by the field's own way of setting its words and takes the keyboard off it first. A player's report.
+- The 64-bit renderer: its hang watch never waits for the thread it watches. A player's renderer stood 4.5 s in one texture's creation and was gone, and the watch said nothing: the look at the thread waited while the thread stood inside the graphics driver, and the list of loaded libraries waited for the loader's lock. Now the look is given up after 0.3 s and the line tells whether the thread is busy or waiting there, who holds the loader's lock and what DLSS's start in the background is doing; the renderer's dump leaves out the stuck thread. DLSS's start logs how long Streamline's start and its taking of the device took.
+
 # uaRO Graphics 3.0.25-beta.17 — what's new · 2026-12-10
 
 - Winter: the edge of the trodden roads in the fields is now smooth and even - no steps along the map's tiles. In .16 it still went in steps: the road's snow was cut where the painted grass began under it. The road's shape now comes from a smoothed map of the roads, not from the ground's colour. Direct3D 12 and 11.
