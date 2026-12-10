@@ -77,6 +77,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("crisp_numbers", flag(running.crispNumbers), flag(file.crispNumbers)));
         n.crispNumbers = file.crispNumbers;
     }
+    if (file.numberStyle != running.numberStyle) {  // 3.0.25-beta.25: read at every draw
+        u.applied.push_back(
+            change("number_style", numberStyleToken(running.numberStyle), numberStyleToken(file.numberStyle)));
+        n.numberStyle = file.numberStyle;
+    }
     if (file.windowArt != running.windowArt) {
         u.applied.push_back(
             change("window_art", windowArtToken(running.windowArt), windowArtToken(file.windowArt)));
@@ -1069,7 +1074,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
 bool appliesNow(const std::string& k) {
     if (k.rfind("keys.", 0) == 0) return true;  // 3.0.24-beta.55: the walk mode's keys, at once
     return k == "display.high_resolution" || k == "display.ui_filter" || k == "display.crisp_text" ||
-           k == "display.crisp_numbers" ||
+           k == "display.crisp_numbers" || k == "display.number_style" ||  // 3.0.25-beta.25
            k == "display.window_art" ||
            k == "quality.render_scale" || k == "quality.world_scale" || k == "quality.full_colour" ||
            k == "quality.super_light" || k == "frames.battery_saver" || k == "frames.battery_fps" ||

@@ -2264,6 +2264,41 @@ TEST(config_interface_smart_cast_and_party_buffs) {
     CHECK(u.next.partyBuffs == PartyBuffs::Mine);
 }
 
+// 3.0.25-beta.25 (RO Classic+ 8 of the owner's pick 10.12, its own switch): [display] number_style - the damage
+// digits as the game draws them (at first), with a dark edge round them, or that edge and gold, red and green
+TEST(config_display_number_style) {
+    const Config d = parseConfig("");
+    CHECK(d.numberStyle == NumberStyle::Game);
+    const Config b = parseConfig("[display]\nnumber_style = bold\n");
+    CHECK(b.numberStyle == NumberStyle::Bold);
+    const Config g = parseConfig("[display]\nnumber_style = gold\n");
+    CHECK(g.numberStyle == NumberStyle::Gold);
+    CHECK(parseConfig("[display]\nnumber_style = shiny\n").numberStyle == NumberStyle::Game);
+    CHECK(classicLook(g).numberStyle == NumberStyle::Game);
+    CHECK_EQ(std::string(numberStyleToken(NumberStyle::Bold)), std::string("bold"));
+    const settings::IniSetting* s = settings::findSetting("display.number_style");
+    CHECK(s != nullptr && s->page == settings::Page::Quality && s->control == settings::Control::Choice);
+    if (s) {
+        CHECK_EQ(s->tokens.size(), size_t(3));
+        CHECK_EQ(s->choices.size(), size_t(3));
+        CHECK_EQ(settings::tokenOf(*s, d), std::string("game"));
+        CHECK_EQ(settings::tokenOf(*s, g), std::string("gold"));
+    }
+    CHECK(appliesNow("display.number_style"));
+    const settings::catalogue::Group* group = settings::catalogue::groupOf("display.number_style");
+    CHECK(group != nullptr && group->area == settings::catalogue::Area::Speed &&
+          group->name == settings::Text::PageScreen);
+    const settings::catalogue::Row* r = settings::catalogue::find("display.number_style");
+    CHECK(r != nullptr);
+    if (r) {
+        CHECK(r->level == settings::catalogue::Level::Detail);
+        for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+            CHECK(!settings::catalogue::whyNot(*r, g, true, false, l).empty());
+    }
+    CHECK(liveUpdate(d, b).next.numberStyle == NumberStyle::Bold);
+    CHECK(liveUpdate(g, d).next.numberStyle == NumberStyle::Game);
+}
+
 // 3.0.18-beta.144 (the owner: element things in their colour): [interface] element_colours - a thing with an
 // element its colour (its name, a line in its cell); on at first, a box of «Інтерфейс», at once
 TEST(config_interface_element_colours) {

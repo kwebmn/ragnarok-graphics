@@ -25,6 +25,33 @@ const std::vector<Check>& all() {
         // counts them - the refine in the tips and Equipment, taming on the target's card, Pharmacy's making list
         // 3.0.25-beta.24 (RO Classic+ 5 and 6 of the owner's pick 10.12, each its own switch): Smart Cast; the party
         // panel's buffs - all as before, the character's own with seconds, none
+        // 3.0.25-beta.25 (RO Classic+ 8 of the owner's pick 10.12, its own switch): the damage digits' look - the
+        // game's own digits outlined, or outlined and gold
+        {"number_style_25b25", "3.0.25-beta.25", "display.number_style",
+         {"Damage numbers' look: outlined or gold (as the game by default)",
+          "Вигляд цифр урону: з обвідкою або золоті (за замовчуванням — як у грі)",
+          "Вид цифр урона: с обводкой или золотые (по умолчанию — как в игре)"},
+         {"Alt+O → «Speed and screen» → «Screen» → «In detail · N ›» → «Damage numbers' look» → «Outlined». Hit a "
+          "monster: your damage digits have a thick dark edge round them, the game's own digits inside - easier to "
+          "read on snow. «Gold»: the same edge, your hits gold (light at the top, deeper below), hits on you red, "
+          "heals green; a critical hit's digits on its red star yellow and a fifth larger. Miss, Guard, Critical!! "
+          "and Lucky as they are. uaro-graphics.log: «number style: the first digit drawn ...», «number style: the "
+          "game draws digits in ...» (each colour the game used), with a critical hit «number style: the first "
+          "critical hit's digit ...». «As the game»: as before.",
+          "Alt+O → «Швидкість і екран» → «Екран» → «Детально · N ›» → «Вигляд цифр урону» → «З обвідкою». Вдарте "
+          "монстра: у ваших цифр урону товста темна обвідка, усередині — власні цифри гри; на снігу їх легше "
+          "читати. «Золоті»: та сама обвідка, ваші удари золоті (світлі вгорі, глибші внизу), удари по вас червоні, "
+          "лікування зелене; цифри критичного удару на його червоній зірці жовті й на п'яту більші. Miss, Guard, "
+          "Critical!! і Lucky — як є. У uaro-graphics.log: «number style: the first digit drawn ...», «number style: "
+          "the game draws digits in ...» (кожен колір, що дала гра), із критичним ударом — «number style: the first "
+          "critical hit's digit ...». «Як у грі» — як раніше.",
+          "Alt+O → «Скорость и экран» → «Экран» → «Подробно · N ›» → «Вид цифр урона» → «С обводкой». Ударьте "
+          "монстра: у ваших цифр урона толстая тёмная обводка, внутри — собственные цифры игры; на снегу их легче "
+          "читать. «Золотые»: та же обводка, ваши удары золотые (светлые вверху, глубже внизу), удары по вам "
+          "красные, лечение зелёное; цифры критического удара на его красной звезде жёлтые и на пятую крупнее. Miss, "
+          "Guard, Critical!! и Lucky — как есть. В uaro-graphics.log: «number style: the first digit drawn ...», "
+          "«number style: the game draws digits in ...» (каждый цвет, что дала игра), с критическим ударом — "
+          "«number style: the first critical hit's digit ...». «Как в игре» — как раньше."}},
         {"smart_cast_25b24", "3.0.25-beta.24", "interface.smart_cast",
          {"Skills on what is under the cursor - Smart Cast (off by default)",
           "Уміння на те, що під курсором — Smart Cast (вимкнено за замовчуванням)",

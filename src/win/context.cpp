@@ -532,6 +532,9 @@ bool Context::open(std::string& error) {
                  "pictures, xBR four times larger");
     else
         LOG_INFO("sharp numbers: off (crisp_numbers = 0)");
+    if (config.numberStyle != NumberStyle::Game)  // 3.0.25-beta.25 (RO Classic+ 8)
+        LOG_INFO("number style: %s - the damage digits from edged copies of the game's own",
+                 numberStyleToken(config.numberStyle));
     // AI textures (0.13): sprites through the game's sprite cache, cell by cell (sprite_hook.hpp); (0.14) the windows'
     // icons through crisp text's twins. 0.23: the torches' frames are known through it too - whenever the picture is
     // ours (not RTX Remix's), as the torches can be turned on in a running game.
@@ -543,7 +546,8 @@ bool Context::open(std::string& error) {
     const bool d3d11Hook = (aiHere && cells) || drawn.actorShadows || drawn.torch || drawn.glint ||
                            drawn.hitFlash || drawn.deathFlash ||
                            drawn.bodyTints ||  // 0.95, 0.96, 3.0.16-beta.7, .13: the sprites' kinds
-                           config.crispNumbers;  // 3.0.18-beta.178: the numbers' frames as the game writes them
+                           config.crispNumbers ||  // 3.0.18-beta.178: the numbers' frames as the game writes them
+                           config.numberStyle != NumberStyle::Game;  // 3.0.25-beta.25: and their look
     if (d3d11 ? d3d11Hook : ((cells && renderer->remote()) || !config.remix)) installSpriteHook();
     installEffectHook();  // 0.27: the level 99 aura softer (Device7::record)
     view3dwin::install();  // 3.0.19-beta.6: Ctrl+Shift+V, the 3D view

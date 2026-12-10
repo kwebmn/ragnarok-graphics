@@ -1110,6 +1110,9 @@ enum class Text : uint16_t {
     InterfaceSmartCast, InterfaceSmartCastHint, InterfacePartyBuffs, InterfacePartyBuffsHint, InterfacePartyBuffsAll,
     InterfacePartyBuffsMine, InterfacePartyBuffsOff, WhySmartCast, WhyPartyBuffs, KeyHintSmartPoint,
     KeyHintSmartByHand,
+    // 3.0.25-beta.25 (RO Classic+ 8): the damage digits' look
+    QualityNumberStyle, QualityNumberStyleHint, QualityNumberStyleGame, QualityNumberStyleBold,
+    QualityNumberStyleGold, WhyNumberStyle,
     // 3.0.21-beta.5 (R-KQRYFF): the login card - the login typed plays in another game window
     LoginHintBusy,
     // 3.0.21-beta.6 (variant 4, step 4): the settings app holds what is set before the game starts

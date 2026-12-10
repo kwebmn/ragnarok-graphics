@@ -278,6 +278,7 @@ int nightAmount(const EffectSettings& e, int hour, int minute) {
 Config classicLook(Config c) {
     c.newMinimap = false;
     c.buffs = BuffsLook::Off;
+    c.numberStyle = NumberStyle::Game;  // 3.0.25-beta.25
     c.character = CharacterLook::Off;
     c.mobHp = MobHp::Off;
     c.targetRing = TargetRing::Off;
@@ -1150,6 +1151,10 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.crispText);
         } else if (key == "display.crisp_numbers") {
             setBool(val, c.crispNumbers);  // 3.0.18-beta.178
+        } else if (key == "display.number_style") {  // 3.0.25-beta.25: the damage digits' look
+            if (val == "game") c.numberStyle = NumberStyle::Game;
+            if (val == "bold") c.numberStyle = NumberStyle::Bold;
+            if (val == "gold") c.numberStyle = NumberStyle::Gold;
         } else if (key == "quality.render_scale") {
             toInt(val, 50, 200, c.renderScale);  // 0.58: from 50 % (drawn smaller, made larger sharply)
         } else if (key == "quality.world_scale") {
@@ -1498,6 +1503,10 @@ const char* crosshairToken(CrosshairStyle s) { return s == CrosshairStyle::Ring 
 
 const char* partyBuffsToken(PartyBuffs b) {
     return b == PartyBuffs::Mine ? "mine" : b == PartyBuffs::Off ? "off" : "all";
+}
+
+const char* numberStyleToken(NumberStyle s) {
+    return s == NumberStyle::Bold ? "bold" : s == NumberStyle::Gold ? "gold" : "game";
 }
 
 const char* mobHpToken(MobHp m) {
