@@ -35,6 +35,9 @@ enum class MobHp : uint8_t { Off, Target, Wounded, All };
 // 3.0.25-beta.24 (RO Classic+ 6 of the owner's pick 10.12): [interface] party_buffs - the party panel's buffs: all as
 // the server tells them (as before), only the character's own with their seconds left, or none
 enum class PartyBuffs : uint8_t { All, Mine, Off };
+// 3.0.25-beta.25 (RO Classic+ 8 of the owner's pick 10.12): [display] number_style - the damage digits as the game
+// draws them, with a dark edge round them, or that edge and gold, red and green by whose number (core/number_styles)
+enum class NumberStyle : uint8_t { Game, Bold, Gold };
 // 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): [view3d] crosshair
 enum class CrosshairStyle : uint8_t { Corners, Ring };
 // 3.0.11-beta.88 (stage 4): how the controller's left stick walks - holding the game's cursor out (as before), or the
@@ -1347,6 +1350,7 @@ struct Config {
     // 3.0.18-beta.178: the damage digits, Miss, Guard, Critical!!, Lucky and the crits' stars from sharp copies of
     // the game's own frames (core/sharp_frames.hpp) - as the game has them, xBR four times larger
     bool crispNumbers = true;
+    NumberStyle numberStyle = NumberStyle::Game;  // 3.0.25-beta.25: the digits' look (as the game at first)
     WindowArt windowArt = WindowArt::Xbr;  // 0.41
     // 3.0.22-beta.6 (idea 10; the 3.0.11-beta.292 trial back, removed in 3.0.21-beta.16): [display] dpi_aware - the
     // game's window made per-monitor DPI aware at its creation (the game's thread stays unaware), so that it covers its
@@ -1493,6 +1497,7 @@ const char* mapStyleToken(MapStyle m);         // 3.0.11-beta.120
 const char* targetRingToken(TargetRing r);    // 3.0.11-beta.87
 const char* mobHpToken(MobHp m);              // 3.0.11-beta.95
 const char* partyBuffsToken(PartyBuffs b);    // 3.0.25-beta.24
+const char* numberStyleToken(NumberStyle s);  // 3.0.25-beta.25
 const char* crosshairToken(CrosshairStyle s);  // 3.0.24-beta.116
 const char* padWalkToken(PadWalk w);          // 3.0.11-beta.88
 const char* walkLookToken(WalkLook w);        // 3.0.11-beta.103

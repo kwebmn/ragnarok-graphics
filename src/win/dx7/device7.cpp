@@ -574,8 +574,10 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
     // without it they piled up into a ball, the user: «всё равно какой-то шар крутится». Their light is a ground
     // light instead: effect_light::kGroundLight.)
     // 3.0.18-beta.178: [display] crisp_numbers - a damage digit's, Miss's, Critical's, Lucky's frame from its sharp
-    // copy (win/sharp_frames): its texture and coordinates, the quad and its colours the game's
-    if (textures_[0] && c.config.crispNumbers && textures_[0]->anySpriteNumber() && setup.stage[0].texCoord == 0) {
+    // copy (win/sharp_frames): its texture and coordinates, the quad and its colours the game's; 3.0.25-beta.25:
+    // [display] number_style - a digit from its edged copy, its quad grown by the edge, gold its colours ours
+    if (textures_[0] && (c.config.crispNumbers || c.config.numberStyle != NumberStyle::Game) &&
+        textures_[0]->anySpriteNumber() && setup.stage[0].texCoord == 0) {
         const size_t stride = FrameRecord::stride(fvf);
         const auto* v = static_cast<const uint8_t*>(vertices);
         float u0 = 1e9f, v0 = 1e9f, u1 = -1e9f, v1 = -1e9f;

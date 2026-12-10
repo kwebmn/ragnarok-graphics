@@ -10166,6 +10166,31 @@ constexpr Entry kTexts[] = {
      "наложил и видел, что они легли"},
     {Text::KeyHintSmartPoint, "over the target: at once", "над ціллю — одразу", "над целью — сразу"},
     {Text::KeyHintSmartByHand, "aim by hand", "прицілитися самому", "прицелиться самому"},
+    // 3.0.25-beta.25 (RO Classic+ 8)
+    {Text::QualityNumberStyle, "Damage numbers' look", "Вигляд цифр урону", "Вид цифр урона"},
+    {Text::QualityNumberStyleHint,
+     "The game's own digits. Outlined: a dark edge round them - easier to read on snow and bright ground. Gold: "
+     "that edge, your hits gold, hits on you red, heals green, a critical hit's digits larger. The game places and "
+     "moves them as always.",
+     "Власні цифри гри. «З обвідкою»: темна обвідка навколо — їх легше читати на снігу й світлій землі. «Золоті»: "
+     "та сама обвідка, ваші удари золоті, удари по вас червоні, лікування зелене, цифри критичного удару більші. "
+     "Розставляє й рухає їх гра, як завжди.",
+     "Собственные цифры игры. «С обводкой»: тёмная обводка вокруг — их легче читать на снегу и светлой земле. "
+     "«Золотые»: та же обводка, ваши удары золотые, удары по вам красные, лечение зелёное, цифры критического удара "
+     "крупнее. Расставляет и двигает их игра, как всегда."},
+    {Text::QualityNumberStyleGame, "As the game", "Як у грі", "Как в игре"},
+    {Text::QualityNumberStyleBold, "Outlined", "З обвідкою", "С обводкой"},
+    {Text::QualityNumberStyleGold, "Gold", "Золоті", "Золотые"},
+    {Text::WhyNumberStyle,
+     "The damage digits only: Miss, Guard, Critical!! and Lucky as they are; gold: SP and the other numbers in the "
+     "game's colours, a critical hit known by its star; no look of its own for the killing blow - the game draws it "
+     "as any hit",
+     "Лише цифри урону: Miss, Guard, Critical!! і Lucky — як є; «Золоті»: SP та інші числа — у кольорах гри, "
+     "критичний удар — за його зіркою; окремого вигляду для добивального удару немає — гра малює його як будь-який "
+     "інший",
+     "Только цифры урона: Miss, Guard, Critical!! и Lucky — как есть; «Золотые»: SP и другие числа — в цветах игры, "
+     "критический удар — по его звезде; отдельного вида для добивающего удара нет — игра рисует его как любой "
+     "другой"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

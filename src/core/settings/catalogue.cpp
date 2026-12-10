@@ -359,6 +359,7 @@ std::vector<Group> build() {
     out.push_back(group(Area::Speed, Text::PageScreen,
                         {B("display.high_resolution"), B("display.hdr"), D("display.ui_native"),
                          D("display.ui_filter"), D("display.crisp_text"), D("display.crisp_numbers"),
+                         D("display.number_style"),  // 3.0.25-beta.25: the digits' look, by their sharpness
                          D("display.window_art").need("display.crisp_text"),
                          D("display.dpi_aware")}));  // 3.0.22-beta.6: the window in real pixels where it is needed
     out.push_back(group(Area::Speed, Text::PageRender,
@@ -670,6 +671,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.pharmacy_chance") parts.push_back(tr(l, Text::WhyPharmacyChance));  // 3.0.25-beta.23
     if (r.key == "interface.smart_cast") parts.push_back(tr(l, Text::WhySmartCast));            // 3.0.25-beta.24
     if (r.key == "interface.party_buffs") parts.push_back(tr(l, Text::WhyPartyBuffs));          // 3.0.25-beta.24
+    if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;
