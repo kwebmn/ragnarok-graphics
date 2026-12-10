@@ -978,6 +978,31 @@ TEST(config_interface_wall_cell) {
     CHECK(listed);
 }
 
+// 3.0.25-beta.21 (RO Classic+'s «no loading screens», the owner's pick 10.12 - each its own switch): [interface]
+// seamless_maps - the world's last picture on the screen while the next map loads (core/seamless_map); off by default,
+// a box of «Інтерфейс» → «Головне», at once; the row says when it does nothing (the first map, a long load)
+TEST(config_interface_seamless_maps) {
+    CHECK(!parseConfig("").seamlessMaps);
+    CHECK(parseConfig("[interface]\nseamless_maps = 1\n").seamlessMaps);
+    const settings::IniSetting* s = settings::findSetting("interface.seamless_maps");
+    CHECK(s != nullptr);
+    if (!s) return;
+    CHECK(s->page == settings::Page::Interface && s->control == settings::Control::Check);
+    CHECK_EQ(settings::tokenOf(*s, parseConfig("")), std::string("0"));
+    CHECK_EQ(settings::tokenOf(*s, parseConfig("[interface]\nseamless_maps = 1\n")), std::string("1"));
+    CHECK(appliesNow("interface.seamless_maps"));
+    CHECK(liveUpdate(parseConfig(""), parseConfig("[interface]\nseamless_maps = 1\n")).next.seamlessMaps);
+    const settings::catalogue::Group* g = settings::catalogue::groupOf("interface.seamless_maps");
+    CHECK(g != nullptr && g->area == settings::catalogue::Area::Interface &&
+          g->name == settings::Text::InterfaceSecMain);
+    const settings::catalogue::Row* r = settings::catalogue::find("interface.seamless_maps");
+    CHECK(r != nullptr);
+    if (!r) return;
+    CHECK(r->level == settings::catalogue::Level::Basic);
+    for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+        CHECK(!settings::catalogue::whyNot(*r, parseConfig(""), true, false, l).empty());
+}
+
 // 3.0.11-beta.72 (the owner: «сами картинки карт маленькие и не аккуратные»): [interface] minimap_hd - the map's
 // picture four times bigger when the game has one (the AI pack's, the old client's texture_x4.zip); on by default, a
 // box of «Інтерфейс», applied at once

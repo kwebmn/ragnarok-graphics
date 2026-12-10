@@ -19,6 +19,27 @@ const std::vector<Check>& all() {
         // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
         // 3.0.25-beta.17 (the desktop check of .16 10.12 over MCP: the colours as the mock-up's, Geffen's spots gone;
         // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
+        // 3.0.25-beta.21 (RO Classic+'s «no loading screens», the owner's pick 10.12 «1, 3,4,5,6,7,8,9», each its own
+        // switch): a map changed from the world keeps the world's picture while it loads
+        {"seamless_maps_25b21", "3.0.25-beta.21", "",
+         {"Map change without the loading screen",
+          "Зміна карти без екрана завантаження",
+          "Смена карты без экрана загрузки"},
+         {"Alt+O → «Interface» → «Main» → «Map change without the loading screen» on. Go through a warp, a Kafra's "
+          "teleport, a Butterfly Wing: the world's picture stands for half a second, then the new map - no loading "
+          "picture. The first map after choosing a character and a load longer than 2.5 s show the loading picture as "
+          "in the game. Off: the loading picture as ever. uaro-graphics.log: «map X: the world's last picture stood "
+          "N s while it loaded».",
+          "Alt+O → «Інтерфейс» → «Головне» → «Зміна карти без екрана завантаження» увімкнути. Пройдіть через варп, "
+          "телепорт Кафри, Крило метелика: картинка світу стоїть пів секунди, потім нова карта — без картинки "
+          "завантаження. Перша карта після вибору персонажа й завантаження довше за 2,5 с показують картинку "
+          "завантаження, як у грі. Вимкнено — картинка завантаження, як завжди. У uaro-graphics.log: «map X: the "
+          "world's last picture stood N s while it loaded».",
+          "Alt+O → «Интерфейс» → «Главное» → «Смена карты без экрана загрузки» включить. Пройдите через варп, "
+          "телепорт Кафры, Крыло бабочки: картинка мира стоит полсекунды, потом новая карта — без картинки "
+          "загрузки. Первая карта после выбора персонажа и загрузка дольше 2,5 с показывают картинку загрузки, как в "
+          "игре. Выключено — картинка загрузки, как всегда. В uaro-graphics.log: «map X: the world's last picture "
+          "stood N s while it loaded»."}},
         // 3.0.25-beta.20 (option 1 of 10.12, the owner's «делай по рекомендациям»; R-5CCAWA and the three deaths
         // before it): the first map that begins while DLSS starts in the background waits for that start
         {"dlss_first_map_25b20", "3.0.25-beta.20", "",

@@ -218,7 +218,8 @@ std::vector<Group> build() {
                          D("interface.window_opacity"), D("interface.animations"), D("interface.uaui_motion"),
                          D("interface.uaui_effects"), D("interface.cursor"),
                          D("interface.layout_per_char"), D("interface.pack_icons"), D("interface.low_hp_edge"),
-                         D("interface.element_colours"), B("interface.reference"), D("interface.settings_full")}));
+                         D("interface.element_colours"), B("interface.reference"), D("interface.settings_full"),
+                         B("interface.seamless_maps")}));  // 3.0.25-beta.21
     out.push_back(group(Area::Interface, Text::InterfaceSecPanels,
                         {B("interface.character"), D("interface.view3d_buttons", "interface.character"),
                          B("interface.target"), B("interface.party"), B("interface.buffs"),
@@ -646,6 +647,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     }
     // 3.0.25-beta.14: the game's own sakura - its two places and the trees' blossom there (core/game_weather)
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));
+    // 3.0.25-beta.21: the seamless map change - a map changed in the world alone, a load up to 2.5 s
+    if (r.key == "interface.seamless_maps") parts.push_back(tr(l, Text::WhySeamlessWhen));
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;

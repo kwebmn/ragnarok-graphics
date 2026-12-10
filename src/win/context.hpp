@@ -15,6 +15,7 @@
 #include "core/effect_costs.hpp"
 #include "core/light_mode.hpp"
 #include "core/map_load.hpp"
+#include "core/seamless_map.hpp"
 #include "core/glint.hpp"
 #include "core/graphics_test.hpp"
 #include "core/window_load.hpp"
@@ -197,6 +198,10 @@ private:
     double frameMs_ = 0.0;  // this present's time (QueryPerformanceCounter, ms)
     uint32_t loadPictures_ = 0, loadShown_ = 0, loadGameFrames_ = 0;
     double loadShownMs_ = 0.0;  // the last loading picture shown
+    // 3.0.25-beta.21: [interface] seamless_maps - the world's last picture kept on the screen while a map loads; the
+    // frame's world as watchMapLoad saw it (the game's camera on a map's name)
+    seamless::Hold seamless_;
+    bool frameWorld_ = false;
     double loadSent_ = 0.0, loadWaited_ = 0.0;
     uint32_t loadInflated_[3] = {};
     bool loadInflatedKnown_ = false;

@@ -7441,6 +7441,19 @@ constexpr Entry kTexts[] = {
      "Над стеной, глубокой водой или обрывом клетка под мышью становится красной: туда персонаж не пройдёт. Сама игра "
      "там клетку не показывает. Клик туда, как и в игре, ведёт к ближайшей свободной клетке между ним и "
      "персонажем."},
+    // 3.0.25-beta.21 (RO Classic+'s «no loading screens», the owner's pick 10.12)
+    {Text::InterfaceSeamlessMaps, "Map change without the loading screen", "Зміна карти без екрана завантаження",
+     "Смена карты без экрана загрузки"},
+    {Text::InterfaceSeamlessMapsHint,
+     "After a warp, a portal or a teleport the world's picture stays on the screen while the next map loads (half a "
+     "second as a rule) instead of the game's loading picture. A load longer than 2.5 s shows the loading picture from "
+     "then on; the first map after choosing a character shows it as in the game.",
+     "Після варпу, порталу чи телепорту картинка світу лишається на екрані, поки вантажиться наступна карта (зазвичай "
+     "пів секунди), замість картинки завантаження гри. Якщо завантаження довше за 2,5 с, далі видно картинку "
+     "завантаження; перша карта після вибору персонажа — як у грі.",
+     "После варпа, портала или телепорта картинка мира остаётся на экране, пока грузится следующая карта (обычно "
+     "полсекунды), вместо картинки загрузки игры. Если загрузка дольше 2,5 с, дальше видна картинка загрузки; первая "
+     "карта после выбора персонажа — как в игре."},
     {Text::InterfaceGroundCounts, "Walls and traps on the hotbar", "Стіни й пастки на панелі",
      "Стены и ловушки на панели"},
     {Text::InterfaceGroundCountsHint,
@@ -9976,6 +9989,13 @@ constexpr Entry kTexts[] = {
      "The game's sakura is over Prontera and Payon's archers' village alone; it flies there while the trees blossom",
      "Сакура гри є лише над Пронтерою й селищем лучників Пайона; там вона летить, поки цвітуть дерева",
      "Сакура игры есть только над Пронтерой и деревней лучников Пайона; там она летит, пока цветут деревья"},
+    {Text::WhySeamlessWhen,
+     "Works when a map changes in the world: the first map after the character list and loads past 2.5 s show the "
+     "game's loading picture",
+     "Діє, коли карта змінюється у світі: перша карта після вибору персонажа й завантаження довші за 2,5 с показують "
+     "картинку завантаження гри",
+     "Действует, когда карта меняется в мире: первая карта после выбора персонажа и загрузки дольше 2,5 с показывают "
+     "картинку загрузки игры"},  // 3.0.25-beta.21
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5
