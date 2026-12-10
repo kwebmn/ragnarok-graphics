@@ -435,7 +435,7 @@ void Trail::drop(uint32_t ms, Mode mode, const Link* l, bool notice, int code) {
     if (pending_ && drop_.notice && !notice && ms - drop_.ms <= kNoticeJoinMs) {
         Drop joined;  // the notice's connection ended: one drop, the notice its cause
         joined.ms = drop_.ms, joined.mode = mode;
-        joined.notice = true, joined.noticeCode = drop_.noticeCode;
+        joined.notice = true, joined.noticeCode = drop_.noticeCode, joined.vending = drop_.vending;
         fill(joined, ms, l ? l : nullptr);
         if (!l) joined.link = drop_.link, joined.role = drop_.role;
         drop_ = joined;
@@ -445,6 +445,7 @@ void Trail::drop(uint32_t ms, Mode mode, const Link* l, bool notice, int code) {
     Drop d;
     d.ms = ms, d.mode = mode;
     d.notice = notice, d.noticeCode = code;
+    d.vending = notice && shop_;  // 3.0.25-beta.19
     fill(d, ms, l);
     drop_ = d;
     pending_ = true;

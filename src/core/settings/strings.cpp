@@ -10067,6 +10067,14 @@ constexpr Entry kTexts[] = {
      "Під цим обліковим записом увійшли з іншого місця — сервер від'єднує того, хто вже грав.",
      "Под этой учётной записью вошли из другого места — сервер отключает того, кто уже играл."},
     {Text::DropGm, "A game master disconnected you.", "Вас від'єднав ігровий майстер.", "Вас отключил игровой мастер."},
+    // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): the server's @autotrade - notice 15 with one's own shop open
+    {Text::DropAutotrade,
+     "Your shop trades on without you (@autotrade): the server closed the game's connection, as it does for every "
+     "shop left to itself. Logging in with this character closes the shop.",
+     "Ваша лавка торгує далі без вас (@autotrade): сервер закрив з'єднання гри, як і для кожної лавки, залишеної "
+     "самій собі. Вхід цим персонажем закриє лавку.",
+     "Ваша лавка торгует дальше без вас (@autotrade): сервер закрыл соединение игры, как и для каждой лавки, "
+     "оставленной самой себе. Вход этим персонажем закроет лавку."},
     {Text::DropStillOnline, "The server still remembered your last login - log in again in a few seconds.",
      "Сервер ще пам'ятав попередній вхід — увійдіть ще раз за кілька секунд.",
      "Сервер ещё помнил прошлый вход — войдите ещё раз через несколько секунд."},

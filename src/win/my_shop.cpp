@@ -426,6 +426,8 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
 
 bool shown() { return state().shown; }
 
+bool open() { return gameShop() != 0; }
+
 void beforeGameDraw() {
     State& s = state();
     if (s.on && inGameWorld()) hold(s, gameShop(), true);

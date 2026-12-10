@@ -12,7 +12,10 @@
 // took the account, nor in a loop.
 namespace uagfx::reconnect {
 
-enum class Cause : uint8_t { OtherLogin, Gm, StillOnline, ServerNotice, ServerClosed, Network, Unknown };
+// 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): Autotrade - notice 15 with the character's own shop open: the server's
+// @autotrade left the shop trading without the game; its words say so, no report, never logged in again (a login
+// would end the shop)
+enum class Cause : uint8_t { OtherLogin, Gm, StillOnline, ServerNotice, ServerClosed, Network, Unknown, Autotrade };
 Cause causeOf(const nettrail::Drop& d);
 
 constexpr uint32_t kSettledMs = 60000;  // a map's connection younger than this: dropped again soon - not by itself

@@ -5,7 +5,7 @@ namespace uagfx::reconnect {
 Cause causeOf(const nettrail::Drop& d) {
     if (d.notice) {
         if (d.noticeCode == nettrail::kNoticeOtherLogin) return Cause::OtherLogin;
-        if (d.noticeCode == 15) return Cause::Gm;
+        if (d.noticeCode == 15) return d.vending ? Cause::Autotrade : Cause::Gm;
         if (d.noticeCode == 8) return Cause::StillOnline;
         return Cause::ServerNotice;
     }
@@ -40,6 +40,7 @@ std::string words(const nettrail::Drop& d, settings::Lang l) {
     switch (causeOf(d)) {
         case Cause::OtherLogin: return settings::tr(l, Text::DropOtherLogin);
         case Cause::Gm: return settings::tr(l, Text::DropGm);
+        case Cause::Autotrade: return settings::tr(l, Text::DropAutotrade);
         case Cause::StillOnline: return settings::tr(l, Text::DropStillOnline);
         case Cause::ServerNotice:
             return settings::fmt(settings::tr(l, Text::DropServerNotice), {std::to_string(d.noticeCode)});

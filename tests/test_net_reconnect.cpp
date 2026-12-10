@@ -92,3 +92,22 @@ TEST(net_reconnect_its_words) {
     CHECK_EQ(reconnect::countdown(7, Lang::Uk), std::string("Повторний вхід через 7 с · Esc — скасувати"));
     CHECK_EQ(reconnect::countdown(7, Lang::En), std::string("Logging in again in 7 s · Esc to cancel"));
 }
+
+// 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): code 15 with one's own shop open is the server's @autotrade - the shop trades on
+// without the game; never a game master's in its words, never logged in again (the shop would close)
+TEST(net_reconnect_autotrade_is_not_a_game_master) {
+    nettrail::Drop d = mapDrop();
+    d.notice = true;
+    d.noticeCode = 15;
+    d.vending = true;
+    CHECK(reconnect::causeOf(d) == Cause::Autotrade);
+    CHECK(!reconnect::worthy(d));
+    const std::string uk = reconnect::words(d, settings::Lang::Uk);
+    CHECK(uk.find("@autotrade") != std::string::npos);
+    CHECK(uk.find("майстер") == std::string::npos);
+    d.vending = false;
+    CHECK(reconnect::causeOf(d) == Cause::Gm);
+    d.noticeCode = 2;
+    d.vending = true;  // another login while selling: still the other login
+    CHECK(reconnect::causeOf(d) == Cause::OtherLogin);
+}

@@ -87,6 +87,9 @@ struct Drop {
     uint32_t sinceBeforeMs = 0;   // from that close to this connection's start
     uint32_t gapMs = 0;           // the game's loop's longest pause in the half minute before
     std::vector<uint16_t> lastIds;
+    // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): the character's own shop open at the notice - the server's @autotrade
+    // ends the game's connection by notice 15 (core/net_reconnect Cause::Autotrade)
+    bool vending = false;
 };
 
 // the wall clock at a moment of the game's clock - the trail's times are told by it
@@ -107,6 +110,8 @@ public:
     // the mode's loop asked its connection: false - lost (the game shows «disconnected» now)
     void polled(uint32_t ms, Mode mode, bool fine);
     bool dropPending(uint32_t ms) const;  // a drop to tell: at once, a notice once its connection's end had its time
+    // 3.0.25-beta.19: whether the character's own shop is open - told by the caller before a notice's packet
+    void ownShop(bool open) { shop_ = open; }
     Drop takeDrop();
     const std::vector<Link>& links() const { return links_; }
     const std::deque<Event>& events() const { return events_; }
@@ -127,7 +132,7 @@ private:
     std::deque<Event> events_;
     int numbers_ = 0, restarts_ = 0;
     int roles_[4] = {0, 0, 0, 0};
-    bool pending_ = false, ready_ = false, lastPolled_[2] = {false, false};
+    bool pending_ = false, ready_ = false, lastPolled_[2] = {false, false}, shop_ = false;
     Drop drop_;
     uint32_t lastPollMs_[2] = {0, 0};
     std::deque<std::pair<uint32_t, uint32_t>> gaps_;  // when, how long

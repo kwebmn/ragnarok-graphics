@@ -21,6 +21,9 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool shown();
+// 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): the game's own-shop window there - the character's own shop open (whether
+// shown or not; the server's @autotrade ends the game's connection by notice 15 then)
+bool open();
 // 3.0.18-beta.143: the server's sales from one's own shop (0x0137) into «Продажі»
 void packet(const packets::Event& e);
 void setChime(bool on);  // 3.0.24-beta.23: [interface] sale_chime - a soft chime when a thing sells
