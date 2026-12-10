@@ -703,9 +703,10 @@ struct EffectSettings {
     bool holidayTree = true;       // seasons, the holiday: Lutie's tree on Prontera's square
     bool holidayFireworks = true;  // seasons, the holiday: the new year's fireworks
     // 3.0.25-beta.21 (RO Classic+ 9 - the owner 10.12 «нужно сделать так чтобы эту функцию можно было включать и
-    // выключать»): off by default - a new look ships off
-    bool holidaySnowmen = false;  // seasons, the holiday: Lutie's snowmen and gifts round Prontera's fountain
-    bool holidayMusic = false;    // seasons, the holiday: Prontera's tune as Lutie's (win/sound_hook)
+    // выключать»), each its own box; 3.0.25-beta.26 (the owner 10.12 on the test page's 1: «включай»): on by
+    // default as the garlands and the tree - with the seasons, on the holiday's days
+    bool holidaySnowmen = true;  // seasons, the holiday: Lutie's snowmen and gifts round Prontera's fountain
+    bool holidayMusic = true;    // seasons, the holiday: Prontera's tune as Lutie's (win/sound_hook)
     // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring's blossom, the bright autumn, the winter's interface,
     // its login screen (and the launcher's), its minimap - each its own box under the seasons
     bool seasonBlossom = true;  // seasons: some crowns in bloom in spring, whole, white to pink (core/trees)
