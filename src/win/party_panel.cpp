@@ -33,6 +33,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
+#include "win/ground_marks.hpp"
 #include "win/guild_card.hpp"
 #include "win/head_picture.hpp"
 #include "win/hud_edit.hpp"
@@ -100,6 +101,7 @@ struct Buffs {
 };
 
 struct State {
+    PartyBuffs buffsLook = PartyBuffs::All;  // 3.0.25-beta.24: [interface] party_buffs
     partyalarm::Watch alarm;  // 3.0.11-beta.282: the healer's alarm ([interface] party_alarm)
     bool alarmOn = true;
     int alarmTold = 0;
@@ -339,6 +341,8 @@ void rowClicked(State& s, int row) {
         const std::string here = readGameMap();
         std::string said;
         if (castOn(account, seat, said)) {
+            // 3.0.25-beta.24: and the game's wait ended, as its own left press ends it (the press was the panel's)
+            groundmarks::cancelGameAim("a party member's row clicked");
             LOG_INFO("party: %s - %s", name.c_str(), said.c_str());
         } else if (seat.online && !seat.map.empty() && seat.map != here) {
             if (minimapproto::canFollow()) minimapproto::follow(seat.map, true);
@@ -367,7 +371,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
  <div data-if="!folded && !compact">
   <div class="row" data-for="r, i : rows" data-class-buffs="r.buffs.size > 0" data-class-low="r.low"
        data-class-target="r.target" data-class-chosen="r.chosen" data-class-dead="r.dead"
-       data-class-alarm="r.alarm != ''" data-event-click="row(i)">
+       data-class-alarm="r.alarm != ''" data-event-click="row(i)" data-attr-mi="i">
    <div class="face" data-class-away="r.away"><img data-if="r.face != ''" data-attr-src="r.face"/><span class="letter" data-if="r.face == ''">{{r.letter}}</span></div>
    <span class="name" data-class-bad="r.bad" data-class-away="r.faint">{{r.name}}<img class="crown" data-if="r.leader" data-attr-src="crown"/><span
      class="after" data-class-cast="r.casting" data-if="r.after != ''">{{r.after}}</span></span>
@@ -377,10 +381,12 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    <div class="where" data-if="r.arrow"><img data-attr-src="arrow" data-style-transform="'rotate(' + r.deg + 'deg)'"/>{{r.cells}}</div>
    <div class="bufrow" data-if="r.buffs.size > 0"><span class="buf" data-for="b : r.buffs" data-class-glow="b.glow != ''">
     <img data-attr-src="b.icon"/><span class="time" data-if="b.left >= 0"><span class="fill" data-class-end="b.left < 10"
-     data-style-width="b.left + '%'"></span></span></span></div>
+     data-style-width="b.left + '%'"></span></span><span class="secs"
+     data-if="b.secs != ''">{{b.secs}}</span></span></div>
   </div>
  </div>
- <div class="cells" data-if="!folded && compact"><div class="cell" data-for="r, i : rows" data-event-click="row(i)">
+ <div class="cells" data-if="!folded && compact"><div class="cell" data-for="r, i : rows" data-event-click="row(i)"
+   data-attr-mi="i">
    <div class="face" data-class-away="r.away"><img data-if="r.face != ''" data-attr-src="r.face"/><span class="letter" data-if="r.face == ''">{{r.letter}}</span></div>
    <span class="name" data-class-bad="r.bad" data-class-away="r.faint">{{r.name}}</span>
    <div class="bar" data-if="r.bar"><span class="fill" data-class-bad="r.low" data-style-width="bars[i] + '%'"></span></div>
@@ -390,6 +396,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 
 struct BuffView {
     Rml::String icon, glow;
+    Rml::String secs;  // 3.0.25-beta.24: the character's own's seconds left ([interface] party_buffs = mine)
     float left = -1;
 };
 struct RowView {
@@ -453,6 +460,7 @@ bool uiFrame(State& s) {
                 b.RegisterMember("icon", &BuffView::icon);
                 b.RegisterMember("glow", &BuffView::glow);
                 b.RegisterMember("left", &BuffView::left);
+                b.RegisterMember("secs", &BuffView::secs);
             }
             m.RegisterArray<std::vector<BuffView>>();
             if (auto r = m.RegisterStruct<RowView>()) {
@@ -508,6 +516,7 @@ bool uiFrame(State& s) {
                 if (!a.empty()) rowClicked(state(), a[0].Get<int>());
                 e.StopPropagation();
             });
+
         }))
         return false;
     const float dp = uaui::dp() * hudedit::sizeOf(hudlayout::Part::Party);
@@ -581,6 +590,7 @@ bool uiFrame(State& s) {
             BuffView v;
             v.icon = sourceOf(u, b.icon);
             v.left = b.left >= 0 ? std::clamp(b.left, 0.0f, 1.0f) * 100 : -1;
+            if (b.seconds >= 0) v.secs = std::to_string(b.seconds);  // 3.0.25-beta.24
             if (b.glow > 0) {
                 char g[48];
                 std::snprintf(g, sizeof g, "#c9a55b%02x 0 0 0 2dp", int(std::lround(std::min(1.0f, b.glow) * 255)));
@@ -735,6 +745,35 @@ void packet(const packets::Event& e) {
     }
 }
 
+// 3.0.25-beta.24: by RmlUi's hover itself - the row's (or the cell's) index its attribute «mi», found up from the
+// element under the cursor (no mouseover/mouseout kept: a child's mouseout bubbles up while the row is still under it)
+uint32_t hoveredMember() {
+    const State& s = state();
+    if (!s.shown || !s.uiShown || s.folded) return 0;
+    for (const Rml::Element* e = ui().doc.hoverIn(); e; e = e->GetParentNode()) {
+        if (!e->HasAttribute("mi")) continue;
+        const int row = e->GetAttribute<int>("mi", -1);
+        return row >= 0 && size_t(row) < s.rowsOf.size() ? s.rowsOf[size_t(row)] : 0;
+    }
+    return 0;
+}
+
+bool castOnMember(uint32_t account, std::string& said) {  // 3.0.25-beta.24
+    const State& s = state();
+    const auto it = s.seats.find(account);
+    return it != s.seats.end() && castOn(account, it->second, said);
+}
+
+void setBuffs(PartyBuffs look) {  // 3.0.25-beta.24
+    State& s = state();
+    if (look != s.buffsLook)
+        LOG_INFO("party: [interface] party_buffs = %s - %s", partyBuffsToken(look),
+                 look == PartyBuffs::Mine  ? "the character's own buffs alone, their seconds on them"
+                 : look == PartyBuffs::Off ? "no buffs on the panel"
+                                           : "all the members' buffs, as before");
+    s.buffsLook = look;
+}
+
 void setAlarm(bool on) {  // 3.0.11-beta.282
     State& s = state();
     if (on != s.alarmOn) LOG_INFO("party: [interface] party_alarm = %d", on ? 1 : 0);
@@ -798,7 +837,9 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
             m.casting = clienttables::skillWords(seat.castSkill, codePage);
             m.castPart = std::clamp(float(double(now - seat.castAt) / double(seat.castMs)), 0.0f, 1.0f);
         }
-        if (const auto bf = s.buffs.find(account); bf != s.buffs.end()) {  // 3.0.11-beta.80: its buffs
+        // 3.0.11-beta.80: its buffs; 3.0.25-beta.24 ([interface] party_buffs): none shown, or the character's own alone
+        // (the gone ones still dropped)
+        if (const auto bf = s.buffs.find(account); bf != s.buffs.end()) {
             if (!nearHere) {  // (`near`: Windows' macro)
                 s.buffs.erase(bf);  // not near: the server tells it no more
             } else {
@@ -819,15 +860,23 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                     }
                     // 3.0.11-beta.81 (the owner's «напоминание перекастовать»): the character's own, its last 10 s
                     // - a gold edge pulsing
+                    bool mine = false;
+                    for (const auto& [skill, at] : bf->second.mine)
+                        mine = mine || (buffs::gives(skill, on->first) && now - at < 3600000);
+                    if (s.buffsLook == PartyBuffs::Off || (s.buffsLook == PartyBuffs::Mine && !mine)) {
+                        ++on;  // 3.0.25-beta.24: none shown, or another's
+                        continue;
+                    }
                     float glow = 0;
-                    if (left >= 0 && leftMs <= 10000)
-                        for (const auto& [skill, at] : bf->second.mine)
-                            if (buffs::gives(skill, on->first) && now - at < 3600000) {
-                                const float wave = 0.5f + 0.5f * std::sin(float(now % 100000) / 160.0f);
-                                glow = std::round((0.35f + 0.65f * wave) * 8) / 8;
-                            }
+                    if (mine && left >= 0 && leftMs <= 10000) {
+                        const float wave = 0.5f + 0.5f * std::sin(float(now % 100000) / 160.0f);
+                        glow = std::round((0.35f + 0.65f * wave) * 8) / 8;
+                    }
+                    // 3.0.25-beta.24: the own ones' seconds left, rounded up (none when its time is not known)
+                    const int seconds =
+                        s.buffsLook == PartyBuffs::Mine && left >= 0 ? int((leftMs + 999) / 1000) : -1;
                     if (const panel::Picture* pic = buffcolumn::iconPicture(on->first, buffSide))
-                        m.buffs.push_back(pp::Buff{pic, left, glow});
+                        m.buffs.push_back(pp::Buff{pic, left, glow, seconds});
                     ++on;
                 }
             }
@@ -880,7 +929,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     for (const pp::Member& m : s.members) {  // 3.0.11-beta.80: its buffs, their times by twentieths (.81: glow)
         for (const pp::Buff& b : m.buffs)
             key += std::to_string(uintptr_t(b.icon)) + ':' + std::to_string(int(b.left * 20)) + ':' +
-                   std::to_string(int(b.glow * 8)) + ',';
+                   std::to_string(int(b.glow * 8)) + ':' + std::to_string(b.seconds) + ',';  // .25-beta.24: seconds
         key += m.job + '|' + m.casting + '|' + std::to_string(int(m.castPart * 20)) + (m.dead ? "d;" : ";") +
                std::to_string(m.cells) + ',' + std::to_string(int(m.dirX * 16)) + ',' +
                std::to_string(int(m.dirY * 16)) + ';';

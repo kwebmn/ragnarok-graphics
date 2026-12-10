@@ -10127,6 +10127,45 @@ constexpr Entry kTexts[] = {
      "від каменів, обраних після, і не показується",
      "Только в списке изготовления «Выбора вещи» (та галочка включена), для зелий Pharmacy; шанс ковки зависит от "
      "камней, выбранных после, и не показывается"},
+    {Text::InterfaceSmartCast, "Skills on what is under the cursor", "Уміння на те, що під курсором",
+     "Умения на то, что под курсором"},
+    {Text::InterfaceSmartCastHint,
+     "Smart Cast: a skill's key casts it at once on the monster or player under the cursor, on a member's row of the "
+     "party panel, a ground skill on the cell under the cursor - no second click. Nothing fit under the cursor, or "
+     "Ctrl held with the key: aim as the game does.",
+     "Smart Cast: клавіша вміння одразу застосовує його на монстра чи гравця під курсором, на рядок учасника в панелі "
+     "групи, уміння по землі — на клітинку під курсором, без другого кліку. Під курсором нічого придатного або з "
+     "клавішею затиснуто Ctrl — приціл, як у грі.",
+     "Smart Cast: клавиша умения сразу применяет его на монстра или игрока под курсором, на строку участника в "
+     "панели группы, умение по земле — на клетку под курсором, без второго клика. Под курсором ничего подходящего "
+     "или с клавишей зажат Ctrl — прицел, как в игре."},
+    {Text::InterfacePartyBuffs, "Buffs on the party panel", "Бафи на панелі групи", "Бафы на панели группы"},
+    {Text::InterfacePartyBuffsHint,
+     "All: each member's buffs as the server tells them, their time as a line under each (as before). Mine: only "
+     "those the character cast, with the seconds left on each. Off: none.",
+     "Усі: бафи кожного учасника, як їх повідомляє сервер, час — смужкою під кожним (як було). Мої: лише ті, що "
+     "наклав персонаж, із секундами на кожному. Вимкнено: жодних.",
+     "Все: бафы каждого участника, как их сообщает сервер, время — полоской под каждым (как было). Мои: только те, "
+     "что наложил персонаж, с секундами на каждом. Выключено: никаких."},
+    {Text::InterfacePartyBuffsAll, "All", "Усі", "Все"},
+    {Text::InterfacePartyBuffsMine, "Mine, with seconds", "Мої, із секундами", "Мои, с секундами"},
+    {Text::InterfacePartyBuffsOff, "Off", "Вимкнено", "Выключено"},
+    {Text::WhySmartCast,
+     "For the skill keys (F1-F9, the battle mode's letters), not a click on the bar; not in the 3D view (its "
+     "crosshair does it); the homunculus' and the mercenary's skills and taming as the game does them",
+     "Для клавіш умінь (F1-F9, літери бойового режиму), не для кліку по панелі; не в 3D-режимі (там це робить "
+     "приціл); уміння гомункула, найманця й приручення — як у грі",
+     "Для клавиш умений (F1-F9, буквы боевого режима), не для клика по панели; не в 3D-режиме (там это делает "
+     "прицел); умения гомункула, наёмника и приручение — как в игре"},
+    {Text::WhyPartyBuffs,
+     "Buffs of the members near the character (the server tells only those); seconds for the buffs the character "
+     "cast and saw land",
+     "Бафи учасників поруч із персонажем (сервер повідомляє лише про них); секунди — для бафів, які персонаж наклав "
+     "і бачив, що вони лягли",
+     "Бафы участников рядом с персонажем (сервер сообщает только о них); секунды — для бафов, которые персонаж "
+     "наложил и видел, что они легли"},
+    {Text::KeyHintSmartPoint, "over the target: at once", "над ціллю — одразу", "над целью — сразу"},
+    {Text::KeyHintSmartByHand, "aim by hand", "прицілитися самому", "прицелиться самому"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

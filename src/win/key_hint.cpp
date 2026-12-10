@@ -14,6 +14,7 @@
 #include "win/pad_hint.hpp"
 #include "win/paths.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/smart_cast.hpp"
 #include "win/storage_window.hpp"
 #include "win/time_lapse.hpp"
 #include "win/uaui.hpp"
@@ -37,6 +38,7 @@ struct State {
     kh::Layout layout;
     std::string key;
     uint32_t casts = 0;
+    uint32_t smartCasts = 0;  // 3.0.25-beta.24: Smart Cast's so far
     int lapseWas = 0;  // 3.0.22-beta.24: Ctrl+Shift+T's state the last frame
     kh::Moment last = kh::Moment::Count;
     int told = 0;
@@ -96,6 +98,8 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         n.flightPoints = view3dwin::flightPoints();  // 3.0.22-beta.24
         n.flying = view3dwin::flying();
         n.lapse = timelapsewin::state();
+        n.smartCast = smartcastwin::on();  // 3.0.25-beta.24: and the usual view's wait for a target
+        if (n.smartCast && !n.view3d) n.skillWait = smartcastwin::waitKind();
         std::array<bool, kh::kMoments> done{};
         // what the player has just done of what the lines say: Alt with a window open in the 3D view, a skill cast by
         // a click on the crosshair, a thing picked in the storage, the cart or the bag beside them
@@ -103,6 +107,10 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         const uint32_t casts = view3dwin::clickCasts();
         done[size_t(kh::Moment::View3dSkill)] = casts != s.casts;
         s.casts = casts;
+        // 3.0.25-beta.24: a skill cast at once by Smart Cast (pointed at first, as its line says)
+        const uint32_t smartCasts = smartcastwin::casts();
+        done[size_t(kh::Moment::SmartCast)] = smartCasts != s.smartCasts;
+        s.smartCasts = smartCasts;
         // 3.0.22-beta.24: a flight flown; the time-lapse taken round to the clock's own again
         done[size_t(kh::Moment::Flight)] = n.flying;
         done[size_t(kh::Moment::TimeLapse)] = s.lapseWas == 2 && n.lapse == 0;

@@ -27,6 +27,7 @@
 #include "win/mvp_panel.hpp"
 #include "win/merc_card.hpp"
 #include "win/party_panel.hpp"
+#include "win/smart_cast.hpp"
 #include "win/hotbar.hpp"
 #include "win/hud_edit.hpp"
 #include "win/chat_window.hpp"
@@ -335,7 +336,11 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     const BattleTyping typing = holdBattleTyping(m);
     const BattleEnter enter = holdBattleEnter(m, wp);
     if (m == WM_KEYDOWN) g_press.toGame = true;  // 3.0.24-beta.46: its letter the game's too
+    // 3.0.25-beta.24 (RO Classic+ 5): a skill's key leaves the game waiting for its target within this call - Smart
+    // Cast casts it at once on what is under the cursor ([interface] smart_cast)
+    smartcastwin::beforeKey(m, wp, lp);
     const LRESULT r = CallWindowProcA(g_original, w, m, wp, lp);
+    smartcastwin::afterKey(m, wp, lp);
     if (typing.held) *reinterpret_cast<volatile uint32_t*>(uintptr_t(0x772D58)) = 1;
     if (enter.held) {
         volatile uint32_t* now = reinterpret_cast<volatile uint32_t*>(uintptr_t(0x772D58));

@@ -32,6 +32,9 @@ enum class MapStyle : uint8_t { Picture, Scheme };
 enum class TargetRing : uint8_t { Off, Pad, Always };
 // 3.0.11-beta.95: [interface] mob_hp - the monsters' HP bars: none, the target's, the target's and the wounded's, all
 enum class MobHp : uint8_t { Off, Target, Wounded, All };
+// 3.0.25-beta.24 (RO Classic+ 6 of the owner's pick 10.12): [interface] party_buffs - the party panel's buffs: all as
+// the server tells them (as before), only the character's own with their seconds left, or none
+enum class PartyBuffs : uint8_t { All, Mine, Off };
 // 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): [view3d] crosshair
 enum class CrosshairStyle : uint8_t { Corners, Ring };
 // 3.0.11-beta.88 (stage 4): how the controller's left stick walks - holding the game's cursor out (as before), or the
@@ -1216,6 +1219,11 @@ struct Config {
     bool refineChance = false;
     bool tamingChance = false;
     bool pharmacyChance = false;
+    // 3.0.25-beta.24 (RO Classic+ 5 and 6 of the owner's pick 10.12, each its own switch): [interface] smart_cast - a
+    // skill's key casts at once on what is under the cursor, the party panel's rows too (win/smart_cast); nothing fit
+    // there or Ctrl held: the game's aim. [interface] party_buffs - the party panel's buffs (PartyBuffs)
+    bool smartCast = false;
+    PartyBuffs partyBuffs = PartyBuffs::All;
     // 3.0.16-beta.7 (the owner: «делай все» - shop signs, chat bubbles): [interface] signs - the shops' and the chat
     // rooms' signs over the characters (the game's world windows 0x69673C, 0x6966A4) as the new look's plates
     // (win/world_signs); off: the game's own
@@ -1484,6 +1492,7 @@ const char* wayOnGroundToken(WayOnGround w);  // 3.0.11-beta.33
 const char* mapStyleToken(MapStyle m);         // 3.0.11-beta.120
 const char* targetRingToken(TargetRing r);    // 3.0.11-beta.87
 const char* mobHpToken(MobHp m);              // 3.0.11-beta.95
+const char* partyBuffsToken(PartyBuffs b);    // 3.0.25-beta.24
 const char* crosshairToken(CrosshairStyle s);  // 3.0.24-beta.116
 const char* padWalkToken(PadWalk w);          // 3.0.11-beta.88
 const char* walkLookToken(WalkLook w);        // 3.0.11-beta.103

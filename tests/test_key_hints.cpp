@@ -249,3 +249,31 @@ TEST(config_interface_key_hints) {
     const LiveUpdate u = liveUpdate(parseConfig(""), parseConfig("[interface]\ncontrol_hints = 0\n"));
     CHECK(!u.next.keyHints && u.waiting.empty() && u.applied.size() == 1 && u.applied[0] == "control_hints 1 -> 0");
 }
+
+// 3.0.25-beta.24 (RO Classic+ 5, [interface] smart_cast): the game waiting for a skill's target in the usual view
+// with Smart Cast on - the key found nothing fit under the cursor: point at it first (the key casts at once), Ctrl with
+// the key aims by hand; the 3D view's own line in its view, a trap's or an item's target none
+TEST(key_hints_smart_cast_waiting_says_point_first_and_ctrl_by_hand) {
+    kh::Now n;
+    n.smartCast = true;
+    n.skillWait = 2;
+    CHECK(has(kh::momentsOf(n), Moment::SmartCast));
+    n.skillWait = 1;
+    CHECK(has(kh::momentsOf(n), Moment::SmartCast));
+    n.skillWait = 4;
+    CHECK(has(kh::momentsOf(n), Moment::SmartCast));
+    n.skillWait = 5;
+    CHECK(!has(kh::momentsOf(n), Moment::SmartCast));
+    n.skillWait = 2;
+    n.view3d = n.looking = true;
+    CHECK(!has(kh::momentsOf(n), Moment::SmartCast));
+    n = kh::Now{};
+    n.skillWait = 2;  // Smart Cast off: the game's aim as ever, no line
+    CHECK(!has(kh::momentsOf(n), Moment::SmartCast));
+    n.smartCast = true;
+    const std::vector<kh::Part> parts = kh::partsOf(Moment::SmartCast, n, settings::Lang::En);
+    CHECK_EQ(keysOf(parts), std::string("[F1-F9][Ctrl+F1-F9]"));
+    CHECK(!parts[0].words.empty() && !parts[1].words.empty());
+    CHECK_EQ(std::string(kh::keyOf(Moment::SmartCast)), std::string("smart_cast"));
+    CHECK_EQ(kh::capOf(Moment::SmartCast), 0u);  // while the game waits
+}

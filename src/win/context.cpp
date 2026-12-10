@@ -79,6 +79,7 @@
 #include "win/buff_overlay.hpp"
 #include "win/cast_bar.hpp"
 #include "win/chances_watch.hpp"
+#include "win/smart_cast.hpp"
 #include "win/char_block.hpp"
 #include "win/char_diary.hpp"
 #include "win/portrait.hpp"
@@ -1352,6 +1353,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
         own.collection = ui.collection;  // 3.0.25-beta.22: «Колекція»
         collectionwatch::setOn(ui.killCounts, ui.collection, gameCodePage(config));  // the kills, the book
         chancewatch::setOn(ui.refineChance, ui.tamingChance, ui.pharmacyChance);  // 3.0.25-beta.23: the chances
+        smartcastwin::setOn(ui.smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
+        partywin::setBuffs(ui.partyBuffs);  // 3.0.25-beta.24: the party panel's buffs
         own.view3d = ui.view3dButtons && view3dwin::available();  // 3.0.21-beta.12: the 3D view's two looks
         ownwin::setSwitches(own);
         ownwin::setKeys(config.ownKeys);  // 3.0.18-beta.125

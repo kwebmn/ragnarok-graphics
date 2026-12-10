@@ -23,6 +23,53 @@ const std::vector<Check>& all() {
         // on the target's card; «Колекція» - the cards and pets the account held, the kills
         // 3.0.25-beta.23 (RO Classic+ 7 of the owner's pick 10.12, each its own switch): the chances as the server
         // counts them - the refine in the tips and Equipment, taming on the target's card, Pharmacy's making list
+        // 3.0.25-beta.24 (RO Classic+ 5 and 6 of the owner's pick 10.12, each its own switch): Smart Cast; the party
+        // panel's buffs - all as before, the character's own with seconds, none
+        {"smart_cast_25b24", "3.0.25-beta.24", "interface.smart_cast",
+         {"Skills on what is under the cursor - Smart Cast (off by default)",
+          "Уміння на те, що під курсором — Smart Cast (вимкнено за замовчуванням)",
+          "Умения на то, что под курсором — Smart Cast (выключено по умолчанию)"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Skills on what is under the cursor» on. Point at a "
+          "monster and press a skill's key (F1-F9 or the battle mode's letter: Bash, Fire Bolt...): it is cast at "
+          "once, no «Select a target», no click. A heal or a buff: point at a player, the character itself or a "
+          "member's row on the party panel. A ground skill (Fire Wall, Safety Wall, Storm Gust): on the cell under "
+          "the cursor. Nothing under the cursor, or Ctrl held with the key: the game's aim, a click casts (a line at "
+          "the bottom says so). The 3D view: its crosshair as before. uaro-graphics.log: «smart cast: skill N Lv N "
+          "(an enemy) at once on ...». Off: as the game.",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Уміння на те, що під курсором» увімкнути. Наведіть на "
+          "монстра й натисніть клавішу вміння (F1-F9 або літеру бойового режиму: Bash, Fire Bolt...): воно одразу "
+          "застосовується, без «Select a target» і без кліку. Лікування чи баф — наведіть на гравця, на самого "
+          "персонажа або на рядок учасника в панелі групи. Уміння по землі (Fire Wall, Safety Wall, Storm Gust) — "
+          "на клітинку під курсором. Під курсором нічого або з клавішею затиснуто Ctrl — приціл гри, застосовує "
+          "клік (про це каже рядок унизу). 3D-режим — приціл, як раніше. У uaro-graphics.log: «smart cast: skill N "
+          "Lv N (an enemy) at once on ...». Вимкнено — як у грі.",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Умения на то, что под курсором» включить. Наведите на "
+          "монстра и нажмите клавишу умения (F1-F9 или букву боевого режима: Bash, Fire Bolt...): оно сразу "
+          "применяется, без «Select a target» и без клика. Лечение или баф — наведите на игрока, на самого "
+          "персонажа или на строку участника в панели группы. Умение по земле (Fire Wall, Safety Wall, Storm Gust) "
+          "— на клетку под курсором. Под курсором ничего или с клавишей зажат Ctrl — прицел игры, применяет клик "
+          "(об этом говорит строка внизу). 3D-режим — прицел, как раньше. В uaro-graphics.log: «smart cast: skill "
+          "N Lv N (an enemy) at once on ...». Выключено — как в игре."}},
+        {"party_buffs_25b24", "3.0.25-beta.24", "interface.party_buffs",
+         {"Buffs on the party panel: all, mine with seconds, off",
+          "Бафи на панелі групи: усі, мої із секундами, вимкнено",
+          "Бафы на панели группы: все, мои с секундами, выключено"},
+         {"Alt+O → «Interface» → «Panels on the screen» → «In detail · N ›» → under «Party»: «Buffs on the party "
+          "panel» → «Mine, with seconds». In a party cast a buff on a member near the character (Blessing, Increase "
+          "AGI): on its row the buff's icon with the seconds left in white, counting down; others' buffs not shown. "
+          "«Off»: no buffs on the rows. «All»: as before, everyone's buffs with a time line under each. And a click "
+          "on a member's row that casts the skill the game waits for now ends that aim (the cursor an arrow again).",
+          "Alt+O → «Інтерфейс» → «Панелі на екрані» → «Детально · N ›» → під «Група»: «Бафи на панелі групи» → «Мої, "
+          "із секундами». У групі накладіть баф на учасника поруч із персонажем (Blessing, Increase AGI): у його "
+          "рядку значок бафу з білими секундами, що лишилися, — зменшуються; чужі бафи не показуються. «Вимкнено» — "
+          "у рядках жодних бафів. «Усі» — як раніше, бафи всіх зі смужкою часу під кожним. І клік по рядку "
+          "учасника, що застосовує вміння, на яке чекає гра, тепер закінчує цей приціл (курсор знову стрілка).",
+          "Alt+O → «Интерфейс» → «Панели на экране» → «Подробно · N ›» → под «Группа»: «Бафы на панели группы» → "
+          "«Мои, с секундами». В группе наложите баф на участника рядом с персонажем (Blessing, Increase AGI): в его "
+          "строке значок бафа с белыми секундами, что остались, — уменьшаются; чужие бафы не показываются. "
+          "«Выключено» — в строках никаких бафов. «Все» — как раньше, бафы всех с полоской времени под каждым. И "
+          "клик по строке участника, применяющий умение, которого ждёт игра, теперь заканчивает этот прицел (курсор "
+          "снова стрелка)."}},
         {"refine_chance_25b23", "3.0.25-beta.23", "interface.refine_chance",
          {"Refine chance in the tips and Equipment (off by default)",
           "Шанс заточки в підказках і «Спорядженні» (вимкнено за замовчуванням)",

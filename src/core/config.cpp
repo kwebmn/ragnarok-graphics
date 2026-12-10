@@ -305,7 +305,7 @@ Config classicLook(Config c) {
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
                     &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit,
                     &c.wallCell,         &c.seamlessMaps,     &c.killCounts,       &c.collection,
-                    &c.refineChance,     &c.tamingChance,     &c.pharmacyChance})
+                    &c.refineChance,     &c.tamingChance,     &c.pharmacyChance,   &c.smartCast})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -952,6 +952,12 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.tamingChance);
         } else if (key == "interface.pharmacy_chance") {  // 3.0.25-beta.23: Pharmacy's in the making list
             setBool(val, c.pharmacyChance);
+        } else if (key == "interface.smart_cast") {  // 3.0.25-beta.24: a skill's key on what is under the cursor
+            setBool(val, c.smartCast);
+        } else if (key == "interface.party_buffs") {  // 3.0.25-beta.24: the party panel's buffs
+            if (val == "all") c.partyBuffs = PartyBuffs::All;
+            if (val == "mine") c.partyBuffs = PartyBuffs::Mine;
+            if (val == "off") c.partyBuffs = PartyBuffs::Off;
         } else if (key == "interface.seamless_maps") {  // 3.0.25-beta.21: the world's picture kept while a map loads
             setBool(val, c.seamlessMaps);
         } else if (key == "interface.signs") {  // 3.0.16-beta.7: the shops' and chat rooms' signs as plates
@@ -1489,6 +1495,10 @@ const char* targetRingToken(TargetRing r) {
 }
 
 const char* crosshairToken(CrosshairStyle s) { return s == CrosshairStyle::Ring ? "ring" : "corners"; }
+
+const char* partyBuffsToken(PartyBuffs b) {
+    return b == PartyBuffs::Mine ? "mine" : b == PartyBuffs::Off ? "off" : "all";
+}
 
 const char* mobHpToken(MobHp m) {
     return m == MobHp::Off ? "off" : m == MobHp::Target ? "target" : m == MobHp::All ? "all" : "wounded";

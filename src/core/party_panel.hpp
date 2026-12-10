@@ -19,6 +19,7 @@ struct Buff {
     const panel::Picture* icon = nullptr;  // premultiplied, about its box's side
     float left = -1;                       // its time left, a share (0..1); < 0 not known
     float glow = 0;  // 3.0.11-beta.81: one's own about to end - a gold edge round it this strong (0..1), pulsing
+    int seconds = -1;  // 3.0.25-beta.24 ([interface] party_buffs = mine): its seconds left on it; < 0 none
 };
 
 struct Member {

@@ -1820,6 +1820,13 @@ bool Doc::box(int& x, int& y, int& w, int& h) const {
     return w > 0 && h > 0;
 }
 
+Rml::Element* Doc::hoverIn() const {
+    const State& s = state();
+    if (!doc_ || !shown_ || !s.context) return nullptr;
+    Rml::Element* hover = s.context->GetHoverElement();
+    return hover && hover->GetOwnerDocument() == doc_ ? hover : nullptr;
+}
+
 // 3.0.18-beta.152: a window's own size (pulled by its corner); 3.0.18-beta.222 (the owner: «делай» - R-BN9TJA's kind,
 // the words shrunk as a picture): the document's own dp scale (RmlUi patched: ElementDocument::SetDpScale) - laid out
 // and its letters made at that size, not a finished picture scaled by a transform
