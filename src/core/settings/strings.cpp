@@ -10191,6 +10191,8 @@ constexpr Entry kTexts[] = {
      "Только цифры урона: Miss, Guard, Critical!! и Lucky — как есть; «Золотые»: SP и другие числа — в цветах игры, "
      "критический удар — по его звезде; отдельного вида для добивающего удара нет — игра рисует его как любой "
      "другой"},
+    {Text::VendOneOfSame, "The same item is chosen already: the game buys them one at a time",
+     "Така сама річ уже вибрана: гра купує їх по одній", "Такая же вещь уже выбрана: игра покупает их по одной"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

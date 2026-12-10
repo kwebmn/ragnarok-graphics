@@ -25,6 +25,27 @@ const std::vector<Check>& all() {
         // counts them - the refine in the tips and Equipment, taming on the target's card, Pharmacy's making list
         // 3.0.25-beta.24 (RO Classic+ 5 and 6 of the owner's pick 10.12, each its own switch): Smart Cast; the party
         // panel's buffs - all as before, the character's own with seconds, none
+        // 3.0.25-beta.27 (a player via the owner 10.12: «если на вендинге есть одинаковые итемы в продаже, то когда
+        // чел тянит одну штуку, то в корзину перетягиваются все такие же»): «Лавка»'s purchase by each thing's place
+        {"vend_same_25b27", "3.0.25-beta.27", "",
+         {"«Shop»: one of two same items chosen - only it, and only it bought",
+          "«Лавка»: з двох однакових речей вибрана одна — лише вона, і купується лише вона",
+          "«Лавка»: из двух одинаковых вещей выбрана одна — только она, и покупается только она"},
+         {"A merchant's shop with two or more of one item (two Knives, a Knife and a +7 Knife): + on one line. Only "
+          "that line shows 1, the others 0; «Total» is its price alone; «Buy» buys that one only - the bag gets one, "
+          "the zeny goes down by its price. + on the second line: it shows 1 too, «Buy» buys both. uaro-graphics.log: "
+          "«vending: #N +1 into the purchase» and «vending: a click on «Купити» - 1 row(s) for ... z». Before the "
+          "fix every line of that item showed 1 and «Buy» bought them all.",
+          "Лавка торговця, де є дві чи більше однакових речей (два Ножі, Ніж і +7 Ніж): + на одному рядку. Лише цей "
+          "рядок показує 1, інші — 0; «Разом» — лише його ціна; «Купити» купує лише його — у сумку приходить одна "
+          "річ, зені меншає на її ціну. + на другому рядку: він теж показує 1, «Купити» купує обидві. У "
+          "uaro-graphics.log: «vending: #N +1 into the purchase» і «vending: a click on «Купити» - 1 row(s) for ... "
+          "z». До виправлення кожен рядок цієї речі показував 1, і «Купити» купувало їх усі.",
+          "Лавка торговца, где есть две или больше одинаковых вещей (два Ножа, Нож и +7 Нож): + на одной строке. "
+          "Только эта строка показывает 1, остальные — 0; «Итого» — только её цена; «Купить» покупает только её — в "
+          "сумку приходит одна вещь, зени уменьшаются на её цену. + на второй строке: она тоже показывает 1, «Купить» "
+          "покупает обе. В uaro-graphics.log: «vending: #N +1 into the purchase» и «vending: a click on «Купити» - 1 "
+          "row(s) for ... z». До исправления каждая строка этой вещи показывала 1, и «Купить» покупало их все."}},
         // 3.0.25-beta.26 (the owner 10.12 on the test page's 1, «включать ли их по умолчанию в праздничные дни
         // 15.12–15.01»: «включай»): the snowmen with gifts and Lutie's tune in Prontera on by default - the .21 card
         // moved here

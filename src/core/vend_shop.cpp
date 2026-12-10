@@ -40,6 +40,31 @@ long long total(const std::vector<Row>& rows) {
     return t;
 }
 
+void applyChosen(std::vector<Row>& rows, Chosen& chosen) {
+    Chosen kept;
+    for (Row& r : rows) {
+        const auto c = chosen.find(r.index);
+        r.chosen = c == chosen.end() ? 0 : std::clamp(c->second, 0, std::max(0, r.stock));
+        if (r.chosen > 0) kept[r.index] = r.chosen;
+    }
+    chosen = std::move(kept);
+}
+
+bool sameNumberChosen(const std::vector<Row>& rows, int row) {
+    if (row < 0 || row >= int(rows.size())) return false;
+    const Row& me = rows[size_t(row)];
+    for (const Row& r : rows)
+        if (r.chosen > 0 && r.id == me.id && r.index != me.index) return true;
+    return false;
+}
+
+itempackets::Pairs picks(const std::vector<Row>& rows) {
+    itempackets::Pairs out;
+    for (const Row& r : rows)
+        if (r.chosen > 0) out.push_back({uint16_t(r.index), uint16_t(r.chosen)});
+    return out;
+}
+
 bool canAdd(const Row& r, long long purchase, long long zeny) {
     return r.chosen < r.stock && purchase + r.price <= zeny;
 }
