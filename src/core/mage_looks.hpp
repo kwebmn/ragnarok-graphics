@@ -42,6 +42,8 @@ constexpr int kSpheresEffect = 228;  // the spirit spheres (packet 0x01d0's), EF
 constexpr float kHazeWidth = 0.25f;  // a layer this share of the screen wide or wider: soft
 Part partOf(bool blend, uint32_t srcBlend, uint32_t dstBlend, uint32_t vertexCount, float width, float screenWidth);
 Part partFor(int effectId, Part p);  // 3.0.16-beta.10: an added part of the spheres' effect - Orb
+// 3.0.25-beta.18 (R-WCCPRM: Magnum Break's burst a white slab): a face of three corners laid over stays a Solid
+// only in a mage's ice or stone (Water, Earth: Storm Gust's spikes); 31 other effects' faces are textured
 
 // DrawCmd::effectId of a part in the new look: 0xFE00 | part << 4 | element; 0 none
 constexpr uint16_t kBase = 0xFE00;

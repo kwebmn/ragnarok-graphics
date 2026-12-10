@@ -190,6 +190,11 @@ Part partOf(bool blend, uint32_t srcBlend, uint32_t dstBlend, uint32_t vertexCou
 Part styled(Part p, bool soft) { return soft && (p == Part::Layer || p == Part::Haze) ? Part::Soft : p; }
 
 Part partFor(int effectId, Part p) {
+    if (p == Part::Solid) {  // 3.0.25-beta.18 (R-WCCPRM): faceted only the mages' ice and stone; the rest as the game
+        const Look look = lookOf(effectId);
+        const bool solid = look.branch == Branch::Mage && (look.tone == Element::Water || look.tone == Element::Earth);
+        return solid ? Part::Solid : Part::None;
+    }
     if (p != Part::Layer && p != Part::Haze) return p;
     if (effectId == kSpheresEffect) return Part::Orb;
     if (effectId == kFireWallEffect) return Part::Flame;  // 3.0.16-beta.24

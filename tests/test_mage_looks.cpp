@@ -39,3 +39,19 @@ TEST(mage_looks_soft_style) {
     CHECK(magelook::styled(magelook::Part::Flame, true) == magelook::Part::Flame);
     CHECK(magelook::styled(magelook::Part::Solid, true) == magelook::Part::Solid);
 }
+
+// 3.0.25-beta.18 (R-WCCPRM «магнум брейк некорректно, взрив білим»): a face of three corners laid over is a solid
+// only in the mages' ice and stone (Storm Gust's spikes, Frost Diver, Heaven's Drive); 31 effects' textured faces
+// (Magnum Break's burst, Bash, Increase AGI, the hits...) were drawn flat without their pictures - as the game now
+TEST(mage_looks_solids_only_ice_and_stone) {
+    CHECK(magelook::partFor(89, Part::Solid) == Part::Solid);    // EF_STORMGUST
+    CHECK(magelook::partFor(27, Part::Solid) == Part::Solid);    // EF_FROSTDIVER
+    CHECK(magelook::partFor(142, Part::Solid) == Part::Solid);   // EF_HEAVENSDRIVE
+    CHECK(magelook::partFor(17, Part::Solid) == Part::None);     // EF_MAGNUMBREAK
+    CHECK(magelook::partFor(16, Part::Solid) == Part::None);     // EF_BASH
+    CHECK(magelook::partFor(37, Part::Solid) == Part::None);     // EF_INCAGILITY
+    CHECK(magelook::partFor(1, Part::Solid) == Part::None);      // EF_HIT2
+    CHECK(magelook::partFor(7, Part::Solid) == Part::None);      // EF_EXIT: water's tone, not a mage's
+    CHECK(magelook::partFor(31, Part::Solid) == Part::None);     // EF_FIREARROW: a mage's, fire
+    CHECK(magelook::partFor(17, Part::Layer) == Part::Layer);    // its added layers as before
+}
