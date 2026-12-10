@@ -19,6 +19,44 @@ const std::vector<Check>& all() {
         // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
         // 3.0.25-beta.17 (the desktop check of .16 10.12 over MCP: the colours as the mock-up's, Geffen's spots gone;
         // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
+        // 3.0.25-beta.18 (the reports since 6.12): R-WCCPRM «магнум брейк некорректно, взрив білим» - a face of three
+        // corners laid over stays faceted only in a mage's ice and stone; R-U5M8GQ «ставлю 1 лям зені ... ставить
+        // рандомно або 1 зені або 10 зені» - the zeny typed in «Обмін» reaches the game's own field whole
+        {"magnum_break_25b18", "3.0.25-beta.18", "",
+         {"Magnum Break's burst is fire again, not a white shape",
+          "Вибух Magnum Break знову вогняний, а не біла пляма",
+          "Взрыв Magnum Break снова огненный, а не белое пятно"},
+         {"Alt+O → «Effects» → «Skills» → «Skills' look»: «Redrawn» or «Redrawn, soft». A Swordsman's, Knight's or "
+          "Crusader's Magnum Break: the burst around the character is the fire's ring as the game paints it, "
+          "tinted - no flat white shape over it. Bash, Bowling Bash and the other skills that are not a mage's keep "
+          "their sparks and bursts the same way. Storm Gust's ice spikes and the mages' ice and stone stay faceted, "
+          "as before.",
+          "Alt+O → «Ефекти» → «Уміння» → «Вигляд умінь»: «Перемальовані» або «Перемальовані, м'які». Magnum Break "
+          "мечника, лицаря чи хрестоносця: вибух навколо персонажа — вогняне кільце, як його малює гра, "
+          "підфарбоване, — без пласкої білої плями поверх. Bash, Bowling Bash та інші вміння не магів так само "
+          "зберігають свої іскри й вибухи. Шипи льоду Storm Gust і лід та камінь магів лишаються гранчастими, як "
+          "раніше.",
+          "Alt+O → «Эффекты» → «Умения» → «Вид умений»: «Перерисованные» или «Перерисованные, мягкие». Magnum Break "
+          "мечника, рыцаря или крестоносца: взрыв вокруг персонажа — огненное кольцо, как его рисует игра, "
+          "подкрашенное, — без плоского белого пятна поверх. Bash, Bowling Bash и другие умения не магов так же "
+          "сохраняют свои искры и взрывы. Шипы льда Storm Gust и лёд и камень магов остаются гранёными, как "
+          "раньше."}},
+        {"trade_zeny_25b18", "3.0.25-beta.18", "interface.trade",
+         {"Trade: the zeny you type is the zeny offered - 1 000 000 stays 1 000 000",
+          "Обмін: скільки зені вписали, стільки й пропонується — 1 000 000 лишається 1 000 000",
+          "Обмен: сколько зени вписали, столько и предлагается — 1 000 000 остаётся 1 000 000"},
+         {"Trade a friend (or your second character): in «Trade» type a sum into «Zeny» - a big one, 1000000 - and "
+          "press «Ready». The friend's side shows exactly that sum, not 1 or 10; after «Trade» the zeny moves whole. "
+          "Then type a smaller sum before «Ready» once more - it is the one offered. uaro-graphics.log has no line "
+          "«trade: the game's zeny field ... - the zeny typed not offered».",
+          "Обмін із другом (або своїм другим персонажем): у вікні «Обмін» впишіть суму в «Зені» — велику, 1000000 — "
+          "і натисніть «Готово». У друга видно саме цю суму, а не 1 чи 10; після «Обмін» зені переходять повністю. "
+          "Потім ще раз впишіть меншу суму перед «Готово» — пропонується саме вона. У uaro-graphics.log немає рядка "
+          "«trade: the game's zeny field ... - the zeny typed not offered».",
+          "Обмен с другом (или своим вторым персонажем): в окне «Обмен» впишите сумму в «Зени» — большую, 1000000 — "
+          "и нажмите «Готово». У друга видна именно эта сумма, а не 1 или 10; после «Обмен» зени переходят целиком. "
+          "Потом ещё раз впишите меньшую сумму перед «Готово» — предлагается именно она. В uaro-graphics.log нет "
+          "строки «trade: the game's zeny field ... - the zeny typed not offered»."}},
         {"winter_white_25b17", "3.0.25-beta.17", "effects.seasons",
          {"White winter snow, not lilac: no grey after the map loads, Geffen no bluer than Lutie, smooth road edges",
           "Білий зимовий сніг, не бузковий: не сіріє після завантаження, Гефен не синіший за Лютіє, рівний край доріг",
