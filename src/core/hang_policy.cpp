@@ -18,4 +18,8 @@ const std::vector<uint64_t>& tellsFor(uint32_t message) {
 
 bool dumpAt(uint32_t message, size_t tell, bool dumped) { return textureMessage(message) && tell == 0 && !dumped; }
 
+Inside insideBy(uint64_t cpuMs, uint64_t wallMs) {
+    return wallMs && cpuMs * 2 >= wallMs ? Inside::Busy : Inside::Waiting;
+}
+
 }  // namespace uagfx::hangpolicy

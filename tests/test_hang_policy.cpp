@@ -26,3 +26,15 @@ TEST(hang_policy_a_texture_told_at_a_second_with_a_dump) {
     CHECK(!hangpolicy::dumpAt(uint32_t(Msg::Execute), 0, false));
     CHECK(!hangpolicy::dumpAt(uint32_t(Msg::PreparePipelines), 0, false));
 }
+
+// 3.0.25-beta.18 (R-5CCAWA: 4.5 s in one CreateTexture and the watch told nothing - its look at the thread's registers
+// waited while the thread stood inside the graphics driver): the look given up after kTakeMs; the thread then told
+// by its processor time over the stand - busy inside Windows or the driver (half the time or more), else waiting
+TEST(hang_policy_a_thread_inside_a_system_call_busy_or_waiting) {
+    CHECK(hangpolicy::kTakeMs == 300);
+    CHECK(hangpolicy::insideBy(0, 1000) == hangpolicy::Inside::Waiting);
+    CHECK(hangpolicy::insideBy(499, 1000) == hangpolicy::Inside::Waiting);
+    CHECK(hangpolicy::insideBy(500, 1000) == hangpolicy::Inside::Busy);
+    CHECK(hangpolicy::insideBy(980, 1000) == hangpolicy::Inside::Busy);
+    CHECK(hangpolicy::insideBy(0, 0) == hangpolicy::Inside::Waiting);  // no stand seen yet
+}

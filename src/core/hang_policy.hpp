@@ -17,4 +17,12 @@ const std::vector<uint64_t>& tellsFor(uint32_t message);
 // The tell `tell` (its index in tellsFor) writes the dump: a texture's message, its first tell, none written yet
 bool dumpAt(uint32_t message, size_t tell, bool dumped);
 
+// 3.0.25-beta.18 (R-5CCAWA: the thread 4.5 s in one CreateTexture, the watch silent - its look at the registers waits
+// while the thread stands inside a system call the graphics driver keeps it in): the look given up after kTakeMs; the
+// thread told then by its processor time over the stand (cpuMs of wallMs) - Busy inside Windows or the driver (half
+// of it or more), else Waiting there (a lock, the card)
+constexpr uint64_t kTakeMs = 300;
+enum class Inside { Waiting, Busy };
+Inside insideBy(uint64_t cpuMs, uint64_t wallMs);
+
 }  // namespace uagfx::hangpolicy

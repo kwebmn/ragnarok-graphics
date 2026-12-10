@@ -10,7 +10,9 @@ namespace uagfx::win {
 void installCrashHandler(const std::string& gameDir, const char* dumpName = "crash.dmp");
 // 3.0.18-beta.2: the game hung (win/profiler: 15 s without a beat) - a minidump of every thread into the same
 // uaro-graphics\crash.dmp (the report sends it when the game ends badly); false when it could not be written
-bool writeHangDump();
+// 3.0.25-beta.18 (R-5CCAWA): the threads `skipThread` and `skipAlso` left out of it (one standing inside a system call
+// that keeps it, the one waiting for its look); 0: none
+bool writeHangDump(unsigned long skipThread = 0, unsigned long skipAlso = 0);
 // 3.0.22-beta.8: dbghelp.dll loaded and its MiniDumpWriteDump found now, at a quiet moment - a dump written later from
 // a watch while another thread stands somewhere (the 64-bit renderer's, host/hang_watch) asks the loader nothing then;
 // false: no dbghelp.dll
