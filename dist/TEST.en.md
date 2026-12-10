@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.25 — what's new · 2026-12-10
+
+- Damage numbers' look (taken from RO Classic+, its own choice, as the game by default): Alt+O → «Speed and screen» → «Screen» → «In detail · N ›» → «Damage numbers' look». «Outlined» - the game's own digits with a thick dark edge round them, easier to read on snow and bright ground; «Gold» - that edge, your hits gold, hits on you red, heals green, a critical hit's digits yellow and a fifth larger on their star. The game still places and moves every number; Miss, Guard, Critical!! and Lucky as they are.
+
 # uaRO Graphics 3.0.25-beta.24 — what's new · 2026-12-10
 
 - Smart Cast (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Skills on what is under the cursor». A skill's key casts it at once on the monster or player under the cursor, on a member's row of the party panel, a ground skill on the cell under the cursor - no second click. Nothing fit under the cursor, or Ctrl held with the key: the game's aim as before. The 3D view keeps its crosshair.
