@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.20 — what's new · 2026-12-10
+
+- DLSS: if the first map begins while DLSS is still starting in the background (some 5-10 seconds after the game opens), the map now waits for that start to end - 10 seconds at most - and the picture goes over to DLSS before the map's own pictures are made. Every death of the 64-bit renderer so far (the picture froze and the game had to be restarted) came in such a game, while the map's textures were made at the same moment as NVIDIA's start. Such a map's loading may stand a few seconds longer; it happens only when the map is entered very soon after the start.
+
 # uaRO Graphics 3.0.25-beta.19 — what's new · 2026-12-10
 
 - Shops: after @autotrade the game's «Disconnected from Server.» box says «Your shop trades on without you (@autotrade)» - not «A game master disconnected you». The server ends the game's connection with that very notice when a shop is left trading on its own; the driver now tells it apart by the character's own shop being open at that moment. No disconnect report goes for it, and the game does not log in again by itself (a new login to this account would close the shop). Two players' reports.
