@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.30 — what's new · 2026-12-11
+
+- Hugel in the 3D view with «Own ground» on: a white strip (olive out of winter) stood over the sea along the map's east edge, a black band under it. The makers' black filler there stands 4 units over the water while the sea's bed lies 22 under it; the near maps' ring laid its lid at the filler's height and our own ground kept the filler's walls. Now the lid lies at the bed's height, under the water, and our own ground leaves the filler's tops and walls out where the ring draws that edge, as the ring already does with the game's ground when «Own ground» is off: the sea runs on past the edge. The same on other maps whose edge filler stands over the ground. With «Own ground» off a dark line may still be seen there; the log now tells which of the game's faces by that edge were not left out, for the next beta to take them away too.
+
 # uaRO Graphics 3.0.25-beta.29 — what's new · 2026-12-10
 
 - Malangdo: the moss, the barrels and the banner's pole could hang in the air over the ship's deck - the ship itself was not drawn. The driver had left the ship to our renderer and skipped the game's own drawing of it, and the renderer did not have it. Now the renderer names any such model to the driver at once and the game draws it again (captured once more); both write it in the logs, so if it ever happens again its lines show where the model went missing.
