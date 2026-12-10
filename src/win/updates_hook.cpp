@@ -224,17 +224,21 @@ void* withServerItems(void* self, const char* name, void* data, uint32_t* size) 
 // 3.0.25-beta.6 (the seasons page's 22; core/holiday_tree.hpp): Prontera's map with Lutie's tree in it - [effects]
 // holiday_tree with the seasons on (setHolidayTree, from the effects made), on the holiday's days (holiday) by the
 // computer's calendar as the map is read; a copy as withServerItems' (the game's own let go)
-std::atomic<bool> g_treeWanted{false};
+// 3.0.25-beta.21 (RO Classic+ 9): the snowmen round it too - [effects] holiday_snowmen, a wish of its own
+std::atomic<bool> g_treeWanted{false}, g_snowmenWanted{false};
 std::atomic<int> g_holiday{holiday::kAuto};
 
 void* withHolidayTree(const char* name, void* data, uint32_t* size) {
-    if (!size || !g_treeWanted.load() || !holiday::treeMap(name)) return data;
+    holiday::Decor decor;
+    decor.tree = g_treeWanted.load();
+    decor.snowmen = g_snowmenWanted.load();
+    if (!size || (!decor.tree && !decor.snowmen) || !holiday::treeMap(name)) return data;
     SYSTEMTIME t{};
     GetLocalTime(&t);
     if (!holiday::on(g_holiday.load(), t.wMonth, t.wDay)) return data;
     std::vector<uint8_t> tree;
     try {
-        tree = holiday::withTree(static_cast<const uint8_t*>(data), *size);
+        tree = holiday::withTree(static_cast<const uint8_t*>(data), *size, decor);
     } catch (const std::bad_alloc&) {
         return data;
     }
@@ -247,8 +251,10 @@ void* withHolidayTree(const char* name, void* data, uint32_t* size) {
     std::memcpy(copy, tree.data(), tree.size());
     VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
     *size = uint32_t(tree.size());
-    LOG_INFO("holiday: Lutie's tree in %s - %d models and %d twinkles in the flowerbed by the fountain", name,
-             holiday::kTreeModels, holiday::kTreeTwinkles);
+    LOG_INFO("holiday: %s by the fountain - Lutie's tree's %d models and %d twinkles, the snowmen's %d (3 snowmen, "
+             "7 gifts, 2 Santa porings)",
+             name, decor.tree ? holiday::kTreeModels : 0, decor.tree ? holiday::kTreeTwinkles : 0,
+             decor.snowmen ? holiday::kSnowmenModels : 0);
     return copy;
 }
 
@@ -342,9 +348,10 @@ bool known(uint32_t entry, const uint8_t* expect) {
 
 }  // namespace
 
-void setHolidayTree(bool wanted, int holiday) {
+void setHolidayTree(bool tree, bool snowmen, int holiday) {
     g_holiday.store(holiday);
-    g_treeWanted.store(wanted);
+    g_treeWanted.store(tree);
+    g_snowmenWanted.store(snowmen);
 }
 
 std::vector<std::string> clientSakuraMaps() {

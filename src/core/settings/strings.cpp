@@ -3417,6 +3417,24 @@ constexpr Entry kTexts[] = {
      "фонтана Пронтери. З'являється, коли наступного разу зайти в Пронтеру.",
      "В дни праздника украшенная ёлка Лютье — с подарками и мерцающими огоньками — стоит в клумбе у фонтана "
      "Пронтеры. Появляется, когда в следующий раз зайти в Пронтеру."},
+    // 3.0.25-beta.21 (RO Classic+ 9): the snowmen round the tree, Lutie's tune in Prontera
+    {Text::FxHolidaySnowmen, "Snowmen and gifts in Prontera", "Сніговики й подарунки в Пронтері",
+     "Снеговики и подарки в Пронтере"},
+    {Text::FxHolidaySnowmenHint,
+     "In the holiday's days, Lutie's snowmen with gifts and Santa porings stand in the three other flowerbeds by "
+     "Prontera's fountain (the tree has the fourth). Show the next time Prontera is entered.",
+     "У дні свята сніговики Лютьє з подарунками й Санта-порінгами стоять у трьох інших клумбах біля фонтана "
+     "Пронтери (у четвертій — ялинка). З'являються, коли наступного разу зайти в Пронтеру.",
+     "В дни праздника снеговики Лютье с подарками и Санта-порингами стоят в трёх других клумбах у фонтана "
+     "Пронтеры (в четвёртой — ёлка). Появляются, когда в следующий раз зайти в Пронтеру."},
+    {Text::FxHolidayMusic, "Lutie's music in Prontera", "Музика Лютьє в Пронтері", "Музыка Лютье в Пронтере"},
+    {Text::FxHolidayMusicHint,
+     "In the holiday's days, Lutie's tune plays instead of Prontera's - wherever the game plays Prontera's: the "
+     "town, its houses. From the next time it starts - on entering Prontera anew.",
+     "У дні свята замість мелодії Пронтери грає мелодія Лютьє — скрізь, де гра грає мелодію Пронтери: місто, його "
+     "будинки. З наступного разу, коли вона почнеться, — коли знову зайти в Пронтеру.",
+     "В дни праздника вместо мелодии Пронтеры играет мелодия Лютье — везде, где игра играет мелодию Пронтеры: "
+     "город, его дома. Со следующего раза, когда она начнётся, — когда снова зайти в Пронтеру."},
     {Text::FxHolidayFireworks, "New Year's fireworks", "Новорічний феєрверк", "Новогодний фейерверк"},
     {Text::FxHolidayFireworksHint,
      "At the New Year's midnight by the computer's clock - ten minutes of fireworks in the sky, everywhere under the "
@@ -9973,6 +9991,14 @@ constexpr Entry kTexts[] = {
      "Свято — з 15.12 до 15.01 за календарем комп'ютера; щоб побачити зараз: «Свято» → «Завжди»",
      "Праздник — с 15.12 по 15.01 по календарю компьютера; чтобы увидеть сейчас: «Праздник» → «Всегда»"},
     {Text::WhyHolidayNever, "«Holiday»: «Never»", "«Свято»: «Ніколи»", "«Праздник»: «Никогда»"},
+    {Text::WhyHolidaySnowmen,  // 3.0.25-beta.21
+     "They stand in the three other flowerbeds by the fountain - they show on entering Prontera anew",
+     "Стоять у трьох інших квітниках біля фонтана — з'являються, коли знову зайти в Пронтеру",
+     "Стоят в трёх других цветниках у фонтана — появляются, когда снова зайти в Пронтеру"},
+    {Text::WhyHolidayMusic,
+     "Lutie's tune plays instead of Prontera's on entering Prontera anew (the game's music on)",
+     "Мелодія Лютьє заграє замість мелодії Пронтери, коли знову зайти в Пронтеру (музика гри увімкнена)",
+     "Мелодия Лютье заиграет вместо мелодии Пронтеры, когда снова зайти в Пронтеру (музыка игры включена)"},
     {Text::WhyHolidayTree,
      "It stands in the flowerbed north-west of the fountain - it shows on entering Prontera anew",
      "Стоїть у квітнику на північний захід від фонтана — з'являється, коли знову зайти в Пронтеру",

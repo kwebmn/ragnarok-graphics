@@ -569,6 +569,40 @@ TEST(catalogue_holiday_parts_say_their_days) {
     CHECK_EQ(why("effects.holiday_fireworks", never, dec9), std::string("«Свято»: «Ніколи»"));
 }
 
+// 3.0.25-beta.21 (RO Classic+ 9): the snowmen and Lutie's tune say their days as the tree, then where they are and
+// when they come - Prontera entered anew; the tune the game's music on
+TEST(catalogue_holiday_snowmen_and_music_say_where) {
+    const auto why = [&](const char* key, const Config& c, const catalogue::Now& now, Lang l = Lang::Uk) {
+        const catalogue::Row* r = catalogue::find(key);
+        return r ? catalogue::whyNot(*r, c, now, l) : std::string("?");
+    };
+    const Config autoDays = parseConfig("[effects]\nseasons = 1\nholiday_snowmen = 1\nholiday_music = 1\n");
+    const Config always =
+        parseConfig("[effects]\nseasons = 1\nholiday = always\nholiday_snowmen = 1\nholiday_music = 1\n");
+    const Config never =
+        parseConfig("[effects]\nseasons = 1\nholiday = never\nholiday_snowmen = 1\nholiday_music = 1\n");
+    catalogue::Now dec9;
+    dec9.month = 12;
+    dec9.day = 9;
+    const std::string days =
+        "Свято — з 15.12 до 15.01 за календарем комп'ютера; щоб побачити зараз: «Свято» → «Завжди»";
+    const std::string snowmen =
+        "Стоять у трьох інших квітниках біля фонтана — з'являються, коли знову зайти в Пронтеру";
+    const std::string music =
+        "Мелодія Лютьє заграє замість мелодії Пронтери, коли знову зайти в Пронтеру (музика гри увімкнена)";
+    CHECK_EQ(why("effects.holiday_snowmen", autoDays, dec9), days + " · " + snowmen);
+    CHECK_EQ(why("effects.holiday_music", autoDays, dec9), days + " · " + music);
+    CHECK_EQ(why("effects.holiday_snowmen", always, dec9), snowmen);
+    CHECK_EQ(why("effects.holiday_music", always, dec9), music);
+    CHECK_EQ(why("effects.holiday_music", never, dec9), "«Свято»: «Ніколи» · " + music);
+    CHECK_EQ(why("effects.holiday_snowmen", always, dec9, Lang::En),
+             std::string("They stand in the three other flowerbeds by the fountain - they show on entering Prontera "
+                         "anew"));
+    CHECK_EQ(why("effects.holiday_music", always, dec9, Lang::Ru),
+             std::string("Мелодия Лютье заиграет вместо мелодии Пронтеры, когда снова зайти в Пронтеру (музыка игры "
+                         "включена)"));
+}
+
 TEST(catalogue_remaster_only_rows_say_why) {
     const auto why = [&](const char* key, const Config& c, Lang l = Lang::Uk) {
         const catalogue::Row* r = catalogue::find(key);

@@ -634,8 +634,9 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     // parts - their days while it is off by the calendar, «Ніколи» chosen; the tree's place and Prontera entered anew;
     // the fireworks' minutes (a date not known: no days said)
     const bool garlands = r.key == "effects.holiday_garlands", tree = r.key == "effects.holiday_tree",
-               fireworks = r.key == "effects.holiday_fireworks";
-    if (garlands || tree || fireworks) {
+               fireworks = r.key == "effects.holiday_fireworks", snowmen = r.key == "effects.holiday_snowmen",
+               music = r.key == "effects.holiday_music";  // 3.0.25-beta.21: the snowmen, Lutie's tune
+    if (garlands || tree || fireworks || snowmen || music) {
         const int choice = shown.effects.holiday;
         if (choice == holiday::kNever)
             parts.push_back(tr(l, Text::WhyHolidayNever));
@@ -644,6 +645,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
         else if (!fireworks && now.month > 0 && !holiday::on(choice, now.month, now.day))
             parts.push_back(tr(l, Text::WhyHolidayDays));
         if (tree) parts.push_back(tr(l, Text::WhyHolidayTree));
+        if (snowmen) parts.push_back(tr(l, Text::WhyHolidaySnowmen));
+        if (music) parts.push_back(tr(l, Text::WhyHolidayMusic));
     }
     // 3.0.25-beta.14: the game's own sakura - its two places and the trees' blossom there (core/game_weather)
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));

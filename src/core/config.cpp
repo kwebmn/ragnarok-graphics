@@ -238,6 +238,7 @@ EffectSettings effectsOff() {
     e.seasonSea = e.seasonSky = e.seasonShortDay = e.seasonCool = false;
     e.seasonRoofs = e.seasonWindows = e.seasonWind = e.seasonCrunch = false;  // 3.0.25-beta.6
     e.holidayGarlands = e.holidayTree = e.holidayFireworks = false;
+    e.holidaySnowmen = e.holidayMusic = false;  // 3.0.25-beta.21
     e.seasonBlossom = e.seasonAutumn = e.seasonUi = e.seasonLogin = e.seasonMinimap = false;  // 3.0.25-beta.7
     e.seasonIcicles = e.seasonBreath = false;  // 3.0.25-beta.13
     e.seasonFlurries = e.seasonLight = false;  // 3.0.25-beta.15

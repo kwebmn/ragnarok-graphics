@@ -66,6 +66,33 @@ const float kTwinkles[kTreeTwinkles][3] = {
     {18.17f, -64.0f, -10.36f},
 };
 
+// the snowmen round it (3.0.25-beta.21): their places on Prontera's three other flowerbeds (each a quarter ring round
+// 10, 50 / -10, 30 / 10, 30 - the fountain's 0, 40 between them; flowers 25-43 out from it, 1.8-2.4 up): along its
+// middle, 32.5 out - the snowman in the middle, the gifts 17 degrees to either side, a Santa poring or a third gift at
+// 31; their turns and sizes as Lutie's
+struct Placed {
+    const char* file;
+    const char* node;
+    float at[3], turn, size;
+};
+const Placed kSnowmen[kSnowmenModels] = {
+    {"\xB4\xAB\xBB\xE7\xB6\xF7" "1", "GeoSphere2", {32.98f, -1.9f, 72.98f}, 15.0f, 0.64f},  // north-east
+    {"\xB9\xDA\xBD\xBA" "4", "Box03", {25.26f, -1.9f, 78.7f}, 20.0f, 0.9f},
+    {"\xB9\xDA\xBD\xBA" "6", "Object01", {38.7f, -1.9f, 65.26f}, 340.0f, 0.84f},
+    {"\xB9\xDA\xBD\xBA" "5", "Object02", {17.86f, -1.9f, 81.53f}, 59.0f, 0.78f},
+    {"\xB4\xAB\xBB\xE7\xB6\xF7" "2", "GeoSphere2", {-32.98f, -1.9f, 7.02f}, 345.0f, 0.72f},  // south-west
+    {"\xB9\xDA\xBD\xBA" "5", "Object02", {-25.26f, -1.9f, 1.3f}, 17.0f, 0.76f},
+    {"\xB9\xDA\xBD\xBA" "4", "Box03", {-38.7f, -1.9f, 14.74f}, 30.0f, 0.86f},
+    {"\xBB\xEA\xC5\xB8\xC6\xF7\xB8\xB5" "2", "Sphere01", {-41.53f, -1.9f, 22.14f}, 4.0f, 2.6f},
+    {"\xB4\xAB\xBB\xE7\xB6\xF7" "4", "Cylinder03", {32.98f, -1.9f, 7.02f}, 15.0f, 1.0f},  // south-east
+    {"\xB9\xDA\xBD\xBA" "6", "Object01", {38.7f, -1.9f, 14.74f}, 74.0f, 0.86f},
+    {"\xB9\xDA\xBD\xBA" "5", "Object02", {25.26f, -1.9f, 1.3f}, 304.0f, 0.7f},
+    {"\xBB\xEA\xC5\xB8\xC6\xF7\xB8\xB5" "2", "Sphere01", {41.53f, -1.9f, 22.14f}, 335.0f, 2.4f},
+};
+// the quadtree's boxes over each flowerbed's middle raised to the tallest snowman's top (snowman 4: 18.5 high)
+const float kBeds[3][2] = {{32.98f, 72.98f}, {-32.98f, 7.02f}, {32.98f, 7.02f}};
+constexpr float kSnowReach = 22.0f, kSnowTop = -24.0f;
+
 const char kFolder[] = "\xC5\xA9\xB8\xAE\xBD\xBA\xB8\xB6\xBD\xBA\xB8\xB6\xC0\xBB\\xmas_";  // 크리스마스마을\xmas_
 const char kTwinkleName[] = "\xC0\xCC\xC6\xE5\xC5\xCD";                                   // 이펙터, as Lutie names them
 
@@ -129,54 +156,106 @@ bool treeMap(const char* fileName) {
     return (cut == std::string::npos ? s : s.substr(cut + 1)) == "prontera.rsw";
 }
 
-std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size) {
+namespace {
+
+void model(std::vector<uint8_t>& out, const std::string& file, int index, const char* node, const float (&at)[3],
+           const float (&turn)[3], const float (&size)[3]) {
+    put<int32_t>(out, 1);
+    name(out, file + std::to_string(index), 40);
+    put<int32_t>(out, 2);  // as Lutie's: its animation's kind, speed, no blocking
+    put(out, 1.0f);
+    put<int32_t>(out, 0);
+    name(out, file + ".rsm", 80);
+    name(out, node, 80);
+    for (int a = 0; a < 3; ++a) put(out, at[a]);
+    for (int a = 0; a < 3; ++a) put(out, turn[a]);
+    for (int a = 0; a < 3; ++a) put(out, size[a]);
+}
+
+struct Zone {  // a place the quadtree's boxes are raised over: its middle, how far, the top (up along -y)
+    float x, z, reach, top;
+};
+
+}  // namespace
+
+std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor) {
+    if (!decor.tree && !decor.snowmen) return {};
     size_t countAt = 0;
     const size_t end = objectsEnd(rsw, size, countAt);
     if (!end) return {};
     std::vector<uint8_t> out(rsw, rsw + end);
     int32_t count = 0;
     std::memcpy(&count, out.data() + countAt, 4);
-    count += kTreeModels + kTreeTwinkles;
+    count += (decor.tree ? kTreeModels + kTreeTwinkles : 0) + (decor.snowmen ? kSnowmenModels : 0);
     std::memcpy(out.data() + countAt, &count, 4);
-    for (int i = 0; i < kTreeModels; ++i) {
-        const TreeModel& m = kModels[i];
-        const std::string file = std::string(kFolder) + m.file;
-        put<int32_t>(out, 1);
-        name(out, file + std::to_string(i + 1), 40);
-        put<int32_t>(out, 2);  // as Lutie's: its animation's kind, speed, no blocking
-        put(out, 1.0f);
-        put<int32_t>(out, 0);
-        name(out, file + ".rsm", 80);
-        name(out, m.node, 80);
-        for (int a = 0; a < 3; ++a) put(out, kAt[a] + kSize * m.at[a]);
-        for (int a = 0; a < 3; ++a) put(out, m.turn[a]);
-        for (int a = 0; a < 3; ++a) put(out, kSize * m.size[a]);
+    std::vector<Zone> zones;
+    if (decor.tree) {
+        for (int i = 0; i < kTreeModels; ++i) {
+            const TreeModel& m = kModels[i];
+            float at[3];
+            for (int a = 0; a < 3; ++a) at[a] = kAt[a] + kSize * m.at[a];
+            float size3[3];
+            for (int a = 0; a < 3; ++a) size3[a] = kSize * m.size[a];
+            model(out, std::string(kFolder) + m.file, i + 1, m.node, at, m.turn, size3);
+        }
+        for (int i = 0; i < kTreeTwinkles; ++i) {
+            put<int32_t>(out, 4);
+            name(out, std::string(kTwinkleName) + std::to_string(i + 1), 80);
+            for (int a = 0; a < 3; ++a) put(out, kAt[a] + kSize * kTwinkles[i][a]);
+            put<int32_t>(out, 165);
+            put(out, 126.0f);
+            for (float f : {1.0f, 0.0f, 0.0f, 0.0f}) put(out, f);
+        }
+        zones.push_back(Zone{kAt[0], kAt[2], kReach, kTop});
     }
-    for (int i = 0; i < kTreeTwinkles; ++i) {
-        put<int32_t>(out, 4);
-        name(out, std::string(kTwinkleName) + std::to_string(i + 1), 80);
-        for (int a = 0; a < 3; ++a) put(out, kAt[a] + kSize * kTwinkles[i][a]);
-        put<int32_t>(out, 165);
-        put(out, 126.0f);
-        for (float f : {1.0f, 0.0f, 0.0f, 0.0f}) put(out, f);
+    if (decor.snowmen) {
+        for (int i = 0; i < kSnowmenModels; ++i) {
+            const Placed& m = kSnowmen[i];
+            const float turn[3] = {0.0f, m.turn, 0.0f}, size3[3] = {m.size, m.size, m.size};
+            model(out, std::string(kFolder) + m.file, kTreeModels + i + 1, m.node, m.at, turn, size3);
+        }
+        for (const auto& b : kBeds) zones.push_back(Zone{b[0], b[1], kSnowReach, kSnowTop});
     }
     const size_t rest = size - end;
-    const size_t tree = out.size();
+    const size_t added = out.size();
     out.insert(out.end(), rsw + end, rsw + size);
     if (rest != kNodes * kNodeBytes) return out;  // no quadtree (before 2.1), or not one known
-    for (size_t k = 0; k < kNodes; ++k) {  // a box over the tree's ground: its top up to the tree's
-        uint8_t* node = out.data() + tree + k * kNodeBytes;
+    for (size_t k = 0; k < kNodes; ++k) {  // the boxes over the things' ground: their tops up to the things'
+        uint8_t* node = out.data() + added + k * kNodeBytes;
         float b[12];
         std::memcpy(b, node, sizeof b);  // max xyz, min xyz, half, middle
-        if (b[3] > kAt[0] + kReach || b[0] < kAt[0] - kReach || b[5] > kAt[2] + kReach || b[2] < kAt[2] - kReach)
-            continue;
-        b[4] = std::min(b[4], kTop);
-        b[1] = std::max(b[1], kFoot);
+        bool raised = false;
+        for (const Zone& z : zones) {
+            if (b[3] > z.x + z.reach || b[0] < z.x - z.reach || b[5] > z.z + z.reach || b[2] < z.z - z.reach)
+                continue;
+            b[4] = std::min(b[4], z.top);
+            b[1] = std::max(b[1], kFoot);
+            raised = true;
+        }
+        if (!raised) continue;
         b[7] = (b[1] - b[4]) * 0.5f;
         b[10] = (b[1] + b[4]) * 0.5f;
         std::memcpy(node, b, sizeof b);
     }
     return out;
+}
+
+std::string lutieTune(const char* streamName) {
+    if (!streamName) return {};
+    const std::string s(streamName);
+    const auto lower = [](std::string t) {
+        for (char& c : t) c = char(std::tolower(static_cast<unsigned char>(c)));
+        return t;
+    };
+    const auto slash = [](char c) { return c == '\\' || c == '/'; };
+    const size_t cut = s.find_last_of("\\/");
+    if (cut == std::string::npos || lower(s.substr(cut + 1)) != "08.mp3") return {};
+    size_t end = cut;  // its folder: the slashes before the file (the table's doubled one too) passed over
+    while (end > 0 && slash(s[end - 1])) --end;
+    size_t from = end;
+    while (from > 0 && !slash(s[from - 1])) --from;
+    if (lower(s.substr(from, end - from)) != "bgm") return {};
+    return s.substr(0, cut + 1) + "59.mp3";
 }
 
 }  // namespace uagfx::holiday

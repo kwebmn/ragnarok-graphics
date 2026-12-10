@@ -40,6 +40,33 @@ const std::vector<Check>& all() {
           "загрузки. Первая карта после выбора персонажа и загрузка дольше 2,5 с показывают картинку загрузки, как в "
           "игре. Выключено — картинка загрузки, как всегда. В uaro-graphics.log: «map X: the world's last picture "
           "stood N s while it loaded»."}},
+        // 3.0.25-beta.21 (RO Classic+'s 9 of the owner's pick 10.12: snowmen and presents round Lutie's tree, Lutie's
+        // music in Prontera - each its own switch, off by default)
+        {"holiday_snowmen_25b21", "3.0.25-beta.21", "effects.holiday_snowmen",
+         {"Snowmen and gifts round Prontera's fountain, Lutie's tune in Prontera (both off by default)",
+          "Сніговики й подарунки біля фонтана Пронтери, мелодія Лютьє в Пронтері (обидва вимкнені за замовчуванням)",
+          "Снеговики и подарки у фонтана Пронтеры, мелодия Лютье в Пронтере (оба выключены по умолчанию)"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» - «Snowmen and "
+          "gifts in Prontera» and «Lutie's music in Prontera» on; «Holiday» → «Always» (its days are 15.12-15.01). "
+          "Enter Prontera anew: in the three flowerbeds by the fountain without the tree a snowman each, its face to "
+          "the camera, with gifts round it, and a Santa poring in the two southern ones; nothing on the stone rims "
+          "or the paths. Prontera's tune is Lutie's, in its houses too. uaro-graphics.log: «holiday: Prontera's "
+          "tune ... plays as Lutie's ...» and «holiday: ... by the fountain - ... the snowmen's 12». Both off: "
+          "Prontera as before, with its own tune.",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», «Детально · N ›» — «Сніговики й "
+          "подарунки в Пронтері» і «Музика Лютьє в Пронтері» увімкнути; «Свято» → «Завжди» (його дні — "
+          "15.12–15.01). Знову зайдіть у Пронтеру: у трьох клумбах біля фонтана без ялинки — по сніговику обличчям "
+          "до камери, з подарунками довкола, а у двох південних ще й Санта-порінг; нічого на кам'яних бортиках чи "
+          "доріжках. Мелодія Пронтери — мелодія Лютьє, і в її будинках. У uaro-graphics.log: «holiday: Prontera's "
+          "tune ... plays as Lutie's ...» і «holiday: ... by the fountain - ... the snowmen's 12». Обидва вимкнені "
+          "— Пронтера як раніше, зі своєю мелодією.",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте», «Подробно · N ›» — "
+          "«Снеговики и подарки в Пронтере» и «Музыка Лютье в Пронтере» включить; «Праздник» → «Всегда» (его дни — "
+          "15.12–15.01). Снова зайдите в Пронтеру: в трёх клумбах у фонтана без ёлки — по снеговику лицом к камере, "
+          "с подарками вокруг, а в двух южных ещё и Санта-поринг; ничего на каменных бортиках или дорожках. Мелодия "
+          "Пронтеры — мелодия Лютье, и в её домах. В uaro-graphics.log: «holiday: Prontera's tune ... plays as "
+          "Lutie's ...» и «holiday: ... by the fountain - ... the snowmen's 12». Оба выключены — Пронтера как "
+          "раньше, со своей мелодией."}},
         // 3.0.25-beta.20 (option 1 of 10.12, the owner's «делай по рекомендациям»; R-5CCAWA and the three deaths
         // before it): the first map that begins while DLSS starts in the background waits for that start
         {"dlss_first_map_25b20", "3.0.25-beta.20", "",

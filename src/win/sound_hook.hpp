@@ -18,5 +18,9 @@ void soundOutput(const std::string& id);
 // played as the game plays its interface's (FUN_004396b0: only with the game's sound on; its 2D or 3D player as the
 // game's choice, at the listener, the game's volume; the driver's engine when [sound] engine is on). The game's thread
 bool playOwn(const void* image);
+// 3.0.25-beta.21 (RO Classic+ 9; core/holiday_tree's lutieTune): Prontera's tune opened as Lutie's - wanted ([effects]
+// seasons and holiday_music, as the effects are made) on the holiday's days ([effects] holiday: core/holiday's kAuto,
+// kAlways, kNever); from the next time the game opens the tune
+void setHolidayMusic(bool wanted, int holiday);
 
 }  // namespace uagfx::win

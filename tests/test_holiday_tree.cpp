@@ -26,7 +26,7 @@ void zeros(std::vector<uint8_t>& b, size_t n) { b.insert(b.end(), n, 0); }
 
 // a map file as Prontera's: GRSW 2.1, a fountain, the quadtree's 1365 boxes (max, min, half, middle) over 1560 x
 // 1960 units down to 6 levels, its ground at 0 to 1 and the fountain's 40 up
-std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = true) {
+std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = true, float top = -40.0f) {
     std::vector<uint8_t> b;
     put(b, "GRSW", 4);
     put<uint8_t>(b, major);
@@ -54,7 +54,7 @@ std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = 
     };
     std::vector<Box> boxes;
     auto grow = [&](auto&& self, float x0, float z0, float x1, float z1, int level) -> void {
-        boxes.push_back(Box{{x0, -40.0f, z0}, {x1, 1.0f, z1}});
+        boxes.push_back(Box{{x0, top, z0}, {x1, 1.0f, z1}});
         if (level == 5) return;
         const float xm = (x0 + x1) * 0.5f, zm = (z0 + z1) * 0.5f;
         self(self, x0, z0, xm, zm, level + 1);
@@ -79,6 +79,22 @@ float boxAt(const std::vector<uint8_t>& b, size_t node, int at) {  // 0-2 max, 3
 }
 
 bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+
+// the quadtree's leaf (its sixth level) over a place, in prontera()'s order: each box, then its quarters - x and z
+// low, x high, z high, both high - over 1560 x 1960 units
+size_t leafAt(float x, float z) {
+    size_t node = 0, below = 1365;
+    float x0 = -780.0f, x1 = 780.0f, z0 = -980.0f, z1 = 980.0f;
+    for (int level = 0; level < 5; ++level) {
+        below = (below - 1) / 4;
+        const float xm = (x0 + x1) * 0.5f, zm = (z0 + z1) * 0.5f;
+        const size_t k = (x < xm ? 0 : 1) + (z < zm ? 0 : 2);
+        node += 1 + k * below;
+        (x < xm ? x1 : x0) = xm;
+        (z < zm ? z1 : z0) = zm;
+    }
+    return node;
+}
 
 bool endsWith(const std::string& s, const char* tail) {
     const size_t n = std::strlen(tail);
@@ -148,4 +164,93 @@ TEST(holiday_tree_leaves_other_files_as_they_are) {
     const uint8_t junk[8] = {'G', 'R', 'S', 'X', 2, 1, 0, 0};
     CHECK(holiday::withTree(junk, sizeof junk).empty());
     CHECK(holiday::withTree(nullptr, 0).empty());
+}
+
+// 3.0.25-beta.21 (RO Classic+ - the owner 10.12 «1, 3,4,5,6,7,8,9», its 9: snowmen and presents round Lutie's tree;
+// «нужно сделать так чтобы эту функцию можно было включать и выключать»): Lutie's snowmen, gifts and Santa porings on
+// Prontera's three other flowerbeds by the fountain ([effects] holiday_snowmen) - a box of their own, the tree's apart
+TEST(holiday_snowmen_on_the_three_other_flowerbeds) {
+    const std::vector<uint8_t> in = prontera(2, 1, true, -1.0f);  // flat: every box one unit high
+    holiday::Decor decor;
+    decor.tree = false;
+    decor.snowmen = true;
+    const std::vector<uint8_t> out = holiday::withTree(in.data(), in.size(), decor);
+    CHECK(out.size() == in.size() + size_t(holiday::kSnowmenModels) * 252);
+    rsw::World w;
+    std::string error;
+    CHECK(rsw::parse(out.data(), out.size(), w, error));
+    CHECK(w.models.size() == size_t(1 + holiday::kSnowmenModels));
+    CHECK(w.effects.empty());
+    const float beds[3][2] = {{33.0f, 73.0f}, {-33.0f, 7.0f}, {33.0f, 7.0f}};  // north-east, south-west, south-east
+    int onBed[3] = {0, 0, 0}, snowmen = 0, porings = 0, gifts = 0;
+    for (size_t i = 1; i < w.models.size(); ++i) {
+        const rsw::Model& m = w.models[i];
+        CHECK(std::hypot(m.pos[0] + 33.0f, m.pos[2] - 73.0f) > 20.0f);  // the tree's flowerbed left to it
+        int bed = -1;
+        for (int b = 0; b < 3; ++b)
+            if (std::hypot(m.pos[0] - beds[b][0], m.pos[2] - beds[b][1]) < 20.0f) bed = b;
+        CHECK(bed >= 0);
+        if (bed >= 0) ++onBed[bed];
+        CHECK(m.pos[1] < -1.0f && m.pos[1] > -3.0f);  // on the flowers (1.8-2.4 up), under the stone rim's top
+        CHECK(m.scale[0] > 0.5f && m.scale[0] < 3.0f && near(m.scale[0], m.scale[1]) && near(m.scale[0], m.scale[2]));
+        if (m.file.find("\xB4\xAB\xBB\xE7\xB6\xF7") != std::string::npos) {  // 눈사람: the face to the camera (south)
+            ++snowmen;
+            const float turn = std::fmod(m.rot[1] + 360.0f, 360.0f);
+            CHECK(turn < 30.0f || turn > 330.0f);
+        }
+        if (m.file.find("\xBB\xEA\xC5\xB8\xC6\xF7\xB8\xB5") != std::string::npos) ++porings;  // 산타포링
+        if (m.file.find("\xB9\xDA\xBD\xBA") != std::string::npos) ++gifts;                      // 박스
+        CHECK(endsWith(m.file, ".rsm") && m.file.find("xmas_") != std::string::npos);
+    }
+    CHECK(snowmen == 3 && porings == 2 && gifts == 7);
+    CHECK(onBed[0] == 4 && onBed[1] == 4 && onBed[2] == 4);
+    // the quadtree: the boxes over the three flowerbeds up to the snowmen's tops (up along -y), the tree's as they
+    // were
+    for (const auto& b : beds) {
+        const size_t leaf = leafAt(b[0], b[1]);
+        CHECK(boxAt(out, leaf, 4) <= -20.0f);
+        CHECK(near(boxAt(out, leaf, 7), (boxAt(out, leaf, 1) - boxAt(out, leaf, 4)) * 0.5f));
+        CHECK(near(boxAt(out, leaf, 10), (boxAt(out, leaf, 1) + boxAt(out, leaf, 4)) * 0.5f));
+    }
+    CHECK(near(boxAt(out, leafAt(-33.0f, 73.0f), 4), -1.0f));
+    CHECK(near(boxAt(out, leafAt(500.0f, 800.0f), 4), -1.0f));
+    CHECK(boxAt(out, 0, 4) <= -20.0f);
+}
+
+TEST(holiday_tree_and_snowmen_together_or_neither) {
+    const std::vector<uint8_t> in = prontera(2, 1, true, -1.0f);
+    holiday::Decor both;
+    both.snowmen = true;
+    const std::vector<uint8_t> out = holiday::withTree(in.data(), in.size(), both);
+    rsw::World w;
+    std::string error;
+    CHECK(rsw::parse(out.data(), out.size(), w, error));
+    CHECK(w.models.size() == size_t(1 + holiday::kTreeModels + holiday::kSnowmenModels));
+    CHECK(w.effects.size() == size_t(holiday::kTreeTwinkles));
+    CHECK(boxAt(out, leafAt(-33.0f, 73.0f), 4) <= -50.0f);  // the tree's
+    CHECK(boxAt(out, leafAt(33.0f, 7.0f), 4) <= -20.0f);    // a snowman's
+    holiday::Decor none;
+    none.tree = false;
+    CHECK(holiday::withTree(in.data(), in.size(), none).empty());  // nothing asked: the map as it is
+    const std::vector<uint8_t> tree = holiday::withTree(in.data(), in.size());  // as before: the tree alone
+    CHECK(rsw::parse(tree.data(), tree.size(), w, error) && w.models.size() == size_t(1 + holiday::kTreeModels));
+    CHECK(near(boxAt(tree, leafAt(33.0f, 7.0f), 4), -1.0f));
+}
+
+// RO Classic+ 9, its second part ([effects] holiday_music): Prontera's tune (bgm\08.mp3 - Prontera, its houses, as the
+// game's mp3nametable.txt says) opened as Lutie's (bgm\59.mp3) - the name as the game gives it (the table's doubled
+// slash, any case, a folder before it kept); any other tune as it is
+TEST(holiday_music_prontera_tune_as_lutie) {
+    CHECK_EQ(holiday::lutieTune("bgm\\08.mp3"), std::string("bgm\\59.mp3"));
+    CHECK_EQ(holiday::lutieTune("bgm\\\\08.mp3"), std::string("bgm\\\\59.mp3"));
+    CHECK_EQ(holiday::lutieTune("BGM\\08.MP3"), std::string("BGM\\59.mp3"));
+    CHECK_EQ(holiday::lutieTune("C:\\Games\\uaRO\\BGM/08.mp3"), std::string("C:\\Games\\uaRO\\BGM/59.mp3"));
+    CHECK_EQ(holiday::lutieTune("bgm\\108.mp3"), std::string());
+    CHECK_EQ(holiday::lutieTune("bgm\\09.mp3"), std::string());
+    CHECK_EQ(holiday::lutieTune("bgm\\59.mp3"), std::string());
+    CHECK_EQ(holiday::lutieTune("xbgm\\08.mp3"), std::string());
+    CHECK_EQ(holiday::lutieTune("bgm\\08.mp3x"), std::string());
+    CHECK_EQ(holiday::lutieTune("08.mp3"), std::string());
+    CHECK_EQ(holiday::lutieTune(""), std::string());
+    CHECK_EQ(holiday::lutieTune(nullptr), std::string());
 }
