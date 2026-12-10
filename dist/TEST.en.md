@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.26 — what's new · 2026-12-10
+
+- Snowmen with gifts round Prontera's fountain and Lutie's tune in Prontera are now on by default, as the garlands and Lutie's tree: they show with «Seasons on the map» on, on the holiday's days 15.12–15.01. Each can be switched off: Alt+O → «Picture» → «Day, night and seasons» → «In detail · N ›» → «Snowmen and gifts in Prontera», «Lutie's music in Prontera».
+
 # uaRO Graphics 3.0.25-beta.25 — what's new · 2026-12-10
 
 - Damage numbers' look (taken from RO Classic+, its own choice, as the game by default): Alt+O → «Speed and screen» → «Screen» → «In detail · N ›» → «Damage numbers' look». «Outlined» - the game's own digits with a thick dark edge round them, easier to read on snow and bright ground; «Gold» - that edge, your hits gold, hits on you red, heals green, a critical hit's digits yellow and a fifth larger on their star. The game still places and moves every number; Miss, Guard, Critical!! and Lucky as they are.
