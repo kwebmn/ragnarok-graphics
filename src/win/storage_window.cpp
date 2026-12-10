@@ -234,6 +234,7 @@ void readStorage(State& s) {
         it.type = int(rd32(raw, 0x00));
         it.location = int(rd32(raw, 0x04));
         it.count = int(rd32(raw, 0x10));
+        for (int c = 0; c < 4; ++c) it.cards[c] = int(rd32(raw, 0x1C + size_t(c) * 4));  // 3.0.25-beta.22
         it.identified = raw[0x3C] != 0;
         const int refine = int(rd32(raw, 0x40));
         it.refine = refine > 0 && refine <= 20 ? refine : 0;

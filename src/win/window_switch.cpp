@@ -23,6 +23,7 @@
 #include "win/hunt_panel.hpp"
 #include "win/own_windows.hpp"
 #include "win/recap_window.hpp"
+#include "win/collection_window.hpp"
 #include "win/mvp_panel.hpp"
 #include "win/merc_card.hpp"
 #include "win/party_panel.hpp"
@@ -109,6 +110,7 @@ bool partsMouse(HWND w, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
            partywin::mouse(w, m, wp, lp, answer) ||      // 3.0.11-beta.39: the party's panel's
            mvpwin::mouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.280: the bosses' timers
            recapwin::mouse(w, m, wp, lp, answer) ||  // 3.0.18-beta.120
+           collectionwin::mouse(w, m, wp, lp, answer) ||  // 3.0.25-beta.22: «Колекція»
            merccardwin::blockMouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.216: the mercenary's block's
            hotbarwin::mouse(w, m, wp, lp, answer) ||     // 3.0.11-beta.40: the hotbar's
            chatwin::mouse(w, m, wp, lp, answer);         // 3.0.11-beta.41: the chat's
@@ -231,6 +233,7 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         // 3.0.11-beta.108: the windows' keys, the top one's first (Ctrl+F «Довідник», «Речі»'s search, the shop's
         // and the NPC talk's keys); Esc closes the top one
         if (recapwin::key(m, wp, lp)) return 0;  // 3.0.18-beta.120: Esc closes «Що мене вбило»
+        if (collectionwin::key(m, wp, lp)) return 0;  // 3.0.25-beta.22: Esc closes «Колекція»
         if (ownwin::key(m, wp, lp)) return 0;    // 3.0.18-beta.120: Ctrl+H/B/J/G/K - our windows
         if (hotbarwin::profileKeyPress(m, wp, lp)) return 0;  // 3.0.11-beta.288: Ctrl+Shift+1..3, the bar's profiles
         if (chatwin::searchKey(m, wp, lp)) return 0;  // 3.0.11-beta.284: Ctrl+F in the chat's field, its search

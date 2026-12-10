@@ -422,6 +422,31 @@ select selectbox option:checked { color: #e6cb8a; }
 .ownx { position: absolute; text-align: center; font-weight: bold; color: #eef2f8; background-color: #ffffff0f;
     white-space: nowrap; }
 .ownx.hot { background-color: #ffffff29; }
+/* 3.0.25-beta.22 (RO Classic+ 3 and 4): «Колекція» - its tabs, its rows (a dot held or not, a name, a count), the lines
+   shown and ▲ ▼ drawn as two turned bars each (the font has no arrows) */
+.colbook .ctab, .colbook .crow, .colbook .cfoot, .colbook .carrow { position: absolute; white-space: nowrap; }
+.colbook .ctab { text-align: center; color: #9aa3b5; }
+.colbook .ctab.hot { color: #eceff5; background-color: #ffffff0f; }
+.colbook .ctab.on { color: #e6cb8a; font-weight: bold; background-color: #c9a55b1f; }
+.colbook .crow { color: #9aa3b5; }
+.colbook .crow.have { color: #eef2f8; }
+.colbook .cdot, .colbook .cname, .colbook .ccount { position: absolute; white-space: nowrap; }
+.colbook .cdot { left: 0; background-color: #ffffff1f; }
+.colbook .crow.have .cdot { background-color: #e6cb8a; }
+.colbook .cname { top: 0; overflow: hidden; }
+.colbook .ccount { top: 0; text-align: right; color: #e6cb8a; }
+.colbook .cfoot { color: #9aa3b5; }
+.colbook .carrow { background-color: #ffffff0f; }
+.colbook .carrow.hot { background-color: #ffffff29; }
+.colbook .carrow.off { background-color: #ffffff05; }
+.colbook .cva, .colbook .cvb { display: block; position: absolute; left: 50%; top: 50%; width: 8dp; height: 1.6dp;
+                               background-color: #969eae; }
+.colbook .carrow.up .cva { margin-left: -6.8dp; margin-top: 0.6dp; transform: rotate(-45deg); }
+.colbook .carrow.up .cvb { margin-left: -1.2dp; margin-top: 0.6dp; transform: rotate(45deg); }
+.colbook .carrow.down .cva { margin-left: -6.8dp; margin-top: -2.2dp; transform: rotate(45deg); }
+.colbook .carrow.down .cvb { margin-left: -1.2dp; margin-top: -2.2dp; transform: rotate(-45deg); }
+.colbook .carrow.hot .cva, .colbook .carrow.hot .cvb { background-color: #ffffff; }
+.colbook .carrow.off .cva, .colbook .carrow.off .cvb { background-color: #5b6272; }
 .it .toast { position: absolute; box-sizing: border-box; text-align: center; font-weight: bold; color: #f3c653;
              white-space: nowrap; background-color: #10141ceb; border-color: #f3c653b3; }
 .xg .gain { position: absolute; width: 600dp; height: 22dp; line-height: 22dp; text-align: center; font-size: 15dp;

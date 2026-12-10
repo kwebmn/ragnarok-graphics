@@ -171,6 +171,9 @@ constexpr const char* kCharDiary = "uaro-graphics\\characters.txt";  // 3.0.11-b
 constexpr const char* kPortraits = "uaro-graphics\\portraits";  // 3.0.11-beta.273: win/portrait
 constexpr const char* kMvpTimers = "uaro-graphics\\mvp.txt";  // 3.0.11-beta.280: core/mvp_timers
 constexpr const char* kStash = "uaro-graphics\\stash.txt";  // 3.0.11-beta.286: core/stash_book
+// 3.0.25-beta.22 (RO Classic+ 4 and 3): core/collection_book - the kills for all time, the account's collection book
+constexpr const char* kKills = "uaro-graphics\\kills.txt";
+constexpr const char* kCollection = "uaro-graphics\\collection.txt";
 // 3.0.11-beta.96: «Навички»'s place («at 0.2 0.15») and its tab («tab 2»)
 constexpr const char* kSkillsState = "uaro-graphics\\skills-state.txt";
 // 3.0.11-beta.241: the chat's size by its corner («width 640», «rows 10»)

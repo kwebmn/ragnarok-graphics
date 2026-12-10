@@ -547,6 +547,7 @@ uiicons::Icon ownIcon(closedwin::Own o) {
         case Own::Recap: return uiicons::Icon::Warn;
         case Own::Behind: return uiicons::Icon::ViewBehind;  // 3.0.21-beta.12: a camera
         case Own::Eyes: return uiicons::Icon::ViewEyes;      // an eye
+        case Own::Collection: return uiicons::Icon::Card;    // 3.0.25-beta.22: «Колекція»
         default: return uiicons::Icon::Tables;
     }
 }
@@ -556,7 +557,8 @@ std::string ownTip(closedwin::Own o) {
     static const settings::Text kTips[size_t(Own::Count)] = {
         settings::Text::CharOwnReference, settings::Text::CharOwnHunt,  settings::Text::CharOwnMvp,
         settings::Text::CharOwnTracker,   settings::Text::CharOwnParty, settings::Text::CharOwnRecap,
-        settings::Text::CharOwnSettings,  settings::Text::CharOwnBehind, settings::Text::CharOwnEyes};
+        settings::Text::CharOwnSettings,  settings::Text::CharOwnBehind, settings::Text::CharOwnEyes,
+        settings::Text::CharOwnCollection};  // 3.0.25-beta.22
     if (size_t(o) >= size_t(Own::Count)) return "";
     const std::string key = ownwin::keyOf(o);  // 3.0.18-beta.125: the key the player gave it
     return say(kTips[size_t(o)]) + (key.empty() ? "" : " \xC2\xB7 " + key);

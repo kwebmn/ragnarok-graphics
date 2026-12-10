@@ -76,7 +76,8 @@ void render(State& s, bool sony) {
     const Text byTile[int(pt::Tile::Count)] = {Text::ItemsTitle, Text::StatsTitle, Text::TileSkills, Text::TileEquip,
                                                Text::PartyTitle, Text::TileMap, Text::RefTitle, Text::TileOptions,
                                                Text::PagePad, Text::MercTile, Text::HudPartHunt, Text::InterfaceMvp,
-                                               Text::TrackerTitle, Text::InterfaceDeathRecap, Text::TileBarProfile};
+                                               Text::TrackerTitle, Text::InterfaceDeathRecap, Text::TileBarProfile,
+                                               Text::CharOwnCollection};  // 3.0.25-beta.22
     std::vector<std::string> names;
     for (const pt::Tile t : s.list)
         names.push_back(t == pt::Tile::Profile  // 3.0.18-beta.136: the profile now named
@@ -151,6 +152,7 @@ void run(State& s) {
         case pt::Tile::Mvp: what = "«Таймери босів»"; ownTile(closedwin::Own::Mvp); break;
         case pt::Tile::Tracker: what = "«Відстеження»"; ownTile(closedwin::Own::Tracker); break;
         case pt::Tile::Recap: what = "«Що мене вбило»"; ownTile(closedwin::Own::Recap); break;
+        case pt::Tile::Collection: what = "«Колекція»"; ownTile(closedwin::Own::Collection); break;  // .25-beta.22
         case pt::Tile::Profile:  // 3.0.18-beta.136: the hotbar's next profile, 1-2-3 round
             what = "the hotbar's next profile";
             done = hotbarwin::switchProfile(hotbarwin::profileNow() % 3 + 1, "the pad's tile");
@@ -202,6 +204,7 @@ static void frameInner(HWND game, double k, int targetWidth, int targetHeight) {
         if (o == closedwin::Own::Mvp) s.list.push_back(pt::Tile::Mvp);
         if (o == closedwin::Own::Tracker) s.list.push_back(pt::Tile::Tracker);
         if (o == closedwin::Own::Recap) s.list.push_back(pt::Tile::Recap);
+        if (o == closedwin::Own::Collection) s.list.push_back(pt::Tile::Collection);  // 3.0.25-beta.22
     }
     if (merccardwin::hired()) s.list.push_back(pt::Tile::Merc);
     if (hotbarwin::profilesReady()) s.list.push_back(pt::Tile::Profile);  // 3.0.18-beta.136

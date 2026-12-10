@@ -31,7 +31,8 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/win/mob_card.cpp src/win/msg_box.cpp src/win/my_shop.cpp src/win/npc_talk.cpp src/win/old_windows.cpp
         src/win/open_page.cpp src/win/options_card.cpp src/win/own_windows.cpp src/win/party_setup.cpp
         src/win/pet_card.cpp src/win/pick_card.cpp src/win/popup_window.cpp src/win/portrait.cpp
-        src/win/recap_window.cpp src/win/reference_load.cpp src/win/reference_window.cpp src/win/room_window.cpp
+        src/win/recap_window.cpp src/win/collection_window.cpp src/win/collection_watch.cpp
+        src/win/reference_load.cpp src/win/reference_window.cpp src/win/room_window.cpp
         src/win/server_card.cpp src/win/server_probe.cpp src/win/setting_edit.cpp src/win/several_windows.cpp
         src/win/shop_window.cpp src/win/site_*.cpp src/win/skill_window.cpp src/win/social_card.cpp
         src/win/start_screen.cpp src/win/stat_window.cpp src/win/storage_window.cpp src/win/system_probe.cpp

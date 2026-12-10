@@ -226,7 +226,8 @@ std::vector<Group> build() {
                          D("interface.buffs_overflow", "interface.buffs"), D("buffs.timers", "interface.buffs"),
                          B("interface.tracker"), B("interface.cast"), B("interface.exp_bars"),
                          D("interface.exp_gain"), D("interface.item_toast"), D("interface.hunt_panel"),
-                         D("interface.mvp_timers"), D("interface.broken_gear"), D("interface.pet_hunger")}));
+                         D("interface.mvp_timers"), D("interface.collection"), D("interface.broken_gear"),
+                         D("interface.pet_hunger")}));
     out.push_back(group(Area::Interface, Text::InterfaceHotbar,
                         {B("interface.hotbar"), D("interface.hotbar_per_character"), D("interface.hotbar_ammo"),
                          D("interface.ammo_sound", "interface.hotbar_ammo"), D("interface.hotbar_supplies"),
@@ -246,7 +247,8 @@ std::vector<Group> build() {
                         {B("interface.mob_hp"), D("interface.mob_hp_percent", "interface.mob_hp"),
                          D("interface.far_bars", "interface.mob_hp"), B("interface.boss_bars"),
                          B("interface.who_hits"), B("interface.target_ring"), B("interface.mob_card"),
-                         B("interface.death_recap"), B("interface.screen_shake"), D("interface.quick_teleport"),
+                         B("interface.death_recap"), B("interface.screen_shake"), D("interface.kill_counts"),
+                         D("interface.quick_teleport"),
                          D("interface.esc_cutin"), D("interface.follow"), D("interface.skill_cells"),
                          D("interface.mouse_cell"), D("interface.wall_cell"), D("interface.ground_timers"),
                          D("interface.potion_warn"),
@@ -297,7 +299,8 @@ std::vector<Group> build() {
                         {B("interface.control_hints"), B("interface.arrows_walk"), B("interface.walk_mode"),
                          B("interface.space_action"),
                          D("interface.key_hunt"), D("interface.key_mvp"), D("interface.key_tracker"),
-                         D("interface.key_party"), D("interface.key_recap"), D("interface.detail_console")}));
+                         D("interface.key_party"), D("interface.key_recap"), D("interface.key_collection"),
+                         D("interface.detail_console")}));
     // 3.0.24-beta.55 (item 12): the walk mode's keys, under its switch
     out.push_back(group(Area::Controls, Text::KeysHeading,
                         {D("keys.walk_toggle"), D("keys.attack"), D("keys.pick_up"), D("keys.talk"), D("keys.sit"),
@@ -652,6 +655,9 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));
     // 3.0.25-beta.21: the seamless map change - a map changed in the world alone, a load up to 2.5 s
     if (r.key == "interface.seamless_maps") parts.push_back(tr(l, Text::WhySeamlessWhen));
+    // 3.0.25-beta.22: the kills and «Колекція» - from when they are on, on this computer; where the window opens
+    if (r.key == "interface.kill_counts") parts.push_back(tr(l, Text::WhyKillCounts));
+    if (r.key == "interface.collection") parts.push_back(tr(l, Text::WhyCollection));
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;

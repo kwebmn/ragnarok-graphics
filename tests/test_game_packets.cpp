@@ -283,6 +283,23 @@ TEST(game_packets_an_item_into_the_bag_tells_its_kind) {
     CHECK(g && g->index == 12 && g->type == 10 && g->amount == 500 && g->item == 1750 && g->ok);
 }
 
+// 3.0.25-beta.22 (RO Classic+ 3: the collection book): an item into the bag tells its four slots too (0x00a0's 11,
+// 13, 15, 17) - a card in a thing taken counts as held
+TEST(game_packets_an_item_into_the_bag_tells_its_cards) {
+    std::vector<uint8_t> got = packet(0x00a0, 23);
+    put16(got, 2, 3);
+    put16(got, 4, 1);
+    put16(got, 6, 1201);  // Knife
+    put16(got, 11, 4001);
+    put16(got, 13, 4004);
+    const packets::Event ge = packets::parse(got.data(), got.size());
+    const auto* g = std::get_if<packets::Pickup>(&ge);
+    CHECK(g && g->item == 1201 && g->cards[0] == 4001 && g->cards[1] == 4004 && g->cards[2] == 0 && g->cards[3] == 0);
+    put16(got, 11, 0xFF00);  // an egg's mark
+    const packets::Event eg = packets::parse(got.data(), got.size());
+    CHECK(std::get_if<packets::Pickup>(&eg) && std::get_if<packets::Pickup>(&eg)->cards[0] == 0xFF00);
+}
+
 // 3.0.11-beta.48: a cast begun (0x013e) - who, at whom, which skill, how long
 TEST(packets_casting) {
     std::vector<uint8_t> c(24, 0);

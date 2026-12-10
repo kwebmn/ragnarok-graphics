@@ -1098,6 +1098,10 @@ enum class Text : uint16_t {
     WhyHolidayTree, WhyFireworksWhen,
     WhySakuraWhere,                                                      // 3.0.25-beta.14
     WhySeamlessWhen,                                                     // 3.0.25-beta.21
+    // 3.0.25-beta.22 (RO Classic+ 4 and 3): the kills for all time, «Колекція»
+    InterfaceKillCounts, InterfaceKillCountsHint, InterfaceCollection, InterfaceCollectionHint, InterfaceKeyCollection,
+    CharOwnCollection, CollectionCards, CollectionPets, CollectionKills, CollectionNone, CollectionLines, TargetKills,
+    WhyKillCounts, WhyCollection,
     // 3.0.21-beta.5 (R-KQRYFF): the login card - the login typed plays in another game window
     LoginHintBusy,
     // 3.0.21-beta.6 (variant 4, step 4): the settings app holds what is set before the game starts

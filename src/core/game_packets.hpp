@@ -126,6 +126,7 @@ struct Pickup {
     bool ok = false;
     uint16_t index = 0;  // 3.0.11-beta.107: its place in the bag (at 2) and the server's kind (at 21: 10 the ammo)
     uint8_t type = 0;
+    int cards[4] = {};  // 3.0.25-beta.22 (RO Classic+ 3): its slots (at 11, 13, 15, 17) - the collection book's cards
 };
 struct StatusLong {
     uint16_t type = 0;

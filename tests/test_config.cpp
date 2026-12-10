@@ -2145,6 +2145,45 @@ TEST(config_reads_our_windows_keys) {
     CHECK(liveUpdate(noUi(""), c).next.ownKeys[size_t(closedwin::Own::Hunt)] == 'U');
 }
 
+// 3.0.25-beta.22 (RO Classic+ 4 and 3 - the owner 10.12 «1, 3,4,5,6,7,8,9», «нужно сделать так чтобы эту функцию
+// можно было включать и выключать»): [interface] kill_counts - the kills of each monster for all time, on the target's
+// card; [interface] collection - «Колекція» (the cards and pets ever held, the kills), its key Ctrl+L
+// ([interface] key_collection); both off by default, applied at once; detail boxes (a group shows 7 basic ones at
+// most) - the kills in «Інтерфейс» → «Бій», «Колекція» in «Панелі» by «Полювання» and the bosses' timers
+TEST(config_interface_kill_counts_and_collection) {
+    const Config d = noUi("");
+    CHECK(!d.killCounts && !d.collection);
+    CHECK(d.ownKeys[size_t(closedwin::Own::Collection)] == 'L');
+    const Config c = noUi("kill_counts = 1\ncollection = 1\nkey_collection = u\n");
+    CHECK(c.killCounts && c.collection && c.ownKeys[size_t(closedwin::Own::Collection)] == 'U');
+    CHECK(noUi("key_collection = off\n").ownKeys[size_t(closedwin::Own::Collection)] == 0);
+    for (const char* key : {"interface.kill_counts", "interface.collection"}) {
+        const settings::IniSetting* s = settings::findSetting(key);
+        CHECK(s != nullptr);
+        if (!s) continue;
+        CHECK(s->page == settings::Page::Interface && s->control == settings::Control::Check);
+        CHECK_EQ(settings::tokenOf(*s, d), std::string("0"));
+        CHECK_EQ(settings::tokenOf(*s, c), std::string("1"));
+        CHECK(appliesNow(key));
+        const settings::catalogue::Group* g = settings::catalogue::groupOf(key);
+        const bool kills = std::string(key) == "interface.kill_counts";
+        CHECK(g != nullptr && g->area == settings::catalogue::Area::Interface &&
+              g->name == (kills ? settings::Text::InterfaceSecFight : settings::Text::InterfaceSecPanels));
+        const settings::catalogue::Row* r = settings::catalogue::find(key);
+        CHECK(r != nullptr);
+        if (!r) continue;
+        CHECK(r->level == settings::catalogue::Level::Detail);
+        for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+            CHECK(!settings::catalogue::whyNot(*r, c, true, false, l).empty());
+    }
+    const settings::IniSetting* k = settings::findSetting("interface.key_collection");
+    CHECK(k != nullptr);
+    if (k) CHECK_EQ(settings::tokenOf(*k, c), std::string("u"));
+    CHECK(settings::catalogue::find("interface.key_collection") != nullptr);
+    const LiveUpdate u = liveUpdate(d, c);
+    CHECK(u.next.killCounts && u.next.collection);
+}
+
 // 3.0.18-beta.144 (the owner: element things in their colour): [interface] element_colours - a thing with an
 // element its colour (its name, a line in its cell); on at first, a box of «Інтерфейс», at once
 TEST(config_interface_element_colours) {

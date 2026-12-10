@@ -94,6 +94,8 @@
 #include "win/own_windows.hpp"
 #include "win/pad_panels.hpp"
 #include "win/recap_window.hpp"
+#include "win/collection_window.hpp"
+#include "win/collection_watch.hpp"
 #include "win/skill_wheel.hpp"
 #include "win/mob_card.hpp"
 #include "win/mvp_panel.hpp"
@@ -1346,6 +1348,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
         closedwin::Switches own;
         own.reference = ui.referenceWindow, own.hunt = ui.huntPanel, own.mvp = ui.mvpTimers;
         own.tracker = ui.tracker, own.party = ui.partyPanel, own.recap = ui.deathRecap;
+        own.collection = ui.collection;  // 3.0.25-beta.22: «Колекція»
+        collectionwatch::setOn(ui.killCounts, ui.collection, gameCodePage(config));  // the kills, the book
         own.view3d = ui.view3dButtons && view3dwin::available();  // 3.0.21-beta.12: the 3D view's two looks
         ownwin::setSwitches(own);
         ownwin::setKeys(config.ownKeys);  // 3.0.18-beta.125
@@ -1517,6 +1521,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("mvpwin", nowMs());
     recapwin::frame(window, ui.deathRecap, pk, pw, ph);  // 3.0.18-beta.120: «Що мене вбило» on its own
     g_parts.mark("recapwin", nowMs());
+    collectionwin::frame(window, ui.collection, pk, pw, ph);  // 3.0.25-beta.22: «Колекція»
+    g_parts.mark("collectionwin", nowMs());
     padpanels::frame();  // 3.0.18-beta.135: the pad's ring on a panel's button
     g_parts.mark("padpanels", nowMs());
     {  // 3.0.18-beta.132: the pad's skill wheel held

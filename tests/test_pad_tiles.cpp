@@ -70,3 +70,9 @@ TEST(pad_tiles_any_count) {
     CHECK(padtiles::iconOf(int(padtiles::Tile::Profile)) == uiicons::Icon::Edit);
     CHECK_EQ(padtiles::layout(960, 540, 1.0f, 15).tiles.size(), size_t(15));
 }
+
+// 3.0.25-beta.22 (RO Classic+ 3 and 4): «Колекція»'s tile while [interface] collection is on - a card
+TEST(pad_tiles_the_collection_tile) {
+    CHECK(padtiles::iconOf(int(padtiles::Tile::Collection)) == uiicons::Icon::Card);
+    CHECK(int(padtiles::Tile::Collection) == int(padtiles::Tile::Count) - 1);
+}

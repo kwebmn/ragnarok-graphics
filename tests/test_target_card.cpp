@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/reference_pages.hpp"
+#include "core/hunt_stats.hpp"
 #include "core/target_card.hpp"
 #include "test.hpp"
 
@@ -78,3 +79,23 @@ TEST(target_card_layout) {
     CHECK(targetcard::hitTest(D, D.details.x + 3, D.details.y + 3) == targetcard::Part::None);
 }
 
+// 3.0.25-beta.22 (RO Classic+ 4 - the owner 10.12 «1, 3,4,5,6,7,8,9»): the character's kills of it for all time after
+// its level ([interface] kill_counts; -1: not shown), the card wider by them
+TEST(target_card_level_says_the_kills) {
+    targetcard::Data d = zombie();
+    targetcard::Texts t = texts();
+    t.kills = "вбито {1}";
+    const std::string lv = "Lv " + std::to_string(d.level);
+    CHECK_EQ(targetcard::levelText(d, t), lv);
+    d.kills = 1234;
+    CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 вбито " + hunt::grouped(1234));
+    const targetcard::Layout with = targetcard::layout(d, t, 960, 10, 1.0f, false);
+    d.kills = 0;
+    CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 вбито 0");
+    d.kills = -1;
+    const targetcard::Layout without = targetcard::layout(d, t, 960, 10, 1.0f, false);
+    CHECK(with.level.w > without.level.w && with.card.w > without.card.w);
+    t.kills.clear();  // no words for them: as before
+    d.kills = 5;
+    CHECK_EQ(targetcard::levelText(d, t), lv);
+}
