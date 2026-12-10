@@ -19,6 +19,25 @@ const std::vector<Check>& all() {
         // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
         // 3.0.25-beta.17 (the desktop check of .16 10.12 over MCP: the colours as the mock-up's, Geffen's spots gone;
         // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
+        // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22 «від'єднав ігровий майстер» right after the player's own packet): the
+        // server's @autotrade in its own words, no drop report
+        {"autotrade_words_25b19", "3.0.25-beta.19", "",
+         {"@autotrade: «your shop trades on without you», not «a game master disconnected you»",
+          "@autotrade: «лавка торгує далі без вас», а не «вас від'єднав ігровий майстер»",
+          "@autotrade: «лавка торгует дальше без вас», а не «вас отключил игровой мастер»"},
+         {"A merchant: open a shop (Vending), then type @autotrade in the chat. The game's «Disconnected from "
+          "Server.» box says under it «Your shop trades on without you (@autotrade) ...», not «A game master "
+          "disconnected you.»; the game does not log in again by itself, and the shop stays on the map. No "
+          "disconnect report goes: uaro-graphics.log «net trail: not sent - the character's shop trades on without "
+          "the game (@autotrade)».",
+          "Торговець: відкрийте лавку (Vending), потім напишіть у чат @autotrade. Під вікном гри «Disconnected from "
+          "Server.» написано «Ваша лавка торгує далі без вас (@autotrade) ...», а не «Вас від'єднав ігровий "
+          "майстер.»; гра сама не входить знову, а лавка лишається на карті. Звіт про розрив не йде: у "
+          "uaro-graphics.log «net trail: not sent - the character's shop trades on without the game (@autotrade)».",
+          "Торговец: откройте лавку (Vending), затем напишите в чат @autotrade. Под окном игры «Disconnected from "
+          "Server.» написано «Ваша лавка торгует дальше без вас (@autotrade) ...», а не «Вас отключил игровой "
+          "мастер.»; игра сама не входит снова, а лавка остаётся на карте. Отчёт о разрыве не уходит: в "
+          "uaro-graphics.log «net trail: not sent - the character's shop trades on without the game (@autotrade)»."}},
         // 3.0.25-beta.18 (the reports since 6.12): R-WCCPRM «магнум брейк некорректно, взрив білим» - a face of three
         // corners laid over stays faceted only in a mage's ice and stone; R-U5M8GQ «ставлю 1 лям зені ... ставить
         // рандомно або 1 зені або 10 зені» - the zeny typed in «Обмін» reaches the game's own field whole
