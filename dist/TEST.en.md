@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.23 — what's new · 2026-12-10
+
+- Refine chance (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Main» → «In detail · N ›» → «Refine chance in tips». A weapon's or armour's tip in the bag, the cart and the storage says «Refine to +5: 60 % · a failure breaks it», Equipment after a slot's name «to +5: 60 %». The same chance the refiner NPC says: sure to the safe level, then less up to +20; above the safe level DEX and LUK help.
+- Taming chance (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Taming chance on the target card». For a monster that can become a pet, after its level «taming 22.9 %»: higher as its HP falls, with a base level above its own and more LUK.
+- Pharmacy chance (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Windows in the new look» → «Show each window (N)» → «Pharmacy chance in the making list». Under each potion of Pharmacy's list «chance 87.5 %» (Learning Potion, Pharmacy, job level, INT, DEX, LUK; a baby's 80 %).
+
 # uaRO Graphics 3.0.25-beta.22 — what's new · 2026-12-10
 
 - Kills for all time (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Kills for all time». The target's card says how many of that monster this character has killed - «Lv 3 · killed 1 234»; counted on this computer from the moment it is on.
