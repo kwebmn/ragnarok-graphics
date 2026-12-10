@@ -1797,14 +1797,28 @@ void Context::present(const Rect& source, bool waitForVblank) {
     // the game's loading picture while a map loads - no frame limit, its present not waited for, and through
     // uaro-render64.exe at most 10 a second (the game draws it anew for each per cent of the map's models)
     bool shown = true;
-    if (!waitForVblank && (mapStarting() || mapLoad_.loading())) {  // 3.0.2-beta.15: inside the game's map start
+    const bool loadingNow = mapStarting() || mapLoad_.loading();  // 3.0.2-beta.15: inside the game's map start
+    // 3.0.25-beta.21 (RO Classic+'s «no loading screens», the owner's pick 10.12): [interface] seamless_maps - a map
+    // changed from the world keeps the world's last picture on the screen while it loads (core/seamless_map), the
+    // game's frames without the world after its map start too: Direct3D 12 - here or in uaro-render64.exe - is given
+    // none of them (as 3.0.2-beta.13's ten a second), Direct3D 11 draws them and shows none; RTX Remix shows them
+    const bool held = seamless_.frame(frameMs_, config.seamlessMaps && !renderer->remix(), loadingNow, frameWorld_);
+    if (seamless_.endedMs() >= 0.0)
+        LOG_INFO("map %s: the world's last picture stood %.2f s while it loaded%s", mapLoad_.map().c_str(),
+                 seamless_.endedMs() / 1000.0,
+                 seamless_.endedLong() ? " - the game's loading picture from then on, to the load's end" : "");
+    if (!waitForVblank && loadingNow) {
         o.fpsLimit = 0;
         o.loading = true;
         shown = !renderer->remote() || loadShownMs_ <= 0.0 || frameMs_ - loadShownMs_ >= 100.0;
-        if (shown) {
+        if (shown && !held) {
             loadShownMs_ = frameMs_;
             ++loadShown_;
         }
+    }
+    if (held) {
+        shown = renderer->d3d11();
+        o.hold = true;
     }
     const double rendererFrom = nowMs();  // 3.0.18-beta.161: the renderer's present apart from our own work
     g_parts.mark("before the renderer's present", rendererFrom);  // 3.0.18-beta.169
@@ -1909,6 +1923,7 @@ void Context::watchMapLoad(const std::string& map, bool world, bool picture) {
     QueryPerformanceCounter(&now);
     QueryPerformanceFrequency(&f);
     frameMs_ = double(now.QuadPart) * 1000.0 / double(f.QuadPart);
+    frameWorld_ = world && !map.empty();  // 3.0.25-beta.21: what a seamless map change keeps on the screen
     using Event = map_load::Watch::Event;
     const Event event = mapLoad_.frame(frameMs_, map, world, picture, mapStarting());
     if (event == Event::Began) {

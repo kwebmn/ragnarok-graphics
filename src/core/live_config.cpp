@@ -711,6 +711,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("pet_hunger", &Config::petHunger);
     flagAtOnce("ground_timers", &Config::groundTimers);  // 3.0.16-beta.21
     flagAtOnce("wall_cell", &Config::wallCell);          // 3.0.25-beta.3: a red cell where one cannot walk
+    flagAtOnce("seamless_maps", &Config::seamlessMaps);  // 3.0.25-beta.21: the world's picture while a map loads
     if (file.hotbarSupplies != running.hotbarSupplies) {  // 3.0.16-beta.8: the supplies over the hotbar, at once
         u.applied.push_back(change("hotbar_supplies", flag(running.hotbarSupplies), flag(file.hotbarSupplies)));
         n.hotbarSupplies = file.hotbarSupplies;

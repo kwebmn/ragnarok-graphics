@@ -757,6 +757,7 @@ enum class Text : uint16_t {
     InterfaceSkillCells, InterfaceSkillCellsHint,  // 3.0.11-beta.142
     InterfaceMouseCell, InterfaceMouseCellHint, InterfaceSigns, InterfaceSignsHint,  // 3.0.16-beta.7
     InterfaceWallCell, InterfaceWallCellHint,                                        // 3.0.25-beta.3
+    InterfaceSeamlessMaps, InterfaceSeamlessMapsHint,                                // 3.0.25-beta.21
     InterfaceGroundCounts, InterfaceGroundCountsHint,  // 3.0.11-beta.143
     InterfacePadWalk, InterfacePadWalkHint, InterfacePadWalkMouse, InterfacePadWalkArrow,  // 3.0.11-beta.88
     InterfaceWalkArrow, InterfaceWalkArrowHint, WalkArrowChevrons, WalkArrowSlim, WalkArrowConcept, WalkArrowRing,
@@ -1092,6 +1093,7 @@ enum class Text : uint16_t {
     WhyDirect3D12, WhyView3d, WhyNeeds, WhyNextMap,
     WhyHolidayDays, WhyHolidayNever, WhyHolidayTree, WhyFireworksWhen,  // 3.0.25-beta.13
     WhySakuraWhere,                                                      // 3.0.25-beta.14
+    WhySeamlessWhen,                                                     // 3.0.25-beta.21
     // 3.0.21-beta.5 (R-KQRYFF): the login card - the login typed plays in another game window
     LoginHintBusy,
     // 3.0.21-beta.6 (variant 4, step 4): the settings app holds what is set before the game starts

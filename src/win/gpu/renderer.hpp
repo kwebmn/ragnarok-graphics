@@ -66,6 +66,9 @@ struct PresentOptions {
     // 3.0.2-beta.13: the game's loading picture while a map loads - the game's thread does not wait for its present
     // (Reflex's, frame generation's); not sent to the renderer
     bool loading = false;
+    // 3.0.25-beta.21: [interface] seamless_maps - the frame drawn and not shown, the window keeping its picture (the
+    // world's before the map's load): Direct3D 11's; Direct3D 12 is given no such frame, Remix none
+    bool hold = false;
 };
 
 // Direct3D 12 behind the DirectDraw surfaces: plays frame records onto the render target the client draws into,

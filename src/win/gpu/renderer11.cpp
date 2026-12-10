@@ -2940,16 +2940,19 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     const float from[4] = {tx(source.left), ty(source.top), tx(source.right), ty(source.bottom)};
     // 2.5.14: the window's buffer last, outside the card's timed work - its first use waits until the display lets
     // go of it, and that wait was counted as the card's (keep_fps turned effects off for it)
-    timeEnd();
-    pmark("the window's picture cleared (the display letting go of it)");
-    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    ctx_->ClearRenderTargetView(backRtv_, black);
-    timeBegin();
-    pmark("the picture into the window");
-    blit(target_.srv, target_.width, target_.height, from, backRtv_, fit, int(swapWidth_), int(swapHeight_),
-         options.sharpen);
+    // 3.0.25-beta.21: a held frame ([interface] seamless_maps, a map's load) leaves the window's picture as it is
+    if (!options.hold) {
+        timeEnd();
+        pmark("the window's picture cleared (the display letting go of it)");
+        const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        ctx_->ClearRenderTargetView(backRtv_, black);
+        timeBegin();
+        pmark("the picture into the window");
+        blit(target_.srv, target_.width, target_.height, from, backRtv_, fit, int(swapWidth_), int(swapHeight_),
+             options.sharpen);
+    }
     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
-    if (!options.screenshot.empty()) saveScreenshot(options.screenshot);  // 0.54
+    if (!options.screenshot.empty() && !options.hold) saveScreenshot(options.screenshot);  // 0.54
     pmark("the next frame's preparations");
     gradeDone_ = worldDrawn_ = false;  // 0.59: the next frame
     gradeLater_ = false;  // 3.0.5-beta.4
@@ -3042,6 +3045,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
         PartTime t(closed != nullptr, closed ? closed->pacer : unmeasured, qpcPerMs_);
         pacer_.wait(options.fpsLimit, options.pacerSleeps);  // 0.85: kept to the frame
     }
+    if (options.hold) return;  // 3.0.25-beta.21: not shown - the window keeps the world's last picture
     const UINT sync = options.vsync ? 1 : 0;
     const UINT flags = !options.vsync && options.allowTearing && tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0;
     HRESULT hr = S_OK;
