@@ -231,6 +231,12 @@ public:
     // from the bridge (win/model_census hides the game's own); in uaro-render64.exe it sends them over the bridge.
     using LeftOutSink = void (*)(void* context, const std::string& map, const float* places, size_t count);
     void setLeftOutSink(LeftOutSink sink, void* context);
+    // 3.0.25-beta.29 (R-3GTWBA, malangdo: the ship's deck things hung in the air - the driver left the ship's node to
+    // the renderer, which had none of it): the frame's nodes the renderer has none of, twice a second at most while
+    // there are any. In the driver the sink gets them from the bridge (win/model_census gives them back to the game);
+    // in uaro-render64.exe it sends them over the bridge.
+    using UnknownModelsSink = void (*)(void* context, const uint32_t* ids, size_t count);
+    void setUnknownModelsSink(UnknownModelsSink sink, void* context);
     // 3.0.22-beta.10 (R-3SA4RB, core/ground_light.hpp): a report - the next ground draw's light map checked against
     // the game's memory, both as pictures (Direct3D 11)
     void askGroundLightCheck();

@@ -218,3 +218,24 @@ TEST(game_models_card_a_box_by_the_eye_keeps_its_screen_box) {
     cornersOf(-1.0f, 1.0f, -2.0f, 2.0f, -40.0f, 5.0f, c);  // all behind it: none
     CHECK(!gamemodels::screenBoxOf(c, p, box));
 }
+
+// 3.0.25-beta.29 (R-3GTWBA, malangdo: the ship's deck things hung in the air - the driver left the ship's node to the
+// renderer, which had none of it): the frame's nodes the store has none of named, as frameOf counts them - a still one
+// not kept, a moving one not kept or kept as still; `most` of them at most
+TEST(game_models_card_names_the_frames_unknown_nodes) {
+    gamemodels::CardStore store;
+    CHECK(store.add(nodeOf(5)));
+    gamemodels::Node moving = nodeOf(6);
+    moving.moving = true;
+    CHECK(store.add(moving));
+    std::vector<uint32_t> unknown{1, 2, 3};  // what was there before goes
+    store.unknownOf({5, 77, 78}, {6, 5, 79}, unknown, 8);
+    CHECK(unknown == (std::vector<uint32_t>{77, 78, 5, 79}));
+    gamemodels::CardFrame frame;
+    store.frameOf({5, 77, 78}, {6, 5, 79}, frame);
+    CHECK(frame.unknown == unknown.size());  // the same ones frameOf counts
+    store.unknownOf({77, 78}, {}, unknown, 1);
+    CHECK(unknown == (std::vector<uint32_t>{77}));
+    store.unknownOf({5}, {6}, unknown, 8);
+    CHECK(unknown.empty());
+}

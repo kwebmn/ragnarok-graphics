@@ -63,6 +63,10 @@ public:
         leftOutSink_ = sink;
         leftOutContext_ = context;
     }
+    void setUnknownModelsSink(Renderer::UnknownModelsSink sink, void* context) {  // 3.0.25-beta.29
+        unknownSink_ = sink;
+        unknownContext_ = context;
+    }
     void setStartSink(Renderer::StartSink sink, void* context) {  // 0.40
         startSink_ = sink;
         startContext_ = context;
@@ -117,6 +121,8 @@ private:
     void* iconContext_ = nullptr;
     Renderer::LeftOutSink leftOutSink_ = nullptr;  // 3.0.24-beta.159: the near ring's (Msg::LeftOutModels)
     void* leftOutContext_ = nullptr;
+    Renderer::UnknownModelsSink unknownSink_ = nullptr;  // 3.0.25-beta.29 (R-3GTWBA): Msg::GameModelsUnknown
+    void* unknownContext_ = nullptr;
     Renderer::StartSink startSink_ = nullptr;  // 0.40: what the renderer's start does (Msg::StartProgress)
     void* startContext_ = nullptr;
     std::vector<uint8_t> buffer_;  // a message being written; kept to keep its memory

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -223,6 +224,19 @@ LeftOutIn& leftOutIn() {
     static LeftOutIn in;
     return in;
 }
+// 3.0.25-beta.29 (R-3GTWBA, unknownCame): the nodes the renderer has none of, as they came; the ones captured once
+// more this map; the lines told
+struct UnknownIn {
+    CRITICAL_SECTION lock;
+    std::vector<uint32_t> ids;
+    UnknownIn() { InitializeCriticalSection(&lock); }
+};
+UnknownIn& unknownIn() {
+    static UnknownIn in;
+    return in;
+}
+std::unordered_set<uint32_t> g_capturedAgain;
+uint32_t g_givenBackLines = 0;
 uint32_t g_leftOutTaken = 0;
 std::string g_leftOutMap;
 std::vector<float> g_leftOutPlaces;
@@ -687,6 +701,13 @@ void noteProjection(const float* points, const float* matrix, int count) {
 
 const solids::Set& solidsNow() { return g_solids; }
 
+void unknownCame(const uint32_t* ids, size_t count) {
+    UnknownIn& in = unknownIn();
+    EnterCriticalSection(&in.lock);
+    if (in.ids.size() < 4 * gamemodels::kMostUnknown) in.ids.insert(in.ids.end(), ids, ids + count);
+    LeaveCriticalSection(&in.lock);
+}
+
 void leftOutCame(const std::string& map, const float* places, size_t count) {
     LeftOutIn& in = leftOutIn();
     EnterCriticalSection(&in.lock);
@@ -782,7 +803,39 @@ void leftOutFrame() {
 
 }  // namespace
 
+// 3.0.25-beta.29 (R-3GTWBA): each frame - the nodes the renderer named as not kept out of our lists: the game draws
+// them again; the first time a map, captured once more too (sent anew); the vertices of the first ones told
+void givenBackFrame() {
+    UnknownIn& in = unknownIn();
+    std::vector<uint32_t> ids;
+    EnterCriticalSection(&in.lock);
+    ids.swap(in.ids);
+    LeaveCriticalSection(&in.lock);
+    size_t given = 0, again = 0;
+    std::string named;
+    for (const uint32_t id : ids) {
+        const bool still = g_still.erase(id) != 0, moving = g_moving.erase(id) != 0;
+        if (!still && !moving) continue;  // given back already, or another map's
+        ++given;
+        if (g_capturedAgain.insert(id).second && g_sent.erase(id)) ++again;
+        if (given <= 3) {  // read as the dump reads: the node may be gone since the renderer's frame
+            uint32_t mesh = 0, vertices = 0;
+            if (readGame(id + mc::kNodeMesh, &mesh, 4) && mesh) readGame(mesh + kMeshVertexCount, &vertices, 4);
+            char one[64];
+            std::snprintf(one, sizeof one, "%s%08X %s, %u vertices", given > 1 ? "; " : "", id,
+                          moving ? "moving" : "still", vertices);
+            named += one;
+        }
+    }
+    if (!given || g_givenBackLines >= 8) return;
+    ++g_givenBackLines;
+    LOG_INFO("models: our renderer had none of %zu node(s) left to it (%s%s) on %s - the game draws them again, %zu "
+             "of them captured once more",
+             given, named.c_str(), given > 3 ? "; ..." : "", readGameMap().c_str(), again);
+}
+
 void mapChanged() {
+    g_capturedAgain.clear();  // 3.0.25-beta.29
     g_solids.clear();  // 3.0.20-beta.70
     g_holes.clear();
     g_solidsTold = 0;
@@ -861,6 +914,7 @@ void noteGrow(uint32_t vector, uint32_t atPlace, uint32_t n) {
 void frame() {
     if (!g_draw) return;
     leftOutFrame();  // 3.0.24-beta.159
+    givenBackFrame();  // 3.0.25-beta.29
     const LONGLONG t = now();
     const double frameMs = g_lastFrame && g_perMs > 0 ? double(t - g_lastFrame) / g_perMs : 0.0;
     g_lastFrame = t;

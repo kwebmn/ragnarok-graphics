@@ -402,6 +402,13 @@ struct Renderer::Impl {
     Renderer::LeftOutSink leftOutSink = nullptr;
     void* leftOutContext = nullptr;
     uint32_t leftOutTold = 0;
+    // 3.0.25-beta.29 (R-3GTWBA, Renderer::setUnknownModelsSink): the frame's game models not kept, told to the driver
+    // (tellUnknownModels) - when next, the lines a map
+    Renderer::UnknownModelsSink unknownSink = nullptr;
+    void* unknownContext = nullptr;
+    std::vector<uint32_t> unknownNow;
+    uint64_t unknownNextMs = 0;
+    uint32_t unknownLines = 0;
     bool upscale = false;  // on now
     ID3D12Resource* world = nullptr;
     ID3D12Resource* worldDepth = nullptr;  // R32 typeless: D32 to draw into, R32 to read
@@ -2215,6 +2222,7 @@ struct Renderer::Impl {
     gamemodels::Leaves gameLeaves;  // 3.0.20-beta.16: placed a node each on the own ground's threads
     bool ensureGameFaces(uint32_t faces);
     void drawGameModelsCard(const own_ground::Shading& fog);
+    void tellUnknownModels(const gamemodels::Frame& frame, const std::vector<uint32_t>& moving);  // 3.0.25-beta.29
     uint64_t gameFrameKey() const;
     bool makeOwnCorners();
     void checkGameModel(const gamemodels::Node& n);

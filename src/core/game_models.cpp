@@ -23,32 +23,41 @@ void write(bridge::WireWriter& w, const Node& n) {
     w.u8(n.moving ? 1 : 0);   // 3.0.20-beta.14
 }
 
-bool read(bridge::WireReader& r, Node& n) {
+bool read(bridge::WireReader& r, Node& n, const char** why) {
+    const auto refused = [why](const char* what) {
+        if (why) *why = what;
+        return false;
+    };
     n.id = r.u32();
     n.map = r.u32();
     const uint32_t textures = r.u32();
-    if (!r.ok() || textures > kMostTextures) return false;
+    if (!r.ok()) return refused("cut short");
+    if (textures > kMostTextures) return refused("over 256 textures");
     n.textures.resize(textures);
     for (uint32_t& t : n.textures) t = r.u32();
     const uint32_t vertices = r.u32();
-    if (!r.ok() || vertices > kMostVertices) return false;
+    if (!r.ok()) return refused("cut short");
+    if (vertices > kMostVertices) return refused("over 65536 vertices");
     const uint8_t* v = r.take(size_t(vertices) * 3 * sizeof(float));
-    if (!v) return false;
+    if (!v) return refused("cut short");
     n.vertices.resize(size_t(vertices) * 3);
     std::memcpy(n.vertices.data(), v, n.vertices.size() * sizeof(float));
     const uint32_t faces = r.u32();
-    if (!r.ok() || faces > kMostFaces) return false;
+    if (!r.ok()) return refused("cut short");
+    if (faces > kMostFaces) return refused("over 65536 faces");
     const uint8_t* f = r.take(size_t(faces) * sizeof(Face));
-    if (!f) return false;
+    if (!f) return refused("cut short");
     n.faces.resize(faces);
     std::memcpy(n.faces.data(), f, n.faces.size() * sizeof(Face));
-    for (const Face& face : n.faces)
-        if (face.v[0] >= vertices || face.v[1] >= vertices || face.v[2] >= vertices ||
-            (face.texture >= n.textures.size() && !n.textures.empty()))
-            return false;
+    for (const Face& face : n.faces) {
+        if (face.v[0] >= vertices || face.v[1] >= vertices || face.v[2] >= vertices)
+            return refused("a face's corner past its vertices");
+        if (face.texture >= n.textures.size() && !n.textures.empty())
+            return refused("a face's texture past its textures");
+    }
     n.flipped = r.u8() != 0;
     n.moving = r.u8() != 0;
-    return r.ok();
+    return r.ok() || refused("cut short");
 }
 
 void write(bridge::WireWriter& w, const Frame& f) {
@@ -169,6 +178,21 @@ bool Corners::within(const float p[3], float reach) const {
                 }
             }
     return false;
+}
+
+void writeUnknown(bridge::WireWriter& w, const std::vector<uint32_t>& ids) {  // 3.0.25-beta.29
+    w.u32(uint32_t(ids.size()));
+    w.bytes(ids.data(), ids.size() * sizeof(uint32_t));
+}
+
+bool readUnknown(bridge::WireReader& r, std::vector<uint32_t>& ids) {
+    const uint32_t n = r.u32();
+    if (!r.ok() || n > kMostUnknown) return false;
+    const uint8_t* bytes = r.take(size_t(n) * sizeof(uint32_t));
+    if (!bytes && n) return false;
+    ids.resize(n);
+    if (n) std::memcpy(ids.data(), bytes, size_t(n) * sizeof(uint32_t));
+    return r.ok();
 }
 
 }  // namespace uagfx::gamemodels

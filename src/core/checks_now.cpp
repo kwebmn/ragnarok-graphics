@@ -29,6 +29,27 @@ const std::vector<Check>& all() {
         // чел тянит одну штуку, то в корзину перетягиваются все такие же»): «Лавка»'s purchase by each thing's place
         // 3.0.25-beta.28 (R-WVP27C «дуже довго почалось прогружати склад»; the tester's log 10.12: 123 icons over
         // 12.0 s for 289.5 ms of reading): the icons put off by the read budget read ahead a few a frame
+        // 3.0.25-beta.29 (R-3GTWBA «в воздухе висит чтото», malangdo on .155: the ship's node left to the renderer,
+        // which had none of it): the frame's nodes the renderer has none of named to the driver - the game draws them
+        {"malangdo_ship_25b29", "3.0.25-beta.29", "",
+         {"Malangdo: nothing hangs in the air over the ship's deck",
+          "Малангдо: над палубою корабля нічого не висить у повітрі",
+          "Малангдо: над палубой корабля ничего не висит в воздухе"},
+         {"Malangdo around 172, 158, from above and in the 3D view (Ctrl+Shift+V): the ship's deck, mast and sides "
+          "are drawn under the moss, the barrels and the banner's pole - nothing floats in the air. Go in and out of "
+          "the houses (mal_in01, mal_in02) a few times, in the 3D view too. If uaro-graphics.log has «models: our "
+          "renderer had none of N node(s) left to it», the loss came again and was put right at once - send a report "
+          "then: its lines show where the node went missing.",
+          "Малангдо біля 172, 158, згори і в 3D-режимі (Ctrl+Shift+V): палуба, щогла й борти корабля намальовані під "
+          "мохом, бочками й держаком прапора — у повітрі нічого не висить. Кілька разів зайдіть у будинки (mal_in01, "
+          "mal_in02) і вийдіть, також у 3D-режимі. Якщо в uaro-graphics.log є «models: our renderer had none of N "
+          "node(s) left to it», втрата повторилася й одразу виправилася — тоді надішліть звіт: його рядки покажуть, "
+          "де загубився вузол.",
+          "Малангдо около 172, 158, сверху и в 3D-режиме (Ctrl+Shift+V): палуба, мачта и борта корабля нарисованы под "
+          "мхом, бочками и древком флага — в воздухе ничего не висит. Несколько раз зайдите в дома (mal_in01, "
+          "mal_in02) и выйдите, также в 3D-режиме. Если в uaro-graphics.log есть «models: our renderer had none of N "
+          "node(s) left to it», потеря повторилась и сразу исправилась — тогда отправьте отчёт: его строки покажут, "
+          "где потерялся узел."}},
         {"store_icons_25b28", "3.0.25-beta.28", "",
          {"«Storage»: its icons in a second or two, not over 10 s",
           "«Склад»: значки за секунду-дві, а не за 10 с",

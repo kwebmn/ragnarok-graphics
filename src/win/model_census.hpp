@@ -40,5 +40,10 @@ const solids::Set& solidsNow();
 void leftOutCame(const std::string& map, const float* places, size_t count);
 // whether the actor of this root node (+0x28) is so hidden now (view3d's boxes leave it out)
 bool leftOut(uint32_t root);
+// 3.0.25-beta.29 (R-3GTWBA, malangdo: the ship's deck things hung in the air - its node left to the renderer, which had
+// none of it; the renderer's Renderer::UnknownModelsSink): those nodes given back to the game - drawn by it again from
+// the next frame, each captured once more a map (a second time not: the game keeps it). Any thread: taken at the next
+// frame.
+void unknownCame(const uint32_t* ids, size_t count);
 
 }  // namespace uagfx::win::modelcensus

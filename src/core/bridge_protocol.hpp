@@ -120,6 +120,7 @@ enum class Msg : uint32_t {
     StartProgress,      // u8 stage, i32 shaders done, i32 of them (core/start_screen.hpp): what its start does
     Timing,             // 2.2.1: the card's work a frame, the last half second (core/gpu_timing.hpp writeTiming)
     LeftOutModels,      // 3.0.24-beta.159: str map, u32 count, count x 9 f32 - Renderer::LeftOutSink's (none: no map)
+    GameModelsUnknown,  // 3.0.25-beta.29: u32 count, count x u32 - the frame's nodes it has none of (writeUnknown)
 };
 
 }  // namespace uagfx::bridge

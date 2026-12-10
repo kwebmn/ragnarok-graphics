@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "core/game_models.hpp"
 #include "core/bridge_protocol.hpp"
 #include "core/bridge_wire.hpp"
 #include "core/game_windows.hpp"
@@ -222,6 +223,8 @@ private:
     static void startProgress(void* self, const start::Progress& p);
     // 3.0.24-beta.159: the near ring's left-out models (Renderer::LeftOutSink) to the driver
     static void leftOut(void* self, const std::string& map, const float* places, size_t count);
+    // 3.0.25-beta.29 (R-3GTWBA): the frame's nodes the renderer has none of (Renderer::UnknownModelsSink) to the driver
+    static void unknownModels(void* self, const uint32_t* ids, size_t count);
     // DLSS started in the background: on, or the reason it is not; `atOnce` (3.0.25-beta.20): not kept out of a map's
     // first seconds - the map waited for it (holdMapForDlss), its pictures not made yet
     void checkLateDlss(bool atOnce = false);
@@ -238,6 +241,7 @@ private:
     std::vector<uint8_t> iconOut_;  // its own: an icon comes back in the middle of other work
     std::vector<uint8_t> startOut_;  // 0.40
     std::vector<uint8_t> leftOutOut_;  // 3.0.24-beta.159
+    std::vector<uint8_t> unknownOut_;  // 3.0.25-beta.29
     LateDlss late_;
     bool lateHeldTold_ = false;  // 3.0.20-beta.76
 };
@@ -271,6 +275,14 @@ void Host::leftOut(void* self, const std::string& map, const float* places, size
     w.u32(uint32_t(places ? count : 0));
     if (places && count) w.bytes(places, count * 9 * sizeof(float));
     h.channel_.send(Msg::LeftOutModels, h.leftOutOut_);
+}
+
+void Host::unknownModels(void* self, const uint32_t* ids, size_t count) {
+    Host& h = *static_cast<Host*>(self);
+    h.unknownOut_.clear();
+    WireWriter w(h.unknownOut_);
+    gamemodels::writeUnknown(w, std::vector<uint32_t>(ids, ids + std::min<size_t>(count, gamemodels::kMostUnknown)));
+    h.channel_.send(Msg::GameModelsUnknown, h.unknownOut_);
 }
 
 int Host::run(const Args& a) {
@@ -336,6 +348,7 @@ int Host::run(const Args& a) {
     LOG_INFO("uaro-render64 %s (64-bit) draws on %s", kVersion, renderer_.adapterName().c_str());
     renderer_.setIconSink(&Host::iconDone, this);
     renderer_.setLeftOutSink(&Host::leftOut, this);  // 3.0.24-beta.159
+    renderer_.setUnknownModelsSink(&Host::unknownModels, this);  // 3.0.25-beta.29
     if (a.ai.on()) {
         startProgress(this, start::Progress{start::Stage::AiTextures, 0, 0});  // 0.40
         renderer_.startAiTextures(a.dir, a.ai);  // its own log line, on or why not
