@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.17 — what's new · 2026-12-10
+
+- Winter: the edge of the trodden roads in the fields is now smooth and even - no steps along the map's tiles. In .16 it still went in steps: the road's snow was cut where the painted grass began under it. The road's shape now comes from a smoothed map of the roads, not from the ground's colour. Direct3D 12 and 11.
+- Winter: a narrow road one tile wide no longer breaks into pieces at its bends - it runs whole along its length.
+- Winter: in the spots where the ground shows through the trodden snow only stone and earth show, no green grass.
+
 # uaRO Graphics 3.0.25-beta.16 — what's new · 2026-12-10
 
 - Winter: the snow in the light stays white, not lilac. «Cool winter colours» now cool the shade above all, the lit snow half as much. Direct3D 12 and 11.
