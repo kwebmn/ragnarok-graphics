@@ -1209,6 +1209,13 @@ struct Config {
     // the cards and pets the account ever held (uaro-graphics\collection.txt) and the kills (core/collection_book)
     bool killCounts = false;
     bool collection = false;
+    // 3.0.25-beta.23 (RO Classic+ 7 - the owner 10.12 «1, 3,4,5,6,7,8,9», «нужно сделать так чтобы эту функцию
+    // можно было включать и выключать»): the chances as the server counts them (core/chances) - [interface]
+    // refine_chance: the blacksmith's in the things' tips and the equipment's slots; taming_chance: taming on the
+    // target's card; pharmacy_chance: Pharmacy's in the making list of our choice card
+    bool refineChance = false;
+    bool tamingChance = false;
+    bool pharmacyChance = false;
     // 3.0.16-beta.7 (the owner: «делай все» - shop signs, chat bubbles): [interface] signs - the shops' and the chat
     // rooms' signs over the characters (the game's world windows 0x69673C, 0x6966A4) as the new look's plates
     // (win/world_signs); off: the game's own

@@ -456,6 +456,12 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceKillCounts, Text::InterfaceKillCountsHint, ""},  // 3.0.25-beta.22
         {"interface", "collection", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceCollection, Text::InterfaceCollectionHint, ""},  // 3.0.25-beta.22
+        {"interface", "refine_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceRefineChance, Text::InterfaceRefineChanceHint, ""},  // 3.0.25-beta.23
+        {"interface", "taming_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTamingChance, Text::InterfaceTamingChanceHint, ""},  // 3.0.25-beta.23
+        {"interface", "pharmacy_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfacePharmacyChance, Text::InterfacePharmacyChanceHint, ""},  // 3.0.25-beta.23
         {"interface", "signs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSigns,
          Text::InterfaceSignsHint, ""},  // 3.0.16-beta.7
         {"interface", "ground_counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1824,6 +1830,9 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.seamless_maps") return c.seamlessMaps ? "1" : "0";  // 3.0.25-beta.21
     if (k == "interface.kill_counts") return c.killCounts ? "1" : "0";      // 3.0.25-beta.22
     if (k == "interface.collection") return c.collection ? "1" : "0";       // 3.0.25-beta.22
+    if (k == "interface.refine_chance") return c.refineChance ? "1" : "0";      // 3.0.25-beta.23
+    if (k == "interface.taming_chance") return c.tamingChance ? "1" : "0";      // 3.0.25-beta.23
+    if (k == "interface.pharmacy_chance") return c.pharmacyChance ? "1" : "0";  // 3.0.25-beta.23
     if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
     if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13
     if (k == "interface.combo_window") return c.comboWindow ? "1" : "0";

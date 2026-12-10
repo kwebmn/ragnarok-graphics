@@ -1042,6 +1042,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .igl .tip .t2 { display: block; font-size: 0.9583rem; color: #9aa3b5; line-height: 1.4167rem; }
 .igl .tip .t3 { display: block; font-size: 0.9583rem; font-weight: bold; color: #f2cf7a; line-height: 1.4167rem; }
 .igl .tip .t4 { display: block; font-size: 0.9583rem; color: #9fe07c; line-height: 1.4167rem; }
+/* 3.0.25-beta.23 (RO Classic+ 7): the blacksmith's chance */
+.igl .tip .t5 { display: block; font-size: 0.9583rem; color: #9cc8ff; line-height: 1.4167rem; }
 /* 3.0.18-beta.95: «Обмін» live (uikit/trade_live) - two sides of five cells a row; its boxes are its hit places */
 .lw.trl { width: 43.3333rem; padding: 0; font-size: 1rem; box-sizing: border-box; }
 .trl .head { display: flex; align-items: center; height: 3.8333rem; padding: 0 4.3333rem 0 1.5rem; }

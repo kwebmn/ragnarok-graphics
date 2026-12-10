@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/chances.hpp"
 #include "core/hunt_stats.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/reference_pages.hpp"
@@ -40,9 +41,11 @@ std::vector<std::pair<std::string, uint32_t>> lines(const Data& d, const Texts& 
 }  // namespace
 
 std::string levelText(const Data& d, const Texts& t) {
-    const std::string lv = "Lv " + std::to_string(d.level);
-    if (d.kills < 0 || t.kills.empty()) return lv;
-    return lv + " \xC2\xB7 " + replaced(t.kills, hunt::grouped(d.kills));  // 3.0.25-beta.22
+    std::string lv = "Lv " + std::to_string(d.level);
+    if (d.kills >= 0 && !t.kills.empty()) lv += " \xC2\xB7 " + replaced(t.kills, hunt::grouped(d.kills));  // .22
+    if (d.taming >= 0 && !t.taming.empty())  // 3.0.25-beta.23: the taming chance as the server counts it
+        lv += " \xC2\xB7 " + replaced(t.taming, chances::percent(d.taming));
+    return lv;
 }
 
 Layout layout(const Data& d, const Texts& t, int centreX, int top, float scale, bool details) {

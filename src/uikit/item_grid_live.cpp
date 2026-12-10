@@ -54,7 +54,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 <div class="tip" data-hit="tip" data-if="tip" data-style-left="tipX + 'px'" data-style-top="tipY + 'px'"><div
   class="t1" data-style-color="tipColour">{{tip1}}</div><div class="t2">{{tip2}}</div><div class="t3"
   data-if="tip3 != ''">{{tip3}}</div><div
-  class="t4" data-if="tip4 != ''">{{tip4}}</div></div>
+  class="t4" data-if="tip4 != ''">{{tip4}}</div><div
+  class="t5" data-if="tip5 != ''">{{tip5}}</div></div>
 </body></rml>)RML";
 
 constexpr uint32_t kTipName = 0xEEF2F8;  // 3.0.18-beta.144: the tip's name without an element
@@ -146,6 +147,7 @@ std::vector<const char*> changed(const Model& was, const Model& now) {
     field("tip2", was.tip2, now.tip2);
     field("tip3", was.tip3, now.tip3);
     field("tip4", was.tip4, now.tip4);
+    field("tip5", was.tip5, now.tip5);  // 3.0.25-beta.23
     if (!sameList(was.tabs, now.tabs)) out.push_back("tabs");
     if (!sameList(was.acts, now.acts)) out.push_back("acts");  // 3.0.24-beta.51
     if (!sameList(was.cells, now.cells)) out.push_back("cells");
@@ -225,6 +227,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("tip2", &m.tip2);
     c.Bind("tip3", &m.tip3);
     c.Bind("tip4", &m.tip4);
+    c.Bind("tip5", &m.tip5);
     c.Bind("tabs", &m.tabs);
     c.Bind("cells", &m.cells);
     c.Bind("bodyW", &m.bodyW);  // 3.0.24-beta.48
@@ -343,6 +346,7 @@ void fill(Model& m, const iw::Layout& L, const std::vector<iw::Item>& items, con
         m.tip2 = iw::tipSecond(it, t);
         m.tip3 = it.compare;
         m.tip4 = it.market;
+        m.tip5 = it.chance;  // 3.0.25-beta.23: the blacksmith's chance
     }
 }
 

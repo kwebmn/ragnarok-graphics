@@ -21,6 +21,65 @@ const std::vector<Check>& all() {
         // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
         // 3.0.25-beta.22 (RO Classic+ 4 and 3 of the owner's pick 10.12, each its own switch): the kills for all time
         // on the target's card; «Колекція» - the cards and pets the account held, the kills
+        // 3.0.25-beta.23 (RO Classic+ 7 of the owner's pick 10.12, each its own switch): the chances as the server
+        // counts them - the refine in the tips and Equipment, taming on the target's card, Pharmacy's making list
+        {"refine_chance_25b23", "3.0.25-beta.23", "interface.refine_chance",
+         {"Refine chance in the tips and Equipment (off by default)",
+          "Шанс заточки в підказках і «Спорядженні» (вимкнено за замовчуванням)",
+          "Шанс заточки в подсказках и «Снаряжении» (выключено по умолчанию)"},
+         {"Alt+O → «Interface» → «Main» → «In detail · N ›» → «Refine chance in tips» on. Point at a weapon or "
+          "armour in the bag (Alt+E), the cart or the storage: the tip's last line, blue - «Refine to +5: 60 % · a "
+          "failure breaks it», the same chance the refiner NPC says before a refine (DEX and LUK add to it above the "
+          "safe level); a sure one without the risk words, a +20 one «Refine: +20, the highest». Accessories and "
+          "other things that are not refined: no line. Alt+Q (Equipment): after a worn slot's name «to +5: 60 %». "
+          "Off: no such lines.",
+          "Alt+O → «Інтерфейс» → «Головне» → «Детально · N ›» → «Шанс заточки в підказках» увімкнути. Наведіть на "
+          "зброю чи обладунок у сумці (Alt+E), візку або на складі: останній рядок підказки, блакитний, — «Заточка "
+          "до +5: 60 % · невдача зламає річ», той самий шанс, що каже NPC-зброяр перед заточкою (вище безпечного "
+          "рівня до нього додають DEX і LUK); напевний — без слів про ризик, на +20 — «Заточка: +20, найвища». "
+          "Прикраси й інше, що не точиться, — без рядка. Alt+Q («Спорядження»): після назви вдягнутого слоту «до +5: "
+          "60 %». Вимкнено — таких рядків немає.",
+          "Alt+O → «Интерфейс» → «Главное» → «Подробно · N ›» → «Шанс заточки в подсказках» включить. Наведите на "
+          "оружие или доспех в сумке (Alt+E), тележке или на складе: последняя строка подсказки, голубая, — «Заточка "
+          "до +5: 60 % · неудача сломает вещь», тот же шанс, что говорит NPC-оружейник перед заточкой (выше "
+          "безопасного уровня к нему добавляют DEX и LUK); верный — без слов о риске, на +20 — «Заточка: +20, "
+          "наивысшая». Украшения и прочее, что не точится, — без строки. Alt+Q («Снаряжение»): после названия "
+          "надетого слота «до +5: 60 %». Выключено — таких строк нет."}},
+        {"taming_chance_25b23", "3.0.25-beta.23", "interface.taming_chance",
+         {"Taming chance on the target card (off by default)",
+          "Шанс приручення на картці цілі (вимкнено за замовчуванням)",
+          "Шанс приручения на карточке цели (выключено по умолчанию)"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Taming chance on the target card» on. Target a "
+          "monster that can become a pet (Poring, Lunatic, Spore...): after its level «taming 22.9 %», higher as its "
+          "HP falls; a higher base level than its and more LUK help. Monsters that are not pets: no such words. Off: "
+          "as before.",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Шанс приручення на картці цілі» увімкнути. Візьміть у "
+          "ціль монстра, якого можна приручити (Poring, Lunatic, Spore...): після рівня — «приручення 22.9 %», "
+          "більше, коли його HP падає; допомагають вищий за його базовий рівень і більше LUK. Монстри, яких не "
+          "приручають, — без цих слів. Вимкнено — як раніше.",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Шанс приручения на карточке цели» включить. Возьмите в "
+          "цель монстра, которого можно приручить (Poring, Lunatic, Spore...): после уровня — «приручение 22.9 %», "
+          "больше, когда его HP падает; помогают более высокий, чем у него, базовый уровень и больше LUK. Монстры, "
+          "которых не приручают, — без этих слов. Выключено — как раньше."}},
+        {"pharmacy_chance_25b23", "3.0.25-beta.23", "interface.pharmacy_chance",
+         {"Pharmacy chance in the making list (off by default)",
+          "Шанс фармації у списку виготовлення (вимкнено за замовчуванням)",
+          "Шанс фармации в списке изготовления (выключено по умолчанию)"},
+         {"Alt+O → «Interface» → «Windows in the new look» → «Show each window (N)» → «Pharmacy chance in the making "
+          "list» on («Choice of things» on too). An Alchemist uses Pharmacy with the materials in the bag: under "
+          "each potion of the list «chance 87.5 %» (Learning Potion, Pharmacy, job level, INT, DEX, LUK; a baby's 80 "
+          "%). uaro-graphics.log: «chances: a making list of N things». Forging's list: no chance. Off: the names "
+          "alone.",
+          "Alt+O → «Інтерфейс» → «Вікна в новому вигляді» → «Показати кожне вікно (N)» → «Шанс фармації у списку "
+          "виготовлення» увімкнути («Вибір речі» теж). Алхімік застосовує Pharmacy з матеріалами в сумці: під кожним "
+          "зіллям списку — «шанс 87.5 %» (Learning Potion, Pharmacy, рівень професії, INT, DEX, LUK; у малюка 80 %). "
+          "У uaro-graphics.log: «chances: a making list of N things». Список кування — без шансу. Вимкнено — лише "
+          "назви.",
+          "Alt+O → «Интерфейс» → «Окна в новом виде» → «Показать каждое окно (N)» → «Шанс фармации в списке "
+          "изготовления» включить («Выбор вещи» тоже). Алхимик применяет Pharmacy с материалами в сумке: под каждым "
+          "зельем списка — «шанс 87.5 %» (Learning Potion, Pharmacy, уровень профессии, INT, DEX, LUK; у малыша 80 "
+          "%). В uaro-graphics.log: «chances: a making list of N things». Список ковки — без шанса. Выключено — "
+          "только названия."}},
         {"kill_counts_25b22", "3.0.25-beta.22", "interface.kill_counts",
          {"Kills for all time on the target's card (off by default)",
           "Вбито за весь час на картці цілі (вимкнено за замовчуванням)",

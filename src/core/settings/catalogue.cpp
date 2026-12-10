@@ -218,7 +218,8 @@ std::vector<Group> build() {
                          D("interface.window_opacity"), D("interface.animations"), D("interface.uaui_motion"),
                          D("interface.uaui_effects"), D("interface.cursor"),
                          D("interface.layout_per_char"), D("interface.pack_icons"), D("interface.low_hp_edge"),
-                         D("interface.element_colours"), B("interface.reference"), D("interface.settings_full"),
+                         D("interface.element_colours"), D("interface.refine_chance"),  // 3.0.25-beta.23
+                         B("interface.reference"), D("interface.settings_full"),
                          B("interface.seamless_maps")}));  // 3.0.25-beta.21
     out.push_back(group(Area::Interface, Text::InterfaceSecPanels,
                         {B("interface.character"), D("interface.view3d_buttons", "interface.character"),
@@ -248,6 +249,7 @@ std::vector<Group> build() {
                          D("interface.far_bars", "interface.mob_hp"), B("interface.boss_bars"),
                          B("interface.who_hits"), B("interface.target_ring"), B("interface.mob_card"),
                          B("interface.death_recap"), B("interface.screen_shake"), D("interface.kill_counts"),
+                         D("interface.taming_chance"),  // 3.0.25-beta.23
                          D("interface.quick_teleport"),
                          D("interface.esc_cutin"), D("interface.follow"), D("interface.skill_cells"),
                          D("interface.mouse_cell"), D("interface.wall_cell"), D("interface.ground_timers"),
@@ -284,6 +286,7 @@ std::vector<Group> build() {
                          trial("interface.vend_open_packets", "3.0.24-beta.23").need("interface.vend_setup"),
                          D("interface.menu"), D("interface.cards"), D("interface.asks"),
                          D("interface.messages"), D("interface.counts"), D("interface.picks"),
+                         D("interface.pharmacy_chance", "interface.picks"),  // 3.0.25-beta.23
                          D("interface.party_setup"), D("interface.pet"), D("interface.homun"), D("interface.merc"),
                          D("interface.social"),
                          trial("interface.party_invite", "3.0.24-beta.27").need("interface.social"),
@@ -658,6 +661,9 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     // 3.0.25-beta.22: the kills and «Колекція» - from when they are on, on this computer; where the window opens
     if (r.key == "interface.kill_counts") parts.push_back(tr(l, Text::WhyKillCounts));
     if (r.key == "interface.collection") parts.push_back(tr(l, Text::WhyCollection));
+    if (r.key == "interface.refine_chance") parts.push_back(tr(l, Text::WhyRefineChance));      // 3.0.25-beta.23
+    if (r.key == "interface.taming_chance") parts.push_back(tr(l, Text::WhyTamingChance));      // 3.0.25-beta.23
+    if (r.key == "interface.pharmacy_chance") parts.push_back(tr(l, Text::WhyPharmacyChance));  // 3.0.25-beta.23
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
     for (const std::string& p : parts) out += (out.empty() ? "" : " \xC2\xB7 ") + p;

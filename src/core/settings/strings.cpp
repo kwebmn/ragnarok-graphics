@@ -10067,6 +10067,66 @@ constexpr Entry kTexts[] = {
      "їх показують; відкривається кнопкою на блоці персонажа або своєю клавішею (спершу Ctrl+L)",
      "Заполняется с момента включения: вещи, приходящие в сумку, а также сумка, тележка и склад, когда их окна их "
      "показывают; открывается кнопкой на блоке персонажа или своей клавишей (сначала Ctrl+L)"},
+    // 3.0.25-beta.23 (RO Classic+ 7 - the owner's picks 10.12, each its own switch)
+    {Text::InterfaceRefineChance, "Refine chance in tips", "Шанс заточки в підказках", "Шанс заточки в подсказках"},
+    {Text::InterfaceRefineChanceHint,
+     "The blacksmith's chance to refine a thing one level up, as the server counts it: sure to the safe level, then "
+     "less and less up to +20; DEX and LUK help. In the tips of the bag, the cart and the storage, and after a "
+     "slot's name in Equipment. A failure above the safe level breaks the thing.",
+     "Шанс зброяра заточити річ на рівень вище, як його рахує сервер: до безпечного рівня — напевно, далі дедалі "
+     "менше аж до +20; допомагають DEX і LUK. У підказках сумки, візка й складу та після назви слоту в "
+     "«Спорядженні». Невдача вище безпечного рівня ламає річ.",
+     "Шанс оружейника заточить вещь на уровень выше, как его считает сервер: до безопасного уровня — наверняка, "
+     "дальше всё меньше до +20; помогают DEX и LUK. В подсказках сумки, тележки и склада и после названия слота в "
+     "«Снаряжении». Неудача выше безопасного уровня ломает вещь."},
+    {Text::InterfaceTamingChance, "Taming chance on the target card", "Шанс приручення на картці цілі",
+     "Шанс приручения на карточке цели"},
+    {Text::InterfaceTamingChanceHint,
+     "For a monster that can become a pet: the chance its taming item works now, as the server counts it - its own "
+     "rate, your base level against its level, your LUK and its HP (the lower, the better). After the level on the "
+     "target card.",
+     "Для монстра, якого можна приручити: шанс, що предмет приручення спрацює зараз, як його рахує сервер, — його "
+     "власний шанс, ваш базовий рівень проти його рівня, ваша LUK і його HP (чим менше, тим краще). Після рівня на "
+     "картці цілі.",
+     "Для монстра, которого можно приручить: шанс, что предмет приручения сработает сейчас, как его считает сервер, "
+     "— его собственный шанс, ваш базовый уровень против его уровня, ваша LUK и его HP (чем меньше, тем лучше). "
+     "После уровня на карточке цели."},
+    {Text::InterfacePharmacyChance, "Pharmacy chance in the making list", "Шанс фармації у списку виготовлення",
+     "Шанс фармации в списке изготовления"},
+    {Text::InterfacePharmacyChanceHint,
+     "Pharmacy's chance to make each potion, as the server counts it (Learning Potion, Pharmacy, job level, INT, "
+     "DEX, LUK, the potion itself; a baby's 80 %): under each row of the making list in Choice of things.",
+     "Шанс Pharmacy зробити кожне зілля, як його рахує сервер (Learning Potion, Pharmacy, рівень професії, INT, "
+     "DEX, LUK, саме зілля; у малюка 80 %): під кожним рядком списку виготовлення у «Виборі речі».",
+     "Шанс Pharmacy сделать каждое зелье, как его считает сервер (Learning Potion, Pharmacy, уровень профессии, "
+     "INT, DEX, LUK, само зелье; у малыша 80 %): под каждой строкой списка изготовления в «Выборе вещи»."},
+    {Text::ChanceRefineTo, "Refine to +{1}: {2}", "Заточка до +{1}: {2}", "Заточка до +{1}: {2}"},
+    {Text::ChanceRefineBreaks, "a failure breaks it", "невдача зламає річ", "неудача сломает вещь"},
+    {Text::ChanceRefineTop, "Refine: +{1}, the highest", "Заточка: +{1}, найвища", "Заточка: +{1}, наивысшая"},
+    {Text::ChanceRefineShort, "to +{1}: {2}", "до +{1}: {2}", "до +{1}: {2}"},
+    {Text::TargetTaming, "taming {1}", "приручення {1}", "приручение {1}"},
+    {Text::PickChance, "chance {1}", "шанс {1}", "шанс {1}"},
+    {Text::WhyRefineChance,
+     "For weapons and armour the blacksmith refines (not accessories and the like), up to +20; the chances are the "
+     "server's of 9.12 - a later change there needs a newer client",
+     "Для зброї й обладунків, які точить зброяр (не прикраси й подібне), до +20; шанси — серверні від 9.12, пізніша "
+     "зміна там потребує новішого клієнта",
+     "Для оружия и доспехов, которые точит оружейник (не украшения и подобное), до +20; шансы — серверные от 9.12, "
+     "более поздняя смена там требует более нового клиента"},
+    {Text::WhyTamingChance,
+     "Only for monsters that can become pets, while the target card is on; their HP from the monster's bar (full "
+     "when not known)",
+     "Лише для монстрів, яких можна приручити, поки ввімкнена картка цілі; їхнє HP — зі смужки монстра (повне, "
+     "коли невідомо)",
+     "Только для монстров, которых можно приручить, пока включена карточка цели; их HP — с полоски монстра (полное, "
+     "когда неизвестно)"},
+    {Text::WhyPharmacyChance,
+     "Only in the making list of Choice of things (that box on), for Pharmacy's potions; Forging's chance depends on "
+     "the stones chosen after it and is not shown",
+     "Лише у списку виготовлення «Вибору речі» (та галочка ввімкнена), для зілль Pharmacy; шанс кування залежить "
+     "від каменів, обраних після, і не показується",
+     "Только в списке изготовления «Выбора вещи» (та галочка включена), для зелий Pharmacy; шанс ковки зависит от "
+     "камней, выбранных после, и не показывается"},
     {Text::LoginHintBusy, "Plays in game window {1}: a login here disconnects it there",
      "Грає у вікні гри {1}: вхід тут від'єднає його там",
      "Играет в окне игры {1}: вход здесь отключит его там"},  // 3.0.21-beta.5

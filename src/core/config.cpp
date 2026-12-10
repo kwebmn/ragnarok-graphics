@@ -304,7 +304,8 @@ Config classicLook(Config c) {
                     &c.walkMark,         &c.delayRing,        &c.escCutin,         &c.follow,
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
                     &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit,
-                    &c.wallCell,         &c.seamlessMaps,     &c.killCounts,       &c.collection})
+                    &c.wallCell,         &c.seamlessMaps,     &c.killCounts,       &c.collection,
+                    &c.refineChance,     &c.tamingChance,     &c.pharmacyChance})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -945,6 +946,12 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.killCounts);
         } else if (key == "interface.collection") {  // 3.0.25-beta.22: «Колекція»
             setBool(val, c.collection);
+        } else if (key == "interface.refine_chance") {  // 3.0.25-beta.23: the blacksmith's chance in the tips
+            setBool(val, c.refineChance);
+        } else if (key == "interface.taming_chance") {  // 3.0.25-beta.23: taming on the target's card
+            setBool(val, c.tamingChance);
+        } else if (key == "interface.pharmacy_chance") {  // 3.0.25-beta.23: Pharmacy's in the making list
+            setBool(val, c.pharmacyChance);
         } else if (key == "interface.seamless_maps") {  // 3.0.25-beta.21: the world's picture kept while a map loads
             setBool(val, c.seamlessMaps);
         } else if (key == "interface.signs") {  // 3.0.16-beta.7: the shops' and chat rooms' signs as plates

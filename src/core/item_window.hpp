@@ -39,6 +39,9 @@ struct Item {
     std::string compare;
     // 3.0.11-beta.287 (the owner's feature 14): the site's market - «Ринок: від 12 000 z · лотів 3»
     std::string market;
+    // 3.0.25-beta.23 (RO Classic+ 7): the blacksmith's chance - «Заточка до +5: 60 % · невдача зламає річ»
+    // ([interface] refine_chance, win/chances_watch); "" none
+    std::string chance;
     uint32_t elementRgb = 0;  // 3.0.18-beta.144: its element's colour (0 none) - a dot in its cell, its tip's name
     // 3.0.25-beta.22: its slots (ITEM_INFO + 0x1C) - the collection book's cards (win/collection_watch)
     int cards[4] = {};

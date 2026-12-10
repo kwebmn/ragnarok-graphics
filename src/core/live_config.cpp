@@ -714,6 +714,9 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("seamless_maps", &Config::seamlessMaps);  // 3.0.25-beta.21: the world's picture while a map loads
     flagAtOnce("kill_counts", &Config::killCounts);      // 3.0.25-beta.22: the kills for all time
     flagAtOnce("collection", &Config::collection);       // 3.0.25-beta.22: «Колекція»
+    flagAtOnce("refine_chance", &Config::refineChance);      // 3.0.25-beta.23: the blacksmith's chance in the tips
+    flagAtOnce("taming_chance", &Config::tamingChance);      // 3.0.25-beta.23: taming on the target's card
+    flagAtOnce("pharmacy_chance", &Config::pharmacyChance);  // 3.0.25-beta.23: Pharmacy's in the making list
     if (file.hotbarSupplies != running.hotbarSupplies) {  // 3.0.16-beta.8: the supplies over the hotbar, at once
         u.applied.push_back(change("hotbar_supplies", flag(running.hotbarSupplies), flag(file.hotbarSupplies)));
         n.hotbarSupplies = file.hotbarSupplies;

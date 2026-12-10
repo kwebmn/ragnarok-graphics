@@ -230,11 +230,16 @@ struct Cutin {
     uint8_t type = 255;
 };
 
+// 3.0.25-beta.23 (RO Classic+ 7): the making list - 0x018d <len>.W, then 8 bytes a thing (its number .W, 0x12 .W,
+// the maker's character .L; clif_skill_produce_mix_list): its things in the list's order
+struct ProduceList {
+    std::vector<int> items;
+};
 using Event = std::variant<std::monostate, Whisper, PartyInvite, TradeRequest, GuildInvite, FriendRequest, StatusIcon,
                            Vanish, SkillCast, Hit, PartyList, PartyMember, PartyLeft, PartyHp, PartyChat, GuildChat,
                            Chat, Status, Pickup, StatusLong, Casting, Appear, PartyPos, ActorInfo, NpcSay, NpcMenu,
                            StorageCount, ShopSign, Viewpoint, GuildPos, ActorName, RoomSign, PartyExp, ShopSold,
-                           ServerList, Cutin>;
+                           ServerList, Cutin, ProduceList>;
 
 // A packet as the game took it, `size` bytes of it readable: one of the above, or nothing (another packet, one cut
 // short or naming more bytes than there are).

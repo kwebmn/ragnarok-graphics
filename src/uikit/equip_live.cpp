@@ -213,6 +213,8 @@ void fill(Model& m, const ew::Data& d, const ew::Show& sh, const ew::Texts& t, f
         SlotV v;
         v.index = i;
         v.label = t.labels[i];
+        if (d.slots[i].index > 0 && !d.slots[i].spill && !d.slots[i].chance.empty())  // 3.0.25-beta.23
+            v.label += " \xC2\xB7 " + d.slots[i].chance;
         v.hot = i == sh.hoverSlot && !sh.picking;
         v.focus = sh.pad && i == sh.focus;
         v.fits = ((sh.dropFits >> i) & 1u) != 0;
