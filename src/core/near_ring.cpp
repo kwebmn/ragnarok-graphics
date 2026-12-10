@@ -1073,7 +1073,7 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, bool ou
     return made;
 }
 
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, bool overFiller) {
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (healed) healed->assign(n, 0);
@@ -1131,7 +1131,7 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
                         ++count;
                     }
                 const float ground = count ? sum / float(count) : mean;
-                e.lid[k] = overFiller ? std::min(ground, g.cells[i].h[k]) : ground;  // the higher (up is -y)
+                e.lid[k] = ground;
             }
             wave.push_back(e);
         }
@@ -1151,6 +1151,19 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             ++made;
         }
     }
+    return made;
+}
+
+size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,
+                   std::vector<uint8_t>& leftOut) {
+    const size_t made = healFiller(ours, o, &healed);
+    if (!made) return 0;
+    std::vector<int32_t> originalOf;
+    const std::vector<uint8_t> split = splitFloor(file, healed, originalOf);
+    if (split.empty()) return made;
+    if (leftOut.size() < split.size()) leftOut.resize(split.size(), 0);
+    for (size_t t = 0; t < split.size(); ++t) leftOut[t] |= split[t];
+    ours.textures = file.textures;  // the copies' names too: the merged grid's textures in the pictures' order
     return made;
 }
 
