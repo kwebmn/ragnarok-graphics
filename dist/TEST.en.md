@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.19 — what's new · 2026-12-10
+
+- Shops: after @autotrade the game's «Disconnected from Server.» box says «Your shop trades on without you (@autotrade)» - not «A game master disconnected you». The server ends the game's connection with that very notice when a shop is left trading on its own; the driver now tells it apart by the character's own shop being open at that moment. No disconnect report goes for it, and the game does not log in again by itself (a new login to this account would close the shop). Two players' reports.
+
 # uaRO Graphics 3.0.25-beta.18 — what's new · 2026-12-10
 
 - Skills: Magnum Break's burst (and the other skills that are not a mage's) in «Redrawn» and «Redrawn, soft» is fire again - no flat white shape over it. A face of three corners the game lays over an effect stays faceted only in a mage's ice and stone (Storm Gust's spikes); the rest keep the game's own picture, tinted. A player's report.
