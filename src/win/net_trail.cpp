@@ -7,11 +7,13 @@
 #include <vector>
 
 #include "core/log_files.hpp"
+#include "core/net_reconnect.hpp"
 #include "core/version.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_logins.hpp"
 #include "win/iat.hpp"
 #include "win/log.hpp"
+#include "win/my_shop.hpp"
 #include "win/net_watch.hpp"
 #include "win/play_limit.hpp"
 #include "win/real_ddraw.hpp"
@@ -229,6 +231,12 @@ void tell(State& st, const nettrail::Drop& d) {
         LOG_INFO("net trail: not sent - the server's daily play-time limit (%d h) kicked the character", limit.hours);
         return;
     }
+    // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22: «від'єднав ігровий майстер» twice of one computer, one round trip after the
+    // game's own packet): the server's @autotrade - the shop trades on without the game, its words under the box
+    if (reconnect::causeOf(d) == reconnect::Cause::Autotrade) {
+        LOG_INFO("net trail: not sent - the character's shop trades on without the game (@autotrade)");
+        return;
+    }
     ++st.reports;
     if (!st.on) {
         LOG_INFO("net trail: not sent - [report] disconnects is off");
@@ -345,6 +353,7 @@ void packet(nettrail::Mode mode, uint16_t id, const uint8_t* data, size_t readab
     State& st = state();
     if (!st.sameExe) return;
     Locked l(st);
+    if (id == nettrail::kNoticeId) st.trail.ownShop(myshopwin::open());  // 3.0.25-beta.19: @autotrade's notice
     st.trail.packet(GetTickCount(), mode, id, data, readable);
 }
 

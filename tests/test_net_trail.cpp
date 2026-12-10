@@ -346,3 +346,36 @@ TEST(trail_the_summary_tells_of_a_game_closed_just_before) {
     CHECK(!has(t.summary(d, "", -1), "Попередній запуск гри"));
     CHECK(!has(t.summary(d, "", 700000), "Попередній запуск гри"));  // long ago: not this drop's story
 }
+
+// 3.0.25-beta.19 (R-TWJ76D, R-KQNW22: code 15 one round trip after the game's own packet, twice of one computer -
+// the server's @autotrade ends the game's connection by that notice): the character's own shop open at a notice is
+// part of the drop, also when the connection's end joins it
+TEST(trail_a_notice_while_ones_own_shop_is_open_says_so) {
+    nettrail::Trail t;
+    login(t, 0, 100);
+    const uint8_t notice[3] = {0x81, 0x00, 15};
+    t.ownShop(true);
+    t.packet(1000, Mode::Game, 0x0081, notice, sizeof notice);
+    t.received(1200, 108, 0, 0);
+    t.closed(1200, 108, Closer::AfterRecv);
+    t.polled(1200, Mode::Game, false);
+    CHECK(t.dropPending(1200));
+    nettrail::Drop d = t.takeDrop();
+    CHECK(d.notice);
+    CHECK_EQ(d.noticeCode, 15);
+    CHECK(d.vending);
+    nettrail::Trail u;
+    login(u, 0, 100);
+    u.ownShop(false);
+    u.packet(1000, Mode::Game, 0x0081, notice, sizeof notice);
+    CHECK(u.dropPending(1000 + nettrail::kNoticeJoinMs));
+    d = u.takeDrop();
+    CHECK(!d.vending);
+    nettrail::Trail w;  // a connection lost with no notice: never a shop's
+    login(w, 0, 100);
+    w.ownShop(true);
+    w.received(1200, 108, -1, 10054);
+    w.polled(1200, Mode::Game, false);
+    CHECK(w.dropPending(1200));
+    CHECK(!w.takeDrop().vending);
+}
