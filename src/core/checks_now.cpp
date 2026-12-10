@@ -19,6 +19,28 @@ const std::vector<Check>& all() {
         // Geffen's bluer than Lutie's own; the field roads' steps, Geffen's dark spots): the .15 card redone for .16
         // 3.0.25-beta.17 (the desktop check of .16 10.12 over MCP: the colours as the mock-up's, Geffen's spots gone;
         // the field roads' edge still in the tiles' steps, a road a tile wide in pieces): the card moved to .17
+        // 3.0.25-beta.20 (option 1 of 10.12, the owner's «делай по рекомендациям»; R-5CCAWA and the three deaths
+        // before it): the first map that begins while DLSS starts in the background waits for that start
+        {"dlss_first_map_25b20", "3.0.25-beta.20", "",
+         {"DLSS: the first map waits for DLSS's start, the renderer does not die",
+          "DLSS: перша карта чекає запуску DLSS, рендерер не вмирає",
+          "DLSS: первая карта ждёт запуска DLSS, рендерер не умирает"},
+         {"An NVIDIA RTX card with DLSS on (Alt+O → «Screen and renderer» → «Smoothing» → «NVIDIA DLSS»): start the "
+          "game and enter a map at once, in its first 5-8 seconds. The map's loading may stand a few seconds longer "
+          "(10 s at most), then the game goes on with DLSS. uaro-graphics.log: «DLSS: a map begins while its start "
+          "runs in the background ... the map waits for it», then «DLSS: the map waited N s for its start» and «... "
+          "ready (NVIDIA DLSS through Streamline ...)»; never «the picture stops here, restart the game».",
+          "Відеокарта NVIDIA RTX з увімкненим DLSS (Alt+O → «Екран і рендер» → «Згладжування» → «NVIDIA DLSS»): "
+          "запустіть гру й одразу увійдіть на карту, у перші 5-8 секунд. Завантаження карти може постояти на кілька "
+          "секунд довше (щонайбільше 10 с), потім гра йде далі з DLSS. У uaro-graphics.log: «DLSS: a map begins while "
+          "its start runs in the background ... the map waits for it», далі «DLSS: the map waited N s for its start» "
+          "і «... ready (NVIDIA DLSS through Streamline ...)»; ніколи «the picture stops here, restart the game».",
+          "Видеокарта NVIDIA RTX с включённым DLSS (Alt+O → «Экран и рендер» → «Сглаживание» → «NVIDIA DLSS»): "
+          "запустите игру и сразу войдите на карту, в первые 5-8 секунд. Загрузка карты может постоять на несколько "
+          "секунд дольше (не больше 10 с), потом игра идёт дальше с DLSS. В uaro-graphics.log: «DLSS: a map begins "
+          "while its start runs in the background ... the map waits for it», затем «DLSS: the map waited N s for its "
+          "start» и «... ready (NVIDIA DLSS through Streamline ...)»; никогда «the picture stops here, restart the "
+          "game»."}},
         // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22 «від'єднав ігровий майстер» right after the player's own packet): the
         // server's @autotrade in its own words, no drop report
         {"autotrade_words_25b19", "3.0.25-beta.19", "",

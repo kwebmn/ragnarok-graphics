@@ -22,4 +22,19 @@ constexpr bool quiet(uint64_t now, uint64_t mapAt, uint64_t askedAt) {
     return !mapAt || now - mapAt >= kMapQuietMs || now - askedAt >= kMostHeldMs;
 }
 
+// 3.0.25-beta.20 (option 1 of 10.12, the owner's «делай по рекомендациям»; R-5CCAWA, R-F4GZ3T, R-JW5W4N, R-U5PP9T:
+// every death of the renderer came in a game whose first map began while DLSS's start ran - 83 of 589 games, a
+// texture of the map's made on the renderer's thread while Streamline took the device on the other): a map's name
+// that comes while the start runs holds the renderer's thread for its end, kHoldMostMs at most (the game's own hang
+// watch tells at 15 s without a beat), one map at most; the picture then goes over to Streamline at once, before the
+// map's pictures
+constexpr uint64_t kHoldMostMs = 10000;
+// whether a map's name holds the thread: `starting` DLSS's start runs, `aMap` a map's name (not the login screens'
+// ""), `heldBefore` a map has waited already (a start running past it is not waited for again)
+constexpr bool holdsMap(bool starting, bool aMap, bool heldBefore) { return starting && aMap && !heldBefore; }
+// how long the hold that began at `from` may still wait at `now` (0: no more)
+constexpr uint64_t holdLeft(uint64_t now, uint64_t from) {
+    return now - from >= kHoldMostMs ? 0 : kHoldMostMs - (now - from);
+}
+
 }  // namespace uagfx::latestart

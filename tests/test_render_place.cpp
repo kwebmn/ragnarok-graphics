@@ -57,3 +57,15 @@ TEST(render_place_steps_go_to_the_renderers_sink) {
     CHECK_EQ(std::string(renderplace::stepName(renderplace::kLooks)), std::string("the textures' looks worked out"));
     CHECK_EQ(std::string(renderplace::stepName(renderplace::kShow)), std::string("the swap chain's present"));
 }
+
+// 3.0.25-beta.20: a map waiting for DLSS's start in the background (host/main.cpp holdMapForDlss) - a death meanwhile
+// tells it was the start's own
+TEST(render_place_a_map_waiting_for_dlss) {
+    renderplace::Place p;
+    p.message = uint32_t(bridge::Msg::Map);
+    p.step = renderplace::kDlssStart;
+    p.sinceMs = 1000;
+    p.done[0] = uint32_t(bridge::Msg::Present);
+    CHECK_EQ(renderplace::describe(p, 5000),
+             std::string("in Map for 4000 ms (waiting for DLSS's start in the background); before it: Present"));
+}

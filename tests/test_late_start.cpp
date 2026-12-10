@@ -21,3 +21,20 @@ TEST(late_start_keeps_out_of_a_maps_first_seconds) {
     CHECK(!quiet(54190 + 1400, 54190, 54600));         // the map's models' pictures still going up
     CHECK(kMapQuietMs >= 2500 && kMapQuietMs <= 6000 && kMostHeldMs == 30000);
 }
+
+// 3.0.25-beta.20 (option 1 of 10.12, the owner's «делай по рекомендациям»): all four of the renderer's deaths came in
+// games whose first map began while DLSS's start ran in the background (83 of 589 games) - a map's name that comes
+// while the start runs holds the renderer's thread for its end, kHoldMostMs at most (the game's own hang watch tells
+// at 15 s without a beat), one map at most; the login screens' "" holds nothing
+TEST(late_start_a_map_during_the_start_waits_for_it) {
+    using namespace latestart;
+    CHECK(holdsMap(true, true, false));    // the start runs, the first map begins: wait
+    CHECK(!holdsMap(false, true, false));  // done, or never ran
+    CHECK(!holdsMap(true, false, false));  // the login screens
+    CHECK(!holdsMap(true, true, true));    // one map waits at most: a start still running after it is not waited again
+    CHECK(holdLeft(1000, 1000) == kHoldMostMs);
+    CHECK(holdLeft(1000 + kHoldMostMs - 1, 1000) == 1);
+    CHECK(holdLeft(1000 + kHoldMostMs, 1000) == 0);
+    CHECK(holdLeft(1000 + kHoldMostMs + 500, 1000) == 0);
+    CHECK(kHoldMostMs == 10000);
+}

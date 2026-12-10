@@ -21,6 +21,7 @@ const char* stepName(uint32_t s) {
         case kLooks: return "the textures' looks worked out";
         case kCompose: return "the picture put together";
         case kShow: return "the swap chain's present";
+        case kDlssStart: return "waiting for DLSS's start in the background";
         default: return "";
     }
 }
