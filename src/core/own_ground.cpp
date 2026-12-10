@@ -295,6 +295,26 @@ bool bandFace(const std::vector<uint8_t>& band, int width, int height, float zoo
     return fillerAt(band, width, height, zoom, cx, cz);
 }
 
+size_t cornersLeftOut(const std::vector<uint32_t>& faces, size_t from, uint32_t count, size_t stride,
+                      std::vector<uint8_t>& out) {
+    out.assign(count, 0);
+    if (faces.empty() || !count || !stride) return 0;
+    const size_t span = 4 * stride, end = from + size_t(count) * stride;
+    // the first face reaching into the draw: one begun up to three corners before it too
+    auto it = std::lower_bound(faces.begin(), faces.end(), from >= span - stride ? from - (span - stride) : 0,
+                               [](uint32_t f, size_t v) { return size_t(f) < v; });
+    size_t made = 0;
+    for (; it != faces.end() && size_t(*it) < end; ++it)
+        for (size_t c = 0; c < 4; ++c) {
+            const size_t at = size_t(*it) + c * stride;
+            if (at < from || at >= end || (at - from) % stride) continue;
+            uint8_t& o = out[(at - from) / stride];
+            made += o ? 0 : 1;
+            o = 1;
+        }
+    return made;
+}
+
 uint32_t Shading::cornerOr(int i, int j, uint32_t none) const {
     i = std::clamp(i, 0, width_);
     j = std::clamp(j, 0, height_);

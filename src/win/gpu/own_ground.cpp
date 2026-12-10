@@ -468,122 +468,131 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
 // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler drawn at -30
 // over the water, the ring's lid over it): in the 3D view with the ring alone the game's ground faces over our edge
 // band (OwnGround::bandCells - the cells the ring draws healed at the ground's own height) flattened in the record's
-// upload, found once a picture on the frame's threads (each face's corners into the map's places, as ownCellOf)
+// upload, found once a picture on the frame's threads (each face's corners into the map's places, as ownCellOf).
+// 3.0.25-beta.31 (hugel's rim on .30: a dark line left in the water along the edge - the water's mirror took the
+// game's faces the picture leaves out, the filler's black 4.2 over the sea turned over it): found (findBand) with
+// «Своя земля» too, the water's mirror leaving them out as well (flushCasters)
+void Renderer::Impl::findBand(const FrameRecord& rec) {
+    if (bandMade) return;
+    bandMade = true;
+    bandRec = &rec;
+    bandFaces.clear();
+    const OwnGround* g = mapWorld.ownGround();
+    if (!g || g->bandCells.empty() || !viewToWorldValid || !camera::wideView() || !nearRingDrawn()) return;
+    CpuTime t(cpuPartTicks[kCpuOwnGroundNotes]);
+    const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
+    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const std::vector<DrawCmd>& draws = rec.draws();
+    const std::vector<uint8_t>& vb = rec.vertexBytes();
+    const size_t n = draws.size(), chunks = std::min<size_t>(n, 64);
+    if (bandParts.size() < chunks) bandParts.resize(chunks);
+    if (bandMissParts.size() < chunks) bandMissParts.resize(chunks);
+    const float* m = viewToWorld;
+    // 3.0.24-beta.101 (hugel: a dark line along its sea's edge stays - the game's walls up to the filler's 0 not
+    // caught?): what the pass saw, for its log line - draws passed over by their shape, upright faces caught
+    std::atomic<uint32_t> otherShapes{0}, uprightSeen{0}, uprightCaught{0}, nearMissed{0};
+    parallelChunks(chunks, [&](size_t k) {
+        std::vector<uint32_t>& out = bandParts[k];
+        out.clear();
+        std::vector<std::array<float, 7>>& missed = bandMissParts[k];
+        missed.clear();
+        for (size_t i = n * k / chunks; i < n * (k + 1) / chunks; ++i) {
+            const DrawCmd& d = draws[i];
+            if (d.fvf != d3d7::FVF_TL2) continue;
+            const DrawSetup& s = rec.states()[d.state];
+            if (s.ui || !s.zWrite) continue;
+            if (d.vertexCount != 4 && !quadbatch::isBatch(d.vertexCount, d.indexCount)) {
+                ++otherShapes;
+                continue;
+            }
+            if (d.vertexOffset + size_t(d.vertexCount) * sizeof(own_ground::Tl2) > vb.size()) continue;
+            const own_ground::Tl2* v = reinterpret_cast<const own_ground::Tl2*>(vb.data() + d.vertexOffset);
+            for (uint32_t q = 0; q + 4 <= d.vertexCount; q += 4) {
+                float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f}, ylo = 1e30f, yhi = -1e30f;
+                bool seen = true;
+                for (uint32_t c = 0; c < 4 && seen; ++c) {
+                    const own_ground::Tl2& at = v[q + c];
+                    if (!(at.rhw > 0.0f)) {
+                        seen = false;
+                        break;
+                    }
+                    const float vz = 1.0f / at.rhw, vx = (at.x - p.cx) * vz / p.f0, vy = (at.y - p.cy) * vz / p.f1;
+                    const float x = (vx * m[0] + vy * m[3] + vz * m[6] + m[9]) * float(axes.x);
+                    const float z = (vx * m[2] + vy * m[5] + vz * m[8] + m[11]) * float(axes.z);
+                    lo[0] = std::min(lo[0], x), hi[0] = std::max(hi[0], x);
+                    lo[1] = std::min(lo[1], z), hi[1] = std::max(hi[1], z);
+                    const float y = (vx * m[1] + vy * m[4] + vz * m[7] + m[10]) * float(axes.y);
+                    ylo = std::min(ylo, y), yhi = std::max(yhi, y);
+                }
+                if (!seen) continue;
+                const auto miss = [&](bool up) {
+                    if (missed.size() < 2)
+                        missed.push_back({lo[0], hi[0], lo[1], hi[1], ylo, yhi, up ? 1.0f : 0.0f});
+                };
+                const bool upright = hi[0] - lo[0] < 1.0f || hi[1] - lo[1] < 1.0f;
+                uprightSeen += upright ? 1u : 0u;
+                if (own_ground::bandFace(g->bandCells, g->width, g->height, g->zoom, lo, hi)) {
+                    out.push_back(uint32_t(d.vertexOffset + size_t(q) * sizeof(own_ground::Tl2)));
+                    uprightCaught += upright ? 1u : 0u;
+                } else if (!upright) {  // a face a cell wide or more both ways near the band: a wall seen askew?
+                    const float west = lo[0] - g->zoom, east = hi[0] + g->zoom;
+                    if (own_ground::fillerAt(g->bandCells, g->width, g->height, g->zoom, west, lo[1]) ||
+                        own_ground::fillerAt(g->bandCells, g->width, g->height, g->zoom, east, hi[1])) {
+                        ++nearMissed;
+                        miss(false);
+                    }
+                } else {  // 3.0.25-beta.30: an upright one by the band (a cell off it) not caught
+                    const float cx = (lo[0] + hi[0]) * 0.5f, cz = (lo[1] + hi[1]) * 0.5f, z = g->zoom;
+                    if (own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx - z, cz) ||
+                        own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx + z, cz) ||
+                        own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx, cz - z) ||
+                        own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx, cz + z))
+                        miss(true);
+                }
+            }
+        }
+    });
+    for (size_t k = 0; k < chunks; ++k) bandFaces.insert(bandFaces.end(), bandParts[k].begin(), bandParts[k].end());
+    std::sort(bandFaces.begin(), bandFaces.end());  // .25-beta.31: as the mirror's look (cornersLeftOut) wants
+    if (!bandFaces.empty() && bandLogged != mapName) {
+        bandLogged = mapName;
+        LOG_INFO("near ring: %s - %zu of the game's ground faces over our edge band left out of this picture "
+                 "(the makers' filler and black edge: the ring draws it healed at the ground's own height); "
+                 "upright faces %u seen, %u of them caught; %u faces by the band not caught; %u draws of the "
+                 "game's of another shape passed over",
+                 mapName.c_str(), bandFaces.size(), unsigned(uprightSeen), unsigned(uprightCaught),
+                 unsigned(nearMissed), unsigned(otherShapes));
+    }
+    // 3.0.25-beta.30 (hugel's rim with the ring alone): the faces by the band not caught, told once a minute
+    std::string samples;
+    size_t missedNow = 0;
+    for (size_t k = 0; k < chunks; ++k)
+        for (const std::array<float, 7>& f : bandMissParts[k]) {
+            ++missedNow;
+            if (missedNow > 4) continue;
+            char one[160];
+            std::snprintf(one, sizeof one, "%s%s x %.1f..%.1f z %.1f..%.1f y %.1f..%.1f",
+                          samples.empty() ? "" : "; ", f[6] > 0.5f ? "upright" : "flat", f[0], f[1], f[2], f[3],
+                          f[4], f[5]);
+            samples += one;
+        }
+    const ULONGLONG nowMs = GetTickCount64();
+    if (missedNow && (bandMissTold == 0 || nowMs - bandMissTold >= 60000)) {
+        bandMissTold = nowMs;
+        LOG_INFO("near ring: %s - by our edge band now: %zu faces of the game's caught, %u upright seen (%u "
+                 "caught), %u flat ones beside it not caught; not caught, e.g.: %s (the band: %d x %d cells of "
+                 "%.0f, the middle at 0)",
+                 mapName.c_str(), bandFaces.size(), unsigned(uprightSeen), unsigned(uprightCaught),
+                 unsigned(nearMissed), samples.c_str(), g->width, g->height, double(g->zoom));
+    }
+}
+
 void Renderer::Impl::dropBand(const FrameRecord& rec) {
     if (!vertexCpu) return;
-    if (!bandMade) {
-        bandMade = true;
-        bandFaces.clear();
-        const OwnGround* g = mapWorld.ownGround();
-        if (!g || !g->nearOnly || g->bandCells.empty() || !viewToWorldValid || !camera::wideView() ||
-            !nearRingDrawn())
-            return;
-        CpuTime t(cpuPartTicks[kCpuOwnGroundNotes]);
-        const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-        const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
-        const std::vector<DrawCmd>& draws = rec.draws();
-        const std::vector<uint8_t>& vb = rec.vertexBytes();
-        const size_t n = draws.size(), chunks = std::min<size_t>(n, 64);
-        if (bandParts.size() < chunks) bandParts.resize(chunks);
-        if (bandMissParts.size() < chunks) bandMissParts.resize(chunks);
-        const float* m = viewToWorld;
-        // 3.0.24-beta.101 (hugel: a dark line along its sea's edge stays - the game's walls up to the filler's 0 not
-        // caught?): what the pass saw, for its log line - draws passed over by their shape, upright faces caught
-        std::atomic<uint32_t> otherShapes{0}, uprightSeen{0}, uprightCaught{0}, nearMissed{0};
-        parallelChunks(chunks, [&](size_t k) {
-            std::vector<uint32_t>& out = bandParts[k];
-            out.clear();
-            std::vector<std::array<float, 7>>& missed = bandMissParts[k];
-            missed.clear();
-            for (size_t i = n * k / chunks; i < n * (k + 1) / chunks; ++i) {
-                const DrawCmd& d = draws[i];
-                if (d.fvf != d3d7::FVF_TL2) continue;
-                const DrawSetup& s = rec.states()[d.state];
-                if (s.ui || !s.zWrite) continue;
-                if (d.vertexCount != 4 && !quadbatch::isBatch(d.vertexCount, d.indexCount)) {
-                    ++otherShapes;
-                    continue;
-                }
-                if (d.vertexOffset + size_t(d.vertexCount) * sizeof(own_ground::Tl2) > vb.size()) continue;
-                const own_ground::Tl2* v = reinterpret_cast<const own_ground::Tl2*>(vb.data() + d.vertexOffset);
-                for (uint32_t q = 0; q + 4 <= d.vertexCount; q += 4) {
-                    float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f}, ylo = 1e30f, yhi = -1e30f;
-                    bool seen = true;
-                    for (uint32_t c = 0; c < 4 && seen; ++c) {
-                        const own_ground::Tl2& at = v[q + c];
-                        if (!(at.rhw > 0.0f)) {
-                            seen = false;
-                            break;
-                        }
-                        const float vz = 1.0f / at.rhw, vx = (at.x - p.cx) * vz / p.f0, vy = (at.y - p.cy) * vz / p.f1;
-                        const float x = (vx * m[0] + vy * m[3] + vz * m[6] + m[9]) * float(axes.x);
-                        const float z = (vx * m[2] + vy * m[5] + vz * m[8] + m[11]) * float(axes.z);
-                        lo[0] = std::min(lo[0], x), hi[0] = std::max(hi[0], x);
-                        lo[1] = std::min(lo[1], z), hi[1] = std::max(hi[1], z);
-                        const float y = (vx * m[1] + vy * m[4] + vz * m[7] + m[10]) * float(axes.y);
-                        ylo = std::min(ylo, y), yhi = std::max(yhi, y);
-                    }
-                    if (!seen) continue;
-                    const auto miss = [&](bool up) {
-                        if (missed.size() < 2)
-                            missed.push_back({lo[0], hi[0], lo[1], hi[1], ylo, yhi, up ? 1.0f : 0.0f});
-                    };
-                    const bool upright = hi[0] - lo[0] < 1.0f || hi[1] - lo[1] < 1.0f;
-                    uprightSeen += upright ? 1u : 0u;
-                    if (own_ground::bandFace(g->bandCells, g->width, g->height, g->zoom, lo, hi)) {
-                        out.push_back(uint32_t(d.vertexOffset + size_t(q) * sizeof(own_ground::Tl2)));
-                        uprightCaught += upright ? 1u : 0u;
-                    } else if (!upright) {  // a face a cell wide or more both ways near the band: a wall seen askew?
-                        const float west = lo[0] - g->zoom, east = hi[0] + g->zoom;
-                        if (own_ground::fillerAt(g->bandCells, g->width, g->height, g->zoom, west, lo[1]) ||
-                            own_ground::fillerAt(g->bandCells, g->width, g->height, g->zoom, east, hi[1])) {
-                            ++nearMissed;
-                            miss(false);
-                        }
-                    } else {  // 3.0.25-beta.30: an upright one by the band (a cell off it) not caught
-                        const float cx = (lo[0] + hi[0]) * 0.5f, cz = (lo[1] + hi[1]) * 0.5f, z = g->zoom;
-                        if (own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx - z, cz) ||
-                            own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx + z, cz) ||
-                            own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx, cz - z) ||
-                            own_ground::fillerAt(g->bandCells, g->width, g->height, z, cx, cz + z))
-                            miss(true);
-                    }
-                }
-            }
-        });
-        for (size_t k = 0; k < chunks; ++k) bandFaces.insert(bandFaces.end(), bandParts[k].begin(), bandParts[k].end());
-        if (!bandFaces.empty() && bandLogged != mapName) {
-            bandLogged = mapName;
-            LOG_INFO("near ring: %s - %zu of the game's ground faces over our edge band left out of this picture "
-                     "(the makers' filler and black edge: the ring draws it healed at the ground's own height); "
-                     "upright faces %u seen, %u of them caught; %u faces by the band not caught; %u draws of the "
-                     "game's of another shape passed over",
-                     mapName.c_str(), bandFaces.size(), unsigned(uprightSeen), unsigned(uprightCaught),
-                     unsigned(nearMissed), unsigned(otherShapes));
-        }
-        // 3.0.25-beta.30 (hugel's rim with the ring alone): the faces by the band not caught, told once a minute
-        std::string samples;
-        size_t missedNow = 0;
-        for (size_t k = 0; k < chunks; ++k)
-            for (const std::array<float, 7>& f : bandMissParts[k]) {
-                ++missedNow;
-                if (missedNow > 4) continue;
-                char one[160];
-                std::snprintf(one, sizeof one, "%s%s x %.1f..%.1f z %.1f..%.1f y %.1f..%.1f",
-                              samples.empty() ? "" : "; ", f[6] > 0.5f ? "upright" : "flat", f[0], f[1], f[2], f[3],
-                              f[4], f[5]);
-                samples += one;
-            }
-        const ULONGLONG nowMs = GetTickCount64();
-        if (missedNow && (bandMissTold == 0 || nowMs - bandMissTold >= 60000)) {
-            bandMissTold = nowMs;
-            LOG_INFO("near ring: %s - by our edge band now: %zu faces of the game's caught, %u upright seen (%u "
-                     "caught), %u flat ones beside it not caught; not caught, e.g.: %s (the band: %d x %d cells of "
-                     "%.0f, the middle at 0)",
-                     mapName.c_str(), bandFaces.size(), unsigned(uprightSeen), unsigned(uprightCaught),
-                     unsigned(nearMissed), samples.c_str(), g->width, g->height, double(g->zoom));
-        }
-    }
+    // .25-beta.31: over our own ground the game's is not drawn - its faces found for the mirror alone (flushCasters)
+    if (ownState.decided && ownState.frame && !ownState.wallsOnly && !ownState.nearOnly) return;
+    findBand(rec);
+    if (bandRec != &rec) return;  // another record's this picture
     for (const uint32_t at : bandFaces) {  // its four corners one point: nothing drawn
         if (size_t(at) + 4 * sizeof(own_ground::Tl2) > vertexCpuBytes) continue;
         own_ground::Tl2* v = reinterpret_cast<own_ground::Tl2*>(vertexCpu + at);
