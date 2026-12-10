@@ -53,6 +53,9 @@ TEST(strings_newest_texts_in_their_places) {
     CHECK_EQ(en(Text::RoextWindowX), std::string("The window's place: X"));
     CHECK(en(Text::RoextWindowPlaceHint).rfind("Where the game's window", 0) == 0);
     CHECK_EQ(en(Text::MainKeys), std::string("Keys in the game"));
+    // 3.0.25-beta.27: after the damage digits' look, before the login card's
+    CHECK(en(Text::VendOneOfSame).rfind("The same item is chosen already", 0) == 0);
+    CHECK(en(Text::LoginHintBusy).rfind("Plays in game window", 0) == 0);
     // 3.0.21-beta.7: «Settings» (Alt+O) first - the console is the laboratory
     CHECK(en(Text::MainKeysList).rfind("Alt+O - «Settings»", 0) == 0);
     CHECK(en(Text::MainKeysList).find("\nCtrl+~ (the key left of 1) - the console: trials") != std::string::npos);

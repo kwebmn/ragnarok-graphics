@@ -1,9 +1,11 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
+#include "core/item_packets.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::vendshop {
@@ -31,6 +33,15 @@ std::string withSlots(const std::string& name, int slots);
 std::string inside(const int cards[4], int slots, const std::function<std::string(int)>& cardName,
                    const std::string& freeWord);
 long long total(const std::vector<Row>& rows);                   // each chosen times its price
+// 3.0.25-beta.27 (a player via the owner 10.12: «если на вендинге есть одинаковые итемы в продаже, то когда чел тянит
+// одну штуку, то в корзину перетягиваются все такие же»): the purchase kept by each thing's place in the shop - the
+// game's own list (the session's add and take, FUN_00629da0 / FUN_00629e90) keeps one node an item number, so two
+// places of one number (a Knife and a +7 Knife) were one: each such line showed the count, the total counted each and
+// «Купити» by our own packet bought every one of them
+using Chosen = std::map<int, int>;  // a place's count
+void applyChosen(std::vector<Row>& rows, Chosen& chosen);  // each row's by its place; past the stock trimmed, gone out
+bool sameNumberChosen(const std::vector<Row>& rows, int row);  // another place of its number is in the purchase
+itempackets::Pairs picks(const std::vector<Row>& rows);         // our own purchase packet's {place, count}
 // 3.0.24-beta.21 (the spec's «Лавка торговця»: «вес после покупки»): the character's weight with the chosen things (a
 // thing of unknown weight adds nothing); too heavy past `most` (0: not known - never)
 int weightAfter(const std::vector<Row>& rows, int weightNow);

@@ -123,3 +123,38 @@ TEST(vend_shop_too_heavy_in_tenths) {
     rows[0].weight = 10;
     CHECK(!vendshop::tooHeavy(rows, 1999, 2000));        // 2000.0: as much as the bag takes
 }
+
+// 3.0.25-beta.27 (a player via the owner 10.12: «если на вендинге есть одинаковые итемы в продаже, то когда чел тянит
+// одну штуку, то в корзину перетягиваются все такие же»): the purchase kept by each thing's place in the shop - two
+// places of one item number (a Knife and a +7 Knife) are two things: one chosen leaves the other's line, the total and
+// our own purchase packet alone (the game's own list keeps one node a number - every such line showed it, and «Купити»
+// by our packet bought each)
+TEST(vend_shop_purchase_kept_by_the_place_not_the_number) {
+    std::vector<vendshop::Row> shop(3);
+    shop[0].index = 2, shop[0].id = 1201, shop[0].price = 100, shop[0].stock = 1;      // a Knife
+    shop[1].index = 5, shop[1].id = 1201, shop[1].price = 1500000, shop[1].stock = 1;  // a +7 Knife
+    shop[1].refine = 7;
+    shop[2].index = 7, shop[2].id = 501, shop[2].price = 50, shop[2].stock = 30;  // Red Potions
+    vendshop::Chosen chosen{{2, 1}};
+    vendshop::applyChosen(shop, chosen);
+    CHECK_EQ(shop[0].chosen, 1);
+    CHECK_EQ(shop[1].chosen, 0);
+    CHECK_EQ(shop[2].chosen, 0);
+    CHECK_EQ(vendshop::total(shop), 100LL);
+    const itempackets::Pairs one = vendshop::picks(shop);  // our own purchase packet's {place, count}
+    CHECK(one.size() == 1 && one[0].first == 2 && one[0].second == 1);
+    // the game's own purchase list holds one place of a number: without our packet a second place of it is refused
+    CHECK(vendshop::sameNumberChosen(shop, 1));
+    CHECK(!vendshop::sameNumberChosen(shop, 0));
+    CHECK(!vendshop::sameNumberChosen(shop, 2));
+    chosen[5] = 1;  // both, by our own packet: each its own
+    vendshop::applyChosen(shop, chosen);
+    CHECK(shop[0].chosen == 1 && shop[1].chosen == 1);
+    CHECK_EQ(vendshop::total(shop), 1500100LL);
+    CHECK_EQ(vendshop::picks(shop).size(), size_t(2));
+    // past the stock trimmed, none dropped, a place the shop no longer has dropped
+    chosen = {{5, 3}, {9, 1}, {7, 0}};
+    vendshop::applyChosen(shop, chosen);
+    CHECK(shop[0].chosen == 0 && shop[1].chosen == 1 && shop[2].chosen == 0);
+    CHECK(chosen.size() == 1 && chosen.count(5) == 1 && chosen.at(5) == 1);
+}

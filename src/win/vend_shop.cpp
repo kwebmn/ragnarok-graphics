@@ -130,6 +130,8 @@ struct State {
     std::map<uint32_t, std::string> signs;  // the shops' signs by their merchants' accounts
     std::vector<Thing> things;
     std::vector<vs::Row> rows;
+    vs::Chosen chosen;        // 3.0.25-beta.27: the purchase by its things' places (the game's own list: by numbers)
+    uint32_t chosenShop = 0;  // whose purchase it is (its merchant's account), 0 none
     vs::Show show;
     vs::Layout layout;
     std::string key;
@@ -250,17 +252,30 @@ std::vector<Thing> readList(const State& s, uint32_t headAt) {
     return out;
 }
 
-// The shop's things, each with how many of it the purchase has (matched as the game matches: by the number's words)
+// The shop's things, each with how many of it the purchase has - by its place in the shop. 3.0.25-beta.27 (a player via
+// the owner 10.12: «если на вендинге есть одинаковые итемы в продаже, то когда чел тянит одну штуку, то в корзину
+// перетягиваются все такие же»): it was the game's own list matched by the number's words - every thing of one number
+// showed the count, the total counted each, «Купити» by our own packet bought each
 void readShop(State& s) {
     s.things = readList(s, kThings);
-    const std::vector<Thing> bought = readList(s, kPurchase);
     s.rows.clear();
-    for (Thing& t : s.things) {
-        t.row.chosen = 0;
-        for (const Thing& b : bought)
-            if (b.digits == t.digits) t.row.chosen += b.row.stock;  // a purchase node's count: how many chosen
-        s.rows.push_back(t.row);
-    }
+    for (const Thing& t : s.things) s.rows.push_back(t.row);
+    vs::applyChosen(s.rows, s.chosen);
+}
+
+// A shop shown anew (its things read): its purchase as the game's own list has it - a node by its place, when the
+// shop's thing there is of the node's number (one node a number; the game clears its list at its «Купити» and
+// «Скасувати» and the shop's end - FUN_0061e4c0 - a node of another shop's not taken)
+void seedChosen(State& s, uint32_t account) {
+    s.chosenShop = account;
+    s.chosen.clear();
+    for (const Thing& b : readList(s, kPurchase))
+        for (const Thing& t : s.things)
+            if (b.row.stock > 0 && t.row.index == b.row.index && t.digits == b.digits)
+                s.chosen[b.row.index] += b.row.stock;
+    vs::applyChosen(s.rows, s.chosen);
+    if (!s.chosen.empty() && s.told++ < 40)
+        LOG_INFO("vending: the game's own purchase had %zu thing(s) - taken by their places", s.chosen.size());
 }
 
 // 3.0.18-beta.138 (the owner: a thing not seen into): a ware's item card - the game's own (UI window 0xC, its
@@ -327,6 +342,8 @@ void block(const State& s, HWND game) {
 void hide(State& s) {
     if (s.shown) uapad::gamewindow::setBlocked(Blocker::Vending, nullptr, nullptr, false);
     s.shown = false;
+    s.chosenShop = 0;  // 3.0.25-beta.27: shown again - its purchase read anew from the game's own list
+    s.chosen.clear();
 }
 
 void refresh() {  // the purchase window's own list and total made again from the session's
@@ -337,6 +354,13 @@ void refresh() {  // the purchase window's own list and total made again from th
 void more(State& s, int row, int many) {
     if (row < 0 || row >= int(s.things.size()) || !knownFunctions(s)) return;
     const vs::Row& r = s.things[size_t(row)].row;
+    if (!g_packets && vs::sameNumberChosen(s.rows, row)) {  // 3.0.25-beta.27: the game's own list holds one place a
+        s.refusedHint = say(settings::Text::VendOneOfSame);  // number - its «Купити» would buy the other one twice
+        s.refusedAt = GetTickCount64();
+        if (s.told++ < 40) LOG_INFO("vending: #%d + refused - another of its number in the game's own purchase", r.id);
+        s.key.clear();
+        return;
+    }
     const long long sum = vs::total(s.rows), zeny = int32_t(read32(kZeny));
     int n = 0;
     vs::Row probe = s.rows[size_t(row)];
@@ -367,6 +391,7 @@ void more(State& s, int row, int many) {
     const uint32_t count = uint32_t(n);
     std::memcpy(info + 0x10, &count, 4);
     reinterpret_cast<ListFn>(uintptr_t(kAdd))(kSession, info);
+    s.chosen[r.index] += n;  // 3.0.25-beta.27: by its place
     refresh();
     if (s.told++ < 40) LOG_INFO("vending: #%d +%d into the purchase (the session's own add)", r.id, n);
     readShop(s);
@@ -383,6 +408,7 @@ void less(State& s, int row, int many) {
     const uint32_t count = uint32_t(n);
     std::memcpy(info + 0x10, &count, 4);
     reinterpret_cast<ListFn>(uintptr_t(kTake))(kSession, info);
+    if ((s.chosen[r.index] -= n) <= 0) s.chosen.erase(r.index);  // 3.0.25-beta.27: by its place
     refresh();
     if (s.told++ < 40) LOG_INFO("vending: #%d -%d out of the purchase (the session's own take)", r.id, n);
     readShop(s);
@@ -409,9 +435,7 @@ void buy(State& s, const char* by) {
     }
     const uint32_t things = thingsWindow();
     const uint32_t merchant = things ? read32(things + kShopAccount) : 0;
-    itempackets::Pairs rows;
-    for (const vs::Row& r : s.rows)
-        if (r.chosen > 0) rows.push_back({uint16_t(r.index), uint16_t(r.chosen)});
+    const itempackets::Pairs rows = vs::picks(s.rows);  // 3.0.25-beta.27: each chosen place its own
     if (!merchant || rows.empty()) return;
     const itemactions::Result res = itemnet::vend(merchant, rows);
     if (s.told++ < 40)
@@ -462,6 +486,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetH = targetHeight;
     s.padNow = uapad::runtime::navLook().shown;  // .210: the keys too
     readShop(s);
+    if (account != s.chosenShop) seedChosen(s, account);  // 3.0.25-beta.27
     s.show.zeny = int32_t(read32(kZeny));
     if (g_packets) {  // 3.0.24-beta.18: our purchase's answer - the things came: the shop closed by its own cancel;
         itemnet::frame();  // refused or unanswered: why, in the hint's place
@@ -569,7 +594,8 @@ static void liveFrame(State& s) {
     if (!s.live.made()) return;
     const vs::Texts t = texts(s, s.uiAccount);
     std::vector<VendRowView> rows;
-    for (const vs::Row& r : s.rows) {
+    for (size_t i = 0; i < s.rows.size(); ++i) {
+        const vs::Row& r = s.rows[i];
         VendRowView v;
         v.name = r.refine > 0 ? "+" + std::to_string(r.refine) + " " + r.name : r.name;
         v.inside = r.inside;
@@ -580,7 +606,8 @@ static void liveFrame(State& s) {
         v.price = vs::money(r.price) + " z";
         v.chosen = r.chosen;
         const vs::Refusal why = vs::refusal(r, vs::total(s.rows), s.show.zeny);  // 3.0.23-beta.1
-        v.canMore = why == vs::Refusal::None;
+        // 3.0.25-beta.27: without our packet a second place of one number refused (the game's list holds one)
+        v.canMore = why == vs::Refusal::None && (g_packets || !vs::sameNumberChosen(s.rows, int(i)));
         v.dear = why == vs::Refusal::Zeny;
         if (r.icon && r.icon->width > 0) v.icon = uaui::picture(r.icon, uaui::stamp(r.icon), s.iconPrev[r.icon]);
         rows.push_back(v);
