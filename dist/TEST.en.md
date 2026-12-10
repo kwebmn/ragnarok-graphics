@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.28 — what's new · 2026-12-10
+
+- «Storage» and the other item windows: the icons of many things seen for the first time (a Kafra storage opened after the game's start) came a few at a time over 10-12 seconds. Now they are read ahead every frame within the same small share of the frame's time - all of them in a second or two, the game as smooth as before.
+
 # uaRO Graphics 3.0.25-beta.27 — what's new · 2026-12-10
 
 - «Shop» (buying from a merchant's shop): with two or more of the same item for sale (two Knives, a Knife and a +7 Knife), choosing one marked every one of them, the total counted each, and «Buy» bought them all. Now each line is its own: only the one you chose is marked and bought.
