@@ -674,6 +674,28 @@ TEST(own_ground_a_face_over_the_edge_band) {
     CHECK(!own_ground::bandFace({}, w, h, zoom, topLo, topHi));  // no band known
 }
 
+// 3.0.25-beta.31 (hugel's rim, .30's dark line left in the water: the water's mirror took the game's faces over the
+// band the picture leaves out): a draw's corners in the faces left out (their first corners' places in the record,
+// ascending, four corners each) - 1 each, the others 0
+TEST(own_ground_corners_of_faces_left_out) {
+    const size_t stride = 40;                                // a corner's bytes
+    const std::vector<uint32_t> faces = {400, 1200, 1360};  // the faces from the record's corners 10, 30 and 34
+    std::vector<uint8_t> out;
+    // a draw of corners 8 .. 39 (from byte 320): the faces' corners 10-13, 30-33, 34-37 in it - 2-5, 22-25, 26-29
+    CHECK_EQ(own_ground::cornersLeftOut(faces, 320, 32, stride, out), size_t(12));
+    CHECK(out.size() == 32);
+    CHECK(!out[0] && !out[1] && out[2] && out[5] && !out[6] && !out[21] && out[22] && out[29] && !out[30]);
+    // a draw before them all and one after them: none
+    CHECK_EQ(own_ground::cornersLeftOut(faces, 0, 8, stride, out), size_t(0));
+    CHECK(out.size() == 8 && std::count(out.begin(), out.end(), uint8_t(1)) == 0);
+    CHECK_EQ(own_ground::cornersLeftOut(faces, 1600, 8, stride, out), size_t(0));
+    // a face begun before the draw (corners 10-13, the draw from 12): its corners in it alone
+    CHECK_EQ(own_ground::cornersLeftOut(faces, 480, 4, stride, out), size_t(2));
+    CHECK(out[0] && out[1] && !out[2] && !out[3]);
+    CHECK_EQ(own_ground::cornersLeftOut({}, 320, 32, stride, out), size_t(0));  // none left out
+    CHECK(out.size() == 32);
+}
+
 // 3.0.24-beta.99: a vertex on our map's outline at a whole corner - its corner (the renderer waves a neighbour's water
 // there as the game's own)
 TEST(own_ground_a_corner_on_our_outline) {

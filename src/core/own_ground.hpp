@@ -93,6 +93,11 @@ bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float z
 // `band` (width x height, 1 a cell the near ring draws in its place: our filler and blackened edge, healed) - a top
 // whose middle is in a band cell, an upright one (under a unit across) with a band cell on either side of it
 bool bandFace(const std::vector<uint8_t>& band, int width, int height, float zoom, const float lo[2], const float hi[2]);
+// 3.0.25-beta.31 (hugel's rim: the water's mirror took the game's faces over the band the picture leaves out): a draw's
+// corners (`count` from the record's byte `from`, `stride` bytes each) in the faces left out (`faces`: their first
+// corners' bytes in the record, ascending; four corners each) - out[i] 1 for each such corner, 0 the others; how many
+size_t cornersLeftOut(const std::vector<uint32_t>& faces, size_t from, uint32_t count, size_t stride,
+                      std::vector<uint8_t>& out);
 // 3.0.4-beta.32 (R-Q3W727: a minute still in prontera, 3571 of 3600 pictures made anew for the models' colours): the
 // colours learnt from the game's models (own_models::Learning::changes, made then and now) reach the far models at
 // most every kModelsColoursEvery pictures - the game lights its swaying cherry trees, turning signs and clock hands

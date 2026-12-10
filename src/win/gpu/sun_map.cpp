@@ -9,6 +9,7 @@
 #include "core/d3d7.hpp"
 #include "core/daylight.hpp"
 #include "core/game_camera.hpp"
+#include "core/own_ground.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/gpu/threads.hpp"
 #include "win/log.hpp"
@@ -85,12 +86,19 @@ void Renderer::Impl::noteGameCasters() {
 
 // 3.0.20-beta.37 (the owner's «6,7,8,9», 9 - the frame's work on more threads): a game's opaque draw's casters (as
 // noteCaster worked them out at the draw) into a chunk's own lists - on any of the frame's threads
+// 3.0.25-beta.31 (hugel's rim on .30: a dark line in the water along the map's edge - the filler's black 4.2 over the
+// sea turned over it): `band` (Renderer::Impl::findBand) the game's ground faces the picture leaves out where the
+// near ring draws our edge band - their triangles none (`bandLeft` how many)
 static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& s, const camera::Projection& p,
-                     const float* m, std::vector<float>& sunVerts, std::vector<Renderer::Impl::SunCaster>& sunCasters) {
+                     const float* m, const std::vector<uint32_t>* band, std::vector<float>& sunVerts,
+                     std::vector<Renderer::Impl::SunCaster>& sunCasters, uint32_t& bandLeft) {
     if (d.primitive != d3d7::PT_TRIANGLELIST && d.primitive != d3d7::PT_TRIANGLESTRIP) return;
     const std::vector<uint8_t>& vb = rec.vertexBytes();
     const size_t stride = FrameRecord::stride(d.fvf);
     if (d.vertexOffset + size_t(d.vertexCount) * stride > vb.size()) return;
+    thread_local std::vector<uint8_t> leftOut;
+    const bool banded = band && d.fvf == d3d7::FVF_TL2 &&
+                        own_ground::cornersLeftOut(*band, d.vertexOffset, d.vertexCount, stride, leftOut) > 0;
     // 3.0.19-beta.26: far off in the 3D view - none. 3.0.24-beta.135 (R-DBYJYP «мигает отражение в воде», gef_fild07;
     // measured with a still camera: the water by the far shore 5.95 % of its pixels changing frame to frame, 0.02 %
     // with [view3d] fast_ground off): by each triangle's corners, not the draw's first - the game's ground cells come
@@ -127,8 +135,16 @@ static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& 
         sunVerts.insert(sunVerts.end(), out, out + 6);
         return true;
     };
+    const auto left = [&](uint32_t k) {  // .25-beta.31: a corner of a face left out
+        const uint32_t at = d.indexCount ? (d.firstIndex + k < ix.size() ? ix[d.firstIndex + k] : 0xFFFFu) : k;
+        return at < leftOut.size() && leftOut[at] != 0;
+    };
     for (uint32_t t = 0; t < triangles; ++t) {
         const uint32_t base = strip ? t : t * 3;
+        if (banded && (left(base) || left(base + 1) || left(base + 2))) {
+            ++bandLeft;
+            continue;
+        }
         const size_t before = sunVerts.size();
         if (!put(base) || !put(base + 1) || !put(base + 2)) sunVerts.resize(before);
     }
@@ -164,17 +180,30 @@ void Renderer::Impl::flushCasters() {
     CpuTime t(cpuPartTicks[kCpuCasters]);  // in no other part's span (the models' put theirs without it)
     const FrameRecord& rec = *casterRec;
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
+    // 3.0.25-beta.31: the game's faces the picture leaves out over our edge band (the near ring draws it) - none in
+    // the water's mirror either; worked out here if no draw of the record's came to it yet
+    findBand(rec);
+    const std::vector<uint32_t>* band = bandRec == &rec && !bandFaces.empty() ? &bandFaces : nullptr;
     const size_t n = casterDraws.size(), chunks = std::min<size_t>(n, 64);
     if (casterParts.size() < chunks) casterParts.resize(chunks);
     parallelChunks(chunks, [&](size_t k) {
         CasterPart& part = casterParts[k];
         part.verts.clear();
         part.casters.clear();
+        part.bandLeft = 0;
         for (size_t i = n * k / chunks; i < n * (k + 1) / chunks; ++i) {
             const DrawCmd& d = *casterDraws[i];
-            casterOf(rec, d, rec.states()[d.state], p, viewToWorld, part.verts, part.casters);
+            casterOf(rec, d, rec.states()[d.state], p, viewToWorld, band, part.verts, part.casters, part.bandLeft);
         }
     });
+    uint32_t bandLeft = 0;
+    for (size_t k = 0; k < chunks; ++k) bandLeft += casterParts[k].bandLeft;
+    if (bandLeft && bandMirrorLogged != mapName) {
+        bandMirrorLogged = mapName;
+        LOG_INFO("world reflections: %s - %u triangles of the game's ground over our edge band left out of the "
+                 "water's mirror too (the picture has none of them: the near ring draws the band)",
+                 mapName.c_str(), unsigned(bandLeft));
+    }
     for (size_t k = 0; k < chunks; ++k) {  // in the draws' order, as many as kMostSunVerts
         const CasterPart& part = casterParts[k];
         const uint32_t base = uint32_t(sunVerts.size() / 6);
