@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.25-beta.24 — what's new · 2026-12-10
+
+- Smart Cast (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Skills on what is under the cursor». A skill's key casts it at once on the monster or player under the cursor, on a member's row of the party panel, a ground skill on the cell under the cursor - no second click. Nothing fit under the cursor, or Ctrl held with the key: the game's aim as before. The 3D view keeps its crosshair.
+- Buffs on the party panel (taken from RO Classic+): Alt+O → «Interface» → «Panels on the screen» → «In detail · N ›» → under «Party»: «Buffs on the party panel». «All» as before; «Mine, with seconds» - only the buffs the character cast, the seconds left on each; «Off» - none. A click on a member's row that casts the waiting skill now ends the game's aim.
+
 # uaRO Graphics 3.0.25-beta.23 — what's new · 2026-12-10
 
 - Refine chance (taken from RO Classic+, its own box, off by default): Alt+O → «Interface» → «Main» → «In detail · N ›» → «Refine chance in tips». A weapon's or armour's tip in the bag, the cart and the storage says «Refine to +5: 60 % · a failure breaks it», Equipment after a slot's name «to +5: 60 %». The same chance the refiner NPC says: sure to the safe level, then less up to +20; above the safe level DEX and LUK help.
