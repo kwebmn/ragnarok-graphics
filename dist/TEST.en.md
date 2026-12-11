@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.25-beta.46 — what's new · 2026-12-12
+
+- Four Christmas additions, each its own box, all off: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›». They show in the holiday's days (15.12 to 15.01); before that with «Holiday» → «Always».
+- «Lutie's tree in other towns»: the decorated tree stands on the squares of Payon, Geffen, Alberta, Aldebaran and Juno too - by the fountain in Geffen and Alberta (instead of the lamp post), by the clock tower in Aldebaran, before the palace in Payon, in the middle of the square in Juno. It shows the next time you enter the town.
+- «The first star on Christmas Eve»: on 24 December at dusk a bright star rises in the 3D view's sky before all the others, low over where the sun went down. It shines all night and hides behind the clouds.
+- «Santa hats on the characters»: the characters with nothing on top of the head wear the game's Santa Hat - yours and everyone you meet, on this computer alone: others see them as they are.
+- «Santa's sleigh in the night sky»: at night Lutie's sleigh flies across the 3D view's sky ahead of where you look, once every two and a half minutes: two pairs of Lutie's reindeer pull it, Santa rides in it. Its own boxes under it: «The sleigh's golden trail» (golden sparks behind) and «The sleigh's bells» (with «Sounds of the world» - louder as it nears, from the side it comes from). Direct3D 12 alone, under the open sky.
+
 # uaRO Graphics 3.0.25-beta.45 — what's new · 2026-12-11
 
 - Wind ripples on the snow: with «Ripples on the roads too» off, the streets no longer show a faint ripple for a second after you enter a map (it came in with the roads and went again). The ripples on the open snow, and with the box on on the roads too, come in with the roads as in 3.0.25-beta.44.
