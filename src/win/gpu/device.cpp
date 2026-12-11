@@ -3215,6 +3215,11 @@ void Renderer::execute(const FrameRecord& record) {
         Impl::CpuTime t(m.geometryTicks);  // 3.0.19-beta.26
         m.prepareGeometry(record);
     }
+    // 3.0.25-beta.32 (hugel's rim with the ring alone: the game's black edge left) - the faces over our edge band left
+    // out from the record's first upload: draw() did it after a list began anew alone (makeRoom's ring of descriptors
+    // full), the ground's draws before it drawn whole; each record's own (a frame cut by a full record: anew)
+    m.bandMade = false;
+    m.dropBand(record);
     if (m.pick.looking() && m.ai) {  // 2.3: the AI textures under the cursor, the one on top first (2.3.1: all of them)
         std::vector<uint32_t> opaque, blended;
         for (int k : pick::drawsAt(record, m.pick.x(), m.pick.y(), [&m](const DrawCmd& d) {

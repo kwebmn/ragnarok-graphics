@@ -1996,10 +1996,9 @@ struct Renderer::Impl {
     // the record's upload (vertexCpu) - found once a picture (bandFaces: their first vertices' byte offsets), the ring
     // drawing that band healed at the ground's own height
     void dropBand(const FrameRecord& rec);
-    // 3.0.25-beta.31: the faces over the band found once a picture (bandFaces, ascending; bandRec the record's) - for
-    // the picture (dropBand) and the water's mirror (flushCasters)
+    // 3.0.25-beta.31: the faces over the band found once a record (bandFaces, ascending) - for the picture (dropBand)
+    // and the water's mirror (flushCasters)
     void findBand(const FrameRecord& rec);
-    const FrameRecord* bandRec = nullptr;
     std::string bandMirrorLogged;  // the map whose mirror's left out faces are in the log
     bool bandMade = false;
     std::vector<uint32_t> bandFaces;

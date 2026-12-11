@@ -181,9 +181,9 @@ void Renderer::Impl::flushCasters() {
     const FrameRecord& rec = *casterRec;
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     // 3.0.25-beta.31: the game's faces the picture leaves out over our edge band (the near ring draws it) - none in
-    // the water's mirror either; worked out here if no draw of the record's came to it yet
+    // the water's mirror either; worked out here if the record's start did not (over our own ground)
     findBand(rec);
-    const std::vector<uint32_t>* band = bandRec == &rec && !bandFaces.empty() ? &bandFaces : nullptr;
+    const std::vector<uint32_t>* band = !bandFaces.empty() ? &bandFaces : nullptr;
     const size_t n = casterDraws.size(), chunks = std::min<size_t>(n, 64);
     if (casterParts.size() < chunks) casterParts.resize(chunks);
     parallelChunks(chunks, [&](size_t k) {

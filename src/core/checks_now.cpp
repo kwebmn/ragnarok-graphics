@@ -34,8 +34,9 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.30 (hugel's rim, the desktop over MCP 10.12 night, «Своя земля» on: a white strip 4.5 over the
         // sea along the map's east edge, a black band under it): our edge band healed at the ground's own height, our
         // own ground's faces over it left out; 3.0.25-beta.31 (the desktop on .30 11.12: a dark line left in the water
-        // there - the filler's black 4.2 over the sea in the water's mirror): the mirror leaves those faces out too
-        {"hugel_rim_25b31", "3.0.25-beta.31", "",
+        // there - the filler's black 4.2 over the sea in the water's mirror): the mirror leaves those faces out too;
+        // 3.0.25-beta.32: with the ring alone from the record's first upload (the ground's first draws had them)
+        {"hugel_rim_25b32", "3.0.25-beta.32", "",
          {"Hugel: the sea runs on past the map's east edge - no strip over it, no dark line in it",
           "Хугель: море тягнеться далі за східний край карти — без смуги над ним і темної лінії в ньому",
           "Хугель: море продолжается за восточный край карты — без полосы над ним и тёмной линии в нём"},

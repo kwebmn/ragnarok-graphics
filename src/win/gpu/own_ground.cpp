@@ -475,7 +475,6 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
 void Renderer::Impl::findBand(const FrameRecord& rec) {
     if (bandMade) return;
     bandMade = true;
-    bandRec = &rec;
     bandFaces.clear();
     const OwnGround* g = mapWorld.ownGround();
     if (!g || g->bandCells.empty() || !viewToWorldValid || !camera::wideView() || !nearRingDrawn()) return;
@@ -589,10 +588,10 @@ void Renderer::Impl::findBand(const FrameRecord& rec) {
 
 void Renderer::Impl::dropBand(const FrameRecord& rec) {
     if (!vertexCpu) return;
-    // .25-beta.31: over our own ground the game's is not drawn - its faces found for the mirror alone (flushCasters)
-    if (ownState.decided && ownState.frame && !ownState.wallsOnly && !ownState.nearOnly) return;
+    // .25-beta.31: over our own ground the game's is not drawn - its faces found for the mirror alone (flushCasters);
+    // .25-beta.32: at the record's start (execute) by the last picture's
+    if (ownState.decided ? ownState.frame && !ownState.wallsOnly && !ownState.nearOnly : ownShownLast) return;
     findBand(rec);
-    if (bandRec != &rec) return;  // another record's this picture
     for (const uint32_t at : bandFaces) {  // its four corners one point: nothing drawn
         if (size_t(at) + 4 * sizeof(own_ground::Tl2) > vertexCpuBytes) continue;
         own_ground::Tl2* v = reinterpret_cast<own_ground::Tl2*>(vertexCpu + at);
