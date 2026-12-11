@@ -52,6 +52,39 @@ const std::vector<Check>& all() {
         // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
         // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
         // roads and stay
+        // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 4): Lutie's tree on five more
+        // towns' squares, its own box, off by default
+        {"town_trees_25b46", "3.0.25-beta.46", "effects.holiday_town_trees",
+         {"Lutie's tree on the squares of Payon, Geffen, Alberta, Aldebaran and Juno",
+          "Ялинка Лютьє на площах Пайона, Гефена, Альберти, Альдебарана й Юнони",
+          "Ёлка Лютье на площадях Пайона, Гефена, Альберты, Альдебарана и Юноны"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» on → «In detail · N ›»: tick «Lutie's "
+          "tree in other towns»; before 15.12 also «Holiday» → «Always». Enter each town anew and look: Geffen - "
+          "the flowerbed north-west of the fountain (113, 55), its lamp post gone; Alberta - the square's north-west "
+          "flowerbed (109, 65), its lamp post gone; Aldebaran - the stand by the clock tower's steps (145, 125) in "
+          "place of its small tree; Payon - the lawn before the palace (144, 223); Juno - the middle of the square's "
+          "emblem (157, 168). Each the same decorated tree as Prontera's, its lights twinkling, green under the "
+          "winter's snow; turn the camera round it - it does not vanish at the screen's edge. uaro-graphics.log: "
+          "«holiday: ...geffen.rsw - Lutie's tree on its square (29 models, 13 twinkles ...)». The box off and the "
+          "town entered anew: the square as before, its lamp post or tree back.",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» увімкнені → «Детально · N ›»: "
+          "позначте «Ялинка Лютьє в інших містах»; до 15.12 ще «Свято» → «Завжди». Знову зайдіть у кожне місто й "
+          "подивіться: Гефен — клумба на північний захід від фонтана (113, 55), її ліхтаря немає; Альберта — "
+          "північно-західна клумба площі (109, 65), її ліхтаря немає; Альдебаран — підставка біля сходів годинникової "
+          "вежі (145, 125) замість її деревця; Пайон — галявина перед палацом (144, 223); Юнона — середина "
+          "емблеми на площі (157, 168). Скрізь та сама прикрашена ялинка, що й у Пронтері, вогники мерехтять, зелена "
+          "під зимовим снігом; поверніть камеру довкола — вона не зникає біля краю екрана. У uaro-graphics.log: "
+          "«holiday: ...geffen.rsw - Lutie's tree on its square (29 models, 13 twinkles ...)». Галочку знято й місто "
+          "зайдено знову — площа як раніше, ліхтар чи деревце на місці.",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте» включены → «Подробно · N ›»: "
+          "отметьте «Ёлка Лютье в других городах»; до 15.12 ещё «Праздник» → «Всегда». Снова зайдите в каждый "
+          "город и посмотрите: Гефен — клумба к северо-западу от фонтана (113, 55), её фонаря нет; Альберта — "
+          "северо-западная клумба площади (109, 65), её фонаря нет; Альдебаран — подставка у ступеней часовой башни "
+          "(145, 125) вместо её деревца; Пайон — лужайка перед дворцом (144, 223); Юнона — середина эмблемы на "
+          "площади (157, 168). Везде та же украшенная ёлка, что и в Пронтере, огоньки мерцают, зелёная под зимним "
+          "снегом; поверните камеру вокруг — она не пропадает у края экрана. В uaro-graphics.log: «holiday: "
+          "...geffen.rsw - Lutie's tree on its square (29 models, 13 twinkles ...)». Галочка снята и город зайден "
+          "снова — площадь как раньше, фонарь или деревце на месте."}},
         {"splashes_dry_25b43", "3.0.25-beta.43", "effects.splashes",
          {"Splashes from steps: none on dry ground, in shallow water as before",
           "Бризки від кроків: жодних на сухій землі, у мілкій воді — як і були",

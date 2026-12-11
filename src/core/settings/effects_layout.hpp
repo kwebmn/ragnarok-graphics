@@ -8,8 +8,9 @@ namespace uagfx::settings {
 // 2.4: up to four boxes under one - the parts of what an effect draws, each its own (the water's foam, glints...).
 // 3.0.15-beta.11: 6 (the mages' effects), 4 before; 3.0.16-beta.27 7 (mage_soft); 3.0.25-beta.5 14 (the seasons'),
 // 3.0.25-beta.6 21
-constexpr int kLayoutChecks = 37;  // 3.0.25-beta.13: the seasons' 28; .14 29 (the game's sakura); .15 31; .21 33
-                                    // (the snowmen, Lutie's tune); .35 36 (the drifts)
+constexpr int kLayoutChecks = 38;  // 3.0.25-beta.13: the seasons' 28; .14 29 (the game's sakura); .15 31; .21 33
+                                    // (the snowmen, Lutie's tune); .35 36 (the drifts); .44 37 (the ripples on the
+                                    // roads); .46 38 (the tree in five more towns)
 struct EffectLayout {
     const char* box;
     const char* checks[kLayoutChecks];

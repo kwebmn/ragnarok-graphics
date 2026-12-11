@@ -8,6 +8,7 @@
 
 #include "core/game_camera.hpp"
 #include "core/holiday.hpp"
+#include "core/holiday_tree.hpp"
 #include "core/holiday_sprites.hpp"
 #include "core/outdoors.hpp"
 #include "win/gpu/impl.hpp"
@@ -43,9 +44,9 @@ bool Renderer::Impl::garlandsWanted() const {
 }
 
 // 3.0.25-beta.41: as win/updates_hook puts the tree into Prontera's map - the seasons on, [effects] holiday_tree, the
-// holiday's days
+// holiday's days; 3.0.25-beta.46 the five towns' by [effects] holiday_town_trees
 bool Renderer::Impl::holidayTreeShown() const {
-    if (!effects.seasons || !effects.holidayTree) return false;
+    if (!effects.seasons || !holiday::treeShown(mapName, effects.holidayTree, effects.holidayTownTrees)) return false;
     const Clock c = localClock();
     return holiday::on(effects.holiday, c.month, c.day);
 }
