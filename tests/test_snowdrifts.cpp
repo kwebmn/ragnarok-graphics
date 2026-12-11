@@ -288,3 +288,32 @@ TEST(snowdrifts_are_told_once_their_cells_have_come) {
     CHECK(snowdrifts::toldOf(snowdrifts::lookOf(false, false, false, 0, 100, 0.8f, wind), false, true) == 0);
     CHECK(snowdrifts::toldOf(snowdrifts::lookOf(true, true, true, 1, 100, 0.1f, wind), false, true) == 0);
 }
+
+// 3.0.25-beta.44 (the owner 11.12 on the ripples a map showed with going a few seconds later, «прикольно» - «1»: a
+// box of their own): the ripples over the packed snow of the roads and the paths too when chosen - with the ripples
+// on and the snow lying alone; told again when it changes
+TEST(snowdrifts_ripples_on_the_roads_too_when_chosen) {
+    const snowdrifts::Wind wind{0.6f, -0.8f};
+    CHECK_EQ(snowdrifts::lookOf(false, false, true, 0, 100, 0.8f, wind, true).roadRipples, 1.0f);
+    CHECK_EQ(snowdrifts::lookOf(false, false, true, 0, 100, 0.8f, wind).roadRipples, 0.0f);         // not chosen
+    CHECK_EQ(snowdrifts::lookOf(false, false, false, 0, 100, 0.8f, wind, true).roadRipples, 0.0f);  // no ripples
+    CHECK_EQ(snowdrifts::lookOf(false, false, true, 0, 100, 0.1f, wind, true).roadRipples, 0.0f);   // March
+    const snowdrifts::Look on = snowdrifts::lookOf(false, false, true, 0, 100, 0.8f, wind, true);
+    const snowdrifts::Look off = snowdrifts::lookOf(false, false, true, 0, 100, 0.8f, wind);
+    CHECK(snowdrifts::toldOf(on, false, true) != 0 && snowdrifts::toldOf(on, false, true) != snowdrifts::toldOf(off,
+                                                                                                         false, true));
+}
+
+// 3.0.25-beta.44 («и 2»: nothing showing at a map's start and going): the ripples wait for the map's cells while the
+// ways that leave them out are wanted (the roads, the paths, the drifts - none known till then), eased in with them;
+// none wanted, or the cells failed: whole at once
+TEST(snowdrifts_ripples_wait_for_the_maps_cells) {
+    CHECK_EQ(snowdrifts::ripplesNow(1.0f, true, false, 0.0f), 0.0f);  // the cells not come yet
+    CHECK(std::fabs(snowdrifts::ripplesNow(1.0f, true, false, 0.4f) - 0.4f) < 1e-6f);  // with the ways' easing
+    CHECK_EQ(snowdrifts::ripplesNow(1.0f, true, false, 1.0f), 1.0f);
+    CHECK_EQ(snowdrifts::ripplesNow(1.0f, false, false, 0.0f), 1.0f);  // no ways wanted: at once
+    CHECK_EQ(snowdrifts::ripplesNow(1.0f, true, true, 0.0f), 1.0f);    // the cells failed: at once
+    CHECK(std::fabs(snowdrifts::ripplesNow(0.5f, true, false, 0.5f) - 0.25f) < 1e-6f);  // their own share by it
+    CHECK_EQ(snowdrifts::ripplesNow(0.0f, false, false, 1.0f), 0.0f);
+    CHECK_EQ(snowdrifts::ripplesNow(1.0f, true, false, 3.0f), 1.0f);  // the easing past its end: whole
+}

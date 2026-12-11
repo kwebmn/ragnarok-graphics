@@ -992,8 +992,11 @@ bool Renderer::Impl::applyGroundLife() {
         const snowdrifts::Look d =
             snowdrifts::lookOf(cells && effects.seasonSnowdrifts, cells && effects.seasonDriftPosts,
                                effects.seasonSnowRipples, cells ? effects.seasonRoadSnow : 0, effects.seasonDriftHeight,
-                               c.sourceRect[0], snowdrifts::windOf(mapName));
-        const float hole[8] = {d.walls, d.posts, d.ripples, d.road, d.windX, d.windZ, 0.0f, d.deep};
+                               c.sourceRect[0], snowdrifts::windOf(mapName), effects.seasonRoadRipples);
+        // 3.0.25-beta.44 (the owner 11.12 «1», «и 2»): the ripples wait for the map's cells, eased in with the ways
+        // (holeH); over the packed roads and paths too when chosen (holeUz)
+        const float ripples = snowdrifts::ripplesNow(d.ripples, winterWays(), troddenFailed, c.sourceClamp[3]);
+        const float hole[8] = {d.walls, d.posts, ripples, d.road, d.windX, d.windZ, d.roadRipples, d.deep};
         std::copy(hole, hole + 8, c.hole);
         float toSun[3];
         if (mapSun(toSun)) {
@@ -1009,9 +1012,10 @@ bool Renderer::Impl::applyGroundLife() {
         if (told != 0 && (told != driftsTold || driftsToldFor != mapName)) {
             driftsToldFor = mapName;
             driftsTold = told;
-            LOG_INFO("snowdrifts: on %s - by the walls %.2f, round the posts %.2f, ripples %.2f, the roads %s; the "
-                     "wind toward x %.2f, z %.2f; the sun %s",
+            LOG_INFO("snowdrifts: on %s - by the walls %.2f, round the posts %.2f, ripples %.2f%s, the roads %s; "
+                     "the wind toward x %.2f, z %.2f; the sun %s",
                      mapName.c_str(), double(d.walls), double(d.posts), double(d.ripples),
+                     d.roadRipples > 0.0f ? " (on the roads too)" : "",
                      d.road == 1.0f ? "sunk" : d.road == 2.0f ? "with banks" : "as they were", double(d.windX),
                      double(d.windZ), c.fogColor[3] > 0.0f ? "the map's" : "not known (from above)");
         }

@@ -232,7 +232,8 @@ void putPosts(std::vector<float>& texels, const std::vector<float>& heaps) {
     for (size_t i = 0; i < heaps.size(); ++i) texels[i * 4 + 3] = heaps[i];
 }
 
-Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, float snowLying, Wind wind) {
+Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, float snowLying, Wind wind,
+            bool roadRipples) {
     Look l;
     l.windX = wind.x;
     l.windZ = wind.z;
@@ -243,13 +244,19 @@ Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, f
     l.posts = posts ? l.deep : 0.0f;
     l.ripples = ripples ? smooth01(0.2f, 0.4f, snowLying) : 0.0f;
     l.road = road == kRoadSunk || road == kRoadBanks ? float(road) : 0.0f;
+    l.roadRipples = roadRipples && l.ripples > 0.0f ? 1.0f : 0.0f;  // 3.0.25-beta.44
     return l;
+}
+
+float ripplesNow(float ripples, bool waysWanted, bool cellsFailed, float waysEase) {
+    return waysWanted && !cellsFailed ? ripples * std::clamp(waysEase, 0.0f, 1.0f) : ripples;
 }
 
 int toldOf(const Look& look, bool waiting, bool sunKnown) {
     if (waiting) return 0;
     const int on = (look.walls > 0.0f ? 1 : 0) | (look.posts > 0.0f ? 2 : 0) | (look.ripples > 0.0f ? 4 : 0) |
-                   (look.road == float(kRoadSunk) ? 8 : look.road == float(kRoadBanks) ? 16 : 0);
+                   (look.road == float(kRoadSunk) ? 8 : look.road == float(kRoadBanks) ? 16 : 0) |
+                   (look.roadRipples > 0.0f ? 64 : 0);  // 3.0.25-beta.44
     return on == 0 ? 0 : on | (sunKnown ? 32 : 0);
 }
 

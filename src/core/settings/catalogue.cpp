@@ -86,7 +86,8 @@ const EffectNeed kEffectNeeds[] = {
     {"effects.lit_dust", "effects.motes"},           {"effects.lit_dust", "effects.indoor_dust"},
     // 3.0.21-beta.12: the 3D view's icons stand on the character block
     {"interface.view3d_buttons", "interface.character"},
-    {"interface.party_buffs", "interface.party"}};  // 3.0.25-beta.24: the buffs stand on the party panel
+    {"interface.party_buffs", "interface.party"},  // 3.0.25-beta.24: the buffs stand on the party panel
+    {"effects.season_road_ripples", "effects.season_snow_ripples"}};  // 3.0.25-beta.44: a part of the ripples
 
 // A key as a pointer that stays (a Need holds one): the strings made while the groups are built are kept here
 const char* keep(const std::string& key) {
@@ -666,7 +667,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));
     // 3.0.25-beta.35: the drifts - while the snow lies, by the winter
     if (r.key == "effects.season_snowdrifts" || r.key == "effects.season_drift_posts" ||
-        r.key == "effects.season_snow_ripples" || r.key == "effects.season_drift_height" ||
+        r.key == "effects.season_snow_ripples" || r.key == "effects.season_road_ripples" ||
+        r.key == "effects.season_drift_height" ||
         r.key == "effects.season_road_snow")
         parts.push_back(tr(l, Text::WhyDriftsWhen));
     // 3.0.25-beta.21: the seamless map change - a map changed in the world alone, a load up to 2.5 s

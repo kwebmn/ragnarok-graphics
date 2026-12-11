@@ -1353,6 +1353,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonDriftPosts, Text::FxSeasonDriftPostsHint, "", &E::seasonDriftPosts},
         {"effects", "season_snow_ripples", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxSeasonSnowRipples, Text::FxSeasonSnowRipplesHint, "", &E::seasonSnowRipples},
+        // 3.0.25-beta.44 (the owner 11.12 «1»): the ripples over the packed roads and paths too
+        {"effects", "season_road_ripples", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxSeasonRoadRipples, Text::FxSeasonRoadRipplesHint, "", &E::seasonRoadRipples},
         {"effects", "season_drift_height", Page::Effects, Control::Slider, 25, 200, 25, {}, {},
          Text::FxSeasonDriftHeight, Text::FxSeasonDriftHeightHint, " %", nullptr, &E::seasonDriftHeight},
         {"effects", "season_road_snow", Page::Effects, Control::Choice, 0, 0, 0, {"as_now", "sunk", "banks"},

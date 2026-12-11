@@ -3571,6 +3571,15 @@ constexpr Entry kTexts[] = {
      "нижчі в грудні, найвищі в лютому та під час снігопаду.",
      "Насколько высоки сугробы, горки у столбов и края дорог по сравнению с обычными. Зима всё равно их меняет: ниже "
      "в декабре, выше всего в феврале и во время снегопада."},
+    // 3.0.25-beta.44 (the owner 11.12 on the ripples a map showed with going a few seconds later - «1»)
+    {Text::FxSeasonRoadRipples, "Ripples on the roads too", "Брижі й на дорогах", "Рябь и на дорогах"},
+    {Text::FxSeasonRoadRipplesHint,
+     "The wind's ripples over the packed snow of the streets, the roads and the paths too, not on the open snow "
+     "alone; the roads stay packed under them.",
+     "Брижі від вітру й поверх утоптаного снігу вулиць, доріг і стежок, а не лише на відкритому снігу; дороги під "
+     "ними лишаються утоптаними.",
+     "Рябь от ветра и поверх утоптанного снега улиц, дорог и троп, а не только на открытом снегу; дороги под ней "
+     "остаются утоптанными."},
     {Text::FxSeasonRoadSnow, "Roads in the snow", "Дороги в снігу", "Дороги в снегу"},
     {Text::FxSeasonRoadSnowHint,
      "How the roads lie in the snow: as now (level with the snow round them; packed with «Roads of packed snow»), "
