@@ -141,3 +141,30 @@ TEST(step_tiles_fill_the_steps_texture_as_steps_ps_reads_it) {
     CHECK(texels[tile] == 1.0f && texels[tile + 1] == 0.0f && texels[tile + 3] == 0.0f);
     CHECK(texels[(size_t(1 + 8) * step_tiles::kTexelsPerRow + 16) * 4] == 0.0f);  // a tile without it
 }
+
+// 3.0.25-beta.42 (the owner 11.12 on the footprints page's 2: «так норм»): steps_ps's second texel a step - its age,
+// its gait (a foot's print, a hopper's dent, a crawler's furrow), a furrow's piece's length back along its way and the
+// furrow's length at the piece's start (its sway goes on from piece to piece)
+TEST(step_tiles_fill_each_steps_gait_and_furrow) {
+    std::deque<footsteps::Step> steps{at(0, 0, 200), at(-300, 0, 200)};
+    steps[0].gait = gait::Gait::Hop;
+    steps[1].gait = gait::Gait::Crawl;
+    steps[1].length = 5.0f;
+    steps[1].arc = 12.0f;
+    const Tiles t = step_tiles::build(steps, straight());
+    std::vector<float> texels(size_t(step_tiles::kTexelsPerRow) * 4 * size_t(1 + t.rows), -1.0f);
+    step_tiles::fill(steps, 10.0f, 4.0f, t, texels.data());
+    CHECK(texels[5] == 2.0f && texels[6] == 0.0f && texels[7] == 0.0f);      // a hopper's dent
+    CHECK(texels[13] == 3.0f && texels[14] == 5.0f && texels[15] == 12.0f);  // a crawler's furrow
+}
+
+TEST(step_tiles_cover_a_furrows_whole_piece) {
+    // a piece of a furrow ending in the middle of the screen, 20 units long back along x: the tiles from its start on
+    std::deque<footsteps::Step> feet{at(0, 0, 200)}, furrow{at(0, 0, 200)};
+    furrow[0].gait = gait::Gait::Crawl;
+    furrow[0].length = 20.0f;  // from x -20: 100 pixels left of the middle at 200 away
+    const Tiles a = step_tiles::build(feet, straight()), b = step_tiles::build(furrow, straight());
+    CHECK(a.at(13, 8) == 0);  // pixels 832-895: past a foot's reach (960 - 32)
+    CHECK(b.at(13, 8) == 1);
+    CHECK(b.at(15, 8) == 1);  // and its end's
+}

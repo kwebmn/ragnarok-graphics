@@ -1265,6 +1265,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxWaterfallsHint, "", &E::waterfalls},
         {"effects", "step_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxStepDust,
          Text::FxStepDustHint, "", &E::stepDust},
+        // 3.0.25-beta.42 (the owner 11.12, the footprints page's 2: «так норм»): each its own print by its gait
+        {"effects", "footprints_by_gait", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxFootprintsByGait, Text::FxFootprintsByGaitHint, "", &E::footprintsByGait},
         {"effects", "season_snow", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonSnow,
          Text::FxSeasonSnowHint, "", &E::seasonSnow},
         {"effects", "season_grass", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonGrass,

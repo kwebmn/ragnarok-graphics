@@ -679,6 +679,9 @@ struct EffectSettings {
     bool caustics = true;       // water: the light the waves focus on a shallow bed
     bool waterfalls = true;     // water: the waterfalls the maps' makers placed (0.65)
     bool stepDust = true;       // footprints: the dust a step lifts on dry ground
+    // 3.0.25-beta.42 (the owner 11.12, the footprints page's 2: «так норм»): footprints: each its own by how it goes
+    // (core/gait) - a hopper's dents, a crawler's furrow, a flyer's none; off, everybody's feet as before
+    bool footprintsByGait = true;
     bool seasonSnow = true;     // seasons: winter's snow on what faces up
     bool seasonGrass = true;    // seasons: the green ground drier in autumn, greener in spring
     // 3.0.25-beta.4 (the owner 9.12 «делай все, все нравится» - the seasons page's 2, 3, 7): under the season's snow

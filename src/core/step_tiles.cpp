@@ -35,10 +35,15 @@ Tiles build(const std::deque<footsteps::Step>& steps, const View& v) {
         const size_t step = index++;
         float lo[2] = {1e30f, 1e30f}, hi[2] = {-1e30f, -1e30f};
         int behind = 0;
+        // 3.0.25-beta.42: a furrow's piece reaches back along its way to its start
+        const float backX = s.gait == gait::Gait::Crawl ? -std::cos(s.angle) * s.length : 0.0f;
+        const float backZ = s.gait == gait::Gait::Crawl ? -std::sin(s.angle) * s.length : 0.0f;
+        const float fromX = std::min(backX, 0.0f) - kReach, toX = std::max(backX, 0.0f) + kReach;
+        const float fromZ = std::min(backZ, 0.0f) - kReach, toZ = std::max(backZ, 0.0f) + kReach;
         for (int corner = 0; corner < 8; ++corner) {  // the box of its reach, each corner into the pass's pixels
-            const float x = s.x + (corner & 1 ? kReach : -kReach) - m[9];
+            const float x = s.x + (corner & 1 ? toX : fromX) - m[9];
             const float y = s.y + (corner & 2 ? kRise : -kRise) - m[10];
-            const float z = s.z + (corner & 4 ? kReach : -kReach) - m[11];
+            const float z = s.z + (corner & 4 ? toZ : fromZ) - m[11];
             const float vx = x * inv[0] + y * inv[3] + z * inv[6], vy = x * inv[1] + y * inv[4] + z * inv[7];
             const float vz = x * inv[2] + y * inv[5] + z * inv[8];
             if (vz <= v.nearZ) {
@@ -94,6 +99,9 @@ size_t fill(const std::deque<footsteps::Step>& steps, float now, float life, con
         texel[2] = s.z;
         texel[3] = s.angle;
         texel[4] = life > 0.0f ? std::clamp((now - s.born) / life, 0.0f, 1.0f) : 1.0f;
+        texel[5] = float(uint8_t(s.gait));  // 3.0.25-beta.42: its print, a furrow's piece's length and start
+        texel[6] = s.length;
+        texel[7] = s.arc;
         ++n;
     }
     for (int r = 0; r < tiles.rows; ++r)

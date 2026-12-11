@@ -81,17 +81,18 @@ void TextureLevels::changed(int level, Rect r) {
     anyDirty_ = true;
 }
 
-void TextureLevels::slotWritten(Rect r, uint8_t source, const std::vector<uint32_t>* own) {
+void TextureLevels::slotWritten(Rect r, uint8_t source, const std::vector<uint32_t>* own, uint8_t gait) {
     const Rect asked = r;
     if (levels() == 0 || !clipRect(images_[0].bounds(), r)) return;
     const bool whole = own && r == asked && own->size() == size_t(r.width()) * size_t(r.height());
     for (size_t i = 0; i < slots_.size(); ++i)
         if (slots_[i].rect == r) {  // written again before the upload: the cell's newest frame goes once
             slots_[i].source = source;
+            slots_[i].gait = gait;  // 3.0.25-beta.42
             slotOwn_[i] = whole ? *own : std::vector<uint32_t>();
             return;
         }
-    slots_.push_back(SpriteCell{r, source});
+    slots_.push_back(SpriteCell{r, source, 0, gait});
     slotOwn_.push_back(whole ? *own : std::vector<uint32_t>());
 }
 

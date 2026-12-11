@@ -1101,7 +1101,18 @@ private:
     int troddenWidth_ = 0, troddenHeight_ = 0;
     bool troddenFailed_ = false;
     bool trampleFailed_ = false;
-    std::vector<map::Point> frameFeet_;  // the round shadows' middles drawn this frame, in the world
+    // the round shadows' middles drawn this frame, in the world; 3.0.25-beta.42: with their gaits
+    std::vector<footsteps::Foot> frameFeet_;
+    // 3.0.25-beta.42 ([effects] footprints_by_gait; as Direct3D 12's): the frame's round shadows with the gaits of the
+    // layers on them, from its record once a frame (noteGaits, holiday11.cpp); noteFoot takes each shadow's
+    bool gaitsWanted() const {
+        return effects_.footprints && effects_.footprintsByGait &&
+               (stepKind() || ripplesWanted() || crittersNeedFeet());
+    }
+    void noteGaits(const FrameRecord& rec, size_t from);
+    std::vector<gait::ShadowGait> frameGaits_;
+    bool gaitsNoted_ = false;
+    std::string gaitsLoggedMap_;
     bool stepsDone_ = false, stepsLogged_ = false, desert_ = false;
     ID3D11PixelShader* smokePs_ = nullptr;
     ID3D11PixelShader* smokeGlowPs_ = nullptr;
@@ -1212,6 +1223,7 @@ private:
     bool iciclesWanted() const;
     bool breathWanted() const;
     void noteBreath(const FrameRecord& rec, size_t from);
+    breath::TextureOf spriteCellsOf();  // 3.0.25-beta.42: the sprite caches' cells as the textures hold them now
     breath::Tracker breathTracker_;
     bool breathNoted_ = false;
     std::string breathLoggedMap_;

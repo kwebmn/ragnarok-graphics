@@ -19,6 +19,7 @@ namespace uagfx::actor_shadows {
 struct Blob {
     float x, y, halfW, halfH, viewZ;
     uint8_t owner = 0;
+    uint32_t draw = 0;  // 3.0.25-beta.42: its draw in the frame's record (core/gait: the footprints by its gait)
 };
 
 // A layer of a sprite drawn this frame: its corners and their texture coordinates, its alpha, the view depth of its
@@ -31,6 +32,7 @@ struct Layer {
     float topZ, bottomZ;
     uint32_t texture;
     uint8_t owner = 0;
+    uint8_t gait = 0;  // 3.0.25-beta.42: its frame's sprite's way of going (core/gait::Gait; 0 not known)
 };
 
 // A layer's shadow: the same picture, its corners on the ground.

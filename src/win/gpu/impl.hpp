@@ -1544,9 +1544,12 @@ struct Renderer::Impl {
         bloomDone = false;  // 0.78
         stepsDone = false;  // 0.80
         if (!frameFeet.empty()) {  // 0.94: the last frame's feet (they were drawn with it)
-            footTracker.update(frameFeet, float(effectSeconds()), stepLife());  // 3.0.6-beta.2: never round
+            // 3.0.6-beta.2: never round; 3.0.25-beta.42: each one's print by its gait
+            footTracker.update(frameFeet, float(effectSeconds()), stepLife(), effects.footprintsByGait);
             frameFeet.clear();
         }
+        frameGaits.clear();  // 3.0.25-beta.42
+        gaitsNoted = false;
         grassDone = false;  // 0.81
         grass3dDone = false;  // 3.0.19-beta.33
         grass3dNearestLaid = false;  // 3.0.24-beta.127
@@ -1640,6 +1643,7 @@ struct Renderer::Impl {
     bool breathWanted() const;
     bool breathDue() const { return breathWanted() && groundDrawn && !breathNoted; }
     void noteBreath(const FrameRecord& rec, size_t from);
+    breath::TextureOf spriteCellsOf();  // 3.0.25-beta.42: the sprite caches' cells as the textures hold them now
     breath::Tracker breathTracker;
     bool breathNoted = false;
     std::string breathLoggedMap;
@@ -2569,8 +2573,18 @@ struct Renderer::Impl {
     static constexpr float kRippleLife = 1.6f;
     bool ripplesWanted() const { return effects.ripples && effects.water && waterPs; }
     bool feetWanted() const { return stepKind() || ripplesWanted() || crittersNeedFeet(); }
-    std::vector<map::Point> frameFeet;  // the round shadows' middles drawn this frame, in the world
+    // the round shadows' middles drawn this frame, in the world; 3.0.25-beta.42: with their gaits
+    std::vector<footsteps::Foot> frameFeet;
     void noteFoot(const FrameRecord& rec, const DrawCmd& d);
+    // 3.0.25-beta.42 ([effects] footprints_by_gait): each one's print by how it goes (core/gait) - the frame's round
+    // shadows with the gaits of the layers standing on them, from its record once a frame (noteGaits, holiday.cpp,
+    // as the breath's mouths); noteFoot takes each shadow's
+    bool gaitsWanted() const { return effects.footprints && effects.footprintsByGait && feetWanted(); }
+    bool gaitsDue() const { return gaitsWanted() && groundDrawn && !gaitsNoted; }
+    void noteGaits(const FrameRecord& rec, size_t from);
+    std::vector<gait::ShadowGait> frameGaits;
+    bool gaitsNoted = false;
+    std::string gaitsLoggedMap;
     bool stepsDue() const { return stepKind() && groundDrawn && !stepsDone && viewToWorldValid; }
     bool applySteps();  // once a frame, the world finished; false: lost
     float flashNow() const;  // 0.80: the thunderstorm's lightning now (0-1), where it rains

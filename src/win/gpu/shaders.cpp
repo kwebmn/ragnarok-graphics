@@ -5240,19 +5240,36 @@ float4 sun_shadow_ps(PresentOut i) : SV_Target {
 // 0.80, footprints (ao.cpp applySteps): on the ground (the picture's depth, the camera backwards) about each step of
 // t1 - two texels: its place (xyz) and way (w), then its age 0-1 (x) - footprint how many; twinX the kind: 1 snow,
 // 2 sand (a foot's print, fading), 3 dust (a puff spreading and thinning). Blended over by its alpha.
+// 3.0.25-beta.42 (the owner 11.12, the footprints page's 2: «так норм»): the second texel's y its gait (core/gait) -
+// 1 a foot's print as before, 2 a hopper's round dent (its rim the deepest), 3 a crawler's furrow: a piece from its
+// place z units back along its way, swaying across it with the furrow's length (w at the piece's start), no dust
 float stepPrint(int k, float3 w, int kind) {  // step k's print (its alpha) at the world's w
     float4 s = tex1.Load(int3(2 * k, 0, 0));
     if (abs(w.y - s.y) > 3.0) return 0.0;  // core/step_tiles.hpp's kRise
+    float4 t = tex1.Load(int3(2 * k + 1, 0, 0));  // its age, gait, a furrow piece's length, the furrow's at its start
+    float age = t.x;
+    int gait = int(t.y + 0.5);
     float2 d = w.xz - s.xz;
+    float ca = cos(s.w), sa = sin(s.w);
+    float2 l = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);  // along its way, across it
+    if (gait == 3) {
+        if (kind == 3 || l.x < -t.z - 0.4 || l.x > 0.4 || abs(l.y) > 1.4) return 0.0;
+        float arc = t.w + t.z + l.x;  // the furrow's length here
+        float sway = 0.4 * (sin(6.2832 * arc / 6.0) + 0.35 * sin(6.2832 * arc / 2.58 + 1.3));
+        float furrow = smoothstep(0.7, 0.315, abs(l.y - sway));
+        furrow *= smoothstep(-t.z - 0.4, -t.z, l.x) * smoothstep(0.4, 0.0, l.x);  // its ends under the next pieces'
+        return furrow * (1.0 - age * age);
+    }
     if (dot(d, d) > 40.0) return 0.0;  // its kReach
-    float age = tex1.Load(int3(2 * k + 1, 0, 0)).x;
     if (kind == 3) {
         float r = 1.0 + 4.0 * age;
         float puff = exp(-dot(d, d) / (r * r)) * (1.0 - age) * (1.0 - age);
         return puff * (0.7 + 0.3 * valueNoise(w.xz * 0.8 + s.xz));
     }
-    float ca = cos(s.w), sa = sin(s.w);
-    float2 l = float2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+    if (gait == 2) {
+        float r = length(d) / 1.7;
+        return smoothstep(1.0, 0.78, r) * (0.72 + 0.28 * smoothstep(0.25, 0.85, r)) * (1.0 - age * age);
+    }
     float e = length(l / float2(1.6, 0.75));  // 2.7.35: half again as big (were 2.2 by 1 units)
     return smoothstep(1.0, 0.65, e) * (1.0 - age * age);
 }

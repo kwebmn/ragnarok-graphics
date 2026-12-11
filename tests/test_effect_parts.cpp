@@ -27,7 +27,7 @@ TEST(effect_parts_have_their_own_boxes_under_the_effect) {
     static const char* const kParts[][2] = {
         {"effects.water", "effects.water_foam"},       {"effects.water", "effects.water_glints"},
         {"effects.water", "effects.caustics"},         {"effects.water", "effects.waterfalls"},
-        {"effects.footprints", "effects.step_dust"},
+        {"effects.footprints", "effects.step_dust"},   {"effects.footprints", "effects.footprints_by_gait"},
         {"effects.seasons", "effects.season_snow"},    {"effects.seasons", "effects.season_grass"},
         {"effects.seasons", "effects.season_roads"},   {"effects.seasons", "effects.season_paths"},  // 3.0.25-beta.4
         {"effects.seasons", "effects.season_tree_snow"},

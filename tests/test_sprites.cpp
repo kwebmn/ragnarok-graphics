@@ -45,6 +45,21 @@ TEST(texlevels_sprite_cells_go_with_the_next_upload_of_level_0) {
     CHECK(r.slots().empty());
 }
 
+TEST(texlevels_sprite_cells_take_their_frames_gait_along) {
+    // 3.0.25-beta.42: the gait of the frame the game wrote (win/sprite_hook: a monster's by its file) goes with its
+    // cell, the newest frame's when written twice
+    TextureLevels t(256, 256, PixelFormat::A1R5G5B5, 1);
+    FrameRecord r;
+    t.changed(0, Rect{0, 0, 256, 256});
+    t.slotWritten(Rect{0, 0, 64, 64}, 1, nullptr, 2);
+    t.slotWritten(Rect{64, 0, 128, 64}, 1, nullptr, 4);
+    t.slotWritten(Rect{0, 0, 64, 64}, 1, nullptr, 3);
+    t.sync(r, 9);
+    CHECK_EQ(r.uploads()[0].slotCount, 2u);
+    CHECK_EQ(int(r.slots()[r.uploads()[0].firstSlot].gait), 3);
+    CHECK_EQ(int(r.slots()[r.uploads()[0].firstSlot + 1].gait), 4);
+}
+
 TEST(texlevels_a_dyed_frame_takes_its_own_colours_along) {
     // 2.5.23: a frame the game wrote in a dye - the same frame in its sprite's own colours goes with the upload
     // (the record's pixels, the cell's size); written again without one, the cell has none

@@ -68,10 +68,8 @@ bool Renderer11::breathWanted() const {
 }
 
 // 3.0.25-beta.13: the players' mouths this frame (core/breath mouthsOf) and the breath followed on
-void Renderer11::noteBreath(const FrameRecord& rec, size_t from) {
-    breathNoted_ = true;
-    if (!cameraValid_) return;
-    const breath::TextureOf textureOf = [this](uint32_t id, breath::TextureCells& t) {
+breath::TextureOf Renderer11::spriteCellsOf() {
+    return [this](uint32_t id, breath::TextureCells& t) {
         const auto it = textures_.find(id);
         if (it == textures_.end()) return false;
         t.cells = &it->second.cells;
@@ -79,14 +77,34 @@ void Renderer11::noteBreath(const FrameRecord& rec, size_t from) {
         t.height = it->second.height;
         return true;
     };
+}
+
+void Renderer11::noteBreath(const FrameRecord& rec, size_t from) {
+    breathNoted_ = true;
+    if (!cameraValid_) return;
     const std::vector<breath::Mouth> mouths =
-        breath::mouthsOf(rec, from, textureOf, viewToWorld_, camera::projectionFor(gameWidth_, gameHeight_));
+        breath::mouthsOf(rec, from, spriteCellsOf(), viewToWorld_, camera::projectionFor(gameWidth_, gameHeight_));
     breathTracker_.update(mouths, waterTime(), windNow_.x * windNow_.strength, windNow_.z * windNow_.strength);
     if (breathLoggedMap_ != map_ && !mouths.empty()) {
         breathLoggedMap_ = map_;
         LOG_INFO("breath: on %s - %u characters breathing in the frost (Direct3D 11)", map_.c_str(),
                  unsigned(mouths.size()));
     }
+}
+
+// 3.0.25-beta.42 ([effects] footprints_by_gait; as Direct3D 12's holiday.cpp): the frame's round shadows with the
+// gaits of the layers standing on them (core/gait), noteFoot taking each shadow's; told once a map
+void Renderer11::noteGaits(const FrameRecord& rec, size_t from) {
+    gaitsNoted_ = true;
+    frameGaits_ = gait::shadowsOf(rec, from, spriteCellsOf());
+    if (gaitsLoggedMap_ == map_) return;
+    unsigned by[5] = {};
+    for (const gait::ShadowGait& s : frameGaits_) ++by[std::min(size_t(s.gait), size_t(4))];
+    if (!by[2] && !by[3] && !by[4]) return;
+    gaitsLoggedMap_ = map_;
+    LOG_INFO("footprints by gait on %s: %u round shadows - %u on feet, %u hopping, %u crawling, %u flying, %u not "
+             "known (Direct3D 11)",
+             map_.c_str(), unsigned(frameGaits_.size()), by[1], by[2], by[3], by[4], by[0]);
 }
 
 void Renderer11::applyHoliday() {

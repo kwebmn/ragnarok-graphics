@@ -218,6 +218,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 3.0.25-beta.13 ([effects] season_breath): the players' mouths from the same draw on, once a frame
     if (!inner && !s.ui && s.blend && breathDue()) noteBreath(rec, size_t(&d - rec.draws().data()));
+    // 3.0.25-beta.42 ([effects] footprints_by_gait): the round shadows' gaits likewise, before the first one's foot
+    if (!inner && !s.ui && s.blend && gaitsDue()) noteGaits(rec, size_t(&d - rec.draws().data()));
     if (!s.ui && d.effect == uint8_t(effect_exe::Kind::Shadow) && feetWanted()) noteFoot(rec, d);  // 0.94
     if (!s.ui && actorShadowsDrawn && d.effect == uint8_t(effect_exe::Kind::Shadow)) return;
     // 2.7.40: the game's own snow where ours falls - one snow, not two (weather::hidesGameEffect)

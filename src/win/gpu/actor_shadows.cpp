@@ -221,9 +221,13 @@ void Renderer::Impl::noteFoot(const FrameRecord& rec, const DrawCmd& d) {
     const float* fm = viewToWorld;
     const float vz = 1.0f / rhw, vx = ((x0 + x1) * 0.5f - proj.cx) * vz / proj.f0,
                 vy = ((y0 + y1) * 0.5f - proj.cy) * vz / proj.f1;
-    frameFeet.push_back(map::Point{vx * fm[0] + vy * fm[3] + vz * fm[6] + fm[9],
-                                   vx * fm[1] + vy * fm[4] + vz * fm[7] + fm[10],
-                                   vx * fm[2] + vy * fm[5] + vz * fm[8] + fm[11]});
+    // 3.0.25-beta.42: its gait, of the layers on it this frame (noteGaits); not told, its walker's own
+    const gait::Gait g =
+        gaitsWanted() ? gait::at(frameGaits, uint32_t(&d - rec.draws().data())) : gait::Gait::Unknown;
+    frameFeet.push_back(footsteps::Foot(map::Point{vx * fm[0] + vy * fm[3] + vz * fm[6] + fm[9],
+                                                   vx * fm[1] + vy * fm[4] + vz * fm[7] + fm[10],
+                                                   vx * fm[2] + vy * fm[5] + vz * fm[8] + fm[11]},
+                                        g));
 }
 
 bool Renderer::Impl::applyActorShadows(const FrameRecord& rec, size_t from) {
