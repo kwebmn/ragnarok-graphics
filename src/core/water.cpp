@@ -46,6 +46,10 @@ bool isLavaQuad(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t 
     return cellQuad(v, stride, vertexCount, indexCount, strip, diffuse) && (diffuse >> 24) == 0xFFu;
 }
 
+bool cellsShaped(uint32_t vertexCount, uint32_t indexCount) {
+    return vertexCount == 4 || quadbatch::isBatch(vertexCount, indexCount);
+}
+
 bool isWaterCells(const uint8_t* v, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip) {
     if (!strip && quadbatch::isBatch(vertexCount, indexCount)) return isWaterQuad(v, stride, 4, 0, true);
     return isWaterQuad(v, stride, vertexCount, indexCount, strip);

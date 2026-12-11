@@ -24,6 +24,9 @@ bool isLavaQuad(const uint8_t* vertices, size_t stride, uint32_t vertexCount, ui
 // 3.0.24-beta.78 (gef_fild07 far out: 6065 water draws a frame, 7.1 ms): the game's cells gathered by the driver
 // (core/quad_batch: quads in a row, 6 indices each) - water or lava by the first; one alone as above. Their face on the
 // screen: the sum of theirs
+// 3.0.25-beta.34: a draw of the game's cells' shape - one (a strip of 4 corners) or a run of them the driver gathered
+// (core/quad_batch); its corners then tell water or lava (isWaterCells, isLavaCells)
+bool cellsShaped(uint32_t vertexCount, uint32_t indexCount);
 bool isWaterCells(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);
 bool isLavaCells(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);
 float cellsArea(const uint8_t* vertices, size_t stride, uint32_t vertexCount, uint32_t indexCount, bool strip);

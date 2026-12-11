@@ -1858,7 +1858,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     bool water = false;
     // 3.0.24-beta.78: a run of cells gathered by the driver (core/quad_batch) alike
     if (!s.ui && effects_.water && waterVs_ && waterPs_ && cameraValid_ && d.fvf == d3d7::FVF_TL1 &&
-        (d.vertexCount == 4 || quadbatch::isBatch(d.vertexCount, d.indexCount)) && s.blend &&
+        water::cellsShaped(d.vertexCount, d.indexCount) && s.blend &&
         s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA &&
         d.vertexOffset + 4 * stride <= rec.vertexBytes().size() &&
         water::isWaterCells(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,

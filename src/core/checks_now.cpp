@@ -38,31 +38,29 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.32: with the ring alone from the record's first upload (the ground's first draws had them);
         // 3.0.25-beta.33 (the desktop on .32 11.12, from the camera's height: the sea past the edge near black by the
         // map's light one): the bed past a wet edge no darker than the map's own by it
-        {"hugel_rim_25b33", "3.0.25-beta.33", "",
-         {"Hugel: the sea runs on past the map's east edge - no strip, no dark line, no dark sea past it",
-          "Хугель: море тягнеться далі за східний край карти — без смуги, темної лінії й темного моря за ним",
-          "Хугель: море продолжается за восточный край карты — без полосы, тёмной линии и тёмного моря за ним"},
-         {"Hugel in the 3D view (Ctrl+Shift+V): stand near 160, 120 and look east over the sea, with Alt+O → "
-          "«Picture» → «Ground and walls» → «Own ground» on and then off. Where the map ends, the sea runs on: no "
-          "white strip (olive out of winter) stands over the water, no dark line lies in the water along the edge, "
-          "and the sea past the edge is as light as the map's own, not near black. uaro-graphics.log has «world "
-          "reflections: hugel - N triangles of the game's ground over our edge band left out of the water's mirror "
-          "too» and, in the «hugel's outskirts» line, «N of them lit as the map's own bed by its edge». If a line "
-          "stays, send a report: its «by our edge band now» lines show why.",
-          "Хугель у 3D-режимі (Ctrl+Shift+V): станьте біля 160, 120 і подивіться на схід, на море, з Alt+O → "
-          "«Картинка» → «Земля і стіни» → «Своя земля» увімкненою, а потім вимкненою. Там, де карта закінчується, "
-          "море тягнеться далі: над водою немає білої смуги (поза зимою — оливкової), у воді вздовж краю немає "
-          "темної лінії, а море за краєм таке ж світле, як на самій карті, не майже чорне. У uaro-graphics.log є "
-          "«world reflections: hugel - N triangles of the game's ground over our edge band left out of the water's "
-          "mirror too», а в рядку «hugel's outskirts» — «N of them lit as the map's own bed by its edge». Якщо "
-          "лінія лишилася, надішліть звіт: його рядки «by our edge band now» покажуть чому.",
-          "Хугель в 3D-режиме (Ctrl+Shift+V): встаньте около 160, 120 и посмотрите на восток, на море, с Alt+O → "
-          "«Картинка» → «Земля и стены» → «Своя земля» включённой, а потом выключенной. Там, где карта кончается, "
-          "море продолжается: над водой нет белой полосы (вне зимы — оливковой), в воде вдоль края нет тёмной "
-          "линии, а море за краем такое же светлое, как на самой карте, не почти чёрное. В uaro-graphics.log есть "
-          "«world reflections: hugel - N triangles of the game's ground over our edge band left out of the water's "
-          "mirror too», а в строке «hugel's outskirts» — «N of them lit as the map's own bed by its edge». Если "
-          "линия осталась, отправьте отчёт: его строки «by our edge band now» покажут почему."}},
+        {"hugel_rim_25b34", "3.0.25-beta.34", "",
+         {"Hugel: the sea runs on past the map's east edge - no strip, no dark line, no bare sand past it",
+          "Хугель: море тягнеться далі за східний край карти — без смуги, темної лінії й голого піску за ним",
+          "Хугель: море продолжается за восточный край карты — без полосы, тёмной линии и голого песка за ним"},
+         {"Hugel in the 3D view (Ctrl+Shift+V): stand near 160, 120 and look east over the sea. Switch Alt+O → "
+          "«Picture» → «Ground and walls» → «Own ground» off and on while you look at the open sea. Each time the "
+          "sea past the map's edge is water at once, as light as the map's own: no sand-coloured plain, no near-black "
+          "sea, no white strip (olive out of winter) over the water and no dark line along the edge. "
+          "uaro-graphics.log has, about 10 s after each switch, «hugel's far water - N triangles past the far "
+          "plane … the game's water's picture and state (its cells seen)». If sand shows, send a report.",
+          "Хугель у 3D-режимі (Ctrl+Shift+V): станьте біля 160, 120 і подивіться на схід, на море. Вимикайте й "
+          "вмикайте Alt+O → «Картинка» → «Земля і стіни» → «Своя земля», дивлячись на відкрите море. Щоразу море "
+          "за краєм карти одразу вода, таке ж світле, як на самій карті: без рівнини кольору піску, без майже "
+          "чорного моря, без білої смуги (поза зимою — оливкової) над водою й темної лінії вздовж краю. У "
+          "uaro-graphics.log приблизно за 10 с після кожного перемикання є «hugel's far water - N triangles past "
+          "the far plane … the game's water's picture and state (its cells seen)». Якщо видно пісок, надішліть звіт.",
+          "Хугель в 3D-режиме (Ctrl+Shift+V): встаньте около 160, 120 и посмотрите на восток, на море. Выключайте и "
+          "включайте Alt+O → «Картинка» → «Земля и стены» → «Своя земля», глядя на открытое море. Каждый раз море "
+          "за краем карты сразу вода, такое же светлое, как на самой карте: без равнины цвета песка, без почти "
+          "чёрного моря, без белой полосы (вне зимы — оливковой) над водой и тёмной линии вдоль края. В "
+          "uaro-graphics.log примерно через 10 с после каждого переключения есть «hugel's far water - N triangles "
+          "past the far plane … the game's water's picture and state (its cells seen)». Если виден песок, "
+          "отправьте отчёт."}},
         {"malangdo_ship_25b29", "3.0.25-beta.29", "",
          {"Malangdo: nothing hangs in the air over the ship's deck",
           "Малангдо: над палубою корабля нічого не висить у повітрі",

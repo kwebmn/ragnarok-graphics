@@ -1770,8 +1770,12 @@ void Renderer::Impl::noteOwnWaterAhead(const FrameRecord& rec, size_t from) {
         const DrawCmd& d = draws[k];
         const DrawSetup& s = rec.states()[d.state];
         if (s.ui) return;  // the world's draws end
-        if (d.fvf == d3d7::FVF_TL1 && d.vertexCount == 4 && s.blend && s.srcBlend == d3d7::BLEND_SRCALPHA &&
-            s.dstBlend == d3d7::BLEND_INVSRCALPHA && noteOwnWater(rec, d))
+        // 3.0.25-beta.34 (hugel's sea past its edge bare after «Своя земля» was switched with the camera on the open
+        // sea): a run of its cells too - the driver has gathered the game's water into runs since 3.0.24-beta.78, and a
+        // cell alone was looked for: the game's water never noted, the far water in its models' state alone - none
+        // drawn till a model of the game's was seen after the own ground was made again
+        if (d.fvf == d3d7::FVF_TL1 && water::cellsShaped(d.vertexCount, d.indexCount) && s.blend &&
+            s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA && noteOwnWater(rec, d))
             return;
     }
 }
@@ -2095,9 +2099,11 @@ bool Renderer::Impl::drawOwnWater() {
     emit();
     o.waterTriangles = triangles;
     o.waterMost = std::max(o.waterMost, triangles);
-    if (++o.waterFrames == 600)
-        LOG_INFO("own ground: %s's far %s - %zu triangles past the far plane in the last picture, %zu at most",
-                 g->map.c_str(), g->waterType == 4 ? "lava" : "water", triangles, o.waterMost);
+    if (++o.waterFrames == 600)  // 3.0.25-beta.34: and whose picture and state
+        LOG_INFO("own ground: %s's far %s - %zu triangles past the far plane in the last picture, %zu at most; %s",
+                 g->map.c_str(), g->waterType == 4 ? "lava" : "water", triangles, o.waterMost,
+                 o.waterGame ? "the game's water's picture and state (its cells seen)"
+                             : "its own picture (none of the game's water seen)");
     if (o.waterRec.draws().empty()) return true;
     flushDraws();  // the game's draws gathered so far are of its own vertices, uploaded before these
     prepareGeometry(o.waterRec);
