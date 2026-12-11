@@ -629,6 +629,49 @@ TEST(outskirts_the_seas_bed_dark_under_the_water) {
     CHECK(outskirts::bedShade(15.0f) < 0.3f && outskirts::bedShade(100.0f) >= outskirts::kBedLeast);
 }
 
+// 3.0.25-beta.33 (hugel's rim, the desktop check 11.12: from the camera's height a near-black sea past its east edge
+// by its own light one - its sand 22 under the water, its lightmaps at 255; beta.83's rule darkened every bed past 20
+// under to kBedLeast): the bed past a wet edge no darker than the map's own there as the game draws it (its lightmaps'
+// brightness by its surfaces' colour; a filler's picture black) - by alberta's black bed as dark as before
+TEST(outskirts_the_seas_bed_no_darker_than_the_maps_own_by_its_edge) {
+    // the same ground twice, its west half 22 under the water: its sand lit (lightmap 255), then of BLACK.BMP - the
+    // land's shape alike, its bed's light past the west edge 15 under the water or more (bedShade under 0.23 there)
+    const auto bedGrey = [](bool black, int& deep, outskirts::BedStats& stats) {
+        gnd::Ground g = groundOf();
+        for (int i = 0; i < 64; ++i) g.lightmaps[0].brightness[i] = 255;
+        if (black) g.textures[0] = "BLACK.BMP";
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 8; ++x)
+                for (float& h : g.cells[size_t(y) * 16 + size_t(x)].h) h = 22.0f;
+        const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+        outskirts::Options o;
+        o.water = true;
+        o.waterLevel = 0.0f;
+        o.bedStats = &stats;
+        const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+        double sum = 0.0;
+        deep = 0;
+        for (const terrain::Vertex& v : m.vertices) {
+            const float cx = v.pos[0] / g.zoom + 8.0f, cy = v.pos[2] / g.zoom + 8.0f;
+            if (cx < -0.5f && cy > 1.0f && cy < 15.0f && v.pos[1] > o.waterLevel + 15.0f) {
+                ++deep;
+                sum += double(v.color & 0xFFu);
+            }
+        }
+        return deep ? sum / deep : 0.0;
+    };
+    int lit = 0, dark = 0;
+    outskirts::BedStats litStats, darkStats;
+    const double litGrey = bedGrey(false, lit, litStats), darkGrey = bedGrey(true, dark, darkStats);
+    // the log's counts: all under the water lit as the sand by it (its light 1), none by the black bed
+    CHECK(litStats.under > 0 && litStats.raised > 0 && litStats.raised <= litStats.under);
+    CHECK(std::fabs(litStats.light / double(litStats.raised) - 1.0) < 0.01);
+    CHECK(darkStats.under > 0 && darkStats.raised == 0);
+    CHECK(lit > 0 && lit == dark);
+    CHECK(litGrey > 3.0 * darkGrey);           // by a lit bed: as lit as it, not beta.83's near black
+    CHECK(darkGrey < 127.5 * 2.0 * 0.23 + 1);  // by a black one: beta.83's dark as before
+}
+
 // 3.0.24-beta.83: and under a next map's own water (outskirts::FarPoint::water) - darker by its depth there
 TEST(outskirts_the_seas_bed_dark_under_a_next_maps_water) {
     const gnd::Ground g = groundOf();  // all dry at -20, no water of its own

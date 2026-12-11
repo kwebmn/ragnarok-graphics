@@ -1703,7 +1703,10 @@ void MapWorld::loop() {
                                 return tile;
                             };
                         }
+                        outskirts::BedStats bed;  // 3.0.25-beta.33 (hugel's rim): for the log
+                        ring.bedStats = &bed;
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
+                        ring.bedStats = nullptr;
                         ring.farTile = nullptr;  // its pictures and sources this block's alone
                         if (farGround && farTexturesWanted)
                             LOG_INFO("far textures: %s - %zu chunks over the next maps in their own pictures (%zu KB), "
@@ -1793,12 +1796,15 @@ void MapWorld::loop() {
                                      unsigned(own->outskirts.chunks.size()));
                         else
                             LOG_INFO("own ground: %s's outskirts - %u chunks, %u vertices, %u triangles past its "
-                                     "edges, %d cells off (the 3D view's horizon)%s%s",
+                                     "edges, %d cells off (the 3D view's horizon)%s%s; under the water %zu of their "
+                                     "vertices, %zu of them lit as the map's own bed by its edge (their mean %.2f; "
+                                     "beta.83's dark by the depth for the rest)",
                                      name.c_str(), unsigned(own->outskirts.chunks.size()),
                                      unsigned(own->outskirts.vertices.size()),
                                      unsigned(own->outskirts.indices.size() / 3), ring.ring,
                                      own->seaFrame.empty() ? "" : "; the sea past its wet edges",
-                                     ring.relief ? "" : "; no hills of its own (the horizon panorama's)");
+                                     ring.relief ? "" : "; no hills of its own (the horizon panorama's)", bed.under,
+                                     bed.raised, bed.raised ? bed.light / double(bed.raised) : 0.0);
                     }
                     // 3.0.20-beta.41: the grass's cells of the whole map (60 ms here, not on the renderer's thread);
                     // 3.0.20-beta.42: the land's own within the map's rectangle too (the open cells it fills)

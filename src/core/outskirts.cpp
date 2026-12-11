@@ -68,6 +68,9 @@ struct EdgePoint {
     float exact = 0.0f, smooth = 0.0f, wet = 0.0f;
     int texture = -1;
     bool made = false;
+    // 3.0.25-beta.33 (hugel's rim): the light of the window's cells under the water as the game draws them - their
+    // lightmaps' brightness by their surfaces' colour, a filler's picture black (0-1); -1 none under it
+    float bed = -1.0f;
 };
 
 // 3.0.20-beta.42 (the audit of the horizon): the land's plan. Beta.30's land began at the map's rectangle - but most
@@ -357,6 +360,15 @@ private:
     int clampJ(int j) const { return std::clamp(j, -r_, h_ + r_); }
     int16_t* wayAt(int i, int j) { return &way_[(size_t(j + r_) * size_t(side_) + size_t(i + r_)) * 2]; }
     const int16_t* wayAt(int i, int j) const { return &way_[(size_t(j + r_) * size_t(side_) + size_t(i + r_)) * 2]; }
+    // 3.0.25-beta.33: a top's light as the game draws it - its lightmap's brightness by its colour, a filler's black
+    float bedLight(const gnd::Surface& s) const {
+        if (s.texture >= 0 && size_t(s.texture) < backside_.size() && backside_[size_t(s.texture)]) return 0.0f;
+        double brightness = 0.0;
+        if (s.lightmap < g_.lightmaps.size())
+            for (const uint8_t b : g_.lightmaps[s.lightmap].brightness) brightness += b;
+        const double colour = double(((s.color >> 16) & 0xFFu) + ((s.color >> 8) & 0xFFu) + (s.color & 0xFFu)) / 765.0;
+        return float(brightness / (64.0 * 255.0) * colour);
+    }
     // a cell with a top at all (the makers' filler too)
     bool topped(int x, int y) const {
         if (x < 0 || y < 0 || x >= w_ || y >= h_) return false;
@@ -418,7 +430,7 @@ private:
                     exact += c->h[(x - i) + 2 * (y - j)];
                     ++n;
                 }
-        double sum = 0.0;
+        double sum = 0.0, bed = 0.0;
         int cells = 0, wet = 0;
         for (int j = y - kWindow; j < y + kWindow; ++j)
             for (int i = x - kWindow; i < x + kWindow; ++i)
@@ -426,9 +438,12 @@ private:
                     const float mean = 0.25f * (c->h[0] + c->h[1] + c->h[2] + c->h[3]);
                     sum += mean;
                     ++cells;
-                    wet += o_.water && mean > o_.waterLevel ? 1 : 0;
+                    const bool under = o_.water && mean > o_.waterLevel;
+                    wet += under ? 1 : 0;
+                    if (under) bed += bedLight(g_.surfaces[size_t(c->top)]);
                 }
         p.smooth = cells ? float(sum / cells) : 0.0f;
+        p.bed = wet ? float(bed / wet) : -1.0f;
         p.exact = n ? float(exact / n) : p.smooth;
         p.wet = cells ? float(wet) / float(cells) : 0.0f;
         // its picture: the most common one round it but the filler, further in when there is none of another near
@@ -693,7 +708,22 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 float surface = o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN();
                 if (real.share > 0.0f && std::isfinite(real.water))
                     surface = std::isfinite(surface) ? std::min(surface, real.water) : real.water;
-                if (std::isfinite(surface)) ratio *= bedShade(v.pos[1] - surface);
+                if (std::isfinite(surface)) {
+                    // 3.0.25-beta.33 (hugel's rim, the desktop check 11.12: from the camera's height its sea past the
+                    // east edge near black by its own light one - its sand 22 under, its lightmaps at 255): no darker
+                    // than the map's own bed by its edge (alberta's black: beta.83's dark as before); over the next
+                    // maps (their beds not known) beta.83's alone
+                    float shade = bedShade(v.pos[1] - surface);
+                    const EdgePoint& e = plan.edge(cx, cy);
+                    const bool raised = e.bed > shade && real.share < 1.0f && v.pos[1] > surface;
+                    if (raised) shade += (e.bed - shade) * (1.0f - std::clamp(real.share, 0.0f, 1.0f));
+                    if (o.bedStats && v.pos[1] > surface) {
+                        ++o.bedStats->under;
+                        o.bedStats->raised += raised ? 1 : 0;
+                        o.bedStats->light += raised ? shade : 0.0f;
+                    }
+                    ratio *= shade;
+                }
                 const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
                 v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
                 const bool tiled = tile.texture >= 0 && texture == tile.texture;  // 3.0.24-beta.155: its colour grey
