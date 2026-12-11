@@ -10,6 +10,7 @@
 #include "win/ground_thin.hpp"
 #include "win/tk_mission.hpp"
 #include "win/updates_hook.hpp"
+#include "win/holiday_hats.hpp"
 #include "win/view3d.hpp"
 #include "win/walk_mode.hpp"
 #include "win/upkeep_watch.hpp"
@@ -391,6 +392,7 @@ const EffectSettings& Context::effects() const {
         setHolidayTree(effects_.seasons && effects_.holidayTree, effects_.seasons && effects_.holidaySnowmen,
                        effects_.seasons && effects_.holidayTownTrees, effects_.holiday);
         setHolidayMusic(effects_.seasons && effects_.holidayMusic, effects_.holiday);  // 3.0.25-beta.21
+        holidayhatswin::set(effects_.seasons && effects_.holidayHats, effects_.holiday);  // 3.0.25-beta.46
         audio::configureWinter(effects_.seasons, effects_.season, effects_.seasonWind, effects_.seasonCrunch);
     }
     return effects_;

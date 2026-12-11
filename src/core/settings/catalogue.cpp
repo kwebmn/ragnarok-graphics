@@ -654,7 +654,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
                fireworks = r.key == "effects.holiday_fireworks", snowmen = r.key == "effects.holiday_snowmen",
                music = r.key == "effects.holiday_music";  // 3.0.25-beta.21: the snowmen, Lutie's tune
     const bool townTrees = r.key == "effects.holiday_town_trees", star = r.key == "effects.holiday_star";  // .46
-    if (garlands || tree || fireworks || snowmen || music || townTrees || star) {
+    const bool hats = r.key == "effects.holiday_hats";
+    if (garlands || tree || fireworks || snowmen || music || townTrees || star || hats) {
         const int choice = shown.effects.holiday;
         if (choice == holiday::kNever)
             parts.push_back(tr(l, Text::WhyHolidayNever));
@@ -668,6 +669,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
         if (snowmen) parts.push_back(tr(l, Text::WhyHolidaySnowmen));
         if (music) parts.push_back(tr(l, Text::WhyHolidayMusic));
         if (townTrees) parts.push_back(tr(l, Text::WhyHolidayTownTrees));
+        if (hats) parts.push_back(tr(l, Text::WhyHolidayHats));
     }
     // 3.0.25-beta.14: the game's own sakura - its two places and the trees' blossom there (core/game_weather)
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));

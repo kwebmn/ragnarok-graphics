@@ -52,6 +52,33 @@ const std::vector<Check>& all() {
         // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
         // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
         // roads and stay
+        // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats on the characters with nothing on top of the head,
+        // on this client alone - their own box, off by default
+        {"santa_hats_25b46", "3.0.25-beta.46", "effects.holiday_hats",
+         {"Santa hats on the characters with nothing on top of the head",
+          "Шапки Санти на персонажах, у яких нічого немає на голові",
+          "Шапки Санты на персонажах, у которых ничего нет на голове"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» on → «In detail · N ›»: tick «Santa "
+          "hats on the characters»; before 15.12 also «Holiday» → «Always». Esc → «Character select» and in again: "
+          "your characters with nothing on top of the head wear the red Santa Hat - in the choice and in the game; in "
+          "a town the others without a hat on top too, the ones in hats as they are, the NPCs and monsters as they "
+          "are. Take your hat off and put it on: the Santa Hat comes in its place and goes. uaro-graphics.log: "
+          "«holiday: Santa hats on N of the own characters in the list ...», «holiday: Santa hats on the characters "
+          "... - the first by 0x....». The box off: after the next character select all as before.",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» увімкнені → «Детально · N ›»: позначте "
+          "«Шапки Санти на персонажах»; до 15.12 ще «Свято» → «Завжди». Esc → «Вибір персонажа» і знову в гру: ваші "
+          "персонажі, у яких нічого немає на голові згори, — у червоній шапці Санти, і у виборі, і в грі; у місті інші "
+          "без капелюха згори теж, у капелюхах — як є, NPC і монстри — як є. Зніміть свій капелюх і вдягніть: шапка "
+          "Санти з'являється на його місці й зникає. У uaro-graphics.log: «holiday: Santa hats on N of the own "
+          "characters in the list ...», «holiday: Santa hats on the characters ... - the first by 0x....». Галочку "
+          "знято — після наступного вибору персонажа все як раніше.",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте» включены → «Подробно · N ›»: "
+          "отметьте «Шапки Санты на персонажах»; до 15.12 ещё «Праздник» → «Всегда». Esc → «Выбор персонажа» и снова в "
+          "игру: ваши персонажи, у которых ничего нет на голове сверху, — в красной шапке Санты, и в выборе, и в игре; "
+          "в городе другие без шляпы сверху тоже, в шляпах — как есть, NPC и монстры — как есть. Снимите свою шляпу и "
+          "наденьте: шапка Санты появляется на её месте и исчезает. В uaro-graphics.log: «holiday: Santa hats on N of "
+          "the own characters in the list ...», «holiday: Santa hats on the characters ... - the first by 0x....». "
+          "Галочка снята — после следующего выбора персонажа всё как раньше."}},
         // 3.0.25-beta.46 (the Christmas ideas' 5): the first star of the Holy Supper in the 3D view's sky, its own
         // box, off by default
         {"first_star_25b46", "3.0.25-beta.46", "effects.holiday_star",
