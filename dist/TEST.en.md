@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.42 — what's new · 2026-12-11
+
+- Footprints by gait: each leaves its own print in the snow and the sand by how it goes. Porings, mimics, frogs and rabbits leave round dents where they land, further apart than steps. Snakes, snails, worms and caterpillars leave one wavy furrow. Flyers and ghosts (butterflies, flies, bees, bats, whispers, ghostrings) leave nothing - no splashes in the water, no grass trodden down. Players, NPCs and monsters on legs leave feet as before. The driver knows how each goes by its monster's sprite file. Alt+O → «Picture» → «Characters and monsters» → «Footprints in snow and sand» → «Footprints by gait» (on by default; works while the footprints are on). Off: everybody leaves feet again. If a monster leaves the wrong print, name it in a report.
+
 # uaRO Graphics 3.0.25-beta.41 — what's new · 2026-12-11
 
 - Lutie's Christmas tree stays green in winter: the winter's snow no longer whitens its branches - it keeps the game's own painted snow on them, as in the game without the driver; the ground, the gifts at its foot and the roofs round it are white as before. The same for its copy on Prontera's square on the holidays. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «Snow in winter».
