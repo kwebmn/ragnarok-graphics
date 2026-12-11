@@ -507,6 +507,10 @@ struct EffectSettings {
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3): [effects] season_fade - the year changing on a map shown over
     // so many seconds (core seasons::ease): the snow lies down and melts little by little; 0: at once
     int seasonFade = 20;
+    // 3.0.25-beta.35: [effects] season_drift_height - the drifts' height, % (snowdrifts::kHeightLeast-kHeightMost);
+    // season_road_snow - the roads' snow as now (0), sunk (1), with banks (2) (snowdrifts::RoadSnow)
+    int seasonDriftHeight = 100;
+    int seasonRoadSnow = 0;
     // 0.78: bloom - the bright parts of the picture (sunlit tiles, snow, windows, fire) glow softly. 0.84: off by
     // default. (2.6.11: the filmic curve with it gone at the player's word.)
     bool bloom = false;
@@ -722,6 +726,12 @@ struct EffectSettings {
     // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (its data\etcinfo.txt's - Prontera's, Payon's
     // archers' village's all year) in its land's spring alone (core/game_weather)
     bool seasonSakura = true;
+    // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то мало»,
+    // the posts «да», the trees «делаем», the road «опционально», the ripples «надо», the height «чтобы менялась»):
+    // the winter's drifts (core/snowdrifts), each part its own box - off until chosen
+    bool seasonSnowdrifts = false;   // seasons: drifts by the walls, round the trees, the rocks and the cliffs
+    bool seasonDriftPosts = false;   // seasons: snow heaped round the posts' and the lamps' feet
+    bool seasonSnowRipples = false;  // seasons: the wind's ripples on the open snow
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

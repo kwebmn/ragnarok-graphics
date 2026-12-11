@@ -20,6 +20,8 @@ public:
         std::string map;
         trodden::Mask mask;
         std::vector<float> texels;  // the card's (trodden::texels): the tread, the ground's height
+        // 3.0.25-beta.35: four floats a cell (snowdrifts::texels) - the drifts by the obstacles third, the posts' heaps
+        // fourth (put once MapWorld has read the posts' feet and its axes are known)
     };
     TroddenWorker();
     ~TroddenWorker();
@@ -47,10 +49,12 @@ public:
 private:
     void ask(const std::string& map, std::vector<std::pair<int, int>> warps, std::vector<uint8_t> road);
     std::shared_ptr<const Made> take(const std::string& map);
+    void putPosts(const MapWorld& world);  // 3.0.25-beta.35: the posts' heaps into a copy of made_'s texels
     std::shared_ptr<Shared> shared_;  // the thread holds it too: the renderer may go while it works
     std::string map_, warpsMap_;
     std::vector<std::pair<int, int>> warps_;
     bool asked_ = false, fresh_ = false;
+    bool postsPut_ = false;  // 3.0.25-beta.35
     unsigned serial_ = 1;
     unsigned long long since_ = 0;  // the map's start (GetTickCount64)
     std::shared_ptr<const Made> made_;

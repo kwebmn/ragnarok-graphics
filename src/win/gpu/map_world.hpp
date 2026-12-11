@@ -9,6 +9,7 @@
 
 #include "core/cave_vault.hpp"
 #include "core/garlands.hpp"
+#include "core/snowdrifts.hpp"
 #include "core/grass_beds.hpp"
 #include "core/ground_heights.hpp"
 #include "core/map_axes.hpp"
@@ -131,6 +132,13 @@ public:
     void setEaves(bool wanted);
     const std::vector<garlands::Bulb>& garlands() const { return garlands_; }
     const std::vector<garlands::Icicle>& icicles() const { return icicles_; }
+    // 3.0.25-beta.35 (the owner 11.12 on the drifts page: the posts «да»; [effects] season_drift_posts): the feet of an
+    // outdoor map's posts, lamps and thin trees standing on its ground (core snowdrifts::postOf), the file's places -
+    // read with the map while wanted; turned on in a map read without them, it is read again. driftFeetRead(): the
+    // map shown read with them wanted (none found: none)
+    void setDriftPosts(bool wanted);
+    const std::vector<snowdrifts::Foot>& driftFeet() const { return driftFeet_; }
+    bool driftFeetRead() const { return ready_ && driftPostsRead_; }
     // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
     const AirshipModel* airship() const { return airship_.get(); }
     // 3.0.24-beta.131 (core/vessels): the ships' and boats' models, read with the run's first map; null until then
@@ -162,6 +170,8 @@ private:
     std::vector<garlands::Icicle> icicles_;  // 3.0.25-beta.13
     bool eavesWanted_ = false;               // 3.0.25-beta.6: the garlands, .13 the icicles
     bool eavesRead_ = false;                 // this map read with them wanted
+    std::vector<snowdrifts::Foot> driftFeet_;  // 3.0.25-beta.35
+    bool driftPostsWanted_ = false, driftPostsRead_ = false;
     float walls_ = 0.0f;                   // 3.0.20-beta.52
     float wallsColour_[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54
     bool wallsColourKnown_ = false;

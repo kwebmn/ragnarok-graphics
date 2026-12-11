@@ -15,6 +15,7 @@
 #include <string>
 
 #include "core/grass3d.hpp"
+#include "core/snowdrifts.hpp"
 #include "core/grass_card.hpp"
 #include "core/cast_look.hpp"
 #include "core/cave_look.hpp"
@@ -2834,6 +2835,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     if (ai_) ai_->work();  // 0.47: the AI textures' pictures read meanwhile go in
     collectVariants();     // 2.5.16: the draw shaders made meanwhile
     mapWorld_.setEaves(garlandsWanted() || iciclesWanted());  // 3.0.25-beta.6: a town's garlands (.13 icicles)
+    mapWorld_.setDriftPosts(driftPostsWanted());  // 3.0.25-beta.35: the posts' feet for the drifts' heaps
     mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
     trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
@@ -3692,6 +3694,29 @@ void Renderer11::applyGroundLife() {
     }
     // 3.0.25-beta.15 (as ao.cpp's): the roads, the roofs and the paths eased in from their cells' coming
     c.sourceClamp[3] = waysClock_.at(paths != nullptr, wallSeconds());
+    // 3.0.25-beta.35 (as ao.cpp's): the winter's drifts (core snowdrifts) - holeX, holeY, holeH, holeZ, holeF, the
+    // map's wind in holeG and holeUy, the way to the sun in fogColor
+    if (c.sourceRect[0] > 0.0f) {
+        const bool cells = (ways & 16) && paths != nullptr;
+        const snowdrifts::Look d = snowdrifts::lookOf(
+            cells && effects_.seasonSnowdrifts, cells && effects_.seasonDriftPosts, effects_.seasonSnowRipples,
+            cells ? effects_.seasonRoadSnow : 0, effects_.seasonDriftHeight, c.sourceRect[0], snowdrifts::windOf(map_));
+        const float hole[8] = {d.walls, d.posts, d.ripples, d.road, d.windX, d.windZ, 0.0f, d.deep};
+        std::copy(hole, hole + 8, c.hole);
+        float toSun[3];
+        if (mapSun(toSun)) {
+            std::copy(toSun, toSun + 3, c.fogColor);
+            c.fogColor[3] = 1.0f;
+        }
+        if ((d.walls > 0.0f || d.posts > 0.0f || d.ripples > 0.0f || d.road > 0.0f) && driftsToldFor_ != map_) {
+            driftsToldFor_ = map_;
+            LOG_INFO("snowdrifts: on %s - by the walls %.2f, round the posts %.2f, ripples %.2f, the roads %s; the "
+                     "wind toward x %.2f, z %.2f; the sun %s (Direct3D 11)",
+                     map_.c_str(), double(d.walls), double(d.posts), double(d.ripples),
+                     d.road == 1.0f ? "sunk" : d.road == 2.0f ? "with banks" : "as they were", double(d.windX),
+                     double(d.windZ), c.fogColor[3] > 0.0f ? "the map's" : "not known (from above)");
+        }
+    }
     if (waysClock_.cameNow)
         LOG_INFO("living ground: %s's %s from now - the cells came %.1f s after the map showed (Direct3D 11)",
                  map_.c_str(), c.sourceRect[0] > 0.0f ? "roads, roofs and paths under the snow" : "trodden paths",
@@ -3726,7 +3751,7 @@ bool Renderer11::uploadTrodden() {
         d.Width = UINT(w);
         d.Height = UINT(h);
         d.MipLevels = d.ArraySize = 1;
-        d.Format = DXGI_FORMAT_R32G32_FLOAT;
+        d.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;  // 3.0.25-beta.35: the drifts third, the posts' heaps fourth
         d.SampleDesc.Count = 1;
         d.Usage = D3D11_USAGE_DEFAULT;
         d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -3742,7 +3767,8 @@ bool Renderer11::uploadTrodden() {
         troddenWidth_ = w;
         troddenHeight_ = h;
     }
-    ctx_->UpdateSubresource(troddenData_, 0, nullptr, m->texels.data(), UINT(w) * 8, 0);
+    if (m->texels.size() != size_t(w) * size_t(h) * 4) return false;  // 3.0.25-beta.35: four floats a cell
+    ctx_->UpdateSubresource(troddenData_, 0, nullptr, m->texels.data(), UINT(w) * 16, 0);
     trodden_.uploaded();
     LOG_INFO("trodden paths: %s's %dx%d cells on the card (Direct3D 11)", map_.c_str(), w, h);
     return true;

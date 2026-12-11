@@ -1345,6 +1345,18 @@ const std::vector<IniSetting>& iniSettings() {
         // alone - on as the seasons' other boxes (core/game_weather)
         {"effects", "season_sakura", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonSakura,
          Text::FxSeasonSakuraHint, "", &E::seasonSakura},
+        // 3.0.25-beta.35 (the owner 11.12 on the drifts page): the winter's drifts (core/snowdrifts) - off until chosen
+        {"effects", "season_snowdrifts", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxSeasonSnowdrifts, Text::FxSeasonSnowdriftsHint, "", &E::seasonSnowdrifts},
+        {"effects", "season_drift_posts", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxSeasonDriftPosts, Text::FxSeasonDriftPostsHint, "", &E::seasonDriftPosts},
+        {"effects", "season_snow_ripples", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxSeasonSnowRipples, Text::FxSeasonSnowRipplesHint, "", &E::seasonSnowRipples},
+        {"effects", "season_drift_height", Page::Effects, Control::Slider, 25, 200, 25, {}, {},
+         Text::FxSeasonDriftHeight, Text::FxSeasonDriftHeightHint, " %", nullptr, &E::seasonDriftHeight},
+        {"effects", "season_road_snow", Page::Effects, Control::Choice, 0, 0, 0, {"as_now", "sunk", "banks"},
+         {Text::FxRoadSnowAsNow, Text::FxRoadSnowSunk, Text::FxRoadSnowBanks}, Text::FxSeasonRoadSnow,
+         Text::FxSeasonRoadSnowHint, ""},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,
@@ -1978,6 +1990,10 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "effects.holiday")  // 3.0.25-beta.6
         return s.tokens[c.effects.holiday > 0 && c.effects.holiday < int(s.tokens.size()) ? size_t(c.effects.holiday)
                                                                                            : 0];
+    if (k == "effects.season_road_snow")  // 3.0.25-beta.35
+        return s.tokens[c.effects.seasonRoadSnow > 0 && c.effects.seasonRoadSnow < int(s.tokens.size())
+                            ? size_t(c.effects.seasonRoadSnow)
+                            : 0];
     if (k == "effects.weather_kind")  // 2.6.22
         return s.tokens[c.effects.weatherKind > 0 && c.effects.weatherKind < int(s.tokens.size())
                             ? size_t(c.effects.weatherKind)

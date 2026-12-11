@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include "core/ground_way.hpp"
+#include "core/map_axes.hpp"
+#include "core/snowdrifts.hpp"
 #include "core/walk_path.hpp"
 #include "win/game_files.hpp"
 #include "win/gpu/map_world.hpp"
@@ -57,6 +59,20 @@ std::shared_ptr<const TroddenWorker::Made> make(win::gamefiles::Reader& files, c
     LOG_INFO("trodden paths: %s - %zu warps joined, %zu of its %dx%d cells trodden%s, in %llu ms", map.c_str(),
              warps.size(), trod, heights.w, heights.h, roads ? " (its painted roads kept to)" : "",
              static_cast<unsigned long long>(GetTickCount64() - t0));
+    // 3.0.25-beta.35 (the owner 11.12 on the drifts page): the winter's drifts by the cells one cannot walk on - the
+    // walls, the trees, the rocks, the cliffs (core snowdrifts) - the texels' third float, the map's own wind
+    const ULONGLONG t1 = GetTickCount64();
+    const snowdrifts::Wind wind = snowdrifts::windOf(map);
+    const std::vector<float> drifts = snowdrifts::field(heights, made->mask.tread, wind, snowdrifts::seedOf(map));
+    made->texels = snowdrifts::texels(made->texels, drifts);
+    size_t deep = 0, some = 0;
+    for (float d : drifts) {
+        deep += d >= 0.5f ? 1 : 0;
+        some += d >= 0.1f ? 1 : 0;
+    }
+    LOG_INFO("snowdrifts: %s - %zu cells under a drift, %zu deep; its wind toward x %.2f, z %.2f; in %llu ms",
+             map.c_str(), some, deep, double(wind.x), double(wind.z),
+             static_cast<unsigned long long>(GetTickCount64() - t1));
     return made;
 }
 
@@ -128,6 +144,7 @@ void TroddenWorker::setWarps(const std::string& map, std::vector<std::pair<int, 
 void TroddenWorker::newMap(const std::string& map) {
     map_ = map;
     asked_ = fresh_ = false;
+    postsPut_ = false;  // 3.0.25-beta.35
     made_.reset();
     ++serial_;
     since_ = GetTickCount64();
@@ -142,12 +159,40 @@ void TroddenWorker::poll(bool wanted, const MapWorld& world) {
         asked_ = true;
         return;
     }
-    if (made_) return;
-    if (std::shared_ptr<const Made> m = take(map_)) {
+    if (!made_) {
+        std::shared_ptr<const Made> m = take(map_);
+        if (!m) return;
         made_ = std::move(m);
         fresh_ = true;
         ++serial_;
     }
+    // 3.0.25-beta.35: the posts' heaps once the map's posts are read and its axes known (their feet the file's places)
+    if (!postsPut_ && world.driftFeetRead() && world.axes().known()) putPosts(world);
+}
+
+void TroddenWorker::putPosts(const MapWorld& world) {
+    postsPut_ = true;
+    const std::vector<snowdrifts::Foot>& feet = world.driftFeet();
+    const int w = made_->mask.w, h = made_->mask.h;
+    if (feet.empty() || made_->texels.size() != size_t(w) * size_t(h) * 4) {
+        LOG_INFO("snowdrifts: %s - no posts standing on its ground", map_.c_str());
+        return;
+    }
+    const map::Axes axes = world.axes();
+    std::vector<snowdrifts::Foot> inCells;
+    inCells.reserve(feet.size());
+    for (const snowdrifts::Foot& f : feet) {  // the game's world, then its cells (x east, y north; middles at +0.5)
+        const map::Point p = map::toWorld(axes, map::Point{f.x, 0.0f, f.z});
+        inCells.push_back(snowdrifts::Foot{p.x / trodden::kCellSide + float(w / 2),
+                                           p.z / trodden::kCellSide + float(h / 2)});
+    }
+    std::vector<float> heaps(size_t(w) * size_t(h), 0.0f);
+    snowdrifts::addPosts(heaps, w, h, inCells, snowdrifts::windOf(map_));
+    auto copy = std::make_shared<Made>(*made_);
+    snowdrifts::putPosts(copy->texels, heaps);
+    made_ = std::move(copy);
+    fresh_ = true;  // the card's again; the cells' own (the grass's, serial_) as they were
+    LOG_INFO("snowdrifts: %s - snow heaped round %zu posts' feet", map_.c_str(), feet.size());
 }
 
 std::vector<uint8_t> TroddenWorker::roadsOf(const MapWorld& world) {

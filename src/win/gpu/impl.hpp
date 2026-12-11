@@ -2462,7 +2462,15 @@ struct Renderer::Impl {
     // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
-               (effects.seasonRoads || effects.seasonPaths || effects.seasonRoofs);
+               (effects.seasonRoads || effects.seasonPaths || effects.seasonRoofs || driftCells());
+    }
+    // 3.0.25-beta.35 (the owner 11.12 on the drifts page): the drifts' parts that need the map's cells (core
+    // snowdrifts: by the walls, round the posts, the roads' kind); the posts' feet read with an outdoor map in winter
+    bool driftCells() const {
+        return effects.seasonSnowdrifts || effects.seasonDriftPosts || effects.seasonRoadSnow != 0;
+    }
+    bool driftPostsWanted() const {
+        return effects.seasons && effects.seasonSnow && effects.seasonDriftPosts && mapYear.snow > 0.0f && mapOutdoors;
     }
     // 3.0.25-beta.4 (the seasons page's 8): the 3D grass's winter - dry straw, sparser and lower, from under the snow
     // (meadow_roots_ps sourceRect.x the snow lying; the map's cells tell its grass from its roads)
@@ -2482,7 +2490,8 @@ struct Renderer::Impl {
         if (!troddenMade()) return 0;
         const bool winter = winterWays();
         return (troddenShown() ? 1 : 0) + (winter && effects.seasonRoads ? 2 : 0) +
-               (winter && effects.seasonPaths ? 4 : 0) + (winter && effects.seasonRoofs ? 8 : 0);
+               (winter && effects.seasonPaths ? 4 : 0) + (winter && effects.seasonRoofs ? 8 : 0) +
+               (winter && driftCells() ? 16 : 0);  // 3.0.25-beta.35: 16 the drifts
     }
     bool uploadTrodden();  // into the frame's list once made; false: not on the card
     // 3.0.25-beta.4: the crowns' season (tree_seasons; the winter's rime beyond Lutie's with the seasons on the map,
@@ -2509,6 +2518,7 @@ struct Renderer::Impl {
     float waterLevel = 0.0f;  // the last water seen, its height in the world (up is -y)
     std::string planeToldFor;  // 3.0.24-beta.107: the map the mirror's plane was told for
     std::string snowLineToldFor;  // 3.0.25-beta.11: the map the snow's water line was told for
+    std::string driftsToldFor;    // 3.0.25-beta.35: the map the drifts were told for
     float waterTop = 0.0f;    // 2.7.3: the highest its waves have come on this map (the grass's line)
     bool waterLevelKnown = false, waterLevelNoted = false;
     // 0.80: footprints and dust (ao.cpp applySteps) - the characters' feet followed (actor_shadows.cpp)

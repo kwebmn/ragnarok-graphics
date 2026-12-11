@@ -3530,6 +3530,57 @@ constexpr Entry kTexts[] = {
      "Поки лежить сніг, тіні стають трохи бузковими, а світло — трохи яскравішим і холоднішим, як у Лютіє, — "
      "м'якше, ніж там.",
      "Пока лежит снег, тени становятся чуть лиловыми, а свет — чуть ярче и холоднее, как в Лютие, — мягче, чем там."},
+    // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/)
+    {Text::FxSeasonSnowdrifts, "Snowdrifts by walls and trees", "Замети біля стін і дерев",
+     "Сугробы у стен и деревьев"},
+    {Text::FxSeasonSnowdriftsHint,
+     "While the snow lies, the wind heaps it along the walls, round the trees, the rocks and the cliffs: a long drift "
+     "on the side away from the wind, a short one before them; deep in some places, slight in others. Higher in deep "
+     "winter and in a snowfall, none in the thaw; the snow climbs a little up the walls' feet. The ground keeps its "
+     "shape - the drifts are shown by light and shade.",
+     "Поки лежить сніг, вітер наносить його вздовж стін, навколо дерев, каменів і скель: довгий замет з підвітряного "
+     "боку, короткий — перед ними; десь глибокий, десь ледь помітний. Вищі в розпал зими й під час снігопаду, у "
+     "відлигу їх немає; сніг трохи піднімається по низу стін. Земля зберігає форму — замети показано світлом і тінню.",
+     "Пока лежит снег, ветер наметает его вдоль стен, вокруг деревьев, камней и скал: длинный сугроб с подветренной "
+     "стороны, короткий — перед ними; где-то глубокий, где-то едва заметный. Выше в разгар зимы и во время снегопада, "
+     "в оттепель их нет; снег немного поднимается по низу стен. Земля сохраняет форму — сугробы показаны светом и "
+     "тенью."},
+    {Text::FxSeasonDriftPosts, "Snow round posts and lamps", "Сніг навколо стовпів і ліхтарів",
+     "Снег вокруг столбов и фонарей"},
+    {Text::FxSeasonDriftPostsHint,
+     "While the snow lies, a small heap of it lies round the feet of the posts, the lamps and the thin trees standing "
+     "in the open, with a short tail where the wind blows. The map is read anew for them.",
+     "Поки лежить сніг, навколо підніжжя стовпів, ліхтарів і тонких дерев на відкритому місці лежить невелика купка "
+     "снігу з коротким хвостом за вітром. Карта для них читається знову.",
+     "Пока лежит снег, у подножия столбов, фонарей и тонких деревьев на открытом месте лежит небольшая горка снега с "
+     "коротким хвостом по ветру. Карта для них читается заново."},
+    {Text::FxSeasonSnowRipples, "Wind ripples on the snow", "Брижі від вітру на снігу", "Рябь от ветра на снегу"},
+    {Text::FxSeasonSnowRipplesHint,
+     "On the open snow, faint ripples the wind has left - in patches, across the wind's way; none on the roads and "
+     "the drifts.",
+     "На відкритому снігу — ледь помітні брижі, залишені вітром: плямами, поперек вітру; на дорогах і заметах їх "
+     "немає.",
+     "На открытом снегу — едва заметная рябь, оставленная ветром: пятнами, поперёк ветра; на дорогах и сугробах её "
+     "нет."},
+    {Text::FxSeasonDriftHeight, "Drift height", "Висота заметів", "Высота сугробов"},
+    {Text::FxSeasonDriftHeightHint,
+     "How high the drifts, the heaps round the posts and the roads' sides stand against the usual. The winter still "
+     "changes them: lower in December, highest in February and in a snowfall.",
+     "Наскільки високі замети, купки біля стовпів і краї доріг порівняно зі звичайними. Зима все одно їх змінює: "
+     "нижчі в грудні, найвищі в лютому та під час снігопаду.",
+     "Насколько высоки сугробы, горки у столбов и края дорог по сравнению с обычными. Зима всё равно их меняет: ниже "
+     "в декабре, выше всего в феврале и во время снегопада."},
+    {Text::FxSeasonRoadSnow, "Roads in the snow", "Дороги в снігу", "Дороги в снегу"},
+    {Text::FxSeasonRoadSnowHint,
+     "How the roads lie in the snow: as now (level with the snow round them; packed with «Roads of packed snow»), "
+     "sunk a little below it, or with low banks of the snow pushed aside along their edges.",
+     "Як дороги лежать у снігу: як зараз (урівень зі снігом навколо; утоптані з «Дороги з утоптаного снігу»), трохи "
+     "нижче за нього чи з невисокими валами відкинутого снігу вздовж країв.",
+     "Как дороги лежат в снегу: как сейчас (вровень со снегом вокруг; утоптанные с «Дороги из утоптанного снега»), "
+     "чуть ниже него или с невысокими валами отброшенного снега вдоль краёв."},
+    {Text::FxRoadSnowAsNow, "As now", "Як зараз", "Как сейчас"},
+    {Text::FxRoadSnowSunk, "Sunk", "Утоплені", "Утоплены"},
+    {Text::FxRoadSnowBanks, "With banks", "З валами", "С валами"},
     {Text::FxHoliday, "Holiday", "Свято", "Праздник"},
     {Text::FxHolidayHint,
      "When the holiday's parts show - the garlands, Lutie's tree in Prontera, the fireworks: from 15 December to 15 "
@@ -10015,6 +10066,14 @@ constexpr Entry kTexts[] = {
      "The game's sakura is over Prontera and Payon's archers' village alone; it flies there while the trees blossom",
      "Сакура гри є лише над Пронтерою й селищем лучників Пайона; там вона летить, поки цвітуть дерева",
      "Сакура игры есть только над Пронтерой и деревней лучников Пайона; там она летит, пока цветут деревья"},
+    // 3.0.25-beta.35: when the drifts show
+    {Text::WhyDriftsWhen,
+     "Shows while the snow lies under the open sky - mostly December to February, none in the thaw; higher in deep "
+     "winter and in a snowfall",
+     "Видно, поки під відкритим небом лежить сніг — здебільшого з грудня по лютий, у відлигу немає; вищі в розпал "
+     "зими й під час снігопаду",
+     "Видно, пока под открытым небом лежит снег — в основном с декабря по февраль, в оттепель нет; выше в разгар "
+     "зимы и во время снегопада"},
     {Text::WhySeamlessWhen,
      "Works when a map changes in the world: the first map after the character list and loads past 2.5 s show the "
      "game's loading picture",
