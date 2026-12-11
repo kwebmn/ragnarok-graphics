@@ -52,6 +52,33 @@ const std::vector<Check>& all() {
         // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
         // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
         // roads and stay
+        // 3.0.25-beta.46 (the Christmas ideas' 5): the first star of the Holy Supper in the 3D view's sky, its own
+        // box, off by default
+        {"first_star_25b46", "3.0.25-beta.46", "effects.holiday_star",
+         {"The first star at dusk in the 3D view's sky",
+          "Перша зірка в сутінках у небі 3D-режиму",
+          "Первая звезда в сумерках в небе 3D-режима"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» on → «In detail · N ›»: tick «The "
+          "first star on Christmas Eve» and set «Holiday» → «Always» (else it waits for 24.12). Wait for the dusk (or "
+          "«Clock» → «Sunset 18:30», then Ctrl+Shift+T: the time runs into the night) on an open map and look in the "
+          "3D view towards where the sun went down, a little up: one bright white-gold star with four thin rays comes "
+          "out first, while the other stars are hardly there; it stays all night, hides behind the clouds, none in "
+          "towns' houses or dungeons. uaro-graphics.log: «3D sky: the first star over ... - N of 256 round the horizon "
+          "...». The box off: the sky as before.",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» увімкнені → «Детально · N ›»: позначте "
+          "«Перша зірка на Святвечір» і поставте «Свято» → «Завжди» (інакше вона чекає 24.12). Дочекайтеся сутінків "
+          "(або «Годинник» → «Захід 18:30», потім Ctrl+Shift+T — час біжить у ніч) на відкритій карті й подивіться в "
+          "3D-режимі туди, де сіло сонце, трохи вгору: першою виходить одна яскрава біло-золота зірка з чотирма "
+          "тонкими променями, коли інших зірок ще майже не видно; світить усю ніч, ховається за хмарами, у будинках і "
+          "підземеллях її немає. У uaro-graphics.log: «3D sky: the first star over ... - N of 256 round the horizon "
+          "...». Галочку знято — небо як раніше.",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте» включены → «Подробно · N ›»: "
+          "отметьте «Первая звезда в Сочельник» и поставьте «Праздник» → «Всегда» (иначе она ждёт 24.12). Дождитесь "
+          "сумерек (или «Часы» → «Закат 18:30», потом Ctrl+Shift+T — время бежит в ночь) на открытой карте и "
+          "посмотрите в 3D-режиме туда, где село солнце, чуть вверх: первой выходит одна яркая бело-золотая звезда с "
+          "четырьмя тонкими лучами, когда других звёзд ещё почти не видно; светит всю ночь, прячется за облаками, в "
+          "домах и подземельях её нет. В uaro-graphics.log: «3D sky: the first star over ... - N of 256 round the "
+          "horizon ...». Галочка снята — небо как раньше."}},
         // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 4): Lutie's tree on five more
         // towns' squares, its own box, off by default
         {"town_trees_25b46", "3.0.25-beta.46", "effects.holiday_town_trees",

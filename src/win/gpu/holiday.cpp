@@ -11,6 +11,7 @@
 #include "core/holiday_tree.hpp"
 #include "core/holiday_sprites.hpp"
 #include "core/outdoors.hpp"
+#include "core/view3d.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 
@@ -49,6 +50,25 @@ bool Renderer::Impl::holidayTreeShown() const {
     if (!effects.seasons || !holiday::treeShown(mapName, effects.holidayTree, effects.holidayTownTrees)) return false;
     const Clock c = localClock();
     return holiday::on(effects.holiday, c.month, c.day);
+}
+
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5): the first star of the Holy Supper in the
+// 3D sky - [effects] holiday_star with the seasons on, under the open sky, on its evening by the computer's calendar;
+// over where the map's sun sets (view3d::firstStarPart; skyAlong draws it as the night comes)
+int Renderer::Impl::firstStarPartNow() const {
+    if (!effects.seasons || !effects.holidayStar || !mapOutdoors) return 0;
+    const Clock c = localClock();
+    if (!holiday::firstStarOn(effects.holiday, c.month, c.day, c.hour)) return 0;
+    float way[3] = {0.0f, 0.0f, 0.0f};
+    const bool lit = mapSun(way);
+    const int part = view3d::firstStarPart(effects.dayCycle, way);
+    if (firstStarToldFor != mapName) {
+        firstStarToldFor = mapName;
+        LOG_INFO("3D sky: the first star over %s - %d of 256 round the horizon (%s), as the night comes",
+                 mapName.c_str(), part >> view3d::kFirstStarShift,
+                 !lit ? "no light known" : effects.dayCycle ? "where the sun sets at 20:00" : "by the map's light");
+    }
+    return part;
 }
 
 float Renderer::Impl::fireworksNow() const {

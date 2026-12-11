@@ -1328,6 +1328,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.25-beta.46 (the owner 12.12, the Christmas ideas' 4): the tree in five more towns - off by default
         {"effects", "holiday_town_trees", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxHolidayTownTrees, Text::FxHolidayTownTreesHint, "", &E::holidayTownTrees},
+        // 3.0.25-beta.46 (the Christmas ideas' 5): the first star on Christmas Eve - off by default
+        {"effects", "holiday_star", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHolidayStar,
+         Text::FxHolidayStarHint, "", &E::holidayStar},
         // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring, the bright autumn, the winter's interface
         {"effects", "season_blossom", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonBlossom,
          Text::FxSeasonBlossomHint, "", &E::seasonBlossom},

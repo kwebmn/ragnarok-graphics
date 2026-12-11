@@ -108,7 +108,7 @@ const EffectLayout kEffects[] = {
       "effects.season_windows",
       "effects.season_wind", "effects.season_crunch", "effects.holiday_garlands", "effects.holiday_tree",
       "effects.holiday_snowmen", "effects.holiday_fireworks", "effects.holiday_music", "effects.holiday_town_trees",
-      "effects.season_blossom",
+      "effects.holiday_star", "effects.season_blossom",
       "effects.season_autumn", "effects.season_ui",
       "effects.season_login", "effects.season_minimap", "effects.season_icicles", "effects.season_breath",
       "effects.season_sakura", "effects.season_snowdrifts", "effects.season_drift_posts",

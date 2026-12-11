@@ -3449,6 +3449,19 @@ constexpr Entry kTexts[] = {
      "В дни праздника украшенная ёлка Лютье стоит и на площадях Пайона, Гефена, Альберты, Альдебарана и Юноны: у "
      "фонтана в Гефене и Альберте (вместо фонаря), у часовой башни в Альдебаране, перед дворцом в Пайоне, посреди "
      "площади в Юноне. Появляется, когда в следующий раз зайти в город."},
+    // 3.0.25-beta.46 (the Christmas ideas' 5): the first star of the Holy Supper
+    {Text::FxHolidayStar, "The first star on Christmas Eve", "Перша зірка на Святвечір",
+     "Первая звезда в Сочельник"},
+    {Text::FxHolidayStarHint,
+     "On 24 December at dusk a bright star rises in the 3D view's sky before all the others, low over where the "
+     "sun went down - the Holy Supper begins with it. It shines through the night and hides behind the clouds. "
+     "With «Holiday» → «Always» - every evening.",
+     "24 грудня в сутінках у небі 3D-режиму раніше за всі інші сходить яскрава зірка — низько над місцем, де сіло "
+     "сонце: з нею починається Свята вечеря. Світить усю ніч і ховається за хмарами. Зі «Свято» → «Завжди» — "
+     "щовечора.",
+     "24 декабря в сумерках в небе 3D-режима раньше всех остальных всходит яркая звезда — низко над местом, где "
+     "село солнце: с ней начинается Святой вечер. Светит всю ночь и прячется за облаками. С «Праздник» → "
+     "«Всегда» — каждый вечер."},
     {Text::FxHolidayFireworks, "New Year's fireworks", "Новорічний феєрверк", "Новогодний фейерверк"},
     {Text::FxHolidayFireworksHint,
      "At the New Year's midnight by the computer's clock - ten minutes of fireworks in the sky, everywhere under the "
@@ -10077,6 +10090,11 @@ constexpr Entry kTexts[] = {
      "On the squares of Payon, Geffen, Alberta, Aldebaran and Juno - it shows on entering the town anew",
      "На площах Пайона, Гефена, Альберти, Альдебарана й Юнони — з'являється, коли знову зайти в місто",
      "На площадях Пайона, Гефена, Альберты, Альдебарана и Юноны — появляется, когда снова зайти в город"},
+    {Text::WhyFirstStarWhen,  // 3.0.25-beta.46
+     "On 24.12 from dusk to the night's end (with «Holiday» → «Always» every night), in the 3D view under the "
+     "open sky",
+     "24.12 від сутінків до кінця ночі (зі «Свято» → «Завжди» — щоночі), у 3D-режимі під відкритим небом",
+     "24.12 от сумерек до конца ночи (с «Праздник» → «Всегда» — каждую ночь), в 3D-режиме под открытым небом"},
     {Text::WhyHolidayTree,
      "It stands in the flowerbed north-west of the fountain - it shows on entering Prontera anew",
      "Стоїть у квітнику на північний захід від фонтана — з'являється, коли знову зайти в Пронтеру",

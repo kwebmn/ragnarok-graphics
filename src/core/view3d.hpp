@@ -401,6 +401,13 @@ constexpr int kSunMovesPart = 256;
 // 15 steps above every other part: the sky paler, its clouds greyer and more, the dusk pink, the panorama's land white
 constexpr int kWinterShift = 9;
 int winterPart(float winter);
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5; [effects] holiday_star): the first star
+// of the Holy Supper - kFirstStarPart over the winter's bits, its place round the horizon in 256 steps from
+// kFirstStarShift up (the shader's skyAlong puts it 14 degrees high): 20 degrees on from where the sun sets - by the
+// clock (dayCycle) the sun's way at 20:00, with the sun still the way the map's light comes from; none known (or
+// straight from above): step 0. Under 2^24 - whole in the shader's float
+constexpr int kFirstStarPart = 8192, kFirstStarShift = 14;
+int firstStarPart(bool dayCycle, const float mapWay[3]);
 constexpr int skyParts(bool stars, bool moon, bool dawn, Ranges ranges = Ranges::None, bool sunMoves = false) {
     return (stars ? 1 : 0) | (moon ? 2 : 0) | (dawn ? 4 : 0) |
            (ranges != Ranges::None ? 16 | (int(ranges) - 1) << 5 : 0) | (sunMoves ? kSunMovesPart : 0);

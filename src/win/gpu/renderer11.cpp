@@ -4839,7 +4839,8 @@ int Renderer11::skyPartsNow() const {
                             view3d::rangesFor(effects_.skyRanges, outdoors_, view3d::hungMap(map_), false,
                                               place_.sand, place_.snow),
                             effects_.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
-           view3d::winterPart(winterSky());      // 3.0.25-beta.5: the winter's sky and land
+           view3d::winterPart(winterSky()) |     // 3.0.25-beta.5: the winter's sky and land
+           firstStarPartNow();                   // 3.0.25-beta.46: the first star on its evening
 }
 
 void Renderer11::applySky3d() {  // the haze over what is drawn, at the world's end

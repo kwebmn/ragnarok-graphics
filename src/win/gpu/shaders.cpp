@@ -1718,6 +1718,25 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
         float star = smoothstep(0.10 + 0.08 * bright, 0.0, length(dome - place)) * (0.35 + 0.65 * bright) * twinkle;
         sky += float3(0.85, 0.90, 1.0) * (step(0.90, pick) * star * night * smoothstep(0.0, 0.2, rise) * (1.0 - cover));
     }
+    // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5; view3d::kFirstStarPart): the first star
+    // of the Holy Supper - at dusk before the others (whole from a fifth of the night), 14 degrees up over where the
+    // sun sets, its place round the horizon in 256 steps from bit 14 (view3d::firstStarPart): a white-gold spot, its
+    // glow and four thin rays; none through a cloud
+    if ((has & 8192u) != 0u && night > 0.02 && rise > 0.0) {
+        float turn = float((has >> 14) & 255u) * (6.2831853 / 256.0);
+        float3 starWay = float3(cos(turn) * 0.9702957, -0.2419219, sin(turn) * 0.9702957);
+        [branch] if (dot(dir, starWay) > 0.995) {  // within some 5.7 degrees of it
+            float3 starSide = normalize(float3(-starWay.z, 0.0, starWay.x));  // along the horizon
+            float3 starUp = cross(starWay, starSide);
+            float2 off = float2(dot(dir, starSide), dot(dir, starUp)) * 57.29578;  // in degrees
+            float r = length(off);
+            float shine = smoothstep(0.02, 0.2, night) * (0.93 + 0.07 * sin(t * 2.1)) * (1.0 - cover);
+            float spot = smoothstep(0.24, 0.06, r);
+            float halo = exp(-r * 2.4) * 0.5 + exp(-r * 0.8) * 0.08;
+            float rays = exp(-abs(off.y) * 10.0 - abs(off.x) * 1.1) + exp(-abs(off.x) * 10.0 - abs(off.y) * 1.1);
+            sky += float3(1.0, 0.95, 0.80) * ((spot * 1.5 + halo + rays * 0.35) * shine);
+        }
+    }
     float3 sunLight = float3(0.0, 0.0, 0.0);
     if (sunKnown) {
         sunLight = lerp(float3(1.0, 0.92, 0.76), float3(1.0, 0.62, 0.36), glow * 0.7) * (1.0 - night);  // low: warm

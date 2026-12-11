@@ -718,6 +718,9 @@ struct EffectSettings {
     // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 4): the same tree on the squares of
     // five more towns (core/holiday_tree) - its own box, off until he looks
     bool holidayTownTrees = false;  // seasons, the holiday: Lutie's tree in Payon, Geffen, Alberta, Aldebaran, Juno
+    // 3.0.25-beta.46 (the Christmas ideas' 5): the first star of the Holy Supper in the 3D view's sky from dusk on
+    // 24.12 (core/holiday firstStarOn, view3d::firstStarPart) - its own box, off until he looks
+    bool holidayStar = false;  // seasons, the holiday: the first star on Christmas Eve
     // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring's blossom, the bright autumn, the winter's interface,
     // its login screen (and the launcher's), its minimap - each its own box under the seasons
     bool seasonBlossom = true;  // seasons: some crowns in bloom in spring, whole, white to pink (core/trees)

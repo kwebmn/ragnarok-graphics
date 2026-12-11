@@ -85,7 +85,8 @@ int Renderer::Impl::skyPartsNow() const {
                             view3d::rangesFor(effects.skyRanges, mapOutdoors, hung, sea, mapPlace.sand,
                                               mapPlace.snow),
                             effects.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
-           view3d::winterPart(winterSky());     // 3.0.25-beta.5: the winter's sky and land
+           view3d::winterPart(winterSky()) |    // 3.0.25-beta.5: the winter's sky and land
+           firstStarPartNow();                  // 3.0.25-beta.46: the first star on its evening
 }
 
 // 3.0.19-beta.6 (the 3D view, core/view3d): the game's camera from behind or from the eyes sees past all the game ever
