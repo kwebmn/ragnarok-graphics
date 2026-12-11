@@ -98,6 +98,10 @@ void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int g
         SetWindowPos(hwnd, HWND_NOTOPMOST, mon.left, mon.top, mon.right - mon.left, mon.bottom - mon.top,
                      SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     } else {
+        // 3.0.25-beta.39: in the game's own points, the monitor's too, whoever draws the first frame (win/dpi
+        // GamePoints: from one of the window's messages the thread was per-monitor aware - 1024 x 768 real pixels)
+        GamePoints points;
+        const RECT at = monitorRect(config.monitor);
         const int w = config.windowWidth ? config.windowWidth : gameWidth;
         const int h = config.windowHeight ? config.windowHeight : gameHeight;
         const LONG ws = LONG(WS_OVERLAPPEDWINDOW) | visible;
@@ -106,8 +110,15 @@ void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int g
         AdjustWindowRectEx(&r, DWORD(ws), FALSE, DWORD(ex));
         const int ow = r.right - r.left;
         const int oh = r.bottom - r.top;
-        SetWindowPos(hwnd, HWND_NOTOPMOST, mon.left + (mon.right - mon.left - ow) / 2,
-                     mon.top + (mon.bottom - mon.top - oh) / 2, ow, oh, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        SetWindowPos(hwnd, HWND_NOTOPMOST, at.left + (at.right - at.left - ow) / 2,
+                     at.top + (at.bottom - at.top - oh) / 2, ow, oh, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        RECT now{};
+        GetWindowRect(hwnd, &now);
+        LOG_INFO("window: %s (mode = %s), %ldx%ld at %ld,%ld in the game's points%s", actionName(action),
+                 displayModeToken(config.mode), now.right - now.left, now.bottom - now.top, now.left, now.top,
+                 points.changed() ? " (its frame drawn from a window message: the thread in real pixels till now)"
+                                  : "");
+        return;
     }
     RECT now{};
     GetWindowRect(hwnd, &now);
@@ -248,6 +259,7 @@ void installDpiAware() {
     if (!GetModuleHandleA("dinput.dll")) return;  // the game alone, as installRoext
     std::string text;
     readTextFile(ourFile(layout::File::Ini), text);
+    noteGamePoints();  // 3.0.25-beta.39: the game's own awareness, on its thread before its window
     const Config c = parseConfig(text);
     g_dpiMode = c.dpiAware;
     g_dpiMonitor = c.monitor;

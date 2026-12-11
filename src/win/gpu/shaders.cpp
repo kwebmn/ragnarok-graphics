@@ -4360,6 +4360,15 @@ float ringLuma(int2 wp, int2 m, float reach, float turn) {
     }
     return sum / 6.0;
 }
+// 3.0.25-beta.39: the wind's ripples' phase at `xz` - one a ridge, the ridges across the wind's way `wd` (crests along
+// its side) 12 units (some two cells and a half) apart, winding along their length as the approved mock-up's, the
+// next ones alike
+float ripplePhase(float2 xz, float2 wd) {
+    float along = dot(xz, wd), side = dot(xz, float2(-wd.y, wd.x));
+    float bend = valueNoise(float2(side * 0.04, along * 0.01) + 2.7) * 1.6 +
+                 valueNoise(float2(side * 0.11, along * 0.03) + 6.1) * 0.3;
+    return along / 12.0 + bend;
+}
 
 // 3.0.25-beta.16: the painted roads' mark (tex1's x past 1.5, core trodden_paths) blended from the four cells round
 // `cell` (in cells, as ground_life_ps's own) - the winter's roads looked up aside of the point. 3.0.25-beta.17: their
@@ -4570,20 +4579,44 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 if (holeZ > 0.5) {
                     float edgeN = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
                     float rs = roadS.x + (edgeN - 0.5) * 0.25;
-                    float2 rg = roadS.yz / max(twinH, 1.0);
-                    if (holeZ < 1.5) {  // sunk: kSink below the snow round it from its packed edge in
-                        const float kSink = 1.6;
-                        float u = saturate((rs - 0.18) / 0.32);
-                        h -= kSink * holeF * u * u * (3.0 - 2.0 * u);
-                        g -= kSink * holeF * (6.0 * u * (1.0 - u) / 0.32) * rg;
-                    } else {  // banks: the snow pushed aside, a low bank just past the packed edge, higher here and
-                              // lower there along the road
-                        const float kBank = 2.2;
-                        float q = (rs - 0.17) / 0.09;
-                        float b = kBank * holeF * (0.6 + 0.4 * valueNoise(w.xz * 0.03 + 5.5)) * exp(-q * q);
-                        h += b;
-                        g += b * (-2.0 * q / 0.09) * rg;
-                        bank = smoothstep(0.1, 0.6, b) * onGround;
+                    // 3.0.25-beta.39 (the .37 check over the MCP 11.12 at the field mock-up's place: the banks a
+                    // dark band two cells wide a cell past the packed snow, the trench as wide and as far - the
+                    // mock-up's a narrow ridge, a narrow step at the packed snow's very edge, shaded to 0.87 at
+                    // most): both from that edge - the cells outside it the share's first-order distance from its
+                    // kRoadLevel (core trodden) by its change a cell (none on a path too narrow to have a packed
+                    // edge: its share flat where it peaks), wider and narrower along the road
+                    float rise = length(roadS.yz);
+                    float dOut = (0.38 - rs) / max(rise, 0.02);
+                    float2 outward = -roadS.yz / (max(rise, 1e-4) * max(twinH, 1.0));  // dOut's change a unit
+                    float wide = 0.75 + 0.5 * valueNoise(w.xz * 0.12 + 5.5);
+                    if (holeZ < 1.5) {  // sunk: the snow round it kSink over the road, stepping down to it over
+                                        // 0.7 cells from the packed edge out
+                        const float kSink = 0.19;
+                        float bw = 0.7 * wide;
+                        float u = saturate(dOut / bw);
+                        h -= kSink * holeF * (1.0 - u * u * (3.0 - 2.0 * u));
+                        g += kSink * holeF * (6.0 * u * (1.0 - u) / bw) * outward;
+                    } else {  // banks: the snow pushed aside, a ridge from the packed edge out over 0.8 cells -
+                              // steep to the road (its first third), gentle outward - lumpy, fresh snow on it
+                        const float kBank = 0.08;
+                        float bw = 0.8 * wide;
+                        float tb = dOut / bw;
+                        float prof = 0.0, slope = 0.0;
+                        if (tb > 0.0 && tb < 1.0) {
+                            if (tb < 0.3) {
+                                prof = sin(tb * (1.5708 / 0.3));
+                                slope = cos(tb * (1.5708 / 0.3)) * (1.5708 / 0.3);
+                            } else {
+                                float a = (tb - 0.3) * (1.5708 / 0.7);
+                                float ca = max(cos(a), 0.0);
+                                prof = ca * sqrt(ca);
+                                slope = -1.5 * sqrt(ca) * sin(a) * (1.5708 / 0.7);
+                            }
+                        }
+                        float lumps = kBank * holeF * (0.55 + 0.9 * valueNoise(w.xz * 0.4 + 2.9));
+                        h += lumps * prof;
+                        g += lumps * (slope / bw) * outward;
+                        bank = saturate(prof * 1.3) * 0.75 * onGround;
                     }
                 }
                 // 3.0.25-beta.36 (the .35 check over the MCP 11.12: the drifts flat white and wide, the ground gone
@@ -4665,14 +4698,35 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 snow = lerp(snow, snow * float3(0.93, 0.96, 1.05), saturate((1.0 - shade) * 4.0));
             }
             if (holeH > 0.0) {  // 3.0.25-beta.35: the wind's ripples across its way, in patches, not on the roads
+                // 3.0.25-beta.39 (the .38 check over the MCP 11.12 at the field mock-up's place: even stripes of light
+                // half a cell apart all over a patch - the approved mock-up's a few long winding ridges some two cells
+                // apart, each a narrow crest lit on the sun's side and blue in its shade, coming and going along its
+                // length): the crests' slopes (ripplePhase) in the sun's light as the drifts' are
                 float2 wd = normalize(float2(holeG, holeUy) + float2(1e-4, 0.0));
-                float along = dot(w.xz, wd), side = dot(w.xz, float2(-wd.y, wd.x));
-                float wave = sin(along * 2.2 + valueNoise(float2(side * 0.08, along * 0.02) + 2.7) * 6.0);
-                float patch = smoothstep(0.55, 0.75, valueNoise(w.xz * 0.025 + 8.8));
-                // none where a pixel spans half a ripple (far off, the 3D view's distance)
+                float patch = smoothstep(0.48, 0.68, valueNoise(w.xz * 0.025 + 8.8));
+                // none where a pixel spans a third of a crest (far off, the 3D view's distance)
                 float foot = 0.5 * max(length(r - l), length(d - u));
-                float keep = (1.0 - smoothstep(0.2, 1.0, abs(h))) * (1.0 - packed) * (1.0 - smoothstep(0.7, 1.4, foot));
-                snow *= 1.0 + 0.045 * wave * patch * keep * onGround * snowUp * holeH;
+                float keep = patch * (1.0 - smoothstep(0.2, 1.0, abs(h))) * (1.0 - packed) *
+                             (1.0 - smoothstep(0.4, 0.8, foot)) * onGround * snowUp * holeH;
+                if (keep > 0.0) {
+                    float t0 = ripplePhase(w.xz, wd);
+                    float2 grad = float2(ripplePhase(w.xz + float2(0.25, 0.0), wd) - t0,
+                                         ripplePhase(w.xz + float2(0.0, 0.25), wd) - t0) * 4.0;  // its change a unit
+                    float t = frac(t0) - 0.5;
+                    // the crest's width, of the ridges' spacing: gentle to the wind, steep away from it
+                    float crestW = t < 0.0 ? 0.16 : 0.07;
+                    float crest = exp(-t * t / (crestW * crestW));
+                    float along = dot(w.xz, wd), side = dot(w.xz, float2(-wd.y, wd.x));
+                    float comes = smoothstep(0.15, 0.4, valueNoise(float2(side * 0.02, along * 0.05) + 4.4));
+                    const float kRidge = 0.11;  // the crest's height, the world's units
+                    float2 gR = kRidge * comes * keep * (-2.0 * t / (crestW * crestW)) * crest * grad;
+                    float3 sunR = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
+                    float3 upR = float3(sunR.x, -sunR.y, sunR.z);
+                    float3 nR = normalize(float3(-gR.x * 2.0, 1.0, -gR.y * 2.0));
+                    float shadeR = clamp(1.0 + (dot(nR, upR) - upR.y) / max(upR.y, 0.25), 0.85, 1.07);
+                    snow *= shadeR;
+                    snow = lerp(snow, snow * float3(0.93, 0.96, 1.05), saturate((1.0 - shadeR) * 4.0));
+                }
             }
             snow *= 1.0 - 0.16 * eave;  // 3.0.25-beta.6: a roof's edge
             // 3.0.25-beta.15 (the winter page's 3): laid over the winter's dry grass, not averaged with it (the grass
