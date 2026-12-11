@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.38 — what's new · 2026-12-11
+
+- Snowdrifts by the mock-up: a white rim along the foot of every wall, from a third of a cell to a cell wide - whitest by the wall and thinner away from it, the ground through its outer edge; wide in some places and slight in others, a little wider on the lee side (in .37 they were narrow but faint - a third of the mock-up's white by the walls). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›».
+
 # uaRO Graphics 3.0.25-beta.37 — what's new · 2026-12-11
 
 - Snowdrifts narrower, as on the mock-up: a cell or so from a wall (they lay two or three cells out), white by the wall and thinning away from it, the ground through their outer edge; the heaps round posts and thin trees half as wide. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›».
