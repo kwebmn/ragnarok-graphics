@@ -250,7 +250,7 @@ enum class Text : uint16_t {
     // 1.7.2
     FxSwamp, FxSwampHint,
     // 1.7.3
-    FxButterflies, FxButterfliesHint, FxBirds, FxBirdsHint, FxLeafFall, FxLeafFallHint, FxEmbers, FxEmbersHint,
+    FxButterflies, FxButterfliesHint, FxLeafFall, FxLeafFallHint, FxEmbers, FxEmbersHint,
     FxSplashes, FxSplashesHint, FxCaveDrips, FxCaveDripsHint, FxUnderwater, FxUnderwaterHint,
     // 1.8
     FxMaterials, FxMaterialsHint, FxMaterialsStrength, FxMaterialsStrengthHint,

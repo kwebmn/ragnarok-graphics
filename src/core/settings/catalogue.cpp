@@ -435,7 +435,7 @@ std::vector<Group> build() {
         "effects.motes",          "effects.floor_reflections", "effects.shafts",       "effects.bloom",
         "effects.storms",           "effects.grass",         "effects.skill_sparks",
         "effects.map_fade",       "effects.ripples",          "effects.wet_ground",    "effects.sand_drift",
-        "effects.wet_walls",      "effects.butterflies",      "effects.birds",         "effects.night_fireflies",
+        "effects.wet_walls",      "effects.butterflies",      "effects.night_fireflies",
         "effects.leaf_fall",      "effects.embers",           "effects.splashes",      "effects.cave_drips",
         "effects.underwater",     "effects.materials",        "effects.ground_seams",  "effects.smooth_hills",
         "effects.own_ground",     "effects.world_reflections",  "effects.season_falls",  // 3.0.25-beta.5

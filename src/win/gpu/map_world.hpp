@@ -40,7 +40,7 @@ public:
     // 2.6.18: its ground's heights (its .gnd, read with the .rsw) - where its walls stand; none not read
     const ground_heights::Ground* ground() const { return ready_ && !ground_.corners.empty() ? &ground_ : nullptr; }
     // 2.7.34: the ground's height (the world's y) at the world's x and z - false with no .gnd read, the axes not found
-    // or off the map (the birds settle only over the water)
+    // or off the map
     bool groundAt(float x, float z, float& y) const;
     // 2.7.57: whether the ground at the world's x and z lies in a patch its makers laid by hand (ground_heights::
     // laidPatches) - false not known; laidKey() changes as what it says does (another read, the axes found), 0 never

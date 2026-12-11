@@ -36,7 +36,7 @@ bool worksOn(const std::string& sectionKey, const std::string& map, const Effect
     if (k == "underwater") return place.underwater;
     if (k == "swamp") return place.swamp;
     if (k == "lava") return map == "mag_dun01" || map == "mag_dun02" || map == "tak_run";  // its maps (0.31)
-    if (k == "butterflies" || k == "birds" || k == "night_fireflies") return place.wildlife;
+    if (k == "butterflies" || k == "night_fireflies") return place.wildlife;
     if (k == "flowers") return place.flowers >= 0;
     if (k == "grass" || k == "dew") return grassGrows(map);  // 3.0.18-beta.252: a castle's courtyards too
     if (k == "trodden_paths" || k == "trodden_grass") return grassGrows(map);  // 3.0.25-beta.3: where grass grows

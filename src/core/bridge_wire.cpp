@@ -493,7 +493,6 @@ void writeEffects(WireWriter& w, const EffectSettings& e) {
     w.u8(e.wetWalls ? 1 : 0);
     w.u8(e.swamp ? 1 : 0);
     w.u8(e.butterflies ? 1 : 0);  // 1.7.3
-    w.u8(e.birds ? 1 : 0);
     w.u8(e.leafFall ? 1 : 0);
     w.u8(e.embers ? 1 : 0);
     w.u8(e.splashes ? 1 : 0);
@@ -685,7 +684,6 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
     e.wetWalls = rd.u8() != 0;
     e.swamp = rd.u8() != 0;
     e.butterflies = rd.u8() != 0;  // 1.7.3
-    e.birds = rd.u8() != 0;
     e.leafFall = rd.u8() != 0;
     e.embers = rd.u8() != 0;
     e.splashes = rd.u8() != 0;

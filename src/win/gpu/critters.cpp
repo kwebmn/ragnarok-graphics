@@ -50,7 +50,6 @@ critters::Switches Renderer::Impl::critterSwitches() const {
     critters::Switches on;
     on.butterflies = effects.butterflies;
     on.dragonflies = effects.butterflies && effects.dragonflies;  // 2.4
-    on.birds = effects.birds;
     on.leaves = effects.leafFall;
     on.embers = effects.embers;
     on.splashes = effects.splashes;
@@ -112,7 +111,6 @@ bool Renderer::Impl::applyCritters() {
     frameCrowns.clear();
     f.waterKnown = waterLevelKnown;
     f.waterLevel = waterLevel;
-    f.ground = [this](const critters::Point& p, float& y) { return mapWorld.groundAt(p.x, p.z, y); };  // 2.7.34
     f.day = living::daytime(minuteNow());
     f.night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
     critterWorld.update(critterSwitches(), f);
