@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.32 — what's new · 2026-12-11
+
+- Hugel and other maps with the makers' black filler at the edge, in the 3D view with «Own ground» off: the game's black edge could still show along the map's edge where the near maps' ring draws it. The faces over that edge were left out only after the renderer's first list of draws of a frame ran full, and the game's ground, drawn first, had gone out whole by then. Now they are left out from the frame's start.
+
 # uaRO Graphics 3.0.25-beta.31 — what's new · 2026-12-11
 
 - Hugel in the 3D view: after the strip over the sea went (beta.30), a dark line was left in the water along the map's east edge. It was the water's reflection of the makers' black filler there: the picture leaves those faces of the game's ground out where the near maps' ring draws that edge, but the water's mirror still took them, 4 units of black over the sea turned over in it. Now the mirror leaves them out too, with «Own ground» on and off; the log says how many it left out once a map.
