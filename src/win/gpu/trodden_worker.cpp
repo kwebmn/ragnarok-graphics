@@ -65,12 +65,17 @@ std::shared_ptr<const TroddenWorker::Made> make(win::gamefiles::Reader& files, c
     const snowdrifts::Wind wind = snowdrifts::windOf(map);
     const std::vector<float> drifts = snowdrifts::field(heights, made->mask.tread, wind, snowdrifts::seedOf(map));
     made->texels = snowdrifts::texels(made->texels, drifts);
+    // 3.0.25-beta.38: a cell's drift its place (core snowdrifts packPlace) - the cells one walks on within a drift's
+    // reach of an obstacle's face, those of them by a drift a cell wide or more
     size_t deep = 0, some = 0;
-    for (float d : drifts) {
-        deep += d >= 0.5f ? 1 : 0;
-        some += d >= 0.1f ? 1 : 0;
+    for (float v : drifts) {
+        float d = 0.0f, r = 0.0f;
+        snowdrifts::unpackPlace(v, d, r);
+        const bool under = r >= 0.02f && d >= 0.0f && d < r;
+        some += under ? 1 : 0;
+        deep += under && r >= 1.0f ? 1 : 0;
     }
-    LOG_INFO("snowdrifts: %s - %zu cells under a drift, %zu deep; its wind toward x %.2f, z %.2f; in %llu ms",
+    LOG_INFO("snowdrifts: %s - %zu cells under a drift, %zu by a wide one; its wind toward x %.2f, z %.2f; in %llu ms",
              map.c_str(), some, deep, double(wind.x), double(wind.z),
              static_cast<unsigned long long>(GetTickCount64() - t1));
     return made;

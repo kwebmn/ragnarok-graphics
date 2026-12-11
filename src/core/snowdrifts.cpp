@@ -61,12 +61,22 @@ Wind windOf(const std::string& map) {
     return Wind{std::cos(a), std::sin(a)};
 }
 
-float heapOf(float along, float across) {
-    const float reach = along > 0.0f ? kLee : kWindward;
-    const float d = std::max(std::fabs(along) - 0.5f, 0.0f) / reach;  // from the obstacle's face
-    if (d >= 1.0f) return 0.0f;
-    const float c = across / (kAcross + kWiden * std::max(along, 0.0f));
-    return std::pow(1.0f - d, kSteep) * std::exp(-c * c);
+float packPlace(float distance, float reach) {
+    const float d = std::clamp(std::round((distance + 2.0f) * 64.0f), 0.0f, 511.0f);
+    const float r = std::clamp(std::round(reach * 127.5f), 0.0f, 255.0f);
+    return d * 256.0f + r;
+}
+
+void unpackPlace(float packed, float& distance, float& reach) {
+    const float d = std::floor(packed / 256.0f);
+    distance = d / 64.0f - 2.0f;
+    reach = (packed - d * 256.0f) / 127.5f;
+}
+
+float coverOf(float distance, float reach) {
+    if (!(reach >= 0.02f)) return 0.0f;
+    const float p = std::pow(std::clamp(1.0f - distance / reach, 0.0f, 1.0f), kSteep);
+    return 0.75f * std::min(1.0f, 1.25f * p);
 }
 
 std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_t>& tread, Wind wind, uint32_t seed) {
@@ -82,6 +92,7 @@ std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_
             height[i] = (c[0] + c[1] + c[2] + c[3]) * 0.25f;
             walk[i] = gat.walkable(x, y) ? 1 : 0;
         }
+    const auto inMap = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
     // the obstacles that heap snow: the cells one cannot walk on beside one that one walks on
     std::vector<uint8_t> edge(n, 0);
     for (int y = 0; y < h; ++y)
@@ -89,73 +100,72 @@ std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             if (walk[i]) continue;
             for (int dy = -1; dy <= 1 && !edge[i]; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const int nx = x + dx, ny = y + dy;
-                    if (nx >= 0 && ny >= 0 && nx < w && ny < h && walk[size_t(ny) * size_t(w) + size_t(nx)]) {
+                for (int dx = -1; dx <= 1; ++dx)
+                    if (inMap(x + dx, y + dy) && walk[size_t(y + dy) * size_t(w) + size_t(x + dx)]) {
                         edge[i] = 1;
                         break;
                     }
-                }
         }
-    std::vector<float> raw(n, 0.0f);
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const size_t i = size_t(y) * size_t(w) + size_t(x);
-            if (!walk[i]) continue;
-            float best = 0.0f;
-            for (int dy = -kReach; dy <= kReach; ++dy)
-                for (int dx = -kReach; dx <= kReach; ++dx) {
-                    const int bx = x - dx, by = y - dy;  // the obstacle; (dx, dy) from it to this cell
-                    if (bx < 0 || by < 0 || bx >= w || by >= h) continue;
-                    const size_t b = size_t(by) * size_t(w) + size_t(bx);
-                    if (!edge[b] || height[b] > height[i] + kLowerBy) continue;  // up is -y: a lower one is larger
-                    const float along = float(dx) * wind.x + float(dy) * wind.z;
-                    const float across = std::fabs(float(dx) * wind.z - float(dy) * wind.x);
-                    best = std::max(best, heapOf(along, across));
-                }
-            if (best <= 0.0f) continue;
-            const float broad = noise(float(x) / kBroad, float(y) / kBroad, seed);
-            raw[i] = best * (kLeast + (1.0f - kLeast) * smooth01(0.25f, 0.75f, broad));
-        }
-    // softened over the cells one walks on (1-2-1 each way), then none on the paths
-    std::vector<float> out(n, 0.0f);
+    // a cell's middle to an obstacle's square (dx, dy cells off): its distance from the face
+    const auto faceAway = [](int dx, int dy) {
+        return std::hypot(std::max(std::fabs(float(dx)) - 0.5f, 0.0f), std::max(std::fabs(float(dy)) - 0.5f, 0.0f));
+    };
+    const float far = float(kReach) + 0.5f;
+    std::vector<float> dist(n, far), reach(n, 0.0f);
     const bool trod = tread.size() == n;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             if (!walk[i]) continue;
-            float sum = 0.0f, weight = 0.0f;
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const int nx = x + dx, ny = y + dy;
-                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                    const size_t j = size_t(ny) * size_t(w) + size_t(nx);
-                    if (!walk[j]) continue;
-                    const float k = float((dx == 0 ? 2 : 1) * (dy == 0 ? 2 : 1));
-                    sum += raw[j] * k;
-                    weight += k;
+            float best = far, side = 0.0f;
+            for (int dy = -kReach; dy <= kReach; ++dy)
+                for (int dx = -kReach; dx <= kReach; ++dx) {
+                    const int bx = x - dx, by = y - dy;  // the obstacle; (dx, dy) from it to this cell
+                    if ((dx == 0 && dy == 0) || !inMap(bx, by)) continue;
+                    const size_t b = size_t(by) * size_t(w) + size_t(bx);
+                    if (!edge[b] || height[b] > height[i] + kLowerBy) continue;  // up is -y: a lower one is larger
+                    const float d = faceAway(dx, dy);
+                    if (d > float(kReach) || d > best + 1e-4f) continue;
+                    // by the wind: the way from the obstacle to the cell along it (1 the lee, -1 before it)
+                    const float way = std::hypot(float(dx), float(dy));
+                    const float along = (float(dx) * wind.x + float(dy) * wind.z) / way;
+                    const float lean = 1.0f + (kLeeLonger - 1.0f) * std::max(along, 0.0f) -
+                                       (1.0f - kWindwardShorter) * std::max(-along, 0.0f);
+                    side = d < best - 1e-4f ? lean : std::max(side, lean);  // the nearest; of those as near, the
+                                                                             // longest
+                    best = std::min(best, d);
                 }
-            float v = weight > 0.0f ? sum / weight : 0.0f;
-            if (trod) v *= 1.0f - smooth01(0.25f, 0.6f, float(tread[i]) / 255.0f);
-            out[i] = std::clamp(v, 0.0f, 1.0f);
+            if (best >= far) continue;
+            const float broad = noise(float(x) / kBroad, float(y) / kBroad, seed);
+            const float variety = kVarietyLeast + (kVarietyMost - kVarietyLeast) * smooth01(0.25f, 0.75f, broad);
+            float r = kReachMean * side * variety;
+            if (trod) r *= 1.0f - smooth01(0.25f, 0.6f, float(tread[i]) / 255.0f);  // none on the paths
+            dist[i] = best;
+            reach[i] = r;
         }
-    // the obstacles' edge cells carry their highest neighbour's: a wall's, a trunk's foot stands on them
-    std::vector<float> feet = out;
+    // the obstacles' edge cells inside their face (the way out to the nearest cell one walks on), the largest reach of
+    // those beside them; their inner cells none
+    std::vector<float> out(n);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
-            if (!edge[i]) continue;
-            float most = 0.0f;
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const int nx = x + dx, ny = y + dy;
-                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                    const size_t j = size_t(ny) * size_t(w) + size_t(nx);
-                    if (walk[j]) most = std::max(most, out[j]);
-                }
-            feet[i] = most;
+            float d = dist[i], r = reach[i];
+            if (!walk[i]) {
+                d = -1.5f;
+                r = 0.0f;
+                if (edge[i])
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            if ((dx == 0 && dy == 0) || !inMap(x + dx, y + dy)) continue;
+                            const size_t j = size_t(y + dy) * size_t(w) + size_t(x + dx);
+                            if (!walk[j]) continue;
+                            d = std::max(d, -faceAway(dx, dy));
+                            r = std::max(r, reach[j]);
+                        }
+            }
+            out[i] = packPlace(d, r);
         }
-    return feet;
+    return out;
 }
 
 bool postOf(const std::vector<float>& xyz, Foot& foot, float& lowest) {
