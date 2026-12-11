@@ -48,16 +48,18 @@ TEST(snowdrifts_blow_one_way_a_map_mostly_south) {
     CHECK(snowdrifts::seedOf("prontera") != snowdrifts::seedOf("geffen"));
 }
 
-// a drift's shape: whole at the obstacle's foot, a long tail downwind, a short one before it, narrow across
-TEST(snowdrifts_heap_long_on_the_lee_side_short_before_it) {
-    CHECK(snowdrifts::heapOf(1.0f, 0.0f) > 0.9f);   // the next cell downwind
-    CHECK(snowdrifts::heapOf(-1.0f, 0.0f) > 0.6f);  // the next cell before it
-    CHECK(snowdrifts::heapOf(3.0f, 0.0f) > 0.5f);   // three cells downwind still deep
-    CHECK(snowdrifts::heapOf(-2.0f, 0.0f) < 0.2f);  // two before it all but gone
-    CHECK(snowdrifts::heapOf(3.0f, 0.0f) > snowdrifts::heapOf(-2.0f, 0.0f) * 3.0f);
-    CHECK(snowdrifts::heapOf(6.0f, 0.0f) < 0.15f);  // past its reach
-    CHECK(snowdrifts::heapOf(0.0f, 1.0f) < 0.4f);   // to the side of the wind
-    CHECK(snowdrifts::heapOf(2.0f, 1.0f) > snowdrifts::heapOf(0.0f, 1.0f));  // widening downwind
+// a drift's shape as the approved mock-up's (3.0.25-beta.37: the .36 check over the MCP 11.12 - three cells downwind
+// still deep, two or three times the mock-up's, white and flat): a wedge from the obstacle's face, about two thirds
+// of it in the next cell downwind, a little in the second, none in the third; a third of it in the cell before it
+TEST(snowdrifts_heap_a_cell_or_so_from_the_face_as_the_mock_up) {
+    CHECK(snowdrifts::heapOf(0.5f, 0.0f) > 0.99f);  // the obstacle's face
+    CHECK(snowdrifts::heapOf(1.0f, 0.0f) > 0.55f && snowdrifts::heapOf(1.0f, 0.0f) < 0.8f);  // the next cell downwind
+    CHECK(snowdrifts::heapOf(2.0f, 0.0f) > 0.05f && snowdrifts::heapOf(2.0f, 0.0f) < 0.25f);
+    CHECK(snowdrifts::heapOf(3.0f, 0.0f) < 0.01f);  // three cells downwind: gone
+    CHECK(snowdrifts::heapOf(-1.0f, 0.0f) > 0.1f && snowdrifts::heapOf(-1.0f, 0.0f) < 0.4f);  // the cell before it
+    CHECK(snowdrifts::heapOf(-2.0f, 0.0f) < 0.01f);
+    CHECK(snowdrifts::heapOf(1.0f, 0.0f) > snowdrifts::heapOf(-1.0f, 0.0f) * 2.0f);
+    CHECK(snowdrifts::heapOf(0.0f, 1.0f) < 0.2f);  // to the side of the wind
 }
 
 // a wall across the wind: deeper on its lee side than before it, nothing far off, its own cells on the edge carrying
@@ -71,9 +73,10 @@ TEST(snowdrifts_lie_by_a_wall_deeper_on_its_lee_side) {
     CHECK_EQ(f.size(), size_t(w) * size_t(h));
     int deeper = 0;
     for (int x = 10; x < 30; ++x) {
-        CHECK(at(f, w, x, 13) > at(f, w, x, 17) * 1.5f);  // two cells off either side (the place's own
-                                                           // variety between them)
-        deeper += at(f, w, x, 12) > at(f, w, x, 18) ? 1 : 0;
+        CHECK(at(f, w, x, 14) > at(f, w, x, 16) * 1.5f);  // the next cell either side (the place's own variety
+                                                           // between them)
+        deeper += at(f, w, x, 13) > at(f, w, x, 17) ? 1 : 0;
+        CHECK(at(f, w, x, 12) < 0.05f && at(f, w, x, 18) < 0.05f);  // three cells off: the softening's spill (.37)
         CHECK(at(f, w, x, 3) < 0.05f);  // twelve cells off
         CHECK(at(f, w, x, 15) + 1e-6f >= std::max(at(f, w, x, 14), at(f, w, x, 16)));  // the wall's foot
     }
@@ -93,7 +96,7 @@ TEST(snowdrifts_vary_by_place) {
         least = std::min(least, at(f, w, x, 7));
         most = std::max(most, at(f, w, x, 7));
     }
-    CHECK(most > 0.6f);
+    CHECK(most > 0.45f);  // .37: two thirds of a drift in the next cell at most
     CHECK(least < most * 0.35f);
     const std::vector<float> other =
         snowdrifts::field(g, {}, snowdrifts::Wind{0.0f, -1.0f}, snowdrifts::seedOf("geffen"));
@@ -151,8 +154,11 @@ TEST(snowdrifts_heap_round_a_posts_foot) {
     std::vector<float> heaps(size_t(w) * size_t(h), 0.0f);
     snowdrifts::addPosts(heaps, w, h, {{10.5f, 10.5f}}, snowdrifts::Wind{1.0f, 0.0f});
     CHECK(at(heaps, w, 10, 10) > 0.8f);
-    CHECK(at(heaps, w, 12, 10) > at(heaps, w, 8, 10) + 0.1f);  // downwind (east) more than before it
+    CHECK(at(heaps, w, 11, 10) > at(heaps, w, 9, 10) + 0.1f);  // downwind (east) more than before it
     CHECK(at(heaps, w, 10, 17) < 0.01f && at(heaps, w, 2, 10) < 0.01f);
+    // .37 as the mock-up's: half a cell round, a tail of a cell or so - three cells downwind and two aside none
+    CHECK(at(heaps, w, 13, 10) < 0.05f && at(heaps, w, 10, 12) < 0.05f && at(heaps, w, 10, 8) < 0.05f);
+    CHECK(at(heaps, w, 12, 10) < 0.15f && at(heaps, w, 10, 11) < 0.15f);  // two downwind, one aside: little
     for (float v : heaps) CHECK(v >= 0.0f && v <= 1.0f);
     std::vector<float> two = heaps;
     snowdrifts::addPosts(two, w, h, {{10.5f, 10.5f}}, snowdrifts::Wind{1.0f, 0.0f});

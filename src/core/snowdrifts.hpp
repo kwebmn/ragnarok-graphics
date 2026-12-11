@@ -25,11 +25,12 @@ Wind windOf(const std::string& map);
 // The map's own numbers for its drifts' variety (FNV-1a of its name, lower case)
 uint32_t seedOf(const std::string& map);
 
-// How a drift lies by an obstacle, in cells: its reach on the lee side and before it (a cell's half past the
-// obstacle's cell first), its width across the wind at the obstacle and how much it widens a cell downwind; how far
-// a cell looks for obstacles
-constexpr float kLee = 3.2f, kWindward = 1.1f, kAcross = 0.9f, kWiden = 0.25f;
-constexpr int kReach = 5;
+// How a drift lies by an obstacle, in cells: its reach on the lee side and before it (from the obstacle's face, a
+// cell's half past its cell's middle), its width across the wind at the obstacle and how much it widens a cell
+// downwind; how far a cell looks for obstacles. 3.0.25-beta.37 (the .36 check over the MCP 11.12: 3.2 and 1.1 lay
+// two or three times the approved mock-up's, flat white): a wedge as the mock-up's, (1 - d / reach)^kSteep
+constexpr float kLee = 2.2f, kWindward = 0.9f, kAcross = 0.7f, kWiden = 0.2f, kSteep = 1.6f;
+constexpr int kReach = 3;
 // The share of a full drift an obstacle heaps at a cell `along` cells downwind of it (before it: below 0) and `across`
 // cells to the side - the drift's shape, before the place's variety
 float heapOf(float along, float across);
@@ -57,7 +58,7 @@ constexpr float kPostTall = 12.0f, kPostBase = 6.0f, kPostGround = 3.0f;
 bool postOf(const std::vector<float>& xyz, Foot& foot, float& lowest);
 // Each post's heap - a mound kPostHeap cells round its foot, a tail kPostTail cells downwind - into `heaps` (0-1 a
 // cell, as field's); the feet in cells (x east, y north, a cell's middle at +0.5)
-constexpr float kPostHeap = 0.9f, kPostTail = 1.8f;
+constexpr float kPostHeap = 0.5f, kPostTail = 1.0f;  // 3.0.25-beta.37: 0.9 and 1.8 twice the mock-up's
 void addPosts(std::vector<float>& heaps, int w, int h, const std::vector<Foot>& feetInCells, Wind wind);
 
 // The card's cells' texels, 4 floats a cell, row by row from y 0: trodden::texels' two (its first the tread and the

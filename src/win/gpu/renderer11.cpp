@@ -3708,8 +3708,9 @@ void Renderer11::applyGroundLife() {
             std::copy(toSun, toSun + 3, c.fogColor);
             c.fogColor[3] = 1.0f;
         }
-        // 3.0.25-beta.36 (as ao.cpp's): told once the cells came, again when the parts on change
-        const bool waiting = (ways & 16) && paths == nullptr;
+        // 3.0.25-beta.36 (as ao.cpp's): told once the cells came, again when the parts on change; 3.0.25-beta.37:
+        // waiting by the parts wanting them (groundWays 0 until the cells are made)
+        const bool waiting = winterWays() && driftCells() && !troddenFailed_ && !cells;
         const int told = snowdrifts::toldOf(d, waiting, c.fogColor[3] > 0.0f);
         if (!waiting && told == 0) driftsTold_ = 0;
         if (told != 0 && (told != driftsTold_ || driftsToldFor_ != map_)) {

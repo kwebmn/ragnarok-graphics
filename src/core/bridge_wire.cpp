@@ -587,6 +587,9 @@ void writeEffects(WireWriter& w, const EffectSettings& e) {
     // 3.0.25-beta.9 (the desktop check 9.12: «Holiday» → «Always» showed no garlands, no fireworks under Direct3D
     // 12 - the 64-bit renderer kept the calendar's): the holiday's choice, after all the rest
     w.u8(uint8_t(e.holiday));
+    // 3.0.25-beta.37 (the drifts' check over the MCP 11.12: «sunk» and «banks» never told under Direct3D 12 - a choice
+    // the schema binds to no switch or number): the roads' snow's kind
+    w.u8(uint8_t(e.seasonRoadSnow));
 }
 
 bool readEffects(WireReader& rd, EffectSettings& e) {
@@ -780,6 +783,7 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
             if (s.number) e.*s.number = rd.i32();
         }
     if (rd.ok() && rd.left() >= 1) e.holiday = rd.u8();  // 3.0.25-beta.9: the holiday's choice
+    if (rd.ok() && rd.left() >= 1) e.seasonRoadSnow = rd.u8();  // 3.0.25-beta.37: the roads' snow's kind
     return rd.ok();
 }
 
