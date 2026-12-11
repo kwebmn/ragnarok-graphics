@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.47 — what's new · 2026-12-12
+
+- «Santa's sleigh in the night sky»: the golden trail behind the sleigh is denser, longer and brighter - in 3.0.25-beta.46 it was only a few faint sparks. All else as in 3.0.25-beta.46 (four Christmas additions, each its own box, off: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›»).
+
 # uaRO Graphics 3.0.25-beta.46 — what's new · 2026-12-12
 
 - Four Christmas additions, each its own box, all off: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›». They show in the holiday's days (15.12 to 15.01); before that with «Holiday» → «Always».
