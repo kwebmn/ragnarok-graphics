@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.41 — what's new · 2026-12-11
+
+- Lutie's Christmas tree stays green in winter: the winter's snow no longer whitens its branches - it keeps the game's own painted snow on them, as in the game without the driver; the ground, the gifts at its foot and the roofs round it are white as before. The same for its copy on Prontera's square on the holidays. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «Snow in winter».
+- The birds pecking on the ground are gone, and their «Birds» box with them: on the snow they looked like ducks. The maps' own bird songs stay («Sounds of the world»).
+- The log no longer fills with «notify: the game behind» ten times a second while the game is driven over the MCP behind other windows.
+
 # uaRO Graphics 3.0.25-beta.40 — what's new · 2026-12-11
 
 - Roads in the snow closer to the mock-up: the road's floor lies in the blue shade of the snow beside it - a narrow road all of it, a wide one along its edges, the towns' paved streets as they were (in .39 it was white between the step's lines); «With banks» - the banks wider and higher, their crests fresh white. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›», «Roads in the snow».
