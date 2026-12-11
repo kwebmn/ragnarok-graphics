@@ -4564,8 +4564,12 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 }
                 // 3.0.25-beta.36 (the .35 check over the MCP 11.12: the drifts flat white and wide, the ground gone
                 // under them, the walls' feet grey and misty): as the approved mock-up - three quarters over the
-                // ground (its grain a quarter through), nearly all of it where the drift stands high (by a wall)
-                driftCover = (0.75 * smoothstep(0.15, 1.2, h) + 0.22 * smoothstep(1.4, 2.8, h)) * onGround;
+                // ground at most (its grain a quarter through). 3.0.25-beta.37 (the .36 check: still a white plateau,
+                // all of it from a third of a drift on): by the drift's share of a full one, as the mock-up's -
+                // thinning away from the face (the drift's own: a paved town is all road, its sinking kept for the
+                // slopes' light)
+                float share = drift.x / max(max(holeX, holeY), 1e-3);
+                driftCover = 0.75 * saturate(1.9 * share - 0.05) * onGround;
                 // up the walls' and the posts' feet: what does not face up, over its cell's ground (up is -y) by
                 // less than the drift's height there, ragged along the wall; .36: its top edge sharp, the wall a
                 // little darker just over it (the mock-up's lip), the snow on it lit as the ground's under it - as

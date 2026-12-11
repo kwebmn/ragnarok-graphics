@@ -1000,8 +1000,9 @@ bool Renderer::Impl::applyGroundLife() {
             c.fogColor[3] = 1.0f;
         }
         // 3.0.25-beta.36: told once the cells came (11.12 prt_fild08 told «by the walls 0.00» before them), again
-        // when the parts on change (a setting, the sun coming known)
-        const bool waiting = (ways & 16) && paths == kNoSrv;
+        // when the parts on change (a setting, the sun coming known). 3.0.25-beta.37 (.36 still told «0.00» first):
+        // waiting by the parts wanting them - groundWays is 0 until the trodden worker's cells are made
+        const bool waiting = winterWays() && driftCells() && !troddenFailed && !cells;
         const int told = snowdrifts::toldOf(d, waiting, c.fogColor[3] > 0.0f);
         if (!waiting && told == 0) driftsTold = 0;
         if (told != 0 && (told != driftsTold || driftsToldFor != mapName)) {

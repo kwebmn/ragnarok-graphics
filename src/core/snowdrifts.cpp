@@ -63,9 +63,10 @@ Wind windOf(const std::string& map) {
 
 float heapOf(float along, float across) {
     const float reach = along > 0.0f ? kLee : kWindward;
-    const float a = std::max(std::fabs(along) - 0.5f, 0.0f) / reach;
+    const float d = std::max(std::fabs(along) - 0.5f, 0.0f) / reach;  // from the obstacle's face
+    if (d >= 1.0f) return 0.0f;
     const float c = across / (kAcross + kWiden * std::max(along, 0.0f));
-    return std::exp(-(a * a + c * c));
+    return std::pow(1.0f - d, kSteep) * std::exp(-c * c);
 }
 
 std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_t>& tread, Wind wind, uint32_t seed) {

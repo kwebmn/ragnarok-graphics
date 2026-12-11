@@ -385,6 +385,7 @@ TEST(bridge_every_effect_setting_crosses) {
     e.holiday = 1;
     e.season = 4;
     e.weatherKind = 3;
+    e.seasonRoadSnow = 2;  // 3.0.25-beta.37 (the .36 check 11.12: «sunk» and «banks» never told under Direct3D 12)
     std::vector<uint8_t> bytes;
     WireWriter w(bytes);
     writeEffects(w, e);
@@ -392,6 +393,7 @@ TEST(bridge_every_effect_setting_crosses) {
     EffectSettings got;
     CHECK(readEffects(rd, got));
     CHECK(got.holiday == 1 && got.season == 4 && got.weatherKind == 3);
+    CHECK(got.seasonRoadSnow == 2);
     size_t checked = 0;
     for (const settings::IniSetting& s : settings::iniSettings()) {
         if (s.flag) {
