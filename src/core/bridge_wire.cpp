@@ -84,7 +84,7 @@ uint8_t* putRect(uint8_t* p, const Rect& r) {
 
 // The bytes of each kind's item, as written: the reader counts with them too
 constexpr size_t kCommandBytes = 5, kClearBytes = 28, kViewportBytes = 24, kDrawBytes = 68, kUploadBytes = 38,
-                 kSlotBytes = 21, kWriteBytes = 20, kStageBytes = 16, kSetupBytes = 17 + 2 * kStageBytes;
+                 kSlotBytes = 22, kWriteBytes = 20, kStageBytes = 16, kSetupBytes = 17 + 2 * kStageBytes;
 
 uint8_t* putStage(uint8_t* p, const StageSetup& s) {
     const uint8_t b[12] = {s.colorOp,   s.colorArg1, s.colorArg2, s.alphaOp,   s.alphaArg1, s.alphaArg2,
@@ -218,6 +218,7 @@ uint8_t* putRecord(uint8_t* p, const FrameRecord& r) {
         p = putRect(p, s.rect);
         *p++ = s.source;
         p = put(p, s.own);  // 2.5.23
+        *p++ = s.gait;      // 3.0.25-beta.42
     }
     p = put(p, uint32_t(r.writes().size()));
     for (const WriteTargetCmd& t : r.writes()) {
@@ -334,6 +335,7 @@ bool readRecord(WireReader& rd, FrameRecord& r) {
         p = getRect(p, s.rect);
         s.source = *p++;
         p = get(p, s.own);
+        s.gait = *p++;
     }
     if (!items(kWriteBytes)) return fail();
     r.writes_.resize(n);

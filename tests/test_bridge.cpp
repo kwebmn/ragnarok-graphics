@@ -46,7 +46,7 @@ FrameRecord sampleRecord() {
     r.upload(0x40000002, 1, Rect{4, 4, 7, 6}, pixels, {}, PixelFormat::A4R4G4B4);  // 2.5.18: full colours
     r.writeTarget(Rect{0, 0, 2, 1}, pixels + 4);
     // 0.13: cells; 2.5.23: the second a dyed frame's, its own colours along
-    r.upload(0x40000003, 0, Rect{0, 0, 3, 2}, pixels, {{Rect{0, 0, 1, 1}, 1}, {Rect{2, 0, 3, 2}, 4}},
+    r.upload(0x40000003, 0, Rect{0, 0, 3, 2}, pixels, {{Rect{0, 0, 1, 1}, 1}, {Rect{2, 0, 3, 2}, 4, 0, 3}},
              PixelFormat::Unknown, {{}, {7, 8}});
     return r;
 }
@@ -90,6 +90,8 @@ TEST(bridge_a_record_crosses_field_by_field) {
     CHECK(b.slots() == a.slots());
     CHECK(b.slots()[1].rect == (Rect{2, 0, 3, 2}));
     CHECK_EQ(b.slots()[1].source, 4);  // 0.16: what sprite the frame is of
+    CHECK_EQ(int(b.slots()[1].gait), 3);  // 3.0.25-beta.42: its monster's way of going
+    CHECK_EQ(int(b.slots()[0].gait), 0);
     CHECK_EQ(b.slots()[0].own, 0u);
     CHECK(b.slots()[1].own != 0);  // 2.5.23
     CHECK_EQ(b.pixels()[b.slots()[1].own - 1], 7u);
@@ -148,8 +150,8 @@ TEST(bridge_a_busy_record_writes_the_same_bytes_as_before) {
     const std::vector<uint8_t> bytes = bytesOf(busyRecord());
     // as written field by field (3.0.6-beta.2: 12655 bytes); 3.0.18-beta.178: a byte more a draw (sharpCopy) and an
     // upload (own); 3.0.20-beta.68: four more a draw (sharpArt) - 41 draws; 3.0.20-beta.78: a byte more (overAll)
-    CHECK_EQ(bytes.size(), size_t(12903));
-    CHECK_EQ(fnv(bytes), uint64_t(0x0b94666a180b0e94ull));
+    CHECK_EQ(bytes.size(), size_t(12905));  // 3.0.25-beta.42: each cell's gait
+    CHECK_EQ(fnv(bytes), uint64_t(0xfc90d9fc51447fa3ull));
 
     FrameRecord back;
     WireReader rd(bytes.data(), bytes.size());
@@ -265,10 +267,10 @@ TEST(bridge_a_big_block_appended_whole) {
 // message into the shared ring - its copies 14 %): the record put straight into room of its size, the same bytes
 TEST(bridge_a_record_put_in_place_is_the_same_bytes) {
     const FrameRecord busy = busyRecord();
-    CHECK_EQ(recordBytes(busy), size_t(12903));
+    CHECK_EQ(recordBytes(busy), size_t(12905));  // 3.0.25-beta.42: a byte more a cell (its gait), two cells
     std::vector<uint8_t> room(recordBytes(busy));
     CHECK(putRecord(room.data(), busy) == room.data() + room.size());
-    CHECK_EQ(fnv(room), uint64_t(0x0b94666a180b0e94ull));  // as written field by field (above)
+    CHECK_EQ(fnv(room), uint64_t(0xfc90d9fc51447fa3ull));  // as written field by field (above)
     const FrameRecord kinds[2] = {FrameRecord{}, sampleRecord()};
     for (const FrameRecord& r : kinds) {
         std::vector<uint8_t> in(recordBytes(r));

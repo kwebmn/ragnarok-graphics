@@ -89,15 +89,19 @@ void charactersOf(const FrameRecord& rec, size_t from, const TextureOf& texture,
             }
             blobs.push_back(actor_shadows::Blob{(x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (x1 - x0) * 0.5f, (y1 - y0) * 0.5f,
                                                 1.0f / rhw, d.effectSeed});
+            blobs.back().draw = cmd.index;  // 3.0.25-beta.42 (core/gait)
             continue;
         }
         if (!ai::flatQuad(q, stride, d.vertexCount, d.indexCount)) continue;
         TextureCells t;
         if (!texture(d.texture[0], t)) continue;
         const auto c = cells.find(d.texture[0]);
-        const uint8_t source =
-            spriteSourceAt(c != cells.end() ? c->second : t.cells ? *t.cells : kNoCells, t.width, t.height, u0, v0);
-        if (source < 32 && ((wanted >> source) & 1u)) layers.push_back(l);
+        const SpriteCell* cell =
+            spriteCellAt(c != cells.end() ? c->second : t.cells ? *t.cells : kNoCells, t.width, t.height, u0, v0);
+        const uint8_t source = cell ? cell->source : 0;
+        if (source >= 32 || !((wanted >> source) & 1u)) continue;
+        l.gait = cell ? cell->gait : 0;  // 3.0.25-beta.42: its frame's way of going (core/gait)
+        layers.push_back(l);
     }
 }
 

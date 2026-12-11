@@ -16,7 +16,7 @@ const EffectLayout kEffects[] = {
     {"effects.actor_shadows", {"effects.actor_shadows_spot"}, {"effects.actor_shadows_strength"}, {}, 0},
     {"effects.heat", {"effects.desert_heat"}, {"effects.heat_strength"}, {}, 0},
     {"effects.weather", {"effects.rain_splashes", "effects.sandstorm"}, {"effects.weather_amount"}, {}, 0},
-    {"effects.footprints", {"effects.step_dust"}, {}, {}, 0},  // 0.80
+    {"effects.footprints", {"effects.step_dust", "effects.footprints_by_gait"}, {}, {}, 0},  // 0.80; 3.0.25-beta.42
     {"effects.storms", {}, {}, {}, 0},      // 0.80
     {"effects.grass", {}, {"effects.grass_amount"}, {}, 0},  // 0.81
     {"effects.skill_sparks", {}, {"effects.skill_sparks_amount"}, {}, 0},  // 0.82

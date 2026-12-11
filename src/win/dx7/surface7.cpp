@@ -560,8 +560,8 @@ HRESULT STDMETHODCALLTYPE Surface7::Unlock(LPRECT) {
     if (role_ == SurfaceRole::Texture) {
         changed(lockRect_);
         Rect cell;  // AI textures: a frame the game wrote into a cell of its sprite cache (sprite_hook.hpp)
-        uint8_t source = 0;
-        if (level_ == 0 && win::spriteCell(cell, source)) {
+        uint8_t source = 0, way = 0;  // 3.0.25-beta.42: its monster's way of going (core/gait)
+        if (level_ == 0 && win::spriteCell(cell, source, way)) {
             // 2.5.23: a frame in a dye - the same frame in its sprite's own colours, made 32-bit as its texels are
             std::vector<uint32_t> own;
             const std::vector<uint16_t>* own16 = win::spriteCellOwn();
@@ -575,7 +575,7 @@ HRESULT STDMETHODCALLTYPE Surface7::Unlock(LPRECT) {
                 else
                     rowToArgb8(f, bytes, own.data(), int(own.size()));
             }
-            top()->levels_->slotWritten(cell, source, own.empty() ? nullptr : &own);
+            top()->levels_->slotWritten(cell, source, own.empty() ? nullptr : &own, way);
             // 3.0.18-beta.178: a number's frame (win/sharp_frames) - its texels as the card gets them, for its copy
             int fw = 0, fh = 0;
             uint64_t sharp = 0;

@@ -42,6 +42,28 @@ const std::vector<Check>& all() {
         // ripples «надо»; the height «чтобы менялась»)
         // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): no snow of ours on Lutie's tree - its own and
         // the copy on Prontera's square; the birds pecking on the ground gone («утки ... убери»)
+        {"footprints_gait_25b42", "3.0.25-beta.42", "effects.footprints_by_gait",
+         {"Footprints by gait: porings dent the snow, fabres leave a furrow, flyers nothing",
+          "Сліди за ходою: порінги лишають вм'ятини, фабри — борозну, летючі — нічого",
+          "Следы по походке: поринги оставляют вмятины, фабры — борозду, летающие — ничего"},
+         {"Alt+O → «Picture» → «Characters and monsters» → «Footprints in snow and sand» on, «Footprints by gait» "
+          "under it on (it is on by itself). On a snowy field (winter: Prontera's fields, Lutie's) or in the sand: a "
+          "poring, a lunatic, a frog leave round dents where they land, further apart than steps; a fabre, a snake, a "
+          "snail one wavy furrow; a creamy, a chonchon, a whisper nothing; you and the orcs feet as before. "
+          "uaro-graphics.log: «footprints by gait on …: … hopping, … crawling, … flying». «Footprints by gait» off: "
+          "everybody leaves feet. If a monster leaves the wrong print, send a report naming it.",
+          "Alt+O → «Картинка» → «Персонажі та монстри» → увімкніть «Сліди на снігу й піску», під ним «Сліди за "
+          "ходою» (увімкнено саме). На сніжному полі (узимку: поля Пронтери, Лютьє) чи в піску: порінг, лунатик, "
+          "жаба лишають круглі вм'ятини там, де приземлилися, рідше за кроки; фабр, змія, равлик — одну хвилясту "
+          "борозну; кримі, чончон, віспер — нічого; ви й орки — ступні, як і були. У uaro-graphics.log: «footprints "
+          "by gait on …: … hopping, … crawling, … flying». Вимкніть «Сліди за ходою» — усі лишають ступні. Якщо "
+          "монстр лишає не той слід, надішліть звіт із його назвою.",
+          "Alt+O → «Картинка» → «Персонажи и монстры» → включите «Следы на снегу и песке», под ним «Следы по "
+          "походке» (включено само). На снежном поле (зимой: поля Пронтеры, Лютье) или в песке: поринг, лунатик, "
+          "лягушка оставляют круглые вмятины там, где приземлились, реже шагов; фабр, змея, улитка — одну волнистую "
+          "борозду; крими, чончон, виспер — ничего; вы и орки — ступни, как и были. В uaro-graphics.log: «footprints "
+          "by gait on …: … hopping, … crawling, … flying». Выключите «Следы по походке» — все оставляют ступни. Если "
+          "монстр оставляет не тот след, отправьте отчёт с его названием."}},
         {"lutie_tree_25b41", "3.0.25-beta.41", "effects.season_snow",
          {"Lutie's tree stays green under the winter's snow",
           "Ялинка Лютьє лишається зеленою під зимовим снігом",

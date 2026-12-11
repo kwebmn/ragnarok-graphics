@@ -316,7 +316,8 @@ enum class Text : uint16_t {
     StudioViewMaterial, StudioMatGloss, StudioMatRelief, StudioMatHeight, StudioMatSave, StudioJobMaterial,
     // 2.4: the parts of the effects
     FxWaterFoam, FxWaterFoamHint, FxWaterGlints, FxWaterGlintsHint, FxCaustics, FxCausticsHint, FxWaterfalls,
-    FxWaterfallsHint, FxStepDust, FxStepDustHint, FxSeasonSnow, FxSeasonSnowHint,
+    FxWaterfallsHint, FxStepDust, FxStepDustHint, FxFootprintsByGait, FxFootprintsByGaitHint, FxSeasonSnow,
+    FxSeasonSnowHint,
     FxSeasonGrass, FxSeasonGrassHint, FxSeasonRoads, FxSeasonRoadsHint, FxSeasonPaths, FxSeasonPathsHint,
     FxSeasonTreeSnow, FxSeasonTreeSnowHint, FxSeasonSnowfall, FxSeasonSnowfallHint, FxSeasonDrifts,
     FxSeasonDriftsHint, FxSeasonBlizzard, FxSeasonBlizzardHint, FxSeasonIce, FxSeasonIceHint, FxSeasonFalls,

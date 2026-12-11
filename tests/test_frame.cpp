@@ -210,6 +210,23 @@ TEST(frame_sprite_cells_written_replace_what_they_cover) {
     CHECK_EQ(int(spriteSourceAt(cells, 256, 256, 0.3f, 0.1f)), 4);
 }
 
+TEST(frame_sprite_cells_keep_the_gait_of_their_newest_frame) {
+    // 3.0.25-beta.42: a cell written again takes its new frame's gait (core/gait: a monster's way of going) too
+    std::vector<SpriteCell> cells;
+    SpriteCell poring{Rect{0, 0, 64, 64}, 1};
+    poring.gait = 2;
+    spriteCellsWritten(cells, &poring, 1);
+    const SpriteCell* c = spriteCellAt(cells, 256, 256, 0.1f, 0.1f);
+    CHECK(c != nullptr && c->gait == 2);
+    SpriteCell fabre{Rect{0, 0, 64, 64}, 1};
+    fabre.gait = 3;
+    spriteCellsWritten(cells, &fabre, 1);
+    c = spriteCellAt(cells, 256, 256, 0.1f, 0.1f);
+    CHECK(c != nullptr && c->gait == 3 && cells.size() == 1);
+    CHECK(spriteCellAt(cells, 256, 256, 0.9f, 0.9f) == nullptr);  // no cell there
+    CHECK(!(poring == fabre));
+}
+
 // 3.0.3-beta.8: the game's work since the last present - draws, clears and writes, kept through a flush - so the
 // windows' panel goes over a picture drawn anew only
 TEST(frame_counts_the_work_of_a_frame) {

@@ -37,7 +37,8 @@ struct Tiles {
 Tiles build(const std::deque<footsteps::Step>& steps, const View& v);
 
 // steps_ps's t1, both renderers': row 0 two texels a step - its place and way, then its age (0-1, by `now` and its
-// `life`) -, the rows under it a texel a tile, its four masks as whole numbers. `out`: (1 + tiles.rows) rows of
+// `life`), its gait (3.0.25-beta.42: core/gait::Gait), a furrow's piece's length and the furrow's length at its
+// start -, the rows under it a texel a tile, its four masks as whole numbers. `out`: (1 + tiles.rows) rows of
 // kTexelsPerRow texels of 4 floats, nothing else written; the steps written back.
 constexpr int kTexelsPerRow = kMaxColumns;
 static_assert(kTexelsPerRow == int(footsteps::Tracker::kMax) * 2, "a row holds the steps' two texels each");

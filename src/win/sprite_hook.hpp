@@ -12,8 +12,8 @@ namespace uagfx::win {
 // loader's vtable entry through hooks of its own; false, with a log line, when the exe is another build.
 bool installSpriteHook();
 // While the game writes a frame: the cell (in the texture's texels) and what the frame is of (sprite_exe::Source);
-// false at any other time.
-bool spriteCell(Rect& cell, uint8_t& source);
+// 3.0.25-beta.42: and its monster's way of going (core/gait::Gait, by its file); false at any other time.
+bool spriteCell(Rect& cell, uint8_t& source, uint8_t& gait);
 bool spriteCellCard();  // 0.95: ... and it is a card lying on the ground
 // 3.0.18-beta.178: ... and it is a number's frame (sprite_exe::numberFile) - its size, in the cell's top left corner
 bool spriteCellNumber(int& frameW, int& frameH);

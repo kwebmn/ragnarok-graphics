@@ -63,7 +63,10 @@ struct SpriteCell {
     // pixels()[own - 1], the cell's size: the AI textures find the pack's picture by it and colour it as the dye; 0
     // none
     uint32_t own = 0;
-    bool operator==(const SpriteCell& o) const { return rect == o.rect && source == o.source; }
+    // 3.0.25-beta.42: its frame's sprite's way of going - a monster's by its file (core/gait::Gait; 0 not known):
+    // the footprints by gait
+    uint8_t gait = 0;
+    bool operator==(const SpriteCell& o) const { return rect == o.rect && source == o.source && gait == o.gait; }
 };
 
 // 0.32: a sprite cache's cells written again - what each holds now (at most 1024 kept); 2.2.2: a cell of another size
@@ -72,6 +75,8 @@ void spriteCellsWritten(std::vector<SpriteCell>& cells, const SpriteCell* slots,
 // What the cell of a sprite cache (width x height texels) at the texture coordinates (u, v) holds - its source; 0
 // (unknown) outside every cell.
 uint8_t spriteSourceAt(const std::vector<SpriteCell>& cells, int width, int height, float u, float v);
+// 3.0.25-beta.42: the cell itself (its gait too), nullptr outside every cell
+const SpriteCell* spriteCellAt(const std::vector<SpriteCell>& cells, int width, int height, float u, float v);
 // 2.2.2: what a draw of the cache shows - the cell at the middle of the first texture coordinates of its `count`
 // vertices (u, v 24 bytes into a transformed vertex) from bytes[offset]; 0 when they are not all there.
 uint8_t spriteSourceOf(const std::vector<SpriteCell>& cells, int width, int height, const std::vector<uint8_t>& bytes,

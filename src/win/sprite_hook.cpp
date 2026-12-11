@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #include "core/crisp_exe.hpp"
+#include "core/gait.hpp"
 #include "core/sprite_exe.hpp"
 #include "core/map_objects.hpp"
 #include "win/context.hpp"
@@ -25,9 +26,16 @@ using WriteFn = void(__attribute__((thiscall)) *)(uint32_t texture, int x, int y
 bool g_writing = false;  // the game's thread only: it draws and writes its sprites itself
 Rect g_cell;
 uint8_t g_source = 0;
-// 0.16: every frame the sprite loader read (SprImg*) -> what its file is (sprite_exe::Source). A frame freed and its
-// memory taken by another file's is written again by that file's load.
-std::unordered_map<uint32_t, uint8_t> g_frames;
+uint8_t g_gait = 0;  // 3.0.25-beta.42
+// 0.16: every frame the sprite loader read (SprImg*) -> what its file is (sprite_exe::Source); 3.0.25-beta.42: and its
+// monster's way of going (core/gait, by the file's name: the footprints by gait). A frame freed and its memory taken
+// by another file's is written again by that file's load.
+struct FrameOf {
+    uint8_t source = 0;
+    uint8_t gait = 0;
+};
+std::unordered_map<uint32_t, FrameOf> g_frames;
+bool g_gaitTold = false;
 std::unordered_map<uint32_t, bool> g_cards;  // 0.95: the frames of a card lying on the ground
 bool g_card = false;
 // 3.0.18-beta.178: the palette frames of the numbers' sprites (sprite_exe::numberFile) - another file's load takes a
@@ -46,13 +54,13 @@ uintptr_t g_load = 0;  // the loader the vtable held
 
 using LoadFn = uint32_t(__attribute__((thiscall)) *)(uint32_t sprite, const char* name);
 
-// The frames of one of the sprite's lists (std::vector<SprImg*>: begin, end), each noted with `source`.
-void noteFrames(uint32_t list, uint8_t source) {
+// The frames of one of the sprite's lists (std::vector<SprImg*>: begin, end), each noted with what its file is.
+void noteFrames(uint32_t list, FrameOf of) {
     const uint32_t* begin = *reinterpret_cast<uint32_t* const*>(uintptr_t(list));
     const uint32_t* end = *reinterpret_cast<uint32_t* const*>(uintptr_t(list) + 4);
     if (!begin || end < begin || end - begin > 65536) return;
     for (const uint32_t* f = begin; f != end; ++f)
-        if (*f) g_frames[*f] = source;
+        if (*f) g_frames[*f] = of;
 }
 
 // The bytes readable from at on, to the end of its committed region (0: none).
@@ -129,8 +137,14 @@ void noteObjectTextures(uint32_t sprite, objects::File file) {
 uint32_t __attribute__((thiscall)) spriteLoad(uint32_t sprite, const char* name) {
     const uint32_t result = reinterpret_cast<LoadFn>(g_load)(sprite, name);
     const uint8_t source = uint8_t(sprite_exe::sourceOf(name));
-    noteFrames(sprite + sprite_exe::kImages, source);
-    noteFrames(sprite + sprite_exe::kRgbaImages, source);
+    const gait::Gait way = gait::ofSprite(name);  // 3.0.25-beta.42
+    if (!g_gaitTold && (way == gait::Gait::Hop || way == gait::Gait::Crawl || way == gait::Gait::None)) {
+        g_gaitTold = true;
+        LOG_INFO("footprints by gait: the monsters' ways of going known by their sprites' files (the first: %s, %s)",
+                 name ? name : "", gait::name(way));
+    }
+    noteFrames(sprite + sprite_exe::kImages, FrameOf{source, uint8_t(way)});
+    noteFrames(sprite + sprite_exe::kRgbaImages, FrameOf{source, uint8_t(way)});
     {  // 2.5.23: each palette frame's sprite - its own palette
         const uint32_t list = sprite + sprite_exe::kImages;
         const uint32_t* begin = *reinterpret_cast<uint32_t* const*>(uintptr_t(list));
@@ -171,7 +185,8 @@ void __attribute__((thiscall)) spriteWrite(uint32_t texture, int x, int y, unsig
                                            void* palette) {
     g_cell = Rect{x, y, x + int(width), y + height};
     const auto f = g_frames.find(uint32_t(reinterpret_cast<uintptr_t>(image)));
-    g_source = f == g_frames.end() ? 0 : f->second;
+    g_source = f == g_frames.end() ? 0 : f->second.source;
+    g_gait = f == g_frames.end() ? 0 : f->second.gait;
     const auto c = g_cards.find(uint32_t(reinterpret_cast<uintptr_t>(image)));
     g_card = c != g_cards.end() && c->second;
     // 3.0.18-beta.178: a number's frame - its size (SprImg: 16-bit width and height first) inside the cell
@@ -230,10 +245,11 @@ bool installSpriteHook() {
     return true;
 }
 
-bool spriteCell(Rect& cell, uint8_t& source) {
+bool spriteCell(Rect& cell, uint8_t& source, uint8_t& gait) {
     if (!g_writing) return false;
     cell = g_cell;
     source = g_source;
+    gait = g_gait;
     return true;
 }
 

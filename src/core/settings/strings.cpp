@@ -3264,6 +3264,16 @@ constexpr Entry kTexts[] = {
      "Away from snow and sand, each step under the open sky lifts a little dust, on paved squares too.",
      "Поза снігом і піском кожен крок під відкритим небом здіймає трохи пилу, також на бруківці.",
      "Вне снега и песка каждый шаг под открытым небом поднимает немного пыли, в том числе на брусчатке."},
+    // 3.0.25-beta.42 (the owner 11.12, the footprints page's 2: «так норм»)
+    {Text::FxFootprintsByGait, "Footprints by gait", "Сліди за ходою", "Следы по походке"},
+    {Text::FxFootprintsByGaitHint,
+     "Each leaves its own print by how it goes: porings and other hoppers round dents where they land, snakes, "
+     "snails and worms one wavy furrow, flyers and ghosts nothing. Off: everybody leaves feet.",
+     "Кожен лишає свій слід за тим, як рухається: порінги та інші стрибуни — круглі вм'ятини там, де приземлилися, "
+     "змії, равлики й черв'яки — одну хвилясту борозну, летючі й привиди — нічого. Вимкнено: усі лишають ступні.",
+     "Каждый оставляет свой след по тому, как двигается: поринги и другие прыгуны — круглые вмятины там, где "
+     "приземлились, змеи, улитки и черви — одну волнистую борозду, летающие и призраки — ничего. Выключено: все "
+     "оставляют ступни."},
     {Text::FxSeasonSnow, "Snow in winter", "Сніг узимку", "Снег зимой"},
     {Text::FxSeasonSnowHint,
      "In winter snow lies on the ground, the roofs and the tops of the rocks, in Lutie's colours; the map's own "

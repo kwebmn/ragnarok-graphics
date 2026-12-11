@@ -194,6 +194,7 @@ void spriteCellsWritten(std::vector<SpriteCell>& cells, const SpriteCell* slots,
             SpriteCell& c = cells[k];
             if (c.rect == r) {
                 c.source = slots[i].source;
+                c.gait = slots[i].gait;  // 3.0.25-beta.42
                 found = true;
             } else if (c.rect.left < r.right && r.left < c.rect.right && c.rect.top < r.bottom &&
                        r.top < c.rect.bottom) {
@@ -206,11 +207,16 @@ void spriteCellsWritten(std::vector<SpriteCell>& cells, const SpriteCell* slots,
     }
 }
 
-uint8_t spriteSourceAt(const std::vector<SpriteCell>& cells, int width, int height, float u, float v) {
+const SpriteCell* spriteCellAt(const std::vector<SpriteCell>& cells, int width, int height, float u, float v) {
     const int x = int(u * float(width)), y = int(v * float(height));
     for (const SpriteCell& c : cells)
-        if (x >= c.rect.left && x < c.rect.right && y >= c.rect.top && y < c.rect.bottom) return c.source;
-    return 0;
+        if (x >= c.rect.left && x < c.rect.right && y >= c.rect.top && y < c.rect.bottom) return &c;
+    return nullptr;
+}
+
+uint8_t spriteSourceAt(const std::vector<SpriteCell>& cells, int width, int height, float u, float v) {
+    const SpriteCell* c = spriteCellAt(cells, width, height, u, v);
+    return c ? c->source : 0;
 }
 
 uint8_t spriteSourceOf(const std::vector<SpriteCell>& cells, int width, int height, const std::vector<uint8_t>& bytes,

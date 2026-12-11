@@ -29,7 +29,7 @@ public:
     // AI textures (0.13): a cell of the game's sprite cache got a new frame (of `source`, sprite_exe::Source); the
     // next upload of level 0 names it. 2.5.23: own - the frame in its sprite's own colours when the game wrote it in
     // a dye (the cell's size; else none).
-    void slotWritten(Rect r, uint8_t source = 0, const std::vector<uint32_t>* own = nullptr);
+    void slotWritten(Rect r, uint8_t source = 0, const std::vector<uint32_t>* own = nullptr, uint8_t gait = 0);
     void sync(FrameRecord& record, uint32_t texture);  // records the changed rectangles as uploads
     // 3.0.20-beta.82 (core/texel_check.hpp): level 0's texels of r as an upload sends them (keyed, in full colour
     // where kept); false when r is empty or not all inside level 0

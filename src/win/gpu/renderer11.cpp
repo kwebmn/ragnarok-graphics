@@ -1650,6 +1650,8 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 3.0.25-beta.13 ([effects] season_breath): the players' mouths from the same draw on, once a frame
     if (passes && !breathNoted_ && breathWanted()) noteBreath(rec, size_t(&d - rec.draws().data()));
+    // 3.0.25-beta.42 ([effects] footprints_by_gait): the round shadows' gaits likewise, before the first one's foot
+    if (passes && !gaitsNoted_ && gaitsWanted()) noteGaits(rec, size_t(&d - rec.draws().data()));
     bindTarget();
     // Stage 6: a window tile whose twin was made at this scale is drawn from the twin, a texel per target pixel.
     const bool twin = d.twin && s.ui && twinMatches(d.twinScale, scale_) && textures_.count(d.twin);
@@ -2967,6 +2969,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     sky3dDone_ = false;  // 3.0.19-beta.6
     holidayDone_ = false;  // 3.0.25-beta.6
     breathNoted_ = false;  // 3.0.25-beta.13
+    gaitsNoted_ = false;   // 3.0.25-beta.42
     skyFillDone_ = false;  // 3.0.20-beta.48
     frameFogSeen_ = false;  // 3.0.22-beta.19
     frameRoom_ = -1;       // 3.0.20-beta.59
@@ -3025,9 +3028,10 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     stampRec_.reset();
     mirrorDone_ = mirrorMade_ = false;
     if (!frameFeet_.empty()) {  // 2.5.2: this frame's feet (as Direct3D 12's newPicture)
-        footTracker_.update(frameFeet_, waterTime(), stepLife());
+        footTracker_.update(frameFeet_, waterTime(), stepLife(), effects_.footprintsByGait);  // 3.0.25-beta.42
         frameFeet_.clear();
     }
+    frameGaits_.clear();
     endWaterTiming();  // 3.0.24-beta.42: before the frame's queries close
     waterCopied_ = waterReady_ = false;  // 0.99
     waterSkyReady_ = false;  // 3.0.24-beta.129
@@ -3276,8 +3280,13 @@ void Renderer11::noteFoot(const FrameRecord& rec, const DrawCmd& d) {
     const float* m = viewToWorld_;
     const float vz = 1.0f / rhw, vx = ((x0 + x1) * 0.5f - proj.cx) * vz / proj.f0,
                 vy = ((y0 + y1) * 0.5f - proj.cy) * vz / proj.f1;
-    frameFeet_.push_back(map::Point{vx * m[0] + vy * m[3] + vz * m[6] + m[9], vx * m[1] + vy * m[4] + vz * m[7] + m[10],
-                                    vx * m[2] + vy * m[5] + vz * m[8] + m[11]});
+    // 3.0.25-beta.42: its gait, of the layers on it this frame (noteGaits); not told, its walker's own
+    const gait::Gait g =
+        gaitsWanted() ? gait::at(frameGaits_, uint32_t(&d - rec.draws().data())) : gait::Gait::Unknown;
+    frameFeet_.push_back(footsteps::Foot(map::Point{vx * m[0] + vy * m[3] + vz * m[6] + m[9],
+                                                    vx * m[1] + vy * m[4] + vz * m[7] + m[10],
+                                                    vx * m[2] + vy * m[5] + vz * m[8] + m[11]},
+                                         g));
 }
 
 // 2.5.2 (torches.cpp noteLava): a cell of lava - its middle in the view, for the light it gives

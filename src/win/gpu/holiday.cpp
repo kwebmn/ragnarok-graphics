@@ -66,10 +66,8 @@ bool Renderer::Impl::breathWanted() const {
 
 // 3.0.25-beta.13: the players' mouths this frame - their round shadows and sprites in the record from `from` on (the
 // sprite caches' cells as the textures hold them now), into the world - and the breath followed on
-void Renderer::Impl::noteBreath(const FrameRecord& rec, size_t from) {
-    breathNoted = true;
-    if (!viewToWorldValid) return;
-    const breath::TextureOf textureOf = [this](uint32_t id, breath::TextureCells& t) {
+breath::TextureOf Renderer::Impl::spriteCellsOf() {
+    return [this](uint32_t id, breath::TextureCells& t) {
         const auto it = textures.find(id);
         if (it == textures.end()) return false;
         t.cells = &it->second.spriteCells;
@@ -77,13 +75,34 @@ void Renderer::Impl::noteBreath(const FrameRecord& rec, size_t from) {
         t.height = it->second.height;
         return true;
     };
+}
+
+void Renderer::Impl::noteBreath(const FrameRecord& rec, size_t from) {
+    breathNoted = true;
+    if (!viewToWorldValid) return;
     const std::vector<breath::Mouth> mouths =
-        breath::mouthsOf(rec, from, textureOf, viewToWorld, camera::projectionFor(gameWidth, gameHeight));
+        breath::mouthsOf(rec, from, spriteCellsOf(), viewToWorld, camera::projectionFor(gameWidth, gameHeight));
     breathTracker.update(mouths, float(effectSeconds()), windNow.x * windNow.strength, windNow.z * windNow.strength);
     if (breathLoggedMap != mapName && !mouths.empty()) {
         breathLoggedMap = mapName;
         LOG_INFO("breath: on %s - %u characters breathing in the frost", mapName.c_str(), unsigned(mouths.size()));
     }
+}
+
+// 3.0.25-beta.42 ([effects] footprints_by_gait): the frame's round shadows from `from` on with the gaits of the
+// layers standing on them (core/gait) - noteFoot takes each shadow's by its draw; told once a map that shows one not
+// on its feet
+void Renderer::Impl::noteGaits(const FrameRecord& rec, size_t from) {
+    gaitsNoted = true;
+    frameGaits = gait::shadowsOf(rec, from, spriteCellsOf());
+    if (gaitsLoggedMap == mapName) return;
+    unsigned by[5] = {};
+    for (const gait::ShadowGait& s : frameGaits) ++by[std::min(size_t(s.gait), size_t(4))];
+    if (!by[2] && !by[3] && !by[4]) return;
+    gaitsLoggedMap = mapName;
+    LOG_INFO("footprints by gait on %s: %u round shadows - %u on feet, %u hopping, %u crawling, %u flying, %u not "
+             "known",
+             mapName.c_str(), unsigned(frameGaits.size()), by[1], by[2], by[3], by[4], by[0]);
 }
 
 bool Renderer::Impl::holidayDue() const {
