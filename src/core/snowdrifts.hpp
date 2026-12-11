@@ -87,5 +87,9 @@ struct Look {
     float windX = 0.0f, windZ = -1.0f;
 };
 Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, float snowLying, Wind wind);
+// What the log's «snowdrifts: on MAP» line tells, as flags (0 = nothing to tell): told again on the same map when
+// they change. `waiting` = the drifts' cells wanted but not on the card yet (the walls, the posts and the roads none
+// until they come - 11.12 prt_fild08 told «by the walls 0.00» with all on); the winter's depth is not a change
+int toldOf(const Look& look, bool waiting, bool sunKnown);
 
 }  // namespace uagfx::snowdrifts

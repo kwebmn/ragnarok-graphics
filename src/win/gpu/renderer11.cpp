@@ -3708,8 +3708,13 @@ void Renderer11::applyGroundLife() {
             std::copy(toSun, toSun + 3, c.fogColor);
             c.fogColor[3] = 1.0f;
         }
-        if ((d.walls > 0.0f || d.posts > 0.0f || d.ripples > 0.0f || d.road > 0.0f) && driftsToldFor_ != map_) {
+        // 3.0.25-beta.36 (as ao.cpp's): told once the cells came, again when the parts on change
+        const bool waiting = (ways & 16) && paths == nullptr;
+        const int told = snowdrifts::toldOf(d, waiting, c.fogColor[3] > 0.0f);
+        if (!waiting && told == 0) driftsTold_ = 0;
+        if (told != 0 && (told != driftsTold_ || driftsToldFor_ != map_)) {
             driftsToldFor_ = map_;
+            driftsTold_ = told;
             LOG_INFO("snowdrifts: on %s - by the walls %.2f, round the posts %.2f, ripples %.2f, the roads %s; the "
                      "wind toward x %.2f, z %.2f; the sun %s (Direct3D 11)",
                      map_.c_str(), double(d.walls), double(d.posts), double(d.ripples),

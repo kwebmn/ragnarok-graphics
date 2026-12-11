@@ -4534,7 +4534,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
                         float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
             float2 cellAside = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside;
-            float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0;
+            float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0, lip = 0.0, litBelow = 0.0;
             float2 g = float2(0.0, 0.0);
             if ((ways & 16u) != 0u) {
                 float3 drift, roadS;
@@ -4562,15 +4562,29 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                         bank = smoothstep(0.1, 0.6, b) * onGround;
                     }
                 }
-                driftCover = smoothstep(0.15, 0.9, h) * onGround;
+                // 3.0.25-beta.36 (the .35 check over the MCP 11.12: the drifts flat white and wide, the ground gone
+                // under them, the walls' feet grey and misty): as the approved mock-up - three quarters over the
+                // ground (its grain a quarter through), nearly all of it where the drift stands high (by a wall)
+                driftCover = (0.75 * smoothstep(0.15, 1.2, h) + 0.22 * smoothstep(1.4, 2.8, h)) * onGround;
                 // up the walls' and the posts' feet: what does not face up, over its cell's ground (up is -y) by
-                // less than the drift's height there, ragged along the wall
+                // less than the drift's height there, ragged along the wall; .36: its top edge sharp, the wall a
+                // little darker just over it (the mock-up's lip), the snow on it lit as the ground's under it - as
+                // many pixels down as the point is units up
                 float above = cellY - w.y;
                 float reach = max(h, 0.0) * (0.75 + 0.5 * valueNoise(float2(w.x + w.z, w.y) * 0.35 + 7.1));
-                climb = (1.0 - snowUp) * step(-1.0, above) * (1.0 - smoothstep(reach * 0.6, reach + 1e-3, above)) *
-                        smoothstep(0.3, 1.2, h);
+                float onWall = (1.0 - snowUp) * step(-1.0, above) * smoothstep(0.3, 1.2, h);
+                climb = onWall * (1.0 - smoothstep(reach - 0.15, reach + 0.05, above));
+                lip = onWall * smoothstep(reach - 0.05, reach + 0.15, above) *
+                      (1.0 - smoothstep(reach + 0.3, reach + 1.0, above));
+                if (climb > 0.0) {
+                    float perPixel = max(0.5 * length(d - u), 1e-3);
+                    int down = int(min(max(above, 0.0) / perPixel + 3.0 * sc, 80.0));
+                    float lb = dot(sceneColor.Load(int3(clamp(wp + int2(0, down), int2(0, 0), m), 0)).rgb, lw);
+                    litBelow = smoothstep(0.35, 1.05, lb / max(around, 0.04)) * (0.4 + 0.6 * smoothstep(0.1, 0.4, lb));
+                }
                 driftCover *= saturate(sourceClamp.w);
                 climb *= saturate(sourceClamp.w);
+                lip *= saturate(sourceClamp.w);
                 cover = max(cover, max(driftCover * snowUp, climb));
             }
             cover *= 1.0 - smoothstep(0.93, 1.0, soft);  // already white (was from 0.7: the pale stones left bare)
@@ -4581,6 +4595,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float3 snow = lerp(float3(0.60, 0.62, 0.68), float3(0.93, 0.945, 0.958), lit);
             snow += (luma - soft) * 0.25;
             snow *= 0.965 + 0.035 * valueNoise(w.xz * 0.12 + 2.2);
+            // 3.0.25-beta.36: the snow up a wall's foot as the ground's snow under it, not grey by the wall's dark
+            snow = lerp(snow, lerp(float3(0.60, 0.62, 0.68), float3(0.93, 0.945, 0.958), litBelow) * 1.02, climb);
             // the roads packed (bit 2: the painted road's own pixels - its ground not green - on its cells), the paths
             // between the warps trodden in it (bit 4). 3.0.25-beta.15 (the winter page's 2, 4): trodden snow a little
             // greyer than the snow round it, the stone or the earth through in spots alone (some 5-15 % of it, were
@@ -4613,10 +4629,12 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             if ((ways & 16u) != 0u) {  // 3.0.25-beta.35: the drifts' slopes in the sun's light, cooler in their shade
                 float3 sun = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
                 float3 sunUp = float3(sun.x, -sun.y, sun.z);  // up positive, as the slope's normal
-                float3 nUp = normalize(float3(-g.x, 1.0, -g.y));
+                // .36: the slopes turned twice as steep for their light (the mock-up's relief: a drift's side read
+                // by its shade - the true slopes, a few units over cells 5 across, left them all but flat)
+                float3 nUp = normalize(float3(-g.x * 2.0, 1.0, -g.y * 2.0));
                 // flat snow as it was (1), the slopes lighter or darker by how they turn to the sun
                 float lambert = 1.0 + (dot(nUp, sunUp) - sunUp.y) / max(sunUp.y, 0.25);
-                float shade = lerp(1.0, clamp(lambert, 0.84, 1.1), onGround * saturate(sourceClamp.w));
+                float shade = lerp(1.0, clamp(lambert, 0.78, 1.08), onGround * saturate(sourceClamp.w));
                 snow *= shade;
                 snow = lerp(snow, snow * float3(0.93, 0.96, 1.05), saturate((1.0 - shade) * 4.0));
             }
@@ -4636,6 +4654,11 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float aOver = a + cover * (1.0 - a);
             o = (o * a * (1.0 - cover) + snow * cover) / max(aOver, 1e-3);
             a = saturate(aOver);
+            // 3.0.25-beta.36: the wall a little darker just over the drift's edge on it (the mock-up's lip)
+            float lipA = 0.2 * lip * (1.0 - cover);
+            float aLip = a + lipA * (1.0 - a);
+            o = o * a * (1.0 - lipA) / max(aLip, 1e-3);
+            a = saturate(aLip);
             snowed = cover;
         }
         if (sourceClamp.z > 0.0) {  // wet in the rain

@@ -2519,6 +2519,7 @@ struct Renderer::Impl {
     std::string planeToldFor;  // 3.0.24-beta.107: the map the mirror's plane was told for
     std::string snowLineToldFor;  // 3.0.25-beta.11: the map the snow's water line was told for
     std::string driftsToldFor;    // 3.0.25-beta.35: the map the drifts were told for
+    int driftsTold = 0;           // 3.0.25-beta.36: what was told (snowdrifts::toldOf)
     float waterTop = 0.0f;    // 2.7.3: the highest its waves have come on this map (the grass's line)
     bool waterLevelKnown = false, waterLevelNoted = false;
     // 0.80: footprints and dust (ao.cpp applySteps) - the characters' feet followed (actor_shadows.cpp)

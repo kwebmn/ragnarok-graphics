@@ -999,8 +999,14 @@ bool Renderer::Impl::applyGroundLife() {
             std::copy(toSun, toSun + 3, c.fogColor);
             c.fogColor[3] = 1.0f;
         }
-        if ((d.walls > 0.0f || d.posts > 0.0f || d.ripples > 0.0f || d.road > 0.0f) && driftsToldFor != mapName) {
+        // 3.0.25-beta.36: told once the cells came (11.12 prt_fild08 told «by the walls 0.00» before them), again
+        // when the parts on change (a setting, the sun coming known)
+        const bool waiting = (ways & 16) && paths == kNoSrv;
+        const int told = snowdrifts::toldOf(d, waiting, c.fogColor[3] > 0.0f);
+        if (!waiting && told == 0) driftsTold = 0;
+        if (told != 0 && (told != driftsTold || driftsToldFor != mapName)) {
             driftsToldFor = mapName;
+            driftsTold = told;
             LOG_INFO("snowdrifts: on %s - by the walls %.2f, round the posts %.2f, ripples %.2f, the roads %s; the "
                      "wind toward x %.2f, z %.2f; the sun %s",
                      mapName.c_str(), double(d.walls), double(d.posts), double(d.ripples),
