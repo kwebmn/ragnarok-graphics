@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.37 — what's new · 2026-12-11
+
+- Snowdrifts narrower, as on the mock-up: a cell or so from a wall (they lay two or three cells out), white by the wall and thinning away from it, the ground through their outer edge; the heaps round posts and thin trees half as wide. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›».
+- «Roads in the snow» → «Sunk» or «With banks» now work under Direct3D 12 too (the 64-bit renderer never got the choice).
+- uaro-graphics.log: «snowdrifts: on MAP …» is told once the map's cells have come, without a «by the walls 0.00» line before it.
+
 # uaRO Graphics 3.0.25-beta.36 — what's new · 2026-12-11
 
 - Snowdrifts as on the mock-up: the ground shows a little through them, white only where a drift stands high by a wall; the snow up a wall's or a post's foot has a sharp top edge and the colour of the snow on the ground below it (it was grey and misty on dark walls), with a faint shade on the wall just over it; the drifts' sides are shaded more by the map's sun. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›».
