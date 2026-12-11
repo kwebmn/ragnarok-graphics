@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/airships.hpp"
+#include "core/sleigh.hpp"
 #include "core/breath.hpp"
 #include "core/vessels.hpp"
 #include "core/cave_vault.hpp"
@@ -1486,6 +1487,7 @@ struct Renderer::Impl {
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
         airshipsDone = false;                    // 3.0.24-beta.74
         vesselsDone = false;                     // 3.0.24-beta.131
+        sleighDone = false;                      // 3.0.25-beta.46
         bandMade = false;                        // 3.0.24-beta.86
         farBend = own_ground::Bend{};             // 3.0.24-beta.78
         gameFog.beginFrame();
@@ -2089,6 +2091,27 @@ struct Renderer::Impl {
     };
     AirshipPass airshipPasses[airships::kShips];
     std::string airshipsTold;
+    // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 1; win/gpu/sleigh.cpp): Santa's sleigh
+    // across the 3D view's night sky in the holiday's days, after the airships - Lutie's model, its reindeer and Santa
+    // (the NPCs' sprites, turned to the eye as the game's), the reins, a golden trail; a pass every sleigh::kEvery
+    // seconds, begun ahead of the eye (core/sleigh)
+    bool sleighWanted() const;  // the switch, the seasons, the holiday's days, the night (win/gpu/holiday.cpp)
+    bool sleighDue() const;
+    bool drawSleigh();
+    bool sleighDone = false;
+    std::vector<uint32_t> sleighIds, reindeerIds, santaIds;
+    uint32_t sleighDot = 0, sleighWhite = 0;  // the trail's soft dot, the reins' white
+    FrameRecord sleighRec;
+    struct SleighPass {
+        int64_t number = INT64_MIN;
+        sleigh::Pass pass;
+        float place[2] = {0.0f, 0.0f};  // the eye's (x, z of the file's places) at its start
+        float ground = 0.0f;
+        double since = -1.0;  // met mid-way: faded in from then
+        std::string map;
+    };
+    SleighPass sleighPass;
+    std::string sleighTold;
     // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»; win/gpu/vessels.cpp): the 3D
     // view's ships on the open sea round the map and boats on its lakes (core/vessels), once a picture before its
     // water - their pictures on the card for the run; each ship slot's voyage begun from the eye, each lake's boat

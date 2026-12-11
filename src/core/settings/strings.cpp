@@ -3472,6 +3472,32 @@ constexpr Entry kTexts[] = {
      "В дни праздника персонажи, у которых ничего нет на голове сверху, носят шапку Санты из игры — ваши и все, "
      "кого вы встречаете, только на этом компьютере: другие видят их как есть. Надетая шляпа показывается вместо "
      "неё."},
+    // 3.0.25-beta.46 (the Christmas ideas' 1): Santa's sleigh
+    {Text::FxHolidaySleigh, "Santa's sleigh in the night sky", "Сани Санти в нічному небі",
+     "Сани Санты в ночном небе"},
+    {Text::FxHolidaySleighHint,
+     "In the holiday's nights Lutie's sleigh flies across the 3D view's sky ahead of where you look: Lutie's reindeer "
+     "pull it, Santa rides in it, a golden trail behind it, its bells ringing (with the world's sounds on). Every two "
+     "and a half minutes, under the open sky. Direct3D 12 alone.",
+     "У ночі свята сани Лютьє пролітають небом 3D-режиму попереду, куди ви дивитеся: їх тягнуть олені Лютьє, у санях "
+     "Санта, за ними золотий слід, дзвенять дзвіночки (коли звуки світу увімкнені). Кожні дві з половиною хвилини, "
+     "під відкритим небом. Лише Direct3D 12.",
+     "В ночи праздника сани Лютье пролетают по небу 3D-режима впереди, куда вы смотрите: их тянут олени Лютье, в "
+     "санях Санта, за ними золотой след, звенят бубенцы (когда звуки мира включены). Каждые две с половиной минуты, "
+     "под открытым небом. Только Direct3D 12."},
+    {Text::FxHolidaySleighTrail, "The sleigh's golden trail", "Золотий слід за санями", "Золотой след за санями"},
+    {Text::FxHolidaySleighTrailHint,
+     "Golden sparks fall behind Santa's sleigh as it flies and fade in a couple of seconds.",
+     "За санями Санти в польоті сиплються золоті іскри й за пару секунд гаснуть.",
+     "За санями Санты в полёте сыплются золотые искры и за пару секунд гаснут."},
+    {Text::FxHolidaySleighBells, "The sleigh's bells", "Дзвіночки саней", "Бубенцы саней"},
+    {Text::FxHolidaySleighBellsHint,
+     "The sleigh's bells jingle as it flies by - louder as it comes nearer, from the side it comes from to the side "
+     "it goes to. One of the world's sounds: their volume, heard with them on.",
+     "Дзвіночки саней дзвенять, поки вони пролітають, — гучніше, коли ближче, з того боку, звідки летять, у той, "
+     "куди. Один зі звуків світу: їхня гучність, чути, коли вони увімкнені.",
+     "Бубенцы саней звенят, пока они пролетают, — громче, когда ближе, с той стороны, откуда летят, в ту, куда. "
+     "Один из звуков мира: их громкость, слышно, когда они включены."},
     {Text::FxHolidayFireworks, "New Year's fireworks", "Новорічний феєрверк", "Новогодний фейерверк"},
     {Text::FxHolidayFireworksHint,
      "At the New Year's midnight by the computer's clock - ten minutes of fireworks in the sky, everywhere under the "
@@ -10105,6 +10131,13 @@ constexpr Entry kTexts[] = {
      "open sky",
      "24.12 від сутінків до кінця ночі (зі «Свято» → «Завжди» — щоночі), у 3D-режимі під відкритим небом",
      "24.12 от сумерек до конца ночи (с «Праздник» → «Всегда» — каждую ночь), в 3D-режиме под открытым небом"},
+    {Text::WhyHolidaySleigh,  // 3.0.25-beta.46
+     "At night, in the 3D view on Direct3D 12 under the open sky: once every two and a half minutes, ahead of where "
+     "you look; its bells with the world's sounds on",
+     "Уночі, у 3D-режимі на Direct3D 12 під відкритим небом: раз на дві з половиною хвилини, попереду, куди ви "
+     "дивитеся; дзвіночки — коли звуки світу увімкнені",
+     "Ночью, в 3D-режиме на Direct3D 12 под открытым небом: раз в две с половиной минуты, впереди, куда вы смотрите; "
+     "бубенцы — когда звуки мира включены"},
     {Text::WhyHolidayHats,  // 3.0.25-beta.46
      "On the characters coming into sight from now (a map entered anew: all); your own after the character choice",
      "На персонажах, що з'являються відтепер (знову зайти на карту — на всіх); на своїх — після вибору персонажа",

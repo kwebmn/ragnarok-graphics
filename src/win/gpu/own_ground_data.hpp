@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/ground_cells.hpp"
+#include "core/sprite_file.hpp"
 #include "core/sun_shadows.hpp"
 #include "core/terrain.hpp"
 #include "core/vessels.hpp"
@@ -117,6 +118,18 @@ struct OwnGround {
 struct AirshipModel {
     terrain::Mesh mesh;
     std::vector<OwnGround::Picture> pictures;
+};
+
+// 3.0.25-beta.46 (core/sleigh): Lutie's sleigh and who rides it, read once a run - the model at the middle with no turn
+// (as the airship's), the reindeer's and Santa's sprites: each one's palette pictures (index 0 clear; with their
+// mipmaps) by the .act's layers' index, and its actions (frames of layers, each action's interval)
+struct SleighModel {
+    AirshipModel sleigh;
+    struct Sprite {
+        std::vector<OwnGround::Picture> pictures;
+        spritefile::Act act;
+    };
+    Sprite reindeer, santa;
 };
 
 // 3.0.24-beta.131 (core/vessels): the ships' and the boats' models, read once a run - each at the middle with no turn,

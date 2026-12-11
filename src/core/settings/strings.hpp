@@ -328,6 +328,8 @@ enum class Text : uint16_t {
     FxHolidaySnowmen, FxHolidaySnowmenHint, FxHolidayMusic, FxHolidayMusicHint,  // 3.0.25-beta.21
     FxHolidayTownTrees, FxHolidayTownTreesHint, FxHolidayStar, FxHolidayStarHint,  // 3.0.25-beta.46
     FxHolidayHats, FxHolidayHatsHint,
+    FxHolidaySleigh, FxHolidaySleighHint, FxHolidaySleighTrail, FxHolidaySleighTrailHint,  // 3.0.25-beta.46
+    FxHolidaySleighBells, FxHolidaySleighBellsHint,                                        // 3.0.25-beta.46
     FxHolidayFireworks,
     FxHolidayFireworksHint, FxSeasonBlossom, FxSeasonBlossomHint, FxBrightAutumn, FxBrightAutumnHint, FxSeasonUi,
     FxSeasonUiHint, FxSeasonLogin, FxSeasonLoginHint, FxSeasonMinimap, FxSeasonMinimapHint,
@@ -1102,7 +1104,7 @@ enum class Text : uint16_t {
     WhyDirect3D12, WhyView3d, WhyNeeds, WhyNextMap,
     WhyHolidayDays, WhyHolidayNever,  // 3.0.25-beta.13
     WhyHolidaySnowmen, WhyHolidayMusic,  // 3.0.25-beta.21
-    WhyHolidayTownTrees, WhyFirstStarWhen, WhyHolidayHats,  // 3.0.25-beta.46
+    WhyHolidayTownTrees, WhyFirstStarWhen, WhyHolidaySleigh, WhyHolidayHats,  // 3.0.25-beta.46
     WhyHolidayTree, WhyFireworksWhen,
     WhySakuraWhere,                                                      // 3.0.25-beta.14
     WhyDriftsWhen,                                                       // 3.0.25-beta.35

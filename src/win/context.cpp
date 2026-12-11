@@ -44,6 +44,8 @@
 #include "core/layout.hpp"
 #include "core/live_config.hpp"
 #include "core/outdoors.hpp"
+#include "core/holiday.hpp"
+#include "core/sleigh.hpp"
 #include "core/scale.hpp"
 #include "core/settings/ini_edit.hpp"
 #include "core/settings/schema.hpp"
@@ -1772,6 +1774,20 @@ void Context::present(const Rect& source, bool waitForVblank) {
     // Pause: the game's own picture; 3.0.22-beta.30 (the sky black a moment after Pause): held - the renderer keeps the
     // map's own ground however long Pause lasts (it let it go after 10 s and made it anew after)
     renderer->setEffects(enhanced_ ? fx : effectsHeld());
+    // 3.0.25-beta.46 (core/sleigh): the sleigh's bells while the renderer draws it (win/gpu/sleigh: its switch with the
+    // seasons, the holiday's days, the night; the 3D view outdoors; Direct3D 12 alone) - their own box
+    {
+        bool flying = enhanced_ && fx.seasons && fx.holidaySleigh && fx.holidaySleighBells &&
+                      fx.nightNow >= sleigh::kNightFrom && camera::wideView() && !map_.empty() && outdoors(map_);
+        if (flying) {
+            const Startup& st = startup();
+            SYSTEMTIME t;
+            GetLocalTime(&t);
+            flying = st.choice.renderer == Renderer::Uaro && st.choice.api != Api::D3d11 &&
+                     holiday::on(fx.holiday, t.wMonth, t.wDay);
+        }
+        audio::setSleigh(flying);
+    }
     serverNightFrame(enhanced_ && fx.noServerNight);      // 2.6.13: the server's night by the clock and «Ночь»
     mapEntryFrame(config.connection, window);             // 2.6.17: the way onto a map ([connection])
     // A line per change of the picture's geometry; while the window is being resized at most two a second and the

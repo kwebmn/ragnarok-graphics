@@ -71,6 +71,14 @@ int Renderer::Impl::firstStarPartNow() const {
     return part;
 }
 
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 1): Santa's sleigh - [effects]
+// holiday_sleigh with the seasons on, the holiday's days by the computer's calendar, the night come (nightNow)
+bool Renderer::Impl::sleighWanted() const {
+    if (!effects.seasons || !effects.holidaySleigh || effects.nightNow < sleigh::kNightFrom) return false;
+    const Clock c = localClock();
+    return holiday::on(effects.holiday, c.month, c.day);
+}
+
 float Renderer::Impl::fireworksNow() const {
     if (!effects.seasons || !effects.holidayFireworks || !mapOutdoors) return 0.0f;
     const Clock c = localClock();

@@ -1334,6 +1334,13 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats - off by default
         {"effects", "holiday_hats", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHolidayHats,
          Text::FxHolidayHatsHint, "", &E::holidayHats},
+        // 3.0.25-beta.46 (the Christmas ideas' 1): Santa's sleigh in the 3D view's night sky - off by default
+        {"effects", "holiday_sleigh", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHolidaySleigh,
+         Text::FxHolidaySleighHint, "", &E::holidaySleigh},
+        {"effects", "holiday_sleigh_trail", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxHolidaySleighTrail, Text::FxHolidaySleighTrailHint, "", &E::holidaySleighTrail},
+        {"effects", "holiday_sleigh_bells", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxHolidaySleighBells, Text::FxHolidaySleighBellsHint, "", &E::holidaySleighBells},
         // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring, the bright autumn, the winter's interface
         {"effects", "season_blossom", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonBlossom,
          Text::FxSeasonBlossomHint, "", &E::seasonBlossom},
