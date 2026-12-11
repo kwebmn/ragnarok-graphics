@@ -34,10 +34,12 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.30-.34's Hugel rim card out: seen working over MCP 11.12 (the owner's desktop)
         // 3.0.25-beta.36: the look as the mock-up's (the .35 check over the MCP 11.12); 3.0.25-beta.37: narrower;
         // 3.0.25-beta.38: white at every wall's foot (the .37 check: faint) - by the distance from it, as the mock-up
+        // 3.0.25-beta.39 (the .38 check over the MCP 11.12): the roads' banks and step, the ripples as the mock-up's;
+        // the window's size after an update (the desktop's first start came up 1024 x 768 real pixels at 175 %)
         // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то
         // мало», a slider too; the posts «да»; the trees, rocks and cliffs «делаем»; the road «опционально»; the
         // ripples «надо»; the height «чтобы менялась»)
-        {"snowdrifts_25b38", "3.0.25-beta.38", "effects.season_snowdrifts",
+        {"snowdrifts_25b39", "3.0.25-beta.39", "effects.season_snowdrifts",
          {"Snowdrifts by walls and trees, heaps round the posts, the roads sunk or banked, ripples on the snow",
           "Замети біля стін і дерев, купки біля стовпів, утоплені дороги чи вали, брижі на снігу",
           "Сугробы у стен и деревьев, горки у столбов, утопленные дороги или валы, рябь на снегу"},
@@ -49,8 +51,9 @@ const std::vector<Check>& all() {
           "a third of a cell to a cell wide, whitest by the wall and thinner away from it (the ground through its "
           "outer edge), a little wider on one side, wide in some places and slight in others; it climbs a little up "
           "the walls' feet with a sharp top edge in the "
-          "snow's colour (not grey); small heaps round the lamp posts and the thin trees; faint ripples in patches "
-          "on the open snow; the roads below the snow round them or with low banks along their edges (under "
+          "snow's colour (not grey); small heaps round the lamp posts and the thin trees; in patches on the open "
+          "snow a few long winding ridges some two cells apart, lit on the sun's side and blue in their shade; the "
+          "roads a narrow step below the snow at the packed snow's edge, or with a narrow low ridge right at it (under "
           "Direct3D 12 too). No square steps along the cells. The posts' heaps come a "
           "few seconds after the map. uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow "
           "heaped round N posts' feet» and «snowdrifts: on prontera - by the walls …». If something looks wrong, "
@@ -63,9 +66,10 @@ const std::vector<Check>& all() {
           "від третини клітинки до клітинки, найбіліша біля стіни й тоншає від неї (по зовнішньому краю "
           "просвічує земля), з одного боку трохи ширша, десь широка, десь ледь помітна; трохи піднімається по низу "
           "стін із чітким верхнім краєм, кольору снігу (не сірий); невеликі "
-          "купки навколо ліхтарів і тонких дерев; ледь помітні брижі плямами на відкритому снігу; дороги нижче за "
-          "сніг навколо або з невисокими валами вздовж країв (і в Direct3D 12). Без квадратних сходинок по "
-          "клітинках. Купки біля стовпів з'являються за кілька "
+          "купки навколо ліхтарів і тонких дерев; плямами на відкритому снігу кілька довгих звивистих гребенів "
+          "приблизно за дві клітинки, освітлених з боку сонця й блакитних у своїй тіні; дороги вузькою сходинкою "
+          "нижче за сніг біля краю утоптаного снігу або з вузьким невисоким валом просто біля нього (і в "
+          "Direct3D 12). Без квадратних сходинок по клітинках. Купки біля стовпів з'являються за кілька "
           "секунд після карти. У uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
           "round N posts' feet» і «snowdrifts: on prontera - by the walls …». Якщо щось виглядає не так, надішліть "
           "звіт зі знімком.",
@@ -77,12 +81,26 @@ const std::vector<Check>& all() {
           "клетки до клетки, самая белая у стены и тоньше от неё (по внешнему краю просвечивает земля), с одной "
           "стороны чуть шире, где-то широкая, где-то едва заметная; немного поднимается по низу стен с чётким верхним "
           "краем, цвета снега (не серый); небольшие "
-          "горки вокруг фонарей и тонких деревьев; едва заметная рябь пятнами на открытом снегу; дороги ниже снега "
-          "вокруг или с невысокими валами вдоль краёв (и в Direct3D 12). Без квадратных ступенек по клеткам. Горки "
-          "у столбов появляются через несколько "
+          "горки вокруг фонарей и тонких деревьев; пятнами на открытом снегу несколько длинных извилистых гребней "
+          "примерно в двух клетках друг от друга, освещённых со стороны солнца и голубых в своей тени; дороги узкой "
+          "ступенькой ниже снега у края утоптанного снега или с узким невысоким валом прямо у него (и в "
+          "Direct3D 12). Без квадратных ступенек по клеткам. Горки у столбов появляются через несколько "
           "секунд после карты. В uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
           "round N posts' feet» и «snowdrifts: on prontera - by the walls …». Если что-то выглядит не так, "
           "отправьте отчёт со снимком."}},
+        {"window_size_25b39", "3.0.25-beta.39", "",
+         {"The game window at its size on the first start after an update",
+          "Вікно гри свого розміру на першому запуску після оновлення",
+          "Окно игры своего размера на первом запуске после обновления"},
+         {"With Windows scaling over 100 % and the game in a window: after an update the first start (the one that "
+          "takes longer - the renderer gets its shaders ready) opens the window at the same size as the start before, "
+          "not small. uaro-graphics.log: «window: … in the game's points». If it came up small, send a report.",
+          "Із масштабом Windows понад 100 % і грою у вікні: після оновлення перший запуск (той, що довший — рендерер "
+          "готує свої шейдери) відкриває вікно такого ж розміру, як запуск перед ним, а не маленьким. У "
+          "uaro-graphics.log: «window: … in the game's points». Якщо воно відкрилося маленьким, надішліть звіт.",
+          "С масштабом Windows больше 100 % и игрой в окне: после обновления первый запуск (тот, что дольше — рендерер "
+          "готовит свои шейдеры) открывает окно того же размера, что и запуск перед ним, а не маленьким. В "
+          "uaro-graphics.log: «window: … in the game's points». Если оно открылось маленьким, отправьте отчёт."}},
         {"malangdo_ship_25b29", "3.0.25-beta.29", "",
          {"Malangdo: nothing hangs in the air over the ship's deck",
           "Малангдо: над палубою корабля нічого не висить у повітрі",

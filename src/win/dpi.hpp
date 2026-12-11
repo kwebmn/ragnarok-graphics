@@ -22,4 +22,25 @@ private:
     DPI_AWARENESS_CONTEXT old_ = nullptr;
 };
 
+// 3.0.25-beta.39 (the desktop's MCP check 11.12: the first start after an update - 37 s of the renderer's shaders -
+// came up 1024 x 768 real pixels on a 175 % monitor, the same window 1796 x 1348 the start before): while it lives,
+// this thread measures and places in the game's own points, its awareness as it started (DPI unaware, or as its
+// compatibility settings make it; noteGamePoints on its thread before its window). The game's window made per-monitor
+// aware ([display] dpi_aware), Windows runs its window procedure in that awareness - a frame drawn from one of its
+// messages had placed the window in real pixels
+class GamePoints {
+public:
+    GamePoints();
+    ~GamePoints();
+    GamePoints(const GamePoints&) = delete;
+    GamePoints& operator=(const GamePoints&) = delete;
+    bool changed() const { return changed_; }  // the thread was in another awareness (a window procedure's)
+
+private:
+    DPI_AWARENESS_CONTEXT old_ = nullptr;
+    bool changed_ = false;
+};
+
+void noteGamePoints();
+
 }  // namespace uagfx::win
