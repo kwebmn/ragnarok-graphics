@@ -4420,6 +4420,18 @@ void driftsAt(float2 cell, out float4 wall, out float3 post, out float3 road) {
     road *= inside;
 }
 
+// 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): how far w lies in Lutie's tree's cone (core holiday
+// crownAt, the same numbers): stage0.xy its trunk's foot along the ground, stage1.x its height, stage1.y its size, as
+// floats (0: none on the map)
+float treeCrown(float3 w) {
+    float size = asfloat(stage1.y);
+    if (size <= 0.0) return 0.0;
+    float h = (asfloat(stage1.x) - w.y) / size;
+    float r = length(w.xz - float2(asfloat(stage0.x), asfloat(stage0.y))) / size;
+    float reach = max(57.0 - 44.0 * (h - 10.0) / 110.0, 12.0);
+    return smoothstep(6.0, 10.0, h) * (1.0 - smoothstep(122.0, 126.0, h)) * (1.0 - smoothstep(reach, reach + 4.0, r));
+}
+
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -4664,6 +4676,10 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
             // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
             cover *= 1.0 - saturate(w.y - sourceRect.y + 1.0);
+            // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): none on Lutie's tree - its own painted snow
+            float crown = treeCrown(w);
+            cover *= 1.0 - crown;
+            lip *= 1.0 - crown;
             float3 snow = lerp(float3(0.60, 0.62, 0.68), float3(0.93, 0.945, 0.958), lit);
             snow += (luma - soft) * 0.25;
             snow *= 0.965 + 0.035 * valueNoise(w.xz * 0.12 + 2.2);

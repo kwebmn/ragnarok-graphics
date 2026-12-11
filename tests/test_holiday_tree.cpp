@@ -254,3 +254,49 @@ TEST(holiday_music_prontera_tune_as_lutie) {
     CHECK_EQ(holiday::lutieTune(""), std::string());
     CHECK_EQ(holiday::lutieTune(nullptr), std::string());
 }
+
+TEST(holiday_tree_kept_green_under_the_snow) {
+    // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): Lutie's tree - its own in xmas, the copy on
+    // Prontera's square while the holiday shows it - a cone round its trunk the winter's snow leaves alone: its tiers
+    // and garland as their models stand (xmas_눈덮힌트리1-3, 트리줄), not the ground, the gifts at its foot nor beside it
+    const holiday::Tree lutie = holiday::treeOn("xmas", false);
+    CHECK(lutie.size == 1.0f);
+    CHECK(std::fabs(lutie.x + 11.97f) < 0.01f && std::fabs(lutie.y + 16.0f) < 0.01f);
+    CHECK(std::fabs(lutie.z + 178.36f) < 0.01f);
+    // h units over the foot (up is -y), r from the trunk - in Lutie's units
+    const auto at = [](const holiday::Tree& t, float h, float r) {
+        return holiday::crownAt(t, t.x + r * t.size, t.y - h * t.size, t.z);
+    };
+    CHECK(at(lutie, 16.0f, 50.0f) > 0.99f);  // the lowest tier's tips: 51.8 at 14-18 up
+    CHECK(at(lutie, 30.0f, 42.0f) > 0.99f);  // 42.4 at 27-32
+    CHECK(at(lutie, 48.0f, 38.0f) > 0.99f);  // the middle tier's 36.6 at 45-48, the garland's 38.5 at 44-50
+    CHECK(at(lutie, 68.0f, 30.5f) > 0.99f);  // the garland's 30.8 at 64-70
+    CHECK(at(lutie, 76.0f, 20.5f) > 0.99f);  // the top tier's 20.7 at 74-78
+    CHECK(at(lutie, 115.0f, 8.0f) > 0.99f);  // its tip, some 120 up
+    CHECK(at(lutie, 0.0f, 20.0f) == 0.0f);   // the ground at its foot
+    CHECK(at(lutie, 4.0f, 25.0f) == 0.0f);   // a gift's top
+    CHECK(at(lutie, 20.0f, 64.0f) == 0.0f);  // beside it
+    CHECK(at(lutie, 130.0f, 0.0f) == 0.0f);  // over its tip
+    const holiday::Tree prt = holiday::treeOn("prontera", true);
+    CHECK(prt.size == 0.4f && prt.x == -33.0f && prt.y == -3.0f && prt.z == 73.0f);
+    CHECK(at(prt, 16.0f, 50.0f) > 0.99f);
+    CHECK(at(prt, 0.0f, 20.0f) == 0.0f);
+    CHECK(holiday::treeOn("prontera", false).size == 0.0f);  // the holiday not showing it there
+    CHECK(holiday::treeOn("prt_fild08", true).size == 0.0f);
+    CHECK(holiday::treeOn("xmas_fild01", true).size == 0.0f);
+    CHECK(holiday::crownAt(holiday::Tree{}, 0.0f, 0.0f, 0.0f) == 0.0f);
+}
+
+TEST(holiday_tree_in_the_games_world_by_the_maps_axes) {
+    // 3.0.25-beta.41: the renderers' constants - the trunk's foot along the ground turned by the maps' axes (the file's
+    // x and z each the world's or its opposite), its height and size as they are; none without the axes or a tree
+    float out[4] = {9.0f, 9.0f, 9.0f, 9.0f};
+    const holiday::Tree lutie = holiday::treeOn("xmas", false);
+    CHECK(holiday::treeInWorld(lutie, map::Axes{-1, 1, 1}, out));
+    CHECK(std::fabs(out[0] - 11.97f) < 0.01f && std::fabs(out[1] + 178.36f) < 0.01f);
+    CHECK(out[2] == -16.0f && out[3] == 1.0f);
+    CHECK(holiday::treeInWorld(lutie, map::Axes{1, 1, -1}, out));
+    CHECK(std::fabs(out[0] + 11.97f) < 0.01f && std::fabs(out[1] - 178.36f) < 0.01f);
+    CHECK(!holiday::treeInWorld(lutie, map::Axes{}, out));                     // the axes not found yet
+    CHECK(!holiday::treeInWorld(holiday::Tree{}, map::Axes{1, 1, 1}, out));  // no tree on the map
+}

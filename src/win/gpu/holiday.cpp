@@ -42,6 +42,14 @@ bool Renderer::Impl::garlandsWanted() const {
     return holiday::on(effects.holiday, c.month, c.day);
 }
 
+// 3.0.25-beta.41: as win/updates_hook puts the tree into Prontera's map - the seasons on, [effects] holiday_tree, the
+// holiday's days
+bool Renderer::Impl::holidayTreeShown() const {
+    if (!effects.seasons || !effects.holidayTree) return false;
+    const Clock c = localClock();
+    return holiday::on(effects.holiday, c.month, c.day);
+}
+
 float Renderer::Impl::fireworksNow() const {
     if (!effects.seasons || !effects.holidayFireworks || !mapOutdoors) return 0.0f;
     const Clock c = localClock();
