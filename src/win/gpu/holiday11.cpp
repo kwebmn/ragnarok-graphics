@@ -7,6 +7,7 @@
 
 #include "core/game_camera.hpp"
 #include "core/holiday.hpp"
+#include "core/holiday_tree.hpp"
 #include "core/holiday_sprites.hpp"
 #include "core/outdoors.hpp"
 #include "win/gpu/renderer11.hpp"
@@ -46,9 +47,10 @@ bool Renderer11::garlandsWanted() const {
     return holiday::on(effects_.holiday, c.month, c.day);
 }
 
-// 3.0.25-beta.41 (as holiday.cpp's): the tree in Prontera's map as win/updates_hook puts it there
+// 3.0.25-beta.41 (as holiday.cpp's): the tree in Prontera's map as win/updates_hook puts it there; .46 the five
+// towns' too
 bool Renderer11::holidayTreeShown() const {
-    if (!effects_.seasons || !effects_.holidayTree) return false;
+    if (!effects_.seasons || !holiday::treeShown(map_, effects_.holidayTree, effects_.holidayTownTrees)) return false;
     const Clock c = localClock();
     return holiday::on(effects_.holiday, c.month, c.day);
 }

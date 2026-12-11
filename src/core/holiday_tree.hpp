@@ -23,25 +23,38 @@ constexpr int kTreeModels = 29, kTreeTwinkles = 13;
 // camera (south, as Lutie turns most of them)
 constexpr int kSnowmenModels = 12;
 
-// what goes into the map: the tree (as before), the snowmen
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 4: «такая же ёлка на площадях Пайона,
+// Геффена, Альберты, Альдебарана и Джуно»): the same tree on the squares of five more towns ([effects]
+// holiday_town_trees, a box of its own, off until he looks) - in Geffen and Alberta on the flowerbed north-west of the
+// fountain (the same flowerbeds as Prontera's; their lamp post there gone while it stands), in Aldebaran on the stand
+// south-east of the clock tower's door (in place of its tree), in Payon on the lawn west of the palace's path, in Juno
+// in the middle of its square (the open ones a little bigger: 0.55, 0.6)
+
+// what goes into the map: Prontera's tree (as before), its snowmen, the five other towns' trees
 struct Decor {
     bool tree = true;
     bool snowmen = false;
+    bool towns = false;  // 3.0.25-beta.46
 };
 
-// the map file the tree goes into: data\prontera.rsw (any case, either slash)
-bool treeMap(const char* fileName);
+// the town a map file is, of the six the tree goes into: data\prontera.rsw (any case, either slash) "prontera", and
+// "payon", "geffen", "alberta", "aldebaran", "yuno"; empty: another file
+std::string treeTown(const char* fileName);
 
-// the map file with the tree's (and the snowmen's) objects added after its own (their count raised; RSW 2.1 alone,
-// Prontera's) and the quadtree's boxes over them raised to their tops - the game culls by them; empty: a file they are
-// not added to, or nothing asked
-std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor = {});
+// the town's map file with the tree's (and Prontera's snowmen's) objects added after its own (their count raised; the
+// town's own model where the tree stands left out; RSW 2.1 alone, the towns') and the quadtree's boxes over them raised
+// to their tops - the game culls by them; empty: a file they are not added to, or nothing asked for that town
+std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor = {}, const std::string& town = "prontera");
+
+// whether the holiday puts the tree on the map: Prontera's by its box, the five towns' by theirs ([effects]
+// holiday_tree, holiday_town_trees); no other map
+bool treeShown(const std::string& map, bool pronteraTree, bool townTrees);
 
 // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): Lutie's tree where it stands - its own in xmas, the copy
-// on Prontera's square (`shown`: the holiday puts it there - [effects] holiday_tree on its days) - its trunk's foot
-// (the file's place: x, z along the ground, y its height, up along -y) and its size (Lutie's 1, the copy kSize's 0.4);
-// size 0: none on the map. The winter's snow on what faces up leaves its cone alone (crownAt) - its branches' own
-// painted snow as the game draws it
+// on Prontera's square (`shown`: the holiday puts it there - [effects] holiday_tree on its days; .46 the five towns'
+// too, treeShown) - its trunk's foot (the file's place: x, z along the ground, y its height, up along -y) and its size
+// (Lutie's 1, the copies' 0.4-0.6); size 0: none on the map. The winter's snow on what faces up leaves its cone alone
+// (crownAt) - its branches' own painted snow as the game draws it
 struct Tree {
     float x = 0, y = 0, z = 0;
     float size = 0;

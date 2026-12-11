@@ -24,9 +24,21 @@ void put(std::vector<uint8_t>& b, T v) {
 }
 void zeros(std::vector<uint8_t>& b, size_t n) { b.insert(b.end(), n, 0); }
 
-// a map file as Prontera's: GRSW 2.1, a fountain, the quadtree's 1365 boxes (max, min, half, middle) over 1560 x
-// 1960 units down to 6 levels, its ground at 0 to 1 and the fountain's 40 up
-std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = true, float top = -40.0f) {
+// a town's own model in the map file: its file (cp949), its place, its size
+struct Own {
+    const char* file;
+    float x, y, z, size;
+};
+const char kFountain[] = "\xC7\xC1\xB7\xD0\xC5\xD7\xB6\xF3\\\xBA\xD0\xBC\xF6\xB4\xEB.rsm";  // 프론테라\분수대
+const char kLamp[] = "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0\\\xB0\xA1\xB7\xCE\xB5\xEE" "01.rsm";   // 외부소품\가로등01
+const char kAldebaranTree[] =                                                             // 나무잡초꽃\알데바란나무
+    "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xBE\xCB\xB5\xA5\xB9\xD9\xB6\xF5\xB3\xAA\xB9\xAB.rsm";
+const char kStand[] = "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xB3\xAA\xB9\xAB\xB9\xDE\xC4\xA7.rsm";  // 나무받침
+
+// a map file as the towns': GRSW 2.1, their own models, the quadtree's 1365 boxes (max, min, half, middle) over 1560 x
+// 1960 units down to 6 levels, its ground at 0 to 1 and the models' `top` up
+std::vector<uint8_t> mapWith(const std::vector<Own>& own, uint8_t major = 2, uint8_t minor = 1, bool tree = true,
+                             float top = -40.0f) {
     std::vector<uint8_t> b;
     put(b, "GRSW", 4);
     put<uint8_t>(b, major);
@@ -38,16 +50,19 @@ std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = 
     put<int32_t>(b, 45);
     zeros(b, 6 * 4 + 4);
     zeros(b, 16);  // the ground's box
-    put<int32_t>(b, 1);
-    put<int32_t>(b, 1);  // the fountain
-    zeros(b, 40);
-    put<int32_t>(b, 2);
-    put(b, 1.0f);
-    put<int32_t>(b, 0);
-    char file[80] = "\xC7\xC1\xB7\xD0\xC5\xD7\xB6\xF3\\\xBA\xD0\xBC\xF6\xB4\xEB.rsm";
-    put(b, file, 80);
-    zeros(b, 80);
-    for (float f : {0.0f, 0.0f, 40.0f, 0.0f, 0.0f, 0.0f, 2.3f, 2.3f, 2.3f}) put(b, f);
+    put<int32_t>(b, int32_t(own.size()));
+    for (const Own& o : own) {
+        put<int32_t>(b, 1);
+        zeros(b, 40);
+        put<int32_t>(b, 2);
+        put(b, 1.0f);
+        put<int32_t>(b, 0);
+        char file[80] = {};
+        std::memcpy(file, o.file, std::strlen(o.file));
+        put(b, file, 80);
+        zeros(b, 80);
+        for (float f : {o.x, o.y, o.z, 0.0f, 0.0f, 0.0f, o.size, o.size, o.size}) put(b, f);
+    }
     if (!tree) return b;
     struct Box {
         float lo[3], hi[3];
@@ -70,6 +85,11 @@ std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = 
         for (int a = 0; a < 3; ++a) put(b, (x.hi[a] + x.lo[a]) * 0.5f);
     }
     return b;
+}
+
+// Prontera's: its fountain 40 up
+std::vector<uint8_t> prontera(uint8_t major = 2, uint8_t minor = 1, bool tree = true, float top = -40.0f) {
+    return mapWith({Own{kFountain, 0.0f, 0.0f, 40.0f, 2.3f}}, major, minor, tree, top);
 }
 
 float boxAt(const std::vector<uint8_t>& b, size_t node, int at) {  // 0-2 max, 3-5 min, 6-8 half, 9-11 middle
@@ -103,15 +123,25 @@ bool endsWith(const std::string& s, const char* tail) {
 
 }  // namespace
 
-TEST(holiday_tree_for_prontera_alone) {
-    CHECK(holiday::treeMap("data\\prontera.rsw"));
-    CHECK(holiday::treeMap("DATA\\Prontera.RSW"));
-    CHECK(holiday::treeMap("data/prontera.rsw"));
-    CHECK(holiday::treeMap("prontera.rsw"));
-    CHECK(!holiday::treeMap("data\\prontera.gat"));
-    CHECK(!holiday::treeMap("data\\prt_fild08.rsw"));
-    CHECK(!holiday::treeMap("data\\xmas_prontera.rsw"));
-    CHECK(!holiday::treeMap(nullptr));
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 4): the towns the tree goes into by their
+// map files - Prontera's as before, Payon, Geffen, Alberta, Aldebaran and Juno too; any other file none
+TEST(holiday_tree_towns_by_their_map_files) {
+    CHECK_EQ(holiday::treeTown("data\\prontera.rsw"), std::string("prontera"));
+    CHECK_EQ(holiday::treeTown("DATA\\Prontera.RSW"), std::string("prontera"));
+    CHECK_EQ(holiday::treeTown("data/prontera.rsw"), std::string("prontera"));
+    CHECK_EQ(holiday::treeTown("prontera.rsw"), std::string("prontera"));
+    CHECK_EQ(holiday::treeTown("data\\payon.rsw"), std::string("payon"));
+    CHECK_EQ(holiday::treeTown("data\\Geffen.rsw"), std::string("geffen"));
+    CHECK_EQ(holiday::treeTown("data\\alberta.rsw"), std::string("alberta"));
+    CHECK_EQ(holiday::treeTown("data\\aldebaran.rsw"), std::string("aldebaran"));
+    CHECK_EQ(holiday::treeTown("data\\yuno.rsw"), std::string("yuno"));
+    CHECK_EQ(holiday::treeTown("data\\prontera.gat"), std::string());
+    CHECK_EQ(holiday::treeTown("data\\prt_fild08.rsw"), std::string());
+    CHECK_EQ(holiday::treeTown("data\\xmas_prontera.rsw"), std::string());
+    CHECK_EQ(holiday::treeTown("data\\pay_dun00.rsw"), std::string());
+    CHECK_EQ(holiday::treeTown("data\\xmas.rsw"), std::string());  // Lutie: its own tree
+    CHECK_EQ(holiday::treeTown("data\\izlude.rsw"), std::string());
+    CHECK_EQ(holiday::treeTown(nullptr), std::string());
 }
 
 TEST(holiday_tree_added_to_the_map_file) {
@@ -299,4 +329,129 @@ TEST(holiday_tree_in_the_games_world_by_the_maps_axes) {
     CHECK(std::fabs(out[0] + 11.97f) < 0.01f && std::fabs(out[1] - 178.36f) < 0.01f);
     CHECK(!holiday::treeInWorld(lutie, map::Axes{}, out));                     // the axes not found yet
     CHECK(!holiday::treeInWorld(holiday::Tree{}, map::Axes{1, 1, 1}, out));  // no tree on the map
+}
+
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6», the Christmas ideas' 4: the same tree on the squares of Payon,
+// Geffen, Alberta, Aldebaran and Juno): [effects] holiday_town_trees, a box of its own - in Geffen and Alberta on the
+// flowerbed north-west of the fountain as Prontera's, in Aldebaran on the stand south-east of the clock tower, in Payon
+// on the lawn west of the palace's path, in Juno in the middle of its square (the open ones a little bigger)
+TEST(holiday_town_trees_on_their_squares) {
+    struct Case {
+        const char* town;
+        float x, y, z, size;
+    };
+    const Case cases[] = {
+        {"geffen", -33.0f, -3.0f, -327.0f, 0.4f},      {"alberta", -153.0f, -3.0f, -377.0f, 0.4f},
+        {"aldebaran", 26.01f, -21.36f, -75.38f, 0.4f}, {"payon", -30.0f, -74.0f, 215.0f, 0.55f},
+        {"yuno", -212.5f, 6.0f, -157.5f, 0.6f},
+    };
+    holiday::Decor towns;
+    towns.tree = false;
+    towns.towns = true;
+    for (const Case& c : cases) {
+        const std::vector<uint8_t> in = mapWith({Own{kFountain, 300.0f, 0.0f, 300.0f, 1.0f}}, 2, 1, true, -1.0f);
+        const std::vector<uint8_t> out = holiday::withTree(in.data(), in.size(), towns, c.town);
+        CHECK(out.size() == in.size() + size_t(holiday::kTreeModels) * 252 + size_t(holiday::kTreeTwinkles) * 120);
+        rsw::World w;
+        std::string error;
+        CHECK(rsw::parse(out.data(), out.size(), w, error));
+        CHECK(w.models.size() == size_t(1 + holiday::kTreeModels));
+        CHECK(w.effects.size() == size_t(holiday::kTreeTwinkles));
+        int trunks = 0;
+        for (const rsw::Model& m : w.models) {
+            if (!endsWith(m.file, "xmas_\xB4\xAB\xB5\xA4\xC8\xF9\xC6\xAE\xB8\xAE" "1.rsm")) continue;  // lowest tier
+            ++trunks;
+            CHECK(near(m.pos[0], c.x) && near(m.pos[1], c.y) && near(m.pos[2], c.z));
+            CHECK(near(m.scale[0], c.size) && near(m.scale[1], c.size) && near(m.scale[2], c.size));
+        }
+        CHECK(trunks == 1);
+        for (size_t i = 1; i < w.models.size(); ++i) {  // round its trunk, from its foot up
+            const rsw::Model& m = w.models[i];
+            CHECK(std::hypot(m.pos[0] - c.x, m.pos[2] - c.z) < 32.5f * c.size);
+            CHECK(m.pos[1] < c.y + 4.0f && m.pos[1] > c.y - 150.0f * c.size);
+        }
+        for (const rsw::Effect& e : w.effects) {
+            CHECK(e.id == 165 && e.pos[1] < c.y);
+            CHECK(std::hypot(e.pos[0] - c.x, e.pos[2] - c.z) < 40.0f * c.size);
+        }
+        CHECK(boxAt(out, leafAt(c.x, c.z), 4) <= c.y - 120.0f * c.size);  // the quadtree: up to its top
+        CHECK(near(boxAt(out, leafAt(500.0f, 800.0f), 4), -1.0f));         // elsewhere as it was
+    }
+}
+
+// the town's own model where the tree stands gone while it does: Geffen's and Alberta's lamp post on that flowerbed
+// (Geffen's at its middle - the trunk's place; Alberta's 10 units out), Aldebaran's tree on that stand (the stand
+// kept) - the same file at its place alone; the rest of the town as it is
+TEST(holiday_town_trees_in_place_of_a_lamp_post_or_a_tree) {
+    holiday::Decor towns;
+    towns.tree = false;
+    towns.towns = true;
+    rsw::World w;
+    std::string error;
+    const auto has = [&](const char* file, float x, float z) {
+        for (const rsw::Model& m : w.models)
+            if (m.file == file && std::hypot(m.pos[0] - x, m.pos[2] - z) < 1.0f) return true;
+        return false;
+    };
+    const std::vector<uint8_t> gef =
+        mapWith({Own{kLamp, -30.0f, 0.0f, -330.0f, 1.0f}, Own{kLamp, 30.0f, 0.0f, -330.0f, 1.0f}});
+    std::vector<uint8_t> out = holiday::withTree(gef.data(), gef.size(), towns, "geffen");
+    CHECK(out.size() == gef.size() - 252 + size_t(holiday::kTreeModels) * 252 + size_t(holiday::kTreeTwinkles) * 120);
+    CHECK(rsw::parse(out.data(), out.size(), w, error) && w.models.size() == size_t(1 + holiday::kTreeModels));
+    CHECK(!has(kLamp, -30.0f, -330.0f) && has(kLamp, 30.0f, -330.0f));
+    const std::vector<uint8_t> alb =
+        mapWith({Own{kLamp, -160.0f, 0.0f, -370.0f, 1.0f}, Own{kLamp, -70.0f, 0.0f, -370.0f, 1.0f}});
+    out = holiday::withTree(alb.data(), alb.size(), towns, "alberta");
+    CHECK(rsw::parse(out.data(), out.size(), w, error) && w.models.size() == size_t(1 + holiday::kTreeModels));
+    CHECK(!has(kLamp, -160.0f, -370.0f) && has(kLamp, -70.0f, -370.0f));
+    const std::vector<uint8_t> ald = mapWith({Own{kStand, 25.4f, -20.32f, -75.55f, 0.74f},
+                                              Own{kAldebaranTree, 26.01f, -21.36f, -75.38f, 1.0f},
+                                              Own{kAldebaranTree, -23.32f, -21.14f, -76.4f, 1.0f}});
+    out = holiday::withTree(ald.data(), ald.size(), towns, "aldebaran");
+    CHECK(rsw::parse(out.data(), out.size(), w, error) && w.models.size() == size_t(2 + holiday::kTreeModels));
+    CHECK(has(kStand, 25.4f, -75.55f) && !has(kAldebaranTree, 26.01f, -75.38f) && has(kAldebaranTree, -23.32f, -76.4f));
+    const std::vector<uint8_t> pay = mapWith({Own{kLamp, -30.0f, -74.0f, 215.0f, 1.0f}});  // takes no one's place
+    out = holiday::withTree(pay.data(), pay.size(), towns, "payon");
+    CHECK(rsw::parse(out.data(), out.size(), w, error) && has(kLamp, -30.0f, 215.0f));
+}
+
+// Prontera's tree and snowmen by their boxes, the five towns' by theirs; no other map
+TEST(holiday_town_trees_by_their_own_box) {
+    const std::vector<uint8_t> in = mapWith({Own{kFountain, 300.0f, 0.0f, 300.0f, 1.0f}});
+    holiday::Decor prt;  // Prontera's tree and its snowmen alone
+    prt.snowmen = true;
+    CHECK(holiday::withTree(in.data(), in.size(), prt, "payon").empty());
+    holiday::Decor towns;
+    towns.tree = false;
+    towns.towns = true;
+    const std::vector<uint8_t> p = prontera();
+    CHECK(holiday::withTree(p.data(), p.size(), towns, "prontera").empty());
+    CHECK(holiday::withTree(in.data(), in.size(), towns, "izlude").empty());
+    CHECK(holiday::withTree(in.data(), in.size(), towns, "").empty());
+    holiday::Decor all;
+    all.snowmen = true;
+    all.towns = true;
+    const std::vector<uint8_t> out = holiday::withTree(in.data(), in.size(), all, "geffen");  // the snowmen Prontera's
+    rsw::World w;
+    std::string error;
+    CHECK(rsw::parse(out.data(), out.size(), w, error) && w.models.size() == size_t(1 + holiday::kTreeModels));
+}
+
+// the winter's snow leaves the towns' trees green as Prontera's (treeOn), each shown by its box (treeShown)
+TEST(holiday_town_trees_green_and_shown_by_their_box) {
+    const holiday::Tree pay = holiday::treeOn("payon", true);
+    CHECK(near(pay.x, -30.0f) && near(pay.y, -74.0f) && near(pay.z, 215.0f) && near(pay.size, 0.55f));
+    CHECK(holiday::treeOn("payon", false).size == 0.0f);
+    CHECK(near(holiday::treeOn("yuno", true).size, 0.6f));
+    CHECK(near(holiday::treeOn("geffen", true).z, -327.0f));
+    CHECK(near(holiday::treeOn("aldebaran", true).y, -21.36f));
+    CHECK(near(holiday::treeOn("alberta", true).x, -153.0f));
+    CHECK(holiday::treeShown("prontera", true, false));
+    CHECK(!holiday::treeShown("prontera", false, true));
+    for (const char* t : {"payon", "geffen", "alberta", "aldebaran", "yuno"}) {
+        CHECK(holiday::treeShown(t, false, true));
+        CHECK(!holiday::treeShown(t, true, false));
+    }
+    CHECK(!holiday::treeShown("izlude", true, true));
+    CHECK(!holiday::treeShown("xmas", true, true));  // Lutie's own: the holiday puts none there
 }

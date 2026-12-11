@@ -3436,6 +3436,19 @@ constexpr Entry kTexts[] = {
      "будинки. З наступного разу, коли вона почнеться, — коли знову зайти в Пронтеру.",
      "В дни праздника вместо мелодии Пронтеры играет мелодия Лютье — везде, где игра играет мелодию Пронтеры: "
      "город, его дома. Со следующего раза, когда она начнётся, — когда снова зайти в Пронтеру."},
+    // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 4): the tree in five more towns
+    {Text::FxHolidayTownTrees, "Lutie's tree in other towns", "Ялинка Лютьє в інших містах",
+     "Ёлка Лютье в других городах"},
+    {Text::FxHolidayTownTreesHint,
+     "In the holiday's days, Lutie's decorated tree stands on the squares of Payon, Geffen, Alberta, Aldebaran and "
+     "Juno too: by the fountain in Geffen and Alberta (in place of a lamp post), at the clock tower in Aldebaran, "
+     "before the palace in Payon, in the middle of the square in Juno. Shows the next time the town is entered.",
+     "У дні свята прикрашена ялинка Лютьє стоїть і на площах Пайона, Гефена, Альберти, Альдебарана й Юнони: біля "
+     "фонтана в Гефені й Альберті (замість ліхтаря), біля годинникової вежі в Альдебарані, перед палацом у Пайоні, "
+     "посеред площі в Юноні. З'являється, коли наступного разу зайти в місто.",
+     "В дни праздника украшенная ёлка Лютье стоит и на площадях Пайона, Гефена, Альберты, Альдебарана и Юноны: у "
+     "фонтана в Гефене и Альберте (вместо фонаря), у часовой башни в Альдебаране, перед дворцом в Пайоне, посреди "
+     "площади в Юноне. Появляется, когда в следующий раз зайти в город."},
     {Text::FxHolidayFireworks, "New Year's fireworks", "Новорічний феєрверк", "Новогодний фейерверк"},
     {Text::FxHolidayFireworksHint,
      "At the New Year's midnight by the computer's clock - ten minutes of fireworks in the sky, everywhere under the "
@@ -10060,6 +10073,10 @@ constexpr Entry kTexts[] = {
      "Lutie's tune plays instead of Prontera's on entering Prontera anew (the game's music on)",
      "Мелодія Лютьє заграє замість мелодії Пронтери, коли знову зайти в Пронтеру (музика гри увімкнена)",
      "Мелодия Лютье заиграет вместо мелодии Пронтеры, когда снова зайти в Пронтеру (музыка игры включена)"},
+    {Text::WhyHolidayTownTrees,  // 3.0.25-beta.46
+     "On the squares of Payon, Geffen, Alberta, Aldebaran and Juno - it shows on entering the town anew",
+     "На площах Пайона, Гефена, Альберти, Альдебарана й Юнони — з'являється, коли знову зайти в місто",
+     "На площадях Пайона, Гефена, Альберты, Альдебарана и Юноны — появляется, когда снова зайти в город"},
     {Text::WhyHolidayTree,
      "It stands in the flowerbed north-west of the fountain - it shows on entering Prontera anew",
      "Стоїть у квітнику на північний захід від фонтана — з'являється, коли знову зайти в Пронтеру",

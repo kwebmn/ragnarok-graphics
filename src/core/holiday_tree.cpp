@@ -97,10 +97,43 @@ constexpr float kSnowReach = 22.0f, kSnowTop = -24.0f;
 const char kFolder[] = "\xC5\xA9\xB8\xAE\xBD\xBA\xB8\xB6\xBD\xBA\xB8\xB6\xC0\xBB\\xmas_";  // 크리스마스마을\xmas_
 const char kTwinkleName[] = "\xC0\xCC\xC6\xE5\xC5\xCD";                                   // 이펙터, as Lutie names them
 
-// Prontera: the north-west flowerbed (its middle -30, 70; the lamp post at -20, 60 left at the branches' tips), on its
-// top (3 up along -y); 0.4 of Lutie's size; its top 50 units over the ground, half the branches 20 across
-constexpr float kAt[3] = {-33.0f, -3.0f, 73.0f}, kSize = 0.4f;
-constexpr float kReach = 22.0f, kTop = -55.0f, kFoot = 1.0f;
+const char kLampPost[] = "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0\\\xB0\xA1\xB7\xCE\xB5\xEE" "01.rsm";  // 외부소품\가로등01
+const char kAldebaranTree[] =  // 나무잡초꽃\알데바란나무
+    "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xBE\xCB\xB5\xA5\xB9\xD9\xB6\xF5\xB3\xAA\xB9\xAB.rsm";
+
+// where the tree stands (3.0.25-beta.46: the five towns' too): the map, its trunk's foot in the file's frame, its size
+// (Lutie's 1), the town's own model in its place (its file, its place along the ground; none: nullptr). Its top some
+// 130 of its units over the foot, its branches 55 out at most
+struct Spot {
+    const char* map;
+    float at[3];
+    float size;
+    const char* instead;
+    float insteadAt[2];
+};
+const Spot kSpots[] = {
+    // the north-west flowerbed (its middle -30, 70; the lamp post at -20, 60 left at the branches' tips), on its top
+    // (3 up along -y); 0.4 of Lutie's size; its top 50 units over the ground, half the branches 20 across
+    {"prontera", {-33.0f, -3.0f, 73.0f}, 0.4f, nullptr, {0.0f, 0.0f}},
+    // the same flowerbeds round the fountain (0, -360): north-west, as Prontera's; its lamp post at the bed's middle,
+    // 4 from the trunk
+    {"geffen", {-33.0f, -3.0f, -327.0f}, 0.4f, kLampPost, {-30.0f, -330.0f}},
+    // the square's north-west flowerbed (the Kafra 113,60 south-east of it); its lamp post 10 out from the trunk
+    {"alberta", {-153.0f, -3.0f, -377.0f}, 0.4f, kLampPost, {-160.0f, -370.0f}},
+    // the stand south-east of the clock tower's door (the town's arrival 140,131, the Kafra 143,119), its tree's place
+    {"aldebaran", {26.01f, -21.36f, -75.38f}, 0.4f, kAldebaranTree, {26.01f, -75.38f}},
+    // the lawn west of the palace's path (flat, 74 up), the Kafra 175,226 across the path
+    {"payon", {-30.0f, -74.0f, 215.0f}, 0.55f, nullptr, {0.0f, 0.0f}},
+    // the middle of the square's emblem (6 down), the Kafra 152,187 north of it
+    {"yuno", {-212.5f, 6.0f, -157.5f}, 0.6f, nullptr, {0.0f, 0.0f}},
+};
+constexpr float kReachShare = 55.0f, kTopShare = 130.0f, kFootDown = 4.0f;
+
+const Spot* spotOf(const std::string& map) {
+    for (const Spot& s : kSpots)
+        if (map == s.map) return &s;
+    return nullptr;
+}
 
 constexpr size_t kModelBytes = 4 + 40 + 12 + 80 + 80 + 36, kTwinkleBytes = 4 + 80 + 12 + 4 + 4 + 16;
 constexpr size_t kNodes = 1365, kNodeBytes = 48;
@@ -117,6 +150,15 @@ void name(std::vector<uint8_t>& b, const std::string& s, size_t width) {  // zer
     std::vector<uint8_t> f(width, 0);
     std::memcpy(f.data(), s.data(), std::min(s.size(), width - 1));
     put(b, f.data(), width);
+}
+
+// an object's bytes by its type in the layout of version `v`; 0: not one known
+size_t objectBytes(int32_t type, int v) {
+    return type == 1   ? kModelBytes
+           : type == 2 ? 4 + 80 + 28
+           : type == 3 ? 4 + 80 + 80 + 28 + (v >= 0x200 ? 4 : 0)
+           : type == 4 ? kTwinkleBytes
+                       : 0;
 }
 
 // where the objects end (and their count is), by the layout of version 2.1 and under; 0: not such a file
@@ -136,11 +178,7 @@ size_t objectsEnd(const uint8_t* d, size_t n, size_t& countAt) {
         if (n < p + 4) return 0;
         int32_t type = 0;
         std::memcpy(&type, d + p, 4);
-        const size_t size = type == 1   ? kModelBytes
-                            : type == 2 ? 4 + 80 + 28
-                            : type == 3 ? 4 + 80 + 80 + 28 + (v >= 0x200 ? 4 : 0)
-                            : type == 4 ? kTwinkleBytes
-                                        : 0;
+        const size_t size = objectBytes(type, v);
         if (!size || n < p + size) return 0;
         p += size;
     }
@@ -149,12 +187,21 @@ size_t objectsEnd(const uint8_t* d, size_t n, size_t& countAt) {
 
 }  // namespace
 
-bool treeMap(const char* fileName) {
-    if (!fileName) return false;
+std::string treeTown(const char* fileName) {
+    if (!fileName) return {};
     std::string s(fileName);
     for (char& c : s) c = c == '/' ? '\\' : char(std::tolower(static_cast<unsigned char>(c)));
     const size_t cut = s.rfind('\\');
-    return (cut == std::string::npos ? s : s.substr(cut + 1)) == "prontera.rsw";
+    std::string file = cut == std::string::npos ? s : s.substr(cut + 1);
+    static const char kRsw[] = ".rsw";
+    if (file.size() <= 4 || file.compare(file.size() - 4, 4, kRsw) != 0) return {};
+    file.resize(file.size() - 4);
+    return spotOf(file) ? file : std::string();
+}
+
+bool treeShown(const std::string& map, bool pronteraTree, bool townTrees) {
+    if (!spotOf(map)) return false;
+    return map == "prontera" ? pronteraTree : townTrees;
 }
 
 namespace {
@@ -173,16 +220,34 @@ void model(std::vector<uint8_t>& out, const std::string& file, int index, const 
     for (int a = 0; a < 3; ++a) put(out, size[a]);
 }
 
-struct Zone {  // a place the quadtree's boxes are raised over: its middle, how far, the top (up along -y)
-    float x, z, reach, top;
+struct Zone {  // a place the quadtree's boxes are raised over: its middle, how far, the top and foot (up along -y)
+    float x, z, reach, top, foot;
 };
+
+// the town's own model in the tree's place: a model (type 1) of that file (any case) within a unit of that place
+bool inTreesPlace(const uint8_t* object, const Spot& spot) {
+    if (!spot.instead) return false;
+    int32_t type = 0;
+    std::memcpy(&type, object, 4);
+    if (type != 1) return false;
+    char file[81] = {};
+    std::memcpy(file, object + 4 + 40 + 12, 80);
+    const size_t n = std::strlen(spot.instead);
+    if (std::strlen(file) != n) return false;
+    const auto low = [](char c) { return std::tolower(static_cast<unsigned char>(c)); };
+    for (size_t i = 0; i < n; ++i)
+        if (low(file[i]) != low(spot.instead[i])) return false;
+    float at[3];
+    std::memcpy(at, object + 4 + 40 + 12 + 80 + 80, sizeof at);
+    return std::hypot(at[0] - spot.insteadAt[0], at[2] - spot.insteadAt[1]) < 1.0f;
+}
 
 }  // namespace
 
 Tree treeOn(const std::string& map, bool shown) {
     if (map == "xmas") return Tree{-11.97f, -16.0f, -178.36f, 1.0f};  // the trunk, as kModels' places are from it
-    if (map == "prontera" && shown) return Tree{kAt[0], kAt[1], kAt[2], kSize};
-    return {};
+    const Spot* spot = shown ? spotOf(map) : nullptr;
+    return spot ? Tree{spot->at[0], spot->at[1], spot->at[2], spot->size} : Tree{};
 }
 
 float crownAt(const Tree& t, float x, float y, float z) {
@@ -206,43 +271,61 @@ bool treeInWorld(const Tree& t, const map::Axes& axes, float out[4]) {
     return true;
 }
 
-std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor) {
-    if (!decor.tree && !decor.snowmen) return {};
+std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor, const std::string& town) {
+    const Spot* spot = spotOf(town);
+    if (!spot) return {};
+    const bool prontera = town == "prontera";
+    const bool tree = prontera ? decor.tree : decor.towns;  // 3.0.25-beta.46: the five towns' by their own box
+    const bool snowmen = prontera && decor.snowmen;
+    if (!tree && !snowmen) return {};
     size_t countAt = 0;
     const size_t end = objectsEnd(rsw, size, countAt);
     if (!end) return {};
-    std::vector<uint8_t> out(rsw, rsw + end);
+    const int v = rsw[4] * 256 + rsw[5];
+    std::vector<uint8_t> out(rsw, rsw + countAt + 4);
     int32_t count = 0;
     std::memcpy(&count, out.data() + countAt, 4);
-    count += (decor.tree ? kTreeModels + kTreeTwinkles : 0) + (decor.snowmen ? kSnowmenModels : 0);
+    for (size_t p = countAt + 4; p < end;) {  // the town's own objects, but its model in the tree's place
+        int32_t type = 0;
+        std::memcpy(&type, rsw + p, 4);
+        const size_t bytes = objectBytes(type, v);
+        if (tree && inTreesPlace(rsw + p, *spot))
+            --count;
+        else
+            out.insert(out.end(), rsw + p, rsw + p + bytes);
+        p += bytes;
+    }
+    count += (tree ? kTreeModels + kTreeTwinkles : 0) + (snowmen ? kSnowmenModels : 0);
     std::memcpy(out.data() + countAt, &count, 4);
     std::vector<Zone> zones;
-    if (decor.tree) {
+    if (tree) {
+        const float k = spot->size;
         for (int i = 0; i < kTreeModels; ++i) {
             const TreeModel& m = kModels[i];
             float at[3];
-            for (int a = 0; a < 3; ++a) at[a] = kAt[a] + kSize * m.at[a];
+            for (int a = 0; a < 3; ++a) at[a] = spot->at[a] + k * m.at[a];
             float size3[3];
-            for (int a = 0; a < 3; ++a) size3[a] = kSize * m.size[a];
+            for (int a = 0; a < 3; ++a) size3[a] = k * m.size[a];
             model(out, std::string(kFolder) + m.file, i + 1, m.node, at, m.turn, size3);
         }
         for (int i = 0; i < kTreeTwinkles; ++i) {
             put<int32_t>(out, 4);
             name(out, std::string(kTwinkleName) + std::to_string(i + 1), 80);
-            for (int a = 0; a < 3; ++a) put(out, kAt[a] + kSize * kTwinkles[i][a]);
+            for (int a = 0; a < 3; ++a) put(out, spot->at[a] + k * kTwinkles[i][a]);
             put<int32_t>(out, 165);
             put(out, 126.0f);
             for (float f : {1.0f, 0.0f, 0.0f, 0.0f}) put(out, f);
         }
-        zones.push_back(Zone{kAt[0], kAt[2], kReach, kTop});
+        zones.push_back(Zone{spot->at[0], spot->at[2], kReachShare * k, spot->at[1] - kTopShare * k,
+                             spot->at[1] + kFootDown});
     }
-    if (decor.snowmen) {
+    if (snowmen) {
         for (int i = 0; i < kSnowmenModels; ++i) {
             const Placed& m = kSnowmen[i];
             const float turn[3] = {0.0f, m.turn, 0.0f}, size3[3] = {m.size, m.size, m.size};
             model(out, std::string(kFolder) + m.file, kTreeModels + i + 1, m.node, m.at, turn, size3);
         }
-        for (const auto& b : kBeds) zones.push_back(Zone{b[0], b[1], kSnowReach, kSnowTop});
+        for (const auto& b : kBeds) zones.push_back(Zone{b[0], b[1], kSnowReach, kSnowTop, 1.0f});
     }
     const size_t rest = size - end;
     const size_t added = out.size();
@@ -257,7 +340,7 @@ std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor) {
             if (b[3] > z.x + z.reach || b[0] < z.x - z.reach || b[5] > z.z + z.reach || b[2] < z.z - z.reach)
                 continue;
             b[4] = std::min(b[4], z.top);
-            b[1] = std::max(b[1], kFoot);
+            b[1] = std::max(b[1], z.foot);
             raised = true;
         }
         if (!raised) continue;
