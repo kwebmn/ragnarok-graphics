@@ -32,6 +32,12 @@ bool on(int choice, int month, int day) {
     return (month == 12 && day >= 15) || (month == 1 && day <= 15);
 }
 
+bool firstStarOn(int choice, int month, int day, int hour) {
+    if (choice == kAlways) return true;
+    if (choice == kNever) return false;
+    return month == 12 && ((day == 24 && hour >= 12) || (day == 25 && hour < 12));
+}
+
 float fireworksAt(int choice, int month, int day, int hour, int minute, double second) {
     if (choice == kNever) return 0.0f;
     const double into = double(minute) * 60.0 + second;  // into the hour

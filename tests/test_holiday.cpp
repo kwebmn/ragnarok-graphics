@@ -37,6 +37,27 @@ TEST(holiday_fireworks_at_the_new_years_midnight) {
     CHECK(fireworksAt(holiday::kNever, 1, 1, 0, 1, 0.0) == 0.0f);
 }
 
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5): the first star of the Holy Supper - on
+// the computer's calendar from 24.12 noon to 25.12 noon (the sky's own night shows it, from dusk); «always» every
+// night; «never» none
+TEST(holiday_first_star_on_the_holy_suppers_evening) {
+    using holiday::firstStarOn;
+    CHECK(firstStarOn(holiday::kAuto, 12, 24, 12));
+    CHECK(firstStarOn(holiday::kAuto, 12, 24, 20));
+    CHECK(firstStarOn(holiday::kAuto, 12, 24, 23));
+    CHECK(firstStarOn(holiday::kAuto, 12, 25, 0));  // the night goes on past midnight
+    CHECK(firstStarOn(holiday::kAuto, 12, 25, 11));
+    CHECK(!firstStarOn(holiday::kAuto, 12, 24, 11));  // not the morning before
+    CHECK(!firstStarOn(holiday::kAuto, 12, 25, 12));
+    CHECK(!firstStarOn(holiday::kAuto, 12, 25, 20));  // nor the next evening
+    CHECK(!firstStarOn(holiday::kAuto, 12, 23, 20));
+    CHECK(!firstStarOn(holiday::kAuto, 1, 6, 20));
+    CHECK(!firstStarOn(holiday::kAuto, 11, 24, 20));
+    CHECK(firstStarOn(holiday::kAlways, 7, 3, 21));  // «always»: every night
+    CHECK(firstStarOn(holiday::kAlways, 7, 3, 9));
+    CHECK(!firstStarOn(holiday::kNever, 12, 24, 20));
+}
+
 TEST(holiday_bursts_a_few_at_once_up_in_the_air) {
     const double midnight = 1767225600.0;  // 1.1.2026 00:00 UTC - any moment does
     CHECK(holiday::burstsAt(midnight + 60.0, 0.0f).empty());

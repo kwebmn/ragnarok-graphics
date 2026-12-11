@@ -1221,6 +1221,8 @@ private:
     float fireworksNow() const;   // the show's strength now (0 none)
     bool holidayTreeShown() const;  // 3.0.25-beta.41: Lutie's tree on Prontera's square ([effects] holiday_tree)
     std::string treeGreenToldFor_;  // 3.0.25-beta.41: the map the snow left Lutie's tree alone on was told for
+    int firstStarPartNow() const;   // 3.0.25-beta.46: the first star's sky part (as Direct3D 12's holiday.cpp)
+    mutable std::string firstStarToldFor_;
     // 3.0.25-beta.13 ([effects] season_icicles, season_breath; as Direct3D 12's holiday.cpp): a town's icicles while
     // its snow lies; the players' breath where the snow lies outdoors - their mouths noted once a frame from the
     // record (noteBreath), their puffs followed by breathTracker_ (waterTime's clock)

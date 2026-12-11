@@ -1636,6 +1636,10 @@ struct Renderer::Impl {
     float fireworksNow() const;   // the show's strength now (0 none)
     bool holidayTreeShown() const;  // 3.0.25-beta.41: Lutie's tree on Prontera's square ([effects] holiday_tree)
     std::string treeGreenToldFor;   // 3.0.25-beta.41: the map the snow left Lutie's tree alone on was told for
+    // 3.0.25-beta.46 (the Christmas ideas' 5; [effects] holiday_star): the first star's sky part now (0: none) - the
+    // seasons on, outdoors, its evening (core/holiday firstStarOn); its place by the map's light (view3d)
+    int firstStarPartNow() const;
+    mutable std::string firstStarToldFor;  // the map its place was told for
     // 3.0.25-beta.13 (the owner 9.12 «Зимние мелочи: сосульки по карнизам ... пар изо рта на морозе»): a town's
     // icicles while its snow lies ([effects] season_icicles); the players' breath where the snow lies outdoors
     // ([effects] season_breath) - their mouths noted from the frame's record once a frame (noteBreath, as the

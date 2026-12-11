@@ -10,6 +10,11 @@ namespace uagfx::holiday {
 constexpr int kAuto = 0, kAlways = 1, kNever = 2;
 bool on(int choice, int month, int day);
 
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5; [effects] holiday_star): the first star
+// of the Holy Supper in the 3D sky (view3d::firstStarPart) - on the computer's calendar from 24.12 noon to 25.12 noon,
+// the sky's own night showing it from dusk; «always»: every night; «never»: none
+bool firstStarOn(int choice, int month, int day, int hour);
+
 // The fireworks (item 23): the new year's first ten minutes by the computer's clock - every player's at the same
 // minute; «always»: each hour's first minute too. 0-1, eased in and out over a few seconds
 float fireworksAt(int choice, int month, int day, int hour, int minute, double second);

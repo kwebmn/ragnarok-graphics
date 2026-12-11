@@ -10,6 +10,7 @@
 #include "core/holiday_tree.hpp"
 #include "core/holiday_sprites.hpp"
 #include "core/outdoors.hpp"
+#include "core/view3d.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
@@ -53,6 +54,23 @@ bool Renderer11::holidayTreeShown() const {
     if (!effects_.seasons || !holiday::treeShown(map_, effects_.holidayTree, effects_.holidayTownTrees)) return false;
     const Clock c = localClock();
     return holiday::on(effects_.holiday, c.month, c.day);
+}
+
+// 3.0.25-beta.46 (as holiday.cpp's): the first star of the Holy Supper in the 3D sky
+int Renderer11::firstStarPartNow() const {
+    if (!effects_.seasons || !effects_.holidayStar || !outdoors_) return 0;
+    const Clock c = localClock();
+    if (!holiday::firstStarOn(effects_.holiday, c.month, c.day, c.hour)) return 0;
+    float way[3] = {0.0f, 0.0f, 0.0f};
+    const bool lit = mapSun(way);
+    const int part = view3d::firstStarPart(effects_.dayCycle, way);
+    if (firstStarToldFor_ != map_) {
+        firstStarToldFor_ = map_;
+        LOG_INFO("3D sky: the first star over %s - %d of 256 round the horizon (%s), as the night comes (Direct3D 11)",
+                 map_.c_str(), part >> view3d::kFirstStarShift,
+                 !lit ? "no light known" : effects_.dayCycle ? "where the sun sets at 20:00" : "by the map's light");
+    }
+    return part;
 }
 
 float Renderer11::fireworksNow() const {

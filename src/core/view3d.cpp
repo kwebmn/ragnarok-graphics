@@ -701,6 +701,20 @@ void skySun(int minute, const float mapWay[3], float out[3]) {
     for (int k = 0; k < 3; ++k) out[k] = (c * r[k] + s * n[k]) * len;
 }
 
+int firstStarPart(bool dayCycle, const float mapWay[3]) {
+    float sun[3];
+    skySun(dayCycle ? 20 * 60 : -1, mapWay, sun);
+    const float flat = std::sqrt(sun[0] * sun[0] + sun[2] * sun[2]);
+    int step = 0;
+    if (flat > 1e-4f) {
+        constexpr float kTurn = 6.2831853f, kAside = 20.0f / 360.0f;  // in turns
+        float a = std::atan2(sun[2], sun[0]) / kTurn + kAside;
+        a -= std::floor(a);
+        step = int(std::lround(a * 256.0f)) & 255;
+    }
+    return kFirstStarPart | step << kFirstStarShift;
+}
+
 void lightWay(const float sun[3], float out[3]) {
     const bool under = sun[1] > 0.0f;  // the world's y down
     for (int k = 0; k < 3; ++k) out[k] = under ? -sun[k] : sun[k];

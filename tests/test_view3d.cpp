@@ -921,6 +921,33 @@ TEST(view3d_sky_sun_goes_round_the_day) {
     CHECK_EQ(view3d::skyParts(true, true, true, view3d::Ranges::None, false), 7);
 }
 
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5): the first star of the Holy Supper in the
+// sky's parts - its bit and its place round the horizon in 256 steps from bit 14 up: 20 degrees on from where the sun
+// sets (by the clock: its way at 20:00), from the map's own light with the sun still; none of the other parts' bits
+TEST(view3d_first_star_low_over_where_the_sun_sets) {
+    const float len = std::sqrt(2.0f);
+    const float map[3] = {1.0f / len, -1.0f / len, 0.0f};  // the light from +x, 45 degrees up (the world's y down)
+    const int still = view3d::firstStarPart(false, map);
+    CHECK((still & view3d::kFirstStarPart) != 0);
+    CHECK_EQ(still & (view3d::kFirstStarPart - 1), 0);  // the other parts' bits left to them
+    CHECK_EQ(still >> view3d::kFirstStarShift, 14);  // 0 + 20 degrees: 14.2 of 256
+    float set[3];
+    view3d::skySun(20 * 60, map, set);  // by the clock: where it sets
+    const int moving = view3d::firstStarPart(true, map);
+    const int step = moving >> view3d::kFirstStarShift;
+    CHECK(step >= 0 && step < 256);
+    const float a = float(step) / 256.0f * 6.2831853f - 20.0f / 360.0f * 6.2831853f;  // back to the sunset's way
+    CHECK(std::cos(a) * set[0] + std::sin(a) * set[2] > 0.999f * std::sqrt(set[0] * set[0] + set[2] * set[2]));
+    CHECK_EQ(step, 78);  // the sun sets at +z here: 90 + 20 degrees
+    const float none[3] = {0.0f, 0.0f, 0.0f};
+    CHECK_EQ(view3d::firstStarPart(true, none), view3d::kFirstStarPart);  // no light known: step 0
+    const float high[3] = {0.0f, -1.0f, 0.0f};
+    CHECK_EQ(view3d::firstStarPart(false, high), view3d::kFirstStarPart);  // the light from straight up: step 0
+    CHECK(view3d::firstStarPart(false, map) < (1 << 24));  // whole in the shader's float
+    const float west[3] = {-1.0f / len, -1.0f / len, 0.0f};  // round the circle: 180 + 20 degrees, 142.2 of 256
+    CHECK_EQ(view3d::firstStarPart(false, west) >> view3d::kFirstStarShift, 142);
+}
+
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 1 - the cinema camera): the free camera glides - it gathers speed and
 // comes to rest gently; not smooth - at once, as before; [view3d] free_speed scales it
 TEST(view3d_free_camera_glides_to_its_speed_and_comes_to_rest) {

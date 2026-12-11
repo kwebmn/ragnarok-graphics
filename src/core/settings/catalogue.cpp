@@ -465,6 +465,8 @@ std::vector<Group> build() {
             if (r.key == "effects.torch_shadows" || r.key == "effects.world_reflections")
                 r.needs.push_back(Need{NeedKind::Remaster});
             if (r.key == "effects.aura") r.nextMap = true;
+            // 3.0.25-beta.46: the first star in the 3D view's sky alone
+            if (r.key == "effects.holiday_star") r.needs.push_back(Need{NeedKind::View3d});
         }
     return out;
 }
@@ -651,13 +653,15 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     const bool garlands = r.key == "effects.holiday_garlands", tree = r.key == "effects.holiday_tree",
                fireworks = r.key == "effects.holiday_fireworks", snowmen = r.key == "effects.holiday_snowmen",
                music = r.key == "effects.holiday_music";  // 3.0.25-beta.21: the snowmen, Lutie's tune
-    const bool townTrees = r.key == "effects.holiday_town_trees";  // 3.0.25-beta.46
-    if (garlands || tree || fireworks || snowmen || music || townTrees) {
+    const bool townTrees = r.key == "effects.holiday_town_trees", star = r.key == "effects.holiday_star";  // .46
+    if (garlands || tree || fireworks || snowmen || music || townTrees || star) {
         const int choice = shown.effects.holiday;
         if (choice == holiday::kNever)
             parts.push_back(tr(l, Text::WhyHolidayNever));
         else if (fireworks && now.month > 0)
             parts.push_back(tr(l, Text::WhyFireworksWhen));
+        else if (star && now.month > 0)  // 3.0.25-beta.46: its own evening, not the holiday's days
+            parts.push_back(tr(l, Text::WhyFirstStarWhen));
         else if (!fireworks && now.month > 0 && !holiday::on(choice, now.month, now.day))
             parts.push_back(tr(l, Text::WhyHolidayDays));
         if (tree) parts.push_back(tr(l, Text::WhyHolidayTree));
