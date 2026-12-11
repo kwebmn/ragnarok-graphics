@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.45 — what's new · 2026-12-11
+
+- Wind ripples on the snow: with «Ripples on the roads too» off, the streets no longer show a faint ripple for a second after you enter a map (it came in with the roads and went again). The ripples on the open snow, and with the box on on the roads too, come in with the roads as in 3.0.25-beta.44.
+
 # uaRO Graphics 3.0.25-beta.44 — what's new · 2026-12-11
 
 - Wind ripples on the snow, on the roads too: a new box «Ripples on the roads too» lays the ripples over the packed snow of the streets, the roads and the paths as well, not on the open snow alone; the roads stay packed under them. Off by default. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›» → «Ripples on the roads too» (it needs «Wind ripples on the snow»).
