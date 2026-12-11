@@ -32,11 +32,12 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.29 (R-3GTWBA «в воздухе висит чтото», malangdo on .155: the ship's node left to the renderer,
         // which had none of it): the frame's nodes the renderer has none of named to the driver - the game draws them
         // 3.0.25-beta.30-.34's Hugel rim card out: seen working over MCP 11.12 (the owner's desktop)
-        // 3.0.25-beta.36: the look as the mock-up's (the .35 check over the MCP 11.12); 3.0.25-beta.37: narrower
+        // 3.0.25-beta.36: the look as the mock-up's (the .35 check over the MCP 11.12); 3.0.25-beta.37: narrower;
+        // 3.0.25-beta.38: white at every wall's foot (the .37 check: faint) - by the distance from it, as the mock-up
         // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то
         // мало», a slider too; the posts «да»; the trees, rocks and cliffs «делаем»; the road «опционально»; the
         // ripples «надо»; the height «чтобы менялась»)
-        {"snowdrifts_25b37", "3.0.25-beta.37", "effects.season_snowdrifts",
+        {"snowdrifts_25b38", "3.0.25-beta.38", "effects.season_snowdrifts",
          {"Snowdrifts by walls and trees, heaps round the posts, the roads sunk or banked, ripples on the snow",
           "Замети біля стін і дерев, купки біля стовпів, утоплені дороги чи вали, брижі на снігу",
           "Сугробы у стен и деревьев, горки у столбов, утопленные дороги или валы, рябь на снегу"},
@@ -44,9 +45,10 @@ const std::vector<Check>& all() {
           "«Seasons on the map», «In detail · N ›»: turn on «Snowdrifts by walls and trees», «Snow round posts and "
           "lamps» and «Wind ripples on the snow»; «Roads in the snow» - «Sunk», then «With banks»; «Drift height» "
           "as you like (100 % the usual). In Prontera, Geffen and on prt_fild08: the snow lies heaped along the "
-          "houses' walls, round the trees, the rocks and the cliffs - a narrow drift a cell or so wide, white by "
-          "the wall and thinner away from it (the ground through its edge), a little longer on one side, deep in "
-          "some places and slight in others; it climbs a little up the walls' feet with a sharp top edge in the "
+          "houses' walls, round the trees, the rocks and the cliffs - a white rim along the foot of every wall, from "
+          "a third of a cell to a cell wide, whitest by the wall and thinner away from it (the ground through its "
+          "outer edge), a little wider on one side, wide in some places and slight in others; it climbs a little up "
+          "the walls' feet with a sharp top edge in the "
           "snow's colour (not grey); small heaps round the lamp posts and the thin trees; faint ripples in patches "
           "on the open snow; the roads below the snow round them or with low banks along their edges (under "
           "Direct3D 12 too). No square steps along the cells. The posts' heaps come a "
@@ -57,9 +59,10 @@ const std::vector<Check>& all() {
           "«Пори року на карті», «Детально · N ›»: увімкніть «Замети біля стін і дерев», «Сніг навколо стовпів і "
           "ліхтарів» і «Брижі від вітру на снігу»; «Дороги в снігу» — «Утоплені», потім «З валами»; «Висота "
           "заметів» — на смак (100 % — звичайна). У Пронтері, Гефені та на prt_fild08: сніг лежить заметами вздовж "
-          "стін будинків, навколо дерев, каменів і скель — вузький замет завширшки з клітинку, білий біля стіни "
-          "й тоншає від неї (земля просвічує по його краю), з одного боку трохи довший, десь глибокий, десь ледь "
-          "помітний; трохи піднімається по низу стін із чітким верхнім краєм, кольору снігу (не сірий); невеликі "
+          "стін будинків, навколо дерев, каменів і скель — біла облямівка біля підніжжя кожної стіни, завширшки "
+          "від третини клітинки до клітинки, найбіліша біля стіни й тоншає від неї (по зовнішньому краю "
+          "просвічує земля), з одного боку трохи ширша, десь широка, десь ледь помітна; трохи піднімається по низу "
+          "стін із чітким верхнім краєм, кольору снігу (не сірий); невеликі "
           "купки навколо ліхтарів і тонких дерев; ледь помітні брижі плямами на відкритому снігу; дороги нижче за "
           "сніг навколо або з невисокими валами вздовж країв (і в Direct3D 12). Без квадратних сходинок по "
           "клітинках. Купки біля стовпів з'являються за кілька "
@@ -70,9 +73,10 @@ const std::vector<Check>& all() {
           "года» → «Времена года на карте», «Подробно · N ›»: включите «Сугробы у стен и деревьев», «Снег вокруг "
           "столбов и фонарей» и «Рябь от ветра на снегу»; «Дороги в снегу» — «Утоплены», потом «С валами»; «Высота "
           "сугробов» — по вкусу (100 % — обычная). В Пронтере, Гефене и на prt_fild08: снег лежит сугробами вдоль "
-          "стен домов, вокруг деревьев, камней и скал — узкий сугроб шириной около клетки, белый у стены и тоньше "
-          "от неё (земля просвечивает по его краю), с одной стороны чуть длиннее, где-то глубокий, где-то едва "
-          "заметный; немного поднимается по низу стен с чётким верхним краем, цвета снега (не серый); небольшие "
+          "стен домов, вокруг деревьев, камней и скал — белая кайма у подножия каждой стены, шириной от трети "
+          "клетки до клетки, самая белая у стены и тоньше от неё (по внешнему краю просвечивает земля), с одной "
+          "стороны чуть шире, где-то широкая, где-то едва заметная; немного поднимается по низу стен с чётким верхним "
+          "краем, цвета снега (не серый); небольшие "
           "горки вокруг фонарей и тонких деревьев; едва заметная рябь пятнами на открытом снегу; дороги ниже снега "
           "вокруг или с невысокими валами вдоль краёв (и в Direct3D 12). Без квадратных ступенек по клеткам. Горки "
           "у столбов появляются через несколько "

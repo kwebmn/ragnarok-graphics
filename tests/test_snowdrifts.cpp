@@ -48,60 +48,118 @@ TEST(snowdrifts_blow_one_way_a_map_mostly_south) {
     CHECK(snowdrifts::seedOf("prontera") != snowdrifts::seedOf("geffen"));
 }
 
-// a drift's shape as the approved mock-up's (3.0.25-beta.37: the .36 check over the MCP 11.12 - three cells downwind
-// still deep, two or three times the mock-up's, white and flat): a wedge from the obstacle's face, about two thirds
-// of it in the next cell downwind, a little in the second, none in the third; a third of it in the cell before it
-TEST(snowdrifts_heap_a_cell_or_so_from_the_face_as_the_mock_up) {
-    CHECK(snowdrifts::heapOf(0.5f, 0.0f) > 0.99f);  // the obstacle's face
-    CHECK(snowdrifts::heapOf(1.0f, 0.0f) > 0.55f && snowdrifts::heapOf(1.0f, 0.0f) < 0.8f);  // the next cell downwind
-    CHECK(snowdrifts::heapOf(2.0f, 0.0f) > 0.05f && snowdrifts::heapOf(2.0f, 0.0f) < 0.25f);
-    CHECK(snowdrifts::heapOf(3.0f, 0.0f) < 0.01f);  // three cells downwind: gone
-    CHECK(snowdrifts::heapOf(-1.0f, 0.0f) > 0.1f && snowdrifts::heapOf(-1.0f, 0.0f) < 0.4f);  // the cell before it
-    CHECK(snowdrifts::heapOf(-2.0f, 0.0f) < 0.01f);
-    CHECK(snowdrifts::heapOf(1.0f, 0.0f) > snowdrifts::heapOf(-1.0f, 0.0f) * 2.0f);
-    CHECK(snowdrifts::heapOf(0.0f, 1.0f) < 0.2f);  // to the side of the wind
+// 3.0.25-beta.38 (the .37 check over the MCP 11.12: narrow but faint - a third of the mock-up's white by the walls):
+// a cell's drift as its place - the distance from the nearest obstacle's face and the reach there - in one float, exact
+TEST(snowdrifts_place_packs_into_one_float) {
+    for (float d : {-1.5f, -0.5f, 0.0f, 0.5f, 0.7071f, 1.5f, 3.5f})
+        for (float r : {0.0f, 0.27f, 0.7f, 1.3f, 1.99f}) {
+            const float v = snowdrifts::packPlace(d, r);
+            CHECK(v >= 0.0f && v < 16777216.0f && v == std::floor(v));  // a whole number a float holds exactly
+            float d2 = -9.0f, r2 = -9.0f;
+            snowdrifts::unpackPlace(v, d2, r2);
+            CHECK(std::fabs(d2 - d) <= 1.0f / 128.0f + 1e-6f);
+            CHECK(std::fabs(r2 - r) <= 1.0f / 255.0f + 1e-6f);
+        }
+    float d = 0.0f, r = 0.0f;
+    snowdrifts::unpackPlace(snowdrifts::packPlace(10.0f, 3.0f), d, r);  // past the ends: the ends
+    CHECK(d > 5.9f && d < 6.0f && std::fabs(r - 2.0f) < 1e-6f);
+    snowdrifts::unpackPlace(snowdrifts::packPlace(-5.0f, -1.0f), d, r);
+    CHECK(std::fabs(d + 2.0f) < 1e-6f && r == 0.0f);
+    snowdrifts::unpackPlace(0.0f, d, r);  // a texel with no drifts yet: none
+    CHECK(r == 0.0f);
 }
 
-// a wall across the wind: deeper on its lee side than before it, nothing far off, its own cells on the edge carrying
-// the drift at their foot
-TEST(snowdrifts_lie_by_a_wall_deeper_on_its_lee_side) {
+// ground_life_ps's fresh snow on a drift as the approved mock-up's (mock/py/drifts.py): three quarters at the face
+// whatever the reach, thinning away from it ((1 - d / reach)^1.6), none at the reach and past it
+TEST(snowdrifts_cover_as_the_mock_ups_profile) {
+    for (float r : {0.3f, 0.7f, 1.3f}) {
+        CHECK(std::fabs(snowdrifts::coverOf(0.0f, r) - 0.75f) < 1e-5f);
+        CHECK(std::fabs(snowdrifts::coverOf(-0.5f, r) - 0.75f) < 1e-5f);  // on the obstacle's edge
+        CHECK(snowdrifts::coverOf(r, r) == 0.0f && snowdrifts::coverOf(2.0f * r, r) == 0.0f);
+        const float half = snowdrifts::coverOf(0.5f * r, r);
+        CHECK(half > 0.28f && half < 0.34f);
+        float was = 1.0f;
+        for (float d = 0.0f; d < r; d += r / 16.0f) {
+            CHECK(snowdrifts::coverOf(d, r) <= was + 1e-6f);
+            was = snowdrifts::coverOf(d, r);
+        }
+    }
+    CHECK(snowdrifts::coverOf(0.1f, 0.0f) == 0.0f && snowdrifts::coverOf(0.0f, 0.01f) == 0.0f);  // no drift there
+}
+
+namespace {
+
+float distanceAt(const std::vector<float>& f, int w, int x, int y) {
+    float d = 0.0f, r = 0.0f;
+    snowdrifts::unpackPlace(f[size_t(y) * size_t(w) + size_t(x)], d, r);
+    return d;
+}
+
+float reachAt(const std::vector<float>& f, int w, int x, int y) {
+    float d = 0.0f, r = 0.0f;
+    snowdrifts::unpackPlace(f[size_t(y) * size_t(w) + size_t(x)], d, r);
+    return r;
+}
+
+}  // namespace
+
+// a wall across the wind: its foot white on both sides, the drift a little longer on its lee side than before it,
+// a cell or less wide as the mock-up's, nothing far off; its own cells on the edge carrying the drift at their foot
+TEST(snowdrifts_lie_along_every_wall_white_at_its_foot) {
     const int w = 40, h = 30;
     groundway::Heights g = flat(w, h);
     for (int x = 5; x < 35; ++x) block(g, x, 15, 0.0f);
     const snowdrifts::Wind south{0.0f, -1.0f};  // toward -y: the lee side is y < 15
     const std::vector<float> f = snowdrifts::field(g, {}, south, 7);
     CHECK_EQ(f.size(), size_t(w) * size_t(h));
-    int deeper = 0;
+    const float leeMost = snowdrifts::kReachMean * snowdrifts::kVarietyMost * snowdrifts::kLeeLonger;
+    const float windwardLeast = snowdrifts::kReachMean * snowdrifts::kVarietyLeast * snowdrifts::kWindwardShorter;
     for (int x = 10; x < 30; ++x) {
-        CHECK(at(f, w, x, 14) > at(f, w, x, 16) * 1.5f);  // the next cell either side (the place's own variety
-                                                           // between them)
-        deeper += at(f, w, x, 13) > at(f, w, x, 17) ? 1 : 0;
-        CHECK(at(f, w, x, 12) < 0.05f && at(f, w, x, 18) < 0.05f);  // three cells off: the softening's spill (.37)
-        CHECK(at(f, w, x, 3) < 0.05f);  // twelve cells off
-        CHECK(at(f, w, x, 15) + 1e-6f >= std::max(at(f, w, x, 14), at(f, w, x, 16)));  // the wall's foot
+        CHECK(std::fabs(distanceAt(f, w, x, 14) - 0.5f) < 0.01f && std::fabs(distanceAt(f, w, x, 16) - 0.5f) < 0.01f);
+        CHECK(std::fabs(distanceAt(f, w, x, 13) - 1.5f) < 0.01f);
+        CHECK(reachAt(f, w, x, 14) > reachAt(f, w, x, 16) * 1.2f);  // the lee side's longer (the place's own variety
+                                                                      // two cells apart)
+        CHECK(reachAt(f, w, x, 16) >= windwardLeast - 0.01f && reachAt(f, w, x, 14) <= leeMost + 0.01f);
+        CHECK(leeMost < 1.4f);  // a cell or so at most, as the mock-up's
+        // white by the face on both sides, none three cells off
+        CHECK(snowdrifts::coverOf(0.0f, reachAt(f, w, x, 14)) > 0.7f);
+        CHECK(snowdrifts::coverOf(0.0f, reachAt(f, w, x, 16)) > 0.7f);
+        CHECK(snowdrifts::coverOf(distanceAt(f, w, x, 12), reachAt(f, w, x, 12)) == 0.0f);
+        CHECK(snowdrifts::coverOf(distanceAt(f, w, x, 18), reachAt(f, w, x, 18)) == 0.0f);
+        CHECK(reachAt(f, w, x, 3) == 0.0f);  // twelve cells off: no obstacle near
+        // the wall's own cell: inside its face, the larger reach of its sides
+        CHECK(std::fabs(distanceAt(f, w, x, 15) + 0.5f) < 0.01f);
+        float beside = 0.0f;  // the cells one walks on beside it, aslant too
+        for (int k = x - 1; k <= x + 1; ++k) beside = std::max({beside, reachAt(f, w, k, 14), reachAt(f, w, k, 16)});
+        CHECK(std::fabs(reachAt(f, w, x, 15) - beside) < 0.01f);
     }
-    CHECK_EQ(deeper, 20);
-    for (float v : f) CHECK(v >= 0.0f && v <= 1.0f);
+    // a thick block: its inner cells none
+    groundway::Heights thick = flat(w, h);
+    for (int y = 10; y < 16; ++y)
+        for (int x = 5; x < 35; ++x) block(thick, x, y, 0.0f);
+    const std::vector<float> t = snowdrifts::field(thick, {}, south, 7);
+    CHECK(reachAt(t, w, 20, 12) == 0.0f && distanceAt(t, w, 20, 12) < -1.0f);
+    CHECK(std::fabs(distanceAt(t, w, 20, 10) + 0.5f) < 0.01f && reachAt(t, w, 20, 10) > 0.2f);
 }
 
-// «где-то много, где-то мало»: along a long wall the drift deep in some places and slight in others
+// «где-то много, где-то мало»: along a long wall the drift wide in some places and slight in others
 TEST(snowdrifts_vary_by_place) {
     const int w = 220, h = 12;
     groundway::Heights g = flat(w, h);
     for (int x = 0; x < w; ++x) block(g, x, 8, 0.0f);
     const std::vector<float> f =
         snowdrifts::field(g, {}, snowdrifts::Wind{0.0f, -1.0f}, snowdrifts::seedOf("prontera"));
-    float least = 1.0f, most = 0.0f;
+    float least = 9.0f, most = 0.0f;
     for (int x = 10; x < w - 10; ++x) {
-        least = std::min(least, at(f, w, x, 7));
-        most = std::max(most, at(f, w, x, 7));
+        least = std::min(least, reachAt(f, w, x, 7));
+        most = std::max(most, reachAt(f, w, x, 7));
     }
-    CHECK(most > 0.45f);  // .37: two thirds of a drift in the next cell at most
-    CHECK(least < most * 0.35f);
+    CHECK(most > 0.95f);
+    CHECK(least < most * 0.5f);
     const std::vector<float> other =
         snowdrifts::field(g, {}, snowdrifts::Wind{0.0f, -1.0f}, snowdrifts::seedOf("geffen"));
     int differ = 0;
-    for (int x = 10; x < w - 10; ++x) differ += std::fabs(at(other, w, x, 7) - at(f, w, x, 7)) > 0.1f ? 1 : 0;
+    for (int x = 10; x < w - 10; ++x) differ += std::fabs(reachAt(other, w, x, 7) - reachAt(f, w, x, 7)) > 0.1f ? 1 : 0;
     CHECK(differ > 30);  // another map, other places
 }
 
@@ -113,13 +171,13 @@ TEST(snowdrifts_spare_the_paths_and_the_water) {
     std::vector<uint8_t> tread(size_t(w) * size_t(h), 0);
     for (int y = 0; y < h; ++y) tread[size_t(y) * size_t(w) + 6] = 255;  // a path north to south at x 6
     const std::vector<float> f = snowdrifts::field(g, tread, snowdrifts::Wind{0.0f, -1.0f}, 3);
-    CHECK(at(f, w, 6, 9) < 0.01f);
-    CHECK(at(f, w, 12, 9) > at(f, w, 6, 9) + 0.05f);
+    CHECK(reachAt(f, w, 6, 9) < 0.01f);
+    CHECK(reachAt(f, w, 12, 9) > 0.2f);
 
     groundway::Heights lake = flat(w, h);
     for (int x = 2; x < 18; ++x) block(lake, x, 10, 6.0f);  // six units below the bank (up is -y)
     const std::vector<float> l = snowdrifts::field(lake, {}, snowdrifts::Wind{0.0f, -1.0f}, 3);
-    for (int x = 4; x < 16; ++x) CHECK(at(l, w, x, 9) < 0.01f && at(l, w, x, 11) < 0.01f);
+    for (int x = 4; x < 16; ++x) CHECK(reachAt(l, w, x, 9) == 0.0f && reachAt(l, w, x, 11) == 0.0f);
 
     CHECK(snowdrifts::field(groundway::Heights{}, {}, snowdrifts::Wind{}, 1).empty());
 }

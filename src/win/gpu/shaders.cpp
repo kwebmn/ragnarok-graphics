@@ -4376,12 +4376,15 @@ float roadSoftAt(float2 cell) {
     return dot(floor(marks * 0.25) / 255.0, weigh) * inside;
 }
 
-// 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/): the drifts' heights (tex1 .z by the walls,
-// the trees, the rocks and the cliffs, times holeX; .w round the posts, times holeY - core snowdrifts) and the painted
-// roads' soft edge (each 4 of tex1's x, as roadSoftAt's) at `cell` (in cells, as ground_life_ps's own), a quadratic
-// B-spline over the 3x3 cells round it: smooth over the cells' borders, their slopes too - no steps where the light
-// falls across them. x the value, yz its slope a cell (x east, y north)
-void driftsAt(float2 cell, out float3 drift, out float3 road) {
+// 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/): the drifts (core snowdrifts) and the
+// painted roads' soft edge (each 4 of tex1's x, as roadSoftAt's) at `cell` (in cells, as ground_life_ps's own), a
+// quadratic B-spline over the 3x3 cells round it: smooth over the cells' borders, their slopes too - no steps where
+// the light falls across them. 3.0.25-beta.38 (the .37 check over the MCP 11.12: narrow but faint): `wall` the drift's
+// place by the walls, the trees, the rocks and the cliffs (tex1 .z, core snowdrifts packPlace, each of the nine
+// unpacked before weighing: the distance's B-spline as straight as a wall's face) - x the distance from the nearest
+// obstacle's face, yz its slope a cell, w the reach there; `post` the posts' heaps (.w; x the share of a full drift,
+// yz its slope); `road` the soft edge, its slope (x east, y north)
+void driftsAt(float2 cell, out float4 wall, out float3 post, out float3 road) {
     int2 most = int2(sourceClamp.xy) - 1;
     int2 c = int2(floor(cell + 0.5));
     float2 t = cell - float2(c);
@@ -4389,18 +4392,22 @@ void driftsAt(float2 cell, out float3 drift, out float3 road) {
     float3 wy = float3(0.5 * (0.5 - t.y) * (0.5 - t.y), 0.75 - t.y * t.y, 0.5 * (0.5 + t.y) * (0.5 + t.y));
     float3 dx = float3(t.x - 0.5, -2.0 * t.x, t.x + 0.5);
     float3 dy = float3(t.y - 0.5, -2.0 * t.y, t.y + 0.5);
-    drift = float3(0.0, 0.0, 0.0);
+    wall = float4(0.0, 0.0, 0.0, 0.0);
+    post = float3(0.0, 0.0, 0.0);
     road = float3(0.0, 0.0, 0.0);
     [unroll] for (int j = 0; j < 3; ++j) {
         [unroll] for (int k = 0; k < 3; ++k) {
             float4 s = tex1.Load(int3(clamp(c + int2(k - 1, j - 1), int2(0, 0), most), 0));
             float3 weigh = float3(wx[k] * wy[j], dx[k] * wy[j], wx[k] * dy[j]);
-            drift += max(s.z * holeX, s.w * holeY) * weigh;
+            float steps = floor(s.z * (1.0 / 256.0));  // the distance's 64ths from -2, the reach's 127.5ths under them
+            wall += float4((steps * (1.0 / 64.0) - 2.0) * weigh, (s.z - steps * 256.0) * (1.0 / 127.5) * weigh.x);
+            post += s.w * weigh;
             road += floor(s.x * 0.25) / 255.0 * weigh;
         }
     }
     float inside = all(c >= int2(-1, -1)) && all(c <= most + 1) ? 1.0 : 0.0;
-    drift *= inside;
+    wall.w *= inside;
+    post *= inside;
     road *= inside;
 }
 
@@ -4537,12 +4544,29 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0, lip = 0.0, litBelow = 0.0;
             float2 g = float2(0.0, 0.0);
             if ((ways & 16u) != 0u) {
-                float3 drift, roadS;
-                driftsAt(cellAside, drift, roadS);
+                float4 wall;
+                float3 post, roadS;
+                driftsAt(cellAside, wall, post, roadS);
                 const float kDrift = 4.0;  // a full drift's height, the world's units (a cell 5 across)
                 float lumpy = 0.85 + 0.3 * valueNoise(w.xz * 0.21 + 3.3);
-                h = drift.x * kDrift * lumpy;
-                g = drift.yz * (kDrift * lumpy / max(twinH, 1.0));
+                // 3.0.25-beta.38 (the .37 check over the MCP 11.12: narrow but faint, a third of the approved
+                // mock-up's white by the walls): the walls' drift by its place, the mock-up's own profile - whole at
+                // the face (and inside it), (1 - distance / reach)^1.6 away from it, none past the reach; the distance
+                // taken back most of the way aside (the drift hugs its wall: a fifth of the roads' wander kept)
+                float distW = wall.x - dot(wall.yz, aside) * 0.8;
+                float reachW = holeX > 0.0 ? wall.w : 0.0;
+                float qW = reachW > 0.02 ? saturate(1.0 - distW / max(reachW, 1e-3)) : 0.0;
+                float pW = pow(qW, 1.6);
+                // its height at the face kWallRise a cell of its reach (a wider drift higher) by the winter and the
+                // slider (holeX), its slope down from the face
+                const float kWallRise = 2.2;
+                float hW = kWallRise * holeX * reachW * pW * lumpy;
+                float slopeW = qW > 0.0 && qW < 1.0 ? -1.6 * kWallRise * holeX * lumpy * pow(qW, 0.6) : 0.0;
+                // the posts' heaps as they were: their share of a full drift
+                float hP = post.x * kDrift * holeY * lumpy;
+                h = max(hW, hP);
+                g = hW >= hP ? wall.yz * (slopeW / max(twinH, 1.0))
+                             : post.yz * (kDrift * holeY * lumpy / max(twinH, 1.0));
                 if (holeZ > 0.5) {
                     float edgeN = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
                     float rs = roadS.x + (edgeN - 0.5) * 0.25;
@@ -4564,12 +4588,10 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 }
                 // 3.0.25-beta.36 (the .35 check over the MCP 11.12: the drifts flat white and wide, the ground gone
                 // under them, the walls' feet grey and misty): as the approved mock-up - three quarters over the
-                // ground at most (its grain a quarter through). 3.0.25-beta.37 (the .36 check: still a white plateau,
-                // all of it from a third of a drift on): by the drift's share of a full one, as the mock-up's -
-                // thinning away from the face (the drift's own: a paved town is all road, its sinking kept for the
-                // slopes' light)
-                float share = drift.x / max(max(holeX, holeY), 1e-3);
-                driftCover = 0.75 * saturate(1.9 * share - 0.05) * onGround;
+                // ground at most (its grain a quarter through). 3.0.25-beta.38: the walls' as the mock-up's own
+                // (0.75 * min(1, 1.25 p), core snowdrifts coverOf); the posts' by their heap's share (.37's)
+                float coverP = holeY > 0.0 ? 0.75 * saturate(1.9 * post.x - 0.05) : 0.0;
+                driftCover = max(0.75 * min(1.0, 1.25 * pW), coverP) * onGround;
                 // up the walls' and the posts' feet: what does not face up, over its cell's ground (up is -y) by
                 // less than the drift's height there, ragged along the wall; .36: its top edge sharp, the wall a
                 // little darker just over it (the mock-up's lip), the snow on it lit as the ground's under it - as
