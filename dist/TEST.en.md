@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.33 — what's new · 2026-12-11
+
+- Hugel and other seaside maps in the 3D view: from the camera's usual height the sea past the map's edge looked near black next to the map's own light sea, a dark band along the edge. Since 3.0.24-beta.83 the sea floor past the edge was darkened the deeper it lay. That rule was made for Alberta, whose own sea floor is black. Hugel's sand lies just as deep, but the game draws it light. Now the sea floor past the edge is never darker than the map's own floor by that edge: light by Hugel, Izlude and other maps with a light sea floor, and as dark as before by Alberta.
+
 # uaRO Graphics 3.0.25-beta.32 — what's new · 2026-12-11
 
 - Hugel and other maps with the makers' black filler at the edge, in the 3D view with «Own ground» off: the game's black edge could still show along the map's edge where the near maps' ring draws it. The faces over that edge were left out only after the renderer's first list of draws of a frame ran full, and the game's ground, drawn first, had gone out whole by then. Now they are left out from the frame's start.
