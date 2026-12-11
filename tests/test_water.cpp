@@ -142,6 +142,31 @@ TEST(water_mirror_plane_is_the_maps_still_level) {
     CHECK(water::mirrorPlane(7.0f, true, 10.0f, -2.5f) == 10.0f);   // a height given below 0: its size
 }
 
+// 3.0.25-beta.43 (the desktop check 11.12: drops flying up from steps on prt_fild00's dry road, its ground 9 units over
+// its water at 12 - drawn at the level they were given, not hidden under the ground): with the map's file read, a water
+// draw's corner far from its level is not its water - nothing noted from that draw (the level, the grass's line); no
+// file read yet: the corner as seen
+TEST(water_a_corner_far_from_the_files_level_is_not_its_water) {
+    CHECK(water::ofMapsWater(12.6f, true, 12.0f, 0.6f));
+    CHECK(water::ofMapsWater(11.4f, true, 12.0f, 0.6f));
+    CHECK(water::ofMapsWater(13.5f, true, 12.0f, 0.6f));   // the waves' height and a unit
+    CHECK(!water::ofMapsWater(3.5f, true, 12.0f, 0.6f));   // the road's height: not the water
+    CHECK(!water::ofMapsWater(30.0f, true, 10.0f, 1.0f));
+    CHECK(water::ofMapsWater(3.5f, false, 0.0f, 0.0f));    // no file read: the corner seen
+    CHECK(water::ofMapsWater(7.0f, true, 10.0f, -2.5f));   // a height given below 0: its size
+}
+
+// 3.0.25-beta.43 (the players' reports: 129 of 324 maps' first water noted before the map's file was read - kept till
+// the game draws water again, on prt_fild00's dry road none): a level noted, or the highest corner, not the map's water
+// once its file is read - the note dropped; the file not read, nothing noted, or both its water: kept
+TEST(water_a_note_not_the_maps_water_dropped_once_its_file_is_read) {
+    CHECK(water::staleNote(true, 3.5f, 3.5f, true, 12.0f, 0.6f));     // the road's height noted
+    CHECK(water::staleNote(true, 12.0f, 3.5f, true, 12.0f, 0.6f));    // the highest corner far
+    CHECK(!water::staleNote(true, 12.6f, 11.4f, true, 12.0f, 0.6f));  // the water's own
+    CHECK(!water::staleNote(true, 3.5f, 3.5f, false, 0.0f, 0.0f));    // the file not read: kept
+    CHECK(!water::staleNote(false, 3.5f, 3.5f, true, 12.0f, 0.6f));   // nothing noted
+}
+
 // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white under the winter's snow): the living ground's snow none
 // under the water - the game's water writes no depth, and the pass saw the sea's floor under it, flat and facing up.
 // Its line the grass's (the waves' highest crest and 0.05, up is -y); none known: far below

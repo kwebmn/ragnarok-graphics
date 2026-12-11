@@ -100,8 +100,29 @@ bool Renderer::Impl::applyCritters() {
             f.centre.y = p.y;
         }
     }
-    for (const footsteps::Step& s : footTracker.steps())
-        if (s.born > crittersStepsSeen) f.steps.push_back(critters::Point{s.x, s.y, s.z});
+    // 3.0.25-beta.43 (the desktop check 11.12: splashes on prt_fild00's dry road): a step where the map's own ground
+    // lies over its water (the file's) by more than a unit splashes nothing - told three times a map when its height
+    // noted would have
+    const rsw::World* rw = mapWorld.world();
+    const map::Axes axes = mapWorld.axes();
+    const bool fileWater = rw && rw->waterKnown && axes.known();
+    const float fileLevel = fileWater ? float(axes.y) * rw->waterLevel : 0.0f;
+    for (const footsteps::Step& s : footTracker.steps()) {
+        if (s.born <= crittersStepsSeen) continue;
+        float ground = 0.0f;
+        const bool groundKnown = fileWater && mapWorld.groundAt(s.x, s.z, ground);
+        if (critters::dryGround(groundKnown, ground, fileWater, fileLevel)) {
+            if (drySplashMap != mapName) drySplashMap = mapName, drySplashTold = 0;
+            if (waterLevelKnown && critters::wades(s.y, waterLevel) && drySplashTold < 3) {
+                ++drySplashTold;
+                LOG_INFO("splashes: none from a step on dry ground on %s at %.0f,%.0f - its height noted %.1f, the "
+                         "map's ground there %.1f, its water %.1f (the file's); the water's level noted %.1f",
+                         mapName.c_str(), s.x, s.z, s.y, ground, fileLevel, waterLevel);
+            }
+            continue;
+        }
+        f.steps.push_back(critters::Point{s.x, s.y, s.z});
+    }
     for (const footsteps::Step& s : footTracker.steps()) crittersStepsSeen = std::max(crittersStepsSeen, s.born);
     for (const torch::Flame& fl : critterFlames) {  // the flames' tips (2.5.4: as the torches' pass had them)
         critters::Point at;

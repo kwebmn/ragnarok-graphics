@@ -278,7 +278,11 @@ TEST(near_ring_our_band_no_rim_over_the_sea) {
     std::vector<uint8_t> healed, leftOut(file.textures.size(), 0);
     CHECK_EQ(nearring::healOurBand(file, ours, o, healed, leftOut), size_t(3));
     CHECK(healed.size() == 18 && healed[5] && healed[11] && healed[17] && !healed[4] && !healed[0]);
-    for (float v : ours.cells[5].h) CHECK(std::fabs(v - (28.8f - nearring::kHealLift)) < 1e-4f);  // under the sea
+    // 3.0.25-beta.43 (payon's south river: a thin bright line at the band's inner edge through our one sea - the lid
+    // 0.3 over our bed beside it, no wall between, the void under it seen through the slit): our band's lid at the
+    // real ground's height itself - nothing of ours or the game's under it in the 3D view to stand over
+    for (float v : ours.cells[5].h) CHECK(std::fabs(v - 28.8f) < 1e-4f);  // under the sea
+    CHECK(std::fabs(ours.cells[5].h[0] - file.cells[4].h[1]) < 1e-4f);    // no step at the bed's edge
     CHECK(ours.textures == file.textures && leftOut.size() == file.textures.size());  // the merged grid's order
     const terrain::Mesh mesh = terrain::build(file, 1, terrain::lightmapAtlas(file));
     size_t gone = 0, kept = 0;
@@ -333,6 +337,40 @@ TEST(near_ring_heal_the_blackened_edge) {
     }
     nearring::healFiller(walled, o);
     CHECK(walled.cells[size_t(1 * 30 + 3)].front == -1 && walled.cells[size_t(1 * 30 + 3)].right == -1);
+}
+
+// 3.0.25-beta.43 (payon's south river, the desktop check 11.12 with our water hidden: a black band at the river's end
+// - its row 0 BLACK.BMP under the water (no dry filler: not healed, the real ground's), row 1 the bed blackened by its
+// colour): a healed cell takes a real picture's surface beside it before the wet filler's - the bed's, not the black
+TEST(near_ring_heal_takes_a_real_picture_over_the_wet_filler) {
+    gnd::Ground g = flat(30, 30, 0.0f, "riverbed.bmp", 200);  // under its water at -15 (up is -y)
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;
+    g.surfaces.push_back(black);  // surface 1: the bed's picture blackened
+    g.textures.push_back("BLACK.BMP");
+    gnd::Surface filler = g.surfaces[0];
+    filler.texture = 1;
+    g.surfaces.push_back(filler);  // surface 2: the makers' filler
+    for (int i = 0; i < 30; ++i) {
+        g.cells[size_t(i)].top = 2;           // row 0: the filler, under the water
+        g.cells[size_t(1 * 30 + i)].top = 1;  // row 1: the blackened bed
+    }
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = -15.0f;
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, o, &healed), size_t(30));
+    CHECK(healed[size_t(1 * 30 + 3)] && !healed[size_t(3)]);  // the wet filler itself left
+    CHECK_EQ(g.cells[size_t(1 * 30 + 3)].top, 0);              // the bed's own, from row 2
+    CHECK_EQ(g.cells[size_t(3)].top, 2);
+    // no real picture beside it at all: the filler's as before, healed still
+    gnd::Ground lone = flat(3, 3, 0.0f, "riverbed.bmp", 200);
+    lone.surfaces.push_back(black);
+    lone.textures.push_back("BLACK.BMP");
+    lone.surfaces.push_back(filler);
+    for (int i = 0; i < 9; ++i) lone.cells[size_t(i)].top = i == 4 ? 1 : 2;
+    CHECK_EQ(nearring::healFiller(lone, o), size_t(1));
+    CHECK_EQ(lone.cells[4].top, 2);
 }
 
 // 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over

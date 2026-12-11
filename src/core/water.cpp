@@ -119,6 +119,15 @@ float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight) {
 }
 
 
+bool ofMapsWater(float seen, bool mapKnown, float mapLevel, float waveHeight) {
+    return !mapKnown || std::fabs(seen - mapLevel) <= std::fabs(waveHeight) + 1.0f;
+}
+
+bool staleNote(bool noted, float level, float top, bool mapKnown, float mapLevel, float waveHeight) {
+    return noted && mapKnown &&
+           !(ofMapsWater(level, true, mapLevel, waveHeight) && ofMapsWater(top, true, mapLevel, waveHeight));
+}
+
 float snowWaterLine(bool known, float top) { return known ? top + 0.05f : 1e9f; }
 
 float snowOverWater(float y, float line) {

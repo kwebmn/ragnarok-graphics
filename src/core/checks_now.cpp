@@ -42,28 +42,48 @@ const std::vector<Check>& all() {
         // ripples «надо»; the height «чтобы менялась»)
         // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): no snow of ours on Lutie's tree - its own and
         // the copy on Prontera's square; the birds pecking on the ground gone («утки ... убери»)
-        {"footprints_gait_25b42", "3.0.25-beta.42", "effects.footprints_by_gait",
-         {"Footprints by gait: porings dent the snow, fabres leave a furrow, flyers nothing",
-          "Сліди за ходою: порінги лишають вм'ятини, фабри — борозну, летючі — нічого",
-          "Следы по походке: поринги оставляют вмятины, фабры — борозду, летающие — ничего"},
-         {"Alt+O → «Picture» → «Characters and monsters» → «Footprints in snow and sand» on, «Footprints by gait» "
-          "under it on (it is on by itself). On a snowy field (winter: Prontera's fields, Lutie's) or in the sand: a "
-          "poring, a lunatic, a frog leave round dents where they land, further apart than steps; a fabre, a snake, a "
-          "snail one wavy furrow; a creamy, a chonchon, a whisper nothing; you and the orcs feet as before. "
-          "uaro-graphics.log: «footprints by gait on …: … hopping, … crawling, … flying». «Footprints by gait» off: "
-          "everybody leaves feet. If a monster leaves the wrong print, send a report naming it.",
-          "Alt+O → «Картинка» → «Персонажі та монстри» → увімкніть «Сліди на снігу й піску», під ним «Сліди за "
-          "ходою» (увімкнено саме). На сніжному полі (узимку: поля Пронтери, Лютьє) чи в піску: порінг, лунатик, "
-          "жаба лишають круглі вм'ятини там, де приземлилися, рідше за кроки; фабр, змія, равлик — одну хвилясту "
-          "борозну; кримі, чончон, віспер — нічого; ви й орки — ступні, як і були. У uaro-graphics.log: «footprints "
-          "by gait on …: … hopping, … crawling, … flying». Вимкніть «Сліди за ходою» — усі лишають ступні. Якщо "
-          "монстр лишає не той слід, надішліть звіт із його назвою.",
-          "Alt+O → «Картинка» → «Персонажи и монстры» → включите «Следы на снегу и песке», под ним «Следы по "
-          "походке» (включено само). На снежном поле (зимой: поля Пронтеры, Лютье) или в песке: поринг, лунатик, "
-          "лягушка оставляют круглые вмятины там, где приземлились, реже шагов; фабр, змея, улитка — одну волнистую "
-          "борозду; крими, чончон, виспер — ничего; вы и орки — ступни, как и были. В uaro-graphics.log: «footprints "
-          "by gait on …: … hopping, … crawling, … flying». Выключите «Следы по походке» — все оставляют ступни. Если "
-          "монстр оставляет не тот след, отправьте отчёт с его названием."}},
+        // 3.0.25-beta.42's footprints by gait card out: seen working over MCP 11.12 on the owner's desktop, Direct3D
+        // 12 and 11 (the lunatics' dents, the fabres' furrows; the hornets and the creamies nothing)
+        // 3.0.25-beta.43 (the owner 11.12 «делай 1,2,3» to the .42 check's findings): payon's south river's end in
+        // the 3D view - the band's lid at the bed's height and in its picture; no splashes from steps on dry ground
+        {"payon_river_line_25b43", "3.0.25-beta.43", "view3d.one_sea",
+         {"Payon's south river in the 3D view: no thin bright line where it ends",
+          "Південна річка в Пайоні в 3D-режимі: без тонкої світлої лінії там, де вона закінчується",
+          "Южная река в Пайоне в 3D-режиме: без тонкой светлой линии там, где она кончается"},
+         {"In Payon by its south gate (around 122, 30) turn the 3D view on (Ctrl+Shift+V) and look south along the "
+          "river, the camera low: the river runs on into the next map's with no thin bright line across it and no "
+          "black band at the map's edge. Alt+O → «3D view» → «Sky and horizon» → «In detail · N ›» → «One sea» on "
+          "(it is on by itself); with it off the same. If the line or a black band is there, send a report with a "
+          "screenshot.",
+          "У Пайоні біля південної брами (близько 122, 30) увімкніть 3D-режим (Ctrl+Shift+V) і подивіться на південь "
+          "уздовж річки, камера низько: річка йде далі в сусідню карту без тонкої світлої лінії впоперек і без "
+          "чорної смуги на краю карти. Alt+O → «3D-режим» → «Небо й обрій» → «Детально · N ›» → «Одне море» "
+          "увімкнено (воно увімкнене саме); вимкніть — те саме. Якщо лінія чи чорна смуга є, надішліть звіт зі "
+          "знімком.",
+          "В Пайоне у южных ворот (около 122, 30) включите 3D-режим (Ctrl+Shift+V) и посмотрите на юг вдоль реки, "
+          "камера низко: река идёт дальше в соседнюю карту без тонкой светлой линии поперёк и без чёрной полосы на "
+          "краю карты. Alt+O → «3D-режим» → «Небо и горизонт» → «Подробно · N ›» → «Одно море» включено (оно "
+          "включено само); выключите — то же самое. Если линия или чёрная полоса есть, отправьте отчёт со "
+          "снимком."}},
+        {"splashes_dry_25b43", "3.0.25-beta.43", "effects.splashes",
+         {"Splashes from steps: none on dry ground, in shallow water as before",
+          "Бризки від кроків: жодних на сухій землі, у мілкій воді — як і були",
+          "Брызги от шагов: никаких на сухой земле, в мелкой воде — как и были"},
+         {"Alt+O → «Picture» → «Water» → «Splashes from steps» on (Direct3D 12). On Prontera's south field "
+          "(prt_fild00) on the road around 61, 266 and wherever it is dry: no drops fly up from your steps or the "
+          "monsters'. In shallow water (Comodo's beach) drops fly up from each step as before. uaro-graphics.log may "
+          "say «splashes: none from a step on dry ground on …» or «water: … not its water …» - the fix at work. If "
+          "drops fly up on dry ground, send a report with a screenshot.",
+          "Alt+O → «Картинка» → «Вода» → увімкніть «Бризки від кроків» (Direct3D 12). На південному полі Пронтери "
+          "(prt_fild00) на дорозі близько 61, 266 і всюди, де сухо: з ваших кроків і кроків монстрів краплі не "
+          "злітають. У мілкій воді (пляж Комодо) краплі злітають з кожного кроку, як і були. У uaro-graphics.log "
+          "може бути «splashes: none from a step on dry ground on …» чи «water: … not its water …» — це працює "
+          "виправлення. Якщо краплі злітають на сухій землі, надішліть звіт зі знімком.",
+          "Alt+O → «Картинка» → «Вода» → включите «Брызги от шагов» (Direct3D 12). На южном поле Пронтеры "
+          "(prt_fild00) на дороге около 61, 266 и везде, где сухо: из ваших шагов и шагов монстров капли не "
+          "взлетают. В мелкой воде (пляж Комодо) капли взлетают с каждого шага, как и были. В uaro-graphics.log "
+          "может быть «splashes: none from a step on dry ground on …» или «water: … not its water …» — это "
+          "работает исправление. Если капли взлетают на сухой земле, отправьте отчёт со снимком."}},
         {"lutie_tree_25b41", "3.0.25-beta.41", "effects.season_snow",
          {"Lutie's tree stays green under the winter's snow",
           "Ялинка Лютьє лишається зеленою під зимовим снігом",

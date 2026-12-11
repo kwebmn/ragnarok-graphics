@@ -1073,7 +1073,19 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, bool ou
     return made;
 }
 
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed) {
+namespace {
+
+// 3.0.25-beta.43: whether a cell's top is of the makers' filler's pictures (BLACK.BMP, BACKSIDE.BMP), wet or dry
+bool fillerTop(const gnd::Ground& g, size_t at) {
+    const int32_t top = at < g.cells.size() ? g.cells[at].top : -1;
+    if (top < 0 || size_t(top) >= g.surfaces.size()) return false;
+    const int t = g.surfaces[size_t(top)].texture;
+    return t >= 0 && size_t(t) < g.textures.size() && outskirts::fillerTexture(g.textures[size_t(t)]);
+}
+
+}  // namespace
+
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, float lift) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (healed) healed->assign(n, 0);
@@ -1104,16 +1116,22 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
         for (size_t i = 0; i < n; ++i) {
             if (state[i] != 1) continue;
             const int x = int(i % size_t(w)), y = int(i / size_t(w));
-            size_t from = n;
+            // 3.0.25-beta.43: a real picture's surface first - the wet filler's (BLACK.BMP under the water, the real
+            // ground's by the rule) only with none beside it
+            size_t from = n, anyFrom = n;
             for (const auto& d : kWays) {
                 const int sx = x + d[0], sy = y + d[1];
                 if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
                 const size_t s = size_t(sy) * size_t(w) + size_t(sx);
                 if (state[s] == 0 || state[s] == 2) {
-                    from = s;
-                    break;
+                    if (anyFrom == n) anyFrom = s;
+                    if (!fillerTop(g, s)) {
+                        from = s;
+                        break;
+                    }
                 }
             }
+            if (from == n) from = anyFrom;
             if (from == n) continue;
             Heal e{i, from, {0, 0, 0, 0}};
             float mean = 0.0f;
@@ -1144,7 +1162,7 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             c.front = c.right = -1;
             for (int k = 0; k < 4; ++k) {
                 base[e.cell * 4 + size_t(k)] = e.lid[k];
-                c.h[k] = e.lid[k] - kHealLift;
+                c.h[k] = e.lid[k] - lift;
             }
             state[e.cell] = 2;
             if (healed) (*healed)[e.cell] = 1;
@@ -1156,7 +1174,10 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
 
 size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,
                    std::vector<uint8_t>& leftOut) {
-    const size_t made = healFiller(ours, o, &healed);
+    // 3.0.25-beta.43 (payon's south river: a thin bright line at the band's inner edge through our one sea - the lid
+    // 0.3 over our bed beside it, no wall between, the void under it seen through the slit): at the real ground's
+    // height itself - in the 3D view nothing is drawn under it (our faces left out, the game's dropped: dropBand)
+    const size_t made = healFiller(ours, o, &healed, 0.0f);
     if (!made) return 0;
     std::vector<int32_t> originalOf;
     const std::vector<uint8_t> split = splitFloor(file, healed, originalOf);

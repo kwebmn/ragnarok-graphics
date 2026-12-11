@@ -998,13 +998,32 @@ float Renderer::Impl::waterLife() const {
 // 1.7: the water's level in the world (its first corner) - the mirror's plane, the creatures' water. 2.7.3: and the
 // highest any corner has come on this map (waterTop) - the grass's line: the game's waves lift the water and let it
 // fall, and a shallow bed between their low and high grew blades and lost them over and over (cmd_fild01's pond).
+// 3.0.25-beta.43 (the players' reports: 129 of 324 maps' first water noted before the map's file was read; the desktop
+// check 11.12: splashes on prt_fild00's dry road, where the game draws no water to note it again): a level noted, or
+// the highest corner, not the map's water once its file is read - dropped (core water::staleNote)
+void Renderer::Impl::dropStaleWaterNote() {
+    const rsw::World* rw = mapWorld.world();
+    const bool fileKnown = rw && rw->waterKnown;
+    if (!water::staleNote(waterLevelKnown, waterLevel, waterTop, fileKnown, fileKnown ? rw->waterLevel : 0.0f,
+                          fileKnown ? rw->waveHeight : 0.0f))
+        return;
+    if (farWaterMap != mapName) farWaterMap = mapName, farWaterTold = 0;
+    if (farWaterTold < 3) {
+        ++farWaterTold;
+        LOG_INFO("water: the level noted %.2f (the highest %.2f) on %s not its water at %.2f (the file's, waves %.2f) "
+                 "- dropped", waterLevel, waterTop, mapName.c_str(), rw->waterLevel, rw->waveHeight);
+    }
+    waterLevelKnown = false;
+}
+
 void Renderer::Impl::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
     if (!viewToWorldValid || waterLevelNoted) return;
     const std::vector<uint8_t>& v = rec.vertexBytes();
     const size_t stride = FrameRecord::stride(d.fvf);
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const float* m = viewToWorld;
-    float top = 0.0f;
+    float top = 0.0f, ys[4] = {}, first[4] = {};
+    bool firstSeen = false;
     int seen = 0;
     for (uint32_t k = 0; k < 4 && k < d.vertexCount; ++k) {
         if (d.vertexOffset + k * stride + 16 > v.size()) break;
@@ -1013,11 +1032,33 @@ void Renderer::Impl::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
         if (xyzw[3] <= 0.0f) continue;
         const float vz = 1.0f / xyzw[3], vx = (xyzw[0] - p.cx) * vz / p.f0, vy = (xyzw[1] - p.cy) * vz / p.f1;
         const float y = vx * m[1] + vy * m[4] + vz * m[7] + m[10];
-        if (k == 0) waterLevel = y;
+        if (k == 0) std::memcpy(first, xyzw, sizeof first), firstSeen = true;
         top = seen ? std::min(top, y) : y;  // up is -y
-        ++seen;
+        ys[seen++] = y;
     }
     if (!seen) return;
+    // 3.0.25-beta.43 (the desktop check 11.12: drops flying up from steps on prt_fild00's dry road, 9 over its water at
+    // 12 - drawn at the level they were given, the ground's, else hidden under it): a corner far from the map's file's
+    // level is not its water - nothing noted from this draw (the level kept from one that is, the grass's line); told
+    // three times a map
+    const rsw::World* rw = mapWorld.world();
+    const bool fileKnown = rw && rw->waterKnown;
+    for (int k = 0; k < seen; ++k) {
+        if (water::ofMapsWater(ys[k], fileKnown, fileKnown ? rw->waterLevel : 0.0f, fileKnown ? rw->waveHeight : 0.0f))
+            continue;
+        if (farWaterMap != mapName) farWaterMap = mapName, farWaterTold = 0;
+        if (farWaterTold < 3) {
+            ++farWaterTold;
+            LOG_INFO("water: a draw's corners far from %s's water at %.2f (the file's, waves %.2f) - %.1f %.1f "
+                     "%.1f %.1f (%d seen): not its water, nothing noted from it (%u vertices, %u indices, primitive "
+                     "%u; its first on the screen %.0f,%.0f w %.5f; the eye %.0f,%.0f,%.0f; the 3D view %s)",
+                     mapName.c_str(), rw->waterLevel, rw->waveHeight, ys[0], ys[1], ys[2], ys[3], seen, d.vertexCount,
+                     d.indexCount, unsigned(d.primitive), first[0], first[1], first[3], m[9], m[10], m[11],
+                     camera::wideView() ? "on" : "off");
+        }
+        return;
+    }
+    if (firstSeen) waterLevel = ys[0];
     waterTop = waterLevelKnown ? std::min(waterTop, top) : top;
     waterLevelNoted = true;
     waterLevelKnown = true;
@@ -1025,7 +1066,6 @@ void Renderer::Impl::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
     // frame to frame as the camera moved): the mirror's plane the map's still water (core water::mirrorPlane), not the
     // corner of whichever cell the game drew first - the waves lift each its own way
     const float corner = waterLevel;
-    const rsw::World* rw = mapWorld.world();
     waterLevel = water::mirrorPlane(corner, rw && rw->waterKnown, rw ? rw->waterLevel : 0.0f,
                                     rw ? rw->waveHeight : 0.0f);
     if (planeToldFor != mapName) {

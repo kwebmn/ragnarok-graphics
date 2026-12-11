@@ -48,6 +48,13 @@ int phaseAfter(int phase, int speed, int ticks);
 // within the waves' height and a unit of it; else that corner (no file, or water the file does not tell). Until now the
 // corner itself: the game draws the cells in another order as the camera moves, and the waves lift each its own way
 float mirrorPlane(float seen, bool mapKnown, float mapLevel, float waveHeight);
+// 3.0.25-beta.43 (the desktop check 11.12: drops flying up from steps on prt_fild00's dry road, 9 over its water at
+// 12): whether a corner `seen` of a water draw is the map's water - with its file read, within the waves' height and a
+// unit of the file's level (as mirrorPlane); no file read yet: any. One that is not: nothing noted from its draw
+bool ofMapsWater(float seen, bool mapKnown, float mapLevel, float waveHeight);
+// 3.0.25-beta.43 (129 of 324 maps' first water in the players' reports noted before the map's file was read): whether
+// a level `noted` (and the highest corner, `top`) is dropped once the file is read - either not the map's water
+bool staleNote(bool noted, float level, float top, bool mapKnown, float mapLevel, float waveHeight);
 // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white under the winter's snow): the line the living ground's
 // snow stops at (ground_life_ps, sourceRect.y) - the grass's: the highest the map's waves have come (`top`, up is -y)
 // and 0.05; none known (no water drawn on the map yet): far below. The game's water writes no depth: under it the pass
