@@ -4563,6 +4563,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                         float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
             float2 cellAside = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside;
             float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0, lip = 0.0, litBelow = 0.0, roadFloor = 0.0;
+            float driftWhole = 0.0;  // 3.0.25-beta.45: the drifts' cover before the ways' easing in
             float2 g = float2(0.0, 0.0);
             if ((ways & 16u) != 0u) {
                 float4 wall;
@@ -4666,6 +4667,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                     float lb = dot(sceneColor.Load(int3(clamp(wp + int2(0, down), int2(0, 0), m), 0)).rgb, lw);
                     litBelow = smoothstep(0.35, 1.05, lb / max(around, 0.04)) * (0.4 + 0.6 * smoothstep(0.1, 0.4, lb));
                 }
+                driftWhole = driftCover;
                 driftCover *= saturate(sourceClamp.w);
                 climb *= saturate(sourceClamp.w);
                 lip *= saturate(sourceClamp.w);
@@ -4706,7 +4708,13 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
                 packed = max(packed, smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35));
             }
-            packed *= onGround * saturate(sourceClamp.w);
+            packed *= onGround;
+            // 3.0.25-beta.45 (the .44 check over the MCP 11.12: Prontera's streets with season_road_ripples off showed
+            // a quarter of the ripples a second after the map's cells came, gone a second later - the ripples and
+            // the ways eased in by one clock, the ripples kept off by the eased share: e (1 - e)): the ripples kept
+            // off the roads by their whole share, the look past the easing as it was
+            float packedWhole = packed * (1.0 - max(driftWhole, bank));
+            packed *= saturate(sourceClamp.w);
             packed *= 1.0 - max(driftCover, bank);  // 3.0.25-beta.35: fresh snow on the drifts and the banks
             float spot = valueNoise(w.xz * 0.07 + 7.7) * 0.7 + valueNoise(w.xz * 0.27 + 2.1) * 0.3;
             // 3.0.25-beta.16 (the desktop check 10.12: Geffen's paving through in dark spots, as slush): fewer, a
@@ -4742,7 +4750,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float foot = 0.5 * max(length(r - l), length(d - u));
                 // 3.0.25-beta.44 (the owner 11.12 «1», [effects] season_road_ripples): over the packed roads and
                 // paths too (holeUz 1)
-                float keep = patch * (1.0 - smoothstep(0.2, 1.0, abs(h))) * (1.0 - packed * (1.0 - saturate(holeUz))) *
+                float keep = patch * (1.0 - smoothstep(0.2, 1.0, abs(h))) *
+                             (1.0 - packedWhole * (1.0 - saturate(holeUz))) *
                              (1.0 - smoothstep(0.4, 0.8, foot)) * onGround * snowUp * holeH;
                 if (keep > 0.0) {
                     float t0 = ripplePhase(w.xz, wd);
