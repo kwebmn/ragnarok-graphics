@@ -48,36 +48,10 @@ const std::vector<Check>& all() {
         // the 3D view - the band's lid at the bed's height and in its picture; no splashes from steps on dry ground
         // 3.0.25-beta.44 (the owner 11.12 on the ripples a map showed with going a few seconds later, «прикольно»:
         // «1», «и 2», «делай»): the ripples on the roads too, their own box; the ripples waiting for the map's cells
-        // 3.0.25-beta.45: checked from .45 on (the .44 check over the MCP 11.12: with the box off Prontera's streets
-        // showed a quarter of the ripples a second after the map's cells came, gone a second later)
-        {"road_ripples_25b45", "3.0.25-beta.45", "effects.season_road_ripples",
-         {"Wind ripples: on the roads too when chosen; none showing at a map's start and going",
-          "Брижі від вітру: за бажанням і на дорогах; при вході на карту не з'являються й не зникають",
-          "Рябь от ветра: по желанию и на дорогах; при входе на карту не появляется и не пропадает"},
-         {"«Season» → «Winter» (or «Auto»). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In "
-          "detail · N ›»: «Wind ripples on the snow» on, «Ripples on the roads too» on. Come to Prontera: the first "
-          "two or three seconds the snow is smooth, then the roads and the ripples come in together - the ripples in "
-          "patches on the streets too, over the packed snow, and they stay. «Ripples on the roads too» off: the "
-          "ripples on the open snow alone, the streets smooth, and none showing on them at a map's start and going. "
-          "uaro-graphics.log: «snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». If the ripples still "
-          "show and go at a map's start, send a report.",
-          "«Пора року» → «Зима» (або «Авто»). Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» → "
-          "«Детально · N ›»: увімкніть «Брижі від вітру на снігу» і «Брижі й на дорогах». Прийдіть у Пронтеру: "
-          "перші дві-три секунди сніг гладкий, потім дороги й брижі з'являються разом — брижі плямами й на вулицях, "
-          "поверх утоптаного снігу, і лишаються. Вимкніть «Брижі й на дорогах»: брижі лише на відкритому снігу, "
-          "вулиці гладкі, і при вході на карту на них нічого не з'являється й не зникає. У uaro-graphics.log: "
-          "«snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». Якщо брижі все ще з'являються й "
-          "зникають при вході на карту, надішліть звіт.",
-          "«Время года» → «Зима» (или «Авто»). Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
-          "карте» → «Подробно · N ›»: включите «Рябь от ветра на снегу» и «Рябь и на дорогах». Придите в Пронтеру: "
-          "первые две-три секунды снег гладкий, потом дороги и рябь появляются вместе — рябь пятнами и на улицах, "
-          "поверх утоптанного снега, и остаётся. Выключите «Рябь и на дорогах»: рябь только на открытом снегу, улицы "
-          "гладкие, и при входе на карту на них ничего не появляется и не пропадает. В uaro-graphics.log: "
-          "«snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». Если рябь всё ещё появляется и "
-          "пропадает при входе на карту, отправьте отчёт."}},
-        // 3.0.25-beta.43's Payon river card out: seen fixed over the MCP 11.12 on the owner's desktop (3.0.25-beta.44,
-        // Direct3D 12; the cause in the core's near ring, the same for both): no line at the stand (its strength 2-5,
-        // was 150), the bed on past our band's edge with our water hidden (was a black band)
+        // 3.0.25-beta.44/.45's road ripples card out: seen over the MCP 11.12 on the owner's desktop (3.0.25-beta.45,
+        // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
+        // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
+        // roads and stay
         {"splashes_dry_25b43", "3.0.25-beta.43", "effects.splashes",
          {"Splashes from steps: none on dry ground, in shallow water as before",
           "Бризки від кроків: жодних на сухій землі, у мілкій воді — як і були",
