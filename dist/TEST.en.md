@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.25-beta.40 — what's new · 2026-12-11
+
+- Roads in the snow closer to the mock-up: the road's floor lies in the blue shade of the snow beside it - a narrow road all of it, a wide one along its edges, the towns' paved streets as they were (in .39 it was white between the step's lines); «With banks» - the banks wider and higher, their crests fresh white. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›», «Roads in the snow».
+- Wind ripples on the snow show whichever way the sun stands to the wind (on prt_fild08 the sun stood almost along the ridges: a third of their light, all but unseen). The same place, «Wind ripples on the snow».
+
 # uaRO Graphics 3.0.25-beta.39 — what's new · 2026-12-11
 
 - Roads in the snow as the mock-up: «With banks» - a narrow low ridge right at the packed snow's edge, steep to the road and gentle outward (it was a dark band two cells wide a cell away from the road); «Sunk» - a narrow step down at the packed snow's very edge (it was as wide and as far). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›», «Roads in the snow».
