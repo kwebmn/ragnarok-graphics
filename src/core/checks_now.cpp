@@ -46,6 +46,33 @@ const std::vector<Check>& all() {
         // 12 and 11 (the lunatics' dents, the fabres' furrows; the hornets and the creamies nothing)
         // 3.0.25-beta.43 (the owner 11.12 «делай 1,2,3» to the .42 check's findings): payon's south river's end in
         // the 3D view - the band's lid at the bed's height and in its picture; no splashes from steps on dry ground
+        // 3.0.25-beta.44 (the owner 11.12 on the ripples a map showed with going a few seconds later, «прикольно»:
+        // «1», «и 2», «делай»): the ripples on the roads too, their own box; the ripples waiting for the map's cells
+        {"road_ripples_25b44", "3.0.25-beta.44", "effects.season_road_ripples",
+         {"Wind ripples: on the roads too when chosen; none showing at a map's start and going",
+          "Брижі від вітру: за бажанням і на дорогах; при вході на карту не з'являються й не зникають",
+          "Рябь от ветра: по желанию и на дорогах; при входе на карту не появляется и не пропадает"},
+         {"«Season» → «Winter» (or «Auto»). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In "
+          "detail · N ›»: «Wind ripples on the snow» on, «Ripples on the roads too» on. Come to Prontera: the first "
+          "two or three seconds the snow is smooth, then the roads and the ripples come in together - the ripples in "
+          "patches on the streets too, over the packed snow, and they stay. «Ripples on the roads too» off: the "
+          "ripples on the open snow alone, the streets smooth, and none showing on them at a map's start and going. "
+          "uaro-graphics.log: «snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». If the ripples still "
+          "show and go at a map's start, send a report.",
+          "«Пора року» → «Зима» (або «Авто»). Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» → "
+          "«Детально · N ›»: увімкніть «Брижі від вітру на снігу» і «Брижі й на дорогах». Прийдіть у Пронтеру: "
+          "перші дві-три секунди сніг гладкий, потім дороги й брижі з'являються разом — брижі плямами й на вулицях, "
+          "поверх утоптаного снігу, і лишаються. Вимкніть «Брижі й на дорогах»: брижі лише на відкритому снігу, "
+          "вулиці гладкі, і при вході на карту на них нічого не з'являється й не зникає. У uaro-graphics.log: "
+          "«snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». Якщо брижі все ще з'являються й "
+          "зникають при вході на карту, надішліть звіт.",
+          "«Время года» → «Зима» (или «Авто»). Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
+          "карте» → «Подробно · N ›»: включите «Рябь от ветра на снегу» и «Рябь и на дорогах». Придите в Пронтеру: "
+          "первые две-три секунды снег гладкий, потом дороги и рябь появляются вместе — рябь пятнами и на улицах, "
+          "поверх утоптанного снега, и остаётся. Выключите «Рябь и на дорогах»: рябь только на открытом снегу, улицы "
+          "гладкие, и при входе на карту на них ничего не появляется и не пропадает. В uaro-graphics.log: "
+          "«snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». Если рябь всё ещё появляется и "
+          "пропадает при входе на карту, отправьте отчёт."}},
         {"payon_river_line_25b43", "3.0.25-beta.43", "view3d.one_sea",
          {"Payon's south river in the 3D view: no thin bright line where it ends",
           "Південна річка в Пайоні в 3D-режимі: без тонкої світлої лінії там, де вона закінчується",

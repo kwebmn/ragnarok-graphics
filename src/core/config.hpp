@@ -736,6 +736,9 @@ struct EffectSettings {
     bool seasonSnowdrifts = false;   // seasons: drifts by the walls, round the trees, the rocks and the cliffs
     bool seasonDriftPosts = false;   // seasons: snow heaped round the posts' and the lamps' feet
     bool seasonSnowRipples = false;  // seasons: the wind's ripples on the open snow
+    // 3.0.25-beta.44 (the owner 11.12 on the ripples a map showed with going a few seconds later, «прикольно» - «1»):
+    // off until chosen
+    bool seasonRoadRipples = false;  // seasons: the ripples over the packed roads and paths too
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground

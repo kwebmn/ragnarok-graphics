@@ -111,7 +111,7 @@ const EffectLayout kEffects[] = {
       "effects.season_autumn", "effects.season_ui",
       "effects.season_login", "effects.season_minimap", "effects.season_icicles", "effects.season_breath",
       "effects.season_sakura", "effects.season_snowdrifts", "effects.season_drift_posts",
-      "effects.season_snow_ripples"},
+      "effects.season_snow_ripples", "effects.season_road_ripples"},
      {"effects.season_fade", "effects.season_drift_height"},
      {},
      2},  // 1.20; 3.0.25-beta.4: the winter's roads, paths and trees; .5 its air; .6 the

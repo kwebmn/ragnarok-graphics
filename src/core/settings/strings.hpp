@@ -333,6 +333,7 @@ enum class Text : uint16_t {
     FxSeasonFlurries, FxSeasonFlurriesHint, FxSeasonLight, FxSeasonLightHint,
     FxSeasonSnowdrifts, FxSeasonSnowdriftsHint, FxSeasonDriftPosts, FxSeasonDriftPostsHint,  // 3.0.25-beta.35
     FxSeasonSnowRipples, FxSeasonSnowRipplesHint, FxSeasonDriftHeight, FxSeasonDriftHeightHint,
+    FxSeasonRoadRipples, FxSeasonRoadRipplesHint,  // 3.0.25-beta.44
     FxSeasonRoadSnow, FxSeasonRoadSnowHint, FxRoadSnowAsNow, FxRoadSnowSunk, FxRoadSnowBanks,
     FxHoliday,
     FxHolidayHint, FxHolidayAuto, FxHolidayAlways, FxHolidayNever, FxSeasonFade,

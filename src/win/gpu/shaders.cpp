@@ -4740,7 +4740,9 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float patch = smoothstep(0.48, 0.68, valueNoise(w.xz * 0.025 + 8.8));
                 // none where a pixel spans a third of a crest (far off, the 3D view's distance)
                 float foot = 0.5 * max(length(r - l), length(d - u));
-                float keep = patch * (1.0 - smoothstep(0.2, 1.0, abs(h))) * (1.0 - packed) *
+                // 3.0.25-beta.44 (the owner 11.12 «1», [effects] season_road_ripples): over the packed roads and
+                // paths too (holeUz 1)
+                float keep = patch * (1.0 - smoothstep(0.2, 1.0, abs(h))) * (1.0 - packed * (1.0 - saturate(holeUz))) *
                              (1.0 - smoothstep(0.4, 0.8, foot)) * onGround * snowUp * holeH;
                 if (keep > 0.0) {
                     float t0 = ripplePhase(w.xz, wd);

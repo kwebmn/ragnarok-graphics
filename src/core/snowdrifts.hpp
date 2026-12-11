@@ -93,12 +93,21 @@ constexpr int kHeightLeast = 25, kHeightMost = 200;
 // ground_life_ps's numbers for the drifts: the walls' (holeX) and the posts' (holeY) height 0 none - a full drift's
 // share by the winter (heightBySnow) times the slider; the wind's ripples (holeH) 0-1; the road's kind (holeZ, a
 // RoadSnow; 0 with no snow); `deep` the winter's share by the slider alone (holeF: the sunk road's, the banks'); the
-// map's wind (holeG, holeUy). No snow lying (March's thaw): none of them
+// map's wind (holeG, holeUy). No snow lying (March's thaw): none of them. 3.0.25-beta.44 (the owner 11.12 on the
+// ripples a map showed with going a few seconds later, «прикольно» - «1»): `roadRipples` 1 the ripples over the packed
+// snow of the roads and the paths too (holeUz; [effects] season_road_ripples) - with the ripples alone
 struct Look {
     float walls = 0.0f, posts = 0.0f, ripples = 0.0f, road = 0.0f, deep = 0.0f;
     float windX = 0.0f, windZ = -1.0f;
+    float roadRipples = 0.0f;
 };
-Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, float snowLying, Wind wind);
+Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, float snowLying, Wind wind,
+            bool roadRipples = false);
+// 3.0.25-beta.44 (the owner 11.12 «и 2»: nothing showing at a map's start and going): the ripples' share now (holeH) -
+// they wait for the map's cells while the ways that leave them out are wanted (the roads, the paths, the drifts: none
+// known till the cells come, 2-3 s after the map shows - the ripples lay on the streets and went), eased in with them
+// (`waysEase`, the ways' own clock, trodden::WaysClock); none wanted, or the cells failed: whole at once
+float ripplesNow(float ripples, bool waysWanted, bool cellsFailed, float waysEase);
 // What the log's «snowdrifts: on MAP» line tells, as flags (0 = nothing to tell): told again on the same map when
 // they change. `waiting` = the drifts' cells wanted but not on the card yet (the walls, the posts and the roads none
 // until they come - 11.12 prt_fild08 told «by the walls 0.00» with all on); the winter's depth is not a change

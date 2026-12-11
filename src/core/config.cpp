@@ -244,6 +244,7 @@ EffectSettings effectsOff() {
     e.seasonFlurries = e.seasonLight = false;  // 3.0.25-beta.15
     e.seasonSakura = false;  // 3.0.25-beta.14: the game's sakura as the game shows it
     e.seasonSnowdrifts = e.seasonDriftPosts = e.seasonSnowRipples = false;  // 3.0.25-beta.35
+    e.seasonRoadRipples = false;  // 3.0.25-beta.44
     e.seasonGrass = e.pollen = e.indoorDust = e.rainSplashes = e.desertHeat = e.sandstorm = false;
     e.moonLight = e.firefliesLight = e.moonBeams = e.lightOrbs = false;  // 2.7.18; 2.7.20; 2.7.25
     e.portalNew = false;  // 2.7.48
