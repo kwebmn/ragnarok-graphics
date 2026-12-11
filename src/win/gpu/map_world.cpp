@@ -13,6 +13,7 @@
 #include "core/airships.hpp"
 #include "core/garlands.hpp"
 #include "core/vessels.hpp"
+#include "core/sleigh.hpp"
 #include "core/config.hpp"
 #include "core/far_tiles.hpp"
 #include "core/full_colour.hpp"
@@ -108,6 +109,7 @@ struct MapWorld::Shared {
     std::unique_ptr<OwnGround> doneOwn;
     std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
     std::shared_ptr<const VesselModels> vessels;  // 3.0.24-beta.131: likewise
+    std::shared_ptr<const SleighModel> sleigh;     // 3.0.25-beta.46: likewise
     bool doneOk = false;
     bool doneReady = false;
     uint32_t askSerial = 0, doneSerial = 0;  // 3.0.6-beta.3: each ask's number, the finished read's
@@ -315,6 +317,7 @@ void MapWorld::poll() {
     EnterCriticalSection(&shared_->lock);
     if (!airship_ && shared_->airship) airship_ = shared_->airship;  // 3.0.24-beta.74
     if (!vessels_ && shared_->vessels) vessels_ = shared_->vessels;  // 3.0.24-beta.131
+    if (!sleigh_ && shared_->sleigh) sleigh_ = shared_->sleigh;      // 3.0.25-beta.46
     const bool fresh = shared_->doneReady && shared_->doneName == shown_;
     if (shared_->doneReady && shared_->doneName == shown_) {
         world_ = std::move(shared_->done);
@@ -438,6 +441,7 @@ void MapWorld::loop() {
     std::string warpsFrom;
     bool airshipTried = false;  // 3.0.24-beta.74
     bool vesselsTried = false;  // 3.0.24-beta.131
+    bool sleighTried = false;   // 3.0.25-beta.46
     for (;;) {
         WaitForSingleObject(shared_->wake, INFINITE);
         EnterCriticalSection(&shared_->lock);
@@ -618,6 +622,64 @@ void MapWorld::loop() {
                      missing.c_str());
             EnterCriticalSection(&shared_->lock);
             shared_->vessels = std::move(made);
+            LeaveCriticalSection(&shared_->lock);
+        }
+        // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6»; core/sleigh): Lutie's sleigh, its reindeer and Santa with
+        // the run's first map - the model as the airship's at kScale, the NPCs' sprites as the game has them (their
+        // palette pictures with mipmaps, their actions)
+        if (!sleighTried) {
+            sleighTried = true;
+            auto made = std::make_shared<SleighModel>();
+            std::vector<uint8_t> mb;
+            rsm::Model file;
+            std::string why;
+            unsigned read = 0;
+            if (readGame(std::string("data\\model\\") + sleigh::kModel, mb) &&
+                rsm::parse(mb.data(), mb.size(), file, why)) {
+                rsw::Model at;
+                at.file = sleigh::kModel;
+                at.scale[0] = at.scale[1] = at.scale[2] = sleigh::kScale;
+                std::vector<std::string> names;
+                made->sleigh.mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
+                for (const std::string& t : names) {
+                    made->sleigh.pictures.push_back(picture(t, true));
+                    read += made->sleigh.pictures.back().levels.empty() ? 0 : 1;
+                }
+            }
+            const auto sprite = [&](const char* base, SleighModel::Sprite& into) {
+                std::vector<uint8_t> sb, ab;
+                spritefile::Sprite sp;
+                if (!readGame(std::string(base) + ".spr", sb) || !readGame(std::string(base) + ".act", ab) ||
+                    !spritefile::readSpr(std::string(sb.begin(), sb.end()), sp) ||
+                    !spritefile::readAct(std::string(ab.begin(), ab.end()), into.act))
+                    return false;
+                for (const spritefile::Image& im : sp.palette) {
+                    OwnGround::Picture pic;
+                    pic.width = im.w;
+                    pic.height = im.h;
+                    if (im.w > 0 && im.h > 0) pic.levels.push_back(im.argb);
+                    int pw = im.w, ph = im.h;
+                    while (!pic.levels.empty() && (pw > 1 || ph > 1)) {
+                        std::vector<uint32_t> half;
+                        int hw = 0, hh = 0;
+                        full_colour::halve(pic.levels.back(), pw, ph, half, hw, hh);
+                        if (half.empty()) break;
+                        pic.levels.push_back(std::move(half));
+                        pw = hw, ph = hh;
+                    }
+                    into.pictures.push_back(std::move(pic));
+                }
+                return !into.pictures.empty() && !into.act.actions.empty();
+            };
+            const bool deer = sprite(sleigh::kReindeerSprite, made->reindeer);
+            const bool santa = sprite(sleigh::kSantaSprite, made->santa);
+            LOG_INFO("sleigh: Lutie's sleigh read - %u triangles, %u of %u pictures%s%s; its reindeer %s, Santa %s",
+                     unsigned(made->sleigh.mesh.indices.size() / 3), read, unsigned(made->sleigh.pictures.size()),
+                     why.empty() ? "" : " - ", why.c_str(), deer ? "read" : "not read", santa ? "read" : "not read");
+            if (!deer) made->reindeer = SleighModel::Sprite{};
+            if (!santa) made->santa = SleighModel::Sprite{};
+            EnterCriticalSection(&shared_->lock);
+            shared_->sleigh = std::move(made);
             LeaveCriticalSection(&shared_->lock);
         }
         // 2.6.18: its ground's heights, where its .rsw came from or after it (the walls between a fire and a shadow)

@@ -143,6 +143,9 @@ public:
     const AirshipModel* airship() const { return airship_.get(); }
     // 3.0.24-beta.131 (core/vessels): the ships' and boats' models, read with the run's first map; null until then
     const VesselModels* vessels() const { return vessels_.get(); }
+    // 3.0.25-beta.46 (core/sleigh): Lutie's sleigh, its reindeer and Santa, read with the run's first map; null until
+    // then
+    const SleighModel* sleigh() const { return sleigh_.get(); }
     void ownPicturesUp();
     // 3.0.6-beta.3: the last read asked for not taken yet (asked, under way, or done and not polled) - «Тест графіки»
     // waits for the own world's
@@ -199,6 +202,7 @@ private:
     uint32_t ownSerial_ = 0;
     std::shared_ptr<const AirshipModel> airship_;  // 3.0.24-beta.74
     std::shared_ptr<const VesselModels> vessels_;   // 3.0.24-beta.131
+    std::shared_ptr<const SleighModel> sleigh_;     // 3.0.25-beta.46
 };
 
 }  // namespace uagfx::gpu

@@ -37,6 +37,8 @@ struct Frame {
 };
 struct Act {
     std::vector<std::vector<Frame>> actions;
+    // 3.0.25-beta.46: each action's frame interval (from 2.2; the game's 25 ms steps a frame) - none: not written
+    std::vector<float> intervals;
 };
 bool readAct(const std::string& bytes, Act& out);
 

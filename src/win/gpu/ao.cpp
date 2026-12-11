@@ -1316,6 +1316,7 @@ bool Renderer::Impl::finishWorld() {
     if (mistDue() && !applyMist()) return false;      // 0.34: far off and over the ground, before the colours
     if (sky3dDue() && !applySky3d()) return false;    // 3.0.19-beta.6: the 3D view's sky and haze
     if (airshipsDue() && !drawAirships()) return false;  // 3.0.24-beta.74: past the haze, their own
+    if (sleighDue() && !drawSleigh()) return false;      // 3.0.25-beta.46: Santa's, in the holiday's nights
     // 3.0.25-beta.6: a town's garlands read with it - their bulbs taken here (the torches' pass may not poll);
     // 3.0.25-beta.13: its icicles along the same eaves
     const bool wantEaves = garlandsWanted() || iciclesWanted();

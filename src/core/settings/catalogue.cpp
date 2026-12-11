@@ -87,7 +87,10 @@ const EffectNeed kEffectNeeds[] = {
     // 3.0.21-beta.12: the 3D view's icons stand on the character block
     {"interface.view3d_buttons", "interface.character"},
     {"interface.party_buffs", "interface.party"},  // 3.0.25-beta.24: the buffs stand on the party panel
-    {"effects.season_road_ripples", "effects.season_snow_ripples"}};  // 3.0.25-beta.44: a part of the ripples
+    {"effects.season_road_ripples", "effects.season_snow_ripples"},  // 3.0.25-beta.44: a part of the ripples
+    // 3.0.25-beta.46: the sleigh's parts; its bells one of the world's sounds
+    {"effects.holiday_sleigh_trail", "effects.holiday_sleigh"},
+    {"effects.holiday_sleigh_bells", "effects.holiday_sleigh"},  {"effects.holiday_sleigh_bells", "sound.ambience"}};
 
 // A key as a pointer that stays (a Need holds one): the strings made while the groups are built are kept here
 const char* keep(const std::string& key) {
@@ -465,8 +468,12 @@ std::vector<Group> build() {
             if (r.key == "effects.torch_shadows" || r.key == "effects.world_reflections")
                 r.needs.push_back(Need{NeedKind::Remaster});
             if (r.key == "effects.aura") r.nextMap = true;
-            // 3.0.25-beta.46: the first star in the 3D view's sky alone
+            // 3.0.25-beta.46: the first star in the 3D view's sky alone; the sleigh there, by Direct3D 12 alone
             if (r.key == "effects.holiday_star") r.needs.push_back(Need{NeedKind::View3d});
+            if (r.key == "effects.holiday_sleigh") {
+                r.needs.push_back(Need{NeedKind::View3d});
+                r.needs.push_back(Need{NeedKind::Direct3D12});
+            }
         }
     return out;
 }
@@ -654,8 +661,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
                fireworks = r.key == "effects.holiday_fireworks", snowmen = r.key == "effects.holiday_snowmen",
                music = r.key == "effects.holiday_music";  // 3.0.25-beta.21: the snowmen, Lutie's tune
     const bool townTrees = r.key == "effects.holiday_town_trees", star = r.key == "effects.holiday_star";  // .46
-    const bool hats = r.key == "effects.holiday_hats";
-    if (garlands || tree || fireworks || snowmen || music || townTrees || star || hats) {
+    const bool hats = r.key == "effects.holiday_hats", sleighRow = r.key == "effects.holiday_sleigh";
+    if (garlands || tree || fireworks || snowmen || music || townTrees || star || hats || sleighRow) {
         const int choice = shown.effects.holiday;
         if (choice == holiday::kNever)
             parts.push_back(tr(l, Text::WhyHolidayNever));
@@ -670,6 +677,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
         if (music) parts.push_back(tr(l, Text::WhyHolidayMusic));
         if (townTrees) parts.push_back(tr(l, Text::WhyHolidayTownTrees));
         if (hats) parts.push_back(tr(l, Text::WhyHolidayHats));
+        if (sleighRow) parts.push_back(tr(l, Text::WhyHolidaySleigh));
     }
     // 3.0.25-beta.14: the game's own sakura - its two places and the trees' blossom there (core/game_weather)
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));

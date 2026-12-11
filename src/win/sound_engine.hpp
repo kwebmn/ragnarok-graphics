@@ -29,5 +29,9 @@ void configureAmbience(bool on, int volume);
 // the seasons on the map ([effects] seasons), its season (season: 0 the calendar's), the wind and the birds quiet
 // (season_wind), the steps' crunch (season_crunch). The snow by the map as the renderer's (core/seasons.hpp)
 void configureWinter(bool seasons, int season, bool wind, bool crunch);
+// 3.0.25-beta.46 (core/sleigh): the renderer draws Santa's sleigh now and its bells are wanted (their switch with the
+// sleigh's, the seasons, the holiday's days, the night, the 3D view outdoors on Direct3D 12) - heard with the world's
+// sounds while it crosses the sky, by the same clock
+void setSleigh(bool flying);
 
 }  // namespace uagfx::win::audio

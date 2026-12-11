@@ -725,6 +725,12 @@ struct EffectSettings {
     // in the holiday's days, on this client alone (core/holiday_hats, win/holiday_hats) - its own box, off until he
     // looks
     bool holidayHats = false;  // seasons, the holiday: Santa hats on the characters
+    // 3.0.25-beta.46 (the Christmas ideas' 1): Santa's sleigh across the 3D view's night sky in the holiday's days -
+    // Lutie's model, its reindeer and Santa, its bells (core/sleigh, win/gpu/sleigh, win/sound_engine) - its own box,
+    // off until he looks
+    bool holidaySleigh = false;  // seasons, the holiday: Santa's sleigh in the night sky
+    bool holidaySleighTrail = true;  // its golden trail (a part of it: on, as it was drawn)
+    bool holidaySleighBells = true;  // its bells (a part of it, with the world's sounds: on)
     // 3.0.25-beta.7 (the seasons page's 10, 11, 26-28): spring's blossom, the bright autumn, the winter's interface,
     // its login screen (and the launcher's), its minimap - each its own box under the seasons
     bool seasonBlossom = true;  // seasons: some crowns in bloom in spring, whole, white to pink (core/trees)

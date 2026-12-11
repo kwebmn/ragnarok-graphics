@@ -77,6 +77,22 @@ std::string act(int layers, bool mirror, int x2 = 0, bool anchor = false, int ax
 
 }  // namespace
 
+// 3.0.25-beta.46 (core/sleigh: Santa's own pace): an action's frame interval (from 2.2, after the events' names) -
+// the game's 25 ms steps a frame
+TEST(sprite_file_reads_the_actions_intervals) {
+    std::string s = act(1, false);
+    put(s, 0, 4);  // no events
+    float two = 2.0f;
+    uint32_t f = 0;
+    std::memcpy(&f, &two, 4);
+    put(s, f, 4);
+    spritefile::Act a;
+    CHECK(spritefile::readAct(s, a));
+    CHECK(a.intervals.size() == 1 && a.intervals[0] == 2.0f);
+    CHECK(spritefile::readAct(act(1, false), a));  // none written: none read, the frames all the same
+    CHECK(a.intervals.empty() && a.actions.size() == 1);
+}
+
 TEST(sprite_file_reads_pictures_and_frames) {
     spritefile::Sprite sp;
     CHECK(spritefile::readSpr(spr(), sp));

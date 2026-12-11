@@ -156,6 +156,13 @@ bool readAct(const std::string& bytes, Act& out) {
         a.actions.push_back(std::move(list));
     }
     if (!in.ok) return false;
+    // 3.0.25-beta.46: the events' names (from 2.1), then each action's interval (from 2.2) - when written
+    if (version >= 0x202 && in.has(4)) {
+        const uint32_t events = in.u(4);
+        if (events <= 1024) in.skip(size_t(events) * 40);
+        for (size_t n = 0; n < a.actions.size() && in.has(4); ++n) a.intervals.push_back(in.f32());
+        if (!in.ok || a.intervals.size() != a.actions.size()) a.intervals.clear();
+    }
     out = std::move(a);
     return true;
 }

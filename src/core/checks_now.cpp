@@ -52,6 +52,42 @@ const std::vector<Check>& all() {
         // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
         // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
         // roads and stay
+        // 3.0.25-beta.46 (the Christmas ideas' 1): Santa's sleigh across the 3D view's night sky - Lutie's model,
+        // its reindeer and Santa, its trail and bells (their own boxes under it); off by default
+        {"sleigh_25b46", "3.0.25-beta.46", "effects.holiday_sleigh",
+         {"Santa's sleigh across the 3D view's night sky",
+          "Сани Санти в нічному небі 3D-режиму",
+          "Сани Санты в ночном небе 3D-режима"},
+         {"Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» on → «In detail · N ›»: tick «Santa's "
+          "sleigh in the night sky» (its «The sleigh's golden trail» and «The sleigh's bells» are on); before 15.12 "
+          "also «Holiday» → «Always». For the bells: Alt+O → «Sound and notifications» → «Sound» → «Sounds of the "
+          "world». Direct3D 12. On an open map at night (or «Clock» → «Sunset 18:30», Ctrl+Shift+T - the time runs, "
+          "Ctrl+Shift+T again when it is dark) in the 3D view (Ctrl+Shift+V) look ahead: within two and a half "
+          "minutes the sleigh comes from the left or the right, high over the land a way off, and crosses the sky in "
+          "about 45 s - two pairs of Lutie's reindeer ahead on reins, Santa in it, golden sparks falling behind; the "
+          "bells come from its side, loudest as it passes in front, and go to the other. uaro-graphics.log: «sleigh: "
+          "Lutie's sleigh read - ...», «sleigh: ... - Santa's sleigh crosses the sky from the left ...», «world "
+          "sounds: the sleigh's bells - pass N, from the left». The box off: the sky as before.",
+          "Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» увімкнені → «Детально · N ›»: позначте "
+          "«Сани Санти в нічному небі» («Золотий слід за санями» і «Дзвіночки саней» під ними увімкнені); до 15.12 ще "
+          "«Свято» → «Завжди». Для дзвіночків: Alt+O → «Звук і сповіщення» → «Звук» → «Звуки світу». Direct3D 12. На "
+          "відкритій карті вночі (або «Годинник» → «Захід 18:30», Ctrl+Shift+T — час біжить, Ctrl+Shift+T ще раз, "
+          "коли стемніє) у 3D-режимі (Ctrl+Shift+V) дивіться вперед: протягом двох з половиною хвилин зліва або справа "
+          "з'являються сани, високо над землею трохи віддалік, і за ~45 с перетинають небо — попереду дві пари оленів "
+          "Лютьє на віжках, у санях Санта, позаду сиплються золоті іскри; дзвіночки чути з їхнього боку, найгучніше, "
+          "коли пролітають попереду, і йдуть на інший бік. У uaro-graphics.log: «sleigh: Lutie's sleigh read - ...», "
+          "«sleigh: ... - Santa's sleigh crosses the sky from the left ...», «world sounds: the sleigh's bells - pass "
+          "N, from the left». Галочку знято — небо як раніше.",
+          "Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на карте» включены → «Подробно · N ›»: "
+          "отметьте «Сани Санты в ночном небе» («Золотой след за санями» и «Бубенцы саней» под ними включены); до "
+          "15.12 ещё «Праздник» → «Всегда». Для бубенцов: Alt+O → «Звук и уведомления» → «Звук» → «Звуки мира». "
+          "Direct3D 12. На открытой карте ночью (или «Часы» → «Закат 18:30», Ctrl+Shift+T — время бежит, Ctrl+Shift+T "
+          "ещё раз, когда стемнеет) в 3D-режиме (Ctrl+Shift+V) смотрите вперёд: в течение двух с половиной минут "
+          "слева или справа появляются сани, высоко над землёй чуть поодаль, и за ~45 с пересекают небо — впереди две "
+          "пары оленей Лютье на вожжах, в санях Санта, позади сыплются золотые искры; бубенцы слышны с их стороны, "
+          "громче всего, когда пролетают впереди, и уходят на другую сторону. В uaro-graphics.log: «sleigh: Lutie's "
+          "sleigh read - ...», «sleigh: ... - Santa's sleigh crosses the sky from the left ...», «world sounds: the "
+          "sleigh's bells - pass N, from the left». Галочка снята — небо как раньше."}},
         // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats on the characters with nothing on top of the head,
         // on this client alone - their own box, off by default
         {"santa_hats_25b46", "3.0.25-beta.46", "effects.holiday_hats",

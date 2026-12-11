@@ -4,6 +4,7 @@
 #include <xaudio2.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -14,6 +15,7 @@
 #include "core/living.hpp"
 #include "core/outdoors.hpp"
 #include "core/seasons.hpp"
+#include "core/sleigh.hpp"
 #include "core/trees.hpp"
 #include "core/winter_sound.hpp"
 #include "core/audio_output.hpp"
@@ -116,6 +118,13 @@ struct Engine {
     float stepAt[3] = {0, 0, 0}, stepWalked = 0.0f;
     bool stepKnown = false;
     uint64_t stepMoved = 0;
+    // 3.0.25-beta.46 (core/sleigh): the sleigh's bells - their loop, its voice, how loud now (eased), the pass heard
+    std::vector<int16_t> bellsPcm;
+    IXAudio2SourceVoice* bells = nullptr;
+    bool bellsGoing = false;
+    float bellsLevel = 0.0f;
+    uint64_t bellsLast = 0;
+    int64_t bellsPass = -1;
 };
 
 Engine& engine() {
@@ -220,6 +229,10 @@ void stop(Engine& e) {
         if (c) c->DestroyVoice();
         c = nullptr;
     }
+    if (e.bells) e.bells->DestroyVoice();  // 3.0.25-beta.46
+    e.bells = nullptr;
+    e.bellsGoing = false;
+    e.bellsLevel = 0.0f;
     if (e.reverb) e.reverb->DestroyVoice();
     e.reverb = nullptr;
     if (e.master) e.master->DestroyVoice();
@@ -375,14 +388,14 @@ void quietAmbient(Engine& e) {
 // 3.0.25-beta.6: a mono voice of ours (core/winter_sound's 16-bit at kWinterRate) straight on the master, in the
 // middle of the speakers
 constexpr UINT32 kWinterRate = 22050;
-IXAudio2SourceVoice* winterVoice(Engine& e) {
+IXAudio2SourceVoice* winterVoice(Engine& e, UINT32 rate = kWinterRate) {  // 3.0.25-beta.46: the bells' 44100
     WAVEFORMATEX f{};
     f.wFormatTag = WAVE_FORMAT_PCM;
     f.nChannels = 1;
-    f.nSamplesPerSec = kWinterRate;
+    f.nSamplesPerSec = rate;
     f.wBitsPerSample = 16;
     f.nBlockAlign = 2;
-    f.nAvgBytesPerSec = kWinterRate * 2;
+    f.nAvgBytesPerSec = rate * 2;
     XAUDIO2_SEND_DESCRIPTOR send{0, e.master};
     XAUDIO2_VOICE_SENDS list{1, &send};
     IXAudio2SourceVoice* made = nullptr;
@@ -461,6 +474,61 @@ void winterFrame(Engine& e, const float at[3], float volume, uint64_t now) {
     b.pAudioData = reinterpret_cast<const BYTE*>(pcm.data());
     v->SetVolume(volume * 0.5f * e.winterNow, XAUDIO2_COMMIT_NOW);
     if (SUCCEEDED(v->SubmitSourceBuffer(&b, nullptr)) && SUCCEEDED(v->Start(0, XAUDIO2_COMMIT_NOW))) ++e.crunched;
+}
+
+// 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 1; core/sleigh): the sleigh's bells while
+// the renderer draws it (setSleigh: the context's word, their own box) - one of the world's sounds (their switch and
+// share of the game's effects' volume, as the winter's wind); by the same clock as its passes (GetTickCount64),
+// louder as it nears the middle of its pass, from the side it comes from to the side it goes to
+std::atomic<bool> g_sleighFlying{false};
+constexpr UINT32 kBellsRate = 44100;
+constexpr float kBellsLoud = 0.45f;  // of the world's sounds' volume, the sleigh at its nearest
+void sleighFrame(Engine& e, uint64_t now) {
+    double along = 0.0;
+    const int64_t pass = e.ambience && g_sleighFlying.load() ? sleigh::passAt(double(now) / 1000.0, along) : -1;
+    const bool sounding = *reinterpret_cast<const int*>(uintptr_t(kSoundMode)) != 0 &&
+                          *reinterpret_cast<const int*>(uintptr_t(kEffectsOn)) != 0;
+    const float volume =
+        sounding ? float(std::clamp(*reinterpret_cast<const int*>(uintptr_t(kEffectsVolume)), 0, 127)) / 127.0f *
+                       float(std::clamp(e.ambienceVolume, 0, 100)) / 100.0f
+                 : 0.0f;
+    const float wanted = pass >= 0 ? volume * kBellsLoud * sleigh::bellsGain(along) : 0.0f;
+    // eased (a pass met mid-way, the 3D view turned on or off): half a second from silence to full
+    const float dt = e.bellsLast ? float(std::min<uint64_t>(now - e.bellsLast, 250)) / 1000.0f : 0.0f;
+    e.bellsLast = now;
+    e.bellsLevel += std::clamp(wanted - e.bellsLevel, -2.0f * dt, 2.0f * dt);
+    const bool ringing = e.bellsLevel > 0.001f || wanted > 0.0f;
+    if (ringing && !e.bells) {
+        if (e.bellsPcm.empty()) e.bellsPcm = sleigh::bellsLoop(int(kBellsRate));
+        e.bells = winterVoice(e, kBellsRate);
+        if (e.bells) {
+            XAUDIO2_BUFFER b{};
+            b.AudioBytes = UINT32(e.bellsPcm.size() * 2);
+            b.pAudioData = reinterpret_cast<const BYTE*>(e.bellsPcm.data());
+            b.LoopCount = XAUDIO2_LOOP_INFINITE;
+            if (FAILED(e.bells->SubmitSourceBuffer(&b, nullptr))) {
+                e.bells->DestroyVoice();
+                e.bells = nullptr;
+            }
+        }
+    }
+    if (!e.bells) return;
+    if (ringing != e.bellsGoing) {
+        if (ringing) e.bells->Start(0, XAUDIO2_COMMIT_NOW);
+        else e.bells->Stop(0, XAUDIO2_COMMIT_NOW);
+        e.bellsGoing = ringing;
+    }
+    if (pass >= 0 && pass != e.bellsPass) {
+        e.bellsPass = pass;
+        LOG_INFO("world sounds: the sleigh's bells - pass %lld, from the %s", static_cast<long long>(pass),
+                 sleigh::leftToRight(pass) ? "left" : "right");
+    }
+    if (pass >= 0) {
+        float pan[16] = {};
+        sound::pan(sleigh::bellsAzimuth(along, sleigh::leftToRight(pass)), e.angles, pan);
+        e.bells->SetOutputMatrix(e.master, 1, e.outChannels, pan, XAUDIO2_COMMIT_NOW);
+    }
+    e.bells->SetVolume(e.bellsLevel, XAUDIO2_COMMIT_NOW);
 }
 
 // 3.0.4-beta.7 (the user's idea 6): the map's own sounds around the character - its .rsw's sound objects (read at
@@ -577,6 +645,8 @@ void configureAmbience(bool on, int volume) {
     e.ambience = on;
     e.ambienceVolume = volume;
 }
+
+void setSleigh(bool flying) { g_sleighFlying.store(flying); }
 
 void configureWinter(bool seasons, int season, bool wind, bool crunch) {
     Engine& e = engine();
@@ -707,6 +777,7 @@ void frame(bool foreground, const std::string& map, float others) {
         setRoom(e, sound::roomOf(map));
     }
     if (e.ambience) ambienceFrame(e, map, GetTickCount64());  // 3.0.4-beta.7
+    sleighFrame(e, GetTickCount64());  // 3.0.25-beta.46: after the world's sounds off too - the bells fade out
     if (foreground != e.front || std::fabs(others - e.others) > 0.01f) {
         e.front = foreground;
         e.others = others;
