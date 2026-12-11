@@ -132,7 +132,11 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // 3.0.24-beta.73 (R-RSEB5W; the census: raised rims on 92 maps): a neighbour's at the real ground's height alone, a
 // filler over it (izlude's band at the editor's 0, 45 over its sea) laid down to it; 3.0.25-beta.30 (hugel's rim):
 // ours too - the faces over it of our own ground left out (healOurBand), no ridge over the black left to hide
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr);
+// 3.0.25-beta.43 (payon's south river, the desktop check 11.12): the surface taken a real picture's beside it before
+// the wet filler's (BLACK.BMP under the water: not healed, the real ground's - a black band at the river's end); the
+// lid `lift` over the ground (our band's, healOurBand: none - nothing under it to stand over)
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr,
+                  float lift = kHealLift);
 // 3.0.24-beta.62 (the neighbours' water): whether g is a sea's map - of the corners of its ground's edge (its cells
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes

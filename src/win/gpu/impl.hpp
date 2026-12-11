@@ -1586,6 +1586,7 @@ struct Renderer::Impl {
         standingSprites.clear();  // 3.0.16-beta.18
         frameCrowns.clear();
         waterLevelNoted = false;
+        dropStaleWaterNote();  // 3.0.25-beta.43
         shaftsDone = false;  // 0.73
         shaftLights = 0;
         heatDone = false;
@@ -2523,6 +2524,11 @@ struct Renderer::Impl {
     void noteWaterLevel(const FrameRecord& rec, const DrawCmd& d);
     float waterLevel = 0.0f;  // the last water seen, its height in the world (up is -y)
     std::string planeToldFor;  // 3.0.24-beta.107: the map the mirror's plane was told for
+    // 3.0.25-beta.43: the map a water draw's corners far from its file's level (noteWaterLevel), a step on dry ground's
+    // splash left out (applyCritters) were told for, and how many times
+    std::string farWaterMap, drySplashMap;
+    int farWaterTold = 0, drySplashTold = 0;
+    void dropStaleWaterNote();  // draw.cpp: a level noted before the map's file was read, not its water
     std::string snowLineToldFor;  // 3.0.25-beta.11: the map the snow's water line was told for
     std::string driftsToldFor;    // 3.0.25-beta.35: the map the drifts were told for
     int driftsTold = 0;           // 3.0.25-beta.36: what was told (snowdrifts::toldOf)

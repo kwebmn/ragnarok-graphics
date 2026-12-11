@@ -91,6 +91,14 @@ struct Frame {
 // from it. false for a flame with no depth.
 bool fireOf(const torch::Flame& f, const camera::Projection& p, const float viewToWorld[12], Point& out);
 
+// 2.7.35: a step into the water - one wades there, the step on the bed: its height (up is -y) from 0.2 over the water
+// to 20 under it (deeper: a special map's floor, no place to wade). Drops fly up from it (World::update)
+bool wades(float stepY, float waterLevel);
+// 3.0.25-beta.43 (the desktop check 11.12: splashes on prt_fild00's dry road, its ground at 3, its water at 12):
+// whether the map's own ground at a step lies over the map's water by more than a unit - no splash there, whatever
+// height was noted for the step; false when either is not known
+bool dryGround(bool groundKnown, float ground, bool waterKnown, float waterLevel);
+
 class World {
 public:
     void setPlace(const living::Place& p);  // a new map: everything goes

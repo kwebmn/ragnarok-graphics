@@ -2978,6 +2978,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     heatSpots_.clear();
     embers_.clear();
     groundLifeDone_ = grassDone_ = waterLevelNoted_ = false;  // 2.5.4
+    dropStaleWaterNote();  // 3.0.25-beta.43
     grass3dDone_ = false;  // 3.0.19-beta.37
     frameCrowns_.clear();
     critterFires_.clear();
@@ -3612,6 +3613,22 @@ void Renderer11::applyFloorReflections() {
     worldPass(halfOverPs_, c, 0, 4, nullptr, floor_.srv);
 }
 
+// 3.0.25-beta.43 (draw.cpp dropStaleWaterNote): a level noted before the map's file was read not its water - dropped
+void Renderer11::dropStaleWaterNote() {
+    const rsw::World* rw = mapWorld_.world();
+    const bool fileKnown = rw && rw->waterKnown;
+    if (!water::staleNote(waterLevelKnown_, waterLevel_, waterTop_, fileKnown, fileKnown ? rw->waterLevel : 0.0f,
+                          fileKnown ? rw->waveHeight : 0.0f))
+        return;
+    if (farWaterMap_ != map_) farWaterMap_ = map_, farWaterTold_ = 0;
+    if (farWaterTold_ < 3) {
+        ++farWaterTold_;
+        LOG_INFO("water: the level noted %.2f (the highest %.2f) on %s not its water at %.2f (the file's, waves %.2f) "
+                 "- dropped (Direct3D 11)", waterLevel_, waterTop_, map_.c_str(), rw->waterLevel, rw->waveHeight);
+    }
+    waterLevelKnown_ = false;
+}
+
 // 2.5.4 (draw.cpp noteWaterLevel): the water's height in the world, from a cell of it - once a frame
 void Renderer11::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
     if (!cameraValid_ || waterLevelNoted_) return;
@@ -3623,24 +3640,46 @@ void Renderer11::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
     const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
     const float* m = viewToWorld_;
     const float vz = 1.0f / xyzw[3], vx = (xyzw[0] - p.cx) * vz / p.f0, vy = (xyzw[1] - p.cy) * vz / p.f1;
-    waterLevel_ = vx * m[1] + vy * m[4] + vz * m[7] + m[10];
+    float ys[4] = {vx * m[1] + vy * m[4] + vz * m[7] + m[10], 0.0f, 0.0f, 0.0f};
+    int seen = 1;
     // 2.7.3 (draw.cpp noteWaterLevel): the highest any corner has come on this map - the grass's line, steady while
     // the waves lift the water and let it fall
     const size_t stride = FrameRecord::stride(d.fvf);
-    float top = waterLevel_;
+    float top = ys[0];
     for (uint32_t k = 1; k < 4 && k < d.vertexCount; ++k) {
         if (d.vertexOffset + k * stride + 16 > v.size()) break;
         float c[4];
         std::memcpy(c, v.data() + d.vertexOffset + k * stride, sizeof c);
         if (c[3] <= 0.0f) continue;
         const float cz = 1.0f / c[3], cx = (c[0] - p.cx) * cz / p.f0, cy = (c[1] - p.cy) * cz / p.f1;
-        top = std::min(top, cx * m[1] + cy * m[4] + cz * m[7] + m[10]);  // up is -y
+        ys[seen] = cx * m[1] + cy * m[4] + cz * m[7] + m[10];
+        top = std::min(top, ys[seen++]);  // up is -y
     }
+    // 3.0.25-beta.43 (draw.cpp noteWaterLevel): a corner far from the map's file's level is not its water - nothing
+    // noted from this draw; told three times a map
+    const rsw::World* rw = mapWorld_.world();
+    const bool fileKnown = rw && rw->waterKnown;
+    for (int k = 0; k < seen; ++k) {
+        if (water::ofMapsWater(ys[k], fileKnown, fileKnown ? rw->waterLevel : 0.0f, fileKnown ? rw->waveHeight : 0.0f))
+            continue;
+        if (farWaterMap_ != map_) farWaterMap_ = map_, farWaterTold_ = 0;
+        if (farWaterTold_ < 3) {
+            ++farWaterTold_;
+            LOG_INFO("water: a draw's corners far from %s's water at %.2f (the file's, waves %.2f) - %.1f %.1f "
+                     "%.1f %.1f (%d seen): not its water, nothing noted from it (%u vertices, %u indices, primitive "
+                     "%u; its first on the screen %.0f,%.0f w %.5f; the eye %.0f,%.0f,%.0f; the 3D view %s) "
+                     "(Direct3D 11)",
+                     map_.c_str(), rw->waterLevel, rw->waveHeight, ys[0], ys[1], ys[2], ys[3], seen, d.vertexCount,
+                     d.indexCount, unsigned(d.primitive), xyzw[0], xyzw[1], xyzw[3], m[9], m[10], m[11],
+                     camera::wideView() ? "on" : "off");
+        }
+        return;
+    }
+    waterLevel_ = ys[0];
     waterTop_ = waterLevelKnown_ ? std::min(waterTop_, top) : top;
     waterLevelNoted_ = waterLevelKnown_ = true;
     // 3.0.24-beta.107 (draw.cpp noteWaterLevel): the mirror's plane the map's still water, not the corner seen
     const float corner = waterLevel_;
-    const rsw::World* rw = mapWorld_.world();
     waterLevel_ = water::mirrorPlane(corner, rw && rw->waterKnown, rw ? rw->waterLevel : 0.0f,
                                      rw ? rw->waveHeight : 0.0f);
     if (planeToldFor_ != map_) {
@@ -4323,8 +4362,29 @@ void Renderer11::applyCritters() {
             f.centre.y = p.y;
         }
     }
-    for (const footsteps::Step& s : footTracker_.steps())
-        if (s.born > crittersStepsSeen_) f.steps.push_back(critters::Point{s.x, s.y, s.z});
+    // 3.0.25-beta.43 (critters.cpp applyCritters): a step where the map's own ground lies over its water (the file's)
+    // by more than a unit splashes nothing - told three times a map when its height noted would have
+    const rsw::World* rw = mapWorld_.world();
+    const map::Axes axes = mapWorld_.axes();
+    const bool fileWater = rw && rw->waterKnown && axes.known();
+    const float fileLevel = fileWater ? float(axes.y) * rw->waterLevel : 0.0f;
+    for (const footsteps::Step& s : footTracker_.steps()) {
+        if (s.born <= crittersStepsSeen_) continue;
+        float ground = 0.0f;
+        const bool groundKnown = fileWater && mapWorld_.groundAt(s.x, s.z, ground);
+        if (critters::dryGround(groundKnown, ground, fileWater, fileLevel)) {
+            if (drySplashMap_ != map_) drySplashMap_ = map_, drySplashTold_ = 0;
+            if (waterLevelKnown_ && critters::wades(s.y, waterLevel_) && drySplashTold_ < 3) {
+                ++drySplashTold_;
+                LOG_INFO("splashes: none from a step on dry ground on %s at %.0f,%.0f - its height noted %.1f, the "
+                         "map's ground there %.1f, its water %.1f (the file's); the water's level noted %.1f "
+                         "(Direct3D 11)",
+                         map_.c_str(), s.x, s.z, s.y, ground, fileLevel, waterLevel_);
+            }
+            continue;
+        }
+        f.steps.push_back(critters::Point{s.x, s.y, s.z});
+    }
     for (const footsteps::Step& s : footTracker_.steps()) crittersStepsSeen_ = std::max(crittersStepsSeen_, s.born);
     f.fires = std::move(fires);
     f.crowns = std::move(crowns);

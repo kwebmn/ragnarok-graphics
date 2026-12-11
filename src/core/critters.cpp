@@ -29,6 +29,12 @@ float World::random() {
     return float(seed_ & 0xffffff) / float(0x1000000);
 }
 
+bool wades(float stepY, float waterLevel) { return stepY >= waterLevel - 0.2f && stepY <= waterLevel + 20.0f; }
+
+bool dryGround(bool groundKnown, float ground, bool waterKnown, float waterLevel) {
+    return groundKnown && waterKnown && ground < waterLevel - 1.0f;  // up is -y
+}
+
 bool fireOf(const torch::Flame& f, const camera::Projection& p, const float viewToWorld[12], Point& out) {
     if (f.rhw <= 0.0f) return false;
     const float vz = 1.0f / f.rhw, gx = f.baseX + f.upX * 0.8f, gy = f.baseY + f.upY * 0.8f;
@@ -212,7 +218,7 @@ void World::motes(const Switches& on, const Frame& f) {
     // over two cells deep is a special map's floor (the airship, the waiting hall), no place to wade
     if (on.splashes && f.waterKnown) {
         for (const Point& s : f.steps) {
-            if (s.y < f.waterLevel - 0.2f || s.y > f.waterLevel + 20.0f) continue;  // dry ground, or far under
+            if (!wades(s.y, f.waterLevel)) continue;  // dry ground, or far under
             for (int k = 0; k < 9; ++k) {
                 const float a = random() * 2.0f * kPi, sp = 1.5f + 2.0f * random();
                 Mote m;

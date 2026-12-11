@@ -241,6 +241,20 @@ TEST(critters_splashes_rise_where_the_hero_wades) {
     CHECK_EQ(drops(-2.0f), 0);
 }
 
+// 3.0.25-beta.43 (the desktop check 11.12: splashes on prt_fild00's dry road, its ground at 3, its water at 12): a step
+// where the map's own ground lies over its water by more than a unit splashes nothing, whatever height was noted for
+// it; the ground or the map's water not known, or the ground under the water (a bridge's walker too - the step's own
+// height over the water keeps it dry, wades): as noted
+TEST(critters_no_splash_on_dry_ground) {
+    CHECK(critters::dryGround(true, 3.0f, true, 12.0f));     // the road, 9 over the water (up is -y)
+    CHECK(!critters::dryGround(true, 11.5f, true, 12.0f));   // the shore, half a unit over it
+    CHECK(!critters::dryGround(true, 19.0f, true, 12.0f));   // the bed, 7 under it
+    CHECK(!critters::dryGround(false, 3.0f, true, 12.0f));   // the ground not known
+    CHECK(!critters::dryGround(true, 3.0f, false, 12.0f));   // the map's water not known
+    CHECK(critters::wades(19.0f, 12.0f) && critters::wades(11.9f, 12.0f));
+    CHECK(!critters::wades(3.0f, 12.0f) && !critters::wades(33.0f, 12.0f));
+}
+
 // 3.0.20-beta.48 (the owner's «делай 1-9», 6 - the 3D view's small things; his own picture of Prontera: butterflies
 // the size of an NPC's head): a butterfly's wings span 2.6 units - sized for the top view («0.7 was a speck at 4K»),
 // a character standing 16 tall. From the eyes' level the flying creatures are drawn at Frame::flyingSize of that (the
