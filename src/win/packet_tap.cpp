@@ -15,6 +15,7 @@
 #include "win/tk_mission.hpp"
 #include "win/upkeep_watch.hpp"
 #include "win/packet_tap.hpp"
+#include "win/holiday_hats.hpp"
 
 #include <windows.h>
 
@@ -140,12 +141,16 @@ bool redirect(uint32_t at, const uint8_t* call, uint32_t fn, const uint8_t* code
 
 uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* packet) {
     const uint16_t id = g_take(connection, packet);
+    // 3.0.25-beta.46 (core/holiday_hats): the own characters' list - the loop's buffer [ebp-0x808] holds it whole
+    holidayhatswin::packet(id, const_cast<uint8_t*>(packet), kReadable);
     nettrailwin::packet(nettrail::Mode::Login, id, packet, 4);  // 3.0.20-beta.60: its id and first value
     return id;
 }
 
 uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet) {
     const uint16_t id = g_take(connection, packet);
+    // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats put on the looks before the game reads them
+    holidayhatswin::packet(id, const_cast<uint8_t*>(packet), kReadable);
     nettrailwin::packet(nettrail::Mode::Game, id, packet, 4);  // 3.0.20-beta.60: the connections' trail
     netwatchwin::packet(connection, id, packet);  // 3.0.11-beta.122: the connection watched, the position fixes
     groundunitswin::packet(id, packet);           // 3.0.11-beta.143: the own walls and pillars standing

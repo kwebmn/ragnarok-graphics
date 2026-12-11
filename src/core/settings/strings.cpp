@@ -3462,6 +3462,16 @@ constexpr Entry kTexts[] = {
      "24 декабря в сумерках в небе 3D-режима раньше всех остальных всходит яркая звезда — низко над местом, где "
      "село солнце: с ней начинается Святой вечер. Светит всю ночь и прячется за облаками. С «Праздник» → "
      "«Всегда» — каждый вечер."},
+    // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats
+    {Text::FxHolidayHats, "Santa hats on the characters", "Шапки Санти на персонажах", "Шапки Санты на персонажах"},
+    {Text::FxHolidayHatsHint,
+     "In the holiday's days the characters with nothing on top of the head wear the game's Santa Hat - your own "
+     "and everyone you meet, only on this computer: others see them as they are. A hat put on shows instead of it.",
+     "У дні свята персонажі, у яких нічого немає на голові згори, носять шапку Санти з гри — ваші й усі, кого ви "
+     "зустрічаєте, лише на цьому комп'ютері: інші бачать їх як є. Вдягнений капелюх показується замість неї.",
+     "В дни праздника персонажи, у которых ничего нет на голове сверху, носят шапку Санты из игры — ваши и все, "
+     "кого вы встречаете, только на этом компьютере: другие видят их как есть. Надетая шляпа показывается вместо "
+     "неё."},
     {Text::FxHolidayFireworks, "New Year's fireworks", "Новорічний феєрверк", "Новогодний фейерверк"},
     {Text::FxHolidayFireworksHint,
      "At the New Year's midnight by the computer's clock - ten minutes of fireworks in the sky, everywhere under the "
@@ -10095,6 +10105,11 @@ constexpr Entry kTexts[] = {
      "open sky",
      "24.12 від сутінків до кінця ночі (зі «Свято» → «Завжди» — щоночі), у 3D-режимі під відкритим небом",
      "24.12 от сумерек до конца ночи (с «Праздник» → «Всегда» — каждую ночь), в 3D-режиме под открытым небом"},
+    {Text::WhyHolidayHats,  // 3.0.25-beta.46
+     "On the characters coming into sight from now (a map entered anew: all); your own after the character choice",
+     "На персонажах, що з'являються відтепер (знову зайти на карту — на всіх); на своїх — після вибору персонажа",
+     "На персонажах, появляющихся с этого момента (снова зайти на карту — на всех); на своих — после выбора "
+     "персонажа"},
     {Text::WhyHolidayTree,
      "It stands in the flowerbed north-west of the fountain - it shows on entering Prontera anew",
      "Стоїть у квітнику на північний захід від фонтана — з'являється, коли знову зайти в Пронтеру",
