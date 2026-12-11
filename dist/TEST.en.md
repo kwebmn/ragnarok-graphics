@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.34 — what's new · 2026-12-11
+
+- Seaside maps in the 3D view: after a picture setting was switched (for example «Own ground») with the open sea in view, the sea past the map's edge could stay bare - the sea floor without water over it, a sand-coloured plain on Hugel - until a building or a tree of the game's came into view. Since 3.0.24-beta.78 the game's water reaches us in runs of cells, and the far water looked for a single cell to take its picture and look from, so it waited for a model of the game's. Now it takes them from the game's water itself: the sea past the edge is water at once.
+
 # uaRO Graphics 3.0.25-beta.33 — what's new · 2026-12-11
 
 - Hugel and other seaside maps in the 3D view: from the camera's usual height the sea past the map's edge looked near black next to the map's own light sea, a dark band along the edge. Since 3.0.24-beta.83 the sea floor past the edge was darkened the deeper it lay. That rule was made for Alberta, whose own sea floor is black. Hugel's sand lies just as deep, but the game draws it light. Now the sea floor past the edge is never darker than the map's own floor by that edge: light by Hugel, Izlude and other maps with a light sea floor, and as dark as before by Alberta.
