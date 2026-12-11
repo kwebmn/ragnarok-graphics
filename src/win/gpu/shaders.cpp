@@ -4550,7 +4550,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
                         float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
             float2 cellAside = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside;
-            float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0, lip = 0.0, litBelow = 0.0;
+            float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0, lip = 0.0, litBelow = 0.0, roadFloor = 0.0;
             float2 g = float2(0.0, 0.0);
             if ((ways & 16u) != 0u) {
                 float4 wall;
@@ -4589,6 +4589,17 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                     float dOut = (0.38 - rs) / max(rise, 0.02);
                     float2 outward = -roadS.yz / (max(rise, 1e-4) * max(twinH, 1.0));  // dOut's change a unit
                     float wide = 0.75 + 0.5 * valueNoise(w.xz * 0.12 + 5.5);
+                    // 3.0.25-beta.40 (the .39 check over the MCP 11.12 at the same place: the step and the ridge
+                    // where the mock-up's are, but its road a blue band a cell wide - 0.88 its light, bluer - ours
+                    // white between them): the road's floor in the shade of the snow beside it - where the snow is
+                    // within 0.9 cells across or along (a narrow road whole, a wide one a cell in from its edge, the
+                    // paved towns' streets and a patchy field's middle none), a third of a cell past the edge; none
+                    // under the drifts (h theirs yet)
+                    const float2 kAcross = float2(0.9, 0.0), kAlong = float2(0.0, 0.9);
+                    float nearest = min(roadSoftAt(cellAside + kAcross), roadSoftAt(cellAside - kAcross));
+                    nearest = min(nearest, min(roadSoftAt(cellAside + kAlong), roadSoftAt(cellAside - kAlong)));
+                    roadFloor = (1.0 - smoothstep(0.30, 0.42, nearest)) * (1.0 - smoothstep(0.0, 0.3 * wide, dOut)) *
+                                (1.0 - smoothstep(0.1, 0.6, h)) * saturate(holeF * 1.2);
                     if (holeZ < 1.5) {  // sunk: the snow round it kSink over the road, stepping down to it over
                                         // 0.7 cells from the packed edge out
                         const float kSink = 0.19;
@@ -4597,9 +4608,11 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                         h -= kSink * holeF * (1.0 - u * u * (3.0 - 2.0 * u));
                         g += kSink * holeF * (6.0 * u * (1.0 - u) / bw) * outward;
                     } else {  // banks: the snow pushed aside, a ridge from the packed edge out over 0.8 cells -
-                              // steep to the road (its first third), gentle outward - lumpy, fresh snow on it
-                        const float kBank = 0.08;
-                        float bw = 0.8 * wide;
+                              // steep to the road (its first third), gentle outward - lumpy, fresh snow on it.
+                              // 3.0.25-beta.40 (the .39 check: a third of the mock-up's lit ridge): over 1.1 cells,
+                              // half as high again, its crest whiter
+                        const float kBank = 0.12;
+                        float bw = 1.1 * wide;
                         float tb = dOut / bw;
                         float prof = 0.0, slope = 0.0;
                         if (tb > 0.0 && tb < 1.0) {
@@ -4696,6 +4709,11 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float shade = lerp(1.0, clamp(lambert, 0.78, 1.08), onGround * saturate(sourceClamp.w));
                 snow *= shade;
                 snow = lerp(snow, snow * float3(0.93, 0.96, 1.05), saturate((1.0 - shade) * 4.0));
+                // 3.0.25-beta.40: the road's floor in the shade of the snow beside it (the mock-up's 0.88, bluer),
+                // the banks' crests fresh snow
+                float fl = roadFloor * onGround * saturate(sourceClamp.w);
+                snow = lerp(snow, snow * float3(0.869, 0.882, 0.9225), fl);
+                snow *= 1.0 + 0.05 * bank;
             }
             if (holeH > 0.0) {  // 3.0.25-beta.35: the wind's ripples across its way, in patches, not on the roads
                 // 3.0.25-beta.39 (the .38 check over the MCP 11.12 at the field mock-up's place: even stripes of light
@@ -4722,6 +4740,13 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                     float2 gR = kRidge * comes * keep * (-2.0 * t / (crestW * crestW)) * crest * grad;
                     float3 sunR = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
                     float3 upR = float3(sunR.x, -sunR.y, sunR.z);
+                    // 3.0.25-beta.40 (the .39 check over the MCP 11.12: prt_fild08's sun near along the crests - a
+                    // third of their light, all but unseen): its way leant across them (toward the wind's way on
+                    // the sun's side), its height kept - the crests read whichever way the sun stands to the wind
+                    float horiz = length(upR.xz);
+                    float2 dirR = horiz > 1e-3 ? upR.xz / horiz : wd;
+                    float2 across = normalize(dirR + (dot(dirR, wd) < 0.0 ? -1.2 : 1.2) * wd);
+                    upR = float3(across.x * horiz, upR.y, across.y * horiz);
                     float3 nR = normalize(float3(-gR.x * 2.0, 1.0, -gR.y * 2.0));
                     float shadeR = clamp(1.0 + (dot(nR, upR) - upR.y) / max(upR.y, 0.25), 0.85, 1.07);
                     snow *= shadeR;
