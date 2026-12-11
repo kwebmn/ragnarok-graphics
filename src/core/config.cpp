@@ -208,7 +208,6 @@ EffectSettings effectsOff() {
     e.splashes = false;
     e.embers = false;
     e.leafFall = false;
-    e.birds = false;
     e.butterflies = false;
     e.nightFireflies = false;
     e.swamp = false;
@@ -350,7 +349,6 @@ bool drawnByRenderer(const EffectSettings& e) {
            e.splashes ||
            e.embers ||
            e.leafFall ||
-           e.birds ||
            e.butterflies ||
            e.nightFireflies ||
            e.swamp ||

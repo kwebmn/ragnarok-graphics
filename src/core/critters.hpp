@@ -10,15 +10,15 @@
 namespace uagfx::critters {
 
 // 1.7, the living world's creatures and particles (win/gpu/critters.cpp draws them with critters_ps): butterflies
-// and birds by day, leaves falling from the crowns, embers rising from the fires, drops where a step goes into the
+// by day, leaves falling from the crowns, embers rising from the fires, drops where a step goes into the
 // water, drips in the caves, bubbles under the sea. They live in the game's world (up along -y; a character's mouth
 // about 15 units over its feet - 2.7.44, not the 7 units tall once written here) about the player; the renderer turns
 // them to the screen each frame.
 enum Kind : uint8_t {
     Butterfly = 1,
     Dragonfly = 2,
-    BirdGround = 3,
-    BirdFlying = 4,
+    // 3, 4: a bird pecking on the ground, one flying off - the flock gone in 3.0.25-beta.41 (the owner 11.12: «утки на
+    // снегу не очень смотрятся. давай вообще утки убери»)
     Leaf = 5,
     Ember = 6,
     // 7: a puff of breath - gone in 2.7.45
@@ -49,7 +49,6 @@ struct Sprite {
 struct Switches {
     bool butterflies = false;
     bool dragonflies = false;  // 2.4: over the water, with the butterflies (a box of their own under them)
-    bool birds = false;
     bool leaves = false;
     bool embers = false;
     bool splashes = false;
@@ -57,7 +56,7 @@ struct Switches {
     bool underwater = false;
     bool nightFireflies = false;  // 2.6.11: over the grass from dusk to dawn
     bool any() const {
-        return butterflies || birds || leaves || embers || splashes || drips || underwater || nightFireflies;
+        return butterflies || leaves || embers || splashes || drips || underwater || nightFireflies;
     }
 };
 
@@ -79,9 +78,6 @@ struct Frame {
     std::vector<Crown> crowns;  // the trees in sight
     float waterLevel = 0.0f;    // the water's height, when known
     bool waterKnown = false;
-    // 2.7.34: the map's ground at a point - its height (world y) into y, false not known (no .gnd read, the axes not
-    // found): the birds settle on it only over the water (the tester in Alberta: «уточек с воды убери»)
-    std::function<bool(const Point&, float&)> ground;
     float day = 1.0f;     // 0-1: daylight (living::daytime)
     float night = 0.0f;   // 0-1
     // 3.0.20-beta.48: the flying creatures' size's share (butterflies, dragonflies, fireflies, the butterflies'
@@ -109,13 +105,6 @@ private:
         float hover = 0.0f;  // a dragonfly's wait before its next dart
         Point target;
     };
-    struct Bird {
-        Point at;
-        Point away;  // its flight, units a second
-        float phase = 0.0f, flown = 0.0f;  // flown: seconds since it was startled (below 0: about to go)
-        float facing = 1.0f;
-        bool scared = false;
-    };
     struct Mote {  // what falls, rises or flies off: leaves, embers, puffs, drops, bubbles
         Kind kind = Leaf;
         Point at, v;
@@ -138,7 +127,6 @@ private:
     float random();  // 0-1
     Point around(const Point& c, float near, float far);
     void flies(const Switches& on, const Frame& f);
-    void birds(const Switches& on, const Frame& f);
     void motes(const Switches& on, const Frame& f);
     void drips(const Switches& on, const Frame& f);
     void fireflies(const Switches& on, const Frame& f);  // 2.6.11
@@ -146,8 +134,6 @@ private:
     living::Place place_;
     uint32_t seed_ = 0x9e3779b9u;
     std::vector<Fly> flies_;
-    std::vector<Bird> flock_;
-    double flockAgain_ = 0.0;  // when the next flock may come
     std::vector<Mote> motes_;
     std::vector<DripSpot> drips_;
     std::vector<Vent> vents_;

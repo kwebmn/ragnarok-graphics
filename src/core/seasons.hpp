@@ -25,7 +25,7 @@ Look of(const std::string& map, int month, bool outdoors, const living::Place& p
 enum Choice { kSeasonAuto, kSeasonSpring, kSeasonSummer, kSeasonAutumn, kSeasonWinter, kSeasons };
 int monthFor(int choice, int localMonth);  // localMonth: the computer's, 1-12
 
-// 2.7.5: the place as its year has it - no butterflies, dragonflies nor fireflies while snow lies (the birds stay);
+// 2.7.5: the place as its year has it - no butterflies, dragonflies nor fireflies while snow lies;
 // 2.7.6: no flowers in the grass either
 living::Place withYear(living::Place place, const Look& year);
 // 3.0.25-beta.13 (the owner 9.12 «а чего сакура в пронте постоянно летает даже зимой?»): what falls from the crowns

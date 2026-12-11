@@ -103,7 +103,6 @@ const Member kMembers[] = {
     {"world_reflections", Waters, 3, &E::worldReflections},
 
     {"butterflies", Creatures, 2, &E::butterflies},
-    {"birds", Creatures, 2, &E::birds},
     {"night_fireflies", Creatures, 0, &E::nightFireflies},  // 2.6.11: off by default, in no set
 
     {"wet_walls", Caves, 2, &E::wetWalls},
@@ -189,8 +188,8 @@ const OldMember kOldMembers[] = {
     {OldAir, &E::morningFog},       {OldAir, &E::sandDrift},
     {OldAir, &E::caveDrips},        {OldAir, &E::shafts},           {OldAir, &E::litDust},
     {OldAir, &E::rainWet},
-    {OldLife, &E::footprints},      {OldLife, &E::butterflies},     {OldLife, &E::birds},
-    {OldLife, &E::nightFireflies},  {OldLife, &E::embers},
+    {OldLife, &E::footprints},      {OldLife, &E::butterflies},     {OldLife, &E::nightFireflies},
+    {OldLife, &E::embers},
     {OldSkills, &E::aura},          {OldSkills, &E::skillsSoft},
     {OldSkills, &E::hitFlash},      {OldSkills, &E::skillSparks},
     {OldSkills, &E::bodyStamp},  // 3.0.16-beta.25

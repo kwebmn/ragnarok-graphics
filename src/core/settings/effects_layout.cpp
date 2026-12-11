@@ -85,7 +85,6 @@ const EffectLayout kEffects[] = {
     {"effects.wet_walls", {}, {}, {}, 2},  // 1.7.1
     {"effects.swamp", {}, {}, {}, 2},  // 1.7.2
     {"effects.butterflies", {"effects.dragonflies"}, {}, {}, 2},  // 1.7.3
-    {"effects.birds", {}, {}, {}, 2},  // 1.7.3
     {"effects.night_fireflies", {"effects.fireflies_light"}, {}, {}, 2},  // 2.6.11; 2.7.18 their light
     {"effects.leaf_fall", {}, {}, {}, 2},  // 1.7.3
     {"effects.embers", {}, {}, {}, 2},  // 1.7.3

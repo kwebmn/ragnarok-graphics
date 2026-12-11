@@ -27,7 +27,7 @@ enum Group {
     Ground,        // the ground and the walls: relief, materials, seams, hills, corner shadows, floors, cards
     Plants,        // grass and trees
     Waters,        // the water and what lives in it
-    Creatures,     // butterflies, birds, fireflies
+    Creatures,     // butterflies, fireflies (3.0.25-beta.41: the birds gone)
     Caves,         // caves and dungeons: wet walls, drips, dust in the light
     Sky,           // the air: motes, the one wind (2.7.17: the sky past the edge and the land there gone)
     Screen,        // the whole picture's colours

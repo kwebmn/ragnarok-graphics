@@ -1121,8 +1121,6 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSwampHint, "", &E::swamp},
         {"effects", "butterflies", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxButterflies,
          Text::FxButterfliesHint, "", &E::butterflies},
-        {"effects", "birds", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxBirds,
-         Text::FxBirdsHint, "", &E::birds},
         {"effects", "night_fireflies", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxNightFireflies, Text::FxNightFirefliesHint, "", &E::nightFireflies},  // 2.6.11
         {"effects", "leaf_fall", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxLeafFall,

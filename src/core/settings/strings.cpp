@@ -2653,15 +2653,6 @@ constexpr Entry kTexts[] = {
      "(Direct3D 12).",
      "Удень над полями й зеленими містами пурхає кілька метеликів, їхні тіні біжать землею (Direct3D 12).",
      "Днём над полями и зелёными городами порхает несколько бабочек, их тени бегут по земле (Direct3D 12)."},
-    {Text::FxBirds, "Birds",
-     "Птахи",
-     "Птицы"},
-    {Text::FxBirdsHint,
-     "By day a flock pecks on the ground and flies up and away when someone comes near; another comes later elsewhere "
-     "(Direct3D 12).",
-     "Удень зграйка клює щось на землі й злітає, коли хтось підходить близько; згодом інша сідає деінде (Direct3D 12).",
-     "Днём стайка клюёт что-то на земле и вспархивает, когда кто-то подходит близко; позже другая садится в другом "
-     "месте (Direct3D 12)."},
     {Text::FxLeafFall, "Leaves from the trees",
      "Листя з дерев",
      "Листья с деревьев"},
@@ -4188,13 +4179,13 @@ constexpr Entry kTexts[] = {
      "показывает игра."},
     {Text::FxClock, "Clock", "Годинник", "Часы"},  // 2.6.11
     {Text::FxClockHint,
-     "The time of day for all the effects - the sun and its light, the night, the butterflies, birds and fireflies, "
+     "The time of day for all the effects - the sun and its light, the night, the butterflies and fireflies, "
      "the dew, the morning fog: the computer's clock, the server's day and night, or a moment of your choice that "
      "stays. Deep night: nearly black whatever the night's strength (but 0 %), the lights shining out of it.",
-     "Час доби для всіх ефектів — сонце та його світло, ніч, метелики, птахи й світлячки, роса, ранковий туман: "
+     "Час доби для всіх ефектів — сонце та його світло, ніч, метелики й світлячки, роса, ранковий туман: "
      "годинник комп'ютера, день і ніч сервера або обраний вами момент, що не змінюється. Глибока ніч — майже чорна "
      "за будь-якої сили ночі (крім 0 %), вогні світять із неї.",
-     "Время суток для всех эффектов — солнце и его свет, ночь, бабочки, птицы и светлячки, роса, утренний туман: "
+     "Время суток для всех эффектов — солнце и его свет, ночь, бабочки и светлячки, роса, утренний туман: "
      "часы компьютера, день и ночь сервера или выбранный вами момент, который не меняется. Глубокая ночь — почти "
      "чёрная при любой силе ночи (кроме 0 %), огни светят из неё."},
     {Text::FxClockAuto, "Auto (the computer's clock)", "Авто (годинник комп'ютера)", "Авто (часы компьютера)"},
@@ -4328,9 +4319,9 @@ constexpr Entry kTexts[] = {
     {Text::FxWeatherKindSand, "Sand in the wind", "Піщаний вітер", "Песчаный ветер"},
     // 2.6.22: the groups by what the eye is on, the console's search
     {Text::FxGroupCreatures, "Creatures", "Живність", "Живность"},
-    {Text::FxGroupCreaturesHint, "Butterflies and dragonflies, birds, fireflies in the grass at night.",
-     "Метелики й бабки, птахи, світлячки в траві вночі.",
-     "Бабочки и стрекозы, птицы, светлячки в траве ночью."},
+    {Text::FxGroupCreaturesHint, "Butterflies and dragonflies, fireflies in the grass at night.",
+     "Метелики й бабки, світлячки в траві вночі.",
+     "Бабочки и стрекозы, светлячки в траве ночью."},
     {Text::FxGroupCaves, "Caves and dungeons", "Печери й підземелля", "Пещеры и подземелья"},
     {Text::FxGroupCavesHint, "Water running down the walls, drips from the ceiling, dust in the beams of light.",
      "Вода, що стікає стінами, краплі зі стелі, пил у променях світла.",
@@ -10726,9 +10717,9 @@ constexpr Entry kTexts[] = {
     {Text::SimpleGround, "Relief and materials of ground, houses and rocks, shade in corners",
      "Рельєф і матеріали землі, будинків і скель, тіні в кутах",
      "Рельеф и материалы земли, домов и скал, тени в углах"},
-    {Text::SimpleCreatures, "Butterflies, dragonflies, birds, fireflies in the grass at night",
-     "Метелики, бабки, птахи, світлячки в траві вночі",
-     "Бабочки, стрекозы, птицы, светлячки в траве ночью"},
+    {Text::SimpleCreatures, "Butterflies, dragonflies, fireflies in the grass at night",
+     "Метелики, бабки, світлячки в траві вночі",
+     "Бабочки, стрекозы, светлячки в траве ночью"},
     {Text::SimpleCaves, "Water down the walls, drops from the ceiling, dust in the beams",
      "Вода по стінах, краплі зі стелі, пил у променях",
      "Вода по стенам, капли с потолка, пыль в лучах"},

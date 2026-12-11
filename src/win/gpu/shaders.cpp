@@ -4881,21 +4881,8 @@ float4 critters_ps(CritterIn i) : SV_Target {
         }
         c = lerp(float3(0.7, 0.8, 0.85), float3(0.12, 0.36, 0.42), body);
         a = max(body, wings * 0.22);  // 1.25: the wings a faint shimmer, not a pale outline
-    } else if (kind == 3) {  // a bird on the ground, pecking: q.y its time, q.z its facing
-        float peck = pow(saturate(sin(q.y * 5.0)), 6.0) * 0.25;
-        float2 l = float2(d.x * q.z, d.y);
-        float body = smoothstep(1.0, 0.8, length((l - float2(-0.05, 0.05)) / float2(0.55, 0.32)));
-        float head = smoothstep(0.2, 0.15, length(l - float2(0.45, -0.22 + peck)));
-        float beak = step(segment(l, float2(0.6, -0.22 + peck), float2(0.75, -0.18 + peck * 1.4)), 0.04);
-        c = body > head ? float3(0.42, 0.33, 0.25) : float3(0.3, 0.24, 0.18);
-        c = lerp(c, float3(0.85, 0.65, 0.2), beak);
-        a = max(max(body, head), beak);
-    } else if (kind == 4) {  // a bird flying: wings beating
-        float flap = sin(q.y) * 0.45;
-        float v = min(segment(d, float2(0.0, 0.0), float2(-0.7, -flap)),
-                      segment(d, float2(0.0, 0.0), float2(0.7, -flap)));
-        c = float3(0.22, 0.18, 0.15);
-        a = smoothstep(0.09, 0.05, v) + smoothstep(0.18, 0.12, length(d / float2(1.0, 0.7)));
+    // 3, 4: a bird pecking on the ground, one flying - gone in 3.0.25-beta.41 (the owner 11.12: «утки на снегу не
+    // очень смотрятся. давай вообще утки убери»)
     } else if (kind == 5) {  // a leaf turning: q.y its angle, q.z its colour (2.7.30: 4 a summer's yellow-green)
         float2 l = turned(d, q.y);
         float e = length(l / float2(1.0, 0.45 + 0.35 * abs(sin(q.y * 0.7))));

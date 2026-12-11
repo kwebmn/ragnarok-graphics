@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/config.hpp"
 #include "core/critters.hpp"
 #include "core/game_camera.hpp"
 #include "core/living.hpp"
+#include "core/settings/schema.hpp"
 #include "core/torch.hpp"
 #include "test.hpp"
 
@@ -51,29 +53,6 @@ TEST(critters_dragonflies_have_their_own_switch) {
     w.update(on, f);
     CHECK_EQ(count(w.sprites(), critters::Dragonfly), 0);
     CHECK_EQ(count(w.sprites(), critters::Butterfly), 6);
-}
-
-TEST(critters_a_flock_flies_off_when_someone_comes_near) {
-    critters::World w;
-    w.setPlace(living::placeOf("prontera", true, false));
-    critters::Switches on;
-    on.birds = true;
-    critters::Frame f;
-    f.centreKnown = true;
-    f.dt = 0.05f;
-    w.update(on, f);
-    int ground = count(w.sprites(), critters::BirdGround);
-    CHECK(ground >= 5);
-    critters::Point flockAt;
-    for (const critters::Sprite& s : w.sprites())
-        if (s.kind == critters::BirdGround) flockAt = s.at;
-    f.feet.push_back(flockAt);
-    for (int k = 0; k < 20; ++k) {
-        f.now += f.dt;
-        w.update(on, f);
-    }
-    CHECK_EQ(count(w.sprites(), critters::BirdGround), 0);
-    CHECK(count(w.sprites(), critters::BirdFlying) >= 5);
 }
 
 TEST(critters_drips_only_in_damp_caves) {
@@ -146,14 +125,23 @@ TEST(critters_fire_of_a_flame_is_its_tip_in_the_world) {
     CHECK(!critters::fireOf(fl, p, viewToWorld, at));
 }
 
-TEST(critters_no_butterflies_nor_fireflies_without_insects_birds_stay) {
-    // 2.7.5: a place in winter (living::Place::insects off) - no butterflies by day, no fireflies at night; birds
+TEST(critters_the_birds_on_the_ground_are_gone) {
+    // 3.0.25-beta.41 (the owner 11.12: «утки на снегу не очень смотрятся. давай вообще утки убери чтобы их вообще
+    // небыло как анимации»): the flock pecking on the ground (a brown body, an orange beak - the tester's «уточек» in
+    // Alberta too) gone whole - no setting for it; an old line is read and left alone
+    CHECK(settings::findSetting("effects.birds") == nullptr);
+    const Config c = parseConfig("[effects]\nbirds = 1\nbutterflies = 1\n");
+    CHECK(c.effects.butterflies);
+}
+
+TEST(critters_no_butterflies_nor_fireflies_without_insects) {
+    // 2.7.5: a place in winter (living::Place::insects off) - no butterflies by day, no fireflies at night
     critters::World w;
     living::Place cold = living::placeOf("prt_fild08", true, false);
     cold.insects = false;
     w.setPlace(cold);
     critters::Switches on;
-    on.butterflies = on.nightFireflies = on.birds = true;
+    on.butterflies = on.nightFireflies = true;
     critters::Frame f;
     f.centreKnown = true;
     f.dt = 0.016f;
@@ -251,49 +239,6 @@ TEST(critters_splashes_rise_where_the_hero_wades) {
     CHECK(drops(18.0f) > 0);
     CHECK_EQ(drops(25.0f), 0);
     CHECK_EQ(drops(-2.0f), 0);
-}
-
-TEST(critters_birds_never_settle_on_the_water) {
-    // 2.7.34 (the tester in Alberta: «уточек с воды убери, лишнее»): a flock settles where the map's ground stands
-    // over the water (Frame::ground), at that ground's height - Alberta's pier had them on the harbour's water
-    critters::World w;
-    w.setPlace(living::placeOf("alberta", true, false));
-    critters::Switches on;
-    on.birds = true;
-    critters::Frame f;
-    f.centreKnown = true;
-    f.dt = 0.1f;
-    f.waterKnown = true;
-    f.waterLevel = 0.0f;  // up is -y: the ground at -1.5 over the water, at +2 under it
-    f.ground = [](const critters::Point& p, float& y) {
-        y = p.x >= 0.0f ? -1.5f : 2.0f;
-        return true;
-    };
-    int birds = 0;
-    for (int i = 0; i < 600 && birds == 0; ++i) {
-        f.now += 0.1;
-        w.update(on, f);
-        for (const critters::Sprite& s : w.sprites())
-            if (s.kind == critters::BirdGround) {
-                ++birds;
-                CHECK(s.at.x >= 0.0f);
-                CHECK(s.at.y == -1.5f);
-            }
-    }
-    CHECK(birds > 0);
-    critters::World sea;  // nothing but water about: no flock at all
-    sea.setPlace(living::placeOf("alberta", true, false));
-    f.ground = [](const critters::Point&, float& y) {
-        y = 2.0f;
-        return true;
-    };
-    int any = 0;
-    for (int i = 0; i < 600; ++i) {
-        f.now += 0.1;
-        sea.update(on, f);
-        for (const critters::Sprite& s : sea.sprites()) any += s.kind == critters::BirdGround ? 1 : 0;
-    }
-    CHECK_EQ(any, 0);
 }
 
 // 3.0.20-beta.48 (the owner's «делай 1-9», 6 - the 3D view's small things; his own picture of Prontera: butterflies

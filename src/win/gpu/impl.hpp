@@ -1648,7 +1648,7 @@ struct Renderer::Impl {
     critters::Switches critterSwitches() const;
     bool crittersWanted() const;
     bool crittersDue() const { return !crittersDone && groundDrawn && crittersWanted(); }
-    bool crittersNeedFeet() const { return effects.birds || effects.splashes; }
+    bool crittersNeedFeet() const { return effects.splashes; }  // 3.0.25-beta.41: the birds gone
     bool crittersNeedFire() const { return effects.embers; }  // 2.6.12
     void noteCrown(const FrameRecord& rec, const DrawCmd& d);
     // 1.8: the materials (materials.cpp) and the remaster (effects.tier)

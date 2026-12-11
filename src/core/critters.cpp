@@ -19,16 +19,6 @@ Sprite sprite(Kind k, const Point& at, float size, float alpha) {
     return s;
 }
 
-// 2.7.34: whether the map's ground at p stands over the water, and its height into y (the frame's centre's when the
-// ground is not known - over the water then too, as before)
-bool dryAt(const Frame& f, const Point& p, float& y) {
-    y = f.centre.y;
-    float g = 0.0f;
-    if (!f.ground || !f.ground(p, g)) return true;
-    if (f.waterKnown && g > f.waterLevel - 0.2f) return false;  // up is -y: at the water or under it
-    y = g;
-    return true;
-}
 
 }  // namespace
 
@@ -57,19 +47,16 @@ Point World::around(const Point& c, float near, float far) {
 void World::setPlace(const living::Place& p) {
     place_ = p;
     flies_.clear();
-    flock_.clear();
     motes_.clear();
     drips_.clear();
     vents_.clear();
     glows_.clear();
-    flockAgain_ = 0.0;
 }
 
 void World::update(const Switches& on, const Frame& f) {
     out_.clear();
     if (!f.centreKnown) return;
     flies(on, f);
-    birds(on, f);
     motes(on, f);
     drips(on, f);
     fireflies(on, f);
@@ -176,82 +163,6 @@ void World::flies(const Switches& on, const Frame& f) {
         out_.push_back(s);
         Sprite shadow = sprite(Shadow, Point{x.at.x, f.centre.y, x.at.z}, 0.6f * f.flyingSize, 0.18f);
         out_.push_back(shadow);
-    }
-}
-
-// A flock pecking on the ground; anyone coming near sends it up and away, and another comes later elsewhere.
-void World::birds(const Switches& on, const Frame& f) {
-    const bool want = on.birds && place_.wildlife && f.day > 0.2f && f.night < 0.3f;
-    if (!want) {
-        flock_.clear();
-        return;
-    }
-    // 2.7.34: a spot over the map's ground, a few tries - each bird on the ground's own height, none in the water
-    for (int tries = 0; flock_.empty() && f.now >= flockAgain_ && tries < 6; ++tries) {
-        Point c = around(f.centre, 18.0f, 34.0f);
-        float y = f.centre.y;
-        if (!dryAt(f, c, y)) continue;
-        bool clear = true;
-        for (const Point& foot : f.feet) clear = clear && distXz(foot, c) > 14.0f;
-        if (!clear) break;
-        const int n = 5 + int(random() * 4.0f);
-        for (int k = 0; k < n; ++k) {
-            Bird b;
-            b.at = Point{c.x + (random() - 0.5f) * 5.0f, y, c.z + (random() - 0.5f) * 5.0f};
-            if (!dryAt(f, b.at, b.at.y)) continue;
-            b.phase = random() * 10.0f;
-            b.facing = random() < 0.5f ? -1.0f : 1.0f;
-            flock_.push_back(b);
-        }
-    }
-    bool startled = false;
-    for (const Bird& b : flock_)
-        for (const Point& foot : f.feet)
-            if (!b.scared && distXz(b.at, foot) < 9.0f) startled = true;
-    bool gone = !flock_.empty();
-    for (Bird& b : flock_) {
-        if (startled && !b.scared) {  // up and away from the nearest one, each a little its own way
-            Point threat = f.centre;
-            float best = 1e9f;
-            for (const Point& foot : f.feet)
-                if (distXz(foot, b.at) < best) {
-                    best = distXz(foot, b.at);
-                    threat = foot;
-                }
-            const float dx = b.at.x - threat.x, dz = b.at.z - threat.z;
-            const float len = std::max(std::hypot(dx, dz), 0.1f);
-            const float spread = (random() - 0.5f) * 1.2f, c = std::cos(spread), s = std::sin(spread);
-            const float ax = (dx * c - dz * s) / len, az = (dx * s + dz * c) / len, speed = 8.0f + 3.0f * random();
-            b.away = Point{ax * speed, -(4.0f + 2.0f * random()), az * speed};
-            b.scared = true;
-            b.flown = -random() * 0.25f;  // not all at once
-        }
-        if (b.scared) b.flown += f.dt;
-        const bool flying = b.scared && b.flown > 0.0f;
-        b.phase += f.dt * (flying ? 22.0f : 1.0f);
-        Point p = b.at;
-        if (flying) {
-            p.x += b.away.x * b.flown;
-            p.z += b.away.z * b.flown;
-            p.y += b.away.y * b.flown;
-            if (b.flown < 5.0f) gone = false;
-            Sprite s = sprite(BirdFlying, p, 1.2f, std::clamp(5.0f - b.flown, 0.0f, 1.0f));
-            s.p1 = b.phase;
-            out_.push_back(s);
-            const float high = b.at.y - p.y, fade = std::clamp(1.0f - high / 25.0f, 0.0f, 1.0f);
-            out_.push_back(sprite(Shadow, Point{p.x, b.at.y, p.z}, 0.45f, 0.2f * fade));
-        } else {
-            gone = false;
-            Sprite s = sprite(BirdGround, p, 1.1f, 1.0f);
-            s.p1 = b.phase;
-            s.p2 = b.facing;
-            out_.push_back(s);
-            out_.push_back(sprite(Shadow, p, 0.3f, 0.25f));
-        }
-    }
-    if (gone || (!flock_.empty() && distXz(flock_.front().at, f.centre) > 70.0f)) {
-        flock_.clear();
-        flockAgain_ = f.now + 8.0 + 12.0 * double(random());
     }
 }
 

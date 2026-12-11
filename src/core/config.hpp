@@ -609,10 +609,11 @@ struct EffectSettings {
     // to be seen; the foam along the shore stays the water's own, water_foam.)
     bool swamp = false;
     // 1.7.3: the living world, creatures and particles (core/critters.hpp, Direct3D 12): butterflies and dragonflies,
-    // birds, leaves falling from the crowns, embers from the fires, splashes, the caves' drips, bubbles and light under
-    // the sea. Off by default. (2.7.45: breath in the cold gone with the snow's glints - hardly seen, the user's word.)
+    // leaves falling from the crowns, embers from the fires, splashes, the caves' drips, bubbles and light under the
+    // sea. Off by default. (2.7.45: breath in the cold gone with the snow's glints - hardly seen, the user's word.
+    // 3.0.25-beta.41: the birds pecking on the ground gone - the owner 11.12 «утки на снегу не очень смотрятся. давай
+    // вообще утки убери чтобы их вообще небыло как анимации».)
     bool butterflies = false;
-    bool birds = false;
     bool nightFireflies = false;  // 2.6.11: fireflies over the grass from dusk to dawn
     bool firefliesLight = true;   // 2.7.18: night_fireflies - each lights the ground under it a little
     bool moonBeams = true;        // 2.7.20: moon_light - its beams on the ground, drifting
