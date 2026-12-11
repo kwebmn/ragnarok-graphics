@@ -251,3 +251,15 @@ TEST(water_the_sky_map_holds_every_way_over_the_water) {
     water::skyMapUv(under, u, v);
     CHECK(v == 0.0f);  // straight down: its bottom row
 }
+
+// 3.0.25-beta.34 (hugel's sea past its edge bare after «Своя земля» was switched, the camera on the open sea): a run of
+// the game's cells gathered by the driver has the cells' shape as one cell has - the own water's look ahead for the
+// game's water took one cell alone, and since 3.0.24-beta.78 its water comes in runs: the far water waited for a model
+TEST(water_a_run_of_cells_has_the_shape_of_cells_as_one_has) {
+    CHECK(water::cellsShaped(4, 0));      // one cell: a strip of 4 corners
+    CHECK(water::cellsShaped(4, 6));      // a run of one
+    CHECK(water::cellsShaped(400, 600));  // a run of 100
+    CHECK(!water::cellsShaped(6, 0));     // two triangles of a list
+    CHECK(!water::cellsShaped(8, 6));     // not 6 indices a cell
+    CHECK(!water::cellsShaped(3, 0));
+}

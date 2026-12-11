@@ -345,7 +345,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 3.0.4-beta.20: and the own water past the far plane (ownWater 1, drawOwnWater)
     bool water = false;
     // 3.0.24-beta.78: a run of cells gathered by the driver (core/quad_batch) alike
-    const bool cells = d.vertexCount == 4 || quadbatch::isBatch(d.vertexCount, d.indexCount);
+    const bool cells = water::cellsShaped(d.vertexCount, d.indexCount);
     if (!s.ui && waterWanted() && d.fvf == d3d7::FVF_TL1 && (cells || ownWater == 1) && s.blend &&
         s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA) {
         const std::vector<uint8_t>& v = rec.vertexBytes();
