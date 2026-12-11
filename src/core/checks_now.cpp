@@ -40,6 +40,31 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то
         // мало», a slider too; the posts «да»; the trees, rocks and cliffs «делаем»; the road «опционально»; the
         // ripples «надо»; the height «чтобы менялась»)
+        // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): no snow of ours on Lutie's tree - its own and
+        // the copy on Prontera's square; the birds pecking on the ground gone («утки ... убери»)
+        {"lutie_tree_25b41", "3.0.25-beta.41", "effects.season_snow",
+         {"Lutie's tree stays green under the winter's snow",
+          "Ялинка Лютьє лишається зеленою під зимовим снігом",
+          "Ёлка Лютье остаётся зелёной под зимним снегом"},
+         {"«Season» → «Winter» (or «Auto»), Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» with "
+          "«Snow in winter» on. In Lutie (xmas) the big tree in the square is green with its own painted snow on the "
+          "branches, as in the game without the driver - not white all over; the ground, the gifts at its foot and "
+          "the roofs round it are white as before. The same for the small copy in Prontera by the fountain (holiday "
+          "days, «Lutie's tree in Prontera»). uaro-graphics.log: «snow: none on Lutie's tree on xmas …». The birds "
+          "pecking on the ground are gone (no «Birds» box any more). If the tree is white, send a report with a "
+          "screenshot.",
+          "«Пора року» → «Зима» (або «Авто»), Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» "
+          "з увімкненим «Сніг узимку». У Лютьє (xmas) велика ялинка на площі зелена, зі своїм намальованим снігом на "
+          "гілках, як у грі без драйвера, — не вся біла; земля, подарунки біля неї й дахи навколо білі, як і були. "
+          "Те саме з маленькою копією в Пронтері біля фонтана (у свята, «Ялинка Лютьє в Пронтері»). У "
+          "uaro-graphics.log: «snow: none on Lutie's tree on xmas …». Пташок, що клювали на землі, більше немає "
+          "(перемикача «Птахи» теж). Якщо ялинка біла, надішліть звіт зі знімком.",
+          "«Время года» → «Зима» (или «Авто»), Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
+          "карте» с включённым «Снег зимой». В Лютье (xmas) большая ёлка на площади зелёная, со своим нарисованным "
+          "снегом на ветках, как в игре без драйвера, — не вся белая; земля, подарки у неё и крыши вокруг белые, как "
+          "и были. То же с маленькой копией в Пронтере у фонтана (в праздники, «Ёлка Лютье в Пронтере»). В "
+          "uaro-graphics.log: «snow: none on Lutie's tree on xmas …». Птичек, клевавших на земле, больше нет "
+          "(переключателя «Птицы» тоже). Если ёлка белая, отправьте отчёт со снимком."}},
         {"snowdrifts_25b40", "3.0.25-beta.40", "effects.season_snowdrifts",
          {"Snowdrifts by walls and trees, heaps round the posts, the roads sunk or banked, ripples on the snow",
           "Замети біля стін і дерев, купки біля стовпів, утоплені дороги чи вали, брижі на снігу",

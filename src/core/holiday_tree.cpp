@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -177,6 +178,33 @@ struct Zone {  // a place the quadtree's boxes are raised over: its middle, how 
 };
 
 }  // namespace
+
+Tree treeOn(const std::string& map, bool shown) {
+    if (map == "xmas") return Tree{-11.97f, -16.0f, -178.36f, 1.0f};  // the trunk, as kModels' places are from it
+    if (map == "prontera" && shown) return Tree{kAt[0], kAt[1], kAt[2], kSize};
+    return {};
+}
+
+float crownAt(const Tree& t, float x, float y, float z) {
+    if (t.size <= 0.0f) return 0.0f;
+    const auto smooth = [](float a, float b, float v) {
+        const float k = std::clamp((v - a) / (b - a), 0.0f, 1.0f);
+        return k * k * (3.0f - 2.0f * k);
+    };
+    const float h = (t.y - y) / t.size, r = std::hypot(x - t.x, z - t.z) / t.size;
+    const float reach = std::max(57.0f - 44.0f * (h - 10.0f) / 110.0f, 12.0f);
+    return smooth(6.0f, 10.0f, h) * (1.0f - smooth(122.0f, 126.0f, h)) * (1.0f - smooth(reach, reach + 4.0f, r));
+}
+
+bool treeInWorld(const Tree& t, const map::Axes& axes, float out[4]) {
+    if (t.size <= 0.0f || !axes.known()) return false;
+    const map::Point p = map::toWorld(axes, map::Point{t.x, t.y, t.z});
+    out[0] = p.x;
+    out[1] = p.z;
+    out[2] = p.y;
+    out[3] = t.size;
+    return true;
+}
 
 std::vector<uint8_t> withTree(const uint8_t* rsw, size_t size, Decor decor) {
     if (!decor.tree && !decor.snowmen) return {};

@@ -15,6 +15,7 @@
 #include <string>
 
 #include "core/grass3d.hpp"
+#include "core/holiday_tree.hpp"
 #include "core/snowdrifts.hpp"
 #include "core/grass_card.hpp"
 #include "core/cast_look.hpp"
@@ -3721,6 +3722,24 @@ void Renderer11::applyGroundLife() {
                      map_.c_str(), double(d.walls), double(d.posts), double(d.ripples),
                      d.road == 1.0f ? "sunk" : d.road == 2.0f ? "with banks" : "as they were", double(d.windX),
                      double(d.windZ), c.fogColor[3] > 0.0f ? "the map's" : "not known (from above)");
+        }
+    }
+    // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): Lutie's tree left as the game paints it (its own
+    // snow on its branches) - its trunk's foot in the world and its size in stage0.xy, stage1.xy as floats (the pass
+    // reads no draw state; core holiday::crownAt its cone)
+    float tree[4];
+    if (c.sourceRect[0] > 0.0f &&
+        holiday::treeInWorld(holiday::treeOn(map_, holidayTreeShown()), mapWorld_.axes(), tree)) {
+        std::memcpy(&c.stage0[0], &tree[0], 4);
+        std::memcpy(&c.stage0[1], &tree[1], 4);
+        std::memcpy(&c.stage1[0], &tree[2], 4);
+        std::memcpy(&c.stage1[1], &tree[3], 4);
+        if (treeGreenToldFor_ != map_) {
+            treeGreenToldFor_ = map_;
+            LOG_INFO("snow: none on Lutie's tree on %s - its trunk's foot at %.1f, %.1f, %.1f in the world, its size "
+                     "%.2f%s",
+                     map_.c_str(), double(tree[0]), double(tree[2]), double(tree[1]), double(tree[3]),
+                     " (Direct3D 11)");
         }
     }
     if (waysClock_.cameNow)
