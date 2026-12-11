@@ -36,10 +36,11 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.38: white at every wall's foot (the .37 check: faint) - by the distance from it, as the mock-up
         // 3.0.25-beta.39 (the .38 check over the MCP 11.12): the roads' banks and step, the ripples as the mock-up's;
         // the window's size after an update (the desktop's first start came up 1024 x 768 real pixels at 175 %)
+        // 3.0.25-beta.40 (the .39 check): the roads' floor in the shade, wider banks; the ripples whatever the sun
         // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то
         // мало», a slider too; the posts «да»; the trees, rocks and cliffs «делаем»; the road «опционально»; the
         // ripples «надо»; the height «чтобы менялась»)
-        {"snowdrifts_25b39", "3.0.25-beta.39", "effects.season_snowdrifts",
+        {"snowdrifts_25b40", "3.0.25-beta.40", "effects.season_snowdrifts",
          {"Snowdrifts by walls and trees, heaps round the posts, the roads sunk or banked, ripples on the snow",
           "Замети біля стін і дерев, купки біля стовпів, утоплені дороги чи вали, брижі на снігу",
           "Сугробы у стен и деревьев, горки у столбов, утопленные дороги или валы, рябь на снегу"},
@@ -53,8 +54,10 @@ const std::vector<Check>& all() {
           "the walls' feet with a sharp top edge in the "
           "snow's colour (not grey); small heaps round the lamp posts and the thin trees; in patches on the open "
           "snow a few long winding ridges some two cells apart, lit on the sun's side and blue in their shade; the "
-          "roads a narrow step below the snow at the packed snow's edge, or with a narrow low ridge right at it (under "
-          "Direct3D 12 too). No square steps along the cells. The posts' heaps come a "
+          "roads below the snow - a narrow step at the packed snow's edge, the road's floor in a blue shade (a "
+          "narrow road all of it, a wide one along its edges) - or with a lumpy white ridge right at that edge and "
+          "the road in its shade; the paved streets of the towns as they were (under Direct3D 12 too). No square "
+          "steps along the cells. The posts' heaps come a "
           "few seconds after the map. uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow "
           "heaped round N posts' feet» and «snowdrifts: on prontera - by the walls …». If something looks wrong, "
           "send a report with a screenshot.",
@@ -67,9 +70,11 @@ const std::vector<Check>& all() {
           "просвічує земля), з одного боку трохи ширша, десь широка, десь ледь помітна; трохи піднімається по низу "
           "стін із чітким верхнім краєм, кольору снігу (не сірий); невеликі "
           "купки навколо ліхтарів і тонких дерев; плямами на відкритому снігу кілька довгих звивистих гребенів "
-          "приблизно за дві клітинки, освітлених з боку сонця й блакитних у своїй тіні; дороги вузькою сходинкою "
-          "нижче за сніг біля краю утоптаного снігу або з вузьким невисоким валом просто біля нього (і в "
-          "Direct3D 12). Без квадратних сходинок по клітинках. Купки біля стовпів з'являються за кілька "
+          "приблизно за дві клітинки, освітлених з боку сонця й блакитних у своїй тіні; дороги нижче за сніг — "
+          "вузька сходинка біля краю утоптаного снігу, дно дороги в блакитній тіні (вузька дорога вся, широка "
+          "вздовж країв) — або з бугристим білим валом просто біля цього краю й дорогою в його тіні; бруковані "
+          "вулиці міст як були (і в Direct3D 12). Без квадратних сходинок по клітинках. Купки біля стовпів "
+          "з'являються за кілька "
           "секунд після карти. У uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
           "round N posts' feet» і «snowdrifts: on prontera - by the walls …». Якщо щось виглядає не так, надішліть "
           "звіт зі знімком.",
@@ -82,9 +87,11 @@ const std::vector<Check>& all() {
           "стороны чуть шире, где-то широкая, где-то едва заметная; немного поднимается по низу стен с чётким верхним "
           "краем, цвета снега (не серый); небольшие "
           "горки вокруг фонарей и тонких деревьев; пятнами на открытом снегу несколько длинных извилистых гребней "
-          "примерно в двух клетках друг от друга, освещённых со стороны солнца и голубых в своей тени; дороги узкой "
-          "ступенькой ниже снега у края утоптанного снега или с узким невысоким валом прямо у него (и в "
-          "Direct3D 12). Без квадратных ступенек по клеткам. Горки у столбов появляются через несколько "
+          "примерно в двух клетках друг от друга, освещённых со стороны солнца и голубых в своей тени; дороги "
+          "ниже снега — "
+          "узкая ступенька у края утоптанного снега, дно дороги в голубой тени (узкая дорога вся, широкая вдоль "
+          "краёв) — или с бугристым белым валом прямо у этого края и дорогой в его тени; мощёные улицы городов "
+          "как были (и в Direct3D 12). Без квадратных ступенек по клеткам. Горки у столбов появляются через несколько "
           "секунд после карты. В uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
           "round N posts' feet» и «snowdrifts: on prontera - by the walls …». Если что-то выглядит не так, "
           "отправьте отчёт со снимком."}},
