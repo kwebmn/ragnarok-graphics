@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.25-beta.39 — what's new · 2026-12-11
+
+- Roads in the snow as the mock-up: «With banks» - a narrow low ridge right at the packed snow's edge, steep to the road and gentle outward (it was a dark band two cells wide a cell away from the road); «Sunk» - a narrow step down at the packed snow's very edge (it was as wide and as far). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›», «Roads in the snow».
+- Wind ripples on the snow as the mock-up: a few long winding ridges some two cells apart, each lit on the sun's side and blue in its shade, in patches and coming and going along their length (they were even stripes of light half a cell apart). The same place, «Wind ripples on the snow».
+- The first start after an update no longer opens the game window small (1024 × 768 real pixels with Windows scaling at 175 %): the window is sized in the game's own points whatever draws its first frame.
+
 # uaRO Graphics 3.0.25-beta.38 — what's new · 2026-12-11
 
 - Snowdrifts by the mock-up: a white rim along the foot of every wall, from a third of a cell to a cell wide - whitest by the wall and thinner away from it, the ground through its outer edge; wide in some places and slight in others, a little wider on the lee side (in .37 they were narrow but faint - a third of the mock-up's white by the walls). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›».
