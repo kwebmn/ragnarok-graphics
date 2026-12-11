@@ -77,6 +77,14 @@ struct Options {
     // corner on our grid, its least distance off the map's edge) - its quads over them drawn in it (their UVs
     // fartiles::uvOf, their colours grey: the picture carries theirs); none (-1): farTexture as before
     std::function<FarTile(int ox, int oy, float dmin)> farTile;
+    // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
+    struct BedStats* bedStats = nullptr;
+};
+// 3.0.25-beta.33: the land's vertices under the water, and those given the map's own bed's light by its edge (brighter
+// than beta.83's by the depth) with their shades summed
+struct BedStats {
+    size_t under = 0, raised = 0;
+    double light = 0.0;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the
