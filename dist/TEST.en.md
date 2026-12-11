@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.25-beta.44 — what's new · 2026-12-11
+
+- Wind ripples on the snow, on the roads too: a new box «Ripples on the roads too» lays the ripples over the packed snow of the streets, the roads and the paths as well, not on the open snow alone; the roads stay packed under them. Off by default. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›» → «Ripples on the roads too» (it needs «Wind ripples on the snow»).
+- The ripples no longer show at a map's start and vanish a few seconds later. They used to lie everywhere, the streets too, until the map's roads and drifts were known, then went from the streets. Now they wait for the roads and the drifts (two or three seconds after the map shows) and come in with them.
+
 # uaRO Graphics 3.0.25-beta.43 — what's new · 2026-12-11
 
 - Payon's south river in the 3D view: the thin bright line across the water where the river reaches the map's edge is gone. Along the map's edge the map's makers left a black strip under the water; our ground now lays the river bed's own picture over it at the bed's own height. Before, it lay a little higher with a slit under it, and with «One sea» that slit showed as a bright line. Alt+O → «3D view» → «Sky and horizon» → «In detail · N ›» → «One sea».
