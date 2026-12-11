@@ -243,6 +243,7 @@ EffectSettings effectsOff() {
     e.seasonIcicles = e.seasonBreath = false;  // 3.0.25-beta.13
     e.seasonFlurries = e.seasonLight = false;  // 3.0.25-beta.15
     e.seasonSakura = false;  // 3.0.25-beta.14: the game's sakura as the game shows it
+    e.seasonSnowdrifts = e.seasonDriftPosts = e.seasonSnowRipples = false;  // 3.0.25-beta.35
     e.seasonGrass = e.pollen = e.indoorDust = e.rainSplashes = e.desertHeat = e.sandstorm = false;
     e.moonLight = e.firefliesLight = e.moonBeams = e.lightOrbs = false;  // 2.7.18; 2.7.20; 2.7.25
     e.portalNew = false;  // 2.7.48
@@ -383,6 +384,7 @@ bool EffectSettings::operator==(const EffectSettings& o) const {
     }
     return nightNow == o.nightNow && dayNow == o.dayNow && hallucinatingNow == o.hallucinatingNow && held == o.held &&
            clock == o.clock && season == o.season && holiday == o.holiday && skillLooks == o.skillLooks &&
+           seasonRoadSnow == o.seasonRoadSnow &&  // 3.0.25-beta.35
            sharpSpecks == o.sharpSpecks &&
            weatherKind == o.weatherKind && tier == o.tier && preset == o.preset && grassThin == o.grassThin && lean == o.lean &&
            std::equal(groups, groups + kEffectGroups, o.groups) &&
@@ -1227,6 +1229,10 @@ Config parseConfig(const std::string& text) {
             static const char* const kWords[] = {"auto", "always", "never"};
             for (int k = 0; k < 3; ++k)
                 if (val == kWords[k]) c.effects.holiday = k;
+        } else if (key == "effects.season_road_snow") {  // 3.0.25-beta.35
+            static const char* const kWords[] = {"as_now", "sunk", "banks"};
+            for (int k = 0; k < 3; ++k)
+                if (val == kWords[k]) c.effects.seasonRoadSnow = k;
         } else if (key == "effects.weather_kind") {  // 2.6.22
             static const char* const kWords[weather::kWeathers] = {"auto", "clear", "rain", "snow", "leaves", "sand"};
             for (int k = 0; k < weather::kWeathers; ++k)

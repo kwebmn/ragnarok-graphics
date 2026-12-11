@@ -4376,6 +4376,34 @@ float roadSoftAt(float2 cell) {
     return dot(floor(marks * 0.25) / 255.0, weigh) * inside;
 }
 
+// 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/): the drifts' heights (tex1 .z by the walls,
+// the trees, the rocks and the cliffs, times holeX; .w round the posts, times holeY - core snowdrifts) and the painted
+// roads' soft edge (each 4 of tex1's x, as roadSoftAt's) at `cell` (in cells, as ground_life_ps's own), a quadratic
+// B-spline over the 3x3 cells round it: smooth over the cells' borders, their slopes too - no steps where the light
+// falls across them. x the value, yz its slope a cell (x east, y north)
+void driftsAt(float2 cell, out float3 drift, out float3 road) {
+    int2 most = int2(sourceClamp.xy) - 1;
+    int2 c = int2(floor(cell + 0.5));
+    float2 t = cell - float2(c);
+    float3 wx = float3(0.5 * (0.5 - t.x) * (0.5 - t.x), 0.75 - t.x * t.x, 0.5 * (0.5 + t.x) * (0.5 + t.x));
+    float3 wy = float3(0.5 * (0.5 - t.y) * (0.5 - t.y), 0.75 - t.y * t.y, 0.5 * (0.5 + t.y) * (0.5 + t.y));
+    float3 dx = float3(t.x - 0.5, -2.0 * t.x, t.x + 0.5);
+    float3 dy = float3(t.y - 0.5, -2.0 * t.y, t.y + 0.5);
+    drift = float3(0.0, 0.0, 0.0);
+    road = float3(0.0, 0.0, 0.0);
+    [unroll] for (int j = 0; j < 3; ++j) {
+        [unroll] for (int k = 0; k < 3; ++k) {
+            float4 s = tex1.Load(int3(clamp(c + int2(k - 1, j - 1), int2(0, 0), most), 0));
+            float3 weigh = float3(wx[k] * wy[j], dx[k] * wy[j], wx[k] * dy[j]);
+            drift += max(s.z * holeX, s.w * holeY) * weigh;
+            road += floor(s.x * 0.25) / 255.0 * weigh;
+        }
+    }
+    float inside = all(c >= int2(-1, -1)) && all(c <= most + 1) ? 1.0 : 0.0;
+    drift *= inside;
+    road *= inside;
+}
+
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -4494,6 +4522,57 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                             ringLuma(wp, m, 0.2 * uiPixels.y, 0.698132)) / 3.0;
             float lit = smoothstep(0.35, 1.05, soft / max(around, 0.04)) * (0.4 + 0.6 * smoothstep(0.1, 0.4, soft));
             float cover = snowUp * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
+            // 3.0.25-beta.35 (the owner 11.12 on the drifts page: «где-то много, где-то мало», the posts, the trees,
+            // the road «опционально», the ripples, the height by the winter): the drifts (twinY's 16; core
+            // snowdrifts) - their height over the ground (h, the world's units) and its slope (g, a unit) from the
+            // cells round the point, looked up as far aside as the roads' edge (the cells' grid not in their edges);
+            // fresh snow on them, up the walls' and the posts' feet within their height; the roads sunk below the
+            // snow round them (holeZ 1) or banked along their edges (2) by holeF, the winter's depth. The ground keeps
+            // its shape: the drifts are drawn by the light on their slopes (fogColor the way to the sun)
+            float2 aside = float2(0.0, 0.0);
+            if ((ways & 18u) != 0u)
+                aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
+                        float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
+            float2 cellAside = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside;
+            float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0;
+            float2 g = float2(0.0, 0.0);
+            if ((ways & 16u) != 0u) {
+                float3 drift, roadS;
+                driftsAt(cellAside, drift, roadS);
+                const float kDrift = 4.0;  // a full drift's height, the world's units (a cell 5 across)
+                float lumpy = 0.85 + 0.3 * valueNoise(w.xz * 0.21 + 3.3);
+                h = drift.x * kDrift * lumpy;
+                g = drift.yz * (kDrift * lumpy / max(twinH, 1.0));
+                if (holeZ > 0.5) {
+                    float edgeN = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
+                    float rs = roadS.x + (edgeN - 0.5) * 0.25;
+                    float2 rg = roadS.yz / max(twinH, 1.0);
+                    if (holeZ < 1.5) {  // sunk: kSink below the snow round it from its packed edge in
+                        const float kSink = 1.6;
+                        float u = saturate((rs - 0.18) / 0.32);
+                        h -= kSink * holeF * u * u * (3.0 - 2.0 * u);
+                        g -= kSink * holeF * (6.0 * u * (1.0 - u) / 0.32) * rg;
+                    } else {  // banks: the snow pushed aside, a low bank just past the packed edge, higher here and
+                              // lower there along the road
+                        const float kBank = 2.2;
+                        float q = (rs - 0.17) / 0.09;
+                        float b = kBank * holeF * (0.6 + 0.4 * valueNoise(w.xz * 0.03 + 5.5)) * exp(-q * q);
+                        h += b;
+                        g += b * (-2.0 * q / 0.09) * rg;
+                        bank = smoothstep(0.1, 0.6, b) * onGround;
+                    }
+                }
+                driftCover = smoothstep(0.15, 0.9, h) * onGround;
+                // up the walls' and the posts' feet: what does not face up, over its cell's ground (up is -y) by
+                // less than the drift's height there, ragged along the wall
+                float above = cellY - w.y;
+                float reach = max(h, 0.0) * (0.75 + 0.5 * valueNoise(float2(w.x + w.z, w.y) * 0.35 + 7.1));
+                climb = (1.0 - snowUp) * step(-1.0, above) * (1.0 - smoothstep(reach * 0.6, reach + 1e-3, above)) *
+                        smoothstep(0.3, 1.2, h);
+                driftCover *= saturate(sourceClamp.w);
+                climb *= saturate(sourceClamp.w);
+                cover = max(cover, max(driftCover * snowUp, climb));
+            }
             cover *= 1.0 - smoothstep(0.93, 1.0, soft);  // already white (was from 0.7: the pale stones left bare)
             // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): none under the water - sourceRect.y its
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
@@ -4515,9 +4594,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // trodden kRoadSoft, packed past kRoadLevel 0.38), not the green - as smooth as the blur, wandering a cell
             float packed = 0.0;
             if ((ways & 2u) != 0u) {
-                float2 aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
-                               float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
-                float roadSoft = roadSoftAt(w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside);
+                float roadSoft = roadSoftAt(cellAside);  // 3.0.25-beta.35: its aside the drifts' too
                 float edge = valueNoise(w.xz * 0.11 + 3.7) * 0.65 + valueNoise(w.xz * 0.37 + 1.3) * 0.35;
                 packed = smoothstep(0.26, 0.50, roadSoft + (edge - 0.5) * 0.25);
             }
@@ -4526,12 +4603,33 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 packed = max(packed, smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35));
             }
             packed *= onGround * saturate(sourceClamp.w);
+            packed *= 1.0 - max(driftCover, bank);  // 3.0.25-beta.35: fresh snow on the drifts and the banks
             float spot = valueNoise(w.xz * 0.07 + 7.7) * 0.7 + valueNoise(w.xz * 0.27 + 2.1) * 0.3;
             // 3.0.25-beta.16 (the desktop check 10.12: Geffen's paving through in dark spots, as slush): fewer, a
             // third through at most
             // 3.0.25-beta.17: the stone or the earth through, not the grass (the packed snow's soft edge over it)
             float showing = smoothstep(0.70, 0.86, spot) * 0.32 * (1.0 - green);
             snow = lerp(snow, lerp(snow * float3(0.93, 0.925, 0.92), col, showing), packed);
+            if ((ways & 16u) != 0u) {  // 3.0.25-beta.35: the drifts' slopes in the sun's light, cooler in their shade
+                float3 sun = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
+                float3 sunUp = float3(sun.x, -sun.y, sun.z);  // up positive, as the slope's normal
+                float3 nUp = normalize(float3(-g.x, 1.0, -g.y));
+                // flat snow as it was (1), the slopes lighter or darker by how they turn to the sun
+                float lambert = 1.0 + (dot(nUp, sunUp) - sunUp.y) / max(sunUp.y, 0.25);
+                float shade = lerp(1.0, clamp(lambert, 0.84, 1.1), onGround * saturate(sourceClamp.w));
+                snow *= shade;
+                snow = lerp(snow, snow * float3(0.93, 0.96, 1.05), saturate((1.0 - shade) * 4.0));
+            }
+            if (holeH > 0.0) {  // 3.0.25-beta.35: the wind's ripples across its way, in patches, not on the roads
+                float2 wd = normalize(float2(holeG, holeUy) + float2(1e-4, 0.0));
+                float along = dot(w.xz, wd), side = dot(w.xz, float2(-wd.y, wd.x));
+                float wave = sin(along * 2.2 + valueNoise(float2(side * 0.08, along * 0.02) + 2.7) * 6.0);
+                float patch = smoothstep(0.55, 0.75, valueNoise(w.xz * 0.025 + 8.8));
+                // none where a pixel spans half a ripple (far off, the 3D view's distance)
+                float foot = 0.5 * max(length(r - l), length(d - u));
+                float keep = (1.0 - smoothstep(0.2, 1.0, abs(h))) * (1.0 - packed) * (1.0 - smoothstep(0.7, 1.4, foot));
+                snow *= 1.0 + 0.045 * wave * patch * keep * onGround * snowUp * holeH;
+            }
             snow *= 1.0 - 0.16 * eave;  // 3.0.25-beta.6: a roof's edge
             // 3.0.25-beta.15 (the winter page's 3): laid over the winter's dry grass, not averaged with it (the grass
             // half through it, straw on the fields): over it as its own layer

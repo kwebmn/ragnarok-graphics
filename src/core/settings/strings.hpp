@@ -330,6 +330,9 @@ enum class Text : uint16_t {
     FxSeasonUiHint, FxSeasonLogin, FxSeasonLoginHint, FxSeasonMinimap, FxSeasonMinimapHint,
     FxSeasonIcicles, FxSeasonIciclesHint, FxSeasonBreath, FxSeasonBreathHint, FxSeasonSakura, FxSeasonSakuraHint,
     FxSeasonFlurries, FxSeasonFlurriesHint, FxSeasonLight, FxSeasonLightHint,
+    FxSeasonSnowdrifts, FxSeasonSnowdriftsHint, FxSeasonDriftPosts, FxSeasonDriftPostsHint,  // 3.0.25-beta.35
+    FxSeasonSnowRipples, FxSeasonSnowRipplesHint, FxSeasonDriftHeight, FxSeasonDriftHeightHint,
+    FxSeasonRoadSnow, FxSeasonRoadSnowHint, FxRoadSnowAsNow, FxRoadSnowSunk, FxRoadSnowBanks,
     FxHoliday,
     FxHolidayHint, FxHolidayAuto, FxHolidayAlways, FxHolidayNever, FxSeasonFade,
     FxSeasonFadeHint, FxPollen, FxPollenHint, FxIndoorDust,
@@ -1097,6 +1100,7 @@ enum class Text : uint16_t {
     WhyHolidaySnowmen, WhyHolidayMusic,  // 3.0.25-beta.21
     WhyHolidayTree, WhyFireworksWhen,
     WhySakuraWhere,                                                      // 3.0.25-beta.14
+    WhyDriftsWhen,                                                       // 3.0.25-beta.35
     WhySeamlessWhen,                                                     // 3.0.25-beta.21
     // 3.0.25-beta.22 (RO Classic+ 4 and 3): the kills for all time, «Колекція»
     InterfaceKillCounts, InterfaceKillCountsHint, InterfaceCollection, InterfaceCollectionHint, InterfaceKeyCollection,

@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "core/grass3d.hpp"
+#include "core/snowdrifts.hpp"
 #include "core/grass_card.hpp"
 #include "core/d3d7.hpp"
 #include "core/daylight.hpp"
@@ -981,6 +982,32 @@ bool Renderer::Impl::applyGroundLife() {
     // come 2-3.5 s after it shows (MapWorld's bare cells first) - its roads, roofs and paths were none until then,
     // all at once after; now eased in from their coming (sourceClamp.w, core trodden::WaysClock)
     c.sourceClamp[3] = waysClock.at(paths != kNoSrv, wallSeconds());
+    // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/): the winter's drifts (core snowdrifts) -
+    // holeX by the walls, holeY round the posts (their heights by the winter and season_drift_height), holeH the
+    // wind's ripples, holeZ the roads' kind, holeF the winter's depth, holeG and holeUy the map's wind; fogColor the
+    // way to the sun (w 1: known), the drifts' slopes lit by it
+    if (c.sourceRect[0] > 0.0f) {
+        const bool cells = (ways & 16) && paths != kNoSrv;
+        const snowdrifts::Look d =
+            snowdrifts::lookOf(cells && effects.seasonSnowdrifts, cells && effects.seasonDriftPosts,
+                               effects.seasonSnowRipples, cells ? effects.seasonRoadSnow : 0, effects.seasonDriftHeight,
+                               c.sourceRect[0], snowdrifts::windOf(mapName));
+        const float hole[8] = {d.walls, d.posts, d.ripples, d.road, d.windX, d.windZ, 0.0f, d.deep};
+        std::copy(hole, hole + 8, c.hole);
+        float toSun[3];
+        if (mapSun(toSun)) {
+            std::copy(toSun, toSun + 3, c.fogColor);
+            c.fogColor[3] = 1.0f;
+        }
+        if ((d.walls > 0.0f || d.posts > 0.0f || d.ripples > 0.0f || d.road > 0.0f) && driftsToldFor != mapName) {
+            driftsToldFor = mapName;
+            LOG_INFO("snowdrifts: on %s - by the walls %.2f, round the posts %.2f, ripples %.2f, the roads %s; the "
+                     "wind toward x %.2f, z %.2f; the sun %s",
+                     mapName.c_str(), double(d.walls), double(d.posts), double(d.ripples),
+                     d.road == 1.0f ? "sunk" : d.road == 2.0f ? "with banks" : "as they were", double(d.windX),
+                     double(d.windZ), c.fogColor[3] > 0.0f ? "the map's" : "not known (from above)");
+        }
+    }
     if (waysClock.cameNow)
         LOG_INFO("living ground: %s's %s from now - the cells came %.1f s after the map showed", mapName.c_str(),
                  c.sourceRect[0] > 0.0f ? "roads, roofs and paths under the snow" : "trodden paths",
@@ -1003,7 +1030,7 @@ bool Renderer::Impl::applyGroundLife() {
 }
 
 // 3.0.25-beta.3: the map's trodden paths (trodden_worker) onto the card once made - RG32F a .gat cell, the tread and
-// the ground's height - in this frame's list
+// the ground's height - in this frame's list. 3.0.25-beta.35: RGBA32F - the drifts third, the posts' heaps fourth
 bool Renderer::Impl::uploadTrodden() {
     const TroddenWorker::Made* m = trodden.made();
     if (!m || m->texels.empty() || troddenFailed) return false;
@@ -1011,7 +1038,7 @@ bool Renderer::Impl::uploadTrodden() {
     if (!trodden.fresh() && troddenData && w == troddenWidth && h == troddenHeight) return true;
     if (!troddenData || w != troddenWidth || h != troddenHeight) {
         discard(troddenData);
-        troddenData = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
+        troddenData = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
                                       D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
         if (troddenData && troddenSrv == kNoSrv) troddenSrv = allocSrv();
         if (!troddenData || troddenSrv == kNoSrv) {
@@ -1026,16 +1053,17 @@ bool Renderer::Impl::uploadTrodden() {
         nameResource(troddenData, "trodden paths");
         device->CreateShaderResourceView(troddenData, nullptr, cpuSrvHandle(troddenSrv));
     }
-    const UINT row = UINT(w) * 8, pitch = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
-                                           ~UINT(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
+    if (m->texels.size() != size_t(w) * size_t(h) * 4) return false;  // 3.0.25-beta.35: four floats a cell
+    const UINT row = UINT(w) * 16, pitch = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
+                                            ~UINT(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
     const Upload u = allocUpload(UINT64(pitch) * UINT64(h), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     if (!u.cpu) return false;
-    for (int y = 0; y < h; ++y) std::memcpy(u.cpu + size_t(y) * pitch, &m->texels[size_t(y) * size_t(w) * 2], row);
+    for (int y = 0; y < h; ++y) std::memcpy(u.cpu + size_t(y) * pitch, &m->texels[size_t(y) * size_t(w) * 4], row);
     D3D12_TEXTURE_COPY_LOCATION src{}, to{};
     src.pResource = slots[slot].upload;
     src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     src.PlacedFootprint.Offset = u.offset;
-    src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32G32_FLOAT;
+    src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
     src.PlacedFootprint.Footprint.Width = UINT(w);
     src.PlacedFootprint.Footprint.Height = UINT(h);
     src.PlacedFootprint.Footprint.Depth = 1;
@@ -1263,7 +1291,8 @@ bool Renderer::Impl::finishWorld() {
     // 3.0.25-beta.13: its icicles along the same eaves
     const bool wantEaves = garlandsWanted() || iciclesWanted();
     mapWorld.setEaves(wantEaves);
-    if (wantEaves) mapWorld.poll();
+    mapWorld.setDriftPosts(driftPostsWanted());  // 3.0.25-beta.35: the posts' feet for the drifts' heaps
+    if (wantEaves || driftPostsWanted()) mapWorld.poll();
     if (holidayDue() && !applyHoliday()) return false;  // the garlands, the fireworks, the icicles, the breath
     if (shaftsDue() && !applyShafts()) return false;  // 0.73: the light in the air
     if (heatDue() && !applyHeat()) return false;      // 0.35: the hot air shimmering over all of that

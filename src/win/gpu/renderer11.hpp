@@ -744,7 +744,14 @@ private:
     // 3.0.25-beta.4: and the winter's roads and paths under its snow (as Direct3D 12's winterWays, groundWays)
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
-               (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs);
+               (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs || driftCells());
+    }
+    // 3.0.25-beta.35: the drifts' parts that need the map's cells; the posts' feet (as Direct3D 12's)
+    bool driftCells() const {
+        return effects_.seasonSnowdrifts || effects_.seasonDriftPosts || effects_.seasonRoadSnow != 0;
+    }
+    bool driftPostsWanted() const {
+        return effects_.seasons && effects_.seasonSnow && effects_.seasonDriftPosts && year_.snow > 0.0f && outdoors_;
     }
     // 3.0.25-beta.7: the crowns' season shown (as Direct3D 12's treeSeasonShown), told in the log
     trees::Season crownsShown() const {
@@ -768,7 +775,8 @@ private:
         if (!troddenMade()) return 0;
         const bool winter = winterWays();
         return (troddenShown() ? 1 : 0) + (winter && effects_.seasonRoads ? 2 : 0) +
-               (winter && effects_.seasonPaths ? 4 : 0) + (winter && effects_.seasonRoofs ? 8 : 0);
+               (winter && effects_.seasonPaths ? 4 : 0) + (winter && effects_.seasonRoofs ? 8 : 0) +
+               (winter && driftCells() ? 16 : 0);  // 3.0.25-beta.35: 16 the drifts
     }
     bool uploadTrodden();
     bool grass3dWanted() const {  // 3.0.19-beta.37
@@ -1136,6 +1144,7 @@ private:
     float waterLevel_ = 0.0f;  // the last water seen, its height in the world (up is -y)
     std::string planeToldFor_;  // 3.0.24-beta.107: the map the mirror's plane was told for
     std::string snowLineToldFor_;  // 3.0.25-beta.11: the map the snow's water line was told for
+    std::string driftsToldFor_;    // 3.0.25-beta.35: the map the drifts were told for
     float waterTop_ = 0.0f;    // 2.7.3: the highest its waves have come on this map (the grass's line)
     bool waterLevelKnown_ = false, waterLevelNoted_ = false;
     // this frame's ground in the world: the next frame's cells (2.5.9: and hills), this frame's seams (ground11.cpp)

@@ -85,6 +85,9 @@ struct MapWorld::Shared {
     std::vector<garlands::Bulb> doneGarlands;  // and its bulbs
     std::vector<garlands::Icicle> doneIcicles;  // 3.0.25-beta.13
     bool doneEavesWanted = false;
+    bool driftPosts = false;                       // 3.0.25-beta.35: an outdoor map's posts wanted for the drifts
+    std::vector<snowdrifts::Foot> doneDriftFeet;  // and their feet
+    bool doneDriftPostsWanted = false;
     float doneWalls = 0.0f;                   // 3.0.20-beta.52: indoors, the walls' height by the models
     float doneWallsColour[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54: and their upper part's colour
     bool doneWallsColourKnown = false;
@@ -156,6 +159,8 @@ void MapWorld::setMap(const std::string& name) {
     garlands_.clear();  // 3.0.25-beta.6
     icicles_.clear();   // 3.0.25-beta.13
     eavesRead_ = false;
+    driftFeet_.clear();  // 3.0.25-beta.35
+    driftPostsRead_ = false;
     walls_ = 0.0f;
     wallsColourKnown_ = false;
     rock_ = VaultRock{};
@@ -219,6 +224,20 @@ void MapWorld::setEaves(bool wanted) {
         return;
     }
     if (!eavesRead_ && town(shown_)) ask(shown_);  // read again for them
+}
+
+void MapWorld::setDriftPosts(bool wanted) {
+    if (wanted == driftPostsWanted_) return;
+    driftPostsWanted_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->driftPosts = wanted;
+    LeaveCriticalSection(&shared_->lock);
+    if (!wanted) {
+        driftFeet_.clear();
+        driftPostsRead_ = false;
+        return;
+    }
+    if (!driftPostsRead_ && outdoors(shown_)) ask(shown_);  // read again for them
 }
 
 void MapWorld::setEaseSeams(bool wanted) {
@@ -309,6 +328,9 @@ void MapWorld::poll() {
             garlands_.clear();
             icicles_.clear();
         }
+        driftFeet_ = std::move(shared_->doneDriftFeet);  // 3.0.25-beta.35
+        driftPostsRead_ = shared_->doneDriftPostsWanted && driftPostsWanted_;
+        if (!driftPostsWanted_) driftFeet_.clear();
         walls_ = shared_->doneWalls;
         std::copy(shared_->doneWallsColour, shared_->doneWallsColour + 3, wallsColour_);
         wallsColourKnown_ = shared_->doneWallsColourKnown;
@@ -2243,19 +2265,30 @@ void MapWorld::loop() {
         // its plants' none; each file read once (not kept: a town's hundred and more)
         EnterCriticalSection(&shared_->lock);
         const bool eavesWanted = shared_->eaves;
+        const bool driftPostsWanted = shared_->driftPosts;  // 3.0.25-beta.35
         LeaveCriticalSection(&shared_->lock);
         std::vector<garlands::Bulb> bulbs;
         std::vector<garlands::Icicle> icicles;  // 3.0.25-beta.13: along the same eaves
-        if (ok && eavesWanted && town(name) && !ground.corners.empty()) try {
+        // 3.0.25-beta.35 (the owner 11.12 on the drifts page: the posts «да»): an outdoor map's posts, lamps and thin
+        // trees (core snowdrifts::postOf: tall, thin at the foot, standing on the ground) - their feet, the drifts'
+        // heaps round them; the models read once for the eaves and the posts both
+        std::vector<snowdrifts::Foot> driftFeet;
+        const bool eavesHere = ok && eavesWanted && town(name) && !ground.corners.empty();
+        const bool postsHere = ok && driftPostsWanted && outdoors(name) && !ground.corners.empty();
+        if (eavesHere || postsHere) try {
             std::map<std::string, std::vector<size_t>> byFile;
-            for (size_t i = 0; i < w.models.size(); ++i)
-                if (!garlands::plantModel(w.models[i].file)) byFile[lower(w.models[i].file)].push_back(i);
+            for (size_t i = 0; i < w.models.size(); ++i) byFile[lower(w.models[i].file)].push_back(i);
             garlands::Finder finder;
             const auto floor = [&](float x, float z, float& y) { return ground_heights::heightAt(ground, x, z, y); };
             std::vector<float> corners;
+            unsigned eaveFiles = 0;
+            const ULONGLONG postsFrom = GetTickCount64();
             for (const auto& [key, instances] : byFile) {
+                const bool plant = garlands::plantModel(w.models[instances.front()].file);
+                if (plant && !postsHere) continue;  // the garlands: its plants' none
                 rsm::Model model;
                 readModel(w.models[instances.front()].file, model);
+                eaveFiles += plant ? 0u : 1u;
                 for (size_t i : instances) {
                     corners.clear();
                     for (const rsm::Face& f : model.faces)
@@ -2264,19 +2297,34 @@ void MapWorld::loop() {
                             rsw::placeInMap(w.models[i], p);
                             corners.insert(corners.end(), p, p + 3);
                         }
-                    finder.noteDraw(corners, floor);
+                    if (eavesHere && !plant) finder.noteDraw(corners, floor);
+                    snowdrifts::Foot foot;
+                    float lowest = 0.0f, groundY = 0.0f;
+                    // standing: its lowest point no higher than kPostGround over the ground there (up is -y)
+                    if (postsHere && snowdrifts::postOf(corners, foot, lowest) && floor(foot.x, foot.z, groundY) &&
+                        lowest >= groundY - snowdrifts::kPostGround)
+                        driftFeet.push_back(foot);
                 }
             }
-            bulbs = finder.bulbs();
-            icicles = finder.icicles();
-            LOG_INFO("map objects: %s - %u garland bulbs and %u icicles along its roofs' eaves (%u of its %u models' "
-                     "files, its plants' none)",
-                     name.c_str(), unsigned(bulbs.size()), unsigned(icicles.size()), unsigned(byFile.size()),
-                     unsigned(w.models.size()));
+            if (eavesHere) {
+                bulbs = finder.bulbs();
+                icicles = finder.icicles();
+                LOG_INFO("map objects: %s - %u garland bulbs and %u icicles along its roofs' eaves (%u of its %u "
+                         "models' files, its plants' none)",
+                         name.c_str(), unsigned(bulbs.size()), unsigned(icicles.size()), eaveFiles,
+                         unsigned(w.models.size()));
+            }
+            if (postsHere)
+                LOG_INFO("map objects: %s - %u posts, lamps and thin trees standing on its ground (of its %u models, "
+                         "%u files) - the drifts heap round their feet; %llu ms",
+                         name.c_str(), unsigned(driftFeet.size()), unsigned(w.models.size()),
+                         unsigned(byFile.size()), static_cast<unsigned long long>(GetTickCount64() - postsFrom));
         } catch (const std::bad_alloc&) {
             bulbs.clear();
             icicles.clear();
-            LOG_INFO("map objects: %s - no room to read its models for the garlands: none", name.c_str());
+            driftFeet.clear();
+            LOG_INFO("map objects: %s - no room to read its models for the garlands and the drifts: none",
+                     name.c_str());
         }
         // 3.0.20-beta.52 (the owner's «делай 1-9», 5): indoors - a house, a castle's hall - the walls' height by its
         // tall models, for the 3D view's ceiling where the ground makes no walls
@@ -2337,6 +2385,8 @@ void MapWorld::loop() {
         shared_->doneGarlands = std::move(bulbs);  // 3.0.25-beta.6
         shared_->doneIcicles = std::move(icicles);  // 3.0.25-beta.13
         shared_->doneEavesWanted = eavesWanted;
+        shared_->doneDriftFeet = std::move(driftFeet);  // 3.0.25-beta.35
+        shared_->doneDriftPostsWanted = driftPostsWanted;
         shared_->doneWalls = walls;
         std::copy(wallsColour, wallsColour + 3, shared_->doneWallsColour);
         shared_->doneWallsColourKnown = wallsColourKnown;

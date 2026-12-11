@@ -148,6 +148,9 @@ void effectGroups(std::vector<Group>& out) {
             // 3.0.25-beta.6: the holiday's days by the seasons' own parts (the garlands, the tree, the fireworks)
             if (box == "effects.seasons" && findSetting("effects.holiday"))
                 grp.rows.push_back(D("effects.holiday", box).need(keep(switchKey)).need(keep(box)));
+            // 3.0.25-beta.35: the roads' snow (core/snowdrifts) by the drifts' boxes
+            if (box == "effects.seasons" && findSetting("effects.season_road_snow"))
+                grp.rows.push_back(D("effects.season_road_snow", box).need(keep(switchKey)).need(keep(box)));
         }
         out.push_back(std::move(grp));
     }
@@ -661,6 +664,11 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     }
     // 3.0.25-beta.14: the game's own sakura - its two places and the trees' blossom there (core/game_weather)
     if (r.key == "effects.season_sakura") parts.push_back(tr(l, Text::WhySakuraWhere));
+    // 3.0.25-beta.35: the drifts - while the snow lies, by the winter
+    if (r.key == "effects.season_snowdrifts" || r.key == "effects.season_drift_posts" ||
+        r.key == "effects.season_snow_ripples" || r.key == "effects.season_drift_height" ||
+        r.key == "effects.season_road_snow")
+        parts.push_back(tr(l, Text::WhyDriftsWhen));
     // 3.0.25-beta.21: the seamless map change - a map changed in the world alone, a load up to 2.5 s
     if (r.key == "interface.seamless_maps") parts.push_back(tr(l, Text::WhySeamlessWhen));
     // 3.0.25-beta.22: the kills and «Колекція» - from when they are on, on this computer; where the window opens

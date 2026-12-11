@@ -31,36 +31,47 @@ const std::vector<Check>& all() {
         // 12.0 s for 289.5 ms of reading): the icons put off by the read budget read ahead a few a frame
         // 3.0.25-beta.29 (R-3GTWBA «в воздухе висит чтото», malangdo on .155: the ship's node left to the renderer,
         // which had none of it): the frame's nodes the renderer has none of named to the driver - the game draws them
-        // 3.0.25-beta.30 (hugel's rim, the desktop over MCP 10.12 night, «Своя земля» on: a white strip 4.5 over the
-        // sea along the map's east edge, a black band under it): our edge band healed at the ground's own height, our
-        // own ground's faces over it left out; 3.0.25-beta.31 (the desktop on .30 11.12: a dark line left in the water
-        // there - the filler's black 4.2 over the sea in the water's mirror): the mirror leaves those faces out too;
-        // 3.0.25-beta.32: with the ring alone from the record's first upload (the ground's first draws had them);
-        // 3.0.25-beta.33 (the desktop on .32 11.12, from the camera's height: the sea past the edge near black by the
-        // map's light one): the bed past a wet edge no darker than the map's own by it
-        {"hugel_rim_25b34", "3.0.25-beta.34", "",
-         {"Hugel: the sea runs on past the map's east edge - no strip, no dark line, no bare sand past it",
-          "Хугель: море тягнеться далі за східний край карти — без смуги, темної лінії й голого піску за ним",
-          "Хугель: море продолжается за восточный край карты — без полосы, тёмной линии и голого песка за ним"},
-         {"Hugel in the 3D view (Ctrl+Shift+V): stand near 160, 120 and look east over the sea. Switch Alt+O → "
-          "«Picture» → «Ground and walls» → «Own ground» off and on while you look at the open sea. Each time the "
-          "sea past the map's edge is water at once, as light as the map's own: no sand-coloured plain, no near-black "
-          "sea, no white strip (olive out of winter) over the water and no dark line along the edge. "
-          "uaro-graphics.log has, about 10 s after each switch, «hugel's far water - N triangles past the far "
-          "plane … the game's water's picture and state (its cells seen)». If sand shows, send a report.",
-          "Хугель у 3D-режимі (Ctrl+Shift+V): станьте біля 160, 120 і подивіться на схід, на море. Вимикайте й "
-          "вмикайте Alt+O → «Картинка» → «Земля і стіни» → «Своя земля», дивлячись на відкрите море. Щоразу море "
-          "за краєм карти одразу вода, таке ж світле, як на самій карті: без рівнини кольору піску, без майже "
-          "чорного моря, без білої смуги (поза зимою — оливкової) над водою й темної лінії вздовж краю. У "
-          "uaro-graphics.log приблизно за 10 с після кожного перемикання є «hugel's far water - N triangles past "
-          "the far plane … the game's water's picture and state (its cells seen)». Якщо видно пісок, надішліть звіт.",
-          "Хугель в 3D-режиме (Ctrl+Shift+V): встаньте около 160, 120 и посмотрите на восток, на море. Выключайте и "
-          "включайте Alt+O → «Картинка» → «Земля и стены» → «Своя земля», глядя на открытое море. Каждый раз море "
-          "за краем карты сразу вода, такое же светлое, как на самой карте: без равнины цвета песка, без почти "
-          "чёрного моря, без белой полосы (вне зимы — оливковой) над водой и тёмной линии вдоль края. В "
-          "uaro-graphics.log примерно через 10 с после каждого переключения есть «hugel's far water - N triangles "
-          "past the far plane … the game's water's picture and state (its cells seen)». Если виден песок, "
-          "отправьте отчёт."}},
+        // 3.0.25-beta.30-.34's Hugel rim card out: seen working over MCP 11.12 (the owner's desktop)
+        // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то
+        // мало», a slider too; the posts «да»; the trees, rocks and cliffs «делаем»; the road «опционально»; the
+        // ripples «надо»; the height «чтобы менялась»)
+        {"snowdrifts_25b35", "3.0.25-beta.35", "effects.season_snowdrifts",
+         {"Snowdrifts by walls and trees, heaps round the posts, the roads sunk or banked, ripples on the snow",
+          "Замети біля стін і дерев, купки біля стовпів, утоплені дороги чи вали, брижі на снігу",
+          "Сугробы у стен и деревьев, горки у столбов, утопленные дороги или валы, рябь на снегу"},
+         {"«Season» → «Winter» (or «Auto» - December is winter). Alt+O → «Picture» → «Day, night and seasons» → "
+          "«Seasons on the map», «In detail · N ›»: turn on «Snowdrifts by walls and trees», «Snow round posts and "
+          "lamps» and «Wind ripples on the snow»; «Roads in the snow» - «Sunk», then «With banks»; «Drift height» "
+          "as you like (100 % the usual). In Prontera, Geffen and on prt_fild08: the snow lies heaped along the "
+          "houses' walls, round the trees, the rocks and the cliffs - a long drift on one side, a short one on the "
+          "other, deep in some places and slight in others; it climbs a little up the walls' feet; small heaps round "
+          "the lamp posts and the thin trees; faint ripples in patches on the open snow; the roads below the snow "
+          "round them or with low banks along their edges. No square steps along the cells. The posts' heaps come a "
+          "few seconds after the map. uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow "
+          "heaped round N posts' feet» and «snowdrifts: on prontera - by the walls …». If something looks wrong, "
+          "send a report with a screenshot.",
+          "«Пора року» → «Зима» (або «Авто» — грудень і так зима). Alt+O → «Картинка» → «День, ніч і пори року» → "
+          "«Пори року на карті», «Детально · N ›»: увімкніть «Замети біля стін і дерев», «Сніг навколо стовпів і "
+          "ліхтарів» і «Брижі від вітру на снігу»; «Дороги в снігу» — «Утоплені», потім «З валами»; «Висота "
+          "заметів» — на смак (100 % — звичайна). У Пронтері, Гефені та на prt_fild08: сніг лежить заметами вздовж "
+          "стін будинків, навколо дерев, каменів і скель — з одного боку довгий замет, з іншого короткий, десь "
+          "глибокий, десь ледь помітний; трохи піднімається по низу стін; невеликі купки навколо ліхтарів і тонких "
+          "дерев; ледь помітні брижі плямами на відкритому снігу; дороги нижче за сніг навколо або з невисокими "
+          "валами вздовж країв. Без квадратних сходинок по клітинках. Купки біля стовпів з'являються за кілька "
+          "секунд після карти. У uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
+          "round N posts' feet» і «snowdrifts: on prontera - by the walls …». Якщо щось виглядає не так, надішліть "
+          "звіт зі знімком.",
+          "«Время года» → «Зима» (или «Авто» — декабрь и так зима). Alt+O → «Картинка» → «День, ночь и времена "
+          "года» → «Времена года на карте», «Подробно · N ›»: включите «Сугробы у стен и деревьев», «Снег вокруг "
+          "столбов и фонарей» и «Рябь от ветра на снегу»; «Дороги в снегу» — «Утоплены», потом «С валами»; «Высота "
+          "сугробов» — по вкусу (100 % — обычная). В Пронтере, Гефене и на prt_fild08: снег лежит сугробами вдоль "
+          "стен домов, вокруг деревьев, камней и скал — с одной стороны длинный сугроб, с другой короткий, где-то "
+          "глубокий, где-то едва заметный; немного поднимается по низу стен; небольшие горки вокруг фонарей и "
+          "тонких деревьев; едва заметная рябь пятнами на открытом снегу; дороги ниже снега вокруг или с невысокими "
+          "валами вдоль краёв. Без квадратных ступенек по клеткам. Горки у столбов появляются через несколько "
+          "секунд после карты. В uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
+          "round N posts' feet» и «snowdrifts: on prontera - by the walls …». Если что-то выглядит не так, "
+          "отправьте отчёт со снимком."}},
         {"malangdo_ship_25b29", "3.0.25-beta.29", "",
          {"Malangdo: nothing hangs in the air over the ship's deck",
           "Малангдо: над палубою корабля нічого не висить у повітрі",
