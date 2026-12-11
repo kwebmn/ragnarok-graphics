@@ -921,8 +921,10 @@ void Context::behind() {
     }
     mainWindow_ = frontGame_.main(false);
     soundFrame(false, mainWindow_ || config.windowOthersMusic, mainWindow_ || config.windowOthersSounds);
-    notifier::frame(window, false, mainWindow_, config);  // 3.0.4-beta.3
-    answercard::behind(window);                            // 3.0.9-beta.4: a new answer told from behind
+    // 3.0.25-beta.41 (the MCP check 11.12: «notify: the game behind - told from now» ten times a second): in front
+    // while driven over the MCP, as its presents say (drivenOverMcp) - this timer and they took turns till now
+    notifier::frame(window, drivenOverMcp(), mainWindow_, config);  // 3.0.4-beta.3
+    answercard::behind(window);                                       // 3.0.9-beta.4: a new answer told from behind
 }
 
 // 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone (3.0.18-beta.189, for
