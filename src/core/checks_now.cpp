@@ -48,7 +48,9 @@ const std::vector<Check>& all() {
         // the 3D view - the band's lid at the bed's height and in its picture; no splashes from steps on dry ground
         // 3.0.25-beta.44 (the owner 11.12 on the ripples a map showed with going a few seconds later, «прикольно»:
         // «1», «и 2», «делай»): the ripples on the roads too, their own box; the ripples waiting for the map's cells
-        {"road_ripples_25b44", "3.0.25-beta.44", "effects.season_road_ripples",
+        // 3.0.25-beta.45: checked from .45 on (the .44 check over the MCP 11.12: with the box off Prontera's streets
+        // showed a quarter of the ripples a second after the map's cells came, gone a second later)
+        {"road_ripples_25b45", "3.0.25-beta.45", "effects.season_road_ripples",
          {"Wind ripples: on the roads too when chosen; none showing at a map's start and going",
           "Брижі від вітру: за бажанням і на дорогах; при вході на карту не з'являються й не зникають",
           "Рябь от ветра: по желанию и на дорогах; при входе на карту не появляется и не пропадает"},
@@ -73,25 +75,9 @@ const std::vector<Check>& all() {
           "гладкие, и при входе на карту на них ничего не появляется и не пропадает. В uaro-graphics.log: "
           "«snowdrifts: on prontera - … ripples 1.00 (on the roads too) …». Если рябь всё ещё появляется и "
           "пропадает при входе на карту, отправьте отчёт."}},
-        {"payon_river_line_25b43", "3.0.25-beta.43", "view3d.one_sea",
-         {"Payon's south river in the 3D view: no thin bright line where it ends",
-          "Південна річка в Пайоні в 3D-режимі: без тонкої світлої лінії там, де вона закінчується",
-          "Южная река в Пайоне в 3D-режиме: без тонкой светлой линии там, где она кончается"},
-         {"In Payon by its south gate (around 122, 30) turn the 3D view on (Ctrl+Shift+V) and look south along the "
-          "river, the camera low: the river runs on into the next map's with no thin bright line across it and no "
-          "black band at the map's edge. Alt+O → «3D view» → «Sky and horizon» → «In detail · N ›» → «One sea» on "
-          "(it is on by itself); with it off the same. If the line or a black band is there, send a report with a "
-          "screenshot.",
-          "У Пайоні біля південної брами (близько 122, 30) увімкніть 3D-режим (Ctrl+Shift+V) і подивіться на південь "
-          "уздовж річки, камера низько: річка йде далі в сусідню карту без тонкої світлої лінії впоперек і без "
-          "чорної смуги на краю карти. Alt+O → «3D-режим» → «Небо й обрій» → «Детально · N ›» → «Одне море» "
-          "увімкнено (воно увімкнене саме); вимкніть — те саме. Якщо лінія чи чорна смуга є, надішліть звіт зі "
-          "знімком.",
-          "В Пайоне у южных ворот (около 122, 30) включите 3D-режим (Ctrl+Shift+V) и посмотрите на юг вдоль реки, "
-          "камера низко: река идёт дальше в соседнюю карту без тонкой светлой линии поперёк и без чёрной полосы на "
-          "краю карты. Alt+O → «3D-режим» → «Небо и горизонт» → «Подробно · N ›» → «Одно море» включено (оно "
-          "включено само); выключите — то же самое. Если линия или чёрная полоса есть, отправьте отчёт со "
-          "снимком."}},
+        // 3.0.25-beta.43's Payon river card out: seen fixed over the MCP 11.12 on the owner's desktop (3.0.25-beta.44,
+        // Direct3D 12; the cause in the core's near ring, the same for both): no line at the stand (its strength 2-5,
+        // was 150), the bed on past our band's edge with our water hidden (was a black band)
         {"splashes_dry_25b43", "3.0.25-beta.43", "effects.splashes",
          {"Splashes from steps: none on dry ground, in shallow water as before",
           "Бризки від кроків: жодних на сухій землі, у мілкій воді — як і були",
