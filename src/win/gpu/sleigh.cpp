@@ -23,9 +23,11 @@ namespace {
 
 constexpr float kFadeIn = 4.0f;       // seconds a pass met mid-way comes into the sky (a map begun, the night come)
 constexpr float kNightDim = 0.45f;    // the night dims it this much at its darkest (the land 0.6): seen in the sky
-constexpr double kTrailRate = 18.0;   // the trail's sparks a second
-constexpr double kTrailSeconds = 2.2; // each one's life
-constexpr float kSparkSize = 1.3f;    // world units across, before sleigh::kScale
+// 3.0.25-beta.47 (the mock-up of .46's numbers, Prontera at night: 18 a second, 2.2 s, 1.3 across - a few faint
+// dots, no trail): as many again, longer, bigger and each its own size
+constexpr double kTrailRate = 40.0;   // the trail's sparks a second
+constexpr double kTrailSeconds = 2.6; // each one's life
+constexpr float kSparkSize = 3.0f;    // world units across at its middle size (0.5 - 1.5 of it), before sleigh::kScale
 constexpr float kSparkFall = 3.0f;    // world units a spark sinks a second squared
 constexpr float kReinWidth = 0.3f;    // world units, before sleigh::kScale
 constexpr float kChest = 6.5f;        // a reindeer's harness over its feet, world units before sleigh::kScale
@@ -409,7 +411,9 @@ bool Renderer::Impl::drawSleigh() {
             const float turn = float(std::fmod(seconds * 9.0 + double(j) * 1.7, 6.2831853));
             const float twinkle = 0.65f + 0.35f * std::sin(turn);
             const float bright = std::clamp(life * twinkle * fade, 0.0f, 1.0f);
-            const float half = std::max(1.2f, 0.5f * kSparkSize * sleigh::kScale * focal / v[2] * (0.6f + 0.4f * life));
+            const float own = 0.5f + unitOf(hash32(h + 3));  // its own size
+            const float half =
+                std::max(1.2f, 0.5f * kSparkSize * own * sleigh::kScale * focal / v[2] * (0.6f + 0.4f * life));
             const uint32_t colour = uint32_t(bright * 255.0f + 0.5f) << 24 | 0xFFE6A0u;  // gold
             const own_ground::Tl1 c[4] = {corner(placed, placed.x - half, placed.y - half, colour, 0.0f, 0.0f),
                                           corner(placed, placed.x + half, placed.y - half, colour, 1.0f, 0.0f),
