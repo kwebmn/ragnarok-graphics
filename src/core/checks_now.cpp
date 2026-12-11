@@ -32,10 +32,11 @@ const std::vector<Check>& all() {
         // 3.0.25-beta.29 (R-3GTWBA «в воздухе висит чтото», malangdo on .155: the ship's node left to the renderer,
         // which had none of it): the frame's nodes the renderer has none of named to the driver - the game draws them
         // 3.0.25-beta.30-.34's Hugel rim card out: seen working over MCP 11.12 (the owner's desktop)
+        // 3.0.25-beta.36: the look as the mock-up's (the .35 check over the MCP 11.12)
         // 3.0.25-beta.35 (the owner 11.12 on the drifts page /docs/snow-drifts/: «рандомно ... где-то много, где-то
         // мало», a slider too; the posts «да»; the trees, rocks and cliffs «делаем»; the road «опционально»; the
         // ripples «надо»; the height «чтобы менялась»)
-        {"snowdrifts_25b35", "3.0.25-beta.35", "effects.season_snowdrifts",
+        {"snowdrifts_25b36", "3.0.25-beta.36", "effects.season_snowdrifts",
          {"Snowdrifts by walls and trees, heaps round the posts, the roads sunk or banked, ripples on the snow",
           "Замети біля стін і дерев, купки біля стовпів, утоплені дороги чи вали, брижі на снігу",
           "Сугробы у стен и деревьев, горки у столбов, утопленные дороги или валы, рябь на снегу"},
@@ -44,7 +45,8 @@ const std::vector<Check>& all() {
           "lamps» and «Wind ripples on the snow»; «Roads in the snow» - «Sunk», then «With banks»; «Drift height» "
           "as you like (100 % the usual). In Prontera, Geffen and on prt_fild08: the snow lies heaped along the "
           "houses' walls, round the trees, the rocks and the cliffs - a long drift on one side, a short one on the "
-          "other, deep in some places and slight in others; it climbs a little up the walls' feet; small heaps round "
+          "other, deep in some places and slight in others, the ground a little through them; it climbs a little up "
+          "the walls' feet with a sharp top edge in the snow's colour (not grey); small heaps round "
           "the lamp posts and the thin trees; faint ripples in patches on the open snow; the roads below the snow "
           "round them or with low banks along their edges. No square steps along the cells. The posts' heaps come a "
           "few seconds after the map. uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow "
@@ -55,7 +57,8 @@ const std::vector<Check>& all() {
           "ліхтарів» і «Брижі від вітру на снігу»; «Дороги в снігу» — «Утоплені», потім «З валами»; «Висота "
           "заметів» — на смак (100 % — звичайна). У Пронтері, Гефені та на prt_fild08: сніг лежить заметами вздовж "
           "стін будинків, навколо дерев, каменів і скель — з одного боку довгий замет, з іншого короткий, десь "
-          "глибокий, десь ледь помітний; трохи піднімається по низу стін; невеликі купки навколо ліхтарів і тонких "
+          "глибокий, десь ледь помітний, земля трохи просвічує крізь них; трохи піднімається по низу стін із чітким "
+          "верхнім краєм, кольору снігу (не сірий); невеликі купки навколо ліхтарів і тонких "
           "дерев; ледь помітні брижі плямами на відкритому снігу; дороги нижче за сніг навколо або з невисокими "
           "валами вздовж країв. Без квадратних сходинок по клітинках. Купки біля стовпів з'являються за кілька "
           "секунд після карти. У uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "
@@ -66,7 +69,8 @@ const std::vector<Check>& all() {
           "столбов и фонарей» и «Рябь от ветра на снегу»; «Дороги в снегу» — «Утоплены», потом «С валами»; «Высота "
           "сугробов» — по вкусу (100 % — обычная). В Пронтере, Гефене и на prt_fild08: снег лежит сугробами вдоль "
           "стен домов, вокруг деревьев, камней и скал — с одной стороны длинный сугроб, с другой короткий, где-то "
-          "глубокий, где-то едва заметный; немного поднимается по низу стен; небольшие горки вокруг фонарей и "
+          "глубокий, где-то едва заметный, земля немного просвечивает сквозь них; немного поднимается по низу стен "
+          "с чётким верхним краем, цвета снега (не серый); небольшие горки вокруг фонарей и "
           "тонких деревьев; едва заметная рябь пятнами на открытом снегу; дороги ниже снега вокруг или с невысокими "
           "валами вдоль краёв. Без квадратных ступенек по клеткам. Горки у столбов появляются через несколько "
           "секунд после карты. В uaro-graphics.log: «snowdrifts: prontera - N cells under a drift», «snow heaped "

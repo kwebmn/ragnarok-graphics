@@ -206,3 +206,21 @@ TEST(snowdrifts_tell_the_shader_their_look) {
     CHECK(thaw.walls == 0.0f && thaw.posts == 0.0f && thaw.ripples == 0.0f && thaw.road == 0.0f);
     CHECK(snowdrifts::lookOf(false, false, false, 7, 100, 0.8f, wind).road == 0.0f);  // not a kind
 }
+
+TEST(snowdrifts_are_told_once_their_cells_have_come) {
+    const snowdrifts::Wind wind{0.6f, -0.8f};
+    const snowdrifts::Look all = snowdrifts::lookOf(true, true, true, 1, 100, 0.8f, wind);
+    CHECK(snowdrifts::toldOf(all, true, true) == 0);  // the cells not on the card yet: nothing told
+    const int told = snowdrifts::toldOf(all, false, true);
+    CHECK(told != 0);
+    // the ripples alone (no cells wanted) told at once, not as the whole set
+    const snowdrifts::Look ripples = snowdrifts::lookOf(false, false, true, 0, 100, 0.8f, wind);
+    CHECK(snowdrifts::toldOf(ripples, false, true) != 0 && snowdrifts::toldOf(ripples, false, true) != told);
+    // a deeper winter or a higher slider: the same telling; the sun coming known, another road kind: a new one
+    CHECK(snowdrifts::toldOf(snowdrifts::lookOf(true, true, true, 1, 200, 0.6f, wind), false, true) == told);
+    CHECK(snowdrifts::toldOf(all, false, false) != told);
+    CHECK(snowdrifts::toldOf(snowdrifts::lookOf(true, true, true, 2, 100, 0.8f, wind), false, true) != told);
+    // all off, or March's thaw: nothing
+    CHECK(snowdrifts::toldOf(snowdrifts::lookOf(false, false, false, 0, 100, 0.8f, wind), false, true) == 0);
+    CHECK(snowdrifts::toldOf(snowdrifts::lookOf(true, true, true, 1, 100, 0.1f, wind), false, true) == 0);
+}

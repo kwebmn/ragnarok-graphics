@@ -1145,6 +1145,7 @@ private:
     std::string planeToldFor_;  // 3.0.24-beta.107: the map the mirror's plane was told for
     std::string snowLineToldFor_;  // 3.0.25-beta.11: the map the snow's water line was told for
     std::string driftsToldFor_;    // 3.0.25-beta.35: the map the drifts were told for
+    int driftsTold_ = 0;           // 3.0.25-beta.36: what was told (snowdrifts::toldOf)
     float waterTop_ = 0.0f;    // 2.7.3: the highest its waves have come on this map (the grass's line)
     bool waterLevelKnown_ = false, waterLevelNoted_ = false;
     // this frame's ground in the world: the next frame's cells (2.5.9: and hills), this frame's seams (ground11.cpp)

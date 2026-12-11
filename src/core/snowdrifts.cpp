@@ -235,6 +235,13 @@ Look lookOf(bool walls, bool posts, bool ripples, int road, int heightPercent, f
     return l;
 }
 
+int toldOf(const Look& look, bool waiting, bool sunKnown) {
+    if (waiting) return 0;
+    const int on = (look.walls > 0.0f ? 1 : 0) | (look.posts > 0.0f ? 2 : 0) | (look.ripples > 0.0f ? 4 : 0) |
+                   (look.road == float(kRoadSunk) ? 8 : look.road == float(kRoadBanks) ? 16 : 0);
+    return on == 0 ? 0 : on | (sunKnown ? 32 : 0);
+}
+
 float heightBySnow(float snowLying) {
     return smooth01(0.2f, 0.4f, snowLying) * (0.5f + 0.5f * smooth01(0.45f, 0.85f, snowLying));
 }
