@@ -1,3 +1,56 @@
+# uaRO Graphics 3.0.25 — what's new · 2026-12-12
+
+Winter has come: snow by the land and the calendar, snowfalls and northern blizzards, ice on lakes and rivers; in the holiday's days garlands, Lutie's tree and snowmen in Prontera and fireworks on New Year's night; spring blossom and a bright autumn; footprints by gait; a map change without the loading screen, kills for all time, a collection and the chances in the tips; and fixes for merchants' shops, trade and walking after an NPC deal.
+
+## Seasons and winter
+
+- **Seasons on the map:** Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» (on by itself with the «High» effects). From December to February the snow lies whole, as in Lutie — white in the light, grey in the map's own shadows. How much by the land: Rachel and Moscovia deep and longer (November to March); Prontera, Geffen, Juno, Einbroch and Lighthalzen in full; Payon and Alberta nearly whole in January; Amatsu, Louyang and Gonryun in patches; Niflheim and Glast Heim a frost; the desert and the tropics none. «Season» → «Winter», «Spring» or «Autumn» shows a season on any day.
+- **In the snow:** the roads of packed snow, the paths between the portals trodden, snow on the trees' tiers, white roofs, icicles along the eaves, the crowns in rime; the 3D view's grass dry straw.
+- **Snowfalls:** once in two hours some twenty minutes of snow — for every player at the same moment — and a light snow between them; the snow builds up and melts after. In a snowfall in Rachel, Moscovia and Lutie a blizzard comes now and then. Where a map has rain, in winter it snows (with «Weather: rain, snow, sand» → «Precipitation»).
+- **Water:** where the winter is full (Prontera, Geffen, Juno, the north) the lakes and rivers freeze; the sea never freezes — it turns greyer and calmer, with slush along the shore; the waterfalls stand as ice (Direct3D 12).
+- **Air, light and sound:** a shorter day (with «Clock» → «Auto (the computer's clock)»), windows lit earlier, cooler colours and Lutie's winter light, the 3D view's winter sky; breath in the frost; with «Sounds of the world» the winter's wind and the snow crunching underfoot.
+- **The interface in winter:** snow along the windows' tops and frost in their corners, snow on the login screen and over the launcher's winter picture, a whiter minimap.
+- **Spring and autumn:** trees in blossom by the land from March to May, a bright autumn of whole yellow, gold, orange and red crowns (with «Autumn and winter crowns»); the game's own sakura over Prontera and Payon's archers' village only in that land's spring.
+- **Snowdrifts**, each its own box, off by default: «Snowdrifts by walls and trees», «Snow round posts and lamps», «Wind ripples on the snow» (and «Ripples on the roads too»), «Roads in the snow» → «Sunk» or «With banks», «Drift height». Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›».
+- **Footprints by gait:** footprints show in the winter's snow too, and each leaves its own — porings and frogs round dents, snakes and worms a wavy furrow, flyers and ghosts nothing. Alt+O → «Picture» → «Characters and monsters» → «Footprints in snow and sand», under it «Footprints by gait».
+
+All of it under Direct3D 12 and 11 alike, unless said.
+
+## The holiday, 15 December – 15 January
+
+- With «Seasons on the map» on: garlands along the towns' roofs, Lutie's tree in Prontera's flowerbed north-west of the fountain, Lutie's snowmen and gifts by the fountain and Prontera's tune as Lutie's; on New Year's night, 00:00–00:10 by the computer's clock, fireworks over any outdoor map. Each its own box; «Holiday» → «Always» shows the holiday on any day.
+- Four more, each its own box, off by default: «Lutie's tree in other towns» (Payon, Geffen, Alberta, Aldebaran, Juno), «The first star on Christmas Eve», «Santa hats on the characters» (on this computer alone) and «Santa's sleigh in the night sky» (at night in the 3D view under the open sky, Direct3D 12; Ctrl+Shift+S calls it at once). Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›».
+
+## Game and interface
+
+Each its own box, off by default; most of them in Alt+O → «Interface» → «Main», «Fight» or «Panels on the screen» → «In detail · N ›»:
+
+- **«Map change without the loading screen»:** after a warp, a portal or a wing the world stays on the screen while the next map loads. Alt+O → «Interface» → «Main».
+- **«Kills for all time»** on the target card, and **«Collection: cards, pets, kills»** (Ctrl+L): every card and pet of the server, the ones your account ever held marked, and this character's kills.
+- **Chances:** «Refine chance in tips», «Taming chance on the target card», «Pharmacy chance in the making list» (Alt+O → «Interface» → «Windows in the new look» → «Show each window (N)»).
+- **«Skills on what is under the cursor»:** a skill's key casts it at once on the monster, the player or the cell under the cursor.
+- **«Buffs on the party panel»:** «Mine, with seconds» or «Off» (by default «All», as before).
+- **«Damage numbers' look»:** «Outlined» or «Gold» (by default «As the game»). Alt+O → «Speed and screen» → «Screen» → «In detail · N ›».
+- **«Red cell where you can't walk»** under the mouse, and **«Trodden paths»** through the fields' grass between the portals (Alt+O → «Picture» → «Ground and walls» → «In detail · N ›»).
+
+Also: «Colour»'s saturation and contrast start at 100 %, as the game's; with «Materials: stone, brick, bark» a roof or a wall glints in its own hue, not white.
+
+## Fixes
+
+- The character walks by a click again after buying or selling at an NPC.
+- A merchant's «Shop»: with two of the same item for sale, choosing one no longer marks and buys them all.
+- «Trade»: the zeny typed is the zeny offered — 1 000 000 stays 1 000 000.
+- After @autotrade the game's box says your shop trades on without you; no disconnect report goes for it.
+- DLSS: a map entered right after the game's start waits for DLSS to start (10 seconds at most) — every stop of the 64-bit renderer so far came at that moment.
+- Magnum Break's burst and the other skills that are not a mage's are fire again in «Redrawn» and «Redrawn, soft».
+- The icons in «Storage» and the other item windows come in a second or two, not over 10–12 seconds.
+- Malangdo: the moss, the barrels and the banner's pole no longer hang in the air over the ship's deck.
+- 3D view: Hugel's sea edge (a white strip, a dark band and line, the bare sea floor past the edge after a setting change) and the bright line on Payon's south river are gone; leaving the 3D view turns the 2D camera back as it was.
+- Splashes from steps no longer fly up on dry ground.
+- The first start after an update no longer opens the game window small with Windows scaling at 175 %.
+- The chat's ×2 count after a repeated line is readable.
+- The birds pecking on the ground are removed, with their box: on the snow they looked like ducks.
+
 # uaRO Graphics 3.0.25-beta.48 — what's new · 2026-12-12
 
 - «Santa's sleigh in the night sky»: Ctrl+Shift+S calls the sleigh at once - for filming, so you need not wait up to two and a half minutes for a pass. In a few seconds it comes in from the side and flies by ahead of where you look; the next passes go every two and a half minutes from that one. While the sleigh can fly (night, the 3D view, under the open sky, Direct3D 12) the hint «Ctrl+Shift+S - Santa's sleigh now» shows at the bottom. Lutie's reindeer stay in the team.
