@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.25-beta.48 — what's new · 2026-12-12
+
+- «Santa's sleigh in the night sky»: Ctrl+Shift+S calls the sleigh at once - for filming, so you need not wait up to two and a half minutes for a pass. In a few seconds it comes in from the side and flies by ahead of where you look; the next passes go every two and a half minutes from that one. While the sleigh can fly (night, the 3D view, under the open sky, Direct3D 12) the hint «Ctrl+Shift+S - Santa's sleigh now» shows at the bottom. Lutie's reindeer stay in the team.
+
 # uaRO Graphics 3.0.25-beta.47 — what's new · 2026-12-12
 
 - «Santa's sleigh in the night sky»: the golden trail behind the sleigh is denser, longer and brighter - in 3.0.25-beta.46 it was only a few faint sparks. All else as in 3.0.25-beta.46 (four Christmas additions, each its own box, off: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›»).
