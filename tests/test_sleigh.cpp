@@ -135,3 +135,24 @@ TEST(sleigh_its_bells_come_and_go_with_it) {
     CHECK(sleigh::bellsAzimuth(0.0, false) > 45.0f && sleigh::bellsAzimuth(1.0, false) < -45.0f);
     CHECK(sleigh::bellsAzimuth(0.5, true) == 0.0f);
 }
+
+// 3.0.25-beta.48 (the owner 12.12 «2 делай» - a key to call the sleigh for the video): Ctrl+Shift+S - the clock's
+// shift that begins a new pass at once, a little way into it (the sleigh near the view's side, its bells coming in);
+// the passes after it every kEvery as before; the clock never goes back
+TEST(sleigh_called_now_its_next_pass_begins) {
+    for (const double now : {1000.0, 1010.0, 1049.0, 1200.0, 123456.7}) {
+        for (const double shift : {0.0, 58.9, 300.0}) {
+            const auto before = int64_t(std::floor((now + shift) / sleigh::kEvery));  // the pass now (or the last)
+            const double s = sleigh::summon(now, shift);
+            CHECK(s >= shift);
+            double along = -1.0;
+            const int64_t n = sleigh::passAt(now + s, along);
+            CHECK(n > before);  // a pass of its own: begun anew ahead of the eye
+            CHECK(std::fabs(along - sleigh::kCalledAlong) < 1e-6);
+            double next = -1.0;
+            CHECK(sleigh::passAt(now + s + sleigh::kEvery, next) == n + 1);
+            CHECK(std::fabs(next - sleigh::kCalledAlong) < 1e-6);
+        }
+    }
+    CHECK(sleigh::kCalledAlong > 0.1 && sleigh::kCalledAlong < 0.3);  // off the view yet, the bells soft
+}

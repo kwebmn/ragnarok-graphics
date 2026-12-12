@@ -69,6 +69,11 @@ int64_t passAt(double seconds, double& along) {
     return int64_t(number);
 }
 
+double summon(double now, double shift) {
+    const double next = std::floor((now + shift) / kEvery) + 1.0;  // the pass after the one now (or the last)
+    return next * kEvery + kCalledAlong * passSeconds() - now;
+}
+
 bool leftToRight(int64_t number) { return (mix(uint64_t(number) * 0xD6E8FEB86659FD93ull + 0x5EED) >> 17 & 1) != 0; }
 
 Pass passOf(int64_t number, float forwardX, float forwardZ) {

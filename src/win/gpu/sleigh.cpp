@@ -76,7 +76,8 @@ bool Renderer::Impl::drawSleigh() {
     if (!model || !world || model->sleigh.mesh.batches.empty() || !own_ground::viewOf(viewToWorld, view)) return true;
     const double seconds = double(GetTickCount64()) / 1000.0;
     double along = 0.0;
-    const int64_t number = sleigh::passAt(seconds, along);
+    // 3.0.25-beta.48: its clock shifted by Ctrl+Shift+S (the game process's, the bells' alike)
+    const int64_t number = sleigh::passAt(seconds + double(effects.sleighShift) / 1000.0, along);
     if (number < 0) return true;  // an empty sky between two passes
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};

@@ -481,11 +481,13 @@ void winterFrame(Engine& e, const float at[3], float volume, uint64_t now) {
 // share of the game's effects' volume, as the winter's wind); by the same clock as its passes (GetTickCount64),
 // louder as it nears the middle of its pass, from the side it comes from to the side it goes to
 std::atomic<bool> g_sleighFlying{false};
+std::atomic<int> g_sleighShift{0};  // 3.0.25-beta.48: Ctrl+Shift+S's, ms
 constexpr UINT32 kBellsRate = 44100;
 constexpr float kBellsLoud = 0.45f;  // of the world's sounds' volume, the sleigh at its nearest
 void sleighFrame(Engine& e, uint64_t now) {
     double along = 0.0;
-    const int64_t pass = e.ambience && g_sleighFlying.load() ? sleigh::passAt(double(now) / 1000.0, along) : -1;
+    const double clock = double(now) / 1000.0 + double(g_sleighShift.load()) / 1000.0;
+    const int64_t pass = e.ambience && g_sleighFlying.load() ? sleigh::passAt(clock, along) : -1;
     const bool sounding = *reinterpret_cast<const int*>(uintptr_t(kSoundMode)) != 0 &&
                           *reinterpret_cast<const int*>(uintptr_t(kEffectsOn)) != 0;
     const float volume =
@@ -646,7 +648,10 @@ void configureAmbience(bool on, int volume) {
     e.ambienceVolume = volume;
 }
 
-void setSleigh(bool flying) { g_sleighFlying.store(flying); }
+void setSleigh(bool flying, int shiftMs) {
+    g_sleighShift.store(shiftMs);
+    g_sleighFlying.store(flying);
+}
 
 void configureWinter(bool seasons, int season, bool wind, bool crunch) {
     Engine& e = engine();

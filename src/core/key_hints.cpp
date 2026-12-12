@@ -22,7 +22,7 @@ const char* keyOf(Moment m) {
     // 3.0.22-beta.24: «free_camera» became «free_camera_points» (Ctrl+Shift+P in it now) the same way
     static const char* const kKeys[kMoments] = {"view3d_window", "view3d_skill",       "smart_cast",
                                                 "free_flight",   "free_camera_points", "time_lapse",
-                                                "view3d",        "item_moves"};
+                                                "view3d",        "item_moves",         "sleigh_now"};
     return size_t(m) < size_t(kMoments) ? kKeys[size_t(m)] : "";
 }
 
@@ -37,6 +37,7 @@ std::array<bool, kMoments> momentsOf(const Now& n) {
     a[size_t(Moment::TimeLapse)] = n.lapse != 0;
     a[size_t(Moment::View3d)] = n.view3d && !n.freeCamera;
     a[size_t(Moment::ItemPicks)] = n.itemsShared;
+    a[size_t(Moment::Sleigh)] = n.sleighReady;  // 3.0.25-beta.48
     return a;
 }
 
@@ -80,6 +81,7 @@ std::vector<Part> partsOf(Moment m, const Now& n, settings::Lang l) {
                     {"Shift+" + click, say(l, Text::KeyHintPickRun)},
                     {"Ctrl+A", say(l, Text::KeyHintPickAll)}};
         }
+        case Moment::Sleigh: return {{"Ctrl+Shift+S", say(l, Text::KeyHintSleighNow)}};  // 3.0.25-beta.48
         default: return {};
     }
 }

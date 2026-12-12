@@ -34,6 +34,11 @@ constexpr float kBob = 1.5f;        // world units it rises and falls in flight
 constexpr int kNightFrom = 60;      // nightNow (0-100) from which it flies
 
 inline double passSeconds() { return double(kPassLength) / double(kSpeed); }
+// 3.0.25-beta.48 (the owner 12.12 «2 делай» - a key to call the sleigh for the video): Ctrl+Shift+S - the clock's new
+// shift (seconds; both processes add it to GetTickCount64's) that begins the pass after the one now at once, this
+// share into it (the sleigh still off the view's side, its bells soft); the passes after it every kEvery as ever
+constexpr double kCalledAlong = 0.2;
+double summon(double now, double shift);
 // the pass in the sky at `seconds` and how far along it (0-1); -1: none in the sky now
 int64_t passAt(double seconds, double& along);
 // a pass's way to the eye's right (x east, z north) or its left: by its number alone

@@ -387,6 +387,7 @@ bool EffectSettings::operator==(const EffectSettings& o) const {
     return nightNow == o.nightNow && dayNow == o.dayNow && hallucinatingNow == o.hallucinatingNow && held == o.held &&
            clock == o.clock && season == o.season && holiday == o.holiday && skillLooks == o.skillLooks &&
            seasonRoadSnow == o.seasonRoadSnow &&  // 3.0.25-beta.35
+           sleighShift == o.sleighShift &&        // 3.0.25-beta.48
            sharpSpecks == o.sharpSpecks &&
            weatherKind == o.weatherKind && tier == o.tier && preset == o.preset && grassThin == o.grassThin && lean == o.lean &&
            std::equal(groups, groups + kEffectGroups, o.groups) &&

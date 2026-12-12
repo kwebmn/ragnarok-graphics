@@ -591,6 +591,7 @@ void writeEffects(WireWriter& w, const EffectSettings& e) {
     // 3.0.25-beta.37 (the drifts' check over the MCP 11.12: «sunk» and «banks» never told under Direct3D 12 - a choice
     // the schema binds to no switch or number): the roads' snow's kind
     w.u8(uint8_t(e.seasonRoadSnow));
+    w.i32(e.sleighShift);  // 3.0.25-beta.48: Ctrl+Shift+S's shift of the sleigh's clock (ms)
 }
 
 bool readEffects(WireReader& rd, EffectSettings& e) {
@@ -784,6 +785,7 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
         }
     if (rd.ok() && rd.left() >= 1) e.holiday = rd.u8();  // 3.0.25-beta.9: the holiday's choice
     if (rd.ok() && rd.left() >= 1) e.seasonRoadSnow = rd.u8();  // 3.0.25-beta.37: the roads' snow's kind
+    if (rd.ok() && rd.left() >= 4) e.sleighShift = rd.i32();    // 3.0.25-beta.48: Ctrl+Shift+S's
     return rd.ok();
 }
 

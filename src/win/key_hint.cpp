@@ -14,6 +14,7 @@
 #include "win/pad_hint.hpp"
 #include "win/paths.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/sleigh_key.hpp"
 #include "win/smart_cast.hpp"
 #include "win/storage_window.hpp"
 #include "win/time_lapse.hpp"
@@ -40,6 +41,7 @@ struct State {
     uint32_t casts = 0;
     uint32_t smartCasts = 0;  // 3.0.25-beta.24: Smart Cast's so far
     int lapseWas = 0;  // 3.0.22-beta.24: Ctrl+Shift+T's state the last frame
+    uint32_t sleighCalls = 0;  // 3.0.25-beta.48: Ctrl+Shift+S's presses so far
     kh::Moment last = kh::Moment::Count;
     int told = 0;
 };
@@ -98,6 +100,7 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         n.flightPoints = view3dwin::flightPoints();  // 3.0.22-beta.24
         n.flying = view3dwin::flying();
         n.lapse = timelapsewin::state();
+        n.sleighReady = sleighkey::ready();  // 3.0.25-beta.48
         n.smartCast = smartcastwin::on();  // 3.0.25-beta.24: and the usual view's wait for a target
         if (n.smartCast && !n.view3d) n.skillWait = smartcastwin::waitKind();
         std::array<bool, kh::kMoments> done{};
@@ -115,6 +118,9 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         done[size_t(kh::Moment::Flight)] = n.flying;
         done[size_t(kh::Moment::TimeLapse)] = s.lapseWas == 2 && n.lapse == 0;
         s.lapseWas = n.lapse;
+        const uint32_t sleighCalls = sleighkey::presses();  // 3.0.25-beta.48: the sleigh called
+        done[size_t(kh::Moment::Sleigh)] = sleighCalls != s.sleighCalls;
+        s.sleighCalls = sleighCalls;
         done[size_t(kh::Moment::ItemPicks)] =
             n.itemsShared && storagewin::pickedCount() + cartwin::pickedCount() + itemswin::pickedCount() > 0;
         bool changed = false;

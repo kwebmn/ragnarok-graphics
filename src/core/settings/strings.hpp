@@ -1121,6 +1121,7 @@ enum class Text : uint16_t {
     InterfaceSmartCast, InterfaceSmartCastHint, InterfacePartyBuffs, InterfacePartyBuffsHint, InterfacePartyBuffsAll,
     InterfacePartyBuffsMine, InterfacePartyBuffsOff, WhySmartCast, WhyPartyBuffs, KeyHintSmartPoint,
     KeyHintSmartByHand,
+    KeyHintSleighNow,  // 3.0.25-beta.48: Ctrl+Shift+S
     // 3.0.25-beta.25 (RO Classic+ 8): the damage digits' look
     QualityNumberStyle, QualityNumberStyleHint, QualityNumberStyleGame, QualityNumberStyleBold,
     QualityNumberStyleGold, WhyNumberStyle,

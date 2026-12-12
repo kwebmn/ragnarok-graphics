@@ -388,6 +388,7 @@ TEST(bridge_every_effect_setting_crosses) {
     e.season = 4;
     e.weatherKind = 3;
     e.seasonRoadSnow = 2;  // 3.0.25-beta.37 (the .36 check 11.12: «sunk» and «banks» never told under Direct3D 12)
+    e.sleighShift = 123456;  // 3.0.25-beta.48: Ctrl+Shift+S's shift of the sleigh's clock
     std::vector<uint8_t> bytes;
     WireWriter w(bytes);
     writeEffects(w, e);
@@ -396,6 +397,10 @@ TEST(bridge_every_effect_setting_crosses) {
     CHECK(readEffects(rd, got));
     CHECK(got.holiday == 1 && got.season == 4 && got.weatherKind == 3);
     CHECK(got.seasonRoadSnow == 2);
+    CHECK(got.sleighShift == 123456);
+    EffectSettings called = got;  // a press of the key alone is a change to send
+    called.sleighShift += 1000;
+    CHECK(!(called == got));
     size_t checked = 0;
     for (const settings::IniSetting& s : settings::iniSettings()) {
         if (s.flag) {

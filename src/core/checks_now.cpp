@@ -52,6 +52,34 @@ const std::vector<Check>& all() {
         // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
         // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
         // roads and stay
+        // 3.0.25-beta.48 (the owner 12.12 «2 делай»): Ctrl+Shift+S - Santa's sleigh called at once, for filming
+        {"sleigh_key_25b48", "3.0.25-beta.48", "effects.holiday_sleigh",
+         {"Ctrl+Shift+S calls Santa's sleigh at once",
+          "Ctrl+Shift+S кличе сани Санти одразу",
+          "Ctrl+Shift+S зовёт сани Санты сразу"},
+         {"With «Santa's sleigh in the night sky» on (the sleigh's card above: «Holiday» → «Always», night, the 3D "
+          "view, Direct3D 12) on an open map: at the bottom middle the hint «Ctrl+Shift+S - Santa's sleigh now» comes "
+          "after the 3D view's own. Press Ctrl+Shift+S: within a few seconds the sleigh comes in from the side of the "
+          "view and crosses the sky ahead of where you look, its bells coming in soft; press it again during the pass "
+          "- a new one from the start, ahead of where you look now. The next passes go every two and a half minutes "
+          "from that one. No letter «s» in the chat line. uaro-graphics.log: «sleigh: Ctrl+Shift+S - its pass N now, "
+          "from the left ...» and the renderer's «sleigh: ... - Santa's sleigh crosses the sky ...»; by day: «... but "
+          "it cannot fly here ...», nothing in the sky.",
+          "З увімкненими «Сани Санти в нічному небі» (картка саней нижче: «Свято» → «Завжди», ніч, 3D-режим, Direct3D "
+          "12) на відкритій карті: унизу посередині після підказки 3D-режиму з'являється «Ctrl+Shift+S — Сани Санти "
+          "зараз». Натисніть Ctrl+Shift+S: за кілька секунд сани з'являються збоку й перетинають небо попереду, куди "
+          "ви дивитеся, дзвіночки наростають тихо; натисніть ще раз під час прольоту — нові сани з початку, попереду, "
+          "куди дивитеся тепер. Наступні прольоти — кожні дві з половиною хвилини від цього. Літери «і» в рядку чату "
+          "немає. У uaro-graphics.log: «sleigh: Ctrl+Shift+S - its pass N now, from the left ...» і від рендерера "
+          "«sleigh: ... - Santa's sleigh crosses the sky ...»; удень: «... but it cannot fly here ...», у небі нічого.",
+          "С включёнными «Сани Санты в ночном небе» (карточка саней ниже: «Праздник» → «Всегда», ночь, 3D-режим, "
+          "Direct3D 12) на открытой карте: внизу посередине после подсказки 3D-режима появляется «Ctrl+Shift+S — Сани "
+          "Санты сейчас». Нажмите Ctrl+Shift+S: через несколько секунд сани появляются сбоку и пересекают небо "
+          "впереди, куда вы смотрите, бубенцы нарастают тихо; нажмите ещё раз во время пролёта — новые сани с начала, "
+          "впереди, куда смотрите теперь. Следующие пролёты — каждые две с половиной минуты от этого. Буквы «ы» в "
+          "строке чата нет. В uaro-graphics.log: «sleigh: Ctrl+Shift+S - its pass N now, from the left ...» и от "
+          "рендерера «sleigh: ... - Santa's sleigh crosses the sky ...»; днём: «... but it cannot fly here ...», в "
+          "небе ничего."}},
         // 3.0.25-beta.46 (the Christmas ideas' 1): Santa's sleigh across the 3D view's night sky - Lutie's model,
         // its reindeer and Santa, its trail and bells (their own boxes under it); off by default
         {"sleigh_25b46", "3.0.25-beta.46", "effects.holiday_sleigh",

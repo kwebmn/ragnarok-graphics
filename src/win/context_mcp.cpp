@@ -29,6 +29,7 @@
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/sleigh_key.hpp"
 #include "win/time_lapse.hpp"
 #include "win/uaui.hpp"
 #include "win/view3d.hpp"
@@ -151,6 +152,7 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
         picture.set("season", token(config, "effects.season"));
         const int lapse = timelapsewin::state();
         picture.set("timelapse", lapse == 1 ? "running" : lapse == 2 ? "held" : "off");
+        picture.set("sleigh", sleighkey::ready() ? "ready" : "off");  // 3.0.25-beta.48: Ctrl+Shift+S calls it
         s.set("picture", picture);
         if (window) {  // 3.0.22-beta.35 (the owner's window without its title): the window as Windows has it
             // 3.0.22-beta.36: its real pixels - the picture screenshots come from (the game's thread is told points)

@@ -3478,13 +3478,13 @@ constexpr Entry kTexts[] = {
     {Text::FxHolidaySleighHint,
      "In the holiday's nights Lutie's sleigh flies across the 3D view's sky ahead of where you look: Lutie's reindeer "
      "pull it, Santa rides in it, a golden trail behind it, its bells ringing (with the world's sounds on). Every two "
-     "and a half minutes, under the open sky. Direct3D 12 alone.",
+     "and a half minutes, under the open sky. Direct3D 12 alone. Ctrl+Shift+S - the sleigh now (for filming).",
      "У ночі свята сани Лютьє пролітають небом 3D-режиму попереду, куди ви дивитеся: їх тягнуть олені Лютьє, у санях "
      "Санта, за ними золотий слід, дзвенять дзвіночки (коли звуки світу увімкнені). Кожні дві з половиною хвилини, "
-     "під відкритим небом. Лише Direct3D 12.",
+     "під відкритим небом. Лише Direct3D 12. Ctrl+Shift+S — сани зараз (для зйомки).",
      "В ночи праздника сани Лютье пролетают по небу 3D-режима впереди, куда вы смотрите: их тянут олени Лютье, в "
      "санях Санта, за ними золотой след, звенят бубенцы (когда звуки мира включены). Каждые две с половиной минуты, "
-     "под открытым небом. Только Direct3D 12."},
+     "под открытым небом. Только Direct3D 12. Ctrl+Shift+S — сани сейчас (для съёмки)."},
     {Text::FxHolidaySleighTrail, "The sleigh's golden trail", "Золотий слід за санями", "Золотой след за санями"},
     {Text::FxHolidaySleighTrailHint,
      "Golden sparks fall behind Santa's sleigh as it flies and fade in a couple of seconds.",
@@ -10318,6 +10318,7 @@ constexpr Entry kTexts[] = {
      "наложил и видел, что они легли"},
     {Text::KeyHintSmartPoint, "over the target: at once", "над ціллю — одразу", "над целью — сразу"},
     {Text::KeyHintSmartByHand, "aim by hand", "прицілитися самому", "прицелиться самому"},
+    {Text::KeyHintSleighNow, "Santa's sleigh now", "Сани Санти зараз", "Сани Санты сейчас"},  // 3.0.25-beta.48
     // 3.0.25-beta.25 (RO Classic+ 8)
     {Text::QualityNumberStyle, "Damage numbers' look", "Вигляд цифр урону", "Вид цифр урона"},
     {Text::QualityNumberStyleHint,
