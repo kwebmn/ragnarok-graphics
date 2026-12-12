@@ -32,6 +32,7 @@ void configureWinter(bool seasons, int season, bool wind, bool crunch);
 // 3.0.25-beta.46 (core/sleigh): the renderer draws Santa's sleigh now and its bells are wanted (their switch with the
 // sleigh's, the seasons, the holiday's days, the night, the 3D view outdoors on Direct3D 12) - heard with the world's
 // sounds while it crosses the sky, by the same clock
-void setSleigh(bool flying);
+// 3.0.25-beta.48: shiftMs - Ctrl+Shift+S's shift of its clock (core/sleigh summon), the renderer's too
+void setSleigh(bool flying, int shiftMs);
 
 }  // namespace uagfx::win::audio

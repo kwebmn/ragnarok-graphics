@@ -18,6 +18,8 @@ namespace uagfx::keyhint {
 // TimeLapse - Ctrl+Shift+T's time running or stopped
 // 3.0.25-beta.24 (RO Classic+ 5): SmartCast - [interface] smart_cast on, the game waiting for a skill's target the key
 // found nothing fit for under the cursor (the usual view)
+// 3.0.25-beta.48 (the owner 12.12 «2 делай»): Sleigh - Santa's sleigh can fly now (the driver's word: its box, the
+// night, the holiday's days, the 3D view outdoors, Direct3D 12): Ctrl+Shift+S calls it at once; after all the others
 enum class Moment : uint8_t {
     View3dWindow,
     View3dSkill,
@@ -27,11 +29,12 @@ enum class Moment : uint8_t {
     TimeLapse,
     View3d,
     ItemPicks,
+    Sleigh,
     Count
 };
 constexpr int kMoments = int(Moment::Count);
 const char* keyOf(Moment m);  // "view3d_window", "view3d_skill", "smart_cast", "free_flight", "free_camera_points",
-                              // "time_lapse", "view3d", "item_moves"
+                              // "time_lapse", "view3d", "item_moves", "sleigh_now"
 
 // What the game is in this frame
 struct Now {
@@ -47,6 +50,7 @@ struct Now {
     int flightPoints = 0;     // 3.0.22-beta.24: the free camera's flight points set
     bool flying = false;      // and its flight on
     int lapse = 0;            // Ctrl+Shift+T: 0 off, 1 the time running, 2 stopped
+    bool sleighReady = false; // 3.0.25-beta.48: Santa's sleigh can fly now (Ctrl+Shift+S)
 };
 std::array<bool, kMoments> momentsOf(const Now& n);
 

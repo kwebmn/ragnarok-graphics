@@ -11,6 +11,7 @@
 #include "win/tk_mission.hpp"
 #include "win/updates_hook.hpp"
 #include "win/holiday_hats.hpp"
+#include "win/sleigh_key.hpp"
 #include "win/view3d.hpp"
 #include "win/walk_mode.hpp"
 #include "win/upkeep_watch.hpp"
@@ -1773,21 +1774,21 @@ void Context::present(const Rect& source, bool waitForVblank) {
     }
     // Pause: the game's own picture; 3.0.22-beta.30 (the sky black a moment after Pause): held - the renderer keeps the
     // map's own ground however long Pause lasts (it let it go after 10 s and made it anew after)
-    renderer->setEffects(enhanced_ ? fx : effectsHeld());
-    // 3.0.25-beta.46 (core/sleigh): the sleigh's bells while the renderer draws it (win/gpu/sleigh: its switch with the
-    // seasons, the holiday's days, the night; the 3D view outdoors; Direct3D 12 alone) - their own box
-    {
-        bool flying = enhanced_ && fx.seasons && fx.holidaySleigh && fx.holidaySleighBells &&
-                      fx.nightNow >= sleigh::kNightFrom && camera::wideView() && !map_.empty() && outdoors(map_);
-        if (flying) {
-            const Startup& st = startup();
-            SYSTEMTIME t;
-            GetLocalTime(&t);
-            flying = st.choice.renderer == Renderer::Uaro && st.choice.api != Api::D3d11 &&
-                     holiday::on(fx.holiday, t.wMonth, t.wDay);
-        }
-        audio::setSleigh(flying);
+    // 3.0.25-beta.46 (core/sleigh): whether Santa's sleigh can fly now (win/gpu/sleigh: its switch with the seasons,
+    // the holiday's days, the night; the 3D view outdoors; Direct3D 12 alone); 3.0.25-beta.48: Ctrl+Shift+S's shift
+    // of its clock, the renderer's and the bells' alike
+    bool sleighReady = enhanced_ && fx.seasons && fx.holidaySleigh && fx.nightNow >= sleigh::kNightFrom &&
+                       camera::wideView() && !map_.empty() && outdoors(map_);
+    if (sleighReady) {
+        const Startup& st = startup();
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        sleighReady = st.choice.renderer == Renderer::Uaro && st.choice.api != Api::D3d11 &&
+                      holiday::on(fx.holiday, t.wMonth, t.wDay);
     }
+    fx.sleighShift = sleighkey::frame(sleighReady);
+    renderer->setEffects(enhanced_ ? fx : effectsHeld());
+    audio::setSleigh(sleighReady && fx.holidaySleighBells, fx.sleighShift);  // 3.0.25-beta.46: its bells, their box
     serverNightFrame(enhanced_ && fx.noServerNight);      // 2.6.13: the server's night by the clock and «Ночь»
     mapEntryFrame(config.connection, window);             // 2.6.17: the way onto a map ([connection])
     // A line per change of the picture's geometry; while the window is being resized at most two a second and the

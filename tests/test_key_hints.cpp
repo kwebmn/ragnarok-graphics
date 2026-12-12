@@ -277,3 +277,30 @@ TEST(key_hints_smart_cast_waiting_says_point_first_and_ctrl_by_hand) {
     CHECK_EQ(std::string(kh::keyOf(Moment::SmartCast)), std::string("smart_cast"));
     CHECK_EQ(kh::capOf(Moment::SmartCast), 0u);  // while the game waits
 }
+
+// 3.0.25-beta.48 (the owner 12.12 «2 делай»): while Santa's sleigh can fly (its box, the night, the holiday's days, the
+// 3D view outdoors, Direct3D 12 - the driver's word) - Ctrl+Shift+S calls it now; after the other lines
+TEST(key_hints_the_sleigh_key_while_it_can_fly) {
+    kh::Now n;
+    n.view3d = n.looking = true;
+    CHECK(!has(kh::momentsOf(n), Moment::Sleigh));
+    n.sleighReady = true;
+    const std::array<bool, kh::kMoments> a = kh::momentsOf(n);
+    CHECK(has(a, Moment::Sleigh) && has(a, Moment::View3d));
+    const std::vector<kh::Part> uk = kh::partsOf(Moment::Sleigh, n, settings::Lang::Uk);
+    CHECK_EQ(keysOf(uk), std::string("[Ctrl+Shift+S]"));
+    CHECK(uk[0].words.find("Сани") != std::string::npos);
+    CHECK(!kh::partsOf(Moment::Sleigh, n, settings::Lang::En)[0].words.empty());
+    CHECK_EQ(std::string(kh::keyOf(Moment::Sleigh)), std::string("sleigh_now"));
+    CHECK_EQ(kh::capOf(Moment::Sleigh), 8000u);
+    // the 3D view's own line first, the sleigh's after it
+    kh::Shower sh;
+    kh::Seen seen;
+    bool changed = false;
+    const std::array<bool, kh::kMoments> none{};
+    uint32_t t = 0;
+    CHECK(sh.frame(t += 100, a, none, seen, changed) == Moment::View3d);
+    Moment m = Moment::View3d;
+    for (int i = 0; i < 200 && m != Moment::Sleigh; ++i) m = sh.frame(t += 100, a, none, seen, changed);
+    CHECK(m == Moment::Sleigh);
+}
