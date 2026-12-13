@@ -1433,6 +1433,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     chatwin::setMention(config.chatMention);                // 3.0.26-beta.6
     chatwin::setTimes(config.chatTimes);
     chatwin::setPersonTabs(config.chatPersonTabs);
+    chatwin::setEventsOneRow(config.chatEventsOneRow);  // 3.0.26-beta.8
     chatwin::setColours(config.chatParty, config.chatGuild, config.chatOwn, config.chatOthers);  // 3.0.13-beta.3
     chatwin::frame(window, ui.chat, gameCodePage(config), pk, pw, ph);
     g_parts.mark("chatwin", nowMs());

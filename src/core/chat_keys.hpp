@@ -10,13 +10,14 @@ namespace uagfx::chatkeys {
 // Space's action, the NPC talk) ask it instead of each their own «the line empty and the field focused».
 enum class Key : uint8_t {
     Letter, Space, Enter, CtrlEnter, Escape, Back, Delete, Left, Right, Up, Down, Home, End, PageUp, PageDown, Tab,
-    CtrlA, CtrlC, CtrlV, CtrlX, CtrlZ, CtrlLeft, CtrlRight, CtrlF, F10, AltF10, Other
+    CtrlA, CtrlC, CtrlV, CtrlX, CtrlZ, CtrlLeft, CtrlRight, CtrlF, F10, AltF10, AltEnter, Other
 };
 
 struct Facts {
     bool world = false;         // in a map
     bool shown = false;         // the new chat on and shown
     bool otherField = false;    // another field has the keys (a count's, a name's, the login's)
+    bool nameField = false;     // 3.0.26-beta.8: that field the chat's whisper name (the game's +0x6C)
     bool engaged = false;       // the caret in the chat's line
     bool lineEmpty = true;      // its line holds no words
     bool walkMode = false;      // the walk mode on ([interface] walk_mode, its key)
@@ -55,7 +56,9 @@ enum class Do : uint8_t {
     Walk,       // the arrows walk (win/key_walk)
     Act,        // Space's action (win/key_walk)
     Copy,       // the lines' chosen words copied
-    Hold        // 3.0.26-beta.7: kept from the chat and the game - an NPC's, a new map's or a held Enter
+    Hold,       // 3.0.26-beta.7: kept from the chat and the game - an NPC's, a new map's or a held Enter (.8: the
+                // battle mode's Space, its typing off)
+    SendGuild   // 3.0.26-beta.8: the line sent to the guild (Alt+Enter, as the original)
 };
 Do route(Key k, const Facts& f);
 

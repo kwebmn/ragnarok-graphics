@@ -11110,6 +11110,16 @@ constexpr Entry kTexts[] = {
      "Вимкнено — увесь шепіт лише в «Шепіт».",
      "До четырёх вкладок после «Шёпот», по одной на человека, в порядке появления; правый клик закрывает вкладку. "
      "Выключено — весь шёпот только в «Шёпот»."},
+    // 3.0.26-beta.8 (players: «тексти системних повідомлень не видно, там експа, получені речі»): an option, off
+    {Text::InterfaceChatEventsOneRow, "Events as one faint row each", "Події одним блідим рядком",
+     "События одной бледной строкой"},
+    {Text::InterfaceChatEventsOneRowHint,
+     "The experience, the things picked up and the game's short lines in «All» as one faint row each, cut with an "
+     "ellipsis (whole in «Events»). Off: whole, in their own colours, as the original's.",
+     "Досвід, підібрані речі й короткі рядки гри в «Усі» — одним блідим рядком кожне, обрізаним трикрапкою (цілими — "
+     "у «Події»). Вимкнено — цілими, у своїх кольорах, як в оригіналі.",
+     "Опыт, подобранные вещи и короткие строки игры во «Все» — одной бледной строкой каждое, обрезанной многоточием "
+     "(целиком — в «События»). Выключено — целиком, в своих цветах, как в оригинале."},
     // 3.0.26-beta.7 (the chat's way B, stage 5b)
     {Text::ChatMenuInvite, "Invite to the party", "Запросити в групу", "Пригласить в группу"},
     {Text::ChatMenuFriend, "Add as a friend", "Додати в друзі", "Добавить в друзья"},

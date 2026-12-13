@@ -184,6 +184,7 @@ struct State {
     // serials (the view kept while scrolled up) and the newest one seen at the newest («N нових ↓»)
     int mention = 2;  // [interface] chat_mention: 0 off, 1 the mark, 2 the mark and a chime
     bool timesOn = false, personTabsOn = true;
+    bool eventsOneRowOn = false;  // 3.0.26-beta.8: [interface] chat_events_one_row
     cp::TabRef menuTab;  // the tab whose «Закрити вкладку» is open (the tabs may move under it meanwhile)
     ULONGLONG mentionAt = 0;
     int mentionTold = 0;
@@ -213,6 +214,7 @@ struct State {
     bool ownWanted = true;
     chatline::LineEdit line;
     WPARAM skipLetter = 0;  // the letter of a key the router took (its WM_CHAR follows)
+    int spaceHoldTold = 0;  // 3.0.26-beta.8: the battle mode's Space kept - its first lines told
     bool keyPassed = false;  // the last key press went on to the game (its control letter goes too)
     WPARAM lastDown = 0;     // the last key pressed
     bool spaceTypes = false;  // its Space types (the router's word at the press; the battle mode's Space is the game's)
@@ -657,6 +659,7 @@ chatkeys::Facts facts(const State& s) {
     f.shown = s.on;
     const uint32_t focus = read32(kFocus);
     f.otherField = focus != 0 && focus != wordsEdit();
+    f.nameField = focus != 0 && focus == nameEdit();  // 3.0.26-beta.8: the battle mode's Space kept there too
     f.engaged = s.engaged;
     f.lineEmpty = s.line.text().empty();
     f.walkMode = walkmodewin::on();
@@ -719,6 +722,8 @@ void clearLine() {
 }
 
 bool gameBattle() { return read32(kBattle) != 0; }
+
+bool gameBattleTyping() { return read32(kTyping) != 0; }  // 3.0.26-beta.8
 
 namespace {
 
@@ -1013,7 +1018,9 @@ void makeRows(State& s) {
     if (s.rowLines.size() > 200) s.rowLines.erase(s.rowLines.begin(), s.rowLines.end() - 200);
     s.rows = s.wrapCache.wrap(s.rowLines, s.layout.lines.w, s.layout.px, measure, uistyle::generation(),
                               s.show.look == cp::Look::Classic, s.timesOn);  // .26-beta.5: as the game wrote them
-    if (s.show.tab == cp::Tab::All && s.show.ownTab < 0)  // .26-beta.4: an event one dim row; whole in «Події»
+    // .26-beta.4: an event one dim row; whole in «Події» (3.0.26-beta.8, players: «тексти системних повідомлень не
+    // видно, там експа, получені речі» - an option, [interface] chat_events_one_row; off: whole, in their colours)
+    if (s.eventsOneRowOn && s.show.tab == cp::Tab::All && s.show.ownTab < 0)
         s.rows = cp::eventsOneRow(std::move(s.rows), s.rowLines, s.layout.lines.w, s.layout.px, measure);
     s.rowSerials = cp::serialsOf(s.rowLines);  // (the rows' lines - eventsOneRow keeps their order)
     if (s.show.scroll > 0 && tabWas == s.rowsTab) {  // 3.0.26-beta.6: the same row at the view's bottom
@@ -1077,6 +1084,7 @@ using chatkeys::Key;
 
 Key keyOf(WPARAM wp, bool ctrl, bool alt) {
     if (wp == VK_F10) return alt ? Key::AltF10 : Key::F10;
+    if (alt && !ctrl && wp == VK_RETURN) return Key::AltEnter;  // 3.0.26-beta.8: the guild's, as the original's
     if (alt) return Key::Other;  // Alt+letters: the game's windows; AltGr's letters come as WM_CHAR
     if (ctrl) {
         switch (wp) {
@@ -1158,10 +1166,11 @@ void editKey(State& s, Key k, bool shift) {
 
 // The words, a piece at a time, into the game's field: the pieces but the last by the chat window's own Enter (its
 // message 6), the last left for the game's own Enter (its checks, the battle mode's typing switch) - or, for the
-// party (Ctrl+Enter) and the pad's keyboard (`byWindow`), by message 6 too. The channel and the whisper of a command
-// («/p», «/w Ім'я», «/r») or of Ctrl+Enter set for these words and put back after, as 3.0.11-beta.240's. False: the
-// game's Enter is to go on
-bool sendOwn(State& s, bool party, bool byWindow = false) {
+// party (Ctrl+Enter), the guild (Alt+Enter, 3.0.26-beta.8: its send, FUN_00567900, reads Alt held too) and the pad's
+// keyboard (`byWindow`), by message 6 too. The channel and the whisper of a command («/p», «/w Ім'я», «/r») or of
+// Ctrl+Enter set for these words and put back after, as 3.0.11-beta.240's. False: the game's Enter is to go on.
+// `to`: 0 the line's own channel, 1 the party, 2 the guild
+bool sendOwn(State& s, int to, bool byWindow = false) {
     const uint32_t words = wordsEdit(), chat = gameChat();
     if (!words || !chat || !setTextOf(words) || read32(read32(chat) + kWindowMsgSlot) != kWindowMsg) {
         if (s.sendTold++ < 3)
@@ -1172,8 +1181,8 @@ bool sendOwn(State& s, bool party, bool byWindow = false) {
     cp::Command c;
     const bool command = cp::command(typed, s.replyTo, c);
     const std::string text = command ? c.words : typed;
-    const std::string whisper = party ? "" : command ? c.whisper : s.input.whisper;
-    const int mode = party ? 1 : command ? (c.whisper.empty() ? c.mode : 0) : int(read32(kMode));
+    const std::string whisper = to ? "" : command ? c.whisper : s.input.whisper;
+    const int mode = to ? to : command ? (c.whisper.empty() ? c.mode : 0) : int(read32(kMode));
     // a game's own command («/where») goes to no channel
     if (!text.empty() && text[0] != '/' && whisper.empty() && !cp::canSend(mode, inParty(), inGuild())) {  // .24-b.47
         cp::Line l;
@@ -1182,7 +1191,7 @@ bool sendOwn(State& s, bool party, bool byWindow = false) {
         l.spans.push_back(cp::Span{say(mode == 1 ? settings::Text::ChatNoParty : settings::Text::ChatNoGuild),
                                    cp::kSystem, false, false});
         add(s, std::move(l));
-        if (!party) write32(kMode, 0);
+        if (!to) write32(kMode, 0);
         LOG_INFO("chat: a line for the %s with none - not sent", mode == 1 ? "party" : "guild");
         return true;  // the words stay in the line
     }
@@ -1194,7 +1203,7 @@ bool sendOwn(State& s, bool party, bool byWindow = false) {
     s.engaged = false;
     s.key.clear();
     if (parts.empty()) return true;
-    const bool switched = party || command;
+    const bool switched = to || command;
     if (switched && !s.restoreOn) {
         s.restoreMode = int(read32(kMode)) <= 2 ? int(read32(kMode)) : 0;
         s.restoreName = s.input.whisper;
@@ -1208,7 +1217,7 @@ bool sendOwn(State& s, bool party, bool byWindow = false) {
         if (game.size() > most) game.resize(most);
         reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, game.c_str());
     };
-    const bool allByWindow = party || byWindow;
+    const bool allByWindow = to || byWindow;
     const size_t byEnter = allByWindow ? parts.size() : parts.size() - 1;
     for (size_t i = 0; i < byEnter; ++i) {
         put(parts[i]);
@@ -1307,6 +1316,13 @@ bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
             return false;
         case Do::Copy: return copyChosen(s, "Ctrl+C");  // 3.0.26-beta.7: the rows' chosen words
         case Do::Hold:  // 3.0.26-beta.7 (R-B3F24Y): an NPC's, a new map's or a held Enter - from the chat and the game
+            if (k == Key::Space) {  // 3.0.26-beta.8: the battle mode's Space, its typing off (the game's turned it on)
+                if (s.spaceHoldTold++ < 10)
+                    LOG_INFO("chat: Space kept - the battle mode's typing stays off (Enter turns it on)");
+                s.skipLetter = ' ';
+                s.key.clear();
+                return true;
+            }
             if (s.holdTold++ < 10) LOG_INFO("chat: Enter kept - %s (neither the chat nor the battle mode's typing on)",
                                             keptWhy(f));
             s.skipLetter = 13;
@@ -1317,13 +1333,16 @@ bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
             editKey(s, k, shift);
             return true;
         case Do::Send: {
-            const bool took = sendOwn(s, false);  // false: the game's Enter sends the last piece (its letter too)
+            const bool took = sendOwn(s, 0);  // 0: the game's Enter sends the last piece (its letter too)
             if (took) s.skipLetter = 13;
             return took;
         }
         case Do::SendParty:
             s.skipLetter = 10;  // Ctrl+Enter's line feed
-            return sendOwn(s, true);
+            return sendOwn(s, 1);
+        case Do::SendGuild:     // 3.0.26-beta.8: Alt+Enter (players: «перестало працювати альт + ентер»)
+            s.skipLetter = 13;  // its WM_SYSCHAR
+            return sendOwn(s, 2);
         case Do::Open:
             if (!f.walkMode) s.engaged = true;
             s.skipLetter = 13;
@@ -2338,6 +2357,20 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     // 3.0.26-beta.3: one owner of the keys (3.0.26-beta.7: and out of a map - a map's loading - none of the old way's
     // taking up: a letter or Space pressed on the loading screen left the chat taken up after a wing or a teleport)
     if (ownLine(s)) return inGameWorld() && ownKey(s, m, wp);
+    // 3.0.26-beta.8: the old way's battle mode Space with its typing off kept as the own line's (the router's), its
+    // letter too - the game would turn its typing on by it
+    if (m == WM_CHAR && s.skipLetter && wp == s.skipLetter) {
+        s.skipLetter = 0;
+        return true;
+    }
+    if (m == WM_KEYDOWN) s.skipLetter = 0;
+    if (m == WM_KEYDOWN && wp == VK_SPACE && s.shown && inGameWorld() &&
+        chatkeys::route(chatkeys::Key::Space, facts(s)) == chatkeys::Do::Hold) {
+        if (s.spaceHoldTold++ < 10)
+            LOG_INFO("chat: Space kept - the battle mode's typing stays off (the game's field)");
+        s.skipLetter = ' ';
+        return true;
+    }
     // 3.0.26-beta.7: the old way's Enter kept as the own line's - an NPC's, a new map's or a held one on an empty field
     // (the battle mode's typing off): neither the chat taken up nor the game's typing switched on by it
     if (m == WM_KEYDOWN && wp == VK_RETURN && s.shown && !s.engaged && inGameWorld() && inputEmpty()) {
@@ -2559,7 +2592,7 @@ void setOwnLineText(const std::string& utf8) {
 void sendOwnLine() {
     State& s = state();
     if (!ownLine(s) || s.line.text().empty()) return;
-    sendOwn(s, false, true);
+    sendOwn(s, 0, true);
 }
 
 void setMention(int way) {  // 3.0.26-beta.6
@@ -2568,6 +2601,15 @@ void setMention(int way) {  // 3.0.26-beta.6
     if (way == s.mention) return;
     s.mention = way;
     LOG_INFO("chat: [interface] chat_mention = %d", way);
+}
+
+void setEventsOneRow(bool on) {  // 3.0.26-beta.8
+    State& s = state();
+    if (on == s.eventsOneRowOn) return;
+    s.eventsOneRowOn = on;
+    s.key.clear();
+    LOG_INFO("chat: [interface] chat_events_one_row = %d (%s)", on ? 1 : 0,
+             on ? "the events in «Усі» one faint row each" : "the events whole, in their own colours");
 }
 
 void setPersonTabs(bool on) {  // 3.0.26-beta.6

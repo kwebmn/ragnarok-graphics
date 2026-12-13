@@ -136,11 +136,26 @@ TEST(chat_keys_battle_follows_game_typing) {
     f.engaged = true;  // our flag does not matter: the game's typing does
     CHECK(owner(f) == Owner::Game);
     CHECK(route(Key::Letter, f) == Do::Pass);  // its keys
-    CHECK(route(Key::Space, f) == Do::Pass);
+    // 3.0.26-beta.8 (the owner 13.12: «коли батлмод включений пробіл чат активує»): Space kept - the game's Space
+    // turns its typing on while the chat's field has the game's focus (FUN_004d96e0, case 0x20); Enter opens it
+    CHECK(route(Key::Space, f) == Do::Hold);
     CHECK(route(Key::Enter, f) == Do::Pass);   // its own typing switch
     CHECK(route(Key::Back, f) == Do::Pass);
+    f.spaceAction = true;  // Space's action ([interface] space_action) is win/key_walk's before the chat: still kept
+    CHECK(route(Key::Space, f) == Do::Hold);
+    f.spaceAction = false;
+    f.otherField = true;  // another field has the keys: its Space
+    CHECK(route(Key::Space, f) == Do::Pass);
+    f.nameField = true;  // the chat's whisper name field (+0x6C): the game's Space turns its typing on there too
+    CHECK(route(Key::Space, f) == Do::Hold);
+    f.nameField = false;
+    f.otherField = false;
+    f.searching = true;  // the chat's search types its words
+    CHECK(route(Key::Space, f) == Do::Type);
+    f.searching = false;
     f.battleTyping = true;
     CHECK(owner(f) == Owner::Chat);
+    CHECK(route(Key::Space, f) == Do::Type);  // typing: a space in the line
     CHECK(route(Key::Letter, f) == Do::Type);
     CHECK(route(Key::Enter, f) == Do::Pass);  // empty: the game's Enter closes its typing
     f.lineEmpty = false;
@@ -162,6 +177,46 @@ TEST(chat_keys_walk_mode_letters_pass) {
     CHECK(route(Key::Enter, f) == Do::Send);
 }
 
+// 3.0.26-beta.8 (players 13.12: «перестало працювати альт + ентер, автоматично текст відправлявся в ГІ чат»): Alt+Enter
+// sends the line to the guild as the original's (its send, FUN_00567900, reads Alt held - GetAsyncKeyState(0x12))
+TEST(chat_keys_alt_enter_sends_to_the_guild) {
+    Facts f = writing();
+    f.lineEmpty = false;
+    CHECK(route(Key::AltEnter, f) == Do::SendGuild);
+    f.lineEmpty = true;
+    CHECK(route(Key::AltEnter, f) == Do::Pass);  // nothing to send
+    Facts g = play();  // the caret gone, words left in the line
+    g.lineEmpty = false;
+    CHECK(route(Key::AltEnter, g) == Do::SendGuild);
+    g.battle = true;  // the battle mode's typing off: the keys the game's
+    CHECK(route(Key::AltEnter, g) == Do::Pass);
+    g.battleTyping = true;
+    CHECK(route(Key::AltEnter, g) == Do::SendGuild);
+    Facts s = play();
+    s.searching = true;  // the search's words go nowhere
+    s.lineEmpty = false;
+    CHECK(route(Key::AltEnter, s) == Do::Pass);
+    CHECK(std::string(name(Do::SendGuild)) == "send to the guild");
+}
+
+// 3.0.26-beta.8: the walk mode ends its typing at an Enter (Ctrl+ and Alt+ too) before the chat's turn
+// (win/walk_mode runs first) - the words left in the line go as that Enter says (Ctrl+Enter's went nowhere before)
+TEST(chat_keys_walk_mode_enters_send_the_words) {
+    Facts w = play();
+    w.walkMode = true;  // its typing just ended by this very key
+    w.lineEmpty = false;
+    CHECK(route(Key::Enter, w) == Do::Send);
+    CHECK(route(Key::CtrlEnter, w) == Do::SendParty);
+    CHECK(route(Key::AltEnter, w) == Do::SendGuild);
+    w.lineEmpty = true;
+    CHECK(route(Key::CtrlEnter, w) == Do::Pass);
+    CHECK(route(Key::AltEnter, w) == Do::Pass);
+    w.battle = true;  // the battle mode's typing off: the game's keys
+    w.lineEmpty = false;
+    CHECK(route(Key::CtrlEnter, w) == Do::Pass);
+    CHECK(route(Key::AltEnter, w) == Do::Pass);
+}
+
 TEST(chat_keys_space_action_only_empty_not_engaged) {
     Facts f = play();
     f.spaceAction = true;
@@ -174,7 +229,7 @@ TEST(chat_keys_space_action_only_empty_not_engaged) {
     Facts b = play();
     b.spaceAction = true;
     b.battle = true;
-    CHECK(route(Key::Space, b) == Do::Pass);  // the battle mode's Space is the game's
+    CHECK(route(Key::Space, b) == Do::Hold);  // 3.0.26-beta.8: no more the game's (it turned the typing on)
 }
 
 TEST(chat_keys_search_takes_the_keys) {

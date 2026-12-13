@@ -65,14 +65,16 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
         // the mode walking and the chat's field in focus: no letter goes into it
         return s.mode.on() && !s.mode.typing() && inGameWorld() && chatwin::focusInChat();
     }
-    if (m != WM_KEYDOWN && m != WM_KEYUP) return false;
+    // 3.0.26-beta.8: Alt+Enter (a system key: the guild's send) ends the mode's typing as Enter does
+    const bool altEnter = m == WM_SYSKEYDOWN && wp == VK_RETURN;
+    if (m != WM_KEYDOWN && m != WM_KEYUP && !altEnter) return false;
     if (m == WM_KEYDOWN) s.skipChar = false;  // a layout whose ` gives no letter (a dead key): nothing else skipped
     if (!inGameWorld() || !chatwin::focusInChat()) return false;  // the login, a name's or a number's field: theirs
     walkmode::Key k;
     k.vk = unsigned(wp);
     k.scan = unsigned((lp >> 16) & 0xFF);
     k.extended = ((lp >> 24) & 1) != 0;
-    k.down = m == WM_KEYDOWN;
+    k.down = m == WM_KEYDOWN || altEnter;
     k.repeat = k.down && ((lp >> 30) & 1) != 0;  // 3.0.18-beta.215: the toggle once a press
     k.ctrl = GetKeyState(VK_CONTROL) < 0;
     k.alt = GetKeyState(VK_MENU) < 0;
