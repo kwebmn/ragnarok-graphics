@@ -46,6 +46,10 @@ enum class State : uint8_t { Off, Starting, Listening, Paused, Failed };
 constexpr uint64_t kHoldMs = 20000;
 void hold(Pending& p, uint64_t now);
 void rearm(Pending& p, uint64_t now);
+// 3.0.26-beta.18: the microphone off - by its button (the player done speaking) or its recogniser gone: a waiting
+// phrase goes in kSendAfterMs, a hold dropped (no «faded» comes any more); `keep` false (a setting off, the game
+// behind): not by itself - Enter sends it
+void micOff(Pending& p, uint64_t now, bool keep);
 
 // Why the microphone stopped (win/voice_input): the bar's words say what to do about it. 3.0.26-beta.16: uaro-voice.exe
 // and Whisper in place of Windows' recogniser

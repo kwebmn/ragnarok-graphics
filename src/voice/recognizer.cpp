@@ -155,6 +155,11 @@ bool Recognizer::hear(const float* samples, size_t n, const std::string& languag
                     en = p[size_t(whisper_lang_id("en"))];
         lang = voicelang::pick(uk, ru, en, lean);
         out.uk = uk, out.ru = ru, out.en = en;
+        int top = 0;
+        for (int i = 1; i <= whisper_lang_max_id(); ++i)
+            if (p[size_t(i)] > p[size_t(top)]) top = i;
+        out.top = whisper_lang_str(top);
+        out.topP = p[size_t(top)];
     }
     whisper_full_params wp = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     wp.n_threads = threads_;

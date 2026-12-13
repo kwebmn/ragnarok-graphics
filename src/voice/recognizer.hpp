@@ -18,6 +18,8 @@ struct Heard {
     int ms = 0;            // the time it took
     float noSpeech = 0.f;  // Whisper's own «no speech here» probability
     float uk = 0.f, ru = 0.f, en = 0.f;  // «auto»: the three languages' probabilities (0: a language given)
+    std::string top;  // 3.0.26-beta.18 «auto»: the likeliest of all Whisper's languages (the three's odds low: which)
+    float topP = 0.f;
 };
 
 class Recognizer {
