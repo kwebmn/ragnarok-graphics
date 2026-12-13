@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.14 — what's new · 2026-12-13
+
+- Voice input in the chat: the new setting «Voice input in the chat (a microphone)» (Alt+O → Interface → Chat, off by default) adds a microphone button at the chat's line. Press it - the button goes red, and a phrase you say appears in the line and is sent by itself 2 seconds later; Esc cancels it, and once you start editing the line it waits for Enter. Windows itself takes the speech down (it needs a microphone, the internet and online speech recognition on in Windows); the languages are Russian and English - Windows has no Ukrainian yet. The language can be chosen there too («Voice input language»). The microphone pauses while the game is behind other windows and turns itself off after 5 minutes of silence. If Windows refuses, the bar over the chat says why, and a click on it opens the right page of Windows' settings.
+
 # uaRO Graphics 3.0.26-beta.13 — what's new · 2026-12-13
 
 - Back into the game right after closing it: if you switch to another window or minimise the game (at full screen) while the veil «Entering the game…» counts down, the character now goes onto the map by itself when the count ends. Before, the count stood still while the game was behind, and a minute on the character server closed the quiet connection — «Disconnected from Server.».
