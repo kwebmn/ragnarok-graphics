@@ -1143,6 +1143,11 @@ float4 shade(PsIn i) {
     // 2.7.38: a skill's light laid over softly (draw.cpp: the target's colour its factor, not its alpha) - as much
     // of it as its alpha lets through
     if (((alphaTest >> 23) & 1) != 0) c.rgb *= c.a;
+    // 3.0.26-beta.19 ([effects] season_halo; core aicopy::haloOnSnow - its numbers): an actor's frame added as
+    // light - Assumptio's glow - where the winter's snow lies, laid over as gold (source alpha over its inverse),
+    // as much of it as the light the game would add is bright (bit 30)
+    if (((alphaTest >> 30) & 1) != 0)
+        c = float4(1.0, 0.82, 0.38, saturate(dot(c.rgb * c.a, float3(0.2126, 0.7152, 0.0722)) * 0.95));
     seeThrough(i.pos, uv0, du, dv, c);  // 3.0.13-beta.30: the silhouette - last
     return c;
 }

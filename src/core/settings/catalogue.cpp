@@ -88,6 +88,7 @@ const EffectNeed kEffectNeeds[] = {
     {"interface.view3d_buttons", "interface.character"},
     {"interface.party_buffs", "interface.party"},  // 3.0.25-beta.24: the buffs stand on the party panel
     {"effects.season_road_ripples", "effects.season_snow_ripples"},  // 3.0.25-beta.44: a part of the ripples
+    {"effects.season_halo", "effects.season_snow"},  // 3.0.26-beta.19: gold where the winter's snow lies
     // 3.0.25-beta.46: the sleigh's parts; its bells one of the world's sounds
     {"effects.holiday_sleigh_trail", "effects.holiday_sleigh"},
     {"effects.holiday_sleigh_bells", "effects.holiday_sleigh"},  {"effects.holiday_sleigh_bells", "sound.ambience"}};

@@ -32,3 +32,34 @@ TEST(ai_copy_actor_frame_added_as_light_takes_the_game_picture) {
     CHECK(!aicopy::gameOwnWhenAdded(uint8_t(S::Player), true, true, d3d7::BLEND_ONE));  // the interface
     CHECK(!aicopy::gameOwnWhenAdded(uint8_t(S::Player), false, false, d3d7::BLEND_ONE));  // not blended
 }
+
+// 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; the desktop check
+// 14.12 on prt_fild08 - the halo plain on the grass, gone on the winter's snow: light added to white stays white): an
+// actor's frame added as light where the winter's snow lies is laid over as gold ([effects] season_halo)
+TEST(ai_copy_actor_halo_turns_gold_where_the_snow_lies) {
+    using S = sprite_exe::Source;
+    CHECK(aicopy::goldOnSnow(true, true, uint8_t(S::Player), false, true, d3d7::BLEND_ONE));
+    CHECK(aicopy::goldOnSnow(true, true, uint8_t(S::Monster), false, true, d3d7::BLEND_ONE));
+    CHECK(!aicopy::goldOnSnow(true, false, uint8_t(S::Player), false, true, d3d7::BLEND_ONE));  // no snow: the game's
+    CHECK(!aicopy::goldOnSnow(false, true, uint8_t(S::Player), false, true, d3d7::BLEND_ONE));  // the box off
+    CHECK(!aicopy::goldOnSnow(true, true, uint8_t(S::Effect), false, true, d3d7::BLEND_ONE));   // a skill's light
+    CHECK(!aicopy::goldOnSnow(true, true, uint8_t(S::Player), false, true, d3d7::BLEND_INVSRCALPHA));  // the body
+    CHECK(!aicopy::goldOnSnow(true, true, uint8_t(S::Player), true, true, d3d7::BLEND_ONE));    // the interface
+}
+
+// laid over the winter's white the gold shows, where the light added to it would not; none where no light is added
+TEST(ai_copy_halo_on_snow_shows_on_white) {
+    const float snow[3] = {0.93f, 0.94f, 0.97f};
+    const auto over = [&](const aicopy::Halo& h, int k) { return h.rgb[k] * h.a + snow[k] * (1.0f - h.a); };
+    const float rim[3] = {0.85f, 0.82f, 0.7f};  // the halo's rim as the game adds it (its picture times its alpha)
+    const aicopy::Halo h = aicopy::haloOnSnow(rim);
+    CHECK(h.a > 0.6f);
+    CHECK(snow[2] - over(h, 2) > 0.25f);  // the blue down: gold on the white
+    CHECK(over(h, 0) > 0.9f);             // still bright
+    const float none[3] = {0.0f, 0.0f, 0.0f};
+    CHECK(aicopy::haloOnSnow(none).a == 0.0f);  // its see-through texels leave the snow as it is
+    const float faint[3] = {0.2f, 0.2f, 0.2f};
+    CHECK(aicopy::haloOnSnow(faint).a < h.a);  // its pulse kept: fainter light, less gold
+    const float blinding[3] = {3.0f, 3.0f, 3.0f};
+    CHECK(aicopy::haloOnSnow(blinding).a <= 1.0f);
+}

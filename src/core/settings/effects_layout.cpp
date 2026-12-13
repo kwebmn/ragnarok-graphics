@@ -112,6 +112,7 @@ const EffectLayout kEffects[] = {
       "effects.holiday_sleigh_bells", "effects.season_blossom",
       "effects.season_autumn", "effects.season_ui",
       "effects.season_login", "effects.season_minimap", "effects.season_icicles", "effects.season_breath",
+      "effects.season_halo",  // 3.0.26-beta.19
       "effects.season_sakura", "effects.season_snowdrifts", "effects.season_drift_posts",
       "effects.season_snow_ripples", "effects.season_road_ripples"},
      {"effects.season_fade", "effects.season_drift_height"},

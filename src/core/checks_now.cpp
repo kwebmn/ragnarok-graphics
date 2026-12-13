@@ -54,6 +54,26 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; the
+        // desktop check 14.12 on prt_fild08: the halo plain on the grass, gone on the winter's snow)
+        {"season_halo_26b19", "3.0.26-beta.19", "effects.season_halo",
+         {"Assumptio in gold on the winter's snow", "Assumptio золотом на зимовому снігу",
+          "Assumptio золотом на зимнем снегу"},
+         {"The switch on this card, or Alt+O → «Effects» → «Day, night and seasons» → «Seasons on the map» → "
+          "«Assumptio in gold on the snow». A character under Assumptio on a field where the winter's snow lies: the "
+          "glow round the body is gold and seen on the snow (with the box off it is white and gone there). On the "
+          "grass and in houses as before. uaro-graphics.log: «Assumptio: an actor's frame added as light over the "
+          "winter's snow - laid over in gold».",
+          "Перемикач на цій картці або Alt+O → «Ефекти» → «День, ніч і пори року» → «Пори року на карті» → "
+          "«Assumptio золотом на снігу». Персонаж під Assumptio на полі, де лежить зимовий сніг: сяйво навколо тіла "
+          "золоте і його видно на снігу (з вимкненим прапорцем воно біле й там зникає). На траві й у будинках — як "
+          "раніше. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - laid over "
+          "in gold».",
+          "Переключатель на этой карточке или Alt+O → «Эффекты» → «День, ночь и времена года» → «Времена года на "
+          "карте» → «Assumptio золотом на снегу». Персонаж под Assumptio на поле, где лежит зимний снег: свечение "
+          "вокруг тела золотое и его видно на снегу (с выключенным флажком оно белое и там пропадает). На траве и в "
+          "домах — как раньше. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's "
+          "snow - laid over in gold»."}},
         {"chat_guild_26b2", "3.0.26-beta.2", "interface.chat",
          {"The guild's words in the chat's «Guild»",
           "Слова гільдії у вкладці чату «Гільдія»",

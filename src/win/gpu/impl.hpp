@@ -2583,6 +2583,12 @@ struct Renderer::Impl {
         return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
                mapWeatherChosen != weather::Kind::Snow;  // 3.0.25-beta.5: the season's own snowfall on it too
     }
+    // 3.0.26-beta.19 ([effects] season_halo; core aicopy::goldOnSnow): the winter's snow on this map's ground as
+    // ground_life_ps lays it (applyGroundLife's sourceRect.x)
+    bool snowGroundShown() const {
+        return seasonsShown() && effects.seasonSnow && groundLifeWanted() && yearShown().snow > 0.0f;
+    }
+    std::string haloToldMap;  // 3.0.26-beta.19: the gold halo told once a map
     // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, items 5, 12-19; weather.cpp): the winter's air,
     // water and day
     int monthShown() const;           // the month of the season shown (effects.season)
