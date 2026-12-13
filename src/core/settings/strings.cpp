@@ -11197,6 +11197,10 @@ constexpr Entry kTexts[] = {
      "Мікрофон зупинився (код {1}) — більше в журналі", "Микрофон остановился (код {1}) — подробнее в журнале"},
     {Text::ChatVoiceOn, "Voice input: on", "Голосовий ввід: увімкнено", "Голосовой ввод: включён"},
     {Text::ChatVoiceOff, "Voice input: off", "Голосовий ввід: вимкнено", "Голосовой ввод: выключен"},
+    // 3.0.26-beta.15 (the owner's PC 13.12: no speech language at all - the bar said only 0x80070490)
+    {Text::ChatVoiceNoLanguage, "Windows has no speech recognition language installed - click here for its page",
+     "У Windows не встановлено жодної мови розпізнавання мовлення — клацніть тут, щоб відкрити її сторінку",
+     "В Windows не установлен ни один язык распознавания речи — щёлкните здесь, чтобы открыть её страницу"},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels

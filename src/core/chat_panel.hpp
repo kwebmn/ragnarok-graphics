@@ -488,6 +488,9 @@ Spot spotAt(const Layout& L, const std::vector<Row>& rows, int scroll, float x, 
 // long word's pieces joined), «\n» between lines; the spaces at a line's end dropped
 std::string selectedText(const std::vector<Row>& rows, Spot a, Spot b);
 bool hasSelection(const Show& sh);  // words chosen (two places apart)
+// 3.0.26-beta.15: the keys walk (the walk mode's or the battle mode's, typing closed) - the classic line grey, «Ходьба»
+// in it; not while the whisper's name field has them (the game's focus there: they type the name)
+bool keysWalk(const Input& in);
 // A row as its line's serial and its row in that line (Anchor) and back (-1 gone) - the chosen words' ends kept
 // while the rows are made again
 Anchor anchorAt(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int row);

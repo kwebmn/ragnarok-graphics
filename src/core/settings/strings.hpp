@@ -1220,7 +1220,7 @@ enum class Text : uint16_t {
     InterfaceChatVoice, InterfaceChatVoiceHint, InterfaceChatVoiceLanguage, InterfaceChatVoiceLanguageHint,
     ChatVoiceLanguageAuto, ChatVoiceLanguageRussian, ChatVoiceLanguageEnglish, ChatVoiceStarting, ChatVoiceListening,
     ChatVoiceSendIn, ChatVoiceKept, ChatVoiceNoSpeech, ChatVoicePrivacy, ChatVoiceLanguage, ChatVoiceMicrophone,
-    ChatVoiceNetwork, ChatVoiceQuiet, ChatVoiceOther, ChatVoiceOn, ChatVoiceOff,
+    ChatVoiceNetwork, ChatVoiceQuiet, ChatVoiceOther, ChatVoiceOn, ChatVoiceOff, ChatVoiceNoLanguage,
     SocialPartyNameField, SocialCreateButton,  // 3.0.24-beta.51 (the audit 28.11, C6): no party - its name, the button
     // 3.0.24-beta.55 (the audit 28.11, I5): the item descriptions' table labels and the elements in the player's words
     CardLabelWeight, CardLabelJobs, CardLabelClass, CardLabelLevel, CardLabelKind, CardLabelDefense,

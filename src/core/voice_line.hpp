@@ -51,6 +51,7 @@ enum class Problem : uint8_t {
     Network,     // the recogniser's online service out of reach
     Quiet,       // kQuietOffMs without a phrase: off by itself
     Other,       // anything else (its code in the log)
+    NoLanguage,  // 3.0.26-beta.15: no speech language installed in Windows at all (Settings - Speech)
 };
 
 // A failed step's HRESULT -> the problem
@@ -63,5 +64,8 @@ Problem problemOfStatus(int status);
 // tags, "ru-RU"): the tag to use - the asked one or one of its language ("ru" for "ru-RU"); "" Windows' own, and
 // `missing` set when one was asked and is not there
 std::string chooseLanguage(const std::string& asked, const std::vector<std::string>& offered, bool& missing);
+// 3.0.26-beta.15 (the owner's PC 13.12: no languages, no own one, 0x80070490 making the recogniser): Windows has no
+// speech language installed - none offered for dictation and no speech language of its own
+bool noSpeechLanguage(const std::vector<std::string>& offered, const std::string& own);
 
 }  // namespace uagfx::voiceline

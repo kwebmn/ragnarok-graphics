@@ -117,4 +117,8 @@ std::string chooseLanguage(const std::string& asked, const std::vector<std::stri
     return {};
 }
 
+bool noSpeechLanguage(const std::vector<std::string>& offered, const std::string& own) {
+    return offered.empty() && own.empty();
+}
+
 }  // namespace uagfx::voiceline
