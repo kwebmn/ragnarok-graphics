@@ -40,3 +40,13 @@ TEST(chime_is_a_short_soft_wave) {
         else CHECK(seconds >= 0.45 && seconds <= 0.75);
     }
 }
+
+// 3.0.26-beta.6 (the chat's mention: one's own name in another one's line): a light rise of its own - short, soft,
+// unlike the sale's
+TEST(chime_mention_wav) {
+    const std::vector<uint8_t> w = chime::wav(chime::Kind::Mention), sale = chime::wav(chime::Kind::Sale);
+    CHECK(w.size() > 44 && w != sale);
+    if (w.size() <= 44) return;
+    const double seconds = double((w.size() - 44) / 2) / 22050.0;
+    CHECK(seconds >= 0.2 && seconds <= 0.35);
+}

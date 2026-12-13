@@ -944,6 +944,11 @@ struct Config {
     // modern - the original's strip (its lines as the game wrote them, a white line with the whisper's name field and
     // two round buttons, ▲ ▼), or the card as before
     ChatLook chatLook = ChatLook::Classic;
+    // 3.0.26-beta.6 (stage 5a): [interface] chat_mention - one's own name in another one's line: 0 nothing, 1 a gold
+    // mark, 2 the mark and a soft chime; chat_times - «14:32» before each line (its time shown on a hover either
+    // way); chat_person_tabs - a tab for each one whispered with (four at most)
+    int chatMention = 2;
+    bool chatTimes = false, chatPersonTabs = true;
     std::string chatParty = "default", chatGuild = "default", chatOwn = "default", chatOthers = "default";
     // 3.0.11-beta.120 (the owner: «карта ... какаято не красивая»): [interface] minimap_style - the minimap's and the
     // big map's picture: the game's own, or «Схема» drawn from the server's walkable cells (core/minimap_proto

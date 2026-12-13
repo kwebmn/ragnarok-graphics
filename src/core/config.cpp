@@ -640,6 +640,12 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.longChat);
         } else if (key == "interface.chat_own_line") {  // 3.0.26-beta.3
             setBool(val, c.chatOwnLine);
+        } else if (key == "interface.chat_mention") {  // 3.0.26-beta.6
+            if (val == "0" || val == "1" || val == "2") c.chatMention = val[0] - '0';
+        } else if (key == "interface.chat_times") {
+            setBool(val, c.chatTimes);
+        } else if (key == "interface.chat_person_tabs") {
+            setBool(val, c.chatPersonTabs);
         } else if (key == "interface.chat_look") {  // 3.0.26-beta.5
             if (val == "classic") c.chatLook = ChatLook::Classic;
             if (val == "modern") c.chatLook = ChatLook::Modern;

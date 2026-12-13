@@ -41,6 +41,7 @@ std::vector<uint8_t> wav(Kind kind) {
         kind == Kind::AmmoLow   ? std::vector<Note>{{1046.5, 0, 0.16}, {784.0, 0.12, 0.22}}
         : kind == Kind::AmmoOut ? std::vector<Note>{{1046.5, 0, 0.16}, {784.0, 0.14, 0.18}, {523.25, 0.28, 0.32}}
         : kind == Kind::Sale    ? std::vector<Note>{{784.0, 0, 0.1}, {1046.5, 0.08, 0.2}}  // 3.0.24-beta.23: a soft rise
+        : kind == Kind::Mention ? std::vector<Note>{{1174.66, 0, 0.09}, {1567.98, 0.09, 0.2}}  // 3.0.26-beta.6
                                 : std::vector<Note>{{1318.5, 0, 0.11}, {1318.5, 0.13, 0.11}, {1568.0, 0.26, 0.2}};
     double end = 0;
     for (const Note& n : notes) end = std::max(end, n.at + n.length);

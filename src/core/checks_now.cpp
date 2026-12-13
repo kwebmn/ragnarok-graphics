@@ -119,6 +119,38 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.6 (the chat's way B, stage 5a; the owner 13.12: the ten modern ones «надо»)
+        {"chat_tabs_26b6", "3.0.26-beta.6", "interface.chat_person_tabs",
+         {"Whisper tabs, your name, new lines, times, own tabs",
+          "Вкладки шепоту, ваше ім'я, нові рядки, час, свої вкладки",
+          "Вкладки шёпота, ваше имя, новые строки, время, свои вкладки"},
+         {"1) Someone whispers you: a tab with their name after «Whisper» (four at most, they never move), a number "
+          "on it while unread. A click: their whispers alone, the line set to whisper them; a right click → «Close "
+          "the tab». 2) Someone writes your character's name near, in the party or the guild: a gold mark left of the "
+          "line and a soft chime (Alt+O → «Interface» → «Chat» → «Your name in the chat»: «A mark» - no sound). "
+          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime». 3) Scroll up and wait "
+          "for new lines: the rows you read stay still, the pill at the bottom right says «N new ↓», a click takes "
+          "you down. 4) Alt+O → «Interface» → «Chat» → «Times before the lines»: «14:32» before each line. 5) «+» "
+          "after the tabs: «System», «Loot», «Announcements» - a tab with those lines alone, kept after a restart; a "
+          "right click closes it.",
+          "1) Вам шепочуть: після «Шепіт» з'являється вкладка з ім'ям (до чотирьох, вони не переставляються), на ній "
+          "число, поки не прочитано. Клік — лише шепіт цієї людини, рядок уже шепоче їй; правий клік → «Закрити "
+          "вкладку». 2) Хтось пише ім'я вашого персонажа поруч, у групі чи гільдії: золота риска ліворуч від рядка й "
+          "тихий дзвіночок (Alt+O → «Інтерфейс» → «Чат» → «Ваше ім'я в чаті»: «Позначка» — без звуку). "
+          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime». 3) Прокрутіть угору й "
+          "дочекайтеся нових рядків: прочитане не з'їжджає, праворуч унизу «N нових ↓», клік — донизу. 4) Alt+O → "
+          "«Інтерфейс» → «Чат» → «Час перед рядками»: «14:32» перед кожним рядком. 5) «+» після вкладок: «Система», "
+          "«Підібране», «Оголошення» — вкладка лише з такими рядками, лишається після перезапуску; правий клік "
+          "закриває.",
+          "1) Вам шепчут: после «Шёпот» появляется вкладка с именем (до четырёх, они не переставляются), на ней "
+          "число, пока не прочитано. Клик — только шёпот этого человека, строка уже шепчет ему; правый клик → "
+          "«Закрыть вкладку». 2) Кто-то пишет имя вашего персонажа рядом, в группе или гильдии: золотая черта слева "
+          "от строки и тихий колокольчик (Alt+O → «Интерфейс» → «Чат» → «Ваше имя в чате»: «Отметка» — без звука). "
+          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime». 3) Прокрутите вверх и "
+          "дождитесь новых строк: прочитанное не съезжает, справа внизу «N новых ↓», клик — вниз. 4) Alt+O → "
+          "«Интерфейс» → «Чат» → «Время перед строками»: «14:32» перед каждой строкой. 5) «+» после вкладок: "
+          "«Система», «Подобранное», «Объявления» — вкладка только с такими строками, остаётся после перезапуска; "
+          "правый клик закрывает."}},
         // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б», the default «Класичний»): the looks
         {"chat_look_26b5", "3.0.26-beta.5", "interface.chat_look",
          {"The chat's «Classic» look, as the original's",
