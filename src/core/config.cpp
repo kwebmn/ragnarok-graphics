@@ -244,6 +244,7 @@ EffectSettings effectsOff() {
     e.holidaySleighTrail = e.holidaySleighBells = false;  // 3.0.25-beta.46: the sleigh's parts
     e.seasonBlossom = e.seasonAutumn = e.seasonUi = e.seasonLogin = e.seasonMinimap = false;  // 3.0.25-beta.7
     e.seasonIcicles = e.seasonBreath = false;  // 3.0.25-beta.13
+    e.seasonHalo = false;  // 3.0.26-beta.19
     e.seasonFlurries = e.seasonLight = false;  // 3.0.25-beta.15
     e.seasonSakura = false;  // 3.0.25-beta.14: the game's sakura as the game shows it
     e.seasonSnowdrifts = e.seasonDriftPosts = e.seasonSnowRipples = false;  // 3.0.25-beta.35

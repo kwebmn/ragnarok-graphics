@@ -18,6 +18,11 @@ bool hasSeasons(const std::string& map, bool open, const living::Place& place) {
     return false;
 }
 
+// 3.0.26-beta.19: the winter's snow lies on it (seasons::of in January)
+bool hasWinterSnow(const std::string& map, bool open, const living::Place& place) {
+    return seasons::of(map, 1, open, place).snow > 0.0f;
+}
+
 }  // namespace
 
 bool worksOn(const std::string& sectionKey, const std::string& map, const EffectSettings& e) {
@@ -44,6 +49,7 @@ bool worksOn(const std::string& sectionKey, const std::string& map, const Effect
     if (k == "morning_fog") return open && !desert(map);
     if (k == "region_looks") return region_look::of(map, 100).region[0] != 0;
     if (k == "seasons") return hasSeasons(map, open, place);
+    if (k == "season_halo") return hasWinterSnow(map, open, place);  // 3.0.26-beta.19
     return true;
 }
 

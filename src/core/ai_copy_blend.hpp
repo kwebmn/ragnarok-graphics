@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
 
 #include "core/d3d7.hpp"
@@ -24,6 +25,29 @@ inline bool gameOwnWhenAdded(uint8_t source, bool ui, bool blend, uint32_t dstBl
     using S = sprite_exe::Source;
     const bool actor = source == uint8_t(S::Player) || source == uint8_t(S::Monster) || source == uint8_t(S::Npc);
     return actor && !ui && blend && dstBlend == d3d7::BLEND_ONE;
+}
+
+// 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; the desktop check
+// 14.12 on prt_fild08 - the halo plain on the grass, gone on the winter's snow: light added to white stays white): such
+// a frame where the winter's snow lies ([effects] season_halo) is laid over as gold - source alpha over its inverse,
+// as much of it as its light is bright (haloOnSnow; the shaders' alphaTest bit 30)
+inline bool goldOnSnow(bool wanted, bool snowLies, uint8_t source, bool ui, bool blend, uint32_t dstBlend) {
+    return wanted && snowLies && gameOwnWhenAdded(source, ui, blend, dstBlend);
+}
+
+constexpr float kHaloGold[3] = {1.0f, 0.82f, 0.38f};
+constexpr float kHaloCover = 0.95f;  // the gold's cover a little under the light's brightness
+
+struct Halo {
+    float rgb[3];
+    float a;
+};
+
+// What bit 30 lays (shaders.cpp shade() does the same): `light` the light the game would add - its picture's colour
+// times its alpha; none where it adds none, so its see-through texels and its pulse stay
+inline Halo haloOnSnow(const float light[3]) {
+    const float lum = 0.2126f * light[0] + 0.7152f * light[1] + 0.0722f * light[2];
+    return Halo{{kHaloGold[0], kHaloGold[1], kHaloGold[2]}, std::clamp(lum * kHaloCover, 0.0f, 1.0f)};
 }
 
 }  // namespace uagfx::aicopy

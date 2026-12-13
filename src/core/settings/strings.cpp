@@ -11312,6 +11312,16 @@ constexpr Entry kTexts[] = {
      "Игра рисует свечение Assumptio (свет поверх персонажа) с настройкой, оставшейся от эффекта умения перед ним, "
      "и свечение становится бледным квадратом вокруг персонажа. Когда включено, свечение повторяет форму "
      "персонажа."},
+    // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»)
+    {Text::FxSeasonHalo, "Assumptio in gold on the snow", "Assumptio золотом на снігу",
+     "Assumptio золотом на снегу"},
+    {Text::FxSeasonHaloHint,
+     "Assumptio's glow is white light added over the character, and on the winter's white snow it cannot be seen. "
+     "With this on, where the winter's snow lies the glow is laid over in gold. Off: as the game draws it.",
+     "Сяйво Assumptio — це біле світло поверх персонажа, і на білому зимовому снігу його не видно. Коли "
+     "ввімкнено, там, де лежить зимовий сніг, сяйво малюється золотом. Вимкнено — як у грі.",
+     "Свечение Assumptio — это белый свет поверх персонажа, и на белом зимнем снегу его не видно. Когда "
+     "включено, там, где лежит зимний снег, свечение рисуется золотом. Выключено — как в игре."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
