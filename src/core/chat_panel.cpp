@@ -880,6 +880,11 @@ void shown(const Layout& L, const std::vector<Row>& rows, int scroll, size_t& fi
     first = end - count;
 }
 
+bool pressIsChats(Part p) {
+    return p == Part::Grip || p == Part::Bar || p == Part::Lines || p == Part::Name || p == Part::Link ||
+           p == Part::Field;
+}
+
 Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float x, float y) {
     if (!L.glass.contains(x, y)) return Hit{};
     for (size_t i = 0; i < L.popupSide.size(); ++i)  // 3.0.26-beta.7: a blocked name's «Розблокувати»

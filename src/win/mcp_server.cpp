@@ -179,7 +179,8 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         const mcpinput::Game g{seen.window, seen.gameWidth, seen.gameHeight};
         if (tool == "click")
             return mcpinput::click(g, args["x"].asNumber(), args["y"].asNumber(), int(args["width"].asInt()),
-                                   args["button"].asString() == "right", args["double"].asBool(false));
+                                   args["button"].asString() == "right", args["double"].asBool(false),
+                                   args["shift"].asBool(false));  // 3.0.26-beta.10
         if (tool == "type")  // 3.0.24-beta.53
             return mcpinput::type(g, args["text"].asString(), seen.codePage);
         if (tool == "wheel")  // 3.0.24-beta.48

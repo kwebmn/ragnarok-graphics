@@ -119,6 +119,23 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.10 (the MCP check 13.12 of beta.9: a drag over the chat's rows moved its window)
+        {"chat_drag_26b10", "3.0.26-beta.10", "",
+         {"Chat: a drag over the rows chooses words, the tabs move the window",
+          "Чат: перетягування по рядках виділяє слова, вікно — за вкладки",
+          "Чат: перетаскивание по строкам выделяет слова, окно — за вкладки"},
+         {"Press on the chat's rows and drag: the words get chosen, the window stays; Ctrl+C copies them "
+          "(uaro-graphics.log: «chat: words chosen in the rows by the mouse», «chat: the chosen words copied»). Drag "
+          "the chat by its tabs or its frame: the window moves as before. The first times the pointer is over the rows "
+          "a hint line says both.",
+          "Натисніть на рядки чату й потягніть: слова виділяються, вікно стоїть; Ctrl+C копіює їх (uaro-graphics.log: "
+          "«chat: words chosen in the rows by the mouse», «chat: the chosen words copied»). Потягніть чат за "
+          "вкладки чи рамку: вікно пересувається, як раніше. Перші рази, коли вказівник над рядками, рядок підказки "
+          "каже про обидва.",
+          "Нажмите на строки чата и потяните: слова выделяются, окно стоит; Ctrl+C копирует их (uaro-graphics.log: "
+          "«chat: words chosen in the rows by the mouse», «chat: the chosen words copied»). Потяните чат за "
+          "вкладки или рамку: окно передвигается, как раньше. Первые разы, когда указатель над строками, строка "
+          "подсказки говорит об обоих."}},
         // 3.0.26-beta.9 (the MCP check 13.12 of beta.8)
         {"chat_option_26b9", "3.0.26-beta.9", "",
          {"Chat: the events' one row switch at once, the no-guild line",

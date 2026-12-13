@@ -1212,6 +1212,7 @@ enum class Text : uint16_t {
     InterfaceChatTimes, InterfaceChatTimesHint, InterfaceChatPersonTabs, InterfaceChatPersonTabsHint,
     InterfaceChatEventsOneRow, InterfaceChatEventsOneRowHint,  // 3.0.26-beta.8: the events in «Усі» one row each
     ChatNoPartyLine, ChatNoGuildLine,  // 3.0.26-beta.9: Ctrl+Enter's and Alt+Enter's - the channel as it was
+    KeyDrag, KeyDragTabs, KeyHintChooseWords, KeyHintMoveChat,  // 3.0.26-beta.10: the chat's rows' hint line
     // 3.0.26-beta.7 (stage 5b): the name menu's party, friend and the chosen words; the blocked list; two key hints
     ChatMenuInvite, ChatMenuFriend, ChatMenuCopyChosen, ChatBlocked, ChatUnblock, ChatNoBlocked, ChatWaiting,
     KeyHintCopyChosen, KeyHintToChat,

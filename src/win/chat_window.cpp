@@ -113,6 +113,7 @@ struct State {
     bool sheetShown = false;
     bool on = false, shown = false, moved = false, forced = false, oldTold = false, folded = false;
     bool overChat = false;  // 3.0.22-beta.48: the pointer over it (its keys scroll the history)
+    bool overRows = false;  // 3.0.26-beta.10: over its rows (the key hints' drag line)
     cp::LineHistory history;  // 3.0.24-beta.46: the lines sent this game - ↑ ↓ in the taken-up line (as the original)
     bool engaged = false;   // 3.0.23-beta.14: taken up (cp::engagedAfter) - only then ↑ ↓ are its
     int heightBefore = 0, rowsBefore = 0;  // 3.0.22-beta.48: «—»'s way back
@@ -1581,6 +1582,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     }
     s.show.folded = s.customRows == 0 && s.height % cp::kHeightCount == cp::kFoldedHeight;
     s.overChat = over;
+    s.overRows = over && (hit.part == cp::Part::Lines || hit.part == cp::Part::Name || hit.part == cp::Part::Link);
     s.show.hoverFilter = hit.part == cp::Part::Filter ? hit.index : -1;
     s.show.hoverRowLine = hit.part == cp::Part::Lines || hit.part == cp::Part::Name ? hit.index : -1;
     {
@@ -2675,7 +2677,9 @@ bool ownsPress(HWND game, LPARAM lp) {  // 3.0.11-beta.241: its corner - its siz
     float tx = 0, ty = 0;
     if (!s.shown || !pointerInTarget(game, WM_LBUTTONDOWN, lp, s.k, s.targetW, s.targetH, tx, ty)) return false;
     const cp::Part p = cp::hitTest(s.layout, s.rows, s.show, tx - float(s.layout.x), ty - float(s.layout.y)).part;
-    return p == cp::Part::Grip || p == cp::Part::Bar;  // 3.0.11-beta.245: its scroll bar too
+    // 3.0.11-beta.245: its scroll bar too; 3.0.26-beta.10 (the MCP check 13.12: a drag over the rows moved the window,
+    // the beta.7 choosing never began): the rows and the own line too - the window moved by its tabs and frame
+    return cp::pressIsChats(p);
 }
 
 bool whisperTo(const std::string& utf8Name) {
@@ -2716,6 +2720,7 @@ bool wordsChosen() { return cp::hasSelection(state().show); }  // 3.0.26-beta.7:
 uint32_t copies() { return state().copied; }
 uint32_t puts() { return state().put; }
 bool takesWords() { return state().shown; }
+bool pointerOverRows() { return state().shown && state().overRows; }  // 3.0.26-beta.10: for the key hints
 
 bool enterKept() {  // 3.0.26-beta.7: the walk mode's
     const chatkeys::Facts f = facts(state());

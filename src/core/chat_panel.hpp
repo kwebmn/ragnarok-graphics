@@ -394,6 +394,9 @@ struct Hit {
 // The rows' first shown and how many (the newest at the bottom, `scroll` rows up)
 void shown(const Layout& L, const std::vector<Row>& rows, int scroll, size_t& first, size_t& count);
 Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float x, float y);
+// 3.0.26-beta.10: a press the chat takes itself - not held by the interface layout (its whole window dragged): its
+// corner, its scroll bar, the rows (words chosen by a drag) and the own line; its tabs, buttons and frame move it
+bool pressIsChats(Part p);
 
 
 enum class Align : uint8_t { Left, Right, Center };

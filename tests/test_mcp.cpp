@@ -205,6 +205,9 @@ TEST(mcp_keys_and_clicks) {
     CHECK(!mcp::checkArgs("click", args(R"({"x":1100,"y":10,"width":1020})")).empty());  // past the picture
     CHECK(!mcp::checkArgs("click", args(R"({"x":10,"y":10})")).empty());                  // the picture's width
     CHECK(!mcp::checkArgs("click", args(R"({"x":10,"y":10,"width":1020,"button":"middle"})")).empty());
+    // 3.0.26-beta.10 (the MCP check 13.12: the chat's Shift+click on a thing could not be given): Shift held if asked
+    CHECK(mcp::checkArgs("click", args(R"({"x":10,"y":10,"width":1020,"shift":true})")).empty());
+    CHECK(!mcp::checkArgs("click", args(R"({"x":10,"y":10,"width":1020,"shift":"yes"})")).empty());
     // 3.0.24-beta.46 (the audit 28.11: windows' corners and titles could not be pulled over MCP): a drag
     CHECK(mcp::checkArgs("drag", args(R"({"x":100,"y":100,"x2":300,"y2":250,"width":1020})")).empty());
     CHECK(!mcp::checkArgs("drag", args(R"({"x":100,"y":100,"width":1020})")).empty());              // no end
