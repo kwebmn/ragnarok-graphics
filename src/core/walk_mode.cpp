@@ -56,6 +56,13 @@ void Mode::set(bool on) {
     held_.clear();
 }
 
+bool Mode::type() {  // 3.0.26-beta.12
+    if (!on_ || typing_) return false;
+    typing_ = true;
+    held_.clear();
+    return true;
+}
+
 uint8_t Mode::dirs() const {
     uint8_t d = 0;
     for (const Held& h : held_) d = uint8_t(d | h.dir);

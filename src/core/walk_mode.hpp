@@ -61,6 +61,10 @@ public:
     bool typing() const { return typing_; }
     uint8_t dirs() const;                   // keywalk::Dir bits the mode's keys hold
     void set(bool on);                      // from the settings: typing and the held keys end
+    // 3.0.26-beta.12 (the MCP check 13.12: a thing's «[Name]» put into the chat's line by Shift+click - the next
+    // letters walked): words put into the line (a thing, a name to whisper) open its typing as Enter does, the walk
+    // stopped; true when it opened now (false: the mode off, or typing already)
+    bool type();
     void lost() { held_.clear(); }          // the window lost the keys
     // 3.0.18-beta.215 (R-8KPDY9): the walking keys Windows no longer holds let go (their let go taken elsewhere);
     // true when one did

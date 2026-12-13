@@ -21,5 +21,8 @@ bool on();
 // 3.0.19-beta.6 (win/view3d): on while the 3D view is - W A S D walk; its file left as it is
 void setOn(bool on);
 bool typing();  // the chat line opened by Enter
+// 3.0.26-beta.12: words put into the chat's line (a thing's «[Name]», a name to whisper) - its typing as by Enter, the
+// walk stopped; false: the mode off, or typing already
+bool typeNow();
 
 }  // namespace uagfx::win::walkmodewin

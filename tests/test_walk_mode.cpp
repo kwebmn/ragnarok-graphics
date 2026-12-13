@@ -239,3 +239,20 @@ TEST(walk_mode_toggle_once_a_press) {
     CHECK(m.key(held) == Act::Swallow);  // held on while off: neither on again nor typed
     CHECK(!m.on());
 }
+
+// 3.0.26-beta.12 (the MCP check 13.12: a thing's «[Name]» put into the chat's line by Shift+click - the next letters
+// walked the character, the mode's typing not open): words put into the line open its typing as Enter does
+TEST(walk_mode_words_put_open_the_typing) {
+    walkmode::Mode m;
+    m.set(true);
+    m.key(down('W', 0x11));
+    CHECK(m.type());
+    CHECK(m.typing());
+    CHECK_EQ(int(m.dirs()), 0);                                 // the walk stops
+    CHECK(m.key(down('H', 0x23, false)) == Act::Pass);          // the letters type after the name
+    CHECK(m.key(down(0x0D, 0x1C, false)) == Act::Send);         // Enter: the game sends the line
+    CHECK(!m.typing() && m.on());
+    CHECK(m.type() && !m.type());                               // typing already: nothing more
+    walkmode::Mode off;
+    CHECK(!off.type() && !off.typing());                        // the mode off: the line has the keys anyway
+}
