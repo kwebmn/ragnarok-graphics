@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.26-beta.3 — what's new · 2026-12-13
+
+- **Chat: its own input line - the caret decides where the keys go.** A letter typed anywhere in the world goes into the chat's line and the caret blinks there; while it does, ← → move it and ↑ ↓ bring back the lines sent before. A click on the world or Esc takes the caret away (the words stay) - and the arrows walk again (with «Walking with the arrows»). A click in the line puts the caret where you clicked.
+- **A line as in any program:** choose words with the mouse or Shift+arrows, Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, words by Ctrl+← →. Up to 255 letters: a line over 70 goes as several messages, cut between words; the counter «N / 70» at its right.
+- **As before:** Tab - the next channel, Ctrl+Enter - to the party, «/w Name words», «/r», the game's «/…» commands. In the game's battle mode Enter opens and closes the typing. The pad's keyboard types into the same line.
+- **The chat on small screens:** at 200 % the chat ran past the left edge - now its width fits the screen. Spaces at the start of the chat's rows are no longer lost.
+- **To switch the new line off:** Alt+O → «Interface» → «Chat» → «The chat's own input line» - the game's field as before.
+
 # uaRO Graphics 3.0.26-beta.2 — what's new · 2026-12-13
 
 - **The chat's «Guild» tab was empty:** the guild's words came as the game's own lines - in «All» alone, unmarked. Now they come as «[Guild] Name: words» in the guild's colour, in «All» and in «Guild».
