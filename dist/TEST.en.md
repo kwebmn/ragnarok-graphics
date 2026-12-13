@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.26-beta.11 — what's new · 2026-12-13
+
+For checks over MCP (nothing changes in the game):
+- A Shift+click over MCP now reaches the «Items» window with Shift held — a thing's name can be checked in the chat's line.
+- Interface parts can be dragged over MCP too (before, the move never began without the physical mouse button).
+- Log: the «chat_choose learned» line is written once, not at every change.
+
 # uaRO Graphics 3.0.26-beta.10 — what's new · 2026-12-13
 
 - Chat: choosing words with the mouse works now — press on the rows and drag, Ctrl+C copies. Before, such a drag moved the whole chat window; now the window moves by its tabs or its frame. The first times the pointer is over the rows a hint line says so.
