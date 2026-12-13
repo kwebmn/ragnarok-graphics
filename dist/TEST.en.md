@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.13 — what's new · 2026-12-13
+
+- Back into the game right after closing it: if you switch to another window or minimise the game (at full screen) while the veil «Entering the game…» counts down, the character now goes onto the map by itself when the count ends. Before, the count stood still while the game was behind, and a minute on the character server closed the quiet connection — «Disconnected from Server.».
+- A lost connection's report now says rightly whether the game was behind other windows.
+
 # uaRO Graphics 3.0.26-beta.12 — what's new · 2026-12-13
 
 - Walk mode: after a Shift+click on a thing (its name goes into the chat's line) the letters now type into the chat at once, as after Enter — the character no longer walks. The same after «Whisper» from a name's menu and a click on a name in the chat.
