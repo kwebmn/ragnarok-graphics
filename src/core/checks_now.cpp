@@ -135,28 +135,33 @@ const std::vector<Check>& all() {
           "(щёлкайте, пока не появится): курсор мигает в поле имени слева. Строка теперь белая, без «Ходьба · Enter "
           "— писать», и буквы пишут имя. Обратно на «Все» — строка снова серая, пока клавиши ходят."}},
         // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает
-        // в чат»; his answers: 2 s then sent, Esc cancels; Windows' recogniser; a button at the chat)
-        {"chat_voice_26b14", "3.0.26-beta.14", "interface.chat_voice",
-         {"The chat's microphone: say a phrase - it goes into the chat",
-          "Мікрофон чату: скажіть фразу — вона йде в чат", "Микрофон чата: скажите фразу — она уходит в чат"},
-         {"Turn on «Voice input in the chat (a microphone)» (Alt+O - Interface - Chat): a microphone appears at the "
-          "chat's line. Press it - it goes red, the bar over the chat says «Listening - speak (...)». Say a short "
-          "phrase in Russian or English: it appears in the line and the bar counts «Sends in 2 s» - then it goes by "
-          "itself; Esc cancels it. If Windows refuses, the bar says why in gold (online speech recognition off - a "
-          "click on the bar opens Windows' page; no microphone; the language). The microphone again turns it off "
-          "(uaro-graphics.log: the «voice:» lines).",
-          "Увімкніть «Голосовий ввід у чат (мікрофон)» (Alt+O — Інтерфейс — Чат): біля рядка чату з'явиться "
-          "мікрофон. Натисніть його — він стане червоним, над чатом «Слухаю — говоріть (...)». Скажіть коротку фразу "
-          "російською чи англійською: вона з'явиться в рядку, а смужка відлічить «Надішлю за 2 с» — і фраза піде "
-          "сама; Esc скасовує. Якщо Windows відмовить, смужка жовтим скаже чому (вимкнене онлайн-розпізнавання — "
-          "клік по смужці відкриє сторінку Windows; немає мікрофона; мова). Мікрофон ще раз — вимкнути "
-          "(uaro-graphics.log: рядки «voice:»).",
-          "Включите «Голосовой ввод в чат (микрофон)» (Alt+O — Интерфейс — Чат): у строки чата появится микрофон. "
-          "Нажмите его — он станет красным, над чатом «Слушаю — говорите (...)». Скажите короткую фразу по-русски "
-          "или по-английски: она появится в строке, а полоска отсчитает «Отправлю через 2 с» — и фраза уйдёт сама; "
-          "Esc отменяет. Если Windows откажет, полоска жёлтым скажет почему (выключено онлайн-распознавание — щелчок "
-          "по полоске откроет страницу Windows; нет микрофона; язык). Микрофон ещё раз — выключить "
-          "(uaro-graphics.log: строки «voice:»)."}},
+        // в чат»; his answers: 2 s then sent, Esc cancels; a button at the chat). 3.0.26-beta.16 (the owner: «А, но
+        // только если мы активируем эту опцию в настройках и там предлагаем скачать модель»): Whisper on the PC in
+        // place of Windows' recogniser - the .14 card redone
+        {"chat_voice_26b16", "3.0.26-beta.16", "interface.chat_voice",
+         {"The chat's microphone with Whisper: the model from Alt+O, a phrase into the chat",
+          "Мікрофон чату з Whisper: модель з Alt+O, фраза в чат",
+          "Микрофон чата с Whisper: модель из Alt+O, фраза в чат"},
+         {"Alt+O - Interface - Chat: turn on «Voice input in the chat (a microphone)». Under it: «The speech model is "
+          "needed: 182 MB», the button «Download (182 MB)» after the switch - press it: the row counts the per cent; "
+          "«Stop» keeps what came. When it says «The speech model is here», press the microphone at the chat's line "
+          "(the bar: «Loading the speech model…», then «Listening - speak»). Say a phrase in Ukrainian, Russian or "
+          "English: it appears in the line in a second or two and goes in 2 s (Esc cancels). Speaking again before "
+          "it goes - the next words join it. uaro-graphics.log: the «voice:» lines (the times of each phrase).",
+          "Alt+O — Інтерфейс — Чат: увімкніть «Голосовий ввід у чат (мікрофон)». Під ним — «Потрібна модель "
+          "мовлення: 182 МБ», після перемикача кнопка «Скачати (182 МБ)» — натисніть: рядок рахує відсотки; "
+          "«Зупинити» зберігає скачане. Коли з'явиться «Модель мовлення скачана», натисніть мікрофон біля рядка чату "
+          "(смужка: «Завантажую модель мовлення…», потім «Слухаю — говоріть»). Скажіть фразу українською, російською "
+          "чи англійською: за секунду-дві вона з'явиться в рядку й піде за 2 с (Esc скасовує). Заговорите знову, "
+          "поки вона не пішла, — наступні слова додадуться до неї. uaro-graphics.log: рядки «voice:» (час кожної "
+          "фрази).",
+          "Alt+O — Интерфейс — Чат: включите «Голосовой ввод в чат (микрофон)». Под ним — «Нужна модель речи: "
+          "182 МБ», после переключателя кнопка «Скачать (182 МБ)» — нажмите: строка считает проценты; «Остановить» "
+          "сохраняет скачанное. Когда появится «Модель речи скачана», нажмите микрофон у строки чата (полоска: "
+          "«Загружаю модель речи…», потом «Слушаю — говорите»). Скажите фразу по-украински, по-русски или "
+          "по-английски: через секунду-две она появится в строке и уйдёт через 2 с (Esc отменяет). Заговорите снова, "
+          "пока она не ушла, — следующие слова добавятся к ней. uaro-graphics.log: строки «voice:» (время каждой "
+          "фразы)."}},
         // 3.0.26-beta.13 (R-B3F24Y, R-QCJNUC: a quick restart's held entry stood still while the game was behind)
         {"entry_behind_26b13", "3.0.26-beta.13", "connection.entry_pause",
          {"Back into the game right after closing it, with the game behind other windows",

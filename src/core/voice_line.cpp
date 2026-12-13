@@ -3,18 +3,6 @@
 #include "core/chat_line.hpp"
 
 namespace uagfx::voiceline {
-namespace {
-
-std::string lower(const std::string& s) {
-    std::string out = s;
-    for (char& c : out)
-        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
-    return out;
-}
-
-std::string primary(const std::string& tag) { return tag.substr(0, tag.find('-')); }
-
-}  // namespace
 
 std::string tidy(const std::string& utf8) {
     std::string out;
@@ -69,56 +57,24 @@ int secondsLeft(const Pending& p, uint64_t now) {
     return int((p.sendAt - now + 999) / 1000);
 }
 
-Problem problemOfCode(uint32_t hr) {
-    switch (hr) {
-    case 0:
-        return Problem::None;
-    case 0x80045509u:  // SPERR_SPEECH_PRIVACY_POLICY_NOT_ACCEPTED: «Online speech recognition» off
-        return Problem::Privacy;
-    case 0x80070005u:  // E_ACCESSDENIED: Windows keeps desktop programs from the microphone
-    case 0x8004503Au:  // SPERR_NOT_FOUND: no audio input
-        return Problem::Microphone;
-    case 0x80040154u:  // REGDB_E_CLASSNOTREG: no recogniser here
-        return Problem::NoSpeech;
-    default:
-        return Problem::Other;
-    }
+void hold(Pending& p, uint64_t now) {
+    if (p.armed) p.sendAt = now + kHoldMs;
 }
 
-Problem problemOfStatus(int status) {
-    switch (status) {
-    case 0:  // Success
-    case 4:  // AudioQualityFailure: too quiet or noisy - the next one may do
-    case 5:  // UserCanceled: our own stop
-    case 7:  // TimeoutExceeded: silence
-    case 8:  // PauseLimitExceeded
-        return Problem::None;
-    case 1:  // TopicLanguageNotSupported
-    case 2:  // GrammarLanguageMismatch
-        return Problem::Language;
-    case 9:  // NetworkFailure
-        return Problem::Network;
-    case 10:  // MicrophoneUnavailable
-        return Problem::Microphone;
-    default:  // GrammarCompilationFailure, Unknown, a newer one
-        return Problem::Other;
-    }
+void rearm(Pending& p, uint64_t now) {
+    if (p.armed) p.sendAt = now + kSendAfterMs;
 }
 
-std::string chooseLanguage(const std::string& asked, const std::vector<std::string>& offered, bool& missing) {
-    missing = false;
-    if (asked.empty()) return {};
-    const std::string want = lower(asked);
-    for (const std::string& o : offered)
-        if (lower(o) == want) return o;
-    for (const std::string& o : offered)
-        if (primary(lower(o)) == primary(want)) return o;
-    missing = true;
-    return {};
+Problem problemOf(const std::string& word) {
+    if (word == "model") return Problem::Model;
+    if (word == "mic") return Problem::Microphone;
+    return Problem::Other;
 }
 
-bool noSpeechLanguage(const std::vector<std::string>& offered, const std::string& own) {
-    return offered.empty() && own.empty();
+std::string languageCode(const std::string& setting) {
+    const std::string two = setting.substr(0, setting.find('-'));
+    if (two == "uk" || two == "ru" || two == "en") return two;
+    return "auto";
 }
 
 }  // namespace uagfx::voiceline

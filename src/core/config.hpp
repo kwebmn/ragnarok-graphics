@@ -953,10 +953,11 @@ struct Config {
     // in «Усі» one faint row each, as 3.0.26-beta.4-7 had them; off (by default): whole, in their own colours
     bool chatEventsOneRow = false;
     // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
-    // чат»): [interface] chat_voice - a microphone button at the chat's own line: on, what Windows' recogniser hears
-    // goes into the line and is sent in 2 s (Esc cancels; win/voice_input); off by default (it needs a microphone,
-    // Windows' online speech recognition and a language it takes down). chat_voice_language - its language: ""
-    // (auto) Windows' own speech language, or a tag ("ru-RU", "en-US")
+    // чат»): [interface] chat_voice - a microphone button at the chat's own line: on, what is heard goes into the line
+    // and is sent in 2 s (Esc cancels; win/voice_input); off by default (it needs a microphone). 3.0.26-beta.16 (the
+    // owner: «А, но только если мы активируем эту опцию в настройках и там предлагаем скачать модель»): heard on the
+    // PC by Whisper (uaro-voice.exe), its model downloaded from the option's row. chat_voice_language - "" auto (each
+    // phrase's own of the three), "uk", "ru", "en"
     bool chatVoice = false;
     std::string chatVoiceLanguage;
     std::string chatParty = "default", chatGuild = "default", chatOwn = "default", chatOthers = "default";

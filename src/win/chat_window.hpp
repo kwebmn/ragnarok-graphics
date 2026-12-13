@@ -42,15 +42,17 @@ void setPersonTabs(bool on);
 // 3.0.26-beta.8: [interface] chat_events_one_row - the events in «Усі» one faint row each (off: whole, in colour)
 void setEventsOneRow(bool on);
 // 3.0.26-beta.14 (the owner 13.12: «кнопка микрофон у чата»): [interface] chat_voice - the microphone at the line
-// (win/voice_input: Windows' own recogniser); chat_voice_language - "" Windows' own speech language, or a tag
+// (win/voice_input: uaro-voice.exe and Whisper since 3.0.26-beta.16); chat_voice_language - "auto", "uk", "ru",
+// "en"
 void setVoice(bool on, const std::string& language);
 // Esc while a heard phrase waits to go: the phrase gone (before every other key's owner - no window closes by it)
 bool voiceKey(UINT m, WPARAM wp, LPARAM lp);
 // The game behind (its frames stopped: Context::behind) - the microphone paused, a waiting phrase kept for Enter
 void voiceBehind(HWND game);
-// The MCP's voice tool: a phrase as if heard (`dry`: its time comes and it is not sent - logged), the recogniser
-// probed (made, its dictation asked for, nothing listened to), or the microphone's state
-std::string voiceCheck(const std::string& phrase, bool dry, bool probe);
+// The MCP's voice tool: a phrase as if heard (`dry`: its time comes and it is not sent - logged), a WAV file's
+// phrases through uaro-voice.exe and Whisper (3.0.26-beta.16: no microphone - the log's «voice: check» lines), or the
+// microphone's state
+std::string voiceCheck(const std::string& phrase, bool dry, const std::string& wav);
 // 3.0.26-beta.7 (stage 5b) for the key hints: words chosen in its rows; how many times they were copied (Ctrl+C or the
 // menu) and things put into its line (putIntoLine); its line taking words (the chat shown)
 bool wordsChosen();

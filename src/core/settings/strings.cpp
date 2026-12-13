@@ -11141,66 +11141,100 @@ constexpr Entry kTexts[] = {
     {Text::KeyHintCopyChosen, "copy the chosen words", "копіювати вибране", "копировать выделенное"},
     {Text::KeyHintToChat, "into the chat's line", "у рядок чату", "в строку чата"},
     // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
-    // чат»): the microphone at the chat's line - Windows' own recogniser, a phrase sent in 2 s, Esc cancels
+    // чат»): the microphone at the chat's line - a phrase sent in 2 s, Esc cancels. 3.0.26-beta.16 (the owner: «А, но
+    // только если мы активируем эту опцию в настройках и там предлагаем скачать модель»): Whisper on the PC
     {Text::InterfaceChatVoice, "Voice input in the chat (a microphone)", "Голосовий ввід у чат (мікрофон)",
      "Голосовой ввод в чат (микрофон)"},
     {Text::InterfaceChatVoiceHint,
      "A microphone button at the chat's line. Pressed: what you say goes into the line and is sent in 2 seconds - "
-     "Esc cancels it, a key typed keeps it there for Enter. Windows itself takes the speech down: it needs a "
-     "microphone, the internet and online speech recognition on in Windows' privacy settings; Ukrainian is not among "
-     "its languages yet. Off by default: not every PC has a microphone.",
+     "Esc cancels it, a key typed keeps it there for Enter. The speech is taken down on this PC by Whisper, a speech "
+     "model downloaded once from this row (182 MB): what you say goes nowhere, and no internet is needed after the "
+     "download. Ukrainian, Russian and English. It needs a processor with AVX2 (Intel Core of the 4th generation and "
+     "newer, AMD Ryzen). Off by default: not every PC has a microphone.",
      "Кнопка мікрофона біля рядка чату. Натиснули — сказане потрапляє в рядок і надсилається за 2 секунди; Esc "
-     "скасовує, а натиснута клавіша залишає рядок до Enter. Мовлення розпізнає сама Windows: потрібні мікрофон, "
-     "інтернет і ввімкнене онлайн-розпізнавання мовлення в налаштуваннях конфіденційності Windows; української серед "
-     "її мов поки немає. Вимкнено за замовчуванням: мікрофон є не на кожному ПК.",
+     "скасовує, а натиснута клавіша залишає рядок до Enter. Мовлення розпізнає на цьому ПК Whisper — модель "
+     "мовлення, яку один раз скачують у цьому рядку (182 МБ): сказане нікуди не надсилається, а інтернет після "
+     "скачування не потрібен. Українська, російська й англійська. Потрібен процесор з AVX2 (Intel Core від 4-го "
+     "покоління, AMD Ryzen). Вимкнено за замовчуванням: мікрофон є не на кожному ПК.",
      "Кнопка микрофона у строки чата. Нажали — сказанное попадает в строку и отправляется через 2 секунды; Esc "
-     "отменяет, а нажатая клавиша оставляет строку до Enter. Речь распознаёт сама Windows: нужны микрофон, интернет "
-     "и включённое онлайн-распознавание речи в параметрах конфиденциальности Windows; украинского среди её языков "
-     "пока нет. Выключено по умолчанию: микрофон есть не на каждом ПК."},
+     "отменяет, а нажатая клавиша оставляет строку до Enter. Речь распознаёт на этом ПК Whisper — модель речи, "
+     "которую один раз скачивают в этой строке (182 МБ): сказанное никуда не отправляется, а интернет после "
+     "скачивания не нужен. Украинский, русский и английский. Нужен процессор с AVX2 (Intel Core от 4-го поколения, "
+     "AMD Ryzen). Выключено по умолчанию: микрофон есть не на каждом ПК."},
     {Text::InterfaceChatVoiceLanguage, "Voice input language", "Мова голосового вводу", "Язык голосового ввода"},
     {Text::InterfaceChatVoiceLanguageHint,
-     "The language Windows takes the speech down in. «As in Windows»: its own speech language (Windows settings - "
-     "Time and language - Speech). A language Windows has no speech for says so at the microphone.",
-     "Мова, якою Windows розпізнає мовлення. «Як у Windows» — її власна мова мовлення (налаштування Windows — Час і "
-     "мова — Мовлення). Якщо для мови в Windows немає мовлення, це буде сказано біля мікрофона.",
-     "Язык, на котором Windows распознаёт речь. «Как в Windows» — её собственный язык речи (параметры Windows — "
-     "Время и язык — Речь). Если для языка в Windows нет речи, это будет сказано у микрофона."},
-    {Text::ChatVoiceLanguageAuto, "As in Windows", "Як у Windows", "Как в Windows"},
+     "The language Whisper takes the speech down in. «Auto»: each phrase's own - the likeliest of Ukrainian, Russian "
+     "and English. A language chosen here is taken down faster and is never taken for another one.",
+     "Мова, якою Whisper розпізнає мовлення. «Авто» — своя для кожної фрази: найімовірніша з української, російської "
+     "й англійської. Обрана тут мова розпізнається швидше й ніколи не сплутається з іншою.",
+     "Язык, на котором Whisper распознаёт речь. «Авто» — свой для каждой фразы: самый вероятный из украинского, "
+     "русского и английского. Выбранный здесь язык распознаётся быстрее и никогда не спутается с другим."},
+    {Text::ChatVoiceLanguageAuto, "Auto (Ukrainian, Russian, English)", "Авто (укр., рос., англ.)",
+     "Авто (укр., рус., англ.)"},
+    {Text::ChatVoiceLanguageUkrainian, "Ukrainian", "Українська", "Украинский"},
     {Text::ChatVoiceLanguageRussian, "Russian", "Російська", "Русский"},
     {Text::ChatVoiceLanguageEnglish, "English", "Англійська", "Английский"},
-    {Text::ChatVoiceStarting, "Microphone: starting…", "Мікрофон: вмикається…", "Микрофон: включается…"},
+    {Text::ChatVoiceStarting, "Microphone: loading the speech model…", "Мікрофон: завантажую модель мовлення…",
+     "Микрофон: загружаю модель речи…"},
     {Text::ChatVoiceListening, "Listening - speak ({1}) · the microphone again turns it off",
      "Слухаю — говоріть ({1}) · мікрофон ще раз — вимкнути", "Слушаю — говорите ({1}) · микрофон ещё раз — выключить"},
+    {Text::ChatVoiceListeningAuto, "Listening - speak · the microphone again turns it off",
+     "Слухаю — говоріть · мікрофон ще раз — вимкнути", "Слушаю — говорите · микрофон ещё раз — выключить"},
     // 3.0.26-beta.15: no «a key - edit» - in the walk mode the keys walk and the phrase still goes
     {Text::ChatVoiceSendIn, "Sends in {1} s · Esc - cancel", "Надішлю за {1} с · Esc — скасувати",
      "Отправлю через {1} с · Esc — отменить"},
     {Text::ChatVoiceKept, "Heard - Enter sends", "Почуто — Enter надішле", "Услышано — Enter отправит"},
-    {Text::ChatVoiceNoSpeech, "This Windows has no speech recognition - the microphone is off",
-     "У цій Windows немає розпізнавання мовлення — мікрофон вимкнено",
-     "В этой Windows нет распознавания речи — микрофон выключен"},
-    {Text::ChatVoicePrivacy, "Online speech recognition is off in Windows - click here for its page",
-     "У Windows вимкнено онлайн-розпізнавання мовлення — клацніть тут, щоб відкрити його сторінку",
-     "В Windows выключено онлайн-распознавание речи — щёлкните здесь, чтобы открыть его страницу"},
-    {Text::ChatVoiceLanguage,
-     "Windows takes no speech down in this language ({1}) - choose another one in the settings",
-     "Windows не розпізнає цю мову ({1}) — виберіть іншу в налаштуваннях",
-     "Windows не распознаёт этот язык ({1}) — выберите другой в настройках"},
-    {Text::ChatVoiceMicrophone, "No microphone, or Windows keeps programs from it - click here for its page",
-     "Немає мікрофона або Windows не дає його програмам — клацніть тут, щоб відкрити сторінку",
-     "Нет микрофона, или Windows не даёт его программам — щёлкните здесь, чтобы открыть страницу"},
-    {Text::ChatVoiceNetwork, "No connection to Windows' speech service - the microphone is off",
-     "Немає зв'язку зі службою мовлення Windows — мікрофон вимкнено",
-     "Нет связи со службой речи Windows — микрофон выключен"},
+    {Text::ChatVoiceNoModel, "The speech model is not downloaded - click here (Alt+O → Interface → Chat)",
+     "Модель мовлення не скачана — клацніть тут (Alt+O → Інтерфейс → Чат)",
+     "Модель речи не скачана — щёлкните здесь (Alt+O → Интерфейс → Чат)"},
+    {Text::ChatVoiceModel, "The speech model did not load - click here to download it anew",
+     "Модель мовлення не завантажилась — клацніть тут, щоб скачати її знову",
+     "Модель речи не загрузилась — щёлкните здесь, чтобы скачать её заново"},
+    {Text::ChatVoiceOldCpu,
+     "This PC cannot run the speech model (it needs a 64-bit Windows and a processor with AVX2) - the microphone is "
+     "off",
+     "Цей ПК не потягне модель мовлення (потрібні 64-бітна Windows і процесор з AVX2) — мікрофон вимкнено",
+     "Этот ПК не потянет модель речи (нужны 64-битная Windows и процессор с AVX2) — микрофон выключен"},
+    {Text::ChatVoiceMicrophone, "No microphone, or it is busy - click here for Windows' microphone page",
+     "Немає мікрофона або він зайнятий — клацніть тут, щоб відкрити сторінку мікрофона Windows",
+     "Нет микрофона, или он занят — щёлкните здесь, чтобы открыть страницу микрофона Windows"},
+    {Text::ChatVoiceSilent, "The microphone gives only silence: muted, or Windows keeps programs from it - click here",
+     "Мікрофон дає лише тишу: вимкнений або Windows не дає його програмам — клацніть тут",
+     "Микрофон даёт только тишину: выключен, или Windows не даёт его программам — щёлкните здесь"},
+    {Text::ChatVoiceNoHelper, "The speech recogniser (uaro-voice.exe) did not start or stopped - the log has more",
+     "Розпізнавач мовлення (uaro-voice.exe) не запустився або зупинився — подробиці в журналі",
+     "Распознаватель речи (uaro-voice.exe) не запустился или остановился — подробности в журнале"},
     {Text::ChatVoiceQuiet, "The microphone is off: 5 minutes of silence", "Мікрофон вимкнено: 5 хвилин тиші",
      "Микрофон выключен: 5 минут тишины"},
     {Text::ChatVoiceOther, "The microphone stopped (code {1}) - the log has more",
      "Мікрофон зупинився (код {1}) — більше в журналі", "Микрофон остановился (код {1}) — подробнее в журнале"},
     {Text::ChatVoiceOn, "Voice input: on", "Голосовий ввід: увімкнено", "Голосовой ввод: включён"},
     {Text::ChatVoiceOff, "Voice input: off", "Голосовий ввід: вимкнено", "Голосовой ввод: выключен"},
-    // 3.0.26-beta.15 (the owner's PC 13.12: no speech language at all - the bar said only 0x80070490)
-    {Text::ChatVoiceNoLanguage, "Windows has no speech recognition language installed - click here for its page",
-     "У Windows не встановлено жодної мови розпізнавання мовлення — клацніть тут, щоб відкрити її сторінку",
-     "В Windows не установлен ни один язык распознавания речи — щёлкните здесь, чтобы открыть её страницу"},
+    // the speech model's row in the settings (win/options_card voiceRow): its state and its one button
+    {Text::VoiceModelMissing, "The speech model is needed: {1} MB, downloaded once",
+     "Потрібна модель мовлення: {1} МБ, скачується один раз", "Нужна модель речи: {1} МБ, скачивается один раз"},
+    {Text::VoiceModelGet, "Download ({1} MB)", "Скачати ({1} МБ)", "Скачать ({1} МБ)"},
+    {Text::VoiceModelGetting, "Downloading the speech model: {1}% ({2} of {3} MB)",
+     "Скачується модель мовлення: {1}% ({2} з {3} МБ)", "Скачивается модель речи: {1}% ({2} из {3} МБ)"},
+    {Text::VoiceModelCancel, "Stop", "Зупинити", "Остановить"},
+    {Text::VoiceModelReady, "The speech model is here - the microphone button is at the chat's line",
+     "Модель мовлення скачана — кнопка мікрофона біля рядка чату",
+     "Модель речи скачана — кнопка микрофона у строки чата"},
+    {Text::VoiceModelFailed, "The download failed - check the internet and try again (what came is kept)",
+     "Не вдалося скачати — перевірте інтернет і спробуйте ще раз (скачане збережено)",
+     "Не удалось скачать — проверьте интернет и попробуйте ещё раз (скачанное сохранено)"},
+    {Text::VoiceModelAgain, "Try again", "Ще раз", "Ещё раз"},
+    {Text::VoiceModelOldCpu,
+     "This PC cannot run the speech model: it needs a 64-bit Windows and a processor with AVX2 (Intel Core of the 4th "
+     "generation and newer, AMD Ryzen)",
+     "Цей ПК не потягне модель мовлення: потрібні 64-бітна Windows і процесор з AVX2 (Intel Core від 4-го покоління, "
+     "AMD Ryzen)",
+     "Этот ПК не потянет модель речи: нужны 64-битная Windows и процессор с AVX2 (Intel Core от 4-го поколения, AMD "
+     "Ryzen)"},
+    {Text::VoiceModelBroken, "The speech model did not load last time (a damaged file, or too little memory)",
+     "Модель мовлення не завантажилась минулого разу (пошкоджений файл або замало пам'яті)",
+     "Модель речи не загрузилась в прошлый раз (повреждённый файл или мало памяти)"},
+    {Text::VoiceModelAnew, "Download anew", "Скачати знову", "Скачать заново"},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels
