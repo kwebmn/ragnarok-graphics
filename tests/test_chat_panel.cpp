@@ -512,3 +512,65 @@ TEST(chat_field_byte_at_press) {
     const size_t at = fieldByteAt(L, in, m, L.field.x + 6 * 2.9f);
     CHECK(at == 2 || at == 4);
 }
+
+// 3.0.26-beta.4 (the chat's way B, stage 3): in «Усі» an event is one dim row, cut with «…»; in «Події» whole
+TEST(chat_events_one_row_in_all) {
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Line loot;
+    loot.kind = Kind::Loot;
+    loot.serial = 1;
+    loot.spans.push_back(Span{"Picked: a very long thing name that goes on and on past one row", kText, false, false});
+    Line said;
+    said.kind = Kind::Public;
+    said.serial = 2;
+    said.spans.push_back(Span{"Ann: and this one is a player's long words over two rows too", kText, false, false});
+    const std::vector<const Line*> lines = {&loot, &said};
+    const std::vector<Row> whole = wrap(lines, 120, 10, m);
+    size_t lootRows = 0;
+    for (const Row& r : whole) lootRows += !r.empty() && r.front().line == 0;
+    CHECK(lootRows > 1);
+    const std::vector<Row> one = eventsOneRow(whole, lines, 120, 10, m);
+    size_t lootNow = 0, saidNow = 0, saidBefore = 0;
+    for (const Row& r : whole) saidBefore += !r.empty() && r.front().line == 1;
+    for (const Row& r : one) {
+        if (r.empty()) continue;
+        if (r.front().line == 0) {
+            ++lootNow;
+            CHECK(r.back().text.size() >= 3 && r.back().text.compare(r.back().text.size() - 3, 3, "\xE2\x80\xA6") == 0);
+            for (const Piece& p : r) CHECK_EQ(p.rgb, kFaint);
+            CHECK(r.back().x + r.back().w <= 120 + 1);
+        }
+        saidNow += r.front().line == 1;
+    }
+    CHECK_EQ(lootNow, size_t(1));
+    CHECK_EQ(saidNow, saidBefore);  // the players' words untouched
+}
+
+// 3.0.26-beta.4: «Події» - the battle, the loot and the game's short lines (merged ones too)
+TEST(chat_events_tab_shows_events) {
+    Line l;
+    l.kind = Kind::System;
+    CHECK(!shows(Tab::Battle, l));
+    l.event = true;
+    CHECK(shows(Tab::Battle, l));
+    CHECK(shows(Tab::All, l));
+    l.kind = Kind::Loot;
+    l.event = false;
+    CHECK(shows(Tab::Battle, l));
+}
+
+// 3.0.26-beta.4 (a regression of 3.0.26-beta.2: the server tells the character its own lines by the guild's packet
+// 0x017f - uAthena's clif_disp_onlyself: the experience, the welcome, the scripts' dispbottom): only «Name : words»
+// is the guild's
+TEST(chat_guild_self_message_is_system) {
+    Texts t = texts();
+    t.expGained = "Exp: {1} / {2}";
+    const Line e = fromGame(Source::Guild, "Experience Gained Base:12 (0.10%) Job:8 (0.20%)", 0xB4FFB4, t, 1);
+    CHECK(e.kind == Kind::Loot);
+    const Line w = fromGame(Source::Guild, "Welcome to the server, have fun", 0xB4FFB4, t, 1);
+    CHECK(w.kind == Kind::System);
+    CHECK(all(w).find("[") == std::string::npos);
+    const Line g = fromGame(Source::Guild, "Ann : hi guild", 0xB4FFB4, t, 1);
+    CHECK(g.kind == Kind::Guild);
+    CHECK_EQ(g.who, std::string("Ann"));
+}

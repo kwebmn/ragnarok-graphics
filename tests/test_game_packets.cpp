@@ -564,3 +564,72 @@ TEST(game_packets_the_making_list) {
     const auto* none = std::get_if<packets::ProduceList>(&empty);
     CHECK(none != nullptr && none->items.empty());
 }
+
+// 3.0.26-beta.4 (the chat's way B, stage 3): the chat's other packets - the character's own and the server's words
+// (0x008e), the announcements (0x009a, «blue» before the words of a blue one; 0x01c3 in a colour), a whisper's
+// result (0x0098) and the list of those whose whispers are refused (0x00d4)
+TEST(packets_parse_own_chat_announce_result_list) {
+    {
+        const std::string text = "Ann : hello";
+        std::vector<uint8_t> p = packet(0x008e, 4 + text.size() + 1);
+        put16(p, 2, uint16_t(p.size()));
+        putText(p, 4, text);
+        const packets::Event e = packets::parse(p.data(), p.size());
+        const auto* o = std::get_if<packets::OwnChat>(&e);
+        CHECK(o != nullptr);
+        if (o) CHECK_EQ(o->text, text);
+    }
+    {
+        const std::string text = "Server restarts in 5 minutes";
+        std::vector<uint8_t> p = packet(0x009a, 4 + text.size() + 1);
+        put16(p, 2, uint16_t(p.size()));
+        putText(p, 4, text);
+        const packets::Event e = packets::parse(p.data(), p.size());
+        const auto* a = std::get_if<packets::Announce>(&e);
+        CHECK(a != nullptr);
+        if (a) CHECK_EQ(a->text, text);
+        std::vector<uint8_t> blue = packet(0x009a, 8 + text.size() + 1);
+        put16(blue, 2, uint16_t(blue.size()));
+        putText(blue, 4, "blue");
+        putText(blue, 8, text);
+        const packets::Event b = packets::parse(blue.data(), blue.size());
+        const auto* ab = std::get_if<packets::Announce>(&b);
+        CHECK(ab != nullptr);
+        if (ab) CHECK_EQ(ab->text, text);  // «blue» is the colour, not the words
+    }
+    {
+        const std::string text = "Poring race at noon";
+        std::vector<uint8_t> p = packet(0x01c3, 16 + text.size() + 1);
+        put16(p, 2, uint16_t(p.size()));
+        put32(p, 4, 0x00FFFF);
+        putText(p, 16, text);
+        const packets::Event e = packets::parse(p.data(), p.size());
+        const auto* a = std::get_if<packets::Announce>(&e);
+        CHECK(a != nullptr);
+        if (a) CHECK_EQ(a->text, text);
+    }
+    {
+        std::vector<uint8_t> p = packet(0x0098, 3);
+        p[2] = 1;  // not online
+        const packets::Event e = packets::parse(p.data(), p.size());
+        const auto* r = std::get_if<packets::WhisperResult>(&e);
+        CHECK(r != nullptr);
+        if (r) CHECK_EQ(int(r->result), 1);
+    }
+    {
+        std::vector<uint8_t> p = packet(0x00d4, 4 + 2 * 24);
+        put16(p, 2, uint16_t(p.size()));
+        putText(p, 4, "Spammer");
+        putText(p, 28, "Bot42");
+        const packets::Event e = packets::parse(p.data(), p.size());
+        const auto* l = std::get_if<packets::WhisperList>(&e);
+        CHECK(l != nullptr);
+        if (l) {
+            CHECK_EQ(l->names.size(), size_t(2));
+            if (l->names.size() == 2) {
+                CHECK_EQ(l->names[0], std::string("Spammer"));
+                CHECK_EQ(l->names[1], std::string("Bot42"));
+            }
+        }
+    }
+}

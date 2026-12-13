@@ -46,6 +46,9 @@ struct Line {
     uint64_t ms = 0;
     int repeat = 1;      // 3.0.11-beta.243: the same line again right after: «×N»
     uint32_t serial = 0;  // 3.0.18-beta.170: its own number (WrapCache's key); 0 - none, never kept
+    // 3.0.26-beta.4 (the chat's way B, stage 3): one of the game's short lines (merged ones too) or a screenshot's -
+    // an event: in «Події», in «Усі» one dim row
+    bool event = false;
 };
 
 struct Texts {
@@ -171,6 +174,11 @@ constexpr float kPillGap = 0.4f, kPillPad = 0.35f;
 using Row = std::vector<Piece>;
 // The lines as rows `width` wide at `px`, broken at spaces (a word wider than a row by its letters)
 std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m);
+// 3.0.26-beta.4 (the chat's way B, stage 3; my call for the owner's «делай как лучше будет»): an event - the battle's,
+// the loot's and experience, the game's short lines - in «Усі» its first row alone, dim, «…» where it was cut
+bool eventLine(const Line& l);
+std::vector<Row> eventsOneRow(std::vector<Row> rows, const std::vector<const Line*>& lines, float width, float px,
+                              const Measure& m);
 
 // 3.0.18-beta.170 (R-CD8KCP: the chat's frame grew from 0.13 to 1.33 ms in three minutes of hunting - each kill,
 // pick-up or experience line wrapped all its up to 200 lines again, every word measured): wrap's rows of each line

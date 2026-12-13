@@ -332,7 +332,14 @@ Source sourceOf(uint32_t returnAddress) {
     return Source::Other;
 }
 
-Line fromGame(Source source, const std::string& gameText, uint32_t colorRef, const Texts& t, uint64_t ms) {
+Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, const Texts& t, uint64_t ms) {
+    // 3.0.26-beta.4 (a regression of 3.0.26-beta.2): the server's own lines to the character come by the guild's
+    // packet too (uAthena's clif_disp_onlyself: the experience, the welcome, the scripts' dispbottom) - the guild's
+    // words alone are «Name : words»
+    std::string guildWho, guildRest;
+    const Source source =
+        asked == Source::Guild && !(said(gameText, guildWho, guildRest) && guildWho.size() <= 23) ? Source::Other
+                                                                                                  : asked;
     const std::string text = source == Source::Public || source == Source::Party || source == Source::Guild ||
                                      source == Source::Whisper
                                  ? gameText
@@ -414,7 +421,7 @@ bool shows(Tab tab, const Line& line) {
         case Tab::Guild: return line.kind == Kind::Guild;
         case Tab::Whisper: return line.kind == Kind::Whisper;
         case Tab::Trade: return line.kind == Kind::Public && line.trade;
-        case Tab::Battle: return line.kind == Kind::Battle || line.kind == Kind::Loot;
+        case Tab::Battle: return line.kind == Kind::Battle || line.kind == Kind::Loot || line.event;  // «Події»
     }
     return false;
 }
@@ -537,6 +544,56 @@ std::vector<Row> WrapCache::wrap(const std::vector<const Line*>& lines, float wi
     }
     kept_ = std::move(next);
     return rows;
+}
+
+bool eventLine(const Line& l) { return l.kind == Kind::Loot || l.kind == Kind::Battle || l.event; }
+
+std::vector<Row> eventsOneRow(std::vector<Row> rows, const std::vector<const Line*>& lines, float width, float px,
+                              const Measure& m) {
+    static const std::string kDots = "\xE2\x80\xA6";  // …
+    const auto box = [&](const std::string& s, bool bold) { return std::ceil(m(s, px, bold)) + 1; };
+    std::vector<Row> out;
+    out.reserve(rows.size());
+    for (size_t i = 0; i < rows.size(); ++i) {
+        Row& r = rows[i];
+        const int li = r.empty() ? -1 : r.front().line;
+        if (li < 0 || size_t(li) >= lines.size() || !eventLine(*lines[size_t(li)])) {
+            out.push_back(std::move(r));
+            continue;
+        }
+        if (!out.empty() && !out.back().empty() && out.back().front().line == li) continue;  // its further rows cut
+        const bool more = i + 1 < rows.size() && !rows[i + 1].empty() && rows[i + 1].front().line == li;
+        for (Piece& p : r) p.rgb = kFaint;
+        if (more) {  // «…» after the words that still fit
+            const float dots = box(kDots, false);
+            while (!r.empty()) {
+                Piece& last = r.back();
+                while (!last.text.empty() && last.text.back() == ' ') last.text.pop_back();
+                last.w = last.text.empty() ? 0.0f : box(last.text, last.bold);
+                if (!last.text.empty() && last.x + box(last.text + kDots, last.bold) <= width + 0.5f) break;
+                if (last.text.empty()) {
+                    r.pop_back();
+                    continue;
+                }
+                size_t cut = last.text.size() - 1;
+                while (cut > 0 && (static_cast<unsigned char>(last.text[cut]) & 0xC0) == 0x80) --cut;
+                last.text.resize(cut);
+            }
+            if (r.empty()) {
+                Piece p;
+                p.text = kDots;
+                p.rgb = kFaint;
+                p.line = li;
+                p.w = dots;
+                r.push_back(p);
+            } else {
+                r.back().text += kDots;
+                r.back().w = box(r.back().text, r.back().bold);
+            }
+        }
+        out.push_back(std::move(r));
+    }
+    return out;
 }
 
 Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Show& sh, const Input& in, const Texts& t,
