@@ -312,6 +312,26 @@ uint32_t chatColour(const std::string& token, uint32_t fallback) {
     return fallback;
 }
 
+// The callers by where they return to: the chat near 0x008d FUN_0057e730; the character's own 0x008e in the packets'
+// loop (FUN_00579900, colour 0xFF00); whispers 0x0097 FUN_0057fc00, their answers 0x0098 FUN_005803d0 - «( To NAME )
+// : » among them; announcements 0x009a FUN_0057f430 and 0x01c3 FUN_00596720; the party's 0x0109 FUN_00588cf0; the
+// guild's 0x017f in the packets' loop too (its case 0x17f, colour 0xB4FFB4 - 3.0.26-beta.2: it was FUN_00596640's
+// range, 0x01c2 a voucher's time left, and the guild's words came as the game's own: never in «Гільдія»)
+Source sourceOf(uint32_t returnAddress) {
+    struct Caller {
+        uint32_t from, to;
+        Source source;
+    };
+    static const Caller kCallers[] = {
+        {0x57E730, 0x57E8A0, Source::Public},   {0x579C7C, 0x579C7D, Source::PublicOwn},
+        {0x57FC00, 0x5803D0, Source::Whisper},  {0x5803D0, 0x580CA0, Source::WhisperResult},
+        {0x57F430, 0x57FC00, Source::Announce}, {0x596720, 0x596AA0, Source::Announce},
+        {0x588CF0, 0x588DE0, Source::Party},    {0x57BD08, 0x57BD09, Source::Guild}};
+    for (const Caller& c : kCallers)
+        if (returnAddress >= c.from && returnAddress < c.to) return c.source;
+    return Source::Other;
+}
+
 Line fromGame(Source source, const std::string& gameText, uint32_t colorRef, const Texts& t, uint64_t ms) {
     const std::string text = source == Source::Public || source == Source::Party || source == Source::Guild ||
                                      source == Source::Whisper

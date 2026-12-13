@@ -114,6 +114,9 @@ constexpr uint32_t kPillRgb = 0x000000;
 constexpr float kPillAlpha = 0.3f;
 uint32_t pillGround();
 uint32_t readable(uint32_t rgb);
+// A line's source by where the game's push into its chat (FUN_004db310) returns to in uaRO.exe: the packets'
+// handlers; the rest the game's own lines (3.0.26-beta.2: from win/chat_window, the guild's words fixed)
+Source sourceOf(uint32_t returnAddress);
 // A line the game pushed into its chat (UTF-8), from where it came, in the game's colour
 Line fromGame(Source source, const std::string& text, uint32_t colorRef, const Texts& t, uint64_t ms);
 // One near selling or buying: «S>», «B>», «WTS», «WTB», «продам», «куплю», «обмін» ...

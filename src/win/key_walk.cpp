@@ -15,7 +15,7 @@ constexpr ULONGLONG kStopTickMs = 600;  // after the last let go: the controller
 
 struct State {
     bool enabled = true;
-    bool space = true;       // 3.0.18-beta.209: [interface] space_action
+    bool space = false;      // 3.0.18-beta.209: [interface] space_action (3.0.26-beta.2: off by default)
     bool spaceDown = false;  // Space pressed as the action (its let go and its letter swallowed too)
     bool skipSpace = false;
     uint8_t camHeld = 0;     // Ctrl+arrows pressed as the camera's (one step a press)

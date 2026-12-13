@@ -404,3 +404,20 @@ TEST(chat_panel_repeat_pill_reads) {
     CHECK(contrastOn(kMuted, pillGround()) >= 3.8);
     CHECK(contrastOn(kMuted, kGround) == contrastOnGround(kMuted));
 }
+
+// 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»): a line's source by
+// where its push returns to in uaRO.exe - the guild's words (0x017f) are pushed by the game's packets' loop itself
+// (its case 0x17f: the call at 0x57BD03, colour 0xB4FFB4), not by FUN_00596640 (0x01c2, a voucher's time left)
+TEST(chat_source_of_the_guilds_words_is_the_packets_loops_own_push) {
+    CHECK(sourceOf(0x57BD08) == Source::Guild);
+    CHECK(sourceOf(0x596715) == Source::Other);  // 0x01c2's line (the call at 0x596710): the game's own
+    CHECK(sourceOf(0x579C7C) == Source::PublicOwn);
+    CHECK(sourceOf(0x57E79D) == Source::Public);  // 0x008d's two calls: 0x57E798, 0x57E84A
+    CHECK(sourceOf(0x57E84F) == Source::Public);
+    CHECK(sourceOf(0x588D48) == Source::Party);  // 0x0109's (0x588D43)
+    CHECK(sourceOf(0x57FC10) == Source::Whisper);
+    CHECK(sourceOf(0x580400) == Source::WhisperResult);
+    CHECK(sourceOf(0x57F500) == Source::Announce);  // 0x009a's
+    CHECK(sourceOf(0x596800) == Source::Announce);  // 0x01c3's
+    CHECK(sourceOf(0x57BC90) == Source::Other);  // another of the loop's own lines (the call at 0x57BC8B)
+}

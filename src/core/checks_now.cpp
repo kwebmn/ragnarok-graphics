@@ -52,6 +52,40 @@ const std::vector<Check>& all() {
         // Direct3D 12, Prontera 156,96): with the box off no ripples on the streets at any moment of the entry (their
         // share -0.39 -> 0.01 as the roads came, .44's +0.11 at 4.2 s gone); with it on as .44's - they come with the
         // roads and stay
+        // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
+        // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        {"chat_guild_26b2", "3.0.26-beta.2", "interface.chat",
+         {"The guild's words in the chat's «Guild»",
+          "Слова гільдії у вкладці чату «Гільдія»",
+          "Слова гильдии во вкладке чата «Гильдия»"},
+         {"A character in a guild, the new chat on: a guildmate's words and your own to the guild (Tab in the chat "
+          "line until the channel is the guild's, then Enter) come as «[Guild] Name: words» in the guild's colour, in "
+          "«All» and in «Guild». Before they came as the game's own lines - «Guild» stayed empty. «Party» and "
+          "«Whisper» as before.",
+          "Персонаж у гільдії, новий чат увімкнено: слова гільдійця і ваші в гільдію (Tab у рядку чату, доки канал не "
+          "стане гільдійським, потім Enter) приходять як «[Гільдія] Ім'я: слова» кольором гільдії — в «Усі» і в "
+          "«Гільдія». Раніше вони приходили як власні рядки гри — «Гільдія» лишалася порожньою. «Група» і «Шепіт» — "
+          "як раніше.",
+          "Персонаж в гильдии, новый чат включён: слова согильдийца и ваши в гильдию (Tab в строке чата, пока канал "
+          "не станет гильдейским, затем Enter) приходят как «[Гильдия] Имя: слова» цветом гильдии — во «Все» и в "
+          "«Гильдия». Раньше они приходили как собственные строки игры — «Гильдия» оставалась пустой. «Группа» и "
+          "«Шёпот» — как раньше."}},
+        {"space_types_26b2", "3.0.26-beta.2", "",
+         {"Space in the empty chat line types",
+          "Пробіл у порожньому рядку чату пише",
+          "Пробел в пустой строке чата пишет"},
+         {"Without the walk mode, in a town beside an NPC: send a line in the chat, then press Space with the line "
+          "empty - a space goes into the line; no talk with the NPC, no walk to it. «Space acts» (Alt+O → «Controls» "
+          "→ «Keys») is now off by default; switched on, Space with the empty line acts again - uaro-graphics.log "
+          "«keys: Space acts on MAP ...». In the walk mode (`) Space attacks as before.",
+          "Без режиму ходьби, у місті біля NPC: надішліть рядок у чат, потім натисніть пробіл, коли рядок порожній, — "
+          "у рядок іде пробіл; ні розмови з NPC, ні ходу до нього. «Пробіл — дія» (Alt+O → «Керування» → «Клавіші») "
+          "тепер типово вимкнено; увімкнений — пробіл у порожньому рядку знову діє, у uaro-graphics.log «keys: Space "
+          "acts on MAP ...». У режимі ходьби (`) пробіл б'є, як і раніше.",
+          "Без режима ходьбы, в городе рядом с NPC: отправьте строку в чат, затем нажмите пробел, когда строка пуста, "
+          "— в строку идёт пробел; ни разговора с NPC, ни хода к нему. «Пробел — действие» (Alt+O → «Управление» → "
+          "«Клавиши») теперь по умолчанию выключен; включённый — пробел в пустой строке снова действует, в "
+          "uaro-graphics.log «keys: Space acts on MAP ...». В режиме ходьбы (`) пробел бьёт, как и раньше."}},
         // 3.0.25-beta.48 (the owner 12.12 «2 делай»): Ctrl+Shift+S - Santa's sleigh called at once, for filming
         {"sleigh_key_25b48", "3.0.25-beta.48", "effects.holiday_sleigh",
          {"Ctrl+Shift+S calls Santa's sleigh at once",
