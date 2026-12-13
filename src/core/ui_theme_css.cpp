@@ -351,6 +351,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .sh .word.centre { text-align: center; }
 .sh .word.wrap { white-space: normal; }
 .sh .word.halo { font-effect: outline(2px #000000d9); }
+.sh .word.outline { font-effect: outline(1px #000000f0); }
+.sh .word.outline2 { font-effect: outline(2px #000000e6); }
 .ig div, .ig span, .ig .a { position: absolute; }
 .ig .glass { border-color: #ffffff17; }
 .ig .mark { display: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 1.5dp #e6cb8ad9;

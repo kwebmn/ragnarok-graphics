@@ -11058,6 +11058,24 @@ constexpr Entry kTexts[] = {
     {Text::SocialInviteButton, "Invite", "Запросити", "Пригласить"},
     {Text::ChatSysNotOnline, "{1} is not in the game now", "{1} зараз не в грі", "{1} сейчас не в игре"},
     {Text::ChatScreenshot, "Screenshot saved: {1}", "Знімок збережено: {1}", "Снимок сохранён: {1}"},  // .26-b.4
+    // 3.0.26-beta.5 (the owner 13.12: «ок» to «Поруч»)
+    {Text::ChatNear, "Near", "Поруч", "Рядом"},
+    {Text::ChatWhisperName, "To (whisper)", "Кому (шепіт)", "Кому (шёпот)"},
+    {Text::ChatNoWhispers, "No whispers yet", "Шепоту ще не було", "Шёпота ещё не было"},
+    {Text::InterfaceChatLook, "The chat's look", "Вигляд чату", "Вид чата"},
+    {Text::InterfaceChatLookHint,
+     "Classic: a dark strip as in the original, the lines in the game's own words and colours, a white input line "
+     "with the whisper's name field and two round buttons (the whisper list, the channels), the up and down arrows at "
+     "the right. "
+     "Modern: the card with round corners, as before.",
+     "Класичний: темна смуга, як в оригіналі, рядки словами й кольорами гри, білий рядок введення з полем імені для "
+     "шепоту й двома круглими кнопками (список шепоту, канали), стрілки вгору й униз праворуч. Сучасний: картка із "
+     "заокругленими кутами, як раніше.",
+     "Классический: тёмная полоса, как в оригинале, строки словами и цветами игры, белая строка ввода с полем имени "
+     "для шёпота и двумя круглыми кнопками (список шёпота, каналы), стрелки вверх и вниз справа. Современный: "
+     "карточка со скруглёнными углами, как раньше."},
+    {Text::ChatLookClassic, "Classic", "Класичний", "Классический"},
+    {Text::ChatLookModern, "Modern", "Сучасний", "Современный"},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels

@@ -27,6 +27,8 @@ enum class WayOnGround : uint8_t { Steps, Line, Off };
 // 3.0.11-beta.120: [interface] minimap_style - the maps' picture: the game's own (picture) or drawn from the walkable
 // cells (scheme)
 enum class MapStyle : uint8_t { Picture, Scheme };
+// 3.0.26-beta.5 (the chat's way B, stage 4): the chat's look - the original's strip, or the card
+enum class ChatLook : uint8_t { Classic, Modern };
 // 3.0.11-beta.87 (the concept «Контроллер в интерфейсе uaRO», stage 3): the target's ring on the ground - off, while
 // played with the controller, or always (the mouse's fight too)
 enum class TargetRing : uint8_t { Off, Pad, Always };
@@ -938,6 +940,10 @@ struct Config {
     // chat_own_line - the chat's own input line (core/chat_line) and one owner of the keys (core/chat_keys); 0 the
     // game's hidden field as before
     bool chatOwnLine = true;
+    // 3.0.26-beta.5 (stage 4; the owner 13.12: «Б», the default «Класичний»): [interface] chat_look = classic |
+    // modern - the original's strip (its lines as the game wrote them, a white line with the whisper's name field and
+    // two round buttons, ▲ ▼), or the card as before
+    ChatLook chatLook = ChatLook::Classic;
     std::string chatParty = "default", chatGuild = "default", chatOwn = "default", chatOthers = "default";
     // 3.0.11-beta.120 (the owner: «карта ... какаято не красивая»): [interface] minimap_style - the minimap's and the
     // big map's picture: the game's own, or «Схема» drawn from the server's walkable cells (core/minimap_proto
@@ -1537,6 +1543,7 @@ const char* uiFilterToken(UiFilter f);
 const char* windowKeysToken(WindowKeys k);  // 3.0.3-beta.6
 const char* wayOnGroundToken(WayOnGround w);  // 3.0.11-beta.33
 const char* mapStyleToken(MapStyle m);         // 3.0.11-beta.120
+const char* chatLookToken(ChatLook l);         // 3.0.26-beta.5
 const char* targetRingToken(TargetRing r);    // 3.0.11-beta.87
 const char* mobHpToken(MobHp m);              // 3.0.11-beta.95
 const char* partyBuffsToken(PartyBuffs b);    // 3.0.25-beta.24

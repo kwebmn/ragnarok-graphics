@@ -119,6 +119,44 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б», the default «Класичний»): the looks
+        {"chat_look_26b5", "3.0.26-beta.5", "interface.chat_look",
+         {"The chat's «Classic» look, as the original's",
+          "Вигляд чату «Класичний», як в оригіналі",
+          "Вид чата «Классический», как в оригинале"},
+         {"The new chat on. 1) The chat is a dark see-through strip with square corners; the rows as the game writes "
+          "them, with a dark outline: «Name : words» white, your own green, the party's amber or pink with no "
+          "«[Party]», the guild's light green, «( From Name ) : words» yellow. 2) At the bottom a white line across "
+          "the strip: «To (whisper)», the chip «Near» with a green dot (amber «Party», green «Guild», yellow "
+          "«Whisper»), the words, «N / 70», two round blue buttons. 3) The left button: the ones you whispered with "
+          "(«No whispers yet» if none) - a name clicked, the whisper goes to them. The right one: Near, Party, Guild "
+          "(dim when you have none) - a click switches. Esc closes the list. 4) Click «To (whisper)», type a name: "
+          "the words go as a whisper; «×» clears it. 5) The arrows right of the rows: one row up or down. 6) The "
+          "walk mode (`): the line grey with the walk's hint. 7) Shift+arrows or the mouse: the chosen words lit "
+          "blue (unseen in .3 and .4). 8) Alt+O → «Interface» → «Chat» → «The chat's look» → «Modern»: the card as "
+          "before. uaro-graphics.log: «chat: [interface] chat_look = classic».",
+          "Новий чат увімкнено. 1) Чат — темна напівпрозора смуга з прямими кутами; рядки так, як пише гра, з темним "
+          "обведенням: «Ім'я : слова» білим, ваші — зеленим, групи — бурштиновим або рожевим без «[Група]», гільдії "
+          "— світло-зеленим, «( From Ім'я ) : слова» — жовтим. 2) Унизу білий рядок на всю ширину: «Кому (шепіт)», "
+          "чип «Поруч» із зеленою крапкою (бурштинова «Група», зелена «Гільдія», жовтий «Шепіт»), слова, «N / 70», "
+          "дві круглі сині кнопки. 3) Ліва кнопка — з ким ви шепотілися («Шепоту ще не було», якщо ні з ким): клік "
+          "на ім'я — шепіт іде цій людині. Права — Поруч, Група, Гільдія (тьмяні, якщо їх немає): клік перемикає. "
+          "Esc закриває список. 4) Клацніть «Кому (шепіт)», введіть ім'я: слова йдуть шепотом; «×» очищає. "
+          "5) Стрілки праворуч від рядків: на один рядок угору чи вниз. 6) Режим ходьби (`): рядок сірий з "
+          "підказкою ходьби. 7) Shift+стрілки або миша: вибрані слова підсвічено синім (у .3 і .4 їх не було "
+          "видно). 8) Alt+O → «Інтерфейс» → «Чат» → «Вигляд чату» → «Сучасний»: картка, як раніше. "
+          "uaro-graphics.log: «chat: [interface] chat_look = classic».",
+          "Новый чат включён. 1) Чат — тёмная полупрозрачная полоса с прямыми углами; строки так, как пишет игра, с "
+          "тёмной обводкой: «Имя : слова» белым, ваши — зелёным, группы — янтарным или розовым без «[Группа]», "
+          "гильдии — светло-зелёным, «( From Имя ) : слова» — жёлтым. 2) Внизу белая строка во всю ширину: «Кому "
+          "(шёпот)», чип «Рядом» с зелёной точкой (янтарная «Группа», зелёная «Гильдия», жёлтый «Шёпот»), слова, "
+          "«N / 70», две круглые синие кнопки. 3) Левая кнопка — с кем вы шептались («Шёпота ещё не было», если ни "
+          "с кем): клик по имени — шёпот идёт этому человеку. Правая — Рядом, Группа, Гильдия (тусклые, если их "
+          "нет): клик переключает. Esc закрывает список. 4) Щёлкните «Кому (шёпот)», введите имя: слова идут "
+          "шёпотом; «×» очищает. 5) Стрелки справа от строк: на одну строку вверх или вниз. 6) Режим ходьбы (`): "
+          "строка серая с подсказкой ходьбы. 7) Shift+стрелки или мышь: выбранные слова подсвечены синим (в .3 и .4 "
+          "их не было видно). 8) Alt+O → «Интерфейс» → «Чат» → «Вид чата» → «Современный»: карточка, как раньше. "
+          "uaro-graphics.log: «chat: [interface] chat_look = classic»."}},
         // 3.0.26-beta.4 (the chat's way B, stage 3; «Події» - the owner 13.12 «ок»; the events my call for his «делай
         // как лучше будет»): each line's kind from its packet; the events; the server's lines out of «Гільдія»
         {"chat_events_26b4", "3.0.26-beta.4", "interface.chat",

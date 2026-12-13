@@ -162,6 +162,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceLongChat, Text::InterfaceLongChatHint, ""},
         {"interface", "chat_own_line", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.26-beta.3
          Text::InterfaceChatOwnLine, Text::InterfaceChatOwnLineHint, ""},
+        {"interface", "chat_look", Page::Interface, Control::Choice, 0, 0, 0, {"classic", "modern"},  // .26-beta.5
+         {Text::ChatLookClassic, Text::ChatLookModern}, Text::InterfaceChatLook, Text::InterfaceChatLookHint, ""},
         {"interface", "chat_log", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.3
          Text::InterfaceChatLog, Text::InterfaceChatLogHint, ""},
         {"interface", "skill_jokes", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.8
@@ -1745,6 +1747,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.chat_fade") return std::to_string(c.chatFade);          // 3.0.11-beta.240
     if (k == "interface.long_chat") return c.longChat ? "1" : "0";              // 3.0.13-beta.12
     if (k == "interface.chat_own_line") return c.chatOwnLine ? "1" : "0";       // 3.0.26-beta.3
+    if (k == "interface.chat_look") return chatLookToken(c.chatLook);           // 3.0.26-beta.5
     if (k == "interface.chat_log") return c.chatLog ? "1" : "0";                // 3.0.13-beta.3
     if (k == "interface.skill_jokes") return c.skillJokes ? "1" : "0";          // 3.0.13-beta.8
     if (k == "interface.swear_filter") return c.swearFilter ? "1" : "0";        // 3.0.13-beta.9

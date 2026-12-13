@@ -574,3 +574,129 @@ TEST(chat_guild_self_message_is_system) {
     CHECK(g.kind == Kind::Guild);
     CHECK_EQ(g.who, std::string("Ann"));
 }
+
+namespace {
+bool insideOf(const panel::Box& a, const panel::Box& b) {
+    return a.w > 0 && a.h > 0 && a.x >= b.x - 0.01f && a.y >= b.y - 0.01f && a.x + a.w <= b.x + b.w + 0.01f &&
+           a.y + a.h <= b.y + b.h + 0.01f;
+}
+panel::Box middleOf(const panel::Box& b) { return panel::Box{b.x + b.w / 2, b.y + b.h / 2, 0, 0}; }
+}  // namespace
+
+// 3.0.26-beta.5 (the chat's way B, stage 4 - «Класичний», the owner 13.12: «Б»): the original's strip - the input a
+// white line across its whole width at its bottom: the whisper's name, the channel's chip, the words, the counter,
+// two round buttons; ▲ ▼ right of the rows
+TEST(chat_classic_layout_parts_inside) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    sh.look = Look::Classic;
+    Input in;
+    in.own = true;
+    in.typing = true;
+    in.text = "tak";
+    in.counter = "3 / 70";
+    const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    CHECK(insideOf(L.input, L.glass));
+    CHECK(L.input.x == 0 && L.input.w == L.glass.w);
+    CHECK(std::fabs(L.input.y + L.input.h - L.glass.h) < 0.01f);
+    const panel::Box parts[] = {L.name, L.mode, L.field, L.counter, L.whispersButton, L.channelsButton};
+    for (const panel::Box& b : parts) CHECK(insideOf(b, L.input));
+    for (size_t i = 1; i < std::size(parts); ++i) CHECK(parts[i - 1].x + parts[i - 1].w <= parts[i].x + 0.01f);
+    CHECK(insideOf(L.up, L.glass));
+    CHECK(insideOf(L.down, L.glass));
+    CHECK(L.up.y + L.up.h <= L.down.y);
+    CHECK(L.lines.x + L.lines.w <= L.up.x);
+    CHECK(L.lines.y + L.lines.h <= L.input.y);
+    // the modern card keeps its own: no name field, no arrows, no round buttons
+    Show modern;
+    const Layout M = layout(0, 700, 1.0f, 8, false, modern, in, t, m, 520);
+    CHECK(M.name.w == 0 && M.up.w == 0 && M.whispersButton.w == 0);
+}
+
+// The lines in the original's own words and colours: «( From Луна ) : дякую!» as the game wrote it, the name a
+// name (a click whispers); no «[Група]» before the party's
+TEST(chat_classic_spans_original_format) {
+    const Texts t = texts();
+    const Line w = fromGame(Source::Whisper, "( From \xD0\x9B\xD1\x83\xD0\xBD\xD0\xB0 ) : \xD0\xB4\xD1\x8F\xD0\xBA"
+                                             "\xD1\x83\xD1\x8E!", 0x00FFFF, t, 1);
+    std::string joined;
+    bool named = false;
+    for (const Span& sp : w.classic) {
+        joined += sp.text;
+        if (sp.name) named = sp.text == "\xD0\x9B\xD1\x83\xD0\xBD\xD0\xB0";
+        CHECK_EQ(sp.rgb, uint32_t(0xFFFF00));  // the game's yellow (0x00BBGGRR 0x00FFFF)
+    }
+    CHECK_EQ(joined, std::string("( From \xD0\x9B\xD1\x83\xD0\xBD\xD0\xB0 ) : "
+                                 "\xD0\xB4\xD1\x8F\xD0\xBA\xD1\x83\xD1\x8E!"));
+    CHECK(named);
+    const Line p = fromGame(Source::Party, "Boris : waiting", 0xC8C8FF, t, 1);
+    joined.clear();
+    for (const Span& sp : p.classic) joined += sp.text;
+    CHECK_EQ(joined, std::string("Boris : waiting"));
+    const Line said = fromGame(Source::Public, "Luna : who is in GH?", 0, t, 1);
+    joined.clear();
+    for (const Span& sp : said.classic) {
+        joined += sp.text;
+        CHECK_EQ(sp.rgb, uint32_t(0xFFFFFF));  // the game's 0: white
+    }
+    CHECK_EQ(joined, std::string("Luna : who is in GH?"));
+    // wrap in the classic look takes these words
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    const std::vector<const Line*> lines = {&p};
+    const std::vector<Row> rows = wrap(lines, 400, 10, m, true);
+    std::string row;
+    for (const Piece& pc : rows.front()) row += pc.text;
+    CHECK_EQ(row, std::string("Boris : waiting"));
+}
+
+// The round buttons' lists: the ones whispered with, the channels - their items hit
+TEST(chat_popup_items_hit) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    sh.look = Look::Classic;
+    sh.popup = 2;  // the channels
+    Input in;
+    Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    CHECK_EQ(L.popupItems.size(), size_t(3));
+    for (size_t i = 0; i < L.popupItems.size(); ++i) {
+        CHECK(insideOf(L.popupItems[i], L.glass));
+        const panel::Box c = middleOf(L.popupItems[i]);
+        const Hit h = hitTest(L, {}, sh, c.x, c.y);
+        CHECK(h.part == Part::Popup && h.index == int(i));
+    }
+    sh.popup = 1;  // the ones whispered with
+    sh.people = {"Luna", "Boris"};
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    CHECK_EQ(L.popupItems.size(), size_t(2));
+    const std::vector<Words> ws = popupWords(L, in, sh, t);
+    bool luna = false, boris = false;
+    for (const Words& x : ws) luna = luna || x.text == "Luna", boris = boris || x.text == "Boris";
+    CHECK(luna && boris);
+    sh.people.clear();  // none yet: one line saying so, no item to pick
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    CHECK(L.popupItems.empty());
+    CHECK(L.popup.w > 0);
+}
+
+// ▲ ▼ and the line's own parts by the pointer
+TEST(chat_classic_hit_arrows_scroll) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    sh.look = Look::Classic;
+    Input in;
+    const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    const auto at = [&](const panel::Box& b) {
+        const panel::Box c = middleOf(b);
+        return hitTest(L, {}, sh, c.x, c.y).part;
+    };
+    CHECK(at(L.up) == Part::Up);
+    CHECK(at(L.down) == Part::Down);
+    CHECK(at(L.name) == Part::NameField);
+    CHECK(at(L.whispersButton) == Part::Whispers);
+    CHECK(at(L.channelsButton) == Part::Channels);
+    CHECK(at(L.mode) == Part::Mode);
+    CHECK(at(L.field) == Part::Field);
+}

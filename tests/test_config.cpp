@@ -2460,3 +2460,13 @@ TEST(config_reads_the_chat_own_line) {
     CHECK(!noUi("chat_own_line = 0\n").chatOwnLine);
     CHECK(noUi("chat_own_line = 1\n").chatOwnLine);
 }
+
+// 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б», the default «Класичний»): [interface] chat_look
+TEST(config_reads_the_chat_look) {
+    CHECK(noUi("").chatLook == ChatLook::Classic);
+    CHECK(noUi("chat_look = modern\n").chatLook == ChatLook::Modern);
+    CHECK(noUi("chat_look = classic\n").chatLook == ChatLook::Classic);
+    CHECK(noUi("chat_look = other\n").chatLook == ChatLook::Classic);
+    CHECK(std::string(chatLookToken(ChatLook::Modern)) == "modern");
+    CHECK(std::string(chatLookToken(ChatLook::Classic)) == "classic");
+}
