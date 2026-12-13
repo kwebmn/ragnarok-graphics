@@ -2,10 +2,14 @@
 // its places and the mouse over them
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "core/chat_panel.hpp"
+#include "core/game_packets.hpp"
+#include "core/item_packets.hpp"
 #include "core/settings/search.hpp"
 #include "test.hpp"
 
@@ -28,6 +32,13 @@ Texts texts() {
     t.ownTabs[1] = "Loot";
     t.ownTabs[2] = "News";
     t.closeTab = "Close the tab";
+    const char* menu[] = {"Whisper",          "Block whispers",  "Copy the name",  "Copy the line",
+                          "Invite to the party", "Add as a friend", "Copy the chosen"};
+    for (int i = 0; i < 7; ++i) t.menu[i] = menu[i];  // 3.0.26-beta.7
+    t.blocked = "Blocked...";
+    t.unblock = "Unblock";
+    t.noBlocked = "Nobody is blocked";
+    t.waiting = "Wait...";
     return t;
 }
 
@@ -284,6 +295,10 @@ TEST(chat_panel_taken_up_by_a_click_enter_or_a_letter) {
     CHECK(cp::engagedAfter(false, E::Letter, true));
     CHECK(!cp::engagedAfter(true, E::Escape, false));
     CHECK(!cp::engagedAfter(true, E::ClickAway, false));
+    // 3.0.26-beta.7: a new map (a wing, an NPC's teleport) lets it go - unless words wait in its line
+    CHECK(!cp::engagedAfter(true, E::NewMap, true));
+    CHECK(cp::engagedAfter(true, E::NewMap, false));
+    CHECK(!cp::engagedAfter(false, E::NewMap, false));
     CHECK(cp::arrowsToChat(true, true));
     CHECK(!cp::arrowsToChat(false, true));   // the game's field has the keys, the chat not taken up: walking
     CHECK(!cp::arrowsToChat(true, false));
@@ -914,4 +929,165 @@ TEST(chat_person_tabs_keep_order) {
     CHECK(tabs == (std::vector<std::string>{"Luna", "Mira", "Olen", "Ivan"}));
     keepPersonTab(tabs, people, "", "");  // no name: nothing
     CHECK_EQ(tabs.size(), size_t(4));
+}
+
+// ---- 3.0.26-beta.7 (the chat's way B, stage 5b; the owner 13.12: the ten modern ones «надо») ----
+
+// Mouse selection: the words between two places as they read - a line's rows one after another (its spaces kept), a
+// new line between lines; the place under the pointer by the letters' edges; its rows lit
+TEST(chat_selection_text_across_rows) {
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    Input in;
+    const Texts t = texts();
+    const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    const float lw = L.px * 0.5f;  // a letter's width
+    Line a, b;
+    a.serial = 1, b.serial = 2;
+    a.spans = {Span{"Boris : hello there my friend", kText, false, false}};
+    b.spans = {Span{"Kat : hi", kText, false, false}};
+    const std::vector<const Line*> lines = {&a, &b};
+    const std::vector<Row> rows = wrap(lines, 21 * lw, L.px, m);  // «Boris : hello there » fits, «my» not
+    CHECK_EQ(rows.size(), size_t(3));
+    if (rows.size() != 3) return;
+    CHECK_EQ(rowText(rows[0]), std::string("Boris : hello there "));
+    CHECK_EQ(selectedText(rows, Spot{0, 8}, Spot{2, 3}), std::string("hello there my friend\nKat"));
+    CHECK_EQ(selectedText(rows, Spot{2, 3}, Spot{0, 8}), std::string("hello there my friend\nKat"));  // either way
+    CHECK_EQ(selectedText(rows, Spot{0, 14}, Spot{0, 19}), std::string("there"));
+    CHECK(selectedText(rows, Spot{1, 2}, Spot{1, 2}).empty());
+    const float top = L.lines.y + L.lines.h - 3 * L.rowH;  // the three rows at the bottom
+    Spot p = spotAt(L, rows, 0, L.lines.x + 8.2f * lw, top + 2, m);  // nearer the 8th letter's edge than the 9th
+    CHECK(p.row == 0 && p.at == 8);
+    p = spotAt(L, rows, 0, L.lines.x + 500, top + 2.5f * L.rowH, m);  // past the row's end: its end
+    CHECK(p.row == 2 && p.at == rowText(rows[2]).size());
+    p = spotAt(L, rows, 0, L.lines.x + 3, L.lines.y - 50, m);  // above them all: the first shown row's start
+    CHECK(p.row == 0 && p.at == 0);
+    sh.selA = Spot{0, 8};
+    sh.selB = Spot{2, 3};
+    const View v = view(L, rows, in, sh, t, m);
+    CHECK_EQ(v.selection.size(), size_t(3));
+    if (v.selection.size() == 3) {
+        CHECK(std::fabs(v.selection[0].x - (L.lines.x + 8 * lw)) < 0.5f);
+        CHECK(std::fabs(v.selection[2].w - 3 * lw) < 0.5f);  // «Kat»
+    }
+    // the ends kept by their lines while the rows are made again (one more line on top)
+    const Anchor e = anchorAt(rows, serialsOf(lines), 1);
+    CHECK(e.serial == 1 && e.k == 1);
+    Line z;
+    z.serial = 9;
+    z.spans = {Span{"zzz", kText, false, false}};
+    const std::vector<const Line*> more = {&z, &a, &b};
+    const std::vector<Row> rows2 = wrap(more, 21 * lw, L.px, m);
+    CHECK_EQ(rowOf(e, rows2, serialsOf(more)), 2);
+    CHECK_EQ(rowOf(Anchor{77, 0}, rows2, serialsOf(more)), -1);
+}
+
+// A word longer than a row (broken by its letters): selected whole, nothing put between its pieces
+TEST(chat_selection_long_word) {
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Line a;
+    a.serial = 1;
+    const std::string word(25, 'a');
+    a.spans = {Span{"x " + word, kText, false, false}};
+    const std::vector<const Line*> lines = {&a};
+    const std::vector<Row> rows = wrap(lines, 60, 10, m);
+    CHECK(rows.size() >= 3);
+    const int last = int(rows.size()) - 1;
+    CHECK_EQ(selectedText(rows, Spot{0, 0}, Spot{last, rowText(rows.back()).size()}), "x " + word);
+    CHECK_EQ(selectedText(rows, Spot{0, 2}, Spot{last, rowText(rows.back()).size()}), word);
+}
+
+// The name's menu: «Шепнути», «Запросити в групу», «Додати в друзі», «Копіювати ім'я», «Копіювати рядок», «Блокувати
+// шепіт»; a line's: «Копіювати рядок» (and «Копіювати вибране» first while words are chosen)
+TEST(chat_name_menu_items) {
+    Show sh;
+    sh.menuNamed = true;
+    CHECK_EQ(menuCount(sh), 6);
+    const int named[] = {0, 4, 5, 2, 3, 1};
+    for (int i = 0; i < 6; ++i) CHECK_EQ(menuAction(sh, i), named[i]);
+    sh.menuNamed = false;
+    CHECK_EQ(menuCount(sh), 1);
+    CHECK_EQ(menuAction(sh, 0), 3);
+    sh.selA = Spot{0, 1};
+    sh.selB = Spot{1, 2};
+    CHECK_EQ(menuCount(sh), 2);
+    CHECK(menuAction(sh, 0) == 6 && menuAction(sh, 1) == 3);
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.3f; };
+    Input in;
+    sh.menuNamed = true;
+    sh.menuLine = 0;
+    sh.menuX = 100, sh.menuY = 200;
+    const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 600);
+    CHECK_EQ(L.items.size(), size_t(6));
+    bool invite = false, friendAsk = false, othersUnder = true;
+    for (const Words& w : words(L, {}, in, sh, t, m)) {
+        invite = invite || w.text == t.menu[4], friendAsk = friendAsk || w.text == t.menu[5];
+        bool item = false;  // a menu's words in the sheet's top layer - over the rows' words, never under them
+        for (const std::string& x : t.menu) item = item || w.text == x;
+        if (item) CHECK(w.top);
+        else othersUnder = othersUnder && !w.top;
+    }
+    CHECK(invite && friendAsk && othersUnder);
+    sh.menuLine = -1;  // the gear's menu too, «Заблоковані…» with it
+    sh.filtersOpen = true;
+    const Layout G = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 600);
+    bool blockedTop = false, filterTop = false;
+    for (const Words& w : words(G, {}, in, sh, t, m)) {
+        blockedTop = blockedTop || (w.text == t.blocked && w.top);
+        filterTop = filterTop || (w.text == t.filters[0] && w.top);
+    }
+    CHECK(blockedTop && filterTop);
+}
+
+// The blocked list: «Усі»'s gear menu - «Заблоковані…»; the server's list (0x00d4) under it, each name with
+// «Розблокувати» (the packet 0x00cf, «/in»); none - its line; asked - «Зачекайте…»
+TEST(chat_blocked_list_from_packet) {
+    std::vector<uint8_t> p(4 + 2 * 24, 0);
+    p[0] = 0xd4, p[2] = uint8_t(p.size());
+    std::memcpy(&p[4], "Luna", 4);
+    std::memcpy(&p[28], "Boris", 5);
+    const packets::Event e = packets::parse(p.data(), p.size());
+    const auto* l = std::get_if<packets::WhisperList>(&e);
+    CHECK(l != nullptr);
+    if (!l) return;
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.3f; };
+    Input in;
+    Show sh;
+    sh.filtersOpen = true;  // the gear's menu: its fifth row
+    Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 600);
+    CHECK(L.blockedItem.w > 0);
+    Hit h = hitTest(L, {}, sh, L.blockedItem.x + 4, L.blockedItem.y + 4);
+    CHECK(h.part == Part::Blocked);
+    sh.filtersOpen = false;
+    sh.popup = kPopupBlocked;
+    sh.blocked = l->names;
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 600);
+    CHECK_EQ(L.popupItems.size(), size_t(2));
+    CHECK_EQ(L.popupSide.size(), size_t(2));
+    if (L.popupSide.size() == 2) {
+        h = hitTest(L, {}, sh, L.popupSide[1].x + 2, L.popupSide[1].y + 2);
+        CHECK(h.part == Part::Unblock && h.index == 1);
+    }
+    bool name = false, unblock = false;
+    for (const Words& w : popupWords(L, in, sh, t)) {
+        name = name || w.text == "Boris";
+        unblock = unblock || w.text == t.unblock;
+    }
+    CHECK(name && unblock);
+    sh.blocked.clear();
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 600);
+    CHECK(L.popup.w > 0 && L.popupItems.empty());
+    bool none = false;
+    for (const Words& w : popupWords(L, in, sh, t)) none = none || w.text == t.noBlocked;
+    CHECK(none);
+    sh.blockedWaiting = true;
+    bool waiting = false;
+    for (const Words& w : popupWords(L, in, sh, t)) waiting = waiting || w.text == t.waiting;
+    CHECK(waiting);
+    const itempackets::Bytes b = itempackets::whisperAllow("Luna");
+    CHECK(b.size() == 27 && b[0] == 0xcf && b[1] == 0x00 && b[2] == 'L' && b[5] == 'a' && b[6] == 0 && b[26] == 1);
+    CHECK(itempackets::whisperAllow(std::string(24, 'x')).empty());  // longer than a name
+    CHECK(itempackets::whisperListAsk() == (itempackets::Bytes{0xd3, 0x00}));
 }

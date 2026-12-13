@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <string>
 
 #include "core/frame.hpp"
 
@@ -30,5 +31,9 @@ void beforeGameDraw();
 enum class PadCommand : uint8_t { Up, Down, Left, Right, Press, TabBack, TabOn, Close };
 void padCommand(PadCommand c);
 bool box(int& x, int& y, int& w, int& h);
+// 3.0.26-beta.7 (the chat's name menu): «Запросити в групу» - our own 0x02c4 by the name; «Додати в друзі» - the game's
+// own request (0x0202)
+void inviteToParty(const std::string& utf8Name);
+void askToBeFriends(const std::string& utf8Name);
 
 }  // namespace uagfx::win::socialcardwin

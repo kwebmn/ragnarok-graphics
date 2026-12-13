@@ -18,6 +18,7 @@ struct State {
     walkmode::FileFollow file;  // [interface] walk_mode: the settings' changes, not the toggle's own writes (.214)
     bool skipChar = false;   // the toggle's letter (` ё ') not typed
     int unseen = 0;          // 3.0.18-beta.215: let goes another hook took (told 20 times)
+    int enterTold = 0;       // 3.0.26-beta.7: Enters kept (told 5 times)
     const Config* config = nullptr;
     std::string iniPath;
 };
@@ -76,11 +77,15 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     k.ctrl = GetKeyState(VK_CONTROL) < 0;
     k.alt = GetKeyState(VK_MENU) < 0;
     k.chatEmpty = chatwin::inputEmpty();
+    k.enterKept = k.down && k.vk == VK_RETURN && chatwin::enterKept();  // 3.0.26-beta.7 (R-B3F24Y)
     const walkmode::Act act = s.mode.key(k);
     tellDirs(s);
     switch (act) {
     case walkmode::Act::Pass: return false;
     case walkmode::Act::Swallow:
+        if (k.vk == VK_RETURN && k.down && s.enterTold++ < 5)  // 3.0.26-beta.7
+            LOG_INFO("keys: the walk mode's Enter kept - %s (no chat line opened)",
+                     k.repeat ? "held down" : "an NPC's talk, a new map or a teleport");
         if (k.down && s.config && k.scan == s.config->keys.scan[int(keybinds::Bind::Toggle)])
             s.skipChar = true;  // the toggle held: its letters not typed
         return true;

@@ -9,6 +9,7 @@
 #include "core/layout.hpp"
 #include "core/ui_style.hpp"
 #include "win/cart_window.hpp"
+#include "win/chat_window.hpp"
 #include "win/item_window.hpp"
 #include "win/log.hpp"
 #include "win/pad_hint.hpp"
@@ -42,6 +43,7 @@ struct State {
     uint32_t smartCasts = 0;  // 3.0.25-beta.24: Smart Cast's so far
     int lapseWas = 0;  // 3.0.22-beta.24: Ctrl+Shift+T's state the last frame
     uint32_t sleighCalls = 0;  // 3.0.25-beta.48: Ctrl+Shift+S's presses so far
+    uint32_t copies = 0, puts = 0;  // 3.0.26-beta.7: the chat's chosen words copied, things put into its line
     kh::Moment last = kh::Moment::Count;
     int told = 0;
 };
@@ -101,6 +103,9 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         n.flying = view3dwin::flying();
         n.lapse = timelapsewin::state();
         n.sleighReady = sleighkey::ready();  // 3.0.25-beta.48
+        n.chatChosen = chatwin::wordsChosen();  // 3.0.26-beta.7: the chat's Ctrl+C, its Shift+click from the bag
+        n.bagOpen = itemswin::shown();
+        n.chatLine = chatwin::takesWords();
         n.smartCast = smartcastwin::on();  // 3.0.25-beta.24: and the usual view's wait for a target
         if (n.smartCast && !n.view3d) n.skillWait = smartcastwin::waitKind();
         std::array<bool, kh::kMoments> done{};
@@ -121,6 +126,10 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         const uint32_t sleighCalls = sleighkey::presses();  // 3.0.25-beta.48: the sleigh called
         done[size_t(kh::Moment::Sleigh)] = sleighCalls != s.sleighCalls;
         s.sleighCalls = sleighCalls;
+        const uint32_t copies = chatwin::copies(), puts = chatwin::puts();  // 3.0.26-beta.7
+        done[size_t(kh::Moment::ChatCopy)] = copies != s.copies;
+        done[size_t(kh::Moment::ChatItem)] = puts != s.puts;
+        s.copies = copies, s.puts = puts;
         done[size_t(kh::Moment::ItemPicks)] =
             n.itemsShared && storagewin::pickedCount() + cartwin::pickedCount() + itemswin::pickedCount() > 0;
         bool changed = false;

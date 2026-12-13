@@ -19,6 +19,7 @@
 
 #include "core/key_binds.hpp"
 #include "core/chat_panel.hpp"
+#include "core/item_packets.hpp"
 #include "core/chat_keys.hpp"
 #include "core/chat_line.hpp"
 #include "core/chat_match.hpp"
@@ -36,13 +37,17 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/hud_edit.hpp"
+#include "win/item_net.hpp"
 #include "win/log.hpp"
 #include "win/part_marks.hpp"
+#include "win/map_start.hpp"
 #include "win/minimap_proto.hpp"
+#include "win/npc_talk.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/sound_hook.hpp"
+#include "win/social_card.hpp"
 #include "win/reference_load.hpp"
 #include "win/reference_window.hpp"
 #include "win/target_card.hpp"
@@ -184,6 +189,23 @@ struct State {
     int mentionTold = 0;
     std::vector<uint32_t> rowSerials;
     uint32_t seenSerial = 0;
+    // 3.0.26-beta.7 (stage 5b): the rows' words chosen by the mouse - its ends as their lines' (kept while the rows
+    // are made again); a press on the rows waits for a move (none: the name's or the link's click, as before)
+    cp::Anchor selFrom, selTo;
+    size_t selFromAt = 0, selToAt = 0;
+    bool selecting = false, selMoved = false, fieldDrag = false;
+    float selX = 0, selY = 0;
+    cp::Hit selHit;
+    uint32_t selSerial = 0;  // the pressed name's line
+    uint32_t copied = 0, put = 0;  // the chosen words copied, things put into the line (the key hints' learned)
+    int copyTold = 0, chooseTold = 0;
+    // the blocked list asked by «Заблоковані…» (0x00d3, its answer 0x00d4): when; the game's own lines of it then
+    // kept out of the chat (they are in the list) - how many more, until when
+    ULONGLONG listAskedAt = 0, listUntil = 0;
+    int listLines = 0, listTold = 0;
+    unsigned arrivalsSeen = 0;  // 3.0.26-beta.7: the map's starts and moves known (a new one lets the chat go)
+    bool keyHeld = false;       // this key's auto repeat (facts().held)
+    int arriveTold = 0, holdTold = 0;
     bool barDrag = false;  // 3.0.11-beta.245: the scroll bar's thumb dragged
     // 3.0.26-beta.3 (way B, stages 1-2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
     // chat_own_line - the chat's own line (core/chat_line) and one owner of the keys (core/chat_keys); the game's
@@ -220,6 +242,12 @@ int __attribute__((thiscall)) pushed(uint32_t manager, int msg, const char* text
         State& s = state();
         const std::string raw(text, strnlen(text, 512));
         const ULONGLONG now = GetTickCount64();
+        // 3.0.26-beta.7: the blocked list asked by «Заблоковані…» - the game's own print of the server's answer (its
+        // title, the names; 0xFFFF00) is in the list, not again in the chat
+        if (s.listLines > 0 && now < s.listUntil && uint32_t(colour) == 0xFFFF00) {
+            --s.listLines;
+            return reinterpret_cast<PushFn>(g_push)(manager, msg, text, colour, more);
+        }
         cp::Source source = byCaller;
         std::string who;
         // 3.0.26-beta.4 (way B, stage 3): the packet tap working - the kind of the packet whose words it carries,
@@ -273,6 +301,13 @@ cp::Texts texts() {
     t.menu[1] = say(settings::Text::ChatMenuBlock);
     t.menu[2] = say(settings::Text::ChatMenuCopy);
     t.menu[3] = say(settings::Text::ChatMenuCopyLine);  // 3.0.11-beta.244
+    t.menu[4] = say(settings::Text::ChatMenuInvite);  // 3.0.26-beta.7 (stage 5b)
+    t.menu[5] = say(settings::Text::ChatMenuFriend);
+    t.menu[6] = say(settings::Text::ChatMenuCopyChosen);
+    t.blocked = say(settings::Text::ChatBlocked);
+    t.unblock = say(settings::Text::ChatUnblock);
+    t.noBlocked = say(settings::Text::ChatNoBlocked);
+    t.waiting = say(settings::Text::ChatWaiting);
     t.filters[0] = say(settings::Text::ChatFilterSystem);  // 3.0.11-beta.243
     t.filters[1] = say(settings::Text::ChatFilterLoot);
     t.filters[2] = say(settings::Text::ChatFilterAnnounce);
@@ -612,6 +647,10 @@ bool ownLine(const State& s) { return s.ownWanted && s.on; }
 
 // The router's facts now (core/chat_keys): the game's focus on another field than the chat's words (the whisper's
 // name too: the game's own field types it), the walk and battle modes, the player's switches
+// 3.0.26-beta.7: an empty line's Enter the NPC's this long after its talk was seen, the game's after a map's start or
+// a teleport
+constexpr ULONGLONG kAfterTalkMs = 1000, kAfterMapMs = 1500;
+
 chatkeys::Facts facts(const State& s) {
     chatkeys::Facts f;
     f.world = inGameWorld();
@@ -629,7 +668,19 @@ chatkeys::Facts facts(const State& s) {
     f.spaceAction = c.spaceAction;
     f.pointerOver = s.overChat;
     f.searching = s.searching;
+    f.linesSelected = cp::hasSelection(s.show);  // 3.0.26-beta.7: the rows' chosen words - Ctrl+C copies them
+    // 3.0.26-beta.7 (players: «чат активується при вінгі або телепорті від нпц»; R-B3F24Y): an NPC's talk open or
+    // just over, a map's start running or just over, a teleport just come - an empty line's Enter theirs; a held key
+    const ULONGLONG now = GetTickCount64(), talk = npcwin::talkSeenAt(), arrived = arrivedAt();
+    f.npcTalk = talk != 0 && now - talk < kAfterTalkMs;
+    f.justArrived = mapStarting() || (arrived != 0 && now - arrived < kAfterMapMs);
+    f.held = s.keyHeld;
     return f;
+}
+
+// 3.0.26-beta.7: why an Enter was kept (the log)
+const char* keptWhy(const chatkeys::Facts& f) {
+    return f.npcTalk ? "an NPC's talk" : f.justArrived ? "a new map or a teleport" : "held down";
 }
 
 // The caret in the own line: the keys are the chat's
@@ -918,6 +969,7 @@ void render(State& s) {
 }
 
 int mostScroll(const State& s);
+void clearChosen(State& s);
 
 // The tab's lines as rows, made again when a line came or changed, the tab or the width changed
 void makeRows(State& s) {
@@ -973,6 +1025,15 @@ void makeRows(State& s) {
     int newer = 0;  // «N нових ↓»: the lines since the view left the newest
     for (const uint32_t serial : s.rowSerials) newer += serial > s.seenSerial ? 1 : 0;
     s.show.newer = s.show.scroll > 0 ? newer : 0;
+    if (s.selFrom.serial != 0) {  // 3.0.26-beta.7: the chosen words kept on their lines (gone with either line)
+        const int a = cp::rowOf(s.selFrom, s.rows, s.rowSerials), b = cp::rowOf(s.selTo, s.rows, s.rowSerials);
+        if (a < 0 || b < 0) {
+            clearChosen(s);
+        } else {
+            s.show.selA = cp::Spot{a, s.selFromAt};
+            s.show.selB = cp::Spot{b, s.selToAt};
+        }
+    }
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
@@ -990,6 +1051,24 @@ void hide(State& s) {
 }
 
 int mostScroll(const State& s) { return std::max(0, int(s.rows.size()) - s.layout.rows); }
+
+// ---- 3.0.26-beta.7 (way B, stage 5b): the rows' words chosen by the mouse, copied ----
+
+void clearChosen(State& s) {
+    s.selFrom = s.selTo = cp::Anchor{};
+    s.show.selA = s.show.selB = cp::Spot{};
+}
+
+// The chosen words to the clipboard as they read (a line's rows joined, each line on a line of its own)
+bool copyChosen(State& s, const char* how) {
+    if (!cp::hasSelection(s.show)) return false;
+    const std::string text = cp::selectedText(s.rows, s.show.selA, s.show.selB);
+    if (text.empty()) return false;
+    uifield::setClipboard(text);
+    ++s.copied;
+    if (s.copyTold++ < 10) LOG_INFO("chat: the chosen words copied (%s, %zu bytes)", how, text.size());
+    return true;
+}
 
 // ---- 3.0.26-beta.3 (way B, stages 1-2): the own line's keys and its sending ----
 
@@ -1058,7 +1137,8 @@ void editKey(State& s, Key k, bool shift) {
         case Key::CtrlLeft: e.wordLeft(shift); break;
         case Key::CtrlRight: e.wordRight(shift); break;
         case Key::CtrlA: e.selectAll(); break;
-        case Key::CtrlC:  // the chosen words, or the whole line (as before)
+        case Key::CtrlC:  // the chosen words, or the whole line (as before); 3.0.26-beta.7: the rows' chosen ones
+            if (!e.hasSelection() && copyChosen(s, "Ctrl+C in the line")) break;
             if (!e.text().empty()) uifield::setClipboard(e.hasSelection() ? e.selected() : e.text());
             break;
         case Key::CtrlX:
@@ -1212,7 +1292,7 @@ bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
     const chatkeys::Facts f = facts(s);
     const Do d = chatkeys::route(k, f);
     if (k == Key::Space) s.spaceTypes = d == Do::Type;
-    if (d != Do::Pass && d != Do::Type && s.routeTold < 40) {
+    if (d != Do::Pass && d != Do::Type && d != Do::Hold && s.routeTold < 40) {
         ++s.routeTold;
         const chatkeys::Owner o = chatkeys::owner(f);
         LOG_INFO("chat: the key 0x%X - %s (the keys %s)", unsigned(wp), chatkeys::name(d),
@@ -1224,7 +1304,14 @@ bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
         case Do::Walk:
         case Do::Act:
         case Do::Search:  // searchKey's (before the windows)
-        case Do::Copy: return false;
+            return false;
+        case Do::Copy: return copyChosen(s, "Ctrl+C");  // 3.0.26-beta.7: the rows' chosen words
+        case Do::Hold:  // 3.0.26-beta.7 (R-B3F24Y): an NPC's, a new map's or a held Enter - from the chat and the game
+            if (s.holdTold++ < 10) LOG_INFO("chat: Enter kept - %s (neither the chat nor the battle mode's typing on)",
+                                            keptWhy(f));
+            s.skipLetter = 13;
+            s.key.clear();
+            return true;
         case Do::Edit:
             s.engaged = true;
             editKey(s, k, shift);
@@ -1329,6 +1416,17 @@ void packet(const packets::Event& e) {
         s.matcher.heard(cp::Source::Guild, gc->text, "", now);
     } else if (const auto* a = std::get_if<packets::Announce>(&e)) {
         s.matcher.heard(cp::Source::Announce, a->text, "", now);
+    } else if (const auto* wl = std::get_if<packets::WhisperList>(&e)) {  // 3.0.26-beta.7: the blocked list
+        s.show.blocked.clear();
+        for (const std::string& n : wl->names) s.show.blocked.push_back(utf8(s, n));
+        s.show.blockedWaiting = false;
+        if (s.listAskedAt && now - s.listAskedAt < 5000) {  // asked by «Заблоковані…»: the game's print of it
+            s.listLines = int(wl->names.size()) + 1;          // (its title, the names) kept out of the chat
+            s.listUntil = now + 3000;
+        }
+        s.listAskedAt = 0;
+        s.key.clear();
+        if (s.listTold++ < 10) LOG_INFO("chat: the blocked list came - %zu names", wl->names.size());
     }
     const uint32_t me = read32(kOwnAccount);
     if (!me) return;
@@ -1360,6 +1458,13 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         LOG_INFO("chat: [interface] chat = %d", on ? 1 : 0);
     }
     const bool world = inGameWorld();
+    if (const unsigned a = arrivals(); a != s.arrivalsSeen) {  // 3.0.26-beta.7: a new map, a teleport
+        s.arrivalsSeen = a;
+        const bool was = s.engaged;
+        s.engaged = cp::engagedAfter(s.engaged, cp::EngageEvent::NewMap, inputEmpty());
+        if (was && !s.engaged && s.arriveTold++ < 10)
+            LOG_INFO("chat: let go - a new map or a teleport (its line empty)");
+    }
     if (world) holdOldChat(s, on);
     if (!on || !world || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
@@ -1429,6 +1534,9 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverClear = hit.part == cp::Part::Clear;
     s.show.hoverNewer = hit.part == cp::Part::Newer;
     s.show.hoverAddTab = hit.part == cp::Part::AddTab;  // 3.0.26-beta.6
+    s.show.hoverBlocked = hit.part == cp::Part::Blocked;  // 3.0.26-beta.7
+    s.show.hoverUnblock = hit.part == cp::Part::Unblock ? hit.index : -1;
+    if (s.show.blockedWaiting && now - s.listAskedAt > 5000) s.show.blockedWaiting = false;  // no answer
     if (s.show.scroll == 0) {  // at the newest: all seen
         s.show.newer = 0;
         if (!s.rowSerials.empty()) s.seenSerial = std::max(s.seenSerial, s.rowSerials.back());
@@ -1509,6 +1617,10 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
            (s.show.hoverChannels ? "h" : "") + (s.show.hasParty ? "P" : "") + (s.show.hasGuild ? "G" : "") + ';';
     for (size_t i = 0; i < s.show.people.size(); ++i)
         key += s.show.people[i] + ':' + std::to_string(s.show.peopleUnread[i]) + ',';
+    key += ';' + std::to_string(s.show.selA.row) + ':' + std::to_string(s.show.selA.at) + '-' +  // 3.0.26-beta.7
+           std::to_string(s.show.selB.row) + ':' + std::to_string(s.show.selB.at) + (s.show.hoverBlocked ? "B" : "") +
+           std::to_string(s.show.hoverUnblock) + (s.show.blockedWaiting ? "W" : "") + ';';
+    for (const std::string& b : s.show.blocked) key += b + ',';
     key += ';' + in.text + '|' + std::to_string(in.caret) + '|' + std::to_string(in.anchor) + '|' + in.whisper + '|' +
            std::to_string(in.mode) +
            (in.whisperFocus ? "f" : "") + (in.battle ? "b" : "") + (in.walk ? "w" : "") + (in.typing ? "t" : "") +
@@ -1548,7 +1660,7 @@ static void fillSheet(State& s, uisheet::Content& c) {
     const cp::Texts t = texts();
     const float sc = L.s;
     constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xF3C653, kAccent = 0x5DB2FF;
-    constexpr uint32_t kMuted = cp::kMuted;
+    constexpr uint32_t kMuted = cp::kMuted, kChosen = 0x4A7FD0;  // .26-beta.7: chosen words
     const cp::View v = cp::view(L, s.rows, in, sh, t, measure);
     // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б»): «Класичний» - the original's strip
     const bool classic = sh.look == cp::Look::Classic;
@@ -1590,6 +1702,7 @@ static void fillSheet(State& s, uisheet::Content& c) {
         icon(uiicons::Icon::Plus, panel::Box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side},
              sh.hoverAddTab ? kWhite : kMuted, 1.0f, 2.2f);
     }
+    for (const panel::Box& b : v.selection) c.rect(u, b, 0, kChosen, 0.45f);  // 3.0.26-beta.7: the chosen words
     for (size_t i = 0; i < v.mentions.size(); ++i) {  // 3.0.26-beta.6: one's own name - gold at the left
         if (i < v.mentionTints.size()) c.rect(u, v.mentionTints[i], 0, kGold, 0.08f);
         c.rect(u, v.mentions[i], 1 * sc, kGold, 0.95f);
@@ -1678,26 +1791,34 @@ static void fillSheet(State& s, uisheet::Content& c) {
              s.searching ? kGold : kMuted, 1.0f, 2.0f);
     }
     auto& o = c.over;
+    auto& top = c.topBoxes;  // 3.0.26-beta.7: the menus over the rows' words (their words: cp::Words::top)
     if (L.filtersMenu.w > 0) {
-        c.rect(o, L.filtersMenu, 8 * sc, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
+        c.rect(top, L.filtersMenu, 8 * sc, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
         for (size_t i = 0; i < L.filters.size(); ++i) {
             const panel::Box& f = L.filters[i];
-            if (int(i) == sh.hoverFilter) c.rect(o, f, 6 * sc, kWhite, 0.08f);
+            if (int(i) == sh.hoverFilter) c.rect(top, f, 6 * sc, kWhite, 0.08f);
             const bool on = !(sh.hide & (1 << i));
-            c.rect(o, panel::Box{f.x + 6 * sc, f.y + (f.h - 12 * sc) / 2, 12 * sc, 12 * sc}, 3 * sc,
+            c.rect(top, panel::Box{f.x + 6 * sc, f.y + (f.h - 12 * sc) / 2, 12 * sc, 12 * sc}, 3 * sc,
                    on ? kGold : kWhite, on ? 0.9f : 0.05f, on ? kGold : kWhite, 0.6f, 1.0f * sc);
+        }
+        if (L.blockedItem.w > 0) {  // «Заблоковані…» under a thin line
+            const panel::Box& b = L.blockedItem;
+            c.rect(top, panel::Box{b.x + 6 * sc, b.y, b.w - 12 * sc, 1 * sc}, 0, kWhite, 0.12f);
+            if (sh.hoverBlocked) c.rect(top, b, 6 * sc, kWhite, 0.08f);
         }
     }
     if (L.menu.w > 0) {
-        c.rect(o, L.menu, 8 * sc, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
+        c.rect(top, L.menu, 8 * sc, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
         if (sh.hoverItem >= 0 && sh.hoverItem < int(L.items.size()))
-            c.rect(o, L.items[size_t(sh.hoverItem)], 6 * sc, kWhite, 0.10f);
+            c.rect(top, L.items[size_t(sh.hoverItem)], 6 * sc, kWhite, 0.10f);
     }
     for (const cp::Underline& x : v.underlines) c.rect(o, x.box, 0, x.rgb, 0.8f);
     if (L.popup.w > 0) {  // 3.0.26-beta.5: a round button's list - over everything, the rows' words too
         c.rect(c.topBoxes, L.popup, 0, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
         if (sh.hoverPopup >= 0 && size_t(sh.hoverPopup) < L.popupItems.size())
             c.rect(c.topBoxes, L.popupItems[size_t(sh.hoverPopup)], 0, kWhite, 0.10f);
+        for (size_t i = 0; i < L.popupSide.size(); ++i)  // 3.0.26-beta.7: a blocked name's «Розблокувати»
+            c.rect(c.topBoxes, L.popupSide[i], 4 * sc, kWhite, int(i) == sh.hoverUnblock ? 0.16f : 0.06f);
         for (const cp::Underline& d : v.popupDots) c.rect(c.topBoxes, d.box, d.box.w / 2, d.rgb, 1.0f, kBlack, 0.4f,
                                                           1.0f * sc);
         c.sayInto(c.topWords, cp::popupWords(L, in, sh, t));
@@ -1714,7 +1835,12 @@ static void fillSheet(State& s, uisheet::Content& c) {
             else if (inside(w.box, L.input))
                 w.rgb = w.rgb == cp::kMuted ? kInkQuiet : kInk;
     }
+    // 3.0.26-beta.7: the menus' words in the top layer, over the rows' (before: the rows' showed through them)
+    const auto menusFrom = std::stable_partition(words.begin(), words.end(), [](const cp::Words& w) { return !w.top; });
+    std::vector<cp::Words> menus(std::make_move_iterator(menusFrom), std::make_move_iterator(words.end()));
+    words.erase(menusFrom, words.end());
     c.say(words);
+    if (!menus.empty()) c.sayInto(c.topWords, menus);
     if (classic) {  // 3.0.26-beta.5: the rows' words with the original's dark outline
         const char* outline = sc >= 1.75f ? " outline2" : " outline";
         for (uisheet::Word& w : c.words) {
@@ -1737,11 +1863,60 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
     (void)renderer;
 }
 
+// 3.0.26-beta.7 (stage 5b): a press on the rows let go unmoved - the name's or the link's click (as the press did)
+void clickRow(State& s, const cp::Hit& h) {
+    const char* did = "";
+    if (h.part == cp::Part::Link) {  // 3.0.11-beta.244: a thing or a monster in «Довідник»
+        if (h.index > 0)
+            referencewin::openItem(h.index);
+        else if (h.index < 0)
+            referencewin::openMob(-h.index);
+        did = "a link to «Довідник»";
+    } else if (h.part == cp::Part::Name && s.selSerial != 0 && s.rowsVersion == s.version) {  // the line by serial
+        const auto it = std::find(s.rowSerials.begin(), s.rowSerials.end(), s.selSerial);
+        const size_t i = size_t(it - s.rowSerials.begin());
+        if (it != s.rowSerials.end() && i < s.rowLines.size() && !s.rowLines[i]->who.empty()) {
+            const bool set = setName(s, s.rowLines[i]->who);
+            giveKeys(wordsEdit());
+            did = set ? "a name clicked - the whisper goes to it" : "a name clicked - the game's field not found";
+        }
+    }
+    if (*did && s.clicksTold++ < 12) LOG_INFO("chat: %s", did);
+}
+
+// A press on the rows: the chosen words gone, new ones from here once it moves (the own line's chosen ones go too)
+void startChoosing(State& s, const cp::Hit& h, float tx, float ty) {
+    clearChosen(s);
+    if (s.line.hasSelection()) s.line.place(s.line.caret(), false);
+    s.selecting = true, s.selMoved = false;
+    s.selX = tx, s.selY = ty;
+    s.selHit = h;
+    s.selSerial = h.part == cp::Part::Name && h.index >= 0 && size_t(h.index) < s.rowSerials.size()
+                      ? s.rowSerials[size_t(h.index)]
+                      : 0;
+    const cp::Spot a =
+        cp::spotAt(s.layout, s.rows, s.show.scroll, tx - float(s.layout.x), ty - float(s.layout.y), measure);
+    if (a.row < 0) return;
+    s.show.selA = s.show.selB = a;
+    s.selFrom = s.selTo = cp::anchorAt(s.rows, s.rowSerials, a.row);
+    s.selFromAt = s.selToAt = a.at;
+}
+
+// The server's blocked list asked (0x00d3; its answer 0x00d4 - packet())
+void askBlocked(State& s) {
+    const bool sent = itemnet::sendOwn(itempackets::whisperListAsk());
+    s.listAskedAt = sent ? GetTickCount64() : 0;
+    s.show.blockedWaiting = sent;
+    if (s.listTold++ < 10) LOG_INFO("chat: the blocked list asked - %s", sent ? "sent" : "not sent (no connection)");
+}
+
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     State& s = state();
     if (!s.shown) return false;
     const bool button = mouseButton(m);
-    if (!button && m != WM_MOUSEWHEEL && !(m == WM_MOUSEMOVE && (s.sizing || s.barDrag))) return false;
+    if (!button && m != WM_MOUSEWHEEL &&
+        !(m == WM_MOUSEMOVE && (s.sizing || s.barDrag || s.selecting || s.fieldDrag)))  // .26-beta.7: the last two
+        return false;
     float tx = 0, ty = 0;  // 3.0.11-beta.43: where the game's cursor stands, as the hover
     if (!pointerInTarget(game, m, lp, s.k, s.targetW, s.targetH, tx, ty)) return false;
     if (s.barDrag) {  // 3.0.11-beta.245: the scroll bar's thumb dragged - the history follows
@@ -1761,6 +1936,40 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         s.key.clear();
         result = 0;
         return true;
+    }
+    if (s.fieldDrag && m != WM_MOUSEWHEEL) {  // 3.0.26-beta.7: a press in the own line dragged - chosen to here
+        if (ownLine(s) && m != WM_LBUTTONDOWN)
+            s.line.place(cp::fieldByteAt(s.layout, s.input, measure, tx - float(s.layout.x)), true);
+        if (m != WM_MOUSEMOVE) s.fieldDrag = false;
+        if (m != WM_LBUTTONDOWN) {
+            s.key.clear();
+            result = 0;
+            return true;
+        }
+    }
+    if (s.selecting && m != WM_MOUSEWHEEL) {  // 3.0.26-beta.7: a press on the rows - moved: their words chosen
+        if (!s.selMoved && std::fabs(tx - s.selX) + std::fabs(ty - s.selY) > 4.0f) s.selMoved = true;
+        if (s.selMoved && m != WM_LBUTTONDOWN) {
+            const cp::Spot b = cp::spotAt(s.layout, s.rows, s.show.scroll, tx - float(s.layout.x),
+                                          ty - float(s.layout.y), measure);
+            if (b.row >= 0) {
+                s.show.selB = b;
+                s.selTo = cp::anchorAt(s.rows, s.rowSerials, b.row);
+                s.selToAt = b.at;
+            }
+        }
+        if (m != WM_MOUSEMOVE) {  // let go (or another press - its let-go lost): unmoved, the click
+            s.selecting = false;
+            if (m == WM_LBUTTONUP && !s.selMoved)
+                clickRow(s, s.selHit);
+            else if (cp::hasSelection(s.show) && s.chooseTold++ < 10)
+                LOG_INFO("chat: words chosen in the rows by the mouse");
+        }
+        if (m != WM_LBUTTONDOWN) {
+            s.key.clear();
+            result = 0;
+            return true;
+        }
     }
     const cp::Hit h = cp::hitTest(s.layout, s.rows, s.show, tx - float(s.layout.x), ty - float(s.layout.y));
     if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN) {  // 3.0.23-beta.14: a click on it takes it up, away lets it go
@@ -1817,12 +2026,10 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             s.show.scroll = std::clamp(cp::scrollAt(s.layout, s.rows.size(), ty - float(s.layout.y)), 0, mostScroll(s));
             did = "the scroll bar";
             break;
-        case cp::Part::Link:  // 3.0.11-beta.244: a thing or a monster in «Довідник»
-            if (h.index > 0)
-                referencewin::openItem(h.index);
-            else if (h.index < 0)
-                referencewin::openMob(-h.index);
-            did = "a link to «Довідник»";
+        case cp::Part::Link:   // 3.0.11-beta.244: a thing or a monster in «Довідник»; a name: the whisper to it -
+        case cp::Part::Name:   // 3.0.26-beta.7 (stage 5b): when let go unmoved (clickRow); a press on the rows
+        case cp::Part::Lines:  // dragged chooses their words
+            startChoosing(s, h, tx, ty);
             break;
         case cp::Part::Search:  // 3.0.18-beta.105: the magnifier - the search opened (its words typed) or closed
             s.searching = !s.searching;
@@ -1842,6 +2049,10 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             }
             break;
         case cp::Part::Item:  // 3.0.11-beta.242: a name's menu
+            if (cp::menuAction(s.show, h.index) == 6) {  // 3.0.26-beta.7: «Копіювати вибране»
+                if (copyChosen(s, "the menu")) did = "the menu - the chosen words copied";
+                break;
+            }
             if (s.rowsVersion == s.version && menuLine >= 0 && size_t(menuLine) < s.rowLines.size() &&
                 (cp::menuAction(s.show, h.index) == 3 || !s.rowLines[size_t(menuLine)]->who.empty())) {
                 const std::string who = s.rowLines[size_t(menuLine)]->who;
@@ -1859,6 +2070,12 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                         giveKeys(words);
                     }
                     did = "the menu - «/ex» put in the field";
+                } else if (action == 4) {  // 3.0.26-beta.7: «Запросити в групу» (our own 0x02c4)
+                    socialcardwin::inviteToParty(who);
+                    did = "the menu - asked into the party";
+                } else if (action == 5) {  // «Додати в друзі» (the game's own 0x0202)
+                    socialcardwin::askToBeFriends(who);
+                    did = "the menu - a friend request";
                 } else {  // the name (3.0.11-beta.244: or the whole line) to the clipboard
                     std::string text = who;
                     if (action == 3) {  // 3.0.26-beta.5: as it is shown (the classic look's words as the game's)
@@ -1915,14 +2132,6 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             s.show.hoverPopup = -1;
             did = "«+» - the own tabs' kinds";
             break;
-        case cp::Part::Name:
-            if (s.rowsVersion == s.version && h.index >= 0 && size_t(h.index) < s.rowLines.size() &&
-                !s.rowLines[size_t(h.index)]->who.empty()) {
-                const bool set = setName(s, s.rowLines[size_t(h.index)]->who);
-                giveKeys(wordsEdit());
-                did = set ? "a name clicked - the whisper goes to it" : "a name clicked - the game's field not found";
-            }
-            break;
         case cp::Part::Mode:
             if (!s.input.whisper.empty()) {
                 giveKeys(nameEdit());
@@ -1943,6 +2152,8 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 s.engaged = true;
                 s.line.place(cp::fieldByteAt(s.layout, s.input, measure, tx - float(s.layout.x)),
                              GetKeyState(VK_SHIFT) < 0);
+                s.fieldDrag = true;  // 3.0.26-beta.7: dragged on - the words chosen to the pointer
+                clearChosen(s);      // (one choice at a time: the rows' gone)
             }
             did = "the words' field given the keys";
             break;
@@ -2012,7 +2223,26 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                     did = "the channels' list - a channel";
                 }
             }
-            s.show.popup = 0;
+            s.show.popup = popup == cp::kPopupBlocked ? popup : 0;  // 3.0.26-beta.7: the blocked list stays
+            break;
+        case cp::Part::Blocked:  // 3.0.26-beta.7: «Заблоковані…» - the server's list asked, shown under the gear
+            s.show.blocked.clear();
+            askBlocked(s);
+            s.show.popup = cp::kPopupBlocked;
+            s.show.hoverUnblock = -1;
+            did = "the blocked list opened («Заблоковані…»)";
+            break;
+        case cp::Part::Unblock:  // a name's «Розблокувати» - the game's «/in Name» (0x00cf), the list asked again
+            if (popup == cp::kPopupBlocked && h.index >= 0 && size_t(h.index) < s.show.blocked.size()) {
+                const std::string name = s.show.blocked[size_t(h.index)];
+                const itempackets::Bytes b = itempackets::whisperAllow(narrowed(utf8Wide(name), s.codePage));
+                if (!b.empty() && itemnet::sendOwn(b)) {
+                    s.show.blocked.erase(s.show.blocked.begin() + h.index);
+                    askBlocked(s);
+                    did = "a name's whispers let through («Розблокувати»)";
+                }
+            }
+            s.show.popup = cp::kPopupBlocked;
             break;
         case cp::Part::Fold:  // 3.0.22-beta.48: «—» - folded to its newest line, or back as it was
             if (s.customRows == 0 && s.height % cp::kHeightCount == cp::kFoldedHeight) {
@@ -2098,14 +2328,25 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
 
 bool key(UINT m, WPARAM wp, LPARAM lp) {
     State& s = state();
-    (void)lp;
     if (m == WM_KEYDOWN && wp == VK_ESCAPE && s.shown && s.show.popup) {  // 3.0.26-beta.5: Esc closes a list first
         s.show.popup = 0;
         s.skipLetter = 27;
         s.key.clear();
         return true;
     }
-    if (ownLine(s) && inGameWorld()) return ownKey(s, m, wp);  // 3.0.26-beta.3: one owner of the keys
+    s.keyHeld = m == WM_KEYDOWN && ((lp >> 30) & 1) != 0;  // 3.0.26-beta.7: a held key's repeat (facts().held)
+    // 3.0.26-beta.3: one owner of the keys (3.0.26-beta.7: and out of a map - a map's loading - none of the old way's
+    // taking up: a letter or Space pressed on the loading screen left the chat taken up after a wing or a teleport)
+    if (ownLine(s)) return inGameWorld() && ownKey(s, m, wp);
+    // 3.0.26-beta.7: the old way's Enter kept as the own line's - an NPC's, a new map's or a held one on an empty field
+    // (the battle mode's typing off): neither the chat taken up nor the game's typing switched on by it
+    if (m == WM_KEYDOWN && wp == VK_RETURN && s.shown && !s.engaged && inGameWorld() && inputEmpty()) {
+        const chatkeys::Facts f = facts(s);
+        if (!f.otherField && (f.npcTalk || f.justArrived || f.held) && !(f.battle && f.battleTyping)) {
+            if (s.holdTold++ < 10) LOG_INFO("chat: Enter kept - %s (the game's field)", keptWhy(f));
+            return true;
+        }
+    }
     // 3.0.23-beta.14: Enter, Esc and a letter typed take the chat up or let it go (cp::engagedAfter)
     if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE) && s.shown) {
         const bool was = s.engaged;
@@ -2410,6 +2651,7 @@ bool putIntoLine(const std::string& utf8) {
         s.engaged = true;
         s.key.clear();
         LOG_INFO("chat: a name put into the own line (%zu bytes)", s.line.text().size());
+        ++s.put;
         return true;
     }
     const uint32_t words = wordsEdit();
@@ -2421,7 +2663,18 @@ bool putIntoLine(const std::string& utf8) {
     reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, line.c_str());
     giveKeys(words);
     LOG_INFO("chat: a name put into the line from «Довідник» (%zu bytes)", line.size());
+    ++s.put;
     return true;
+}
+
+bool wordsChosen() { return cp::hasSelection(state().show); }  // 3.0.26-beta.7: for the key hints
+uint32_t copies() { return state().copied; }
+uint32_t puts() { return state().put; }
+bool takesWords() { return state().shown; }
+
+bool enterKept() {  // 3.0.26-beta.7: the walk mode's
+    const chatkeys::Facts f = facts(state());
+    return f.npcTalk || f.justArrived;
 }
 
 std::vector<chatpanel::Line> lastLines(size_t n) {

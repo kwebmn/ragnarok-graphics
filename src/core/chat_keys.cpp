@@ -63,6 +63,10 @@ Do withoutCaret(Key k, const Facts& f) {
             if (!own) return Do::Pass;
             return f.spaceAction && f.lineEmpty ? Do::Act : Do::Type;
         case Key::Enter:
+            // 3.0.26-beta.7 (R-B3F24Y): an empty line's Enter while an NPC talks (or just stopped), just after a
+            // map's start or a teleport, a held one's repeat - kept: neither the chat taken up by it nor the battle
+            // mode's typing switched on (the game turns it round at every Enter it gets)
+            if (f.lineEmpty && (f.npcTalk || f.justArrived || f.held)) return Do::Hold;
             if (f.battle) return Do::Pass;  // its own typing switch
             return f.lineEmpty ? Do::Open : Do::Send;
         case Key::CtrlEnter: return f.lineEmpty || !own ? Do::Pass : Do::SendParty;
@@ -99,7 +103,7 @@ Do route(Key k, const Facts& f) {
 const char* name(Do d) {
     static const char* const names[] = {"pass", "type", "edit", "send", "send to the party", "open", "let go",
                                         "history", "scroll", "channel", "search", "height", "fold", "walk", "act",
-                                        "copy"};
+                                        "copy", "hold"};
     const unsigned i = unsigned(d);
     return i < sizeof names / sizeof *names ? names[i] : "?";
 }

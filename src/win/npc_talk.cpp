@@ -114,6 +114,7 @@ struct State {
     WindowEdge edge;  // 3.0.11-beta.108: the top of two or more windows (win/window_stack)
     bool on = false, shown = false;
     ULONGLONG openedAt = 0;  // 3.0.22-beta.2: the talk's opening - its frames told 1.5 s later
+    ULONGLONG talkAt = 0;    // 3.0.26-beta.7: the talk last seen open (talkSeenAt)
     int openTold = 0;
     // 3.0.18-beta.238 (the tester: «пробивається старе біле окошко, бо дальше змінюється на нове»): ours can show
     // (on, a game window, its scale and size known) - the game's text and menu windows held from their first draw
@@ -544,6 +545,7 @@ void frame(HWND game, bool on, bool remember, unsigned codePage, double k, int t
         ++s.openTold;
     }
     s.canShow = on && game && k > 0 && targetWidth > 0 && targetHeight > 0;  // 3.0.18-beta.238
+    talkSeenAt();  // 3.0.26-beta.7: kept each frame (the talk's end known after it)
     liveFrame(s);  // the old edition (the sheet) gone: the live window alone
 }
 
@@ -680,6 +682,13 @@ void beforeGameDraw() {
     if (s.on && s.canShow && inGameWorld()) holdGame(true);
 }
 
+
+unsigned long long talkSeenAt() {  // 3.0.26-beta.7
+    State& s = state();
+    if (s.shown || (inGameWorld() && (window(kSayWnd, kSayClass) || window(kMenuWnd, kMenuClass))))
+        s.talkAt = GetTickCount64();
+    return s.talkAt;
+}
 
 bool box(int& x, int& y, int& w, int& h) {  // 3.0.11-beta.109
     const State& s = state();

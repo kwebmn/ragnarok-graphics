@@ -225,7 +225,6 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         walkmodewin::lost();  // 3.0.18-beta.208
         keynav::lost();       // 3.0.18-beta.210
     }
-    if (m == WM_KEYDOWN && wp == VK_RETURN) g_lastEnter = GetTickCount64();
     if (g_switch) {
         if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN || m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN)
             uapad::runtime::noteKeysOrMouse(m != WM_KEYDOWN && m != WM_SYSKEYDOWN);  // 3.0.11-beta.86: keys' names back
@@ -338,6 +337,8 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     const BattleTyping typing = holdBattleTyping(m);
     const BattleEnter enter = holdBattleEnter(m, wp);
     if (m == WM_KEYDOWN) g_press.toGame = true;  // 3.0.24-beta.46: its letter the game's too
+    // 3.0.26-beta.7 (R-B3F24Y): an Enter the game got - one ours kept (an NPC's, a held one's) never turned its typing
+    if (m == WM_KEYDOWN && wp == VK_RETURN) g_lastEnter = GetTickCount64();
     // 3.0.25-beta.24 (RO Classic+ 5): a skill's key leaves the game waiting for its target within this call - Smart
     // Cast casts it at once on what is under the cursor ([interface] smart_cast)
     smartcastwin::beforeKey(m, wp, lp);

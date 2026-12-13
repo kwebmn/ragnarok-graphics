@@ -26,6 +26,7 @@ struct Item {
     int refine = 0;
     bool identified = true;
     std::string name;  // UTF-8
+    std::string plain;  // 3.0.26-beta.7: its own name alone (no cards, no slots) - «[Name]» into the chat's line
     const panel::Picture* icon = nullptr;  // iconSide() square, premultiplied
     // 3.0.11-beta.112 (question 3 «да»): come into the bag since it was last pointed at - «нове» over its cell's
     // corner, its tab's count of them

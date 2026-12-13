@@ -304,3 +304,27 @@ TEST(key_hints_the_sleigh_key_while_it_can_fly) {
     for (int i = 0; i < 200 && m != Moment::Sleigh; ++i) m = sh.frame(t += 100, a, none, seen, changed);
     CHECK(m == Moment::Sleigh);
 }
+
+// 3.0.26-beta.7 (the chat's way B, stage 5b): words chosen in the chat's rows - Ctrl+C copies them; the bag open with
+// the chat's line taking words (no storage, no cart: Shift+click picks there) - Shift+click puts a thing's «[Name]»
+TEST(key_hints_the_chats_copy_and_item_lines) {
+    kh::Now n;
+    CHECK(!has(kh::momentsOf(n), Moment::ChatCopy) && !has(kh::momentsOf(n), Moment::ChatItem));
+    n.chatChosen = true;
+    CHECK(has(kh::momentsOf(n), Moment::ChatCopy));
+    n.bagOpen = true;
+    CHECK(!has(kh::momentsOf(n), Moment::ChatItem));  // the chat's line not taking words
+    n.chatLine = true;
+    CHECK(has(kh::momentsOf(n), Moment::ChatItem));
+    n.itemsShared = true;
+    CHECK(!has(kh::momentsOf(n), Moment::ChatItem) && has(kh::momentsOf(n), Moment::ItemPicks));
+    CHECK_EQ(keysOf(kh::partsOf(Moment::ChatCopy, n, settings::Lang::En)), std::string("[Ctrl+C]"));
+    const std::vector<kh::Part> uk = kh::partsOf(Moment::ChatItem, n, settings::Lang::Uk);
+    CHECK_EQ(keysOf(uk), std::string("[Shift+клік]"));
+    CHECK(uk[0].words.find("чат") != std::string::npos);
+    CHECK(!kh::partsOf(Moment::ChatCopy, n, settings::Lang::Ru)[0].words.empty());
+    CHECK_EQ(std::string(kh::keyOf(Moment::ChatCopy)), std::string("chat_copy"));
+    CHECK_EQ(std::string(kh::keyOf(Moment::ChatItem)), std::string("chat_item"));
+    CHECK_EQ(kh::capOf(Moment::ChatItem), 8000u);
+    CHECK(int(Moment::ChatItem) < int(Moment::Sleigh));  // the sleigh's line after all the others
+}

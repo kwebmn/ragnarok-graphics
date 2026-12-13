@@ -19,6 +19,7 @@ bool engagedAfter(bool engaged, EngageEvent e, bool lineEmpty) {
         case EngageEvent::Enter: return lineEmpty && !engaged;
         case EngageEvent::Escape:
         case EngageEvent::ClickAway: return false;
+        case EngageEvent::NewMap: return engaged && !lineEmpty;  // 3.0.26-beta.7
     }
     return engaged;
 }
@@ -711,7 +712,7 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
         L.bar = panel::Box{w - pad - 5 * s, top + 2 * s, 5 * s, linesH - 4 * s};
     }
     if (sh.menuLine >= 0) {  // a name's menu where it was asked for, inside the chat (3.0.11-beta.244: a line's too)
-        const int n = sh.menuNamed ? 4 : 1;
+        const int n = menuCount(sh);  // 3.0.26-beta.7: a name's six
         float mw = 0;
         for (int i = 0; i < n; ++i) mw = std::max(mw, m(t.menu[menuAction(sh, i)], 12 * s, false));
         mw += 24 * s;
@@ -727,15 +728,16 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
     L.searchButton = panel::Box{w - (sh.tab == Tab::All ? 72 : 46) * s, 5 * s, 22 * s, 22 * s};
     if (sh.tab == Tab::All) {  // 3.0.11-beta.243: «Усі»'s filters - a gear left of the grip, its menu under it
         L.filtersButton = panel::Box{w - 46 * s, 5 * s, 22 * s, 22 * s};
-        if (sh.filtersOpen) {
+        if (sh.filtersOpen) {  // (3.0.26-beta.7: its fifth row - the blocked list)
             float fw = 0;
             for (const std::string& f : t.filters) fw = std::max(fw, m(f, 12 * s, false));
-            fw += 40 * s;
-            const float fh = (4 * 22 + 8) * s;
+            fw = std::max(fw, m(t.blocked, 12 * s, false)) + 40 * s;
+            const float fh = (5 * 22 + 8) * s;  // 3.0.26-beta.7: «Заблоковані…» under the four
             L.filtersMenu = panel::Box{w - fw - 8 * s, 30 * s, fw, fh};
             for (int i = 0; i < 4; ++i)
                 L.filters.push_back(panel::Box{L.filtersMenu.x + 4 * s, L.filtersMenu.y + (4 + 22 * float(i)) * s,
                                                fw - 8 * s, 22 * s});
+            L.blockedItem = panel::Box{L.filtersMenu.x + 4 * s, L.filtersMenu.y + (4 + 22 * 4) * s, fw - 8 * s, 22 * s};
         }
     }
     {
@@ -834,15 +836,22 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
         } else if (sh.popup == kPopupAddTab && L.addTab.w > 0) {  // 3.0.26-beta.6
             by = L.addTab, below = true;
             for (const int k : addable(sh)) items.push_back(t.ownTabs[k]);
+        } else if (sh.popup == kPopupBlocked && L.filtersButton.w > 0) {  // 3.0.26-beta.7: under the gear
+            by = L.filtersButton, below = true;
+            for (size_t i = 0; i < sh.blocked.size() && i < kPopupMost; ++i) items.push_back(sh.blocked[i]);
         } else if (sh.popup == kPopupTab && sh.popupTab >= kTabs && size_t(sh.popupTab) < L.tabs.size()) {
             by = L.tabs[size_t(sh.popupTab)], below = true;
             items.push_back(t.closeTab);
         }
-        const bool none = items.empty() && sh.popup == kPopupWhispers;
+        const std::string noneText = sh.popup == kPopupWhispers   ? t.noWhispers
+                                     : sh.popup == kPopupBlocked ? (sh.blockedWaiting ? t.waiting : t.noBlocked)
+                                                                 : std::string();
+        const bool none = items.empty() && (sh.popup == kPopupWhispers || sh.popup == kPopupBlocked);
+        const float side = sh.popup == kPopupBlocked ? m(t.unblock, 12 * s, false) + 16 * s : 0.0f;
         if (by.w > 0 && (!items.empty() || none)) {
-            float pw = none ? m(t.noWhispers, 12 * s, false) : 0.0f;
+            float pw = none ? m(noneText, 12 * s, false) : 0.0f;
             for (const std::string& x : items) pw = std::max(pw, m(x, 12 * s, false));
-            pw += 28 * s;
+            pw += 28 * s + (items.empty() ? 0.0f : side + 8 * s);
             const float ph = (float(none ? 1 : items.size()) * 22 + 8) * s;
             const float most = std::max(4 * s, w - pw - 4 * s);
             const float px = std::clamp(below ? by.x : by.x + by.w - pw, 4 * s, most);
@@ -851,6 +860,9 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
             L.popup = panel::Box{px, py, pw, ph};
             for (size_t i = 0; i < items.size(); ++i)
                 L.popupItems.push_back(panel::Box{px + 4 * s, py + (4 + 22 * float(i)) * s, pw - 8 * s, 22 * s});
+            if (side > 0)  // 3.0.26-beta.7: each name's «Розблокувати» at its right
+                for (const panel::Box& b : L.popupItems)
+                    L.popupSide.push_back(panel::Box{b.x + b.w - side, b.y + 2 * s, side, b.h - 4 * s});
         }
     }
     L.w = int(std::ceil(w));
@@ -870,6 +882,8 @@ void shown(const Layout& L, const std::vector<Row>& rows, int scroll, size_t& fi
 
 Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float x, float y) {
     if (!L.glass.contains(x, y)) return Hit{};
+    for (size_t i = 0; i < L.popupSide.size(); ++i)  // 3.0.26-beta.7: a blocked name's «Розблокувати»
+        if (L.popupSide[i].contains(x, y)) return Hit{Part::Unblock, int(i)};
     for (size_t i = 0; i < L.popupItems.size(); ++i)  // 3.0.26-beta.5: a round button's list over all
         if (L.popupItems[i].contains(x, y)) return Hit{Part::Popup, int(i)};
     if (L.popup.w > 0 && L.popup.contains(x, y)) return Hit{Part::Body, -1};
@@ -877,6 +891,7 @@ Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float
         if (L.items[i].contains(x, y)) return Hit{Part::Item, int(i)};
     for (size_t i = 0; i < L.filters.size(); ++i)  // 3.0.11-beta.243: the filters' menu
         if (L.filters[i].contains(x, y)) return Hit{Part::Filter, int(i)};
+    if (L.blockedItem.w > 0 && L.blockedItem.contains(x, y)) return Hit{Part::Blocked, -1};  // 3.0.26-beta.7
     if (L.filtersMenu.w > 0 && L.filtersMenu.contains(x, y)) return Hit{Part::Body, -1};
     if (L.filtersButton.w > 0 && L.filtersButton.contains(x, y)) return Hit{Part::Filters, -1};
     if (L.searchButton.w > 0 && L.searchButton.contains(x, y)) return Hit{Part::Search, -1};  // 3.0.18-beta.105
@@ -1047,6 +1062,7 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
             out.push_back(Words{b, t.whisperName, kInkQuiet, 11.5f * s, false, Align::Left});
     }
     if (L.newer.w > 0) out.push_back(Words{L.newer, newerText(sh.newer, t), kText, 11 * s, true, Align::Center});
+    const size_t menusFrom = out.size();  // 3.0.26-beta.7: the menus' words over the rows' (marked below)
     for (size_t i = 0; i < L.items.size(); ++i)
         out.push_back(Words{panel::Box{L.items[i].x + 8 * s, L.items[i].y, L.items[i].w - 12 * s, L.items[i].h},
                             t.menu[menuAction(sh, int(i))], int(i) == sh.hoverItem ? kText : kMuted, 12 * s, false,
@@ -1055,6 +1071,11 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
         out.push_back(Words{panel::Box{L.filters[i].x + 26 * s, L.filters[i].y, L.filters[i].w - 30 * s,
                                        L.filters[i].h},
                             t.filters[i], int(i) == sh.hoverFilter ? kText : kMuted, 12 * s, false, Align::Left});
+    if (L.blockedItem.w > 0)  // 3.0.26-beta.7: «Заблоковані…»
+        out.push_back(Words{panel::Box{L.blockedItem.x + 26 * s, L.blockedItem.y, L.blockedItem.w - 30 * s,
+                                       L.blockedItem.h},
+                            t.blocked, sh.hoverBlocked ? kText : kMuted, 12 * s, false, Align::Left});
+    for (size_t i = menusFrom; i < out.size(); ++i) out[i].top = true;
     if (sh.hoverRowLine >= 0 && sh.clockSec >= 0) {  // 3.0.11-beta.243: the line pointed at - its time at its right
         size_t first = 0, count = 0;
         shown(L, rows, sh.scroll, first, count);
@@ -1109,7 +1130,8 @@ std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, 
     const float s = L.s;
     if (L.popupItems.empty())
         out.push_back(Words{panel::Box{L.popup.x + 12 * s, L.popup.y + 4 * s, L.popup.w - 16 * s, 22 * s},
-                            t.noWhispers, kFaint, 12 * s, false, Align::Left});
+                            sh.popup == kPopupBlocked ? (sh.blockedWaiting ? t.waiting : t.noBlocked) : t.noWhispers,
+                            kFaint, 12 * s, false, Align::Left});
     const bool whisper = !in.whisper.empty() || in.whisperFocus;
     for (size_t i = 0; i < L.popupItems.size(); ++i) {
         const panel::Box& b = L.popupItems[i];
@@ -1125,6 +1147,11 @@ std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, 
         } else if (sh.popup == kPopupAddTab) {  // 3.0.26-beta.6
             const std::vector<int> kinds = addable(sh);
             if (i < kinds.size()) text = t.ownTabs[kinds[i]];
+        } else if (sh.popup == kPopupBlocked) {  // 3.0.26-beta.7
+            if (i < sh.blocked.size()) text = sh.blocked[i];
+            if (i < L.popupSide.size())
+                out.push_back(Words{L.popupSide[i], t.unblock, int(i) == sh.hoverUnblock ? kText : kParty, 12 * s,
+                                    false, Align::Center});
         } else {
             text = t.closeTab;
         }
@@ -1231,29 +1258,107 @@ std::vector<uint32_t> serialsOf(const std::vector<const Line*>& lines) {
     return out;
 }
 
-Anchor anchorOf(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int scroll) {
-    if (scroll <= 0 || rows.empty()) return Anchor{};
-    const size_t b = rows.size() - 1 - std::min(rows.size() - 1, size_t(scroll));
-    if (rows[b].empty()) return Anchor{};
-    const int li = rows[b].front().line;
+Anchor anchorAt(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int row) {
+    if (row < 0 || size_t(row) >= rows.size() || rows[size_t(row)].empty()) return Anchor{};
+    const int li = rows[size_t(row)].front().line;
     if (li < 0 || size_t(li) >= serials.size() || serials[size_t(li)] == 0) return Anchor{};
     int k = 0;
-    for (size_t r = b; r > 0 && !rows[r - 1].empty() && rows[r - 1].front().line == li; --r) ++k;
+    for (size_t r = size_t(row); r > 0 && !rows[r - 1].empty() && rows[r - 1].front().line == li; --r) ++k;
     return Anchor{serials[size_t(li)], k};
 }
 
-int scrollTo(const Anchor& a, const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int fallback) {
-    if (a.serial == 0) return fallback;
+int rowOf(const Anchor& a, const std::vector<Row>& rows, const std::vector<uint32_t>& serials) {
+    if (a.serial == 0) return -1;
     for (size_t r = rows.size(); r-- > 0;) {
         if (rows[r].empty()) continue;
         const int li = rows[r].front().line;
         if (li < 0 || size_t(li) >= serials.size() || serials[size_t(li)] != a.serial) continue;
         size_t first = r;  // r: its line's last row
         while (first > 0 && !rows[first - 1].empty() && rows[first - 1].front().line == li) --first;
-        const size_t want = std::min(first + size_t(std::max(0, a.k)), r);
-        return int(rows.size() - 1 - want);
+        return int(std::min(first + size_t(std::max(0, a.k)), r));
     }
-    return fallback;
+    return -1;
+}
+
+Anchor anchorOf(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int scroll) {
+    if (scroll <= 0 || rows.empty()) return Anchor{};
+    return anchorAt(rows, serials, int(rows.size() - 1 - std::min(rows.size() - 1, size_t(scroll))));
+}
+
+int scrollTo(const Anchor& a, const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int fallback) {
+    const int r = rowOf(a, rows, serials);
+    return r < 0 ? fallback : int(rows.size()) - 1 - r;
+}
+
+std::string rowText(const Row& row) {
+    std::string out;
+    for (const Piece& p : row) out += p.text;
+    return out;
+}
+
+namespace {
+// Where a byte of a row's words stands (from the rows' left), its end past the last
+float xAt(const Row& row, size_t at, float px, const Measure& m) {
+    size_t off = 0;
+    for (const Piece& p : row) {
+        if (at <= off + p.text.size()) return p.x + (at > off ? m(p.text.substr(0, at - off), px, p.bold) : 0.0f);
+        off += p.text.size();
+    }
+    return row.empty() ? 0.0f : row.back().x + row.back().w;
+}
+}  // namespace
+
+Spot spotAt(const Layout& L, const std::vector<Row>& rows, int scroll, float x, float y, const Measure& m) {
+    size_t first = 0, count = 0;
+    shown(L, rows, scroll, first, count);
+    if (count == 0) return Spot{};
+    const float top = L.lines.y + L.lines.h - float(count) * L.rowH;
+    if (y < top) return Spot{int(first), 0};
+    const size_t r = std::min(first + count - 1, first + size_t((y - top) / L.rowH));
+    const float rx = x - L.lines.x;
+    size_t off = 0;
+    for (const Piece& p : rows[r]) {
+        if (rx < p.x) return Spot{int(r), off};
+        if (rx <= p.x + p.w) {  // inside it: the nearest letters' edge
+            size_t best = 0;
+            float bestD = std::fabs(rx - p.x);
+            for (size_t i = 0; i < p.text.size();) {
+                size_t n = i + 1;
+                while (n < p.text.size() && (static_cast<unsigned char>(p.text[n]) & 0xC0) == 0x80) ++n;
+                const float d = std::fabs(rx - (p.x + m(p.text.substr(0, n), L.px, p.bold)));
+                if (d < bestD) bestD = d, best = n;
+                i = n;
+            }
+            return Spot{int(r), off + best};
+        }
+        off += p.text.size();
+    }
+    return Spot{int(r), off};
+}
+
+std::string selectedText(const std::vector<Row>& rows, Spot a, Spot b) {
+    if (a.row < 0 || b.row < 0) return std::string();
+    if (b.row < a.row || (b.row == a.row && b.at < a.at)) std::swap(a, b);
+    std::string out;
+    const auto trimEnd = [](std::string& s) {
+        while (!s.empty() && s.back() == ' ') s.pop_back();
+    };
+    for (int r = a.row; r <= b.row && size_t(r) < rows.size(); ++r) {
+        const std::string text = rowText(rows[size_t(r)]);
+        const size_t from = r == a.row ? std::min(a.at, text.size()) : 0;
+        const size_t to = r == b.row ? std::min(b.at, text.size()) : text.size();
+        if (r > a.row) {  // a line's next row joins it; another line - on a line of its own
+            const bool same = !rows[size_t(r)].empty() && !rows[size_t(r) - 1].empty() &&
+                              rows[size_t(r)].front().line == rows[size_t(r) - 1].back().line;
+            if (!same) {
+                trimEnd(out);
+                out += '\n';
+            }
+        }
+        if (to > from) out += text.substr(from, to - from);
+    }
+    trimEnd(out);
+    return out;
 }
 
 std::string newerText(int count, const Texts& t) {
@@ -1394,7 +1499,19 @@ std::string clock(uint64_t ago, int nowSec) {
     return buf;
 }
 
-int menuAction(const Show& sh, int index) { return sh.menuNamed ? std::clamp(index, 0, 3) : 3; }
+int menuAction(const Show& sh, int index) {
+    // 3.0.26-beta.7: a name's six - whisper, the party, a friend, its name, the line, block (the harsh one last); a
+    // line's - the chosen words (while there are), the line
+    static const int named[] = {0, 4, 5, 2, 3, 1};
+    if (sh.menuNamed) return named[std::clamp(index, 0, 5)];
+    return hasSelection(sh) && index == 0 ? 6 : 3;
+}
+
+int menuCount(const Show& sh) { return sh.menuNamed ? 6 : hasSelection(sh) ? 2 : 1; }
+
+bool hasSelection(const Show& sh) {
+    return sh.selA.row >= 0 && sh.selB.row >= 0 && (sh.selA.row != sh.selB.row || sh.selA.at != sh.selB.at);
+}
 
 panel::Box barThumb(const Layout& L, size_t total, int scroll) {
     const size_t shownRows = size_t(std::max(1, L.rows));
@@ -1456,6 +1573,21 @@ View view(const Layout& L, const std::vector<Row>& rows, const Input& in, const 
         if (b > a) v.chosen = panel::Box{L.field.x + a, L.field.y + 5 * s, b - a, L.field.h - 10 * s};
     }
     v.thumb = barThumb(L, rows.size(), sh.scroll);
+    if (hasSelection(sh)) {  // 3.0.26-beta.7: the rows' chosen words, a box a row shown
+        Spot a = sh.selA, b = sh.selB;
+        if (b.row < a.row || (b.row == a.row && b.at < a.at)) std::swap(a, b);
+        size_t first = 0, count = 0;
+        shown(L, rows, sh.scroll, first, count);
+        const float top = L.lines.y + L.lines.h - float(count) * L.rowH;
+        for (size_t r = first; r < first + count; ++r) {
+            if (int(r) < a.row || int(r) > b.row) continue;
+            const float x0 = int(r) == a.row ? xAt(rows[r], a.at, L.px, m) : 0.0f;
+            const float x1 = int(r) == b.row ? xAt(rows[r], b.at, L.px, m) : xAt(rows[r], rowText(rows[r]).size(),
+                                                                                    L.px, m);
+            if (x1 > x0)
+                v.selection.push_back(panel::Box{L.lines.x + x0, top + float(r - first) * L.rowH, x1 - x0, L.rowH});
+        }
+    }
     {  // 3.0.26-beta.6: a mention's rows - a gold mark at their left, a light ground
         size_t first = 0, count = 0;
         shown(L, rows, sh.scroll, first, count);

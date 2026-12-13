@@ -309,6 +309,7 @@ private:
     bool groundFactorsTold_ = false;
     static constexpr uint64_t kTypingWatchMs = 5000;
     uint64_t mapCameMs_ = 0;  // when this map came (0: none watched)
+    unsigned arrivalsSeen_ = 0;  // 3.0.26-beta.7: the map's starts and moves known (a wing's on the same map too)
     int typingTold_ = 0;
     void watchMapLoad(const std::string& map, bool world, bool picture);  // 3.0.2-beta.12
     uint64_t keepSince_ = 0;

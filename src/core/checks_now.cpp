@@ -119,6 +119,39 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.7 (the chat's way B, stage 5b; the owner 13.12: the ten modern ones «надо»)
+        {"chat_select_26b7", "3.0.26-beta.7", "",
+         {"Chat: mouse selection, items, the name menu, the blocked list, after a teleport",
+          "Чат: виділення мишею, предмети, меню імені, заблоковані, після телепорту",
+          "Чат: выделение мышью, предметы, меню имени, заблокированные, после телепорта"},
+         {"1) Hold the left button on the chat's lines and drag over two lines: the words light up; Ctrl+C, then "
+          "paste anywhere - the same words, each line on its own. A click on a name without moving still whispers to "
+          "it. uaro-graphics.log: «chat: the chosen words copied». 2) Alt+E, Shift+click a thing (no storage or cart "
+          "open): «[Name]» at the end of the chat line, a link once sent. 3) Right click a name: «Invite to the "
+          "party» and «Add as a friend» work (the game answers as usual). 4) The gear on «All» → «Blocked…»: the "
+          "names you refused with /ex, the list not repeated in the chat; «Unblock» - the name leaves the list. 5) "
+          "The name menu over the lines: no line's words show through it. 6) In the battle mode (/bm) hold Enter "
+          "through a warper's talk to its teleport: on the new map the letters are the skills, the chat stays shut; "
+          "a Fly Wing likewise; without /bm the arrows walk. uaro-graphics.log: «chat: Enter kept».",
+          "1) Затисніть ліву кнопку на рядках чату й проведіть через два рядки: слова підсвічуються; Ctrl+C, потім "
+          "вставте будь-де — ті самі слова, кожен рядок окремо. Клік по імені без руху, як і раніше, шепоче цій "
+          "людині. uaro-graphics.log: «chat: the chosen words copied». 2) Alt+E, Shift+клік по предмету (склад і "
+          "візок закрито): «[Назва]» у кінці рядка чату, після надсилання — посилання. 3) Правий клік по імені: "
+          "«Запросити в групу» й «Додати в друзі» працюють (гра відповідає, як завжди). 4) Шестірня на «Усі» → "
+          "«Заблоковані…»: імена, яким ви закрили шепіт через /ex, а в чаті список не повторюється; «Розблокувати» — "
+          "ім'я зникає зі списку. 5) Меню імені над рядками: слова рядків крізь нього не видно. 6) У режимі бою "
+          "(/bm) тримайте Enter через розмову телепортиста до самого телепорту: на новій карті літери — скіли, чат "
+          "закритий; з крилом так само; без /bm стрілки ведуть персонажа. uaro-graphics.log: «chat: Enter kept».",
+          "1) Зажмите левую кнопку на строках чата и проведите через две строки: слова подсвечиваются; Ctrl+C, затем "
+          "вставьте куда угодно — те же слова, каждая строка отдельно. Щелчок по имени без движения, как и раньше, "
+          "шепчет этому человеку. uaro-graphics.log: «chat: the chosen words copied». 2) Alt+E, Shift+щелчок по "
+          "предмету (склад и тележка закрыты): «[Название]» в конце строки чата, после отправки — ссылка. 3) Правый "
+          "щелчок по имени: «Пригласить в группу» и «Добавить в друзья» работают (игра отвечает, как обычно). 4) "
+          "Шестерёнка на «Все» → «Заблокированные…»: имена, которым вы закрыли шёпот через /ex, а в чате список не "
+          "повторяется; «Разблокировать» — имя пропадает из списка. 5) Меню имени над строками: слова строк сквозь "
+          "него не видны. 6) В режиме боя (/bm) держите Enter через разговор телепортиста до самого телепорта: на "
+          "новой карте буквы — скилы, чат закрыт; с крылом так же; без /bm стрелки ведут персонажа. "
+          "uaro-graphics.log: «chat: Enter kept»."}},
         // 3.0.26-beta.6 (the chat's way B, stage 5a; the owner 13.12: the ten modern ones «надо»)
         {"chat_tabs_26b6", "3.0.26-beta.6", "interface.chat_person_tabs",
          {"Whisper tabs, your name, new lines, times, own tabs",

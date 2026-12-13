@@ -1,5 +1,6 @@
 #include "win/item_net.hpp"
 #include "win/context.hpp"
+#include "win/map_start.hpp"
 #include "win/social_card.hpp"
 #include "win/death_recap_watch.hpp"
 #include "win/ground_items.hpp"
@@ -165,6 +166,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     groundwin::packet(id, packet);  // 3.0.11-beta.283: the items on the ground
     skilldelaywin::packet(id, packet);            // 3.0.11-beta.276: the delay after the own skills
     spherewatch::packet(id, packet);              // 3.0.16-beta.8: the own spirit spheres (coins)
+    if (id == 0x0091 || id == 0x0092) noteMapMove();  // 3.0.26-beta.7: a teleport (the chat's Enter kept after it)
     combowatch::packet(id, packet);               // 3.0.16-beta.13: the own combo window
     upkeepwatch::packet(id, packet);              // 3.0.16-beta.13: broken gear, the pet's and homunculus's hunger
     tkmissionwin::packet(id, packet);             // 3.0.22-beta.4: the Taekwon mission's monster

@@ -21,7 +21,8 @@ void whispered();
 }  // namespace windowmarks
 
 // 3.0.18-beta.186: when the player last pressed Enter in the game's window (GetTickCount64; 0: never) - a new map's
-// battle-mode typing left on by an NPC's or a warp's Enter tells from the player's own
+// battle-mode typing left on by an NPC's or a warp's Enter tells from the player's own (3.0.26-beta.7: an Enter the
+// game got - one of ours kept, an NPC's or a held one's, not counted)
 uint64_t lastEnterMs();
 
 // 3.0.3-beta.6 (the user: «я хочу в игре мышкой переключатся и быстрой кнопкой»): this game's window among the

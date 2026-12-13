@@ -28,6 +28,11 @@ struct Facts {
     bool pointerOver = false;   // the pointer over the chat
     bool searching = false;     // the chat's search open (Ctrl+F)
     bool linesSelected = false; // words chosen in its lines by the mouse
+    // 3.0.26-beta.7 (players 13.12: «чат активується при вінгі або телепорті від нпц»): an NPC talks (its window
+    // open) or just stopped; a map's start running or just over (the keys of its loading screen come after it)
+    bool npcTalk = false;
+    bool justArrived = false;
+    bool held = false;  // 3.0.26-beta.7: the key's auto repeat (lParam bit 30) - a held Enter opens nothing
 };
 
 enum class Owner : uint8_t { Window, Chat, Game };
@@ -49,7 +54,8 @@ enum class Do : uint8_t {
     Fold,       // Alt+F10
     Walk,       // the arrows walk (win/key_walk)
     Act,        // Space's action (win/key_walk)
-    Copy        // the lines' chosen words copied
+    Copy,       // the lines' chosen words copied
+    Hold        // 3.0.26-beta.7: kept from the chat and the game - an NPC's, a new map's or a held Enter
 };
 Do route(Key k, const Facts& f);
 

@@ -21,6 +21,7 @@ struct Key {
     bool ctrl = false, alt = false, shift = false;
     bool chatEmpty = true;  // the chat line holds no words
     bool repeat = false;    // 3.0.18-beta.215: lParam bit 30 - the key's auto repeat (the toggle: once a press)
+    bool enterKept = false; // 3.0.26-beta.7: an NPC's or a new map's Enter (the chat's word) - no line opened
 };
 
 enum class Act : uint8_t {
