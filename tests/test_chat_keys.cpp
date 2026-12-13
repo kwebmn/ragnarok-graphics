@@ -1,4 +1,6 @@
 #include "core/chat_keys.hpp"
+
+#include <string>
 #include "test.hpp"
 
 using namespace uagfx::chatkeys;
@@ -44,6 +46,47 @@ TEST(chat_keys_table_with_the_caret) {
     CHECK(route(Key::Other, f) == Do::Pass);
     f.lineEmpty = true;
     CHECK(route(Key::End, f) == Do::Scroll);  // nothing typed: End goes to the newest line
+}
+
+// 3.0.26-beta.7 (players through the owner 13.12: «чат активується при вінгі або телепорті від нпц»; R-B3F24Y's log:
+// the battle mode on, 11 Enters 167 ms apart held through a warper's talk, its window shut, on the new map the
+// skills' letters typed into the chat): an empty line's Enter while an NPC talks or just after, just after a map's
+// start or a teleport, and a held Enter's repeats - kept from the chat and from the game (the battle mode's typing
+// switch): neither is turned on by them
+TEST(chat_keys_enter_after_an_npc_or_a_new_map_is_kept) {
+    Facts f = play();
+    f.npcTalk = true;
+    CHECK(route(Key::Enter, f) == Do::Hold);
+    CHECK(route(Key::Letter, f) == Do::Type);  // words are still typed
+    f.npcTalk = false;
+    f.justArrived = true;
+    CHECK(route(Key::Enter, f) == Do::Hold);
+    CHECK(route(Key::Letter, f) == Do::Type);
+    f.justArrived = false;
+    f.held = true;  // a held Enter's repeat
+    CHECK(route(Key::Enter, f) == Do::Hold);
+    f.held = false;
+    CHECK(route(Key::Enter, f) == Do::Open);  // a press of its own: the line opened, as ever
+    f.lineEmpty = false;  // words in the line: Enter sends them, as ever
+    f.npcTalk = f.justArrived = f.held = true;
+    CHECK(route(Key::Enter, f) == Do::Send);
+    f = writing();  // the caret in the line already: its Enter lets it go
+    f.npcTalk = f.justArrived = f.held = true;
+    CHECK(route(Key::Enter, f) == Do::LetGo);
+    f = play();  // the battle mode, its typing off: the game's switch not turned on by them
+    f.battle = true;
+    CHECK(route(Key::Enter, f) == Do::Pass);
+    f.npcTalk = true;
+    CHECK(route(Key::Enter, f) == Do::Hold);
+    f.npcTalk = false;
+    f.held = true;
+    CHECK(route(Key::Enter, f) == Do::Hold);
+    f.battleTyping = true;  // its typing on: Enter turns it off - the game's
+    CHECK(route(Key::Enter, f) == Do::Pass);
+    f = play();  // another field has the keys (a count's, the NPC's number): its Enter
+    f.otherField = f.npcTalk = f.held = true;
+    CHECK(route(Key::Enter, f) == Do::Pass);
+    CHECK(std::string(name(Do::Hold)) == "hold");
 }
 
 TEST(chat_keys_table_without_the_caret) {

@@ -2056,6 +2056,13 @@ void Context::noteGroundFactors() {
 }
 
 void Context::watchNewMapTyping() {
+    // 3.0.26-beta.7 (the owner 13.12: «чат активується при вінгі»): a teleport on the same map (a wing: no new name,
+    // no map start) watched too
+    if (const unsigned a = arrivals(); a != arrivalsSeen_) {
+        arrivalsSeen_ = a;
+        mapCameMs_ = GetTickCount64();
+        typingTold_ = 0;
+    }
     if (!mapCameMs_) return;
     const uint64_t now = GetTickCount64();
     if (now - mapCameMs_ > kTypingWatchMs) {
@@ -2080,8 +2087,8 @@ void Context::watchNewMapTyping() {
     *reinterpret_cast<volatile uint32_t*>(uintptr_t(0x772D58)) = 0;
     if (typingTold_ < 3) {
         ++typingTold_;
-        LOG_INFO("chat: the battle mode's typing off %llu ms into the new map (its field empty, no Enter of the "
-                 "player's here)", into);
+        LOG_INFO("chat: the battle mode's typing off %llu ms into the new map or a teleport (its field empty, no "
+                 "Enter of the player's here)", into);
     }
 }
 

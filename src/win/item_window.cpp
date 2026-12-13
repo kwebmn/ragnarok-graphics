@@ -1,3 +1,4 @@
+#include "win/chat_window.hpp"
 #include "win/carry_icon.hpp"
 #include "win/game_memory.hpp"
 #include "win/ui_field.hpp"
@@ -320,6 +321,7 @@ void readBag(State& s) {
             if (w != names.end()) words = w->second;
         }
         it.name = words.empty() ? "#" + id : utf8Of(widened(hotbar::spaced(words), s.codePage));
+        if (!words.empty()) it.plain = it.name;  // 3.0.26-beta.7: before its cards and slots
         // 3.0.18-beta.118 (the owner: «в вендинге не видно карт»): its cards in its name, as the game names it
         it.name = cardnames::namedFromInfo(it.name, raw, clienttables::cardWords());
         it.name = infocardwin::withSlots(it.name, it.id, raw);  // 3.0.18-beta.145: «Jur [3]»
@@ -1071,6 +1073,14 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 const int place = s.items[size_t(at)].index;
                 if (GetKeyState(VK_SHIFT) < 0) s.picked.range(shownPlaces(s), place);
                 else s.picked.toggle(place);
+                s.lastCell = -1;
+                break;
+            }
+            // 3.0.26-beta.7 (the chat's way B: a thing into the line): Shift+click, no storage or cart open - its
+            // «[Name]» at the chat line's end (a link to «Довідник» there); a double click's second press nothing more
+            if (!putTarget() && GetKeyState(VK_SHIFT) < 0 && !s.items[size_t(at)].plain.empty() &&
+                (m == WM_LBUTTONDBLCLK ? chatwin::takesWords()
+                                       : chatwin::putIntoLine("[" + s.items[size_t(at)].plain + "]"))) {
                 s.lastCell = -1;
                 break;
             }

@@ -104,6 +104,8 @@ Act Mode::key(const Key& k) {
     }
     if (modifier) return Act::Pass;
     if (k.vk == 0x0D) {
+        // 3.0.26-beta.7 (R-B3F24Y): an NPC's or a new map's Enter, a held one's repeats - no line opened
+        if (k.chatEmpty && (k.enterKept || k.repeat)) return Act::Swallow;
         typing_ = true;
         held_.clear();
         return Act::OpenChat;

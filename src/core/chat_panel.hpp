@@ -71,7 +71,10 @@ struct Texts {
     // 3.0.26-beta.6 (stage 5a): the own tabs' names (showsOwn's kinds), a tab's «Закрити вкладку», «N нових ↓» by the
     // count's form (1, 2-4, 5 and up - newerText)
     std::string ownTabs[3], closeTab, newOne, newFew, newMany;
-    std::string menu[4];      // «Шепнути», «Блокувати шепіт», «Копіювати ім'я»; .244 «Копіювати рядок»
+    std::string menu[7];      // «Шепнути», «Блокувати шепіт», «Копіювати ім'я»; .244 «Копіювати рядок»
+    // 3.0.26-beta.7 (stage 5b): menu 4 «Запросити в групу», 5 «Додати в друзі», 6 «Копіювати вибране»; the blocked
+    // list's «Заблоковані…» (the gear's menu), «Розблокувати», «Нікого не заблоковано», «Зачекайте…»
+    std::string blocked, unblock, noBlocked, waiting;
     // 3.0.11-beta.243 (the chat concept, stage 4): «Усі»'s filters - «Системні рядки», «Підібране й досвід»,
     // «Оголошення», «Торгівля»; the server's own lines shorter - «Автолут: до {1}», «Автолут вимкнено», «Показ досвіду
     // ввімкнено» / «вимкнено», «Показ зені ввімкнено» / «вимкнено», «Досвід: Base +{1} · Job +{2}»
@@ -228,6 +231,12 @@ struct TabRef {
     std::string person;
     int own = -1;
 };
+// 3.0.26-beta.7 (the chat's way B, stage 5b): a place in the rows - a row (of the rows; -1 none) and a byte of its
+// words (its pieces' texts one after another)
+struct Spot {
+    int row = -1;
+    size_t at = 0;
+};
 struct Show {
     Tab tab = Tab::All;
     int scroll = 0;  // rows up from the newest
@@ -248,6 +257,12 @@ struct Show {
     // 3.0.11-beta.243: «Усі»'s filters (kHide*), their menu open, pointed at; the line pointed at (its time), the clock
     int hide = 0;
     bool filtersOpen = false, hoverFilters = false;
+    // 3.0.26-beta.7 (stage 5b): the rows' words chosen by the mouse (row -1 none); the blocked list (the server's
+    // 0x00d4; «Зачекайте…» while asked) and its pointed parts
+    Spot selA, selB;
+    std::vector<std::string> blocked;
+    bool blockedWaiting = false, hoverBlocked = false;
+    int hoverUnblock = -1;
     bool hoverSearch = false;  // 3.0.18-beta.105
     bool hoverFold = false, folded = false;  // 3.0.22-beta.48
     int hoverFilter = -1, hoverRowLine = -1;
@@ -283,6 +298,9 @@ struct Layout {
     panel::Box menu;
     std::vector<panel::Box> items;
     panel::Box filtersButton, filtersMenu;  // 3.0.11-beta.243
+    // 3.0.26-beta.7: the gear's menu's «Заблоковані…»; the blocked list's «Розблокувати», one a name
+    panel::Box blockedItem;
+    std::vector<panel::Box> popupSide;
     panel::Box searchButton;  // 3.0.18-beta.105: the tabs' row's magnifier, left of the gear (every tab)
     panel::Box foldButton;    // 3.0.22-beta.48: «—» left of the magnifier
     panel::Box bar;  // 3.0.11-beta.245 (the owner: «в чате нету скрола»): the history's scroll bar's track
@@ -302,6 +320,7 @@ constexpr int kWidth = 520, kLeastWidth = 360, kMostWidth = 900, kLeastRows = 4,
 constexpr size_t kPopupMost = 8;  // 3.0.26-beta.5: the whisper list's names
 // 3.0.26-beta.6: Show::popup's lists - the classic look's round buttons', «+»'s kinds, a person's or own tab's menu
 constexpr int kPopupWhispers = 1, kPopupChannels = 2, kPopupAddTab = 3, kPopupTab = 4;
+constexpr int kPopupBlocked = 5;  // 3.0.26-beta.7: the blocked list, under «Усі»'s gear
 constexpr size_t kPersonTabs = 4;  // the people's tabs at most
 // 3.0.26-beta.3 (a player's chat past the screen's left edge, the game 960x540 at 200 %): the width (at scale 1) the
 // screen takes - its margins 10 each side at `scale`; under the corner's least if it must
@@ -318,7 +337,8 @@ enum class Part : uint8_t {
     Fold,    // 3.0.22-beta.48: «—» - folded to its newest line, or back
     // 3.0.26-beta.5 (stage 4): ▲ ▼, the whisper's name field, the round buttons, an item of their list
     Up, Down, NameField, Whispers, Channels, Popup,
-    AddTab  // 3.0.26-beta.6: «+» after the tabs - an own tab's list
+    AddTab,  // 3.0.26-beta.6: «+» after the tabs - an own tab's list
+    Blocked, Unblock  // 3.0.26-beta.7: the gear's menu's «Заблоковані…», a name's «Розблокувати»
 };
 // 3.0.11-beta.245: the scroll bar - its thumb for `total` rows (w 0: all of them shown), the scroll (rows up from the
 // newest) the cursor's y on its track gives (the thumb's middle there)
@@ -332,7 +352,8 @@ int scrollBy(int scroll, int most, int rows, ScrollKey key);
 // ходьбы»): the game's field always has the keys in play - the chat is «taken up» only by a click on it, Enter on an
 // empty line or a letter typed; let go by Enter (sending or on an empty line again), Esc and a click away. Only then
 // do ↑ ↓ (its history, the line) go to it - else to walking
-enum class EngageEvent : uint8_t { ClickOnChat, ClickAway, Enter, Escape, Letter };
+// 3.0.26-beta.7: NewMap - a map's start (a wing, an NPC's teleport) lets it go unless words wait in its line
+enum class EngageEvent : uint8_t { ClickOnChat, ClickAway, Enter, Escape, Letter, NewMap };
 bool engagedAfter(bool engaged, EngageEvent e, bool lineEmpty);
 bool arrowsToChat(bool engaged, bool fieldHasKeys);
 // 3.0.24-beta.46 (the owner: «чтобы чат хранил историю и кнопки верх вниз в окне чата работали. в строке», «как в
@@ -362,8 +383,10 @@ private:
 // chat folded to its newest line (its tabs and its field kept); the tabs' «—» goes there and back
 constexpr int kHeights[] = {7, 12, 4, 1};
 constexpr int kHeightCount = 4, kFoldedHeight = 3;
-// 3.0.11-beta.244: a menu's item - by its place, the action it does (0 whisper, 1 block, 2 copy the name, 3 the line)
+// 3.0.11-beta.244: a menu's item - by its place, the action it does (0 whisper, 1 block, 2 copy the name, 3 the line;
+// 3.0.26-beta.7: 4 into the party, 5 a friend, 6 the chosen words); their count
 int menuAction(const Show& sh, int index);
+int menuCount(const Show& sh);
 struct Hit {
     Part part = Part::None;
     int index = -1;  // a tab's; a name's line (of the rows' lines)
@@ -381,6 +404,7 @@ struct Words {
     float px = 12;
     bool bold = false;
     Align align = Align::Left;
+    bool top = false;  // 3.0.26-beta.7: a menu's (a name's, the gear's) - the sheet's top layer, over the rows' words
 };
 std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const Input& in, const Show& sh,
                          const Texts& t, const Measure& m);
@@ -403,6 +427,7 @@ struct View {
     uint32_t chipRgb = 0, caretRgb = 0;
     panel::Box chevron, caret, thumb;
     panel::Box chosen;  // 3.0.26-beta.3: the own line's chosen words
+    std::vector<panel::Box> selection;  // 3.0.26-beta.7: the rows' chosen words, a box a row
     std::vector<Underline> underlines;
     std::vector<panel::Box> pills;  // 3.0.24-beta.55: the repeats' grounds on the rows shown
     // 3.0.26-beta.5 (stage 4, «Класичний»): the chip's dot in the colour the line will be in
@@ -440,5 +465,19 @@ Anchor anchorOf(const std::vector<Row>& rows, const std::vector<uint32_t>& seria
 int scrollTo(const Anchor& a, const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int fallback);
 std::vector<uint32_t> serialsOf(const std::vector<const Line*>& lines);
 std::string newerText(int count, const Texts& t);  // «↓» alone at none
+
+// ---- 3.0.26-beta.7 (the chat's way B, stage 5b; the owner 13.12: the ten modern ones «надо») ----
+std::string rowText(const Row& row);  // its pieces' texts one after another
+// The place under (x, y), the chat's own: above the rows - the first shown one's start; below - the last one's end;
+// the nearest letters' edge by `m`
+Spot spotAt(const Layout& L, const std::vector<Row>& rows, int scroll, float x, float y, const Measure& m);
+// The words between two places (either order) as they read: a line's rows one after another (their spaces kept, a
+// long word's pieces joined), «\n» between lines; the spaces at a line's end dropped
+std::string selectedText(const std::vector<Row>& rows, Spot a, Spot b);
+bool hasSelection(const Show& sh);  // words chosen (two places apart)
+// A row as its line's serial and its row in that line (Anchor) and back (-1 gone) - the chosen words' ends kept
+// while the rows are made again
+Anchor anchorAt(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int row);
+int rowOf(const Anchor& a, const std::vector<Row>& rows, const std::vector<uint32_t>& serials);
 
 }  // namespace uagfx::chatpanel

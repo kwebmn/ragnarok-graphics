@@ -38,6 +38,15 @@ void setLook(bool classic);
 void setMention(int way);
 void setTimes(bool on);
 void setPersonTabs(bool on);
+// 3.0.26-beta.7 (stage 5b) for the key hints: words chosen in its rows; how many times they were copied (Ctrl+C or the
+// menu) and things put into its line (putIntoLine); its line taking words (the chat shown)
+bool wordsChosen();
+uint32_t copies();
+uint32_t puts();
+bool takesWords();
+// 3.0.26-beta.7 (R-B3F24Y): an Enter now an NPC's (its talk open or just over) or a new map's or a teleport's - the
+// walk mode opens no line by it
+bool enterKept();
 // The own line for the pad's keyboard (win/osk_window): on, its words, new words, sent (every piece by the chat
 // window's own Enter)
 bool ownLineOn();

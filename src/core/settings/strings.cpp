@@ -11110,6 +11110,16 @@ constexpr Entry kTexts[] = {
      "Вимкнено — увесь шепіт лише в «Шепіт».",
      "До четырёх вкладок после «Шёпот», по одной на человека, в порядке появления; правый клик закрывает вкладку. "
      "Выключено — весь шёпот только в «Шёпот»."},
+    // 3.0.26-beta.7 (the chat's way B, stage 5b)
+    {Text::ChatMenuInvite, "Invite to the party", "Запросити в групу", "Пригласить в группу"},
+    {Text::ChatMenuFriend, "Add as a friend", "Додати в друзі", "Добавить в друзья"},
+    {Text::ChatMenuCopyChosen, "Copy the chosen words", "Копіювати вибране", "Копировать выделенное"},
+    {Text::ChatBlocked, "Blocked…", "Заблоковані…", "Заблокированные…"},
+    {Text::ChatUnblock, "Unblock", "Розблокувати", "Разблокировать"},
+    {Text::ChatNoBlocked, "Nobody is blocked", "Нікого не заблоковано", "Никто не заблокирован"},
+    {Text::ChatWaiting, "Wait…", "Зачекайте…", "Подождите…"},
+    {Text::KeyHintCopyChosen, "copy the chosen words", "копіювати вибране", "копировать выделенное"},
+    {Text::KeyHintToChat, "into the chat's line", "у рядок чату", "в строку чата"},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels

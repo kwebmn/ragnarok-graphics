@@ -53,6 +53,10 @@ Bytes partyInvite(uint32_t account);
 // 3.0.24-beta.32 (the server's 0x02c4 handler of 27.11): a player asked into the party by name - 0x02c4 <name>.24B
 // (the game's code page), its spaces trimmed; none ({}) for no name or one past 23 bytes
 Bytes partyInviteByName(const std::string& gameName);
+// 3.0.26-beta.7 (the chat's blocked list): the names whose whispers are refused, asked - 0x00d3 (the server's answer
+// 0x00d4); one let through again (the game's «/in Name») - 0x00cf <name>.24B <type>.B, type 1 (0 refuses: «/ex»)
+Bytes whisperListAsk();
+Bytes whisperAllow(const std::string& gameName);
 Bytes tradeOk();
 Bytes tradeCancel();
 Bytes tradeCommit();

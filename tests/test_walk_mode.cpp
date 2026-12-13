@@ -99,6 +99,31 @@ TEST(walk_mode_chat) {
     CHECK(!m.typing() && m.on());
 }
 
+// 3.0.26-beta.7 (R-B3F24Y; the owner 13.12: «чат активується при вінгі або телепорті від нпц»): an NPC's or a new
+// map's Enter (the chat's word) and a held Enter's repeats open no line - the mode walks on
+TEST(walk_mode_enter_after_an_npc_or_held_opens_nothing) {
+    walkmode::Mode m;
+    m.set(true);
+    Key enter = down(0x0D, 0x1C);
+    enter.enterKept = true;
+    CHECK(m.key(enter) == Act::Swallow);
+    CHECK(!m.typing() && m.on());
+    enter.enterKept = false;
+    enter.repeat = true;
+    CHECK(m.key(enter) == Act::Swallow);
+    CHECK(!m.typing());
+    enter.repeat = false;
+    CHECK(m.key(enter) == Act::OpenChat);  // a press of its own: as ever
+    CHECK(m.typing());
+    enter.repeat = true;  // held on: the line sent (an empty one: nothing), the mode walks again - then nothing more
+    CHECK(m.key(enter) == Act::Send);
+    CHECK(m.key(enter) == Act::Swallow);
+    CHECK(!m.typing() && m.on());
+    Key words = down(0x0D, 0x1C, false);  // words left in the line: Enter opens it to them, as ever
+    words.enterKept = true;
+    CHECK(m.key(words) == Act::OpenChat);
+}
+
 TEST(walk_mode_set_and_lost) {
     walkmode::Mode m;
     m.set(true);

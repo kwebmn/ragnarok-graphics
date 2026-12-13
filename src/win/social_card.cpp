@@ -693,4 +693,7 @@ bool box(int& x, int& y, int& w, int& h) {
     return true;
 }
 
+void inviteToParty(const std::string& utf8Name) { inviteByName(state(), utf8Name); }  // 3.0.26-beta.7
+void askToBeFriends(const std::string& utf8Name) { askFriend(state(), utf8Name); }
+
 }  // namespace uagfx::win::socialcardwin

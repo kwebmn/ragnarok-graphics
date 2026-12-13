@@ -20,6 +20,8 @@ namespace uagfx::keyhint {
 // found nothing fit for under the cursor (the usual view)
 // 3.0.25-beta.48 (the owner 12.12 «2 делай»): Sleigh - Santa's sleigh can fly now (the driver's word: its box, the
 // night, the holiday's days, the 3D view outdoors, Direct3D 12): Ctrl+Shift+S calls it at once; after all the others
+// 3.0.26-beta.7 (the chat's way B, stage 5b): ChatCopy - words chosen in the chat's rows (Ctrl+C copies them);
+// ChatItem - the bag open, the chat's line taking words, no storage or cart (Shift+click: a thing's «[Name]» into it)
 enum class Moment : uint8_t {
     View3dWindow,
     View3dSkill,
@@ -29,12 +31,14 @@ enum class Moment : uint8_t {
     TimeLapse,
     View3d,
     ItemPicks,
+    ChatCopy,
+    ChatItem,
     Sleigh,
     Count
 };
 constexpr int kMoments = int(Moment::Count);
 const char* keyOf(Moment m);  // "view3d_window", "view3d_skill", "smart_cast", "free_flight", "free_camera_points",
-                              // "time_lapse", "view3d", "item_moves", "sleigh_now"
+                              // "time_lapse", "view3d", "item_moves", "chat_copy", "chat_item", "sleigh_now"
 
 // What the game is in this frame
 struct Now {
@@ -51,6 +55,9 @@ struct Now {
     bool flying = false;      // and its flight on
     int lapse = 0;            // Ctrl+Shift+T: 0 off, 1 the time running, 2 stopped
     bool sleighReady = false; // 3.0.25-beta.48: Santa's sleigh can fly now (Ctrl+Shift+S)
+    bool chatChosen = false;  // 3.0.26-beta.7: words chosen in the chat's rows
+    bool bagOpen = false;     // the bag («Речі») open
+    bool chatLine = false;    // the chat's line takes words (the chat shown)
 };
 std::array<bool, kMoments> momentsOf(const Now& n);
 

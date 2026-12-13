@@ -20,6 +20,9 @@ constexpr uint32_t kExitSlot = 0x69F394, kExit = 0x559B60;
 
 volatile LONG g_starting = 0;
 volatile LONG g_starts = 0;
+volatile ULONGLONG g_endedAt = 0;  // 3.0.26-beta.7 (the game's thread alone writes these)
+volatile LONG g_moves = 0;
+volatile ULONGLONG g_movedAt = 0;
 
 uint32_t __attribute__((thiscall)) mapStart(void* mode, const char* map) {
     InterlockedIncrement(&g_starts);
@@ -27,6 +30,7 @@ uint32_t __attribute__((thiscall)) mapStart(void* mode, const char* map) {
     cameraBeforeMapStart();  // 3.0.11-beta.184: the camera as left last time into the game's slots, once
     const uint32_t result = reinterpret_cast<StartFn>(uintptr_t(kStart))(mode, map);
     InterlockedDecrement(&g_starting);
+    g_endedAt = GetTickCount64();
     cameraAfterMapStart(uint32_t(reinterpret_cast<uintptr_t>(mode)));  // the map's own outdoor flag known now
     return result;
 }
@@ -76,5 +80,14 @@ bool installMapStartHook() {
 bool mapStarting() { return g_starting != 0; }
 
 unsigned mapStarts() { return unsigned(g_starts); }
+
+void noteMapMove() {
+    InterlockedIncrement(&g_moves);
+    g_movedAt = GetTickCount64();
+}
+
+unsigned arrivals() { return unsigned(g_starts) + unsigned(g_moves); }
+
+unsigned long long arrivedAt() { return g_endedAt > g_movedAt ? g_endedAt : g_movedAt; }
 
 }  // namespace uagfx::win
