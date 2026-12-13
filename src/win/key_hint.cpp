@@ -44,6 +44,7 @@ struct State {
     int lapseWas = 0;  // 3.0.22-beta.24: Ctrl+Shift+T's state the last frame
     uint32_t sleighCalls = 0;  // 3.0.25-beta.48: Ctrl+Shift+S's presses so far
     uint32_t copies = 0, puts = 0;  // 3.0.26-beta.7: the chat's chosen words copied, things put into its line
+    bool chosenWas = false;  // 3.0.26-beta.11: words chosen in the chat's rows the last frame
     kh::Moment last = kh::Moment::Count;
     int told = 0;
 };
@@ -130,7 +131,10 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         const uint32_t copies = chatwin::copies(), puts = chatwin::puts();  // 3.0.26-beta.7
         done[size_t(kh::Moment::ChatCopy)] = copies != s.copies;
         done[size_t(kh::Moment::ChatItem)] = puts != s.puts;
-        done[size_t(kh::Moment::ChatChoose)] = n.chatChosen;  // 3.0.26-beta.10: words chosen by the drag
+        // 3.0.26-beta.10: words chosen by the drag; 3.0.26-beta.11 (its «learned» line told again at every change
+        // while they stayed chosen): when they come to be
+        done[size_t(kh::Moment::ChatChoose)] = n.chatChosen && !s.chosenWas;
+        s.chosenWas = n.chatChosen;
         s.copies = copies, s.puts = puts;
         done[size_t(kh::Moment::ItemPicks)] =
             n.itemsShared && storagewin::pickedCount() + cartwin::pickedCount() + itemswin::pickedCount() > 0;
