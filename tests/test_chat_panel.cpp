@@ -1102,3 +1102,60 @@ TEST(chat_rows_and_line_presses_are_the_chats) {
     for (const Part p : {Part::None, Part::Tab, Part::Body, Part::Mode, Part::AddTab, Part::Search, Part::NameField})
         CHECK(!pressIsChats(p));
 }
+
+// 3.0.26-beta.14 (the owner 13.12: «кнопка микрофон у чата»): the microphone - a third round button left of the two in
+// the classic strip, at the line's right in the card; none without [interface] chat_voice; a click on it is Voice
+TEST(chat_voice_button_in_both_looks) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    sh.look = Look::Classic;
+    Input in;
+    in.own = true;
+    in.typing = true;
+    in.text = "tak";
+    in.counter = "3 / 70";
+    Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    CHECK(L.voiceButton.w == 0);  // off: none
+    in.voice = true;
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    const panel::Box parts[] = {L.name, L.mode, L.field, L.counter, L.voiceButton, L.whispersButton, L.channelsButton};
+    for (const panel::Box& b : parts) CHECK(insideOf(b, L.input));
+    for (size_t i = 1; i < std::size(parts); ++i) CHECK(parts[i - 1].x + parts[i - 1].w <= parts[i].x + 0.01f);
+    CHECK(L.voiceButton.w > 0 && L.voiceButton.w == L.whispersButton.w);
+    CHECK(hitTest(L, {}, sh, L.voiceButton.x + L.voiceButton.w / 2, L.voiceButton.y + L.voiceButton.h / 2).part ==
+          Part::Voice);
+    Show modern;
+    const Layout M = layout(0, 700, 1.0f, 8, false, modern, in, t, m, 520);
+    CHECK(M.voiceButton.w > 0);
+    CHECK(insideOf(M.voiceButton, M.input));
+    CHECK(M.field.x + M.field.w <= M.voiceButton.x);
+    CHECK(M.counter.x + M.counter.w <= M.voiceButton.x + 0.01f);
+    CHECK(hitTest(M, {}, modern, M.voiceButton.x + 2, M.voiceButton.y + 2).part == Part::Voice);
+}
+
+// Its bar over the rows' bottom left - the countdown, or why it stopped; a click on it is VoiceBar; its words on the
+// sheet's top layer (over the rows' words)
+TEST(chat_voice_bar_over_the_rows) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    for (const Look look : {Look::Classic, Look::Modern}) {
+        Show sh;
+        sh.look = look;
+        Input in;
+        in.own = true;
+        in.voice = true;
+        in.voiceBar = "Sends in 2 s - Esc cancels";
+        const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+        CHECK(L.voiceBar.w > 0);
+        CHECK(insideOf(L.voiceBar, L.lines));
+        CHECK(std::fabs(L.voiceBar.y + L.voiceBar.h - (L.lines.y + L.lines.h)) < 0.01f);
+        CHECK(hitTest(L, {}, sh, L.voiceBar.x + 4, L.voiceBar.y + 4).part == Part::VoiceBar);
+        bool onTop = false;
+        for (const Words& w : words(L, {}, in, sh, t, m))
+            if (w.text == in.voiceBar) onTop = w.top;
+        CHECK(onTop);
+        in.voiceBar.clear();
+        CHECK(layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520).voiceBar.w == 0);
+    }
+}

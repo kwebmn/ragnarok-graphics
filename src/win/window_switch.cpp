@@ -228,6 +228,7 @@ LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     if (g_switch) {
         if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN || m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN)
             uapad::runtime::noteKeysOrMouse(m != WM_KEYDOWN && m != WM_SYSKEYDOWN);  // 3.0.11-beta.86: keys' names back
+        if (chatwin::voiceKey(m, wp, lp)) return 0;  // 3.0.26-beta.14: Esc cancels a heard phrase before all
         if (hudedit::key(m, wp, lp)) return 0;
         if (referencewin::fieldKey(m, wp, lp)) return 0;  // 3.0.18-beta.239: «Довідник»'s keys while it types
         if (uaui::key(m, wp, lp)) return 0;  // 3.0.18-beta.59: a field of uaUI's has the focus  // 3.0.11-beta.75: Ctrl+Shift+L - «Розміщення інтерфейсу», its Esc

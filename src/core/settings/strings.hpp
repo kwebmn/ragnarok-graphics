@@ -1216,6 +1216,11 @@ enum class Text : uint16_t {
     // 3.0.26-beta.7 (stage 5b): the name menu's party, friend and the chosen words; the blocked list; two key hints
     ChatMenuInvite, ChatMenuFriend, ChatMenuCopyChosen, ChatBlocked, ChatUnblock, ChatNoBlocked, ChatWaiting,
     KeyHintCopyChosen, KeyHintToChat,
+    // 3.0.26-beta.14: the chat's microphone - its two settings, the bar's words over the line, why it stopped
+    InterfaceChatVoice, InterfaceChatVoiceHint, InterfaceChatVoiceLanguage, InterfaceChatVoiceLanguageHint,
+    ChatVoiceLanguageAuto, ChatVoiceLanguageRussian, ChatVoiceLanguageEnglish, ChatVoiceStarting, ChatVoiceListening,
+    ChatVoiceSendIn, ChatVoiceKept, ChatVoiceNoSpeech, ChatVoicePrivacy, ChatVoiceLanguage, ChatVoiceMicrophone,
+    ChatVoiceNetwork, ChatVoiceQuiet, ChatVoiceOther, ChatVoiceOn, ChatVoiceOff,
     SocialPartyNameField, SocialCreateButton,  // 3.0.24-beta.51 (the audit 28.11, C6): no party - its name, the button
     // 3.0.24-beta.55 (the audit 28.11, I5): the item descriptions' table labels and the elements in the player's words
     CardLabelWeight, CardLabelJobs, CardLabelClass, CardLabelLevel, CardLabelKind, CardLabelDefense,

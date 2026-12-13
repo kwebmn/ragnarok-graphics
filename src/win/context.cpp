@@ -936,6 +936,7 @@ void Context::behind() {
     // too (uaRO.exe 0x5A0180 - only its drawing is skipped), so what is queued here goes out
     mapEntryFrame(config.connection, window);
     nettrailwin::frame(config.reportDisconnects, map_, drivenOverMcp());  // a drop's file: behind, not in front
+    chatwin::voiceBehind(window);  // 3.0.26-beta.14: the chat's microphone paused while the game is out of sight
 }
 
 // 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone (3.0.18-beta.189, for
@@ -1440,6 +1441,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     chatwin::setTimes(config.chatTimes);
     chatwin::setPersonTabs(config.chatPersonTabs);
     chatwin::setEventsOneRow(config.chatEventsOneRow);  // 3.0.26-beta.8
+    chatwin::setVoice(config.chatVoice, config.chatVoiceLanguage);  // 3.0.26-beta.14
     chatwin::setColours(config.chatParty, config.chatGuild, config.chatOwn, config.chatOthers);  // 3.0.13-beta.3
     chatwin::frame(window, ui.chat, gameCodePage(config), pk, pw, ph);
     g_parts.mark("chatwin", nowMs());

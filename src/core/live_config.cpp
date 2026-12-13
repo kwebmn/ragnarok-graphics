@@ -257,6 +257,16 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
             change("chat_events_one_row", flag(running.chatEventsOneRow), flag(file.chatEventsOneRow)));
         n.chatEventsOneRow = file.chatEventsOneRow;
     }
+    if (file.chatVoice != running.chatVoice) {  // 3.0.26-beta.14
+        u.applied.push_back(change("chat_voice", flag(running.chatVoice), flag(file.chatVoice)));
+        n.chatVoice = file.chatVoice;
+    }
+    if (file.chatVoiceLanguage != running.chatVoiceLanguage) {
+        const auto tag = [](const std::string& t) { return t.empty() ? std::string("auto") : t; };
+        u.applied.push_back(
+            change("chat_voice_language", tag(running.chatVoiceLanguage), tag(file.chatVoiceLanguage)));
+        n.chatVoiceLanguage = file.chatVoiceLanguage;
+    }
     if (file.chatTimes != running.chatTimes) {
         u.applied.push_back(change("chat_times", flag(running.chatTimes), flag(file.chatTimes)));
         n.chatTimes = file.chatTimes;
