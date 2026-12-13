@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.26-beta.7 — what's new · 2026-12-13
+
+- **The chat after a teleport.** After a wing or an NPC's teleport the chat no longer turns on by itself. An Enter pressed in an NPC's talk, right after it, on the loading screen or held down (its auto repeat) no longer opens the chat line nor turns the battle mode's (/bm) typing on — the letters are the skills again. On a new map and after a teleport on the same map the chat is let go unless words wait in its line. The walk mode likewise.
+- **Mouse selection.** Hold the left button on the chat's lines and drag — the words are chosen, across lines too. Ctrl+C or right click → «Copy the chosen words» copies them as they read. A click on a name or a link without moving works as before. Dragging in the input line chooses its words too.
+- **An item into the line.** Open «Items» (Alt+E) and Shift+click a thing — «[Name]» appears at the end of the chat line; for players with this driver it is a link to «Reference». While the storage or the cart is open, Shift+click picks things as before.
+- **The name menu.** Right click a name in the chat: «Whisper», «Invite to the party», «Add as a friend», «Copy the name», «Copy the line», «Block whispers».
+- **Blocked.** The gear over the lines on «All» → «Blocked…»: the server's list of the ones whose whispers you refuse (/ex). «Unblock» by a name lets their whispers in again (as /in).
+- The name menu and the gear's menu are drawn over the lines now — the lines' words no longer show through them.
+- Key hints at the bottom of the screen: «Ctrl+C — copy the chosen words» when words are chosen in the chat; «Shift+click — into the chat's line» while «Items» is open.
+
 # uaRO Graphics 3.0.26-beta.6 — what's new · 2026-12-13
 
 - **Whisper tabs per person.** Someone whispers you - a tab with their name appears after «Whisper»:
