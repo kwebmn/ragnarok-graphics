@@ -86,6 +86,39 @@ const std::vector<Check>& all() {
           "— в строку идёт пробел; ни разговора с NPC, ни хода к нему. «Пробел — действие» (Alt+O → «Управление» → "
           "«Клавиши») теперь по умолчанию выключен; включённый — пробел в пустой строке снова действует, в "
           "uaro-graphics.log «keys: Space acts on MAP ...». В режиме ходьбы (`) пробел бьёт, как и раньше."}},
+        // 3.0.26-beta.3 (the chat's way B, approved 13.12 - «Б», «стрелки работают в чате когда там курсор»,
+        // «следующий канал»): the chat's own line, one owner of the keys
+        {"chat_own_line_26b3", "3.0.26-beta.3", "interface.chat_own_line",
+         {"The chat's own line: the caret decides",
+          "Власний рядок чату: курсор вирішує",
+          "Собственная строка чата: курсор решает"},
+         {"The new chat on. 1) Type a letter anywhere in the world - it goes into the chat's line and the caret "
+          "blinks; ← → move it, ↑ ↓ bring the lines sent before. 2) Click the world (or Esc) - the caret goes, the "
+          "words stay; now the arrows walk (with «Walking with the arrows», Alt+O → «Controls» → «Keys»). A click "
+          "in the line brings the caret back where you clicked. 3) Shift+arrows or the mouse choose words; Ctrl+A, "
+          "Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+← →. 4) Over 70 letters (up to 255) the line goes as several, cut "
+          "between words; «N / 70» at its right. 5) Tab - the next channel, Ctrl+Enter - to the party, «/w Name "
+          "words» and «/r» as before. 6) The game's battle mode: Enter opens and closes the typing as before. The pad's "
+          "keyboard types into the same line. uaro-graphics.log: «chat: the own line sent». Off: Alt+O → "
+          "«Interface» → «Chat» → «The chat's own input line» - the game's field as before.",
+          "Новий чат увімкнено. 1) Наберіть літеру будь-де у світі — вона йде в рядок чату, курсор блимає; ← → "
+          "водять його, ↑ ↓ повертають надіслані рядки. 2) Клацніть по світу (або Esc) — курсора немає, слова "
+          "лишаються; тепер стрілки ведуть персонажа (з «Ходьба стрілками», Alt+O → «Керування» → «Клавіші»). "
+          "Клацання в рядку повертає курсор туди, де клацнули. 3) Shift+стрілки або миша виділяють слова; Ctrl+A, "
+          "Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+← →. 4) Понад 70 літер (до 255) рядок іде кількома, розрізаний між "
+          "словами; праворуч «N / 70». 5) Tab — наступний канал, Ctrl+Enter — у групу, «/w Ім'я слова» і «/r» — як "
+          "раніше. 6) Бойовий режим гри: Enter відкриває й закриває набір, як раніше. Клавіатура геймпада пише в той "
+          "самий рядок. uaro-graphics.log: «chat: the own line sent». Вимкнути: Alt+O → «Інтерфейс» → «Чат» → "
+          "«Власний рядок введення чату» — поле гри, як раніше.",
+          "Новый чат включён. 1) Наберите букву где угодно в мире — она идёт в строку чата, курсор мигает; ← → "
+          "водят его, ↑ ↓ возвращают отправленные строки. 2) Щёлкните по миру (или Esc) — курсора нет, слова "
+          "остаются; теперь стрелки ведут персонажа (с «Ходьба стрелками», Alt+O → «Управление» → «Клавиши»). "
+          "Щелчок в строке возвращает курсор туда, где щёлкнули. 3) Shift+стрелки или мышь выделяют слова; Ctrl+A, "
+          "Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+← →. 4) Больше 70 букв (до 255) строка уходит несколькими, разрезанная "
+          "между словами; справа «N / 70». 5) Tab — следующий канал, Ctrl+Enter — в группу, «/w Имя слова» и «/r» — "
+          "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
+          "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
+          "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
         // 3.0.25-beta.48 (the owner 12.12 «2 делай»): Ctrl+Shift+S - Santa's sleigh called at once, for filming
         {"sleigh_key_25b48", "3.0.25-beta.48", "effects.holiday_sleigh",
          {"Ctrl+Shift+S calls Santa's sleigh at once",

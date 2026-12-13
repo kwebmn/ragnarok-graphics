@@ -2452,3 +2452,11 @@ TEST(config_space_acts_only_when_switched_on_the_keys_type_in_the_chat) {
     CHECK(!parseConfig("").spaceAction);
     CHECK(parseConfig("[interface]\nspace_action = 1\n").spaceAction);  // one who switched it on keeps it
 }
+
+// 3.0.26-beta.3 (the chat's way B, stage 2): [interface] chat_own_line - the chat's own line (1, the default); 0 the
+// game's field as before
+TEST(config_reads_the_chat_own_line) {
+    CHECK(noUi("").chatOwnLine);
+    CHECK(!noUi("chat_own_line = 0\n").chatOwnLine);
+    CHECK(noUi("chat_own_line = 1\n").chatOwnLine);
+}

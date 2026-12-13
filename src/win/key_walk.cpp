@@ -120,7 +120,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
     g.enabled = s.enabled;
     const std::string map = readGameMap();
     g.inGame = !map.empty();
-    g.chatEmpty = chatwin::inputEmpty() && !chatwin::engaged();  // 3.0.23-beta.14: taken up: its arrows
+    g.chatEmpty = chatwin::arrowsFree();  // 3.0.26-beta.3: no caret in the chat's line (3.0.23-beta.14: taken up)
     g.modifier = modifier();
     g.otherField = !chatwin::focusInChat();  // the final review: a count's or a name's field keeps its arrows
     if (!uagfx::keywalk::arrowWalks(g)) return false;
