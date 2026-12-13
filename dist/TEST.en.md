@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.2 — what's new · 2026-12-13
+
+- **The chat's «Guild» tab was empty:** the guild's words came as the game's own lines - in «All» alone, unmarked. Now they come as «[Guild] Name: words» in the guild's colour, in «All» and in «Guild».
+- **Space in the empty chat line called NPCs:** without the walk mode, Space with the line empty acted (the target, loot, a monster, the NPC near) - in a town that was a talk with the nearest NPC. «Space acts» is now off by default: without the walk mode the keys type in the chat, as in the original game. To switch it back on: Alt+O → «Controls» → «Keys» → «Space acts». In the walk mode Space attacks as before.
+
 # uaRO Graphics 3.0.26-beta.1 — what's new · 2026-12-13
 
 - **«Cart» after a character change:** entering with another character through the character select, «Cart» showed the things of the previous character's cart (the right number in its title, someone else's things in its cells too). Now the things, the cart and the storage are read anew as the map is entered (R-B4Q3S8).
