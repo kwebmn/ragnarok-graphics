@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.17 — what's new · 2026-12-13
+
+- Chat microphone, «Auto»: a short phrase Whisper can't decide between Ukrainian and Russian now goes in the game's interface language. Before, short Ukrainian phrases sometimes came out Russian.
+- uaro-graphics.log: each «Auto» phrase's odds for the three languages. The words themselves are never written there.
+
 # uaRO Graphics 3.0.26-beta.16 — what's new · 2026-12-13
 
 - The chat's microphone now takes speech down right on your PC - with the Whisper model, not Windows' recogniser. Ukrainian, Russian and English; no internet and no Windows speech packs needed, and what you say goes nowhere. The model (182 MB) is downloaded once: Alt+O → Interface → Chat → turn on «Voice input in the chat (a microphone)» - a «Download (182 MB)» button appears after the switch. While it downloads, the row shows the per cent; «Stop» keeps what came, and the next download goes on from there.
