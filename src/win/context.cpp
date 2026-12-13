@@ -930,6 +930,12 @@ void Context::behind() {
     // while driven over the MCP, as its presents say (drivenOverMcp) - this timer and they took turns till now
     notifier::frame(window, drivenOverMcp(), mainWindow_, config);  // 3.0.4-beta.3
     answercard::behind(window);                                       // 3.0.9-beta.4: a new answer told from behind
+    // 3.0.26-beta.13 (R-B3F24Y, R-QCJNUC: one tester's full screen, «Одразу в гру» and away at once): the way onto a
+    // map - a quick restart's held selection, its pings - lived in the presents: behind, the selection never went and
+    // the character server closed the quiet connection a minute on; the game's login loop polls its connection behind
+    // too (uaRO.exe 0x5A0180 - only its drawing is skipped), so what is queued here goes out
+    mapEntryFrame(config.connection, window);
+    nettrailwin::frame(config.reportDisconnects, map_, drivenOverMcp());  // a drop's file: behind, not in front
 }
 
 // 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone (3.0.18-beta.189, for
