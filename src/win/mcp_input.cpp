@@ -129,7 +129,7 @@ mcp::CallResult type(const Game& g, const std::string& utf8, unsigned codePage) 
 
 namespace {
 
-mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool right, bool twice) {
+mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool right, bool twice, bool shift) {
     RECT c{};
     GetClientRect(g.window, &c);  // this thread's points, as the game's thread and the pad count them
     int cx = 0, cy = 0;
@@ -151,19 +151,25 @@ mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool r
     Sleep(30);
     const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;  // the device's buttons, as the claims count them
     const uint8_t device = uint8_t(right != swapped ? 2 : 1);
+    if (shift) {  // 3.0.26-beta.10: as the keys' Shift - the game's GetAsyncKeyState and its thread's key state
+        uapad::remote::setMods(false, true, false);
+        Sleep(20);
+    }
+    const WPARAM held = WPARAM(right ? MK_RBUTTON : MK_LBUTTON) | (shift ? MK_SHIFT : 0);
     bool told = true;
     for (int i = 0; i < (twice ? 2 : 1); ++i) {
         const UINT downMsg = right ? (i ? WM_RBUTTONDBLCLK : WM_RBUTTONDOWN) : (i ? WM_LBUTTONDBLCLK : WM_LBUTTONDOWN);
         // the window's message first, answered: a part of the driver's that takes it claims the press before the
         // game's mouse shows it (then the game never sees it)
-        told = sendWait(g.window, downMsg, right ? MK_RBUTTON : MK_LBUTTON, at) && told;
+        told = sendWait(g.window, downMsg, held, at) && told;
         uapad::remote::setMouse(uapad::remote::Mouse{true, cx, cy, device});
         Sleep(70);  // a few of the game's frames see it held
         uapad::remote::setMouse(uapad::remote::Mouse{true, cx, cy, 0});
-        told = sendWait(g.window, right ? WM_RBUTTONUP : WM_LBUTTONUP, 0, at) && told;
+        told = sendWait(g.window, right ? WM_RBUTTONUP : WM_LBUTTONUP, shift ? MK_SHIFT : 0, at) && told;
         Sleep(60);
     }
     Sleep(60);
+    if (shift) uapad::remote::setMods(false, false, false);
     uapad::remote::setMouse(uapad::remote::Mouse{});
     std::string where;
     if (known && readGameCursor(gx, gy)) {
@@ -172,7 +178,8 @@ mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool r
         if (std::labs(gx - ex) > 3 || std::labs(gy - ey) > 3)
             where += " - not at the place (" + pair(ex, ey) + "): the click may have gone elsewhere";
     }
-    const std::string what = std::string(right ? "right" : "left") + (twice ? " double click" : " click");
+    const std::string what =
+        std::string(shift ? "Shift+" : "") + (right ? "right" : "left") + (twice ? " double click" : " click");
     LOG_INFO("mcp: %s inside the game at %s of a %d-wide screenshot = %s in the window%s%s", what.c_str(),
              pair(long(x), long(y)).c_str(), width, pair(cx, cy).c_str(), told ? "" : " (a message not answered)",
              where.c_str());
@@ -394,9 +401,10 @@ mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches,
                 " - look with `screenshot`");
 }
 
-mcp::CallResult click(const Game& g, double x, double y, int width, bool right, bool twice) {
+mcp::CallResult click(const Game& g, double x, double y, int width, bool right, bool twice, bool shift) {
     const std::string inside = insideNot(g.window);
-    if (inside.empty()) return clickInside(g, x, y, width, right, twice);
+    if (inside.empty()) return clickInside(g, x, y, width, right, twice, shift);
+    if (shift) return said("no click: Shift is held only inside the game - " + inside, true);
     const std::string why = ready(g.window);
     if (!why.empty()) return said(inside + "; " + why, true);
     return clickFront(g, x, y, width, right, twice);

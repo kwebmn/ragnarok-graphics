@@ -106,6 +106,7 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         n.chatChosen = chatwin::wordsChosen();  // 3.0.26-beta.7: the chat's Ctrl+C, its Shift+click from the bag
         n.bagOpen = itemswin::shown();
         n.chatLine = chatwin::takesWords();
+        n.chatRows = chatwin::pointerOverRows();  // 3.0.26-beta.10
         n.smartCast = smartcastwin::on();  // 3.0.25-beta.24: and the usual view's wait for a target
         if (n.smartCast && !n.view3d) n.skillWait = smartcastwin::waitKind();
         std::array<bool, kh::kMoments> done{};
@@ -129,6 +130,7 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         const uint32_t copies = chatwin::copies(), puts = chatwin::puts();  // 3.0.26-beta.7
         done[size_t(kh::Moment::ChatCopy)] = copies != s.copies;
         done[size_t(kh::Moment::ChatItem)] = puts != s.puts;
+        done[size_t(kh::Moment::ChatChoose)] = n.chatChosen;  // 3.0.26-beta.10: words chosen by the drag
         s.copies = copies, s.puts = puts;
         done[size_t(kh::Moment::ItemPicks)] =
             n.itemsShared && storagewin::pickedCount() + cartwin::pickedCount() + itemswin::pickedCount() > 0;

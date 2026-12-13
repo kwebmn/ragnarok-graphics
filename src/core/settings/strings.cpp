@@ -11125,6 +11125,11 @@ constexpr Entry kTexts[] = {
      "Вы не в группе — строка не отправлена"},
     {Text::ChatNoGuildLine, "You are not in a guild - the line was not sent", "Ви не в гільдії — рядок не надіслано",
      "Вы не в гильдии — строка не отправлена"},
+    // 3.0.26-beta.10 (the MCP check 13.12): the pointer over the chat's rows - a drag chooses, the tabs move the window
+    {Text::KeyDrag, "Drag", "Перетягнути", "Перетащить"},
+    {Text::KeyDragTabs, "Drag by the tabs", "За вкладки", "За вкладки"},
+    {Text::KeyHintChooseWords, "choose the words", "вибрати слова", "выделить слова"},
+    {Text::KeyHintMoveChat, "move the chat", "пересунути чат", "передвинуть чат"},
     // 3.0.26-beta.7 (the chat's way B, stage 5b)
     {Text::ChatMenuInvite, "Invite to the party", "Запросити в групу", "Пригласить в группу"},
     {Text::ChatMenuFriend, "Add as a friend", "Додати в друзі", "Добавить в друзья"},

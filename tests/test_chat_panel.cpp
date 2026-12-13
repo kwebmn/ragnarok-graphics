@@ -1091,3 +1091,14 @@ TEST(chat_blocked_list_from_packet) {
     CHECK(itempackets::whisperAllow(std::string(24, 'x')).empty());  // longer than a name
     CHECK(itempackets::whisperListAsk() == (itempackets::Bytes{0xd3, 0x00}));
 }
+
+// 3.0.26-beta.10 (the MCP check 13.12: a drag over the rows moved the whole chat window - the interface layout's press
+// gate took every press but the corner's and the scroll bar's): the rows' and the own line's presses are the chat's (a
+// drag chooses words, an unmoved one is the name's or the link's click); its tabs, buttons and frame stay the layout's
+// - the window moved by them
+TEST(chat_rows_and_line_presses_are_the_chats) {
+    for (const Part p : {Part::Lines, Part::Name, Part::Link, Part::Field, Part::Grip, Part::Bar})
+        CHECK(pressIsChats(p));
+    for (const Part p : {Part::None, Part::Tab, Part::Body, Part::Mode, Part::AddTab, Part::Search, Part::NameField})
+        CHECK(!pressIsChats(p));
+}

@@ -46,6 +46,7 @@ bool wordsChosen();
 uint32_t copies();
 uint32_t puts();
 bool takesWords();
+bool pointerOverRows();  // 3.0.26-beta.10: the pointer over its rows (a drag chooses words)
 // 3.0.26-beta.7 (R-B3F24Y): an Enter now an NPC's (its talk open or just over) or a new map's or a teleport's - the
 // walk mode opens no line by it
 bool enterKept();

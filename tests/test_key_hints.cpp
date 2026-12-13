@@ -328,3 +328,23 @@ TEST(key_hints_the_chats_copy_and_item_lines) {
     CHECK_EQ(kh::capOf(Moment::ChatItem), 8000u);
     CHECK(int(Moment::ChatItem) < int(Moment::Sleigh));  // the sleigh's line after all the others
 }
+
+// 3.0.26-beta.10 (the MCP check 13.12: a drag over the chat's rows moved its whole window - now it chooses their words,
+// the window moved by its tabs): the pointer over the rows, nothing chosen yet - the drag's line and the tabs'
+TEST(key_hints_the_chats_rows_choose_and_tabs_move) {
+    kh::Now n;
+    CHECK(!has(kh::momentsOf(n), Moment::ChatChoose));
+    n.chatRows = true;
+    CHECK(has(kh::momentsOf(n), Moment::ChatChoose));
+    n.chatChosen = true;  // chosen: Ctrl+C's line, not this one
+    CHECK(!has(kh::momentsOf(n), Moment::ChatChoose) && has(kh::momentsOf(n), Moment::ChatCopy));
+    n.chatChosen = false;
+    CHECK_EQ(keysOf(kh::partsOf(Moment::ChatChoose, n, settings::Lang::En)), std::string("[Drag][Drag by the tabs]"));
+    const std::vector<kh::Part> uk = kh::partsOf(Moment::ChatChoose, n, settings::Lang::Uk);
+    CHECK_EQ(keysOf(uk), std::string("[Перетягнути][За вкладки]"));
+    CHECK(uk.size() == 2 && uk[0].words.find("слова") != std::string::npos);
+    CHECK(uk.size() == 2 && uk[1].words.find("чат") != std::string::npos);
+    CHECK(!kh::partsOf(Moment::ChatChoose, n, settings::Lang::Ru)[1].words.empty());
+    CHECK_EQ(std::string(kh::keyOf(Moment::ChatChoose)), std::string("chat_choose"));
+    CHECK(int(Moment::ChatChoose) < int(Moment::Sleigh));  // the sleigh's line after all the others
+}

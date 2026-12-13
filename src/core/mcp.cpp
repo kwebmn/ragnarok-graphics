@@ -189,12 +189,13 @@ const std::vector<Tool>& table() {
          R"({"type":"object","properties":{}})"},
         {"click",
          "A mouse click at (x, y) of a screenshot `width` wide (the width the screenshot came in), as the player "
-         "would: `button` left (the default) or right, `double` for a double click. Given to the game from inside: "
-         "its own cursor goes there, its window may stay behind other windows (not minimised), the player's mouse "
-         "untouched.",
+         "would: `button` left (the default) or right, `double` for a double click, `shift` with Shift held (a "
+         "thing's «[Name]» into the chat's line). Given to the game from inside: its own cursor goes there, its "
+         "window may stay behind other windows (not minimised), the player's mouse untouched.",
          R"({"type":"object","properties":{"x":{"type":"number","minimum":0},"y":{"type":"number","minimum":0},)"
          R"("width":{"type":"integer","minimum":160,"maximum":7680},"button":{"type":"string",)"
-         R"("enum":["left","right"]},"double":{"type":"boolean"}},"required":["x","y","width"]})"},
+         R"("enum":["left","right"]},"double":{"type":"boolean"},"shift":{"type":"boolean"}},)"
+         R"("required":["x","y","width"]})"},
         // 3.0.24-beta.46 (the audit 28.11): the windows' corners and titles pulled, as the player would
         {"drag",
          "The left button pressed at (x, y) of a screenshot `width` wide, the cursor led to (x2, y2) in steps over "
@@ -618,6 +619,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         if (args.has("button") && args["button"].asString() != "left" && args["button"].asString() != "right")
             return "button: left or right";
         if (args.has("double") && args["double"].type() != json::Value::Bool) return "double: true or false";
+        if (args.has("shift") && args["shift"].type() != json::Value::Bool) return "shift: true or false";  // .26-b.10
     } else if (tool == "type") {  // 3.0.24-beta.53
         const json::Value& text = args["text"];
         if (text.type() != json::Value::String || text.asString().empty() || text.asString().size() > 120)

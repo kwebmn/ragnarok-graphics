@@ -33,6 +33,7 @@ enum class Moment : uint8_t {
     ItemPicks,
     ChatCopy,
     ChatItem,
+    ChatChoose,  // 3.0.26-beta.10: the pointer over the chat's rows - a drag chooses words, the tabs move it
     Sleigh,
     Count
 };
@@ -58,6 +59,7 @@ struct Now {
     bool chatChosen = false;  // 3.0.26-beta.7: words chosen in the chat's rows
     bool bagOpen = false;     // the bag («Речі») open
     bool chatLine = false;    // the chat's line takes words (the chat shown)
+    bool chatRows = false;    // 3.0.26-beta.10: the pointer over the chat's rows
 };
 std::array<bool, kMoments> momentsOf(const Now& n);
 
