@@ -11140,6 +11140,62 @@ constexpr Entry kTexts[] = {
     {Text::ChatWaiting, "Wait…", "Зачекайте…", "Подождите…"},
     {Text::KeyHintCopyChosen, "copy the chosen words", "копіювати вибране", "копировать выделенное"},
     {Text::KeyHintToChat, "into the chat's line", "у рядок чату", "в строку чата"},
+    // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
+    // чат»): the microphone at the chat's line - Windows' own recogniser, a phrase sent in 2 s, Esc cancels
+    {Text::InterfaceChatVoice, "Voice input in the chat (a microphone)", "Голосовий ввід у чат (мікрофон)",
+     "Голосовой ввод в чат (микрофон)"},
+    {Text::InterfaceChatVoiceHint,
+     "A microphone button at the chat's line. Pressed: what you say goes into the line and is sent in 2 seconds - "
+     "Esc cancels it, a key typed keeps it there for Enter. Windows itself takes the speech down: it needs a "
+     "microphone, the internet and online speech recognition on in Windows' privacy settings; Ukrainian is not among "
+     "its languages yet. Off by default: not every PC has a microphone.",
+     "Кнопка мікрофона біля рядка чату. Натиснули — сказане потрапляє в рядок і надсилається за 2 секунди; Esc "
+     "скасовує, а натиснута клавіша залишає рядок до Enter. Мовлення розпізнає сама Windows: потрібні мікрофон, "
+     "інтернет і ввімкнене онлайн-розпізнавання мовлення в налаштуваннях конфіденційності Windows; української серед "
+     "її мов поки немає. Вимкнено за замовчуванням: мікрофон є не на кожному ПК.",
+     "Кнопка микрофона у строки чата. Нажали — сказанное попадает в строку и отправляется через 2 секунды; Esc "
+     "отменяет, а нажатая клавиша оставляет строку до Enter. Речь распознаёт сама Windows: нужны микрофон, интернет "
+     "и включённое онлайн-распознавание речи в параметрах конфиденциальности Windows; украинского среди её языков "
+     "пока нет. Выключено по умолчанию: микрофон есть не на каждом ПК."},
+    {Text::InterfaceChatVoiceLanguage, "Voice input language", "Мова голосового вводу", "Язык голосового ввода"},
+    {Text::InterfaceChatVoiceLanguageHint,
+     "The language Windows takes the speech down in. «As in Windows»: its own speech language (Windows settings - "
+     "Time and language - Speech). A language Windows has no speech for says so at the microphone.",
+     "Мова, якою Windows розпізнає мовлення. «Як у Windows» — її власна мова мовлення (налаштування Windows — Час і "
+     "мова — Мовлення). Якщо для мови в Windows немає мовлення, це буде сказано біля мікрофона.",
+     "Язык, на котором Windows распознаёт речь. «Как в Windows» — её собственный язык речи (параметры Windows — "
+     "Время и язык — Речь). Если для языка в Windows нет речи, это будет сказано у микрофона."},
+    {Text::ChatVoiceLanguageAuto, "As in Windows", "Як у Windows", "Как в Windows"},
+    {Text::ChatVoiceLanguageRussian, "Russian", "Російська", "Русский"},
+    {Text::ChatVoiceLanguageEnglish, "English", "Англійська", "Английский"},
+    {Text::ChatVoiceStarting, "Microphone: starting…", "Мікрофон: вмикається…", "Микрофон: включается…"},
+    {Text::ChatVoiceListening, "Listening - speak ({1}) · the microphone again turns it off",
+     "Слухаю — говоріть ({1}) · мікрофон ще раз — вимкнути", "Слушаю — говорите ({1}) · микрофон ещё раз — выключить"},
+    {Text::ChatVoiceSendIn, "Sends in {1} s · Esc - cancel · a key - edit", "Надішлю за {1} с · Esc — скасувати · "
+     "клавіша — правити", "Отправлю через {1} с · Esc — отменить · клавиша — править"},
+    {Text::ChatVoiceKept, "Heard - Enter sends", "Почуто — Enter надішле", "Услышано — Enter отправит"},
+    {Text::ChatVoiceNoSpeech, "This Windows has no speech recognition - the microphone is off",
+     "У цій Windows немає розпізнавання мовлення — мікрофон вимкнено",
+     "В этой Windows нет распознавания речи — микрофон выключен"},
+    {Text::ChatVoicePrivacy, "Online speech recognition is off in Windows - click here for its page",
+     "У Windows вимкнено онлайн-розпізнавання мовлення — клацніть тут, щоб відкрити його сторінку",
+     "В Windows выключено онлайн-распознавание речи — щёлкните здесь, чтобы открыть его страницу"},
+    {Text::ChatVoiceLanguage,
+     "Windows takes no speech down in this language ({1}) - choose another one in the settings",
+     "Windows не розпізнає цю мову ({1}) — виберіть іншу в налаштуваннях",
+     "Windows не распознаёт этот язык ({1}) — выберите другой в настройках"},
+    {Text::ChatVoiceMicrophone, "No microphone, or Windows keeps programs from it - click here for its page",
+     "Немає мікрофона або Windows не дає його програмам — клацніть тут, щоб відкрити сторінку",
+     "Нет микрофона, или Windows не даёт его программам — щёлкните здесь, чтобы открыть страницу"},
+    {Text::ChatVoiceNetwork, "No connection to Windows' speech service - the microphone is off",
+     "Немає зв'язку зі службою мовлення Windows — мікрофон вимкнено",
+     "Нет связи со службой речи Windows — микрофон выключен"},
+    {Text::ChatVoiceQuiet, "The microphone is off: 5 minutes of silence", "Мікрофон вимкнено: 5 хвилин тиші",
+     "Микрофон выключен: 5 минут тишины"},
+    {Text::ChatVoiceOther, "The microphone stopped (code {1}) - the log has more",
+     "Мікрофон зупинився (код {1}) — більше в журналі", "Микрофон остановился (код {1}) — подробнее в журнале"},
+    {Text::ChatVoiceOn, "Voice input: on", "Голосовий ввід: увімкнено", "Голосовой ввод: включён"},
+    {Text::ChatVoiceOff, "Voice input: off", "Голосовий ввід: вимкнено", "Голосовой ввод: выключен"},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels

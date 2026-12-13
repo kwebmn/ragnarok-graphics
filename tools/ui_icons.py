@@ -89,6 +89,10 @@ ICONS = [
     ('Card', '<rect x="6" y="3.5" width="12" height="17" rx="1.8"/><path d="M8.6 6.5h6.8v6.5H8.6z"/>'
              '<path d="M8.6 16.2h6.8"/>'),
     ('Box', '<path d="M12 3.5l8 4v9l-8 4-8-4v-9z"/><path d="M4 7.5l8 4 8-4M12 11.5v9"/>'),
+    # 3.0.26-beta.14 (the owner 13.12: «кнопка микрофон у чата»): the chat's microphone - its head, the stand's
+    # arc, its foot
+    ('Mic', '<rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0"/>'
+            '<path d="M12 17v3.5M8.5 20.5h7"/>'),
 ]
 
 NUMBER = r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?'

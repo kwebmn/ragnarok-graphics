@@ -173,6 +173,13 @@ struct Input {
     bool own = false;
     size_t anchor = std::string::npos;
     std::string counter;
+    // 3.0.26-beta.14 (the owner 13.12: «кнопка микрофон у чата»): the microphone at the line's right ([interface]
+    // chat_voice) - `mic` 0 off, 1 starting, 2 listening, 3 stopped by a problem; its bar over the rows' bottom left
+    // ("" none: the countdown «Надішлю за 2 с · Esc — скасувати», or why it stopped - `voiceAlert`, in gold)
+    bool voice = false;
+    int mic = 0;
+    std::string voiceBar;
+    bool voiceAlert = false;
 };
 
 using Measure = std::function<float(const std::string& utf8, float px, bool bold)>;
@@ -282,6 +289,7 @@ struct Show {
     std::vector<std::string> personTabs;
     bool hoverAddTab = false;
     bool hoverUp = false, hoverDown = false, hoverNameField = false, hoverWhispers = false, hoverChannels = false;
+    bool hoverVoice = false, hoverVoiceBar = false;  // 3.0.26-beta.14: the microphone, its bar
 };
 
 struct Layout {
@@ -314,6 +322,7 @@ struct Layout {
     // 3.0.26-beta.6 (stage 5a): what each of `tabs` shows (the fixed six, then the people's, then the own ones); «+»
     std::vector<TabRef> tabRefs;
     panel::Box addTab;
+    panel::Box voiceButton, voiceBar;  // 3.0.26-beta.14 (w 0: none)
 };
 // Its bottom left at (left, bottom) in the target; 3.0.11-beta.241: `width` at scale 1 (kLeast..kMost, by its corner)
 constexpr int kWidth = 520, kLeastWidth = 360, kMostWidth = 900, kLeastRows = 4, kMostRows = 20;
@@ -338,7 +347,8 @@ enum class Part : uint8_t {
     // 3.0.26-beta.5 (stage 4): ▲ ▼, the whisper's name field, the round buttons, an item of their list
     Up, Down, NameField, Whispers, Channels, Popup,
     AddTab,  // 3.0.26-beta.6: «+» after the tabs - an own tab's list
-    Blocked, Unblock  // 3.0.26-beta.7: the gear's menu's «Заблоковані…», a name's «Розблокувати»
+    Blocked, Unblock,  // 3.0.26-beta.7: the gear's menu's «Заблоковані…», a name's «Розблокувати»
+    Voice, VoiceBar    // 3.0.26-beta.14: the microphone; its bar over the rows (why it stopped: Windows' page)
 };
 // 3.0.11-beta.245: the scroll bar - its thumb for `total` rows (w 0: all of them shown), the scroll (rows up from the
 // newest) the cursor's y on its track gives (the thumb's middle there)

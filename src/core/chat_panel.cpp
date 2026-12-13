@@ -789,12 +789,14 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
             const float d = inputH - 8 * s;
             L.channelsButton = panel::Box{w - 4 * s - d, L.input.y + 4 * s, d, d};
             L.whispersButton = panel::Box{L.channelsButton.x - 4 * s - d, L.input.y + 4 * s, d, d};
+            if (in.voice) L.voiceButton = panel::Box{L.whispersButton.x - 4 * s - d, L.input.y + 4 * s, d, d};
+            const float right = in.voice ? L.voiceButton.x : L.whispersButton.x;  // 3.0.26-beta.14: the microphone
             L.name = panel::Box{4 * s, L.input.y + 3 * s, std::clamp(w * 0.2f, 70 * s, 120 * s), inputH - 6 * s};
             if (!in.whisper.empty()) L.clear = panel::Box{L.name.x + L.name.w - L.name.h, L.name.y, L.name.h, L.name.h};
             const float chipW = m(classicChip(in, t), 12 * s, false) + 30 * s;
             L.mode = panel::Box{L.name.x + L.name.w + 8 * s, L.input.y + 4 * s, chipW, inputH - 8 * s};
             const float fieldX = L.mode.x + L.mode.w + 8 * s;
-            L.field = panel::Box{fieldX, L.input.y, std::max(0.0f, L.whispersButton.x - 6 * s - fieldX), inputH};
+            L.field = panel::Box{fieldX, L.input.y, std::max(0.0f, right - 6 * s - fieldX), inputH};
         } else {
             L.input = panel::Box{8 * s, h - 8 * s - inputH, w - 16 * s, inputH};
             const bool whisper = !in.whisper.empty() || in.whisperFocus;
@@ -805,7 +807,13 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
                 L.clear = panel::Box{L.mode.x + L.mode.w + 2 * s, L.mode.y, L.mode.h, L.mode.h};
                 fieldX = L.clear.x + L.clear.w + 6 * s;
             }
-            L.field = panel::Box{fieldX, L.input.y, L.input.x + L.input.w - 8 * s - fieldX, inputH};
+            float right = L.input.x + L.input.w - 8 * s;
+            if (in.voice) {  // 3.0.26-beta.14: the microphone at the line's right
+                const float d = inputH - 8 * s;
+                L.voiceButton = panel::Box{L.input.x + L.input.w - 4 * s - d, L.input.y + 4 * s, d, d};
+                right = L.voiceButton.x - 6 * s;
+            }
+            L.field = panel::Box{fieldX, L.input.y, std::max(0.0f, right - fieldX), inputH};
         }
         if (!in.counter.empty()) {  // 3.0.26-beta.3: «9 / 70» at the field's right
             const float cw = std::ceil(m(in.counter, 11 * s, false)) + 4 * s;
@@ -821,6 +829,13 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
             for (const std::string& c : t.commands) hw = std::max(hw, m(c, 12 * s, false));
             const float hh = (4 * 18 + 8) * s;
             L.hints = panel::Box{L.lines.x, L.lines.y + L.lines.h - hh, std::min(L.lines.w, hw + 20 * s), hh};
+        }
+        if (!in.voiceBar.empty()) {  // 3.0.26-beta.14: the microphone's bar over the rows' bottom left (over the
+            // commands' hints when they show; clear of «N нових ↓»)
+            float vw = std::min(L.lines.w, std::ceil(m(in.voiceBar, 11.5f * s, false)) + 22 * s);
+            if (L.newer.w > 0) vw = std::min(vw, L.newer.x - L.lines.x - 4 * s);
+            const float bottom = L.hints.w > 0 ? L.hints.y - 2 * s : L.lines.y + L.lines.h;
+            L.voiceBar = panel::Box{L.lines.x, bottom - 20 * s, std::max(0.0f, vw), 20 * s};
         }
     }
     {  // a list: the classic look's round buttons' over the line at its right; «+»'s and a tab's under them
@@ -899,6 +914,7 @@ Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float
     if (L.blockedItem.w > 0 && L.blockedItem.contains(x, y)) return Hit{Part::Blocked, -1};  // 3.0.26-beta.7
     if (L.filtersMenu.w > 0 && L.filtersMenu.contains(x, y)) return Hit{Part::Body, -1};
     if (L.filtersButton.w > 0 && L.filtersButton.contains(x, y)) return Hit{Part::Filters, -1};
+    if (L.voiceBar.w > 0 && L.voiceBar.contains(x, y)) return Hit{Part::VoiceBar, -1};  // 3.0.26-beta.14
     if (L.searchButton.w > 0 && L.searchButton.contains(x, y)) return Hit{Part::Search, -1};  // 3.0.18-beta.105
     if (L.foldButton.w > 0 && L.foldButton.contains(x, y)) return Hit{Part::Fold, -1};  // 3.0.22-beta.48
     if (L.menu.w > 0 && L.menu.contains(x, y)) return Hit{Part::Body, -1};
@@ -912,6 +928,7 @@ Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float
         if (L.newer.w > 0 && L.newer.contains(x, y)) return Hit{Part::Newer, -1};
         if (L.clear.w > 0 && L.clear.contains(x, y)) return Hit{Part::Clear, -1};
         if (L.name.w > 0 && L.name.contains(x, y)) return Hit{Part::NameField, -1};  // 3.0.26-beta.5
+        if (L.voiceButton.w > 0 && L.voiceButton.contains(x, y)) return Hit{Part::Voice, -1};  // 3.0.26-beta.14
         if (L.whispersButton.w > 0 && L.whispersButton.contains(x, y)) return Hit{Part::Whispers, -1};
         if (L.channelsButton.w > 0 && L.channelsButton.contains(x, y)) return Hit{Part::Channels, -1};
         if (L.mode.contains(x, y)) return Hit{Part::Mode, -1};
@@ -1112,6 +1129,12 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
     }
     if (L.counter.w > 0)  // 3.0.26-beta.3
         out.push_back(Words{L.counter, in.counter, classic ? kInkQuiet : kFaint, 11 * s, false, Align::Right});
+    if (L.voiceBar.w > 0) {  // 3.0.26-beta.14: the microphone's bar, over the rows' words
+        Words w{panel::Box{L.voiceBar.x + 10 * s, L.voiceBar.y, std::max(0.0f, L.voiceBar.w - 14 * s), L.voiceBar.h},
+                in.voiceBar, in.voiceAlert ? kSystem : kText, 11.5f * s, false, Align::Left};
+        w.top = true;
+        out.push_back(std::move(w));
+    }
     if (in.text.empty()) {
         const std::string& hint = in.searching                         ? t.searchHint
                                   : in.walk && !in.typing                ? t.walk  // 3.0.18-beta.208

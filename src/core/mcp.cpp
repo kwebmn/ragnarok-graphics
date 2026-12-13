@@ -159,6 +159,14 @@ const std::vector<Tool>& table() {
          "1-100, 30 unless said: kind, who, words - the server's answers among them).",
          R"({"type":"object","properties":{"what":{"type":"string","enum":["character","items","chat"]},)"
          R"("lines":{"type":"integer","minimum":1,"maximum":100}},"required":["what"]})"},
+        {"voice",
+         "The chat's microphone (3.0.26-beta.14) checked without speaking: `phrase` - words as if Windows heard "
+         "them, put into the chat's own line as a heard phrase (it goes in 2 s unless Esc; `dry`, true unless "
+         "said: its time comes and it is not sent, only logged); `probe` true - Windows' recogniser made and its "
+         "dictation asked for, nothing listened to (the log's «voice:» lines tell what Windows said); neither: the "
+         "microphone's state.",
+         R"({"type":"object","properties":{"phrase":{"type":"string","maxLength":200},"dry":{"type":"boolean"},)"
+         R"("probe":{"type":"boolean"}}})"},
         {"settings",
          "Every setting the driver knows whose key («section.name») starts with `prefix` (all unless said): its "
          "value now, its kind (check, slider, choice) and what it takes (the slider's min, max and step, or the "
@@ -578,6 +586,13 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         const std::string w = args["what"].asString();
         if (w != "character" && w != "items" && w != "chat") return "what: character, items or chat";
         if (args.has("lines") && !wholeIn(args["lines"], 1, 100)) return "lines: 1-100";
+    } else if (tool == "voice") {  // 3.0.26-beta.14
+        const json::Value& ph = args["phrase"];
+        if (args.has("phrase") &&
+            (ph.type() != json::Value::String || ph.asString().size() > 200 || !oneLine(ph.asString())))
+            return "phrase: one line, 200 bytes at most";
+        if (args.has("dry") && args["dry"].type() != json::Value::Bool) return "dry: true or false";
+        if (args.has("probe") && args["probe"].type() != json::Value::Bool) return "probe: true or false";
     } else if (tool == "ui") {  // 3.0.24-beta.34
         const json::Value& d = args["doc"];
         if (args.has("doc") && (d.type() != json::Value::String || d.asString().size() > 60 || !oneLine(d.asString())))

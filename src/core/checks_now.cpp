@@ -119,6 +119,29 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает
+        // в чат»; his answers: 2 s then sent, Esc cancels; Windows' recogniser; a button at the chat)
+        {"chat_voice_26b14", "3.0.26-beta.14", "interface.chat_voice",
+         {"The chat's microphone: say a phrase - it goes into the chat",
+          "Мікрофон чату: скажіть фразу — вона йде в чат", "Микрофон чата: скажите фразу — она уходит в чат"},
+         {"Turn on «Voice input in the chat (a microphone)» (Alt+O - Interface - Chat): a microphone appears at the "
+          "chat's line. Press it - it goes red, the bar over the chat says «Listening - speak (...)». Say a short "
+          "phrase in Russian or English: it appears in the line and the bar counts «Sends in 2 s» - then it goes by "
+          "itself; Esc cancels it. If Windows refuses, the bar says why in gold (online speech recognition off - a "
+          "click on the bar opens Windows' page; no microphone; the language). The microphone again turns it off "
+          "(uaro-graphics.log: the «voice:» lines).",
+          "Увімкніть «Голосовий ввід у чат (мікрофон)» (Alt+O — Інтерфейс — Чат): біля рядка чату з'явиться "
+          "мікрофон. Натисніть його — він стане червоним, над чатом «Слухаю — говоріть (...)». Скажіть коротку фразу "
+          "російською чи англійською: вона з'явиться в рядку, а смужка відлічить «Надішлю за 2 с» — і фраза піде "
+          "сама; Esc скасовує. Якщо Windows відмовить, смужка жовтим скаже чому (вимкнене онлайн-розпізнавання — "
+          "клік по смужці відкриє сторінку Windows; немає мікрофона; мова). Мікрофон ще раз — вимкнути "
+          "(uaro-graphics.log: рядки «voice:»).",
+          "Включите «Голосовой ввод в чат (микрофон)» (Alt+O — Интерфейс — Чат): у строки чата появится микрофон. "
+          "Нажмите его — он станет красным, над чатом «Слушаю — говорите (...)». Скажите короткую фразу по-русски "
+          "или по-английски: она появится в строке, а полоска отсчитает «Отправлю через 2 с» — и фраза уйдёт сама; "
+          "Esc отменяет. Если Windows откажет, полоска жёлтым скажет почему (выключено онлайн-распознавание — щелчок "
+          "по полоске откроет страницу Windows; нет микрофона; язык). Микрофон ещё раз — выключить "
+          "(uaro-graphics.log: строки «voice:»)."}},
         // 3.0.26-beta.13 (R-B3F24Y, R-QCJNUC: a quick restart's held entry stood still while the game was behind)
         {"entry_behind_26b13", "3.0.26-beta.13", "connection.entry_pause",
          {"Back into the game right after closing it, with the game behind other windows",

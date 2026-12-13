@@ -23,6 +23,7 @@ enum class Icon : uint8_t {
     Star,                  // 3.0.24-beta.20: the items' «обране» (a drawn star, no letter the font lacks)
     Again,                 // 3.0.24-beta.26: «Полювання»'s «begin anew» (no ↺ in the font)
     Grid, Card, Box,       // 3.0.24-beta.50: «Речі»'s tabs (all, cards, misc)
+    Mic,                   // 3.0.26-beta.14: the chat's microphone
     kCount
 };
 
