@@ -28,7 +28,8 @@ Do searching(Key k) {  // the search's words typed; Enter, Esc and Ctrl+F close 
         case Key::AltF10: return Do::Fold;
         case Key::Other:
         case Key::Tab:
-        case Key::CtrlEnter: return Do::Pass;
+        case Key::CtrlEnter:
+        case Key::AltEnter: return Do::Pass;
         default: return Do::Edit;
     }
 }
@@ -40,6 +41,7 @@ Do withCaret(Key k, const Facts& f) {
         // the battle mode's empty line: the game's Enter closes its typing
         case Key::Enter: return f.lineEmpty ? (f.battle ? Do::Pass : Do::LetGo) : Do::Send;
         case Key::CtrlEnter: return f.lineEmpty ? Do::Pass : Do::SendParty;
+        case Key::AltEnter: return f.lineEmpty ? Do::Pass : Do::SendGuild;  // 3.0.26-beta.8: as the original's
         case Key::Escape: return Do::LetGo;
         case Key::Up:
         case Key::Down: return Do::History;
@@ -69,7 +71,9 @@ Do withoutCaret(Key k, const Facts& f) {
             if (f.lineEmpty && (f.npcTalk || f.justArrived || f.held)) return Do::Hold;
             if (f.battle) return Do::Pass;  // its own typing switch
             return f.lineEmpty ? Do::Open : Do::Send;
-        case Key::CtrlEnter: return f.lineEmpty || !own ? Do::Pass : Do::SendParty;
+        // 3.0.26-beta.8: the walk mode's typing ended by this very Enter (win/walk_mode is first) - its words go
+        case Key::CtrlEnter: return f.lineEmpty || f.battle ? Do::Pass : Do::SendParty;
+        case Key::AltEnter: return f.lineEmpty || f.battle ? Do::Pass : Do::SendGuild;
         case Key::Back:
         case Key::Delete: return own && !f.lineEmpty ? Do::Edit : Do::Pass;
         case Key::CtrlV: return own ? Do::Edit : Do::Pass;
@@ -92,6 +96,11 @@ Do withoutCaret(Key k, const Facts& f) {
 
 Do route(Key k, const Facts& f) {
     if (!f.world || !f.shown) return Do::Pass;
+    // 3.0.26-beta.8 (the owner 13.12: «коли батлмод включений пробіл чат активує»): the battle mode's Space with its
+    // typing off - kept from the chat and the game: the game turns its typing on by it while its keys are in the
+    // chat's words or whisper name field (FUN_004d96e0, case 0x20). Enter does that; Space's action is key_walk's
+    if (k == Key::Space && f.battle && !f.battleTyping && !f.searching && (!f.otherField || f.nameField))
+        return Do::Hold;
     switch (owner(f)) {
         case Owner::Window: return Do::Pass;
         case Owner::Chat: return f.searching ? searching(k) : withCaret(k, f);
@@ -103,7 +112,7 @@ Do route(Key k, const Facts& f) {
 const char* name(Do d) {
     static const char* const names[] = {"pass", "type", "edit", "send", "send to the party", "open", "let go",
                                         "history", "scroll", "channel", "search", "height", "fold", "walk", "act",
-                                        "copy", "hold"};
+                                        "copy", "hold", "send to the guild"};
     const unsigned i = unsigned(d);
     return i < sizeof names / sizeof *names ? names[i] : "?";
 }

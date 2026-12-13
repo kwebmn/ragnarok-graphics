@@ -949,6 +949,9 @@ struct Config {
     // way); chat_person_tabs - a tab for each one whispered with (four at most)
     int chatMention = 2;
     bool chatTimes = false, chatPersonTabs = true;
+    // 3.0.26-beta.8: [interface] chat_events_one_row - the events (the experience, the loot, the game's short lines)
+    // in «Усі» one faint row each, as 3.0.26-beta.4-7 had them; off (by default): whole, in their own colours
+    bool chatEventsOneRow = false;
     std::string chatParty = "default", chatGuild = "default", chatOwn = "default", chatOthers = "default";
     // 3.0.11-beta.120 (the owner: «карта ... какаято не красивая»): [interface] minimap_style - the minimap's and the
     // big map's picture: the game's own, or «Схема» drawn from the server's walkable cells (core/minimap_proto

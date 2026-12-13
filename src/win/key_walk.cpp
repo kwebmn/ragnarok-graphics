@@ -48,7 +48,8 @@ bool spaceKey(State& s, UINT m) {
     if (s.spaceDown) return true;  // its auto repeat: one action a press
     if (!s.space || !inGameWorld() || modifier() || !chatwin::focusInChat() || !chatwin::inputEmpty() ||
         chatwin::engaged() ||   // 3.0.23-beta.14: the chat taken up - its Space a space
-        chatwin::gameBattle())  // the game's battle mode: its Space opens the chat
+        // 3.0.26-beta.8: the battle mode's typing on - a space (its Space no more opens the chat: core/chat_keys)
+        (chatwin::gameBattle() && chatwin::gameBattleTyping()))
         return false;
     s.spaceDown = true;
     s.skipSpace = true;

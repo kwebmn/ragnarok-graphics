@@ -646,6 +646,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.chatTimes);
         } else if (key == "interface.chat_person_tabs") {
             setBool(val, c.chatPersonTabs);
+        } else if (key == "interface.chat_events_one_row") {  // 3.0.26-beta.8
+            setBool(val, c.chatEventsOneRow);
         } else if (key == "interface.chat_look") {  // 3.0.26-beta.5
             if (val == "classic") c.chatLook = ChatLook::Classic;
             if (val == "modern") c.chatLook = ChatLook::Modern;

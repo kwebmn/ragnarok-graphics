@@ -252,6 +252,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("chat_person_tabs", flag(running.chatPersonTabs), flag(file.chatPersonTabs)));
         n.chatPersonTabs = file.chatPersonTabs;
     }
+    if (file.chatEventsOneRow != running.chatEventsOneRow) {  // 3.0.26-beta.8
+        u.applied.push_back(
+            change("chat_events_one_row", flag(running.chatEventsOneRow), flag(file.chatEventsOneRow)));
+        n.chatEventsOneRow = file.chatEventsOneRow;
+    }
     if (file.chatTimes != running.chatTimes) {
         u.applied.push_back(change("chat_times", flag(running.chatTimes), flag(file.chatTimes)));
         n.chatTimes = file.chatTimes;

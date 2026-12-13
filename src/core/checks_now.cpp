@@ -119,6 +119,33 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.8 (the owner 13.12: «коли батлмод включений пробіл чат активує»; players: «перестало працювати
+        // альт + ентер»; «тексти системних повідомлень не видно, там експа, получені речі»)
+        {"chat_keys_26b8", "3.0.26-beta.8", "",
+         {"Chat: Space in the battle mode, Alt+Enter to the guild, the experience and the loot",
+          "Чат: пробіл у режимі бою, Alt+Enter у гільдію, досвід і здобич",
+          "Чат: пробел в режиме боя, Alt+Enter в гильдию, опыт и добыча"},
+         {"1) /bm (the battle mode), the chat shut: Space opens nothing, the letters stay the skills; Enter opens the "
+          "typing as before. uaro-graphics.log: «chat: Space kept». With «Space acts» on (Alt+O → «Controls» → "
+          "«Keys») Space acts in the battle mode too. 2) Words in the chat line, Alt+Enter: they go to the guild, as "
+          "the original's; with no guild a line says so and the words stay. uaro-graphics.log: «chat: the own line "
+          "sent» with «to the guild». 3) Kill a monster and pick up its loot: in «All» the experience and the things "
+          "picked up are whole lines in their own colours. The old way (a faint row each): Alt+O → «Interface» → "
+          "«Chat» → «Events as one faint row each».",
+          "1) /bm (режим бою), чат закритий: пробіл нічого не відкриває, літери лишаються скілами; Enter відкриває "
+          "набір, як раніше. uaro-graphics.log: «chat: Space kept». З увімкненим «Пробіл — дія» (Alt+O → "
+          "«Керування» → «Клавіші») пробіл діє і в режимі бою. 2) Слова в рядку чату, Alt+Enter: вони йдуть у "
+          "гільдію, як в оригіналі; без гільдії рядок про це, а слова лишаються. uaro-graphics.log: «chat: the own "
+          "line sent» з «to the guild». 3) Убийте монстра й підберіть здобич: в «Усі» досвід і підібрані речі — "
+          "цілі рядки у своїх кольорах. Як було (блідий рядок кожне): Alt+O → «Інтерфейс» → «Чат» → «Події одним "
+          "блідим рядком».",
+          "1) /bm (режим боя), чат закрыт: пробел ничего не открывает, буквы остаются скилами; Enter открывает "
+          "набор, как раньше. uaro-graphics.log: «chat: Space kept». С включённым «Пробел — действие» (Alt+O → "
+          "«Управление» → «Клавиши») пробел действует и в режиме боя. 2) Слова в строке чата, Alt+Enter: они "
+          "уходят в гильдию, как в оригинале; без гильдии строка об этом, а слова остаются. uaro-graphics.log: "
+          "«chat: the own line sent» с «to the guild». 3) Убейте монстра и подберите добычу: во «Все» опыт и "
+          "подобранные вещи — целые строки в своих цветах. Как было (бледная строка на каждое): Alt+O → "
+          "«Интерфейс» → «Чат» → «События одной бледной строкой»."}},
         // 3.0.26-beta.7 (the chat's way B, stage 5b; the owner 13.12: the ten modern ones «надо»)
         {"chat_select_26b7", "3.0.26-beta.7", "",
          {"Chat: mouse selection, items, the name menu, the blocked list, after a teleport",

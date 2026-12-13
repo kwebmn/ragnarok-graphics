@@ -38,6 +38,8 @@ void setLook(bool classic);
 void setMention(int way);
 void setTimes(bool on);
 void setPersonTabs(bool on);
+// 3.0.26-beta.8: [interface] chat_events_one_row - the events in «Усі» one faint row each (off: whole, in colour)
+void setEventsOneRow(bool on);
 // 3.0.26-beta.7 (stage 5b) for the key hints: words chosen in its rows; how many times they were copied (Ctrl+C or the
 // menu) and things put into its line (putIntoLine); its line taking words (the chat shown)
 bool wordsChosen();
@@ -74,6 +76,7 @@ bool engaged();
 bool arrowsFree();
 void clearLine();  // the words' field emptied (the walk mode's Esc)
 bool gameBattle();  // the game's battle mode (/bm) on
+bool gameBattleTyping();  // 3.0.26-beta.8: its typing on (the game's Enter switches it; Space no more - core/chat_keys)
 // 3.0.18-beta.134 (the pad analysis: chat on the controller): the channel round (near, party, guild - as Tab), the
 // history scrolled `by` lines (up +)
 void padChannel();

@@ -2483,3 +2483,11 @@ TEST(config_reads_the_chat_mention_times_tabs) {
     CHECK(noUi("chat_times = 1\n").chatTimes);
     CHECK(!noUi("chat_person_tabs = 0\n").chatPersonTabs);
 }
+
+// 3.0.26-beta.8 (players 13.12: «тексти системних повідомлень не видно, там експа, получені речі»): [interface]
+// chat_events_one_row - the events in «Усі» one faint row each (stage 3's way); off: whole, in their own colours
+TEST(config_reads_the_chat_events_one_row) {
+    CHECK(!noUi("").chatEventsOneRow);  // off: as the original's
+    CHECK(noUi("chat_events_one_row = 1\n").chatEventsOneRow);
+    CHECK(!noUi("chat_events_one_row = 1\nchat_events_one_row = 0\n").chatEventsOneRow);
+}
