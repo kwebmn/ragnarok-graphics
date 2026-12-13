@@ -149,3 +149,12 @@ TEST(voice_language_asked_among_those_windows_takes_down) {
     CHECK_EQ(chooseLanguage("uk-UA", {}, missing), std::string());
     CHECK(missing);
 }
+
+// The owner's PC 13.12 (.14): «voice: Windows takes speech down in no language; its own speech language - ()», then
+// 0x80070490 making the recogniser - the bar said only a code; no speech language at all is its own problem
+TEST(voice_no_speech_language_at_all) {
+    CHECK(noSpeechLanguage({}, ""));
+    CHECK(!noSpeechLanguage({"en-US"}, ""));
+    CHECK(!noSpeechLanguage({}, "en-US"));
+    CHECK(Problem::NoLanguage != Problem::Other);
+}

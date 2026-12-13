@@ -1159,3 +1159,35 @@ TEST(chat_voice_bar_over_the_rows) {
         CHECK(layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520).voiceBar.w == 0);
     }
 }
+
+// The owner 13.12 on .14: «там где сейчас курсор в чате, хотя там и активный чат но полоска стала серенькой» - the
+// whisper's name field had the keys (the game's focus there, the walk mode on): its caret blinked, but the line was
+// grey with «Walking · Enter: type» as if the keys walked
+TEST(chat_name_field_with_the_keys_is_not_walking) {
+    Texts t = texts();
+    t.walk = "Walking - Enter: type";
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    sh.look = Look::Classic;
+    Input in;
+    in.own = true;
+    in.walk = true;
+    in.typing = false;
+    const auto walkHint = [&] {
+        bool seen = false;
+        const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+        for (const Words& w : words(L, {}, in, sh, t, m)) seen = seen || w.text == t.walk;
+        return seen;
+    };
+    CHECK(keysWalk(in));
+    CHECK(walkHint());
+    in.whisperFocus = true;  // the name field has the keys: they type there
+    CHECK(!keysWalk(in));
+    CHECK(!walkHint());
+    in.whisperFocus = false;
+    in.walk = false;
+    in.battle = true;  // the game's battle mode, its typing off: the keys are the game's
+    CHECK(keysWalk(in));
+    in.whisperFocus = true;
+    CHECK(!keysWalk(in));
+}

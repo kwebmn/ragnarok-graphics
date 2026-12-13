@@ -119,6 +119,21 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.15 (the owner 13.12 on .14: «курсор в чате, хотя там и активный чат но полоска стала серенькой»)
+        {"chat_name_keys_26b15", "3.0.26-beta.15", "interface.walk_mode",
+         {"Walk mode: the chat's line white while the whisper's name field has the caret",
+          "Режим ходьби: рядок чату білий, поки курсор у полі імені для шепоту",
+          "Режим ходьбы: строка чата белая, пока курсор в поле имени для шёпота"},
+         {"With «Walk mode (` key)» on and the classic chat, turn the channel chip at the chat's line to «Whisper» "
+          "(click it until it says so): the caret blinks in the name field at the left. The line is white now, "
+          "without «Walking · Enter: type», and the letters type the name. Back to «All»: the line grey again while "
+          "the keys walk.",
+          "З увімкненим «Режим ходьби (клавіша `)» і класичним чатом перемкніть чип каналу біля рядка на «Шепіт» "
+          "(клацайте, доки не з'явиться): курсор блимає в полі імені ліворуч. Рядок тепер білий, без «Ходьба · Enter "
+          "— писати», і літери пишуть ім'я. Назад на «Усі» — рядок знову сірий, поки клавіші ходять.",
+          "С включённым «Режим ходьбы (клавиша `)» и классическим чатом переключите чип канала у строки на «Шёпот» "
+          "(щёлкайте, пока не появится): курсор мигает в поле имени слева. Строка теперь белая, без «Ходьба · Enter "
+          "— писать», и буквы пишут имя. Обратно на «Все» — строка снова серая, пока клавиши ходят."}},
         // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает
         // в чат»; his answers: 2 s then sent, Esc cancels; Windows' recogniser; a button at the chat)
         {"chat_voice_26b14", "3.0.26-beta.14", "interface.chat_voice",

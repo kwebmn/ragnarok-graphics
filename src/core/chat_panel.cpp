@@ -1141,8 +1141,10 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
                                   : (in.battle || in.own) && !in.typing ? t.type
                                                                         : t.send;
         const float dx = in.own && in.typing ? 4 * s : 0.0f;  // .26-beta.3: clear of the caret
-        out.push_back(Words{panel::Box{L.field.x + dx, L.field.y, L.field.w - dx, L.field.h}, hint,
-                            classic ? kInkQuiet : kFaint, 11.5f * s, false, Align::Left});
+        // 3.0.26-beta.15 (the owner 13.12): none while the whisper's name field has the keys - its caret is there
+        if (in.searching || !in.whisperFocus)
+            out.push_back(Words{panel::Box{L.field.x + dx, L.field.y, L.field.w - dx, L.field.h}, hint,
+                                classic ? kInkQuiet : kFaint, 11.5f * s, false, Align::Left});
     } else {
         float caretX = 0;
         const std::string shownText = fieldText(L, in, m, caretX);
@@ -1191,6 +1193,8 @@ std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, 
 }
 
 // ---- 3.0.26-beta.6 (the chat's way B, stage 5a) ----
+
+bool keysWalk(const Input& in) { return (in.walk || in.battle) && !in.typing && !in.whisperFocus; }
 
 bool tabOn(const Layout& L, const Show& sh, size_t i) {
     if (i >= L.tabRefs.size()) return false;

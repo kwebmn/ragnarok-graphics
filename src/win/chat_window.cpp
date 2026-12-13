@@ -1627,6 +1627,9 @@ void voiceShow(State& s) {
         case voiceline::Problem::Quiet:
             in.voiceBar = say(settings::Text::ChatVoiceQuiet);
             break;
+        case voiceline::Problem::NoLanguage:  // 3.0.26-beta.15
+            in.voiceBar = say(settings::Text::ChatVoiceNoLanguage);
+            break;
         default:
             in.voiceBar = settings::fmt(say(settings::Text::ChatVoiceOther), {code});
             break;
@@ -1913,7 +1916,7 @@ static void fillSheet(State& s, uisheet::Content& c) {
     const bool whiteLine = !classic && uaui::themeOf(uitheme::Group::Chat).whiteLine;
     constexpr uint32_t kInk = cp::kInk, kInkQuiet = cp::kInkQuiet;
     if (classic) {  // the white line across its bottom - grey while the keys walk (the walk or the battle mode)
-        const bool grey = (in.walk || in.battle) && !in.typing;
+        const bool grey = cp::keysWalk(in);  // 3.0.26-beta.15: white while the whisper's name field has the keys
         c.rect(u, L.input, 0, grey ? 0xB9BFC9 : kWhite, grey ? 0.9f : 0.97f);
         if (sh.hoverNameField || in.whisperFocus) c.rect(u, L.name, 3 * sc, kInk, in.whisperFocus ? 0.08f : 0.05f);
         c.rect(u, panel::Box{L.name.x + L.name.w + 3 * sc, L.input.y + 6 * sc, 1 * sc, L.input.h - 12 * sc}, 0, kInk,
@@ -2397,6 +2400,9 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 const bool privacy = s.problem == voiceline::Problem::Privacy;
                 openPage(privacy ? L"ms-settings:privacy-speech" : L"ms-settings:privacy-microphone");
                 did = privacy ? "Windows' speech page opened" : "Windows' microphone page opened";
+            } else if (s.problem == voiceline::Problem::NoLanguage) {  // 3.0.26-beta.15: its speech languages
+                openPage(L"ms-settings:speech");
+                did = "Windows' speech languages page opened";
             }
             break;
         case cp::Part::Whispers:  // the round buttons' lists, opened or closed

@@ -301,16 +301,19 @@ void listen(const Ro& r, Job& j) {
         return;
     }
     std::string ownTag, ownName;
+    HRESULT hrOwn, hrList;  // 3.0.26-beta.15: Windows' answers logged too
     {
         Ref<IInspectable> own;
-        if (SUCCEEDED(statics->get_SystemSpeechLanguage(&own.p)) && own) describe(r, own.p, ownTag, ownName);
+        hrOwn = statics->get_SystemSpeechLanguage(&own.p);
+        if (SUCCEEDED(hrOwn) && own) describe(r, own.p, ownTag, ownName);
     }
     std::vector<std::string> offered;
     std::string list;
     {
         Ref<IVectorViewV> view;
         UINT32 n = 0;
-        if (SUCCEEDED(statics->get_SupportedTopicLanguages(&view.p)) && view && SUCCEEDED(view->get_Size(&n)))
+        hrList = statics->get_SupportedTopicLanguages(&view.p);
+        if (SUCCEEDED(hrList) && view && SUCCEEDED(view->get_Size(&n)))
             for (UINT32 i = 0; i < n && i < 64; ++i) {
                 Ref<IInspectable> l;
                 std::string tag, name;
@@ -320,8 +323,13 @@ void listen(const Ro& r, Job& j) {
                 list += (list.empty() ? "" : ", ") + tag;
             }
     }
-    LOG_INFO("voice: Windows takes speech down in %s; its own speech language %s (%s)",
-             list.empty() ? "no language" : list.c_str(), ownTag.empty() ? "-" : ownTag.c_str(), ownName.c_str());
+    LOG_INFO("voice: Windows takes speech down in %s (0x%08X); its own speech language %s (%s) (0x%08X)",
+             list.empty() ? "no language" : list.c_str(), unsigned(hrList), ownTag.empty() ? "-" : ownTag.c_str(),
+             ownName.c_str(), unsigned(hrOwn));
+    if (voiceline::noSpeechLanguage(offered, ownTag)) {  // 3.0.26-beta.15: the owner's PC 13.12 - 0x80070490 next
+        fail(j, Problem::NoLanguage, 0, "Windows has no speech language installed (its Settings - Speech)");
+        return;
+    }
     bool missing = false;
     const std::string tag = voiceline::chooseLanguage(j.language, offered, missing);
     bool ownMissing = false;  // Windows' own speech language, when none was asked: one it takes down?
