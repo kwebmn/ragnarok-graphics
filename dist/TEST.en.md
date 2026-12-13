@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.26-beta.8 — what's new · 2026-12-13
+
+- **Space in the battle mode.** In the battle mode (/bm) Space no longer turns the chat's typing on — the letters stay the skills. Enter opens the typing as before. With «Space acts» on (Alt+O → «Controls» → «Keys») Space now acts in the battle mode too.
+- **Alt+Enter — to the guild.** As in the original: type the words and press Alt+Enter — the line goes to the guild chat (Ctrl+Enter — to the party). With no guild a line says so and the words stay. In the walk mode (WASD) Ctrl+Enter and Alt+Enter now send the words too — Ctrl+Enter went nowhere there before.
+- **The experience and the loot visible again.** In the «All» tab the experience gained, the things picked up and the game's short lines are whole and in their own colours again, as in the original. The faint rows cut to one (as in 3.0.26-beta.4–7) are optional: Alt+O → «Interface» → «Chat» → «Events as one faint row each» (off by default).
+
 # uaRO Graphics 3.0.26-beta.7 — what's new · 2026-12-13
 
 - **The chat after a teleport.** After a wing or an NPC's teleport the chat no longer turns on by itself. An Enter pressed in an NPC's talk, right after it, on the loading screen or held down (its auto repeat) no longer opens the chat line nor turns the battle mode's (/bm) typing on — the letters are the skills again. On a new map and after a teleport on the same map the chat is let go unless words wait in its line. The walk mode likewise.
