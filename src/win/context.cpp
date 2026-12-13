@@ -937,6 +937,10 @@ void Context::behind() {
     mapEntryFrame(config.connection, window);
     nettrailwin::frame(config.reportDisconnects, map_, drivenOverMcp());  // a drop's file: behind, not in front
     chatwin::voiceBehind(window);  // 3.0.26-beta.14: the chat's microphone paused while the game is out of sight
+    // 3.0.26-beta.15 (the MCP check of .14, 13.12: on the login screen the game behind drew nothing for minutes and
+    // every MCP call timed out - only the minimised branch of the presents answered): answered from here too, all
+    // but a screenshot
+    mcpFrame(false);
 }
 
 // 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone (3.0.18-beta.189, for
