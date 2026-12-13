@@ -1,3 +1,17 @@
+# uaRO Graphics 3.0.26-beta.6 — what's new · 2026-12-13
+
+- **Whisper tabs per person.** Someone whispers you - a tab with their name appears after «Whisper»:
+  - up to four tabs; they never move, so a click never lands on another one;
+  - a number on the tab while the whispers are unread;
+  - a click: their whispers alone, and the line already whispers them;
+  - a right click → «Close the tab» (it comes back when they write again).
+  - Turn off: Alt+O → «Interface» → «Chat» → «A tab for each one you whisper with».
+- **Your name in the chat.** Someone writes your character's name as a whole word near, in the party or the guild - a gold mark left of the line and a soft chime. Alt+O → «Interface» → «Chat» → «Your name in the chat»: «A mark» - no sound, «Off».
+- **«N new ↓».** Scrolled up, new lines no longer move what you read; the bottom right says how many are new, a click takes you down.
+- **Times before the lines.** Alt+O → «Interface» → «Chat» → «Times before the lines»: «14:32» before each line (off - the time shows when the pointer is over a line).
+- **Own tabs.** «+» after the tabs: «System», «Loot» or «Announcements» - a tab with those lines alone, whole. Kept after a restart; a right click → «Close the tab».
+- The «All» row and the people's row above the whispers are gone - the tabs replaced them.
+
 # uaRO Graphics 3.0.26-beta.5 — what's new · 2026-12-13
 
 - **The chat's «Classic» look, as the original's.** The chat is now by default a dark see-through strip with square corners. The rows read as the game writes them, with a dark outline:
