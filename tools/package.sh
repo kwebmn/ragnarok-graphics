@@ -12,6 +12,11 @@ cmake --build build-win -j"${UAGFX_JOBS:-4}" >/dev/null
 cmake -S . -B build-win64 --no-warn-unused-cli -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake \
       -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build-win64 -j"${UAGFX_JOBS:-4}" >/dev/null
+# 3.0.26-beta.16 (the chat's microphone: Whisper on the player's PC): uaro-voice.exe - 64-bit, MinGW's posix threads;
+# its models are no part of the package (the player downloads them from Alt+O into uaro-graphics\voice)
+cmake -S src/voice -B build-voice64 --no-warn-unused-cli -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64-posix.cmake \
+      -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1
+cmake --build build-voice64 -j"${UAGFX_JOBS:-4}" >/dev/null
 python3 tools/check_dll.py build-win/ddraw.dll
 python3 -I tools/check_client_libs.py build-win  # 3.0.1-beta.5: our own libraries in place of the client's old ones
 python3 tools/check_exe.py build-win/uaro-graphics.exe
@@ -29,7 +34,8 @@ cp dist/install.bat "$stage/"  # 2.10: the only .bat - an older update.bat runs 
 cp dist/TEST.en.md dist/TEST.uk.md dist/TEST.ru.md "$stage/uaro-graphics/notes/"
 cp dist/uaro-graphics.ini "$stage/uaro-graphics/defaults/"
 cp build-win/ddraw.dll build-win/uaro-graphics.exe build-win64/uaro-render64.exe \
-   build-win64/uaro-studio.exe dist/dlss-version.txt dist/models-version.txt "$stage/uaro-graphics/"
+   build-win64/uaro-studio.exe build-voice64/uaro-voice.exe dist/dlss-version.txt dist/models-version.txt \
+   "$stage/uaro-graphics/"
 cp dist/remix/rtx.conf "$stage/uaro-graphics/remix/"  # part 4: RTX Remix's settings for this game
 cp dist/walkable.bin "$stage/uaro-graphics/"  # 3.0.11-beta.8: the maps' walkable parts (tools/walk_grids.py)
 cp dist/wings.grf "$stage/uaro-graphics/"  # 3.0.18-beta.230: the wings' garment sets (tools/wings_pack.py)
@@ -40,6 +46,10 @@ cp third_party/plex/LICENSE.txt "$stage/uaro-graphics/licenses/ibm-plex-sans-ofl
 # 3.0.18-beta.193: Exo 2 and Cinzel are in uaro-graphics.exe (the launcher's words, its wordmark) - their OFL beside them
 cp third_party/launcher_fonts/OFL-Exo2.txt "$stage/uaro-graphics/licenses/exo2-ofl.txt"
 cp third_party/launcher_fonts/OFL-Cinzel.txt "$stage/uaro-graphics/licenses/cinzel-ofl.txt"
+# 3.0.26-beta.16: whisper.cpp is in uaro-voice.exe; the models it downloads - OpenAI's Whisper and Silero's VAD
+cp third_party/whisper/LICENSE "$stage/uaro-graphics/licenses/whisper-cpp-mit.txt"
+cp third_party/whisper/LICENSE-openai-whisper.txt "$stage/uaro-graphics/licenses/whisper-model-mit.txt"
+cp third_party/whisper/LICENSE-silero-vad.txt "$stage/uaro-graphics/licenses/silero-vad-mit.txt"
 # 1.4: uaRO Pad (github.com/kwebmn/ragnarok-gamepad), the gamepad - the Gamepad page puts it into the game's folder.
 cp dist/pad/uaro-pad.ini "$stage/uaro-graphics/defaults/"  # 2.9: uaRO Pad inside ddraw.dll, its template
 cp build-win/cps.dll build-win/binkw32.dll build-win/ijl15.dll build-win/mss32.dll \

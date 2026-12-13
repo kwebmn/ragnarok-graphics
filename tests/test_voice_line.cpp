@@ -111,50 +111,45 @@ TEST(voice_due_when_its_time_comes_and_the_line_is_its_own) {
     CHECK_EQ(secondsLeft(Pending{}, 1000), 0);
 }
 
-// What went wrong, from the code a step failed with or the status a recognition ended with
-TEST(voice_problems_from_codes_and_statuses) {
-    CHECK(problemOfCode(0) == Problem::None);
-    CHECK(problemOfCode(0x80045509u) == Problem::Privacy);     // the speech privacy policy not accepted
-    CHECK(problemOfCode(0x80070005u) == Problem::Microphone);  // E_ACCESSDENIED: desktop programs kept from it
-    CHECK(problemOfCode(0x8004503Au) == Problem::Microphone);  // no audio device
-    CHECK(problemOfCode(0x80040154u) == Problem::NoSpeech);    // the class not registered
-    CHECK(problemOfCode(0x80004005u) == Problem::Other);
-    CHECK(problemOfStatus(0) == Problem::None);
-    CHECK(problemOfStatus(1) == Problem::Language);
-    CHECK(problemOfStatus(2) == Problem::Language);
-    CHECK(problemOfStatus(3) == Problem::Other);
-    CHECK(problemOfStatus(4) == Problem::None);  // a phrase too quiet or noisy: listen on
-    CHECK(problemOfStatus(5) == Problem::None);
-    CHECK(problemOfStatus(6) == Problem::Other);
-    CHECK(problemOfStatus(7) == Problem::None);  // silence
-    CHECK(problemOfStatus(8) == Problem::None);
-    CHECK(problemOfStatus(9) == Problem::Network);
-    CHECK(problemOfStatus(10) == Problem::Microphone);
-    CHECK(problemOfStatus(42) == Problem::Other);
+// 3.0.26-beta.16 (Whisper): the player speaks again while a phrase waits - it waits on (the next words join it); the
+// words that came to nothing (dropped) - it waits its 2 s anew; a wait held this long (20 s) goes after all
+TEST(voice_hold_waits_while_the_player_speaks) {
+    Pending p;
+    std::string out;
+    CHECK(put(p, "", "hello all", 255, 1000, out));
+    CHECK_EQ(p.sendAt, uint64_t(3000));
+    hold(p, 2500);
+    CHECK(!due(p, out, 3000));
+    CHECK(!due(p, out, 22000));
+    CHECK(due(p, out, 22500));
+    rearm(p, 4000);
+    CHECK_EQ(p.sendAt, uint64_t(6000));
+    Pending none;
+    hold(none, 100);
+    rearm(none, 100);
+    CHECK(!none.armed);  // nothing waiting: nothing armed
+    Pending mine;
+    CHECK(put(mine, "my", "words", 255, 1000, out));  // after the player's own: Enter sends, no wait to hold
+    hold(mine, 1500);
+    CHECK(!mine.armed);
 }
 
-TEST(voice_language_asked_among_those_windows_takes_down) {
-    const std::vector<std::string> offered = {"en-US", "ru-RU"};
-    bool missing = true;
-    CHECK_EQ(chooseLanguage("", offered, missing), std::string());  // Windows' own
-    CHECK(!missing);
-    CHECK_EQ(chooseLanguage("ru-RU", offered, missing), std::string("ru-RU"));
-    CHECK(!missing);
-    CHECK_EQ(chooseLanguage("ru-ru", offered, missing), std::string("ru-RU"));  // as Windows spells it
-    CHECK_EQ(chooseLanguage("ru", offered, missing), std::string("ru-RU"));
-    CHECK_EQ(chooseLanguage("en-GB", offered, missing), std::string("en-US"));  // the same language
-    CHECK(!missing);
-    CHECK_EQ(chooseLanguage("uk-UA", offered, missing), std::string());
-    CHECK(missing);
-    CHECK_EQ(chooseLanguage("uk-UA", {}, missing), std::string());
-    CHECK(missing);
+// uaro-voice.exe's «fail» -> the problem the chat's bar names
+TEST(voice_problems_from_the_helper) {
+    CHECK(problemOf("model") == Problem::Model);
+    CHECK(problemOf("mic") == Problem::Microphone);
+    CHECK(problemOf("download") == Problem::Other);
+    CHECK(problemOf("other") == Problem::Other);
+    CHECK(problemOf("") == Problem::Other);
 }
 
-// The owner's PC 13.12 (.14): «voice: Windows takes speech down in no language; its own speech language - ()», then
-// 0x80070490 making the recogniser - the bar said only a code; no speech language at all is its own problem
-TEST(voice_no_speech_language_at_all) {
-    CHECK(noSpeechLanguage({}, ""));
-    CHECK(!noSpeechLanguage({"en-US"}, ""));
-    CHECK(!noSpeechLanguage({}, "en-US"));
-    CHECK(Problem::NoLanguage != Problem::Other);
+// [interface] chat_voice_language: the Whisper's codes; 3.0.26-beta.14/.15's Windows tags read as their language
+TEST(voice_language_setting_words) {
+    CHECK_EQ(languageCode(""), std::string("auto"));
+    CHECK_EQ(languageCode("auto"), std::string("auto"));
+    CHECK_EQ(languageCode("uk"), std::string("uk"));
+    CHECK_EQ(languageCode("ru-RU"), std::string("ru"));
+    CHECK_EQ(languageCode("en-US"), std::string("en"));
+    CHECK_EQ(languageCode("uk-UA"), std::string("uk"));
+    CHECK_EQ(languageCode("de-DE"), std::string("auto"));  // none of the three: each phrase's own
 }

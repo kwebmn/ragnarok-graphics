@@ -46,6 +46,11 @@ struct RowView {
     // 3.0.21-beta.10: on the row that heads its group - «Типові» when the group has rows off their defaults (a click:
     // set_reset(i)), "" none
     Rml::String reset;
+    // 3.0.26-beta.16 (the speech model of «Голосовий ввід»): the row's own state under its label, in the warning's
+    // place but calm («модель готова»; "" none - a warning, when there is one, goes alone), and its one button after
+    // its switch, as a slider stands after the music's (fit: the part of kind 3; a click: row_act(i); "" none). No
+    // element of their own: a row of a switch costs what it did
+    Rml::String status, act;
     bool toggle = false, on = false, slider = false;
     int value = 0, min = 0, max = 0, step = 1;
     std::vector<ChoiceView> choices;

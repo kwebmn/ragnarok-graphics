@@ -38,10 +38,11 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    data-if="!r.subhead && r.ncards == 0" data-class-sub="r.sub"
    data-class-det="r.det"><div class="st"><span
    class="sl">{{r.label}}</span><span class="shn" data-if="r.hint != ''">{{r.hint}}</span><span class="swn"
-   data-if="r.warn != ''">{{r.warn}}</span></div><div
+   data-if="r.warn != '' || r.status != ''" data-class-calm="r.warn == ''">{{r.warn}}{{r.status}}</span></div><div
    class="sctl"><span class="tg ctl" data-if="r.toggle" data-class-on="r.on"
    data-event-click="set_toggle(i)"><span class="kn"></span></span><div class="slw"
-   data-for="s : r.sliders"><div class="slp" data-if="s == 0"><input class="ctl" type="range"
+   data-for="s : r.sliders"><span class="sact ctl" data-if="s == 3"
+   data-event-click="row_act(i)">{{r.act}}</span><div class="slp" data-if="s == 0"><input class="ctl" type="range"
    data-attr-min="r.min" data-attr-max="r.max" data-attr-step="r.step" data-attr-value="r.value"
    data-event-change="set_slider(i)"/><span class="ch ctl" data-event-click="set_step(i, -1)">&#x2212;</span><span
    class="sv">{{r.vtext}}</span><span class="ch ctl" data-event-click="set_step(i, 1)">+</span></div><div
@@ -73,8 +74,14 @@ const char* rml() { return kRml; }
 
 void fit(std::vector<RowView>& rows) {
     for (RowView& r : rows) {  // 3.0.24-beta.19: the row's own part by its kind - 0 a slider, 1 the theme's
-        // pictures, 2 the accent's chips (and «свій колір»'s palette and field, `pals` one when there are cells)
-        const int kind = r.subhead ? -1 : !r.swatches.empty() ? 1 : !r.accents.empty() ? 2 : r.slider ? 0 : -1;
+        // pictures, 2 the accent's chips (and «свій колір»'s palette and field, `pals` one when there are cells);
+        // 3.0.26-beta.16: 3 its one button (`act`)
+        const int kind = r.subhead            ? -1
+                         : !r.swatches.empty() ? 1
+                         : !r.accents.empty()  ? 2
+                         : r.slider            ? 0
+                         : !r.act.empty()      ? 3
+                                               : -1;
         r.sliders.assign(kind >= 0 ? 1 : 0, kind);
         r.pals.assign(kind == 2 && !r.cells.empty() ? 1 : 0, 0);
     }
@@ -144,6 +151,8 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         v.RegisterMember("hint", &RowView::hint);
         v.RegisterMember("warn", &RowView::warn);
         v.RegisterMember("reset", &RowView::reset);
+        v.RegisterMember("status", &RowView::status);  // 3.0.26-beta.16
+        v.RegisterMember("act", &RowView::act);
         v.RegisterMember("vtext", &RowView::vtext);
         v.RegisterMember("toggle", &RowView::toggle);
         v.RegisterMember("on", &RowView::on);

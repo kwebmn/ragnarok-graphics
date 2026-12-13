@@ -794,6 +794,12 @@ select selectbox option:checked { color: #e6cb8a; }
 .sw .sl { display: block; font-size: 13dp; color: #eef2f8; }
 .sw .shn { display: block; font-size: 11.5dp; color: #9aa3b5; }
 .sw .swn { display: block; font-size: 11.5dp; color: #d6a460; }
+/* 3.0.26-beta.16: a row's own state (the speech model's) in the warning's place but calm, and its one button after
+   its switch */
+.sw .swn.calm { color: #8cb4dc; }
+.sw .sact { display: block; margin-left: 10dp; padding: 3dp 10dp; border-radius: 7dp; border: 1dp #e6cb8a88;
+    font-size: 12dp; color: #e6cb8a; }
+.sw .sact:hover { background-color: #e6cb8a1a; }
 .sw .sctl { display: flex; flex-direction: row; align-items: center; flex: none; }
 .sw .tg { display: block; position: relative; width: 38dp; height: 22dp; border-radius: 11dp;
     background-color: #ffffff22; }

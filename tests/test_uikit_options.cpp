@@ -1002,3 +1002,72 @@ TEST(uikit_options_reset_all_last_and_apart) {
     }
     rmlhost::close(doc);
 }
+
+// 3.0.26-beta.16 (the owner 13.12: «А, но только если мы активируем эту опцию в настройках и там предлагаем скачать
+// модель»): a row may say its own state under its label (the speech model's: missing, downloading, ready) - calm, in
+// the warning's place - and hold one button after its switch (download, cancel) - row_act(i); the rows without them
+// show neither (and cost no element more: uikit_options_holds_only_what_it_shows)
+TEST(uikit_options_a_row_s_state_and_its_button) {
+    static ol::Model m;
+    m = ol::Model{};
+    m.title = "Settings";
+    ol::RowView a = toggleRow("Voice input in the chat", true, "Chat");
+    a.status = "The speech model is not downloaded (182 MB)";
+    a.act = "Download";
+    m.rows = {a, toggleRow("Own chat line", true)};
+    ol::fit(m.rows);
+    m.shownRows = 2;
+    std::vector<int> acts;
+    std::string error;
+    Rml::ElementDocument* doc = rmlhost::load(
+        ol::rml(),
+        [&](Rml::DataModelConstructor& c) {
+            ol::bind(c, m);
+            const auto none = [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {};
+            for (const char* e : {"sec_go", "set_slider", "set_step", "set_toggle", "set_reset", "open_console",
+                                  "open_layout", "opt_close", "card_toggle", "card_more", "set_mode", "check_ok",
+                                  "check_bad", "reset_all", "set_choice", "set_colour", "set_own_hex"})
+                c.BindEventCallback(e, none);
+            c.BindEventCallback("row_act", [&](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& v) {
+                acts.push_back(v.empty() ? -1 : v[0].Get<int>());
+            });
+        },
+        100, 60, &error);
+    CHECK_EQ(error, std::string());
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    rmlhost::update();
+    CHECK_EQ(shownOf(doc, ".spane .swn.calm"), 1);
+    CHECK_EQ(shownOf(doc, ".spane .sact"), 1);
+    const auto firstShown = [&](const char* selector) -> Rml::Element* {
+        Rml::ElementList all;
+        doc->QuerySelectorAll(all, selector);
+        for (Rml::Element* e : all)
+            if (e->IsVisible(true)) return e;
+        return nullptr;
+    };
+    Rml::Element* button = firstShown(".spane .sact");
+    Rml::Element* toggle = firstShown(".spane .tg");
+    Rml::Element* state = firstShown(".spane .swn");
+    Rml::Element* label = firstShown(".spane .sl");
+    CHECK(button && button->IsClassSet("ctl"));  // the pad reaches it
+    if (button && toggle) {
+        CHECK(button->GetAbsoluteLeft() >= toggle->GetAbsoluteLeft() + toggle->GetOffsetWidth());  // after its switch
+        CHECK(std::fabs((button->GetAbsoluteTop() + button->GetOffsetHeight() / 2) -
+                        (toggle->GetAbsoluteTop() + toggle->GetOffsetHeight() / 2)) < 3.0f);  // on its line
+        button->Click();
+    }
+    if (state && label) CHECK(state->GetAbsoluteTop() >= label->GetAbsoluteTop() + label->GetOffsetHeight() - 1);
+    CHECK(acts == (std::vector<int>{0}));
+    m.rows[0].status.clear();  // the model ready, the option off: nothing more on the row
+    m.rows[0].act.clear();
+    ol::fit(m.rows);
+    rmlhost::update();
+    CHECK_EQ(shownOf(doc, ".spane .swn"), 0);
+    CHECK_EQ(shownOf(doc, ".spane .sact"), 0);
+    m.rows[1].warn = "Needs the own chat line";  // a warning stays a warning
+    rmlhost::update();
+    CHECK_EQ(shownOf(doc, ".spane .swn"), 1);
+    CHECK_EQ(shownOf(doc, ".spane .swn.calm"), 0);
+    rmlhost::close(doc);
+}

@@ -41,31 +41,29 @@ int secondsLeft(const Pending& p, uint64_t now);
 // The microphone as the chat shows it
 enum class State : uint8_t { Off, Starting, Listening, Paused, Failed };
 
-// Why the microphone stopped (win/voice_input): the bar's words say what to do about it
+// 3.0.26-beta.16 (Whisper): the player speaks again while a phrase waits to go - it waits on, kHoldMs at most (the
+// next words join it when they come); rearm: the words came to nothing - its kSendAfterMs anew. Only an armed phrase.
+constexpr uint64_t kHoldMs = 20000;
+void hold(Pending& p, uint64_t now);
+void rearm(Pending& p, uint64_t now);
+
+// Why the microphone stopped (win/voice_input): the bar's words say what to do about it. 3.0.26-beta.16: uaro-voice.exe
+// and Whisper in place of Windows' recogniser
 enum class Problem : uint8_t {
     None,
-    NoSpeech,    // no speech recogniser in this Windows (7 and 8, a stripped one: its class not registered)
-    Privacy,     // «Online speech recognition» off in Windows' privacy settings (0x80045509)
-    Language,    // the language has no dictation in this Windows
-    Microphone,  // no microphone, or Windows keeps desktop programs from it
-    Network,     // the recogniser's online service out of reach
+    NoModel,     // the speech model not downloaded (Alt+O - Interface - Chat)
+    Model,       // the model did not load (a damaged file): download it again
+    OldCpu,      // no AVX2 (FMA, F16C) - Whisper's build needs them
+    Microphone,  // no microphone, or it is busy (waveIn's code)
     Quiet,       // kQuietOffMs without a phrase: off by itself
+    NoHelper,    // uaro-voice.exe missing, or it did not start, or it ended
     Other,       // anything else (its code in the log)
-    NoLanguage,  // 3.0.26-beta.15: no speech language installed in Windows at all (Settings - Speech)
 };
 
-// A failed step's HRESULT -> the problem
-Problem problemOfCode(uint32_t hr);
-// A finished recognition's status (SpeechRecognitionResultStatus) -> the problem; None: listen on (success, silence,
-// a too quiet or noisy phrase, a pause too long, cancelled)
-Problem problemOfStatus(int status);
-
-// The language asked ([interface] chat_voice_language; "" Windows' own) among those the recogniser takes down (BCP-47
-// tags, "ru-RU"): the tag to use - the asked one or one of its language ("ru" for "ru-RU"); "" Windows' own, and
-// `missing` set when one was asked and is not there
-std::string chooseLanguage(const std::string& asked, const std::vector<std::string>& offered, bool& missing);
-// 3.0.26-beta.15 (the owner's PC 13.12: no languages, no own one, 0x80070490 making the recogniser): Windows has no
-// speech language installed - none offered for dictation and no speech language of its own
-bool noSpeechLanguage(const std::vector<std::string>& offered, const std::string& own);
+// uaro-voice.exe's «fail» problem word -> the problem
+Problem problemOf(const std::string& word);
+// [interface] chat_voice_language as written -> «auto», «uk», «ru» or «en» (3.0.26-beta.14's Windows tags «ru-RU»,
+// «en-US» read as their language; any other - «auto»)
+std::string languageCode(const std::string& setting);
 
 }  // namespace uagfx::voiceline

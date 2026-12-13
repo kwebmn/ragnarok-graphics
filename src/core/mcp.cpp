@@ -160,13 +160,13 @@ const std::vector<Tool>& table() {
          R"({"type":"object","properties":{"what":{"type":"string","enum":["character","items","chat"]},)"
          R"("lines":{"type":"integer","minimum":1,"maximum":100}},"required":["what"]})"},
         {"voice",
-         "The chat's microphone (3.0.26-beta.14) checked without speaking: `phrase` - words as if Windows heard "
-         "them, put into the chat's own line as a heard phrase (it goes in 2 s unless Esc; `dry`, true unless "
-         "said: its time comes and it is not sent, only logged); `probe` true - Windows' recogniser made and its "
-         "dictation asked for, nothing listened to (the log's «voice:» lines tell what Windows said); neither: the "
-         "microphone's state.",
+         "The chat's microphone (3.0.26-beta.14) checked without speaking: `phrase` - words as if heard, put into "
+         "the chat's own line as a heard phrase (it goes in 2 s unless Esc; `dry`, true unless said: its time comes "
+         "and it is not sent, only logged); `file` (3.0.26-beta.16) - a 16 kHz mono 16-bit WAV's full path: its "
+         "phrases through uaro-voice.exe and Whisper, no microphone (the log's «voice: check» lines give the words "
+         "and times); neither: the microphone's, the models' and the download's state.",
          R"({"type":"object","properties":{"phrase":{"type":"string","maxLength":200},"dry":{"type":"boolean"},)"
-         R"("probe":{"type":"boolean"}}})"},
+         R"("file":{"type":"string","maxLength":260}}})"},
         {"settings",
          "Every setting the driver knows whose key («section.name») starts with `prefix` (all unless said): its "
          "value now, its kind (check, slider, choice) and what it takes (the slider's min, max and step, or the "
@@ -592,7 +592,10 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
             (ph.type() != json::Value::String || ph.asString().size() > 200 || !oneLine(ph.asString())))
             return "phrase: one line, 200 bytes at most";
         if (args.has("dry") && args["dry"].type() != json::Value::Bool) return "dry: true or false";
-        if (args.has("probe") && args["probe"].type() != json::Value::Bool) return "probe: true or false";
+        const json::Value& f = args["file"];  // 3.0.26-beta.16
+        if (args.has("file") && (f.type() != json::Value::String || f.asString().size() > 260 ||
+                                 !oneLine(f.asString()) || f.asString().find('"') != std::string::npos))
+            return "file: one line, 260 bytes at most, no quotes";
     } else if (tool == "ui") {  // 3.0.24-beta.34
         const json::Value& d = args["doc"];
         if (args.has("doc") && (d.type() != json::Value::String || d.asString().size() > 60 || !oneLine(d.asString())))

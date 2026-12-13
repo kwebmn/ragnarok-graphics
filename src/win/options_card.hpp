@@ -43,6 +43,9 @@ bool toggleOpen(const char* why);
 // available); takeLayoutAsk(): «Розмістити інтерфейс» of its foot pressed (the window closed with it) - true once
 bool available();
 bool open(const char* why);
+// 3.0.26-beta.16: opened in the full mode at the entry and group of the row `key` («interface.chat_voice»: the chat's
+// voice bar «модель не скачана»), scrolled to it; false: not available
+bool openAt(const std::string& key, const char* why);
 bool takeLayoutAsk();
 
 }  // namespace uagfx::win::optionscardwin

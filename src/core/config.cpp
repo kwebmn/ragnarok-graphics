@@ -9,6 +9,7 @@
 #include "core/seasons.hpp"
 #include "core/settings/schema.hpp"
 #include "core/sprite_exe.hpp"
+#include "core/voice_line.hpp"
 #include "core/weather.hpp"
 
 #include <algorithm>
@@ -650,14 +651,16 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.chatEventsOneRow);
         } else if (key == "interface.chat_voice") {  // 3.0.26-beta.14
             setBool(val, c.chatVoice);
-        } else if (key == "interface.chat_voice_language") {  // auto, ru-RU, en-US (a tag: letters, digits, «-»)
+        } else if (key == "interface.chat_voice_language") {  // auto, uk, ru, en (a tag: letters, digits, «-»)
             bool tag = !raw.empty() && raw.size() <= 16;
             for (const char ch : raw) {
                 const bool letter = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
                 tag = tag && (letter || (ch >= '0' && ch <= '9') || ch == '-');
             }
-            if (val == "auto" || val.empty()) c.chatVoiceLanguage.clear();
-            else if (tag) c.chatVoiceLanguage = raw;  // as written: Windows' own spelling, «ru-RU»
+            // 3.0.26-beta.16 (Whisper): .14/.15's Windows tags («ru-RU») as their language, another language's as auto
+            const std::string code = voiceline::languageCode(val);
+            if (val.empty()) c.chatVoiceLanguage.clear();
+            else if (tag) c.chatVoiceLanguage = code == "auto" ? std::string() : code;
         } else if (key == "interface.chat_look") {  // 3.0.26-beta.5
             if (val == "classic") c.chatLook = ChatLook::Classic;
             if (val == "modern") c.chatLook = ChatLook::Modern;

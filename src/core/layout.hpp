@@ -37,6 +37,9 @@ constexpr const char* kRedirected = "uaro-graphics\\cache\\launcher-redirect.txt
 // 2.12: the safe mode's (core/safe_mode): the failed starts in a row; why the game starts safe (the app shows it and
 // removes it - «Звичайний режим»)
 constexpr const char* kCardLevel = "uaro-graphics\\card-level.txt";  // 3.0.4-beta.35: the card judge's verdict
+// 3.0.26-beta.16 (the chat's microphone, «А»): Whisper's and Silero's models (core/voice_model), downloaded when the
+// player asks (Alt+O); uaro-voice.exe reads them
+constexpr const char* kVoice = "uaro-graphics\\voice";
 // 3.0.18-beta.230: the wings' garment sets from the uaRO HD client (tools/wings_pack.py, core/wings)
 constexpr const char* kWings = "uaro-graphics\\wings.grf";
 // 3.0.11-beta.61 (the autopilot): the first game's outcome (core/first_game) and the mark that the site took it

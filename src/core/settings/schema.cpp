@@ -175,8 +175,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceChatEventsOneRow, Text::InterfaceChatEventsOneRowHint, ""},
         {"interface", "chat_voice", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.26-beta.14
          Text::InterfaceChatVoice, Text::InterfaceChatVoiceHint, ""},
-        {"interface", "chat_voice_language", Page::Interface, Control::Choice, 0, 0, 0, {"auto", "ru-RU", "en-US"},
-         {Text::ChatVoiceLanguageAuto, Text::ChatVoiceLanguageRussian, Text::ChatVoiceLanguageEnglish},
+        {"interface", "chat_voice_language", Page::Interface, Control::Choice, 0, 0, 0, {"auto", "uk", "ru", "en"},
+         {Text::ChatVoiceLanguageAuto, Text::ChatVoiceLanguageUkrainian, Text::ChatVoiceLanguageRussian,
+          Text::ChatVoiceLanguageEnglish},
          Text::InterfaceChatVoiceLanguage, Text::InterfaceChatVoiceLanguageHint, ""},
         {"interface", "chat_log", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.3
          Text::InterfaceChatLog, Text::InterfaceChatLogHint, ""},
