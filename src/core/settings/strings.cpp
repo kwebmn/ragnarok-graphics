@@ -9344,11 +9344,17 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceSpaceAction, "Space acts", "Пробіл — дія", "Пробел — действие"},
     {Text::InterfaceSpaceActionHint,
      "Space with the chat line empty does what the gamepad's A does: attacks the target, else picks up loot beside, "
-     "else attacks the nearest monster, else talks to the NPC near. Ctrl+arrows turn the camera and zoom it.",
+     "else attacks the nearest monster, else talks to the NPC near. Ctrl+arrows turn the camera and zoom it. Off by "
+     "default: without the walk mode the keys type in the chat, as in the original game. In the walk mode Space "
+     "attacks as before.",
      "Пробіл, коли рядок чату порожній, робить те саме, що A геймпада: б'є ціль, інакше підбирає лут поруч, інакше "
-     "б'є найближчого монстра, інакше говорить з NPC поруч. Ctrl+стрілки повертають і наближають камеру.",
+     "б'є найближчого монстра, інакше говорить з NPC поруч. Ctrl+стрілки повертають і наближають камеру. Типово "
+     "вимкнено: без режиму ходьби клавіші пишуть у чат, як в оригінальній грі. У режимі ходьби пробіл б'є, як і "
+     "раніше.",
      "Пробел, когда строка чата пуста, делает то же, что A геймпада: бьёт цель, иначе подбирает лут рядом, иначе "
-     "бьёт ближайшего монстра, иначе говорит с NPC рядом. Ctrl+стрелки поворачивают и приближают камеру."},
+     "бьёт ближайшего монстра, иначе говорит с NPC рядом. Ctrl+стрелки поворачивают и приближают камеру. По "
+     "умолчанию выключено: без режима ходьбы клавиши пишут в чат, как в оригинальной игре. В режиме ходьбы пробел "
+     "бьёт, как и раньше."},
     {Text::EquipSetsTitle, "Sets", "Комплекти", "Комплекты"},  // 3.0.18-beta.219, .220
     {Text::EquipSetEmpty, "empty", "порожній", "пустой"},
     {Text::EquipSetPutOn, "Put on", "Надягти", "Надеть"},

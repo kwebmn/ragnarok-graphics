@@ -1049,8 +1049,10 @@ struct Config {
     bool walkMode = false;
     // 3.0.24-beta.55 (item 12: the keyboard concept's rebinding): [keys] - the walk mode's keys (core/key_binds)
     keybinds::Binds keys;
-    // 3.0.18-beta.209 (stage 3): [interface] space_action - Space with the chat line empty acts (the pad's A)
-    bool spaceAction = true;
+    // 3.0.18-beta.209 (stage 3): [interface] space_action - Space with the chat line empty acts (the pad's A);
+    // 3.0.26-beta.2: off by default - without the walk mode the keys type in the chat as in the original game (the
+    // testers' doc 13.12: a Space on an empty line talked to NPCs); the walk mode's Space is its own ([keys] attack)
+    bool spaceAction = false;
     // 3.0.21-beta.13 (the owner: «надо пройтись и в таких моментах наделать подсказки»): [interface] control_hints - a
     // line at the bottom says what to press where the keys or the mouse do something else (core/key_hints); on
     bool keyHints = true;

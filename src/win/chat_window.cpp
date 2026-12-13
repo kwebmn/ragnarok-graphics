@@ -58,19 +58,7 @@ constexpr uint32_t kPush = 0x4DB310;
 const uint8_t kPushCode[] = {0x55, 0x8B, 0xEC, 0x6A, 0xFF};  // push ebp; mov ebp, esp; push -1
 using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour, int more);
 
-// Its callers by where they return to: the packets' handlers (the chat near 0x008d FUN_0057e730; the character's own
-// 0x008e in the packets' loop; whispers 0x0097 FUN_0057fc00, their answers 0x0098 FUN_005803d0 - «( To NAME ) : »
-// among them; announcements 0x009a FUN_0057f430 and 0x01c3 FUN_00596720; the party's 0x0109 FUN_00588cf0, the
-// guild's 0x017f FUN_00596640); the rest the game's own lines
-struct Caller {
-    uint32_t from, to;
-    cp::Source source;
-};
-const Caller kCallers[] = {
-    {0x57E730, 0x57E8A0, cp::Source::Public},  {0x579C7C, 0x579C7D, cp::Source::PublicOwn},
-    {0x57FC00, 0x5803D0, cp::Source::Whisper}, {0x5803D0, 0x580CA0, cp::Source::WhisperResult},
-    {0x57F430, 0x57FC00, cp::Source::Announce}, {0x596720, 0x596AA0, cp::Source::Announce},
-    {0x588CF0, 0x588DE0, cp::Source::Party},   {0x596640, 0x596720, cp::Source::Guild}};
+// Its callers by where they return to: core/chat_panel sourceOf (3.0.26-beta.2: the guild's words fixed)
 
 // The windows' manager: its chat window (UI window 1, its class's vtable; its place the manager keeps at +4, +8 and
 // whether the player shows it at +0x10), the control with the keys (+0x6C, FUN_004ce510 gives them); a window's shown
@@ -193,9 +181,7 @@ uintptr_t g_push = 0;
 int __attribute__((thiscall)) pushed(uint32_t manager, int msg, const char* text, int colour, int more) {
     if ((msg == 1 || msg == 0x14) && text) {
         const uint32_t from = uint32_t(reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
-        cp::Source source = cp::Source::Other;
-        for (const Caller& c : kCallers)
-            if (from >= c.from && from < c.to) source = c.source;
+        const cp::Source source = cp::sourceOf(from);
         std::vector<Raw>& p = state().pending;
         if (p.size() >= kMostPending) p.erase(p.begin());
         p.push_back(Raw{std::string(text, strnlen(text, 512)), uint32_t(colour), source, GetTickCount64()});

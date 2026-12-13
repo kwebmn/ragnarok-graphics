@@ -2444,3 +2444,11 @@ TEST(config_item_windows_on_with_the_new_interface) {
     const Config shipped = settingswin::defaults(3);
     CHECK(shipped.itemsWindow && shipped.tradeWindow && shipped.vendPackets && shipped.partyInvite);
 }
+
+// 3.0.26-beta.2 (the testers' doc 13.12: «в пустий чат де ще немає букв і нажати пробел реагує якесь НПЦ»): without
+// the walk mode the keys type in the chat as in the original game - Space too, unless one switches its action on
+// (the walk mode's Space is its own: [keys] attack)
+TEST(config_space_acts_only_when_switched_on_the_keys_type_in_the_chat) {
+    CHECK(!parseConfig("").spaceAction);
+    CHECK(parseConfig("[interface]\nspace_action = 1\n").spaceAction);  // one who switched it on keeps it
+}
