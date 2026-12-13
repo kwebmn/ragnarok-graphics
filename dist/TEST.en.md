@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.26-beta.4 — what's new · 2026-12-13
+
+- **Chat: each line's kind from the server's packet.** A line the game puts into the chat now takes its kind from the packet that brought its words (near, party, guild, whisper, announcement); a line no packet brought is the game's own. A long whisper the game splits into two rows is now whole under that person's whisper tab.
+- **The «Battle» tab is «Events» now:** hits, kills, things picked up, experience and the game's short lines. In «All» each event is one dim row (cut with «…»), whole in «Events».
+- **Less noise:** a thing picked up is one line «Picked up: …» without «You got … (1).»; a screenshot is «Screenshot saved: file.jpg» without the folder's path; several short lines of the game in a row (buffs) are one line «A · B»; an experience of 0 and 0 is not shown.
+- **Fixed (since 3.0.26-beta.2):** the server's own lines - the welcome, «Experience Gained», NPC messages - came as «[Guild] …» and went into the «Guild» tab. They are system lines again; «Guild» has the guildmates' words alone.
+
 # uaRO Graphics 3.0.26-beta.3 — what's new · 2026-12-13
 
 - **Chat: its own input line - the caret decides where the keys go.** A letter typed anywhere in the world goes into the chat's line and the caret blinks there; while it does, ← → move it and ↑ ↓ bring back the lines sent before. A click on the world or Esc takes the caret away (the words stay) - and the arrows walk again (with «Walking with the arrows»). A click in the line puts the caret where you clicked.
