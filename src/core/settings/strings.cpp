@@ -11097,9 +11097,10 @@ constexpr Entry kTexts[] = {
     {Text::ChatMentionChime, "A mark and a chime", "Позначка й дзвіночок", "Отметка и колокольчик"},
     {Text::InterfaceChatTimes, "Times before the lines", "Час перед рядками", "Время перед строками"},
     {Text::InterfaceChatTimesHint,
-     "«14:32» before each chat line. Off: a line's time shows when the pointer is over it.",
-     "«14:32» перед кожним рядком чату. Вимкнено — час рядка видно, коли навести на нього вказівник.",
-     "«14:32» перед каждой строкой чата. Выключено — время строки видно, если навести на неё указатель."},
+     "The time (as 14:32) before each chat line. Off: a line's time shows when the pointer is over it.",
+     "Час (як-от 14:32) перед кожним рядком чату. Вимкнено — час рядка видно, коли навести на нього вказівник.",
+     "Время (например, 14:32) перед каждой строкой чата. Выключено — время строки видно, если навести на неё "
+     "указатель."},
     {Text::InterfaceChatPersonTabs, "A tab for each one you whisper with", "Вкладка для кожного, з ким шепочетеся",
      "Вкладка для каждого, с кем шепчетесь"},
     {Text::InterfaceChatPersonTabsHint,
