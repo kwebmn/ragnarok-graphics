@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.12 — what's new · 2026-12-13
+
+- Walk mode: after a Shift+click on a thing (its name goes into the chat's line) the letters now type into the chat at once, as after Enter — the character no longer walks. The same after «Whisper» from a name's menu and a click on a name in the chat.
+
 # uaRO Graphics 3.0.26-beta.11 — what's new · 2026-12-13
 
 For checks over MCP (nothing changes in the game):
