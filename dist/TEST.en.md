@@ -1,3 +1,21 @@
+# uaRO Graphics 3.0.26-beta.5 — what's new · 2026-12-13
+
+- **The chat's «Classic» look, as the original's.** The chat is now by default a dark see-through strip with square corners. The rows read as the game writes them, with a dark outline:
+  - «Name : words» in white, your own in green;
+  - the party's in amber or pink, with no «[Party]»;
+  - the guild's in light green;
+  - «( From Name ) : words» in yellow.
+- **The input line is white, across the whole strip.** It holds:
+  - the field «To (whisper)»: type a name and the words go as a whisper, «×» clears it;
+  - the channel's chip «Near» with a coloured dot;
+  - the counter «N / 70»;
+  - two round buttons. The left one lists the ones you whispered with (a click whispers to them). The right one lists the channels «Near», «Party», «Guild»; the ones you lack are dim. Esc closes the list.
+- **Scrolling: the up and down arrows right of the rows**, one row each; the mouse wheel still scrolls three.
+- **The walk mode:** the line is grey, with the walk's hint.
+- **The card as before:** Alt+O → «Interface» → «Chat» → «The chat's look» → «Modern».
+- **The channel «All» in the input line is now called «Near»** (in both looks).
+- **Fixed (since 3.0.26-beta.3):** the words chosen with the mouse or Shift+arrows are now lit.
+
 # uaRO Graphics 3.0.26-beta.4 — what's new · 2026-12-13
 
 - **Chat: each line's kind from the server's packet.** A line the game puts into the chat now takes its kind from the packet that brought its words (near, party, guild, whisper, announcement); a line no packet brought is the game's own. A long whisper the game splits into two rows is now whole under that person's whisper tab.
