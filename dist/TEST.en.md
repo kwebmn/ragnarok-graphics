@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.9 — what's new · 2026-12-13
+
+- The «Events as one faint row each» switch (Alt+O → «Interface» → «Chat») now changes the chat at once, not with the next line.
+- Alt+Enter with no guild or Ctrl+Enter with no party: the «You are not in a guild - the line was not sent» line no longer says the channel is «All» again — the channel does not change there.
+
 # uaRO Graphics 3.0.26-beta.8 — what's new · 2026-12-13
 
 - **Space in the battle mode.** In the battle mode (/bm) Space no longer turns the chat's typing on — the letters stay the skills. Enter opens the typing as before. With «Space acts» on (Alt+O → «Controls» → «Keys») Space now acts in the battle mode too.
