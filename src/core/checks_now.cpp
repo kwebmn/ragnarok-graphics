@@ -119,6 +119,21 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.12 (the MCP check 13.12 of beta.11: in the walk mode the letters after a Shift+click walked)
+        {"chat_put_walk_26b12", "3.0.26-beta.12", "",
+         {"Walk mode: after a Shift+click on a thing the letters type into the chat",
+          "Режим ходьби: після Shift+кліку по речі літери пишуться в чат",
+          "Режим ходьбы: после Shift+клика по вещи буквы пишутся в чат"},
+         {"With «Walk mode (` key)» on, open «Items» (Alt+E) and Shift+click a thing: its «[Name]» goes into the "
+          "chat's line and the letters you press now type after it - the character does not walk. Enter sends the "
+          "line, Esc clears it and the keys walk again (uaro-graphics.log: «keys: the walk mode's typing opened»).",
+          "З увімкненим «Режим ходьби (клавіша `)» відкрийте «Речі» (Alt+E) і Shift+клікніть по речі: її «[Назва]» "
+          "стає в рядок чату, і літери, які ви натискаєте далі, пишуться після неї — персонаж не йде. Enter надсилає "
+          "рядок, Esc стирає його, і клавіші знову ведуть (uaro-graphics.log: «keys: the walk mode's typing opened»).",
+          "С включённым «Режим ходьбы (клавиша `)» откройте «Вещи» (Alt+E) и Shift+кликните по вещи: её «[Название]» "
+          "встаёт в строку чата, и буквы, которые вы нажимаете дальше, пишутся после неё — персонаж не идёт. Enter "
+          "отправляет строку, Esc стирает её, и клавиши снова ведут (uaro-graphics.log: «keys: the walk mode's "
+          "typing opened»)."}},
         // 3.0.26-beta.10 (the MCP check 13.12 of beta.9: a drag over the chat's rows moved its window)
         {"chat_drag_26b10", "3.0.26-beta.10", "",
          {"Chat: a drag over the rows chooses words, the tabs move the window",

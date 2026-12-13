@@ -148,4 +148,12 @@ void setOn(bool on) {
 
 bool typing() { return state().mode.typing(); }
 
+bool typeNow() {  // 3.0.26-beta.12
+    State& s = state();
+    if (!s.mode.type()) return false;
+    tellDirs(s);
+    LOG_INFO("keys: the walk mode's typing opened - words put into the chat's line");
+    return true;
+}
+
 }  // namespace uagfx::win::walkmodewin

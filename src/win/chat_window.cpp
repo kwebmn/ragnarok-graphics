@@ -1902,6 +1902,7 @@ void clickRow(State& s, const cp::Hit& h) {
         if (it != s.rowSerials.end() && i < s.rowLines.size() && !s.rowLines[i]->who.empty()) {
             const bool set = setName(s, s.rowLines[i]->who);
             giveKeys(wordsEdit());
+            if (set) walkmodewin::typeNow();  // 3.0.26-beta.12: the walk mode's letters type the whisper
             did = set ? "a name clicked - the whisper goes to it" : "a name clicked - the game's field not found";
         }
     }
@@ -2084,6 +2085,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 if (action == 0) {  // whisper
                     setName(s, who);
                     giveKeys(wordsEdit());
+                    walkmodewin::typeNow();  // 3.0.26-beta.12: the walk mode's letters type the whisper
                     did = "the menu - a whisper";
                 } else if (action == 1) {  // the game's own «/ex Name» in the field, the player's Enter sends it
                     const uint32_t words = wordsEdit();
@@ -2687,6 +2689,7 @@ bool whisperTo(const std::string& utf8Name) {
     if (utf8Name.empty() || !setName(s, utf8Name)) return false;
     giveKeys(wordsEdit());
     s.engaged = true;  // 3.0.26-beta.3: the caret in the line
+    walkmodewin::typeNow();  // 3.0.26-beta.12: the walk mode's letters type the words, not walk
     return true;
 }
 
@@ -2701,6 +2704,7 @@ bool putIntoLine(const std::string& utf8) {
         s.key.clear();
         LOG_INFO("chat: a name put into the own line (%zu bytes)", s.line.text().size());
         ++s.put;
+        walkmodewin::typeNow();  // 3.0.26-beta.12 (the MCP check 13.12: the next letters walked the character)
         return true;
     }
     const uint32_t words = wordsEdit();
@@ -2713,6 +2717,7 @@ bool putIntoLine(const std::string& utf8) {
     giveKeys(words);
     LOG_INFO("chat: a name put into the line from «Довідник» (%zu bytes)", line.size());
     ++s.put;
+    walkmodewin::typeNow();  // 3.0.26-beta.12
     return true;
 }
 
