@@ -23,6 +23,11 @@ Texts texts() {
     t.send = "Enter — надіслати · Tab — канал";
     t.type = "Enter — писати · Tab — канал";
     t.newer = "\xE2\x86\x93";
+    t.newOne = t.newFew = t.newMany = "{1} new \xE2\x86\x93";  // 3.0.26-beta.6
+    t.ownTabs[0] = "System";
+    t.ownTabs[1] = "Loot";
+    t.ownTabs[2] = "News";
+    t.closeTab = "Close the tab";
     return t;
 }
 
@@ -699,4 +704,214 @@ TEST(chat_classic_hit_arrows_scroll) {
     CHECK(at(L.channelsButton) == Part::Channels);
     CHECK(at(L.mode) == Part::Mode);
     CHECK(at(L.field) == Part::Field);
+}
+
+// ---- 3.0.26-beta.6 (the chat's way B, stage 5a; the owner 13.12: the ten modern ones «надо») ----
+
+// Whisper tabs per person: after the fixed six, the latest first, as many as fit, at most four; each its unread
+// badge; «Шепіт»'s row of people gone (the tabs are it)
+TEST(chat_person_tabs_fit) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.3f; };
+    Show sh;
+    sh.people = {"Luna", "Boris", "Kat", "Mira", "Olen"};
+    sh.peopleUnread = {2, 0, 0, 0, 0};
+    sh.personTabs = sh.people;  // in the order they came
+    Input in;
+    Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK_EQ(L.tabs.size(), size_t(kTabs + 4));
+    CHECK_EQ(L.tabRefs.size(), L.tabs.size());
+    CHECK(L.tabRefs[kTabs].person == "Luna" && L.tabRefs[kTabs + 3].person == "Mira");
+    for (size_t i = 1; i < L.tabs.size(); ++i) CHECK(L.tabs[i - 1].x + L.tabs[i - 1].w <= L.tabs[i].x);
+    const View v = view(L, {}, in, sh, t, m);
+    CHECK(v.badges.size() == L.tabs.size() && v.badges[kTabs].w > 0 && v.badges[kTabs + 1].w == 0);
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 560);  // narrow: those that fit before the buttons
+    CHECK(L.tabs.size() > size_t(kTabs) && L.tabs.size() < size_t(kTabs + 4));
+    const float limit = L.foldButton.w > 0 ? L.foldButton.x : L.searchButton.w > 0 ? L.searchButton.x : L.grip.x;
+    for (size_t i = kTabs; i < L.tabs.size(); ++i) CHECK(L.tabs[i].x + L.tabs[i].w <= limit);
+    sh.tab = Tab::Whisper;  // a person's tab shown: theirs lit, «Шепіт» not; a click on it - its index
+    sh.person = "Boris";
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK(!tabOn(L, sh, size_t(Tab::Whisper)));
+    CHECK(tabOn(L, sh, size_t(kTabs + 1)));
+    const Hit h = hitTest(L, {}, sh, L.tabs[kTabs + 1].x + 2, L.tabs[kTabs + 1].y + 2);
+    CHECK(h.part == Part::Tab && h.index == kTabs + 1);
+    bool named = false;
+    for (const Words& w : words(L, {}, in, sh, t, m)) named = named || w.text == "Boris";
+    CHECK(named);
+}
+
+// Mention: one's own name, a whole word in any case, in another one's line - the public's, the party's, the guild's;
+// its rows marked at their left
+TEST(chat_mention_whole_word) {
+    const Texts t = texts();
+    const Line a = fromGame(Source::Public, "Boris : luna, come here", 0, t, 1);
+    CHECK(mentioned(a, "Luna"));
+    CHECK(!mentioned(fromGame(Source::Public, "Boris : lunar eclipse", 0, t, 1), "Luna"));
+    CHECK(!mentioned(fromGame(Source::Public, "Boris : halluna", 0, t, 1), "Luna"));
+    // «ЛУНА!» in the party for «Луна»
+    CHECK(mentioned(fromGame(Source::Party, "Boris : \xD0\x9B\xD0\xA3\xD0\x9D\xD0\x90!", 0xC8C8FF, t, 1),
+                    "\xD0\x9B\xD1\x83\xD0\xBD\xD0\xB0"));
+    // a Cyrillic letter after it: not a whole word («Лунара»)
+    CHECK(!mentioned(fromGame(Source::Guild, "Boris : \xD0\x9B\xD1\x83\xD0\xBD\xD0\xB0\xD1\x80\xD0\xB0", 0, t, 1),
+                     "\xD0\x9B\xD1\x83\xD0\xBD\xD0\xB0"));
+    CHECK(mentioned(fromGame(Source::Public, "Boris : hi \xC2\xABLuna\xC2\xBB", 0, t, 1), "Luna"));  // «Luna»
+    CHECK(!mentioned(fromGame(Source::PublicOwn, "Luna : hi Luna", 0, t, 1), "Luna"));  // one's own
+    CHECK(!mentioned(fromGame(Source::Whisper, "( From Boris ) : Luna?", 0x00FFFF, t, 1), "Luna"));  // to one already
+    CHECK(!mentioned(fromGame(Source::Other, "Luna has joined", 0, t, 1), "Luna"));  // the game's own
+    CHECK(!mentioned(a, ""));
+    CHECK(!mentioned(fromGame(Source::Public, "Luna : hi all", 0, t, 1), "Luna"));  // the name alone said it
+    Line marked = a;
+    marked.mention = true;
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    const std::vector<const Line*> lines = {&marked};
+    const std::vector<Row> rows = wrap(lines, 400, 10, m);
+    CHECK(rows.front().front().mention);
+    Show sh;
+    Input in;
+    const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    const View v = view(L, rows, in, sh, t, m);
+    CHECK_EQ(v.mentions.size(), size_t(1));
+    if (!v.mentions.empty()) CHECK(v.mentions[0].x < L.lines.x);
+}
+
+// «N нових ↓»: scrolled up, the lines coming never move the rows read - the same row stays at the bottom (by its
+// line's serial, the oldest ones dropped at 200 too); the pill counts the new ones
+TEST(chat_anchor_keeps_view) {
+    std::vector<Line> store(12);
+    for (int i = 0; i < 12; ++i) {
+        store[size_t(i)].serial = uint32_t(i + 1);
+        store[size_t(i)].spans = {Span{"line " + std::to_string(i), kText, false, false}};
+    }
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    std::vector<const Line*> before, after;
+    for (int i = 0; i < 10; ++i) before.push_back(&store[size_t(i)]);
+    for (int i = 2; i < 12; ++i) after.push_back(&store[size_t(i)]);
+    const std::vector<Row> rb = wrap(before, 400, 10, m), ra = wrap(after, 400, 10, m);
+    const Anchor a = anchorOf(rb, serialsOf(before), 3);
+    CHECK(a.serial == 7 && a.k == 0);
+    CHECK_EQ(scrollTo(a, ra, serialsOf(after), 3), 5);
+    CHECK(anchorOf(rb, serialsOf(before), 0).serial == 0);  // at the newest the view follows
+    CHECK_EQ(scrollTo(Anchor{99, 0}, ra, serialsOf(after), 3), 3);  // its line gone: as it was
+    store[6].spans = {Span{std::string(60, 'a') + " " + std::string(60, 'b'), kText, false, false}};  // two rows
+    const std::vector<Row> r2 = wrap(after, 400, 10, m);
+    CHECK_EQ(r2.size(), size_t(11));
+    const Anchor second{7, 1};
+    CHECK_EQ(scrollTo(second, r2, serialsOf(after), 0), 5);
+    CHECK_EQ(scrollTo(Anchor{7, 0}, r2, serialsOf(after), 0), 6);  // its first row at the bottom: that row
+    CHECK(anchorOf(r2, serialsOf(after), 5).serial == 7 && anchorOf(r2, serialsOf(after), 5).k == 1);
+    const Texts t = texts();
+    CHECK_EQ(newerText(1, t), std::string("1 new \xE2\x86\x93"));
+    CHECK_EQ(newerText(0, t), std::string("\xE2\x86\x93"));
+    Texts uk = t;
+    uk.newOne = "{1} \xD0\xBD\xD0\xBE\xD0\xB2\xD0\xB8\xD0\xB9 \xE2\x86\x93";
+    uk.newFew = "{1} \xD0\xBD\xD0\xBE\xD0\xB2\xD1\x96 \xE2\x86\x93";
+    uk.newMany = "{1} \xD0\xBD\xD0\xBE\xD0\xB2\xD0\xB8\xD1\x85 \xE2\x86\x93";
+    CHECK_EQ(newerText(21, uk), "21 " + std::string("\xD0\xBD\xD0\xBE\xD0\xB2\xD0\xB8\xD0\xB9 \xE2\x86\x93"));
+    CHECK_EQ(newerText(3, uk), "3 " + std::string("\xD0\xBD\xD0\xBE\xD0\xB2\xD1\x96 \xE2\x86\x93"));
+    CHECK_EQ(newerText(12, uk), "12 " + std::string("\xD0\xBD\xD0\xBE\xD0\xB2\xD0\xB8\xD1\x85 \xE2\x86\x93"));
+    Show sh;
+    sh.scroll = 5;
+    sh.newer = 2;
+    Input in;
+    const Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 520);
+    bool said = false;
+    for (const Words& w : words(L, {}, in, sh, t, m)) said = said || w.text == newerText(2, t);
+    CHECK(said);
+    CHECK(L.newer.w >= m(newerText(2, t), 11, true));
+}
+
+// Line times ([interface] chat_times): «14:32» before each line, on its first row alone, dim; either look
+TEST(chat_times_prefix) {
+    Line l;
+    l.time = "14:32";
+    l.spans = {Span{"Boris", kText, true, true}, Span{": hello there", kText, false, false}};
+    const std::vector<const Line*> lines = {&l};
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    std::vector<Row> rows = wrap(lines, 400, 10, m, false, true);
+    CHECK(rows.front().front().text == "14:32 " && rows.front().front().rgb == kFaint);
+    CHECK(rows.front()[1].name);
+    rows = wrap(lines, 400, 10, m, false, false);
+    CHECK(rows.front().front().text == "Boris");
+    l.spans = {Span{std::string(60, 'a') + " " + std::string(40, 'b'), kText, false, false}};
+    rows = wrap(lines, 400, 10, m, false, true);
+    CHECK(rows.size() >= 2 && rows[1].front().text.rfind("14:32", 0) != 0);
+    l.classic = {Span{"Boris : hello", 0xFFFFFF, false, false}};
+    rows = wrap(lines, 400, 10, m, true, true);
+    CHECK(rows.front().front().text == "14:32 ");
+    l.time.clear();  // a line with no time: nothing before it
+    rows = wrap(lines, 400, 10, m, true, true);
+    CHECK(rows.front().front().text == "Boris : hello");
+}
+
+// Own tabs: «+» after the tabs - a tab of one of «Усі»'s kinds (the system's lines, the picked up and experience, the
+// announcements; the trade's is «Торг» already), at most three; each its kind alone; its list the kinds left
+TEST(chat_own_tab_shows_one_filter) {
+    Line sys, loot, ann, pub, trade;
+    sys.kind = Kind::System;
+    loot.kind = Kind::Loot;
+    ann.kind = Kind::Announce;
+    pub.kind = Kind::Public;
+    trade.kind = Kind::Public;
+    trade.trade = true;
+    CHECK(showsOwn(0, sys) && !showsOwn(0, loot) && !showsOwn(0, ann) && !showsOwn(0, pub));
+    CHECK(showsOwn(1, loot) && !showsOwn(1, sys) && !showsOwn(1, pub));
+    CHECK(showsOwn(2, ann) && !showsOwn(2, sys));
+    CHECK(!showsOwn(3, trade) && !showsOwn(-1, sys));
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.3f; };
+    Show sh;
+    sh.ownTabs = {2};
+    Input in;
+    Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK_EQ(L.tabs.size(), size_t(kTabs + 1));
+    CHECK(L.tabRefs.back().own == 2);
+    CHECK(L.addTab.w > 0 && L.addTab.x >= L.tabs.back().x + L.tabs.back().w);
+    Hit h = hitTest(L, {}, sh, L.addTab.x + L.addTab.w / 2, L.addTab.y + L.addTab.h / 2);
+    CHECK(h.part == Part::AddTab);
+    sh.ownTab = 2;  // shown: its tab lit, «Усі» not
+    CHECK(tabOn(L, sh, L.tabs.size() - 1) && !tabOn(L, sh, 0));
+    sh.ownTabs = {0, 1, 2};  // all three: no «+»
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK(L.addTab.w == 0);
+    sh.ownTabs = {1};
+    sh.ownTab = -1;
+    sh.popup = kPopupAddTab;
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK_EQ(addable(sh), (std::vector<int>{0, 2}));
+    CHECK_EQ(L.popupItems.size(), size_t(2));
+    const std::vector<Words> ws = popupWords(L, in, sh, t);
+    bool first = false, third = false;
+    for (const Words& w : ws) first = first || w.text == t.ownTabs[0], third = third || w.text == t.ownTabs[2];
+    CHECK(first && third);
+    sh.popup = kPopupTab;  // a tab's own menu: «Закрити вкладку»
+    sh.popupTab = int(L.tabs.size()) - 1;
+    L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK_EQ(L.popupItems.size(), size_t(1));
+    h = hitTest(L, {}, sh, L.popupItems[0].x + 2, L.popupItems[0].y + 2);
+    CHECK(h.part == Part::Popup && h.index == 0);
+}
+
+// A person's tab keeps its place: a new one goes after the others; four - the one whispered with longest ago gives
+// its place, never the one shown; one already there stays where it is
+TEST(chat_person_tabs_keep_order) {
+    std::vector<std::string> tabs, people;
+    const auto whisper = [&](const std::string& who, const std::string& shown) {
+        people.erase(std::remove(people.begin(), people.end(), who), people.end());
+        people.insert(people.begin(), who);
+        keepPersonTab(tabs, people, who, shown);
+    };
+    whisper("Luna", "");
+    whisper("Boris", "");
+    whisper("Luna", "");  // Luna again: no tab moves
+    CHECK(tabs == (std::vector<std::string>{"Luna", "Boris"}));
+    whisper("Kat", "");
+    whisper("Mira", "");
+    whisper("Luna", "");
+    whisper("Olen", "Boris");  // full: Boris whispered with longest ago but shown - Kat gives her place
+    CHECK(tabs == (std::vector<std::string>{"Luna", "Boris", "Mira", "Olen"}));
+    whisper("Ivan", "");  // now Boris, the longest ago, gives his
+    CHECK(tabs == (std::vector<std::string>{"Luna", "Mira", "Olen", "Ivan"}));
+    keepPersonTab(tabs, people, "", "");  // no name: nothing
+    CHECK_EQ(tabs.size(), size_t(4));
 }

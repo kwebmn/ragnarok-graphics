@@ -1430,6 +1430,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
     chatwin::setLongLines(config.longChat);  // 3.0.13-beta.12
     chatwin::setOwnLine(config.chatOwnLine);  // 3.0.26-beta.3
     chatwin::setLook(config.chatLook == ChatLook::Classic);  // 3.0.26-beta.5
+    chatwin::setMention(config.chatMention);                // 3.0.26-beta.6
+    chatwin::setTimes(config.chatTimes);
+    chatwin::setPersonTabs(config.chatPersonTabs);
     chatwin::setColours(config.chatParty, config.chatGuild, config.chatOwn, config.chatOthers);  // 3.0.13-beta.3
     chatwin::frame(window, ui.chat, gameCodePage(config), pk, pw, ph);
     g_parts.mark("chatwin", nowMs());

@@ -1206,6 +1206,10 @@ enum class Text : uint16_t {
     // 3.0.26-beta.5 (the chat's way B, stage 4): «Поруч», the whisper's name field, its empty list; the look
     ChatNear, ChatWhisperName, ChatNoWhispers, InterfaceChatLook, InterfaceChatLookHint, ChatLookClassic,
     ChatLookModern,
+    // 3.0.26-beta.6 (stage 5a): the own tabs, a tab's menu, «N нових ↓» by the count's form; the mention, the times
+    ChatOwnTabSystem, ChatOwnTabLoot, ChatOwnTabAnnounce, ChatCloseTab, ChatNewOne, ChatNewFew, ChatNewMany,
+    InterfaceChatMention, InterfaceChatMentionHint, ChatMentionOff, ChatMentionMark, ChatMentionChime,
+    InterfaceChatTimes, InterfaceChatTimesHint, InterfaceChatPersonTabs, InterfaceChatPersonTabsHint,
     SocialPartyNameField, SocialCreateButton,  // 3.0.24-beta.51 (the audit 28.11, C6): no party - its name, the button
     // 3.0.24-beta.55 (the audit 28.11, I5): the item descriptions' table labels and the elements in the player's words
     CardLabelWeight, CardLabelJobs, CardLabelClass, CardLabelLevel, CardLabelKind, CardLabelDefense,

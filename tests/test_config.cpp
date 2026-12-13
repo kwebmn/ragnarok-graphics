@@ -2470,3 +2470,16 @@ TEST(config_reads_the_chat_look) {
     CHECK(std::string(chatLookToken(ChatLook::Modern)) == "modern");
     CHECK(std::string(chatLookToken(ChatLook::Classic)) == "classic");
 }
+
+// 3.0.26-beta.6 (the chat's way B, stage 5a): [interface] chat_mention (0 off, 1 the mark, 2 the mark and a chime),
+// chat_times, chat_person_tabs
+TEST(config_reads_the_chat_mention_times_tabs) {
+    const Config d = noUi("");
+    CHECK(d.chatMention == 2 && !d.chatTimes && d.chatPersonTabs);
+    CHECK_EQ(noUi("chat_mention = 0\n").chatMention, 0);
+    CHECK_EQ(noUi("chat_mention = 1\n").chatMention, 1);
+    CHECK_EQ(noUi("chat_mention = 7\n").chatMention, 2);  // not one of them: as it was
+    CHECK_EQ(noUi("chat_mention = 0\nchat_mention = 2\n").chatMention, 2);  // the last one
+    CHECK(noUi("chat_times = 1\n").chatTimes);
+    CHECK(!noUi("chat_person_tabs = 0\n").chatPersonTabs);
+}

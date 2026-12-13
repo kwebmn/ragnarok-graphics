@@ -22,6 +22,7 @@
 #include "core/chat_keys.hpp"
 #include "core/chat_line.hpp"
 #include "core/chat_match.hpp"
+#include "core/ui_chime.hpp"
 #include "core/ui_icons.hpp"
 #include "core/settings/search.hpp"
 #include "core/hotbar_panel.hpp"
@@ -41,6 +42,7 @@
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/sound_hook.hpp"
 #include "win/reference_load.hpp"
 #include "win/reference_window.hpp"
 #include "win/target_card.hpp"
@@ -136,6 +138,8 @@ struct State {
     uint64_t rowsVersion = 0;
     std::vector<cp::Row> rows;
     std::string rowsKey, key;
+    std::string rowsTab;  // 3.0.26-beta.6: the rows' tab (the view kept only within one)
+    int anchorTold = 0;
     panel::Picture picture;
     uint32_t texture = 0;
     int texW = 0, texH = 0;
@@ -171,6 +175,15 @@ struct State {
     int width = cp::kWidth, customRows = 0;
     bool sizing = false, sizeRead = false;
     std::map<std::string, int> personUnread;  // 3.0.11-beta.242: each one's whispers not read yet
+    // 3.0.26-beta.6 (stage 5a): [interface] chat_mention, chat_times; the last mention's chime; the rows' lines'
+    // serials (the view kept while scrolled up) and the newest one seen at the newest («N нових ↓»)
+    int mention = 2;  // [interface] chat_mention: 0 off, 1 the mark, 2 the mark and a chime
+    bool timesOn = false, personTabsOn = true;
+    cp::TabRef menuTab;  // the tab whose «Закрити вкладку» is open (the tabs may move under it meanwhile)
+    ULONGLONG mentionAt = 0;
+    int mentionTold = 0;
+    std::vector<uint32_t> rowSerials;
+    uint32_t seenSerial = 0;
     bool barDrag = false;  // 3.0.11-beta.245: the scroll bar's thumb dragged
     // 3.0.26-beta.3 (way B, stages 1-2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
     // chat_own_line - the chat's own line (core/chat_line) and one owner of the keys (core/chat_keys); the game's
@@ -256,7 +269,6 @@ cp::Texts texts() {
     t.commands[1] = say(settings::Text::ChatCmdGuild);
     t.commands[2] = say(settings::Text::ChatCmdWhisper);
     t.commands[3] = say(settings::Text::ChatCmdReply);
-    t.all = say(settings::Text::ChatTabAll);  // 3.0.11-beta.242
     t.menu[0] = say(settings::Text::ChatMenuWhisper);
     t.menu[1] = say(settings::Text::ChatMenuBlock);
     t.menu[2] = say(settings::Text::ChatMenuCopy);
@@ -280,6 +292,13 @@ cp::Texts texts() {
     t.nearby = say(settings::Text::ChatNear);  // 3.0.26-beta.5
     t.whisperName = say(settings::Text::ChatWhisperName);
     t.noWhispers = say(settings::Text::ChatNoWhispers);
+    t.ownTabs[0] = say(settings::Text::ChatOwnTabSystem);  // 3.0.26-beta.6
+    t.ownTabs[1] = say(settings::Text::ChatOwnTabLoot);
+    t.ownTabs[2] = say(settings::Text::ChatOwnTabAnnounce);
+    t.closeTab = say(settings::Text::ChatCloseTab);
+    t.newOne = say(settings::Text::ChatNewOne);
+    t.newFew = say(settings::Text::ChatNewFew);
+    t.newMany = say(settings::Text::ChatNewMany);
     return t;
 }
 
@@ -364,6 +383,8 @@ std::pair<int, int> namedInReference(const std::string& name) {
     return {0, 0};
 }
 
+std::string ownName(const State& s);
+
 void add(State& s, cp::Line line) {
     logged(s, line);  // 3.0.13-beta.3
     if (line.kind == cp::Kind::Public || line.kind == cp::Kind::Party || line.kind == cp::Kind::Guild ||
@@ -392,7 +413,28 @@ void add(State& s, cp::Line line) {
         }
     }
     const int u = cp::unreadOn(line);
-    if (u >= 0 && u != int(s.show.tab)) ++s.show.unread[u];
+    // 3.0.26-beta.6: a person's tab or an own tab shown - their fixed tab not read
+    const bool read = u == int(s.show.tab) && s.show.ownTab < 0 &&
+                      (u != int(cp::Tab::Whisper) || s.show.person.empty() || s.show.person == line.who);
+    if (u >= 0 && !read) ++s.show.unread[u];
+    if (line.time.empty()) {  // 3.0.26-beta.6: «14:32» ([interface] chat_times)
+        SYSTEMTIME st{};
+        GetLocalTime(&st);
+        char hm[8];
+        std::snprintf(hm, sizeof hm, "%02u:%02u", unsigned(st.wHour), unsigned(st.wMinute));
+        line.time = hm;
+    }
+    // (mentioned() takes the public's, the party's and the guild's alone)
+    if (s.mention > 0 && cp::mentioned(line, ownName(s))) {  // 3.0.26-beta.6: one's own name in another one's words
+        line.mention = true;
+        if (s.mention > 1 && now - s.mentionAt > 2000) {
+            s.mentionAt = now;
+            static const std::vector<uint8_t> wav = chime::wav(chime::Kind::Mention);
+            playOwn(wav.data());
+        }
+        if (s.mentionTold++ < 5)
+            LOG_INFO("chat: one's own name in another one's line - marked%s", s.mention > 1 ? ", a chime" : "");
+    }
     if (cp::shows(s.show.tab, line)) s.lastLine = now;
     std::deque<cp::Line>& to = line.kind == cp::Kind::Battle ? s.battle : s.lines;
     line.serial = ++s.serials;
@@ -464,8 +506,10 @@ void take(State& s) {
             p.erase(std::remove(p.begin(), p.end(), line.who), p.end());
             p.insert(p.begin(), line.who);
             if (p.size() > 12) p.pop_back();
-            const bool reading = s.show.tab == cp::Tab::Whisper && (s.show.person.empty() || s.show.person == line.who);
+            const bool reading = s.show.tab == cp::Tab::Whisper && s.show.ownTab < 0 &&
+                                 (s.show.person.empty() || s.show.person == line.who);
             if (r.source == cp::Source::Whisper && !reading) ++s.personUnread[line.who];
+            if (s.personTabsOn) cp::keepPersonTab(s.show.personTabs, p, line.who, s.show.person);  // 3.0.26-beta.6
         }
         add(s, std::move(line));
     }
@@ -641,11 +685,20 @@ void readSize(State& s) {
     int hide = 0;  // 3.0.11-beta.243: «Усі»'s filters
     const size_t hAt = text.find("hide ");
     if (hAt != std::string::npos && std::sscanf(text.c_str() + hAt, "hide %d", &hide) == 1) s.show.hide = hide & 15;
+    if (const size_t oAt = text.find("\nown "); oAt != std::string::npos) {  // 3.0.26-beta.6: the own tabs' kinds
+        s.show.ownTabs.clear();
+        for (size_t i = oAt + 5; i < text.size() && text[i] >= '0' && text[i] <= '2'; ++i)
+            if (std::find(s.show.ownTabs.begin(), s.show.ownTabs.end(), text[i] - '0') == s.show.ownTabs.end())
+                s.show.ownTabs.push_back(text[i] - '0');
+    }
 }
 
 void keepSize(const State& s) {
-    char text[64];
-    std::snprintf(text, sizeof text, "width %d\nrows %d\nhide %d\n", s.width, s.customRows, s.show.hide);
+    char text[96];
+    std::string own;  // 3.0.26-beta.6: the own tabs' kinds, «-» none
+    for (const int k : s.show.ownTabs) own += char('0' + k);
+    std::snprintf(text, sizeof text, "width %d\nrows %d\nhide %d\nown %s\n", s.width, s.customRows, s.show.hide,
+                  own.empty() ? "-" : own.c_str());
     const std::string path = layout::join(gameDir(), layout::kChatState);
     if (!writeFileAtomic(path, std::string(text))) LOG_INFO("chat: %s cannot be written", path.c_str());
 }
@@ -864,14 +917,21 @@ void render(State& s) {
     ++s.sheetGen;
 }
 
+int mostScroll(const State& s);
+
 // The tab's lines as rows, made again when a line came or changed, the tab or the width changed
 void makeRows(State& s) {
     const std::string folded = s.searching ? settings::foldCase(s.search) : std::string();  // 3.0.11-beta.284
     const std::string key = std::to_string(s.version) + ';' + std::to_string(int(s.show.tab)) + s.show.person + 'h' +
                             std::to_string(s.show.hide) + ';' + folded + ';' +
                             std::to_string(int(s.layout.lines.w)) + ';' + std::to_string(s.layout.px) +
-                            (s.show.look == cp::Look::Classic ? "C" : "M");  // 3.0.26-beta.5
+                            (s.show.look == cp::Look::Classic ? "C" : "M") +  // 3.0.26-beta.5
+                            (s.timesOn ? "T" : "") + 'o' + std::to_string(s.show.ownTab);  // 3.0.26-beta.6
     if (key == s.rowsKey) return;
+    // 3.0.26-beta.6 (stage 5a): scrolled up - the row at the view's bottom kept there
+    const cp::Anchor anchor = cp::anchorOf(s.rows, s.rowSerials, s.show.scroll);
+    const std::string tabWas = s.rowsTab;
+    s.rowsTab = std::to_string(int(s.show.tab)) + s.show.person + 'o' + std::to_string(s.show.ownTab);
     s.rowsKey = key;
     s.rowsVersion = s.version;
     s.rowLines.clear();
@@ -887,6 +947,9 @@ void makeRows(State& s) {
             else
                 s.rowLines.push_back(&s.lines[b++]);
         }
+    } else if (s.show.ownTab >= 0) {  // 3.0.26-beta.6: an own tab - its kind alone
+        for (const cp::Line& l : s.lines)
+            if (cp::showsOwn(s.show.ownTab, l)) s.rowLines.push_back(&l);
     } else {
         for (const cp::Line& l : s.lines)
             if (cp::showsWith(s.show.tab, s.show.person, l, s.show.hide)) s.rowLines.push_back(&l);  // .242, .243
@@ -897,9 +960,19 @@ void makeRows(State& s) {
                          s.rowLines.end());
     if (s.rowLines.size() > 200) s.rowLines.erase(s.rowLines.begin(), s.rowLines.end() - 200);
     s.rows = s.wrapCache.wrap(s.rowLines, s.layout.lines.w, s.layout.px, measure, uistyle::generation(),
-                              s.show.look == cp::Look::Classic);  // 3.0.26-beta.5: as the game wrote them
-    if (s.show.tab == cp::Tab::All)  // 3.0.26-beta.4: an event one dim row, whole in «Події»
+                              s.show.look == cp::Look::Classic, s.timesOn);  // .26-beta.5: as the game wrote them
+    if (s.show.tab == cp::Tab::All && s.show.ownTab < 0)  // .26-beta.4: an event one dim row; whole in «Події»
         s.rows = cp::eventsOneRow(std::move(s.rows), s.rowLines, s.layout.lines.w, s.layout.px, measure);
+    s.rowSerials = cp::serialsOf(s.rowLines);  // (the rows' lines - eventsOneRow keeps their order)
+    if (s.show.scroll > 0 && tabWas == s.rowsTab) {  // 3.0.26-beta.6: the same row at the view's bottom
+        const int was = s.show.scroll;
+        s.show.scroll = std::clamp(cp::scrollTo(anchor, s.rows, s.rowSerials, s.show.scroll), 0, mostScroll(s));
+        if (was != s.show.scroll && s.anchorTold++ < 5)
+            LOG_INFO("chat: scrolled up - the rows read kept in view (%d rows up now)", s.show.scroll);
+    }
+    int newer = 0;  // «N нових ↓»: the lines since the view left the newest
+    for (const uint32_t serial : s.rowSerials) newer += serial > s.seenSerial ? 1 : 0;
+    s.show.newer = s.show.scroll > 0 ? newer : 0;
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
@@ -1355,7 +1428,11 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverMode = hit.part == cp::Part::Mode;
     s.show.hoverClear = hit.part == cp::Part::Clear;
     s.show.hoverNewer = hit.part == cp::Part::Newer;
-    s.show.hoverPerson = hit.part == cp::Part::Person ? hit.index : -1;  // 3.0.11-beta.242
+    s.show.hoverAddTab = hit.part == cp::Part::AddTab;  // 3.0.26-beta.6
+    if (s.show.scroll == 0) {  // at the newest: all seen
+        s.show.newer = 0;
+        if (!s.rowSerials.empty()) s.seenSerial = std::max(s.seenSerial, s.rowSerials.back());
+    }
     s.show.hoverItem = hit.part == cp::Part::Item ? hit.index : -1;
     s.show.hoverLink = hit.part == cp::Part::Link ? hit.index : 0;  // 3.0.11-beta.244
     s.show.hoverBar = hit.part == cp::Part::Bar || s.barDrag;      // 3.0.11-beta.245
@@ -1385,6 +1462,13 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.peopleUnread.clear();
     for (const std::string& p : s.show.people) s.show.peopleUnread.push_back(s.personUnread[p]);
     if (!s.sizeRead) readSize(s);
+    if (s.show.popup == cp::kPopupTab) {  // 3.0.26-beta.6: a tab's menu under its tab, wherever that went; gone - shut
+        s.show.popupTab = -1;
+        for (size_t i = cp::kTabs; i < s.layout.tabRefs.size(); ++i)
+            if (s.layout.tabRefs[i].own == s.menuTab.own && s.layout.tabRefs[i].person == s.menuTab.person)
+                s.show.popupTab = int(i);
+        if (s.show.popupTab < 0) s.show.popup = 0;
+    }
     s.show.hoverGrip = hit.part == cp::Part::Grip || s.sizing;
     s.layout = cp::layout(int(std::lround(10 * scale)), targetHeight - int(std::lround(10 * scale)), scale,
                           s.customRows > 0 ? s.customRows : cp::kHeights[s.height % cp::kHeightCount],
@@ -1414,7 +1498,9 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
            std::to_string(s.show.hoverFilter) +
            ';';  // 3.0.11-beta.243
     // 3.0.11-beta.242: the whispers' row, the one chosen, a name's menu; 3.0.11-beta.241: the grip pointed at
-    key += ';' + s.show.person + '|' + std::to_string(s.show.hoverPerson) + ',' + std::to_string(s.show.menuLine) +
+    key += ';' + s.show.person + '|' + (s.show.hoverAddTab ? "+" : "") + std::to_string(s.show.ownTab) + ':' +
+           std::to_string(s.show.ownTabs.size()) + ',' + std::to_string(s.show.newer) + ',' +
+           std::to_string(s.show.popupTab) + ',' + std::to_string(s.show.menuLine) +
            ',' + std::to_string(s.show.hoverItem) + (s.show.hoverGrip ? "g" : "") + (s.show.menuNamed ? "N" : "") +
            std::to_string(s.show.hoverLink) + (s.show.hoverBar ? "b" : "") + ';';
     key += std::string(s.show.look == cp::Look::Classic ? "C" : "M") + std::to_string(s.show.popup) + ',' +
@@ -1462,7 +1548,7 @@ static void fillSheet(State& s, uisheet::Content& c) {
     const cp::Texts t = texts();
     const float sc = L.s;
     constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xF3C653, kAccent = 0x5DB2FF;
-    constexpr uint32_t kWhisper = cp::kWhisper, kMuted = cp::kMuted;
+    constexpr uint32_t kMuted = cp::kMuted;
     const cp::View v = cp::view(L, s.rows, in, sh, t, measure);
     // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б»): «Класичний» - the original's strip
     const bool classic = sh.look == cp::Look::Classic;
@@ -1487,7 +1573,7 @@ static void fillSheet(State& s, uisheet::Content& c) {
                L.quiet ? 0.04f : 0.09f, 1.0f * sc);
     for (size_t i = 0; i < L.tabs.size(); ++i) {
         const panel::Box& b = L.tabs[i];
-        const bool on = int(i) == int(sh.tab);
+        const bool on = cp::tabOn(L, sh, i);  // 3.0.26-beta.6: the people's and the own tabs too
         if (classic) {  // the tab shown on a lighter ground, square
             if (on || int(i) == sh.hoverTab) c.rect(u, b, 0, kWhite, on ? 0.13f : 0.06f);
         } else {
@@ -1496,6 +1582,17 @@ static void fillSheet(State& s, uisheet::Content& c) {
                 c.rect(u, panel::Box{b.x + 9 * sc, b.y + b.h - 3 * sc, b.w - 18 * sc, 2 * sc}, 1 * sc, kGold, 0.95f);
         }
         if (i < v.badges.size()) c.rect(u, v.badges[i], v.badges[i].h / 2, kAccent, 0.95f);
+    }
+    if (L.addTab.w > 0) {  // 3.0.26-beta.6: «+» - an own tab
+        const panel::Box& b = L.addTab;
+        if (sh.hoverAddTab || sh.popup == cp::kPopupAddTab) c.rect(u, b, classic ? 0 : 6 * sc, kWhite, 0.10f);
+        const float side = 12 * sc;
+        icon(uiicons::Icon::Plus, panel::Box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side},
+             sh.hoverAddTab ? kWhite : kMuted, 1.0f, 2.2f);
+    }
+    for (size_t i = 0; i < v.mentions.size(); ++i) {  // 3.0.26-beta.6: one's own name - gold at the left
+        if (i < v.mentionTints.size()) c.rect(u, v.mentionTints[i], 0, kGold, 0.08f);
+        c.rect(u, v.mentions[i], 1 * sc, kGold, 0.95f);
     }
     c.rect(u, panel::Box{0, L.tabsRow.h, L.glass.w, 1 * sc}, 0, kWhite, 0.06f);
     // 3.0.24-beta.47 (the owner: «в светлой форме чат должен быть похож на чат с оригинала»): the light tone's line
@@ -1549,12 +1646,6 @@ static void fillSheet(State& s, uisheet::Content& c) {
     for (const panel::Box& b : v.pills)  // 3.0.24-beta.55 (the audit 28.11, CH3): the repeat «×2» a pill apart;
         c.rect(u, b, b.h / 2, cp::kPillRgb, cp::kPillAlpha, kWhite, 0.18f, 1.0f * sc);  // .25-beta.9: its ground dark
     if (L.hints.w > 0) c.rect(u, L.hints, 8 * sc, kCard, 0.96f, kWhite, 0.14f, 1.0f * sc);
-    for (size_t i = 0; i < L.people.size(); ++i) {
-        const bool on = i == 0 ? sh.person.empty() : sh.person == sh.people[i - 1];
-        c.rect(u, L.people[i], L.people[i].h / 2, on ? kWhisper : kWhite,
-               on ? 0.22f : int(i) == sh.hoverPerson ? 0.10f : 0.05f, on ? kWhisper : kWhite, on ? 0.7f : 0.12f,
-               1.0f * sc);
-    }
     const float a = sh.hoverGrip ? 0.8f : L.quiet ? 0.15f : 0.35f;  // the corner's grip: two short slants
     for (int k = 0; k < 2; ++k) {
         const float d = (5 + 4 * float(k)) * sc;
@@ -1696,6 +1787,14 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     }
     // 3.0.11-beta.242: a right click on a name - its menu; a press elsewhere closes it
     // 3.0.11-beta.244: on another part of a line - its own menu (copy it)
+    if (m == WM_RBUTTONDOWN && h.part == cp::Part::Tab && h.index >= cp::kTabs) {  // 3.0.26-beta.6: «Закрити»
+        s.show.popup = cp::kPopupTab;
+        s.show.popupTab = h.index;
+        s.menuTab = size_t(h.index) < s.layout.tabRefs.size() ? s.layout.tabRefs[size_t(h.index)] : cp::TabRef{};
+        s.show.menuLine = -1;
+        s.key.clear();
+        return true;
+    }
     if (m == WM_RBUTTONDOWN && (h.part == cp::Part::Name || h.part == cp::Part::Lines) && h.index >= 0) {
         s.show.menuNamed = h.part == cp::Part::Name;
         s.show.menuLine = h.index;
@@ -1741,18 +1840,6 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 keepSize(s);
                 did = "a filter";
             }
-            break;
-        case cp::Part::Person:  // 3.0.11-beta.242: one's whispers alone (0: all), the input to them
-            s.show.person = h.index <= 0 || size_t(h.index - 1) >= s.show.people.size()
-                                ? std::string()
-                                : s.show.people[size_t(h.index - 1)];
-            s.show.scroll = 0;
-            if (!s.show.person.empty()) {
-                s.personUnread[s.show.person] = 0;
-                setName(s, s.show.person);
-                giveKeys(wordsEdit());
-            }
-            did = s.show.person.empty() ? "all the whispers" : "one's whispers";
             break;
         case cp::Part::Item:  // 3.0.11-beta.242: a name's menu
             if (s.rowsVersion == s.version && menuLine >= 0 && size_t(menuLine) < s.rowLines.size() &&
@@ -1802,12 +1889,31 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             s.sizing = true;
             did = "its corner taken";
             break;
-        case cp::Part::Tab:
-            s.show.tab = cp::Tab(h.index);
-            s.show.unread[h.index] = 0;
+        case cp::Part::Tab: {  // 3.0.26-beta.6: a fixed one, a person's (their whispers, the line to them), an own one
+            const cp::TabRef r = h.index >= 0 && size_t(h.index) < s.layout.tabRefs.size()
+                                     ? s.layout.tabRefs[size_t(h.index)]
+                                     : cp::TabRef{cp::Tab(std::clamp(h.index, 0, cp::kTabs - 1)), std::string(), -1};
+            s.show.tab = r.tab;
+            s.show.person = r.person;
+            s.show.ownTab = r.own;
+            if (r.own < 0 && r.person.empty()) s.show.unread[int(r.tab)] = 0;
+            if (r.own < 0 && r.person.empty() && r.tab == cp::Tab::Whisper) s.personUnread.clear();  // all read
+            if (!r.person.empty()) {  // theirs read - «Шепіт»'s count less by them
+                int& all = s.show.unread[int(cp::Tab::Whisper)];
+                all = std::max(0, all - s.personUnread[r.person]);
+                s.personUnread[r.person] = 0;
+                setName(s, r.person);
+                giveKeys(wordsEdit());
+            }
             s.show.scroll = 0;
             s.lastLine = GetTickCount64();
-            did = "a tab opened";
+            did = r.own >= 0 ? "an own tab opened" : !r.person.empty() ? "a person's tab opened" : "a tab opened";
+            break;
+        }
+        case cp::Part::AddTab:  // 3.0.26-beta.6: «+» - the kinds left for an own tab
+            s.show.popup = popup == cp::kPopupAddTab ? 0 : cp::kPopupAddTab;
+            s.show.hoverPopup = -1;
+            did = "«+» - the own tabs' kinds";
             break;
         case cp::Part::Name:
             if (s.rowsVersion == s.version && h.index >= 0 && size_t(h.index) < s.rowLines.size() &&
@@ -1863,7 +1969,34 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             break;
         }
         case cp::Part::Popup:
-            if (popup == 1 && h.index >= 0 && size_t(h.index) < s.show.people.size()) {  // a whisper to them
+            if (popup == cp::kPopupAddTab) {  // 3.0.26-beta.6: an own tab of this kind, shown
+                const std::vector<int> kinds = cp::addable(s.show);
+                if (h.index >= 0 && size_t(h.index) < kinds.size()) {
+                    s.show.ownTabs.push_back(kinds[size_t(h.index)]);
+                    s.show.ownTab = kinds[size_t(h.index)];
+                    s.show.tab = cp::Tab::All;
+                    s.show.person.clear();
+                    s.show.scroll = 0;
+                    keepSize(s);
+                    did = "an own tab made";
+                }
+            } else if (popup == cp::kPopupTab) {  // a person's or an own tab closed
+                const cp::TabRef r = s.menuTab;
+                if (r.own >= 0 || !r.person.empty()) {
+                    if (r.own >= 0) {
+                        std::vector<int>& o = s.show.ownTabs;
+                        o.erase(std::remove(o.begin(), o.end(), r.own), o.end());
+                        if (s.show.ownTab == r.own) s.show.ownTab = -1;
+                        keepSize(s);
+                    } else {  // their tab gone until they whisper again (still in the whispers' list)
+                        std::vector<std::string>& p = s.show.personTabs;
+                        p.erase(std::remove(p.begin(), p.end(), r.person), p.end());
+                        if (s.show.person == r.person) s.show.person.clear();
+                    }
+                    s.show.scroll = 0;
+                    did = "a tab closed";
+                }
+            } else if (popup == 1 && h.index >= 0 && size_t(h.index) < s.show.people.size()) {  // a whisper to them
                 setName(s, s.show.people[size_t(h.index)]);
                 giveKeys(wordsEdit());
                 s.engaged = true;
@@ -2186,6 +2319,34 @@ void sendOwnLine() {
     State& s = state();
     if (!ownLine(s) || s.line.text().empty()) return;
     sendOwn(s, false, true);
+}
+
+void setMention(int way) {  // 3.0.26-beta.6
+    State& s = state();
+    way = std::clamp(way, 0, 2);
+    if (way == s.mention) return;
+    s.mention = way;
+    LOG_INFO("chat: [interface] chat_mention = %d", way);
+}
+
+void setPersonTabs(bool on) {  // 3.0.26-beta.6
+    State& s = state();
+    if (on == s.personTabsOn) return;
+    s.personTabsOn = on;
+    if (!on) {
+        s.show.personTabs.clear();
+        s.show.person.clear();
+    }
+    s.key.clear();
+    LOG_INFO("chat: [interface] chat_person_tabs = %d", on ? 1 : 0);
+}
+
+void setTimes(bool on) {  // 3.0.26-beta.6
+    State& s = state();
+    if (on == s.timesOn) return;
+    s.timesOn = on;
+    s.key.clear();
+    LOG_INFO("chat: [interface] chat_times = %d", on ? 1 : 0);
 }
 
 void setLook(bool classic) {  // 3.0.26-beta.5

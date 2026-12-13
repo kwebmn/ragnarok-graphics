@@ -246,6 +246,7 @@ std::vector<Group> build() {
                          D("interface.ground_counts")}));
     out.push_back(group(Area::Interface, Text::InterfaceChat,
                         {B("interface.chat"), B("interface.chat_look"), B("interface.chat_fade"),
+                         D("interface.chat_person_tabs"), D("interface.chat_mention"), D("interface.chat_times"),
                          D("interface.chat_own_line"), D("interface.long_chat"), D("interface.chat_log"),
                          D("interface.skill_jokes"),
                          D("interface.swear_filter"),

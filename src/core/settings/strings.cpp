@@ -11076,6 +11076,39 @@ constexpr Entry kTexts[] = {
      "карточка со скруглёнными углами, как раньше."},
     {Text::ChatLookClassic, "Classic", "Класичний", "Классический"},
     {Text::ChatLookModern, "Modern", "Сучасний", "Современный"},
+    // 3.0.26-beta.6 (stage 5a; the owner 13.12: the ten modern ones «надо»)
+    {Text::ChatOwnTabSystem, "System", "Система", "Система"},
+    {Text::ChatOwnTabLoot, "Loot", "Підібране", "Подобранное"},
+    {Text::ChatOwnTabAnnounce, "Announcements", "Оголошення", "Объявления"},
+    {Text::ChatCloseTab, "Close the tab", "Закрити вкладку", "Закрыть вкладку"},
+    {Text::ChatNewOne, "{1} new ↓", "{1} новий ↓", "{1} новая ↓"},
+    {Text::ChatNewFew, "{1} new ↓", "{1} нові ↓", "{1} новые ↓"},
+    {Text::ChatNewMany, "{1} new ↓", "{1} нових ↓", "{1} новых ↓"},
+    {Text::InterfaceChatMention, "Your name in the chat", "Ваше ім'я в чаті", "Ваше имя в чате"},
+    {Text::InterfaceChatMentionHint,
+     "Your character's name as a whole word in another player's line (near, the party, the guild): a gold mark at "
+     "the line's left, with a soft chime if you like. Off: such lines look as the others.",
+     "Ім'я вашого персонажа цілим словом у рядку іншого гравця (поруч, група, гільдія): золота риска ліворуч від "
+     "рядка, за бажанням — і тихий дзвіночок. Вимкнено — такі рядки, як усі.",
+     "Имя вашего персонажа целым словом в строке другого игрока (рядом, группа, гильдия): золотая черта слева от "
+     "строки, по желанию — и тихий колокольчик. Выключено — такие строки, как все."},
+    {Text::ChatMentionOff, "Off", "Вимкнено", "Выключено"},
+    {Text::ChatMentionMark, "A mark", "Позначка", "Отметка"},
+    {Text::ChatMentionChime, "A mark and a chime", "Позначка й дзвіночок", "Отметка и колокольчик"},
+    {Text::InterfaceChatTimes, "Times before the lines", "Час перед рядками", "Время перед строками"},
+    {Text::InterfaceChatTimesHint,
+     "«14:32» before each chat line. Off: a line's time shows when the pointer is over it.",
+     "«14:32» перед кожним рядком чату. Вимкнено — час рядка видно, коли навести на нього вказівник.",
+     "«14:32» перед каждой строкой чата. Выключено — время строки видно, если навести на неё указатель."},
+    {Text::InterfaceChatPersonTabs, "A tab for each one you whisper with", "Вкладка для кожного, з ким шепочетеся",
+     "Вкладка для каждого, с кем шепчетесь"},
+    {Text::InterfaceChatPersonTabsHint,
+     "Up to four tabs after «Whisper», one per person, in the order they came; a right click closes one. Off: all the "
+     "whispers in «Whisper» alone.",
+     "До чотирьох вкладок після «Шепіт», по одній на людину, у порядку появи; правий клік закриває вкладку. "
+     "Вимкнено — увесь шепіт лише в «Шепіт».",
+     "До четырёх вкладок после «Шёпот», по одной на человека, в порядке появления; правый клик закрывает вкладку. "
+     "Выключено — весь шёпот только в «Шёпот»."},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels

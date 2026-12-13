@@ -32,6 +32,12 @@ void setLongLines(bool on);  // 3.0.13-beta.12: [interface] long_chat
 void setOwnLine(bool on);
 // 3.0.26-beta.5 (the chat's way B, stage 4): [interface] chat_look - the original's strip (true) or the card
 void setLook(bool classic);
+// 3.0.26-beta.6 (stage 5a): [interface] chat_mention - one's own name in another one's line: 0 nothing, 1 a gold
+// mark, 2 the mark and a soft chime; chat_times - «14:32» before each line; chat_person_tabs - a tab for each one
+// whispered with
+void setMention(int way);
+void setTimes(bool on);
+void setPersonTabs(bool on);
 // The own line for the pad's keyboard (win/osk_window): on, its words, new words, sent (every piece by the chat
 // window's own Enter)
 bool ownLineOn();

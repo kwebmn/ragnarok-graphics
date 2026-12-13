@@ -54,6 +54,9 @@ struct Line {
     // 3.0.26-beta.5 (stage 4, «Класичний»): the line as the game wrote it («( From Луна ) : дякую!», «Луна : ...»)
     // in its colour - the player's own colour for a channel kept; empty: `spans` in either look
     std::vector<Span> classic;
+    // 3.0.26-beta.6 (stage 5a): one's own name in another one's words (mentioned()); its time «14:32» when it came
+    bool mention = false;
+    std::string time;
 };
 
 struct Texts {
@@ -65,7 +68,9 @@ struct Texts {
     // 3.0.11-beta.240 (the chat concept, stage 1): the commands' hints over the input while «/» is typed - «/p — у
     // групу», «/g — у гільдію», «/w Ім'я — шепіт», «/r — відповісти {1}»
     std::string commands[4];
-    std::string all;          // 3.0.11-beta.242: «Усі» on the whispers' row
+    // 3.0.26-beta.6 (stage 5a): the own tabs' names (showsOwn's kinds), a tab's «Закрити вкладку», «N нових ↓» by the
+    // count's form (1, 2-4, 5 and up - newerText)
+    std::string ownTabs[3], closeTab, newOne, newFew, newMany;
     std::string menu[4];      // «Шепнути», «Блокувати шепіт», «Копіювати ім'я»; .244 «Копіювати рядок»
     // 3.0.11-beta.243 (the chat concept, stage 4): «Усі»'s filters - «Системні рядки», «Підібране й досвід»,
     // «Оголошення», «Торгівля»; the server's own lines shorter - «Автолут: до {1}», «Автолут вимкнено», «Показ досвіду
@@ -179,14 +184,16 @@ struct Piece {
     int line = -1;  // which of the lines given
     int item = 0, mob = 0;  // 3.0.11-beta.244: as its span's
     bool pill = false;      // 3.0.24-beta.55: as its span's - drawn on a ground of its own
+    bool mention = false;   // 3.0.26-beta.6: its line's (Line::mention)
 };
 // 3.0.24-beta.55 (the audit 28.11, CH3: «90×2»): a pill's gap before it and its padding each side, of the text's size
 constexpr float kPillGap = 0.4f, kPillPad = 0.35f;
 using Row = std::vector<Piece>;
 // The lines as rows `width` wide at `px`, broken at spaces (a word wider than a row by its letters); `classic` - their
 // words as the game wrote them (Line::classic) where they have them
+// 3.0.26-beta.6: `times` - its time («14:32», Line::time) dim before each line's first row
 std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m,
-                      bool classic = false);
+                      bool classic = false, bool times = false);
 // 3.0.26-beta.4 (the chat's way B, stage 3; my call for the owner's «делай как лучше будет»): an event - the battle's,
 // the loot's and experience, the game's short lines - in «Усі» its first row alone, dim, «…» where it was cut
 bool eventLine(const Line& l);
@@ -200,7 +207,7 @@ std::vector<Row> eventsOneRow(std::vector<Row> rows, const std::vector<const Lin
 class WrapCache {
 public:
     std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m,
-                          int generation, bool classic = false);
+                          int generation, bool classic = false, bool times = false);
 
 private:
     struct Kept {
@@ -211,9 +218,16 @@ private:
     std::unordered_map<uint32_t, Kept> kept_;
     float width_ = -1, px_ = -1;
     int generation_ = 0;
-    bool classic_ = false;
+    bool classic_ = false, times_ = false;
 };
 
+// 3.0.26-beta.6 (the chat's way B, stage 5a): what a tab shows - a fixed one, a person's whispers (Tab::Whisper with
+// their name), an own tab's kind (showsOwn; -1 none)
+struct TabRef {
+    Tab tab = Tab::All;
+    std::string person;
+    int own = -1;
+};
 struct Show {
     Tab tab = Tab::All;
     int scroll = 0;  // rows up from the newest
@@ -227,7 +241,6 @@ struct Show {
     std::vector<std::string> people;
     std::vector<int> peopleUnread;
     std::string person;
-    int hoverPerson = -1;
     int menuLine = -1, hoverItem = -1;
     bool menuNamed = true;  // 3.0.11-beta.244: a name's menu (its four), else a line's (copy it alone)
     int hoverLink = 0;      // 3.0.11-beta.244: the link pointed at - a thing's id, a monster's as -id; 0 none
@@ -246,6 +259,13 @@ struct Show {
     Look look = Look::Modern;
     int popup = 0, hoverPopup = -1;
     bool hasParty = true, hasGuild = true;  // the channels' list: the ones the character lacks dim
+    // 3.0.26-beta.6 (stage 5a): the own tabs (showsOwn's kinds, in their order) and the one shown (-1 none); a tab's
+    // menu's tab (kPopupTab); the lines come since the view left the newest («N нових ↓»); «+» pointed at
+    std::vector<int> ownTabs;
+    int ownTab = -1, popupTab = -1, newer = 0;
+    // the people's tabs in the order they came (keepPersonTab - a tab never moves), kPersonTabs at most
+    std::vector<std::string> personTabs;
+    bool hoverAddTab = false;
     bool hoverUp = false, hoverDown = false, hoverNameField = false, hoverWhispers = false, hoverChannels = false;
 };
 
@@ -259,9 +279,9 @@ struct Layout {
     panel::Box counter;  // 3.0.26-beta.3: the own line's «9 / 70» at the field's right (w 0: none)
     panel::Box hints;  // 3.0.11-beta.240: the commands' hints over the rows (w 0: none)
     panel::Box grip;   // 3.0.11-beta.241: its top right corner - drags its size
-    // 3.0.11-beta.242: the whispers' row (its «Усі» first, then each one), a name's menu and its items
-    panel::Box peopleRow, menu;
-    std::vector<panel::Box> people, items;
+    // 3.0.11-beta.242: a name's menu and its items
+    panel::Box menu;
+    std::vector<panel::Box> items;
     panel::Box filtersButton, filtersMenu;  // 3.0.11-beta.243
     panel::Box searchButton;  // 3.0.18-beta.105: the tabs' row's magnifier, left of the gear (every tab)
     panel::Box foldButton;    // 3.0.22-beta.48: «—» left of the magnifier
@@ -273,10 +293,16 @@ struct Layout {
     panel::Box up, down, name, whispersButton, channelsButton, popup;
     std::vector<panel::Box> popupItems;
     Look look = Look::Modern;
+    // 3.0.26-beta.6 (stage 5a): what each of `tabs` shows (the fixed six, then the people's, then the own ones); «+»
+    std::vector<TabRef> tabRefs;
+    panel::Box addTab;
 };
 // Its bottom left at (left, bottom) in the target; 3.0.11-beta.241: `width` at scale 1 (kLeast..kMost, by its corner)
 constexpr int kWidth = 520, kLeastWidth = 360, kMostWidth = 900, kLeastRows = 4, kMostRows = 20;
 constexpr size_t kPopupMost = 8;  // 3.0.26-beta.5: the whisper list's names
+// 3.0.26-beta.6: Show::popup's lists - the classic look's round buttons', «+»'s kinds, a person's or own tab's menu
+constexpr int kPopupWhispers = 1, kPopupChannels = 2, kPopupAddTab = 3, kPopupTab = 4;
+constexpr size_t kPersonTabs = 4;  // the people's tabs at most
 // 3.0.26-beta.3 (a player's chat past the screen's left edge, the game 960x540 at 200 %): the width (at scale 1) the
 // screen takes - its margins 10 each side at `scale`; under the corner's least if it must
 int fitWidth(int width, float scale, int targetWidth);
@@ -287,11 +313,12 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
 void sizeTo(const Layout& L, float x, float y, int& width, int& rows);
 
 enum class Part : uint8_t {
-    None, Tab, Name, Lines, Mode, Clear, Field, Newer, Body, Grip, Person, Item, Filters, Filter, Link, Bar,
+    None, Tab, Name, Lines, Mode, Clear, Field, Newer, Body, Grip, Item, Filters, Filter, Link, Bar,
     Search,  // 3.0.18-beta.105: the magnifier - the search opened or closed
     Fold,    // 3.0.22-beta.48: «—» - folded to its newest line, or back
     // 3.0.26-beta.5 (stage 4): ▲ ▼, the whisper's name field, the round buttons, an item of their list
-    Up, Down, NameField, Whispers, Channels, Popup
+    Up, Down, NameField, Whispers, Channels, Popup,
+    AddTab  // 3.0.26-beta.6: «+» after the tabs - an own tab's list
 };
 // 3.0.11-beta.245: the scroll bar - its thumb for `total` rows (w 0: all of them shown), the scroll (rows up from the
 // newest) the cursor's y on its track gives (the thumb's middle there)
@@ -382,10 +409,36 @@ struct View {
     panel::Box dot;
     uint32_t dotRgb = 0;
     std::vector<Underline> popupDots;  // the channels' list: each one's dot
+    // 3.0.26-beta.6 (stage 5a): a mention's gold mark at its rows' left and their light ground
+    std::vector<panel::Box> mentions, mentionTints;
 };
 View view(const Layout& L, const std::vector<Row>& rows, const Input& in, const Show& sh, const Texts& t,
           const Measure& m);
 // 3.0.26-beta.5 (stage 4): a round button's list's words - over all else (the sheet's top), apart from words()
 std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, const Texts& t);
+
+// ---- 3.0.26-beta.6 (the chat's way B, stage 5a; the owner 13.12: the ten modern ones «надо») ----
+// The tab `i` of the layout shown now (a person's: theirs; «Шепіт» with none of the people's lit; an own tab's kind)
+bool tabOn(const Layout& L, const Show& sh, size_t i);
+// An own tab's kind: 0 the system's lines, 1 the picked up and experience, 2 the announcements (the trade's is «Торг»)
+bool showsOwn(int kind, const Line& l);
+std::vector<int> addable(const Show& sh);  // the kinds «+» still offers, in their order
+// One whispered with: their tab after the others (never moved, so a click never lands on another one's); full - the
+// one whispered with longest ago (by `people`, the latest first) gives its place, never the one `shown`
+void keepPersonTab(std::vector<std::string>& tabs, const std::vector<std::string>& people, const std::string& who,
+                   const std::string& shown);
+// One's own name a whole word (any case, a letter neither side) in another one's words - the public's, the party's,
+// the guild's (a whisper is to one already, one's own line and the game's never)
+bool mentioned(const Line& l, const std::string& ownName);
+// «N нових ↓»: the row at the view's bottom (its line's serial, its row in that line; serial 0 - at the newest, none)
+// and the scroll that keeps it there in the rows made again
+struct Anchor {
+    uint32_t serial = 0;
+    int k = 0;
+};
+Anchor anchorOf(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int scroll);
+int scrollTo(const Anchor& a, const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int fallback);
+std::vector<uint32_t> serialsOf(const std::vector<const Line*>& lines);
+std::string newerText(int count, const Texts& t);  // «↓» alone at none
 
 }  // namespace uagfx::chatpanel
