@@ -119,6 +119,25 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.13 (R-B3F24Y, R-QCJNUC: a quick restart's held entry stood still while the game was behind)
+        {"entry_behind_26b13", "3.0.26-beta.13", "connection.entry_pause",
+         {"Back into the game right after closing it, with the game behind other windows",
+          "Знову в гру одразу після закриття, коли гра за іншими вікнами",
+          "Снова в игру сразу после закрытия, когда игра за другими окнами"},
+         {"Close the game on a map and start it again at once; enter with «Straight into the game» (or a "
+          "character's «Enter»). The veil «Entering the game…» counts down up to half a minute - switch to another "
+          "window (Alt+Tab) or minimise the game meanwhile. When the count ends, the character goes onto the map by "
+          "itself, unseen - no «Disconnected from Server.» a minute on (uaro-graphics.log: «map entry: the "
+          "character's selection sent» while the game is behind).",
+          "Закрийте гру на карті й одразу запустіть знову; увійдіть через «Одразу в гру» (або «Увійти» персонажа). "
+          "Завіса «Вхід у гру…» відлічує до пів хвилини — тим часом перейдіть в інше вікно (Alt+Tab) або згорніть "
+          "гру. Коли відлік скінчиться, персонаж сам виходить на карту, навіть невидимо — без «Disconnected from "
+          "Server.» за хвилину (uaro-graphics.log: «map entry: the character's selection sent», поки гра позаду).",
+          "Закройте игру на карте и сразу запустите снова; войдите через «Сразу в игру» (или «Войти» персонажа). "
+          "Завеса «Вход в игру…» отсчитывает до полуминуты — тем временем перейдите в другое окно (Alt+Tab) или "
+          "сверните игру. Когда отсчёт кончится, персонаж сам выходит на карту, даже невидимо — без «Disconnected "
+          "from Server.» через минуту (uaro-graphics.log: «map entry: the character's selection sent», пока игра "
+          "позади)."}},
         // 3.0.26-beta.12 (the MCP check 13.12 of beta.11: in the walk mode the letters after a Shift+click walked)
         {"chat_put_walk_26b12", "3.0.26-beta.12", "",
          {"Walk mode: after a Shift+click on a thing the letters type into the chat",

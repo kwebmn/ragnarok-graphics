@@ -131,6 +131,12 @@ TEST(mcp_watch_update_steps) {
     // window brought in front on demand too
     a.set("action", "front");
     CHECK(w.check("game", a).empty());
+    // 3.0.26-beta.13 (R-B3F24Y: a quick restart's held entry stood still while the game drew nothing): minimised on
+    // demand, for a check of what goes on with the game out of sight
+    a.set("action", "minimize");
+    CHECK(w.check("game", a).empty());
+    a.set("action", "hide");
+    CHECK(w.check("game", a).find("minimize") != std::string::npos);
     CHECK(mcpwatch::updateStep(true, mcpwatch::Check::Done, "3.0.24-beta.36", "3.0.24-beta.36", "").step ==
           UpdateStep::Refuse);  // the game runs: stop it first
     CHECK(mcpwatch::updateStep(false, mcpwatch::Check::Idle, "", "", "").step == UpdateStep::Check);

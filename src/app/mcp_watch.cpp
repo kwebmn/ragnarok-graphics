@@ -294,6 +294,16 @@ mcp::CallResult gameTool(const json::Value& args) {
         return bringForward(w, pid) ? said("the game's window is in front")
                                     : said("Windows kept the game's window behind - a click on it is needed", true);
     }
+    if (action == "minimize") {  // 3.0.26-beta.13: the game out of sight (R-B3F24Y's held entry checked so)
+        HWND w = nullptr;
+        if (!newestGame(w)) return said("the game is not running", true);
+        if (!w) return said("the game has no window yet - ask again in a moment", true);
+        if (IsIconic(w)) return said("the game's window is minimised already");
+        PostMessageW(w, WM_SYSCOMMAND, SC_MINIMIZE, 0);  // the game's thread does it, as its taskbar button would
+        for (int i = 0; i < 20 && !IsIconic(w); ++i) Sleep(50);
+        return IsIconic(w) ? said("the game's window is minimised - front brings it back")
+                           : said("the game's window did not minimise", true);
+    }
     if (action == "kill") {
         int ended = 0;
         for (const wchar_t* exe : {L"uaRO.exe", L"uaro-render64.exe"})
