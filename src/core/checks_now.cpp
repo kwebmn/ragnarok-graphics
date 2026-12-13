@@ -134,43 +134,6 @@ const std::vector<Check>& all() {
           "С включённым «Режим ходьбы (клавиша `)» и классическим чатом переключите чип канала у строки на «Шёпот» "
           "(щёлкайте, пока не появится): курсор мигает в поле имени слева. Строка теперь белая, без «Ходьба · Enter "
           "— писать», и буквы пишут имя. Обратно на «Все» — строка снова серая, пока клавиши ходят."}},
-        // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает
-        // в чат»; his answers: 2 s then sent, Esc cancels; a button at the chat). 3.0.26-beta.16 (the owner: «А, но
-        // только если мы активируем эту опцию в настройках и там предлагаем скачать модель»): Whisper on the PC in
-        // place of Windows' recogniser - the .14 card redone
-        {"chat_voice_26b18", "3.0.26-beta.18", "interface.chat_voice",
-         {"The chat's microphone with Whisper: the model from Alt+O, a phrase into the chat",
-          "Мікрофон чату з Whisper: модель з Alt+O, фраза в чат",
-          "Микрофон чата с Whisper: модель из Alt+O, фраза в чат"},
-         {"Alt+O - Interface - Chat: turn on «Voice input in the chat (a microphone)». Under it: «The speech model is "
-          "needed: 182 MB», the button «Download (182 MB)» after the switch - press it: the row and the chat's bar "
-          "count the per cent; "
-          "«Stop» keeps what came. When it says «The speech model is here», press the microphone at the chat's line "
-          "(the bar: «Loading the speech model…», then «Listening - speak»). Say a phrase in Ukrainian, Russian or "
-          "English: it appears in the line in a second or two and goes in 2 s (Esc cancels). Speaking again before "
-          "it goes - the next words join it; the microphone off by its button while a phrase waits - it goes in 2 s. "
-          "With «Auto» a short phrase Whisper is unsure of goes in the interface's "
-          "language (Ukrainian or Russian). uaro-graphics.log: the «voice:» lines (each phrase's time and odds).",
-          "Alt+O — Інтерфейс — Чат: увімкніть «Голосовий ввід у чат (мікрофон)». Під ним — «Потрібна модель "
-          "мовлення: 182 МБ», після перемикача кнопка «Скачати (182 МБ)» — натисніть: рядок і смужка чату "
-          "рахують відсотки; "
-          "«Зупинити» зберігає скачане. Коли з'явиться «Модель мовлення скачана», натисніть мікрофон біля рядка чату "
-          "(смужка: «Завантажую модель мовлення…», потім «Слухаю — говоріть»). Скажіть фразу українською, російською "
-          "чи англійською: за секунду-дві вона з'явиться в рядку й піде за 2 с (Esc скасовує). Заговорите знову, "
-          "поки вона не пішла, — наступні слова додадуться до неї; вимкнете мікрофон кнопкою, поки фраза чекає, — "
-          "вона піде за 2 с. В «Авто» коротка фраза, в якій Whisper вагається, "
-          "береться мовою інтерфейсу (українською чи російською). uaro-graphics.log: рядки «voice:» (час і шанси "
-          "мов кожної фрази).",
-          "Alt+O — Интерфейс — Чат: включите «Голосовой ввод в чат (микрофон)». Под ним — «Нужна модель речи: "
-          "182 МБ», после переключателя кнопка «Скачать (182 МБ)» — нажмите: строка и полоска чата считают "
-          "проценты; «Остановить» "
-          "сохраняет скачанное. Когда появится «Модель речи скачана», нажмите микрофон у строки чата (полоска: "
-          "«Загружаю модель речи…», потом «Слушаю — говорите»). Скажите фразу по-украински, по-русски или "
-          "по-английски: через секунду-две она появится в строке и уйдёт через 2 с (Esc отменяет). Заговорите снова, "
-          "пока она не ушла, — следующие слова добавятся к ней; выключите микрофон кнопкой, пока фраза ждёт, — "
-          "она уйдёт через 2 с. В «Авто» короткая фраза, в которой Whisper "
-          "сомневается, берётся на языке интерфейса (украинском или русском). uaro-graphics.log: строки «voice:» "
-          "(время и шансы языков каждой фразы)."}},
         // 3.0.26-beta.13 (R-B3F24Y, R-QCJNUC: a quick restart's held entry stood still while the game was behind)
         {"entry_behind_26b13", "3.0.26-beta.13", "connection.entry_pause",
          {"Back into the game right after closing it, with the game behind other windows",
