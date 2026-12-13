@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.26-beta.15 — what's new · 2026-12-13
+
+- Chat (classic look, walk mode): while the caret is in the whisper's name field, the chat's line is white and without «Walking · Enter: type» - the keys type the name then. Before, the line stayed grey as if the keys walked.
+- The chat's microphone: if Windows has no speech recognition language installed, the bar over the chat now says so, and a click on it opens the speech page of Windows' settings. Before, it said only «code 0x80070490». Windows' recogniser works only in the languages Windows has speech installed for.
+- The microphone's countdown bar - without «a key - edit»: in the walk mode the keys walk and the phrase still goes.
+
 # uaRO Graphics 3.0.26-beta.14 — what's new · 2026-12-13
 
 - Voice input in the chat: the new setting «Voice input in the chat (a microphone)» (Alt+O → Interface → Chat, off by default) adds a microphone button at the chat's line. Press it - the button goes red, and a phrase you say appears in the line and is sent by itself 2 seconds later; Esc cancels it, and once you start editing the line it waits for Enter. Windows itself takes the speech down (it needs a microphone, the internet and online speech recognition on in Windows); the languages are Russian and English - Windows has no Ukrainian yet. The language can be chosen there too («Voice input language»). The microphone pauses while the game is behind other windows and turns itself off after 5 minutes of silence. If Windows refuses, the bar over the chat says why, and a click on it opens the right page of Windows' settings.
