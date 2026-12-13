@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.26-beta.16 — what's new · 2026-12-13
+
+- The chat's microphone now takes speech down right on your PC - with the Whisper model, not Windows' recogniser. Ukrainian, Russian and English; no internet and no Windows speech packs needed, and what you say goes nowhere. The model (182 MB) is downloaded once: Alt+O → Interface → Chat → turn on «Voice input in the chat (a microphone)» - a «Download (182 MB)» button appears after the switch. While it downloads, the row shows the per cent; «Stop» keeps what came, and the next download goes on from there.
+- «Voice input language»: «Auto (Ukrainian, Russian, English)» - each phrase's own language; or one of the three - a little faster.
+- A phrase appears in the line a second or two after you stop speaking and goes in 2 seconds as before (Esc cancels). Speak again before it goes, and the next words join it.
+- It needs a 64-bit Windows and a processor with AVX2 (Intel Core of the 4th generation and newer, AMD Ryzen); on an older PC the setting's row says so.
+- With the model not downloaded, the bar over the chat says so, and a click on it opens Alt+O right at that row. A microphone giving only silence (muted, or kept from programs by Windows) has its own message too, with a click to Windows' microphone page.
+
 # uaRO Graphics 3.0.26-beta.15 — what's new · 2026-12-13
 
 - Chat (classic look, walk mode): while the caret is in the whisper's name field, the chat's line is white and without «Walking · Enter: type» - the keys type the name then. Before, the line stayed grey as if the keys walked.
