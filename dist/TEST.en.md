@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.26-beta.18 — what's new · 2026-12-14
+
+- Chat microphone: turned off by its button while a phrase waits in the line, the phrase now goes in 2 seconds. Before, it could wait 20 seconds (the microphone had «heard» you go on speaking, and once off that never ended).
+- While the speech model downloads, the bar over the chat shows the per cent instead of «The speech model is not downloaded - click here».
+- uaro-graphics.log: a line when a phrase waits because you spoke again; for «Auto» also the likeliest of all the languages Whisper knows.
+
 # uaRO Graphics 3.0.26-beta.17 — what's new · 2026-12-13
 
 - Chat microphone, «Auto»: a short phrase Whisper can't decide between Ukrainian and Russian now goes in the game's interface language. Before, short Ukrainian phrases sometimes came out Russian.
