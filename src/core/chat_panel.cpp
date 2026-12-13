@@ -550,7 +550,9 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
     L.px = 12.5f * s;
     L.rowH = kRowH * s;
     L.rows = std::max(1, rows);
-    const float w = float(std::clamp(width > 0 ? width : kWidth, kLeastWidth, kMostWidth)) * s, pad = kPad * s;
+    // 3.0.26-beta.3: under the corner's least when the screen asks (fitWidth)
+    const int asked = width > 0 ? width : kWidth;
+    const float w = float(std::clamp(asked, std::min(asked, kLeastWidth), kMostWidth)) * s, pad = kPad * s;
     const float tabsH = kTabsH * s, inputH = kInputH * s;
     // 3.0.11-beta.242: on «Шепіт» the row of the ones whispered with under the tabs
     const bool peopleShown = sh.tab == Tab::Whisper && !sh.people.empty();
@@ -629,6 +631,11 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
             fieldX = L.clear.x + L.clear.w + 6 * s;
         }
         L.field = panel::Box{fieldX, L.input.y, L.input.x + L.input.w - 8 * s - fieldX, inputH};
+        if (!in.counter.empty()) {  // 3.0.26-beta.3: «9 / 70» at the field's right
+            const float cw = std::ceil(m(in.counter, 11 * s, false)) + 4 * s;
+            L.counter = panel::Box{L.field.x + L.field.w - cw, L.input.y, cw, inputH};
+            L.field.w = std::max(0.0f, L.field.w - cw - 6 * s);
+        }
         if (sh.scroll > 0)
             L.newer = panel::Box{L.lines.x + L.lines.w - 30 * s, L.lines.y + L.lines.h - 19 * s, 30 * s, 18 * s};
         if (commandHints(in.text)) {  // 3.0.11-beta.240: over the rows' bottom, under the newest
@@ -698,19 +705,59 @@ Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float
     return Hit{Part::Body, -1};
 }
 
-std::string fieldText(const Layout& L, const Input& in, const Measure& m, float& caretX) {
+int fitWidth(int width, float scale, int targetWidth) {
+    const float s = scale > 0 ? scale : 1.0f;
+    const int most = int(std::floor((float(targetWidth) - 20 * s) / s));
+    return std::max(120, std::min(width, most));
+}
+
+// 3.0.26-beta.3: the field's words as drawn - a space after a space (or first) no-break, else RmlUi folds it away and
+// the caret, measured with it, stands off
+static std::string keptSpaces(const std::string& text) {
+    std::string out;
+    out.reserve(text.size() + 8);
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == ' ' && (i == 0 || text[i - 1] == ' '))
+            out += "\xC2\xA0";
+        else
+            out += text[i];
+    }
+    return out;
+}
+
+namespace {
+
+struct FieldView {
+    size_t start = 0;
+    std::string prefix;
+};
+
+FieldView fieldView(const Layout& L, const Input& in, const Measure& m) {
     const float px = 12 * L.s, room = L.field.w - 4 * L.s;
     const size_t caret = std::min(in.caret, in.text.size());
-    std::string shown = in.text;
-    size_t start = 0;
+    FieldView f;
     const std::string dots = "\xE2\x80\xA6";
-    while (start < shown.size() && m((start ? dots : "") + shown.substr(start), px, false) > room) {
-        if (start >= caret) break;  // the caret stays in sight
-        start = utf8Next(shown, start);
+    while (f.start < in.text.size() &&
+           m((f.start ? dots : "") + keptSpaces(in.text.substr(f.start)), px, false) > room) {
+        if (f.start >= caret) break;  // the caret stays in sight
+        f.start = utf8Next(in.text, f.start);
     }
-    const std::string prefix = start ? dots : "";
-    caretX = m(prefix + shown.substr(start, caret - start), px, false);
-    return prefix + shown.substr(start);
+    f.prefix = f.start ? dots : "";
+    return f;
+}
+
+float fieldX(const FieldView& f, const Layout& L, const Input& in, const Measure& m, size_t byte) {
+    byte = std::min(byte, in.text.size());
+    if (byte <= f.start) return f.prefix.empty() ? 0.0f : m(f.prefix, 12 * L.s, false);
+    return m(f.prefix + keptSpaces(in.text.substr(f.start, byte - f.start)), 12 * L.s, false);
+}
+
+}  // namespace
+
+std::string fieldText(const Layout& L, const Input& in, const Measure& m, float& caretX) {
+    const FieldView f = fieldView(L, in, m);
+    caretX = fieldX(f, L, in, m, std::min(in.caret, in.text.size()));
+    return f.prefix + keptSpaces(in.text.substr(f.start));
 }
 
 std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const Input& in, const Show& sh,
@@ -738,9 +785,14 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
         for (const Piece& p : rows[r]) {
             std::string text = p.text;
             while (!text.empty() && text.back() == ' ') text.pop_back();
-            if (text.empty()) continue;
-            out.push_back(Words{panel::Box{L.lines.x + p.x, top + float(r - first) * L.rowH, p.w, L.rowH}, text,
-                                p.rgb, L.px, p.bold, p.pill ? Align::Center : Align::Left});
+            // 3.0.26-beta.3 (R4 of the chat page: «Tongue×1»): its leading spaces as room before its words
+            size_t lead = 0;
+            while (lead < text.size() && text[lead] == ' ') ++lead;
+            if (lead >= text.size()) continue;
+            const float dx = lead ? m(text.substr(0, lead), L.px, p.bold) : 0.0f;
+            out.push_back(Words{panel::Box{L.lines.x + p.x + dx, top + float(r - first) * L.rowH, p.w - dx, L.rowH},
+                                keptSpaces(text.substr(lead)), p.rgb, L.px, p.bold,
+                                p.pill ? Align::Center : Align::Left});
         }
     const std::string chip = chipText(in, t);
     out.push_back(Words{panel::Box{L.mode.x + 8 * s, L.mode.y, std::ceil(m(chip, 12 * s, true)) + 2, L.mode.h}, chip,
@@ -797,13 +849,16 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
                                 line, typed ? kText : kMuted, 12 * s, typed, Align::Left});
         }
     }
+    if (L.counter.w > 0)  // 3.0.26-beta.3
+        out.push_back(Words{L.counter, in.counter, kFaint, 11 * s, false, Align::Right});
     if (in.text.empty()) {
-        const std::string& hint = in.searching             ? t.searchHint
-                                  : in.walk && !in.typing    ? t.walk  // 3.0.18-beta.208
-                                  : in.battle && !in.typing ? t.type
-                                                            : t.send;
-        out.push_back(Words{panel::Box{L.field.x, L.field.y, L.field.w, L.field.h}, hint, kFaint, 11.5f * s, false,
-                            Align::Left});
+        const std::string& hint = in.searching                         ? t.searchHint
+                                  : in.walk && !in.typing                ? t.walk  // 3.0.18-beta.208
+                                  : (in.battle || in.own) && !in.typing ? t.type
+                                                                        : t.send;
+        const float dx = in.own && in.typing ? 4 * s : 0.0f;  // .26-beta.3: clear of the caret
+        out.push_back(Words{panel::Box{L.field.x + dx, L.field.y, L.field.w - dx, L.field.h}, hint, kFaint,
+                            11.5f * s, false, Align::Left});
     } else {
         float caretX = 0;
         const std::string shownText = fieldText(L, in, m, caretX);
@@ -972,11 +1027,17 @@ View view(const Layout& L, const std::vector<Row>& rows, const Input& in, const 
         const float x = L.mode.x + 8 * s + m(chipText(in, t), 12 * s, true) + 1 * s;
         v.caret = panel::Box{x, L.mode.y + 4 * s, 1.5f * s, L.mode.h - 8 * s};
         v.caretRgb = kWhisper;
-    } else if (in.caretOn && in.typing && !in.text.empty()) {
+    } else if (in.caretOn && in.typing && (in.own || !in.text.empty())) {  // .26-beta.3: the own line's empty too
         float caretX = 0;
         fieldText(L, in, m, caretX);
         v.caret = panel::Box{L.field.x + caretX, L.field.y + 6 * s, 1.5f * s, L.field.h - 12 * s};
         v.caretRgb = kText;
+    }
+    if (in.own && in.typing && !in.whisperFocus && in.anchor != std::string::npos && in.anchor != in.caret) {
+        const FieldView f = fieldView(L, in, m);
+        const float a = fieldX(f, L, in, m, std::min(in.anchor, in.caret));
+        const float b = fieldX(f, L, in, m, std::max(in.anchor, std::min(in.caret, in.text.size())));
+        if (b > a) v.chosen = panel::Box{L.field.x + a, L.field.y + 5 * s, b - a, L.field.h - 10 * s};
     }
     v.thumb = barThumb(L, rows.size(), sh.scroll);
     {  // 3.0.24-beta.55: the repeats' pills - a ground round their letters

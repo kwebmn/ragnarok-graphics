@@ -146,6 +146,11 @@ struct Input {
     bool caretOn = true;         // the caret's blink
     std::string replyTo;         // 3.0.11-beta.240: the last who whispered (UTF-8); "" none
     bool searching = false;      // 3.0.11-beta.284: the field is the search's (Ctrl+F in it): `text` its words
+    // 3.0.26-beta.3 (way B, stage 2): the chat's own line - its caret shows while it has the keys (`typing`), empty
+    // too; the chosen words' other end (bytes; npos none); «9 / 70» at the field's right ("" none)
+    bool own = false;
+    size_t anchor = std::string::npos;
+    std::string counter;
 };
 
 using Measure = std::function<float(const std::string& utf8, float px, bool bold)>;
@@ -223,6 +228,7 @@ struct Layout {
     int rows = 0;                     // the lines' rows shown
     float px = 12.5f, rowH = 18;      // the lines' words and rows
     panel::Box glass, tabsRow, lines, input, mode, clear, field, newer;
+    panel::Box counter;  // 3.0.26-beta.3: the own line's «9 / 70» at the field's right (w 0: none)
     panel::Box hints;  // 3.0.11-beta.240: the commands' hints over the rows (w 0: none)
     panel::Box grip;   // 3.0.11-beta.241: its top right corner - drags its size
     // 3.0.11-beta.242: the whispers' row (its «Усі» first, then each one), a name's menu and its items
@@ -237,6 +243,9 @@ struct Layout {
 };
 // Its bottom left at (left, bottom) in the target; 3.0.11-beta.241: `width` at scale 1 (kLeast..kMost, by its corner)
 constexpr int kWidth = 520, kLeastWidth = 360, kMostWidth = 900, kLeastRows = 4, kMostRows = 20;
+// 3.0.26-beta.3 (a player's chat past the screen's left edge, the game 960x540 at 200 %): the width (at scale 1) the
+// screen takes - its margins 10 each side at `scale`; under the corner's least if it must
+int fitWidth(int width, float scale, int targetWidth);
 Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Show& sh, const Input& in, const Texts& t,
               const Measure& m, int width = kWidth);
 // 3.0.11-beta.241 (the chat concept, stage 2: «размер мышью»): its corner dragged to (x, y) in the target - the width
@@ -328,6 +337,7 @@ struct View {
     std::vector<panel::Box> badges;
     uint32_t chipRgb = 0, caretRgb = 0;
     panel::Box chevron, caret, thumb;
+    panel::Box chosen;  // 3.0.26-beta.3: the own line's chosen words
     std::vector<Underline> underlines;
     std::vector<panel::Box> pills;  // 3.0.24-beta.55: the repeats' grounds on the rows shown
 };

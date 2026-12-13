@@ -1,6 +1,7 @@
 // 3.0.11-beta.41: the chat (core/chat_panel) - the game's lines into its channels, the tabs, the rows broken at words,
 // its places and the mouse over them
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -420,4 +421,73 @@ TEST(chat_source_of_the_guilds_words_is_the_packets_loops_own_push) {
     CHECK(sourceOf(0x57F500) == Source::Announce);  // 0x009a's
     CHECK(sourceOf(0x596800) == Source::Announce);  // 0x01c3's
     CHECK(sourceOf(0x57BC90) == Source::Other);  // another of the loop's own lines (the call at 0x57BC8B)
+}
+
+// 3.0.26-beta.3 (the chat page 13.12, R4: «Tongue×1», «…переможено» glued to the name on the players' screenshots): a
+// piece's leading space is drawn - its words start that much to the right (RmlUi drops a box's leading space)
+TEST(chat_words_keep_leading_space) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Line l;
+    l.kind = Kind::Loot;
+    l.spans.push_back(Span{"Tongue", kText, true, false});
+    l.spans.push_back(Span{" \xC3\x97" "1", kMuted, false, false});
+    Show sh;
+    Input in;
+    const Layout L = layout(0, 600, 1.0f, 6, false, sh, in, t, m);
+    const std::vector<Row> rows = wrap(std::vector<const Line*>{&l}, L.lines.w, L.px, m);
+    CHECK(rows.size() == 1 && rows[0].size() == 2);
+    const std::vector<Words> ws = words(L, rows, in, sh, t, m);
+    bool found = false;
+    for (const Words& w : ws)
+        if (w.text == "\xC3\x97" "1") {
+            found = true;
+            CHECK(std::abs(w.box.x - (L.lines.x + rows[0][1].x + m(" ", L.px, false))) < 0.01f);
+        }
+    CHECK(found);
+}
+
+// 3.0.26-beta.3 (a player's chat past the screen's left edge: the game 960x540, the interface at 200 %): never wider
+// than the screen less its margins
+TEST(chat_fit_width_small_screen) {
+    CHECK_EQ(fitWidth(520, 2.0f, 960), 460);
+    CHECK_EQ(fitWidth(520, 1.0f, 1920), 520);
+    CHECK_EQ(fitWidth(900, 1.0f, 640), 620);
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    Input in;
+    const Layout L = layout(0, 600, 2.0f, 6, false, sh, in, t, m, 300);  // below the corner's least: kept
+    CHECK_EQ(L.w, 600);
+}
+
+// 3.0.26-beta.3 (way B, stage 2): the own line's caret shows while it has the keys (empty too); its chosen words a box;
+// the counter at the field's right
+TEST(chat_view_selection_box) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    Input in;
+    in.own = true;
+    in.typing = true;
+    in.caretOn = true;
+    Layout L = layout(0, 600, 1.0f, 6, false, sh, in, t, m);
+    View v = view(L, {}, in, sh, t, m);
+    CHECK(v.caret.w > 0 && std::abs(v.caret.x - L.field.x) < 0.01f);  // empty: the caret at its start
+    in.text = "helloworld";
+    in.caret = 10;
+    in.anchor = 5;
+    in.counter = "10 / 70";
+    L = layout(0, 600, 1.0f, 6, false, sh, in, t, m);
+    v = view(L, {}, in, sh, t, m);
+    const float px = 12;
+    CHECK(std::abs(v.chosen.x - (L.field.x + m("hello", px, false))) < 0.01f);
+    CHECK(std::abs(v.chosen.w - m("world", px, false)) < 0.01f);
+    CHECK(L.counter.w > 0 && L.field.x + L.field.w <= L.counter.x);
+    bool counted = false;
+    for (const Words& w : words(L, {}, in, sh, t, m)) counted = counted || w.text == "10 / 70";
+    CHECK(counted);
+    in.typing = false;  // no keys: no caret, no box
+    v = view(L, {}, in, sh, t, m);
+    CHECK(v.caret.w == 0 && v.chosen.w == 0);
 }
