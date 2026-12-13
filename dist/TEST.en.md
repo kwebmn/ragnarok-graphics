@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.1 — what's new · 2026-12-13
+
+- **«Cart» after a character change:** entering with another character through the character select, «Cart» showed the things of the previous character's cart (the right number in its title, someone else's things in its cells too). Now the things, the cart and the storage are read anew as the map is entered (R-B4Q3S8).
+- **The names of items on the ground** are forgotten after a character change too, as after going to another map.
+
 # uaRO Graphics 3.0.25 — what's new · 2026-12-12
 
 Winter has come: snow by the land and the calendar, snowfalls and northern blizzards, ice on lakes and rivers; in the holiday's days garlands, Lutie's tree and snowmen in Prontera and fireworks on New Year's night; spring blossom and a bright autumn; footprints by gait; a map change without the loading screen, kills for all time, a collection and the chances in the tips; and fixes for merchants' shops, trade and walking after an NPC deal.
