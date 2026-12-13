@@ -13,6 +13,7 @@
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
+#include "pad/win/remote.hpp"
 #include "win/chat_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/hotbar.hpp"
@@ -201,7 +202,11 @@ bool toTarget(const State& s, HWND game, LPARAM lp, int& x, int& y) {
 }
 
 bool buttonDown() {  // the logical left button (the physical right one when Windows swaps them)
-    return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0;
+    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    // 3.0.26-beta.11 (the MCP check 13.12: a part dragged over the MCP never moved - its press no physical one): the
+    // MCP's held one too (its device's buttons: 1 left, 2 right - the physical ones, as GetAsyncKeyState's)
+    const uapad::remote::Mouse r = uapad::remote::mouse();
+    return GetAsyncKeyState(swapped ? VK_RBUTTON : VK_LBUTTON) < 0 || (r.on && (r.buttons & (swapped ? 2 : 1)) != 0);
 }
 
 void block(State& s, HWND game, bool all) {  // the world takes no clicks while the parts are framed or dragged

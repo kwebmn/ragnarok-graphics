@@ -123,6 +123,10 @@ void applyMods() {
 
 BOOL WINAPI h_peekmessage(LPMSG msg, HWND hwnd, UINT first, UINT last, UINT remove) {
     runtime::onMessagePump();
+    // 3.0.26-beta.11 (the MCP check 13.12: its Shift+click on a thing in «Речі» came there without Shift): before the
+    // peek too - a message sent to the window is handled inside it, its GetKeyState asked there with no key message
+    // come to put them in; nothing done while they are what is in already (no MCP: none wanted, none in)
+    applyMods();
     const BOOL got = o_peekmessage(msg, hwnd, first, last, remove);
     if (!got) runtime::onQueueEmpty();
     if ((got && msg && msg->message >= WM_KEYFIRST && msg->message <= WM_KEYLAST) || g_modsApplied) applyMods();
