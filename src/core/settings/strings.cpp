@@ -11171,8 +11171,9 @@ constexpr Entry kTexts[] = {
     {Text::ChatVoiceStarting, "Microphone: starting…", "Мікрофон: вмикається…", "Микрофон: включается…"},
     {Text::ChatVoiceListening, "Listening - speak ({1}) · the microphone again turns it off",
      "Слухаю — говоріть ({1}) · мікрофон ще раз — вимкнути", "Слушаю — говорите ({1}) · микрофон ещё раз — выключить"},
-    {Text::ChatVoiceSendIn, "Sends in {1} s · Esc - cancel · a key - edit", "Надішлю за {1} с · Esc — скасувати · "
-     "клавіша — правити", "Отправлю через {1} с · Esc — отменить · клавиша — править"},
+    // 3.0.26-beta.15: no «a key - edit» - in the walk mode the keys walk and the phrase still goes
+    {Text::ChatVoiceSendIn, "Sends in {1} s · Esc - cancel", "Надішлю за {1} с · Esc — скасувати",
+     "Отправлю через {1} с · Esc — отменить"},
     {Text::ChatVoiceKept, "Heard - Enter sends", "Почуто — Enter надішле", "Услышано — Enter отправит"},
     {Text::ChatVoiceNoSpeech, "This Windows has no speech recognition - the microphone is off",
      "У цій Windows немає розпізнавання мовлення — мікрофон вимкнено",
