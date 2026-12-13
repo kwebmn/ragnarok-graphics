@@ -6,10 +6,12 @@
 #include <string>
 #include <vector>
 
+#include "core/chat_line.hpp"
 #include "core/osk.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/core/config/bindings.hpp"
+#include "win/chat_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
@@ -50,6 +52,7 @@ struct State {
     uint32_t edit = 0, owner = 0;  // the line typed into, the window its Enter goes to
     Field field;                   // 3.0.18-beta.241: a driver window's own field (own: typed into it, not the game's)
     bool own = false;
+    bool chatOwn = false;  // 3.0.26-beta.3: `field` is the chat's own line
     unsigned codePage = 0;
     float k = 0, scale = 1;
     std::string line;  // UTF-8, as the game's line has it
@@ -97,6 +100,11 @@ void pickLine(State& s) {
     }
     const uint32_t chat = chatWindow();
     if (!chat) return;
+    if (chatwin::ownLineOn()) {  // 3.0.26-beta.3: the chat's own line (core/chat_line), sent by the chat window's Enter
+        s.own = s.chatOwn = true;
+        s.field = Field{chatwin::ownLineText, chatwin::setOwnLineText, chatwin::sendOwnLine, chatline::kMost};
+        return;
+    }
     s.edit = read32(chat + kChatWords);
     s.owner = chat;
     if (s.edit && s.edit != focus) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, s.edit);
@@ -220,11 +228,13 @@ void open() {
     s.lang = ui == settings::Lang::Ru ? osk::Lang::Ru : ui == settings::Lang::En ? osk::Lang::En : osk::Lang::Uk;
     s.shift = false;
     s.focus = osk::Focus{1, 0};
-    s.own = false;
+    s.own = s.chatOwn = false;
     pickLine(s);
     s.key.clear();
-    LOG_INFO("keyboard: open - typing into %s", !s.owner ? "nothing (no chat line)" :
-                                                s.owner == chatWindow() ? "the chat's line" : "a card's line");
+    LOG_INFO("keyboard: open - typing into %s", s.chatOwn                 ? "the chat's own line"
+                                                : !s.owner                  ? "nothing (no chat line)"
+                                                : s.owner == chatWindow()   ? "the chat's line"
+                                                                            : "a card's line");
 }
 
 void openFor(const Field& f) {
@@ -235,6 +245,7 @@ void openFor(const Field& f) {
     s.focus = osk::Focus{1, 0};
     s.field = f;
     s.own = true;
+    s.chatOwn = false;
     s.edit = s.owner = 0;
     s.key.clear();
     s.open = true;
@@ -246,7 +257,7 @@ bool isOpen() { return state().open; }
 void close() {
     State& s = state();
     s.open = false;
-    s.own = false;  // 3.0.18-beta.241: a window's own field let go
+    s.own = s.chatOwn = false;  // 3.0.18-beta.241: a window's own field let go
     s.field = Field{};
 }
 
@@ -267,7 +278,8 @@ void command(Command c) {
         case Command::Shift: s.shift = !s.shift; break;
         case Command::Send: send(s); return;
         case Command::Close: close(); return;
-        case Command::Reply:  // 3.0.18-beta.134 (not a window's own field)
+        case Command::Reply:  // 3.0.18-beta.134 (not a window's own field; the chat's own line 3.0.26-beta.3)
+            if (s.chatOwn && s.field.read && s.field.read().rfind("/r ", 0) != 0) s.field.write("/r " + s.field.read());
             if (!s.own && s.edit && gameText(s.edit).rfind("/r ", 0) != 0) setText(s.edit, "/r " + gameText(s.edit));
             break;
     }

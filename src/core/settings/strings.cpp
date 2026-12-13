@@ -6274,6 +6274,18 @@ constexpr Entry kTexts[] = {
      "розрізаний між словами.",
      "Поле чата принимает до 234 букв вместо 70; сервер берёт не больше 70, поэтому более длинная строка уходит "
      "несколькими, разрезанная между словами."},
+    {Text::InterfaceChatOwnLine, "The chat's own input line", "Власний рядок введення чату",
+     "Собственная строка ввода чата"},  // 3.0.26-beta.3
+    {Text::InterfaceChatOwnLineHint,
+     "The line keeps your words itself: the caret blinks while the keys are the chat's, a grey line means they are the "
+     "game's; select with the mouse or Shift, Ctrl+A, Ctrl+Z, words by Ctrl+arrows, up to 255 letters (longer than 70 "
+     "goes as several). Off: the game's own field as before.",
+     "Рядок сам тримає ваші слова: курсор блимає, поки клавіші в чату, сірий рядок — клавіші в гри; виділення мишею чи "
+     "Shift, Ctrl+A, Ctrl+Z, слова через Ctrl+стрілки, до 255 літер (довше 70 іде кількома). Вимкнено — поле гри, як "
+     "раніше.",
+     "Строка сама держит ваши слова: курсор мигает, пока клавиши у чата, серая строка — клавиши у игры; выделение "
+     "мышью или Shift, Ctrl+A, Ctrl+Z, слова через Ctrl+стрелки, до 255 букв (длиннее 70 уходит несколькими). "
+     "Выключено — поле игры, как раньше."},
     {Text::InterfaceWhoHits, "Who hits me", "Хто б'є мене", "Кто бьёт меня"},  // 3.0.13-beta.13
     {Text::InterfaceWhoHitsHint,
      "The monsters that hit you in the last seconds get a red frame round their HP bar, and a red × 3 over your "

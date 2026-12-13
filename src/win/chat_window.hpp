@@ -28,6 +28,14 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
 void setFade(int seconds);
 void setLog(bool on);  // 3.0.13-beta.3: [interface] chat_log
 void setLongLines(bool on);  // 3.0.13-beta.12: [interface] long_chat
+// 3.0.26-beta.3 (way B, stages 1-2): [interface] chat_own_line - the chat's own line and one owner of the keys
+void setOwnLine(bool on);
+// The own line for the pad's keyboard (win/osk_window): on, its words, new words, sent (every piece by the chat
+// window's own Enter)
+bool ownLineOn();
+std::string ownLineText();
+void setOwnLineText(const std::string& utf8);
+void sendOwnLine();
 // 3.0.13-beta.3: [interface] chat_party, chat_guild, chat_own, chat_others - the lines coming from now in them
 void setColours(const std::string& party, const std::string& guild, const std::string& own, const std::string& others);
 // 3.0.11-beta.241: a press on its corner - its own (its size), not the interface's drag of the whole chat
@@ -44,6 +52,9 @@ bool inputEmpty();
 bool focusInChat();
 // 3.0.23-beta.14: taken up by a click on it, Enter on an empty line or a letter (core/chat_panel engagedAfter)
 bool engaged();
+// 3.0.26-beta.3 (the owner 13.12: «стрелки работают в чате когда там курсор»): the arrows are not the chat's - no
+// caret in its own line (the old way: its line empty and not taken up)
+bool arrowsFree();
 void clearLine();  // the words' field emptied (the walk mode's Esc)
 bool gameBattle();  // the game's battle mode (/bm) on
 // 3.0.18-beta.134 (the pad analysis: chat on the controller): the channel round (near, party, guild - as Tab), the

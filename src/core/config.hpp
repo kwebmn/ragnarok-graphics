@@ -934,6 +934,10 @@ struct Config {
     bool chatLog = false;
     // 3.0.13-beta.12 (the owner's pick 21): [interface] long_chat - the field takes 234 letters, sent in pieces
     bool longChat = true;
+    // 3.0.26-beta.3 (the chat's way B, stage 2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
+    // chat_own_line - the chat's own input line (core/chat_line) and one owner of the keys (core/chat_keys); 0 the
+    // game's hidden field as before
+    bool chatOwnLine = true;
     std::string chatParty = "default", chatGuild = "default", chatOwn = "default", chatOthers = "default";
     // 3.0.11-beta.120 (the owner: «карта ... какаято не красивая»): [interface] minimap_style - the minimap's and the
     // big map's picture: the game's own, or «Схема» drawn from the server's walkable cells (core/minimap_proto

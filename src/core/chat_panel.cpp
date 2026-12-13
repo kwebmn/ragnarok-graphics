@@ -754,6 +754,22 @@ float fieldX(const FieldView& f, const Layout& L, const Input& in, const Measure
 
 }  // namespace
 
+size_t fieldByteAt(const Layout& L, const Input& in, const Measure& m, float x) {
+    const FieldView f = fieldView(L, in, m);
+    const float want = x - L.field.x;
+    size_t best = f.start;
+    float bestGap = std::abs(want - fieldX(f, L, in, m, f.start));
+    for (size_t at = f.start; at < in.text.size();) {
+        at = utf8Next(in.text, at);
+        const float gap = std::abs(want - fieldX(f, L, in, m, at));
+        if (gap < bestGap) {
+            bestGap = gap;
+            best = at;
+        }
+    }
+    return best;
+}
+
 std::string fieldText(const Layout& L, const Input& in, const Measure& m, float& caretX) {
     const FieldView f = fieldView(L, in, m);
     caretX = fieldX(f, L, in, m, std::min(in.caret, in.text.size()));

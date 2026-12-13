@@ -323,6 +323,8 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
                          const Texts& t, const Measure& m);
 // The field's words as shown (their tail when wider than it, «…» before) and the caret's x from the field's left
 std::string fieldText(const Layout& L, const Input& in, const Measure& m, float& caretX);
+// 3.0.26-beta.3: the own line's byte nearest to a press at `x` (the panel's pixels) - a letter's start
+size_t fieldByteAt(const Layout& L, const Input& in, const Measure& m, float x);
 
 std::string grouped(long long n);  // 6 140, 1 288
 

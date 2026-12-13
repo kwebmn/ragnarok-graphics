@@ -491,3 +491,24 @@ TEST(chat_view_selection_box) {
     v = view(L, {}, in, sh, t, m);
     CHECK(v.caret.w == 0 && v.chosen.w == 0);
 }
+
+// 3.0.26-beta.3: a press in the own line puts the caret between the letters nearest to it
+TEST(chat_field_byte_at_press) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.5f; };
+    Show sh;
+    Input in;
+    in.own = true;
+    in.typing = true;
+    in.text = "abcdef";
+    in.caret = 6;
+    const Layout L = layout(0, 600, 1.0f, 6, false, sh, in, t, m);
+    CHECK_EQ(fieldByteAt(L, in, m, L.field.x - 20), size_t(0));
+    CHECK_EQ(fieldByteAt(L, in, m, L.field.x + 6 * 2.4f), size_t(2));   // nearer to 2 letters than to 3
+    CHECK_EQ(fieldByteAt(L, in, m, L.field.x + 6 * 2.6f), size_t(3));
+    CHECK_EQ(fieldByteAt(L, in, m, L.field.x + 500), size_t(6));
+    in.text = "жук";  // never half a letter
+    in.caret = 6;
+    const size_t at = fieldByteAt(L, in, m, L.field.x + 6 * 2.9f);
+    CHECK(at == 2 || at == 4);
+}

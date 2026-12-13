@@ -19,6 +19,8 @@
 
 #include "core/key_binds.hpp"
 #include "core/chat_panel.hpp"
+#include "core/chat_keys.hpp"
+#include "core/chat_line.hpp"
 #include "core/ui_icons.hpp"
 #include "core/settings/search.hpp"
 #include "core/hotbar_panel.hpp"
@@ -168,6 +170,17 @@ struct State {
     bool sizing = false, sizeRead = false;
     std::map<std::string, int> personUnread;  // 3.0.11-beta.242: each one's whispers not read yet
     bool barDrag = false;  // 3.0.11-beta.245: the scroll bar's thumb dragged
+    // 3.0.26-beta.3 (way B, stages 1-2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
+    // chat_own_line - the chat's own line (core/chat_line) and one owner of the keys (core/chat_keys); the game's
+    // field carries a line only while it is sent
+    bool ownWanted = true;
+    chatline::LineEdit line;
+    WPARAM skipLetter = 0;  // the letter of a key the router took (its WM_CHAR follows)
+    bool keyPassed = false;  // the last key press went on to the game (its control letter goes too)
+    WPARAM lastDown = 0;     // the last key pressed
+    bool spaceTypes = false;  // its Space types (the router's word at the press; the battle mode's Space is the game's)
+    ULONGLONG sentAt = 0;   // the last line given to the game's Enter
+    int routeTold = 0, sendTold = 0, strayTold = 0;
 };
 
 State& state() {
@@ -486,14 +499,51 @@ uint32_t nameEdit() {
     return e && read32(e) == kNameClass ? e : 0;
 }
 
+// 3.0.26-beta.3: the own line in use - [interface] chat_own_line with the new chat on
+bool ownLine(const State& s) { return s.ownWanted && s.on; }
+
+// The router's facts now (core/chat_keys): the game's focus on another field than the chat's words (the whisper's
+// name too: the game's own field types it), the walk and battle modes, the player's switches
+chatkeys::Facts facts(const State& s) {
+    chatkeys::Facts f;
+    f.world = inGameWorld();
+    f.shown = s.on;
+    const uint32_t focus = read32(kFocus);
+    f.otherField = focus != 0 && focus != wordsEdit();
+    f.engaged = s.engaged;
+    f.lineEmpty = s.line.text().empty();
+    f.walkMode = walkmodewin::on();
+    f.walkTyping = walkmodewin::typing();
+    f.battle = read32(kBattle) != 0;
+    f.battleTyping = read32(kTyping) != 0;
+    const Config& c = Context::get().config;
+    f.arrowsWalk = c.arrowsWalk;
+    f.spaceAction = c.spaceAction;
+    f.pointerOver = s.overChat;
+    f.searching = s.searching;
+    return f;
+}
+
+// The caret in the own line: the keys are the chat's
+bool caretIn(const State& s) { return ownLine(s) && chatkeys::owner(facts(s)) == chatkeys::Owner::Chat; }
+
 }  // namespace
 
 bool inputEmpty() {
+    if (ownLine(state())) return state().line.text().empty();  // 3.0.26-beta.3
     const uint32_t words = wordsEdit();
     return !words || editText(words).empty();
 }
 
-bool engaged() { return state().engaged; }
+bool engaged() {
+    const State& s = state();
+    return ownLine(s) ? caretIn(s) : s.engaged;  // 3.0.26-beta.3: the caret in the own line
+}
+
+bool arrowsFree() {
+    const State& s = state();
+    return ownLine(s) ? !caretIn(s) : inputEmpty() && !s.engaged;  // the owner 13.12: the caret decides
+}
 
 bool focusInChat() {
     const uint32_t focus = read32(kFocus);
@@ -501,6 +551,10 @@ bool focusInChat() {
 }
 
 void clearLine() {
+    if (ownLine(state())) {  // 3.0.26-beta.3
+        state().line.clear();
+        state().key.clear();
+    }
     const uint32_t words = wordsEdit();
     if (const uint32_t set = words ? setTextOf(words) : 0) reinterpret_cast<SetTextFn>(uintptr_t(set))(words, "");
 }
@@ -534,7 +588,13 @@ void keepSize(const State& s) {
 
 void readInput(State& s) {
     cp::Input in;
-    if (const uint32_t words = wordsEdit()) {
+    if (ownLine(s)) {  // 3.0.26-beta.3: the own line's words, caret and chosen ones; the counter while it holds words
+        in.own = true;
+        in.text = s.line.text();
+        in.caret = s.line.caret();
+        in.anchor = s.line.anchor();
+        if (!in.text.empty()) in.counter = chatline::counter(in.text);
+    } else if (const uint32_t words = wordsEdit()) {
         const std::string raw = editText(words);
         in.text = utf8(s, raw);
         const uint32_t caret = read32(words + kCaretAt);
@@ -564,6 +624,7 @@ void readInput(State& s) {
         in.walk = true;
         in.typing = walkmodewin::typing();
     }
+    if (in.own) in.typing = caretIn(s);  // 3.0.26-beta.3: the router's owner
     in.caretOn = (GetTickCount64() / kBlinkMs) % 2 == 0;
     in.replyTo = s.replyTo;  // 3.0.11-beta.240
     s.input = in;
@@ -787,6 +848,289 @@ void hide(State& s) {
 
 int mostScroll(const State& s) { return std::max(0, int(s.rows.size()) - s.layout.rows); }
 
+// ---- 3.0.26-beta.3 (way B, stages 1-2): the own line's keys and its sending ----
+
+using chatkeys::Do;
+using chatkeys::Key;
+
+Key keyOf(WPARAM wp, bool ctrl, bool alt) {
+    if (wp == VK_F10) return alt ? Key::AltF10 : Key::F10;
+    if (alt) return Key::Other;  // Alt+letters: the game's windows; AltGr's letters come as WM_CHAR
+    if (ctrl) {
+        switch (wp) {
+            case VK_RETURN: return Key::CtrlEnter;
+            case 'A': return Key::CtrlA;
+            case 'C': return Key::CtrlC;
+            case 'V': return Key::CtrlV;
+            case 'X': return Key::CtrlX;
+            case 'Z': return Key::CtrlZ;
+            case 'F': return Key::CtrlF;
+            case VK_LEFT: return Key::CtrlLeft;
+            case VK_RIGHT: return Key::CtrlRight;
+            default: return Key::Other;
+        }
+    }
+    switch (wp) {
+        case VK_RETURN: return Key::Enter;
+        case VK_ESCAPE: return Key::Escape;
+        case VK_BACK: return Key::Back;
+        case VK_DELETE: return Key::Delete;
+        case VK_LEFT: return Key::Left;
+        case VK_RIGHT: return Key::Right;
+        case VK_UP: return Key::Up;
+        case VK_DOWN: return Key::Down;
+        case VK_HOME: return Key::Home;
+        case VK_END: return Key::End;
+        case VK_PRIOR: return Key::PageUp;
+        case VK_NEXT: return Key::PageDown;
+        case VK_TAB: return Key::Tab;
+        case VK_SPACE: return Key::Space;
+        default: return Key::Other;  // a letter's press: its WM_CHAR types
+    }
+}
+
+void heightKey(State& s, bool alt) {  // F10 its height round, Alt+F10 away until one types (as before)
+    if (alt) {
+        s.folded = !s.folded;
+    } else {
+        s.height = (s.height + 1) % cp::kHeightCount;
+        s.customRows = 0;
+        keepSize(s);
+        s.folded = false;
+    }
+    s.key.clear();
+    LOG_INFO("chat: %s", s.folded ? "folded away (Alt+F10)" : "its height changed (F10)");
+}
+
+void editKey(State& s, Key k, bool shift) {
+    chatline::LineEdit& e = s.line;
+    const std::string before = e.text();
+    switch (k) {
+        case Key::Back: e.back(); break;
+        case Key::Delete: e.del(); break;
+        case Key::Left: e.left(shift); break;
+        case Key::Right: e.right(shift); break;
+        case Key::Home: e.home(shift); break;
+        case Key::End: e.end(shift); break;
+        case Key::CtrlLeft: e.wordLeft(shift); break;
+        case Key::CtrlRight: e.wordRight(shift); break;
+        case Key::CtrlA: e.selectAll(); break;
+        case Key::CtrlC:  // the chosen words, or the whole line (as before)
+            if (!e.text().empty()) uifield::setClipboard(e.hasSelection() ? e.selected() : e.text());
+            break;
+        case Key::CtrlX:
+            if (!e.hasSelection()) e.selectAll();
+            if (e.hasSelection()) uifield::setClipboard(e.cut());
+            break;
+        case Key::CtrlV:
+            if (e.insert(textfield::oneLine(uifield::clipboardText())) && s.pasteTold++ < 10)
+                LOG_INFO("chat: Ctrl+V - pasted into the own line (%zu letters now)", e.letters());
+            break;
+        case Key::CtrlZ: e.undo(); break;
+        default: break;
+    }
+    if (e.text() != before) s.history.typed();
+    s.key.clear();
+}
+
+// The words, a piece at a time, into the game's field: the pieces but the last by the chat window's own Enter (its
+// message 6), the last left for the game's own Enter (its checks, the battle mode's typing switch) - or, for the
+// party (Ctrl+Enter) and the pad's keyboard (`byWindow`), by message 6 too. The channel and the whisper of a command
+// («/p», «/w Ім'я», «/r») or of Ctrl+Enter set for these words and put back after, as 3.0.11-beta.240's. False: the
+// game's Enter is to go on
+bool sendOwn(State& s, bool party, bool byWindow = false) {
+    const uint32_t words = wordsEdit(), chat = gameChat();
+    if (!words || !chat || !setTextOf(words) || read32(read32(chat) + kWindowMsgSlot) != kWindowMsg) {
+        if (s.sendTold++ < 3)
+            LOG_INFO("chat: the game's field or its Enter not where this build has them - the line kept, not sent");
+        return true;
+    }
+    const std::string typed = s.line.text();
+    cp::Command c;
+    const bool command = cp::command(typed, s.replyTo, c);
+    const std::string text = command ? c.words : typed;
+    const std::string whisper = party ? "" : command ? c.whisper : s.input.whisper;
+    const int mode = party ? 1 : command ? (c.whisper.empty() ? c.mode : 0) : int(read32(kMode));
+    // a game's own command («/where») goes to no channel
+    if (!text.empty() && text[0] != '/' && whisper.empty() && !cp::canSend(mode, inParty(), inGuild())) {  // .24-b.47
+        cp::Line l;
+        l.kind = cp::Kind::System;
+        l.ms = GetTickCount64();
+        l.spans.push_back(cp::Span{say(mode == 1 ? settings::Text::ChatNoParty : settings::Text::ChatNoGuild),
+                                   cp::kSystem, false, false});
+        add(s, std::move(l));
+        if (!party) write32(kMode, 0);
+        LOG_INFO("chat: a line for the %s with none - not sent", mode == 1 ? "party" : "guild");
+        return true;  // the words stay in the line
+    }
+    s.history.sent(typed);
+    // a command of the game's own («/ex», «/where», «/bm», «/memo»): whole, as typed
+    const std::vector<std::string> parts =
+        !text.empty() && text[0] == '/' ? std::vector<std::string>{text} : chatline::piecesByLetters(text);
+    s.line.clear();
+    s.engaged = false;
+    s.key.clear();
+    if (parts.empty()) return true;
+    const bool switched = party || command;
+    if (switched && !s.restoreOn) {
+        s.restoreMode = int(read32(kMode)) <= 2 ? int(read32(kMode)) : 0;
+        s.restoreName = s.input.whisper;
+    }
+    setName(s, whisper);
+    if (whisper.empty()) write32(kMode, uint32_t(mode));
+    giveKeys(words);
+    const auto put = [&](const std::string& utf8Words) {
+        std::string game = narrowed(utf8Wide(utf8Words), s.codePage);
+        const size_t most = std::max<size_t>(1, read32(words + kEditMost));
+        if (game.size() > most) game.resize(most);
+        reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, game.c_str());
+    };
+    const bool allByWindow = party || byWindow;
+    const size_t byEnter = allByWindow ? parts.size() : parts.size() - 1;
+    for (size_t i = 0; i < byEnter; ++i) {
+        put(parts[i]);
+        reinterpret_cast<WindowMsgFn>(uintptr_t(kWindowMsg))(chat, words, kEnterMsg, kWordsId, 0, 0);
+    }
+    if (s.sendTold++ < 20)
+        LOG_INFO("chat: the own line sent - %zu bytes as %zu message(s) to %s", typed.size(), parts.size(),
+                 !whisper.empty() ? "a whisper" : mode == 1 ? "the party" : mode == 2 ? "the guild" : "those near");
+    if (allByWindow) {  // all sent: the channel back now
+        if (!editText(words).empty()) {
+            LOG_INFO("chat: the window's Enter left the words in the game's field - emptied");
+            reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, "");
+        }
+        if (switched) {
+            write32(kMode, uint32_t(s.restoreMode));
+            setName(s, s.restoreName);
+            s.restoreOn = false;
+        }
+        return true;
+    }
+    put(parts.back());
+    s.sentAt = GetTickCount64();
+    if (switched) {
+        s.restoreOn = true;
+        s.restoreAt = GetTickCount64();
+    }
+    return false;  // the game's own Enter sends the last
+}
+
+// 3.0.26-beta.3: words in the game's field the own line did not take (an input method's) - into the own line, the
+// game's field emptied (never while a line is on its way)
+void absorbStray(State& s) {
+    const uint32_t words = wordsEdit();
+    if (!words || s.restoreOn || GetTickCount64() - s.sentAt < 1500 || !setTextOf(words)) return;
+    const std::string raw = editText(words);
+    if (raw.empty()) return;
+    if (raw.find_first_not_of(' ') != std::string::npos) {  // spaces alone (the battle mode's Space): only wiped
+        s.line.end(false);
+        s.line.insert(utf8(s, raw));
+    }
+    reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, "");
+    s.key.clear();
+    if (s.strayTold++ < 5) LOG_INFO("chat: %zu bytes found in the game's field - taken into the own line", raw.size());
+}
+
+bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift);
+
+// The own line's keys: what the router says (core/chat_keys); true - taken
+bool ownKey(State& s, UINT m, WPARAM wp) {
+    const bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
+    const bool shift = GetKeyState(VK_SHIFT) < 0;
+    if (m == WM_CHAR || m == WM_SYSCHAR) {
+        if (s.skipLetter && wp == s.skipLetter) {
+            s.skipLetter = 0;
+            return true;
+        }
+        if (m != WM_CHAR) return false;
+        if (wp < 32 || wp == 127) {  // a control's letter: its key's way (the game's Enter sends), else the chat's
+            if (s.keyPassed) return false;
+            return caretIn(s);
+        }
+        if (ctrl && !alt) return false;               // AltGr (Ctrl+Alt) types
+        if (wp == ' ' && s.lastDown == VK_SPACE && !s.spaceTypes) return false;  // its press went to the game
+        if (chatkeys::route(wp == ' ' ? Key::Space : Key::Letter, facts(s)) != Do::Type) return false;
+        if (!s.engaged) LOG_INFO("chat: taken up (a letter typed)");
+        s.engaged = true;
+        if (s.line.insert(typedUtf8(unsigned(wp)))) s.history.typed();
+        s.key.clear();
+        return true;
+    }
+    if (m != WM_KEYDOWN && m != WM_SYSKEYDOWN) return false;
+    s.skipLetter = 0;  // a letter skipped belongs to the press before it only
+    s.lastDown = wp;
+    const bool took = ownKeyDown(s, wp, ctrl, alt, shift);
+    s.keyPassed = !took;
+    return took;
+}
+
+bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
+    const Key k = keyOf(wp, ctrl, alt);
+    const chatkeys::Facts f = facts(s);
+    const Do d = chatkeys::route(k, f);
+    if (k == Key::Space) s.spaceTypes = d == Do::Type;
+    if (d != Do::Pass && d != Do::Type && s.routeTold < 40) {
+        ++s.routeTold;
+        const chatkeys::Owner o = chatkeys::owner(f);
+        LOG_INFO("chat: the key 0x%X - %s (the keys %s)", unsigned(wp), chatkeys::name(d),
+                 o == chatkeys::Owner::Chat ? "the chat's" : o == chatkeys::Owner::Game ? "the game's" : "a field's");
+    }
+    switch (d) {
+        case Do::Pass:
+        case Do::Type:  // its WM_CHAR types
+        case Do::Walk:
+        case Do::Act:
+        case Do::Search:  // searchKey's (before the windows)
+        case Do::Copy: return false;
+        case Do::Edit:
+            s.engaged = true;
+            editKey(s, k, shift);
+            return true;
+        case Do::Send: {
+            const bool took = sendOwn(s, false);  // false: the game's Enter sends the last piece (its letter too)
+            if (took) s.skipLetter = 13;
+            return took;
+        }
+        case Do::SendParty:
+            s.skipLetter = 10;  // Ctrl+Enter's line feed
+            return sendOwn(s, true);
+        case Do::Open:
+            if (!f.walkMode) s.engaged = true;
+            s.skipLetter = 13;
+            s.key.clear();
+            return true;
+        case Do::LetGo:
+            s.engaged = false;
+            s.key.clear();
+            if (k != Key::Enter) return false;  // Esc: the game's too (its menu)
+            s.skipLetter = 13;
+            return true;
+        case Do::History: {
+            std::string out;
+            if (s.history.step(wp == VK_UP, s.line.text(), out)) s.line.set(out);
+            s.key.clear();
+            return true;
+        }
+        case Do::Scroll: {
+            const cp::ScrollKey sk = wp == VK_UP     ? cp::ScrollKey::Up
+                                     : wp == VK_DOWN  ? cp::ScrollKey::Down
+                                     : wp == VK_PRIOR ? cp::ScrollKey::PageUp
+                                     : wp == VK_NEXT  ? cp::ScrollKey::PageDown
+                                                      : cp::ScrollKey::End;
+            s.show.scroll = cp::scrollBy(s.show.scroll, mostScroll(s), s.layout.rows, sk);
+            s.key.clear();
+            return true;
+        }
+        case Do::Channel:
+            nextChannel(s);
+            s.skipLetter = 9;
+            return true;
+        case Do::Height:
+        case Do::Fold: heightKey(s, d == Do::Fold); return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 void install() {
@@ -869,7 +1213,9 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     readInput(s);
     partMark("chat input");
     // 3.0.11-beta.240: a command's words sent (the field empty again) - its channel and whisper put back
-    if (s.restoreOn && (s.input.text.empty() || GetTickCount64() - s.restoreAt > 3000)) {
+    if (ownLine(s)) absorbStray(s);  // 3.0.26-beta.3
+    const bool fieldEmpty = ownLine(s) ? (!wordsEdit() || editText(wordsEdit()).empty()) : s.input.text.empty();
+    if (s.restoreOn && (fieldEmpty || GetTickCount64() - s.restoreAt > 3000)) {
         s.restoreOn = false;
         write32(kMode, uint32_t(s.restoreMode));
         setName(s, s.restoreName);
@@ -883,6 +1229,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         } else {
             s.input.text = s.search;
             s.input.caret = std::string::npos;
+            s.input.anchor = std::string::npos;  // 3.0.26-beta.3
+            s.input.counter.clear();
             s.input.whisper.clear();
             s.input.whisperFocus = false;
             s.input.searching = true;
@@ -906,7 +1254,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
                           float(cy) * float(k) - float(s.layout.y));
     const bool over = hit.part != cp::Part::None;
     partMark("chat hover");
-    const bool busy = !s.input.text.empty() || s.input.whisperFocus || (s.input.battle && s.input.typing);
+    const bool busy = !s.input.text.empty() || s.input.whisperFocus || (s.input.battle && s.input.typing) ||
+                      (s.input.own && s.input.typing);  // 3.0.26-beta.3: the caret in the own line
     if (s.folded && !busy) {  // Alt+F10: out of sight until one types
         hide(s);
         return;
@@ -942,7 +1291,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.layout = cp::layout(int(std::lround(10 * scale)), targetHeight - int(std::lround(10 * scale)), scale,
                           s.customRows > 0 ? s.customRows : cp::kHeights[s.height % cp::kHeightCount],
                           quiet && !s.sizing, s.show,
-                          s.input, texts(), measure, s.width);
+                          s.input, texts(), measure, cp::fitWidth(s.width, scale, targetWidth));  // .26-beta.3
     hudedit::place(hudlayout::Part::Chat, float(k), targetWidth, targetHeight, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     partMark("chat layout");
@@ -953,7 +1302,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         for (const cp::Line* l : s.rowLines) s.show.lineTimes.push_back(l->ms);
     s.show.scroll = std::min(s.show.scroll, mostScroll(s));
     const cp::Input& in = s.input;
-    const bool caret = !quiet && in.caretOn && (in.whisperFocus || (in.typing && !in.text.empty()));
+    const bool caret =
+        !quiet && in.caretOn && (in.whisperFocus || (in.typing && (in.own || !in.text.empty())));  // .26-beta.3
     std::string key = std::to_string(s.version) + ';' + s.rowsKey + ';' + std::to_string(s.layout.w) + 'x' +
                       std::to_string(s.layout.h) + ';' + std::to_string(scale) + ';' + (quiet ? "q" : "") +
                       std::to_string(s.show.scroll) + ';' + std::to_string(s.show.hoverTab) + ',' +
@@ -971,7 +1321,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
            std::to_string(s.show.hoverLink) + (s.show.hoverBar ? "b" : "") + ';';
     for (size_t i = 0; i < s.show.people.size(); ++i)
         key += s.show.people[i] + ':' + std::to_string(s.show.peopleUnread[i]) + ',';
-    key += ';' + in.text + '|' + std::to_string(in.caret) + '|' + in.whisper + '|' + std::to_string(in.mode) +
+    key += ';' + in.text + '|' + std::to_string(in.caret) + '|' + std::to_string(in.anchor) + '|' + in.whisper + '|' +
+           std::to_string(in.mode) +
            (in.whisperFocus ? "f" : "") + (in.battle ? "b" : "") + (in.walk ? "w" : "") + (in.typing ? "t" : "") +
            (caret ? "|" : "");
     if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()) + (uaui::ready() ? "u" : "");
@@ -1320,6 +1671,11 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             break;
         case cp::Part::Field:
             giveKeys(wordsEdit());
+            if (ownLine(s)) {  // 3.0.26-beta.3: the caret where it was pressed (Shift: chosen to there)
+                s.engaged = true;
+                s.line.place(cp::fieldByteAt(s.layout, s.input, measure, tx - float(s.layout.x)),
+                             GetKeyState(VK_SHIFT) < 0);
+            }
             did = "the words' field given the keys";
             break;
         case cp::Part::Newer:
@@ -1361,7 +1717,8 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
     // 3.0.16-beta.4 (a player: «щось у мене перестав довидник откриватись ... жму контр F» - the game keeps its chat
     // field focused nearly always, so Ctrl+F was the chat's search and «Довідник» never came): the chat's search only
     // with words typed in its field; else Ctrl+F is «Довідник»'s
-    const bool inField = words && read32(kFocus) == words && !editText(words).empty();
+    const bool inField = ownLine(s) ? caretIn(s)  // 3.0.26-beta.3: while the keys are the chat's
+                                    : words && read32(kFocus) == words && !editText(words).empty();
     const bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
     const auto close = [&](const char* why) {
         s.searching = false;
@@ -1410,6 +1767,7 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
 bool key(UINT m, WPARAM wp, LPARAM lp) {
     State& s = state();
     (void)lp;
+    if (ownLine(s) && inGameWorld()) return ownKey(s, m, wp);  // 3.0.26-beta.3: one owner of the keys
     // 3.0.23-beta.14: Enter, Esc and a letter typed take the chat up or let it go (cp::engagedAfter)
     if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE) && s.shown) {
         const bool was = s.engaged;
@@ -1608,6 +1966,33 @@ void setLongLines(bool on) {  // 3.0.13-beta.12: the field's most each frame
     if ((now == 70u || now == uint32_t(cp::kChatLongest)) && now != want) write32(words + kEditMost, want);
 }
 
+bool ownLineOn() { return ownLine(state()) && inGameWorld(); }
+
+std::string ownLineText() { return state().line.text(); }
+
+void setOwnLineText(const std::string& utf8) {
+    State& s = state();
+    s.line.set(utf8);
+    s.history.typed();
+    s.key.clear();
+}
+
+void sendOwnLine() {
+    State& s = state();
+    if (!ownLine(s) || s.line.text().empty()) return;
+    sendOwn(s, false, true);
+}
+
+void setOwnLine(bool on) {  // 3.0.26-beta.3
+    State& s = state();
+    if (on == s.ownWanted) return;
+    s.ownWanted = on;
+    s.line.clear();
+    s.engaged = false;
+    s.key.clear();
+    LOG_INFO("chat: [interface] chat_own_line = %d", on ? 1 : 0);
+}
+
 void setLog(bool on) {  // 3.0.13-beta.3
     State& s = state();
     if (on != s.log) LOG_INFO("chat: [interface] chat_log = %d (uaro-graphics\\chat-logs)", on ? 1 : 0);
@@ -1635,11 +2020,22 @@ bool whisperTo(const std::string& utf8Name) {
     State& s = state();
     if (utf8Name.empty() || !setName(s, utf8Name)) return false;
     giveKeys(wordsEdit());
+    s.engaged = true;  // 3.0.26-beta.3: the caret in the line
     return true;
 }
 
 bool putIntoLine(const std::string& utf8) {
     State& s = state();
+    if (ownLine(s)) {  // 3.0.26-beta.3: at the own line's end, a space before
+        if (utf8.empty()) return false;
+        s.line.end(false);
+        const bool spaced = s.line.text().empty() || s.line.text().back() == ' ';
+        if (!s.line.insert(spaced ? utf8 : " " + utf8)) return false;
+        s.engaged = true;
+        s.key.clear();
+        LOG_INFO("chat: a name put into the own line (%zu bytes)", s.line.text().size());
+        return true;
+    }
     const uint32_t words = wordsEdit();
     if (!words || utf8.empty() || !setTextOf(words)) return false;
     std::string line = editText(words);

@@ -590,6 +590,7 @@ enum class Text : uint16_t {
     InterfaceEscCutin, InterfaceEscCutinHint,  // 3.0.13-beta.10
     InterfaceFollow, InterfaceFollowHint,  // 3.0.13-beta.11
     InterfaceLongChat, InterfaceLongChatHint,  // 3.0.13-beta.12
+    InterfaceChatOwnLine, InterfaceChatOwnLineHint,  // 3.0.26-beta.3
     InterfaceWhoHits, InterfaceWhoHitsHint,  // 3.0.13-beta.13
     InterfaceFarBars, InterfaceFarBarsHint,  // 3.0.20-beta.84
     InterfaceChatColourParty, InterfaceChatColourGuild, InterfaceChatColourOwn, InterfaceChatColourOthers,  // .3
