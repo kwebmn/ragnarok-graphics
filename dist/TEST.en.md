@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.10 — what's new · 2026-12-13
+
+- Chat: choosing words with the mouse works now — press on the rows and drag, Ctrl+C copies. Before, such a drag moved the whole chat window; now the window moves by its tabs or its frame. The first times the pointer is over the rows a hint line says so.
+
 # uaRO Graphics 3.0.26-beta.9 — what's new · 2026-12-13
 
 - The «Events as one faint row each» switch (Alt+O → «Interface» → «Chat») now changes the chat at once, not with the next line.
