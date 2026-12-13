@@ -11120,6 +11120,11 @@ constexpr Entry kTexts[] = {
      "у «Події»). Вимкнено — цілими, у своїх кольорах, як в оригіналі.",
      "Опыт, подобранные вещи и короткие строки игры во «Все» — одной бледной строкой каждое, обрезанной многоточием "
      "(целиком — в «События»). Выключено — целиком, в своих цветах, как в оригинале."},
+    // 3.0.26-beta.9 (the MCP check 13.12): Ctrl+Enter or Alt+Enter with no party or guild - the channel left as it was
+    {Text::ChatNoPartyLine, "You are not in a party - the line was not sent", "Ви не в групі — рядок не надіслано",
+     "Вы не в группе — строка не отправлена"},
+    {Text::ChatNoGuildLine, "You are not in a guild - the line was not sent", "Ви не в гільдії — рядок не надіслано",
+     "Вы не в гильдии — строка не отправлена"},
     // 3.0.26-beta.7 (the chat's way B, stage 5b)
     {Text::ChatMenuInvite, "Invite to the party", "Запросити в групу", "Пригласить в группу"},
     {Text::ChatMenuFriend, "Add as a friend", "Додати в друзі", "Добавить в друзья"},

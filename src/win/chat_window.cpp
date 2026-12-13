@@ -983,7 +983,8 @@ void makeRows(State& s) {
                             std::to_string(s.show.hide) + ';' + folded + ';' +
                             std::to_string(int(s.layout.lines.w)) + ';' + std::to_string(s.layout.px) +
                             (s.show.look == cp::Look::Classic ? "C" : "M") +  // 3.0.26-beta.5
-                            (s.timesOn ? "T" : "") + 'o' + std::to_string(s.show.ownTab);  // 3.0.26-beta.6
+                            (s.timesOn ? "T" : "") + 'o' + std::to_string(s.show.ownTab) +  // 3.0.26-beta.6
+                            (s.eventsOneRowOn ? "E" : "");  // 3.0.26-beta.9: its switch shows at once
     if (key == s.rowsKey) return;
     // 3.0.26-beta.6 (stage 5a): scrolled up - the row at the view's bottom kept there
     const cp::Anchor anchor = cp::anchorOf(s.rows, s.rowSerials, s.show.scroll);
@@ -1188,8 +1189,10 @@ bool sendOwn(State& s, int to, bool byWindow = false) {
         cp::Line l;
         l.kind = cp::Kind::System;
         l.ms = GetTickCount64();
-        l.spans.push_back(cp::Span{say(mode == 1 ? settings::Text::ChatNoParty : settings::Text::ChatNoGuild),
-                                   cp::kSystem, false, false});
+        // 3.0.26-beta.9: Ctrl+Enter's or Alt+Enter's - the channel stays as it was (no «the channel is «All» again»)
+        const settings::Text said = to ? (mode == 1 ? settings::Text::ChatNoPartyLine : settings::Text::ChatNoGuildLine)
+                                       : (mode == 1 ? settings::Text::ChatNoParty : settings::Text::ChatNoGuild);
+        l.spans.push_back(cp::Span{say(said), cp::kSystem, false, false});
         add(s, std::move(l));
         if (!to) write32(kMode, 0);
         LOG_INFO("chat: a line for the %s with none - not sent", mode == 1 ? "party" : "guild");
