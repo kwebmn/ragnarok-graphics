@@ -39,7 +39,7 @@ void startDownload(bool anew = false);  // anew: the files there deleted first (
 void cancelDownload();  // what came stays: the next one goes on from it
 
 // The MCP's check: a WAV file's phrases through Whisper, no microphone - their words and times in the log («voice:
-// check»); "" started, else why not
+// check»); `wav` "" (3.0.26-beta.17): uaro-voice.exe's own clip; "" started, else why not
 std::string check(const std::string& wav, const std::string& language);
 
 }  // namespace uagfx::win::voice

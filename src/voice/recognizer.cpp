@@ -8,6 +8,8 @@
 
 #include "whisper.h"
 
+#include "core/voice_lang.hpp"
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -136,7 +138,8 @@ bool Recognizer::hear(const float* samples, size_t n, const std::string& languag
         n = padded.size();
     }
     const int window = windowOf(n);
-    std::string lang = language;
+    std::string lang, lean;  // 3.0.26-beta.17: «auto:uk» - auto, leaning to the game's language
+    voicelang::split(language, lang, lean);
     if (lang != "uk" && lang != "ru" && lang != "en") {
         if (whisper_pcm_to_mel_with_state(ctx_, state_, samples, int(n), threads_) != 0) {
             error = "Whisper's spectrogram failed";
@@ -150,7 +153,8 @@ bool Recognizer::hear(const float* samples, size_t n, const std::string& languag
         }
         const float uk = p[size_t(whisper_lang_id("uk"))], ru = p[size_t(whisper_lang_id("ru"))],
                     en = p[size_t(whisper_lang_id("en"))];
-        lang = uk >= ru && uk >= en ? "uk" : ru >= en ? "ru" : "en";
+        lang = voicelang::pick(uk, ru, en, lean);
+        out.uk = uk, out.ru = ru, out.en = en;
     }
     whisper_full_params wp = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     wp.n_threads = threads_;

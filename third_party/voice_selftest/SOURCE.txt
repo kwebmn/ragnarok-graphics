@@ -1,0 +1,12 @@
+selftest.wav - uaro-voice.exe's own check clip (3.0.26-beta.17; the MCP's «voice» tool, `selftest`): 8.6 s,
+16 kHz, mono, 16-bit - 0.3 s of silence, a Ukrainian phrase, 1 s of silence, a Russian phrase, 0.5 s of silence.
+
+Both phrases are cut from LibriVox recordings. LibriVox recordings are in the public domain
+(https://librivox.org/pages/public-domain/):
+- Ukrainian: «Українські народні казки» (LibriVox), archive.org item folk_tales_2412_librivox, file
+  yakivanzrobyvchudesne_01_hnatiuk_64kb.mp3 (the first part of it), from 0:30.2 to 0:34.0 of its 16 kHz copy.
+- Russian: Aesop's fables in Leo Tolstoy's translation (LibriVox), archive.org item aesops_fables_russian_0905_librivox,
+  file basni_01_ezop_64kb.mp3, from 0:10.9 to 0:13.9 of its 16 kHz copy.
+
+Whisper small (q5_1) heard on 13.12 (auto, 4 threads): «Що хто зробить таке судно, що йшло би так посухі?» (uk 0.88)
+and «Он подозвал журавля и сказал,» (ru 0.94).
