@@ -277,6 +277,9 @@ cp::Texts texts() {
     t.searchHint = say(settings::Text::ChatSearchHint);
     t.limit = playlimit::wordsIn(language());  // 3.0.24-beta.31: the server's daily play-time limit
     t.notOnline = say(settings::Text::ChatSysNotOnline);  // 3.0.24-beta.32: the party's invite by name
+    t.nearby = say(settings::Text::ChatNear);  // 3.0.26-beta.5
+    t.whisperName = say(settings::Text::ChatWhisperName);
+    t.noWhispers = say(settings::Text::ChatNoWhispers);
     return t;
 }
 
@@ -866,7 +869,8 @@ void makeRows(State& s) {
     const std::string folded = s.searching ? settings::foldCase(s.search) : std::string();  // 3.0.11-beta.284
     const std::string key = std::to_string(s.version) + ';' + std::to_string(int(s.show.tab)) + s.show.person + 'h' +
                             std::to_string(s.show.hide) + ';' + folded + ';' +
-                            std::to_string(int(s.layout.lines.w)) + ';' + std::to_string(s.layout.px);
+                            std::to_string(int(s.layout.lines.w)) + ';' + std::to_string(s.layout.px) +
+                            (s.show.look == cp::Look::Classic ? "C" : "M");  // 3.0.26-beta.5
     if (key == s.rowsKey) return;
     s.rowsKey = key;
     s.rowsVersion = s.version;
@@ -892,7 +896,8 @@ void makeRows(State& s) {
                                         [&](const cp::Line* l) { return !cp::matches(*l, folded); }),
                          s.rowLines.end());
     if (s.rowLines.size() > 200) s.rowLines.erase(s.rowLines.begin(), s.rowLines.end() - 200);
-    s.rows = s.wrapCache.wrap(s.rowLines, s.layout.lines.w, s.layout.px, measure, uistyle::generation());
+    s.rows = s.wrapCache.wrap(s.rowLines, s.layout.lines.w, s.layout.px, measure, uistyle::generation(),
+                              s.show.look == cp::Look::Classic);  // 3.0.26-beta.5: as the game wrote them
     if (s.show.tab == cp::Tab::All)  // 3.0.26-beta.4: an event one dim row, whole in «Події»
         s.rows = cp::eventsOneRow(std::move(s.rows), s.rowLines, s.layout.lines.w, s.layout.px, measure);
 }
@@ -1357,6 +1362,16 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverFilters = hit.part == cp::Part::Filters;  // 3.0.11-beta.243
     s.show.hoverSearch = hit.part == cp::Part::Search;    // 3.0.18-beta.105
     s.show.hoverFold = hit.part == cp::Part::Fold;        // 3.0.22-beta.48
+    s.show.hoverUp = hit.part == cp::Part::Up;            // 3.0.26-beta.5: the classic look's parts
+    s.show.hoverDown = hit.part == cp::Part::Down;
+    s.show.hoverNameField = hit.part == cp::Part::NameField;
+    s.show.hoverWhispers = hit.part == cp::Part::Whispers;
+    s.show.hoverChannels = hit.part == cp::Part::Channels;
+    s.show.hoverPopup = hit.part == cp::Part::Popup ? hit.index : -1;
+    if (s.show.popup == 2) {  // the channels' list: the ones the character lacks dim
+        s.show.hasParty = inParty();
+        s.show.hasGuild = inGuild();
+    }
     s.show.folded = s.customRows == 0 && s.height % cp::kHeightCount == cp::kFoldedHeight;
     s.overChat = over;
     s.show.hoverFilter = hit.part == cp::Part::Filter ? hit.index : -1;
@@ -1402,6 +1417,10 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     key += ';' + s.show.person + '|' + std::to_string(s.show.hoverPerson) + ',' + std::to_string(s.show.menuLine) +
            ',' + std::to_string(s.show.hoverItem) + (s.show.hoverGrip ? "g" : "") + (s.show.menuNamed ? "N" : "") +
            std::to_string(s.show.hoverLink) + (s.show.hoverBar ? "b" : "") + ';';
+    key += std::string(s.show.look == cp::Look::Classic ? "C" : "M") + std::to_string(s.show.popup) + ',' +
+           std::to_string(s.show.hoverPopup) + (s.show.hoverUp ? "u" : "") + (s.show.hoverDown ? "d" : "") +
+           (s.show.hoverNameField ? "n" : "") + (s.show.hoverWhispers ? "w" : "") +
+           (s.show.hoverChannels ? "h" : "") + (s.show.hasParty ? "P" : "") + (s.show.hasGuild ? "G" : "") + ';';
     for (size_t i = 0; i < s.show.people.size(); ++i)
         key += s.show.people[i] + ':' + std::to_string(s.show.peopleUnread[i]) + ',';
     key += ';' + in.text + '|' + std::to_string(in.caret) + '|' + std::to_string(in.anchor) + '|' + in.whisper + '|' +
@@ -1445,6 +1464,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
     constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xF3C653, kAccent = 0x5DB2FF;
     constexpr uint32_t kWhisper = cp::kWhisper, kMuted = cp::kMuted;
     const cp::View v = cp::view(L, s.rows, in, sh, t, measure);
+    // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б»): «Класичний» - the original's strip
+    const bool classic = sh.look == cp::Look::Classic;
     auto& u = c.under;
     const auto icon = [&](uiicons::Icon which, const panel::Box& b, uint32_t rgb, float alpha, float stroke) {
         const int px = std::max(4, int(std::ceil(b.w)));
@@ -1459,24 +1480,56 @@ static void fillSheet(State& s, uisheet::Content& c) {
     c.op = L.quiet ? 0.72f : 1.0f;
     // 3.0.24-beta.55 (the audit 28.11, H7: the quiet chat's white lines hard to read over light stones): its ground
     // at 0.6 of the panels' while quiet (0.45 before)
-    c.rect(u, L.glass, 10 * sc, kCard, L.quiet ? uistyle::chat() * 0.6f : uistyle::chat(), kWhite,
-           L.quiet ? 0.04f : 0.09f, 1.0f * sc);
+    if (classic)  // a dark see-through strip, square, no rim
+        c.rect(u, L.glass, 0, kBlack, (L.quiet ? 0.6f : 1.0f) * uistyle::chat() * 0.72f);
+    else
+        c.rect(u, L.glass, 10 * sc, kCard, L.quiet ? uistyle::chat() * 0.6f : uistyle::chat(), kWhite,
+               L.quiet ? 0.04f : 0.09f, 1.0f * sc);
     for (size_t i = 0; i < L.tabs.size(); ++i) {
         const panel::Box& b = L.tabs[i];
         const bool on = int(i) == int(sh.tab);
-        if (on || int(i) == sh.hoverTab) c.rect(u, b, 7 * sc, kWhite, on ? 0.07f : 0.04f);
-        if (on) c.rect(u, panel::Box{b.x + 9 * sc, b.y + b.h - 3 * sc, b.w - 18 * sc, 2 * sc}, 1 * sc, kGold, 0.95f);
+        if (classic) {  // the tab shown on a lighter ground, square
+            if (on || int(i) == sh.hoverTab) c.rect(u, b, 0, kWhite, on ? 0.13f : 0.06f);
+        } else {
+            if (on || int(i) == sh.hoverTab) c.rect(u, b, 7 * sc, kWhite, on ? 0.07f : 0.04f);
+            if (on)
+                c.rect(u, panel::Box{b.x + 9 * sc, b.y + b.h - 3 * sc, b.w - 18 * sc, 2 * sc}, 1 * sc, kGold, 0.95f);
+        }
         if (i < v.badges.size()) c.rect(u, v.badges[i], v.badges[i].h / 2, kAccent, 0.95f);
     }
     c.rect(u, panel::Box{0, L.tabsRow.h, L.glass.w, 1 * sc}, 0, kWhite, 0.06f);
     // 3.0.24-beta.47 (the owner: «в светлой форме чат должен быть похож на чат с оригинала»): the light tone's line
     // white as the original's, its words and caret dark (the strip stays dark: uitheme Theme::whiteLine)
-    const bool whiteLine = uaui::themeOf(uitheme::Group::Chat).whiteLine;
-    constexpr uint32_t kInk = 0x14171D, kInkQuiet = 0x5B6170;
-    if (whiteLine)
+    const bool whiteLine = !classic && uaui::themeOf(uitheme::Group::Chat).whiteLine;
+    constexpr uint32_t kInk = cp::kInk, kInkQuiet = cp::kInkQuiet;
+    if (classic) {  // the white line across its bottom - grey while the keys walk (the walk or the battle mode)
+        const bool grey = (in.walk || in.battle) && !in.typing;
+        c.rect(u, L.input, 0, grey ? 0xB9BFC9 : kWhite, grey ? 0.9f : 0.97f);
+        if (sh.hoverNameField || in.whisperFocus) c.rect(u, L.name, 3 * sc, kInk, in.whisperFocus ? 0.08f : 0.05f);
+        c.rect(u, panel::Box{L.name.x + L.name.w + 3 * sc, L.input.y + 6 * sc, 1 * sc, L.input.h - 12 * sc}, 0, kInk,
+               0.25f);  // the name field's divider
+        c.rect(u, L.mode, L.mode.h / 2, kInk, sh.hoverMode ? 0.15f : 0.08f);  // the chip: a grey pill, its dot
+        c.rect(u, v.dot, v.dot.w / 2, v.dotRgb, 1.0f, kInk, 0.45f, 1.0f * sc);
+        if (L.clear.w > 0 && sh.hoverClear) c.rect(u, L.clear, 3 * sc, kInk, 0.08f);
+        const auto round = [&](const panel::Box& b, bool hover, bool open, uiicons::Icon which) {
+            c.rect(u, b, b.w / 2, open ? 0x2C6BD3 : 0x3D8BFD, hover || open ? 1.0f : 0.86f);
+            const float side = std::floor(b.w * 0.62f);
+            icon(which, panel::Box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side}, kWhite, 1.0f, 2.4f);
+        };
+        round(L.whispersButton, sh.hoverWhispers, sh.popup == 1, uiicons::Icon::Friends);  // the whisper list
+        round(L.channelsButton, sh.hoverChannels, sh.popup == 2, uiicons::Icon::Down);     // the channels
+        for (int k2 = 0; k2 < 2; ++k2) {  // ▲ ▼ and the scroll's track between them
+            const panel::Box& b = k2 ? L.down : L.up;
+            const bool hover = k2 ? sh.hoverDown : sh.hoverUp;
+            if (hover) c.rect(u, b, 0, kWhite, 0.12f);
+            icon(k2 ? uiicons::Icon::PadDown : uiicons::Icon::PadUp, b, kWhite, hover ? 0.95f : 0.62f, 3.0f);
+        }
+        c.rect(u, L.bar, 0, kWhite, 0.07f);
+    } else if (whiteLine) {
         c.rect(u, L.input, 8 * sc, kWhite, 0.96f, 0x9AA3B5, 0.55f, 1.0f * sc);
-    else
+    } else {
         c.rect(u, L.input, 8 * sc, kBlack, 0.38f, kWhite, 0.10f, 1.0f * sc);
+    }
     // 3.0.24-beta.48 (the laptop: «Усі» gone on the white line - its chip white): a light channel's chip dark there
     const auto light = [](uint32_t rgb) {
         return 0.2126f * float((rgb >> 16) & 0xFF) + 0.7152f * float((rgb >> 8) & 0xFF) + 0.0722f * float(rgb & 0xFF) >
@@ -1484,9 +1537,13 @@ static void fillSheet(State& s, uisheet::Content& c) {
     };
     const bool inkChip = whiteLine && light(v.chipRgb);
     const uint32_t chip = inkChip ? kInk : v.chipRgb;
-    c.rect(u, L.mode, 6 * sc, chip, sh.hoverMode ? 0.22f : inkChip ? 0.09f : 0.16f);
-    if (v.chevron.w > 0) icon(uiicons::Icon::Down, v.chevron, chip, 0.9f, 2.4f);
-    if (L.clear.w > 0 && sh.hoverClear) c.rect(u, L.clear, 5 * sc, kWhite, 0.14f);
+    if (!classic) {
+        c.rect(u, L.mode, 6 * sc, chip, sh.hoverMode ? 0.22f : inkChip ? 0.09f : 0.16f);
+        if (v.chevron.w > 0) icon(uiicons::Icon::Down, v.chevron, chip, 0.9f, 2.4f);
+        if (L.clear.w > 0 && sh.hoverClear) c.rect(u, L.clear, 5 * sc, kWhite, 0.14f);
+    }
+    // 3.0.26-beta.5: the own line's chosen words seen (3.0.26-beta.3 chose them unseen)
+    c.rect(u, v.chosen, 2 * sc, kAccent, classic || whiteLine ? 0.32f : 0.42f);
     c.rect(u, v.caret, 0, whiteLine ? kInk : v.caretRgb, 0.95f);
     if (L.newer.w > 0) c.rect(u, L.newer, 6 * sc, kAccent, sh.hoverNewer ? 0.45f : 0.28f);
     for (const panel::Box& b : v.pills)  // 3.0.24-beta.55 (the audit 28.11, CH3): the repeat «×2» a pill apart;
@@ -1506,8 +1563,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
                    0, kWhite, a);
     }
     if (v.thumb.w > 0) {
-        c.rect(u, L.bar, L.bar.w / 2, kWhite, 0.05f);
-        c.rect(u, v.thumb, v.thumb.w / 2, kWhite, sh.hoverBar ? 0.45f : 0.25f);
+        if (!classic) c.rect(u, L.bar, L.bar.w / 2, kWhite, 0.05f);
+        c.rect(u, v.thumb, classic ? 0 : v.thumb.w / 2, kWhite, sh.hoverBar ? 0.45f : 0.25f);
     }
     if (L.filtersButton.w > 0) {
         const panel::Box& b = L.filtersButton;
@@ -1546,6 +1603,14 @@ static void fillSheet(State& s, uisheet::Content& c) {
             c.rect(o, L.items[size_t(sh.hoverItem)], 6 * sc, kWhite, 0.10f);
     }
     for (const cp::Underline& x : v.underlines) c.rect(o, x.box, 0, x.rgb, 0.8f);
+    if (L.popup.w > 0) {  // 3.0.26-beta.5: a round button's list - over everything, the rows' words too
+        c.rect(c.topBoxes, L.popup, 0, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
+        if (sh.hoverPopup >= 0 && size_t(sh.hoverPopup) < L.popupItems.size())
+            c.rect(c.topBoxes, L.popupItems[size_t(sh.hoverPopup)], 0, kWhite, 0.10f);
+        for (const cp::Underline& d : v.popupDots) c.rect(c.topBoxes, d.box, d.box.w / 2, d.rgb, 1.0f, kBlack, 0.4f,
+                                                          1.0f * sc);
+        c.sayInto(c.topWords, cp::popupWords(L, in, sh, t));
+    }
     std::vector<cp::Words> words = cp::words(L, s.rows, in, sh, t, measure);
     if (whiteLine) {  // .47: the white line's words dark (the channel's chip keeps its colour)
         const auto inside = [](const panel::Box& b, const panel::Box& in) {
@@ -1559,6 +1624,14 @@ static void fillSheet(State& s, uisheet::Content& c) {
                 w.rgb = w.rgb == cp::kMuted ? kInkQuiet : kInk;
     }
     c.say(words);
+    if (classic) {  // 3.0.26-beta.5: the rows' words with the original's dark outline
+        const char* outline = sc >= 1.75f ? " outline2" : " outline";
+        for (uisheet::Word& w : c.words) {
+            const float x = w.x + w.w / 2, y = w.y + w.h / 2;
+            if (x >= L.lines.x && x <= L.lines.x + L.lines.w && y >= L.lines.y && y <= L.lines.y + L.lines.h)
+                w.cls += outline;
+        }
+    }
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
@@ -1607,8 +1680,9 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         if (was != s.engaged) LOG_INFO("chat: %s by a click", s.engaged ? "taken up" : "let go");
     }
     if (h.part == cp::Part::None) {
-        if (m == WM_LBUTTONDOWN && s.show.menuLine >= 0) {  // 3.0.11-beta.242: a press away closes a name's menu
+        if (m == WM_LBUTTONDOWN && (s.show.menuLine >= 0 || s.show.popup)) {  // .242: a press away closes a menu
             s.show.menuLine = -1;
+            s.show.popup = 0;  // 3.0.26-beta.5: a round button's list too
             s.key.clear();
         }
         return false;
@@ -1625,6 +1699,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     if (m == WM_RBUTTONDOWN && (h.part == cp::Part::Name || h.part == cp::Part::Lines) && h.index >= 0) {
         s.show.menuNamed = h.part == cp::Part::Name;
         s.show.menuLine = h.index;
+        s.show.popup = 0;
         s.show.menuX = tx - float(s.layout.x);
         s.show.menuY = ty - float(s.layout.y);
         s.key.clear();
@@ -1633,6 +1708,8 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     if (m != WM_LBUTTONDOWN) return true;
     const int menuLine = s.show.menuLine;
     s.show.menuLine = -1;
+    const int popup = s.show.popup;  // 3.0.26-beta.5: a press anywhere but its list and its buttons closes it
+    if (h.part != cp::Part::Popup && h.part != cp::Part::Body) s.show.popup = 0;
     if (h.part != cp::Part::Filter && h.part != cp::Part::Filters) s.show.filtersOpen = false;  // 3.0.11-beta.243
     const char* did = "";
     switch (h.part) {
@@ -1697,9 +1774,11 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                     did = "the menu - «/ex» put in the field";
                 } else {  // the name (3.0.11-beta.244: or the whole line) to the clipboard
                     std::string text = who;
-                    if (action == 3) {
+                    if (action == 3) {  // 3.0.26-beta.5: as it is shown (the classic look's words as the game's)
                         text.clear();
-                        for (const cp::Span& sp : s.rowLines[size_t(menuLine)]->spans) text += sp.text;
+                        const cp::Line& l = *s.rowLines[size_t(menuLine)];
+                        const bool classic = s.show.look == cp::Look::Classic && !l.classic.empty();
+                        for (const cp::Span& sp : classic ? l.classic : l.spans) text += sp.text;
                     }
                     const std::wstring wide = utf8Wide(text);
                     if (OpenClipboard(game)) {
@@ -1764,6 +1843,43 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         case cp::Part::Newer:
             s.show.scroll = 0;
             did = "back to the newest";
+            break;
+        case cp::Part::Up:  // 3.0.26-beta.5 (the classic look): ▲ ▼ a row
+        case cp::Part::Down:
+            s.show.scroll = std::clamp(s.show.scroll + (h.part == cp::Part::Up ? 1 : -1), 0, mostScroll(s));
+            did = h.part == cp::Part::Up ? "the up arrow - a row up" : "the down arrow - a row down";
+            break;
+        case cp::Part::NameField:  // the game's whisper's name field takes the keys (as the original's)
+            giveKeys(nameEdit());
+            s.engaged = true;
+            did = "the whisper's name field";
+            break;
+        case cp::Part::Whispers:  // the round buttons' lists, opened or closed
+        case cp::Part::Channels: {
+            const int want = h.part == cp::Part::Whispers ? 1 : 2;
+            s.show.popup = popup == want ? 0 : want;
+            s.show.hoverPopup = -1;
+            did = want == 1 ? "the whisper list" : "the channels' list";
+            break;
+        }
+        case cp::Part::Popup:
+            if (popup == 1 && h.index >= 0 && size_t(h.index) < s.show.people.size()) {  // a whisper to them
+                setName(s, s.show.people[size_t(h.index)]);
+                giveKeys(wordsEdit());
+                s.engaged = true;
+                did = "the whisper list - a name";
+            } else if (popup == 2 && h.index >= 0 && h.index < 3) {
+                if ((h.index == 1 && !inParty()) || (h.index == 2 && !inGuild())) {
+                    did = "the channels' list - one the character lacks";
+                } else {
+                    if (!s.input.whisper.empty()) setName(s, "");
+                    write32(kMode, uint32_t(h.index));
+                    giveKeys(wordsEdit());
+                    s.engaged = true;
+                    did = "the channels' list - a channel";
+                }
+            }
+            s.show.popup = 0;
             break;
         case cp::Part::Fold:  // 3.0.22-beta.48: «—» - folded to its newest line, or back as it was
             if (s.customRows == 0 && s.height % cp::kHeightCount == cp::kFoldedHeight) {
@@ -1850,6 +1966,12 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
 bool key(UINT m, WPARAM wp, LPARAM lp) {
     State& s = state();
     (void)lp;
+    if (m == WM_KEYDOWN && wp == VK_ESCAPE && s.shown && s.show.popup) {  // 3.0.26-beta.5: Esc closes a list first
+        s.show.popup = 0;
+        s.skipLetter = 27;
+        s.key.clear();
+        return true;
+    }
     if (ownLine(s) && inGameWorld()) return ownKey(s, m, wp);  // 3.0.26-beta.3: one owner of the keys
     // 3.0.23-beta.14: Enter, Esc and a letter typed take the chat up or let it go (cp::engagedAfter)
     if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE) && s.shown) {
@@ -2064,6 +2186,16 @@ void sendOwnLine() {
     State& s = state();
     if (!ownLine(s) || s.line.text().empty()) return;
     sendOwn(s, false, true);
+}
+
+void setLook(bool classic) {  // 3.0.26-beta.5
+    State& s = state();
+    const cp::Look look = classic ? cp::Look::Classic : cp::Look::Modern;
+    if (look == s.show.look) return;
+    s.show.look = look;
+    s.show.popup = 0;
+    s.key.clear();
+    LOG_INFO("chat: [interface] chat_look = %s", classic ? "classic" : "modern");
 }
 
 void setOwnLine(bool on) {  // 3.0.26-beta.3

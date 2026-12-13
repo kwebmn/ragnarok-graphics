@@ -25,6 +25,8 @@ enum class Source : uint8_t { Public, PublicOwn, Whisper, WhisperResult, Announc
 
 constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5, kFaint = 0x7E889A, kParty = 0x7FD3FF, kGuild = 0x9FE07C;
 constexpr uint32_t kWhisper = 0xFFAEE0, kSystem = 0xF3C653, kRed = 0xFF7D6E, kBaseExp = 0xA8B4FF, kJobExp = 0x7FE0D0;
+// 3.0.26-beta.5 (stage 4, «Класичний»): the words on the white line - dark, a hint's quieter
+constexpr uint32_t kInk = 0x14171D, kInkQuiet = 0x5B6170;
 
 struct Span {
     std::string text;  // UTF-8
@@ -49,6 +51,9 @@ struct Line {
     // 3.0.26-beta.4 (the chat's way B, stage 3): one of the game's short lines (merged ones too) or a screenshot's -
     // an event: in «Події», in «Усі» one dim row
     bool event = false;
+    // 3.0.26-beta.5 (stage 4, «Класичний»): the line as the game wrote it («( From Луна ) : дякую!», «Луна : ...»)
+    // in its colour - the player's own colour for a channel kept; empty: `spans` in either look
+    std::vector<Span> classic;
 };
 
 struct Texts {
@@ -70,6 +75,9 @@ struct Texts {
     playlimit::Words limit;  // 3.0.24-beta.31: the server's daily play-time limit (core/play_limit)
     std::string notOnline;   // 3.0.24-beta.32: «Character '%s' is not online.» (the party's invite by name) - «{1} …»
     std::string search, searchHint;  // 3.0.11-beta.284: «Пошук», «Шукати в рядках · Esc — закрити»
+    // 3.0.26-beta.5 (way B; the owner 13.12: «ок» to «Поруч»): the near channel in the line, the classic look's
+    // whisper's field when empty, its list of the ones whispered with when there are none
+    std::string nearby, whisperName, noWhispers;
     // 3.0.13-beta.3 (the owner's pick 24 of «50 идей»: «Свои цвета каналов чата»): the party's and the guild's
     // colours, one's own and the others' words in the public chat (0: the game's) - a GM's own colour kept
     uint32_t party = kParty, guild = kGuild, own = 0, others = 0;
@@ -126,6 +134,9 @@ Line fromGame(Source source, const std::string& text, uint32_t colorRef, const T
 bool tradeLike(const std::string& utf8);
 
 enum class Tab : uint8_t { All, Party, Guild, Whisper, Trade, Battle };
+// 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б», the default «Класичний»): the original's strip, or
+// today's card
+enum class Look : uint8_t { Classic, Modern };
 constexpr int kTabs = 6;
 // What a tab shows: «Усі» all but the battle's hits (its kills and pick-ups too), «Торг» one near selling or buying,
 // «Бій» the battle's hits, kills, experience and pick-ups
@@ -172,8 +183,10 @@ struct Piece {
 // 3.0.24-beta.55 (the audit 28.11, CH3: «90×2»): a pill's gap before it and its padding each side, of the text's size
 constexpr float kPillGap = 0.4f, kPillPad = 0.35f;
 using Row = std::vector<Piece>;
-// The lines as rows `width` wide at `px`, broken at spaces (a word wider than a row by its letters)
-std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m);
+// The lines as rows `width` wide at `px`, broken at spaces (a word wider than a row by its letters); `classic` - their
+// words as the game wrote them (Line::classic) where they have them
+std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m,
+                      bool classic = false);
 // 3.0.26-beta.4 (the chat's way B, stage 3; my call for the owner's «делай как лучше будет»): an event - the battle's,
 // the loot's and experience, the game's short lines - in «Усі» its first row alone, dim, «…» where it was cut
 bool eventLine(const Line& l);
@@ -187,7 +200,7 @@ std::vector<Row> eventsOneRow(std::vector<Row> rows, const std::vector<const Lin
 class WrapCache {
 public:
     std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m,
-                          int generation);
+                          int generation, bool classic = false);
 
 private:
     struct Kept {
@@ -198,6 +211,7 @@ private:
     std::unordered_map<uint32_t, Kept> kept_;
     float width_ = -1, px_ = -1;
     int generation_ = 0;
+    bool classic_ = false;
 };
 
 struct Show {
@@ -227,6 +241,12 @@ struct Show {
     uint64_t nowMs = 0;
     int clockSec = -1;  // the day's seconds now; < 0 no times
     std::vector<uint64_t> lineTimes;  // the rows' lines' ms (as their Line::ms), by the rows' line index
+    // 3.0.26-beta.5 (stage 4): the look; the round buttons' list open (0 none, 1 the ones whispered with, 2 the
+    // channels) and its item pointed at; ▲ ▼, the whisper's field and the buttons pointed at
+    Look look = Look::Modern;
+    int popup = 0, hoverPopup = -1;
+    bool hasParty = true, hasGuild = true;  // the channels' list: the ones the character lacks dim
+    bool hoverUp = false, hoverDown = false, hoverNameField = false, hoverWhispers = false, hoverChannels = false;
 };
 
 struct Layout {
@@ -248,9 +268,15 @@ struct Layout {
     panel::Box bar;  // 3.0.11-beta.245 (the owner: «в чате нету скрола»): the history's scroll bar's track
     std::vector<panel::Box> filters;
     std::vector<panel::Box> tabs;
+    // 3.0.26-beta.5 (stage 4, «Класичний»): ▲ ▼ right of the rows, the whisper's name field at the line's left, the
+    // two round buttons at its right and their list (w 0: none)
+    panel::Box up, down, name, whispersButton, channelsButton, popup;
+    std::vector<panel::Box> popupItems;
+    Look look = Look::Modern;
 };
 // Its bottom left at (left, bottom) in the target; 3.0.11-beta.241: `width` at scale 1 (kLeast..kMost, by its corner)
 constexpr int kWidth = 520, kLeastWidth = 360, kMostWidth = 900, kLeastRows = 4, kMostRows = 20;
+constexpr size_t kPopupMost = 8;  // 3.0.26-beta.5: the whisper list's names
 // 3.0.26-beta.3 (a player's chat past the screen's left edge, the game 960x540 at 200 %): the width (at scale 1) the
 // screen takes - its margins 10 each side at `scale`; under the corner's least if it must
 int fitWidth(int width, float scale, int targetWidth);
@@ -263,7 +289,9 @@ void sizeTo(const Layout& L, float x, float y, int& width, int& rows);
 enum class Part : uint8_t {
     None, Tab, Name, Lines, Mode, Clear, Field, Newer, Body, Grip, Person, Item, Filters, Filter, Link, Bar,
     Search,  // 3.0.18-beta.105: the magnifier - the search opened or closed
-    Fold     // 3.0.22-beta.48: «—» - folded to its newest line, or back
+    Fold,    // 3.0.22-beta.48: «—» - folded to its newest line, or back
+    // 3.0.26-beta.5 (stage 4): ▲ ▼, the whisper's name field, the round buttons, an item of their list
+    Up, Down, NameField, Whispers, Channels, Popup
 };
 // 3.0.11-beta.245: the scroll bar - its thumb for `total` rows (w 0: all of them shown), the scroll (rows up from the
 // newest) the cursor's y on its track gives (the thumb's middle there)
@@ -350,8 +378,14 @@ struct View {
     panel::Box chosen;  // 3.0.26-beta.3: the own line's chosen words
     std::vector<Underline> underlines;
     std::vector<panel::Box> pills;  // 3.0.24-beta.55: the repeats' grounds on the rows shown
+    // 3.0.26-beta.5 (stage 4, «Класичний»): the chip's dot in the colour the line will be in
+    panel::Box dot;
+    uint32_t dotRgb = 0;
+    std::vector<Underline> popupDots;  // the channels' list: each one's dot
 };
 View view(const Layout& L, const std::vector<Row>& rows, const Input& in, const Show& sh, const Texts& t,
           const Measure& m);
+// 3.0.26-beta.5 (stage 4): a round button's list's words - over all else (the sheet's top), apart from words()
+std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, const Texts& t);
 
 }  // namespace uagfx::chatpanel

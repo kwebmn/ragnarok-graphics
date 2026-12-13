@@ -30,6 +30,8 @@ void setLog(bool on);  // 3.0.13-beta.3: [interface] chat_log
 void setLongLines(bool on);  // 3.0.13-beta.12: [interface] long_chat
 // 3.0.26-beta.3 (way B, stages 1-2): [interface] chat_own_line - the chat's own line and one owner of the keys
 void setOwnLine(bool on);
+// 3.0.26-beta.5 (the chat's way B, stage 4): [interface] chat_look - the original's strip (true) or the card
+void setLook(bool classic);
 // The own line for the pad's keyboard (win/osk_window): on, its words, new words, sent (every piece by the chat
 // window's own Enter)
 bool ownLineOn();

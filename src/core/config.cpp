@@ -640,6 +640,9 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.longChat);
         } else if (key == "interface.chat_own_line") {  // 3.0.26-beta.3
             setBool(val, c.chatOwnLine);
+        } else if (key == "interface.chat_look") {  // 3.0.26-beta.5
+            if (val == "classic") c.chatLook = ChatLook::Classic;
+            if (val == "modern") c.chatLook = ChatLook::Modern;
         } else if (key == "interface.chat_party" || key == "interface.chat_guild" || key == "interface.chat_own" ||
                    key == "interface.chat_others") {  // 3.0.13-beta.3
             std::string& to = key == "interface.chat_party"   ? c.chatParty
@@ -1525,6 +1528,7 @@ const char* mobHpToken(MobHp m) {
 }
 
 const char* mapStyleToken(MapStyle m) { return m == MapStyle::Scheme ? "scheme" : "picture"; }
+const char* chatLookToken(ChatLook l) { return l == ChatLook::Modern ? "modern" : "classic"; }
 
 const char* wayOnGroundToken(WayOnGround w) {
     return w == WayOnGround::Line ? "line" : w == WayOnGround::Off ? "off" : "steps";

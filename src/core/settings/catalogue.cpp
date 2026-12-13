@@ -245,8 +245,9 @@ std::vector<Group> build() {
                          D("interface.skill_needs"), D("interface.combo_window"), D("interface.delay_ring"),
                          D("interface.ground_counts")}));
     out.push_back(group(Area::Interface, Text::InterfaceChat,
-                        {B("interface.chat"), B("interface.chat_fade"), D("interface.chat_own_line"),
-                         D("interface.long_chat"), D("interface.chat_log"), D("interface.skill_jokes"),
+                        {B("interface.chat"), B("interface.chat_look"), B("interface.chat_fade"),
+                         D("interface.chat_own_line"), D("interface.long_chat"), D("interface.chat_log"),
+                         D("interface.skill_jokes"),
                          D("interface.swear_filter"),
                          D("interface.chat_party"), D("interface.chat_guild"), D("interface.chat_own"),
                          D("interface.chat_others")}));

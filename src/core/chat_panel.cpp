@@ -164,10 +164,34 @@ uint32_t chipRgb(const Input& in) {
     return in.mode == 1 ? kParty : in.mode == 2 ? kGuild : kText;
 }
 
+// A channel's name in the line: 3.0.26-beta.5 (the owner 13.12: «ок») «Поруч» for the near one
+std::string channelName(int mode, const Texts& t) {
+    if (mode == 1 || mode == 2) return t.tabs[mode];
+    return t.nearby.empty() ? t.tabs[0] : t.nearby;
+}
+
 std::string chipText(const Input& in, const Texts& t) {
     if (in.searching) return t.search;  // 3.0.11-beta.284
     if (!in.whisper.empty() || in.whisperFocus) return "\xE2\x86\x92 " + in.whisper;  // → Name
-    return t.tabs[in.mode == 1 ? 1 : in.mode == 2 ? 2 : 0];
+    return channelName(in.mode, t);
+}
+
+// 3.0.26-beta.5 (stage 4, «Класичний»): the chip - the channel, «Шепіт» while a name is in the whisper's field (the
+// words go to them, as the original's); its dot in the colour the game writes one's own line in (the party's own
+// amber, the guild's green, the whisper's yellow - reference-uaro-client-chat)
+std::string classicChip(const Input& in, const Texts& t) {
+    if (in.searching) return t.search;
+    if (!in.whisper.empty() || in.whisperFocus) return t.tabs[3];
+    return channelName(in.mode, t);
+}
+uint32_t classicDot(int mode, bool whisper, bool searching) {
+    if (searching) return kSystem;
+    if (whisper) return 0xF2D200;
+    return mode == 1 ? 0xFFB800 : mode == 2 ? 0x6FD46F : 0x21C24A;
+}
+bool isClassic(const Layout& L) { return L.look == Look::Classic; }
+std::string chipFor(const Layout& L, const Input& in, const Texts& t) {
+    return isClassic(L) ? classicChip(in, t) : chipText(in, t);
 }
 
 // A tab's count of new lines: its pill right of its name; w 0 none
@@ -348,6 +372,21 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
     l.ms = ms;
     // 3.0.24-beta.67: the game's colour as readable on the chat's ground as the chat's own red
     const uint32_t own = colorRef == 0 || colorRef == 0xFFFFFF ? kText : readable(gameRgb(colorRef));
+    // 3.0.26-beta.5 (stage 4, «Класичний»): as the game wrote it, in its colour (0 white) - the player's own colour
+    // for a channel (3.0.13-beta.3) kept, a GM's never replaced
+    const uint32_t game = colorRef == 0 ? 0xFFFFFF : gameRgb(colorRef);
+    const bool plain = colorRef == 0 || colorRef == 0xFFFFFF;
+    const auto written = [&](const std::string& name, size_t at, uint32_t rgb) {
+        std::vector<Span> out;
+        if (name.empty() || at > text.size() || text.compare(at, name.size(), name) != 0) {
+            out.push_back(Span{text, rgb, false, false});
+            return out;
+        }
+        if (at > 0) out.push_back(Span{text.substr(0, at), rgb, false, false});
+        out.push_back(Span{name, rgb, false, true});
+        if (at + name.size() < text.size()) out.push_back(Span{text.substr(at + name.size()), rgb, false, false});
+        return out;
+    };
     std::string who, rest, before, after;
     switch (source) {
         case Source::Public:
@@ -360,6 +399,8 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
                 if (own == kText && (source == Source::PublicOwn ? t.own : t.others))
                     c = source == Source::PublicOwn ? t.own : t.others;
                 l.spans = {Span{who, c, true, true}, Span{": " + rest, c, false, false}};
+                const uint32_t mine = source == Source::PublicOwn ? t.own : t.others;
+                l.classic = written(who, 0, plain && mine ? mine : game);
                 return l;
             }
             // 3.0.11-beta.245 (R-YCYYXU: «Autolooting items…» as it came): the server's own lines come as the
@@ -377,11 +418,14 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
             const uint32_t c = party ? t.party : t.guild;  // 3.0.13-beta.3: the player's colours
             l.kind = party ? Kind::Party : Kind::Guild;
             const std::string tag = "[" + t.tabs[party ? 1 : 2] + "] ";
+            const uint32_t classic = c != (party ? kParty : kGuild) ? c : game;
             if (said(text, who, rest)) {
                 l.who = who;
                 l.spans = {Span{tag, c, true, false}, Span{who, c, true, true}, Span{": " + rest, kText, false, false}};
+                l.classic = written(who, 0, classic);
             } else {
                 l.spans = {Span{tag, c, true, false}, Span{text, kText, false, false}};
+                l.classic = written("", 0, classic);
             }
             return l;
         }
@@ -394,14 +438,17 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
                 named(in ? t.from : t.to, who, before, after);
                 l.spans = {Span{"[" + before, kWhisper, true, false}, Span{who, kWhisper, true, true},
                            Span{after + "] ", kWhisper, true, false}, Span{rest, kWhisper, false, false}};
+                l.classic = written(who, in ? 7 : 5, game);  // «( From » / «( To »
                 return l;
             }
             l.spans = {Span{text, own == kText ? kWhisper : own, false, false}};
+            l.classic = written("", 0, game);
             return l;
         }
         case Source::Announce:
             l.kind = Kind::Announce;
             l.spans = {Span{text, own == kText ? kSystem : own, true, false}};
+            l.classic = written("", 0, game);
             return l;
         case Source::Other:
             if (shortSystem(text, t, l)) return l;  // 3.0.11-beta.243
@@ -448,7 +495,7 @@ int unreadOn(const Line& line) {
     return line.kind == Kind::Party ? 1 : line.kind == Kind::Guild ? 2 : line.kind == Kind::Whisper ? 3 : -1;
 }
 
-std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m) {
+std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m, bool classic) {
     std::vector<Row> rows;
     const auto box = [&](const std::string& s, bool bold) { return std::ceil(m(s, px, bold)) + 1; };
     for (size_t li = 0; li < lines.size(); ++li) {
@@ -467,7 +514,8 @@ std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float 
             row.clear();
             x = 0;
         };
-        std::vector<Span> spans = lines[li]->spans;  // 3.0.11-beta.243: «×N» after a line said again
+        // 3.0.26-beta.5: the classic look's - the line as the game wrote it, where it has that
+        std::vector<Span> spans = classic && !lines[li]->classic.empty() ? lines[li]->classic : lines[li]->spans;
         if (lines[li]->repeat > 1) {  // 3.0.24-beta.55: a pill of its own («90×2» glued before)
             Span pill{"\xC3\x97" + std::to_string(lines[li]->repeat), kMuted, true, false};
             pill.pill = true;
@@ -518,12 +566,13 @@ std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float 
 }
 
 std::vector<Row> WrapCache::wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m,
-                                 int generation) {
-    if (width != width_ || px != px_ || generation != generation_) {
+                                 int generation, bool classic) {
+    if (width != width_ || px != px_ || generation != generation_ || classic != classic_) {
         kept_.clear();
         width_ = width;
         px_ = px;
         generation_ = generation;
+        classic_ = classic;
     }
     std::vector<Row> rows;
     std::unordered_map<uint32_t, Kept> next;
@@ -535,7 +584,7 @@ std::vector<Row> WrapCache::wrap(const std::vector<const Line*>& lines, float wi
         if (it != kept_.end() && it->second.spans == l.spans.size() && it->second.repeat == l.repeat)
             own = std::move(it->second);
         else
-            own = Kept{l.spans.size(), l.repeat, chatpanel::wrap(std::vector<const Line*>{&l}, width, px, m)};
+            own = Kept{l.spans.size(), l.repeat, chatpanel::wrap(std::vector<const Line*>{&l}, width, px, m, classic)};
         for (const Row& r : own.rows) {  // its pieces on its place in this list
             rows.push_back(r);
             for (Piece& p : rows.back()) p.line = int(li);
@@ -609,17 +658,32 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
     L.rows = std::max(1, rows);
     // 3.0.26-beta.3: under the corner's least when the screen asks (fitWidth)
     const int asked = width > 0 ? width : kWidth;
-    const float w = float(std::clamp(asked, std::min(asked, kLeastWidth), kMostWidth)) * s, pad = kPad * s;
+    // 3.0.26-beta.5 (the chat's way B, stage 4): «Класичний» - the original's strip
+    const bool classic = sh.look == Look::Classic;
+    L.look = sh.look;
+    const float w = float(std::clamp(asked, std::min(asked, kLeastWidth), kMostWidth)) * s,
+                pad = (classic ? 8 : kPad) * s;
     const float tabsH = kTabsH * s, inputH = kInputH * s;
     // 3.0.11-beta.242: on «Шепіт» the row of the ones whispered with under the tabs
     const bool peopleShown = sh.tab == Tab::Whisper && !sh.people.empty();
     const float peopleH = peopleShown ? 26 * s : 0;
     const float top = tabsH + 4 * s + peopleH;
     const float linesH = float(L.rows) * L.rowH;
-    const float h = top + linesH + 6 * s + inputH + 8 * s;
+    // the classic's line at its bottom edge, across it
+    const float h = classic ? top + linesH + 4 * s + inputH : top + linesH + 6 * s + inputH + 8 * s;
     L.glass = panel::Box{0, 0, w, h};
-    L.lines = panel::Box{pad, top, w - 2 * pad - 10 * s, linesH};  // 3.0.11-beta.245: room for the scroll bar
-    L.bar = panel::Box{w - pad - 5 * s, top + 2 * s, 5 * s, linesH - 4 * s};
+    if (classic) {  // ▲ ▼ right of the rows, the scroll's track between them
+        const float aw = std::min(14 * s, std::max(6 * s, (linesH - 6 * s) / 2));
+        const float ax = w - 5 * s - aw;
+        L.up = panel::Box{ax, top + 1 * s, aw, aw};
+        L.down = panel::Box{ax, top + linesH - 1 * s - aw, aw, aw};
+        L.lines = panel::Box{pad, top, ax - 6 * s - pad, linesH};
+        const float ty = L.up.y + L.up.h + 2 * s, by = L.down.y - 2 * s;
+        L.bar = panel::Box{ax + (aw - 4 * s) / 2, ty, 4 * s, std::max(0.0f, by - ty)};
+    } else {
+        L.lines = panel::Box{pad, top, w - 2 * pad - 10 * s, linesH};  // 3.0.11-beta.245: room for the scroll bar
+        L.bar = panel::Box{w - pad - 5 * s, top + 2 * s, 5 * s, linesH - 4 * s};
+    }
     if (peopleShown) {
         L.peopleRow = panel::Box{pad, tabsH + 4 * s, w - 2 * pad, 22 * s};
         float x = L.peopleRow.x;
@@ -678,16 +742,29 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
         // 3.0.22-beta.48 (the owner: «его нельзя спрятать»): «—» left of the magnifier, while the tabs leave room
         if (L.searchButton.w > 0 && x <= L.searchButton.x - 24 * s)
             L.foldButton = panel::Box{L.searchButton.x - 24 * s, 5 * s, 22 * s, 22 * s};
-        L.input = panel::Box{8 * s, h - 8 * s - inputH, w - 16 * s, inputH};
-        const bool whisper = !in.whisper.empty() || in.whisperFocus;
-        const float chipW = m(chipText(in, t), 12 * s, true) + (whisper ? 18 : 30) * s;
-        L.mode = panel::Box{L.input.x + 4 * s, L.input.y + 4 * s, chipW, inputH - 8 * s};
-        float fieldX = L.mode.x + L.mode.w + 8 * s;
-        if (!in.whisper.empty()) {
-            L.clear = panel::Box{L.mode.x + L.mode.w + 2 * s, L.mode.y, L.mode.h, L.mode.h};
-            fieldX = L.clear.x + L.clear.w + 6 * s;
+        if (classic) {  // the whisper's name, the channel's chip, the words, the counter, two round buttons
+            L.input = panel::Box{0, h - inputH, w, inputH};
+            const float d = inputH - 8 * s;
+            L.channelsButton = panel::Box{w - 4 * s - d, L.input.y + 4 * s, d, d};
+            L.whispersButton = panel::Box{L.channelsButton.x - 4 * s - d, L.input.y + 4 * s, d, d};
+            L.name = panel::Box{4 * s, L.input.y + 3 * s, std::clamp(w * 0.2f, 70 * s, 120 * s), inputH - 6 * s};
+            if (!in.whisper.empty()) L.clear = panel::Box{L.name.x + L.name.w - L.name.h, L.name.y, L.name.h, L.name.h};
+            const float chipW = m(classicChip(in, t), 12 * s, false) + 30 * s;
+            L.mode = panel::Box{L.name.x + L.name.w + 8 * s, L.input.y + 4 * s, chipW, inputH - 8 * s};
+            const float fieldX = L.mode.x + L.mode.w + 8 * s;
+            L.field = panel::Box{fieldX, L.input.y, std::max(0.0f, L.whispersButton.x - 6 * s - fieldX), inputH};
+        } else {
+            L.input = panel::Box{8 * s, h - 8 * s - inputH, w - 16 * s, inputH};
+            const bool whisper = !in.whisper.empty() || in.whisperFocus;
+            const float chipW = m(chipText(in, t), 12 * s, true) + (whisper ? 18 : 30) * s;
+            L.mode = panel::Box{L.input.x + 4 * s, L.input.y + 4 * s, chipW, inputH - 8 * s};
+            float fieldX = L.mode.x + L.mode.w + 8 * s;
+            if (!in.whisper.empty()) {
+                L.clear = panel::Box{L.mode.x + L.mode.w + 2 * s, L.mode.y, L.mode.h, L.mode.h};
+                fieldX = L.clear.x + L.clear.w + 6 * s;
+            }
+            L.field = panel::Box{fieldX, L.input.y, L.input.x + L.input.w - 8 * s - fieldX, inputH};
         }
-        L.field = panel::Box{fieldX, L.input.y, L.input.x + L.input.w - 8 * s - fieldX, inputH};
         if (!in.counter.empty()) {  // 3.0.26-beta.3: «9 / 70» at the field's right
             const float cw = std::ceil(m(in.counter, 11 * s, false)) + 4 * s;
             L.counter = panel::Box{L.field.x + L.field.w - cw, L.input.y, cw, inputH};
@@ -701,6 +778,24 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
             const float hh = (4 * 18 + 8) * s;
             L.hints = panel::Box{L.lines.x, L.lines.y + L.lines.h - hh, std::min(L.lines.w, hw + 20 * s), hh};
         }
+    }
+    if (classic && (sh.popup == 1 || sh.popup == 2)) {  // a round button's list, over the line at its right
+        const panel::Box& by = sh.popup == 1 ? L.whispersButton : L.channelsButton;
+        std::vector<std::string> items;
+        if (sh.popup == 2)
+            for (int i = 0; i < 3; ++i) items.push_back(channelName(i, t));
+        else
+            for (size_t i = 0; i < sh.people.size() && i < kPopupMost; ++i) items.push_back(sh.people[i]);
+        const bool none = items.empty();
+        float pw = none ? m(t.noWhispers, 12 * s, false) : 0.0f;
+        for (const std::string& x : items) pw = std::max(pw, m(x, 12 * s, false));
+        pw += 28 * s;
+        const float ph = (float(none ? 1 : items.size()) * 22 + 8) * s;
+        const float px = std::clamp(by.x + by.w - pw, 4 * s, std::max(4 * s, w - pw - 4 * s));
+        const float py = std::max(4 * s, L.input.y - 4 * s - ph);
+        L.popup = panel::Box{px, py, pw, ph};
+        for (size_t i = 0; i < items.size(); ++i)
+            L.popupItems.push_back(panel::Box{px + 4 * s, py + (4 + 22 * float(i)) * s, pw - 8 * s, 22 * s});
     }
     L.w = int(std::ceil(w));
     L.h = int(std::ceil(h));
@@ -719,6 +814,9 @@ void shown(const Layout& L, const std::vector<Row>& rows, int scroll, size_t& fi
 
 Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float x, float y) {
     if (!L.glass.contains(x, y)) return Hit{};
+    for (size_t i = 0; i < L.popupItems.size(); ++i)  // 3.0.26-beta.5: a round button's list over all
+        if (L.popupItems[i].contains(x, y)) return Hit{Part::Popup, int(i)};
+    if (L.popup.w > 0 && L.popup.contains(x, y)) return Hit{Part::Body, -1};
     for (size_t i = 0; i < L.items.size(); ++i)  // 3.0.11-beta.242: a name's menu over all
         if (L.items[i].contains(x, y)) return Hit{Part::Item, int(i)};
     for (size_t i = 0; i < L.filters.size(); ++i)  // 3.0.11-beta.243: the filters' menu
@@ -731,11 +829,16 @@ Hit hitTest(const Layout& L, const std::vector<Row>& rows, const Show& sh, float
     if (L.grip.w > 0 && L.grip.contains(x, y)) return Hit{Part::Grip, -1};  // 3.0.11-beta.241
     for (size_t i = 0; i < L.people.size(); ++i)  // 3.0.11-beta.242: index 0 «Усі», then the ones whispered with
         if (L.people[i].contains(x, y)) return Hit{Part::Person, int(i)};
+    if (L.up.w > 0 && L.up.contains(x, y)) return Hit{Part::Up, -1};  // 3.0.26-beta.5
+    if (L.down.w > 0 && L.down.contains(x, y)) return Hit{Part::Down, -1};
     {
         for (size_t i = 0; i < L.tabs.size(); ++i)
             if (L.tabs[i].contains(x, y)) return Hit{Part::Tab, int(i)};
         if (L.newer.w > 0 && L.newer.contains(x, y)) return Hit{Part::Newer, -1};
         if (L.clear.w > 0 && L.clear.contains(x, y)) return Hit{Part::Clear, -1};
+        if (L.name.w > 0 && L.name.contains(x, y)) return Hit{Part::NameField, -1};  // 3.0.26-beta.5
+        if (L.whispersButton.w > 0 && L.whispersButton.contains(x, y)) return Hit{Part::Whispers, -1};
+        if (L.channelsButton.w > 0 && L.channelsButton.contains(x, y)) return Hit{Part::Channels, -1};
         if (L.mode.contains(x, y)) return Hit{Part::Mode, -1};
         if (L.input.contains(x, y)) return Hit{Part::Field, -1};
     }
@@ -867,11 +970,26 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
                                 keptSpaces(text.substr(lead)), p.rgb, L.px, p.bold,
                                 p.pill ? Align::Center : Align::Left});
         }
-    const std::string chip = chipText(in, t);
-    out.push_back(Words{panel::Box{L.mode.x + 8 * s, L.mode.y, std::ceil(m(chip, 12 * s, true)) + 2, L.mode.h}, chip,
-                        chipRgb(in), 12 * s, true, Align::Left});
-    if (L.clear.w > 0)
-        out.push_back(Words{L.clear, "\xC3\x97", sh.hoverClear ? kText : kMuted, 13 * s, true, Align::Center});  // ×
+    const bool classic = isClassic(L);
+    const std::string chip = chipFor(L, in, t);
+    if (classic)  // 3.0.26-beta.5: dark on the white line, after its dot
+        out.push_back(Words{panel::Box{L.mode.x + 19 * s, L.mode.y, std::ceil(m(chip, 12 * s, false)) + 2, L.mode.h},
+                            chip, kInk, 12 * s, false, Align::Left});
+    else
+        out.push_back(Words{panel::Box{L.mode.x + 8 * s, L.mode.y, std::ceil(m(chip, 12 * s, true)) + 2, L.mode.h},
+                            chip, chipRgb(in), 12 * s, true, Align::Left});
+    if (L.clear.w > 0)  // ×
+        out.push_back(Words{L.clear, "\xC3\x97",
+                            classic ? (sh.hoverClear ? kInk : kInkQuiet) : sh.hoverClear ? kText : kMuted, 13 * s, true,
+                            Align::Center});
+    if (L.name.w > 0) {  // 3.0.26-beta.5: the whisper's name, or what its field is for
+        const float right = L.clear.w > 0 ? L.clear.x : L.name.x + L.name.w;
+        const panel::Box b{L.name.x + 6 * s, L.name.y, std::max(0.0f, right - L.name.x - 8 * s), L.name.h};
+        if (!in.whisper.empty())
+            out.push_back(Words{b, in.whisper, kInk, 12 * s, false, Align::Left});
+        else if (!in.whisperFocus && !t.whisperName.empty())
+            out.push_back(Words{b, t.whisperName, kInkQuiet, 11.5f * s, false, Align::Left});
+    }
     if (L.newer.w > 0) out.push_back(Words{L.newer, t.newer, kText, 11 * s, true, Align::Center});
     for (size_t i = 0; i < L.people.size(); ++i) {  // 3.0.11-beta.242
         const std::string& name = i == 0 ? t.all : sh.people[i - 1];
@@ -923,20 +1041,47 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
         }
     }
     if (L.counter.w > 0)  // 3.0.26-beta.3
-        out.push_back(Words{L.counter, in.counter, kFaint, 11 * s, false, Align::Right});
+        out.push_back(Words{L.counter, in.counter, classic ? kInkQuiet : kFaint, 11 * s, false, Align::Right});
     if (in.text.empty()) {
         const std::string& hint = in.searching                         ? t.searchHint
                                   : in.walk && !in.typing                ? t.walk  // 3.0.18-beta.208
                                   : (in.battle || in.own) && !in.typing ? t.type
                                                                         : t.send;
         const float dx = in.own && in.typing ? 4 * s : 0.0f;  // .26-beta.3: clear of the caret
-        out.push_back(Words{panel::Box{L.field.x + dx, L.field.y, L.field.w - dx, L.field.h}, hint, kFaint,
-                            11.5f * s, false, Align::Left});
+        out.push_back(Words{panel::Box{L.field.x + dx, L.field.y, L.field.w - dx, L.field.h}, hint,
+                            classic ? kInkQuiet : kFaint, 11.5f * s, false, Align::Left});
     } else {
         float caretX = 0;
         const std::string shownText = fieldText(L, in, m, caretX);
-        out.push_back(Words{panel::Box{L.field.x, L.field.y, L.field.w, L.field.h}, shownText, kText, 12 * s, false,
-                            Align::Left});
+        out.push_back(Words{panel::Box{L.field.x, L.field.y, L.field.w, L.field.h}, shownText,
+                            classic ? kInk : kText, 12 * s, false, Align::Left});
+    }
+    return out;
+}
+
+std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, const Texts& t) {
+    std::vector<Words> out;
+    if (L.popup.w <= 0) return out;
+    const float s = L.s;
+    if (L.popupItems.empty())
+        out.push_back(Words{panel::Box{L.popup.x + 12 * s, L.popup.y + 4 * s, L.popup.w - 16 * s, 22 * s},
+                            t.noWhispers, kFaint, 12 * s, false, Align::Left});
+    const bool whisper = !in.whisper.empty() || in.whisperFocus;
+    for (size_t i = 0; i < L.popupItems.size(); ++i) {
+        const panel::Box& b = L.popupItems[i];
+        std::string text;
+        bool here = false, lacks = false;
+        if (sh.popup == 2) {
+            text = channelName(int(i), t);
+            here = !whisper && in.mode == int(i);
+            lacks = (i == 1 && !sh.hasParty) || (i == 2 && !sh.hasGuild);
+        } else if (i < sh.people.size()) {
+            text = sh.people[i];
+            here = in.whisper == text;
+        }
+        const uint32_t rgb = lacks ? kFaint : here || int(i) == sh.hoverPopup ? kText : kMuted;
+        out.push_back(
+            Words{panel::Box{b.x + 18 * s, b.y, b.w - 22 * s, b.h}, text, rgb, 12 * s, here, Align::Left});
     }
     return out;
 }
@@ -1092,11 +1237,26 @@ View view(const Layout& L, const std::vector<Row>& rows, const Input& in, const 
     const float s = L.s;
     for (size_t i = 0; i < L.tabs.size(); ++i) v.badges.push_back(badgeBox(L, int(i), sh, t, m));
     v.chipRgb = chipRgb(in);
-    if (in.whisper.empty() && !in.whisperFocus) {
+    const bool classic = isClassic(L);
+    if (classic) {  // 3.0.26-beta.5: the chip's dot; the channels' list's dots
+        const float d = 8 * s;
+        v.dot = panel::Box{L.mode.x + 7 * s, L.mode.y + (L.mode.h - d) / 2, d, d};
+        v.dotRgb = classicDot(in.mode, !in.whisper.empty() || in.whisperFocus, in.searching);
+        if (sh.popup == 2)
+            for (size_t i = 0; i < L.popupItems.size(); ++i) {
+                const panel::Box& b = L.popupItems[i];
+                v.popupDots.push_back(
+                    Underline{panel::Box{b.x + 6 * s, b.y + (b.h - d) / 2, d, d}, classicDot(int(i), false, false)});
+            }
+    } else if (in.whisper.empty() && !in.whisperFocus) {
         const float icon = 11 * s;
         v.chevron = panel::Box{L.mode.x + L.mode.w - icon - 6 * s, L.mode.y + (L.mode.h - icon) / 2, icon, icon};
     }
-    if (in.caretOn && in.whisperFocus) {
+    if (in.caretOn && in.whisperFocus && classic) {  // 3.0.26-beta.5: in the whisper's name field
+        const float x = std::min(L.name.x + 6 * s + m(in.whisper, 12 * s, false) + 1 * s, L.name.x + L.name.w - 2 * s);
+        v.caret = panel::Box{x, L.name.y + 4 * s, 1.5f * s, L.name.h - 8 * s};
+        v.caretRgb = kInk;
+    } else if (in.caretOn && in.whisperFocus) {
         const float x = L.mode.x + 8 * s + m(chipText(in, t), 12 * s, true) + 1 * s;
         v.caret = panel::Box{x, L.mode.y + 4 * s, 1.5f * s, L.mode.h - 8 * s};
         v.caretRgb = kWhisper;
@@ -1104,7 +1264,7 @@ View view(const Layout& L, const std::vector<Row>& rows, const Input& in, const 
         float caretX = 0;
         fieldText(L, in, m, caretX);
         v.caret = panel::Box{L.field.x + caretX, L.field.y + 6 * s, 1.5f * s, L.field.h - 12 * s};
-        v.caretRgb = kText;
+        v.caretRgb = classic ? kInk : kText;
     }
     if (in.own && in.typing && !in.whisperFocus && in.anchor != std::string::npos && in.anchor != in.caret) {
         const FieldView f = fieldView(L, in, m);

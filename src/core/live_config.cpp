@@ -243,6 +243,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
             if (std::string(name) == "chat_own") n.chatOwn = *f;
             if (std::string(name) == "chat_others") n.chatOthers = *f;
         }
+    if (file.chatLook != running.chatLook) {  // 3.0.26-beta.5
+        u.applied.push_back(change("chat_look", chatLookToken(running.chatLook), chatLookToken(file.chatLook)));
+        n.chatLook = file.chatLook;
+    }
     if (file.chatOwnLine != running.chatOwnLine) {  // 3.0.26-beta.3
         u.applied.push_back(change("chat_own_line", flag(running.chatOwnLine), flag(file.chatOwnLine)));
         n.chatOwnLine = file.chatOwnLine;
