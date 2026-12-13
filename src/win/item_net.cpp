@@ -66,8 +66,12 @@ void packet(uint16_t id, const uint8_t* p) {
     if (!p) return;
     if (id == 0x0091 || id == 0x0092 || id == 0x0073) {  // another map (or the map server's welcome)
         s.queue.dropAll();
-        if (id == 0x0073) s.items.reset();
-        else s.items.clearCart();  // 3.0.24-beta.8: its list comes again with the map
+        if (id == 0x0073) {  // 3.0.26-beta.1 (R-B4Q3S8): told by the login's loop (win/packet_tap) - a character in
+            s.items.reset();
+            LOG_INFO("items: the map server's welcome - the bag, the cart and the storage known anew");
+        } else {
+            s.items.clearCart();  // 3.0.24-beta.8: its list comes again with the map
+        }
         return;
     }
     const int len = itempackets::serverLength(id);
