@@ -24,6 +24,7 @@
 #include "core/chat_line.hpp"
 #include "core/chat_match.hpp"
 #include "core/voice_line.hpp"
+#include "core/voice_model.hpp"
 #include "core/ui_chime.hpp"
 #include "core/ui_icons.hpp"
 #include "core/settings/search.hpp"
@@ -242,6 +243,7 @@ struct State {
     voiceline::Problem problem = voiceline::Problem::None;
     uint32_t problemCode = 0;
     int phraseTold = 0;
+    int voiceHoldTold = 0;  // 3.0.26-beta.18: «speech again while a phrase waits» lines
 };
 
 State& state() {
@@ -1501,7 +1503,7 @@ void micSwitch(State& s, bool on, const char* why, bool keepPending) {
         voice::start(s.voiceLanguage);
     } else {
         voice::stop();
-        if (!keepPending) s.heard.armed = false;
+        voiceline::micOff(s.heard, now, keepPending);  // 3.0.26-beta.18: by its button - a held phrase goes in 2 s
     }
     s.key.clear();
     LOG_INFO("chat: the microphone %s - %s", on ? "on" : "off", why);
@@ -1558,6 +1560,8 @@ void voiceFrame(State& s, HWND game, bool allowed, bool world) {
         // waits on (the next words join it)
         if (voice::takeDropped()) voiceline::rearm(s.heard, now);
         if (voice::takeSpeech()) {
+            if (s.heard.armed && s.voiceHoldTold++ < 40)  // 3.0.26-beta.18: why a phrase waits on - the log
+                LOG_INFO("chat: speech again while a phrase waits - it holds (20 s at most)");
             voiceline::hold(s.heard, now);
             s.lastPhraseAt = now;
         }
@@ -1587,6 +1591,15 @@ void voiceFrame(State& s, HWND game, bool allowed, bool world) {
         s.voiceDry = false;
     }
     if (s.problemAt && now - s.problemAt > 30000) {
+        s.problem = voiceline::Problem::None;
+        s.problemAt = 0;
+        s.key.clear();
+    }
+    // 3.0.26-beta.18 (the owner's test 14.12: «not downloaded - click here» stood over the download): gone once the
+    // download runs - the bar counts it - or the models are there (a broken model's only by a download anew)
+    const bool getting = voice::download().running;
+    if ((s.problem == voiceline::Problem::NoModel && (getting || voice::modelsReady())) ||
+        (s.problem == voiceline::Problem::Model && getting)) {
         s.problem = voiceline::Problem::None;
         s.problemAt = 0;
         s.key.clear();
@@ -1637,6 +1650,11 @@ void voiceShow(State& s) {
             in.voiceBar = settings::fmt(say(settings::Text::ChatVoiceOther), {code});
             break;
         }
+    } else if (const voice::Download d = voice::download(); d.running && !s.micOn) {  // 3.0.26-beta.18
+        const uint64_t total = d.total ? d.total : voicemodel::totalSize();
+        const auto mb = [](uint64_t bytes) { return std::to_string((bytes + (1u << 19)) >> 20); };
+        in.voiceBar = settings::fmt(say(settings::Text::VoiceModelGetting),
+                                    {std::to_string(voicemodel::percent(d.done, total)), mb(d.done), mb(total)});
     } else if (s.micOn && !s.micPaused && voice::silent()) {  // muted, or Windows keeps desktop programs from it
         in.voiceAlert = true;
         in.voiceBar = say(settings::Text::ChatVoiceSilent);

@@ -134,6 +134,29 @@ TEST(voice_hold_waits_while_the_player_speaks) {
     CHECK(!mine.armed);
 }
 
+// 3.0.26-beta.18 (the owner's test 14.12 00:05:37: a phrase waited, the microphone off by its button - it never went;
+// a «speech» before had held it 20 s and no «faded» could come any more): off by its button (or the recogniser gone) -
+// a waiting phrase goes in 2 s, its hold dropped; off otherwise (a setting, the game behind) - Enter sends it
+TEST(voice_mic_off_lets_a_held_phrase_go) {
+    Pending p;
+    std::string out;
+    CHECK(put(p, "", "hello all", 255, 1000, out));
+    hold(p, 1500);
+    micOff(p, 2000, true);
+    CHECK(p.armed);
+    CHECK_EQ(p.sendAt, uint64_t(2000) + kSendAfterMs);
+    CHECK(due(p, out, 4000));
+    Pending q;
+    CHECK(put(q, "", "hello all", 255, 1000, out));
+    hold(q, 1500);
+    micOff(q, 2000, false);
+    CHECK(!q.armed);
+    CHECK(!due(q, out, 30000));
+    Pending none;
+    micOff(none, 2000, true);
+    CHECK(!none.armed);  // nothing waiting: nothing armed
+}
+
 // uaro-voice.exe's «fail» -> the problem the chat's bar names
 TEST(voice_problems_from_the_helper) {
     CHECK(problemOf("model") == Problem::Model);

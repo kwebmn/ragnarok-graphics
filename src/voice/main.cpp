@@ -104,9 +104,9 @@ bool loadModels(voice::Recognizer& r, const std::wstring& models, int threads) {
 // A phrase's words to the game: kept (heard) or thrown away (dropped, with what Whisper wrote)
 void tell(const voice::Heard& h) {
     if (h.uk + h.ru + h.en > 0.f) {  // 3.0.26-beta.17: auto's odds for the log (the words never there)
-        char odds[96];
-        std::snprintf(odds, sizeof odds, "auto: uk %.2f, ru %.2f, en %.2f - %s", double(h.uk), double(h.ru),
-                      double(h.en), h.language.c_str());
+        char odds[128];
+        std::snprintf(odds, sizeof odds, "auto: uk %.2f, ru %.2f, en %.2f (of all: %s %.2f) - %s", double(h.uk),
+                      double(h.ru), double(h.en), h.top.c_str(), double(h.topP), h.language.c_str());
         sayLog(odds);
     }
     Message m;

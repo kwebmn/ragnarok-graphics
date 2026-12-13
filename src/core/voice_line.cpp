@@ -65,6 +65,11 @@ void rearm(Pending& p, uint64_t now) {
     if (p.armed) p.sendAt = now + kSendAfterMs;
 }
 
+void micOff(Pending& p, uint64_t now, bool keep) {
+    if (keep) rearm(p, now);
+    else p.armed = false;
+}
+
 Problem problemOf(const std::string& word) {
     if (word == "model") return Problem::Model;
     if (word == "mic") return Problem::Microphone;
