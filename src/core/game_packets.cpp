@@ -249,6 +249,32 @@ Event parse(const uint8_t* p, size_t size) {
             c.unit = rd32(p, 4);
             return c;
         }
+        case 0x008e: {  // 3.0.26-beta.4
+            OwnChat c;
+            if (!textOf(p, size, 4, c.text)) return {};
+            return c;
+        }
+        case 0x009a: {
+            Announce a;
+            if (!textOf(p, size, 4, a.text)) return {};
+            if (a.text.compare(0, 4, "blue") == 0) a.text.erase(0, 4);  // the colour's word, not the announcement's
+            return a;
+        }
+        case 0x01c3: {
+            Announce a;
+            if (!textOf(p, size, 16, a.text)) return {};
+            return a;
+        }
+        case 0x0098:
+            if (size < 3) return {};
+            return WhisperResult{p[2]};
+        case 0x00d4: {
+            const size_t len = size >= 4 ? rd16(p, 2) : 0;
+            if (len < 4 || len > size) return {};
+            WhisperList l;
+            for (size_t at = 4; at + 24 <= len; at += 24) l.names.push_back(name(p, at));
+            return l;
+        }
         default:
             return {};
     }

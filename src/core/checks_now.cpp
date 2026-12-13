@@ -119,6 +119,34 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+        // 3.0.26-beta.4 (the chat's way B, stage 3; «Події» - the owner 13.12 «ок»; the events my call for his «делай
+        // как лучше будет»): each line's kind from its packet; the events; the server's lines out of «Гільдія»
+        {"chat_events_26b4", "3.0.26-beta.4", "interface.chat",
+         {"The chat's «Events» and the lines' kinds by the server's packets",
+          "«Події» чату і види рядків за пакетами сервера",
+          "«События» чата и виды строк по пакетам сервера"},
+         {"The new chat on. 1) The tab «Battle» is «Events» now: the hits, kills, things picked up, experience and the "
+          "game's short lines. In «All» each of these is one dim row, «…» where it is cut. 2) Pick up a thing: one "
+          "line «Picked up: NAME ×N», no «You got NAME (N).». 3) Print Screen: «Screenshot saved: screen….jpg» - no "
+          "folder path. 4) Two or three buffs at once from a priest: one line «A · B». 5) The server's own lines "
+          "(the welcome, «Experience Gained» with @showexp, NPC messages to you) are no longer «[Guild] ...» and not "
+          "in «Guild» (they were since 3.0.26-beta.2); an experience of 0 and 0 is not shown. 6) A long whisper "
+          "(two rows): under the person's own whisper tab both rows. uaro-graphics.log: «chat: a line's kind by its "
+          "packet».",
+          "Новий чат увімкнено. 1) Вкладка «Бій» тепер «Події»: удари, вбивства, підібране, досвід і короткі рядки "
+          "гри. В «Усі» кожен такий — один тьмяний рядок, «…» там, де обрізано. 2) Підберіть річ: один рядок "
+          "«Підібрано: НАЗВА ×N», без «You got НАЗВА (N).». 3) Print Screen: «Знімок збережено: screen….jpg» — без "
+          "шляху до теки. 4) Два-три бафи від прієста разом: один рядок «A · B». 5) Власні рядки сервера (привітання, "
+          "«Experience Gained» з @showexp, повідомлення NPC вам) більше не «[Гільдія] ...» і не в «Гільдія» (так було "
+          "з 3.0.26-beta.2); досвід 0 і 0 не показується. 6) Довгий шепіт (два рядки): у вкладці шепоту з цією "
+          "людиною — обидва рядки. uaro-graphics.log: «chat: a line's kind by its packet».",
+          "Новый чат включён. 1) Вкладка «Бой» теперь «События»: удары, убийства, подобранное, опыт и короткие "
+          "строки игры. Во «Все» каждая такая — одна тусклая строка, «…» там, где обрезано. 2) Подберите вещь: одна "
+          "строка «Подобрано: НАЗВАНИЕ ×N», без «You got НАЗВАНИЕ (N).». 3) Print Screen: «Снимок сохранён: "
+          "screen….jpg» — без пути к папке. 4) Два-три бафа от приста сразу: одна строка «A · B». 5) Собственные "
+          "строки сервера (приветствие, «Experience Gained» с @showexp, сообщения NPC вам) больше не «[Гильдия] ...» "
+          "и не в «Гильдия» (так было с 3.0.26-beta.2); опыт 0 и 0 не показывается. 6) Длинный шёпот (две строки): "
+          "во вкладке шёпота с этим человеком — обе строки. uaro-graphics.log: «chat: a line's kind by its packet»."}},
         // 3.0.25-beta.48 (the owner 12.12 «2 делай»): Ctrl+Shift+S - Santa's sleigh called at once, for filming
         {"sleigh_key_25b48", "3.0.25-beta.48", "effects.holiday_sleigh",
          {"Ctrl+Shift+S calls Santa's sleigh at once",

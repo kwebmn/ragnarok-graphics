@@ -21,6 +21,7 @@
 #include "core/chat_panel.hpp"
 #include "core/chat_keys.hpp"
 #include "core/chat_line.hpp"
+#include "core/chat_match.hpp"
 #include "core/ui_icons.hpp"
 #include "core/settings/search.hpp"
 #include "core/hotbar_panel.hpp"
@@ -96,6 +97,7 @@ struct Raw {
     uint32_t colour = 0;
     cp::Source source = cp::Source::Other;
     ULONGLONG ms = 0;
+    std::string who;  // 3.0.26-beta.4: its packet's speaker (the game's bytes) - a whisper's second row has no head
 };
 
 struct State {
@@ -181,6 +183,11 @@ struct State {
     bool spaceTypes = false;  // its Space types (the router's word at the press; the battle mode's Space is the game's)
     ULONGLONG sentAt = 0;   // the last line given to the game's Enter
     int routeTold = 0, sendTold = 0, strayTold = 0;
+    // 3.0.26-beta.4 (way B, stage 3): each pushed line's kind from the chat packet whose words it carries
+    // (core/chat_match); the things just picked up (the game's echo of them dropped); the lines dropped or merged
+    chatmatch::Matcher matcher;
+    std::deque<std::pair<std::string, ULONGLONG>> picks;
+    int kindTold = 0, echoTold = 0, emptyExpTold = 0, mergeTold = 0, shotTold = 0;
 };
 
 State& state() {
@@ -191,13 +198,32 @@ State& state() {
 
 uintptr_t g_push = 0;
 
+const char* sourceName(cp::Source s);
+
 int __attribute__((thiscall)) pushed(uint32_t manager, int msg, const char* text, int colour, int more) {
     if ((msg == 1 || msg == 0x14) && text) {
         const uint32_t from = uint32_t(reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
-        const cp::Source source = cp::sourceOf(from);
-        std::vector<Raw>& p = state().pending;
+        const cp::Source byCaller = cp::sourceOf(from);
+        State& s = state();
+        const std::string raw(text, strnlen(text, 512));
+        const ULONGLONG now = GetTickCount64();
+        cp::Source source = byCaller;
+        std::string who;
+        // 3.0.26-beta.4 (way B, stage 3): the packet tap working - the kind of the packet whose words it carries,
+        // none's the game's own; the callers' table only without the tap
+        if (s.matcher.live(now)) {
+            bool known = false;
+            const cp::Source byWords = s.matcher.match(raw, now, known, who);
+            source = known ? byWords : cp::Source::Other;
+            if (source != byCaller && s.kindTold < 20) {
+                ++s.kindTold;
+                LOG_INFO("chat: a line's kind by its packet %s, by its caller %s (%zu bytes)", sourceName(source),
+                         sourceName(byCaller), raw.size());
+            }
+        }
+        std::vector<Raw>& p = s.pending;
         if (p.size() >= kMostPending) p.erase(p.begin());
-        p.push_back(Raw{std::string(text, strnlen(text, 512)), uint32_t(colour), source, GetTickCount64()});
+        p.push_back(Raw{raw, uint32_t(colour), source, now, who});
         // 3.0.11-beta.213: @mobsearch's answers for the minimap (whatever the new chat's switch)
         minimapproto::heard(utf8Of(widened(p.back().text, state().codePage)), p.back().ms);
     }
@@ -356,6 +382,11 @@ void add(State& s, cp::Line line) {
             ++s.version;
             return;
         }
+        if (chatmatch::mergeEvent(last, line)) {  // 3.0.26-beta.4: the game's short lines within 1.5 s - one line
+            if (s.mergeTold++ < 5) LOG_INFO("chat: a short line of the game's joined the one before");
+            ++s.version;
+            return;
+        }
     }
     const int u = cp::unreadOn(line);
     if (u >= 0 && u != int(s.show.tab)) ++s.show.unread[u];
@@ -388,12 +419,42 @@ void take(State& s) {
         } else if (words.rfind("Gained exp will not be shown", 0) == 0) {
             s.serverExpAt = 0;
         }
+        // 3.0.26-beta.4 (way B, stage 3 - events): an experience of nothing; the game's echo of a pick-up already told
+        if (chatmatch::emptyExp(words)) {
+            if (s.emptyExpTold++ < 3) LOG_INFO("chat: the server's experience line of 0 and 0 - not shown");
+            continue;
+        }
+        if (r.source == cp::Source::Other || r.source == cp::Source::PublicOwn) {
+            const auto echo = std::find_if(s.picks.begin(), s.picks.end(), [&](const auto& pk) {
+                return r.ms >= pk.second && r.ms - pk.second <= chatmatch::kMergeMs &&
+                       chatmatch::pickupEcho(words, pk.first);
+            });
+            if (echo != s.picks.end()) {
+                s.picks.erase(echo);
+                if (s.echoTold++ < 3) LOG_INFO("chat: the game's own line of a pick-up - «Підібрано» told it already");
+                continue;
+            }
+        }
         cp::Texts tc = t;  // 3.0.13-beta.3: the player's colours
         tc.party = s.party;
         tc.guild = s.guild;
         tc.own = s.own;
         tc.others = s.others;
         cp::Line line = cp::fromGame(r.source, words, r.colour, tc, r.ms);
+        // 3.0.26-beta.4: a whisper's second row (no head) is the same one's - shown with it under their name
+        if (line.kind == cp::Kind::Whisper && line.who.empty() && !r.who.empty()) line.who = utf8(s, r.who);
+        if (line.kind == cp::Kind::System && line.who.empty()) {  // 3.0.26-beta.4: the game's events
+            std::string file;
+            cp::Line known;
+            if (chatmatch::screenshotLine(words, file)) {
+                line.spans = {cp::Span{settings::fmt(say(settings::Text::ChatScreenshot), {file}), cp::kSystem,
+                                       false, false}};
+                line.event = true;
+                if (s.shotTold++ < 3) LOG_INFO("chat: a screenshot's line - its file's name alone");
+            } else if (chatmatch::letters(words) <= chatmatch::kShortLetters && !cp::shortSystem(words, tc, known)) {
+                line.event = true;  // a short line of the game's: one with the ones beside it
+            }
+        }
         if (r.source == cp::Source::Whisper && !line.who.empty()) s.replyTo = line.who;  // 3.0.11-beta.240: /r
         if (line.kind == cp::Kind::Whisper && !line.who.empty()) {  // 3.0.11-beta.242: the ones whispered with
             std::vector<std::string>& p = s.show.people;
@@ -766,6 +827,8 @@ void picked(State& s, const packets::Pickup& p) {
     named(l, say(settings::Text::ChatPicked), name, cp::kText, p.item > 0 ? int(p.item) : 0);
     l.spans.push_back(cp::Span{" \xC3\x97" + std::to_string(p.amount), cp::kMuted, false, false});  // ×N
     add(s, std::move(l));
+    s.picks.emplace_back(name, GetTickCount64());  // 3.0.26-beta.4: the game's own «You got NAME (N).» of it dropped
+    while (s.picks.size() > 8) s.picks.pop_front();
 }
 
 // The experience's growth: onto the kill just before it (· Base EXP +6 · Job EXP +2), else a line of its own
@@ -830,6 +893,8 @@ void makeRows(State& s) {
                          s.rowLines.end());
     if (s.rowLines.size() > 200) s.rowLines.erase(s.rowLines.begin(), s.rowLines.end() - 200);
     s.rows = s.wrapCache.wrap(s.rowLines, s.layout.lines.w, s.layout.px, measure, uistyle::generation());
+    if (s.show.tab == cp::Tab::All)  // 3.0.26-beta.4: an event one dim row, whole in «Події»
+        s.rows = cp::eventsOneRow(std::move(s.rows), s.rowLines, s.layout.lines.w, s.layout.px, measure);
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
@@ -1169,6 +1234,24 @@ void install() {
 
 void packet(const packets::Event& e) {
     State& s = state();
+    // 3.0.26-beta.4 (way B, stage 3): the chat packets' words wait for the lines the game pushes of them
+    const ULONGLONG now = GetTickCount64();
+    s.matcher.saw(now);
+    if (const auto* c = std::get_if<packets::Chat>(&e)) {
+        s.matcher.heard(cp::Source::Public, c->text, "", now);
+    } else if (const auto* o = std::get_if<packets::OwnChat>(&e)) {
+        s.matcher.heard(cp::Source::PublicOwn, o->text, "", now);
+    } else if (const auto* w = std::get_if<packets::Whisper>(&e)) {
+        s.matcher.heard(cp::Source::Whisper, w->text, w->from, now);
+    } else if (std::get_if<packets::WhisperResult>(&e)) {
+        s.matcher.whisperResult(now);
+    } else if (const auto* pc = std::get_if<packets::PartyChat>(&e)) {
+        s.matcher.heard(cp::Source::Party, pc->text, "", now);
+    } else if (const auto* gc = std::get_if<packets::GuildChat>(&e)) {
+        s.matcher.heard(cp::Source::Guild, gc->text, "", now);
+    } else if (const auto* a = std::get_if<packets::Announce>(&e)) {
+        s.matcher.heard(cp::Source::Announce, a->text, "", now);
+    }
     const uint32_t me = read32(kOwnAccount);
     if (!me) return;
     if (const auto* h = std::get_if<packets::Hit>(&e)) {

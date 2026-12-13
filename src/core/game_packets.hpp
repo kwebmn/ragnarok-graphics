@@ -112,6 +112,22 @@ struct Chat {
     uint32_t unit = 0;
     std::string text;
 };
+// 3.0.26-beta.4 (the chat's way B, stage 3): the character's own words and the server's to it - 0x008e <len>.W <text>
+// at 4; an announcement - 0x009a <len>.W <text> at 4 («blue» before a blue one's words, uAthena's clif_GMmessage),
+// 0x01c3 <len>.W <colour>.L .. <text> at 16; a whisper's result - 0x0098 <result>.B (0 sent, 1 not online, 2 and 3
+// refused); the names whose whispers are refused - 0x00d4 <len>.W, 24 bytes a name
+struct OwnChat {
+    std::string text;
+};
+struct Announce {
+    std::string text;
+};
+struct WhisperResult {
+    uint8_t result = 0;
+};
+struct WhisperList {
+    std::vector<std::string> names;
+};
 // 3.0.7-beta.7 (the user: «когда хп и сп восстановились»): the character's own status - 0x00b0 <type>.W <value>.L
 // (5 HP, 6 its most, 7 SP, 8 its most, ...)
 struct Status {
@@ -239,7 +255,7 @@ using Event = std::variant<std::monostate, Whisper, PartyInvite, TradeRequest, G
                            Vanish, SkillCast, Hit, PartyList, PartyMember, PartyLeft, PartyHp, PartyChat, GuildChat,
                            Chat, Status, Pickup, StatusLong, Casting, Appear, PartyPos, ActorInfo, NpcSay, NpcMenu,
                            StorageCount, ShopSign, Viewpoint, GuildPos, ActorName, RoomSign, PartyExp, ShopSold,
-                           ServerList, Cutin, ProduceList>;
+                           ServerList, Cutin, ProduceList, OwnChat, Announce, WhisperResult, WhisperList>;
 
 // A packet as the game took it, `size` bytes of it readable: one of the above, or nothing (another packet, one cut
 // short or naming more bytes than there are).

@@ -7960,7 +7960,7 @@ constexpr Entry kTexts[] = {
     {Text::ChatTabGuild, "Guild", "Гільдія", "Гильдия"},
     {Text::ChatTabWhisper, "Whisper", "Шепіт", "Шёпот"},
     {Text::ChatTabTrade, "Trade", "Торг", "Торг"},
-    {Text::ChatTabBattle, "Battle", "Бій", "Бой"},
+    {Text::ChatTabBattle, "Events", "Події", "События"},  // 3.0.26-beta.4: «Бій» renamed (the owner 13.12: «ок»)
     {Text::ChatFrom, "from {1}", "від {1}", "от {1}"},
     {Text::ChatTo, "to {1}", "до {1}", "к {1}"},
     {Text::ChatHintSend, "Enter: send \xC2\xB7 Tab: the channel", "Enter — надіслати \xC2\xB7 Tab — канал",
@@ -11057,6 +11057,7 @@ constexpr Entry kTexts[] = {
     // 3.0.24-beta.32 (the server's 0x02c4 of 27.11): «Група»'s invite by name, the server's «not online»
     {Text::SocialInviteButton, "Invite", "Запросити", "Пригласить"},
     {Text::ChatSysNotOnline, "{1} is not in the game now", "{1} зараз не в грі", "{1} сейчас не в игре"},
+    {Text::ChatScreenshot, "Screenshot saved: {1}", "Знімок збережено: {1}", "Снимок сохранён: {1}"},  // .26-b.4
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels
