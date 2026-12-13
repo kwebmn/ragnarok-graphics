@@ -9,4 +9,5 @@ Downloaded by uaro-voice.exe when a player asks for them in the game's settings 
 - `ggml-silero-v6.2.0.bin` (885098 bytes, SHA-256 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987):
   Silero VAD v6.2.0 (MIT, github.com/snakers4/silero-vad), converted by whisper.cpp
   (huggingface.co/ggml-org/whisper-vad, revision 9ffd54a1).
-- `LICENSE-whisper.cpp.txt`: whisper.cpp's licence (MIT).
+- `LICENSE-whisper.cpp.txt`: whisper.cpp's licence (MIT); `LICENSE-whisper-model.txt`: OpenAI's Whisper (MIT);
+  `LICENSE-silero-vad.txt`: Silero VAD (MIT).
