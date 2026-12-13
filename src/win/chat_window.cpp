@@ -2876,11 +2876,12 @@ void voiceBehind(HWND game) {  // 3.0.26-beta.14
     if (s.micOn || s.heard.armed) voiceFrame(s, game, s.on && s.voiceWanted && ownLine(s), inGameWorld());
 }
 
-std::string voiceCheck(const std::string& phrase, bool dry, const std::string& wav) {  // 3.0.26-beta.14
+std::string voiceCheck(const std::string& phrase, bool dry, const std::string& wav, bool selftest) {  // 3.0.26-beta.14
     State& s = state();
     std::string out;
-    if (!wav.empty()) {  // 3.0.26-beta.16: a WAV through Whisper, no microphone - the log's «voice: check» lines
-        const std::string why = voice::check(wav, s.voiceLanguage);
+    if (!wav.empty() || selftest) {  // 3.0.26-beta.16: a WAV through Whisper, no microphone - the log's «voice: check»
+        // lines; 3.0.26-beta.17: `selftest` - uaro-voice.exe's own clip
+        const std::string why = voice::check(selftest ? std::string() : wav, s.voiceLanguage);
         out = why.empty() ? "check started - the log's «voice: check» lines tell the words and times; "
                           : "check not started: " + why + "; ";
     } else if (!phrase.empty()) {

@@ -6,6 +6,8 @@
 //   uaro-voice.exe --listen --models DIR [--language auto|uk|ru|en]   the microphone -> phrases -> words
 //   uaro-voice.exe --download --models DIR                            the models into DIR (core/voice_model)
 //   uaro-voice.exe --file WAV --models DIR [--language L]             a WAV's phrases (the MCP's check, no microphone)
+//   uaro-voice.exe --selftest --models DIR [--language L]             the same with its own clip (3.0.26-beta.17)
+// --language "auto:uk" / "auto:ru" (3.0.26-beta.17): auto leaning to the game's language (core/voice_lang)
 #include <windows.h>
 #include <mmsystem.h>
 #include <shellapi.h>
@@ -14,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -100,6 +103,12 @@ bool loadModels(voice::Recognizer& r, const std::wstring& models, int threads) {
 
 // A phrase's words to the game: kept (heard) or thrown away (dropped, with what Whisper wrote)
 void tell(const voice::Heard& h) {
+    if (h.uk + h.ru + h.en > 0.f) {  // 3.0.26-beta.17: auto's odds for the log (the words never there)
+        char odds[96];
+        std::snprintf(odds, sizeof odds, "auto: uk %.2f, ru %.2f, en %.2f - %s", double(h.uk), double(h.ru),
+                      double(h.en), h.language.c_str());
+        sayLog(odds);
+    }
     Message m;
     m.language = h.language;
     m.ms = h.ms;
@@ -310,18 +319,8 @@ int download(const std::wstring& models) {
     return 0;
 }
 
-// A WAV file's phrases (16 kHz, mono, 16-bit), as the microphone's would be: the MCP's check without a microphone
-int file(const std::wstring& path, const std::wstring& models, const std::string& language) {
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (f == INVALID_HANDLE_VALUE) {
-        sayFail("file", GetLastError(), utf8(path));
-        return 1;
-    }
-    std::string bytes;
-    char buf[65536];
-    DWORD n = 0;
-    while (ReadFile(f, buf, sizeof buf, &n, nullptr) && n > 0) bytes.append(buf, n);
-    CloseHandle(f);
+// A WAV's phrases (16 kHz, mono, 16-bit), as the microphone's would be: the MCP's check without a microphone
+int wavPhrases(const std::string& bytes, const std::wstring& models, const std::string& language) {
     const size_t data = bytes.find("data");
     if (bytes.size() < 44 || bytes.compare(0, 4, "RIFF") != 0 || data == std::string::npos) {
         sayFail("file", 0, "not a WAV file");
@@ -352,6 +351,33 @@ int file(const std::wstring& path, const std::wstring& models, const std::string
     return 0;
 }
 
+int file(const std::wstring& path, const std::wstring& models, const std::string& language) {
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        sayFail("file", GetLastError(), utf8(path));
+        return 1;
+    }
+    std::string bytes;
+    char buf[65536];
+    DWORD n = 0;
+    while (ReadFile(f, buf, sizeof buf, &n, nullptr) && n > 0) bytes.append(buf, n);
+    CloseHandle(f);
+    return wavPhrases(bytes, models, language);
+}
+
+// 3.0.26-beta.17: its own clip (selftest.rc - a Ukrainian phrase and a Russian one): the check with no file on the PC
+int selftest(const std::wstring& models, const std::string& language) {
+    const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(1), RT_RCDATA);
+    const HGLOBAL g = r ? LoadResource(nullptr, r) : nullptr;
+    const void* p = g ? LockResource(g) : nullptr;
+    if (!p) {
+        sayFail("file", GetLastError(), "no built-in clip");
+        return 1;
+    }
+    sayLog("the built-in clip: a Ukrainian phrase, then a Russian one (LibriVox)");
+    return wavPhrases(std::string(static_cast<const char*>(p), SizeofResource(nullptr, r)), models, language);
+}
+
 // Windows 10 1709 and newer may throttle a process with no window of its own (EcoQoS: a laptop's slow cores at a low
 // clock) - the phrases would come seconds late; asked by name, these headers being Windows 7's. Older Windows: nothing
 void noThrottling() {
@@ -380,7 +406,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     for (int i = 1; argv && i < argc; ++i) {
         const std::wstring a = argv[i];
         const bool more = i + 1 < argc;
-        if (a == L"--listen" || a == L"--download") mode = a;
+        if (a == L"--listen" || a == L"--download" || a == L"--selftest") mode = a;
         else if (a == L"--file" && more) mode = a, wav = argv[++i];
         else if (a == L"--models" && more) models = argv[++i];
         else if (a == L"--language" && more) language = utf8(argv[++i]);
@@ -391,7 +417,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     if (mode == L"--download") return download(models);
     if (mode == L"--file") return file(wav, models, language);
+    if (mode == L"--selftest") return selftest(models, language);
     if (mode == L"--listen") return listen(models, language);
-    sayFail("other", 0, "no --listen, --download or --file");
+    sayFail("other", 0, "no --listen, --download, --file or --selftest");
     return 2;
 }

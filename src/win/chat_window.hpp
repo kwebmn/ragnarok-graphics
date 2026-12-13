@@ -52,7 +52,7 @@ void voiceBehind(HWND game);
 // The MCP's voice tool: a phrase as if heard (`dry`: its time comes and it is not sent - logged), a WAV file's
 // phrases through uaro-voice.exe and Whisper (3.0.26-beta.16: no microphone - the log's «voice: check» lines), or the
 // microphone's state
-std::string voiceCheck(const std::string& phrase, bool dry, const std::string& wav);
+std::string voiceCheck(const std::string& phrase, bool dry, const std::string& wav, bool selftest);
 // 3.0.26-beta.7 (stage 5b) for the key hints: words chosen in its rows; how many times they were copied (Ctrl+C or the
 // menu) and things put into its line (putIntoLine); its line taking words (the chat shown)
 bool wordsChosen();

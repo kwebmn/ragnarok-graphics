@@ -62,9 +62,10 @@ int main(int argc, char** argv) {
                 continue;
             }
             const std::string kept = voicetext::clean(h.text);
-            std::printf("[%5.1f s] %4.1f s phrase, %s, %d ms, no speech %.2f: %s%s\n", double(at) / 16000.0,
-                        double(p.size()) / 16000.0, h.language.c_str(), h.ms, double(h.noSpeech),
-                        kept.empty() ? "(dropped) " : "", h.text.c_str());
+            std::printf("[%5.1f s] %4.1f s phrase, %s (uk %.2f ru %.2f en %.2f), %d ms, no speech %.2f: %s%s\n",
+                        double(at) / 16000.0, double(p.size()) / 16000.0, h.language.c_str(), double(h.uk),
+                        double(h.ru), double(h.en), h.ms, double(h.noSpeech), kept.empty() ? "(dropped) " : "",
+                        h.text.c_str());
         }
     }
     std::printf("Silero: %.1f ms for %.1f s of sound\n", double(vadUs) / 1000.0, double(pcm.size()) / 16000.0);

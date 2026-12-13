@@ -17,6 +17,7 @@ struct Heard {
     std::string language;  // "uk", "ru", "en"
     int ms = 0;            // the time it took
     float noSpeech = 0.f;  // Whisper's own «no speech here» probability
+    float uk = 0.f, ru = 0.f, en = 0.f;  // «auto»: the three languages' probabilities (0: a language given)
 };
 
 class Recognizer {
@@ -30,7 +31,8 @@ public:
     // Silero's probability for each whole window of 512 samples (16 kHz, -1..1), its state carried on between calls
     bool speech(const float* samples, size_t n, std::vector<float>& probabilities);
     void resetSpeech();
-    // A phrase's samples -> its words; `language` "auto", "uk", "ru" or "en"
+    // A phrase's samples -> its words; `language` "auto", "uk", "ru" or "en" (3.0.26-beta.17: "auto:uk", "auto:ru" -
+    // auto leaning to the game's language, core/voice_lang)
     bool hear(const float* samples, size_t n, const std::string& language, Heard& out, std::string& error);
 
 private:

@@ -164,9 +164,11 @@ const std::vector<Tool>& table() {
          "the chat's own line as a heard phrase (it goes in 2 s unless Esc; `dry`, true unless said: its time comes "
          "and it is not sent, only logged); `file` (3.0.26-beta.16) - a 16 kHz mono 16-bit WAV's full path: its "
          "phrases through uaro-voice.exe and Whisper, no microphone (the log's «voice: check» lines give the words "
-         "and times); neither: the microphone's, the models' and the download's state.",
+         "and times); `selftest` (3.0.26-beta.17) - the same with uaro-voice.exe's own 8 s clip (a Ukrainian "
+         "phrase, then a Russian one, from LibriVox's public domain readings): no file needed on the PC; none: "
+         "the microphone's, the models' and the download's state.",
          R"({"type":"object","properties":{"phrase":{"type":"string","maxLength":200},"dry":{"type":"boolean"},)"
-         R"("file":{"type":"string","maxLength":260}}})"},
+         R"("file":{"type":"string","maxLength":260},"selftest":{"type":"boolean"}}})"},
         {"settings",
          "Every setting the driver knows whose key («section.name») starts with `prefix` (all unless said): its "
          "value now, its kind (check, slider, choice) and what it takes (the slider's min, max and step, or the "
@@ -596,6 +598,8 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         if (args.has("file") && (f.type() != json::Value::String || f.asString().size() > 260 ||
                                  !oneLine(f.asString()) || f.asString().find('"') != std::string::npos))
             return "file: one line, 260 bytes at most, no quotes";
+        if (args.has("selftest") && args["selftest"].type() != json::Value::Bool)  // 3.0.26-beta.17
+            return "selftest: true or false";
     } else if (tool == "ui") {  // 3.0.24-beta.34
         const json::Value& d = args["doc"];
         if (args.has("doc") && (d.type() != json::Value::String || d.asString().size() > 60 || !oneLine(d.asString())))

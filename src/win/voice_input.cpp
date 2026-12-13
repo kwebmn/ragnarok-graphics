@@ -9,10 +9,12 @@
 #include <vector>
 
 #include "core/layout.hpp"
+#include "core/voice_lang.hpp"
 #include "core/voice_model.hpp"
 #include "core/voice_pipe.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/real_ddraw.hpp"
 
 namespace uagfx::win::voice {
 namespace {
@@ -365,6 +367,12 @@ bool modelsReady() {
     return g_models;
 }
 
+// 3.0.26-beta.17: the setting's language word, auto leaning to the game's (its interface's) Ukrainian or Russian -
+// short Ukrainian phrases came out likelier Russian on Whisper's own odds (core/voice_lang)
+std::string leaned(const std::string& setting) {
+    return voicelang::withLean(voiceline::languageCode(setting), settings::langToken(uagfx::win::language()));
+}
+
 void start(const std::string& language) {
     Listening& l = g_listen;
     l.problem = Problem::None;
@@ -372,7 +380,7 @@ void start(const std::string& language) {
     l.detail.clear();
     l.silent = l.speech = l.dropped = false;
     l.phrases.clear();
-    const std::string lang = voiceline::languageCode(language);
+    const std::string lang = leaned(language);
     if (!cpuOk()) return fail(Problem::OldCpu, 0, "a 32-bit Windows, or no AVX2, FMA, F16C or BMI2");
     if (!modelsReady()) return fail(Problem::NoModel, 0, "the speech models not downloaded");
     if (l.run.process) {  // running: the models still read - its language told, a paused one on again at once
@@ -493,14 +501,15 @@ void cancelDownload() {
 std::string check(const std::string& wav, const std::string& language) {
     if (!cpuOk()) return "a 32-bit Windows, or the processor has no AVX2/FMA/F16C/BMI2";
     if (!modelsReady()) return "the models are not downloaded";
-    if (!fileExists(wav)) return "no file " + wav;
+    const bool own = wav.empty();  // 3.0.26-beta.17: uaro-voice.exe's own clip
+    if (!own && !fileExists(wav)) return "no file " + wav;
     Run r;
     std::string error;
-    const std::string args = "--file \"" + wav + "\" --models \"" + modelsDir() + "\" --language " +
-                             voiceline::languageCode(language);
+    const std::string args = (own ? std::string("--selftest") : "--file \"" + wav + "\"") + " --models \"" +
+                             modelsDir() + "\" --language " + leaned(language);
     if (!launch(r, Role::Check, args, error)) return error;
     end(r, false);  // its input closed: it ends when the file is done; its lines come to tick() meanwhile
-    LOG_INFO("voice: check started on %s", wav.c_str());
+    LOG_INFO("voice: check started on %s (%s)", own ? "the built-in clip" : wav.c_str(), leaned(language).c_str());
     return "";
 }
 

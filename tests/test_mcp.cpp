@@ -315,6 +315,21 @@ TEST(mcp_ui_args) {
     CHECK(listed);
 }
 
+// 3.0.26-beta.17: the voice tool's built-in clip (uaro-voice.exe's own: no file needed on the player's PC)
+TEST(mcp_voice_selftest_arg) {
+    json::Value a = json::Value::object();
+    a.set("selftest", true);
+    CHECK(mcp::checkArgs("voice", a).empty());
+    a.set("selftest", "yes");
+    CHECK(!mcp::checkArgs("voice", a).empty());
+    bool described = false;
+    for (const mcp::Tool& t : mcp::tools()) {
+        const std::string schema = t.inputSchema;
+        described = described || (std::string(t.name) == "voice" && schema.find("selftest") != std::string::npos);
+    }
+    CHECK(described);
+}
+
 // The laptop's run (3.0.24-beta.35): the log tool's answer held the game's own bytes (code page 1251 - no UTF-8) and
 // the AI's side refused the whole answer - a tool's words written whole UTF-8, a broken byte as U+FFFD
 TEST(mcp_text_whole_utf8) {
