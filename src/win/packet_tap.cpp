@@ -144,6 +144,14 @@ uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* pa
     // 3.0.25-beta.46 (core/holiday_hats): the own characters' list - the loop's buffer [ebp-0x808] holds it whole
     holidayhatswin::packet(id, const_cast<uint8_t*>(packet), kReadable);
     nettrailwin::packet(nettrail::Mode::Login, id, packet, 4);  // 3.0.20-beta.60: its id and first value
+    // 3.0.26-beta.1 (R-B4Q3S8): the map server's welcome comes in this loop (FUN_005a1e00's case 0x73 starts the
+    // game), never in the game's - the watchers that start anew with a map are told of it here: the things known
+    // (a character's cart kept the one's before it in «Візок»), the items on the ground, the pet's trace
+    if (id == 0x0073) {
+        itemnet::packet(id, packet);
+        groundwin::packet(id, packet);
+        upkeepwatch::packet(id, packet);
+    }
     return id;
 }
 
