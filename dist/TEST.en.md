@@ -1,6 +1,6 @@
 # uaRO Graphics 3.0.26-beta.19 — what's new · 2026-12-14
 
-- New (off until you turn it on): Alt+O → «Effects» → «Day, night and seasons» → «Seasons on the map» → «Assumptio in gold on the snow». Assumptio's glow is white light the game adds over the character. On the winter's white snow it cannot be seen: white plus white stays white. With this box on, where the winter's snow lies the glow is drawn in gold and shows again. On the grass, on maps without snow and in houses - as the game draws it.
+- New (off until you turn it on): Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «Assumptio in gold on the snow». Assumptio's glow is white light the game adds over the character. On the winter's white snow it cannot be seen: white plus white stays white. With this box on, where the winter's snow lies the glow is drawn in gold and shows again. On the grass, on maps without snow and in houses - as the game draws it.
 - «Checking now»: the chat microphone's card is gone - voice input is put off; the feature itself stays, off by default.
 
 # uaRO Graphics 3.0.26-beta.18 — what's new · 2026-12-14
