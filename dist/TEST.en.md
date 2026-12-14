@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.23 — what's new · 2026-12-14
+
+- Changed: Assumptio's glow on the winter's snow is gold again (3.0.26-beta.22's light blue gone) and now on by default - turned on once for those who had it off too. Only where the winter's snow lies; on the grass, in houses and in the desert the glow is white, as the game draws it. To have it as before: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» → «Assumptio in gold on the snow» - off.
+- The «Checking now» card «The game minimised: 10 frames a second» now gives the measured number: some 265 frames in 30 s (the 100 ms pause and the game's own frame - some 9 a second), not «some 300» as in 3.0.26-beta.22's notes.
+
 # uaRO Graphics 3.0.26-beta.22 — what's new · 2026-12-14
 
 - Changed: Assumptio's glow on the winter's snow is now light blue, not gold. The setting is now called «Assumptio in light blue on the snow»: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›». As before, off by default and only where the winter's snow lies; on the grass, in houses and in the desert the glow is white, as the game draws it.
