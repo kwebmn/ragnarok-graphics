@@ -1216,3 +1216,20 @@ TEST(chat_leaving_the_name_field_with_a_name_types_the_words) {
     in.whisper = "TestHD";
     CHECK(!typeAfterName(in));  // the words line's own Tab: the channel round, not this
 }
+
+// The MCP check 15.12: at each login at night uAthena whispers «( From Server ) : Night Mode is already active» (msg
+// 500 by its wisp_server_name «Server»; the account's time limit and «You can not page yourself» too) - a person's tab
+// «Server 1» and «Шепіт 1» came each time, and in a chat 548 wide it pushed the own tabs and «+» out of the row. The
+// server's own whispers are the system's words: no person (no tab, no /r, no number), the line as the game wrote it
+TEST(chat_the_servers_own_whisper_is_the_systems_words) {
+    const Texts t = texts();
+    const Line night = fromGame(Source::Whisper, "( From Server ) : Night Mode is already active", 0xFFFF, t, 0);
+    CHECK(night.kind == Kind::System);
+    CHECK(night.who.empty());
+    CHECK(!shows(Tab::Whisper, night));
+    CHECK(shows(Tab::All, night));
+    const Line person = fromGame(Source::Whisper, "( From Nova ) : hi", 0xFFFF, t, 0);  // a person's stays theirs
+    CHECK(person.kind == Kind::Whisper && person.who == "Nova");
+    const Line to = fromGame(Source::WhisperResult, "( To Nova ) : hi", 0xFFFF, t, 0);
+    CHECK(to.kind == Kind::Whisper && to.who == "Nova");
+}

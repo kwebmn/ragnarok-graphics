@@ -148,6 +148,10 @@ bool said(const std::string& text, std::string& who, std::string& rest) {
     return true;
 }
 
+// 3.0.26-beta.27: the name the server whispers by (uAthena's conf/char_athena.conf wisp_server_name; no character has
+// it - the game's DB 15.12)
+constexpr const char* kServerWhisper = "Server";
+
 // A whisper's «( From NAME ) : words» or «( To NAME ) : words»
 bool whispered(const std::string& text, const char* head, std::string& who, std::string& rest) {
     const std::string h = head;
@@ -457,6 +461,14 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
         case Source::WhisperResult: {
             l.kind = Kind::Whisper;
             const bool in = whispered(text, "( From ", who, rest);
+            // 3.0.26-beta.27 (the MCP check 15.12): the server's own whispers (uAthena's wisp_server_name «Server» - the
+            // night at each login, the account's time) are the system's words: no person's tab, no /r, no «Шепіт» number
+            if (in && who == kServerWhisper) {
+                l.kind = Kind::System;
+                l.spans = {Span{text, kWhisper, false, false}};
+                l.classic = written("", 0, game);
+                return l;
+            }
             if (in || whispered(text, "( To ", who, rest)) {
                 l.who = who;
                 named(in ? t.from : t.to, who, before, after);
