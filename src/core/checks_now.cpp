@@ -56,7 +56,9 @@ const std::vector<Check>& all() {
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
         // 3.0.26-beta.23 (the owner 14.12: «давай» - on by default; then, beta.22's light blue seen: «хотя давай
         // золотой на снегу», «синий не очень»): Assumptio on the winter's snow gold again and on by default - on once
-        // for every install (settings::seasonHaloOnce); beta.22's light blue card out
+        // for every install (settings::seasonHaloOnce); beta.22's light blue card out. Seen over the MCP 14.12 18:48
+        // (Direct3D 12, prt_fild08 179,374): the desktop's ini [effects] season_halo = 0 before the update, 1 with
+        // [utility] season_halo_on = 1 after it - the settings app's start did it; the ring gold on the snow
         {"season_halo_26b23", "3.0.26-beta.23", "effects.season_halo",
          {"Assumptio in gold on the winter's snow - on by default", "Assumptio золотом на зимовому снігу — увімкнено",
           "Assumptio золотом на зимнем снегу — включено"},
