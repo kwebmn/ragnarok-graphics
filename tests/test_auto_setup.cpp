@@ -376,3 +376,17 @@ TEST(auto_setup_winter_bits_on_once) {
     uagfx::EffectSettings fx;
     CHECK(fx.seasonIcicles && fx.seasonBreath);  // a new install: on
 }
+
+// 3.0.26-beta.23 (the owner 14.12: «давай» - «Assumptio in gold on the snow» on by default; «хотя давай золотой на
+// снегу», «синий не очень»): [effects] season_halo on by default, on once for every install that had it off ([utility]
+// season_halo_on the mark); turned off after the mark, it stays off
+TEST(auto_setup_season_halo_on_once) {
+    const std::vector<IniEdit> e = seasonHaloOnce(readIni("[effects]\nseason_halo = 0\n"));
+    CHECK_EQ(e.size(), size_t(2));
+    CHECK(e.size() == 2 && e[0].section == "effects" && e[0].key == "season_halo" && e[0].value == "1");
+    CHECK(e.size() == 2 && e[1].section == "utility" && e[1].key == "season_halo_on" && e[1].value == "1");
+    CHECK_EQ(seasonHaloOnce(readIni("[effects]\nseasons = 1\n")).size(), size_t(2));  // none named: written once
+    CHECK(seasonHaloOnce(readIni("[effects]\nseason_halo = 0\n[utility]\nseason_halo_on = 1\n")).empty());
+    uagfx::EffectSettings fx;
+    CHECK(fx.seasonHalo);  // a new install: on
+}

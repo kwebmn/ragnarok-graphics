@@ -1380,7 +1380,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxSeasonIciclesHint, "", &E::seasonIcicles},
         {"effects", "season_breath", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonBreath,
          Text::FxSeasonBreathHint, "", &E::seasonBreath},
-        // 3.0.26-beta.19 (the owner 14.12, Assumptio unseen on the snow): its glow coloured there - off until chosen
+        // 3.0.26-beta.19 (the owner 14.12, Assumptio unseen on the snow): its glow in gold there; on by default since
+        // 3.0.26-beta.23 (the owner's «давай»)
         {"effects", "season_halo", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasonHalo,
          Text::FxSeasonHaloHint, "", &E::seasonHalo},
         // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (data\etcinfo.txt's) in its land's spring

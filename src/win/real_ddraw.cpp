@@ -401,6 +401,16 @@ Startup decide() {
             LOG_INFO("settings: the winter's icicles and breath on once (3.0.25-beta.15)%s",
                      written ? "" : " - uaro-graphics.ini not written: this game only");
         }
+    // 3.0.26-beta.23 (the owner 14.12 «давай»): Assumptio in gold on the winter's snow on once for every install
+    // (3.0.26-beta.19 to .22 had it off by default)
+    if (haveIni)
+        if (const std::vector<settings::IniEdit> edits = settings::seasonHaloOnce(settings::readIni(ini));
+            !edits.empty()) {
+            const bool written = editIniFile(iniPath, edits);
+            s.config.effects.seasonHalo = true;
+            LOG_INFO("settings: Assumptio in gold on the snow on once (3.0.26-beta.23)%s",
+                     written ? "" : " - uaro-graphics.ini not written: this game only");
+        }
     LOG_INFO("%s", padMountedText());  // 2.9
     logRoext();                         // 3.0.1-beta.8
     logUpdates();                       // 3.0.2-beta.5

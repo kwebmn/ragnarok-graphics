@@ -30,14 +30,15 @@ inline bool gameOwnWhenAdded(uint8_t source, bool ui, bool blend, uint32_t dstBl
 // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; the desktop check
 // 14.12 on prt_fild08 - the halo plain on the grass, gone on the winter's snow: light added to white stays white): such
 // a frame where the winter's snow lies ([effects] season_halo) is laid over in colour - source alpha over its
-// inverse, as much of it as its light is bright (haloOnSnow; the shaders' alphaTest bit 30); gold until
-// 3.0.26-beta.22, light blue since
+// inverse, as much of it as its light is bright (haloOnSnow; the shaders' alphaTest bit 30); gold (3.0.26-beta.22
+// alone light blue)
 inline bool tintOnSnow(bool wanted, bool snowLies, uint8_t source, bool ui, bool blend, uint32_t dstBlend) {
     return wanted && snowLies && gameOwnWhenAdded(source, ui, blend, dstBlend);
 }
 
-// 3.0.26-beta.22 (the owner 14.12: «можно не золотым а голубым»): light blue, #42AAFF (was gold 1, 0.82, 0.38)
-constexpr float kHaloTint[3] = {0.26f, 0.67f, 1.0f};
+// gold; 3.0.26-beta.22 alone light blue (the owner 14.12: «можно не золотым а голубым»), 3.0.26-beta.23 gold again
+// (the owner, the blue seen: «хотя давай золотой на снегу», «синий не очень»)
+constexpr float kHaloTint[3] = {1.0f, 0.82f, 0.38f};
 constexpr float kHaloCover = 0.95f;  // the colour's cover a little under the light's brightness
 
 struct Halo {

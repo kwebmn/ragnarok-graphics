@@ -49,6 +49,8 @@ const std::vector<IniEdit> kMarked{
     {"utility", "windows_opaque", "1"},  // 3.0.24-beta.46: the windows opaque once (no 90 there: the mark alone)
     {"effects", "season_icicles", "1"}, {"effects", "season_breath", "1"},
     {"utility", "winter_bits_on", "1"},  // 3.0.25-beta.15: the winter's icicles and breath on once
+    {"effects", "season_halo", "1"},
+    {"utility", "season_halo_on", "1"},  // 3.0.26-beta.23: Assumptio in gold on the snow on once
     {"frames", "keep_fps", "60"}, {"utility", "autopilot", "1"}};
 
 // A key of an ini as readIni gives it; "<none>" when it is not there.
@@ -794,7 +796,8 @@ TEST(model_settles_an_old_files_groups_at_its_start) {
                               "autopilot = 1\r\n"            // 3.0.11-beta.58: and the autopilot's mark
                               "windows_opaque = 1\r\n"       // 3.0.24-beta.46: and the opaque windows' mark
                               "item_windows_on = 1\r\n"      // 3.0.24-beta.148: and the item windows' mark
-                              "winter_bits_on = 1\r\n";      // 3.0.25-beta.15: and the winter bits' mark
+                              "winter_bits_on = 1\r\n"       // 3.0.25-beta.15: and the winter bits' mark
+                              "season_halo_on = 1\r\n";      // 3.0.26-beta.23: and the gold halo's mark
     w.files[fake::path(kIni)] = fresh;
     m.load();
     CHECK(w.files[fake::path(kIni)] == fresh);
