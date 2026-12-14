@@ -1196,6 +1196,10 @@ std::vector<Words> popupWords(const Layout& L, const Input& in, const Show& sh, 
 
 bool keysWalk(const Input& in) { return (in.walk || in.battle) && !in.typing && !in.whisperFocus; }
 
+bool worldKeys(Focus f) { return f == Focus::None || f == Focus::Words; }  // 3.0.26-beta.27
+
+bool typeAfterName(const Input& in) { return in.whisperFocus && !in.whisper.empty(); }  // 3.0.26-beta.27
+
 bool tabOn(const Layout& L, const Show& sh, size_t i) {
     if (i >= L.tabRefs.size()) return false;
     const TabRef& r = L.tabRefs[i];

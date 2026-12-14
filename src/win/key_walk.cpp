@@ -46,7 +46,7 @@ bool spaceKey(State& s, UINT m) {
         return mine;
     }
     if (s.spaceDown) return true;  // its auto repeat: one action a press
-    if (!s.space || !inGameWorld() || modifier() || !chatwin::focusInChat() || !chatwin::inputEmpty() ||
+    if (!s.space || !inGameWorld() || modifier() || !chatwin::keysToWorld() || !chatwin::inputEmpty() ||
         chatwin::engaged() ||   // 3.0.23-beta.14: the chat taken up - its Space a space
         // 3.0.26-beta.8: the battle mode's typing on - a space (its Space no more opens the chat: core/chat_keys)
         (chatwin::gameBattle() && chatwin::gameBattleTyping()))
@@ -71,7 +71,7 @@ bool cameraKey(State& s, UINT m, uint8_t dir) {
         return mine;
     }
     if (s.camHeld & dir) return true;
-    if (!s.enabled || !inGameWorld() || !chatwin::focusInChat() || !chatwin::inputEmpty()) return false;
+    if (!s.enabled || !inGameWorld() || !chatwin::keysToWorld() || !chatwin::inputEmpty()) return false;
     s.camHeld = uint8_t(s.camHeld | dir);
     using uagfx::keywalk::Dir;
     uapad::runtime::keyCamera(dir == Dir::kLeft ? -45.0f : dir == Dir::kRight ? 45.0f : 0.0f,
@@ -97,7 +97,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
             return mine;
         }
         if (s.homeHeld) return true;  // its auto repeat
-        if (!ctrlOnly || !s.enabled || !inGameWorld() || !chatwin::focusInChat() || !chatwin::inputEmpty())
+        if (!ctrlOnly || !s.enabled || !inGameWorld() || !chatwin::keysToWorld() || !chatwin::inputEmpty())
             return false;
         s.homeHeld = true;
         const bool done = resetCameraPose();
@@ -123,7 +123,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
     g.inGame = !map.empty();
     g.chatEmpty = chatwin::arrowsFree();  // 3.0.26-beta.3: no caret in the chat's line (3.0.23-beta.14: taken up)
     g.modifier = modifier();
-    g.otherField = !chatwin::focusInChat();  // the final review: a count's or a name's field keeps its arrows
+    g.otherField = !chatwin::keysToWorld();  // the final review: a count's or a name's field keeps its arrows
     if (!uagfx::keywalk::arrowWalks(g)) return false;
     s.held = uint8_t(s.held | dir);
     if (map != s.toldMap) {
