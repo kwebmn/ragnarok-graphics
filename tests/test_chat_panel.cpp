@@ -1267,3 +1267,38 @@ TEST(chat_own_tabs_stay_before_the_people) {
     }
     CHECK(ownAlone > 0);  // a width with room for the own tab and «+» but no person's
 }
+
+// 3.0.26-beta.29 (the MCP check 15.12 on beta.28: at the default width the own tab «Announcements» went with a whisper
+// - not for the person's tab but for «Шепіт»'s badge: the fixed tabs grew by it): a crowded row draws its tabs closer
+// (less room round the words, down to 8 px) before an own tab or «+» goes; the words stay whole in their boxes
+TEST(chat_tabs_draw_closer_before_the_own_ones_go) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.3f; };
+    Show plain;
+    plain.ownTabs = {2};
+    Show badged = plain;
+    badged.unread[int(Tab::Whisper)] = 1;  // a whisper came: «Шепіт 1»
+    badged.people = {"Luna"};
+    badged.peopleUnread = {1};
+    badged.personTabs = badged.people;
+    Input in;
+    int closer = 0;
+    for (int w = 400; w <= 900; w += 2) {
+        const Layout a = layout(0, 700, 1.0f, 8, false, plain, in, t, m, w);
+        const Layout b = layout(0, 700, 1.0f, 8, false, badged, in, t, m, w);
+        const bool ownA = a.tabRefs.size() > size_t(kTabs) && a.tabRefs[kTabs].own == 2;
+        const bool ownB = b.tabRefs.size() > size_t(kTabs) && b.tabRefs[kTabs].own == 2;
+        if (ownA && a.addTab.w > 0) {
+            CHECK(ownB);             // the badge never takes the own tab's place
+            CHECK(b.addTab.w > 0);   // nor «+»'s
+        }
+        for (size_t i = 1; i < b.tabs.size(); ++i) CHECK(b.tabs[i - 1].x + b.tabs[i - 1].w <= b.tabs[i].x);
+        for (size_t i = 0; i < b.tabs.size(); ++i) {  // each box holds its words, a badge and 8 px at the least
+            const TabRef& r = b.tabRefs[i];
+            const std::string label = r.own >= 0 ? t.ownTabs[r.own] : !r.person.empty() ? r.person : t.tabs[int(r.tab)];
+            CHECK(b.tabs[i].w >= m(label, 12, true) + 8);
+        }
+        if (ownB && b.tabs[0].w < m(t.tabs[0], 12, true) + 20) ++closer;
+    }
+    CHECK(closer > 0);  // some widths kept the own tab only by drawing the tabs closer
+}

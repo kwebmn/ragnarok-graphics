@@ -8,45 +8,43 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.26-beta.28 (the owner 15.12, «ок»: at the default width a whisper's tab pushed the own tab and «+» out)
-        {"chat_own_tabs_26b28", "3.0.26-beta.28", "interface.chat_person_tabs",
+        // 3.0.26-beta.29 (the owner 15.12, «ок»: own tabs first .28; the MCP check on .28: «Шепіт»'s number still
+        // pushed the own tab out - the tabs drawn closer)
+        {"chat_own_tabs_26b29", "3.0.26-beta.29", "interface.chat_person_tabs",
          {"Your own chat tabs stay in the row when someone whispers you",
           "Свої вкладки чату лишаються в ряду, коли вам шепочуть",
           "Свои вкладки чата остаются в ряду, когда вам шепчут"},
          {"Add a tab by «+» right of the chat's tabs (e.g. «Announcements»), then let someone whisper you: your tab "
-          "and «+» stay right after «Events»; the person's tab comes after yours when there is room, else their "
-          "words are counted on «Whisper» (its number). Widen the chat by its corner - the person's tab appears "
-          "before «+». Before, a person's tab took the place of your tabs and «+».",
+          "and «+» stay right after «Events», «Whisper» gets its number - in a narrow chat the tabs stand closer to "
+          "keep them; the person's tab comes after yours when there is room. Widen the chat by its corner - the "
+          "person's tab appears before «+». Before, a whisper took the place of your tabs and «+».",
           "Додайте вкладку «+» праворуч від вкладок чату (напр. «Оголошення») і нехай вам хтось шепне: ваша вкладка "
-          "й «+» лишаються одразу після «Події»; вкладка людини йде після ваших, коли є місце, інакше її слова "
-          "рахуються на «Шепіт» (його число). Розширте чат за куток — вкладка людини з'явиться перед «+». Раніше "
-          "вкладка людини займала місце ваших вкладок і «+».",
+          "й «+» лишаються одразу після «Події», «Шепіт» отримує число — у вузькому чаті вкладки стають тісніше, щоб "
+          "їх зберегти; вкладка людини йде після ваших, коли є місце. Розширте чат за куток — вкладка людини "
+          "з'явиться перед «+». Раніше шепіт займав місце ваших вкладок і «+».",
           "Добавьте вкладку «+» справа от вкладок чата (напр. «Объявления») и пусть вам кто-то шепнёт: ваша вкладка "
-          "и «+» остаются сразу после «События»; вкладка человека идёт после ваших, когда есть место, иначе её слова "
-          "считаются на «Шёпот» (его число). Расширьте чат за угол — вкладка человека появится перед «+». Раньше "
-          "вкладка человека занимала место ваших вкладок и «+»."}},
-        // 3.0.26-beta.27 (the MCP check 15.12: in the walk mode the letters typed into the whisper's name field came
-        // nowhere)
-        {"chat_name_keys_26b27", "3.0.26-beta.27", "interface.walk_mode",
-         {"Walk mode: a whisper's name typed in its field, then the words",
-          "Режим ходьби: ім'я для шепоту пишеться в полі, потім слова",
-          "Режим ходьбы: имя для шёпота пишется в поле, потом слова"},
+          "и «+» остаются сразу после «События», «Шёпот» получает число — в узком чате вкладки встают теснее, чтобы "
+          "их сохранить; вкладка человека идёт после ваших, когда есть место. Расширьте чат за угол — вкладка "
+          "человека появится перед «+». Раньше шёпот занимал место ваших вкладок и «+»."}},
+        // 3.0.26-beta.29 (the MCP check 15.12 on beta.28: the letters into the name field seen; Tab out of it shut the
+        // typing)
+        {"chat_name_tab_26b29", "3.0.26-beta.29", "interface.walk_mode",
+         {"Walk mode: Tab out of a whisper's name - the words next",
+          "Режим ходьби: Tab з імені для шепоту — далі слова",
+          "Режим ходьбы: Tab из имени для шёпота — дальше слова"},
          {"With «Walk mode (` key)» on and the classic chat, click the channel chip at the chat's line until it says "
-          "«Whisper»: the caret blinks in the name field at the left, the line white. Type a name - every letter "
-          "goes into the field (W A S D too: the character stays), Space and the arrows are the field's. Tab: the "
-          "caret in the words, and the letters type them without Enter; Enter sends the whisper. With the name field "
-          "empty the chip once more - «Near», the line grey and the keys walk. Before, the letters typed into the "
-          "name field came nowhere.",
+          "«Whisper», type a name and press Tab: the caret in the words, the line white, and the letters type them "
+          "(W A S D too - the character stays); Enter sends the whisper. Before, after Tab the line went grey and "
+          "the letters walked. (Enter in the name field with no words leaves the line and keeps the name - the next "
+          "Enter opens the words.)",
           "З увімкненим «Режим ходьби (клавіша `)» і класичним чатом клацайте чип каналу біля рядка, доки не стане "
-          "«Шепіт»: курсор блимає в полі імені ліворуч, рядок білий. Наберіть ім'я — кожна літера йде в поле (і W A "
-          "S D: персонаж стоїть), пробіл і стрілки — поля. Tab — курсор у словах, і літери пишуть їх без Enter; "
-          "Enter надсилає шепіт. З порожнім полем імені чип ще раз — «Поруч», рядок сірий, клавіші ходять. Раніше "
-          "літери в полі імені пропадали.",
+          "«Шепіт», наберіть ім'я й натисніть Tab: курсор у словах, рядок білий, і літери пишуть їх (і W A S D — "
+          "персонаж стоїть); Enter надсилає шепіт. Раніше після Tab рядок сірів, а літери вели персонажа. (Enter у "
+          "полі імені без слів виходить із рядка й лишає ім'я — наступний Enter відкриває слова.)",
           "С включённым «Режим ходьбы (клавиша `)» и классическим чатом щёлкайте чип канала у строки, пока не станет "
-          "«Шёпот»: курсор мигает в поле имени слева, строка белая. Наберите имя — каждая буква идёт в поле (и W A S "
-          "D: персонаж стоит), пробел и стрелки — поля. Tab — курсор в словах, и буквы пишут их без Enter; Enter "
-          "отправляет шёпот. С пустым полем имени чип ещё раз — «Рядом», строка серая, клавиши ходят. Раньше буквы в "
-          "поле имени пропадали."}},
+          "«Шёпот», наберите имя и нажмите Tab: курсор в словах, строка белая, и буквы пишут их (и W A S D — "
+          "персонаж стоит); Enter отправляет шёпот. Раньше после Tab строка серела, а буквы вели персонажа. (Enter в "
+          "поле имени без слов выходит из строки и оставляет имя — следующий Enter открывает слова.)"}},
         // 3.0.26-beta.27 (the MCP check 15.12: the server's «Night Mode is already active» made a «Server» tab at each
         // entry)
         {"server_whisper_26b27", "3.0.26-beta.27", "interface.chat_person_tabs",
@@ -213,21 +211,6 @@ const std::vector<Check>& all() {
           "него не видны. 6) В режиме боя (/bm) держите Enter через разговор телепортиста до самого телепорта: на "
           "новой карте буквы — скилы, чат закрыт; с крылом так же; без /bm стрелки ведут персонажа. "
           "uaro-graphics.log: «chat: Enter kept»."}},
-        // 3.0.26-beta.6 (the chat's way B, stage 5a): of its five, the whisper tabs, «N new», the times and the own
-        // tabs seen working 15.12 (MCP, mntrade) - the name's mark left
-        {"chat_mention_26b6", "3.0.26-beta.6", "interface.chat_mention",
-         {"Your character's name in another one's line: a gold mark",
-          "Ім'я вашого персонажа в чужому рядку: золота риска",
-          "Имя вашего персонажа в чужой строке: золотая черта"},
-         {"Someone writes your character's name near, in the party or the guild: a gold mark left of the line and a "
-          "soft chime (Alt+O → «Interface» → «Chat» → «Your name in the chat»: «A mark» - no sound). "
-          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime».",
-          "Хтось пише ім'я вашого персонажа поруч, у групі чи гільдії: золота риска ліворуч від рядка й тихий "
-          "дзвіночок (Alt+O → «Інтерфейс» → «Чат» → «Ваше ім'я в чаті»: «Позначка» — без звуку). uaro-graphics.log: "
-          "«chat: one's own name in another one's line - marked, a chime».",
-          "Кто-то пишет имя вашего персонажа рядом, в группе или гильдии: золотая черта слева от строки и тихий "
-          "колокольчик (Alt+O → «Интерфейс» → «Чат» → «Ваше имя в чате»: «Отметка» — без звука). uaro-graphics.log: "
-          "«chat: one's own name in another one's line - marked, a chime»."}},
         // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б», the default «Класичний»): the looks
         {"chat_look_26b5", "3.0.26-beta.5", "interface.chat_look",
          {"The chat's «Classic» look, as the original's",
