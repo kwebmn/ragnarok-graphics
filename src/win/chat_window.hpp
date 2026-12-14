@@ -83,6 +83,9 @@ bool key(UINT m, WPARAM wp, LPARAM lp);
 bool inputEmpty();
 // 3.0.18-beta.208 (the walk mode): the game's focus is the chat's words or name field, or no field at all
 bool focusInChat();
+// 3.0.26-beta.27: the world's keys (walking, Space acting, the arrows, the 3D view's) may take a key - no field has the
+// game's focus or the chat's words line has it; not its whisper's name field (its letters type the name)
+bool keysToWorld();
 // 3.0.23-beta.14: taken up by a click on it, Enter on an empty line or a letter (core/chat_panel engagedAfter)
 bool engaged();
 // 3.0.26-beta.3 (the owner 13.12: «стрелки работают в чате когда там курсор»): the arrows are not the chat's - no

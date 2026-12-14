@@ -1267,7 +1267,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     // 3.0.19-beta.11 (the concept's decision: «Tab lock YES»): Tab in the 3D view locks the monster nearest the
     // crosshair, again - the next; only with the chat's line empty (typing, its Tab is the chat's channel)
     if (m == WM_KEYDOWN && wp == VK_TAB && s.mode != view3d::Mode::Off && s.looking && GetKeyState(VK_CONTROL) >= 0 &&
-        GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_SHIFT) >= 0 && chatwin::focusInChat() && chatwin::inputEmpty() &&
+        GetKeyState(VK_MENU) >= 0 && GetKeyState(VK_SHIFT) >= 0 && chatwin::keysToWorld() && chatwin::inputEmpty() &&
         !walkmodewin::typing()) {
         s.skipTab = true;
         if (((lp >> 30) & 1) == 0) s.wantLock = true;  // held: once a press

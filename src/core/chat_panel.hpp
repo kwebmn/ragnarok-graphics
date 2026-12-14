@@ -491,6 +491,15 @@ bool hasSelection(const Show& sh);  // words chosen (two places apart)
 // 3.0.26-beta.15: the keys walk (the walk mode's or the battle mode's, typing closed) - the classic line grey, «Ходьба»
 // in it; not while the whisper's name field has them (the game's focus there: they type the name)
 bool keysWalk(const Input& in);
+// 3.0.26-beta.27 (the MCP check 15.12: the walk mode swallowed the letters typed into the whisper's name field): where
+// the game's focus is - nowhere, the chat's words line, its whisper's name field, another field of the game's
+enum class Focus { None, Words, Name, Other };
+// The world's keys (walking, Space acting, the arrows, the 3D view's) - with no field's focus or the words line's alone;
+// the name field keeps its letters, Space and arrows, as the game's other fields do
+bool worldKeys(Focus f);
+// Tab or the chip out of the whisper's name field: with a name in it the words for that person come next - the walk
+// mode's typing opened (as a click on a name opens it); an empty one goes back near, the keys walking
+bool typeAfterName(const Input& in);
 // A row as its line's serial and its row in that line (Anchor) and back (-1 gone) - the chosen words' ends kept
 // while the rows are made again
 Anchor anchorAt(const std::vector<Row>& rows, const std::vector<uint32_t>& serials, int row);

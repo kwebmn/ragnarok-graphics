@@ -731,6 +731,17 @@ bool focusInChat() {
     return focus == 0 || focus == wordsEdit() || focus == nameEdit();
 }
 
+// 3.0.26-beta.27 (the MCP check 15.12: «Te» typed into the whisper's name field came nowhere in the walk mode): the
+// world's keys leave the name field its letters, Space and arrows (core chatpanel::worldKeys)
+bool keysToWorld() {
+    const uint32_t focus = read32(kFocus);
+    const cp::Focus f = focus == 0              ? cp::Focus::None
+                        : focus == wordsEdit() ? cp::Focus::Words
+                        : focus == nameEdit()  ? cp::Focus::Name
+                                               : cp::Focus::Other;
+    return cp::worldKeys(f);
+}
+
 void clearLine() {
     if (ownLine(state())) {  // 3.0.26-beta.3
         state().line.clear();
@@ -852,6 +863,8 @@ void nextChannel(State& s) {
     const cp::Input& in = s.input;
     if (in.whisperFocus) {
         giveKeys(wordsEdit());
+        // 3.0.26-beta.27: a name typed - the walk mode's letters type the words to it next, not walk
+        if (cp::typeAfterName(in)) walkmodewin::typeNow();
     } else if (!in.whisper.empty()) {
         setName(s, "");
         write32(kMode, 0);

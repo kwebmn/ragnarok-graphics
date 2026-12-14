@@ -56,7 +56,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
         return true;
     }
     if (!s.focus || (s.top < 0 && !s.carry)) return false;
-    if (!chatwin::inputEmpty() || !chatwin::focusInChat()) {  // words in the chat line: theirs
+    if (!chatwin::inputEmpty() || !chatwin::keysToWorld()) {  // words in the chat line: theirs
         release(s, "words in the chat line");
         return false;
     }

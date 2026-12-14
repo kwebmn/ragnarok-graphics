@@ -1191,3 +1191,28 @@ TEST(chat_name_field_with_the_keys_is_not_walking) {
     in.whisperFocus = true;
     CHECK(!keysWalk(in));
 }
+
+// The MCP check 15.12 (chat_name_keys_26b15): the walk mode on, the chip turned to «Whisper» - the name field's caret
+// blinked, the line white, but the letters typed came nowhere: the walk mode took the name field for the chat's line
+// (chatwin::focusInChat) and swallowed them. The world's keys (walking, Space acting, the arrows, the 3D view's) are
+// no field's or the chat's words line's alone - a name's field keeps its own, as the game's other fields do
+TEST(chat_world_keys_leave_the_whisper_name_field_its_letters) {
+    CHECK(worldKeys(Focus::None));
+    CHECK(worldKeys(Focus::Words));
+    CHECK(!worldKeys(Focus::Name));
+    CHECK(!worldKeys(Focus::Other));
+}
+
+// ... and out of the name field by Tab or the chip: a name in it - the words for that person come next, the walk mode's
+// typing opened (as a click on a name opens it, 3.0.26-beta.12); an empty one - back near, the keys walk again
+TEST(chat_leaving_the_name_field_with_a_name_types_the_words) {
+    Input in;
+    in.whisperFocus = true;
+    in.whisper = "TestHD";
+    CHECK(typeAfterName(in));
+    in.whisper.clear();
+    CHECK(!typeAfterName(in));
+    in.whisperFocus = false;
+    in.whisper = "TestHD";
+    CHECK(!typeAfterName(in));  // the words line's own Tab: the channel round, not this
+}

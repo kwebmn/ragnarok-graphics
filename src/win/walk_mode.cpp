@@ -62,14 +62,15 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
             s.skipChar = false;
             return true;
         }
-        // the mode walking and the chat's field in focus: no letter goes into it
-        return s.mode.on() && !s.mode.typing() && inGameWorld() && chatwin::focusInChat();
+        // the mode walking and the chat's words line in focus: no letter goes into it (3.0.26-beta.27: the whisper's
+        // name field keeps its letters - the MCP check 15.12, «Te» typed there came nowhere)
+        return s.mode.on() && !s.mode.typing() && inGameWorld() && chatwin::keysToWorld();
     }
     // 3.0.26-beta.8: Alt+Enter (a system key: the guild's send) ends the mode's typing as Enter does
     const bool altEnter = m == WM_SYSKEYDOWN && wp == VK_RETURN;
     if (m != WM_KEYDOWN && m != WM_KEYUP && !altEnter) return false;
     if (m == WM_KEYDOWN) s.skipChar = false;  // a layout whose ` gives no letter (a dead key): nothing else skipped
-    if (!inGameWorld() || !chatwin::focusInChat()) return false;  // the login, a name's or a number's field: theirs
+    if (!inGameWorld() || !chatwin::keysToWorld()) return false;  // the login, a name's or a number's field: theirs
     walkmode::Key k;
     k.vk = unsigned(wp);
     k.scan = unsigned((lp >> 16) & 0xFF);
