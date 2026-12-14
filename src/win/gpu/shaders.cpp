@@ -4689,7 +4689,14 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 if (climb > 0.0) {
                     float perPixel = max(0.5 * length(d - u), 1e-3);
                     int down = int(min(max(above, 0.0) / perPixel + 3.0 * sc, 80.0));
-                    float lb = dot(sceneColor.Load(int3(clamp(wp + int2(0, down), int2(0, 0), m), 0)).rgb, lw);
+                    // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers: the snow up a
+                    // wall's foot in upright streaks - each column lit by the one ground pixel under it, the grass's
+                    // grain drawn up the wall): the light under it from seven pixels across, 2 of the scale's apart
+                    float lb = 0.0;
+                    [unroll] for (int k7 = -3; k7 <= 3; ++k7)
+                        lb += dot(sceneColor.Load(int3(clamp(wp + int2(int(float(k7) * 2.0 * sc), down), int2(0, 0), m),
+                                                       0)).rgb, lw);
+                    lb *= 1.0 / 7.0;
                     litBelow = smoothstep(0.35, 1.05, lb / max(around, 0.04)) * (0.4 + 0.6 * smoothstep(0.1, 0.4, lb));
                 }
                 driftWhole = driftCover;
