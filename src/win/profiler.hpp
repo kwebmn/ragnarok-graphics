@@ -6,6 +6,11 @@
 
 namespace uagfx::win {
 
+// 3.0.26-beta.26 (R-84HRND: a drop after the game's loop stood 1 min 30 s - where it stood, its report could not say):
+// the newest stall the watch told (below) - when it ended (GetTickCount), how long, where the game's thread stood (its
+// tally's words, "MsgWaitForMultipleObjectsEx from DDRAW.dll 99.0%, ..."); false: none told yet. Any thread.
+bool lastStall(uint32_t& endMs, uint32_t& stillMs, std::string& where);
+
 // 0.87, [debug] profile: samples the game's thread about a thousand times a second from a thread of its own - the
 // game's thread stopped for the moment of reading where it is (and a little of its stack, for the uaRO.exe place
 // that called into another module), then let go before anything else - and writes the tally (core/sample_profile.hpp)

@@ -129,3 +129,19 @@ TEST(profile_tallies_our_own_functions_by_their_own_time) {
                                 "+0x3000c0 14.3%") != std::string::npos;
     CHECK(found);
 }
+
+TEST(profile_where_tells_the_tallys_places_and_keeps_them) {
+    // 3.0.26-beta.26 (R-84HRND): a stall's places while it lasts, for a drop's report - the words of the report's first
+    // line after its head, the tally kept for its own report at the stall's end
+    profile::Tally t;
+    t.setModules({{"uaRO.exe", 0x400000, 0x300000}, {"ntdll.dll", 0x77000000, 0x100000}}, 0);
+    CHECK_EQ(t.where(), std::string());
+    for (int k = 0; k < 3; ++k) t.add({0x77001234, 0x559800, "MsgWaitForMultipleObjectsEx", -1});
+    t.add({0x77001300, 0x510ff5, "Sleep", -1});
+    CHECK_EQ(t.where(), std::string("MsgWaitForMultipleObjectsEx 75.0%, Sleep 25.0%"));
+    CHECK_EQ(t.where(1), std::string("MsgWaitForMultipleObjectsEx 75.0%"));
+    CHECK_EQ(t.samples(), size_t(4));
+    const std::vector<std::string> lines = t.report("the game's thread", "stood still 9.0 s");
+    CHECK_EQ(lines[0],
+             std::string("the game's thread: stood still 9.0 s - MsgWaitForMultipleObjectsEx 75.0%, Sleep 25.0%"));
+}

@@ -223,6 +223,84 @@ TEST(trail_the_loops_long_pause_before_a_drop_is_told) {
     CHECK_EQ(u.takeDrop().gapMs, 0u);
 }
 
+// 3.0.26-beta.26 (R-84HRND: the game's loop stood 1 min 30 s with its window behind, then the map server's read
+// failed - why it stood, the drop alone could not say): Windows' clock without sleep beside the game's - the part
+// of the pause the computer slept through told, the part awake left for the watchers (the drop told at once still:
+// the game's «Disconnected» box reads it as it comes up)
+TEST(trail_a_pause_the_computer_slept_through_says_so) {
+    nettrail::Trail t;
+    login(t, 0, 100);
+    for (uint32_t ms = 1000; ms <= 3000; ms += 100) t.polled(ms, Mode::Game, true, 500000 + ms);
+    t.polled(93000, Mode::Game, true, 505000);  // 90 s by the game's clock, 2 s awake: 88 s asleep
+    t.received(93400, 108, 0, 0);
+    t.closed(93400, 108, Closer::AfterRecv);
+    t.polled(93400, Mode::Game, false, 505400);
+    CHECK(t.dropPending(93400));
+    nettrail::Drop d = t.takeDrop();
+    CHECK_EQ(d.gapMs, 90000u);
+    CHECK(d.sleepKnown);
+    CHECK_EQ(d.sleptMs, 88000u);
+    CHECK_EQ(nettrail::awakeOf(d), 2000u);  // too short to ask the watchers about
+    CHECK(has(t.summary(d, ""), "не опитувала мережу 1 хв 30 с. З цієї паузи комп'ютер спав 1 хв 28 с."));
+    CHECK(has(t.text(d, nettrail::Clock{}, "v", {}), "the computer asleep 1 min 28 s of it"));
+    // asleep a part, the rest the whole game stood: both told
+    d.sleptMs = 30000, d.wholeMs = 60000;
+    CHECK_EQ(nettrail::awakeOf(d), 60000u);
+    CHECK(has(t.summary(d, ""), "комп'ютер спав 30,0 с. Стояла вся гра, усі її потоки, 1 хв 00 с."));
+}
+
+TEST(trail_a_long_pause_awake_tells_what_stood) {
+    nettrail::Trail t;
+    login(t, 0, 100);
+    for (uint32_t ms = 1000; ms <= 3000; ms += 100) t.polled(ms, Mode::Game, true, 7000 + ms);
+    t.polled(93000, Mode::Game, true, 100000);  // awake all the while
+    t.received(93400, 108, 0, 0);
+    t.closed(93400, 108, Closer::AfterRecv);
+    t.polled(93400, Mode::Game, false, 100400);
+    nettrail::Drop d = t.takeDrop();
+    CHECK(d.sleepKnown && d.sleptMs == 0);
+    CHECK_EQ(nettrail::awakeOf(d), 90000u);
+    CHECK(has(t.summary(d, ""), "Комп'ютер при цьому не спав."));
+    CHECK(!has(t.summary(d, ""), "спав 1"));
+    CHECK(has(t.text(d, nettrail::Clock{}, "v", {}), "the computer awake all the while"));
+    d.wholeMs = 89500;  // the trail's own watcher thread stood too: the whole game
+    CHECK(has(t.summary(d, ""), "Комп'ютер при цьому не спав. Стояла вся гра, усі її потоки, 1 хв 29 с."));
+    CHECK(has(t.text(d, nettrail::Clock{}, "v", {}),
+              "the whole game stood - the trail's watcher thread too, 1 min 29 s"));
+    d.wholeMs = 0;
+    d.stoodAt = "MsgWaitForMultipleObjectsEx from DDRAW.dll 99.0%, Sleep from DDRAW.dll 1.0%";
+    CHECK(has(t.summary(d, ""), "Потік гри стояв у MsgWaitForMultipleObjectsEx from DDRAW.dll 99.0%."));
+    CHECK(has(t.text(d, nettrail::Clock{}, "v", {}), "the game's thread stood in MsgWaitForMultipleObjectsEx from "
+                                                       "DDRAW.dll 99.0%, Sleep from DDRAW.dll 1.0%"));
+    // no clock without sleep given (as before): nothing said of the computer's sleep
+    nettrail::Trail u;
+    login(u, 0, 100);
+    for (uint32_t ms = 1000; ms <= 3000; ms += 100) u.polled(ms, Mode::Game, true);
+    u.polled(93000, Mode::Game, true);
+    u.received(93400, 108, 0, 0);
+    u.closed(93400, 108, Closer::AfterRecv);
+    u.polled(93400, Mode::Game, false);
+    const nettrail::Drop e = u.takeDrop();
+    CHECK(!e.sleepKnown && e.sleptMs == 0);
+    CHECK_EQ(nettrail::awakeOf(e), 90000u);  // all of it, as far as known
+    CHECK(!has(u.summary(e, ""), "спав"));
+}
+
+TEST(trail_a_short_pause_tells_no_cause) {
+    nettrail::Trail t;
+    login(t, 0, 100);
+    for (uint32_t ms = 1000; ms <= 3000; ms += 100) t.polled(ms, Mode::Game, true, 7000 + ms);
+    t.polled(5500, Mode::Game, true, 7000 + 3100);  // 2.5 s (a map's load), 2.4 s of it asleep by the clocks
+    t.received(5600, 108, 0, 0);
+    t.closed(5600, 108, Closer::AfterRecv);
+    t.polled(5600, Mode::Game, false, 7000 + 3200);
+    CHECK(t.dropPending(5600));
+    const nettrail::Drop d = t.takeDrop();
+    CHECK_EQ(d.gapMs, 2500u);
+    CHECK(has(t.summary(d, ""), "не опитувала мережу"));
+    CHECK(!has(t.summary(d, ""), "спав"));  // under kCauseFromMs: no cause told
+}
+
 TEST(trail_keeps_its_newest_events_and_connections) {
     nettrail::Trail t;
     for (uint32_t k = 0; k < 300; ++k) {
