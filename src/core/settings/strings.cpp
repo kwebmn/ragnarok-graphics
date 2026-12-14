@@ -11331,6 +11331,19 @@ constexpr Entry kTexts[] = {
      "ввімкнено, там, де лежить зимовий сніг, сяйво малюється золотом. Вимкнено — як у грі.",
      "Свечение Assumptio — это белый свет поверх персонажа, и на белом зимнем снегу его не видно. Когда "
      "включено, там, где лежит зимний снег, свечение рисуется золотом. Выключено — как в игре."},
+    // 3.0.26-beta.24 (the owner 14.12: «когда делаю обкаст в пронтере через блесинг мастера то асумтио не видно»)
+    {Text::FxFixAssumptioGlow, "Assumptio's glow from buffer NPCs", "Сяйво Assumptio від NPC-баферів",
+     "Свечение Assumptio от NPC-баферов"},
+    {Text::FxFixAssumptioGlowHint,
+     "A buffer NPC (the Blessing Master in Prontera) shows Assumptio's cast before it gives the status, and the game "
+     "takes the glow off as the status comes - only the icon is left. With this on, the glow stays while Assumptio "
+     "lasts. Off: as the game shows it.",
+     "NPC-бафер (Blessing Master у Пронтері) показує каст Assumptio раніше, ніж дає статус, і гра знімає сяйво, "
+     "щойно статус приходить, — лишається тільки значок. Коли ввімкнено, сяйво тримається, доки діє Assumptio. "
+     "Вимкнено — як у грі.",
+     "NPC-бафер (Blessing Master в Пронтере) показывает каст Assumptio раньше, чем даёт статус, и игра снимает "
+     "свечение, как только приходит статус, — остаётся только значок. Когда включено, свечение держится, пока "
+     "действует Assumptio. Выключено — как в игре."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

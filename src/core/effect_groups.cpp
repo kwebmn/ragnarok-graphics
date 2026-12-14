@@ -123,6 +123,7 @@ const Member kMembers[] = {
     {"no_game_fog", GameFixes, 1, &E::noGameFog},  // 2.6.10
     {"fix_negative", GameFixes, 1, &E::fixNegative},  // 3.0.18-beta.229
     {"fix_glow_square", GameFixes, 1, &E::fixGlowSquare},  // 3.0.24-beta.146
+    {"fix_assumptio_glow", GameFixes, 1, &E::fixAssumptioGlow},  // 3.0.26-beta.24
 };
 
 // A group's strength works on these of its effects (each up to its own most).
@@ -166,6 +167,7 @@ const OldMember kOldMembers[] = {
     {OldFixes, &E::smoothLight},    {OldFixes, &E::softParticles},  {OldFixes, &E::mapFade},
     {OldFixes, &E::noGameFog},      {OldFixes, &E::noServerNight},  {OldFixes, &E::fixNegative},
     {OldFixes, &E::fixGlowSquare},  // 3.0.24-beta.146
+    {OldFixes, &E::fixAssumptioGlow},  // 3.0.26-beta.24
     {OldLight, &E::torch},          {OldLight, &E::smoke},          {OldLight, &E::lamps},
     {OldLight, &E::torchShadows},  // 3.0.16-beta.16
     {OldLight, &E::fireLight},      {OldLight, &E::fireflies},      {OldLight, &E::mapGlows},

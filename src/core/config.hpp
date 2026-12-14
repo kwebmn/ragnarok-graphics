@@ -564,6 +564,10 @@ struct EffectSettings {
     // in its pool, the quad's see-through texels then the vertex colour (core/effect_exe presetLeftOver; win/
     // effect_hook). A fix, in every set.
     bool fixGlowSquare = true;
+    // 3.0.26-beta.24 (the owner 14.12: the Blessing Master's Assumptio - its icon, no glow): the glow kept as the
+    // status comes after the skill's cast - a buffer NPC's order (skilleffect, then sc_start); the game takes the
+    // glow off as the status comes on (core/assumptio_exe; win/assumptio_patch). A fix, in every set.
+    bool fixAssumptioGlow = true;
     // 0.84: round characters - the torches' light across a character as if it were round (0.79 with the rim light;
     // now its own switch). Off by default.
     bool roundLight = false;

@@ -65,7 +65,8 @@ Group group(Area area, Text name, std::vector<Said> rows) {
 const char* const kDetailBoxes[] = {"no_server_night", "morning_fog",  "aura_portals", "footprints",  "round_light",
                                     "hit_flash",       "death_flash",  "body_tints",   "body_stamp",  "map_glows",
                                     "glint",           "ground_seams", "tree_tints",   "dew",
-                                    "trodden_paths",   "trodden_grass"};  // 3.0.25-beta.3
+                                    "trodden_paths",   "trodden_grass",  // 3.0.25-beta.3
+                                    "fix_assumptio_glow"};  // 3.0.26-beta.24: «Game fixes»' seven basic rows full
 struct EffectNeed {
     const char* key;
     const char* needs;
