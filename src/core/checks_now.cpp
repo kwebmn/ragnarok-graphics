@@ -8,6 +8,49 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.26-beta.27 (the MCP check 15.12: in the walk mode the letters typed into the whisper's name field came
+        // nowhere)
+        {"chat_name_keys_26b27", "3.0.26-beta.27", "interface.walk_mode",
+         {"Walk mode: a whisper's name typed in its field, then the words",
+          "Режим ходьби: ім'я для шепоту пишеться в полі, потім слова",
+          "Режим ходьбы: имя для шёпота пишется в поле, потом слова"},
+         {"With «Walk mode (` key)» on and the classic chat, click the channel chip at the chat's line until it says "
+          "«Whisper»: the caret blinks in the name field at the left, the line white. Type a name - every letter "
+          "goes into the field (W A S D too: the character stays), Space and the arrows are the field's. Tab: the "
+          "caret in the words, and the letters type them without Enter; Enter sends the whisper. With the name field "
+          "empty the chip once more - «Near», the line grey and the keys walk. Before, the letters typed into the "
+          "name field came nowhere.",
+          "З увімкненим «Режим ходьби (клавіша `)» і класичним чатом клацайте чип каналу біля рядка, доки не стане "
+          "«Шепіт»: курсор блимає в полі імені ліворуч, рядок білий. Наберіть ім'я — кожна літера йде в поле (і W A "
+          "S D: персонаж стоїть), пробіл і стрілки — поля. Tab — курсор у словах, і літери пишуть їх без Enter; "
+          "Enter надсилає шепіт. З порожнім полем імені чип ще раз — «Поруч», рядок сірий, клавіші ходять. Раніше "
+          "літери в полі імені пропадали.",
+          "С включённым «Режим ходьбы (клавиша `)» и классическим чатом щёлкайте чип канала у строки, пока не станет "
+          "«Шёпот»: курсор мигает в поле имени слева, строка белая. Наберите имя — каждая буква идёт в поле (и W A S "
+          "D: персонаж стоит), пробел и стрелки — поля. Tab — курсор в словах, и буквы пишут их без Enter; Enter "
+          "отправляет шёпот. С пустым полем имени чип ещё раз — «Рядом», строка серая, клавиши ходят. Раньше буквы в "
+          "поле имени пропадали."}},
+        // 3.0.26-beta.27 (the MCP check 15.12: the server's «Night Mode is already active» made a «Server» tab at each
+        // entry)
+        {"server_whisper_26b27", "3.0.26-beta.27", "interface.chat_person_tabs",
+         {"The server's own whisper at the entry: no «Server» tab",
+          "Власний шепіт сервера під час входу: без вкладки «Server»",
+          "Собственный шёпот сервера при входе: без вкладки «Server»"},
+         {"Enter the game at night (the server says «Night Mode is already active» by a whisper from «Server»): no "
+          "«Server» tab after «Whisper» and no number on «Whisper»; the line in «All» as one dim row with the game's "
+          "short ones, and in «Events». A tab added by «+» (e.g. «Announcements») stays in the row after a restart, "
+          "until someone whispers you (a person's tab comes first in a narrow chat). Before, each entry made a "
+          "«Server 1» tab that pushed the own tabs and «+» out of the row.",
+          "Увійдіть у гру вночі (сервер каже «Night Mode is already active» шепотом від «Server»): після «Шепіт» "
+          "немає вкладки «Server», на «Шепіт» немає числа; рядок в «Усі» — одним тьмяним рядком із короткими рядками "
+          "гри, і в «Події». Вкладка, додана «+» (напр. «Оголошення»), лишається в ряду після перезапуску, доки вам "
+          "не шепнуть (вкладка людини йде першою у вузькому чаті). Раніше кожен вхід давав вкладку «Server 1», що "
+          "витісняла свої вкладки й «+» з ряду.",
+          "Войдите в игру ночью (сервер говорит «Night Mode is already active» шёпотом от «Server»): после «Шёпот» "
+          "нет вкладки «Server», на «Шёпот» нет числа; строка во «Все» — одной тусклой строкой с короткими строками "
+          "игры, и в «События». Вкладка, добавленная «+» (напр. «Объявления»), остаётся в ряду после перезапуска, "
+          "пока вам не шепнут (вкладка человека идёт первой в узком чате). Раньше каждый вход давал вкладку «Server "
+          "1», которая вытесняла свои вкладки и «+» из ряда."}},
         // 3.0.24-beta.158 (6.12, the owner's «давай» to my offer to cut it to what is still open): 156
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
@@ -91,38 +134,6 @@ const std::vector<Check>& all() {
           "перезапуска): Alt+O → «Скорость и экран» → «Экран» → «Самые светлые места в HDR». На 100 % огни и вспышки "
           "умений — как раньше, до двух белых; на 0 % ни одна не ярче белого, остальная картинка та же. Действует "
           "сразу. uaro-graphics.log: «settings: uaro-graphics.ini changed: hdr_highlights 100 -> 0»."}},
-        {"chat_guild_26b2", "3.0.26-beta.2", "interface.chat",
-         {"The guild's words in the chat's «Guild»",
-          "Слова гільдії у вкладці чату «Гільдія»",
-          "Слова гильдии во вкладке чата «Гильдия»"},
-         {"A character in a guild, the new chat on: a guildmate's words and your own to the guild (Tab in the chat "
-          "line until the channel is the guild's, then Enter) come as «[Guild] Name: words» in the guild's colour, in "
-          "«All» and in «Guild». Before they came as the game's own lines - «Guild» stayed empty. «Party» and "
-          "«Whisper» as before.",
-          "Персонаж у гільдії, новий чат увімкнено: слова гільдійця і ваші в гільдію (Tab у рядку чату, доки канал не "
-          "стане гільдійським, потім Enter) приходять як «[Гільдія] Ім'я: слова» кольором гільдії — в «Усі» і в "
-          "«Гільдія». Раніше вони приходили як власні рядки гри — «Гільдія» лишалася порожньою. «Група» і «Шепіт» — "
-          "як раніше.",
-          "Персонаж в гильдии, новый чат включён: слова согильдийца и ваши в гильдию (Tab в строке чата, пока канал "
-          "не станет гильдейским, затем Enter) приходят как «[Гильдия] Имя: слова» цветом гильдии — во «Все» и в "
-          "«Гильдия». Раньше они приходили как собственные строки игры — «Гильдия» оставалась пустой. «Группа» и "
-          "«Шёпот» — как раньше."}},
-        {"space_types_26b2", "3.0.26-beta.2", "",
-         {"Space in the empty chat line types",
-          "Пробіл у порожньому рядку чату пише",
-          "Пробел в пустой строке чата пишет"},
-         {"Without the walk mode, in a town beside an NPC: send a line in the chat, then press Space with the line "
-          "empty - a space goes into the line; no talk with the NPC, no walk to it. «Space acts» (Alt+O → «Controls» "
-          "→ «Keys») is now off by default; switched on, Space with the empty line acts again - uaro-graphics.log "
-          "«keys: Space acts on MAP ...». In the walk mode (`) Space attacks as before.",
-          "Без режиму ходьби, у місті біля NPC: надішліть рядок у чат, потім натисніть пробіл, коли рядок порожній, — "
-          "у рядок іде пробіл; ні розмови з NPC, ні ходу до нього. «Пробіл — дія» (Alt+O → «Керування» → «Клавіші») "
-          "тепер типово вимкнено; увімкнений — пробіл у порожньому рядку знову діє, у uaro-graphics.log «keys: Space "
-          "acts on MAP ...». У режимі ходьби (`) пробіл б'є, як і раніше.",
-          "Без режима ходьбы, в городе рядом с NPC: отправьте строку в чат, затем нажмите пробел, когда строка пуста, "
-          "— в строку идёт пробел; ни разговора с NPC, ни хода к нему. «Пробел — действие» (Alt+O → «Управление» → "
-          "«Клавиши») теперь по умолчанию выключен; включённый — пробел в пустой строке снова действует, в "
-          "uaro-graphics.log «keys: Space acts on MAP ...». В режиме ходьбы (`) пробел бьёт, как и раньше."}},
         // 3.0.26-beta.3 (the chat's way B, approved 13.12 - «Б», «стрелки работают в чате когда там курсор»,
         // «следующий канал»): the chat's own line, one owner of the keys
         {"chat_own_line_26b3", "3.0.26-beta.3", "interface.chat_own_line",
@@ -156,40 +167,6 @@ const std::vector<Check>& all() {
           "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
           "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
           "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
-        // 3.0.26-beta.15 (the owner 13.12 on .14: «курсор в чате, хотя там и активный чат но полоска стала серенькой»)
-        {"chat_name_keys_26b15", "3.0.26-beta.15", "interface.walk_mode",
-         {"Walk mode: the chat's line white while the whisper's name field has the caret",
-          "Режим ходьби: рядок чату білий, поки курсор у полі імені для шепоту",
-          "Режим ходьбы: строка чата белая, пока курсор в поле имени для шёпота"},
-         {"With «Walk mode (` key)» on and the classic chat, turn the channel chip at the chat's line to «Whisper» "
-          "(click it until it says so): the caret blinks in the name field at the left. The line is white now, "
-          "without «Walking · Enter: type», and the letters type the name. Back to «All»: the line grey again while "
-          "the keys walk.",
-          "З увімкненим «Режим ходьби (клавіша `)» і класичним чатом перемкніть чип каналу біля рядка на «Шепіт» "
-          "(клацайте, доки не з'явиться): курсор блимає в полі імені ліворуч. Рядок тепер білий, без «Ходьба · Enter "
-          "— писати», і літери пишуть ім'я. Назад на «Усі» — рядок знову сірий, поки клавіші ходять.",
-          "С включённым «Режим ходьбы (клавиша `)» и классическим чатом переключите чип канала у строки на «Шёпот» "
-          "(щёлкайте, пока не появится): курсор мигает в поле имени слева. Строка теперь белая, без «Ходьба · Enter "
-          "— писать», и буквы пишут имя. Обратно на «Все» — строка снова серая, пока клавиши ходят."}},
-        // 3.0.26-beta.13 (R-B3F24Y, R-QCJNUC: a quick restart's held entry stood still while the game was behind)
-        {"entry_behind_26b13", "3.0.26-beta.13", "connection.entry_pause",
-         {"Back into the game right after closing it, with the game behind other windows",
-          "Знову в гру одразу після закриття, коли гра за іншими вікнами",
-          "Снова в игру сразу после закрытия, когда игра за другими окнами"},
-         {"Close the game on a map and start it again at once; enter with «Straight into the game» (or a "
-          "character's «Enter»). The veil «Entering the game…» counts down up to half a minute - switch to another "
-          "window (Alt+Tab) or minimise the game meanwhile. When the count ends, the character goes onto the map by "
-          "itself, unseen - no «Disconnected from Server.» a minute on (uaro-graphics.log: «map entry: the "
-          "character's selection sent» while the game is behind).",
-          "Закрийте гру на карті й одразу запустіть знову; увійдіть через «Одразу в гру» (або «Увійти» персонажа). "
-          "Завіса «Вхід у гру…» відлічує до пів хвилини — тим часом перейдіть в інше вікно (Alt+Tab) або згорніть "
-          "гру. Коли відлік скінчиться, персонаж сам виходить на карту, навіть невидимо — без «Disconnected from "
-          "Server.» за хвилину (uaro-graphics.log: «map entry: the character's selection sent», поки гра позаду).",
-          "Закройте игру на карте и сразу запустите снова; войдите через «Сразу в игру» (или «Войти» персонажа). "
-          "Завеса «Вход в игру…» отсчитывает до полуминуты — тем временем перейдите в другое окно (Alt+Tab) или "
-          "сверните игру. Когда отсчёт кончится, персонаж сам выходит на карту, даже невидимо — без «Disconnected "
-          "from Server.» через минуту (uaro-graphics.log: «map entry: the character's selection sent», пока игра "
-          "позади)."}},
         // 3.0.26-beta.7 (the chat's way B, stage 5b; the owner 13.12: the ten modern ones «надо»)
         {"chat_select_26b7", "3.0.26-beta.7", "",
          {"Chat: mouse selection, items, the name menu, the blocked list, after a teleport",
@@ -223,38 +200,21 @@ const std::vector<Check>& all() {
           "него не видны. 6) В режиме боя (/bm) держите Enter через разговор телепортиста до самого телепорта: на "
           "новой карте буквы — скилы, чат закрыт; с крылом так же; без /bm стрелки ведут персонажа. "
           "uaro-graphics.log: «chat: Enter kept»."}},
-        // 3.0.26-beta.6 (the chat's way B, stage 5a; the owner 13.12: the ten modern ones «надо»)
-        {"chat_tabs_26b6", "3.0.26-beta.6", "interface.chat_person_tabs",
-         {"Whisper tabs, your name, new lines, times, own tabs",
-          "Вкладки шепоту, ваше ім'я, нові рядки, час, свої вкладки",
-          "Вкладки шёпота, ваше имя, новые строки, время, свои вкладки"},
-         {"1) Someone whispers you: a tab with their name after «Whisper» (four at most, they never move), a number "
-          "on it while unread. A click: their whispers alone, the line set to whisper them; a right click → «Close "
-          "the tab». 2) Someone writes your character's name near, in the party or the guild: a gold mark left of the "
-          "line and a soft chime (Alt+O → «Interface» → «Chat» → «Your name in the chat»: «A mark» - no sound). "
-          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime». 3) Scroll up and wait "
-          "for new lines: the rows you read stay still, the pill at the bottom right says «N new ↓», a click takes "
-          "you down. 4) Alt+O → «Interface» → «Chat» → «Times before the lines»: «14:32» before each line. 5) «+» "
-          "after the tabs: «System», «Loot», «Announcements» - a tab with those lines alone, kept after a restart; a "
-          "right click closes it.",
-          "1) Вам шепочуть: після «Шепіт» з'являється вкладка з ім'ям (до чотирьох, вони не переставляються), на ній "
-          "число, поки не прочитано. Клік — лише шепіт цієї людини, рядок уже шепоче їй; правий клік → «Закрити "
-          "вкладку». 2) Хтось пише ім'я вашого персонажа поруч, у групі чи гільдії: золота риска ліворуч від рядка й "
-          "тихий дзвіночок (Alt+O → «Інтерфейс» → «Чат» → «Ваше ім'я в чаті»: «Позначка» — без звуку). "
-          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime». 3) Прокрутіть угору й "
-          "дочекайтеся нових рядків: прочитане не з'їжджає, праворуч унизу «N нових ↓», клік — донизу. 4) Alt+O → "
-          "«Інтерфейс» → «Чат» → «Час перед рядками»: «14:32» перед кожним рядком. 5) «+» після вкладок: «Система», "
-          "«Підібране», «Оголошення» — вкладка лише з такими рядками, лишається після перезапуску; правий клік "
-          "закриває.",
-          "1) Вам шепчут: после «Шёпот» появляется вкладка с именем (до четырёх, они не переставляются), на ней "
-          "число, пока не прочитано. Клик — только шёпот этого человека, строка уже шепчет ему; правый клик → "
-          "«Закрыть вкладку». 2) Кто-то пишет имя вашего персонажа рядом, в группе или гильдии: золотая черта слева "
-          "от строки и тихий колокольчик (Alt+O → «Интерфейс» → «Чат» → «Ваше имя в чате»: «Отметка» — без звука). "
-          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime». 3) Прокрутите вверх и "
-          "дождитесь новых строк: прочитанное не съезжает, справа внизу «N новых ↓», клик — вниз. 4) Alt+O → "
-          "«Интерфейс» → «Чат» → «Время перед строками»: «14:32» перед каждой строкой. 5) «+» после вкладок: "
-          "«Система», «Подобранное», «Объявления» — вкладка только с такими строками, остаётся после перезапуска; "
-          "правый клик закрывает."}},
+        // 3.0.26-beta.6 (the chat's way B, stage 5a): of its five, the whisper tabs, «N new», the times and the own
+        // tabs seen working 15.12 (MCP, mntrade) - the name's mark left
+        {"chat_mention_26b6", "3.0.26-beta.6", "interface.chat_mention",
+         {"Your character's name in another one's line: a gold mark",
+          "Ім'я вашого персонажа в чужому рядку: золота риска",
+          "Имя вашего персонажа в чужой строке: золотая черта"},
+         {"Someone writes your character's name near, in the party or the guild: a gold mark left of the line and a "
+          "soft chime (Alt+O → «Interface» → «Chat» → «Your name in the chat»: «A mark» - no sound). "
+          "uaro-graphics.log: «chat: one's own name in another one's line - marked, a chime».",
+          "Хтось пише ім'я вашого персонажа поруч, у групі чи гільдії: золота риска ліворуч від рядка й тихий "
+          "дзвіночок (Alt+O → «Інтерфейс» → «Чат» → «Ваше ім'я в чаті»: «Позначка» — без звуку). uaro-graphics.log: "
+          "«chat: one's own name in another one's line - marked, a chime».",
+          "Кто-то пишет имя вашего персонажа рядом, в группе или гильдии: золотая черта слева от строки и тихий "
+          "колокольчик (Alt+O → «Интерфейс» → «Чат» → «Ваше имя в чате»: «Отметка» — без звука). uaro-graphics.log: "
+          "«chat: one's own name in another one's line - marked, a chime»."}},
         // 3.0.26-beta.5 (the chat's way B, stage 4; the owner 13.12: «Б», the default «Класичний»): the looks
         {"chat_look_26b5", "3.0.26-beta.5", "interface.chat_look",
          {"The chat's «Classic» look, as the original's",
