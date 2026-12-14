@@ -11,7 +11,7 @@ namespace uagfx::settings {
 constexpr int kLayoutChecks = 44;  // 3.0.25-beta.13: the seasons' 28; .14 29 (the game's sakura); .15 31; .21 33
                                     // (the snowmen, Lutie's tune); .35 36 (the drifts); .44 37 (the ripples on the
                                     // roads); .46 43 (the tree in five more towns, the first star, the hats, the
-                                    // sleigh, its trail and bells); 3.0.26-beta.19 44 (Assumptio in gold)
+                                    // sleigh, its trail and bells); 3.0.26-beta.19 44 (Assumptio on the snow)
 struct EffectLayout {
     const char* box;
     const char* checks[kLayoutChecks];
