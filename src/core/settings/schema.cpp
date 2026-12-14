@@ -1091,6 +1091,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxFixNegativeHint, "", &E::fixNegative},  // 3.0.18-beta.229
         {"effects", "fix_glow_square", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFixGlowSquare,
          Text::FxFixGlowSquareHint, "", &E::fixGlowSquare},  // 3.0.24-beta.146
+        {"effects", "fix_assumptio_glow", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxFixAssumptioGlow, Text::FxFixAssumptioGlowHint, "", &E::fixAssumptioGlow},  // 3.0.26-beta.24
         {"effects", "moon_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMoonLight,
          Text::FxMoonLightHint, "", &E::moonLight},  // 2.7.18
         {"effects", "moon_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxMoonStrength,

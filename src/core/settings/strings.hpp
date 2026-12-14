@@ -1239,6 +1239,7 @@ enum class Text : uint16_t {
     KeysWalkLine,  // 3.0.24-beta.55: «Клавіші»'s walk mode line by the player's keys ({1}-{8}: core keybinds::Bind)
     FxFixGlowSquare, FxFixGlowSquareHint,  // 3.0.24-beta.146 (R-QVKRKE): [effects] fix_glow_square
     FxSeasonHalo, FxSeasonHaloHint,  // 3.0.26-beta.19: [effects] season_halo
+    FxFixAssumptioGlow, FxFixAssumptioGlowHint,  // 3.0.26-beta.24: [effects] fix_assumptio_glow
     Count
 };
 

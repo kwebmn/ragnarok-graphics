@@ -231,6 +231,7 @@ EffectSettings effectsOff() {
     e.bloom = e.regionLooks = e.footprints = e.storms = e.grass = e.skillSparks = false;
     e.mapFade = e.noGameFog = e.noServerNight = e.roundLight = e.fixNegative = false;
     e.fixGlowSquare = false;  // 3.0.24-beta.146
+    e.fixAssumptioGlow = false;  // 3.0.26-beta.24
     // 2.4: the parts of the effects
     e.waterFoam = e.waterGlints = e.caustics = e.waterfalls = e.stepDust = e.seasonSnow = false;
     e.footprintsByGait = false;  // 3.0.25-beta.42
