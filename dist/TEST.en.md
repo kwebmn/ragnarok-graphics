@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.25 — what's new · 2026-12-14
+
+- Fixed: a skill's tip on the bar - the third line («wheel — level (1–N)», for a skill learned past level 1) stood under the dark box; the box now holds all the lines, with the bar at the top of the screen or at the bottom.
+- The path in 3.0.26-beta.24's notes corrected: «Assumptio's glow from buffer NPCs» is in Alt+O → «Full» → «Picture» → «Game fixes», under «More» (not «In detail · N ›»).
+
 # uaRO Graphics 3.0.26-beta.24 — what's new · 2026-12-14
 
 - Fixed: Assumptio's glow from the Blessing Master in Prontera - before, the icon alone, no glow. The NPC shows the cast before it gives the status, and the game took the glow off as soon as the status came. Now the glow stays while Assumptio lasts; a Priest's as before, and never two glows at once. To have it as before: Alt+O → «Picture» → «Game fixes» → «In detail · N ›» → «Assumptio's glow from buffer NPCs» - off.
