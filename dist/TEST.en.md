@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.27 — what's new · 2026-12-15
+
+- Fixed: in the walk mode (the ` key) a whisper's name could not be typed: with the chat's channel chip turned to «Whisper» the caret blinked in the name field and the line was white, but the letters went nowhere (W A S D walked the character). Now every letter, Space and the arrows go into the name field; Tab puts the caret into the words and the letters type them at once (no Enter first); Enter sends the whisper. With the name field empty the chip once more brings back «Near» and walking.
+- Fixed: the server's own whisper at the entry («( From Server ) : Night Mode is already active» at night) made a «Server» tab after «Whisper» with a number each time, and in the default chat that tab pushed your own tabs (added by «+») and the «+» itself out of the row. Whispers from «Server» are now the game's own short lines: in «All» and «Events», no tab and no number on «Whisper».
+
 # uaRO Graphics 3.0.26-beta.26 — what's new · 2026-12-14
 
 - Changed: the automatic report of a lost connection after a long pause of the game (from 5 s) now says what the pause was: how much of it the computer slept, whether the whole game stood, or where exactly the game's thread stood. The server drops a game that has not answered for about a minute - now the cause of such a pause is in the report itself.
