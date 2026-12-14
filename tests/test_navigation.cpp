@@ -157,6 +157,8 @@ TEST(rows_hide_what_the_card_cannot_do) {
     }
     CHECK(!fitsMachine("display.hdr", amd));
     CHECK(fitsMachine("display.hdr", rtx));
+    CHECK(!fitsMachine("display.hdr_highlights", amd));  // 3.0.26-beta.20: HDR's own slider with it
+    CHECK(fitsMachine("display.hdr_highlights", rtx));
     CHECK(fitsMachine("quality.msaa", amd));  // the rest everywhere
     CHECK(fitsMachine("quality.dlss", Machine{}));  // no card known (no probe): nothing hidden for it
 }
@@ -176,7 +178,8 @@ TEST(nav_the_app_holds_what_waits_for_a_start) {
         CHECK(in(k));
     for (const char* k : {"effects.grass", "effects.preset", "interface.minimap", "interface.items", "notify.whisper",
                           "view3d.vault", "quality.sharpen", "quality.msaa", "frames.vsync", "sound.output",
-                          "camera.tilt", "windows.title_name", "panel.show", "connection.patient_entry"})
+                          "camera.tilt", "windows.title_name", "panel.show", "connection.patient_entry",
+                          "display.hdr_highlights"})  // 3.0.26-beta.20: at once, while HDR is on - in the game
         CHECK(!in(k));
     // the developers': those that wait for a start, and their own page's
     for (const char* k : {"renderer.remix", "debug.state_cache", "debug.log", "debug.profile"})

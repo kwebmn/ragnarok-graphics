@@ -830,6 +830,9 @@ const std::vector<IniSetting>& iniSettings() {
          {Text::UiSharp, Text::UiSmooth}, Text::QualityUiFilter, Text::QualityUiFilterHint, ""},
         {"display", "hdr", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityHdr,
          Text::QualityHdrHint, ""},
+        // 3.0.26-beta.20 (R-WCCPRM): how much brighter than white the brightest places go in HDR
+        {"display", "hdr_highlights", Page::Quality, Control::Slider, 0, 100, 10, {}, {}, Text::QualityHdrHighlights,
+         Text::QualityHdrHighlightsHint, " %"},
         {"display", "ui_native", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityUiNative,
          Text::QualityUiNativeHint, ""},
         {"display", "crisp_text", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityCrispText,
@@ -2064,6 +2067,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "connection.entry_pause") return c.connection.entryPause ? "1" : "0";
     if (k == "display.ui_native") return c.uiNative ? "1" : "0";
     if (k == "display.hdr") return c.hdr ? "1" : "0";
+    if (k == "display.hdr_highlights") return std::to_string(c.hdrHighlights);  // 3.0.26-beta.20
     if (k == "frames.frame_generation") return c.frameGeneration ? std::to_string(c.frameGeneration) + "x" : "off";
     if (k == "frames.allow_tearing") return c.allowTearing ? "1" : "0";
     if (k == "frames.reflex") return c.reflex ? "1" : "0";  // 2.5.26

@@ -2505,3 +2505,13 @@ TEST(config_reads_the_chat_voice) {
     CHECK_EQ(noUi("chat_voice_language = en-US\nchat_voice_language = <b>\n").chatVoiceLanguage, std::string("en"));
     CHECK(noUi("chat_voice_language = uk\nchat_voice_language = de-DE\n").chatVoiceLanguage.empty());
 }
+
+// 3.0.26-beta.20 (R-WCCPRM: Magnum Break's rays white with HDR on): [display] hdr_highlights - how much brighter than
+// white the brightest places go in HDR, in % of the most (twice white); 100 by default - as before
+TEST(config_reads_the_hdr_highlights) {
+    CHECK_EQ(parseConfig("").hdrHighlights, 100);
+    CHECK_EQ(parseConfig("[display]\nhdr_highlights = 40\n").hdrHighlights, 40);
+    CHECK_EQ(parseConfig("[display]\nhdr_highlights = 0\n").hdrHighlights, 0);
+    CHECK_EQ(parseConfig("[display]\nhdr_highlights = 150\n").hdrHighlights, 100);  // not 0..100: as it was
+    CHECK_EQ(parseConfig("[display]\nhdr_highlights = abc\n").hdrHighlights, 100);
+}

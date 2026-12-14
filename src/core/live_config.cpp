@@ -125,6 +125,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("sharpen", std::to_string(running.sharpen), std::to_string(file.sharpen)));
         n.sharpen = file.sharpen;
     }
+    if (file.hdrHighlights != running.hdrHighlights) {  // 3.0.26-beta.20: each present's own
+        u.applied.push_back(change("hdr_highlights", std::to_string(running.hdrHighlights),
+                                   std::to_string(file.hdrHighlights)));
+        n.hdrHighlights = file.hdrHighlights;
+    }
     if (file.taa != running.taa) {  // 0.75
         u.applied.push_back(change("taa", flag(running.taa), flag(file.taa)));
         n.taa = file.taa;
@@ -1112,6 +1117,7 @@ bool appliesNow(const std::string& k) {
     return k == "display.high_resolution" || k == "display.ui_filter" || k == "display.crisp_text" ||
            k == "display.crisp_numbers" || k == "display.number_style" ||  // 3.0.25-beta.25
            k == "display.window_art" ||
+           k == "display.hdr_highlights" ||  // 3.0.26-beta.20: each present's own, while HDR is on
            k == "quality.render_scale" || k == "quality.world_scale" || k == "quality.full_colour" ||
            k == "quality.super_light" || k == "frames.battery_saver" || k == "frames.battery_fps" ||
            k == "quality.sharpen" || k == "quality.batch_ground" ||  // 3.0.19-beta.50

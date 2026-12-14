@@ -1286,6 +1286,8 @@ Config parseConfig(const std::string& text) {
             if (val == "2x" || val == "3x" || val == "4x") c.frameGeneration = val[0] - '0';
         } else if (key == "display.hdr") {
             setBool(val, c.hdr);
+        } else if (key == "display.hdr_highlights") {
+            toInt(val, 0, 100, c.hdrHighlights);  // 3.0.26-beta.20
         } else if (key == "display.ui_native") {
             setBool(val, c.uiNative);
         } else if (key == "frames.fps_counter") {

@@ -155,6 +155,7 @@ enum class Text : uint16_t {
     FxFoliage, FxFoliageHint, FxFoliageStrength, FxFoliageStrengthHint,
     // 0.65
     QualityHdr, QualityHdrHint,
+    QualityHdrHighlights, QualityHdrHighlightsHint,  // 3.0.26-beta.20
     // 0.67
     FxSoftParticles, FxSoftParticlesHint,
     // 0.68

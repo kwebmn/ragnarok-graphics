@@ -1720,6 +1720,14 @@ constexpr Entry kTexts[] = {
      "яскравіші за білий. Не з генерацією кадрів DLSS. Перевірка.",
      "Direct3D 12 на мониторе с включённым HDR в Windows: картинка в HDR10, белый 200 нит, огни и искры чуть ярче "
      "белого. Не с генерацией кадров DLSS. Проверка."},
+    {Text::QualityHdrHighlights, "Brightest places in HDR", "Найсвітліші місця в HDR", "Самые светлые места в HDR"},
+    {Text::QualityHdrHighlightsHint,
+     "With HDR on: how much brighter than white the brightest places get - the fires, the sparks, the skills' flashes. "
+     "100 % - up to twice white (as before), 0 % - nothing brighter than white. Lower it if bright flashes dazzle.",
+     "З увімкненим HDR: наскільки найсвітліші місця яскравіші за білий - вогні, іскри, спалахи вмінь. 100 % - до "
+     "двох білих (як було), 0 % - нічого яскравішого за білий. Зменште, якщо яскраві спалахи сліплять.",
+     "С включённым HDR: насколько самые светлые места ярче белого - огни, искры, вспышки умений. 100 % - до двух "
+     "белых (как было), 0 % - ничего ярче белого. Уменьшите, если яркие вспышки слепят."},
     {Text::FxSoftParticles,
      "Effects not cut at the ground", "Ефекти не обрізаються біля землі", "Эффекты не обрезаются у земли"},
     {Text::FxSoftParticlesHint,
