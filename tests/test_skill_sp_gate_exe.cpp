@@ -51,3 +51,23 @@ TEST(skill_gate_item_appraisal_at_0_sp_usable_passive_not) {
         CHECK(!usableBy(unlearned, now));
     }
 }
+
+// 3.0.26-beta.24 (a player 14.12: «Item Appraisal ... can't be placed on the hotbar»): the bar's own drop (FUN_0046dae0,
+// its vtable + 0x2C - the driver's hotbar and the Skills window let go through it too) wants the dropped skill's SP not
+// 0 as well, in its three kinds of drag: the character's skills (8), the homunculus's (0xF), the mercenary's (0x11).
+// A census of uaRO.exe (every copy of a skill's record - the nine lookups, 0x642860 ... 0x642d80, and the 8-dword
+// copies) finds the SP read before a jump at these seven places alone; the bar's tip and the description's «(Sp : %d)»
+// read it for the text only
+TEST(skill_gate_the_bars_drop_takes_a_skill_at_0_sp) {
+    const uint32_t drops[3] = {0x46DB8A, 0x46DC83, 0x46DD84};
+    for (const uint32_t at : drops) {
+        const skillgate_exe::Site* site = nullptr;
+        for (const skillgate_exe::Site& s : skillgate_exe::kSites)
+            if (s.at == at) site = &s;
+        CHECK(site != nullptr);
+        if (!site) continue;
+        CHECK(site->game[0] == 0x8B && site->game[1] == 0x45 && site->game[2] == 0xD4);  // mov eax, [ebp-0x2c]
+        CHECK_EQ(int(site->copy), -0x3C);  // the lookup's record written at ebp-0x3c
+    }
+    CHECK_EQ(skillgate_exe::kSiteCount, size_t(7));
+}

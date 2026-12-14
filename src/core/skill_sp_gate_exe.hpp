@@ -10,6 +10,8 @@ namespace uagfx::skillgate_exe {
 // level and its SP not 0. Since uAthena ef036d2b (22.11) Item Appraisal and Prepare Potion cost 0 SP: on the bar
 // their slot was no skill (its icon there, its F-key dead), the skill tree's double click and «use» did nothing, the
 // bar's slot could not be dragged off. A passive skill's type is 0: each place reads the record's type instead.
+// 3.0.26-beta.24 (a player 14.12: «it can't be placed on the hotbar»): three more in the bar's drop - the census
+// of every copy of a skill's record in uaRO.exe finds the SP read before a jump at these seven alone.
 constexpr int kTypeField = 2, kLevelField = 3, kSpField = 4;  // the record's dwords
 
 struct Site {
@@ -18,7 +20,7 @@ struct Site {
     int16_t copy;     // where its function keeps the record's copy: ebp + copy
     const char* what;
 };
-constexpr size_t kSiteCount = 4;
+constexpr size_t kSiteCount = 7;  // 3.0.26-beta.24: the bar's drop's three (a census of uaRO.exe)
 extern const Site kSites[kSiteCount];
 
 // The site's instruction reading the copy's type: its displacement 8 lower
