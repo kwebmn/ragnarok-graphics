@@ -68,6 +68,11 @@ int savePowerFps(bool foreground, bool mapShown, bool driven) {
     return !foreground && !driven ? 15 : !mapShown ? 60 : 0;
 }
 
+int minimisedFps(bool savePower, bool driven, const Overrides& o) {
+    if (o.battery || o.other) return o.minimisedFps;
+    return savePower && !driven ? 10 : 0;
+}
+
 bool drivenOverMcp(bool mcpEnabled, uint64_t lastCallMs, uint64_t nowMs) {
     return mcpEnabled && lastCallMs != 0 && nowMs >= lastCallMs && nowMs - lastCallMs < kDrivenMs;
 }

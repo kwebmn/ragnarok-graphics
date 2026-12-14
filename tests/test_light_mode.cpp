@@ -127,6 +127,29 @@ TEST(light_another_window_on_the_battery_keeps_the_stricter) {
     CHECK(s.other && s.superLight && s.noAnisotropy);
 }
 
+// 3.0.26-beta.21 (the owner 14.12 «делаем»: minimised on the mains the game drew some 36 frames a second - 15 ms apart
+// - nobody seeing them, where save_power's hint said 15): minimised, 10 frames a second with [frames] save_power on;
+// save_power off or the game driven over the MCP - 0, the loop's own 15 ms nap as before
+TEST(light_minimised_game_draws_ten_frames_on_the_mains) {
+    Config c;
+    const light::Overrides plain = light::overridesOf(c, false);
+    CHECK_EQ(light::minimisedFps(true, false, plain), 10);
+    CHECK_EQ(light::minimisedFps(false, false, plain), 0);  // save_power off: as before
+    CHECK_EQ(light::minimisedFps(true, true, plain), 0);    // driven over the MCP: as before
+}
+
+// the battery's 5 and another game window's 2 stay theirs - save_power or not, driven or not (as before)
+TEST(light_minimised_game_keeps_the_battery_and_other_windows_frames) {
+    Config c;
+    c.batterySaver = true;
+    const light::Overrides battery = light::overridesOf(c, true);
+    CHECK_EQ(light::minimisedFps(true, false, battery), 5);
+    CHECK_EQ(light::minimisedFps(false, true, battery), 5);
+    const light::Overrides other = light::overridesOf(c, false, light::Role::Other);
+    CHECK_EQ(light::minimisedFps(true, false, other), 2);
+    CHECK_EQ(light::minimisedFps(false, true, other), 2);
+}
+
 // 3.0.24-beta.42 (the owner: «в случае с мсп надо бы такое ограничение снимать»): a game driven over the MCP (a call
 // within kDrivenMs) draws behind another window as in front - no 15 frames a second; the login's 60 as before
 TEST(light_save_power_off_while_driven_over_mcp) {
