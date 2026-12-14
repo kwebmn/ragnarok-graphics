@@ -768,34 +768,39 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
         // 3.0.22-beta.48 (the owner: «его нельзя спрятать»): «—» left of the magnifier, while the tabs leave room
         if (L.searchButton.w > 0 && x <= L.searchButton.x - 24 * s)
             L.foldButton = panel::Box{L.searchButton.x - 24 * s, 5 * s, 22 * s, 22 * s};
-        // 3.0.26-beta.6 (stage 5a): the people whispered with (the latest first, at most four), then the own tabs, as
-        // many as fit before the buttons; «+» after them while a kind is left
+        // 3.0.26-beta.6 (stage 5a): the own tabs and the people whispered with (the latest first, at most four), as
+        // many as fit before the buttons; «+» after them while a kind is left. 3.0.26-beta.28 (the owner 15.12, «ок»:
+        // at the default width a whisper's tab pushed the own tab and «+» out of the row): the own tabs first, the
+        // people's in the room left before «+» - their whispers stay counted on «Шепіт»
         float limit = L.grip.x;
         for (const panel::Box* b : {&L.foldButton, &L.searchButton, &L.filtersButton})
             if (b->w > 0) limit = std::min(limit, b->x);
         limit -= 4 * s;
-        const auto extra = [&](const std::string& label, int unread, bool on, TabRef ref) {
+        const auto extra = [&](const std::string& label, int unread, bool on, TabRef ref, float keep) {
             float tw = m(label, 12 * s, true) + 20 * s;
             if (unread > 0 && !on) tw += m(std::to_string(std::min(unread, 99)), 10 * s, true) + 14 * s;
-            if (x + tw > limit) return false;
+            if (x + tw + keep > limit) return false;
             L.tabs.push_back(panel::Box{x, 4 * s, tw, tabsH - 4 * s});
             L.tabRefs.push_back(std::move(ref));
             x += tw + 2 * s;
             return true;
         };
         bool room = true;
-        for (size_t i = 0; room && i < sh.personTabs.size() && i < kPersonTabs; ++i) {
+        for (size_t i = 0; room && i < sh.ownTabs.size(); ++i)
+            if (sh.ownTabs[i] >= 0 && sh.ownTabs[i] < 3)
+                room = extra(t.ownTabs[sh.ownTabs[i]], 0, false, TabRef{Tab::All, std::string(), sh.ownTabs[i]}, 0);
+        const bool plus = !addable(sh).empty();
+        const float keep = plus ? 24 * s : 0;  // «+» and its gap
+        bool people = room;
+        for (size_t i = 0; people && i < sh.personTabs.size() && i < kPersonTabs; ++i) {
             const std::string& who = sh.personTabs[i];
             const bool on = sh.ownTab < 0 && sh.tab == Tab::Whisper && sh.person == who;
             int unread = 0;
             for (size_t j = 0; j < sh.people.size() && j < sh.peopleUnread.size(); ++j)
                 if (sh.people[j] == who) unread = sh.peopleUnread[j];
-            room = extra(who, unread, on, TabRef{Tab::Whisper, who, -1});
+            people = extra(who, unread, on, TabRef{Tab::Whisper, who, -1}, keep);
         }
-        for (size_t i = 0; room && i < sh.ownTabs.size(); ++i)
-            if (sh.ownTabs[i] >= 0 && sh.ownTabs[i] < 3)
-                room = extra(t.ownTabs[sh.ownTabs[i]], 0, false, TabRef{Tab::All, std::string(), sh.ownTabs[i]});
-        if (room && !addable(sh).empty() && x + 22 * s <= limit) L.addTab = panel::Box{x, 5 * s, 22 * s, 22 * s};
+        if (room && plus && x + 22 * s <= limit) L.addTab = panel::Box{x, 5 * s, 22 * s, 22 * s};
         if (classic) {  // the whisper's name, the channel's chip, the words, the counter, two round buttons
             L.input = panel::Box{0, h - inputH, w, inputH};
             const float d = inputH - 8 * s;

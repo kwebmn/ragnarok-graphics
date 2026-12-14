@@ -1233,3 +1233,37 @@ TEST(chat_the_servers_own_whisper_is_the_systems_words) {
     const Line to = fromGame(Source::WhisperResult, "( To Nova ) : hi", 0xFFFF, t, 0);
     CHECK(to.kind == Kind::Whisper && to.who == "Nova");
 }
+
+// 3.0.26-beta.28 (the owner 15.12, «ок»: at the default width a whisper's tab pushed the own tab and «+» out of the
+// row): the own tabs first after the fixed ones; the people's after them, as many as fit before «+», kept at the end
+TEST(chat_own_tabs_stay_before_the_people) {
+    const Texts t = texts();
+    const Measure m = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.3f; };
+    Show sh;
+    sh.people = {"Luna", "Boris", "Kat", "Mira"};
+    sh.peopleUnread = {1, 0, 0, 0};
+    sh.personTabs = sh.people;
+    sh.ownTabs = {2};
+    Input in;
+    Layout L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, 900);
+    CHECK(L.tabRefs.size() > size_t(kTabs + 1));
+    CHECK(L.tabRefs[kTabs].own == 2);               // the own one first
+    CHECK(L.tabRefs[kTabs + 1].person == "Luna");   // then the people, the latest first
+    CHECK(L.addTab.w > 0 && L.addTab.x >= L.tabs.back().x + L.tabs.back().w);  // «+» after them all
+    int ownAlone = 0;
+    for (int w = 400; w <= 900; w += 4) {
+        L = layout(0, 700, 1.0f, 8, false, sh, in, t, m, w);
+        bool own = false, person = false;
+        for (size_t i = kTabs; i < L.tabRefs.size(); ++i) {
+            own = own || L.tabRefs[i].own == 2;
+            person = person || !L.tabRefs[i].person.empty();
+        }
+        if (person) {
+            CHECK(own);             // never a person's tab in the own one's place
+            CHECK(L.addTab.w > 0);  // nor in «+»'s
+            CHECK(L.addTab.x >= L.tabs.back().x + L.tabs.back().w);
+        }
+        if (own && !person) ++ownAlone;
+    }
+    CHECK(ownAlone > 0);  // a width with room for the own tab and «+» but no person's
+}

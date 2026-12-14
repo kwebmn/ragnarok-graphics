@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.26-beta.28 (the owner 15.12, «ок»: at the default width a whisper's tab pushed the own tab and «+» out)
+        {"chat_own_tabs_26b28", "3.0.26-beta.28", "interface.chat_person_tabs",
+         {"Your own chat tabs stay in the row when someone whispers you",
+          "Свої вкладки чату лишаються в ряду, коли вам шепочуть",
+          "Свои вкладки чата остаются в ряду, когда вам шепчут"},
+         {"Add a tab by «+» right of the chat's tabs (e.g. «Announcements»), then let someone whisper you: your tab "
+          "and «+» stay right after «Events»; the person's tab comes after yours when there is room, else their "
+          "words are counted on «Whisper» (its number). Widen the chat by its corner - the person's tab appears "
+          "before «+». Before, a person's tab took the place of your tabs and «+».",
+          "Додайте вкладку «+» праворуч від вкладок чату (напр. «Оголошення») і нехай вам хтось шепне: ваша вкладка "
+          "й «+» лишаються одразу після «Події»; вкладка людини йде після ваших, коли є місце, інакше її слова "
+          "рахуються на «Шепіт» (його число). Розширте чат за куток — вкладка людини з'явиться перед «+». Раніше "
+          "вкладка людини займала місце ваших вкладок і «+».",
+          "Добавьте вкладку «+» справа от вкладок чата (напр. «Объявления») и пусть вам кто-то шепнёт: ваша вкладка "
+          "и «+» остаются сразу после «События»; вкладка человека идёт после ваших, когда есть место, иначе её слова "
+          "считаются на «Шёпот» (его число). Расширьте чат за угол — вкладка человека появится перед «+». Раньше "
+          "вкладка человека занимала место ваших вкладок и «+»."}},
         // 3.0.26-beta.27 (the MCP check 15.12: in the walk mode the letters typed into the whisper's name field came
         // nowhere)
         {"chat_name_keys_26b27", "3.0.26-beta.27", "interface.walk_mode",
@@ -38,19 +55,15 @@ const std::vector<Check>& all() {
           "Собственный шёпот сервера при входе: без вкладки «Server»"},
          {"Enter the game at night (the server says «Night Mode is already active» by a whisper from «Server»): no "
           "«Server» tab after «Whisper» and no number on «Whisper»; the line in «All» as one dim row with the game's "
-          "short ones, and in «Events». A tab added by «+» (e.g. «Announcements») stays in the row after a restart, "
-          "until someone whispers you (a person's tab comes first in a narrow chat). Before, each entry made a "
-          "«Server 1» tab that pushed the own tabs and «+» out of the row.",
+          "short ones, and in «Events». Before, each entry made a «Server 1» tab that pushed the own tabs and «+» "
+          "out of the row.",
           "Увійдіть у гру вночі (сервер каже «Night Mode is already active» шепотом від «Server»): після «Шепіт» "
           "немає вкладки «Server», на «Шепіт» немає числа; рядок в «Усі» — одним тьмяним рядком із короткими рядками "
-          "гри, і в «Події». Вкладка, додана «+» (напр. «Оголошення»), лишається в ряду після перезапуску, доки вам "
-          "не шепнуть (вкладка людини йде першою у вузькому чаті). Раніше кожен вхід давав вкладку «Server 1», що "
-          "витісняла свої вкладки й «+» з ряду.",
+          "гри, і в «Події». Раніше кожен вхід давав вкладку «Server 1», що витісняла свої вкладки й «+» з ряду.",
           "Войдите в игру ночью (сервер говорит «Night Mode is already active» шёпотом от «Server»): после «Шёпот» "
           "нет вкладки «Server», на «Шёпот» нет числа; строка во «Все» — одной тусклой строкой с короткими строками "
-          "игры, и в «События». Вкладка, добавленная «+» (напр. «Объявления»), остаётся в ряду после перезапуска, "
-          "пока вам не шепнут (вкладка человека идёт первой в узком чате). Раньше каждый вход давал вкладку «Server "
-          "1», которая вытесняла свои вкладки и «+» из ряда."}},
+          "игры, и в «События». Раньше каждый вход давал вкладку «Server 1», которая вытесняла свои вкладки и «+» из "
+          "ряда."}},
         // 3.0.24-beta.158 (6.12, the owner's «давай» to my offer to cut it to what is still open): 156
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
