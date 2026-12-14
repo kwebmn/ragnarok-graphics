@@ -54,22 +54,63 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.20 (the owner 14.12: «если игра долго в фоне начинает гудеть видеокарта», «когда открываю с
+        // фона игру она какбы лагает и потом отлагивает»; his log: the minimised frames' model list never let go)
+        {"background_gpu_26b20", "3.0.26-beta.20", "",
+         {"The game minimised: the card rests, the way back without a lag",
+          "Гра згорнута: відеокарта відпочиває, повернення без лагу",
+          "Игра свёрнута: видеокарта отдыхает, возвращение без лага"},
+         {"On a field or in a town, minimise the game (its «_» button or Win+D) for 5-10 minutes, then open it again. "
+          "While it is minimised the card is quiet - no hum, the Task Manager's GPU for uaRO near 0 %; opened, the "
+          "game moves at once, with no lag of a few seconds. Before, the card worked the harder the longer the game "
+          "stayed minimised. uaro-graphics.log after the return: «render64: game models: drawn by us in ... pictures "
+          "- ... triangles a picture, N nodes» - N as small as before minimising, not thousands; no «the game's "
+          "thread: stood still» right after «the game's window is back».",
+          "На полі чи в місті згорніть гру (її кнопка «_» або Win+D) на 5-10 хвилин, потім відкрийте знову. Поки гра "
+          "згорнута, відеокарта тиха — не гуде, у Диспетчері завдань GPU для uaRO близько 0 %; відкрита гра рухається "
+          "одразу, без лагу на кілька секунд. Раніше відеокарта працювала тим сильніше, чим довше гра була згорнута. "
+          "uaro-graphics.log після повернення: «render64: game models: drawn by us in ... pictures - ... triangles a "
+          "picture, N nodes» — N таке ж мале, як до згортання, не тисячі; немає «the game's thread: stood still» "
+          "одразу після «the game's window is back».",
+          "На поле или в городе сверните игру (её кнопка «_» или Win+D) на 5-10 минут, затем откройте снова. Пока "
+          "игра свёрнута, видеокарта тихая — не гудит, в Диспетчере задач GPU для uaRO около 0 %; открытая игра "
+          "движется сразу, без лага на несколько секунд. Раньше видеокарта работала тем сильнее, чем дольше игра была "
+          "свёрнута. uaro-graphics.log после возвращения: «render64: game models: drawn by us in ... pictures - ... "
+          "triangles a picture, N nodes» — N такое же маленькое, как до сворачивания, не тысячи; нет «the game's "
+          "thread: stood still» сразу после «the game's window is back»."}},
+        // 3.0.26-beta.20 (R-WCCPRM: Magnum Break's rays white with HDR on): HDR's brightest places by a slider
+        {"hdr_highlights_26b20", "3.0.26-beta.20", "",
+         {"HDR: the brightest places' slider", "HDR: повзунок найсвітліших місць",
+          "HDR: ползунок самых светлых мест"},
+         {"On a monitor with Windows' HDR on and HDR on in the game (the settings program: «Main» → «HDR», after a "
+          "restart): Alt+O → «Speed and screen» → «Screen» → «Brightest places in HDR». At 100 % the fires and the "
+          "skills' flashes are as before - up to twice white; at 0 % none of them brighter than white, the rest of "
+          "the picture the same. Applies at once. uaro-graphics.log: «settings: uaro-graphics.ini changed: "
+          "hdr_highlights 100 -> 0».",
+          "На моніторі з увімкненим HDR у Windows і з HDR у грі (програма налаштувань: «Головне» → «HDR», після "
+          "перезапуску): Alt+O → «Швидкість і екран» → «Екран» → «Найсвітліші місця в HDR». На 100 % вогні й спалахи "
+          "вмінь — як раніше, до двох білих; на 0 % жоден не яскравіший за білий, решта картинки та сама. Діє одразу. "
+          "uaro-graphics.log: «settings: uaro-graphics.ini changed: hdr_highlights 100 -> 0».",
+          "На мониторе с включённым HDR в Windows и с HDR в игре (программа настроек: «Главное» → «HDR», после "
+          "перезапуска): Alt+O → «Скорость и экран» → «Экран» → «Самые светлые места в HDR». На 100 % огни и вспышки "
+          "умений — как раньше, до двух белых; на 0 % ни одна не ярче белого, остальная картинка та же. Действует "
+          "сразу. uaro-graphics.log: «settings: uaro-graphics.ini changed: hdr_highlights 100 -> 0»."}},
         // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; the
         // desktop check 14.12 on prt_fild08: the halo plain on the grass, gone on the winter's snow)
         {"season_halo_26b19", "3.0.26-beta.19", "effects.season_halo",
          {"Assumptio in gold on the winter's snow", "Assumptio золотом на зимовому снігу",
           "Assumptio золотом на зимнем снегу"},
-         {"The switch on this card, or Alt+O → «Effects» → «Day, night and seasons» → «Seasons on the map» → "
+         {"The switch on this card, or Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → "
           "«Assumptio in gold on the snow». A character under Assumptio on a field where the winter's snow lies: the "
           "glow round the body is gold and seen on the snow (with the box off it is white and gone there). On the "
           "grass and in houses as before. uaro-graphics.log: «Assumptio: an actor's frame added as light over the "
           "winter's snow - laid over in gold».",
-          "Перемикач на цій картці або Alt+O → «Ефекти» → «День, ніч і пори року» → «Пори року на карті» → "
+          "Перемикач на цій картці або Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» → "
           "«Assumptio золотом на снігу». Персонаж під Assumptio на полі, де лежить зимовий сніг: сяйво навколо тіла "
           "золоте і його видно на снігу (з вимкненим прапорцем воно біле й там зникає). На траві й у будинках — як "
           "раніше. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - laid over "
           "in gold».",
-          "Переключатель на этой карточке или Alt+O → «Эффекты» → «День, ночь и времена года» → «Времена года на "
+          "Переключатель на этой карточке или Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
           "карте» → «Assumptio золотом на снегу». Персонаж под Assumptio на поле, где лежит зимний снег: свечение "
           "вокруг тела золотое и его видно на снегу (с выключенным флажком оно белое и там пропадает). На траве и в "
           "домах — как раньше. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's "
