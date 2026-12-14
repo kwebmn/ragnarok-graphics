@@ -1094,6 +1094,13 @@ void Context::present(const Rect& source, bool waitForVblank) {
         noteWindow(true, false);
         mcpFrame(false);  // 3.0.22-beta.35: the MCP answers minimised too, all but a screenshot
         checkFrame(true);  // 3.0.24-beta.57: the full check's clocks held meanwhile
+        // 3.0.26-beta.20 (the owner 14.12: «если игра долго в фоне начинает гудеть видеокарта», «когда открываю с фона
+        // игру она какбы лагает и потом отлагивает»): the game draws its frames minimised too, and the census's frame
+        // ends here as at a shown frame's end (below) - before, its list of the frame's nodes was never let go while
+        // minimised: each frame's nodes added on, the whole list sent with each record and drawn by the renderer
+        // (prt_fild08 minimised 537 s: 13394 nodes a picture in place of 7, 59 million draws, the card busy 90 % of
+        // the time; on the way back the game's thread stood 5 s waiting for the renderer's queue)
+        modelcensus::frame();
         // 2.5.20: 5 on the battery; 3.0.3-beta.9: another game window's 2 - woken at once when it is switched to
         const DWORD ms = light_.battery || light_.other ? DWORD(1000 / std::max(1, light_.minimisedFps)) : 15;
         if (HANDLE wake = ownWake())
@@ -1845,6 +1852,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     o.screenshotWhole = bigShot_ == 1 && !screenshot.empty();  // 3.0.13-beta.16: the target at its own size
     if (bigShot_ > 0) --bigShot_;
     o.hdr = config.hdr && enhanced_;  // 0.65: Pause shows the SDR picture
+    o.hdrHighlights = config.hdrHighlights;  // 3.0.26-beta.20
     o.crossPresent = config.crossPresent;  // 3.0.19-beta.9: through the screen's card (gpu/cross_present.cpp)
     // 0.91: quieter in the background; the crowd's limiter thinned out. 3.0.3-beta.3: the music of the main game
     // window alone, unless [windows] others_music
