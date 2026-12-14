@@ -55,7 +55,9 @@ const std::vector<Check>& all() {
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
         // 3.0.26-beta.22 (the owner 14.12: «только на снегу? можно не золотым а голубым»): beta.19's Assumptio on the
-        // winter's snow light blue (core aicopy::kHaloTint, #42AAFF) - beta.19's gold card out
+        // winter's snow light blue (core aicopy::kHaloTint, #42AAFF) - beta.19's gold card out. Seen over the MCP
+        // 14.12 18:22 (Direct3D 12, prt_fild08 179,374): a light blue ring plainly seen, white and lost with the box
+        // off; the log line «... laid over in light blue (prt_fild08, Direct3D 12)»
         {"season_halo_26b22", "3.0.26-beta.22", "effects.season_halo",
          {"Assumptio in light blue on the winter's snow", "Assumptio блакитним на зимовому снігу",
           "Assumptio голубым на зимнем снегу"},
@@ -76,24 +78,26 @@ const std::vector<Check>& all() {
           "added as light over the winter's snow - laid over in light blue»."}},
         // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power).
         // 3.0.26-beta.22: its log line the models' (a line a game frame), not uaui's «in 10 s N frames» - that one
-        // counts uaUI's layers drawn (the beta.21 check 14.12: 1200 in 10 s at 60 frames a second, a window open)
+        // counts uaUI's layers drawn (the beta.21 check 14.12: 1200 in 10 s at 60 frames a second, a window open).
+        // Seen over the MCP 14.12 18:22-18:32 (3.0.26-beta.22, Direct3D 12, prt_fild08, minimised 9 minutes): 1075
+        // frames each 30 s while the MCP drove it, 265 after (the 100 ms nap and the game's own frame - some 9 a
+        // second); the game's thread 7-10 % of a core -> 2-4 %
         {"minimised_fps_26b21", "3.0.26-beta.21", "",
          {"The game minimised: 10 frames a second", "Згорнута гра: 10 кадрів на секунду",
           "Свёрнутая игра: 10 кадров в секунду"},
          {"Minimise the game (its «_» button or Win+D) for a few minutes, then open it again. Whispers, the party's "
           "and the trade's notices come as before; opened, the game moves at once. uaro-graphics.log while it is "
-          "minimised on a field or in a town: «models: ... in N frames» each 30 s - N some 270-300 (were some "
-          "1070), the card quieter still. Alt+O → «Speed and screen» → «Frames» → «Save power in the background» "
-          "off: as before.",
+          "minimised on a field or in a town: «models: ... in N frames» each 30 s - N some 265 (were some 1075), "
+          "the card quieter still. Alt+O → «Speed and screen» → «Frames» → «Save power in the background» off: as "
+          "before.",
           "Згорніть гру (її кнопка «_» або Win+D) на кілька хвилин, потім відкрийте знову. Шепіт, сповіщення групи й "
           "обміну приходять як раніше; відкрита гра рухається одразу. uaro-graphics.log, поки гра згорнута на полі "
-          "чи в місті: «models: ... in N frames» кожні 30 с — N близько 270-300 (було близько 1070), відеокарта ще "
+          "чи в місті: «models: ... in N frames» кожні 30 с — N близько 265 (було близько 1075), відеокарта ще "
           "тихіша. Alt+O → «Швидкість і екран» → «Кадри» → «Економити енергію у фоні» вимкнено: як раніше.",
           "Сверните игру (её кнопка «_» или Win+D) на несколько минут, затем откройте снова. Шёпот, уведомления "
           "группы и обмена приходят как раньше; открытая игра движется сразу. uaro-graphics.log, пока игра свёрнута "
-          "на поле или в городе: «models: ... in N frames» каждые 30 с — N около 270-300 (было около 1070), "
-          "видеокарта ещё тише. Alt+O → «Скорость и экран» → «Кадры» → «Экономить энергию в фоне» выключено: как "
-          "раньше."}},
+          "на поле или в городе: «models: ... in N frames» каждые 30 с — N около 265 (было около 1075), видеокарта "
+          "ещё тише. Alt+O → «Скорость и экран» → «Кадры» → «Экономить энергию в фоне» выключено: как раньше."}},
         // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers): the snowdrifts' snow up a
         // wall's foot in upright streaks - each column lit by the one ground pixel under it. 3.0.26-beta.22: its path
         // through «Seasons on the map»'s «In detail» (effects_layout: a part of effects.seasons), its switch on the
