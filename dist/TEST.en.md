@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.22 — what's new · 2026-12-14
+
+- Changed: Assumptio's glow on the winter's snow is now light blue, not gold. The setting is now called «Assumptio in light blue on the snow»: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›». As before, off by default and only where the winter's snow lies; on the grass, in houses and in the desert the glow is white, as the game draws it.
+- The path in 3.0.26-beta.21's notes and in its «Checking now» card completed: «Snowdrifts by walls and trees» is under «Seasons on the map», «In detail · N ›». The card «The game minimised: 10 frames a second» now names the log line «models: ... in N frames» (each 30 s, some 300 instead of 1070): «uaui: in 10 s N frames» counts the interface's layers, not the game's frames.
+
 # uaRO Graphics 3.0.26-beta.21 — what's new · 2026-12-14
 
 - Changed: a minimised game now draws at most 10 frames a second on the mains too. Before - some 36, and the card drew them for nothing: nobody sees a minimised game. On a laptop's battery 5, as before. To have it as before: Alt+O → «Speed and screen» → «Frames» → «Save power in the background» - off.
