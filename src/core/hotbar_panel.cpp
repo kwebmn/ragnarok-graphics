@@ -15,7 +15,7 @@ namespace {
 // in; the row's chip 34 wide; the battle mode's button 28 (3.0.11-beta.147: the pencil's place); a tip 42 high over the
 // bar
 constexpr float kCell = 48, kCellBattle = 44, kGap = 4, kPad = 6, kRowW = 34, kLabelW = 18, kToggle = 28;
-constexpr float kHeaderH = 22, kTipH = 42;
+constexpr float kHeaderH = 22, kTipH = 42, kTipLineH = 18;  // a two-line tip; each line's step in it
 constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000;
 constexpr uint32_t kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5, kRed = 0xC0392B;
 // 3.0.11-beta.45: the «SP» plate (the SP bar's blue), the tips' lines of no SP and of «не тут» (the concept's red for
@@ -136,7 +136,10 @@ panel::Box tipBox(const Layout& L, int hover, const std::vector<TipLine>& lines)
     w += 20 * L.s;
     const panel::Box& c = L.cells[size_t(hover)];
     const float x = std::clamp(c.x + c.w / 2 - w / 2, 0.0f, std::max(0.0f, float(L.w) - w));
-    return panel::Box{x, L.below ? L.tipRoom.y : L.tipRoom.y + L.tipRoom.h - kTipH * L.s, w, kTipH * L.s};
+    // 3.0.26-beta.25 (R-USV3X7): as tall as its lines - a skill's third one (the wheel's level) was left under the
+    // two-line box; over the bar it grows up from where a two-line one ends, under it down from where one starts
+    const float h = (kTipH + kTipLineH * float(std::max<size_t>(lines.size(), 2) - 2)) * L.s;
+    return panel::Box{x, L.below ? L.tipRoom.y : L.tipRoom.y + L.tipRoom.h - h, w, h};
 }
 
 // 3.0.11-beta.147: the battle mode button's tip over it - what a click does
@@ -372,7 +375,8 @@ View view(const Layout& L, const std::vector<Cell>& cells, int row, const Show& 
                                            : std::vector<TipLine>{};
     v.tip = tipBox(L, show.hover, lines);
     for (size_t i = 0; v.tip.w > 0 && i < lines.size(); ++i)
-        v.tipLines.push_back({panel::Box{v.tip.x + 10 * s, v.tip.y + (4 + 18 * float(i)) * s, v.tip.w - 20 * s, 17 * s},
+        v.tipLines.push_back({panel::Box{v.tip.x + 10 * s, v.tip.y + (4 + kTipLineH * float(i)) * s, v.tip.w - 20 * s,
+                                         17 * s},
                               lines[i].text, lines[i].rgb});
     if (const panel::Box ammo = ammoShown(L, show, v.tip, t); ammo.w > 0) {
         PillView p;

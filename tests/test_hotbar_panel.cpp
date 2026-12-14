@@ -50,6 +50,33 @@ TEST(hotbar_battle_rows_and_keys) {
     CHECK(hotbar::iconSide(hotbar::Mode::Normal, 1) == 32 && hotbar::iconSide(hotbar::Mode::Normal, 2) == 64);
 }
 
+// 3.0.26-beta.25 (R-USV3X7: «в описании на хотбаре кажется не все описание влезло в темный фон»): a skill learned
+// past level 1 has a third line in its tip (the wheel's level) - the tip's dark box holds every line, over the bar (it
+// grows up from where a two-line one ends) and under it (it grows down from where one starts)
+TEST(hotbar_tip_box_holds_all_its_lines) {
+    hotbar::Texts t = texts();
+    t.wheel = "колесо — рівень (1–{1})";
+    std::vector<hotbar::Cell> cells(9);
+    cells[2].name = "Improve Concentration";
+    cells[2].level = 10;
+    cells[2].levelMost = 10;
+    cells[3].name = "Double Strafe";
+    cells[3].level = 1;
+    cells[3].levelMost = 1;  // no wheel: two lines
+    for (const bool below : {false, true}) {
+        hotbar::Layout L = hotbar::layout(hotbar::Mode::Normal, 960, below ? 120 : 1070, 1.25f);
+        if (below) hotbar::flip(L);
+        const hotbar::View two = hotbar::view(L, cells, 0, hovering(3), t);
+        const hotbar::View three = hotbar::view(L, cells, 0, hovering(2), t);
+        CHECK(two.tipLines.size() == 2 && three.tipLines.size() == 3);
+        for (const hotbar::View* v : {&two, &three})
+            for (const hotbar::Plate& p : v->tipLines) CHECK(inside(v->tip, p.box));
+        if (below) CHECK(std::abs(three.tip.y - two.tip.y) < 1e-3f);  // its top where a two-line one's is
+        else CHECK(std::abs(three.tip.y + three.tip.h - two.tip.y - two.tip.h) < 1e-3f);  // its bottom
+        CHECK(three.tip.h > two.tip.h);
+    }
+}
+
 TEST(hotbar_layout) {
     const hotbar::Layout N = hotbar::layout(hotbar::Mode::Normal, 960, 1070, 1.0f);
     CHECK(N.cells.size() == 9 && N.rowLabels.empty() && N.header.w == 0);
