@@ -243,3 +243,25 @@ TEST(chat_keys_search_takes_the_keys) {
     CHECK(route(Key::CtrlF, f) == Do::Search);
     CHECK(route(Key::Up, f) == Do::Scroll);
 }
+
+// 3.0.26-beta.29 (the MCP check 15.12 on beta.28: Tab out of the whisper's name field went to the game's own Tab - the
+// caret moved to the words with the walk mode's typing shut, and the words typed next walked): Tab in the chat's name
+// field is the chat's (its channel step: the words next, the typing opened with a name typed); another field's - its own
+TEST(chat_keys_tab_in_the_name_field_is_the_chats) {
+    Facts f = play();
+    f.otherField = true;
+    f.nameField = true;
+    for (const bool walk : {false, true})
+        for (const bool battle : {false, true}) {
+            f.walkMode = walk;
+            f.battle = battle;
+            CHECK(route(Key::Tab, f) == Do::Channel);
+            CHECK(route(Key::Letter, f) == Do::Pass);  // the letters the field's own (the game types them)
+            CHECK(route(Key::Enter, f) == Do::Pass);
+        }
+    f.searching = true;  // the search open: its own keys
+    CHECK(route(Key::Tab, f) == Do::Pass);
+    f.searching = false;
+    f.nameField = false;  // a count's, a login's field: the window's Tab
+    CHECK(route(Key::Tab, f) == Do::Pass);
+}
