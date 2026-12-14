@@ -54,6 +54,20 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.25 (R-USV3X7, 14.12: «в описании на хотбаре кажется не все описание влезло в темный фон»): a
+        // skill's tip on the bar - its third line (the wheel's level) was left under the two-line dark box
+        {"bar_tip_26b25", "3.0.26-beta.25", "",
+         {"The bar's tip holds all its lines", "Підказка панелі вміщає всі рядки",
+          "Подсказка панели вмещает все строки"},
+         {"Point at a skill on the bar learned past level 1 (Improve Concentration, Double Strafe...): the tip's dark "
+          "box holds all three lines, the third «wheel — level (1–N)» too (before - that one under the box). The bar "
+          "at the top or at the bottom of the screen alike.",
+          "Наведіть на навичку на панелі, вивчену вище 1-го рівня (Improve Concentration, Double Strafe…): темна "
+          "підкладка підказки вміщає всі три рядки, і третій «колесо — рівень (1–N)» теж (раніше — він під "
+          "підкладкою). Панель угорі чи внизу екрана — однаково.",
+          "Наведите на навык на панели, изученный выше 1-го уровня (Improve Concentration, Double Strafe…): тёмная "
+          "подложка подсказки вмещает все три строки, и третью «колесо — уровень (1–N)» тоже (раньше — она под "
+          "подложкой). Панель вверху или внизу экрана — одинаково."}},
         // 3.0.26-beta.24 (the owner 14.12: «когда делаю обкаст в пронтере через блесинг мастера то асумтио не
         // видно»): the NPC sends the skill's cast before its status, and the game takes the glow off as the status
         // comes on (core/assumptio_exe) - kept now, one at most
@@ -63,18 +77,18 @@ const std::vector<Check>& all() {
          {"Take the buffs from the Blessing Master in Prontera: Assumptio's glow round the character stays while "
           "Assumptio lasts (before - its icon alone, no glow). A Priest's Assumptio as before; cast again while it "
           "lasts - one glow, not two. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
-          "The way back - the switch on this card, or Alt+O → «Picture» → «Game fixes» → «In detail · N ›» → "
+          "The way back - the switch on this card, or Alt+O → «Full» → «Picture» → «Game fixes», under «More» → "
           "«Assumptio's glow from buffer NPCs» off: as the game shows it.",
           "Візьміть бафи в Blessing Master у Пронтері: сяйво Assumptio навколо персонажа тримається, доки діє "
           "Assumptio (раніше — лише значок, без сяйва). Assumptio від Priest — як раніше; кинуте ще раз, поки діє, — "
           "одне сяйво, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
-          "Повернути як було — перемикач на цій картці або Alt+O → «Картинка» → «Виправлення гри» → «Детально · N ›» "
+          "Повернути як було — перемикач на цій картці або Alt+O → «Повністю» → «Картинка» → «Виправлення гри», під «Додатково» "
           "→ «Сяйво Assumptio від NPC-баферів» вимкнути: як у грі.",
           "Возьмите бафы у Blessing Master в Пронтере: свечение Assumptio вокруг персонажа держится, пока действует "
           "Assumptio (раньше — только значок, без свечения). Assumptio от Priest — как раньше; брошенное ещё раз, "
           "пока действует, — одно свечение, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on "
-          "1 time(s)». Вернуть как было — переключатель на этой карточке или Alt+O → «Картинка» → «Исправления игры» "
-          "→ «Подробно · N ›» → «Свечение Assumptio от NPC-баферов» выключить: как в игре."}},
+          "1 time(s)». Вернуть как было — переключатель на этой карточке или Alt+O → «Полностью» → «Картинка» → «Исправления игры», "
+          "под «Дополнительно» → «Свечение Assumptio от NPC-баферов» выключить: как в игре."}},
         // 3.0.26-beta.24 (a player 14.12, passed on by the owner: «Item Appraisal ... can't be placed on the
         // hotbar»): the bar's own drop wanted the skill's SP not 0 too (core/skill_sp_gate_exe, its three last sites)
         {"skill_drop_26b24", "3.0.26-beta.24", "",
