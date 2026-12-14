@@ -74,109 +74,6 @@ const std::vector<Check>& all() {
           "паузи комп'ютер спав …». Без сна: Монитор ресурсов → ЦП → правой кнопкой на uaRO.exe → «Приостановить "
           "процесс», две минуты, затем «Возобновить процесс» — скажет «Стояла вся гра, усі її потоки». Если стоял "
           "только поток игры — скажет, где именно."}},
-        // 3.0.26-beta.25 (R-USV3X7, 14.12: «в описании на хотбаре кажется не все описание влезло в темный фон»): a
-        // skill's tip on the bar - its third line (the wheel's level) was left under the two-line dark box
-        {"bar_tip_26b25", "3.0.26-beta.25", "",
-         {"The bar's tip holds all its lines", "Підказка панелі вміщає всі рядки",
-          "Подсказка панели вмещает все строки"},
-         {"Point at a skill on the bar learned past level 1 (Improve Concentration, Double Strafe...): the tip's dark "
-          "box holds all three lines, the third «wheel — level (1–N)» too (before - that one under the box). The bar "
-          "at the top or at the bottom of the screen alike.",
-          "Наведіть на навичку на панелі, вивчену вище 1-го рівня (Improve Concentration, Double Strafe…): темна "
-          "підкладка підказки вміщає всі три рядки, і третій «колесо — рівень (1–N)» теж (раніше — він під "
-          "підкладкою). Панель угорі чи внизу екрана — однаково.",
-          "Наведите на навык на панели, изученный выше 1-го уровня (Improve Concentration, Double Strafe…): тёмная "
-          "подложка подсказки вмещает все три строки, и третью «колесо — уровень (1–N)» тоже (раньше — она под "
-          "подложкой). Панель вверху или внизу экрана — одинаково."}},
-        // 3.0.26-beta.24 (the owner 14.12: «когда делаю обкаст в пронтере через блесинг мастера то асумтио не
-        // видно»): the NPC sends the skill's cast before its status, and the game takes the glow off as the status
-        // comes on (core/assumptio_exe) - kept now, one at most
-        {"assumptio_npc_26b24", "3.0.26-beta.24", "effects.fix_assumptio_glow",
-         {"Assumptio's glow from the Blessing Master", "Сяйво Assumptio від Blessing Master",
-          "Свечение Assumptio от Blessing Master"},
-         {"Take the buffs from the Blessing Master in Prontera: Assumptio's glow round the character stays while "
-          "Assumptio lasts (before - its icon alone, no glow). A Priest's Assumptio as before; cast again while it "
-          "lasts - one glow, not two. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
-          "The way back - the switch on this card, or Alt+O → «Full» → «Picture» → «Game fixes», under «More» → "
-          "«Assumptio's glow from buffer NPCs» off: as the game shows it.",
-          "Візьміть бафи в Blessing Master у Пронтері: сяйво Assumptio навколо персонажа тримається, доки діє "
-          "Assumptio (раніше — лише значок, без сяйва). Assumptio від Priest — як раніше; кинуте ще раз, поки діє, — "
-          "одне сяйво, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
-          "Повернути як було — перемикач на цій картці або Alt+O → «Повністю» → «Картинка» → «Виправлення гри», "
-          "під «Додатково» → «Сяйво Assumptio від NPC-баферів» вимкнути: як у грі.",
-          "Возьмите бафы у Blessing Master в Пронтере: свечение Assumptio вокруг персонажа держится, пока действует "
-          "Assumptio (раньше — только значок, без свечения). Assumptio от Priest — как раньше; брошенное ещё раз, "
-          "пока действует, — одно свечение, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on "
-          "1 time(s)». Вернуть как было — переключатель на этой карточке или Alt+O → «Полностью» → «Картинка» → "
-          "«Исправления игры», под «Дополнительно» → «Свечение Assumptio от NPC-баферов» выключить: как в игре."}},
-        // 3.0.26-beta.24 (a player 14.12, passed on by the owner: «Item Appraisal ... can't be placed on the
-        // hotbar»): the bar's own drop wanted the skill's SP not 0 too (core/skill_sp_gate_exe, its three last sites)
-        {"skill_drop_26b24", "3.0.26-beta.24", "",
-         {"Item Appraisal and Prepare Potion go onto the bar", "Item Appraisal і Prepare Potion кладуться на панель",
-          "Item Appraisal и Prepare Potion кладутся на панель"},
-         {"A Merchant drags Item Appraisal (an Alchemist - Prepare Potion) from the skills window (Alt+S) onto the "
-          "bar: it stays there, and its key uses it (before - let go, nothing came onto the bar). Other skills, a "
-          "homunculus's and a mercenary's go onto the bar as before; a passive skill still does not. "
-          "uaro-graphics.log: «skills at 0 SP: ... put on the bar too».",
-          "Торговець перетягує Item Appraisal (алхімік — Prepare Potion) з вікна навичок (Alt+S) на панель: навичка "
-          "там лишається, і її клавіша її застосовує (раніше — відпустили, і на панель нічого не лягало). Інші "
-          "навички, навички гомункула й найманця кладуться як раніше; пасивна — як і раніше, ні. uaro-graphics.log: "
-          "«skills at 0 SP: ... put on the bar too».",
-          "Торговец перетаскивает Item Appraisal (алхимик — Prepare Potion) из окна навыков (Alt+S) на панель: навык "
-          "там остаётся, и его клавиша его применяет (раньше — отпустили, и на панель ничего не ложилось). Другие "
-          "навыки, навыки гомункула и наёмника кладутся как раньше; пассивный — по-прежнему нет. uaro-graphics.log: "
-          "«skills at 0 SP: ... put on the bar too»."}},
-        // 3.0.26-beta.23 (the owner 14.12: «давай» - on by default; then, beta.22's light blue seen: «хотя давай
-        // золотой на снегу», «синий не очень»): Assumptio on the winter's snow gold again and on by default - on once
-        // for every install (settings::seasonHaloOnce); beta.22's light blue card out. Seen over the MCP 14.12 18:48
-        // (Direct3D 12, prt_fild08 179,374): the desktop's ini [effects] season_halo = 0 before the update, 1 with
-        // [utility] season_halo_on = 1 after it - the settings app's start did it; the ring gold on the snow
-        {"season_halo_26b23", "3.0.26-beta.23", "effects.season_halo",
-         {"Assumptio in gold on the winter's snow - on by default", "Assumptio золотом на зимовому снігу — увімкнено",
-          "Assumptio золотом на зимнем снегу — включено"},
-         {"On by default now, and turned on once for those who had it off (uaro-graphics.log: «settings: Assumptio in "
-          "gold on the snow on once (3.0.26-beta.23)»). A character under Assumptio on a field where the winter's snow "
-          "lies: the glow round the body is gold and seen on the snow (in beta.22 light blue). On the grass and in "
-          "houses as before. The way back - the switch on this card, or Alt+O → «Picture» → «Day, night and "
-          "seasons» → «Seasons on the map», «In detail · N ›» → «Assumptio in gold on the snow» off: white, as the "
-          "game draws it. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - "
-          "laid over in gold».",
-          "Тепер увімкнено за замовчуванням і один раз увімкнено тим, у кого було вимкнено (uaro-graphics.log: "
-          "«settings: Assumptio in gold on the snow on once (3.0.26-beta.23)»). Персонаж під Assumptio на полі, де "
-          "лежить зимовий сніг: сяйво навколо тіла золоте і його видно на снігу (у beta.22 було блакитне). На траві "
-          "й у будинках — як раніше. Повернути як було — перемикач на цій картці або Alt+O → «Картинка» → «День, ніч "
-          "і пори року» → «Пори року на карті», «Детально · N ›» → «Assumptio золотом на снігу» вимкнути: біле, як у "
-          "грі. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - laid over in "
-          "gold».",
-          "Теперь включено по умолчанию и один раз включено тем, у кого было выключено (uaro-graphics.log: "
-          "«settings: Assumptio in gold on the snow on once (3.0.26-beta.23)»). Персонаж под Assumptio на поле, где "
-          "лежит зимний снег: свечение вокруг тела золотое и его видно на снегу (в beta.22 было голубое). На траве и "
-          "в домах — как раньше. Вернуть как было — переключатель на этой карточке или Alt+O → «Картинка» → «День, "
-          "ночь и времена года» → «Времена года на карте», «Подробно · N ›» → «Assumptio золотом на снегу» "
-          "выключить: белое, как в игре. uaro-graphics.log: «Assumptio: an actor's frame added as light over the "
-          "winter's snow - laid over in gold»."}},
-        // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power).
-        // 3.0.26-beta.22: its log line the models' (a line a game frame), not uaui's «in 10 s N frames» - that one
-        // counts uaUI's layers drawn (the beta.21 check 14.12: 1200 in 10 s at 60 frames a second, a window open).
-        // Seen over the MCP 14.12 18:22-18:32 (3.0.26-beta.22, Direct3D 12, prt_fild08, minimised 9 minutes): 1075
-        // frames each 30 s while the MCP drove it, 265 after (the 100 ms nap and the game's own frame - some 9 a
-        // second); the game's thread 7-10 % of a core -> 2-4 %
-        {"minimised_fps_26b21", "3.0.26-beta.21", "",
-         {"The game minimised: 10 frames a second", "Згорнута гра: 10 кадрів на секунду",
-          "Свёрнутая игра: 10 кадров в секунду"},
-         {"Minimise the game (its «_» button or Win+D) for a few minutes, then open it again. Whispers, the party's "
-          "and the trade's notices come as before; opened, the game moves at once. uaro-graphics.log while it is "
-          "minimised on a field or in a town: «models: ... in N frames» each 30 s - N some 265 (were some 1075), "
-          "the card quieter still. Alt+O → «Speed and screen» → «Frames» → «Save power in the background» off: as "
-          "before.",
-          "Згорніть гру (її кнопка «_» або Win+D) на кілька хвилин, потім відкрийте знову. Шепіт, сповіщення групи й "
-          "обміну приходять як раніше; відкрита гра рухається одразу. uaro-graphics.log, поки гра згорнута на полі "
-          "чи в місті: «models: ... in N frames» кожні 30 с — N близько 265 (було близько 1075), відеокарта ще "
-          "тихіша. Alt+O → «Швидкість і екран» → «Кадри» → «Економити енергію у фоні» вимкнено: як раніше.",
-          "Сверните игру (её кнопка «_» или Win+D) на несколько минут, затем откройте снова. Шёпот, уведомления "
-          "группы и обмена приходят как раньше; открытая игра движется сразу. uaro-graphics.log, пока игра свёрнута "
-          "на поле или в городе: «models: ... in N frames» каждые 30 с — N около 265 (было около 1075), видеокарта "
-          "ещё тише. Alt+O → «Скорость и экран» → «Кадры» → «Экономить энергию в фоне» выключено: как раньше."}},
         // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers): the snowdrifts' snow up a
         // wall's foot in upright streaks - each column lit by the one ground pixel under it. 3.0.26-beta.22: its path
         // through «Seasons on the map»'s «In detail» (effects_layout: a part of effects.seasons), its switch on the
@@ -197,30 +94,6 @@ const std::vector<Check>& all() {
           "«Картинка» → «День, ночь и времена года» → «Времена года на карте», «Подробно · N ›» → «Сугробы у стен и "
           "деревьев») включённым: снег, поднимающийся на подножие стены, гладкий, как снег на земле рядом, — без "
           "тонких вертикальных полос, светлых и серых по очереди."}},
-        // 3.0.26-beta.20 (the owner 14.12: «если игра долго в фоне начинает гудеть видеокарта», «когда открываю с
-        // фона игру она какбы лагает и потом отлагивает»; the owner's log: the minimised frames' model list kept)
-        {"background_gpu_26b20", "3.0.26-beta.20", "",
-         {"The game minimised: the card rests, the way back without a lag",
-          "Гра згорнута: відеокарта відпочиває, повернення без лагу",
-          "Игра свёрнута: видеокарта отдыхает, возвращение без лага"},
-         {"On a field or in a town, minimise the game (its «_» button or Win+D) for 5-10 minutes, then open it again. "
-          "While it is minimised the card is quiet - no hum, the Task Manager's GPU for uaRO near 0 %; opened, the "
-          "game moves at once, with no lag of a few seconds. Before, the card worked the harder the longer the game "
-          "stayed minimised. uaro-graphics.log after the return: «render64: game models: drawn by us in ... pictures "
-          "- ... triangles a picture, N nodes» - N as small as before minimising, not thousands; no «the game's "
-          "thread: stood still» right after «the game's window is back».",
-          "На полі чи в місті згорніть гру (її кнопка «_» або Win+D) на 5-10 хвилин, потім відкрийте знову. Поки гра "
-          "згорнута, відеокарта тиха — не гуде, у Диспетчері завдань GPU для uaRO близько 0 %; відкрита гра рухається "
-          "одразу, без лагу на кілька секунд. Раніше відеокарта працювала тим сильніше, чим довше гра була згорнута. "
-          "uaro-graphics.log після повернення: «render64: game models: drawn by us in ... pictures - ... triangles a "
-          "picture, N nodes» — N таке ж мале, як до згортання, не тисячі; немає «the game's thread: stood still» "
-          "одразу після «the game's window is back».",
-          "На поле или в городе сверните игру (её кнопка «_» или Win+D) на 5-10 минут, затем откройте снова. Пока "
-          "игра свёрнута, видеокарта тихая — не гудит, в Диспетчере задач GPU для uaRO около 0 %; открытая игра "
-          "движется сразу, без лага на несколько секунд. Раньше видеокарта работала тем сильнее, чем дольше игра была "
-          "свёрнута. uaro-graphics.log после возвращения: «render64: game models: drawn by us in ... pictures - ... "
-          "triangles a picture, N nodes» — N такое же маленькое, как до сворачивания, не тысячи; нет «the game's "
-          "thread: stood still» сразу после «the game's window is back»."}},
         // 3.0.26-beta.20 (R-WCCPRM: Magnum Break's rays white with HDR on): HDR's brightest places by a slider
         {"hdr_highlights_26b20", "3.0.26-beta.20", "",
          {"HDR: the brightest places' slider", "HDR: повзунок найсвітліших місць",
@@ -1124,28 +997,6 @@ const std::vector<Check>& all() {
           "Server.» написано «Ваша лавка торгует дальше без вас (@autotrade) ...», а не «Вас отключил игровой "
           "мастер.»; игра сама не входит снова, а лавка остаётся на карте. Отчёт о разрыве не уходит: в "
           "uaro-graphics.log «net trail: not sent - the character's shop trades on without the game (@autotrade)»."}},
-        // 3.0.25-beta.18 (the reports since 6.12): R-WCCPRM «магнум брейк некорректно, взрив білим» - a face of three
-        // corners laid over stays faceted only in a mage's ice and stone; R-U5M8GQ «ставлю 1 лям зені ... ставить
-        // рандомно або 1 зені або 10 зені» - the zeny typed in «Обмін» reaches the game's own field whole
-        {"magnum_break_25b18", "3.0.25-beta.18", "",
-         {"Magnum Break's burst is fire again, not a white shape",
-          "Вибух Magnum Break знову вогняний, а не біла пляма",
-          "Взрыв Magnum Break снова огненный, а не белое пятно"},
-         {"Alt+O → «Effects» → «Skills» → «Skills' look»: «Redrawn» or «Redrawn, soft». A Swordsman's, Knight's or "
-          "Crusader's Magnum Break: the burst around the character is the fire's ring as the game paints it, "
-          "tinted - no flat white shape over it. Bash, Bowling Bash and the other skills that are not a mage's keep "
-          "their sparks and bursts the same way. Storm Gust's ice spikes and the mages' ice and stone stay faceted, "
-          "as before.",
-          "Alt+O → «Ефекти» → «Уміння» → «Вигляд умінь»: «Перемальовані» або «Перемальовані, м'які». Magnum Break "
-          "мечника, лицаря чи хрестоносця: вибух навколо персонажа — вогняне кільце, як його малює гра, "
-          "підфарбоване, — без пласкої білої плями поверх. Bash, Bowling Bash та інші вміння не магів так само "
-          "зберігають свої іскри й вибухи. Шипи льоду Storm Gust і лід та камінь магів лишаються гранчастими, як "
-          "раніше.",
-          "Alt+O → «Эффекты» → «Умения» → «Вид умений»: «Перерисованные» или «Перерисованные, мягкие». Magnum Break "
-          "мечника, рыцаря или крестоносца: взрыв вокруг персонажа — огненное кольцо, как его рисует игра, "
-          "подкрашенное, — без плоского белого пятна поверх. Bash, Bowling Bash и другие умения не магов так же "
-          "сохраняют свои искры и взрывы. Шипы льда Storm Gust и лёд и камень магов остаются гранёными, как "
-          "раньше."}},
         {"trade_zeny_25b18", "3.0.25-beta.18", "interface.trade",
          {"Trade: the zeny you type is the zeny offered - 1 000 000 stays 1 000 000",
           "Обмін: скільки зені вписали, стільки й пропонується — 1 000 000 лишається 1 000 000",

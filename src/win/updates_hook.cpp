@@ -256,6 +256,7 @@ void* withHolidayTree(const char* name, void* data, uint32_t* size) {
     if (!copy) return data;
     std::memcpy(copy, tree.data(), tree.size());
     VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
+    const uint32_t before = *size;  // 3.0.26-beta.27: kept for the log (it said the new size twice)
     *size = uint32_t(tree.size());
     if (town == "prontera")
         LOG_INFO("holiday: %s by the fountain - Lutie's tree's %d models and %d twinkles, the snowmen's %d (3 snowmen, "
@@ -264,7 +265,7 @@ void* withHolidayTree(const char* name, void* data, uint32_t* size) {
                  decor.snowmen ? holiday::kSnowmenModels : 0);
     else  // 3.0.25-beta.46
         LOG_INFO("holiday: %s - Lutie's tree on its square (%d models, %d twinkles; %d bytes before, %zu now)", name,
-                 holiday::kTreeModels, holiday::kTreeTwinkles, int(*size), tree.size());
+                 holiday::kTreeModels, holiday::kTreeTwinkles, int(before), tree.size());
     return copy;
 }
 
