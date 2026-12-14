@@ -229,7 +229,7 @@ panel::Box badgeBox(const Layout& L, int i, const Show& sh, const Texts& t, cons
     const panel::Box& b = L.tabs[size_t(i)];
     const float lw = std::ceil(m(tabLabel(L, t, size_t(i)), 12 * s, true)) + 2;
     const float bw = m(std::to_string(std::min(unread, 99)), 10 * s, true) + 10 * s;
-    return panel::Box{b.x + 10 * s + lw + 4 * s, b.y + (b.h - 3 * s - 15 * s) / 2, bw, 15 * s};
+    return panel::Box{b.x + L.tabPad / 2 + lw + 4 * s, b.y + (b.h - 3 * s - 15 * s) / 2, bw, 15 * s};
 }
 
 }  // namespace
@@ -754,14 +754,18 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
     }
     {
         L.tabsRow = panel::Box{0, 0, w, tabsH};
-        float x = 8 * s;
+        // a tab's words with its badge (the room round them, L.tabPad, apart)
+        const auto wordsOf = [&](const std::string& label, int unread, bool on) {
+            float tw = m(label, 12 * s, true);
+            if (unread > 0 && !on) tw += m(std::to_string(std::min(unread, 99)), 10 * s, true) + 14 * s;
+            return tw;
+        };
+        float fixedWords[kTabs] = {};
+        float x = 8 * s;  // at the full room (20 px a tab): where the buttons go, as before
         for (int i = 0; i < kTabs; ++i) {
-            float tw = m(t.tabs[i], 12 * s, true) + 20 * s;
             const bool on = sh.ownTab < 0 && i == int(sh.tab) && (i != int(Tab::Whisper) || sh.person.empty());
-            if (sh.unread[i] > 0 && !on) tw += m(std::to_string(std::min(sh.unread[i], 99)), 10 * s, true) + 14 * s;
-            L.tabs.push_back(panel::Box{x, 4 * s, tw, tabsH - 4 * s});
-            L.tabRefs.push_back(TabRef{Tab(i), std::string(), -1});
-            x += tw + 2 * s;
+            fixedWords[i] = wordsOf(t.tabs[i], sh.unread[i], on);
+            x += fixedWords[i] + 20 * s + 2 * s;
         }
         // 3.0.18-beta.105: a chat too narrow for the tabs and the magnifier - none (Ctrl+F in the field still opens it)
         if (x > L.searchButton.x) L.searchButton = panel::Box{};
@@ -776,9 +780,26 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
         for (const panel::Box* b : {&L.foldButton, &L.searchButton, &L.filtersButton})
             if (b->w > 0) limit = std::min(limit, b->x);
         limit -= 4 * s;
+        // 3.0.26-beta.29 (the MCP check 15.12 on beta.28: the own tab went at a whisper - «Шепіт»'s badge made the
+        // fixed tabs wider): a crowded row draws its tabs closer - less room round the words, 8 px at the least -
+        // before an own tab or «+» goes
+        const bool plus = !addable(sh).empty();
+        float words = 0;
+        int count = kTabs;
+        for (int i = 0; i < kTabs; ++i) words += fixedWords[i];
+        for (const int k : sh.ownTabs)
+            if (k >= 0 && k < 3) words += m(t.ownTabs[k], 12 * s, true), ++count;
+        const float spare = limit - 8 * s - words - float(count) * 2 * s - (plus ? 22 * s : 0);
+        L.tabPad = std::clamp(std::floor(spare / float(count) * 4) / 4, 8 * s, 20 * s);
+        x = 8 * s;
+        for (int i = 0; i < kTabs; ++i) {
+            const float tw = fixedWords[i] + L.tabPad;
+            L.tabs.push_back(panel::Box{x, 4 * s, tw, tabsH - 4 * s});
+            L.tabRefs.push_back(TabRef{Tab(i), std::string(), -1});
+            x += tw + 2 * s;
+        }
         const auto extra = [&](const std::string& label, int unread, bool on, TabRef ref, float keep) {
-            float tw = m(label, 12 * s, true) + 20 * s;
-            if (unread > 0 && !on) tw += m(std::to_string(std::min(unread, 99)), 10 * s, true) + 14 * s;
+            const float tw = wordsOf(label, unread, on) + L.tabPad;
             if (x + tw + keep > limit) return false;
             L.tabs.push_back(panel::Box{x, 4 * s, tw, tabsH - 4 * s});
             L.tabRefs.push_back(std::move(ref));
@@ -789,7 +810,6 @@ Layout layout(int left, int bottom, float scale, int rows, bool quiet, const Sho
         for (size_t i = 0; room && i < sh.ownTabs.size(); ++i)
             if (sh.ownTabs[i] >= 0 && sh.ownTabs[i] < 3)
                 room = extra(t.ownTabs[sh.ownTabs[i]], 0, false, TabRef{Tab::All, std::string(), sh.ownTabs[i]}, 0);
-        const bool plus = !addable(sh).empty();
         const float keep = plus ? 24 * s : 0;  // «+» and its gap
         bool people = room;
         for (size_t i = 0; people && i < sh.personTabs.size() && i < kPersonTabs; ++i) {
@@ -1056,7 +1076,7 @@ std::vector<Words> words(const Layout& L, const std::vector<Row>& rows, const In
             const std::string label = tabLabel(L, t, i);
             const float lw = std::ceil(m(label, 12 * s, true)) + 2;
             // 3.0.24-beta.47 (the audit 28.11: the quiet tabs 2.24:1 over a town's light stones): muted, not faint
-            out.push_back(Words{panel::Box{b.x + 10 * s, b.y, lw, b.h - 3 * s}, label,
+            out.push_back(Words{panel::Box{b.x + L.tabPad / 2, b.y, lw, b.h - 3 * s}, label,
                                 on ? kText : int(i) == sh.hoverTab ? kHoverTab : kMuted, 12 * s, true, Align::Left});
             const panel::Box badge = badgeBox(L, int(i), sh, t, m);
             if (badge.w > 0)

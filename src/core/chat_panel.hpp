@@ -314,6 +314,9 @@ struct Layout {
     panel::Box bar;  // 3.0.11-beta.245 (the owner: «в чате нету скрола»): the history's scroll bar's track
     std::vector<panel::Box> filters;
     std::vector<panel::Box> tabs;
+    // 3.0.26-beta.29: the room round a tab's words (20 px x the scale; less, 8 at the least, in a crowded row) -
+    // the words at half of it from the tab's left
+    float tabPad = 20;
     // 3.0.26-beta.5 (stage 4, «Класичний»): ▲ ▼ right of the rows, the whisper's name field at the line's left, the
     // two round buttons at its right and their list (w 0: none)
     panel::Box up, down, name, whispersButton, channelsButton, popup;

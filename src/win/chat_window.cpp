@@ -1938,7 +1938,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
         } else {
             if (on || int(i) == sh.hoverTab) c.rect(u, b, 7 * sc, kWhite, on ? 0.07f : 0.04f);
             if (on)
-                c.rect(u, panel::Box{b.x + 9 * sc, b.y + b.h - 3 * sc, b.w - 18 * sc, 2 * sc}, 1 * sc, kGold, 0.95f);
+                c.rect(u, panel::Box{b.x + L.tabPad / 2 - 1 * sc, b.y + b.h - 3 * sc, b.w - L.tabPad + 2 * sc, 2 * sc},
+                       1 * sc, kGold, 0.95f);  // 3.0.26-beta.29: under the words, the room round them as it is
         }
         if (i < v.badges.size()) c.rect(u, v.badges[i], v.badges[i].h / 2, kAccent, 0.95f);
     }
