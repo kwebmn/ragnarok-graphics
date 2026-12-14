@@ -54,8 +54,38 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power)
+        {"minimised_fps_26b21", "3.0.26-beta.21", "",
+         {"The game minimised: 10 frames a second", "Згорнута гра: 10 кадрів на секунду",
+          "Свёрнутая игра: 10 кадров в секунду"},
+         {"Minimise the game (its «_» button or Win+D) for a few minutes, then open it again. Whispers, the party's "
+          "and the trade's notices come as before; opened, the game moves at once. uaro-graphics.log while it is "
+          "minimised: «uaui: in 10 s N frames» - N some 90-100 (were some 340), the card quieter still. Alt+O → "
+          "«Speed and screen» → «Frames» → «Save power in the background» off: as before.",
+          "Згорніть гру (її кнопка «_» або Win+D) на кілька хвилин, потім відкрийте знову. Шепіт, сповіщення групи й "
+          "обміну приходять як раніше; відкрита гра рухається одразу. uaro-graphics.log, поки гра згорнута: «uaui: "
+          "in 10 s N frames» — N близько 90-100 (було близько 340), відеокарта ще тихіша. Alt+O → «Швидкість і "
+          "екран» → «Кадри» → «Економити енергію у фоні» вимкнено: як раніше.",
+          "Сверните игру (её кнопка «_» или Win+D) на несколько минут, затем откройте снова. Шёпот, уведомления "
+          "группы и обмена приходят как раньше; открытая игра движется сразу. uaro-graphics.log, пока игра свёрнута: "
+          "«uaui: in 10 s N frames» — N около 90-100 (было около 340), видеокарта ещё тише. Alt+O → «Скорость и "
+          "экран» → «Кадры» → «Экономить энергию в фоне» выключено: как раньше."}},
+        // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers): the snowdrifts' snow up a
+        // wall's foot in upright streaks - each column lit by the one ground pixel under it
+        {"wall_snow_26b21", "3.0.26-beta.21", "",
+         {"The snow at the walls' feet without streaks", "Сніг біля підніжжя стін без смуг",
+          "Снег у подножия стен без полос"},
+         {"In winter, on a field or in a town by a house's or a wall's foot, with Alt+O → «Picture» → «Day, night and "
+          "seasons» → «Snowdrifts by walls and trees» on: the snow climbing the wall's foot is smooth, as the snow on "
+          "the ground beside it - no thin upright streaks, light and grey by turns, across it.",
+          "Узимку на полі чи в місті біля підніжжя будинку або стіни, з Alt+O → «Картинка» → «День, ніч і пори року» "
+          "→ «Замети біля стін і дерев» увімкнено: сніг, що піднімається на підніжжя стіни, гладкий, як сніг на землі "
+          "поруч, — без тонких вертикальних смуг, світлих і сірих по черзі.",
+          "Зимой на поле или в городе у подножия дома или стены, с Alt+O → «Картинка» → «День, ночь и времена года» "
+          "→ «Сугробы у стен и деревьев» включено: снег, поднимающийся на подножие стены, гладкий, как снег на земле "
+          "рядом, — без тонких вертикальных полос, светлых и серых по очереди."}},
         // 3.0.26-beta.20 (the owner 14.12: «если игра долго в фоне начинает гудеть видеокарта», «когда открываю с
-        // фона игру она какбы лагает и потом отлагивает»; his log: the minimised frames' model list never let go)
+        // фона игру она какбы лагает и потом отлагивает»; the owner's log: the minimised frames' model list kept)
         {"background_gpu_26b20", "3.0.26-beta.20", "",
          {"The game minimised: the card rests, the way back without a lag",
           "Гра згорнута: відеокарта відпочиває, повернення без лагу",
