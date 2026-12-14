@@ -49,6 +49,10 @@ int fpsLimit(int file, const Overrides& o);
 // 3.0.24-beta.42 (the owner: «в случае с мсп надо бы такое ограничение снимать»): `driven` - the game driven over the
 // MCP (drivenOverMcp): behind another window as in front
 int savePowerFps(bool foreground, bool mapShown, bool driven = false);
+// 3.0.26-beta.21 (the owner 14.12 «делаем»): the frames a second of a minimised game - the battery's 5, another game
+// window's 2; else with save_power 10 (were some 36 on the mains, 15 ms apart); 0 - none, the loop's own 15 ms nap:
+// save_power off, or the game driven over the MCP (as savePowerFps)
+int minimisedFps(bool savePower, bool driven, const Overrides& o);
 // An MCP call within kDrivenMs and [mcp] enabled: the game is being driven from afar - it draws, keeps its frames and
 // judges its card behind another window as in front
 constexpr uint64_t kDrivenMs = 300000;

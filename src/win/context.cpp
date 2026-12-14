@@ -1101,8 +1101,11 @@ void Context::present(const Rect& source, bool waitForVblank) {
         // (prt_fild08 minimised 537 s: 13394 nodes a picture in place of 7, 59 million draws, the card busy 90 % of
         // the time; on the way back the game's thread stood 5 s waiting for the renderer's queue)
         modelcensus::frame();
-        // 2.5.20: 5 on the battery; 3.0.3-beta.9: another game window's 2 - woken at once when it is switched to
-        const DWORD ms = light_.battery || light_.other ? DWORD(1000 / std::max(1, light_.minimisedFps)) : 15;
+        // 2.5.20: 5 on the battery; 3.0.3-beta.9: another game window's 2 - woken at once when it is switched to;
+        // 3.0.26-beta.21 (the owner 14.12 «делаем»): 10 on the mains with [frames] save_power (were some 36 a second,
+        // 15 ms apart, drawn by the card for nobody); save_power off or driven over the MCP - the 15 ms as before
+        const int fps = light::minimisedFps(config.savePower, drivenOverMcp(), light_);
+        const DWORD ms = fps > 0 ? DWORD(1000 / fps) : 15;
         if (HANDLE wake = ownWake())
             WaitForSingleObject(wake, ms);
         else
@@ -1838,8 +1841,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
     gpu::PresentOptions o;
     o.vsync = config.vsync && waitForVblank;
     o.allowTearing = config.allowTearing;
-    // 0.85, [frames] save_power: in the background (another window in front, minimised) 15 frames a second, with no
-    // map shown (the login, the character select) 60 (light::savePowerFps; 30 before 3.0.11-beta.188).
+    // 0.85, [frames] save_power: in the background (another window in front) 15 frames a second, with no map shown
+    // (the login, the character select) 60 (light::savePowerFps; 30 before 3.0.11-beta.188); minimised - the minimised
+    // branch above (light::minimisedFps, 3.0.26-beta.21).
     o.fpsLimit = light::fpsLimit(config.fpsLimit, light_);  // 2.5.20: the battery's
     o.pacerSleeps = light_.pacerSleeps;
     const int idle = light::savePowerFps(foreground, !map_.empty());
