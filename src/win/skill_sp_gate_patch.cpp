@@ -40,9 +40,11 @@ bool installSkillSpGateFix() {
     done = true;
     LOG_INFO("skills at 0 SP: usable from the bar and the skill tree (Item Appraisal, Prepare Potion) - the bar's "
              "slot, its drag, the tree's double click and «use» read the skill's type, not its SP (uaRO.exe 0x%X, "
-             "0x%X, 0x%X, 0x%X)",
+             "0x%X, 0x%X, 0x%X); 3.0.26-beta.24 put on the bar too - its drop of a skill, a homunculus's, a "
+             "mercenary's (0x%X, 0x%X, 0x%X)",
              skillgate_exe::kSites[0].at, skillgate_exe::kSites[1].at, skillgate_exe::kSites[2].at,
-             skillgate_exe::kSites[3].at);
+             skillgate_exe::kSites[3].at, skillgate_exe::kSites[4].at, skillgate_exe::kSites[5].at,
+             skillgate_exe::kSites[6].at);
     return true;
 }
 

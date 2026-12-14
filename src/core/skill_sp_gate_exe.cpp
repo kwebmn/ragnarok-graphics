@@ -13,6 +13,11 @@ const Site kSites[kSiteCount] = {
     {0x4BDB5D, {0x8B, 0x45, 0xF0}, -0x20, "the skill tree's double click"},
     // FUN_004bdd90 (the skill tree's SendMsg), button 0x76: «use»
     {0x4BE1D4, {0x8B, 0x45, 0xE4}, -0x2C, "the skill tree's use"},
+    // 3.0.26-beta.24 (a player 14.12: Item Appraisal could not be put on the bar): FUN_0046dae0, the bar's drop
+    // (vtable + 0x2C), each kind of drag's skill looked up into ebp-0x3c
+    {0x46DB8A, {0x8B, 0x45, 0xD4}, -0x3C, "the bar's drop of a skill"},
+    {0x46DC83, {0x8B, 0x45, 0xD4}, -0x3C, "the bar's drop of a homunculus's skill"},
+    {0x46DD84, {0x8B, 0x45, 0xD4}, -0x3C, "the bar's drop of a mercenary's skill"},
 };
 
 void patched(const Site& s, uint8_t out[3]) {
