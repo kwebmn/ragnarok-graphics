@@ -1,7 +1,7 @@
 # uaRO Graphics 3.0.26-beta.21 — what's new · 2026-12-14
 
 - Changed: a minimised game now draws at most 10 frames a second on the mains too. Before - some 36, and the card drew them for nothing: nobody sees a minimised game. On a laptop's battery 5, as before. To have it as before: Alt+O → «Speed and screen» → «Frames» → «Save power in the background» - off.
-- Fixed: in winter the snow at the feet of houses and walls lay in thin upright streaks, light and grey by turns (Alt+O → «Picture» → «Day, night and seasons» → «Snowdrifts by walls and trees»). Now it is smooth, as the snow on the ground beside it.
+- Fixed: in winter the snow at the feet of houses and walls lay in thin upright streaks, light and grey by turns (Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» → «Snowdrifts by walls and trees»). Now it is smooth, as the snow on the ground beside it.
 
 # uaRO Graphics 3.0.26-beta.20 — what's new · 2026-12-14
 

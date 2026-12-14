@@ -54,6 +54,26 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.22 (the owner 14.12: «только на снегу? можно не золотым а голубым»): beta.19's Assumptio on the
+        // winter's snow light blue (core aicopy::kHaloTint, #42AAFF) - beta.19's gold card out
+        {"season_halo_26b22", "3.0.26-beta.22", "effects.season_halo",
+         {"Assumptio in light blue on the winter's snow", "Assumptio блакитним на зимовому снігу",
+          "Assumptio голубым на зимнем снегу"},
+         {"The switch on this card, or Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In "
+          "detail · N ›» → «Assumptio in light blue on the snow». A character under Assumptio on a field where the "
+          "winter's snow lies: the glow round the body is light blue and seen on the snow (it was gold; with the box "
+          "off it is white and gone there). On the grass and in houses as before. uaro-graphics.log: «Assumptio: an "
+          "actor's frame added as light over the winter's snow - laid over in light blue».",
+          "Перемикач на цій картці або Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», "
+          "«Детально · N ›» → «Assumptio блакитним на снігу». Персонаж під Assumptio на полі, де лежить зимовий "
+          "сніг: сяйво навколо тіла блакитне і його видно на снігу (було золоте; з вимкненим прапорцем воно біле й "
+          "там зникає). На траві й у будинках — як раніше. uaro-graphics.log: «Assumptio: an actor's frame added as "
+          "light over the winter's snow - laid over in light blue».",
+          "Переключатель на этой карточке или Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
+          "карте», «Подробно · N ›» → «Assumptio голубым на снегу». Персонаж под Assumptio на поле, где лежит "
+          "зимний снег: свечение вокруг тела голубое и его видно на снегу (было золотое; с выключенным флажком оно "
+          "белое и там пропадает). На траве и в домах — как раньше. uaro-graphics.log: «Assumptio: an actor's frame "
+          "added as light over the winter's snow - laid over in light blue»."}},
         // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power).
         // 3.0.26-beta.22: its log line the models' (a line a game frame), not uaui's «in 10 s N frames» - that one
         // counts uaUI's layers drawn (the beta.21 check 14.12: 1200 in 10 s at 60 frames a second, a window open)
@@ -75,19 +95,25 @@ const std::vector<Check>& all() {
           "видеокарта ещё тише. Alt+O → «Скорость и экран» → «Кадры» → «Экономить энергию в фоне» выключено: как "
           "раньше."}},
         // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers): the snowdrifts' snow up a
-        // wall's foot in upright streaks - each column lit by the one ground pixel under it
-        {"wall_snow_26b21", "3.0.26-beta.21", "",
+        // wall's foot in upright streaks - each column lit by the one ground pixel under it. 3.0.26-beta.22: its path
+        // through «Seasons on the map»'s «In detail» (effects_layout: a part of effects.seasons), its switch on the
+        // card; seen over the MCP 14.12 18:02 (Direct3D 12, prt_fild08 179,374): the thin streaks gone - the band's
+        // step from a pixel to the next 7.0 -> 3.2 (the open snow's 2)
+        {"wall_snow_26b21", "3.0.26-beta.21", "effects.season_snowdrifts",
          {"The snow at the walls' feet without streaks", "Сніг біля підніжжя стін без смуг",
           "Снег у подножия стен без полос"},
-         {"In winter, on a field or in a town by a house's or a wall's foot, with Alt+O → «Picture» → «Day, night and "
-          "seasons» → «Snowdrifts by walls and trees» on: the snow climbing the wall's foot is smooth, as the snow on "
-          "the ground beside it - no thin upright streaks, light and grey by turns, across it.",
-          "Узимку на полі чи в місті біля підніжжя будинку або стіни, з Alt+O → «Картинка» → «День, ніч і пори року» "
-          "→ «Замети біля стін і дерев» увімкнено: сніг, що піднімається на підніжжя стіни, гладкий, як сніг на землі "
-          "поруч, — без тонких вертикальних смуг, світлих і сірих по черзі.",
-          "Зимой на поле или в городе у подножия дома или стены, с Alt+O → «Картинка» → «День, ночь и времена года» "
-          "→ «Сугробы у стен и деревьев» включено: снег, поднимающийся на подножие стены, гладкий, как снег на земле "
-          "рядом, — без тонких вертикальных полос, светлых и серых по очереди."}},
+         {"In winter, on a field or in a town by a house's or a wall's foot, with the switch on this card (Alt+O → "
+          "«Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» → «Snowdrifts by walls and "
+          "trees») on: the snow climbing the wall's foot is smooth, as the snow on the ground beside it - no thin "
+          "upright streaks, light and grey by turns, across it.",
+          "Узимку на полі чи в місті біля підніжжя будинку або стіни, з перемикачем на цій картці (Alt+O → "
+          "«Картинка» → «День, ніч і пори року» → «Пори року на карті», «Детально · N ›» → «Замети біля стін і "
+          "дерев») увімкненим: сніг, що піднімається на підніжжя стіни, гладкий, як сніг на землі поруч, — без тонких "
+          "вертикальних смуг, світлих і сірих по черзі.",
+          "Зимой на поле или в городе у подножия дома или стены, с переключателем на этой карточке (Alt+O → "
+          "«Картинка» → «День, ночь и времена года» → «Времена года на карте», «Подробно · N ›» → «Сугробы у стен и "
+          "деревьев») включённым: снег, поднимающийся на подножие стены, гладкий, как снег на земле рядом, — без "
+          "тонких вертикальных полос, светлых и серых по очереди."}},
         // 3.0.26-beta.20 (the owner 14.12: «если игра долго в фоне начинает гудеть видеокарта», «когда открываю с
         // фона игру она какбы лагает и потом отлагивает»; the owner's log: the minimised frames' model list kept)
         {"background_gpu_26b20", "3.0.26-beta.20", "",
@@ -129,26 +155,6 @@ const std::vector<Check>& all() {
           "перезапуска): Alt+O → «Скорость и экран» → «Экран» → «Самые светлые места в HDR». На 100 % огни и вспышки "
           "умений — как раньше, до двух белых; на 0 % ни одна не ярче белого, остальная картинка та же. Действует "
           "сразу. uaro-graphics.log: «settings: uaro-graphics.ini changed: hdr_highlights 100 -> 0»."}},
-        // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; the
-        // desktop check 14.12 on prt_fild08: the halo plain on the grass, gone on the winter's snow)
-        {"season_halo_26b19", "3.0.26-beta.19", "effects.season_halo",
-         {"Assumptio in gold on the winter's snow", "Assumptio золотом на зимовому снігу",
-          "Assumptio золотом на зимнем снегу"},
-         {"The switch on this card, or Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → "
-          "«Assumptio in gold on the snow». A character under Assumptio on a field where the winter's snow lies: the "
-          "glow round the body is gold and seen on the snow (with the box off it is white and gone there). On the "
-          "grass and in houses as before. uaro-graphics.log: «Assumptio: an actor's frame added as light over the "
-          "winter's snow - laid over in gold».",
-          "Перемикач на цій картці або Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті» → "
-          "«Assumptio золотом на снігу». Персонаж під Assumptio на полі, де лежить зимовий сніг: сяйво навколо тіла "
-          "золоте і його видно на снігу (з вимкненим прапорцем воно біле й там зникає). На траві й у будинках — як "
-          "раніше. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - laid over "
-          "in gold».",
-          "Переключатель на этой карточке или Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
-          "карте» → «Assumptio золотом на снегу». Персонаж под Assumptio на поле, где лежит зимний снег: свечение "
-          "вокруг тела золотое и его видно на снегу (с выключенным флажком оно белое и там пропадает). На траве и в "
-          "домах — как раньше. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's "
-          "snow - laid over in gold»."}},
         {"chat_guild_26b2", "3.0.26-beta.2", "interface.chat",
          {"The guild's words in the chat's «Guild»",
           "Слова гільдії у вкладці чату «Гільдія»",
