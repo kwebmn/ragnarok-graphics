@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.24 — what's new · 2026-12-14
+
+- Fixed: Assumptio's glow from the Blessing Master in Prontera - before, the icon alone, no glow. The NPC shows the cast before it gives the status, and the game took the glow off as soon as the status came. Now the glow stays while Assumptio lasts; a Priest's as before, and never two glows at once. To have it as before: Alt+O → «Picture» → «Game fixes» → «In detail · N ›» → «Assumptio's glow from buffer NPCs» - off.
+- Fixed: Item Appraisal (and an Alchemist's Prepare Potion) can be put on the bar now. The game takes a skill that costs 0 SP for a passive one; 3.0.24 made it usable from the bar and the skill tree, but the game would not let it be dragged onto the bar. The same fixed for a homunculus's and a mercenary's skills at 0 SP; passive skills still do not go onto the bar.
+
 # uaRO Graphics 3.0.26-beta.23 — what's new · 2026-12-14
 
 - Changed: Assumptio's glow on the winter's snow is gold again (3.0.26-beta.22's light blue gone) and now on by default - turned on once for those who had it off too. Only where the winter's snow lies; on the grass, in houses and in the desert the glow is white, as the game draws it. To have it as before: Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In detail · N ›» → «Assumptio in gold on the snow» - off.
