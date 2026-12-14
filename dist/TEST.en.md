@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.21 — what's new · 2026-12-14
+
+- Changed: a minimised game now draws at most 10 frames a second on the mains too. Before - some 36, and the card drew them for nothing: nobody sees a minimised game. On a laptop's battery 5, as before. To have it as before: Alt+O → «Speed and screen» → «Frames» → «Save power in the background» - off.
+- Fixed: in winter the snow at the feet of houses and walls lay in thin upright streaks, light and grey by turns (Alt+O → «Picture» → «Day, night and seasons» → «Snowdrifts by walls and trees»). Now it is smooth, as the snow on the ground beside it.
+
 # uaRO Graphics 3.0.26-beta.20 — what's new · 2026-12-14
 
 - Fixed: with the game minimised for a long time the card worked harder and harder, up to a hum, and the game lagged for a few seconds once opened. A minimised game still draws its frames, and the frame's list of models was not let go while it was minimised: each frame kept the ones before it too. In 9 minutes on prt_fild08 there were 13,394 models a frame on average in place of 7, and the card was busy nearly all the time. Now the list is let go minimised too - the game hardly loads the card and opens at once. It showed the most on fields and in towns, where our renderer draws the models.
