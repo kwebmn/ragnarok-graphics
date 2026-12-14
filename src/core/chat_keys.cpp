@@ -101,6 +101,10 @@ Do route(Key k, const Facts& f) {
     // chat's words or whisper name field (FUN_004d96e0, case 0x20). Enter does that; Space's action is key_walk's
     if (k == Key::Space && f.battle && !f.battleTyping && !f.searching && (!f.otherField || f.nameField))
         return Do::Hold;
+    // 3.0.26-beta.29 (the MCP check 15.12 on beta.28): Tab in the chat's whisper name field - the chat's channel step
+    // (the words next, the walk mode's typing opened with a name typed), not the game's own Tab: that one moved the
+    // caret with the walk mode's typing shut, and the words typed next walked
+    if (k == Key::Tab && f.nameField && !f.searching) return Do::Channel;
     switch (owner(f)) {
         case Owner::Window: return Do::Pass;
         case Owner::Chat: return f.searching ? searching(k) : withCaret(k, f);

@@ -2788,7 +2788,12 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     }
     if (wp == VK_TAB && m == WM_KEYDOWN && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && s.shown) {
         const uint32_t words = wordsEdit();
-        if (!words || read32(kFocus) != words) return false;  // the name's field: the game's own Tab
+        if (!words || read32(kFocus) != words) {  // the name's field: the game's own Tab
+            // 3.0.26-beta.29 (the MCP check 15.12): the game moves the caret to the words; a name typed opens the
+            // walk mode's typing as the own line's Tab does (cp::typeAfterName) - the words typed next, not walking
+            if (words && read32(kFocus) == nameEdit() && cp::typeAfterName(s.input)) walkmodewin::typeNow();
+            return false;
+        }
         nextChannel(s);
         s.swallowTab = true;
         return true;
