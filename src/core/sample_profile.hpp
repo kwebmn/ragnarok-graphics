@@ -76,6 +76,8 @@ public:
     // 3.0.2-beta.12: the same lines under a prefix of their own ("map prontera"), the first with `head`'s words before
     // its tally ("map prontera: loaded in 3.69 s - Sleep 50.0%, ...")
     std::vector<std::string> report(const std::string& prefix, const std::string& head, size_t top = 15);
+    // 3.0.26-beta.26: the first line's words after its head ("Sleep 50.0%, ReadFile 30.0%"), the tally kept; "" none
+    std::string where(size_t top = 10) const;
     size_t samples() const { return samples_; }
 
 private:

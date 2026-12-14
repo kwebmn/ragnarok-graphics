@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "win/my_shop.hpp"
 #include "win/net_watch.hpp"
 #include "win/play_limit.hpp"
+#include "win/profiler.hpp"
 #include "win/real_ddraw.hpp"
 
 namespace uagfx::win::nettrailwin {
@@ -62,11 +64,71 @@ struct State {
     uint64_t startedMs = 0, lastReportMs = 0;
     unsigned reports = 0;
     int sites = 0, sitesAll = 0;
+    bool watcherTried = false;  // 3.0.26-beta.26
 };
 
 State& state() {
     static State s;
     return s;
+}
+
+// 3.0.26-beta.26 (R-84HRND: the game's loop stood 1 min 30 s with its window behind, the map server dropped it - why
+// it stood, the drop's report could not say): Windows' clock without sleep (QueryUnbiasedInterruptTime, Windows 7 on)
+// in ms beside the game's - the part of a pause the computer slept; nettrail::kNoClock none
+uint32_t awakeNow() {
+    using Fn = BOOL(WINAPI*)(PULONGLONG);
+    static const Fn fn = reinterpret_cast<Fn>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "QueryUnbiasedInterruptTime")));
+    ULONGLONG t = 0;
+    if (!fn || !fn(&t)) return nettrail::kNoClock;
+    const uint32_t ms = uint32_t(t / 10000);
+    return ms == nettrail::kNoClock ? ms - 1 : ms;
+}
+
+// ... and a thread of the trail's own, above the game's (uaRO.exe makes its process idle behind other windows), waking
+// twice a second: its own pause beside the game's loop's - the whole game stood (frozen or suspended), not its thread.
+// Its clock the one without sleep (else the tick count): the computer's sleep is told apart, not as the game's.
+constexpr uint32_t kWatchStepMs = 500, kWatchGapMs = 3000;
+std::atomic<uint32_t> g_watchBeat{0};                      // its last waking (watchNow)
+std::atomic<uint32_t> g_watchGapEnd{0}, g_watchGapMs{0};  // its newest pause: when it ended, how long
+
+uint32_t watchNow() {
+    const uint32_t awake = awakeNow();
+    return awake != nettrail::kNoClock ? awake : GetTickCount();
+}
+
+DWORD WINAPI watcher(void*) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    uint32_t last = watchNow();
+    g_watchBeat.store(last);
+    for (;;) {
+        Sleep(kWatchStepMs);
+        const uint32_t now = watchNow();
+        if (now - last >= kWatchGapMs) {
+            g_watchGapMs.store(now - last);
+            g_watchGapEnd.store(now);
+        }
+        last = now;
+        g_watchBeat.store(now);
+    }
+}
+
+void startWatcher(State& st) {
+    if (st.watcherTried) return;
+    st.watcherTried = true;
+    if (HANDLE h = CreateThread(nullptr, 64 * 1024, watcher, nullptr, 0, nullptr)) CloseHandle(h);
+}
+
+// the watcher's own pause in the half minute before (or the one it is still in, not woken yet) when it is at least
+// half the game's loop's pause awake (`awakeMs`) - the whole game stood that long; 0: it ran
+uint32_t wholeOf(uint32_t awakeMs) {
+    const uint32_t now = watchNow();
+    uint32_t whole = 0;
+    const uint32_t end = g_watchGapEnd.load(), ms = g_watchGapMs.load();
+    if (end && now - end <= nettrail::kGapWindowMs) whole = ms;
+    const uint32_t beat = g_watchBeat.load();
+    if (beat && now - beat >= kWatchGapMs && now - beat > whole) whole = now - beat;
+    return uint64_t(whole) * 2 >= awakeMs ? whole : 0;
 }
 
 struct Locked {
@@ -169,7 +231,32 @@ std::string endOf(const std::string& path, long most) {
 }
 
 // a drop: its file written (the summary first, then the trail) and the settings app asked to send it
-void tell(State& st, const nettrail::Drop& d) {
+void tell(State& st, const nettrail::Drop& dropped) {
+    nettrail::Drop d = dropped;
+    // 3.0.26-beta.26 (R-84HRND): what the game's loop's pause was - the computer's sleep in it the trail's own; the
+    // part awake: the whole game standing (the watcher thread), else where the game's thread stood (the stall watch)
+    const uint32_t awake = nettrail::awakeOf(d);
+    if (awake >= nettrail::kCauseFromMs) {
+        d.wholeMs = wholeOf(awake);
+        uint32_t end = 0, still = 0;
+        std::string where;
+        if (!d.wholeMs && lastStall(end, still, where) && GetTickCount() - end <= nettrail::kGapWindowMs &&
+            uint64_t(still) * 2 >= awake)
+            d.stoodAt = where.substr(0, 240);
+    }
+    if (d.gapMs >= nettrail::kCauseFromMs) {
+        const std::string slept = !d.sleepKnown        ? std::string("asleep or not: not known")
+                                  : d.sleptMs >= 1000 ? "asleep " + std::to_string(d.sleptMs / 1000) + " s of it"
+                                                      : std::string("awake all the while");
+        const std::string whole = awake < nettrail::kCauseFromMs
+                                      ? "not asked (" + std::to_string(awake / 1000) + " s of it awake)"
+                                  : d.wholeMs ? "stood too, " + std::to_string(d.wholeMs / 1000) + " s"
+                                              : std::string("ran");
+        LOG_INFO("net trail: the game's loop stood %.1f s before the drop - the computer %s; our watcher thread %s; "
+                 "the game's thread stood in %s",
+                 double(d.gapMs) / 1000.0, slept.c_str(), whole.c_str(),
+                 d.stoodAt.empty() ? "(not known)" : d.stoodAt.c_str());
+    }
     st.last = d;  // 3.0.22-beta.3 (ideas 1, 2)
     st.lastAt = GetTickCount64();
     std::vector<std::string> facts;
@@ -360,9 +447,10 @@ void packet(nettrail::Mode mode, uint16_t id, const uint8_t* data, size_t readab
 void polled(nettrail::Mode mode, bool fine) {
     State& st = state();
     if (!st.sameExe) return;
+    startWatcher(st);  // 3.0.26-beta.26
     {
         Locked l(st);
-        st.trail.polled(GetTickCount(), mode, fine);
+        st.trail.polled(GetTickCount(), mode, fine, awakeNow());
     }
     if (!fine) check(st);
 }

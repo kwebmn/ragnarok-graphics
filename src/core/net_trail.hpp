@@ -28,6 +28,11 @@ constexpr int kWouldBlock = 10035, kNotConnected = 10057;  // Winsock's errors t
 constexpr size_t kMostEvents = 400, kMostLinks = 64, kLastIds = 8;
 constexpr uint32_t kNoticeJoinMs = 3000;  // a notice and the connection's end after it are one drop
 constexpr uint32_t kGapFromMs = 1000, kGapWindowMs = 30000;  // the loop's pauses worth telling, how long kept
+// 3.0.26-beta.26 (R-84HRND: the game's loop stood 1 min 30 s with its window behind, then the map server's read
+// failed): a pause this long has its cause told (a map's load stands 1-6 s) - the computer asleep in it, the whole game
+// standing or where the game's thread stood
+constexpr uint32_t kCauseFromMs = 5000;
+constexpr uint32_t kNoClock = 0xFFFFFFFFu;  // polled(): no clock without sleep known
 constexpr uint16_t kNoticeId = 0x0081, kRestartAck = 0x00B3, kQuitAck = 0x018B;
 // 3.0.21-beta.5 (R-KQRYFF): the notice «another one logged in with this account» - the player's own other game
 // window when it took the login (core/game_logins takenBy) within kOwnWindowMs of it: not a drop to report
@@ -86,11 +91,22 @@ struct Drop {
     Closer beforeBy = Closer::Other;
     uint32_t sinceBeforeMs = 0;   // from that close to this connection's start
     uint32_t gapMs = 0;           // the game's loop's longest pause in the half minute before
+    // 3.0.26-beta.26: what that pause was - the computer asleep in it (Windows' clock without sleep beside the game's;
+    // sleepKnown: that clock given), the trail's watcher thread's own pause then (the whole game stood; 0 it ran), the
+    // stall watch's words of where the game's thread stood ("" not known) - the last two the caller's
+    bool sleepKnown = false;
+    uint32_t sleptMs = 0;
+    uint32_t wholeMs = 0;
+    std::string stoodAt;
     std::vector<uint16_t> lastIds;
     // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): the character's own shop open at the notice - the server's @autotrade
     // ends the game's connection by notice 15 (core/net_reconnect Cause::Autotrade)
     bool vending = false;
 };
+
+// 3.0.26-beta.26: the part of the drop's pause the computer was awake (all of it, its sleep not known) - the part the
+// caller asks its watchers about (from kCauseFromMs)
+uint32_t awakeOf(const Drop& d);
 
 // the wall clock at a moment of the game's clock - the trail's times are told by it
 struct Clock {
@@ -107,8 +123,9 @@ public:
     void closed(uint32_t ms, uint32_t socket, Closer by);
     // a packet the game takes in `mode`: counted on the open connection; a notice and the session's turns marked
     void packet(uint32_t ms, Mode mode, uint16_t id, const uint8_t* data, size_t size);
-    // the mode's loop asked its connection: false - lost (the game shows «disconnected» now)
-    void polled(uint32_t ms, Mode mode, bool fine);
+    // the mode's loop asked its connection: false - lost (the game shows «disconnected» now); `awakeMs` Windows' clock
+    // without sleep then (QueryUnbiasedInterruptTime in ms, 3.0.26-beta.26; kNoClock none)
+    void polled(uint32_t ms, Mode mode, bool fine, uint32_t awakeMs = kNoClock);
     bool dropPending(uint32_t ms) const;  // a drop to tell: at once, a notice once its connection's end had its time
     // 3.0.25-beta.19: whether the character's own shop is open - told by the caller before a notice's packet
     void ownShop(bool open) { shop_ = open; }
@@ -135,7 +152,13 @@ private:
     bool pending_ = false, ready_ = false, lastPolled_[2] = {false, false}, shop_ = false;
     Drop drop_;
     uint32_t lastPollMs_[2] = {0, 0};
-    std::deque<std::pair<uint32_t, uint32_t>> gaps_;  // when, how long
+    uint32_t lastAwakeMs_[2] = {kNoClock, kNoClock};  // 3.0.26-beta.26
+    struct Gap {
+        uint32_t at = 0, ms = 0;  // when it ended, how long
+        bool sleepKnown = false;
+        uint32_t slept = 0;  // of it, the computer asleep
+    };
+    std::deque<Gap> gaps_;
 };
 
 // the settings app's count of the trails it sent - `stamps` its file (a time a line, seconds), `now`: true when

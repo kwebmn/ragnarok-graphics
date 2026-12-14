@@ -54,6 +54,26 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.26 (R-84HRND, the owner 14.12 «делай»): a drop after the game's loop stood - the drop's report
+        // says what the pause was (core/net_trail sleptMs/wholeMs/stoodAt)
+        {"drop_pause_26b26", "3.0.26-beta.26", "",
+         {"A drop after a long pause says what it was", "Розрив після довгої паузи каже, що це було",
+          "Разрыв после долгой паузы говорит, что это было"},
+         {"On a map, put the computer to sleep for two minutes, then wake it: the server has dropped the game by then, "
+          "and its automatic drop report (and uaro-graphics.log, «net trail: the game's loop stood») says «the "
+          "computer asleep N s of it». Awake: Resource Monitor → CPU → right-click uaRO.exe → «Suspend Process», two "
+          "minutes, then «Resume Process» - it says «the whole game stood». A pause of the game's thread alone - "
+          "where it stood.",
+          "На карті відправте комп'ютер у сон на дві хвилини й розбудіть: сервер на той час уже відключить гру, і "
+          "автоматичний звіт про розрив (і uaro-graphics.log, «net trail: the game's loop stood») скаже «З цієї паузи "
+          "комп'ютер спав …». Без сну: Монітор ресурсів → ЦП → правою кнопкою на uaRO.exe → «Призупинити процес», "
+          "дві хвилини, потім «Відновити процес» — скаже «Стояла вся гра, усі її потоки». Якщо стояв лише потік "
+          "гри — скаже, де саме.",
+          "На карте отправьте компьютер в сон на две минуты и разбудите: сервер к тому времени уже отключит игру, и "
+          "автоматический отчёт о разрыве (и uaro-graphics.log, «net trail: the game's loop stood») скажет «З цієї "
+          "паузи комп'ютер спав …». Без сна: Монитор ресурсов → ЦП → правой кнопкой на uaRO.exe → «Приостановить "
+          "процесс», две минуты, затем «Возобновить процесс» — скажет «Стояла вся гра, усі її потоки». Если стоял "
+          "только поток игры — скажет, где именно."}},
         // 3.0.26-beta.25 (R-USV3X7, 14.12: «в описании на хотбаре кажется не все описание влезло в темный фон»): a
         // skill's tip on the bar - its third line (the wheel's level) was left under the two-line dark box
         {"bar_tip_26b25", "3.0.26-beta.25", "",
@@ -82,13 +102,13 @@ const std::vector<Check>& all() {
           "Візьміть бафи в Blessing Master у Пронтері: сяйво Assumptio навколо персонажа тримається, доки діє "
           "Assumptio (раніше — лише значок, без сяйва). Assumptio від Priest — як раніше; кинуте ще раз, поки діє, — "
           "одне сяйво, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
-          "Повернути як було — перемикач на цій картці або Alt+O → «Повністю» → «Картинка» → «Виправлення гри», під «Додатково» "
-          "→ «Сяйво Assumptio від NPC-баферів» вимкнути: як у грі.",
+          "Повернути як було — перемикач на цій картці або Alt+O → «Повністю» → «Картинка» → «Виправлення гри», "
+          "під «Додатково» → «Сяйво Assumptio від NPC-баферів» вимкнути: як у грі.",
           "Возьмите бафы у Blessing Master в Пронтере: свечение Assumptio вокруг персонажа держится, пока действует "
           "Assumptio (раньше — только значок, без свечения). Assumptio от Priest — как раньше; брошенное ещё раз, "
           "пока действует, — одно свечение, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on "
-          "1 time(s)». Вернуть как было — переключатель на этой карточке или Alt+O → «Полностью» → «Картинка» → «Исправления игры», "
-          "под «Дополнительно» → «Свечение Assumptio от NPC-баферов» выключить: как в игре."}},
+          "1 time(s)». Вернуть как было — переключатель на этой карточке или Alt+O → «Полностью» → «Картинка» → "
+          "«Исправления игры», под «Дополнительно» → «Свечение Assumptio от NPC-баферов» выключить: как в игре."}},
         // 3.0.26-beta.24 (a player 14.12, passed on by the owner: «Item Appraisal ... can't be placed on the
         // hotbar»): the bar's own drop wanted the skill's SP not 0 too (core/skill_sp_gate_exe, its three last sites)
         {"skill_drop_26b24", "3.0.26-beta.24", "",

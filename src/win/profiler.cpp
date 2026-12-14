@@ -26,6 +26,32 @@
 namespace uagfx::win {
 namespace {
 
+// 3.0.26-beta.26: the newest stall told, for a lost connection's report (win/net_trail)
+struct Told {
+    Told() { InitializeCriticalSection(&lock); }
+    CRITICAL_SECTION lock;
+    bool any = false;
+    uint32_t endMs = 0, stillMs = 0;
+    std::string where;
+};
+Told& told() {
+    static Told t;
+    return t;
+}
+struct ToldLocked {
+    explicit ToldLocked(Told& t) : t_(t) { EnterCriticalSection(&t_.lock); }
+    ~ToldLocked() { LeaveCriticalSection(&t_.lock); }
+    Told& t_;
+};
+// a stall's words as of now (GetTickCount), its length so far; none sampled - the older words stay
+void share(uint32_t nowMs, uint32_t stillMs, const std::string& where) {
+    if (where.empty()) return;
+    Told& t = told();
+    ToldLocked l(t);
+    t.any = true;
+    t.endMs = nowMs, t.stillMs = stillMs, t.where = where;
+}
+
 constexpr size_t kStackWords = 1024;  // 3.0.2-beta.12: 4 KB of the stack, deep enough for the game's steps
 constexpr size_t kFrames = 48;        // the return addresses looked at
 constexpr int kStallsTold = 30;       // 3.0.11-beta.94: the stalls a game tells, at most
@@ -235,6 +261,14 @@ void say(const std::string& prefix, const std::string& head, const std::vector<s
 
 }  // namespace
 
+bool lastStall(uint32_t& endMs, uint32_t& stillMs, std::string& where) {
+    Told& t = told();
+    ToldLocked l(t);
+    if (!t.any) return false;
+    endMs = t.endMs, stillMs = t.stillMs, where = t.where;
+    return true;
+}
+
 Profiler& Profiler::get() {
     static Profiler p;
     return p;
@@ -336,6 +370,9 @@ void Profiler::sampleLoop() {
     std::string stillHow;  // the game at the stall's start
     int stallsTold = 0;
     bool wasOn = false, windowLive = false, stillLive = false, hangTold = false;
+    // 3.0.26-beta.26: a stall past the told ones sampled still, its words only shared (a drop's report); when shared
+    bool stillQuiet = false;
+    ULONGLONG stillShared = 0;
     const bool steps = knownGameBuild();
     ULONGLONG since = GetTickCount64();
     uint32_t stack[kStackWords];
@@ -379,25 +416,40 @@ void Profiler::sampleLoop() {
         uint32_t beats = 0;
         if (watching_ && stallBeats(beats)) {
             const stallwatch::Event e = stall.look(beats, GetTickCount64());
-            if (e == stallwatch::Event::Began && stallsTold < kStallsTold && !open) {  // a map's load: its own
+            if (e == stallwatch::Event::Began && !open) {  // a map's load: its own
                 mods.list();
                 still.setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
                 still.setOwnFunctions(mods.ownFunctions());
                 stillHow = howTheGame(gameWindow_);
                 stillLive = true;
+                stillQuiet = stallsTold >= kStallsTold;
+                stillShared = GetTickCount64();
             } else if (e == stallwatch::Event::Ended && hangTold) {  // 3.0.18-beta.2
                 hangTold = false;
                 LOG_INFO("hang: the game's thread beats again after %.1f s", double(stall.stillMs()) / 1000.0);
             }
             if (e == stallwatch::Event::Ended && stillLive) {
                 stillLive = false;
-                char head[200];
-                std::snprintf(head, sizeof head, "stood still %.1f s (%s); sampled %zu times",
-                              double(stall.stillMs()) / 1000.0, stillHow.c_str(), still.samples());
-                for (const std::string& line : still.report("the game's thread", head)) LOG_INFO("%s", line.c_str());
+                share(GetTickCount(), uint32_t(stall.stillMs()), still.where());  // 3.0.26-beta.26
+                if (!stillQuiet) {
+                    char head[200];
+                    std::snprintf(head, sizeof head, "stood still %.1f s (%s); sampled %zu times",
+                                  double(stall.stillMs()) / 1000.0, stillHow.c_str(), still.samples());
+                    for (const std::string& line : still.report("the game's thread", head))
+                        LOG_INFO("%s", line.c_str());
+                    if (++stallsTold == kStallsTold)
+                        LOG_INFO("stall watch: %d stalls told - the rest not (sampled still, for a drop's report)",
+                                 kStallsTold);
+                }
                 still.report(1.0);  // emptied for the next one
-                if (++stallsTold == kStallsTold) LOG_INFO("stall watch: %d stalls told - the rest not", kStallsTold);
             }
+        }
+        // 3.0.26-beta.26 (R-84HRND: a drop after the game's loop stood 1 min 30 s - where it stood, its report could
+        // not say): a stall going on - where the thread stands so far, once a second; a drop told the moment the game
+        // moves again (its «Disconnected» box reads it) finds it there
+        if (stillLive && GetTickCount64() - stillShared >= 1000) {
+            stillShared = GetTickCount64();
+            share(GetTickCount(), uint32_t(stall.stillFor(GetTickCount64())), still.where());
         }
         // 3.0.18-beta.2 (the hang watch): 15 s without a beat - where the thread stands now and a minidump, before
         // the player ends the game (a log that never says where it froze was all a report had)

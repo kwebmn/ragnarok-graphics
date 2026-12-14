@@ -389,13 +389,24 @@ void Trail::packet(uint32_t ms, Mode mode, uint16_t id, const uint8_t* data, siz
     note(ms, What::Mark, l ? l->number : 0, id, value);
 }
 
-void Trail::polled(uint32_t ms, Mode mode, bool fine) {
+void Trail::polled(uint32_t ms, Mode mode, bool fine, uint32_t awakeMs) {
     const size_t m = size_t(mode) & 1;
-    if (lastPolled_[m] && ms - lastPollMs_[m] >= kGapFromMs) gaps_.push_back({ms, ms - lastPollMs_[m]});
+    if (lastPolled_[m] && ms - lastPollMs_[m] >= kGapFromMs) {
+        Gap g;
+        g.at = ms, g.ms = ms - lastPollMs_[m];
+        // 3.0.26-beta.26: the clock without sleep went on less than the game's - the rest the computer slept
+        if (awakeMs != kNoClock && lastAwakeMs_[m] != kNoClock) {
+            const uint32_t up = awakeMs - lastAwakeMs_[m];
+            g.sleepKnown = true;
+            g.slept = up < g.ms ? g.ms - up : 0;
+        }
+        gaps_.push_back(g);
+    }
     lastPolled_[m] = true;
     lastPolled_[1 - m] = false;  // the other mode's loop stands while this one runs: no pause of its own
     lastPollMs_[m] = ms;
-    while (!gaps_.empty() && ms - gaps_.front().first > kGapWindowMs) gaps_.pop_front();
+    lastAwakeMs_[m] = awakeMs;
+    while (!gaps_.empty() && ms - gaps_.front().at > kGapWindowMs) gaps_.pop_front();
     if (fine) return;
     const Link* lost = nullptr;  // the newest one shut after a read or a write failed
     for (auto it = links_.rbegin(); it != links_.rend() && !lost; ++it)
@@ -406,8 +417,9 @@ void Trail::polled(uint32_t ms, Mode mode, bool fine) {
 
 void Trail::fill(Drop& d, uint32_t ms, const Link* l) const {
     d.restarts = restarts_;
-    for (const auto& g : gaps_)
-        if (ms - g.first <= kGapWindowMs) d.gapMs = std::max(d.gapMs, g.second);
+    for (const Gap& g : gaps_)
+        if (ms - g.at <= kGapWindowMs && g.ms > d.gapMs)
+            d.gapMs = g.ms, d.sleepKnown = g.sleepKnown, d.sleptMs = g.slept;
     if (!l) return;
     d.link = l->number;
     d.role = l->role;
@@ -452,6 +464,8 @@ void Trail::drop(uint32_t ms, Mode mode, const Link* l, bool notice, int code) {
     ready_ = !notice;
 }
 
+uint32_t awakeOf(const Drop& d) { return d.gapMs - std::min(d.sleptMs, d.gapMs); }
+
 bool Trail::dropPending(uint32_t ms) const { return pending_ && (ready_ || ms - drop_.ms >= kNoticeJoinMs); }
 
 Drop Trail::takeDrop() {
@@ -487,6 +501,12 @@ std::string Trail::summary(const Drop& d, const std::string& map, int sinceGameM
                  spanUk(d.sinceBeforeMs) + " до початку цього.";
     }
     if (d.gapMs >= kGapFromMs) s += " Незадовго до розриву гра не опитувала мережу " + spanUk(d.gapMs) + ".";
+    if (d.gapMs >= kCauseFromMs) {  // 3.0.26-beta.26 (R-84HRND): what that pause was
+        if (d.sleepKnown && d.sleptMs >= 1000) s += " З цієї паузи комп'ютер спав " + spanUk(d.sleptMs) + ".";
+        else if (d.sleepKnown) s += " Комп'ютер при цьому не спав.";
+        if (d.wholeMs) s += " Стояла вся гра, усі її потоки, " + spanUk(d.wholeMs) + ".";
+        else if (!d.stoodAt.empty()) s += " Потік гри стояв у " + d.stoodAt.substr(0, d.stoodAt.find(", ")) + ".";
+    }
     if (sinceGameMs >= 0 && sinceGameMs <= kBeforeMostMs)
         s += " Попередній запуск гри на цьому комп'ютері завершився за " + spanUk(uint32_t(sinceGameMs)) +
              " до розриву.";
@@ -528,8 +548,17 @@ std::string Trail::text(const Drop& d, const Clock& clock, const std::string& ve
             t += std::string("before it: a connection to the ") + roleName(d.beforeRole) + " server, " +
                  closerEn(d.beforeBy) + " " + spanEn(d.sinceBeforeMs) + " before this one's start\n";
     }
-    if (d.gapMs >= kGapFromMs)
-        t += "the game's loop: its longest pause in the half minute before " + spanEn(d.gapMs) + "\n";
+    if (d.gapMs >= kGapFromMs) {
+        t += "the game's loop: its longest pause in the half minute before " + spanEn(d.gapMs);
+        if (d.gapMs >= kCauseFromMs && d.sleepKnown)  // 3.0.26-beta.26
+            t += d.sleptMs >= 1000
+                     ? "; the computer asleep " + spanEn(d.sleptMs) + " of it (Windows' clock without sleep)"
+                     : std::string("; the computer awake all the while (Windows' clock without sleep)");
+        if (d.gapMs >= kCauseFromMs && d.wholeMs)
+            t += "; the whole game stood - the trail's watcher thread too, " + spanEn(d.wholeMs);
+        if (d.gapMs >= kCauseFromMs && !d.stoodAt.empty()) t += "; the game's thread stood in " + d.stoodAt;
+        t += "\n";
+    }
     if (!d.lastIds.empty()) {
         t += "the server's last packets:";
         for (const uint16_t id : d.lastIds) t += " " + hexId(id);

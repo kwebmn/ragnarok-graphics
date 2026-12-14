@@ -113,15 +113,21 @@ std::vector<std::string> Tally::report(double seconds, size_t top) {
     return report("profile", head, top);
 }
 
+std::string Tally::where(size_t top) const {
+    std::string l;
+    size_t k = 0;
+    for (const auto& [place, n] : sorted(byWhere_)) {
+        if (k++ == top) break;
+        l += std::string(k > 1 ? ", " : "") + place + " " + percent(n, samples_);
+    }
+    return l;
+}
+
 std::vector<std::string> Tally::report(const std::string& prefix, const std::string& head, size_t top) {
     std::vector<std::string> lines;
     if (!samples_) return lines;
-    std::string l = prefix + ": " + head + " -";
+    std::string l = prefix + ": " + head + " - " + where(10);
     size_t k = 0;
-    for (const auto& [where, n] : sorted(byWhere_)) {
-        if (k++ == 10) break;
-        l += std::string(k > 1 ? "," : "") + " " + where + " " + percent(n, samples_);
-    }
     lines.push_back(l);
     if (stepped_) {  // 3.0.2-beta.12: the steps by their shares, what is under none of them last
         l = prefix + ": by the game's steps -";
