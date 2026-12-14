@@ -33,11 +33,14 @@ void packet(uint16_t id, uint8_t* p, size_t readable) {
     if (id != 0x022a && id != 0x022b && id != 0x022c && id != 0x01d7 && id != 0x006b && id != 0x006d) return;
     if (!g_wanted.load() || !holidayToday()) return;
     const int put = holiday::withHats(id, p, readable, g_outfits);
-    if (id == 0x006b)
+    if (id == 0x006b) {  // 3.0.26-beta.27: the list's own line - it no longer silences the map's first one below
         LOG_INFO("holiday: Santa hats on %d of the own characters in the list (the ones with nothing on top)", put);
-    else if (put && !g_told)
+        return;
+    }
+    if (put && !g_told) {
         LOG_INFO("holiday: Santa hats on the characters with nothing on top of the head - the first by 0x%04x", id);
-    g_told = g_told || put > 0;
+        g_told = true;
+    }
 }
 
 }  // namespace uagfx::win::holidayhatswin
