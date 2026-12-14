@@ -1990,8 +1990,8 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     const bool softAdd = effect_exe::softAdd(effects_.skillsSoft, !s.ui && adds, d.effect, s.srcBlend);
     if (softAdd && s.srcBlend == d3d7::BLEND_SRCALPHA) c.alphaTest |= 1u << 23;
     // 3.0.26-beta.19 ([effects] season_halo, gpu/draw.cpp): an actor's frame added as light where the winter's snow
-    // lies laid over in colour - source alpha over its inverse (the blend below), the colour by bit 30 (3.0.26-beta.22
-    // light blue, was gold)
+    // lies laid over in gold - source alpha over its inverse (the blend below), the colour by bit 30 (3.0.26-beta.22
+    // alone light blue)
     bool tintHalo = false;
     if (!s.ui && adds && effects_.seasonHalo && !t[0]->cells.empty()) {
         const uint8_t source = spriteSourceOf(t[0]->cells, t[0]->width, t[0]->height, rec.vertexBytes(),
@@ -2002,8 +2002,8 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         c.alphaTest |= 1u << 30;
         if (haloToldMap_ != map_) {
             haloToldMap_ = map_;
-            LOG_INFO("Assumptio: an actor's frame added as light over the winter's snow - laid over in light "
-                     "blue (%s, Direct3D 11)", map_.c_str());
+            LOG_INFO("Assumptio: an actor's frame added as light over the winter's snow - laid over in gold (%s, "
+                     "Direct3D 11)", map_.c_str());
         }
     }
     // 3.0.11-beta.197: an HD copy added with the source's factor one - its colour times its alpha (gpu/draw.cpp)

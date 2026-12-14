@@ -89,6 +89,10 @@ std::vector<IniEdit> windowsOpaqueOnce(const std::map<std::string, std::string>&
 // [effects] season_icicles and season_breath on once for every install ([utility] winter_bits_on = 1 the mark) - a
 // day after 3.0.25-beta.13 had them off by default; turned off after the mark, they stay off
 std::vector<IniEdit> winterBitsOnce(const std::map<std::string, std::string>& ini);
+// 3.0.26-beta.23 (the owner 14.12: «давай» - Assumptio in gold on the winter's snow on by default): [effects]
+// season_halo on once for every install ([utility] season_halo_on = 1 the mark) - 3.0.26-beta.19 to .22 had it off
+// by default; turned off after the mark, it stays off
+std::vector<IniEdit> seasonHaloOnce(const std::map<std::string, std::string>& ini);
 // 3.0.11-beta.58 (the autopilot, the owner: «делай»): an install set up before it moves over once ([utility]
 // autopilot = 1) - its effects set as its card's memory gave it (1 weak, 2 medium, 3 strong) to the automatic one, and
 // with the automatic set (not the super-light mode) keep_fps 0 or 45 to 60; a set the player picked stays. The driver
