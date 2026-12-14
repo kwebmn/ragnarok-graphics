@@ -54,28 +54,33 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
-        // 3.0.26-beta.22 (the owner 14.12: «только на снегу? можно не золотым а голубым»): beta.19's Assumptio on the
-        // winter's snow light blue (core aicopy::kHaloTint, #42AAFF) - beta.19's gold card out. Seen over the MCP
-        // 14.12 18:22 (Direct3D 12, prt_fild08 179,374): a light blue ring plainly seen, white and lost with the box
-        // off; the log line «... laid over in light blue (prt_fild08, Direct3D 12)»
-        {"season_halo_26b22", "3.0.26-beta.22", "effects.season_halo",
-         {"Assumptio in light blue on the winter's snow", "Assumptio блакитним на зимовому снігу",
-          "Assumptio голубым на зимнем снегу"},
-         {"The switch on this card, or Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «In "
-          "detail · N ›» → «Assumptio in light blue on the snow». A character under Assumptio on a field where the "
-          "winter's snow lies: the glow round the body is light blue and seen on the snow (it was gold; with the box "
-          "off it is white and gone there). On the grass and in houses as before. uaro-graphics.log: «Assumptio: an "
-          "actor's frame added as light over the winter's snow - laid over in light blue».",
-          "Перемикач на цій картці або Alt+O → «Картинка» → «День, ніч і пори року» → «Пори року на карті», "
-          "«Детально · N ›» → «Assumptio блакитним на снігу». Персонаж під Assumptio на полі, де лежить зимовий "
-          "сніг: сяйво навколо тіла блакитне і його видно на снігу (було золоте; з вимкненим прапорцем воно біле й "
-          "там зникає). На траві й у будинках — як раніше. uaro-graphics.log: «Assumptio: an actor's frame added as "
-          "light over the winter's snow - laid over in light blue».",
-          "Переключатель на этой карточке или Alt+O → «Картинка» → «День, ночь и времена года» → «Времена года на "
-          "карте», «Подробно · N ›» → «Assumptio голубым на снегу». Персонаж под Assumptio на поле, где лежит "
-          "зимний снег: свечение вокруг тела голубое и его видно на снегу (было золотое; с выключенным флажком оно "
-          "белое и там пропадает). На траве и в домах — как раньше. uaro-graphics.log: «Assumptio: an actor's frame "
-          "added as light over the winter's snow - laid over in light blue»."}},
+        // 3.0.26-beta.23 (the owner 14.12: «давай» - on by default; then, beta.22's light blue seen: «хотя давай
+        // золотой на снегу», «синий не очень»): Assumptio on the winter's snow gold again and on by default - on once
+        // for every install (settings::seasonHaloOnce); beta.22's light blue card out
+        {"season_halo_26b23", "3.0.26-beta.23", "effects.season_halo",
+         {"Assumptio in gold on the winter's snow - on by default", "Assumptio золотом на зимовому снігу — увімкнено",
+          "Assumptio золотом на зимнем снегу — включено"},
+         {"On by default now, and turned on once for those who had it off (uaro-graphics.log: «settings: Assumptio in "
+          "gold on the snow on once (3.0.26-beta.23)»). A character under Assumptio on a field where the winter's snow "
+          "lies: the glow round the body is gold and seen on the snow (in beta.22 light blue). On the grass and in "
+          "houses as before. The way back - the switch on this card, or Alt+O → «Picture» → «Day, night and "
+          "seasons» → «Seasons on the map», «In detail · N ›» → «Assumptio in gold on the snow» off: white, as the "
+          "game draws it. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - "
+          "laid over in gold».",
+          "Тепер увімкнено за замовчуванням і один раз увімкнено тим, у кого було вимкнено (uaro-graphics.log: "
+          "«settings: Assumptio in gold on the snow on once (3.0.26-beta.23)»). Персонаж під Assumptio на полі, де "
+          "лежить зимовий сніг: сяйво навколо тіла золоте і його видно на снігу (у beta.22 було блакитне). На траві "
+          "й у будинках — як раніше. Повернути як було — перемикач на цій картці або Alt+O → «Картинка» → «День, ніч "
+          "і пори року» → «Пори року на карті», «Детально · N ›» → «Assumptio золотом на снігу» вимкнути: біле, як у "
+          "грі. uaro-graphics.log: «Assumptio: an actor's frame added as light over the winter's snow - laid over in "
+          "gold».",
+          "Теперь включено по умолчанию и один раз включено тем, у кого было выключено (uaro-graphics.log: "
+          "«settings: Assumptio in gold on the snow on once (3.0.26-beta.23)»). Персонаж под Assumptio на поле, где "
+          "лежит зимний снег: свечение вокруг тела золотое и его видно на снегу (в beta.22 было голубое). На траве и "
+          "в домах — как раньше. Вернуть как было — переключатель на этой карточке или Alt+O → «Картинка» → «День, "
+          "ночь и времена года» → «Времена года на карте», «Подробно · N ›» → «Assumptio золотом на снегу» "
+          "выключить: белое, как в игре. uaro-graphics.log: «Assumptio: an actor's frame added as light over the "
+          "winter's snow - laid over in gold»."}},
         // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power).
         // 3.0.26-beta.22: its log line the models' (a line a game frame), not uaui's «in 10 s N frames» - that one
         // counts uaUI's layers drawn (the beta.21 check 14.12: 1200 in 10 s at 60 frames a second, a window open).
