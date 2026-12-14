@@ -54,22 +54,26 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
-        // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power)
+        // 3.0.26-beta.21 (the owner 14.12 «делаем»): minimised on the mains 10 frames a second ([frames] save_power).
+        // 3.0.26-beta.22: its log line the models' (a line a game frame), not uaui's «in 10 s N frames» - that one
+        // counts uaUI's layers drawn (the beta.21 check 14.12: 1200 in 10 s at 60 frames a second, a window open)
         {"minimised_fps_26b21", "3.0.26-beta.21", "",
          {"The game minimised: 10 frames a second", "Згорнута гра: 10 кадрів на секунду",
           "Свёрнутая игра: 10 кадров в секунду"},
          {"Minimise the game (its «_» button or Win+D) for a few minutes, then open it again. Whispers, the party's "
           "and the trade's notices come as before; opened, the game moves at once. uaro-graphics.log while it is "
-          "minimised: «uaui: in 10 s N frames» - N some 90-100 (were some 340), the card quieter still. Alt+O → "
-          "«Speed and screen» → «Frames» → «Save power in the background» off: as before.",
+          "minimised on a field or in a town: «models: ... in N frames» each 30 s - N some 270-300 (were some "
+          "1070), the card quieter still. Alt+O → «Speed and screen» → «Frames» → «Save power in the background» "
+          "off: as before.",
           "Згорніть гру (її кнопка «_» або Win+D) на кілька хвилин, потім відкрийте знову. Шепіт, сповіщення групи й "
-          "обміну приходять як раніше; відкрита гра рухається одразу. uaro-graphics.log, поки гра згорнута: «uaui: "
-          "in 10 s N frames» — N близько 90-100 (було близько 340), відеокарта ще тихіша. Alt+O → «Швидкість і "
-          "екран» → «Кадри» → «Економити енергію у фоні» вимкнено: як раніше.",
+          "обміну приходять як раніше; відкрита гра рухається одразу. uaro-graphics.log, поки гра згорнута на полі "
+          "чи в місті: «models: ... in N frames» кожні 30 с — N близько 270-300 (було близько 1070), відеокарта ще "
+          "тихіша. Alt+O → «Швидкість і екран» → «Кадри» → «Економити енергію у фоні» вимкнено: як раніше.",
           "Сверните игру (её кнопка «_» или Win+D) на несколько минут, затем откройте снова. Шёпот, уведомления "
-          "группы и обмена приходят как раньше; открытая игра движется сразу. uaro-graphics.log, пока игра свёрнута: "
-          "«uaui: in 10 s N frames» — N около 90-100 (было около 340), видеокарта ещё тише. Alt+O → «Скорость и "
-          "экран» → «Кадры» → «Экономить энергию в фоне» выключено: как раньше."}},
+          "группы и обмена приходят как раньше; открытая игра движется сразу. uaro-graphics.log, пока игра свёрнута "
+          "на поле или в городе: «models: ... in N frames» каждые 30 с — N около 270-300 (было около 1070), "
+          "видеокарта ещё тише. Alt+O → «Скорость и экран» → «Кадры» → «Экономить энергию в фоне» выключено: как "
+          "раньше."}},
         // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers): the snowdrifts' snow up a
         // wall's foot in upright streaks - each column lit by the one ground pixel under it
         {"wall_snow_26b21", "3.0.26-beta.21", "",
