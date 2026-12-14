@@ -1487,6 +1487,10 @@ struct Config {
     // 0.65: [display] hdr - Direct3D 12 on a monitor with Windows' HDR on: an HDR10 picture, the brightest a little
     // over white
     bool hdr = false;  // 0.54: [frames] fps_counter - the frame counter at the start (win/fps_overlay.hpp)
+    // 3.0.26-beta.20 (R-WCCPRM: Magnum Break's rays white with HDR on): [display] hdr_highlights - how much brighter
+    // than white the brightest places go in HDR (the fires, the sparks, the skills' flashes), in % of the most
+    // (twice white); 100 = as before, 0 = none brighter than white
+    int hdrHighlights = 100;
     int frameGeneration = 0;  // part 3: [frames] frame_generation = off, 2x, 3x, 4x - DLSS frame generation (DLSS on)
     // 2.5.26: [frames] reflex - NVIDIA Reflex with DLSS (the 64-bit renderer): each frame held back until the card is
     // about to be free and the game's next one started only then, so that it takes the mouse late; frame generation

@@ -370,7 +370,9 @@ std::vector<Group> build() {
                          B("frames.frame_generation").need("quality.dlss"), D("frames.reflex"),
                          D("frames.allow_tearing")}));
     out.push_back(group(Area::Speed, Text::PageScreen,
-                        {B("display.high_resolution"), B("display.hdr"), D("display.ui_native"),
+                        {B("display.high_resolution"), B("display.hdr"),
+                         D("display.hdr_highlights", "display.hdr").need("display.hdr"),  // 3.0.26-beta.20
+                         D("display.ui_native"),
                          D("display.ui_filter"), D("display.crisp_text"), D("display.crisp_numbers"),
                          D("display.number_style"),  // 3.0.25-beta.25: the digits' look, by their sharpness
                          D("display.window_art").need("display.crisp_text"),
@@ -442,6 +444,7 @@ std::vector<Group> build() {
     static const char* const kDirect3D12[] = {
         "view3d.room_walls",        "view3d.shadows",        "renderer.cross_present",
         "renderer.remix",         "display.hdr",              "display.ui_native",     "quality.taa",
+        "display.hdr_highlights",  // 3.0.26-beta.20
         "effects.motes",          "effects.floor_reflections", "effects.shafts",       "effects.bloom",
         "effects.storms",           "effects.grass",         "effects.skill_sparks",
         "effects.map_fade",       "effects.ripples",          "effects.wet_ground",    "effects.sand_drift",

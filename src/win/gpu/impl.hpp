@@ -781,6 +781,7 @@ struct Renderer::Impl {
     ID3DBlob* waterfallPs = nullptr;  // 0.65: the maps' waterfalls (waterfalls.cpp)
     // 0.65: [display] hdr - the back buffer HDR10 (R10G10B10A2, PQ) where the window's monitor shows HDR
     bool hdrWanted = false, hdrOn = false, hdrDecided = false, blitHdr = false;
+    float hdrHighlights = 1.0f;  // 3.0.26-beta.20: [display] hdr_highlights - 0..1 of the most over white
     DXGI_FORMAT swapFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
     ID3D12PipelineState* presentHdrPipeline = nullptr;
     void decideHdr();

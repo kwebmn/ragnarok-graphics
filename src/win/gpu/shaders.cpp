@@ -1277,11 +1277,12 @@ float4 copy_ps(PresentOut i) : SV_Target {
 }
 
 // 0.65: [display] hdr - the picture (sRGB) to HDR10 (PQ, the BT.2020 colours): white at twinX nits, what is near
-// white a little brighter (the fires, the sparks, the lamps) - up to twice it.
-float3 toPq(float3 srgb, float paper) {
+// white a little brighter (the fires, the sparks, the lamps) - up to twice it. 3.0.26-beta.20 (R-WCCPRM): by
+// twinY ([display] hdr_highlights, 0..1) - 1 as before, 0 none over white
+float3 toPq(float3 srgb, float paper, float highlights) {
     float3 lin = lerp(pow((srgb + 0.055) / 1.055, 2.4), srgb / 12.92, step(srgb, 0.04045));
     float top = max(lin.r, max(lin.g, lin.b));
-    lin *= 1.0 + smoothstep(0.75, 1.0, top);
+    lin *= 1.0 + highlights * smoothstep(0.75, 1.0, top);
     float3 c;
     c.r = dot(lin, float3(0.6274, 0.3293, 0.0433));
     c.g = dot(lin, float3(0.0691, 0.9195, 0.0114));
@@ -1297,7 +1298,7 @@ float4 present_ps(PresentOut i) : SV_Target {
     float3 c = fetch(i.uv, dx, dy);
     if (sharpen >= 0.0)
         c = cas(c, fetch(i.uv - dy, dx, dy), fetch(i.uv + dy, dx, dy), fetch(i.uv - dx, dx, dy), fetch(i.uv + dx, dx, dy));
-    if (twinX > 0.0) c = toPq(saturate(c), twinX);  // 0.65: onto an HDR10 back buffer
+    if (twinX > 0.0) c = toPq(saturate(c), twinX, twinY);  // 0.65: onto an HDR10 back buffer
     return float4(c, 1);
 }
 

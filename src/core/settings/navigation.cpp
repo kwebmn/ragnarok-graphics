@@ -189,7 +189,7 @@ bool fitsMachine(const std::string& k, const Machine& m) {
                                           "quality.dlss_motion", "frames.frame_generation", "frames.reflex"};
     for (const char* n : kNvidia)
         if (k == n) return m.vendor == 0 || m.vendor == 0x10de;
-    if (k == "display.hdr") return m.hdr;
+    if (k == "display.hdr" || k == "display.hdr_highlights") return m.hdr;  // 3.0.26-beta.20: its slider with it
     return true;
 }
 

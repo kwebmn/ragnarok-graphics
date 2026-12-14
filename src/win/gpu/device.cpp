@@ -1280,7 +1280,10 @@ bool Renderer::Impl::blit(ID3D12Resource* src, D3D12_RESOURCE_STATES& srcState, 
     c.footprint = std::max((srcRect[2] - srcRect[0]) / float(dstRect.width()),
                            (srcRect[3] - srcRect[1]) / float(dstRect.height()));
     c.sharpen = sharpen;  // only the picture on screen: reads and writes of the frame stay as the game drew it
-    if (blitHdr && !copy && !over) c.twin[0] = 200.0f;  // 0.65: white's nits on the HDR10 back buffer
+    if (blitHdr && !copy && !over) {
+        c.twin[0] = 200.0f;  // 0.65: white's nits on the HDR10 back buffer
+        c.twin[1] = hdrHighlights;  // 3.0.26-beta.20: how much of the most (twice white) the brightest go over it
+    }
     list->SetGraphicsRoot32BitConstants(kRootConstants, kConstantCount, &c, 0);
     list->SetGraphicsRootDescriptorTable(kRootTextures, textures);
     list->SetGraphicsRootDescriptorTable(kRootSamplers, samplers);
@@ -3488,6 +3491,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
         }
         m.upscaler->suspend();
     }
+    m.hdrHighlights = float(std::clamp(options.hdrHighlights, 0, 100)) / 100.0f;  // 3.0.26-beta.20
     if (options.hdr != m.hdrWanted) {  // 0.65: asked for or not any more
         m.hdrWanted = options.hdr;
         m.hdrDecided = false;

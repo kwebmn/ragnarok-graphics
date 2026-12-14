@@ -585,6 +585,7 @@ void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect&
     w.u8(o.screenshotWhole ? 1 : 0);  // 3.0.13-beta.16
     w.u8(o.crossPresent ? 1 : 0);     // 3.0.19-beta.9
     w.u8(o.loading ? 1 : 0);          // 3.0.19-beta.51: the renderer's long frames leave a loading picture out
+    w.u8(uint8_t(std::clamp(o.hdrHighlights, 0, 100)));  // 3.0.26-beta.20
     if (!send(Msg::Present, buffer_)) return;
     ++presentsSent_;
     // 2.5.25: with DLSS frame generation the renderer has Reflex on, and Reflex holds each frame back until the card
