@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.26 — what's new · 2026-12-14
+
+- Changed: the automatic report of a lost connection after a long pause of the game (from 5 s) now says what the pause was: how much of it the computer slept, whether the whole game stood, or where exactly the game's thread stood. The server drops a game that has not answered for about a minute - now the cause of such a pause is in the report itself.
+
 # uaRO Graphics 3.0.26-beta.25 — what's new · 2026-12-14
 
 - Fixed: a skill's tip on the bar - the third line («wheel — level (1–N)», for a skill learned past level 1) stood under the dark box; the box now holds all the lines, with the bar at the top of the screen or at the bottom.
