@@ -749,7 +749,8 @@ struct EffectSettings {
     bool seasonIcicles = true;  // seasons: icicles along the towns' eaves while the snow lies (core/garlands)
     bool seasonBreath = true;   // seasons: the characters' breath where the snow lies outdoors (core/breath)
     // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»): Assumptio's
-    // glow laid over in gold where the winter's snow lies (core aicopy::goldOnSnow) - off until chosen
+    // glow laid over in colour where the winter's snow lies (core aicopy::tintOnSnow; light blue
+    // since 3.0.26-beta.22, was gold) - off until chosen
     bool seasonHalo = false;
     // 3.0.25-beta.14 (the owner 9.12 «1 делай»): the game's own sakura (its data\etcinfo.txt's - Prontera's, Payon's
     // archers' village's all year) in its land's spring alone (core/game_weather)

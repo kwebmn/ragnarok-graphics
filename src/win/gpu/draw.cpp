@@ -266,25 +266,26 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     DrawSetup laid = s;
     if (softAdd) laid.srcBlend = d3d7::BLEND_INVDESTCOLOR;
     // 3.0.26-beta.19 (the owner 14.12: «у снайпера под асумтио на картах со снегом не видно асумтио»; [effects]
-    // season_halo, core aicopy::goldOnSnow): an actor's frame added as light - Assumptio's glow - where the winter's
-    // snow lies is laid over as gold (alphaTest bit 30 below): white light added to the white snow is not seen
-    bool goldHalo = false;
+    // season_halo, core aicopy::tintOnSnow): an actor's frame added as light - Assumptio's glow - where the winter's
+    // snow lies is laid over in colour (alphaTest bit 30 below; 3.0.26-beta.22 light blue, was gold): white light
+    // added to the white snow is not seen
+    bool tintHalo = false;
     if (adds && effects.seasonHalo && d.texture[0]) {
         const auto ht = textures.find(d.texture[0]);
         if (ht != textures.end() && !ht->second.spriteCells.empty()) {
             const uint8_t source = spriteSourceOf(ht->second.spriteCells, ht->second.width, ht->second.height,
                                                   rec.vertexBytes(), d.vertexOffset, FrameRecord::stride(d.fvf),
                                                   d.vertexCount);
-            goldHalo = aicopy::goldOnSnow(true, snowGroundShown(), source, s.ui, s.blend, s.dstBlend);
+            tintHalo = aicopy::tintOnSnow(true, snowGroundShown(), source, s.ui, s.blend, s.dstBlend);
         }
     }
-    if (goldHalo) {
+    if (tintHalo) {
         laid.srcBlend = d3d7::BLEND_SRCALPHA;
         laid.dstBlend = d3d7::BLEND_INVSRCALPHA;
         if (haloToldMap != mapName) {
             haloToldMap = mapName;
-            LOG_INFO("Assumptio: an actor's frame added as light over the winter's snow - laid over in gold (%s, "
-                     "Direct3D 12)", mapName.c_str());
+            LOG_INFO("Assumptio: an actor's frame added as light over the winter's snow - laid over in light "
+                     "blue (%s, Direct3D 12)", mapName.c_str());
         }
     }
     if (!inner && (holeFlags & 2) && d.texture[0]) {  // 3.0.13-beta.30: [effects] silhouette
@@ -676,7 +677,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         c.alphaTest |= 1u << 19;
     if (toGlow && adds && d.effect == uint8_t(effect_exe::Kind::Skill)) c.alphaTest |= 1u << 22;  // 2.7.36: 40 %
     if (softAdd && s.srcBlend == d3d7::BLEND_SRCALPHA) c.alphaTest |= 1u << 23;  // 2.7.38: its light times its alpha
-    if (goldHalo) c.alphaTest |= 1u << 30;  // 3.0.26-beta.19: the gold over the winter's snow (aicopy::haloOnSnow)
+    if (tintHalo) c.alphaTest |= 1u << 30;  // 3.0.26-beta.19: the colour over the winter's snow (aicopy::haloOnSnow)
     // 3.0.11-beta.197 (the tester: «візуальний баг ассумптіо + енжел вінгс на топ голові» - a white square round the
     // head): an HD copy keeps its edge's colour under its see-through texels (for its filtering), the game's own
     // picture black there - a draw adding it with the source's factor one, its alpha unused, showed that colour as a
