@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.26-beta.20 — what's new · 2026-12-14
+
+- Fixed: with the game minimised for a long time the card worked harder and harder, up to a hum, and the game lagged for a few seconds once opened. A minimised game still draws its frames, and the frame's list of models was not let go while it was minimised: each frame kept the ones before it too. In 9 minutes on prt_fild08 there were 13,394 models a frame on average in place of 7, and the card was busy nearly all the time. Now the list is let go minimised too - the game hardly loads the card and opens at once. It showed the most on fields and in towns, where our renderer draws the models.
+- New: Alt+O → «Speed and screen» → «Screen» → «Brightest places in HDR» (with HDR on). How much brighter than white the fires, sparks and skills' flashes are: 100 % - up to twice white, as before; 0 % - nothing brighter than white. Lower it if bright flashes dazzle.
+- The path in 3.0.26-beta.19's notes and in its «Checking now» card corrected: «Assumptio in gold on the snow» is under Alt+O → «Picture», not «Effects».
+
 # uaRO Graphics 3.0.26-beta.19 — what's new · 2026-12-14
 
 - New (off until you turn it on): Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «Assumptio in gold on the snow». Assumptio's glow is white light the game adds over the character. On the winter's white snow it cannot be seen: white plus white stays white. With this box on, where the winter's snow lies the glow is drawn in gold and shows again. On the grass, on maps without snow and in houses - as the game draws it.
