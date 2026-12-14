@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.26-beta.29 — what's new · 2026-12-15
+
+- Fixed: in the walk mode (the ` key) Tab out of a whisper's name field left the chat's line - it went grey and the letters typed next walked the character. Now Tab puts the caret into the words with the line open: type them and Enter sends the whisper. (Enter in the name field with no words still leaves the line and keeps the name; the next Enter opens the words.)
+- Fixed: your own chat tab (added by «+») went from the row when someone whispered you - the number on «Whisper» made the tabs wider. Now a crowded row draws its tabs a little closer, so your tabs and «+» stay; the person's tab comes after them when there is room.
+
 # uaRO Graphics 3.0.26-beta.28 — what's new · 2026-12-15
 
 - Changed: your own chat tabs (added by «+») now stay in the row when someone whispers you. Before, in the chat's usual width only one more tab fitted, and a person's whisper tab took the place of your tabs and of «+». Now your tabs come right after «Events», the person's tab after them when there is room, and «+» at the end; with no room the person's words are counted on «Whisper» (its number), and widening the chat by its corner brings their tab.
