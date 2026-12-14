@@ -54,6 +54,44 @@ const std::vector<Check>& all() {
         // roads and stay
         // 3.0.26-beta.2 (the testers' doc 13.12: «в чаті гі общаємось, а вкладка ГІ пуста, тіки в Усі»; «в пустий
         // чат ... нажати пробел реагує якесь НПЦ»): the guild's words as the guild's; Space's action off by default
+        // 3.0.26-beta.24 (the owner 14.12: «когда делаю обкаст в пронтере через блесинг мастера то асумтио не
+        // видно»): the NPC sends the skill's cast before its status, and the game takes the glow off as the status
+        // comes on (core/assumptio_exe) - kept now, one at most
+        {"assumptio_npc_26b24", "3.0.26-beta.24", "effects.fix_assumptio_glow",
+         {"Assumptio's glow from the Blessing Master", "Сяйво Assumptio від Blessing Master",
+          "Свечение Assumptio от Blessing Master"},
+         {"Take the buffs from the Blessing Master in Prontera: Assumptio's glow round the character stays while "
+          "Assumptio lasts (before - its icon alone, no glow). A Priest's Assumptio as before; cast again while it "
+          "lasts - one glow, not two. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
+          "The way back - the switch on this card, or Alt+O → «Picture» → «Game fixes» → «In detail · N ›» → "
+          "«Assumptio's glow from buffer NPCs» off: as the game shows it.",
+          "Візьміть бафи в Blessing Master у Пронтері: сяйво Assumptio навколо персонажа тримається, доки діє "
+          "Assumptio (раніше — лише значок, без сяйва). Assumptio від Priest — як раніше; кинуте ще раз, поки діє, — "
+          "одне сяйво, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on 1 time(s)». "
+          "Повернути як було — перемикач на цій картці або Alt+O → «Картинка» → «Виправлення гри» → «Детально · N ›» "
+          "→ «Сяйво Assumptio від NPC-баферів» вимкнути: як у грі.",
+          "Возьмите бафы у Blessing Master в Пронтере: свечение Assumptio вокруг персонажа держится, пока действует "
+          "Assumptio (раньше — только значок, без свечения). Assumptio от Priest — как раньше; брошенное ещё раз, "
+          "пока действует, — одно свечение, не два. uaro-graphics.log: «Assumptio: a glow kept as its status came on "
+          "1 time(s)». Вернуть как было — переключатель на этой карточке или Alt+O → «Картинка» → «Исправления игры» "
+          "→ «Подробно · N ›» → «Свечение Assumptio от NPC-баферов» выключить: как в игре."}},
+        // 3.0.26-beta.24 (a player 14.12, passed on by the owner: «Item Appraisal ... can't be placed on the
+        // hotbar»): the bar's own drop wanted the skill's SP not 0 too (core/skill_sp_gate_exe, its three last sites)
+        {"skill_drop_26b24", "3.0.26-beta.24", "",
+         {"Item Appraisal and Prepare Potion go onto the bar", "Item Appraisal і Prepare Potion кладуться на панель",
+          "Item Appraisal и Prepare Potion кладутся на панель"},
+         {"A Merchant drags Item Appraisal (an Alchemist - Prepare Potion) from the skills window (Alt+S) onto the "
+          "bar: it stays there, and its key uses it (before - let go, nothing came onto the bar). Other skills, a "
+          "homunculus's and a mercenary's go onto the bar as before; a passive skill still does not. "
+          "uaro-graphics.log: «skills at 0 SP: ... put on the bar too».",
+          "Торговець перетягує Item Appraisal (алхімік — Prepare Potion) з вікна навичок (Alt+S) на панель: навичка "
+          "там лишається, і її клавіша її застосовує (раніше — відпустили, і на панель нічого не лягало). Інші "
+          "навички, навички гомункула й найманця кладуться як раніше; пасивна — як і раніше, ні. uaro-graphics.log: "
+          "«skills at 0 SP: ... put on the bar too».",
+          "Торговец перетаскивает Item Appraisal (алхимик — Prepare Potion) из окна навыков (Alt+S) на панель: навык "
+          "там остаётся, и его клавиша его применяет (раньше — отпустили, и на панель ничего не ложилось). Другие "
+          "навыки, навыки гомункула и наёмника кладутся как раньше; пассивный — по-прежнему нет. uaro-graphics.log: "
+          "«skills at 0 SP: ... put on the bar too»."}},
         // 3.0.26-beta.23 (the owner 14.12: «давай» - on by default; then, beta.22's light blue seen: «хотя давай
         // золотой на снегу», «синий не очень»): Assumptio on the winter's snow gold again and on by default - on once
         // for every install (settings::seasonHaloOnce); beta.22's light blue card out. Seen over the MCP 14.12 18:48
