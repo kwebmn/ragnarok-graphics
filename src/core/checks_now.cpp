@@ -8,18 +8,65 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.3 (the owner 15.12: «как у чата я имел ввиду чтобы стиль кнопок. прозрачность не надо брать»)
-        {"guild_buttons_27b3", "3.0.27-beta.3", "interface.guild",
-         {"Guild: the buttons as the chat's", "Гільдія: кнопки як у чаті", "Гильдия: кнопки как у чата"},
-         {"Alt+G: «Write» and «Invite to the party» on a member's card, «Use», «Change» and the «+» by a skill are blue "
-          "buttons with round ends and white words, as the chat's; «Add to friends», «Raise to N», «All members →» "
-          "grey pills; the window as solid as before (not see-through).",
-          "Alt+G: «Написати» і «Запросити в групу» в картці учасника, «Використати», «Змінити» і «+» біля навички — "
-          "сині кнопки з круглими кінцями й білими словами, як у чаті; «У друзі», «Підняти до N», «Усі учасники →» — "
-          "сірі; вікно таке ж щільне, як було (не прозоре).",
-          "Alt+G: «Написать» и «Пригласить в группу» в карточке участника, «Использовать», «Изменить» и «+» у навыка — "
-          "синие кнопки с круглыми концами и белыми словами, как у чата; «В друзья», «Поднять до N», «Все участники →» "
-          "— серые; окно такое же плотное, как было (не прозрачное)."}},
+        // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»)
+        {"guild_member_card_27b4", "3.0.27-beta.4", "interface.guild",
+         {"Guild: position and expelling on a member's card",
+          "Гільдія: посада й вигнання в картці учасника",
+          "Гильдия: должность и изгнание в карточке участника"},
+         {"Alt+G - «Members», click a member's row. The master: under the name a box with the position - a click "
+          "opens the positions with their rights and tax (a choice changes the position at once). Anyone whose "
+          "position has «Expel»: «Expel from the guild…» on others' cards (never the master's); on your own card "
+          "«Leave the guild…». Those ask at the window's foot, the reason optional - «Cancel» or Esc goes back. No "
+          "old grey window of the game opens.",
+          "Alt+G — «Учасники», клацніть рядок учасника. Майстер: під ім'ям поле з посадою — клік відкриває посади з "
+          "їхніми правами й податком (вибір одразу змінює посаду). Кожен, чия посада має «Вигнання»: «Вигнати з "
+          "гільдії…» в картках інших (ніколи — майстра); у своїй картці «Вийти з гільдії…». Вони питають унизу "
+          "вікна, причина не обов'язкова — «Скасувати» чи Esc повертає. Старе сіре вікно гри не відкривається.",
+          "Alt+G — «Участники», щёлкните строку участника. Мастер: под именем поле с должностью — щелчок открывает "
+          "должности с их правами и налогом (выбор сразу меняет должность). Каждый, чья должность имеет «Изгнание»: "
+          "«Изгнать из гильдии…» в карточках других (никогда — мастера); в своей карточке «Покинуть гильдию…». Они "
+          "спрашивают внизу окна, причина необязательна — «Отмена» или Esc возвращает. Старое серое окно игры не "
+          "открывается."}},
+        {"guild_positions_27b4", "3.0.27-beta.4", "interface.guild",
+         {"Guild: the master's position editor",
+          "Гільдія: редактор посад майстра",
+          "Гильдия: редактор должностей мастера"},
+         {"The master: Alt+G - «Positions», click a position, then «Change»: in the side its name, the «Invite» and "
+          "«Expel» switches, the tax with - and + (0-50 %), «Save» and «Cancel». The master's own position: the name "
+          "and the tax only. Esc or «Cancel» changes nothing.",
+          "Майстер: Alt+G — «Посади», клацніть посаду, тоді «Змінити»: збоку її назва, перемикачі «Запрошення» й "
+          "«Вигнання», податок з – і + (0–50 %), «Зберегти» й «Скасувати». Посада самого майстра: лише назва й "
+          "податок. Esc чи «Скасувати» нічого не змінюють.",
+          "Мастер: Alt+G — «Должности», щёлкните должность, затем «Изменить»: сбоку её название, переключатели "
+          "«Приглашение» и «Изгнание», налог с – и + (0–50 %), «Сохранить» и «Отмена». Должность самого мастера: "
+          "только название и налог. Esc или «Отмена» ничего не меняют."}},
+        {"guild_alliance_27b4", "3.0.27-beta.4", "interface.guild",
+         {"Guild: alliances in our windows",
+          "Гільдія: союзи в наших вікнах",
+          "Гильдия: союзы в наших окнах"},
+         {"When another guild's master offers your guild an alliance: our card «Guild alliance» with that guild's "
+          "name, «Accept» and «Decline» (not the game's grey window). The master: on «Information» the allies and "
+          "enemies are clickable, a hint under them; a click asks at the foot «End the alliance with …?» - «Cancel» "
+          "goes back.",
+          "Коли майстер іншої гільдії пропонує вашій гільдії союз: наша картка «Союз гільдій» з назвою тієї гільдії, "
+          "«Прийняти» й «Відмовити» (не сіре вікно гри). Майстер: на «Інформація» союзників і ворогів можна "
+          "клацнути, під ними підказка; клік питає внизу «Розірвати союз з «…»?» — «Скасувати» повертає.",
+          "Когда мастер другой гильдии предлагает вашей гильдии союз: наша карточка «Союз гильдий» с названием той "
+          "гильдии, «Принять» и «Отказать» (не серое окно игры). Мастер: на «Информация» союзников и врагов можно "
+          "щёлкнуть, под ними подсказка; щелчок спрашивает внизу «Разорвать союз с «…»?» — «Отмена» возвращает."}},
+        {"guild_emblem_27b4", "3.0.27-beta.4", "interface.guild",
+         {"Guild: the emblem from the emblem folder",
+          "Гільдія: емблема з теки emblem",
+          "Гильдия: эмблема из папки emblem"},
+         {"The master: Alt+G - «Information» - «Emblem…»: the pictures of the game's emblem folder with their sizes; "
+          "the 24×24 ones clickable, the others grey with why; «Open the emblem folder» shows it in Explorer. A click "
+          "on a picture asks at the foot «Set the emblem …?» - «Cancel» goes back.",
+          "Майстер: Alt+G — «Інформація» — «Емблема…»: картинки з теки emblem гри з їхніми розмірами; 24×24 можна "
+          "клацнути, інші сірі з поясненням; «Відкрити теку emblem» показує її в Провіднику. Клік по картинці питає "
+          "внизу «Поставити емблему «…»?» — «Скасувати» повертає.",
+          "Мастер: Alt+G — «Информация» — «Эмблема…»: картинки из папки emblem игры с их размерами; 24×24 можно "
+          "щёлкнуть, остальные серые с пояснением; «Открыть папку emblem» показывает её в Проводнике. Щелчок по "
+          "картинке спрашивает внизу «Поставить эмблему «…»?» — «Отмена» возвращает."}},
         // 3.0.27-beta.2 (found reading the card's actions 15.12: «У друзі» did nothing, the master's «Посада й
         // вигнання…» sent the friend request)
         {"guild_friend_27b2", "3.0.27-beta.2", "interface.guild",
@@ -27,11 +74,10 @@ const std::vector<Check>& all() {
           "Гільдія: «У друзі» надсилає запит",
           "Гильдия: «В друзья» отправляет запрос"},
          {"On a guildmate who agreed to it: in «Members» click their row, then «Add to friends» - the friend request "
-          "goes. As the master, «Positions and expelling…» opens the game's own window and sends no friend request.",
-          "На учасникові, який погодився: в «Учасники» клацніть його рядок, тоді «У друзі» — запит у друзі йде. "
-          "Майстром «Посада й вигнання…» відкриває вікно самої гри й не надсилає запиту в друзі.",
+          "goes.",
+          "На учасникові, який погодився: в «Учасники» клацніть його рядок, тоді «У друзі» — запит у друзі йде.",
           "На участнике, который согласился: в «Участники» щёлкните его строку, затем «В друзья» — запрос в друзья "
-          "идёт. Мастером «Должность и изгнание…» открывает окно самой игры и не отправляет запроса в друзья."}},
+          "идёт."}},
         // 3.0.27-beta.2 (two players' reports: the game's old «Інформація» during a map's «Please wait»)
         {"guild_map_load_27b2", "3.0.27-beta.2", "interface.guild",
          {"No old guild window while a map loads",
