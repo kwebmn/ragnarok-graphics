@@ -52,6 +52,22 @@ TEST(ui_style_window_shadow_dropped) {
     CHECK(alpha(0, 0) == 0);
 }
 
+// 3.0.27-beta.5 (the owner 15.12 on the laptop: «шрифт очень мелкий» - 1920 x 1080 at Windows' 125 %, the game in the
+// screen's own pixels, auto gave 100 %): auto times the Windows scale its picture is not yet stretched by, up to 130 %
+TEST(ui_style_size_follows_the_windows_scale) {
+    CHECK(std::fabs(uistyle::windowsLeft(120, 1.0) - 1.25f) < 1e-4f);  // the laptop: the screen's own pixels at 125 %
+    CHECK(std::fabs(uistyle::windowsLeft(120, 1.25) - 1.0f) < 1e-4f);  // Windows stretches the game's window itself
+    CHECK(std::fabs(uistyle::windowsLeft(144, 2.0) - 1.0f) < 1e-4f);   // 4K at 150 %, the game at 200 %: never smaller
+    CHECK(std::fabs(uistyle::windowsLeft(144, 1.3333f) - 1.125f) < 1e-3f);  // 2560 x 1600 at 150 %, a 1080 game
+    CHECK(std::fabs(uistyle::windowsLeft(96, 1.0) - 1.0f) < 1e-4f);
+    CHECK(std::fabs(uistyle::windowsLeft(0, 1.0) - 1.0f) < 1e-4f);  // not known: as before
+    CHECK(std::fabs(uistyle::windowsLeft(120, 0.0) - 1.0f) < 1e-4f);
+    CHECK(std::fabs(uistyle::autoSize(1920, 1080, 1.0, 1.25) - 1.25f) < 1e-4f);
+    CHECK(std::fabs(uistyle::autoSize(1920, 1080, 1.0, 1.5) - 1.3f) < 1e-4f);  // up to 130 %, the largest by hand
+    CHECK(std::fabs(uistyle::autoSize(1024, 768, 2.0, 1.0) - 0.8f) < 1e-4f);   // R-JK5455's small game as it was
+    CHECK(uistyle::autoSize(1920, 1080, 1.0, 1.0) == 1.0f);
+}
+
 // 3.0.11-beta.54 (R-JK5455): the new interface's size - full at 1280 x 720 and up, smaller on a small game, never under
 // 60 % nor so small its words fall under 11 of the screen's pixels
 TEST(ui_style_size) {

@@ -7919,11 +7919,14 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceSize, "Interface size", "Розмір інтерфейсу", "Размер интерфейса"},
     {Text::InterfaceSizeHint,
      "How large the new interface's panels and windows are. Auto: full size from a game of 1280 x 720 up, smaller on a "
-     "smaller one (896 x 672: 70 %), never so small its words get hard to read.",
+     "smaller one (896 x 672: 70 %), never so small its words get hard to read; larger as far as Windows makes "
+     "everything larger (125 %, 150 %) and the game is not stretched by it - up to 130 %.",
      "Наскільки великі панелі й вікна нового інтерфейсу. Авто: повний розмір від гри 1280 x 720 і більше, на меншій — "
-     "менший (896 x 672: 70 %), але ніколи не настільки, щоб слова стало важко читати.",
+     "менший (896 x 672: 70 %), але ніколи не настільки, щоб слова стало важко читати; більший, коли Windows збільшує "
+     "все (125 %, 150 %), а саму гру не розтягує, — до 130 %.",
      "Насколько велики панели и окна нового интерфейса. Авто: полный размер от игры 1280 x 720 и больше, на меньшей — "
-     "меньше (896 x 672: 70 %), но никогда не настолько, чтобы слова стало трудно читать."},
+     "меньше (896 x 672: 70 %), но никогда не настолько, чтобы слова стало трудно читать; крупнее, когда Windows "
+     "увеличивает всё (125 %, 150 %), а саму игру не растягивает, — до 130 %."},
     {Text::InterfaceSizeAuto, "Auto", "Авто", "Авто"},
     {Text::InterfaceSize70, "70 %", "70 %", "70 %"},
     {Text::InterfaceSize85, "85 %", "85 %", "85 %"},

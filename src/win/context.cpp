@@ -1341,8 +1341,10 @@ void Context::present(const Rect& source, bool waitForVblank) {
     const double pk = (scaleMade_ ? plan.k : 1.0) / stretch;
     const int pw = (scaleMade_ ? plan.targetWidth : shadow.width()) / stretch;
     const int ph = (scaleMade_ ? plan.targetHeight : shadow.height()) / stretch;
+    // 3.0.27-beta.5 (the owner 15.12: «шрифт очень мелкий» on the laptop at 125 %): auto times the Windows scale left
     uistyle::setSize(config.uiSize > 0 ? float(config.uiSize) / 100.0f
-                                       : uistyle::autoSize(shadow.width(), shadow.height(), scaleMade_ ? plan.s : 1.0));
+                                       : uistyle::autoSize(shadow.width(), shadow.height(), scaleMade_ ? plan.s : 1.0,
+                                                           windowsScaleLeft(window, shadow.width(), shadow.height())));
     uistyle::setText(float(config.textSize) / 100.0f);  // 3.0.11-beta.67: [interface] text_size
     uistyle::setItems(float(config.itemWindows) / 100.0f);  // 3.0.15-beta.9: [interface] item_windows
     // 3.0.11-beta.74: [interface] pack_icons - the panels' icons from the AI texture pack; drawn again once it is read

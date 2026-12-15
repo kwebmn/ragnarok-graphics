@@ -1,6 +1,10 @@
 #include "win/dpi.hpp"
 
 #include <algorithm>
+#include <cmath>
+
+#include "core/ui_style.hpp"
+#include "win/log.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -55,6 +59,39 @@ RealPixels::RealPixels() {
 
 RealPixels::~RealPixels() {
     if (old_) setContext()(old_);
+}
+
+float windowsScaleLeft(HWND hwnd, int gameW, int gameH) {
+    static float left = 1.0f;
+    static ULONGLONG at = 0;
+    static HWND of = nullptr;
+    static int ofW = 0, ofH = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (hwnd == of && gameW == ofW && gameH == ofH && at && now - at < 1000) return left;
+    at = now, of = hwnd, ofW = gameW, ofH = gameH;
+    using MonitorDpiFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);  // shcore's GetDpiForMonitor
+    static const HMODULE shcore = LoadLibraryA("shcore.dll");
+    static const MonitorDpiFn ofMonitor =
+        shcore ? reinterpret_cast<MonitorDpiFn>(reinterpret_cast<void*>(GetProcAddress(shcore, "GetDpiForMonitor")))
+               : nullptr;
+    float found = 1.0f;
+    UINT dpi = 0, dpiY = 0;
+    SIZE real{};
+    if (hwnd && gameW > 0 && gameH > 0 && ofMonitor && setContext()) {
+        RealPixels pixels;  // the monitor's true DPI (an unaware thread is told 96) and the window's own pixels
+        if (FAILED(ofMonitor(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), 0, &dpi, &dpiY))) dpi = 0;
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        real = SIZE{rc.right - rc.left, rc.bottom - rc.top};
+        if (dpi && real.cx > 0 && real.cy > 0)
+            found = uistyle::windowsLeft(int(dpi), std::min(double(real.cx) / gameW, double(real.cy) / gameH));
+    }
+    if (std::fabs(found - left) > 1e-3f)
+        LOG_INFO("interface: the Windows scale left for the new interface %.0f %% (the monitor at %u dpi, the game's "
+                 "%dx%d in %ldx%ld of the screen's pixels)",
+                 found * 100.0, dpi, gameW, gameH, long(real.cx), long(real.cy));
+    left = found;
+    return left;
 }
 
 }  // namespace uagfx::win
