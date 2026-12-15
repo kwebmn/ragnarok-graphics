@@ -47,7 +47,8 @@
 namespace uagfx::win::tradewin {
 namespace {
 
-bool g_packets = false;  // 3.0.24-beta.24: [interface] trade_packets - the buttons by our own packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.24: [interface] trade_packets - the buttons by our own packets
 
 namespace tw = uagfx::tradewin;
 namespace iw = uagfx::itemwin;
@@ -619,13 +620,6 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
 }
 
 bool shown() { return state().shown; }
-
-void setPackets(bool on) {
-    if (on != g_packets)
-        LOG_INFO("trade: %s", on ? "«Готово», «Обмін», «Скасувати» by our own packets ([interface] trade_packets)"
-                                 : "the game's own buttons");
-    g_packets = on;
-}
 
 void beforeGameDraw() {
     State& s = state();

@@ -47,7 +47,8 @@ TEST(catalogue_a_row_lives_where_its_nature_puts_it) {
     CHECK(home("sound.engine") == catalogue::Home::Start);
     CHECK(home("ai.enabled") == catalogue::Home::Start);
     CHECK(home("windows.start_count") == catalogue::Home::Start);  // the launcher's «Грати» reads it
-    CHECK(home("view3d.crown_volume") == catalogue::Home::Lab);    // a trial
+    CHECK(home("renderer.remix") == catalogue::Home::Lab);         // a trial
+    CHECK(home("view3d.crown_volume") == catalogue::Home::Game);   // a trial till 3.0.26-beta.31: a setting now
     CHECK(home("debug.log") == catalogue::Home::Lab);              // a diagnostic
     CHECK(home("effects.mage_effects") == catalogue::Home::File);  // hidden behind «Вигляд умінь»
     // every row in the game applies at once; nothing that waits for a start is offered there
@@ -57,13 +58,9 @@ TEST(catalogue_a_row_lives_where_its_nature_puts_it) {
 }
 
 TEST(catalogue_trials_and_diagnostics_are_marked) {
-    const catalogue::Row* crown = catalogue::find("view3d.crown_volume");
-    CHECK(crown && crown->status == catalogue::Status::Trial);
-    if (crown) CHECK_EQ(std::string(crown->since), std::string("3.0.20-beta.73"));
-    for (const char* k : {"view3d.shadows", "view3d.dense_crowns", "view3d.crown_light", "renderer.remix"}) {
-        const catalogue::Row* r = catalogue::find(k);
-        CHECK(r && r->status == catalogue::Status::Trial);
-    }
+    // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts): RTX Remix the one trial left
+    const catalogue::Row* remix = catalogue::find("renderer.remix");
+    CHECK(remix && remix->status == catalogue::Status::Trial);
     for (const char* k : {"debug.log", "debug.profile", "debug.xray", "debug.state_cache", "quality.dlss_jitter",
                           "interface.uaui_showcase", "ai.generate", "roext.window_x"}) {
         const catalogue::Row* r = catalogue::find(k);
@@ -201,15 +198,12 @@ TEST(catalogue_feeds_the_interface_sections) {
 // row says about itself
 TEST(catalogue_the_laboratory_lists_the_trials_by_area) {
     const std::vector<catalogue::LabSection> lab = catalogue::trials();
-    // 3.0.21-beta.16: the 3D view's four and RTX Remix («Швидкість і екран») left; 3.0.24-beta.4: «Склад»'s new passing
-    // of things («Інтерфейс»)
-    CHECK_EQ(lab.size(), size_t(3));
-    if (lab.size() != 3) return;
-    CHECK(lab[1].area == catalogue::Area::Interface);
-    CHECK(lab[2].area == catalogue::Area::Speed);
-    CHECK(lab[0].area == catalogue::Area::View3d);  // the catalogue's order
-    CHECK_EQ(int(lab[0].rows.size()), 4);
-    CHECK_EQ(lab[0].rows[0]->key, std::string("view3d.shadows"));
+    // 3.0.26-beta.31 (the owner 15.12: «ок» on the verdicts): RTX Remix («Швидкість і екран») the one trial left
+    CHECK_EQ(lab.size(), size_t(1));
+    if (lab.size() != 1) return;
+    CHECK(lab[0].area == catalogue::Area::Speed);
+    CHECK_EQ(int(lab[0].rows.size()), 1);
+    CHECK_EQ(lab[0].rows[0]->key, std::string("renderer.remix"));
     int listed = 0, trials = 0;
     for (const catalogue::LabSection& s : lab)
         for (const catalogue::Row* r : s.rows) {
@@ -228,7 +222,7 @@ TEST(catalogue_the_laboratory_lists_the_trials_by_area) {
     CHECK(has("debug.log") && has("debug.xray") && has("debug.quick_acks") && has("interface.uaui_showcase"));
     CHECK(!has("debug.state_cache"));  // waits for the game's start: the settings app's developer page
     CHECK(!has("roext.window_x"));
-    CHECK(!has("view3d.shadows"));     // a trial is not a diagnostic
+    CHECK(!has("renderer.remix"));     // a trial is not a diagnostic
 }
 
 TEST(catalogue_a_row_tells_about_itself) {
@@ -237,7 +231,7 @@ TEST(catalogue_a_row_tells_about_itself) {
     CHECK(crown != nullptr);
     if (!crown) return;
     catalogue::About a = catalogue::about(*crown, on, true, true, Lang::Uk);
-    CHECK_EQ(a.since, std::string("3.0.20-beta.73"));
+    CHECK(a.since.empty());  // a setting since 3.0.26-beta.31: no trial's «since»
     CHECK_EQ(int(a.needs.size()), 3);
     if (a.needs.size() != 3) return;
     CHECK_EQ(a.needs[0].name, std::string("Будинки й дерева малює uaRO Graphics"));  // 3.0.21-beta.5: renamed
@@ -246,13 +240,13 @@ TEST(catalogue_a_row_tells_about_itself) {
     CHECK(a.needs[0].met && a.needs[1].met && a.needs[2].met && a.allMet());
     CHECK(!a.afterRestart && !a.nextMap && !a.empty());
     CHECK_EQ(catalogue::aboutText(a, Lang::Uk, "+", "-"),
-             std::string("з 3.0.20-beta.73 · потрібні: +Будинки й дерева малює uaRO Graphics, +Листя дерев швидше: "
+             std::string("потрібні: +Будинки й дерева малює uaRO Graphics, +Листя дерев швидше: "
                          "рахує відеокарта, +3D-режим"));
     // the top view with the models off: two needs not met
     a = catalogue::about(*crown, parseConfig("[view3d]\nown_models = 0\n"), true, false, Lang::Ru);
     CHECK(!a.needs[0].met && a.needs[1].met && !a.needs[2].met && !a.allMet());
     CHECK_EQ(catalogue::aboutText(a, Lang::Ru, "+", "-"),
-             std::string("с 3.0.20-beta.73 · нужны: -Дома и деревья рисует uaRO Graphics, +Листва деревьев быстрее: "
+             std::string("нужны: -Дома и деревья рисует uaRO Graphics, +Листва деревьев быстрее: "
                          "считает видеокарта, -3D-режим"));
     // a row that waits for the game's start; one whose change shows from the next map; Direct3D 12
     // (3.0.21-beta.16: «Вікно з масштабом Windows» removed - RTX Remix, a trial that waits for the start, in its place)
@@ -501,14 +495,7 @@ TEST(catalogue_trials_decided_for_3_0_21) {
     std::vector<std::string> trials;
     for (const catalogue::LabSection& s : catalogue::trials())
         for (const catalogue::Row* r : s.rows) trials.push_back(r->key);
-    CHECK(trials == (std::vector<std::string>{"view3d.shadows", "view3d.dense_crowns", "view3d.crown_volume",
-                                              "view3d.crown_light", "interface.items_packets",
-                                              "interface.shop_packets",
-                                              "interface.storage_packets", "interface.trade_packets",
-                                              "interface.cart_packets",
-                                              "interface.vend_packets", "interface.vend_open_packets",
-                                              "interface.party_invite",
-                                              "renderer.remix"}));
+    CHECK(trials == (std::vector<std::string>{"renderer.remix"}));  // 3.0.26-beta.31: the verdicts of 15.12
 }
 
 // 3.0.24-beta.19 (the themes): the theme a basic row of its own group, first on «Інтерфейс»; the groups and the
@@ -633,4 +620,25 @@ TEST(catalogue_near_maps_say_they_need_the_ground_card) {
              std::string("Щоб працювало, увімкніть: «Своя земля швидше: рахує відеокарта»"));
     CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 1\n"), true), std::string());
     CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 1\n"), false), std::string("Працює лише на Direct3D 12"));
+}
+
+// 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts): the 3D view's shadows, fuller crowns and crowns with a
+// body - settings in Alt+O («3D view → Grass and trees»), off by default, the files' words kept; the crowns' light gone;
+// the item windows' and the friends' invite's own packets built in - no switch, always on
+TEST(catalogue_trials_verdicts_15_12) {
+    for (const char* k : {"view3d.shadows", "view3d.dense_crowns", "view3d.crown_volume"}) {
+        const catalogue::Row* r = catalogue::find(k);
+        CHECK(r && r->status == catalogue::Status::Permanent && r->level == catalogue::Level::Detail);
+        if (r) CHECK(catalogue::homeOf(*r) == catalogue::Home::Game);
+    }
+    const Config d = parseConfig("");
+    CHECK(!d.effects.sunShadows3d && !d.effects.denseCrowns && !d.effects.crownVolume);
+    const Config kept = parseConfig("[view3d]\nshadows = 1\ndense_crowns = 1\ncrown_volume = 1\n");
+    CHECK(kept.effects.sunShadows3d && kept.effects.denseCrowns && kept.effects.crownVolume);
+    for (const char* k : {"view3d.crown_light", "interface.items_packets", "interface.shop_packets",
+                          "interface.storage_packets", "interface.trade_packets", "interface.cart_packets",
+                          "interface.vend_packets", "interface.vend_open_packets", "interface.party_invite"}) {
+        CHECK(catalogue::find(k) == nullptr);
+        CHECK(settings::findSetting(k) == nullptr);
+    }
 }

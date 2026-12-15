@@ -147,7 +147,8 @@ TEST(settings_window_lists_only_what_applies_at_once) {
     }
     CHECK(seen.count("effects.grass") && seen.count("view3d.vault") && seen.count("interface.far_bars"));
     CHECK(seen.count("notify.whisper") && seen.count("quality.sharpen") && seen.count("windows.title_name"));
-    CHECK(!seen.count("view3d.crown_volume") && !seen.count("debug.log") && !seen.count("effects.mage_effects"));
+    CHECK(!seen.count("renderer.remix") && !seen.count("debug.log") && !seen.count("effects.mage_effects"));
+    CHECK(seen.count("view3d.crown_volume"));  // 3.0.26-beta.31: a setting since the trials' verdicts of 15.12
     CHECK(!seen.count("quality.dlss") && !seen.count("ai.enabled") && !seen.count("windows.start_count"));
 }
 
@@ -191,9 +192,9 @@ TEST(settings_window_search) {
         if (l.key == "effects.grass") CHECK_EQ(l.entry, picture);
         if (l.key == "view3d.grass") CHECK_EQ(l.entry, view3d);
     }
-    // not what lives elsewhere: DLSS waits for a start, the crowns' trial is the console's
+    // not what lives elsewhere: DLSS waits for a start; the crowns' body a setting here since 3.0.26-beta.31
     CHECK(!holds(settingswin::find("dlss", settings::Lang::Uk), "quality.dlss"));
-    CHECK(!holds(settingswin::find("крони", settings::Lang::Uk), "view3d.crown_volume"));
+    CHECK(holds(settingswin::find("крони", settings::Lang::Uk), "view3d.crown_volume"));
     CHECK(settingswin::find("", settings::Lang::Uk).empty());
     CHECK(settingswin::find("zzzzqqq", settings::Lang::En).empty());
 }

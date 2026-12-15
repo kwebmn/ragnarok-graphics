@@ -210,11 +210,11 @@ std::vector<Group> build() {
                          D("view3d.one_sea"),  // 3.0.24-beta.129
                          B("view3d.ranges"), B("view3d.weather"), B("view3d.stars"), B("view3d.moon"),
                          B("view3d.dawn")}));
+    // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts): the shadows and the crowns - trials till then
     out.push_back(group(Area::View3d, Text::FxGroupPlants,
-                        {B("view3d.grass"), trial("view3d.shadows", "3.0.20-beta.50").need("effects.own_ground"),
-                         trial("view3d.dense_crowns", "3.0.20-beta.51").need(kCrowns).need("effects.leaves_card"),
-                         trial("view3d.crown_volume", "3.0.20-beta.73").need(kCrowns).need("effects.leaves_card"),
-                         trial("view3d.crown_light", "3.0.20-beta.79").need(kCrowns).need("effects.leaves_card")}));
+                        {B("view3d.grass"), D("view3d.shadows").need("effects.own_ground"),
+                         D("view3d.dense_crowns").need(kCrowns).need("effects.leaves_card"),
+                         D("view3d.crown_volume").need(kCrowns).need("effects.leaves_card")}));
     // --- «Інтерфейс»
     // 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): the theme first, the groups
     // and the accent in the full mode
@@ -286,28 +286,20 @@ std::vector<Group> build() {
     // each window's own switch a detail: the group shows behind a button
     out.push_back(group(Area::Interface, Text::InterfaceSecWindows,
                         {D("interface.items"),
-                         trial("interface.items_packets", "3.0.24-beta.20").need("interface.items"),  // part 2
                          D("interface.status"), D("interface.skills"), D("interface.equip"),
                          D("interface.npc_talk"), D("interface.npc_remember", "interface.npc_talk"),
                          D("interface.shop"),
-                         trial("interface.shop_packets", "3.0.24-beta.9").need("interface.shop"),
                          D("interface.storage"),
-                         trial("interface.storage_packets", "3.0.24-beta.4").need("interface.storage"),
                          D("interface.trade"),
-                         trial("interface.trade_packets", "3.0.24-beta.24").need("interface.trade"),
                          D("interface.cart"),
-                         trial("interface.cart_packets", "3.0.24-beta.8").need("interface.cart"),
                          D("interface.vending"),
-                         trial("interface.vend_packets", "3.0.24-beta.18").need("interface.vending"),  // stage 4
                          D("interface.my_shop"), D("interface.sale_chime", "interface.my_shop"),  // .23
                          D("interface.vend_setup"),
-                         trial("interface.vend_open_packets", "3.0.24-beta.23").need("interface.vend_setup"),
                          D("interface.menu"), D("interface.cards"), D("interface.asks"),
                          D("interface.messages"), D("interface.counts"), D("interface.picks"),
                          D("interface.pharmacy_chance", "interface.picks"),  // 3.0.25-beta.23
                          D("interface.party_setup"), D("interface.pet"), D("interface.homun"), D("interface.merc"),
                          D("interface.social"),
-                         trial("interface.party_invite", "3.0.24-beta.27").need("interface.social"),
                          D("interface.guild"), D("interface.servers"),
                          D("interface.whispers"), D("interface.whisper_setup"), D("interface.macros"),
                          D("interface.tips"), D("interface.loading_bar"), D("interface.emotes"),

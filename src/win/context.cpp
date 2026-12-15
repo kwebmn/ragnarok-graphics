@@ -1508,10 +1508,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("equipwin", nowMs());
     npcwin::frame(window, ui.npcWindow, config.npcRemember, gameCodePage(config), pk, pw, ph);  // .98, .255
     g_parts.mark("npcwin", nowMs());
-    shopwin::setPackets(config.shopPackets);  // 3.0.24-beta.9: items via packets
     shopwin::frame(window, ui.shopWindow, gameCodePage(config), pk, pw, ph);      // 3.0.11-beta.100
     g_parts.mark("shopwin", nowMs());
-    storagewin::setPackets(config.storagePackets);  // 3.0.24-beta.4: items via packets
     storagewin::frame(window, ui.storageWindow, gameCodePage(config), pk, pw, ph);  // 3.0.11-beta.115
     g_parts.mark("storagewin", nowMs());
     tradewin::frame(window, ui.tradeWindow, gameCodePage(config), pk, pw, ph);      // 3.0.11-beta.116
@@ -1539,15 +1537,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("charselectwin", nowMs());
     charmakewin::frame(window, ui.charMakeWindow, gameCodePage(config), pk, pw, ph);      // 3.0.11-beta.153
     g_parts.mark("charmakewin", nowMs());
-    cartwin::setPackets(config.cartPackets);  // 3.0.24-beta.8: items via packets
     cartwin::frame(window, ui.cartWindow, gameCodePage(config), pk, pw, ph);              // 3.0.11-beta.154
     g_parts.mark("cartwin", nowMs());
-    vendshopwin::setPackets(config.vendPackets);  // 3.0.24-beta.18: items via packets
-    itemswin::setPackets(config.itemsPackets);  // 3.0.24-beta.20: «Речі» and «Спорядження» by our own packets
-    equipwin::setPackets(config.itemsPackets);
-    vendsetupwin::setPackets(config.vendOpenPackets);  // 3.0.24-beta.23: «Відкрити лавку» by our own packet
-    tradewin::setPackets(config.tradePackets);         // 3.0.24-beta.24: «Обмін»'s buttons by our own packets
-    socialcardwin::setInvite(config.partyInvite);      // 3.0.24-beta.27: the friends' «Запросити в групу»
     myshopwin::setChime(config.saleChime);             // 3.0.24-beta.23: «Моя лавка»'s sale chime
     vendshopwin::frame(window, ui.vendWindow, gameCodePage(config), pk, pw, ph);          // 3.0.11-beta.156
     g_parts.mark("vendshopwin", nowMs());

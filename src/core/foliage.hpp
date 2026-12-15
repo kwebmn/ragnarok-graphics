@@ -62,17 +62,4 @@ float stoodWay(uint32_t face);
 // no stood copy's.
 bool stoodAbout(const float middle[3], const float turn[3], float a[3], float b[3], float c[3], uint32_t face = 0);
 
-// 3.0.20-beta.79 (the owner on the trial of the crowns: «доработать»; his beta.77 shot - every crown one even green):
-// a crown's own light ([view3d] crown_light) - the light of a leaf's corner at `p` by its place in its crown's box in
-// the world (`middle`, `half`: across and up; up along -y): darker inside the crown (kCrownInner at its middle) and
-// under it (kCrownUnder at its bottom), the side towards the sun (`toSun`, of length 1) kCrownSun brighter and the far
-// one darker, all times kCrownGain - the crown on the whole as bright as the game's (offline:
-// /root/uagfx-tools/audit/trees3 lit2.py, scene.py); kCrownLeast-kCrownMost. A crown of no size: 1. leaf_vs's
-// crownLight holds the same
-constexpr float kCrownInner = 0.68f, kCrownUnder = 0.7f, kCrownSun = 0.25f, kCrownGain = 1.22f;
-constexpr float kCrownLeast = 0.25f, kCrownMost = 1.3f;
-// a crown's box this much across and up at least (half sizes) to be lit so - a flat plate of leaves is not
-constexpr float kCrownLeastHalf = 0.5f;
-float crownLight(const float p[3], const float middle[3], const float half[2], const float toSun[3]);
-
 }  // namespace uagfx::foliage

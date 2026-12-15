@@ -42,10 +42,8 @@ const std::vector<IniEdit> kMarked{
     {"utility", "world_scale_reset", "1"}, {"interface", "items", "1"}, {"interface", "equip", "1"},
     {"interface", "storage", "1"}, {"interface", "trade", "1"}, {"interface", "cart", "1"}, {"interface", "shop", "1"},
     {"interface", "vending", "1"}, {"interface", "counts", "1"}, {"interface", "picks", "1"},
-    {"interface", "my_shop", "1"}, {"interface", "vend_setup", "1"}, {"interface", "shop_packets", "1"},
-    {"interface", "storage_packets", "1"}, {"interface", "cart_packets", "1"}, {"interface", "vend_packets", "1"},
-    {"interface", "items_packets", "1"}, {"interface", "trade_packets", "1"}, {"interface", "vend_open_packets", "1"},
-    {"interface", "party_invite", "1"}, {"utility", "item_windows_on", "1"},
+    {"interface", "my_shop", "1"}, {"interface", "vend_setup", "1"},
+    {"utility", "item_windows_on", "1"},  // 3.0.26-beta.31: the packets built in - none of their switches
     {"utility", "windows_opaque", "1"},  // 3.0.24-beta.46: the windows opaque once (no 90 there: the mark alone)
     {"effects", "season_icicles", "1"}, {"effects", "season_breath", "1"},
     {"utility", "winter_bits_on", "1"},  // 3.0.25-beta.15: the winter's icicles and breath on once

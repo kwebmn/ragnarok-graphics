@@ -453,7 +453,8 @@ const char* dropAt(const State& s, const iw::Item& it) {
     return "let go through the game's own drop";
 }
 
-bool g_packets = false;  // 3.0.24-beta.20: [interface] items_packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.20: [interface] items_packets
 
 // 3.0.24-beta.20: by our own packet (win/item_net) - used or worn; the cell waits for the server
 const char* sentOwn(itemactions::Result r, const char* done) {
@@ -1304,12 +1305,5 @@ const std::vector<iw::Item>& lastBag() { return state().items; }
 
 // 3.0.21-beta.13: the things picked now (Ctrl, Shift, Ctrl+A) - the key hints' picks learned
 int pickedCount() { return int(state().picked.count()); }
-
-void setPackets(bool on) {
-    if (on != g_packets)
-        LOG_INFO("items: %s", on ? "used, worn and dropped by our own packets ([interface] items_packets)"
-                                 : "the game's own ways (its window's mode)");
-    g_packets = on;
-}
 
 }  // namespace uagfx::win::itemswin

@@ -108,7 +108,8 @@ struct Deal {  // the game's deal windows now (0: none)
     uint32_t choose = 0, list = 0, buy = 0, sell = 0;
 };
 
-bool g_packets = false;  // 3.0.24-beta.9: [interface] shop_packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.9: [interface] shop_packets
 
 struct State {
     int notSentTold = 0;  // 3.0.18-beta.136
@@ -1151,13 +1152,6 @@ void padCommand(PadCommand c, int times) {
     }
     keepFrameInSight(s);
     s.key.clear();
-}
-
-void setPackets(bool on) {
-    if (on != g_packets) LOG_INFO("shop: %s", on ? "items via packets - the deal sent by the driver itself "
-                                                    "([interface] shop_packets)"
-                                                 : "the game's own deal (its lists and OK)");
-    g_packets = on;
 }
 
 void beforeGameDraw() {

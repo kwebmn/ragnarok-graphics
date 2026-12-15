@@ -81,7 +81,8 @@ using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
-bool g_packets = false;  // 3.0.24-beta.8: [interface] cart_packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.8: [interface] cart_packets
 
 struct State {
     iw::BarDrag bar;  // 3.0.18-beta.204: the scroll bar held
@@ -904,13 +905,6 @@ bool put(int index, int count) {  // 3.0.18-beta.156: a bag thing into the cart,
 
 // 3.0.21-beta.13: the things picked now (Ctrl, Shift, Ctrl+A) - the key hints' picks learned
 int pickedCount() { return int(state().picked.count()); }
-
-void setPackets(bool on) {
-    if (on != g_packets) LOG_INFO("cart: %s", on ? "items via packets - the driver moves the things itself "
-                                                    "([interface] cart_packets)"
-                                                 : "the game's own ways (its drag and drop)");
-    g_packets = on;
-}
 
 bool over(int gameX, int gameY) {
     const State& s = state();

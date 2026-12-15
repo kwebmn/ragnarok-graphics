@@ -2428,21 +2428,19 @@ TEST(config_near_maps_off_with_effects) {
 TEST(config_item_windows_on_with_the_new_interface) {
     const Config d = parseConfig("");
     for (const bool on : {d.itemsWindow, d.equipWindow, d.shopWindow, d.storageWindow, d.tradeWindow, d.cartWindow,
-                          d.countWindow, d.vendWindow, d.pickWindows, d.myShopWindow, d.vendSetupWindow, d.shopPackets,
-                          d.storagePackets, d.cartPackets, d.vendPackets, d.itemsPackets, d.tradePackets,
-                          d.vendOpenPackets, d.partyInvite})
+                          d.countWindow, d.vendWindow, d.pickWindows, d.myShopWindow, d.vendSetupWindow})
         CHECK(on);
     const Config own = noUi("");
     for (const bool on : {own.itemsWindow, own.equipWindow, own.shopWindow, own.storageWindow, own.tradeWindow,
                           own.cartWindow, own.countWindow, own.vendWindow, own.pickWindows, own.myShopWindow,
                           own.vendSetupWindow})
         CHECK(!on);
-    const Config named = parseConfig("[interface]\nitems = 0\ntrade_packets = 0\nmy_shop = 0\n");
-    CHECK(!named.itemsWindow && named.tradeWindow && !named.tradePackets && named.shopPackets);
+    const Config named = parseConfig("[interface]\nitems = 0\nmy_shop = 0\n");
+    CHECK(!named.itemsWindow && named.tradeWindow);
     CHECK(!named.myShopWindow && !named.vendSetupWindow);  // «Відкрити лавку» follows «Моя лавка» (3.0.18-beta.103)
     // Alt+O's «Defaults» (core/settings_window defaults): the same
     const Config shipped = settingswin::defaults(3);
-    CHECK(shipped.itemsWindow && shipped.tradeWindow && shipped.vendPackets && shipped.partyInvite);
+    CHECK(shipped.itemsWindow && shipped.tradeWindow);
 }
 
 // 3.0.26-beta.2 (the testers' doc 13.12: «в пустий чат де ще немає букв і нажати пробел реагує якесь НПЦ»): without

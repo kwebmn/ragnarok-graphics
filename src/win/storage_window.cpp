@@ -80,7 +80,8 @@ using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
-bool g_packets = false;  // 3.0.24-beta.4: [interface] storage_packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.4: [interface] storage_packets
 
 struct State {
     iw::BarDrag bar;  // 3.0.18-beta.204: the scroll bar held
@@ -979,13 +980,6 @@ bool over(int gameX, int gameY) {
     const State& s = state();
     if (!s.shown || s.k <= 0) return false;
     return s.layout.glass.contains(float(gameX) * s.k - float(s.layout.x), float(gameY) * s.k - float(s.layout.y));
-}
-
-void setPackets(bool on) {
-    if (on != g_packets) LOG_INFO("storage: %s", on ? "items via packets - the driver puts, takes and closes itself "
-                                                       "([interface] storage_packets)"
-                                                    : "the game's own ways (its drag and drop)");
-    g_packets = on;
 }
 
 void beforeGameDraw() {

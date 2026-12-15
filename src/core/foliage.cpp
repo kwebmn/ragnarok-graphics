@@ -75,18 +75,6 @@ void crownStood(int, float out[3]) {
 
 float stoodWay(uint32_t face) { return (face & 1u) != 0u ? -1.0f : 1.0f; }
 
-float crownLight(const float p[3], const float middle[3], const float half[2], const float toSun[3]) {
-    if (!(half[0] > kCrownLeastHalf) || !(half[1] > kCrownLeastHalf)) return 1.0f;
-    const float d[3] = {(p[0] - middle[0]) / half[0], (p[1] - middle[1]) / half[1], (p[2] - middle[2]) / half[0]};
-    const float rho = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    const float k = 1.0f / std::max(rho, 1e-4f);
-    const float n[3] = {d[0] * k, d[1] * k, d[2] * k};
-    const float inner = kCrownInner + (1.0f - kCrownInner) * std::clamp((rho - 0.1f) / 0.8f, 0.0f, 1.0f);
-    const float under = kCrownUnder + (1.0f - kCrownUnder) * std::clamp(0.55f - 0.6f * n[1], 0.0f, 1.0f);
-    const float sun = 1.0f + kCrownSun * (n[0] * toSun[0] + n[1] * toSun[1] + n[2] * toSun[2]);
-    return std::clamp(inner * under * sun * kCrownGain, kCrownLeast, kCrownMost);
-}
-
 bool stoodAbout(const float middle[3], const float turn[3], float a[3], float b[3], float c[3], uint32_t face) {
     if (!(turn[2] < 0.0f)) return false;
     const float mid[3] = {(a[0] + b[0] + c[0]) / 3.0f, (a[1] + b[1] + c[1]) / 3.0f, (a[2] + b[2] + c[2]) / 3.0f};
