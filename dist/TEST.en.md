@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.6 — what's new · 2026-12-15
+
+- Fixed: the card of a guild member not in the game (Alt+G → «Members») no longer has «Write», «Invite to the party» and «Add to friends» - the server answers each with «not online» anyway. «Expel from the guild…» and the position choice stay.
+- Fixed: a guild window that does not fit its place (for example the interface at 125 % on a 1080 screen) stands in the middle of the height with room over and under it, instead of resting on the screen's bottom edge. The text size is as before.
+- Fixed: «no rights» in the positions list reads well on the picked row too (it was faint on the gold).
+- Fixed: in the chat with the «Classic» look the round blue buttons at the white line's right are solid now - the white icons on them are clear. Under the mouse the blue is deeper, open the deepest.
+
 # uaRO Graphics 3.0.27-beta.5 — what's new · 2026-12-15
 
 - New: the «Auto» interface size follows the Windows scale. On laptops with Windows at 125 % or 150 % and the game in full screen, the new interface's panels and windows are now as large as everything in Windows (up to 130 %); before, they stayed at 100 % and the text was small. The old size back: Alt+O → «Interface» → «Main» → «Interface size» = «100 %».
