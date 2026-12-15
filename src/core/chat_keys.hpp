@@ -18,6 +18,7 @@ struct Facts {
     bool shown = false;         // the new chat on and shown
     bool otherField = false;    // another field has the keys (a count's, a name's, the login's)
     bool nameField = false;     // 3.0.26-beta.8: that field the chat's whisper name (the game's +0x6C)
+    bool nameTyped = false;     // 3.0.26-beta.31: a name in it (Enter there - the words next, as Tab)
     bool engaged = false;       // the caret in the chat's line
     bool lineEmpty = true;      // its line holds no words
     bool walkMode = false;      // the walk mode on ([interface] walk_mode, its key)
