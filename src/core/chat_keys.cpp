@@ -116,6 +116,10 @@ Do route(Key k, const Facts& f) {
     return Do::Pass;
 }
 
+bool escForLine(const Facts& f) {
+    return f.world && f.shown && !f.battle && !f.searching && owner(f) == Owner::Chat;
+}
+
 const char* name(Do d) {
     static const char* const names[] = {"pass", "type", "edit", "send", "send to the party", "open", "let go",
                                         "history", "scroll", "channel", "search", "height", "fold", "walk", "act",

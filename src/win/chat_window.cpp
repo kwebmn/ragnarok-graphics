@@ -220,6 +220,7 @@ struct State {
     bool ownWanted = true;
     chatline::LineEdit line;
     WPARAM skipLetter = 0;  // the letter of a key the router took (its WM_CHAR follows)
+    int escTold = 0;        // 3.0.26-beta.34: Esc's let go told
     int spaceHoldTold = 0;  // 3.0.26-beta.8: the battle mode's Space kept - its first lines told
     bool keyPassed = false;  // the last key press went on to the game (its control letter goes too)
     WPARAM lastDown = 0;     // the last key pressed
@@ -721,6 +722,11 @@ bool inputEmpty() {
 bool engaged() {
     const State& s = state();
     return ownLine(s) ? caretIn(s) : s.engaged;  // 3.0.26-beta.3: the caret in the own line
+}
+
+bool escForLine() {
+    const State& s = state();
+    return ownLine(s) && chatkeys::escForLine(facts(s));  // the old way (the game's field): its Esc as before
 }
 
 bool arrowsFree() {
@@ -1388,8 +1394,13 @@ bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
         case Do::LetGo:
             s.engaged = false;
             s.key.clear();
-            if (k != Key::Enter) return false;  // Esc: the game's too (its menu)
-            s.skipLetter = 13;
+            // 3.0.26-beta.34 (the owner 15.12, «да»: the first Esc only lets the line go, the menu with the second -
+            // till then Esc went on to the game and opened its menu too): its letter kept as well. The battle mode's
+            // typing is the game's own switch: its Esc the game's as before
+            if (k == Key::Escape && !chatkeys::escForLine(f)) return false;
+            if (k == Key::Escape && s.escTold++ < 10)
+                LOG_INFO("chat: Esc - the line let go, the game's menu not opened");
+            s.skipLetter = k == Key::Enter ? 13 : 27;
             return true;
         case Do::History: {
             std::string out;
