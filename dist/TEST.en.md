@@ -1,3 +1,46 @@
+# uaRO Graphics 3.0.26 — what's new · 2026-12-15
+
+A new chat in the original's look: its own input line where the caret decides, editing as in any program, a tab for each one you whisper with, your name marked, words chosen with the mouse, items into the line and a name's menu; Assumptio's glow in gold on the snow and from the buffer NPCs; a slider for HDR's brightest places; a minimised game no longer loads the card; and fixes for the cart after a character change, the guild's chat and entering right after closing the game.
+
+## The new chat
+
+- **The original's look («Classic», by default):** a dark see-through strip with square corners, the rows as the game writes them, with a dark outline — «Name : words» in white, your own in green, the party's in amber or pink with no «[Party]», the guild's in light green, «( From Name ) : words» in yellow. The input line is white across the whole strip: the field «To (whisper)» (type a name and the words go as a whisper, «×» clears it), the channel's chip «Near», the counter «N / 70» and two round buttons — the ones you whispered with, and the channels «Near», «Party», «Guild». The arrows right of the rows scroll a row each. The card look as before: Alt+O → «Interface» → «Chat» → «The chat's look» → «Modern».
+- **Its own input line — the caret decides:** a letter typed anywhere in the world goes into the chat's line; while the caret blinks there, ← → move it and ↑ ↓ bring back the lines sent before. A click on the world or Esc lets the line go (the words stay) and the arrows walk again (with «Walking with the arrows»); the game's menu comes with the next Esc. A click in the line puts the caret where you clicked. The game's field as before: Alt+O → «Interface» → «Chat» → «The chat's own input line» — off.
+- **A line as in any program:** words chosen with the mouse or Shift+arrows, Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, a word at a time with Ctrl+← →. Up to 255 letters: a line over 70 goes as several messages, cut between words.
+- **The keys as before:** Tab — the next channel, Ctrl+Enter — to the party, «/w Name words», «/r», the game's «/…» commands; and as in the original, Alt+Enter — to the guild. Enter or Tab after a whisper's name moves the caret into the words. In the battle mode (/bm) Enter opens and closes the typing; Space no longer does.
+- **A tab for each one you whisper with:** after «Whisper», up to four, with a number while their whispers are unread; a click shows their whispers alone and the line whispers them; a right click → «Close the tab». Your own tabs come first: «+» → «System», «Loot» or «Announcements». Off: Alt+O → «Interface» → «Chat» → «A tab for each one you whisper with».
+- **Your name in the chat:** someone writes your character's name as a whole word — a gold mark left of the line and a soft chime; Alt+O → «Interface» → «Chat» → «Your name in the chat»: «A mark» (no sound) or «Off».
+- **Reading back:** scrolled up, new lines no longer move what you read — «N new ↓» at the bottom right takes you down. Only the others' lines light a number on a tab, not your own. Alt+O → «Interface» → «Chat» → «Times before the lines» puts «14:32» before each line (off by default).
+- **The mouse:** hold the left button on the lines and drag — the words are chosen, across lines too; Ctrl+C or a right click → «Copy the chosen words». The chat window itself moves by its tabs or its frame. Shift+click a thing in «Items» (Alt+E) — «[Name]» goes into the chat's line, a link to «Reference» for players with this driver. A right click on a name: «Whisper», «Invite to the party», «Add as a friend», «Copy the name», «Copy the line», «Block whispers». The gear over the lines on «All» → «Blocked…»: the ones whose whispers you refuse, «Unblock» by each.
+- **«Events»** (the former «Battle»): the hits, kills, things picked up, experience, the game's short lines and the server's whispers at the entry (at night «Night Mode is already active»). Less noise: a thing picked up is one line «Picked up: …», a screenshot «Screenshot saved: file.jpg» without the folder. In «All» they stay whole, as in the original; «Events as one faint row each» shows each of them as one faint row there (off by default).
+- **Each line's kind from the server's packet:** near, party, guild, whisper or announcement — a long whisper the game splits in two comes whole under its person; the server's own whispers make no «Server» tab.
+- The chat no longer opens by itself after a wing or an NPC's teleport, nor by an Enter from an NPC's talk or the loading screen; on small screens (200 %) it fits the screen's width.
+
+## Picture
+
+- **«Assumptio in gold on the snow»** (on by default): Assumptio's white glow could not be seen on the winter's white snow; where the snow lies it is gold now, elsewhere white, as the game draws it. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map» → «In detail · N ›».
+- **«Assumptio's glow from buffer NPCs»** (on by default): from the Blessing Master in Prontera Assumptio gave its icon alone, no glow; now the glow stays while Assumptio lasts, never two at once. Alt+O → «Full» → «Picture» → «Game fixes» → «More».
+- **3D view:** «Shadows of houses and trees», «Fuller tree crowns» and «Crowns with a body» are ordinary rows now, off by default (one you had on in the console's «Trials» stays on): Alt+O → «3D view» → «Grass and trees» → «In detail · N ›». «Light and shade in the crowns» is gone.
+- **«Brightest places in HDR»** (with HDR on): how much brighter than white the fires, sparks and skills' flashes are — 100 % up to twice white, as before; 0 % nothing brighter than white. Alt+O → «Speed and screen» → «Screen».
+- The snow at the feet of houses and walls («Snowdrifts by walls and trees») lies smooth, no more thin upright streaks.
+
+## Speed
+
+- **A minimised game no longer loads the card:** before, the longer the game stayed minimised, the harder the card worked, up to a hum, and the game lagged for a few seconds once opened. Now a minimised game draws at most 10 frames a second, on the mains too (5 on a laptop's battery, as before). The old way: Alt+O → «Speed and screen» → «Frames» → «Save power in the background» — off.
+
+## Fixes
+
+- «Cart» after a character change showed the previous character's things: now the things, the cart and the storage are read anew as the map is entered; the names of items on the ground are forgotten too.
+- The chat's «Guild» tab was empty: the guild's words came as the game's own lines.
+- Space in the empty chat line spoke to the nearest NPC: «Space acts» is off by default now — without the walk mode the keys type in the chat, as in the original (Alt+O → «Controls» → «Keys» → «Space acts»).
+- Back into the game right after closing it: if the game was behind other windows while «Entering the game…» counted down, the character now goes onto the map by itself; before, a minute later came «Disconnected from Server.».
+- Item Appraisal and Prepare Potion (and a homunculus's or a mercenary's skill at 0 SP) go onto the bar.
+- A skill's tip on the bar holds its third line («wheel — level (1–N)») inside its box.
+- The experience strip's tip shows only with the mouse on the strip itself, and the chat no longer covers it.
+- A lost connection's automatic report says what a long pause was — how much of it the computer slept, whether the whole game stood, or where the game's thread stood — and rightly whether the game was behind other windows.
+
+Also: «Items», the shops, the storage, the trade, the cart, opening your shop and a friend's invite work by their own packets alone — their beta switches are gone.
+
 # uaRO Graphics 3.0.26-beta.36 — what's new · 2026-12-15
 
 - Fixed: the server's whisper at a night entry («Night Mode is already active») is in «Events», and in «All» dim with the entry's other short lines - before, a full row in «All» and none in «Events».
