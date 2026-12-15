@@ -799,3 +799,18 @@ TEST(guild_card_member_away_has_no_whisper_party_friend) {
     const gc::MembersView own = gc::membersView(g, ms, d, sh, t, false);
     CHECK(own.card.actions.size() == 1 && own.card.actions[0].first == int(gc::Act::Leave));
 }
+
+// 3.0.27-beta.6 (the laptop 15.12, 1920 x 1080 at 125 %: the window 975 px tall stood on the screen's bottom edge): a
+// window too tall to stand 12 % from the top stands in the middle - as much room under it as over it; one that fits
+// keeps its place
+TEST(guild_card_tall_window_stands_in_the_middle) {
+    const gc::Layout big = gc::layout(1920, 1080, 1.25f);
+    CHECK(big.h > 950);
+    CHECK(big.y > 0);
+    CHECK(std::abs((1080 - (big.y + big.h)) - big.y) <= 1);  // the room under it as over it
+    const gc::Layout fits = gc::layout(1920, 1080, 1.0f);
+    CHECK_EQ(fits.y, int(1080 * 0.12f));  // as before
+    const gc::Layout most = gc::layout(1366, 768, gc::fitScale(1366, 768, 1.0f));
+    CHECK(most.y >= 0 && most.y + most.h <= 768);
+    CHECK(std::abs((768 - (most.y + most.h)) - most.y) <= 1);
+}

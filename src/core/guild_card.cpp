@@ -119,7 +119,9 @@ Layout layout(int targetW, int targetH, float scale) {
     L.h = int(std::ceil((kBodyH + kChromeH) * L.s));
     L.glass = panel::Box{0, 0, float(L.w), float(L.h)};
     L.x = std::clamp(int(float(targetW) * 0.56f), 0, std::max(0, targetW - L.w));
-    L.y = std::clamp(int(float(targetH) * 0.12f), 0, std::max(0, targetH - L.h));
+    // 3.0.27-beta.6 (the laptop 15.12: 975 px of 1080 at 125 % stood on the bottom edge): too tall for its place 12 %
+    // from the top - in the middle, as much room under it as over it
+    L.y = std::clamp(int(float(targetH) * 0.12f), 0, std::max(0, (targetH - L.h) / 2));
     return L;
 }
 
