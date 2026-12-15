@@ -634,6 +634,7 @@ void setCutinEsc(bool on) { g_cutinEsc = on; }
 
 void cutinEsc(UINT m, WPARAM wp) {
     if (!g_cutinEsc || m != WM_KEYDOWN || wp != VK_ESCAPE) return;
+    if (chatwin::escForLine()) return;  // 3.0.26-beta.34: this Esc lets the chat's line go - the picture with the next
     const uint32_t w = window(kCutinWnd, kCutinClass);
     if (!w || !read32(w + kShown)) return;
     const uint32_t mode = read32(kModeNow);

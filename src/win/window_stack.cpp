@@ -824,7 +824,8 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     if (m == WM_SYSCHAR && wp == '`') return true;  // its letter: no beep
     const std::optional<Win> t = s.stack.top();
     if (t && keyOne(*t, m, wp, lp)) return true;  // the top's own keys first
-    if (t && m == WM_KEYDOWN && wp == VK_ESCAPE && chatwin::inputEmpty() && close(*t)) {
+    // 3.0.26-beta.34 (the owner 15.12 «да»): not the Esc that lets the chat's line go - the top one with the next
+    if (t && m == WM_KEYDOWN && wp == VK_ESCAPE && !chatwin::escForLine() && chatwin::inputEmpty() && close(*t)) {
         tell(s, "closed by Esc (the top one)", *t);
         return true;
     }

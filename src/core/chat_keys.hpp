@@ -62,6 +62,10 @@ enum class Do : uint8_t {
     SendGuild   // 3.0.26-beta.8: the line sent to the guild (Alt+Enter, as the original)
 };
 Do route(Key k, const Facts& f);
+// 3.0.26-beta.34 (the owner 15.12, «да» to «the first Esc only lets the line go, the game's menu with the second»): Esc
+// is the line's while its caret is in it (the walk mode's typing too) - the windows, the NPC's picture and the game's
+// menu get the next one. The battle mode's typing is the game's own switch and the search closes by its own Esc
+bool escForLine(const Facts& f);
 
 const char* name(Do d);  // for the log
 

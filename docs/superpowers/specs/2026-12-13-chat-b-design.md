@@ -58,7 +58,7 @@ Game. Keys and what they do (Classic and Modern alike):
 | Ctrl+← → | by words | the game's |
 | Backspace, Delete | edit | with words: take up and edit; empty: the game's |
 | Tab | next channel | next channel |
-| Esc | let go (as now) | the game's (windows close) |
+| Esc | let go, nothing else (the owner 15.12, 3.0.26-beta.34: the game's menu and the windows with the next Esc; the battle mode's typing and the walk mode's own as before) | the game's (windows close) |
 | PgUp PgDn End | scroll | scroll while the pointer is over the chat |
 | Ctrl+A C V X Z | the line's | the game's |
 | Ctrl+F | the chat's search | «Довідник» (as now) |

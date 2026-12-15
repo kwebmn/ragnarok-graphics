@@ -14,6 +14,7 @@
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
+#include "win/chat_window.hpp"
 #include "win/collection_watch.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
@@ -293,6 +294,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();
     if (!s.open || m != WM_KEYDOWN || wp != VK_ESCAPE) return false;
+    if (chatwin::escForLine()) return false;  // 3.0.26-beta.34: this Esc lets the chat's line go - closed by the next
     s.open = false;
     LOG_INFO("collection: closed by Esc");
     return true;

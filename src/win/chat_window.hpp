@@ -88,6 +88,9 @@ bool focusInChat();
 bool keysToWorld();
 // 3.0.23-beta.14: taken up by a click on it, Enter on an empty line or a letter (core/chat_panel engagedAfter)
 bool engaged();
+// 3.0.26-beta.34 (the owner 15.12 «да»): Esc is the own line's now - its caret in it (core/chat_keys escForLine): the
+// windows' Esc, the NPC picture's and the game's menu wait for the next one
+bool escForLine();
 // 3.0.26-beta.3 (the owner 13.12: «стрелки работают в чате когда там курсор»): the arrows are not the chat's - no
 // caret in its own line (the old way: its line empty and not taken up)
 bool arrowsFree();

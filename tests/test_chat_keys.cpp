@@ -293,3 +293,40 @@ TEST(chat_keys_enter_after_a_name_goes_to_the_words) {
     f.nameField = false;  // a count's, a login's field: its own Enter
     CHECK(route(Key::Enter, f) == Do::Pass);
 }
+
+// 3.0.26-beta.34 (the owner 15.12, «да»: the first Esc only lets the chat's line go, the game's menu with the second):
+// Esc is the line's while its caret is in it - the windows, the NPC's picture and the game's menu wait for the next one
+TEST(chat_keys_esc_is_the_lines_while_its_caret_is_in_it) {
+    Facts f = writing();
+    CHECK(escForLine(f));
+    f.lineEmpty = false;  // words or none: the caret decides
+    CHECK(escForLine(f));
+    f.engaged = false;  // the caret gone, the words kept: Esc the windows' and the game's again
+    CHECK(!escForLine(f));
+    CHECK(!escForLine(play()));
+    Facts walk = play();  // the walk mode: its typing opened by Enter
+    walk.walkMode = true;
+    CHECK(!escForLine(walk));
+    walk.walkTyping = true;
+    CHECK(escForLine(walk));
+    Facts away = writing();  // out of a map, the new chat off
+    away.world = false;
+    CHECK(!escForLine(away));
+    away = writing();
+    away.shown = false;
+    CHECK(!escForLine(away));
+}
+
+TEST(chat_keys_esc_not_the_lines_in_battle_typing_a_field_or_the_search) {
+    Facts f = play();  // the battle mode's typing: the game's own switch, its Esc as before
+    f.battle = true;
+    f.battleTyping = true;
+    CHECK(owner(f) == Owner::Chat);
+    CHECK(!escForLine(f));
+    f = writing();  // another field has the keys (a count's, a window's)
+    f.otherField = true;
+    CHECK(!escForLine(f));
+    f = writing();  // the chat's search closes by its own Esc
+    f.searching = true;
+    CHECK(!escForLine(f));
+}
