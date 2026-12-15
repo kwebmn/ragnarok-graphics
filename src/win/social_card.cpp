@@ -335,7 +335,7 @@ static void closeMenu(State& s) {
 // 3.0.24-beta.27 ([interface] party_invite, the testers' box; the spec's «Група»: «Запросити»): the friends'
 // accounts from the server's list (core/friend_ids) - a friend in the game, not of our party, may be invited
 friendids::Ids g_friends;
-bool g_invite = false;
+constexpr bool g_invite = true;  // 3.0.24-beta.27; built in 3.0.26-beta.31 ([interface] party_invite gone)
 
 static uint32_t friendAccount(const State& s, const std::string& utf8Name) {
     return g_friends.accountOf(narrowed(utf8Wide(utf8Name), s.codePage));
@@ -619,12 +619,6 @@ void rawPacket(uint16_t id, const uint8_t* p) {  // 3.0.24-beta.27: the friends'
     if (!p || (id != 0x0201 && id != 0x020a)) return;
     const size_t size = id == 0x0201 ? (size_t(p[2]) | size_t(p[3]) << 8) : 10;
     g_friends.feed(id, p, size);
-}
-
-void setInvite(bool on) {
-    if (on != g_invite) LOG_INFO("social: %s", on ? "«Запросити в групу» by our own packet ([interface] party_invite)"
-                                                  : "no invite of ours");
-    g_invite = on;
 }
 
 bool close() {

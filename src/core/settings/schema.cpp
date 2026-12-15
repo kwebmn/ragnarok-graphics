@@ -363,14 +363,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceHomunSkills, Text::InterfaceHomunSkillsHint, ""},
         {"interface", "shop", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceShop,
          Text::InterfaceShopHint, ""},  // 3.0.11-beta.100
-        // 3.0.24-beta.9: items via packets, stage 3 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "shop_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceShopPackets, Text::InterfaceShopPacketsHint, ""},
         {"interface", "storage", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceStorage,
          Text::InterfaceStorageHint, ""},  // 3.0.11-beta.115
-        // 3.0.24-beta.4: items via packets, stage 1 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "storage_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceStoragePackets, Text::InterfaceStoragePacketsHint, ""},
         {"interface", "trade", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceTrade,
          Text::InterfaceTradeHint, ""},  // 3.0.11-beta.116
         {"interface", "menu", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMenu,
@@ -396,19 +390,10 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceCharMake, Text::InterfaceCharMakeHint, ""},  // 3.0.11-beta.153
         {"interface", "cart", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCart,
          Text::InterfaceCartHint, ""},  // 3.0.11-beta.154
-        // 3.0.24-beta.8: items via packets, stage 2 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "cart_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCartPackets, Text::InterfaceCartPacketsHint, ""},
         {"interface", "counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCounts,
          Text::InterfaceCountsHint, ""},  // 3.0.11-beta.155
         {"interface", "vending", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceVending,
          Text::InterfaceVendingHint, ""},  // 3.0.11-beta.156
-        // 3.0.24-beta.18: items via packets, stage 4 - the testers' box (Alt+O «Перевіряємо зараз»)
-        {"interface", "vend_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceVendPackets, Text::InterfaceVendPacketsHint, ""},
-        // 3.0.24-beta.20: «Речі» and «Спорядження» by our own packets - the testers' box
-        {"interface", "items_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceItemsPackets, Text::InterfaceItemsPacketsHint, ""},
         {"interface", "picks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfacePicks,
          Text::InterfacePicksHint, ""},  // 3.0.11-beta.157
         {"interface", "party_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -432,15 +417,6 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceMyShopHint, ""},  // 3.0.11-beta.166
         {"interface", "vend_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceVendSetup, Text::InterfaceVendSetupHint, ""},  // 3.0.16-beta.33
-        // 3.0.24-beta.27: the friends' «Запросити в групу» by our own packet - the testers' box
-        {"interface", "party_invite", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePartyInvite, Text::InterfacePartyInviteHint, ""},
-        // 3.0.24-beta.24: «Обмін»'s buttons by our own packets - the testers' box
-        {"interface", "trade_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTradePackets, Text::InterfaceTradePacketsHint, ""},
-        // 3.0.24-beta.23: «Відкрити лавку» by our own packet - the testers' box; «Моя лавка»'s sale chime
-        {"interface", "vend_open_packets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceVendOpenPackets, Text::InterfaceVendOpenPacketsHint, ""},
         {"interface", "sale_chime", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceSaleChime, Text::InterfaceSaleChimeHint, ""},
         {"interface", "whisper_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -709,7 +685,7 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dMoonHint, "", &E::skyMoon},
         {"view3d", "dawn", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dDawn,
          Text::View3dDawnHint, "", &E::skyDawn},
-        // 3.0.20-beta.50 (the owner's «делай 1-9», 2): a trial of real shadows, off at first
+        // 3.0.20-beta.50 (the owner's «делай 1-9», 2): real shadows, off at first (a trial till 3.0.26-beta.31)
         {"view3d", "shadows", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dShadows,
          Text::View3dShadowsHint, "", &E::sunShadows3d},
         // 3.0.20-beta.51 (the owner's «делай 1-9», 4): fuller crowns, off at first
@@ -718,9 +694,6 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.20-beta.73 (the owner: the trees are primitive from the eyes' level): a body for the crowns, a trial
         {"view3d", "crown_volume", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dCrownVolume,
          Text::View3dCrownVolumeHint, "", &E::crownVolume},
-        // 3.0.20-beta.79 (the owner on the crowns' trial: «доработать»): a crown's light by its shape in the world
-        {"view3d", "crown_light", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dCrownLight,
-         Text::View3dCrownLightHint, "", &E::crownLight},
         // 3.0.19-beta.36 (the concept's threat's arc): a red arc on the side one out of sight hits from
         {"view3d", "threat", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dThreat,
          Text::View3dThreatHint, ""},
@@ -1855,9 +1828,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.homun_defend") return c.homunDefend ? "1" : "0";
     if (k == "interface.homun_skills") return c.homunSkills ? "1" : "0";
     if (k == "interface.shop") return c.shopWindow ? "1" : "0";      // 3.0.11-beta.100
-    if (k == "interface.shop_packets") return c.shopPackets ? "1" : "0";  // 3.0.24-beta.9
     if (k == "interface.storage") return c.storageWindow ? "1" : "0";  // 3.0.11-beta.115
-    if (k == "interface.storage_packets") return c.storagePackets ? "1" : "0";  // 3.0.24-beta.4
     if (k == "interface.trade") return c.tradeWindow ? "1" : "0";      // 3.0.11-beta.116
     if (k == "interface.menu") return c.menuWindow ? "1" : "0";        // 3.0.11-beta.140
     if (k == "interface.cards") return c.cardWindows ? "1" : "0";      // 3.0.11-beta.149
@@ -1870,11 +1841,8 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.char_select") return c.charSelectWindow ? "1" : "0";  // 3.0.11-beta.152
     if (k == "interface.char_make") return c.charMakeWindow ? "1" : "0";      // 3.0.11-beta.153
     if (k == "interface.cart") return c.cartWindow ? "1" : "0";               // 3.0.11-beta.154
-    if (k == "interface.cart_packets") return c.cartPackets ? "1" : "0";      // 3.0.24-beta.8
     if (k == "interface.counts") return c.countWindow ? "1" : "0";            // 3.0.11-beta.155
     if (k == "interface.vending") return c.vendWindow ? "1" : "0";            // 3.0.11-beta.156
-    if (k == "interface.vend_packets") return c.vendPackets ? "1" : "0";      // 3.0.24-beta.18
-    if (k == "interface.items_packets") return c.itemsPackets ? "1" : "0";    // 3.0.24-beta.20
     if (k == "interface.picks") return c.pickWindows ? "1" : "0";             // 3.0.11-beta.157
     if (k == "interface.party_setup") return c.partySetupWindow ? "1" : "0";  // 3.0.11-beta.158
     if (k == "interface.pet") return c.petWindow ? "1" : "0";                 // 3.0.11-beta.159
@@ -1886,9 +1854,6 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.guild") return c.guildWindow ? "1" : "0";             // 3.0.11-beta.165
     if (k == "interface.my_shop") return c.myShopWindow ? "1" : "0";          // 3.0.11-beta.166
     if (k == "interface.vend_setup") return c.vendSetupWindow ? "1" : "0";    // 3.0.16-beta.33
-    if (k == "interface.vend_open_packets") return c.vendOpenPackets ? "1" : "0";  // 3.0.24-beta.23
-    if (k == "interface.trade_packets") return c.tradePackets ? "1" : "0";          // 3.0.24-beta.24
-    if (k == "interface.party_invite") return c.partyInvite ? "1" : "0";            // 3.0.24-beta.27
     if (k == "interface.sale_chime") return c.saleChime ? "1" : "0";
     if (k == "interface.whisper_setup") return c.whisperSetupWindow ? "1" : "0";  // 3.0.11-beta.168
     if (k == "interface.macros") return c.macroWindow ? "1" : "0";            // 3.0.11-beta.169

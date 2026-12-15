@@ -569,7 +569,6 @@ void writeEffects(WireWriter& w, const EffectSettings& e) {
     w.u8(e.roomWalls3d ? 1 : 0);     // 3.0.20-beta.71
     w.u8(e.skyRanges ? 1 : 0);       // 3.0.20-beta.72
     w.u8(e.crownVolume ? 1 : 0);     // 3.0.20-beta.73
-    w.u8(e.crownLight ? 1 : 0);      // 3.0.20-beta.79
     w.u8(e.skyPanorama ? 1 : 0);     // 3.0.22-beta.11
     w.u8(e.sandstorm ? 1 : 0);       // 3.0.22-beta.23
     w.i32(e.seasonFade);             // 3.0.22-beta.24
@@ -761,7 +760,6 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
     e.roomWalls3d = rd.u8() != 0;     // 3.0.20-beta.71
     e.skyRanges = rd.u8() != 0;       // 3.0.20-beta.72
     e.crownVolume = rd.u8() != 0;     // 3.0.20-beta.73
-    e.crownLight = rd.u8() != 0;      // 3.0.20-beta.79
     e.skyPanorama = rd.u8() != 0;     // 3.0.22-beta.11
     e.sandstorm = rd.u8() != 0;       // 3.0.22-beta.23
     e.seasonFade = rd.i32();          // 3.0.22-beta.24

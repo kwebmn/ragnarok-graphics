@@ -558,17 +558,9 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("npc_talk", flag(running.npcWindow), flag(file.npcWindow)));
         n.npcWindow = file.npcWindow;
     }
-    if (file.shopPackets != running.shopPackets) {  // 3.0.24-beta.9: items via packets, at once
-        u.applied.push_back(change("shop_packets", flag(running.shopPackets), flag(file.shopPackets)));
-        n.shopPackets = file.shopPackets;
-    }
     if (file.shopWindow != running.shopWindow) {  // 3.0.11-beta.100: the NPCs' shops, at once
         u.applied.push_back(change("shop", flag(running.shopWindow), flag(file.shopWindow)));
         n.shopWindow = file.shopWindow;
-    }
-    if (file.storagePackets != running.storagePackets) {  // 3.0.24-beta.4: items via packets, at once
-        u.applied.push_back(change("storage_packets", flag(running.storagePackets), flag(file.storagePackets)));
-        n.storagePackets = file.storagePackets;
     }
     if (file.storageWindow != running.storageWindow) {  // 3.0.11-beta.115: the Kafra storage, at once
         u.applied.push_back(change("storage", flag(running.storageWindow), flag(file.storageWindow)));
@@ -623,10 +615,6 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("char_make", flag(running.charMakeWindow), flag(file.charMakeWindow)));
         n.charMakeWindow = file.charMakeWindow;
     }
-    if (file.cartPackets != running.cartPackets) {  // 3.0.24-beta.8: items via packets, at once
-        u.applied.push_back(change("cart_packets", flag(running.cartPackets), flag(file.cartPackets)));
-        n.cartPackets = file.cartPackets;
-    }
     if (file.cartWindow != running.cartWindow) {  // 3.0.11-beta.154: «Візок», at once
         u.applied.push_back(change("cart", flag(running.cartWindow), flag(file.cartWindow)));
         n.cartWindow = file.cartWindow;
@@ -635,29 +623,9 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("counts", flag(running.countWindow), flag(file.countWindow)));
         n.countWindow = file.countWindow;
     }
-    if (file.vendPackets != running.vendPackets) {  // 3.0.24-beta.18: items via packets, at once
-        u.applied.push_back(change("vend_packets", flag(running.vendPackets), flag(file.vendPackets)));
-        n.vendPackets = file.vendPackets;
-    }
-    if (file.partyInvite != running.partyInvite) {  // 3.0.24-beta.27: the friends' invite, at once
-        u.applied.push_back(change("party_invite", flag(running.partyInvite), flag(file.partyInvite)));
-        n.partyInvite = file.partyInvite;
-    }
-    if (file.tradePackets != running.tradePackets) {  // 3.0.24-beta.24: «Обмін»'s buttons by our own packets
-        u.applied.push_back(change("trade_packets", flag(running.tradePackets), flag(file.tradePackets)));
-        n.tradePackets = file.tradePackets;
-    }
-    if (file.vendOpenPackets != running.vendOpenPackets) {  // 3.0.24-beta.23: «Відкрити лавку»'s own packet
-        u.applied.push_back(change("vend_open_packets", flag(running.vendOpenPackets), flag(file.vendOpenPackets)));
-        n.vendOpenPackets = file.vendOpenPackets;
-    }
     if (file.saleChime != running.saleChime) {  // 3.0.24-beta.23: «Моя лавка»'s chime, at once
         u.applied.push_back(change("sale_chime", flag(running.saleChime), flag(file.saleChime)));
         n.saleChime = file.saleChime;
-    }
-    if (file.itemsPackets != running.itemsPackets) {  // 3.0.24-beta.20: «Речі»'s own packets, at once
-        u.applied.push_back(change("items_packets", flag(running.itemsPackets), flag(file.itemsPackets)));
-        n.itemsPackets = file.itemsPackets;
     }
     if (file.vendWindow != running.vendWindow) {  // 3.0.11-beta.156: «Лавка», at once
         u.applied.push_back(change("vending", flag(running.vendWindow), flag(file.vendWindow)));

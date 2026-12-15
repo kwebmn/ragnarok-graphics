@@ -1005,9 +1005,8 @@ enum class Text : uint16_t {
     CardNpcPrice,                                     // 3.0.24-beta.22: «Картка речі» - what an NPC pays
     MyShopSoldOf, MyShopBuyer,                        // 3.0.24-beta.23: «Моя лавка» - sold N of M, the last buyer
     VendSetupNoSign, VendSetupNoThings, VendSetupNoPrice, VendSetupTooDear, VendSetupTooMany,  // 3.0.24-beta.23
-    InterfaceVendOpenPackets, InterfaceVendOpenPacketsHint, InterfaceSaleChime, InterfaceSaleChimeHint,
-    InterfaceTradePackets, InterfaceTradePacketsHint,  // 3.0.24-beta.24
-    SocialInvite, InterfacePartyInvite, InterfacePartyInviteHint,  // 3.0.24-beta.27
+    InterfaceSaleChime, InterfaceSaleChimeHint,
+    SocialInvite,  // 3.0.24-beta.27
     ItemsMarketAverage,                                            // 3.0.24-beta.29: the site's deals' average
     LauncherRunningCount,                // .206: «Гра вже запущена · вікон: N» under «+ ЩЕ ОДНЕ ВІКНО»
     InterfaceArrowsWalk, InterfaceArrowsWalkHint,  // .207: the keyboard concept, stage 1
@@ -1082,7 +1081,6 @@ enum class Text : uint16_t {
     View3dShadows, View3dShadowsHint,  // 3.0.20-beta.50: a trial of real shadows
     View3dDenseCrowns, View3dDenseCrownsHint,  // 3.0.20-beta.51: fuller crowns
     View3dCrownVolume, View3dCrownVolumeHint,  // 3.0.20-beta.73: a body for the crowns
-    View3dCrownLight, View3dCrownLightHint,    // 3.0.20-beta.79: a crown's light by its shape
     View3dFastGround, View3dFastGroundHint, View3dFreeSpeed, View3dFreeSpeedHint, View3dFreeSmooth,
     View3dFreeSmoothHint, View3dMouseSmooth, View3dMouseSmoothHint, FlightPointNote, FlightClearedNote,
     FlightTwoPointsNote, FlightMostNote,
@@ -1192,14 +1190,13 @@ enum class Text : uint16_t {
     // 3.0.24-beta.3: «Перевіряємо зараз» in Alt+O
     ChecksNow, ChecksOk, ChecksBad, ChecksSince,
     // 3.0.24-beta.4: items via packets («Склад»)
-    ItemsNotConnected, ItemsStorageRefused, ItemsNoAnswer, InterfaceStoragePackets, InterfaceStoragePacketsHint,
+    ItemsNotConnected, ItemsStorageRefused, ItemsNoAnswer,
     SettingsResetAll, SettingsResetAllSure,  // 3.0.24-beta.5: Alt+O's «Усе за замовчуванням»
-    ItemsCartRefused, InterfaceCartPackets, InterfaceCartPacketsHint,  // 3.0.24-beta.8: «Візок» via packets
-    ItemsNoZeny, ItemsTooHeavy, ItemsShopRefused, InterfaceShopPackets, InterfaceShopPacketsHint,  // .24-beta.9
+    ItemsCartRefused,  // 3.0.24-beta.8: «Візок» via packets
+    ItemsNoZeny, ItemsTooHeavy, ItemsShopRefused,  // .24-beta.9
     View3dCaveRift, View3dCaveRiftHint, View3dCaveCrystals, View3dCaveCrystalsHint, View3dCaveGrotto,  // .24-b.11
     View3dCaveGrottoHint,
-    ItemsVendNoZeny, ItemsVendTooHeavy, ItemsVendRefused, InterfaceVendPackets, InterfaceVendPacketsHint,  // b.18
-    InterfaceItemsPackets, InterfaceItemsPacketsHint,  // 3.0.24-beta.20
+    ItemsVendNoZeny, ItemsVendTooHeavy, ItemsVendRefused,  // b.18
     // 3.0.24-beta.31 (core/play_limit): the server's daily play-time limit in the player's words
     PlayLimitReached, PlayLimitKicked, PlayLimitLeft, PlayLimitReset, PlayLimitBuy, PlayLimitAutopay, PlayLimitBlocked,
     SocialInviteButton, ChatSysNotOnline,  // 3.0.24-beta.32: «Група»'s invite by name

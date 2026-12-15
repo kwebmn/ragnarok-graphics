@@ -179,53 +179,6 @@ TEST(foliage_a_crowns_leaf_face_stood_on_the_trunks_line) {
     CHECK(p1[2] == 44.0f);
 }
 
-// 3.0.20-beta.79 (the owner on the trial of the crowns: «доработать»; his beta.77 shot of prt_fild06 - the crowns one
-// even green, a wall): a crown's light was its box on the screen's (1.7, made for the view from above), the same
-// everywhere on it from the side. [view3d] crown_light: each leaf corner lit by its place in its crown's box in the
-// world - darker inside the crown and under it, its top in the sky's light, the sun's side brighter (offline:
-// /root/uagfx-tools/audit/trees3 lit2.py, scene.py); the crown as bright as before on the whole
-TEST(foliage_the_crown_lit_by_its_own_shape) {
-    const float middle[3] = {0.0f, -40.0f, 0.0f}, half[2] = {20.0f, 15.0f};
-    float toSun[3] = {0.5f, -0.707f, 0.5f};  // up along -y
-    const float len = std::sqrt(toSun[0] * toSun[0] + toSun[1] * toSun[1] + toSun[2] * toSun[2]);
-    for (float& v : toSun) v /= len;
-    const auto at = [&](float x, float y, float z) {
-        const float p[3] = {x, y, z};
-        return foliage::crownLight(p, middle, half, toSun);
-    };
-    const float top = at(0.0f, -55.0f, 0.0f), bottom = at(0.0f, -25.0f, 0.0f), centre = at(0.0f, -40.0f, 0.0f);
-    const float sunny = at(14.0f, -40.0f, 14.0f), away = at(-14.0f, -40.0f, -14.0f);
-    CHECK(top > bottom + 0.2f);       // its top in the sky's light, its bottom in its own shade
-    CHECK(centre < sunny && centre < away && centre < top);  // inside it darker than anywhere on it
-    CHECK(sunny > away + 0.1f);       // the sun's side brighter
-    CHECK(centre >= foliage::kCrownLeast && top <= foliage::kCrownMost);
-    // over its whole surface about as bright as the crown was (the game's light kept on the whole)
-    double sum = 0.0;
-    int n = 0;
-    for (int i = 0; i < 40; ++i)
-        for (int j = 0; j < 80; ++j) {
-            const float u = -1.0f + (float(i) + 0.5f) / 20.0f, phi = (float(j) + 0.5f) * 6.2831853f / 80.0f;
-            const float r = std::sqrt(std::max(0.0f, 1.0f - u * u));
-            sum += at(half[0] * r * std::cos(phi), middle[1] - half[1] * u, half[0] * r * std::sin(phi));
-            ++n;
-        }
-    const double mean = sum / n;
-    CHECK(mean > 0.95 && mean < 1.15);
-    // a crown of no size: as it is - nor one of no height, its leaves on one plate (leaf_vs would divide by it)
-    const float none[2] = {0.0f, 15.0f}, flat[2] = {20.0f, 0.0f}, thin[2] = {20.0f, 0.4f};
-    const float p[3] = {3.0f, -50.0f, 2.0f};
-    CHECK(foliage::crownLight(p, middle, none, toSun) == 1.0f);
-    CHECK(foliage::crownLight(p, middle, flat, toSun) == 1.0f);
-    CHECK(foliage::crownLight(p, middle, thin, toSun) == 1.0f);
-}
-
-TEST(config_view3d_crown_light_off_by_default_and_live) {
-    CHECK(!parseConfig("").effects.crownLight);
-    CHECK(parseConfig("[view3d]\ncrown_light = 1\n").effects.crownLight);
-    const settings::IniSetting* row = settings::findSetting("view3d.crown_light");
-    CHECK(row && row->flag == &EffectSettings::crownLight);
-}
-
 TEST(config_view3d_crown_volume_off_by_default_and_live) {
     CHECK(!parseConfig("").effects.crownVolume);
     CHECK(parseConfig("[view3d]\ncrown_volume = 1\n").effects.crownVolume);

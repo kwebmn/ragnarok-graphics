@@ -215,10 +215,6 @@ struct EffectSettings {
     // a tree's leaf faces drawn again, stood up on the trunk's line (core foliage::crownStood): a body for the crown
     // seen from the side (3.0.20-beta.79: once a face, not twice). Off - on the owner's word
     bool crownVolume = false;
-    // 3.0.20-beta.79 (the owner on the trial of the crowns: «доработать»): [view3d] crown_light - a still tree's leaves
-    // on the card lit by their place in the crown in the world (core foliage::crownLight): darker inside and under it,
-    // the sun's side brighter. Off at first, as every new light
-    bool crownLight = false;
     // 3.0.20-beta.52 (the owner's «делай 1-9», 5): [view3d] ceiling - in the 3D view a flat ceiling at the walls' top
     // in a house or a castle's hall (core/cave_vault buildCeiling); a dark nothing over the walls until now
     bool ceiling3d = true;
@@ -1164,11 +1160,9 @@ struct Config {
     bool homunAi = true, homunAggressive = false, homunDefend = true, homunSkills = true;
     // 3.0.11-beta.100: [interface] shop - the NPCs' shops (core/shop_window) in place of the game's deal windows
     bool shopWindow = false;
-    bool shopPackets = true;  // 3.0.24-beta.9: [interface] shop_packets - «Магазин»'s deal by our own packets
     // 3.0.11-beta.115: [interface] storage - the Kafra storage (win/storage_window: «Склад», «Речі» beside it) in
     // place of the game's storage window
     bool storageWindow = false;  // 3.0.24-beta.148: on with the new interface (config.cpp)
-    bool storagePackets = true;  // 3.0.24-beta.4: [interface] storage_packets - «Склад» by the driver's own packets
     // 3.0.11-beta.116: [interface] trade - the trade (win/trade_window: «Обмін», «Речі» beside it) in place of the
     // game's trade window
     bool tradeWindow = false;
@@ -1200,16 +1194,10 @@ struct Config {
     bool charMakeWindow = false;
     // 3.0.11-beta.154: [interface] cart - the merchant's cart (win/cart_window) as «Візок»
     bool cartWindow = false;
-    bool cartPackets = true;  // 3.0.24-beta.8: [interface] cart_packets - «Візок» by the driver's own packets
     // 3.0.11-beta.155: [interface] counts - the game's «how many» window (win/ask_card) as a count card
     bool countWindow = false;  // 3.0.24-beta.148: on with the new interface (config.cpp)
     // 3.0.11-beta.156: [interface] vending - another's shop (win/vend_shop) as «Лавка»
     bool vendWindow = false;
-    bool vendPackets = true;  // 3.0.24-beta.18: [interface] vend_packets - «Лавка»'s purchase by our own packet
-    // 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2): [interface]
-    // items_packets - «Речі» and «Спорядження» use, wear, take off and drop by our own packets (the testers' box);
-    // 3.0.24-beta.148: this and the other windows' own packets on by default (the owner's «Да, с пакетами»)
-    bool itemsPackets = true;
     // 3.0.11-beta.157: [interface] picks - the magnifier's and a card's choice of things (win/pick_card)
     bool pickWindows = false;
     // 3.0.11-beta.158: [interface] party_setup - the party's settings (Alt+P, win/party_setup) as a card
@@ -1236,15 +1224,8 @@ struct Config {
     // 3.0.16-beta.33: [interface] vend_setup - opening one's shop (the game's vending windows 0x29 and 0x2A) as one
     // card (win/vend_setup); off at first
     bool vendSetupWindow = false;
-    // 3.0.24-beta.23: [interface] vend_open_packets - «Відкрити лавку» opens the shop by our own packet (the testers'
-    // box); sale_chime - «Моя лавка»: a soft chime when a thing sells
-    bool vendOpenPackets = true;
+    // 3.0.24-beta.23: [interface] sale_chime - «Моя лавка»: a soft chime when a thing sells
     bool saleChime = true;
-    // 3.0.24-beta.24: [interface] trade_packets - «Обмін»'s «Готово», «Обмін», «Скасувати» by our own packets (the
-    // testers' box)
-    bool tradePackets = true;
-    // 3.0.24-beta.27: [interface] party_invite - the friends' card's «Запросити в групу» by our own packet (testers)
-    bool partyInvite = true;
     // 3.0.11-beta.168: [interface] whisper_setup - the whisper's settings (win/whisper_setup) as a card of switches
     bool whisperSetupWindow = false;
     // 3.0.11-beta.169: [interface] macros - the chat's macros (Alt+M, win/macro_card) as a card

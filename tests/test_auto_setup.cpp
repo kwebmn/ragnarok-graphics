@@ -291,10 +291,13 @@ TEST(item_windows_on_once_with_their_packets) {
         return std::string("<none>");
     };
     for (const char* k : {"items", "equip", "storage", "trade", "cart", "shop", "vending", "counts", "picks",
-                          "my_shop", "vend_setup", "shop_packets", "storage_packets", "cart_packets", "vend_packets",
-                          "items_packets", "trade_packets", "vend_open_packets", "party_invite"})
+                          "my_shop", "vend_setup"})
         CHECK(value(k) == "1");
-    CHECK_EQ(e.size(), size_t(20));
+    // 3.0.26-beta.31 (the owner 15.12: «ок»): their own packets built in - no switch written
+    for (const char* k : {"shop_packets", "storage_packets", "cart_packets", "vend_packets", "items_packets",
+                          "trade_packets", "vend_open_packets", "party_invite"})
+        CHECK(value(k) == "<none>");
+    CHECK_EQ(e.size(), size_t(12));
     for (size_t i = 0; i + 1 < e.size(); ++i) CHECK(e[i].section == "interface");
     CHECK(e.back().section == "utility" && e.back().key == "item_windows_on" && e.back().value == "1");
     CHECK(value("chat") == "<none>" && value("minimap") == "<none>");

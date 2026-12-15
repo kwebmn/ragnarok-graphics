@@ -184,7 +184,7 @@ TEST(nav_the_app_holds_what_waits_for_a_start) {
     // the developers': those that wait for a start, and their own page's
     for (const char* k : {"renderer.remix", "debug.state_cache", "debug.log", "debug.profile"})
         CHECK(in(k));
-    CHECK(!in("view3d.crown_volume"));      // a trial that applies at once: the console's «Проби»
+    CHECK(!in("view3d.crown_volume"));      // the game's Alt+O (a trial till 3.0.26-beta.31)
     CHECK(!in("interface.uaui_showcase"));  // the console's «Діагностика»
     CHECK(!in("effects.mage_effects"));     // the file's alone
     for (const IniSetting& s : iniSettings()) {  // one home: nothing of the app's pages lives in the game's window
@@ -204,7 +204,7 @@ TEST(nav_levels_in_the_place_of_modes) {
     CHECK(level("roext.window_lock") == Mode::Simple && level("roext.code_page") == Mode::Detailed);
     CHECK(level("interface.minimap") == Mode::Simple && level("interface.items") == Mode::Detailed);
     CHECK(level("renderer.remix") == Mode::Developer && level("debug.log") == Mode::Developer);
-    CHECK(level("view3d.crown_volume") == Mode::Developer && level("ai.generate") == Mode::Developer);
+    CHECK(level("view3d.crown_volume") == Mode::Detailed && level("ai.generate") == Mode::Developer);  // .31
 }
 
 // Where a row lives when it is not the app's: the search says it under the row
@@ -213,7 +213,8 @@ TEST(nav_where_a_row_lives_in_the_game) {
     CHECK_EQ(place("effects.water_foam", Lang::Uk), std::string("Alt+O → Картинка → Вода"));
     CHECK_EQ(place("notify.whisper", Lang::Ru), std::string("Alt+O → Звук и уведомления → Уведомления"));
     CHECK_EQ(place("interface.minimap_npcs", Lang::En), std::string("Alt+O → Interface → Minimap"));
-    CHECK_EQ(place("view3d.crown_volume", Lang::Uk), std::string("Ctrl+~ → Проби"));
+    CHECK_EQ(place("view3d.crown_volume", Lang::Uk), std::string("Alt+O → 3D-режим → Трава й дерева"));  // .31
+    CHECK_EQ(place("view3d.crown_volume", Lang::En), std::string("Alt+O → 3D view → Grass and trees"));
     CHECK_EQ(place("interface.uaui_showcase", Lang::Uk), std::string("Ctrl+~ → Діагностика"));
     CHECK_EQ(place("quality.dlss", Lang::Uk), std::string());          // the app's own
     CHECK_EQ(place("debug.state_cache", Lang::Uk), std::string());     // the app's developer page

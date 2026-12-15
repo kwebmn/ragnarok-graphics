@@ -192,10 +192,10 @@ TEST(search_finds_what_lives_in_the_game_after_the_apps_own) {
     }
     CHECK(named >= 0 && (told < 0 || told > named));
     for (const Hit& h : findSettings("маг", Lang::Uk, Mode::Detailed)) CHECK(rowOf(h) != "effects.mage_effects");
-    // a trial that applies at once is the console's: found in the developer's mode alone, elsewhere
-    CHECK(!hasRow(findSettings("крони", Lang::Uk, Mode::Detailed), "view3d.crown_volume"));
+    // 3.0.26-beta.31 (the trials' verdicts of 15.12): the crowns' body a setting of the game's Alt+O - found in the
+    // detailed mode, said where it lives
     bool crown = false;
-    for (const Hit& h : findSettings("крони", Lang::Uk, Mode::Developer))
-        if (rowOf(h) == "view3d.crown_volume") crown = h.elsewhere;
+    for (const Hit& h : findSettings("крони", Lang::Uk, Mode::Detailed))
+        if (rowOf(h) == "view3d.crown_volume") crown = true;
     CHECK(crown);
 }

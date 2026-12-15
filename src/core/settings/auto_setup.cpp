@@ -68,16 +68,12 @@ std::vector<IniEdit> worldScaleReset(const std::map<std::string, std::string>& i
 const char* const kItemWindows[11] = {"items",  "equip",  "storage", "trade",   "cart",      "shop",
                                       "vending", "counts", "picks",   "my_shop", "vend_setup"};
 
-const char* const kItemPackets[8] = {"shop_packets",  "storage_packets", "cart_packets",      "vend_packets",
-                                     "items_packets", "trade_packets",   "vend_open_packets", "party_invite"};
-
 std::vector<IniEdit> itemWindowsOn(const std::map<std::string, std::string>& ini) {
     if (ini.count("utility.item_windows_on")) return {};
     std::vector<IniEdit> e;
     const auto own = ini.find("interface.minimap");
     if (own == ini.end() || own->second != "0") {  // the new interface - else the game's own stays
         for (const char* key : kItemWindows) e.push_back({"interface", key, "1"});
-        for (const char* key : kItemPackets) e.push_back({"interface", key, "1"});
     }
     e.push_back({"utility", "item_windows_on", "1"});
     return e;

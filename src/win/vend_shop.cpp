@@ -105,7 +105,8 @@ struct VendRowView {
     bool canMore = true, dear = false;  // 3.0.23-beta.1: + would add one; the zeny does not pay for one more
 };
 
-bool g_packets = false;  // 3.0.24-beta.18: [interface] vend_packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.18: [interface] vend_packets
 
 struct State {
     uilive::Window live;  // 3.0.18-beta.81
@@ -674,14 +675,6 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
 }
 
 bool shown() { return state().shown; }
-
-void setPackets(bool on) {
-    if (on != g_packets)
-        LOG_INFO("vending: %s", on ? "items via packets - the purchase sent by the driver itself ([interface] "
-                                     "vend_packets)"
-                                   : "the game's own purchase (its window's «Купити»)");
-    g_packets = on;
-}
 
 bool close() {
     State& s = state();

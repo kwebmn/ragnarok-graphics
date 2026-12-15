@@ -371,10 +371,7 @@ Startup decide() {
                 for (bool* b : {&s.config.itemsWindow,    &s.config.equipWindow,     &s.config.shopWindow,
                                 &s.config.storageWindow,  &s.config.tradeWindow,     &s.config.cartWindow,
                                 &s.config.countWindow,    &s.config.vendWindow,      &s.config.pickWindows,
-                                &s.config.myShopWindow,   &s.config.vendSetupWindow, &s.config.shopPackets,
-                                &s.config.storagePackets, &s.config.cartPackets,     &s.config.vendPackets,
-                                &s.config.itemsPackets,   &s.config.tradePackets,    &s.config.vendOpenPackets,
-                                &s.config.partyInvite})
+                                &s.config.myShopWindow,   &s.config.vendSetupWindow})  // .31: packets built in
                     *b = true;
             LOG_INFO("settings: the windows of things on once with their own packets (3.0.24-beta.148: «Речі», "
                      "«Спорядження», «Склад», «Обмін», «Візок», the shops, counts, picks)%s%s",

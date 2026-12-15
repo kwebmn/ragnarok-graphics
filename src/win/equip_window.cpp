@@ -535,7 +535,8 @@ void closeGameWindow() {
         reinterpret_cast<SendMsgFn>(uintptr_t(kEquipSendMsg))(window, 0, kButtonMsg, kCloseButton, 0, 0);
 }
 
-bool g_packets = false;  // 3.0.24-beta.20: [interface] items_packets
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.20: [interface] items_packets
 
 void takeOff(State& s, int slot, const char* by) {
     if (slot < 0 || slot >= ew::kSlots) return;
@@ -1280,12 +1281,6 @@ bool wearThing(int bagIndex, int slot) {  // 3.0.11-beta.121
         return sent;
     }
     return false;
-}
-
-void setPackets(bool on) {
-    if (on != g_packets)
-        LOG_INFO("equip: %s", on ? "taken off by our own packets ([interface] items_packets)" : "the game's own ways");
-    g_packets = on;
 }
 
 }  // namespace uagfx::win::equipwin

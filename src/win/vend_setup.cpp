@@ -199,7 +199,8 @@ std::string wordsOf(uint32_t edit, unsigned codePage) {
     return raw.empty() ? "" : utf8Of(widened(raw, codePage));
 }
 
-bool g_packets = false;  // 3.0.24-beta.23: [interface] vend_open_packets - the shop opened by our own packet
+// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
+constexpr bool g_packets = true;  // 3.0.24-beta.23: [interface] vend_open_packets - the shop opened by our own packet
 
 // 3.0.24-beta.23 (the spec's «Відкрити лавку»: «цены запоминаются»): the prices put on things, by the thing's number,
 // kept in uaro-graphics\vend-prices.txt (core/vend_prices)
@@ -327,12 +328,6 @@ void block(const State& s, HWND game) {
 }
 
 }  // namespace
-
-void setPackets(bool on) {
-    if (on != g_packets) LOG_INFO("vend setup: %s", on ? "the shop opened by our own packet ([interface] "
-                                                         "vend_open_packets)" : "the game's own «Відкрити лавку»");
-    g_packets = on;
-}
 
 namespace {
 

@@ -238,19 +238,6 @@ bool leafStood(inout float3 a, inout float3 b, inout float3 c, float way) {
     }
     return stands;
 }
-// 3.0.20-beta.79 (the owner on the trial of the crowns: «доработать»; [view3d] crown_light - core foliage::crownLight
-// holds the same): a still tree's leaf corner lit by its place in its crown's box in the world - r6-r8 the box's
-// middle, footprint and sharpen its half sizes across and up (0: no such light), holeUy, holeUz and sourceClamp.w the
-// way to the sun; darker inside the crown and under it, the sun's side brighter, the whole as bright as the game's
-float crownLight(float3 w) {
-    float3 d = (w - float3(r6, r7, r8)) / max(float3(footprint, sharpen, footprint), 0.5);
-    float rho = length(d);
-    float3 n = d / max(rho, 1e-4);
-    float inside = 0.68 + 0.32 * saturate((rho - 0.1) / 0.8);
-    float below = 0.7 + 0.3 * saturate(0.55 - 0.6 * n.y);
-    float toward = 1.0 + 0.25 * dot(n, float3(holeUy, holeUz, sourceClamp.w));
-    return clamp(inside * below * toward * 1.22, 0.25, 1.3);
-}
 // model_vs's corner; `leaf` (leaf_vs): the camera from t6 at asuint(holeF), and the wind's sway as draw_vs's - the
 // tree's bottom and height on the screen in twinY, twinW, its swing twinX, the time twinH
 PsIn modelCorner(ModelIn i, bool leaf) {
@@ -264,7 +251,6 @@ PsIn modelCorner(ModelIn i, bool leaf) {
     uint4 t0 = seamVertices.Load(int(at + 3));
     uint4 t1 = seamVertices.Load(int(at + 4));
     float3 v0, v1, v2;
-    float crownLit = 1.0;  // 3.0.20-beta.79: [view3d] crown_light
     if (slot == 0u && leaf) {
         uint k = asuint(holeF);
         float4 ca = asfloat(seamVertices.Load(int(k)));
@@ -278,7 +264,6 @@ PsIn modelCorner(ModelIn i, bool leaf) {
             w1 = leafTurned(w1);
             w2 = leafTurned(w2);
         }
-        if (footprint > 0.0) crownLit = crownLight(i.corner == 0 ? w0 : (i.corner == 1 ? w1 : w2));
         v0 = viewBy(w0, ca, cb, cc);
         v1 = viewBy(w1, ca, cb, cc);
         v2 = viewBy(w2, ca, cb, cc);
@@ -306,7 +291,6 @@ PsIn modelCorner(ModelIn i, bool leaf) {
     uint tint = i.corner == 0 ? c0.w : (i.corner == 1 ? c1.w : c2.w);
     o.pos = modelClip(v);
     o.diffuse = colourOf(tint);
-    o.diffuse.rgb *= crownLit;
     float haze = clamp(floor(holeX + holeY * v.z + 0.5), 0.0, 255.0);
     o.specular = colourOf((uint(haze) << 24) | (asuint(holeH) & 0xFFFFFFu));
     o.uv0 = i.corner == 0 ? asfloat(t0.xy) : (i.corner == 1 ? asfloat(t0.zw) : asfloat(t1.xy));
@@ -706,9 +690,7 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
         // ones, darker and cooler; the top in the sky's light
         float under = saturate(q.y * 0.5 + 0.5);
         float3 depth = lerp(float3(1.08, 1.06, 1.0), float3(0.68, 0.74, 0.82), under * under);
-        // 3.0.20-beta.79: none of this round light on the screen for a crown lit by its shape in the world (leaf_vs
-        // crownLight, uiPixels.w)
-        if (uiPixels.w <= 0.5) c *= lerp(float3(1.0, 1.0, 1.0), (0.93 + 0.27 * lit) * hollow * depth, uiPixels.z);
+        c *= lerp(float3(1.0, 1.0, 1.0), (0.93 + 0.27 * lit) * hollow * depth, uiPixels.z);
     }
     if (r4 > 0.0) {
         float2 o = (du * sun.x + dv * sun.y) * 4.0 * scale;

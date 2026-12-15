@@ -847,13 +847,9 @@ Config parseConfig(const std::string& text) {
         } else if (key == "interface.shop") {  // 3.0.11-beta.100: the NPCs' shops
             shopSet = named(val);
             setBool(val, c.shopWindow);
-        } else if (key == "interface.shop_packets") {  // 3.0.24-beta.9: items via packets, the testers' box
-            setBool(val, c.shopPackets);
         } else if (key == "interface.storage") {  // 3.0.11-beta.115: the Kafra storage
             storageSet = named(val);
             setBool(val, c.storageWindow);
-        } else if (key == "interface.storage_packets") {  // 3.0.24-beta.4: items via packets, the testers' box
-            setBool(val, c.storagePackets);
         } else if (key == "interface.trade") {  // 3.0.11-beta.116: the trade
             tradeSet = named(val);
             setBool(val, c.tradeWindow);
@@ -887,18 +883,12 @@ Config parseConfig(const std::string& text) {
         } else if (key == "interface.cart") {  // 3.0.11-beta.154: the merchant's cart
             cartSet = named(val);
             setBool(val, c.cartWindow);
-        } else if (key == "interface.cart_packets") {  // 3.0.24-beta.8: items via packets, the testers' box
-            setBool(val, c.cartPackets);
         } else if (key == "interface.counts") {  // 3.0.11-beta.155: the game's «how many» window
             countSet = named(val);
             setBool(val, c.countWindow);
         } else if (key == "interface.vending") {  // 3.0.11-beta.156: another's shop
             vendSet = named(val);
             setBool(val, c.vendWindow);
-        } else if (key == "interface.vend_packets") {  // 3.0.24-beta.18: items via packets, the testers' box
-            setBool(val, c.vendPackets);
-        } else if (key == "interface.items_packets") {  // 3.0.24-beta.20: «Речі»'s own packets, the testers' box
-            setBool(val, c.itemsPackets);
         } else if (key == "interface.picks") {  // 3.0.11-beta.157: the choice of things
             picksSet = named(val);
             setBool(val, c.pickWindows);
@@ -925,12 +915,6 @@ Config parseConfig(const std::string& text) {
         } else if (key == "interface.guild") {  // 3.0.11-beta.165: the guild
             guildSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
             setBool(val, c.guildWindow);
-        } else if (key == "interface.party_invite") {  // 3.0.24-beta.27: the testers' box
-            setBool(val, c.partyInvite);
-        } else if (key == "interface.trade_packets") {  // 3.0.24-beta.24: the testers' box
-            setBool(val, c.tradePackets);
-        } else if (key == "interface.vend_open_packets") {  // 3.0.24-beta.23: the testers' box
-            setBool(val, c.vendOpenPackets);
         } else if (key == "interface.sale_chime") {  // 3.0.24-beta.23
             setBool(val, c.saleChime);
         } else if (key == "interface.vend_setup") {  // 3.0.16-beta.33: opening one's shop
