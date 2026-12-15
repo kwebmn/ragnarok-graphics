@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.36 — what's new · 2026-12-15
+
+- Fixed: the server's whisper at a night entry («Night Mode is already active») is in «Events», and in «All» dim with the entry's other short lines - before, a full row in «All» and none in «Events».
+
 # uaRO Graphics 3.0.26-beta.35 — what's new · 2026-12-15
 
 - Fixed: the experience strip's tip no longer covers the chat's line - it showed when the mouse rested at the line's lowest edge, just over the strip; now it shows only on the strip itself, not over the chat or a window.
