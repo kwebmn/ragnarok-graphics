@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.4 — what's new · 2026-12-15
+
+- New: a member's card in the guild window (Alt+G → «Members») changes the position, expels and leaves the guild itself - the game's old windows no longer open for it. The master picks the member's position from a list right in the card, each position with its rights and tax. Anyone whose position has the «Expel» right sees «Expel from the guild…» on other members' cards (not the master's). On your own card - «Leave the guild…» (the master has no such button). Expelling and leaving ask at the window's foot; the reason is optional.
+- New: the master edits positions on the «Positions» tab: «Change» opens in the side the name, the «Invite» and «Expel» rights and the tax 0-50 % (with - and + or digits), «Save» and «Cancel». The master's own position changes only its name and tax.
+- New: another guild's alliance offer comes as our card «Guild alliance» with that guild's name and «Accept» and «Decline» - instead of the game's grey window.
+- New: the master can end an alliance or an enmity: on «Information» allies and enemies are clickable, the question at the window's foot.
+- New: the master changes the guild's emblem: «Information» → «Emblem…» shows the pictures of the game's emblem folder with their sizes. BMP pictures 24×24 fit, as in the game itself; the others are grey, with why beside them. «Open the emblem folder» shows the folder in Explorer (and makes it when it is missing).
+
 # uaRO Graphics 3.0.27-beta.3 — what's new · 2026-12-15
 
 - Changed: the guild window's (Alt+G) buttons look like the chat's. «Write» and «Invite to the party» on a member's card, «Use», «Change», «Save» and the «+» by a skill are blue buttons with round ends and white words. «Write», «Invite to the party» and «Add to friends» have pictures. The other buttons are grey. The window itself stays as it was and is not see-through.
