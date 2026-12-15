@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+#include <RmlUi/Core/ElementText.h>
+#include <RmlUi/Core/ElementUtilities.h>
+
 #include "core/ui_theme.hpp"
 #include "rml_host.hpp"
 #include "test.hpp"
@@ -27,6 +30,8 @@ gc::Texts texts() {
     const char* groups[4] = {"Замок", "Розвиток гільдії", "Аури майстра", "На війні гільдій"};
     const char* more[4] = {"", "", "— 2 клітинки довкола, поки майстер іде", "— активні, спільна перезарядка 5 хв"};
     for (int i = 0; i < 4; ++i) t.groups[i] = groups[i], t.groupsMore[i] = more[i];
+    t.invite = "Запрошення";  // 3.0.27-beta.5: the rights' words (the editor's pills were empty ovals in the game)
+    t.expelRight = "Вигнання";
     t.kinds[0] = "Пасивна";
     t.kinds[1] = "Аура";
     t.kinds[2] = "Активна";
@@ -592,6 +597,18 @@ TEST(uikit_guild_the_masters_position_editor_in_the_side) {
         CHECK(pills[1]->GetComputedValues().background_color() == kGreyPill);  // «Вигнання» off
         for (Rml::Element* e : pills) CHECK(roundEnded(e));
     }
+    // 3.0.27-beta.5 (the laptop 15.12 17:26: two empty ovals): each pill as wide as its word and its sides - the word
+    // a flex item of its own, not a bare text the flex box lays at no width
+    const char* words[2] = {"Запрошення", "Вигнання"};
+    if (pills.size() == 2)
+        for (int i = 0; i < 2; ++i) {
+            const Rml::Box& b = pills[i]->GetBox();
+            const float sides = b.GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Left) +
+                                b.GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Right);
+            const float word = float(Rml::ElementUtilities::GetStringWidth(pills[i], Rml::String(words[i])));
+            CHECK(word > 10.0f);
+            CHECK(b.GetSize(Rml::BoxArea::Border).x >= sides + word - 1.0f);
+        }
     rmlhost::close(d);
 }
 
@@ -677,4 +694,78 @@ TEST(uikit_guild_the_masters_emblem_list) {
     CHECK(shownOf(d, "gwfs").empty());
     CHECK_EQ(shownOf(d, "gwmore").size(), size_t(1));
     rmlhost::close(d);
+}
+
+// 3.0.27-beta.5 (the laptop 15.12 17:26: the position editor's pills two empty ovals): RmlUi lays a bare text in a flex
+// box at no width - every word of the window in an element of its own wherever its box is a flex one, in each tab and
+// state
+namespace {
+
+int bareInFlex(Rml::Element* e, std::string& first) {
+    int n = 0;
+    const bool flex = e->GetComputedValues().display() == Rml::Style::Display::Flex;
+    for (int i = 0; i < e->GetNumChildren(); ++i) {
+        Rml::Element* c = e->GetChild(i);
+        if (auto* t = rmlui_dynamic_cast<Rml::ElementText*>(c)) {
+            if (flex && c->IsVisible(true) && t->GetText().find_first_not_of(" \t\r\n") != Rml::String::npos) {
+                if (first.empty()) first = t->GetText();
+                ++n;
+            }
+        } else {
+            n += bareInFlex(c, first);
+        }
+    }
+    return n;
+}
+
+}  // namespace
+
+TEST(uikit_guild_no_bare_words_in_flex_boxes) {
+    std::vector<gl::Frame> frames;
+    frames.push_back(frameOf(gc::Tab::Skills, 1, 5));
+    frames.push_back(frameOf(gc::Tab::Members, 1, 37));
+    gl::Frame ask = frameOf(gc::Tab::Members, 1, 37);
+    ask.ask.shown = true;
+    ask.ask.title = "Вигнати Member1?";
+    ask.ask.placeholder = "Причина — не обов'язково";
+    ask.ask.yes = "Вигнати";
+    ask.ask.no = "Скасувати";
+    ask.ask.field = true;
+    frames.push_back(ask);
+    frames.push_back(frameOf(gc::Tab::Positions, 1, 6, true, 4));
+    for (const bool invite : {false, true})
+        frames.push_back(frameOf(gc::Tab::Positions, 1, 6, true, 4, [invite](gc::Show& sh) {
+            sh.position = 2;
+            sh.pos = gc::PositionEdit{2, "Воїн", invite, false, 10, 0};
+        }));
+    gl::Frame info = frameOf(gc::Tab::Info, 1, 6, true);
+    info.info.alliances = true;
+    info.info.allies = {gc::RelationV{7, "Nightfall", false}};
+    info.info.enemies = {gc::RelationV{8, "Red Lotus", true}};
+    info.info.canBreak = true;
+    info.info.canEmblem = true;
+    info.info.emblemWord = "Емблема…";
+    frames.push_back(info);
+    gl::Frame pick = info;
+    pick.info.picking = true;
+    pick.info.emblems = {gc::EmblemV{0, "lion.bmp", "24×24", "", 24, true, false}};
+    pick.info.emblemDir = "Відкрити теку emblem";
+    pick.info.emblemMore = "Ще 3 — прокрутіть коліщатком";
+    frames.push_back(pick);
+    frames.push_back(frameOf(gc::Tab::Expelled, 1, 6));
+    frames.push_back(frameOf(gc::Tab::Notice, 1, 6));
+    for (const gl::Frame& f : frames) {
+        static gl::Model m;
+        m = gl::Model{};
+        gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        std::string first;
+        const int n = bareInFlex(d, first);
+        if (n) std::printf("  tab %d: %d bare words in flex boxes, the first «%s»\n", int(f.tab), n, first.c_str());
+        CHECK_EQ(n, 0);
+        rmlhost::close(d);
+    }
 }
