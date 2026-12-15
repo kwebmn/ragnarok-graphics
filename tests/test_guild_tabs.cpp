@@ -194,3 +194,99 @@ TEST(guild_tabs_rights_known_once_0x0160_came) {
     const std::vector<uint8_t> ask = guildtabs::rightsAsk();
     CHECK(ask == std::vector<uint8_t>({0x4F, 0x01, 0x02, 0x00, 0x00, 0x00}));
 }
+
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the guild
+// window's own packets, laid out as the server reads them (uAthena clif.c: clif_parse_GuildChangeMemberPosition
+// 4 + 12 each, clif_parse_GuildExpulsion / clif_parse_GuildLeave guild@2 account@6 character@10 reason@14, 54 bytes)
+TEST(guild_tabs_our_packets_as_the_server_reads_them) {
+    const std::vector<uint8_t> pos = guildtabs::positionSet(0x01020304u, 0x0A0B0C0Du, 7);
+    const std::vector<uint8_t> wantPos = {0x55, 0x01, 16,   0,    0x04, 0x03, 0x02, 0x01,
+                                          0x0D, 0x0C, 0x0B, 0x0A, 7,    0,    0,    0};
+    CHECK(pos == wantPos);
+    const std::vector<uint8_t> ex = guildtabs::expel(0x11u, 0x22u, 0x33u, "spam");
+    CHECK_EQ(ex.size(), size_t(54));
+    if (ex.size() == 54) {
+        CHECK_EQ(int(ex[0] | ex[1] << 8), 0x015B);
+        CHECK_EQ(int(ex[2]), 0x11);
+        CHECK_EQ(int(ex[6]), 0x22);
+        CHECK_EQ(int(ex[10]), 0x33);
+        CHECK_EQ(std::string(reinterpret_cast<const char*>(ex.data() + 14)), std::string("spam"));
+        CHECK_EQ(int(ex[53]), 0);
+    }
+    const std::vector<uint8_t> lv = guildtabs::leave(0x11u, 0x22u, 0x33u, std::string(60, 'x'));
+    CHECK_EQ(lv.size(), size_t(54));
+    if (lv.size() == 54) {
+        CHECK_EQ(int(lv[0] | lv[1] << 8), 0x0159);
+        // the server keeps 40 raw bytes and ends them at the 40th (int_guild.c): 39 letters and the NUL
+        CHECK_EQ(std::string(reinterpret_cast<const char*>(lv.data() + 14)).size(), size_t(39));
+        CHECK_EQ(int(lv[53]), 0);
+    }
+}
+
+// The server's answers keep the card's list as it is: a position changed (0x0156), one left (0x015a) or expelled
+// (0x015c), a position's name, rights or tax changed (0x0174), an alliance gone (0x0184); the fixed ones' lengths
+// from the server's packet_db (0x015a 66, 0x015c 90, 0x0184 10) - not the bytes at +2
+TEST(guild_tabs_the_servers_answers_follow) {
+    guildtabs::Data d;
+    for (int i = 0; i < 3; ++i) {
+        guildtabs::Member m;
+        m.account = 100u + uint32_t(i);
+        m.character = 200u + uint32_t(i);
+        m.position = 5;
+        m.name = i == 0 ? "Halvar" : i == 1 ? "Ivetta" : "Kassia";
+        d.members.push_back(m);
+    }
+    d.alliances.push_back(guildtabs::Alliance{false, 41, "Allies"});
+    d.alliances.push_back(guildtabs::Alliance{true, 42, "Foes"});
+    std::vector<uint8_t> moved(16, 0);
+    w16(moved, 0, 0x156);
+    w16(moved, 2, 16);
+    w32(moved, 4, 101);
+    w32(moved, 8, 201);
+    w32(moved, 12, 3);
+    CHECK(guildtabs::read(d, moved.data(), moved.size()));
+    CHECK_EQ(d.members[1].position, 3);
+    std::vector<uint8_t> left(66, 0);
+    w16(left, 0, 0x15a);
+    text(left, 2, "Halvar");
+    text(left, 26, "bye");
+    CHECK_EQ(guildtabs::lengthOf(left.data()), size_t(66));
+    CHECK(guildtabs::read(d, left.data(), left.size()));
+    std::vector<uint8_t> out(90, 0);
+    w16(out, 0, 0x15c);
+    text(out, 2, "Kassia");
+    text(out, 66, "dummy");
+    CHECK_EQ(guildtabs::lengthOf(out.data()), size_t(90));
+    CHECK(guildtabs::read(d, out.data(), out.size()));
+    CHECK_EQ(d.members.size(), size_t(1));
+    if (!d.members.empty()) CHECK_EQ(d.members[0].name, std::string("Ivetta"));
+    std::vector<uint8_t> info(44, 0);
+    w16(info, 0, 0x174);
+    w16(info, 2, 44);
+    w32(info, 4, 3);
+    w32(info, 8, 0x10);
+    w32(info, 12, 3);
+    w32(info, 16, 12);
+    text(info, 20, "Warden");
+    CHECK_EQ(guildtabs::lengthOf(info.data()), size_t(44));
+    CHECK(guildtabs::read(d, info.data(), info.size()));
+    bool found = false;
+    for (const guildtabs::Position& p : d.positions)
+        if (p.id == 3) {
+            found = true;
+            CHECK_EQ(p.name, std::string("Warden"));
+            CHECK(!p.invite);
+            CHECK(p.expel);
+            CHECK_EQ(p.tax, 12);
+        }
+    CHECK(found);
+    std::vector<uint8_t> gone(10, 0);
+    w16(gone, 0, 0x184);
+    w32(gone, 2, 42);
+    w32(gone, 6, 1);
+    CHECK_EQ(guildtabs::lengthOf(gone.data()), size_t(10));
+    CHECK(guildtabs::read(d, gone.data(), gone.size()));
+    CHECK_EQ(d.alliances.size(), size_t(1));
+    if (!d.alliances.empty()) CHECK_EQ(d.alliances[0].guild, 41);
+    CHECK(guildtabs::watched(0x015A) && guildtabs::watched(0x0154) && !guildtabs::watched(0x0080));
+}

@@ -1745,6 +1745,37 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwac.gwblue { background-color: #3d8bfddb; color: #ffffff; font-weight: bold; }
 .gdw .gwac.gwblue.hot { background-color: #3d8bfdff; }
 .gdw .gwac.gwdanger { color: #f0a5a5; }
+/* 3.0.27-beta.4 (the owner 15.12: our own windows on our own packets; the mock-ups 1 and 3 on /docs/guild/): the
+   master's position box on a member's card and its list; the foot's asking line - the reason, the red button */
+.gdw .gwdd { display: flex; align-items: center; height: 2.3333rem; padding: 0 0.8333rem; border-radius: 0.5rem;
+             background-color: #232833; border: 0.0833rem #ffffff29; color: #eceff5; box-sizing: border-box;
+             white-space: nowrap; overflow: hidden; }
+.gdw .gwdd.hot { background-color: #2b3140; }
+.gdw .gwdd.open { border-color: #c9a55b99; }
+.gdw .gwddt { display: block; flex: 1; overflow: hidden; }
+.gdw .gwddc { display: block; position: relative; width: 0.8333rem; height: 0.8333rem; margin-left: 0.5rem; }
+.gdw .gwcva, .gdw .gwcvb { display: block; position: absolute; top: 0.3333rem; width: 0.5833rem; height: 0.1333rem;
+                           background-color: #c9ced8; }
+.gdw .gwcva { left: -0.0417rem; transform: rotate(45deg); }
+.gdw .gwcvb { left: 0.2917rem; transform: rotate(-45deg); }
+.gdw .gwdl { display: block; margin-top: 0.1667rem; padding: 0.25rem 0; border-radius: 0.5rem;
+             background-color: #232833; border: 0.0833rem #ffffff1a; box-sizing: border-box; }
+.gdw .gwdo { display: flex; align-items: center; height: 2rem; padding: 0 0.8333rem; color: #eceff5;
+             white-space: nowrap; }
+.gdw .gwdo.hot { background-color: #ffffff14; }
+.gdw .gwdo.on { background-color: #c9a55b1f; color: #e6cb8a; }
+.gdw .gwdon { display: block; flex: 1; overflow: hidden; }
+.gdw .gwdor { display: block; margin-left: 0.6667rem; font-size: 0.9583rem; color: #9aa3b5; }
+.gdw .gwask .gwat { display: block; font-weight: bold; color: #eef2f8; white-space: nowrap; }
+.gdw .gwask .gwafd { display: block; flex: 1; height: 2.3333rem; line-height: 2.1667rem; margin: 0 0.8333rem;
+                     padding: 0 0.8333rem; border-radius: 0.5833rem; background-color: #00000059;
+                     border: 0.0833rem #c9a55b99; color: #eef2f8; box-sizing: border-box; white-space: nowrap;
+                     overflow: hidden; }
+.gdw .gwask .gwafd.hot { background-color: #0000007a; }
+.gdw .gwask .gwaph { color: #7e889a; }
+.gdw .gwbn.gwyes { background-color: #c0392bdb; color: #ffffff; font-weight: bold; }
+.gdw .gwbn.gwyes.hot { background-color: #d9432fff; }
+.gdw .gwbn.gwno { margin-left: 0.5rem; }
 .gdw .gwnote { display: block; margin-top: 0.6667rem; font-size: 0.9167rem; line-height: 1.25rem; color: #7e889a; }
 .gdw .gwpr { display: flex; align-items: center; height: 2.8333rem; padding: 0 0.6667rem; border-radius: 0.5rem;
              border: 0.125rem #00000000; font-size: 1.0417rem; box-sizing: border-box; }
