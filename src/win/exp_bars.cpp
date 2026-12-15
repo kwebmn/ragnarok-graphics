@@ -121,8 +121,14 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 </div>
 <span class="gain" data-if="gain_on" data-style-right="12 * s + 'px'" data-style-bottom="sh + 2 * s + 'px'"
   data-style-opacity="gain_op">{{gain}}</span>
-<div class="tip" data-if="tip_on" data-style-left="tip_x + 'px'" data-style-bottom="sh + 6 * s + 'px'"
-  data-style-width="tip_w + 'px'">
+</body></rml>)RML";
+
+// 3.0.26-beta.33 (the MCP check 15.12: the tip drawn under the chat's bottom line): the tip in a document of its own on
+// the top layer, where it was before the strip went to uaUI (expbars::draw after chatwin::draw) - the strip's document
+// is the parts' (z 3), drawn before the chat and the windows. The same place as before: over the strip, at the cursor
+const char* kTipDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
+<body class="xb" data-model="exptip" data-style-width="w + 'px'" data-style-height="h + 'px'">
+<div class="tip" data-style-left="tip_x + 'px'" data-style-bottom="sh + 6 * s + 'px'" data-style-width="tip_w + 'px'">
  <div class="line" data-for="l : lines">{{l}}</div>
 </div>
 </body></rml>)RML";
@@ -133,13 +139,14 @@ struct BarV {
 
 struct Ui {
     uaui::Doc doc;
+    uaui::Doc tip;  // 3.0.26-beta.33: the top layer's
     float w = 0, h = 0, sh = 0, bh = 0, s = 1, gainOp = 0, tipX = 0, tipW = 0;
     BarV base, job;
     Rml::String gain;
-    bool gainOn = false, tipOn = false;
+    bool gainOn = false, tipOn = false, tipFailed = false;
     std::vector<Rml::String> lines;
     std::vector<float> ticks{10, 20, 30, 40, 50, 60, 70, 80, 90};  // a tick each 10 %
-    std::string key;
+    std::string key, tipKey;
 };
 
 Ui& ui() {
@@ -151,6 +158,7 @@ bool uiFrame(State& s) {
     Ui& u = ui();
     if (!uaui::ready() || !s.shown) {
         u.doc.show(false);
+        u.tip.show(false);
         return false;
     }
     if (!u.doc.made()) {
@@ -160,7 +168,6 @@ bool uiFrame(State& s) {
                     b.RegisterMember("f", &BarV::f);
                     b.RegisterMember("a", &BarV::a);
                 }
-                m.RegisterArray<std::vector<Rml::String>>();
                 m.RegisterArray<std::vector<float>>();
                 m.Bind("ticks", &u.ticks);
                 m.Bind("w", &u.w);
@@ -173,12 +180,23 @@ bool uiFrame(State& s) {
                 m.Bind("gain", &u.gain);
                 m.Bind("gain_on", &u.gainOn);
                 m.Bind("gain_op", &u.gainOp);
-                m.Bind("tip_on", &u.tipOn);
+            }))
+            return false;
+    }
+    if (!u.tip.made() && !u.tipFailed) {
+        u.tip.passive = true;
+        u.tip.top = true;  // over the chat, the windows and the panels
+        if (!u.tip.make("exp bars tip", kTipDoc, [&](Rml::DataModelConstructor& m) {
+                m.RegisterArray<std::vector<Rml::String>>();
+                m.Bind("w", &u.w);
+                m.Bind("h", &u.h);
+                m.Bind("sh", &u.sh);
+                m.Bind("s", &u.s);
                 m.Bind("tip_x", &u.tipX);
                 m.Bind("tip_w", &u.tipW);
                 m.Bind("lines", &u.lines);
             }))
-            return false;
+            u.tipFailed = true;  // the strip without its tip (the log has why)
     }
     u.w = float(s.targetW), u.h = float(s.targetH), u.s = s.scale;
     u.sh = float(s.stripPx), u.bh = (u.sh - 3 * s.scale) / 2;
@@ -190,20 +208,30 @@ bool uiFrame(State& s) {
     u.tipX = float(s.tipX), u.tipW = float(s.tipWpx);
     std::string key;  // everything but the label's fade (its opacity alone, each frame)
     char b[160];
-    std::snprintf(b, sizeof b, "%.0fx%.0f;%.2f;%.4f,%.2f;%.4f,%.2f;%d;%d,%.0f,%.0f", u.w, u.h, u.s, u.base.f, u.base.a,
-                  u.job.f, u.job.a, int(u.gainOn), int(u.tipOn), u.tipX, u.tipW);
+    std::snprintf(b, sizeof b, "%.0fx%.0f;%.2f;%.4f,%.2f;%.4f,%.2f;%d", u.w, u.h, u.s, u.base.f, u.base.a, u.job.f,
+                  u.job.a, int(u.gainOn));
     key = b;
     key += s.gainText;
-    for (const std::string& l : s.tipLines) key += '\n' + l;
     if (key != u.key) {
         u.key = key;
-        u.lines.assign(s.tipLines.begin(), s.tipLines.end());
         u.doc.dirtyAll();
     } else if (u.gainOn) {
         u.doc.dirty("gain_op");
     }
     u.doc.place(0, 0);
     u.doc.show(true);
+    if (u.tipOn && u.tip.made()) {  // the tip's document: its size, place and lines anew when one of them changes
+        std::snprintf(b, sizeof b, "%.0fx%.0f;%.2f;%.0f;%.0f,%.0f", u.w, u.h, u.s, u.sh, u.tipX, u.tipW);
+        std::string tipKey = b;
+        for (const std::string& l : s.tipLines) tipKey += '\n' + l;
+        if (tipKey != u.tipKey) {
+            u.tipKey = tipKey;
+            u.lines.assign(s.tipLines.begin(), s.tipLines.end());
+            u.tip.dirtyAll();
+        }
+        u.tip.place(0, 0);
+    }
+    u.tip.show(u.tipOn);
     return true;
 }
 
