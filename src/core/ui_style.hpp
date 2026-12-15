@@ -27,8 +27,15 @@ void bump();
 // size - its parts are the concept's at the game's 1920 x 1080 (a concept pixel a game pixel); a game smaller than
 // 1280 x 720 has them smaller in its share (896 x 672: 70 %), never below 60 %, nor so small that the words' 14 come
 // out under 11 of the screen's pixels (`windowScale`: the screen's pixels a game pixel); [interface] size names one
+// 3.0.27-beta.5 (the owner 15.12 on the laptop: «шрифт очень мелкий» - 1920 x 1080 at Windows' 125 %, the game in the
+// screen's own pixels): times `windowsScale` - windowsLeft's - up to kAutoMost, the largest size by hand
 constexpr int kFullW = 1280, kFullH = 720;
-float autoSize(int gameW, int gameH, double windowScale);
+constexpr float kAutoMost = 1.3f;
+float autoSize(int gameW, int gameH, double windowScale, double windowsScale = 1.0);
+// The Windows scale the game's picture is not yet stretched by: the monitor's (`dpi` / 96) over `screenPerGame`, the
+// screen's own pixels a game pixel (Windows' stretch of an unaware window and our own scale in it); never under 1, 1
+// when not known
+float windowsLeft(int dpi, double screenPerGame);
 void setSize(float size);  // a part's size against the concept's (0.5-1.5); changes draw the parts again
 float size();
 float partScale(double k);  // a part's scale in its picture's pixels: k times size(), 0.5-6

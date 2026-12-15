@@ -32,11 +32,17 @@ void setPictures(int source) {
 
 void bump() { ++g_generation; }
 
-float autoSize(int gameW, int gameH, double windowScale) {
+float autoSize(int gameW, int gameH, double windowScale, double windowsScale) {
     if (gameW <= 0 || gameH <= 0) return 1.0f;
     const float share = std::min(float(gameW) / float(kFullW), float(gameH) / float(kFullH));
     const float legible = windowScale > 0 ? float(11.0 / (14.0 * windowScale)) : 1.0f;  // 14 words at 11 or more
-    return std::clamp(std::max(share, legible), 0.6f, 1.0f);
+    const float base = std::clamp(std::max(share, legible), 0.6f, 1.0f);
+    return std::clamp(base * float(std::max(1.0, windowsScale)), 0.6f, kAutoMost);
+}
+
+float windowsLeft(int dpi, double screenPerGame) {
+    if (dpi <= 0 || screenPerGame <= 0) return 1.0f;
+    return float(std::max(1.0, double(dpi) / 96.0 / screenPerGame));
 }
 
 void setSize(float size) {

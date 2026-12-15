@@ -43,4 +43,10 @@ private:
 
 void noteGamePoints();
 
+// 3.0.27-beta.5 (the owner 15.12 on the laptop: «шрифт очень мелкий»): the Windows scale the game's picture (gameW x
+// gameH) is not yet stretched by on its monitor - core uistyle::windowsLeft of the monitor's effective DPI and the
+// window's own pixels, both measured per-monitor aware; 1 when not known. Measured once a second at most, a line in the
+// log when it changes (the present's thread alone calls it)
+float windowsScaleLeft(HWND hwnd, int gameW, int gameH);
+
 }  // namespace uagfx::win
