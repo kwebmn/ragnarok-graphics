@@ -451,8 +451,10 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
     const bool own = !sh.me.empty() && chosen->name == sh.me;
     const bool chosenMaster = !g.master.empty() && chosen->name == g.master;
     if (!own) {
+        // 3.0.27-beta.6 (the laptop 15.12): one not in the game - no whisper, party or friend (each answered «not
+        // online» by the server); the expelling and the position box stay
         const std::string words[3] = {t.whisper, t.party, t.friendly};
-        for (int a = 0; a < 3; ++a)
+        for (int a = 0; a < 3 && chosen->online; ++a)
             if (acts >> a & 1) c.actions.push_back({a, words[a]});
         if (expeller && !chosenMaster && (acts >> int(Act::Expel) & 1)) c.actions.push_back({int(Act::Expel), t.expel});
     } else if (!master && !chosenMaster && (acts >> int(Act::Leave) & 1)) {

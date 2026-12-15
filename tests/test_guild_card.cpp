@@ -436,8 +436,7 @@ TEST(guild_card_member_card_on_own_packets) {
     }
     std::vector<int> acts;
     for (const auto& a : v.card.actions) acts.push_back(a.first);
-    CHECK(acts == (std::vector<int>{int(gc::Act::Whisper), int(gc::Act::Party), int(gc::Act::Friend),
-                                    int(gc::Act::Expel)}));
+    CHECK(acts == (std::vector<int>{int(gc::Act::Expel)}));  // 3.0.27-beta.6: Oren not in the game
     sh.picking = true;
     CHECK(gc::membersView(g, ms, d, sh, t, true).card.picking);
     sh.hover = gc::Hit{gc::Part::Pick, 2};
@@ -464,11 +463,11 @@ TEST(guild_card_member_card_on_own_packets) {
     sh.me = "Oren";  // Новачок (no rights) on Mirra's card: no «Вигнати…»
     v = gc::membersView(g, ms, d, sh, t, false);
     CHECK(!v.card.actions.empty() && v.card.actions.back().first == int(gc::Act::Friend));
-    sh.me = "Mirra";  // the rights not known yet (no 0x0160): no «Вигнати…»
+    sh.me = "Mirra";  // the rights not known yet (no 0x0160): no «Вигнати…» (3.0.27-beta.6: Oren away - nothing)
     sh.member = 3;
     d.rightsSeen = false;
     v = gc::membersView(g, ms, d, sh, t, false);
-    CHECK(!v.card.actions.empty() && v.card.actions.back().first == int(gc::Act::Friend));
+    CHECK(v.card.actions.empty());
 }
 
 // The asking line at the window's foot (the mock-up's fig. 3 on /docs/guild/): «Вигнати Oren?», the reason typed, the
@@ -765,4 +764,38 @@ TEST(guild_card_the_masters_emblem_from_the_folder) {
     member.emblems = true;
     v = gc::infoView(g, ms, d, skills, member, t, files);
     CHECK(!v.canEmblem && !v.picking && v.emblems.empty());
+}
+
+// 3.0.27-beta.6 (the laptop 15.12, the owner's «ок»: «Написати», «Запросити в групу» on the card of one not in the
+// game): a member not in the game - no whisper, no party, no friend (the server answers each «not online»); the
+// expelling and the position box stay (both work with the member away)
+TEST(guild_card_member_away_has_no_whisper_party_friend) {
+    const gc::Texts t = texts();
+    gc::Info g;
+    g.most = 76;
+    g.master = "Kael";
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1), member("Mirra", 97, true, 2),
+                                        member("Oren", 60, false, 3)};
+    guildtabs::Data d;
+    d.members = {listed("Kael", 1, 100, 0), listed("Mirra", 2, 50, 1), listed("Oren", 3, 10, 2)};
+    d.membersSeen = true;
+    d.rightsSeen = true;
+    d.positions = {{0, "Майстер", true, true, 0}, {1, "Капітан", true, true, 5}, {2, "Новачок", false, false, 10}};
+    gc::Show sh;
+    sh.me = "Kael";
+    const auto actsOf = [&](int member) {
+        sh.member = member;
+        std::vector<int> acts;
+        for (const auto& a : gc::membersView(g, ms, d, sh, t, true).card.actions) acts.push_back(a.first);
+        return acts;
+    };
+    CHECK(actsOf(3) == (std::vector<int>{int(gc::Act::Expel)}));  // Oren away: «Вигнати…» alone
+    CHECK(actsOf(2) == (std::vector<int>{int(gc::Act::Whisper), int(gc::Act::Party), int(gc::Act::Friend),
+                                         int(gc::Act::Expel)}));  // Mirra in the game: all four
+    sh.member = 3;
+    CHECK(gc::membersView(g, ms, d, sh, t, true).card.canPick);  // the box stays
+    sh.me = "Oren";  // one's own card, away (seen from a list kept): «Вийти з гільдії…» still
+    sh.member = 3;
+    const gc::MembersView own = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(own.card.actions.size() == 1 && own.card.actions[0].first == int(gc::Act::Leave));
 }
