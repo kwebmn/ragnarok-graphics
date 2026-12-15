@@ -240,6 +240,7 @@ const std::string& log() { return g_log; }
 
 void theme(const uagfx::uitheme::Theme* t) {
     g_theme = t;
+    if (!g_context) context(1920, 1080);  // 3.0.27-beta.6: RmlUi up first - a test of its own began with a look
     Rml::Factory::ClearStyleSheetCache();
 }
 

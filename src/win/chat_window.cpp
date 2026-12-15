@@ -1969,7 +1969,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
         c.rect(u, v.dot, v.dot.w / 2, v.dotRgb, 1.0f, kInk, 0.45f, 1.0f * sc);
         if (L.clear.w > 0 && sh.hoverClear) c.rect(u, L.clear, 3 * sc, kInk, 0.08f);
         const auto round = [&](const panel::Box& b, bool hover, bool open, uiicons::Icon which) {
-            c.rect(u, b, b.w / 2, open ? 0x2C6BD3 : 0x3D8BFD, hover || open ? 1.0f : 0.86f);
+            const cp::Fill f = cp::roundButton(hover, open);  // 3.0.27-beta.6: solid - its white icon readable
+            c.rect(u, b, b.w / 2, f.rgb, f.alpha);
             const float side = std::floor(b.w * 0.62f);
             icon(which, panel::Box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side}, kWhite, 1.0f, 2.4f);
         };
@@ -2043,8 +2044,9 @@ static void fillSheet(State& s, uisheet::Content& c) {
         // problem; off: the classic's blue round button, the card's quiet one
         const panel::Box& b = L.voiceButton;
         const uint32_t lit = in.mic == 2 ? 0xE5483D : in.mic == 1 ? 0xE39B2D : in.mic == 3 && classic ? 0xB8923A : 0;
+        const cp::Fill blue = cp::roundButton(sh.hoverVoice, false);  // 3.0.27-beta.6: as the others
         if (classic || lit)
-            c.rect(u, b, b.w / 2, lit ? lit : 0x3D8BFD, sh.hoverVoice || lit ? 1.0f : 0.86f);
+            c.rect(u, b, b.w / 2, lit ? lit : blue.rgb, lit ? 1.0f : blue.alpha);
         else if (sh.hoverVoice)
             c.rect(u, b, b.w / 2, kWhite, 0.12f);
         const float side = std::floor(b.w * 0.62f);

@@ -1353,3 +1353,28 @@ TEST(chat_the_guild_and_party_tabs_turn_the_line_to_their_channel) {
     CHECK(chatpanel::tabChannel(Tab::Trade, true, true) == -1);
     CHECK(chatpanel::tabChannel(Tab::Battle, true, true) == -1);
 }
+
+// 3.0.27-beta.6 (the laptop's ui check 15.12: the classic look's white icons 2.81 on its blue round buttons - the blue
+// at 0.86 over the white line, #589bfc): the round button's blue keeps its white icon readable over the white line and
+// the grey one (the keys walking), idle, under the mouse, open
+TEST(chat_panel_round_buttons_icons_read) {
+    namespace cp = chatpanel;
+    const auto mix = [](uint32_t under, uint32_t rgb, float a) {
+        uint32_t out = 0;
+        for (int sh : {16, 8, 0}) {
+            const float u = float((under >> sh) & 0xFF), c = float((rgb >> sh) & 0xFF);
+            out |= uint32_t(std::lround(u + (c - u) * a)) << sh;
+        }
+        return out;
+    };
+    for (const uint32_t line : {mix(0x737373, 0xFFFFFF, 0.97f), mix(0x737373, 0xB9BFC9, 0.9f)})
+        for (const bool hover : {false, true})
+            for (const bool open : {false, true}) {
+                const cp::Fill f = cp::roundButton(hover, open);
+                const uint32_t ground = mix(line, f.rgb, f.alpha);
+                CHECK(cp::contrastOn(0xFFFFFF, ground) >= 3.0);
+            }
+    // still told apart: under the mouse not as idle, open not as either
+    CHECK(cp::roundButton(true, false).rgb != cp::roundButton(false, false).rgb);
+    CHECK(cp::roundButton(false, true).rgb != cp::roundButton(true, false).rgb);
+}

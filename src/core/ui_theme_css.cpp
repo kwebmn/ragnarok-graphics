@@ -1814,7 +1814,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
              border-radius: 0.75rem; border: 0.0833rem #ffffff2e; font-size: 0.9167rem; color: #c9ced8;
     box-sizing: border-box;
              white-space: nowrap; }
-.gdw .gwrt.gwrn { color: #5e6575; border-color: #ffffff12; }
+/* 3.0.27-beta.6 (the laptop 15.12: 2.81 on the picked row's gold): quiet, yet 3.5 there, 4.5 in the light look */
+.gdw .gwrt.gwrn { color: #6e7587; border-color: #ffffff12; }
 .gdw .gwfold { display: block; padding: 0.6667rem; font-size: 0.9583rem; color: #7e889a; }
 .gdw .gwer { display: flex; align-items: center; height: 2.5rem; padding: 0 0.6667rem; border-radius: 0.5rem;
              border: 0.125rem #00000000; box-sizing: border-box; }
