@@ -98,7 +98,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="members.scroll"><div class="gwsct" data-style-top="members.thumbTop + '%'"
   data-style-height="members.thumbH + '%'"></div></div></div>
 <div data-if="tab == 2"><div class="gwmh"><span class="gwq1">{{positions.heads[0].a}}</span><span
-  class="gwq2">{{positions.heads[1].a}}</span><span class="gwq3">{{positions.heads[2].a}}</span><span
+  class="gwq2"><span>{{positions.heads[1].a}}</span></span><span class="gwq3">{{positions.heads[2].a}}</span><span
   class="gwq4">{{positions.heads[3].a}}</span></div><div data-for="r : positions.rows"><div class="gwpr"
   data-hit="position" data-attr-data-index="r.id" data-class-focus="r.focus" data-class-hot="r.hot"><span
   class="gwq1 gwmn">{{r.name}}</span><div class="gwq2"><span class="gwrt" data-if="r.r1 != ''">{{r.r1}}</span><span
@@ -172,11 +172,11 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="positions.field == 0 && positions.caret"></span></div><div
   class="gwl">{{positions.rightsLabel}}</div><div class="gwacs" data-if="!positions.rightsFixed"><div
   class="gwai"><div class="gwac gwtg" data-hit="toggle" data-index="0" data-class-gwblue="positions.invite"
-  data-class-hot="positions.inviteHot"><span
-  data-if="positions.invite">&#x2713; </span>{{positions.inviteWord}}</div></div><div
+  data-class-hot="positions.inviteHot"><span><span
+  data-if="positions.invite">&#x2713; </span>{{positions.inviteWord}}</span></div></div><div
   class="gwai"><div class="gwac gwtg" data-hit="toggle" data-index="1" data-class-gwblue="positions.expel"
-  data-class-hot="positions.expelHot"><span
-  data-if="positions.expel">&#x2713; </span>{{positions.expelWord}}</div></div></div><div
+  data-class-hot="positions.expelHot"><span><span
+  data-if="positions.expel">&#x2713; </span>{{positions.expelWord}}</span></div></div></div><div
   data-if="positions.rightsFixed"><div class="gwln">{{positions.sideRights}}</div><div
   class="gwnote">{{positions.fixedNote}}</div></div><div class="gwl">{{positions.taxLabel}}</div><div
   class="gwtxr"><div class="gwstp" data-hit="step" data-index="0"

@@ -34,6 +34,25 @@ body { width: 400px; height: 200px; background-color: #f6f8fc; font-family: Plex
     rmlhost::close(doc);
 }
 
+// 3.0.27-beta.5 (the laptop 15.12: the guild's position editor's pills two empty ovals, «Права» gone from its list's
+// head): RmlUi lays a bare text in a flex box at no width - such a word one of the problems, cut; one in a span of its
+// own in the same flex box laid out and fine
+TEST(uikit_ui_check_finds_bare_words_in_flex_boxes) {
+    const char* rml = R"RML(<rml><head><style>
+body { width: 400px; height: 200px; background-color: #f6f8fc; font-family: Plex; font-size: 14px; color: #181c26; }
+.row { display: flex; height: 30px; }
+</style></head><body><div class="row">Invite</div><div class="row"><span>Expel</span></div></body></rml>)RML";
+    std::string error;
+    Rml::ElementDocument* doc = rmlhost::load(rml, nullptr, 0, 0, &error);
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    rmlhost::update();
+    const std::vector<uikit::uicheck::Word> bad = uikit::uicheck::problems(doc);
+    CHECK_EQ(bad.size(), size_t(1));
+    if (bad.size() == 1) CHECK(bad[0].text == "Invite" && bad[0].cut);
+    rmlhost::close(doc);
+}
+
 // The live sheets' grounds are boxes of their own beside the words (the HUD's: uisheet's painted boxes), not their
 // parents: a word's ground is whatever was drawn before it under its middle
 TEST(uikit_ui_check_grounds_drawn_beside_the_words) {

@@ -104,7 +104,8 @@ void walk(Rml::Element* e, Rgbf world, const std::vector<Painted>& painted, int&
             w.x = at.x, w.y = at.y, w.w = size.x, w.h = size.y;
             w.colour = hex(f), w.ground = hex(g);
             w.contrast = (std::max(l1, l2) + 0.05f) / (std::min(l1, l2) + 0.05f);
-            w.cut = clipped(e);
+            // 3.0.27-beta.5: a bare text in a flex box - RmlUi lays it at no width (the guild's empty pills)
+            w.cut = clipped(e) || e->GetComputedValues().display() == Rml::Style::Display::Flex;
             out.push_back(std::move(w));
             continue;
         }
