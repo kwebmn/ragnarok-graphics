@@ -8,6 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.26-beta.34 (the owner 15.12, «да»: the first Esc only lets the chat's line go, the menu with the second)
+        {"chat_esc_first_26b34", "3.0.26-beta.34", "interface.chat_own_line",
+         {"Esc in the chat's line: the line first, the menu with the next",
+          "Esc у рядку чату: спершу рядок, меню — наступним",
+          "Esc в строке чата: сначала строка, меню — следующим"},
+         {"The new chat, its own line. Type a few letters (the caret in the line) and press Esc: the caret goes, the "
+          "words stay and nothing else happens - no game menu, no window closed. The next Esc does what Esc always "
+          "did: closes the top window or opens the game's menu. An empty line with the caret in it: the same. The "
+          "walk mode's typing: Esc clears the words, as before; the battle mode (/bm): Esc as before. "
+          "uaro-graphics.log: «chat: Esc - the line let go, the game's menu not opened».",
+          "Новий чат, власний рядок. Наберіть кілька літер (курсор у рядку) і натисніть Esc: курсор зникає, слова "
+          "лишаються, і більше нічого не стається — ні меню гри, ні закритого вікна. Наступний Esc робить те, що й "
+          "завжди: закриває верхнє вікно або відкриває меню гри. Порожній рядок із курсором — так само. Набір у "
+          "режимі ходьби: Esc стирає слова, як раніше; режим бою (/bm): Esc як раніше. uaro-graphics.log: «chat: Esc "
+          "- the line let go, the game's menu not opened».",
+          "Новый чат, собственная строка. Наберите несколько букв (курсор в строке) и нажмите Esc: курсор пропадает, "
+          "слова остаются, и больше ничего не происходит — ни меню игры, ни закрытого окна. Следующий Esc делает то "
+          "же, что и всегда: закрывает верхнее окно или открывает меню игры. Пустая строка с курсором — так же. "
+          "Набор в режиме ходьбы: Esc стирает слова, как раньше; режим боя (/bm): Esc как раньше. uaro-graphics.log: "
+          "«chat: Esc - the line let go, the game's menu not opened»."}},
         // 3.0.26-beta.33 (the MCP check 15.12: the experience strip's tip drawn under the chat's bottom line)
         {"exp_tip_26b33", "3.0.26-beta.33", "interface.exp_bars",
          {"The experience strip's tip over the chat",
