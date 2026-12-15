@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.26-beta.33 (the MCP check 15.12: the experience strip's tip drawn under the chat's bottom line)
+        {"exp_tip_26b33", "3.0.26-beta.33", "interface.exp_bars",
+         {"The experience strip's tip over the chat",
+          "Підказка смужок досвіду над чатом",
+          "Подсказка полосок опыта над чатом"},
+         {"Hold the mouse on the experience strip at the screen's bottom, under the chat: the tip («Base N % · …», "
+          "«Job N % · …») shows over the chat's bottom line, whole - not under it, as seen 15.12. uaro-graphics.log: "
+          "«uaui: «exp bars tip» made».",
+          "Затримайте мишу на смужці досвіду внизу екрана, під чатом: підказка («Base N % · …», «Job N % · …») видна "
+          "над нижнім рядком чату повністю, а не під ним, як було 15.12. uaro-graphics.log: «uaui: «exp bars tip» "
+          "made».",
+          "Задержите мышь на полоске опыта внизу экрана, под чатом: подсказка («Base N % · …», «Job N % · …») видна "
+          "над нижней строкой чата целиком, а не под ней, как было 15.12. uaro-graphics.log: «uaui: «exp bars tip» "
+          "made»."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts - 1-3 settings, 4 gone, 5 kept, 6-13 built in)
         {"trials_3d_26b31", "3.0.26-beta.31", "",
          {"3D view: shadows, fuller crowns, crowns with a body - now rows of Alt+O",
@@ -215,33 +229,27 @@ const std::vector<Check>& all() {
          {"The chat's own line: the caret decides",
           "Власний рядок чату: курсор вирішує",
           "Собственная строка чата: курсор решает"},
-         {"The new chat on. 1) Type a letter anywhere in the world - it goes into the chat's line and the caret "
-          "blinks; ← → move it, ↑ ↓ bring the lines sent before. 2) Click the world (or Esc) - the caret goes, the "
-          "words stay; now the arrows walk (with «Walking with the arrows», Alt+O → «Controls» → «Keys»). A click "
-          "in the line brings the caret back where you clicked. 3) Shift+arrows or the mouse choose words; Ctrl+A, "
-          "Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+← →. 4) Over 70 letters (up to 255) the line goes as several, cut "
-          "between words; «N / 70» at its right. 5) Tab - the next channel, Ctrl+Enter - to the party, «/w Name "
-          "words» and «/r» as before. 6) The game's battle mode: Enter opens and closes the typing as before. The pad's "
-          "keyboard types into the same line. uaro-graphics.log: «chat: the own line sent». Off: Alt+O → "
-          "«Interface» → «Chat» → «The chat's own input line» - the game's field as before.",
-          "Новий чат увімкнено. 1) Наберіть літеру будь-де у світі — вона йде в рядок чату, курсор блимає; ← → "
-          "водять його, ↑ ↓ повертають надіслані рядки. 2) Клацніть по світу (або Esc) — курсора немає, слова "
-          "лишаються; тепер стрілки ведуть персонажа (з «Ходьба стрілками», Alt+O → «Керування» → «Клавіші»). "
-          "Клацання в рядку повертає курсор туди, де клацнули. 3) Shift+стрілки або миша виділяють слова; Ctrl+A, "
-          "Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+← →. 4) Понад 70 літер (до 255) рядок іде кількома, розрізаний між "
-          "словами; праворуч «N / 70». 5) Tab — наступний канал, Ctrl+Enter — у групу, «/w Ім'я слова» і «/r» — як "
+         {"The new chat on. Left to see (the rest seen 15.12): 1) ↑ ↓ in the line bring the lines sent before. 2) "
+          "After a click on the world (or Esc) the arrows walk (with «Walking with the arrows», Alt+O → «Controls» → "
+          "«Keys»). 3) The mouse chooses words in the line; Ctrl+C, Ctrl+X, Ctrl+V. 4) Over 70 letters (up to 255) "
+          "the line goes as several, cut between words. 5) Ctrl+Enter - to the party, «/w Name words» and «/r» as "
+          "before. 6) The game's battle mode: Enter opens and closes the typing as before. The pad's keyboard types "
+          "into the same line. uaro-graphics.log: «chat: the own line sent». Off: Alt+O → «Interface» → «Chat» → "
+          "«The chat's own input line» - the game's field as before.",
+          "Новий чат увімкнено. Лишилося побачити (решту перевірено 15.12): 1) ↑ ↓ у рядку повертають надіслані "
+          "рядки. 2) Після клацання по світу (або Esc) стрілки ведуть персонажа (з «Ходьба стрілками», Alt+O → "
+          "«Керування» → «Клавіші»). 3) Миша виділяє слова в рядку; Ctrl+C, Ctrl+X, Ctrl+V. 4) Понад 70 літер (до "
+          "255) рядок іде кількома, розрізаний між словами. 5) Ctrl+Enter — у групу, «/w Ім'я слова» і «/r» — як "
           "раніше. 6) Бойовий режим гри: Enter відкриває й закриває набір, як раніше. Клавіатура геймпада пише в той "
           "самий рядок. uaro-graphics.log: «chat: the own line sent». Вимкнути: Alt+O → «Інтерфейс» → «Чат» → "
           "«Власний рядок введення чату» — поле гри, як раніше.",
-          "Новый чат включён. 1) Наберите букву где угодно в мире — она идёт в строку чата, курсор мигает; ← → "
-          "водят его, ↑ ↓ возвращают отправленные строки. 2) Щёлкните по миру (или Esc) — курсора нет, слова "
-          "остаются; теперь стрелки ведут персонажа (с «Ходьба стрелками», Alt+O → «Управление» → «Клавиши»). "
-          "Щелчок в строке возвращает курсор туда, где щёлкнули. 3) Shift+стрелки или мышь выделяют слова; Ctrl+A, "
-          "Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+← →. 4) Больше 70 букв (до 255) строка уходит несколькими, разрезанная "
-          "между словами; справа «N / 70». 5) Tab — следующий канал, Ctrl+Enter — в группу, «/w Имя слова» и «/r» — "
-          "как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура геймпада "
-          "пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → «Интерфейс» → "
-          "«Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
+          "Новый чат включён. Осталось увидеть (остальное проверено 15.12): 1) ↑ ↓ в строке возвращают отправленные "
+          "строки. 2) После щелчка по миру (или Esc) стрелки ведут персонажа (с «Ходьба стрелками», Alt+O → "
+          "«Управление» → «Клавиши»). 3) Мышь выделяет слова в строке; Ctrl+C, Ctrl+X, Ctrl+V. 4) Больше 70 букв (до "
+          "255) строка уходит несколькими, разрезанная между словами. 5) Ctrl+Enter — в группу, «/w Имя слова» и "
+          "«/r» — как раньше. 6) Боевой режим игры: Enter открывает и закрывает набор, как раньше. Клавиатура "
+          "геймпада пишет в ту же строку. uaro-graphics.log: «chat: the own line sent». Выключить: Alt+O → "
+          "«Интерфейс» → «Чат» → «Собственная строка ввода чата» — поле игры, как раньше."}},
         // 3.0.26-beta.7 (the chat's way B, stage 5b; the owner 13.12: the ten modern ones «надо»)
         {"chat_select_26b7", "3.0.26-beta.7", "",
          {"Chat: mouse selection, items, the name menu, the blocked list, after a teleport",
@@ -280,67 +288,48 @@ const std::vector<Check>& all() {
          {"The chat's «Classic» look, as the original's",
           "Вигляд чату «Класичний», як в оригіналі",
           "Вид чата «Классический», как в оригинале"},
-         {"The new chat on. 1) The chat is a dark see-through strip with square corners; the rows as the game writes "
-          "them, with a dark outline: «Name : words» white, your own green, the party's amber or pink with no "
-          "«[Party]», the guild's light green, «( From Name ) : words» yellow. 2) At the bottom a white line across "
-          "the strip: «To (whisper)», the chip «Near» with a green dot (amber «Party», green «Guild», yellow "
-          "«Whisper»), the words, «N / 70», two round blue buttons. 3) The left button: the ones you whispered with "
-          "(«No whispers yet» if none) - a name clicked, the whisper goes to them. The right one: Near, Party, Guild "
-          "(dim when you have none) - a click switches. Esc closes the list. 4) Click «To (whisper)», type a name: "
-          "the words go as a whisper; «×» clears it. 5) The arrows right of the rows: one row up or down. 6) The "
-          "walk mode (`): the line grey with the walk's hint. 7) Shift+arrows or the mouse: the chosen words lit "
-          "blue (unseen in .3 and .4). 8) Alt+O → «Interface» → «Chat» → «The chat's look» → «Modern»: the card as "
-          "before. uaro-graphics.log: «chat: [interface] chat_look = classic».",
-          "Новий чат увімкнено. 1) Чат — темна напівпрозора смуга з прямими кутами; рядки так, як пише гра, з темним "
-          "обведенням: «Ім'я : слова» білим, ваші — зеленим, групи — бурштиновим або рожевим без «[Група]», гільдії "
-          "— світло-зеленим, «( From Ім'я ) : слова» — жовтим. 2) Унизу білий рядок на всю ширину: «Кому (шепіт)», "
-          "чип «Поруч» із зеленою крапкою (бурштинова «Група», зелена «Гільдія», жовтий «Шепіт»), слова, «N / 70», "
-          "дві круглі сині кнопки. 3) Ліва кнопка — з ким ви шепотілися («Шепоту ще не було», якщо ні з ким): клік "
-          "на ім'я — шепіт іде цій людині. Права — Поруч, Група, Гільдія (тьмяні, якщо їх немає): клік перемикає. "
-          "Esc закриває список. 4) Клацніть «Кому (шепіт)», введіть ім'я: слова йдуть шепотом; «×» очищає. "
-          "5) Стрілки праворуч від рядків: на один рядок угору чи вниз. 6) Режим ходьби (`): рядок сірий з "
-          "підказкою ходьби. 7) Shift+стрілки або миша: вибрані слова підсвічено синім (у .3 і .4 їх не було "
-          "видно). 8) Alt+O → «Інтерфейс» → «Чат» → «Вигляд чату» → «Сучасний»: картка, як раніше. "
-          "uaro-graphics.log: «chat: [interface] chat_look = classic».",
-          "Новый чат включён. 1) Чат — тёмная полупрозрачная полоса с прямыми углами; строки так, как пишет игра, с "
-          "тёмной обводкой: «Имя : слова» белым, ваши — зелёным, группы — янтарным или розовым без «[Группа]», "
-          "гильдии — светло-зелёным, «( From Имя ) : слова» — жёлтым. 2) Внизу белая строка во всю ширину: «Кому "
-          "(шёпот)», чип «Рядом» с зелёной точкой (янтарная «Группа», зелёная «Гильдия», жёлтый «Шёпот»), слова, "
-          "«N / 70», две круглые синие кнопки. 3) Левая кнопка — с кем вы шептались («Шёпота ещё не было», если ни "
-          "с кем): клик по имени — шёпот идёт этому человеку. Правая — Рядом, Группа, Гильдия (тусклые, если их "
-          "нет): клик переключает. Esc закрывает список. 4) Щёлкните «Кому (шёпот)», введите имя: слова идут "
-          "шёпотом; «×» очищает. 5) Стрелки справа от строк: на одну строку вверх или вниз. 6) Режим ходьбы (`): "
-          "строка серая с подсказкой ходьбы. 7) Shift+стрелки или мышь: выбранные слова подсвечены синим (в .3 и .4 "
-          "их не было видно). 8) Alt+O → «Интерфейс» → «Чат» → «Вид чата» → «Современный»: карточка, как раньше. "
-          "uaro-graphics.log: «chat: [interface] chat_look = classic»."}},
+         {"The new chat on, the look «Classic». Left to see (the rest seen 15.12): 1) The rows' colours as the game "
+          "writes them: «Name : words» white, your own green, the party's amber or pink with no «[Party]», the "
+          "guild's light green, «( From Name ) : words» yellow. 2) After a whisper the left round button lists the "
+          "ones you whispered with - a name clicked, the whisper goes to them. 3) The mouse choosing words in the "
+          "line: lit blue. uaro-graphics.log: «chat: [interface] chat_look = classic».",
+          "Новий чат увімкнено, вигляд «Класичний». Лишилося побачити (решту перевірено 15.12): 1) Кольори рядків "
+          "так, як пише гра: «Ім'я : слова» білим, ваші — зеленим, групи — бурштиновим або рожевим без «[Група]», "
+          "гільдії — світло-зеленим, «( From Ім'я ) : слова» — жовтим. 2) Після шепоту ліва кругла кнопка показує, з "
+          "ким ви шепотілися: клік на ім'я — шепіт іде цій людині. 3) Миша виділяє слова в рядку: вони підсвічені "
+          "синім. uaro-graphics.log: «chat: [interface] chat_look = classic».",
+          "Новый чат включён, вид «Классический». Осталось увидеть (остальное проверено 15.12): 1) Цвета строк так, "
+          "как пишет игра: «Имя : слова» белым, ваши — зелёным, группы — янтарным или розовым без «[Группа]», "
+          "гильдии — светло-зелёным, «( From Имя ) : слова» — жёлтым. 2) После шёпота левая круглая кнопка "
+          "показывает, с кем вы шептались: клик по имени — шёпот идёт этому человеку. 3) Мышь выделяет слова в "
+          "строке: они подсвечены синим. uaro-graphics.log: «chat: [interface] chat_look = classic»."}},
         // 3.0.26-beta.4 (the chat's way B, stage 3; «Події» - the owner 13.12 «ок»; the events my call for his «делай
         // как лучше будет»): each line's kind from its packet; the events; the server's lines out of «Гільдія»
         {"chat_events_26b4", "3.0.26-beta.4", "interface.chat",
          {"The chat's «Events» and the lines' kinds by the server's packets",
           "«Події» чату і види рядків за пакетами сервера",
           "«События» чата и виды строк по пакетам сервера"},
-         {"The new chat on. 1) The tab «Battle» is «Events» now: the hits, kills, things picked up, experience and the "
-          "game's short lines. In «All» each of these is one dim row, «…» where it is cut. 2) Pick up a thing: one "
-          "line «Picked up: NAME ×N», no «You got NAME (N).». 3) Print Screen: «Screenshot saved: screen….jpg» - no "
-          "folder path. 4) Two or three buffs at once from a priest: one line «A · B». 5) The server's own lines "
-          "(the welcome, «Experience Gained» with @showexp, NPC messages to you) are no longer «[Guild] ...» and not "
-          "in «Guild» (they were since 3.0.26-beta.2); an experience of 0 and 0 is not shown. 6) A long whisper "
-          "(two rows): under the person's own whisper tab both rows. uaro-graphics.log: «chat: a line's kind by its "
-          "packet».",
+         {"The new chat on. 1) The tab «Battle» is «Events» now: the hits, kills, things picked up, experience and "
+          "the game's short lines. In «All» each of these is one dim row, «…» where it is cut. 2) Pick up a thing: "
+          "one line «Picked up: NAME ×N», no «You got NAME (N).». 3) Print Screen: «Screenshot saved: screen….jpg» - "
+          "no folder path. 4) Two or three buffs at once from a priest: one line «A · B». 5) «Experience Gained» "
+          "with @showexp and NPC messages to you are no longer «[Guild] ...» and not in «Guild» (the welcome seen "
+          "right 15.12); an experience of 0 and 0 is not shown. 6) A long whisper (two rows): under the person's own "
+          "whisper tab both rows. uaro-graphics.log: «chat: a line's kind by its packet».",
           "Новий чат увімкнено. 1) Вкладка «Бій» тепер «Події»: удари, вбивства, підібране, досвід і короткі рядки "
           "гри. В «Усі» кожен такий — один тьмяний рядок, «…» там, де обрізано. 2) Підберіть річ: один рядок "
           "«Підібрано: НАЗВА ×N», без «You got НАЗВА (N).». 3) Print Screen: «Знімок збережено: screen….jpg» — без "
-          "шляху до теки. 4) Два-три бафи від прієста разом: один рядок «A · B». 5) Власні рядки сервера (привітання, "
-          "«Experience Gained» з @showexp, повідомлення NPC вам) більше не «[Гільдія] ...» і не в «Гільдія» (так було "
-          "з 3.0.26-beta.2); досвід 0 і 0 не показується. 6) Довгий шепіт (два рядки): у вкладці шепоту з цією "
-          "людиною — обидва рядки. uaro-graphics.log: «chat: a line's kind by its packet».",
+          "шляху до теки. 4) Два-три бафи від прієста разом: один рядок «A · B». 5) «Experience Gained» з @showexp і "
+          "повідомлення NPC вам більше не «[Гільдія] ...» і не в «Гільдія» (привітання перевірено 15.12); досвід 0 і "
+          "0 не показується. 6) Довгий шепіт (два рядки): у вкладці шепоту з цією людиною — обидва рядки. "
+          "uaro-graphics.log: «chat: a line's kind by its packet».",
           "Новый чат включён. 1) Вкладка «Бой» теперь «События»: удары, убийства, подобранное, опыт и короткие "
           "строки игры. Во «Все» каждая такая — одна тусклая строка, «…» там, где обрезано. 2) Подберите вещь: одна "
           "строка «Подобрано: НАЗВАНИЕ ×N», без «You got НАЗВАНИЕ (N).». 3) Print Screen: «Снимок сохранён: "
-          "screen….jpg» — без пути к папке. 4) Два-три бафа от приста сразу: одна строка «A · B». 5) Собственные "
-          "строки сервера (приветствие, «Experience Gained» с @showexp, сообщения NPC вам) больше не «[Гильдия] ...» "
-          "и не в «Гильдия» (так было с 3.0.26-beta.2); опыт 0 и 0 не показывается. 6) Длинный шёпот (две строки): "
-          "во вкладке шёпота с этим человеком — обе строки. uaro-graphics.log: «chat: a line's kind by its packet»."}},
+          "screen….jpg» — без пути к папке. 4) Два-три бафа от приста сразу: одна строка «A · B». 5) «Experience "
+          "Gained» с @showexp и сообщения NPC вам больше не «[Гильдия] ...» и не в «Гильдия» (приветствие проверено "
+          "15.12); опыт 0 и 0 не показывается. 6) Длинный шёпот (две строки): во вкладке шёпота с этим человеком — "
+          "обе строки. uaro-graphics.log: «chat: a line's kind by its packet»."}},
     };
     return list;
 }
