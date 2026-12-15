@@ -129,6 +129,13 @@ uint32_t gameRgb(uint32_t colorRef);  // the game's 0x00BBGGRR as 0xRRGGBB
 constexpr uint32_t kGround = 0x444549;
 double contrastOnGround(uint32_t rgb);
 double contrastOn(uint32_t rgb, uint32_t ground);  // WCAG's, any two colours
+// 3.0.27-beta.6 (the laptop's ui check 15.12: the classic look's white icons 2.81 on its blue round buttons - the
+// blue at 0.86 over the white line): the round buttons' blue solid, a deeper one under the mouse, the deepest open
+struct Fill {
+    uint32_t rgb = 0;
+    float alpha = 1.0f;
+};
+Fill roundButton(bool hover, bool open);
 // 3.0.25-beta.9 (the desktop check 9.12: the repeat «×5» 2.64:1 - its pill's white ground lightened the chat's under
 // its muted letters): the pill's ground darker than the chat's (its rim stays light); over the chat's, as the check sees
 // it

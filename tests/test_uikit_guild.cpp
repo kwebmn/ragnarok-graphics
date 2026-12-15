@@ -15,6 +15,7 @@
 #include "test.hpp"
 #include "uikit/guild_live.hpp"
 #include "uikit/hits.hpp"
+#include "uikit/ui_check.hpp"
 
 using namespace uagfx;
 namespace gc = uagfx::guildcard;
@@ -31,6 +32,7 @@ gc::Texts texts() {
     const char* more[4] = {"", "", "— 2 клітинки довкола, поки майстер іде", "— активні, спільна перезарядка 5 хв"};
     for (int i = 0; i < 4; ++i) t.groups[i] = groups[i], t.groupsMore[i] = more[i];
     t.invite = "Запрошення";  // 3.0.27-beta.5: the rights' words (the editor's pills were empty ovals in the game)
+    t.noRights = "без прав";  // 3.0.27-beta.6: the chip of a position with no rights (2.81 on the picked row, laptop)
     t.expelRight = "Вигнання";
     t.kinds[0] = "Пасивна";
     t.kinds[1] = "Аура";
@@ -739,6 +741,11 @@ std::vector<gl::Frame> everyState() {
             sh.position = 2;
             sh.pos = gc::PositionEdit{2, "Воїн", invite, false, 10, 0};
         }));
+    // 3.0.27-beta.6 (the laptop 15.12: «без прав» 2.81 on the picked row's gold): a position with no rights picked
+    frames.push_back(frameOf(gc::Tab::Positions, 1, 6, true, 4, [](gc::Show& sh) {
+        sh.position = 3;
+        sh.pos = gc::PositionEdit{3, "Новобранець", false, false, 10, 0};
+    }));
     gl::Frame info = frameOf(gc::Tab::Info, 1, 6, true);
     info.info.alliances = true;
     info.info.allies = {gc::RelationV{7, "Nightfall", false}};
@@ -811,4 +818,37 @@ TEST(uikit_guild_cut_words_end_with_an_ellipsis) {
         CHECK_EQ(n, 0);
         rmlhost::close(d);
     }
+}
+
+// 3.0.27-beta.6 (the laptop's ui check 15.12: «без прав» 2.81 against the window): no word of the window fainter than
+// the ui check's least contrast - in both looks, each tab and state (the words cut on purpose, ending with «…», aside)
+TEST(uikit_guild_words_readable_in_every_state) {
+    for (const bool light : {false, true}) {
+        uitheme::Look look;
+        look.tone = light ? uitheme::Tone::Light : uitheme::Tone::Dark;
+        const uitheme::Theme theme = uitheme::themeFor(look, uitheme::Group::Windows);
+        rmlhost::theme(&theme);
+        for (const gl::Frame& f : everyState()) {
+            static gl::Model m;
+            m = gl::Model{};
+            gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
+            char ground[16];  // the window's own, as the game lays it (live_part's ground(): opaque by default)
+            std::snprintf(ground, sizeof ground, "#%06xff", unsigned(uitheme::colour(theme, 0x10141C)));
+            m.ground = ground;
+            std::string error;
+            Rml::ElementDocument* d =
+                rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+            CHECK_EQ(error, std::string());
+            int faint = 0;
+            for (const uikit::uicheck::Word& w : uikit::uicheck::problems(d))
+                if (!w.cut) {
+                    std::printf("  %s, tab %d: «%s» %.2f #%06x on #%06x at %.0f,%.0f\n", light ? "light" : "dark",
+                                int(f.tab), w.text.c_str(), w.contrast, w.colour, w.ground, w.x, w.y);
+                    ++faint;
+                }
+            CHECK_EQ(faint, 0);
+            rmlhost::close(d);
+        }
+    }
+    rmlhost::theme(nullptr);
 }

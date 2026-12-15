@@ -259,6 +259,8 @@ double contrastOn(uint32_t rgb, uint32_t ground) {
 
 double contrastOnGround(uint32_t rgb) { return contrastOn(rgb, kGround); }
 
+Fill roundButton(bool hover, bool open) { return Fill{open ? 0x2C6BD3u : hover ? 0x2F7DEBu : 0x3D8BFDu, 1.0f}; }
+
 uint32_t pillGround() {
     const auto mix = [](uint32_t under, uint32_t over, float alpha, int shift) {
         const float u = float((under >> shift) & 255), o = float((over >> shift) & 255);
