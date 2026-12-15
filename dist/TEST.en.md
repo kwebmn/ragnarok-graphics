@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.32 — what's new · 2026-12-15
+
+- Changed: the item windows' old way through the game's own windows is gone from the code - «Items», the shops, the storage, the cart, the trade, opening your shop and a friend's invite have worked by their own packets alone since beta.31; nothing changes on the screen.
+
 # uaRO Graphics 3.0.26-beta.31 — what's new · 2026-12-15
 
 - Changed: Enter after a whisper's name now moves the caret into the words, as Tab does; words typed already - Enter sends them, as before.
