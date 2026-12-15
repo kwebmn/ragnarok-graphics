@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.1 — what's new · 2026-12-15
+
+- Fixed: a click on the chat's «Guild» tab now turns the chat's line to the guild - the words typed there go to the guild. Before, they went to those near: the channel stayed «Near». «Party» likewise. Without a guild (or a party) the tab only shows its lines. Back to «Near» - the channel's chip or Tab, as before.
+- Changed: the game's short lines no longer join into one row «A · B» - each is a row of its own, as in the original (the Blessing Master's buffs, the lines at the entry). The same line again still shows «×2».
+
 # uaRO Graphics 3.0.26 — what's new · 2026-12-15
 
 A new chat in the original's look: its own input line where the caret decides, editing as in any program, a tab for each one you whisper with, your name marked, words chosen with the mouse, items into the line and a name's menu; Assumptio's glow in gold on the snow and from the buffer NPCs; a slider for HDR's brightest places; a minimised game no longer loads the card; and fixes for the cart after a character change, the guild's chat and entering right after closing the game.
