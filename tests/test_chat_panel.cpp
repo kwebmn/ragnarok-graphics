@@ -1234,6 +1234,21 @@ TEST(chat_the_servers_own_whisper_is_the_systems_words) {
     CHECK(to.kind == Kind::Whisper && to.who == "Nova");
 }
 
+// 3.0.26-beta.36 (the night login's MCP check 15.12 05:04: the line in «Усі» a full row, none in «Події» - the card
+// of .27 had them in both): the server's whisper is its notice - an event, as the login's short lines beside it
+// («TestHD has logged in.», «Invisible: On»); its head «( From Server ) : » made it 46 letters, over the short
+// lines' 40
+TEST(chat_the_servers_own_whisper_is_an_event) {
+    const Texts t = texts();
+    const Line night = fromGame(Source::Whisper, "( From Server ) : Night Mode is already active", 0xFFFF, t, 0);
+    CHECK(night.event);
+    CHECK(eventLine(night));
+    CHECK(shows(Tab::Battle, night));  // «Події»
+    CHECK(shows(Tab::All, night));
+    const Line person = fromGame(Source::Whisper, "( From Nova ) : hi", 0xFFFF, t, 0);  // a person's - no event
+    CHECK(!person.event && !shows(Tab::Battle, person));
+}
+
 // 3.0.26-beta.28 (the owner 15.12, «ок»: at the default width a whisper's tab pushed the own tab and «+» out of the
 // row): the own tabs first after the fixed ones; the people's after them, as many as fit before «+», kept at the end
 TEST(chat_own_tabs_stay_before_the_people) {
