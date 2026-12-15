@@ -81,3 +81,7 @@ pressing anything real.
 - Laptop look (MCP, mntrade, 15.12 17:23-17:27): the editor's rights pills empty and «Права» gone from the list's head (a bare text in a flex box - RmlUi lays it at no width) -> each word its own span; ui_check counts such words cut; long names cut -> «…» on every clipped guild box (typed fields aside); the owner's «шрифт очень мелкий» -> auto size × the Windows scale left
 - Shipped: 3.0.27-beta.5 (9528f057)
 
+- beta.5 laptop look (15.12 18:00-18:02, look-only, 0 guild packets): pills, «Права», «…» verified; the owner's «ок» (18:05) to the small points -> beta.6
+- beta.6: «без прав» #5e6575 -> #6e7587 (2.81 -> 3.57 on the picked row's gold; the readability test over every state, both looks, on the window's real ground #10141c; the host test texts lacked the word) (eee30250); the classic chat's round buttons solid (chatpanel::roundButton, 2.81 -> 3.33) (eee30250); an away member's card without whisper/party/friend (71e298c6); a too tall window in the middle (d368610e); ui_check: «…» is no cut (3b9ea0b4); checks (e8e2e0cc)
+- Ruling: an away member's whisper/party/friend hidden, not greyed - the card's line already says «не в грі»; the server answers each «not online» - cost if wrong: a player wanting to whisper an away member looks for the button (the chat's «Кому» still works)
+- Ruling: the tall window centred, its size kept (the text at 125 %) - fewer list rows would make it lower but every tab's content is laid for the 642 px body - cost if wrong: the window still 90 % of a 1080 screen's height
