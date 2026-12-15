@@ -3072,6 +3072,7 @@ uint32_t copies() { return state().copied; }
 uint32_t puts() { return state().put; }
 bool takesWords() { return state().shown; }
 bool pointerOverRows() { return state().shown && state().overRows; }  // 3.0.26-beta.10: for the key hints
+bool pointerOverChat() { return state().shown && state().overChat; }  // 3.0.26-beta.35: the exp strip's tip
 
 bool enterKept() {  // 3.0.26-beta.7: the walk mode's
     const chatkeys::Facts f = facts(state());

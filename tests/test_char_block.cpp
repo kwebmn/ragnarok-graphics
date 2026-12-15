@@ -213,3 +213,15 @@ TEST(char_block_free_points_are_buttons) {
     CHECK_EQ(m.points.size(), size_t(3));
     CHECK(m.points.size() == 3 && m.points[0].act == "stats" && m.points[1].act == "skills" && m.points[2].act.empty());
 }
+
+// 3.0.26-beta.35 (the MCP check 15.12 04:24: the strip's tip over the chat's whisper name field): the tip's band is the
+// strip and a little over it, but a window over that band is the window's - the chat's line docked on the strip had
+// its lowest 12 px in the band (the desktop: 1344 high, the scale 2 - the strip 16 px, the band from 1316, the line
+// to 1328)
+TEST(char_block_strip_pointed_in_its_band_not_where_a_window_lies) {
+    CHECK(charblock::stripPointed(1340.f, 1344, 2.f, false));  // on the strip
+    CHECK(charblock::stripPointed(1316.f, 1344, 2.f, false));  // the band's top row
+    CHECK(!charblock::stripPointed(1315.f, 1344, 2.f, false));  // over the band
+    CHECK(!charblock::stripPointed(1320.f, 1344, 2.f, true));  // the chat's line there
+    CHECK(!charblock::stripPointed(1340.f, 1344, 2.f, true));  // a window over the strip itself
+}

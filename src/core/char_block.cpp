@@ -603,6 +603,10 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
     return m;
 }
 
+bool stripPointed(float y, int targetHeight, float scale, bool covered) {  // 3.0.26-beta.35
+    return !covered && y >= float(targetHeight) - 14.0f * scale;
+}
+
 int stripHeight(float scale) { return std::max(5, int(std::lround(8 * (scale > 0 ? scale : 1.0f)))); }
 
 std::array<StripBar, 2> stripBars(const Data& d) {
