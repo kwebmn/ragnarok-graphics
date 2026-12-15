@@ -124,7 +124,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int
         m.name = "Member" + std::to_string(i);
         m.job = "Assassin Cross";
         m.level = 99 - i;
-        m.online = i % 3 == 0;
+        m.online = i % 3 == 0 || i == 1;  // 3.0.27-beta.6: the card's Member1 in the game (its whisper, party, friend)
         m.character = uint32_t(1000 + i);
         ms.push_back(m);
         guildtabs::Member x;
