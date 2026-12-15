@@ -27,19 +27,35 @@ const std::vector<Check>& all() {
           "«Изгнать из гильдии…» в карточках других (никогда — мастера); в своей карточке «Покинуть гильдию…». Они "
           "спрашивают внизу окна, причина необязательна — «Отмена» или Esc возвращает. Старое серое окно игры не "
           "открывается."}},
-        {"guild_positions_27b4", "3.0.27-beta.4", "interface.guild",
+        {"guild_positions_27b5", "3.0.27-beta.5", "interface.guild",
          {"Guild: the master's position editor",
           "Гільдія: редактор посад майстра",
           "Гильдия: редактор должностей мастера"},
          {"The master: Alt+G - «Positions», click a position, then «Change»: in the side its name, the «Invite» and "
-          "«Expel» switches, the tax with - and + (0-50 %), «Save» and «Cancel». The master's own position: the name "
-          "and the tax only. Esc or «Cancel» changes nothing.",
+          "«Expel» switches with their words, the tax with - and + (0-50 %), «Save» and «Cancel». The list's head "
+          "has «Rights»; a long name ends with «…». The master's own position: the name and the tax only. Esc or "
+          "«Cancel» changes nothing.",
           "Майстер: Alt+G — «Посади», клацніть посаду, тоді «Змінити»: збоку її назва, перемикачі «Запрошення» й "
-          "«Вигнання», податок з – і + (0–50 %), «Зберегти» й «Скасувати». Посада самого майстра: лише назва й "
-          "податок. Esc чи «Скасувати» нічого не змінюють.",
+          "«Вигнання» зі своїми словами, податок з – і + (0–50 %), «Зберегти» й «Скасувати». У шапці списку є "
+          "«Права»; довга назва закінчується «…». Посада самого майстра: лише назва й податок. Esc чи «Скасувати» "
+          "нічого не змінюють.",
           "Мастер: Alt+G — «Должности», щёлкните должность, затем «Изменить»: сбоку её название, переключатели "
-          "«Приглашение» и «Изгнание», налог с – и + (0–50 %), «Сохранить» и «Отмена». Должность самого мастера: "
-          "только название и налог. Esc или «Отмена» ничего не меняют."}},
+          "«Приглашение» и «Изгнание» со своими словами, налог с – и + (0–50 %), «Сохранить» и «Отмена». В шапке "
+          "списка есть «Права»; длинное название заканчивается «…». Должность самого мастера: только название и "
+          "налог. Esc или «Отмена» ничего не меняют."}},
+        {"interface_size_windows_27b5", "3.0.27-beta.5", "interface.size",
+         {"Interface: «Auto» size by the Windows scale",
+          "Інтерфейс: розмір «Авто» за масштабом Windows",
+          "Интерфейс: размер «Авто» по масштабу Windows"},
+         {"Windows at 125 % or 150 % (most laptops) and the game in full screen: the new interface's panels and "
+          "windows as large as Windows makes everything, up to 130 %. Alt+O - «Interface» - «Main» - «Interface "
+          "size» = «Auto»; «100 %» brings the old size back.",
+          "Windows на 125 % чи 150 % (більшість ноутбуків) і гра на весь екран: панелі й вікна нового інтерфейсу "
+          "такі великі, як Windows робить усе, до 130 %. Alt+O — «Інтерфейс» — «Головне» — «Розмір інтерфейсу» = "
+          "«Авто»; «100 %» повертає старий розмір.",
+          "Windows на 125 % или 150 % (большинство ноутбуков) и игра на весь экран: панели и окна нового интерфейса "
+          "такие крупные, как Windows делает всё, до 130 %. Alt+O — «Интерфейс» — «Главное» — «Размер интерфейса» = "
+          "«Авто»; «100 %» возвращает старый размер."}},
         {"guild_alliance_27b4", "3.0.27-beta.4", "interface.guild",
          {"Guild: alliances in our windows",
           "Гільдія: союзи в наших вікнах",
