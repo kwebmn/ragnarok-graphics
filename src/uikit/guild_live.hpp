@@ -51,11 +51,20 @@ struct RelationV {  // 3.0.27-beta.4: an ally or an enemy (core guildcard Relati
     Rml::String name;
     bool hot = false;
 };
+struct EmblemV {  // 3.0.27-beta.4: a picture of the game's emblem folder (core guildcard EmblemV)
+    int id = 0;
+    Rml::String name, line, picture;
+    float side = 0;
+    bool fits = false, hot = false;
+};
 struct InfoV {
     Rml::String emblem, name, sub, expLine, alliesLabel, enemiesLabel, noticeLabel, giftsLabel, allWord, none;
     Rml::String subject, body, onlineHead, offline, relationHint;
+    Rml::String emblemWord, emblemNone, emblemDir, emblemMore;  // 3.0.27-beta.4: the master's emblem
     float emblemW = 0, expShare = 0;
     bool alliances = false, allHot = false, canBreak = false;
+    bool canEmblem = false, emblemHot = false, picking = false, dirHot = false;
+    std::vector<EmblemV> emblems;
     std::vector<PairV> facts, online;
     std::vector<RelationV> allies, enemies;
     std::vector<GiftV> gifts;

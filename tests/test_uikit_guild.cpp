@@ -649,3 +649,32 @@ TEST(uikit_guild_the_masters_alliances_pressable) {
         rmlhost::close(d);
     }
 }
+
+// 3.0.27-beta.4: the master's «Емблема…» in the head of «Інформація»; its list - each fitting picture's row pressable,
+// the others only seen, the folder's row last; the facts hidden meanwhile
+TEST(uikit_guild_the_masters_emblem_list) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::Frame f = frameOf(gc::Tab::Info, 1, 6, true);
+    f.info.canEmblem = true;
+    f.info.emblemWord = "Емблема…";
+    f.info.picking = true;
+    f.info.emblems = {gc::EmblemV{0, "lion.bmp", "24×24", "", 24, true, false},
+                      gc::EmblemV{1, "big.bmp", "32×32 — потрібно 24×24", "", 24, false, false}};
+    f.info.emblemDir = "Відкрити теку emblem";
+    f.info.emblemMore = "Ще 3 — прокрутіть коліщатком";
+    gl::fill(m, f, iconOf, nullptr, nullptr);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::Emblem), 1);
+    CHECK_EQ(countOf(L, gc::Part::EmblemFile), 1);  // the fitting one only
+    CHECK_EQ(countOf(L, gc::Part::EmblemDir), 1);
+    CHECK_EQ(shownOf(d, "gwdo").size(), size_t(3));  // two pictures + the folder
+    CHECK(shownOf(d, "gwfs").empty());
+    CHECK_EQ(shownOf(d, "gwmore").size(), size_t(1));
+    rmlhost::close(d);
+}
