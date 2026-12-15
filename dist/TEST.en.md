@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.35 — what's new · 2026-12-15
+
+- Fixed: the experience strip's tip no longer covers the chat's line - it showed when the mouse rested at the line's lowest edge, just over the strip; now it shows only on the strip itself, not over the chat or a window.
+
 # uaRO Graphics 3.0.26-beta.34 — what's new · 2026-12-15
 
 - Changed: Esc in the chat's line only lets the line go - the game's menu (or a window's closing) comes with the next Esc; before, the first one opened the menu too.
