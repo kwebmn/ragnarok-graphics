@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.27-beta.2 — what's new · 2026-12-15
+
+- Fixed: the guild window (Alt+G) no longer flashes in the game's old look during «Please wait» on a map change. At every map's start the game makes its own guild window and deletes it at once, but the deleted window was still drawn with the loading screen.
+- Fixed: «Add to friends» on a guildmate's card now sends the friend request. Before, the button did nothing, and the friend request went with the master's «Positions and expelling…». Now «Positions and expelling…» only opens the game's own window.
+- Fixed: a position's rights and tax show at once - on a guildmate's card, in «Positions» and in «Your tax» on «Information». Before, until the «Positions» tab was opened, they read «no rights · 0 %». The window asks the server for them itself, as the game's «Positions» tab does. Until the answer comes - «—».
+- Fixed: a position with no name shows as «Position N», not as an empty line.
+- Fixed: the «Skills» tab shows the groups' names again («Castle», «Guild growth», «Master's auras», «Guild wars») - before, only the grey words after them showed.
+- Fixed: «Expelled» shows no «Account: dummy» (the server writes that word instead of every expelled one's account); no reason - «—».
+- Changed: the English Battle Orders line is shorter and fits its row in the skills list.
+
 # uaRO Graphics 3.0.27-beta.1 — what's new · 2026-12-15
 
 - Fixed: a click on the chat's «Guild» tab now turns the chat's line to the guild - the words typed there go to the guild. Before, they went to those near: the channel stayed «Near». «Party» likewise. Without a guild (or a party) the tab only shows its lines. Back to «Near» - the channel's chip or Tab, as before.
