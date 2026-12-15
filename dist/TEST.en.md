@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.26-beta.31 — what's new · 2026-12-15
+
+- Changed: Enter after a whisper's name now moves the caret into the words, as Tab does; words typed already - Enter sends them, as before.
+- Changed: «Shadows of houses and trees», «Fuller tree crowns» and «Crowns with a body» are now ordinary rows of Alt+O → «3D view» → «Grass and trees» → «In detail», off by default; one you had on in the console's «Trials» stays on.
+- Changed: «Light and shade in the crowns» is gone.
+- Changed: the item windows' own packets (Items, shops, storage, trade, cart, opening your shop) and the friend's invite are built in - their beta switches are gone.
+- Changed: «Checking now» cleaned up - 61 old cards out or merged into three rounds (the 3D view, RO Classic+ ideas, the laptop).
+
 # uaRO Graphics 3.0.26-beta.30 — what's new · 2026-12-15
 
 - Fixed: your own words no longer count as new in the chat: a whisper you sent lit a number on «Whisper», your own line in the party or the guild - on «Party» or «Guild». Only the others' lines count now.
