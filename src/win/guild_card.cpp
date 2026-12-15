@@ -316,8 +316,10 @@ void readEmblem(State& s) {
 
 // 3.0.27-beta.4 (the owner 15.12: «5. все делать»): the game's emblem folder (<client>\emblem\*.bmp - where the
 // game's own emblem window looks) for the master's list - each picture's size and packed bytes (core guildcard
-// emblemFile) and the picture at 24 x 24 times the window's scale; by name, 60 at most, 1 MB each at most
+// emblemFile) and the picture at 24 x 24 times the window's scale; by name, 60 at most; a file past 64 KB not read
+// (an emblem's BMP is 2.4 KB at most) - said too big, the game's thread never held up
 void readEmblems(State& s) {
+    constexpr uint64_t kEmblemFileMost = 64 * 1024;
     s.emblemsAt = GetTickCount64();
     const int side = std::max(16, int(std::lround(24 * s.scale)));
     const std::wstring dir = widened(gameDir(), CP_ACP) + L"\\emblem\\";
@@ -348,7 +350,7 @@ void readEmblems(State& s) {
     int fit = 0;
     for (const Found& f : found) {
         State::EmblemPick p;
-        if (f.size > 0 && f.size <= (1u << 20)) {
+        if (f.size > 0 && f.size <= kEmblemFileMost) {
             HANDLE file = CreateFileW((dir + f.name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                       nullptr, OPEN_EXISTING, 0, nullptr);
             if (file != INVALID_HANDLE_VALUE) {
@@ -360,7 +362,7 @@ void readEmblems(State& s) {
             }
         }
         gc::EmblemFile e = gc::emblemFile(utf8Of(f.name), p.bytes);
-        if (f.size > (1u << 20)) e.width = e.height = -1;  // not read: «завеликий файл» (core guildcard)
+        if (f.size > kEmblemFileMost) e.width = e.height = -1;  // not read: «завеликий файл» (core guildcard)
         fit += e.fits() ? 1 : 0;
         std::vector<uint32_t> px = gc::emblemPixels(p.bytes, side);
         if (!px.empty()) {

@@ -736,7 +736,7 @@ TEST(guild_card_the_masters_emblem_from_the_folder) {
         CHECK_EQ(v.emblems[2].line, std::string("не картинка BMP"));
         CHECK_EQ(v.emblems[3].line, std::string("завеликий файл"));
     }
-    gc::EmblemFile huge;  // past 1 MB, not read (win guildcard readEmblems): too big
+    gc::EmblemFile huge;  // past 64 KB, not read (win guildcard readEmblems): too big
     huge.name = "huge.bmp";
     huge.width = huge.height = -1;
     v = gc::infoView(g, ms, d, skills, sh, t, {huge});
