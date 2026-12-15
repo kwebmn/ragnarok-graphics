@@ -185,6 +185,19 @@ std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int posit
     return p;
 }
 
+std::vector<uint8_t> positionInfo(int position, bool invite, bool expel, int tax, const std::string& name) {
+    if (position < 0 || position >= kPositionsMost) return {};
+    std::vector<uint8_t> p;
+    put16(p, 0x0161);
+    put16(p, 44);
+    put32(p, uint32_t(position));
+    put32(p, (invite ? 0x01u : 0u) | (expel ? 0x10u : 0u));
+    put32(p, uint32_t(position));  // the ranking: the position again, as the game sends it (the server reads none)
+    put32(p, uint32_t(std::max(tax, 0)));
+    putText(p, name, kNameMost + 1);
+    return p;
+}
+
 std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason) {
     return withReason(0x015B, guild, account, character, reason);
 }

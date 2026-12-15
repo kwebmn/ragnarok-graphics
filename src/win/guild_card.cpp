@@ -116,7 +116,6 @@ struct State {
     int told = 0;
     guildtabs::Data tabs;   // 3.0.11-beta.220: what the server sent (the game's code page)
     guildtabs::Data words;  // 3.0.22-beta.26: the same in UTF-8
-    uint32_t editing = 0;   // 3.0.11-beta.220: the game's own tab window «Змінити» showed (0 none)
     // 3.0.19-beta.1: the guild's emblem from the game's file at the head's size and «Інформація»'s
     panel::Picture emblemSmall, emblemBig;
     std::string emblemFor;
@@ -362,7 +361,9 @@ gc::Texts texts() {
     t.noRights = say(T::GuildWNoRights);
     t.folded = say(T::GuildWFolded);
     t.edit = say(T::GuildEdit);
-    t.editNote = say(T::GuildWEditNote);
+    t.posName = say(T::GuildWPosName);  // 3.0.27-beta.4: the master's position editor
+    t.taxHint = say(T::GuildWTaxHint);
+    t.masterRights = say(T::GuildWMasterRights);
     t.peopleOn = say(T::GuildWPeopleOn);
     const T groups[gs::kGroups] = {T::GuildWGroupCastle, T::GuildWGroupGrowth, T::GuildWGroupAuras, T::GuildWGroupWar};
     for (int i = 0; i < gs::kGroups; ++i) t.groups[i] = say(groups[i]);
@@ -556,13 +557,39 @@ void saveNotice(State& s) {
 
 // 3.0.11-beta.220: «Змінити» - the game's own tab window shown to edit the positions (3.0.22-beta.27: or the members:
 // positions and expelling)
-void editInGame(State& s) {
-    int tab = -1;
-    const uint32_t window = gameGuild(&tab);
-    if (!window || !gc::gameDrawn(tab, true)) return;
-    s.editing = window;
-    LOG_INFO("guild: «Змінити» - the game's own tab %d shown to edit (back to the card on another tab)", tab);
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the guild's
+// changes by our own packets (core guildtabs, laid out as uAthena's clif.c reads them) - the server checks the rights
+// and tells the whole guild (0x0156, 0x015a, 0x015c, 0x0174): the card's list and the game's own follow its answer
+bool sendOwn(const std::vector<uint8_t>& p) { return uapad::runtime::healthy() && uapad::runtime::sendPacket(p); }
+
+// «Змінити» on «Посади» - our own editor for the chosen position (the game's own window no more), once the rights came
+void startPosition(State& s) {
+    gc::Show& sh = s.show;
+    if (!gc::isMaster(sh.rights) || !s.words.rightsSeen) return;
+    const int id = gc::chosenPosition(s.words, sh);
+    for (const guildtabs::Position& p : s.words.positions)
+        if (p.id == id) {
+            sh.pos = gc::PositionEdit{p.id, p.name, p.invite, p.expel, std::clamp(p.tax, 0, gc::kTaxMost), 0};
+            sh.position = p.id;
+            LOG_INFO("guild: position %d edited on the card", p.id);
+        }
     s.key.clear();
+}
+
+// «Зберегти» (or Enter): the position's name, rights and tax by our own 0x0161 - the server tells the whole guild
+// (0x0174) and the list follows it; the master's own position keeps the rights it has
+void savePosition(State& s) {
+    gc::Show& sh = s.show;
+    const gc::PositionEdit e = sh.pos;
+    sh.pos = gc::PositionEdit{};
+    s.key.clear();
+    if (e.id < 0 || !gc::isMaster(sh.rights) || !s.words.rightsSeen) return;
+    bool invite = e.invite, expel = e.expel;
+    for (const guildtabs::Position& p : s.words.positions)
+        if (e.id == 0 && p.id == 0) invite = p.invite, expel = p.expel;
+    const std::string name = gameBytes(e.name, s.codePage, guildtabs::kNameMost);
+    const bool sent = sendOwn(guildtabs::positionInfo(e.id, invite, expel, e.tax, name));
+    LOG_INFO("guild: position %d's name, rights and tax %d %% - %s", e.id, e.tax, sent ? "0x0161 sent" : "not sent");
 }
 
 void closeIt(State& s) {
@@ -580,11 +607,6 @@ const gc::Member* chosenMember(const State& s) {
         if (s.show.member && s.members[i].character == s.show.member) return &s.members[i];
     return order.empty() ? nullptr : &s.members[order.front()];
 }
-
-// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the guild's
-// changes by our own packets (core guildtabs, laid out as uAthena's clif.c reads them) - the server checks the rights
-// and tells the whole guild (0x0156, 0x015a, 0x015c): the card's list and the game's own follow its answer
-bool sendOwn(const std::vector<uint8_t>& p) { return uapad::runtime::healthy() && uapad::runtime::sendPacket(p); }
 
 void ask(State& s, gc::Ask what, uint32_t character) {
     gc::Show& sh = s.show;
@@ -753,6 +775,11 @@ std::string keyOf(const State& s) {
         key += "|E" + std::to_string(sh.field) + (sh.caret ? "|" : "") + '|' + sh.subject + '|' + sh.body;
     key += d.rightsSeen ? "|R" : "|";  // 3.0.27-beta.4: the position list, the asking line
     if (sh.picking) key += "|P";
+    if (sh.unfolded) key += "|U";
+    if (sh.pos.id >= 0)
+        key += "|W" + std::to_string(sh.pos.id) + ',' + sh.pos.name + ',' + (sh.pos.invite ? "i" : "") +
+               (sh.pos.expel ? "e" : "") + std::to_string(sh.pos.tax) + ',' + std::to_string(sh.pos.field) +
+               (sh.caret ? "c" : "");
     if (sh.ask != gc::Ask::None)
         key += "|Q" + std::to_string(int(sh.ask)) + ',' + std::to_string(sh.asked) + (sh.caret ? "c" : "") + sh.reason;
     return key;
@@ -774,10 +801,9 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     const bool world = inGameWorld();
     int tab = 0;
     const uint32_t window = world ? gameGuild(&tab) : 0;
-    // 3.0.11-beta.220: all six tabs the card's; the game's own window while «Змінити» edits the positions there
-    if (s.editing && s.editing != window) s.editing = 0;
+    // 3.0.11-beta.220: all six tabs the card's; 3.0.27-beta.4: the positions edited on it too - never the game's own
     if (s.noGuild && (!world || !on || read32(kGuildId) || window)) s.noGuild = false;  // 3.0.22-beta.27
-    const bool ours = (window && !gc::gameDrawn(tab, s.editing == window)) || s.noGuild;
+    const bool ours = window || s.noGuild;
     if (world) hold(s, window, on && ours);
     if (!on || !ours || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
@@ -813,6 +839,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.show.me = utf(s, readOwnName());
     }
     if (s.show.editing && s.show.tab != gc::Tab::Notice) s.show.editing = false;  // .271: another tab - let go
+    if (s.show.pos.id >= 0 && s.show.tab != gc::Tab::Positions) s.show.pos = gc::PositionEdit{};  // 3.0.27-beta.4
     const uapad::runtime::Look pad = uapad::runtime::navLook();
     s.show.pad = pad.shown;
     s.show.sony = pad.sony;
@@ -884,7 +911,8 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                     f.skills = gc::skillsView(s.rows, sh, t, master);
                                     f.info = gc::infoView(s.info, s.members, s.words, s.rows, sh, t);
                                     f.members = gc::membersView(s.info, s.members, s.words, sh, t, master, kActsNow);
-                                    f.positions = gc::positionsView(s.words, sh, t);
+                                    f.positions = gc::positionsView(
+                                        s.words, sh, t, gameBytes(sh.pos.name, s.codePage, 64).size());
                                     f.expelled = gc::expelledView(s.words, sh, t);
                                     f.notice = gc::noticeView(
                                         s.words, sh, t, gameBytes(sh.editing ? sh.subject : s.words.subject,
@@ -1075,21 +1103,37 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         }
         case gc::Part::Search: sh.typing = true; break;
         case gc::Part::Action: act(s, h.index); break;
-        case gc::Part::Position: sh.position = h.index; break;
+        case gc::Part::Position:  // 3.0.27-beta.4: another row lets the editor go
+            if (sh.pos.id >= 0 && sh.pos.id != h.index) sh.pos = gc::PositionEdit{};
+            sh.position = h.index;
+            break;
         case gc::Part::Expelled: sh.expelled = h.index + sh.first[4]; break;
         case gc::Part::AllMembers: switchTab(s, int(gc::Tab::Members)); break;
         case gc::Part::Edit:
             if (!gc::isMaster(sh.rights)) break;
-            if (sh.tab == gc::Tab::Positions) editInGame(s);  // the game's own window still
+            if (sh.tab == gc::Tab::Positions) startPosition(s);  // 3.0.27-beta.4: our own editor
             else if (sh.tab == gc::Tab::Notice && !sh.editing) startNotice(s);
             break;
         case gc::Part::Save:
-            if (sh.editing) saveNotice(s);
+            if (sh.tab == gc::Tab::Positions) savePosition(s);
+            else if (sh.editing) saveNotice(s);
             break;
-        case gc::Part::Cancel: sh.editing = false; break;
+        case gc::Part::Cancel:
+            if (sh.tab == gc::Tab::Positions) sh.pos = gc::PositionEdit{};
+            else sh.editing = false;
+            break;
         case gc::Part::Field:
-            if (sh.editing) sh.field = h.index;
+            if (sh.tab == gc::Tab::Positions && sh.pos.id >= 0) sh.pos.field = h.index;
+            else if (sh.editing) sh.field = h.index;
             break;
+        case gc::Part::Toggle:  // the master's own position keeps its rights (core guildcard rightsFixed)
+            if (sh.pos.id > 0 && h.index == 0) sh.pos.invite = !sh.pos.invite;
+            if (sh.pos.id > 0 && h.index == 1) sh.pos.expel = !sh.pos.expel;
+            break;
+        case gc::Part::Step:
+            if (sh.pos.id >= 0) sh.pos.tax = gc::taxBy(sh.pos.tax, h.index == 0 ? -1 : 1);
+            break;
+        case gc::Part::Unfold: sh.unfolded = true; break;
         case gc::Part::PickBox: sh.picking = !sh.picking; break;  // 3.0.27-beta.4
         case gc::Part::Pick: setPosition(s, h.index); break;
         case gc::Part::AskYes: answerAsk(s); break;
@@ -1146,7 +1190,8 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     if (!s.shown) return false;
     gc::Show& sh = s.show;
     const bool asking = sh.ask != gc::Ask::None;  // 3.0.27-beta.4: the reason typed at the foot
-    if (!sh.editing && !sh.typing && !asking) {
+    const bool posEdit = !asking && !sh.typing && sh.pos.id >= 0;  // the master's position editor
+    if (!sh.editing && !sh.typing && !asking && !posEdit) {
         if ((m == WM_KEYDOWN) && wp == 'F' && GetKeyState(VK_CONTROL) < 0 && sh.tab == gc::Tab::Members) {
             sh.typing = true;
             s.key.clear();
@@ -1154,29 +1199,39 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
         }
         return false;
     }
-    std::string& f = asking ? sh.reason : sh.typing ? sh.search : sh.field ? sh.body : sh.subject;
+    std::string& f = asking    ? sh.reason
+                     : sh.typing ? sh.search
+                     : posEdit   ? sh.pos.name
+                     : sh.field  ? sh.body
+                                 : sh.subject;
     if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
         if (GetKeyState(VK_MENU) < 0) return false;
         switch (wp) {
             case VK_ESCAPE:
                 if (asking) sh.ask = gc::Ask::None;
                 else if (sh.typing) sh.typing = false;
+                else if (posEdit) sh.pos = gc::PositionEdit{};
                 else sh.editing = false;
                 break;
             case VK_RETURN:
                 if (asking) answerAsk(s);
                 else if (sh.typing) sh.typing = false;
+                else if (posEdit) savePosition(s);
                 else saveNotice(s);
                 break;
             case VK_TAB:
-                if (!sh.typing && !asking) sh.field = 1 - sh.field;
+                if (posEdit) sh.pos.field = 1 - sh.pos.field;
+                else if (!sh.typing && !asking) sh.field = 1 - sh.field;
                 break;
-            case VK_BACK: {  // a whole letter off (UTF-8)
-                while (!f.empty() && (static_cast<unsigned char>(f.back()) & 0xC0) == 0x80) f.pop_back();
-                if (!f.empty()) f.pop_back();
-                if (sh.typing) sh.first[1] = 0;
+            case VK_BACK:
+                if (posEdit && sh.pos.field == 1) {  // 3.0.27-beta.4: the tax - its last digit off
+                    sh.pos.tax /= 10;
+                } else {  // a whole letter off (UTF-8)
+                    while (!f.empty() && (static_cast<unsigned char>(f.back()) & 0xC0) == 0x80) f.pop_back();
+                    if (!f.empty()) f.pop_back();
+                    if (sh.typing) sh.first[1] = 0;
+                }
                 break;
-            }
             default: break;
         }
         s.key.clear();
@@ -1191,6 +1246,11 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
                 const std::string add = utf8Of(std::wstring(1, w));
                 if (asking) {
                     if (gameBytes(f + add, s.codePage, guildtabs::kReasonMost + 1).size() <= guildtabs::kReasonMost)
+                        f += add;
+                } else if (posEdit && sh.pos.field == 1) {  // 3.0.27-beta.4: the tax's digits, 0-50
+                    if (byte >= '0' && byte <= '9') sh.pos.tax = gc::taxTyped(sh.pos.tax, byte - '0');
+                } else if (posEdit) {  // the position's name: the server's 23 bytes
+                    if (gameBytes(f + add, s.codePage, guildtabs::kNameMost + 1).size() <= guildtabs::kNameMost)
                         f += add;
                 } else if (sh.typing) {
                     if (sh.search.size() < 48) sh.search += add;
@@ -1210,7 +1270,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
 // 3.0.27-beta.2 (two players' reports: the game's own «Інформація» during a map's «Please wait»): at every map's
 // start the game makes its guild window and deletes it at once (FUN_00559030) - out of the manager's place, still in
 // its list (+0x38) until the next frame, drawn with the loading screen. The card on: those hidden, the world loaded
-// or not (core guildcard hideGameWindow)
+// or not
 void hideDeleted(State& s) {
     const uint32_t head = read32(kWindowMgr + 0x38);
     size_t seen = 0;
@@ -1220,7 +1280,7 @@ void hideDeleted(State& s) {
         for (int i = 0; i < gc::kWindows; ++i) {
             if (read32(w) != kClasses[i] || read32(read32(w) + kSendMsgSlot) != kSends[i]) continue;
             const bool deleted = read32(kWindowMgr + gc::kFirstAt + 4 * uint32_t(i)) != w;  // out of its place
-            if (deleted && gc::hideGameWindow(s.on, true, i, false) && write32(w + kShown, 0) && s.deletedTold++ < 5)
+            if (deleted && write32(w + kShown, 0) && s.deletedTold++ < 5)
                 LOG_INFO("guild: the game's guild window %d being deleted (a map's start) hidden", i);
             break;
         }
@@ -1230,10 +1290,7 @@ void hideDeleted(State& s) {
 void beforeGameDraw() {
     State& s = state();
     if (!s.on) return;  // 3.0.27-beta.2: the world loaded or not
-    int tab = 0;
-    const uint32_t window = gameGuild(&tab);
-    // 3.0.11-beta.220: unless editing
-    hold(s, window, gc::hideGameWindow(s.on, false, tab, s.editing && s.editing == window));
+    hold(s, gameGuild(), true);  // 3.0.27-beta.4: never shown for editing any more
     hideDeleted(s);
 }
 

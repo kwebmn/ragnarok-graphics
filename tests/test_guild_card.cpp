@@ -120,8 +120,6 @@ TEST(guild_card_the_games_windows) {
     CHECK(gc::kWindows == 6 && gc::kFirstAt == 0x170 && gc::kCloseButton == 0x87);
     CHECK(gc::allowed(0, 0) && !gc::allowed(1, 0) && gc::allowed(1, 0x57) && !gc::allowed(5, 0x57));
     CHECK(gc::allowed(5, 0xD7) && gc::isMaster(0xD7) && !gc::isMaster(0x57));
-    CHECK(gc::gameDrawn(int(gc::Tab::Positions), true) && !gc::gameDrawn(int(gc::Tab::Notice), true));
-    CHECK(gc::gameDrawn(int(gc::Tab::Members), true) && !gc::gameDrawn(int(gc::Tab::Members), false));
 }
 
 TEST(guild_card_castles_in_the_servers_words) {
@@ -276,6 +274,7 @@ TEST(guild_card_positions_fold_the_empty_ones) {
     for (int i = 0; i < 20; ++i) d.positions.push_back({i, "Position " + std::to_string(i + 1), i < 2, i == 0, i * 2});
     d.members = {listed("A", 1, 0, 0), listed("B", 2, 0, 1), listed("C", 3, 0, 1)};
     d.membersSeen = true;
+    d.rightsSeen = true;
     gc::Show sh;
     sh.position = 1;
     sh.rights = 0xD7;
@@ -565,18 +564,6 @@ TEST(guild_card_expelled_without_the_servers_dummy_account) {
     CHECK(v.sideAccount == "acc7" && v.sideReason == "spam");
 }
 
-// 3.0.27-beta.2 (two players' reports: the game's own «Інформація» seen during a map's «Please wait»): at every map's
-// start the game makes its guild window and deletes it at once (FUN_00559030) - deleted, it is out of the manager's
-// place but still in its list until the next frame, drawn with the loading screen; the card held only the window in
-// its place, in the world alone. Every guild window of the game's list hidden while the card is on: one being deleted
-// always, the one in its place unless «Змінити» edits there
-TEST(guild_card_the_games_windows_hidden_while_a_map_loads_too) {
-    CHECK(gc::hideGameWindow(true, false, int(gc::Tab::Info), false));
-    CHECK(gc::hideGameWindow(true, false, int(gc::Tab::Members), false));
-    CHECK(!gc::hideGameWindow(true, false, int(gc::Tab::Positions), true));  // the master edits there
-    CHECK(gc::hideGameWindow(true, true, int(gc::Tab::Positions), true));    // out of its place: being deleted
-    CHECK(!gc::hideGameWindow(false, true, int(gc::Tab::Info), false));      // the card off: the game's own
-}
 
 // 3.0.27-beta.2 (seen on TestHD 15.12 in English, the window at 0.87: «Active · 1 SP · +5 STR, INT and DEX to
 // guildmates for 1 r» - Battle Orders' line cut by its row; «Active · 1 SP · guildmates' HP and SP faster for 1 min»,
@@ -602,4 +589,62 @@ TEST(guild_card_skill_lines_short_enough_for_their_rows) {
             CHECK(!r.locked && letters <= 54);
         }
     }
+}
+
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the master's
+// position editor on «Посади» instead of the game's own window - the name typed (its letters counted against the
+// server's 23), the two rights as pills (the master's own position keeps its rights: the server checks the master's
+// expelling by it too), the tax 0-50 by - / + or typed; nobody else edits
+TEST(guild_card_the_masters_position_editor) {
+    const gc::Texts t = texts();
+    guildtabs::Data d;
+    d.positions = {{0, "Майстер", true, true, 0}, {3, "Воїн", true, false, 10}};
+    d.rightsSeen = true;
+    gc::Show sh;
+    sh.rights = 0xD7;
+    sh.position = 3;
+    gc::PositionsView v = gc::positionsView(d, sh, t);
+    CHECK(!v.editing && v.canEdit);
+    sh.pos = gc::PositionEdit{3, "Warden", true, false, 12, 0};
+    v = gc::positionsView(d, sh, t, 6);
+    CHECK(v.editing && !v.rightsFixed && v.invite && !v.expel);
+    CHECK(v.editName == "Warden" && v.editTax == "12 %" && v.field == 0);
+    CHECK_EQ(v.nameCount, std::string("6 з 23"));
+    sh.hover = gc::Hit{gc::Part::Toggle, 1};
+    CHECK(gc::positionsView(d, sh, t).expelHot);
+    sh.hover = gc::Hit{gc::Part::Step, 0};  // «–» (0), «+» (1)
+    v = gc::positionsView(d, sh, t);
+    CHECK(v.minusHot && !v.plusHot);
+    sh.hover = gc::Hit{gc::Part::Save, 0};
+    CHECK(gc::positionsView(d, sh, t).saveHot);
+    sh.hover = gc::Hit{};
+    sh.pos.id = 0;  // the master's own: its rights stay
+    CHECK(gc::positionsView(d, sh, t).rightsFixed);
+    sh.rights = 0x57;  // a member: no editor
+    CHECK(!gc::positionsView(d, sh, t).editing);
+    CHECK(gc::taxBy(49, 1) == 50 && gc::taxBy(50, 1) == 50 && gc::taxBy(0, -1) == 0 && gc::taxBy(12, -1) == 11);
+    CHECK(gc::taxTyped(0, 5) == 5 && gc::taxTyped(5, 0) == 50 && gc::taxTyped(5, 1) == 5 && gc::taxTyped(1, 2) == 12);
+    sh.rights = 0xD7;  // the chosen position: the one asked for if shown, the first shown otherwise
+    CHECK_EQ(gc::chosenPosition(d, sh), 3);
+    sh.position = 7;
+    CHECK_EQ(gc::chosenPosition(d, sh), 0);
+    d.rightsSeen = false;  // the rights not known yet: no «Змінити» (the master's would be sent without them)
+    CHECK(!gc::positionsView(d, sh, t).canEdit);
+}
+
+// The positions without people folded («Ще 18 посад без людей») unfold by a press - the master reaches every one of
+// the server's 20; all twenty fit the tab's area (rows 28 high at scale 1)
+TEST(guild_card_positions_unfold_by_a_press) {
+    const gc::Texts t = texts();
+    guildtabs::Data d;
+    for (int i = 0; i < 20; ++i) d.positions.push_back({i, "Position " + std::to_string(i + 1), i < 2, i == 0, i * 2});
+    d.members = {listed("A", 1, 0, 0), listed("B", 2, 0, 1)};
+    d.membersSeen = true;
+    gc::Show sh;
+    sh.hover = gc::Hit{gc::Part::Unfold, 0};
+    gc::PositionsView v = gc::positionsView(d, sh, t);
+    CHECK(v.rows.size() == 2 && v.foldHot);
+    sh.unfolded = true;
+    v = gc::positionsView(d, sh, t);
+    CHECK(v.rows.size() == 20 && v.folded.empty());
 }

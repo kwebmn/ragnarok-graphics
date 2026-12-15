@@ -90,8 +90,14 @@ struct PositionRowV {
     bool focus = false, hot = false;
 };
 struct PositionsV {
-    Rml::String folded, sideName, sideRights, sideTax, sidePeople, editWord, editNote, noRights, rightsLabel, taxLabel;
-    bool canEdit = false, editHot = false;
+    Rml::String folded, sideName, sideRights, sideTax, sidePeople, editWord, noRights, rightsLabel, taxLabel;
+    bool canEdit = false, editHot = false, foldHot = false;
+    // 3.0.27-beta.4: the master's editor (core guildcard PositionsView)
+    bool editing = false, rightsFixed = false, invite = false, expel = false, caret = false;
+    bool inviteHot = false, expelHot = false, minusHot = false, plusHot = false, saveHot = false, cancelHot = false;
+    int field = 0;
+    Rml::String editName, editTax, nameCount, nameLabel, inviteWord, expelWord, saveWord, cancelWord, hint, taxHint;
+    Rml::String fixedNote;
     std::vector<PairV> heads = std::vector<PairV>(4);  // always four, from the making (as the members)
     std::vector<PositionRowV> rows;
 };

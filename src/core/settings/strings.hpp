@@ -1163,7 +1163,7 @@ enum class Text : uint16_t {
     GuildWSearch, GuildWCount, GuildWColName, GuildWColJob, GuildWColLevel, GuildWColPosition, GuildWColGiven,
     GuildWInGame, GuildWAway, GuildWGiven, GuildWGivenValue, GuildWWhisper, GuildWParty, GuildWFriend,
     GuildWExpel, GuildWMembersHints, GuildWColRights, GuildWColTax,
-    GuildWColPeople, GuildWNoRights, GuildWFolded, GuildWEditNote, GuildWPeopleOn, GuildWGroupCastle,
+    GuildWColPeople, GuildWNoRights, GuildWFolded, GuildWPeopleOn, GuildWGroupCastle,
     GuildWGroupGrowth, GuildWGroupAuras, GuildWGroupWar, GuildWGroupAurasMore, GuildWGroupWarMore, GuildWPassive,
     GuildWAura, GuildWActive, GuildWSp, GuildWLine0, GuildWLine1, GuildWLine2, GuildWLine3, GuildWLine4, GuildWLine5,
     GuildWLine6, GuildWLine7, GuildWLine8, GuildWLine9, GuildWLine10, GuildWLine11, GuildWLine12, GuildWLine13,
@@ -1178,6 +1178,7 @@ enum class Text : uint16_t {
     GuildWNoGuild, GuildWNoGuildSub, GuildWJoin, GuildWJoinText, GuildWMake, GuildWMakeText,
     // 3.0.27-beta.4: the member card on our own packets - one's own leaving, the foot's asking line
     GuildWLeave, GuildWExpelAsk, GuildWLeaveAsk, GuildWReasonHint, GuildWExpelDo, GuildWLeaveDo,
+    GuildWPosName, GuildWTaxHint, GuildWMasterRights,
     // 3.0.22-beta.32: [mcp] - the MCP server for an AI helper
     McpEnabled, McpEnabledHint, McpPort, McpPortHint,
     // 3.0.24-beta.2: Alt+O's simple mode - its sections, the capability cards' words, the mode switch

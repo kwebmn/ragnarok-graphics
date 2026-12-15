@@ -92,10 +92,6 @@ std::string fmt(std::string pattern, const std::vector<std::string>& values) {
     return pattern;
 }
 
-bool gameDrawn(int tab, bool editing) {
-    return editing && (tab == int(Tab::Positions) || tab == int(Tab::Members));
-}
-
 bool allowed(int tab, uint32_t rights) {
     if (tab < 0 || tab >= kTabs) return false;
     return kTabRights[tab] == 0 || (rights & kTabRights[tab]) != 0;
@@ -479,19 +475,48 @@ Does doesFor(Act a) {
     return Does::Nothing;
 }
 
-bool hideGameWindow(bool on, bool deleted, int tab, bool editing) { return on && (deleted || !gameDrawn(tab, editing)); }
+int taxBy(int tax, int by) { return std::clamp(tax + by, 0, kTaxMost); }
 
-PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Texts& t) {
-    PositionsView v;
-    for (const std::string* h : {&t.colPosition, &t.colRights, &t.colTax, &t.colPeople}) v.heads.push_back(HeadV{*h});
-    std::vector<int> people(d.positions.size(), 0);
+int taxTyped(int tax, int digit) {
+    const int v = tax * 10 + digit;
+    return digit >= 0 && digit <= 9 && v <= kTaxMost ? v : tax;
+}
+
+namespace {
+// The positions listed: the folded ones (no people, once the members came) out unless unfolded
+std::vector<bool> listedPositions(const guildtabs::Data& d, const Show& sh, std::vector<int>& people) {
+    people.assign(d.positions.size(), 0);
     for (const guildtabs::Member& x : d.members)
         for (size_t i = 0; i < d.positions.size(); ++i) people[i] += d.positions[i].id == x.position ? 1 : 0;
+    std::vector<bool> on(d.positions.size(), true);
+    for (size_t i = 0; i < d.positions.size(); ++i) on[i] = sh.unfolded || !d.membersSeen || people[i] > 0;
+    return on;
+}
+}  // namespace
+
+int chosenPosition(const guildtabs::Data& d, const Show& sh) {
+    std::vector<int> people;
+    const std::vector<bool> on = listedPositions(d, sh, people);
+    int first = -1;
+    for (size_t i = 0; i < d.positions.size(); ++i) {
+        if (!on[i]) continue;
+        if (d.positions[i].id == sh.position) return sh.position;
+        if (first < 0) first = d.positions[i].id;
+    }
+    return first;
+}
+
+PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Texts& t, size_t nameBytes) {
+    PositionsView v;
+    for (const std::string* h : {&t.colPosition, &t.colRights, &t.colTax, &t.colPeople}) v.heads.push_back(HeadV{*h});
+    std::vector<int> people;
+    const std::vector<bool> on = listedPositions(d, sh, people);
+    const int chosenId = chosenPosition(d, sh);
     int folded = 0;
     const guildtabs::Position* chosen = nullptr;
     for (size_t i = 0; i < d.positions.size(); ++i) {
         const guildtabs::Position& p = d.positions[i];
-        if (d.membersSeen && people[i] == 0) {
+        if (!on[i]) {
             ++folded;
             continue;
         }
@@ -502,16 +527,13 @@ PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Text
         if (d.rightsSeen && p.expel) r.rights.push_back(t.expelRight);
         r.tax = d.rightsSeen ? std::to_string(p.tax) + " %" : kDash;
         r.people = d.membersSeen ? std::to_string(people[i]) : kDash;
-        r.focus = p.id == sh.position;
+        r.focus = p.id == chosenId;
         r.hot = sh.hover.part == Part::Position && sh.hover.index == p.id;
         if (r.focus) chosen = &p;
         v.rows.push_back(std::move(r));
     }
-    if (!chosen && !v.rows.empty()) {
-        v.rows.front().focus = true;
-        chosen = positionOf(d, v.rows.front().id);
-    }
     if (folded > 0) v.folded = fmt(t.folded, {std::to_string(folded)});
+    v.foldHot = sh.hover.part == Part::Unfold;
     if (chosen) {
         v.sideName = nameOf(*chosen, t);
         v.sideRights = d.rightsSeen ? rightsOf(*chosen, t) : kDash;
@@ -520,13 +542,38 @@ PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Text
         for (const guildtabs::Member& x : d.members) n += x.position == chosen->id ? 1 : 0;
         v.sidePeople = d.membersSeen ? fmt(t.peopleOn, {std::to_string(n)}) : "";
     }
-    v.canEdit = isMaster(sh.rights);
+    // 3.0.27-beta.4: «Змінити» once the rights came (the master's own position is sent with them unchanged)
+    v.canEdit = isMaster(sh.rights) && d.rightsSeen;
     v.editWord = t.edit;
-    v.editNote = t.editNote;
     v.editHot = sh.hover.part == Part::Edit;
     v.noRights = d.rightsSeen ? t.noRights : kDash;  // 3.0.27-beta.2: unknown until 0x0160
     v.rightsLabel = t.colRights;
     v.taxLabel = t.colTax;
+    const PositionEdit& e = sh.pos;
+    if (!v.canEdit || e.id < 0 || !positionOf(d, e.id)) return v;
+    v.editing = true;
+    v.rightsFixed = e.id == 0;
+    v.invite = e.invite;
+    v.expel = e.expel;
+    v.caret = sh.caret;
+    v.field = e.field;
+    v.editName = e.name;
+    v.editTax = std::to_string(e.tax) + " %";
+    v.nameCount = fmt(t.counter, {std::to_string(nameBytes), std::to_string(guildtabs::kNameMost)});
+    v.nameLabel = t.posName;
+    v.inviteWord = t.invite;
+    v.expelWord = t.expelRight;
+    v.saveWord = t.save;
+    v.cancelWord = t.cancel;
+    v.hint = t.editHint;
+    v.taxHint = t.taxHint;
+    v.fixedNote = t.masterRights;
+    v.inviteHot = sh.hover.part == Part::Toggle && sh.hover.index == 0;
+    v.expelHot = sh.hover.part == Part::Toggle && sh.hover.index == 1;
+    v.minusHot = sh.hover.part == Part::Step && sh.hover.index == 0;
+    v.plusHot = sh.hover.part == Part::Step && sh.hover.index == 1;
+    v.saveHot = sh.hover.part == Part::Save;
+    v.cancelHot = sh.hover.part == Part::Cancel;
     return v;
 }
 

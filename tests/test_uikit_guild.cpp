@@ -3,6 +3,7 @@
 // test, the lists inside their places, shorter lists without RmlUi's errors
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -70,6 +71,8 @@ gc::Texts texts() {
     t.leaveDo = "Вийти";
     t.cancel = "Скасувати";
     t.positionNumber = "Посада {1}";
+    t.folded = "Ще {1} посад без людей";
+    t.peopleOn = "На посаді {1}";
     t.expel = "Вигнати з гільдії…";
     t.counter = "{1} з {2}";
     t.save = "Зберегти";
@@ -80,8 +83,10 @@ gc::Texts texts() {
     return t;
 }
 
-// 3.0.27-beta.4: the master (Member0) looks at Member1's card - the guild's `positions` (20 as the server keeps)
-gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int positions = 4) {
+// 3.0.27-beta.4: the master (Member0) looks at Member1's card - the guild's `positions` (20 as the server keeps);
+// `tweak` changes what the player did (an editor open, the positions unfolded)
+gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int positions = 4,
+                  const std::function<void(gc::Show&)>& tweak = nullptr) {
     const gc::Texts t = texts();
     gc::Show sh;
     sh.tab = tab;
@@ -89,6 +94,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int
     sh.skill = 10011;
     sh.me = "Member0";
     sh.member = 1001;
+    if (tweak) tweak(sh);
     const std::vector<gs::Sent> sent = {{10000, 1, 0, 0, true}, {10004, 10, 0, 0, false}, {10006, 1, 0, 0, true},
                                         {10010, 1, 4, 1, false}, {10011, 1, 4, 1, true}};
     gl::Frame f;
@@ -543,5 +549,78 @@ TEST(uikit_guild_asks_at_the_foot) {
     const std::vector<Rml::Element*> field = shownOf(d, "gwafd");
     CHECK_EQ(field.size(), size_t(1));
     if (field.size() == 1) CHECK(field[0]->GetBox().GetSize(Rml::BoxArea::Border).x > 200);
+    rmlhost::close(d);
+}
+
+// 3.0.27-beta.4 (the owner 15.12: our own windows on our own packets): the master's position editor in the side panel
+// instead of the game's own window - the name's field, the tax's field between - and +, the two rights as pills (on:
+// the chat's blue), «Зберегти» and «Скасувати»; each pressable, all inside the panel
+TEST(uikit_guild_the_masters_position_editor_in_the_side) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::fill(m, frameOf(gc::Tab::Positions, 1, 6, true, 4, [](gc::Show& sh) {
+                 sh.position = 2;
+                 sh.pos = gc::PositionEdit{2, "Воїн", true, false, 10, 0};
+             }),
+             iconOf, nullptr, nullptr);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::Field), 2);
+    CHECK_EQ(countOf(L, gc::Part::Toggle), 2);
+    CHECK_EQ(countOf(L, gc::Part::Step), 2);
+    CHECK_EQ(countOf(L, gc::Part::Save), 1);
+    CHECK_EQ(countOf(L, gc::Part::Cancel), 1);
+    CHECK_EQ(countOf(L, gc::Part::Edit), 0);
+    const std::vector<uikit::Placed> side = uikit::placesOf(d, "side");
+    CHECK_EQ(side.size(), size_t(1));
+    if (side.size() == 1)
+        for (const gc::HitBox& b : L.hits)
+            if (b.part == gc::Part::Field || b.part == gc::Part::Toggle || b.part == gc::Part::Step ||
+                b.part == gc::Part::Save || b.part == gc::Part::Cancel) {
+                CHECK(b.box.x >= side[0].box.x - 0.5f && b.box.x + b.box.w <= side[0].box.x + side[0].box.w + 0.5f);
+                CHECK(b.box.y + b.box.h <= side[0].box.y + side[0].box.h + 0.5f);
+            }
+    const std::vector<Rml::Element*> pills = shownOf(d, "gwtg");
+    CHECK_EQ(pills.size(), size_t(2));
+    if (pills.size() == 2) {
+        CHECK(pills[0]->GetComputedValues().background_color() == kChatBlue);  // «Запрошення» on
+        CHECK(pills[1]->GetComputedValues().background_color() == kGreyPill);  // «Вигнання» off
+        for (Rml::Element* e : pills) CHECK(roundEnded(e));
+    }
+    rmlhost::close(d);
+}
+
+// All the server's 20 positions unfolded fit the tab's area, each pressable
+TEST(uikit_guild_all_twenty_positions_fit_unfolded) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::fill(m, frameOf(gc::Tab::Positions, 1, 6, true, 20, [](gc::Show& sh) { sh.unfolded = true; }), iconOf,
+             nullptr, nullptr);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::Position), 20);
+    CHECK_EQ(countOf(L, gc::Part::Unfold), 0);
+    const std::vector<uikit::Placed> area = uikit::placesOf(d, "area");
+    if (area.size() == 1)
+        for (const gc::HitBox& b : L.hits)
+            if (b.part == gc::Part::Position) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
+    rmlhost::close(d);
+    m = gl::Model{};
+    gl::fill(m, frameOf(gc::Tab::Positions, 1, 6, true, 20), iconOf, nullptr, nullptr);
+    d = rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::Position), 4);
+    CHECK_EQ(m.positions.folded, Rml::String("Ще 16 посад без людей"));
+    CHECK_EQ(countOf(L, gc::Part::Unfold), 1);  // «Ще 16 посад без людей» pressable
     rmlhost::close(d);
 }
