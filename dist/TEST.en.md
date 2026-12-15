@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.3 — what's new · 2026-12-15
+
+- Changed: the guild window's (Alt+G) buttons look like the chat's. «Write» and «Invite to the party» on a member's card, «Use», «Change», «Save» and the «+» by a skill are blue buttons with round ends and white words. «Write», «Invite to the party» and «Add to friends» have pictures. The other buttons are grey. The window itself stays as it was and is not see-through.
+
 # uaRO Graphics 3.0.27-beta.2 — what's new · 2026-12-15
 
 - Fixed: the guild window (Alt+G) no longer flashes in the game's old look during «Please wait» on a map change. At every map's start the game makes its own guild window and deletes it at once, but the deleted window was still drawn with the loading screen.
