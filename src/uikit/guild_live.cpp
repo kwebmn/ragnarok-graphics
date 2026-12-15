@@ -51,10 +51,15 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwfk">{{f.a}}</span><span class="gwfv">{{f.b}}<span class="gwon" data-if="f.on"></span></span></div></div><div
   class="gwfr" data-if="info.alliances"><span class="gwfk">{{info.alliesLabel}}</span><div class="gwchs"><span
   class="gwfv" data-if="info.allies.size == 0">{{info.none}}</span><div data-for="a : info.allies"><span
-  class="gwch">{{a}}</span></div></div></div><div class="gwfr" data-if="info.alliances"><span
+  class="gwch" data-if="!info.canBreak">{{a.name}}</span><span class="gwch gwchp" data-if="info.canBreak"
+  data-hit="ally" data-attr-data-index="a.id" data-class-hot="a.hot">{{a.name}}</span></div></div></div><div
+  class="gwfr" data-if="info.alliances"><span
   class="gwfk">{{info.enemiesLabel}}</span><div class="gwchs"><span class="gwfv"
   data-if="info.enemies.size == 0">{{info.none}}</span><div data-for="a : info.enemies"><span
-  class="gwch gwfoe">{{a}}</span></div></div></div></div><div class="gwnt"
+  class="gwch gwfoe" data-if="!info.canBreak">{{a.name}}</span><span class="gwch gwfoe gwchp"
+  data-if="info.canBreak" data-hit="enemy" data-attr-data-index="a.id"
+  data-class-hot="a.hot">{{a.name}}</span></div></div></div><div class="gwrh"
+  data-if="info.relationHint != ''">{{info.relationHint}}</div></div><div class="gwnt"
   data-if="info.subject != '' || info.body != ''"><span
   class="gwntl">{{info.noticeLabel}}</span><span class="gwnts">{{info.subject}}</span><span
   class="gwntb">{{info.body}}</span></div><div data-if="info.gifts.size > 0"><div
@@ -189,7 +194,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-for="h : hints"><span class="gwfi">{{h}}</span></div><div data-for="p : pad"><div class="gwpi"><img
   data-attr-src="p.glyph" data-style-width="p.w + 'px'"
   data-style-height="p.h + 'px'"/><span>{{p.words}}</span></div></div></div></div>
-<div class="gwf gwask" data-if="ask.shown"><span class="gwat">{{ask.title}}</span><div class="gwafd"
+<div class="gwf gwask" data-if="ask.shown"><span class="gwat">{{ask.title}}</span><span class="gwasp"
+  data-if="!ask.field"></span><div class="gwafd" data-if="ask.field"
   data-hit="askfield" data-class-hot="ask.fieldHot"><span class="gwcaret"
   data-if="ask.caret && ask.reason == ''"></span><span class="gwaph"
   data-if="ask.reason == ''">{{ask.placeholder}}</span><span data-if="ask.reason != ''">{{ask.reason}}</span><span
@@ -282,6 +288,12 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("iconH", &GiftV::iconH);
     }
     c.RegisterArray<std::vector<GiftV>>();
+    if (auto e = c.RegisterStruct<RelationV>()) {  // 3.0.27-beta.4
+        e.RegisterMember("id", &RelationV::id);
+        e.RegisterMember("name", &RelationV::name);
+        e.RegisterMember("hot", &RelationV::hot);
+    }
+    c.RegisterArray<std::vector<RelationV>>();
     if (auto e = c.RegisterStruct<InfoV>()) {
         e.RegisterMember("emblem", &InfoV::emblem);
         e.RegisterMember("name", &InfoV::name);
@@ -305,6 +317,8 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("online", &InfoV::online);
         e.RegisterMember("allies", &InfoV::allies);
         e.RegisterMember("enemies", &InfoV::enemies);
+        e.RegisterMember("canBreak", &InfoV::canBreak);  // 3.0.27-beta.4
+        e.RegisterMember("relationHint", &InfoV::relationHint);
         e.RegisterMember("gifts", &InfoV::gifts);
     }
     if (auto e = c.RegisterStruct<MemberRowV>()) {
@@ -471,6 +485,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("fieldHot", &AskV::fieldHot);
         e.RegisterMember("yesHot", &AskV::yesHot);
         e.RegisterMember("noHot", &AskV::noHot);
+        e.RegisterMember("field", &AskV::field);
         e.RegisterMember("title", &AskV::title);
         e.RegisterMember("reason", &AskV::reason);
         e.RegisterMember("placeholder", &AskV::placeholder);
@@ -613,8 +628,10 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     info.allHot = f.allHot;
     for (const gc::FactV& x : iv.facts) info.facts.push_back(PairV{x.label, x.value, x.dot, false});
     for (const gc::PersonV& p : iv.online) info.online.push_back(PairV{p.name, p.job, true, false});
-    for (const std::string& a : iv.allies) info.allies.push_back(a);
-    for (const std::string& a : iv.enemies) info.enemies.push_back(a);
+    for (const gc::RelationV& a : iv.allies) info.allies.push_back(RelationV{a.id, a.name, a.hot});
+    for (const gc::RelationV& a : iv.enemies) info.enemies.push_back(RelationV{a.id, a.name, a.hot});
+    info.canBreak = iv.canBreak;  // 3.0.27-beta.4
+    info.relationHint = iv.relationHint;
     for (const gc::GiftV& g : iv.gifts) {
         GiftV v;
         v.icon = iconOf(g.aegis, small, v.iconW, v.iconH);
@@ -771,8 +788,8 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     no.field = nv.field;
     m.footLeft = f.foot.left;
     m.footGold = f.foot.gold;
-    m.ask = AskV{f.ask.shown, f.ask.caret, f.ask.fieldHot, f.ask.yesHot, f.ask.noHot, f.ask.title, f.ask.reason,
-                 f.ask.placeholder, f.ask.yes, f.ask.no};
+    m.ask = AskV{f.ask.shown, f.ask.caret, f.ask.fieldHot, f.ask.yesHot, f.ask.noHot, f.ask.field, f.ask.title,
+                 f.ask.reason, f.ask.placeholder, f.ask.yes, f.ask.no};
     m.hints.clear();
     for (const std::string& h : f.foot.hints) m.hints.push_back(h);
     m.pad.clear();
@@ -799,7 +816,8 @@ bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
         {"save", gc::Part::Save},         {"cancel", gc::Part::Cancel}, {"allmembers", gc::Part::AllMembers},
         {"mbar", gc::Part::MembersBar},   {"pickbox", gc::Part::PickBox}, {"pick", gc::Part::Pick},
         {"askfield", gc::Part::AskField}, {"askyes", gc::Part::AskYes}, {"askno", gc::Part::AskNo},
-        {"toggle", gc::Part::Toggle},     {"step", gc::Part::Step},     {"unfold", gc::Part::Unfold}};
+        {"toggle", gc::Part::Toggle},     {"step", gc::Part::Step},     {"unfold", gc::Part::Unfold},
+        {"ally", gc::Part::Ally},         {"enemy", gc::Part::Enemy}};
     L.hits.clear();
     for (const auto& [name, part] : kParts)
         for (const Placed& p : placesOf(doc, name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});

@@ -1683,6 +1683,10 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
              border-radius: 0.8333rem; font-size: 0.9583rem; border: 0.0833rem #4cc77766; color: #a9e2b3;
              background-color: #4cc77714; box-sizing: border-box; white-space: nowrap; }
 .gdw .gwch.gwfoe { border-color: #e06b6b66; color: #f0a5a5; background-color: #e06b6b14; }
+.gdw .gwch.gwchp.hot { background-color: #4cc77733; }  /* 3.0.27-beta.4: the master's - pressable */
+.gdw .gwch.gwfoe.gwchp.hot { background-color: #e06b6b33; }
+.gdw .gwrh { display: block; margin: 0.3333rem 0.3333rem 0 0.3333rem; font-size: 0.9167rem; color: #7e889a; }
+.gdw .gwasp { display: block; flex: 1; }
 .gdw .gwnt { display: block; margin: 1.1667rem 0.3333rem 0 0.3333rem; padding: 0.8333rem 1rem; border-radius: 0.5833rem;
              border: 0.0833rem #c9a55b73; background-color: #c9a55b1f; }
 .gdw .gwnt.gwnt0 { margin: 0.3333rem 0 0 0; }

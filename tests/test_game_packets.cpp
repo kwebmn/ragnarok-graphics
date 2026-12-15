@@ -70,6 +70,14 @@ TEST(game_packets_invitations_and_a_trade) {
     const packets::Event fe = packets::parse(friendAsk.data(), friendAsk.size());
     if (const auto* x = std::get_if<packets::FriendRequest>(&fe)) CHECK_EQ(x->from, std::string("Sage"));
     else CHECK(false);
+    // 3.0.27-beta.4: another guild's master asks for an alliance (0x0171: the asker's account, its guild's name)
+    std::vector<uint8_t> ally = packet(0x0171, 30);
+    put32(ally, 2, 2000777);
+    putText(ally, 6, "Nightfall");
+    const packets::Event ae = packets::parse(ally.data(), ally.size());
+    if (const auto* x = std::get_if<packets::AllianceAsk>(&ae))
+        CHECK(x->account == 2000777 && x->guild == "Nightfall");
+    else CHECK(false);
 }
 
 TEST(game_packets_a_name_without_its_end_stops_at_24) {

@@ -15,7 +15,9 @@ constexpr uint32_t kBlack = 0x000000;
 
 }  // namespace
 
-bool request(Kind k) { return k == Kind::Trade || k == Kind::Party || k == Kind::Guild || k == Kind::Friend; }
+bool request(Kind k) {
+    return k == Kind::Trade || k == Kind::Party || k == Kind::Guild || k == Kind::Friend || k == Kind::Alliance;
+}
 
 bool input(Kind k) { return k == Kind::Number || k == Kind::Text || k == Kind::Count; }
 

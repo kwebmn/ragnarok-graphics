@@ -26,6 +26,10 @@ struct GuildInvite {  // 0x016a: <guild id>.L <guild>.24B
     uint32_t id = 0;
     std::string guild;
 };
+struct AllianceAsk {  // 3.0.27-beta.4: 0x0171 <asker's account>.L <its guild>.24B - another guild asks for an alliance
+    uint32_t account = 0;
+    std::string guild;
+};
 struct FriendRequest {  // 0x0207: <account>.L <char>.L <nick>.24B
     uint32_t account = 0;
     std::string from;
@@ -255,7 +259,8 @@ using Event = std::variant<std::monostate, Whisper, PartyInvite, TradeRequest, G
                            Vanish, SkillCast, Hit, PartyList, PartyMember, PartyLeft, PartyHp, PartyChat, GuildChat,
                            Chat, Status, Pickup, StatusLong, Casting, Appear, PartyPos, ActorInfo, NpcSay, NpcMenu,
                            StorageCount, ShopSign, Viewpoint, GuildPos, ActorName, RoomSign, PartyExp, ShopSold,
-                           ServerList, Cutin, ProduceList, OwnChat, Announce, WhisperResult, WhisperList>;
+                           ServerList, Cutin, ProduceList, OwnChat, Announce, WhisperResult, WhisperList,
+                           AllianceAsk>;
 
 // A packet as the game took it, `size` bytes of it readable: one of the above, or nothing (another packet, one cut
 // short or naming more bytes than there are).

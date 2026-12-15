@@ -15,7 +15,10 @@ namespace uagfx::askcard {
 // 3.0.11-beta.151: the game's messages too (UIWindowMgr::ErrorMsg's box - OK, Yes and No, OK and Cancel - and its
 // wait with no button: «Unregistered ID ...», «Please wait...»)
 // 3.0.11-beta.155: the game's «how many» window (UI window 0xF) - a number with OK and cancel and quick choices
-enum class Kind : uint8_t { Trade, Party, Guild, Friend, Number, Text, Message, Question, Choice, Wait, Count };
+// 3.0.27-beta.4: another guild's alliance asked for (UI window 0x48) - answered by our own 0x0172
+enum class Kind : uint8_t {
+    Trade, Party, Guild, Friend, Number, Text, Message, Question, Choice, Wait, Count, Alliance
+};
 bool request(Kind k);  // accept and decline
 bool input(Kind k);    // an NPC's number or words (or a count) with the game's field and its OK
 enum class Button : uint8_t { Accept, Decline, Ok, Yes, No, Cancel };

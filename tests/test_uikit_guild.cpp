@@ -140,7 +140,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int
     sh.editing = tab == gc::Tab::Notice;
     f.notice = gc::noticeView(d, sh, t, 10, 20);
     f.foot = gc::footOf(sh, t, 2, master);
-    f.ask = gc::askOf(g, ms, sh, t);
+    f.ask = gc::askOf(g, ms, d, sh, t);
     return f;
 }
 
@@ -528,6 +528,7 @@ TEST(uikit_guild_asks_at_the_foot) {
     f.ask.yes = "Вигнати";
     f.ask.no = "Скасувати";
     f.ask.caret = true;
+    f.ask.field = true;
     gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
     std::string error;
     Rml::ElementDocument* d =
@@ -623,4 +624,28 @@ TEST(uikit_guild_all_twenty_positions_fit_unfolded) {
     CHECK_EQ(m.positions.folded, Rml::String("Ще 16 посад без людей"));
     CHECK_EQ(countOf(L, gc::Part::Unfold), 1);  // «Ще 16 посад без людей» pressable
     rmlhost::close(d);
+}
+
+// 3.0.27-beta.4: the master's allies and enemies on «Інформація» pressable (each by its guild's id), a member's not
+TEST(uikit_guild_the_masters_alliances_pressable) {
+    for (const bool master : {true, false}) {
+        static gl::Model m;
+        m = gl::Model{};
+        gl::Frame f = frameOf(gc::Tab::Info, 1, 6, master);
+        f.info.alliances = true;
+        f.info.allies = {gc::RelationV{7, "Nightfall", false}, gc::RelationV{9, "Dawn", false}};
+        f.info.enemies = {gc::RelationV{8, "Red Lotus", true}};
+        f.info.canBreak = master;
+        gl::fill(m, f, iconOf, nullptr, nullptr);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        gc::Layout L = gc::layout(1920, 1080, 1);
+        CHECK(gl::refit(d, L));
+        CHECK_EQ(countOf(L, gc::Part::Ally), master ? 2 : 0);
+        CHECK_EQ(countOf(L, gc::Part::Enemy), master ? 1 : 0);
+        CHECK_EQ(shownOf(d, "gwch").size(), size_t(3));  // each seen either way
+        rmlhost::close(d);
+    }
 }

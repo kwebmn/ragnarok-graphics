@@ -270,7 +270,14 @@ InfoView infoView(const Info& g, const std::vector<Member>& members, const guild
             if (const guildtabs::Position* p = positionOf(d, x.position))
                 v.facts.push_back(FactV{t.yourTax, fmt(t.yourTaxValue, {std::to_string(p->tax), nameOf(*p, t)}), false});
     v.alliances = d.alliancesSeen;
-    for (const guildtabs::Alliance& a : d.alliances) (a.enemy ? v.enemies : v.allies).push_back(a.name);
+    // 3.0.27-beta.4: the master's pressable - an alliance or an enmity ended (asked at the foot first)
+    v.canBreak = isMaster(sh.rights);
+    for (const guildtabs::Alliance& a : d.alliances)
+        (a.enemy ? v.enemies : v.allies)
+            .push_back(RelationV{a.guild, a.name,
+                                 v.canBreak && sh.hover.part == (a.enemy ? Part::Enemy : Part::Ally) &&
+                                     sh.hover.index == a.guild});
+    if (v.canBreak && !d.alliances.empty()) v.relationHint = t.relationHint;
     v.alliesLabel = t.allies;
     v.enemiesLabel = t.enemies;
     v.subject = d.subject;
@@ -442,19 +449,31 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
     return v;
 }
 
-AskV askOf(const Info& g, const std::vector<Member>& members, const Show& sh, const Texts& t) {
+AskV askOf(const Info& g, const std::vector<Member>& members, const guildtabs::Data& d, const Show& sh,
+           const Texts& t) {
     AskV a;
     if (sh.ask == Ask::None) return a;
-    const Member* m = nullptr;
-    for (const Member& x : members)
-        if (x.character == sh.asked) m = &x;
-    if (!m) return a;
-    const bool expel = sh.ask == Ask::Expel;
+    if (sh.ask == Ask::Ally || sh.ask == Ask::Enemy) {  // an alliance or an enmity ended: the guild still so
+        const bool enemy = sh.ask == Ask::Enemy;
+        const guildtabs::Alliance* r = nullptr;
+        for (const guildtabs::Alliance& x : d.alliances)
+            if (x.guild == int(sh.asked) && x.enemy == enemy) r = &x;
+        if (!r) return a;
+        a.title = fmt(enemy ? t.breakEnemyAsk : t.breakAllyAsk, {r->name});
+        a.yes = enemy ? t.breakEnemyDo : t.breakAllyDo;
+    } else {
+        const Member* m = nullptr;
+        for (const Member& x : members)
+            if (x.character == sh.asked) m = &x;
+        if (!m) return a;
+        const bool expel = sh.ask == Ask::Expel;
+        a.field = true;
+        a.title = expel ? fmt(t.expelAsk, {m->name}) : fmt(t.leaveAsk, {g.name});
+        a.yes = expel ? t.expelDo : t.leaveDo;
+    }
     a.shown = true;
-    a.title = expel ? fmt(t.expelAsk, {m->name}) : fmt(t.leaveAsk, {g.name});
     a.reason = sh.reason;
     a.placeholder = t.reasonHint;
-    a.yes = expel ? t.expelDo : t.leaveDo;
     a.no = t.cancel;
     a.caret = sh.caret;
     a.fieldHot = sh.hover.part == Part::AskField;
