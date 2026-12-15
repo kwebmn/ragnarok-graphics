@@ -129,7 +129,7 @@ std::vector<Item> menu(Tab t, const Entry& e, bool leader, bool elsewhere, bool 
     return out;
 }
 
-bool nameInvite(Tab t, bool probe, bool inParty) { return t == Tab::Party && probe && inParty; }
+bool nameInvite(Tab t, bool inParty) { return t == Tab::Party && inParty; }
 
 bool nameCreate(Tab t, bool inParty) { return t == Tab::Party && !inParty; }
 

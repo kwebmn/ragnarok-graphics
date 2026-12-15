@@ -105,9 +105,6 @@ struct VendRowView {
     bool canMore = true, dear = false;  // 3.0.23-beta.1: + would add one; the zeny does not pay for one more
 };
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.18: [interface] vend_packets
-
 struct State {
     uilive::Window live;  // 3.0.18-beta.81
     std::vector<VendRowView> rowViews;
@@ -355,13 +352,6 @@ void refresh() {  // the purchase window's own list and total made again from th
 void more(State& s, int row, int many) {
     if (row < 0 || row >= int(s.things.size()) || !knownFunctions(s)) return;
     const vs::Row& r = s.things[size_t(row)].row;
-    if (!g_packets && vs::sameNumberChosen(s.rows, row)) {  // 3.0.25-beta.27: the game's own list holds one place a
-        s.refusedHint = say(settings::Text::VendOneOfSame);  // number - its «Купити» would buy the other one twice
-        s.refusedAt = GetTickCount64();
-        if (s.told++ < 40) LOG_INFO("vending: #%d + refused - another of its number in the game's own purchase", r.id);
-        s.key.clear();
-        return;
-    }
     const long long sum = vs::total(s.rows), zeny = int32_t(read32(kZeny));
     int n = 0;
     vs::Row probe = s.rows[size_t(row)];
@@ -426,14 +416,10 @@ void press(State& s, int id) {
     s.key.clear();
 }
 
-// 3.0.24-beta.18 (items via packets, stage 4 «Лавка»; [interface] vend_packets): «Купити» - the chosen things in
-// our own purchasereq (0x0134: the merchant's account, {amount, place}); off - the game's own purchase window's button
+// 3.0.24-beta.18 (items via packets, stage 4 «Лавка»): «Купити» - the chosen things in our own purchasereq (0x0134:
+// the merchant's account, {amount, place}); the game's own purchase window's button gone 3.0.26-beta.32
 void buy(State& s, const char* by) {
     if (!(vs::total(s.rows) > 0 && vs::total(s.rows) <= s.show.zeny)) return;
-    if (!g_packets) {
-        press(s, kBuyButton);
-        return;
-    }
     const uint32_t things = thingsWindow();
     const uint32_t merchant = things ? read32(things + kShopAccount) : 0;
     const itempackets::Pairs rows = vs::picks(s.rows);  // 3.0.25-beta.27: each chosen place its own
@@ -489,16 +475,15 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     readShop(s);
     if (account != s.chosenShop) seedChosen(s, account);  // 3.0.25-beta.27
     s.show.zeny = int32_t(read32(kZeny));
-    if (g_packets) {  // 3.0.24-beta.18: our purchase's answer - the things came: the shop closed by its own cancel;
-        itemnet::frame();  // refused or unanswered: why, in the hint's place
-        const int answer = itemnet::takeVendAnswer();
-        if (answer == 0) {
-            press(s, kCancelButton);
-        } else if (answer != -2) {
-            s.refusedHint = itemnet::lastWords();
-            s.refusedAt = GetTickCount64();
-            s.key.clear();
-        }
+    // 3.0.24-beta.18: our purchase's answer - the things came: the shop closed by its own cancel; refused or
+    // unanswered: why, in the hint's place
+    itemnet::frame();
+    if (const int answer = itemnet::takeVendAnswer(); answer == 0) {
+        press(s, kCancelButton);
+    } else if (answer != -2) {
+        s.refusedHint = itemnet::lastWords();
+        s.refusedAt = GetTickCount64();
+        s.key.clear();
     }
     s.layout = vs::layout(targetWidth, targetHeight, s.scale, s.rows.size());
     s.show.scroll = std::clamp(s.show.scroll, 0, vs::mostScroll(s.layout, s.rows.size()));
@@ -607,8 +592,7 @@ static void liveFrame(State& s) {
         v.price = vs::money(r.price) + " z";
         v.chosen = r.chosen;
         const vs::Refusal why = vs::refusal(r, vs::total(s.rows), s.show.zeny);  // 3.0.23-beta.1
-        // 3.0.25-beta.27: without our packet a second place of one number refused (the game's list holds one)
-        v.canMore = why == vs::Refusal::None && (g_packets || !vs::sameNumberChosen(s.rows, int(i)));
+        v.canMore = why == vs::Refusal::None;
         v.dear = why == vs::Refusal::Zeny;
         if (r.icon && r.icon->width > 0) v.icon = uaui::picture(r.icon, uaui::stamp(r.icon), s.iconPrev[r.icon]);
         rows.push_back(v);

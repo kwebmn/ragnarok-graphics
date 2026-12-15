@@ -81,9 +81,6 @@ using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.8: [interface] cart_packets
-
 struct State {
     iw::BarDrag bar;  // 3.0.18-beta.204: the scroll bar held
     // 3.0.18-beta.156 (the owner: the storage's picks, and so everywhere): the things picked, those being taken
@@ -383,38 +380,20 @@ const char* move(itemactions::Kind k, int index, int count, bool howMany, settin
                                             : "not sent (items via packets)";
 }
 
-// A cart thing into the bag at once, as a drag of it let go over «Речі»: the game's drag of it begun (0x59) and given
-// to the game's «Речі» window's drop (made first when not open) - the game's count window for a stack
+// A cart thing into the bag at once - our own packet (3.0.24-beta.8; the game's drag through its «Речі» window gone
+// 3.0.26-beta.32)
 const char* take(State& s, const iw::Item& it, bool howMany = false) {
-    if (g_packets) {  // 3.0.24-beta.8
-        s.readAt = 0;
-        return move(itemactions::Kind::FromCart, it.index, it.count, howMany, settings::Text::CountBag);
-    }
-    const uint32_t mode = modeNow();
-    if (!mode) return "not taken (the game mode not found)";
-    if (!modeMsg(cw::kDragMsg, it.index, 0) || int(read32(mode + kDragInfo)) != cw::kDragKind)
-        return "not taken (the game began no drag of it)";
-    if (!itemswin::giveDrag(mode + kDragInfo)) {
-        modeMsg(kEndDragMsg, 0, 0);
-        return "not taken (the game's «Речі» window not made)";
-    }
     s.readAt = 0;
-    return it.count > 1 ? "given to the game's «Речі» window's drop (its count window)" : "taken into the bag";
+    return move(itemactions::Kind::FromCart, it.index, it.count, howMany, settings::Text::CountBag);
 }
 
-// The pressed thing let go after a drag: the game's drag of it begun (0x59, as its own window's press) and let go at
-// once where the cursor is (0x12): over «Речі» or «Склад» their drops take it
+// The pressed thing let go after a drag (3.0.24-beta.8): over «Склад» - into it; anywhere else - into the bag
 const char* dropAt(const iw::Item& it) {
     int cx = 0, cy = 0;
     if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (g_packets) {  // 3.0.24-beta.8: over «Склад» - into it; anywhere else - into the bag
-        if (storagewin::over(cx, cy))
-            return move(itemactions::Kind::CartToStorage, it.index, it.count, true, settings::Text::CountStorage);
-        return take(state(), it, true);
-    }
-    if (!modeMsg(cw::kDragMsg, it.index, 0)) return "not dropped (the game mode not found)";
-    modeMsg(kDropMsg, cx, cy);
-    return "let go through the game's own drop";
+    if (storagewin::over(cx, cy))
+        return move(itemactions::Kind::CartToStorage, it.index, it.count, true, settings::Text::CountStorage);
+    return take(state(), it, true);
 }
 
 bool card(const State& s, size_t at) {
@@ -512,8 +491,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     if (!s.shown) s.readAt = 0;
     if (now - s.readAt >= kReadMs || read32(kCartCount) != s.countRead) {
         s.readAt = now;
-        if (g_packets) readCartPackets(s);  // 3.0.24-beta.8
-        else readCart(s);
+        readCartPackets(s);  // 3.0.24-beta.8
         stashwatch::note(stashbook::Kind::Cart, s.items, s.codePage);  // 3.0.11-beta.286
         stashwatch::prices(s.items);  // 3.0.11-beta.287: the site's market in the tips
     }
@@ -623,7 +601,7 @@ bool drop(int x, int y, uint32_t drag) {
     if (!s.shown || s.k <= 0) return false;
     const float tx = float(x) * s.k - float(s.layout.x), ty = float(y) * s.k - float(s.layout.y);
     if (!s.layout.glass.contains(tx, ty)) return false;
-    if (g_packets && drag && read32(drag) == 1) {  // 3.0.24-beta.8: a bag thing's drag - our own packet
+    if (drag && read32(drag) == 1) {  // 3.0.24-beta.8: a bag thing's drag - our own packet
         const int place = int(read32(drag + 4)), count = int(read32(drag + 0x10));
         modeMsg(kEndDragMsg, 0, 0);
         const char* did = move(itemactions::Kind::ToCart, place, count, true, settings::Text::CountCart);
@@ -889,18 +867,10 @@ int idAtPlace(int index) {  // 3.0.18-beta.156
 
 bool put(int index, int count) {  // 3.0.18-beta.156: a bag thing into the cart, as a drag of it let go over it
     State& s = state();
-    if (g_packets && s.shown) {  // 3.0.24-beta.8: our own packet, the whole of it
-        s.readAt = 0;
-        return itemnet::ask(itemactions::Kind::ToCart, uint16_t(index), uint32_t(std::max(1, count))) ==
-               itemactions::Result::Sent;
-    }
-    const uint32_t window = s.shown ? gameWindow() : 0;
-    const uint32_t mode = modeNow();
-    if (!window || !mode || read32(read32(window) + kDropSlot) != kCartDrop) return false;
-    if (!modeMsg(kBagDragMsg, index, count) || read32(mode + kDragInfo) != 1) return false;
-    reinterpret_cast<DropFn>(uintptr_t(kCartDrop))(window, 0, 0, mode + kDragInfo);
-    s.readAt = 0;
-    return true;
+    if (!s.shown) return false;
+    s.readAt = 0;  // 3.0.24-beta.8: our own packet, the whole of it
+    return itemnet::ask(itemactions::Kind::ToCart, uint16_t(index), uint32_t(std::max(1, count))) ==
+           itemactions::Result::Sent;
 }
 
 // 3.0.21-beta.13: the things picked now (Ctrl, Shift, Ctrl+A) - the key hints' picks learned

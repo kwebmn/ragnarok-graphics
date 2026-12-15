@@ -47,9 +47,6 @@
 namespace uagfx::win::tradewin {
 namespace {
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.24: [interface] trade_packets - the buttons by our own packets
-
 namespace tw = uagfx::tradewin;
 namespace iw = uagfx::itemwin;
 
@@ -295,17 +292,17 @@ void place(State& s) {
     s.layout.y = int(std::lround(s.fy * float(roomY)));
 }
 
-// One of the game's window's own buttons pressed; «OK» and the zeny field's arrow add its field's words to the zeny
-// offered - the zeny typed less what is offered put there first (the field empty again after the arrow)
+// One of the game's window's own buttons pressed (3.0.24-beta.24: «Готово», «Обмін» and «Скасувати» our own packets);
+// the zeny field's arrow adds its field's words to the zeny offered - the zeny typed less what is offered put there
+// first (the field empty again after the arrow)
 const char* pressOwn(State& s, int button);
 
 const char* press(State& s, int button) {
     const uint32_t window = gameWindow();
     if (!window || read32(read32(window) + kSendMsgSlot) != kTradeSendMsg) return "the game's trade window not found";
-    if (g_packets && (button == kOkButton || button == kTradeButton || button == kCancelButton))
-        return pressOwn(s, button);  // 3.0.24-beta.24
+    if (button == kOkButton || button == kTradeButton || button == kCancelButton) return pressOwn(s, button);
     const uint32_t edit = read32(window + kZenyEdit);
-    const bool zeny = button == kOkButton || button == kZenyButton;
+    const bool zeny = button == kZenyButton;
     // 3.0.25-beta.18 (R-U5M8GQ): the zeny field's own class's SetText (0x4431C0) - the name field's (0x446210) was
     // looked for, never there: the game offered what its own field held («1 або 10 зені»)
     const uint32_t setText = edit ? gameedit::setTextFor(read32(read32(edit) + gameedit::kSetTextSlot)) : 0;
@@ -320,7 +317,7 @@ const char* press(State& s, int button) {
         if (s.told++ < 30)
             LOG_ERROR("trade: the game's zeny field %s - the zeny typed not offered",
                       edit ? "has a SetText not known" : "not there");
-        if (button == kZenyButton) return "the game's zeny field not known";
+        return "the game's zeny field not known";
     }
     reinterpret_cast<SendMsgFn>(uintptr_t(kTradeSendMsg))(window, 0, kButtonMsg, button, 0, 0);
     if (button == kZenyButton && editable && gameWindow() == window && read32(window + kZenyEdit) == edit)
@@ -334,7 +331,7 @@ const char* press(State& s, int button) {
     return "pressed";
 }
 
-// 3.0.24-beta.24 ([interface] trade_packets, the testers' box): «Готово», «Обмін» and «Скасувати» by our own packets
+// 3.0.24-beta.24 (built in 3.0.26-beta.31): «Готово», «Обмін» and «Скасувати» by our own packets
 // (0x00eb, 0x00ef, 0x00ed) - the server answers both sides (0x00ec, 0x00f0, 0x00ee) and the game follows them. The
 // zeny typed is offered first by the game's own field's arrow: the game keeps what it offered and takes it from the
 // zeny shown at the server's 0x00ea (uaRO.exe 0x586cf6), so a packet of ours would leave its sums wrong; the things

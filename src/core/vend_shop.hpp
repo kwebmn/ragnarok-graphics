@@ -40,7 +40,6 @@ long long total(const std::vector<Row>& rows);                   // each chosen 
 // «Купити» by our own packet bought every one of them
 using Chosen = std::map<int, int>;  // a place's count
 void applyChosen(std::vector<Row>& rows, Chosen& chosen);  // each row's by its place; past the stock trimmed, gone out
-bool sameNumberChosen(const std::vector<Row>& rows, int row);  // another place of its number is in the purchase
 itempackets::Pairs picks(const std::vector<Row>& rows);         // our own purchase packet's {place, count}
 // 3.0.24-beta.21 (the spec's «Лавка торговця»: «вес после покупки»): the character's weight with the chosen things (a
 // thing of unknown weight adds nothing); too heavy past `most` (0: not known - never)

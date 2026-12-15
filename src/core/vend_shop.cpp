@@ -50,14 +50,6 @@ void applyChosen(std::vector<Row>& rows, Chosen& chosen) {
     chosen = std::move(kept);
 }
 
-bool sameNumberChosen(const std::vector<Row>& rows, int row) {
-    if (row < 0 || row >= int(rows.size())) return false;
-    const Row& me = rows[size_t(row)];
-    for (const Row& r : rows)
-        if (r.chosen > 0 && r.id == me.id && r.index != me.index) return true;
-    return false;
-}
-
 itempackets::Pairs picks(const std::vector<Row>& rows) {
     itempackets::Pairs out;
     for (const Row& r : rows)

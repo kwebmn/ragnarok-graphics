@@ -535,27 +535,16 @@ void closeGameWindow() {
         reinterpret_cast<SendMsgFn>(uintptr_t(kEquipSendMsg))(window, 0, kButtonMsg, kCloseButton, 0, 0);
 }
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.20: [interface] items_packets
-
 void takeOff(State& s, int slot, const char* by) {
     if (slot < 0 || slot >= ew::kSlots) return;
     const ew::Worn& w = s.data.slots[slot];
     if (w.index <= 0) return;
-    if (g_packets) {  // 3.0.24-beta.20: our own packet; the slot waits for the server's answer
-        const itemactions::Result r = itemnet::unequip(uint16_t(w.index));
-        s.readAt = 0;
-        if (s.told++ < 20)
-            LOG_INFO("equip: %s takes off #%d (index %d) by our own packet - %s", by, w.id, w.index,
-                     r == itemactions::Result::Sent ? "sent" : "not sent");
-        return;
-    }
-    const int number = ew::bitIndex(ew::kBits[slot]);
-    const bool sent = number >= 0 && modeMsg(kTakeOffMsg, number, 0, 0);
+    // 3.0.24-beta.20: our own packet; the slot waits for the server's answer (the game mode's 0x15 gone 3.0.26-beta.32)
+    const itemactions::Result r = itemnet::unequip(uint16_t(w.index));
     s.readAt = 0;
     if (s.told++ < 20)
-        LOG_INFO("equip: %s takes off #%d from the slot %d %s", by, w.id, number,
-                 sent ? "(the game mode's 0x15, as its own window)" : "- not sent");
+        LOG_INFO("equip: %s takes off #%d (index %d) by our own packet - %s", by, w.id, w.index,
+                 r == itemactions::Result::Sent ? "sent" : "not sent");
 }
 
 // 3.0.18-beta.154: the sets' file - uaro-graphics\equip-sets\<the character's name as hex>.txt, «#1» before each
@@ -1221,7 +1210,6 @@ void beforeGameDraw() {
     if (!s.on || !inGameWorld()) return;
     if (const uint32_t window = gameWindow()) hold(s, window, true);
 }
-
 
 bool box(int& x, int& y, int& w, int& h) {  // 3.0.11-beta.109
     const State& s = state();

@@ -199,9 +199,6 @@ std::string wordsOf(uint32_t edit, unsigned codePage) {
     return raw.empty() ? "" : utf8Of(widened(raw, codePage));
 }
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.23: [interface] vend_open_packets - the shop opened by our own packet
-
 // 3.0.24-beta.23 (the spec's «Відкрити лавку»: «цены запоминаются»): the prices put on things, by the thing's number,
 // kept in uaro-graphics\vend-prices.txt (core/vend_prices)
 vendprices::Prices& prices() {
@@ -385,11 +382,9 @@ void button(State& s, int which) {
     if (!window) return;
     if (which == kOk) {
         remember(s);  // 3.0.24-beta.23
-        if (g_packets) return openOwn(s, window);
+        return openOwn(s, window);  // our own packet (the game's own «Відкрити лавку» gone 3.0.26-beta.32)
     }
-    if (s.told++ < 30)
-        LOG_INFO("vend setup: %s - the window's 0x%X", which == kOk ? "«Відкрити лавку» (the game checks the prices)"
-                                                                     : "«Скасувати»", unsigned(which));
+    if (s.told++ < 30) LOG_INFO("vend setup: «Скасувати» - the window's 0x%X", unsigned(which));
     reinterpret_cast<SendMsgFn>(uintptr_t(kSaleSend))(window, 0, kButtonMsg, which, 0, 0);
     s.key.clear();
 }
