@@ -8,21 +8,33 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.26-beta.36 (the night login's MCP check 15.12 05:04: the server's line a full row in «Усі», none in
+        // «Події»; no «Server» tab and no «Шепіт» number - the .27 card's rest seen)
+        {"server_whisper_event_26b36", "3.0.26-beta.36", "interface.chat",
+         {"The server's whisper at a night entry: in «Events»",
+          "Шепіт сервера під час нічного входу: у «Події»",
+          "Шёпот сервера при ночном входе: в «События»"},
+         {"Enter the game at night (the server says «Night Mode is already active» by a whisper from «Server»): the "
+          "line in «Events», and in «All» dim with the entry's short lines («… has logged in.», «Invisible: On»). No "
+          "«Server» tab and no number on «Whisper» - seen 15.12.",
+          "Увійдіть у гру вночі (сервер каже «Night Mode is already active» шепотом від «Server»): рядок у «Події», "
+          "а в «Усі» — тьмяний разом із короткими рядками входу («… has logged in.», «Invisible: On»). Вкладки "
+          "«Server» і числа на «Шепіт» немає — бачили 15.12.",
+          "Войдите в игру ночью (сервер говорит «Night Mode is already active» шёпотом от «Server»): строка в "
+          "«События», а во «Все» — тусклая вместе с короткими строками входа («… has logged in.», «Invisible: On»). "
+          "Вкладки «Server» и числа на «Шёпот» нет — видели 15.12."}},
         // 3.0.26-beta.35 (the MCP check 15.12 04:24: the experience strip's tip over the chat's whisper name field -
         // the tip's band reached the line's lowest 12 px)
         {"exp_tip_band_26b35", "3.0.26-beta.35", "interface.exp_bars",
-         {"The experience strip's tip: not over the chat's line",
-          "Підказка смужки досвіду: не над рядком чату",
-          "Подсказка полоски опыта: не над строкой чата"},
-         {"Rest the mouse on the chat's line at its lowest edge, just over the experience strip: no tip («Base N % · "
-          "…») over the line. On the strip itself the tip shows over the chat, whole. The same with «Items» moved down "
-          "to the strip: no tip over the window.",
-          "Затримайте мишу на рядку чату біля його нижнього краю, просто над смужкою досвіду: підказки («Base N % · "
-          "…») над рядком немає. На самій смужці підказка видна над чатом повністю. Так само з «Речі», посунутими до "
-          "смужки: над вікном підказки немає.",
-          "Задержите мышь на строке чата у её нижнего края, прямо над полоской опыта: подсказки («Base N % · …») над "
-          "строкой нет. На самой полоске подсказка видна над чатом целиком. Так же с «Вещи», сдвинутыми к полоске: над "
-          "окном подсказки нет."}},
+         {"The experience strip's tip: not over a window",
+          "Підказка смужки досвіду: не над вікном",
+          "Подсказка полоски опыта: не над окном"},
+         {"Left to see (the chat's line seen 15.12): move «Items» down to the experience strip and rest the mouse on "
+          "the window's lowest edge, just over the strip: no tip («Base N % · …») over the window.",
+          "Лишилося побачити (рядок чату бачили 15.12): посуньте «Речі» вниз до смужки досвіду й затримайте мишу на "
+          "нижньому краї вікна, просто над смужкою: підказки («Base N % · …») над вікном немає.",
+          "Осталось увидеть (строку чата видели 15.12): сдвиньте «Вещи» вниз к полоске опыта и задержите мышь на "
+          "нижнем краю окна, прямо над полоской: подсказки («Base N % · …») над окном нет."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts - 1-3 settings, 4 gone, 5 kept, 6-13 built in)
         {"trials_3d_26b31", "3.0.26-beta.31", "",
          {"3D view: shadows, fuller crowns, crowns with a body - now rows of Alt+O",
@@ -124,23 +136,6 @@ const std::vector<Check>& all() {
           "(alberta 167 162) с «Современной водой»: кадров больше, чем было, без мелкой ряби; в moc_pryd01 89 80 "
           "дальние факелы горят, но не освещают вокруг. «Держать частоту кадров» включено: где кадров меньше, "
           "сначала уходит сглаживание (MSAA 4× → 2× → выкл.), потом «Современная вода», и кадры возвращаются."}},
-        // 3.0.26-beta.27 (the MCP check 15.12: the server's «Night Mode is already active» made a «Server» tab at each
-        // entry)
-        {"server_whisper_26b27", "3.0.26-beta.27", "interface.chat_person_tabs",
-         {"The server's own whisper at the entry: no «Server» tab",
-          "Власний шепіт сервера під час входу: без вкладки «Server»",
-          "Собственный шёпот сервера при входе: без вкладки «Server»"},
-         {"Enter the game at night (the server says «Night Mode is already active» by a whisper from «Server»): no "
-          "«Server» tab after «Whisper» and no number on «Whisper»; the line in «All» as one dim row with the game's "
-          "short ones, and in «Events». Before, each entry made a «Server 1» tab that pushed the own tabs and «+» "
-          "out of the row.",
-          "Увійдіть у гру вночі (сервер каже «Night Mode is already active» шепотом від «Server»): після «Шепіт» "
-          "немає вкладки «Server», на «Шепіт» немає числа; рядок в «Усі» — одним тьмяним рядком із короткими рядками "
-          "гри, і в «Події». Раніше кожен вхід давав вкладку «Server 1», що витісняла свої вкладки й «+» з ряду.",
-          "Войдите в игру ночью (сервер говорит «Night Mode is already active» шёпотом от «Server»): после «Шёпот» "
-          "нет вкладки «Server», на «Шёпот» нет числа; строка во «Все» — одной тусклой строкой с короткими строками "
-          "игры, и в «События». Раньше каждый вход давал вкладку «Server 1», которая вытесняла свои вкладки и «+» из "
-          "ряда."}},
         // 3.0.24-beta.158 (6.12, the owner's «давай» to my offer to cut it to what is still open): 156
         // checks cut to 29 - out the ones seen working (in the game, over MCP, by his logs or his word), the ones a
         // later beta redid, the windows he uses every day in the dark theme and two released in 3.0.23; the small ones
