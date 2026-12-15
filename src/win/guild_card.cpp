@@ -1396,8 +1396,10 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
             const char c = char(byte);
             if (MultiByteToWideChar(CP_ACP, 0, &c, 1, &w, 1) == 1) {
                 const std::string add = utf8Of(std::wstring(1, w));
-                if (asking) {
-                    if (gameBytes(f + add, s.codePage, guildtabs::kReasonMost + 1).size() <= guildtabs::kReasonMost)
+                if (asking) {  // only a question with the reason's field (an alliance's end, the emblem: none)
+                    const bool field = sh.ask == gc::Ask::Expel || sh.ask == gc::Ask::Leave;
+                    if (field &&
+                        gameBytes(f + add, s.codePage, guildtabs::kReasonMost + 1).size() <= guildtabs::kReasonMost)
                         f += add;
                 } else if (posEdit && sh.pos.field == 1) {  // 3.0.27-beta.4: the tax's digits, 0-50
                     if (byte >= '0' && byte <= '9') sh.pos.tax = gc::taxTyped(sh.pos.tax, byte - '0');
