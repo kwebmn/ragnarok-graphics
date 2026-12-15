@@ -105,6 +105,9 @@ Do route(Key k, const Facts& f) {
     // (the words next, the walk mode's typing opened with a name typed), not the game's own Tab: that one moved the
     // caret with the walk mode's typing shut, and the words typed next walked
     if (k == Key::Tab && f.nameField && !f.searching) return Do::Channel;
+    // 3.0.26-beta.31 (the owner 15.12: «ок, делай»): Enter there too with a name typed and no words - the words next;
+    // words typed: the game's Enter sends them to the name; no name: it leaves the line as before
+    if (k == Key::Enter && f.nameField && f.nameTyped && f.lineEmpty && !f.searching) return Do::Channel;
     switch (owner(f)) {
         case Owner::Window: return Do::Pass;
         case Owner::Chat: return f.searching ? searching(k) : withCaret(k, f);

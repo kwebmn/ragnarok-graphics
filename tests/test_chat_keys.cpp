@@ -265,3 +265,31 @@ TEST(chat_keys_tab_in_the_name_field_is_the_chats) {
     f.nameField = false;  // a count's, a login's field: the window's Tab
     CHECK(route(Key::Tab, f) == Do::Pass);
 }
+
+// 3.0.26-beta.31 (the owner 15.12: «ок, делай» - Enter in the whisper's name field as Tab): a name typed and no words -
+// Enter is the chat's channel step (the words next, the walk mode's typing opened); words typed - the game's Enter
+// sends them to the name; no name - Enter leaves the line as before
+TEST(chat_keys_enter_after_a_name_goes_to_the_words) {
+    Facts f = play();
+    f.otherField = true;
+    f.nameField = true;
+    f.nameTyped = true;
+    for (const bool walk : {false, true})
+        for (const bool battle : {false, true}) {
+            f.walkMode = walk;
+            f.battle = battle;
+            f.lineEmpty = true;
+            CHECK(route(Key::Enter, f) == Do::Channel);
+            f.lineEmpty = false;
+            CHECK(route(Key::Enter, f) == Do::Pass);
+        }
+    f.lineEmpty = true;
+    f.nameTyped = false;
+    CHECK(route(Key::Enter, f) == Do::Pass);
+    f.nameTyped = true;
+    f.searching = true;
+    CHECK(route(Key::Enter, f) == Do::Pass);
+    f.searching = false;
+    f.nameField = false;  // a count's, a login's field: its own Enter
+    CHECK(route(Key::Enter, f) == Do::Pass);
+}

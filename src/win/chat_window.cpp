@@ -212,7 +212,7 @@ struct State {
     int listLines = 0, listTold = 0;
     unsigned arrivalsSeen = 0;  // 3.0.26-beta.7: the map's starts and moves known (a new one lets the chat go)
     bool keyHeld = false;       // this key's auto repeat (facts().held)
-    int arriveTold = 0, holdTold = 0;
+    int arriveTold = 0, holdTold = 0, enterNameTold = 0;
     bool barDrag = false;  // 3.0.11-beta.245: the scroll bar's thumb dragged
     // 3.0.26-beta.3 (way B, stages 1-2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
     // chat_own_line - the chat's own line (core/chat_line) and one owner of the keys (core/chat_keys); the game's
@@ -680,8 +680,9 @@ chatkeys::Facts facts(const State& s) {
     const uint32_t focus = read32(kFocus);
     f.otherField = focus != 0 && focus != wordsEdit();
     f.nameField = focus != 0 && focus == nameEdit();  // 3.0.26-beta.8: the battle mode's Space kept there too
+    f.nameTyped = f.nameField && !editText(focus).empty();  // 3.0.26-beta.31: Enter there - the words next
     f.engaged = s.engaged;
-    f.lineEmpty = s.line.text().empty();
+    f.lineEmpty = inputEmpty();  // 3.0.26-beta.31: the own line's or (the old way) the game's words field
     f.walkMode = walkmodewin::on();
     f.walkTyping = walkmodewin::typing();
     f.battle = read32(kBattle) != 0;
@@ -1408,7 +1409,7 @@ bool ownKeyDown(State& s, WPARAM wp, bool ctrl, bool alt, bool shift) {
         }
         case Do::Channel:
             nextChannel(s);
-            s.skipLetter = 9;
+            s.skipLetter = k == Key::Enter ? 13 : 9;  // 3.0.26-beta.31: Enter after a whisper's name too
             return true;
         case Do::Height:
         case Do::Fold: heightKey(s, d == Do::Fold); return true;
@@ -2631,6 +2632,16 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
         if (s.spaceHoldTold++ < 10)
             LOG_INFO("chat: Space kept - the battle mode's typing stays off (the game's field)");
         s.skipLetter = ' ';
+        return true;
+    }
+    // 3.0.26-beta.31 (the owner 15.12: «ок, делай»): the old way's Enter after a whisper's name with no words - the
+    // words next as Tab (the walk mode's typing opened), not the game's Enter that left the line
+    if (m == WM_KEYDOWN && wp == VK_RETURN && s.shown && inGameWorld() &&
+        chatkeys::route(chatkeys::Key::Enter, facts(s)) == chatkeys::Do::Channel) {
+        nextChannel(s);
+        s.engaged = true;
+        s.skipLetter = 13;
+        if (s.enterNameTold++ < 10) LOG_INFO("chat: Enter after a whisper's name - the words next");
         return true;
     }
     // 3.0.26-beta.7: the old way's Enter kept as the own line's - an NPC's, a new map's or a held one on an empty field
