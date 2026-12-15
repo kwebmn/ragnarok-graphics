@@ -172,6 +172,7 @@ struct State {
     ULONGLONG killAt = 0;
     std::map<uint16_t, std::string> skillNames;
     int linesTold = 0, clicksTold = 0;
+    int tabChannelTold = 0;  // 3.0.27-beta.1: a tab turned the line's channel
     // 3.0.11-beta.240 (the chat concept, stage 1): the last who whispered (/r), a command's channel and whisper to put
     // back once its words are sent, how long the chat stays lit when idle ([interface] chat_fade; 0 always)
     std::string replyTo;
@@ -231,7 +232,7 @@ struct State {
     // (core/chat_match); the things just picked up (the game's echo of them dropped); the lines dropped or merged
     chatmatch::Matcher matcher;
     std::deque<std::pair<std::string, ULONGLONG>> picks;
-    int kindTold = 0, echoTold = 0, emptyExpTold = 0, mergeTold = 0, shotTold = 0;
+    int kindTold = 0, echoTold = 0, emptyExpTold = 0, shotTold = 0;
     // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
     // чат»): [interface] chat_voice and chat_voice_language; the microphone on (its button) and paused (the game
     // behind), the phrase waiting in the line (core/voice_line), the last phrase's time (5 minutes quiet: off), why it
@@ -448,26 +449,11 @@ void add(State& s, cp::Line line) {
         line.kind == cp::Kind::Whisper)  // 3.0.18-beta.245: «[Name]» - its card in «Довідник» by a click
         line.spans = cp::bracketLinks(line.spans, namedInReference);
     const ULONGLONG now = GetTickCount64();
-    // 3.0.11-beta.243 (the chat concept, stage 4): the same line again within a minute - «×N» on the one before
-    if (line.kind != cp::Kind::Battle && !s.lines.empty()) {
-        cp::Line& last = s.lines.back();
-        const auto words = [](const cp::Line& l) {
-            std::string w;
-            for (const cp::Span& sp : l.spans) w += sp.text;
-            return w;
-        };
-        if (last.kind == line.kind && last.who == line.who && line.ms >= last.ms && line.ms - last.ms < 60000 &&
-            words(last) == words(line)) {
-            ++last.repeat;
-            last.ms = line.ms;
-            ++s.version;
-            return;
-        }
-        if (chatmatch::mergeEvent(last, line)) {  // 3.0.26-beta.4: the game's short lines within 1.5 s - one line
-            if (s.mergeTold++ < 5) LOG_INFO("chat: a short line of the game's joined the one before");
-            ++s.version;
-            return;
-        }
+    // 3.0.11-beta.243 (the chat concept, stage 4): the same line again within a minute - «×N» on the one before;
+    // 3.0.27-beta.1 (the owner 15.12): the game's short lines no longer merge «a · b» - each a line of its own
+    if (!s.lines.empty() && chatmatch::sameAgain(s.lines.back(), line)) {
+        ++s.version;
+        return;
     }
     const int u = cp::unreadOn(line);
     // 3.0.26-beta.6: a person's tab or an own tab shown - their fixed tab not read
@@ -2403,6 +2389,19 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             s.show.scroll = 0;
             s.lastLine = GetTickCount64();
             did = r.own >= 0 ? "an own tab opened" : !r.person.empty() ? "a person's tab opened" : "a tab opened";
+            // 3.0.27-beta.1 (the owner 15.12: «гильдчат кажется не работает если нажать на вкладку гильдия» - his words
+            // there went to those near): «Група» and «Гільдія» turn the line to their channel, as a person's tab
+            if (r.own < 0 && r.person.empty()) {
+                const int channel = cp::tabChannel(r.tab, inParty(), inGuild());
+                if (channel > 0) {
+                    if (!s.input.whisper.empty()) setName(s, "");
+                    write32(kMode, uint32_t(channel));
+                    giveKeys(wordsEdit());
+                    did = channel == 2 ? "a tab opened - the line to the guild"
+                                       : "a tab opened - the line to the party";
+                    if (s.tabChannelTold++ < 20) LOG_INFO("chat: %s", did);
+                }
+            }
             break;
         }
         case cp::Part::AddTab:  // 3.0.26-beta.6: «+» - the kinds left for an own tab

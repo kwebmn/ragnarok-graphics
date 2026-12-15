@@ -119,18 +119,23 @@ TEST(chat_pickup_echo) {
     CHECK(!chatmatch::pickupEcho("You got Tongue", ""));
 }
 
-TEST(chat_events_merge_short_lines) {
+// 3.0.27-beta.1 (the owner 15.12: «всякие системные сообщения объединять в одну строку плохая идея, не красиво»): the
+// game's short lines one after another stay lines of their own - no «a · b»; the same line again is «×N», as before
+TEST(chat_the_games_short_lines_stay_apart_the_same_one_counts) {
     chatpanel::Line a = systemLine("Blessing", 1000);
-    CHECK(chatmatch::mergeEvent(a, systemLine("Increase AGI", 1800)));
-    CHECK_EQ(words(a), std::string("Blessing \xC2\xB7 Increase AGI"));
-    CHECK_EQ(a.ms, uint64_t(1800));
-    CHECK(!chatmatch::mergeEvent(a, systemLine("Angelus", 4000)));  // past 1.5 s
-    CHECK(!chatmatch::mergeEvent(a, systemLine(std::string(41, 'x'), 1900)));  // past 40 letters
-    chatpanel::Line said = systemLine("Gloria", 1900);
-    said.event = false;  // not a short line of the game's
-    CHECK(!chatmatch::mergeEvent(a, said));
-    chatpanel::Line longOne = systemLine(std::string(150, 'y'), 1000);
-    CHECK(!chatmatch::mergeEvent(longOne, systemLine("Magnificat", 1100)));  // the merged line stays short
+    CHECK(!chatmatch::sameAgain(a, systemLine("Increase AGI", 1800)));
+    CHECK_EQ(words(a), std::string("Blessing"));
+    CHECK(a.repeat == 1 && a.ms == 1000);
+    CHECK(chatmatch::sameAgain(a, systemLine("Blessing", 2000)));
+    CHECK(a.repeat == 2 && a.ms == 2000);
+    CHECK(!chatmatch::sameAgain(a, systemLine("Blessing", 2000 + 60000)));  // a minute on: a line of its own
+    chatpanel::Line said = systemLine("Blessing", 2100);
+    said.kind = chatpanel::Kind::Public;  // another kind: its own
+    CHECK(!chatmatch::sameAgain(a, said));
+    chatpanel::Line hit = systemLine("Poring hit", 3000);
+    hit.kind = chatpanel::Kind::Battle;
+    const chatpanel::Line hitAgain = hit;
+    CHECK(!chatmatch::sameAgain(hit, hitAgain));  // the battle's lines never count up
 }
 
 TEST(chat_screenshot_file_name) {

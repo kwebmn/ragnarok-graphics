@@ -1338,3 +1338,18 @@ TEST(chat_own_words_count_no_new) {
     markOwn(guild, "");  // no name known: nothing marked
     CHECK(!guild.sent);
 }
+
+// 3.0.27-beta.1 (the owner 15.12: «гильдчат кажется не работает если нажать на вкладку гильдия» - the words typed there
+// went to those near): «Група» and «Гільдія» turn the line to their channel (1, 2) when the character has one, as a
+// person's tab turns it to their whisper; any other tab keeps the channel (-1)
+TEST(chat_the_guild_and_party_tabs_turn_the_line_to_their_channel) {
+    using chatpanel::Tab;
+    CHECK(chatpanel::tabChannel(Tab::Guild, false, true) == 2);
+    CHECK(chatpanel::tabChannel(Tab::Party, true, false) == 1);
+    CHECK(chatpanel::tabChannel(Tab::Guild, true, false) == -1);  // no guild: the channel kept
+    CHECK(chatpanel::tabChannel(Tab::Party, false, true) == -1);  // no party: kept
+    CHECK(chatpanel::tabChannel(Tab::All, true, true) == -1);
+    CHECK(chatpanel::tabChannel(Tab::Whisper, true, true) == -1);
+    CHECK(chatpanel::tabChannel(Tab::Trade, true, true) == -1);
+    CHECK(chatpanel::tabChannel(Tab::Battle, true, true) == -1);
+}
