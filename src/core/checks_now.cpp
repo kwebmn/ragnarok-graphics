@@ -8,6 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.1 (the owner 15.12: «гильдчат кажется не работает если нажать на вкладку гильдия» - his log: two
+        // lines «to those near» right after he joined a guild; a fixed tab never turned the line's channel)
+        {"guild_tab_channel_27b1", "3.0.27-beta.1", "interface.chat",
+         {"Click «Guild»: the words go to the guild",
+          "Клік по «Гільдія»: слова йдуть у гільдію",
+          "Щелчок по «Гильдия»: слова идут в гильдию"},
+         {"In a guild, click the chat's «Guild» tab and type a line: the chip says «Guild», Enter sends the words to "
+          "the guild - they show in «Guild» and «All» in the guild's colour. «Party» likewise with a party. Without a "
+          "guild the tab only shows its lines and the channel stays. Back to «Near» - the chip or Tab, as before.",
+          "У гільдії клацніть вкладку чату «Гільдія» й наберіть рядок: чип каже «Гільдія», Enter надсилає слова в "
+          "гільдію — вони видні в «Гільдія» та «Усі» кольором гільдії. «Група» так само, коли є група. Без гільдії "
+          "вкладка лише показує свої рядки, а канал лишається. Назад до «Поруч» — чип або Tab, як і раніше.",
+          "В гильдии щёлкните вкладку чата «Гильдия» и наберите строку: чип говорит «Гильдия», Enter отправляет "
+          "слова в гильдию — они видны в «Гильдия» и «Все» цветом гильдии. «Группа» так же, когда есть группа. Без "
+          "гильдии вкладка только показывает свои строки, а канал остаётся. Назад к «Рядом» — чип или Tab, как и "
+          "раньше."}},
+        // 3.0.27-beta.1 (the owner 15.12: «системные сообщения объединять в одну строку плохая идея, не красиво» - his
+        // log 12:43: the Blessing Master's four buffs joined into one row)
+        {"short_lines_apart_27b1", "3.0.27-beta.1", "interface.chat",
+         {"The game's short lines: each a row of its own",
+          "Короткі рядки гри: кожен окремим рядком",
+          "Короткие строки игры: каждая отдельной строкой"},
+         {"Take the buffs of the Blessing Master in Prontera (Blessing, Increase AGI, Magnificat, Gloria): the game's "
+          "line of each is a row of its own in «All» and «Events» - no rows joined by «·». The same line again still "
+          "shows «×2».",
+          "Візьміть бафи в Blessing Master у Пронтері (Blessing, Increase AGI, Magnificat, Gloria): рядок гри про "
+          "кожен — окремий рядок в «Усі» та «Події», без рядків, з'єднаних «·». Той самий рядок ще раз, як і раніше, "
+          "показує «×2».",
+          "Возьмите бафы у Blessing Master в Пронтере (Blessing, Increase AGI, Magnificat, Gloria): строка игры о "
+          "каждом — отдельная строка во «Все» и «События», без строк, соединённых «·». Та же строка ещё раз, как и "
+          "раньше, показывает «×2»."}},
         // 3.0.26-beta.36 (the night login's MCP check 15.12 05:04: the server's line a full row in «Усі», none in
         // «Події»; no «Server» tab and no «Шепіт» number - the .27 card's rest seen)
         {"server_whisper_event_26b36", "3.0.26-beta.36", "interface.chat",
