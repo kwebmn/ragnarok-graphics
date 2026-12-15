@@ -242,5 +242,9 @@ struct StripBar {
 };
 std::array<StripBar, 2> stripBars(const Data& d);
 std::vector<std::string> stripTip(const Data& d, const Texts& t);
+// 3.0.26-beta.35 (the MCP check 15.12): the strip pointed at (its tip) - `y` the cursor's row (the target's pixels) in
+// the bottom 14 px x `scale` (the strip and a little over it) and no window there (`covered`: the chat's, the stack's -
+// since .33 the tip is drawn over them all, and the chat's line docked on the strip had its lowest rows in the band)
+bool stripPointed(float y, int targetHeight, float scale, bool covered);
 
 }  // namespace uagfx::charblock

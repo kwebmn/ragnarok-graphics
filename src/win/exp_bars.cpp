@@ -11,11 +11,13 @@
 #include "core/char_block.hpp"
 #include "core/ui_style.hpp"
 #include "win/char_block.hpp"
+#include "win/chat_window.hpp"
 #include "win/exp_gain.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
+#include "win/window_stack.hpp"
 
 namespace uagfx::win::expbars {
 namespace {
@@ -82,8 +84,15 @@ static void frameInner(State& s, bool on, double k, int targetWidth, int targetH
             s.gainAlpha = expgain::opacity(g.ms, GetTickCount64(), expgain::kLabelMs, expgain::kFadeMs);
         }
     }
-    int cx = 0, cy = 0;  // pointed at: the bottom 14 px (the strip and a little over it)
-    const bool over = readHoverCursor(cx, cy) && float(cy) * float(k) >= float(targetHeight) - 14.0f * scale;
+    // pointed at: the bottom 14 px (the strip and a little over it); 3.0.26-beta.35 (the MCP check 15.12 04:24: the tip
+    // over the chat's whisper name field): not where the chat or a window of the stack lies - the tip is over them all
+    int cx = 0, cy = 0;
+    bool over = readHoverCursor(cx, cy);
+    if (over) {
+        const float px = float(cx) * float(k), py = float(cy) * float(k);
+        over = cb::stripPointed(py, targetHeight, scale,
+                                chatwin::pointerOverChat() || windowstack::covers(int(px), int(py)));
+    }
     const ULONGLONG now = GetTickCount64();
     if (over != s.hovered) {
         s.hovered = over;
