@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.5 — what's new · 2026-12-15
+
+- New: the «Auto» interface size follows the Windows scale. On laptops with Windows at 125 % or 150 % and the game in full screen, the new interface's panels and windows are now as large as everything in Windows (up to 130 %); before, they stayed at 100 % and the text was small. The old size back: Alt+O → «Interface» → «Main» → «Interface size» = «100 %».
+- Fixed: in the position editor (Alt+G → «Positions» → «Change») the «Invite» and «Expel» switches were empty ovals - now they show their words. The positions list's head has «Rights» again.
+- Fixed: long names in the guild window (positions, members, the expelled, the skills' lines) end with «…» instead of breaking off at the edge.
+
 # uaRO Graphics 3.0.27-beta.4 — what's new · 2026-12-15
 
 - New: a member's card in the guild window (Alt+G → «Members») changes the position, expels and leaves the guild itself - the game's old windows no longer open for it. The master picks the member's position from a list right in the card, each position with its rights and tax. Anyone whose position has the «Expel» right sees «Expel from the guild…» on other members' cards (not the master's). On your own card - «Leave the guild…» (the master has no such button). Expelling and leaving ask at the window's foot; the reason is optional.
