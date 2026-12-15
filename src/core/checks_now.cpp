@@ -8,40 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.26-beta.34 (the owner 15.12, «да»: the first Esc only lets the chat's line go, the menu with the second)
-        {"chat_esc_first_26b34", "3.0.26-beta.34", "interface.chat_own_line",
-         {"Esc in the chat's line: the line first, the menu with the next",
-          "Esc у рядку чату: спершу рядок, меню — наступним",
-          "Esc в строке чата: сначала строка, меню — следующим"},
-         {"The new chat, its own line. Type a few letters (the caret in the line) and press Esc: the caret goes, the "
-          "words stay and nothing else happens - no game menu, no window closed. The next Esc does what Esc always "
-          "did: closes the top window or opens the game's menu. An empty line with the caret in it: the same. The "
-          "walk mode's typing: Esc clears the words, as before; the battle mode (/bm): Esc as before. "
-          "uaro-graphics.log: «chat: Esc - the line let go, the game's menu not opened».",
-          "Новий чат, власний рядок. Наберіть кілька літер (курсор у рядку) і натисніть Esc: курсор зникає, слова "
-          "лишаються, і більше нічого не стається — ні меню гри, ні закритого вікна. Наступний Esc робить те, що й "
-          "завжди: закриває верхнє вікно або відкриває меню гри. Порожній рядок із курсором — так само. Набір у "
-          "режимі ходьби: Esc стирає слова, як раніше; режим бою (/bm): Esc як раніше. uaro-graphics.log: «chat: Esc "
-          "- the line let go, the game's menu not opened».",
-          "Новый чат, собственная строка. Наберите несколько букв (курсор в строке) и нажмите Esc: курсор пропадает, "
-          "слова остаются, и больше ничего не происходит — ни меню игры, ни закрытого окна. Следующий Esc делает то "
-          "же, что и всегда: закрывает верхнее окно или открывает меню игры. Пустая строка с курсором — так же. "
-          "Набор в режиме ходьбы: Esc стирает слова, как раньше; режим боя (/bm): Esc как раньше. uaro-graphics.log: "
-          "«chat: Esc - the line let go, the game's menu not opened»."}},
-        // 3.0.26-beta.33 (the MCP check 15.12: the experience strip's tip drawn under the chat's bottom line)
-        {"exp_tip_26b33", "3.0.26-beta.33", "interface.exp_bars",
-         {"The experience strip's tip over the chat",
-          "Підказка смужок досвіду над чатом",
-          "Подсказка полосок опыта над чатом"},
-         {"Hold the mouse on the experience strip at the screen's bottom, under the chat: the tip («Base N % · …», "
-          "«Job N % · …») shows over the chat's bottom line, whole - not under it, as seen 15.12. uaro-graphics.log: "
-          "«uaui: «exp bars tip» made».",
-          "Затримайте мишу на смужці досвіду внизу екрана, під чатом: підказка («Base N % · …», «Job N % · …») видна "
-          "над нижнім рядком чату повністю, а не під ним, як було 15.12. uaro-graphics.log: «uaui: «exp bars tip» "
-          "made».",
-          "Задержите мышь на полоске опыта внизу экрана, под чатом: подсказка («Base N % · …», «Job N % · …») видна "
-          "над нижней строкой чата целиком, а не под ней, как было 15.12. uaro-graphics.log: «uaui: «exp bars tip» "
-          "made»."}},
+        // 3.0.26-beta.35 (the MCP check 15.12 04:24: the experience strip's tip over the chat's whisper name field -
+        // the tip's band reached the line's lowest 12 px)
+        {"exp_tip_band_26b35", "3.0.26-beta.35", "interface.exp_bars",
+         {"The experience strip's tip: not over the chat's line",
+          "Підказка смужки досвіду: не над рядком чату",
+          "Подсказка полоски опыта: не над строкой чата"},
+         {"Rest the mouse on the chat's line at its lowest edge, just over the experience strip: no tip («Base N % · "
+          "…») over the line. On the strip itself the tip shows over the chat, whole. The same with «Items» moved down "
+          "to the strip: no tip over the window.",
+          "Затримайте мишу на рядку чату біля його нижнього краю, просто над смужкою досвіду: підказки («Base N % · "
+          "…») над рядком немає. На самій смужці підказка видна над чатом повністю. Так само з «Речі», посунутими до "
+          "смужки: над вікном підказки немає.",
+          "Задержите мышь на строке чата у её нижнего края, прямо над полоской опыта: подсказки («Base N % · …») над "
+          "строкой нет. На самой полоске подсказка видна над чатом целиком. Так же с «Вещи», сдвинутыми к полоске: над "
+          "окном подсказки нет."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts - 1-3 settings, 4 gone, 5 kept, 6-13 built in)
         {"trials_3d_26b31", "3.0.26-beta.31", "",
          {"3D view: shadows, fuller crowns, crowns with a body - now rows of Alt+O",
