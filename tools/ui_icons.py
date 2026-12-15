@@ -93,6 +93,10 @@ ICONS = [
     # arc, its foot
     ('Mic', '<rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0"/>'
             '<path d="M12 17v3.5M8.5 20.5h7"/>'),
+    # 3.0.27-beta.3 (the owner 15.12: «стиль кнопок как у чата»): «Гільдія»'s member card - «Написати» (a speech
+    # bubble), «У друзі» (a person and a plus)
+    ('Talk', '<path d="M6 4.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5v-3.5H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>'),
+    ('PersonAdd', '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M18 8v6M15 11h6"/>'),
 ]
 
 NUMBER = r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?'

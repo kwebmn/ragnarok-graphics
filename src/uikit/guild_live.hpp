@@ -64,6 +64,9 @@ struct ActionV {
     int i = 0;
     Rml::String name;
     bool hot = false, danger = false;
+    Rml::String icon;  // 3.0.27-beta.3: its picture (ActIcon), `iconW` px square; `blue` - the chat's blue button
+    float iconW = 0;
+    bool blue = false;
 };
 struct MembersV {
     Rml::String count, shownSearch, cardName, cardSub, cardPosition, cardGiven, positionLabel, givenLabel, rightsNote;
@@ -148,10 +151,14 @@ struct Frame {
 using Icon = std::function<std::string(const std::string& aegis, int side, float& w)>;
 using Emblem = std::function<std::string(int side)>;
 using Glyph = std::function<std::string(int button, float h, float& w)>;
+// 3.0.27-beta.3: a member's action's picture (core guildcard Act) `side` pixels square - white on the chat's blue
+// buttons, the words' ink on the grey ones
+using ActIcon = std::function<std::string(int act, int side)>;
 
 const char* rml();
 void bind(Rml::DataModelConstructor& c, Model& m);
-void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, const Glyph& glyph);
+void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, const Glyph& glyph,
+          const ActIcon& actIcon = nullptr);
 bool refit(Rml::ElementDocument* doc, guildcard::Layout& L);
 
 }  // namespace uagfx::uikit::guild

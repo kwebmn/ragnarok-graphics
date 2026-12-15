@@ -132,8 +132,10 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwsk">{{members.cardSub}}</span><div class="gwl">{{members.positionLabel}}</div><div
   class="gwln">{{members.cardPosition}}</div><div class="gwl">{{members.givenLabel}}</div><div
   class="gwln">{{members.cardGiven}}</div><div class="gwsep" data-if="members.actions.size > 0"></div><div
-  data-for="a : members.actions"><div class="gwac" data-hit="action" data-attr-data-index="a.i" data-class-hot="a.hot"
-  data-class-gwdanger="a.danger">{{a.name}}</div></div><div class="gwnote"
+  class="gwacs"><div class="gwai" data-for="a : members.actions"><div class="gwac" data-hit="action"
+  data-attr-data-index="a.i" data-class-hot="a.hot" data-class-gwdanger="a.danger" data-class-gwblue="a.blue"><img
+  data-if="a.icon != ''" data-attr-src="a.icon" data-style-width="a.iconW + 'px'"
+  data-style-height="a.iconW + 'px'"/><span>{{a.name}}</span></div></div></div><div class="gwnote"
   data-if="members.rightsNote != ''">{{members.rightsNote}}</div></div>
 <div data-if="tab == 2 && positions.sideName != ''"><span class="gwsn">{{positions.sideName}}</span><div
   class="gwl">{{positions.rightsLabel}}</div><div class="gwln">{{positions.sideRights}}</div><div
@@ -288,6 +290,9 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("name", &ActionV::name);
         e.RegisterMember("hot", &ActionV::hot);
         e.RegisterMember("danger", &ActionV::danger);
+        e.RegisterMember("icon", &ActionV::icon);  // 3.0.27-beta.3: the chat's buttons - a picture, the blue ones
+        e.RegisterMember("iconW", &ActionV::iconW);
+        e.RegisterMember("blue", &ActionV::blue);
     }
     c.RegisterArray<std::vector<ActionV>>();
     if (auto e = c.RegisterStruct<MembersV>()) {
@@ -421,7 +426,8 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("ngMakeText", &m.ngMakeText);
 }
 
-void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, const Glyph& glyph) {
+void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, const Glyph& glyph,
+          const ActIcon& actIcon) {
     const float s = f.scale > 0 ? f.scale : 1;
     const int small = std::max(8, int(std::lround(24 * s))), big = std::max(16, int(std::lround(48 * s)));
     m.base = 12 * s;
@@ -572,8 +578,20 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     ms.cardSub = mv.card.sub;
     ms.cardPosition = mv.card.position;
     ms.cardGiven = mv.card.given;
-    for (const auto& [act, words] : mv.card.actions)
-        ms.actions.push_back(ActionV{act, words, act == mv.card.hotAction, act == int(gc::Act::Expel)});
+    // 3.0.27-beta.3: the chat's buttons - «Написати» and «Запросити в групу» its blue, the others grey pills, each but
+    // the expelling with its picture
+    const int actSide = std::max(8, int(std::lround(15 * s)));
+    for (const auto& [act, words] : mv.card.actions) {
+        ActionV a;
+        a.i = act;
+        a.name = words;
+        a.hot = act == mv.card.hotAction;
+        a.danger = act == int(gc::Act::Expel);
+        a.blue = act == int(gc::Act::Whisper) || act == int(gc::Act::Party);
+        if (actIcon && !a.danger) a.icon = actIcon(act, actSide);
+        a.iconW = float(actSide);
+        ms.actions.push_back(std::move(a));
+    }
     const gc::PositionsView& pv = f.positions;
     PositionsV& ps = m.positions;
     ps = PositionsV{};
