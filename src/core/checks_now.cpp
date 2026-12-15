@@ -8,21 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.2 (the owner 15.12 «посмотри как можно гильдийный интерфейс улучшить и доделать»; seen on TestHD
-        // over MCP: «без прав · 0 %» until «Посади», blank positions, no groups' names, «dummy»)
-        {"guild_card_words_27b2", "3.0.27-beta.2", "interface.guild",
-         {"Guild: rights, tax and the skills' groups at once",
-          "Гільдія: права, податок і групи навичок одразу",
-          "Гильдия: права, налог и группы навыков сразу"},
-         {"Alt+G as an ordinary member: in «Members» a guildmate's card names the position with its rights and tax (not "
-          "«no rights · 0 %») without opening «Positions»; «Information» shows «Your tax»; a position with no name "
-          "reads «Position N»; «Skills» names each group over its skills; «Expelled» shows no «Account dummy».",
-          "Alt+G звичайним учасником: в «Учасники» картка учасника називає посаду з правами й податком (не «без прав · "
-          "0 %»), не відкриваючи «Посади»; «Інформація» показує «Ваш податок»; посада без назви — «Посада N»; "
-          "«Навички» називають кожну групу над її навичками; у «Вигнані» немає «Акаунт dummy».",
-          "Alt+G обычным участником: в «Участники» карточка участника называет должность с правами и налогом (не «без "
-          "прав · 0 %»), не открывая «Должности»; «Информация» показывает «Ваш налог»; должность без названия — "
-          "«Должность N»; «Навыки» называют каждую группу над её навыками; в «Изгнанные» нет «Аккаунт dummy»."}},
+        // 3.0.27-beta.3 (the owner 15.12: «как у чата я имел ввиду чтобы стиль кнопок. прозрачность не надо брать»)
+        {"guild_buttons_27b3", "3.0.27-beta.3", "interface.guild",
+         {"Guild: the buttons as the chat's", "Гільдія: кнопки як у чаті", "Гильдия: кнопки как у чата"},
+         {"Alt+G: «Write» and «Invite to the party» on a member's card, «Use», «Change» and the «+» by a skill are blue "
+          "buttons with round ends and white words, as the chat's; «Add to friends», «Raise to N», «All members →» "
+          "grey pills; the window as solid as before (not see-through).",
+          "Alt+G: «Написати» і «Запросити в групу» в картці учасника, «Використати», «Змінити» і «+» біля навички — "
+          "сині кнопки з круглими кінцями й білими словами, як у чаті; «У друзі», «Підняти до N», «Усі учасники →» — "
+          "сірі; вікно таке ж щільне, як було (не прозоре).",
+          "Alt+G: «Написать» и «Пригласить в группу» в карточке участника, «Использовать», «Изменить» и «+» у навыка — "
+          "синие кнопки с круглыми концами и белыми словами, как у чата; «В друзья», «Поднять до N», «Все участники →» "
+          "— серые; окно такое же плотное, как было (не прозрачное)."}},
         // 3.0.27-beta.2 (found reading the card's actions 15.12: «У друзі» did nothing, the master's «Посада й
         // вигнання…» sent the friend request)
         {"guild_friend_27b2", "3.0.27-beta.2", "interface.guild",

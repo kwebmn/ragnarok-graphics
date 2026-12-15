@@ -24,6 +24,7 @@ enum class Icon : uint8_t {
     Again,                 // 3.0.24-beta.26: «Полювання»'s «begin anew» (no ↺ in the font)
     Grid, Card, Box,       // 3.0.24-beta.50: «Речі»'s tabs (all, cards, misc)
     Mic,                   // 3.0.26-beta.14: the chat's microphone
+    Talk, PersonAdd,       // 3.0.27-beta.3: «Гільдія»'s member card (a speech bubble, a person and a plus)
     kCount
 };
 

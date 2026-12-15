@@ -1622,10 +1622,14 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwlv { display: block; width: 3.3333rem; text-align: right; font-size: 1.0417rem; color: #7e889a; }
 .gdw .gwlv.learned { color: #eef2f8; }
 .gdw .gwpl { display: block; width: 2rem; height: 2rem; margin-left: 0.6667rem; }
-.gdw .gwplus { display: block; width: 2rem; height: 2rem; line-height: 1.8333rem; text-align: center;
-               border-radius: 0.5rem; border: 0.0833rem #c9a55bb3; background-color: #ffffff1f; font-size: 1.25rem;
-               font-weight: bold; color: #eef2f8; box-sizing: border-box; }
-.gdw .gwplus.hot { background-color: #ffffff38; }
+.gdw .gwplus { display: block; width: 2rem; height: 2rem; line-height: 1.9167rem; text-align: center;
+               border-radius: 1rem; font-size: 1.25rem; font-weight: bold; box-sizing: border-box; }
+/* 3.0.27-beta.3 (the owner 15.12: «как у чата я имел ввиду чтобы стиль кнопок. прозрачность не надо брать»): the
+   buttons as the chat's classic ones (win/chat_window: 0x3D8BFD at 0.86, at 1 under the pointer, white pictures) -
+   the main ones blue with round ends, the others a grey pill; the window's ground as it was. Each blue rule keeps its
+   white words beside its ground (core/ui_theme wordOnGround: white on the blue in both looks) */
+.gdw .gwplus { background-color: #3d8bfddb; color: #ffffff; }
+.gdw .gwplus.hot { background-color: #3d8bfdff; }
 .gdw .gwsh { display: flex; align-items: center; }
 .gdw .gwsh img { display: block; }
 .gdw .gwst { display: block; margin-left: 0.8333rem; }
@@ -1648,14 +1652,13 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwck { color: #5fd08a; margin-right: 0.5rem; }
 .gdw .gwck.gwno { color: #e0915b; }
 .gdw .gwbs { position: absolute; left: 1.1667rem; bottom: 1rem; width: 20rem; display: flex; }
-.gdw .gwbn { display: block; flex: 1; height: 2.5rem; line-height: 2.3333rem; text-align: center;
-    border-radius: 0.6667rem;
-             border: 0.0833rem #ffffff29; background-color: #ffffff0f; font-size: 1.0417rem; color: #eceff5;
+.gdw .gwbn { display: block; height: 2.5rem; line-height: 2.4167rem; padding: 0 1.25rem; text-align: center;
+             border-radius: 1.25rem; background-color: #ffffff1f; font-size: 1.0417rem; color: #eceff5;
              box-sizing: border-box; white-space: nowrap; overflow: hidden; }
 .gdw .gwbn.gwnext { margin-left: 0.6667rem; }
-.gdw .gwbn.hot { background-color: #ffffff1f; }
-.gdw .gwbn.gwmain { background-color: #f3c65338; border-color: #f3c653cc; font-weight: bold; }
-.gdw .gwbn.gwmain.hot { background-color: #f3c65357; }
+.gdw .gwbn.hot { background-color: #ffffff33; }
+.gdw .gwbn.gwmain { background-color: #3d8bfddb; color: #ffffff; font-weight: bold; }
+.gdw .gwbn.gwmain.hot { background-color: #3d8bfdff; }
 .gdw .gwbn.gwdim { opacity: 0.45; }
 .gdw .gwih { display: flex; align-items: center; padding: 0.5rem 0.3333rem 0 0.3333rem; }
 .gdw .gwih img { display: block; }
@@ -1732,11 +1735,16 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
              background-color: #ffffff0d; }
 .gdw .gwsct { position: absolute; left: 0; width: 0.4167rem; border-radius: 0.2083rem; background-color: #ffffff47; }
 .gdw .gwsep { display: block; height: 0.0833rem; margin: 0.8333rem 0 0.3333rem 0; background-color: #ffffff14; }
-.gdw .gwac { display: block; height: 2.5rem; line-height: 2.3333rem; margin-top: 0.5rem; padding: 0 0.8333rem;
-             border-radius: 0.6667rem; border: 0.0833rem #ffffff29; background-color: #ffffff0f; font-size: 1.0417rem;
-             color: #eceff5; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
-.gdw .gwac.hot { background-color: #ffffff1f; }
-.gdw .gwac.gwdanger { border-color: #e06b6b99; color: #f0a5a5; }
+.gdw .gwacs { display: flex; flex-wrap: wrap; }
+.gdw .gwai { display: block; margin: 0.5rem 0.5rem 0 0; }
+.gdw .gwac { display: flex; align-items: center; height: 2.5rem; padding: 0 1.0833rem 0 0.8333rem;
+             border-radius: 1.25rem; background-color: #ffffff1f; font-size: 1.0417rem; color: #eceff5;
+             box-sizing: border-box; white-space: nowrap; }
+.gdw .gwac img { display: block; margin-right: 0.5rem; }
+.gdw .gwac.hot { background-color: #ffffff33; }
+.gdw .gwac.gwblue { background-color: #3d8bfddb; color: #ffffff; font-weight: bold; }
+.gdw .gwac.gwblue.hot { background-color: #3d8bfdff; }
+.gdw .gwac.gwdanger { color: #f0a5a5; }
 .gdw .gwnote { display: block; margin-top: 0.6667rem; font-size: 0.9167rem; line-height: 1.25rem; color: #7e889a; }
 .gdw .gwpr { display: flex; align-items: center; height: 2.8333rem; padding: 0 0.6667rem; border-radius: 0.5rem;
              border: 0.125rem #00000000; font-size: 1.0417rem; box-sizing: border-box; }

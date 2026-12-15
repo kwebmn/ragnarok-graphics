@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/ui_theme.hpp"
 #include "rml_host.hpp"
 #include "test.hpp"
 #include "uikit/guild_live.hpp"
@@ -326,4 +327,134 @@ TEST(uikit_guild_skills_groups_show_their_names) {
     }
     CHECK_EQ(shown, size_t(4));
     rmlhost::close(d);
+}
+
+// 3.0.27-beta.3 (the owner 15.12: «как у чата я имел ввиду чтобы стиль кнопок. прозрачность не надо брать. она
+// мешает»): the window's buttons as the chat's classic ones - the main ones its blue button with round ends (0x3D8BFD
+// at 0.86), white words and picture; the others a grey pill; the window's ground as it was
+namespace {
+
+const Rml::Colourb kChatBlue(0x3D, 0x8B, 0xFD, 219), kGreyPill(255, 255, 255, 31);
+
+std::vector<Rml::Element*> shownOf(Rml::ElementDocument* d, const char* cls) {
+    Rml::ElementList all;
+    d->GetElementsByClassName(all, cls);
+    std::vector<Rml::Element*> out;
+    for (Rml::Element* e : all)
+        if (e->IsVisible(true)) out.push_back(e);
+    return out;
+}
+
+bool roundEnded(Rml::Element* e) {  // its corners half its height: a pill (or a circle)
+    const float h = e->GetBox().GetSize(Rml::BoxArea::Border).y;
+    return h > 0 && e->GetComputedValues().border_top_left_radius() * 2 >= h - 0.5f;
+}
+
+std::string actIcon(int act, int side) { return "pic:act" + std::to_string(act) + "x" + std::to_string(side); }
+
+}  // namespace
+
+TEST(uikit_guild_member_actions_as_the_chat_buttons) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::fill(m, frameOf(gc::Tab::Members, 1, 37), iconOf, nullptr, nullptr, actIcon);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::Action), 5);  // still each one pressable
+    const std::vector<Rml::Element*> acts = shownOf(d, "gwac");
+    CHECK_EQ(acts.size(), size_t(5));
+    if (acts.size() == 5) {
+        CHECK(acts[0]->GetComputedValues().background_color() == kChatBlue);  // «Написати»
+        CHECK(acts[1]->GetComputedValues().background_color() == kChatBlue);  // «Запросити в групу»
+        CHECK(acts[2]->GetComputedValues().background_color() == kGreyPill);  // «У друзі»
+        CHECK(acts[3]->GetComputedValues().background_color() == kGreyPill);  // the master's «Посада…»
+        for (Rml::Element* e : acts) CHECK(roundEnded(e));
+        for (int i = 0; i < 4; ++i) {  // a picture before the words (the chat's buttons' white pictures)
+            Rml::ElementList pics;
+            acts[size_t(i)]->GetElementsByTagName(pics, "img");
+            CHECK_EQ(pics.size(), size_t(1));
+            if (pics.size() == 1) CHECK_EQ(pics[0]->GetAttribute<Rml::String>("src", ""), actIcon(i, 15));
+        }
+        CHECK(acts[0]->GetComputedValues().color() == Rml::Colourb(255, 255, 255, 255));
+    }
+    rmlhost::close(d);
+}
+
+TEST(uikit_guild_side_buttons_as_the_chat_buttons) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::fill(m, frameOf(gc::Tab::Skills, 1, 5), iconOf, [](int) { return std::string("pic:emblem"); }, nullptr);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    const std::vector<Rml::Element*> mains = shownOf(d, "gwmain");  // «Використати»
+    CHECK_EQ(mains.size(), size_t(1));
+    for (Rml::Element* e : mains) {
+        CHECK(e->GetComputedValues().background_color() == kChatBlue);
+        CHECK(e->GetComputedValues().color() == Rml::Colourb(255, 255, 255, 255));
+        CHECK(roundEnded(e));
+    }
+    const std::vector<Rml::Element*> plain = shownOf(d, "gwbn");  // and «Підняти до 2» beside it
+    CHECK_EQ(plain.size(), size_t(2));
+    for (Rml::Element* e : plain) {
+        if (e->IsClassSet("gwmain")) continue;
+        CHECK(e->GetComputedValues().background_color() == kGreyPill);
+        CHECK(roundEnded(e));
+    }
+    const std::vector<Rml::Element*> pluses = shownOf(d, "gwplus");  // the master's «+» by each skill: the chat's round
+    CHECK(!pluses.empty());
+    for (Rml::Element* e : pluses) {
+        CHECK(e->GetComputedValues().background_color() == kChatBlue);
+        CHECK(roundEnded(e));
+    }
+    rmlhost::close(d);
+}
+
+// Their words readable in both looks (the light one turns the greys over; the blue keeps white words)
+TEST(uikit_guild_buttons_words_readable_in_both_looks) {
+    const auto lum = [](const Rml::Colourb& c) {
+        const auto ch = [](float v) { return v <= 0.03928f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+        return 0.2126f * ch(c.red / 255.0f) + 0.7152f * ch(c.green / 255.0f) + 0.0722f * ch(c.blue / 255.0f);
+    };
+    for (const bool light : {false, true}) {
+        uitheme::Look look;
+        look.tone = light ? uitheme::Tone::Light : uitheme::Tone::Dark;
+        const uitheme::Theme theme = uitheme::themeFor(look, uitheme::Group::Windows);
+        rmlhost::theme(&theme);
+        static gl::Model m;
+        m = gl::Model{};
+        gl::fill(m, frameOf(gc::Tab::Members, 1, 37), iconOf, nullptr, nullptr, actIcon);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        for (Rml::Element* e : shownOf(d, "gwac")) {
+            // the ground under the words: the window's (its look's), every box's own laid over it
+            std::vector<Rml::Element*> chain;
+            for (Rml::Element* p = e; p; p = p->GetParentNode()) chain.push_back(p);
+            float g[3] = {light ? 0.965f : 0.063f, light ? 0.973f : 0.078f, light ? 0.988f : 0.11f};
+            for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
+                const Rml::Colourb b = (*it)->GetComputedValues().background_color();
+                const float a = b.alpha / 255.0f;
+                g[0] += (b.red / 255.0f - g[0]) * a, g[1] += (b.green / 255.0f - g[1]) * a;
+                g[2] += (b.blue / 255.0f - g[2]) * a;
+            }
+            const Rml::Colourb w = e->GetComputedValues().color();
+            const Rml::Colourb ground(Rml::byte(g[0] * 255), Rml::byte(g[1] * 255), Rml::byte(g[2] * 255), 255);
+            const float l1 = lum(w), l2 = lum(ground);
+            const float k = (std::max(l1, l2) + 0.05f) / (std::min(l1, l2) + 0.05f);
+            if (k < 3.0f)
+                std::fprintf(stderr, "%s: «%s» #%02x%02x%02x on #%02x%02x%02x - %.2f\n", light ? "light" : "dark",
+                             e->GetInnerRML().c_str(), w.red, w.green, w.blue, ground.red, ground.green, ground.blue,
+                             k);
+            CHECK(k >= 3.0f);
+        }
+        rmlhost::close(d);
+        rmlhost::theme(nullptr);
+    }
 }

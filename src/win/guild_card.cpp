@@ -18,6 +18,7 @@
 #include "core/item_window.hpp"
 #include "core/pad_carry.hpp"
 #include "core/pad_glyphs.hpp"
+#include "core/ui_icons.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "core/window_drag.hpp"
@@ -776,6 +777,21 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     block(s, game);
 }
 
+// 3.0.27-beta.3 (the owner 15.12: «стиль кнопок как у чата»): a member's action's picture, as the chat's buttons'
+// - white on the blue ones («Написати», «Запросити в групу»), the words' ink of its look on the grey pills
+std::string actPicture(State& s, int act, int side) {
+    static constexpr uiicons::Icon kIcons[gc::kActs] = {uiicons::Icon::Talk, uiicons::Icon::Friends,
+                                                        uiicons::Icon::PersonAdd, uiicons::Icon::Edit,
+                                                        uiicons::Icon::Blocked};
+    if (act < 0 || act >= gc::kActs) return {};
+    const bool blue = act == int(gc::Act::Whisper) || act == int(gc::Act::Party);
+    const uint32_t ink = blue ? 0xFFFFFFu : uaui::themed(0xECEFF5, uitheme::groupOf("guild"));
+    const std::string key = "act" + std::to_string(act) + ':' + std::to_string(side) + ':' + std::to_string(ink);
+    return s.live.made(key, side, side, [&](panel::Picture& p) {
+        uiicons::draw(p, kIcons[act], 0, 0, float(side), ink, 0.95f, 2.2f);
+    });
+}
+
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
@@ -853,6 +869,9 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                             return s.live.made(key, iw, ih, [&](panel::Picture& p) {
                                                 paintPadBadge(p, button, sh.sony, h);
                                             });
+                                        },
+                                        [&](int act, int side) {  // 3.0.27-beta.3: the chat's buttons' pictures
+                                            return actPicture(s, act, side);
                                         });
                                 });
 }
