@@ -85,10 +85,9 @@ TEST(party_invite_by_name_packet) {
     CHECK(itempackets::partyInviteByName(std::string(24, 'a')).empty());
 }
 
-// The name's field in «Група»: the party's tab, the testers' box on ([interface] party_invite), in a party
+// The name's field in «Група»: the party's tab, in a party (the testers' box gone 3.0.26-beta.31)
 TEST(party_invite_by_name_shown) {
-    CHECK(socialcard::nameInvite(socialcard::Tab::Party, true, true));
-    CHECK(!socialcard::nameInvite(socialcard::Tab::Party, false, true));
-    CHECK(!socialcard::nameInvite(socialcard::Tab::Party, true, false));
-    CHECK(!socialcard::nameInvite(socialcard::Tab::Friends, true, true));
+    CHECK(socialcard::nameInvite(socialcard::Tab::Party, true));
+    CHECK(!socialcard::nameInvite(socialcard::Tab::Party, false));
+    CHECK(!socialcard::nameInvite(socialcard::Tab::Friends, true));
 }

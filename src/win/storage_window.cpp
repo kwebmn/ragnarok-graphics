@@ -80,9 +80,6 @@ using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.4: [interface] storage_packets
-
 struct State {
     iw::BarDrag bar;  // 3.0.18-beta.204: the scroll bar held
     // 3.0.18-beta.155 (the owner: several things picked with Ctrl and taken together): the things picked
@@ -365,66 +362,47 @@ void place(State& s) {
     s.layout.y = int(std::lround(s.fy * float(roomY)));
 }
 
-// A storage thing into the bag at once, as a drag of it let go over «Речі»: the game's drag of it begun (0x3C) and
-// given to the game's «Речі» window's drop (made first when not open) - the game's count window for a stack
+// A storage thing into the bag at once - the driver's own packet (3.0.24-beta.4; the game's drag through its «Речі»
+// window gone 3.0.26-beta.32)
 const char* take(State& s, const iw::Item& it, bool howMany = false) {
-    if (g_packets) {  // 3.0.24-beta.4: the driver's own packet
-        // 3.0.24-beta.7 (the owner: «делай склад»): a stack by a double click or a drag asks how many (our own
-        // «Скільки штук»); Alt+RMB and the picked ones go whole
-        if (howMany && it.count > 1) {
-            const int index = it.index;
-            // 3.0.24-beta.22 (the spec's «Скільки штук»: «предел по весу и месту»): no more than the bag takes
-            const itemnet::Fit fit = itemnet::fitIn(itemstate::Where::Bag, it.id, it.count);
-            if (fit.most <= 0) return "nothing of it fits in the bag (its weight or places)";
-            askcardwin::askCount(say(settings::Text::CountBag), fit.most, [index](int n) {
-                itemnet::ask(itemactions::Kind::FromStorage, uint16_t(index), uint32_t(n));
-            }, fit.words);
-            return "asked how many (items via packets)";
-        }
-        const itemactions::Result r = itemnet::ask(itemactions::Kind::FromStorage, uint16_t(it.index),
-                                                   uint32_t(std::max(1, it.count)));
-        s.readAt = 0;
-        return r == itemactions::Result::Sent ? "sent by the driver (items via packets)"
-               : r == itemactions::Result::Busy ? "waits for the one before (items via packets)"
-                                                : "not sent (items via packets)";
+    // 3.0.24-beta.7 (the owner: «делай склад»): a stack by a double click or a drag asks how many (our own «Скільки
+    // штук»); Alt+RMB and the picked ones go whole
+    if (howMany && it.count > 1) {
+        const int index = it.index;
+        // 3.0.24-beta.22 (the spec's «Скільки штук»: «предел по весу и месту»): no more than the bag takes
+        const itemnet::Fit fit = itemnet::fitIn(itemstate::Where::Bag, it.id, it.count);
+        if (fit.most <= 0) return "nothing of it fits in the bag (its weight or places)";
+        askcardwin::askCount(say(settings::Text::CountBag), fit.most, [index](int n) {
+            itemnet::ask(itemactions::Kind::FromStorage, uint16_t(index), uint32_t(n));
+        }, fit.words);
+        return "asked how many (items via packets)";
     }
-    const uint32_t mode = modeNow();
-    if (!mode) return "not taken (the game mode not found)";
-    if (!modeMsg(kStorageDragMsg, it.index, it.count) || read32(mode + kDragInfo) != 6)
-        return "not taken (the game began no drag of it)";
-    if (!itemswin::giveDrag(mode + kDragInfo)) {
-        modeMsg(kEndDragMsg, 0, 0);
-        return "not taken (the game's «Речі» window not made)";
-    }
+    const itemactions::Result r = itemnet::ask(itemactions::Kind::FromStorage, uint16_t(it.index),
+                                               uint32_t(std::max(1, it.count)));
     s.readAt = 0;
-    return it.count > 1 ? "given to the game's «Речі» window's drop (its count window)" : "taken into the bag";
+    return r == itemactions::Result::Sent ? "sent by the driver (items via packets)"
+           : r == itemactions::Result::Busy ? "waits for the one before (items via packets)"
+                                            : "not sent (items via packets)";
 }
 
-// The pressed thing let go after a drag: the game's drag of it begun (0x3C, as its own window's press) and let go at
-// once where the cursor is (0x12, as its frame on the button's coming up): over «Речі» its drop takes it
+// The pressed thing let go after a drag (3.0.24-beta.4): out of «Склад» - into the bag, ours; .8 over «Візок» - into
+// the cart
 const char* dropAt(const iw::Item& it) {
-    if (g_packets) {  // 3.0.24-beta.4: let go out of «Склад» - into the bag, ours; .8 over «Візок» - into the cart
-        int gx = 0, gy = 0;
-        if (readGameCursor(gx, gy) && cartwin::over(gx, gy)) {
-            if (it.count > 1) {
-                const int index = it.index;
-                const itemnet::Fit fit = itemnet::fitIn(itemstate::Where::Cart, it.id, it.count);  // 3.0.24-beta.22
-                if (fit.most <= 0) return "nothing of it fits in the cart (its weight or places)";
-                askcardwin::askCount(say(settings::Text::CountCart), fit.most, [index](int n) {
-                    itemnet::ask(itemactions::Kind::StorageToCart, uint16_t(index), uint32_t(n));
-                }, fit.words);
-                return "asked how many (into the cart)";
-            }
-            itemnet::ask(itemactions::Kind::StorageToCart, uint16_t(it.index), 1);
-            return "sent into the cart by the driver";
+    int gx = 0, gy = 0;
+    if (readGameCursor(gx, gy) && cartwin::over(gx, gy)) {
+        if (it.count > 1) {
+            const int index = it.index;
+            const itemnet::Fit fit = itemnet::fitIn(itemstate::Where::Cart, it.id, it.count);  // 3.0.24-beta.22
+            if (fit.most <= 0) return "nothing of it fits in the cart (its weight or places)";
+            askcardwin::askCount(say(settings::Text::CountCart), fit.most, [index](int n) {
+                itemnet::ask(itemactions::Kind::StorageToCart, uint16_t(index), uint32_t(n));
+            }, fit.words);
+            return "asked how many (into the cart)";
         }
-        return take(state(), it, true);
+        itemnet::ask(itemactions::Kind::StorageToCart, uint16_t(it.index), 1);
+        return "sent into the cart by the driver";
     }
-    int cx = 0, cy = 0;
-    if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!modeMsg(kStorageDragMsg, it.index, it.count)) return "not dropped (the game mode not found)";
-    modeMsg(kDropMsg, cx, cy);
-    return "let go through the game's own drop";
+    return take(state(), it, true);
 }
 
 bool card(const State& s, size_t at) {
@@ -445,14 +423,8 @@ bool card(const State& s, size_t at) {
     return true;
 }
 
-bool closeGameWindow() {
-    if (g_packets) {  // 3.0.24-beta.4: the server closes it (0x00f8) and the game's window with it
-        itemnet::ask(itemactions::Kind::CloseStorage, 0, 0);
-        return true;
-    }
-    const uint32_t window = gameWindow();
-    if (!window || read32(read32(window) + kSendMsgSlot) != kStorageSendMsg) return false;
-    reinterpret_cast<SendMsgFn>(uintptr_t(kStorageSendMsg))(window, 0, kButtonMsg, kCloseButton, 0, 0);
+bool closeGameWindow() {  // 3.0.24-beta.4: the server closes it (0x00f8) and the game's window with it
+    itemnet::ask(itemactions::Kind::CloseStorage, 0, 0);
     return true;
 }
 
@@ -528,7 +500,6 @@ void takeCell(State& s, int shownIndex, const char* how) {
     if (s.told++ < 30) LOG_INFO("storage: %s on #%d x%d - %s", how, it.id, it.count, did);
 }
 
-
 }  // namespace
 
 static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
@@ -565,8 +536,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     itemnet::frame();  // 3.0.24-beta.4: the waits' time-outs
     if (now - s.readAt >= kReadMs || read32(kStorageCount) != s.countRead) {
         s.readAt = now;
-        if (g_packets) readStoragePackets(s);
-        else readStorage(s);
+        readStoragePackets(s);
         stashwatch::note(stashbook::Kind::Storage, s.items, s.codePage);  // 3.0.11-beta.286
         stashwatch::prices(s.items);  // 3.0.11-beta.287: the site's market in the tips
     }
@@ -589,7 +559,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     if (s.sorted) s.shownItems = iw::sortedOf(s.items, s.shownItems);  // 3.0.24-beta.51
     s.show.also =  // 3.0.11-beta.286
         stashwatch::also(s.show.search, s.codePage, {stashbook::Kind::Storage, stashbook::Kind::Bag});
-    if (g_packets) {  // 3.0.24-beta.4: why an action did not end well, in the footer for a while
+    {  // 3.0.24-beta.4: why an action did not end well, in the footer for a while
         const std::string words = itemnet::lastWords();
         if (!words.empty()) s.show.also = words;
     }
@@ -682,7 +652,7 @@ bool drop(int x, int y, uint32_t drag) {
     if (!s.shown || s.k <= 0) return false;
     const float tx = float(x) * s.k - float(s.layout.x), ty = float(y) * s.k - float(s.layout.y);
     if (!s.layout.glass.contains(tx, ty)) return false;
-    if (g_packets && drag && read32(drag) == 1) {  // 3.0.24-beta.4: a bag thing's drag - the driver's own packet
+    if (drag && read32(drag) == 1) {  // 3.0.24-beta.4: a bag thing's drag - the driver's own packet
         const int place = int(read32(drag + 4)), count = int(read32(drag + 0x10));
         modeMsg(kEndDragMsg, 0, 0);
         if (count > 1) {  // 3.0.24-beta.7: a stack - how many (our own «Скільки штук»)
@@ -718,25 +688,17 @@ bool drop(int x, int y, uint32_t drag) {
 
 bool put(int index, int count) {
     State& s = state();
-    if (g_packets && s.shown) {  // 3.0.24-beta.4: the driver's own packet
-        s.readAt = 0;
-        return itemnet::ask(itemactions::Kind::ToStorage, uint16_t(index), uint32_t(std::max(1, count))) ==
-               itemactions::Result::Sent;
-    }
-    const uint32_t window = s.shown ? gameWindow() : 0;
-    const uint32_t mode = modeNow();
-    if (!window || !mode || read32(read32(window) + kDropSlot) != kStorageDrop) return false;
-    if (!modeMsg(kBagDragMsg, index, count) || read32(mode + kDragInfo) != 1) return false;
-    reinterpret_cast<DropFn>(uintptr_t(kStorageDrop))(window, 0, 0, mode + kDragInfo);
-    s.readAt = 0;
-    return true;
+    if (!s.shown) return false;
+    s.readAt = 0;  // 3.0.24-beta.4: the driver's own packet
+    return itemnet::ask(itemactions::Kind::ToStorage, uint16_t(index), uint32_t(std::max(1, count))) ==
+           itemactions::Result::Sent;
 }
 
 // 3.0.24-beta.46 (the audit 28.11: a double click on Jellopy ×99 in «Речі» put all 99 into «Склад», while a double
 // click in «Склад» asks): a stack from the bag asks how many as well (our «Скільки штук», no more than fits)
 bool putAsk(int index, int id, int count) {
     State& s = state();
-    if (!g_packets || !s.shown || count <= 1) return put(index, count);
+    if (!s.shown || count <= 1) return put(index, count);
     const itemnet::Fit fit = itemnet::fitIn(itemstate::Where::Storage, id, count);
     if (fit.most <= 0) {
         if (s.told++ < 30) LOG_INFO("storage: #%d x%d - nothing of it fits in the storage", id, count);
@@ -830,7 +792,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         if (dragged && s.picked.has(it.index) && s.picked.count() > 1 &&
             !s.layout.glass.contains(tx - float(s.layout.x), ty - float(s.layout.y))) {
             takePicked(s, "the picked dragged out");  // 3.0.18-beta.155: the whole pick
-        } else if (dragged && g_packets && s.layout.glass.contains(tx - float(s.layout.x), ty - float(s.layout.y))) {
+        } else if (dragged && s.layout.glass.contains(tx - float(s.layout.x), ty - float(s.layout.y))) {
             if (s.told++ < 30) LOG_INFO("storage: #%d dragged within «Склад» - left there", it.id);  // 3.0.24-beta.4
         } else if (dragged) {
             const char* did = dropAt(it);

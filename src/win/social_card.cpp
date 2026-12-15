@@ -332,17 +332,16 @@ static void closeMenu(State& s) {
     s.mv.menuFocus = 0;
 }
 
-// 3.0.24-beta.27 ([interface] party_invite, the testers' box; the spec's «Група»: «Запросити»): the friends'
+// 3.0.24-beta.27 (built in 3.0.26-beta.31; the spec's «Група»: «Запросити»): the friends'
 // accounts from the server's list (core/friend_ids) - a friend in the game, not of our party, may be invited
 friendids::Ids g_friends;
-constexpr bool g_invite = true;  // 3.0.24-beta.27; built in 3.0.26-beta.31 ([interface] party_invite gone)
 
 static uint32_t friendAccount(const State& s, const std::string& utf8Name) {
     return g_friends.accountOf(narrowed(utf8Wide(utf8Name), s.codePage));
 }
 
 static bool invitable(const State& s, const sc::Entry& e) {
-    if (!g_invite || s.show.tab != sc::Tab::Friends || e.self) return false;
+    if (s.show.tab != sc::Tab::Friends || e.self) return false;  // 3.0.24-beta.27 (built in 3.0.26-beta.31)
     const uint32_t account = friendAccount(s, e.name);
     return account != 0 && friendids::canInvite(!s.partyName.empty(), e.online, partywin::inParty(account));
 }
@@ -566,7 +565,7 @@ static void liveFrame(State& s) {
             if (const size_t at = hint.find(marks[i]); at != Rml::String::npos) hint.replace(at, 3, labels[i]);
     }
     const int padRow = uapad::runtime::navLook().shown ? s.show.focusRow : -1;
-    const bool inviteOn = sc::nameInvite(s.show.tab, g_invite, !s.partyName.empty());  // 3.0.24-beta.32
+    const bool inviteOn = sc::nameInvite(s.show.tab, !s.partyName.empty());  // 3.0.24-beta.32
     const bool createOn = sc::nameCreate(s.show.tab, !s.partyName.empty());           // 3.0.24-beta.51
     ul::Model& v = s.mv;
     if (rows != v.rows) v.rows = std::move(rows), s.live.doc.dirty("rows");

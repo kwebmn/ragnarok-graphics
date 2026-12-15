@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <map>
 #include <string>
 #include <vector>
@@ -68,18 +67,12 @@ constexpr uint32_t kListClass = 0x69B3E0, kBuyClass = 0x69B5A8, kSellClass = 0x6
 constexpr uint32_t kBarAt = kWindowMgr + 0xD0, kBarClass = 0x6988C8;
 constexpr uint32_t kBuySendMsg = 0x4B35D0, kSellSendMsg = 0x4B6B70, kChooseSendMsg = 0x47E430;
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kCartKind = 0xA0, kChooseNpc = 0x60;
-constexpr int kButtonMsg = 6, kOk = 0x76, kCancel = 0x77, kChooseSell = 0x9D, kChooseBuy = 0x9E;
+constexpr int kButtonMsg = 6, kCancel = 0x77, kChooseSell = 0x9D, kChooseBuy = 0x9E;
 // The session's deal list (a list's head; a node's ITEM_INFO at +8, 72 bytes: +0x08 the bag's place, +0x10 the count,
 // +0x18 the price after Discount / Overcharge, +0x30 / +0x34 its name - the item's number as text, +0x3C identified,
-// +0x40 the refine), the purchase and sale lists' counts, and the functions putting an ITEM_INFO into those lists
-// (thiscall, the session in ECX: FUN_00629750 by name, FUN_0062a4b0 by the bag's place; its +0x10 the amount)
-constexpr uint32_t kSession = 0x771148, kDeals = kSession + 0xF28, kPurchaseCount = kSession + 0xF5C;
-constexpr uint32_t kSaleCount = kSession + 0xF38, kInfo = 8, kCount = 0x10;
+// +0x40 the refine; the purchase and sale lists our deal filled through the game gone 3.0.26-beta.32)
+constexpr uint32_t kSession = 0x771148, kDeals = kSession + 0xF28, kInfo = 8, kCount = 0x10;
 constexpr size_t kInfoSize = 0x48, kMostNodes = 512;
-constexpr uint32_t kAddPurchase = 0x629750, kAddSale = 0x62A4B0;
-const uint8_t kAddPurchaseCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10, 0x53, 0x56, 0x57, 0x8B, 0xF9,
-                                    0x89, 0x7D, 0xF0, 0x8B, 0x87, 0x58, 0x0F, 0x00, 0x00};
-const uint8_t kAddSaleCode[] = {0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68, 0x48, 0x24, 0x69, 0x00};
 // The game mode's SendMsg: 0x28 sell, 0x29 buy from the NPC (its a) - the packet 0x00c5
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kAskSell = 0x28, kAskBuy = 0x29;
@@ -99,7 +92,6 @@ constexpr uint32_t kMoveSlot = 0x18, kRect = 0x14;
 constexpr int kItemCard = 0xC, kShowItem = 0x18;
 
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
-using AddFn = void(__attribute__((thiscall)) *)(uint32_t session, uint32_t info);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = void(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
@@ -107,9 +99,6 @@ using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
 struct Deal {  // the game's deal windows now (0: none)
     uint32_t choose = 0, list = 0, buy = 0, sell = 0;
 };
-
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.9: [interface] shop_packets
 
 struct State {
     int notSentTold = 0;  // 3.0.18-beta.136
@@ -214,11 +203,6 @@ bool modeMsg(int msg, int a, int b, int c) {
     if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
     reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
     return true;
-}
-
-bool codeIs(uint32_t at, const uint8_t* bytes, size_t size) {
-    uint8_t have[32] = {};
-    return size <= sizeof have && readGame(at, have, size) && std::memcmp(have, bytes, size) == 0;
 }
 
 void readState(State& s) {
@@ -360,8 +344,8 @@ sw::Texts texts() {
     t.clear = say(settings::Text::ShopClear);
     t.note = say(settings::Text::ShopNote);
     t.etc = say(settings::Text::ShopSellEtc);  // 3.0.24-beta.21: the sale's button (the kit shows it there alone)
-    if (g_packets)  // 3.0.24-beta.9: why the deal was refused, in the note's place for a while
-        if (const std::string why = itemnet::lastWords(); !why.empty()) t.note = why;
+    // 3.0.24-beta.9: why the deal was refused, in the note's place for a while
+    if (const std::string why = itemnet::lastWords(); !why.empty()) t.note = why;
     t.empty = say(settings::Text::ShopEmpty);
     t.waiting = say(settings::Text::ShopWaiting);
     t.choose = say(settings::Text::ShopChoose);
@@ -425,56 +409,28 @@ void confirm(State& s, const char* by) {
                      sum.ok ? "fits" : "empty or past the money/weight", s.data.waiting ? "the list awaited" : "ready");
         return;
     }
-    if (g_packets) {  // 3.0.24-beta.9 (items via packets, stage 3): the cart in our own packet, its answer awaited
-        itempackets::Pairs rows;
-        for (const sw::Line& l : s.data.cart) {
-            if (l.ware < 0 || l.ware >= int(s.data.wares.size()) || l.amount <= 0) continue;
-            if (buy) {
-                rows.push_back({uint16_t(s.data.wares[size_t(l.ware)].id), uint16_t(l.amount)});
-            } else if (l.ware < int(s.infos.size())) {
-                rows.push_back({uint16_t(read32(s.infos[size_t(l.ware)] + 0x08)), uint16_t(l.amount)});
-            }
-        }
-        const itemactions::Result r = itemnet::deal(buy, rows);
-        // 3.0.25-beta.2 (R-GX33QA: «персонаж не може двигатись» after buying an incubator): the deal ended as the
-        // game's own OK ends it - its answer is the server's word in the chat (the game's own), the server's shop
-        // closed either way. Left «talking to an NPC», the character stood till another map
-        const bool ended = r == itemactions::Result::Sent && modeMsg(kDealEnd, 0, 0, 0);
-        LOG_INFO("shop: %s - %zu row(s) %s for %lld z by the driver's own packet: %s", by, rows.size(),
-                 buy ? "to buy" : "to sell", sum.total,
-                 r != itemactions::Result::Sent ? "not sent"
-                 : ended ? "sent, the deal ended as the game's own OK ends it (the game mode's 0x2B)"
-                         : "sent, the deal NOT ended (no game mode)");
-        if (r == itemactions::Result::Sent) emptyCart(s);
-        s.key.clear();
-        return;
-    }
-    const uint32_t add = buy ? kAddPurchase : kAddSale;
-    const bool known = buy ? codeIs(add, kAddPurchaseCode, sizeof kAddPurchaseCode)
-                           : codeIs(add, kAddSaleCode, sizeof kAddSaleCode);
-    if (!known) {
-        LOG_INFO("shop: %s - the game's %s list is not where this build has it: not sent", by,
-                 buy ? "purchase" : "sale");
-        return;
-    }
-    int rows = 0;
+    // 3.0.24-beta.9 (items via packets, stage 3): the cart in our own packet, its answer awaited (the game's own
+    // purchase and sale lists gone 3.0.26-beta.32)
+    itempackets::Pairs rows;
     for (const sw::Line& l : s.data.cart) {
-        if (l.ware < 0 || l.ware >= int(s.infos.size()) || l.amount <= 0) continue;
-        const uint32_t info = s.infos[size_t(l.ware)];
-        const uint32_t was = read32(info + kCount);
-        if (!write32(info + kCount, uint32_t(l.amount))) continue;
-        reinterpret_cast<AddFn>(uintptr_t(add))(kSession, info);
-        write32(info + kCount, was);
-        ++rows;
+        if (l.ware < 0 || l.ware >= int(s.data.wares.size()) || l.amount <= 0) continue;
+        if (buy) {
+            rows.push_back({uint16_t(s.data.wares[size_t(l.ware)].id), uint16_t(l.amount)});
+        } else if (l.ware < int(s.infos.size())) {
+            rows.push_back({uint16_t(read32(s.infos[size_t(l.ware)] + 0x08)), uint16_t(l.amount)});
+        }
     }
-    const int listed = int(read32(buy ? kPurchaseCount : kSaleCount));
-    const bool sent = listed > 0 && press(cart, buy ? kBuySendMsg : kSellSendMsg, kOk);
-    LOG_INFO("shop: %s - %d row(s) %s for %lld z: the game's %s list holds %d, %s", by, rows, buy ? "bought" : "sold",
-             sum.total, buy ? "purchase" : "sale", listed,
-             sent ? (buy ? "the cart's own OK (the game mode's 0x25, the packet 0x00c8)"
-                         : "the cart's own OK (the game mode's 0x26, the packet 0x00c9)")
-                  : "not sent");
-    emptyCart(s);
+    const itemactions::Result r = itemnet::deal(buy, rows);
+    // 3.0.25-beta.2 (R-GX33QA: «персонаж не може двигатись» after buying an incubator): the deal ended as the
+    // game's own OK ends it - its answer is the server's word in the chat (the game's own), the server's shop
+    // closed either way. Left «talking to an NPC», the character stood till another map
+    const bool ended = r == itemactions::Result::Sent && modeMsg(kDealEnd, 0, 0, 0);
+    LOG_INFO("shop: %s - %zu row(s) %s for %lld z by the driver's own packet: %s", by, rows.size(),
+             buy ? "to buy" : "to sell", sum.total,
+             r != itemactions::Result::Sent ? "not sent"
+             : ended ? "sent, the deal ended as the game's own OK ends it (the game mode's 0x2B)"
+                     : "sent, the deal NOT ended (no game mode)");
+    if (r == itemactions::Result::Sent) emptyCart(s);
     s.key.clear();
 }
 
@@ -659,7 +615,6 @@ void toggleCard(State& s, int ware, const char* by) {
                  s.data.wares[size_t(ware)].id, r[2], r[3], moved ? " beside the shop" : "");
 }
 
-
 }  // namespace
 
 static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
@@ -667,7 +622,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     State& s = state();
     // 3.0.24-beta.9: the deal's wait's time-out (3.0.25-beta.2: ticked shown or not - the deal ends as it is sent, its
     // answer comes with the shop gone)
-    if (g_packets) itemnet::frame();
+    itemnet::frame();
     if (on != s.on) {
         s.on = on;
         s.key.clear();
@@ -1181,7 +1136,6 @@ void beforeGameDraw() {
                               : "pressed (its own button: the game mode's 0x29)")
                       : "- not pressed");
 }
-
 
 bool box(int& x, int& y, int& w, int& h) {  // 3.0.11-beta.109
     const State& s = state();

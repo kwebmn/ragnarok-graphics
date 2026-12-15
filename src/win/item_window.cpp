@@ -74,9 +74,9 @@ constexpr uint32_t kItemsDrop = 0x4BA530, kMakeWindow = 0x4D42D0;
 constexpr int kButtonMsg = 6, kCloseButton = 0x87, kItemCard = 0xC, kShowItem = 0x18;
 constexpr int kItemsWindow = 8;  // 3.0.11-beta.115: made for «Склад» (MakeWindow's id)
 // The game mode (its SendMsg FUN_005707d0 at vtable + 0x14) and what its window sends it (FUN_004b9a10, FUN_004b98b0):
-// use, wear, a card into a slot, arrows, a drag begun
+// a card into a slot, a drag begun (use, wear and arrows our own packets since 3.0.24-beta.20)
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
-constexpr int kUseMsg = 0x1D, kWearMsg = 0x14, kCardMsg = 0x88, kAmmoMsg = 100, kDragMsg = 0x11;
+constexpr int kCardMsg = 0x88, kDragMsg = 0x11;
 // 3.0.11-beta.43: a drag let go - the game mode's message 0x12 (the cursor's x, y), as its frame sends it when the
 // button comes up (FUN_00566c80): onto a window of the game's (FUN_004ccef0, the driver's parts through win/
 // world_mouse), else the ground's
@@ -453,9 +453,6 @@ const char* dropAt(const State& s, const iw::Item& it) {
     return "let go through the game's own drop";
 }
 
-// built in 3.0.26-beta.31 (the owner 15.12: «ок» on the trials) - the game's own way below is left for the cleanup
-constexpr bool g_packets = true;  // 3.0.24-beta.20: [interface] items_packets
-
 // 3.0.24-beta.20: by our own packet (win/item_net) - used or worn; the cell waits for the server
 const char* sentOwn(itemactions::Result r, const char* done) {
     return r == itemactions::Result::Sent           ? done
@@ -467,41 +464,24 @@ const char* sentOwn(itemactions::Result r, const char* done) {
 // What a double click on it does, as the game's own window: used, worn, a card into a slot, arrows worn; the items
 // the game asks about first used on a second double click within 3 s
 const char* use(State& s, const iw::Item& it) {
-    if (g_packets) {  // 3.0.24-beta.20: our own packets (cards into slots stay the game's: its list comes first)
-        switch (iw::useOf(it)) {
-            case iw::Use::Use: return sentOwn(itemnet::use(uint16_t(it.index)), "used (our packet)");
-            case iw::Use::Wear:
-            case iw::Use::Ammo:
-                return sentOwn(itemnet::equip(uint16_t(it.index), uint16_t(it.location)), "worn (our packet)");
-            case iw::Use::Confirm: {
-                const ULONGLONG now = GetTickCount64();
-                if (s.armed == it.index && now - s.armedAt < kConfirmMs) {
-                    s.armed = 0;
-                    return sentOwn(itemnet::use(uint16_t(it.index)), "used, asked twice (our packet)");
-                }
-                s.armed = it.index;
-                s.armedAt = now;
-                return "asked once - again to use";
-            }
-            case iw::Use::Card:
-            case iw::Use::None: break;
-        }
-    }
+    // 3.0.24-beta.20: our own packets (the game mode's use and wear gone 3.0.26-beta.32); a card into a slot stays the
+    // game's: its list comes first
     switch (iw::useOf(it)) {
-        case iw::Use::Use: return modeMsg(kUseMsg, it.index, 0) ? "used" : "not used (the game mode not found)";
-        case iw::Use::Wear: return modeMsg(kWearMsg, it.index, it.location) ? "worn" : "not worn";
-        case iw::Use::Card: return modeMsg(kCardMsg, it.index, 0) ? "a card to put in" : "not put";
-        case iw::Use::Ammo: return modeMsg(kAmmoMsg, it.index, it.location) ? "the arrows worn" : "not worn";
+        case iw::Use::Use: return sentOwn(itemnet::use(uint16_t(it.index)), "used (our packet)");
+        case iw::Use::Wear:
+        case iw::Use::Ammo:
+            return sentOwn(itemnet::equip(uint16_t(it.index), uint16_t(it.location)), "worn (our packet)");
         case iw::Use::Confirm: {
             const ULONGLONG now = GetTickCount64();
             if (s.armed == it.index && now - s.armedAt < kConfirmMs) {
                 s.armed = 0;
-                return modeMsg(kUseMsg, it.index, 0) ? "used (asked twice)" : "not used";
+                return sentOwn(itemnet::use(uint16_t(it.index)), "used, asked twice (our packet)");
             }
             s.armed = it.index;
             s.armedAt = now;
             return "asked once - again to use";
         }
+        case iw::Use::Card: return modeMsg(kCardMsg, it.index, 0) ? "a card to put in" : "not put";
         case iw::Use::None: break;
     }
     return "nothing to do with it";
@@ -563,7 +543,6 @@ bool closeGameWindow() {
     reinterpret_cast<SendMsgFn>(uintptr_t(kItemsSendMsg))(window, 0, kButtonMsg, kCloseButton, 0, 0);
     return true;
 }
-
 
 }  // namespace
 
@@ -989,7 +968,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                                 tx >= float(bx) && ty >= float(by) && tx < float(bx + bw) && ty < float(by + bh);
         if (dragged && s.picked.has(it.index) && s.picked.count() > 1 && overTarget) {
             putPicked(s, "the picked dragged over");
-        } else if (dragged && g_packets && cursorOverWorld()) {  // 3.0.24-beta.20: onto the ground - our own drop
+        } else if (dragged && cursorOverWorld()) {  // 3.0.24-beta.20: onto the ground - our own drop
             const uint16_t index = uint16_t(it.index);
             if (it.count > 1) {
                 askcardwin::askCount(say(settings::Text::CountDrop), it.count,
@@ -1276,7 +1255,6 @@ void beforeGameDraw() {
                  "([interface] item_toast)");
     }
 }
-
 
 bool box(int& x, int& y, int& w, int& h) {  // 3.0.11-beta.109
     const State& s = state();

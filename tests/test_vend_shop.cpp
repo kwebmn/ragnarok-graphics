@@ -143,10 +143,6 @@ TEST(vend_shop_purchase_kept_by_the_place_not_the_number) {
     CHECK_EQ(vendshop::total(shop), 100LL);
     const itempackets::Pairs one = vendshop::picks(shop);  // our own purchase packet's {place, count}
     CHECK(one.size() == 1 && one[0].first == 2 && one[0].second == 1);
-    // the game's own purchase list holds one place of a number: without our packet a second place of it is refused
-    CHECK(vendshop::sameNumberChosen(shop, 1));
-    CHECK(!vendshop::sameNumberChosen(shop, 0));
-    CHECK(!vendshop::sameNumberChosen(shop, 2));
     chosen[5] = 1;  // both, by our own packet: each its own
     vendshop::applyChosen(shop, chosen);
     CHECK(shop[0].chosen == 1 && shop[1].chosen == 1);
