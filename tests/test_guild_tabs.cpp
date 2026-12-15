@@ -290,3 +290,23 @@ TEST(guild_tabs_the_servers_answers_follow) {
     if (!d.alliances.empty()) CHECK_EQ(d.alliances[0].guild, 41);
     CHECK(guildtabs::watched(0x015A) && guildtabs::watched(0x0154) && !guildtabs::watched(0x0080));
 }
+
+// 3.0.27-beta.4 (the owner 15.12: our own windows on our own packets): a position's name, rights and tax as the
+// server's clif_parse_GuildChangePositionInfo reads them - 4 + 40: the position @0, its rights @4 (0x01 invite, 0x10
+// expel), the ranking @8 (the position again, as the game sends it), the tax @12, the name's 24 bytes @16 (23 and the
+// end); none for a position past the server's 20 (guild_position_changed takes the number unchecked)
+TEST(guild_tabs_a_positions_info_as_the_server_reads_it) {
+    const std::vector<uint8_t> p = guildtabs::positionInfo(3, true, true, 12, "Warden");
+    CHECK_EQ(p.size(), size_t(44));
+    if (p.size() == 44) {
+        CHECK_EQ(int(p[0] | p[1] << 8), 0x0161);
+        CHECK_EQ(int(p[2] | p[3] << 8), 44);
+        CHECK(p[4] == 3 && p[8] == 0x11 && p[12] == 3 && p[16] == 12);
+        CHECK_EQ(std::string(reinterpret_cast<const char*>(p.data() + 20)), std::string("Warden"));
+    }
+    const std::vector<uint8_t> q = guildtabs::positionInfo(19, false, true, 0, std::string(30, 'N'));
+    CHECK(q.size() == 44 && q[8] == 0x10 && q[43] == 0);
+    if (q.size() == 44) CHECK_EQ(std::string(reinterpret_cast<const char*>(q.data() + 20)).size(), size_t(23));
+    CHECK(guildtabs::positionInfo(20, true, true, 5, "X").empty());
+    CHECK(guildtabs::positionInfo(-1, true, true, 5, "X").empty());
+}

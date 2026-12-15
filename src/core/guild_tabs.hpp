@@ -66,6 +66,11 @@ std::vector<uint8_t> rightsAsk();  // the guild's skills (10000-10014) as the se
 // own packets as uAthena's clif.c reads them - a member's position (0x0155, the master's), expelling one (0x015b, a
 // position with the right) and leaving (0x0159, one's own) with a reason: 40 bytes, the server ends them at the 40th
 constexpr size_t kReasonMost = 39;
+// A position's name, rights and tax (0x0161, the master's): 4 + 40 as clif_parse_GuildChangePositionInfo reads them;
+// none past the server's 20 positions (guild_position_changed takes the number unchecked); the name 23 bytes the most
+constexpr int kPositionsMost = 20;
+constexpr size_t kNameMost = 23;
+std::vector<uint8_t> positionInfo(int position, bool invite, bool expel, int tax, const std::string& name);
 std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int position);
 std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);
 std::vector<uint8_t> leave(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);

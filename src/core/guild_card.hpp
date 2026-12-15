@@ -21,12 +21,8 @@ constexpr uint32_t kFirstAt = 0x170;  // the manager's place of the first of the
 enum class Tab : uint8_t { Info, Members, Positions, Skills, Expelled, Notice };
 // 3.0.11-beta.210: a click switches the game's own tab (its message 0x45; the game checks the rights, 0x0168 bits)
 constexpr int kTabs = 6, kTabMsg = 0x45;
-// The game's own window shows only while «Змінити» edits the positions; 3.0.22-beta.27: or the members (positions
-// and expelling, the master's)
-bool gameDrawn(int tab, bool editing);
-// 3.0.27-beta.2: a guild window of the game's list hidden - while the card is on, the world loaded or not; one out of
-// the manager's place (deleted at a map's start, drawn until the next frame) always, the one in it unless edited there
-bool hideGameWindow(bool on, bool deleted, int tab, bool editing);
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the game's own
+// guild windows never shown while the card is on - its positions and members edited on the card by our own packets
 bool allowed(int tab, uint32_t rights);  // members 1, positions 2, expelled 0x10, the notice 0x80
 // 3.0.22-beta.26: the master's rights (0xD7) hold the notice's 0x80, a member's (0x57) do not
 constexpr uint32_t kMasterRight = 0x80;
@@ -60,7 +56,8 @@ struct Texts {
     // 3.0.27-beta.4: one's own leaving; the foot's asking line - its words, the reason's hint, the two buttons
     std::string leave, expelAsk, leaveAsk, reasonHint, expelDo, leaveDo;
     // «Посади»
-    std::string colRights, colTax, colPeople, invite, expelRight, noRights, folded, edit, editNote, peopleOn;
+    std::string colRights, colTax, colPeople, invite, expelRight, noRights, folded, edit, peopleOn;
+    std::string posName, taxHint, masterRights;  // 3.0.27-beta.4: the master's position editor
     std::string positionNumber;  // 3.0.27-beta.2: «Посада {1}», a position with no name
     // «Навички»
     std::string groups[guildskills::kGroups], groupsMore[guildskills::kGroups], kinds[3], sp, lines[14], about[14];
@@ -83,8 +80,22 @@ enum class Part : uint8_t {
     MembersBar,  // 3.0.23-beta.15: the members' scroll bar (pressed and dragged)
     // 3.0.27-beta.4: the master's position box on a member's card and a position in its list (the index: its id); the
     // foot's asking line - the reason's field, «Вигнати» / «Вийти», «Скасувати»
-    PickBox, Pick, AskField, AskYes, AskNo
+    PickBox, Pick, AskField, AskYes, AskNo,
+    // the master's position editor - a right's pill (0 invite, 1 expel), the tax's «–» (0) and «+» (1); the folded
+    // positions' line (unfolds them)
+    Toggle, Step, Unfold
 };
+// 3.0.27-beta.4: the master's position editor on «Посади» - the position (-1 none), its name typed (UTF-8), the rights
+// and the tax as changed, the field typed into (0 the name, 1 the tax)
+struct PositionEdit {
+    int id = -1;
+    std::string name;
+    bool invite = false, expel = false;
+    int tax = 0, field = 0;
+};
+constexpr int kTaxMost = 50;      // the server's guild_exp_limit (uAthena's battle config)
+int taxBy(int tax, int by);       // «–» / «+»: within 0-50
+int taxTyped(int tax, int digit);  // a digit typed after it (kept as it was past 50)
 // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах»): what the window's foot asks before our own packet - a
 // member's expelling (0x015b), one's own leaving (0x0159)
 enum class Ask : uint8_t { None, Expel, Leave };
@@ -117,6 +128,8 @@ struct Show {
     Ask ask = Ask::None;
     uint32_t asked = 0;
     std::string reason;
+    PositionEdit pos;       // the master's position editor
+    bool unfolded = false;  // «Ще N посад без людей» pressed: every position shown
 };
 
 // At scale 1: 760 wide, the body 642 high; a member's row 28 (20 shown), a position's 34, an expelled one's 30
@@ -261,10 +274,20 @@ struct PositionsView {
     std::vector<HeadV> heads;  // «Посада», «Права», «Податок», «Людей»
     std::vector<PositionRowV> rows;
     std::string folded;
-    std::string sideName, sideRights, sideTax, sidePeople, editWord, editNote, noRights, rightsLabel, taxLabel;
-    bool canEdit = false, editHot = false;
+    std::string sideName, sideRights, sideTax, sidePeople, editWord, noRights, rightsLabel, taxLabel;
+    bool canEdit = false, editHot = false, foldHot = false;
+    // 3.0.27-beta.4: the master's editor - the name and its letters counted, the rights (the master's own fixed), the
+    // tax; which part is under the mouse
+    bool editing = false, rightsFixed = false, invite = false, expel = false, caret = false;
+    bool inviteHot = false, expelHot = false, minusHot = false, plusHot = false, saveHot = false, cancelHot = false;
+    int field = 0;
+    std::string editName, editTax, nameCount, nameLabel, inviteWord, expelWord, saveWord, cancelWord, hint, taxHint;
+    std::string fixedNote;
 };
-PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Texts& t);
+// `nameBytes`: the edited name's length in the game's letters (its count against the server's 23)
+PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Texts& t, size_t nameBytes = 0);
+// The position the side shows: the one chosen if listed (folded ones not), the first listed otherwise; -1 none
+int chosenPosition(const guildtabs::Data& d, const Show& sh);
 
 // 3.0.27-beta.4: the foot's asking line (the mock-up's fig. 3 on /docs/guild/) - «Вигнати Oren?» or «Вийти з гільдії
 // «Grona»?», the reason typed (its hint while empty), the two buttons and which is under the mouse; none once the one

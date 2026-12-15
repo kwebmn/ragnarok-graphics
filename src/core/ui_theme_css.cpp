@@ -1776,8 +1776,15 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwbn.gwyes { background-color: #c0392bdb; color: #ffffff; font-weight: bold; }
 .gdw .gwbn.gwyes.hot { background-color: #d9432fff; }
 .gdw .gwbn.gwno { margin-left: 0.5rem; }
+.gdw .gwunf.hot { color: #c9ced8; }
+.gdw .gwtxr { display: flex; align-items: center; }
+.gdw .gwstp { display: block; width: 2.5rem; height: 2.5rem; line-height: 2.3333rem; text-align: center;
+              border-radius: 1.25rem; background-color: #ffffff1f; font-size: 1.25rem; font-weight: bold;
+              color: #eceff5; box-sizing: border-box; }
+.gdw .gwstp.hot { background-color: #ffffff33; }
+.gdw .gwfd.gwtxf { width: 6.6667rem; margin: 0 0.5rem; text-align: center; }
 .gdw .gwnote { display: block; margin-top: 0.6667rem; font-size: 0.9167rem; line-height: 1.25rem; color: #7e889a; }
-.gdw .gwpr { display: flex; align-items: center; height: 2.8333rem; padding: 0 0.6667rem; border-radius: 0.5rem;
+.gdw .gwpr { display: flex; align-items: center; height: 2.3333rem; padding: 0 0.6667rem; border-radius: 0.5rem;
              border: 0.125rem #00000000; font-size: 1.0417rem; box-sizing: border-box; }
 .gdw .gwpr.hot { background-color: #ffffff0f; }
 .gdw .gwpr.focus { border-color: #f3c653e6; background-color: #c9a55b14; }

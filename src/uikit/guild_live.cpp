@@ -87,8 +87,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwq1 gwmn">{{r.name}}</span><div class="gwq2"><span class="gwrt" data-if="r.r1 != ''">{{r.r1}}</span><span
   class="gwrt" data-if="r.r2 != ''">{{r.r2}}</span><span class="gwrt gwrn"
   data-if="r.r1 == '' && r.r2 == ''">{{positions.noRights}}</span></div><span class="gwq3">{{r.tax}}</span><span
-  class="gwq4">{{r.people}}</span></div></div><div class="gwfold"
-  data-if="positions.folded != ''">{{positions.folded}}</div></div>
+  class="gwq4">{{r.people}}</span></div></div><div class="gwfold gwunf" data-hit="unfold"
+  data-class-hot="positions.foldHot" data-if="positions.folded != ''">{{positions.folded}}</div></div>
 <div data-if="tab == 4"><div class="gwmh"><span class="gwx1">{{expelled.nameLabel}}</span><span
   class="gwx2">{{expelled.reasonLabel}}</span></div><div data-for="r : expelled.rows"><div class="gwer"
   data-hit="expelled" data-attr-data-index="r.i" data-class-focus="r.focus" data-class-hot="r.hot"><span
@@ -143,12 +143,33 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-attr-data-index="a.i" data-class-hot="a.hot" data-class-gwdanger="a.danger" data-class-gwblue="a.blue"><img
   data-if="a.icon != ''" data-attr-src="a.icon" data-style-width="a.iconW + 'px'"
   data-style-height="a.iconW + 'px'"/><span>{{a.name}}</span></div></div></div></div></div>
-<div data-if="tab == 2 && positions.sideName != ''"><span class="gwsn">{{positions.sideName}}</span><div
+<div data-if="tab == 2 && positions.sideName != '' && !positions.editing"><span
+  class="gwsn">{{positions.sideName}}</span><div
   class="gwl">{{positions.rightsLabel}}</div><div class="gwln">{{positions.sideRights}}</div><div
   class="gwl">{{positions.taxLabel}}</div><div class="gwln">{{positions.sideTax}}</div><div class="gwln gwt8"
-  data-if="positions.sidePeople != ''">{{positions.sidePeople}}</div><div class="gwnote"
-  data-if="positions.canEdit">{{positions.editNote}}</div><div class="gwbs" data-if="positions.canEdit"><div
+  data-if="positions.sidePeople != ''">{{positions.sidePeople}}</div><div class="gwbs" data-if="positions.canEdit"><div
   class="gwbn gwmain" data-hit="edit" data-class-hot="positions.editHot">{{positions.editWord}}</div></div></div>
+<div data-if="tab == 2 && positions.editing"><div class="gwfb"><span>{{positions.nameLabel}}</span><span
+  >{{positions.nameCount}}</span></div><div class="gwfd" data-hit="field" data-index="0"
+  data-class-typing="positions.field == 0">{{positions.editName}}<span class="gwcaret"
+  data-if="positions.field == 0 && positions.caret"></span></div><div
+  class="gwl">{{positions.rightsLabel}}</div><div class="gwacs" data-if="!positions.rightsFixed"><div
+  class="gwai"><div class="gwac gwtg" data-hit="toggle" data-index="0" data-class-gwblue="positions.invite"
+  data-class-hot="positions.inviteHot"><span
+  data-if="positions.invite">&#x2713; </span>{{positions.inviteWord}}</div></div><div
+  class="gwai"><div class="gwac gwtg" data-hit="toggle" data-index="1" data-class-gwblue="positions.expel"
+  data-class-hot="positions.expelHot"><span
+  data-if="positions.expel">&#x2713; </span>{{positions.expelWord}}</div></div></div><div
+  data-if="positions.rightsFixed"><div class="gwln">{{positions.sideRights}}</div><div
+  class="gwnote">{{positions.fixedNote}}</div></div><div class="gwl">{{positions.taxLabel}}</div><div
+  class="gwtxr"><div class="gwstp" data-hit="step" data-index="0"
+  data-class-hot="positions.minusHot">&#x2013;</div><div class="gwfd gwtxf" data-hit="field" data-index="1"
+  data-class-typing="positions.field == 1">{{positions.editTax}}<span class="gwcaret"
+  data-if="positions.field == 1 && positions.caret"></span></div><div class="gwstp" data-hit="step"
+  data-index="1" data-class-hot="positions.plusHot">+</div></div><div
+  class="gwnote">{{positions.taxHint}}</div><div class="gwfh2">{{positions.hint}}</div><div class="gwbs"><div
+  class="gwbn gwmain" data-hit="save" data-class-hot="positions.saveHot">{{positions.saveWord}}</div><div
+  class="gwbn gwnext" data-hit="cancel" data-class-hot="positions.cancelHot">{{positions.cancelWord}}</div></div></div>
 <div data-if="tab == 4 && expelled.sideName != ''"><span class="gwsn">{{expelled.sideName}}</span><div
   class="gwl" data-if="expelled.sideAccount != ''">{{expelled.accountLabel}}</div><div class="gwln"
   data-if="expelled.sideAccount != ''">{{expelled.sideAccount}}</div><div
@@ -360,7 +381,30 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("sideTax", &PositionsV::sideTax);
         e.RegisterMember("sidePeople", &PositionsV::sidePeople);
         e.RegisterMember("editWord", &PositionsV::editWord);
-        e.RegisterMember("editNote", &PositionsV::editNote);
+        e.RegisterMember("foldHot", &PositionsV::foldHot);  // 3.0.27-beta.4: the master's editor
+        e.RegisterMember("editing", &PositionsV::editing);
+        e.RegisterMember("rightsFixed", &PositionsV::rightsFixed);
+        e.RegisterMember("invite", &PositionsV::invite);
+        e.RegisterMember("expel", &PositionsV::expel);
+        e.RegisterMember("caret", &PositionsV::caret);
+        e.RegisterMember("inviteHot", &PositionsV::inviteHot);
+        e.RegisterMember("expelHot", &PositionsV::expelHot);
+        e.RegisterMember("minusHot", &PositionsV::minusHot);
+        e.RegisterMember("plusHot", &PositionsV::plusHot);
+        e.RegisterMember("saveHot", &PositionsV::saveHot);
+        e.RegisterMember("cancelHot", &PositionsV::cancelHot);
+        e.RegisterMember("field", &PositionsV::field);
+        e.RegisterMember("editName", &PositionsV::editName);
+        e.RegisterMember("editTax", &PositionsV::editTax);
+        e.RegisterMember("nameCount", &PositionsV::nameCount);
+        e.RegisterMember("nameLabel", &PositionsV::nameLabel);
+        e.RegisterMember("inviteWord", &PositionsV::inviteWord);
+        e.RegisterMember("expelWord", &PositionsV::expelWord);
+        e.RegisterMember("saveWord", &PositionsV::saveWord);
+        e.RegisterMember("cancelWord", &PositionsV::cancelWord);
+        e.RegisterMember("hint", &PositionsV::hint);
+        e.RegisterMember("taxHint", &PositionsV::taxHint);
+        e.RegisterMember("fixedNote", &PositionsV::fixedNote);
         e.RegisterMember("noRights", &PositionsV::noRights);
         e.RegisterMember("rightsLabel", &PositionsV::rightsLabel);
         e.RegisterMember("taxLabel", &PositionsV::taxLabel);
@@ -656,7 +700,30 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     ps.sideTax = pv.sideTax;
     ps.sidePeople = pv.sidePeople;
     ps.editWord = pv.editWord;
-    ps.editNote = pv.editNote;
+    ps.foldHot = pv.foldHot;  // 3.0.27-beta.4: the master's editor
+    ps.editing = pv.editing;
+    ps.rightsFixed = pv.rightsFixed;
+    ps.invite = pv.invite;
+    ps.expel = pv.expel;
+    ps.caret = pv.caret;
+    ps.inviteHot = pv.inviteHot;
+    ps.expelHot = pv.expelHot;
+    ps.minusHot = pv.minusHot;
+    ps.plusHot = pv.plusHot;
+    ps.saveHot = pv.saveHot;
+    ps.cancelHot = pv.cancelHot;
+    ps.field = pv.field;
+    ps.editName = pv.editName;
+    ps.editTax = pv.editTax;
+    ps.nameCount = pv.nameCount;
+    ps.nameLabel = pv.nameLabel;
+    ps.inviteWord = pv.inviteWord;
+    ps.expelWord = pv.expelWord;
+    ps.saveWord = pv.saveWord;
+    ps.cancelWord = pv.cancelWord;
+    ps.hint = pv.hint;
+    ps.taxHint = pv.taxHint;
+    ps.fixedNote = pv.fixedNote;
     ps.noRights = pv.noRights;
     ps.rightsLabel = pv.rightsLabel;
     ps.taxLabel = pv.taxLabel;
@@ -731,7 +798,8 @@ bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
         {"edit", gc::Part::Edit},         {"expelled", gc::Part::Expelled}, {"field", gc::Part::Field},
         {"save", gc::Part::Save},         {"cancel", gc::Part::Cancel}, {"allmembers", gc::Part::AllMembers},
         {"mbar", gc::Part::MembersBar},   {"pickbox", gc::Part::PickBox}, {"pick", gc::Part::Pick},
-        {"askfield", gc::Part::AskField}, {"askyes", gc::Part::AskYes}, {"askno", gc::Part::AskNo}};
+        {"askfield", gc::Part::AskField}, {"askyes", gc::Part::AskYes}, {"askno", gc::Part::AskNo},
+        {"toggle", gc::Part::Toggle},     {"step", gc::Part::Step},     {"unfold", gc::Part::Unfold}};
     L.hits.clear();
     for (const auto& [name, part] : kParts)
         for (const Placed& p : placesOf(doc, name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});
