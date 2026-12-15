@@ -720,7 +720,8 @@ int bareInFlex(Rml::Element* e, std::string& first) {
 
 }  // namespace
 
-TEST(uikit_guild_no_bare_words_in_flex_boxes) {
+// Each tab, its asking line, the master's editor (a right on and off), the alliances and the emblem list
+std::vector<gl::Frame> everyState() {
     std::vector<gl::Frame> frames;
     frames.push_back(frameOf(gc::Tab::Skills, 1, 5));
     frames.push_back(frameOf(gc::Tab::Members, 1, 37));
@@ -754,7 +755,11 @@ TEST(uikit_guild_no_bare_words_in_flex_boxes) {
     frames.push_back(pick);
     frames.push_back(frameOf(gc::Tab::Expelled, 1, 6));
     frames.push_back(frameOf(gc::Tab::Notice, 1, 6));
-    for (const gl::Frame& f : frames) {
+    return frames;
+}
+
+TEST(uikit_guild_no_bare_words_in_flex_boxes) {
+    for (const gl::Frame& f : everyState()) {
         static gl::Model m;
         m = gl::Model{};
         gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
@@ -765,6 +770,44 @@ TEST(uikit_guild_no_bare_words_in_flex_boxes) {
         std::string first;
         const int n = bareInFlex(d, first);
         if (n) std::printf("  tab %d: %d bare words in flex boxes, the first «%s»\n", int(f.tab), n, first.c_str());
+        CHECK_EQ(n, 0);
+        rmlhost::close(d);
+    }
+}
+
+
+// 3.0.27-beta.5 (the laptop 15.12: «Reincarnated as a S» cut by the rights' column): every box that keeps its words on
+// one line and hides what overflows ends them with an ellipsis (a field typed in aside) - in each tab and state
+namespace {
+
+int cutWithoutEllipsis(Rml::Element* e, std::string& first) {
+    int n = 0;
+    const Rml::Style::ComputedValues& v = e->GetComputedValues();
+    const bool field = e->IsClassSet("gwfd") || e->IsClassSet("gwafd");  // typed in: its end seen, no ellipsis
+    if (!field && e->IsVisible(true) && v.white_space() == Rml::Style::WhiteSpace::Nowrap &&
+        v.overflow_x() == Rml::Style::Overflow::Hidden && v.text_overflow() != Rml::Style::TextOverflow::Ellipsis) {
+        if (first.empty()) first = e->GetClassNames();
+        ++n;
+    }
+    for (int i = 0; i < e->GetNumChildren(); ++i) n += cutWithoutEllipsis(e->GetChild(i), first);
+    return n;
+}
+
+}  // namespace
+
+TEST(uikit_guild_cut_words_end_with_an_ellipsis) {
+    for (const gl::Frame& f : everyState()) {
+        static gl::Model m;
+        m = gl::Model{};
+        gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        std::string first;
+        const int n = cutWithoutEllipsis(d, first);
+        if (n)
+            std::printf("  tab %d: %d boxes cut without an ellipsis, the first «%s»\n", int(f.tab), n, first.c_str());
         CHECK_EQ(n, 0);
         rmlhost::close(d);
     }
