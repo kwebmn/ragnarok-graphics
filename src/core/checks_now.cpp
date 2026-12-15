@@ -15,14 +15,14 @@ const std::vector<Check>& all() {
           "Шепіт сервера під час нічного входу: у «Події»",
           "Шёпот сервера при ночном входе: в «События»"},
          {"Enter the game at night (the server says «Night Mode is already active» by a whisper from «Server»): the "
-          "line in «Events», and in «All» dim with the entry's short lines («… has logged in.», «Invisible: On»). No "
-          "«Server» tab and no number on «Whisper» - seen 15.12.",
-          "Увійдіть у гру вночі (сервер каже «Night Mode is already active» шепотом від «Server»): рядок у «Події», "
-          "а в «Усі» — тьмяний разом із короткими рядками входу («… has logged in.», «Invisible: On»). Вкладки "
-          "«Server» і числа на «Шепіт» немає — бачили 15.12.",
-          "Войдите в игру ночью (сервер говорит «Night Mode is already active» шёпотом от «Server»): строка в "
-          "«События», а во «Все» — тусклая вместе с короткими строками входа («… has logged in.», «Invisible: On»). "
-          "Вкладки «Server» и числа на «Шёпот» нет — видели 15.12."}},
+          "line is in «Events» too; in «All» a whole row, as before (with «Events as one faint row each» on - one "
+          "faint row, as the entry's other short lines). No «Server» tab and no number on «Whisper» - seen 15.12.",
+          "Увійдіть у гру вночі (сервер каже «Night Mode is already active» шепотом від «Server»): рядок є й у "
+          "«Події»; в «Усі» — цілий рядок, як і раніше (з «Події одним блідим рядком» — один блідий рядок, як інші "
+          "короткі рядки входу). Вкладки «Server» і числа на «Шепіт» немає — бачили 15.12.",
+          "Войдите в игру ночью (сервер говорит «Night Mode is already active» шёпотом от «Server»): строка есть и в "
+          "«События»; во «Все» — целая строка, как и раньше (с «События одной бледной строкой» — одна бледная строка, "
+          "как другие короткие строки входа). Вкладки «Server» и числа на «Шёпот» нет — видели 15.12."}},
         // 3.0.26-beta.35 (the MCP check 15.12 04:24: the experience strip's tip over the chat's whisper name field -
         // the tip's band reached the line's lowest 12 px)
         {"exp_tip_band_26b35", "3.0.26-beta.35", "interface.exp_bars",
