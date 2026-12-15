@@ -36,6 +36,7 @@ Limits: 3 allies, 3 enemies (guild_get_alliance_count), 20 positions, reason 40 
 
 - The alliance request window: MakeWindow 0x48 -> manager + 0x138, class 0x697EA8, SendMsg 0x462A40 (6/0x76 accept,
   6/0x77 decline: DeleteWindow(0x48) + game mode 0x85 (aid at +0x60, answer) -> 0x0172). DeleteWindow 0x4D1E60.
+  DeleteWindow switches on id - 1: its «case 0x47» is id 0x48 and clears manager + 0x138 (the alliance window).
 - An unknown id returned from the packet tap makes the game flush its receive buffers (FUN_00418d80) - never hide a
   packet from the game that way; let the game make its window, hide it, answer with our packet, delete it.
 - The emblem: the game lists <client>\emblem\*.bmp, loads one, checks 24x24, zlib compress() of the whole file, 0x0153.
@@ -71,3 +72,6 @@ pressable), then code; strings en/uk/ru; checks_now cards; notes; gship; MCP loo
 pressing anything real.
 
 ## Ledger
+- Stage A: complete (11efc141) - tests 4215/4215; Ruling: no confirm for a position change (undone the same way); Ruling: the reason optional (the server takes an empty one)
+- Stage B: complete (c60a50d2) - tests 4219/4219; Ruling: «Змінити» only once 0x0160 came (the master's position is sent with its rights unchanged); Ruling: a press on another row drops the editor's unsaved changes
+- Stage C: complete - tests 4222/4222; Ruling: the alliance's end asks at the foot without a reason field (0x0183 takes none); Ruling: the asker's account read from the game's window (+0x60), 0x0171's as a fallback; Ruling: C and D ship with A and B in one beta 3.0.27-beta.4 (none shipped yet; fixes batched per beta)

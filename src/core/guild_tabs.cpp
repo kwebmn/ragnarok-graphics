@@ -198,6 +198,22 @@ std::vector<uint8_t> positionInfo(int position, bool invite, bool expel, int tax
     return p;
 }
 
+std::vector<uint8_t> allianceAnswer(uint32_t asker, bool yes) {
+    std::vector<uint8_t> p;
+    put16(p, 0x0172);
+    put32(p, asker);
+    put32(p, yes ? 1u : 0u);
+    return p;
+}
+
+std::vector<uint8_t> relationEnd(int guild, bool enemy) {
+    std::vector<uint8_t> p;
+    put16(p, 0x0183);
+    put32(p, uint32_t(guild));
+    put32(p, enemy ? 1u : 0u);
+    return p;
+}
+
 std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason) {
     return withReason(0x015B, guild, account, character, reason);
 }

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/char_status.hpp"
+#include "core/guild_tabs.hpp"
 #include "core/weight_fit.hpp"
 #include "core/window_stack.hpp"
 #include "core/ask_card.hpp"
@@ -52,7 +53,16 @@ constexpr GameAsk kAsks[] = {{ac::Kind::Number, kWindowMgr + 0x160, 0x6989F8, 0x
                              {ac::Kind::Trade, kWindowMgr + 0x110, 0x6994A8, 0x47E8E0},
                              {ac::Kind::Party, kWindowMgr + 0x120, 0x6995D8, 0x47FDB0},
                              {ac::Kind::Guild, kWindowMgr + 0x134, 0x6998D0, 0x480B80},
-                             {ac::Kind::Friend, kWindowMgr + 0x1DC, 0x69A258, 0x48D610}};
+                             {ac::Kind::Friend, kWindowMgr + 0x1DC, 0x69A258, 0x48D610},
+                             // 3.0.27-beta.4: another guild's alliance (UI window 0x48, FUN_004629e0's; its SendMsg
+                             // FUN_00462a40 keeps the asker's account at +0x60 - message 0x4a from the 0x0171 handler)
+                             {ac::Kind::Alliance, kWindowMgr + 0x138, 0x697EA8, 0x462A40}};
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах»): an alliance answered by our own 0x0172 - the game's
+// window then deleted by its manager's DeleteWindow (FUN_004d1e60, UI window 0x48 - its switch is on the id - 1, so
+// 0x48 clears manager + 0x138), as its own buttons do
+constexpr uint32_t kAllianceAsker = 0x60, kDeleteWindow = 0x4D1E60;
+constexpr int kAllianceWindow = 0x48;
+using DeleteFn = bool(__attribute__((thiscall)) *)(uint32_t manager, int id);
 constexpr uint32_t kShown = 0x38, kRect = 0x14, kSendMsgSlot = 0x94, kEdit = 0x60, kGetText = 0x443300;
 constexpr int kButtonMsg = 6;
 constexpr int kAway = -4000;  // an input's window moved out of sight, its field still the keys'
@@ -117,7 +127,8 @@ struct State {
     ac::Kind kind = ac::Kind::Trade;
     uint32_t window = 0;
     int oldX = 0, oldY = 0;  // an input window's own place
-    Named names[4];          // the last request's of each kind (trade, party, guild, friend)
+    Named names[5];          // the last request's of each kind (trade, party, guild, friend; 3.0.27-beta.4 alliance)
+    uint32_t allianceAsker = 0;  // 3.0.27-beta.4: 0x0171's asker (the game's window keeps it too)
     ac::Card card;
     ac::Show show;
     ac::Layout layout;
@@ -140,6 +151,7 @@ const char* nameOf(ac::Kind k) {
         case ac::Kind::Party: return "a party's invitation";
         case ac::Kind::Guild: return "a guild's invitation";
         case ac::Kind::Friend: return "a friend's request";
+        case ac::Kind::Alliance: return "a guild's alliance";
         case ac::Kind::Number: return "an NPC's number";
         case ac::Kind::Text: return "an NPC's words";
         case ac::Kind::Count: return "the game's «how many»";
@@ -248,7 +260,11 @@ settings::Text countTitle(uint32_t purpose) {
 }
 
 int requestIndex(ac::Kind k) {
-    return k == ac::Kind::Trade ? 0 : k == ac::Kind::Party ? 1 : k == ac::Kind::Guild ? 2 : 3;
+    return k == ac::Kind::Trade      ? 0
+           : k == ac::Kind::Party    ? 1
+           : k == ac::Kind::Guild    ? 2
+           : k == ac::Kind::Alliance ? 4
+                                     : 3;
 }
 
 std::string utf8(const State& s, const std::string& game) { return utf8Of(widened(game, s.codePage)); }
@@ -275,6 +291,11 @@ ac::Card cardOf(State& s, ac::Kind kind, uint32_t window) {
                 c.title = say(settings::Text::AskGuildTitle);
                 c.message = known ? settings::fmt(say(settings::Text::AskGuild), {name})
                                   : say(settings::Text::AskGuildAny);
+                break;
+            case ac::Kind::Alliance:  // 3.0.27-beta.4
+                c.title = say(settings::Text::AskAllianceTitle);
+                c.message = known ? settings::fmt(say(settings::Text::AskAlliance), {name})
+                                  : say(settings::Text::AskAllianceAny);
                 break;
             default:
                 c.title = say(settings::Text::AskFriendTitle);
@@ -417,6 +438,18 @@ void press(State& s, ac::Button b) {
     ac::Kind kind = ac::Kind::Trade;
     const uint32_t window = gameAsk(kind);
     if (!window) return;
+    if (kind == ac::Kind::Alliance && (b == ac::Button::Accept || b == ac::Button::Decline)) {
+        // 3.0.27-beta.4: our own 0x0172 to the asker the game's window keeps (0x0171's), then the window deleted
+        const uint32_t asker = read32(window + kAllianceAsker) ? read32(window + kAllianceAsker) : s.allianceAsker;
+        const bool yes = b == ac::Button::Accept;
+        const bool sent = asker && uapad::runtime::healthy() &&
+                          uapad::runtime::sendPacket(guildtabs::allianceAnswer(asker, yes));
+        const bool gone = reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kAllianceWindow);
+        LOG_INFO("asks: a guild's alliance %s - %s, the game's window %s", yes ? "accepted" : "declined",
+                 sent ? "0x0172 sent" : "not sent", gone ? "deleted" : "not deleted");
+        s.key.clear();
+        return;
+    }
     const uint32_t send = read32(read32(window) + kSendMsgSlot);
     if (s.told++ < 30)
         LOG_INFO("asks: %s - %s (the game's button 0x%X)", nameOf(kind),
@@ -435,6 +468,10 @@ void packet(const packets::Event& e) {
     else if (const auto* p = std::get_if<packets::PartyInvite>(&e)) s.names[1] = Named{p->party, now};
     else if (const auto* g = std::get_if<packets::GuildInvite>(&e)) s.names[2] = Named{g->guild, now};
     else if (const auto* f = std::get_if<packets::FriendRequest>(&e)) s.names[3] = Named{f->from, now};
+    else if (const auto* a = std::get_if<packets::AllianceAsk>(&e)) {  // 3.0.27-beta.4
+        s.names[4] = Named{a->guild, now};
+        s.allianceAsker = a->account;
+    }
 }
 
 static void frameInner(HWND game, bool on, bool counts, unsigned codePage, double k, int targetWidth,

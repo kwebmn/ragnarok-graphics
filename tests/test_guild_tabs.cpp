@@ -310,3 +310,16 @@ TEST(guild_tabs_a_positions_info_as_the_server_reads_it) {
     CHECK(guildtabs::positionInfo(20, true, true, 5, "X").empty());
     CHECK(guildtabs::positionInfo(-1, true, true, 5, "X").empty());
 }
+
+// 3.0.27-beta.4: an alliance asked for answered (0x0172: the asker's account, 1 yes / 0 no -
+// clif_parse_GuildReplyAlliance) and an alliance or an enmity ended by the master (0x0183: the other guild, 0 ally /
+// 1 enemy - clif_parse_GuildDelAlliance)
+TEST(guild_tabs_alliance_answered_and_ended) {
+    const std::vector<uint8_t> yes = {0x72, 0x01, 0x09, 0x87, 0x1E, 0x00, 1, 0, 0, 0};
+    CHECK(guildtabs::allianceAnswer(2000649, true) == yes);
+    const std::vector<uint8_t> no = guildtabs::allianceAnswer(2000649, false);
+    CHECK(no.size() == 10 && no[6] == 0);
+    const std::vector<uint8_t> end = {0x83, 0x01, 42, 0, 0, 0, 1, 0, 0, 0};
+    CHECK(guildtabs::relationEnd(42, true) == end);
+    CHECK(guildtabs::relationEnd(42, false)[6] == 0);
+}

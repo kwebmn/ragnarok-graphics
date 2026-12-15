@@ -58,6 +58,8 @@ struct Texts {
     // «Посади»
     std::string colRights, colTax, colPeople, invite, expelRight, noRights, folded, edit, peopleOn;
     std::string posName, taxHint, masterRights;  // 3.0.27-beta.4: the master's position editor
+    // 3.0.27-beta.4: an alliance or an enmity ended by the master - asked at the foot; the hint under them
+    std::string breakAllyAsk, breakEnemyAsk, breakAllyDo, breakEnemyDo, relationHint;
     std::string positionNumber;  // 3.0.27-beta.2: «Посада {1}», a position with no name
     // «Навички»
     std::string groups[guildskills::kGroups], groupsMore[guildskills::kGroups], kinds[3], sp, lines[14], about[14];
@@ -83,7 +85,8 @@ enum class Part : uint8_t {
     PickBox, Pick, AskField, AskYes, AskNo,
     // the master's position editor - a right's pill (0 invite, 1 expel), the tax's «–» (0) and «+» (1); the folded
     // positions' line (unfolds them)
-    Toggle, Step, Unfold
+    Toggle, Step, Unfold,
+    Ally, Enemy  // an ally's or an enemy's name on «Інформація» (the master's: ends it) - the index its guild's id
 };
 // 3.0.27-beta.4: the master's position editor on «Посади» - the position (-1 none), its name typed (UTF-8), the rights
 // and the tax as changed, the field typed into (0 the name, 1 the tax)
@@ -98,7 +101,7 @@ int taxBy(int tax, int by);       // «–» / «+»: within 0-50
 int taxTyped(int tax, int digit);  // a digit typed after it (kept as it was past 50)
 // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах»): what the window's foot asks before our own packet - a
 // member's expelling (0x015b), one's own leaving (0x0159)
-enum class Ask : uint8_t { None, Expel, Leave };
+enum class Ask : uint8_t { None, Expel, Leave, Ally, Enemy };  // Ally / Enemy: ended by 0x0183 (asked: the guild)
 struct Hit {
     Part part = Part::None;
     int index = -1;
@@ -203,13 +206,20 @@ struct GiftV {
 struct PersonV {
     std::string name, job;
 };
+struct RelationV {  // 3.0.27-beta.4: an ally or an enemy - its guild's id and name, under the master's mouse
+    int id = 0;
+    std::string name;
+    bool hot = false;
+};
 struct InfoView {
     std::string name, sub, expLine;
     std::string alliesLabel, enemiesLabel, noticeLabel, giftsLabel, allWord, none;
     float expShare = 0;  // 0..1
     std::vector<FactV> facts;
-    std::vector<std::string> allies, enemies;
+    std::vector<RelationV> allies, enemies;
     bool alliances = false;  // the server's list seen
+    bool canBreak = false;   // 3.0.27-beta.4: the master's - each pressable, the hint under them
+    std::string relationHint;
     std::string subject, body;
     std::vector<GiftV> gifts;
     std::string onlineHead, offline;
@@ -294,9 +304,11 @@ int chosenPosition(const guildtabs::Data& d, const Show& sh);
 // asked about is gone from the list
 struct AskV {
     bool shown = false, caret = false, fieldHot = false, yesHot = false, noHot = false;
+    bool field = false;  // the reason's field (the expelling, the leaving; an alliance's end takes none)
     std::string title, reason, placeholder, yes, no;
 };
-AskV askOf(const Info& g, const std::vector<Member>& members, const Show& sh, const Texts& t);
+AskV askOf(const Info& g, const std::vector<Member>& members, const guildtabs::Data& d, const Show& sh,
+           const Texts& t);
 
 struct ExpelledRowV {
     std::string name, reason;

@@ -73,6 +73,9 @@ Event parse(const uint8_t* p, size_t size) {
         case 0x016a:
             if (size < 30) return {};
             return GuildInvite{rd32(p, 2), name(p, 6)};
+        case 0x0171:
+            if (size < 30) return {};
+            return AllianceAsk{rd32(p, 2), name(p, 6)};
         case 0x0207:
             if (size < 34) return {};
             return FriendRequest{rd32(p, 2), name(p, 10)};

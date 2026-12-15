@@ -54,6 +54,11 @@ gc::Texts texts() {
     t.leaveDo = "Вийти";
     t.cancel = "Скасувати";
     t.positionNumber = "Посада {1}";
+    t.breakAllyAsk = "Розірвати союз з «{1}»?";
+    t.breakEnemyAsk = "Припинити ворожнечу з «{1}»?";
+    t.breakAllyDo = "Розірвати";
+    t.breakEnemyDo = "Припинити";
+    t.relationHint = "Клацніть гільдію — розірвати союз чи ворожнечу";
     t.expel = "Вигнати з гільдії…";
     t.invite = "Запрошення";
     t.expelRight = "Вигнання";
@@ -217,7 +222,8 @@ TEST(guild_card_info_view) {
     CHECK(v.facts[0].value == "Kael" && v.facts[0].dot);
     CHECK_EQ(v.facts[2].value, std::string("2"));
     CHECK_EQ(v.facts[3].value, std::string("10 % досвіду · посада «Воїн»"));
-    CHECK(v.allies.size() == 1 && v.enemies.size() == 1 && v.enemies[0] == "Red Lotus");
+    CHECK(v.allies.size() == 1 && v.enemies.size() == 1 && v.enemies[0].name == "Red Lotus" && v.enemies[0].id == 8);
+    CHECK(!v.canBreak && v.relationHint.empty());  // a member: only seen
     CHECK_EQ(v.subject, std::string("Похід"));
     CHECK_EQ(v.gifts.size(), size_t(3));  // Great Leadership's aura + Battle Orders + Regeneration
     CHECK_EQ(v.gifts[0].what, std::string("+2 STR"));
@@ -465,21 +471,21 @@ TEST(guild_card_asks_at_the_foot) {
     g.name = "Grona";
     const std::vector<gc::Member> ms = {member("Kael", 99, true, 1), member("Oren", 60, false, 3)};
     gc::Show sh;
-    CHECK(!gc::askOf(g, ms, sh, t).shown);
+    CHECK(!gc::askOf(g, ms, guildtabs::Data{}, sh, t).shown);
     sh.ask = gc::Ask::Expel;
     sh.asked = 3;
-    gc::AskV a = gc::askOf(g, ms, sh, t);
+    gc::AskV a = gc::askOf(g, ms, guildtabs::Data{}, sh, t);
     CHECK(a.shown && a.title == "Вигнати Oren?" && a.reason.empty() && a.placeholder == "Причина — не обов'язково");
     CHECK(a.yes == "Вигнати" && a.no == "Скасувати");
     sh.reason = "spam";
     sh.hover = gc::Hit{gc::Part::AskYes, 0};
-    a = gc::askOf(g, ms, sh, t);
+    a = gc::askOf(g, ms, guildtabs::Data{}, sh, t);
     CHECK(a.reason == "spam" && a.yesHot && !a.noHot);
     sh.asked = 9;
-    CHECK(!gc::askOf(g, ms, sh, t).shown);
+    CHECK(!gc::askOf(g, ms, guildtabs::Data{}, sh, t).shown);
     sh.ask = gc::Ask::Leave;
     sh.asked = 1;
-    a = gc::askOf(g, ms, sh, t);
+    a = gc::askOf(g, ms, guildtabs::Data{}, sh, t);
     CHECK(a.shown && a.title == "Вийти з гільдії «Grona»?" && a.yes == "Вийти");
 }
 
@@ -647,4 +653,38 @@ TEST(guild_card_positions_unfold_by_a_press) {
     sh.unfolded = true;
     v = gc::positionsView(d, sh, t);
     CHECK(v.rows.size() == 20 && v.folded.empty());
+}
+
+// 3.0.27-beta.4 (the owner 15.12: «5. все делать» - the alliance's break by our own packet): the master's allies and
+// enemies on «Інформація» pressable (a hint under them), asked at the foot - «Розірвати союз з «Nightfall»?» with no
+// reason field (0x0183 takes none); a member only sees them
+TEST(guild_card_the_master_ends_an_alliance) {
+    const gc::Texts t = texts();
+    gc::Info g;
+    g.name = "Bastion";
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1)};
+    guildtabs::Data d;
+    d.alliances = {{false, 7, "Nightfall"}, {true, 8, "Red Lotus"}};
+    d.alliancesSeen = true;
+    gc::Show sh;
+    sh.rights = 0xD7;
+    sh.hover = gc::Hit{gc::Part::Enemy, 8};
+    const gc::InfoView v = gc::infoView(g, ms, d, gs::rows(sent(), 0, true, 0), sh, t);
+    CHECK(v.canBreak && v.relationHint == t.relationHint);
+    CHECK(v.allies.size() == 1 && v.allies[0].id == 7 && !v.allies[0].hot);
+    CHECK(v.enemies.size() == 1 && v.enemies[0].hot);
+    sh.hover = gc::Hit{};
+    sh.ask = gc::Ask::Ally;
+    sh.asked = 7;
+    gc::AskV a = gc::askOf(g, ms, d, sh, t);
+    CHECK(a.shown && !a.field && a.title == "Розірвати союз з «Nightfall»?" && a.yes == "Розірвати");
+    sh.ask = gc::Ask::Enemy;
+    sh.asked = 8;
+    a = gc::askOf(g, ms, d, sh, t);
+    CHECK(a.shown && a.title == "Припинити ворожнечу з «Red Lotus»?" && a.yes == "Припинити");
+    sh.asked = 7;  // 7 an ally, not an enemy: nothing asked
+    CHECK(!gc::askOf(g, ms, d, sh, t).shown);
+    sh.ask = gc::Ask::Expel;
+    sh.asked = 1;
+    CHECK(gc::askOf(g, ms, d, sh, t).field);  // the expelling's reason typed
 }

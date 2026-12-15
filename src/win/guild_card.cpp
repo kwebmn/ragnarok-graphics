@@ -364,6 +364,11 @@ gc::Texts texts() {
     t.posName = say(T::GuildWPosName);  // 3.0.27-beta.4: the master's position editor
     t.taxHint = say(T::GuildWTaxHint);
     t.masterRights = say(T::GuildWMasterRights);
+    t.breakAllyAsk = say(T::GuildWBreakAllyAsk);  // 3.0.27-beta.4: an alliance or an enmity ended
+    t.breakEnemyAsk = say(T::GuildWBreakEnemyAsk);
+    t.breakAllyDo = say(T::GuildWBreakAllyDo);
+    t.breakEnemyDo = say(T::GuildWBreakEnemyDo);
+    t.relationHint = say(T::GuildWRelationHint);
     t.peopleOn = say(T::GuildWPeopleOn);
     const T groups[gs::kGroups] = {T::GuildWGroupCastle, T::GuildWGroupGrowth, T::GuildWGroupAuras, T::GuildWGroupWar};
     for (int i = 0; i < gs::kGroups; ++i) t.groups[i] = say(groups[i]);
@@ -608,14 +613,16 @@ const gc::Member* chosenMember(const State& s) {
     return order.empty() ? nullptr : &s.members[order.front()];
 }
 
-void ask(State& s, gc::Ask what, uint32_t character) {
+void ask(State& s, gc::Ask what, uint32_t who) {  // `who`: a member's character, an ally's or enemy's guild
     gc::Show& sh = s.show;
     sh.ask = what;
-    sh.asked = character;
+    sh.asked = who;
     sh.reason.clear();
     sh.picking = false;
     sh.typing = false;
-    LOG_INFO("guild: %s asked at the window's foot", what == gc::Ask::Expel ? "a member's expelling" : "the leaving");
+    static const char* const kWhat[] = {"", "a member's expelling", "the leaving", "an alliance's end",
+                                        "an enmity's end"};
+    LOG_INFO("guild: %s asked at the window's foot", kWhat[int(what)]);
     s.key.clear();
 }
 
@@ -636,6 +643,13 @@ void answerAsk(State& s) {
     const gc::Ask what = sh.ask;
     sh.ask = gc::Ask::None;
     s.key.clear();
+    if (what == gc::Ask::Ally || what == gc::Ask::Enemy) {  // the master's: our own 0x0183 (the server tells both)
+        const bool enemy = what == gc::Ask::Enemy;
+        const bool sent = gc::isMaster(sh.rights) && sendOwn(guildtabs::relationEnd(int(sh.asked), enemy));
+        LOG_INFO("guild: %s - %s", enemy ? "an enmity ended" : "an alliance ended",
+                 sent ? "0x0183 sent" : "not sent");
+        return;
+    }
     const gc::Member* m = nullptr;
     for (const gc::Member& x : s.members)
         if (x.character == sh.asked) m = &x;
@@ -830,9 +844,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.coolMs = gs::coolLeft(s.usedAt, now);
     readGuild(s);
     readSkills(s);
-    if (s.show.ask != gc::Ask::None &&  // 3.0.27-beta.4: the one asked about gone meanwhile - nothing asked
-        std::none_of(s.members.begin(), s.members.end(),
-                     [&](const gc::Member& m) { return m.character == s.show.asked; }))
+    // 3.0.27-beta.4: the one asked about gone meanwhile (expelled by another, the alliance ended) - nothing asked
+    if (s.show.ask != gc::Ask::None && !gc::askOf(s.info, s.members, s.words, s.show, gc::Texts{}).shown)
         s.show.ask = gc::Ask::None;
     if (now - s.meAt > 2000 || s.show.me.empty()) {
         s.meAt = now;
@@ -919,7 +932,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                                                   s.codePage, 200).size(),
                                         gameBytes(sh.editing ? sh.body : s.words.body, s.codePage, 400).size());
                                     f.foot = gc::footOf(sh, t, s.points, master);
-                                    f.ask = gc::askOf(s.info, s.members, sh, t);  // 3.0.27-beta.4
+                                    f.ask = gc::askOf(s.info, s.members, s.words, sh, t);  // 3.0.27-beta.4
                                     f.typing = sh.typing;
                                     f.caret = sh.caret;
                                     if (s.noGuild) {  // 3.0.22-beta.27
@@ -1134,6 +1147,11 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             if (sh.pos.id >= 0) sh.pos.tax = gc::taxBy(sh.pos.tax, h.index == 0 ? -1 : 1);
             break;
         case gc::Part::Unfold: sh.unfolded = true; break;
+        case gc::Part::Ally:  // the master's: an alliance or an enmity ended, asked at the foot first
+        case gc::Part::Enemy:
+            if (gc::isMaster(sh.rights) && h.index > 0)
+                ask(s, h.part == gc::Part::Enemy ? gc::Ask::Enemy : gc::Ask::Ally, uint32_t(h.index));
+            break;
         case gc::Part::PickBox: sh.picking = !sh.picking; break;  // 3.0.27-beta.4
         case gc::Part::Pick: setPosition(s, h.index); break;
         case gc::Part::AskYes: answerAsk(s); break;

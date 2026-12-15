@@ -71,6 +71,10 @@ constexpr size_t kReasonMost = 39;
 constexpr int kPositionsMost = 20;
 constexpr size_t kNameMost = 23;
 std::vector<uint8_t> positionInfo(int position, bool invite, bool expel, int tax, const std::string& name);
+// An alliance asked for answered (0x0172: the asker's account, 1 yes / 0 no); an alliance or an enmity ended by the
+// master (0x0183: the other guild, 0 ally / 1 enemy)
+std::vector<uint8_t> allianceAnswer(uint32_t asker, bool yes);
+std::vector<uint8_t> relationEnd(int guild, bool enemy);
 std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int position);
 std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);
 std::vector<uint8_t> leave(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);

@@ -35,7 +35,7 @@ bool has(const std::vector<askcard::Words>& w, const std::string& text) {
 TEST(ask_card_buttons_by_kind) {
     using B = askcard::Button;
     for (const askcard::Kind k : {askcard::Kind::Trade, askcard::Kind::Party, askcard::Kind::Guild,
-                                  askcard::Kind::Friend}) {
+                                  askcard::Kind::Friend, askcard::Kind::Alliance}) {
         CHECK(askcard::request(k));
         CHECK((askcard::buttons(k) == std::vector<B>{B::Accept, B::Decline}));
     }

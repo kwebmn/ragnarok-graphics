@@ -46,13 +46,18 @@ struct GiftV {
     Rml::String icon, what, from;
     float iconW = 0, iconH = 0;
 };
+struct RelationV {  // 3.0.27-beta.4: an ally or an enemy (core guildcard RelationV)
+    int id = 0;
+    Rml::String name;
+    bool hot = false;
+};
 struct InfoV {
     Rml::String emblem, name, sub, expLine, alliesLabel, enemiesLabel, noticeLabel, giftsLabel, allWord, none;
-    Rml::String subject, body, onlineHead, offline;
+    Rml::String subject, body, onlineHead, offline, relationHint;
     float emblemW = 0, expShare = 0;
-    bool alliances = false, allHot = false;
+    bool alliances = false, allHot = false, canBreak = false;
     std::vector<PairV> facts, online;
-    std::vector<Rml::String> allies, enemies;
+    std::vector<RelationV> allies, enemies;
     std::vector<GiftV> gifts;
 };
 struct MemberRowV {
@@ -122,7 +127,7 @@ struct PadV {
     float w = 0, h = 0;
 };
 struct AskV {  // 3.0.27-beta.4: the foot's asking line (core guildcard AskV)
-    bool shown = false, caret = false, fieldHot = false, yesHot = false, noHot = false;
+    bool shown = false, caret = false, fieldHot = false, yesHot = false, noHot = false, field = false;
     Rml::String title, reason, placeholder, yes, no;
 };
 struct Model {

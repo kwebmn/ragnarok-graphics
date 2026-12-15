@@ -1178,7 +1178,8 @@ enum class Text : uint16_t {
     GuildWNoGuild, GuildWNoGuildSub, GuildWJoin, GuildWJoinText, GuildWMake, GuildWMakeText,
     // 3.0.27-beta.4: the member card on our own packets - one's own leaving, the foot's asking line
     GuildWLeave, GuildWExpelAsk, GuildWLeaveAsk, GuildWReasonHint, GuildWExpelDo, GuildWLeaveDo,
-    GuildWPosName, GuildWTaxHint, GuildWMasterRights,
+    GuildWPosName, GuildWTaxHint, GuildWMasterRights, GuildWBreakAllyAsk, GuildWBreakEnemyAsk, GuildWBreakAllyDo,
+    GuildWBreakEnemyDo, GuildWRelationHint, AskAllianceTitle, AskAlliance, AskAllianceAny,
     // 3.0.22-beta.32: [mcp] - the MCP server for an AI helper
     McpEnabled, McpEnabledHint, McpPort, McpPortHint,
     // 3.0.24-beta.2: Alt+O's simple mode - its sections, the capability cards' words, the mode switch
