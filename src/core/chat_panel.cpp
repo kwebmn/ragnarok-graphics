@@ -422,6 +422,7 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
             l.kind = Kind::Public;
             if (said(text, who, rest)) {  // a GM's in the game's colour, the rest as the words
                 l.who = who;
+                l.sent = source == Source::PublicOwn;  // 3.0.26-beta.30
                 l.trade = tradeLike(rest);
                 uint32_t c = own;  // 3.0.13-beta.3: one's own or the others' colour - a GM's kept
                 if (own == kText && (source == Source::PublicOwn ? t.own : t.others))
@@ -471,6 +472,7 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
             }
             if (in || whispered(text, "( To ", who, rest)) {
                 l.who = who;
+                l.sent = !in;  // 3.0.26-beta.30: one's own sent whisper - no «Шепіт» number
                 named(in ? t.from : t.to, who, before, after);
                 l.spans = {Span{"[" + before, kWhisper, true, false}, Span{who, kWhisper, true, true},
                            Span{after + "] ", kWhisper, true, false}, Span{rest, kWhisper, false, false}};
@@ -528,7 +530,13 @@ bool matches(const Line& line, const std::string& foldedWords) {
 }
 
 int unreadOn(const Line& line) {
+    if (line.sent) return -1;  // 3.0.26-beta.30: one's own words are never new
     return line.kind == Kind::Party ? 1 : line.kind == Kind::Guild ? 2 : line.kind == Kind::Whisper ? 3 : -1;
+}
+
+void markOwn(Line& line, const std::string& ownName) {
+    if (!ownName.empty() && (line.kind == Kind::Party || line.kind == Kind::Guild) && line.who == ownName)
+        line.sent = true;
 }
 
 std::vector<Row> wrap(const std::vector<const Line*>& lines, float width, float px, const Measure& m, bool classic,

@@ -1302,3 +1302,24 @@ TEST(chat_tabs_draw_closer_before_the_own_ones_go) {
     }
     CHECK(closer > 0);  // some widths kept the own tab only by drawing the tabs closer
 }
+
+// 3.0.26-beta.30 (the MCP check 15.12 on beta.29: TestHD's own sent whisper lit «Шепіт 1»; 15.12 the own guild line
+// lit «Гільдія»): one's own words - a whisper sent, one's own line near, in the party, in the guild - are no tab's new
+TEST(chat_own_words_count_no_new) {
+    const Texts t = texts();
+    Line to = fromGame(Source::WhisperResult, "( To Nova ) : hi", 0xFFFF, t, 0);
+    CHECK(to.sent && unreadOn(to) == -1);
+    Line from = fromGame(Source::Whisper, "( From Nova ) : hi", 0xFFFF, t, 0);
+    CHECK(!from.sent && unreadOn(from) == 3);
+    Line near = fromGame(Source::PublicOwn, "Me : hi", 0x00FF00, t, 0);
+    CHECK(near.sent);
+    Line party = fromGame(Source::Party, "Me : hi all", 0xFFC8C8, t, 0);
+    CHECK(!party.sent && unreadOn(party) == 1);
+    markOwn(party, "Me");  // the window knows the character's name
+    CHECK(party.sent && unreadOn(party) == -1);
+    Line guild = fromGame(Source::Guild, "Luna : hi", 0xB4FFB4, t, 0);
+    markOwn(guild, "Me");  // another one's: still new
+    CHECK(!guild.sent && unreadOn(guild) == 2);
+    markOwn(guild, "");  // no name known: nothing marked
+    CHECK(!guild.sent);
+}
