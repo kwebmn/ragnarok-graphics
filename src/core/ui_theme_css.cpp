@@ -1803,6 +1803,10 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwpr.hot { background-color: #ffffff0f; }
 .gdw .gwpr.focus { border-color: #f3c653e6; background-color: #c9a55b14; }
 .gdw .gwq1 { display: block; width: 9.1667rem; white-space: nowrap; overflow: hidden; }
+/* 3.0.27-beta.5 (the laptop 15.12: «Reincarnated as a S» cut by the rights' column): a word cut where its box ends
+   ends with an ellipsis - RmlUi's text-overflow is each box's own, never inherited; a field typed in keeps its end */
+.gdw * { text-overflow: ellipsis; }
+.gdw .gwfd, .gdw .gwafd { text-overflow: clip; }
 .gdw .gwq2 { display: flex; flex: 1; }
 .gdw .gwq3 { display: block; width: 4.1667rem; text-align: right; }
 .gdw .gwq4 { display: block; width: 3.3333rem; text-align: right; }
