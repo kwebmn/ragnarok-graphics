@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/client_libs.hpp"
+
 namespace uagfx::guildtabs {
 namespace {
 
@@ -203,6 +205,21 @@ std::vector<uint8_t> allianceAnswer(uint32_t asker, bool yes) {
     put16(p, 0x0172);
     put32(p, asker);
     put32(p, yes ? 1u : 0u);
+    return p;
+}
+
+std::vector<uint8_t> emblemSet(const std::string& bmp) {
+    if (bmp.empty() || bmp.size() > 64 * 1024) return {};
+    std::vector<unsigned char> packed(bmp.size() + bmp.size() / 1000 + 64);
+    unsigned long len = static_cast<unsigned long>(packed.size());
+    if (client_libs::zlibCompress(packed.data(), &len, reinterpret_cast<const unsigned char*>(bmp.data()),
+                                  static_cast<unsigned long>(bmp.size())) != 0 ||
+        len == 0 || len > kEmblemMost)
+        return {};
+    std::vector<uint8_t> p;
+    put16(p, 0x0153);
+    put16(p, uint16_t(4 + len));
+    p.insert(p.end(), packed.begin(), packed.begin() + long(len));
     return p;
 }
 

@@ -75,6 +75,10 @@ std::vector<uint8_t> positionInfo(int position, bool invite, bool expel, int tax
 // master (0x0183: the other guild, 0 ally / 1 enemy)
 std::vector<uint8_t> allianceAnswer(uint32_t asker, bool yes);
 std::vector<uint8_t> relationEnd(int guild, bool enemy);
+// The master's emblem: 0x0153 <len>.W <the whole .bmp zlib-packed, as the game's own window packs it>; nothing past
+// the server's 2000 packed bytes (intif_guild_emblem drops those unsaid)
+constexpr size_t kEmblemMost = 2000;
+std::vector<uint8_t> emblemSet(const std::string& bmp);
 std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int position);
 std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);
 std::vector<uint8_t> leave(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);

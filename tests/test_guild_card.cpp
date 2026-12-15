@@ -59,6 +59,15 @@ gc::Texts texts() {
     t.breakAllyDo = "Розірвати";
     t.breakEnemyDo = "Припинити";
     t.relationHint = "Клацніть гільдію — розірвати союз чи ворожнечу";
+    t.emblemWord = "Емблема…";
+    t.emblemAsk = "Поставити емблему «{1}»?";
+    t.emblemDo = "Поставити";
+    t.emblemNone = "У теці emblem гри немає картинок BMP";
+    t.emblemDir = "Відкрити теку emblem";
+    t.emblemSize = "{1}×{2} — потрібно 24×24";
+    t.emblemNotBmp = "не картинка BMP";
+    t.emblemBig = "завеликий файл";
+    t.emblemMore = "Ще {1} — прокрутіть коліщатком";
     t.expel = "Вигнати з гільдії…";
     t.invite = "Запрошення";
     t.expelRight = "Вигнання";
@@ -317,8 +326,8 @@ TEST(guild_card_notice_view_and_the_foot) {
 
 namespace {
 // A 24 x 24 24-bit BMP as the game's emblems are: magenta all round, a red square in the middle (8..15), bottom up
-std::string emblemBmp() {
-    const int w = 24, h = 24, row = w * 3;
+std::string emblemBmp(int w = 24, int h = 24) {
+    const int row = (w * 3 + 3) / 4 * 4;
     std::string b(54 + row * h, '\0');
     auto put32 = [&](size_t at, uint32_t v) {
         for (int i = 0; i < 4; ++i) b[at + size_t(i)] = char((v >> (8 * i)) & 0xFF);
@@ -687,4 +696,73 @@ TEST(guild_card_the_master_ends_an_alliance) {
     sh.ask = gc::Ask::Expel;
     sh.asked = 1;
     CHECK(gc::askOf(g, ms, d, sh, t).field);  // the expelling's reason typed
+}
+
+// 3.0.27-beta.4 (the owner 15.12: «5. все делать»): the master's «Емблема…» on «Інформація» lists the pictures of the
+// game's emblem folder - each with its size; only 24 x 24 ones within the server's 2000 packed bytes pressable (the
+// game's own check and intif_guild_emblem's); a press asks at the foot; an empty folder said so; a member has none
+TEST(guild_card_the_masters_emblem_from_the_folder) {
+    const gc::Texts t = texts();
+    gc::Info g;
+    g.name = "Bastion";
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1)};
+    guildtabs::Data d;
+    const std::vector<gs::Row> skills = gs::rows(sent(), 0, true, 0);
+    std::string noisy = emblemBmp();
+    uint32_t x = 2463534242u;
+    for (int i = 0; i < 2600; ++i) {
+        x ^= x << 13, x ^= x >> 17, x ^= x << 5;
+        noisy += char(x & 0xFF);
+    }
+    const std::vector<gc::EmblemFile> files = {gc::emblemFile("lion.bmp", emblemBmp()),
+                                               gc::emblemFile("big.bmp", emblemBmp(32, 32)),
+                                               gc::emblemFile("notes.bmp", "hello"),
+                                               gc::emblemFile("noisy.bmp", noisy)};
+    CHECK(files[0].fits() && !files[1].fits() && !files[2].fits() && !files[3].fits());
+    CHECK(files[1].width == 32 && files[1].height == 32 && files[2].width == 0 && files[3].width == 24);
+    gc::Show sh;
+    sh.rights = 0xD7;
+    gc::InfoView v = gc::infoView(g, ms, d, skills, sh, t, files);
+    CHECK(v.canEmblem && v.emblemWord == t.emblemWord && !v.picking && v.emblems.empty());
+    sh.emblems = true;
+    sh.hover = gc::Hit{gc::Part::EmblemFile, 0};
+    v = gc::infoView(g, ms, d, skills, sh, t, files);
+    CHECK(v.picking && v.emblems.size() == 4 && v.emblemDir == t.emblemDir && v.emblemNone.empty());
+    if (v.emblems.size() == 4) {
+        CHECK(v.emblems[0].fits && v.emblems[0].hot && v.emblems[0].name == "lion.bmp");
+        CHECK_EQ(v.emblems[0].line, std::string("24×24"));
+        CHECK(!v.emblems[1].fits && !v.emblems[1].hot);
+        CHECK_EQ(v.emblems[1].line, std::string("32×32 — потрібно 24×24"));
+        CHECK_EQ(v.emblems[2].line, std::string("не картинка BMP"));
+        CHECK_EQ(v.emblems[3].line, std::string("завеликий файл"));
+    }
+    gc::EmblemFile huge;  // past 1 MB, not read (win guildcard readEmblems): too big
+    huge.name = "huge.bmp";
+    huge.width = huge.height = -1;
+    v = gc::infoView(g, ms, d, skills, sh, t, {huge});
+    CHECK(v.emblems.size() == 1 && !v.emblems[0].fits && v.emblems[0].line == "завеликий файл");
+    // a long folder: kEmblemRows at a time from the wheel's first; the rest below said, with the wheel
+    std::vector<gc::EmblemFile> many(gc::kEmblemRows + 3, files[0]);
+    v = gc::infoView(g, ms, d, skills, sh, t, many);
+    CHECK(v.emblems.size() == size_t(gc::kEmblemRows) && v.emblems[0].id == 0);
+    CHECK_EQ(v.emblemMore, std::string("Ще 3 — прокрутіть коліщатком"));
+    sh.first[int(gc::Tab::Info)] = 99;  // past the end: the last rows
+    v = gc::infoView(g, ms, d, skills, sh, t, many);
+    CHECK(v.emblems.size() == size_t(gc::kEmblemRows) && v.emblems[0].id == 3 && v.emblemMore.empty());
+    sh.first[int(gc::Tab::Info)] = 0;
+    v = gc::infoView(g, ms, d, skills, sh, t, {});  // an empty folder: said so
+    CHECK(v.picking && v.emblems.empty() && v.emblemNone == t.emblemNone);
+    sh.ask = gc::Ask::Emblem;
+    sh.asked = 0;
+    gc::AskV a = gc::askOf(g, ms, d, sh, t, files);
+    CHECK(a.shown && !a.field && a.title == "Поставити емблему «lion.bmp»?" && a.yes == "Поставити");
+    sh.asked = 1;  // not 24 x 24: nothing asked
+    CHECK(!gc::askOf(g, ms, d, sh, t, files).shown);
+    sh.asked = 9;
+    CHECK(!gc::askOf(g, ms, d, sh, t, files).shown);
+    gc::Show member;
+    member.rights = 0x57;
+    member.emblems = true;
+    v = gc::infoView(g, ms, d, skills, member, t, files);
+    CHECK(!v.canEmblem && !v.picking && v.emblems.empty());
 }

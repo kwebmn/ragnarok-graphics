@@ -60,6 +60,10 @@ struct Texts {
     std::string posName, taxHint, masterRights;  // 3.0.27-beta.4: the master's position editor
     // 3.0.27-beta.4: an alliance or an enmity ended by the master - asked at the foot; the hint under them
     std::string breakAllyAsk, breakEnemyAsk, breakAllyDo, breakEnemyDo, relationHint;
+    // 3.0.27-beta.4: the master's emblem from the game's emblem folder - the head's button, the foot's question, the
+    // list's lines
+    std::string emblemWord, emblemAsk, emblemDo, emblemNone, emblemDir, emblemSize, emblemNotBmp, emblemBig;
+    std::string emblemMore;  // «Ще {1} — прокрутіть коліщатком»
     std::string positionNumber;  // 3.0.27-beta.2: «Посада {1}», a position with no name
     // «Навички»
     std::string groups[guildskills::kGroups], groupsMore[guildskills::kGroups], kinds[3], sp, lines[14], about[14];
@@ -86,7 +90,8 @@ enum class Part : uint8_t {
     // the master's position editor - a right's pill (0 invite, 1 expel), the tax's «–» (0) and «+» (1); the folded
     // positions' line (unfolds them)
     Toggle, Step, Unfold,
-    Ally, Enemy  // an ally's or an enemy's name on «Інформація» (the master's: ends it) - the index its guild's id
+    Ally, Enemy,  // an ally's or an enemy's name on «Інформація» (the master's: ends it) - the index its guild's id
+    Emblem, EmblemFile, EmblemDir  // the master's «Емблема…», a picture of the folder (its index), the folder opened
 };
 // 3.0.27-beta.4: the master's position editor on «Посади» - the position (-1 none), its name typed (UTF-8), the rights
 // and the tax as changed, the field typed into (0 the name, 1 the tax)
@@ -101,7 +106,8 @@ int taxBy(int tax, int by);       // «–» / «+»: within 0-50
 int taxTyped(int tax, int digit);  // a digit typed after it (kept as it was past 50)
 // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах»): what the window's foot asks before our own packet - a
 // member's expelling (0x015b), one's own leaving (0x0159)
-enum class Ask : uint8_t { None, Expel, Leave, Ally, Enemy };  // Ally / Enemy: ended by 0x0183 (asked: the guild)
+// Ally / Enemy: ended by 0x0183 (asked: the guild); Emblem: set by 0x0153 (asked: the emblem folder's picture)
+enum class Ask : uint8_t { None, Expel, Leave, Ally, Enemy, Emblem };
 struct Hit {
     Part part = Part::None;
     int index = -1;
@@ -133,11 +139,31 @@ struct Show {
     std::string reason;
     PositionEdit pos;       // the master's position editor
     bool unfolded = false;  // «Ще N посад без людей» pressed: every position shown
+    bool emblems = false;   // the master's emblem list open on «Інформація»
+};
+
+// 3.0.27-beta.4: a picture of the game's emblem folder (<client>\emblem\*.bmp) - its size (0: not a BMP read; -1: too
+// big a file to read), its bytes packed (the game's own window takes 24 x 24 only, the server 2000 packed bytes at
+// most)
+struct EmblemFile {
+    std::string name;  // UTF-8
+    int width = 0, height = 0;
+    size_t packed = 0;
+    bool fits() const { return width == 24 && height == 24 && packed > 0 && packed <= guildtabs::kEmblemMost; }
+};
+EmblemFile emblemFile(const std::string& name, const std::string& bytes);
+struct EmblemV {
+    int id = 0;
+    std::string name, line;
+    std::string picture;  // the window's source for it (the Windows side's)
+    float side = 0;
+    bool fits = false, hot = false;
 };
 
 // At scale 1: 760 wide, the body 642 high; a member's row 28 (20 shown), a position's 34, an expelled one's 30
 constexpr float kWide = 760, kBodyH = 642;
 constexpr int kMemberRows = 20, kPositionRows = 16, kExpelledRows = 18;
+constexpr int kEmblemRows = 12;  // 3.0.27-beta.4: the master's emblem list (the wheel from Show::first[Info])
 struct HitBox {
     Part part = Part::None;
     int index = -1;
@@ -220,13 +246,18 @@ struct InfoView {
     bool alliances = false;  // the server's list seen
     bool canBreak = false;   // 3.0.27-beta.4: the master's - each pressable, the hint under them
     std::string relationHint;
+    // 3.0.27-beta.4: the master's «Емблема…» and its list (the folder empty: said so; the folder's own row last)
+    bool canEmblem = false, emblemHot = false, picking = false, dirHot = false;
+    std::string emblemWord, emblemNone, emblemDir, emblemMore;
+    std::vector<EmblemV> emblems;
     std::string subject, body;
     std::vector<GiftV> gifts;
     std::string onlineHead, offline;
     std::vector<PersonV> online;
 };
 InfoView infoView(const Info& g, const std::vector<Member>& members, const guildtabs::Data& d,
-                  const std::vector<guildskills::Row>& skills, const Show& sh, const Texts& t);
+                  const std::vector<guildskills::Row>& skills, const Show& sh, const Texts& t,
+                  const std::vector<EmblemFile>& emblems = {});
 
 struct MemberRowV {
     uint32_t character = 0;
@@ -308,7 +339,7 @@ struct AskV {
     std::string title, reason, placeholder, yes, no;
 };
 AskV askOf(const Info& g, const std::vector<Member>& members, const guildtabs::Data& d, const Show& sh,
-           const Texts& t);
+           const Texts& t, const std::vector<EmblemFile>& emblems = {});
 
 struct ExpelledRowV {
     std::string name, reason;

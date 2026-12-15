@@ -1180,6 +1180,8 @@ enum class Text : uint16_t {
     GuildWLeave, GuildWExpelAsk, GuildWLeaveAsk, GuildWReasonHint, GuildWExpelDo, GuildWLeaveDo,
     GuildWPosName, GuildWTaxHint, GuildWMasterRights, GuildWBreakAllyAsk, GuildWBreakEnemyAsk, GuildWBreakAllyDo,
     GuildWBreakEnemyDo, GuildWRelationHint, AskAllianceTitle, AskAlliance, AskAllianceAny,
+    GuildWEmblem, GuildWEmblemAsk, GuildWEmblemDo, GuildWEmblemNone, GuildWEmblemDir, GuildWEmblemSize,
+    GuildWEmblemNotBmp, GuildWEmblemBig, GuildWEmblemMore,
     // 3.0.22-beta.32: [mcp] - the MCP server for an AI helper
     McpEnabled, McpEnabledHint, McpPort, McpPortHint,
     // 3.0.24-beta.2: Alt+O's simple mode - its sections, the capability cards' words, the mode switch

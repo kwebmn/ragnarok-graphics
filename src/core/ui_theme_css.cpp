@@ -1687,6 +1687,16 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwch.gwfoe.gwchp.hot { background-color: #e06b6b33; }
 .gdw .gwrh { display: block; margin: 0.3333rem 0.3333rem 0 0.3333rem; font-size: 0.9167rem; color: #7e889a; }
 .gdw .gwasp { display: block; flex: 1; }
+.gdw .gwbn.gwemb { margin-left: auto; }  /* 3.0.27-beta.4: the master's «Емблема…» and its list */
+.gdw .gwbn.gwemb.open { border-color: #c9a55b; }
+.gdw .gwel { margin: 0.6667rem 0.3333rem 0 0.3333rem; }
+.gdw .gwel .gwdo { height: 2.6667rem; }
+.gdw .gwel .gwdo img { display: block; margin-right: 0.6667rem; }
+.gdw .gwel .gwdo.gwoff { color: #6f7889; }
+.gdw .gwel .gwdo.gwoff .gwdor { color: #b98a7a; }
+.gdw .gwel .gwdo.gwdir { color: #9aa3b5; }
+.gdw .gwel .gwnone { display: block; padding: 0.5rem 0.75rem; color: #9aa3b5; }
+.gdw .gwel .gwnone.gwmore { padding: 0.25rem 0.8333rem; font-size: 0.9167rem; color: #7e889a; }
 .gdw .gwnt { display: block; margin: 1.1667rem 0.3333rem 0 0.3333rem; padding: 0.8333rem 1rem; border-radius: 0.5833rem;
              border: 0.0833rem #c9a55b73; background-color: #c9a55b1f; }
 .gdw .gwnt.gwnt0 { margin: 0.3333rem 0 0 0; }

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/client_libs.hpp"
 #include "core/guild_tabs.hpp"
 #include "test.hpp"
 
@@ -322,4 +323,26 @@ TEST(guild_tabs_alliance_answered_and_ended) {
     const std::vector<uint8_t> end = {0x83, 0x01, 42, 0, 0, 0, 1, 0, 0, 0};
     CHECK(guildtabs::relationEnd(42, true) == end);
     CHECK(guildtabs::relationEnd(42, false)[6] == 0);
+}
+
+// 3.0.27-beta.4: the master's emblem (0x0153: <len>.W <the whole .bmp zlib-packed> - clif_parse_GuildChangeEmblem, as
+// the game's own window packs it); past the server's 2000 packed bytes (intif_guild_emblem drops it unsaid) nothing
+TEST(guild_tabs_an_emblem_as_the_server_reads_it) {
+    std::string bmp = "BM";
+    for (int i = 0; i < 1780; ++i) bmp += char(i % 7 == 0 ? 0xFF : i % 3);
+    const std::vector<uint8_t> p = guildtabs::emblemSet(bmp);
+    CHECK(p.size() > 4 && p.size() < bmp.size() && p[0] == 0x53 && p[1] == 0x01);
+    CHECK_EQ(size_t(p[2] | p[3] << 8), p.size());
+    std::vector<unsigned char> out(4096);
+    unsigned long len = static_cast<unsigned long>(out.size());
+    CHECK_EQ(client_libs::zlibUncompress(out.data(), &len, p.data() + 4, static_cast<unsigned long>(p.size() - 4)), 0);
+    CHECK(std::string(reinterpret_cast<const char*>(out.data()), len) == bmp);
+    std::string noise = "BM";
+    uint32_t x = 2463534242u;
+    for (int i = 0; i < 2400; ++i) {
+        x ^= x << 13, x ^= x >> 17, x ^= x << 5;
+        noise += char(x & 0xFF);
+    }
+    CHECK(guildtabs::emblemSet(noise).empty());
+    CHECK(guildtabs::emblemSet("").empty());
 }

@@ -44,7 +44,19 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-hit="plus" data-attr-data-index="r.id" data-class-hot="r.plusHot">+</span></div></div></div></div>
 <div data-if="tab == 0"><div class="gwih"><img data-if="info.emblem != ''" data-attr-src="info.emblem"
   data-style-width="info.emblemW + 'px'" data-style-height="info.emblemW + 'px'"/><div class="gwit"><span
-  class="gwinm">{{info.name}}</span><span class="gwisb">{{info.sub}}</span></div></div><div
+  class="gwinm">{{info.name}}</span><span class="gwisb">{{info.sub}}</span></div><span class="gwbn gwemb"
+  data-if="info.canEmblem" data-hit="emblem" data-class-hot="info.emblemHot"
+  data-class-open="info.picking">{{info.emblemWord}}</span></div><div class="gwdl gwel" data-if="info.picking"><div
+  data-for="e : info.emblems"><div class="gwdo" data-if="e.fits" data-hit="emblemfile" data-attr-data-index="e.id"
+  data-class-hot="e.hot"><img data-if="e.picture != ''" data-attr-src="e.picture" data-style-width="e.side + 'px'"
+  data-style-height="e.side + 'px'"/><span class="gwdon">{{e.name}}</span><span
+  class="gwdor">{{e.line}}</span></div><div class="gwdo gwoff" data-if="!e.fits"><img data-if="e.picture != ''"
+  data-attr-src="e.picture" data-style-width="e.side + 'px'" data-style-height="e.side + 'px'"/><span
+  class="gwdon">{{e.name}}</span><span class="gwdor">{{e.line}}</span></div></div><div class="gwnone"
+  data-if="info.emblemNone != ''">{{info.emblemNone}}</div><div class="gwnone gwmore"
+  data-if="info.emblemMore != ''">{{info.emblemMore}}</div><div class="gwdo gwdir" data-hit="emblemdir"
+  data-class-hot="info.dirHot"><span class="gwdon">{{info.emblemDir}}</span></div></div><div
+  data-if="!info.picking"><div
   data-if="info.expLine != ''"><div class="gwtr"><div class="gwtf"
   data-style-width="info.expShare + '%'"></div></div><div
   class="gwcap">{{info.expLine}}</div></div><div class="gwfs"><div data-for="f : info.facts"><div class="gwfr"><span
@@ -66,7 +78,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwl gwil">{{info.giftsLabel}}</div><div
   data-for="g : info.gifts"><div class="gwgf"><img data-attr-src="g.icon" data-style-width="g.iconW + 'px'"
   data-style-height="g.iconH + 'px'"/><span class="gwgw">{{g.what}}</span><span
-  class="gwgo">{{g.from}}</span></div></div></div></div>
+  class="gwgo">{{g.from}}</span></div></div></div></div></div>
 <div data-if="tab == 1"><div class="gwtl"><div class="gwse" data-hit="search" data-class-typing="members.typing"
   data-class-full="members.searched" data-class-hot="members.searchHot">{{members.shownSearch}}<span class="gwcaret"
   data-if="members.typing && members.caret"></span></div><span class="gwcn">{{members.count}}</span></div><div
@@ -294,6 +306,16 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("hot", &RelationV::hot);
     }
     c.RegisterArray<std::vector<RelationV>>();
+    if (auto e = c.RegisterStruct<EmblemV>()) {  // 3.0.27-beta.4
+        e.RegisterMember("id", &EmblemV::id);
+        e.RegisterMember("name", &EmblemV::name);
+        e.RegisterMember("line", &EmblemV::line);
+        e.RegisterMember("picture", &EmblemV::picture);
+        e.RegisterMember("side", &EmblemV::side);
+        e.RegisterMember("fits", &EmblemV::fits);
+        e.RegisterMember("hot", &EmblemV::hot);
+    }
+    c.RegisterArray<std::vector<EmblemV>>();
     if (auto e = c.RegisterStruct<InfoV>()) {
         e.RegisterMember("emblem", &InfoV::emblem);
         e.RegisterMember("name", &InfoV::name);
@@ -319,6 +341,15 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("enemies", &InfoV::enemies);
         e.RegisterMember("canBreak", &InfoV::canBreak);  // 3.0.27-beta.4
         e.RegisterMember("relationHint", &InfoV::relationHint);
+        e.RegisterMember("canEmblem", &InfoV::canEmblem);
+        e.RegisterMember("emblemHot", &InfoV::emblemHot);
+        e.RegisterMember("picking", &InfoV::picking);
+        e.RegisterMember("dirHot", &InfoV::dirHot);
+        e.RegisterMember("emblemWord", &InfoV::emblemWord);
+        e.RegisterMember("emblemNone", &InfoV::emblemNone);
+        e.RegisterMember("emblemDir", &InfoV::emblemDir);
+        e.RegisterMember("emblemMore", &InfoV::emblemMore);
+        e.RegisterMember("emblems", &InfoV::emblems);
         e.RegisterMember("gifts", &InfoV::gifts);
     }
     if (auto e = c.RegisterStruct<MemberRowV>()) {
@@ -632,6 +663,16 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     for (const gc::RelationV& a : iv.enemies) info.enemies.push_back(RelationV{a.id, a.name, a.hot});
     info.canBreak = iv.canBreak;  // 3.0.27-beta.4
     info.relationHint = iv.relationHint;
+    info.canEmblem = iv.canEmblem;
+    info.emblemHot = iv.emblemHot;
+    info.picking = iv.picking;
+    info.dirHot = iv.dirHot;
+    info.emblemWord = iv.emblemWord;
+    info.emblemNone = iv.emblemNone;
+    info.emblemDir = iv.emblemDir;
+    info.emblemMore = iv.emblemMore;
+    for (const gc::EmblemV& e : iv.emblems)
+        info.emblems.push_back(EmblemV{e.id, e.name, e.line, e.picture, e.side, e.fits, e.hot});
     for (const gc::GiftV& g : iv.gifts) {
         GiftV v;
         v.icon = iconOf(g.aegis, small, v.iconW, v.iconH);
@@ -817,7 +858,8 @@ bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
         {"mbar", gc::Part::MembersBar},   {"pickbox", gc::Part::PickBox}, {"pick", gc::Part::Pick},
         {"askfield", gc::Part::AskField}, {"askyes", gc::Part::AskYes}, {"askno", gc::Part::AskNo},
         {"toggle", gc::Part::Toggle},     {"step", gc::Part::Step},     {"unfold", gc::Part::Unfold},
-        {"ally", gc::Part::Ally},         {"enemy", gc::Part::Enemy}};
+        {"ally", gc::Part::Ally},         {"enemy", gc::Part::Enemy},   {"emblem", gc::Part::Emblem},
+        {"emblemfile", gc::Part::EmblemFile}, {"emblemdir", gc::Part::EmblemDir}};
     L.hits.clear();
     for (const auto& [name, part] : kParts)
         for (const Placed& p : placesOf(doc, name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});

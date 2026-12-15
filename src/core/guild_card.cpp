@@ -244,9 +244,37 @@ SkillsView skillsView(const std::vector<gs::Row>& rows, const Show& sh, const Te
 
 // ---- «Інформація»
 InfoView infoView(const Info& g, const std::vector<Member>& members, const guildtabs::Data& d,
-                  const std::vector<gs::Row>& skills, const Show& sh, const Texts& t) {
+                  const std::vector<gs::Row>& skills, const Show& sh, const Texts& t,
+                  const std::vector<EmblemFile>& emblems) {
     InfoView v;
     const bool master = isMaster(sh.rights);
+    v.canEmblem = master;  // 3.0.27-beta.4: the master's emblem from the game's emblem folder
+    v.emblemWord = t.emblemWord;
+    v.emblemHot = master && sh.hover.part == Part::Emblem;
+    v.picking = master && sh.emblems;
+    if (v.picking) {
+        const int n = int(emblems.size());
+        const int first = std::clamp(sh.first[int(Tab::Info)], 0, std::max(0, n - kEmblemRows));
+        if (first + kEmblemRows < n) v.emblemMore = fmt(t.emblemMore, {std::to_string(n - first - kEmblemRows)});
+        for (size_t k = size_t(first); k < emblems.size() && k < size_t(first + kEmblemRows); ++k) {
+            const EmblemFile& e = emblems[k];
+            EmblemV x;
+            x.id = int(k);
+            x.name = e.name;
+            x.fits = e.fits();
+            x.hot = x.fits && sh.hover.part == Part::EmblemFile && sh.hover.index == int(k);
+            x.line = x.fits                             ? std::to_string(e.width) + "×" + std::to_string(e.height)
+                     : e.width < 0                      ? t.emblemBig  // past 1 MB, not read
+                     : e.width == 0                     ? t.emblemNotBmp
+                     : e.width != 24 || e.height != 24 ? fmt(t.emblemSize, {std::to_string(e.width),
+                                                                             std::to_string(e.height)})
+                                                        : t.emblemBig;
+            v.emblems.push_back(std::move(x));
+        }
+        if (emblems.empty()) v.emblemNone = t.emblemNone;
+        v.emblemDir = t.emblemDir;
+        v.dirHot = sh.hover.part == Part::EmblemDir;
+    }
     int online = 0;
     for (const Member& m : members) online += m.online ? 1 : 0;
     v.name = g.name;
@@ -450,10 +478,14 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
 }
 
 AskV askOf(const Info& g, const std::vector<Member>& members, const guildtabs::Data& d, const Show& sh,
-           const Texts& t) {
+           const Texts& t, const std::vector<EmblemFile>& emblems) {
     AskV a;
     if (sh.ask == Ask::None) return a;
-    if (sh.ask == Ask::Ally || sh.ask == Ask::Enemy) {  // an alliance or an enmity ended: the guild still so
+    if (sh.ask == Ask::Emblem) {  // the emblem folder's picture: still there, still fitting
+        if (sh.asked >= emblems.size() || !emblems[sh.asked].fits()) return a;
+        a.title = fmt(t.emblemAsk, {emblems[sh.asked].name});
+        a.yes = t.emblemDo;
+    } else if (sh.ask == Ask::Ally || sh.ask == Ask::Enemy) {  // an alliance or an enmity ended: the guild still so
         const bool enemy = sh.ask == Ask::Enemy;
         const guildtabs::Alliance* r = nullptr;
         for (const guildtabs::Alliance& x : d.alliances)
@@ -686,6 +718,23 @@ FootV footOf(const Show& sh, const Texts& t, int points, bool master) {
     if (sh.pad) f.hints.clear();
     else f.pad.clear();
     return f;
+}
+
+EmblemFile emblemFile(const std::string& name, const std::string& bytes) {
+    EmblemFile e;
+    e.name = name;
+    std::vector<uint32_t> argb;
+    int w = 0, h = 0;
+    if (bytes.size() < 2 || bytes[0] != 'B' || bytes[1] != 'M' ||
+        !pack::decodeBmp(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), argb, w, h) || w <= 0 ||
+        h <= 0)
+        return e;
+    e.width = w;
+    e.height = h;
+    const std::vector<uint8_t> p = guildtabs::emblemSet(bytes);
+    e.packed = p.size() > 4 ? p.size() - 4 : 0;
+    if (p.empty()) e.packed = guildtabs::kEmblemMost + 1;  // past the server's (or not packed at all)
+    return e;
 }
 
 std::vector<uint32_t> emblemPixels(const std::string& file, int side) {

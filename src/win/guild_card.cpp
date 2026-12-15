@@ -30,6 +30,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
+#include "win/open_page.hpp"
 #include "win/pad_carry.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -120,6 +121,16 @@ struct State {
     panel::Picture emblemSmall, emblemBig;
     std::string emblemFor;
     ULONGLONG emblemAt = 0;
+    // 3.0.27-beta.4: the master's emblem list - the pictures of the game's emblem folder (read when it opens, looked at
+    // again every 3 s while it is open and nothing asked: read again only when the folder's files changed)
+    struct EmblemPick {
+        std::string bytes;
+        panel::Picture picture;
+    };
+    std::vector<EmblemPick> emblemPicks;
+    std::vector<gc::EmblemFile> emblemFiles;
+    std::string emblemsList;  // the folder's names, sizes, times and the pictures' side as last read
+    ULONGLONG emblemsAt = 0;
     std::vector<GuildSkill> skills;  // 3.0.22-beta.26
     int points = 0;
     std::vector<gs::Row> rows;
@@ -303,6 +314,67 @@ void readEmblem(State& s) {
                                             " bytes)").c_str());
 }
 
+// 3.0.27-beta.4 (the owner 15.12: «5. все делать»): the game's emblem folder (<client>\emblem\*.bmp - where the
+// game's own emblem window looks) for the master's list - each picture's size and packed bytes (core guildcard
+// emblemFile) and the picture at 24 x 24 times the window's scale; by name, 60 at most, 1 MB each at most
+void readEmblems(State& s) {
+    s.emblemsAt = GetTickCount64();
+    const int side = std::max(16, int(std::lround(24 * s.scale)));
+    const std::wstring dir = widened(gameDir(), CP_ACP) + L"\\emblem\\";
+    struct Found {
+        std::wstring name;
+        uint64_t size = 0;
+    };
+    std::vector<Found> found;
+    std::string list = std::to_string(side);
+    WIN32_FIND_DATAW fd{};
+    HANDLE h = FindFirstFileW((dir + L"*.bmp").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            const uint64_t size = uint64_t(fd.nFileSizeHigh) << 32 | fd.nFileSizeLow;
+            found.push_back(Found{fd.cFileName, size});
+            list += ';' + utf8Of(fd.cFileName) + ',' + std::to_string(size) + ',' +
+                    std::to_string(fd.ftLastWriteTime.dwLowDateTime);
+        } while (found.size() < 60 && FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (list == s.emblemsList) return;
+    s.emblemsList = list;
+    std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return _wcsicmp(a.name.c_str(),
+                                                                                              b.name.c_str()) < 0; });
+    s.emblemPicks.clear();
+    s.emblemFiles.clear();
+    int fit = 0;
+    for (const Found& f : found) {
+        State::EmblemPick p;
+        if (f.size > 0 && f.size <= (1u << 20)) {
+            HANDLE file = CreateFileW((dir + f.name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                      nullptr, OPEN_EXISTING, 0, nullptr);
+            if (file != INVALID_HANDLE_VALUE) {
+                p.bytes.resize(size_t(f.size));
+                DWORD got = 0;
+                if (!ReadFile(file, p.bytes.data(), DWORD(p.bytes.size()), &got, nullptr)) got = 0;
+                p.bytes.resize(got);
+                CloseHandle(file);
+            }
+        }
+        gc::EmblemFile e = gc::emblemFile(utf8Of(f.name), p.bytes);
+        if (f.size > (1u << 20)) e.width = e.height = -1;  // not read: «завеликий файл» (core guildcard)
+        fit += e.fits() ? 1 : 0;
+        std::vector<uint32_t> px = gc::emblemPixels(p.bytes, side);
+        if (!px.empty()) {
+            p.picture.width = p.picture.height = side;
+            p.picture.px = std::move(px);
+        }
+        s.emblemFiles.push_back(std::move(e));
+        s.emblemPicks.push_back(std::move(p));
+    }
+    LOG_INFO("guild: the emblem folder - %d pictures, %d of them 24 x 24 within the server's 2000 bytes",
+             int(s.emblemFiles.size()), fit);
+    s.key.clear();
+}
+
 gc::Texts texts() {
     using T = settings::Text;
     gc::Texts t;
@@ -369,6 +441,15 @@ gc::Texts texts() {
     t.breakAllyDo = say(T::GuildWBreakAllyDo);
     t.breakEnemyDo = say(T::GuildWBreakEnemyDo);
     t.relationHint = say(T::GuildWRelationHint);
+    t.emblemWord = say(T::GuildWEmblem);  // 3.0.27-beta.4: the master's emblem
+    t.emblemAsk = say(T::GuildWEmblemAsk);
+    t.emblemDo = say(T::GuildWEmblemDo);
+    t.emblemNone = say(T::GuildWEmblemNone);
+    t.emblemDir = say(T::GuildWEmblemDir);
+    t.emblemSize = say(T::GuildWEmblemSize);
+    t.emblemNotBmp = say(T::GuildWEmblemNotBmp);
+    t.emblemBig = say(T::GuildWEmblemBig);
+    t.emblemMore = say(T::GuildWEmblemMore);
     t.peopleOn = say(T::GuildWPeopleOn);
     const T groups[gs::kGroups] = {T::GuildWGroupCastle, T::GuildWGroupGrowth, T::GuildWGroupAuras, T::GuildWGroupWar};
     for (int i = 0; i < gs::kGroups; ++i) t.groups[i] = say(groups[i]);
@@ -621,7 +702,7 @@ void ask(State& s, gc::Ask what, uint32_t who) {  // `who`: a member's character
     sh.picking = false;
     sh.typing = false;
     static const char* const kWhat[] = {"", "a member's expelling", "the leaving", "an alliance's end",
-                                        "an enmity's end"};
+                                        "an enmity's end", "the emblem's change"};
     LOG_INFO("guild: %s asked at the window's foot", kWhat[int(what)]);
     s.key.clear();
 }
@@ -643,6 +724,15 @@ void answerAsk(State& s) {
     const gc::Ask what = sh.ask;
     sh.ask = gc::Ask::None;
     s.key.clear();
+    if (what == gc::Ask::Emblem) {  // the master's: our own 0x0153 from the folder's picture (the server tells all)
+        sh.emblems = false;
+        const size_t k = sh.asked;
+        const bool ok = gc::isMaster(sh.rights) && k < s.emblemFiles.size() && s.emblemFiles[k].fits();
+        const bool sent = ok && sendOwn(guildtabs::emblemSet(s.emblemPicks[k].bytes));
+        LOG_INFO("guild: the emblem «emblem\\%s» (%d packed bytes) - %s", ok ? s.emblemFiles[k].name.c_str() : "?",
+                 ok ? int(s.emblemFiles[k].packed) : 0, sent ? "0x0153 sent" : "not sent");
+        return;
+    }
     if (what == gc::Ask::Ally || what == gc::Ask::Enemy) {  // the master's: our own 0x0183 (the server tells both)
         const bool enemy = what == gc::Ask::Enemy;
         const bool sent = gc::isMaster(sh.rights) && sendOwn(guildtabs::relationEnd(int(sh.asked), enemy));
@@ -790,6 +880,7 @@ std::string keyOf(const State& s) {
     key += d.rightsSeen ? "|R" : "|";  // 3.0.27-beta.4: the position list, the asking line
     if (sh.picking) key += "|P";
     if (sh.unfolded) key += "|U";
+    if (sh.emblems) key += "|L" + s.emblemsList;
     if (sh.pos.id >= 0)
         key += "|W" + std::to_string(sh.pos.id) + ',' + sh.pos.name + ',' + (sh.pos.invite ? "i" : "") +
                (sh.pos.expel ? "e" : "") + std::to_string(sh.pos.tax) + ',' + std::to_string(sh.pos.field) +
@@ -845,8 +936,15 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     readGuild(s);
     readSkills(s);
     // 3.0.27-beta.4: the one asked about gone meanwhile (expelled by another, the alliance ended) - nothing asked
-    if (s.show.ask != gc::Ask::None && !gc::askOf(s.info, s.members, s.words, s.show, gc::Texts{}).shown)
+    if (s.show.ask != gc::Ask::None &&
+        !gc::askOf(s.info, s.members, s.words, s.show, gc::Texts{}, s.emblemFiles).shown)
         s.show.ask = gc::Ask::None;
+    // 3.0.27-beta.4: the emblem list only on «Інформація», the master's; the folder looked at again while open
+    if (s.show.emblems && (s.show.tab != gc::Tab::Info || !gc::isMaster(s.show.rights))) {
+        s.show.emblems = false;
+        if (s.show.ask == gc::Ask::Emblem) s.show.ask = gc::Ask::None;
+    }
+    if (s.show.emblems && s.show.ask != gc::Ask::Emblem && now - s.emblemsAt > 3000) readEmblems(s);
     if (now - s.meAt > 2000 || s.show.me.empty()) {
         s.meAt = now;
         s.show.me = utf(s, readOwnName());
@@ -922,7 +1020,13 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                     }
                                     f.tab = sh.tab;
                                     f.skills = gc::skillsView(s.rows, sh, t, master);
-                                    f.info = gc::infoView(s.info, s.members, s.words, s.rows, sh, t);
+                                    f.info = gc::infoView(s.info, s.members, s.words, s.rows, sh, t, s.emblemFiles);
+                                    for (gc::EmblemV& e : f.info.emblems) {  // 3.0.27-beta.4: the folder's pictures
+                                        if (e.id < 0 || size_t(e.id) >= s.emblemPicks.size()) continue;
+                                        const panel::Picture& p = s.emblemPicks[size_t(e.id)].picture;
+                                        e.picture = s.live.icon(&p);
+                                        e.side = float(p.width);
+                                    }
                                     f.members = gc::membersView(s.info, s.members, s.words, sh, t, master, kActsNow);
                                     f.positions = gc::positionsView(
                                         s.words, sh, t, gameBytes(sh.pos.name, s.codePage, 64).size());
@@ -932,7 +1036,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                                                   s.codePage, 200).size(),
                                         gameBytes(sh.editing ? sh.body : s.words.body, s.codePage, 400).size());
                                     f.foot = gc::footOf(sh, t, s.points, master);
-                                    f.ask = gc::askOf(s.info, s.members, s.words, sh, t);  // 3.0.27-beta.4
+                                    f.ask = gc::askOf(s.info, s.members, s.words, sh, t, s.emblemFiles);
                                     f.typing = sh.typing;
                                     f.caret = sh.caret;
                                     if (s.noGuild) {  // 3.0.22-beta.27
@@ -1077,6 +1181,9 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         } else if (sh.tab == gc::Tab::Expelled) {
             const int n = int(s.words.expelled.size());
             sh.first[4] = std::clamp(sh.first[4] + by, 0, std::max(0, n - gc::kExpelledRows));
+        } else if (sh.tab == gc::Tab::Info && sh.emblems) {  // 3.0.27-beta.4: the master's emblem list
+            const int n = int(s.emblemFiles.size());
+            sh.first[0] = std::clamp(sh.first[0] + by, 0, std::max(0, n - gc::kEmblemRows));
         }
         s.key.clear();
         return true;
@@ -1152,6 +1259,28 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             if (gc::isMaster(sh.rights) && h.index > 0)
                 ask(s, h.part == gc::Part::Enemy ? gc::Ask::Enemy : gc::Ask::Ally, uint32_t(h.index));
             break;
+        case gc::Part::Emblem:  // 3.0.27-beta.4: the master's emblem list - the game's emblem folder read
+            if (!gc::isMaster(sh.rights)) break;
+            sh.emblems = !sh.emblems;
+            sh.first[0] = 0;
+            if (sh.ask == gc::Ask::Emblem) sh.ask = gc::Ask::None;
+            if (sh.emblems) {
+                s.emblemsList.clear();
+                readEmblems(s);
+            }
+            break;
+        case gc::Part::EmblemFile:
+            if (sh.emblems && h.index >= 0 && size_t(h.index) < s.emblemFiles.size() &&
+                s.emblemFiles[size_t(h.index)].fits())
+                ask(s, gc::Ask::Emblem, uint32_t(h.index));
+            break;
+        case gc::Part::EmblemDir: {  // made when missing, shown in Explorer
+            const std::string dir = gameDir() + "\\emblem";
+            const bool made = makeFolders(dir);
+            const bool opened = made && openPage(widened(dir, CP_ACP));
+            LOG_INFO("guild: the emblem folder %s", opened ? "opened" : made ? "not opened" : "not made");
+            break;
+        }
         case gc::Part::PickBox: sh.picking = !sh.picking; break;  // 3.0.27-beta.4
         case gc::Part::Pick: setPosition(s, h.index); break;
         case gc::Part::AskYes: answerAsk(s); break;
@@ -1170,6 +1299,11 @@ bool close() {
     if (s.show.ask != gc::Ask::None || s.show.picking) {  // 3.0.27-beta.4: the asking line, the open list first
         s.show.ask = gc::Ask::None;
         s.show.picking = false;
+        s.key.clear();
+        return true;
+    }
+    if (s.show.emblems) {  // 3.0.27-beta.4: then the emblem list
+        s.show.emblems = false;
         s.key.clear();
         return true;
     }
@@ -1349,6 +1483,8 @@ void padCommand(PadCommand c) {
             if (sh.ask != gc::Ask::None || sh.picking) {  // 3.0.27-beta.4: the asking line, the open list first
                 sh.ask = gc::Ask::None;
                 sh.picking = false;
+            } else if (sh.emblems) {  // then the emblem list
+                sh.emblems = false;
             } else {
                 closeIt(s);
             }
