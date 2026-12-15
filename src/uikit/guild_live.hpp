@@ -68,9 +68,16 @@ struct ActionV {
     float iconW = 0;
     bool blue = false;
 };
+struct PickV {  // 3.0.27-beta.4: a position in the master's list on the card (core guildcard PickV)
+    int id = 0;
+    Rml::String name, line;
+    bool on = false, hot = false;
+};
 struct MembersV {
-    Rml::String count, shownSearch, cardName, cardSub, cardPosition, cardGiven, positionLabel, givenLabel, rightsNote;
+    Rml::String count, shownSearch, cardName, cardSub, cardPosition, cardGiven, positionLabel, givenLabel;
     bool typing = false, caret = false, searchHot = false, searched = false, card = false, scroll = false;
+    bool canPick = false, picking = false, pickHot = false;  // 3.0.27-beta.4: the master's position box
+    std::vector<PickV> picks;
     float thumbTop = 0, thumbH = 0;
     // always five - from the making (3.0.24-beta.36: the markup reads them by place before the first fill)
     std::vector<PairV> heads = std::vector<PairV>(5);
@@ -108,6 +115,10 @@ struct PadV {
     Rml::String glyph, words;
     float w = 0, h = 0;
 };
+struct AskV {  // 3.0.27-beta.4: the foot's asking line (core guildcard AskV)
+    bool shown = false, caret = false, fieldHot = false, yesHot = false, noHot = false;
+    Rml::String title, reason, placeholder, yes, no;
+};
 struct Model {
     float base = 12, emblemW = 0;
     Rml::String ground = "#00000000", emblem, name, sub, hotkey, footLeft;
@@ -126,6 +137,7 @@ struct Model {
     NoticeV notice;
     std::vector<Rml::String> hints;
     std::vector<PadV> pad;
+    AskV ask;
 };
 
 // What the window shows now: core guildcard's views and the head's words
@@ -142,6 +154,7 @@ struct Frame {
     guildcard::ExpelledView expelled;
     guildcard::NoticeView notice;
     guildcard::FootV foot;
+    guildcard::AskV ask;  // 3.0.27-beta.4
     bool typing = false, caret = false, searchHot = false, allHot = false;
     bool noGuild = false;  // 3.0.22-beta.27: its words from the texts below
     std::string ngHead, ngSub, ngJoin, ngJoinText, ngMake, ngMakeText;

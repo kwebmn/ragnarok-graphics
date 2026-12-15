@@ -129,14 +129,20 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwolj">{{o.b}}</span></div></div><div class="gwln gwmute">{{info.offline}}</div><div class="gwbs"><div
   class="gwbn" data-hit="allmembers" data-class-hot="info.allHot">{{info.allWord}}</div></div></div>
 <div data-if="tab == 1 && members.card"><span class="gwsn">{{members.cardName}}</span><span
-  class="gwsk">{{members.cardSub}}</span><div class="gwl">{{members.positionLabel}}</div><div
-  class="gwln">{{members.cardPosition}}</div><div class="gwl">{{members.givenLabel}}</div><div
-  class="gwln">{{members.cardGiven}}</div><div class="gwsep" data-if="members.actions.size > 0"></div><div
+  class="gwsk">{{members.cardSub}}</span><div class="gwl">{{members.positionLabel}}</div><div class="gwln"
+  data-if="!members.canPick">{{members.cardPosition}}</div><div class="gwdd" data-if="members.canPick"
+  data-hit="pickbox" data-class-open="members.picking" data-class-hot="members.pickHot"><span
+  class="gwddt">{{members.cardPosition}}</span><span class="gwddc"><span class="gwcva"></span><span
+  class="gwcvb"></span></span></div><div class="gwdl" data-if="members.canPick && members.picking"><div
+  data-for="k : members.picks"><div class="gwdo" data-hit="pick" data-attr-data-index="k.id" data-class-on="k.on"
+  data-class-hot="k.hot"><span class="gwdon">{{k.name}}</span><span
+  class="gwdor">{{k.line}}</span></div></div></div><div data-if="!members.picking"><div
+  class="gwl">{{members.givenLabel}}</div><div class="gwln">{{members.cardGiven}}</div><div class="gwsep"
+  data-if="members.actions.size > 0"></div><div
   class="gwacs"><div class="gwai" data-for="a : members.actions"><div class="gwac" data-hit="action"
   data-attr-data-index="a.i" data-class-hot="a.hot" data-class-gwdanger="a.danger" data-class-gwblue="a.blue"><img
   data-if="a.icon != ''" data-attr-src="a.icon" data-style-width="a.iconW + 'px'"
-  data-style-height="a.iconW + 'px'"/><span>{{a.name}}</span></div></div></div><div class="gwnote"
-  data-if="members.rightsNote != ''">{{members.rightsNote}}</div></div>
+  data-style-height="a.iconW + 'px'"/><span>{{a.name}}</span></div></div></div></div></div>
 <div data-if="tab == 2 && positions.sideName != ''"><span class="gwsn">{{positions.sideName}}</span><div
   class="gwl">{{positions.rightsLabel}}</div><div class="gwln">{{positions.sideRights}}</div><div
   class="gwl">{{positions.taxLabel}}</div><div class="gwln">{{positions.sideTax}}</div><div class="gwln gwt8"
@@ -157,10 +163,18 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="!notice.editing && notice.canEdit"><div class="gwbn gwmain" data-hit="edit"
   data-class-hot="notice.editHot">{{notice.editWord}}</div></div></div>
 </div></div>
-<div class="gwf" data-hit="foot"><span class="gwfl" data-class-gold="footGold">{{footLeft}}</span><div class="gwfh"><div
+<div class="gwf" data-hit="foot" data-if="!ask.shown"><span class="gwfl"
+  data-class-gold="footGold">{{footLeft}}</span><div class="gwfh"><div
   data-for="h : hints"><span class="gwfi">{{h}}</span></div><div data-for="p : pad"><div class="gwpi"><img
   data-attr-src="p.glyph" data-style-width="p.w + 'px'"
   data-style-height="p.h + 'px'"/><span>{{p.words}}</span></div></div></div></div>
+<div class="gwf gwask" data-if="ask.shown"><span class="gwat">{{ask.title}}</span><div class="gwafd"
+  data-hit="askfield" data-class-hot="ask.fieldHot"><span class="gwcaret"
+  data-if="ask.caret && ask.reason == ''"></span><span class="gwaph"
+  data-if="ask.reason == ''">{{ask.placeholder}}</span><span data-if="ask.reason != ''">{{ask.reason}}</span><span
+  class="gwcaret" data-if="ask.caret && ask.reason != ''"></span></div><div class="gwbn gwyes" data-hit="askyes"
+  data-class-hot="ask.yesHot">{{ask.yes}}</div><div class="gwbn gwno" data-hit="askno"
+  data-class-hot="ask.noHot">{{ask.no}}</div></div>
 </div></body></rml>)RML";
 
 }  // namespace
@@ -295,6 +309,14 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("blue", &ActionV::blue);
     }
     c.RegisterArray<std::vector<ActionV>>();
+    if (auto e = c.RegisterStruct<PickV>()) {  // 3.0.27-beta.4
+        e.RegisterMember("id", &PickV::id);
+        e.RegisterMember("name", &PickV::name);
+        e.RegisterMember("line", &PickV::line);
+        e.RegisterMember("on", &PickV::on);
+        e.RegisterMember("hot", &PickV::hot);
+    }
+    c.RegisterArray<std::vector<PickV>>();
     if (auto e = c.RegisterStruct<MembersV>()) {
         e.RegisterMember("count", &MembersV::count);
         e.RegisterMember("shownSearch", &MembersV::shownSearch);
@@ -304,7 +326,10 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("cardGiven", &MembersV::cardGiven);
         e.RegisterMember("positionLabel", &MembersV::positionLabel);
         e.RegisterMember("givenLabel", &MembersV::givenLabel);
-        e.RegisterMember("rightsNote", &MembersV::rightsNote);
+        e.RegisterMember("canPick", &MembersV::canPick);
+        e.RegisterMember("picking", &MembersV::picking);
+        e.RegisterMember("pickHot", &MembersV::pickHot);
+        e.RegisterMember("picks", &MembersV::picks);
         e.RegisterMember("typing", &MembersV::typing);
         e.RegisterMember("caret", &MembersV::caret);
         e.RegisterMember("searchHot", &MembersV::searchHot);
@@ -396,6 +421,18 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         e.RegisterMember("h", &PadV::h);
     }
     c.RegisterArray<std::vector<PadV>>();
+    if (auto e = c.RegisterStruct<AskV>()) {  // 3.0.27-beta.4
+        e.RegisterMember("shown", &AskV::shown);
+        e.RegisterMember("caret", &AskV::caret);
+        e.RegisterMember("fieldHot", &AskV::fieldHot);
+        e.RegisterMember("yesHot", &AskV::yesHot);
+        e.RegisterMember("noHot", &AskV::noHot);
+        e.RegisterMember("title", &AskV::title);
+        e.RegisterMember("reason", &AskV::reason);
+        e.RegisterMember("placeholder", &AskV::placeholder);
+        e.RegisterMember("yes", &AskV::yes);
+        e.RegisterMember("no", &AskV::no);
+    }
     c.Bind("base", &m.base);
     c.Bind("emblemW", &m.emblemW);
     c.Bind("ground", &m.ground);
@@ -417,6 +454,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("notice", &m.notice);
     c.Bind("hints", &m.hints);
     c.Bind("pad", &m.pad);
+    c.Bind("ask", &m.ask);
     c.Bind("noGuild", &m.noGuild);
     c.Bind("ngHead", &m.ngHead);
     c.Bind("ngSub", &m.ngSub);
@@ -551,7 +589,6 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     ms.searchHot = f.searchHot;
     ms.positionLabel = mv.positionLabel;
     ms.givenLabel = mv.givenLabel;
-    ms.rightsNote = mv.rightsNote;
     for (size_t i = 0; i < ms.heads.size(); ++i)  // the five there from the making
         ms.heads[i] = i < mv.heads.size() ? PairV{mv.heads[i].name, "", mv.heads[i].on, mv.heads[i].hot} : PairV{};
     for (const gc::MemberRowV& r : mv.rows) {
@@ -578,6 +615,10 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     ms.cardSub = mv.card.sub;
     ms.cardPosition = mv.card.position;
     ms.cardGiven = mv.card.given;
+    ms.canPick = mv.card.canPick;  // 3.0.27-beta.4: the master's position box and its list
+    ms.picking = mv.card.picking;
+    ms.pickHot = mv.card.pickHot;
+    for (const gc::PickV& k : mv.card.picks) ms.picks.push_back(PickV{k.id, k.name, k.line, k.on, k.hot});
     // 3.0.27-beta.3: the chat's buttons - «Написати» and «Запросити в групу» its blue, the others grey pills, each but
     // the expelling with its picture
     const int actSide = std::max(8, int(std::lround(15 * s)));
@@ -663,6 +704,8 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     no.field = nv.field;
     m.footLeft = f.foot.left;
     m.footGold = f.foot.gold;
+    m.ask = AskV{f.ask.shown, f.ask.caret, f.ask.fieldHot, f.ask.yesHot, f.ask.noHot, f.ask.title, f.ask.reason,
+                 f.ask.placeholder, f.ask.yes, f.ask.no};
     m.hints.clear();
     for (const std::string& h : f.foot.hints) m.hints.push_back(h);
     m.pad.clear();
@@ -687,7 +730,8 @@ bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
         {"search", gc::Part::Search},     {"action", gc::Part::Action}, {"position", gc::Part::Position},
         {"edit", gc::Part::Edit},         {"expelled", gc::Part::Expelled}, {"field", gc::Part::Field},
         {"save", gc::Part::Save},         {"cancel", gc::Part::Cancel}, {"allmembers", gc::Part::AllMembers},
-        {"mbar", gc::Part::MembersBar}};
+        {"mbar", gc::Part::MembersBar},   {"pickbox", gc::Part::PickBox}, {"pick", gc::Part::Pick},
+        {"askfield", gc::Part::AskField}, {"askyes", gc::Part::AskYes}, {"askno", gc::Part::AskNo}};
     L.hits.clear();
     for (const auto& [name, part] : kParts)
         for (const Placed& p : placesOf(doc, name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});

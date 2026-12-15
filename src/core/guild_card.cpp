@@ -357,7 +357,6 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
     v.placeholder = t.search;
     v.positionLabel = t.position;
     v.givenLabel = t.given;
-    v.rightsNote = master ? t.rightsNote : "";
     const std::string arrow = " \xE2\x86\x93";  // ↓
     const std::string* names[5] = {&t.colName, &t.colJob, &t.colLevel, &t.colPosition, &t.colGiven};
     const Sort sorts[5] = {Sort::Online, Sort::Online, Sort::Level, Sort::Position, Sort::Given};
@@ -409,24 +408,73 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
     } else {
         c.given = kDash;
     }
-    if (sh.me.empty() || chosen->name != sh.me) {
-        const std::string words[kActs] = {t.whisper, t.party, t.friendly,
-                                          fmt(t.setPosition, {p ? nameOf(*p, t) : chosen->title}), t.expel};
-        for (int a = 0; a < kActs; ++a)
-            if ((acts >> a & 1) && (a < int(Act::Position) || master)) c.actions.push_back({a, words[a]});
+    // 3.0.27-beta.4 (the owner 15.12: «4. все у кого есть права»): who looks - its position's expelling right, once
+    // 0x0154 and 0x0160 came (the server's guild_expulsion checks the expeller's position, the master's too); never
+    // the master's card; the master never leaves (uAthena's guild_leave would let the guild go without one)
+    const Member* self = nullptr;
+    for (const Member& m : members)
+        if (!sh.me.empty() && m.name == sh.me) self = &m;
+    const guildtabs::Member* selfX = self ? listed(d, *self) : nullptr;
+    const guildtabs::Position* selfP = selfX ? positionOf(d, selfX->position) : nullptr;
+    const bool expeller = d.rightsSeen && selfP && selfP->expel;
+    const bool own = !sh.me.empty() && chosen->name == sh.me;
+    const bool chosenMaster = !g.master.empty() && chosen->name == g.master;
+    if (!own) {
+        const std::string words[3] = {t.whisper, t.party, t.friendly};
+        for (int a = 0; a < 3; ++a)
+            if (acts >> a & 1) c.actions.push_back({a, words[a]});
+        if (expeller && !chosenMaster && (acts >> int(Act::Expel) & 1)) c.actions.push_back({int(Act::Expel), t.expel});
+    } else if (!master && !chosenMaster && (acts >> int(Act::Leave) & 1)) {
+        c.actions.push_back({int(Act::Leave), t.leave});
     }
     if (sh.hover.part == Part::Action) c.hotAction = sh.hover.index;
+    // the master's position box on another's card: every position but the master's (0), the member's own marked
+    c.canPick = master && !own && !chosenMaster && !d.positions.empty();
+    if (!c.canPick) return v;
+    c.picking = sh.picking;
+    c.pickHot = sh.hover.part == Part::PickBox;
+    for (const guildtabs::Position& q : d.positions) {
+        if (q.id == 0) continue;
+        PickV k;
+        k.id = q.id;
+        k.name = nameOf(q, t);
+        if (d.rightsSeen) k.line = rightsOf(q, t) + kDot + std::to_string(q.tax) + " %";
+        k.on = x && x->position == q.id;
+        k.hot = sh.hover.part == Part::Pick && sh.hover.index == q.id;
+        c.picks.push_back(std::move(k));
+    }
     return v;
 }
 
+AskV askOf(const Info& g, const std::vector<Member>& members, const Show& sh, const Texts& t) {
+    AskV a;
+    if (sh.ask == Ask::None) return a;
+    const Member* m = nullptr;
+    for (const Member& x : members)
+        if (x.character == sh.asked) m = &x;
+    if (!m) return a;
+    const bool expel = sh.ask == Ask::Expel;
+    a.shown = true;
+    a.title = expel ? fmt(t.expelAsk, {m->name}) : fmt(t.leaveAsk, {g.name});
+    a.reason = sh.reason;
+    a.placeholder = t.reasonHint;
+    a.yes = expel ? t.expelDo : t.leaveDo;
+    a.no = t.cancel;
+    a.caret = sh.caret;
+    a.fieldHot = sh.hover.part == Part::AskField;
+    a.yesHot = sh.hover.part == Part::AskYes;
+    a.noHot = sh.hover.part == Part::AskNo;
+    return a;
+}
+
 // ---- «Посади»
-Does doesFor(Act a, bool master) {
+Does doesFor(Act a) {
     switch (a) {
         case Act::Whisper: return Does::Whisper;
         case Act::Party: return Does::PartyInvite;
         case Act::Friend: return Does::FriendRequest;
-        case Act::Position: return master ? Does::GameMembersWindow : Does::Nothing;
-        case Act::Expel: return Does::Nothing;  // the game's own window expels («Посада й вигнання…»)
+        case Act::Expel: return Does::AskExpel;  // 3.0.27-beta.4: asked at the foot, then our own 0x015b
+        case Act::Leave: return Does::AskLeave;  // our own 0x0159
     }
     return Does::Nothing;
 }

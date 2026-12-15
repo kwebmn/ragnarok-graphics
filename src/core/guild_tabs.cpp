@@ -14,6 +14,30 @@ std::string cstr(const uint8_t* p, size_t at, size_t most) {
     while (n < most && p[at + n]) ++n;
     return std::string(reinterpret_cast<const char*>(p + at), n);
 }
+void put16(std::vector<uint8_t>& p, int v) {
+    p.push_back(uint8_t(v));
+    p.push_back(uint8_t(v >> 8));
+}
+void put32(std::vector<uint8_t>& p, uint32_t v) {
+    for (int i = 0; i < 4; ++i) p.push_back(uint8_t(v >> (8 * i)));
+}
+// `most` bytes: the words cut to most - 1, the rest zeros (the server ends them at the last)
+void putText(std::vector<uint8_t>& p, const std::string& s, size_t most) {
+    const size_t n = std::min(s.size(), most - 1);
+    p.insert(p.end(), s.begin(), s.begin() + std::ptrdiff_t(n));
+    p.insert(p.end(), most - n, uint8_t(0));
+}
+std::vector<uint8_t> withReason(int id, uint32_t guild, uint32_t account, uint32_t character,
+                                const std::string& reason) {
+    std::vector<uint8_t> p;
+    put16(p, id);
+    put32(p, guild);
+    put32(p, account);
+    put32(p, character);
+    putText(p, reason, kReasonMost + 1);
+    return p;
+}
+
 Position& position(Data& d, int id) {
     for (Position& q : d.positions)
         if (q.id == id) return q;
@@ -23,11 +47,62 @@ Position& position(Data& d, int id) {
 
 }  // namespace
 
+bool watched(uint16_t id) {
+    switch (id) {
+        case 0x014C: case 0x0154: case 0x0156: case 0x015A: case 0x015C: case 0x0160: case 0x0162: case 0x0163:
+        case 0x0166: case 0x016F: case 0x0174: case 0x0184: return true;
+        default: return false;
+    }
+}
+
+size_t lengthOf(const uint8_t* p) {
+    switch (u16(p, 0)) {
+        case 0x15A: return 66;
+        case 0x15C: return 90;
+        case 0x16F: return 182;
+        case 0x184: return 10;
+        default: return size_t(u16(p, 2));
+    }
+}
+
 bool read(Data& d, const uint8_t* p, size_t size) {
     if (!p || size < 4) return false;
     const int id = u16(p, 0);
-    const size_t len = std::min(size, size_t(id == 0x16f ? 182 : u16(p, 2)));
+    const size_t len = std::min(size, lengthOf(p));
     switch (id) {
+        case 0x156:  // 3.0.27-beta.4: members' positions changed - the account, the character, the position
+            for (size_t at = 4; at + 12 <= len; at += 12)
+                for (Member& m : d.members)
+                    if (m.account == u32(p, at) && m.character == u32(p, at + 4)) m.position = int(u32(p, at + 8));
+            break;
+        case 0x15A:  // one left, one expelled - by name (the server sends no account)
+        case 0x15C: {
+            if (len < 26) return false;
+            const std::string name = cstr(p, 2, 24);
+            d.members.erase(std::remove_if(d.members.begin(), d.members.end(),
+                                           [&](const Member& m) { return m.name == name; }),
+                            d.members.end());
+            break;
+        }
+        case 0x174:  // a position's name, rights and tax (40 bytes each, as the window's own 0x0161)
+            for (size_t at = 4; at + 40 <= len; at += 40) {
+                Position& q = position(d, int(u32(p, at)));
+                const uint32_t mode = u32(p, at + 4);
+                q.invite = (mode & 0x01) != 0;
+                q.expel = (mode & 0x10) != 0;
+                q.tax = int(u32(p, at + 12));
+                q.name = cstr(p, at + 16, 24);
+            }
+            break;
+        case 0x184: {  // an alliance or an enmity gone: the other guild, 0 ally / 1 enemy
+            if (len < 10) return false;
+            const int guild = int(u32(p, 2));
+            const bool enemy = u32(p, 6) != 0;
+            d.alliances.erase(std::remove_if(d.alliances.begin(), d.alliances.end(),
+                                             [&](const Alliance& a) { return a.guild == guild && a.enemy == enemy; }),
+                              d.alliances.end());
+            break;
+        }
         case 0x166:
             for (size_t at = 4; at + 28 <= len; at += 28) position(d, int(u32(p, at))).name = cstr(p, at + 4, 24);
             break;
@@ -99,5 +174,23 @@ std::string skillName(int id) {
 }
 
 std::vector<uint8_t> rightsAsk() { return {0x4F, 0x01, 0x02, 0x00, 0x00, 0x00}; }
+
+std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int position) {
+    std::vector<uint8_t> p;
+    put16(p, 0x0155);
+    put16(p, 16);
+    put32(p, account);
+    put32(p, character);
+    put32(p, uint32_t(position));
+    return p;
+}
+
+std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason) {
+    return withReason(0x015B, guild, account, character, reason);
+}
+
+std::vector<uint8_t> leave(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason) {
+    return withReason(0x0159, guild, account, character, reason);
+}
 
 }  // namespace uagfx::guildtabs

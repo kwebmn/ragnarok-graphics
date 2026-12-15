@@ -46,7 +46,14 @@ gc::Texts texts() {
     t.whisper = "Написати";
     t.party = "Запросити в групу";
     t.friendly = "У друзі";
-    t.setPosition = "Посада: {1}";
+    t.leave = "Вийти з гільдії…";
+    t.expelAsk = "Вигнати {1}?";
+    t.leaveAsk = "Вийти з гільдії «{1}»?";
+    t.reasonHint = "Причина — не обов'язково";
+    t.expelDo = "Вигнати";
+    t.leaveDo = "Вийти";
+    t.cancel = "Скасувати";
+    t.positionNumber = "Посада {1}";
     t.expel = "Вигнати з гільдії…";
     t.invite = "Запрошення";
     t.expelRight = "Вигнання";
@@ -251,13 +258,12 @@ TEST(guild_card_members_in_the_game_first_then_by_position_and_level) {
     CHECK_EQ(v.rows[0].given, std::string("60 %"));
     CHECK(v.rows[1].focus && v.card.name == "Ann");
     CHECK_EQ(v.card.given, std::string("30 % досвіду гільдії · 2-й серед 4"));
-    CHECK_EQ(v.card.actions.size(), size_t(5));  // the master: «Посада» and «Вигнати» too
-    CHECK_EQ(v.card.actions[3].second, std::string("Посада: Капітан"));
-    CHECK_EQ(v.card.actions[4].first, int(gc::Act::Expel));
+    CHECK_EQ(v.card.actions.size(), size_t(3));  // who looks unknown (no «me»): no expelling
     CHECK_EQ(gc::membersView(g, ms, d, sh, t, true, 0x5).card.actions.size(), size_t(2));  // what the window can do
     CHECK(v.heads[0].on && v.heads[0].name.find("\xE2\x86\x93") != std::string::npos);
-    sh.me = "Ann";  // oneself: no actions
-    CHECK(gc::membersView(g, ms, d, sh, t, true).card.actions.empty());
+    sh.me = "Ann";  // oneself, not the master: «Вийти з гільдії…» alone
+    v = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(v.card.actions.size() == 1 && v.card.actions[0].first == int(gc::Act::Leave));
     sh.me.clear();
     CHECK_EQ(gc::membersView(g, ms, d, sh, t, false).card.actions.size(), size_t(3));
     guildtabs::Data none;  // 0x0154 not come yet: the given unknown
@@ -375,13 +381,107 @@ TEST(guild_card_fits_the_screen_and_its_bar_follows) {
 // action does its own - «У друзі» the friend request, the master's «Посада й вигнання…» the game's members' window and
 // no request
 TEST(guild_card_each_action_does_its_own) {
-    CHECK(gc::doesFor(gc::Act::Whisper, false) == gc::Does::Whisper);
-    CHECK(gc::doesFor(gc::Act::Party, false) == gc::Does::PartyInvite);
-    CHECK(gc::doesFor(gc::Act::Friend, false) == gc::Does::FriendRequest);
-    CHECK(gc::doesFor(gc::Act::Friend, true) == gc::Does::FriendRequest);
-    CHECK(gc::doesFor(gc::Act::Position, true) == gc::Does::GameMembersWindow);
-    CHECK(gc::doesFor(gc::Act::Position, false) == gc::Does::Nothing);
-    CHECK(gc::doesFor(gc::Act::Expel, true) == gc::Does::Nothing);
+    CHECK(gc::doesFor(gc::Act::Whisper) == gc::Does::Whisper);
+    CHECK(gc::doesFor(gc::Act::Party) == gc::Does::PartyInvite);
+    CHECK(gc::doesFor(gc::Act::Friend) == gc::Does::FriendRequest);
+    // 3.0.27-beta.4: asked at the window's foot first (the reason typed), our own packets then - no game window
+    CHECK(gc::doesFor(gc::Act::Expel) == gc::Does::AskExpel);
+    CHECK(gc::doesFor(gc::Act::Leave) == gc::Does::AskLeave);
+}
+
+// 3.0.27-beta.4 (the owner 15.12: «2. да 3. да 4. все у кого есть права» - positions and expelling in our card, «Leave
+// the guild…», expelling for every position with the right; «делай на своих пакетах»): the master's position box on
+// another's card (not the master's own) - every position but the master's, the member's own marked; «Вигнати з
+// гільдії…» for one whose position may expel (the server's guild_expulsion checks the expeller's position, the
+// master's too), never on the master's card or one's own; «Вийти з гільдії…» on one's own card, never the master's
+// (uAthena's guild_leave would let the master go and leave the guild without one)
+TEST(guild_card_member_card_on_own_packets) {
+    const gc::Texts t = texts();
+    gc::Info g;
+    g.most = 76;
+    g.master = "Kael";
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1), member("Mirra", 97, true, 2),
+                                        member("Oren", 60, false, 3)};
+    guildtabs::Data d;
+    d.members = {listed("Kael", 1, 100, 0), listed("Mirra", 2, 50, 1), listed("Oren", 3, 10, 2)};
+    d.membersSeen = true;
+    d.rightsSeen = true;
+    d.positions = {{0, "Майстер", true, true, 0}, {1, "Капітан", true, true, 5}, {2, "Новачок", false, false, 10},
+                   {3, "", false, false, 0}};
+    gc::Show sh;
+    sh.me = "Kael";  // the master on Oren's card: the box, three positions, Oren's own marked; «Вигнати…»
+    sh.member = 3;
+    gc::MembersView v = gc::membersView(g, ms, d, sh, t, true);
+    CHECK(v.card.canPick && !v.card.picking);
+    CHECK_EQ(v.card.picks.size(), size_t(3));
+    if (v.card.picks.size() == 3) {
+        CHECK(v.card.picks[0].id == 1 && v.card.picks[0].name == "Капітан" && !v.card.picks[0].on);
+        CHECK_EQ(v.card.picks[0].line, std::string("Запрошення · Вигнання · 5 %"));
+        CHECK(v.card.picks[1].on && v.card.picks[1].line == "без прав · 10 %");
+        CHECK(v.card.picks[2].id == 3 && v.card.picks[2].name == "Посада 4");
+    }
+    std::vector<int> acts;
+    for (const auto& a : v.card.actions) acts.push_back(a.first);
+    CHECK(acts == (std::vector<int>{int(gc::Act::Whisper), int(gc::Act::Party), int(gc::Act::Friend),
+                                    int(gc::Act::Expel)}));
+    sh.picking = true;
+    CHECK(gc::membersView(g, ms, d, sh, t, true).card.picking);
+    sh.hover = gc::Hit{gc::Part::Pick, 2};
+    v = gc::membersView(g, ms, d, sh, t, true);
+    CHECK(v.card.picks.size() == 3 && v.card.picks[1].hot && !v.card.picks[0].hot);
+    sh.hover = gc::Hit{gc::Part::PickBox, 0};
+    CHECK(gc::membersView(g, ms, d, sh, t, true).card.pickHot);
+    sh.hover = gc::Hit{};
+    sh.picking = false;
+    sh.member = 1;  // the master's own card: no box, no expelling, no leaving
+    v = gc::membersView(g, ms, d, sh, t, true);
+    CHECK(!v.card.canPick && v.card.actions.empty());
+    sh.me = "Mirra";  // Капітан (invite, expel) on Oren's card: «Вигнати…», no box
+    sh.member = 3;
+    v = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(!v.card.canPick && !v.card.actions.empty() && v.card.actions.back().first == int(gc::Act::Expel));
+    sh.member = 1;  // on the master's: no «Вигнати…»
+    v = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(!v.card.actions.empty() && v.card.actions.back().first == int(gc::Act::Friend));
+    sh.member = 2;  // her own: «Вийти з гільдії…» alone
+    v = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(v.card.actions.size() == 1 && v.card.actions[0].first == int(gc::Act::Leave) &&
+          v.card.actions[0].second == "Вийти з гільдії…");
+    sh.me = "Oren";  // Новачок (no rights) on Mirra's card: no «Вигнати…»
+    v = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(!v.card.actions.empty() && v.card.actions.back().first == int(gc::Act::Friend));
+    sh.me = "Mirra";  // the rights not known yet (no 0x0160): no «Вигнати…»
+    sh.member = 3;
+    d.rightsSeen = false;
+    v = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(!v.card.actions.empty() && v.card.actions.back().first == int(gc::Act::Friend));
+}
+
+// The asking line at the window's foot (the mock-up's fig. 3 on /docs/guild/): «Вигнати Oren?», the reason typed, the
+// red «Вигнати» and «Скасувати»; «Вийти з гільдії «Grona»?» for one's leaving; one gone from the list meanwhile
+// (expelled by another) - nothing asked
+TEST(guild_card_asks_at_the_foot) {
+    const gc::Texts t = texts();
+    gc::Info g;
+    g.name = "Grona";
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1), member("Oren", 60, false, 3)};
+    gc::Show sh;
+    CHECK(!gc::askOf(g, ms, sh, t).shown);
+    sh.ask = gc::Ask::Expel;
+    sh.asked = 3;
+    gc::AskV a = gc::askOf(g, ms, sh, t);
+    CHECK(a.shown && a.title == "Вигнати Oren?" && a.reason.empty() && a.placeholder == "Причина — не обов'язково");
+    CHECK(a.yes == "Вигнати" && a.no == "Скасувати");
+    sh.reason = "spam";
+    sh.hover = gc::Hit{gc::Part::AskYes, 0};
+    a = gc::askOf(g, ms, sh, t);
+    CHECK(a.reason == "spam" && a.yesHot && !a.noHot);
+    sh.asked = 9;
+    CHECK(!gc::askOf(g, ms, sh, t).shown);
+    sh.ask = gc::Ask::Leave;
+    sh.asked = 1;
+    a = gc::askOf(g, ms, sh, t);
+    CHECK(a.shown && a.title == "Вийти з гільдії «Grona»?" && a.yes == "Вийти");
 }
 
 // 3.0.27-beta.2 (seen on TestHD 15.12: «— без прав · 0 %» and «Ваш податок 0 %» until «Посади» was opened - the

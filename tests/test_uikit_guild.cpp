@@ -62,7 +62,14 @@ gc::Texts texts() {
     t.whisper = "Написати";
     t.party = "Запросити в групу";
     t.friendly = "У друзі";
-    t.setPosition = "Посада: {1}";
+    t.leave = "Вийти з гільдії…";
+    t.expelAsk = "Вигнати {1}?";
+    t.leaveAsk = "Вийти з гільдії «{1}»?";
+    t.reasonHint = "Причина — не обов'язково";
+    t.expelDo = "Вигнати";
+    t.leaveDo = "Вийти";
+    t.cancel = "Скасувати";
+    t.positionNumber = "Посада {1}";
     t.expel = "Вигнати з гільдії…";
     t.counter = "{1} з {2}";
     t.save = "Зберегти";
@@ -73,12 +80,15 @@ gc::Texts texts() {
     return t;
 }
 
-gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true) {
+// 3.0.27-beta.4: the master (Member0) looks at Member1's card - the guild's `positions` (20 as the server keeps)
+gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int positions = 4) {
     const gc::Texts t = texts();
     gc::Show sh;
     sh.tab = tab;
     sh.rights = master ? 0xD7 : 0x57;
     sh.skill = 10011;
+    sh.me = "Member0";
+    sh.member = 1001;
     const std::vector<gs::Sent> sent = {{10000, 1, 0, 0, true}, {10004, 10, 0, 0, false}, {10006, 1, 0, 0, true},
                                         {10010, 1, 4, 1, false}, {10011, 1, 4, 1, true}};
     gl::Frame f;
@@ -93,6 +103,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true) {
     gc::Info g;
     g.name = "Bastion";
     g.most = 76;
+    g.master = "Member0";
     std::vector<gc::Member> ms;
     guildtabs::Data d;
     for (int i = 0; i < members; ++i) {
@@ -111,8 +122,11 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true) {
         d.members.push_back(x);
     }
     d.membersSeen = true;
+    d.rightsSeen = true;
     d.positions = {{0, "Майстер", true, true, 0}, {1, "Капітан", true, true, 5}, {2, "Воїн", true, false, 10},
                    {3, "Новобранець", false, false, 10}};
+    for (int i = 4; i < positions; ++i)
+        d.positions.push_back({i, "Вартовий брами " + std::to_string(i), false, false, 3});
     f.info = gc::infoView(g, ms, d, gs::rows(sent, 2, master, 0), sh, t);
     f.members = gc::membersView(g, ms, d, sh, t, master);
     f.positions = gc::positionsView(d, sh, t);
@@ -120,6 +134,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true) {
     sh.editing = tab == gc::Tab::Notice;
     f.notice = gc::noticeView(d, sh, t, 10, 20);
     f.foot = gc::footOf(sh, t, 2, master);
+    f.ask = gc::askOf(g, ms, sh, t);
     return f;
 }
 
@@ -184,7 +199,9 @@ TEST(uikit_guild_members_tab_twenty_rows_its_heads_and_the_card) {
     CHECK_EQ(countOf(L, gc::Part::Member), gc::kMemberRows);
     CHECK_EQ(countOf(L, gc::Part::Head), 4);  // the class is no sort
     CHECK_EQ(countOf(L, gc::Part::Search), 1);
-    CHECK_EQ(countOf(L, gc::Part::Action), 5);  // the master's: «Посада», «Вигнати» too
+    CHECK_EQ(countOf(L, gc::Part::Action), 4);  // 3.0.27-beta.4: the master's «Вигнати…» too (the position: its box)
+    CHECK_EQ(countOf(L, gc::Part::PickBox), 1);
+    CHECK_EQ(countOf(L, gc::Part::Pick), 0);  // its list closed
     const std::vector<uikit::Placed> area = uikit::placesOf(d, "area");
     if (area.size() == 1)
         for (const gc::HitBox& b : L.hits)
@@ -364,16 +381,17 @@ TEST(uikit_guild_member_actions_as_the_chat_buttons) {
     CHECK_EQ(error, std::string());
     gc::Layout L = gc::layout(1920, 1080, 1);
     CHECK(gl::refit(d, L));
-    CHECK_EQ(countOf(L, gc::Part::Action), 5);  // still each one pressable
+    CHECK_EQ(countOf(L, gc::Part::Action), 4);  // still each one pressable
     const std::vector<Rml::Element*> acts = shownOf(d, "gwac");
-    CHECK_EQ(acts.size(), size_t(5));
-    if (acts.size() == 5) {
+    CHECK_EQ(acts.size(), size_t(4));
+    if (acts.size() == 4) {
         CHECK(acts[0]->GetComputedValues().background_color() == kChatBlue);  // «Написати»
         CHECK(acts[1]->GetComputedValues().background_color() == kChatBlue);  // «Запросити в групу»
         CHECK(acts[2]->GetComputedValues().background_color() == kGreyPill);  // «У друзі»
-        CHECK(acts[3]->GetComputedValues().background_color() == kGreyPill);  // the master's «Посада…»
+        CHECK(acts[3]->GetComputedValues().background_color() == kGreyPill);  // «Вигнати з гільдії…»: red words
+        CHECK(acts[3]->GetComputedValues().color() == Rml::Colourb(0xF0, 0xA5, 0xA5, 255));
         for (Rml::Element* e : acts) CHECK(roundEnded(e));
-        for (int i = 0; i < 4; ++i) {  // a picture before the words (the chat's buttons' white pictures)
+        for (int i = 0; i < 3; ++i) {  // a picture before the words (the chat's buttons' white pictures)
             Rml::ElementList pics;
             acts[size_t(i)]->GetElementsByTagName(pics, "img");
             CHECK_EQ(pics.size(), size_t(1));
@@ -457,4 +475,73 @@ TEST(uikit_guild_buttons_words_readable_in_both_looks) {
         rmlhost::close(d);
         rmlhost::theme(nullptr);
     }
+}
+
+// 3.0.27-beta.4 (the owner 15.12: «2. да» - the position in our card, the mock-up's fig. 1 on /docs/guild/): the
+// master's position box open - all 19 positions (the server keeps 20, the master's not offered) inside the side
+// panel, each pressable by its id; the member's given and actions away meanwhile (the list over them)
+TEST(uikit_guild_the_masters_position_list_in_the_card) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::Frame f = frameOf(gc::Tab::Members, 1, 37, true, 20);
+    CHECK(f.members.card.canPick && f.members.card.picks.size() == 19);
+    f.members.card.picking = true;
+    gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::PickBox), 1);
+    CHECK_EQ(countOf(L, gc::Part::Pick), 19);
+    CHECK_EQ(countOf(L, gc::Part::Action), 0);
+    const std::vector<uikit::Placed> side = uikit::placesOf(d, "side");
+    CHECK_EQ(side.size(), size_t(1));
+    std::vector<int> ids;
+    for (const gc::HitBox& b : L.hits)
+        if (b.part == gc::Part::Pick) {
+            ids.push_back(b.index);
+            if (side.size() == 1) CHECK(b.box.y + b.box.h <= side[0].box.y + side[0].box.h + 0.5f);
+            const gc::Hit h = gc::hitTest(L, b.box.x + b.box.w / 2, b.box.y + b.box.h / 2);
+            CHECK(h.part == gc::Part::Pick && h.index == b.index);
+        }
+    CHECK(ids.size() == 19 && ids.front() == 1 && ids.back() == 19);
+    rmlhost::close(d);
+}
+
+// The asking line at the window's foot (fig. 3): its words, the reason's field, the red «Вигнати» and the grey
+// «Скасувати» - each pressable; the foot's own line and hints away meanwhile
+TEST(uikit_guild_asks_at_the_foot) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::Frame f = frameOf(gc::Tab::Members, 1, 37);
+    f.ask.shown = true;
+    f.ask.title = "Вигнати Member1?";
+    f.ask.placeholder = "Причина — не обов'язково";
+    f.ask.yes = "Вигнати";
+    f.ask.no = "Скасувати";
+    f.ask.caret = true;
+    gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    CHECK_EQ(countOf(L, gc::Part::AskField), 1);
+    CHECK_EQ(countOf(L, gc::Part::AskYes), 1);
+    CHECK_EQ(countOf(L, gc::Part::AskNo), 1);
+    CHECK(shownOf(d, "gwfl").empty() && shownOf(d, "gwfi").empty());
+    const std::vector<Rml::Element*> yes = shownOf(d, "gwyes");
+    CHECK_EQ(yes.size(), size_t(1));
+    if (yes.size() == 1) {
+        const Rml::Colourb red = yes[0]->GetComputedValues().background_color();
+        CHECK(red.red > 150 && red.green < 90 && red.blue < 90);
+        CHECK(roundEnded(yes[0]));
+    }
+    const std::vector<Rml::Element*> field = shownOf(d, "gwafd");
+    CHECK_EQ(field.size(), size_t(1));
+    if (field.size() == 1) CHECK(field[0]->GetBox().GetSize(Rml::BoxArea::Border).x > 200);
+    rmlhost::close(d);
 }

@@ -50,11 +50,24 @@ struct Data {
     bool alliancesSeen = false, membersSeen = false;
     bool rightsSeen = false;  // 3.0.27-beta.2: 0x0160 came (0x0166 names the positions alone)
 };
-// One of those packets (and 3.0.22-beta.26: 0x014c, 0x0154) taken in; false for another
+// One of those packets (and 3.0.22-beta.26: 0x014c, 0x0154) taken in; false for another. 3.0.27-beta.4: the server's
+// answers to the window's own packets too - a member's position changed (0x0156), one left (0x015a) or expelled
+// (0x015c, by name), a position's name, rights and tax (0x0174), an alliance gone (0x0184)
 bool read(Data& d, const uint8_t* packet, size_t size);
+bool watched(uint16_t id);  // the ids `read` takes
+// A watched packet's whole length: the fixed ones' as the server's packet_db has them (0x015a 66, 0x015c 90, 0x0184
+// 10, 0x016f 182), the others' at +2
+size_t lengthOf(const uint8_t* packet);
 std::string skillName(int id);
 // 3.0.27-beta.2: the request for the positions' rights and tax (0x014f, its kind 2 - what the game's «Посади» asks;
 // the server answers 0x0166 and 0x0160)
 std::vector<uint8_t> rightsAsk();  // the guild's skills (10000-10014) as the server's skill_db names them; "" else
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the window's
+// own packets as uAthena's clif.c reads them - a member's position (0x0155, the master's), expelling one (0x015b, a
+// position with the right) and leaving (0x0159, one's own) with a reason: 40 bytes, the server ends them at the 40th
+constexpr size_t kReasonMost = 39;
+std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int position);
+std::vector<uint8_t> expel(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);
+std::vector<uint8_t> leave(uint32_t guild, uint32_t account, uint32_t character, const std::string& reason);
 
 }  // namespace uagfx::guildtabs

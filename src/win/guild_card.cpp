@@ -83,10 +83,9 @@ constexpr int kUseMsg = 0x7E, kDragMsg = 0x51, kDropMsg = 0x12;
 // 3.0.18-beta.141: the game's friend request by a name (FUN_004cec50: the name's 24 bytes - the packet 0x0202)
 constexpr uint32_t kAddFriend = 0x4CEC50;
 using AddFriendFn = void(__attribute__((stdcall)) *)(const char* name24);
-// The member card's actions: «Написати», «Запросити в групу», «У друзі»; the master's «Посада й вигнання…» - the game's
-// own members' window (3.0.22-beta.27)
-constexpr uint32_t kActsNow = (1u << int(gc::Act::Whisper)) | (1u << int(gc::Act::Party)) |
-                              (1u << int(gc::Act::Friend)) | (1u << int(gc::Act::Position));
+// The member card's actions: «Написати», «Запросити в групу», «У друзі»; 3.0.27-beta.4: «Вигнати з гільдії…» and one's
+// own «Вийти з гільдії…» - asked at the window's foot, then our own packets (the game's members' window no more)
+constexpr uint32_t kActsNow = gc::kAllActs;
 // 3.0.22-beta.27: the game mode's 0x41 - the packet 0x00fc, a party invite to an account (FUN_005707d0's case 0x41:
 // the id 0x00fc and its first argument's four bytes)
 constexpr int kPartyInviteMsg = 0x41;
@@ -346,10 +345,14 @@ gc::Texts texts() {
     t.whisper = say(T::GuildWWhisper);
     t.party = say(T::GuildWParty);
     t.friendly = say(T::GuildWFriend);
-    t.setPosition = say(T::GuildWSetPosition);
     t.positionNumber = say(T::GuildWPositionNumber);
     t.expel = say(T::GuildWExpel);
-    t.rightsNote = say(T::GuildWRightsNote);
+    t.leave = say(T::GuildWLeave);
+    t.expelAsk = say(T::GuildWExpelAsk);
+    t.leaveAsk = say(T::GuildWLeaveAsk);
+    t.reasonHint = say(T::GuildWReasonHint);
+    t.expelDo = say(T::GuildWExpelDo);
+    t.leaveDo = say(T::GuildWLeaveDo);
     t.membersHints = say(T::GuildWMembersHints);
     t.colRights = say(T::GuildWColRights);
     t.colTax = say(T::GuildWColTax);
@@ -578,13 +581,62 @@ const gc::Member* chosenMember(const State& s) {
     return order.empty() ? nullptr : &s.members[order.front()];
 }
 
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»): the guild's
+// changes by our own packets (core guildtabs, laid out as uAthena's clif.c reads them) - the server checks the rights
+// and tells the whole guild (0x0156, 0x015a, 0x015c): the card's list and the game's own follow its answer
+bool sendOwn(const std::vector<uint8_t>& p) { return uapad::runtime::healthy() && uapad::runtime::sendPacket(p); }
+
+void ask(State& s, gc::Ask what, uint32_t character) {
+    gc::Show& sh = s.show;
+    sh.ask = what;
+    sh.asked = character;
+    sh.reason.clear();
+    sh.picking = false;
+    sh.typing = false;
+    LOG_INFO("guild: %s asked at the window's foot", what == gc::Ask::Expel ? "a member's expelling" : "the leaving");
+    s.key.clear();
+}
+
+// The master's position list: the chosen member's position (never the master's own - core guildcard offers none)
+void setPosition(State& s, int position) {
+    gc::Show& sh = s.show;
+    sh.picking = false;
+    s.key.clear();
+    const gc::Member* m = chosenMember(s);
+    if (!m || !m->account || !m->character || position <= 0 || !gc::isMaster(sh.rights)) return;
+    const bool sent = sendOwn(guildtabs::positionSet(m->account, m->character, position));
+    LOG_INFO("guild: a member's position %d - %s", position, sent ? "0x0155 sent" : "no connection");
+}
+
+// «Вигнати» / «Вийти» (or Enter): the reason in the game's letters, the server's 40 bytes with their end
+void answerAsk(State& s) {
+    gc::Show& sh = s.show;
+    const gc::Ask what = sh.ask;
+    sh.ask = gc::Ask::None;
+    s.key.clear();
+    const gc::Member* m = nullptr;
+    for (const gc::Member& x : s.members)
+        if (x.character == sh.asked) m = &x;
+    const uint32_t guild = read32(kGuildId);
+    if (!m || !m->account || !m->character || !guild) return;
+    const std::string reason = gameBytes(sh.reason, s.codePage, guildtabs::kReasonMost);
+    sh.reason.clear();
+    bool sent = false;
+    if (what == gc::Ask::Expel)
+        sent = sendOwn(guildtabs::expel(guild, m->account, m->character, reason));
+    else if (what == gc::Ask::Leave && m->name == sh.me && m->account == read32(kOwnAccount))
+        sent = sendOwn(guildtabs::leave(guild, m->account, m->character, reason));
+    LOG_INFO("guild: %s - %s", what == gc::Ask::Expel ? "a member's expelling" : "the leaving",
+             !sent ? "not sent" : what == gc::Ask::Expel ? "0x015b sent" : "0x0159 sent");
+}
+
 // 3.0.22-beta.26: a member card's action - «Написати» (the chat's whisper line), «У друзі» (the game's 0x0202);
-// 3.0.27-beta.2: each its own (core guildcard doesFor) - 3.0.22-beta.27 sent the friend request under the master's
-// «Посада й вигнання…» and nothing under «У друзі»
+// 3.0.27-beta.2: each its own (core guildcard doesFor); 3.0.27-beta.4: the expelling and the leaving asked first
 void act(State& s, int a) {
     const gc::Member* m = chosenMember(s);
     if (!m || m->name.empty() || a < 0 || a >= gc::kActs || !(kActsNow >> a & 1)) return;
-    switch (gc::doesFor(gc::Act(a), gc::isMaster(s.show.rights))) {
+    const gc::Does does = gc::doesFor(gc::Act(a));
+    switch (does) {
         case gc::Does::Whisper: {
             const bool ok = chatwin::whisperTo(m->name);
             LOG_INFO("guild: «Написати» %s - %s", m->name.c_str(), ok ? "the chat's whisper line" : "no chat line");
@@ -605,9 +657,9 @@ void act(State& s, int a) {
             LOG_INFO("guild: «У друзі» %s (the game's 0x0202)", m->name.c_str());
             break;
         }
-        case gc::Does::GameMembersWindow:  // the master's: the game's own members' window
-            editInGame(s);
-            LOG_INFO("guild: «Посада й вигнання…» %s - the game's own members' window", m->name.c_str());
+        case gc::Does::AskExpel:
+        case gc::Does::AskLeave:
+            ask(s, does == gc::Does::AskExpel ? gc::Ask::Expel : gc::Ask::Leave, m->character);
             break;
         case gc::Does::Nothing: break;
     }
@@ -699,6 +751,10 @@ std::string keyOf(const State& s) {
            (s.noGuild ? "|N" : "");
     if (sh.editing)  // .271
         key += "|E" + std::to_string(sh.field) + (sh.caret ? "|" : "") + '|' + sh.subject + '|' + sh.body;
+    key += d.rightsSeen ? "|R" : "|";  // 3.0.27-beta.4: the position list, the asking line
+    if (sh.picking) key += "|P";
+    if (sh.ask != gc::Ask::None)
+        key += "|Q" + std::to_string(int(sh.ask)) + ',' + std::to_string(sh.asked) + (sh.caret ? "c" : "") + sh.reason;
     return key;
 }
 
@@ -748,6 +804,10 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.coolMs = gs::coolLeft(s.usedAt, now);
     readGuild(s);
     readSkills(s);
+    if (s.show.ask != gc::Ask::None &&  // 3.0.27-beta.4: the one asked about gone meanwhile - nothing asked
+        std::none_of(s.members.begin(), s.members.end(),
+                     [&](const gc::Member& m) { return m.character == s.show.asked; }))
+        s.show.ask = gc::Ask::None;
     if (now - s.meAt > 2000 || s.show.me.empty()) {
         s.meAt = now;
         s.show.me = utf(s, readOwnName());
@@ -831,6 +891,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                                                   s.codePage, 200).size(),
                                         gameBytes(sh.editing ? sh.body : s.words.body, s.codePage, 400).size());
                                     f.foot = gc::footOf(sh, t, s.points, master);
+                                    f.ask = gc::askOf(s.info, s.members, sh, t);  // 3.0.27-beta.4
                                     f.typing = sh.typing;
                                     f.caret = sh.caret;
                                     if (s.noGuild) {  // 3.0.22-beta.27
@@ -982,6 +1043,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     if (m != WM_LBUTTONDOWN && m != WM_LBUTTONDBLCLK) return true;
     const gc::Hit h = gc::hitTest(s.layout, lx, ly);
     if (h.part != gc::Part::Search) sh.typing = false;
+    if (h.part != gc::Part::PickBox && h.part != gc::Part::Pick) sh.picking = false;  // 3.0.27-beta.4: a press away
     // 3.0.18-beta.92; .102: its empty part moves it
     if ((h.part == gc::Part::None || h.part == gc::Part::Body || h.part == gc::Part::Title) && m == WM_LBUTTONDOWN)
         s.move.begin(tx, ty);
@@ -1028,6 +1090,10 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         case gc::Part::Field:
             if (sh.editing) sh.field = h.index;
             break;
+        case gc::Part::PickBox: sh.picking = !sh.picking; break;  // 3.0.27-beta.4
+        case gc::Part::Pick: setPosition(s, h.index); break;
+        case gc::Part::AskYes: answerAsk(s); break;
+        case gc::Part::AskNo: sh.ask = gc::Ask::None; break;
         default: break;
     }
     s.key.clear();
@@ -1039,6 +1105,12 @@ bool shown() { return state().shown; }
 bool close() {
     State& s = state();
     if (!s.shown) return false;
+    if (s.show.ask != gc::Ask::None || s.show.picking) {  // 3.0.27-beta.4: the asking line, the open list first
+        s.show.ask = gc::Ask::None;
+        s.show.picking = false;
+        s.key.clear();
+        return true;
+    }
     if (s.show.typing) {  // Esc ends the search's typing first
         s.show.typing = false;
         s.key.clear();
@@ -1073,7 +1145,8 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     (void)lp;
     if (!s.shown) return false;
     gc::Show& sh = s.show;
-    if (!sh.editing && !sh.typing) {
+    const bool asking = sh.ask != gc::Ask::None;  // 3.0.27-beta.4: the reason typed at the foot
+    if (!sh.editing && !sh.typing && !asking) {
         if ((m == WM_KEYDOWN) && wp == 'F' && GetKeyState(VK_CONTROL) < 0 && sh.tab == gc::Tab::Members) {
             sh.typing = true;
             s.key.clear();
@@ -1081,20 +1154,22 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
         }
         return false;
     }
-    std::string& f = sh.typing ? sh.search : sh.field ? sh.body : sh.subject;
+    std::string& f = asking ? sh.reason : sh.typing ? sh.search : sh.field ? sh.body : sh.subject;
     if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
         if (GetKeyState(VK_MENU) < 0) return false;
         switch (wp) {
             case VK_ESCAPE:
-                if (sh.typing) sh.typing = false;
+                if (asking) sh.ask = gc::Ask::None;
+                else if (sh.typing) sh.typing = false;
                 else sh.editing = false;
                 break;
             case VK_RETURN:
-                if (sh.typing) sh.typing = false;
+                if (asking) answerAsk(s);
+                else if (sh.typing) sh.typing = false;
                 else saveNotice(s);
                 break;
             case VK_TAB:
-                if (!sh.typing) sh.field = 1 - sh.field;
+                if (!sh.typing && !asking) sh.field = 1 - sh.field;
                 break;
             case VK_BACK: {  // a whole letter off (UTF-8)
                 while (!f.empty() && (static_cast<unsigned char>(f.back()) & 0xC0) == 0x80) f.pop_back();
@@ -1114,7 +1189,10 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
             const char c = char(byte);
             if (MultiByteToWideChar(CP_ACP, 0, &c, 1, &w, 1) == 1) {
                 const std::string add = utf8Of(std::wstring(1, w));
-                if (sh.typing) {
+                if (asking) {
+                    if (gameBytes(f + add, s.codePage, guildtabs::kReasonMost + 1).size() <= guildtabs::kReasonMost)
+                        f += add;
+                } else if (sh.typing) {
                     if (sh.search.size() < 48) sh.search += add;
                     sh.first[1] = 0;
                 } else {
@@ -1192,8 +1270,16 @@ void padCommand(PadCommand c) {
         case PadCommand::Assign:
             if (sh.tab == gc::Tab::Skills) carry(s);
             break;
-        case PadCommand::Close: closeIt(s); break;
+        case PadCommand::Close:
+            if (sh.ask != gc::Ask::None || sh.picking) {  // 3.0.27-beta.4: the asking line, the open list first
+                sh.ask = gc::Ask::None;
+                sh.picking = false;
+            } else {
+                closeIt(s);
+            }
+            break;
     }
+    if (c != PadCommand::Close) sh.picking = false;
     s.key.clear();
 }
 

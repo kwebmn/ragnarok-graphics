@@ -56,7 +56,9 @@ struct Texts {
     std::string nearMaster, warOnly, online, offline, allMembers;
     // «Учасники»
     std::string search, count, colName, colJob, colLevel, colPosition, colGiven, inGame, away, position, given;
-    std::string givenValue, whisper, party, friendly, setPosition, expel, rightsNote, membersHints;
+    std::string givenValue, whisper, party, friendly, expel, membersHints;
+    // 3.0.27-beta.4: one's own leaving; the foot's asking line - its words, the reason's hint, the two buttons
+    std::string leave, expelAsk, leaveAsk, reasonHint, expelDo, leaveDo;
     // «Посади»
     std::string colRights, colTax, colPeople, invite, expelRight, noRights, folded, edit, editNote, peopleOn;
     std::string positionNumber;  // 3.0.27-beta.2: «Посада {1}», a position with no name
@@ -78,8 +80,14 @@ enum class Sort : uint8_t { Online, Level, Position, Given };
 enum class Part : uint8_t {
     None, Body, Title, Close, Tab, Skill, Plus, Use, Raise, Member, Head, Search, Action, Position, Edit, Expelled,
     Field, Save, Cancel, AllMembers,
-    MembersBar  // 3.0.23-beta.15: the members' scroll bar (pressed and dragged)
+    MembersBar,  // 3.0.23-beta.15: the members' scroll bar (pressed and dragged)
+    // 3.0.27-beta.4: the master's position box on a member's card and a position in its list (the index: its id); the
+    // foot's asking line - the reason's field, «Вигнати» / «Вийти», «Скасувати»
+    PickBox, Pick, AskField, AskYes, AskNo
 };
+// 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах»): what the window's foot asks before our own packet - a
+// member's expelling (0x015b), one's own leaving (0x0159)
+enum class Ask : uint8_t { None, Expel, Leave };
 struct Hit {
     Part part = Part::None;
     int index = -1;
@@ -103,6 +111,12 @@ struct Show {
     Sort sort = Sort::Online;
     int coolMs = 0;            // the four war skills' shared cooldown left
     std::string me;            // the player's name (UTF-8)
+    // 3.0.27-beta.4: the master's position list open on the card; asked at the foot - what, about whom (its
+    // character), the reason typed (UTF-8)
+    bool picking = false;
+    Ask ask = Ask::None;
+    uint32_t asked = 0;
+    std::string reason;
 };
 
 // At scale 1: 760 wide, the body 642 high; a member's row 28 (20 shown), a position's 34, an expelled one's 30
@@ -200,23 +214,31 @@ struct HeadV {
     std::string name;
     bool on = false, hot = false;
 };
-// A member's actions on its card (the hit's index): «Написати», «Запросити в групу», «У друзі», the master's
-// «Посада» and «Вигнати…»
-enum class Act : uint8_t { Whisper, Party, Friend, Position, Expel };
+// A member's actions on its card (the hit's index): «Написати», «Запросити в групу», «У друзі»; 3.0.27-beta.4:
+// «Вигнати з гільдії…» for one whose position may expel, one's own «Вийти з гільдії…» (the position: the card's box)
+enum class Act : uint8_t { Whisper, Party, Friend, Expel, Leave };
 constexpr int kActs = 5;
 constexpr uint32_t kAllActs = 0x1F;
-// 3.0.27-beta.2: what each action does - «У друзі» the friend request, the master's «Посада й вигнання…» the game's
-// members' window (3.0.22-beta.27 sent the friend request under it and nothing under «У друзі»)
-enum class Does : uint8_t { Nothing, Whisper, PartyInvite, FriendRequest, GameMembersWindow };
-Does doesFor(Act a, bool master);
+// 3.0.27-beta.2: what each action does; 3.0.27-beta.4: the expelling and the leaving asked at the foot first (the
+// game's members' window no more)
+enum class Does : uint8_t { Nothing, Whisper, PartyInvite, FriendRequest, AskExpel, AskLeave };
+Does doesFor(Act a);
+struct PickV {  // 3.0.27-beta.4: a position in the master's list - its id, name, rights and tax; the member's own now
+    int id = 0;
+    std::string name, line;
+    bool on = false, hot = false;
+};
 struct CardV {
     bool shown = false, online = false, master = false;
     std::string name, sub, position, given;
     std::vector<std::pair<int, std::string>> actions;  // Act, its words
     int hotAction = -1;
+    // 3.0.27-beta.4: the master's position box (another's card, not the master's own) - open, under the mouse
+    bool canPick = false, picking = false, pickHot = false;
+    std::vector<PickV> picks;
 };
 struct MembersView {
-    std::string count, searchWord, placeholder, positionLabel, givenLabel, rightsNote;
+    std::string count, searchWord, placeholder, positionLabel, givenLabel;
     std::vector<HeadV> heads;  // the columns: name, class, level, position, given (a click sorts)
     std::vector<MemberRowV> rows;
     int total = 0;  // the list's length (searched), for the scroll
@@ -243,6 +265,15 @@ struct PositionsView {
     bool canEdit = false, editHot = false;
 };
 PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Texts& t);
+
+// 3.0.27-beta.4: the foot's asking line (the mock-up's fig. 3 on /docs/guild/) - «Вигнати Oren?» or «Вийти з гільдії
+// «Grona»?», the reason typed (its hint while empty), the two buttons and which is under the mouse; none once the one
+// asked about is gone from the list
+struct AskV {
+    bool shown = false, caret = false, fieldHot = false, yesHot = false, noHot = false;
+    std::string title, reason, placeholder, yes, no;
+};
+AskV askOf(const Info& g, const std::vector<Member>& members, const Show& sh, const Texts& t);
 
 struct ExpelledRowV {
     std::string name, reason;
