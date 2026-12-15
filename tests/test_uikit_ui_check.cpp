@@ -53,6 +53,26 @@ body { width: 400px; height: 200px; background-color: #f6f8fc; font-family: Plex
     rmlhost::close(doc);
 }
 
+// 3.0.27-beta.6 (the laptop 15.12: «Reincarnated as a Slime» listed as cut - its box ends it with «…» on purpose): a
+// word its box ends with an ellipsis is no problem; the same word cut bare still is
+TEST(uikit_ui_check_ellipsis_is_no_cut) {
+    const char* rml = R"RML(<rml><head><style>
+body { width: 400px; height: 200px; background-color: #f6f8fc; font-family: Plex; font-size: 14px; color: #181c26; }
+.cell { display: block; width: 60px; height: 20px; overflow: hidden; white-space: nowrap; }
+.dots { text-overflow: ellipsis; }
+</style></head><body><div class="cell dots">Reincarnated as a Slime</div><div class="cell">Sword Art Online</div>
+</body></rml>)RML";
+    std::string error;
+    Rml::ElementDocument* doc = rmlhost::load(rml, nullptr, 0, 0, &error);
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    rmlhost::update();
+    const std::vector<uikit::uicheck::Word> bad = uikit::uicheck::problems(doc);
+    CHECK_EQ(bad.size(), size_t(1));
+    if (bad.size() == 1) CHECK(bad[0].text == "Sword Art Online" && bad[0].cut);
+    rmlhost::close(doc);
+}
+
 // The live sheets' grounds are boxes of their own beside the words (the HUD's: uisheet's painted boxes), not their
 // parents: a word's ground is whatever was drawn before it under its middle
 TEST(uikit_ui_check_grounds_drawn_beside_the_words) {
