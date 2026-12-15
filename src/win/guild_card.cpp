@@ -134,6 +134,8 @@ struct State {
     bool dragUpload = false;
     ULONGLONG meAt = 0;
     bool noGuild = false;  // 3.0.22-beta.27: Alt+G with no guild - how to join and how to make one
+    ULONGLONG rightsAskedAt = 0;  // 3.0.27-beta.2: the positions' rights and tax last asked for (0x014f kind 2)
+    int deletedTold = 0;          // 3.0.27-beta.2: the game's guild windows hidden while being deleted, told
 };
 
 State& state() {
@@ -344,6 +346,7 @@ gc::Texts texts() {
     t.party = say(T::GuildWParty);
     t.friendly = say(T::GuildWFriend);
     t.setPosition = say(T::GuildWSetPosition);
+    t.positionNumber = say(T::GuildWPositionNumber);
     t.expel = say(T::GuildWExpel);
     t.rightsNote = say(T::GuildWRightsNote);
     t.membersHints = say(T::GuildWMembersHints);
@@ -574,25 +577,38 @@ const gc::Member* chosenMember(const State& s) {
     return order.empty() ? nullptr : &s.members[order.front()];
 }
 
-// 3.0.22-beta.26: a member card's action - «Написати» (the chat's whisper line), «У друзі» (the game's 0x0202)
+// 3.0.22-beta.26: a member card's action - «Написати» (the chat's whisper line), «У друзі» (the game's 0x0202);
+// 3.0.27-beta.2: each its own (core guildcard doesFor) - 3.0.22-beta.27 sent the friend request under the master's
+// «Посада й вигнання…» and nothing under «У друзі»
 void act(State& s, int a) {
     const gc::Member* m = chosenMember(s);
-    if (!m || m->name.empty() || !(kActsNow >> a & 1)) return;
-    if (a == int(gc::Act::Whisper)) {
-        const bool ok = chatwin::whisperTo(m->name);
-        LOG_INFO("guild: «Написати» %s - %s", m->name.c_str(), ok ? "the chat's whisper line" : "no chat line");
-    } else if (a == int(gc::Act::Party)) {  // 3.0.22-beta.27: to one in the game, by the account
-        const bool sent = m->online && m->account && modeMsg(kPartyInviteMsg, int(m->account), 0, 0);
-        LOG_INFO("guild: «Запросити в групу» %s - %s", m->name.c_str(),
-                 sent ? "the game mode's 0x41 (the packet 0x00fc)" : m->online ? "no game mode" : "not in the game");
-    } else if (a == int(gc::Act::Position)) {  // the master's: the game's own members' window
-        if (gc::isMaster(s.show.rights)) editInGame(s);
-        std::string name = narrowed(widened(m->name, CP_UTF8), s.codePage);
-        if (name.empty() || name.size() > 23) return;
-        char buf[24] = {};
-        std::memcpy(buf, name.data(), name.size());
-        reinterpret_cast<AddFriendFn>(uintptr_t(kAddFriend))(buf);
-        LOG_INFO("guild: «У друзі» %s (the game's 0x0202)", m->name.c_str());
+    if (!m || m->name.empty() || a < 0 || a >= gc::kActs || !(kActsNow >> a & 1)) return;
+    switch (gc::doesFor(gc::Act(a), gc::isMaster(s.show.rights))) {
+        case gc::Does::Whisper: {
+            const bool ok = chatwin::whisperTo(m->name);
+            LOG_INFO("guild: «Написати» %s - %s", m->name.c_str(), ok ? "the chat's whisper line" : "no chat line");
+            break;
+        }
+        case gc::Does::PartyInvite: {  // 3.0.22-beta.27: to one in the game, by the account
+            const bool sent = m->online && m->account && modeMsg(kPartyInviteMsg, int(m->account), 0, 0);
+            LOG_INFO("guild: «Запросити в групу» %s - %s", m->name.c_str(),
+                     sent ? "the game mode's 0x41 (the packet 0x00fc)" : m->online ? "no game mode" : "not in the game");
+            break;
+        }
+        case gc::Does::FriendRequest: {
+            const std::string name = narrowed(widened(m->name, CP_UTF8), s.codePage);
+            if (name.empty() || name.size() > 23) break;
+            char buf[24] = {};
+            std::memcpy(buf, name.data(), name.size());
+            reinterpret_cast<AddFriendFn>(uintptr_t(kAddFriend))(buf);
+            LOG_INFO("guild: «У друзі» %s (the game's 0x0202)", m->name.c_str());
+            break;
+        }
+        case gc::Does::GameMembersWindow:  // the master's: the game's own members' window
+            editInGame(s);
+            LOG_INFO("guild: «Посада й вигнання…» %s - the game's own members' window", m->name.c_str());
+            break;
+        case gc::Does::Nothing: break;
     }
     s.key.clear();
 }
@@ -714,6 +730,13 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.tab = gc::Tab(tab);
     s.show.rights = read32(kRights);
     if (!s.shown) LOG_INFO("guild: the game's guild window - the new card shows it");
+    // 3.0.27-beta.2 (TestHD 15.12: «без прав · 0 %» and «Ваш податок 0 %» until «Посади» was opened): the positions'
+    // rights and tax asked for as the card shows - the game asks for them on «Посади» alone
+    if (window && !s.tabs.rightsSeen && GetTickCount64() - s.rightsAskedAt > 30000) {
+        s.rightsAskedAt = GetTickCount64();
+        const bool sent = uapad::runtime::healthy() && uapad::runtime::sendPacket(guildtabs::rightsAsk());
+        LOG_INFO("guild: the positions' rights and tax asked for (0x014f, kind 2) - %s", sent ? "sent" : "no session");
+    }
     s.k = float(k);
     // 3.0.18-beta.151: times its own size (its corner pulled)
     s.scale = uistyle::readingScale(k) * windowstack::sizeOf(winstack::Win::Guild);
@@ -1087,12 +1110,34 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     return m == WM_KEYUP || m == WM_SYSKEYUP || m == WM_DEADCHAR;
 }
 
+// 3.0.27-beta.2 (two players' reports: the game's own «Інформація» during a map's «Please wait»): at every map's
+// start the game makes its guild window and deletes it at once (FUN_00559030) - out of the manager's place, still in
+// its list (+0x38) until the next frame, drawn with the loading screen. The card on: those hidden, the world loaded
+// or not (core guildcard hideGameWindow)
+void hideDeleted(State& s) {
+    const uint32_t head = read32(kWindowMgr + 0x38);
+    size_t seen = 0;
+    for (uint32_t node = head ? read32(head) : 0; node && node != head && seen < 512; node = read32(node), ++seen) {
+        const uint32_t w = read32(node + 8);
+        if (!w || !read32(w + kShown)) continue;
+        for (int i = 0; i < gc::kWindows; ++i) {
+            if (read32(w) != kClasses[i] || read32(read32(w) + kSendMsgSlot) != kSends[i]) continue;
+            const bool deleted = read32(kWindowMgr + gc::kFirstAt + 4 * uint32_t(i)) != w;  // out of its place
+            if (deleted && gc::hideGameWindow(s.on, true, i, false) && write32(w + kShown, 0) && s.deletedTold++ < 5)
+                LOG_INFO("guild: the game's guild window %d being deleted (a map's start) hidden", i);
+            break;
+        }
+    }
+}
+
 void beforeGameDraw() {
     State& s = state();
-    if (!s.on || !inGameWorld()) return;
+    if (!s.on) return;  // 3.0.27-beta.2: the world loaded or not
     int tab = 0;
     const uint32_t window = gameGuild(&tab);
-    hold(s, window, !gc::gameDrawn(tab, s.editing && s.editing == window));  // 3.0.11-beta.220: unless editing
+    // 3.0.11-beta.220: unless editing
+    hold(s, window, gc::hideGameWindow(s.on, false, tab, s.editing && s.editing == window));
+    hideDeleted(s);
 }
 
 void padCommand(PadCommand c) {

@@ -291,3 +291,39 @@ TEST(uikit_guild_heads_there_before_the_first_fill) {
     CHECK_EQ(m.positions.heads.size(), size_t(4));
     if (d) rmlhost::close(d);
 }
+
+// The words RmlUi laid out in lines under `e` (a text it did not lay out has none)
+static void laidOut(Rml::Element* e, std::string& out) {
+    if (const auto* text = dynamic_cast<Rml::ElementText*>(e))
+        for (const Rml::ElementText::Line& line : text->GetLines()) out += line.text;
+    for (int c = 0; c < e->GetNumChildren(); ++c) laidOut(e->GetChild(c), out);
+}
+
+// 3.0.27-beta.2 (the owner 15.12 «посмотри какие там могут быть просчеты»; seen on TestHD: «Навички» showed no group's
+// name, only its grey words after it): the name was bare text in the flex row - RmlUi lays no line for it; each
+// group's name laid out
+TEST(uikit_guild_skills_groups_show_their_names) {
+    static gl::Model m;
+    m = gl::Model{};
+    gl::fill(m, frameOf(gc::Tab::Skills, 1, 5), iconOf, [](int) { return std::string("pic:emblem"); }, nullptr);
+    std::string error;
+    Rml::ElementDocument* d =
+        rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+    CHECK_EQ(error, std::string());
+    gc::Layout L = gc::layout(1920, 1080, 1);
+    CHECK(gl::refit(d, L));
+    Rml::ElementList heads;
+    d->GetElementsByClassName(heads, "gwgr");
+    const char* names[4] = {"Замок", "Розвиток гільдії", "Аури майстра", "На війні гільдій"};
+    size_t shown = 0;
+    for (Rml::Element* head : heads) {
+        if (!head->IsVisible()) continue;  // a row past its group's first
+        std::string words;
+        laidOut(head, words);
+        std::printf("  group %zu laid out «%s»\n", shown, words.c_str());
+        if (shown < 4) CHECK(words.rfind(names[shown], 0) == 0);
+        ++shown;
+    }
+    CHECK_EQ(shown, size_t(4));
+    rmlhost::close(d);
+}

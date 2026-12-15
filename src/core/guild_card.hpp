@@ -24,6 +24,9 @@ constexpr int kTabs = 6, kTabMsg = 0x45;
 // The game's own window shows only while «Змінити» edits the positions; 3.0.22-beta.27: or the members (positions
 // and expelling, the master's)
 bool gameDrawn(int tab, bool editing);
+// 3.0.27-beta.2: a guild window of the game's list hidden - while the card is on, the world loaded or not; one out of
+// the manager's place (deleted at a map's start, drawn until the next frame) always, the one in it unless edited there
+bool hideGameWindow(bool on, bool deleted, int tab, bool editing);
 bool allowed(int tab, uint32_t rights);  // members 1, positions 2, expelled 0x10, the notice 0x80
 // 3.0.22-beta.26: the master's rights (0xD7) hold the notice's 0x80, a member's (0x57) do not
 constexpr uint32_t kMasterRight = 0x80;
@@ -56,6 +59,7 @@ struct Texts {
     std::string givenValue, whisper, party, friendly, setPosition, expel, rightsNote, membersHints;
     // «Посади»
     std::string colRights, colTax, colPeople, invite, expelRight, noRights, folded, edit, editNote, peopleOn;
+    std::string positionNumber;  // 3.0.27-beta.2: «Посада {1}», a position with no name
     // «Навички»
     std::string groups[guildskills::kGroups], groupsMore[guildskills::kGroups], kinds[3], sp, lines[14], about[14];
     std::string levelsLabel, youLabel, youNear, whereLabel, coolLabel, needsLabel, whereAura, whereWar, coolShared;
@@ -201,6 +205,10 @@ struct HeadV {
 enum class Act : uint8_t { Whisper, Party, Friend, Position, Expel };
 constexpr int kActs = 5;
 constexpr uint32_t kAllActs = 0x1F;
+// 3.0.27-beta.2: what each action does - «У друзі» the friend request, the master's «Посада й вигнання…» the game's
+// members' window (3.0.22-beta.27 sent the friend request under it and nothing under «У друзі»)
+enum class Does : uint8_t { Nothing, Whisper, PartyInvite, FriendRequest, GameMembersWindow };
+Does doesFor(Act a, bool master);
 struct CardV {
     bool shown = false, online = false, master = false;
     std::string name, sub, position, given;

@@ -1235,6 +1235,7 @@ enum class Text : uint16_t {
     FxFixGlowSquare, FxFixGlowSquareHint,  // 3.0.24-beta.146 (R-QVKRKE): [effects] fix_glow_square
     FxSeasonHalo, FxSeasonHaloHint,  // 3.0.26-beta.19: [effects] season_halo
     FxFixAssumptioGlow, FxFixAssumptioGlowHint,  // 3.0.26-beta.24: [effects] fix_assumptio_glow
+    GuildWPositionNumber,  // 3.0.27-beta.2: «Посада {1}» - a guild's position with no name
     Count
 };
 

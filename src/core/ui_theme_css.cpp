@@ -1599,6 +1599,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwgr { display: flex; align-items: flex-end; height: 2rem; padding: 0 0.5rem 0.25rem 0.5rem;
              font-size: 0.9167rem; font-weight: bold; color: #7e889a; border-bottom: 0.0833rem #ffffff12;
              box-sizing: border-box; white-space: nowrap; }
+.gdw .gwgn { display: block; }
 .gdw .gwgm { margin-left: 0.5rem; font-weight: normal; }
 .gdw .gwsr { display: flex; align-items: center; height: 3.1667rem; padding: 0 0.6667rem 0 0.3333rem;
              border-radius: 0.5rem; border: 0.125rem #00000000; box-sizing: border-box; }
