@@ -8,26 +8,6 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.26-beta.31 (the owner 15.12: «ок, делай» - Enter in the whisper's name field as Tab)
-        {"chat_name_enter_26b31", "3.0.26-beta.31", "interface.walk_mode",
-         {"Walk mode: Enter after a whisper's name - the words next",
-          "Режим ходьби: Enter після імені для шепоту — далі слова",
-          "Режим ходьбы: Enter после имени для шёпота — дальше слова"},
-         {"With «Walk mode (` key)» on, click the channel chip at the chat's line until it says «Whisper», type a "
-          "name and press Enter: the caret in the words, the line white, the letters type them (W A S D too - the "
-          "character stays); Enter again sends the whisper. Words typed already - Enter in the name field sends "
-          "them, as before; no name - Enter leaves the line, as before. Before, Enter after the name left the line "
-          "grey and a second Enter was needed.",
-          "З увімкненим «Режим ходьби (клавіша `)» клацайте чип каналу біля рядка, доки не стане «Шепіт», наберіть "
-          "ім'я й натисніть Enter: курсор у словах, рядок білий, літери пишуть їх (і W A S D — персонаж стоїть); ще "
-          "один Enter надсилає шепіт. Слова вже набрані — Enter у полі імені надсилає їх, як і раніше; без імені "
-          "Enter виходить із рядка, як і раніше. Раніше Enter після імені робив рядок сірим, і потрібен був другий "
-          "Enter.",
-          "С включённым «Режим ходьбы (клавиша `)» щёлкайте чип канала у строки, пока не станет «Шёпот», наберите "
-          "имя и нажмите Enter: курсор в словах, строка белая, буквы пишут их (и W A S D — персонаж стоит); ещё один "
-          "Enter отправляет шёпот. Слова уже набраны — Enter в поле имени отправляет их, как и раньше; без имени "
-          "Enter выходит из строки, как и раньше. Раньше Enter после имени делал строку серой, и нужен был второй "
-          "Enter."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts - 1-3 settings, 4 gone, 5 kept, 6-13 built in)
         {"trials_3d_26b31", "3.0.26-beta.31", "",
          {"3D view: shadows, fuller crowns, crowns with a body - now rows of Alt+O",
