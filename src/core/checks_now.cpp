@@ -35,21 +35,22 @@ const std::vector<Check>& all() {
           "3D-режим: тени, более густые и объёмные кроны — теперь строки Alt+O"},
          {"Alt+O → «3D view» → «Grass and trees» → «In detail · N ›»: «Shadows of houses and trees», «Fuller tree "
           "crowns», «Crowns with a body» - off by default; one you had on in the console's «Trials» stays on. In the "
-          "3D view by a forest (prt_fild06) switch each on and off: the change at once. The console's «Trials» keeps "
-          "RTX Remix alone; «Light and shade in the crowns» is gone. «Items», the shops, the storage, the trade, the "
-          "cart, opening your shop and a friend's invite work as before - their «beta» switches are gone, always on.",
+          "3D view among the trees of prt_fild08 switch each on and off: the change at once. The console's «Trials» "
+          "keeps RTX Remix alone; «Light and shade in the crowns» is gone. «Items», the shops, the storage, the "
+          "trade, the cart, opening your shop and a friend's invite work as before - their «beta» switches are gone, "
+          "always on.",
           "Alt+O → «3D-режим» → «Трава й дерева» → «Детально · N ›»: «Тіні від будинків і дерев», «Густіші крони "
           "дерев», «Об'ємні крони» — типово вимкнені; та, що була ввімкнена в «Пробах» консолі, лишається "
-          "ввімкненою. У 3D-режимі біля лісу (prt_fild06) вмикайте й вимикайте кожну: зміна одразу. У «Пробах» "
+          "ввімкненою. У 3D-режимі серед дерев prt_fild08 вмикайте й вимикайте кожну: зміна одразу. У «Пробах» "
           "консолі лишився тільки RTX Remix; «Світло й тінь у кронах» прибрано. «Речі», крамниці, склад, обмін, "
           "візок, відкриття своєї лавки й запрошення друга працюють як раніше — їхні перемикачі «бета» прибрано, "
           "завжди ввімкнено.",
           "Alt+O → «3D-режим» → «Трава и деревья» → «Подробно · N ›»: «Тени от домов и деревьев», «Кроны деревьев "
           "гуще», «Объёмные кроны» — по умолчанию выключены; та, что была включена в «Пробах» консоли, остаётся "
-          "включённой. В 3D-режиме у леса (prt_fild06) включайте и выключайте каждую: изменение сразу. В «Пробах» "
-          "консоли остался только RTX Remix; «Свет и тень в кронах» убраны. «Вещи», магазины, склад, обмен, тележка, "
-          "открытие своей лавки и приглашение друга работают как раньше — их переключатели «бета» убраны, всегда "
-          "включено."}},
+          "включённой. В 3D-режиме среди деревьев prt_fild08 включайте и выключайте каждую: изменение сразу. В "
+          "«Пробах» консоли остался только RTX Remix; «Свет и тень в кронах» убраны. «Вещи», магазины, склад, обмен, "
+          "тележка, открытие своей лавки и приглашение друга работают как раньше — их переключатели «бета» убраны, "
+          "всегда включено."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» - the 3D view's eleven old cards of 3.0.24-3.0.25 as one round)
         {"view3d_round_26b31", "3.0.26-beta.31", "",
          {"3D view, one round: the far world, the next maps, the water, the grass, the aim, Comodo, Malangdo",
@@ -58,52 +59,54 @@ const std::vector<Check>& all() {
          {"In the 3D view (Ctrl+Shift+V) with the camera raised: prt_fild08, gef_fild07, izlude, alberta, hugel, "
           "morocc - the next towns on the horizon, the far land in the next maps' own textures, no white haze, black "
           "slabs or seams along the maps' edges; payon's south bridge goes on into the next field's, one river. "
-          "cmd_fild02 and payon's bridge: one sea with no dashes, the reflections still. malangdo: the open sea to "
-          "the horizon, no white band, nothing in the air over the ship's deck. comodo: a rock vault over the town, "
-          "fireworks in the rift. A meadow: the grass still as you walk and turn. Among monsters: the small "
-          "crosshair, Tab locks, a red ring under the locked one. Back to 2D: the camera as it was. Anything wrong - "
-          "a report with a screenshot and the place.",
+          "cmd_fild02 by the beach: one sea, no dark dashes along the map's edge. payon's south bridge: the bridge "
+          "and the shore's trees stay in the water as the camera stops. malangdo: the open sea to the horizon, no "
+          "white band, nothing in the air over the ship's deck. comodo: a rock vault over the town, fireworks in the "
+          "rift. A meadow: the grass keeps its height and does not blink as you walk and turn. Among monsters: the "
+          "small crosshair, Tab locks, a red ring under the locked one. Back to 2D: the camera as it was. Anything "
+          "wrong - a report with a screenshot and the place.",
           "У 3D-режимі (Ctrl+Shift+V) з піднятою камерою: prt_fild08, gef_fild07, izlude, alberta, hugel, morocc — "
           "сусідні міста на обрії, далека земля в текстурах сусідніх карт, без білого серпанку, чорних плит і швів "
-          "уздовж країв карт; південний міст payon переходить у міст сусіднього поля, річка одна. cmd_fild02 і міст "
-          "payon: одне море без рисок, відображення не тремтять. malangdo: відкрите море до обрію, без білої смуги, "
-          "над палубою корабля нічого не висить. comodo: скельне склепіння над містом, феєрверки в розломі. "
-          "Галявина: трава стоїть, коли йдете й повертаєте камеру. Серед монстрів: малий приціл, Tab захоплює ціль, "
-          "червоне кільце під захопленим. Назад у 2D: камера як була. Щось не так — звіт зі знімком і місцем.",
+          "уздовж країв карт; південний міст payon переходить у міст сусіднього поля, річка одна. cmd_fild02 біля "
+          "пляжу: одне море, без темних рисок уздовж краю карти. Південний міст payon: міст і дерева берега "
+          "лишаються у воді, коли камера зупиняється. malangdo: відкрите море до обрію, без білої смуги, над палубою "
+          "корабля нічого не висить. comodo: скельне склепіння над містом, феєрверки в розломі. Галявина: трава "
+          "тримає висоту й не блимає, коли йдете й повертаєте камеру. Серед монстрів: малий приціл, Tab захоплює "
+          "ціль, червоне кільце під захопленим. Назад у 2D: камера як була. Щось не так — звіт зі знімком і місцем.",
           "В 3D-режиме (Ctrl+Shift+V) с поднятой камерой: prt_fild08, gef_fild07, izlude, alberta, hugel, morocc — "
           "соседние города на горизонте, дальняя земля в текстурах соседних карт, без белой дымки, чёрных плит и "
-          "швов вдоль краёв карт; южный мост payon переходит в мост соседнего поля, река одна. cmd_fild02 и мост "
-          "payon: одно море без чёрточек, отражения не дрожат. malangdo: открытое море до горизонта, без белой "
-          "полосы, над палубой корабля ничего не висит. comodo: скальный свод над городом, фейерверки в разломе. "
-          "Поляна: трава стоит, когда идёте и поворачиваете камеру. Среди монстров: маленький прицел, Tab "
-          "захватывает цель, красное кольцо под захваченным. Назад в 2D: камера как была. Что-то не так — отчёт со "
-          "снимком и местом."}},
+          "швов вдоль краёв карт; южный мост payon переходит в мост соседнего поля, река одна. cmd_fild02 у пляжа: "
+          "одно море, без тёмных чёрточек вдоль края карты. Южный мост payon: мост и деревья берега остаются в воде, "
+          "когда камера останавливается. malangdo: открытое море до горизонта, без белой полосы, над палубой корабля "
+          "ничего не висит. comodo: скальный свод над городом, фейерверки в разломе. Поляна: трава держит высоту и "
+          "не мигает, когда идёте и поворачиваете камеру. Среди монстров: маленький прицел, Tab захватывает цель, "
+          "красное кольцо под захваченным. Назад в 2D: камера как была. Что-то не так — отчёт со снимком и местом."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» - RO Classic+'s nine old cards of 3.0.25 as one round)
         {"rcp_round_26b31", "3.0.26-beta.31", "",
-         {"Picks from RO Classic+, each off by default: one round",
-          "Ідеї з RO Classic+, кожна типово вимкнена: один обхід",
-          "Идеи из RO Classic+, каждая по умолчанию выключена: один обход"},
-         {"Each is its own row of Alt+O, off by default: switch one on, try it, switch it off. «Interface» → «Fight» "
-          "→ «In detail · N ›»: «Skills on what is under the cursor» (a skill's key on the monster or player under "
-          "the cursor, no click), «Taming chance on the target card», «Kills for all time». «Interface» → «Main»: "
-          "«Refine chance in tips», «Map change without the loading screen». «Interface» → «Panels on the screen»: "
-          "«Collection: cards, pets, kills» (Ctrl+L), «Buffs on the party panel» → «Mine, with seconds». «Windows in "
-          "the new look»: «Pharmacy chance in the making list». «Speed and screen» → «Screen»: «Damage numbers' "
-          "look» → «Outlined» or «Gold». Off - as the game.",
-          "Кожна — окремий рядок Alt+O, типово вимкнена: увімкніть, спробуйте, вимкніть. «Інтерфейс» → «Бій» → "
-          "«Детально · N ›»: «Уміння на те, що під курсором» (клавіша вміння — на монстра чи гравця під курсором, "
-          "без кліку), «Шанс приручення на картці цілі», «Вбито за весь час». «Інтерфейс» → «Головне»: «Шанс заточки "
-          "в підказках», «Зміна карти без екрана завантаження». «Інтерфейс» → «Панелі на екрані»: «Колекція: карти, "
-          "улюбленці, вбиті» (Ctrl+L), «Бафи на панелі групи» → «Мої, із секундами». «Вікна в новому вигляді»: «Шанс "
-          "фармації у списку виготовлення». «Швидкість і екран» → «Екран»: «Вигляд цифр урону» → «З обвідкою» чи "
-          "«Золоті». Вимкнено — як у грі.",
-          "Каждая — отдельная строка Alt+O, по умолчанию выключена: включите, попробуйте, выключите. «Интерфейс» → "
-          "«Бой» → «Подробно · N ›»: «Умения на то, что под курсором» (клавиша умения — на монстра или игрока под "
-          "курсором, без клика), «Шанс приручения на карточке цели», «Убито за всё время». «Интерфейс» → «Главное»: "
-          "«Шанс заточки в подсказках», «Смена карты без экрана загрузки». «Интерфейс» → «Панели на экране»: "
-          "«Коллекция: карты, питомцы, убитые» (Ctrl+L), «Бафы на панели группы» → «Мои, с секундами». «Окна в новом "
-          "виде»: «Шанс фармации в списке изготовления». «Скорость и экран» → «Экран»: «Вид цифр урона» → «С "
-          "обводкой» или «Золотые». Выключено — как в игре."}},
+         {"Picks from RO Classic+, each its own row, as before by default: one round",
+          "Ідеї з RO Classic+, кожна — свій рядок, типово як раніше: один обхід",
+          "Идеи из RO Classic+, каждая — своя строка, по умолчанию как раньше: один обход"},
+         {"Each is its own row of Alt+O and by default works as before (off, «All», «As the game»): switch one on, "
+          "try it, put it back. «Interface» → «Fight» → «In detail · N ›»: «Skills on what is under the cursor» (a "
+          "skill's key on the monster or player under the cursor, no click), «Taming chance on the target card», "
+          "«Kills for all time». «Interface» → «Main»: «Refine chance in tips», «Map change without the loading "
+          "screen». «Interface» → «Panels on the screen»: «Collection: cards, pets, kills» (Ctrl+L), «Buffs on the "
+          "party panel» → «Mine, with seconds». «Windows in the new look»: «Pharmacy chance in the making list». "
+          "«Speed and screen» → «Screen»: «Damage numbers' look» → «Outlined» or «Gold».",
+          "Кожна — окремий рядок Alt+O і типово працює як раніше (вимкнено, «Усі», «Як у грі»): увімкніть одну, "
+          "спробуйте, поверніть. «Інтерфейс» → «Бій» → «Детально · N ›»: «Уміння на те, що під курсором» (клавіша "
+          "вміння — на монстра чи гравця під курсором, без кліку), «Шанс приручення на картці цілі», «Вбито за весь "
+          "час». «Інтерфейс» → «Головне»: «Шанс заточки в підказках», «Зміна карти без екрана завантаження». "
+          "«Інтерфейс» → «Панелі на екрані»: «Колекція: карти, улюбленці, вбиті» (Ctrl+L), «Бафи на панелі групи» → "
+          "«Мої, із секундами». «Вікна в новому вигляді»: «Шанс фармації у списку виготовлення». «Швидкість і екран» "
+          "→ «Екран»: «Вигляд цифр урону» → «З обвідкою» чи «Золоті».",
+          "Каждая — отдельная строка Alt+O и по умолчанию работает как раньше (выключено, «Все», «Как в игре»): "
+          "включите одну, попробуйте, верните. «Интерфейс» → «Бой» → «Подробно · N ›»: «Умения на то, что под "
+          "курсором» (клавиша умения — на монстра или игрока под курсором, без клика), «Шанс приручения на карточке "
+          "цели», «Убито за всё время». «Интерфейс» → «Главное»: «Шанс заточки в подсказках», «Смена карты без "
+          "экрана загрузки». «Интерфейс» → «Панели на экране»: «Коллекция: карты, питомцы, убитые» (Ctrl+L), «Бафы "
+          "на панели группы» → «Мои, с секундами». «Окна в новом виде»: «Шанс фармации в списке изготовления». "
+          "«Скорость и экран» → «Экран»: «Вид цифр урона» → «С обводкой» или «Золотые»."}},
         // 3.0.26-beta.31 (the owner 15.12: «ок» - the light theme and the weak card's old cards of 3.0.24 as one,
         // laptop)
         {"laptop_round_26b31", "3.0.26-beta.31", "",
