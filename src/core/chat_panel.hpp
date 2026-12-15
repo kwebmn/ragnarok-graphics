@@ -57,6 +57,9 @@ struct Line {
     // 3.0.26-beta.6 (stage 5a): one's own name in another one's words (mentioned()); its time «14:32» when it came
     bool mention = false;
     std::string time;
+    // 3.0.26-beta.30 (the MCP check 15.12: one's own sent whisper lit «Шепіт 1»): one's own words - a whisper sent,
+    // the character's own line near (fromGame), in the party or the guild (markOwn) - no tab's new line
+    bool sent = false;
 };
 
 struct Texts {
@@ -152,6 +155,8 @@ bool shows(Tab tab, const Line& line);
 // 3.0.11-beta.242: on «Шепіт» with one chosen - that one's whispers only
 bool showsWith(Tab tab, const std::string& person, const Line& line, int hide = 0);
 int unreadOn(const Line& line);  // the tab a new line counts on while another one is open; -1 none
+// 3.0.26-beta.30: a party's or a guild's line by the character itself (`ownName`, "" unknown) - sent, not new
+void markOwn(Line& line, const std::string& ownName);
 // 3.0.11-beta.284 (the owner's feature 17): a line with these words (case folded, in its words or its speaker's)
 bool matches(const Line& line, const std::string& foldedWords);
 

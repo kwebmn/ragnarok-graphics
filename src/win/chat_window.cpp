@@ -542,6 +542,7 @@ void take(State& s) {
         tc.own = s.own;
         tc.others = s.others;
         cp::Line line = cp::fromGame(r.source, words, r.colour, tc, r.ms);
+        cp::markOwn(line, ownName(s));  // 3.0.26-beta.30: one's own party or guild words - no tab's new line
         // 3.0.26-beta.4: a whisper's second row (no head) is the same one's - shown with it under their name
         if (line.kind == cp::Kind::Whisper && line.who.empty() && !r.who.empty()) line.who = utf8(s, r.who);
         if (line.kind == cp::Kind::System && line.who.empty()) {  // 3.0.26-beta.4: the game's events
