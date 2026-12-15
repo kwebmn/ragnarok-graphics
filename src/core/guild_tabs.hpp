@@ -48,9 +48,13 @@ struct Data {
     std::vector<Alliance> alliances;  // 3.0.22-beta.26
     std::vector<Member> members;
     bool alliancesSeen = false, membersSeen = false;
+    bool rightsSeen = false;  // 3.0.27-beta.2: 0x0160 came (0x0166 names the positions alone)
 };
 // One of those packets (and 3.0.22-beta.26: 0x014c, 0x0154) taken in; false for another
 bool read(Data& d, const uint8_t* packet, size_t size);
-std::string skillName(int id);  // the guild's skills (10000-10014) as the server's skill_db names them; "" else
+std::string skillName(int id);
+// 3.0.27-beta.2: the request for the positions' rights and tax (0x014f, its kind 2 - what the game's «Посади» asks;
+// the server answers 0x0166 and 0x0160)
+std::vector<uint8_t> rightsAsk();  // the guild's skills (10000-10014) as the server's skill_db names them; "" else
 
 }  // namespace uagfx::guildtabs

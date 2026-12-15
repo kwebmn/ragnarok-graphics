@@ -8,6 +8,44 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.2 (the owner 15.12 «посмотри как можно гильдийный интерфейс улучшить и доделать»; seen on TestHD
+        // over MCP: «без прав · 0 %» until «Посади», blank positions, no groups' names, «dummy»)
+        {"guild_card_words_27b2", "3.0.27-beta.2", "interface.guild",
+         {"Guild: rights, tax and the skills' groups at once",
+          "Гільдія: права, податок і групи навичок одразу",
+          "Гильдия: права, налог и группы навыков сразу"},
+         {"Alt+G as an ordinary member: in «Members» a guildmate's card names the position with its rights and tax (not "
+          "«no rights · 0 %») without opening «Positions»; «Information» shows «Your tax»; a position with no name "
+          "reads «Position N»; «Skills» names each group over its skills; «Expelled» shows no «Account dummy».",
+          "Alt+G звичайним учасником: в «Учасники» картка учасника називає посаду з правами й податком (не «без прав · "
+          "0 %»), не відкриваючи «Посади»; «Інформація» показує «Ваш податок»; посада без назви — «Посада N»; "
+          "«Навички» називають кожну групу над її навичками; у «Вигнані» немає «Акаунт dummy».",
+          "Alt+G обычным участником: в «Участники» карточка участника называет должность с правами и налогом (не «без "
+          "прав · 0 %»), не открывая «Должности»; «Информация» показывает «Ваш налог»; должность без названия — "
+          "«Должность N»; «Навыки» называют каждую группу над её навыками; в «Изгнанные» нет «Аккаунт dummy»."}},
+        // 3.0.27-beta.2 (found reading the card's actions 15.12: «У друзі» did nothing, the master's «Посада й
+        // вигнання…» sent the friend request)
+        {"guild_friend_27b2", "3.0.27-beta.2", "interface.guild",
+         {"Guild: «Add to friends» sends the request",
+          "Гільдія: «У друзі» надсилає запит",
+          "Гильдия: «В друзья» отправляет запрос"},
+         {"On a guildmate who agreed to it: in «Members» click their row, then «Add to friends» - the friend request "
+          "goes. As the master, «Positions and expelling…» opens the game's own window and sends no friend request.",
+          "На учасникові, який погодився: в «Учасники» клацніть його рядок, тоді «У друзі» — запит у друзі йде. "
+          "Майстром «Посада й вигнання…» відкриває вікно самої гри й не надсилає запиту в друзі.",
+          "На участнике, который согласился: в «Участники» щёлкните его строку, затем «В друзья» — запрос в друзья "
+          "идёт. Мастером «Должность и изгнание…» открывает окно самой игры и не отправляет запроса в друзья."}},
+        // 3.0.27-beta.2 (two players' reports: the game's old «Інформація» during a map's «Please wait»)
+        {"guild_map_load_27b2", "3.0.27-beta.2", "interface.guild",
+         {"No old guild window while a map loads",
+          "Без старого вікна гільдії під час завантаження карти",
+          "Без старого окна гильдии во время загрузки карты"},
+         {"In a guild, go through a few warps or teleports: during «Please wait» no old guild window («Information» in "
+          "the game's grey look) shows, and Alt+G still opens the new one.",
+          "У гільдії пройдіть кілька порталів чи телепортів: під час «Please wait» не з'являється старе вікно гільдії "
+          "(«Інформація» в сірому вигляді гри), а Alt+G і далі відкриває нове.",
+          "В гильдии пройдите несколько порталов или телепортов: во время «Please wait» не появляется старое окно "
+          "гильдии («Информация» в сером виде игры), а Alt+G по-прежнему открывает новое."}},
         // 3.0.27-beta.1 (the owner 15.12: «гильдчат кажется не работает если нажать на вкладку гильдия» - his log: two
         // lines «to those near» right after he joined a guild; a fixed tab never turned the line's channel)
         {"guild_tab_channel_27b1", "3.0.27-beta.1", "interface.chat",

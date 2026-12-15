@@ -31,8 +31,9 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="t.count != ''">{{t.count}}</span><span class="gwtp"
   data-if="t.badge != ''">{{t.badge}}</span></div></div></div>
 <div class="gwb"><div class="gwa" data-hit="area">
-<div data-if="tab == 3"><div data-for="r : skills"><div class="gwgr" data-if="r.group != ''">{{r.group}}<span
-  class="gwgm">{{r.groupMore}}</span></div><div class="gwsr" data-hit="skill" data-attr-data-index="r.id"
+<div data-if="tab == 3"><div data-for="r : skills"><div class="gwgr" data-if="r.group != ''"><span
+  class="gwgn">{{r.group}}</span><span class="gwgm">{{r.groupMore}}</span></div><div class="gwsr" data-hit="skill"
+  data-attr-data-index="r.id"
   data-class-focus="r.focus" data-class-hot="r.hot"><div class="gwic"><img data-if="r.icon != ''"
   data-attr-src="r.icon" data-style-width="r.iconW + 'px'" data-style-height="r.iconH + 'px'"
   data-style-opacity="r.op"/></div><div class="gwtx"><div class="gwnm" data-class-lock="r.locked">{{r.name}}</div><div
@@ -141,7 +142,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="positions.canEdit">{{positions.editNote}}</div><div class="gwbs" data-if="positions.canEdit"><div
   class="gwbn gwmain" data-hit="edit" data-class-hot="positions.editHot">{{positions.editWord}}</div></div></div>
 <div data-if="tab == 4 && expelled.sideName != ''"><span class="gwsn">{{expelled.sideName}}</span><div
-  class="gwl">{{expelled.accountLabel}}</div><div class="gwln">{{expelled.sideAccount}}</div><div
+  class="gwl" data-if="expelled.sideAccount != ''">{{expelled.accountLabel}}</div><div class="gwln"
+  data-if="expelled.sideAccount != ''">{{expelled.sideAccount}}</div><div
   class="gwl">{{expelled.reasonLabel}}</div><div class="gwln">{{expelled.sideReason}}</div></div>
 <div data-if="tab == 5"><div class="gwl gwtop">{{notice.previewLabel}}</div><div class="gwnt gwnt0"><span
   class="gwntl">{{notice.label}}</span><span class="gwnts">{{notice.preSubject}}</span><span

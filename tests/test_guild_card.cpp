@@ -4,12 +4,14 @@
 // window's hit test over RmlUi's boxes
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/client_libs.hpp"
 #include "core/guild_card.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -196,6 +198,7 @@ TEST(guild_card_info_view) {
     d.positions = {{0, "Майстер", true, true, 0}, {3, "Воїн", true, false, 10}};
     d.alliances = {{false, 7, "Nightfall"}, {true, 8, "Red Lotus"}};
     d.alliancesSeen = true;
+    d.rightsSeen = true;  // 3.0.27-beta.2: «Ваш податок» once 0x0160 came
     d.subject = "Похід";
     gc::Show sh;
     sh.rights = 0x57;
@@ -366,4 +369,137 @@ TEST(guild_card_fits_the_screen_and_its_bar_follows) {
     CHECK_EQ(gc::firstAt(1.0f, 60, 20), 40);
     CHECK_EQ(gc::firstAt(0.5f, 60, 20), 20);
     CHECK_EQ(gc::firstAt(0.5f, 10, 20), 0);  // no scroll
+}
+
+// 3.0.27-beta.2 (found 15.12 reading act(): 3.0.22-beta.27 put «У друзі»'s request under «Посада й вигнання…»): each
+// action does its own - «У друзі» the friend request, the master's «Посада й вигнання…» the game's members' window and
+// no request
+TEST(guild_card_each_action_does_its_own) {
+    CHECK(gc::doesFor(gc::Act::Whisper, false) == gc::Does::Whisper);
+    CHECK(gc::doesFor(gc::Act::Party, false) == gc::Does::PartyInvite);
+    CHECK(gc::doesFor(gc::Act::Friend, false) == gc::Does::FriendRequest);
+    CHECK(gc::doesFor(gc::Act::Friend, true) == gc::Does::FriendRequest);
+    CHECK(gc::doesFor(gc::Act::Position, true) == gc::Does::GameMembersWindow);
+    CHECK(gc::doesFor(gc::Act::Position, false) == gc::Does::Nothing);
+    CHECK(gc::doesFor(gc::Act::Expel, true) == gc::Does::Nothing);
+}
+
+// 3.0.27-beta.2 (seen on TestHD 15.12: «— без прав · 0 %» and «Ваш податок 0 %» until «Посади» was opened - the
+// server's 0x0160 comes only then; the guild's real 5 %, invite and expel): a position's rights and tax unknown until
+// 0x0160 - none shown instead of «без прав · 0 %»
+TEST(guild_card_rights_and_tax_unknown_until_the_server_says) {
+    const gc::Texts t = texts();
+    gc::Info g;
+    g.most = 76;
+    g.master = "Kael";
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1), member("Mirra", 97, true, 2)};
+    guildtabs::Data d;
+    d.members = {listed("Kael", 1, 100, 0), listed("Mirra", 2, 50, 3)};
+    d.membersSeen = true;
+    d.positions = {{0, "Майстер", false, false, 0}, {3, "Воїн", false, false, 0}};  // 0x0166's names alone
+    gc::Show sh;
+    sh.rights = 0x57;
+    sh.me = "Mirra";
+    sh.member = 2;
+    const std::vector<gs::Row> skills = gs::rows(sent(), 0, false, 0);
+    sh.me = "Mirra";
+    gc::InfoView v = gc::infoView(g, ms, d, skills, sh, t);
+    CHECK_EQ(v.facts.size(), size_t(3));  // no «Ваш податок» yet
+    sh.me.clear();
+    gc::MembersView mv = gc::membersView(g, ms, d, sh, t, false);
+    CHECK_EQ(mv.card.position, std::string("Воїн"));
+    gc::PositionsView pv = gc::positionsView(d, sh, t);
+    CHECK(pv.rows.size() == 2 && pv.rows[1].tax == "\xE2\x80\x94" && pv.rows[1].rights.empty());
+    CHECK(pv.sideTax == "\xE2\x80\x94" && pv.sideRights == "\xE2\x80\x94" && pv.noRights == "\xE2\x80\x94");
+    d.rightsSeen = true;  // 0x0160 came
+    d.positions = {{0, "Майстер", true, true, 50}, {3, "Воїн", true, true, 5}};
+    sh.me = "Mirra";
+    v = gc::infoView(g, ms, d, skills, sh, t);
+    CHECK(v.facts.size() == 4 && v.facts[3].value == "5 % досвіду · посада «Воїн»");
+    sh.me.clear();
+    mv = gc::membersView(g, ms, d, sh, t, false);
+    CHECK_EQ(mv.card.position, std::string("Воїн — Запрошення · Вигнання · 5 %"));
+    pv = gc::positionsView(d, sh, t);
+    CHECK(pv.rows[1].tax == "5 %" && pv.rows[1].rights.size() == 2);
+}
+
+// 3.0.27-beta.2 (Plague.Corp 15.12: two positions with no name, 45 people on them - TestHD's: an empty «Посада»
+// column, «посада «»»): a position with no name shows its number as the game counts them («Посада 20» for the 19th)
+TEST(guild_card_a_position_without_a_name_shows_its_number) {
+    gc::Texts t = texts();
+    t.positionNumber = "Посада {1}";
+    gc::Info g;
+    g.most = 76;
+    const std::vector<gc::Member> ms = {member("Kael", 99, true, 1), member("Mirra", 97, true, 2)};
+    guildtabs::Data d;
+    d.members = {listed("Kael", 1, 100, 0), listed("Mirra", 2, 50, 19)};
+    d.membersSeen = true;
+    d.rightsSeen = true;
+    d.positions = {{0, "Майстер", true, true, 50}, {19, "  ", true, true, 5}};
+    gc::Show sh;
+    sh.rights = 0x57;
+    sh.member = 2;
+    gc::MembersView mv = gc::membersView(g, ms, d, sh, t, false);
+    CHECK(mv.rows.size() == 2 && mv.rows[1].position == "Посада 20");
+    CHECK_EQ(mv.card.position, std::string("Посада 20 — Запрошення · Вигнання · 5 %"));
+    sh.me = "Mirra";
+    const gc::InfoView v = gc::infoView(g, ms, d, gs::rows(sent(), 0, false, 0), sh, t);
+    CHECK(v.facts.size() == 4 && v.facts[3].value == "5 % досвіду · посада «Посада 20»");
+    sh.position = 19;
+    const gc::PositionsView pv = gc::positionsView(d, sh, t);
+    CHECK(pv.rows.size() == 2 && pv.rows[1].name == "Посада 20" && pv.sideName == "Посада 20");
+}
+
+// 3.0.27-beta.2 (the server writes «dummy» for every expelled one's account - uAthena int_guild.c): no «Рахунок:
+// dummy»; no reason given - a dash
+TEST(guild_card_expelled_without_the_servers_dummy_account) {
+    const gc::Texts t = texts();
+    guildtabs::Data d;
+    d.expelled = {{"Zorg", "dummy", ""}, {"Mosh", "acc7", "spam"}};
+    gc::Show sh;
+    gc::ExpelledView v = gc::expelledView(d, sh, t);
+    CHECK(v.sideName == "Zorg" && v.sideAccount.empty() && v.sideReason == "\xE2\x80\x94");
+    CHECK_EQ(v.rows[0].reason, std::string("\xE2\x80\x94"));
+    sh.expelled = 1;
+    v = gc::expelledView(d, sh, t);
+    CHECK(v.sideAccount == "acc7" && v.sideReason == "spam");
+}
+
+// 3.0.27-beta.2 (two players' reports: the game's own «Інформація» seen during a map's «Please wait»): at every map's
+// start the game makes its guild window and deletes it at once (FUN_00559030) - deleted, it is out of the manager's
+// place but still in its list until the next frame, drawn with the loading screen; the card held only the window in
+// its place, in the world alone. Every guild window of the game's list hidden while the card is on: one being deleted
+// always, the one in its place unless «Змінити» edits there
+TEST(guild_card_the_games_windows_hidden_while_a_map_loads_too) {
+    CHECK(gc::hideGameWindow(true, false, int(gc::Tab::Info), false));
+    CHECK(gc::hideGameWindow(true, false, int(gc::Tab::Members), false));
+    CHECK(!gc::hideGameWindow(true, false, int(gc::Tab::Positions), true));  // the master edits there
+    CHECK(gc::hideGameWindow(true, true, int(gc::Tab::Positions), true));    // out of its place: being deleted
+    CHECK(!gc::hideGameWindow(false, true, int(gc::Tab::Info), false));      // the card off: the game's own
+}
+
+// 3.0.27-beta.2 (seen on TestHD 15.12 in English, the window at 0.87: «Active · 1 SP · +5 STR, INT and DEX to
+// guildmates for 1 r» - Battle Orders' line cut by its row; «Active · 1 SP · guildmates' HP and SP faster for 1 min»,
+// 54 letters, the longest seen whole): every skill's row line, its kind before it, 54 letters at most in each language
+TEST(guild_card_skill_lines_short_enough_for_their_rows) {
+    using settings::Text;
+    std::vector<gs::Sent> all;  // every skill learned: no row locked, none cooling
+    for (int id = 10000; id <= 10014; ++id) all.push_back({id, 10, id >= 10010 ? 4 : 0, id >= 10010 ? 1 : 0, false});
+    for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru}) {
+        gc::Texts t = texts();
+        t.kinds[0] = settings::tr(l, Text::GuildWPassive);
+        t.kinds[1] = settings::tr(l, Text::GuildWAura);
+        t.kinds[2] = settings::tr(l, Text::GuildWActive);
+        t.sp = settings::tr(l, Text::GuildWSp);
+        for (int i = 0; i < 14; ++i) t.lines[i] = settings::tr(l, Text(int(Text::GuildWLine0) + i));
+        const gc::SkillsView v = gc::skillsView(gs::rows(all, 0, true, 0), gc::Show{}, t, true);
+        CHECK_EQ(v.rows.size(), size_t(14));
+        for (const gc::SkillRowV& r : v.rows) {
+            const std::string line = r.kind + " \xC2\xB7 " + r.info;
+            size_t letters = 0;
+            for (unsigned char c : line) letters += (c & 0xC0) != 0x80 ? 1 : 0;
+            if (letters > 54) std::printf("  %s: «%s» %zu letters\n", settings::langToken(l), line.c_str(), letters);
+            CHECK(!r.locked && letters <= 54);
+        }
+    }
 }

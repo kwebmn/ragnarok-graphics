@@ -41,6 +41,14 @@ const guildtabs::Position* positionOf(const guildtabs::Data& d, int id) {
     return nullptr;
 }
 
+bool blank(const std::string& s) { return s.find_first_not_of(' ') == std::string::npos; }
+
+// 3.0.27-beta.2 (Plague.Corp: two positions with no name, 45 people): a position's words - its name; none, its number
+// as the game counts them («Посада 20» for the 19th)
+std::string nameOf(const guildtabs::Position& p, const Texts& t) {
+    return blank(p.name) ? fmt(t.positionNumber, {std::to_string(p.id + 1)}) : p.name;
+}
+
 std::string rightsOf(const guildtabs::Position& p, const Texts& t) {
     std::string r;
     if (p.invite) r = t.invite;
@@ -260,10 +268,11 @@ InfoView infoView(const Info& g, const std::vector<Member>& members, const guild
     const int n = castles(g.territory);
     v.facts.push_back(
         FactV{t.castles, n > 0 ? std::to_string(n) : n == 0 || g.territory.empty() ? t.none : g.territory, false});
-    for (const guildtabs::Member& x : d.members)  // the player's own position's tax, once both lists came
-        if (!sh.me.empty() && x.name == sh.me)
+    // the player's own position's tax, once both lists came (3.0.27-beta.2: and its rights and tax, 0x0160)
+    for (const guildtabs::Member& x : d.members)
+        if (d.rightsSeen && !sh.me.empty() && x.name == sh.me)
             if (const guildtabs::Position* p = positionOf(d, x.position))
-                v.facts.push_back(FactV{t.yourTax, fmt(t.yourTaxValue, {std::to_string(p->tax), p->name}), false});
+                v.facts.push_back(FactV{t.yourTax, fmt(t.yourTaxValue, {std::to_string(p->tax), nameOf(*p, t)}), false});
     v.alliances = d.alliancesSeen;
     for (const guildtabs::Alliance& a : d.alliances) (a.enemy ? v.enemies : v.allies).push_back(a.name);
     v.alliesLabel = t.allies;
@@ -368,7 +377,7 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
         r.name = m.name;
         r.job = m.job;
         r.level = std::to_string(m.level);
-        r.position = !m.title.empty() ? m.title : p ? p->name : kDash;
+        r.position = !blank(m.title) ? m.title : p ? nameOf(*p, t) : kDash;
         r.given = x && d.membersSeen ? percent(x->exp, all) : kDash;
         r.online = m.online;
         r.focus = &m == chosen;
@@ -386,8 +395,13 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
             (chosen->online ? t.inGame : t.away);
     const guildtabs::Member* x = listed(d, *chosen);
     const guildtabs::Position* p = x ? positionOf(d, x->position) : nullptr;
-    c.position = p ? p->name + " \xE2\x80\x94 " + rightsOf(*p, t) + kDot + std::to_string(p->tax) + " %"
-                   : !chosen->title.empty() ? chosen->title : kDash;
+    // 3.0.27-beta.2: its rights and tax once 0x0160 came («без прав · 0 %» before it, a guild's real 5 %)
+    if (!p)
+        c.position = !blank(chosen->title) ? chosen->title : kDash;
+    else if (!d.rightsSeen)
+        c.position = nameOf(*p, t);
+    else
+        c.position = nameOf(*p, t) + " \xE2\x80\x94 " + rightsOf(*p, t) + kDot + std::to_string(p->tax) + " %";
     if (x && d.membersSeen) {
         int rank = 1;
         for (const guildtabs::Member& o : d.members) rank += o.exp > x->exp ? 1 : 0;
@@ -397,7 +411,7 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
     }
     if (sh.me.empty() || chosen->name != sh.me) {
         const std::string words[kActs] = {t.whisper, t.party, t.friendly,
-                                          fmt(t.setPosition, {p ? p->name : chosen->title}), t.expel};
+                                          fmt(t.setPosition, {p ? nameOf(*p, t) : chosen->title}), t.expel};
         for (int a = 0; a < kActs; ++a)
             if ((acts >> a & 1) && (a < int(Act::Position) || master)) c.actions.push_back({a, words[a]});
     }
@@ -406,6 +420,19 @@ MembersView membersView(const Info& g, const std::vector<Member>& members, const
 }
 
 // ---- «Посади»
+Does doesFor(Act a, bool master) {
+    switch (a) {
+        case Act::Whisper: return Does::Whisper;
+        case Act::Party: return Does::PartyInvite;
+        case Act::Friend: return Does::FriendRequest;
+        case Act::Position: return master ? Does::GameMembersWindow : Does::Nothing;
+        case Act::Expel: return Does::Nothing;  // the game's own window expels («Посада й вигнання…»)
+    }
+    return Does::Nothing;
+}
+
+bool hideGameWindow(bool on, bool deleted, int tab, bool editing) { return on && (deleted || !gameDrawn(tab, editing)); }
+
 PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Texts& t) {
     PositionsView v;
     for (const std::string* h : {&t.colPosition, &t.colRights, &t.colTax, &t.colPeople}) v.heads.push_back(HeadV{*h});
@@ -422,10 +449,10 @@ PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Text
         }
         PositionRowV r;
         r.id = p.id;
-        r.name = p.name;
-        if (p.invite) r.rights.push_back(t.invite);
-        if (p.expel) r.rights.push_back(t.expelRight);
-        r.tax = std::to_string(p.tax) + " %";
+        r.name = nameOf(p, t);
+        if (d.rightsSeen && p.invite) r.rights.push_back(t.invite);
+        if (d.rightsSeen && p.expel) r.rights.push_back(t.expelRight);
+        r.tax = d.rightsSeen ? std::to_string(p.tax) + " %" : kDash;
         r.people = d.membersSeen ? std::to_string(people[i]) : kDash;
         r.focus = p.id == sh.position;
         r.hot = sh.hover.part == Part::Position && sh.hover.index == p.id;
@@ -438,9 +465,9 @@ PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Text
     }
     if (folded > 0) v.folded = fmt(t.folded, {std::to_string(folded)});
     if (chosen) {
-        v.sideName = chosen->name;
-        v.sideRights = rightsOf(*chosen, t);
-        v.sideTax = std::to_string(chosen->tax) + " %";
+        v.sideName = nameOf(*chosen, t);
+        v.sideRights = d.rightsSeen ? rightsOf(*chosen, t) : kDash;
+        v.sideTax = d.rightsSeen ? std::to_string(chosen->tax) + " %" : kDash;
         int n = 0;
         for (const guildtabs::Member& x : d.members) n += x.position == chosen->id ? 1 : 0;
         v.sidePeople = d.membersSeen ? fmt(t.peopleOn, {std::to_string(n)}) : "";
@@ -449,7 +476,7 @@ PositionsView positionsView(const guildtabs::Data& d, const Show& sh, const Text
     v.editWord = t.edit;
     v.editNote = t.editNote;
     v.editHot = sh.hover.part == Part::Edit;
-    v.noRights = t.noRights;
+    v.noRights = d.rightsSeen ? t.noRights : kDash;  // 3.0.27-beta.2: unknown until 0x0160
     v.rightsLabel = t.colRights;
     v.taxLabel = t.colTax;
     return v;
@@ -467,14 +494,15 @@ ExpelledView expelledView(const guildtabs::Data& d, const Show& sh, const Texts&
     const int first = std::clamp(sh.first[int(Tab::Expelled)], 0, std::max(0, int(d.expelled.size()) - kExpelledRows));
     for (int i = first; i < int(d.expelled.size()) && i < first + kExpelledRows; ++i) {
         const guildtabs::Expelled& e = d.expelled[size_t(i)];
-        v.rows.push_back(
-            ExpelledRowV{e.name, e.reason, i == chosen, sh.hover.part == Part::Expelled && sh.hover.index == i});
+        v.rows.push_back(ExpelledRowV{e.name, blank(e.reason) ? kDash : e.reason, i == chosen,
+                                      sh.hover.part == Part::Expelled && sh.hover.index == i});
     }
     if (!d.expelled.empty()) {
         const guildtabs::Expelled& e = d.expelled[size_t(chosen)];
         v.sideName = e.name;
-        v.sideAccount = e.account;
-        v.sideReason = e.reason;
+        // 3.0.27-beta.2: the server writes «dummy» for every one's account (uAthena int_guild.c) - none shown
+        v.sideAccount = e.account == "dummy" ? "" : e.account;
+        v.sideReason = blank(e.reason) ? kDash : e.reason;
     }
     return v;
 }

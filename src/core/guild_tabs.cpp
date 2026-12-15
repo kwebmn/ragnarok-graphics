@@ -39,6 +39,7 @@ bool read(Data& d, const uint8_t* p, size_t size) {
                 q.expel = (mode & 0x10) != 0;
                 q.tax = int(u32(p, at + 12));
             }
+            d.rightsSeen = true;
             break;
         case 0x162:
             if (len < 6) return false;
@@ -96,5 +97,7 @@ std::string skillName(int id) {
     const int i = id - 10000;
     return i >= 0 && i < int(sizeof kNames / sizeof kNames[0]) ? kNames[i] : "";
 }
+
+std::vector<uint8_t> rightsAsk() { return {0x4F, 0x01, 0x02, 0x00, 0x00, 0x00}; }
 
 }  // namespace uagfx::guildtabs

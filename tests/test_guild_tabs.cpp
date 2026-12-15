@@ -174,3 +174,23 @@ TEST(guild_tabs_skill_kind_alliances_and_members) {
         CHECK(!d.members[1].online && d.members[1].position == 3 && d.members[1].exp == 1200u);
     }
 }
+
+// 3.0.27-beta.2: the positions' rights and tax known once 0x0160 came (0x0166 names them alone); the card asks for
+// them itself - the packet 0x014f, its kind 2 (what the game's «Посади» asks: uAthena clif_parse_GuildRequestInfo)
+TEST(guild_tabs_rights_known_once_0x0160_came) {
+    guildtabs::Data d;
+    std::vector<uint8_t> names(4 + 28, 0);
+    names[0] = 0x66, names[1] = 0x01, names[2] = uint8_t(names.size());
+    names[4 + 0] = 19;
+    names[4 + 4] = 'X';
+    CHECK(guildtabs::read(d, names.data(), names.size()));
+    CHECK(!d.rightsSeen);
+    std::vector<uint8_t> info(4 + 16, 0);
+    info[0] = 0x60, info[1] = 0x01, info[2] = uint8_t(info.size());
+    info[4] = 19, info[8] = 0x11, info[16] = 5;
+    CHECK(guildtabs::read(d, info.data(), info.size()));
+    CHECK(d.rightsSeen);
+    CHECK(d.positions.size() == 1 && d.positions[0].invite && d.positions[0].expel && d.positions[0].tax == 5);
+    const std::vector<uint8_t> ask = guildtabs::rightsAsk();
+    CHECK(ask == std::vector<uint8_t>({0x4F, 0x01, 0x02, 0x00, 0x00, 0x00}));
+}

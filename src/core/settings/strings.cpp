@@ -10612,7 +10612,7 @@ constexpr Entry kTexts[] = {
      "+1 DEX за рівень своїм поруч з майстром",
      "+1 DEX за уровень своим рядом с мастером"},
     {Text::GuildWLine10,
-     "+5 STR, INT and DEX to guildmates for 1 min",
+     "+5 STR, INT, DEX to guildmates, 1 min",
      "+5 STR, INT і DEX своїм на 1 хв",
      "+5 STR, INT и DEX своим на 1 мин"},
     {Text::GuildWLine11,
@@ -11246,6 +11246,7 @@ constexpr Entry kTexts[] = {
      "NPC-бафер (Blessing Master в Пронтере) показывает каст Assumptio раньше, чем даёт статус, и игра снимает "
      "свечение, как только приходит статус, — остаётся только значок. Когда включено, свечение держится, пока "
      "действует Assumptio. Выключено — как в игре."},
+    {Text::GuildWPositionNumber, "Position {1}", "Посада {1}", "Должность {1}"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
