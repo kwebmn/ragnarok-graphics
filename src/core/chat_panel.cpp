@@ -467,6 +467,9 @@ Line fromGame(Source asked, const std::string& gameText, uint32_t colorRef, cons
             if (in && who == kServerWhisper) {
                 l.kind = Kind::System;
                 l.spans = {Span{text, kWhisper, false, false}};
+                // 3.0.26-beta.36 (the night login's MCP check 15.12 05:04): the server's notice - an event, in «Події»
+                // and in «Усі» with the login's short lines; its head made it 46 letters, over the short lines' 40
+                l.event = true;
                 l.classic = written("", 0, game);
                 return l;
             }
