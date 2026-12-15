@@ -34,6 +34,12 @@ int nextChannel(int mode, bool party, bool guild) {
 
 bool canSend(int mode, bool party, bool guild) { return (mode != 1 || party) && (mode != 2 || guild); }
 
+int tabChannel(Tab tab, bool party, bool guild) {
+    if (tab == Tab::Party && party) return 1;
+    if (tab == Tab::Guild && guild) return 2;
+    return -1;
+}
+
 void LineHistory::sent(const std::string& line) {
     at_ = -1;
     draft_.clear();

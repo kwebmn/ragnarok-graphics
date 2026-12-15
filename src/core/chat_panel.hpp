@@ -383,6 +383,10 @@ constexpr size_t kHistoryLines = 50;
 // guild mode (1, 2) as near words when the character has none. Tab's next channel - the party only in one, the guild
 // only in one, then 3: the whisper's name; a line in a mode the character has no such channel for is not sent
 int nextChannel(int mode, bool party, bool guild);
+// 3.0.27-beta.1 (the owner 15.12: «гильдчат кажется не работает если нажать на вкладку гильдия» - the words typed
+// there went to those near): the channel a click on a fixed tab turns the line to - 1 «Група» with a party, 2
+// «Гільдія» with a guild (as a person's tab turns it to their whisper); -1 keep it
+int tabChannel(Tab tab, bool party, bool guild);
 bool canSend(int mode, bool party, bool guild);
 class LineHistory {
 public:

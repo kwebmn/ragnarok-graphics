@@ -130,14 +130,10 @@ bool pickupEcho(const std::string& pushed, const std::string& itemName) {
     return true;
 }
 
-bool mergeEvent(chatpanel::Line& last, const chatpanel::Line& next) {
-    if (!last.event || !next.event || last.kind != chatpanel::Kind::System || next.kind != chatpanel::Kind::System)
-        return false;
-    if (last.repeat != 1 || next.repeat != 1 || next.ms < last.ms || next.ms - last.ms > kMergeMs) return false;
-    const size_t mine = letters(wordsOf(last)), theirs = letters(wordsOf(next));
-    if (theirs > kShortLetters || mine + 3 + theirs > kMergedLetters) return false;
-    last.spans.push_back(chatpanel::Span{" \xC2\xB7 ", chatpanel::kFaint, false, false});
-    for (const chatpanel::Span& sp : next.spans) last.spans.push_back(sp);
+bool sameAgain(chatpanel::Line& last, const chatpanel::Line& next) {
+    if (next.kind == chatpanel::Kind::Battle || last.kind != next.kind || last.who != next.who) return false;
+    if (next.ms < last.ms || next.ms - last.ms >= 60000 || wordsOf(last) != wordsOf(next)) return false;
+    ++last.repeat;
     last.ms = next.ms;
     return true;
 }
