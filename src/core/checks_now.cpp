@@ -9,7 +9,9 @@ namespace uagfx::checksnow {
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
         // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»)
-        {"guild_member_card_27b4", "3.0.27-beta.4", "interface.guild",
+        // 3.0.27-beta.6 (the laptop 15.12, the owner's «ок»): one not in the game - no whisper, party or friend; the
+        // window too tall for its place in the middle
+        {"guild_member_card_27b6", "3.0.27-beta.6", "interface.guild",
          {"Guild: position and expelling on a member's card",
           "Гільдія: посада й вигнання в картці учасника",
           "Гильдия: должность и изгнание в карточке участника"},
@@ -17,32 +19,50 @@ const std::vector<Check>& all() {
           "opens the positions with their rights and tax (a choice changes the position at once). Anyone whose "
           "position has «Expel»: «Expel from the guild…» on others' cards (never the master's); on your own card "
           "«Leave the guild…». Those ask at the window's foot, the reason optional - «Cancel» or Esc goes back. No "
-          "old grey window of the game opens.",
+          "old grey window of the game opens. A member not in the game: no «Write», «Invite to the party», «Add to "
+          "friends» (the server answers each «not online»); «Expel from the guild…» and the box stay. At 125 % on a "
+          "1080 screen the window stands in the middle, room over it and under it.",
           "Alt+G — «Учасники», клацніть рядок учасника. Майстер: під ім'ям поле з посадою — клік відкриває посади з "
           "їхніми правами й податком (вибір одразу змінює посаду). Кожен, чия посада має «Вигнання»: «Вигнати з "
           "гільдії…» в картках інших (ніколи — майстра); у своїй картці «Вийти з гільдії…». Вони питають унизу "
-          "вікна, причина не обов'язкова — «Скасувати» чи Esc повертає. Старе сіре вікно гри не відкривається.",
+          "вікна, причина не обов'язкова — «Скасувати» чи Esc повертає. Старе сіре вікно гри не відкривається. "
+          "Учасник не в грі: немає «Написати», «Запросити в групу», «У друзі» (сервер на кожну відповідає «не в "
+          "грі»); «Вигнати з гільдії…» і поле лишаються. На 125 % і екрані 1080 вікно стоїть посередині, місце "
+          "і над ним, і під ним.",
           "Alt+G — «Участники», щёлкните строку участника. Мастер: под именем поле с должностью — щелчок открывает "
           "должности с их правами и налогом (выбор сразу меняет должность). Каждый, чья должность имеет «Изгнание»: "
           "«Изгнать из гильдии…» в карточках других (никогда — мастера); в своей карточке «Покинуть гильдию…». Они "
           "спрашивают внизу окна, причина необязательна — «Отмена» или Esc возвращает. Старое серое окно игры не "
-          "открывается."}},
-        {"guild_positions_27b5", "3.0.27-beta.5", "interface.guild",
+          "открывается. Участник не в игре: нет «Написать», «Пригласить в группу», «В друзья» (сервер на каждую "
+          "отвечает «не в игре»); «Изгнать из гильдии…» и поле остаются. На 125 % и экране 1080 окно стоит "
+          "посередине, место и над ним, и под ним."}},
+        {"guild_positions_27b6", "3.0.27-beta.6", "interface.guild",
          {"Guild: the master's position editor",
           "Гільдія: редактор посад майстра",
           "Гильдия: редактор должностей мастера"},
          {"The master: Alt+G - «Positions», click a position, then «Change»: in the side its name, the «Invite» and "
           "«Expel» switches with their words, the tax with - and + (0-50 %), «Save» and «Cancel». The list's head "
-          "has «Rights»; a long name ends with «…». The master's own position: the name and the tax only. Esc or "
-          "«Cancel» changes nothing.",
+          "has «Rights»; a long name ends with «…»; «no rights» reads on the picked row too. The master's own "
+          "position: the name and the tax only. Esc or «Cancel» changes nothing.",
           "Майстер: Alt+G — «Посади», клацніть посаду, тоді «Змінити»: збоку її назва, перемикачі «Запрошення» й "
           "«Вигнання» зі своїми словами, податок з – і + (0–50 %), «Зберегти» й «Скасувати». У шапці списку є "
-          "«Права»; довга назва закінчується «…». Посада самого майстра: лише назва й податок. Esc чи «Скасувати» "
-          "нічого не змінюють.",
+          "«Права»; довга назва закінчується «…»; «без прав» читається й у вибраному рядку. Посада самого майстра: "
+          "лише назва й податок. Esc чи «Скасувати» нічого не змінюють.",
           "Мастер: Alt+G — «Должности», щёлкните должность, затем «Изменить»: сбоку её название, переключатели "
           "«Приглашение» и «Изгнание» со своими словами, налог с – и + (0–50 %), «Сохранить» и «Отмена». В шапке "
-          "списка есть «Права»; длинное название заканчивается «…». Должность самого мастера: только название и "
-          "налог. Esc или «Отмена» ничего не меняют."}},
+          "списка есть «Права»; длинное название заканчивается «…»; «без прав» читается и в выбранной строке. "
+          "Должность самого мастера: только название и налог. Esc или «Отмена» ничего не меняют."}},
+        // 3.0.27-beta.6 (the laptop's ui check 15.12: the white icons 2.81 on the blue at 0.86 over the white line)
+        {"chat_round_buttons_27b6", "3.0.27-beta.6", "interface.chat_look",
+         {"Chat «Classic»: solid blue round buttons",
+          "Чат «Класичний»: суцільні сині круглі кнопки",
+          "Чат «Классический»: сплошные синие круглые кнопки"},
+         {"The chat's look «Classic»: the round buttons at the white line's right (the whispered list, the "
+          "channels) solid blue, their white icons clear; under the mouse a deeper blue, open the deepest.",
+          "Вигляд чату «Класичний»: круглі кнопки праворуч на білому рядку (з ким шепотілися, канали) суцільно "
+          "сині, білі значки на них чіткі; під мишею синій глибший, відкрита — найглибший.",
+          "Вид чата «Классический»: круглые кнопки справа на белой строке (с кем шептались, каналы) сплошные "
+          "синие, белые значки на них чёткие; под мышью синий глубже, открытая — самый глубокий."}},
         {"interface_size_windows_27b5", "3.0.27-beta.5", "interface.size",
          {"Interface: «Auto» size by the Windows scale",
           "Інтерфейс: розмір «Авто» за масштабом Windows",
