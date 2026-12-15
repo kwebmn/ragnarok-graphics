@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.26-beta.30 — what's new · 2026-12-15
+
+- Fixed: your own words no longer count as new in the chat: a whisper you sent lit a number on «Whisper», your own line in the party or the guild - on «Party» or «Guild». Only the others' lines count now.
+
 # uaRO Graphics 3.0.26-beta.29 — what's new · 2026-12-15
 
 - Fixed: in the walk mode (the ` key) Tab out of a whisper's name field left the chat's line - it went grey and the letters typed next walked the character. Now Tab puts the caret into the words with the line open: type them and Enter sends the whisper. (Enter in the name field with no words still leaves the line and keeps the name; the next Enter opens the words.)
