@@ -482,6 +482,10 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceHeadBarTicks, Text::InterfaceHeadBarTicksHint, ""},  // 3.0.27-beta.12 (idea 8)
         {"interface", "head_bar_hide_full", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceHeadBarHideFull, Text::InterfaceHeadBarHideFullHint, ""},  // 3.0.27-beta.12 (idea 8)
+        {"interface", "target_of_target", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTargetOfTarget, Text::InterfaceTargetOfTargetHint, ""},  // 3.0.27-beta.12 (idea 17)
+        {"interface", "boss_frame", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceBossFrame, Text::InterfaceBossFrameHint, ""},  // 3.0.27-beta.12 (idea 17)
         {"interface", "party_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, ""},  // 3.0.27-beta.10 (#292)
         {"interface", "names_monsters", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1936,6 +1940,8 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.head_bar_numbers") return c.headBarNumbers ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
     if (k == "interface.head_bar_ticks") return c.headBarTicks ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
     if (k == "interface.head_bar_hide_full") return c.headBarHideFull ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
+    if (k == "interface.target_of_target") return c.targetOfTarget ? "1" : "0";      // 3.0.27-beta.12 (idea 17)
+    if (k == "interface.boss_frame") return c.bossFrame ? "1" : "0";                 // 3.0.27-beta.12 (idea 17)
     if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)
     if (k == "interface.names_monsters") return c.namesMonsters ? "1" : "0";           // 3.0.27-beta.11 (idea 9)
     if (k == "interface.names_npcs") return c.namesNpcs ? "1" : "0";

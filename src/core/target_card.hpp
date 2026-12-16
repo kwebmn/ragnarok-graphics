@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "core/window_panel.hpp"
@@ -38,6 +40,12 @@ struct Data {
     // 3.0.25-beta.23 (RO Classic+ 7): a pet-to-be's taming chance now, hundredths of a per cent as the server counts
     // it (core/chances; [interface] taming_chance); -1 not shown
     int taming = -1;
+    // 3.0.27-beta.12 (RO Classic+ idea 17): [interface] boss_frame - its distance in cells (-1 not shown) and its rank
+    // for the frame (0 none, 1 a boss violet, 2 an MVP gold); [interface] target_of_target - whom it hits («вас», a
+    // name; "" not shown)
+    int cells = -1;
+    int frame = 0;
+    std::string whom;
 };
 struct Texts {
     std::string weak;   // «Слабкий до: {1}»
@@ -47,6 +55,8 @@ struct Texts {
     std::string attack, next;  // 3.0.11-beta.86: «Атака», «Інша ціль»
     std::string kills;         // 3.0.25-beta.22: «вбито {1}» ("" not said)
     std::string taming;        // 3.0.25-beta.23: «приручення {1}» ("" not said)
+    std::string cells;         // 3.0.27-beta.12 (idea 17): «за {1} кл.» ("" not said)
+    std::string whom;          // «б'є {1}» ("" not said)
 };
 // «Lv 12», the kills after it («Lv 12 · вбито 1 234») while they are shown
 std::string levelText(const Data& d, const Texts& t);
@@ -84,5 +94,31 @@ struct Weakness {
     std::vector<int> heals;
 };
 Weakness weakness(int element, int level, size_t most = 3);
+
+// 3.0.27-beta.12 (RO Classic+ idea 17, «Цель цели»): each monster's last hit and whom it hit (0x008a, 0x01de, 0x0114
+// by their source) - whom it hits now: that one within kWhomMs
+constexpr uint64_t kWhomMs = 5000;
+constexpr size_t kMostHeard = 512;
+class Hits {
+public:
+    void heard(uint32_t source, uint32_t target, uint64_t nowMs);
+    uint32_t whom(uint32_t source, uint64_t nowMs) const;  // 0 none
+    void forget(uint32_t id);                              // out of sight, or dead
+    void clear();                                          // another map
+    size_t size() const { return last_.size(); }
+
+private:
+    std::unordered_map<uint32_t, std::pair<uint32_t, uint64_t>> last_;  // source: its target, when
+};
+// The cells between two, as the server counts a reach: the longer of the two sides
+int cellsApart(int ax, int ay, int bx, int by);
+// 3.0.27-beta.12 («рамка босса»): the one in sight the card shows with no target of its own - an MVP before a boss,
+// the nearer first; 0 none (no boss in sight)
+struct Seen {
+    uint32_t id = 0;
+    int rank = 0;  // 0 plain, 1 a boss, 2 an MVP
+    int cells = 0;
+};
+uint32_t bossToShow(const std::vector<Seen>& seen);
 
 }  // namespace uagfx::targetcard

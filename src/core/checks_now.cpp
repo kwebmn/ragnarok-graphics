@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.12 (RO Classic+ idea 17): whom the target hits, the boss's frame
+        {"target_whom_27b12", "3.0.27-beta.12", "interface.boss_frame",
+         {"Whom your target hits, the boss frame", "Кого б'є ціль, рамка боса", "Кого бьёт цель, рамка босса"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›»: «Whom your target hits» - fight a monster with someone: "
+          "the card's line says hits you or hits the player's name; «Boss frame» - near an MVP or a boss with no "
+          "target: the card shows it by itself, framed gold or violet, its distance in cells. uaro-graphics.log: "
+          "«target: ... hits ...», «target: no target - the MVP ... shown».",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›»: «Кого б'є ваша ціль» — бийте монстра разом з кимось: у "
+          "картці рядок б'є вас або б'є ім'я гравця; «Рамка боса» — біля MVP чи боса без цілі картка сама показує "
+          "його в золотій чи фіолетовій рамці з відстанню в клітинках. uaro-graphics.log: «target: ... hits ...», "
+          "«target: no target - the MVP ... shown».",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›»: «Кого бьёт ваша цель» — бейте монстра вместе с кем-то: в "
+          "карточке строка бьёт вас или бьёт имя игрока; «Рамка босса» — возле MVP или босса без цели карточка сама "
+          "показывает его в золотой или фиолетовой рамке с расстоянием в клетках. uaro-graphics.log: «target: ... "
+          "hits ...», «target: no target - the MVP ... shown»."}},
         // 3.0.27-beta.12 (RO Classic+ idea 8): the bars over the heads
         {"head_bars_27b12", "3.0.27-beta.12", "interface.head_bar_self",
          {"Bars over the heads", "Смужки над головами", "Полоски над головами"},

@@ -752,6 +752,8 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("head_bar_numbers", &Config::headBarNumbers);  // 3.0.27-beta.12 (idea 8)
     flagAtOnce("head_bar_ticks", &Config::headBarTicks);  // 3.0.27-beta.12 (idea 8)
     flagAtOnce("head_bar_hide_full", &Config::headBarHideFull);  // 3.0.27-beta.12 (idea 8)
+    flagAtOnce("target_of_target", &Config::targetOfTarget);  // 3.0.27-beta.12 (idea 17)
+    flagAtOnce("boss_frame", &Config::bossFrame);              // 3.0.27-beta.12 (idea 17)
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);

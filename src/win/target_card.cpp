@@ -1,5 +1,6 @@
 #include "win/target_card.hpp"
 #include "win/chances_watch.hpp"
+#include "win/code_page.hpp"
 #include "win/collection_watch.hpp"
 #include "win/game_memory.hpp"
 #include "win/own_windows.hpp"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <string>
 #include <variant>
@@ -80,6 +82,17 @@ struct State {
     int told = 0;
     ULONGLONG shownAt = 0, goneAt = 0;  // 3.0.11-beta.46: the concept's motion - it fades in and out, 4 px
     bool uiShown = false;  // 3.0.18-beta.18: drawn by uaUI this frame
+    // 3.0.27-beta.12 (RO Classic+ idea 17): whom each monster hits, the names heard (0x0095, 0x0195) to say whom, the
+    // one to ask the server's name of; the one the card shows (the target, or a boss in sight with no target)
+    bool whomOn = false, bossOn = false;
+    tc::Hits hits;
+    std::string hitsMap;
+    std::map<uint32_t, std::string> heardNames;  // the game's code page
+    uint32_t whomAsk = 0;
+    std::map<uint32_t, ULONGLONG> askedAt;
+    uint32_t shownId = 0, bossTold = 0;
+    unsigned codePage = 1251;
+    int whomTold = 0, askTold = 0;
 };
 
 State& state() {
@@ -164,7 +177,9 @@ tc::Texts texts() {
                      settings::tr(l, settings::Text::TargetYourBar),  // 3.0.11-beta.68
                      settings::tr(l, settings::Text::TargetPadAttack), settings::tr(l, settings::Text::TargetPadNext),
                      settings::tr(l, settings::Text::TargetKills),    // 3.0.25-beta.22
-                     settings::tr(l, settings::Text::TargetTaming)};  // 3.0.25-beta.23
+                     settings::tr(l, settings::Text::TargetTaming),   // 3.0.25-beta.23
+                     settings::tr(l, settings::Text::TargetCells),    // 3.0.27-beta.12 (idea 17)
+                     settings::tr(l, settings::Text::TargetWhom)};
 }
 
 bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
@@ -240,7 +255,7 @@ void describe(tc::Data& d, const refindex::Mob& m, int id) {
 
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="tc away" data-model="target" data-style-width="w + 'px'">
-<div class="card" data-event-click="open()">
+<div class="card" data-event-click="open()" data-class-mvp="frame == 2" data-class-boss="frame == 1">
  <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
  <div class="round"><img data-if="pic != ''" data-attr-src="pic"/></div>
  <div class="mid">
@@ -269,6 +284,7 @@ struct Ui {
     // 3.0.18-beta.62 (R-BK5SWP «border-color: ;»): never an empty style value, even before the first fill
     Rml::String ecol = "#00000000", eedge = "#00000000", ebg = "#00000000";
     int hp = -1;
+    int frame = 0;  // 3.0.27-beta.12 (idea 17): 1 a boss's violet frame, 2 an MVP's gold
     float hpBar = 0;  // 3.0.18-beta.58: the bar's shown share (gliding with [interface] uaui_motion)
     uiglide::Glide hpGlide;
     Rml::String glidFor;
@@ -332,6 +348,7 @@ bool uiFrame(State& s) {
             m.Bind("eedge", &u.eedge);
             m.Bind("ebg", &u.ebg);
             m.Bind("hp", &u.hp);
+            m.Bind("frame", &u.frame);  // 3.0.27-beta.12 (idea 17)
             m.Bind("hp_bar", &u.hpBar);
             m.Bind("pic", &u.pic);
             m.Bind("book", &u.book);
@@ -344,11 +361,11 @@ bool uiFrame(State& s) {
             m.Bind("lines", &u.lines);
             m.BindEventCallback("close", [](Rml::DataModelHandle, Rml::Event& e, const Rml::VariantList&) {
                 State& s = state();  // 3.0.18-beta.120: ✕ - hidden till the next target
-                s.dismissed = s.target;
+                s.dismissed = s.shownId ? s.shownId : s.target;  // 3.0.27-beta.12: a boss in sight too
                 e.StopPropagation();
                 if (s.told < 40) {
                     ++s.told;
-                    LOG_INFO("target: the card closed by its ✕ for the actor %u", s.target);
+                    LOG_INFO("target: the card closed by its ✕ for the actor %u", s.dismissed);
                 }
             });
             m.BindEventCallback("open", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
@@ -367,6 +384,8 @@ bool uiFrame(State& s) {
     const std::string key = std::to_string(s.mob) + ';' + std::to_string(s.data.hp) + ';' +
                             std::to_string(s.data.kills) + ';' +  // 3.0.25-beta.22
                             std::to_string(s.data.taming) + ';' +  // 3.0.25-beta.23
+                            std::to_string(s.data.frame) + ';' + std::to_string(s.data.cells) + ';' +  // .27-beta.12
+                            s.data.whom + ';' +
                             (s.data.picture ? "p" : "") + (s.data.pad ? (s.data.padSony ? "S" : "X") : "") + ';' +
                             std::to_string(s.layout.w) + '#' + std::to_string(uistyle::generation());
     if (key != u.key) {
@@ -380,6 +399,7 @@ bool uiFrame(State& s) {
         u.eedge = colourOf(d.elementRgb, 153);  // its edge 0.6, its ground 0.22, as the picture's
         u.ebg = colourOf(d.elementRgb, 56);
         u.hp = d.hp;
+        u.frame = d.frame;  // 3.0.27-beta.12 (idea 17)
         u.pad = d.pad && !t.attack.empty();
         u.attack = t.attack;
         u.next = t.next;
@@ -445,8 +465,17 @@ void packet(const packets::Event& e) {
     if (const auto* n = std::get_if<packets::ActorName>(&e)) {  // 3.0.24-beta.137: for realClass
         if (s.names.size() > 512) s.names.clear();
         s.names[n->id] = n->name;
+        if (s.heardNames.size() > 512) s.heardNames.clear();  // 3.0.27-beta.12 (idea 17): to say whom it hits
+        s.heardNames[n->id] = n->name;
         return;
     }
+    if (const auto* a = std::get_if<packets::ActorInfo>(&e)) {  // 3.0.27-beta.12: a player's name (0x0195)
+        if (s.heardNames.size() > 512) s.heardNames.clear();
+        if (!a->name.empty()) s.heardNames[a->id] = a->name;
+        return;
+    }
+    if (const auto* h = std::get_if<packets::Hit>(&e)) s.hits.heard(h->source, h->target, GetTickCount64());
+    if (const auto* v = std::get_if<packets::Vanish>(&e)) s.hits.forget(v->id);
     const uint32_t me = own();
     if (!me) return;
     const ULONGLONG now = GetTickCount64();
@@ -471,22 +500,64 @@ void packet(const packets::Event& e) {
 
 void prefer(uint32_t id) { state().preferred = id; }
 
+// 3.0.27-beta.12 (RO Classic+ idea 17): the name of the one the card's monster hits, not heard yet - asked of the
+// server by the game's own request (FUN_00560650: thiscall, the game mode, the actor's id), as the HP bars and the
+// names on the screen ask; the same one again after 5 s
+constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kAskName = 0x560650;
+const uint8_t kAskNameCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x24, 0x8B, 0x45,
+                                0x08, 0x53, 0x56, 0x57, 0x85, 0xC0, 0x8B, 0xF9};
+using AskNameFn = void(__attribute__((thiscall)) *)(uint32_t mode, uint32_t id);
+
+void beforeGameDraw() {
+    State& s = state();
+    const uint32_t id = s.whomAsk;
+    s.whomAsk = 0;
+    if (!id || s.heardNames.count(id)) return;
+    const ULONGLONG now = GetTickCount64();
+    if (const auto a = s.askedAt.find(id); a != s.askedAt.end() && now - a->second < 5000) return;
+    static int known = -1;
+    if (known < 0) {
+        uint8_t have[sizeof kAskNameCode] = {};
+        known = readGame(kAskName, have, sizeof have) && std::memcmp(have, kAskNameCode, sizeof have) == 0 ? 1 : 0;
+        if (!known) LOG_INFO("target: the game's name request is not where this build has it - no name asked");
+    }
+    const uint32_t mode = read32(kModeNow);
+    if (!known || !mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return;
+    if (s.askedAt.size() > 256) s.askedAt.clear();
+    s.askedAt[id] = now;
+    reinterpret_cast<AskNameFn>(uintptr_t(kAskName))(mode, id);
+    if (s.askTold < 5) {
+        ++s.askTold;
+        LOG_INFO("target: the name of %u (whom the target hits) asked of the server (the game's own request)", id);
+    }
+}
+
 uint32_t fighting() {
     const State& s = state();
     return s.target && GetTickCount64() - s.lastAt <= kForgetMs ? s.target : 0;
 }
 
-void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int targetHeight) {
+void frame(HWND game, bool on, bool padHints, bool whom, bool bossFrame, unsigned codePage, double k, int targetWidth,
+           int targetHeight) {
     State& s = state();
-    if (on != s.on) {
+    if (on != s.on || whom != s.whomOn || bossFrame != s.bossOn) {
         s.on = on;
-        LOG_INFO("target: [interface] target = %d", on ? 1 : 0);
+        s.whomOn = whom;
+        s.bossOn = bossFrame;
+        LOG_INFO("target: [interface] target = %d, target_of_target = %d, boss_frame = %d", on ? 1 : 0, whom ? 1 : 0,
+                 bossFrame ? 1 : 0);
     }
-    if (!on || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !inGameWorld()) {
+    s.codePage = codePage ? codePage : 1251;
+    s.shownId = 0;
+    if (!(on || bossFrame) || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !inGameWorld()) {
         hide(s);
         return;
     }
     const ULONGLONG now = GetTickCount64();
+    if (const std::string map = readGameMap(); map != s.hitsMap) {  // 3.0.27-beta.12: another map's monsters
+        s.hitsMap = map;
+        s.hits.clear();
+    }
     // 3.0.24-beta.116: the 3D view's lock first, kept while it is in the world
     if (s.preferred && classOf(s.preferred) >= 0) {
         if (s.preferred != s.target) {
@@ -497,22 +568,51 @@ void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int tar
         s.lastAt = now;
     }
     if (s.target && now - s.lastAt > kForgetMs) forget(s, "left alone");
+    // 3.0.27-beta.12 (RO Classic+ idea 17, [interface] boss_frame): the ranks for the frame; no target of its own - an
+    // MVP or a boss in sight (the pad's world's monsters), the nearer first
+    uint32_t ranksGen = 0;
+    const std::unordered_map<uint16_t, int>& ranks = mobhpwin::classRanks(ranksGen);
+    const auto rankOf = [&ranks](int cls) {
+        const auto r = cls > 0 ? ranks.find(uint16_t(cls)) : ranks.end();
+        return r == ranks.end() ? 0 : r->second;
+    };
+    int px = 0, py = 0, mapW = 0, mapH = 0;
+    const bool cell = bossFrame && readPlayerCell(px, py, mapW, mapH);
+    std::vector<uapad::runtime::MonsterCell> monsters;
+    if (bossFrame) monsters = uapad::runtime::monsterCells();
+    const bool targetHere = s.target && s.target != s.dismissed;
+    uint32_t boss = 0;
+    if (bossFrame && !targetHere) {
+        std::vector<tc::Seen> seen;
+        for (const uapad::runtime::MonsterCell& mc : monsters)
+            if (const int r = rankOf(mc.cls); r > 0 && mc.id != s.dismissed)
+                seen.push_back(tc::Seen{mc.id, r, cell ? tc::cellsApart(px, py, mc.x, mc.y) : 0});
+        boss = tc::bossToShow(seen);
+    }
+    const uint32_t shown = targetHere ? s.target : boss;
     const auto index = reference::index();
-    if (!s.target || !index || s.target == s.dismissed ||
+    if (!shown || !index ||
         ownwin::closed(closedwin::Window::Target)) {  // 3.0.18-beta.120: ✕ for this one; or closed by its icon
         hide(s);
         return;
     }
-    const int cls = classOf(s.target);
+    const int cls = classOf(shown);
     if (cls < 0) {
-        forget(s, "gone");
+        if (shown == s.target) forget(s, "gone");
         hide(s);
         return;
     }
     const auto m = index->mobs.find(cls);
-    if (m == index->mobs.end()) {  // a player, an NPC: not a monster's card
+    // a player, an NPC: not a monster's card; the card off - a boss's or an MVP's alone ([interface] boss_frame)
+    if (m == index->mobs.end() || (!on && rankOf(cls) == 0)) {
         hide(s);
         return;
+    }
+    s.shownId = shown;
+    if (boss && boss != s.bossTold) {
+        s.bossTold = boss;
+        LOG_INFO("target: no target - the %s %s (#%d, the actor %u) in sight shown ([interface] boss_frame)",
+                 rankOf(cls) == 2 ? "MVP" : "boss", m->second.name.c_str(), cls, boss);
     }
     const float scale = uistyle::partScale(k) * hudedit::sizeOf(hudlayout::Part::Target);  // 3.0.11-beta.75: its size
     s.k = float(k);
@@ -533,9 +633,33 @@ void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int tar
     const uapad::runtime::Look pad = padHints ? uapad::runtime::look() : uapad::runtime::Look{};  // 3.0.11-beta.86
     s.data.pad = pad.shown;
     s.data.padSony = pad.sony;
-    s.data.hp = mobhpwin::hp(s.target);  // 3.0.11-beta.95: its HP bar, from its name line's per cent
+    s.data.hp = mobhpwin::hp(shown);  // 3.0.11-beta.95: its HP bar, from its name line's per cent
     s.data.kills = collectionwatch::killsOf(cls);  // 3.0.25-beta.22: the kills of it for all time (-1 off)
     s.data.taming = chancewatch::taming(cls, s.data.hp);  // 3.0.25-beta.23: a pet-to-be's chance now (-1 off)
+    // 3.0.27-beta.12 (RO Classic+ idea 17): a boss's frame and its distance; whom it hits
+    s.data.frame = bossFrame ? rankOf(cls) : 0;
+    s.data.cells = -1;
+    if (s.data.frame > 0 && cell)
+        for (const uapad::runtime::MonsterCell& mc : monsters)
+            if (mc.id == shown) s.data.cells = tc::cellsApart(px, py, mc.x, mc.y);
+    s.data.whom.clear();
+    if (whom) {
+        const uint32_t hit = s.hits.whom(shown, now);
+        if (hit && hit == own()) {
+            s.data.whom = settings::tr(language(), settings::Text::TargetWhomYou);
+        } else if (hit) {
+            const auto n = s.heardNames.find(hit);
+            if (n != s.heardNames.end()) {
+                s.data.whom = utf8Of(widened(n->second, s.codePage));
+            } else {
+                s.whomAsk = hit;  // asked of the server inside the game's frame (beforeGameDraw)
+            }
+        }
+        if (!s.data.whom.empty() && s.whomTold < 10) {
+            ++s.whomTold;
+            LOG_INFO("target: %s hits %s ([interface] target_of_target)", m->second.name.c_str(), s.data.whom.c_str());
+        }
+    }
     // its place: the top middle, under the game's own windows standing there
     const tc::Texts t = texts();
     tc::Layout L = tc::layout(s.data, t, targetWidth / 2, int(std::lround(10 * scale)), scale, s.hover);
@@ -565,7 +689,7 @@ void frame(HWND game, bool on, bool padHints, double k, int targetWidth, int tar
     const std::string key = std::to_string(cls) + ';' + std::to_string(s.layout.w) + 'x' + std::to_string(s.layout.h) +
                             ';' + std::to_string(scale) + ';' + (hover ? "h" : "") + (hoverBook ? "b" : "") +
                             (s.data.picture ? "p" : "") + (s.data.pad ? (s.data.padSony ? "S" : "X") : "") + ';' +
-                            std::to_string(s.data.hp);
+                            std::to_string(s.data.hp) + ';' + std::to_string(s.data.cells) + ';' + s.data.whom;
     s.uiShown = uiFrame(s);  // 3.0.18-beta.18: by uaUI while [interface] uaui is on
     if (!s.uiShown) {
         if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()); drawn != s.key) {

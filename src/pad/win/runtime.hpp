@@ -58,6 +58,7 @@ void preferNpc(uint32_t id);
 struct MonsterCell {
     uint32_t id = 0;
     int x = 0, y = 0;
+    uint16_t cls = 0;  // 3.0.27-beta.12 (idea 17): its class as the server sends it (the boss's frame)
 };
 std::vector<MonsterCell> monsterCells();
 // 3.0.27-beta.11 (RO Classic+ idea 20, «Где вас видит сервер»): the cell the server has the character in (the pad's

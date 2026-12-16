@@ -2309,7 +2309,7 @@ std::vector<MonsterCell> monsterCells() {
     const uint32_t now = GetTickCount();
     for (const auto& [id, a] : w.actors())
         if (w.isMonster(a))
-            if (const std::optional<Cell> at = w.actorPos(id, now)) out.push_back(MonsterCell{id, at->x, at->y});
+            if (const std::optional<Cell> at = w.actorPos(id, now)) out.push_back(MonsterCell{id, at->x, at->y, a.cls});
     return out;
 }
 
