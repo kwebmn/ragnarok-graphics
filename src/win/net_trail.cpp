@@ -257,6 +257,10 @@ void tell(State& st, const nettrail::Drop& dropped) {
                  double(d.gapMs) / 1000.0, slept.c_str(), whole.c_str(),
                  d.stoodAt.empty() ? "(not known)" : d.stoodAt.c_str());
     }
+    // 3.0.27-beta.7: the server's nightly restart's minutes by Kyiv's clock, from Windows' UTC - the box's words then
+    SYSTEMTIME utc;
+    GetSystemTime(&utc);
+    d.nightly = reconnect::nightlyRestart(reconnect::Utc{utc.wYear, utc.wMonth, utc.wDay, utc.wHour, utc.wMinute});
     st.last = d;  // 3.0.22-beta.3 (ideas 1, 2)
     st.lastAt = GetTickCount64();
     std::vector<std::string> facts;
@@ -322,6 +326,20 @@ void tell(State& st, const nettrail::Drop& dropped) {
     // game's own packet): the server's @autotrade - the shop trades on without the game, its words under the box
     if (reconnect::causeOf(d) == reconnect::Cause::Autotrade) {
         LOG_INFO("net trail: not sent - the character's shop trades on without the game (@autotrade)");
+        return;
+    }
+    // 3.0.27-beta.7 (R-NVPVTJ, R-MVAQD7, R-4J8WS6: one computer's OpenKore XKore at 127.0.0.1, more than 30 since
+    // 17.11; the owner's «делай» 16.12): the game talked to a relay on this computer - the drop is the relay's
+    if (nettrail::throughLocalRelay(d)) {
+        LOG_INFO("net trail: not sent - the game's connection went to %s on this computer (a relay such as OpenKore's "
+                 "XKore): the drop is the relay's",
+                 nettrail::ipText(d.ip).c_str());
+        return;
+    }
+    // 3.0.27-beta.7 (R-D5SUK7 and 13 more of 5 computers since 17.11; the owner's «делай» 16.12): the server's
+    // nightly restart - its words under the box (core/net_reconnect)
+    if (reconnect::causeOf(d) == reconnect::Cause::NightlyRestart) {
+        LOG_INFO("net trail: not sent - the server's nightly restart (03:00-03:04 Kyiv time)");
         return;
     }
     ++st.reports;

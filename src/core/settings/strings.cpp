@@ -10440,6 +10440,12 @@ constexpr Entry kTexts[] = {
      "Зв'язок із сервером обірвався (мережа, помилка {1}).", "Связь с сервером оборвалась (сеть, ошибка {1})."},
     {Text::ReconnectIn, "Logging in again in {1} s · Esc to cancel", "Повторний вхід через {1} с · Esc — скасувати",
      "Повторный вход через {1} с · Esc — отменить"},
+    // 3.0.27-beta.7 (R-D5SUK7; the owner's «делай» 16.12): a drop in 03:00-03:04 Kyiv time
+    {Text::DropNightlyRestart,
+     "The server's nightly restart: it restarts every night at 03:00 Kyiv time. You can log in again in a few minutes.",
+     "Нічний перезапуск сервера: щоночі о 03:00 за Києвом він перезапускається. За кілька хвилин можна заходити знову.",
+     "Ночной перезапуск сервера: каждую ночь в 03:00 по Киеву он перезапускается. Через несколько минут можно заходить "
+     "снова."},
     {Text::ConnectionAutoRelogin, "Log in again after a network drop", "Повторний вхід після обриву зв'язку",
      "Повторный вход после обрыва связи"},
     {Text::ConnectionAutoReloginHint,

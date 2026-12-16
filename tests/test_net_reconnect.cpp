@@ -111,3 +111,53 @@ TEST(net_reconnect_autotrade_is_not_a_game_master) {
     d.vending = true;  // another login while selling: still the other login
     CHECK(reconnect::causeOf(d) == Cause::OtherLogin);
 }
+
+// 3.0.27-beta.7 (R-D5SUK7 and 13 more of 5 computers since 17.11; the owner's «делай» 16.12): the server restarts
+// every night at 03:00 Kyiv time (its cron on Europe/Kyiv) - Kyiv's clock from UTC, winter and summer
+TEST(net_reconnect_kyiv_clock_winter_and_summer) {
+    using reconnect::Utc;
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 12, 16, 1, 1}), 3 * 60 + 1);  // EET, +2 (R-D5SUK7: 02:01 in France)
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 7, 1, 0, 2}), 3 * 60 + 2);    // EEST, +3
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 12, 31, 23, 30}), 60 + 30);   // the next day there
+    // the switches: March's last Sunday 01:00 UTC (29.03.2026, 28.03.2027), October's (25.10.2026)
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 3, 29, 0, 59}), 2 * 60 + 59);
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 3, 29, 1, 0}), 4 * 60);
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 10, 25, 0, 59}), 3 * 60 + 59);
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2026, 10, 25, 1, 0}), 3 * 60);
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2027, 3, 28, 0, 59}), 2 * 60 + 59);
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2027, 3, 28, 1, 0}), 4 * 60);
+    CHECK_EQ(reconnect::kyivMinuteOfDay(Utc{2027, 3, 21, 1, 0}), 3 * 60);  // a Sunday, not the last one
+}
+
+TEST(net_reconnect_the_nightly_restarts_minutes) {
+    using reconnect::Utc;
+    CHECK(!reconnect::nightlyRestart(Utc{2026, 12, 16, 0, 59}));  // 02:59 Kyiv
+    CHECK(reconnect::nightlyRestart(Utc{2026, 12, 16, 1, 0}));     // 03:00
+    CHECK(reconnect::nightlyRestart(Utc{2026, 12, 16, 1, 4}));     // 03:04
+    CHECK(!reconnect::nightlyRestart(Utc{2026, 12, 16, 1, 5}));    // 03:05
+    CHECK(reconnect::nightlyRestart(Utc{2026, 7, 1, 0, 1}));       // summer: 03:01 EEST is 00:01 UTC
+    CHECK(!reconnect::nightlyRestart(Utc{2026, 7, 1, 1, 1}));      // 04:01 EEST
+}
+
+TEST(net_reconnect_a_drop_in_the_nightly_restart_says_so) {
+    nettrail::Drop d = mapDrop();
+    d.closedByServer = true;  // R-D5SUK7: the map server closed it at 03:01:17 Kyiv, while it was stopping
+    d.nightly = true;
+    CHECK(reconnect::causeOf(d) == Cause::NightlyRestart);
+    CHECK(!reconnect::worthy(d));  // the servers are not up yet: no logging in again by itself
+    const std::string uk = reconnect::words(d, settings::Lang::Uk);
+    CHECK(uk.find("03:00") != std::string::npos);
+    CHECK(uk.find("перезапуск") != std::string::npos);
+    CHECK(reconnect::words(d, settings::Lang::En).find("restart") != std::string::npos);
+    CHECK(reconnect::words(d, settings::Lang::Ru).find("перезапуск") != std::string::npos);
+    d.closedByServer = false, d.error = 10054;  // reset then: the same restart
+    CHECK(reconnect::causeOf(d) == Cause::NightlyRestart);
+    d.error = 0, d.notice = true, d.noticeCode = 1;  // the server's own notice then
+    CHECK(reconnect::causeOf(d) == Cause::NightlyRestart);
+    d.noticeCode = nettrail::kNoticeOtherLogin;  // another login at 03:02 is that login
+    CHECK(reconnect::causeOf(d) == Cause::OtherLogin);
+    d.noticeCode = 15;
+    CHECK(reconnect::causeOf(d) == Cause::Gm);
+    d.notice = false, d.closedByServer = true, d.nightly = false;  // the same drop at another hour
+    CHECK(reconnect::causeOf(d) == Cause::ServerClosed);
+}

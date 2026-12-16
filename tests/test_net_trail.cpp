@@ -457,3 +457,35 @@ TEST(trail_a_notice_while_ones_own_shop_is_open_says_so) {
     CHECK(w.dropPending(1200));
     CHECK(!w.takeDrop().vending);
 }
+
+// 3.0.27-beta.7 (R-NVPVTJ, R-MVAQD7, R-4J8WS6 - one computer's OpenKore XKore at 127.0.0.1:7300-7302, more than 30
+// such since 17.11; the owner's «делай» 16.12): a drop of a connection to this computer itself is a local relay's
+TEST(trail_a_drop_through_a_local_relay_says_so) {
+    nettrail::Trail t;
+    login(t, 0, 100);  // every connection to kIp, 127.0.0.1
+    t.received(1000, 108, 50, 0);
+    t.received(9000, 108, -1, 10054);
+    t.closed(9000, 108, Closer::AfterRecv);
+    t.polled(9000, Mode::Game, false);
+    const nettrail::Drop reset = t.takeDrop();
+    CHECK_EQ(reset.ip, kIp);
+    CHECK(nettrail::throughLocalRelay(reset));
+    nettrail::Trail n;  // R-NVPVTJ: the relay's notice 15, then the game shut the connection itself
+    login(n, 0, 100);
+    const uint8_t notice[3] = {0x81, 0x00, 15};
+    n.packet(1000, Mode::Game, 0x0081, notice, sizeof notice);
+    n.closed(1000, 108, Closer::Game);
+    n.polled(1000, Mode::Game, false);
+    const nettrail::Drop kicked = n.takeDrop();
+    CHECK(kicked.notice);
+    CHECK_EQ(kicked.noticeCode, 15);
+    CHECK_EQ(kicked.ip, kIp);
+    CHECK(nettrail::throughLocalRelay(kicked));
+    nettrail::Drop ours = reset;
+    ours.ip = 0x5D2B4D33u;  // 51.77.43.93, the game's servers
+    CHECK(!nettrail::throughLocalRelay(ours));
+    ours.ip = 0x0101A8C0u;  // 192.168.1.1: a home network's, not this computer's
+    CHECK(!nettrail::throughLocalRelay(ours));
+    const nettrail::Drop unknown;  // no connection known
+    CHECK(!nettrail::throughLocalRelay(unknown));
+}

@@ -7,11 +7,44 @@ Cause causeOf(const nettrail::Drop& d) {
         if (d.noticeCode == nettrail::kNoticeOtherLogin) return Cause::OtherLogin;
         if (d.noticeCode == 15) return d.vending ? Cause::Autotrade : Cause::Gm;
         if (d.noticeCode == 8) return Cause::StillOnline;
-        return Cause::ServerNotice;
+        return d.nightly ? Cause::NightlyRestart : Cause::ServerNotice;
     }
+    if (d.nightly) return Cause::NightlyRestart;  // 3.0.27-beta.7: the server's or the network's, in its minutes
     if (d.closedByServer) return Cause::ServerClosed;
     if (d.error) return Cause::Network;
     return Cause::Unknown;
+}
+
+namespace {
+
+// days from 1.1.1970 to a date (H. Hinnant's days_from_civil)
+int64_t daysOf(int y, int m, int d) {
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const int64_t ofEra = y - era * 400;
+    const int64_t ofYear = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    return era * 146097 + ofEra * 365 + ofEra / 4 - ofEra / 100 + ofYear - 719468;
+}
+
+// a 31-day month's last Sunday (1.1.1970 was a Thursday)
+int lastSunday(int y, int m) {
+    const int64_t days = daysOf(y, m, 31);
+    return 31 - int((days % 7 + 7 + 4) % 7);
+}
+
+}  // namespace
+
+int kyivMinuteOfDay(const Utc& t) {
+    const int64_t at = daysOf(t.year, t.month, t.day) * 1440 + t.hour * 60 + t.minute;
+    const int64_t summerFrom = daysOf(t.year, 3, lastSunday(t.year, 3)) * 1440 + 60;
+    const int64_t summerTo = daysOf(t.year, 10, lastSunday(t.year, 10)) * 1440 + 60;
+    const int64_t there = at + (at >= summerFrom && at < summerTo ? 180 : 120);
+    return int((there % 1440 + 1440) % 1440);
+}
+
+bool nightlyRestart(const Utc& t) {
+    const int m = kyivMinuteOfDay(t);
+    return m >= kRestartFromMin && m < kRestartToMin;
 }
 
 bool worthy(const nettrail::Drop& d) {
@@ -46,6 +79,7 @@ std::string words(const nettrail::Drop& d, settings::Lang l) {
             return settings::fmt(settings::tr(l, Text::DropServerNotice), {std::to_string(d.noticeCode)});
         case Cause::ServerClosed: return settings::tr(l, Text::DropServerClosed);
         case Cause::Network: return settings::fmt(settings::tr(l, Text::DropNetwork), {std::to_string(d.error)});
+        case Cause::NightlyRestart: return settings::tr(l, Text::DropNightlyRestart);
         case Cause::Unknown: break;
     }
     return {};
