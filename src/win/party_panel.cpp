@@ -1034,6 +1034,22 @@ std::vector<healpick::Member> healMembers() {  // 3.0.27-beta.10 (#291)
     return out;
 }
 
+std::vector<MemberHp> membersHp() {  // 3.0.27-beta.12 (idea 8)
+    const State& s = state();
+    std::vector<MemberHp> out;
+    if (s.order.empty()) return out;
+    const std::string here = readGameMap();
+    const uint32_t own = read32(0x771F7C);  // the character's account
+    for (const uint32_t account : s.order) {
+        const auto it = s.seats.find(account);
+        if (account == own || it == s.seats.end() || !it->second.online) continue;
+        const Seat& seat = it->second;
+        if (!seat.map.empty() && seat.map != here) continue;
+        out.push_back(MemberHp{account, seat.dead ? 0 : seat.hp, seat.most});
+    }
+    return out;
+}
+
 bool inParty(uint32_t account) {
     State& s = state();
     return s.on && account && s.seats.count(account) != 0;

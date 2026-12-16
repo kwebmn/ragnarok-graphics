@@ -1304,6 +1304,11 @@ struct Config {
     // 3.0.27-beta.11 (RO Classic+ idea 10): [interface] target_skip_passive - Tab and the auto-target leave out the
     // monsters that do not attack first; [interface] target_after_kill - the target killed: the nearest free one
     bool targetSkipPassive = false, targetAfterKill = false;
+    // 3.0.27-beta.12 (RO Classic+ idea 8, core/head_bars): [interface] head_bar_self, head_bars_party - HP bars over
+    // the heads instead of the game's under the feet (yours with SP); head_bar_numbers, head_bar_ticks,
+    // head_bar_hide_full - the numbers on them, a tick each 10 %, none at full HP
+    bool headBarSelf = false, headBarsParty = false, headBarNumbers = false, headBarTicks = false,
+         headBarHideFull = false;
     // 3.0.27-beta.10 (#292, RO Classic+'s party pings): [interface] party_marks - the middle button sends the party a
     // mark as a party chat line, ours drawn on the ground and the minimap (core/party_marks, win/party_marks); off
     bool partyMarks = false;

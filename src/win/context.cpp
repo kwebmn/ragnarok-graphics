@@ -220,6 +220,7 @@
 #include "win/wings.hpp"
 #include "win/party_marks.hpp"
 #include "win/actor_names.hpp"
+#include "win/head_bars.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -1497,6 +1498,12 @@ void Context::present(const Rect& source, bool waitForVblank) {
     actornameswin::frame(window, actornames::Switches{ui.namesMonsters, ui.namesNpcs, ui.namesPlayers, ui.namesPets},
                          gameCodePage(config), pk, pw, ph);
     g_parts.mark("actornames", nowMs());
+    // 3.0.27-beta.12 (RO Classic+ idea 8): the bars over the heads - yours and the party's, each part its own switch
+    headbarswin::frame(window,
+                       headbars::Switches{ui.headBarSelf, ui.headBarsParty, ui.headBarNumbers, ui.headBarTicks,
+                                          ui.headBarHideFull},
+                       pk, pw, ph);
+    g_parts.mark("headbars", nowMs());
     castwin::frame(window, ui.castLabel, gameCodePage(config), pk, pw, ph);
     g_parts.mark("castwin", nowMs());
     mobcastwin::frame(window, ui.monsterCasts, gameCodePage(config), pk, pw, ph);  // 3.0.27-beta.9 (#293)
