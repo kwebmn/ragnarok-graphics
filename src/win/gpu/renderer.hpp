@@ -63,6 +63,7 @@ struct PresentOptions {
     bool hdr = false;           // 0.65: [display] hdr - HDR10 where the monitor shows HDR (Direct3D 12)
     int hdrHighlights = 100;    // 3.0.26-beta.20: [display] hdr_highlights - % of the most over white (twice)
     bool crossPresent = false;  // 3.0.19-beta.9: [renderer] cross_present - shown through the screen's card
+    bool gpuPriority = false;   // 3.0.27-beta.9 (#290): [renderer] gpu_priority (host/gpu_priority)
     bool pacerSleeps = false;   // 2.5.20: the battery saver - fps_limit kept by sleeping alone (FramePacer)
     // 3.0.2-beta.13: the game's loading picture while a map loads - the game's thread does not wait for its present
     // (Reflex's, frame generation's); not sent to the renderer

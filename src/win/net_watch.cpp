@@ -60,6 +60,9 @@ static_assert(offsetof(TcpInfo, rttUs) == 20 && offsetof(TcpInfo, bytesOut) == 4
 static_assert(offsetof(TcpInfo, timeoutEpisodes) == 80 && sizeof(TcpInfo) == 88, "TCP_INFO_v0's layout");
 
 using SetSockOptFn = int(WSAAPI*)(SOCKET, int, int, const char*, int);
+using GetSockOptFn = int(WSAAPI*)(SOCKET, int, int, char*, int*);
+// 3.0.27-beta.9 (#289): ws2ipdef.h's TCP_MAXRT (Windows Vista and later; MinGW's headers lack it) - a DWORD of seconds
+constexpr int kTcpMaxRt = 5;
 using IoctlFn = int(WSAAPI*)(SOCKET, DWORD, LPVOID, DWORD, LPVOID, DWORD, LPDWORD, LPWSAOVERLAPPED,
                              LPWSAOVERLAPPED_COMPLETION_ROUTINE);
 using LastErrorFn = int(WSAAPI*)();
@@ -81,6 +84,13 @@ struct State {
     UCHAR acksSet = 0;
     LastErrorFn lastError = nullptr;
     TimeFn time = nullptr;
+    // 3.0.27-beta.9 (#289, [connection] patient_link): TCP_MAXRT wanted; the socket it was looked at on, whether ours
+    // is on it now, the socket's own as read before the first set (put back when turned off)
+    bool patientLink = true;
+    GetSockOptFn getOpt = nullptr;
+    SOCKET maxRtOf = INVALID_SOCKET;
+    bool maxRtOn = false, maxRtOwnKnown = false;
+    DWORD maxRtOwn = 0;
     int holdsTold = 0;
     ULONGLONG polledAt = 0, readGap = 0;  // 3.0.11-beta.131: the game's last read of its socket, the one before it
     ULONGLONG longGapAt = 0;              // 3.0.11-beta.134: the last long pause between reads (a backlog after it)
@@ -237,6 +247,7 @@ void load(State& s) {
     if (!ws) ws = LoadLibraryA("ws2_32.dll");
     if (!ws) return;
     s.setOpt = reinterpret_cast<SetSockOptFn>(reinterpret_cast<void*>(GetProcAddress(ws, "setsockopt")));
+    s.getOpt = reinterpret_cast<GetSockOptFn>(reinterpret_cast<void*>(GetProcAddress(ws, "getsockopt")));
     s.ioctl = reinterpret_cast<IoctlFn>(reinterpret_cast<void*>(GetProcAddress(ws, "WSAIoctl")));
     s.lastError = reinterpret_cast<LastErrorFn>(reinterpret_cast<void*>(GetProcAddress(ws, "WSAGetLastError")));
 }
@@ -258,6 +269,44 @@ int lateness(State& s, const uint8_t* data, size_t tickAt) {
     std::memcpy(&tick, data + tickAt, 4);
     const uint32_t offset = read32(kClockOffset);
     return int(int32_t(gameTime(s) - offset - tick));
+}
+
+// 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; [connection] patient_link): the server's silence waited up to
+// kPatientLinkSeconds before Windows drops the connection (TCP_MAXRT); the socket's own read first and put back when
+// turned off. Once a socket each way - a refusal told, not tried again each second
+void applyPatientLink(State& s, SOCKET sock) {
+    if (!s.setOpt || (sock == s.maxRtOf && s.patientLink == s.maxRtOn)) return;
+    const bool fresh = sock != s.maxRtOf;
+    if (fresh) {
+        s.maxRtOf = sock;
+        s.maxRtOn = s.maxRtOwnKnown = false;
+        DWORD own = 0;
+        int size = sizeof own;
+        if (s.getOpt && s.getOpt(sock, IPPROTO_TCP, kTcpMaxRt, reinterpret_cast<char*>(&own), &size) == 0)
+            s.maxRtOwn = own, s.maxRtOwnKnown = true;
+    }
+    const std::string own = s.maxRtOwnKnown ? std::to_string(s.maxRtOwn) : std::string("not read");
+    if (s.patientLink) {
+        const DWORD seconds = netwatch::kPatientLinkSeconds;
+        const int r = s.setOpt(sock, IPPROTO_TCP, kTcpMaxRt, reinterpret_cast<const char*>(&seconds), sizeof seconds);
+        const int error = r == 0 ? 0 : s.lastError ? s.lastError() : int(GetLastError());
+        s.maxRtOn = true;
+        LOG_INFO("net: the map server's socket waits for the server up to %u s ([connection] patient_link, TCP_MAXRT; "
+                 "its own %s) - %s", netwatch::kPatientLinkSeconds, own.c_str(),
+                 r == 0 ? "set" : ("NOT set, Windows' error " + std::to_string(error)).c_str());
+        return;
+    }
+    s.maxRtOn = false;
+    if (fresh) return;  // a new socket with it off: Windows' own as it is
+    if (!s.maxRtOwnKnown) {
+        LOG_INFO("net: [connection] patient_link = 0 - the socket's own wait was not read: %u s kept till the next "
+                 "connection", netwatch::kPatientLinkSeconds);
+        return;
+    }
+    const DWORD back = s.maxRtOwn;
+    const int r = s.setOpt(sock, IPPROTO_TCP, kTcpMaxRt, reinterpret_cast<const char*>(&back), sizeof back);
+    LOG_INFO("net: [connection] patient_link = 0 - the socket's own wait (TCP_MAXRT %lu) %s", back,
+             r == 0 ? "back" : "NOT put back");
 }
 
 SOCKET socketOf(void* connection) {
@@ -346,6 +395,7 @@ void frame() {
         LOG_INFO("net: TCP_NODELAY on the map server's socket %s - the game's commands go out at once, not waiting "
                  "for Nagle's algorithm", r == 0 ? "set" : "NOT set");
     }
+    applyPatientLink(s, sock);  // 3.0.27-beta.9 (#289)
     if (!s.ioctl) return;
     // 3.0.11-beta.128 ([debug] quick_acks): each of the server's packets acknowledged at once - its round trip true,
     // its lost packet sent again sooner; off: Windows' own (2)
@@ -408,6 +458,13 @@ void polled() {
     s.readGap = s.polledAt ? now - s.polledAt : 0;
     s.polledAt = now;
     if (s.readGap >= netwatch::kBacklogGapMs) s.longGapAt = now;  // 3.0.11-beta.134
+}
+
+void setPatientLink(bool on) {
+    State& s = state();
+    if (on == s.patientLink) return;
+    s.patientLink = on;
+    LOG_INFO("net: [connection] patient_link = %d", on ? 1 : 0);
 }
 
 void setQuickAcks(bool on) {

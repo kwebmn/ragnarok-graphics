@@ -36,6 +36,12 @@ enum class Level : uint8_t { Unknown, Good, Fair, Bad, Stall };
 
 constexpr int kGraph = 60;  // 3.0.11-beta.127: the plate's graph - the last readings (about a minute)
 
+// 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; the owner 16.12 «можно», «приступай»): [connection] patient_link - the
+// map's socket waits this long for the server's acknowledgements (TCP_MAXRT, seconds) before Windows drops it: its own
+// gives up after ~21 s, the server keeps a silent session 60 s (R-P2NGJV: the game gone at 26.3 s, the server waiting;
+// 8 of 12 drops 16.11-5.12 came after 10-36 s of the server's silence)
+constexpr unsigned kPatientLinkSeconds = 45;
+
 // 3.0.11-beta.131 (R-6MF4UU: «held 374 ms» as the report's screenshot stood the game still): a server-ticked packet's
 // lateness on the way - less the time between the game's two last reads of its socket (what the game kept waiting)
 inline int onTheWay(int lateMs, uint32_t readGapMs) { return lateMs - int(readGapMs); }

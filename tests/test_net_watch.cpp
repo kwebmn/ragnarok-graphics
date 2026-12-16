@@ -4,7 +4,10 @@
 #include <string>
 #include <vector>
 
+#include "core/config.hpp"
+#include "core/live_config.hpp"
 #include "core/net_watch.hpp"
+#include "core/settings/schema.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -209,4 +212,20 @@ TEST(net_watch_the_logs_line_tells_the_exchange) {
     w.tcp(t, 61000);
     CHECK(has(w.line(61000), "the exchange 2.0 KB/s in, 0.3 KB/s out"));
     CHECK(has(w.line(121000), "the exchange 0.0 KB/s in, 0.0 KB/s out"));  // no readings since: nothing exchanged
+}
+
+// 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; the owner 16.12 «1 - можно», «приступай»): [connection] patient_link -
+// the map's socket waits up to 45 s for the server (TCP_MAXRT; Windows' own gives up after ~21 s); on by default, a
+// change from the settings applied at once, its row on the game's page
+TEST(net_watch_patient_link_on_by_default_and_at_once) {
+    CHECK(parseConfig("").connection.patientLink);
+    CHECK(!parseConfig("[connection]\npatient_link = 0\n").connection.patientLink);
+    const LiveUpdate u = liveUpdate(parseConfig(""), parseConfig("[connection]\npatient_link = 0\n"));
+    CHECK(!u.next.connection.patientLink);
+    CHECK(u.applied.size() == 1 && u.applied[0] == "patient_link 1 -> 0");
+    CHECK(appliesNow("connection.patient_link"));
+    const settings::IniSetting* row = settings::findSetting("connection.patient_link");
+    CHECK(row != nullptr);
+    CHECK(row && row->page == settings::Page::Game && row->control == settings::Control::Check);
+    CHECK_EQ(netwatch::kPatientLinkSeconds, 45u);
 }

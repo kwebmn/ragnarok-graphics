@@ -784,6 +784,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.19-beta.9 (R-T8FGMM): a laptop's two cards - the frames through the one the screen hangs off
         {"renderer", "cross_present", Page::Render, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::RenderCrossPresent,
          Text::RenderCrossPresentHint, ""},
+        // 3.0.27-beta.9 (#290, RO Classic+'s gpuprio.c): the 64-bit renderer first at the card, the game in front
+        {"renderer", "gpu_priority", Page::Render, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RenderGpuPriority,
+         Text::RenderGpuPriorityHint, ""},
         {"renderer", "safe_mode", Page::Render, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::RenderSafeMode,
          Text::RenderSafeModeHint, ""},
         {"renderer", "remix", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RenderRemix,
@@ -1634,6 +1637,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::ConnEntryPauseHint, ""},
         {"connection", "auto_relogin", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ConnectionAutoRelogin,
          Text::ConnectionAutoReloginHint, ""},  // 3.0.22-beta.3
+        {"connection", "patient_link", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ConnPatientLink,
+         Text::ConnPatientLinkHint, ""},  // 3.0.27-beta.9 (#289)
         {"debug", "log", Page::Debug, Control::Check, 0, 1, 1, {"normal", "verbose"}, {}, Text::DiagVerboseLog,
          Text::DiagVerboseLogHint, ""},
         {"debug", "profile", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DiagProfile,
@@ -1942,6 +1947,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "stats.send") return c.statsSend ? "1" : "0";
     if (k == "renderer.bridge") return c.bridge ? "1" : "0";
     if (k == "renderer.cross_present") return c.crossPresent ? "1" : "0";  // 3.0.19-beta.9
+    if (k == "renderer.gpu_priority") return c.gpuPriority ? "1" : "0";  // 3.0.27-beta.9 (#290)
     if (k == "renderer.remix") return c.remix ? "1" : "0";
     if (k == "display.high_resolution") return c.highResolution ? "1" : "0";
     if (k == "quality.render_scale") return std::to_string(c.renderScale);
@@ -2035,6 +2041,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "frames.fps_counter") return c.fpsCounter ? "1" : "0";
     if (k == "connection.patient_entry") return c.connection.patientEntry ? "1" : "0";  // 2.6.17
     if (k == "connection.auto_relogin") return c.connection.autoRelogin ? "1" : "0";  // 3.0.22-beta.3
+    if (k == "connection.patient_link") return c.connection.patientLink ? "1" : "0";  // 3.0.27-beta.9 (#289)
     if (k == "connection.entry_pause") return c.connection.entryPause ? "1" : "0";
     if (k == "display.ui_native") return c.uiNative ? "1" : "0";
     if (k == "display.hdr") return c.hdr ? "1" : "0";

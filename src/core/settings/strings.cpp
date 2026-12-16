@@ -9531,6 +9531,25 @@ constexpr Entry kTexts[] = {
      "card",
      "uaRO Graphics: кожен кадр ішов з {2} на екран {1} мс — тепер кадри йдуть через відеокарту екрана",
      "uaRO Graphics: каждый кадр шёл с {2} на экран {1} мс — теперь кадры идут через видеокарту экрана"},
+    // 3.0.27-beta.9 (#290, RO Classic+'s gpuprio.c; the owner 16.12 «можно», «приступай»)
+    {Text::RenderGpuPriority, "The game first at the graphics card", "Гра першою до відеокарти",
+     "Игра первой к видеокарте"},
+    {Text::RenderGpuPriorityHint,
+     "The game is drawn by a separate process, uaro-render64.exe, and Windows gives the graphics card first to the "
+     "program in front - the game's window, not that process. When OBS, a stream or a recording loads the card, the "
+     "game's frames wait their turn and stutter. With this on, while the game is in front its renderer asks Windows "
+     "to be first at the card (high priority), and normal again behind other windows. Only while uaro-render64.exe "
+     "draws: Direct3D 12 with the HD textures or DLSS. A recording may lose some of its frames instead.",
+     "Гру малює окремий процес uaro-render64.exe, а Windows дає відеокарту першою програмі на передньому плані — "
+     "вікну гри, а не цьому процесу. Коли відеокарту вантажить OBS, стрім чи запис, кадри гри чекають своєї черги й "
+     "смикаються. Увімкнено — поки гра попереду, її рендерер просить у Windows бути першим до відеокарти (високий "
+     "пріоритет), а за іншими вікнами — знову звичайний. Лише поки малює uaro-render64.exe: Direct3D 12 з "
+     "HD-текстурами чи DLSS. Натомість запис може втратити частину своїх кадрів.",
+     "Игру рисует отдельный процесс uaro-render64.exe, а Windows даёт видеокарту первой программе на переднем плане "
+     "— окну игры, а не этому процессу. Когда видеокарту нагружает OBS, стрим или запись, кадры игры ждут своей "
+     "очереди и дёргаются. Включено — пока игра впереди, её рендерер просит у Windows быть первым к видеокарте "
+     "(высокий приоритет), а за другими окнами — снова обычный. Только пока рисует uaro-render64.exe: Direct3D 12 с "
+     "HD-текстурами или DLSS. Зато запись может потерять часть своих кадров."},
     {Text::View3dHeading, "3D view", "3D-режим", "3D-режим"},
     {Text::View3dFovFirst, "Field of view from the eyes", "Кут огляду від першої особи", "Угол обзора от первого лица"},
     {Text::View3dFovFirstHint,
@@ -10473,6 +10492,22 @@ constexpr Entry kTexts[] = {
      "Когда связь с сервером карты обрывается (сеть, не кик), окно о разрыве отсчитывает 10 секунд, и игра сама "
      "входит снова тем же логином и персонажем с «Полка» — Esc отменяет. Не больше трёх раз за десять минут; не "
      "тогда, когда в вашу учётную запись вошли из другого места."},
+    // 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; the owner 16.12 «можно», «приступай»)
+    {Text::ConnPatientLink, "Wait for the server up to 45 s", "Чекати на сервер до 45 с", "Ждать сервер до 45 с"},
+    {Text::ConnPatientLinkHint,
+     "When the network or the server goes silent, Windows drops the game's connection after about 21 seconds - a "
+     "short hiccup of Wi-Fi or of the provider ends in a disconnect. With this on, the connection waits up to 45 "
+     "seconds and the game goes on as the network comes back (the server keeps your session for 60 seconds). The "
+     "price: when the connection is dead for good, the box about it appears about 25 seconds later. Off: Windows' "
+     "own wait.",
+     "Коли мережа чи сервер замовкають, Windows обриває з'єднання гри приблизно через 21 секунду — короткий збій "
+     "Wi-Fi чи провайдера закінчується розривом. З цим перемикачем з'єднання чекає до 45 секунд, і гра триває, щойно "
+     "мережа повернеться (сервер тримає вашу сесію 60 секунд). Ціна: коли зв'язок зник остаточно, вікно про розрив "
+     "з'явиться приблизно на 25 секунд пізніше. Вимкнено — як чекає сама Windows.",
+     "Когда сеть или сервер замолкают, Windows обрывает соединение игры примерно через 21 секунду — короткий сбой "
+     "Wi-Fi или провайдера заканчивается разрывом. С этим переключателем соединение ждёт до 45 секунд, и игра "
+     "продолжается, как только сеть вернётся (сервер держит вашу сессию 60 секунд). Цена: когда связь пропала "
+     "насовсем, окно о разрыве появится примерно на 25 секунд позже. Выключено — как ждёт сама Windows."},
     // 3.0.22-beta.4 (idea 3, R-JGEFVM): the Taekwon mission's monster in the chat
     {Text::TkMissionWhere, "Taekwon mission: {1} - lives on {2}.", "Місія таеквона: {1} — водиться на {2}.",
      "Миссия тхэквондо: {1} — водится на {2}."},

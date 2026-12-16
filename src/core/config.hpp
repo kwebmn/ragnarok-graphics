@@ -857,6 +857,10 @@ struct ConnectionSettings {
     // 3.0.22-beta.3 (idea 2): auto_relogin - after a network drop on a map the game logs in again by itself
     // (core/net_reconnect: a countdown, Esc cancels; «Полиця»'s login and character)
     bool autoRelogin = true;
+    // 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; the owner 16.12 «можно», «приступай»): patient_link - the map's
+    // socket waits up to netwatch::kPatientLinkSeconds for the server's acknowledgements (TCP_MAXRT) before Windows
+    // drops the connection (its own gives up after ~21 s; the server keeps a silent session 60 s) - win/net_watch
+    bool patientLink = true;
 };
 
 struct Config {
@@ -874,6 +878,10 @@ struct Config {
     // 3.0.19-beta.9 (R-T8FGMM): [renderer] cross_present = 1 - Direct3D 12's frames shown through the card the game's
     // monitor hangs off when it is another one (gpu/cross_present.cpp); the present watch turns it on by itself
     bool crossPresent = false;
+    // 3.0.27-beta.9 (#290, RO Classic+'s gpuprio.c): [renderer] gpu_priority = 1 - the 64-bit renderer's process asks
+    // the card's scheduler for HIGH while the game is in front, NORMAL behind (core/gpu_priority, host/gpu_priority);
+    // off till measured with OBS recording
+    bool gpuPriority = false;
     // 0.51: [report] auto - a report to the developers (uaro.kiev.ua) when a game ended badly: the settings app's
     // watcher, started by the driver, sends it after the game (core/report_upload.hpp).
     bool reportAuto = false;

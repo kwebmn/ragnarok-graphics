@@ -28,6 +28,7 @@
 #include "core/late_start.hpp"
 #include "core/render_place.hpp"
 #include "host/faults.hpp"
+#include "host/gpu_priority.hpp"
 #include "host/hang_watch.hpp"
 #include "host/streamline.hpp"
 #include "win/bridge/channel.hpp"
@@ -509,6 +510,7 @@ void Host::dispatch(Msg type, const uint8_t* data, uint32_t size) {
 void Host::present(const uint8_t* data, uint32_t size) {
     win::bridge::Server::Present p;
     if (win::bridge::Server::readPresent(data, size, p) && (surface_ || presentMode_ != "composition")) {
+        host::gpuprio::frame(p.options.gpuPriority, p.options.foreground);  // 3.0.27-beta.9 (#290): this process
         renderer_.present(p.window, p.width, p.height, p.source, p.options);
         server_.sendTiming();
         if (!surface_ && renderer_.presentRefused() && !surfaceAsked_ && presentMode_ != "window") {
