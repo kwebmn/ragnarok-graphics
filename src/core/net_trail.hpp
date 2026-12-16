@@ -102,7 +102,17 @@ struct Drop {
     // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): the character's own shop open at the notice - the server's @autotrade
     // ends the game's connection by notice 15 (core/net_reconnect Cause::Autotrade)
     bool vending = false;
+    // 3.0.27-beta.7: the connection's address (Link::ip's bytes; 0 none known) - a local relay's 127.x.x.x
+    // (throughLocalRelay); the drop fell in the server's nightly restart's minutes - told by the caller
+    // (core/net_reconnect nightlyRestart, Cause::NightlyRestart)
+    uint32_t ip = 0;
+    bool nightly = false;
 };
+
+// 3.0.27-beta.7 (R-NVPVTJ, R-MVAQD7, R-4J8WS6; the owner's «делай» 16.12): the dropped connection went to this
+// computer itself (127.x.x.x) - a relay between the game and the servers, such as OpenKore's XKore: the drop is the
+// relay's, not ours to send
+bool throughLocalRelay(const Drop& d);
 
 // 3.0.26-beta.26: the part of the drop's pause the computer was awake (all of it, its sleep not known) - the part the
 // caller asks its watchers about (from kCauseFromMs)

@@ -1149,6 +1149,7 @@ enum class Text : uint16_t {
     // 3.0.22-beta.3 (ideas 1, 2): a drop's cause under the game's «Disconnected from Server.»; the re-login's countdown
     DropOtherLogin, DropGm, DropAutotrade,
     DropStillOnline, DropServerNotice, DropServerClosed, DropNetwork, ReconnectIn,
+    DropNightlyRestart,  // 3.0.27-beta.7
     ConnectionAutoRelogin, ConnectionAutoReloginHint,
     TkMissionWhere, TkMissionMore, TkMissionNowhere,  // 3.0.22-beta.4 (idea 3): the Taekwon mission's monster
     // 3.0.22-beta.5 (idea 4): the set «Для ноутбука» - the first start's card, «Гра»'s plate

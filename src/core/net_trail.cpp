@@ -422,6 +422,7 @@ void Trail::fill(Drop& d, uint32_t ms, const Link* l) const {
             d.gapMs = g.ms, d.sleepKnown = g.sleepKnown, d.sleptMs = g.slept;
     if (!l) return;
     d.link = l->number;
+    d.ip = l->ip;  // 3.0.27-beta.7
     d.role = l->role;
     d.ofRole = l->ofRole;
     d.closedByServer = l->ended && l->endError == 0;
@@ -449,7 +450,7 @@ void Trail::drop(uint32_t ms, Mode mode, const Link* l, bool notice, int code) {
         joined.ms = drop_.ms, joined.mode = mode;
         joined.notice = true, joined.noticeCode = drop_.noticeCode, joined.vending = drop_.vending;
         fill(joined, ms, l ? l : nullptr);
-        if (!l) joined.link = drop_.link, joined.role = drop_.role;
+        if (!l) joined.link = drop_.link, joined.role = drop_.role, joined.ip = drop_.ip;
         drop_ = joined;
         ready_ = true;
         return;
@@ -465,6 +466,8 @@ void Trail::drop(uint32_t ms, Mode mode, const Link* l, bool notice, int code) {
 }
 
 uint32_t awakeOf(const Drop& d) { return d.gapMs - std::min(d.sleptMs, d.gapMs); }
+
+bool throughLocalRelay(const Drop& d) { return d.link && (d.ip & 255u) == 127u; }
 
 bool Trail::dropPending(uint32_t ms) const { return pending_ && (ready_ || ms - drop_.ms >= kNoticeJoinMs); }
 
