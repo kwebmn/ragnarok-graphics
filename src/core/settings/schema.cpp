@@ -454,6 +454,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceCollection, Text::InterfaceCollectionHint, ""},  // 3.0.25-beta.22
         {"interface", "refine_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceRefineChance, Text::InterfaceRefineChanceHint, ""},  // 3.0.25-beta.23
+        {"interface", "gear_bonuses", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceGearBonuses, Text::InterfaceGearBonusesHint, ""},  // 3.0.27-beta.13 (idea 18)
         {"interface", "taming_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceTamingChance, Text::InterfaceTamingChanceHint, ""},  // 3.0.25-beta.23
         {"interface", "pharmacy_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1938,6 +1940,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.kill_counts") return c.killCounts ? "1" : "0";      // 3.0.25-beta.22
     if (k == "interface.collection") return c.collection ? "1" : "0";       // 3.0.25-beta.22
     if (k == "interface.refine_chance") return c.refineChance ? "1" : "0";      // 3.0.25-beta.23
+    if (k == "interface.gear_bonuses") return c.gearBonuses ? "1" : "0";        // 3.0.27-beta.13 (idea 18)
     if (k == "interface.taming_chance") return c.tamingChance ? "1" : "0";      // 3.0.25-beta.23
     if (k == "interface.pharmacy_chance") return c.pharmacyChance ? "1" : "0";  // 3.0.25-beta.23
     if (k == "interface.smart_cast") return c.smartCast ? "1" : "0";            // 3.0.25-beta.24

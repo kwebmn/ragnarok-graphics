@@ -1407,6 +1407,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
         own.collection = ui.collection;  // 3.0.25-beta.22: «Колекція»
         collectionwatch::setOn(ui.killCounts, ui.collection, gameCodePage(config));  // the kills, the book
         chancewatch::setOn(ui.refineChance, ui.tamingChance, ui.pharmacyChance);  // 3.0.25-beta.23: the chances
+        itemswin::setGearBonuses(ui.gearBonuses);  // 3.0.27-beta.13 (idea 18): the gear's bonuses in its tips
         smartcastwin::setOn(ui.smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
         smartcastwin::setHealLowest(ui.healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
         partymarkswin::setOn(ui.partyMarks, gameCodePage(config));  // 3.0.27-beta.10 (#292): the party's marks

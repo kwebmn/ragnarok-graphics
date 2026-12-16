@@ -322,7 +322,7 @@ Config classicLook(Config c) {
                     &c.cornerClock,      &c.serverPosition,   &c.cameraSmooth,     &c.targetSkipPassive,
                     &c.targetAfterKill,  &c.headBarSelf,      &c.headBarsParty,    &c.headBarNumbers,
                     &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame,
-                    &c.shortNumbers,     &c.missHidden,       &c.partyFrames})
+                    &c.shortNumbers,     &c.missHidden,       &c.partyFrames,      &c.gearBonuses})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -975,6 +975,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.collection);
         } else if (key == "interface.refine_chance") {  // 3.0.25-beta.23: the blacksmith's chance in the tips
             setBool(val, c.refineChance);
+        } else if (key == "interface.gear_bonuses") {  // 3.0.27-beta.13 (idea 18): the bonuses against the worn
+            setBool(val, c.gearBonuses);
         } else if (key == "interface.taming_chance") {  // 3.0.25-beta.23: taming on the target's card
             setBool(val, c.tamingChance);
         } else if (key == "interface.pharmacy_chance") {  // 3.0.25-beta.23: Pharmacy's in the making list

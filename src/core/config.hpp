@@ -1292,6 +1292,10 @@ struct Config {
     bool refineChance = false;
     bool tamingChance = false;
     bool pharmacyChance = false;
+    // 3.0.27-beta.13 (RO Classic+ idea 18: «сравнение вещи с надетой в подсказке: что прибавится, что убавится»):
+    // [interface] gear_bonuses - the bag's gear tip tells what its bonuses and its cards' give against the worn one's
+    // (core/gear_compare bonusLines): the better in one line, the worse in another
+    bool gearBonuses = false;
     // 3.0.25-beta.24 (RO Classic+ 5 and 6 of the owner's pick 10.12, each its own switch): [interface] smart_cast - a
     // skill's key casts at once on what is under the cursor, the party panel's rows too (win/smart_cast); nothing fit
     // there or Ctrl held: the game's aim. [interface] party_buffs - the party panel's buffs (PartyBuffs)

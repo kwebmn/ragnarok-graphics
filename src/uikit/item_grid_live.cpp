@@ -53,7 +53,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="zeny != '' && also == ''">{{zeny}}</span></div>
 <div class="tip" data-hit="tip" data-if="tip" data-style-left="tipX + 'px'" data-style-top="tipY + 'px'"><div
   class="t1" data-style-color="tipColour">{{tip1}}</div><div class="t2">{{tip2}}</div><div class="t3"
-  data-if="tip3 != ''">{{tip3}}</div><div
+  data-if="tip3 != ''">{{tip3}}</div><div class="t6" data-if="tip6 != ''">{{tip6}}</div><div class="t7"
+  data-if="tip7 != ''">{{tip7}}</div><div
   class="t4" data-if="tip4 != ''">{{tip4}}</div><div
   class="t5" data-if="tip5 != ''">{{tip5}}</div></div>
 </body></rml>)RML";
@@ -148,6 +149,8 @@ std::vector<const char*> changed(const Model& was, const Model& now) {
     field("tip3", was.tip3, now.tip3);
     field("tip4", was.tip4, now.tip4);
     field("tip5", was.tip5, now.tip5);  // 3.0.25-beta.23
+    field("tip6", was.tip6, now.tip6);  // 3.0.27-beta.13
+    field("tip7", was.tip7, now.tip7);
     if (!sameList(was.tabs, now.tabs)) out.push_back("tabs");
     if (!sameList(was.acts, now.acts)) out.push_back("acts");  // 3.0.24-beta.51
     if (!sameList(was.cells, now.cells)) out.push_back("cells");
@@ -228,6 +231,8 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("tip3", &m.tip3);
     c.Bind("tip4", &m.tip4);
     c.Bind("tip5", &m.tip5);
+    c.Bind("tip6", &m.tip6);  // 3.0.27-beta.13 (idea 18): the bonuses better and worse
+    c.Bind("tip7", &m.tip7);
     c.Bind("tabs", &m.tabs);
     c.Bind("cells", &m.cells);
     c.Bind("bodyW", &m.bodyW);  // 3.0.24-beta.48
@@ -345,6 +350,8 @@ void fill(Model& m, const iw::Layout& L, const std::vector<iw::Item>& items, con
         m.tipColour = hex(it.elementRgb ? it.elementRgb : kTipName);
         m.tip2 = iw::tipSecond(it, t);
         m.tip3 = it.compare;
+        m.tip6 = it.gains;  // 3.0.27-beta.13 (idea 18)
+        m.tip7 = it.losses;
         m.tip4 = it.market;
         m.tip5 = it.chance;  // 3.0.25-beta.23: the blacksmith's chance
     }

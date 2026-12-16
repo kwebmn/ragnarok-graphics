@@ -115,6 +115,7 @@ struct State {
     int tipOf = -1;       // 3.0.11-beta.51: the cell pointed at since tipSince
     ULONGLONG tipSince = 0;
     bool on = false, shown = false, hid = false, stateRead = false, skipChar = false;
+    bool gearBonuses = false;  // 3.0.27-beta.13 (RO Classic+ idea 18): [interface] gear_bonuses
     unsigned codePage = 0;
     int gainsTold = 0;  // 3.0.11-beta.107: the items come into the bag told the log
     // 3.0.11-beta.112 (question 3 «да»): the things come into the bag (their places) till pointed at - «нове»; the last
@@ -294,8 +295,10 @@ void readBag(State& s) {
             const std::string name = wn != names.end() ? utf8Of(widened(hotbar::spaced(wn->second), s.codePage))
                                                        : "#" + wid;
             ++s.wornCount;
-            wornNow.push_back(gearcompare::Worn{std::atoi(digits), r > 0 && r <= 99 ? r : 0,
-                                                (r > 0 && r <= 99 ? "+" + std::to_string(r) + " " : "") + name});
+            gearcompare::Worn w{std::atoi(digits), r > 0 && r <= 99 ? r : 0,
+                                (r > 0 && r <= 99 ? "+" + std::to_string(r) + " " : "") + name, {}};
+            for (size_t c = 0; c < 4; ++c) w.cards[c] = int(rd32(raw, 0x1C + c * 4));  // 3.0.27-beta.13: its cards
+            wornNow.push_back(w);
             continue;
         }
         iw::Item it;
@@ -345,8 +348,30 @@ void readBag(State& s) {
         }
         const gearcompare::Texts ct{say(settings::Text::ItemsCompareInstead), say(settings::Text::ItemsCompareNone),
                                     say(settings::Text::ItemsCompareSlots)};
-        for (iw::Item& it : s.items)
-            if (it.identified && it.location) it.compare = gearcompare::line(it.id, it.refine, wornNow, ct);
+        // 3.0.27-beta.13 (RO Classic+ idea 18): [interface] gear_bonuses - its bonuses and its cards' against the worn
+        gearcompare::BonusTexts bt;
+        bt.better = say(settings::Text::ItemsBonusBetter), bt.worse = say(settings::Text::ItemsBonusWorse);
+        bt.perfectDodge = say(settings::Text::ItemsBonusPerfectDodge);
+        bt.critDamage = say(settings::Text::ItemsBonusCritDamage), bt.ranged = say(settings::Text::ItemsBonusRanged);
+        bt.cast = say(settings::Text::ItemsBonusCast), bt.heal = say(settings::Text::ItemsBonusHeal);
+        bt.hpRegen = say(settings::Text::ItemsBonusHpRegen), bt.spRegen = say(settings::Text::ItemsBonusSpRegen);
+        int told = 0;
+        for (iw::Item& it : s.items) {
+            it.gains.clear(), it.losses.clear();
+            if (!it.identified || !it.location) continue;
+            it.compare = gearcompare::line(it.id, it.refine, wornNow, ct);
+            if (!s.gearBonuses) continue;
+            const gearcompare::BonusLines bl = gearcompare::bonusLines(
+                it.id, {it.cards[0], it.cards[1], it.cards[2], it.cards[3]}, wornNow, bt);
+            it.gains = bl.better, it.losses = bl.worse;
+            told += !bl.better.empty() || !bl.worse.empty();
+        }
+        static int toldBonuses = -1;
+        if (s.gearBonuses && told != toldBonuses) {
+            toldBonuses = told;
+            LOG_INFO("items: the gear's bonuses against the worn - %d things tell some ([interface] gear_bonuses)",
+                     told);
+        }
     }
     for (iw::Item& it : s.items) {
         it.fresh = s.fresh.count(it.index) > 0;  // 3.0.11-beta.112
@@ -1116,6 +1141,14 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     if (r == uifield::Result::Done) s.show.typing = false;
     if (r == uifield::Result::Changed) s.show.scroll = 0;
     return took;
+}
+
+void setGearBonuses(bool on) {  // 3.0.27-beta.13 (RO Classic+ idea 18)
+    State& s = state();
+    if (on == s.gearBonuses) return;
+    s.gearBonuses = on;
+    s.readAt = 0;  // the tips told anew at once
+    LOG_INFO("items: [interface] gear_bonuses = %d", on ? 1 : 0);
 }
 
 bool shown() { return state().shown; }

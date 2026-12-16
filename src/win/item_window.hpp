@@ -36,6 +36,9 @@ bool key(UINT m, WPARAM wp, LPARAM lp);  // its search's keys while it has them
 // cart, the gear); false: not over it
 bool drop(int x, int y, uint32_t drag);
 bool shown();  // 3.0.11-beta.49: open on the screen now (the world dimmed under it)
+// 3.0.27-beta.13 (RO Classic+ idea 18): [interface] gear_bonuses - the gear's tips tell its bonuses and its cards'
+// against the worn one's (core/gear_compare bonusLines): the better green, the worse red
+void setGearBonuses(bool on);
 // 3.0.11-beta.53: just before the game draws its windows (win/windows_draw) - its own «Речі» hidden, never a frame
 void beforeGameDraw();
 // 3.0.11-beta.107 (the owner: «я сделал стрелы и они в инвентаре не появились»): an item come into the bag (0x00a0

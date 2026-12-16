@@ -232,6 +232,7 @@ std::vector<Group> build() {
                          D("interface.uaui_effects"), D("interface.cursor"),
                          D("interface.layout_per_char"), D("interface.pack_icons"), D("interface.low_hp_edge"),
                          D("interface.element_colours"), D("interface.refine_chance"),  // 3.0.25-beta.23
+                         D("interface.gear_bonuses"),  // 3.0.27-beta.13 (idea 18)
                          B("interface.reference"), D("interface.settings_full"),
                          B("interface.seamless_maps")}));  // 3.0.25-beta.21
     out.push_back(group(Area::Interface, Text::InterfaceSecPanels,
@@ -723,6 +724,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.kill_counts") parts.push_back(tr(l, Text::WhyKillCounts));
     if (r.key == "interface.collection") parts.push_back(tr(l, Text::WhyCollection));
     if (r.key == "interface.refine_chance") parts.push_back(tr(l, Text::WhyRefineChance));      // 3.0.25-beta.23
+    if (r.key == "interface.gear_bonuses") parts.push_back(tr(l, Text::WhyGearBonuses));        // 3.0.27-beta.13
     if (r.key == "interface.taming_chance") parts.push_back(tr(l, Text::WhyTamingChance));      // 3.0.25-beta.23
     if (r.key == "interface.target_of_target" || r.key == "interface.boss_frame")
         parts.push_back(tr(l, Text::WhyTargetFrame));  // 3.0.27-beta.12 (idea 17)
