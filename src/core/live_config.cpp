@@ -758,6 +758,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("miss_hidden", &Config::missHidden);      // 3.0.27-beta.12 (idea 15)
     flagAtOnce("party_frames", &Config::partyFrames);    // 3.0.27-beta.13 (idea 16)
     flagAtOnce("gear_bonuses", &Config::gearBonuses);    // 3.0.27-beta.13 (idea 18)
+    flagAtOnce("own_colours", &Config::ownColours);      // 3.0.27-beta.14 (idea 13)
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);
@@ -843,6 +844,26 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
                                    file.uiAccent + " " + file.uiAccentColour));
         n.uiAccent = file.uiAccent;
         n.uiAccentColour = file.uiAccentColour;
+    }
+    // 3.0.27-beta.14 (idea 13): the own colours, the palette's role, the theme's file
+    const auto colours = [](const themecolours::Own& own) {
+        std::string out;
+        for (size_t i = 0; i < themecolours::kRoles; ++i)
+            if (own[i]) out += (out.empty() ? "" : " ") + std::string(themecolours::keyOf(themecolours::Role(i))) +
+                               '=' + themecolours::hexOf(own[i]);
+        return out.empty() ? std::string("auto") : out;
+    };
+    if (file.uiColours != running.uiColours) {
+        u.applied.push_back(change("colours", colours(running.uiColours), colours(file.uiColours)));
+        n.uiColours = file.uiColours;
+    }
+    if (file.colourRole != running.colourRole) {
+        u.applied.push_back(change("colour_role", running.colourRole, file.colourRole));
+        n.colourRole = file.colourRole;
+    }
+    if (file.themeFile != running.themeFile) {
+        u.applied.push_back(change("theme_file", running.themeFile, file.themeFile));
+        n.themeFile = file.themeFile;
     }
     if (file.uauiMotion != running.uauiMotion) {  // 3.0.18-beta.58
         u.applied.push_back(change("uaui_motion", flag(running.uauiMotion), flag(file.uauiMotion)));

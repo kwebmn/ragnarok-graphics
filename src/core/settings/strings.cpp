@@ -11652,6 +11652,54 @@ constexpr Entry kTexts[] = {
     {Text::ItemsBonusHeal, "heal", "лікування", "лечение"},
     {Text::ItemsBonusHpRegen, "HP regen", "відновлення HP", "восстановление HP"},
     {Text::ItemsBonusSpRegen, "SP regen", "відновлення SP", "восстановление SP"},
+    // 3.0.27-beta.14 (RO Classic+ idea 13)
+    {Text::InterfaceOwnColours, "Own theme colours", "Свої кольори теми", "Свои цвета темы"},
+    {Text::InterfaceOwnColoursHint,
+     "Twelve parts of every window in colours of your own over the theme: the grounds, the cells, the dark insets, "
+     "the highlight, the frames, the text, the secondary text, the HP and SP bars, the red, the green, the blue text. "
+     "A part left as the theme keeps the theme's colour; the accent is its own row",
+     "Дванадцять частин усіх вікон у ваших кольорах поверх теми: фон, клітинки, темні вставки, підсвітка, рамки, "
+     "текст, другорядний текст, смуги HP і SP, червоний, зелений, синій текст. Частина, лишена як у темі, має колір "
+     "теми; акцент — окремий рядок",
+     "Двенадцать частей всех окон в ваших цветах поверх темы: фон, ячейки, тёмные вставки, подсветка, рамки, текст, "
+     "второстепенный текст, полоски HP и SP, красный, зелёный, синий текст. Часть, оставленная как в теме, имеет цвет "
+     "темы; акцент — отдельная строка"},
+    {Text::WhyOwnColours, "Off until you choose: the theme's colours", "Вимкнено, доки не оберете: кольори теми",
+     "Выключено, пока не выберете: цвета темы"},
+    {Text::InterfaceColourRole, "What to paint", "Що фарбуємо", "Что красим"},
+    {Text::InterfaceColourRoleHint,
+     "Choose a part, then its colour: a cell of the palette or #RRGGBB typed in. «As the theme» gives the part the "
+     "theme's colour back",
+     "Оберіть частину, потім її колір: клітинку палітри або #RRGGBB. «Як у темі» повертає частині колір теми",
+     "Выберите часть, потом её цвет: ячейку палитры или #RRGGBB. «Как в теме» возвращает части цвет темы"},
+    {Text::ColourRoleGround, "Ground", "Фон", "Фон"},
+    {Text::ColourRoleCells, "Cells", "Клітинки", "Ячейки"},
+    {Text::ColourRoleInsets, "Dark insets", "Темні вставки", "Тёмные вставки"},
+    {Text::ColourRoleHighlight, "Highlight", "Підсвітка", "Подсветка"},
+    {Text::ColourRoleEdges, "Frames", "Рамки", "Рамки"},
+    {Text::ColourRoleText, "Text", "Текст", "Текст"},
+    {Text::ColourRoleMuted, "Secondary text", "Другорядний текст", "Второстепенный текст"},
+    {Text::ColourRoleHp, "HP bars", "Смуги HP", "Полоски HP"},
+    {Text::ColourRoleSp, "SP bars", "Смуги SP", "Полоски SP"},
+    {Text::ColourRoleDanger, "Red", "Червоний", "Красный"},
+    {Text::ColourRoleGood, "Green", "Зелений", "Зелёный"},
+    {Text::ColourRoleInfo, "Blue text", "Синій текст", "Синий текст"},
+    {Text::ColourAsTheme, "As the theme", "Як у темі", "Как в теме"},
+    {Text::InterfaceThemeFile, "Theme in a file", "Тема у файлі", "Тема в файле"},
+    {Text::InterfaceThemeFileHint,
+     "«Save to a file» puts the tone, the accent and the own colours into a file in uaro-graphics\\ui\\themes - give "
+     "it to a friend. A file there, yours or a friend's: a click takes its colours",
+     "«Зберегти у файл» кладе тон, акцент і свої кольори у файл у uaro-graphics\\ui\\themes — передайте його "
+     "другу. Файл там, ваш чи друга: клік бере його кольори",
+     "«Сохранить в файл» кладёт тон, акцент и свои цвета в файл в uaro-graphics\\ui\\themes — передайте его "
+     "другу. Файл там, ваш или друга: клик берёт его цвета"},
+    {Text::ThemeFileSave, "Save to a file", "Зберегти у файл", "Сохранить в файл"},
+    {Text::ThemeFileSaved, "Saved: {1}", "Збережено: {1}", "Сохранено: {1}"},
+    {Text::ThemeFileTaken, "Taken: {1}", "Застосовано: {1}", "Применено: {1}"},
+    {Text::ThemeFileBad, "Not understood in {1}: {2}", "Незрозуміло у {1}: {2}", "Непонятно в {1}: {2}"},
+    {Text::ThemeFileFolder, "The files: uaro-graphics\\ui\\themes", "Файли: uaro-graphics\\ui\\themes",
+     "Файлы: uaro-graphics\\ui\\themes"},
+    {Text::ThemeFileFailed, "The file could not be written", "Не вдалося записати файл", "Не удалось записать файл"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

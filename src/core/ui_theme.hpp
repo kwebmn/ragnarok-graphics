@@ -4,6 +4,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "core/theme_colours.hpp"
+
 namespace uagfx::uitheme {
 
 // 3.0.18-beta.13 (Claude Doc «Концепция: единая библиотека интерфейса uaRO Graphics», the themes): the new
@@ -26,6 +28,9 @@ struct Theme {
     // 3.0.24-beta.47 (the owner: «в светлой форме чат должен быть похож на чат с оригинала»): the light tone's chat as
     // the original's - its strip dark (this theme's greys kept), its line white with dark words (win/chat_window)
     bool whiteLine = false;
+    // 3.0.27-beta.14 (RO Classic+ idea 13): the player's own colours by their roles ([interface] own_colours,
+    // core/theme_colours) - over everything above; 0 a role's: the theme's
+    themecolours::Own own{};
 };
 
 enum class Tone : uint8_t { Dark, Light };
@@ -37,15 +42,18 @@ struct Look {
     std::array<GroupTone, kGroups> groups{};  // Same: the tone above
     uint32_t accent = 0;                      // 0: the tone's (dark: the gold #e6cb8a, light: the blue #2f5fd0)
     bool winter = false;  // 3.0.25-beta.7 (the seasons page's 26): frost on the windows (winterCss)
+    themecolours::Own own{};  // 3.0.27-beta.14 (RO Classic+ idea 13): the own colours, every group's
 };
 inline bool operator==(const Look& a, const Look& b) {
-    return a.tone == b.tone && a.groups == b.groups && a.accent == b.accent && a.winter == b.winter;
+    return a.tone == b.tone && a.groups == b.groups && a.accent == b.accent && a.winter == b.winter &&
+           a.own == b.own;
 }
 inline bool operator!=(const Look& a, const Look& b) { return !(a == b); }
 
 Theme named(const std::string& name);  // "light": light; anything else (dark, the old standard, classic...): dark
 Theme themeFor(const Look& look, Group g);
-uint32_t colour(const Theme& t, uint32_t rgb);  // 0xRRGGBB
+// 0xRRGGBB; 3.0.27-beta.14: an own colour of a role the colour plays wherever it stands (themecolours::roleOf "")
+uint32_t colour(const Theme& t, uint32_t rgb);
 // 3.0.24-beta.33 (R-8BCJAH «белый интерфейс не читабелен»: the chat and the character's block see-through, the world
 // under them stronger than their words): a ground's alpha in the theme - one that turns light (the windows' dark
 // greys) lets a third of what it let through; any other colour (words, edges, fills that mean something), and the
@@ -55,7 +63,8 @@ float groundAlpha(const Theme& t, uint32_t rgb, float a);
 void read(const std::string& text, Theme& t, std::string& bad);
 // 3.0.18-beta.54: a style sheet (RCSS) in the theme - each #rrggbb(aa) through colour() (its alpha kept), each
 // «border-radius: N» times the radius, each «border: N» / «border-width: N» times the edge; 3.0.24-beta.19: a grey
-// word on the accent's ground light or dark by that ground
+// word on the accent's ground light or dark by that ground; 3.0.27-beta.14: an own colour by the role the colour plays
+// in its property (themecolours::roleOf), its alpha kept
 std::string themedCss(const Theme& t, const std::string& css);
 // 3.0.25-beta.7 (the seasons page's 26: «зимняя тема окон»): winter's rules after the theme's - frost in the windows'
 // corners and flakes along their tops (uaUI's ua-frost), white on the dark grounds, a cold blue on the light; the soft

@@ -74,6 +74,8 @@ constexpr const char* kGameScreen = "uaro-graphics\\game-screen.txt";
 constexpr const char* kUiTheme = "uaro-graphics\\ui\\theme.rcss";
 // 3.0.18-beta.13: uaUI's parts' colours over the theme chosen (core/ui_theme), read again when it changes
 constexpr const char* kUiPalette = "uaro-graphics\\ui\\palette.txt";
+// 3.0.27-beta.14 (RO Classic+ idea 13): the themes saved from Alt+O and taken there, a friend's too (win/theme_files)
+constexpr const char* kUiThemes = "uaro-graphics\\ui\\themes";
 // 3.0.24-beta.23 (core/vend_prices): the prices a merchant put on things, kept for the next shop
 constexpr const char* kVendPrices = "uaro-graphics\\vend-prices.txt";
 constexpr const char* kFailedStarts = "uaro-graphics\\cache\\failed-starts.txt";

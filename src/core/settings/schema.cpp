@@ -563,6 +563,18 @@ const std::vector<IniSetting>& iniSettings() {
          {Text::InterfaceAccentAuto, Text::InterfaceAccentGold, Text::InterfaceAccentBlue, Text::InterfaceAccentGreen,
           Text::InterfaceAccentRed, Text::InterfaceAccentOwn},
          Text::InterfaceAccent, Text::InterfaceAccentHint, ""},
+        // 3.0.27-beta.14 (RO Classic+ idea 13): the own colours by their roles; the role Alt+O's palette paints (its
+        // colour_<role> keys written by that palette, no row each); the theme's file last saved or taken
+        {"interface", "own_colours", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceOwnColours, Text::InterfaceOwnColoursHint, ""},
+        {"interface", "colour_role", Page::Interface, Control::Choice, 0, 0, 0,
+         {"ground", "cells", "insets", "highlight", "edges", "text", "muted", "hp", "sp", "danger", "good", "info"},
+         {Text::ColourRoleGround, Text::ColourRoleCells, Text::ColourRoleInsets, Text::ColourRoleHighlight,
+          Text::ColourRoleEdges, Text::ColourRoleText, Text::ColourRoleMuted, Text::ColourRoleHp, Text::ColourRoleSp,
+          Text::ColourRoleDanger, Text::ColourRoleGood, Text::ColourRoleInfo},
+         Text::InterfaceColourRole, Text::InterfaceColourRoleHint, ""},
+        {"interface", "theme_file", Page::Interface, Control::Line, 0, 0, 0, {}, {}, Text::InterfaceThemeFile,
+         Text::InterfaceThemeFileHint, ""},
         {"interface", "theme_hud", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceGroupHud,
          Text::InterfaceThemeGroupHint, ""},
@@ -1959,6 +1971,9 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.boss_frame") return c.bossFrame ? "1" : "0";                 // 3.0.27-beta.12 (idea 17)
     if (k == "interface.short_numbers") return c.shortNumbers ? "1" : "0";           // 3.0.27-beta.12 (idea 15)
     if (k == "interface.miss_hidden") return c.missHidden ? "1" : "0";               // 3.0.27-beta.12 (idea 15)
+    if (k == "interface.own_colours") return c.ownColours ? "1" : "0";  // 3.0.27-beta.14 (idea 13)
+    if (k == "interface.colour_role") return c.colourRole;
+    if (k == "interface.theme_file") return c.themeFile.empty() ? "auto" : c.themeFile;
     if (k == "interface.party_frames") return c.partyFrames ? "1" : "0";             // 3.0.27-beta.13 (idea 16)
     if (k == "interface.number_opacity") return std::to_string(c.numberOpacity);     // 3.0.27-beta.12 (idea 15)
     if (k == "interface.number_motion") return numberMotionToken(c.numberMotion);    // 3.0.27-beta.12 (idea 15)

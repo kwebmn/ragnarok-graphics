@@ -56,7 +56,10 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    data-for="q : r.pals"><div class="pal"><span class="pcw" data-for="p, k : r.cells"><span class="pc ctl"
    data-class-on="p.on" data-style-background-color="p.dot" data-event-click="set_colour(i, k)"></span></span><div
    class="phx"><span class="phh">#RRGGBB</span><input class="ctl" type="text" maxlength="7" data-value="own_hex"
-   data-event-change="set_own_hex()"/></div></div></div></div></div><div class="chs"><span class="chw"
+   data-if="r.key != 'interface.colour_role'" data-event-change="set_own_hex()"/><input class="ctl" type="text"
+   maxlength="7" data-value="role_hex" data-if="r.key == 'interface.colour_role'"
+   data-event-change="set_role_hex()"/><span class="sact ctl" data-if="r.act != ''"
+   data-event-click="row_act(i)">{{r.act}}</span></div></div></div></div></div><div class="chs"><span class="chw"
    data-for="c, j : r.choices"><span class="ch ctl" data-class-on="c.on"
    data-event-click="set_choice(i, j)">{{c.label}}</span></span></div></div></div></div>
    <div class="snone" data-if="shown_rows == 0">{{none}}</div></div>
@@ -198,6 +201,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("mode_simple", &m.modeSimple);
     c.Bind("mode_full", &m.modeFull);
     c.Bind("own_hex", &m.ownHex);  // 3.0.24-beta.19
+    c.Bind("role_hex", &m.roleHex);  // 3.0.27-beta.14
 }
 
 }  // namespace uagfx::uikit::options

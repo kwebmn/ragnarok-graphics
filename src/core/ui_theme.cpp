@@ -43,6 +43,27 @@ constexpr uint32_t kNoWord = 0xFFFFFFFFu;
 constexpr float kReadable = 0.38f;
 constexpr float kQuietWord = 0.42f;  // 3.0.24-beta.36: a grey word in the light theme no lighter
 
+uint32_t drawn(const Theme& t, uint32_t rgb);  // the theme's colour for `rgb`, no own colour
+
+// 3.0.27-beta.14 (RO Classic+ idea 13): the own colour of `role` (0: none)
+uint32_t ownOf(const Theme& t, themecolours::Role role) {
+    return size_t(role) < themecolours::kRoles ? t.own[size_t(role)] : 0;
+}
+
+bool anyOwn(const Theme& t) {
+    for (const uint32_t c : t.own)
+        if (c) return true;
+    return false;
+}
+
+// The style property the colour at `pos` stands in («border-left», «color»...): the declaration's name before its «:»
+std::string propertyAt(const std::string& text, size_t pos) {
+    const size_t from = text.find_last_of(";{}", pos);
+    const size_t start = from == std::string::npos ? 0 : from + 1, colon = text.find(':', start);
+    if (colon == std::string::npos || colon > pos) return "";
+    return trimmed(text.substr(start, colon - start));
+}
+
 float hue(Rgb c) {  // degrees
     const float mx = std::max({c.r, c.g, c.b}), d = mx - std::min({c.r, c.g, c.b});
     if (d <= 0) return 0;
@@ -102,8 +123,10 @@ std::string recoloured(const Theme& t, const std::string& text, uint32_t word) {
             continue;
         }
         const uint32_t rgb = uint32_t(std::strtoul(m[1].str().c_str(), nullptr, 16));
-        uint32_t c = colour(t, rgb);
-        if (word != kNoWord && chroma(of(rgb)) <= 0.18f) {
+        // 3.0.27-beta.14: the own colour of the role it plays where it stands (an edge's white, a hover's white)
+        const uint32_t own = ownOf(t, themecolours::roleOf(propertyAt(text, size_t(m.position(0))), rgb));
+        uint32_t c = own ? own & 0xFFFFFF : drawn(t, rgb);
+        if (!own && word != kNoWord && chroma(of(rgb)) <= 0.18f) {
             size_t k = size_t(m.position(0));  // the property before: «color:» alone (not «background-color:»)
             while (k > 0 && (text[k - 1] == ' ' || text[k - 1] == '\t')) --k;
             if (k > 0 && text[k - 1] == ':') {
@@ -118,9 +141,10 @@ std::string recoloured(const Theme& t, const std::string& text, uint32_t word) {
         std::snprintf(b, sizeof b, "#%06x", unsigned(c));
         out += b;
         std::string alpha = m[2].str();  // 3.0.24-beta.33: a light ground less see-through (groundAlpha)
-        if (const auto own = t.alphas.find(rgb & 0xFFFFFF); own != t.alphas.end() && !alpha.empty()) {
+        if (own) {  // an own colour: its alpha as drawn
+        } else if (const auto anchor = t.alphas.find(rgb & 0xFFFFFF); anchor != t.alphas.end() && !alpha.empty()) {
             char ab[4];  // 3.0.24-beta.55: the anchor's own alpha in this look
-            std::snprintf(ab, sizeof ab, "%02x", int(std::lround(own->second * 255)) & 0xFF);
+            std::snprintf(ab, sizeof ab, "%02x", int(std::lround(anchor->second * 255)) & 0xFF);
             alpha = ab;
         } else if (!alpha.empty()) {
             const float a = float(std::strtoul(alpha.c_str(), nullptr, 16)) / 255.0f, lifted = groundAlpha(t, rgb, a);
@@ -150,7 +174,27 @@ uint32_t wordOnGround(const Theme& t, const std::string& body) {
     const Rgb c = of(rgb);
     if (t.accent && gold(c)) return lum(of(accented(c, t.accent))) > 0.55f ? kInk : 0xFFFFFF;
     if (t.greys == Greys::Keep || chroma(c) <= 0.18f) return kNoWord;  // dark: as drawn; a grey ground: the greys'
-    return lum(of(colour(t, rgb))) > 0.55f ? kInk : 0xFFFFFF;
+    return lum(of(drawn(t, rgb))) > 0.55f ? kInk : 0xFFFFFF;
+}
+
+uint32_t drawn(const Theme& t, uint32_t rgb) {
+    rgb &= 0xFFFFFF;
+    const auto it = t.exact.find(rgb);
+    if (it != t.exact.end()) return it->second;
+    const Rgb c = of(rgb);
+    if (t.accent && gold(c)) return accented(c, t.accent);
+    if (t.greys == Greys::Keep) return rgb;
+    const float l = lum(c);
+    if (chroma(c) > 0.18f) {  // a colour that means something (HP, SP, warnings) stays, dark enough to read
+        if (l <= kReadable) return rgb;
+        const float k = kReadable / l;
+        return to({c.r * k, c.g * k, c.b * k});
+    }
+    // Light: the greys turned over (the dark grounds light, the light words dark), their tint kept; 3.0.24-beta.36
+    // (the laptop's run: «Речі»'s quiet tabs 2.7:1 on the light): a grey word (0.4 and lighter) no lighter than 0.42
+    float m = std::clamp(0.976f - 1.097f * (l - 0.13f), 0.06f, 0.985f);
+    if (l >= 0.4f) m = std::min(m, kQuietWord);
+    return to({m + (c.r - l) * 0.8f, m + (c.g - l) * 0.8f, m + (c.b - l) * 0.8f});
 }
 
 }  // namespace
@@ -180,27 +224,14 @@ Theme themeFor(const Look& look, Group g) {
     }
     const uint32_t accent = look.accent ? look.accent & 0xFFFFFF : tone == Tone::Light ? kBlue : 0;
     t.accent = accent == kGold ? 0 : accent;
+    t.own = look.own;  // 3.0.27-beta.14
     return t;
 }
 
 uint32_t colour(const Theme& t, uint32_t rgb) {
     rgb &= 0xFFFFFF;
-    const auto it = t.exact.find(rgb);
-    if (it != t.exact.end()) return it->second;
-    const Rgb c = of(rgb);
-    if (t.accent && gold(c)) return accented(c, t.accent);
-    if (t.greys == Greys::Keep) return rgb;
-    const float l = lum(c);
-    if (chroma(c) > 0.18f) {  // a colour that means something (HP, SP, warnings) stays, dark enough to read
-        if (l <= kReadable) return rgb;
-        const float k = kReadable / l;
-        return to({c.r * k, c.g * k, c.b * k});
-    }
-    // Light: the greys turned over (the dark grounds light, the light words dark), their tint kept; 3.0.24-beta.36
-    // (the laptop's run: «Речі»'s quiet tabs 2.7:1 on the light): a grey word (0.4 and lighter) no lighter than 0.42
-    float m = std::clamp(0.976f - 1.097f * (l - 0.13f), 0.06f, 0.985f);
-    if (l >= 0.4f) m = std::min(m, kQuietWord);
-    return to({m + (c.r - l) * 0.8f, m + (c.g - l) * 0.8f, m + (c.b - l) * 0.8f});
+    if (const uint32_t own = ownOf(t, themecolours::roleOf("", rgb))) return own & 0xFFFFFF;
+    return drawn(t, rgb);
 }
 
 float groundAlpha(const Theme& t, uint32_t rgb, float a) {
@@ -251,7 +282,8 @@ bool frosted(Group g) {
 }
 
 std::string themedCss(const Theme& t, const std::string& css) {
-    if (t.greys == Greys::Keep && t.exact.empty() && !t.accent && t.radius == 1 && t.edge == 1) return css;
+    if (t.greys == Greys::Keep && t.exact.empty() && !t.accent && t.radius == 1 && t.edge == 1 && !anyOwn(t))
+        return css;
     std::string out;
     out.reserve(css.size());
     size_t i = 0;  // each innermost rule's body on its own (a word on the accent's ground), the rest as it comes

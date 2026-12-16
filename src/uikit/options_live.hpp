@@ -87,6 +87,9 @@ struct Model {
     bool simple = false;
     Rml::String modeSimple, modeFull;
     Rml::String ownHex;  // 3.0.24-beta.19: «свій колір»'s field (typed in: set_own_hex())
+    // 3.0.27-beta.14 (RO Classic+ idea 13): «Що фарбуємо»'s field - the part's own colour (typed in: set_role_hex());
+    // its palette's «Як у темі»: row_act(i)
+    Rml::String roleHex;
     std::vector<NavView> nav;
     std::vector<RowView> rows;
 };
@@ -121,7 +124,7 @@ const char* rml();
 // set_choice(i, j), set_reset(i), open_layout(), open_console(), opt_close(); 3.0.24-beta.2: set_mode(0 simple /
 // 1 full), card_toggle(i, j), card_more(i, j); 3.0.24-beta.3: check_ok(i, j), check_bad(i, j); 3.0.24-beta.5:
 // reset_all(); 3.0.24-beta.19: set_choice(i, j) from the pictures and the accent's chips too, set_colour(i, k) (the
-// palette's cell k of row i), set_own_hex()
+// palette's cell k of row i), set_own_hex(); 3.0.27-beta.14: set_role_hex()
 void bind(Rml::DataModelConstructor& c, Model& m);
 
 }  // namespace uagfx::uikit::options

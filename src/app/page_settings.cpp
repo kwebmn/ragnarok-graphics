@@ -20,6 +20,7 @@
 #include "core/settings/auto_setup.hpp"
 #include "core/settings/report.hpp"
 #include "core/theme_choice.hpp"
+#include "core/theme_colours.hpp"
 #include "win/audio_devices.hpp"
 
 namespace uagfx::app {
@@ -220,6 +221,33 @@ public:
             }
             return;
         }
+        // 3.0.27-beta.14 (RO Classic+ idea 13): «Що фарбуємо»'s part - its colour by Windows' colour dialog, or the
+        // theme's again
+        if ((id == kColourPick || id == kColourAuto) && code == BN_CLICKED) {
+            const Config pending = m.pendingConfig();
+            const themecolours::Role role = themecolours::roleOfKey(pending.colourRole);
+            if (size_t(role) >= themecolours::kRoles) return;
+            if (id == kColourAuto) {
+                m.setOwnColour(pending.colourRole, "auto");
+            } else {
+                static COLORREF custom[16] = {};
+                for (int i = 0; i < 16; ++i)
+                    custom[i] = themechoice::bgr(themechoice::pick((10 + i) / 10, (10 + i) % 10).second);
+                const uint32_t mine = pending.uiColours[size_t(role)];
+                CHOOSECOLORW cc{};
+                cc.lStructSize = sizeof cc;
+                cc.hwndOwner = host_.window();
+                cc.rgbResult = themechoice::bgr(
+                    themecolours::hexOf(mine ? mine : themecolours::sample(role) | themecolours::kSet));
+                cc.lpCustColors = custom;
+                cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+                if (!ChooseColorW(&cc)) return;
+                m.setOwnColour(pending.colourRole, themechoice::fromBgr(cc.rgbResult));
+            }
+            host_.changed();
+            host_.rebuild();
+            return;
+        }
         if (id == kGpu && code == CBN_SELCHANGE) {
             const LRESULT sel = SendMessageW(GetDlgItem(host_.window(), id), CB_GETCURSEL, 0, 0);
             if (sel >= 0 && size_t(sel) < gpuWords_.size()) m.setToken(*findSetting("renderer.gpu"), gpuWords_[sel]);
@@ -266,7 +294,10 @@ public:
             if (sel >= 0 && size_t(sel) < s->tokens.size()) m.setToken(*s, s->tokens[size_t(sel)]);
             if (sectionKey(*s) == "quality.dlss" && !SendMessageW(ctl, CB_GETDROPPEDSTATE, 0, 0)) host_.rebuild();
             // 3.0.24-beta.19: «Вибрати колір...» with «свій колір», once the list is closed
-            if (sectionKey(*s) == "interface.accent" && !SendMessageW(ctl, CB_GETDROPPEDSTATE, 0, 0)) host_.rebuild();
+            // 3.0.27-beta.14: «Що фарбуємо»'s part's colour under it the same way
+            if ((sectionKey(*s) == "interface.accent" || sectionKey(*s) == "interface.colour_role") &&
+                !SendMessageW(ctl, CB_GETDROPPEDSTATE, 0, 0))
+                host_.rebuild();
         } else if (s->control == Control::Choice && code == CBN_CLOSEUP && sectionKey(*s) == "quality.dlss") {
             host_.rebuild();  // 2.4.2: the rows that come with the mode, once its list is closed
             return;
@@ -700,6 +731,15 @@ private:
                 if (std::strcmp(k, "interface.accent") == 0 && host_.model().token(*findSetting(k)) == "own") {
                     const std::string own = themechoice::typed(host_.model().pendingConfig().uiAccentColour);
                     p.buttons({{kAccentPick, t(Text::InterfaceAccentPick) + (own.empty() ? L"" : L"  " + wide(own))}});
+                }
+                if (std::strcmp(k, "interface.colour_role") == 0) {  // 3.0.27-beta.14 (idea 13): the part's colour
+                    const Config pending = host_.model().pendingConfig();
+                    const themecolours::Role role = themecolours::roleOfKey(pending.colourRole);
+                    const uint32_t mine = size_t(role) < themecolours::kRoles ? pending.uiColours[size_t(role)] : 0;
+                    const std::wstring hex = mine ? L"  " + wide(themecolours::hexOf(mine)) : L"";
+                    std::vector<ButtonItem> b{{kColourPick, t(Text::InterfaceAccentPick) + hex}};
+                    if (mine) b.push_back({kColourAuto, t(Text::ColourAsTheme)});
+                    p.buttons(b);
                 }
             }
         }

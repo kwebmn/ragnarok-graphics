@@ -1285,6 +1285,12 @@ enum class Text : uint16_t {
     InterfaceGearBonuses, InterfaceGearBonusesHint, WhyGearBonuses, ItemsBonusBetter, ItemsBonusWorse,
     ItemsBonusPerfectDodge, ItemsBonusCritDamage, ItemsBonusRanged, ItemsBonusCast, ItemsBonusHeal, ItemsBonusHpRegen,
     ItemsBonusSpRegen,
+    // 3.0.27-beta.14 (RO Classic+ idea 13): the theme's own colours, its file
+    InterfaceOwnColours, InterfaceOwnColoursHint, WhyOwnColours, InterfaceColourRole, InterfaceColourRoleHint,
+    ColourRoleGround, ColourRoleCells, ColourRoleInsets, ColourRoleHighlight, ColourRoleEdges, ColourRoleText,
+    ColourRoleMuted, ColourRoleHp, ColourRoleSp, ColourRoleDanger, ColourRoleGood, ColourRoleInfo, ColourAsTheme,
+    InterfaceThemeFile, InterfaceThemeFileHint, ThemeFileSave, ThemeFileSaved, ThemeFileTaken, ThemeFileBad,
+    ThemeFileFolder, ThemeFileFailed,
     Count
 };
 

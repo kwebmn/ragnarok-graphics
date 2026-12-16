@@ -18,6 +18,8 @@ constexpr int kGpu = 1493;   // 0.50.2
 constexpr int kOutput = 1494;  // 3.0.4-beta.1: the output device
 constexpr int kWindowsList = 1495;  // 3.0.11-beta.302: «Інтерфейс»'s windows' list shown or hidden
 constexpr int kAccentPick = 1496;  // 3.0.24-beta.19: «Вибрати колір...» (the accent's own colour)
+constexpr int kColourPick = 1497;  // 3.0.27-beta.14: «Вибрати колір...» under «Що фарбуємо» (a part's own colour)
+constexpr int kColourAuto = 1498;  // and «Як у темі» (the part's colour the theme's again)
 constexpr int kReg = 1500;   // + 4 x the setting's index in regSettings()
 
 inline int rowId(size_t i) { return kRows + int(i) * 4; }

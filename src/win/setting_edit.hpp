@@ -19,6 +19,9 @@ bool direct3d12();
 bool setLook(const std::string& iniPath, settings::presets::Choice c, int variant);
 // 3.0.24-beta.19 (the themes): «свій колір» - [interface] accent = own and accent_colour = `hex` ("#RRGGBB") together
 bool setOwnAccent(const std::string& iniPath, const std::string& hex);
+// 3.0.27-beta.14 (RO Classic+ idea 13): a part's own colour - [interface] colour_<role> = #RRGGBB and own_colours on
+// with it; "auto": the theme's colour again
+bool setOwnColour(const std::string& iniPath, const std::string& role, const std::string& hex);
 // The settings as the console shows them - each effect's switch as the set has it (the AI pictures as the file says)
 Config shown(const Config& c);
 

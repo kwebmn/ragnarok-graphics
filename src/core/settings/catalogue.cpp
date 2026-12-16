@@ -89,6 +89,7 @@ const EffectNeed kEffectNeeds[] = {
     {"interface.view3d_buttons", "interface.character"},
     {"interface.party_buffs", "interface.party"},  // 3.0.25-beta.24: the buffs stand on the party panel
     {"interface.party_frames", "interface.party"},  // 3.0.27-beta.13: the frames put out of the party panel
+    {"interface.colour_role", "interface.own_colours"},  // 3.0.27-beta.14 (idea 13): the own colours' palette
     {"effects.season_road_ripples", "effects.season_snow_ripples"},  // 3.0.25-beta.44: a part of the ripples
     {"effects.season_halo", "effects.season_snow"},  // 3.0.26-beta.19: gold where the snow lies
     // 3.0.25-beta.46: the sleigh's parts; its bells one of the world's sounds
@@ -222,7 +223,10 @@ std::vector<Group> build() {
     // 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): the theme first, the groups
     // and the accent in the full mode
     out.push_back(group(Area::Interface, Text::InterfaceSecTheme,
-                        {B("interface.theme"), D("interface.accent"), D("interface.theme_hud"),
+                        {B("interface.theme"), D("interface.accent"),
+                         // 3.0.27-beta.14 (RO Classic+ idea 13): the own colours, their palette, the theme's file
+                         D("interface.own_colours"), D("interface.colour_role", "interface.own_colours"),
+                         D("interface.theme_file", "interface.own_colours"), D("interface.theme_hud"),
                          D("interface.theme_chat"), D("interface.theme_items"), D("interface.theme_trade"),
                          D("interface.theme_windows"), D("interface.theme_settings")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecMain,
@@ -746,6 +750,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "camera.smooth") parts.push_back(tr(l, Text::WhyCameraSmooth));                // 3.0.27-beta.11
     if (r.key == "interface.party_buffs") parts.push_back(tr(l, Text::WhyPartyBuffs));          // 3.0.25-beta.24
     if (r.key == "interface.party_frames") parts.push_back(tr(l, Text::WhyPartyFrames));        // 3.0.27-beta.13
+    if (r.key == "interface.own_colours") parts.push_back(tr(l, Text::WhyOwnColours));          // 3.0.27-beta.14
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;

@@ -21,6 +21,7 @@
 #include "core/settings/schema.hpp"
 #include "core/settings_window.hpp"
 #include "core/theme_choice.hpp"
+#include "core/theme_colours.hpp"
 #include "core/ui_style.hpp"
 #include "core/version.hpp"
 #include "pad/win/game_window.hpp"
@@ -33,6 +34,7 @@
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/theme_files.hpp"
 #include "win/ui_cost.hpp"
 #include "win/window_input.hpp"
 #include "win/window_shadow.hpp"
@@ -98,6 +100,7 @@ struct State {
     int backWait = 0;
     std::string shownNote;
     ULONGLONG countAt = 0;  // when «Змінені» is counted next
+    std::string themeNote;  // 3.0.27-beta.14: «Тема у файлі»'s last word (saved, taken, a line not understood)
     int warnTold = 0;
     uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
     int sheetGen = 0;
@@ -330,6 +333,36 @@ static void voiceRow(SetRowView& r) {
     r.act = settings::fmt(say(settings::Text::VoiceModelGet), {mb(voicemodel::totalSize())});
 }
 
+// 3.0.27-beta.14 (RO Classic+ idea 13): «Що фарбуємо» - a chip a part with its colour now, the palette and the field
+// under them for the part chosen; «Як у темі» while that part has a colour of its own
+static void colourRoleRow(SetRowView& r, std::vector<ChoiceView>& list, const Config& shown) {
+    const auto hexOf = [](uint32_t rgb) {
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "#%06x", unsigned(rgb & 0xFFFFFF));
+        return std::string(hex);
+    };
+    for (size_t j = 0; j < list.size() && j < themecolours::kRoles; ++j) {
+        const uint32_t own = shown.uiColours[j];
+        list[j].dot = hexOf(own ? own : uitheme::paint(themecolours::sample(themecolours::Role(j)),
+                                                       uitheme::Group::Settings));
+    }
+    r.accents = std::move(list);
+    const themecolours::Role chosen = themecolours::roleOfKey(shown.colourRole);
+    const uint32_t mine = size_t(chosen) < themecolours::kRoles ? shown.uiColours[size_t(chosen)] : 0;
+    for (const uint32_t c : themechoice::palette())
+        r.cells.push_back(ChoiceView{"", mine && ((c ^ mine) & 0xFFFFFF) == 0, hexOf(c)});
+    if (mine) r.act = say(settings::Text::ColourAsTheme);
+}
+
+// 3.0.27-beta.14 (RO Classic+ idea 13): «Тема у файлі» - «Зберегти у файл», then the themes' files (a click takes
+// one; the one taken or saved last chosen); what was done last, else where the files are
+static void themeFileRow(SetRowView& r, const Config& shown, const std::string& note) {
+    r.choices.push_back(ChoiceView{say(settings::Text::ThemeFileSave), false});
+    for (const std::string& name : themefiles::list())
+        r.choices.push_back(ChoiceView{name.substr(0, name.size() - 4), name == shown.themeFile});
+    r.status = note.empty() ? say(settings::Text::ThemeFileFolder) : note;
+}
+
 // 3.0.18-beta.122: «Налаштування»'s rows, as they are now. 3.0.21-beta.3 (the concept «Настройки uaRO Graphics»,
 // variant 4, step 3): from the catalogue's lines (core settingswin) - the entry's groups one under another: a group's
 // name over its first line, its rows, its details under a small heading - or every entry's rows the search finds, each
@@ -489,6 +522,10 @@ static std::vector<SetRowView> buildRows(const State& s) {
                             r.cells.push_back(ChoiceView{"", cell.second == own, hex});
                         }
                     }
+                } else if (f.key == "interface.colour_role") {  // 3.0.27-beta.14 (idea 13)
+                    colourRoleRow(r, list, shown);
+                } else if (f.key == "interface.theme_file") {
+                    themeFileRow(r, shown, s.themeNote);
                 } else {
                     r.choices = std::move(list);
                 }
@@ -507,6 +544,8 @@ static std::string rowsKeyOf(const std::vector<SetRowView>& rows) {
         if (r.subhead) k += r.label;
         if (r.det) k += 'd';
         for (const ChoiceView& c : r.choices) k += c.on ? '1' : '0';
+        if (r.key == "interface.theme_file")  // 3.0.27-beta.14: the files' names
+            for (const ChoiceView& c : r.choices) k += c.label + '/';
         for (const ChoiceView& c : r.swatches) k += c.on ? 'S' : 's';  // 3.0.24-beta.19
         for (const ChoiceView& c : r.accents) k += (c.on ? "A" : "a") + c.dot;
         for (const ChoiceView& c : r.cells) k += c.on ? 'P' : 'p';
@@ -518,6 +557,26 @@ static std::string rowsKeyOf(const std::vector<SetRowView>& rows) {
 
 // A row's control used: the game's own through its window, ours into uaro-graphics.ini (read again at the next
 // present: `changed`)
+// 3.0.27-beta.14 (RO Classic+ idea 13): «Тема у файлі»'s chip `j` - 0 «Зберегти у файл», else the file taken (by
+// the name the row showed: the list may have been read anew since); what was done said on the row
+static bool themeFileUsed(State& s, int j, const std::string& shownName) {
+    if (j == 0) {
+        const std::string name = themefiles::save(s.iniPath, *s.config);
+        s.themeNote = name.empty() ? say(settings::Text::ThemeFileFailed)
+                                   : settings::fmt(say(settings::Text::ThemeFileSaved), {name});
+        return !name.empty();
+    }
+    std::string name = shownName + ".txt";
+    for (const std::string& file : themefiles::list())
+        if (file.compare(0, file.size() - 4, shownName) == 0 && file.size() - 4 == shownName.size()) name = file;
+    std::string bad;
+    const bool took = themefiles::take(s.iniPath, name, bad);
+    s.themeNote = !took          ? say(settings::Text::ThemeFileFailed)
+                  : bad.empty() ? settings::fmt(say(settings::Text::ThemeFileTaken), {name})
+                                : settings::fmt(say(settings::Text::ThemeFileBad), {name, bad.substr(0, 60)});
+    return took;
+}
+
 static void useRow(State& s, int row, int what, int value) {
     if (row < 0 || size_t(row) >= s.m.rows.size()) return;
     const std::string key = s.m.rows[size_t(row)].key;
@@ -535,6 +594,10 @@ static void useRow(State& s, int row, int what, int value) {
         // 3.0.18-beta.132 (R-4BXZPM «пропал новый интерфейс на настройках»): «Новий екран, вікна гри» or
         // «Класичний» chosen here turned this very window off. 3.0.21-beta.7: no look holds its switch any more
         if (what == 2) wrote = settingedit::setLook(s.iniPath, settings::presets::Choice(key.back() - '0'), value);
+    } else if (key == "interface.theme_file") {  // 3.0.27-beta.14 (idea 13): saved, or a file taken
+        const std::vector<ChoiceView>& chips = s.m.rows[size_t(row)].choices;
+        if (what == 2 && value >= 0 && size_t(value) < chips.size())
+            wrote = themeFileUsed(s, value, chips[size_t(value)].label);
     } else if (const settings::IniSetting* st = settings::findSetting(key)) {
         if (what == 0 && st->tokens.size() > 1)
             wrote = settingedit::set(s.iniPath, *s.config, key, st->tokens[s.m.rows[size_t(row)].on ? 0 : 1]);
@@ -689,6 +752,12 @@ static void liveFrame(State& s) {
             State& st = state();
             const int row = a.empty() ? -1 : a[0].Get<int>();
             if (row < 0 || size_t(row) >= st.m.rows.size()) return;
+            if (st.m.rows[size_t(row)].key == "interface.colour_role") {  // 3.0.27-beta.14: «Як у темі»
+                if (st.config && !st.iniPath.empty())
+                    st.changed = settingedit::setOwnColour(st.iniPath, st.config->colourRole, "auto") || st.changed;
+                st.hotUntil = GetTickCount64() + 700;
+                return;
+            }
             if (st.m.rows[size_t(row)].key != "interface.chat_voice") return;
             if (voice::download().running) {
                 voice::cancelDownload();
@@ -748,6 +817,15 @@ static void liveFrame(State& s) {
             if (a.size() < 2 || st.iniPath.empty()) return;
             const int k = a[1].Get<int>();
             if (k < 0 || k >= 30) return;
+            const int row = a[0].Get<int>();
+            if (row >= 0 && size_t(row) < st.m.rows.size() && st.m.rows[size_t(row)].key == "interface.colour_role") {
+                if (st.config)  // 3.0.27-beta.14 (idea 13): the part's own colour
+                    st.changed = settingedit::setOwnColour(st.iniPath, st.config->colourRole,
+                                                           themechoice::pick(k / 10, k % 10).second) ||
+                                 st.changed;
+                st.hotUntil = GetTickCount64() + 700;
+                return;
+            }
             st.changed = settingedit::setOwnAccent(st.iniPath, themechoice::pick(k / 10, k % 10).second) || st.changed;
             st.hotUntil = GetTickCount64() + 700;
         });
@@ -757,6 +835,17 @@ static void liveFrame(State& s) {
             if (hex.empty() || st.iniPath.empty() || !st.config) return;
             if (st.config->uiAccent == "own" && themechoice::typed(st.config->uiAccentColour) == hex) return;
             st.changed = settingedit::setOwnAccent(st.iniPath, hex) || st.changed;
+            st.hotUntil = GetTickCount64() + 700;
+        });
+        // 3.0.27-beta.14 (idea 13): a part's colour typed into «Що фарбуємо»'s field
+        m.BindEventCallback("set_role_hex", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
+            State& st = state();
+            const std::string hex = themechoice::typed(st.m.roleHex);
+            if (hex.empty() || st.iniPath.empty() || !st.config) return;
+            const themecolours::Role role = themecolours::roleOfKey(st.config->colourRole);
+            if (size_t(role) >= themecolours::kRoles) return;
+            if (st.config->ownColours && st.config->uiColours[size_t(role)] == themecolours::parse(hex)) return;
+            st.changed = settingedit::setOwnColour(st.iniPath, st.config->colourRole, hex) || st.changed;
             st.hotUntil = GetTickCount64() + 700;
         });
         // 3.0.21-beta.7: «Розмістити інтерфейс» - the console's action before (the console is the laboratory now)
@@ -981,6 +1070,14 @@ static void liveFrame(State& s) {
             if (own != s.m.ownHex) {
                 s.m.ownHex = own;
                 s.live.doc.dirty("own_hex");
+            }
+            // 3.0.27-beta.14: «Що фарбуємо»'s field - the part's own colour, empty while it is the theme's
+            const themecolours::Role role = themecolours::roleOfKey(s.config->colourRole);
+            const uint32_t mine = size_t(role) < themecolours::kRoles ? s.config->uiColours[size_t(role)] : 0;
+            const std::string hex = mine ? themechoice::typed(themecolours::hexOf(mine)) : "";
+            if (hex != s.m.roleHex) {
+                s.m.roleHex = hex;
+                s.live.doc.dirty("role_hex");
             }
         }
         s.m.rows = std::move(rows);

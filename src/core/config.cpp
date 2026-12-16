@@ -322,7 +322,8 @@ Config classicLook(Config c) {
                     &c.cornerClock,      &c.serverPosition,   &c.cameraSmooth,     &c.targetSkipPassive,
                     &c.targetAfterKill,  &c.headBarSelf,      &c.headBarsParty,    &c.headBarNumbers,
                     &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame,
-                    &c.shortNumbers,     &c.missHidden,       &c.partyFrames,      &c.gearBonuses})
+                    &c.shortNumbers,     &c.missHidden,       &c.partyFrames,      &c.gearBonuses,
+                    &c.ownColours})  // 3.0.27-beta.14 (idea 13)
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -1066,6 +1067,8 @@ Config parseConfig(const std::string& text) {
         } else if (key == "interface.theme") {  // 3.0.18-beta.13: uaUI's theme; 3.0.24-beta.19: dark | light
             if (val == "light") c.uiTheme = "light";
             else if (val == "dark" || val == "standard" || val == "classic" || val == "contrast") c.uiTheme = "dark";
+        } else if (key == "interface.theme_file") {  // 3.0.27-beta.14 (idea 13): as written (opened by its name
+            c.themeFile = val == "auto" ? std::string() : raw;  // alone in the themes' folder: themecolours::themeFile)
         } else if (key.rfind("interface.theme_", 0) == 0) {  // 3.0.24-beta.19: a group's own tone
             for (int g = 0; g < uitheme::kGroups; ++g)
                 if (key == themeGroupKey(uitheme::Group(g)) && (val == "same" || val == "dark" || val == "light"))
@@ -1075,6 +1078,13 @@ Config parseConfig(const std::string& text) {
                 c.uiAccent = val;
         } else if (key == "interface.accent_colour") {  // 3.0.24-beta.19: «свій колір», #RRGGBB
             c.uiAccentColour = uitheme::accentOf("own", val) || val == "#000000" ? val : std::string();
+        } else if (key == "interface.own_colours") {  // 3.0.27-beta.14 (idea 13): the own colours by their roles
+            setBool(val, c.ownColours);
+        } else if (key == "interface.colour_role") {
+            if (themecolours::roleOfKey(val) != themecolours::Role::Count) c.colourRole = val;
+        } else if (key.rfind("interface.colour_", 0) == 0 &&
+                   themecolours::roleOfKey(key.substr(17)) != themecolours::Role::Count) {
+            c.uiColours[size_t(themecolours::roleOfKey(key.substr(17)))] = themecolours::parse(val);
         } else if (key == "interface.size") {  // 3.0.11-beta.54: the new interface's size (auto or per cent)
             int n = 0;
             if (val == "auto") c.uiSize = 0;
@@ -1653,6 +1663,7 @@ uitheme::Look lookOf(const Config& c) {
                                                 : uitheme::GroupTone::Same;
     }
     look.accent = uitheme::accentOf(c.uiAccent, c.uiAccentColour);
+    if (c.ownColours) look.own = c.uiColours;  // 3.0.27-beta.14 (idea 13)
     return look;
 }
 
