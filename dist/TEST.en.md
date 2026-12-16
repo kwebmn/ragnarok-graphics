@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.8 — what's new · 2026-12-16
+
+- Changed: in the 3D view the neighbouring maps stand by their portals — the place a neighbour's portal leads you lies on our portal (the way RO Classic+ joins maps, taken from our own portals). Before, the maps' edges touched and the neighbour stood 20–100 cells further: the painted edge of each showed between them — past Prontera's gates a second wall with a gate, past the field by Geffen a second town wall. Now roads, walls and gates go on across the seam, the neighbours' painted edges lie under our map, and a neighbour's models over our map are not drawn. The next row of maps stands by the portals too.
+- Changed: in the 3D view with «Map seams at the portals» on, a neighbouring map's ground by the seam is eased into ours over 16 cells instead of 8 (the trees and houses on it moving with it): the seam now meets the neighbour's real land, not its painted edge, and has fewer sharp steps than before.
+- Added: the old way (edges touching), to compare: the console (Ctrl+~) → «Trials» → «Map seams at the portals». The map is drawn again within seconds.
+
 # uaRO Graphics 3.0.27-beta.7 — what's new · 2026-12-16
 
 - Changed: the guild window is lower - 17 members' rows instead of 20 (the wheel scrolls on). With the interface at 125 % on a 1080 screen it ends above the hotbar, F1-F9 all seen. «Positions» unfolded still shows all 20, «Skills» all 14 with their groups, «Expelled» 17 a screen.
