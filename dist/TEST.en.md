@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.7 — what's new · 2026-12-16
+
+- Changed: the guild window is lower - 17 members' rows instead of 20 (the wheel scrolls on). With the interface at 125 % on a 1080 screen it ends above the hotbar, F1-F9 all seen. «Positions» unfolded still shows all 20, «Skills» all 14 with their groups, «Expelled» 17 a screen.
+- Changed: a drop during the server's nightly restart (03:00-03:04 Kyiv time) no longer sends an automatic report. The box about the lost connection says it is the nightly restart and one can log in again in a few minutes; no new login starts by itself - the server is not up yet.
+- Changed: when the game is connected not to the server directly but through a relay on the same computer (127.0.0.1, for example OpenKore's XKore), a drop sends no automatic report - it is the relay's, not the client's. A line in the log stays.
+
 # uaRO Graphics 3.0.27-beta.6 — what's new · 2026-12-15
 
 - Fixed: the card of a guild member not in the game (Alt+G → «Members») no longer has «Write», «Invite to the party» and «Add to friends» - the server answers each with «not online» anyway. «Expel from the guild…» and the position choice stay.
