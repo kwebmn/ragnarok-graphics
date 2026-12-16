@@ -54,6 +54,7 @@
 #include "core/texture_levels.hpp"
 #include "core/ui_motion.hpp"
 #include "core/ui_style.hpp"
+#include "core/pad_layout.hpp"
 #include "core/version.hpp"
 #include "win/blind_patch.hpp"
 #include "win/teleport_fade.hpp"
@@ -230,6 +231,8 @@ namespace {
 // 3.0.18-beta.169 (R-45Z47V: the driver's own work at a present grew 2.1 -> 4.7 ms in five minutes): each part of a
 // present timed (core/part_clock), the dearest told every 30 s
 partclock::Clock g_parts;
+// 3.0.27-beta.14 (RO Classic+ idea 11): played with the controller steadily - its own layout, a quarter larger
+padlayout::Side g_padSide;
 
 double partNow() {
     static LARGE_INTEGER freq{};
@@ -1350,15 +1353,25 @@ void Context::present(const Rect& source, bool waitForVblank) {
     const double pk = (scaleMade_ ? plan.k : 1.0) / stretch;
     const int pw = (scaleMade_ ? plan.targetWidth : shadow.width()) / stretch;
     const int ph = (scaleMade_ ? plan.targetHeight : shadow.height()) / stretch;
-    // 3.0.27-beta.5 (the owner 15.12: «шрифт очень мелкий» on the laptop at 125 %): auto times the Windows scale left
-    uistyle::setSize(config.uiSize > 0 ? float(config.uiSize) / 100.0f
-                                       : uistyle::autoSize(shadow.width(), shadow.height(), scaleMade_ ? plan.s : 1.0,
-                                                           windowsScaleLeft(window, shadow.width(), shadow.height())));
+    // 3.0.27-beta.5 (the owner 15.12: «шрифт очень мелкий» on the laptop at 125 %): auto times the Windows scale left;
+    // 3.0.27-beta.14 (RO Classic+ idea 11): [interface] pad_bigger - a quarter larger on the controller's side
+    // - arranging the interface, the side it began on (its layout and its size: the mouse may do the arranging)
+    static bool padSide = false;
+    const bool padNow = g_padSide.pad(uapad::runtime::look().shown, GetTickCount64());
+    if (!hudedit::arranging()) padSide = padNow;
+    uistyle::setSize(padlayout::bigger(
+        config.uiSize > 0 ? float(config.uiSize) / 100.0f
+                          : uistyle::autoSize(shadow.width(), shadow.height(), scaleMade_ ? plan.s : 1.0,
+                                              windowsScaleLeft(window, shadow.width(), shadow.height())),
+        config.padBigger && padSide));
     uistyle::setText(float(config.textSize) / 100.0f);  // 3.0.11-beta.67: [interface] text_size
     uistyle::setItems(float(config.itemWindows) / 100.0f);  // 3.0.15-beta.9: [interface] item_windows
     // 3.0.11-beta.74: [interface] pack_icons - the panels' icons from the AI texture pack; drawn again once it is read
     packpictures::setIconsOn(config.packIcons);
     hudedit::setLocked(config.lockLayout);  // 3.0.11-beta.77: [interface] lock_layout
+    // 3.0.27-beta.14 (RO Classic+ idea 11): the grid, the parts not shown framed; the controller's own layout
+    hudedit::setLayoutOptions(config.layoutGrid, config.layoutGridStep, config.layoutPlaceholders);
+    hudedit::setPadSide(config.padLayout && padSide);
     uistyle::setPictures(packpictures::iconsStamp());
     // 3.0.11-beta.1: [interface] minimap - the new interface's minimap prototype in the game's own one's corner
     minimapproto::Show minimapShow{ui.newMinimap, config.minimapNpcs, config.minimapWarps, config.minimapMobs,

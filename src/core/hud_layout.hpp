@@ -31,6 +31,9 @@ using Layout = std::array<Place, kParts>;
 // "minimap 2 -12.5 8.0 1.10" - a part's word, its anchor (-1 not moved), dx, dy, size; any other line skipped
 Layout parse(const std::string& text);
 std::string text(const Layout& layout);  // the parts moved or sized alone
+// 3.0.27-beta.14 (RO Classic+ idea 11: «сохранить и передать раскладку файлом»): the layout as a file of its own -
+// what it is in its first line («#», skipped by parse), then text()
+std::string fileText(const Layout& layout);
 
 struct Box {
     int x = 0, y = 0, w = 0, h = 0;
@@ -46,6 +49,12 @@ struct Snapped {
     int guideX = -1, guideY = -1;
 };
 Snapped snap(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int within);
+// 3.0.27-beta.14 (RO Classic+ idea 11: «сетка и прилипание»): [interface] layout_grid - the box's top left on the
+// grid's nearest lines `step` pixels apart (0: none) where it snapped to no edge; those lines its guides
+Snapped onGrid(const Snapped& at, float step);
+// 3.0.27-beta.14 (idea 11: «заглушки для частей, которых сейчас нет»): a part never on the screen yet - its frame at
+// its usual place and size (the concept's at 1920 x 1080, `scale` the parts' pixels a concept pixel), to be put
+Box placeholderOf(Part p, float scale, int targetW, int targetH);
 float stepped(float size, int steps);  // the wheel's: by kSizeStep, kept within
 // 3.0.11-beta.77 (the owner: «некоторые окна налазят одно на другое и мешают»): a part let go over others - moved the
 // least way out of them all (`gap` apart), kept on the screen; as it is when clear, or when no place is free

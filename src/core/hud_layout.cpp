@@ -48,6 +48,49 @@ Layout parse(const std::string& text) {
     return out;
 }
 
+std::string fileText(const Layout& layout) {
+    return "# uaRO interface layout: put it into uaro-graphics\\ui\\layouts and take it in Alt+O\n" + text(layout);
+}
+
+Snapped onGrid(const Snapped& at, float step) {
+    if (step < 1) return at;
+    Snapped out = at;
+    const auto line = [step](int v) { return int(std::lround(std::round(float(v) / step) * step)); };
+    if (at.guideX < 0) out.x = out.guideX = line(at.x);
+    if (at.guideY < 0) out.y = out.guideY = line(at.y);
+    return out;
+}
+
+Box placeholderOf(Part p, float scale, int targetW, int targetH) {
+    // the concept's sizes and places (its pixels, 1920 x 1080): from the screen's edges, `m` apart
+    struct Usual {
+        int w, h;
+        int col, row;  // 0 left / top, 1 middle, 2 right / bottom
+        int dx, dy;    // further in from that edge (or down from the middle)
+    };
+    constexpr int m = 12;
+    static const Usual kUsual[kParts] = {
+        {300, 96, 0, 0, 0, 0},           // character
+        {180, 180, 2, 0, 0, 0},          // minimap
+        {180, 40, 2, 0, 0, 188},         // buffs: under the minimap
+        {220, 140, 2, 0, 188, 0},        // tracker: left of the minimap
+        {480, 56, 1, 2, 0, 0},           // hotbar
+        {300, 80, 1, 0, 0, 0},           // target
+        {220, 200, 0, 0, 0, 104},        // party: under the character block
+        {440, 220, 0, 2, 0, 0},          // chat
+        {240, 120, 2, 1, 0, 0},          // hunt
+        {300, 80, 1, 0, 0, 88}};         // mvp: under the target's card
+    if (int(p) >= kParts) return Box{};
+    const Usual& u = kUsual[int(p)];
+    const auto px = [scale](int v) { return int(std::lround(float(v) * scale)); };
+    Box b{0, 0, px(u.w), px(u.h)};
+    b.x = u.col == 0 ? px(m + u.dx) : u.col == 2 ? targetW - px(m + u.dx) - b.w : (targetW - b.w) / 2;
+    b.y = u.row == 0 ? px(m + u.dy) : u.row == 2 ? targetH - px(m + u.dy) - b.h : (targetH - b.h) / 2 + px(u.dy);
+    b.x = std::clamp(b.x, 0, std::max(0, targetW - b.w));
+    b.y = std::clamp(b.y, 0, std::max(0, targetH - b.h));
+    return b;
+}
+
 std::string text(const Layout& layout) {
     std::string out;
     for (int i = 0; i < kParts; ++i) {

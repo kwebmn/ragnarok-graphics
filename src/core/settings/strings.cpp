@@ -11700,6 +11700,61 @@ constexpr Entry kTexts[] = {
     {Text::ThemeFileFolder, "The files: uaro-graphics\\ui\\themes", "Файли: uaro-graphics\\ui\\themes",
      "Файлы: uaro-graphics\\ui\\themes"},
     {Text::ThemeFileFailed, "The file could not be written", "Не вдалося записати файл", "Не удалось записать файл"},
+    // 3.0.27-beta.14 (RO Classic+ idea 11)
+    {Text::InterfaceLayoutGrid, "Interface layout: a grid", "Розміщення інтерфейсу: сітка",
+     "Размещение интерфейса: сетка"},
+    {Text::InterfaceLayoutGridHint,
+     "While the interface is arranged («Arrange the interface» under Alt+O, or Ctrl+Shift+L), a faint grid lies over "
+     "the screen and a part let go stands on its lines - unless it snapped to the screen's edge or to another part",
+     "Поки інтерфейс розміщують («Розмістити інтерфейс» унизу Alt+O або Ctrl+Shift+L), на екрані легка сітка, і "
+     "відпущена частина стає на її лінії — якщо не прилипла до краю екрана чи до іншої частини",
+     "Пока интерфейс размещают («Разместить интерфейс» внизу Alt+O или Ctrl+Shift+L), на экране лёгкая сетка, и "
+     "отпущенная часть встаёт на её линии — если не прилипла к краю экрана или к другой части"},
+    {Text::InterfaceLayoutGridStep, "Grid step", "Крок сітки", "Шаг сетки"},
+    {Text::InterfaceLayoutGridStepHint, "The grid's lines this many of the game's pixels apart",
+     "Лінії сітки на стільки пікселів гри одна від одної", "Линии сетки на столько пикселей игры друг от друга"},
+    {Text::InterfaceLayoutPlaceholders, "Interface layout: frames of the parts not shown",
+     "Розміщення інтерфейсу: рамки прихованих частин", "Размещение интерфейса: рамки скрытых частей"},
+    {Text::InterfaceLayoutPlaceholdersHint,
+     "While the interface is arranged, the parts not on the screen yet - the party's panel without a party, the "
+     "target's card without a target, the MVP's - stand as frames at their usual places: put them where they will "
+     "stand",
+     "Поки інтерфейс розміщують, частини, яких на екрані ще не було, — панель групи без групи, картка цілі без цілі, "
+     "MVP — стоять рамками на звичних місцях: поставте їх туди, де вони будуть",
+     "Пока интерфейс размещают, части, которых на экране ещё не было, — панель группы без группы, карточка цели без "
+     "цели, MVP — стоят рамками на обычных местах: поставьте их туда, где они будут"},
+    {Text::InterfaceLayoutFile, "Layout in a file", "Розміщення у файлі", "Размещение в файле"},
+    {Text::InterfaceLayoutFileHint,
+     "«Save to a file» puts the parts' places and sizes into a file in uaro-graphics\\ui\\layouts - give it to a "
+     "friend. A file there, yours or a friend's: a click puts the parts by it",
+     "«Зберегти у файл» кладе місця й розміри частин у файл у uaro-graphics\\ui\\layouts — передайте його другу. "
+     "Файл там, ваш чи друга: клік ставить частини за ним",
+     "«Сохранить в файл» кладёт места и размеры частей в файл в uaro-graphics\\ui\\layouts — передайте его другу. "
+     "Файл там, ваш или друга: клик ставит части по нему"},
+    {Text::LayoutFileFolder, "The files: uaro-graphics\\ui\\layouts", "Файли: uaro-graphics\\ui\\layouts",
+     "Файлы: uaro-graphics\\ui\\layouts"},
+    {Text::InterfacePadLayout, "Controller: its own layout", "Геймпад: власне розміщення",
+     "Геймпад: своё размещение"},
+    {Text::InterfacePadLayoutHint,
+     "Played with the controller (3 s on it), the parts stand by its own layout - arrange the interface while on it. "
+     "3 s of the keys or the mouse bring the mouse's layout back. Until changed, the same as the mouse's",
+     "Коли граєте геймпадом (3 с на ньому), частини стоять за його власним розміщенням — розміщуйте інтерфейс, поки "
+     "граєте ним. 3 с клавіш чи миші повертають розміщення миші. Доки не змінено, воно таке саме, як у миші",
+     "Когда играете геймпадом (3 с на нём), части стоят по его собственному размещению — размещайте интерфейс, пока "
+     "играете им. 3 с клавиш или мыши возвращают размещение мыши. Пока не изменено, оно такое же, как у мыши"},
+    {Text::InterfacePadBigger, "Controller: everything a quarter larger", "Геймпад: усе на чверть більше",
+     "Геймпад: всё на четверть крупнее"},
+    {Text::InterfacePadBiggerHint,
+     "Played with the controller (3 s on it), the interface is 25 % larger - easier to read from the sofa",
+     "Коли граєте геймпадом (3 с на ньому), інтерфейс на 25 % більший — легше читати з дивана",
+     "Когда играете геймпадом (3 с на нём), интерфейс на 25 % крупнее — легче читать с дивана"},
+    {Text::WhyLayouts, "Off until you choose: arranged as before", "Вимкнено, доки не оберете: розміщення як раніше",
+     "Выключено, пока не выберете: размещение как раньше"},
+    {Text::WhyPadLayout, "Off until you choose: one layout and size for the mouse and the controller",
+     "Вимкнено, доки не оберете: одне розміщення й розмір для миші та геймпада",
+     "Выключено, пока не выберете: одно размещение и размер для мыши и геймпада"},
+    {Text::HudEditTitlePad, "Interface layout: the controller's", "Розміщення інтерфейсу: геймпад",
+     "Размещение интерфейса: геймпад"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

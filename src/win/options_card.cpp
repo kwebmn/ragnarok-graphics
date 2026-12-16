@@ -19,6 +19,7 @@
 #include "core/voice_model.hpp"
 #include "core/settings/strings.hpp"
 #include "core/settings/schema.hpp"
+#include "core/layout.hpp"
 #include "core/settings_window.hpp"
 #include "core/theme_choice.hpp"
 #include "core/theme_colours.hpp"
@@ -30,10 +31,12 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/shared_files.hpp"
 #include "win/theme_files.hpp"
 #include "win/ui_cost.hpp"
 #include "win/window_input.hpp"
@@ -101,6 +104,7 @@ struct State {
     std::string shownNote;
     ULONGLONG countAt = 0;  // when «Змінені» is counted next
     std::string themeNote;  // 3.0.27-beta.14: «Тема у файлі»'s last word (saved, taken, a line not understood)
+    std::string layoutNote;  // 3.0.27-beta.14 (idea 11): «Розміщення у файлі»'s
     int warnTold = 0;
     uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
     int sheetGen = 0;
@@ -354,13 +358,14 @@ static void colourRoleRow(SetRowView& r, std::vector<ChoiceView>& list, const Co
     if (mine) r.act = say(settings::Text::ColourAsTheme);
 }
 
-// 3.0.27-beta.14 (RO Classic+ idea 13): «Тема у файлі» - «Зберегти у файл», then the themes' files (a click takes
-// one; the one taken or saved last chosen); what was done last, else where the files are
-static void themeFileRow(SetRowView& r, const Config& shown, const std::string& note) {
+// 3.0.27-beta.14 (RO Classic+ ideas 13 and 11): «Тема у файлі», «Розміщення у файлі» - «Зберегти у файл», then the
+// folder's files (a click takes one; the one taken or saved last chosen); what was done last, else where they are
+static void filesRow(SetRowView& r, const std::vector<std::string>& files, const std::string& chosen,
+                     const std::string& note, settings::Text folder) {
     r.choices.push_back(ChoiceView{say(settings::Text::ThemeFileSave), false});
-    for (const std::string& name : themefiles::list())
-        r.choices.push_back(ChoiceView{name.substr(0, name.size() - 4), name == shown.themeFile});
-    r.status = note.empty() ? say(settings::Text::ThemeFileFolder) : note;
+    for (const std::string& name : files)
+        r.choices.push_back(ChoiceView{name.substr(0, name.size() - 4), name == chosen});
+    r.status = note.empty() ? say(folder) : note;
 }
 
 // 3.0.18-beta.122: «Налаштування»'s rows, as they are now. 3.0.21-beta.3 (the concept «Настройки uaRO Graphics»,
@@ -525,7 +530,10 @@ static std::vector<SetRowView> buildRows(const State& s) {
                 } else if (f.key == "interface.colour_role") {  // 3.0.27-beta.14 (idea 13)
                     colourRoleRow(r, list, shown);
                 } else if (f.key == "interface.theme_file") {
-                    themeFileRow(r, shown, s.themeNote);
+                    filesRow(r, themefiles::list(), shown.themeFile, s.themeNote, settings::Text::ThemeFileFolder);
+                } else if (f.key == "interface.layout_file") {  // 3.0.27-beta.14 (idea 11)
+                    filesRow(r, sharedfiles::list(layout::kUiLayouts), shown.layoutFile, s.layoutNote,
+                             settings::Text::LayoutFileFolder);
                 } else {
                     r.choices = std::move(list);
                 }
@@ -544,7 +552,7 @@ static std::string rowsKeyOf(const std::vector<SetRowView>& rows) {
         if (r.subhead) k += r.label;
         if (r.det) k += 'd';
         for (const ChoiceView& c : r.choices) k += c.on ? '1' : '0';
-        if (r.key == "interface.theme_file")  // 3.0.27-beta.14: the files' names
+        if (r.key == "interface.theme_file" || r.key == "interface.layout_file")  // 3.0.27-beta.14: the files' names
             for (const ChoiceView& c : r.choices) k += c.label + '/';
         for (const ChoiceView& c : r.swatches) k += c.on ? 'S' : 's';  // 3.0.24-beta.19
         for (const ChoiceView& c : r.accents) k += (c.on ? "A" : "a") + c.dot;
@@ -577,6 +585,24 @@ static bool themeFileUsed(State& s, int j, const std::string& shownName) {
     return took;
 }
 
+// 3.0.27-beta.14 (RO Classic+ idea 11): «Розміщення у файлі»'s chip `j` - 0 «Зберегти у файл», else the file taken
+// (by the name the row showed) as the layout in use
+static bool layoutFileUsed(State& s, int j, const std::string& shownName) {
+    if (j == 0) {
+        const std::string name = hudedit::saveFile(s.iniPath);
+        s.layoutNote = name.empty() ? say(settings::Text::ThemeFileFailed)
+                                    : settings::fmt(say(settings::Text::ThemeFileSaved), {name});
+        return !name.empty();
+    }
+    std::string name = shownName + ".txt";
+    for (const std::string& file : sharedfiles::list(layout::kUiLayouts))
+        if (file.size() - 4 == shownName.size() && file.compare(0, file.size() - 4, shownName) == 0) name = file;
+    const bool took = hudedit::takeFile(s.iniPath, name);
+    s.layoutNote = took ? settings::fmt(say(settings::Text::ThemeFileTaken), {name})
+                        : say(settings::Text::ThemeFileFailed);
+    return took;
+}
+
 static void useRow(State& s, int row, int what, int value) {
     if (row < 0 || size_t(row) >= s.m.rows.size()) return;
     const std::string key = s.m.rows[size_t(row)].key;
@@ -598,6 +624,10 @@ static void useRow(State& s, int row, int what, int value) {
         const std::vector<ChoiceView>& chips = s.m.rows[size_t(row)].choices;
         if (what == 2 && value >= 0 && size_t(value) < chips.size())
             wrote = themeFileUsed(s, value, chips[size_t(value)].label);
+    } else if (key == "interface.layout_file") {  // 3.0.27-beta.14 (idea 11): saved, or a file taken
+        const std::vector<ChoiceView>& chips = s.m.rows[size_t(row)].choices;
+        if (what == 2 && value >= 0 && size_t(value) < chips.size())
+            wrote = layoutFileUsed(s, value, chips[size_t(value)].label);
     } else if (const settings::IniSetting* st = settings::findSetting(key)) {
         if (what == 0 && st->tokens.size() > 1)
             wrote = settingedit::set(s.iniPath, *s.config, key, st->tokens[s.m.rows[size_t(row)].on ? 0 : 1]);

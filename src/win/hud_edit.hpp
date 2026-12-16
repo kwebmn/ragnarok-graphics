@@ -31,6 +31,17 @@ void open(HWND game, const char* by);
 // 3.0.11-beta.288 (the owner's feature 20): [interface] layout_per_char - each character's own layout
 // (uaro-graphics\\layouts), the common one until changed for it; called each frame
 void setPerChar(bool on);
+// 3.0.27-beta.14 (RO Classic+ idea 11: «Раскладки интерфейса. Сетка и прилипание в «Interface layout»; заглушки для
+// частей, которых сейчас нет; сохранить и передать раскладку файлом; своя раскладка для геймпада, включается сама»),
+// each frame: [interface] layout_grid (its step in game pixels) and layout_placeholders while arranging; the
+// controller's side ([interface] pad_layout and core/pad_layout's side: its own layout, kept while arranging)
+void setLayoutOptions(bool grid, int gridStep, bool placeholders);
+void setPadSide(bool on);
+bool arranging();  // framed, or a part dragged or sized: the side it began on is kept
+// The layout in use into a file of uaro-graphics\ui\layouts and [interface] layout_file = its name: the name, ""
+// when it could not be written; a file there (a friend's too) as the layout in use
+std::string saveFile(const std::string& iniPath);
+bool takeFile(const std::string& iniPath, const std::string& name);
 void frame(HWND game, double k, int targetW, int targetH);  // after the parts' own
 void draw(FrameRecord& record, gpu::Renderer& renderer);    // over them
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);  // all of the mouse's while framed

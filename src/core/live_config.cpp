@@ -759,6 +759,19 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("party_frames", &Config::partyFrames);    // 3.0.27-beta.13 (idea 16)
     flagAtOnce("gear_bonuses", &Config::gearBonuses);    // 3.0.27-beta.13 (idea 18)
     flagAtOnce("own_colours", &Config::ownColours);      // 3.0.27-beta.14 (idea 13)
+    flagAtOnce("layout_grid", &Config::layoutGrid);      // 3.0.27-beta.14 (idea 11)
+    flagAtOnce("layout_placeholders", &Config::layoutPlaceholders);
+    flagAtOnce("pad_layout", &Config::padLayout);
+    flagAtOnce("pad_bigger", &Config::padBigger);
+    if (file.layoutGridStep != running.layoutGridStep) {
+        u.applied.push_back(change("layout_grid_step", std::to_string(running.layoutGridStep),
+                                   std::to_string(file.layoutGridStep)));
+        n.layoutGridStep = file.layoutGridStep;
+    }
+    if (file.layoutFile != running.layoutFile) {
+        u.applied.push_back(change("layout_file", running.layoutFile, file.layoutFile));
+        n.layoutFile = file.layoutFile;
+    }
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);

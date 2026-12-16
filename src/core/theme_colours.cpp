@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "core/shared_files.hpp"
+
 namespace uagfx::themecolours {
 namespace {
 
@@ -154,14 +156,9 @@ std::vector<std::pair<std::string, std::string>> editsOf(const File& f) {
 }
 
 std::string fileName(int year, int month, int day, int hour, int minute) {
-    char b[48];
-    std::snprintf(b, sizeof b, "theme %04d-%02d-%02d %02d-%02d.txt", year, month, day, hour, minute);
-    return b;
+    return sharedfiles::datedName("theme", year, month, day, hour, minute);
 }
 
-bool themeFile(const std::string& name) {
-    if (name.size() < 5 || name.find_first_of("\\/:") != std::string::npos) return false;  // no folder
-    return lower(name.substr(name.size() - 4)) == ".txt";
-}
+bool themeFile(const std::string& name) { return sharedfiles::ownTxt(name); }
 
 }  // namespace uagfx::themecolours

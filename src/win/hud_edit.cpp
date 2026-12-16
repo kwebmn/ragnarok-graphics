@@ -10,6 +10,8 @@
 
 #include "core/hud_layout_panel.hpp"
 #include "core/layout.hpp"
+#include "core/pad_layout.hpp"
+#include "core/shared_files.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
@@ -21,6 +23,7 @@
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/shared_files.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/window_input.hpp"
@@ -88,6 +91,11 @@ struct State {
     int hover = -1;
     hudlayout::BarPart barHover = hudlayout::BarPart::None;
     hudlayout::Bar bar;
+    // 3.0.27-beta.14 (RO Classic+ idea 11): [interface] layout_grid's step in game pixels (0: no grid),
+    // layout_placeholders; the controller's side now (its own layout); the parts framed at their usual places
+    int gridStep = 0;
+    bool placeholders = false, padSide = false;
+    std::array<bool, kParts> placeholder{};
 };
 
 State& state() {
@@ -97,22 +105,34 @@ State& state() {
 
 // 3.0.11-beta.288 (the owner's feature 20): [interface] layout_per_char - each character's own layout
 // (uaro-graphics\layouts\<its name's bytes in hex>.txt), the common one until it is changed for it
-std::string layoutPath(const State& s) {
-    if (s.perCharOf.empty()) return layout::join(gameDir(), layout::kHudLayout);
-    static const char* digits = "0123456789abcdef";
-    std::string hex;
-    for (const char c : s.perCharOf) hex += std::string(1, digits[uint8_t(c) >> 4]) + digits[uint8_t(c) & 15];
-    return layout::join(layout::join(gameDir(), layout::kHudLayouts), hex + ".txt");
+// 3.0.27-beta.14 (RO Classic+ idea 11): the controller's own beside it («-pad» before «.txt»)
+std::string pathOf(const std::string& perCharOf, bool pad) {
+    std::string path = layout::join(gameDir(), layout::kHudLayout);
+    if (!perCharOf.empty()) {
+        static const char* digits = "0123456789abcdef";
+        std::string hex;
+        for (const char c : perCharOf) hex += std::string(1, digits[uint8_t(c) >> 4]) + digits[uint8_t(c) & 15];
+        path = layout::join(layout::join(gameDir(), layout::kHudLayouts), hex + ".txt");
+    }
+    return pad ? padlayout::padPath(path) : path;
 }
+std::string layoutPath(const State& s) { return pathOf(s.perCharOf, s.padSide); }
 
 void readLayout(State& s) {
     if (s.read) return;
     s.read = true;
     std::string text;
     s.layout = hudlayout::Layout{};
-    const std::string own = layoutPath(s);
-    if (readTextFile(own, text) || readTextFile(layout::join(gameDir(), layout::kHudLayout), text))
-        s.layout = hudlayout::parse(text);
+    // its own file; else (3.0.27-beta.14) the controller's the mouse's until changed, a character's the common one
+    std::vector<std::string> tries{layoutPath(s)};
+    if (s.padSide) tries.push_back(pathOf(s.perCharOf, false));
+    if (!s.perCharOf.empty() && s.padSide) tries.push_back(pathOf("", true));
+    if (!s.perCharOf.empty()) tries.push_back(pathOf("", false));
+    for (const std::string& path : tries)
+        if (readTextFile(path, text)) {
+            s.layout = hudlayout::parse(text);
+            break;
+        }
     int moved = 0;
     for (const hudlayout::Place& p : s.layout) moved += p.moved || std::fabs(p.size - 1) > 1e-3f;
     if (moved) LOG_INFO("interface layout: %d parts placed or sized by the player (%s)", moved, layout::kHudLayout);
@@ -137,7 +157,8 @@ void touch(State& s, Part part) { ++s.stamps[size_t(part)]; }
 
 bool shownNow(const State& s, int i) { return s.seen[size_t(i)] >= s.frameNo - 1; }
 // Shown before, not now (a target's card without a target): its frame where it was, faint - still moved
-bool known(const State& s, int i) { return s.seen[size_t(i)] > 0; }
+// 3.0.27-beta.14 (idea 11): or never shown yet, framed at its usual place while arranging
+bool known(const State& s, int i) { return s.seen[size_t(i)] > 0 || s.placeholder[size_t(i)]; }
 // What of a part takes the pointer: its solid part while it shows (3.0.11-beta.77), else its picture
 hudlayout::Box solidOf(const State& s, int i) {
     return s.solidKnown[size_t(i)] && shownNow(s, i) ? s.solid[size_t(i)] : s.boxes[size_t(i)];
@@ -268,8 +289,11 @@ void follow(State& s, int cx, int cy) {
         if (i != s.drag && (shownNow(s, i) || s.on) && known(s, i) && !follows(s, i, s.drag))
             others.push_back(solidOf(s, i));
     // 3.0.11-beta.79: 6 of the game's pixels (it was 10 of the parts' scaled ones - 23 on a 4K screen, a jump)
-    const hudlayout::Snapped at = hudlayout::snap(hudlayout::Box{cx - s.grabX, cy - s.grabY, was.w, was.h}, others,
-                                                  s.targetW, s.targetH, std::max(2, int(std::lround(6 * s.k))));
+    // 3.0.27-beta.14 (idea 11): on the grid's lines while arranging, where no edge took it
+    const hudlayout::Snapped at = hudlayout::onGrid(
+        hudlayout::snap(hudlayout::Box{cx - s.grabX, cy - s.grabY, was.w, was.h}, others, s.targetW, s.targetH,
+                        std::max(2, int(std::lround(6 * s.k)))),
+        s.on ? float(s.gridStep) * s.k : 0.0f);
     s.guideX = at.guideX;
     s.guideY = at.guideY;
     s.dropAt = hudlayout::Box{at.x, at.y, was.w, was.h};
@@ -342,6 +366,61 @@ void open(HWND, const char* by) {
     LOG_INFO("interface layout: open (%s) - drag the parts, the wheel sizes them, a right click puts one back", by);
 }
 
+void setLayoutOptions(bool grid, int gridStep, bool placeholders) {  // 3.0.27-beta.14 (idea 11)
+    State& s = state();
+    const int step = grid ? std::clamp(gridStep, 8, 64) : 0;
+    if (step != s.gridStep) LOG_INFO("interface layout: the grid %d game pixels apart (0: none)", step);
+    if (placeholders != s.placeholders)
+        LOG_INFO("interface layout: [interface] layout_placeholders = %d", placeholders ? 1 : 0);
+    s.gridStep = step;
+    s.placeholders = placeholders;
+}
+
+bool arranging() {
+    const State& s = state();
+    return s.on || s.drag >= 0 || s.sizing >= 0;
+}
+
+void setPadSide(bool on) {  // 3.0.27-beta.14 (idea 11)
+    State& s = state();
+    if (on == s.padSide || arranging()) return;  // arranging: the side it began on
+    s.padSide = on;
+    s.read = false;  // read again: the controller's own (or the mouse's)
+    LOG_INFO("interface layout: the %s's layout (%s)", on ? "controller" : "mouse", layoutPath(s).c_str());
+}
+
+std::string saveFile(const std::string& iniPath) {  // 3.0.27-beta.14 (idea 11)
+    State& s = state();
+    readLayout(s);
+    SYSTEMTIME t{};
+    GetLocalTime(&t);
+    const std::string name = uagfx::sharedfiles::datedName("layout", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+    if (!sharedfiles::write(layout::kUiLayouts, name, hudlayout::fileText(s.layout))) {
+        LOG_ERROR("interface layout: %s could not be written in %s", name.c_str(), layout::kUiLayouts);
+        return "";
+    }
+    if (!editIniFile(iniPath, {{"interface", "layout_file", name}}))
+        LOG_ERROR("settings: uaro-graphics.ini could not be written");
+    LOG_INFO("interface layout: saved to %s\\%s", layout::kUiLayouts, name.c_str());
+    return name;
+}
+
+bool takeFile(const std::string& iniPath, const std::string& name) {  // 3.0.27-beta.14 (idea 11)
+    State& s = state();
+    std::string text;
+    if (!sharedfiles::read(layout::kUiLayouts, name, text)) {
+        LOG_ERROR("interface layout: %s could not be read", name.c_str());
+        return false;
+    }
+    readLayout(s);
+    s.layout = hudlayout::parse(text);
+    for (int i = 0; i < kParts; ++i) touch(s, Part(i));
+    save(s, Part::kCount, ("taken from " + name).c_str());
+    if (!editIniFile(iniPath, {{"interface", "layout_file", name}}))
+        LOG_ERROR("settings: uaro-graphics.ini could not be written");
+    return true;
+}
+
 void setPerChar(bool on) {  // 3.0.11-beta.288
     State& s = state();
     if (on != s.perChar) LOG_INFO("interface layout: [interface] layout_per_char = %d", on ? 1 : 0);
@@ -389,6 +468,18 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
         s.solid[size_t(i)] = hudlayout::Box{x0, y0, std::max(1, x1 - x0), std::max(1, y1 - y0)};
     }
     const float scale = uistyle::partScale(k);
+    // 3.0.27-beta.14 (idea 11: «заглушки для частей, которых сейчас нет»): a part never on the screen yet, framed at
+    // its usual place (or where it was put) and size while arranging - the one dragged placed by follow()
+    if (s.on && s.placeholders) readLayout(s);  // the side's layout (read anew when the side changed)
+    for (int i = 0; i < kParts; ++i) {
+        s.placeholder[size_t(i)] = s.on && s.placeholders && s.seen[size_t(i)] == 0;
+        if (!s.placeholder[size_t(i)] || s.drag == i) continue;
+        const hudlayout::Box b =
+            hudlayout::placeholderOf(Part(i), scale * s.layout[size_t(i)].size, targetW, targetH);
+        int x = b.x, y = b.y;
+        hudlayout::apply(s.layout[size_t(i)], s.k, targetW, targetH, b.w, b.h, x, y);
+        s.boxes[size_t(i)] = hudlayout::Box{x, y, b.w, b.h};
+    }
     int cx = 0, cy = 0;
     const bool pointer = cursor(s, cx, cy);
     const bool down = buttonDown();
@@ -452,6 +543,13 @@ static void fillSheet(State& s, uisheet::Content& c) {
     constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kAccent = 0xC9A55B, kAccent2 = 0xE6CB8A;
     const float scale = uistyle::partScale(s.k);
     c.w = float(s.targetW), c.h = float(s.targetH);
+    if (s.on && s.gridStep > 0) {  // 3.0.27-beta.14 (idea 11): the grid the parts stand on, under their frames
+        const float step = float(s.gridStep) * s.k, thin = float(std::max(1, int(std::lround(s.k))));
+        for (float x = step; step >= 4 && x < c.w; x += step)
+            c.rect(c.under, panel::Box{std::round(x), 0, thin, c.h}, 0, kWhite, 0.07f);
+        for (float y = step; step >= 4 && y < c.h; y += step)
+            c.rect(c.under, panel::Box{0, std::round(y), c.w, thin}, 0, kWhite, 0.07f);
+    }
     for (int i = 0; i < kParts; ++i) {
         if (!(s.on ? known(s, i) : i == s.hover)) continue;
         const hudlayout::Box b = solidOf(s, i);
@@ -504,7 +602,9 @@ static void fillSheet(State& s, uisheet::Content& c) {
         c.rect(c.over, moved(b.reset), 8 * sc, kWhite, s.barHover == hudlayout::BarPart::Reset ? 0.16f : 0.08f, kWhite,
                0.22f, edge);
         c.rect(c.over, moved(b.done), 8 * sc, s.barHover == hudlayout::BarPart::Done ? kAccent2 : kAccent, 1.0f);
-        const hudlayout::BarTexts t{say(settings::Text::HudEditTitle), say(settings::Text::HudEditHint),
+        // 3.0.27-beta.14 (idea 11): the controller's own layout said in the title while it is the one arranged
+        const hudlayout::BarTexts t{say(s.padSide ? settings::Text::HudEditTitlePad : settings::Text::HudEditTitle),
+                                    say(settings::Text::HudEditHint),
                                     say(settings::Text::HudEditReset), say(settings::Text::HudEditDone)};
         c.say(hudlayout::barWords(b, t), x, y);
     }

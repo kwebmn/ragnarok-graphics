@@ -8,6 +8,34 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.14 (RO Classic+ idea 11): the layouts - the grid, the parts not shown, the file, the controller's
+        {"layouts_27b14", "3.0.27-beta.14", "interface.layout_grid",
+         {"Layouts: grid, frames, files, the controller's", "Розміщення: сітка, рамки, файли, геймпад",
+          "Размещение: сетка, рамки, файлы, геймпад"},
+         {"Alt+O → «Interface» → «Main» → «In detail · N ›»: tick «Interface layout: a grid» and «Interface layout: "
+          "frames of the parts not shown», then «Arrange the interface» at the bottom of Alt+O: a faint grid over the "
+          "screen, a part let go stands on its lines; with no party the party's panel stands as a frame - drag it. "
+          "«Layout in a file» → «Save to a file»: a file layout <date>.txt appears in uaro-graphics\\ui\\layouts; move "
+          "a part and click the file: the parts come back. Tick «Controller: its own layout» and «Controller: "
+          "everything a quarter larger», play 3 s with the controller: the interface 25 % larger; arranged then, it is "
+          "the controller's own layout («Interface layout: the controller's» in the bar); 3 s of the mouse - back. "
+          "uaro-graphics.log: «interface layout: ...».",
+          "Alt+O → «Інтерфейс» → «Головне» → «Детально · N ›»: позначте «Розміщення інтерфейсу: сітка» й "
+          "«Розміщення інтерфейсу: рамки прихованих частин», потім «Розмістити інтерфейс» унизу Alt+O: на екрані "
+          "легка сітка, відпущена частина стає на її лінії; без групи панель групи стоїть рамкою — перетягніть її. "
+          "«Розміщення у файлі» → «Зберегти у файл»: у uaro-graphics\\ui\\layouts з'явиться файл layout <дата>.txt; "
+          "пересуньте частину й клацніть по файлу — частини повернуться. Позначте «Геймпад: власне розміщення» й "
+          "«Геймпад: усе на чверть більше», пограйте 3 с геймпадом: інтерфейс на 25 % більший; розміщене тоді — "
+          "власне розміщення геймпада («Розміщення інтерфейсу: геймпад» на панелі); 3 с миші — назад. "
+          "uaro-graphics.log: «interface layout: ...».",
+          "Alt+O → «Интерфейс» → «Главное» → «Подробно · N ›»: отметьте «Размещение интерфейса: сетка» и "
+          "«Размещение интерфейса: рамки скрытых частей», потом «Разместить интерфейс» внизу Alt+O: на экране лёгкая "
+          "сетка, отпущенная часть встаёт на её линии; без группы панель группы стоит рамкой — перетащите её. "
+          "«Размещение в файле» → «Сохранить в файл»: в uaro-graphics\\ui\\layouts появится файл layout <дата>.txt; "
+          "передвиньте часть и щёлкните по файлу — части вернутся. Отметьте «Геймпад: своё размещение» и «Геймпад: "
+          "всё на четверть крупнее», поиграйте 3 с геймпадом: интерфейс на 25 % крупнее; размещённое тогда — "
+          "собственное размещение геймпада («Размещение интерфейса: геймпад» на панели); 3 с мыши — назад. "
+          "uaro-graphics.log: «interface layout: ...»."}},
         // 3.0.27-beta.14 (RO Classic+ idea 13): the theme's own colours by their parts, the theme in a file
         {"own_colours_27b14", "3.0.27-beta.14", "interface.own_colours",
          {"Own theme colours and a theme in a file", "Свої кольори теми й тема у файлі",

@@ -323,7 +323,8 @@ Config classicLook(Config c) {
                     &c.targetAfterKill,  &c.headBarSelf,      &c.headBarsParty,    &c.headBarNumbers,
                     &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame,
                     &c.shortNumbers,     &c.missHidden,       &c.partyFrames,      &c.gearBonuses,
-                    &c.ownColours})  // 3.0.27-beta.14 (idea 13)
+                    &c.ownColours,  // 3.0.27-beta.14 (idea 13)
+                    &c.layoutGrid,       &c.layoutPlaceholders, &c.padLayout,     &c.padBigger})  // (idea 11)
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -846,6 +847,18 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.dropHighlight);
         } else if (key == "interface.layout_per_char") {  // 3.0.11-beta.288
             setBool(val, c.layoutPerChar);
+        } else if (key == "interface.layout_grid") {  // 3.0.27-beta.14 (idea 11): the layout's grid
+            setBool(val, c.layoutGrid);
+        } else if (key == "interface.layout_grid_step") {
+            toInt(val, 8, 64, c.layoutGridStep);
+        } else if (key == "interface.layout_placeholders") {
+            setBool(val, c.layoutPlaceholders);
+        } else if (key == "interface.layout_file") {  // as written (opened by its name alone in its folder)
+            c.layoutFile = val == "auto" ? std::string() : raw;
+        } else if (key == "interface.pad_layout") {
+            setBool(val, c.padLayout);
+        } else if (key == "interface.pad_bigger") {
+            setBool(val, c.padBigger);
         } else if (key == "interface.homun_ai") {  // 3.0.11-beta.290
             setBool(val, c.homunAi);
         } else if (key == "interface.homun_aggressive") {

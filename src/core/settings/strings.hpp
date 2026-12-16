@@ -1291,6 +1291,11 @@ enum class Text : uint16_t {
     ColourRoleMuted, ColourRoleHp, ColourRoleSp, ColourRoleDanger, ColourRoleGood, ColourRoleInfo, ColourAsTheme,
     InterfaceThemeFile, InterfaceThemeFileHint, ThemeFileSave, ThemeFileSaved, ThemeFileTaken, ThemeFileBad,
     ThemeFileFolder, ThemeFileFailed,
+    // 3.0.27-beta.14 (RO Classic+ idea 11): the layouts - the grid, the parts not shown, the file, the controller's
+    InterfaceLayoutGrid, InterfaceLayoutGridHint, InterfaceLayoutGridStep, InterfaceLayoutGridStepHint,
+    InterfaceLayoutPlaceholders, InterfaceLayoutPlaceholdersHint, InterfaceLayoutFile, InterfaceLayoutFileHint,
+    LayoutFileFolder, InterfacePadLayout, InterfacePadLayoutHint, InterfacePadBigger, InterfacePadBiggerHint,
+    WhyLayouts, WhyPadLayout, HudEditTitlePad,
     Count
 };
 
