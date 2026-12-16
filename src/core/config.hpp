@@ -281,6 +281,12 @@ struct EffectSettings {
     // copy of the town beside it in the ring left out (nearring::backdropOf), the game's own of it hidden by the
     // driver while the ring is drawn; off - as before (the town's walls by the seam left out, .72); from the next map
     bool realTowns = true;
+    // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table of 266 joins - ours edges touching stood 20-102
+    // cells too far, median 50, the painted borders of two maps side by side): [view3d] seams_by_portals - the near
+    // ring's neighbours and the next maps placed so that a warp's landing lies on the warp (worldplace::Rule::Landing),
+    // their painted borders past the portals under ours, their models there left out; off - their edges touching
+    // (3.0.24-beta.63); the map's world built again at once
+    bool seamsByPortals = true;
     // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», ideas 6 and
     // 2): [view3d] far_maps - past the near ring the next maps' real ground (their hills and valleys, their light,
     // their water) in the made-up land's place; [view3d] world_sea - past a coast the open sea of the world map's

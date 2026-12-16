@@ -9768,6 +9768,21 @@ constexpr Entry kTexts[] = {
      "В 3D-режиме с «Соседние карты рядом» края соседних карт, по которым никто не ходит, - уступы, рвы и гребни у "
      "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них (Direct3D 12; со следующей карты). "
      "Выключено - края такие, как в картах."},
+    // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table - ours stood 20-102 cells too far)
+    {Text::View3dSeamsByPortals, "Map seams at the portals", "Стики карт по порталах", "Стыки карт по порталам"},
+    {Text::View3dSeamsByPortalsHint,
+     "In the 3D view with «Neighbouring maps up close» each neighbouring map stands so that the place its portal "
+     "lands you lies on our portal: roads, rivers, bridges and walls go on across the seam, the maps' painted edges "
+     "past the portals lie under ours (Direct3D 12; the map is drawn again at once). Off: the maps' edges touch, as "
+     "before 3.0.27-beta.8 - the neighbour 20-100 cells further, a painted edge of each between them.",
+     "У 3D-режимі з «Сусідні карти поруч» кожна сусідня карта стоїть так, що місце, куди веде її портал, лягає на наш "
+     "портал: дороги, річки, мости й стіни йдуть далі через стик, намальовані краї карт за порталами лягають під нашу "
+     "(Direct3D 12; карта перебудовується одразу). Вимкнено: краї карт стикаються, як до 3.0.27-beta.8 - сусідня на "
+     "20-100 клітинок далі, між ними намальований край кожної.",
+     "В 3D-режиме с «Соседние карты рядом» каждая соседняя карта стоит так, что место, куда ведёт её портал, ложится "
+     "на наш портал: дороги, реки, мосты и стены идут дальше через стык, нарисованные края карт за порталами ложатся "
+     "под нашу (Direct3D 12; карта перестраивается сразу). Выключено: края карт стыкуются, как до 3.0.27-beta.8 - "
+     "соседняя на 20-100 клеток дальше, между ними нарисованный край каждой."},
     {Text::View3dRealTowns, "Real town instead of its copy", "Справжнє місто замість копії",
      "Настоящий город вместо копии"},  // 3.0.24-beta.159
     {Text::View3dRealTownsHint,

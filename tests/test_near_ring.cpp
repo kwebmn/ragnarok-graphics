@@ -1361,3 +1361,33 @@ TEST(near_ring_a_copys_floor_its_own_textures) {
     CHECK(nearring::splitFloor(plain, std::vector<uint8_t>(1200, 0), none).empty());
     CHECK(plain.surfaces.size() == before.surfaces.size());
 }
+
+// 3.0.27-beta.8 (the landing rule: a neighbour's painted border past its portal over ours): the owner of the merged
+// grid's cell under a place of our world - a neighbour's model there drawn on its own cells alone
+TEST(near_ring_owner_at) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);  // x -100 .. 100 (world units)
+    const gnd::Ground a = flat(20, 20, -30.0f, "a.bmp", 10);         // 5 cells over ours on the east: x 50 .. 250
+    const nearring::Merged m = nearring::merge(ours, {{&a, 30.0f, 0.0f, 0.0f}});
+    CHECK_EQ(nearring::ownerAt(m, ours, 0.0f, 0.0f), -1);
+    CHECK_EQ(nearring::ownerAt(m, ours, 75.0f, 0.0f), -1);    // a's cell under ours: ours
+    CHECK_EQ(nearring::ownerAt(m, ours, 105.0f, 0.0f), 0);    // a's own
+    CHECK_EQ(nearring::ownerAt(m, ours, 105.0f, 150.0f), -2); // off the grid
+}
+
+// 3.0.27-beta.8 (the landing rule: the seam meets a neighbour's walked land, eased wider): the stitch tells each merged
+// cell's change of height (+y down) - its models moved with it; cellOf finds a place's cell
+TEST(near_ring_stitch_tells_the_moves) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground east = flat(20, 20, -40.0f, "grass.bmp", 200);  // 40 over ours (up is -y)
+    nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
+    std::vector<float> moved;
+    nearring::stitch(m, 8, &moved);
+    CHECK_EQ(moved.size(), m.g.cells.size());
+    CHECK(std::fabs(moved[5 * 40 + 5]) < 1e-4f);  // ours
+    CHECK(moved[5 * 40 + 21] > 20.0f);            // by the seam: down towards ours
+    CHECK(std::fabs(moved[5 * 40 + 30]) < 1e-4f); // past the band
+    const float mean = (at(m, 21, 5).h[0] + at(m, 21, 5).h[1] + at(m, 21, 5).h[2] + at(m, 21, 5).h[3]) / 4;
+    CHECK(std::fabs(mean - (-40.0f + moved[5 * 40 + 21])) < 1e-3f);  // the cell's mean moved by it
+    CHECK_EQ(nearring::cellOf(m, ours, 115.0f, -45.0f), long(5 * 40 + 21));  // x 115: cell 21, z -45: row 5
+    CHECK_EQ(nearring::cellOf(m, ours, 115.0f, 250.0f), -1L);
+}

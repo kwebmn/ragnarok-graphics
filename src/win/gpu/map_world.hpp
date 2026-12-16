@@ -121,6 +121,10 @@ public:
     // the ring left out (nearring::backdropOf) - ours from our models (OwnGround::leftOutOwn: the game's too, by the
     // driver), a neighbour field's from the ring; off: the town's copies of ours by the seam left out as before (.72)
     void setRealTowns(bool wanted);
+    // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table; [view3d] seams_by_portals): the neighbours and the
+    // next maps placed by the landing rule (worldplace::Rule::Landing) - a warp's landing on the warp, their painted
+    // borders past the portals under ours; off: their edges touching (.63). The map's world built again at once
+    void setSeamsByPortals(bool wanted);
     // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира», ideas 6 and 2; [view3d] far_maps, world_sea):
     // the next maps' real ground past the ring, the world map painting's open sea past a coast; from the next map read
     void setFarMaps(bool farMaps, bool worldSea, bool farTextures);  // 3.0.24-beta.155: far_textures
@@ -195,6 +199,7 @@ private:
     bool nearRing_ = false;           // 3.0.24-beta.61
     bool easeSeams_ = true;           // 3.0.24-beta.79
     bool realTowns_ = true;           // 3.0.24-beta.159
+    bool seamsByPortals_ = true;      // 3.0.27-beta.8
     bool farMaps_ = true, worldSea_ = true;  // 3.0.24-beta.80
     bool farTextures_ = true;  // 3.0.24-beta.155
     uint32_t asked_ = 0, taken_ = 0;  // 3.0.6-beta.3: the reads' numbers - the last asked for, the last taken

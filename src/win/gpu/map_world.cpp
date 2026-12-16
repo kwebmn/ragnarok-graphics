@@ -103,6 +103,7 @@ struct MapWorld::Shared {
     bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
     bool easeSeams = true;                  // 3.0.24-beta.79: their borders by the seams eased
     bool realTowns = true;                  // 3.0.24-beta.159: a field's painted copy of a town left out
+    bool seamsByPortals = true;             // 3.0.27-beta.8: the maps placed by the landing rule
     bool farMaps = true;                    // 3.0.24-beta.80: the next maps' real ground past the ring
     bool farTextures = true;                // 3.0.24-beta.155: their land in their own pictures (fartiles)
     bool worldSea = true;                   // 3.0.24-beta.80: the world map painting's open sea past a coast
@@ -256,6 +257,15 @@ void MapWorld::setRealTowns(bool wanted) {
     EnterCriticalSection(&shared_->lock);
     shared_->realTowns = wanted;
     LeaveCriticalSection(&shared_->lock);
+}
+
+void MapWorld::setSeamsByPortals(bool wanted) {
+    if (wanted == seamsByPortals_) return;
+    seamsByPortals_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->seamsByPortals = wanted;
+    LeaveCriticalSection(&shared_->lock);
+    if (nearRing_ && own_ && own_->nearRing) ask(shown_);  // the ring placed again now: to compare the two rules
 }
 
 void MapWorld::setFarMaps(bool farMaps, bool worldSea, bool farTextures) {
@@ -711,6 +721,7 @@ void MapWorld::loop() {
             const bool nearRing = shared_->nearRing;  // 3.0.24-beta.61
             const bool easeSeams = shared_->easeSeams;  // 3.0.24-beta.79
             const bool realTowns = shared_->realTowns;  // 3.0.24-beta.159
+            const bool seamsByPortals = shared_->seamsByPortals;  // 3.0.27-beta.8
             const bool farMapsWanted = shared_->farMaps;  // 3.0.24-beta.80
             const bool worldSeaWanted = shared_->worldSea;
             const bool farTexturesWanted = shared_->farTextures;  // 3.0.24-beta.155
@@ -791,6 +802,9 @@ void MapWorld::loop() {
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
+                    // 3.0.27-beta.8 ([view3d] seams_by_portals with ease_seams): the stitch's change of each merged
+                    // cell's height - the neighbours' models there moved with their ground
+                    std::vector<float> stitchMoved;
                     // 3.0.24-beta.80 (idea 6): the next maps past the ring - their real ground in the outskirts'
                     // place, their water with the neighbours'
                     struct FarMap {
@@ -882,21 +896,24 @@ void MapWorld::loop() {
                         // мест»): the sheet's tiles are a picture's (Payon 393 cells high for its 360: a 20-cell gap
                         // filled with made-up land, pay_fild01 11 cells aside) - placed by the warps between the maps,
                         // edges touching; else touching the ones beside them on the sheet; one over another left out
+                        // 3.0.27-beta.8 ([view3d] seams_by_portals): the landing rule - a warp's landing on the warp,
+                        // the maps' painted borders past their portals over each other (ours drawn there); the next
+                        // maps by the warps from these (placeNext) - off: the edges touching, the next by the sheet
+                        const auto tileOf = [&sheet](const std::string& m, worldplace::Map& at) {
+                            for (const worldmap::Tile& t : sheet.world)
+                                if (t.map == m) at.l = float(t.l), at.t = float(t.t), at.sw = float(t.w),
+                                                at.sh = float(t.h);
+                        };
+                        worldplace::Map oursAt;
+                        std::vector<worldplace::Map> places;
                         if (!nearMaps.empty()) {
                             loadWarps(dir, warps, warpsFrom);
-                            const auto tileOf = [&sheet](const std::string& m, worldplace::Map& at) {
-                                for (const worldmap::Tile& t : sheet.world)
-                                    if (t.map == m) at.l = float(t.l), at.t = float(t.t), at.sw = float(t.w),
-                                                    at.sh = float(t.h);
-                            };
-                            worldplace::Map oursAt;
                             oursAt.map = name, oursAt.w = full.width * 2, oursAt.h = full.height * 2;
                             tileOf(name, oursAt);
                             for (const worldmap::Tile& t : sheet.world)  // 3.0.24-beta.80 (idea 2)
                                 if (t.map == name)
                                     ourTile.known = true, ourTile.l = float(t.l), ourTile.t = float(t.t),
                                     ourTile.w = float(t.w), ourTile.h = float(t.h);
-                            std::vector<worldplace::Map> places;
                             for (const NearMap& nm : nearMaps) {
                                 worldplace::Map at;
                                 at.map = nm.map, at.w = nm.g.width * 2, at.h = nm.g.height * 2;
@@ -904,12 +921,13 @@ void MapWorld::loop() {
                                 tileOf(nm.map, at);
                                 places.push_back(at);
                             }
-                            worldplace::place(oursAt, places, warps);
+                            worldplace::place(oursAt, places, warps,
+                                              seamsByPortals ? worldplace::Rule::Landing : worldplace::Rule::Edges);
                             std::vector<NearMap> kept;
                             std::string how;
                             for (size_t i = 0; i < nearMaps.size(); ++i) {
                                 const worldplace::Map& at = places[i];
-                                char line[96];
+                                char line[128];
                                 std::snprintf(line, sizeof line, "%s%s %s (%.0f, %.0f)", how.empty() ? "" : ", ",
                                               at.map.c_str(),
                                               !at.keep       ? "left out"
@@ -918,13 +936,18 @@ void MapWorld::loop() {
                                                              : "by the sheet",
                                               double(at.dx), double(at.dz));
                                 how += line;
+                                if (at.keep && (at.inX != 0.0f || at.inZ != 0.0f)) {
+                                    std::snprintf(line, sizeof line, " in (%.0f, %.0f)", double(at.inX),
+                                                  double(at.inZ));
+                                    how += line;
+                                }
                                 if (!at.keep) continue;
                                 nearMaps[i].dx = at.dx, nearMaps[i].dz = at.dz;
                                 kept.push_back(std::move(nearMaps[i]));
                             }
                             nearMaps = std::move(kept);
-                            LOG_INFO("near ring: %s - placed (%zu warps known): %s", name.c_str(), warps.size(),
-                                     how.c_str());
+                            LOG_INFO("near ring: %s - placed %s (%zu warps known): %s", name.c_str(),
+                                     seamsByPortals ? "by the portals" : "edges touching", warps.size(), how.c_str());
                         }
                         // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть
                         // мир», idea 6 «надо делать»): the next maps past these on the sheet - their real ground in
@@ -949,10 +972,28 @@ void MapWorld::loop() {
                                 farFiller.water = fm.world && fm.w.waterKnown;
                                 farFiller.waterLevel = fm.w.waterLevel;
                                 nearring::healFiller(fm.g, farFiller);
+                                farMaps.push_back(std::move(fm));
+                            }
+                            // 3.0.27-beta.8 ([view3d] seams_by_portals): by the warps from the ring's maps (the
+                            // landing rule), the others by the sheet as before
+                            std::vector<worldplace::Map> next;
+                            if (seamsByPortals && !farMaps.empty()) {
+                                for (const FarMap& fm : farMaps) {
+                                    worldplace::Map at;
+                                    at.map = fm.map, at.w = fm.g.width * 2, at.h = fm.g.height * 2;
+                                    at.dx = fm.dx, at.dz = fm.dz;
+                                    tileOf(fm.map, at);
+                                    next.push_back(at);
+                                }
+                                worldplace::placeNext(oursAt, places, next, warps);
+                            }
+                            for (size_t k = 0; k < farMaps.size(); ++k) {
+                                FarMap& fm = farMaps[k];
+                                const bool byWarp = k < next.size() && next[k].via == 2;
+                                if (byWarp) fm.dx = next[k].dx, fm.dz = next[k].dz;
                                 fm.lift = nearring::liftOf(full, fm.g, w.waterKnown, w.waterLevel,
                                                            fm.world && fm.w.waterKnown, fm.w.waterLevel, fm.dx, fm.dz);
-                                farHow += (farHow.empty() ? "" : ", ") + n.map;
-                                farMaps.push_back(std::move(fm));
+                                farHow += (farHow.empty() ? "" : ", ") + fm.map + (byWarp ? " by a warp" : "");
                             }
                             if (!farMaps.empty())
                                 LOG_INFO("near ring: %s - the next %zu maps' real ground past it: %s", name.c_str(),
@@ -1242,7 +1283,13 @@ void MapWorld::loop() {
                             if (gaps)
                                 LOG_INFO("near ring: %s - %zu cells of nothing between the maps' ground filled across",
                                          name.c_str(), gaps);
-                            nearring::stitch(*merged, nearring::kStitch);
+                            // 3.0.27-beta.8 ([view3d] seams_by_portals): our seam meets the neighbours' walked
+                            // land (their painted border under ours) - eased wider with ease_seams, their models
+                            // with it
+                            if (seamsByPortals && easeSeams)
+                                nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved);
+                            else
+                                nearring::stitch(*merged, nearring::kStitch);
                             // 3.0.24-beta.80 (idea 6): the next maps on our grid - eased by their edges against
                             // nothing, whole up to the ring's own land and ours
                             if (!farMaps.empty()) {
@@ -1428,6 +1475,8 @@ void MapWorld::loop() {
                         const float ourHalfX = float(full.width) * full.zoom * 0.5f;
                         const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
                         size_t seamCopies = 0, backdropLeft = 0;
+                        size_t overOurs = 0;  // 3.0.27-beta.8: over ours or another's cells (seams_by_portals)
+                        size_t stitchedModels = 0;  // 3.0.27-beta.8: moved with the stitched ground
                         const bool fieldOfOurs = name.find("fild") != std::string::npos;
                         for (const NearMap& nm : nearMaps) {
                             if (!nm.world) continue;
@@ -1544,6 +1593,21 @@ void MapWorld::loop() {
                             }
                             for (const size_t k : nm.floorProps)  // 3.0.24-beta.160: on its copy's floor levelled
                                 if (k < leftOut.size() && !leftOut[k] && !keptY.count(k)) leftOut[k] = 1;
+                            // 3.0.27-beta.8 ([view3d] seams_by_portals): its painted border past its portal lies
+                            // under ours now - its models there (and over another's cells) left out as its ground
+                            // there is; a town by our field with real_towns keeps its own over ours (our painted copy
+                            // of it hidden: the town itself stands there)
+                            if (seamsByPortals && merged) {
+                                const int piece = int(&nm - nearMaps.data());
+                                for (size_t k = 0; k < nm.w.models.size(); ++k) {
+                                    if (leftOut[k] || keptY.count(k)) continue;
+                                    const rsw::Model& mo = nm.w.models[k];
+                                    const int o = nearring::ownerAt(*merged, full, mx + mo.pos[0], mz + mo.pos[2]);
+                                    if (o == piece || o == -2 || (o == -1 && townByOurField)) continue;
+                                    leftOut[k] = 1;
+                                    ++overOurs;
+                                }
+                            }
                             for (size_t k = 0; k < nm.w.models.size(); ++k) {
                                 const rsw::Model& mo = nm.w.models[k];
                                 if (leftOut[k]) {
@@ -1558,6 +1622,13 @@ void MapWorld::loop() {
                                 if (!realhz::keepModel(height, width, town, smallSeen)) continue;
                                 keep.push_back(mo);
                                 if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
+                                else if (!stitchMoved.empty() && merged) {  // 3.0.27-beta.8: with the stitched ground
+                                    const long at = nearring::cellOf(*merged, full, mx + mo.pos[0], mz + mo.pos[2]);
+                                    if (at >= 0 && size_t(at) < stitchMoved.size()) {
+                                        keep.back().pos[1] += stitchMoved[size_t(at)];
+                                        if (stitchMoved[size_t(at)] != 0.0f) ++stitchedModels;
+                                    }
+                                }
                                 keepFiles.push_back(f);
                             }
                             std::vector<std::string> names;
@@ -1577,8 +1648,12 @@ void MapWorld::loop() {
                         if (seamCopies || seamGoingOn)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
                                      "ours: a field's backdrop of the town's wall; %zu of them its painted copy of "
-                                     "us past it, [view3d] real_towns), %zu kept going on from ours (a bridge's "
-                                     "spans)", name.c_str(), seamCopies, backdropLeft, seamGoingOn);
+                                     "us past it, [view3d] real_towns; %zu over our map or another's, [view3d] "
+                                     "seams_by_portals), %zu kept going on from ours (a bridge's spans)",
+                                     name.c_str(), seamCopies, backdropLeft, overOurs, seamGoingOn);
+                        if (stitchedModels)
+                            LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
+                                     "our seam ([view3d] seams_by_portals, ease_seams)", name.c_str(), stitchedModels);
                     }
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun

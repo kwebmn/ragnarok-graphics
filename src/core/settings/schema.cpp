@@ -653,6 +653,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.79 (the owner: «стыки между картами ... некрасиво»): the neighbours' borders by the seams eased
         {"view3d", "ease_seams", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dEaseSeams,
          Text::View3dEaseSeamsHint, "", &E::easeSeams},
+        // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table): the neighbours placed by their portals
+        {"view3d", "seams_by_portals", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dSeamsByPortals,
+         Text::View3dSeamsByPortalsHint, "", &E::seamsByPortals},
         // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): a field's painted copy of the town beside it hidden, the town shown
         {"view3d", "real_towns", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dRealTowns,
          Text::View3dRealTownsHint, "", &E::realTowns},

@@ -203,6 +203,7 @@ bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
     mapWorld.setRealTowns(effects.realTowns);  // 3.0.24-beta.159: a field's copy of a town out ([view3d] real_towns)
+    mapWorld.setSeamsByPortals(effects.seamsByPortals);  // 3.0.27-beta.8: the landing rule ([view3d] seams_by_portals)
     // 3.0.24-beta.80 ([view3d] far_maps, world_sea); 3.0.24-beta.155 (far_textures)
     mapWorld.setFarMaps(effects.farMaps, effects.worldSea, effects.farTextures);
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read

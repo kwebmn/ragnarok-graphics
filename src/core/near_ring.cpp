@@ -94,6 +94,19 @@ void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z) {
     z = (float(fy) + float(p.g->height) * 0.5f - float(ours.height) * 0.5f) * ours.zoom;
 }
 
+long cellOf(const Merged& m, const gnd::Ground& ours, float x, float z) {
+    const float zoom = ours.zoom > 0.0f ? ours.zoom : 10.0f;
+    const int X = int(std::floor(x / zoom + float(ours.width) * 0.5f)) + m.ox;
+    const int Y = int(std::floor(z / zoom + float(ours.height) * 0.5f)) + m.oy;
+    if (X < 0 || Y < 0 || X >= m.g.width || Y >= m.g.height) return -1;
+    return long(Y) * long(m.g.width) + long(X);
+}
+
+int ownerAt(const Merged& m, const gnd::Ground& ours, float x, float z) {
+    const long at = cellOf(m, ours, x, z);
+    return at < 0 || m.owner.size() != m.g.cells.size() ? -2 : m.owner[size_t(at)];
+}
+
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
              float theirLevel, float dx, float dz) {
     if (ourWater && theirWater) {
@@ -455,8 +468,9 @@ terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours) {
     return out;
 }
 
-void stitch(Merged& m, int cells) {
+void stitch(Merged& m, int cells, std::vector<float>* moved) {
     gnd::Ground& g = m.g;
+    if (moved) moved->assign(g.cells.size(), 0.0f);
     const int w0 = m.ox, h0 = m.oy;  // our place in the merged grid: cells [w0, w1) x [h0, h1)
     // ours: this map's cells - our healed filler too (3.0.24-beta.62: the ring draws it, the seam eased to it)
     const auto ours = [&m](size_t at) { return !m.theirs[at] || (at < m.healed.size() && m.healed[at]); };
@@ -494,7 +508,9 @@ void stitch(Merged& m, int cells) {
                 if (d >= cells) continue;
                 const float edge = ourAt(ex, ey);
                 if (std::isnan(edge)) continue;
+                const float was = c.h[k];
                 c.h[k] = edge + (c.h[k] - edge) * smooth(float(d) / float(cells));
+                if (moved) (*moved)[at] += (c.h[k] - was) * 0.25f;
             }
         }
     // 3.0.24-beta.99 (a lime patch on payon's river: a gap's ground stitched up over the water laid across it): a gap
