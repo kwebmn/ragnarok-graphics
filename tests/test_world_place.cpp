@@ -103,3 +103,79 @@ TEST(world_place_drops_a_map_over_ours) {
     CHECK(theirs[0].keep && theirs[0].via == 2);
     CHECK(!theirs[1].keep);
 }
+
+// 3.0.27-beta.8 (the owner 16.12 «а»: «а эту таблицу можно использовать чтобы выровнять наш 3д режим, там же тоже эти
+// стыки не всюду правильно сделаны?»; RO Classic+'s seam table: 266 joins, their offsets ours' portals' to the cell):
+// the landing rule - a map a warp leads to stands so that the warp's landing lies on the warp itself; the two maps'
+// painted borders past the portals over each other, not side by side (edges touching: 20-102 cells too far, median 50)
+TEST(world_place_landing_on_the_portal) {
+    // Prontera's west warp (22, 203) lands at (367, 205) on prt_fild05: its middle (22 - 156) - (367 - 200) = 301 west
+    // (edges touching: 356); RO Classic+ has its corner 345 west of Prontera's: 301 + 200 - 156
+    worldplace::Map ours = mapOf("prontera", 312, 392, 812, 587, 46, 57, 0, 0);
+    const std::vector<worldplace::Link> links = {{"prontera", 22, 203, "prt_fild05", 367, 205}};
+    std::vector<worldplace::Map> theirs = {mapOf("prt_fild05", 400, 400, 754, 587, 58, 58, -356.0f, 0.0f)};
+    worldplace::place(ours, theirs, links, worldplace::Rule::Landing);
+    CHECK(std::fabs(theirs[0].dx + 301.0f) < 1e-3f);
+    CHECK(std::fabs(theirs[0].dz - 2.0f) < 1e-3f);  // along the edge as before: (203 - 196) - (205 - 200)
+    CHECK(std::fabs(theirs[0].inX - 55.0f) < 1e-3f && std::fabs(theirs[0].inZ) < 1e-3f);  // 55 cells in
+    CHECK(theirs[0].keep && theirs[0].via == 2);
+    // the old rule kept: the edges touching, nothing moved in
+    std::vector<worldplace::Map> old = {mapOf("prt_fild05", 400, 400, 754, 587, 58, 58, -356.0f, 0.0f)};
+    worldplace::place(ours, old, links, worldplace::Rule::Edges);
+    CHECK(std::fabs(old[0].dx + 356.0f) < 1e-3f && std::fabs(old[0].dz - 2.0f) < 1e-3f);
+    CHECK(old[0].inX == 0.0f && old[0].inZ == 0.0f);
+    // Payon's south bridge: (122, 27) lands at (333, 356) - 71 cells in, the bridge's line as before
+    worldplace::Map payon = mapOf("payon", 300, 360, 967, 746, 46, 57, 0, 0);
+    std::vector<worldplace::Map> south = {mapOf("pay_fild01", 400, 400, 936, 804, 58, 57, -172.4f, -400.0f)};
+    worldplace::place(payon, south, {{"payon", 122, 27, "pay_fild01", 333, 356}}, worldplace::Rule::Landing);
+    CHECK(std::fabs(south[0].dx + 161.0f) < 1e-3f);
+    CHECK(std::fabs(south[0].dz + 309.0f) < 1e-3f);  // (27 - 180) - (356 - 200)
+}
+
+TEST(world_place_landing_keeps_a_deep_portal) {
+    // a portal 40 cells in, its landing 70 in on the other: 110 cells over ours (27 % of it) - kept: whether a map lies
+    // over ours is asked where the edges touch, as before
+    worldplace::Map ours = mapOf("o", 400, 400, 100, 100, 58, 58, 0, 0);
+    std::vector<worldplace::Map> theirs = {mapOf("s", 400, 400, 100, 158, 58, 58, 0.0f, -400.0f)};
+    worldplace::place(ours, theirs, {{"o", 200, 40, "s", 200, 330}}, worldplace::Rule::Landing);
+    CHECK(theirs[0].keep && theirs[0].via == 2);
+    CHECK(std::fabs(theirs[0].dz + 290.0f) < 1e-3f && std::fabs(theirs[0].inZ - 110.0f) < 1e-3f);
+}
+
+TEST(world_place_landing_moves_the_ones_placed_from_it) {
+    // n north of ours by a warp 11 cells in; ne by n's east warp 10 in - placed from n where it stands: both moves
+    worldplace::Map ours = mapOf("o", 400, 400, 100, 100, 58, 58, 0, 0);
+    std::vector<worldplace::Map> theirs = {mapOf("n", 400, 400, 100, 42, 58, 58, 0.0f, 400.0f),
+                                           mapOf("ne", 400, 400, 158, 42, 58, 58, 400.0f, 400.0f),
+                                           mapOf("nw", 400, 400, 42, 42, 58, 58, -400.0f, 400.0f)};
+    const std::vector<worldplace::Link> links = {{"o", 230, 395, "n", 200, 6}, {"n", 395, 200, "ne", 5, 200}};
+    worldplace::place(ours, theirs, links, worldplace::Rule::Landing);
+    CHECK(std::fabs(theirs[0].dx - 30.0f) < 1e-3f && std::fabs(theirs[0].dz - 389.0f) < 1e-3f);
+    CHECK(std::fabs(theirs[1].dx - 420.0f) < 1e-3f && std::fabs(theirs[1].dz - 389.0f) < 1e-3f);
+    CHECK(std::fabs(theirs[1].inX + 10.0f) < 1e-3f && std::fabs(theirs[1].inZ + 11.0f) < 1e-3f);
+    // nw with no warp: its east edge on n's west edge (n's east-west place as it stands), north-south the sheet's
+    CHECK_EQ(theirs[2].via, 1);
+    CHECK(std::fabs(theirs[2].dx + 370.0f) < 1e-3f && std::fabs(theirs[2].dz - 400.0f) < 1e-3f);
+}
+
+TEST(world_place_next_ring_by_the_warps) {
+    // the next ring from the placed one: f north of n by n's warp (n at (30, 389)): (30, 389 + 389); g east of f by f's
+    // warp; h with no warp keeps the sheet's; x a warp would lay over ours: not taken
+    worldplace::Map ours = mapOf("o", 400, 400, 100, 100, 58, 58, 0, 0);
+    const std::vector<worldplace::Link> links = {{"o", 230, 395, "n", 200, 6},
+                                                 {"n", 200, 395, "f", 200, 6},
+                                                 {"f", 395, 200, "g", 5, 200},
+                                                 {"n", 200, 4, "x", 200, 396}};
+    std::vector<worldplace::Map> near = {mapOf("n", 400, 400, 100, 42, 58, 58, 0.0f, 400.0f)};
+    worldplace::place(ours, near, links, worldplace::Rule::Landing);
+    std::vector<worldplace::Map> next = {mapOf("f", 400, 400, 100, -16, 58, 58, 0.0f, 800.0f),
+                                         mapOf("g", 400, 400, 158, -16, 58, 58, 400.0f, 800.0f),
+                                         mapOf("h", 400, 400, 216, -16, 58, 58, 800.0f, 800.0f),
+                                         mapOf("x", 400, 400, 100, 100, 58, 58, 0.0f, 0.0f)};
+    worldplace::placeNext(ours, near, next, links);
+    CHECK(std::fabs(next[0].dx - 30.0f) < 1e-3f && std::fabs(next[0].dz - 778.0f) < 1e-3f);
+    CHECK(next[0].via == 2 && std::fabs(next[0].inZ + 22.0f) < 1e-3f);
+    CHECK(std::fabs(next[1].dx - 420.0f) < 1e-3f && std::fabs(next[1].dz - 778.0f) < 1e-3f);
+    CHECK(next[2].via == 0 && std::fabs(next[2].dx - 800.0f) < 1e-3f && std::fabs(next[2].dz - 800.0f) < 1e-3f);
+    CHECK(next[3].via == 0 && std::fabs(next[3].dz) < 1e-3f);
+}
