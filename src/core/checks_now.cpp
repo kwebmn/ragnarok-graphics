@@ -8,6 +8,28 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.14 (RO Classic+ idea 13): the theme's own colours by their parts, the theme in a file
+        {"own_colours_27b14", "3.0.27-beta.14", "interface.own_colours",
+         {"Own theme colours and a theme in a file", "Свої кольори теми й тема у файлі",
+          "Свои цвета темы и тема в файле"},
+         {"Alt+O → «Interface» → «Theme and colours» → «In detail · N ›»: tick «Own theme colours». In «What to "
+          "paint» choose «Frames» and a red cell: every window's frames go red; «Ground» and a dark blue cell: the "
+          "windows' grounds blue; «As the theme» gives a part its colour back. Then «Theme in a file» → «Save to a "
+          "file»: a file theme <date>.txt appears in uaro-graphics\\ui\\themes and in the row. Change a colour and "
+          "click the file: the saved colours come back. A friend's file put there works the same. uaro-graphics.log: "
+          "«theme: saved to ...», «theme: ... taken».",
+          "Alt+O → «Інтерфейс» → «Тема й кольори» → «Детально · N ›»: позначте «Свої кольори теми». У «Що "
+          "фарбуємо» оберіть «Рамки» й червону клітинку — рамки всіх вікон стануть червоними; «Фон» і темно-синю "
+          "клітинку — фон вікон синій; «Як у темі» повертає частині її колір. Потім «Тема у файлі» → «Зберегти у "
+          "файл»: файл theme <дата>.txt з'явиться в uaro-graphics\\ui\\themes і в рядку. Змініть колір і клацніть "
+          "по файлу — збережені кольори повернуться. Файл друга, покладений туди, працює так само. "
+          "uaro-graphics.log: «theme: saved to ...», «theme: ... taken».",
+          "Alt+O → «Интерфейс» → «Тема и цвета» → «Подробно · N ›»: отметьте «Свои цвета темы». В «Что красим» "
+          "выберите «Рамки» и красную ячейку — рамки всех окон станут красными; «Фон» и тёмно-синюю ячейку — фон "
+          "окон синий; «Как в теме» возвращает части её цвет. Потом «Тема в файле» → «Сохранить в файл»: файл "
+          "theme <дата>.txt появится в uaro-graphics\\ui\\themes и в строке. Измените цвет и щёлкните по файлу — "
+          "сохранённые цвета вернутся. Файл друга, положенный туда, работает так же. uaro-graphics.log: «theme: "
+          "saved to ...», «theme: ... taken»."}},
         // 3.0.27-beta.13 (RO Classic+ idea 18): the gear's bonuses against the worn one's in its tip
         {"gear_bonuses_27b13", "3.0.27-beta.13", "interface.gear_bonuses",
          {"Gear tips: what gets better, what worse", "Підказки речей: що краще, що гірше",

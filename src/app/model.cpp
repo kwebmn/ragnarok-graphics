@@ -311,6 +311,11 @@ void Model::setOwnAccent(const std::string& hex) {
     for (const IniEdit& e : themechoice::ownEdits(hex)) ini_[e.section + "." + e.key] = e.value;
 }
 
+void Model::setOwnColour(const std::string& role, const std::string& hex) {
+    ini_["interface.colour_" + role] = hex;
+    if (hex != "auto") ini_["interface.own_colours"] = "1";
+}
+
 std::vector<IniEdit> Model::pendingIniEdits() const {
     std::vector<IniEdit> edits;
     for (const auto& kv : ini_) edits.push_back(editOf(kv.first, kv.second));

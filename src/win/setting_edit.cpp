@@ -45,6 +45,17 @@ bool setOwnAccent(const std::string& iniPath, const std::string& hex) {
     return true;
 }
 
+bool setOwnColour(const std::string& iniPath, const std::string& role, const std::string& hex) {
+    std::vector<IniEdit> edits{{"interface", "colour_" + role, hex}};
+    if (hex != "auto") edits.push_back({"interface", "own_colours", "1"});
+    if (!editIniFile(iniPath, edits)) {
+        LOG_ERROR("settings: uaro-graphics.ini could not be written");
+        return false;
+    }
+    LOG_INFO("settings: interface.colour_%s = %s", role.c_str(), hex.c_str());
+    return true;
+}
+
 bool setLook(const std::string& iniPath, settings::presets::Choice c, int variant) {
     std::vector<IniEdit> edits;
     for (const auto& [key, token] : settings::presets::keysOf(c, variant)) {

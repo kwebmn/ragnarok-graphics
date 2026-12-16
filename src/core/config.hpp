@@ -1383,6 +1383,15 @@ struct Config {
     std::array<std::string, uitheme::kGroups> uiGroups{"same", "same", "same", "same", "same", "same"};
     std::string uiAccent = "auto";
     std::string uiAccentColour;
+    // 3.0.27-beta.14 (RO Classic+ idea 13: «свои цвета темы: больше десятка (фоны, рамки, текст, ячейки, подсказки,
+    // полоски); сохранить тему и передать файлом»): [interface] own_colours - the colours by their roles over the
+    // theme (core/theme_colours); colour_<role> = #RRGGBB | auto each (Alt+O's palette writes them, no row each);
+    // colour_role - the role that palette paints; theme_file - the theme's file last saved or taken there
+    // (uaro-graphics\ui\themes)
+    bool ownColours = false;
+    themecolours::Own uiColours{};
+    std::string colourRole = "ground";
+    std::string themeFile;
     // 3.0.11-beta.54: [interface] size - the new interface's size against the concept's: 0 auto (smaller on a small
     // game, core/ui_style autoSize), else 50-150 per cent
     int uiSize = 0;
