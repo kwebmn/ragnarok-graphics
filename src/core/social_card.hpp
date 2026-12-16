@@ -75,8 +75,12 @@ int onlineCount(const std::vector<Entry>& entries);
 // A person's menu (a right click, the controller's A): what may be done to them - `leader` the character leads the
 // party, `elsewhere` they are on another map (a way there); 3.0.24-beta.27: `invite` a friend may be asked into the
 // party (friendids::canInvite, [interface] party_invite) - «Запросити в групу» after the whisper
-enum class Item : uint8_t { Whisper, Expel, Leave, RemoveFriend, AddFriend, Route, CopyName, Invite };
-std::vector<Item> menu(Tab t, const Entry& e, bool leader, bool elsewhere, bool invite = false);
+// 3.0.27-beta.10 (#292): `marks` 1 - [interface] party_marks on, the member's marks shown: «Не показувати мітки цього
+// гравця» on the party's tab; 2 - hidden: «Показувати мітки цього гравця»; 0 neither
+enum class Item : uint8_t {
+    Whisper, Expel, Leave, RemoveFriend, AddFriend, Route, CopyName, Invite, HideMarks, ShowMarks
+};
+std::vector<Item> menu(Tab t, const Entry& e, bool leader, bool elsewhere, bool invite = false, int marks = 0);
 // 3.0.24-beta.32 (the server's 0x02c4 of 27.11): «Група»'s field to ask a player in by name - on the party's tab, the
 // character in a party (its switch [interface] party_invite built in 3.0.26-beta.31)
 bool nameInvite(Tab t, bool inParty);

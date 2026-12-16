@@ -1295,6 +1295,15 @@ struct Config {
     // there or Ctrl held: the game's aim. [interface] party_buffs - the party panel's buffs (PartyBuffs)
     bool smartCast = false;
     PartyBuffs partyBuffs = PartyBuffs::All;
+    // 3.0.27-beta.10 (#291, RO Classic+'s «which monster comes next» and heal key; the owner 16.12 «можно»,
+    // «приступай»; each its own switch, off): [interface] target_skip_taken, target_skip_plants, target_bosses_first -
+    // Tab's and the auto-target's rules (the pad's, the walk mode's, the 3D view's: pad/core/logic/targeting);
+    // heal_lowest - Heal and Potion Pitcher on the party's most hurt in reach (core/heal_pick: win/smart_cast and the
+    // pad's controller)
+    bool targetSkipTaken = false, targetSkipPlants = false, targetBossesFirst = false, healLowest = false;
+    // 3.0.27-beta.10 (#292, RO Classic+'s party pings): [interface] party_marks - the middle button sends the party a
+    // mark as a party chat line, ours drawn on the ground and the minimap (core/party_marks, win/party_marks); off
+    bool partyMarks = false;
     // 3.0.16-beta.7 (the owner: «делай все» - shop signs, chat bubbles): [interface] signs - the shops' and the chat
     // rooms' signs over the characters (the game's world windows 0x69673C, 0x6966A4) as the new look's plates
     // (win/world_signs); off: the game's own

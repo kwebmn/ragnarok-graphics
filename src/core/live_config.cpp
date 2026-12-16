@@ -741,6 +741,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("taming_chance", &Config::tamingChance);      // 3.0.25-beta.23: taming on the target's card
     flagAtOnce("pharmacy_chance", &Config::pharmacyChance);  // 3.0.25-beta.23: Pharmacy's in the making list
     flagAtOnce("smart_cast", &Config::smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
+    flagAtOnce("target_skip_taken", &Config::targetSkipTaken);      // 3.0.27-beta.10 (#291): Tab's rules
+    flagAtOnce("target_skip_plants", &Config::targetSkipPlants);    // 3.0.27-beta.10 (#291)
+    flagAtOnce("target_bosses_first", &Config::targetBossesFirst);  // 3.0.27-beta.10 (#291)
+    flagAtOnce("heal_lowest", &Config::healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
+    flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     if (file.hotbarSupplies != running.hotbarSupplies) {  // 3.0.16-beta.8: the supplies over the hotbar, at once
         u.applied.push_back(change("hotbar_supplies", flag(running.hotbarSupplies), flag(file.hotbarSupplies)));
         n.hotbarSupplies = file.hotbarSupplies;

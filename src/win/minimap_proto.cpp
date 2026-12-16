@@ -50,6 +50,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/words.hpp"
+#include "win/party_marks.hpp"
 
 namespace uagfx::win::minimapproto {
 namespace {
@@ -1180,6 +1181,15 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
                                            name.empty() ? say(settings::Text::MinimapGuildMate) : name});
             key += 'g' + std::to_string(it->second.x) + ',' + std::to_string(it->second.y) + ';';
             ++it;
+        }
+        for (const partymarks::Shown& pm : partymarkswin::here()) {  // 3.0.27-beta.10 (#292): the party's marks
+            const bool target = pm.mark.kind == partymarks::Kind::Target;
+            others.push_back(minimap::Mark{minimap::Cell{pm.mark.x, pm.mark.y}, partymarkswin::rgbOf(pm.mark.kind),
+                                           minimap::Glyph::Spot,
+                                           pm.mark.from + ": " + say(target ? settings::Text::PartyMarkTarget
+                                                                             : settings::Text::PartyMarkHere) +
+                                               (target ? " · " + pm.mark.target : std::string())});
+            key += 'm' + std::to_string(pm.mark.x) + ',' + std::to_string(pm.mark.y) + pm.mark.from + ';';
         }
         for (const auto& [id, spot] : s.spots) {
             others.push_back(minimap::Mark{minimap::Cell{spot.x, spot.y}, spot.colour, minimap::Glyph::Spot, ""});

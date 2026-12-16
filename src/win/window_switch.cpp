@@ -52,6 +52,7 @@
 #include "win/log.hpp"
 #include "win/log_slot.hpp"
 #include "win/notifier.hpp"
+#include "win/party_marks.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -115,7 +116,8 @@ bool partsMouse(HWND w, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
            collectionwin::mouse(w, m, wp, lp, answer) ||  // 3.0.25-beta.22: «Колекція»
            merccardwin::blockMouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.216: the mercenary's block's
            hotbarwin::mouse(w, m, wp, lp, answer) ||     // 3.0.11-beta.40: the hotbar's
-           chatwin::mouse(w, m, wp, lp, answer);         // 3.0.11-beta.41: the chat's
+           chatwin::mouse(w, m, wp, lp, answer) ||       // 3.0.11-beta.41: the chat's
+           partymarkswin::mouse(w, m, wp, lp, answer);   // 3.0.27-beta.10 (#292): the middle button's mark
 }
 
 // 3.0.16-beta.4 (a player: «жму 1 раз @@ ... все подвоює, а закрию кліен і зайду наново стає нормально»): a letter

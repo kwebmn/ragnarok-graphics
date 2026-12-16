@@ -19,6 +19,7 @@
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/mob_hp.hpp"
+#include "win/party_marks.hpp"
 #include "win/pick_hook.hpp"
 #include "win/target_card.hpp"
 #include "win/view3d.hpp"
@@ -422,8 +423,9 @@ void draw(FrameRecord& record, int width, int height) {
     // 3.0.16-beta.21: the own walls', Pneuma's, Sanctuary's and traps' time rings
     std::vector<groundtimers::Ring> timeRings;
     if (s.timersOn) timeRings = groundunitswin::rings();
+    const std::vector<partymarks::Shown> partyMarks = partymarkswin::here();  // 3.0.27-beta.10 (#292)
     if (!target && !next && !mate && !arrowShown && s.flashes.empty() && !aiming && !mouseCellShown &&
-        timeRings.empty() && !wallAsked)
+        timeRings.empty() && !wallAsked && partyMarks.empty())
         return;
     float view[12];
     if (!readGameCamera(view)) return;
@@ -491,7 +493,7 @@ void draw(FrameRecord& record, int width, int height) {
     }
     float feet[3];
     int fw = 0, fh = 0, fcs = 0;
-    if ((!s.flashes.empty() || aiming || mouseCellShown || !timeRings.empty() || wallAsked) &&
+    if ((!s.flashes.empty() || aiming || mouseCellShown || !timeRings.empty() || wallAsked || !partyMarks.empty()) &&
         readPlayerWorld(feet, fw, fh, fcs)) {  // .142: heights
         float sign = 0;
         const groundway::Heights* heights = heightsHere(s, feet, fw, fh, fcs, sign);
@@ -543,6 +545,24 @@ void draw(FrameRecord& record, int width, int height) {
                                kBias + 0.2f, s.verts);
             }
         }
+        if (heights && fcs > 0)  // 3.0.27-beta.10 (#292): the party's marks - a ring, its first 0.7 s a ring going out
+            for (const partymarks::Shown& pm : partyMarks) {
+                float hgt = 0;
+                const float mx = float(pm.mark.x) + 0.5f, my = float(pm.mark.y) + 0.5f;  // the cell's middle
+                if (!heights->at(mx, my, hgt)) continue;
+                const float cs = float(fcs), wx = (mx - float(fw / 2)) * cs, wz = (my - float(fh / 2)) * cs;
+                const float y = sign * hgt - kLift;
+                const float fade = pm.age > 0.8f ? (1.0f - pm.age) / 0.2f : 1.0f;
+                const uint32_t rgb = partymarkswin::rgbOf(pm.mark.kind);
+                groundway::ring(wx, y, wz, 1.1f * cs, kEdge, kSides, false, view, p, uint32_t(80.0f * fade) << 24,
+                                kBias, s.verts);
+                groundway::ring(wx, y, wz, 1.1f * cs, kTimerWidth, kSides, false, view, p,
+                                (uint32_t(230.0f * fade) << 24) | rgb, kBias + 0.2f, s.verts);
+                const float ping = pm.age * float(partymarks::kShowMs) / 700.0f;
+                if (ping < 1.0f)
+                    groundway::ring(wx, y, wz, (0.6f + 2.4f * ping) * cs, kTimerWidth, kSides, false, view, p,
+                                    (uint32_t(192.0f * (1.0f - ping)) << 24) | rgb, kBias + 0.3f, s.verts);
+            }
         if (heights)
             for (const Flash& f : s.flashes) {
                 const double age = nowFlash - f.atMs;

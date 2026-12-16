@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <string>
 
+#include "core/char_status.hpp"
+#include "core/heal_pick.hpp"
 #include "core/smart_cast.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
@@ -27,6 +29,8 @@ using ActorMsgFn = int(__attribute__((thiscall)) *)(uint32_t self, uint32_t send
 
 struct State {
     bool on = false;
+    bool healLowest = false;  // 3.0.27-beta.10 (#291)
+    int healsTold = 0;
     bool pressed = false;  // a key's first press went to the game just now
     bool ctrl = false, shift = false;
     smartcast::Wait before;
@@ -58,6 +62,42 @@ bool overweight(int skill) {
 
 const char* waitWords(int kind) { return kind == 1 ? "a place" : kind == 2 ? "an enemy" : "a friend"; }
 
+// 3.0.27-beta.10 (#291): [interface] heal_lowest - the party's most hurt in the wait's reach (the party panel's HP and
+// cells, the character's own) gets the skill now, as smart cast casts it; false: none hurt or none known
+bool healMostHurt(uint32_t mode, const smartcast::Wait& w, uint32_t own) {
+    std::vector<healpick::Member> party = partywin::healMembers();
+    party.erase(std::remove_if(party.begin(), party.end(), [](const healpick::Member& m) { return m.x < 0; }),
+                party.end());
+    int x = 0, y = 0, mapW = 0, mapH = 0;
+    charstatus::Status st;
+    if (!own || !readPlayerCell(x, y, mapW, mapH) || !readOwnStatus(st) || st.hpMost <= 0) return false;
+    party.push_back({own, st.hp <= 0 ? 0 : int(int64_t(st.hp) * 100 / int64_t(st.hpMost)), x, y});
+    const int reach = int(read32(mode + kRange));
+    const uint32_t whom = healpick::whom(party, x, y, reach);
+    if (!whom) return false;
+    std::string said;
+    if (whom == own) {
+        const uint32_t world = read32(mode + kModeWorld), player = world ? read32(world + kPlayer) : 0;
+        const uint32_t fn = player ? read32(read32(player) + 8) : 0;
+        if (!inExe(fn)) return false;
+        const auto use = reinterpret_cast<ActorMsgFn>(uintptr_t(fn));
+        use(player, 0, kUseOn, int(own), w.skill, reach);
+        use(player, 0, kUseLevel, w.level, 0, 0);
+        said = "the character itself";
+    } else if (!partywin::castOnMember(whom, said)) {
+        return false;
+    } else {
+        said = "member " + std::to_string(whom) + ": " + said;
+    }
+    groundmarks::cancelGameAim("heal_lowest cast it");
+    if (g.healsTold < 20) {
+        ++g.healsTold;
+        LOG_INFO("heal lowest: skill %d Lv %d on the party's most hurt within %d cells - %s", w.skill, w.level, reach,
+                 said.c_str());
+    }
+    return true;
+}
+
 }  // namespace
 
 void setOn(bool on) {
@@ -68,6 +108,14 @@ void setOn(bool on) {
 }
 
 bool on() { return g.on; }
+
+void setHealLowest(bool on) {  // 3.0.27-beta.10 (#291)
+    if (on != g.healLowest)
+        LOG_INFO("smart cast: [interface] heal_lowest = %d - %s", on ? 1 : 0,
+                 on ? "Heal and Potion Pitcher from a key on the party's most hurt, no person under the cursor"
+                    : "the heal keys as the game");
+    g.healLowest = on;
+}
 
 uint32_t casts() { return g.casts; }
 
@@ -84,7 +132,7 @@ void beforeKey(UINT m, WPARAM wp, LPARAM lp) {
     (void)wp;
     if (m != WM_KEYDOWN) return;
     g.pressed = false;
-    if (!g.on || ((lp >> 30) & 1)) return;  // a held key's repeats: the game takes none
+    if ((!g.on && !g.healLowest) || ((lp >> 30) & 1)) return;  // a held key's repeats: the game takes none
     waitNow(g.before);
     g.ctrl = GetKeyState(VK_CONTROL) < 0;
     g.shift = GetKeyState(VK_SHIFT) < 0;
@@ -108,6 +156,14 @@ void afterKey(UINT m, WPARAM wp, LPARAM lp) {
     u.x = x;
     u.y = y;
     const uint32_t own = read32(kOwnAccount);
+    {  // 3.0.27-beta.10 (#291): heal_lowest - no person pointed at (a row, a character), not Shift on a monster
+        const bool person = u.member != 0 || (u.actor != 0 && (u.actorClass < 45 || u.actorClass >= 4000));
+        const bool monster = g.shift && u.actor != 0 && u.actorClass >= 1001 && u.actorClass <= 3999;
+        if (g.healLowest && healpick::healing(w.skill) && !g.ctrl && !person && !monster && !overweight(w.skill) &&
+            healMostHurt(mode, w, own))
+            return;
+    }
+    if (!g.on) return;  // smart cast off: the game's aim
     const smartcast::Choice c = smartcast::choose(w, u, own, g.ctrl, g.shift);
     const bool heavy = c.way != smartcast::Way::Game && overweight(w.skill);
     if (c.way == smartcast::Way::Game || heavy) {

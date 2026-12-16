@@ -217,6 +217,7 @@
 #include "win/window_guard.hpp"
 #include "win/windows_draw.hpp"
 #include "win/wings.hpp"
+#include "win/party_marks.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -1399,6 +1400,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
         collectionwatch::setOn(ui.killCounts, ui.collection, gameCodePage(config));  // the kills, the book
         chancewatch::setOn(ui.refineChance, ui.tamingChance, ui.pharmacyChance);  // 3.0.25-beta.23: the chances
         smartcastwin::setOn(ui.smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
+        smartcastwin::setHealLowest(ui.healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
+        partymarkswin::setOn(ui.partyMarks, gameCodePage(config));  // 3.0.27-beta.10 (#292): the party's marks
+        uapad::runtime::targetRules(ui.targetSkipTaken, ui.targetSkipPlants, ui.targetBossesFirst, ui.healLowest);
         partywin::setBuffs(ui.partyBuffs);  // 3.0.25-beta.24: the party panel's buffs
         own.view3d = ui.view3dButtons && view3dwin::available();  // 3.0.21-beta.12: the 3D view's two looks
         ownwin::setSwitches(own);

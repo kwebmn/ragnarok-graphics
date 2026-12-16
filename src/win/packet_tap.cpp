@@ -47,6 +47,7 @@
 #include "win/notifier.hpp"
 #include "win/play_limit.hpp"
 #include "win/threat_arc.hpp"
+#include "win/party_marks.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -181,6 +182,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
         targetpanel::packet(e);  // 3.0.11-beta.38: the target's card - who the character fights
         partywin::packet(e);     // 3.0.11-beta.39: the party's panel
         chatwin::packet(e);      // 3.0.11-beta.41: the chat's battle log
+        partymarkswin::packet(e);  // 3.0.27-beta.10 (#292): the party's marks
         castwin::packet(e);      // 3.0.11-beta.48: the cast's label - which skill
         mobcastwin::packet(e);   // 3.0.27-beta.9 (#293): the monsters' casts - which skill
         mobhpwin::packet(e);     // 3.0.11-beta.95: the monsters' HP bars

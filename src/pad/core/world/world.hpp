@@ -89,6 +89,15 @@ public:
     // 3.0.24-beta.115 (the 3D combat concept: «кто бьет»): the last time `id` hit or attacked *us* (an action of
     // 0x008a on us but sit, stand and pick up - a dodge counts; a skill of 0x01de/0x0114/0x0115 on us not ours)
     std::optional<uint32_t> hitMeMs(uint32_t id) const;
+    // 3.0.27-beta.10 (#291, Tab's «not another player's monsters»): monster `id`'s last fight with another player -
+    // the player hit it, or it hit or attacked the player (0x008a but sit, stand and pick up; 0x01de/0x0114/0x0115).
+    // A player: an account's id (uAthena's START_ACCOUNT_NUM 2000000 to END_ACCOUNT_NUM 1000000000; its monsters,
+    // pets, homunculi and NPCs from START_NPC_NUM 1100000000 on), not ours, not a monster or an NPC in sight
+    struct Fight {
+        uint32_t player = 0;
+        uint32_t ms = 0;
+    };
+    std::optional<Fight> othersFight(uint32_t id) const;
 
     const std::unordered_map<uint32_t, GroundItem>& groundItems() const { return items_; }
     std::optional<InvEntry> findUsable(uint16_t itemId) const;
@@ -120,6 +129,9 @@ private:
     std::unordered_map<uint32_t, Actor> actors_;
     std::unordered_map<uint32_t, uint32_t> lastHit_;
     std::unordered_map<uint32_t, uint32_t> lastHitMe_;  // 3.0.24-beta.115: hitMeMs
+    std::unordered_map<uint32_t, Fight> othersFight_;   // 3.0.27-beta.10: othersFight
+    bool player(uint32_t id) const;                     // another player's id (othersFight)
+    void noteFight(uint32_t src, uint32_t dst, uint32_t nowMs);
     std::unordered_map<uint32_t, GroundItem> items_;
     std::unordered_map<uint16_t, InvEntry> inventory_;  // by protocol index
     std::unordered_map<uint16_t, SkillInfo> skills_;

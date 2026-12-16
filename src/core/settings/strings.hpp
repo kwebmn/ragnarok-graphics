@@ -1247,6 +1247,14 @@ enum class Text : uint16_t {
     FxSeasonHalo, FxSeasonHaloHint,  // 3.0.26-beta.19: [effects] season_halo
     FxFixAssumptioGlow, FxFixAssumptioGlowHint,  // 3.0.26-beta.24: [effects] fix_assumptio_glow
     GuildWPositionNumber,  // 3.0.27-beta.2: «Посада {1}» - a guild's position with no name
+    // 3.0.27-beta.10 (#291): Tab's and the auto-target's rules, the heal keys on the most hurt, why they are off
+    InterfaceTargetSkipTaken, InterfaceTargetSkipTakenHint, InterfaceTargetSkipPlants, InterfaceTargetSkipPlantsHint,
+    InterfaceTargetBossesFirst, InterfaceTargetBossesFirstHint, InterfaceHealLowest, InterfaceHealLowestHint,
+    WhyTargetRules, WhyHealLowest,
+    // 3.0.27-beta.10 (#292): the party's marks - the switch, why off, a mark line's words (core/party_marks: a change
+    // here leaves the old clients' lines unread), the party card's menu items
+    InterfacePartyMarks, InterfacePartyMarksHint, WhyPartyMarks, PartyMarkHere, PartyMarkTarget, SocialHideMarks,
+    SocialShowMarks,
     Count
 };
 

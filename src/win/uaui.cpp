@@ -2337,6 +2337,15 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer) {
 }
 
 
+bool over(HWND game, UINT m, LPARAM lp) {
+    State& s = state();
+    if (!ready() || !s.context) return false;
+    float tx = 0, ty = 0;
+    if (!pointerInTarget(game, m, lp, s.k, s.targetW, s.targetH, tx, ty)) return false;
+    s.context->ProcessMouseMove(int(tx), int(ty), 0);
+    return docUnder(s) != nullptr;
+}
+
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     State& s = state();
     if (!ready() || !s.context) return false;

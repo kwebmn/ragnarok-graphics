@@ -17,6 +17,7 @@ void WorldState::clearMap() {
     actors_.clear();
     lastHit_.clear();
     lastHitMe_.clear();
+    othersFight_.clear();
     items_.clear();
     lastMove_.reset();
     sitting_ = false;
@@ -53,6 +54,31 @@ bool WorldState::isNpc(const Actor& a) const {
 bool WorldState::isMonster(const Actor& a) const {
     // Mob db ids; pets carry battle_config.pet_hair_style (100) in the hair field.
     return a.cls >= 1001 && a.cls <= 3999 && a.hair == 0 && a.id != ownPet_;
+}
+
+std::optional<WorldState::Fight> WorldState::othersFight(uint32_t id) const {
+    const auto it = othersFight_.find(id);
+    if (it == othersFight_.end()) return std::nullopt;
+    return it->second;
+}
+
+bool WorldState::player(uint32_t id) const {
+    if (id == selfId_ || id < 2000000 || id >= 1000000000) return false;
+    const auto it = actors_.find(id);
+    if (it == actors_.end()) return true;  // out of sight: by its id alone
+    const uint16_t cls = it->second.cls;
+    return cls < 45 || (cls >= 4000 && cls < 6000);  // a job's class: not a warp's, an NPC's or a monster's
+}
+
+void WorldState::noteFight(uint32_t src, uint32_t dst, uint32_t nowMs) {
+    const auto monster = [&](uint32_t id) {
+        const auto it = actors_.find(id);
+        return it != actors_.end() && isMonster(it->second);
+    };
+    if (player(src) && monster(dst))
+        othersFight_[dst] = Fight{src, nowMs};
+    else if (monster(src) && player(dst))
+        othersFight_[src] = Fight{dst, nowMs};
 }
 
 std::optional<uint32_t> WorldState::hitMeMs(uint32_t id) const {
@@ -161,6 +187,7 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
                     actors_.erase(e.id);
                     lastHit_.erase(e.id);
                     lastHitMe_.erase(e.id);
+                    othersFight_.erase(e.id);
                 }
             } else if constexpr (std::is_same_v<T, EvActor>) {
                 if (e.id == selfId_) return;
@@ -194,6 +221,7 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
                 // 3.0.24-beta.115: an attack on us (types 1 pick up, 2 sit, 3 stand are none)
                 if (e.dst == selfId_ && e.src != selfId_ && e.src != 0 && e.type != 1 && e.type != 2 && e.type != 3)
                     lastHitMe_[e.src] = nowMs;
+                if (e.type != 1 && e.type != 2 && e.type != 3) noteFight(e.src, e.dst, nowMs);  // 3.0.27-beta.10
                 if (e.src != selfId_) return;
                 if (e.type == 2 || e.type == 3) {
                     sitting_ = e.type == 2;
@@ -203,6 +231,7 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
             } else if constexpr (std::is_same_v<T, EvSkillHit>) {
                 if (e.src == selfId_ && e.dst != selfId_) lastHit_[e.dst] = nowMs;
                 if (e.dst == selfId_ && e.src != selfId_ && e.src != 0) lastHitMe_[e.src] = nowMs;  // beta.115
+                noteFight(e.src, e.dst, nowMs);                                                      // 3.0.27-beta.10
             } else if constexpr (std::is_same_v<T, EvGroundItem>) {
                 items_[e.id] = GroundItem{e.id, e.item, e.pos};
             } else if constexpr (std::is_same_v<T, EvGroundItemGone>) {
