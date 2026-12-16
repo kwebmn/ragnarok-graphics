@@ -1314,6 +1314,9 @@ struct Config {
     // 3.0.11-beta.48: [interface] cast - the character's cast over the hero in the new look (core/cast_bar), the
     // game's own gauge hidden while it shows
     bool castLabel = false;
+    // 3.0.27-beta.9 (#293, RO Classic+'s cast bars for all): [interface] monster_casts - the monsters' and the bosses'
+    // casts over them as the hero's (core/mob_casts, win/mob_casts); off till seen in the game
+    bool monsterCasts = false;
     // 3.0.11-beta.50: [interface] low_hp_edge 0-100 - the screen's edges red at low HP, its strength (0: none)
     int lowHpEdge = 0;
     // 3.0.18-beta.7: [interface] uaui - the RmlUi spike (Claude Doc «Концепция: единая библиотека интерфейса»); since

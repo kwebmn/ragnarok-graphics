@@ -183,29 +183,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
 // RmlUi's markup, line by line as core castbar paints it - its pill, the skill's icon on its dark square, the bar,
 // its gold fill with the glow and the lighter upper half; the words where core castbar places them
 static void fillSheet(State& s, uisheet::Content& c) {
-    const cb::Layout& L = s.layout;
-    const cb::Data& d = s.data;
-    const float sc = L.s;
-    constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xC9A55B, kGold2 = 0xE6CB8A;
-    auto& u = c.under;
-    c.w = float(L.w), c.h = float(L.h);
-    c.rect(u, L.pill, 8 * sc, kCard, 0.86f, kWhite, 0.10f, 1.0f * sc);
-    if (d.icon && d.icon->width > 0 && L.icon.w > 0) {
-        c.rect(u, L.icon, 4 * sc, kBlack, 0.5f);
-        c.icons.push_back(uisheet::Icon{std::round(L.icon.x + (L.icon.w - float(d.icon->width)) / 2),
-                                        std::round(L.icon.y + (L.icon.h - float(d.icon->height)) / 2),
-                                        float(d.icon->width), float(d.icon->height), 1, s.sheet.icon(d.icon)});
-    }
-    c.rect(c.over, L.bar, L.bar.h / 2, kBlack, 0.6f, kWhite, 0.08f, 1.0f * sc);
-    const float done = std::clamp(d.done, 0.0f, 1.0f);
-    if (done > 0) {
-        const panel::Box fill{L.bar.x, L.bar.y, std::max(L.bar.h, L.bar.w * done), L.bar.h};
-        const panel::Box glow{fill.x - 1.5f * sc, fill.y - 1.5f * sc, fill.w + 3 * sc, fill.h + 3 * sc};
-        c.rect(c.over, glow, glow.h / 2, kGold2, 0.22f);
-        c.rect(c.over, fill, fill.h / 2, kGold, 1.0f);
-        c.rect(c.over, panel::Box{fill.x, fill.y, fill.w, fill.h * 0.5f}, fill.h * 0.25f, kGold2, 0.8f);
-    }
-    c.say(cb::words(L, d));
+    c.w = float(s.layout.w), c.h = float(s.layout.h);
+    fillLabel(c, s.sheet, s.layout, s.data);
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
@@ -218,6 +197,31 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
     (void)record;  // the old edition (its picture) gone: uaUI draws it
     (void)renderer;
+}
+
+void fillLabel(uisheet::Content& c, uisheet::Sheet& sheet, const cb::Layout& L, const cb::Data& d, float dx,
+               float dy) {
+    const float sc = L.s;
+    constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xC9A55B, kGold2 = 0xE6CB8A;
+    const auto at = [dx, dy](panel::Box b) { return panel::Box{b.x + dx, b.y + dy, b.w, b.h}; };
+    auto& u = c.under;
+    c.rect(u, at(L.pill), 8 * sc, kCard, 0.86f, kWhite, 0.10f, 1.0f * sc);
+    if (d.icon && d.icon->width > 0 && L.icon.w > 0) {
+        c.rect(u, at(L.icon), 4 * sc, kBlack, 0.5f);
+        c.icons.push_back(uisheet::Icon{std::round(L.icon.x + dx + (L.icon.w - float(d.icon->width)) / 2),
+                                        std::round(L.icon.y + dy + (L.icon.h - float(d.icon->height)) / 2),
+                                        float(d.icon->width), float(d.icon->height), 1, sheet.icon(d.icon)});
+    }
+    c.rect(c.over, at(L.bar), L.bar.h / 2, kBlack, 0.6f, kWhite, 0.08f, 1.0f * sc);
+    const float done = std::clamp(d.done, 0.0f, 1.0f);
+    if (done > 0) {
+        const panel::Box fill{L.bar.x + dx, L.bar.y + dy, std::max(L.bar.h, L.bar.w * done), L.bar.h};
+        const panel::Box glow{fill.x - 1.5f * sc, fill.y - 1.5f * sc, fill.w + 3 * sc, fill.h + 3 * sc};
+        c.rect(c.over, glow, glow.h / 2, kGold2, 0.22f);
+        c.rect(c.over, fill, fill.h / 2, kGold, 1.0f);
+        c.rect(c.over, panel::Box{fill.x, fill.y, fill.w, fill.h * 0.5f}, fill.h * 0.25f, kGold2, 0.8f);
+    }
+    c.say(cb::words(L, d), dx, dy);
 }
 
 }  // namespace uagfx::win::castwin

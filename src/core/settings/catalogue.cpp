@@ -266,6 +266,7 @@ std::vector<Group> build() {
     out.push_back(group(Area::Interface, Text::InterfaceSecFight,
                         {B("interface.mob_hp"), D("interface.mob_hp_percent", "interface.mob_hp"),
                          D("interface.far_bars", "interface.mob_hp"), B("interface.boss_bars"),
+                         D("interface.monster_casts"),  // 3.0.27-beta.9 (#293)
                          B("interface.who_hits"), B("interface.target_ring"), B("interface.mob_card"),
                          B("interface.death_recap"), B("interface.screen_shake"), D("interface.kill_counts"),
                          D("interface.taming_chance"),  // 3.0.25-beta.23

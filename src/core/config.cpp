@@ -313,7 +313,8 @@ Config classicLook(Config c) {
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
                     &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit,
                     &c.wallCell,         &c.seamlessMaps,     &c.killCounts,       &c.collection,
-                    &c.refineChance,     &c.tamingChance,     &c.pharmacyChance,   &c.smartCast})
+                    &c.refineChance,     &c.tamingChance,     &c.pharmacyChance,   &c.smartCast,
+                    &c.monsterCasts})  // 3.0.27-beta.9 (#293)
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -986,6 +987,8 @@ Config parseConfig(const std::string& text) {
         } else if (key == "interface.cast") {  // 3.0.11-beta.48: the cast's label over the hero
             castSet = val == "0" || val == "1" || val == "on" || val == "off" || val == "true" || val == "false";
             setBool(val, c.castLabel);
+        } else if (key == "interface.monster_casts") {  // 3.0.27-beta.9 (#293): the monsters' casts over them
+            setBool(val, c.monsterCasts);
         } else if (key == "interface.animations") {  // 3.0.11-beta.46: the new interface's motion
             setBool(val, c.animations);
         } else if (key == "interface.uaui") {  // 3.0.18-beta.7: the RmlUi spike's card
