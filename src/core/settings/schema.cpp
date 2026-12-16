@@ -487,6 +487,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.11-beta.48: the cast's label over the hero
         {"interface", "cast", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCast,
          Text::InterfaceCastHint, ""},
+        // 3.0.27-beta.9 (#293, RO Classic+'s cast bars for all): the monsters' and the bosses' casts over them
+        {"interface", "monster_casts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceMonsterCasts, Text::InterfaceMonsterCastsHint, ""},
         // 3.0.11-beta.47: the new interface's grounds
         {"interface", "panel_opacity", Page::Interface, Control::Slider, 50, 100, 5, {}, {},
          Text::InterfacePanelOpacity, Text::InterfacePanelOpacityHint, " %"},
@@ -1902,6 +1905,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
         if (k == themeGroupKey(uitheme::Group(g))) return c.uiGroups[size_t(g)];
     if (k == "interface.panel_opacity") return std::to_string(c.hudOpacity);  // 3.0.11-beta.47
     if (k == "interface.cast") return c.castLabel ? "1" : "0";                 // 3.0.11-beta.48
+    if (k == "interface.monster_casts") return c.monsterCasts ? "1" : "0";     // 3.0.27-beta.9 (#293)
     if (k == "interface.low_hp_edge") return std::to_string(c.lowHpEdge);      // 3.0.11-beta.50
     if (k == "interface.size") return c.uiSize > 0 ? std::to_string(c.uiSize) : "auto";  // 3.0.11-beta.54
     if (k == "interface.text_size") return std::to_string(c.textSize);  // 3.0.11-beta.67

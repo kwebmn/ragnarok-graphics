@@ -83,6 +83,7 @@
 #include "win/buff_column.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/cast_bar.hpp"
+#include "win/mob_casts.hpp"
 #include "win/chances_watch.hpp"
 #include "win/smart_cast.hpp"
 #include "win/char_block.hpp"
@@ -1484,6 +1485,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("npctagwin", nowMs());
     castwin::frame(window, ui.castLabel, gameCodePage(config), pk, pw, ph);
     g_parts.mark("castwin", nowMs());
+    mobcastwin::frame(window, ui.monsterCasts, gameCodePage(config), pk, pw, ph);  // 3.0.27-beta.9 (#293)
+    g_parts.mark("mobcastwin", nowMs());
     // 3.0.11-beta.40: [interface] hotbar - the hotkeys' bar at the bottom middle, the game's own hidden
     hotbarwin::setDelayRing(ui.delayRing);  // 3.0.11-beta.276
     hotbarwin::setPotionWarn(ui.potionWarn);  // 3.0.11-beta.281

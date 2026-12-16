@@ -28,6 +28,26 @@ const std::vector<Check>& all() {
           "трогать), пока персонаж идёт: когда интернет вернулся, игра идёт дальше, без окна о разрыве (Windows рвал "
           "соединение примерно через 21 с). Выключить: Alt+O → «Игра и сеть» → «Соединение» → «Ждать сервер до 45 "
           "с»."}},
+        // 3.0.27-beta.9 (#293, RO Classic+'s cast bars for all): the monsters' casts over them as the hero's
+        {"monster_casts_27b9", "3.0.27-beta.9", "interface.monster_casts",
+         {"Casts over monsters",
+          "Касти над монстрами",
+          "Касты над монстрами"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Casts over monsters» on. A monster that casts: "
+          "Mastering's «Follower Summons» (2 s, each time it is hit), a Condor's «Adrenaline Rush», a Marin's «Frost "
+          "Diver». Over it: the skill's name, the seconds counting down and a gold bar, in the place of the game's "
+          "small gauge (that one not seen); gone when the cast ends or breaks off. Several at once: each over its own. "
+          "The hero's own cast as before. Off again: the game's gauge back.",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Касти над монстрами» увімкнути. Монстр, що читає "
+          "навичку: Mastering — «Follower Summons» (2 с, щоразу, як його б'ють), Condor — «Adrenaline Rush», Marin — "
+          "«Frost Diver». Над ним: назва навички, секунди, що спливають, і золота смужка на місці маленької смужки "
+          "гри (тієї не видно); зникає, коли каст закінчився чи збився. Кілька одразу — кожен над своїм. Каст героя — "
+          "як і був. Знову вимкнути — смужка гри повертається.",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Касты над монстрами» включить. Монстр, читающий навык: "
+          "Mastering — «Follower Summons» (2 с, каждый раз, как его бьют), Condor — «Adrenaline Rush», Marin — "
+          "«Frost Diver». Над ним: название навыка, убывающие секунды и золотая полоска на месте маленькой полоски "
+          "игры (той не видно); исчезает, когда каст закончился или сбился. Несколько сразу — каждый над своим. Каст "
+          "героя — как был. Снова выключить — полоска игры возвращается."}},
         // 3.0.27-beta.9 (#290, RO Classic+'s gpuprio.c): the 64-bit renderer first at the card while the game is in
         // front; off by default till measured with OBS
         {"gpu_priority_27b9", "3.0.27-beta.9", "renderer.gpu_priority",

@@ -29,6 +29,7 @@
 #include "win/exp_gain.hpp"
 #include "win/party_panel.hpp"
 #include "win/cast_bar.hpp"
+#include "win/mob_casts.hpp"
 #include "win/chat_window.hpp"
 #include "win/item_window.hpp"
 #include "win/minimap_proto.hpp"
@@ -181,6 +182,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
         partywin::packet(e);     // 3.0.11-beta.39: the party's panel
         chatwin::packet(e);      // 3.0.11-beta.41: the chat's battle log
         castwin::packet(e);      // 3.0.11-beta.48: the cast's label - which skill
+        mobcastwin::packet(e);   // 3.0.27-beta.9 (#293): the monsters' casts - which skill
         mobhpwin::packet(e);     // 3.0.11-beta.95: the monsters' HP bars
         threatarcwin::packet(e);  // 3.0.19-beta.36: the 3D view's threat's arc
         if (const auto* h = std::get_if<packets::Hit>(&e))  // 3.0.13-beta.20: a friend's target - its effects theirs

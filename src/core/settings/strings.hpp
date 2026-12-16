@@ -801,6 +801,7 @@ enum class Text : uint16_t {
     InterfacePanelOpacity, InterfacePanelOpacityHint, InterfaceWindowOpacity, InterfaceWindowOpacityHint,
     // 3.0.11-beta.48: the cast's label over the hero
     InterfaceCast, InterfaceCastHint, CastSeconds,
+    InterfaceMonsterCasts, InterfaceMonsterCastsHint,  // 3.0.27-beta.9 (#293)
     // 3.0.11-beta.49: the world dimmed under the windows
     // 3.0.11-beta.50: the screen's edges red at low HP
     InterfaceLowHpEdge, InterfaceLowHpEdgeHint,

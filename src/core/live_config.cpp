@@ -780,6 +780,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("cast", flag(running.castLabel), flag(file.castLabel)));
         n.castLabel = file.castLabel;
     }
+    if (file.monsterCasts != running.monsterCasts) {  // 3.0.27-beta.9 (#293): the monsters' casts, at once
+        u.applied.push_back(change("monster_casts", flag(running.monsterCasts), flag(file.monsterCasts)));
+        n.monsterCasts = file.monsterCasts;
+    }
     if (file.hudOpacity != running.hudOpacity) {  // 3.0.11-beta.47: the new interface's grounds, at once
         u.applied.push_back(
             change("panel_opacity", std::to_string(running.hudOpacity), std::to_string(file.hudOpacity)));

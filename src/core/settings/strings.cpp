@@ -7907,6 +7907,18 @@ constexpr Entry kTexts[] = {
      "Пока персонаж читает навык: над героем его иконка и название, сколько секунд осталось, и золотая полоска на "
      "месте старой полоски игры (та скрыта)."},
     {Text::CastSeconds, "s", "\xD1\x81", "\xD1\x81"},
+    // 3.0.27-beta.9 (#293, RO Classic+'s cast bars for all; the owner 16.12 «можно», «приступай»)
+    {Text::InterfaceMonsterCasts, "Casts over monsters", "Касти над монстрами", "Касты над монстрами"},
+    {Text::InterfaceMonsterCastsHint,
+     "While a monster or a boss casts a skill: over it the skill's icon and name and the seconds left («Storm Gust · "
+     "2,4 s»), as over the hero, in the place of the game's small gauge (that one hidden). Shows when to step out of "
+     "a Storm Gust or a Meteor Storm.",
+     "Поки монстр чи бос читає навичку: над ним її іконка й назва і скільки секунд лишилося («Storm Gust · 2,4 с»), "
+     "як над героєм, на місці маленької смужки гри (та прихована). Видно, коли час вийти з-під Storm Gust чи Meteor "
+     "Storm.",
+     "Пока монстр или босс читает навык: над ним его иконка и название и сколько секунд осталось («Storm Gust · 2,4 "
+     "с»), как над героем, на месте маленькой полоски игры (та скрыта). Видно, когда пора выйти из-под Storm Gust или "
+     "Meteor Storm."},
     // 3.0.11-beta.50: the screen's edges red at low HP
     {Text::InterfaceLowHpEdge, "Red edges at low HP", "Червоні краї при малому HP", "Красные края при малом HP"},
     {Text::InterfaceLowHpEdgeHint,
