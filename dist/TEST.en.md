@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.13 — what's new · 2026-12-17
+
+- Added: party frames anywhere — a right click on a member's row in the party panel puts out their own frame: the name with the class (or the skill being cast), HP as a bar and in numbers (3749 / 5120), the buffs with their seconds. Drag it anywhere on the screen; a click on it works as on the row (a heal waiting for its target goes on them); a right click or its cross takes it back. Up to 8 frames, for healers; a member who leaves the party takes theirs with them, and the panel closed by its cross leaves the frames. Off by default: Alt+O → «Interface» → «Panels on the screen» → «In detail» → «Pop-out frames: right click on a member».
+- Added: the gear's tip in the bag tells what wearing it changes against the one worn there — the bonuses of the thing and its cards that hold always: what gets better in green (LUK +2 · MDEF +5), what gets worse in red (STR −2), under the gold ATK/DEF line. The worn one's cards count too; bonuses under a condition (a refine, a set, a chance) do not. Off by default: Alt+O → «Interface» → «Main» → «In detail» → «Gear tips: bonuses against the worn».
+
 # uaRO Graphics 3.0.27-beta.12 — what's new · 2026-12-16
 
 - Added: bars over the heads, each part its own switch — «Yours: HP and SP» over your character's head instead of the game's bar under the feet, «The party's: HP» over each party member on the screen (the server sends it to the party anyway), «The numbers on them» (3412 / 5120), «A tick each 10 %», «Hidden at full HP» — the screen stays clean until someone is hurt. In the 3D view the game's own bar stays. Off by default: Alt+O → «Interface» → «Bars over the heads».
