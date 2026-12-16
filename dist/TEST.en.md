@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.10 — what's new · 2026-12-16
+
+- Added: three rules for Tab and the auto-target (the walk mode, the 3D view, the pad), each its own switch: «Tab: not another player's monsters» — a monster another player (not of your party) fought in the last 10 seconds is passed, unless you hit it or it hit you; «Tab: skip plants and mushrooms»; «Tab: bosses and MVPs first». A click and the right stick's aim pick as before. Off by default: Alt+O → «Interface» → «Fight» → «In detail».
+- Added: «Heal the one with the least HP» — Heal and Potion Pitcher from a key or the pad's button go at once, without a click, on the party member with the least HP within the skill's reach (you too), when no one is pointed at; no one hurt — as before, Ctrl held — aim by hand. Off by default: Alt+O → «Interface» → «Fight» → «In detail».
+- Added: «Marks for the party with the middle button» — the middle mouse button on the ground or on a monster sends the party «» Here: map x, y» or «» Target: Poring · map x, y» into its chat; uaRO HD shows it as a ring on the ground and a spot on the minimap for 10 seconds, other clients read the words. Not more often than once in 1.5 seconds; a member's marks can be hidden from the party card's menu. Off by default: Alt+O → «Interface» → «Fight» → «In detail».
+
 # uaRO Graphics 3.0.27-beta.9 — what's new · 2026-12-16
 
 - Added: the game waits for the server up to 45 seconds when the internet drops for a moment. Before, Windows gave up after about 21 seconds of the server's silence and the game showed the box about the lost connection; now a short drop passes and the game goes on. On by default; to turn it off: Alt+O → «Game and network» → «Connection» → «Wait for the server up to 45 s».
