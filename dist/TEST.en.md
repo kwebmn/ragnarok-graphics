@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.9 — what's new · 2026-12-16
+
+- Added: the game waits for the server up to 45 seconds when the internet drops for a moment. Before, Windows gave up after about 21 seconds of the server's silence and the game showed the box about the lost connection; now a short drop passes and the game goes on. On by default; to turn it off: Alt+O → «Game and network» → «Connection» → «Wait for the server up to 45 s».
+- Added: «The game first at the graphics card» — for those who record or stream with OBS: while the game is in front, its renderer (uaro-render64.exe, Direct3D 12 with the HD textures or DLSS) asks Windows to be first at the graphics card, so the game's frames do not wait behind the recording; behind other windows it is normal again. Off by default: Alt+O → «Speed and screen» → «Renderer» → «In detail».
+- Added: «Casts over monsters» — while a monster or a boss casts a skill, over it its icon and name and the seconds left (Storm Gust · 2.4 s), as over the hero, in the place of the game's small bar. Off by default: Alt+O → «Interface» → «Fight» → «In detail».
+
 # uaRO Graphics 3.0.27-beta.8 — what's new · 2026-12-16
 
 - Changed: in the 3D view the neighbouring maps stand by their portals — the place a neighbour's portal leads you lies on our portal (the way RO Classic+ joins maps, taken from our own portals). Before, the maps' edges touched and the neighbour stood 20–100 cells further: the painted edge of each showed between them — past Prontera's gates a second wall with a gate, past the field by Geffen a second town wall. Now roads, walls and gates go on across the seam, the neighbours' painted edges lie under our map, and a neighbour's models over our map are not drawn. The next row of maps stands by the portals too.
