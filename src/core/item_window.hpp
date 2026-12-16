@@ -38,6 +38,9 @@ struct Item {
     // 3.0.11-beta.285 (the owner's feature 13): gear against the one worn where it goes - its tip's third line
     // («Замість +4 Knife: ATK 17 → 25 (+8)», core/gear_compare); "" none
     std::string compare;
+    // 3.0.27-beta.13 (RO Classic+ idea 18, [interface] gear_bonuses): the bonuses of it and its cards against the
+    // worn one's - «Краще: LUK +4 · MDEF +5», «Гірше: STR −2» (core/gear_compare bonusLines); "" none
+    std::string gains, losses;
     // 3.0.11-beta.287 (the owner's feature 14): the site's market - «Ринок: від 12 000 z · лотів 3»
     std::string market;
     // 3.0.25-beta.23 (RO Classic+ 7): the blacksmith's chance - «Заточка до +5: 60 % · невдача зламає річ»

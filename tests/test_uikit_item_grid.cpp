@@ -153,6 +153,45 @@ TEST(uikit_item_grid_tip_beside_the_pointed_cell) {
     rmlhost::close(g.doc);
 }
 
+// 3.0.27-beta.13 (RO Classic+ idea 18: «что прибавится, что убавится»): the gear's bonuses against the worn one's
+// right under the compare's line - the better green, the worse red, each its own line; none: no line
+TEST(uikit_item_grid_tip_tells_the_bonuses_better_and_worse) {
+    Grid g;
+    make(g, 4);
+    CHECK(ig::refit(g.doc, g.L));
+    g.items[1].compare = "instead of Ring: DEF 0";
+    g.items[1].gains = "better: LUK +4";
+    g.items[1].losses = "worse: STR -2";
+    g.sh.hover = 1;
+    const auto none = [](const panel::Picture*) { return std::string(); };
+    ig::fill(g.m, g.L, g.items, g.shown, g.sh, texts(), none);
+    rmlhost::update();
+    CHECK_EQ(g.m.tip6, std::string("better: LUK +4"));
+    CHECK_EQ(g.m.tip7, std::string("worse: STR -2"));
+    Rml::Element* t3 = g.doc->QuerySelector(".tip .t3");
+    Rml::Element* better = g.doc->QuerySelector(".tip .t6");
+    Rml::Element* worse = g.doc->QuerySelector(".tip .t7");
+    CHECK(t3 && better && worse);
+    if (!t3 || !better || !worse) return;
+    CHECK(better->IsVisible() && worse->IsVisible());
+    CHECK_EQ(better->GetInnerRML(), Rml::String("better: LUK +4"));
+    CHECK(t3->GetNextSibling() == better && better->GetNextSibling() == worse);
+    const Rml::Colourb green = better->GetComputedValues().color();
+    const Rml::Colourb red = worse->GetComputedValues().color();
+    CHECK(green.green > green.red && red.red > red.green);
+    g.sh.hover = 2;  // nothing compared there: no lines
+    ig::fill(g.m, g.L, g.items, g.shown, g.sh, texts(), none);
+    rmlhost::update();
+    CHECK(g.m.tip6.empty() && g.m.tip7.empty());
+    CHECK(!better->IsVisible() && !worse->IsVisible());
+    ig::Model was = g.m, now = g.m;  // told alone when they change
+    now.tip7 = "worse: DEX -1";
+    std::vector<std::string> names;
+    for (const char* n : ig::changed(was, now)) names.push_back(n);
+    CHECK(names.size() == 1 && names[0] == "tip7");
+    rmlhost::close(g.doc);
+}
+
 // 3.0.18-beta.100: the window's own scale (the text size and «Речі»'s size settings) - its sizes in rem of a base
 // the model gives: at 1.25 the cells 60 px every 70
 TEST(uikit_item_grid_takes_the_windows_own_scale) {

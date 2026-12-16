@@ -11628,6 +11628,30 @@ constexpr Entry kTexts[] = {
      "Выключено, пока не выберете: группа только на своей панели"},
     {Text::KeyHintPartyFrame, "the member's own frame", "власна рамка учасника", "собственная рамка участника"},
     {Text::PartyFrameBack, "Back to the panel", "Назад на панель", "Назад на панель"},
+    // 3.0.27-beta.13 (RO Classic+ idea 18)
+    {Text::InterfaceGearBonuses, "Gear tips: bonuses against the worn", "Підказки речей: бонуси проти вдягнутої",
+     "Подсказки вещей: бонусы против надетой"},
+    {Text::InterfaceGearBonusesHint,
+     "A weapon's or an armour's tip in the bag tells what wearing it changes against the one worn there - the bonuses "
+     "of the thing and its cards that hold always: what gets better in green, what gets worse in red. Bonuses under a "
+     "condition (a refine, a set, a chance) are not counted",
+     "Підказка зброї чи броні в сумці каже, що зміниться, якщо вдягнути її замість тієї, що там зараз, — бонуси "
+     "речі та її карт, що діють завжди: що покращиться — зеленим, що погіршиться — червоним. Бонуси з умовою "
+     "(заточка, комплект, шанс) не враховано",
+     "Подсказка оружия или брони в сумке говорит, что изменится, если надеть её вместо той, что там сейчас, — "
+     "бонусы вещи и её карт, которые действуют всегда: что станет лучше — зелёным, что хуже — красным. Бонусы с "
+     "условием (заточка, комплект, шанс) не учтены"},
+    {Text::WhyGearBonuses, "Off until you choose: the tips as before", "Вимкнено, доки не оберете: підказки як раніше",
+     "Выключено, пока не выберете: подсказки как раньше"},
+    {Text::ItemsBonusBetter, "Better: {1}", "Краще: {1}", "Лучше: {1}"},
+    {Text::ItemsBonusWorse, "Worse: {1}", "Гірше: {1}", "Хуже: {1}"},
+    {Text::ItemsBonusPerfectDodge, "perfect dodge", "ідеальне ухилення", "идеальное уклонение"},
+    {Text::ItemsBonusCritDamage, "crit damage", "шкода криту", "урон крита"},
+    {Text::ItemsBonusRanged, "ranged damage", "шкода здалеку", "урон издалека"},
+    {Text::ItemsBonusCast, "cast time", "час касту", "время каста"},
+    {Text::ItemsBonusHeal, "heal", "лікування", "лечение"},
+    {Text::ItemsBonusHpRegen, "HP regen", "відновлення HP", "восстановление HP"},
+    {Text::ItemsBonusSpRegen, "SP regen", "відновлення SP", "восстановление SP"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

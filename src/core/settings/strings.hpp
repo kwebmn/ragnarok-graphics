@@ -1281,6 +1281,10 @@ enum class Text : uint16_t {
     InterfaceNumberMotionScatter, WhyDamageNumbers,
     // 3.0.27-beta.13 (RO Classic+ idea 16): the party members' own frames
     InterfacePartyFrames, InterfacePartyFramesHint, WhyPartyFrames, KeyHintPartyFrame, PartyFrameBack,
+    // 3.0.27-beta.13 (RO Classic+ idea 18): the gear's bonuses against the worn one's in the tip
+    InterfaceGearBonuses, InterfaceGearBonusesHint, WhyGearBonuses, ItemsBonusBetter, ItemsBonusWorse,
+    ItemsBonusPerfectDodge, ItemsBonusCritDamage, ItemsBonusRanged, ItemsBonusCast, ItemsBonusHeal, ItemsBonusHpRegen,
+    ItemsBonusSpRegen,
     Count
 };
 

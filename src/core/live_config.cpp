@@ -757,6 +757,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("short_numbers", &Config::shortNumbers);  // 3.0.27-beta.12 (idea 15)
     flagAtOnce("miss_hidden", &Config::missHidden);      // 3.0.27-beta.12 (idea 15)
     flagAtOnce("party_frames", &Config::partyFrames);    // 3.0.27-beta.13 (idea 16)
+    flagAtOnce("gear_bonuses", &Config::gearBonuses);    // 3.0.27-beta.13 (idea 18)
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);

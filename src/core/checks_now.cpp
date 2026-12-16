@@ -8,26 +8,45 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.13 (RO Classic+ idea 18): the gear's bonuses against the worn one's in its tip
+        {"gear_bonuses_27b13", "3.0.27-beta.13", "interface.gear_bonuses",
+         {"Gear tips: what gets better, what worse", "Підказки речей: що краще, що гірше",
+          "Подсказки вещей: что лучше, что хуже"},
+         {"Alt+O → «Interface» → «Main» → «In detail · N ›»: tick «Gear tips: bonuses against the worn». Wear a Ring, "
+          "keep a Rosary in the bag, open the bag (Alt+E) and point at the Rosary: under the gold comparison line a "
+          "green line of what gets better (LUK +2, MDEF +5) and a red one of what gets worse (STR −2). A thing's cards "
+          "count, the worn one's too; bonuses under a condition do not. Untick - the lines go. uaro-graphics.log: "
+          "«items: the gear's bonuses ...».",
+          "Alt+O → «Інтерфейс» → «Головне» → «Детально · N ›»: позначте «Підказки речей: бонуси проти вдягнутої». "
+          "Вдягніть Ring, покладіть Rosary в сумку, відкрийте сумку (Alt+E) і наведіть на Rosary: під золотим рядком "
+          "порівняння — зелений рядок того, що покращиться (LUK +2, MDEF +5), і червоний того, що погіршиться (STR "
+          "−2). Карти речі враховано, і вдягнутої теж; бонуси з умовою — ні. Зніміть позначку — рядки зникнуть. "
+          "uaro-graphics.log: «items: the gear's bonuses ...».",
+          "Alt+O → «Интерфейс» → «Главное» → «Подробно · N ›»: отметьте «Подсказки вещей: бонусы против надетой». "
+          "Наденьте Ring, положите Rosary в сумку, откройте сумку (Alt+E) и наведите на Rosary: под золотой строкой "
+          "сравнения — зелёная строка того, что станет лучше (LUK +2, MDEF +5), и красная того, что станет хуже (STR "
+          "−2). Карты вещи учтены, и надетой тоже; бонусы с условием — нет. Снимите отметку — строки исчезнут. "
+          "uaro-graphics.log: «items: the gear's bonuses ...»."}},
         // 3.0.27-beta.13 (RO Classic+ idea 16): the party members' own frames
         {"party_frames_27b13", "3.0.27-beta.13", "interface.party_frames",
          {"Party frames anywhere: right click on a member", "Рамки учасників будь-де: ПКМ по учаснику",
           "Рамки участников где угодно: ПКМ по участнику"},
-         {"Alt+O → «Interface» → «Panels on the screen»: tick «Pop-out frames: right click on a member». In a party, "
-          "point at a member's row on the party panel (a hint at the bottom names the right click) and right-click "
-          "it: their own frame shows left of the screen's middle - the name, HP in numbers, the buffs with seconds. "
-          "Drag it anywhere; a click on it is as on the row (a heal waiting for its target goes on them); a right "
-          "click or its cross takes it back; up to 8. Close the panel by its cross - the frames stay. "
+         {"Alt+O → «Interface» → «Panels on the screen» → «In detail · N ›»: tick «Pop-out frames: right click on a "
+          "member». In a party, point at a member's row on the party panel (a hint at the bottom names the right "
+          "click) and right-click it: their own frame shows left of the screen's middle - the name, HP in numbers, the "
+          "buffs with seconds. Drag it anywhere; a click on it is as on the row (a heal waiting for its target goes on "
+          "them); a right click or its cross takes it back; up to 8. Close the panel by its cross - the frames stay. "
           "uaro-graphics.log: «party frames: ...».",
-          "Alt+O → «Інтерфейс» → «Панелі на екрані»: позначте «Виносні рамки: ПКМ по учаснику». У групі наведіть "
-          "на рядок учасника на панелі групи (підказка внизу називає ПКМ) і клацніть правою: його рамка з'явиться "
-          "ліворуч від середини екрана — ім'я, HP числами, бафи із секундами. Перетягніть її будь-куди; клік по ній "
-          "— як по рядку (лікування, що чекає на ціль, піде на нього); ПКМ або хрестик повертає її; до 8. Закрийте "
-          "панель її хрестиком — рамки лишаються. uaro-graphics.log: «party frames: ...».",
-          "Alt+O → «Интерфейс» → «Панели на экране»: отметьте «Выносные рамки: ПКМ по участнику». В группе "
-          "наведите на строку участника на панели группы (подсказка внизу называет ПКМ) и щёлкните правой: его "
+          "Alt+O → «Інтерфейс» → «Панелі на екрані» → «Детально · N ›»: позначте «Виносні рамки: ПКМ по учаснику». У "
+          "групі наведіть на рядок учасника на панелі групи (підказка внизу називає ПКМ) і клацніть правою: його рамка "
+          "з'явиться ліворуч від середини екрана — ім'я, HP числами, бафи із секундами. Перетягніть її будь-куди; клік "
+          "по ній — як по рядку (лікування, що чекає на ціль, піде на нього); ПКМ або хрестик повертає її; до 8. "
+          "Закрийте панель її хрестиком — рамки лишаються. uaro-graphics.log: «party frames: ...».",
+          "Alt+O → «Интерфейс» → «Панели на экране» → «Подробно · N ›»: отметьте «Выносные рамки: ПКМ по участнику». В "
+          "группе наведите на строку участника на панели группы (подсказка внизу называет ПКМ) и щёлкните правой: его "
           "рамка появится слева от середины экрана — имя, HP числами, бафы с секундами. Перетащите её куда угодно; "
-          "клик по ней — как по строке (лечение, которое ждёт цель, пойдёт на него); ПКМ или крестик возвращает её; "
-          "до 8. Закройте панель её крестиком — рамки остаются. uaro-graphics.log: «party frames: ...»."}},
+          "клик по ней — как по строке (лечение, которое ждёт цель, пойдёт на него); ПКМ или крестик возвращает её; до "
+          "8. Закройте панель её крестиком — рамки остаются. uaro-graphics.log: «party frames: ...»."}},
         // 3.0.27-beta.12 (RO Classic+ idea 15): the damage numbers' own ways
         {"damage_numbers_27b12", "3.0.27-beta.12", "interface.short_numbers",
          {"Damage numbers: 12K, no MISS, opacity, way", "Цифри урону: 12K, без MISS, непрозорість, рух",
