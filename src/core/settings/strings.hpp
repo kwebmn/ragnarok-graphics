@@ -1274,6 +1274,11 @@ enum class Text : uint16_t {
     // 3.0.27-beta.12 (RO Classic+ idea 17): whom the target hits, the boss's frame
     InterfaceTargetOfTarget, InterfaceTargetOfTargetHint, InterfaceBossFrame, InterfaceBossFrameHint, WhyTargetFrame,
     TargetWhom, TargetWhomYou, TargetCells,
+    // 3.0.27-beta.12 (RO Classic+ idea 15): the damage numbers' own ways
+    InterfaceSecDamageNumbers, InterfaceShortNumbers, InterfaceShortNumbersHint, InterfaceMissHidden,
+    InterfaceMissHiddenHint, InterfaceNumberOpacity, InterfaceNumberOpacityHint, InterfaceNumberMotion,
+    InterfaceNumberMotionHint, InterfaceNumberMotionGame, InterfaceNumberMotionUp, InterfaceNumberMotionSide,
+    InterfaceNumberMotionScatter, WhyDamageNumbers,
     Count
 };
 

@@ -21,6 +21,7 @@
 #include "core/server_item_names.hpp"
 #include "core/updates.hpp"
 #include "core/updates_exe.hpp"
+#include "win/damage_numbers.hpp"
 #include "win/entry_hook.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -326,6 +327,7 @@ void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* 
     }
     if (data && name && size) noteGameWeather(name, data, *size);  // 3.0.25-beta.14
     if (data && name) data = withHolidayTree(name, data, size);  // 3.0.25-beta.6
+    if (data && name) data = dmgnumwin::withLetter(name, data, size);  // 3.0.27-beta.12 (idea 15): the K
     return data && name ? withServerItems(self, name, data, size) : data;  // 3.0.24-beta.137
 }
 

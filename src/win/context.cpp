@@ -221,6 +221,7 @@
 #include "win/party_marks.hpp"
 #include "win/actor_names.hpp"
 #include "win/head_bars.hpp"
+#include "win/damage_numbers.hpp"  // 3.0.27-beta.12 (idea 15)
 
 namespace uagfx::win {
 namespace {
@@ -582,6 +583,7 @@ bool Context::open(std::string& error) {
     chatwin::install();                // 3.0.11-beta.41: the game's chat lines read for the new chat
     msgboxwin::install();              // 3.0.11-beta.151: the game's message boxes' words caught
     loginrefusal::install();           // 3.0.11-beta.172: the server's refusals of a login in words
+    dmgnumwin::install();              // 3.0.27-beta.12 (RO Classic+ idea 15): the damage numbers' own ways
     installFastFtol(config.fastFtol);  // 2.5.20: float to integer without switching the x87
     installChatFix();                  // 2.6.12: Enter in the chat box while a map loads (R-PVF8AV)
     installShadowFix();                // 3.0.4-beta.9: a shadow drawn while a map loads (R-VBDSCP)
@@ -1505,6 +1507,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
                                           ui.headBarHideFull},
                        pk, pw, ph);
     g_parts.mark("headbars", nowMs());
+    // 3.0.27-beta.12 (RO Classic+ idea 15): the game's own damage digits - short, without MISS, their way
+    dmgnumwin::frame(ui.shortNumbers, ui.missHidden, ui.numberMotion);
     castwin::frame(window, ui.castLabel, gameCodePage(config), pk, pw, ph);
     g_parts.mark("castwin", nowMs());
     mobcastwin::frame(window, ui.monsterCasts, gameCodePage(config), pk, pw, ph);  // 3.0.27-beta.9 (#293)

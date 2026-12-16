@@ -120,6 +120,7 @@ private:
                        DWORD vertexCount, const WORD* indices, DWORD indexCount);
     bool overPortalTold_ = false;  // 3.0.13-beta.15: [effects] aura_portals - where the portals were drawn
     bool ownAuraTold_ = false;     // 3.0.19-beta.13: the character's own aura left out from the eyes (the 3D view)
+    bool numberOpacityTold_ = false;  // 3.0.27-beta.12 (idea 15): a number's frame drawn at [interface] number_opacity
     bool eyeEffectTold_[2] = {};   // 3.0.19-beta.39: an effect left out at the eyes (anyone's, the character's own)
     // 3.0.25-beta.14 ([effects] season_sakura; core/game_weather): the game's own sakura left out outside its land's
     // spring - looked at again each half second while it is drawn; the map and the verdict last told

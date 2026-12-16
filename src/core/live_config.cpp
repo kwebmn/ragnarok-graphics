@@ -754,6 +754,8 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("head_bar_hide_full", &Config::headBarHideFull);  // 3.0.27-beta.12 (idea 8)
     flagAtOnce("target_of_target", &Config::targetOfTarget);  // 3.0.27-beta.12 (idea 17)
     flagAtOnce("boss_frame", &Config::bossFrame);              // 3.0.27-beta.12 (idea 17)
+    flagAtOnce("short_numbers", &Config::shortNumbers);  // 3.0.27-beta.12 (idea 15)
+    flagAtOnce("miss_hidden", &Config::missHidden);      // 3.0.27-beta.12 (idea 15)
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);
@@ -790,6 +792,16 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(
             change("item_windows", std::to_string(running.itemWindows), std::to_string(file.itemWindows)));
         n.itemWindows = file.itemWindows;
+    }
+    if (file.numberOpacity != running.numberOpacity) {  // 3.0.27-beta.12 (idea 15): read at every draw
+        u.applied.push_back(change("number_opacity", std::to_string(running.numberOpacity),
+                                   std::to_string(file.numberOpacity)));
+        n.numberOpacity = file.numberOpacity;
+    }
+    if (file.numberMotion != running.numberMotion) {  // 3.0.27-beta.12 (idea 15): the next numbers
+        u.applied.push_back(change("number_motion", numberMotionToken(running.numberMotion),
+                                   numberMotionToken(file.numberMotion)));
+        n.numberMotion = file.numberMotion;
     }
     if (file.lowHpEdge != running.lowHpEdge) {  // 3.0.11-beta.50: the low HP edge, at once
         u.applied.push_back(

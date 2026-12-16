@@ -40,6 +40,8 @@ enum class PartyBuffs : uint8_t { All, Mine, Off };
 // 3.0.25-beta.25 (RO Classic+ 8 of the owner's pick 10.12): [display] number_style - the damage digits as the game
 // draws them, with a dark edge round them, or that edge and gold, red and green by whose number (core/number_styles)
 enum class NumberStyle : uint8_t { Game, Bold, Gold };
+// 3.0.27-beta.12 (RO Classic+ idea 15): [interface] number_motion - the damage numbers' way (core/damage_numbers.hpp)
+enum class NumberMotion : uint8_t { Game, Up, Side, Scatter };
 // 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): [view3d] crosshair
 enum class CrosshairStyle : uint8_t { Corners, Ring };
 // 3.0.11-beta.88 (stage 4): how the controller's left stick walks - holding the game's cursor out (as before), or the
@@ -1313,6 +1315,12 @@ struct Config {
     // whom its monster hits; [interface] boss_frame - an MVP's or a boss's card framed, its distance in cells, a boss
     // in sight shown with no target
     bool targetOfTarget = false, bossFrame = false;
+    // 3.0.27-beta.12 (RO Classic+ idea 15, core/damage_numbers, win/damage_numbers): the game's own damage digits -
+    // [interface] short_numbers (12K for 12345, a K in the digits' style), miss_hidden (the game's own /miss),
+    // number_opacity (30-100 %, every number's frame), number_motion (game, up, side, scatter); the game's by default
+    bool shortNumbers = false, missHidden = false;
+    int numberOpacity = 100;
+    NumberMotion numberMotion = NumberMotion::Game;
     // 3.0.27-beta.10 (#292, RO Classic+'s party pings): [interface] party_marks - the middle button sends the party a
     // mark as a party chat line, ours drawn on the ground and the minimap (core/party_marks, win/party_marks); off
     bool partyMarks = false;
@@ -1607,6 +1615,7 @@ const char* targetRingToken(TargetRing r);    // 3.0.11-beta.87
 const char* mobHpToken(MobHp m);              // 3.0.11-beta.95
 const char* partyBuffsToken(PartyBuffs b);    // 3.0.25-beta.24
 const char* numberStyleToken(NumberStyle s);  // 3.0.25-beta.25
+const char* numberMotionToken(NumberMotion m);  // 3.0.27-beta.12
 const char* crosshairToken(CrosshairStyle s);  // 3.0.24-beta.116
 const char* padWalkToken(PadWalk w);          // 3.0.11-beta.88
 const char* walkLookToken(WalkLook w);        // 3.0.11-beta.103

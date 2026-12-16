@@ -8,6 +8,22 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.12 (RO Classic+ idea 15): the damage numbers' own ways
+        {"damage_numbers_27b12", "3.0.27-beta.12", "interface.short_numbers",
+         {"Damage numbers: 12K, no MISS, opacity, way", "Цифри урону: 12K, без MISS, непрозорість, рух",
+          "Цифры урона: 12K, без MISS, непрозрачность, движение"},
+         {"Alt+O → «Interface» → «Damage numbers»: «Big numbers short: 12K» - a hit of 10 000 or more shows as 12K "
+          "in the game's own digits (a skill on a strong monster); «No MISS» - misses show nothing, untick it and "
+          "MISS is back; «Opacity» at 50 % - the fight shows through the numbers; «How they move» - Up, To the side, "
+          "Scatter one by one. uaro-graphics.log: «damage numbers: ...».",
+          "Alt+O → «Інтерфейс» → «Цифри урону»: «Великі числа коротко: 12K» — удар від 10 000 показано як 12K "
+          "цифрами самої гри (вміння по сильному монстру); «Без MISS» — промахи нічого не показують, зніміть "
+          "позначку — MISS повернувся; «Непрозорість» 50 % — бій видно крізь цифри; «Як рухаються» — по черзі "
+          "Вгору, Убік, Розлітаються. uaro-graphics.log: «damage numbers: ...».",
+          "Alt+O → «Интерфейс» → «Цифры урона»: «Большие числа коротко: 12K» — удар от 10 000 показан как 12K "
+          "цифрами самой игры (умение по сильному монстру); «Без MISS» — промахи ничего не показывают, снимите "
+          "отметку — MISS вернулся; «Непрозрачность» 50 % — бой видно сквозь цифры; «Как двигаются» — по очереди "
+          "Вверх, В сторону, Разлетаются. uaro-graphics.log: «damage numbers: ...»."}},
         // 3.0.27-beta.12 (RO Classic+ idea 17): whom the target hits, the boss's frame
         {"target_whom_27b12", "3.0.27-beta.12", "interface.boss_frame",
          {"Whom your target hits, the boss frame", "Кого б'є ціль, рамка боса", "Кого бьёт цель, рамка босса"},
