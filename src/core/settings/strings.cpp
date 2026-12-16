@@ -11460,11 +11460,11 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceCornerClock, "Clock under the minimap", "Годинник під мінікартою", "Часы под миникартой"},
     {Text::InterfaceCornerClockHint,
      "A small plate with the time under the ping's: the computer's clock; a click on it shows the server's time "
-     "(Kyiv) - «Server 21:43» - and a click again your own",
-     "Маленька плашка з часом під плашкою пінгу: годинник комп'ютера; клік по ній показує час сервера (Київ) — "
-     "«Сервер 21:43», ще клік — ваш",
-     "Маленькая плашка со временем под плашкой пинга: часы компьютера; клик по ней показывает время сервера (Киев) — "
-     "«Сервер 21:43», ещё клик — ваше"},
+     "(Kyiv) with the word Server before it, and a click again your own",
+     "Маленька плашка з часом під плашкою пінгу: годинник комп'ютера; клік по ній показує час сервера (Київ) зі "
+     "словом Сервер перед ним, ще клік — ваш",
+     "Маленькая плашка со временем под плашкой пинга: часы компьютера; клик по ней показывает время сервера (Киев) со "
+     "словом Сервер перед ним, ещё клик — ваше"},
     {Text::WhyCornerClock,
      "Off until you choose: Windows shows its clock in the taskbar - a full screen hides it, then it helps",
      "Вимкнено, доки не оберете: Windows показує годинник на панелі завдань — у повному екрані його не видно, тоді й "
