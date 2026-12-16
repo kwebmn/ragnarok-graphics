@@ -11,6 +11,7 @@
 
 #include "core/client_libs.hpp"
 #include "core/guild_card.hpp"
+#include "core/hotbar_panel.hpp"
 #include "core/settings/strings.hpp"
 #include "test.hpp"
 
@@ -148,13 +149,13 @@ TEST(guild_card_castles_in_the_servers_words) {
 TEST(guild_card_its_size_and_the_smallest_box_under_the_mouse) {
     gc::Layout L = gc::layout(1920, 1080, 1.0f);
     CHECK_EQ(L.w, 760);
-    CHECK(L.h > 760 && L.y + L.h <= 1080 && L.x + L.w <= 1920);
+    CHECK(L.h > 690 && L.y + L.h <= 1080 && L.x + L.w <= 1920);  // 3.0.27-beta.7: 697 (17 members' rows)
     L.hits = {{gc::Part::Skill, 10011, panel::Box{10, 100, 400, 38}},
               {gc::Part::Plus, 10011, panel::Box{380, 106, 24, 24}}};
     CHECK(gc::hitTest(L, 390, 110).part == gc::Part::Plus);
     const gc::Hit row = gc::hitTest(L, 50, 110);
     CHECK(row.part == gc::Part::Skill && row.index == 10011);
-    CHECK(gc::hitTest(L, 700, 700).part == gc::Part::Body);
+    CHECK(gc::hitTest(L, 700, 650).part == gc::Part::Body);
     CHECK(gc::hitTest(L, -3, 5).part == gc::Part::None);
     const gc::Layout big = gc::layout(1920, 1080, 1.5f);
     CHECK_EQ(big.w, 1140);
@@ -804,7 +805,7 @@ TEST(guild_card_member_away_has_no_whisper_party_friend) {
 // window too tall to stand 12 % from the top stands in the middle - as much room under it as over it; one that fits
 // keeps its place
 TEST(guild_card_tall_window_stands_in_the_middle) {
-    const gc::Layout big = gc::layout(1920, 1080, 1.25f);
+    const gc::Layout big = gc::layout(1920, 1080, 1.4f);  // 3.0.27-beta.7: lower now - at 125 % it fits 12 % down
     CHECK(big.h > 950);
     CHECK(big.y > 0);
     CHECK(std::abs((1080 - (big.y + big.h)) - big.y) <= 1);  // the room under it as over it
@@ -813,4 +814,17 @@ TEST(guild_card_tall_window_stands_in_the_middle) {
     const gc::Layout most = gc::layout(1366, 768, gc::fitScale(1366, 768, 1.0f));
     CHECK(most.y >= 0 && most.y + most.h <= 768);
     CHECK(std::abs((768 - (most.y + most.h)) - most.y) <= 1);
+}
+
+// 3.0.27-beta.7 (the laptop 15.12: at 125 % the window, 52..1022 of 1080, covered the bar's F5-F9; the owner's «делай»
+// 16.12 to 17 members' rows instead of 20): on a 1920x1080 screen the window ends over the bar's glass
+TEST(guild_card_window_leaves_the_hotbar_free) {
+    for (const float s : {1.0f, 1.25f}) {
+        const gc::Layout L = gc::layout(1920, 1080, gc::fitScale(1920, 1080, s));
+        const hotbar::Layout bar = hotbar::layout(hotbar::Mode::Normal, 960, 1080 - int(8 * s), s);
+        const int glassTop = bar.y + int(bar.glass.y);
+        std::printf("  scale %.2f: the window %d..%d, the bar's glass from %d\n", double(s), L.y, L.y + L.h, glassTop);
+        CHECK(L.y + L.h <= glassTop);
+    }
+    CHECK_EQ(gc::kMemberRows, 17);
 }

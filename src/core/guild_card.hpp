@@ -160,9 +160,11 @@ struct EmblemV {
     bool fits = false, hot = false;
 };
 
-// At scale 1: 760 wide, the body 642 high; a member's row 28 (20 shown), a position's 34, an expelled one's 30
-constexpr float kWide = 760, kBodyH = 642;
-constexpr int kMemberRows = 20, kPositionRows = 16, kExpelledRows = 18;
+// At scale 1: 760 wide, the body 558 high; a member's row 28 (17 shown), a position's 26 (all 20 unfolded), an expelled
+// one's 30 (17 shown) - 3.0.27-beta.7 (the laptop 15.12: at 125 % the window covered the bar's F5-F9; the owner's
+// «делай» 16.12): 17 members' rows, not 20 (the body 642 before)
+constexpr float kWide = 760, kBodyH = 558;
+constexpr int kMemberRows = 17, kPositionRows = 16, kExpelledRows = 17;
 constexpr int kEmblemRows = 12;  // 3.0.27-beta.4: the master's emblem list (the wheel from Show::first[Info])
 struct HitBox {
     Part part = Part::None;
