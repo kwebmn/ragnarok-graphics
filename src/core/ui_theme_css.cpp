@@ -1583,9 +1583,10 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwtn { margin-left: 0.4167rem; font-size: 0.9167rem; color: #7e889a; font-weight: normal; }
 .gdw .gwtp { margin-left: 0.5rem; padding: 0 0.4167rem; border-radius: 0.6667rem; background-color: #f3c653;
              color: #141820; font-size: 0.875rem; font-weight: bold; }
-.gdw .gwb { display: flex; height: 53.5rem; margin: 0.6667rem 1.3333rem 0 1.3333rem; }
-.gdw .gwa { display: block; position: relative; flex: 1; height: 53.5rem; overflow: hidden; }
-.gdw .gwp { display: block; position: relative; width: 22.3333rem; height: 53.5rem; margin-left: 1.1667rem;
+/* 3.0.27-beta.7 (at 125 % it covered the bar's F5-F9; the owner's «делай» 16.12): 17 members' rows, not 20 */
+.gdw .gwb { display: flex; height: 46.5rem; margin: 0.6667rem 1.3333rem 0 1.3333rem; }
+.gdw .gwa { display: block; position: relative; flex: 1; height: 46.5rem; overflow: hidden; }
+.gdw .gwp { display: block; position: relative; width: 22.3333rem; height: 46.5rem; margin-left: 1.1667rem;
             padding: 1.1667rem 1.1667rem 1rem 1.1667rem; border-radius: 0.75rem; border: 0.0833rem #ffffff17;
             background-color: #ffffff09; box-sizing: border-box; overflow: hidden; }
 .gdw .gwf { display: flex; align-items: center; height: 3.3333rem; margin-top: 0.6667rem; padding: 0 1.3333rem;
@@ -1596,22 +1597,23 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwfi { display: block; margin-left: 1.3333rem; white-space: nowrap; }
 .gdw .gwpi { display: flex; align-items: center; margin-left: 1.3333rem; color: #eef2f8; white-space: nowrap; }
 .gdw .gwpi img { display: block; margin-right: 0.5rem; }
-.gdw .gwgr { display: flex; align-items: flex-end; height: 2rem; padding: 0 0.5rem 0.25rem 0.5rem;
+.gdw .gwgr { display: flex; align-items: flex-end; height: 1.75rem; padding: 0 0.5rem 0.25rem 0.5rem;
              font-size: 0.9167rem; font-weight: bold; color: #7e889a; border-bottom: 0.0833rem #ffffff12;
              box-sizing: border-box; white-space: nowrap; }
 .gdw .gwgn { display: block; }
 .gdw .gwgm { margin-left: 0.5rem; font-weight: normal; }
-.gdw .gwsr { display: flex; align-items: center; height: 3.1667rem; padding: 0 0.6667rem 0 0.3333rem;
+/* 3.0.27-beta.7: the body lower - the 14 skills and their 4 groups in it still (33 + 21 high, 546 of 558) */
+.gdw .gwsr { display: flex; align-items: center; height: 2.75rem; padding: 0 0.6667rem 0 0.3333rem;
              border-radius: 0.5rem; border: 0.125rem #00000000; box-sizing: border-box; }
 .gdw .gwsr.hot { background-color: #ffffff0f; }
 .gdw .gwsr.focus { border-color: #f3c653e6; background-color: #c9a55b14; }
 .gdw .gwic { display: flex; justify-content: center; align-items: center; width: 2.5rem; height: 2.5rem; }
 .gdw .gwic img { display: block; }
 .gdw .gwtx { display: block; flex: 1; margin-left: 0.6667rem; overflow: hidden; white-space: nowrap; }
-.gdw .gwnm { display: block; height: 1.4167rem; line-height: 1.4167rem; font-size: 1.0833rem; font-weight: bold;
+.gdw .gwnm { display: block; height: 1.3333rem; line-height: 1.3333rem; font-size: 1.0833rem; font-weight: bold;
              color: #eef2f8; }
 .gdw .gwnm.lock { color: #7e889a; }
-.gdw .gwin { display: block; height: 1.25rem; line-height: 1.25rem; font-size: 0.9167rem; color: #9aa3b5; }
+.gdw .gwin { display: block; height: 1.1667rem; line-height: 1.1667rem; font-size: 0.9167rem; color: #9aa3b5; }
 .gdw .gwin.need { color: #c9a55b; }
 .gdw .gwkd { color: #9aa3b5; }
 .gdw .gwkd.act { color: #7fd6c8; }
@@ -1745,7 +1747,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwc5 { display: block; width: 4.1667rem; text-align: right; white-space: nowrap; }
 .gdw .gwdn { display: block; width: 0.6667rem; height: 0.6667rem; border-radius: 0.3333rem; background-color: #4cc777; }
 .gdw .gwdn.gwdf { background-color: #5c6370; }
-.gdw .gwsc { position: absolute; right: 0; top: 5rem; width: 0.4167rem; height: 47rem; border-radius: 0.2083rem;
+.gdw .gwsc { position: absolute; right: 0; top: 5rem; width: 0.4167rem; height: 40rem; border-radius: 0.2083rem;
              background-color: #ffffff0d; }
 .gdw .gwsct { position: absolute; left: 0; width: 0.4167rem; border-radius: 0.2083rem; background-color: #ffffff47; }
 .gdw .gwsep { display: block; height: 0.0833rem; margin: 0.8333rem 0 0.3333rem 0; background-color: #ffffff14; }
@@ -1798,7 +1800,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwstp.hot { background-color: #ffffff33; }
 .gdw .gwfd.gwtxf { width: 6.6667rem; margin: 0 0.5rem; text-align: center; }
 .gdw .gwnote { display: block; margin-top: 0.6667rem; font-size: 0.9167rem; line-height: 1.25rem; color: #7e889a; }
-.gdw .gwpr { display: flex; align-items: center; height: 2.3333rem; padding: 0 0.6667rem; border-radius: 0.5rem;
+.gdw .gwpr { display: flex; align-items: center; height: 2.1667rem; padding: 0 0.6667rem; border-radius: 0.5rem;
              border: 0.125rem #00000000; font-size: 1.0417rem; box-sizing: border-box; }
 .gdw .gwpr.hot { background-color: #ffffff0f; }
 .gdw .gwpr.focus { border-color: #f3c653e6; background-color: #c9a55b14; }

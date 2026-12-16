@@ -1,6 +1,7 @@
 // 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md, task 5): «Гільдія» by hand in RmlUi as
 // «Навички» - laid out on the host with the real theme: its size, every pressable part's box for core guildcard's hit
 // test, the lists inside their places, shorter lists without RmlUi's errors
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -200,7 +201,7 @@ TEST(uikit_guild_skills_tab_laid_out_with_every_part_pressable) {
     rmlhost::close(d);
 }
 
-TEST(uikit_guild_members_tab_twenty_rows_its_heads_and_the_card) {
+TEST(uikit_guild_members_tab_its_rows_heads_and_the_card) {
     static gl::Model m;
     gl::fill(m, frameOf(gc::Tab::Members, 1, 37), iconOf, nullptr, nullptr);
     std::string error;
@@ -851,4 +852,68 @@ TEST(uikit_guild_words_readable_in_every_state) {
         }
     }
     rmlhost::theme(nullptr);
+}
+
+// 3.0.27-beta.7 (the body lower for 17 members' rows, the owner's «делай» 16.12): no word and no pressable part stands
+// under the bottom of a box that hides what overflows it (the lists' places, the side, the window) - in any tab or
+// state, the longest lists among them
+namespace {
+
+int hiddenUnder(Rml::Element* e, float bottom, std::string& first) {
+    if (!e->IsVisible(true)) return 0;
+    const float end = e->GetAbsoluteOffset(Rml::BoxArea::Border).y + e->GetBox().GetSize(Rml::BoxArea::Border).y;
+    bool words = false;
+    for (int i = 0; i < e->GetNumChildren(); ++i)
+        if (const auto* t = dynamic_cast<const Rml::ElementText*>(e->GetChild(i)))
+            words = words || t->GetText().find_first_not_of(" \n\t") != Rml::String::npos;
+    int n = 0;
+    if ((words || e->HasAttribute("data-hit")) && end > bottom + 0.5f) {
+        if (first.empty())
+            first = "«" + e->GetClassNames() + "» to " + std::to_string(int(end)) + " of " +
+                    std::to_string(int(bottom));
+        ++n;
+    }
+    if (e->IsClassSet("gdw") || e->GetComputedValues().overflow_y() != Rml::Style::Overflow::Visible)
+        bottom = std::min(bottom, end);
+    for (int i = 0; i < e->GetNumChildren(); ++i) n += hiddenUnder(e->GetChild(i), bottom, first);
+    return n;
+}
+
+}  // namespace
+
+TEST(uikit_guild_nothing_hidden_under_its_places_bottom) {
+    std::vector<gl::Frame> frames = everyState();
+    gl::Frame picks = frameOf(gc::Tab::Members, 1, 37, true, 20);  // the card's list of 19 positions
+    picks.members.card.picking = true;
+    frames.push_back(picks);
+    frames.push_back(frameOf(gc::Tab::Positions, 1, 6, true, 20, [](gc::Show& sh) { sh.unfolded = true; }));
+    gl::Frame emblems = frameOf(gc::Tab::Info, 1, 6, true);
+    emblems.info.canEmblem = true;
+    emblems.info.emblemWord = "Емблема…";
+    emblems.info.picking = true;
+    for (int i = 0; i < gc::kEmblemRows; ++i)
+        emblems.info.emblems.push_back(gc::EmblemV{i, "emblem" + std::to_string(i) + ".bmp", "24×24", "", 24, true});
+    emblems.info.emblemDir = "Відкрити теку emblem";
+    emblems.info.emblemMore = "Ще 3 — прокрутіть коліщатком";
+    frames.push_back(emblems);
+    gl::Frame expelled = frameOf(gc::Tab::Expelled, 1, 6);
+    for (int i = 0; i < gc::kExpelledRows; ++i)
+        expelled.expelled.rows.push_back(gc::ExpelledRowV{"Expelled" + std::to_string(i), "за ботів"});
+    frames.push_back(expelled);
+    for (size_t k = 0; k < frames.size(); ++k) {
+        static gl::Model m;
+        m = gl::Model{};
+        gl::fill(m, frames[k], iconOf, [](int) { return std::string("pic:emblem"); }, nullptr, actIcon);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        gc::Layout L = gc::layout(1920, 1080, 1);
+        CHECK(gl::refit(d, L));
+        std::string first;
+        const int n = hiddenUnder(d, 1e9f, first);
+        if (n) std::printf("  state %zu (tab %d): %d hidden, the first %s\n", k, int(frames[k].tab), n, first.c_str());
+        CHECK_EQ(n, 0);
+        rmlhost::close(d);
+    }
 }
