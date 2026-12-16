@@ -1048,6 +1048,7 @@ enum class Text : uint16_t {
     PresentSlowD3d11, PresentSlowCard,
     // 3.0.19-beta.9: [renderer] cross_present, and the chat's line when the present watch turned it on
     RenderCrossPresent, RenderCrossPresentHint, PresentSlowCross,
+    RenderGpuPriority, RenderGpuPriorityHint,  // 3.0.27-beta.9 (#290)
     // 3.0.19-beta.10: [view3d] in «Гра» - the 3D view's own section
     View3dHeading, View3dFovFirst, View3dFovFirstHint, View3dFovBehind, View3dFovBehindHint, View3dMouse,
     View3dMouseHint, View3dKeysNote, View3dDistance, View3dDistanceHint, View3dVault, View3dVaultHint,
@@ -1152,6 +1153,7 @@ enum class Text : uint16_t {
     DropStillOnline, DropServerNotice, DropServerClosed, DropNetwork, ReconnectIn,
     DropNightlyRestart,  // 3.0.27-beta.7
     ConnectionAutoRelogin, ConnectionAutoReloginHint,
+    ConnPatientLink, ConnPatientLinkHint,  // 3.0.27-beta.9 (#289)
     TkMissionWhere, TkMissionMore, TkMissionNowhere,  // 3.0.22-beta.4 (idea 3): the Taekwon mission's monster
     // 3.0.22-beta.5 (idea 4): the set «Для ноутбука» - the first start's card, «Гра»'s plate
     KindLaptop, LauncherFirstFitsLaptop, LookBattery, LaptopOffer, LaptopTry, LaptopBetter, LaptopOk, LaptopNoBetter,

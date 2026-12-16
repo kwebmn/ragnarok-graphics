@@ -27,6 +27,10 @@ bool rates(netwatch::Rates& r);
 // 200 ms for a lone segment, so the server's round trip looks long and a packet it lost is sent again later); the
 // server's held packets measured (a moving or hitting unit's packet late by its server tick against the game's clock)
 void setQuickAcks(bool on);
+// 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c): [connection] patient_link - the map server's socket waits up to
+// netwatch::kPatientLinkSeconds for the server (TCP_MAXRT; Windows' own gives up after ~21 s); off: the socket's own
+// wait back (read before the first set)
+void setPatientLink(bool on);
 uint32_t serverNow();  // 3.0.11-beta.130: the game's server clock - timeGetTime() less the session's +0x5E4
 uint64_t lastLossMs();  // 3.0.11-beta.137: when a packet was last lost (GetTickCount64; 0 none yet)
 

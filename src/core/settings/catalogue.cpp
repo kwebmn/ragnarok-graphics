@@ -375,7 +375,8 @@ std::vector<Group> build() {
     out.push_back(group(Area::Speed, Text::PageRender,
                         {B("renderer.api"), B("renderer.gpu"), D("renderer.bridge"), D("renderer.safe_mode"),
                          // a laptop's two cards: set before the game is playable at all (R-T8FGMM: 5 frames a second)
-                         X("renderer.cross_present").start(), trial("renderer.remix", "")}));
+                         X("renderer.cross_present").start(), D("renderer.gpu_priority"),  // 3.0.27-beta.9 (#290)
+                         trial("renderer.remix", "")}));
     // what our renderer draws in the game's place - in the top view too
     out.push_back(group(Area::Speed, Text::CatOwnWorld,
                         {X("view3d.own_models"), X("view3d.fast_ground"),
@@ -388,6 +389,7 @@ std::vector<Group> build() {
     out.push_back(group(Area::Game, Text::InterfaceSecNet,
                         {B("interface.smooth_fixes"), D("interface.predict_walk"),  // 3.0.21-beta.16: a setting
                          B("connection.patient_entry"), D("connection.entry_pause", "connection.patient_entry"),
+                         B("connection.patient_link"),  // 3.0.27-beta.9 (#289)
                          B("connection.auto_relogin")}));  // 3.0.22-beta.3
     out.push_back(group(Area::Game, Text::PageService,
                         // what is told the developers is agreed in the settings app (its first start asks)

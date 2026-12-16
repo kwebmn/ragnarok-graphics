@@ -209,6 +209,7 @@ bool Server::readPresent(const uint8_t* data, uint32_t size, Present& out) {
     out.options.crossPresent = rd.left() >= 1 && rd.u8() != 0;  // 3.0.19-beta.9
     out.options.loading = rd.left() >= 1 && rd.u8() != 0;       // 3.0.19-beta.51
     out.options.hdrHighlights = rd.left() >= 1 ? std::min<int>(rd.u8(), 100) : 100;  // 3.0.26-beta.20
+    out.options.gpuPriority = rd.left() >= 1 && rd.u8() != 0;                         // 3.0.27-beta.9 (#290)
     return rd.ok();
 }
 

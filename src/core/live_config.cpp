@@ -151,6 +151,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("cross_present", flag(running.crossPresent), flag(file.crossPresent)));
         n.crossPresent = file.crossPresent;
     }
+    if (file.gpuPriority != running.gpuPriority) {  // 3.0.27-beta.9 (#290): likewise, at its next present
+        u.applied.push_back(change("gpu_priority", flag(running.gpuPriority), flag(file.gpuPriority)));
+        n.gpuPriority = file.gpuPriority;
+    }
     if (file.vsync != running.vsync) {
         u.applied.push_back(change("vsync", flag(running.vsync), flag(file.vsync)));
         n.vsync = file.vsync;
@@ -1056,6 +1060,9 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     if (file.connection.autoRelogin != running.connection.autoRelogin)  // 3.0.22-beta.3
         u.applied.push_back(
             change("auto_relogin", flag(running.connection.autoRelogin), flag(file.connection.autoRelogin)));
+    if (file.connection.patientLink != running.connection.patientLink)  // 3.0.27-beta.9 (#289): the socket's next read
+        u.applied.push_back(
+            change("patient_link", flag(running.connection.patientLink), flag(file.connection.patientLink)));
     n.connection = file.connection;
     // 1.9.6: every [effects] key the settings know, by its word in the file - the list written out by hand stopped at
     // 0.33, and a change of a newer one alone (grass, foliage, the sky, the living world...) was not applied until
@@ -1095,6 +1102,7 @@ bool appliesNow(const std::string& k) {
            k == "debug.log" ||
            k == "frames.light_skills" ||  // 3.0.18-beta.186
            k == "renderer.cross_present" ||  // 3.0.19-beta.9
+           k == "renderer.gpu_priority" ||   // 3.0.27-beta.9 (#290)
            k == "debug.profile" || k == "debug.xray" || k == "debug.seams_view" || k == "frames.fps_counter" ||
            k == "debug.quick_acks" ||  // 3.0.11-beta.128
            k == "debug.login_mark" ||  // 3.0.24-beta.139

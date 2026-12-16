@@ -8,6 +8,47 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; the owner 16.12 «приступай»): the map server's silence waited
+        // up to 45 s before Windows drops the connection
+        {"patient_link_27b9", "3.0.27-beta.9", "connection.patient_link",
+         {"Connection: waits for the server up to 45 s",
+          "З'єднання: чекає на сервер до 45 с",
+          "Соединение: ждёт сервер до 45 с"},
+         {"On a map: uaro-graphics.log has «net: the map server's socket waits for the server up to 45 s ... - set». "
+          "The internet gone for 25-35 s (the router's internet cable out, the computer's own Wi-Fi or cable left "
+          "as it is) while the character walks: the game goes on when it is back, no box about the lost connection "
+          "(Windows dropped it after about 21 s). Off: Alt+O → «Game and network» → «Connection» → «Wait for the "
+          "server up to 45 s».",
+          "На карті: в uaro-graphics.log є «net: the map server's socket waits for the server up to 45 s ... - set». "
+          "Інтернет зник на 25–35 с (вийняти інтернет-кабель із роутера, Wi-Fi чи кабель самого комп'ютера не "
+          "чіпати), поки персонаж іде: коли інтернет повернувся, гра йде далі, без вікна про розрив (Windows рвав "
+          "з'єднання десь за 21 с). Вимкнути: Alt+O → «Гра й мережа» → «З'єднання» → «Чекати на сервер до 45 с».",
+          "На карте: в uaro-graphics.log есть «net: the map server's socket waits for the server up to 45 s ... - "
+          "set». Интернет пропал на 25–35 с (вынуть интернет-кабель из роутера, Wi-Fi или кабель самого компьютера не "
+          "трогать), пока персонаж идёт: когда интернет вернулся, игра идёт дальше, без окна о разрыве (Windows рвал "
+          "соединение примерно через 21 с). Выключить: Alt+O → «Игра и сеть» → «Соединение» → «Ждать сервер до 45 "
+          "с»."}},
+        // 3.0.27-beta.9 (#290, RO Classic+'s gpuprio.c): the 64-bit renderer first at the card while the game is in
+        // front; off by default till measured with OBS
+        {"gpu_priority_27b9", "3.0.27-beta.9", "renderer.gpu_priority",
+         {"The game first at the graphics card (OBS)",
+          "Гра першою до відеокарти (OBS)",
+          "Игра первой к видеокарте (OBS)"},
+         {"Direct3D 12 with the HD textures or DLSS, OBS recording the game. Alt+O → «Speed and screen» → «Renderer» "
+          "→ «In detail · N ›» → «The game first at the graphics card» on: uaro-render64.log has «gpu priority: the "
+          "renderer's process at the card HIGH» (or ABOVE_NORMAL), NORMAL when another window is in front. The "
+          "frame counter's frame times with it on and off, a minute each: fewer jumps with it on? And the recording: "
+          "smooth, or does it lose frames now?",
+          "Direct3D 12 з HD-текстурами чи DLSS, OBS записує гру. Alt+O → «Швидкість і екран» → «Рендер» → «Детально "
+          "· N ›» → «Гра першою до відеокарти» увімкнути: в uaro-render64.log є «gpu priority: the renderer's "
+          "process at the card HIGH» (або ABOVE_NORMAL), NORMAL — коли попереду інше вікно. Час кадрів у лічильнику "
+          "з увімкненим і вимкненим, по хвилині: з увімкненим менше стрибків? І запис: плавний чи тепер губить "
+          "кадри?",
+          "Direct3D 12 с HD-текстурами или DLSS, OBS записывает игру. Alt+O → «Скорость и экран» → «Рендер» → "
+          "«Подробно · N ›» → «Игра первой к видеокарте» включить: в uaro-render64.log есть «gpu priority: the "
+          "renderer's process at the card HIGH» (или ABOVE_NORMAL), NORMAL — когда впереди другое окно. Время "
+          "кадров в счётчике с включённым и выключенным, по минуте: с включённым меньше скачков? И запись: плавная "
+          "или теперь теряет кадры?"}},
         // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table - ours edges touching stood 20-102 cells too
         // far): the 3D view's neighbours placed by their portals (worldplace::Rule::Landing)
         {"seams_by_portals_27b8", "3.0.27-beta.8", "view3d.seams_by_portals",

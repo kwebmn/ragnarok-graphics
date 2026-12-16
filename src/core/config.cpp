@@ -1139,6 +1139,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.remix);
         } else if (key == "renderer.cross_present") {  // 3.0.19-beta.9
             setBool(val, c.crossPresent);
+        } else if (key == "renderer.gpu_priority") {  // 3.0.27-beta.9 (#290)
+            setBool(val, c.gpuPriority);
         } else if (key == "renderer.bridge_wine") {  // 3.0.4-beta.8
             setBool(val, c.bridgeWine);
         } else if (key == "renderer.bridge_dpi_scale") {
@@ -1281,6 +1283,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.connection.patientEntry);  // 2.6.17
         } else if (key == "connection.auto_relogin") {
             setBool(val, c.connection.autoRelogin);  // 3.0.22-beta.3
+        } else if (key == "connection.patient_link") {
+            setBool(val, c.connection.patientLink);  // 3.0.27-beta.9 (#289)
         } else if (key == "connection.entry_pause") {
             setBool(val, c.connection.entryPause);
         } else if (key == "frames.fps_limit") {
