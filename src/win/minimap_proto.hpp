@@ -37,6 +37,8 @@ struct Show {
     // 3.0.11-beta.122: [interface] net_badge - the round trip (win/net_watch); 3.0.11-beta.127 on its own plate under
     // the bar with a graph of the last minute
     bool netBadge = true;
+    // 3.0.27-beta.11 (RO Classic+ idea 14): [interface] corner_clock - the clock's plate under the round trip's
+    bool clock = false;
     // 3.0.25-beta.7 (the seasons page's 28): [effects] seasons + season_minimap - the month whose snow whitens the
     // map's picture (seasons::pictureSnow); 0: as painted
     int winterMonth = 0;

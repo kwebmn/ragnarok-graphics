@@ -11,6 +11,7 @@
 #include "core/effect_exe.hpp"
 #include "core/game_camera.hpp"
 #include "core/ground_way.hpp"
+#include "core/server_spot.hpp"
 #include "core/skill_area.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/game_camera.hpp"
@@ -42,6 +43,7 @@ constexpr double kFlashMs = 450, kFlashHoldMs = 150;  // 3.0.11-beta.142: a cast
 constexpr double kRunMs = 600;
 constexpr uint32_t kMouseFill = 0x2EFFFFFF, kMouseLine = 0xA0FFFFFF;  // 3.0.16-beta.7: the cell under the mouse
 constexpr uint32_t kWallFill = 0x38E04848, kWallLine = 0xC0F05A5A;  // 3.0.25-beta.3: there, where one cannot walk
+constexpr uint32_t kSpotFill = 0x308FD3FF, kSpotLine = 0x908FD3FF, kSpotRing = 0xD08FD3FF;  // 3.0.27-beta.11
 
 struct Walk {
     WalkLook look = WalkLook::Chevrons;
@@ -168,6 +170,9 @@ struct State {
     bool wallCellOn = false;   // 3.0.25-beta.3: [interface] wall_cell
     int wallTold = 0;          // its first red cells told the log
     bool timersOn = false;     // 3.0.16-beta.21: [interface] ground_timers
+    bool spotOn = false;       // 3.0.27-beta.11 (idea 20): [interface] server_position
+    serverspot::Watch spot;    // its split: shown, told
+    int spotTold = 0;          // the long splits told the log
     int mouseTold = 0;
     uint32_t coloursSeen[4] = {};
     int cancelsTold = 0;  // 3.0.11-beta.146
@@ -305,6 +310,15 @@ void groundTimers(bool on) {
     LOG_INFO("ground timers: [interface] ground_timers = %d", on ? 1 : 0);
 }
 
+void serverSpot(bool on) {
+    State& s = state();
+    if (s.spotOn == on) return;
+    s.spotOn = on;
+    s.spot = serverspot::Watch{};
+    LOG_INFO("server position: [interface] server_position = %d - %s", on ? 1 : 0,
+             on ? "the server's cell on the ground when the character stands away from it" : "not shown");
+}
+
 void mouseCell(bool on) {
     State& s = state();
     if (on == s.mouseCellOn) return;
@@ -369,6 +383,8 @@ void draw(FrameRecord& record, int width, int height) {
         next = uapad::runtime::preview();
         mate = uapad::runtime::choosing();
     }
+    // 3.0.27-beta.11 (RO Classic+ idea 10): the friend the walk mode's G chose - the green notched ring
+    if (!mate && s.ring != TargetRing::Off) mate = uapad::runtime::friendTarget();
     const bool mouse = !target && s.ring == TargetRing::Always;
     if (mouse) target = targetpanel::fighting();  // 3.0.11-beta.99: the card on or not
     const double nowFlash = clockMs();  // 3.0.11-beta.142: a ground skill's cells after its cast
@@ -424,8 +440,27 @@ void draw(FrameRecord& record, int width, int height) {
     std::vector<groundtimers::Ring> timeRings;
     if (s.timersOn) timeRings = groundunitswin::rings();
     const std::vector<partymarks::Shown> partyMarks = partymarkswin::here();  // 3.0.27-beta.10 (#292)
+    // 3.0.27-beta.11 (RO Classic+ idea 20): the server's cell, when the screen's character stands away from it
+    int spotX = 0, spotY = 0;
+    bool spotShown = false;
+    if (s.spotOn) {
+        int sx = 0, sy = 0, sw = 0, sh = 0;
+        bool walking = false;
+        unsigned cellMs = 0;
+        if (readPlayerCell(sx, sy, sw, sh) && uapad::runtime::serverSelf(spotX, spotY, walking, cellMs)) {
+            spotShown = s.spot.frame(sx, sy, spotX, spotY, walking, cellMs, GetTickCount64());
+            int cells = 0;
+            uint64_t ms = 0;
+            if (s.spot.tell(cells, ms) && s.spotTold < 20) {
+                ++s.spotTold;
+                LOG_INFO("server position: the character stands at %d, %d, the server has it at %d, %d - up to %d "
+                         "cells apart for %llu ms",
+                         sx, sy, spotX, spotY, cells, static_cast<unsigned long long>(ms));
+            }
+        }
+    }
     if (!target && !next && !mate && !arrowShown && s.flashes.empty() && !aiming && !mouseCellShown &&
-        timeRings.empty() && !wallAsked && partyMarks.empty())
+        timeRings.empty() && !wallAsked && partyMarks.empty() && !spotShown)
         return;
     float view[12];
     if (!readGameCamera(view)) return;
@@ -493,7 +528,8 @@ void draw(FrameRecord& record, int width, int height) {
     }
     float feet[3];
     int fw = 0, fh = 0, fcs = 0;
-    if ((!s.flashes.empty() || aiming || mouseCellShown || !timeRings.empty() || wallAsked || !partyMarks.empty()) &&
+    if ((!s.flashes.empty() || aiming || mouseCellShown || !timeRings.empty() || wallAsked || !partyMarks.empty() ||
+         spotShown) &&
         readPlayerWorld(feet, fw, fh, fcs)) {  // .142: heights
         float sign = 0;
         const groundway::Heights* heights = heightsHere(s, feet, fw, fh, fcs, sign);
@@ -563,6 +599,20 @@ void draw(FrameRecord& record, int width, int height) {
                     groundway::ring(wx, y, wz, (0.6f + 2.4f * ping) * cs, kTimerWidth, kSides, false, view, p,
                                     (uint32_t(192.0f * (1.0f - ping)) << 24) | rgb, kBias + 0.3f, s.verts);
             }
+        if (heights && fcs > 0 && spotShown) {  // 3.0.27-beta.11 (idea 20): a soft cell and a dashed ring there
+            float hgt = 0;
+            const float mx = float(spotX) + 0.5f, my = float(spotY) + 0.5f;  // the cell's middle
+            if (heights->at(mx, my, hgt)) {
+                const float cs = float(fcs), wx = (mx - float(fw / 2)) * cs, wz = (my - float(fh / 2)) * cs;
+                const float y = sign * hgt - kLift;
+                groundway::placeTris(groundway::cellsShape({{spotX, spotY}}, kSpotFill, kSpotLine, 1.0f, *heights, fcs,
+                                                           sign, kLift),
+                                     view, p, kBias, s.verts);
+                groundway::ring(wx, y, wz, 0.95f * cs, kEdge, kSides, true, view, p, 0x50000000u, kBias, s.verts);
+                groundway::ring(wx, y, wz, 0.95f * cs, kTimerWidth, kSides, true, view, p, kSpotRing, kBias + 0.2f,
+                                s.verts);
+            }
+        }
         if (heights)
             for (const Flash& f : s.flashes) {
                 const double age = nowFlash - f.atMs;

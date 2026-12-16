@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <vector>
 
 #include "core/ui_icons.hpp"
@@ -16,6 +17,7 @@ namespace {
 constexpr float kSide = 220, kMargin = 10, kGap = 6, kBarH = 30, kRouteH = 46, kLineH = 19, kListPad = 7;
 // 3.0.11-beta.127: the round trip's plate - 20 high, its words 58 wide, a graph of 60 bars a pixel each, 12 high
 constexpr float kNetH = 20, kNetText = 58, kNetGraphW = 60, kNetGraphH = 12, kNetPad = 8;
+constexpr float kClockW = 100;  // 3.0.27-beta.11 (idea 14): «Сервер 21:43» in it
 constexpr uint32_t kNetGood = 0x5FD08A, kNetFair = 0xF0A050, kNetBad = 0xFF7D6E, kNetStall = 0xFF5A4E;
 constexpr float kButton = 22, kButtonGap = 4, kRadius = 10;
 constexpr float kBigFooter = 44;  // 3.0.11-beta.119: the big map's row of the layers' chips
@@ -898,7 +900,7 @@ std::vector<uint32_t> schemePixels(const walkgrid::Grid& g, const std::vector<ui
 }
 
 Layout layout(int targetW, int targetH, float scale, bool route, int listLines, bool net, bool found, float grow,
-              bool netRate) {
+              bool netRate, bool clock) {
     Layout L;
     const float s = std::max(0.5f, scale);
     L.s = s;
@@ -925,6 +927,11 @@ Layout layout(int targetW, int targetH, float scale, bool route, int listLines, 
         const float w = netRate ? side : std::round((kNetPad + kNetText + 6 + kNetGraphW + kNetPad) * s);
         L.net = panel::Box{0, y, w, std::round(kNetH * s)};
         y += L.net.h;
+    }
+    if (clock) {  // 3.0.27-beta.11 (idea 14): the clock's plate, at the left under the round trip's
+        y += std::round(4 * s);
+        L.clock = panel::Box{0, y, std::round(kClockW * s), std::round(kNetH * s)};
+        y += L.clock.h;
     }
     if (found) {  // 3.0.11-beta.213: a search's plate, as wide as the map
         y += std::round(4 * s);
@@ -953,6 +960,13 @@ Layout layout(int targetW, int targetH, float scale, bool route, int listLines, 
     return L;
 }
 
+std::string clockWords(int minuteOfDay, const std::string& label) {
+    const int m = ((minuteOfDay % 1440) + 1440) % 1440;
+    char hhmm[8];
+    std::snprintf(hhmm, sizeof hhmm, "%02d:%02d", m / 60, m % 60);
+    return label.empty() ? std::string(hhmm) : label + " " + hhmm;
+}
+
 panel::Box netGraphBox(const Layout& L) {
     if (L.net.w <= 0) return panel::Box{};
     const float s = L.s, w = std::round(kNetGraphW * s), h = std::round(kNetGraphH * s);
@@ -966,6 +980,7 @@ int layerAt(const Layout& L, float x, float y) {
 }
 
 Part partAt(const Layout& L, float x, float y) {
+    if (L.clock.w > 0 && L.clock.contains(x, y)) return Part::Clock;  // 3.0.27-beta.11 (idea 14)
     if (L.foundClear.w > 0 && L.foundClear.contains(x, y)) return Part::FoundClear;  // 3.0.11-beta.213
     if (L.found.w > 0 && L.found.contains(x, y)) return Part::Found;
     if (layerAt(L, x, y) >= 0) return Part::Layer;  // 3.0.11-beta.119: over the map's square
@@ -1037,6 +1052,8 @@ std::vector<Words> frameWords(const Layout& L, const Scene& sc, const Texts& t) 
                             "\xE2\x80\xA2 " + t.found, kFoundRgb, 11.5f * s, true, Align::Left});  // ◆
         out.push_back(Words{L.foundClear, "\xC3\x97", kText, 11 * s, false, Align::Center});  // ✕
     }
+    if (L.clock.w > 0 && !t.clock.empty())  // 3.0.27-beta.11 (idea 14): the clock in the middle of its plate
+        out.push_back(Words{L.clock, t.clock, kText, 11.5f * s, true, Align::Center});
     if (L.net.w > 0 && !t.net.empty())  // 3.0.11-beta.127: the round trip on its plate (.122: on the bar)
         out.push_back(Words{panel::Box{L.net.x + std::round(kNetPad * s), L.net.y, std::round(kNetText * s),
                                        std::round(kNetH * s)},

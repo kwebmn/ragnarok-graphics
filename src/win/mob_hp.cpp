@@ -169,6 +169,24 @@ const std::unordered_map<uint16_t, int>& classRanks(uint32_t& generation) {  // 
     return ranks;
 }
 
+const std::unordered_set<uint16_t>& passiveClasses(uint32_t& generation) {  // 3.0.27-beta.11 (idea 10)
+    static std::unordered_set<uint16_t> passive;
+    static std::shared_ptr<const refindex::Index> builtFrom;
+    static uint32_t built = 0;
+    const std::shared_ptr<const refindex::Index> index = reference::index();
+    if (index && index != builtFrom) {
+        builtFrom = index;
+        passive.clear();
+        for (const auto& [cls, mob] : index->mobs)
+            if (mob.stats.has && (mob.stats.mode & 0x04) == 0 && cls > 0 && cls < 65536) passive.insert(uint16_t(cls));
+        ++built;
+        LOG_INFO("mob hp: %u monster classes that do not attack first (Tab's «skip the passive ones»)",
+                 unsigned(passive.size()));
+    }
+    generation = built;
+    return passive;
+}
+
 void setWhoHits(bool on) {
     State& s = state();
     if (!on) s.hitters.last.clear();

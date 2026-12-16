@@ -38,6 +38,10 @@ void wallCell(bool on);
 // Pneuma, Sanctuary and traps each with a ring on the ground in its skill's colour, its bright part running down
 // round from the north as its time goes (core/ground_timers), pulsing its last 3 s; gone with its units
 void groundTimers(bool on);
+// 3.0.27-beta.11 (RO Classic+ idea 20, «Где вас видит сервер»): [interface] server_position - the cell the server has
+// the character in (uapad::runtime::serverSelf) a soft pale blue cell with a dashed ring on the ground while the
+// screen's character stands a cell or more away from it (core/server_spot); a long split told the log
+void serverSpot(bool on);
 void skillCast(uint16_t skill, int lv, int x, int y);
 // 3.0.11-beta.146 (R-VYV3AG «фаерволл постоянно активный»: Fire Wall clicked on the bar with the mouse, then cast with
 // the pad - the game kept waiting for its place, «Select a Target» and the cells under the hidden cursor to the end):

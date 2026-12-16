@@ -60,6 +60,10 @@ struct MonsterCell {
     int x = 0, y = 0;
 };
 std::vector<MonsterCell> monsterCells();
+// 3.0.27-beta.11 (RO Classic+ idea 20, «Где вас видит сервер»): the cell the server has the character in (the pad's
+// world from 0x0087's walk and 0x0088's fixes), whether its walk's time is not over yet, its ms a cell; false: the
+// world not known (no map yet)
+bool serverSelf(int& x, int& y, bool& walking, unsigned& cellMs);
 // Whether the pad's world knows what the hotkey slot holds - a learned skill or an item in the bag (the 3D view takes
 // an F-key's wait only then; else the game's own)
 bool slotKnown(int slot);
@@ -67,7 +71,8 @@ void hurt(std::unordered_map<uint32_t, int> percents);
 // 3.0.27-beta.10 (#291): Tab's and the auto-target's rules ([interface] target_skip_taken, target_skip_plants,
 // target_bosses_first: the controller's and targetOrder's) and [interface] heal_lowest (the controller's, with the
 // party's HP each tick), from the driver's frame. On the game's thread.
-void targetRules(bool skipTaken, bool skipPlants, bool bossesFirst, bool healLowest);
+void targetRules(bool skipTaken, bool skipPlants, bool bossesFirst, bool healLowest, bool skipPassive = false,
+                 bool afterKill = false);
 // The mouse's moves since the last take; false: no poll held yet (the runtime not on the mouse - the cursor's own move
 // is the view's then)
 bool takeLook(long& dx, long& dy);
@@ -114,6 +119,10 @@ void setDirectWalk(bool on);
 // turned (degrees, + right as the right stick) and zoomed (notches, + closer)
 void keyAction(const Action& a);
 void keyCycleTarget(int dir);
+// 3.0.27-beta.11 (RO Classic+ idea 10): the walk mode's G / Shift+G - the next / the previous friend (you, the party,
+// the players near; Controller::keyFriend); the one chosen (0 none) - its green ring on the ground
+void keyFriend(int dir);
+uint32_t friendTarget();
 void keyCamera(float turnDeg, int zoomSteps);
 bool walkTarget(int& x, int& y);
 // 3.0.22-beta.32 (the client's MCP «walk»): the character asked to walk to the cell, as a click on the ground; false:

@@ -78,6 +78,9 @@ public:
     // Our last step on this map as a vector (destination - start), nothing before the first one.
     std::optional<Cell> lastMove() const { return lastMove_; }
     bool dead() const { return dead_; }
+    // 3.0.27-beta.11 (RO Classic+ idea 10): `id` killed (0x0080 type 1) within kDiedMs - not just gone from sight
+    static constexpr uint32_t kDiedMs = 3000;
+    bool diedLately(uint32_t id, uint32_t nowMs) const;
 
     const std::unordered_map<uint32_t, Actor>& actors() const { return actors_; }
     std::optional<Cell> actorPos(uint32_t id, uint32_t nowMs) const;
@@ -130,6 +133,7 @@ private:
     std::unordered_map<uint32_t, uint32_t> lastHit_;
     std::unordered_map<uint32_t, uint32_t> lastHitMe_;  // 3.0.24-beta.115: hitMeMs
     std::unordered_map<uint32_t, Fight> othersFight_;   // 3.0.27-beta.10: othersFight
+    std::unordered_map<uint32_t, uint32_t> died_;  // 3.0.27-beta.11: id -> when killed (kDiedMs kept)
     bool player(uint32_t id) const;                     // another player's id (othersFight)
     void noteFight(uint32_t src, uint32_t dst, uint32_t nowMs);
     std::unordered_map<uint32_t, GroundItem> items_;

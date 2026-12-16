@@ -75,6 +75,9 @@ struct Layout {
     // 3.0.11-beta.213 (the owner: «вывод команды @mobsearch показывался на миникарте ... чтобы это можно было потом
     // убрать»): a search's plate under the bar while its marks show - its words, ✕ that clears them
     panel::Box found, foundClear;
+    // 3.0.27-beta.11 (RO Classic+ idea 14): [interface] corner_clock - the clock's plate under the round trip's (under
+    // the bar when there is none); a click on it - the server's time and back
+    panel::Box clock;
     float lineH = 0;
     // 3.0.18-beta.51 (the owner: «увеличил карту, а там иконки маленькие»): the buttons and the marks this much bigger
     // still (an enlarged minimap: its size's root)
@@ -82,11 +85,14 @@ struct Layout {
 };
 // 3.0.21-beta.17, 3.0.22-beta.1: netRate - the round trip's plate as wide as the map, the exchange on its line
 Layout layout(int targetW, int targetH, float scale, bool route, int listLines, bool net = false, bool found = false,
-              float grow = 1.0f, bool netRate = false);
+              float grow = 1.0f, bool netRate = false, bool clock = false);
+// 3.0.27-beta.11 (idea 14): the clock's words - «21:05», with a label «Сервер 21:05» (the minute of the day, 0-1439)
+std::string clockWords(int minuteOfDay, const std::string& label);
 panel::Box netGraphBox(const Layout& L);  // 3.0.11-beta.127: the plate's graph (w 0 none)
 enum class Part : uint8_t {
     None, Map, ZoomIn, ZoomOut, Expand, Caption, Fold, Route, Stop, List, Layer, Style,
-    Found, FoundClear  // 3.0.11-beta.213
+    Found, FoundClear,  // 3.0.11-beta.213
+    Clock               // 3.0.27-beta.11 (idea 14)
 };
 Part partAt(const Layout& L, float x, float y);
 int layerAt(const Layout& L, float x, float y);  // 3.0.11-beta.119: the layer's button there, -1 none
@@ -261,6 +267,7 @@ struct Texts {
     // unit («КБ/с»); netIn "" none
     std::string netIn, netOut, netUnit;
     std::string found;            // 3.0.11-beta.213: the search's plate («Poring · 12»); "" none
+    std::string clock;            // 3.0.27-beta.11 (idea 14): the clock's plate («21:43», «Сервер 21:43»); "" none
 };
 constexpr uint32_t kFoundRgb = 0xFF8A3D;  // 3.0.11-beta.213: a search's marks and its plate's words
 constexpr uint32_t kNetInRgb = 0x6CB8FF, kNetOutRgb = 0xC08CFF;  // 3.0.22-beta.1: the exchange - received, sent

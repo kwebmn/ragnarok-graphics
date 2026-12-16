@@ -124,6 +124,7 @@ struct State {
     TargetRules rules;        // 3.0.27-beta.10 (#291): targetRules
     bool healLowest = false;  // 3.0.27-beta.10 (#291)
     uint32_t ranksGen = 0;    // the bosses' table the session's controller has (mobhpwin::classRanks), 0 none
+    uint32_t passiveGen = 0;  // 3.0.27-beta.11: the passive classes' table it has (mobhpwin::passiveClasses), 0 none
     Pads pad;  // 0.6: Xbox or Sony
     bool npcSupported = false;  // 0.7: the NPC windows are read and answered in the client's memory
     std::string shownHint;
@@ -1742,6 +1743,13 @@ void keyCycleTarget(int dir) {
     if (healthy()) S().keyCycle += dir;
 }
 
+void keyFriend(int dir) {
+    if (!healthy() || !S().session) return;
+    S().session->control().keyFriend(dir);
+}
+
+uint32_t friendTarget() { return healthy() && S().session ? S().session->control().friendTarget() : 0; }
+
 void keyCamera(float turnDeg, int zoomSteps) {
     if (!healthy()) return;
     S().keyTurn += turnDeg;
@@ -1864,6 +1872,7 @@ void init() {
         s.session->control().setTargetRules(s.rules);  // 3.0.27-beta.10 (#291)
         s.session->control().setHealLowest(s.healLowest);
         s.ranksGen = 0;
+        s.passiveGen = 0;
         if (!s.cfg.enabled) LOG_INFO("starts switched off ([general] enabled = 0); press Back to switch on");
         if (s.cfg.backgroundSleepMs > 0) s.sleepWhenOn = s.cfg.backgroundSleepMs;
         const Profiles layouts = parseProfiles(readFile(s.bindsPath));
@@ -2245,22 +2254,35 @@ std::vector<uint32_t> targetOrder() {
     return uapad::targetOrder(S().session->world(), GetTickCount(), {}, &hurtNow(), f.rules.any() ? &f : nullptr);
 }
 
-void targetRules(bool skipTaken, bool skipPlants, bool bossesFirst, bool healLowest) {  // 3.0.27-beta.10 (#291)
+void targetRules(bool skipTaken, bool skipPlants, bool bossesFirst, bool healLowest, bool skipPassive,
+                 bool afterKill) {  // 3.0.27-beta.10 (#291); 3.0.27-beta.11 (idea 10): the passive ones, after a kill
     State& s = S();
     TargetRules r;
     r.skipTaken = skipTaken;
     r.skipPlants = skipPlants;
     r.bossesFirst = bossesFirst;
+    r.skipPassive = skipPassive;
+    r.afterKill = afterKill;
     if (r.skipTaken != s.rules.skipTaken || r.skipPlants != s.rules.skipPlants ||
-        r.bossesFirst != s.rules.bossesFirst || healLowest != s.healLowest)
+        r.bossesFirst != s.rules.bossesFirst || healLowest != s.healLowest || r.skipPassive != s.rules.skipPassive ||
+        r.afterKill != s.rules.afterKill)
         LOG_INFO("targets: [interface] target_skip_taken = %d, target_skip_plants = %d, target_bosses_first = %d, "
-                 "heal_lowest = %d", int(skipTaken), int(skipPlants), int(bossesFirst), int(healLowest));
+                 "heal_lowest = %d, target_skip_passive = %d, target_after_kill = %d", int(skipTaken),
+                 int(skipPlants), int(bossesFirst), int(healLowest), int(skipPassive), int(afterKill));
     s.rules = r;
     s.healLowest = healLowest;
     if (!healthy() || !s.session) return;
     Controller& c = s.session->control();
     c.setTargetRules(r);
     c.setHealLowest(healLowest);
+    if (skipPassive) {  // 3.0.27-beta.11 (idea 10): the classes that do not attack first, by the reference
+        uint32_t generation = 0;
+        const std::unordered_set<uint16_t>& passive = uagfx::win::mobhpwin::passiveClasses(generation);
+        if (generation != 0 && generation != s.passiveGen) {
+            c.setPassive(passive);
+            s.passiveGen = generation;
+        }
+    }
     if (!bossesFirst) return;
     uint32_t generation = 0;
     const std::unordered_map<uint16_t, int>& ranks = uagfx::win::mobhpwin::classRanks(generation);
@@ -2289,6 +2311,18 @@ std::vector<MonsterCell> monsterCells() {
         if (w.isMonster(a))
             if (const std::optional<Cell> at = w.actorPos(id, now)) out.push_back(MonsterCell{id, at->x, at->y});
     return out;
+}
+
+bool serverSelf(int& x, int& y, bool& walking, unsigned& cellMs) {
+    if (!worldKnown()) return false;
+    const WorldState& w = S().session->world();
+    const uint32_t now = GetTickCount();
+    const Cell at = w.selfPos(now);
+    x = at.x;
+    y = at.y;
+    walking = w.selfMoving(now);
+    cellMs = w.selfSpeed() ? w.selfSpeed() : 150u;
+    return true;
 }
 
 void hurt(std::unordered_map<uint32_t, int> percents) {

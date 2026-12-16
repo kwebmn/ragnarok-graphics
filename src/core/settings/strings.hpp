@@ -1255,6 +1255,18 @@ enum class Text : uint16_t {
     // here leaves the old clients' lines unread), the party card's menu items
     InterfacePartyMarks, InterfacePartyMarksHint, WhyPartyMarks, PartyMarkHere, PartyMarkTarget, SocialHideMarks,
     SocialShowMarks,
+    // 3.0.27-beta.11 (RO Classic+ idea 9): every actor's name on the screen - the group, the four switches, why off
+    InterfaceSecNames, InterfaceNamesMonsters, InterfaceNamesMonstersHint, InterfaceNamesNpcs, InterfaceNamesNpcsHint,
+    InterfaceNamesPlayers, InterfaceNamesPlayersHint, InterfaceNamesPets, InterfaceNamesPetsHint, WhyNames,
+    // 3.0.27-beta.11 (RO Classic+ idea 14): the clock under the minimap - the switch, why off, the server's label
+    InterfaceCornerClock, InterfaceCornerClockHint, WhyCornerClock, ClockServer,
+    // 3.0.27-beta.11 (RO Classic+ idea 20): where the server sees the character
+    InterfaceServerPosition, InterfaceServerPositionHint, WhyServerPosition,
+    // 3.0.27-beta.11 (RO Classic+ idea 19): the smooth camera
+    CameraSmooth, CameraSmoothHint, WhyCameraSmooth,
+    // 3.0.27-beta.11 (RO Classic+ idea 10): more target rules, the walk mode's friends key
+    InterfaceTargetSkipPassive, InterfaceTargetSkipPassiveHint, InterfaceTargetAfterKill, InterfaceTargetAfterKillHint,
+    KeysFriend,
     Count
 };
 

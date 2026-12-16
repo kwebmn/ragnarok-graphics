@@ -11310,12 +11310,12 @@ constexpr Entry kTexts[] = {
     {Text::KeyB, "B", "B", "B"},
     // 3.0.24-beta.55: the keys list's walk mode line (MainKeysList's own) by the player's keys
     {Text::KeysWalkLine,
-     "{1} - the walk mode: W A S D walk, {6} the target, {2} attack, {3} pick up, {4} talk, {5} sit, {7} / {8} the "
-     "camera, 1-9 the bar, Enter the chat",
-     "{1} — режим ходьби: W A S D — ходьба, {6} — ціль, {2} — атака, {3} — підібрати, {4} — NPC, {5} — сісти, "
-     "{7} / {8} — камера, 1–9 — панель, Enter — чат",
-     "{1} — режим ходьбы: W A S D — ходьба, {6} — цель, {2} — атака, {3} — подобрать, {4} — NPC, {5} — сесть, "
-     "{7} / {8} — камера, 1–9 — панель, Enter — чат"},
+     "{1} - the walk mode: W A S D walk, {6} the target, {9} your side, {2} attack, {3} pick up, {4} talk, {5} sit, "
+     "{7} / {8} the camera, 1-9 the bar, Enter the chat",
+     "{1} — режим ходьби: W A S D — ходьба, {6} — ціль, {9} — свої, {2} — атака, {3} — підібрати, {4} — NPC, "
+     "{5} — сісти, {7} / {8} — камера, 1–9 — панель, Enter — чат",
+     "{1} — режим ходьбы: W A S D — ходьба, {6} — цель, {9} — свои, {2} — атака, {3} — подобрать, {4} — NPC, "
+     "{5} — сесть, {7} / {8} — камера, 1–9 — панель, Enter — чат"},
     {Text::FxFixGlowSquare, "No square around Assumptio's glow", "Без квадрата навколо сяйва Assumptio",
      "Без квадрата вокруг свечения Assumptio"},  // 3.0.24-beta.146 (R-QVKRKE)
     {Text::FxFixGlowSquareHint,
@@ -11424,6 +11424,100 @@ constexpr Entry kTexts[] = {
      "Не показывать метки этого игрока"},
     {Text::SocialShowMarks, "Show this player's marks", "Показувати мітки цього гравця",
      "Показывать метки этого игрока"},
+    // 3.0.27-beta.11 (RO Classic+ idea 9)
+    {Text::InterfaceSecNames, "Names on the screen", "Імена на екрані", "Имена на экране"},
+    {Text::InterfaceNamesMonsters, "Names of all monsters", "Імена всіх монстрів", "Имена всех монстров"},
+    {Text::InterfaceNamesMonstersHint,
+     "Under every monster on the screen its name, level and HP % («Poring · Lv 3 · 85%»), not only under the one "
+     "under the mouse. Gold for an MVP, violet for a boss. The nearest 60",
+     "Під кожним монстром на екрані — його ім'я, рівень і HP % («Poring · Lv 3 · 85%»), не лише під тим, що під "
+     "мишею. Золоте в MVP, фіолетове в боса. Найближчі 60",
+     "Под каждым монстром на экране — его имя, уровень и HP % («Poring · Lv 3 · 85%»), не только под тем, что под "
+     "мышью. Золотое у MVP, фиолетовое у босса. Ближайшие 60"},
+    {Text::InterfaceNamesNpcs, "Names of all NPCs", "Імена всіх NPC", "Имена всех NPC"},
+    {Text::InterfaceNamesNpcsHint,
+     "Under every NPC on the screen its name in blue - in a town you see at once who stands where",
+     "Під кожним NPC на екрані — його ім'я синім: у місті одразу видно, хто де стоїть",
+     "Под каждым NPC на экране — его имя синим: в городе сразу видно, кто где стоит"},
+    {Text::InterfaceNamesPlayers, "Names of all players", "Імена всіх гравців", "Имена всех игроков"},
+    {Text::InterfaceNamesPlayersHint,
+     "Under every other player on the screen the name; your party's in green. The nearest 60",
+     "Під кожним іншим гравцем на екрані — ім'я; вашої групи — зеленим. Найближчі 60",
+     "Под каждым другим игроком на экране — имя; вашей группы — зелёным. Ближайшие 60"},
+    {Text::InterfaceNamesPets, "Names of pets, homunculi and mercenaries", "Імена питомців, гомункулів і найманців",
+     "Имена питомцев, гомункулов и наёмников"},
+    {Text::InterfaceNamesPetsHint,
+     "Under every pet, homunculus and mercenary on the screen its name in light green",
+     "Під кожним питомцем, гомункулом і найманцем на екрані — його ім'я світло-зеленим",
+     "Под каждым питомцем, гомункулом и наёмником на экране — его имя светло-зелёным"},
+    {Text::WhyNames,
+     "Off until you choose: the game shows the name of the one under the mouse only; with many names on the screen "
+     "a town gets busy",
+     "Вимкнено, доки не оберете: гра показує ім'я лише того, хто під мишею; з багатьма іменами місто стає строкатим",
+     "Выключено, пока не выберете: игра показывает имя только того, кто под мышью; со многими именами город "
+     "становится пёстрым"},
+    // 3.0.27-beta.11 (RO Classic+ idea 14)
+    {Text::InterfaceCornerClock, "Clock under the minimap", "Годинник під мінікартою", "Часы под миникартой"},
+    {Text::InterfaceCornerClockHint,
+     "A small plate with the time under the ping's: the computer's clock; a click on it shows the server's time "
+     "(Kyiv) - «Server 21:43» - and a click again your own",
+     "Маленька плашка з часом під плашкою пінгу: годинник комп'ютера; клік по ній показує час сервера (Київ) — "
+     "«Сервер 21:43», ще клік — ваш",
+     "Маленькая плашка со временем под плашкой пинга: часы компьютера; клик по ней показывает время сервера (Киев) — "
+     "«Сервер 21:43», ещё клик — ваше"},
+    {Text::WhyCornerClock,
+     "Off until you choose: Windows shows its clock in the taskbar - a full screen hides it, then it helps",
+     "Вимкнено, доки не оберете: Windows показує годинник на панелі завдань — у повному екрані його не видно, тоді й "
+     "стане в пригоді",
+     "Выключено, пока не выберете: Windows показывает часы на панели задач — в полном экране их не видно, тогда и "
+     "пригодится"},
+    {Text::ClockServer, "Server", "Сервер", "Сервер"},
+    // 3.0.27-beta.11 (RO Classic+ idea 20)
+    {Text::InterfaceServerPosition, "Where the server sees you", "Де вас бачить сервер", "Где вас видит сервер"},
+    {Text::InterfaceServerPositionHint,
+     "When your character stands a cell or more away from where the server has it, that cell is marked on the "
+     "ground: a pale blue dashed ring. A long split goes to the log - it helps with reports about jerks",
+     "Коли персонаж стоїть на клітинку чи більше від місця, де його бачить сервер, цю клітинку позначено на землі: "
+     "блідо-блакитне пунктирне кільце. Довгий розрив пишеться в журнал — це допомагає з повідомленнями про ривки",
+     "Когда персонаж стоит на клетку или больше от места, где его видит сервер, эта клетка отмечена на земле: "
+     "бледно-голубое пунктирное кольцо. Долгий разрыв пишется в журнал — это помогает с сообщениями о рывках"},
+    {Text::WhyServerPosition,
+     "Off until you choose: it is for looking for lag, a ring at your feet now and then is not needed in every fight",
+     "Вимкнено, доки не оберете: це для пошуку затримок, кільце біля ніг час від часу потрібне не в кожному бою",
+     "Выключено, пока не выберете: это для поиска задержек, кольцо у ног время от времени нужно не в каждом бою"},
+    // 3.0.27-beta.11 (RO Classic+ idea 19)
+    {Text::CameraSmooth, "Smooth camera", "Плавна камера", "Плавная камера"},
+    {Text::CameraSmoothHint,
+     "The turn, the tilt and the zoom glide softer to where the mouse, the wheel or the keys send them, the same at "
+     "any frame rate. Off: as the game - a tenth of the way a frame, the quicker the more frames a second",
+     "Поворот, нахил і наближення м'якше доходять туди, куди їх ведуть миша, коліщатко чи клавіші, — однаково за "
+     "будь-якої частоти кадрів. Вимкнено: як у грі — десята частина шляху за кадр, тим швидше, чим більше кадрів",
+     "Поворот, наклон и приближение мягче доходят туда, куда их ведут мышь, колесо или клавиши, — одинаково при любой "
+     "частоте кадров. Выключено: как в игре — десятая часть пути за кадр, тем быстрее, чем больше кадров"},
+    {Text::WhyCameraSmooth, "Off until you choose: the game's camera answers quicker, some like it so",
+     "Вимкнено, доки не оберете: камера гри відповідає швидше, комусь так зручніше",
+     "Выключено, пока не выберете: камера игры отвечает быстрее, кому-то так удобнее"},
+    // 3.0.27-beta.11 (RO Classic+ idea 10)
+    {Text::InterfaceTargetSkipPassive, "Tab: skip the peaceful monsters", "Tab: пропускати мирних монстрів",
+     "Tab: пропускать мирных монстров"},
+    {Text::InterfaceTargetSkipPassiveHint,
+     "Tab and the auto-target leave out the monsters that do not attack first (Poring, Fabre...) - unless one fights "
+     "you or you hit it; a click takes them as before",
+     "Tab і автоціль пропускають монстрів, які не нападають першими (Poring, Fabre...), — хіба що такий б'ється з вами "
+     "або ви його били; кліком їх можна взяти, як і раніше",
+     "Tab и автоцель пропускают монстров, которые не нападают первыми (Poring, Fabre...), — разве что такой дерётся с "
+     "вами или вы его били; кликом их можно взять, как и раньше"},
+    {Text::InterfaceTargetAfterKill, "After a kill: the next target", "Після вбивства — наступна ціль",
+     "После убийства — следующая цель"},
+    {Text::InterfaceTargetAfterKillHint,
+     "Your target is killed - the nearest monster no other player fights becomes the target at once. It is only "
+     "chosen: the attack waits for your key",
+     "Вашу ціль убито — ціллю одразу стає найближчий монстр, з яким не б'ється інший гравець. Його лише обрано: атака "
+     "чекає вашої клавіші",
+     "Вашу цель убили — целью сразу становится ближайший монстр, с которым не дерётся другой игрок. Его только "
+     "выбрали: атака ждёт вашей клавиши"},
+    {Text::KeysFriend, "Your side: you, the party, the players near (with Shift back)",
+     "Свої: ви, група, гравці поруч (із Shift — назад)", "Свои: вы, группа, игроки рядом (с Shift — назад)"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

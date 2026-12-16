@@ -15,6 +15,7 @@
 #include "core/game_packets.hpp"
 #include "core/layout.hpp"
 #include "core/minimap_proto.hpp"
+#include "core/net_reconnect.hpp"
 #include "core/mob_search.hpp"
 #include "core/pack_source.hpp"
 #include "core/reference_index.hpp"
@@ -85,6 +86,8 @@ struct State {
     uint32_t netRgb = 0;
     std::string netIn, netOut;  // 3.0.21-beta.17: the exchange - KB a second received, sent («2,1»); "" not known
     std::vector<int> netGraph;  // 3.0.11-beta.127: its plate's graph painted (the last minute, ms; -1 a stall)
+    std::string clock;          // 3.0.27-beta.11 (idea 14): the clock's words painted; "" none
+    bool clockServer = false;   // a click on it: the server's time (Kyiv's)
     bool on = false, shown = false, dirty = true, upload = true;
     int style = -1;  // 3.0.11-beta.47: core/ui_style's generation painted
     bool placedMoved = false;  // 3.0.11-beta.79: moved by the player when last laid out
@@ -882,6 +885,7 @@ void render(State& s) {
     t.netIn = s.netIn;  // 3.0.21-beta.17, 3.0.22-beta.1: on the round trip's line
     t.netOut = s.netOut;
     t.netUnit = settings::tr(language(), settings::Text::NetKbps);
+    t.clock = s.clock;  // 3.0.27-beta.11 (idea 14)
     if (foundHere(s))  // 3.0.11-beta.213: «Poring · 12»
         t.found = s.found.result().what + " \xC2\xB7 " + std::to_string(s.found.result().points.size());
     t.route = !s.plotLines.empty() ? s.plotLines : s.routeLines;  // 3.0.11-beta.71: the way set on the map first
@@ -893,7 +897,8 @@ void render(State& s) {
     const float grow = std::sqrt(std::max(1.0f, hudedit::sizeOf(hudlayout::Part::Minimap)));
     s.layout = minimap::layout(s.targetW, s.targetH, s.scale, !t.route.empty(), s.folded ? 0 : int(t.list.size()),
                                !t.net.empty(), !t.found.empty(), grow,  // .127: the round trip's plate; .213 search
-                               !t.netIn.empty());                       // 3.0.22-beta.1: the exchange on its line
+                               !t.netIn.empty(),                        // 3.0.22-beta.1: the exchange on its line
+                               !t.clock.empty());                       // 3.0.27-beta.11 (idea 14): the clock
     hudedit::place(hudlayout::Part::Minimap, s.k, s.targetW, s.targetH, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     const uicost::Paint cost("minimap", s.layout.w, s.layout.h);  // 3.0.11-beta.55 (beta.57: its size known)
@@ -1254,6 +1259,27 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
         s.part = part;
         s.dirty = true;
     }
+    {  // 3.0.27-beta.11 (RO Classic+ idea 14): [interface] corner_clock - the computer's time, or the server's
+        std::string clock;
+        if (show.clock) {
+            if (s.clockServer) {
+                SYSTEMTIME u{};
+                GetSystemTime(&u);
+                const reconnect::Utc utc{u.wYear, u.wMonth, u.wDay, u.wHour, u.wMinute};
+                clock = minimap::clockWords(reconnect::kyivMinuteOfDay(utc),
+                                            settings::tr(language(), settings::Text::ClockServer));
+            } else {
+                SYSTEMTIME t{};
+                GetLocalTime(&t);
+                clock = minimap::clockWords(t.wHour * 60 + t.wMinute, "");
+            }
+        }
+        if (clock != s.clock) {
+            if (s.clock.empty() && !clock.empty()) LOG_INFO("minimap: the clock's plate - %s", clock.c_str());
+            s.clock = clock;
+            s.dirty = true;
+        }
+    }
     {  // 3.0.11-beta.122: the round trip's badge - green, amber, red, a stall
         std::string net;
         uint32_t rgb = 0;
@@ -1552,6 +1578,7 @@ bool uiFrame(State& s) {
             box(u.boxes, panel::Box{g.x, g.y + g.h - line, g.w, line}, 0, "base");
             for (const minimap::NetBar& b : s.uiBars) box(u.bars, b.box, 0, hexOf(b.rgb) + "f2");
         }
+        if (L.clock.w > 0) box(u.cards, L.clock, L.clock.h / 2, "bar", edge);  // 3.0.27-beta.11 (idea 14)
         if (L.route.w > 0) {  // the way's bar: gold-tinted, its ×
             box(u.cards, L.route, 8 * sc, "route");
             box(u.boxes, L.route, 8 * sc, "route", edge);
@@ -1802,6 +1829,10 @@ bool mouseOf(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result, bool bigO
                 s.dirty = s.bigDirty = true;
                 break;
             case minimap::Part::Found: break;
+            case minimap::Part::Clock:  // 3.0.27-beta.11 (idea 14): the server's time and back
+                s.clockServer = !s.clockServer;
+                LOG_INFO("minimap: the clock shows %s", s.clockServer ? "the server's time (Kyiv)" : "the computer's");
+                break;
             case minimap::Part::Layer: switchLayer(s, minimap::layerAt(s.layout, px, py)); break;  // .119
             case minimap::Part::Style: switchStyle(s); break;                                      // .120
             case minimap::Part::ZoomIn: setZoom(s, -1); break;  // fewer cells: nearer

@@ -86,6 +86,7 @@
 #include "win/mob_casts.hpp"
 #include "win/chances_watch.hpp"
 #include "win/smart_cast.hpp"
+#include "win/smooth_camera.hpp"
 #include "win/char_block.hpp"
 #include "win/char_diary.hpp"
 #include "win/portrait.hpp"
@@ -218,6 +219,7 @@
 #include "win/windows_draw.hpp"
 #include "win/wings.hpp"
 #include "win/party_marks.hpp"
+#include "win/actor_names.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -1178,6 +1180,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     keepCameraFree(ui.cameraIndoor);  // 3.0.4-beta.5: building maps' camera as outdoors
     limitZoom(ui.cameraZoomLimit);     // 3.0.4-beta.17: no further out than the character is drawn
     tiltCamera(ui.cameraTilt);  // 3.0.13-beta.5: [camera] tilt
+    smoothcamwin::set(ui.cameraSmooth);  // 3.0.27-beta.11 (RO Classic+ idea 19): the camera's glide
     quickTeleport(ui.quickTeleport);  // 3.0.13-beta.7: [interface] quick_teleport
     if (effects().crowdEffects) {  // 3.0.13-beta.20: whose skill effects stay whole
         friends_ = partywin::hereIds();
@@ -1362,6 +1365,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     minimapShow.classic = config.minimapClassic;  // 3.0.11-beta.222
     minimapShow.scheme = config.minimapStyle == MapStyle::Scheme;  // 3.0.11-beta.120: the maps' picture
     minimapShow.netBadge = config.netBadge;                         // 3.0.11-beta.122: the round trip's badge
+    minimapShow.clock = config.cornerClock;                         // 3.0.27-beta.11 (idea 14): the clock's plate
     if (const EffectSettings& fx = effects(); fx.seasons && fx.seasonMinimap)  // 3.0.25-beta.7: the winter's picture
         minimapShow.winterMonth = seasons::monthFor(fx.season, trees::monthNow());
     uaui::setMotion(config.uauiMotion);  // 3.0.18-beta.58
@@ -1402,7 +1406,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
         smartcastwin::setOn(ui.smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
         smartcastwin::setHealLowest(ui.healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
         partymarkswin::setOn(ui.partyMarks, gameCodePage(config));  // 3.0.27-beta.10 (#292): the party's marks
-        uapad::runtime::targetRules(ui.targetSkipTaken, ui.targetSkipPlants, ui.targetBossesFirst, ui.healLowest);
+        uapad::runtime::targetRules(ui.targetSkipTaken, ui.targetSkipPlants, ui.targetBossesFirst, ui.healLowest,
+                                    ui.targetSkipPassive, ui.targetAfterKill);  // .27-beta.11 (idea 10)
         partywin::setBuffs(ui.partyBuffs);  // 3.0.25-beta.24: the party panel's buffs
         own.view3d = ui.view3dButtons && view3dwin::available();  // 3.0.21-beta.12: the 3D view's two looks
         ownwin::setSwitches(own);
@@ -1434,6 +1439,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     groundthin::frame();
     presentwatchwin::frame(*renderer, config, iniPath(), window, gameCodePage(config));  // 3.0.19-beta.8
     groundmarks::groundTimers(ui.groundTimers);  // 3.0.16-beta.21
+    groundmarks::serverSpot(ui.serverPosition);  // 3.0.27-beta.11 (RO Classic+ idea 20)
     hotbarwin::setTimers(ui.groundTimers);       // 3.0.16-beta.22: on the slots too
     groundmarks::skillCells(ui.skillCells);                // 3.0.11-beta.142: a ground skill's cells
     threatarcwin::setOn(config.view3dThreat);                  // 3.0.19-beta.36: the 3D view's threat's arc
@@ -1487,6 +1493,10 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("groundwin", nowMs());
     npctagwin::frame(window, gameCodePage(config), pk, pw, ph);  // 3.0.11-beta.256
     g_parts.mark("npctagwin", nowMs());
+    // 3.0.27-beta.11 (RO Classic+ idea 9): every actor's name on the screen, each kind its own switch
+    actornameswin::frame(window, actornames::Switches{ui.namesMonsters, ui.namesNpcs, ui.namesPlayers, ui.namesPets},
+                         gameCodePage(config), pk, pw, ph);
+    g_parts.mark("actornames", nowMs());
     castwin::frame(window, ui.castLabel, gameCodePage(config), pk, pw, ph);
     g_parts.mark("castwin", nowMs());
     mobcastwin::frame(window, ui.monsterCasts, gameCodePage(config), pk, pw, ph);  // 3.0.27-beta.9 (#293)

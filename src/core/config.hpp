@@ -1301,9 +1301,21 @@ struct Config {
     // heal_lowest - Heal and Potion Pitcher on the party's most hurt in reach (core/heal_pick: win/smart_cast and the
     // pad's controller)
     bool targetSkipTaken = false, targetSkipPlants = false, targetBossesFirst = false, healLowest = false;
+    // 3.0.27-beta.11 (RO Classic+ idea 10): [interface] target_skip_passive - Tab and the auto-target leave out the
+    // monsters that do not attack first; [interface] target_after_kill - the target killed: the nearest free one
+    bool targetSkipPassive = false, targetAfterKill = false;
     // 3.0.27-beta.10 (#292, RO Classic+'s party pings): [interface] party_marks - the middle button sends the party a
     // mark as a party chat line, ours drawn on the ground and the minimap (core/party_marks, win/party_marks); off
     bool partyMarks = false;
+    // 3.0.27-beta.11 (RO Classic+ idea 9): [interface] names_monsters / names_npcs / names_players / names_pets - every
+    // actor's name on the screen, a monster's with its level and HP % (core/actor_names, win/actor_names); each off
+    bool namesMonsters = false, namesNpcs = false, namesPlayers = false, namesPets = false;
+    // 3.0.27-beta.11 (RO Classic+ idea 14): [interface] corner_clock - a clock under the minimap's round trip; a click
+    // on it shows the server's time (Kyiv's) and back; off
+    bool cornerClock = false;
+    // 3.0.27-beta.11 (RO Classic+ idea 20, «Где вас видит сервер»): [interface] server_position - the cell the server
+    // has the character in marked on the ground when the screen's character stands a cell or more away; off
+    bool serverPosition = false;
     // 3.0.16-beta.7 (the owner: «делай все» - shop signs, chat bubbles): [interface] signs - the shops' and the chat
     // rooms' signs over the characters (the game's world windows 0x69673C, 0x6966A4) as the new look's plates
     // (win/world_signs); off: the game's own
@@ -1376,6 +1388,9 @@ struct Config {
     // 3.0.13-beta.5 (the owner's pick 15 of «50 идей»): [camera] tilt - game, lower or ground (core/game_camera
     // tiltRoom)
     std::string cameraTilt = "game";
+    // 3.0.27-beta.11 (RO Classic+ idea 19, «плавная камера»): [camera] smooth - the turn, the tilt and the zoom glide
+    // softer, the same at any frame rate (core/smooth_camera, win/smooth_camera); off: the game's tenth a frame
+    bool cameraSmooth = false;
     // 3.0.19-beta.10: [view3d] the 3D view (Ctrl+Shift+V, core/view3d): the field of view from the eyes and from
     // behind (degrees), the mouse's speed (percent of 0.07 degrees a count)
     int view3dFovFirst = 70, view3dFovBehind = 60, view3dMouse = 100;

@@ -117,9 +117,12 @@ std::vector<Shown> Board::live(const std::string& map, uint64_t nowMs) const {
 
 Bytes packet(const std::string& gameText) {
     const size_t len = 4 + gameText.size() + 1;
-    Bytes b{0x08, 0x01, uint8_t(len & 0xFF), uint8_t(len >> 8)};
-    b.insert(b.end(), gameText.begin(), gameText.end());
-    b.push_back(0);
+    Bytes b(len, 0);  // sized at once: the words copied in, the closing 0 there (no GCC 12 -Warray-bounds on insert)
+    b[0] = 0x08;
+    b[1] = 0x01;
+    b[2] = uint8_t(len & 0xFF);
+    b[3] = uint8_t(len >> 8);
+    std::copy(gameText.begin(), gameText.end(), b.begin() + 4);
     return b;
 }
 

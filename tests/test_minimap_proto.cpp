@@ -4,7 +4,10 @@
 #include <cmath>
 #include <vector>
 
+#include "core/config.hpp"
+#include "core/live_config.hpp"
 #include "core/minimap_proto.hpp"
+#include "core/settings/schema.hpp"
 #include "core/walk_grid.hpp"
 #include "test.hpp"
 
@@ -766,4 +769,45 @@ TEST(minimap_wintry_whitens_the_land_keeps_water_and_lines) {
     CHECK(channel(half.levels[0].px[0], 16) < channel(w.levels[0].px[0], 16));
     const uint32_t small = w.levels.back().px[0];  // the smaller levels whiter too
     CHECK(channel(small, 16) > channel(m.levels.back().px[0], 16));
+}
+
+// 3.0.27-beta.11 (RO Classic+ idea 14; the owner 16.12 «можно сделать все»): [interface] corner_clock - a small clock
+// plate under the round trip's plate (under the bar when there is none), its time in the middle; a click on it - the
+// server's time (Kyiv's: «Сервер 21:43») and back
+TEST(minimap_proto_the_clock_plate_under_the_round_trip) {
+    const minimap::Layout none = minimap::layout(1920, 1080, 1.0f, false, 0, true, false, 1.0f, true);
+    CHECK(none.clock.w == 0);
+    const minimap::Layout L = minimap::layout(1920, 1080, 1.0f, false, 0, true, false, 1.0f, true, true);
+    CHECK(L.clock.w > 0 && L.clock.h == L.net.h);
+    CHECK(L.clock.y >= L.net.y + L.net.h && L.clock.x == L.net.x);  // under the round trip's, at its left
+    CHECK(L.h >= int(L.clock.y + L.clock.h));
+    const minimap::Layout alone = minimap::layout(1920, 1080, 1.0f, false, 0, false, false, 1.0f, false, true);
+    CHECK(alone.net.w == 0 && alone.clock.w > 0 && alone.clock.y >= alone.caption.y + alone.caption.h);
+    CHECK(minimap::partAt(L, L.clock.x + L.clock.w / 2, L.clock.y + L.clock.h / 2) == minimap::Part::Clock);
+    minimap::Texts t;
+    t.net = "40 мс";
+    t.clock = "21:43";
+    const minimap::Scene sc;
+    bool seen = false;
+    for (const minimap::Words& w : minimap::frameWords(L, sc, t))
+        if (w.text == "21:43") {
+            seen = true;
+            CHECK(w.align == minimap::Align::Center && w.box.x == L.clock.x && w.box.w == L.clock.w);
+        }
+    CHECK(seen);
+    CHECK_EQ(minimap::clockWords(21 * 60 + 5, ""), std::string("21:05"));
+    CHECK_EQ(minimap::clockWords(7 * 60 + 30, "Сервер"), std::string("Сервер 07:30"));
+}
+
+TEST(minimap_proto_the_clock_switch_off_by_default_at_once) {
+    const uagfx::Config d = uagfx::parseConfig("");
+    CHECK(!d.cornerClock);
+    const uagfx::Config on = uagfx::parseConfig("[interface]\ncorner_clock = 1\n");
+    CHECK(on.cornerClock);
+    const uagfx::LiveUpdate u = uagfx::liveUpdate(d, on);
+    CHECK_EQ(u.applied.size(), size_t(1));
+    CHECK(uagfx::appliesNow("interface.corner_clock"));
+    const uagfx::settings::IniSetting* row = uagfx::settings::findSetting("interface.corner_clock");
+    CHECK(row && row->page == uagfx::settings::Page::Interface && row->control == uagfx::settings::Control::Check);
+    CHECK(!uagfx::classicLook(on).cornerClock);
 }

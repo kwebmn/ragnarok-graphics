@@ -8,6 +8,81 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.11 (RO Classic+ idea 10): more target rules, the walk mode's G
+        {"target_friends_27b11", "3.0.27-beta.11", "interface.target_after_kill",
+         {"Target rules: your side, peaceful, after a kill", "Правила цілі: свої, мирні, після вбивства",
+          "Правила цели: свои, мирные, после убийства"},
+         {"In the walk mode (`) press G: you, then the party, then the players near, then none - a green ring under "
+          "the one chosen; a heal or a buff from 1-9 goes on them with no click. Alt+O → «Interface» → «Fight» → "
+          "«In detail · N ›»: «Tab: skip the peaceful monsters» - Tab passes Porings by; «After a kill: the next "
+          "target» - a kill chooses the nearest free monster, not attacked. uaro-graphics.log / uaro-pad.log: "
+          "«key G: friend ...», «... killed - ... chosen».",
+          "У режимі ходьби (`) натискайте G: ви, потім група, потім гравці поруч, потім нікого — під обраним зелене "
+          "кільце; лікування чи баф з 1–9 іде на нього без кліку. Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›»: "
+          "«Tab: пропускати мирних монстрів» — Tab оминає Poring; «Після вбивства — наступна ціль» — після вбивства "
+          "обрано найближчого вільного монстра, без атаки. uaro-graphics.log / uaro-pad.log: «key G: friend ...», "
+          "«... killed - ... chosen».",
+          "В режиме ходьбы (`) нажимайте G: вы, потом группа, потом игроки рядом, потом никого — под выбранным "
+          "зелёное кольцо; лечение или бафф с 1–9 идёт на него без клика. Alt+O → «Интерфейс» → «Бой» → «Подробно · "
+          "N ›»: «Tab: пропускать мирных монстров» — Tab обходит Poring; «После убийства — следующая цель» — после "
+          "убийства выбран ближайший свободный монстр, без атаки. uaro-graphics.log / uaro-pad.log: «key G: friend "
+          "...», «... killed - ... chosen»."}},
+        // 3.0.27-beta.11 (RO Classic+ idea 19): the smooth camera
+        {"camera_smooth_27b11", "3.0.27-beta.11", "camera.smooth",
+         {"Smooth camera", "Плавна камера", "Плавная камера"},
+         {"Alt+O → «Controls» → «Camera» → «Smooth camera» on: turn the camera with the right button, tilt it, "
+          "zoom with the wheel - it glides there softer, the same at 30 and at 144 frames. uaro-graphics.log: "
+          "«smooth camera: ...».",
+          "Alt+O → «Керування» → «Камера» → «Плавна камера» увімкнути: поверніть камеру правою кнопкою, нахиліть, "
+          "наблизьте коліщатком — вона доходить м'якше, однаково за 30 і за 144 кадрів. uaro-graphics.log: "
+          "«smooth camera: ...».",
+          "Alt+O → «Управление» → «Камера» → «Плавная камера» включить: поверните камеру правой кнопкой, наклоните, "
+          "приблизьте колесом — она доходит мягче, одинаково при 30 и при 144 кадрах. uaro-graphics.log: "
+          "«smooth camera: ...»."}},
+        // 3.0.27-beta.11 (RO Classic+ idea 20): where the server sees the character
+        {"server_position_27b11", "3.0.27-beta.11", "interface.server_position",
+         {"Where the server sees you", "Де вас бачить сервер", "Где вас видит сервер"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Where the server sees you» on. Walk and stand: no "
+          "ring while all is well. When the character stands a cell or more away from the server's cell (a lag, a "
+          "walk the server refused) a pale blue dashed ring marks that cell. uaro-graphics.log: «server position: "
+          "...».",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Де вас бачить сервер» увімкнути. Ходіть і стійте: "
+          "поки все гаразд, кільця немає. Коли персонаж стоїть на клітинку чи більше від клітинки сервера "
+          "(затримка, хода, яку сервер не прийняв), її позначає блідо-блакитне пунктирне кільце. "
+          "uaro-graphics.log: «server position: ...».",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Где вас видит сервер» включить. Ходите и стойте: "
+          "пока всё в порядке, кольца нет. Когда персонаж стоит на клетку или больше от клетки сервера "
+          "(задержка, ход, который сервер не принял), её отмечает бледно-голубое пунктирное кольцо. "
+          "uaro-graphics.log: «server position: ...»."}},
+        // 3.0.27-beta.11 (RO Classic+ idea 14): the clock under the minimap
+        {"corner_clock_27b11", "3.0.27-beta.11", "interface.corner_clock",
+         {"Clock under the minimap", "Годинник під мінікартою", "Часы под миникартой"},
+         {"Alt+O → «Interface» → «Minimap» → «In detail · N ›» → «Clock under the minimap» on: under the ping's plate "
+          "a small plate with the computer's time; a click on it - «Server 21:43» (Kyiv), a click again - yours. "
+          "uaro-graphics.log: «minimap: the clock ...».",
+          "Alt+O → «Інтерфейс» → «Мінікарта» → «Детально · N ›» → «Годинник під мінікартою» увімкнути: під плашкою "
+          "пінгу — маленька плашка з часом комп'ютера; клік по ній — «Сервер 21:43» (Київ), ще клік — ваш. "
+          "uaro-graphics.log: «minimap: the clock ...».",
+          "Alt+O → «Интерфейс» → «Миникарта» → «Подробно · N ›» → «Часы под миникартой» включить: под плашкой "
+          "пинга — маленькая плашка со временем компьютера; клик по ней — «Сервер 21:43» (Киев), ещё клик — ваше. "
+          "uaro-graphics.log: «minimap: the clock ...»."}},
+        // 3.0.27-beta.11 (RO Classic+ idea 9; the owner 16.12 «можно сделать все»): every actor's name on the screen
+        {"actor_names_27b11", "3.0.27-beta.11", "interface.names_players",
+         {"Names of everyone on the screen",
+          "Імена всіх на екрані",
+          "Имена всех на экране"},
+         {"Alt+O → «Interface» → «Names on the screen»: turn on «Names of all monsters», «... NPCs», «... players», "
+          "«Names of pets, homunculi and mercenaries». In Prontera: a name under every NPC (blue) and every player "
+          "(your party's green), not only under the mouse; on a field: «Poring · Lv 1 · 100%» under each monster, an "
+          "MVP's gold. The one under the mouse keeps the game's own name. uaro-graphics.log: «actor names: ...».",
+          "Alt+O → «Інтерфейс» → «Імена на екрані»: увімкнути «Імена всіх монстрів», «… NPC», «… гравців», «Імена "
+          "питомців, гомункулів і найманців». У Пронтері: ім'я під кожним NPC (синє) і гравцем (вашої групи — "
+          "зелене), не лише під мишею; у полі — «Poring · Lv 1 · 100%» під кожним монстром, у MVP — золоте. Під тим, "
+          "що під мишею, — ім'я від самої гри. uaro-graphics.log: «actor names: ...».",
+          "Alt+O → «Интерфейс» → «Имена на экране»: включить «Имена всех монстров», «… NPC», «… игроков», «Имена "
+          "питомцев, гомункулов и наёмников». В Пронтере: имя под каждым NPC (синее) и игроком (вашей группы — "
+          "зелёное), не только под мышью; в поле — «Poring · Lv 1 · 100%» под каждым монстром, у MVP — золотое. Под "
+          "тем, что под мышью, — имя от самой игры. uaro-graphics.log: «actor names: ...»."}},
         // 3.0.27-beta.10 (#292, RO Classic+'s party pings; the owner 16.12 «приступай»): the party's marks
         {"party_marks_27b10", "3.0.27-beta.10", "interface.party_marks",
          {"Marks for the party with the middle button",

@@ -5,8 +5,8 @@ namespace {
 
 constexpr unsigned kScans[kTokenCount] = {0x29, 0x39, 0x0F, 0x10, 0x12, 0x13, 0x21,
                                           0x2E, 0x22, 0x14, 0x2C, 0x2D, 0x2F, 0x30};
-constexpr const char* kKeys[kBinds] = {"walk_toggle", "attack",  "pick_up",     "talk",
-                                       "sit",         "target",  "camera_left", "camera_right"};
+constexpr const char* kKeys[kBinds] = {"walk_toggle", "attack",      "pick_up",      "talk",  "sit",
+                                       "target",      "camera_left", "camera_right", "friend"};
 
 }  // namespace
 

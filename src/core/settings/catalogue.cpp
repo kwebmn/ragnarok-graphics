@@ -262,7 +262,8 @@ std::vector<Group> build() {
                         {B("interface.minimap_style"), B("interface.minimap_npcs"), B("interface.minimap_warps"),
                          B("interface.minimap_kafra"), B("interface.minimap_party"), B("interface.minimap_mobs"),
                          B("interface.minimap_way"), D("interface.minimap_hd"), D("interface.minimap_classic"),
-                         D("interface.minimap_view"), D("interface.net_badge")}));
+                         D("interface.minimap_view"), D("interface.net_badge"),
+                         D("interface.corner_clock")}));  // 3.0.27-beta.11 (idea 14)
     out.push_back(group(Area::Interface, Text::InterfaceSecFight,
                         {B("interface.mob_hp"), D("interface.mob_hp_percent", "interface.mob_hp"),
                          D("interface.far_bars", "interface.mob_hp"), B("interface.boss_bars"),
@@ -273,12 +274,18 @@ std::vector<Group> build() {
                          D("interface.smart_cast"),     // 3.0.25-beta.24
                          D("interface.target_skip_taken"), D("interface.target_skip_plants"),  // 3.0.27-beta.10
                          D("interface.target_bosses_first"), D("interface.heal_lowest"),       // (#291)
+                         D("interface.target_skip_passive"), D("interface.target_after_kill"),  // .27-beta.11
                          D("interface.party_marks"),                                           // (#292)
                          D("interface.quick_teleport"),
                          D("interface.esc_cutin"), D("interface.follow"), D("interface.skill_cells"),
                          D("interface.mouse_cell"), D("interface.wall_cell"), D("interface.ground_timers"),
+                         D("interface.server_position"),  // 3.0.27-beta.11 (idea 20)
                          D("interface.potion_warn"),
                          D("interface.party_alarm")}));
+    // 3.0.27-beta.11 (RO Classic+ idea 9): every actor's name on the screen, each kind its own
+    out.push_back(group(Area::Interface, Text::InterfaceSecNames,
+                        {B("interface.names_monsters"), B("interface.names_npcs"), B("interface.names_players"),
+                         B("interface.names_pets")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecGround,
                         {B("interface.drop_names"), B("interface.drop_highlight"), B("interface.signs")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecLogin,
@@ -323,9 +330,11 @@ std::vector<Group> build() {
     // 3.0.24-beta.55 (item 12): the walk mode's keys, under its switch
     out.push_back(group(Area::Controls, Text::KeysHeading,
                         {D("keys.walk_toggle"), D("keys.attack"), D("keys.pick_up"), D("keys.talk"), D("keys.sit"),
-                         D("keys.target"), D("keys.camera_left"), D("keys.camera_right")}));
+                         D("keys.target"), D("keys.camera_left"), D("keys.camera_right"),
+                         D("keys.friend")}));  // 3.0.27-beta.11 (RO Classic+ idea 10)
     out.push_back(group(Area::Controls, Text::CameraHeading,
-                        {B("camera.indoor"), B("camera.zoom_limit"), B("camera.remember"), B("camera.tilt")}));
+                        {B("camera.indoor"), B("camera.zoom_limit"), B("camera.remember"), B("camera.tilt"),
+                         B("camera.smooth")}));  // 3.0.27-beta.11 (idea 19)
     out.push_back(group(Area::Controls, Text::PagePad,
                         {B("pad.enabled"), B("interface.pad_hints"), B("interface.pad_tiles"),
                          B("interface.pad_walk"), D("interface.walk_arrow", "interface.pad_walk"),
@@ -708,10 +717,15 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.pharmacy_chance") parts.push_back(tr(l, Text::WhyPharmacyChance));  // 3.0.25-beta.23
     if (r.key == "interface.smart_cast") parts.push_back(tr(l, Text::WhySmartCast));            // 3.0.25-beta.24
     if (r.key == "interface.target_skip_taken" || r.key == "interface.target_skip_plants" ||
-        r.key == "interface.target_bosses_first")
+        r.key == "interface.target_bosses_first" || r.key == "interface.target_skip_passive" ||
+        r.key == "interface.target_after_kill")
         parts.push_back(tr(l, Text::WhyTargetRules));                                           // 3.0.27-beta.10
     if (r.key == "interface.heal_lowest") parts.push_back(tr(l, Text::WhyHealLowest));          // 3.0.27-beta.10
     if (r.key == "interface.party_marks") parts.push_back(tr(l, Text::WhyPartyMarks));          // 3.0.27-beta.10
+    if (r.key.rfind("interface.names_", 0) == 0) parts.push_back(tr(l, Text::WhyNames));        // 3.0.27-beta.11
+    if (r.key == "interface.corner_clock") parts.push_back(tr(l, Text::WhyCornerClock));        // 3.0.27-beta.11
+    if (r.key == "interface.server_position") parts.push_back(tr(l, Text::WhyServerPosition));  // 3.0.27-beta.11
+    if (r.key == "camera.smooth") parts.push_back(tr(l, Text::WhyCameraSmooth));                // 3.0.27-beta.11
     if (r.key == "interface.party_buffs") parts.push_back(tr(l, Text::WhyPartyBuffs));          // 3.0.25-beta.24
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));

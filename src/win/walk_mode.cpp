@@ -43,6 +43,8 @@ void doAction(const walkmode::Mode& m) {
     case Do::PrevTarget: uapad::runtime::keyCycleTarget(-1); break;
     case Do::CameraLeft: uapad::runtime::keyCamera(-45, 0); break;
     case Do::CameraRight: uapad::runtime::keyCamera(45, 0); break;
+    case Do::NextFriend: uapad::runtime::keyFriend(1); break;  // 3.0.27-beta.11 (RO Classic+ idea 10)
+    case Do::PrevFriend: uapad::runtime::keyFriend(-1); break;
     case Do::Slot: {  // 1-9: the row the game shows (F12 turns it)
         uint8_t row = 0;
         readGame(kBarRow, &row, 1);
