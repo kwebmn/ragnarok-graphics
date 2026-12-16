@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -99,12 +100,20 @@ public:
     // 3.0.24-beta.117 (the 3D combat concept: «прицел на союзнике — умение ему ... иначе — себе»): the 3D view's
     // player, homunculus or mercenary in its catch zone (0 none) - a support skill from a key goes to it
     void preferFriend(uint32_t id) { preferredFriend_ = id; }
+    // 3.0.27-beta.11 (RO Classic+ idea 10): the walk mode's friends key (G, Shift+G back; [keys] friend) - you, the
+    // party in sight, the players near (kTargetReach), then none again; a support skill from a key goes on the one
+    // chosen with no click (after the 3D view's crosshair ally), a fighting one stays the monsters'
+    void keyFriend(int dir) { keyFriend_ += dir; }
+    uint32_t friendTarget() const { return friendTarget_; }
+    // 3.0.27-beta.11 (idea 10): [interface] target_skip_passive's table - the monster classes that do not attack
+    // first (the reference's mob_db mode without 0x04)
+    void setPassive(std::unordered_set<uint16_t> classes) { passive_ = std::move(classes); }
     // 3.0.27-beta.10 (#291): Tab's and the auto-target's rules (targeting's TargetRules: [interface]
     // target_skip_taken, target_skip_plants, target_bosses_first) with the monsters' ranks (a class -> 1 a boss,
     // 2 an MVP) and the party (setFriends) for them
     void setTargetRules(TargetRules rules) { rules_ = rules; }
     void setRanks(std::unordered_map<uint16_t, int> ranks) { ranks_ = std::move(ranks); }
-    TargetFilter targetFilter() const { return TargetFilter{rules_, &ranks_, &friends_}; }  // while it lives
+    TargetFilter targetFilter() const { return TargetFilter{rules_, &ranks_, &friends_, &passive_}; }  // while it lives
     // 3.0.27-beta.10 (#291): [interface] heal_lowest - Heal or Aid Potion with no ally picked (the 3D view's
     // crosshair) goes on the party's most hurt in its reach, the character too (core/heal_pick), no «whom?»; none
     // hurt - as before. `hp`: the HP per cents by account (the party panel's, the character's own)
@@ -256,6 +265,7 @@ private:
     // 3.0.18-beta.209: the keys' actions and Tab's target this tick
     void keyStep(const WorldState& world, uint32_t now, TickOutput& out);
     void cycleTarget(int dir, const WorldState& world, uint32_t now, TickOutput& out);
+    void cycleFriend(int dir, const WorldState& world, uint32_t now, TickOutput& out);  // .27-beta.11
     void dropFarTarget(const WorldState& world, uint32_t now, TickOutput& out);
     void toggleCamera(TickOutput& out);
     void talk(const WorldState& world, uint32_t now, TickOutput& out);
@@ -310,6 +320,9 @@ private:
     std::unordered_map<uint32_t, uint32_t> blacklist_;  // actor id -> blacklisted until (ms)
     std::vector<Action> keyActions_;  // 3.0.18-beta.209: the keys' actions waiting for the tick
     int keyCycle_ = 0;                // Tab (+) and Shift+Tab (-) pressed since the last tick
+    int keyFriend_ = 0;               // 3.0.27-beta.11: G (+) and Shift+G (-) pressed since the last tick
+    uint32_t friendTarget_ = 0;       // 3.0.27-beta.11: keyFriend's choice, 0 none
+    std::unordered_set<uint16_t> passive_;  // 3.0.27-beta.11: setPassive
     uint32_t preferred_ = 0;  // 3.0.19-beta.34: preferTarget
     bool crosshair_ = false;                  // 3.0.24-beta.115: setCrosshairMode
     std::unordered_map<uint32_t, int> hurt_;  // 3.0.24-beta.115: setHurt

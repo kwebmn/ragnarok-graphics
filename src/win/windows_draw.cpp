@@ -73,6 +73,7 @@
 #include "win/trade_window.hpp"
 #include "win/view3d.hpp"
 #include "win/far_bars.hpp"
+#include "win/actor_names.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -564,6 +565,7 @@ void hideReplaced() {
     loadingbarwin::beforeGameDraw();    // 3.0.18-beta.180: the map loading bar
     mobhpwin::beforeGameDraw();   // 3.0.11-beta.100: the monsters' per cent asked
     npctagwin::beforeGameDraw();  // 3.0.11-beta.256: the tagged NPC's name asked
+    actornameswin::beforeGameDraw();  // 3.0.27-beta.11 (idea 9): the names on the screen asked
     charpanel::beforeGameDraw();  // the Basic Info window
     hotbarwin::beforeGameDraw();  // the hotkeys' bar
     chatwin::beforeGameDraw();    // the chat (out of sight)

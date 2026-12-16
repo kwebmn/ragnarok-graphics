@@ -9,11 +9,12 @@ namespace uagfx::keybinds {
 // «rebinding»): the walk mode's keys the player's own - [keys] in uaro-graphics.ini (the settings' choices), each
 // action a key by its place on the keyboard (its scan code: the same key in any layout). The arrows, W A S D, the
 // numpad, Enter, Esc and 1-9 stay the mode's own.
-enum class Bind : uint8_t { Toggle, Attack, Pickup, Talk, Sit, Target, CameraLeft, CameraRight, kCount };
+// 3.0.27-beta.11 (RO Classic+ idea 10): Friend - you, the party, the players near (Controller::keyFriend), G
+enum class Bind : uint8_t { Toggle, Attack, Pickup, Talk, Sit, Target, CameraLeft, CameraRight, Friend, kCount };
 constexpr int kBinds = int(Bind::kCount);
 
 struct Binds {
-    unsigned scan[kBinds] = {0x29, 0x39, 0x21, 0x13, 0x2E, 0x0F, 0x10, 0x12};  // ` Space F R C Tab Q E
+    unsigned scan[kBinds] = {0x29, 0x39, 0x21, 0x13, 0x2E, 0x0F, 0x10, 0x12, 0x22};  // ` Space F R C Tab Q E G
 };
 Binds defaults();
 

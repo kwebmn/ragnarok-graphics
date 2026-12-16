@@ -144,6 +144,15 @@ void Controller::keyStep(const WorldState& world, uint32_t now, TickOutput& out)
         cycleTarget(keyCycle_ > 0 ? 1 : -1, world, now, out);
         keyCycle_ = 0;
     }
+    // 3.0.27-beta.11 (idea 10): the friend chosen by G - gone from sight: none; G pressed: the next one
+    if (friendTarget_ != 0 && friendTarget_ != world.selfId() && world.actors().count(friendTarget_) == 0) {
+        out.notes.push_back("friend " + std::to_string(friendTarget_) + " is gone");
+        friendTarget_ = 0;
+    }
+    if (keyFriend_ != 0) {
+        cycleFriend(keyFriend_ > 0 ? 1 : -1, world, now, out);
+        keyFriend_ = 0;
+    }
     if (keyActions_.empty()) return;
     const std::vector<Action> actions = std::move(keyActions_);
     keyActions_.clear();
@@ -175,6 +184,40 @@ void Controller::cycleTarget(int dir, const WorldState& world, uint32_t now, Tic
     picked_ = true;  // chosen: presses keep it, as the right stick's
     out.notes.push_back("key Tab: target " + std::to_string(c[next]) + " (" + std::to_string(next + 1) + " of " +
                         std::to_string(c.size()) + ")");
+}
+
+// 3.0.27-beta.11 (RO Classic+ idea 10): you, the party in sight (nearest first), the players near not hidden
+// (within kTargetReach, nearest first), then none - round, `dir` -1 back
+void Controller::cycleFriend(int dir, const WorldState& world, uint32_t now, TickOutput& out) {
+    const Cell me = world.selfPos(now);
+    std::vector<std::pair<int, uint32_t>> party, players;
+    for (const auto& [id, a] : world.actors()) {
+        const bool player = a.cls < 45 || (a.cls >= 4000 && a.cls < 6000);
+        if (id == world.selfId() || !player || (a.option & 0x46) != 0) continue;  // hiding, cloaked, invisible
+        const std::optional<Cell> at = world.actorPos(id, now);
+        if (!at) continue;
+        const int steps = cellDistance(me, *at);
+        if (std::find(friends_.begin(), friends_.end(), id) != friends_.end())
+            party.emplace_back(steps, id);
+        else if (steps <= kTargetReach)
+            players.emplace_back(steps, id);
+    }
+    std::sort(party.begin(), party.end());
+    std::sort(players.begin(), players.end());
+    std::vector<uint32_t> order{world.selfId()};
+    for (const auto& p : party) order.push_back(p.second);
+    for (const auto& p : players) order.push_back(p.second);
+    const size_t none = order.size();  // the place past the last: no friend
+    const auto at = std::find(order.begin(), order.end(), friendTarget_);
+    const size_t cur = friendTarget_ != 0 && at != order.end() ? size_t(at - order.begin()) : none;
+    const size_t next = dir > 0 ? (cur + 1) % (none + 1) : (cur + none) % (none + 1);
+    friendTarget_ = next == none ? 0 : order[next];
+    if (friendTarget_ == 0)
+        out.notes.push_back("key G: no friend - the support skills as before");
+    else
+        out.notes.push_back("key G: friend " + std::to_string(friendTarget_) +
+                            (friendTarget_ == world.selfId() ? std::string(" (the character)") : std::string()) + " (" +
+                            std::to_string(next + 1) + " of " + std::to_string(none) + ")");
 }
 
 uint32_t Controller::mostHurt(const WorldState& world, const SkillInfo& sk, uint32_t now) const {
@@ -294,6 +337,7 @@ TickOutput Controller::tick(const PadState& pad, const WorldState& world, const 
     if (view.paused || view.dialog != NpcDialog::None) {  // the final review: the keys' actions not fired later
         keyActions_.clear();
         keyCycle_ = 0;
+        keyFriend_ = 0;
     }
     if (view.paused) {  // the settings menu has the pad: the character stands, buttons only get remembered
         if (!paused_) {
@@ -327,6 +371,7 @@ TickOutput Controller::tick(const PadState& pad, const WorldState& world, const 
         world.dead()) {
         keyActions_.clear();  // 3.0.18-beta.209: not kept for later
         keyCycle_ = 0;
+        keyFriend_ = 0;
         walking_ = false;
         ringSteadyFromMs_.reset();
         aiming_ = false;
@@ -1011,8 +1056,12 @@ void Controller::useSlot(int slot, bool repeat, const WorldState& world, uint32_
     if (!repeat) out.slotUsed = slot;  // 3.0.11-beta.254: its cell shown pressed
     // 3.0.27-beta.10 (#291): [interface] heal_lowest - Heal or Aid Potion, no ally under the 3D view's crosshair: on
     // the party's most hurt in its reach, no «whom?»; none hurt - as before
+    // 3.0.27-beta.11 (idea 10): the friend G chose, while in sight (the character always)
+    const bool friendHere = friendTarget_ != 0 &&
+                            (friendTarget_ == world.selfId() || world.actors().count(friendTarget_) != 0);
     if (healLowest_ && key.type != 0 && uagfx::healpick::healing(int(key.id)) &&
-        !(keyFiring_ && preferredFriend_ != 0 && world.actors().count(preferredFriend_) != 0)) {
+        !(keyFiring_ && preferredFriend_ != 0 && world.actors().count(preferredFriend_) != 0) &&
+        !(keyFiring_ && friendHere)) {
         const auto sk = world.skill(uint16_t(key.id));
         const uint32_t whom = sk && sk->lv > 0 ? mostHurt(world, *sk, now) : 0;
         if (whom != 0) {
@@ -1046,6 +1095,16 @@ void Controller::useSlot(int slot, bool repeat, const WorldState& world, uint32_
             out.notes.push_back(hotkeyName(slot) + ": skill " + std::to_string(sk->id) + " on " +
                                 std::to_string(preferredFriend_) + " (the 3D view's crosshair)");
             act(decideSupport(key, world, preferredFriend_, now), slot, repeat, key, world, 0, now, out);
+            return;
+        }
+    }
+    // 3.0.27-beta.11 (RO Classic+ idea 10): a support skill from a key on the friend G chose, no click
+    if (keyFiring_ && key.type != 0 && friendHere) {
+        const auto sk = world.skill(uint16_t(key.id));
+        if (sk && sk->lv > 0 && choosesWhom(*sk)) {
+            out.notes.push_back(hotkeyName(slot) + ": skill " + std::to_string(sk->id) + " on " +
+                                std::to_string(friendTarget_) + " (the friend G chose)");
+            act(decideSupport(key, world, friendTarget_, now), slot, repeat, key, world, 0, now, out);
             return;
         }
     }
@@ -1264,10 +1323,25 @@ void Controller::maintainTarget(bool attackHeld, const WorldState& world, uint32
             ++it;
     }
     if (target_ != 0 && !targetAlive(world)) {
+        const uint32_t gone = target_;
         out.notes.push_back("target " + std::to_string(target_) + " is gone");
         target_ = 0;
         attackSent_ = false;
         engagedSinceMs_.reset();
+        // 3.0.27-beta.11 (RO Classic+ idea 10): [interface] target_after_kill - killed: the nearest monster no other
+        // player fights chosen, not attacked (a held attack goes on as before)
+        if (rules_.afterKill && world.diedLately(gone, now)) {
+            TargetFilter f = targetFilter();
+            f.rules.skipTaken = true;
+            const std::vector<uint32_t> c = targetCandidates(world, now, blacklist_, &f);
+            if (!c.empty()) {
+                setTarget(c.front(), now, out);
+                picked_ = true;  // chosen: a press keeps it, as Tab's
+                if (!attackHeld) stopAttacking();
+                out.notes.push_back("target " + std::to_string(gone) + " killed - " + std::to_string(c.front()) +
+                                    " chosen (the nearest no one else fights)");
+            }
+        }
     }
     if (target_ != 0 && engagedSinceMs_ &&
         shouldGiveUp(world, target_, *engagedSinceMs_, now, uint32_t(cfg_.giveUpSeconds * 1000.0f))) {

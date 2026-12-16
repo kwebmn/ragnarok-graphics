@@ -142,6 +142,7 @@ Act Mode::key(const Key& k) {
         case keybinds::Bind::Target: act = k.shift ? Do::PrevTarget : Do::NextTarget; break;
         case keybinds::Bind::CameraLeft: act = Do::CameraLeft; break;
         case keybinds::Bind::CameraRight: act = Do::CameraRight; break;
+        case keybinds::Bind::Friend: act = k.shift ? Do::PrevFriend : Do::NextFriend; break;  // 3.0.27-beta.11
         default: break;  // the toggle: above
         }
     } else if (k.scan >= 0x02 && k.scan <= 0x0A) {  // 1-9

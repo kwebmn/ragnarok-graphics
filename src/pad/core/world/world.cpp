@@ -1,5 +1,7 @@
 #include "pad/core/world/world.hpp"
 
+#include <iterator>
+
 #include <type_traits>
 
 namespace uapad {
@@ -18,6 +20,7 @@ void WorldState::clearMap() {
     lastHit_.clear();
     lastHitMe_.clear();
     othersFight_.clear();
+    died_.clear();
     items_.clear();
     lastMove_.reset();
     sitting_ = false;
@@ -54,6 +57,11 @@ bool WorldState::isNpc(const Actor& a) const {
 bool WorldState::isMonster(const Actor& a) const {
     // Mob db ids; pets carry battle_config.pet_hair_style (100) in the hair field.
     return a.cls >= 1001 && a.cls <= 3999 && a.hair == 0 && a.id != ownPet_;
+}
+
+bool WorldState::diedLately(uint32_t id, uint32_t nowMs) const {
+    const auto it = died_.find(id);
+    return it != died_.end() && nowMs - it->second < kDiedMs;
 }
 
 std::optional<WorldState::Fight> WorldState::othersFight(uint32_t id) const {
@@ -188,6 +196,11 @@ void WorldState::apply(const Event& ev, uint32_t nowMs) {
                     lastHit_.erase(e.id);
                     lastHitMe_.erase(e.id);
                     othersFight_.erase(e.id);
+                    if (e.type == 1) {  // 3.0.27-beta.11 (idea 10): killed - kept a moment (diedLately)
+                        for (auto it = died_.begin(); it != died_.end();)
+                            it = nowMs - it->second >= kDiedMs ? died_.erase(it) : std::next(it);
+                        died_[e.id] = nowMs;
+                    }
                 }
             } else if constexpr (std::is_same_v<T, EvActor>) {
                 if (e.id == selfId_) return;

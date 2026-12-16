@@ -289,6 +289,7 @@ const std::vector<IniSetting>& iniSettings() {
         KEY_BIND("pick_up", Text::KeysPickup), KEY_BIND("talk", Text::KeysTalk), KEY_BIND("sit", Text::KeysSit),
         KEY_BIND("target", Text::KeysTarget), KEY_BIND("camera_left", Text::KeysCameraLeft),
         KEY_BIND("camera_right", Text::KeysCameraRight),
+        KEY_BIND("friend", Text::KeysFriend),  // 3.0.27-beta.11 (RO Classic+ idea 10)
         {"interface", "control_hints", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.21-beta.13
          Text::InterfaceKeyHints, Text::InterfaceKeyHintsHint, ""},
         {"interface", "walk_arrow", Page::Interface, Control::Choice, 0, 0, 0,
@@ -467,8 +468,24 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceTargetBossesFirst, Text::InterfaceTargetBossesFirstHint, ""},  // 3.0.27-beta.10 (#291)
         {"interface", "heal_lowest", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceHealLowest, Text::InterfaceHealLowestHint, ""},  // 3.0.27-beta.10 (#291)
+        {"interface", "target_skip_passive", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTargetSkipPassive, Text::InterfaceTargetSkipPassiveHint, ""},  // 3.0.27-beta.11 (idea 10)
+        {"interface", "target_after_kill", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTargetAfterKill, Text::InterfaceTargetAfterKillHint, ""},  // 3.0.27-beta.11 (idea 10)
         {"interface", "party_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, ""},  // 3.0.27-beta.10 (#292)
+        {"interface", "names_monsters", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceNamesMonsters, Text::InterfaceNamesMonstersHint, ""},  // 3.0.27-beta.11 (idea 9)
+        {"interface", "names_npcs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceNamesNpcs, Text::InterfaceNamesNpcsHint, ""},
+        {"interface", "names_players", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceNamesPlayers, Text::InterfaceNamesPlayersHint, ""},
+        {"interface", "names_pets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceNamesPets, Text::InterfaceNamesPetsHint, ""},
+        {"interface", "corner_clock", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceCornerClock, Text::InterfaceCornerClockHint, ""},  // 3.0.27-beta.11 (idea 14)
+        {"interface", "server_position", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceServerPosition, Text::InterfaceServerPositionHint, ""},  // 3.0.27-beta.11 (idea 20)
         {"interface", "party_buffs", Page::Interface, Control::Choice, 0, 0, 0, {"all", "mine", "off"},  // .25-beta.24
          {Text::InterfacePartyBuffsAll, Text::InterfacePartyBuffsMine, Text::InterfacePartyBuffsOff},
          Text::InterfacePartyBuffs, Text::InterfacePartyBuffsHint, ""},
@@ -596,6 +613,8 @@ const std::vector<IniSetting>& iniSettings() {
         {"camera", "tilt", Page::Game, Control::Choice, 0, 0, 0, {"game", "lower", "ground"},
          {Text::CameraTiltGame, Text::CameraTiltLower, Text::CameraTiltGround}, Text::CameraTilt,
          Text::CameraTiltHint, ""},
+        {"camera", "smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraSmooth,
+         Text::CameraSmoothHint, ""},  // 3.0.27-beta.11 (RO Classic+ idea 19)
         // 3.0.19-beta.10: the 3D view (Ctrl+Shift+V) - a section of its own, «3D-режим»
         {"view3d", "fov_first", Page::Game, Control::Slider, 50, 100, 5, {}, {}, Text::View3dFovFirst,
          Text::View3dFovFirstHint, "°"},
@@ -1900,7 +1919,15 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.target_skip_plants") return c.targetSkipPlants ? "1" : "0";    // 3.0.27-beta.10 (#291)
     if (k == "interface.target_bosses_first") return c.targetBossesFirst ? "1" : "0";  // 3.0.27-beta.10 (#291)
     if (k == "interface.heal_lowest") return c.healLowest ? "1" : "0";                 // 3.0.27-beta.10 (#291)
+    if (k == "interface.target_skip_passive") return c.targetSkipPassive ? "1" : "0";  // 3.0.27-beta.11 (idea 10)
+    if (k == "interface.target_after_kill") return c.targetAfterKill ? "1" : "0";      // 3.0.27-beta.11 (idea 10)
     if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)
+    if (k == "interface.names_monsters") return c.namesMonsters ? "1" : "0";           // 3.0.27-beta.11 (idea 9)
+    if (k == "interface.names_npcs") return c.namesNpcs ? "1" : "0";
+    if (k == "interface.names_players") return c.namesPlayers ? "1" : "0";
+    if (k == "interface.names_pets") return c.namesPets ? "1" : "0";
+    if (k == "interface.corner_clock") return c.cornerClock ? "1" : "0";              // 3.0.27-beta.11 (idea 14)
+    if (k == "interface.server_position") return c.serverPosition ? "1" : "0";        // 3.0.27-beta.11 (idea 20)
     if (k == "interface.party_buffs") return partyBuffsToken(c.partyBuffs);     // 3.0.25-beta.24
     if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
     if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13
@@ -1933,6 +1960,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "camera.zoom_limit") return c.cameraZoomLimit ? "1" : "0";         // 3.0.4-beta.17
     if (k == "camera.remember") return c.cameraRemember ? "1" : "0";            // 3.0.11-beta.184
     if (k == "camera.tilt") return c.cameraTilt;                                // 3.0.13-beta.5
+    if (k == "camera.smooth") return c.cameraSmooth ? "1" : "0";               // 3.0.27-beta.11 (idea 19)
     if (k == "view3d.fov_first") return std::to_string(c.view3dFovFirst);       // 3.0.19-beta.10
     if (k == "view3d.fov_behind") return std::to_string(c.view3dFovBehind);
     if (k == "view3d.mouse") return std::to_string(c.view3dMouse);

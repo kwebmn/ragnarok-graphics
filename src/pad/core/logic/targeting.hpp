@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "pad/core/world/world.hpp"
@@ -24,17 +25,24 @@ constexpr int kNpcReach = 20;
 // default). Another player's monster: one that fought another player (WorldState::othersFight, not of `party`)
 // within kTakenMs and neither we hit it nor it us within as long - left out; the plants and the mushrooms (plant)
 // left out; the MVPs (`ranks` 2), then the bosses (1) before the rest, the hitting ones and the nearest within each
+// 3.0.27-beta.11 (RO Classic+ idea 10; the owner 16.12 «можно сделать все»): [interface] target_skip_passive - the
+// monsters that do not attack first (mob_db mode without 0x04: `passive` by class) left out unless we hit them or
+// they hit us within kTakenMs; [interface] target_after_kill - the target killed: the nearest monster no other player
+// fights chosen (Controller, not attacked)
 struct TargetRules {
     bool skipTaken = false;
     bool skipPlants = false;
     bool bossesFirst = false;
-    bool any() const { return skipTaken || skipPlants || bossesFirst; }
+    bool skipPassive = false;
+    bool afterKill = false;
+    bool any() const { return skipTaken || skipPlants || bossesFirst || skipPassive || afterKill; }
 };
 constexpr uint32_t kTakenMs = 10000;
 struct TargetFilter {
     TargetRules rules;
     const std::unordered_map<uint16_t, int>* ranks = nullptr;  // a monster's class -> 1 a boss, 2 an MVP
     const std::vector<uint32_t>* party = nullptr;              // the party's accounts
+    const std::unordered_set<uint16_t>* passive = nullptr;     // 3.0.27-beta.11: the classes that do not attack first
 };
 // uAthena's plants (mob_db mode 0x40) that are plants or mushrooms: 1078-1085, 1182 Thief Mushroom, 1750 Red Plant,
 // 1934-1936 the flowers (the crystals, the chests, the eggs and the event ones there stay targets)

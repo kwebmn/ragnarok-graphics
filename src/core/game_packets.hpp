@@ -185,6 +185,10 @@ struct PartyPos {
 struct ActorInfo {
     uint32_t id = 0;
     int hp = -1;  // per cent; -1 none (a character's party name)
+    // 3.0.27-beta.11 (idea 9, the names on the screen): its name (the game's code page) and a monster's «Lv. N»
+    // (0 none)
+    std::string name;
+    int lv = 0;
 };
 // 3.0.11-beta.256 (the NPC concept, stage 2): a unit's name - 0x0095 <id>.L <name>.24B (an NPC's, a monster's),
 // 0x0195's first name too; in the game's code page

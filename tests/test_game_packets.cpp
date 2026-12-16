@@ -394,11 +394,12 @@ TEST(game_packets_a_monsters_name_line_brings_its_hp) {
     packets::Event e = packets::parse(p.data(), p.size());
     const auto* a = std::get_if<packets::ActorInfo>(&e);
     CHECK(a != nullptr && a->id == 110000042u && a->hp == 57);
+    CHECK(a != nullptr && a->name == "Eggyra" && a->lv == 24);  // 3.0.27-beta.11 (idea 9): the names on the screen
     std::fill(p.begin() + 30, p.begin() + 54, uint8_t(0));
     putText(p, 30, "Knights of Prontera");
     e = packets::parse(p.data(), p.size());
     a = std::get_if<packets::ActorInfo>(&e);
-    CHECK(a != nullptr && a->hp == -1);
+    CHECK(a != nullptr && a->hp == -1 && a->lv == 0 && a->name == "Eggyra");
     CHECK(std::holds_alternative<std::monostate>(packets::parse(p.data(), 101)));  // cut short
 }
 

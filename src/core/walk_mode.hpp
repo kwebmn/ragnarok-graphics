@@ -37,7 +37,10 @@ enum class Act : uint8_t {
 // 3.0.18-beta.209 (stage 3): the walk mode's quick actions - Space attack (the pad's one button: the target, else
 // loot beside, else the nearest monster, else the NPC near), F pick up, R talk, C sit, Tab / Shift+Tab the next /
 // the previous target, Q / E the camera turned, 1-9 the shown bar row's slots
-enum class Do : uint8_t { None, Attack, Pickup, Talk, Sit, NextTarget, PrevTarget, CameraLeft, CameraRight, Slot };
+// (3.0.27-beta.11, RO Classic+ idea 10: G / Shift+G the next / the previous friend - you, the party, the players)
+enum class Do : uint8_t {
+    None, Attack, Pickup, Talk, Sit, NextTarget, PrevTarget, CameraLeft, CameraRight, Slot, NextFriend, PrevFriend
+};
 
 // (3.0.24-beta.55: the toggle's key the player's - core/key_binds, ` by default)
 

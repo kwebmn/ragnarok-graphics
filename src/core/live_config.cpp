@@ -745,7 +745,15 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("target_skip_plants", &Config::targetSkipPlants);    // 3.0.27-beta.10 (#291)
     flagAtOnce("target_bosses_first", &Config::targetBossesFirst);  // 3.0.27-beta.10 (#291)
     flagAtOnce("heal_lowest", &Config::healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
+    flagAtOnce("target_skip_passive", &Config::targetSkipPassive);  // 3.0.27-beta.11 (idea 10)
+    flagAtOnce("target_after_kill", &Config::targetAfterKill);      // 3.0.27-beta.11 (idea 10)
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
+    flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
+    flagAtOnce("names_npcs", &Config::namesNpcs);
+    flagAtOnce("names_players", &Config::namesPlayers);
+    flagAtOnce("names_pets", &Config::namesPets);
+    flagAtOnce("corner_clock", &Config::cornerClock);  // 3.0.27-beta.11 (idea 14): the clock under the minimap
+    flagAtOnce("server_position", &Config::serverPosition);  // 3.0.27-beta.11 (idea 20): where the server has us
     if (file.hotbarSupplies != running.hotbarSupplies) {  // 3.0.16-beta.8: the supplies over the hotbar, at once
         u.applied.push_back(change("hotbar_supplies", flag(running.hotbarSupplies), flag(file.hotbarSupplies)));
         n.hotbarSupplies = file.hotbarSupplies;
@@ -905,6 +913,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     if (file.cameraTilt != running.cameraTilt) {  // 3.0.13-beta.5
         u.applied.push_back(change("camera tilt", running.cameraTilt, file.cameraTilt));
         n.cameraTilt = file.cameraTilt;
+    }
+    if (file.cameraSmooth != running.cameraSmooth) {  // 3.0.27-beta.11 (RO Classic+ idea 19): the camera's glide
+        u.applied.push_back(change("camera smooth", flag(running.cameraSmooth), flag(file.cameraSmooth)));
+        n.cameraSmooth = file.cameraSmooth;
     }
     // 3.0.24-beta.64 (the full check over the MCP, 29.11 - «not taken» on the laptop): the free camera's speed and
     // smoothness at once as Alt+O says (view3d.cpp reads them each frame); the game windows' count «Грати» starts -
@@ -1128,6 +1140,7 @@ bool appliesNow(const std::string& k) {
            k == "camera.zoom_limit" ||        // 3.0.4-beta.17
            k == "camera.remember" ||          // 3.0.11-beta.184
            k == "camera.tilt" ||              // 3.0.13-beta.5
+           k == "camera.smooth" ||            // 3.0.27-beta.11 (RO Classic+ idea 19)
            k.compare(0, 7, "view3d.") == 0 ||  // 3.0.19-beta.10
            k == "buffs.timers" ||              // 3.0.4-beta.6
            k.compare(0, 11, "connection.") == 0;  // 3.0.11-beta.148: the way onto a map

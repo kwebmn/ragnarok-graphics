@@ -24,6 +24,10 @@ bool recent(std::optional<uint32_t> ms, uint32_t nowMs) {
 bool leftOut(const WorldState& world, uint32_t id, const Actor& a, uint32_t nowMs, const TargetFilter* f) {
     if (!f) return false;
     if (f->rules.skipPlants && plant(a.cls)) return true;
+    // 3.0.27-beta.11 (idea 10): a monster that does not attack first, unless it fights us
+    if (f->rules.skipPassive && f->passive && f->passive->count(a.cls) != 0 && !recent(world.lastHitMs(id), nowMs) &&
+        !recent(world.hitMeMs(id), nowMs))
+        return true;
     if (!f->rules.skipTaken) return false;
     const std::optional<WorldState::Fight> fight = world.othersFight(id);
     if (!fight || !recent(fight->ms, nowMs)) return false;

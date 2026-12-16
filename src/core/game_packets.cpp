@@ -16,6 +16,15 @@ std::string name(const uint8_t* p, size_t at) {
 }
 
 // 3.0.11-beta.95: the per cent in a monster's name line «Lv. 24 | HP: 57%» (or «HP: 1234/5678»); -1 none
+// 3.0.27-beta.11 (idea 9): show_mob_info's «Lv. 24 | HP: 57%» - the level; 0 none
+int lvOf(const std::string& s) {
+    const size_t at = s.find("Lv. ");
+    if (at == std::string::npos) return 0;
+    int v = 0;
+    for (size_t i = at + 4; i < s.size() && s[i] >= '0' && s[i] <= '9' && v < 10000; ++i) v = v * 10 + (s[i] - '0');
+    return v;
+}
+
 int hpOf(const std::string& s) {
     const size_t at = s.find("HP: ");
     if (at == std::string::npos) return -1;
@@ -137,7 +146,7 @@ Event parse(const uint8_t* p, size_t size) {
             return ActorName{rd32(p, 2), name(p, 6)};
         case 0x0195:  // 3.0.11-beta.95: a unit's name line - a monster's HP % in its party's place
             if (size < 102) return {};
-            return ActorInfo{rd32(p, 2), hpOf(name(p, 30))};
+            return ActorInfo{rd32(p, 2), hpOf(name(p, 30)), name(p, 6), lvOf(name(p, 30))};
         case 0x011a:
             if (size < 15) return {};
             return SkillCast{rd16(p, 2), rd16(p, 4), rd32(p, 6), rd32(p, 10)};

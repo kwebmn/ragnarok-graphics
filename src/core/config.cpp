@@ -316,7 +316,9 @@ Config classicLook(Config c) {
                     &c.refineChance,     &c.tamingChance,     &c.pharmacyChance,   &c.smartCast,
                     &c.monsterCasts,  // 3.0.27-beta.9 (#293)
                     &c.targetSkipTaken,  &c.targetSkipPlants, &c.targetBossesFirst, &c.healLowest,  // .27-beta.10
-                    &c.partyMarks})
+                    &c.partyMarks,  &c.namesMonsters, &c.namesNpcs, &c.namesPlayers, &c.namesPets,  // .27-beta.11
+                    &c.cornerClock,      &c.serverPosition,   &c.cameraSmooth,     &c.targetSkipPassive,
+                    &c.targetAfterKill})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -981,10 +983,26 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.targetSkipPlants);
         } else if (key == "interface.target_bosses_first") {
             setBool(val, c.targetBossesFirst);
+        } else if (key == "interface.target_skip_passive") {  // 3.0.27-beta.11 (idea 10): not the passive ones
+            setBool(val, c.targetSkipPassive);
+        } else if (key == "interface.target_after_kill") {  // 3.0.27-beta.11 (idea 10): the next after a kill
+            setBool(val, c.targetAfterKill);
         } else if (key == "interface.heal_lowest") {  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
             setBool(val, c.healLowest);
         } else if (key == "interface.party_marks") {  // 3.0.27-beta.10 (#292): the party's marks
             setBool(val, c.partyMarks);
+        } else if (key == "interface.names_monsters") {  // 3.0.27-beta.11 (idea 9): every actor's name on the screen
+            setBool(val, c.namesMonsters);
+        } else if (key == "interface.names_npcs") {
+            setBool(val, c.namesNpcs);
+        } else if (key == "interface.names_players") {
+            setBool(val, c.namesPlayers);
+        } else if (key == "interface.names_pets") {
+            setBool(val, c.namesPets);
+        } else if (key == "interface.corner_clock") {  // 3.0.27-beta.11 (idea 14): the clock under the minimap
+            setBool(val, c.cornerClock);
+        } else if (key == "interface.server_position") {  // 3.0.27-beta.11 (idea 20): where the server has us
+            setBool(val, c.serverPosition);
         } else if (key == "interface.party_buffs") {  // 3.0.25-beta.24: the party panel's buffs
             if (val == "all") c.partyBuffs = PartyBuffs::All;
             if (val == "mine") c.partyBuffs = PartyBuffs::Mine;
@@ -1084,6 +1102,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.cameraIndoor);
         } else if (key == "camera.zoom_limit") {  // 3.0.4-beta.17
             setBool(val, c.cameraZoomLimit);
+        } else if (key == "camera.smooth") {  // 3.0.27-beta.11 (RO Classic+ idea 19)
+            setBool(val, c.cameraSmooth);
         } else if (key == "camera.remember") {  // 3.0.11-beta.184
             setBool(val, c.cameraRemember);
         } else if (key == "camera.tilt") {  // 3.0.13-beta.5
