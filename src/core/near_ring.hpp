@@ -75,6 +75,12 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,
              const std::vector<uint8_t>* oursHealed = nullptr);
 // A piece's middle from ours in world units, as merge places its cells (rounded to the ground's cells) - its models'
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
+// 3.0.27-beta.8 (worldplace's landing rule: a neighbour's painted border past its portal lies over ours): the owner of
+// m's cell under (x, z) - a place of our world, our middle at 0 (world units, +z north): ours -1, a piece its index
+// (Merged::owner), -2 none or off the grid
+int ownerAt(const Merged& m, const gnd::Ground& ours, float x, float z);
+// the index of m's cell under (x, z) (as ownerAt), -1 off the grid
+long cellOf(const Merged& m, const gnd::Ground& ours, float x, float z);
 // Its lift to this map's level (the far horizon's rule): two maps with water, the neighbour's ground a third under its
 // own - by their waters; else by their ground's medians
 // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы» - its land neighbours lowered 65-80 by
@@ -88,7 +94,12 @@ constexpr float kWetSide = 0.25f;
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
              float theirLevel, float dx = 0.0f, float dz = 0.0f);
 // The neighbours' corners within `cells` of this map's place eased (smoothstep) from its edge's heights to their own
-void stitch(Merged& m, int cells);
+// 3.0.27-beta.8: `moved` (when given) out - each merged cell's change of its mean height (+y down: its models with it)
+void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr);
+// 3.0.27-beta.8 (worldplace's landing rule: our seam meets a neighbour's walked land 20-70 cells into it - the
+// makers' border no longer between, softenBorders' slope of it hidden under ours): the stitch's width then, with
+// [view3d] ease_seams (kStitch without)
+constexpr int kStitchLanding = 16;
 // The merged ground with this map's own cells taken away (no top, no walls): the ring alone
 gnd::Ground ringOnly(const Merged& m);
 // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river - pay_fild07's plateau's wall down to its open

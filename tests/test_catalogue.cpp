@@ -198,12 +198,22 @@ TEST(catalogue_feeds_the_interface_sections) {
 // row says about itself
 TEST(catalogue_the_laboratory_lists_the_trials_by_area) {
     const std::vector<catalogue::LabSection> lab = catalogue::trials();
-    // 3.0.26-beta.31 (the owner 15.12: «ок» on the verdicts): RTX Remix («Швидкість і екран») the one trial left
-    CHECK_EQ(lab.size(), size_t(1));
-    if (lab.size() != 1) return;
-    CHECK(lab[0].area == catalogue::Area::Speed);
-    CHECK_EQ(int(lab[0].rows.size()), 1);
-    CHECK_EQ(lab[0].rows[0]->key, std::string("renderer.remix"));
+    // 3.0.26-beta.31 (the owner 15.12: «ок» on the verdicts): RTX Remix («Швидкість і екран») the one trial left;
+    // 3.0.27-beta.8 (the owner 16.12 «а»): the seams by the portals («3D-режим») - the old rule a switch to compare
+    CHECK_EQ(lab.size(), size_t(2));
+    const auto section = [&](catalogue::Area a) -> const catalogue::LabSection* {
+        for (const catalogue::LabSection& s : lab)
+            if (s.area == a) return &s;
+        return nullptr;
+    };
+    const catalogue::LabSection* speed = section(catalogue::Area::Speed);
+    const catalogue::LabSection* view3d = section(catalogue::Area::View3d);
+    CHECK(speed && view3d);
+    if (!speed || !view3d) return;
+    CHECK_EQ(int(speed->rows.size()), 1);
+    CHECK_EQ(speed->rows[0]->key, std::string("renderer.remix"));
+    CHECK_EQ(int(view3d->rows.size()), 1);
+    CHECK_EQ(view3d->rows[0]->key, std::string("view3d.seams_by_portals"));
     int listed = 0, trials = 0;
     for (const catalogue::LabSection& s : lab)
         for (const catalogue::Row* r : s.rows) {
@@ -495,7 +505,9 @@ TEST(catalogue_trials_decided_for_3_0_21) {
     std::vector<std::string> trials;
     for (const catalogue::LabSection& s : catalogue::trials())
         for (const catalogue::Row* r : s.rows) trials.push_back(r->key);
-    CHECK(trials == (std::vector<std::string>{"renderer.remix"}));  // 3.0.26-beta.31: the verdicts of 15.12
+    std::sort(trials.begin(), trials.end());
+    // 3.0.26-beta.31: the verdicts of 15.12; 3.0.27-beta.8: the seams by the portals
+    CHECK(trials == (std::vector<std::string>{"renderer.remix", "view3d.seams_by_portals"}));
 }
 
 // 3.0.24-beta.19 (the themes): the theme a basic row of its own group, first on «Інтерфейс»; the groups and the
