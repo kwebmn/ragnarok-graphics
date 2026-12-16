@@ -1008,6 +1008,18 @@ struct Config {
     // 3.0.11-beta.77 (the owner: «чтобы без быстрых кнопок можно было двигать, чтобы сразу все мышкой»): [interface]
     // lock_layout - the new interface's parts kept where they are: no dragging, no sizing grip (win/hud_edit); off
     bool lockLayout = false;
+    // 3.0.27-beta.14 (RO Classic+ idea 11: «Раскладки интерфейса. Сетка и прилипание в «Interface layout»; заглушки для
+    // частей, которых сейчас нет; сохранить и передать раскладку файлом; своя раскладка для геймпада, включается сама;
+    // с геймпадом всё на четверть крупнее»): [interface] layout_grid - «Розміщення інтерфейсу»'s grid the parts stand
+    // on, layout_grid_step game pixels apart (8-64); layout_placeholders - a frame for each part not on the screen yet;
+    // layout_file - the layout's file last saved or taken (uaro-graphics\ui\layouts); pad_layout - the controller's
+    // own layout while it is played with; pad_bigger - the interface a quarter larger then (core/pad_layout). Off
+    bool layoutGrid = false;
+    int layoutGridStep = 32;
+    bool layoutPlaceholders = false;
+    std::string layoutFile;
+    bool padLayout = false;
+    bool padBigger = false;
     // 3.0.11-beta.78 (the owner: «на панели скилов не те скилы появляются, с других аккаунтов, плюс появляются те
     // которых на чаре нету»): [interface] hotbar_per_character - each character's own hotkeys bar, kept by the driver
     // (the game keeps one by the selection screen's place, every account's alike - win/hotbar); on

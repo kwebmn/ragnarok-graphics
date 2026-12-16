@@ -354,6 +354,20 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceDropHighlight, Text::InterfaceDropHighlightHint, ""},  // 3.0.11-beta.283
         {"interface", "layout_per_char", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
          Text::InterfaceLayoutPerChar, Text::InterfaceLayoutPerCharHint, ""},  // 3.0.11-beta.288
+        // 3.0.27-beta.14 (RO Classic+ idea 11): the layout's grid, the parts not shown framed, its file; the
+        // controller's own layout and size
+        {"interface", "layout_grid", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceLayoutGrid, Text::InterfaceLayoutGridHint, ""},
+        {"interface", "layout_grid_step", Page::Interface, Control::Slider, 8, 64, 8, {}, {},
+         Text::InterfaceLayoutGridStep, Text::InterfaceLayoutGridStepHint, " px"},
+        {"interface", "layout_placeholders", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceLayoutPlaceholders, Text::InterfaceLayoutPlaceholdersHint, ""},
+        {"interface", "layout_file", Page::Interface, Control::Line, 0, 0, 0, {}, {}, Text::InterfaceLayoutFile,
+         Text::InterfaceLayoutFileHint, ""},
+        {"interface", "pad_layout", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfacePadLayout, Text::InterfacePadLayoutHint, ""},
+        {"interface", "pad_bigger", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfacePadBigger, Text::InterfacePadBiggerHint, ""},
         {"interface", "homun_ai", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceHomunAi, Text::InterfaceHomunAiHint, ""},  // 3.0.11-beta.290
         {"interface", "homun_aggressive", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
@@ -1971,6 +1985,12 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.boss_frame") return c.bossFrame ? "1" : "0";                 // 3.0.27-beta.12 (idea 17)
     if (k == "interface.short_numbers") return c.shortNumbers ? "1" : "0";           // 3.0.27-beta.12 (idea 15)
     if (k == "interface.miss_hidden") return c.missHidden ? "1" : "0";               // 3.0.27-beta.12 (idea 15)
+    if (k == "interface.layout_grid") return c.layoutGrid ? "1" : "0";  // 3.0.27-beta.14 (idea 11)
+    if (k == "interface.layout_grid_step") return std::to_string(c.layoutGridStep);
+    if (k == "interface.layout_placeholders") return c.layoutPlaceholders ? "1" : "0";
+    if (k == "interface.layout_file") return c.layoutFile.empty() ? "auto" : c.layoutFile;
+    if (k == "interface.pad_layout") return c.padLayout ? "1" : "0";
+    if (k == "interface.pad_bigger") return c.padBigger ? "1" : "0";
     if (k == "interface.own_colours") return c.ownColours ? "1" : "0";  // 3.0.27-beta.14 (idea 13)
     if (k == "interface.colour_role") return c.colourRole;
     if (k == "interface.theme_file") return c.themeFile.empty() ? "auto" : c.themeFile;

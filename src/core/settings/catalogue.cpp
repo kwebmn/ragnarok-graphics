@@ -90,6 +90,7 @@ const EffectNeed kEffectNeeds[] = {
     {"interface.party_buffs", "interface.party"},  // 3.0.25-beta.24: the buffs stand on the party panel
     {"interface.party_frames", "interface.party"},  // 3.0.27-beta.13: the frames put out of the party panel
     {"interface.colour_role", "interface.own_colours"},  // 3.0.27-beta.14 (idea 13): the own colours' palette
+    {"interface.layout_grid_step", "interface.layout_grid"},  // 3.0.27-beta.14 (idea 11): the grid's step
     {"effects.season_road_ripples", "effects.season_snow_ripples"},  // 3.0.25-beta.44: a part of the ripples
     {"effects.season_halo", "effects.season_snow"},  // 3.0.26-beta.19: gold where the snow lies
     // 3.0.25-beta.46: the sleigh's parts; its bells one of the world's sounds
@@ -234,7 +235,11 @@ std::vector<Group> build() {
                          D("interface.item_windows"), D("interface.panel_opacity"),
                          D("interface.window_opacity"), D("interface.animations"), D("interface.uaui_motion"),
                          D("interface.uaui_effects"), D("interface.cursor"),
-                         D("interface.layout_per_char"), D("interface.pack_icons"), D("interface.low_hp_edge"),
+                         D("interface.layout_per_char"),
+                         // 3.0.27-beta.14 (RO Classic+ idea 11): the layouts - grid, frames, file, the controller's
+                         D("interface.layout_grid"), D("interface.layout_grid_step", "interface.layout_grid"),
+                         D("interface.layout_placeholders"), D("interface.layout_file"), D("interface.pad_layout"),
+                         D("interface.pad_bigger"), D("interface.pack_icons"), D("interface.low_hp_edge"),
                          D("interface.element_colours"), D("interface.refine_chance"),  // 3.0.25-beta.23
                          D("interface.gear_bonuses"),  // 3.0.27-beta.13 (idea 18)
                          B("interface.reference"), D("interface.settings_full"),
@@ -751,6 +756,9 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.party_buffs") parts.push_back(tr(l, Text::WhyPartyBuffs));          // 3.0.25-beta.24
     if (r.key == "interface.party_frames") parts.push_back(tr(l, Text::WhyPartyFrames));        // 3.0.27-beta.13
     if (r.key == "interface.own_colours") parts.push_back(tr(l, Text::WhyOwnColours));          // 3.0.27-beta.14
+    if (r.key == "interface.layout_grid" || r.key == "interface.layout_placeholders")
+        parts.push_back(tr(l, Text::WhyLayouts));  // 3.0.27-beta.14 (idea 11)
+    if (r.key == "interface.pad_layout" || r.key == "interface.pad_bigger") parts.push_back(tr(l, Text::WhyPadLayout));
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;
