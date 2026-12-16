@@ -1319,6 +1319,9 @@ struct Config {
     // [interface] short_numbers (12K for 12345, a K in the digits' style), miss_hidden (the game's own /miss),
     // number_opacity (30-100 %, every number's frame), number_motion (game, up, side, scatter); the game's by default
     bool shortNumbers = false, missHidden = false;
+    // 3.0.27-beta.13 (RO Classic+ idea 16): a party member's own frame anywhere on the screen - a right click on its
+    // row in the party's panel puts it out (core/party_frames, win/party_frames)
+    bool partyFrames = false;
     int numberOpacity = 100;
     NumberMotion numberMotion = NumberMotion::Game;
     // 3.0.27-beta.10 (#292, RO Classic+'s party pings): [interface] party_marks - the middle button sends the party a

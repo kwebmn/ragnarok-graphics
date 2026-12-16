@@ -273,6 +273,52 @@ select selectbox option:checked { color: #e6cb8a; }
 .pp .cell .name { left: 23dp; top: 3dp; height: 15dp; line-height: 15dp; font-size: 11.5dp; }
 .pp .cell .bar { left: 23dp; right: 3dp; top: 20dp; height: 4dp; }
 .pp .cell .bar .fill { height: 4dp; }
+/* 3.0.27-beta.13 (RO Classic+ idea 16): a party member's own frame (win/party_frames) - the panel's row on its own
+   glass: the HP bar taller with its numbers over it, the buffs under it with their time */
+.pf { position: absolute; font-family: Plex; color: #eceff5; transform-origin: 0 0; }
+.pf .glass { display: block; position: relative; width: 196dp; height: 44dp; border-radius: 9dp; border: 1dp #ffffff17;
+             background-color: #10141ccc; cursor: pointer; }
+.pf .glass.buffs { height: 64dp; }
+.pf .glass.low { background-color: #e5534b1a; border-color: #e5534bd9; }
+.pf .glass.target { background-color: #c9a55b14; border-color: #c9a55be6; }
+.pf .glass.chosen { background-color: #c9a55b38; border-color: #c9a55b; border-width: 2dp; }
+.pf .glass.dead { background-color: #3a14148c; border-color: #e5534b99; }
+.pf .glass.alarm { background-color: #e5534b4d; border-color: #e5534b; border-width: 2dp; }
+.pf .face { position: absolute; left: 6dp; top: 7dp; width: 28dp; height: 28dp; border-radius: 14dp;
+            background-color: #1b1d24; }
+.pf .face img { width: 28dp; height: 28dp; }
+.pf .face.away img { opacity: 0.45; }
+.pf .letter { display: block; text-align: center; line-height: 28dp; font-size: 10.5dp; font-weight: bold;
+              color: #9aa3b5; }
+.pf .name { position: absolute; left: 40dp; top: 4dp; right: 24dp; height: 16dp; line-height: 16dp; font-size: 12.5dp;
+            font-weight: bold; white-space: nowrap; overflow: hidden; }
+.pf .name.bad { color: #ff9a8f; }
+.pf .name.away { color: #9aa3b5; }
+.pf .after { font-size: 11dp; font-weight: normal; color: #9aa3b5; margin-left: 5dp; }
+.pf .after.cast { color: #7fc4ff; }
+.pf .x { position: absolute; right: 3dp; top: 3dp; width: 18dp; height: 18dp; border-radius: 5dp; cursor: pointer; }
+.pf .x:hover { background-color: #ffffff18; }
+.pf .bar { position: absolute; left: 40dp; right: 7dp; top: 22dp; height: 14dp; border-radius: 4dp;
+           background-color: #00000080; }
+.pf .bar .fill { display: block; height: 14dp; border-radius: 4dp; background-color: #5bd36c; }
+.pf .bar .fill.bad { background-color: #e5534b; }
+.pf .hp { position: absolute; left: 0; right: 0; top: 0; height: 14dp; line-height: 14dp; text-align: center;
+          font-size: 10.5dp; font-weight: bold; color: #ffffff; font-effect: outline(2px #000000d9); }
+.pf .hp.muted { color: #c3c9d6; font-weight: normal; }
+.pf .hp.bad { color: #ffd6d1; }
+.pf .castline { position: absolute; left: 40dp; right: 7dp; top: 38dp; height: 2.5dp; border-radius: 1dp;
+                background-color: #00000073; }
+.pf .castline .fill { display: block; height: 2.5dp; background-color: #7fc4ff; }
+.pf .bufrow { position: absolute; left: 40dp; top: 42dp; white-space: nowrap; }
+.pf .buf { display: inline-block; position: relative; width: 17dp; height: 17dp; margin-right: 3dp;
+           border-radius: 3dp; }
+.pf .buf img { width: 17dp; height: 17dp; }
+.pf .buf.glow { border: 1.5dp #c9a55b; }
+.pf .buf .time { position: absolute; left: 0; top: 18dp; width: 17dp; height: 2dp; background-color: #00000080; }
+.pf .buf .time .fill { display: block; height: 2dp; background-color: #c9a55b; }
+.pf .buf .time .fill.end { background-color: #e5534b; }
+.pf .buf .secs { position: absolute; left: -3dp; bottom: -1dp; width: 23dp; text-align: center; font-size: 9dp;
+                 line-height: 10dp; font-weight: bold; color: #ffffff; font-effect: outline(2px #000000d9); }
 /* 3.0.18-beta.20: the buffs' column (win/buff_column) - the concept's v19_vbuffs_ab; places in the target's pixels */
 .bc { position: absolute; font-family: Plex; color: #eceff5; font-size: 1px; }
 .bc .slot { position: absolute; cursor: pointer; }

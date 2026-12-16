@@ -348,3 +348,21 @@ TEST(key_hints_the_chats_rows_choose_and_tabs_move) {
     CHECK_EQ(std::string(kh::keyOf(Moment::ChatChoose)), std::string("chat_choose"));
     CHECK(int(Moment::ChatChoose) < int(Moment::Sleigh));  // the sleigh's line after all the others
 }
+
+// 3.0.27-beta.13 (RO Classic+ idea 16): the pointer over the party panel's rows with [interface] party_frames on - a
+// right click puts the member's own frame out; 8 s as the most, learned at the first frame put out
+TEST(key_hints_a_right_click_puts_a_party_frame_out) {
+    kh::Now n;
+    CHECK(!has(kh::momentsOf(n), Moment::PartyFrames));
+    n.partyRows = true;
+    CHECK(has(kh::momentsOf(n), Moment::PartyFrames));
+    CHECK_EQ(keysOf(kh::partsOf(Moment::PartyFrames, n, settings::Lang::En)), std::string("[right click]"));
+    const std::vector<kh::Part> uk = kh::partsOf(Moment::PartyFrames, n, settings::Lang::Uk);
+    CHECK_EQ(keysOf(uk), std::string("[ПКМ]"));
+    CHECK(uk.size() == 1 && uk[0].words.find("рамка") != std::string::npos);
+    const std::vector<kh::Part> ru = kh::partsOf(Moment::PartyFrames, n, settings::Lang::Ru);
+    CHECK(!ru.empty() && !ru[0].words.empty());
+    CHECK_EQ(std::string(kh::keyOf(Moment::PartyFrames)), std::string("party_frames"));
+    CHECK_EQ(kh::capOf(Moment::PartyFrames), 8000u);
+    CHECK(int(Moment::PartyFrames) < int(Moment::Sleigh));  // the sleigh's line after all the others
+}

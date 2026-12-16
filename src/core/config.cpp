@@ -322,7 +322,7 @@ Config classicLook(Config c) {
                     &c.cornerClock,      &c.serverPosition,   &c.cameraSmooth,     &c.targetSkipPassive,
                     &c.targetAfterKill,  &c.headBarSelf,      &c.headBarsParty,    &c.headBarNumbers,
                     &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame,
-                    &c.shortNumbers,     &c.missHidden})
+                    &c.shortNumbers,     &c.missHidden,       &c.partyFrames})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -995,6 +995,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.shortNumbers);
         } else if (key == "interface.miss_hidden") {  // 3.0.27-beta.12 (idea 15): the game's own /miss
             setBool(val, c.missHidden);
+        } else if (key == "interface.party_frames") {  // 3.0.27-beta.13 (idea 16): a member's own frame
+            setBool(val, c.partyFrames);
         } else if (key == "interface.number_opacity") {  // 3.0.27-beta.12 (idea 15): never unseen
             int n = 0;
             if (toInt(val, -100000, 100000, n)) c.numberOpacity = std::clamp(n, 30, 100);

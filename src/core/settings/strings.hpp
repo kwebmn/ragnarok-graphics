@@ -1279,6 +1279,8 @@ enum class Text : uint16_t {
     InterfaceMissHiddenHint, InterfaceNumberOpacity, InterfaceNumberOpacityHint, InterfaceNumberMotion,
     InterfaceNumberMotionHint, InterfaceNumberMotionGame, InterfaceNumberMotionUp, InterfaceNumberMotionSide,
     InterfaceNumberMotionScatter, WhyDamageNumbers,
+    // 3.0.27-beta.13 (RO Classic+ idea 16): the party members' own frames
+    InterfacePartyFrames, InterfacePartyFramesHint, WhyPartyFrames, KeyHintPartyFrame, PartyFrameBack,
     Count
 };
 

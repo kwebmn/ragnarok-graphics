@@ -13,6 +13,8 @@
 #include "win/item_window.hpp"
 #include "win/log.hpp"
 #include "win/pad_hint.hpp"
+#include "win/party_frames.hpp"
+#include "win/party_panel.hpp"
 #include "win/paths.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/sleigh_key.hpp"
@@ -44,6 +46,7 @@ struct State {
     int lapseWas = 0;  // 3.0.22-beta.24: Ctrl+Shift+T's state the last frame
     uint32_t sleighCalls = 0;  // 3.0.25-beta.48: Ctrl+Shift+S's presses so far
     uint32_t copies = 0, puts = 0;  // 3.0.26-beta.7: the chat's chosen words copied, things put into its line
+    uint32_t framePuts = 0;  // 3.0.27-beta.13: the party members' frames put out so far
     bool chosenWas = false;  // 3.0.26-beta.11: words chosen in the chat's rows the last frame
     kh::Moment last = kh::Moment::Count;
     int told = 0;
@@ -108,6 +111,7 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         n.bagOpen = itemswin::shown();
         n.chatLine = chatwin::takesWords();
         n.chatRows = chatwin::pointerOverRows();  // 3.0.26-beta.10
+        n.partyRows = config.partyPanel && config.partyFrames && partywin::pointerOverRows();  // 3.0.27-beta.13
         n.smartCast = smartcastwin::on();  // 3.0.25-beta.24: and the usual view's wait for a target
         if (n.smartCast && !n.view3d) n.skillWait = smartcastwin::waitKind();
         std::array<bool, kh::kMoments> done{};
@@ -134,6 +138,9 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         // 3.0.26-beta.10: words chosen by the drag; 3.0.26-beta.11 (its «learned» line told again at every change
         // while they stayed chosen): when they come to be
         done[size_t(kh::Moment::ChatChoose)] = n.chatChosen && !s.chosenWas;
+        const uint32_t framePuts = partyframeswin::puts();  // 3.0.27-beta.13: a member's frame put out
+        done[size_t(kh::Moment::PartyFrames)] = framePuts != s.framePuts;
+        s.framePuts = framePuts;
         s.chosenWas = n.chatChosen;
         s.copies = copies, s.puts = puts;
         done[size_t(kh::Moment::ItemPicks)] =

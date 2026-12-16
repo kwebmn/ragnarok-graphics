@@ -39,6 +39,7 @@
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/minimap_proto.hpp"
+#include "win/party_frames.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -371,7 +372,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
  <div data-if="!folded && !compact">
   <div class="row" data-for="r, i : rows" data-class-buffs="r.buffs.size > 0" data-class-low="r.low"
        data-class-target="r.target" data-class-chosen="r.chosen" data-class-dead="r.dead"
-       data-class-alarm="r.alarm != ''" data-event-click="row(i)" data-attr-mi="i">
+       data-class-alarm="r.alarm != ''" data-event-click="row(i)" data-event-mousedown="rowright(i)" data-attr-mi="i">
    <div class="face" data-class-away="r.away"><img data-if="r.face != ''" data-attr-src="r.face"/><span class="letter" data-if="r.face == ''">{{r.letter}}</span></div>
    <span class="name" data-class-bad="r.bad" data-class-away="r.faint">{{r.name}}<img class="crown" data-if="r.leader" data-attr-src="crown"/><span
      class="after" data-class-cast="r.casting" data-if="r.after != ''">{{r.after}}</span></span>
@@ -386,7 +387,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   </div>
  </div>
  <div class="cells" data-if="!folded && compact"><div class="cell" data-for="r, i : rows" data-event-click="row(i)"
-   data-attr-mi="i">
+   data-event-mousedown="rowright(i)" data-attr-mi="i">
    <div class="face" data-class-away="r.away"><img data-if="r.face != ''" data-attr-src="r.face"/><span class="letter" data-if="r.face == ''">{{r.letter}}</span></div>
    <span class="name" data-class-bad="r.bad" data-class-away="r.faint">{{r.name}}</span>
    <div class="bar" data-if="r.bar"><span class="fill" data-class-bad="r.low" data-style-width="bars[i] + '%'"></span></div>
@@ -514,6 +515,15 @@ bool uiFrame(State& s) {
             });
             m.BindEventCallback("row", [](Rml::DataModelHandle, Rml::Event& e, const Rml::VariantList& a) {
                 if (!a.empty()) rowClicked(state(), a[0].Get<int>());
+                e.StopPropagation();
+            });
+            // 3.0.27-beta.13 (RO Classic+ idea 16): [interface] party_frames - a right press on a member's row puts its
+            // own frame out (win/party_frames), again takes it back
+            m.BindEventCallback("rowright", [](Rml::DataModelHandle, Rml::Event& e, const Rml::VariantList& a) {
+                if (a.empty() || e.GetParameter<int>("button", 0) != 1 || !partyframeswin::on()) return;
+                const State& s = state();
+                const int row = a[0].Get<int>();
+                if (row >= 0 && size_t(row) < s.rowsOf.size()) partyframeswin::toggle(s.rowsOf[size_t(row)]);
                 e.StopPropagation();
             });
 
@@ -786,9 +796,13 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         s.on = on;
         LOG_INFO("party: [interface] party = %d", on ? 1 : 0);
     }
+    // 3.0.18-beta.120: ✕; 3.0.27-beta.13 (idea 16): its members still read while frames of them are out
+    const bool closed = ownwin::closed(closedwin::Window::Party);
     if (!on || s.order.empty() || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !inGameWorld() ||
-        ownwin::closed(closedwin::Window::Party)) {  // 3.0.18-beta.120: ✕
+        (closed && !partyframeswin::any())) {
         hide(s);
+        s.members.clear();
+        s.rowsOf.clear();
         return;
     }
     readState(s);
@@ -905,6 +919,10 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         }
         for (size_t i = 0; i < s.members.size() && i < s.rowsOf.size(); ++i)
             s.members[i].alarm = s.alarmOn ? s.alarm.pulse(s.rowsOf[i], now) : 0;
+    }
+    if (closed) {  // 3.0.27-beta.13: only the frames show them
+        hide(s);
+        return;
     }
     const float scale = uistyle::partScale(k) * hudedit::sizeOf(hudlayout::Part::Party);  // 3.0.11-beta.75: its size
     s.k = float(k);
@@ -1053,6 +1071,42 @@ std::vector<MemberHp> membersHp() {  // 3.0.27-beta.12 (idea 8)
 bool inParty(uint32_t account) {
     State& s = state();
     return s.on && account && s.seats.count(account) != 0;
+}
+
+// ---- 3.0.27-beta.13 (RO Classic+ idea 16): the members' own frames (win/party_frames) read the panel's members ----
+
+bool memberOf(uint32_t account, pp::Member& out, int& hp, int& most) {
+    const State& s = state();
+    for (size_t i = 0; i < s.rowsOf.size() && i < s.members.size(); ++i) {
+        if (s.rowsOf[i] != account) continue;
+        out = s.members[i];
+        const auto it = s.seats.find(account);
+        hp = it != s.seats.end() ? it->second.hp : -1;
+        most = it != s.seats.end() ? it->second.most : 0;
+        return true;
+    }
+    return false;
+}
+
+std::vector<uint32_t> memberIds() { return state().rowsOf; }
+
+void pick(uint32_t account) {
+    State& s = state();
+    for (size_t i = 0; i < s.rowsOf.size(); ++i)
+        if (s.rowsOf[i] == account) rowClicked(s, int(i));
+}
+
+bool targeting() {  // as the panel's own: a skill waiting for its target, or the pad's support skill choosing
+    uint32_t mode = 0;
+    return waitingState(mode) != 0 || uapad::runtime::choosing() != 0;
+}
+
+bool pointerOverRows() {
+    const State& s = state();
+    if (!s.shown || !s.uiShown) return false;
+    for (Rml::Element* e = ui().doc.hoverIn(); e; e = e->GetParentNode())
+        if (e->IsClassSet("row") || e->IsClassSet("cell")) return true;
+    return false;
 }
 
 std::vector<OnMap> onMap(int faceSide) {
