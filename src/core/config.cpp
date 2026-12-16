@@ -286,6 +286,8 @@ Config classicLook(Config c) {
     c.newMinimap = false;
     c.buffs = BuffsLook::Off;
     c.numberStyle = NumberStyle::Game;  // 3.0.25-beta.25
+    c.numberOpacity = 100;  // 3.0.27-beta.12 (idea 15)
+    c.numberMotion = NumberMotion::Game;
     c.character = CharacterLook::Off;
     c.mobHp = MobHp::Off;
     c.targetRing = TargetRing::Off;
@@ -319,7 +321,8 @@ Config classicLook(Config c) {
                     &c.partyMarks,  &c.namesMonsters, &c.namesNpcs, &c.namesPlayers, &c.namesPets,  // .27-beta.11
                     &c.cornerClock,      &c.serverPosition,   &c.cameraSmooth,     &c.targetSkipPassive,
                     &c.targetAfterKill,  &c.headBarSelf,      &c.headBarsParty,    &c.headBarNumbers,
-                    &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame})
+                    &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame,
+                    &c.shortNumbers,     &c.missHidden})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -988,6 +991,18 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.targetOfTarget);
         } else if (key == "interface.boss_frame") {  // 3.0.27-beta.12 (idea 17): a boss's frame
             setBool(val, c.bossFrame);
+        } else if (key == "interface.short_numbers") {  // 3.0.27-beta.12 (idea 15): 12K for 12345
+            setBool(val, c.shortNumbers);
+        } else if (key == "interface.miss_hidden") {  // 3.0.27-beta.12 (idea 15): the game's own /miss
+            setBool(val, c.missHidden);
+        } else if (key == "interface.number_opacity") {  // 3.0.27-beta.12 (idea 15): never unseen
+            int n = 0;
+            if (toInt(val, -100000, 100000, n)) c.numberOpacity = std::clamp(n, 30, 100);
+        } else if (key == "interface.number_motion") {  // 3.0.27-beta.12 (idea 15): the numbers' way
+            if (val == "game") c.numberMotion = NumberMotion::Game;
+            if (val == "up") c.numberMotion = NumberMotion::Up;
+            if (val == "side") c.numberMotion = NumberMotion::Side;
+            if (val == "scatter") c.numberMotion = NumberMotion::Scatter;
         } else if (key == "interface.head_bar_self") {  // 3.0.27-beta.12 (idea 8): the bars over the heads
             setBool(val, c.headBarSelf);
         } else if (key == "interface.head_bars_party") {
@@ -1584,6 +1599,13 @@ const char* partyBuffsToken(PartyBuffs b) {
 
 const char* numberStyleToken(NumberStyle s) {
     return s == NumberStyle::Bold ? "bold" : s == NumberStyle::Gold ? "gold" : "game";
+}
+
+const char* numberMotionToken(NumberMotion m) {  // 3.0.27-beta.12
+    return m == NumberMotion::Up        ? "up"
+           : m == NumberMotion::Side    ? "side"
+           : m == NumberMotion::Scatter ? "scatter"
+                                        : "game";
 }
 
 const char* mobHpToken(MobHp m) {

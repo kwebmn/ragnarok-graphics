@@ -11573,6 +11573,43 @@ constexpr Entry kTexts[] = {
     {Text::TargetWhom, "hits {1}", "б'є {1}", "бьёт {1}"},
     {Text::TargetWhomYou, "you", "вас", "вас"},
     {Text::TargetCells, "{1} cells away", "за {1} кл.", "в {1} кл."},
+    // 3.0.27-beta.12 (RO Classic+ idea 15)
+    {Text::InterfaceSecDamageNumbers, "Damage numbers", "Цифри урону", "Цифры урона"},
+    {Text::InterfaceShortNumbers, "Big numbers short: 12K", "Великі числа коротко: 12K",
+     "Большие числа коротко: 12K"},
+    {Text::InterfaceShortNumbersHint,
+     "From 10 000 on, thousands and a K in the game's own digits: 12K for 12 345, 1234K for 1 234 567 (the game "
+     "itself stops at 999999)",
+     "Від 10 000 — тисячі й K цифрами самої гри: 12K замість 12 345, 1234K замість 1 234 567 (гра сама зупиняється "
+     "на 999999)",
+     "От 10 000 — тысячи и K цифрами самой игры: 12K вместо 12 345, 1234K вместо 1 234 567 (игра сама "
+     "останавливается на 999999)"},
+    {Text::InterfaceMissHidden, "No MISS", "Без MISS", "Без MISS"},
+    {Text::InterfaceMissHiddenHint,
+     "The game's own /miss: no MISS over the fighters while ticked; untick it and MISS shows again",
+     "Власне /miss гри: доки позначено, MISS над бійцями не видно; зніміть позначку — MISS знову видно",
+     "Собственный /miss игры: пока отмечено, MISS над бойцами не видно; снимите отметку — MISS снова видно"},
+    {Text::InterfaceNumberOpacity, "Opacity", "Непрозорість", "Непрозрачность"},
+    {Text::InterfaceNumberOpacityHint,
+     "How solid the damage numbers, MISS and Critical are: 100 % as in the game, less lets the fight show through",
+     "Наскільки щільні цифри урону, MISS і Critical: 100 % — як у грі, менше — бій видно крізь них",
+     "Насколько плотные цифры урона, MISS и Critical: 100 % — как в игре, меньше — бой видно сквозь них"},
+    {Text::InterfaceNumberMotion, "How they move", "Як рухаються", "Как двигаются"},
+    {Text::InterfaceNumberMotionHint,
+     "As in the game: an arc to the side that falls and bounces. Up: straight up, slowing. To the side: to the side "
+     "as in the game, without the fall. Scatter: each number its own way round the target. A critical hit rises as "
+     "in the game",
+     "Як у грі — дугою вбік, падає й відскакує. Вгору — прямо вгору, сповільнюючись. Убік — убік, як у грі, але без "
+     "падіння. Розлітаються — кожне число у свій бік навколо цілі. Критичний удар здіймається, як у грі",
+     "Как в игре — дугой в сторону, падает и отскакивает. Вверх — прямо вверх, замедляясь. В сторону — в сторону, "
+     "как в игре, но без падения. Разлетаются — каждое число в свою сторону вокруг цели. Критический удар "
+     "поднимается, как в игре"},
+    {Text::InterfaceNumberMotionGame, "As in the game", "Як у грі", "Как в игре"},
+    {Text::InterfaceNumberMotionUp, "Up", "Вгору", "Вверх"},
+    {Text::InterfaceNumberMotionSide, "To the side", "Убік", "В сторону"},
+    {Text::InterfaceNumberMotionScatter, "Scatter", "Розлітаються", "Разлетаются"},
+    {Text::WhyDamageNumbers, "Off until you choose: the numbers as in the game",
+     "Вимкнено, доки не оберете: цифри як у грі", "Выключено, пока не выберете: цифры как в игре"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

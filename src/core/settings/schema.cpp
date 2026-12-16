@@ -486,6 +486,16 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceTargetOfTarget, Text::InterfaceTargetOfTargetHint, ""},  // 3.0.27-beta.12 (idea 17)
         {"interface", "boss_frame", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceBossFrame, Text::InterfaceBossFrameHint, ""},  // 3.0.27-beta.12 (idea 17)
+        {"interface", "short_numbers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceShortNumbers, Text::InterfaceShortNumbersHint, ""},  // 3.0.27-beta.12 (idea 15)
+        {"interface", "miss_hidden", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceMissHidden, Text::InterfaceMissHiddenHint, ""},  // 3.0.27-beta.12 (idea 15)
+        {"interface", "number_opacity", Page::Interface, Control::Slider, 30, 100, 10, {}, {},
+         Text::InterfaceNumberOpacity, Text::InterfaceNumberOpacityHint, " %"},  // 3.0.27-beta.12 (idea 15)
+        {"interface", "number_motion", Page::Interface, Control::Choice, 0, 0, 0, {"game", "up", "side", "scatter"},
+         {Text::InterfaceNumberMotionGame, Text::InterfaceNumberMotionUp, Text::InterfaceNumberMotionSide,
+          Text::InterfaceNumberMotionScatter},
+         Text::InterfaceNumberMotion, Text::InterfaceNumberMotionHint, ""},  // 3.0.27-beta.12 (idea 15)
         {"interface", "party_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, ""},  // 3.0.27-beta.10 (#292)
         {"interface", "names_monsters", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1942,6 +1952,10 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.head_bar_hide_full") return c.headBarHideFull ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
     if (k == "interface.target_of_target") return c.targetOfTarget ? "1" : "0";      // 3.0.27-beta.12 (idea 17)
     if (k == "interface.boss_frame") return c.bossFrame ? "1" : "0";                 // 3.0.27-beta.12 (idea 17)
+    if (k == "interface.short_numbers") return c.shortNumbers ? "1" : "0";           // 3.0.27-beta.12 (idea 15)
+    if (k == "interface.miss_hidden") return c.missHidden ? "1" : "0";               // 3.0.27-beta.12 (idea 15)
+    if (k == "interface.number_opacity") return std::to_string(c.numberOpacity);     // 3.0.27-beta.12 (idea 15)
+    if (k == "interface.number_motion") return numberMotionToken(c.numberMotion);    // 3.0.27-beta.12 (idea 15)
     if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)
     if (k == "interface.names_monsters") return c.namesMonsters ? "1" : "0";           // 3.0.27-beta.11 (idea 9)
     if (k == "interface.names_npcs") return c.namesNpcs ? "1" : "0";

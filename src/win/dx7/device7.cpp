@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/camera_solids.hpp"
+#include "core/damage_numbers.hpp"
 #include "core/device_caps.hpp"
 #include "core/foliage.hpp"
 #include "core/frame.hpp"
@@ -576,8 +577,12 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
     // 3.0.18-beta.178: [display] crisp_numbers - a damage digit's, Miss's, Critical's, Lucky's frame from its sharp
     // copy (win/sharp_frames): its texture and coordinates, the quad and its colours the game's; 3.0.25-beta.25:
     // [display] number_style - a digit from its edged copy, its quad grown by the edge, gold its colours ours
-    if (textures_[0] && (c.config.crispNumbers || c.config.numberStyle != NumberStyle::Game) &&
-        textures_[0]->anySpriteNumber() && setup.stage[0].texCoord == 0) {
+    // 3.0.27-beta.12 (RO Classic+ idea 15): [interface] number_opacity - every number's frame (the digits, MISS,
+    // Critical!!, the star, Lucky, the K) at its percent of the game's alpha, in a copy of the vertices
+    const bool numbersLooked = c.config.crispNumbers || c.config.numberStyle != NumberStyle::Game;
+    const int numberOpacity = c.enhanced() ? c.config.numberOpacity : 100;
+    if (textures_[0] && (numbersLooked || numberOpacity < 100) && textures_[0]->anySpriteNumber() &&
+        setup.stage[0].texCoord == 0) {
         const size_t stride = FrameRecord::stride(fvf);
         const auto* v = static_cast<const uint8_t*>(vertices);
         float u0 = 1e9f, v0 = 1e9f, u1 = -1e9f, v1 = -1e9f;
@@ -587,8 +592,26 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
             u0 = std::min(u0, uv[0]), u1 = std::max(u1, uv[0]), v0 = std::min(v0, uv[1]), v1 = std::max(v1, uv[1]);
         }
         int texW = 0, texH = 0;
-        if (const sprite_cells::Cell* n = textures_[0]->spriteNumberAt((u0 + u1) / 2, (v0 + v1) / 2, texW, texH))
-            win::sharpframes::swap(*n, texW, texH, cmd, setup, vertices, vertexCount, fvf, sharp_);
+        if (const sprite_cells::Cell* n = textures_[0]->spriteNumberAt((u0 + u1) / 2, (v0 + v1) / 2, texW, texH)) {
+            if (numbersLooked) win::sharpframes::swap(*n, texW, texH, cmd, setup, vertices, vertexCount, fvf, sharp_);
+            if (numberOpacity < 100 && (fvf == d3d7::FVF_TL1 || fvf == d3d7::FVF_TL2)) {
+                if (vertices != sharp_.data()) {  // the game's own: a copy first
+                    const auto* game = static_cast<const uint8_t*>(vertices);
+                    sharp_.assign(game, game + size_t(vertexCount) * stride);
+                    vertices = sharp_.data();
+                }
+                for (DWORD i = 0; i < vertexCount; ++i) {  // the diffuse colour's alpha, after x y z rhw
+                    uint8_t* const alpha = sharp_.data() + i * stride + 16 + 3;
+                    *alpha = dmgnum::alphaAt(*alpha, numberOpacity);
+                }
+                if (!numberOpacityTold_) {
+                    numberOpacityTold_ = true;
+                    LOG_INFO("damage numbers: a number's frame drawn at %d %% of its alpha ([interface] "
+                             "number_opacity)",
+                             numberOpacity);
+                }
+            }
+        }
     }
     if (sharpSpecks && !setup.ui)  // 3.0.18-beta.181: its specks from their copy (.184: every skill, every look)
         win::sharpspecks::swap(cmd, setup,
