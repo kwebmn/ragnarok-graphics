@@ -55,6 +55,9 @@
 #include "win/chat_wheel.hpp"
 #include "win/osk_window.hpp"
 #include "win/game_camera.hpp"
+#include "core/heal_pick.hpp"
+#include "core/char_status.hpp"
+#include "win/mob_hp.hpp"
 #include "win/ground_marks.hpp"
 #include "win/hotbar.hpp"
 #include "win/npc_talk.hpp"
@@ -118,6 +121,9 @@ struct State {
     HWND hwnd = nullptr;
     Config cfg;
     std::unique_ptr<Session> session;
+    TargetRules rules;        // 3.0.27-beta.10 (#291): targetRules
+    bool healLowest = false;  // 3.0.27-beta.10 (#291)
+    uint32_t ranksGen = 0;    // the bosses' table the session's controller has (mobhpwin::classRanks), 0 none
     Pads pad;  // 0.6: Xbox or Sony
     bool npcSupported = false;  // 0.7: the NPC windows are read and answered in the client's memory
     std::string shownHint;
@@ -1574,6 +1580,14 @@ void tick() {
     else
         s.session->setClientTurn(std::nullopt);
     s.session->setFriends(uagfx::win::partywin::hereIds());  // 3.0.11-beta.85: whom a support skill may go on
+    if (s.healLowest) {  // 3.0.27-beta.10 (#291): heal_lowest's HP per cents - the party panel's, the character's own
+        std::unordered_map<uint32_t, int> hp;
+        for (const uagfx::healpick::Member& m : uagfx::win::partywin::healMembers()) hp[m.id] = m.percent;
+        uagfx::charstatus::Status st;
+        if (uagfx::win::readOwnStatus(st) && st.hpMost > 0)
+            hp[s.session->world().selfId()] = st.hp <= 0 ? 0 : int(int64_t(st.hp) * 100 / int64_t(st.hpMost));
+        s.session->control().setPartyHp(std::move(hp));
+    }
     lookAndGround(now);  // 3.0.11-beta.88
     PadState padIn = pad;
     if (talk && s.talkDown && s.talkOwned) padIn.buttons = uint16_t(padIn.buttons & ~talk);  // .214: not yet a tap
@@ -1847,6 +1861,9 @@ void init() {
         for (const std::string& line : moved) LOG_INFO("%s", line.c_str());
         s.gameThread = GetCurrentThreadId();
         s.session = std::make_unique<Session>(s.cfg);
+        s.session->control().setTargetRules(s.rules);  // 3.0.27-beta.10 (#291)
+        s.session->control().setHealLowest(s.healLowest);
+        s.ranksGen = 0;
         if (!s.cfg.enabled) LOG_INFO("starts switched off ([general] enabled = 0); press Back to switch on");
         if (s.cfg.backgroundSleepMs > 0) s.sleepWhenOn = s.cfg.backgroundSleepMs;
         const Profiles layouts = parseProfiles(readFile(s.bindsPath));
@@ -2224,7 +2241,33 @@ std::unordered_map<uint32_t, int>& hurtNow() {  // 3.0.24-beta.118: hurt's per c
 
 std::vector<uint32_t> targetOrder() {
     if (!worldKnown()) return {};
-    return uapad::targetOrder(S().session->world(), GetTickCount(), {}, &hurtNow());
+    const TargetFilter f = S().session->control().targetFilter();  // 3.0.27-beta.10 (#291): the rules
+    return uapad::targetOrder(S().session->world(), GetTickCount(), {}, &hurtNow(), f.rules.any() ? &f : nullptr);
+}
+
+void targetRules(bool skipTaken, bool skipPlants, bool bossesFirst, bool healLowest) {  // 3.0.27-beta.10 (#291)
+    State& s = S();
+    TargetRules r;
+    r.skipTaken = skipTaken;
+    r.skipPlants = skipPlants;
+    r.bossesFirst = bossesFirst;
+    if (r.skipTaken != s.rules.skipTaken || r.skipPlants != s.rules.skipPlants ||
+        r.bossesFirst != s.rules.bossesFirst || healLowest != s.healLowest)
+        LOG_INFO("targets: [interface] target_skip_taken = %d, target_skip_plants = %d, target_bosses_first = %d, "
+                 "heal_lowest = %d", int(skipTaken), int(skipPlants), int(bossesFirst), int(healLowest));
+    s.rules = r;
+    s.healLowest = healLowest;
+    if (!healthy() || !s.session) return;
+    Controller& c = s.session->control();
+    c.setTargetRules(r);
+    c.setHealLowest(healLowest);
+    if (!bossesFirst) return;
+    uint32_t generation = 0;
+    const std::unordered_map<uint16_t, int>& ranks = uagfx::win::mobhpwin::classRanks(generation);
+    if (generation != 0 && generation != s.ranksGen) {
+        c.setRanks(ranks);
+        s.ranksGen = generation;
+    }
 }
 
 bool slotKnown(int slot) {

@@ -459,6 +459,16 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfacePharmacyChance, Text::InterfacePharmacyChanceHint, ""},  // 3.0.25-beta.23
         {"interface", "smart_cast", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceSmartCast, Text::InterfaceSmartCastHint, ""},  // 3.0.25-beta.24
+        {"interface", "target_skip_taken", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTargetSkipTaken, Text::InterfaceTargetSkipTakenHint, ""},  // 3.0.27-beta.10 (#291)
+        {"interface", "target_skip_plants", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTargetSkipPlants, Text::InterfaceTargetSkipPlantsHint, ""},  // 3.0.27-beta.10 (#291)
+        {"interface", "target_bosses_first", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceTargetBossesFirst, Text::InterfaceTargetBossesFirstHint, ""},  // 3.0.27-beta.10 (#291)
+        {"interface", "heal_lowest", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceHealLowest, Text::InterfaceHealLowestHint, ""},  // 3.0.27-beta.10 (#291)
+        {"interface", "party_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, ""},  // 3.0.27-beta.10 (#292)
         {"interface", "party_buffs", Page::Interface, Control::Choice, 0, 0, 0, {"all", "mine", "off"},  // .25-beta.24
          {Text::InterfacePartyBuffsAll, Text::InterfacePartyBuffsMine, Text::InterfacePartyBuffsOff},
          Text::InterfacePartyBuffs, Text::InterfacePartyBuffsHint, ""},
@@ -1886,6 +1896,11 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.taming_chance") return c.tamingChance ? "1" : "0";      // 3.0.25-beta.23
     if (k == "interface.pharmacy_chance") return c.pharmacyChance ? "1" : "0";  // 3.0.25-beta.23
     if (k == "interface.smart_cast") return c.smartCast ? "1" : "0";            // 3.0.25-beta.24
+    if (k == "interface.target_skip_taken") return c.targetSkipTaken ? "1" : "0";      // 3.0.27-beta.10 (#291)
+    if (k == "interface.target_skip_plants") return c.targetSkipPlants ? "1" : "0";    // 3.0.27-beta.10 (#291)
+    if (k == "interface.target_bosses_first") return c.targetBossesFirst ? "1" : "0";  // 3.0.27-beta.10 (#291)
+    if (k == "interface.heal_lowest") return c.healLowest ? "1" : "0";                 // 3.0.27-beta.10 (#291)
+    if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)
     if (k == "interface.party_buffs") return partyBuffsToken(c.partyBuffs);     // 3.0.25-beta.24
     if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
     if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13

@@ -19,11 +19,33 @@ constexpr int kKeepReach = 24;
 // screen; uaRO's server takes a click on an NPC up to area_size 50 + 1 cells away (npc_checknear2), so no walk up
 constexpr int kNpcReach = 20;
 
+// 3.0.27-beta.10 (#291, RO Classic+'s «which monster comes next»; the owner 16.12 «можно», «приступай»): the rules of
+// Tab and the auto-target ([interface] target_skip_taken, target_skip_plants, target_bosses_first; each off by
+// default). Another player's monster: one that fought another player (WorldState::othersFight, not of `party`)
+// within kTakenMs and neither we hit it nor it us within as long - left out; the plants and the mushrooms (plant)
+// left out; the MVPs (`ranks` 2), then the bosses (1) before the rest, the hitting ones and the nearest within each
+struct TargetRules {
+    bool skipTaken = false;
+    bool skipPlants = false;
+    bool bossesFirst = false;
+    bool any() const { return skipTaken || skipPlants || bossesFirst; }
+};
+constexpr uint32_t kTakenMs = 10000;
+struct TargetFilter {
+    TargetRules rules;
+    const std::unordered_map<uint16_t, int>* ranks = nullptr;  // a monster's class -> 1 a boss, 2 an MVP
+    const std::vector<uint32_t>* party = nullptr;              // the party's accounts
+};
+// uAthena's plants (mob_db mode 0x40) that are plants or mushrooms: 1078-1085, 1182 Thief Mushroom, 1750 Red Plant,
+// 1934-1936 the flowers (the crystals, the chests, the eggs and the event ones there stay targets)
+bool plant(int cls);
+
 // Monsters we may target — within kTargetReach — nearest first: by straight-line distance, then RO steps,
 // then id.
 // Ids in `blacklistUntil` are skipped until nowMs reaches their deadline.
 std::vector<uint32_t> targetCandidates(const WorldState& world, uint32_t nowMs,
-                                       const std::unordered_map<uint32_t, uint32_t>& blacklistUntil);
+                                       const std::unordered_map<uint32_t, uint32_t>& blacklistUntil,
+                                       const TargetFilter* filter = nullptr);
 
 // 3.0.24-beta.115 (the 3D combat concept: Tab «бьющие и потом ближайшие», the keys: who hits, else the nearest now):
 // a monster that hit or attacked us within kHitMeMs is «hitting». The order: the monsters within kTargetReach, not
@@ -32,7 +54,8 @@ std::vector<uint32_t> targetCandidates(const WorldState& world, uint32_t nowMs,
 constexpr uint32_t kHitMeMs = 5000;
 std::vector<uint32_t> targetOrder(const WorldState& world, uint32_t nowMs,
                                   const std::unordered_map<uint32_t, uint32_t>& blacklistUntil,
-                                  const std::unordered_map<uint32_t, int>* hurt = nullptr);
+                                  const std::unordered_map<uint32_t, int>* hurt = nullptr,
+                                  const TargetFilter* filter = nullptr);
 // The monsters hitting us within kKeepReach (the blacklist not asked), nearest first, then id
 std::vector<uint32_t> hittingMe(const WorldState& world, uint32_t nowMs);
 

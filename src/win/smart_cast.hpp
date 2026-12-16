@@ -15,6 +15,11 @@ namespace uagfx::win::smartcastwin {
 // game's own aim. On the game's thread.
 void setOn(bool on);
 bool on();
+// 3.0.27-beta.10 (#291, the owner 16.12 «можно», «приступай»): [interface] heal_lowest - Heal or Potion Pitcher from a
+// key with no person under the cursor (a party row, a character) goes at once on the party's most hurt in the skill's
+// reach, the character too (core/heal_pick; the party panel's HP and cells); none hurt, Ctrl held, Shift on a
+// monster: as before. Works with smart_cast off as well
+void setHealLowest(bool on);
 void beforeKey(UINT m, WPARAM wp, LPARAM lp);  // just before the game's window procedure gets a message
 void afterKey(UINT m, WPARAM wp, LPARAM lp);   // just after it
 uint32_t casts();                              // cast so since the start (the key hint's «learned»)

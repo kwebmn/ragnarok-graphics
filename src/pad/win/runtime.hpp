@@ -64,6 +64,10 @@ std::vector<MonsterCell> monsterCells();
 // an F-key's wait only then; else the game's own)
 bool slotKnown(int slot);
 void hurt(std::unordered_map<uint32_t, int> percents);
+// 3.0.27-beta.10 (#291): Tab's and the auto-target's rules ([interface] target_skip_taken, target_skip_plants,
+// target_bosses_first: the controller's and targetOrder's) and [interface] heal_lowest (the controller's, with the
+// party's HP each tick), from the driver's frame. On the game's thread.
+void targetRules(bool skipTaken, bool skipPlants, bool bossesFirst, bool healLowest);
 // The mouse's moves since the last take; false: no poll held yet (the runtime not on the mouse - the cursor's own move
 // is the view's then)
 bool takeLook(long& dx, long& dy);

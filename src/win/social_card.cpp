@@ -37,6 +37,7 @@
 #include "win/ui_live.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/words.hpp"
+#include "win/party_marks.hpp"
 
 namespace uagfx::win::socialcardwin {
 namespace {
@@ -354,7 +355,9 @@ static void openMenu(State& s, int row) {
     const std::vector<partywin::Person> people = partywin::people();
     const partywin::Person* p = personOf(people, e.name);
     const bool elsewhere = p ? !p->where.empty() : (!e.map.empty() && e.map != readGameMap());
-    s.menuItems = sc::menu(s.show.tab, e, leading(s), elsewhere, invitable(s, e));  // .27: «Запросити»
+    // 3.0.27-beta.10 (#292): «Не показувати мітки цього гравця» / «Показувати …» while the party's marks are on
+    const int marks = partymarkswin::on() ? (partymarkswin::hidden(e.name) ? 2 : 1) : 0;
+    s.menuItems = sc::menu(s.show.tab, e, leading(s), elsewhere, invitable(s, e), marks);  // .27: «Запросити»
     s.mv.menuRow = s.menuItems.empty() ? -1 : row;
     s.mv.menuFocus = 0;
 }
@@ -374,6 +377,8 @@ static void doItem(State& s, sc::Item item) {
             if (!partywin::routeTo(name)) LOG_INFO("social: no way to %s known", name.c_str());
             break;
         case sc::Item::CopyName: uifield::setClipboard(name); break;
+        case sc::Item::HideMarks: partymarkswin::hide(name, true); break;   // 3.0.27-beta.10 (#292)
+        case sc::Item::ShowMarks: partymarkswin::hide(name, false); break;
         case sc::Item::Invite: {  // 3.0.24-beta.27: our own packet 0x00fc; the server's answer the game shows
             const uint32_t account = friendAccount(s, name);
             const bool sent = account && itemnet::sendOwn(itempackets::partyInvite(account));
@@ -406,6 +411,8 @@ static Rml::String itemWord(sc::Item i) {
         case sc::Item::Route: return say(Text::SocialRoute);
         case sc::Item::CopyName: return say(Text::SocialCopy);
         case sc::Item::Invite: return say(Text::SocialInvite);  // 3.0.24-beta.27
+        case sc::Item::HideMarks: return say(Text::SocialHideMarks);  // 3.0.27-beta.10 (#292)
+        case sc::Item::ShowMarks: return say(Text::SocialShowMarks);
     }
     return "";
 }

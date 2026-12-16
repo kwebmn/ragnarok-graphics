@@ -314,7 +314,9 @@ Config classicLook(Config c) {
                     &c.spaceAction,      &c.quickTeleport,    &c.cameraIndoor,     &c.cameraZoomLimit,
                     &c.wallCell,         &c.seamlessMaps,     &c.killCounts,       &c.collection,
                     &c.refineChance,     &c.tamingChance,     &c.pharmacyChance,   &c.smartCast,
-                    &c.monsterCasts})  // 3.0.27-beta.9 (#293)
+                    &c.monsterCasts,  // 3.0.27-beta.9 (#293)
+                    &c.targetSkipTaken,  &c.targetSkipPlants, &c.targetBossesFirst, &c.healLowest,  // .27-beta.10
+                    &c.partyMarks})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -973,6 +975,16 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.pharmacyChance);
         } else if (key == "interface.smart_cast") {  // 3.0.25-beta.24: a skill's key on what is under the cursor
             setBool(val, c.smartCast);
+        } else if (key == "interface.target_skip_taken") {  // 3.0.27-beta.10 (#291): Tab's rules
+            setBool(val, c.targetSkipTaken);
+        } else if (key == "interface.target_skip_plants") {
+            setBool(val, c.targetSkipPlants);
+        } else if (key == "interface.target_bosses_first") {
+            setBool(val, c.targetBossesFirst);
+        } else if (key == "interface.heal_lowest") {  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
+            setBool(val, c.healLowest);
+        } else if (key == "interface.party_marks") {  // 3.0.27-beta.10 (#292): the party's marks
+            setBool(val, c.partyMarks);
         } else if (key == "interface.party_buffs") {  // 3.0.25-beta.24: the party panel's buffs
             if (val == "all") c.partyBuffs = PartyBuffs::All;
             if (val == "mine") c.partyBuffs = PartyBuffs::Mine;

@@ -8,6 +8,68 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.10 (#292, RO Classic+'s party pings; the owner 16.12 «приступай»): the party's marks
+        {"party_marks_27b10", "3.0.27-beta.10", "interface.party_marks",
+         {"Marks for the party with the middle button",
+          "Мітки групі середньою кнопкою",
+          "Метки группе средней кнопкой"},
+         {"Two characters in one party, both with uaRO HD: Alt+O → «Interface» → «Fight» → «In detail · N ›» → "
+          "«Marks for the party with the middle button» on. The middle mouse button on the ground: the party's chat "
+          "gets «Name : » Here: map x, y», both see a blue ring on that cell for 10 s and a blue spot on the "
+          "minimap; on a monster: «» Target: Poring · map x, y», orange. Pressed fast: not more often than once in "
+          "1.5 s. The party card (Alt+H, «Party») → a member's menu → «Don't show this player's marks»: theirs no "
+          "more. uaro-graphics.log: «party marks: ...».",
+          "Два персонажі в одній групі, в обох uaRO HD: Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Мітки "
+          "групі середньою кнопкою» увімкнути. Середня кнопка миші на землі: у чаті групи «Ім'я : » Сюди: карта x, "
+          "y», обидва бачать синє кільце на цій клітинці 10 с і синю точку на мінікарті; на монстрі — «» Ціль: "
+          "Poring · карта x, y», помаранчеве. Швидко багато разів — не частіше разу на 1,5 с. Картка групи (Alt+H, "
+          "«Група») → меню учасника → «Не показувати мітки цього гравця»: його міток більше нема. "
+          "uaro-graphics.log: «party marks: ...».",
+          "Два персонажа в одной группе, у обоих uaRO HD: Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Метки "
+          "группе средней кнопкой» включить. Средняя кнопка мыши на земле: в чате группы «Имя : » Сюда: карта x, "
+          "y», оба видят синее кольцо на этой клетке 10 с и синюю точку на миникарте; на монстре — «» Цель: "
+          "Poring · карта x, y», оранжевое. Быстро много раз — не чаще раза в 1,5 с. Карточка группы (Alt+H, "
+          "«Группа») → меню участника → «Не показывать метки этого игрока»: его меток больше нет. "
+          "uaro-graphics.log: «party marks: ...»."}},
+        // 3.0.27-beta.10 (#291, RO Classic+'s «which monster comes next»; the owner 16.12 «приступай»): Tab's rules
+        {"target_rules_27b10", "3.0.27-beta.10", "interface.target_skip_plants",
+         {"Tab's rules: others' monsters, plants, bosses",
+          "Правила Tab: чужі монстри, рослини, боси",
+          "Правила Tab: чужие монстры, растения, боссы"},
+         {"Alt+O → «Interface» → «Fight» → «In detail · N ›» → the three «Tab: ...» on. Plants (a Red Plant, a "
+          "mushroom) by Porings: Tab (the walk mode, the 3D view or the pad) never stops on a plant. A monster another "
+          "player (not of your party) fights: Tab passes it for 10 s after its last blow. An MVP or a boss on the "
+          "screen: Tab takes it first. uaro-pad log: «targets: [interface] target_skip_taken = 1 ...». Off: as "
+          "before.",
+          "Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → три «Tab: …» увімкнути. Рослини (Red Plant, гриб) біля "
+          "Порінгів: Tab (режим ходьби, 3D-режим чи геймпад) не зупиняється на рослині. Монстр, з яким б'ється інший "
+          "гравець (не з вашої групи): Tab пропускає його 10 с після останнього удару. MVP чи бос на екрані: Tab "
+          "бере його першим. Лог геймпада: «targets: [interface] target_skip_taken = 1 ...». Вимкнути — як раніше.",
+          "Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → три «Tab: …» включить. Растения (Red Plant, гриб) возле "
+          "Порингов: Tab (режим ходьбы, 3D-режим или геймпад) не останавливается на растении. Монстр, с которым "
+          "дерётся другой игрок (не из вашей группы): Tab пропускает его 10 с после последнего удара. MVP или босс "
+          "на экране: Tab берёт его первым. Лог геймпада: «targets: [interface] target_skip_taken = 1 ...». "
+          "Выключить — как раньше."}},
+        // 3.0.27-beta.10 (#291): the heal keys on the party's most hurt
+        {"heal_lowest_27b10", "3.0.27-beta.10", "interface.heal_lowest",
+         {"Heal the one with the least HP",
+          "Лікувати того, в кого найменше HP",
+          "Лечить того, у кого меньше всего HP"},
+         {"In a party with someone hurt: Alt+O → «Interface» → «Fight» → «In detail · N ›» → «Heal the one with the "
+          "least HP» on. Heal's key (F1-F9) with the cursor on the ground: Heal at once on the member with the "
+          "least HP within 9 cells (you too), no click; the cursor on a member's row or character: on that one if "
+          "«Skills on what is under the cursor» is on, else a click as before. No one hurt: the game waits for a "
+          "click. The pad's button: the same, no «whom?». uaro-graphics.log: «heal lowest: skill 28 ...».",
+          "У групі, де хтось поранений: Alt+O → «Інтерфейс» → «Бій» → «Детально · N ›» → «Лікувати того, в кого "
+          "найменше HP» увімкнути. Клавіша Heal (F1-F9), курсор на землі: Heal одразу на того, в кого найменше HP в "
+          "межах 9 клітинок (і на вас), без кліку; курсор на рядку чи персонажі учасника — на нього, якщо ввімкнено "
+          "«Уміння на те, що під курсором», інакше клік, як раніше. Ніхто не поранений — гра чекає на клік. Кнопка "
+          "геймпада — так само, без «кого?». uaro-graphics.log: «heal lowest: skill 28 ...».",
+          "В группе, где кто-то ранен: Alt+O → «Интерфейс» → «Бой» → «Подробно · N ›» → «Лечить того, у кого меньше "
+          "всего HP» включить. Клавиша Heal (F1-F9), курсор на земле: Heal сразу на того, у кого меньше всего HP в "
+          "пределах 9 клеток (и на вас), без клика; курсор на строке или персонаже участника — на него, если "
+          "включено «Умения на то, что под курсором», иначе клик, как раньше. Никто не ранен — игра ждёт клика. "
+          "Кнопка геймпада — так же, без «кого?». uaro-graphics.log: «heal lowest: skill 28 ...»."}},
         // 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; the owner 16.12 «приступай»): the map server's silence waited
         // up to 45 s before Windows drops the connection
         {"patient_link_27b9", "3.0.27-beta.9", "connection.patient_link",

@@ -110,7 +110,7 @@ int onlineCount(const std::vector<Entry>& entries) {
     return n;
 }
 
-std::vector<Item> menu(Tab t, const Entry& e, bool leader, bool elsewhere, bool invite) {
+std::vector<Item> menu(Tab t, const Entry& e, bool leader, bool elsewhere, bool invite, int marks) {
     std::vector<Item> out;
     if (e.self) {
         if (t == Tab::Party) out.push_back(Item::Leave);
@@ -121,6 +121,8 @@ std::vector<Item> menu(Tab t, const Entry& e, bool leader, bool elsewhere, bool 
         if (leader) out.push_back(Item::Expel);
         out.push_back(Item::AddFriend);
         if (e.online && elsewhere) out.push_back(Item::Route);
+        if (marks == 1) out.push_back(Item::HideMarks);  // 3.0.27-beta.10 (#292)
+        if (marks == 2) out.push_back(Item::ShowMarks);
     } else {
         if (invite) out.push_back(Item::Invite);  // 3.0.24-beta.27
         out.push_back(Item::RemoveFriend);

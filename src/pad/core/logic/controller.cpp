@@ -1,5 +1,6 @@
 #include "pad/core/logic/controller.hpp"
 
+#include "core/heal_pick.hpp"
 #include "core/skill_area.hpp"
 
 #include <algorithm>
@@ -117,7 +118,9 @@ std::string cellsText(const Cell& a, const Cell& b) {
 }  // namespace
 
 std::vector<uint32_t> Controller::candidates(const WorldState& world, uint32_t now) const {
-    return crosshair_ ? targetOrder(world, now, blacklist_, &hurt_) : targetCandidates(world, now, blacklist_);
+    const TargetFilter rules{rules_, &ranks_, &friends_};  // 3.0.27-beta.10 (#291)
+    const TargetFilter* f = rules_.any() ? &rules : nullptr;
+    return crosshair_ ? targetOrder(world, now, blacklist_, &hurt_, f) : targetCandidates(world, now, blacklist_, f);
 }
 
 uint32_t Controller::takeNearest(const WorldState& world, uint32_t now, const char* why, TickOutput& out) {
@@ -172,6 +175,19 @@ void Controller::cycleTarget(int dir, const WorldState& world, uint32_t now, Tic
     picked_ = true;  // chosen: presses keep it, as the right stick's
     out.notes.push_back("key Tab: target " + std::to_string(c[next]) + " (" + std::to_string(next + 1) + " of " +
                         std::to_string(c.size()) + ")");
+}
+
+uint32_t Controller::mostHurt(const WorldState& world, const SkillInfo& sk, uint32_t now) const {
+    const auto hp = [&](uint32_t id) {
+        const auto it = partyHp_.find(id);
+        return it != partyHp_.end() ? it->second : -1;
+    };
+    const Cell me = world.selfPos(now);
+    std::vector<uagfx::healpick::Member> party{{world.selfId(), hp(world.selfId()), me.x, me.y}};
+    for (uint32_t id : friends_)
+        if (id != world.selfId())
+            if (const std::optional<Cell> at = world.actorPos(id, now)) party.push_back({id, hp(id), at->x, at->y});
+    return uagfx::healpick::whom(party, me.x, me.y, int(sk.range));
 }
 
 uint32_t Controller::nearestTarget(const WorldState& world, uint32_t now) const {
@@ -993,6 +1009,20 @@ void Controller::useSlot(int slot, bool repeat, const WorldState& world, uint32_
     if (!due(last, now, kSlotIntervalMs)) return;
     last = now;
     if (!repeat) out.slotUsed = slot;  // 3.0.11-beta.254: its cell shown pressed
+    // 3.0.27-beta.10 (#291): [interface] heal_lowest - Heal or Aid Potion, no ally under the 3D view's crosshair: on
+    // the party's most hurt in its reach, no «whom?»; none hurt - as before
+    if (healLowest_ && key.type != 0 && uagfx::healpick::healing(int(key.id)) &&
+        !(keyFiring_ && preferredFriend_ != 0 && world.actors().count(preferredFriend_) != 0)) {
+        const auto sk = world.skill(uint16_t(key.id));
+        const uint32_t whom = sk && sk->lv > 0 ? mostHurt(world, *sk, now) : 0;
+        if (whom != 0) {
+            out.notes.push_back(hotkeyName(slot) + ": skill " + std::to_string(sk->id) + " on the most hurt, " +
+                                (whom == world.selfId() ? std::string("the character")
+                                                        : "member " + std::to_string(whom)));
+            act(decideSupport(key, world, whom, now), slot, repeat, key, world, 0, now, out);
+            return;
+        }
+    }
     // 3.0.11-beta.85: a support skill with party members in sight asks whom (3.0.18-beta.209: not from a key)
     if (!repeat && key.type != 0 && !keyFiring_) {
         auto sk = world.skill(uint16_t(key.id));

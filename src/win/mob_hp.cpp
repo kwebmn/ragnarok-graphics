@@ -147,6 +147,28 @@ void packet(const packets::Event& e) {
 
 void setPercent(bool on) { state().percent = on; }
 void setBossBars(bool on) { state().bossBars = on; }
+const std::unordered_map<uint16_t, int>& classRanks(uint32_t& generation) {  // 3.0.27-beta.10 (#291)
+    static std::unordered_map<uint16_t, int> ranks;
+    static std::shared_ptr<const refindex::Index> builtFrom;
+    static uint32_t built = 0;
+    const std::shared_ptr<const refindex::Index> index = reference::index();
+    if (index && index != builtFrom) {
+        builtFrom = index;
+        ranks.clear();
+        for (const auto& [cls, mob] : index->mobs) {
+            bool mvp = false;
+            for (const refindex::Drop& d : mob.drops) mvp = mvp || d.kind == 1;
+            const mobhp::Rank r = mobhp::rankOf(mob.boss, mvp);
+            if (r != mobhp::Rank::Normal && cls > 0 && cls < 65536)
+                ranks[uint16_t(cls)] = r == mobhp::Rank::Mvp ? 2 : 1;
+        }
+        ++built;
+        LOG_INFO("mob hp: %u bosses and MVPs by the reference (Tab's «bosses first»)", unsigned(ranks.size()));
+    }
+    generation = built;
+    return ranks;
+}
+
 void setWhoHits(bool on) {
     State& s = state();
     if (!on) s.hitters.last.clear();

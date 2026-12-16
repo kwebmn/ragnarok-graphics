@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <unordered_map>
 
 #include "core/config.hpp"
 #include "core/frame.hpp"
@@ -29,6 +30,9 @@ void setBossBars(bool on);
 // 3.0.13-beta.13: [interface] who_hits - the monsters that hit the character of late framed red, «⚔ N» over it
 void setWhoHits(bool on);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
+// 3.0.27-beta.10 (#291, Tab's «bosses first»): every monster class's rank by the reference - 1 a boss, 2 an MVP (a boss
+// with an MVP's reward), the plain ones not in it; `generation` grows each time it is built anew (none loaded: 0)
+const std::unordered_map<uint16_t, int>& classRanks(uint32_t& generation);
 int hp(uint32_t id);  // the per cent the bars show for it; -1 none (not known, or the bars off)
 // 3.0.11-beta.100: «Усі» - the monsters on the screen not known yet asked of the server, before the game draws its
 // windows (inside its frame, where its own mouse asks a name)

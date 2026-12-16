@@ -11352,6 +11352,78 @@ constexpr Entry kTexts[] = {
      "свечение, как только приходит статус, — остаётся только значок. Когда включено, свечение держится, пока "
      "действует Assumptio. Выключено — как в игре."},
     {Text::GuildWPositionNumber, "Position {1}", "Посада {1}", "Должность {1}"},
+    // 3.0.27-beta.10 (#291)
+    {Text::InterfaceTargetSkipTaken, "Tab: not another player's monsters", "Tab: не чужих монстрів",
+     "Tab: не чужих монстров"},
+    {Text::InterfaceTargetSkipTakenHint,
+     "Tab, the auto-target and the 3D view's Tab leave out a monster another player (not of your party) fought in the "
+     "last 10 s - unless you hit it or it hit you",
+     "Tab, автоціль і Tab у 3D-режимі пропускають монстра, з яким за останні 10 с бився інший гравець (не з вашої "
+     "групи), — хіба що його били ви або він вас",
+     "Tab, автоцель и Tab в 3D-режиме пропускают монстра, с которым за последние 10 с дрался другой игрок (не из "
+     "вашей группы), — разве что его били вы или он вас"},
+    {Text::InterfaceTargetSkipPlants, "Tab: skip plants and mushrooms", "Tab: пропускати рослини й гриби",
+     "Tab: пропускать растения и грибы"},
+    {Text::InterfaceTargetSkipPlantsHint,
+     "Tab and the auto-target leave out the plants, the mushrooms and the flowers; a click takes them as before",
+     "Tab і автоціль пропускають рослини, гриби й квіти; кліком їх можна взяти, як і раніше",
+     "Tab и автоцель пропускают растения, грибы и цветы; кликом их можно взять, как и раньше"},
+    {Text::InterfaceTargetBossesFirst, "Tab: bosses and MVPs first", "Tab: боси й MVP першими",
+     "Tab: боссы и MVP первыми"},
+    {Text::InterfaceTargetBossesFirstHint,
+     "Tab and the auto-target take an MVP first, then a boss, then the rest as before",
+     "Tab і автоціль беруть спершу MVP, потім боса, а далі решту, як раніше",
+     "Tab и автоцель берут сначала MVP, потом босса, а дальше остальных, как раньше"},
+    {Text::InterfaceHealLowest, "Heal the one with the least HP", "Лікувати того, в кого найменше HP",
+     "Лечить того, у кого меньше всего HP"},
+    {Text::InterfaceHealLowestHint,
+     "Heal and Potion Pitcher from a key or the pad's button go at once, without a click, on the party member with "
+     "the least HP within the skill's reach - you too - when no one is pointed at; no one hurt: as before. Ctrl "
+     "held: aim by hand",
+     "Heal і Potion Pitcher з клавіші чи кнопки геймпада одразу, без кліку, йдуть на члена групи з найменшим HP у "
+     "межах дії вміння — і на вас, — якщо ні на кого не вказано; ніхто не поранений — як раніше. З Ctrl — ціль "
+     "вручну",
+     "Heal и Potion Pitcher с клавиши или кнопки геймпада сразу, без клика, идут на члена группы с наименьшим HP в "
+     "пределах действия умения — и на вас, — если ни на кого не указано; никто не ранен — как раньше. С Ctrl — цель "
+     "вручную"},
+    {Text::WhyTargetRules,
+     "Off until you choose: Tab takes the nearest as the game always did; the rules never touch a click or the right "
+     "stick's aim",
+     "Вимкнено, доки не оберете: Tab бере найближчого, як завжди в грі; правила не чіпають клік і приціл правого "
+     "стіка",
+     "Выключено, пока не выберете: Tab берёт ближайшего, как всегда в игре; правила не трогают клик и прицел правого "
+     "стика"},
+    {Text::WhyHealLowest,
+     "Off until you choose: the heal key waits for a click (the mouse) or asks whom (the pad) as before; the one "
+     "under the cursor or the 3D view's crosshair gets it first",
+     "Вимкнено, доки не оберете: клавіша лікування чекає на клік (миша) або питає, кого лікувати (геймпад), як "
+     "раніше; той, хто під курсором чи прицілом 3D-режиму, отримує лікування першим",
+     "Выключено, пока не выберете: клавиша лечения ждёт клика (мышь) или спрашивает, кого лечить (геймпад), как "
+     "раньше; тот, кто под курсором или прицелом 3D-режима, получает лечение первым"},
+    // 3.0.27-beta.10 (#292)
+    {Text::InterfacePartyMarks, "Marks for the party with the middle button", "Мітки групі середньою кнопкою",
+     "Метки группе средней кнопкой"},
+    {Text::InterfacePartyMarksHint,
+     "The middle mouse button on the ground or on a monster sends the party «» Here: map x, y» or «» Target: ...» "
+     "into its chat; ours show it on the ground and the minimap for 10 s, the others read the words. Not more often "
+     "than once in 1.5 s",
+     "Середня кнопка миші на землі чи на монстрі надсилає групі в чат «» Сюди: карта x, y» або «» Ціль: …»; наш "
+     "клієнт показує це міткою на землі й на мінікарті 10 с, інші бачать текст. Не частіше разу на 1,5 с",
+     "Средняя кнопка мыши на земле или на монстре отправляет группе в чат «» Сюда: карта x, y» или «» Цель: …»; наш "
+     "клиент показывает это меткой на земле и на миникарте 10 с, остальные видят текст. Не чаще раза в 1,5 с"},
+    {Text::WhyPartyMarks,
+     "Off until you choose: the middle button does nothing in the game; the marks are lines in the party's chat, "
+     "a member's ones hidden from the party card's menu",
+     "Вимкнено, доки не оберете: середня кнопка в грі нічого не робить; мітки — це рядки в чаті групи, мітки "
+     "учасника можна сховати з меню картки групи",
+     "Выключено, пока не выберете: средняя кнопка в игре ничего не делает; метки — это строки в чате группы, метки "
+     "участника можно скрыть из меню карточки группы"},
+    {Text::PartyMarkHere, "Here", "Сюди", "Сюда"},
+    {Text::PartyMarkTarget, "Target", "Ціль", "Цель"},
+    {Text::SocialHideMarks, "Don't show this player's marks", "Не показувати мітки цього гравця",
+     "Не показывать метки этого игрока"},
+    {Text::SocialShowMarks, "Show this player's marks", "Показувати мітки цього гравця",
+     "Показывать метки этого игрока"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

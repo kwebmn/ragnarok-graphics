@@ -1011,6 +1011,29 @@ std::vector<uint32_t> hereIds() {
     return out;
 }
 
+std::vector<healpick::Member> healMembers() {  // 3.0.27-beta.10 (#291)
+    const State& s = state();
+    std::vector<healpick::Member> out;
+    if (s.order.empty()) return out;
+    const std::string here = readGameMap();
+    const uint32_t own = read32(0x771F7C);  // the character's account
+    const ULONGLONG now = GetTickCount64();
+    for (const uint32_t account : s.order) {
+        const auto it = s.seats.find(account);
+        if (account == own || it == s.seats.end() || !it->second.online) continue;
+        const Seat& seat = it->second;
+        if (!seat.map.empty() && seat.map != here) continue;
+        healpick::Member m;
+        m.id = account;
+        m.percent = seat.dead ? 0 : seat.hp < 0 || seat.most <= 0 ? -1 : int(int64_t(seat.hp) * 100 / seat.most);
+        const bool fresh = seat.x >= 0 && now - seat.posAt <= kPosMs;
+        m.x = fresh ? seat.x : -1;
+        m.y = fresh ? seat.y : -1;
+        out.push_back(m);
+    }
+    return out;
+}
+
 bool inParty(uint32_t account) {
     State& s = state();
     return s.on && account && s.seats.count(account) != 0;

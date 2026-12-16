@@ -46,6 +46,9 @@ enum class Layer : uint8_t { Hud, Windows, World, Top, Cursor };
 void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer = Layer::Hud);
 // The mouse's buttons and wheel over a document of uaUI (and the end of a drag wherever it is): true taken
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
+// 3.0.27-beta.10 (#292): the message's point over one of its windows - the middle button's party mark not sent at the
+// ground under them (its mouse takes the left and the right buttons and the wheel only)
+bool over(HWND game, UINT m, LPARAM lp);
 
 bool ready();  // [interface] uaui on, in the world, started: the parts draw by uaUI this frame
 // 3.0.18-beta.33: on and started, in the world or not - the login's, the servers' and the characters' windows

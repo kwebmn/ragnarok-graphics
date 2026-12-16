@@ -271,6 +271,9 @@ std::vector<Group> build() {
                          B("interface.death_recap"), B("interface.screen_shake"), D("interface.kill_counts"),
                          D("interface.taming_chance"),  // 3.0.25-beta.23
                          D("interface.smart_cast"),     // 3.0.25-beta.24
+                         D("interface.target_skip_taken"), D("interface.target_skip_plants"),  // 3.0.27-beta.10
+                         D("interface.target_bosses_first"), D("interface.heal_lowest"),       // (#291)
+                         D("interface.party_marks"),                                           // (#292)
                          D("interface.quick_teleport"),
                          D("interface.esc_cutin"), D("interface.follow"), D("interface.skill_cells"),
                          D("interface.mouse_cell"), D("interface.wall_cell"), D("interface.ground_timers"),
@@ -704,6 +707,11 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.taming_chance") parts.push_back(tr(l, Text::WhyTamingChance));      // 3.0.25-beta.23
     if (r.key == "interface.pharmacy_chance") parts.push_back(tr(l, Text::WhyPharmacyChance));  // 3.0.25-beta.23
     if (r.key == "interface.smart_cast") parts.push_back(tr(l, Text::WhySmartCast));            // 3.0.25-beta.24
+    if (r.key == "interface.target_skip_taken" || r.key == "interface.target_skip_plants" ||
+        r.key == "interface.target_bosses_first")
+        parts.push_back(tr(l, Text::WhyTargetRules));                                           // 3.0.27-beta.10
+    if (r.key == "interface.heal_lowest") parts.push_back(tr(l, Text::WhyHealLowest));          // 3.0.27-beta.10
+    if (r.key == "interface.party_marks") parts.push_back(tr(l, Text::WhyPartyMarks));          // 3.0.27-beta.10
     if (r.key == "interface.party_buffs") parts.push_back(tr(l, Text::WhyPartyBuffs));          // 3.0.25-beta.24
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));

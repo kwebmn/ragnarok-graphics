@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "pad/core/logic/targeting.hpp"
 #include "pad/core/bytes.hpp"
 #include "pad/core/config/bindings.hpp"
 #include "pad/core/config/config.hpp"
@@ -98,6 +99,17 @@ public:
     // 3.0.24-beta.117 (the 3D combat concept: «прицел на союзнике — умение ему ... иначе — себе»): the 3D view's
     // player, homunculus or mercenary in its catch zone (0 none) - a support skill from a key goes to it
     void preferFriend(uint32_t id) { preferredFriend_ = id; }
+    // 3.0.27-beta.10 (#291): Tab's and the auto-target's rules (targeting's TargetRules: [interface]
+    // target_skip_taken, target_skip_plants, target_bosses_first) with the monsters' ranks (a class -> 1 a boss,
+    // 2 an MVP) and the party (setFriends) for them
+    void setTargetRules(TargetRules rules) { rules_ = rules; }
+    void setRanks(std::unordered_map<uint16_t, int> ranks) { ranks_ = std::move(ranks); }
+    TargetFilter targetFilter() const { return TargetFilter{rules_, &ranks_, &friends_}; }  // while it lives
+    // 3.0.27-beta.10 (#291): [interface] heal_lowest - Heal or Aid Potion with no ally picked (the 3D view's
+    // crosshair) goes on the party's most hurt in its reach, the character too (core/heal_pick), no «whom?»; none
+    // hurt - as before. `hp`: the HP per cents by account (the party panel's, the character's own)
+    void setHealLowest(bool on) { healLowest_ = on; }
+    void setPartyHp(std::unordered_map<uint32_t, int> hp) { partyHp_ = std::move(hp); }
     // 3.0.24-beta.117 (the 3D combat concept: R «сначала то, что под прицелом»): the 3D view's NPC in its catch zone
     // (0 none) - talked to first while it is an NPC in the world within kNpcReach
     void preferNpc(uint32_t id) { preferredNpc_ = id; }
@@ -302,6 +314,11 @@ private:
     bool crosshair_ = false;                  // 3.0.24-beta.115: setCrosshairMode
     std::unordered_map<uint32_t, int> hurt_;  // 3.0.24-beta.115: setHurt
     uint32_t preferredFriend_ = 0;            // 3.0.24-beta.117: preferFriend
+    TargetRules rules_;                          // 3.0.27-beta.10: setTargetRules
+    std::unordered_map<uint16_t, int> ranks_;    // 3.0.27-beta.10: setRanks
+    bool healLowest_ = false;                    // 3.0.27-beta.10: setHealLowest
+    std::unordered_map<uint32_t, int> partyHp_;  // 3.0.27-beta.10: setPartyHp
+    uint32_t mostHurt(const WorldState& world, const SkillInfo& sk, uint32_t now) const;  // heal_lowest's choice
     uint32_t preferredNpc_ = 0;               // 3.0.24-beta.117: preferNpc
     bool keyFiring_ = false;          // a key's slot: no «whom?» choice (the D-pad's, not the keys')
     std::unordered_map<uint32_t, uint32_t> markedMs_;   // actor id -> when we last showed its "!"
