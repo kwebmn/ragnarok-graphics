@@ -8,6 +8,39 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.7 (the laptop 15.12: at 125 % the guild window covered the bar's F5-F9; the owner's «делай»
+        // 16.12 to 17 members' rows)
+        {"guild_lower_27b7", "3.0.27-beta.7", "interface.guild",
+         {"Guild: the window lower, the hotbar in sight",
+          "Гільдія: вікно нижче, панель F1–F9 видно",
+          "Гильдия: окно ниже, панель F1–F9 видна"},
+         {"Alt+G - «Members»: 17 rows a screen (the wheel scrolls). Windows at 125 % on a 1080 screen: the window "
+          "ends above the hotbar, F1-F9 all seen. «Positions» unfolded shows all 20, «Skills» all 14 with their "
+          "groups, «Expelled» 17 a screen - nothing cut at the window's bottom.",
+          "Alt+G — «Учасники»: 17 рядків на екран (коліщатко гортає). Windows на 125 % і екран 1080: вікно "
+          "закінчується над панеллю, F1–F9 видно всі. «Посади» розгорнуті показують усі 20, «Навички» — усі 14 з "
+          "групами, «Вигнані» — 17 на екран; унизу вікна нічого не обрізано.",
+          "Alt+G — «Участники»: 17 строк на экран (колёсико листает). Windows на 125 % и экран 1080: окно "
+          "заканчивается над панелью, F1–F9 видны все. «Должности» развёрнутые показывают все 20, «Навыки» — все 14 "
+          "с группами, «Изгнанные» — 17 на экран; внизу окна ничего не обрезано."}},
+        // 3.0.27-beta.7 (R-D5SUK7; R-NVPVTJ, R-MVAQD7, R-4J8WS6; the owner's «делай» 16.12): no report of a drop in
+        // the server's nightly restart, its words under the box; none through a relay on the player's computer
+        {"drop_reports_27b7", "3.0.27-beta.7", "",
+         {"Drop reports: the nightly restart and OpenKore",
+          "Звіти про розриви: нічний перезапуск і OpenKore",
+          "Отчёты о разрывах: ночной перезапуск и OpenKore"},
+         {"In the game at 03:00 Kyiv time, when the server restarts every night: the box about the lost connection "
+          "says «The server's nightly restart: ...», no countdown to logging in again, and no automatic report goes "
+          "(uaro-graphics.log: «net trail: not sent - the server's nightly restart»). Through OpenKore's XKore "
+          "(127.0.0.1) a drop sends no report either («not sent - the game's connection went to 127.0.0.1»).",
+          "У грі о 03:00 за Києвом, коли сервер щоночі перезапускається: вікно про розрив каже «Нічний перезапуск "
+          "сервера: …», без відліку до повторного входу, і автоматичний звіт не йде (uaro-graphics.log: «net "
+          "trail: not sent - the server's nightly restart»). Через OpenKore в режимі XKore (127.0.0.1) розрив теж "
+          "не шле звіту («not sent - the game's connection went to 127.0.0.1»).",
+          "В игре в 03:00 по Киеву, когда сервер каждую ночь перезапускается: окно о разрыве говорит «Ночной "
+          "перезапуск сервера: …», без отсчёта до повторного входа, и автоматический отчёт не уходит "
+          "(uaro-graphics.log: «net trail: not sent - the server's nightly restart»). Через OpenKore в режиме XKore "
+          "(127.0.0.1) разрыв тоже не шлёт отчёта («not sent - the game's connection went to 127.0.0.1»)."}},
         // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах, чтобы не зависить от старого интерфейса»)
         // 3.0.27-beta.6 (the laptop 15.12, the owner's «ок»): one not in the game - no whisper, party or friend; the
         // window too tall for its place in the middle
