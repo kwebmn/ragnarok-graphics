@@ -34,12 +34,14 @@ enum class Moment : uint8_t {
     ChatCopy,
     ChatItem,
     ChatChoose,  // 3.0.26-beta.10: the pointer over the chat's rows - a drag chooses words, the tabs move it
+    PartyFrames,  // 3.0.27-beta.13 (RO Classic+ idea 16): over the party panel's rows - a right click, a member's frame
     Sleigh,
     Count
 };
 constexpr int kMoments = int(Moment::Count);
 const char* keyOf(Moment m);  // "view3d_window", "view3d_skill", "smart_cast", "free_flight", "free_camera_points",
-                              // "time_lapse", "view3d", "item_moves", "chat_copy", "chat_item", "sleigh_now"
+                              // "time_lapse", "view3d", "item_moves", "chat_copy", "chat_item", "chat_choose",
+                              // "party_frames", "sleigh_now"
 
 // What the game is in this frame
 struct Now {
@@ -60,6 +62,7 @@ struct Now {
     bool bagOpen = false;     // the bag («Речі») open
     bool chatLine = false;    // the chat's line takes words (the chat shown)
     bool chatRows = false;    // 3.0.26-beta.10: the pointer over the chat's rows
+    bool partyRows = false;   // 3.0.27-beta.13: the pointer over the party panel's rows, [interface] party_frames on
 };
 std::array<bool, kMoments> momentsOf(const Now& n);
 

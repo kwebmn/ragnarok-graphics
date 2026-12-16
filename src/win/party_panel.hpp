@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/heal_pick.hpp"
+#include "core/party_panel.hpp"
 #include "core/config.hpp"
 #include "core/frame.hpp"
 #include "core/game_packets.hpp"
@@ -50,6 +51,18 @@ struct MemberHp {
     int hp = -1, most = 0;
 };
 std::vector<MemberHp> membersHp();
+// 3.0.27-beta.13 (RO Classic+ idea 16, win/party_frames): a member as its row shows it this frame (its words, face,
+// HP share, buffs and their times) with its HP and most as the server told the party (-1, 0 not known); false: not a
+// member now, or the panel's parts not read this frame (its switch off, not in the world)
+bool memberOf(uint32_t account, partypanel::Member& out, int& hp, int& most);
+// The members the panel read this frame (the character's own not among them), in its order
+std::vector<uint32_t> memberIds();
+// As a press on its row: the skill waited for cast on it, else the way to it
+void pick(uint32_t account);
+// A skill waits for its target - a press on a member casts it there (the frames' gold edge)
+bool targeting();
+// The pointer over a member's row or cell (the key hint of the right click)
+bool pointerOverRows();
 // 3.0.16-beta.38 (R-GF8Z5A): this account is in the character's party - the minimap shows a guild mate who is so
 // only as the party's member (one mark, not a triangle and a face by turns)
 bool inParty(uint32_t account);

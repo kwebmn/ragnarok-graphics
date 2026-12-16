@@ -93,6 +93,7 @@
 #include "win/exp_bars.hpp"
 #include "win/exp_gain.hpp"
 #include "win/code_page.hpp"
+#include "win/party_frames.hpp"
 #include "win/party_panel.hpp"
 #include "win/hotbar.hpp"
 #include "win/cursor_look.hpp"
@@ -1467,6 +1468,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
     partywin::setAlarm(ui.partyAlarm);  // 3.0.11-beta.282
     partywin::frame(window, ui.partyPanel, gameCodePage(config), pk, pw, ph);
     g_parts.mark("partywin", nowMs());
+    // 3.0.27-beta.13 (RO Classic+ idea 16): [interface] party_frames - the members' own frames, from the panel's rows
+    partyframeswin::frame(window, ui.partyPanel && ui.partyFrames, pk, pw, ph);
+    g_parts.mark("partyframeswin", nowMs());
     // 3.0.11-beta.41: [interface] chat - the chat at the bottom left, the game's own out of sight (before the hotbar:
     // it keeps clear of it)
     chatwin::setFade(config.chatFade);  // 3.0.11-beta.240

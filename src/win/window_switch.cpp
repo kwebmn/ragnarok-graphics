@@ -27,6 +27,7 @@
 #include "win/collection_window.hpp"
 #include "win/mvp_panel.hpp"
 #include "win/merc_card.hpp"
+#include "win/party_frames.hpp"
 #include "win/party_panel.hpp"
 #include "win/smart_cast.hpp"
 #include "win/hotbar.hpp"
@@ -104,6 +105,8 @@ bool partsMouse(HWND w, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
            // 3.0.22-beta.39 (the owner's window: «Полювання»'s ✕ set the minimap's goal): the hunt's and the tracker's
            // first - drawn over the minimap where they meet
            huntwin::mouse(w, m, wp, lp, answer) ||       // 3.0.11-beta.278: «Полювання»
+           // 3.0.27-beta.13: the party members' own frames - drawn with uaUI's parts, over the minimap and the tracker
+           partyframeswin::mouse(w, m, wp, lp, answer) ||
            trackerwin::mouse(w, m, wp, lp, answer) ||    // 3.0.11-beta.70: the tracker's
            minimapproto::mouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.1: the new minimap's
            buffcolumn::mouse(w, m, wp, lp, answer) ||    // 3.0.11-beta.35: the buffs' column's

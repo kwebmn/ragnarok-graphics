@@ -23,7 +23,8 @@ const char* keyOf(Moment m) {
     static const char* const kKeys[kMoments] = {"view3d_window", "view3d_skill",       "smart_cast",
                                                 "free_flight",   "free_camera_points", "time_lapse",
                                                 "view3d",        "item_moves",         "chat_copy",
-                                                "chat_item",     "chat_choose",        "sleigh_now"};
+                                                "chat_item",     "chat_choose",        "party_frames",
+                                                "sleigh_now"};
     return size_t(m) < size_t(kMoments) ? kKeys[size_t(m)] : "";
 }
 
@@ -41,6 +42,7 @@ std::array<bool, kMoments> momentsOf(const Now& n) {
     a[size_t(Moment::ChatCopy)] = n.chatChosen;                                 // 3.0.26-beta.7
     a[size_t(Moment::ChatItem)] = n.bagOpen && n.chatLine && !n.itemsShared;  // (there Shift+click picks)
     a[size_t(Moment::ChatChoose)] = n.chatRows && !n.chatChosen;              // 3.0.26-beta.10
+    a[size_t(Moment::PartyFrames)] = n.partyRows;                             // 3.0.27-beta.13
     a[size_t(Moment::Sleigh)] = n.sleighReady;  // 3.0.25-beta.48
     return a;
 }
@@ -90,6 +92,7 @@ std::vector<Part> partsOf(Moment m, const Now& n, settings::Lang l) {
         case Moment::ChatChoose:  // 3.0.26-beta.10
             return {{say(l, Text::KeyDrag), say(l, Text::KeyHintChooseWords)},
                     {say(l, Text::KeyDragTabs), say(l, Text::KeyHintMoveChat)}};
+        case Moment::PartyFrames: return {{say(l, Text::KeyRightClick), say(l, Text::KeyHintPartyFrame)}};  // .27-b.13
         case Moment::Sleigh: return {{"Ctrl+Shift+S", say(l, Text::KeyHintSleighNow)}};  // 3.0.25-beta.48
         default: return {};
     }

@@ -488,6 +488,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceBossFrame, Text::InterfaceBossFrameHint, ""},  // 3.0.27-beta.12 (idea 17)
         {"interface", "short_numbers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceShortNumbers, Text::InterfaceShortNumbersHint, ""},  // 3.0.27-beta.12 (idea 15)
+        {"interface", "party_frames", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfacePartyFrames, Text::InterfacePartyFramesHint, ""},  // 3.0.27-beta.13 (idea 16)
         {"interface", "miss_hidden", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceMissHidden, Text::InterfaceMissHiddenHint, ""},  // 3.0.27-beta.12 (idea 15)
         {"interface", "number_opacity", Page::Interface, Control::Slider, 30, 100, 10, {}, {},
@@ -1954,6 +1956,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.boss_frame") return c.bossFrame ? "1" : "0";                 // 3.0.27-beta.12 (idea 17)
     if (k == "interface.short_numbers") return c.shortNumbers ? "1" : "0";           // 3.0.27-beta.12 (idea 15)
     if (k == "interface.miss_hidden") return c.missHidden ? "1" : "0";               // 3.0.27-beta.12 (idea 15)
+    if (k == "interface.party_frames") return c.partyFrames ? "1" : "0";             // 3.0.27-beta.13 (idea 16)
     if (k == "interface.number_opacity") return std::to_string(c.numberOpacity);     // 3.0.27-beta.12 (idea 15)
     if (k == "interface.number_motion") return numberMotionToken(c.numberMotion);    // 3.0.27-beta.12 (idea 15)
     if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)

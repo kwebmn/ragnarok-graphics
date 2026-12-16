@@ -11610,6 +11610,24 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceNumberMotionScatter, "Scatter", "Розлітаються", "Разлетаются"},
     {Text::WhyDamageNumbers, "Off until you choose: the numbers as in the game",
      "Вимкнено, доки не оберете: цифри як у грі", "Выключено, пока не выберете: цифры как в игре"},
+    // 3.0.27-beta.13 (RO Classic+ idea 16)
+    {Text::InterfacePartyFrames, "Pop-out frames: right click on a member", "Виносні рамки: ПКМ по учаснику",
+     "Выносные рамки: ПКМ по участнику"},
+    {Text::InterfacePartyFramesHint,
+     "A right click on a member's row in the party's panel puts their own frame out - their name, HP in numbers, "
+     "buffs with the time left - to stand anywhere: drag it. A click on it works as on the row (a skill waiting for "
+     "its target goes on them); a right click or the cross in its corner takes it back. Up to 8 frames, for healers",
+     "ПКМ по рядку учасника на панелі групи виносить його власну рамку — ім'я, HP числами, бафи з часом, що "
+     "лишився, — будь-куди: перетягніть її. Клік по ній — як по рядку (уміння, що чекає на ціль, піде на нього); "
+     "ПКМ або хрестик у куті повертає її назад. До 8 рамок, для лікарів",
+     "ПКМ по строке участника на панели группы выносит его собственную рамку — имя, HP числами, бафы с оставшимся "
+     "временем, — куда угодно: перетащите её. Клик по ней — как по строке (умение, которое ждёт цель, пойдёт на "
+     "него); ПКМ или крестик в углу возвращает её назад. До 8 рамок, для лекарей"},
+    {Text::WhyPartyFrames, "Off until you choose: the party only in its panel",
+     "Вимкнено, доки не оберете: група лише на своїй панелі",
+     "Выключено, пока не выберете: группа только на своей панели"},
+    {Text::KeyHintPartyFrame, "the member's own frame", "власна рамка учасника", "собственная рамка участника"},
+    {Text::PartyFrameBack, "Back to the panel", "Назад на панель", "Назад на панель"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
