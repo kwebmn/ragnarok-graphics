@@ -1424,7 +1424,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     expbars::frame(ui.expBars, pk, pw, ph);  // 3.0.11-beta.236: [interface] exp_bars, the bottom's strip
     g_parts.mark("expbars", nowMs());
     // 3.0.11-beta.38: [interface] target - the target's card at the top middle
-    targetpanel::frame(window, ui.targetCard, ui.padHints, pk, pw, ph);
+    targetpanel::frame(window, ui.targetCard, ui.padHints, ui.targetOfTarget, ui.bossFrame, gameCodePage(config), pk,
+                       pw, ph);  // 3.0.27-beta.12 (idea 17): whom it hits, the boss's frame
     g_parts.mark("targetpanel", nowMs());
     groundmarks::look(ui.targetRing);  // 3.0.11-beta.87: the target's ring on the ground
     groundmarks::walkLook(config.walkArrow, ui.walkMark);  // 3.0.11-beta.103: the stick's arrow's look

@@ -1271,6 +1271,9 @@ enum class Text : uint16_t {
     InterfaceSecHeadBars, InterfaceHeadBarSelf, InterfaceHeadBarSelfHint, InterfaceHeadBarsParty,
     InterfaceHeadBarsPartyHint, InterfaceHeadBarNumbers, InterfaceHeadBarNumbersHint, InterfaceHeadBarTicks,
     InterfaceHeadBarTicksHint, InterfaceHeadBarHideFull, InterfaceHeadBarHideFullHint, WhyHeadBars,
+    // 3.0.27-beta.12 (RO Classic+ idea 17): whom the target hits, the boss's frame
+    InterfaceTargetOfTarget, InterfaceTargetOfTargetHint, InterfaceBossFrame, InterfaceBossFrameHint, WhyTargetFrame,
+    TargetWhom, TargetWhomYou, TargetCells,
     Count
 };
 

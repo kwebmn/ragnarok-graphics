@@ -11550,6 +11550,29 @@ constexpr Entry kTexts[] = {
     {Text::WhyHeadBars, "Off until you choose: the game shows its own bars under the feet",
      "Вимкнено, доки не оберете: гра показує свої смужки під ногами",
      "Выключено, пока не выберете: игра показывает свои полоски под ногами"},
+    // 3.0.27-beta.12 (RO Classic+ idea 17)
+    {Text::InterfaceTargetOfTarget, "Whom your target hits", "Кого б'є ваша ціль", "Кого бьёт ваша цель"},
+    {Text::InterfaceTargetOfTargetHint,
+     "The target's card says whom its monster hit in the last 5 seconds - you, a party member, another player - by "
+     "the hits the server sends anyway",
+     "Картка цілі каже, кого її монстр бив за останні 5 секунд — вас, когось із групи, іншого гравця — за ударами, які "
+     "сервер і так надсилає",
+     "Карточка цели говорит, кого её монстр бил за последние 5 секунд — вас, кого-то из группы, другого игрока — по "
+     "ударам, которые сервер и так присылает"},
+    {Text::InterfaceBossFrame, "Boss frame", "Рамка боса", "Рамка босса"},
+    {Text::InterfaceBossFrameHint,
+     "An MVP's card framed gold, a boss's violet, with its distance in cells; with no target of yours a boss or an "
+     "MVP in sight shows in the card by itself",
+     "Картка MVP у золотій рамці, боса — у фіолетовій, з відстанню в клітинках; коли у вас нема цілі, бос чи MVP "
+     "поруч сам показується в картці",
+     "Карточка MVP в золотой рамке, босса — в фиолетовой, с расстоянием в клетках; когда у вас нет цели, босс или MVP "
+     "рядом сам показывается в карточке"},
+    {Text::WhyTargetFrame, "Off until you choose: the card shows the monster as before",
+     "Вимкнено, доки не оберете: картка показує монстра, як раніше",
+     "Выключено, пока не выберете: карточка показывает монстра, как раньше"},
+    {Text::TargetWhom, "hits {1}", "б'є {1}", "бьёт {1}"},
+    {Text::TargetWhomYou, "you", "вас", "вас"},
+    {Text::TargetCells, "{1} cells away", "за {1} кл.", "в {1} кл."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

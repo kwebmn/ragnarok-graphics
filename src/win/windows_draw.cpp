@@ -75,6 +75,7 @@
 #include "win/far_bars.hpp"
 #include "win/actor_names.hpp"
 #include "win/head_bars.hpp"
+#include "win/target_card.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -568,6 +569,7 @@ void hideReplaced() {
     mobhpwin::beforeGameDraw();   // 3.0.11-beta.100: the monsters' per cent asked
     npctagwin::beforeGameDraw();  // 3.0.11-beta.256: the tagged NPC's name asked
     actornameswin::beforeGameDraw();  // 3.0.27-beta.11 (idea 9): the names on the screen asked
+    targetpanel::beforeGameDraw();    // 3.0.27-beta.12 (idea 17): the name of whom the target hits asked
     charpanel::beforeGameDraw();  // the Basic Info window
     hotbarwin::beforeGameDraw();  // the hotkeys' bar
     chatwin::beforeGameDraw();    // the chat (out of sight)

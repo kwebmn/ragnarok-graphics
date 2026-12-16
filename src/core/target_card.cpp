@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <iterator>
 
 #include "core/chances.hpp"
 #include "core/hunt_stats.hpp"
@@ -45,6 +47,9 @@ std::string levelText(const Data& d, const Texts& t) {
     if (d.kills >= 0 && !t.kills.empty()) lv += " \xC2\xB7 " + replaced(t.kills, hunt::grouped(d.kills));  // .22
     if (d.taming >= 0 && !t.taming.empty())  // 3.0.25-beta.23: the taming chance as the server counts it
         lv += " \xC2\xB7 " + replaced(t.taming, chances::percent(d.taming));
+    if (d.cells >= 0 && !t.cells.empty())  // 3.0.27-beta.12 (idea 17): the boss's distance
+        lv += " \xC2\xB7 " + replaced(t.cells, std::to_string(d.cells));
+    if (!d.whom.empty() && !t.whom.empty()) lv += " \xC2\xB7 " + replaced(t.whom, d.whom);  // whom it hits
     return lv;
 }
 
@@ -122,6 +127,36 @@ Weakness weakness(int element, int level, size_t most) {
     std::stable_sort(w.weak.begin(), w.weak.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
     if (w.weak.size() > most) w.weak.resize(most);
     return w;
+}
+
+void Hits::heard(uint32_t source, uint32_t target, uint64_t nowMs) {
+    if (!source || !target || source == target) return;
+    if (last_.size() >= kMostHeard) {  // the old ones out first, then any but this one
+        for (auto it = last_.begin(); it != last_.end();)
+            it = nowMs - it->second.second > kWhomMs ? last_.erase(it) : std::next(it);
+        while (last_.size() >= kMostHeard) last_.erase(last_.begin());
+    }
+    last_[source] = {target, nowMs};
+}
+
+uint32_t Hits::whom(uint32_t source, uint64_t nowMs) const {
+    const auto it = last_.find(source);
+    return it != last_.end() && nowMs - it->second.second <= kWhomMs ? it->second.first : 0;
+}
+
+void Hits::forget(uint32_t id) { last_.erase(id); }
+
+void Hits::clear() { last_.clear(); }
+
+int cellsApart(int ax, int ay, int bx, int by) { return std::max(std::abs(ax - bx), std::abs(ay - by)); }
+
+uint32_t bossToShow(const std::vector<Seen>& seen) {
+    const Seen* best = nullptr;
+    for (const Seen& s : seen) {
+        if (s.rank <= 0) continue;
+        if (!best || s.rank > best->rank || (s.rank == best->rank && s.cells < best->cells)) best = &s;
+    }
+    return best ? best->id : 0;
 }
 
 }  // namespace uagfx::targetcard

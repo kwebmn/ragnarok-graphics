@@ -319,7 +319,7 @@ Config classicLook(Config c) {
                     &c.partyMarks,  &c.namesMonsters, &c.namesNpcs, &c.namesPlayers, &c.namesPets,  // .27-beta.11
                     &c.cornerClock,      &c.serverPosition,   &c.cameraSmooth,     &c.targetSkipPassive,
                     &c.targetAfterKill,  &c.headBarSelf,      &c.headBarsParty,    &c.headBarNumbers,
-                    &c.headBarTicks,     &c.headBarHideFull})
+                    &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame})
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -984,6 +984,10 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.targetSkipPlants);
         } else if (key == "interface.target_bosses_first") {
             setBool(val, c.targetBossesFirst);
+        } else if (key == "interface.target_of_target") {  // 3.0.27-beta.12 (idea 17): whom the target hits
+            setBool(val, c.targetOfTarget);
+        } else if (key == "interface.boss_frame") {  // 3.0.27-beta.12 (idea 17): a boss's frame
+            setBool(val, c.bossFrame);
         } else if (key == "interface.head_bar_self") {  // 3.0.27-beta.12 (idea 8): the bars over the heads
             setBool(val, c.headBarSelf);
         } else if (key == "interface.head_bars_party") {

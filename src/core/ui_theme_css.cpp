@@ -155,6 +155,11 @@ select selectbox option:checked { color: #e6cb8a; }
             border: 1dp #ffffff17; background-color: #10141ccc; text-align: left; white-space: nowrap;
             cursor: pointer; }
 .tc .corner { position: absolute; width: 11dp; height: 11dp; border-color: #c9a55b; }
+/* 3.0.27-beta.12 (RO Classic+ idea 17, [interface] boss_frame): an MVP's card framed gold, a boss's violet */
+.tc .card.mvp { border: 2dp #e0b84acc; }
+.tc .card.boss { border: 2dp #a070e0cc; }
+.tc .card.mvp .corner { border-color: #f2cf6a; }
+.tc .card.boss .corner { border-color: #b98cf0; }
 .tc .tl { left: 0; top: 0; border-left-width: 2dp; border-top-width: 2dp; }
 .tc .tr { right: 0; top: 0; border-right-width: 2dp; border-top-width: 2dp; }
 .tc .bl { left: 0; bottom: 0; border-left-width: 2dp; border-bottom-width: 2dp; }

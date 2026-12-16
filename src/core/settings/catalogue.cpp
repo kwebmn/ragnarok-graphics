@@ -271,6 +271,7 @@ std::vector<Group> build() {
                          B("interface.who_hits"), B("interface.target_ring"), B("interface.mob_card"),
                          B("interface.death_recap"), B("interface.screen_shake"), D("interface.kill_counts"),
                          D("interface.taming_chance"),  // 3.0.25-beta.23
+                         D("interface.target_of_target"), D("interface.boss_frame"),  // 3.0.27-beta.12 (idea 17)
                          D("interface.smart_cast"),     // 3.0.25-beta.24
                          D("interface.target_skip_taken"), D("interface.target_skip_plants"),  // 3.0.27-beta.10
                          D("interface.target_bosses_first"), D("interface.heal_lowest"),       // (#291)
@@ -718,6 +719,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.collection") parts.push_back(tr(l, Text::WhyCollection));
     if (r.key == "interface.refine_chance") parts.push_back(tr(l, Text::WhyRefineChance));      // 3.0.25-beta.23
     if (r.key == "interface.taming_chance") parts.push_back(tr(l, Text::WhyTamingChance));      // 3.0.25-beta.23
+    if (r.key == "interface.target_of_target" || r.key == "interface.boss_frame")
+        parts.push_back(tr(l, Text::WhyTargetFrame));  // 3.0.27-beta.12 (idea 17)
     if (r.key == "interface.pharmacy_chance") parts.push_back(tr(l, Text::WhyPharmacyChance));  // 3.0.25-beta.23
     if (r.key == "interface.smart_cast") parts.push_back(tr(l, Text::WhySmartCast));            // 3.0.25-beta.24
     if (r.key == "interface.target_skip_taken" || r.key == "interface.target_skip_plants" ||

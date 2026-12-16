@@ -1309,6 +1309,10 @@ struct Config {
     // head_bar_hide_full - the numbers on them, a tick each 10 %, none at full HP
     bool headBarSelf = false, headBarsParty = false, headBarNumbers = false, headBarTicks = false,
          headBarHideFull = false;
+    // 3.0.27-beta.12 (RO Classic+ idea 17, core/target_card): [interface] target_of_target - the target's card says
+    // whom its monster hits; [interface] boss_frame - an MVP's or a boss's card framed, its distance in cells, a boss
+    // in sight shown with no target
+    bool targetOfTarget = false, bossFrame = false;
     // 3.0.27-beta.10 (#292, RO Classic+'s party pings): [interface] party_marks - the middle button sends the party a
     // mark as a party chat line, ours drawn on the ground and the minimap (core/party_marks, win/party_marks); off
     bool partyMarks = false;
