@@ -747,6 +747,11 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("heal_lowest", &Config::healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
     flagAtOnce("target_skip_passive", &Config::targetSkipPassive);  // 3.0.27-beta.11 (idea 10)
     flagAtOnce("target_after_kill", &Config::targetAfterKill);      // 3.0.27-beta.11 (idea 10)
+    flagAtOnce("head_bar_self", &Config::headBarSelf);  // 3.0.27-beta.12 (idea 8)
+    flagAtOnce("head_bars_party", &Config::headBarsParty);  // 3.0.27-beta.12 (idea 8)
+    flagAtOnce("head_bar_numbers", &Config::headBarNumbers);  // 3.0.27-beta.12 (idea 8)
+    flagAtOnce("head_bar_ticks", &Config::headBarTicks);  // 3.0.27-beta.12 (idea 8)
+    flagAtOnce("head_bar_hide_full", &Config::headBarHideFull);  // 3.0.27-beta.12 (idea 8)
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);

@@ -11518,6 +11518,38 @@ constexpr Entry kTexts[] = {
      "выбрали: атака ждёт вашей клавиши"},
     {Text::KeysFriend, "Your side: you, the party, the players near (with Shift back)",
      "Свої: ви, група, гравці поруч (із Shift — назад)", "Свои: вы, группа, игроки рядом (с Shift — назад)"},
+    // 3.0.27-beta.12 (RO Classic+ idea 8)
+    {Text::InterfaceSecHeadBars, "Bars over the heads", "Смужки над головами", "Полоски над головами"},
+    {Text::InterfaceHeadBarSelf, "Yours: HP and SP", "Ваша: HP і SP", "Ваша: HP и SP"},
+    {Text::InterfaceHeadBarSelfHint,
+     "Your bar over your character's head instead of the game's under the feet: HP, SP under it. In the 3D view the "
+     "game's stays",
+     "Ваша смужка над головою персонажа замість смужки гри під ногами: HP, під ним SP. У 3D-режимі лишається смужка "
+     "гри",
+     "Ваша полоска над головой персонажа вместо полоски игры под ногами: HP, под ним SP. В 3D-режиме остаётся полоска "
+     "игры"},
+    {Text::InterfaceHeadBarsParty, "The party's: HP", "Групи: HP", "Группы: HP"},
+    {Text::InterfaceHeadBarsPartyHint,
+     "Over each party member on the screen their HP (the server sends it to the party anyway) instead of the game's "
+     "bar under the feet",
+     "Над кожним членом групи на екрані — його HP (сервер і так надсилає його групі) замість смужки гри під ногами",
+     "Над каждым членом группы на экране — его HP (сервер и так присылает его группе) вместо полоски игры под ногами"},
+    {Text::InterfaceHeadBarNumbers, "The numbers on them", "Цифри на них", "Цифры на них"},
+    {Text::InterfaceHeadBarNumbersHint, "Over the bars their HP as numbers: 3412 / 5120",
+     "Над смужками — HP числами: 3412 / 5120", "Над полосками — HP числами: 3412 / 5120"},
+    {Text::InterfaceHeadBarTicks, "A tick each 10 %", "Поділка кожні 10 %", "Деление каждые 10 %"},
+    {Text::InterfaceHeadBarTicksHint,
+     "Thin dark marks across the bars at each tenth - easier to see how much is left",
+     "Тонкі темні поділки на смужках на кожній десятій частині — легше побачити, скільки лишилося",
+     "Тонкие тёмные деления на полосках на каждой десятой части — легче увидеть, сколько осталось"},
+    {Text::InterfaceHeadBarHideFull, "Hidden at full HP", "Ховати при повному HP", "Прятать при полном HP"},
+    {Text::InterfaceHeadBarHideFullHint,
+     "A bar at full HP is hidden (yours: at full HP and SP) - the screen stays clean until someone is hurt",
+     "Смужку з повним HP сховано (вашу — з повними HP і SP): екран чистий, доки когось не поранено",
+     "Полоску с полным HP прячем (вашу — с полными HP и SP): экран чистый, пока кого-то не ранили"},
+    {Text::WhyHeadBars, "Off until you choose: the game shows its own bars under the feet",
+     "Вимкнено, доки не оберете: гра показує свої смужки під ногами",
+     "Выключено, пока не выберете: игра показывает свои полоски под ногами"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

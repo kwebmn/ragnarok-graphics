@@ -1267,6 +1267,10 @@ enum class Text : uint16_t {
     // 3.0.27-beta.11 (RO Classic+ idea 10): more target rules, the walk mode's friends key
     InterfaceTargetSkipPassive, InterfaceTargetSkipPassiveHint, InterfaceTargetAfterKill, InterfaceTargetAfterKillHint,
     KeysFriend,
+    // 3.0.27-beta.12 (RO Classic+ idea 8): the bars over the heads
+    InterfaceSecHeadBars, InterfaceHeadBarSelf, InterfaceHeadBarSelfHint, InterfaceHeadBarsParty,
+    InterfaceHeadBarsPartyHint, InterfaceHeadBarNumbers, InterfaceHeadBarNumbersHint, InterfaceHeadBarTicks,
+    InterfaceHeadBarTicksHint, InterfaceHeadBarHideFull, InterfaceHeadBarHideFullHint, WhyHeadBars,
     Count
 };
 

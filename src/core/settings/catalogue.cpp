@@ -286,6 +286,10 @@ std::vector<Group> build() {
     out.push_back(group(Area::Interface, Text::InterfaceSecNames,
                         {B("interface.names_monsters"), B("interface.names_npcs"), B("interface.names_players"),
                          B("interface.names_pets")}));
+    // 3.0.27-beta.12 (RO Classic+ idea 8): the bars over the heads - yours, the party's, and their parts
+    out.push_back(group(Area::Interface, Text::InterfaceSecHeadBars,
+                        {B("interface.head_bar_self"), B("interface.head_bars_party"), B("interface.head_bar_numbers"),
+                         B("interface.head_bar_ticks"), B("interface.head_bar_hide_full")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecGround,
                         {B("interface.drop_names"), B("interface.drop_highlight"), B("interface.signs")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecLogin,
@@ -723,6 +727,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.heal_lowest") parts.push_back(tr(l, Text::WhyHealLowest));          // 3.0.27-beta.10
     if (r.key == "interface.party_marks") parts.push_back(tr(l, Text::WhyPartyMarks));          // 3.0.27-beta.10
     if (r.key.rfind("interface.names_", 0) == 0) parts.push_back(tr(l, Text::WhyNames));        // 3.0.27-beta.11
+    if (r.key.rfind("interface.head_bar", 0) == 0) parts.push_back(tr(l, Text::WhyHeadBars));   // 3.0.27-beta.12
     if (r.key == "interface.corner_clock") parts.push_back(tr(l, Text::WhyCornerClock));        // 3.0.27-beta.11
     if (r.key == "interface.server_position") parts.push_back(tr(l, Text::WhyServerPosition));  // 3.0.27-beta.11
     if (r.key == "camera.smooth") parts.push_back(tr(l, Text::WhyCameraSmooth));                // 3.0.27-beta.11

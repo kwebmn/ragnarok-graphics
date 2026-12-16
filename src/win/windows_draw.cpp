@@ -74,6 +74,7 @@
 #include "win/view3d.hpp"
 #include "win/far_bars.hpp"
 #include "win/actor_names.hpp"
+#include "win/head_bars.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -137,7 +138,8 @@ int g_gaugesTold = 0;
 constexpr uint32_t kModeNowAt = 0x74B57C, kModeOwnGauge = 0x2E8;
 int g_ownGaugeTold = 0;
 
-void holdOwnGauge(std::vector<std::pair<uint32_t, int32_t>>& held) {
+// 3.0.27-beta.12 (RO Classic+ idea 8): held too while the bar over the head is the character's (win/head_bars)
+void holdOwnGauge(std::vector<std::pair<uint32_t, int32_t>>& held, const char* why) {
     const uint32_t mode = *reinterpret_cast<const uint32_t*>(uintptr_t(kModeNowAt));
     uint32_t gauge = 0;
     if (!mode || !readGame(mode + kModeOwnGauge, &gauge, 4) || !gauge) return;
@@ -147,7 +149,7 @@ void holdOwnGauge(std::vector<std::pair<uint32_t, int32_t>>& held) {
     *reinterpret_cast<int32_t*>(uintptr_t(gauge + 0x38)) = 0;
     if (g_ownGaugeTold < 3) {
         ++g_ownGaugeTold;
-        LOG_INFO("windows draw: the character's own HP/SP bar left out - the 3D view leaves the character out");
+        LOG_INFO("windows draw: the character's own HP/SP bar left out - %s", why);
     }
 }
 
@@ -576,7 +578,11 @@ void __attribute__((thiscall)) windowsDraw(uint32_t manager) {
     hideReplaced();
     keepGameWindowsApart(manager);  // 3.0.24-beta.1
     std::vector<std::pair<uint32_t, int32_t>> ownHeld;  // 3.0.19-beta.17
-    if (view3dwin::ownHidden()) holdOwnGauge(ownHeld);
+    if (view3dwin::ownHidden())
+        holdOwnGauge(ownHeld, "the 3D view leaves the character out");
+    else if (headbarswin::ownBarOurs())
+        holdOwnGauge(ownHeld, "the bar over the head is the character's ([interface] head_bar_self)");
+    headbarswin::holdPartyGauges(ownHeld);  // 3.0.27-beta.12 (idea 8): the party's over their heads
     std::vector<std::pair<uint32_t, int32_t>> held, signs, words;
     placeShopSigns(manager);    // 3.0.23-beta.12 (R-BC2QMP): the 3D view's
     holdSigns(manager, signs);  // 3.0.16-beta.7

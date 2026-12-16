@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.12 (RO Classic+ idea 8): the bars over the heads
+        {"head_bars_27b12", "3.0.27-beta.12", "interface.head_bar_self",
+         {"Bars over the heads", "Смужки над головами", "Полоски над головами"},
+         {"Alt+O → «Interface» → «Bars over the heads»: «Yours: HP and SP» - your bar over the head, the game's under "
+          "the feet gone; «The party's: HP» - over each member near; then «The numbers on them», «A tick each 10 %», "
+          "«Hidden at full HP» one by one. Sit to heal: the bar fills and hides at full. uaro-graphics.log: «head bars: "
+          "...», «windows draw: the character's own HP/SP bar left out - the bar over the head ...».",
+          "Alt+O → «Інтерфейс» → «Смужки над головами»: «Ваша: HP і SP» — ваша смужка над головою, смужки гри під "
+          "ногами нема; «Групи: HP» — над кожним членом групи поруч; потім по одному «Цифри на них», «Поділка кожні "
+          "10 %», «Ховати при повному HP». Сядьте відновитися: смужка заповнюється й ховається на повному. "
+          "uaro-graphics.log: «head bars: ...», «windows draw: the character's own HP/SP bar left out - the bar over "
+          "the head ...».",
+          "Alt+O → «Интерфейс» → «Полоски над головами»: «Ваша: HP и SP» — ваша полоска над головой, полоски игры под "
+          "ногами нет; «Группы: HP» — над каждым членом группы рядом; потом по одному «Цифры на них», «Деление каждые "
+          "10 %», «Прятать при полном HP». Сядьте восстановиться: полоска заполняется и прячется на полном. "
+          "uaro-graphics.log: «head bars: ...», «windows draw: the character's own HP/SP bar left out - the bar over "
+          "the head ...»."}},
         // 3.0.27-beta.11 (RO Classic+ idea 10): more target rules, the walk mode's G
         {"target_friends_27b11", "3.0.27-beta.11", "interface.target_after_kill",
          {"Target rules: your side, peaceful, after a kill", "Правила цілі: свої, мирні, після вбивства",

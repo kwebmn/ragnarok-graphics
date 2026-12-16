@@ -43,6 +43,13 @@ std::vector<uint32_t> hereIds();
 // 3.0.27-beta.10 (#291, [interface] heal_lowest): the members online on the character's map but the character
 // itself - each one's HP per cent (0x0106; -1 not known, 0 dead) and its cell (0x0107 within 20 s; -1, -1 not known)
 std::vector<healpick::Member> healMembers();
+// 3.0.27-beta.12 (RO Classic+ idea 8, the bars over the heads): the same members' HP and its most as the server told
+// the party (0x0106; hp -1 not known, 0 dead)
+struct MemberHp {
+    uint32_t id = 0;
+    int hp = -1, most = 0;
+};
+std::vector<MemberHp> membersHp();
 // 3.0.16-beta.38 (R-GF8Z5A): this account is in the character's party - the minimap shows a guild mate who is so
 // only as the party's member (one mark, not a triangle and a face by turns)
 bool inParty(uint32_t account);

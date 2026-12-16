@@ -472,6 +472,16 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceTargetSkipPassive, Text::InterfaceTargetSkipPassiveHint, ""},  // 3.0.27-beta.11 (idea 10)
         {"interface", "target_after_kill", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceTargetAfterKill, Text::InterfaceTargetAfterKillHint, ""},  // 3.0.27-beta.11 (idea 10)
+        {"interface", "head_bar_self", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceHeadBarSelf, Text::InterfaceHeadBarSelfHint, ""},  // 3.0.27-beta.12 (idea 8)
+        {"interface", "head_bars_party", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceHeadBarsParty, Text::InterfaceHeadBarsPartyHint, ""},  // 3.0.27-beta.12 (idea 8)
+        {"interface", "head_bar_numbers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceHeadBarNumbers, Text::InterfaceHeadBarNumbersHint, ""},  // 3.0.27-beta.12 (idea 8)
+        {"interface", "head_bar_ticks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceHeadBarTicks, Text::InterfaceHeadBarTicksHint, ""},  // 3.0.27-beta.12 (idea 8)
+        {"interface", "head_bar_hide_full", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceHeadBarHideFull, Text::InterfaceHeadBarHideFullHint, ""},  // 3.0.27-beta.12 (idea 8)
         {"interface", "party_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, ""},  // 3.0.27-beta.10 (#292)
         {"interface", "names_monsters", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1921,6 +1931,11 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.heal_lowest") return c.healLowest ? "1" : "0";                 // 3.0.27-beta.10 (#291)
     if (k == "interface.target_skip_passive") return c.targetSkipPassive ? "1" : "0";  // 3.0.27-beta.11 (idea 10)
     if (k == "interface.target_after_kill") return c.targetAfterKill ? "1" : "0";      // 3.0.27-beta.11 (idea 10)
+    if (k == "interface.head_bar_self") return c.headBarSelf ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
+    if (k == "interface.head_bars_party") return c.headBarsParty ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
+    if (k == "interface.head_bar_numbers") return c.headBarNumbers ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
+    if (k == "interface.head_bar_ticks") return c.headBarTicks ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
+    if (k == "interface.head_bar_hide_full") return c.headBarHideFull ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
     if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)
     if (k == "interface.names_monsters") return c.namesMonsters ? "1" : "0";           // 3.0.27-beta.11 (idea 9)
     if (k == "interface.names_npcs") return c.namesNpcs ? "1" : "0";
