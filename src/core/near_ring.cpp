@@ -148,6 +148,52 @@ float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, 
     return dryMedianOf(ours, ourWater, ourLevel) - dryMedianOf(theirs, theirWater, theirLevel);
 }
 
+float waterMeetLift(const Merged& m, const gnd::Ground& ours, const Piece& next, const std::vector<float>& surfaces,
+                    float ourSurface, size_t least, size_t* meets, int* by) {
+    if (meets) *meets = 0;
+    if (by) *by = -2;
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    if (!next.g || !next.water || m.owner.size() != m.g.cells.size()) return none;
+    const gnd::Ground& g = *next.g;
+    if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return none;
+    int fx = 0, fy = 0;
+    firstCell(ours, next, fx, fy);
+    const auto under = [](const gnd::Cell& c, float level) {  // up is -y: a corner under it
+        return c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level;
+    };
+    std::vector<size_t> met(surfaces.size() + 1, 0);  // the last: ours
+    constexpr int stepX[4] = {1, -1, 0, 0}, stepY[4] = {0, 0, 1, -1};
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            const gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
+            if (c.top < 0 || !under(c, next.waterLevel)) continue;
+            const int X = fx + x + m.ox, Y = fy + y + m.oy;
+            if (X >= 0 && Y >= 0 && X < m.g.width && Y < m.g.height) {
+                const size_t at = size_t(Y) * size_t(m.g.width) + size_t(X);
+                if (m.owner[at] != -2 || (at < m.filled.size() && m.filled[at])) continue;  // the ring's own there
+            }
+            for (int d = 0; d < 4; ++d) {
+                const int nx = X + stepX[d], ny = Y + stepY[d];
+                if (nx < 0 || ny < 0 || nx >= m.g.width || ny >= m.g.height) continue;
+                const size_t at = size_t(ny) * size_t(m.g.width) + size_t(nx);
+                const int o = m.owner[at];
+                const float level = o == -1                                       ? ourSurface
+                                    : o >= 0 && size_t(o) < surfaces.size() ? surfaces[size_t(o)]
+                                                                              : none;
+                if (!std::isfinite(level) || m.g.cells[at].top < 0 || !under(m.g.cells[at], level)) continue;
+                ++met[o == -1 ? surfaces.size() : size_t(o)];
+            }
+        }
+    size_t best = met.size();
+    for (size_t k = 0; k < met.size(); ++k)
+        if (met[k] && (best == met.size() || met[k] > met[best])) best = k;
+    if (best == met.size()) return none;
+    if (meets) *meets = met[best];
+    if (met[best] < least) return none;
+    if (by) *by = best == surfaces.size() ? -1 : int(best);
+    return (best == surfaces.size() ? ourSurface : surfaces[best]) - next.waterLevel;
+}
+
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed) {
     Merged m;
     const int w = ours.width, h = ours.height;
