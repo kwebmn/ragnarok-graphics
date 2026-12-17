@@ -71,7 +71,10 @@ struct Merged {
 // its own copy of the river, left out as copies of ours): a neighbour's model at (x, z) (our places) of a file of ours
 // that goes on from the nearest of `ours` (that file's places) end to end - an elongated one (its long way `length`,
 // along (axisX, axisZ), 1.5 times its `width` at least) offset along that way, no more than 1.5 of its length off: kept
-// (a bridge's next span, a road's); one beside ours (a field's backdrop of the town's wall) a copy as before
+// (a bridge's next span, a road's); one beside ours (a field's backdrop of the town's wall) a copy as before.
+// 3.0.27-beta.21: one less than kSpanLeast of its length off the nearest - over it still - a copy (the town placed
+// onto the field's copy, .19: each copy's wall on its twin made the next span of itself)
+constexpr float kSpanLeast = 0.5f;
 bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float width,
                 const std::vector<std::pair<float, float>>& ours);
 // 3.0.24-beta.103 (the owner's frame, payon's south bridge: its halves overlapping, the neighbour's lower): a seam copy

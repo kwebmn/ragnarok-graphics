@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <queue>
 #include <cstring>
 #include <string>
@@ -567,6 +568,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
         rx[p] = r.x0, ry[p] = r.y0, rw[p] = std::max(r.x1 - r.x0 + 1, 0), rh[p] = std::max(r.y1 - r.y0 + 1, 0);
         if (takes(int(p))) delta[p].assign(size_t(rw[p]) * size_t(rh[p]), none);
     }
+    constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most
     // a grid point's cells: (X - 1, Y - 1) its corner 3, (X, Y - 1) its 2, (X - 1, Y) its 1, (X, Y) its 0
     const int offX[4] = {-1, 0, -1, 0}, offY[4] = {-1, -1, 0, 0}, cornerOf[4] = {3, 2, 1, 0};
     bool any = false;
@@ -590,6 +592,17 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             float target = 0.0f;
             for (int k = 0; k < n; ++k) target += sum[k] / float(count[k]);
             target /= float(n);
+            // 3.0.27-beta.21 (gef_fild09|10 58 apart in gef_fild03's ring: the middle over the sea's water, its side
+            // held under it, the dry one only halfway down): the middle moved to where each one's water lets it be -
+            // a side under its water no higher than kKeepWet under it, one over it no lower than kKeepWet over it
+            float lo = -std::numeric_limits<float>::infinity(), hi = std::numeric_limits<float>::infinity();
+            for (int k = 0; k < n; ++k) {
+                const float level = size_t(who[k]) < levels.size() ? levels[size_t(who[k])] : none;
+                if (!std::isfinite(level)) continue;
+                if (sum[k] / float(count[k]) > level) lo = std::max(lo, level + kKeepWet);  // up is -y: under it
+                else hi = std::min(hi, level - kKeepWet);
+            }
+            if (lo <= hi) target = std::clamp(target, lo, hi);
             for (int k = 0; k < n; ++k) {
                 const size_t p = size_t(who[k]);
                 const int lx = X - rx[p], ly = Y - ry[p];
@@ -599,7 +612,6 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             }
         }
     if (!any) return 0;
-    constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most
     const float kDiag = 1.41421356f, kFar = 1e9f;
     size_t movedCorners = 0;
     for (size_t p = 0; p < pieces; ++p) {
@@ -1462,6 +1474,9 @@ bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float 
         if (d < best) best = d, bx = x - p.first, bz = z - p.second;
     }
     if (best > 1.5f * length + 1.0f) return false;  // too far on to be its next span
+    // 3.0.27-beta.21: over that one still - less than half its length off (a field's copy on its twin, the town placed
+    // onto the copy): the same piece, a copy
+    if (best < kSpanLeast * length) return false;
     const float along = std::fabs(bx * axisX + bz * axisZ) / axis;
     return along >= 0.9f * best;  // within some 25 degrees of its long way: end to end
 }

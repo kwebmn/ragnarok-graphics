@@ -9790,17 +9790,20 @@ constexpr Entry kTexts[] = {
      "где земля не изгибается, дымка, прячущая край мира, остаются."},
     {Text::View3dEaseSeams, "Smooth seams between maps", "Плавні шви між картами", "Плавные швы между картами"},
     {Text::View3dEaseSeamsHint,  // 3.0.27-beta.19: and between two neighbours, the next maps to the ring's edge
+     // 3.0.27-beta.21: by a sea or a lake, at its shore
      "In the 3D view with «Neighbouring maps up close» the neighbouring maps' edges no one walks on - the makers' ledges, "
      "trenches and ridges by the seams - become slopes to the ground across, their trees with them; where two "
-     "neighbouring maps meet, both ease to the middle of them, and the next maps far off to their edge (Direct3D 12; "
-     "from the next map). Off: the edges as the maps have them.",
+     "neighbouring maps meet, both ease to the middle of them (by a sea or a lake, to its shore), and the next maps "
+     "far off to their edge (Direct3D 12; from the next map). Off: the edges as the maps have them.",
      "У 3D-режимі з «Сусідні карти поруч» краї сусідніх карт, якими ніхто не ходить, - уступи, рови й гребені біля "
      "швів - стають схилами до землі по той бік, разом із деревами на них; де сходяться дві сусідні карти, обидві "
-     "плавно сходяться до середини, а наступні карти вдалині - до їхнього краю (Direct3D 12; з наступної карти). "
+     "плавно сходяться до середини (біля моря чи озера - до його берега), а наступні карти вдалині - до їхнього "
+     "краю (Direct3D 12; з наступної карти). "
      "Вимкнено - краї такі, як у картах.",
      "В 3D-режиме с «Соседние карты рядом» края соседних карт, по которым никто не ходит, - уступы, рвы и гребни у "
      "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них; где сходятся две соседние карты, "
-     "обе плавно сводятся к середине, а следующие карты вдали - к их краю (Direct3D 12; со следующей карты). "
+     "обе плавно сводятся к середине (у моря или озера - к его берегу), а следующие карты вдали - к их краю "
+     "(Direct3D 12; со следующей карты). "
      "Выключено - края такие, как в картах."},
     // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table - ours stood 20-102 cells too far)
     {Text::View3dSeamsByPortals, "Map seams at the portals", "Стики карт по порталах", "Стыки карт по порталам"},
