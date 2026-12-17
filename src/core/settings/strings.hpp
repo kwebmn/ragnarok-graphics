@@ -1302,6 +1302,9 @@ enum class Text : uint16_t {
     InterfaceHotbarShapeHint, HotbarShapeRow, HotbarShapeColumn, HotbarShapeBlock, InterfaceHotbarSets,
     InterfaceHotbarSetsHint, WhyMoreBars, WhyHotbarSets, HudPartHotbar2, HudPartHotbar3, HudPartHotbarCells,
     HotbarSetEmptyTip, HotbarSetPutOnTip, HotbarSetWornTip,
+    // 3.0.27-beta.16 (RO Classic+ ideas 21 and 22)
+    View3dNearMapsNormal, View3dNearMapsNormalHint, WhyNearMapsNormal, InterfaceEdgeWalk, InterfaceEdgeWalkHint,
+    WhyEdgeWalk, EdgeWalkTo, EdgeWalkNoExit, EdgeWalkStopped,
     Count
 };
 

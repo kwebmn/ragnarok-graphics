@@ -11819,6 +11819,43 @@ constexpr Entry kTexts[] = {
     {Text::HotbarSetWornTip, "Set {1}: worn \xC2\xB7 right click - keep what is worn",
      "Комплект {1}: надіто \xC2\xB7 правий клік — зберегти надіте",
      "Комплект {1}: надет \xC2\xB7 правый щелчок — сохранить надетое"},
+    // 3.0.27-beta.16 (RO Classic+ idea 21): the near ring in the game's own view too
+    {Text::View3dNearMapsNormal, "Neighbouring maps in the normal view too", "Сусідні карти й у звичайному виді",
+     "Соседние карты и в обычном виде"},
+    {Text::View3dNearMapsNormalHint,
+     "The neighbouring maps' land, trees and houses past the map's edge in the game's own view as well, not in the 3D "
+     "view alone - where the game shows black (Direct3D 12, with «Neighbouring maps up close» on). Off: black past the "
+     "edge, as in the game.",
+     "Земля, дерева й будинки сусідніх карт за краєм карти й у звичайному виді гри, не лише в 3D-режимі — там, де гра "
+     "показує чорне (Direct3D 12, з увімкненими «Сусідні карти поруч»). Вимкнено: за краєм чорне, як у грі.",
+     "Земля, деревья и дома соседних карт за краем карты и в обычном виде игры, не только в 3D-режиме — там, где игра "
+     "показывает чёрное (Direct3D 12, со включёнными «Соседние карты рядом»). Выключено: за краем чёрное, как в игре."},
+    {Text::WhyNearMapsNormal, "Off until you choose: black past the edge in the game's view, as in the game",
+     "Вимкнено, доки не оберете: у звичайному виді за краєм чорне, як у грі",
+     "Выключено, пока не выберете: в обычном виде за краем чёрное, как в игре"},
+    // 3.0.27-beta.16 (RO Classic+ idea 22): a click past the edge - to the exit, then on to the same spot
+    {Text::InterfaceEdgeWalk, "Click past the map's edge: on to the next map",
+     "Клік за краєм карти: далі на сусідню карту", "Щелчок за краем карты: дальше на соседнюю карту"},
+    {Text::InterfaceEdgeWalkHint,
+     "A left click past the map's edge - on the neighbouring maps drawn there or on the black - walks the character to "
+     "the exit on that side and, once over it, on to the same spot on the next map. A click on the map or walking with "
+     "the controller stops it. Off: a click past the edge does nothing, as in the game.",
+     "Лівий клік за краєм карти — по сусідніх картах, намальованих там, чи по чорному — веде персонажа до виходу з "
+     "того боку, а після переходу — далі, у те саме місце на сусідній карті. Клік по карті чи ходьба з геймпада "
+     "зупиняє. Вимкнено: клік за краєм нічого не робить, як у грі.",
+     "Левый щелчок за краем карты — по соседним картам, нарисованным там, или по чёрному — ведёт персонажа к выходу с "
+     "той стороны, а после перехода — дальше, в то же место на соседней карте. Щелчок по карте или ходьба с геймпада "
+     "останавливает. Выключено: щелчок за краем ничего не делает, как в игре."},
+    {Text::WhyEdgeWalk, "Off until you choose: a click past the edge does nothing, as in the game",
+     "Вимкнено, доки не оберете: клік за краєм нічого не робить, як у грі",
+     "Выключено, пока не выберете: щелчок за краем ничего не делает, как в игре"},
+    {Text::EdgeWalkTo, "To the exit to {1}, then on to the spot clicked",
+     "До виходу на {1}, потім далі в те місце", "К выходу на {1}, потом дальше в то место"},
+    {Text::EdgeWalkNoExit, "No exit to another map on that side", "З цього боку немає виходу на іншу карту",
+     "С этой стороны нет выхода на другую карту"},
+    {Text::EdgeWalkStopped, "The walk to the next map stopped: could not get there",
+     "Перехід на сусідню карту зупинено: не вдалося дійти",
+     "Переход на соседнюю карту остановлен: не удалось дойти"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

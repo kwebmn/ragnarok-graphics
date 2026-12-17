@@ -54,6 +54,7 @@
 #include "win/log_slot.hpp"
 #include "win/notifier.hpp"
 #include "win/party_marks.hpp"
+#include "win/edge_walk.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -120,7 +121,8 @@ bool partsMouse(HWND w, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
            merccardwin::blockMouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.216: the mercenary's block's
            hotbarwin::mouse(w, m, wp, lp, answer) ||     // 3.0.11-beta.40: the hotbar's
            chatwin::mouse(w, m, wp, lp, answer) ||       // 3.0.11-beta.41: the chat's
-           partymarkswin::mouse(w, m, wp, lp, answer);   // 3.0.27-beta.10 (#292): the middle button's mark
+           partymarkswin::mouse(w, m, wp, lp, answer) ||  // 3.0.27-beta.10 (#292): the middle button's mark
+           edgewalkwin::mouse(w, m, wp, lp, answer);      // 3.0.27-beta.16 (idea 22): a click past the edge
 }
 
 // 3.0.16-beta.4 (a player: «жму 1 раз @@ ... все подвоює, а закрию кліен і зайду наново стає нормально»): a letter

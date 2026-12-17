@@ -221,6 +221,7 @@
 #include "win/windows_draw.hpp"
 #include "win/wings.hpp"
 #include "win/party_marks.hpp"
+#include "win/edge_walk.hpp"
 #include "win/actor_names.hpp"
 #include "win/head_bars.hpp"
 #include "win/damage_numbers.hpp"  // 3.0.27-beta.12 (idea 15)
@@ -1424,6 +1425,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
         smartcastwin::setOn(ui.smartCast);  // 3.0.25-beta.24: a skill's key on what is under the cursor
         smartcastwin::setHealLowest(ui.healLowest);  // 3.0.27-beta.10 (#291): the heal keys on the most hurt
         partymarkswin::setOn(ui.partyMarks, gameCodePage(config));  // 3.0.27-beta.10 (#292): the party's marks
+        // 3.0.27-beta.16 (RO Classic+ idea 22): a click past the map's edge - on to the next map, by the ring's rule
+        edgewalkwin::setOn(ui.edgeWalk, config.effects.seamsByPortals, gameCodePage(config));
         uapad::runtime::targetRules(ui.targetSkipTaken, ui.targetSkipPlants, ui.targetBossesFirst, ui.healLowest,
                                     ui.targetSkipPassive, ui.targetAfterKill);  // .27-beta.11 (idea 10)
         partywin::setBuffs(ui.partyBuffs);  // 3.0.25-beta.24: the party panel's buffs
@@ -1544,6 +1547,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("hotbarwin", nowMs());
     consolehint::frame(gameCodePage(config));  // 3.0.17-beta.11: where the settings are, once (.21-beta.7: Alt+O)
     tkmissionwin::frame(gameCodePage(config));  // 3.0.22-beta.4: the Taekwon mission's monster in the chat
+    edgewalkwin::frame();  // 3.0.27-beta.16 (RO Classic+ idea 22): the walk to the next map, a leg at a time
     g_parts.mark("consolehint", nowMs());
     farbars::setOn(ui.farBars);      // 3.0.20-beta.84 (R-7WTVBF): [interface] far_bars
     ammosound::frame(ui.ammoSound);  // 3.0.11-beta.129: [interface] ammo_sound - the chime at 10 left and at none

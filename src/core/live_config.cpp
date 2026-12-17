@@ -776,6 +776,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     flagAtOnce("hotbar_third", &Config::hotbarThird);
     flagAtOnce("hotbar_own", &Config::hotbarOwn);
     flagAtOnce("hotbar_sets", &Config::hotbarSets);
+    flagAtOnce("edge_walk", &Config::edgeWalk);  // 3.0.27-beta.16 (RO Classic+ idea 22)
     for (const auto& [key, field] : {std::pair{"hotbar_next_shape", &Config::hotbarNextShape},
                                      std::pair{"hotbar_third_shape", &Config::hotbarThirdShape},
                                      std::pair{"hotbar_own_shape", &Config::hotbarOwnShape}})

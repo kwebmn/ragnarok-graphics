@@ -1391,3 +1391,18 @@ TEST(near_ring_stitch_tells_the_moves) {
     CHECK_EQ(nearring::cellOf(m, ours, 115.0f, -45.0f), long(5 * 40 + 21));  // x 115: cell 21, z -45: row 5
     CHECK_EQ(nearring::cellOf(m, ours, 115.0f, 250.0f), -1L);
 }
+
+// 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring in the 3D view always,
+// in the game's own view by [view3d] near_maps_normal; the third mesh there - the ring's - only while the ring is drawn
+// (a map indoors keeps its pits' walls to the 3D view)
+TEST(near_ring_in_the_game_view_by_its_switch) {
+    CHECK(nearring::ringInView(true, false));
+    CHECK(nearring::ringInView(false, true));
+    CHECK(!nearring::ringInView(false, false));
+    CHECK(nearring::outskirtsInView(true, true, false, false));   // the 3D view outdoors: as before
+    CHECK(nearring::outskirtsInView(true, false, true, false));   // indoors, the pits' walls
+    CHECK(!nearring::outskirtsInView(true, false, false, true));  // indoors, none
+    CHECK(nearring::outskirtsInView(false, true, false, true));   // the game's view: with the ring drawn
+    CHECK(!nearring::outskirtsInView(false, true, false, false));
+    CHECK(!nearring::outskirtsInView(false, false, true, false));  // never the pits' walls there
+}

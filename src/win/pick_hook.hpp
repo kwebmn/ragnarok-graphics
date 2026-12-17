@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 namespace uagfx::win {
 
@@ -16,5 +17,16 @@ void pickCounts(unsigned& picks, unsigned& checked, double& theirsMs);
 // moment ago (within 150 ms - it looks every frame while the mouse is over the world); false: none (the hook not in:
 // [debug] fast_pick = 0, another build)
 bool lastPick(int& x, int& y);
+// 3.0.27-beta.16 (RO Classic+ idea 22, win/edge_walk): the mouse's ray when the game found no cell under it a moment
+// ago (within 150 ms, none found since - past the map's edge), the walk map's cells across and down, a cell's side and
+// the walk map itself (uaRO.exe's ground: its height by 0x42A8C0); kept only while wanted (wantMisses)
+struct PickMiss {
+    float ray[6] = {};
+    int w = 0, h = 0;
+    float size = 0.0f;
+    uint32_t ground = 0;
+};
+void wantMisses(bool on);
+bool lastMiss(PickMiss& out);
 
 }  // namespace uagfx::win
