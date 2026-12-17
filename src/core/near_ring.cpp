@@ -1637,10 +1637,39 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
             std::vector<float> d;
             std::vector<int32_t> src;
             chamfer([&delta](size_t o) { return std::isfinite(delta[o]); }, false, d, &src);
+            // 3.0.27-beta.33 (TestHD 18.12 from above over gef_fild13's ring: a crease up the bisector of the corner
+            // where Geffen's south band meets gef_fild09's lake; the census: up to 109 on that ring): the change
+            // carried in smooth - from the nearest such corner alone it jumped where two of different changes lie as
+            // near; relaxed (Gauss-Seidel, kFarSmooth sweeps each way) between them, theirs kept where they lie
+            std::vector<float> carried(n, 0.0f);
+            std::vector<uint8_t> joined(n, 0);  // 1 such a corner (kept), 2 carried into
+            std::vector<size_t> zone;
             for (size_t o = 0; o < n; ++o) {
                 if (!count[o] || src[o] < 0 || !(d[o] < float(kFarJoin))) continue;
+                carried[o] = delta[size_t(src[o])];
+                joined[o] = d[o] > 0.0f ? 2 : 1;
+                if (joined[o] == 2) zone.push_back(o);
+            }
+            const auto relaxAt = [&](size_t o) {
+                const int x = int(o % size_t(f.w)), y = int(o / size_t(f.w));
+                float sum = 0.0f;
+                int k = 0;
+                const auto take = [&](int X, int Y) {
+                    if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) return;
+                    const size_t q = size_t(Y) * size_t(f.w) + size_t(X);
+                    if (joined[q]) sum += carried[q], ++k;
+                };
+                take(x - 1, y), take(x + 1, y), take(x, y - 1), take(x, y + 1);
+                if (k) carried[o] = sum / float(k);
+            };
+            for (int sweep = 0; sweep < kFarSmooth; ++sweep) {
+                for (const size_t o : zone) relaxAt(o);
+                for (auto it = zone.rbegin(); it != zone.rend(); ++it) relaxAt(*it);
+            }
+            for (size_t o = 0; o < n; ++o) {
+                if (!joined[o]) continue;
                 const float was = f.height[o];
-                float now = was + delta[size_t(src[o])] * (1.0f - smooth(d[o] / float(kFarJoin)));
+                float now = was + carried[o] * (1.0f - smooth(d[o] / float(kFarJoin)));
                 if (std::isfinite(f.water[o])) now = std::max(now, std::min(was, f.water[o] + 1.0f));  // up is -y
                 f.height[o] = now;
             }

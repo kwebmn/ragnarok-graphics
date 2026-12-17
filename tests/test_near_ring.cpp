@@ -2211,3 +2211,34 @@ TEST(near_ring_a_next_maps_water_not_meeting_the_rings_left) {
     nearring::Piece noWater{&next, 40.0f, 40.0f, -10.6f};  // a map with no water of its own: none
     CHECK(std::isnan(nearring::waterMeetLift(m, ours, noWater, {28.0f}, std::nanf(""), nearring::kWaterMeets)));
 }
+
+// 3.0.27-beta.33 (TestHD 18.12 on .32 over gef_fild13's ring from above: a thin straight crease up the bisector of the
+// corner where Geffen's south band meets gef_fild09's lake, past them on gef_fild00; the census 18.12: up to 109 on
+// gef_fild13's ring): the ring's land at a concave corner of two heights - the change carried into the far land smooth
+// across the corner's bisector (from the nearest corner alone it jumped there), still the ring's own at its edge
+TEST(near_ring_the_far_land_smooth_by_a_corner_of_the_ring) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, -50.0f, "grass.bmp", 200);
+    const std::vector<nearring::Piece> one = {{&a, 100.0f, 0.0f, 0.0f}};
+    int ax = 0, ay = 0;
+    nearring::firstCellOf(ours, one[0], ax, ay);
+    // the ring's land west of it at -20, south of it at +10: a corner at (ax, ay)
+    const auto west = [ax, ay](int x, int y) { return x < ax && x >= ax - 30 && y >= ay && y <= ay + 40; };
+    const auto south = [ax, ay](int x, int y) { return y < ay && y >= ay - 30 && x >= ax && x <= ax + 40; };
+    const auto ring = [west, south](int x, int y) { return west(x, y) || south(x, y); };
+    const auto ringHeight = [west, south](int x, int y) {
+        return west(x, y) ? -20.0f : south(x, y) ? 10.0f : std::nanf("");
+    };
+    const nearring::FarGround fg = nearring::farGroundOf(ours, one, 200, ring, ringHeight);
+    CHECK(std::fabs(fg.at(ax, ay + 20).height + 20.0f) < 1e-3f);  // by the west land: its height
+    CHECK(std::fabs(fg.at(ax + 20, ay).height - 10.0f) < 1e-3f);   // by the south land: its
+    CHECK(std::fabs(fg.at(ax + nearring::kFarJoin + 2, ay + nearring::kFarJoin + 2).height + 50.0f) < 1e-3f);
+    float most = 0.0f;  // the steepest step between two corners side by side, off the corner and the edges
+    for (int j = 3; j < nearring::kFarJoin; ++j)
+        for (int i = 3; i < nearring::kFarJoin; ++i) {
+            const float h = fg.at(ax + i, ay + j).height;
+            most = std::max({most, std::fabs(h - fg.at(ax + i + 1, ay + j).height),
+                             std::fabs(h - fg.at(ax + i, ay + j + 1).height)});
+        }
+    CHECK(most < 10.0f);  // from the nearest alone: 29
+}
