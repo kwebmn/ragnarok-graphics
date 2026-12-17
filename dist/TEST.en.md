@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.17 — what's new · 2026-12-17
+
+- Fixed: a black strip about two cells wide between a map and the neighbouring maps drawn past its edge (moc_fild10, morocc, geffen, prontera, izlude and many other maps) - the makers' empty margin round the ground is now covered with the ground beside it. In the 3D view and in the normal view alike, wherever the neighbours are drawn: Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+- Fixed: the neighbouring maps' switches («Neighbouring maps up close», «Neighbouring maps in the normal view too») took effect only once the camera moved - now at once.
+- Fixed: «Click past the map's edge: on to the next map» did nothing on the land drawn past an exit within the map's own bounds - Geffen past gef_fild07's east exit, the strip along a map's edge. A click there (deep in the rock, not right beside the path) now walks to that exit and on to the spot clicked on the next map.
+
 # uaRO Graphics 3.0.27-beta.16 — what's new · 2026-12-17
 
 - Added: the neighbouring maps past the edge in the game's normal view too — the neighbouring maps' land, trees and houses the 3D view draws past the map's edge, now in the normal view as well, where the game shows black (Direct3D 12, with «Neighbouring maps up close» on). Off by default: Alt+O → «3D view» → «Sky and horizon» → «In detail» → «Neighbouring maps in the normal view too».
