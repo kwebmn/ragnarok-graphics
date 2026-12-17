@@ -372,8 +372,14 @@ constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's la
 // between beds of 100 and 110 - a pale band across the sea): a cell with nothing whose row or column meets ground on
 // both sides within `most` cells filled across - its corners eased from one side's edge to the other's, the nearer
 // side's surface; in `theirs` and `filled`. Not ours (the game's and the outskirts'), not deeper than kGapMargin within
-// a piece's rectangle (a map's own holes), not in a piece `keepOpen` names (hung in the sky: yuno, gonryun)
-constexpr int kGapFill = 8, kGapMargin = 4;
+// a piece's rectangle (a map's own holes), not in a piece `keepOpen` names (hung in the sky: yuno, gonryun).
+// 3.0.27-beta.30 (TestHD 18.12: nine rows of nothing under Geffen's south wall, x 30..89, the lake maps placed by the
+// portals nine rows off - the outskirts there a flat shelf at the town's rim with a straight drop and a staircase at
+// its end; west of Hugel a trench of 14 with sheer dark walls between it and hu_fild03; 14 between prt_gld and
+// prt_fild06 south of prt_fild01/02): kGapFill 8 -> 16. The census of the 74 rings: those and nothing else (13677
+// cells); 20-24 would reach gaps of 17-21 (moc_fild20's west, Morocc's west, mjolnir_06's south-west) where one
+// column's ease differs from the next - streaks, a sea on one side: left to the outskirts
+constexpr int kGapFill = 16, kGapMargin = 4;
 // 3.0.24-beta.87 (R-B5URTU's left: a dry strip between payon's river and pay_fild07's over its open rows filled):
 // waterAt - the water's surface over a cell of the merged grid (ours or a neighbour's, lifted; NaN none or dry): a gap
 // whose two sides both have it gets it too (Merged::gapWater), eased between them as the heights are
