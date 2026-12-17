@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.32 — what's new · 2026-12-18
+
+- Fixed: in the 3D view, where a far map's lake meets a neighbouring map's lake, a straight black line or a step stood along the water — for example on the lake south of Geffen, east of the town, seen from gef_fild13. Each far map was lifted to our map on its own, and one map's water could end up 20 units above the other's. Now a far map whose water meets the ring's water is laid, with its land, at that water's level, and the lake goes on as one. By count over the 74 maps with neighbours, such meetings with a step over 8 went from 3273 to 182, and walls of far water over land from 131 to 14. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.31 — what's new · 2026-12-18
 
 - Fixed: in the 3D view, the land that has filled the gaps between maps since beta .30 stood as a step at the band's ends beside the neighbouring map's land — for example at the west end of the band under Geffen's south wall. Now the filled land meets the land beside it on every side without steps and lies as an even slope.
