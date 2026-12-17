@@ -391,7 +391,9 @@ terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours);
 // kept. Not ours, not our healed band. The cells given
 size_t paintRisenFiller(Merged& m, const std::vector<float>& levels);
 // a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
-// rest 6.8 % at most - Prontera's open margin all round)
+// rest 6.8 % at most - Prontera's open margin all round, pay_arche's bands 23.6 %) and, the columns and rows by its
+// edges nine tenths open or more taken away, a tenth of the box left open at least (yuno 19.4 %, gonryun 56.3 %; the
+// rest 2.3 % at most, pay_arche 0)
 bool hungGround(const gnd::Ground& g);
 // The piece's first cell in our grid (merge's place for it)
 void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y);

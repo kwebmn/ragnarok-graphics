@@ -392,10 +392,13 @@ TEST(near_ring_our_band_lids_the_open_frame) {
     const std::vector<uint8_t> deepFrame = nearring::openFrameOf(deep);
     CHECK(deepFrame.size() == 1200 && deepFrame[deepCell(39, 7)] && deepFrame[deepCell(40 - nearring::kOpenFrame, 7)]);
     CHECK(deepFrame.size() == 1200 && !deepFrame[deepCell(40 - nearring::kOpenFrame - 1, 7)]);
-    // a map hung in the sky (a fifth of its cells with no ground at least: yuno, gonryun): its open frame as it is
+    // a map hung in the sky (a fifth of its cells with no ground at least: yuno, gonryun; 3.0.27-beta.28: a tenth of
+    // what's left past its open bands by the edges too - gaps between its islands): its open frame as it is
     gnd::Ground hung = flat(20, 15, -50.0f, "sand.bmp", 200), hungOurs;
     for (int j = 0; j < 15; ++j)
         for (int i = 15; i < 20; ++i) hung.cells[cell(i, j)].top = -1;  // a quarter
+    for (int j = 4; j < 11; ++j)
+        for (int i = 5; i < 10; ++i) hung.cells[cell(i, j)].top = -1;  // 35 of the 15 x 15 left: 15.6 %
     hungOurs = hung;
     std::vector<uint8_t> hungHealed, hungOut(1, 0);
     CHECK(nearring::openFrameOf(hung).empty());
@@ -1076,6 +1079,23 @@ TEST(near_ring_a_map_hung_in_the_sky) {
     CHECK(nearring::hungGround(islands));
 }
 
+// 3.0.27-beta.28 (the census after .27: payon and pay_arche 51 apart in pay_gld's ring, nothing eased between them -
+// pay_arche hung in the sky: 23.6 % of it open, its makers' bands 12 and 10 columns wide at its west and east, one row
+// of ground across its south edge): the open columns and rows by the edges (nine tenths open or more) taken away first,
+// the sky is what's open in the box of the ground left - pay_arche 0 %, yuno 19.4 %, gonryun 56.3 %, the rest 2.3 % at
+// the most
+TEST(near_ring_wide_open_bands_by_the_edge_no_sky) {
+    gnd::Ground bands = flat(20, 20, 0.0f, "grass.bmp", 200);
+    for (int y = 1; y < 20; ++y)
+        for (int x = 0; x < 20; ++x)
+            if (x < 3 || x >= 17) bands.cells[size_t(y) * 20 + size_t(x)].top = -1;  // 6 x 19 = 114 of 400: 28.5 %
+    CHECK(!nearring::hungGround(bands));  // its south row has ground across: the bands still the edge's
+    gnd::Ground holes = bands;
+    for (int y = 6; y < 14; ++y)
+        for (int x = 7; x < 13; ++x) holes.cells[size_t(y) * 20 + size_t(x)].top = -1;  // 48 inside: 14 x 20 box, 17 %
+    CHECK(nearring::hungGround(holes));
+}
+
 // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», idea 1
 // «надо делать»): a neighbour's border by a seam - the land no one walks on within kBorderMost cells of a side where
 // another map's ground lies across - eased to a slope from its walked land to that height: a ridge by the seam gone,
@@ -1736,14 +1756,49 @@ TEST(near_ring_between_a_sea_kept_under_its_water) {
 }
 
 // A dry with its own water at 0 under it (its land never under it: -1 at the most), B a sea under its water at 10:
-// no height both keep to - each one as far as its own water lets it, towards the middle
+// no height both keep to. 3.0.27-beta.28 (TestHD 17.12 on .27: south of Geffen gef_fild07's and gef_fild00's corners
+// 52 over gef_fild09's lake, a straight wall each - each side as far as its own water let it, 51 apart): they meet at
+// A's water's edge, -1 - B's bed up out of its water there, its shore
 TEST(near_ring_between_two_waters_apart) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
     nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
     nearring::easeBetween(m, 8, {0.0f, 10.0f}, {0, 0});
-    CHECK(std::fabs(at(m, 30, 19).h[2] + 1.0f) < 1e-3f);   // A's: over its own water still
-    CHECK(std::fabs(at(m, 30, 20).h[0] - 11.0f) < 1e-3f);  // B's: under its own
+    CHECK(std::fabs(at(m, 30, 19).h[2] + 1.0f) < 1e-3f);  // A's: over its own water still
+    CHECK(std::fabs(at(m, 30, 20).h[0] + 1.0f) < 1e-3f);  // B's: up to it - no step between
+    CHECK(std::fabs(at(m, 30, 22).h[0] - 3.84f) < 1e-2f); // B's 2 off: 30 - 31 x (1 - smooth(2/8)), out of its water
+    CHECK(at(m, 30, 25).h[0] > 10.0f && at(m, 30, 25).h[0] < 30.0f);  // 5 off: under its water again
+    CHECK(std::fabs(at(m, 30, 30).h[0] - 30.0f) < 1e-4f);  // 10 off: its own
+}
+
+// 3.0.27-beta.28 (prt_gld's ring by the census: prt_fild06's edge row its sea's bed at 102, its shore behind at 76-82
+// under prt_fild02's meadow 50 over its water - the bed's change carried inland lifted the shore over the seam): where
+// two waters keep no height between them no corner carried past the height they meet at
+TEST(near_ring_between_two_waters_apart_no_ridge) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200);
+    gnd::Ground b = flat(20, 20, 8.0f, "sand.bmp", 200);  // B's shore at 8: 2 over its water at 10
+    for (int i = 0; i < 20; ++i)
+        for (float& v : b.cells[size_t(i)].h) v = 30.0f;  // its edge row (y 0, by A) its sea's bed
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {0.0f, 10.0f}, {0, 0});
+    CHECK(std::fabs(at(m, 30, 20).h[0] + 1.0f) < 1e-3f);  // B's bed by the seam: up to A's water's edge, -1
+    for (int y = 21; y < 30; ++y)  // its shore behind: never over that (up is -y), its own 8 at the most below it
+        for (int k = 0; k < 4; ++k) CHECK(at(m, 30, y).h[k] >= -1.0f - 1e-3f);
+    CHECK(std::fabs(at(m, 30, 30).h[0] - 8.0f) < 1e-4f);  // past the reach: its own
+}
+
+// 3.0.27-beta.28 (Geffen's ring: gef_fild13's water at 59.5, gef_fild09's at 60 - its bed brought up to gef_fild13's
+// shore raised a strip of land along the seam, bright stripes in the water off it where gef_fild13's shore and its
+// water took turns by the seam): two waters kApartWall apart or less - no wall worth a shore: each side as far as its
+// own water lets it, as before
+TEST(near_ring_between_two_waters_a_little_apart) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {0.0f, 3.0f}, {0, 0});  // A's shore at -1, B's bed at 4 at the least: 5 apart
+    CHECK(std::fabs(at(m, 30, 19).h[2] + 1.0f) < 1e-3f);  // A's: over its own water
+    CHECK(std::fabs(at(m, 30, 20).h[0] - 5.0f) < 1e-3f);  // B's: to the middle, 5 - under its own still
 }
 
 // a piece hung in the sky (yuno) left as it is: B fixed - no seam, A's as it was
