@@ -2,6 +2,7 @@
 // вплотную», «всем»): this map's ground and its neighbours' merged into one - their cells where the world sheet puts
 // them, lifted, their textures and lightmaps after ours; ours kept wherever they meet; the seam eased; the ring alone
 // for the third mesh, moved to this map's middle
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -1790,15 +1791,86 @@ TEST(near_ring_between_two_waters_apart_no_ridge) {
 
 // 3.0.27-beta.28 (Geffen's ring: gef_fild13's water at 59.5, gef_fild09's at 60 - its bed brought up to gef_fild13's
 // shore raised a strip of land along the seam, bright stripes in the water off it where gef_fild13's shore and its
-// water took turns by the seam): two waters kApartWall apart or less - no wall worth a shore: each side as far as its
-// own water lets it, as before
+// water took turns by the seam): two waters kApartWall apart or less. 3.0.27-beta.29 (the census 18.12: there each
+// side as far as its own water let it - gef_fild13's land 25 over gef_fild09's lake, a straight bank along the seam):
+// they meet halfway between their waters - A's shore 1.5 under its water at 0, B's bed 1.5 over its own at 3
 TEST(near_ring_between_two_waters_a_little_apart) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
     nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
     nearring::easeBetween(m, 8, {0.0f, 3.0f}, {0, 0});  // A's shore at -1, B's bed at 4 at the least: 5 apart
-    CHECK(std::fabs(at(m, 30, 19).h[2] + 1.0f) < 1e-3f);  // A's: over its own water
-    CHECK(std::fabs(at(m, 30, 20).h[0] - 5.0f) < 1e-3f);  // B's: to the middle, 5 - under its own still
+    CHECK(std::fabs(at(m, 30, 19).h[2] - 1.5f) < 1e-3f);  // A's: down to halfway - no step between
+    CHECK(std::fabs(at(m, 30, 20).h[0] - 1.5f) < 1e-3f);  // B's: up to it
+    for (int y = 10; y < 20; ++y)  // no corner of A's carried past that, nor of B's
+        for (int k = 0; k < 4; ++k) CHECK(at(m, 30, y).h[k] <= 1.5f + 1e-3f);
+    for (int y = 20; y < 30; ++y)
+        for (int k = 0; k < 4; ++k) CHECK(at(m, 30, y).h[k] >= 1.5f - 1e-3f);
+    CHECK(at(m, 30, 22).h[0] > 3.0f);  // B's 2 off under its water again: 30 - 28.5 x (1 - smooth(2/8))
+}
+
+// 3.0.27-beta.29 (the census 18.12, Geffen's ring: gef_fild13's shore by the seam at its water's edge, gef_fild09's
+// lake bed 20 deep - where gef_fild13's corners were a little under its water the middle pulled them 10 down, where a
+// little over it they stayed: teeth along the seam): both under their waters - they meet at the shallower one's,
+// the deeper bed up to it (under every water there still)
+TEST(near_ring_between_two_wet_sides_keep_the_shore) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, 2.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {0.0f, 0.5f}, {0, 0});  // A's shore 2 under its water, B's bed 29.5 under its own
+    CHECK(std::fabs(at(m, 30, 19).h[2] - 2.0f) < 1e-3f);  // A's: as it was
+    CHECK(std::fabs(at(m, 30, 20).h[0] - 2.0f) < 1e-3f);  // B's: up to it
+    CHECK(std::fabs(at(m, 30, 15).h[2] - 2.0f) < 1e-3f);  // A's 4 off: as it was
+    // a shore at its water's edge, 0.6 under it: kKeepWet under every water at the least - 1.5
+    nearring::Merged m2 = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m2, 8, {1.4f, 0.5f}, {0, 0});
+    CHECK(std::fabs(at(m2, 30, 19).h[2] - 2.4f) < 1e-3f);  // under A's 1.4 by 1
+    CHECK(std::fabs(at(m2, 30, 20).h[0] - 2.4f) < 1e-3f);
+}
+
+// 3.0.27-beta.29 (the census 18.12: gef_fild09's edge column at 80 by its shore at 60, its level - the corners of one
+// grid point a little under and a little over the water, one held under it, one carried 40 up: a crack in the piece):
+// a grid point's corners kept to the same side of the water - under it or over it by their mean
+TEST(near_ring_between_one_point_one_side_of_the_water) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200);
+    gnd::Ground b = flat(20, 20, 30.0f, "sand.bmp", 200);
+    // B's point (11, 1) - merged (31, 21), 1 off the seam: its west cells' corners 8 (over its water at 10), its east
+    // ones' 13 (under it) - their mean 10.5, under it
+    b.cells[size_t(0) * 20 + 10].h[3] = 8.0f, b.cells[size_t(1) * 20 + 10].h[1] = 8.0f;
+    b.cells[size_t(0) * 20 + 11].h[2] = 13.0f, b.cells[size_t(1) * 20 + 11].h[0] = 13.0f;
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {std::nanf(""), 10.0f}, {0, 0});
+    const float west = at(m, 30, 21).h[1], east = at(m, 31, 21).h[0];
+    CHECK(std::fabs(west - east) <= 5.0f + 1e-3f);  // 5 apart as they were at the most - no crack
+    CHECK(east >= 11.0f - 1e-3f);                    // the bed under the water still
+    CHECK(west >= 8.0f - 1e-3f);                     // its corner over it not carried up out of it
+}
+
+// 3.0.27-beta.29 (the census 18.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more by the
+// ease - gef_fild13's land by gef_fild07 down 13, by gef_fild09's lake 45, a straight cliff 50 high along the line
+// halfway between the two seams): A's change carried in from both its seams, weighed by the way to each - no crease
+// between them. Ours west, A east of it at -40, B north of A at 20 (their middle -10: A 30 down), C east of A at 100
+// (their middle 30: A 70 down)
+TEST(near_ring_between_two_seams_no_crease) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -40.0f, "grass.bmp", 200), b = flat(20, 20, 20.0f, "grass.bmp", 200);
+    const gnd::Ground c = flat(20, 20, 100.0f, "grass.bmp", 200);
+    nearring::Merged m =
+        nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}, {&c, 80.0f, 0.0f, 0.0f}});
+    const float none = std::nanf("");
+    nearring::easeBetween(m, 8, {none, none, none}, {0, 0, 0});
+    CHECK(std::fabs(at(m, 30, 19).h[2] + 10.0f) < 1e-3f);  // A's on its seam with B (30, 20): their middle
+    CHECK(std::fabs(at(m, 39, 10).h[1] - 30.0f) < 1e-3f);  // on its seam with C (40, 10): theirs
+    CHECK(std::fabs(at(m, 25, 5).h[0] + 40.0f) < 1e-3f);   // past both: its own
+    // A's cells by the corner the two seams meet at (not on them): their corners no more than 20 apart - the way from
+    // one seam's change to the other's (40) over the cells between, not at one line
+    float most = 0.0f;
+    for (int y = 12; y < 19; ++y)
+        for (int x = 32; x < 39; ++x) {
+            const gnd::Cell& cell = at(m, x, y);
+            most = std::max(most, *std::max_element(cell.h, cell.h + 4) - *std::min_element(cell.h, cell.h + 4));
+        }
+    CHECK(most < 20.0f);
 }
 
 // a piece hung in the sky (yuno) left as it is: B fixed - no seam, A's as it was
