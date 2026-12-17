@@ -1066,6 +1066,38 @@ TEST(near_ring_gaps_between_maps_filled) {
     CHECK(m.has(2, 6) && !wide.has(2, 6));
 }
 
+// 3.0.27-beta.30 (TestHD 18.12, the free camera over Geffen's south: a flat shelf at the town's rim between its wall
+// and the lake maps, a straight drop and a staircase at its end - the outskirts in nine rows of nothing, x 30..89 under
+// Geffen, the lake maps placed by the portals nine rows off; west of Hugel a trench of fourteen; kGapFill was 8): gaps
+// of nine and fourteen rows filled across by the ring; seventeen left to the outskirts
+TEST(near_ring_a_gap_of_nine_rows_filled) {
+    const auto gapOf = [](int rows) {
+        nearring::Merged m;
+        const int h = 3 + rows + 3;
+        m.g = flat(4, h, -40.0f, "grass.bmp", 200);  // the town's rim at 40 up (up along -y)
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < 4; ++x) {
+                gnd::Cell& c = m.g.cells[size_t(y) * 4 + size_t(x)];
+                if (y >= 3 && y < 3 + rows) c.top = -1;  // nothing
+                if (y >= 3 + rows)
+                    for (float& v : c.h) v = 50.0f;  // the lake map's shore
+            }
+        m.theirs.assign(size_t(4 * h), 0);
+        m.healed.assign(size_t(4 * h), 0);
+        return m;
+    };
+    nearring::Merged nine = gapOf(9);
+    CHECK_EQ(nearring::fillGaps(nine, nearring::kGapFill), size_t(36));
+    const gnd::Cell& first = nine.g.cells[3 * 4 + 1];
+    const gnd::Cell& last = nine.g.cells[11 * 4 + 2];
+    CHECK(std::fabs(first.h[0] - -40.0f) < 1e-3f && std::fabs(last.h[3] - 50.0f) < 1e-3f);  // from the rim to the shore
+    CHECK(first.h[2] > first.h[0] && first.h[2] < last.h[3]);                                  // eased down between
+    nearring::Merged fourteen = gapOf(14);
+    CHECK_EQ(nearring::fillGaps(fourteen, nearring::kGapFill), size_t(56));
+    nearring::Merged seventeen = gapOf(17);
+    CHECK_EQ(nearring::fillGaps(seventeen, nearring::kGapFill), size_t(0));
+}
+
 // 3.0.24-beta.76: hung in the sky - a fifth of the map's cells with no ground at least (yuno 29.8 %, gonryun 65.1 %);
 // Prontera's own open margin all round (6.8 %) no sky
 TEST(near_ring_a_map_hung_in_the_sky) {
