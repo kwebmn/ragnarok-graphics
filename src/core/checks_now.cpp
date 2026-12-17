@@ -8,6 +8,25 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.28 (TestHD 17.12 on .27: south of Geffen a straight wall ~50 high where gef_fild09's lake meets
+        // gef_fild07's land; the census: 1884 steps over 20 between the neighbours, 335 left): two waters far apart
+        // meet at the dry side's shore, the lake's bed up to it; pay_arche no longer hung in the sky (its open bands)
+        {"near_ring_lake_walls_27b28", "3.0.27-beta.28", "view3d.near_maps",
+         {"3D: no tall straight walls where a neighbouring map's lake or sea meets another's land",
+          "3D: без високих прямих стін там, де озеро чи море однієї сусідньої карти сходиться з суходолом іншої",
+          "3D: без высоких прямых стен там, где озеро или море одной соседней карты сходится с сушей другой"},
+         {"3D view, «Neighbouring maps up close» on. @warp geffen 120 40, Ctrl+Shift+C (the free camera), Space to "
+          "fly up, look south: the lake south of Geffen meets the land west of it with a sloping shore - no straight "
+          "wall about five cells high along the maps' border. The same by Payon's Archer Village: its land meets "
+          "Payon's without a cliff.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp geffen 120 40, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на південь: озеро на південь від Геффена сходиться з суходолом на захід від нього "
+          "похилим берегом - без прямої стіни заввишки клітин у п'ять уздовж межі карт. Так само біля Села лучників "
+          "у Пайона: його земля сходиться з пайонською без урвища.",
+          "3D-режим, «Соседние карты рядом» включены. @warp geffen 120 40, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на юг: озеро к югу от Геффена сходится с сушей к западу от него пологим берегом - без "
+          "прямой стены высотой клеток в пять вдоль границы карт. Так же у Деревни лучников возле Пайона: её земля "
+          "сходится с пайонской без обрыва."}},
         // 3.0.27-beta.27 (TestHD 17.12 on .26: thin dark lines along the neighbours' water and across the sea from
         // their corners, gone with [view3d] world_bend 0): the waters' corners on the same places (the bend's slits)
         {"near_ring_sea_lines_27b27", "3.0.27-beta.27", "view3d.near_maps",
