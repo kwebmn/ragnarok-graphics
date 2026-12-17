@@ -54,6 +54,10 @@ inline void depthRow(const View& v, float out[4]) {
 // hides its own hills in order and nothing of the game's lies there
 constexpr float kSqueeze = 10.0f;
 float depthOf(const camera::Projection& p, float zd);
+// 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the snow ending in a ring round the eye, the land past the
+// 3D view's sight green): the view depth of a depth of the picture - depthOf's squeeze undone past the far plane (the
+// shaders' bedDepth, ground_life_ps's what faces up there); the game's own as its projection
+float viewDepthOf(const camera::Projection& p, float depth);
 // 3.0.4-beta.22 (R-ZZN7GY «всеравно осталась черная полоса на воде»): the view depth the own far models and water are
 // drawn from - where the squeeze begins: what the game draws past it (its water, its models up to the far plane) lies
 // behind the own ground's squeezed depth there, though nearer, and is hidden by it (the game's water between 1490 and

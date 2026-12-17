@@ -792,3 +792,26 @@ TEST(own_ground_a_corner_of_our_grid) {
     const float between[3] = {4.0f, 5.0f, 0.0f};
     CHECK(!own_ground::gridCorner(between, 10.0f, 4, 4, gx, gy));
 }
+
+// 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the land past the 3D view's sight green, its snow ending in a
+// ring round the eye): the view depth of a depth of the picture, past the game's far plane too - depthOf's squeeze
+// undone (the shaders' bedDepth: ground_life_ps's snow on what faces up past the sight); the game's own formula gives
+// some farZ for all of it there - one wall facing the eye
+TEST(own_ground_the_view_depth_back_from_a_squeezed_depth) {
+    const camera::Projection p = camera::projectionFor(1920, 1080);
+    for (float zd : {20.0f, 300.0f, 1000.0f, p.farZ - own_ground::kSqueeze - 1.0f}) {
+        const float back = own_ground::viewDepthOf(p, own_ground::depthOf(p, zd));
+        CHECK(std::fabs(back - zd) < zd * 1e-3f);  // the game's own: as its projection
+    }
+    for (float zd : {p.farZ + 200.0f, 2000.0f, 3000.0f, 4000.0f}) {
+        const float back = own_ground::viewDepthOf(p, own_ground::depthOf(p, zd));
+        CHECK(std::fabs(back - zd) < zd * 0.01f);  // past it: within the squeeze's precision
+        const float d = own_ground::depthOf(p, zd);
+        const float game = p.farZ * p.nearZ / (p.farZ - d * (p.farZ - p.nearZ));  // the shaders' viewDepth
+        CHECK(game < p.farZ * 1.01f);  // what viewAt read there: at the far plane whatever how far
+    }
+    // two places 50 apart at 3000 still 50 apart back (what faces up told by its neighbours)
+    const float a = own_ground::viewDepthOf(p, own_ground::depthOf(p, 3000.0f));
+    const float b = own_ground::viewDepthOf(p, own_ground::depthOf(p, 3050.0f));
+    CHECK(std::fabs((b - a) - 50.0f) < 5.0f);
+}

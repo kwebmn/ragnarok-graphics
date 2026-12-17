@@ -2082,6 +2082,14 @@ float3 viewFromZ(int2 wp, float z) {  // 3.0.5-beta.21: viewFrom with the view d
     return float3((g.x - cx) * z / f0, (g.y - cy) * z / f1, z);
 }
 
+// 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the snow ending in a ring round the eye, the land past the 3D
+// view's sight green): viewAt past the game's far plane too - the own world's squeezed depth (own_ground::depthOf)
+// back into the view by bedDepth (core own_ground::viewDepthOf); viewDepth put all of it at the far plane, one wall
+// facing the eye (ground_life_ps: nothing there faced up)
+float3 bedViewAt(int2 wp) {
+    return viewFromZ(wp, bedDepth(sceneDepth.Load(int3(wp, 0)).r));
+}
+
 // 3.0.5-beta.21 (the user: «продолжаем» - the soft shadows 3.3 ms of a Radeon 610M's 17 on «Середні»): the view
 // depth of each pixel of the shadows' mask once - its pixels' middle's, as ao_ps and ao_blur_ps took it from the
 // picture's depth, a load and a division each, about twenty times a pixel - for them to read (ao_ps t0, ao_blur_ps
@@ -4444,7 +4452,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
     int2 last = int2(uiPixels.xy) - 1;
-    float3 v = viewAt(wp);
+    float3 v = bedViewAt(wp);  // 3.0.27-beta.33: past the sight too (the far land's snow)
     float3 w = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
     float3 col = sceneColor.Load(int3(wp, 0)).rgb;
     float luma = dot(col, float3(0.299, 0.587, 0.114));
@@ -4463,8 +4471,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         a = max(a, streak * 0.32);
     }
     if (twinW > 0.0) {  // a damp cave
-        float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
-        float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
+        float3 l = bedViewAt(max(wp - int2(1, 0), int2(0, 0))), r = bedViewAt(min(wp + int2(1, 0), last));
+        float3 u = bedViewAt(max(wp - int2(0, 1), int2(0, 0))), d = bedViewAt(min(wp + int2(0, 1), last));
         float3 n = normalize(cross(d - u, r - l));
         float3 nw = n.x * float3(r0, r1, r2) + n.y * float3(r3, r4, r5) + n.z * float3(r6, r7, r8);
         float wall = 1.0 - smoothstep(0.55, 0.85, abs(nw.y));
@@ -4509,8 +4517,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
     // ground) and 1.9.8's pebbles (sourceClamp.y) are gone - specks a few pixels across over every paved square.
     // 3.0.25-beta.11: .y the water's line the snow stops at (set with the snow alone)
     if (any(sourceRect > 0.0) || sourceClamp.z > 0.0 || twinY > 0.0) {
-        float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
-        float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
+        float3 l = bedViewAt(max(wp - int2(1, 0), int2(0, 0))), r = bedViewAt(min(wp + int2(1, 0), last));
+        float3 u = bedViewAt(max(wp - int2(0, 1), int2(0, 0))), d = bedViewAt(min(wp + int2(0, 1), last));
         float3 n = normalize(cross(d - u, r - l));
         float3 nw = n.x * float3(r0, r1, r2) + n.y * float3(r3, r4, r5) + n.z * float3(r6, r7, r8);
         float up = smoothstep(0.55, 0.85, abs(nw.y));
