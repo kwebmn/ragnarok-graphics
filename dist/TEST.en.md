@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.21 — what's new · 2026-12-17
+
+- Fixed: in .20 Geffen's gate still did not appear - from gef_fild07 and gef_fild04 only the tops of its walls showed. The town set onto its copy in the field made each of the copy's walls the "next span" of its own twin; the copy came out smaller, the pit under it was not found, and the field's gate stayed hidden with the copy. Now the field's gate with its towers stands on the pit's rim, with Geffen in its bowl behind it. Also the copy's pieces standing right on their twins in the town are no longer drawn twice (the fields by Prontera, Morocc, Alberta and Geffen). Alt+O → «3D view» → «Sky and horizon» → «Real town instead of its copy».
+- Fixed: where two neighbouring maps meet past the edge and one of them has a sea, a lake or an oasis, the dry map now slopes down to the shore instead of stopping halfway as a step. From moc_fild12 by the oasis between moc_fild17 and moc_fild18 a step of 12 became less than 1, from Prontera by Izlude 10 became 1; of 633 seams between neighbours 33 got better, none worse. Alt+O → «3D view» → «Sky and horizon» → «Smooth seams between maps».
+
 # uaRO Graphics 3.0.27-beta.20 — what's new · 2026-12-17
 
 - Fixed: from gef_fild07, gef_fild00 and gef_fild04 Geffen's gate showed only the tops of its walls - the town in its bowl stands on the floor of the copy's pit, and the field's gate on the pit's rim was hidden with the copy. Now the field's gate stands as the map's makers put it, with Geffen in its bowl behind it. Alt+O → «3D view» → «Sky and horizon» → «Real town instead of its copy».
