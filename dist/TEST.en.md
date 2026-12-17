@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.19 — what's new · 2026-12-17
+
+- Fixed: a town beside a field now stands exactly on the field's painted copy of it - from gef_fild07 Geffen's west gate was 10 cells off its copy and 48 too high, a cliff over the field; now its walls stand where the copy's stood (Geffen from its three fields, Glast Heim, Morocc, Alberta, Prontera). Alt+O → «3D view» → «Sky and horizon» → «Real town instead of its copy» with «Map seams at the portals».
+- Fixed: long straight cliffs where two neighbouring maps meet past the map's edge (up to 80 high round gef_fild07) - both maps now ease to the middle of them, their trees with the ground; and the next maps far off meet the near ones at their height (no raised plateau with a sheer face on the horizon). Alt+O → «3D view» → «Sky and horizon» → «Smooth seams between maps».
+- Fixed: a town's houses and trees hanging in the air or sunk into the field by its edge (Payon from pay_fild08, Izlude from prt_fild06, Hugel from hu_fild06) - a town's own models over the field are kept where the field's copy of them stood or where they stand on its ground.
+
 # uaRO Graphics 3.0.27-beta.18 — what's new · 2026-12-17
 
 - Fixed: spikes and cracks along slopes and cliff rims at the seam between a map and the neighbouring maps drawn past its edge (moc_fild10's gully at its east edge, Prontera's edges) - the ground covering the makers' edge now meets itself without gaps. Wherever the neighbours are drawn: Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
