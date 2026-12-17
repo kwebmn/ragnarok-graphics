@@ -133,6 +133,17 @@ constexpr int kSideSkip = 8;  // 3.0.24-beta.87: the side's border (open, filler
 constexpr float kWetSide = 0.25f;
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
              float theirLevel, float dx = 0.0f, float dz = 0.0f);
+// 3.0.27-beta.32 (TestHD 18.12 on .31, gef_fild13's ring: a straight black line along gef_fild09's north edge east of
+// Geffen - the next map gef_fild00's lake 20.6 over gef_fild09's beside it, the neighbour lifted to ours by its water,
+// the next map by the medians; the census 18.12: 3273 such meetings over 8 on 74 rings, up to 97): a next map's water
+// meeting the ring's - its wet cells (a corner under its own level) past the ring (none of the ring's cells there, no
+// gap filled) beside wet cells of a neighbour (a corner under its level in `surfaces`, lifted; NaN none) or of ours
+// (under `ourSurface`) kWaterMeets times at the least - the lift laying its water at that one's level: the one met most;
+// NaN where none (its lift as it is). `meets`: how many times (the one met most); `by`: whose - a neighbour's index,
+// -1 ours, -2 none
+constexpr size_t kWaterMeets = 8;
+float waterMeetLift(const Merged& m, const gnd::Ground& ours, const Piece& next, const std::vector<float>& surfaces,
+                    float ourSurface, size_t least, size_t* meets = nullptr, int* by = nullptr);
 // The neighbours' corners within `cells` of this map's place eased (smoothstep) from its edge's heights to their own
 // 3.0.27-beta.8: `moved` (when given) out - each merged cell's change of its mean height (+y down: its models with it)
 void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr);

@@ -2143,3 +2143,71 @@ TEST(near_ring_the_filler_risen_out_of_its_water_painted) {
     CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}), size_t(1));
     CHECK_EQ(texOf(21, 17), std::string("sand.bmp"));
 }
+
+namespace {
+
+// a 20 x 20 ground flat at `y` with the rows y0..y1 (south 0, north 19) 30 under it: a lake by that edge
+gnd::Ground lakeRows(float y, int y0, int y1, int x0 = 0, int x1 = 19) {
+    gnd::Ground g = flat(20, 20, y, "grass.bmp", 200);
+    for (int j = y0; j <= y1; ++j)
+        for (int i = x0; i <= x1; ++i)
+            for (float& v : g.cells[size_t(j) * 20 + size_t(i)].h) v = 30.0f;  // up is -y
+    return g;
+}
+
+}  // namespace
+
+// 3.0.27-beta.32 (TestHD 18.12 on .31, gef_fild13's ring: a straight black line along gef_fild09's north edge east of
+// Geffen - the next map gef_fild00's lake 20.6 over gef_fild09's beside it, each lifted to ours on its own): a next
+// map whose wet cells past the ring meet a neighbour's wet cells - the lift laying its water at the neighbour's, lifted
+TEST(near_ring_a_next_maps_water_meets_the_rings) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground east = lakeRows(0.0f, 15, 19);  // its lake by its north edge, its level 20
+    const gnd::Ground next = lakeRows(-10.0f, 0, 4);   // its lake by its south edge, its level 10
+    // east lifted 8: its water at 28; the next map north of it, past the ring (its rows from our grid's 20 on)
+    const nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 8.0f}});
+    nearring::Piece far{&next, 40.0f, 40.0f, -10.6f};
+    far.water = true, far.waterLevel = 10.0f;
+    size_t meets = 0;
+    int by = -3;
+    const float lift = nearring::waterMeetLift(m, ours, far, {28.0f}, std::nanf(""), nearring::kWaterMeets, &meets, &by);
+    CHECK(std::fabs(lift - 18.0f) < 1e-4f);  // its 10 laid at 28
+    CHECK_EQ(meets, size_t(20));
+    CHECK_EQ(by, 0);
+    // its rows on the ring's own cells (drawn over there, not past it) not counted: two of them on east's lake
+    far.dz = 36.0f;
+    CHECK(std::fabs(nearring::waterMeetLift(m, ours, far, {28.0f}, std::nanf(""), nearring::kWaterMeets, &meets, &by) -
+                    18.0f) < 1e-4f);
+    CHECK_EQ(meets, size_t(20));
+    // ours wet by our north edge, the next map north of us: by ours (-1), at our level
+    const gnd::Ground wetOurs = lakeRows(0.0f, 15, 19);
+    const nearring::Merged mo = nearring::merge(wetOurs, {{&east, 40.0f, 0.0f, 8.0f}});
+    far.dx = 0.0f, far.dz = 40.0f;
+    CHECK(std::fabs(nearring::waterMeetLift(mo, wetOurs, far, {28.0f}, 20.0f, nearring::kWaterMeets, &meets, &by) -
+                    10.0f) < 1e-4f);
+    CHECK_EQ(by, -1);
+}
+
+// none where its water meets dry land of the ring, or a few cells of its water alone: its lift as it is (NaN)
+TEST(near_ring_a_next_maps_water_not_meeting_the_rings_left) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground dryEast = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const nearring::Merged dry = nearring::merge(ours, {{&dryEast, 40.0f, 0.0f, 8.0f}});
+    const gnd::Ground next = lakeRows(-10.0f, 0, 4);
+    nearring::Piece far{&next, 40.0f, 40.0f, -10.6f};
+    far.water = true, far.waterLevel = 10.0f;
+    size_t meets = 7;
+    int by = 7;
+    CHECK(std::isnan(nearring::waterMeetLift(dry, ours, far, {28.0f}, std::nanf(""), nearring::kWaterMeets, &meets, &by)));
+    CHECK_EQ(meets, size_t(0));
+    CHECK_EQ(by, -2);
+    const gnd::Ground east = lakeRows(0.0f, 15, 19);
+    const nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 8.0f}});
+    const gnd::Ground fewWet = lakeRows(-10.0f, 0, 4, 0, nearring::kWaterMeets - 2);  // one short of kWaterMeets cells
+    nearring::Piece few{&fewWet, 40.0f, 40.0f, -10.6f};
+    few.water = true, few.waterLevel = 10.0f;
+    CHECK(std::isnan(nearring::waterMeetLift(m, ours, few, {28.0f}, std::nanf(""), nearring::kWaterMeets, &meets, &by)));
+    CHECK_EQ(meets, size_t(nearring::kWaterMeets - 1));
+    nearring::Piece noWater{&next, 40.0f, 40.0f, -10.6f};  // a map with no water of its own: none
+    CHECK(std::isnan(nearring::waterMeetLift(m, ours, noWater, {28.0f}, std::nanf(""), nearring::kWaterMeets)));
+}

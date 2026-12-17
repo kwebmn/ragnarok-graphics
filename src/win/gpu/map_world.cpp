@@ -1464,6 +1464,38 @@ void MapWorld::loop() {
                                     stitchMoved.assign(betweenMoved.size(), 0.0f);
                                 for (size_t c = 0; c < betweenMoved.size(); ++c) stitchMoved[c] += betweenMoved[c];
                             }
+                            // 3.0.27-beta.32 (TestHD 18.12 on .31: from gef_fild13 a straight black line along
+                            // gef_fild09's north edge east of Geffen - the next map gef_fild00's lake 20.6 over
+                            // gef_fild09's beside it, each lifted to ours on its own): a next map whose water meets the
+                            // ring's laid at that water's level, its ground with it
+                            if (!farMaps.empty()) {
+                                const float ourSurface =
+                                    w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf("");
+                                std::string metHow;
+                                for (FarMap& fm : farMaps) {
+                                    if (!fm.world || !fm.w.waterKnown || fm.w.waterType == 4) continue;
+                                    nearring::Piece np{&fm.g, fm.dx, fm.dz, fm.lift};
+                                    np.water = true, np.waterLevel = fm.w.waterLevel;
+                                    size_t meets = 0;
+                                    int by = -2;
+                                    const float lift = nearring::waterMeetLift(*merged, ours, np, levels, ourSurface,
+                                                                               nearring::kWaterMeets, &meets, &by);
+                                    if (!std::isfinite(lift) || std::fabs(lift - fm.lift) <= 0.5f) continue;
+                                    char line[192];
+                                    std::snprintf(line, sizeof line, "%s%s %+.1f -> %+.1f (by %s, %zu cells)",
+                                                  metHow.empty() ? "" : ", ", fm.map.c_str(), double(fm.lift),
+                                                  double(lift),
+                                                  by >= 0 && size_t(by) < nearMaps.size()
+                                                      ? nearMaps[size_t(by)].map.c_str()
+                                                      : "ours",
+                                                  meets);
+                                    metHow += line;
+                                    fm.lift = lift;
+                                }
+                                if (!metHow.empty())
+                                    LOG_INFO("near ring: %s - the next maps' water laid at the ring's it meets: %s",
+                                             name.c_str(), metHow.c_str());
+                            }
                             // 3.0.24-beta.80 (idea 6): the next maps on our grid - eased by their edges against
                             // nothing, whole up to the ring's own land and ours
                             if (!farMaps.empty()) {
