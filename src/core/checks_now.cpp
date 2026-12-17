@@ -12,21 +12,23 @@ const std::vector<Check>& all() {
         // Turtle Island a square wall over the sea - tur_dun01's frame, past it no map): the sea's maps' frame laid
         // under the sea where the sheet's sea lies past it
         {"near_ring_edges_27b26", "3.0.27-beta.26", "view3d.near_maps",
-         {"3D: no black slits or square walls where the neighbouring maps meet the sea",
-          "3D: без чорних щілин і квадратних стін там, де сусідні карти сходяться з морем",
-          "3D: без чёрных щелей и квадратных стен там, где соседние карты сходятся с морем"},
+         {"3D: no black slits, square walls or light strips where the neighbouring maps meet the sea",
+          "3D: без чорних щілин, квадратних стін і світлих смуг там, де сусідні карти сходяться з морем",
+          "3D: без чёрных щелей, квадратных стен и светлых полос там, где соседние карты сходятся с морем"},
          {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp alb2trea 86 45, Ctrl+Shift+C (the free "
           "camera), Space to fly up, look south-east: Turtle Island in the open sea, no square wall round it. @warp "
-          "moc_fild12 240 52, fly up, look south: along the high edge of the map no black slit on the crest. Any other "
-          "map by the sea: no black where the maps meet.",
+          "moc_fild12 240 52, fly up, look south: along the high edge of the map no black slit on the crest; out at "
+          "sea no thin straight light strips. Any other map by the sea: no black or light lines where the maps meet.",
           "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp alb2trea 86 45, Ctrl+Shift+C (вільна "
           "камера), пробілом угору, подивіться на південний схід: Черепаший острів у відкритому морі, довкола нього "
           "без квадратної стіни. @warp moc_fild12 240 52, угору, подивіться на південь: уздовж високого краю карти на "
-          "гребені без чорної щілини. Будь-яка інша карта біля моря: без чорного там, де сходяться карти.",
+          "гребені без чорної щілини, далі в морі без тонких прямих світлих смуг. Будь-яка інша карта біля моря: без "
+          "чорних і світлих ліній там, де сходяться карти.",
           "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp alb2trea 86 45, Ctrl+Shift+C (свободная "
           "камера), пробелом вверх, посмотрите на юго-восток: Черепаший остров в открытом море, вокруг него нет "
           "квадратной стены. @warp moc_fild12 240 52, вверх, посмотрите на юг: вдоль высокого края карты на гребне "
-          "нет чёрной щели. Любая другая карта у моря: нет чёрного там, где сходятся карты."}},
+          "нет чёрной щели, дальше в море нет тонких прямых светлых полос. Любая другая карта у моря: нет чёрных и "
+          "светлых линий там, где сходятся карты."}},
         // 3.0.27-beta.19 (the owner 17.12: «проблема с высотами и склейкой»): towns onto the fields' copies of them,
         // the seams between two neighbours and the far maps' edge eased, a town's models over a field on its ground
         {"near_ring_seams_27b19", "3.0.27-beta.19", "view3d.near_maps",
