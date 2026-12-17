@@ -890,6 +890,68 @@ TEST(near_ring_a_seas_backdrop_by_its_edge_laid_down) {
     CHECK_EQ(nearring::sinkBackdrop(land, 45.0f, walk, [](int, int) { return false; }), size_t(0));  // land past it
 }
 
+// 3.0.27-beta.26 (alb2trea on .25: round tur_dun01 a square wall 43 over the open sea - its makers' frame, past it no
+// map): past a sea's map's edge, in a map's box its own water there; in none - a hole of the sheet - the sea the
+// outskirts lay there when they lay one; with the sheet's sea past it only the frame of a sea's map laid down (a
+// filler's picture: the census's alberta - its hills 60-110 over its water by its edges - kept), with a map's water
+// past it any land by its edge as before
+TEST(near_ring_water_past_a_seas_edge_in_the_sheets_hole) {
+    const std::vector<nearring::Box> maps{{{0, 0, 40, 40}, true}, {{40, 0, 70, 30}, true}};
+    struct Ask {
+        size_t k;
+        int x, y;
+    };
+    std::vector<Ask> asked;
+    const auto wetIn = [&asked](size_t k, int lx, int ly) {
+        asked.push_back({k, lx, ly});
+        return k == 1 && lx < 5;
+    };
+    CHECK_EQ(nearring::waterPast(maps, 42, 10, &maps, wetIn), int(nearring::kPastMapWater));  // the neighbour's own
+    CHECK_EQ(nearring::waterPast(maps, 50, 10, &maps, wetIn), int(nearring::kPastLand));      // its land
+    CHECK_EQ(asked.size(), size_t(2));
+    CHECK(asked[0].k == 1 && asked[0].x == 2 && asked[0].y == 10);
+    CHECK_EQ(nearring::waterPast(maps, 10, 10, &maps, [](size_t, int, int) { return false; }),
+             int(nearring::kPastLand));                                                       // ours: our land
+    CHECK_EQ(nearring::waterPast(maps, 76, 10, &maps, wetIn), int(nearring::kPastSheetSea));  // a hole by two seas
+    CHECK_EQ(nearring::waterPast(maps, 76, 10, nullptr, wetIn), int(nearring::kPastLand));    // no sea in the holes
+    CHECK_EQ(asked.size(), size_t(2));                                                        // a hole asks no map
+    const std::vector<nearring::Box> byLand{{{0, 0, 40, 40}, false}, {{40, 0, 70, 30}, true}};
+    CHECK_EQ(nearring::waterPast(byLand, -6, 10, &byLand, wetIn), int(nearring::kPastLand));  // by a land's map
+    // a next map past the ring: its own water in its box; the holes' sea by ours and the neighbours' alone
+    std::vector<nearring::Box> withNext = maps;
+    withNext.push_back({{80, 0, 100, 20}, false});
+    CHECK_EQ(nearring::waterPast(withNext, 85, 5, &maps, wetIn), int(nearring::kPastLand));
+    CHECK(asked.back().k == 2 && asked.back().x == 5 && asked.back().y == 5);
+    CHECK_EQ(nearring::waterPast(withNext, 76, 10, &maps, wetIn), int(nearring::kPastSheetSea));  // by it, a hole
+    gnd::Ground g = flat(30, 30, 60.0f, "sand.bmp", 200);  // the sea's bed, its water at 45 (up is -y)
+    g.textures.push_back("backside.bmp");
+    gnd::Surface frame = g.surfaces[0];
+    frame.texture = int16_t(g.textures.size() - 1);
+    g.surfaces.push_back(frame);
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 30; ++x)
+            if (x == 0 || y == 0 || x == 29 || y == 29) {
+                gnd::Cell& c = g.cells[size_t(y) * 30 + size_t(x)];
+                for (float& v : c.h) v = 2.0f;                                     // 43 over its water
+                if (!(y == 0 && x >= 10 && x < 20)) c.top = int32_t(g.surfaces.size() - 1);  // the frame
+            }
+    const gnd::Ground before = g;
+    const std::vector<uint8_t> walk(900, 0);
+    const std::vector<nearring::Box> seas{{{0, 0, 40, 40}, true}, {{100, 0, 130, 30}, true}};
+    CHECK_EQ(nearring::sinkBackdrop(g, 45.0f, walk,
+                                    [&seas](int x, int y) {
+                                        return nearring::waterPast(seas, 100 + x, y, &seas,
+                                                                   [](size_t, int, int) { return false; });
+                                    }),
+             size_t(106));
+    for (float v : g.cells[0].h) CHECK(std::fabs(v - (45.0f + nearring::kSeaBed)) < 1e-4f);  // the frame laid down
+    CHECK(std::fabs(g.cells[15].h[0] - 2.0f) < 1e-4f);              // the land's picture by it kept: the sea a guess
+    CHECK(std::fabs(g.cells[15 * 30 + 15].h[0] - 60.0f) < 1e-4f);  // its bed as it was
+    gnd::Ground byWater = before;  // a map's water past it: all its land by the edge
+    CHECK_EQ(nearring::sinkBackdrop(byWater, 45.0f, walk, [](int, int) { return int(nearring::kPastMapWater); }),
+             size_t(116));
+}
+
 // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»): the cells
 // with nothing between two maps' ground (a gap of their places, a map's open margin) filled across from the ground on
 // both sides - the heights eased from one side's to the other's, the nearer side's surface; the ring draws them, the
