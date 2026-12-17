@@ -50,5 +50,15 @@ Sunless sunlessOf(const gnd::Ground& g);
 // rows `row` .. `row + rows` of the atlas without the painted shadows, into out (the atlas's width a row)
 void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out);
 terrain::Atlas sunlessAtlas(const gnd::Ground& g, const terrain::Atlas& atlas);
+// 3.0.27-beta.24 (moc_fild12 on TestHD 17.12: a thin dark line along its south edge, gone with [view3d] shadows 0):
+// the ground's casters as it is drawn - its plain cells' indices (the mesh's ground layer, each batch's from its first
+// vertex) in two runs: the cells drawn always, then those of `leftOut`'s textures (OwnGround::fillerTextures: the
+// makers' filler the near ring draws its healed band over instead), for the map of depths to leave out while the ring
+// is drawn - their raw heights stood a few units over the band and shaded it in a line
+struct GroundRuns {
+    std::vector<uint32_t> indices;  // the drawn run, then the filler's
+    uint32_t drawn = 0;             // how many of them the drawn run
+};
+GroundRuns groundRuns(const terrain::Mesh& ground, const std::vector<uint8_t>& leftOut);
 
 }  // namespace uagfx::sun_shadows

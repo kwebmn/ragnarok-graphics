@@ -229,6 +229,7 @@ bool Renderer::Impl::prepareOwnGround() {
         dropOwnGround();
         o.serial = g->serial;
         o.shading.reset(g->width, g->height, g->zoom);
+        o.shading.setLand(g->fillerCells);  // 3.0.27-beta.24: past the filler's rim the land's colour, not the mean
         o.notesSeenAt = 0;  // 3.0.24-beta.77: all of its cells noted till its corners are seen
         o.wallCheck.reset(g->width, g->height, g->zoom);  // 3.0.7-beta.3
         o.wallApartDraw.clear();
@@ -1084,6 +1085,7 @@ bool Renderer::Impl::drawOwnGround() {
                                                   ? &g->fillerTextures
                                               : !dressedShown && !g->madeTextures.empty() ? &g->madeTextures
                                                                                            : nullptr;
+        o.fillerLeftOut = leftOut && leftOut == &g->fillerTextures;  // 3.0.27-beta.24: the sun's casters likewise
         const size_t mapChunks = g->mesh.chunks.size();
         // 3.0.23-beta.6: for the room walls alone - the third mesh's chunks only (the ground the game's)
         for (size_t n = g->wallsOnly ? mapChunks : 0; n < mapChunks + (outskirts ? g->outskirts.chunks.size() : 0);

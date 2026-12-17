@@ -215,6 +215,11 @@ struct FogSums {
 class Shading {
 public:
     void reset(int width, int height, float zoom);  // a map's cells, its corners all unseen
+    // 3.0.27-beta.24 (cmd_fild08: past the black line a soft dark one - the corners by the filler took the map's mean):
+    // `filler` (width x height, 1 a cell of the makers' filler - OwnGround::fillerCells) - a corner no cell of the land
+    // teaches (its own cell the filler's, as fillerCorner leaves it out) read as the nearest one taught, eased to the
+    // mean over kLandBlend cells (landColour, diffuseAt); its changes told for those reading it too (takeChanged)
+    void setLand(const std::vector<uint8_t>& filler);
     // a vertex of the game's ground at (x, z) in the file's places: its corner's colour. 3.0.4-beta.15: `own` - the
     // cell's first corner (its least x and z): its colour the corner's; any other only fills a corner not seen yet
     // (the game colours a corner in each cell round it, and taken in turn it changed four times a picture)
@@ -253,6 +258,12 @@ private:
     int width_ = 0, height_ = 0;
     float zoom_ = 1.0f;
     std::vector<uint32_t> corners_;  // (width + 1) x (height + 1), ARGB; 0 not seen
+    // 3.0.27-beta.24 (setLand): each corner's nearest corner the land teaches (itself if it is one; kNoCorner none
+    // reached) and how many cells off it (255 at most); empty when not told
+    std::vector<uint32_t> from_;
+    std::vector<uint8_t> apart_;
+    std::vector<uint8_t> source_;  // a corner others read (takeChanged looks for those reading it only then)
+    uint32_t cornerAt(size_t at, uint32_t mean) const;  // its own, else its nearest taught one's eased, else the mean
     uint64_t sum_[4] = {0, 0, 0, 0};  // of the corners seen, by channel
     uint32_t seen_ = 0;
     double n_ = 0, sz_ = 0, sa_ = 0, szz_ = 0, sza_ = 0;  // the frame's fog: least squares of alpha on depth

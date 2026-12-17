@@ -179,6 +179,9 @@ void Shading::reset(int width, int height, float zoom) {
     height_ = std::max(height, 0);
     zoom_ = zoom > 0.0f ? zoom : 1.0f;
     corners_.assign(size_t(width_ + 1) * size_t(height_ + 1), 0u);
+    from_.clear();  // 3.0.27-beta.24: told again (setLand)
+    apart_.clear();
+    source_.clear();
     std::fill(sum_, sum_ + 4, 0);
     seen_ = 0;
     changed_.clear();
@@ -186,6 +189,77 @@ void Shading::reset(int width, int height, float zoom) {
     toldMean_ = 0xFFFFFFFFu;
     beginFrame();
     fit();
+}
+
+namespace {
+
+constexpr uint32_t kNoCorner = 0xFFFFFFFFu;
+
+float landFade(float cells) {
+    const float t = std::clamp(cells / kLandBlend, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+uint32_t towards(uint32_t from, uint32_t to, float t) {
+    uint32_t out = 0;
+    for (int k = 0; k < 32; k += 8) {
+        const float a = float((from >> k) & 0xFF), b = float((to >> k) & 0xFF);
+        out |= uint32_t(std::clamp(a + (b - a) * t, 0.0f, 255.0f) + 0.5f) << k;
+    }
+    return out;
+}
+
+}  // namespace
+
+void Shading::setLand(const std::vector<uint8_t>& filler) {
+    from_.clear();
+    apart_.clear();
+    source_.clear();
+    const int w = width_, h = height_;
+    if (w <= 0 || h <= 0 || filler.size() < size_t(w) * size_t(h)) return;
+    const size_t n = size_t(w + 1) * size_t(h + 1);
+    from_.assign(n, kNoCorner);
+    apart_.assign(n, 255);
+    const auto land = [&](int x, int y) {
+        return x >= 0 && y >= 0 && x < w && y < h && !filler[size_t(y) * size_t(w) + size_t(x)];
+    };
+    std::vector<uint32_t> queue;
+    for (int j = 0; j <= h; ++j)
+        for (int i = 0; i <= w; ++i) {
+            // a corner the game's draws teach (ownCellOf): its own cell's, unless the filler's; past the last row or
+            // column (no cell its own) a far corner of a land cell
+            const bool taught = i < w && j < h ? land(i, j) : land(i - 1, j) || land(i, j - 1) || land(i - 1, j - 1);
+            if (!taught) continue;
+            const uint32_t at = uint32_t(j) * uint32_t(w + 1) + uint32_t(i);
+            from_[at] = at, apart_[at] = 0;
+            queue.push_back(at);
+        }
+    for (size_t k = 0; k < queue.size(); ++k) {  // on through the rest, a cell a step (8 ways)
+        const uint32_t at = queue[k];
+        const int i = int(at % uint32_t(w + 1)), j = int(at / uint32_t(w + 1));
+        for (int dj = -1; dj <= 1; ++dj)
+            for (int di = -1; di <= 1; ++di) {
+                const int ni = i + di, nj = j + dj;
+                if (ni < 0 || nj < 0 || ni > w || nj > h) continue;
+                const uint32_t to = uint32_t(nj) * uint32_t(w + 1) + uint32_t(ni);
+                if (from_[to] != kNoCorner) continue;
+                from_[to] = from_[at];
+                apart_[to] = uint8_t(std::min(int(apart_[at]) + 1, 255));
+                queue.push_back(to);
+            }
+    }
+    source_.assign(n, 0);
+    bool reads = false;
+    for (size_t c = 0; c < n; ++c)
+        if (from_[c] != kNoCorner && from_[c] != c) source_[from_[c]] = 1, reads = true;
+    if (!reads) from_.clear(), apart_.clear(), source_.clear();  // no filler: as before
+}
+
+uint32_t Shading::cornerAt(size_t at, uint32_t mean) const {
+    if (at >= corners_.size()) return mean;
+    if (const uint32_t c = corners_[at]) return c;
+    if (at >= from_.size() || from_[at] == kNoCorner || from_[at] == at || !corners_[from_[at]]) return mean;
+    return towards(corners_[from_[at]], mean, landFade(float(apart_[at])));
 }
 
 void Shading::note(float x, float z, uint32_t diffuse, bool own) {
@@ -223,6 +297,18 @@ uint32_t Shading::mean() const {
 void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean) {
     corners.swap(changed_);
     changed_.clear();
+    if (!from_.empty() && !corners.empty()) {  // 3.0.27-beta.24: and the corners reading a changed one (setLand)
+        bool any = false;  // a corner others read among them - else nothing more (most pictures)
+        for (const uint32_t c : corners) any = any || (c < source_.size() && source_[c]);
+        std::vector<uint8_t> moved(any ? from_.size() : 0, 0);
+        for (const uint32_t c : corners)
+            if (c < moved.size()) moved[c] = 1;
+        const size_t told = corners.size();
+        for (size_t c = 0; any && c < from_.size(); ++c)
+            if (from_[c] != kNoCorner && from_[c] != c && moved[from_[c]] && !corners_[c])
+                corners.push_back(uint32_t(c));
+        if (corners.size() > told + 65536) tooMany_ = true;
+    }
     const uint32_t now = this->mean();
     bool moved = tooMany_;
     for (int k = 0; k < 32; k += 8)
@@ -327,8 +413,7 @@ size_t cornersLeftOut(const std::vector<uint32_t>& faces, size_t from, uint32_t 
 uint32_t Shading::cornerOr(int i, int j, uint32_t none) const {
     i = std::clamp(i, 0, width_);
     j = std::clamp(j, 0, height_);
-    const uint32_t c = corners_.empty() ? 0u : corners_[size_t(j) * size_t(width_ + 1) + size_t(i)];
-    return c ? c : none;
+    return corners_.empty() ? none : cornerAt(size_t(j) * size_t(width_ + 1) + size_t(i), none);
 }
 
 uint32_t Shading::diffuseAt(float x, float z) const {
@@ -349,15 +434,15 @@ uint32_t Shading::diffuseAt(float x, float z) const {
 
 uint32_t Shading::landColour(uint32_t corner, float cells) const {
     const uint32_t mean = this->mean();
-    const uint32_t own = corner < corners_.size() && corners_[corner] ? corners_[corner] : mean;
-    float t = std::clamp(cells / kLandBlend, 0.0f, 1.0f);
-    t = t * t * (3.0f - 2.0f * t);
-    uint32_t out = 0;
-    for (int k = 0; k < 32; k += 8) {
-        const float a = float((own >> k) & 0xFF), b = float((mean >> k) & 0xFF);
-        out |= uint32_t(std::clamp(a + (b - a) * t, 0.0f, 255.0f) + 0.5f) << k;
+    uint32_t own = mean;
+    if (corner < corners_.size() && corners_[corner]) {
+        own = corners_[corner];
+    } else if (corner < from_.size() && from_[corner] != kNoCorner && from_[corner] != corner &&
+               corners_[from_[corner]]) {  // 3.0.27-beta.24: past the filler's rim the nearest taught one's, further
+        own = corners_[from_[corner]];
+        cells += float(apart_[corner]);
     }
-    return out;
+    return towards(own, mean, landFade(cells));
 }
 
 int channelsApart(uint32_t a, uint32_t b) {

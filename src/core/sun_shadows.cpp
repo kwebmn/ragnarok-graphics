@@ -127,4 +127,20 @@ terrain::Atlas sunlessAtlas(const gnd::Ground& g, const terrain::Atlas& atlas) {
     return out;
 }
 
+GroundRuns groundRuns(const terrain::Mesh& ground, const std::vector<uint8_t>& leftOut) {
+    GroundRuns out;
+    const auto filler = [&leftOut](int texture) {
+        return texture >= 0 && size_t(texture) < leftOut.size() && leftOut[size_t(texture)] != 0;
+    };
+    for (const bool last : {false, true}) {  // the drawn cells, then the filler's
+        for (const terrain::Batch& b : ground.batches) {
+            if (b.layer != terrain::kGround || filler(b.texture) != last) continue;
+            for (uint32_t i = 0; i < b.indexCount && size_t(b.firstIndex) + i < ground.indices.size(); ++i)
+                out.indices.push_back(b.firstVertex + ground.indices[size_t(b.firstIndex) + i]);
+        }
+        if (!last) out.drawn = uint32_t(out.indices.size());
+    }
+    return out;
+}
+
 }  // namespace uagfx::sun_shadows

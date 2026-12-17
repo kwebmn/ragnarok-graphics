@@ -677,6 +677,9 @@ struct Renderer::Impl {
     struct SunRun {
         int texture = -1;  // the models' texture (the own ground's modelIds); -1 the ground: no holes
         uint32_t first = 0, count = 0;
+        // 3.0.27-beta.24 (moc_fild12: a thin dark line along its south edge): the makers' filler's cells - none while
+        // the picture leaves them out (OwnState::fillerLeftOut), the near ring's healed band drawn there instead
+        bool filler = false;
     };
     std::vector<SunRun> sunRuns;
     uint32_t sunCastersOf = 0;  // the own ground (its serial) the buffers hold
@@ -1919,6 +1922,8 @@ struct Renderer::Impl {
         // 3.0.4-beta.26: the smooth hills' light baked into the colours made - its sun (file places), its light all
         // round and its strength as they were made
         bool lightOn = false;
+        // 3.0.27-beta.24: the makers' filler left out of the picture (the ring drawn) - left out of the sun's casters
+        bool fillerLeftOut = false;
         float lightSun[3] = {0.0f, 0.0f, 0.0f}, lightAmbient = 0.0f, lightStrength = 0.0f;
         // 3.0.20-beta.80: the game's ground factors its walls' colours were made in (camera::groundFactors)
         float wallFactors[3] = {1.0f, 1.0f, 1.0f};
