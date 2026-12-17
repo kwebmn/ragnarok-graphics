@@ -9789,15 +9789,18 @@ constexpr Entry kTexts[] = {
      "изгибается за горизонт. Выключено - дальняя земля в своих цветах. Воздух песчаной бури, темнота подземелья и, "
      "где земля не изгибается, дымка, прячущая край мира, остаются."},
     {Text::View3dEaseSeams, "Smooth seams between maps", "Плавні шви між картами", "Плавные швы между картами"},
-    {Text::View3dEaseSeamsHint,
+    {Text::View3dEaseSeamsHint,  // 3.0.27-beta.19: and between two neighbours, the next maps to the ring's edge
      "In the 3D view with «Neighbouring maps up close» the neighbouring maps' edges no one walks on - the makers' ledges, "
-     "trenches and ridges by the seams - become slopes to the ground across, their trees with them (Direct3D 12; "
+     "trenches and ridges by the seams - become slopes to the ground across, their trees with them; where two "
+     "neighbouring maps meet, both ease to the middle of them, and the next maps far off to their edge (Direct3D 12; "
      "from the next map). Off: the edges as the maps have them.",
      "У 3D-режимі з «Сусідні карти поруч» краї сусідніх карт, якими ніхто не ходить, - уступи, рови й гребені біля "
-     "швів - стають схилами до землі по той бік, разом із деревами на них (Direct3D 12; з наступної карти). Вимкнено - "
-     "краї такі, як у картах.",
+     "швів - стають схилами до землі по той бік, разом із деревами на них; де сходяться дві сусідні карти, обидві "
+     "плавно сходяться до середини, а наступні карти вдалині - до їхнього краю (Direct3D 12; з наступної карти). "
+     "Вимкнено - краї такі, як у картах.",
      "В 3D-режиме с «Соседние карты рядом» края соседних карт, по которым никто не ходит, - уступы, рвы и гребни у "
-     "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них (Direct3D 12; со следующей карты). "
+     "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них; где сходятся две соседние карты, "
+     "обе плавно сводятся к середине, а следующие карты вдали - к их краю (Direct3D 12; со следующей карты). "
      "Выключено - края такие, как в картах."},
     // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table - ours stood 20-102 cells too far)
     {Text::View3dSeamsByPortals, "Map seams at the portals", "Стики карт по порталах", "Стыки карт по порталам"},
@@ -9816,19 +9819,22 @@ constexpr Entry kTexts[] = {
      "соседняя на 20-100 клеток дальше, между ними нарисованный край каждой."},
     {Text::View3dRealTowns, "Real town instead of its copy", "Справжнє місто замість копії",
      "Настоящий город вместо копии"},  // 3.0.24-beta.159
-    {Text::View3dRealTownsHint,
+    {Text::View3dRealTownsHint,  // 3.0.27-beta.19: with the seams at the portals the town set onto its copy
      "In the 3D view with «Neighbouring maps up close» a field keeps by its edge a painted copy of the town beside "
-     "it - walls, towers and houses the makers put there to be seen from the field. On: the copy is hidden, the sunken "
-     "floor under it levelled with the field, and the real town is drawn past the seam (Direct3D 12; from the next "
-     "map). Off: the copy stays, the town's own walls by the seam are left out.",
+     "it - walls, towers and houses the makers put there to be seen from the field. On: the copy is hidden and the "
+     "real town drawn - with «Map seams at the portals» set right onto the copy, on its floor; without, past the "
+     "seam, the sunken floor under the copy levelled with the field (Direct3D 12; from the next map). Off: the copy "
+     "stays, the town's own walls by the seam are left out.",
      "У 3D-режимі з «Сусідні карти поруч» поле біля свого краю має намальовану копію сусіднього міста - стіни, вежі й "
-     "будинки, які автори карти поставили, щоб їх було видно з поля. Увімкнено - копію сховано, запалу підлогу під "
-     "нею вирівняно з полем, за швом видно справжнє місто (Direct3D 12; з наступної карти). Вимкнено - копія "
-     "лишається, а стіни самого міста біля шва не показуються.",
+     "будинки, які автори карти поставили, щоб їх було видно з поля. Увімкнено - копію сховано й видно справжнє "
+     "місто: з «Стики карт по порталах» - точно на місці копії, на її підлозі; без них - за швом, а запалу підлогу "
+     "під копією вирівняно з полем (Direct3D 12; з наступної карти). Вимкнено - копія лишається, а стіни самого міста "
+     "біля шва не показуються.",
      "В 3D-режиме с «Соседние карты рядом» поле у своего края держит нарисованную копию соседнего города - стены, "
-     "башни и дома, которые авторы карты поставили, чтобы их было видно с поля. Включено - копия спрятана, утопленный "
-     "пол под ней выровнен с полем, за швом виден настоящий город (Direct3D 12; со следующей карты). Выключено - "
-     "копия остаётся, а стены самого города у шва не показываются."},
+     "башни и дома, которые авторы карты поставили, чтобы их было видно с поля. Включено - копия спрятана и виден "
+     "настоящий город: со «Стыки карт по порталам» - точно на месте копии, на её полу; без них - за швом, а "
+     "утопленный пол под копией выровнен с полем (Direct3D 12; со следующей карты). Выключено - копия остаётся, а "
+     "стены самого города у шва не показываются."},
     {Text::View3dFarMaps, "The next maps far off", "Наступні карти вдалині", "Следующие карты вдали"},
     {Text::View3dFarMapsHint,
      "In the 3D view with «Neighbouring maps up close» past them the next maps' real land - their hills, valleys, "
