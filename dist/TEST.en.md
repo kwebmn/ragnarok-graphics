@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.34 — what's new · 2026-12-18
+
+- Fixed: in winter, on maps with water (Izlude, for one), the far land near the horizon stayed green. In the 3D view the far land curves gently down past the horizon, and the snow took it for lying below the map's water level, where no snow lies. Now the snow looks at the land's height without that curve. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «Snow in winter».
+- Fixed: in the 3D view thin light lines (grey in winter) ran across the far land: the sky showed through them. The far land is built of pieces, larger further off, and on steep slopes the edge of a smaller piece parted from the edge of a larger one. Now the edges are stitched. By count over the 74 maps with neighbours, such cracks deeper than 10 units went from 3233 to 0. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.33 — what's new · 2026-12-18
 
 - Fixed: in winter the snow lay only within some 1200 units round the camera, and the land beyond — the far maps and the far part of the neighbouring ones — stayed green, though everything near and on the horizon was white. The snow read the depth of the near and the far land differently and took the far land for a wall. Now the snow lies far off too. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «Snow in winter».
