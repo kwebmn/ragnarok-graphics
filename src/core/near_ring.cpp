@@ -1123,6 +1123,8 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     if (!waiting) return 0;
     std::vector<float> base(n * 4, 0.0f);  // a healed cell's corners before its lift: what the next wave takes
     const auto cornerOf = [&](size_t i, int k) { return state[i] == 2 ? base[i * 4 + size_t(k)] : g.cells[i].h[k]; };
+    // 3.0.27-beta.18: a wave's cell's source's mean (NaN: none yet; once healed the cell is ground round its corners)
+    std::vector<float> sourceMean(n, std::nanf(""));
     static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
     size_t made = 0;
     struct Heal {
@@ -1152,27 +1154,37 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             }
             if (from == n) from = anyFrom;
             if (from == n) continue;
-            Heal e{i, from, {0, 0, 0, 0}};
             float mean = 0.0f;
             for (int k = 0; k < 4; ++k) mean += cornerOf(from, k) * 0.25f;
+            sourceMean[i] = mean;
+            wave.push_back(Heal{i, from, {0, 0, 0, 0}});
+        }
+        if (wave.empty()) break;
+        // a corner: the real and healed ground's round it; with none, the mean of the sources of this wave's cells
+        // round it - 3.0.27-beta.18 (moc_fild10's east edge in the 3D view: spikes along the gully's rims, cracks up
+        // to 16 between two healed cells): its own cell's alone before, the next row's another. One height for every
+        // healed cell round a grid point - the next waves' means of it keep it
+        for (Heal& e : wave) {
+            const int x = int(e.cell % size_t(w)), y = int(e.cell / size_t(w));
             for (int k = 0; k < 4; ++k) {
                 const int gx = x + (k & 1), gy = y + (k >> 1);
-                float sum = 0.0f;
-                int count = 0;
+                float sum = 0.0f, waveSum = 0.0f;
+                int count = 0, waveCount = 0;
                 for (int cy = gy - 1; cy <= gy; ++cy)
                     for (int cx = gx - 1; cx <= gx; ++cx) {
                         if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
                         const size_t a = size_t(cy) * size_t(w) + size_t(cx);
-                        if (state[a] != 0 && state[a] != 2) continue;
-                        sum += cornerOf(a, (gx - cx) | ((gy - cy) << 1));
-                        ++count;
+                        if (state[a] == 0 || state[a] == 2) {
+                            sum += cornerOf(a, (gx - cx) | ((gy - cy) << 1));
+                            ++count;
+                        } else if (!std::isnan(sourceMean[a])) {
+                            waveSum += sourceMean[a];
+                            ++waveCount;
+                        }
                     }
-                const float ground = count ? sum / float(count) : mean;
-                e.lid[k] = ground;
+                e.lid[k] = count ? sum / float(count) : waveSum / float(waveCount);  // its own cell one at least
             }
-            wave.push_back(e);
         }
-        if (wave.empty()) break;
         for (const Heal& e : wave) {  // the wave's own corners taken from before it alone
             gnd::Cell& c = g.cells[e.cell];
             c.top = g.cells[e.from].top;

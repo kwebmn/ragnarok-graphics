@@ -8,6 +8,19 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.17/.18 (the owner's check 17.12): the makers' open margin covered, the lid's cracks gone
+        {"near_ring_lid_27b18", "3.0.27-beta.18", "view3d.near_maps",
+         {"3D: the seam by a map's edge, no gap or spikes", "3D: шов біля краю карти без щілини й шпичаків",
+          "3D: шов у края карты без щели и шипов"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp moc_fild10 391 258, look east along the "
+          "gully: it goes on into the next map - no black gap across it, no spikes along its rims at the seam. The "
+          "same at Prontera's edges and Morocc's.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp moc_fild10 391 258, подивіться на схід "
+          "уздовж яру: він переходить у сусідню карту - без чорної щілини впоперек, без шпичаків уздовж його країв "
+          "на шві. Те саме біля країв Пронтери й Морока.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp moc_fild10 391 258, посмотрите на восток "
+          "вдоль оврага: он переходит в соседнюю карту - без чёрной щели поперёк, без шипов вдоль его краёв на шве. "
+          "То же у краёв Пронтеры и Морока."}},
         // 3.0.27-beta.16 (RO Classic+ idea 21): the near ring in the game's own view too; 3.0.27-beta.17: the switch
         // at once, the makers' open margin round a map covered (moc_fild10's east edge, the owner's check 17.12)
         {"near_maps_normal_27b17", "3.0.27-beta.17", "view3d.near_maps_normal",

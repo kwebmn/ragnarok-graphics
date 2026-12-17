@@ -224,6 +224,39 @@ TEST(near_ring_heal_filler_takes_the_real_cell) {
     CHECK(std::fabs(g.cells[3].h[1] + 50.0f) < 1e-4f);  // the real ones as they were
 }
 
+// 3.0.27-beta.18 (the owner's check 17.12, moc_fild10's east edge in the 3D view: spikes along the gully's rims at the
+// seam - a lid's corner that touched no real ground took its own cell's source's mean, the next row's another: cracks
+// up to 16 between two healed cells, 3084 over 10 on the census's maps, nothing under them): a corner two healed cells
+// share one height - the real ground's round it as before, else the mean of the sources of the cells healed round it
+// in the same wave, kept for the waves after
+TEST(near_ring_heal_filler_lid_without_cracks) {
+    gnd::Ground g = flat(6, 4, 0.0f, "grass.bmp", 200);
+    const auto at = [](int x, int y) { return size_t(y) * 6 + size_t(x); };
+    for (int j = 0; j < 4; ++j)
+        for (int i = 0; i < 4; ++i)
+            for (float& v : g.cells[at(i, j)].h) v = -10.0f * float(j);  // a row a step higher (up is -y)
+    fillerOn(g, 4, 5, 0.0f);
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed, 0.0f), size_t(8));
+    // a grid point's height as each healed cell round it has it: all the same
+    size_t shared = 0;
+    for (int gy = 1; gy < 4; ++gy)
+        for (int gx = 5; gx <= 6; ++gx) {  // between the two waves, and the map's edge
+            std::vector<float> seen;
+            for (int cy = gy - 1; cy <= gy; ++cy)
+                for (int cx = gx - 1; cx <= gx; ++cx)
+                    if (cx < 6 && healed[at(cx, cy)])
+                        seen.push_back(g.cells[at(cx, cy)].h[(gx - cx) | ((gy - cy) << 1)]);
+            for (const float v : seen) CHECK(std::fabs(v - seen[0]) < 1e-4f);
+            shared += seen.size();
+        }
+    CHECK_EQ(shared, size_t(18));
+    CHECK(std::fabs(g.cells[at(4, 0)].h[3] - (-5.0f)) < 1e-4f);  // between the two rows' sources (0 and -10)
+    CHECK(std::fabs(g.cells[at(5, 1)].h[0] - (-5.0f)) < 1e-4f);  // the next wave's: as the one before had it
+    CHECK(std::fabs(g.cells[at(4, 1)].h[0] - (-5.0f)) < 1e-4f);  // by the real ground: its corners' mean, as before
+    for (int j = 0; j < 4; ++j) CHECK(std::fabs(g.cells[at(3, j)].h[0] + 10.0f * float(j)) < 1e-4f);  // the real
+}
+
 // 3.0.25-beta.30 (hugel's rim): a filler over the ground laid down to it - ours as a neighbour's (.73), the faces
 // over it of our own ground left out (healOurBand): no ridge over the black to hide
 TEST(near_ring_heal_filler_lays_a_higher_one_down) {
