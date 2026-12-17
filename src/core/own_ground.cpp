@@ -42,6 +42,13 @@ float depthOf(const camera::Projection& p, float zd) {
     return depthFromInverse(p, z, 1.0f / z);
 }
 
+float viewDepthOf(const camera::Projection& p, float depth) {
+    const float split = p.farZ - kSqueeze;
+    const float at = (p.farZ - p.farZ * p.nearZ / split) / (p.farZ - p.nearZ);
+    if (depth <= at) return p.farZ * p.nearZ / (p.farZ - depth * (p.farZ - p.nearZ));
+    return split / std::max(1.0f - (depth - at) / (1.0f - at), 0.0001f);
+}
+
 bool place(const View& v, const camera::Projection& p, const map::Axes& axes, const float file[3], Tl2& out) {
     const float w[3] = {file[0] * float(axes.x), file[1] * float(axes.y), file[2] * float(axes.z)};
     float c[3];
