@@ -8,6 +8,36 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land green toward the horizon, white with the bend
+        // off): the snow on the bent far land of a map with water
+        {"winter_snow_far_water_27b34", "3.0.27-beta.34", "effects.season_snow",
+         {"Winter: by the sea too the far land white up to the horizon",
+          "Зима: і біля моря дальня земля біла аж до обрію",
+          "Зима: и у моря дальняя земля белая до самого горизонта"},
+         {"3D view, «Neighbouring maps up close» on, the winter's snow on. @warp izlude 128 100, Ctrl+Shift+C (the free "
+          "camera), Space to fly well up and look west over the land: white up to the horizon - no green band of land "
+          "far off under the sky.",
+          "3D-режим, «Сусідні карти поруч» і сніг узимку увімкнено. @warp izlude 128 100, Ctrl+Shift+C (вільна "
+          "камера), пробілом високо вгору й подивіться на захід над землею: біло аж до обрію - без зеленої смуги землі "
+          "вдалині під небом.",
+          "3D-режим, «Соседние карты рядом» и снег зимой включены. @warp izlude 128 100, Ctrl+Shift+C (свободная "
+          "камера), пробелом высоко вверх и посмотрите на запад над землёй: белое до самого горизонта - без зелёной "
+          "полосы земли вдали под небом."}},
+        // 3.0.27-beta.34 (TestHD 18.12 over gef_fild13: thin light lines across the far land): the outskirts' chunks of
+        // two sizes stitched
+        {"far_land_no_slits_27b34", "3.0.27-beta.34", "view3d.near_maps",
+         {"3D: no thin light lines across the far land",
+          "3D: без тонких світлих ліній на дальній землі",
+          "3D: без тонких светлых линий на дальней земле"},
+         {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 309 317, Ctrl+Shift+C (the free camera), Space to "
+          "fly up over the castles and look north-east past the frozen lake: the land beyond has no thin light or grey "
+          "lines running across its hills (the sky showed through them).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 309 317, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору над замками й подивіться на північний схід за замерзле озеро: на пагорбах далі немає тонких "
+          "світлих чи сірих ліній упоперек (крізь них просвічувало небо).",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 309 317, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх над замками и посмотрите на северо-восток за замёрзшее озеро: на холмах дальше нет тонких "
+          "светлых или серых линий поперёк (сквозь них просвечивало небо)."}},
         // 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the snow ending in a ring round the eye): the snow
         // past the 3D view's sight too
         {"winter_snow_far_27b33", "3.0.27-beta.33", "effects.season_snow",
