@@ -441,15 +441,174 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
                 if (std::isfinite(water[k])) c.h[k] = std::max(c.h[k], water[k] + kGapUnder);  // up along -y
             fills.push_back({at(x, y), c, {water[0], water[1], water[2], water[3]}});
         }
+    if (fills.empty()) return 0;
+    int cx0 = w, cy0 = h, cx1 = -1, cy1 = -1;  // the cells filled lie within
+    for (const Fill& f : fills) {
+        const int x = int(f.cell % size_t(w)), y = int(f.cell / size_t(w));
+        cx0 = std::min(cx0, x), cy0 = std::min(cy0, y), cx1 = std::max(cx1, x), cy1 = std::max(cy1, y);
+    }
+    const int bw = cx1 - cx0 + 1, bh = cy1 - cy0 + 1;
+    std::vector<int32_t> fillOf(size_t(bw) * size_t(bh), -1);
+    for (size_t i = 0; i < fills.size(); ++i) {
+        const int x = int(fills[i].cell % size_t(w)), y = int(fills[i].cell / size_t(w));
+        fillOf[size_t(y - cy0) * size_t(bw) + size_t(x - cx0)] = int32_t(i);
+    }
+    const auto fillAt = [&](int x, int y) {  // a cell's fill, -1 none
+        if (x < cx0 || y < cy0 || x > cx1 || y > cy1) return int32_t(-1);
+        return fillOf[size_t(y - cy0) * size_t(bw) + size_t(x - cx0)];
+    };
+    // 3.0.27-beta.31: the membrane over the filled cells' corners - held where ground not filled has a corner too, the
+    // eases above its first guess (held at that by nothing - the outskirts' or the grid's edge: gef_fild08's strip by a
+    // lake, nothing on its other side, sunk to the lake's bed free); each other corner the mean of the four round it,
+    // over-relaxed (30 .. 60 passes for a gap of 16), kept under the water laid across
+    const int pw = bw + 1, ph = bh + 1;
+    const size_t pn = size_t(pw) * size_t(ph);
+    std::vector<float> value(pn, 0.0f), floorAt(pn, -std::numeric_limits<float>::infinity());
+    std::vector<uint8_t> kind(pn, 0);  // 0 no cell at it, 1 the filled cells' alone, 2 held
+    for (int py = 0; py < ph; ++py)
+        for (int px = 0; px < pw; ++px) {
+            const int x = cx0 + px, y = cy0 + py;
+            float held = 0.0f, guess = 0.0f, under = -std::numeric_limits<float>::infinity();
+            int heldCount = 0, guessCount = 0;
+            bool open = false;
+            for (int k = 0; k < 4; ++k) {  // the cells round the corner, the corner theirs 3 - k
+                const int cx = x - 1 + (k & 1), cy = y - 1 + (k >> 1);
+                const int32_t fi = fillAt(cx, cy);
+                if (fi >= 0) {
+                    const Fill& f = fills[size_t(fi)];
+                    guess += f.c.h[3 - k], ++guessCount;
+                    if (std::isfinite(f.water[3 - k])) under = std::max(under, f.water[3 - k] + kGapUnder);
+                } else if (ground(cx, cy)) {
+                    held += g.cells[at(cx, cy)].h[3 - k], ++heldCount;
+                } else {
+                    open = true;
+                }
+            }
+            const size_t p = size_t(py) * size_t(pw) + size_t(px);
+            if (heldCount)
+                kind[p] = 2, value[p] = held / float(heldCount);
+            else if (guessCount)
+                kind[p] = open ? 2 : 1, value[p] = std::max(guess / float(guessCount), under), floorAt[p] = under;
+        }
+    std::vector<size_t> eased;
+    for (size_t p = 0; p < pn; ++p)
+        if (kind[p] == 1) eased.push_back(p);
+    for (int pass = 0; pass < 400 && !eased.empty(); ++pass) {
+        float most = 0.0f;
+        for (const size_t p : eased) {
+            const int px = int(p % size_t(pw)), py = int(p / size_t(pw));
+            float sum = 0.0f;
+            int round = 0;
+            if (px > 0 && kind[p - 1]) sum += value[p - 1], ++round;
+            if (px + 1 < pw && kind[p + 1]) sum += value[p + 1], ++round;
+            if (py > 0 && kind[p - size_t(pw)]) sum += value[p - size_t(pw)], ++round;
+            if (py + 1 < ph && kind[p + size_t(pw)]) sum += value[p + size_t(pw)], ++round;
+            if (!round) continue;
+            const float next = std::max(value[p] + 1.7f * (sum / float(round) - value[p]), floorAt[p]);
+            most = std::max(most, std::fabs(next - value[p]));
+            value[p] = next;
+        }
+        if (most < 0.01f) break;
+    }
+    for (Fill& f : fills) {
+        const int x = int(f.cell % size_t(w)) - cx0, y = int(f.cell / size_t(w)) - cy0;
+        for (int k = 0; k < 4; ++k) {
+            f.c.h[k] = value[size_t(y + (k >> 1)) * size_t(pw) + size_t(x + (k & 1))];
+            if (std::isfinite(f.water[k])) f.c.h[k] = std::max(f.c.h[k], f.water[k] + kGapUnder);  // up along -y
+        }
+    }
+    // 3.0.27-beta.31: a lake beside the filled cells over those dipping under it - where the walls it takes away (their
+    // sides under it by that water or one kApartWall from it, each as deep as its corners there under it) stand higher,
+    // all told, than those it makes (by dry land, nothing - the outskirts', the grid's edge, another water); a side out
+    // of it its shore, whatever is by it
+    std::vector<float> lakeLevel(fills.size(), none);
+    if (waterAt) {
+        const auto dry = [&](size_t i) { return !std::isfinite(fills[i].water[0]); };  // laid across: all four
+        const auto across = [&](size_t i) {
+            const float* s = fills[i].water;
+            return (s[0] + s[1] + s[2] + s[3]) * 0.25f;
+        };
+        const auto dips = [&](size_t i, float level) {
+            for (const float v : fills[i].c.h)
+                if (v > level) return true;  // up is -y: a corner under it
+            return false;
+        };
+        const int stepX[4] = {-1, 1, 0, 0}, stepY[4] = {0, 0, -1, 1};
+        const int ownA[4] = {0, 1, 0, 2}, ownB[4] = {2, 3, 1, 3};  // a cell's corners on that side
+        std::vector<uint32_t> regionOf(fills.size(), 0);
+        uint32_t regions = 0;
+        std::vector<size_t> region;
+        for (size_t i = 0; i < fills.size(); ++i) {
+            if (regionOf[i] || !dry(i)) continue;
+            const int x = int(fills[i].cell % size_t(w)), y = int(fills[i].cell / size_t(w));
+            float level = none;
+            for (int d = 0; d < 4 && !std::isfinite(level); ++d) {
+                const int nx = x + stepX[d], ny = y + stepY[d];
+                const int32_t fi = fillAt(nx, ny);
+                if (fi >= 0)
+                    level = dry(size_t(fi)) ? none : across(size_t(fi));
+                else if (ground(nx, ny))
+                    level = waterAt(nx, ny);
+            }
+            if (!std::isfinite(level) || !dips(i, level)) continue;
+            const uint32_t id = ++regions;
+            regionOf[i] = id;
+            region.assign(1, i);
+            float away = 0.0f, made = 0.0f;  // the walls' heights, all told
+            for (size_t r = 0; r < region.size(); ++r) {
+                const int rx = int(fills[region[r]].cell % size_t(w)), ry = int(fills[region[r]].cell / size_t(w));
+                const gnd::Cell& rc = fills[region[r]].c;
+                for (int d = 0; d < 4; ++d) {
+                    const float deep = std::max(rc.h[ownA[d]], rc.h[ownB[d]]) - level;  // up is -y
+                    if (deep <= 0.0f) continue;  // that side out of it
+                    const int nx = rx + stepX[d], ny = ry + stepY[d];
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+                        made += deep;
+                        continue;
+                    }
+                    const int32_t fi = fillAt(nx, ny);
+                    if (fi >= 0) {
+                        const size_t b = size_t(fi);
+                        if (regionOf[b] == id) continue;
+                        if (!dry(b)) {
+                            (std::fabs(across(b) - level) <= kApartWall ? away : made) += deep;
+                        } else if (std::isfinite(lakeLevel[b])) {
+                            (std::fabs(lakeLevel[b] - level) <= kApartWall ? away : made) += deep;
+                        } else if (dips(b, level)) {
+                            if (regionOf[b]) {
+                                made += deep;  // a dip another water left dry
+                            } else {
+                                regionOf[b] = id;
+                                region.push_back(b);
+                            }
+                        }
+                        continue;
+                    }
+                    if (!ground(nx, ny)) {
+                        made += deep;
+                        continue;
+                    }
+                    const float there = waterAt(nx, ny);
+                    (std::isfinite(there) && std::fabs(there - level) <= kApartWall ? away : made) += deep;
+                }
+            }
+            if (made < away)
+                for (const size_t r : region) lakeLevel[r] = level;
+        }
+    }
     if (m.theirs.size() < n) m.theirs.resize(n, 0);
     if (m.filled.size() < n) m.filled.resize(n, 0);
     if (waterAt && m.gapWater.size() < n * 4) m.gapWater.resize(n * 4, none);
-    for (const Fill& f : fills) {
+    if (waterAt && m.lake.size() < n) m.lake.resize(n, 0);
+    for (size_t i = 0; i < fills.size(); ++i) {
+        const Fill& f = fills[i];
         g.cells[f.cell] = f.c;
         m.theirs[f.cell] = 1;
         m.filled[f.cell] = 1;
-        if (waterAt)
-            for (int k = 0; k < 4; ++k) m.gapWater[f.cell * 4 + size_t(k)] = f.water[k];
+        if (!waterAt) continue;
+        const bool reached = std::isfinite(lakeLevel[i]);
+        m.lake[f.cell] = reached ? 1 : 0;
+        for (int k = 0; k < 4; ++k) m.gapWater[f.cell * 4 + size_t(k)] = reached ? lakeLevel[i] : f.water[k];
     }
     return fills.size();
 }
@@ -624,7 +783,7 @@ void stitch(Merged& m, int cells, std::vector<float>* moved) {
     const size_t all = size_t(g.width) * size_t(g.height);
     if (m.filled.size() >= all && m.gapWater.size() >= all * 4)
         for (size_t at = 0; at < all; ++at) {
-            if (!m.filled[at]) continue;
+            if (!m.filled[at] || (at < m.lake.size() && m.lake[at])) continue;  // 3.0.27-beta.31: a lake's reach as it is
             for (int k = 0; k < 4; ++k) {
                 const float s = m.gapWater[at * 4 + size_t(k)];
                 if (std::isfinite(s)) g.cells[at].h[k] = std::max(g.cells[at].h[k], s + kGapUnder);
@@ -659,9 +818,6 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
         }
     }
     constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most
-    // 3.0.27-beta.28: two waters this far apart at the most (the wet side's bed under its water, the dry side's shore
-    // over its own) - a step no higher than this at the water's edge, left (gef_fild13 59.5 by gef_fild09 60)
-    constexpr float kApartWall = 8.0f;
     // a grid point's cells: (X - 1, Y - 1) its corner 3, (X, Y - 1) its 2, (X - 1, Y) its 1, (X, Y) its 0
     const int offX[4] = {-1, 0, -1, 0}, offY[4] = {-1, -1, 0, 0}, cornerOf[4] = {3, 2, 1, 0};
     bool any = false;
@@ -689,7 +845,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             // held under it, the dry one only halfway down): the middle moved to where each one's water lets it be -
             // a side under its water no higher than kKeepWet under it, one over it no lower than kKeepWet over it
             float lo = -std::numeric_limits<float>::infinity(), hi = std::numeric_limits<float>::infinity();
-            // 3.0.27-beta.29 (the census 18.12, Geffen's ring: gef_fild13's shore by the seam at its water's edge,
+            // 3.0.27-beta.29 (the census 17.12, Geffen's ring: gef_fild13's shore by the seam at its water's edge,
             // gef_fild09's lake bed 20 deep - the middle pulled gef_fild13's corners a little under its water 10 down,
             // those a little over it stayed: teeth along the seam): all of them under their waters - they meet at the
             // shallowest one's (a shore at its water's edge kept, the deeper beds up to it)
@@ -715,7 +871,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             // gef_fild09's lake - their land over their water at 10, the lake's bed under its own at 60: each side as far
             // as its own water let it, a straight wall between): no height both keep to, more than kApartWall between
             // - they meet at the dry side's water's edge (hi), the wet one's bed up out of its water there (its shore;
-            // its water stays under it). 3.0.27-beta.29 (the census 18.12: kApartWall or less, each one as far as its
+            // its water stays under it). 3.0.27-beta.29 (the census 17.12: kApartWall or less, each one as far as its
             // own water let it - gef_fild13's land 25 over gef_fild09's lake, a straight bank along the seam): they
             // meet halfway between their waters, each side that little past its own
             const bool across = lo > hi, apart = lo > hi + kApartWall;
@@ -776,7 +932,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
                 step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f), step(o, x + 1, y + 1, kDiag),
                     step(o, x - 1, y + 1, kDiag);
             }
-        // 3.0.27-beta.29 (the census 18.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more
+        // 3.0.27-beta.29 (the census 17.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more
         // - gef_fild13's land by gef_fild07 down 13, by gef_fild09's lake 45, a straight cliff 50 high along the line
         // halfway between the two seams, where the nearest seam point gave its change alone): the change at a point
         // the seam points' within reach, each weighed by its nearness (1 - d^2 / reach^2)^2 / (d^2 + 0.5) - on a seam its
@@ -826,7 +982,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             }
         }
         const float level = p < levels.size() ? levels[p] : none;
-        // 3.0.27-beta.29 (the census 18.12: gef_fild09's edge column at 80 by its shore at 60, its level - one grid
+        // 3.0.27-beta.29 (the census 17.12: gef_fild09's edge column at 80 by its shore at 60, its level - one grid
         // point's corners a little under and a little over its water, one held under it, one carried 40 up: a crack in
         // the piece): a point's corners kept to one side of the water - under it or over it by their mean
         std::vector<float> pointMean(n, none);

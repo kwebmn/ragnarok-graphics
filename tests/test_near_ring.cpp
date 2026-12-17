@@ -1066,7 +1066,7 @@ TEST(near_ring_gaps_between_maps_filled) {
     CHECK(m.has(2, 6) && !wide.has(2, 6));
 }
 
-// 3.0.27-beta.30 (TestHD 18.12, the free camera over Geffen's south: a flat shelf at the town's rim between its wall
+// 3.0.27-beta.30 (TestHD 17.12, the free camera over Geffen's south: a flat shelf at the town's rim between its wall
 // and the lake maps, a straight drop and a staircase at its end - the outskirts in nine rows of nothing, x 30..89 under
 // Geffen, the lake maps placed by the portals nine rows off; west of Hugel a trench of fourteen; kGapFill was 8): gaps
 // of nine and fourteen rows filled across by the ring; seventeen left to the outskirts
@@ -1096,6 +1096,127 @@ TEST(near_ring_a_gap_of_nine_rows_filled) {
     CHECK_EQ(nearring::fillGaps(fourteen, nearring::kGapFill), size_t(56));
     nearring::Merged seventeen = gapOf(17);
     CHECK_EQ(nearring::fillGaps(seventeen, nearring::kGapFill), size_t(0));
+}
+
+// 3.0.27-beta.31 (TestHD 17.12 on .30, the free camera over Geffen's south: the band under the wall filled, but a step
+// of 3-5 at its west end by the land beside it - each column eased from its own two ends alone): the filled ground a
+// membrane - every corner it shares with ground not filled held, the band's ends meet the land beside them
+TEST(near_ring_a_filled_band_meets_the_land_beside_it) {
+    nearring::Merged m;
+    const int w = 24, h = 3 + 9 + 3;
+    m.g = flat(w, h, -40.0f, "grass.bmp", 200);  // the town's rim at 40 up (up along -y)
+    const auto slope = [](int row) {  // a neighbour's land beside the band: from the rim down to the shore, not straight
+        const float t = float(row - 3) / 9.0f;
+        return -40.0f + 90.0f * t * t;
+    };
+    for (int y = 3; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            gnd::Cell& c = m.g.cells[size_t(y) * size_t(w) + size_t(x)];
+            if (y >= 12) {
+                for (float& v : c.h) v = 50.0f;  // the lake map's shore
+            } else if (x == 0) {
+                c.h[0] = c.h[1] = slope(y), c.h[2] = c.h[3] = slope(y + 1);
+            } else {
+                c.top = -1;  // nothing
+            }
+        }
+    m.theirs.assign(size_t(w * h), 0);
+    m.healed.assign(size_t(w * h), 0);
+    CHECK_EQ(nearring::fillGaps(m, nearring::kGapFill), size_t(23 * 9));
+    for (int y = 3; y < 12; ++y) {
+        const gnd::Cell& beside = m.g.cells[size_t(y) * size_t(w)];
+        const gnd::Cell& end = m.g.cells[size_t(y) * size_t(w) + 1];
+        CHECK(std::fabs(end.h[0] - beside.h[1]) < 1e-3f && std::fabs(end.h[2] - beside.h[3]) < 1e-3f);
+    }
+}
+
+// 3.0.27-beta.31 (the census of .30: 35 dry pits under gef_fild09's lake by the band under Geffen's south wall in
+// gef_fild07's and gef_fild13's rings - water laid over a gap only with water on both its sides): a lake beside the
+// filled cells reaches over those dipping under it, their ground as it is - the stitch after it too; none where they
+// run on to dry land so deep under that water that the walls it would end in there stand higher, all told, than those it
+// takes away by the lake
+TEST(near_ring_a_lake_reaches_into_a_gap_dipping_under_it) {
+    const int w = 12, h = 3 + 9 + 3;
+    const auto gapBy = [&](float rim) {
+        nearring::Merged m;
+        m.g = flat(w, h, rim, "grass.bmp", 200);  // the town's rim (up along -y)
+        for (int y = 3; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                gnd::Cell& c = m.g.cells[size_t(y) * size_t(w) + size_t(x)];
+                if (y < 12 && x > 0 && x < w - 1)
+                    c.top = -1;  // nothing
+                else
+                    for (float& v : c.h) v = 60.0f;  // the lake map's bed round the gap's three sides
+            }
+        m.theirs.assign(size_t(w * h), 0);
+        m.healed.assign(size_t(w * h), 0);
+        return m;
+    };
+    const auto lakeAt = [&](const nearring::Merged& m) {  // its water at 20 over its cells under it, as the ring's
+        return [&m, w, h](int x, int y) {
+            if (x < 0 || y < 3 || x >= w || y >= h) return std::nanf("");  // the rim's map: no water
+            const gnd::Cell& c = m.g.cells[size_t(y) * size_t(w) + size_t(x)];
+            if (c.top < 0) return std::nanf("");
+            for (const float v : c.h)
+                if (v > 20.0f) return 20.0f;
+            return std::nanf("");
+        };
+    };
+    nearring::Merged high = gapBy(-40.0f);  // the rim out of the water
+    CHECK_EQ(nearring::fillGaps(high, nearring::kGapFill, {}, lakeAt(high)), size_t(90));
+    const auto water = [&](const nearring::Merged& m, int x, int y) {
+        return m.gapWater[(size_t(y) * size_t(w) + size_t(x)) * 4];
+    };
+    CHECK(std::fabs(water(high, 5, 11) - 20.0f) < 1e-3f);  // by the lake: its water
+    CHECK(std::isnan(water(high, 5, 3)));                    // by the rim: out of it
+    int shoreX = -1, shoreY = -1, shoreK = -1;
+    for (int y = 3; y < 12; ++y)
+        for (int x = 1; x < w - 1; ++x) {
+            const gnd::Cell& c = high.g.cells[size_t(y) * size_t(w) + size_t(x)];
+            bool under = false;
+            for (const float v : c.h) under = under || v > 20.0f;
+            CHECK(under == std::isfinite(water(high, x, y)));  // no dry dip under the lake, no water over dry land
+            for (int k = 0; k < 4 && std::isfinite(water(high, x, y)); ++k)
+                if (c.h[k] < 20.0f && x > 2 && x < w - 3) shoreX = x, shoreY = y, shoreK = k;
+        }
+    CHECK(shoreK >= 0);  // a shore cell: the water over part of it
+    nearring::stitch(high, nearring::kStitch);
+    if (shoreK >= 0) CHECK(high.g.cells[size_t(shoreY) * size_t(w) + size_t(shoreX)].h[shoreK] < 20.0f);  // still out
+    nearring::Merged low = gapBy(200.0f);  // the rim's land dry and 180 under the lake's level
+    CHECK_EQ(nearring::fillGaps(low, nearring::kGapFill, {}, lakeAt(low)), size_t(90));
+    for (const float v : low.gapWater) CHECK(std::isnan(v));
+}
+
+// 3.0.27-beta.31 (gef_fild07's ring: the band under Geffen's south wall open at its east end - Geffen's last column and
+// the land past it nothing, the outskirts' - 3 such sides of its 269 cells dipping under gef_fild09's lake, 89 by the
+// lake): the lake reaches in all the same - the walls it makes by nothing lower, all told, than those it takes away
+TEST(near_ring_a_lake_reaches_into_a_band_open_at_its_end) {
+    const int w = 24, h = 3 + 9 + 3;
+    nearring::Merged m;
+    m.g = flat(w, h, -40.0f, "grass.bmp", 200);  // the rim out of the water
+    for (int y = 3; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            gnd::Cell& c = m.g.cells[size_t(y) * size_t(w) + size_t(x)];
+            if (y < 12 && x > 0)
+                c.top = -1;  // nothing, on past the grid's east edge
+            else
+                for (float& v : c.h) v = 60.0f;  // the lake's bed by the gap's south and west
+        }
+    m.theirs.assign(size_t(w * h), 0);
+    m.healed.assign(size_t(w * h), 0);
+    const auto lakeAt = [&m, w, h](int x, int y) {
+        if (x < 0 || y < 3 || x >= w || y >= h) return std::nanf("");
+        const gnd::Cell& c = m.g.cells[size_t(y) * size_t(w) + size_t(x)];
+        if (c.top < 0) return std::nanf("");
+        for (const float v : c.h)
+            if (v > 20.0f) return 20.0f;
+        return std::nanf("");
+    };
+    CHECK_EQ(nearring::fillGaps(m, nearring::kGapFill, {}, lakeAt), size_t(23 * 9));
+    const auto water = [&](int x, int y) { return m.gapWater[(size_t(y) * size_t(w) + size_t(x)) * 4]; };
+    CHECK(std::fabs(water(12, 11) - 20.0f) < 1e-3f);    // by the lake: its water
+    CHECK(std::fabs(water(w - 1, 11) - 20.0f) < 1e-3f);  // to the band's open end
+    CHECK(std::isnan(water(12, 3)));                     // by the rim: out of it
 }
 
 // 3.0.24-beta.76: hung in the sky - a fifth of the map's cells with no ground at least (yuno 29.8 %, gonryun 65.1 %);
@@ -1823,7 +1944,7 @@ TEST(near_ring_between_two_waters_apart_no_ridge) {
 
 // 3.0.27-beta.28 (Geffen's ring: gef_fild13's water at 59.5, gef_fild09's at 60 - its bed brought up to gef_fild13's
 // shore raised a strip of land along the seam, bright stripes in the water off it where gef_fild13's shore and its
-// water took turns by the seam): two waters kApartWall apart or less. 3.0.27-beta.29 (the census 18.12: there each
+// water took turns by the seam): two waters kApartWall apart or less. 3.0.27-beta.29 (the census 17.12: there each
 // side as far as its own water let it - gef_fild13's land 25 over gef_fild09's lake, a straight bank along the seam):
 // they meet halfway between their waters - A's shore 1.5 under its water at 0, B's bed 1.5 over its own at 3
 TEST(near_ring_between_two_waters_a_little_apart) {
@@ -1840,7 +1961,7 @@ TEST(near_ring_between_two_waters_a_little_apart) {
     CHECK(at(m, 30, 22).h[0] > 3.0f);  // B's 2 off under its water again: 30 - 28.5 x (1 - smooth(2/8))
 }
 
-// 3.0.27-beta.29 (the census 18.12, Geffen's ring: gef_fild13's shore by the seam at its water's edge, gef_fild09's
+// 3.0.27-beta.29 (the census 17.12, Geffen's ring: gef_fild13's shore by the seam at its water's edge, gef_fild09's
 // lake bed 20 deep - where gef_fild13's corners were a little under its water the middle pulled them 10 down, where a
 // little over it they stayed: teeth along the seam): both under their waters - they meet at the shallower one's,
 // the deeper bed up to it (under every water there still)
@@ -1859,7 +1980,7 @@ TEST(near_ring_between_two_wet_sides_keep_the_shore) {
     CHECK(std::fabs(at(m2, 30, 20).h[0] - 2.4f) < 1e-3f);
 }
 
-// 3.0.27-beta.29 (the census 18.12: gef_fild09's edge column at 80 by its shore at 60, its level - the corners of one
+// 3.0.27-beta.29 (the census 17.12: gef_fild09's edge column at 80 by its shore at 60, its level - the corners of one
 // grid point a little under and a little over the water, one held under it, one carried 40 up: a crack in the piece):
 // a grid point's corners kept to the same side of the water - under it or over it by their mean
 TEST(near_ring_between_one_point_one_side_of_the_water) {
@@ -1878,7 +1999,7 @@ TEST(near_ring_between_one_point_one_side_of_the_water) {
     CHECK(west >= 8.0f - 1e-3f);                     // its corner over it not carried up out of it
 }
 
-// 3.0.27-beta.29 (the census 18.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more by the
+// 3.0.27-beta.29 (the census 17.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more by the
 // ease - gef_fild13's land by gef_fild07 down 13, by gef_fild09's lake 45, a straight cliff 50 high along the line
 // halfway between the two seams): A's change carried in from both its seams, weighed by the way to each - no crease
 // between them. Ours west, A east of it at -40, B north of A at 20 (their middle -10: A 30 down), C east of A at 100
