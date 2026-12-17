@@ -119,3 +119,22 @@ TEST(seam_lifts_spread_the_prior) {
                                                      0.001f);
     CHECK(hung.size() == 3 && std::fabs(hung[1] - 15.0f) < 0.01f && hung[2] == 0.0f);
 }
+
+// 3.0.27-beta.26 (moc_fild12 on TestHD 17.12: moc_fild17's sea at ours, 7.0, lifted 9.7 with Morocc - its water off
+// ours, our frame laid over it, its beach under the frame's water): a sea's map one sea with ours - its water at ours
+// within kOneSea, the near ring's rule of .73 for leaving it its own - held where it is; none known: not one sea
+TEST(seam_lifts_a_sea_at_ours_one_sea) {
+    CHECK(seamlift::oneSea(7.0f, 7.0f));
+    CHECK(seamlift::oneSea(7.0f, 7.9f));
+    CHECK(seamlift::oneSea(7.0f, 6.1f));
+    CHECK(!seamlift::oneSea(7.0f, 12.1f));
+    CHECK(!seamlift::oneSea(7.0f, std::nanf("")));
+    CHECK(!seamlift::oneSea(std::nanf(""), 7.0f));
+    // moc_fild12's case: Morocc (0) moved 83.5; moc_fild11 (1) by it and by moc_fild17 (2), moc_fild17 by ours -
+    // held, it stays and moc_fild11 goes less far
+    const std::vector<seamlift::Seam> seams = {{0, 1, 32, 0}, {1, 2, 167, 0}, {-1, 2, 35, 0}, {-1, 1, 224, 0}};
+    const std::vector<float> free = seamlift::spread(seams, {83.5f, 0.0f, 0.0f}, {1, 0, 0});
+    const std::vector<float> one = seamlift::spread(seams, {83.5f, 0.0f, 0.0f}, {1, 0, 1});
+    CHECK(free.size() == 3 && free[2] > 1.0f);
+    CHECK(one.size() == 3 && one[2] == 0.0f && one[1] > 0.0f && one[1] < free[1]);
+}

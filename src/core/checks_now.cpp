@@ -18,17 +18,21 @@ const std::vector<Check>& all() {
          {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp alb2trea 86 45, Ctrl+Shift+C (the free "
           "camera), Space to fly up, look south-east: Turtle Island in the open sea, no square wall round it. @warp "
           "moc_fild12 240 52, fly up, look south: along the high edge of the map no black slit on the crest; out at "
-          "sea no thin straight light strips. Any other map by the sea: no black or light lines where the maps meet.",
+          "sea no thin straight light strips. @warp alberta, then @warp geffen, fly up, look round: the "
+          "neighbouring maps' water at the town's, no sheet of water higher along their edges. Any other map by the "
+          "sea: no black or light lines where the maps meet.",
           "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp alb2trea 86 45, Ctrl+Shift+C (вільна "
           "камера), пробілом угору, подивіться на південний схід: Черепаший острів у відкритому морі, довкола нього "
           "без квадратної стіни. @warp moc_fild12 240 52, угору, подивіться на південь: уздовж високого краю карти на "
-          "гребені без чорної щілини, далі в морі без тонких прямих світлих смуг. Будь-яка інша карта біля моря: без "
-          "чорних і світлих ліній там, де сходяться карти.",
+          "гребені без чорної щілини, далі в морі без тонких прямих світлих смуг. @warp alberta, потім @warp geffen, "
+          "угору, подивіться довкола: вода сусідніх карт на рівні міської, уздовж їхніх країв без вищого шару води. "
+          "Будь-яка інша карта біля моря: без чорних і світлих ліній там, де сходяться карти.",
           "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp alb2trea 86 45, Ctrl+Shift+C (свободная "
           "камера), пробелом вверх, посмотрите на юго-восток: Черепаший остров в открытом море, вокруг него нет "
           "квадратной стены. @warp moc_fild12 240 52, вверх, посмотрите на юг: вдоль высокого края карты на гребне "
-          "нет чёрной щели, дальше в море нет тонких прямых светлых полос. Любая другая карта у моря: нет чёрных и "
-          "светлых линий там, где сходятся карты."}},
+          "нет чёрной щели, дальше в море нет тонких прямых светлых полос. @warp alberta, затем @warp geffen, вверх, "
+          "посмотрите вокруг: вода соседних карт на уровне городской, вдоль их краёв нет более высокого слоя воды. "
+          "Любая другая карта у моря: нет чёрных и светлых линий там, где сходятся карты."}},
         // 3.0.27-beta.19 (the owner 17.12: «проблема с высотами и склейкой»): towns onto the fields' copies of them,
         // the seams between two neighbours and the far maps' edge eased, a town's models over a field on its ground
         {"near_ring_seams_27b19", "3.0.27-beta.19", "view3d.near_maps",

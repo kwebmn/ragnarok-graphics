@@ -149,4 +149,8 @@ std::vector<float> spread(const std::vector<Seam>& seams, const std::vector<floa
     return out;
 }
 
+bool oneSea(float ourLevel, float level) {
+    return std::isfinite(ourLevel) && std::isfinite(level) && std::fabs(level - ourLevel) < kOneSea;
+}
+
 }  // namespace uagfx::seamlift
