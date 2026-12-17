@@ -76,6 +76,11 @@ struct Bend {
 constexpr float kBendLeast = 30.0f, kBendMost = 3000.0f;
 Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon);
 float bendDrop(const Bend& b, float x, float z);
+// 3.0.27-beta.34 (TestHD 18.12 over Izlude in the winter: the far land green past some way off, white with
+// [view3d] world_bend 0): a height of the far land as it lies, the bend's drop taken back - `distance` along the ground
+// from the eye, k signed as the drop lies in the height's places (the world's: the axes' y); the shaders' ground_life_ps
+// measures the snow's water line on it (its Constants.targetSize the bend's from and that k)
+float unbentHeight(float y, float distance, float from, float k);
 // 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the far landmarks' strip floated over a band of sky):
 // how far under the eye's level the land's own horizon lies - the sine of the eye's line to it (the sky's rise, -dir.y,
 // that far down); 0 with no bend. The strip of the far landmarks goes down by it, its feet on that horizon

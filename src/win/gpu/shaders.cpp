@@ -4700,7 +4700,11 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): none under the water - sourceRect.y its
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
             // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
-            cover *= 1.0 - saturate(w.y - sourceRect.y + 1.0);
+            // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land green past some way off, white with
+            // [view3d] world_bend 0): the line measured on the far land as it lies - the bend's drop (its from
+            // targetSize.x, its k by the axes' y targetSize.y; 0 none) taken back (core own_ground::unbentHeight)
+            float pastBend = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);
+            cover *= 1.0 - saturate(w.y - targetSize.y * pastBend * pastBend - sourceRect.y + 1.0);
             // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): none on Lutie's tree - its own painted snow
             float crown = treeCrown(w);
             cover *= 1.0 - crown;

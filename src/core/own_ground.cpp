@@ -352,6 +352,11 @@ float bendDip(const Bend& b) {
     return x / std::sqrt(1.0f + x * x);
 }
 
+float unbentHeight(float y, float distance, float from, float k) {
+    const float past = std::max(distance - from, 0.0f);
+    return y - k * past * past;
+}
+
 float bendDrop(const Bend& b, float x, float z) {
     if (b.k <= 0.0f) return 0.0f;
     const float dx = x - b.eye[0], dz = z - b.eye[2];

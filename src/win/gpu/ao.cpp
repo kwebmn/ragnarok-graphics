@@ -953,6 +953,15 @@ bool Renderer::Impl::applyGroundLife() {
     // (core water::snowWaterLine); .y set with the snow alone
     if (c.sourceRect[0] > 0.0f) {
         c.sourceRect[1] = water::snowWaterLine(waterLevelKnown, waterTop);
+        // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land past some way off green, white with
+        // [view3d] world_bend 0): the bend of the far land (farBend, this picture's; core own_ground::bendDrop) for the
+        // snow to measure that line on the land as it lies (own_ground::unbentHeight) - its k by the axes' y, the
+        // world's places the shader's (targetSize: none of ground_life_ps's own)
+        if (farBend.k > 0.0f && camera::wideView()) {  // (set as the own ground is made: kept from the 3D view)
+            const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+            c.targetSize[0] = farBend.from;
+            c.targetSize[1] = farBend.k * float(axes.y);
+        }
         if (waterLevelKnown && snowLineToldFor != mapName) {
             snowLineToldFor = mapName;
             LOG_INFO("snow: none under %s's water - its line %.2f (up is -y)", mapName.c_str(),
