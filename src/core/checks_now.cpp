@@ -8,6 +8,24 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.30 (TestHD 18.12: under Geffen's south wall nine rows of nothing between it and the lake maps -
+        // the outskirts a flat shelf with a straight drop; west of Hugel a trench of 14): gaps up to 16 filled
+        {"near_ring_gaps_27b30", "3.0.27-beta.30", "view3d.near_maps",
+         {"3D: no flat shelf or deep trench between a town and the next maps",
+          "3D: без пласкої полиці чи глибокої траншеї між містом і сусідніми картами",
+          "3D: без плоской полки или глубокой траншеи между городом и соседними картами"},
+         {"3D view, «Neighbouring maps up close» on. @warp geffen 68 32, Ctrl+Shift+C (the free camera), Space to fly "
+          "up, look down over the town's south wall: the land past it runs down to the lake in a slope - no flat shelf "
+          "along the wall ending in a straight drop or a staircase. @warp hugel 65 74, look west: no long trench with "
+          "sheer dark walls along the town's west side.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp geffen 68 32, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться вниз за південну стіну міста: земля за нею схилом сходить до озера - без пласкої полиці "
+          "вздовж стіни з прямим обривом чи сходинками на кінці. @warp hugel 65 74, подивіться на захід: без довгої "
+          "траншеї з прямовисними темними стінами вздовж західного боку міста.",
+          "3D-режим, «Соседние карты рядом» включены. @warp geffen 68 32, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите вниз за южную стену города: земля за ней склоном сходит к озеру - без плоской полки "
+          "вдоль стены с прямым обрывом или ступеньками на конце. @warp hugel 65 74, посмотрите на запад: без "
+          "длинной траншеи с отвесными тёмными стенами вдоль западной стороны города."}},
         // 3.0.27-beta.29 (the census 18.12: 2066 cells of the rings' land pulled 20 apart or more inside a neighbour -
         // a straight cliff halfway between two of its borders; 213 cracks; gef_fild13's land 25 over gef_fild09's lake
         // along their border): the change blended from both borders, two waters a little apart meet halfway between
