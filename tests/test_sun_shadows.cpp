@@ -179,3 +179,37 @@ TEST(config_view3d_shadows_a_setting_off_by_default) {
     const settings::catalogue::Row* row3d = settings::catalogue::find("view3d.shadows");
     CHECK(row3d && row3d->status == settings::catalogue::Status::Permanent);
 }
+
+// 3.0.27-beta.24 (moc_fild12 on TestHD 17.12: a thin dark line along its south edge, gone with [view3d] shadows 0):
+// the ground's casters as it is drawn - the makers' filler (OwnGround::fillerTextures), left out of the picture where
+// the near ring draws its healed band instead, in a run of its own after the rest, so the map of depths can leave it
+// out too: its raw heights stood 4 over the band and shaded it in a line
+TEST(sun_shadows_the_grounds_casters_with_the_filler_apart) {
+    terrain::Mesh m;
+    m.vertices.resize(12);
+    const uint32_t quad[6] = {0, 1, 2, 2, 1, 3};
+    for (int b = 0; b < 3; ++b) {  // a quad each: the sand, the filler, the sand's blend over a neighbour's
+        terrain::Batch bt;
+        bt.texture = b == 1 ? 1 : 0;
+        bt.layer = b == 2 ? terrain::kNeighbour : terrain::kGround;
+        bt.firstVertex = uint32_t(b) * 4u, bt.vertexCount = 4;
+        bt.firstIndex = uint32_t(m.indices.size()), bt.indexCount = 6;
+        m.indices.insert(m.indices.end(), quad, quad + 6);
+        m.batches.push_back(bt);
+    }
+    const std::vector<uint8_t> filler = {0, 1};
+    sun_shadows::GroundRuns r = sun_shadows::groundRuns(m, filler);
+    CHECK_EQ(r.indices.size(), size_t(12));  // the blend no caster
+    CHECK_EQ(r.drawn, 6u);
+    for (uint32_t i = 0; i < 6; ++i) CHECK(r.indices[i] < 4u);  // the sand's first
+    for (size_t i = 6; i < r.indices.size(); ++i) CHECK(r.indices[i] >= 4u && r.indices[i] < 8u);  // the filler's
+    CHECK_EQ(r.indices[7], 5u);  // its own vertices: the batch's first vertex on
+    // none left out: all of it drawn
+    r = sun_shadows::groundRuns(m, {});
+    CHECK_EQ(r.indices.size(), size_t(12));
+    CHECK_EQ(r.drawn, 12u);
+    // the other texture the filler: its quad last
+    r = sun_shadows::groundRuns(m, {1, 0});
+    CHECK_EQ(r.drawn, 6u);
+    for (uint32_t i = 0; i < 6; ++i) CHECK(r.indices[i] >= 4u && r.indices[i] < 8u);
+}

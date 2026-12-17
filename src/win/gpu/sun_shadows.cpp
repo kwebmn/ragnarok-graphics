@@ -89,15 +89,18 @@ bool Renderer::Impl::ensureSunCasters(const OwnGround& g) {
         return false;
     }
     uint32_t* into = reinterpret_cast<uint32_t*>(ui.cpu);
-    uint32_t at = 0;
-    SunRun run;  // the ground's: all of it, no picture
-    for (const terrain::Batch& b : ground.batches) {
-        if (b.layer != terrain::kGround) continue;
-        for (uint32_t i = 0; i < b.indexCount; ++i) into[at + i] = b.firstVertex + ground.indices[b.firstIndex + i];
-        at += b.indexCount;
-    }
-    run.count = at;
+    // the ground's, no picture: its cells drawn always, then (3.0.27-beta.24) the makers' filler's apart - left out
+    // while the picture leaves them out (the near ring's healed band over them, their raw heights a few units above)
+    const sun_shadows::GroundRuns cells = sun_shadows::groundRuns(ground, g.fillerTextures);
+    const uint32_t at0 = uint32_t(std::min(cells.indices.size(), indices));
+    if (at0) std::memcpy(into, cells.indices.data(), size_t(at0) * sizeof(uint32_t));
+    uint32_t at = at0;
+    SunRun run;
+    run.count = std::min(cells.drawn, at0);
     if (run.count) sunRuns.push_back(run);
+    SunRun filler;
+    filler.first = run.count, filler.count = at0 - run.count, filler.filler = true;
+    if (filler.count) sunRuns.push_back(filler);
     const uint32_t base = uint32_t(ground.vertices.size());  // the models' vertices after the ground's
     int most = -1;
     for (const terrain::Batch& b : models.batches) most = std::max(most, b.texture);
@@ -270,6 +273,7 @@ bool Renderer::Impl::applySunShadows() {
     const auto lit = textures.find(ownState.atlas);  // a picture for a run without one (read by none)
     size_t draws = 0, holed = 0;
     for (const SunRun& run : sunRuns) {
+        if (run.filler && ownState.fillerLeftOut) continue;  // 3.0.27-beta.24: as the picture has it
         UINT srv = kNoSrv;
         bool holes = false;
         if (run.texture >= 0 && size_t(run.texture) < ownState.modelIds.size()) {
