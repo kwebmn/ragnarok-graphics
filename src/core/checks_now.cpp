@@ -8,6 +8,25 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.29 (the census 18.12: 2066 cells of the rings' land pulled 20 apart or more inside a neighbour -
+        // a straight cliff halfway between two of its borders; 213 cracks; gef_fild13's land 25 over gef_fild09's lake
+        // along their border): the change blended from both borders, two waters a little apart meet halfway between
+        {"near_ring_creases_27b29", "3.0.27-beta.29", "view3d.near_maps",
+         {"3D: no straight cliffs across a neighbouring map's land and no straight bank by its lake",
+          "3D: без прямих урвищ навскіс через землю сусідньої карти і без прямого берега біля її озера",
+          "3D: без прямых обрывов наискосок через землю соседней карты и без прямого берега у её озера"},
+         {"3D view, «Neighbouring maps up close» on. @warp geffen 68 32, Ctrl+Shift+C (the free camera), Space to fly "
+          "up, look south-west: the land there slopes down into the lake south of Geffen - no straight bank along the "
+          "maps' border, no steps or teeth at the water, no straight diagonal cliff across the land where two borders "
+          "meet. Elsewhere too: the neighbours' land by their borders without straight cliffs or cracks.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp geffen 68 32, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на південний захід: земля там похило сходить в озеро на південь від Геффена - без "
+          "прямого берега вздовж межі карт, без сходинок і зубців біля води, без прямого урвища навскіс через землю "
+          "там, де сходяться дві межі. І деінде: земля сусідів біля їхніх меж без прямих урвищ і тріщин.",
+          "3D-режим, «Соседние карты рядом» включены. @warp geffen 68 32, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на юго-запад: земля там полого сходит в озеро к югу от Геффена - без прямого берега "
+          "вдоль границы карт, без ступенек и зубцов у воды, без прямого обрыва наискосок через землю там, где "
+          "сходятся две границы. И в других местах: земля соседей у их границ без прямых обрывов и трещин."}},
         // 3.0.27-beta.28 (TestHD 17.12 on .27: south of Geffen a straight wall ~50 high where gef_fild09's lake meets
         // gef_fild07's land; the census: 1884 steps over 20 between the neighbours, 335 left): two waters far apart
         // meet at the dry side's shore, the lake's bed up to it; pay_arche no longer hung in the sky (its open bands)
