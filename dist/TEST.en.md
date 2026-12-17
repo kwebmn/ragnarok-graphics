@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.23 — what's new · 2026-12-17
+
+- Fixed: past a moat of water on a neighbouring map the land rose in a steep bank. The easing of the edges reached the moat, but the first dry corner past it took the slope's height from three cells off the seam: from moc_fild12, moc_fild17's plateau stood 70 over the moat's bed within one cell. Now the land past a moat begins right at the water and rises from it in a gentle slope. Alt+O → «3D view» → «Sky and horizon» → «Smooth seams between maps».
+- Fixed: a soft black line ran along the maps' edges where the neighbouring maps begin. The map makers darken the edge by its black frame, and that darkening spread onto the land beside it: the cells' corners by the frame took its black, and on some maps (cmd_fild08, cmd_fild06, hu_fild01, pay_arche) a row of ordinary ground along the frame is painted black as well. Now such corners take the colour of the land beside them. By count over 76 maps the dark corners along the edges went from 29601 to 1554, on cmd_fild08 from 458 to 6. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.22 — what's new · 2026-12-17
 
 - Fixed: where a neighbouring map has a narrow moat of water along its edge with high land no one walks on behind it, that land stood as a straight wall along the seam - the easing of the edges stopped at the water. So it was from moc_fild12 by the oasis: moc_fild17's plateau dropped to the water in a wall over 200 high. Now the land behind the moat slopes down to the water, the moat itself stays. Alt+O → «3D view» → «Sky and horizon» → «Smooth seams between maps».
