@@ -102,7 +102,14 @@ bool sitsOnOurs(const Merged& m, const gnd::Ground& ours, float x, float y, floa
 // within kTwinAt (each way)
 constexpr float kTwinAt = 10.0f;
 bool twinAt(const std::map<std::string, std::vector<std::pair<float, float>>>& hidden, const std::string& key, float x,
-            float z);
+            float z, float within = kTwinAt);
+// 3.0.27-beta.20 (the check of .19 on TestHD: from gef_fild07 Geffen's west wall sunk to its battlements - the town on
+// its copy stands in its bowl, the copy's floor 40 under the field, and the field's own gate wall on the pit's rim was
+// hidden with the copy): a copy's piece with no model of the town of its file within kOwnPiece (each way; twinAt) the
+// field's own - gef_fild07's, gef_fild00's and gef_fild04's gate walls 50 off Geffen's, its towers 50-190; a place
+// within kOwnPiece of one of `places` (each way)
+constexpr float kOwnPiece = 20.0f;
+bool nearAny(const std::vector<std::pair<float, float>>& places, float x, float z, float within);
 // Its lift to this map's level (the far horizon's rule): two maps with water, the neighbour's ground a third under its
 // own - by their waters; else by their ground's medians
 // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы» - its land neighbours lowered 65-80 by
