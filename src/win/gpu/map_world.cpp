@@ -1384,12 +1384,12 @@ void MapWorld::loop() {
                             // their seams eased to the middle of them before ours is stitched ([view3d] ease_seams) -
                             // their water kept, a map hung in the sky left as it is; their models moved with them
                             std::vector<float> betweenMoved;
+                            std::vector<float> levels;  // each neighbour's water, lifted (NaN: none known)
+                            for (const NearMap& nm : nearMaps)
+                                levels.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
+                                                     ? nm.w.waterLevel + nm.lift
+                                                     : std::nanf(""));
                             if (easeSeams) {
-                                std::vector<float> levels;
-                                for (const NearMap& nm : nearMaps)
-                                    levels.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
-                                                         ? nm.w.waterLevel + nm.lift
-                                                         : std::nanf(""));
                                 betweenMoved.assign(merged->g.cells.size(), 0.0f);
                                 const size_t between = nearring::easeBetween(*merged, nearring::kBetween, levels,
                                                                              keepOpen, &betweenMoved);
@@ -1436,6 +1436,14 @@ void MapWorld::loop() {
                                 nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved);
                             else
                                 nearring::stitch(*merged, nearring::kStitch);
+                            // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest): a
+                            // neighbour's filler under its water - its sea's floor - stitched up out of it painted as
+                            // the land beside it
+                            const size_t risen = nearring::paintRisenFiller(*merged, levels);
+                            if (risen)
+                                LOG_INFO("near ring: %s - %zu cells of the neighbours' black filler under their water "
+                                         "raised out of it by the seams: the land's picture beside them",
+                                         name.c_str(), risen);
                             if (!betweenMoved.empty()) {  // 3.0.27-beta.19: the models with the seams between them too
                                 if (stitchMoved.size() != betweenMoved.size())
                                     stitchMoved.assign(betweenMoved.size(), 0.0f);

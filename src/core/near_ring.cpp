@@ -428,6 +428,65 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
     return fills.size();
 }
 
+size_t paintRisenFiller(Merged& m, const std::vector<float>& levels) {
+    gnd::Ground& g = m.g;
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || g.cells.size() < n) return 0;
+    std::vector<uint8_t> fillerPicture(g.textures.size(), 0);
+    for (size_t t = 0; t < g.textures.size(); ++t) fillerPicture[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
+    const auto filler = [&](const gnd::Cell& c) {
+        if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
+        const int t = g.surfaces[size_t(c.top)].texture;
+        return t >= 0 && size_t(t) < fillerPicture.size() && fillerPicture[size_t(t)] != 0;
+    };
+    const bool gapWaterKnown = m.gapWater.size() >= n * 4;
+    std::vector<uint8_t> risen(n, 0), reached(n, 0);
+    std::vector<int32_t> from(n, -1);  // the surface each cell would take: its nearest real picture's
+    std::vector<size_t> queue;
+    size_t risenCount = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const gnd::Cell& c = g.cells[i];
+        if (c.top < 0) continue;
+        if (!filler(c)) {  // a real picture's: where the waves start
+            reached[i] = 1, from[i] = c.top;
+            queue.push_back(i);
+            continue;
+        }
+        if (i >= m.theirs.size() || !m.theirs[i] || (i < m.healed.size() && m.healed[i])) continue;  // ours
+        bool out = false;
+        if (i < m.filled.size() && m.filled[i]) {
+            for (int k = 0; k < 4 && !out; ++k) {
+                const float water = gapWaterKnown ? m.gapWater[i * 4 + size_t(k)] : std::nanf("");
+                out = !std::isfinite(water) || c.h[k] < water;  // up is -y: over it
+            }
+        } else {
+            const int owner = i < m.owner.size() ? m.owner[i] : -2;
+            const float level = owner >= 0 && size_t(owner) < levels.size() ? levels[size_t(owner)] : std::nanf("");
+            for (int k = 0; k < 4 && !out && std::isfinite(level); ++k) out = c.h[k] < level;
+        }
+        if (out) risen[i] = 1, ++risenCount;
+    }
+    if (!risenCount) return 0;
+    for (size_t q = 0; q < queue.size(); ++q) {  // through any cell with a top - the filler under water too
+        const size_t i = queue[q];
+        const int x = int(i % size_t(w)), y = int(i / size_t(w));
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int nx = x + dx, ny = y + dy;
+                if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                const size_t a = size_t(ny) * size_t(w) + size_t(nx);
+                if (reached[a] || g.cells[a].top < 0) continue;
+                reached[a] = 1, from[a] = from[i];
+                queue.push_back(a);
+            }
+    }
+    size_t painted = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (risen[i] && from[i] >= 0) g.cells[i].top = from[i], ++painted;
+    return painted;
+}
+
 terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours) {
     terrain::Mesh out;
     const gnd::Ground& g = m.g;

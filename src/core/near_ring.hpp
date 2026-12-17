@@ -382,6 +382,14 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {},
 // the water over the gaps filled (Merged::gapWater) - a quad a cell at its corners' surface where some corner of the
 // gap's ground lies under it; in our places (ours: this map's own ground, the merged grid's zoom)
 terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours);
+// 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest - moc_fild17's west frame, BACKSIDE.BMP
+// at 50 under its sea's 25 (a wet filler: its sea's floor, never healed), placed by the portals by our edge and stitched
+// up to it 400 over its water): a neighbour's cell with a filler's picture (outskirts::fillerTexture) some corner of
+// which stands out of its water after the easing and the stitch - a piece's water at levels[owner] (lifted; NaN: none
+// known, left as it is), a gap's filled at its own (Merged::gapWater; none: out) - given the nearest real picture's
+// surface (the merged grid's cells with a top not a filler's, ours too; 8 ways, a wave a cell at a time), its heights
+// kept. Not ours, not our healed band. The cells given
+size_t paintRisenFiller(Merged& m, const std::vector<float>& levels);
 // a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
 // rest 6.8 % at most - Prontera's open margin all round)
 bool hungGround(const gnd::Ground& g);
