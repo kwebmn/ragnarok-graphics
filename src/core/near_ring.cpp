@@ -862,27 +862,31 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
     if (!n || g.cells.size() < n || walk.size() < n || !acrossAt) return 0;
     // the cells kept as they are: walked on, under the water (up is -y); one of no top (the makers' nothing round the
     // edge) let through - its height no one's, nothing drawn there
-    std::vector<uint8_t> keep(n, 0);
+    // 3.0.27-beta.22: moat - one under its water no one walks on (kept, the seam's way let through it near the edge)
+    std::vector<uint8_t> keep(n, 0), moat(n, 0);
     for (size_t i = 0; i < n; ++i) {
         const gnd::Cell& c = g.cells[i];
         bool wet = false;
         if (water && c.top >= 0)
             for (const float v : c.h) wet = wet || v > waterLevel;
         keep[i] = (walk[i] && c.top >= 0) || wet ? 1 : 0;
+        moat[i] = wet && !walk[i] ? 1 : 0;
     }
     const int cw = w + 1, ch = h + 1;
     const size_t corners = size_t(cw) * size_t(ch);
     const auto cellAt = [w, h](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
-    // a corner free: all its cells eased-able; its old height their corners' mean; walked: one of its cells walked on
-    std::vector<uint8_t> free(corners, 0), walked(corners, 0);
+    // a corner free: all its cells eased-able; its old height their corners' mean; walked: one of its cells walked on.
+    // 3.0.27-beta.22: by a moat - its cells eased-able or a moat's, one of them eased-able at least (its height theirs
+    // alone: the moat's corners as they were); wet - all of them a moat's (the seam's way only)
+    std::vector<uint8_t> free(corners, 0), walked(corners, 0), byMoat(corners, 0), wetOnly(corners, 0);
     std::vector<float> old(corners, 0.0f);
     std::vector<int32_t> walkCell(corners, -1);
     for (int cy = 0; cy < ch; ++cy)
         for (int cx = 0; cx < cw; ++cx) {
             const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
-            bool any = false, allFree = true;
-            float sum = 0.0f;
-            int count = 0;
+            bool any = false, allFree = true, allPass = true, anyFree = false;
+            float sum = 0.0f, sumFree = 0.0f;
+            int count = 0, countFree = 0;
             for (int dy = -1; dy <= 0; ++dy)
                 for (int dx = -1; dx <= 0; ++dx) {
                     const int x = cx + dx, y = cy + dy;
@@ -890,13 +894,19 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
                     const size_t i = size_t(y) * size_t(w) + size_t(x);
                     any = true;
                     allFree = allFree && !keep[i];
+                    allPass = allPass && (!keep[i] || moat[i]);
+                    anyFree = anyFree || !keep[i];
                     if (walk[i] && g.cells[i].top >= 0) walked[c] = 1, walkCell[c] = int32_t(i);
                     if (g.cells[i].top < 0) continue;  // no top: its height no one's
-                    sum += g.cells[i].h[(cx - x) | ((cy - y) << 1)];
-                    ++count;
+                    const float v = g.cells[i].h[(cx - x) | ((cy - y) << 1)];
+                    sum += v, ++count;
+                    if (!keep[i]) sumFree += v, ++countFree;
                 }
             free[c] = any && allFree ? 1 : 0;
-            old[c] = count ? sum / float(count) : std::nanf("");
+            byMoat[c] = any && !allFree && allPass && anyFree ? 1 : 0;
+            wetOnly[c] = any && !allFree && allPass && !anyFree ? 1 : 0;
+            old[c] = byMoat[c] ? (countFree ? sumFree / float(countFree) : std::nanf(""))
+                               : count ? sum / float(count) : std::nanf("");
         }
     // the walked land's distance (corners, chamfer 1 and 1.414, two passes) and its nearest walked cell
     const float kFar = 1e9f, kDiag = 1.41421356f;
@@ -925,9 +935,11 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
     std::vector<float> toSeam(corners, kFar), across(corners, 0.0f);
     using Item = std::pair<float, size_t>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
+    // 3.0.27-beta.22: through a moat's corners within kMoatMost of the edge
+    const auto passes = [&](size_t c, float d) { return free[c] || ((byMoat[c] || wetOnly[c]) && d <= kMoatMost); };
     const auto seed = [&](int cx, int cy, int ax, int ay) {
         const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
-        if (!free[c] || toSeam[c] == 0.0f) return;
+        if (!passes(c, 0.0f) || toSeam[c] == 0.0f) return;
         const float a = acrossAt(ax, ay);
         if (!std::isfinite(a)) return;
         toSeam[c] = 0.0f, across[c] = a;
@@ -952,7 +964,7 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
                 if ((!dx && !dy) || x < 0 || y < 0 || x >= cw || y >= ch) continue;
                 const size_t o = size_t(y) * size_t(cw) + size_t(x);
                 const float nd = d + (dx && dy ? kDiag : 1.0f);
-                if (!free[o] || nd >= toSeam[o]) continue;
+                if (!passes(o, nd) || nd >= toSeam[o]) continue;
                 toSeam[o] = nd, across[o] = across[c];
                 queue.push({nd, o});
             }
@@ -964,7 +976,7 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
     std::vector<float> eased(corners, std::nanf(""));
     for (size_t c = 0; c < corners; ++c) {
         const float dE = toSeam[c], dW = toWalk[c];
-        if (!free[c] || dE > float(kBorderMost) || nearWalk[c] < 0) continue;
+        if (!(free[c] || byMoat[c]) || dE > float(kBorderMost) || nearWalk[c] < 0) continue;
         const gnd::Cell& wc = g.cells[size_t(nearWalk[c])];
         const float edge = (wc.h[0] + wc.h[1] + wc.h[2] + wc.h[3]) * 0.25f;
         const float target = edge + (across[c] - edge) * smooth(dW / std::max(dW + dE, 1e-3f));
@@ -979,7 +991,9 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
-            if (keep[i]) continue;
+            // 3.0.27-beta.22: a moat's cell - its corners over the water eased with the land's (moc_fild17's last cell
+            // of the plateau down into its moat: a fin 121 over the eased land else), its wet ones as they were
+            if (keep[i] && !moat[i]) continue;
             gnd::Cell& c = g.cells[i];
             float before = 0.0f, after = 0.0f;
             bool any = false;
@@ -987,7 +1001,7 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
             for (int k = 0; k < 4; ++k) {
                 const size_t at = size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1));
                 before += c.h[k];
-                if (std::isfinite(eased[at])) c.h[k] = eased[at], any = true;
+                if (std::isfinite(eased[at]) && (!keep[i] || c.h[k] <= waterLevel)) c.h[k] = eased[at], any = true;
                 after += c.h[k];
             }
             if (!any || !topped) continue;  // no top: nothing drawn (its heights for the gaps' fill)

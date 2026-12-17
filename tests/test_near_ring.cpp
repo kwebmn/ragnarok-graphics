@@ -224,6 +224,28 @@ TEST(near_ring_heal_filler_takes_the_real_cell) {
     CHECK(std::fabs(g.cells[3].h[1] + 50.0f) < 1e-4f);  // the real ones as they were
 }
 
+// 3.0.27-beta.22 (.21 checked on TestHD 17.12 over cmd_fild08: its filler 9 cells wide along its east and south
+// edges, healed out to 8 alone - the last row left at the black's 92 under the healed lid at -173, a trench 265 deep
+// the whole seam long, the neighbours stitched down to its floor; its corner 18 off the real ground): a band of 10 on
+// two sides healed to the map's edge, its corner too
+TEST(near_ring_heal_filler_a_wide_band_to_the_edge) {
+    gnd::Ground g = flat(24, 24, -150.0f, "grass.bmp", 200);
+    fillerOn(g, 14, 23, 92.0f);  // the east band, 10 wide
+    const int32_t black = g.cells[size_t(14)].top;
+    for (int j = 0; j < 10; ++j)  // the south band, 10 wide
+        for (int i = 0; i < 24; ++i) {
+            gnd::Cell& c = g.cells[size_t(j) * 24 + size_t(i)];
+            c.top = black;
+            for (float& v : c.h) v = 92.0f;
+        }
+    std::vector<uint8_t> healed;
+    nearring::healFiller(g, outskirts::Options{}, &healed);
+    CHECK(healed[size_t(5) * 24 + 23]);  // the east band's last column
+    CHECK(healed[size_t(0) * 24 + 5]);   // the south band's last row
+    CHECK(healed[size_t(0) * 24 + 23]);  // its corner, 20 off the real ground (a wave a cell at a time, four ways)
+    CHECK(g.cells[size_t(0) * 24 + 23].h[0] < 0.0f);  // a lid at the ground's height, not the black's
+}
+
 // 3.0.27-beta.18 (the owner's check 17.12, moc_fild10's east edge in the 3D view: spikes along the gully's rims at the
 // seam - a lid's corner that touched no real ground took its own cell's source's mean, the next row's another: cracks
 // up to 16 between two healed cells, 3084 over 10 on the census's maps, nothing under them): a corner two healed cells
@@ -1003,6 +1025,49 @@ TEST(near_ring_a_borders_water_kept) {
     const auto across = [](int x, int) { return x >= 30 ? -40.0f : std::nanf(""); };
     nearring::softenBorder(g, walk, true, 10.0f, across, nullptr);
     CHECK(g.cells[size_t(2 * 30 + 28)].h[0] == 30.0f);  // the sea's bed as it was
+}
+
+// 3.0.27-beta.22 (.21 checked on TestHD 17.12 from moc_fild12, looking south: moc_fild17's plateau no one walks on,
+// 230 over the oasis, a straight wall along its seam with moc_fild18 - the makers' moat round its edge, a cell under
+// its own water, kept as its water, the easing stopped at it): a moat of a few cells by the edge let through - the dry
+// land behind it eased down to just over the water, the moat's bed as it was; a sea's wide water stops it still
+TEST(near_ring_a_border_eased_past_its_moat) {
+    gnd::Ground g = flat(30, 4, -200.0f, "sand.bmp", 200);  // a plateau 225 over its water at 25 (up is -y)
+    std::vector<uint8_t> walk(size_t(30 * 4), 0);
+    for (int j = 0; j < 4; ++j) {
+        for (int i = 0; i < 8; ++i) walk[size_t(j * 30 + i)] = 1;  // walked on west of 8
+        for (float& v : g.cells[size_t(j * 30 + 29)].h) v = 50.0f;  // the moat by the east edge: 25 under its water
+    }
+    const auto across = [](int x, int) { return x >= 30 ? 17.0f : std::nanf(""); };  // the land across at 17
+    nearring::softenBorder(g, walk, true, 25.0f, across, nullptr);
+    for (const float v : g.cells[size_t(2 * 30 + 29)].h) CHECK(v == 50.0f);  // the moat's bed as it was
+    const gnd::Cell& behind = g.cells[size_t(2 * 30 + 28)];
+    CHECK(behind.h[1] > 10.0f);                                     // by the moat: down to the land across (17)
+    CHECK(behind.h[1] <= 25.0f - nearring::kDryOverWater + 1e-4f);  // over its water still
+    CHECK(behind.h[0] > -60.0f);                                    // the plateau's edge brought down
+    CHECK(g.cells[size_t(2 * 30 + 3)].h[0] == -200.0f);                         // the walked land as it was
+    // the plateau's last cell down into the moat (its east corners under the water, moc_fild17's): its dry corners
+    // eased with the next cell's - no crack between them - its wet ones as they were
+    gnd::Ground ramp = flat(30, 4, -200.0f, "sand.bmp", 200);
+    for (int j = 0; j < 4; ++j) {
+        for (float& v : ramp.cells[size_t(j * 30 + 29)].h) v = 50.0f;
+        gnd::Cell& r = ramp.cells[size_t(j * 30 + 28)];
+        r.h[1] = r.h[3] = 50.0f;
+    }
+    nearring::softenBorder(ramp, walk, true, 25.0f, across, nullptr);
+    const gnd::Cell& down = ramp.cells[size_t(2 * 30 + 28)];
+    const gnd::Cell& next = ramp.cells[size_t(2 * 30 + 27)];
+    CHECK(down.h[1] == 50.0f && down.h[3] == 50.0f);         // under the water: as they were
+    CHECK(down.h[0] > -60.0f);                               // over it: eased
+    CHECK(std::fabs(down.h[0] - next.h[1]) < 1e-3f);         // with the next cell's corner
+    CHECK(down.h[0] <= 25.0f - nearring::kDryOverWater + 1e-4f);
+    // a sea by the edge, 10 cells of its water: the land behind as it was
+    gnd::Ground sea = flat(30, 4, -200.0f, "sand.bmp", 200);
+    for (int j = 0; j < 4; ++j)
+        for (int i = 20; i < 30; ++i)
+            for (float& v : sea.cells[size_t(j * 30 + i)].h) v = 50.0f;
+    nearring::softenBorder(sea, walk, true, 25.0f, across, nullptr);
+    CHECK(sea.cells[size_t(2 * 30 + 19)].h[0] == -200.0f);
 }
 
 // 3.0.24-beta.83 (the desktop check 29.11, prontera's corner by izlude's sea: sheets of prontera's water over its
