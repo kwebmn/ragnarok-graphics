@@ -8,7 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.30 (TestHD 18.12: under Geffen's south wall nine rows of nothing between it and the lake maps -
+        // 3.0.27-beta.31 (TestHD 17.12 on .30: a step at the west end of the land filled under Geffen's south wall; the
+        // census: dry dips under gef_fild09's lake by it in gef_fild07's and gef_fild13's rings): the filled land meets
+        // the land beside it, a lake beside it runs into its dips
+        {"near_ring_gap_edges_27b31", "3.0.27-beta.31", "view3d.near_maps",
+         {"3D: the land laid between maps meets the land beside it, a lake runs on into its dip",
+          "3D: земля між картами сходиться з землею поруч, озеро заходить у її западину",
+          "3D: земля между картами сходится с землёй рядом, озеро заходит в её впадину"},
+         {"3D view, «Neighbouring maps up close» on. @warp geffen 68 32, Ctrl+Shift+C (the free camera), Space to fly "
+          "up, look down over the town's south wall: the slope past it meets the land at both its ends without a step. "
+          "@warp gef_fild13 309 317, the free camera up, look north-east: the lake past the corner ends at a shore, not "
+          "in a straight edge over dry land lower than the water.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp geffen 68 32, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться вниз за південну стіну міста: схил за нею сходиться з землею на обох кінцях без сходинки. "
+          "@warp gef_fild13 309 317, вільна камера вгору, подивіться на північний схід: озеро за кутом закінчується "
+          "берегом, а не прямим краєм над сухою землею, нижчою за воду.",
+          "3D-режим, «Соседние карты рядом» включены. @warp geffen 68 32, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите вниз за южную стену города: склон за ней сходится с землёй на обоих концах без ступеньки. "
+          "@warp gef_fild13 309 317, свободная камера вверх, посмотрите на северо-восток: озеро за углом кончается "
+          "берегом, а не прямым краем над сухой землёй ниже воды."}},
+        // 3.0.27-beta.30 (TestHD 17.12: under Geffen's south wall nine rows of nothing between it and the lake maps -
         // the outskirts a flat shelf with a straight drop; west of Hugel a trench of 14): gaps up to 16 filled
         {"near_ring_gaps_27b30", "3.0.27-beta.30", "view3d.near_maps",
          {"3D: no flat shelf or deep trench between a town and the next maps",
@@ -26,7 +45,7 @@ const std::vector<Check>& all() {
           "вверх, посмотрите вниз за южную стену города: земля за ней склоном сходит к озеру - без плоской полки "
           "вдоль стены с прямым обрывом или ступеньками на конце. @warp hugel 65 74, посмотрите на запад: без "
           "длинной траншеи с отвесными тёмными стенами вдоль западной стороны города."}},
-        // 3.0.27-beta.29 (the census 18.12: 2066 cells of the rings' land pulled 20 apart or more inside a neighbour -
+        // 3.0.27-beta.29 (the census 17.12: 2066 cells of the rings' land pulled 20 apart or more inside a neighbour -
         // a straight cliff halfway between two of its borders; 213 cracks; gef_fild13's land 25 over gef_fild09's lake
         // along their border): the change blended from both borders, two waters a little apart meet halfway between
         {"near_ring_creases_27b29", "3.0.27-beta.29", "view3d.near_maps",
