@@ -8,27 +8,28 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.24 (the check of .23 on TestHD 17.12: the black line and the bank right; along moc_fild12's
-        // south edge a thin dark line, gone with the shadows off; by cmd_fild08's edge the land a shade darker): the
-        // makers' filler out of the sun's casters as out of the picture, the corners past it in the land's colour
-        {"near_ring_edges_27b24", "3.0.27-beta.24", "view3d.near_maps",
-         {"3D: no thin shadow line along the maps' edges, the land past them in its own colour",
-          "3D: без тонкої тіні вздовж країв карт, земля за ними свого кольору",
-          "3D: без тонкой тени вдоль краёв карт, земля за ними своего цвета"},
-         {"3D view (Direct3D 12), «Neighbouring maps up close» and «Shadows of houses and trees» on. @warp moc_fild12 "
-          "240 52, Ctrl+Shift+C (the free camera), Space to fly up, look south: along the map's edge no thin dark "
-          "line on the ground. @warp cmd_fild08 350 52, the free camera up, look south-east: the land past the map's "
-          "edge as light as by it, no darker band. Any other field: no dark line along its edges.",
-          "3D-режим (Direct3D 12), «Сусідні карти поруч» і «Тіні від будинків і дерев» увімкнено. @warp moc_fild12 "
-          "240 52, Ctrl+Shift+C (вільна камера), пробілом угору, подивіться на південь: уздовж краю карти на землі "
-          "без тонкої темної лінії. @warp cmd_fild08 350 52, вільна камера вгору, подивіться на південний схід: "
-          "земля за краєм карти така ж світла, як біля нього, без темнішої смуги. Будь-яке інше поле: без темної "
-          "лінії вздовж його країв.",
-          "3D-режим (Direct3D 12), «Соседние карты рядом» и «Тени от домов и деревьев» включены. @warp moc_fild12 "
-          "240 52, Ctrl+Shift+C (свободная камера), пробелом вверх, посмотрите на юг: вдоль края карты на земле нет "
-          "тонкой тёмной линии. @warp cmd_fild08 350 52, свободная камера вверх, посмотрите на юго-восток: земля за "
-          "краем карты такая же светлая, как у него, без более тёмной полосы. Любое другое поле: без тёмной линии "
-          "вдоль его краёв."}},
+        // 3.0.27-beta.25 (the check of .24 on TestHD 17.12: the shadow line gone, the edge's colour right; along
+        // moc_fild12's south crest a black slit - moc_fild17's frame under its sea raised by the seam): the
+        // neighbours' black filler out of its water painted as the land beside it
+        {"near_ring_edges_27b25", "3.0.27-beta.25", "view3d.near_maps",
+         {"3D: no black slits or patches where the neighbouring maps meet",
+          "3D: без чорних щілин і плям там, де сходяться сусідні карти",
+          "3D: без чёрных щелей и пятен там, где сходятся соседние карты"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp moc_fild12 240 52, Ctrl+Shift+C (the free "
+          "camera), Space to fly up, look south: along the high edge of the map no black slit on the crest. @warp "
+          "alb2trea 100 100, fly up, look round: no black plateau over the sea. @warp moc_fild12 240 52 again with "
+          "«Shadows of houses and trees» on: no thin dark line along the edge. Any other field: no black where the "
+          "maps meet.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp moc_fild12 240 52, Ctrl+Shift+C (вільна "
+          "камера), пробілом угору, подивіться на південь: уздовж високого краю карти на гребені без чорної щілини. "
+          "@warp alb2trea 100 100, угору, подивіться довкола: без чорного плато над морем. Знову @warp moc_fild12 240 "
+          "52 з «Тіні від будинків і дерев»: без тонкої темної лінії вздовж краю. Будь-яке інше поле: без чорного там, "
+          "де сходяться карти.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp moc_fild12 240 52, Ctrl+Shift+C "
+          "(свободная камера), пробелом вверх, посмотрите на юг: вдоль высокого края карты на гребне нет чёрной щели. "
+          "@warp alb2trea 100 100, вверх, посмотрите вокруг: нет чёрного плато над морем. Снова @warp moc_fild12 240 "
+          "52 с «Тени от домов и деревьев»: нет тонкой тёмной линии вдоль края. Любое другое поле: нет чёрного там, "
+          "где сходятся карты."}},
         // 3.0.27-beta.19 (the owner 17.12: «проблема с высотами и склейкой»): towns onto the fields' copies of them,
         // the seams between two neighbours and the far maps' edge eased, a town's models over a field on its ground
         {"near_ring_seams_27b19", "3.0.27-beta.19", "view3d.near_maps",
