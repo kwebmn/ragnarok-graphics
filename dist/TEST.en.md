@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.24 — what's new · 2026-12-17
+
+- Fixed: in the 3D view with shadows, a thin dark line lay on the ground along the map's edge where the neighbouring maps begin (on moc_fild12 along its whole south edge). It was cast by the invisible frame the map makers put along the edge: in the picture the neighbouring maps' land replaces it, but it still went into the shadows. The raw frame stood 4 units above that land and shaded it in a strip. Now the frame casts no shadow while it is not shown. Alt+O → «3D view» → «Grass and trees» → «In detail · N ›» → «Shadows of houses and trees».
+- Fixed: by cmd_fild08 the land past the map's edge was a shade darker than by the edge. Since the last beta the corners by the frame no longer take its black, but instead they took the whole map's mean colour (236 against the sand's 255 beside them). Now they take the colour of the nearest land and move to the mean only further from the edge. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.23 — what's new · 2026-12-17
 
 - Fixed: past a moat of water on a neighbouring map the land rose in a steep bank. The easing of the edges reached the moat, but the first dry corner past it took the slope's height from three cells off the seam: from moc_fild12, moc_fild17's plateau stood 70 over the moat's bed within one cell. Now the land past a moat begins right at the water and rises from it in a gentle slope. Alt+O → «3D view» → «Sky and horizon» → «Smooth seams between maps».
