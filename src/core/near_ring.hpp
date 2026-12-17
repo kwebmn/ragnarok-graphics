@@ -363,6 +363,9 @@ struct FarGround {
 // theirs on it or beside it at its height, that change carried into theirs, none kFarJoin off (smoothstep; their
 // relief kept, their water's corners kept under it)
 constexpr int kFarJoin = 16;
+// 3.0.27-beta.33: that change carried smooth between such corners of different changes (a concave corner of the
+// ring's land: no crease up its bisector) - relaxed this many sweeps each way
+constexpr int kFarSmooth = 32;
 FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
                       const std::function<bool(int x, int y)>& alsoLand = nullptr,
                       const std::function<float(int x, int y)>& landHeight = nullptr);
