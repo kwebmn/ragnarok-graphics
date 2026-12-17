@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.18 — what's new · 2026-12-17
+
+- Fixed: spikes and cracks along slopes and cliff rims at the seam between a map and the neighbouring maps drawn past its edge (moc_fild10's gully at its east edge, Prontera's edges) - the ground covering the makers' edge now meets itself without gaps. Wherever the neighbours are drawn: Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.17 — what's new · 2026-12-17
 
 - Fixed: a black strip about two cells wide between a map and the neighbouring maps drawn past its edge (moc_fild10, morocc, geffen, prontera, izlude and many other maps) - the makers' empty margin round the ground is now covered with the ground beside it. In the 3D view and in the normal view alike, wherever the neighbours are drawn: Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
