@@ -689,27 +689,46 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             // held under it, the dry one only halfway down): the middle moved to where each one's water lets it be -
             // a side under its water no higher than kKeepWet under it, one over it no lower than kKeepWet over it
             float lo = -std::numeric_limits<float>::infinity(), hi = std::numeric_limits<float>::infinity();
+            // 3.0.27-beta.29 (the census 18.12, Geffen's ring: gef_fild13's shore by the seam at its water's edge,
+            // gef_fild09's lake bed 20 deep - the middle pulled gef_fild13's corners a little under its water 10 down,
+            // those a little over it stayed: teeth along the seam): all of them under their waters - they meet at the
+            // shallowest one's (a shore at its water's edge kept, the deeper beds up to it)
+            bool allWet = true;
+            float shallowest = std::numeric_limits<float>::infinity();
             for (int k = 0; k < n; ++k) {
                 const float level = size_t(who[k]) < levels.size() ? levels[size_t(who[k])] : none;
-                if (!std::isfinite(level)) continue;
-                if (sum[k] / float(count[k]) > level) lo = std::max(lo, level + kKeepWet);  // up is -y: under it
-                else hi = std::min(hi, level - kKeepWet);
+                const float mean = sum[k] / float(count[k]);
+                if (!std::isfinite(level)) {
+                    allWet = false;
+                    continue;
+                }
+                if (mean > level) {  // up is -y: under it
+                    lo = std::max(lo, level + kKeepWet);
+                    shallowest = std::min(shallowest, mean);
+                } else {
+                    hi = std::min(hi, level - kKeepWet);
+                    allWet = false;
+                }
             }
+            if (allWet) target = shallowest;
             // 3.0.27-beta.28 (TestHD 17.12 on .27: south of Geffen gef_fild07's and gef_fild00's corners 52 over
             // gef_fild09's lake - their land over their water at 10, the lake's bed under its own at 60: each side as far
             // as its own water let it, a straight wall between): no height both keep to, more than kApartWall between
             // - they meet at the dry side's water's edge (hi), the wet one's bed up out of its water there (its shore;
-            // its water stays under it); kApartWall or less: as before, each one as far as its own water lets it
-            const bool apart = lo > hi + kApartWall;
+            // its water stays under it). 3.0.27-beta.29 (the census 18.12: kApartWall or less, each one as far as its
+            // own water let it - gef_fild13's land 25 over gef_fild09's lake, a straight bank along the seam): they
+            // meet halfway between their waters, each side that little past its own
+            const bool across = lo > hi, apart = lo > hi + kApartWall;
             if (apart) target = hi;
-            else if (lo <= hi) target = std::clamp(target, lo, hi);
+            else if (across) target = (lo + hi) * 0.5f;
+            else target = std::clamp(target, lo, hi);
             for (int k = 0; k < n; ++k) {
                 const size_t p = size_t(who[k]);
                 const int lx = X - rx[p], ly = Y - ry[p];
                 if (lx < 0 || ly < 0 || lx >= rw[p] || ly >= rh[p]) continue;
                 const size_t o = size_t(ly) * size_t(rw[p]) + size_t(lx);
                 delta[p][o] = target - sum[k] / float(count[k]);
-                apartAt[p][o] = apart ? target : none;
+                apartAt[p][o] = across ? target : none;
                 any = true;
             }
         }
@@ -757,7 +776,75 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
                 step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f), step(o, x + 1, y + 1, kDiag),
                     step(o, x - 1, y + 1, kDiag);
             }
+        // 3.0.27-beta.29 (the census 18.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more
+        // - gef_fild13's land by gef_fild07 down 13, by gef_fild09's lake 45, a straight cliff 50 high along the line
+        // halfway between the two seams, where the nearest seam point gave its change alone): the change at a point
+        // the seam points' within reach, each weighed by its nearness (1 - d^2 / reach^2)^2 / (d^2 + 0.5) - on a seam its
+        // own; where those round it all change alike (within kAlike), the nearest one's
+        const float reach = float(cells), reach2 = reach * reach;
+        constexpr float kAlike = 0.25f;
+        std::vector<float> carried(n, none);
+        {
+            // buckets of half the reach: those a point's reach touches, 5 x 5 (a third fewer looked at than 3 x 3 of it)
+            const int B = std::max(cells / 2, 1), span = (cells + B - 1) / B, bw = w / B + 1, bh = h / B + 1;
+            std::vector<std::vector<int32_t>> bucket(size_t(bw) * size_t(bh));
+            std::vector<float> least(size_t(bw) * size_t(bh), std::numeric_limits<float>::infinity());
+            std::vector<float> most(size_t(bw) * size_t(bh), -std::numeric_limits<float>::infinity());
+            for (size_t o = 0; o < n; ++o)
+                if (std::isfinite(dl[o])) {
+                    const size_t b = size_t(int(o / size_t(w)) / B) * size_t(bw) + size_t(int(o % size_t(w)) / B);
+                    bucket[b].push_back(int32_t(o));
+                    least[b] = std::min(least[b], dl[o]), most[b] = std::max(most[b], dl[o]);
+                }
+            for (size_t o = 0; o < n; ++o) {
+                if (src[o] < 0 || !(d[o] < reach)) continue;
+                carried[o] = dl[size_t(src[o])];
+                if (std::isfinite(dl[o])) continue;
+                const int x = int(o % size_t(w)), y = int(o / size_t(w)), bx = x / B, by = y / B;
+                const int qx0 = std::max(bx - span, 0), qx1 = std::min(bx + span, bw - 1);
+                const int qy0 = std::max(by - span, 0), qy1 = std::min(by + span, bh - 1);
+                float lo = std::numeric_limits<float>::infinity(), hi = -std::numeric_limits<float>::infinity();
+                for (int qy = qy0; qy <= qy1; ++qy)
+                    for (int qx = qx0; qx <= qx1; ++qx) {
+                        const size_t b = size_t(qy) * size_t(bw) + size_t(qx);
+                        lo = std::min(lo, least[b]), hi = std::max(hi, most[b]);
+                    }
+                if (!(hi - lo > kAlike)) continue;
+                float weights = 0.0f, sum = 0.0f;
+                for (int qy = qy0; qy <= qy1; ++qy)
+                    for (int qx = qx0; qx <= qx1; ++qx)
+                        for (const int32_t s : bucket[size_t(qy) * size_t(bw) + size_t(qx)]) {
+                            const float dx = float(int(size_t(s) % size_t(w)) - x);
+                            const float dy = float(int(size_t(s) / size_t(w)) - y);
+                            const float q = dx * dx + dy * dy;
+                            if (!(q < reach2)) continue;
+                            const float fade = 1.0f - q / reach2;
+                            const float weight = fade * fade / (q + 0.5f);
+                            weights += weight, sum += weight * dl[size_t(s)];
+                        }
+                if (weights > 0.0f) carried[o] = sum / weights;
+            }
+        }
         const float level = p < levels.size() ? levels[p] : none;
+        // 3.0.27-beta.29 (the census 18.12: gef_fild09's edge column at 80 by its shore at 60, its level - one grid
+        // point's corners a little under and a little over its water, one held under it, one carried 40 up: a crack in
+        // the piece): a point's corners kept to one side of the water - under it or over it by their mean
+        std::vector<float> pointMean(n, none);
+        if (std::isfinite(level)) {
+            std::vector<float> pointSum(n, 0.0f);
+            std::vector<uint8_t> pointCount(n, 0);
+            for (int y = 0; y + 1 < h; ++y)
+                for (int x = 0; x + 1 < w; ++x) {
+                    const long at = ownCell(x, y);
+                    if (at < 0) continue;
+                    for (int k = 0; k < 4; ++k) {
+                        const size_t o = size_t(y + (k >> 1)) * size_t(w) + size_t(x + (k & 1));
+                        pointSum[o] += g.cells[size_t(at)].h[k], ++pointCount[o];
+                    }
+                }
+            for (size_t o = 0; o < n; ++o)
+                if (pointCount[o]) pointMean[o] = pointSum[o] / float(pointCount[o]);
+        }
         for (int y = 0; y + 1 < h; ++y)
             for (int x = 0; x + 1 < w; ++x) {
                 const long at = ownCell(x, y);
@@ -766,21 +853,20 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
                 float change = 0.0f;
                 for (int k = 0; k < 4; ++k) {
                     const size_t o = size_t(y + (k >> 1)) * size_t(w) + size_t(x + (k & 1));
-                    if (src[o] < 0 || !(d[o] < float(cells))) continue;
+                    if (src[o] < 0 || !(d[o] < reach) || !std::isfinite(carried[o])) continue;
                     const float was = c.h[k];
-                    float now = was + dl[size_t(src[o])] * (1.0f - smooth(d[o] / float(cells)));
+                    float now = was + carried[o] * (1.0f - smooth(d[o] / reach));
                     // 3.0.27-beta.28 (prt_gld's ring: prt_fild06's edge row its sea's bed, its shore behind lifted
                     // over the seam by the bed's change): where the waters keep no height between them no corner
-                    // carried past the height they meet at
+                    // carried past the height they meet at - nor kept to its own water's side there (.29: the dry
+                    // one's too, halfway between the waters)
                     const float meet = apartAt[p][size_t(src[o])];
                     if (std::isfinite(meet))
                         now = now < was ? std::max(now, std::min(was, meet)) : std::min(now, std::max(was, meet));
-                    if (std::isfinite(level)) {  // up is -y: under its water a corner deeper than its level
-                        if (was > level) {
-                            if (!std::isfinite(meet)) now = std::max(now, std::min(was, level + kKeepWet));
-                        } else {
-                            now = std::min(now, std::max(was, level - kKeepWet));
-                        }
+                    else if (std::isfinite(level)) {  // up is -y: under its water a corner deeper than its level
+                        const bool under = std::isfinite(pointMean[o]) ? pointMean[o] > level : was > level;
+                        if (under) now = std::max(now, std::min(was, level + kKeepWet));
+                        else now = std::min(now, std::max(was, level - kKeepWet));
                     }
                     if (!(std::fabs(now - was) > 1e-6f)) continue;
                     c.h[k] = now;
