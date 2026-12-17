@@ -1010,16 +1010,20 @@ void MapWorld::loop() {
                                 std::vector<nearring::Piece> ps;
                                 std::vector<float> levels, moved;
                                 std::vector<uint8_t> held;
+                                const float ourLevel =
+                                    w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf("");
                                 for (const NearMap& nm : nearMaps) {
                                     ps.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
                                     levels.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
                                                          ? nm.w.waterLevel + nm.lift
                                                          : std::nanf(""));
                                     moved.push_back(nm.onCopy ? nm.copyMoved : 0.0f);
-                                    held.push_back(nm.onCopy || nearring::hungGround(nm.g) ? 1 : 0);
+                                    // 3.0.27-beta.26: a sea's map one sea with ours held there (core/seam_lifts)
+                                    held.push_back(nm.onCopy || nearring::hungGround(nm.g) ||
+                                                           (nm.sea && seamlift::oneSea(ourLevel, levels.back()))
+                                                       ? 1
+                                                       : 0);
                                 }
-                                const float ourLevel =
-                                    w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf("");
                                 const std::vector<float> d =
                                     seamlift::spread(seamlift::seamsOf(full, ps, ourLevel, levels), moved, held);
                                 std::string spreadHow;

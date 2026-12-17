@@ -37,4 +37,11 @@ constexpr float kWetWeight = 8.0f;
 std::vector<float> spread(const std::vector<Seam>& seams, const std::vector<float>& moved,
                           const std::vector<uint8_t>& held, float prior = kPrior);
 
+// 3.0.27-beta.26 (moc_fild12 on TestHD 17.12: moc_fild17's sea at ours lifted 9.7 with Morocc - its water off ours,
+// our sea's frame laid over it, its beach under the frame's water): a sea's map whose water lies at ours within
+// kOneSea (the near ring's rule of .73 for leaving it its own) one sea with ours - held where it is (flat water no
+// seam eases); a level not known: not
+constexpr float kOneSea = 1.0f;
+bool oneSea(float ourLevel, float level);
+
 }  // namespace uagfx::seamlift
