@@ -1070,6 +1070,28 @@ TEST(near_ring_a_border_eased_past_its_moat) {
     CHECK(sea.cells[size_t(2 * 30 + 19)].h[0] == -200.0f);
 }
 
+// 3.0.27-beta.23 (the check of .22 on TestHD 17.12 from moc_fild12: moc_fild17's border eased past its moat, but its
+// first dry corner the slope's 3 cells from the seam - 70 over the moat's bed within one cell, a straight steep bank
+// along the seam): the land past a moat from its water's edge - just over the water by the moat, up from there
+TEST(near_ring_a_border_past_its_moat_from_the_water) {
+    gnd::Ground g = flat(30, 4, -200.0f, "sand.bmp", 200);  // a plateau 225 over its water at 25 (up is -y)
+    std::vector<uint8_t> walk(size_t(30 * 4), 0);
+    for (int j = 0; j < 4; ++j) {
+        for (int i = 0; i < 20; ++i) walk[size_t(j * 30 + i)] = 1;  // walked on west of 20: 7 cells from the moat
+        for (int i = 27; i < 30; ++i)
+            for (float& v : g.cells[size_t(j * 30 + i)].h) v = 50.0f;  // the moat: 3 cells by the east edge
+    }
+    const auto across = [](int x, int) { return x >= 30 ? 17.0f : std::nanf(""); };  // the land across at 17
+    nearring::softenBorder(g, walk, true, 25.0f, across, nullptr);
+    const gnd::Cell& bank = g.cells[size_t(2 * 30 + 26)];
+    CHECK(bank.h[1] >= 25.0f - nearring::kDryOverWater - 1.0f);    // by the moat: at its water's edge
+    CHECK(bank.h[1] <= 25.0f - nearring::kDryOverWater + 1e-4f);   // over it still
+    CHECK(bank.h[1] - bank.h[0] < 20.0f);                          // its first cell up gently
+    for (int i = 20; i < 27; ++i) CHECK(g.cells[size_t(2 * 30 + i)].h[0] <= g.cells[size_t(2 * 30 + i)].h[1]);
+    CHECK(g.cells[size_t(2 * 30 + 19)].h[0] == -200.0f);           // the walked land as it was
+    for (const float v : g.cells[size_t(2 * 30 + 28)].h) CHECK(v == 50.0f);  // the moat's bed as it was
+}
+
 // 3.0.24-beta.83 (the desktop check 29.11, prontera's corner by izlude's sea: sheets of prontera's water over its
 // border eased down towards the sea's bed, a saw of water where the slope crossed its level): the dry land eased no
 // lower than just over its own water - its water stays on the cells it was on

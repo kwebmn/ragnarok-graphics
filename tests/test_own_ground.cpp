@@ -577,6 +577,26 @@ TEST(own_ground_a_filler_cell_by_its_place) {
     CHECK(!own_ground::fillerAt({}, w, h, zoom, 10.0f, -5.0f));      // none known
 }
 
+
+// 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its east band - the game colours a vertex in
+// the colour of the cell it is the first corner of, a cell of the land beside the filler took the filler's black at
+// its far corners, and the ring's land by the edge took it from there): whether the corner nearest (x, z) is the
+// first corner (its least x and z, as Shading::note counts them) of a cell of the filler; outside the map none
+TEST(own_ground_a_corner_owned_by_the_filler) {
+    const int w = 4, h = 3;
+    const float zoom = 10.0f;
+    std::vector<uint8_t> filler(size_t(w * h), 0);
+    filler[size_t(1 * w + 3)] = 1;  // the cell (3, 1): x from 10 to 20, z from -5 to 5
+    CHECK(own_ground::fillerCorner(filler, w, h, zoom, 10.0f, -5.0f));   // its first corner
+    CHECK(own_ground::fillerCorner(filler, w, h, zoom, 9.6f, -4.7f));    // a vertex a little off it
+    CHECK(own_ground::fillerCorner(filler, w, h, zoom, 10.4f, -5.3f));
+    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, 20.0f, -5.0f));  // its east corner: past the map
+    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, 10.0f, 5.0f));   // its north one: the cell (3, 2)'s
+    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, 0.0f, -5.0f));   // the cell (2, 1)'s: the land's
+    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, -25.0f, -20.0f));  // before the map
+    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, std::nanf(""), -5.0f));
+    CHECK(!own_ground::fillerCorner({}, w, h, zoom, 10.0f, -5.0f));      // none known
+}
 // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали какието полосы»): the far land bent under
 // the horizon - nothing before `from` (the game's own world), past it down by k times the square (down: +y in the
 // file's places); k from the eye's height so the land's own horizon lies at `horizon` - the world's end past it

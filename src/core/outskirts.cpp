@@ -582,9 +582,11 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y) {
     return t >= 0 && size_t(t) < g.textures.size() && fillerTexture(g.textures[size_t(t)]) && dryCell(c, o);
 }
 
-bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
+namespace {
+
+// a cell of an ordinary picture (not a filler's) blackened by its surface's colour (each channel kBlackMost at most)
+bool blackCell(const gnd::Ground& g, int x, int y) {
     if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
-    if (std::min({x, y, g.width - 1 - x, g.height - 1 - y}) >= kBlackEdge) return false;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
     if (at >= g.cells.size()) return false;
     const gnd::Cell& c = g.cells[at];
@@ -595,6 +597,47 @@ bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
     for (const int shift : {16, 8, 0})
         if (((s.color >> shift) & 255u) > kBlackMost) return false;
     return true;
+}
+
+}  // namespace
+
+bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    if (std::min({x, y, g.width - 1 - x, g.height - 1 - y}) >= kBlackEdge) return false;
+    return blackCell(g, x, y);
+}
+
+std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
+    if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
+    const int w = g.width, h = g.height;
+    std::vector<uint8_t> out(size_t(w) * size_t(h), 0);
+    std::vector<int> queue;  // the filler's cells, then the black ones reached from them, step by step
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t at = size_t(y) * size_t(w) + size_t(x);
+            if (fillerCell(g, o, x, y))
+                out[at] = 1, queue.push_back(int(at));
+            else if (blackEdgeCell(g, x, y))
+                out[at] = 1;
+        }
+    size_t from = 0;
+    for (int step = 1; step <= kBlackRimSteps && from < queue.size(); ++step) {
+        const size_t to = queue.size();
+        for (size_t k = from; k < to; ++k) {
+            const int x = queue[k] % w, y = queue[k] / w;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                    const size_t at = size_t(ny) * size_t(w) + size_t(nx);
+                    if (out[at] || !blackCell(g, nx, ny)) continue;
+                    out[at] = 1;
+                    queue.push_back(int(at));
+                }
+        }
+        from = to;
+    }
+    return out;
 }
 
 std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o) {
