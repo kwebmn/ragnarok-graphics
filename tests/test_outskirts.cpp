@@ -1085,3 +1085,54 @@ TEST(outskirts_land_under_our_waters_level_meets_the_ring) {
     CHECK(outskirts::heightAt(g, none, 29.0f, 8.0f) > -10.0f);  // the land there under the water's level
     CHECK(outskirts::heightAt(g, o, 29.0f, 8.0f) < -70.0f);     // eased to the ring all the same
 }
+
+// 3.0.27-beta.34 (TestHD 18.12 over gef_fild13 on .33: thin sky-coloured lines across the far land - the outskirts',
+// [view3d] hide_part 2 took them; the census: 68 corners on the seams of two quad sizes more than the skirts' 10 off
+// the coarser chunk's edge, 57 at most): a chunk's edge by a coarser one on that one's edge line - no crack between
+// two sizes however steep the land
+TEST(outskirts_no_crack_where_two_quad_sizes_meet) {
+    const gnd::Ground g = groundOf();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.farGround = [](int x, int y, outskirts::FarPoint& p) {  // the next maps' steep land all round
+        p.height = -60.0f * std::sin(float(x) * 0.9f) * std::cos(float(y) * 0.7f);
+        p.share = 1.0f;
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    std::map<std::pair<int, int>, float> top;  // each corner's highest (the skirts hang under it; up is -y)
+    for (const terrain::Vertex& v : m.vertices) {
+        const std::pair<int, int> at{int(std::lround(v.pos[0] / g.zoom + 8.0f)), int(std::lround(v.pos[2] / g.zoom + 8.0f))};
+        const auto [it, fresh] = top.try_emplace(at, v.pos[1]);
+        if (!fresh) it->second = std::min(it->second, v.pos[1]);
+    }
+    const int C = outskirts::kChunkCells, R = o.ring, start = -((R + C - 1) / C) * C;
+    size_t seams = 0, cracks = 0;
+    float most = 0.0f;
+    const auto check = [&](int x0, int y0, bool vertical, int qa, int qb) {
+        if (!qa || !qb || qa == qb) return;
+        const int c = std::max(qa, qb), f = std::min(qa, qb);
+        const auto at = [&](int k) { return vertical ? std::make_pair(x0, y0 + k) : std::make_pair(x0 + k, y0); };
+        for (int k = f; k < C; k += f) {
+            if (k % c == 0) continue;
+            const int k0 = k / c * c;
+            const auto a = top.find(at(k0)), b = top.find(at(k0 + c)), v = top.find(at(k));
+            if (a == top.end() || b == top.end() || v == top.end()) continue;
+            const float t = float(k - k0) / float(c);
+            const float gap = std::fabs(v->second - (a->second * (1.0f - t) + b->second * t));
+            ++seams;
+            cracks += gap > 0.01f ? 1 : 0;
+            most = std::max(most, gap);
+        }
+    };
+    for (int oy = start; oy < g.height + R; oy += C)
+        for (int ox = start; ox < g.width + R; ox += C) {
+            const int q = outskirts::quadStepOf(g.width, g.height, R, ox, oy);
+            if (!q) continue;
+            check(ox + C, oy, true, q, outskirts::quadStepOf(g.width, g.height, R, ox + C, oy));
+            check(ox, oy + C, false, q, outskirts::quadStepOf(g.width, g.height, R, ox, oy + C));
+        }
+    CHECK(seams > 100);
+    CHECK(cracks == 0);
+    CHECK(most < 0.01f);
+}

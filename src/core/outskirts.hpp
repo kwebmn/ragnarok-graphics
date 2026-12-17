@@ -30,6 +30,9 @@ constexpr int kSeaTile = 64;
 constexpr int kSeaEdge = 16;
 constexpr int kRing = 320;        // cells off the edges (the 3D view's farthest sight some 3200 units)
 constexpr int kChunkCells = 32;
+// 3.0.27-beta.34: a chunk's quads' side in cells by how far off the ground (width x height) its first cell (ox, oy)
+// lies - 1 by it, 2, 4, 8, 16 further; 0 past the ring (none drawn)
+int quadStepOf(int width, int height, int ring, int ox, int oy);
 constexpr int kWindow = 6;        // cells round a point of the edge it is smoothed over
 constexpr int kSettle = 60;       // 3.0.20-beta.43: cells off the ground the land's base is the edge's mean by
 // 3.0.24-beta.80 (idea 6): a corner of the next maps' real ground - its height (up along -y), how much it is theirs

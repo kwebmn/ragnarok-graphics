@@ -771,6 +771,14 @@ std::vector<float> seaFrame(const gnd::Ground& g, const Options& o) {
     return seaOf(g, o, plan);
 }
 
+int quadStepOf(int width, int height, int ring, int ox, int oy) {
+    const float gapX = float(std::max({0, ox - width, -(ox + kChunkCells)}));
+    const float gapY = float(std::max({0, oy - height, -(oy + kChunkCells)}));
+    const float d = std::hypot(gapX, gapY);
+    if (d > float(ring)) return 0;
+    return d < 32.0f ? 1 : d < 96.0f ? 2 : d < 192.0f ? 4 : d < 288.0f ? 8 : 16;
+}
+
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
                     std::vector<float>* sea) {
     terrain::Mesh m;
@@ -790,8 +798,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             const float gapX = float(std::max({0, ox - g.width, -(ox + kChunkCells)}));
             const float gapY = float(std::max({0, oy - g.height, -(oy + kChunkCells)}));
             const float dmin = std::hypot(gapX, gapY);
-            if (dmin > float(o.ring)) continue;
-            const int q = dmin < 32.0f ? 1 : dmin < 96.0f ? 2 : dmin < 192.0f ? 4 : dmin < 288.0f ? 8 : 16;
+            const int q = quadStepOf(g.width, g.height, o.ring, ox, oy);
+            if (!q) continue;
             const int n = kChunkCells / q;
             // 3.0.24-beta.61/.62: a neighbour's land (the near ring) - each quad left out whose middle lies on it, a
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
@@ -799,12 +807,35 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             std::map<int, Part> parts;
             FarTile tile;  // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
             bool tileAsked = false;
+            // 3.0.27-beta.34 (TestHD 18.12 over gef_fild13: thin sky-coloured lines across the far land; the census:
+            // 68 corners on the seams of two quad sizes more than the skirts' kSkirt off the coarser chunk's edge, 57
+            // at most): a corner on an edge by a coarser chunk on that one's edge line - no crack between two sizes
+            // however steep the land (the skirts hang the rest)
+            const int qW = quadStepOf(g.width, g.height, o.ring, ox - kChunkCells, oy);
+            const int qE = quadStepOf(g.width, g.height, o.ring, ox + kChunkCells, oy);
+            const int qN = quadStepOf(g.width, g.height, o.ring, ox, oy - kChunkCells);
+            const int qS = quadStepOf(g.width, g.height, o.ring, ox, oy + kChunkCells);
+            const auto heightOn = [&](int cx, int cy) {
+                const auto along = [&](bool vertical, int coarse) {  // NaN: not between two of the coarser's
+                    const int k = vertical ? cy - oy : cx - ox;
+                    if (coarse <= q || k <= 0 || k >= kChunkCells || k % coarse == 0)
+                        return std::numeric_limits<float>::quiet_NaN();
+                    const int k0 = k / coarse * coarse;
+                    const float a = vertical ? plan.height(cx, oy + k0) : plan.height(ox + k0, cy);
+                    const float b = vertical ? plan.height(cx, oy + k0 + coarse) : plan.height(ox + k0 + coarse, cy);
+                    return a + (b - a) * float(k - k0) / float(coarse);
+                };
+                float h = cx == ox ? along(true, qW) : cx == ox + kChunkCells ? along(true, qE)
+                                                                             : std::numeric_limits<float>::quiet_NaN();
+                if (!std::isfinite(h)) h = cy == oy ? along(false, qN) : cy == oy + kChunkCells ? along(false, qS) : h;
+                return std::isfinite(h) ? h : plan.height(cx, cy);
+            };
             // a corner's vertex (3.0.27-beta.26: any corner's - the cells of a quad partly on a neighbour drawn one
             // by one; its slope over the chunk's step all the same)
             const auto makeVertex = [&](int texture, int cx, int cy) -> terrain::Vertex {
                 terrain::Vertex v{};
                 v.pos[0] = (float(cx) - half[0]) * g.zoom;
-                v.pos[1] = plan.height(cx, cy);
+                v.pos[1] = heightOn(cx, cy);  // 3.0.27-beta.34: on a coarser chunk's edge line
                 v.pos[2] = (float(cy) - half[1]) * g.zoom;
                 v.plain = v.pos[1];
                 const float across = 2.0f * float(q) * g.zoom;
