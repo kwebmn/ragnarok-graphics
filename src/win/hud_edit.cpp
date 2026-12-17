@@ -37,17 +37,21 @@ using hudlayout::Part;
 using uapad::gamewindow::Blocker;
 constexpr int kParts = hudlayout::kParts;
 // The order the parts are drawn in (win/context): the last drawn is the one under the pointer first
-constexpr Part kOnTop[] = {Part::Mvp, Part::Hunt, Part::Chat, Part::Hotbar, Part::Party, Part::Target, Part::Character,
-                           Part::Buffs, Part::Tracker, Part::Minimap};
+constexpr Part kOnTop[] = {Part::Mvp,     Part::Hunt,    Part::Chat,   Part::HotbarOwn, Part::Hotbar3,
+                           Part::Hotbar2, Part::Hotbar,  Part::Party,  Part::Target,    Part::Character,
+                           Part::Buffs,   Part::Tracker, Part::Minimap};  // 3.0.27-beta.15: the more bars
 const settings::Text kNames[kParts] = {settings::Text::HudPartCharacter, settings::Text::HudPartMinimap,
                                        settings::Text::HudPartBuffs,     settings::Text::HudPartTracker,
                                        settings::Text::HudPartHotbar,    settings::Text::HudPartTarget,
                                        settings::Text::HudPartParty,     settings::Text::HudPartChat,
-                                       settings::Text::HudPartHunt,      settings::Text::HudPartMvp};  // .278, .280
+                                       settings::Text::HudPartHunt,      settings::Text::HudPartMvp,  // .278, .280
+                                       settings::Text::HudPartHotbar2,   settings::Text::HudPartHotbar3,  // .27-beta.15
+                                       settings::Text::HudPartHotbarCells};
 // 3.0.11-beta.77: each part's own blocked rectangle - its solid part, what takes its clicks
 const Blocker kSolid[kParts] = {Blocker::Character, Blocker::Minimap, Blocker::Buffs, Blocker::Tracker,
                                 Blocker::Hotbar,    Blocker::Target,  Blocker::Party, Blocker::Chat,
-                                Blocker::Hunt,      Blocker::Mvp};
+                                Blocker::Hunt,      Blocker::Mvp,     Blocker::Hotbar2, Blocker::Hotbar3,
+                                Blocker::HotbarOwn};  // 3.0.27-beta.15 (idea 12)
 // The windows over the parts: a press there is theirs
 const Blocker kWindows[] = {Blocker::Panel, Blocker::Card, Blocker::Reference, Blocker::BigMap, Blocker::Items,
                             Blocker::Stats};
@@ -96,6 +100,7 @@ struct State {
     int gridStep = 0;
     bool placeholders = false, padSide = false;
     std::array<bool, kParts> placeholder{};
+    std::array<bool, kParts> off{};  // 3.0.27-beta.15: switched off in the settings (no placeholder: the more bars)
 };
 
 State& state() {
@@ -175,12 +180,19 @@ int leaderOf(const State& s, int part) {
         case Part::Tracker: return shownNow(s, int(Part::Buffs)) ? int(Part::Buffs) : int(Part::Minimap);
         case Part::Party: return int(Part::Character);
         case Part::Hotbar: return int(Part::Chat);
+        // 3.0.27-beta.15 (idea 12): a more skill bar by the bar before it shown
+        case Part::Hotbar2: return int(Part::Hotbar);
+        case Part::Hotbar3: return shownNow(s, int(Part::Hotbar2)) ? int(Part::Hotbar2) : int(Part::Hotbar);
+        case Part::HotbarOwn:
+            return shownNow(s, int(Part::Hotbar3))   ? int(Part::Hotbar3)
+                   : shownNow(s, int(Part::Hotbar2)) ? int(Part::Hotbar2)
+                                                     : int(Part::Hotbar);
         default: return -1;
     }
 }
 
 bool follows(const State& s, int part, int leader) {
-    for (int p = part, steps = 0; p >= 0 && steps < 4; ++steps) {
+    for (int p = part, steps = 0; p >= 0 && steps < 6; ++steps) {
         if (s.layout[size_t(p)].moved) return false;
         const int next = leaderOf(s, p);
         if (next == leader) return true;
@@ -376,6 +388,10 @@ void setLayoutOptions(bool grid, int gridStep, bool placeholders) {  // 3.0.27-b
     s.placeholders = placeholders;
 }
 
+void setPartOff(Part part, bool off) {  // 3.0.27-beta.15 (idea 12)
+    if (size_t(part) < size_t(kParts)) state().off[size_t(part)] = off;
+}
+
 bool arranging() {
     const State& s = state();
     return s.on || s.drag >= 0 || s.sizing >= 0;
@@ -472,7 +488,7 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     // its usual place (or where it was put) and size while arranging - the one dragged placed by follow()
     if (s.on && s.placeholders) readLayout(s);  // the side's layout (read anew when the side changed)
     for (int i = 0; i < kParts; ++i) {
-        s.placeholder[size_t(i)] = s.on && s.placeholders && s.seen[size_t(i)] == 0;
+        s.placeholder[size_t(i)] = s.on && s.placeholders && s.seen[size_t(i)] == 0 && !s.off[size_t(i)];
         if (!s.placeholder[size_t(i)] || s.drag == i) continue;
         const hudlayout::Box b =
             hudlayout::placeholderOf(Part(i), scale * s.layout[size_t(i)].size, targetW, targetH);

@@ -258,6 +258,10 @@ std::vector<Group> build() {
     out.push_back(group(Area::Interface, Text::InterfaceHotbar,
                         {B("interface.hotbar"), D("interface.hotbar_per_character"), D("interface.hotbar_ammo"),
                          D("interface.ammo_sound", "interface.hotbar_ammo"), D("interface.hotbar_supplies"),
+                         D("interface.hotbar_next"), D("interface.hotbar_next_shape", "interface.hotbar_next"),
+                         D("interface.hotbar_third"), D("interface.hotbar_third_shape", "interface.hotbar_third"),
+                         D("interface.hotbar_own"), D("interface.hotbar_own_shape", "interface.hotbar_own"),
+                         D("interface.hotbar_sets"),  // 3.0.27-beta.15 (idea 12)
                          D("interface.skill_needs"), D("interface.combo_window"), D("interface.delay_ring"),
                          D("interface.ground_counts")}));
     out.push_back(group(Area::Interface, Text::InterfaceChat,
@@ -759,6 +763,9 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.layout_grid" || r.key == "interface.layout_placeholders")
         parts.push_back(tr(l, Text::WhyLayouts));  // 3.0.27-beta.14 (idea 11)
     if (r.key == "interface.pad_layout" || r.key == "interface.pad_bigger") parts.push_back(tr(l, Text::WhyPadLayout));
+    if (r.key == "interface.hotbar_next" || r.key == "interface.hotbar_third" || r.key == "interface.hotbar_own")
+        parts.push_back(tr(l, Text::WhyMoreBars));  // 3.0.27-beta.15 (idea 12)
+    if (r.key == "interface.hotbar_sets") parts.push_back(tr(l, Text::WhyHotbarSets));
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;

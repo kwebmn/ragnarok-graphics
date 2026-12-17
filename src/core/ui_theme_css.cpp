@@ -554,6 +554,11 @@ select selectbox option:checked { color: #e6cb8a; }
 .hb .toggle.battle { background-color: #c0392be6; }
 .hb .toggle.battle.hot { background-color: #c0392b; }
 .hb .profile { position: absolute; text-align: center; font-size: 10rem; font-weight: bold; color: #e6cb8a; }
+.hb .setchip { position: absolute; background-color: #ffffff0f; border: 1rem #ffffff1f; text-align: center;
+  font-size: 10rem; font-weight: bold; color: #9aa3b5; }
+.hb .setchip.kept { color: #eceff5; border-color: #c9a55b66; }
+.hb .setchip.worn { background-color: #c9a55b40; border-color: #c9a55b; color: #e6cb8a; }
+.hb .setchip.hot { background-color: #ffffff24; border-color: #c9a55bcc; }
 .hb .pill { position: absolute; background-color: #10141cd9; border: 1rem #ffffff1f; }
 .hb .pilltext { position: absolute; font-size: 12.5rem; font-weight: bold; white-space: nowrap; }
 .hb .dot { position: absolute; background-color: #ffffff14; border: 1rem #ffffff4d; }

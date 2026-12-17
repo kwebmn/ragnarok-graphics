@@ -5,6 +5,7 @@
 #include <windowsx.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -40,6 +41,7 @@
 #include "win/skill_delay_watch.hpp"
 #include "win/sphere_watch.hpp"
 #include "win/combo_watch.hpp"
+#include "win/equip_window.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/sound_hook.hpp"
 #include "win/log.hpp"
@@ -138,6 +140,17 @@ struct Learned {
     int level = 0, sp = 0;
 };
 
+// 3.0.27-beta.15 (RO Classic+ idea 12: «Несколько панелей умений: до 4, всего 40 ячеек, у каждой форма и место»):
+// a more bar - the next row's, the third's (the game's slots) or the own cells' (core/hotbar_bars Own, the driver's
+// file) - its shape, its cells' slots and cells, its picture
+struct More {
+    bool on = false, shown = false;
+    hb::Shape shape = hb::Shape::Row;
+    std::vector<int> slots;  // 0-26 the game's, 27-39 own
+    std::vector<hb::Cell> cells;
+    hb::Layout layout;
+};
+
 struct State {
     bool uiShown = false;  // 3.0.18-beta.21: drawn by uaUI
     bool delayRing = true;  // 3.0.11-beta.276: [interface] delay_ring
@@ -163,7 +176,7 @@ struct State {
     int targetW = 0, targetH = 0;
     hb::Mode mode = hb::Mode::Normal;
     int row = 0;
-    Slot slots[kSlots];
+    Slot slots[hb::kAllSlots];  // 3.0.27-beta.15: 27-39 the own cells'
     std::map<std::string, int> bag;
     std::map<int, Learned> skills;  // 3.0.11-beta.45: by the skill's id
     int sp = -1, waiting = 0;       // the SP there (-1 unknown), the skill the game waits a target for
@@ -225,6 +238,20 @@ struct State {
     bool timersOn = false;  // 3.0.16-beta.22: [interface] ground_timers - their time on the slots too
     std::vector<groundtimers::Ring> rings;  // the frame's
     int timersTold = 0;
+    // 3.0.27-beta.15 (RO Classic+ idea 12): the more bars ([interface] hotbar_next, hotbar_third, hotbar_own); the bar
+    // under the cursor (0 the hotbar, 1-3 these: its cell `hover`), the one of the cell shown pressed, of the press on
+    // a cell's icon; the own cells of the character's profile (uaro-graphics\hotbar-own.txt) and whose; the learned
+    // skills' ids by their AEGIS names (an own cell's skill); the gear sets' chips ([interface] hotbar_sets)
+    std::array<More, hb::kMore> more;
+    int hoverBar = -1, lastHoverBar = -1, pressedBar = 0, liftBar = 0;
+    hb::Owns owns;
+    bool ownsRead = false;
+    hb::Own own;
+    std::string ownKey, ownName;
+    int ownTold = 0;
+    std::map<std::string, int> skillIds;
+    bool setsOn = false;
+    int hoverSet = -1;
 };
 
 State& state() {
@@ -392,6 +419,23 @@ std::set<std::string> readLearned(bool* came = nullptr) {
     return out;
 }
 
+// 3.0.27-beta.15 (idea 12): the learned skills' ids by their AEGIS names (an own cell keeps a skill by its name)
+std::map<std::string, int> readSkillIds() {
+    std::map<std::string, int> out;
+    const uint32_t head = read32(kSkills);
+    if (!head) return out;
+    uint32_t node = read32(head);
+    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
+        const int id = int(read32(node + kSkillId));
+        const uint32_t name = read32(node + kSkillName);
+        char text[48] = {};
+        if (id <= 0 || id >= 0x10000 || !name || !readGame(name, text, sizeof text - 1)) continue;
+        text[sizeof text - 1] = '\0';
+        if (text[0]) out[text] = id;
+    }
+    return out;
+}
+
 // The game's bar as its session has it now
 hb::Bar barNow() {
     hb::Bar bar;
@@ -439,6 +483,47 @@ void keepBar(State& s, const std::string& name, const hb::Bar& bar) {
 // 3.0.11-beta.288 (the owner's feature 20): a character's bar's profile kept as «<name>#<n>» (the first its name alone)
 std::string profileKey(const std::string& name, int profile) {
     return profile <= 1 ? name : name + "#" + std::to_string(profile);
+}
+
+// 3.0.27-beta.15 (RO Classic+ idea 12: «Ячейки сверх тех, что хранит сервер, — в файле у игрока»): the own cells
+// kept for the character's bar's profile - the file read again first (another game window keeps its own there too)
+void keepOwn(State& s) {
+    if (s.ownKey.empty()) return;
+    const std::string path = layout::join(gameDir(), layout::kHotbarOwn);
+    std::string text;
+    if (readTextFile(path, text))
+        for (const auto& [other, kept] : hb::parseOwns(text))
+            if (other != s.ownKey) s.owns[other] = kept;
+    s.owns[s.ownKey] = s.own;
+    if (!writeFileAtomic(path, hb::ownsText(s.owns))) LOG_INFO("hotbar: %s cannot be written", layout::kHotbarOwn);
+}
+
+// Read when the character or its bar's profile changes: a new profile of the same character starts with the cells
+// it had (as a new profile's bar is the bar copied), a character met the first time with none
+void readOwns(State& s, unsigned codePage) {
+    const std::string name = readOwnName();
+    if (name.empty()) return;
+    if (!s.ownsRead) {
+        s.ownsRead = true;
+        std::string text;
+        if (readTextFile(layout::join(gameDir(), layout::kHotbarOwn), text)) s.owns = hb::parseOwns(text);
+        LOG_INFO("hotbar: %zu profiles' own cells known (%s)", s.owns.size(), layout::kHotbarOwn);
+    }
+    const std::string key = profileKey(name, s.profile);
+    if (key == s.ownKey) return;
+    const auto it = s.owns.find(key);
+    const bool same = name == s.ownName;
+    if (it != s.owns.end()) s.own = it->second;
+    else if (!same) s.own = hb::Own{};
+    s.ownKey = key;
+    s.ownName = name;
+    if (it == s.owns.end() && same) keepOwn(s);  // the cells it had, the new profile's own now
+    s.readAt = 0;
+    int n = 0;
+    for (const std::string& v : s.own.slots) n += !v.empty();
+    if (s.ownTold++ < 20)
+        LOG_INFO("hotbar: %s's own cells (profile %d) - %d of %d", utf8Of(widened(name, codePage)).c_str(), s.profile,
+                 n, hb::kOwnCells);
 }
 
 int filled(const hb::Bar& bar) {
@@ -531,6 +616,14 @@ void readSlots(State& s) {
         const bool skill = bar && read32(bar + kBarIsSkill + 4 * uint32_t(j));
         s.slots[j].skillId = skill ? int(read32(bar + kBarIds + 4 * uint32_t(j)) & 0xFFFF) : 0;
     }
+    s.skillIds = readSkillIds();  // 3.0.27-beta.15 (idea 12): the own cells - their skills' ids by their names
+    for (int i = 0; i < hb::kOwnCells; ++i) {
+        Slot& at = s.slots[kSlots + i];
+        at.what = hb::slotOf(s.own.slots[size_t(i)]);
+        at.level = s.own.levels[size_t(i)];
+        const auto id = at.what.kind == hb::Slot::Kind::Skill ? s.skillIds.find(at.what.id) : s.skillIds.end();
+        at.skillId = id != s.skillIds.end() ? id->second : 0;
+    }
     s.bag = readBag();
     potionsLow(s);  // 3.0.11-beta.281
     s.skills = readSkills();
@@ -560,8 +653,8 @@ void readSlots(State& s) {
 }
 
 // 3.0.11-beta.74: the shared icons (win/client_tables - the AI pack's when it has them, else the game's own)
-const panel::Picture* iconOf(State& s, const std::string& file, int side) {
-    return clienttables::icon(file, side, 4 * s.scale);
+const panel::Picture* iconOf(State& s, const std::string& file, int side, float scale = 0) {
+    return clienttables::icon(file, side, 4 * (scale > 0 ? scale : s.scale));  // 3.0.27-beta.15: a more bar's size
 }
 
 // 3.0.11-beta.143 (the owner's concept «маг, прист и хант на геймпаде»): a ground skill's own count on its slot - its
@@ -639,17 +732,19 @@ void comboLook(State& s, uint16_t skill, hb::Cell& c) {
         c.ready = true;
 }
 
-hb::Cell cellOf(State& s, int slot, const std::string& key, unsigned codePage) {
+// 3.0.27-beta.15 (idea 12): `look`, `scale` - its bar's (a more bar's cells the normal mode's); slots 27-39 own
+hb::Cell cellOf(State& s, int slot, const std::string& key, unsigned codePage, hb::Mode look, float scale) {
     hb::Cell c;
     c.key = key;
+    if (slot < 0 || slot >= hb::kAllSlots) return c;
     const Slot& at = s.slots[slot];
-    const int side = hb::iconSide(s.mode, s.scale);
+    const int side = hb::iconSide(look, scale);
     if (at.what.kind == hb::Slot::Kind::Skill) {
         const auto& skills = clienttables::skillNames();
         const auto n = skills.find(at.what.id);
         c.name = n != skills.end() ? hb::spaced(n->second) : at.what.id;
         c.level = at.level;
-        c.icon = iconOf(s, hb::lowered(at.what.id), side);
+        c.icon = iconOf(s, hb::lowered(at.what.id), side, scale);
         c.unlearned = s.learnedCame && !s.learned.count(at.what.id);  // 3.0.11-beta.78
         c.selected = s.waiting > 0 && at.skillId == s.waiting;
         const auto learned = s.skills.find(at.skillId);
@@ -675,10 +770,14 @@ hb::Cell cellOf(State& s, int slot, const std::string& key, unsigned codePage) {
         c.low = s.potionWarn && s.healing.count(at.what.id) && potionwarn::low(c.count);  // 3.0.11-beta.281
         const auto& files = clienttables::itemFiles();
         const auto f = files.find(at.what.id);
-        if (f != files.end()) c.icon = iconOf(s, f->second, side);
+        if (f != files.end()) c.icon = iconOf(s, f->second, side, scale);
     }
     c.notHere = hb::notHere(at.what, s.flags);
     return c;
+}
+
+hb::Cell cellOf(State& s, int slot, const std::string& key, unsigned codePage) {
+    return cellOf(s, slot, key, codePage, s.mode, s.scale);
 }
 
 // 3.0.11-beta.125 (the owner: «когда играю арчером, есть стрелы, и не видно сколько осталось ... чтобы словить момент
@@ -797,7 +896,7 @@ bool windowsOver(const State& s, float x0, float y0, float x1, float y1, float& 
 // in the screen's lower part (else over them)
 void place(State& s) {
     const float s8 = 8 * s.scale;
-    hb::Layout L = hb::layout(s.mode, s.targetW / 2, s.targetH - int(s8), s.scale);
+    hb::Layout L = hb::layout(s.mode, s.targetW / 2, s.targetH - int(s8), s.scale, s.setsOn);  // .27-beta.15
     const float x0 = float(L.x) + L.glass.x, y0 = float(L.y) + L.glass.y;
     float right = 0, top = 0;
     std::string what;
@@ -810,9 +909,9 @@ void place(State& s) {
         s.overWhat = what;
         const float shift = right + s8 - x0;
         if (x0 + shift + L.glass.w <= float(s.targetW) - s8)
-            L = hb::layout(s.mode, s.targetW / 2 + int(std::lround(shift)), s.targetH - int(s8), s.scale);
+            L = hb::layout(s.mode, s.targetW / 2 + int(std::lround(shift)), s.targetH - int(s8), s.scale, s.setsOn);
         else if (top - s8 - L.glass.h >= 0.55f * float(s.targetH))
-            L = hb::layout(s.mode, s.targetW / 2, int(std::lround(top - s8)), s.scale);
+            L = hb::layout(s.mode, s.targetW / 2, int(std::lround(top - s8)), s.scale, s.setsOn);
     }
     hudedit::place(hudlayout::Part::Hotbar, s.k, s.targetW, s.targetH, L.w, L.h, L.x, L.y);  // 3.0.11-beta.75
     if (float(L.y) + float(L.h) / 2 < float(s.targetH) / 2) {  // 3.0.12-beta.2: in the upper half - the room under it
@@ -930,11 +1029,15 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
  <img class="a" data-if="c.pad != ''" data-attr-src="c.pad" data-style-left="c.pb.x + 'px'"
   data-style-top="c.pb.y + 'px'" data-style-width="c.pb.w + 'px'" data-style-height="c.pb.h + 'px'"/>
 </div>
-<div data-attr-class="toggle_cls" data-style-left="toggle.x + 'px'" data-style-top="toggle.y + 'px'"
+<div data-if="toggle.w > 0" data-attr-class="toggle_cls" data-style-left="toggle.x + 'px'"
+  data-style-top="toggle.y + 'px'"
   data-style-width="toggle.w + 'px'" data-style-height="toggle.h + 'px'"
   data-style-border-radius="7 * s + 'px'"><img class="a" data-attr-src="toggle_icon"
   data-style-left="toggle.w / 2 - 8 * s + 'px'" data-style-top="toggle.h / 2 - 8 * s + 'px'"
   data-style-width="16 * s + 'px'" data-style-height="16 * s + 'px'"/></div>
+<div class="a" data-for="k : sets"><span data-attr-class="'setchip' + k.cls" data-style-left="k.b.x + 'px'"
+  data-style-top="k.b.y + 'px'" data-style-width="k.b.w + 'px'" data-style-height="k.b.h + 'px'"
+  data-style-line-height="k.b.h + 'px'" data-style-border-radius="3 * s + 'px'">{{k.text}}</span></div>
 <span class="profile" data-if="profile.on" data-style-left="profile.b.x + 'px'"
   data-style-top="profile.b.y + 'px'" data-style-width="profile.b.w + 'px'"
   data-style-height="profile.b.h + 'px'">{{profile.text}}</span>
@@ -980,6 +1083,10 @@ struct DotV {
     BoxV b;
     bool on = false;
 };
+struct SetV {  // 3.0.27-beta.15 (idea 12): a gear set's chip
+    BoxV b;
+    Rml::String text, cls;
+};
 struct PillV {
     BoxV b, ib;
     Rml::String edge, icon;
@@ -997,14 +1104,16 @@ struct Ui {
     std::vector<PlateV> labels, tiplines;
     std::vector<CellV> cells;
     std::vector<PillV> pills;
+    std::vector<SetV> sets;  // 3.0.27-beta.15
     std::string key;
     std::map<std::string, panel::Picture> made;  // icons drawn once: grey copies, the crossed circle, badges
     std::map<std::string, std::string> sources;
 };
 
-Ui& ui() {
-    static Ui u;
-    return u;
+// 3.0.27-beta.15 (idea 12): a picture a bar - 0 the hotbar's, 1-3 the more bars' (the same markup, a document each)
+Ui& ui(int bar = 0) {
+    static std::array<Ui, 1 + hb::kMore> u;
+    return u[size_t(std::clamp(bar, 0, hb::kMore))];
 }
 
 BoxV bv(const panel::Box& b) { return BoxV{b.x, b.y, b.w, b.h}; }
@@ -1050,8 +1159,9 @@ std::string greyOf(Ui& u, const panel::Picture* icon) {  // as the old picture's
     });
 }
 
-bool uiFrame(State& s, const hb::Show& show) {
-    Ui& u = ui();
+// 3.0.27-beta.15 (idea 12): any bar's - its picture, cells, row shown, what is shown and its key
+bool uiFrame(Ui& u, const hb::Layout& L, const std::vector<hb::Cell>& cells, int row, const hb::Show& show,
+             const std::string& key) {
     if (!uaui::ready()) {
         u.doc.show(false);
         return false;
@@ -1100,6 +1210,12 @@ bool uiFrame(State& s, const hb::Show& show) {
                     d.RegisterMember("on", &DotV::on);
                 }
                 m.RegisterArray<std::vector<DotV>>();
+                if (auto k = m.RegisterStruct<SetV>()) {  // 3.0.27-beta.15
+                    k.RegisterMember("b", &SetV::b);
+                    k.RegisterMember("text", &SetV::text);
+                    k.RegisterMember("cls", &SetV::cls);
+                }
+                m.RegisterArray<std::vector<SetV>>();
                 if (auto p = m.RegisterStruct<PillV>()) {
                     p.RegisterMember("b", &PillV::b);
                     p.RegisterMember("ib", &PillV::ib);
@@ -1132,15 +1248,14 @@ bool uiFrame(State& s, const hb::Show& show) {
                 m.Bind("tiplines", &u.tiplines);
                 m.Bind("cells", &u.cells);
                 m.Bind("pills", &u.pills);
+                m.Bind("sets", &u.sets);
             }))
             return false;
     }
-    const std::string key = s.key;  // the picture's key: everything it shows
-    if (key != u.key) {
+    if (key != u.key) {  // the picture's key: everything it shows
         u.key = key;
-        const hb::Layout& L = s.layout;
         const hb::Texts t = texts();
-        const hb::View v = hb::view(L, s.cells, s.row, show, t);
+        const hb::View v = hb::view(L, cells, row, show, t);
         const float sc = L.s;
         u.w = float(L.w), u.h = float(L.h), u.s = sc;
         u.glass = bv(L.glass);
@@ -1227,9 +1342,14 @@ bool uiFrame(State& s, const hb::Show& show) {
                                       d < p.lit});
             u.pills.push_back(std::move(x));
         }
+        u.sets.clear();  // 3.0.27-beta.15 (idea 12): the gear sets' chips
+        for (const hb::SetView& k : v.sets) {
+            const std::string look = k.look == hb::SetLook::Worn ? " worn" : k.look == hb::SetLook::Kept ? " kept" : "";
+            u.sets.push_back(SetV{bv(k.box), k.text, look + (k.hot ? " hot" : "")});
+        }
         u.doc.dirtyAll();
     }
-    u.doc.place(s.layout.x, s.layout.y);
+    u.doc.place(L.x, L.y);
     u.doc.show(true);
     return true;
 }
@@ -1254,42 +1374,172 @@ void tellStates(State& s, int waitingWas) {
     }
 }
 
+// 3.0.27-beta.15 (RO Classic+ idea 12): a bar of the four - 0 the hotbar, 1-3 the more bars (the next row's, the
+// third's, the own cells') - its picture, its cells, shown or not, a cell's slot (0-26 the game's, 27-39 own)
+constexpr int kBars = 1 + hb::kMore;
+constexpr hudlayout::Part kMoreParts[hb::kMore] = {hudlayout::Part::Hotbar2, hudlayout::Part::Hotbar3,
+                                                   hudlayout::Part::HotbarOwn};
+constexpr uapad::gamewindow::Blocker kMoreBlockers[hb::kMore] = {
+    uapad::gamewindow::Blocker::Hotbar2, uapad::gamewindow::Blocker::Hotbar3, uapad::gamewindow::Blocker::HotbarOwn};
+const char* const kMoreNames[hb::kMore] = {"the second bar", "the third bar", "the own cells' bar"};
+
+const hb::Layout& layoutOf(const State& s, int bar) { return bar <= 0 ? s.layout : s.more[size_t(bar - 1)].layout; }
+const std::vector<hb::Cell>& cellsOf(const State& s, int bar) {
+    return bar <= 0 ? s.cells : s.more[size_t(bar - 1)].cells;
+}
+bool barShown(const State& s, int bar) { return s.shown && (bar <= 0 || s.more[size_t(bar - 1)].shown); }
+int slotAt(const State& s, int bar, int cell) {
+    if (bar <= 0) return hb::gameSlot(s.mode, s.row, cell);
+    const std::vector<int>& slots = s.more[size_t(bar - 1)].slots;
+    return cell >= 0 && cell < int(slots.size()) ? slots[size_t(cell)] : -1;
+}
+
+// What is under (x, y) of the target: the bar (the topmost first) and its part there; bar -1 none
+struct Under {
+    int bar = -1;
+    hb::Hit hit;
+};
+Under underOf(const State& s, float x, float y) {
+    for (int b = kBars - 1; b >= 0; --b) {
+        if (!barShown(s, b)) continue;
+        const hb::Layout& L = layoutOf(s, b);
+        const hb::Hit h = hb::hitTest(L, x - float(L.x), y - float(L.y));
+        if (h.part != hb::Part::None) return Under{b, h};
+    }
+    return Under{};
+}
+
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
     RECT client{};
     if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const panel::Box& b = s.layout.glass;
-    const float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Hotbar, game, &r, false);
+    for (int b = 0; b < kBars; ++b) {
+        const uapad::gamewindow::Blocker who = b ? kMoreBlockers[b - 1] : uapad::gamewindow::Blocker::Hotbar;
+        if (!barShown(s, b)) {  // 3.0.27-beta.15: a more bar not shown - its place the world's
+            uapad::gamewindow::setBlocked(who, nullptr, nullptr, false);
+            continue;
+        }
+        const hb::Layout& L = layoutOf(s, b);
+        const panel::Box& g = L.glass;
+        const RECT r = clientBox(client, s.targetW, s.targetH, float(L.x) + g.x, float(L.y) + g.y, g.w, g.h);
+        uapad::gamewindow::setBlocked(who, game, &r, false);
+    }
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Hotbar, nullptr, nullptr, false);
+    if (s.shown) {
+        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Hotbar, nullptr, nullptr, false);
+        for (const uapad::gamewindow::Blocker who : kMoreBlockers)  // 3.0.27-beta.15
+            uapad::gamewindow::setBlocked(who, nullptr, nullptr, false);
+    }
     s.shown = false;
+    for (More& m : s.more) m.shown = false;
     s.lift = hb::Lift{};  // 3.0.11-beta.147: a press held as it went (a map's loading) forgotten
 }
 
-// A slot used as its key would: the bar's message 0x29 (its cell; the battle mode's row - the normal mode's the game
-// takes as shown)
-bool use(const State& s, int cell) {
+// A game's slot (0-26) used as its key would: the bar's message 0x29 (its cell, its row); the normal mode's row the
+// game takes as shown - 3.0.27-beta.15: the slot's for the call's while (the more bars' rows)
+bool useGame(const State& s, int slot) {
     const uint32_t window = gameBar();
-    if (!window || read32(read32(window) + kSendMsgSlot) != kSendMsg) return false;
-    const int row = s.mode == hb::Mode::Battle ? hb::gameRow(cell / 9) : 0;
-    reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kUseMsg, cell % 9, row, 0);
+    if (slot < 0 || slot >= kSlots || !window || read32(read32(window) + kSendMsgSlot) != kSendMsg) return false;
+    uint8_t row = 0;
+    readGame(kRow, &row, 1);
+    const bool battle = s.mode == hb::Mode::Battle, swap = !battle && row != uint8_t(slot / 9);
+    if (swap) write8(kRow, uint8_t(slot / 9));
+    reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kUseMsg, slot % 9, battle ? slot / 9 : 0, 0);
+    if (swap) write8(kRow, row);
     return true;
 }
 
-// 3.0.11-beta.147: a cell's card as the game's own bar shows it on a right click (the battle mode's row the cell's for
-// the call's while, as the drop's)
-bool card(const State& s, int cell) {
+// 3.0.11-beta.147: a slot's card as the game's own bar shows it on a right click (its row the slot's for the call's
+// while, as the drop's)
+bool cardGame(int slot) {
     const uint32_t bar = gameBar();
-    if (!bar || read32(read32(bar) + kInfoSlot) != kBarInfo) return false;
+    if (slot < 0 || slot >= kSlots || !bar || read32(read32(bar) + kInfoSlot) != kBarInfo) return false;
     uint8_t row = 0;
     readGame(kRow, &row, 1);
-    const uint8_t want = s.mode == hb::Mode::Battle ? uint8_t(hb::gameRow(cell / 9)) : row;
+    const uint8_t want = uint8_t(slot / 9);
     if (want != row) write8(kRow, want);
-    reinterpret_cast<InfoFn>(uintptr_t(kBarInfo))(bar, kCellX0 + kCellW * (cell % 9) + kCellW / 2, kCellY);
+    reinterpret_cast<InfoFn>(uintptr_t(kBarInfo))(bar, kCellX0 + kCellW * (slot % 9) + kCellW / 2, kCellY);
     if (want != row) write8(kRow, row);
+    return true;
+}
+
+// A drag let go on a game's slot: given to the game's bar as on its own cell (its row the slot's for the drop's while)
+void dropGame(uint32_t bar, int slot, uint32_t drag) {
+    uint8_t row = 0;
+    readGame(kRow, &row, 1);
+    const uint8_t want = uint8_t(slot / 9);
+    if (want != row) write8(kRow, want);
+    reinterpret_cast<DropFn>(uintptr_t(kBarDrop))(bar, kCellX0 + kCellW * (slot % 9) + kCellW / 2, kCellY, drag);
+    if (want != row) write8(kRow, row);
+}
+
+// 3.0.27-beta.15 (idea 12: «Ячейки сверх тех, что хранит сервер»): an own cell's value in the game's slot F9 of the
+// row shown for one call - used (the game's own checks: SP, the target, «не тут»), its card - the bar put back as it
+// was after
+int scratchSlot() {
+    uint8_t row = 0;
+    readGame(kRow, &row, 1);
+    return int(row < 3 ? row : 0) * 9 + 8;
+}
+
+template <typename F>
+bool withOwn(const State& s, int slot, F call) {
+    if (slot < kSlots || slot >= hb::kAllSlots || !s.barsCan) return false;
+    const hb::Bar before = barNow();
+    hb::Bar scratch = before;
+    const int at = scratchSlot();
+    const std::string& value = s.own.slots[size_t(slot - kSlots)];
+    if (value.empty()) return false;
+    for (int j = at / 9 * 9; j < at / 9 * 9 + 9; ++j)  // the setters keep a name once a row: its twin there blanked
+        if (j != at && scratch.slots[size_t(j)] == value) {
+            scratch.slots[size_t(j)].clear();
+            scratch.levels[size_t(j)] = 0;
+        }
+    scratch.slots[size_t(at)] = value;
+    scratch.levels[size_t(at)] = s.own.levels[size_t(slot - kSlots)];
+    putBar(scratch);
+    const bool done = call(at);
+    putBar(before);
+    return done;
+}
+
+bool useSlot(const State& s, int slot) {
+    return slot < kSlots ? useGame(s, slot) : withOwn(s, slot, [&](int at) { return useGame(s, at); });
+}
+bool cardSlot(const State& s, int slot) {
+    return slot < kSlots ? cardGame(slot) : withOwn(s, slot, [](int at) { return cardGame(at); });
+}
+
+// 3.0.27-beta.15 (idea 12): two slots of the 40 swapped (`b` -1: `a` emptied) - the game's put back through its
+// setters, the own cells kept in their file; false: the game's setters not this build's
+bool moveSlots(State& s, int a, int b) {
+    const bool game = a < kSlots || (b >= 0 && b < kSlots);
+    if (a < 0 || a >= hb::kAllSlots || b >= hb::kAllSlots || (game && !s.barsCan)) return false;
+    hb::Bar bar = game ? barNow() : hb::Bar{};
+    hb::Own own = s.own;
+    using Value = std::pair<std::string, int>;
+    const auto value = [&](int slot) {
+        return slot < kSlots ? Value{bar.slots[size_t(slot)], bar.levels[size_t(slot)]}
+                             : Value{own.slots[size_t(slot - kSlots)], own.levels[size_t(slot - kSlots)]};
+    };
+    const auto put = [&](int slot, const Value& v) {
+        if (slot < kSlots) {
+            bar.slots[size_t(slot)] = v.first;
+            bar.levels[size_t(slot)] = v.second;
+        } else {
+            own.slots[size_t(slot - kSlots)] = v.first;
+            own.levels[size_t(slot - kSlots)] = v.second;
+        }
+    };
+    const Value was = value(a);
+    put(a, b >= 0 ? value(b) : Value{});
+    if (b >= 0) put(b, was);
+    if (game) putBar(bar);
+    if (own != s.own) {
+        s.own = own;
+        keepOwn(s);
+    }
     return true;
 }
 
@@ -1317,13 +1567,15 @@ bool buttonDown() {  // the logical left button (the physical right one when Win
     return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0;
 }
 
-const char* nameOf(const State& s, int cell) {
-    return cell >= 0 && cell < int(s.cells.size()) && !s.cells[size_t(cell)].name.empty()
-               ? s.cells[size_t(cell)].name.c_str()
-               : "empty";
+const char* nameOf(const State& s, int cell, int bar = 0) {
+    const std::vector<hb::Cell>& cells = cellsOf(s, bar);
+    return cell >= 0 && cell < int(cells.size()) && !cells[size_t(cell)].name.empty() ? cells[size_t(cell)].name.c_str()
+                                                                                       : "empty";
 }
-const char* keyOf(const State& s, int cell) {
-    return cell >= 0 && cell < int(s.cells.size()) ? s.cells[size_t(cell)].key.c_str() : "?";
+// A cell for the log: the hotbar's its key ("F3", "Q"); 3.0.27-beta.15: a more bar's its bar and number
+std::string keyOf(const State& s, int cell, int bar = 0) {
+    if (bar > 0) return std::string(kMoreNames[std::min(bar, hb::kMore) - 1]) + "'s " + std::to_string(cell + 1);
+    return cell >= 0 && cell < int(s.cells.size()) ? s.cells[size_t(cell)].key : "?";
 }
 
 // 3.0.11-beta.147: the press on a cell's icon followed each frame - lifted once held and moved, where the pointer is;
@@ -1333,7 +1585,8 @@ void liftStep(State& s, ULONGLONG now) {
     if (s.liftReal && !buttonDown()) {
         if (!s.liftUpSince) s.liftUpSince = now;
         if (now - s.liftUpSince >= kUnseenUpMs) {
-            LOG_INFO("hotbar: the press on the cell %s let go unseen - nothing done", keyOf(s, s.lift.cell));
+            LOG_INFO("hotbar: the press on the cell %s let go unseen - nothing done",
+                     keyOf(s, s.lift.cell, s.liftBar).c_str());
             s.lift = hb::Lift{};
             s.pressedUntil = 0;
         }
@@ -1342,78 +1595,168 @@ void liftStep(State& s, ULONGLONG now) {
     s.liftUpSince = 0;
     int cx = 0, cy = 0;
     if (!readGameCursor(cx, cy)) return;
-    s.liftX = float(cx) * s.k - float(s.layout.x);
-    s.liftY = float(cy) * s.k - float(s.layout.y);
+    const hb::Layout& L = layoutOf(s, s.liftBar);  // 3.0.27-beta.15: the pointer in its bar's picture
+    s.liftX = float(cx) * s.k - float(L.x);
+    s.liftY = float(cy) * s.k - float(L.y);
     const bool was = s.lift.dragging;
-    if (hb::moved(s.lift, s.liftX, s.liftY, now, s.scale) && !was) {
+    if (hb::moved(s.lift, s.liftX, s.liftY, now, L.s) && !was) {
         s.pressedUntil = 0;
         if (s.dragsTold < 20)
-            LOG_INFO("hotbar: the cell %s (%s) lifted - held %llu ms and moved", keyOf(s, s.lift.cell),
-                     nameOf(s, s.lift.cell), static_cast<unsigned long long>(now - s.lift.at));
+            LOG_INFO("hotbar: the cell %s (%s) lifted - held %llu ms and moved",
+                     keyOf(s, s.lift.cell, s.liftBar).c_str(), nameOf(s, s.lift.cell, s.liftBar),
+                     static_cast<unsigned long long>(now - s.lift.at));
     }
-    s.liftAway = s.lift.dragging && hb::away(s.layout, s.liftX, s.liftY);
+    // 3.0.27-beta.15: well off its bar and over none of the others
+    s.liftAway = s.lift.dragging && hb::away(L, s.liftX, s.liftY) &&
+                 underOf(s, float(cx) * s.k, float(cy) * s.k).bar < 0;
 }
 
 // The lifted icon's picture at the cursor: painted anew when its icon, its size or «away» change
 void liftPaint(State& s) {
-    if (!s.lift.dragging || s.lift.cell < 0 || s.lift.cell >= int(s.cells.size())) return;
-    const panel::Picture* icon = s.cells[size_t(s.lift.cell)].icon;
-    const int side = hb::liftedSide(s.mode, s.scale);
+    const std::vector<hb::Cell>& cells = cellsOf(s, s.liftBar);
+    if (!s.lift.dragging || s.lift.cell < 0 || s.lift.cell >= int(cells.size())) return;
+    const panel::Picture* icon = cells[size_t(s.lift.cell)].icon;
+    const hb::Layout& L = layoutOf(s, s.liftBar);
+    const int side = hb::liftedSide(L.mode, L.s);
     const std::string key = std::to_string(side) + (s.liftAway ? "a" : "") +
                             std::to_string(static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(icon)));
     if (key == s.liftKey) return;
     s.liftKey = key;
     if (!panel::blank(s.liftPicture, side, side)) return;
-    hb::paintLifted(s.liftPicture, icon, s.liftAway, s.scale);
+    hb::paintLifted(s.liftPicture, icon, s.liftAway, L.s);
     s.liftUpload = true;
 }
 
-// The press let go at (x, y) of the picture: not lifted - the pressed cell used (a quick click whose pointer slipped
-// too); lifted - over another cell the two slots swapped, well off the bar its slot emptied, else nothing
+// The press let go at (x, y) of the target: not lifted - the pressed cell used (a quick click whose pointer slipped
+// too); lifted - over another cell (3.0.27-beta.15: of any of the bars) the two slots swapped, well off its bar and
+// over none its slot emptied, else nothing
 void finish(State& s, float x, float y) {
     const hb::Lift lift = s.lift;
+    const int bar = s.liftBar;
     s.lift = hb::Lift{};
     s.liftUpSince = 0;
     s.key.clear();
     const int cell = lift.cell;
-    if (hb::gameSlot(s.mode, s.row, cell) != s.liftSlot || cell >= int(s.cells.size())) {
+    if (slotAt(s, bar, cell) != s.liftSlot || cell >= int(cellsOf(s, bar).size())) {
         s.pressedUntil = 0;
         LOG_INFO("hotbar: the bar changed under the press (its mode or row) - nothing done");
         return;
     }
+    const std::string name = nameOf(s, cell, bar), key = keyOf(s, cell, bar);
     if (!lift.dragging) {
-        const bool sent = use(s, cell);
+        const bool sent = useSlot(s, s.liftSlot);
         s.pressed = cell;
+        s.pressedBar = bar;
         s.pressedUntil = GetTickCount64() + kPressMs;
         if (s.usesLogged++ < 10)
-            LOG_INFO("hotbar: the cell %s (%s) %s", keyOf(s, cell), nameOf(s, cell),
-                     sent ? "used through the game's bar (its message 0x29)"
-                          : "not used - the game's bar is not where this build has it");
+            LOG_INFO("hotbar: the cell %s (%s) %s", key.c_str(), name.c_str(),
+                     !sent                   ? "not used - the game's bar is not where this build has it"
+                     : s.liftSlot >= kSlots ? "used through the game's bar (its message 0x29 on F9 of the row shown, "
+                                              "the bar put back)"
+                                            : "used through the game's bar (its message 0x29)");
         return;
     }
     s.pressedUntil = 0;
-    const hb::Release r = hb::letGo(s.layout, cell, x, y);
-    if (r.what == hb::Let::Nothing) {
-        if (s.dragsTold++ < 20) LOG_INFO("hotbar: the cell %s let go on the bar - nothing moved", keyOf(s, cell));
+    const hb::Layout& L = layoutOf(s, bar);
+    const Under u = underOf(s, x, y);
+    const int to = u.bar >= 0 && u.hit.part == hb::Part::Cell ? slotAt(s, u.bar, u.hit.cell) : -1;
+    const bool away = u.bar < 0 && hb::away(L, x - float(L.x), y - float(L.y));
+    if ((to < 0 && !away) || to == s.liftSlot) {
+        if (s.dragsTold++ < 20) LOG_INFO("hotbar: the cell %s let go on the bar - nothing moved", key.c_str());
         return;
     }
-    if (!s.barsCan) {
-        LOG_INFO("hotbar: the game's bar setters are not this build's - the cell %s not moved", keyOf(s, cell));
+    if (!moveSlots(s, s.liftSlot, to)) {
+        LOG_INFO("hotbar: the game's bar setters are not this build's - the cell %s not moved", key.c_str());
         return;
     }
-    hb::Bar bar = barNow();
-    const int to = r.what == hb::Let::Swap ? hb::gameSlot(s.mode, s.row, r.cell) : -1;
-    if (r.what == hb::Let::Swap) hb::swapSlots(bar, s.liftSlot, to);
-    else hb::emptySlot(bar, s.liftSlot);
-    putBar(bar);
     s.readAt = 0;  // its cells read again at once
     if (s.dragsTold++ < 20) {
-        if (r.what == hb::Let::Swap)
-            LOG_INFO("hotbar: the cell %s (%s) dragged to %s (%s) - the game's slots %d and %d swapped", keyOf(s, cell),
-                     nameOf(s, cell), keyOf(s, r.cell), nameOf(s, r.cell), s.liftSlot, to);
+        if (to >= 0)
+            LOG_INFO("hotbar: the cell %s (%s) dragged to %s (%s) - the slots %d and %d swapped", key.c_str(),
+                     name.c_str(), keyOf(s, u.hit.cell, u.bar).c_str(), nameOf(s, u.hit.cell, u.bar), s.liftSlot, to);
         else
-            LOG_INFO("hotbar: the cell %s (%s) dragged off the bar - the game's slot %d emptied", keyOf(s, cell),
-                     nameOf(s, cell), s.liftSlot);
+            LOG_INFO("hotbar: the cell %s (%s) dragged off the bar - the slot %d emptied", key.c_str(), name.c_str(),
+                     s.liftSlot);
+    }
+}
+
+// 3.0.27-beta.15 (RO Classic+ idea 12): the more bars - each its slots (the rows after the one shown, the own cells),
+// its shape and size, its place (beside the bar before it shown till moved in «Розміщення інтерфейсу»), its cells
+template <typename P>
+void moreFrame(State& s, unsigned codePage, P padOf) {
+    const hb::Layout* before = &s.layout;
+    for (int b = 0; b < hb::kMore; ++b) {
+        More& m = s.more[size_t(b)];
+        m.slots = m.on ? hb::moreSlots(hb::More(b), s.row, s.mode) : std::vector<int>{};
+        if (m.slots.empty()) {
+            if (m.shown) ui(b + 1).doc.show(false);
+            m.shown = false;
+            m.cells.clear();
+            continue;
+        }
+        const hudlayout::Part part = kMoreParts[b];
+        const float scale = uistyle::partScale(s.k) * hudedit::sizeOf(part);
+        hb::Layout L = hb::moreLayout(m.shape, int(m.slots.size()), scale);
+        const panel::Box prev{float(before->x) + before->glass.x, float(before->y) + before->glass.y, before->glass.w,
+                              before->glass.h};
+        hb::besideOf(L, m.shape, prev, s.targetW, s.targetH, L.x, L.y);
+        hudedit::place(part, s.k, s.targetW, s.targetH, L.w, L.h, L.x, L.y);
+        hb::tipsBy(L, m.shape, s.targetW, s.targetH);
+        m.layout = L;
+        m.cells.clear();
+        for (const int slot : m.slots) {
+            m.cells.push_back(cellOf(s, slot, "", codePage, hb::Mode::Normal, scale));
+            if (slot < kSlots) m.cells.back().pad = padOf(slot);
+        }
+        if (!m.shown) LOG_INFO("hotbar: %s shown - %zu cells, %s", kMoreNames[b], m.slots.size(), hb::wordOf(m.shape));
+        m.shown = true;
+        before = &m.layout;
+    }
+}
+
+// What a bar's cells look like, for its picture's key
+std::string cellsKey(const std::vector<hb::Cell>& cells, const hb::Show& show) {
+    std::string key;
+    for (size_t i = 0; i < cells.size(); ++i) {
+        const hb::Cell& c = cells[i];
+        key += c.key + '|' + c.name + '|' + std::to_string(c.level) + '|' + std::to_string(c.count) +
+               (c.icon ? "i" : "") + (c.low ? "l" : "") + (c.selected ? "s" : "") + (c.spHave < c.spNeed ? "d" : "") +
+               std::to_string(int(c.notHere)) + ',' + std::to_string(c.pad) + ',' + c.standing +
+               std::to_string(int(c.flash * 10)) + c.lack + ',' + std::to_string(int(c.combo * 24)) +
+               (c.ready ? "R" : "") + c.timerText + ',' + std::to_string(int(c.timer * 40)) +
+               ';';  // 3.0.11-beta.143: the flash in ten steps; .13 lacks, combo, ready; .22 the time left
+        if (int(i) == show.hover && show.tip)  // its tip's numbers
+            key += std::to_string(c.spNeed) + '/' + std::to_string(c.spHave) + ';';
+    }
+    return key;
+}
+
+// Their pictures (each its own uaUI document, the hotbar's markup): the cell under the cursor, pressed, lifted, the
+// one a lifted icon is over; their tips outside them
+void moreShow(State& s, const hb::Show& main, ULONGLONG now) {
+    const bool dragging = s.lift.dragging;
+    for (int b = 0; b < hb::kMore; ++b) {
+        const More& m = s.more[size_t(b)];
+        if (!m.shown) continue;
+        const int bar = b + 1;
+        hb::Show show;
+        show.hover = dragging || s.hoverBar != bar ? -1 : s.hover;
+        show.pressed = now < s.pressedUntil && s.pressedBar == bar ? s.pressed : -1;
+        show.tip = !dragging && s.hoverBar == bar && s.hover >= 0 && now - s.hoverSince >= kTipMs;
+        show.lifted = dragging && s.liftBar == bar ? s.lift.cell : -1;
+        show.over = dragging && s.hoverBar == bar ? s.hover : -1;
+        show.pad = main.pad;
+        show.sony = main.sony;
+        show.dropping = main.dropping;
+        show.delay = main.delay;
+        const std::string key =
+            std::to_string(int(m.shape)) + ';' + std::to_string(m.layout.x) + ',' + std::to_string(m.layout.y) + ';' +
+            std::to_string(m.layout.s) + ';' + std::to_string(show.hover) + ',' + std::to_string(show.pressed) +
+            (show.tip ? "t" : "") + ',' + std::to_string(show.lifted) + ',' + std::to_string(show.over) +
+            (show.pad ? (show.sony ? "S" : "X") : "") + (show.dropping ? "D" : "") + ';' +
+            std::to_string(int(show.delay * 40)) + ';' + cellsKey(m.cells, show) + '#' +
+            std::to_string(uistyle::generation());
+        uiFrame(ui(bar), m.layout, m.cells, s.row, show, key);
     }
 }
 
@@ -1428,6 +1771,14 @@ std::vector<barhint::Skill> barSkills() {
         const auto n = names.find(slot.id);
         out.push_back(barhint::Skill{slot.id, n != names.end() ? hb::spaced(n->second) : slot.id});
     }
+    const State& s = state();
+    if (s.more[size_t(hb::More::Own)].on)  // 3.0.27-beta.15 (idea 12): the own cells' skills - on a bar too
+        for (const std::string& v : s.own.slots) {
+            const hb::Slot slot = hb::slotOf(v);
+            if (slot.kind != hb::Slot::Kind::Skill || slot.id.empty()) continue;
+            const auto n = names.find(slot.id);
+            out.push_back(barhint::Skill{slot.id, n != names.end() ? hb::spaced(n->second) : slot.id});
+        }
     return out;
 }
 
@@ -1503,6 +1854,25 @@ void setDelayRing(bool on) {  // 3.0.11-beta.276
     s.delayRing = on;
 }
 
+// 3.0.27-beta.15 (RO Classic+ idea 12): [interface] hotbar_next, hotbar_third, hotbar_own and their shapes; hotbar_sets
+void setMore(bool next, bool third, bool own, const std::string& nextShape, const std::string& thirdShape,
+             const std::string& ownShape, bool sets) {
+    State& s = state();
+    const bool on[hb::kMore] = {next, third, own};
+    const std::string* shapes[hb::kMore] = {&nextShape, &thirdShape, &ownShape};
+    for (int b = 0; b < hb::kMore; ++b) {
+        More& m = s.more[size_t(b)];
+        const hb::Shape shape = hb::shapeOf(*shapes[b]);
+        if (on[b] != m.on || (on[b] && shape != m.shape))
+            LOG_INFO("hotbar: %s %s (%s)", kMoreNames[b], on[b] ? "on" : "off", hb::wordOf(shape));
+        m.on = on[b];
+        m.shape = shape;
+        hudedit::setPartOff(kMoreParts[b], !on[b]);  // no placeholder of a bar switched off
+    }
+    if (sets != s.setsOn) LOG_INFO("hotbar: [interface] hotbar_sets = %d (the gear sets' chips)", sets ? 1 : 0);
+    s.setsOn = sets;
+}
+
 void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool counts, unsigned codePage, double k,
            int targetWidth, int targetHeight) {
     State& s = state();
@@ -1530,6 +1900,7 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
         hide(s);
         return;
     }
+    if (s.more[size_t(hb::More::Own)].on) readOwns(s, codePage);  // 3.0.27-beta.15: the own cells' profile
     const float scale = uistyle::partScale(k) * hudedit::sizeOf(hudlayout::Part::Hotbar);  // 3.0.11-beta.75: its size
     s.k = float(k);
     s.scale = scale;
@@ -1568,29 +1939,34 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
             s.cells.back().pad = padOf(s.row * 9 + c);
         }
     }
-    s.hover = -1;
+    moreFrame(s, codePage, padOf);  // 3.0.27-beta.15 (idea 12): the more bars beside it
+    s.hover = s.hoverBar = s.hoverSet = -1;
     s.hoverToggle = false;
     int cx = 0, cy = 0;
     if (readHoverCursor(cx, cy)) {
-        const hb::Hit h = hb::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        if (h.part == hb::Part::Cell) s.hover = h.cell;
-        s.hoverToggle = h.part == hb::Part::Toggle;
+        const Under u = underOf(s, float(cx) * float(k), float(cy) * float(k));  // 3.0.27-beta.15: any of the bars
+        if (u.hit.part == hb::Part::Cell) {
+            s.hover = u.hit.cell;
+            s.hoverBar = u.bar;
+        }
+        s.hoverToggle = u.bar == 0 && u.hit.part == hb::Part::Toggle;
+        if (u.bar == 0 && u.hit.part == hb::Part::Set) s.hoverSet = u.hit.cell;
     }
     liftStep(s, now);  // 3.0.11-beta.147: a press on a cell's icon - lifted, let go unseen
     const bool dragging = s.lift.dragging;
     liftPaint(s);
-    if (s.hover != s.lastHover) {
+    if (s.hover != s.lastHover || s.hoverBar != s.lastHoverBar) {
         s.lastHover = s.hover;
+        s.lastHoverBar = s.hoverBar;
         s.hoverSince = now;
     }
     hb::Show show;
-    show.hover = dragging ? -1 : s.hover;
-    show.pressed = now < s.pressedUntil ? s.pressed : -1;
-    show.tip = !dragging && s.hover >= 0 && now - s.hoverSince >= kTipMs;
+    show.hover = dragging || s.hoverBar != 0 ? -1 : s.hover;
+    show.pressed = now < s.pressedUntil && s.pressedBar == 0 ? s.pressed : -1;
+    show.tip = !dragging && s.hoverBar == 0 && s.hover >= 0 && now - s.hoverSince >= kTipMs;
     show.hoverToggle = s.hoverToggle && !dragging;
-    show.lifted = dragging ? s.lift.cell : -1;  // 3.0.11-beta.147: its cell faded, the one under it outlined
-    show.over = dragging ? s.hover : -1;
+    show.lifted = dragging && s.liftBar == 0 ? s.lift.cell : -1;  // 3.0.11-beta.147: its cell faded, the one under it
+    show.over = dragging && s.hoverBar == 0 ? s.hover : -1;     // outlined
     show.pad = pad.shown;  // 3.0.11-beta.86
     show.dropping = windrag::now().kind == windrag::Kind::Item || windrag::now().kind == windrag::Kind::Skill;  // .110
     show.sony = pad.sony;
@@ -1598,6 +1974,17 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
     show.supplies = suppliesOf(s);     // 3.0.16-beta.8
     show.delay = s.delayRing ? skilldelaywin::left() : 0.0f;  // 3.0.11-beta.276: the delay after a skill
     show.profile = s.barStep == State::BarStep::Kept ? s.profile : 1;  // 3.0.11-beta.288
+    if (s.setsOn) {  // 3.0.27-beta.15 (idea 12: «кнопка комплекта экипировки на панели»): the gear sets' chips
+        equipwin::setsFrame(codePage);
+        for (int i = 0; i < hb::kSetChips; ++i) show.sets[size_t(i)] = hb::SetLook(equipwin::setLook(i));
+        show.hoverSet = dragging ? -1 : s.hoverSet;
+        if (show.hoverSet >= 0) {
+            const settings::Text tips[] = {settings::Text::HotbarSetEmptyTip, settings::Text::HotbarSetPutOnTip,
+                                           settings::Text::HotbarSetWornTip};
+            show.setTip = settings::fmt(say(tips[int(show.sets[size_t(show.hoverSet)])]),
+                                        {std::to_string(show.hoverSet + 1)});
+        }
+    }
     if (show.pad != s.padTold) {
         s.padTold = show.pad;
         LOG_INFO("hotbar: %s", show.pad ? (show.sony ? "the controller's buttons (PlayStation)"
@@ -1615,22 +2002,18 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
                       std::to_string(int(show.delay * 40)) + 'p' + std::to_string(show.profile) + ';';  // .276, .288
     for (const hb::Supply& x : show.supplies)  // 3.0.16-beta.8
         key += std::to_string(x.count) + '/' + std::to_string(x.dots) + (x.icon ? "i" : "") + ',';
-    for (size_t i = 0; i < s.cells.size(); ++i) {
-        const hb::Cell& c = s.cells[i];
-        key += c.key + '|' + c.name + '|' + std::to_string(c.level) + '|' + std::to_string(c.count) +
-               (c.icon ? "i" : "") + (c.low ? "l" : "") + (c.selected ? "s" : "") + (c.spHave < c.spNeed ? "d" : "") +
-               std::to_string(int(c.notHere)) + ',' + std::to_string(c.pad) + ',' + c.standing +
-               std::to_string(int(c.flash * 10)) + c.lack + ',' + std::to_string(int(c.combo * 24)) +
-               (c.ready ? "R" : "") + c.timerText + ',' + std::to_string(int(c.timer * 40)) +
-               ';';  // 3.0.11-beta.143: the flash in ten steps; .13 lacks, combo, ready; .22 the time left
-        if (int(i) == show.hover && show.tip)  // its tip's numbers
-            key += std::to_string(c.spNeed) + '/' + std::to_string(c.spHave) + ';';
+    if (s.setsOn) {  // 3.0.27-beta.15: the sets' chips
+        key += 'S';
+        for (const hb::SetLook l : show.sets) key += char('0' + int(l));
+        key += std::to_string(show.hoverSet) + ';';
     }
+    key += cellsKey(s.cells, show);
     if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()); drawn != s.key) {  // its grounds
         s.key = drawn;
     }
-    s.uiShown = uiFrame(s, show);
+    s.uiShown = uiFrame(ui(0), s.layout, s.cells, s.row, show, s.key);
     s.shown = true;
+    moreShow(s, show, now);  // 3.0.27-beta.15: the more bars' pictures
     block(s, game);
 }
 
@@ -1649,54 +2032,87 @@ void key(UINT m, WPARAM wp, LPARAM lp) {
     }
     if (cell < 0 || cell >= int(s.cells.size())) return;
     s.pressed = cell;
+    s.pressedBar = 0;
     s.pressedUntil = GetTickCount64() + kPressMs;
 }
 
 void padUsed(int slot) {
     State& s = state();
     if (!s.shown || slot < 0) return;
-    for (int cell = 0; cell < int(s.cells.size()); ++cell) {
-        if (hb::gameSlot(s.mode, s.row, cell) != slot) continue;
-        s.pressed = cell;
-        s.pressedUntil = GetTickCount64() + kPressMs;
-        return;
+    for (int bar = 0; bar < kBars; ++bar) {  // 3.0.27-beta.15: its cell on whichever bar shows it
+        if (!barShown(s, bar)) continue;
+        for (int cell = 0; cell < int(cellsOf(s, bar).size()); ++cell) {
+            if (slotAt(s, bar, cell) != slot) continue;
+            s.pressed = cell;
+            s.pressedBar = bar;
+            s.pressedUntil = GetTickCount64() + kPressMs;
+            return;
+        }
     }
 }
 
 bool drop(int x, int y, uint32_t drag) {
     State& s = state();
     if (!s.shown || s.k <= 0) return false;
-    const hb::Hit h = hb::hitTest(s.layout, float(x) * s.k - float(s.layout.x), float(y) * s.k - float(s.layout.y));
-    if (h.part != hb::Part::Cell || h.cell < 0 || h.cell >= int(s.cells.size())) return false;
+    const Under u = underOf(s, float(x) * s.k, float(y) * s.k);  // 3.0.27-beta.15: any of the bars
+    if (u.bar < 0 || u.hit.part != hb::Part::Cell) return false;
+    const int slot = slotAt(s, u.bar, u.hit.cell);
+    const std::string key = keyOf(s, u.hit.cell, u.bar);
     const uint32_t bar = gameBar();
-    if (!bar || read32(read32(bar) + kDropSlot) != kBarDrop) {
+    if (slot < 0 || !bar || read32(read32(bar) + kDropSlot) != kBarDrop) {
         LOG_INFO("hotbar: a drop on the cell %s not taken - the game's bar is not where this build has it",
-                 s.cells[size_t(h.cell)].key.c_str());
+                 key.c_str());
         return false;
     }
-    uint8_t row = 0;  // the battle mode: the cell's row for the drop's while, the one shown back after
-    readGame(kRow, &row, 1);
-    const uint8_t want = s.mode == hb::Mode::Battle ? uint8_t(hb::gameRow(h.cell / 9)) : row;
-    SIZE_T n = 0;
-    if (want != row) WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(uintptr_t(kRow)), &want, 1, &n);
-    reinterpret_cast<DropFn>(uintptr_t(kBarDrop))(bar, kCellX0 + kCellW * (h.cell % 9) + kCellW / 2, kCellY, drag);
-    if (want != row) WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(uintptr_t(kRow)), &row, 1, &n);
     s.readAt = 0;  // its slots read again at once
-    LOG_INFO("hotbar: a drop on the cell %s (the game's row %d) given to the game's bar as on its own cell",
-             s.cells[size_t(h.cell)].key.c_str(), int(want) + 1);
+    if (slot < kSlots) {
+        dropGame(bar, slot, drag);
+        LOG_INFO("hotbar: a drop on the cell %s (the game's slot %d) given to the game's bar as on its own cell",
+                 key.c_str(), slot);
+        return true;
+    }
+    // 3.0.27-beta.15 (idea 12): an own cell - the game's bar takes it on F9 of the row shown for the while, what it
+    // made of it moved into the cell, the bar put back
+    if (!s.barsCan) {
+        LOG_INFO("hotbar: a drop on the cell %s not taken - the game's bar setters are not this build's", key.c_str());
+        return false;
+    }
+    const hb::Bar before = barNow();
+    const int at = scratchSlot();
+    hb::Bar scratch = before;
+    for (int j = at / 9 * 9; j < at / 9 * 9 + 9; ++j) {  // its row empty for the while: no twin the setters refuse
+        scratch.slots[size_t(j)].clear();
+        scratch.levels[size_t(j)] = 0;
+    }
+    putBar(scratch);
+    dropGame(bar, at, drag);
+    const hb::Bar after = barNow();
+    putBar(before);
+    const std::string& value = after.slots[size_t(at)];
+    if (value.empty()) {
+        LOG_INFO("hotbar: a drop on the cell %s - the game's bar took nothing of it", key.c_str());
+        return true;
+    }
+    s.own.slots[size_t(slot - kSlots)] = value;
+    s.own.levels[size_t(slot - kSlots)] = after.levels[size_t(at)];
+    keepOwn(s);
+    LOG_INFO("hotbar: a drop on the cell %s - %s kept there (taken by the game's bar on F9 of the row, put back)",
+             key.c_str(), value.c_str());
     return true;
 }
 
 void draw(FrameRecord& record, gpu::Renderer&) {
     State& s = state();
-    if (!s.shown) ui().doc.show(false);  // 3.0.18-beta.21
+    for (int b = 0; b < kBars; ++b)  // 3.0.18-beta.21; 3.0.27-beta.15: the more bars' pictures too
+        if (!barShown(s, b)) ui(b).doc.show(false);
     const bool byUaui = s.uiShown && s.shown;  // uaUI draws the bar; the lifted icon stays this part's
     if (!s.shown || s.k <= 0 || !byUaui) return;  // the old edition (its picture) gone: uaUI draws the bar
     int cursor = -1, cx = 0, cy = 0;  // under the game's own cursor, as the minimap
     if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
     if (s.lift.dragging && s.liftPicture.width > 0) {  // 3.0.11-beta.147: the lifted icon, its middle at the pointer
-        const int x = s.layout.x + int(std::lround(s.liftX)) - s.liftPicture.width / 2;
-        const int y = s.layout.y + int(std::lround(s.liftY)) - s.liftPicture.height / 2;
+        const hb::Layout& L = layoutOf(s, s.liftBar);
+        const int x = L.x + int(std::lround(s.liftX)) - s.liftPicture.width / 2;
+        const int y = L.y + int(std::lround(s.liftY)) - s.liftPicture.height / 2;
         carryicon::put(s.liftPicture, s.liftTexture, s.liftTexW, s.liftTexH, s.liftUpload, x, y, s.k);  // .91
     }
     if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
@@ -1704,10 +2120,10 @@ void draw(FrameRecord& record, gpu::Renderer&) {
 
 // 3.0.11-beta.289 (the owner's feature 21: «Teleport 1-го рівня з панелі»): the wheel over a skill's cell - the level
 // it is used at, 1 .. the one learned (the game's own per cell, its S_SKILL_USE_LEVEL; Teleport at 1 warps at once
-// on uaRO - skip_teleport_lv1_menu), set by the game's setter as its loader sets it
-void wheelLevel(State& s, int cell, int step) {
-    const int slot = hb::gameSlot(s.mode, s.row, cell);
-    if (slot < 0 || slot >= kSlots) return;
+// on uaRO - skip_teleport_lv1_menu), set by the game's setter as its loader sets it; 3.0.27-beta.15: an own cell's
+// its own (kept in its file)
+void wheelLevel(State& s, int slot, int step, const std::string& name) {
+    if (slot < 0 || slot >= hb::kAllSlots) return;
     Slot& at = s.slots[slot];
     if (at.what.kind != hb::Slot::Kind::Skill || at.skillId <= 0) return;
     const auto learned = s.skills.find(at.skillId);
@@ -1715,21 +2131,27 @@ void wheelLevel(State& s, int cell, int step) {
     if (most <= 1) return;
     const int now = at.level > 0 ? at.level : most, want = std::clamp(now + step, 1, most);
     if (want == now) return;
-    static const int can = sameCode(kSetLevel, kSetLevelCode, sizeof kSetLevelCode) ? 1 : 0;
-    if (!can) {
-        if (s.levelTold++ < 3) LOG_INFO("hotbar: the game's level setter is not this build's - no level by the wheel");
-        return;
+    if (slot >= kSlots) {
+        s.own.levels[size_t(slot - kSlots)] = want;
+        keepOwn(s);
+    } else {
+        static const int can = sameCode(kSetLevel, kSetLevelCode, sizeof kSetLevelCode) ? 1 : 0;
+        if (!can) {
+            if (s.levelTold++ < 3)
+                LOG_INFO("hotbar: the game's level setter is not this build's - no level by the wheel");
+            return;
+        }
+        uint8_t row = 0;
+        readGame(kRow, &row, 1);
+        write8(kRow, uint8_t(slot / 9));
+        reinterpret_cast<SetLevelFn>(uintptr_t(kSetLevel))(kSession, want, slot);
+        write8(kRow, row < 3 ? row : 0);
+        if (const uint32_t window = gameBar())
+            reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kRefreshMsg, 0, 0, 0);
     }
-    uint8_t row = 0;
-    readGame(kRow, &row, 1);
-    write8(kRow, uint8_t(slot / 9));
-    reinterpret_cast<SetLevelFn>(uintptr_t(kSetLevel))(kSession, want, slot);
-    write8(kRow, row < 3 ? row : 0);
-    if (const uint32_t window = gameBar())
-        reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kRefreshMsg, 0, 0, 0);
     at.level = want;
     s.key.clear();
-    if (s.levelTold++ < 20) LOG_INFO("hotbar: %s used at level %d now (the wheel)", nameOf(s, cell), want);
+    if (s.levelTold++ < 20) LOG_INFO("hotbar: %s used at level %d now (the wheel)", name.c_str(), want);
 }
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
@@ -1739,28 +2161,38 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     if (!button && m != WM_MOUSEWHEEL) return false;
     float tx = 0, ty = 0;  // 3.0.11-beta.43: where the game's cursor stands, as the hover
     if (!pointerInTarget(game, m, lp, s.k, s.targetW, s.targetH, tx, ty)) return false;
-    const hb::Hit h = hb::hitTest(s.layout, tx - float(s.layout.x), ty - float(s.layout.y));
-    if (h.part == hb::Part::None) return false;
-    const bool filled = h.part == hb::Part::Cell && h.cell >= 0 && h.cell < int(s.cells.size()) &&
-                        !s.cells[size_t(h.cell)].name.empty();
+    const Under u = underOf(s, tx, ty);  // 3.0.27-beta.15: any of the bars
+    if (u.bar < 0) return false;
+    const hb::Hit& h = u.hit;
+    const std::vector<hb::Cell>& cells = cellsOf(s, u.bar);
+    const bool filled =
+        h.part == hb::Part::Cell && h.cell >= 0 && h.cell < int(cells.size()) && !cells[size_t(h.cell)].name.empty();
+    const hb::Layout& L = layoutOf(s, u.bar);
     if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) {
         if (h.part == hb::Part::Toggle) {  // 3.0.11-beta.147: the battle mode's button
             toggleBattle(s, s.codePage);
+        } else if (h.part == hb::Part::Set) {  // 3.0.27-beta.15: a gear set's chip - put on (an empty one: kept)
+            equipwin::setClick(h.cell, false);
         } else if (filled) {  // 3.0.11-beta.147: used when let go - or lifted, held and moved
-            hb::press(s.lift, h.cell, tx - float(s.layout.x), ty - float(s.layout.y), GetTickCount64());
-            s.liftSlot = hb::gameSlot(s.mode, s.row, h.cell);
+            hb::press(s.lift, h.cell, tx - float(L.x), ty - float(L.y), GetTickCount64());
+            s.liftBar = u.bar;
+            s.liftSlot = slotAt(s, u.bar, h.cell);
             s.liftReal = buttonDown();
             s.liftUpSince = 0;
             s.pressed = h.cell;
+            s.pressedBar = u.bar;
             s.pressedUntil = ~0ULL;  // shown pressed while held
             s.key.clear();
         }
     } else if (m == WM_MOUSEWHEEL && filled) {  // 3.0.11-beta.289: a skill's level to use, 1 .. learned
-        wheelLevel(s, h.cell, GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 1 : -1);
+        wheelLevel(s, slotAt(s, u.bar, h.cell), GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 1 : -1, nameOf(s, h.cell, u.bar));
+    } else if (m == WM_RBUTTONDOWN && h.part == hb::Part::Set) {  // 3.0.27-beta.15: what is worn kept into the set
+        equipwin::setClick(h.cell, true);
     } else if (m == WM_RBUTTONDOWN && filled) {  // 3.0.11-beta.147: its card, the game's own
-        const bool shownCard = card(s, h.cell);
+        const bool shownCard = cardSlot(s, slotAt(s, u.bar, h.cell));
         if (s.cardsTold++ < 10)
-            LOG_INFO("hotbar: the cell %s (%s) right-clicked - %s", keyOf(s, h.cell), nameOf(s, h.cell),
+            LOG_INFO("hotbar: the cell %s (%s) right-clicked - %s", keyOf(s, h.cell, u.bar).c_str(),
+                     nameOf(s, h.cell, u.bar),
                      shownCard ? "its card shown by the game's bar (its right click)"
                                : "no card - the game's bar is not where this build has it");
     }
@@ -1772,9 +2204,10 @@ bool ownsPress(HWND game, LPARAM lp) {
     const State& s = state();
     float tx = 0, ty = 0;
     if (!s.shown || !pointerInTarget(game, WM_LBUTTONDOWN, lp, s.k, s.targetW, s.targetH, tx, ty)) return false;
-    const hb::Hit h = hb::hitTest(s.layout, tx - float(s.layout.x), ty - float(s.layout.y));
-    return h.part == hb::Part::Cell && h.cell >= 0 && h.cell < int(s.cells.size()) &&
-           !s.cells[size_t(h.cell)].name.empty();
+    const Under u = underOf(s, tx, ty);  // 3.0.27-beta.15: any of the bars
+    if (u.bar < 0 || u.hit.part != hb::Part::Cell) return false;
+    const std::vector<hb::Cell>& cells = cellsOf(s, u.bar);
+    return u.hit.cell >= 0 && u.hit.cell < int(cells.size()) && !cells[size_t(u.hit.cell)].name.empty();
 }
 
 bool held(HWND game, UINT m, WPARAM, LPARAM lp, LRESULT& result) {
@@ -1785,11 +2218,11 @@ bool held(HWND game, UINT m, WPARAM, LPARAM lp, LRESULT& result) {
     if (m == WM_LBUTTONUP) {
         float tx = 0, ty = 0;
         if (pointerInTarget(game, m, lp, s.k, s.targetW, s.targetH, tx, ty))
-            finish(s, tx - float(s.layout.x), ty - float(s.layout.y));
+            finish(s, tx, ty);  // 3.0.27-beta.15: the target's point (any of the bars)
         else
             s.lift = hb::Lift{};
     } else if (m == WM_RBUTTONDOWN && s.lift.dragging) {  // a right click while it is lifted: put back
-        LOG_INFO("hotbar: the cell %s put back (a right click while lifted)", keyOf(s, s.lift.cell));
+        LOG_INFO("hotbar: the cell %s put back (a right click while lifted)", keyOf(s, s.lift.cell, s.liftBar).c_str());
         s.lift = hb::Lift{};
         s.key.clear();
     }
@@ -1833,18 +2266,22 @@ std::vector<uagfx::padcarry::Place> cellPlaces() {  // 3.0.11-beta.121
     if (!s.shown) return out;
     uint8_t row = 0;
     readGame(kRow, &row, 1);
-    for (size_t i = 0; i < s.layout.cells.size(); ++i) {
-        const panel::Box& b = s.layout.cells[i];
-        const int slot = hb::gameSlot(s.mode, int(row), int(i));
-        if (slot < 0 || slot >= kSlots) continue;
-        uagfx::padcarry::Place p;
-        p.to = uagfx::padcarry::To::Cell;
-        p.index = slot;
-        p.x = float(s.layout.x) + b.x;
-        p.y = float(s.layout.y) + b.y;
-        p.w = b.w;
-        p.h = b.h;
-        out.push_back(p);
+    for (int bar = 0; bar < kBars; ++bar) {  // 3.0.27-beta.15 (idea 12): the more bars' game slots too
+        if (!barShown(s, bar)) continue;
+        const hb::Layout& L = layoutOf(s, bar);
+        for (size_t i = 0; i < L.cells.size(); ++i) {
+            const panel::Box& b = L.cells[i];
+            const int slot = bar == 0 ? hb::gameSlot(s.mode, int(row), int(i)) : slotAt(s, bar, int(i));
+            if (slot < 0 || slot >= kSlots) continue;
+            uagfx::padcarry::Place p;
+            p.to = uagfx::padcarry::To::Cell;
+            p.index = slot;
+            p.x = float(L.x) + b.x;
+            p.y = float(L.y) + b.y;
+            p.w = b.w;
+            p.h = b.h;
+            out.push_back(p);
+        }
     }
     return out;
 }

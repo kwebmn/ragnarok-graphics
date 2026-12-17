@@ -45,6 +45,13 @@ bool moving();  // 3.0.11-beta.111: its title dragged now (docked with the other
 // the target (none while it is not shown); a thing of the bag (its place) put on in a slot - at the slot's own bit
 // when it goes there (an accessory left or right), as the game's window wears it; false: no such thing
 std::vector<uagfx::padcarry::Place> slotPlaces();
+// 3.0.27-beta.15 (RO Classic+ idea 12: «кнопка комплекта экипировки на панели»): the sets 1-3 for the hotbar's chips
+// ([interface] hotbar_sets) - one's look (0 none kept, 1 kept, 2 all of it worn now); a click on one (an empty one
+// keeps what is worn, a kept one is put on, `keep`: what is worn kept into it); setsFrame each frame the chips show -
+// «Спорядження» closed, the sets read and put on from here (a thing a step), what came of it told in the chat
+int setLook(int set);
+void setClick(int set, bool keep);
+void setsFrame(unsigned codePage);
 bool wearThing(int bagIndex, int slot);
 
 }  // namespace uagfx::win::equipwin

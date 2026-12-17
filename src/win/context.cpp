@@ -1536,6 +1536,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     hotbarwin::setPotionWarn(ui.potionWarn);  // 3.0.11-beta.281
     hotbarwin::setSupplies(config.hotbarSupplies);  // 3.0.16-beta.8
     hotbarwin::setNeeds(config.skillNeeds, config.comboWindow);  // 3.0.16-beta.13
+    hotbarwin::setMore(config.hotbarNext, config.hotbarThird, config.hotbarOwn, config.hotbarNextShape,
+                       config.hotbarThirdShape, config.hotbarOwnShape, config.hotbarSets);  // 3.0.27-beta.15
     upkeepwatch::setOn(config.brokenGear, config.petHunger);
     hotbarwin::frame(window, ui.hotbar, config.hotbarPerCharacter, ui.padHints, config.hotbarAmmo,
                      ui.groundCounts, gameCodePage(config), pk, pw, ph);  // .125 the ammo's pill, .143 the walls

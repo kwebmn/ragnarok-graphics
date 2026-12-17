@@ -1,9 +1,11 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
+#include "core/hotbar_bars.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::hotbar {
@@ -80,9 +82,16 @@ struct Layout {
     std::vector<panel::Box> rowLabels;  // battle: each shown row's number
     panel::Box tipRoom;               // over the glass (under it when `below`)
     bool below = false;               // 3.0.12-beta.2: the tips and the ammo's pill under the glass
+    // 3.0.27-beta.15 (RO Classic+ idea 12): the gear sets' chips beside the toggle (none: [interface] hotbar_sets
+    // off); a more bar's tips outside its picture (the picture its glass alone) - `tipSide` 0 over it (under it when
+    // `below`), -1 left of it, +1 right of it; `screen` the target in the picture's pixels (a tip kept on it)
+    std::vector<panel::Box> sets;
+    bool outside = false;
+    int tipSide = 0;
+    panel::Box screen;
 };
-// Its bottom middle at (centreX, bottom) in the target
-Layout layout(Mode mode, int centreX, int bottom, float scale);
+// Its bottom middle at (centreX, bottom) in the target; 3.0.27-beta.15: `sets` - the gear sets' chips past the toggle
+Layout layout(Mode mode, int centreX, int bottom, float scale, bool sets = false);
 // 3.0.12-beta.2 (a player's wish: «вікно запасу стріл перемістити вниз від скілів»; the owner: «если плашка навыков
 // вверху то стрелы надо вниз, а если внизу то вверху стрелы»): the same picture, the glass at its top and the room for
 // the tips and the ammo's pill under it - a bar in the screen's upper half goes up to the edge
@@ -95,7 +104,7 @@ struct Settle {
     bool settled(bool over, uint64_t nowMs, uint64_t afterMs);
 };
 
-enum class Part : uint8_t { None, Cell, Toggle, Body };
+enum class Part : uint8_t { None, Cell, Toggle, Body, Set };  // 3.0.27-beta.15: Set - a gear set's chip (its cell)
 struct Hit {
     Part part = Part::None;
     int cell = -1;
@@ -143,6 +152,11 @@ struct AmmoWarn {
 };
 
 // What the mouse and the keys do to it now
+// 3.0.27-beta.15 (RO Classic+ idea 12: «кнопка комплекта экипировки на панели»): [interface] hotbar_sets - the gear
+// sets 1-3 («Спорядження»'s, core/equip_sets) as chips past the battle mode's button: none kept there, kept, worn now
+constexpr int kSetChips = 3;
+enum class SetLook : uint8_t { Empty, Kept, Worn };
+
 struct Show {
     int hover = -1;          // the cell under the cursor: its backing lighter, its edge 20 %
     int pressed = -1;        // 3.0.11-beta.45: the cell pressed (a click, its key): 1 px down, its backing darker
@@ -159,6 +173,9 @@ struct Show {
     // 3.0.11-beta.276 (the owner's feature 7): the delay after a skill - its share left (0 none) darkening every
     // skill's cell clockwise from twelve, as the buffs' sweep
     float delay = 0;
+    std::array<SetLook, kSetChips> sets{};  // 3.0.27-beta.15: the gear sets' chips, the one hovered and its tip
+    int hoverSet = -1;
+    std::string setTip;
     int profile = 1;  // 3.0.11-beta.288 (the owner's feature 20): the bar's profile - past the first its number by the
                       // toggle
 };
@@ -198,8 +215,15 @@ struct PillView {
     int dots = 0, lit = 0;
     float dot = 7, dotGap = 3;
 };
+struct SetView {  // 3.0.27-beta.15: a gear set's chip - its number, its look, under the cursor
+    panel::Box box;
+    std::string text;
+    SetLook look = SetLook::Empty;
+    bool hot = false;
+};
 struct View {
     std::vector<CellView> cells;
+    std::vector<SetView> sets;  // 3.0.27-beta.15
     Plate row, f12, chip, hint;
     std::vector<Plate> rowLabels;
     bool battle = false;
@@ -209,6 +233,28 @@ struct View {
     Plate toggleTip, profile;
 };
 View view(const Layout& L, const std::vector<Cell>& cells, int row, const Show& show, const Texts& t);
+
+// 3.0.27-beta.15 (RO Classic+ idea 12: «Несколько панелей умений: до 4, всего 40 ячеек, у каждой форма и место»): up
+// to three more bars beside this one - the game's next row and its third ([interface] hotbar_next, hotbar_third: the
+// rows F12 would bring, at a click) and the 13 own cells ([interface] hotbar_own; core/hotbar_bars Own): 27 + 13 =
+// 40. Each its shape ([interface] hotbar_*_shape: a row, a column, a block) and its place («Розміщення інтерфейсу»)
+enum class Shape : uint8_t { Row, Column, Block };
+Shape shapeOf(const std::string& word);  // "row", "column", "block" (any other word a row)
+const char* wordOf(Shape shape);
+enum class More : uint8_t { Next, Third, Own, kCount };
+constexpr int kMore = int(More::kCount);
+// The slots a more bar shows (0-26 the game's, 27-39 own): the row after the one in use, the one after that, the own
+// cells; the battle mode's bar has the three rows - their bars none then
+std::vector<int> moreSlots(More bar, int rowInUse, Mode mode);
+// A more bar's picture: its glass alone with its cells by the shape (one row; one column; a block of rows 3 wide for
+// 9 cells, 5 for 13), the normal mode's cells; its tips outside it (Layout::outside)
+Layout moreLayout(Shape shape, int cells, float scale);
+// Where its tips go, the picture placed (x, y): over it (under it in the screen's upper half), a column's beside it
+// toward the screen's middle; the screen in the picture's pixels (kept on it)
+void tipsBy(Layout& L, Shape shape, int targetW, int targetH);
+// Its place while the player has not moved it, by the bar before it (that one's glass in the target): a row over it,
+// middles level; a column or a block right of it, bottoms level (no room there - over it); its top left
+void besideOf(const Layout& L, Shape shape, const panel::Box& before, int targetW, int targetH, int& x, int& y);
 
 // The game's tables of a key and its words a line (data\skillnametable.txt "AC_DOUBLE#Double_Strafe#",
 // data\idnum2itemdisplaynametable.txt and idnum2itemresnametable.txt "501#Red_Potion#"); the "//" lines skipped

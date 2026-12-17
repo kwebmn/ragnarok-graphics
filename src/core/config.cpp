@@ -324,7 +324,8 @@ Config classicLook(Config c) {
                     &c.headBarTicks,     &c.headBarHideFull,  &c.targetOfTarget,   &c.bossFrame,
                     &c.shortNumbers,     &c.missHidden,       &c.partyFrames,      &c.gearBonuses,
                     &c.ownColours,  // 3.0.27-beta.14 (idea 13)
-                    &c.layoutGrid,       &c.layoutPlaceholders, &c.padLayout,     &c.padBigger})  // (idea 11)
+                    &c.layoutGrid,       &c.layoutPlaceholders, &c.padLayout,     &c.padBigger,  // (idea 11)
+                    &c.hotbarNext,       &c.hotbarThird,      &c.hotbarOwn,        &c.hotbarSets})  // (idea 12)
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -704,6 +705,20 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.view3dButtons);
         } else if (key == "interface.hotbar_supplies") {  // 3.0.16-beta.8: gems, stones, spheres over the hotbar
             setBool(val, c.hotbarSupplies);
+        } else if (key == "interface.hotbar_next") {  // 3.0.27-beta.15 (idea 12): the more bars, the sets' chips
+            setBool(val, c.hotbarNext);
+        } else if (key == "interface.hotbar_third") {
+            setBool(val, c.hotbarThird);
+        } else if (key == "interface.hotbar_own") {
+            setBool(val, c.hotbarOwn);
+        } else if (key == "interface.hotbar_sets") {
+            setBool(val, c.hotbarSets);
+        } else if (key == "interface.hotbar_next_shape" || key == "interface.hotbar_third_shape" ||
+                   key == "interface.hotbar_own_shape") {  // a word not known: a row
+            std::string& shape = key == "interface.hotbar_next_shape"    ? c.hotbarNextShape
+                                 : key == "interface.hotbar_third_shape" ? c.hotbarThirdShape
+                                                                         : c.hotbarOwnShape;
+            shape = val == "column" || val == "block" ? val : "row";
         } else if (key == "interface.skill_needs") {  // 3.0.16-beta.13
             setBool(val, c.skillNeeds);
         } else if (key == "interface.combo_window") {

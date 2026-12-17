@@ -34,10 +34,11 @@ bool unhex(const std::string& h, std::string& out) {
     return true;
 }
 
-}  // namespace
-
-Bars parseBars(const std::string& text) {
-    Bars out;
+// A file's lines, each «<the name's hex>\t» and N cells «<the value's hex>,<level>» («-,0» none): by the name, the
+// lines with N cells it can read (3.0.27-beta.15: the bars' 27 and the own cells' 13 alike)
+template <size_t N, class Cells>
+std::map<std::string, Cells> parseLines(const std::string& text) {
+    std::map<std::string, Cells> out;
     std::istringstream in(text);
     std::string line;
     while (std::getline(in, line)) {
@@ -45,40 +46,48 @@ Bars parseBars(const std::string& text) {
         std::istringstream cells(line);
         for (std::string f; std::getline(cells, f, '\t');) fields.push_back(f);
         std::string name;
-        if (fields.size() != size_t(kBarSlots) + 1 || !unhex(fields[0], name) || name.empty()) continue;
-        Bar bar;
+        if (fields.size() != N + 1 || !unhex(fields[0], name) || name.empty()) continue;
+        Cells bar;
         bool ok = true;
-        for (int j = 0; j < kBarSlots && ok; ++j) {  // "<hex>,<level>" or "-,0"
-            const std::string& f = fields[size_t(j) + 1];
+        for (size_t j = 0; j < N && ok; ++j) {  // "<hex>,<level>" or "-,0"
+            const std::string& f = fields[j + 1];
             const size_t comma = f.find(',');
             if (comma == std::string::npos) {
                 ok = false;
                 break;
             }
             const std::string value = f.substr(0, comma);
-            if (value != "-" && !unhex(value, bar.slots[size_t(j)])) ok = false;
-            if (bar.slots[size_t(j)] == "nothing") bar.slots[size_t(j)].clear();
-            bar.levels[size_t(j)] = std::atoi(f.c_str() + comma + 1);
+            if (value != "-" && !unhex(value, bar.slots[j])) ok = false;
+            if (bar.slots[j] == "nothing") bar.slots[j].clear();
+            bar.levels[j] = std::atoi(f.c_str() + comma + 1);
         }
         if (ok) out[name] = bar;
     }
     return out;
 }
 
-std::string barsText(const Bars& bars) {
+template <size_t N, class Cells>
+std::string linesOf(const std::map<std::string, Cells>& bars) {
     std::string out;
     for (const auto& [name, bar] : bars) {
         out += hex(name);
-        for (int j = 0; j < kBarSlots; ++j) {
-            const std::string& v = bar.slots[size_t(j)];
+        for (size_t j = 0; j < N; ++j) {
+            const std::string& v = bar.slots[j];
             out += '\t';
             out += v.empty() || v == "nothing" ? "-" : hex(v);
-            out += ',' + std::to_string(bar.levels[size_t(j)]);
+            out += ',' + std::to_string(bar.levels[j]);
         }
         out += '\n';
     }
     return out;
 }
+
+}  // namespace
+
+Bars parseBars(const std::string& text) { return parseLines<size_t(kBarSlots), Bar>(text); }
+std::string barsText(const Bars& bars) { return linesOf<size_t(kBarSlots), Bar>(bars); }
+Owns parseOwns(const std::string& text) { return parseLines<size_t(kOwnCells), Own>(text); }  // 3.0.27-beta.15
+std::string ownsText(const Owns& owns) { return linesOf<size_t(kOwnCells), Own>(owns); }
 
 int dropUnlearned(Bar& bar, const std::set<std::string>& learned) {
     int dropped = 0;

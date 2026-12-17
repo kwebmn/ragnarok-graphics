@@ -37,6 +37,9 @@ void setPerChar(bool on);
 // controller's side ([interface] pad_layout and core/pad_layout's side: its own layout, kept while arranging)
 void setLayoutOptions(bool grid, int gridStep, bool placeholders);
 void setPadSide(bool on);
+// 3.0.27-beta.15 (RO Classic+ idea 12): a part switched off in the settings (a more skill bar) - framed as a
+// placeholder never
+void setPartOff(hudlayout::Part part, bool off);
 bool arranging();  // framed, or a part dragged or sized: the side it began on is kept
 // The layout in use into a file of uaro-graphics\ui\layouts and [interface] layout_file = its name: the name, ""
 // when it could not be written; a file there (a friend's too) as the layout in use
