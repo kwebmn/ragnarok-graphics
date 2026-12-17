@@ -1136,3 +1136,25 @@ TEST(outskirts_no_crack_where_two_quad_sizes_meet) {
     CHECK(cracks == 0);
     CHECK(most < 0.01f);
 }
+
+// 3.0.27-beta.35 (TestHD 18.12 over gef_fild13 on .33: a thin step running diagonally off a corner of the ring's land
+// where it meets the lake - the far ground eased smooth there since .33, the land past the ring not): the land eased
+// to the ring's edge without a crease up a concave corner's bisector - the nearest edge's height jumped there
+TEST(outskirts_the_land_by_a_corner_of_the_ring_smooth) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20
+    outskirts::Options o;
+    o.relief = false;
+    // the ring's land round a corner at 40, 40: east of it at -80, south of it at +10 (up is -y)
+    o.covered = [](int x, int y) { return x >= 40 || y >= 40; };
+    o.ringHeight = [](int x, int y) { return x >= 40 ? -80.0f : y >= 40 ? 10.0f : std::nanf(""); };
+    CHECK(outskirts::heightAt(g, o, 39.0f, 20.0f) < -70.0f);  // by each edge its height
+    CHECK(outskirts::heightAt(g, o, 20.0f, 39.0f) > 0.0f);
+    float most = 0.0f;
+    for (int y = 26; y < 40; ++y)
+        for (int x = 26; x < 40; ++x) {
+            const float h = outskirts::heightAt(g, o, float(x), float(y));
+            most = std::max({most, std::fabs(h - outskirts::heightAt(g, o, float(x + 1), float(y))),
+                             std::fabs(h - outskirts::heightAt(g, o, float(x), float(y + 1)))});
+        }
+    CHECK(most < 12.0f);  // from the nearest edge alone: a step up the bisector
+}
