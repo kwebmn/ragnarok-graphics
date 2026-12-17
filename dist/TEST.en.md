@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.33 — what's new · 2026-12-18
+
+- Fixed: in winter the snow lay only within some 1200 units round the camera, and the land beyond — the far maps and the far part of the neighbouring ones — stayed green, though everything near and on the horizon was white. The snow read the depth of the near and the far land differently and took the far land for a wall. Now the snow lies far off too. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «Snow in winter».
+- Fixed: in the 3D view a thin straight crease ran from a corner of the neighbouring maps over the far land — for example north-east from the corner where the land under Geffen's south wall meets the lake. The far land is fitted to the height of the neighbouring maps' edge, and at an inner corner that fitting jumped from one side to the other. Now it is smooth. By count over the 74 maps with neighbours, such steps over 20 went from 6520 to 4321, over 50 from 198 to 25. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.32 — what's new · 2026-12-18
 
 - Fixed: in the 3D view, where a far map's lake meets a neighbouring map's lake, a straight black line or a step stood along the water — for example on the lake south of Geffen, east of the town, seen from gef_fild13. Each far map was lifted to our map on its own, and one map's water could end up 20 units above the other's. Now a far map whose water meets the ring's water is laid, with its land, at that water's level, and the lake goes on as one. By count over the 74 maps with neighbours, such meetings with a step over 8 went from 3273 to 182, and walls of far water over land from 131 to 14. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
