@@ -21,8 +21,13 @@ namespace uagfx::outskirts {
 // a curtain.
 // 3.0.20-beta.31: where the edge lies under the map's water its bed, flat under the level (seaFrame's sea over it)
 // 3.0.24-beta.78 (the far land bent under the horizon a vertex at a time): the sea's frame in tiles of this many cells
-// at most - a quad as wide as the frame stayed flat across the bend
+// at most - a quad as wide as the frame stayed flat across the bend; 3.0.27-beta.27: at its multiples from the map's
+// corner (a box's tiles' corners where the next box's are)
 constexpr int kSeaTile = 64;
+// 3.0.27-beta.27 (TestHD 17.12: thin dark lines along the neighbours' water, gone with [view3d] world_bend 0): each
+// tile's side on its box's outline (where anything else meets the frame) in pieces of this many cells at most, at
+// the multiples of it - the bend's slit between two edges k L^2 / 4 by the longer: 1/16 of a tile's
+constexpr int kSeaEdge = 16;
 constexpr int kRing = 320;        // cells off the edges (the 3D view's farthest sight some 3200 units)
 constexpr int kChunkCells = 32;
 constexpr int kWindow = 6;        // cells round a point of the edge it is smoothed over

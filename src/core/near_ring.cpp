@@ -2035,9 +2035,9 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
     // 3.0.24-beta.99 (a dashed slit along payon's river seam): its cells touching our map a quad each, flat - a corner
     // at every cell's on the seam, for the renderer to wave as the game waves its own water there
     std::vector<uint8_t> byOurs(size_t(w) * size_t(h), 0);
+    int fx = 0, fy = 0;  // its first cell in ours
+    firstCell(ours, p, fx, fy);
     {
-        int fx = 0, fy = 0;
-        firstCell(ours, p, fx, fy);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 if (!wet[at(x, y)]) continue;
@@ -2052,9 +2052,16 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
     float ox = 0, oz = 0;
     offsetOf(ours, p, ox, oz);
     const float half[2] = {float(w) / 2.0f, float(h) / 2.0f}, y = level + p.lift;
-    for (int cy0 = 0; cy0 < h; cy0 += kWaterChunk)
-        for (int cx0 = 0; cx0 < w; cx0 += kWaterChunk) {
-            const int cx1 = std::min(cx0 + kWaterChunk, w), cy1 = std::min(cy0 + kWaterChunk, h);
+    // 3.0.27-beta.27: its chunks' and blocks' lines at the multiples in our cells (as the sea's frame's tiles and cuts:
+    // outskirts::kSeaTile, kSeaEdge) - the corners of both on the same places along its edge
+    const auto lineAfter = [](int first, int v, int m) {  // its next cell past v on a line of ours
+        const int c = first + v;
+        return (c >= 0 ? c / m : -((m - 1 - c) / m)) * m + m - first;
+    };
+    for (int cy0 = 0, cy1 = 0; cy0 < h; cy0 = cy1) {
+        cy1 = std::min(lineAfter(fy, cy0, kWaterChunk), h);
+        for (int cx0 = 0, cx1 = 0; cx0 < w; cx0 = cx1) {
+            cx1 = std::min(lineAfter(fx, cx0, kWaterChunk), w);
             terrain::Chunk ch;
             ch.cellX = cx0, ch.cellY = cy0;
             ch.firstVertex = uint32_t(out.vertices.size());
@@ -2104,9 +2111,13 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
             for (int y0 = cy0; y0 < cy1; ++y0)
                 for (int x0 = cx0; x0 < cx1; ++x0) {
                     if (!wet[at(x0, y0)]) continue;
+                    // 3.0.27-beta.27 (thin dark lines along it under the far bend, k L^2 / 4 by a long edge): within
+                    // the block of kWaterRun cells a side it begins in
+                    const int bx1 = std::min(cx1, lineAfter(fx, x0, kWaterRun));
+                    const int by1 = std::min(cy1, lineAfter(fy, y0, kWaterRun));
                     int x1 = x0 + 1, y1 = y0 + 1;  // the widest run, then as many rows of it as are wet
-                    while (x1 < cx1 && wet[at(x1, y0)]) ++x1;
-                    for (bool whole = true; whole && y1 < cy1;) {
+                    while (x1 < bx1 && wet[at(x1, y0)]) ++x1;
+                    for (bool whole = true; whole && y1 < by1;) {
                         for (int x = x0; x < x1 && whole; ++x) whole = wet[at(x, y1)] != 0;
                         if (whole) ++y1;
                     }
@@ -2142,6 +2153,7 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
             out.batches.push_back(b);
             out.chunks.push_back(ch);
         }
+    }
     return out;
 }
 

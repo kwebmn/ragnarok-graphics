@@ -423,6 +423,10 @@ int waterPast(const std::vector<Box>& maps, int x, int y, const std::vector<Box>
 // picture: Izlude's sea is 11622 cells), its picture every four cells as the game's (texture coordinates past 1:
 // drawn wrapped)
 constexpr int kWaterChunk = 32;
+// 3.0.27-beta.27 (the far bend: k L^2 / 4 of a slit between a long edge and the water beside it): the rectangles
+// within blocks of this many cells a side, at its multiples in the neighbour's own cells (outskirts::kSeaEdge's)
+constexpr int kWaterRun = 16;
+static_assert(kWaterChunk % kWaterRun == 0, "a chunk whole blocks");
 // 3.0.24-beta.87: `surface` (its corners' water surface, softenBorder's; NaN none) - a cell with all four known laid
 // a quad of its own at them where some corner of its ground lies under them; its flat water left out there
 // 3.0.24-beta.94: `mine` - whether its cell (x, y) is its own in the merged grid (null: all): another's left out
