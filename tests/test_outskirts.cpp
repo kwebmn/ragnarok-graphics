@@ -521,6 +521,54 @@ TEST(outskirts_left_out_cell_by_cell) {
     CHECK(pastIt);
 }
 
+// 3.0.27-beta.26 (moc_fild12 on TestHD 17.12: thin straight light strips in the sea along the far edges of the sea's
+// neighbours - the sky through the land; the census: 911 cells in 201 quads of 2-8 cells): far out a quad of q cells
+// whose middle lay on a neighbour was left out whole - its cells off the neighbour a hole up to q/2 wide -, one whose
+// middle lay off it drawn whole over its edge; now such a quad's cells off the neighbour drawn one by one, none on it
+TEST(outskirts_a_far_quad_partly_on_a_neighbour_drawn_cell_by_cell) {
+    const gnd::Ground g = groundOf();  // 16 x 16
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    // a neighbour from x 167 to 228: its west edge inside a quad of 4 (164-167, its middle 166 off it), its east edge
+    // inside one of 8 (224-231, its middle 228 on it)
+    o.covered = [](int x, int) { return x >= 167 && x < 229; };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    struct Flat {
+        float x[3], y[3];
+    };
+    std::vector<Flat> flats;  // the triangles seen from above (the skirts and curtains none: no area there)
+    for (const terrain::Batch& bt : m.batches)
+        for (uint32_t i = bt.firstIndex; i + 3 <= bt.firstIndex + bt.indexCount; i += 3) {
+            Flat f{};
+            for (uint32_t k = 0; k < 3; ++k) {
+                const terrain::Vertex& v = m.vertices[bt.firstVertex + m.indices[i + k]];
+                f.x[k] = v.pos[0] / g.zoom + float(g.width) / 2.0f, f.y[k] = v.pos[2] / g.zoom + float(g.height) / 2.0f;
+            }
+            const float area = (f.x[1] - f.x[0]) * (f.y[2] - f.y[0]) - (f.y[1] - f.y[0]) * (f.x[2] - f.x[0]);
+            if (std::fabs(area) > 1e-4f) flats.push_back(f);
+        }
+    const auto drawn = [&flats](float px, float py) {
+        for (const Flat& f : flats) {
+            const float d0 = (f.x[1] - f.x[0]) * (py - f.y[0]) - (f.y[1] - f.y[0]) * (px - f.x[0]);
+            const float d1 = (f.x[2] - f.x[1]) * (py - f.y[1]) - (f.y[2] - f.y[1]) * (px - f.x[1]);
+            const float d2 = (f.x[0] - f.x[2]) * (py - f.y[2]) - (f.y[0] - f.y[2]) * (px - f.x[2]);
+            if ((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0)) return true;
+        }
+        return false;
+    };
+    int open = 0;
+    for (int y = 0; y < 16; ++y)
+        for (const int x : {164, 165, 166, 229, 230, 231, 232}) open += drawn(float(x) + 0.5f, float(y) + 0.5f) ? 0 : 1;
+    CHECK_EQ(open, 0);  // beside it no hole
+    int over = 0;
+    for (const Flat& f : flats) {
+        const float x0 = std::min({f.x[0], f.x[1], f.x[2]}), x1 = std::max({f.x[0], f.x[1], f.x[2]});
+        const float y0 = std::min({f.y[0], f.y[1], f.y[2]}), y1 = std::max({f.y[0], f.y[1], f.y[2]});
+        if (y1 > 0.05f && y0 < 15.95f && x1 > 167.05f && x0 < 228.95f) ++over;
+    }
+    CHECK_EQ(over, 0);  // on it nothing
+}
+
 // 3.0.24-beta.69 (Q3: a hole of the sheet by a sea's map - the owner 29.11 01:20 «если дыра листа рядом с морской
 // картой, рисовать там море»): a dry map's land sinks to the sea's bed where the near ring says a hole is sea (south
 // here), stays land elsewhere, and the sea's frame is made for it though its own edge is dry

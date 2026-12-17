@@ -726,10 +726,9 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             std::map<int, Part> parts;
             FarTile tile;  // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
             bool tileAsked = false;
-            const auto vertexOf = [&](Part& part, int texture, int i, int j) -> uint32_t {
-                int32_t& at = part.grid[size_t(j) * size_t(n + 1) + size_t(i)];
-                if (at >= 0) return uint32_t(at);
-                const int cx = ox + i * q, cy = oy + j * q;
+            // a corner's vertex (3.0.27-beta.26: any corner's - the cells of a quad partly on a neighbour drawn one
+            // by one; its slope over the chunk's step all the same)
+            const auto makeVertex = [&](int texture, int cx, int cy) -> terrain::Vertex {
                 terrain::Vertex v{};
                 v.pos[0] = (float(cx) - half[0]) * g.zoom;
                 v.pos[1] = plan.height(cx, cy);
@@ -784,8 +783,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 // 3.0.20-beta.42: its corner of the ground and how far off, for its colour (the renderer's)
                 const uint32_t off = uint32_t(std::clamp(std::lround(plan.distance(cx, cy) * 16.0f), 0L, 255L));
                 v.blend = (plan.corner(cx, cy) & 0xFFFFFFu) | off << 24;
+                return v;
+            };
+            const auto vertexOf = [&](Part& part, int texture, int i, int j) -> uint32_t {
+                int32_t& at = part.grid[size_t(j) * size_t(n + 1) + size_t(i)];
+                if (at >= 0) return uint32_t(at);
                 at = int32_t(part.vertices.size());
-                part.vertices.push_back(v);
+                part.vertices.push_back(makeVertex(texture, ox + i * q, oy + j * q));
                 return uint32_t(at);
             };
             // a vertex hanging `down` units under another (a skirt's, a curtain's)
@@ -796,15 +800,34 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 part.vertices.push_back(v);
                 return uint32_t(part.vertices.size() - 1);
             };
+            // 3.0.27-beta.26 (moc_fild12 on TestHD 17.12: thin straight light strips in the sea along the far edges
+            // of the sea's neighbours - the sky through the land; the census: 911 cells in 201 quads of 2-8 cells):
+            // each quad's cells on a neighbour - wholly on it left out, partly drawn cell by cell where off it (by its
+            // middle the whole was left out - a hole beside the neighbour up to q/2 wide - or drawn over its edge)
+            std::vector<int> onCells;
+            if (q > 1 && o.covered) {
+                onCells.assign(size_t(n) * size_t(n), 0);
+                for (int j = 0; j < n; ++j)
+                    for (int i = 0; i < n; ++i)
+                        for (int y = oy + j * q; y < oy + (j + 1) * q; ++y)
+                            for (int x = ox + i * q; x < ox + (i + 1) * q; ++x)
+                                onCells[size_t(j) * size_t(n) + size_t(i)] += o.covered(x, y) ? 1 : 0;
+            }
+            const auto onOf = [&onCells, n](int i, int j) {  // -1: not counted (a step of 1, or off the chunk)
+                if (onCells.empty() || i < 0 || j < 0 || i >= n || j >= n) return -1;
+                return onCells[size_t(j) * size_t(n) + size_t(i)];
+            };
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {
                     const int x0 = ox + i * q, y0 = oy + j * q;
                     // the ground's own, or a hole it closes round (q 1 wherever a chunk touches the rectangle)
                     if (q == 1 && !plan.covered(x0, y0)) continue;
-                    if (onNeighbour(x0, y0)) continue;
+                    const int on = onOf(i, j);
+                    if (on < 0 ? onNeighbour(x0, y0) : on == q * q) continue;
+                    const bool partly = on > 0;
                     const float mx = float(x0) + 0.5f * float(q), my = float(y0) + 0.5f * float(q);
                     const float bx = std::clamp(mx, 0.0f, float(g.width)), by = std::clamp(my, 0.0f, float(g.height));
-                    if (std::hypot(mx - bx, my - by) > float(o.ring)) continue;
+                    if (!partly && std::hypot(mx - bx, my - by) > float(o.ring)) continue;
                     // its picture: its corner's nearest to the ground (a larger one's middle)
                     int ci = x0 + q / 2, cj = y0 + q / 2;
                     if (q == 1) {
@@ -832,6 +855,33 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     }
                     Part& part = parts[texture];
                     if (part.grid.empty()) part.grid.assign(size_t(n + 1) * size_t(n + 1), -1);
+                    if (partly) {  // its cells off the neighbour, each its own corners; skirts down by the neighbour
+                        // and along the quad's sides (the larger quads beside them their corners q apart)
+                        const auto own = [&](int x, int y) {
+                            part.vertices.push_back(makeVertex(texture, x, y));
+                            return uint32_t(part.vertices.size() - 1);
+                        };
+                        const auto hangOwn = [&](uint32_t p0, uint32_t p1) {
+                            const uint32_t u0 = under(part, p0, kSkirt), u1 = under(part, p1, kSkirt);
+                            part.indices.insert(part.indices.end(), {p0, p1, u0, p1, u1, u0});
+                        };
+                        for (int cy = y0; cy < y0 + q; ++cy)
+                            for (int cx = x0; cx < x0 + q; ++cx) {
+                                if (o.covered(cx, cy)) continue;
+                                const float cmx = float(cx) + 0.5f, cmy = float(cy) + 0.5f;
+                                const float cbx = std::clamp(cmx, 0.0f, float(g.width));
+                                const float cby = std::clamp(cmy, 0.0f, float(g.height));
+                                if (std::hypot(cmx - cbx, cmy - cby) > float(o.ring)) continue;
+                                const uint32_t a = own(cx, cy), b = own(cx + 1, cy);
+                                const uint32_t c = own(cx, cy + 1), d = own(cx + 1, cy + 1);
+                                part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
+                                if (cx == x0 || o.covered(cx - 1, cy)) hangOwn(a, c);
+                                if (cx == x0 + q - 1 || o.covered(cx + 1, cy)) hangOwn(b, d);
+                                if (cy == y0 || o.covered(cx, cy - 1)) hangOwn(a, b);
+                                if (cy == y0 + q - 1 || o.covered(cx, cy + 1)) hangOwn(c, d);
+                            }
+                        continue;
+                    }
                     const uint32_t a = vertexOf(part, texture, i, j), b = vertexOf(part, texture, i + 1, j);
                     const uint32_t c = vertexOf(part, texture, i, j + 1), d = vertexOf(part, texture, i + 1, j + 1);
                     part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
@@ -840,10 +890,10 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         const uint32_t u0 = under(part, p0, down), u1 = under(part, p1, down);
                         part.indices.insert(part.indices.end(), {p0, p1, u0, p1, u1, u0});
                     };
-                    if (i == 0 || onNeighbour(x0 - q, y0)) hang(a, c, kSkirt);
-                    if (i == n - 1 || onNeighbour(x0 + q, y0)) hang(b, d, kSkirt);
-                    if (j == 0 || onNeighbour(x0, y0 - q)) hang(a, b, kSkirt);
-                    if (j == n - 1 || onNeighbour(x0, y0 + q)) hang(c, d, kSkirt);
+                    if (i == 0 || onNeighbour(x0 - q, y0) || onOf(i - 1, j) > 0) hang(a, c, kSkirt);
+                    if (i == n - 1 || onNeighbour(x0 + q, y0) || onOf(i + 1, j) > 0) hang(b, d, kSkirt);
+                    if (j == 0 || onNeighbour(x0, y0 - q) || onOf(i, j - 1) > 0) hang(a, b, kSkirt);
+                    if (j == n - 1 || onNeighbour(x0, y0 + q) || onOf(i, j + 1) > 0) hang(c, d, kSkirt);
                     if (q == 1) {  // 3.0.20-beta.42: by the ground's own cells, wherever they lie
                         if (plan.ground(x0 - 1, y0)) hang(a, c, kCurtain);  // the ground west of it
                         if (plan.ground(x0 + 1, y0)) hang(b, d, kCurtain);  // east
