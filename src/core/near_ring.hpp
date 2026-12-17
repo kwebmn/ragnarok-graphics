@@ -37,6 +37,10 @@ constexpr int kNearTexels = 256;  // the neighbours' textures at most this a sid
 constexpr int kHealReach = 24;
 constexpr float kHealLift = 0.3f;
 constexpr float kGapUnder = 2.0f;  // 3.0.24-beta.99: a gap filled under water across - its ground this far under it
+// 3.0.27-beta.28: two waters this far apart at the most (the wet side's bed under its water, the dry side's shore over
+// its own) - a step no higher than this at the water's edge, left (gef_fild13 59.5 by gef_fild09 60); a lake reaching
+// into a gap (fillGaps, 3.0.27-beta.31) meets another water as near or nearer
+constexpr float kApartWall = 8.0f;
 
 struct Piece {
     const gnd::Ground* g = nullptr;
@@ -64,6 +68,8 @@ struct Merged {
     int ourWidth = 0, ourHeight = 0;
     std::vector<uint8_t> filled;
     std::vector<float> gapWater;  // 3.0.24-beta.87: a filled cell's corners' water surface (4 a cell), NaN none
+    // 3.0.27-beta.31: a filled cell's water a lake's beside it reaching in (in gapWater) - its ground left as it is
+    std::vector<uint8_t> lake;
     // 3.0.24-beta.94: each cell's owner - ours -1, a piece its index (the first placed there), -2 none
     std::vector<int16_t> owner;
     bool has(int x, int y) const;  // a cell of it with ground (a top)
@@ -373,7 +379,7 @@ constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's la
 // both sides within `most` cells filled across - its corners eased from one side's edge to the other's, the nearer
 // side's surface; in `theirs` and `filled`. Not ours (the game's and the outskirts'), not deeper than kGapMargin within
 // a piece's rectangle (a map's own holes), not in a piece `keepOpen` names (hung in the sky: yuno, gonryun).
-// 3.0.27-beta.30 (TestHD 18.12: nine rows of nothing under Geffen's south wall, x 30..89, the lake maps placed by the
+// 3.0.27-beta.30 (TestHD 17.12: nine rows of nothing under Geffen's south wall, x 30..89, the lake maps placed by the
 // portals nine rows off - the outskirts there a flat shelf at the town's rim with a straight drop and a staircase at
 // its end; west of Hugel a trench of 14 with sheer dark walls between it and hu_fild03; 14 between prt_gld and
 // prt_fild06 south of prt_fild01/02): kGapFill 8 -> 16. The census of the 74 rings: those and nothing else (13677
@@ -382,7 +388,15 @@ constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's la
 constexpr int kGapFill = 16, kGapMargin = 4;
 // 3.0.24-beta.87 (R-B5URTU's left: a dry strip between payon's river and pay_fild07's over its open rows filled):
 // waterAt - the water's surface over a cell of the merged grid (ours or a neighbour's, lifted; NaN none or dry): a gap
-// whose two sides both have it gets it too (Merged::gapWater), eased between them as the heights are
+// whose two sides both have it gets it too (Merged::gapWater), eased between them as the heights are.
+// 3.0.27-beta.31 (TestHD 17.12 on .30: a step of 3-5 at the west end of the band filled under Geffen's south wall, by
+// the land beside it; the census: 35 dry pits under gef_fild09's lake by that band in gef_fild07's and gef_fild13's
+// rings): the filled ground a membrane over its corners - those it shares with ground not filled held, each other the
+// mean of the four round it (under the water laid across, if any), held as eased by nothing; a lake beside the
+// filled cells reaches over those dipping under it (Merged::lake, their ground as it is) where the walls it takes away
+// by it (kApartWall) stand higher, all told, than those it makes by dry land under it, nothing, the grid's edge or
+// another water (gef_fild07's band: 89 sides by the lake, 3 by nothing at its open east end; gef_fild00's strip between
+// a lake and dry land under it, 89 by 90: left)
 size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {},
                 const std::function<float(int x, int y)>& waterAt = nullptr);
 // the water over the gaps filled (Merged::gapWater) - a quad a cell at its corners' surface where some corner of the
