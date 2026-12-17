@@ -1722,3 +1722,42 @@ TEST(near_ring_a_copy_piece_its_own) {
     CHECK(!nearring::nearAny(rim, 745.0f, 30.0f, nearring::kOwnPiece));  // 25 behind it
     CHECK(!nearring::nearAny({}, 720.0f, 30.0f, nearring::kOwnPiece));
 }
+
+// 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest - moc_fild17's west frame, BACKSIDE.BMP
+// under its sea, stitched up to our edge): a neighbour's filler out of its water after the easing and the stitch takes
+// the nearest real picture's surface; under its water, ours, of a piece with no water - as they were; a gap's filled
+// cell out of its own water likewise
+TEST(near_ring_the_filler_risen_out_of_its_water_painted) {
+    gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    fillerOn(ours, 0, 0, -5.0f);  // ours' own black at x 0 - the game's, left
+    gnd::Ground a = flat(20, 20, 30.0f, "sand.bmp", 200);  // a sea's floor at 30, its water at 10 (up is -y)
+    fillerOn(a, 0, 1, 30.0f);                              // its frame at merged x 20, 21: under its water
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}});
+    const auto texOf = [&m](int x, int y) {
+        const gnd::Cell& c = at(m, x, y);
+        return m.g.textures[size_t(m.g.surfaces[size_t(c.top)].texture)];
+    };
+    CHECK_EQ(texOf(20, 5), std::string("black.bmp"));
+    for (int y = 0; y < 10; ++y)  // the stitch's rise: rows 0-9 of the frame out of the water at -50
+        for (int x = 20; x <= 21; ++x)
+            for (float& v : m.g.cells[size_t(y) * size_t(m.g.width) + size_t(x)].h) v = -50.0f;
+    m.g.cells[size_t(12) * size_t(m.g.width) + 20].h[3] = 9.0f;  // row 12: one corner over the water - out too
+    CHECK_EQ(nearring::paintRisenFiller(m, {std::nanf("")}), size_t(0));  // no water known: left
+    CHECK_EQ(texOf(20, 5), std::string("black.bmp"));
+    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}), size_t(21));
+    CHECK_EQ(texOf(20, 5), std::string("grass.bmp"));  // ours beside it the nearest
+    CHECK_EQ(texOf(21, 5), std::string("sand.bmp"));   // its own land beside it
+    CHECK_EQ(texOf(20, 12), std::string("grass.bmp"));
+    CHECK_EQ(texOf(20, 15), std::string("black.bmp"));  // under its water: its sea's floor still
+    CHECK_EQ(texOf(21, 12), std::string("black.bmp"));
+    CHECK_EQ(texOf(0, 5), std::string("black.bmp"));    // ours
+    CHECK(std::fabs(at(m, 20, 5).h[0] + 50.0f) < 1e-4f);  // its heights kept
+    // a gap's filled cell with the filler's picture: out where its corners have no water over them
+    const size_t gap = size_t(17) * size_t(m.g.width) + 21;
+    m.owner[gap] = -2;
+    m.filled.assign(m.g.cells.size(), 0);
+    m.filled[gap] = 1;
+    m.gapWater.assign(m.g.cells.size() * 4, std::nanf(""));
+    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}), size_t(1));
+    CHECK_EQ(texOf(21, 17), std::string("sand.bmp"));
+}
