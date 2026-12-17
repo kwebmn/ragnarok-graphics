@@ -563,6 +563,46 @@ TEST(near_ring_a_sea_maps_bed_dark) {
     CHECK((mesh.vertices[1].color & 0xFFu) == 0x80u);  // the other: as it was
 }
 
+// 3.0.27-beta.27 (TestHD 17.12 on .26: thin dark lines along the neighbours' water under the far bend, gone with
+// [view3d] world_bend 0): its rectangles kWaterRun cells a side at most, within blocks at its multiples in our cells
+// (the sea's frame's cuts there too) - the bend's slit by a long edge (k L^2 / 4) a sixteenth of a frame's tile's at
+// most, none where the corners meet; all of it covered once, as before
+TEST(near_ring_water_rectangles_no_longer_than_a_run) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    gnd::Ground east = flat(40, 40, 10.0f, "grass.bmp", 200);  // all of it under its water at 0 (up is -y)
+    for (int j = 5; j < 12; ++j)
+        for (int i = 21; i < 26; ++i)
+            for (float& v : east.cells[size_t(j) * 40 + size_t(i)].h) v = -40.0f;  // an island
+    const nearring::Piece p{&east, 60.0f, 0.0f, 0.0f};  // its first cell at our east edge
+    const terrain::Mesh w = nearring::waterOf(ours, p, 0.0f, 0.0f);
+    CHECK(!w.vertices.empty());
+    double area = 0.0;
+    int longSides = 0, acrossBlocks = 0;
+    for (const terrain::Batch& b : w.batches)
+        for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+            const terrain::Vertex* v[3] = {&w.vertices[b.firstVertex + w.indices[i]],
+                                           &w.vertices[b.firstVertex + w.indices[i + 1]],
+                                           &w.vertices[b.firstVertex + w.indices[i + 2]]};
+            const double cross = double(v[1]->pos[0] - v[0]->pos[0]) * double(v[2]->pos[2] - v[0]->pos[2]) -
+                                 double(v[1]->pos[2] - v[0]->pos[2]) * double(v[2]->pos[0] - v[0]->pos[0]);
+            area += std::fabs(cross) * 0.5 / 100.0;  // cells of 10 x 10
+            float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
+            for (int k = 0; k < 3; ++k) {  // in our cells (ours 20 x 20, its middle at 0)
+                const float cx = v[k]->pos[0] / 10.0f + 10.0f, cy = v[k]->pos[2] / 10.0f + 10.0f;
+                lo[0] = std::min(lo[0], cx), hi[0] = std::max(hi[0], cx);
+                lo[1] = std::min(lo[1], cy), hi[1] = std::max(hi[1], cy);
+            }
+            for (int a = 0; a < 2; ++a) {
+                if (hi[a] - lo[a] > float(nearring::kWaterRun) + 1e-3f) ++longSides;
+                const float block = std::floor((lo[a] + 1e-3f) / float(nearring::kWaterRun));
+                if (hi[a] > (block + 1.0f) * float(nearring::kWaterRun) + 1e-3f) ++acrossBlocks;
+            }
+        }
+    CHECK_EQ(longSides, 0);     // no side longer than a run
+    CHECK_EQ(acrossBlocks, 0);  // none across a block's line: the corners of two side by side at the same places
+    CHECK(std::fabs(area - (40.0 * 40.0 - 5.0 * 7.0)) < 1e-3);  // all its wet cells, once
+}
+
 // 3.0.24-beta.94 (the census of 30.11: the neighbours' wet cells over ours or another's - gef_fild07 358 and 5500,
 // geffen 13507 - their water drawn twice there, a band of doubled water by the seams): the merged grid knows each
 // cell's owner (ours -1, the pieces by their order, -2 none), a neighbour's water on its own cells alone

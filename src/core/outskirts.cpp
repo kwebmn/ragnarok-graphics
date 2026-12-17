@@ -1,6 +1,7 @@
 #include "core/outskirts.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <limits>
@@ -528,40 +529,112 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
     std::vector<float> out;
     // 3.0.24-beta.69 (Q3): or a hole of the sheet by a sea's map round it
     if (!o.water || !plan.any() || plan.hung() || !(plan.sea() || o.seaHoles)) return out;
-    const float x0 = -0.5f * float(g.width) * g.zoom, x1 = -x0, z0 = -0.5f * float(g.height) * g.zoom, z1 = -z0;
-    const float r = float(o.ring) * g.zoom, X0 = x0 - r, X1 = x1 + r, Z0 = z0 - r, Z1 = z1 + r;
-    const auto quad = [&](float ax, float az, float bx, float bz) {
-        // 3.0.24-beta.78: in tiles of kSeaTile cells at most
-        const float tile = float(kSeaTile) * g.zoom;
-        const int nx = std::max(1, int(std::ceil((bx - ax) / tile - 1e-4f)));
-        const int nz = std::max(1, int(std::ceil((bz - az) / tile - 1e-4f)));
-        for (int j = 0; j < nz; ++j)
-            for (int i = 0; i < nx; ++i) {
-                const float px = ax + (bx - ax) * float(i) / float(nx), qx = ax + (bx - ax) * float(i + 1) / float(nx);
-                const float pz = az + (bz - az) * float(j) / float(nz), qz = az + (bz - az) * float(j + 1) / float(nz);
-                const float c[4][2] = {{px, pz}, {qx, pz}, {px, qz}, {qx, qz}};
-                for (const int k : {0, 1, 2, 1, 3, 2}) out.insert(out.end(), {c[k][0], o.waterLevel, c[k][1]});
-            }
-    };
-    const auto quadOf = [&](const CellBox& b) {
-        quad(x0 + float(b.x0) * g.zoom, z0 + float(b.y0) * g.zoom, x0 + float(b.x1) * g.zoom,
-             z0 + float(b.y1) * g.zoom);
-    };
+    const int w = g.width, h = g.height, ring = o.ring;
+    const float x0 = -0.5f * float(w) * g.zoom, z0 = -0.5f * float(h) * g.zoom;
+    std::vector<CellBox> boxes;  // in cells from the map's corner
     if (o.ownWater) {
         // 3.0.24-beta.73: round the map less the neighbours that keep their own water (Options::ownWater)
-        const int ring = o.ring;
-        const auto round = [&g, &o](int x, int y) {
-            return (x < 0 || y < 0 || x >= g.width || y >= g.height) && !o.ownWater(x, y);
-        };
-        for (const CellBox& b : boxesOf(-ring, g.width + ring, -ring, g.height + ring, round)) quadOf(b);
+        const auto round = [&](int x, int y) { return (x < 0 || y < 0 || x >= w || y >= h) && !o.ownWater(x, y); };
+        boxes = boxesOf(-ring, w + ring, -ring, h + ring, round);
     } else {
-        quad(X0, Z0, X1, z0);  // north
-        quad(X0, z1, X1, Z1);  // south
-        quad(X0, z0, x0, z1);  // west
-        quad(x1, z0, X1, z1);  // east
+        boxes = {{-ring, w + ring, -ring, 0}, {-ring, w + ring, h, h + ring}, {-ring, 0, 0, h}, {w, w + ring, 0, h}};
     }
-    for (const CellBox& b : boxesOf(0, g.width, 0, g.height, [&plan](int x, int y) { return plan.covered(x, y); }))
-        quadOf(b);
+    for (const CellBox& b : boxesOf(0, w, 0, h, [&plan](int x, int y) { return plan.covered(x, y); }))
+        boxes.push_back(b);
+    // 3.0.27-beta.27 (TestHD 17.12: thin dark lines across the sea from the neighbours' corners and along their water,
+    // gone with [view3d] world_bend 0): the bend lowers each corner by k (d - from)^2 - a side straight between two
+    // corners far apart lies under the water beside it bent at corners of its own in between, a slit of k L^2 / 4
+    // showing the dark bed. So a corner wherever another's is: the tiles at the multiples of kSeaTile cells (as their
+    // neighbours in the next box), a box's corners on the sides of those it meets (each line's below), and where the
+    // map's or a neighbour's own water lies beside a side the multiples of kSeaEdge (theirs: nearring::kWaterRun)
+    std::map<int, std::vector<int>> rows, cols;
+    for (const CellBox& b : boxes) {
+        for (const int y : {b.y0, b.y1}) rows[y].insert(rows[y].end(), {b.x0, b.x1});
+        for (const int x : {b.x0, b.x1}) cols[x].insert(cols[x].end(), {b.y0, b.y1});
+    }
+    // the map's own water's cell (not the frame's), a neighbour's keeping its own, or past the ring a next map's water
+    const auto other = [&](int x, int y) {
+        if (x >= 0 && y >= 0 && x < w && y < h) return !plan.covered(x, y);
+        if (o.ownWater && o.ownWater(x, y)) return true;
+        FarPoint p;
+        const bool past = x < -ring || y < -ring || x >= w + ring || y >= h + ring;
+        return past && o.farGround && o.farGround(x, y, p) && std::isfinite(p.water);
+    };
+    const auto multipleAfter = [](int v, int m) { return (v >= 0 ? v / m : -((m - 1 - v) / m)) * m + m; };
+    std::vector<int> at;
+    std::vector<uint8_t> by;
+    // a side along a row's line (alongX) or a column's from a to b (a < b), the cells beyond it at `far`: the places
+    // strictly between where it is cut, ascending - the other boxes' corners, by another water the multiples of
+    // kSeaEdge and where it begins or ends (theirs ends there: its corner; a box of ours beyond: its corner too)
+    const auto cutsOf = [&](bool alongX, int line, int a, int b, int far) {
+        at.clear();
+        const std::map<int, std::vector<int>>& corners = alongX ? rows : cols;
+        if (const auto it = corners.find(line); it != corners.end())
+            for (const int c : it->second)
+                if (c > a && c < b) at.push_back(c);
+        by.resize(size_t(b - a));
+        for (int c = a; c < b; ++c) by[size_t(c - a)] = alongX ? other(c, far) : other(far, c);
+        // by the map's own water the multiples of its chunks' (terrain::kChunk: theirs at the same places)
+        const bool ours = alongX ? far >= 0 && far < h : far >= 0 && far < w;
+        const int step = ours ? std::min(kSeaEdge, terrain::kChunk) : kSeaEdge;
+        for (int c = a + 1; c < b; ++c) {
+            const bool before = by[size_t(c - 1 - a)] != 0, after = by[size_t(c - a)] != 0;
+            if (before != after || ((before || after) && multipleAfter(c - 1, step) == c)) at.push_back(c);
+        }
+        std::sort(at.begin(), at.end());
+        at.erase(std::unique(at.begin(), at.end()), at.end());
+    };
+    std::vector<std::array<int, 2>> loop;
+    std::vector<int> xs, ys;
+    for (const CellBox& b : boxes) {
+        if (b.x1 <= b.x0 || b.y1 <= b.y0) continue;
+        xs.assign(1, b.x0);  // 3.0.24-beta.78: in tiles of kSeaTile cells at most (the far land's bend)
+        for (int c = multipleAfter(b.x0, kSeaTile); c < b.x1; c += kSeaTile) xs.push_back(c);
+        xs.push_back(b.x1);
+        ys.assign(1, b.y0);
+        for (int c = multipleAfter(b.y0, kSeaTile); c < b.y1; c += kSeaTile) ys.push_back(c);
+        ys.push_back(b.y1);
+        for (size_t j = 0; j + 1 < ys.size(); ++j)
+            for (size_t i = 0; i + 1 < xs.size(); ++i) {
+                const int px = xs[i], qx = xs[i + 1], pz = ys[j], qz = ys[j + 1];
+                loop.clear();
+                loop.push_back({px, pz});  // round it: north west to east, east, south east to west, west
+                if (j == 0) {
+                    cutsOf(true, pz, px, qx, pz - 1);
+                    for (const int c : at) loop.push_back({c, pz});
+                }
+                loop.push_back({qx, pz});
+                if (i + 2 == xs.size()) {
+                    cutsOf(false, qx, pz, qz, qx);
+                    for (const int c : at) loop.push_back({qx, c});
+                }
+                loop.push_back({qx, qz});
+                if (j + 2 == ys.size()) {
+                    cutsOf(true, qz, px, qx, qz);
+                    for (auto c = at.rbegin(); c != at.rend(); ++c) loop.push_back({*c, qz});
+                }
+                loop.push_back({px, qz});
+                if (i == 0) {
+                    cutsOf(false, px, pz, qz, px - 1);
+                    for (auto c = at.rbegin(); c != at.rend(); ++c) loop.push_back({px, *c});
+                }
+                const auto put = [&](float cx, float cz) {
+                    out.insert(out.end(), {x0 + cx * g.zoom, o.waterLevel, z0 + cz * g.zoom});
+                };
+                if (loop.size() == 4) {  // no cut: two triangles
+                    for (const int k : {0, 1, 3, 1, 2, 3}) put(float(loop[size_t(k)][0]), float(loop[size_t(k)][1]));
+                    continue;
+                }
+                const float mx = 0.5f * float(px + qx), mz = 0.5f * float(pz + qz);  // a fan from its middle
+                for (size_t k = 0; k < loop.size(); ++k) {
+                    const std::array<int, 2>& p = loop[k];
+                    const std::array<int, 2>& q = loop[(k + 1) % loop.size()];
+                    put(mx, mz);
+                    put(float(p[0]), float(p[1]));
+                    put(float(q[0]), float(q[1]));
+                }
+            }
+    }
     return out;
 }
 

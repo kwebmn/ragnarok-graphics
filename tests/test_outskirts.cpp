@@ -628,9 +628,111 @@ TEST(outskirts_the_seas_frame_leaves_the_neighbours_out) {
     CHECK(under(70.5f, 8.5f));    // past its east side
     CHECK(!under(45.5f, 8.5f));   // the neighbour's own: none of ours
     CHECK(!under(8.5f, 8.5f));    // the map's own water its own
-    // a few boxes, not the cells - 3.0.24-beta.78: in tiles of kSeaTile cells at most (the far land's bend)
-    CHECK(frame.size() / 18 <= size_t((16 + 2 * outskirts::kRing) / outskirts::kSeaTile + 2) *
-                                    size_t((16 + 2 * outskirts::kRing) / outskirts::kSeaTile + 2));
+    // a few boxes, not the cells - 3.0.24-beta.78: in tiles of kSeaTile cells at most (the far land's bend);
+    // 3.0.27-beta.27: a tile's side by the map's or the neighbour's water cut every kSeaEdge cells, and at the corners
+    // of the boxes it meets (a fan of its middle: a triangle more a cut, two more a tile cut)
+    const size_t across = size_t((16 + 2 * outskirts::kRing) / outskirts::kSeaTile + 2);
+    const size_t cuts = size_t(2 * (16 + 16) + 2 * (30 + 36)) / size_t(outskirts::kSeaEdge) + 16;
+    CHECK(frame.size() / 9 <= 2 * across * across + 4 * cuts);
+}
+
+// 3.0.27-beta.27 (TestHD 17.12 on .26: thin dark lines in the sea along the neighbours' water and across it from their
+// corners, gone with [view3d] world_bend 0): the far bend lowers each corner by k (d - from)^2 - an edge of the frame's
+// tile 64 cells long went straight between its corners where the water beside it (another box of the frame, a
+// neighbour's, ours) bent with its own corners every few cells: a slit of k L^2 / 4 between them, the dark bed through
+// it. Each edge of the frame where it meets anything else now kSeaEdge cells long at most - a slit of 1/16 of it
+TEST(outskirts_the_seas_frame_no_long_edge_by_another_water) {
+    const gnd::Ground g = groundOf();  // 16 x 16, its middle at 0
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.relief = false;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };
+    o.ownWater = [](int x, int y) { return x >= 30 && x < 157 && y >= -10 && y < 126; };  // a neighbour east
+    const std::vector<float> frame = outskirts::seaFrame(g, o);
+    CHECK(!frame.empty());
+    const float zoom = g.zoom, most = float(outskirts::kSeaEdge) * zoom + 0.01f;
+    const auto cellX = [&](float x) { return x / zoom + 8.0f; };  // the frame's places back to cells
+    std::vector<std::pair<float, float>> corners;
+    for (size_t k = 0; k + 2 < frame.size(); k += 3) corners.push_back({frame[k], frame[k + 2]});
+    const auto onOutline = [&](float ax, float az, float bx, float bz) {  // along the neighbour's or our map's side
+        const float x0 = cellX(std::min(ax, bx)), x1 = cellX(std::max(ax, bx));
+        const float z0 = cellX(std::min(az, bz)), z1 = cellX(std::max(az, bz));
+        const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+        if (near(x0, x1))  // a north-south edge
+            return ((near(x0, 30.0f) || near(x0, 157.0f)) && z1 > -10.0f && z0 < 126.0f) ||
+                   ((near(x0, 0.0f) || near(x0, 16.0f)) && z1 > 0.0f && z0 < 16.0f);
+        return ((near(z0, -10.0f) || near(z0, 126.0f)) && x1 > 30.0f && x0 < 157.0f) ||
+               ((near(z0, 0.0f) || near(z0, 16.0f)) && x1 > 0.0f && x0 < 16.0f);
+    };
+    int longByAnother = 0, longOnOutline = 0, longByOurs = 0;
+    for (size_t t = 0; t + 8 < frame.size(); t += 9)
+        for (int e = 0; e < 3; ++e) {
+            const float ax = frame[t + size_t(e) * 3], az = frame[t + size_t(e) * 3 + 2];
+            const float bx = frame[t + size_t((e + 1) % 3) * 3], bz = frame[t + size_t((e + 1) % 3) * 3 + 2];
+            const bool alongX = std::fabs(az - bz) < 1e-3f, alongZ = std::fabs(ax - bx) < 1e-3f;
+            if (!alongX && !alongZ) continue;  // a diagonal (inside a tile): no other water there
+            const float length = std::fabs(ax - bx) + std::fabs(az - bz);
+            const float ox0 = cellX(std::min(ax, bx)), ox1 = cellX(std::max(ax, bx));
+            const float oz0 = cellX(std::min(az, bz)), oz1 = cellX(std::max(az, bz));
+            const bool byOurs = alongX ? (std::fabs(oz0) < 0.01f || std::fabs(oz0 - 16.0f) < 0.01f) && ox1 > 0.0f &&
+                                             ox0 < 16.0f
+                                       : (std::fabs(ox0) < 0.01f || std::fabs(ox0 - 16.0f) < 0.01f) && oz1 > 0.0f &&
+                                             oz0 < 16.0f;
+            if (byOurs && length > float(terrain::kChunk) * zoom + 0.01f) ++longByOurs;
+            if (length <= most) continue;
+            if (onOutline(ax, az, bx, bz)) ++longOnOutline;
+            for (const auto& [cx, cz] : corners) {  // another tile's corner inside it: a T
+                const bool inside = alongX ? std::fabs(cz - az) < 1e-3f && cx > std::min(ax, bx) + 1e-3f &&
+                                                 cx < std::max(ax, bx) - 1e-3f
+                                           : std::fabs(cx - ax) < 1e-3f && cz > std::min(az, bz) + 1e-3f &&
+                                                 cz < std::max(az, bz) - 1e-3f;
+                if (inside) {
+                    ++longByAnother;
+                    break;
+                }
+            }
+        }
+    CHECK_EQ(longOnOutline, 0);  // by the neighbour's water and ours: short
+    CHECK_EQ(longByOurs, 0);     // by ours as short as our water's chunks (terrain::kChunk): its corners on them
+    CHECK_EQ(longByAnother, 0);  // by the frame's other boxes: short
+    CHECK(std::fabs(frameArea(frame) - (ringArea(g, o.ring) - 127.0f * 136.0f * zoom * zoom)) < 1.0f);  // as before
+}
+
+// 3.0.27-beta.27 (the census of the waters' corners after the cuts: the last long sides with another water's corners
+// on them the ring's own edge - the next maps' water past it, alb2trea's west, alberta's south): cut every kSeaEdge
+// cells where a next map's water lies past it (Options::farGround's), left whole where none does
+TEST(outskirts_the_seas_frame_cut_by_the_next_maps_water_past_the_ring) {
+    const gnd::Ground g = groundOf();  // 16 x 16, its middle at 0
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.relief = false;
+    o.seaHoles = true;
+    o.ring = 64;
+    o.holeSea = [](int, int) { return 1.0f; };
+    o.farGround = [](int x, int, outskirts::FarPoint& p) {  // a next map's sea east past the ring (x 80 on)
+        if (x < 80) return false;
+        p.share = 1.0f;
+        p.water = 0.0f;
+        return true;
+    };
+    const std::vector<float> frame = outskirts::seaFrame(g, o);
+    CHECK(!frame.empty());
+    const float zoom = g.zoom;
+    int longEast = 0, longWest = 0;
+    for (size_t t = 0; t + 8 < frame.size(); t += 9)
+        for (int e = 0; e < 3; ++e) {
+            const float ax = frame[t + size_t(e) * 3] / zoom + 8.0f, az = frame[t + size_t(e) * 3 + 2] / zoom + 8.0f;
+            const size_t f = size_t((e + 1) % 3) * 3;
+            const float bx = frame[t + f] / zoom + 8.0f, bz = frame[t + f + 2] / zoom + 8.0f;
+            if (std::fabs(ax - bx) > 1e-3f || std::fabs(az - bz) <= float(outskirts::kSeaEdge) + 1e-3f) continue;
+            if (std::fabs(ax - 80.0f) < 1e-3f) ++longEast;
+            if (std::fabs(ax + 64.0f) < 1e-3f) ++longWest;
+        }
+    CHECK_EQ(longEast, 0);  // by the next map's water: short
+    CHECK(longWest > 0);    // by none: a tile's side whole (no triangles for nothing)
 }
 
 // 3.0.24-beta.78 (the owner: «дымка - ее надо убрать»: the far land bent under the horizon a vertex at a time): the
