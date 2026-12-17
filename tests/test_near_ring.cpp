@@ -466,6 +466,17 @@ TEST(near_ring_a_seams_copy_that_goes_on) {
     CHECK(!nearring::seamGoesOn(-140.0f, -940.0f, 0.0f, 1.0f, 100.0f, 40.0f, {}));    // none of ours
 }
 
+// 3.0.27-beta.21 (.20 checked on TestHD: from gef_fild07 Geffen's wall still down to its battlements - with the town
+// placed onto the field's copy (.19) each of the copy's walls stands on its twin, 0 off: «along» 0 >= 0.9 x 0 made it
+// the next span of itself, 18 copies kept, the copy's hull 8 cells short of the edge, its floor lost and with it the
+// field's gate pieces .20 keeps): a model over one of its file - less than half its length off - a copy
+TEST(near_ring_a_copy_over_its_twin_no_next_span) {
+    const std::vector<std::pair<float, float>> town = {{770.0f, 30.2f}, {770.0f, 70.0f}};
+    CHECK(!nearring::seamGoesOn(770.0f, 30.0f, 0.0f, -1.0f, 40.0f, 10.0f, town));  // on its twin: a copy
+    CHECK(!nearring::seamGoesOn(770.0f, 85.0f, 0.0f, -1.0f, 40.0f, 10.0f, town));  // 15 on: over it still
+    CHECK(nearring::seamGoesOn(770.0f, 100.0f, 0.0f, -1.0f, 40.0f, 10.0f, town));  // 30 on: the next span
+}
+
 // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river - pay_fild07's plateau at -92, its wall down to its
 // open margin's 0, the outskirts at -95 past it): the ring's cells of nothing (not ours) given the outskirts' heights
 // there - a wall to them ends at the land past the ring, not at the editor's 0
@@ -1519,17 +1530,31 @@ TEST(near_ring_between_keeps_the_relief) {
     CHECK(std::fabs((at(m, 30, 17).h[3] - at(m, 32, 17).h[3]) + 6.0f) < 1e-3f);  // (31, 18) over (33, 18) by 6
 }
 
-// B a sea - its corners under its water at 10 kept under it (the middle 5 is over it): its bed up to 11 at the most;
-// A dry, without water of its own, to the middle
+// B a sea - its corners under its water at 10 kept under it: its bed up to 11 at the most. 3.0.27-beta.21 (.20's
+// census: by the portals gef_fild09|10 58 apart in gef_fild03's ring, prt_fild02|06 43, izlude|prt_fild08 30 - the
+// middle over the sea's water, the sea's side held under it, the dry one only halfway down): they meet where the
+// water lets them both - A dry, without water of its own, down to B's shore at 11, B's bed up to it
 TEST(near_ring_between_a_sea_kept_under_its_water) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
     nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
     nearring::easeBetween(m, 8, {std::nanf(""), 10.0f}, {0, 0});
-    CHECK(std::fabs(at(m, 30, 19).h[2] - 5.0f) < 1e-3f);   // A's: the middle of -20 and 30
-    CHECK(std::fabs(at(m, 30, 20).h[0] - 11.0f) < 1e-3f);  // B's: under its water still
-    CHECK(std::fabs(at(m, 30, 22).h[0] - 11.0f) < 1e-3f);  // 2 off: 8.9 eased, kept at 11
-    CHECK(at(m, 30, 25).h[0] > 11.0f && at(m, 30, 25).h[0] < 30.0f);  // 5 off: 22.1
+    CHECK(std::fabs(at(m, 30, 19).h[2] - 11.0f) < 1e-3f);  // A's: down to B's shore, one under its water
+    CHECK(std::fabs(at(m, 30, 20).h[0] - 11.0f) < 1e-3f);  // B's: under its water still - no step between
+    CHECK(std::fabs(at(m, 30, 15).h[2] + 4.5f) < 1e-3f);   // A's 4 off: half its change of 31
+    CHECK(std::fabs(at(m, 30, 22).h[0] - 13.97f) < 1e-2f); // B's 2 off: 30 - 19 x (1 - smooth(2/8))
+    CHECK(at(m, 30, 25).h[0] > 11.0f && at(m, 30, 25).h[0] < 30.0f);  // 5 off: 24.0
+}
+
+// A dry with its own water at 0 under it (its land never under it: -1 at the most), B a sea under its water at 10:
+// no height both keep to - each one as far as its own water lets it, towards the middle
+TEST(near_ring_between_two_waters_apart) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {0.0f, 10.0f}, {0, 0});
+    CHECK(std::fabs(at(m, 30, 19).h[2] + 1.0f) < 1e-3f);   // A's: over its own water still
+    CHECK(std::fabs(at(m, 30, 20).h[0] - 11.0f) < 1e-3f);  // B's: under its own
 }
 
 // a piece hung in the sky (yuno) left as it is: B fixed - no seam, A's as it was
