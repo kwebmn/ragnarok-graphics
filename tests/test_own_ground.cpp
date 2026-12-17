@@ -8,6 +8,7 @@
 #include "core/map_axes.hpp"
 #include "core/own_ground.hpp"
 #include "core/view3d.hpp"
+#include "core/water.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -814,4 +815,26 @@ TEST(own_ground_the_view_depth_back_from_a_squeezed_depth) {
     const float a = own_ground::viewDepthOf(p, own_ground::depthOf(p, 3000.0f));
     const float b = own_ground::viewDepthOf(p, own_ground::depthOf(p, 3050.0f));
     CHECK(std::fabs((b - a) - 50.0f) < 5.0f);
+}
+
+// 3.0.27-beta.34 (TestHD 18.12 over Izlude in the winter on .33: the far land green past some way off, white with
+// [view3d] world_bend 0): the snow's water line measured on the far land as it lies - the bend's drop taken back
+// (ground_life_ps: Constants.targetSize the bend's from and its k); as bent, land well over the sea lies under its line
+TEST(own_ground_the_snow_measures_the_far_land_as_it_lies_not_as_bent) {
+    const float eye[3] = {0.0f, -600.0f, 0.0f};  // 600 over the land at 0 (up is -y)
+    const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, 1200.0f, 4500.0f);
+    CHECK(b.k > 0.0f);
+    const float line = water::snowWaterLine(true, 30.0f);  // the sea 30 under the land
+    for (float d : {1000.0f, 2000.0f, 3000.0f, 4000.0f}) {
+        const float drawn = own_ground::bendDrop(b, d, 0.0f);  // the land d off, bent down
+        const float back = own_ground::unbentHeight(drawn, d, b.from, b.k);
+        CHECK(std::fabs(back) < 1e-3f);
+        CHECK(water::snowOverWater(back, line) == 1.0f);  // the snow on it however far
+    }
+    CHECK(water::snowOverWater(own_ground::bendDrop(b, 4000.0f, 0.0f), line) == 0.0f);  // what the snow saw
+    // the axes' y turned (the file's down the world's up): the drop the other way, taken back the same
+    CHECK(std::fabs(own_ground::unbentHeight(-own_ground::bendDrop(b, 3000.0f, 0.0f), 3000.0f, b.from, -b.k)) < 1e-3f);
+    // nothing taken back within the bend's from, nor with no bend
+    CHECK(own_ground::unbentHeight(5.0f, 900.0f, b.from, b.k) == 5.0f);
+    CHECK(own_ground::unbentHeight(5.0f, 4000.0f, 0.0f, 0.0f) == 5.0f);
 }
