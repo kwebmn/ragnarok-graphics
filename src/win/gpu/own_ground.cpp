@@ -404,6 +404,9 @@ void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const
     for (uint32_t i = 0; i < n; ++i) {
         const bool first = at[i][0] - lo[0] < 0.5f && at[i][1] - lo[1] < 0.5f;
         if (!first && shading.taken(at[i][0], at[i][1])) continue;
+        // 3.0.27-beta.23 (cmd_fild08: a soft black line along its east band): a corner the filler's cell is the first
+        // corner of - the game's colour there the filler's own (its black) in the land's cell beside it too
+        if (g && own_ground::fillerCorner(g->fillerCells, g->width, g->height, g->zoom, at[i][0], at[i][1])) continue;
         out.corners.push_back(Renderer::Impl::OwnNotePart::Corner{at[i][0], at[i][1], v[i].diffuse, first});
     }
 }

@@ -770,16 +770,11 @@ void MapWorld::loop() {
                         filler.water = w.waterKnown;
                         filler.waterLevel = w.waterLevel;
                         own->fillerTextures = outskirts::splitFiller(full, filler);
+                        // 3.0.24-beta.85 (R-B5URTU): the edge's cells blackened by their colour too; 3.0.27-beta.23
+                        // (cmd_fild08): and the makers' black line along the filler (outskirts::fillerCellsOf)
+                        own->fillerCells = outskirts::fillerCellsOf(full, filler);
                         size_t cells = 0;
-                        own->fillerCells.assign(size_t(full.width) * size_t(full.height), 0);
-                        for (int y = 0; y < full.height; ++y)
-                            for (int x = 0; x < full.width; ++x) {
-                                // 3.0.24-beta.85 (R-B5URTU): the edge's cells blackened by their colour too
-                                const bool f = outskirts::fillerCell(full, filler, x, y) ||
-                                               outskirts::blackEdgeCell(full, x, y);
-                                own->fillerCells[size_t(y) * size_t(full.width) + size_t(x)] = f ? 1 : 0;
-                                cells += f ? 1 : 0;
-                            }
+                        for (const uint8_t f : own->fillerCells) cells += f ? 1 : 0;
                         if (cells)
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);

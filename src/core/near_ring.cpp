@@ -932,7 +932,11 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
             relax(c, cx + 1, cy + 1, kDiag), relax(c, cx - 1, cy + 1, kDiag);
         }
     // the seam's distance over free corners alone (Dijkstra from the free corners of a side with a map across)
-    std::vector<float> toSeam(corners, kFar), across(corners, 0.0f);
+    // 3.0.27-beta.23: past a moat (the way out of its water) - the distance from its edge: the land there up from the
+    // water's edge, not from the height across (moc_fild17: its first dry corner the slope's 3 cells from the seam, 70
+    // over the moat's bed within one cell - a straight steep bank along the seam)
+    std::vector<float> toSeam(corners, kFar), across(corners, 0.0f), fromWet(corners, 0.0f);
+    std::vector<uint8_t> viaWet(corners, 0);
     using Item = std::pair<float, size_t>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
     // 3.0.27-beta.22: through a moat's corners within kMoatMost of the edge
@@ -942,7 +946,7 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
         if (!passes(c, 0.0f) || toSeam[c] == 0.0f) return;
         const float a = acrossAt(ax, ay);
         if (!std::isfinite(a)) return;
-        toSeam[c] = 0.0f, across[c] = a;
+        toSeam[c] = 0.0f, across[c] = a, viaWet[c] = wetOnly[c], fromWet[c] = 0.0f;
         queue.push({0.0f, c});
     };
     for (int cy = 0; cy < ch; ++cy) {
@@ -963,9 +967,12 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
                 const int x = cx + dx, y = cy + dy;
                 if ((!dx && !dy) || x < 0 || y < 0 || x >= cw || y >= ch) continue;
                 const size_t o = size_t(y) * size_t(cw) + size_t(x);
-                const float nd = d + (dx && dy ? kDiag : 1.0f);
+                const float step = dx && dy ? kDiag : 1.0f, nd = d + step;
                 if (!passes(o, nd) || nd >= toSeam[o]) continue;
                 toSeam[o] = nd, across[o] = across[c];
+                const bool wet = wetOnly[o] || wetOnly[c];  // in its water, or the first corner out of it
+                viaWet[o] = wet || viaWet[c] ? 1 : 0;
+                fromWet[o] = wet ? 0.0f : fromWet[c] + step;
                 queue.push({nd, o});
             }
     }
@@ -979,7 +986,9 @@ size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water
         if (!(free[c] || byMoat[c]) || dE > float(kBorderMost) || nearWalk[c] < 0) continue;
         const gnd::Cell& wc = g.cells[size_t(nearWalk[c])];
         const float edge = (wc.h[0] + wc.h[1] + wc.h[2] + wc.h[3]) * 0.25f;
-        const float target = edge + (across[c] - edge) * smooth(dW / std::max(dW + dE, 1e-3f));
+        const bool shore = water && viaWet[c];  // .23: past a moat - from just over its water by its edge
+        const float to = shore ? waterLevel - kDryOverWater : across[c], from = shore ? fromWet[c] : dE;
+        const float target = edge + (to - edge) * smooth(dW / std::max(dW + from, 1e-3f));
         const float weight = smooth(1.0f - (dE - float(kBorderFull)) / float(kBorderMost - kBorderFull));
         eased[c] = std::isfinite(old[c]) ? old[c] + (target - old[c]) * weight : target;
         // 3.0.24-beta.83: no lower than just over its own water (up is -y), as low as it was if lower already

@@ -88,6 +88,11 @@ void bendBox(const Bend& b, float lo[3], float hi[3]);
 // 3.0.24-beta.78 (R-8CFYCW: the black band past gef_fild07's portal): whether the place (x, z) - the file's places,
 // the map's middle at 0 - lies in a cell of `filler` (width x height, 1 a cell of the makers' filler round the ground)
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
+// 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its east band): whether the corner nearest
+// (x, z) is the first corner (its least x and z, as Shading::note counts them) of a cell of `filler` - the game colours
+// a vertex in the colour of the cell it is the first corner of, a cell of the land beside the filler had the filler's
+// black at its far corners and the ring's land by the edge took it from there
+bool fillerCorner(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
 // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler drawn at -30,
 // the ring's lid over it): whether a face of the game's ground (its box lo .. hi, x and z, the file's places) lies over
 // `band` (width x height, 1 a cell the near ring draws in its place: our filler and blackened edge, healed) - a top

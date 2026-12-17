@@ -124,6 +124,16 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y);
 constexpr int kBlackEdge = 6;
 constexpr unsigned kBlackMost = 8;
 bool blackEdgeCell(const gnd::Ground& g, int x, int y);
+// 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its south band - its row 9, nine cells in, in
+// its ground's own picture blackened by its colour, past kBlackEdge): the cells (width x height, 1 each) whose colours
+// the game's draws don't teach (OwnGround::fillerCells) - the filler (fillerCell), the black border (blackEdgeCell)
+// and the black cells (an ordinary picture, each channel kBlackMost at the most) reached from the filler through
+// black cells within kBlackRimSteps: the makers' black rim along their filler (the census of 76 maps: 1257 such cells
+// on 5 maps - hu_fild01 852, cmd_fild06 156, cmd_fild08 155, pay_arche 88, gef_fild10 6; hu_fild01's 2-4 cells thick
+// round its filler deep in the map, past any distance from the edge). Not from the black border alone, nor further:
+// gef_fild07's black gorge by its edges and cmd_fild08's black crack through the map (past 20 steps) as they are
+constexpr int kBlackRimSteps = 4;
+std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'
 // surfaces copied - so that a renderer can leave their batches out where the land is drawn (the 3D view) and draw
 // them elsewhere (the top view: the map's black border as ever). 1 a texture so appended, by the ground's textures

@@ -441,6 +441,47 @@ TEST(outskirts_the_fillers_dry_cells_get_a_texture_of_their_own) {
 }
 
 
+// 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its south band - its row 9, nine cells in, in
+// the ground's own picture blackened by its colour, past kBlackEdge): the cells whose colours the game's draws don't
+// teach - the filler, the black border, and the black cells reached from the filler through black cells within
+// kBlackRimSteps; a black cell apart from them, or further on, as it is
+TEST(outskirts_the_black_rim_along_the_filler) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = 50;
+    g.cells.assign(size_t(50 * 50), g.cells[5]);  // all the land: a.bmp at -20, its colour white
+    g.textures.push_back("BACKSIDE.BMP");
+    gnd::Surface filler = g.surfaces[0], black = g.surfaces[0];
+    filler.texture = 2;
+    black.color = 0xFF000000u;  // the land's own picture blackened
+    g.surfaces.push_back(filler);
+    g.surfaces.push_back(black);
+    const auto put = [&g](int x, int y, int16_t top) { g.cells[size_t(y * 50 + x)].top = top; };
+    for (int x = 0; x < 50; ++x) {
+        for (int y = 0; y < 9; ++y) put(x, y, 2);  // the filler along the south edge
+        put(x, 9, 3);                              // the makers' black row by it
+    }
+    for (int y = 10; y <= 30; ++y) put(25, y, 3);  // a black line on from it, north
+    put(40, 30, 3);                                // a black cell apart
+    put(3, 30, 3);                                 // one by the west edge: the black border
+    const std::vector<uint8_t> f = outskirts::fillerCellsOf(g, outskirts::Options{});
+    CHECK_EQ(f.size(), size_t(50 * 50));
+    if (f.size() != size_t(50 * 50)) return;
+    const auto at = [&f](int x, int y) { return f[size_t(y * 50 + x)] != 0; };
+    CHECK(at(10, 0) && at(30, 8));                // the filler
+    CHECK(at(10, 9) && at(30, 9) && at(0, 9));    // its black row
+    CHECK(at(25, 10) && at(25, 12));              // the black reached through black: 4 steps from the filler
+    CHECK(!at(25, 13) && !at(25, 30));            // further on: as it is
+    CHECK(!at(40, 30));                           // black apart from the filler
+    CHECK(at(3, 30));                             // the black border (blackEdgeCell)
+    CHECK(!at(10, 10) && !at(24, 12));            // the land
+    // wet filler (under the map's water) none: nothing reached from it
+    outskirts::Options wet;
+    wet.water = true;
+    wet.waterLevel = -30.0f;  // the filler at -20 under it (up along -y)
+    const std::vector<uint8_t> w = outskirts::fillerCellsOf(g, wet);
+    CHECK(w.size() == f.size() && !w[size_t(0 * 50 + 10)] && !w[size_t(9 * 50 + 10)]);
+}
+
 // 3.0.24-beta.61 (the near ring): the land left out where a neighbouring map lies (Options::covered, the cells round the
 // map in its own grid) - its chunks there gone, the others as they were
 TEST(outskirts_left_out_where_a_neighbour_lies) {
