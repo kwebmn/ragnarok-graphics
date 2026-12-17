@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.20 — what's new · 2026-12-17
+
+- Fixed: from gef_fild07, gef_fild00 and gef_fild04 Geffen's gate showed only the tops of its walls - the town in its bowl stands on the floor of the copy's pit, and the field's gate on the pit's rim was hidden with the copy. Now the field's gate stands as the map's makers put it, with Geffen in its bowl behind it. Alt+O → «3D view» → «Sky and horizon» → «Real town instead of its copy».
+- Fixed: the maps by a town set onto its copy in a field now go down or up with the town - from moc_fild12 a dark straight cliff 30 high stood between Morocc and the desert west of it (moc_fild19), its oasis's water keeping it from being eased; now they meet. Each neighbouring map moves as far as it lies along the town rather than along ours or the others. Alt+O → «3D view» → «Sky and horizon» → «Real town instead of its copy» with «Map seams at the portals».
+
 # uaRO Graphics 3.0.27-beta.19 — what's new · 2026-12-17
 
 - Fixed: a town beside a field now stands exactly on the field's painted copy of it - from gef_fild07 Geffen's west gate was 10 cells off its copy and 48 too high, a cliff over the field; now its walls stand where the copy's stood (Geffen from its three fields, Glast Heim, Morocc, Alberta, Prontera). Alt+O → «3D view» → «Sky and horizon» → «Real town instead of its copy» with «Map seams at the portals».
