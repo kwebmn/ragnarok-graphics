@@ -8,26 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.20 (the check of .19 on TestHD 17.12): Geffen's field gate kept on the pit's rim, the maps by
+        // Morocc lifted with it onto its copy
+        {"near_ring_towns_27b20", "3.0.27-beta.20", "view3d.near_maps",
+         {"3D: Geffen's gate on the pit's rim, Morocc's neighbours at its height",
+          "3D: брама Геффена на краю ями, сусіди Морока на його висоті",
+          "3D: ворота Геффена на краю ямы, соседи Морока на его высоте"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp gef_fild07 321 187, look east: the field's "
+          "gate with its towers stands whole on the rim, Geffen in its bowl behind it - not just the tops of its "
+          "walls. @warp moc_fild12 159 355, look north-west past Morocc's wall: the desert map west of the town "
+          "(moc_fild19) at the town's height - no dark straight cliff between them.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp gef_fild07 321 187, подивіться на схід: "
+          "брама поля з вежами стоїть ціла на краю ями, Геффен у чаші - за нею, а не самі зубці стін. @warp "
+          "moc_fild12 159 355, подивіться на північний захід за стіну Морока: пустеля на захід від міста "
+          "(moc_fild19) - на висоті міста, без темного прямого урвища між ними.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp gef_fild07 321 187, посмотрите на восток: "
+          "ворота поля с башнями стоят целиком на краю ямы, Геффен в чаше - за ними, а не одни зубцы стен. @warp "
+          "moc_fild12 159 355, посмотрите на северо-запад за стену Морока: пустыня к западу от города "
+          "(moc_fild19) - на высоте города, без тёмного прямого обрыва между ними."}},
         // 3.0.27-beta.19 (the owner 17.12: «проблема с высотами и склейкой»): towns onto the fields' copies of them,
         // the seams between two neighbours and the far maps' edge eased, a town's models over a field on its ground
         {"near_ring_seams_27b19", "3.0.27-beta.19", "view3d.near_maps",
-         {"3D: towns on their copies, no cliffs between the neighbours",
-          "3D: міста на своїх копіях, без урвищ між сусідами",
-          "3D: города на своих копиях, без обрывов между соседями"},
-         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp gef_fild07 321 187, look east: Geffen's west "
-          "gate stands at the field's level where the field's painted copy of it stood - no cliff under it, no wall "
-          "cut off. Look round: where two neighbouring maps meet past the edge, no long straight cliff between them; "
-          "the far maps go on from the near ones at their height. By Payon (pay_fild08) its houses stand on the "
-          "ground.",
-          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp gef_fild07 321 187, подивіться на схід: "
-          "західна брама Геффена стоїть на рівні поля там, де стояла її намальована копія, - без урвища під нею, без "
-          "обрізаної стіни. Огляньтеся: де за краєм сходяться дві сусідні карти, між ними немає довгого прямого "
-          "урвища; дальні карти продовжують ближні на їхній висоті. Біля Пайона (pay_fild08) його будинки стоять на "
-          "землі.",
-          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp gef_fild07 321 187, посмотрите на восток: "
-          "западные ворота Геффена стоят на уровне поля там, где стояла их нарисованная копия, - без обрыва под ними, "
-          "без обрезанной стены. Оглядитесь: где за краем сходятся две соседние карты, между ними нет длинного прямого "
-          "обрыва; дальние карты продолжают ближние на их высоте. У Пайона (pay_fild08) его дома стоят на земле."}},
+         {"3D: no cliffs between the neighbours", "3D: без урвищ між сусідами", "3D: без обрывов между соседями"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp gef_fild07 321 187 and look round: where "
+          "two neighbouring maps meet past the edge, no long straight cliff between them; the far maps go on from "
+          "the near ones at their height. By Payon (pay_fild08) its houses stand on the ground.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp gef_fild07 321 187 і огляньтеся: де за "
+          "краєм сходяться дві сусідні карти, між ними немає довгого прямого урвища; дальні карти продовжують "
+          "ближні на їхній висоті. Біля Пайона (pay_fild08) його будинки стоять на землі.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp gef_fild07 321 187 и оглядитесь: где за "
+          "краем сходятся две соседние карты, между ними нет длинного прямого обрыва; дальние карты продолжают "
+          "ближние на их высоте. У Пайона (pay_fild08) его дома стоят на земле."}},
         // 3.0.27-beta.17/.18 (the owner's check 17.12): the makers' open margin covered, the lid's cracks gone
         {"near_ring_lid_27b18", "3.0.27-beta.18", "view3d.near_maps",
          {"3D: the seam by a map's edge, no gap or spikes", "3D: шов біля краю карти без щілини й шпичаків",

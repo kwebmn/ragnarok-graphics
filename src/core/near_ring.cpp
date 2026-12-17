@@ -108,11 +108,14 @@ int ownerAt(const Merged& m, const gnd::Ground& ours, float x, float z) {
 }
 
 bool twinAt(const std::map<std::string, std::vector<std::pair<float, float>>>& hidden, const std::string& key, float x,
-            float z) {
+            float z, float within) {
     const auto it = hidden.find(key);
-    if (it == hidden.end()) return false;
-    for (const auto& [hx, hz] : it->second)
-        if (std::fabs(hx - x) <= kTwinAt && std::fabs(hz - z) <= kTwinAt) return true;
+    return it != hidden.end() && nearAny(it->second, x, z, within);
+}
+
+bool nearAny(const std::vector<std::pair<float, float>>& places, float x, float z, float within) {
+    for (const auto& [px, pz] : places)
+        if (std::fabs(px - x) <= within && std::fabs(pz - z) <= within) return true;
     return false;
 }
 

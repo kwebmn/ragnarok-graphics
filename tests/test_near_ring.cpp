@@ -1596,3 +1596,17 @@ TEST(near_ring_a_model_where_our_copy_stood) {
     CHECK(!nearring::twinAt(hidden, "tower.rsm", 15.0f, 25.0f));   // not where a tower stood
     CHECK(!nearring::twinAt(hidden, "gate.rsm", 10.0f, 20.0f));    // no copy of its file
 }
+
+// 3.0.27-beta.20: a copy's piece of the field's own - no model of the town of its file within kOwnPiece (Geffen's fields:
+// the gate wall on the pit's rim 50 off the town's west wall); a town's model by such a piece kept - within kOwnPiece
+TEST(near_ring_a_copy_piece_its_own) {
+    const std::map<std::string, std::vector<std::pair<float, float>>> town = {{"wall.rsm", {{770.0f, 30.0f}}}};
+    CHECK(nearring::twinAt(town, "wall.rsm", 785.0f, 30.0f, nearring::kOwnPiece));    // 15 off: the town's own there
+    CHECK(!nearring::twinAt(town, "wall.rsm", 720.0f, 30.0f, nearring::kOwnPiece));   // 50 off: the field's own
+    CHECK(!nearring::twinAt(town, "tower.rsm", 770.0f, 30.0f, nearring::kOwnPiece));  // no such file in the town
+    const std::vector<std::pair<float, float>> rim = {{720.0f, 30.0f}, {720.0f, -50.0f}};
+    CHECK(nearring::nearAny(rim, 718.0f, 28.9f, nearring::kOwnPiece));   // a tree of the town in the gate's tower
+    CHECK(nearring::nearAny(rim, 734.0f, -44.5f, nearring::kOwnPiece));  // 14 off the other
+    CHECK(!nearring::nearAny(rim, 745.0f, 30.0f, nearring::kOwnPiece));  // 25 behind it
+    CHECK(!nearring::nearAny({}, 720.0f, 30.0f, nearring::kOwnPiece));
+}

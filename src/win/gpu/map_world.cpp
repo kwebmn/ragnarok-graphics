@@ -12,6 +12,7 @@
 
 #include "core/airships.hpp"
 #include "core/garlands.hpp"
+#include "core/seam_lifts.hpp"
 #include "core/vessels.hpp"
 #include "core/sleigh.hpp"
 #include "core/config.hpp"
@@ -803,6 +804,7 @@ void MapWorld::loop() {
                         // 3.0.27-beta.19: a town by our field (a field by our town) placed onto the field's painted
                         // copy of the town (core/twin_fit) - the copy's floor not levelled: the town stands on it
                         bool onCopy = false;
+                        float copyMoved = 0;  // 3.0.27-beta.20: its lift's change by it (from the medians')
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -858,6 +860,10 @@ void MapWorld::loop() {
                     std::vector<char> ownLeftOut(w.models.size(), 0);
                     // 3.0.27-beta.19: of them the copies of a town placed onto them (NearMap::onCopy)
                     std::vector<char> ownStoodOn(w.models.size(), 0);
+                    // 3.0.27-beta.20: of them the field's own pieces (no twin in the town: nearring::kOwnPiece), and
+                    // the places of those kept over a sunken copy (its gate walls on the pit's rim)
+                    std::vector<char> ownPiece(w.models.size(), 0);
+                    std::vector<std::pair<float, float>> ownPieces;
                     std::vector<uint8_t> ourGat;  // 3.0.24-beta.160: a field's .gat - its decks and its walk map
                     if (sizeof(void*) == 8 && nearRing && !own->wallsOnly && outdoors(name)) {  // .62: 64-bit alone
                         std::vector<uint8_t> sb;
@@ -965,6 +971,7 @@ void MapWorld::loop() {
                                                   double(s * f.dx / 5.0f), double(s * f.dz / 5.0f), double(s * f.dy),
                                                   double(nm.lift), f.twins, f.files);
                                     onCopyHow += line;
+                                    nm.copyMoved = s * f.dy - nm.lift;
                                     nm.lift = s * f.dy;
                                     nm.onCopy = true;
                                 }
@@ -997,6 +1004,43 @@ void MapWorld::loop() {
                             if (!onCopyHow.empty())
                                 LOG_INFO("near ring: %s - onto the fields' painted copies of the towns (their models' "
                                          "twins; [view3d] real_towns): %s", name.c_str(), onCopyHow.c_str());
+                            // 3.0.27-beta.20 (the check of .19 on TestHD: from moc_fild12 Morocc onto its copy 83.5
+                            // lower than the medians had it, moc_fild19 beside it left at the medians' - a cliff 30
+                            // between them, its oasis keeping the easing off): a town's change onto its copy carried
+                            // on to the maps by it over their seams, each as far as it lies by the town against ours
+                            // and the others (core/seam_lifts); a map hung in the sky as it is
+                            if (std::any_of(nearMaps.begin(), nearMaps.end(), [](const NearMap& nm) {
+                                    return nm.onCopy && std::fabs(nm.copyMoved) > 0.5f;
+                                })) {
+                                std::vector<nearring::Piece> ps;
+                                std::vector<float> levels, moved;
+                                std::vector<uint8_t> held;
+                                for (const NearMap& nm : nearMaps) {
+                                    ps.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
+                                    levels.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
+                                                         ? nm.w.waterLevel + nm.lift
+                                                         : std::nanf(""));
+                                    moved.push_back(nm.onCopy ? nm.copyMoved : 0.0f);
+                                    held.push_back(nm.onCopy || nearring::hungGround(nm.g) ? 1 : 0);
+                                }
+                                const float ourLevel =
+                                    w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf("");
+                                const std::vector<float> d =
+                                    seamlift::spread(seamlift::seamsOf(full, ps, ourLevel, levels), moved, held);
+                                std::string spreadHow;
+                                for (size_t k = 0; k < nearMaps.size() && k < d.size(); ++k) {
+                                    nearMaps[k].lift += d[k];
+                                    if (!(std::fabs(d[k]) > 0.5f)) continue;
+                                    char line[96];
+                                    std::snprintf(line, sizeof line, "%s%s %+.1f", spreadHow.empty() ? "" : ", ",
+                                                  nearMaps[k].map.c_str(), double(d[k]));
+                                    spreadHow += line;
+                                }
+                                if (!spreadHow.empty())
+                                    LOG_INFO("near ring: %s - the maps by a town placed onto its copy lifted with it "
+                                             "over their seams (core/seam_lifts; [view3d] real_towns): %s",
+                                             name.c_str(), spreadHow.c_str());
+                            }
                         }
                         // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть
                         // мир», idea 6 «надо делать»): the next maps past these on the sheet - their real ground in
@@ -1129,7 +1173,14 @@ void MapWorld::loop() {
                                 size_t left = 0;
                                 for (const size_t i : nearring::backdropOf(name, nm.map, fieldModels, hx, hz, townAt,
                                                                            mx - thx, mz - thz, mx + thx, mz + thz)) {
-                                    if (nm.onCopy) ownStoodOn[i] = 1;  // 3.0.27-beta.19: the town placed onto it
+                                    if (nm.onCopy) {
+                                        ownStoodOn[i] = 1;  // 3.0.27-beta.19: the town placed onto it
+                                        // 3.0.27-beta.20: no model of the town of its file by it - the field's own
+                                        const rsw::Model& mo = w.models[i];
+                                        if (!nearring::twinAt(townAt, nearring::fileKey(mo.file), mo.pos[0], mo.pos[2],
+                                                              nearring::kOwnPiece))
+                                            ownPiece[i] = 1;
+                                    }
                                     if (!ownLeftOut[i]) ownLeftOut[i] = 1, ++left;
                                 }
                                 if (left)
@@ -1164,7 +1215,25 @@ void MapWorld::loop() {
                                 if (!stoodAt.empty()) {
                                     const std::vector<uint8_t> stood =
                                         nearring::copyFloorOf(full, walk, w.waterKnown, w.waterLevel, stoodAt);
-                                    for (const size_t i : nearring::onFloor(full, stood, places))
+                                    const std::vector<size_t> onStood = nearring::onFloor(full, stood, places);
+                                    // 3.0.27-beta.20 (the check of .19 on TestHD: from gef_fild07 Geffen's west wall
+                                    // down to its battlements - the town in its bowl on the copy's floor 40 under the
+                                    // field, the field's gate wall on the pit's rim hidden with the copy): over a
+                                    // sunken copy the field's own pieces off its floor kept - its gate as the makers
+                                    // put it, the town in its bowl behind it
+                                    if (!stood.empty()) {
+                                        std::vector<char> on(w.models.size(), 0);
+                                        for (const size_t i : onStood) on[i] = 1;
+                                        for (size_t i = 0; i < w.models.size(); ++i)
+                                            if (ownPiece[i] && !on[i] && ownLeftOut[i])
+                                                ownLeftOut[i] = 0, ownPieces.push_back(places[i]);
+                                        if (!ownPieces.empty())
+                                            LOG_INFO("near ring: %s - %zu of its copy's pieces its own (no twin in the "
+                                                     "town within %.0f) kept over the copy's sunken floor: its gate "
+                                                     "walls on the pit's rim ([view3d] real_towns)",
+                                                     name.c_str(), ownPieces.size(), double(nearring::kOwnPiece));
+                                    }
+                                    for (const size_t i : onStood)
                                         if (!ownLeftOut[i]) ownLeftOut[i] = 1, ++floorProps;
                                 }
                                 if (!copyAt.empty())
@@ -1582,6 +1651,7 @@ void MapWorld::loop() {
                         const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
                         size_t seamCopies = 0, backdropLeft = 0;
                         size_t overOurs = 0;  // 3.0.27-beta.8: over ours or another's cells (seams_by_portals)
+                        size_t byOwnPieces = 0;  // 3.0.27-beta.20: of them a town's by the field's own pieces kept
                         size_t stitchedModels = 0;  // 3.0.27-beta.8: moved with the stitched ground
                         const bool fieldOfOurs = name.find("fild") != std::string::npos;
                         // 3.0.27-beta.19: our models left out for a town by us (its painted copy, the props on its
@@ -1721,12 +1791,17 @@ void MapWorld::loop() {
                                     const float x = mx + mo.pos[0], z = mz + mo.pos[2];
                                     const int o = nearring::ownerAt(*merged, full, x, z);
                                     if (o == piece || o == -2) continue;
-                                    if (o == -1 && townByOurField &&
+                                    // 3.0.27-beta.20: a town's by our own piece kept over its copy (Geffen's trees
+                                    // past its west wall in gef_fild07's gate towers) left out
+                                    const bool byOwn = o == -1 && townByOurField &&
+                                                       nearring::nearAny(ownPieces, x, z, nearring::kOwnPiece);
+                                    if (o == -1 && townByOurField && !byOwn &&
                                         (nearring::twinAt(ourHidden, nearring::fileKey(mo.file), x, z) ||
                                          nearring::sitsOnOurs(*merged, full, x, mo.pos[1] + nm.lift, z)))
                                         continue;
                                     leftOut[k] = 1;
                                     ++overOurs;
+                                    byOwnPieces += byOwn;
                                 }
                             }
                             for (size_t k = 0; k < nm.w.models.size(); ++k) {
@@ -1770,8 +1845,9 @@ void MapWorld::loop() {
                             LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
                                      "ours: a field's backdrop of the town's wall; %zu of them its painted copy of "
                                      "us past it, [view3d] real_towns; %zu over our map or another's, [view3d] "
-                                     "seams_by_portals), %zu kept going on from ours (a bridge's spans)",
-                                     name.c_str(), seamCopies, backdropLeft, overOurs, seamGoingOn);
+                                     "seams_by_portals - %zu of them a town's by our own pieces over its copy), %zu "
+                                     "kept going on from ours (a bridge's spans)",
+                                     name.c_str(), seamCopies, backdropLeft, overOurs, byOwnPieces, seamGoingOn);
                         if (stitchedModels)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
                                      "our seam ([view3d] seams_by_portals, ease_seams)", name.c_str(), stitchedModels);
