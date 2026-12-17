@@ -10,6 +10,7 @@
 
 #include "core/d3d7.hpp"
 #include "core/game_camera.hpp"
+#include "core/near_ring.hpp"
 #include "core/own_ground.hpp"
 #include "core/own_ground_card.hpp"
 #include "core/quad_batch.hpp"
@@ -138,7 +139,7 @@ void Renderer::Impl::dropOwnGround() {
 // pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
 // texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
 bool Renderer::Impl::nearOnlyWanted() const {  // the 64-bit renderer's alone (MapWorld reads it there alone)
-    return sizeof(void*) == 8 && !effects.ownGround && effects.nearMaps && camera::wideView() && mapOutdoors &&
+    return sizeof(void*) == 8 && !effects.ownGround && effects.nearMaps && ringView() && mapOutdoors &&
            viewToWorldValid && gameWidth > 0 && gameHeight > 0;
 }
 
@@ -147,10 +148,13 @@ bool Renderer::Impl::ownWallsWanted() const {
            gameHeight > 0;
 }
 
+// 3.0.27-beta.16 (RO Classic+ idea 21): the 3D view's, or the game's own with [view3d] near_maps_normal
+bool Renderer::Impl::ringView() const { return nearring::ringInView(camera::wideView(), effects.nearMapsNormal); }
+
 bool Renderer::Impl::nearRingDrawn() const {
     const OwnGround* g = mapWorld.ownGround();
     return g && g->nearRing && ownState.serial == g->serial && ownState.groundUp && !ownState.wallsOnly &&
-           camera::wideView() && mapOutdoors && (!ownState.nearOnly || groundCardReadyFor(*g));  // .62: card alone
+           ringView() && mapOutdoors && (!ownState.nearOnly || groundCardReadyFor(*g));  // .62: card alone
 }
 
 // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): the map's models left out as a field's painted copy of the town beside it
@@ -478,7 +482,7 @@ void Renderer::Impl::findBand(const FrameRecord& rec) {
     bandMade = true;
     bandFaces.clear();
     const OwnGround* g = mapWorld.ownGround();
-    if (!g || g->bandCells.empty() || !viewToWorldValid || !camera::wideView() || !nearRingDrawn()) return;
+    if (!g || g->bandCells.empty() || !viewToWorldValid || !nearRingDrawn()) return;  // .27-beta.16: its view's
     CpuTime t(cpuPartTicks[kCpuOwnGroundNotes]);
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
@@ -1064,7 +1068,10 @@ bool Renderer::Impl::drawOwnGround() {
         // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
         // (core/outskirts.hpp) - its chunks after the map's, the third mesh
         // 3.0.22-beta.22 (R-GK3ZCT): indoors the walls raised over the pits there (core/pit_walls)
-        const bool outskirts = camera::wideView() && (mapOutdoors || g->pitWalls) && !g->outskirts.chunks.empty();
+        // 3.0.27-beta.16 (RO Classic+ idea 21): in the game's own view the ring's while it is drawn
+        const bool outskirts =
+            nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->pitWalls, nearRingDrawn()) &&
+            !g->outskirts.chunks.empty();
         // 3.0.20-beta.48 (the audit's question 3): where the land is drawn the makers' filler round the ground is
         // left out - the land lies there (a black ring between the ground and it until now)
         // 3.0.20-beta.71: and from above the sides made for a house's dressed blocks - the makers left none there

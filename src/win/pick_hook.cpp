@@ -70,6 +70,23 @@ uint32_t groundOf(uint32_t world) {
 
 int g_lastX = 0, g_lastY = 0;  // 3.0.11-beta.144: the last cell found, when
 ULONGLONG g_lastAt = 0;
+// 3.0.27-beta.16 (idea 22): the last pick that found none - its ray, when; kept while win/edge_walk wants it
+bool g_missWanted = false;
+PickMiss g_miss;
+ULONGLONG g_missAt = 0;
+
+// The ray of a pick that found no cell, the walk map's (the world's +0x40, as view3d's groundNow) size and cell
+void noteMiss(uint32_t mode) {
+    const uint32_t world = at(mode + kWorld), view = at(mode + kView), camera = at(kCamera);
+    const uint32_t ground = world ? at(world + 0x40) : 0;
+    if (!view || !camera || !ground) return;
+    const int w = int(at(ground + kWidth)), h = int(at(ground + kHeight)), size = int(at(ground + kSize));
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || size <= 0) return;
+    reinterpret_cast<RayFn>(uintptr_t(kRay))(camera, int(at(kMouseX)), int(at(kMouseY)), view + 0x7C, view + 0xC4,
+                                             g_miss.ray);
+    g_miss.w = w, g_miss.h = h, g_miss.size = float(size), g_miss.ground = ground;
+    g_missAt = GetTickCount64();
+}
 
 unsigned char pickWhere(uint32_t mode, int* x, int* y) {
     const auto original = reinterpret_cast<PickFn>(uintptr_t(kPick));
@@ -141,6 +158,9 @@ unsigned char __attribute__((thiscall)) pickCell(uint32_t mode, int* x, int* y) 
         g_lastX = *x;
         g_lastY = *y;
         g_lastAt = GetTickCount64();
+        g_missAt = 0;
+    } else if (g_missWanted && mode) {
+        noteMiss(mode);
     }
     return found;
 }
@@ -151,6 +171,17 @@ bool lastPick(int& x, int& y) {
     if (!g_lastAt || GetTickCount64() - g_lastAt > 150) return false;
     x = g_lastX;
     y = g_lastY;
+    return true;
+}
+
+void wantMisses(bool on) {
+    g_missWanted = on;
+    if (!on) g_missAt = 0;
+}
+
+bool lastMiss(PickMiss& out) {
+    if (!g_missWanted || !g_missAt || GetTickCount64() - g_missAt > 150) return false;
+    out = g_miss;
     return true;
 }
 

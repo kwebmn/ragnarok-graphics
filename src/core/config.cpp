@@ -201,6 +201,7 @@ EffectSettings effectsOff() {
     e.ownFarModels = false;  // 3.0.4-beta.14
     e.ownGroundCard = false;  // 3.0.20-beta.23
     e.nearMaps = false;       // 3.0.24-beta.62: the neighbouring maps in 3D - the own ground's work
+    e.nearMapsNormal = false;  // 3.0.27-beta.16 (idea 21): and in the game's view
     e.leavesCard = false;     // 3.0.20-beta.34
     e.groundSeams = false;
     e.materials = false;
@@ -325,7 +326,8 @@ Config classicLook(Config c) {
                     &c.shortNumbers,     &c.missHidden,       &c.partyFrames,      &c.gearBonuses,
                     &c.ownColours,  // 3.0.27-beta.14 (idea 13)
                     &c.layoutGrid,       &c.layoutPlaceholders, &c.padLayout,     &c.padBigger,  // (idea 11)
-                    &c.hotbarNext,       &c.hotbarThird,      &c.hotbarOwn,        &c.hotbarSets})  // (idea 12)
+                    &c.hotbarNext,       &c.hotbarThird,      &c.hotbarOwn,        &c.hotbarSets,  // (idea 12)
+                    &c.edgeWalk})  // 3.0.27-beta.16 (idea 22)
         *b = false;
     c.cameraTilt = "game";
     return c;
@@ -713,6 +715,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.hotbarOwn);
         } else if (key == "interface.hotbar_sets") {
             setBool(val, c.hotbarSets);
+        } else if (key == "interface.edge_walk") {  // 3.0.27-beta.16 (idea 22): a click past the edge walks on
+            setBool(val, c.edgeWalk);
         } else if (key == "interface.hotbar_next_shape" || key == "interface.hotbar_third_shape" ||
                    key == "interface.hotbar_own_shape") {  // a word not known: a row
             std::string& shape = key == "interface.hotbar_next_shape"    ? c.hotbarNextShape

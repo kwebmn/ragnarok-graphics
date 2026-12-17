@@ -20,6 +20,15 @@
 namespace uagfx::nearring {
 
 constexpr int kStitch = 8;  // cells past this map's edge its heights ease over
+
+// 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring drawn in the view now -
+// the 3D view's always, the game's own view's with [view3d] near_maps_normal (the renderer's ringView); the land past
+// the map's edge (the third mesh) - the 3D view's over a map under the sky or a map with its pits' walls, the game's
+// own view's while its ring is drawn
+inline bool ringInView(bool wideView, bool normalToo) { return wideView || normalToo; }
+inline bool outskirtsInView(bool wideView, bool outdoors, bool pitWalls, bool ringDrawn) {
+    return wideView ? outdoors || pitWalls : ringDrawn;
+}
 constexpr int kNearTexels = 256;  // the neighbours' textures at most this a side (their larger levels let go)
 // 3.0.24-beta.62: the makers' filler healed out to this many cells from the real ground, its lid this much over the
 // game's own black (up is -y) - the near ring alone draws over the game's ground there

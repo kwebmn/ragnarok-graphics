@@ -236,6 +236,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceHotbarShapeHint, ""},
         {"interface", "hotbar_sets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
          Text::InterfaceHotbarSets, Text::InterfaceHotbarSetsHint, ""},
+        {"interface", "edge_walk", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+         Text::InterfaceEdgeWalk, Text::InterfaceEdgeWalkHint, ""},  // 3.0.27-beta.16 (RO Classic+ idea 22)
         // 3.0.16-beta.13: what a skill lacks, the combo's window, broken gear, the pet's hunger
         {"interface", "skill_needs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceSkillNeeds, Text::InterfaceSkillNeedsHint, ""},
@@ -741,6 +743,8 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.24-beta.62 (the owner: «всем»): the neighbouring maps in 3D past the map's edge (core/near_ring)
         {"view3d", "near_maps", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dNearMaps,
          Text::View3dNearMapsHint, "", &E::nearMaps},
+        {"view3d", "near_maps_normal", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsNormal,
+         Text::View3dNearMapsNormalHint, "", &E::nearMapsNormal},  // 3.0.27-beta.16 (RO Classic+ idea 21)
         // 3.0.24-beta.74 (the owner: «чтобы их было видно на каждой карте»): the airships in the sky (core/airships)
         {"view3d", "airships", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAirships,
          Text::View3dAirshipsHint, "", &E::airships},
@@ -2028,6 +2032,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.hotbar_third") return c.hotbarThird ? "1" : "0";
     if (k == "interface.hotbar_own") return c.hotbarOwn ? "1" : "0";
     if (k == "interface.hotbar_sets") return c.hotbarSets ? "1" : "0";
+    if (k == "interface.edge_walk") return c.edgeWalk ? "1" : "0";  // 3.0.27-beta.16 (idea 22)
     if (k == "interface.hotbar_next_shape") return c.hotbarNextShape;
     if (k == "interface.hotbar_third_shape") return c.hotbarThirdShape;
     if (k == "interface.hotbar_own_shape") return c.hotbarOwnShape;

@@ -258,6 +258,9 @@ struct EffectSettings {
     // 3.0.24-beta.62 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»): [view3d] near_maps - past the map's
     // edge the neighbouring maps' real ground, trees and houses in 3D (core/near_ring; Direct3D 12), on for everyone
     bool nearMaps = true;
+    // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): [view3d] near_maps_normal - the
+    // near ring in the game's own view as well, where it shows black past the edge (the renderer's ringView); off
+    bool nearMapsNormal = false;
     // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались
     // в небе»): [view3d] airships - the game's airship crossing the sky of every map outdoors (core/airships;
     // Direct3D 12), on: asked for on every map
@@ -1035,6 +1038,10 @@ struct Config {
     // hotbar_sets - the gear sets' chips on the bar (win/hotbar); all off
     bool hotbarNext = false, hotbarThird = false, hotbarOwn = false, hotbarSets = false;
     std::string hotbarNextShape = "row", hotbarThirdShape = "row", hotbarOwnShape = "row";
+    // 3.0.27-beta.16 (RO Classic+ idea 22: «щелчок за краем — к выходу, потом дальше в ту же точку»): [interface]
+    // edge_walk - a click past the map's edge walks to the exit on that side, then on to the same spot on the next map
+    // (core/edge_walk, win/edge_walk); off
+    bool edgeWalk = false;
     // 3.0.21-beta.12 (the owner: «думаю также пора кнопку в интерфейс с 3д режимами вставить»): [interface]
     // view3d_buttons - the 3D view's two icons in the character block's second row (core/closed_windows Own::Behind,
     // Own::Eyes); on

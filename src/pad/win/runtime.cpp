@@ -1763,10 +1763,10 @@ void setDirectWalk(bool on) {
     LOG_INFO("walk without the mouse: %s", on ? "on (an arrow on the ground)" : "off (the game's cursor held out)");
 }
 
-bool walkTo(int x, int y) {
+bool walkTo(int x, int y, const char* who) {
     if (!healthy() || !S().session) return false;
     if (!S().session->request(buildWalk(Cell{x, y}), GetTickCount())) return false;
-    LOG_INFO("walk: to %d, %d (the MCP)", x, y);
+    LOG_INFO("walk: to %d, %d (%s)", x, y, who ? who : "?");
     return true;
 }
 
