@@ -1909,6 +1909,8 @@ struct Renderer::Impl {
             bool onCard = false;      // 3.0.20-beta.23: its ground from the card
             bool sunless = false;     // 3.0.20-beta.50: its light without the painted shadows
             int hidePart = 0;         // 3.0.25-beta.30: [view3d] hide_part (a still camera kept the record before it)
+            // 3.0.27-beta.17: the land past the edges (the near ring) drawn - its switches with a still camera
+            bool outskirts = false;
             bool valid = false;
         } made;
         size_t gameTriangles = 0;  // 3.0.20-beta.4: the game's still models' in the record (drawGameModels)

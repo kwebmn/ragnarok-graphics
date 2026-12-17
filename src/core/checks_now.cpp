@@ -8,36 +8,43 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.16 (RO Classic+ idea 21): the near ring in the game's own view too
-        {"near_maps_normal_27b16", "3.0.27-beta.16", "view3d.near_maps_normal",
+        // 3.0.27-beta.16 (RO Classic+ idea 21): the near ring in the game's own view too; 3.0.27-beta.17: the switch
+        // at once, the makers' open margin round a map covered (moc_fild10's east edge, the owner's check 17.12)
+        {"near_maps_normal_27b17", "3.0.27-beta.17", "view3d.near_maps_normal",
          {"Neighbouring maps in the normal view", "Сусідні карти у звичайному виді", "Соседние карты в обычном виде"},
          {"Direct3D 12: Alt+O → «3D view» → «Sky and horizon» → «In detail · N ›»: tick «Neighbouring maps in the "
-          "normal view too». Walk to a field's edge in the game's own view (not the 3D view): past it the next map's "
-          "land, trees and houses, not black; the seam where the two meet without a dark line. uaro-graphics.log: "
-          "«own ground: ...».",
+          "normal view too». Walk to a field's edge in the game's own view (not the 3D view), e.g. moc_fild10's east "
+          "edge (@warp moc_fild10 391 258): past it the next map's land, trees and houses, not black; no black strip "
+          "two cells wide where the two meet. Untick it and tick it again standing still: the land goes and comes "
+          "back at once. uaro-graphics.log: «own ground: ...».",
           "Direct3D 12: Alt+O → «3D-режим» → «Небо й обрій» → «Детально · N ›»: позначте «Сусідні карти й у "
-          "звичайному виді». Підійдіть до краю поля у звичайному виді гри (не в 3D-режимі): за краєм земля, дерева й "
-          "будинки сусідньої карти, а не чорне; шов між ними без темної смуги. uaro-graphics.log: «own ground: ...».",
+          "звичайному виді». Підійдіть до краю поля у звичайному виді гри (не в 3D-режимі), напр. до східного краю "
+          "moc_fild10 (@warp moc_fild10 391 258): за краєм земля, дерева й будинки сусідньої карти, а не чорне; без "
+          "чорної смуги на дві клітинки там, де вони сходяться. Зніміть позначку й поставте знову, стоячи на місці: "
+          "земля зникає й вертається одразу. uaro-graphics.log: «own ground: ...».",
           "Direct3D 12: Alt+O → «3D-режим» → «Небо и горизонт» → «Подробно · N ›»: отметьте «Соседние карты и в "
-          "обычном виде». Подойдите к краю поля в обычном виде игры (не в 3D-режиме): за краем земля, деревья и дома "
-          "соседней карты, а не чёрное; шов между ними без тёмной полосы. uaro-graphics.log: «own ground: ...»."}},
+          "обычном виде». Подойдите к краю поля в обычном виде игры (не в 3D-режиме), напр. к восточному краю "
+          "moc_fild10 (@warp moc_fild10 391 258): за краем земля, деревья и дома соседней карты, а не чёрное; без "
+          "чёрной полосы в две клетки там, где они сходятся. Снимите отметку и поставьте снова, стоя на месте: земля "
+          "исчезает и возвращается сразу. uaro-graphics.log: «own ground: ...»."}},
         // 3.0.27-beta.16 (RO Classic+ idea 22): a click past the edge - to the exit, then on to the same spot
-        {"edge_walk_27b16", "3.0.27-beta.16", "interface.edge_walk",
+        {"edge_walk_27b17", "3.0.27-beta.17", "interface.edge_walk",
          {"A click past the map's edge", "Клік за краєм карти", "Щелчок за краем карты"},
-         {"Alt+O → «Controls» → «Keys»: tick «Click past the map's edge: on to the next map». On a field click past "
-          "its edge (on the neighbouring map drawn there or on the black): the chat says «To the exit to …», the "
-          "character walks to the exit on that side, goes over it and walks on to that spot on the next map. A click "
-          "on the map stops it; a click past an edge with no exit says so in the chat. uaro-graphics.log: «edge walk: "
-          "...».",
-          "Alt+O → «Керування» → «Клавіші»: позначте «Клік за краєм карти: далі на сусідню карту». На полі клікніть "
-          "за його краєм (по намальованій там сусідній карті чи по чорному): чат скаже «До виходу на …», персонаж "
-          "дійде до виходу з того боку, перейде й піде далі в те місце на сусідній карті. Клік по карті зупиняє; клік "
-          "за краєм без виходу — про це скаже чат. uaro-graphics.log: «edge walk: ...».",
-          "Alt+O → «Управление» → «Клавиши»: отметьте «Щелчок за краем карты: дальше на соседнюю карту». На поле "
-          "щёлкните за его краем (по нарисованной там соседней карте или по чёрному): чат скажет «К выходу на …», "
-          "персонаж дойдёт до выхода с той стороны, перейдёт и пойдёт дальше в то место на соседней карте. Щелчок по "
-          "карте останавливает; щелчок за краем без выхода — об этом скажет чат. uaro-graphics.log: «edge walk: "
-          "...»."}},
+         {"Alt+O → «Controls» → «Keys»: tick «Click past the map's edge: on to the next map». On gef_fild07 by its "
+          "east exit click on Geffen drawn past it (or on a field past its edge, on the black): the chat says «To the "
+          "exit to …», the character walks to the exit on that side, goes over it and walks on to that spot on the "
+          "next map. A click on the rock right beside the path stays the game's; a click on the map stops the walk. "
+          "uaro-graphics.log: «edge walk: ...».",
+          "Alt+O → «Керування» → «Клавіші»: позначте «Клік за краєм карти: далі на сусідню карту». На gef_fild07 біля "
+          "східного виходу клікніть по Геффену, намальованому за ним (чи на полі за його краєм, по чорному): чат "
+          "скаже «До виходу на …», персонаж дійде до виходу з того боку, перейде й піде далі в те місце на сусідній "
+          "карті. Клік по скелі просто біля стежки — як у грі; клік по карті зупиняє перехід. uaro-graphics.log: "
+          "«edge walk: ...».",
+          "Alt+O → «Управление» → «Клавиши»: отметьте «Щелчок за краем карты: дальше на соседнюю карту». На gef_fild07 "
+          "у восточного выхода щёлкните по Геффену, нарисованному за ним (или на поле за его краем, по чёрному): чат "
+          "скажет «К выходу на …», персонаж дойдёт до выхода с той стороны, перейдёт и пойдёт дальше в то место на "
+          "соседней карте. Щелчок по скале прямо у тропы — как в игре; щелчок по карте останавливает переход. "
+          "uaro-graphics.log: «edge walk: ...»."}},
         // 3.0.27-beta.15 (RO Classic+ idea 12): more skill bars - the next rows', 13 own cells, the gear sets' chips
         {"hotbar_more_27b15", "3.0.27-beta.15", "interface.hotbar_next",
          {"More skill bars, own cells, set buttons", "Більше панелей навичок, власні клітинки, кнопки комплектів",

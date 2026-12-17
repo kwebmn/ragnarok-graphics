@@ -959,6 +959,13 @@ bool Renderer::Impl::drawOwnGround() {
     // 3.0.24-beta.62: the near ring alone only from the card (ground_vs cuts the map's own ground at the sight) - while
     // it goes up, or on the processor's way, none of it: the game's world to the sight and the haze there, as before
     if (g->nearOnly && !onCard) return true;
+    // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
+    // (core/outskirts.hpp) - its chunks after the map's, the third mesh
+    // 3.0.22-beta.22 (R-GK3ZCT): indoors the walls raised over the pits there (core/pit_walls)
+    // 3.0.27-beta.16 (RO Classic+ idea 21): in the game's own view the ring's while it is drawn
+    const bool outskirts =
+        nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->pitWalls, nearRingDrawn()) &&
+        !g->outskirts.chunks.empty();
     OwnState::Made now;
     std::memcpy(now.view, viewToWorld, sizeof now.view);
     now.width = gameWidth, now.height = gameHeight, now.serial = o.serial, now.blends = blends;
@@ -976,6 +983,7 @@ bool Renderer::Impl::drawOwnGround() {
     now.sunless = sunless;
     sunlessDrawn = sunless;
     now.hidePart = effects.hidePart;  // 3.0.25-beta.30: hugel's rim - the ring hidden kept till the camera moved
+    now.outskirts = outskirts;        // 3.0.27-beta.17: the ring's switches likewise
     now.valid = true;
     // 3.0.4-beta.32 (R-Q3W727): the models' colours learnt anew at most every kModelsColoursEvery pictures
     const bool same = o.made.valid && !meanMoved && !lightMoved && !o.lightPending && o.changed.empty() &&
@@ -985,7 +993,8 @@ bool Renderer::Impl::drawOwnGround() {
                       !own_ground::modelsColoursDue(o.made.matched, now.matched, o.sinceMade) &&
                       o.made.fog[0] == now.fog[0] && o.made.fog[1] == now.fog[1] && o.made.like == now.like &&
                       o.made.gameModels == now.gameModels && o.made.onCard == now.onCard &&
-                      o.made.sunless == now.sunless && o.made.hidePart == now.hidePart;
+                      o.made.sunless == now.sunless && o.made.hidePart == now.hidePart &&
+                      o.made.outskirts == now.outskirts;
     size_t chunks = o.madeChunks, vertices = o.madeVertices, triangles = o.madeTriangles;
     if (same) ++o.reused, ++o.minuteReused, o.sinceMade = std::min(o.sinceMade + 1, 1 << 20);
     if (!same && o.made.valid) {  // 3.0.4-beta.27: the first reason found
@@ -1065,13 +1074,6 @@ bool Renderer::Impl::drawOwnGround() {
         // into the draws in the chunks' order - the same draws as before
         std::vector<OwnState::ChunkJob>& jobs = o.jobs;
         jobs.clear();
-        // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
-        // (core/outskirts.hpp) - its chunks after the map's, the third mesh
-        // 3.0.22-beta.22 (R-GK3ZCT): indoors the walls raised over the pits there (core/pit_walls)
-        // 3.0.27-beta.16 (RO Classic+ idea 21): in the game's own view the ring's while it is drawn
-        const bool outskirts =
-            nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->pitWalls, nearRingDrawn()) &&
-            !g->outskirts.chunks.empty();
         // 3.0.20-beta.48 (the audit's question 3): where the land is drawn the makers' filler round the ground is
         // left out - the land lies there (a black ring between the ground and it until now)
         // 3.0.20-beta.71: and from above the sides made for a house's dressed blocks - the makers left none there

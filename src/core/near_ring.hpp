@@ -155,8 +155,9 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // 3.0.25-beta.43 (payon's south river, the desktop check 11.12): the surface taken a real picture's beside it before
 // the wet filler's (BLACK.BMP under the water: not healed, the real ground's - a black band at the river's end); the
 // lid `lift` over the ground (our band's, healOurBand: none - nothing under it to stand over)
+// 3.0.27-beta.17: `frame` (when given, openFrameOf's) - its cells with no ground lidded as the filler too
 size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr,
-                  float lift = kHealLift);
+                  float lift = kHealLift, const std::vector<uint8_t>* frame = nullptr);
 // 3.0.24-beta.62 (the neighbours' water): whether g is a sea's map - of the corners of its ground's edge (its cells
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes
@@ -248,6 +249,14 @@ void unsplit(gnd::Ground& g, const std::vector<int32_t>& originalOf);
 // merged grid's neighbours' after them, as the own ground's pictures). The cells healed
 size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,
                    std::vector<uint8_t>& leftOut);
+// 3.0.27-beta.17 (the owner's check 17.12, moc_fild10's east edge in the game's own view: a black strip two cells wide
+// between our ground and the ring's - the filler beside it lidded, the last column with no ground at all left open: the
+// game draws nothing there, the ring no cell of ours but the healed): the makers' open margin round the ground - its
+// cells with no ground joined to the map's edge through such cells, within kOpenFrame of it (one cell on 23 of the
+// census's 83 maps, three round prontera; deeper a sea or a gap between islands); none on a map hung in the sky
+// (hungGround). g's cells, 1 the margin's (none: empty); healOurBand lids them as the filler
+constexpr int kOpenFrame = 4;
+std::vector<uint8_t> openFrameOf(const gnd::Ground& g);
 // Of the places (the .rsw's x, z in g's world) those on a cell of the floor, their indices
 std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& floor,
                             const std::vector<std::pair<float, float>>& places);

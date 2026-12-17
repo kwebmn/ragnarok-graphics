@@ -4,6 +4,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 namespace uagfx::edgewalk {
 
@@ -72,8 +73,11 @@ bool landsByEdge(const refindex::Warp& v, Side side, const SizeOf& sizeOf) {
     return gap <= kLandingReach;
 }
 
+// `beyond`: the cell's own gap to that edge (a cell of the map's own, 3.0.27-beta.17) - the warps farther in alone;
+// -1 past the edge: any
 std::optional<Exit> bestOn(Side side, const std::vector<refindex::Warp>& warps, const std::string& map, int w, int h,
-                           int x, int y, const std::function<bool(int, int)>& reachable, const SizeOf& sizeOf) {
+                           int x, int y, const std::function<bool(int, int)>& reachable, const SizeOf& sizeOf,
+                           int beyond = -1) {
     std::optional<Exit> best;
     int bestScore = INT_MAX;
     for (const refindex::Warp& v : warps) {
@@ -81,6 +85,7 @@ std::optional<Exit> bestOn(Side side, const std::vector<refindex::Warp>& warps, 
         if (ownSide(v, w, h) != side) continue;
         const int gap = gapOf(v, side, w, h);
         if (gap > kExitReach) continue;  // a door within the map (a cave's), not an exit across the edge
+        if (gap <= beyond) continue;     // the cell not past it
         if (!landsByEdge(v, side, sizeOf)) continue;  // a dungeon's door by the edge
         if (reachable && !reachable(v.x, v.y)) continue;
         const int along = side == Side::East || side == Side::West ? std::abs(v.y - y) : std::abs(v.x - x);
@@ -106,11 +111,35 @@ std::optional<Exit> exitToward(const std::vector<refindex::Warp>& warps, const s
     return bestOn(other, warps, map, w, h, x, y, reachable, sizeOf);
 }
 
+std::optional<Exit> exitBeyond(const std::vector<refindex::Warp>& warps, const std::string& map, int w, int h, int x,
+                               int y, const std::function<bool(int, int)>& reachable, const SizeOf& sizeOf) {
+    if (x < 0 || y < 0 || x >= w || y >= h) return std::nullopt;
+    std::vector<std::pair<int, Side>> sides = {
+        {x, Side::West}, {w - 1 - x, Side::East}, {y, Side::South}, {h - 1 - y, Side::North}};
+    std::stable_sort(sides.begin(), sides.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [gap, side] : sides) {
+        if (gap >= kExitReach) break;
+        if (std::optional<Exit> e = bestOn(side, warps, map, w, h, x, y, reachable, sizeOf, gap)) return e;
+    }
+    return std::nullopt;
+}
+
+bool deepInWall(int x, int y, const std::function<bool(int, int)>& walked) {
+    if (!walked) return false;
+    for (int dy = -kWallDepth; dy <= kWallDepth; ++dy)
+        for (int dx = -kWallDepth; dx <= kWallDepth; ++dx)
+            if (walked(x + dx, y + dy)) return false;
+    return true;
+}
+
 walkpath::Cell onNext(const refindex::Warp& warp, Side side, int w, int h, int x, int y, int tw, int th, bool landing) {
     // the edges touching want the next map's size past its west and south edges: the landing's way when not known
     if (!landing && ((side == Side::West && tw <= 0) || (side == Side::South && th <= 0))) landing = true;
     int nx = warp.dx, ny = warp.dy;
-    if (landing || side == Side::None) {
+    const bool onOurs = x >= 0 && y >= 0 && x < w && y < h;  // .27-beta.17: the edges touching show our land there
+    if (onOurs && !landing) {
+        // the landing itself
+    } else if (landing || side == Side::None) {
         nx = warp.dx + (x - warp.x);
         ny = warp.dy + (y - warp.y);
     } else if (side == Side::East || side == Side::West) {

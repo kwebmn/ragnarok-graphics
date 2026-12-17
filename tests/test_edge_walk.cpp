@@ -108,6 +108,54 @@ TEST(edge_walk_the_exit_toward_the_click) {
     CHECK(e && e->warp.dest == "edge");
 }
 
+// 3.0.27-beta.17 (the owner's check on gef_fild07: Geffen the ring draws past the exit stands on the field's own
+// cells - its painted copy - the game's pick finds one there): a cell of the map's own past an exit - nearer the edge
+// than the warp on the side whose edge is nearest it - as a click past that edge
+TEST(edge_walk_the_exit_beyond_a_cell_of_the_map) {
+    const std::vector<refindex::Warp> warps = {
+        {290, 60, "east_a", 5, 30},  {280, 180, "east_b", 30, 100}, {150, 230, "north", 140, 5},
+        {270, 120, "dungeon", 120, 130}, {200, 120, "barn", 1, 1}, {297, 150, "here", 3, 3},
+    };
+    const auto sizes = [](const std::string& map, int& w, int& h) {
+        w = map == "dungeon" ? 250 : 200;
+        h = 200;
+        return true;
+    };
+    auto e = edgewalk::exitBeyond(warps, "here", 300, 240, 295, 62, {}, sizes);  // 4 from the east edge
+    CHECK(e && e->warp.dest == "east_a" && e->side == edgewalk::Side::East);
+    e = edgewalk::exitBeyond(warps, "here", 300, 240, 285, 62, {}, sizes);  // short of east_a, past east_b
+    CHECK(e && e->warp.dest == "east_b");
+    e = edgewalk::exitBeyond(warps, "here", 300, 240, 150, 236, {}, sizes);
+    CHECK(e && e->warp.dest == "north" && e->side == edgewalk::Side::North);
+    CHECK(!edgewalk::exitBeyond(warps, "here", 300, 240, 150, 225, {}, sizes));  // short of the north warp
+    CHECK(!edgewalk::exitBeyond(warps, "here", 300, 240, 150, 120, {}, sizes));  // in the middle
+    CHECK(!edgewalk::exitBeyond(warps, "here", 300, 240, 5, 140, {}, sizes));    // the west edge has none
+    CHECK(!edgewalk::exitBeyond(warps, "here", 300, 240, 310, 150, {}, sizes));  // off the map: exitToward's
+    const std::vector<refindex::Warp> eastA = {{290, 60, "east_a", 5, 30}};
+    CHECK(!edgewalk::exitBeyond(eastA, "here", 300, 240, 290, 64, {}, sizes));  // level with the warp: not past it
+    e = edgewalk::exitBeyond(warps, "here", 300, 240, 295, 62, [](int, int wy) { return wy > 100; }, sizes);
+    CHECK(e && e->warp.dest == "east_b");  // east_a not walked to from the character's part
+    // by a corner: the side nearer it first, the other when that one has none past the cell
+    e = edgewalk::exitBeyond(warps, "here", 300, 240, 296, 237, {}, sizes);  // 3 east, 2 north
+    CHECK(e && e->warp.dest == "north" && e->side == edgewalk::Side::North);
+    const std::vector<refindex::Warp> eastOnly = {{280, 180, "east_b", 30, 100}};
+    e = edgewalk::exitBeyond(eastOnly, "here", 300, 240, 296, 237, {}, sizes);
+    CHECK(e && e->warp.dest == "east_b" && e->side == edgewalk::Side::East);
+}
+
+// Deep in the walls: the cell and every one within kWallDepth not walked on (off the map not walked) - a click on the
+// rock beside the path stays the game's (it walks to the nearest walked cell)
+TEST(edge_walk_a_cell_deep_in_the_walls) {
+    const auto walked = [](int x, int y) { return x >= 0 && y >= 0 && x < 10 && y < 30; };
+    CHECK(edgewalk::deepInWall(12, 5, walked));
+    CHECK(!edgewalk::deepInWall(11, 5, walked));  // 2 from the walked column 9
+    CHECK(!edgewalk::deepInWall(5, 5, walked));   // walked on itself
+    CHECK(edgewalk::deepInWall(5, 32, walked));   // 3 past the last walked row
+    CHECK(!edgewalk::deepInWall(11, 31, walked)); // 2 apart on both axes: the corner (9, 29) within reach
+    CHECK(edgewalk::deepInWall(-3, 5, walked));   // off the map: no walked cell near
+    CHECK(edgewalk::kWallDepth == 2);
+}
+
 // The same spot on the next map, as the near ring lays it there: the landing rule (the warp's landing on the warp,
 // 3.0.27-beta.8) or the edges touching (the warp beside its landing along the edge)
 TEST(edge_walk_the_same_spot_on_the_next_map) {
@@ -124,6 +172,11 @@ TEST(edge_walk_the_same_spot_on_the_next_map) {
     CHECK(edgewalk::onNext(south, edgewalk::Side::South, 100, 80, 47, -8, 120, 100, false) == C(57, 92));
     CHECK(edgewalk::onNext(east, edgewalk::Side::East, 100, 80, 400, 55, 200, 150, false) == C(199, 25));  // kept on
     CHECK(edgewalk::onNext(east, edgewalk::Side::East, 100, 80, 400, 55, 0, 0, false) == C(300, 25));  // size unknown
+    // 3.0.27-beta.17: a cell of the map's own past the warp - the landing rule lays the next map there; the edges
+    // touching lay it past the edge alone (the map's own land there): the landing itself
+    CHECK(edgewalk::onNext(east, edgewalk::Side::East, 100, 80, 98, 62, 200, 150, true) == C(6, 32));
+    CHECK(edgewalk::onNext(east, edgewalk::Side::East, 100, 80, 98, 62, 200, 150, false) == C(4, 30));
+    CHECK(edgewalk::onNext(west, edgewalk::Side::West, 100, 80, 1, 44, 200, 150, false) == C(195, 70));
 }
 
 // The server walks a path of 32 steps at most: a leg of kStep cells at a time, the next asked near its end or when

@@ -11837,15 +11837,18 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceEdgeWalk, "Click past the map's edge: on to the next map",
      "Клік за краєм карти: далі на сусідню карту", "Щелчок за краем карты: дальше на соседнюю карту"},
     {Text::InterfaceEdgeWalkHint,
-     "A left click past the map's edge - on the neighbouring maps drawn there or on the black - walks the character to "
-     "the exit on that side and, once over it, on to the same spot on the next map. A click on the map or walking with "
-     "the controller stops it. Off: a click past the edge does nothing, as in the game.",
-     "Лівий клік за краєм карти — по сусідніх картах, намальованих там, чи по чорному — веде персонажа до виходу з "
-     "того боку, а після переходу — далі, у те саме місце на сусідній карті. Клік по карті чи ходьба з геймпада "
-     "зупиняє. Вимкнено: клік за краєм нічого не робить, як у грі.",
-     "Левый щелчок за краем карты — по соседним картам, нарисованным там, или по чёрному — ведёт персонажа к выходу с "
-     "той стороны, а после перехода — дальше, в то же место на соседней карте. Щелчок по карте или ходьба с геймпада "
-     "останавливает. Выключено: щелчок за краем ничего не делает, как в игре."},
+     "A left click past the map's edge - on the neighbouring maps drawn there, on the black, or on the land past an "
+     "exit where no one walks (a town drawn past a field's exit) - walks the character to the exit on that side and, "
+     "once over it, on to the same spot on the next map. A click on the map or walking with the controller stops it. "
+     "Off: a click past the edge does nothing, as in the game.",
+     "Лівий клік за краєм карти — по сусідніх картах, намальованих там, по чорному чи по землі за виходом, де ніхто "
+     "не ходить (місто, намальоване за виходом із поля), — веде персонажа до виходу з того боку, а після переходу — "
+     "далі, у те саме місце на сусідній карті. Клік по карті чи ходьба з геймпада зупиняє. Вимкнено: клік за краєм "
+     "нічого не робить, як у грі.",
+     "Левый щелчок за краем карты — по соседним картам, нарисованным там, по чёрному или по земле за выходом, где "
+     "никто не ходит (город, нарисованный за выходом с поля), — ведёт персонажа к выходу с той стороны, а после "
+     "перехода — дальше, в то же место на соседней карте. Щелчок по карте или ходьба с геймпада останавливает. "
+     "Выключено: щелчок за краем ничего не делает, как в игре."},
     {Text::WhyEdgeWalk, "Off until you choose: a click past the edge does nothing, as in the game",
      "Вимкнено, доки не оберете: клік за краєм нічого не робить, як у грі",
      "Выключено, пока не выберете: щелчок за краем ничего не делает, как в игре"},
@@ -11856,6 +11859,8 @@ constexpr Entry kTexts[] = {
     {Text::EdgeWalkStopped, "The walk to the next map stopped: could not get there",
      "Перехід на сусідню карту зупинено: не вдалося дійти",
      "Переход на соседнюю карту остановлен: не удалось дойти"},
+    // 3.0.27-beta.17: a click on the land short of the edge with the edges touching - over the exit, no farther
+    {Text::EdgeWalkToExit, "To the exit to {1}", "До виходу на {1}", "К выходу на {1}"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
