@@ -90,6 +90,19 @@ void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 int ownerAt(const Merged& m, const gnd::Ground& ours, float x, float z);
 // the index of m's cell under (x, z) (as ownerAt), -1 off the grid
 long cellOf(const Merged& m, const gnd::Ground& ours, float x, float z);
+// 3.0.27-beta.19 (the census of the towns by fields, /root/uagfx-tools/work/ring-census SITS: of 2248 models of theirs
+// over the fields' own ground with real_towns 1108 more than 10 off it, 377 in the air - Payon's over pay_fild08,
+// Izlude's 95 off prt_fild06's): a model of a neighbour's at (x, z), its foot at y (lifted, up is -y), stands on our
+// ground there - a cell of ours (m's own: healed, a copy's floor levelled) whose corners' mean is within kSitsOn of it
+constexpr float kSitsOn = 10.0f;
+bool sitsOnOurs(const Merged& m, const gnd::Ground& ours, float x, float y, float z);
+// 3.0.27-beta.19 (gef_fild06 by glast_01: its walls' and pillars' places not at their foot - 30-70 off our ground,
+// each where our copy of it stood; others of its 120-170 in the air over our edge): a town's model at (x, z) where our
+// painted copy of it stood - `hidden` our models left out for the town by their files (fileKey), one of its file
+// within kTwinAt (each way)
+constexpr float kTwinAt = 10.0f;
+bool twinAt(const std::map<std::string, std::vector<std::pair<float, float>>>& hidden, const std::string& key, float x,
+            float z);
 // Its lift to this map's level (the far horizon's rule): two maps with water, the neighbour's ground a third under its
 // own - by their waters; else by their ground's medians
 // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы» - its land neighbours lowered 65-80 by
@@ -109,6 +122,19 @@ void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr);
 // makers' border no longer between, softenBorders' slope of it hidden under ours): the stitch's width then, with
 // [view3d] ease_seams (kStitch without)
 constexpr int kStitchLanding = 16;
+// 3.0.27-beta.19 (the owner 17.12 «похоже там какаято проблема с высотами и склейкой. проверь еще раз, и посмотри
+// склейку по мсп»: from 45 cells over gef_fild07 long straight cliffs where two neighbours meet - gef_fild06|08
+// along y 336; the census by the portals, /root/uagfx-tools/work/ring-census PERSEAM: 43 % of such seams' corners
+// over 20 apart, gef_fild09|13 81; each neighbour lifted to ours alone, the first over another taken, nothing eased
+// between them): the seams between two neighbours eased before the stitch - at a grid point where the cells of two or
+// more of them meet (none of ours there) their heights to the mean of theirs (each one's own mean first); each one's
+// change there carried into its own ground from the nearest such point, whole at it, none `cells` off (smoothstep):
+// its relief kept. levels: each piece's water lifted (NaN none) - its corners under it kept under it, its others over
+// it; fixed: pieces left as they are (hung in the sky: their edges no seam). moved (when given): each merged cell's
+// change of its mean height added (+y down). Returns the corners moved
+constexpr int kBetween = 16;
+size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const std::vector<uint8_t>& fixed,
+                   std::vector<float>* moved = nullptr);
 // The merged ground with this map's own cells taken away (no top, no walls): the ring alone
 gnd::Ground ringOnly(const Merged& m);
 // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river - pay_fild07's plateau's wall down to its open
@@ -297,8 +323,15 @@ struct FarGround {
     std::vector<float> albedo;  // 3.0.24-beta.92: a corner's colour, 3 each (its cells' pictures' means; < 0 none)
     outskirts::FarPoint at(int x, int y) const;  // off them: share 0
 };
+// 3.0.27-beta.19 (the owner 17.12 «посмотри склейку по мсп»: on the horizon from gef_fild07 a green plateau over the
+// ring, its face sheer - the next maps lifted to ours by the medians alone; the census FARSTEP: 398 of 687 corners by
+// the ring's edge over 20 apart): landHeight - the ring's land's height at a corner of our grid (NaN none there):
+// theirs on it or beside it at its height, that change carried into theirs, none kFarJoin off (smoothstep; their
+// relief kept, their water's corners kept under it)
+constexpr int kFarJoin = 16;
 FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
-                      const std::function<bool(int x, int y)>& alsoLand = nullptr);
+                      const std::function<bool(int x, int y)>& alsoLand = nullptr,
+                      const std::function<float(int x, int y)>& landHeight = nullptr);
 // The ring's neighbours eased by their seams together (softenBorder each): across a seam with ours our height (it
 // stays: the game's own near), between two neighbours the middle of their two edges (both eased to it: they meet)
 struct Border {

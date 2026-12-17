@@ -1,0 +1,140 @@
+// 3.0.27-beta.19 (the owner 17.12 «посмотри склейку по мсп, там проблемы»: from gef_fild07 in 3D Geffen's west gate
+// a cliff over the field, its walls 10 cells short of the field's painted copy of them): a town by a field placed onto
+// the field's copy of it - the twins of its models there, one offset and one height for them all
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/twin_fit.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+
+namespace {
+
+// a small fixed run of numbers 0..1 (no two test runs apart)
+struct Run {
+    uint32_t s = 12345u;
+    float next() {
+        s = s * 1664525u + 1013904223u;
+        return float(s >> 8) / float(1u << 24);
+    }
+};
+
+// a town of 40 models of 5 files over 600 x 600 units, heights -40..0; and 30 trees
+std::vector<twinfit::Model> townOf(Run& r) {
+    const char* files[] = {"wall_a", "tower", "house1", "house2", "gate"};
+    std::vector<twinfit::Model> t;
+    for (int k = 0; k < 40; ++k)
+        t.push_back({files[k % 5], r.next() * 600.0f - 300.0f, -40.0f * r.next(), r.next() * 600.0f - 300.0f});
+    for (int k = 0; k < 30; ++k)
+        t.push_back({"tree", r.next() * 600.0f - 300.0f, -10.0f * r.next(), r.next() * 600.0f - 300.0f});
+    return t;
+}
+
+// a field's copies of the town's first `n` models (placed at townX, townZ from it) moved by (ox, oz), dy lower (+y);
+// heights `spread` apart one by one when given; and 60 trees of its own about
+std::vector<twinfit::Model> fieldOf(Run& r, const std::vector<twinfit::Model>& town, int n, float townX, float townZ,
+                                    float ox, float oz, float dy, float spread = 0.0f) {
+    std::vector<twinfit::Model> f;
+    for (int k = 0; k < n; ++k) {
+        const twinfit::Model& t = town[size_t(k)];
+        f.push_back({t.key, t.x + townX + ox, t.y + dy + spread * float(k % 7), t.z + townZ + oz});
+    }
+    for (int k = 0; k < 60; ++k)
+        f.push_back(
+            {"tree", townX + r.next() * 1400.0f - 700.0f, -10.0f * r.next(), townZ + r.next() * 1400.0f - 700.0f});
+    return f;
+}
+
+}  // namespace
+
+TEST(twin_fit_finds_the_copy) {
+    Run r;
+    const std::vector<twinfit::Model> town = townOf(r);
+    // the town placed 900 east of the field's middle; its copy 45 further east, 20 south, 10 lower (Geffen's 10 cells)
+    const std::vector<twinfit::Model> field = fieldOf(r, town, 20, 900.0f, 0.0f, 45.0f, -20.0f, 10.0f);
+    const twinfit::Fit f = twinfit::fit(field, town, 900.0f, 0.0f);
+    CHECK(f.found);
+    CHECK(std::fabs(f.dx - 45.0f) < 0.01f);
+    CHECK(std::fabs(f.dz + 20.0f) < 0.01f);
+    CHECK(std::fabs(f.dy - 10.0f) < 0.01f);
+    CHECK(f.twins >= size_t(20) && f.twins <= size_t(22));  // a tree or two of theirs there by chance
+    CHECK(f.files >= size_t(5));
+    CHECK(f.level >= size_t(20));
+}
+
+// the town's place from a field to its west (the town ours: the field's middle west of it, the town's from the field's
+// east): as the field ours, the offset the town's from the field's
+TEST(twin_fit_from_the_town) {
+    Run r;
+    const std::vector<twinfit::Model> town = townOf(r);
+    const std::vector<twinfit::Model> field = fieldOf(r, town, 16, -880.0f, 30.0f, -35.0f, 10.0f, -25.0f);
+    const twinfit::Fit f = twinfit::fit(field, town, -880.0f, 30.0f);
+    CHECK(f.found);
+    CHECK(std::fabs(f.dx + 35.0f) < 0.01f && std::fabs(f.dz - 10.0f) < 0.01f && std::fabs(f.dy + 25.0f) < 0.01f);
+    CHECK(f.twins >= size_t(16) && f.twins <= size_t(18));
+}
+
+// too few twins (a few props of the same files by chance): none
+TEST(twin_fit_too_few_twins) {
+    Run r;
+    const std::vector<twinfit::Model> town = townOf(r);
+    const std::vector<twinfit::Model> field = fieldOf(r, town, 6, 900.0f, 0.0f, 45.0f, -20.0f, 10.0f);
+    const twinfit::Fit f = twinfit::fit(field, town, 900.0f, 0.0f);
+    CHECK(!f.found);
+    CHECK(f.twins >= size_t(6) && f.twins < twinfit::kTwins);
+}
+
+// twins at one offset but no one height (not a copy laid as one): none
+TEST(twin_fit_heights_scattered) {
+    Run r;
+    const std::vector<twinfit::Model> town = townOf(r);
+    const std::vector<twinfit::Model> field = fieldOf(r, town, 20, 900.0f, 0.0f, 45.0f, -20.0f, 10.0f, 6.0f);
+    const twinfit::Fit f = twinfit::fit(field, town, 900.0f, 0.0f);
+    CHECK(!f.found);
+    CHECK(f.twins >= size_t(20));
+    CHECK(f.level < size_t(15));
+}
+
+// a copy further than kMost from where the town is placed (another of its copies, or by chance): left as it is
+TEST(twin_fit_too_far) {
+    Run r;
+    const std::vector<twinfit::Model> town = townOf(r);
+    const std::vector<twinfit::Model> field = fieldOf(r, town, 20, 900.0f, 0.0f, 300.0f, 0.0f, 10.0f);
+    const twinfit::Fit f = twinfit::fit(field, town, 900.0f, 0.0f);
+    CHECK(!f.found);
+    CHECK(f.twins >= size_t(20));
+}
+
+// no file of the town's in the field but trees: none
+TEST(twin_fit_no_copy) {
+    Run r;
+    const std::vector<twinfit::Model> town = townOf(r);
+    const std::vector<twinfit::Model> field = fieldOf(r, town, 0, 900.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    const twinfit::Fit f = twinfit::fit(field, town, 900.0f, 0.0f);
+    CHECK(!f.found);
+    CHECK(f.twins < twinfit::kTwins);
+}
+
+// a copy of a wall of two pieces again and again (Prontera's by its fields): a short way off taken, a long one (a piece
+// or two along the wall) a guess - left; of one piece none
+TEST(twin_fit_few_files_a_short_way_alone) {
+    std::vector<twinfit::Model> town;
+    for (int k = 0; k < 14; ++k) town.push_back({"wall", 200.0f, -20.0f, -260.0f + 40.0f * float(k)});
+    town.push_back({"tower", 200.0f, -30.0f, -300.0f});
+    town.push_back({"tower", 200.0f, -30.0f, 300.0f});
+    const auto copyAt = [&town](float ox, float oz, bool towers) {
+        std::vector<twinfit::Model> f;
+        for (const twinfit::Model& t : town)
+            if (towers || t.key == "wall") f.push_back({t.key, t.x - 900.0f + ox, t.y + 5.0f, t.z + oz});
+        return f;
+    };
+    twinfit::Fit f = twinfit::fit(copyAt(40.0f, 0.0f, true), town, -900.0f, 0.0f);
+    CHECK(f.found && std::fabs(f.dx - 40.0f) < 0.01f && f.files == size_t(2));
+    f = twinfit::fit(copyAt(-35.0f, 100.0f, true), town, -900.0f, 0.0f);
+    CHECK(!f.found && f.twins >= twinfit::kTwins);  // 20 cells off: further than kMostFew
+    f = twinfit::fit(copyAt(40.0f, 0.0f, false), town, -900.0f, 0.0f);
+    CHECK(!f.found && f.files == size_t(1));
+}

@@ -1483,3 +1483,116 @@ TEST(near_ring_in_the_game_view_by_its_switch) {
     CHECK(!nearring::outskirtsInView(false, true, false, false));
     CHECK(!nearring::outskirtsInView(false, false, true, false));  // never the pits' walls there
 }
+
+// 3.0.27-beta.19 (the owner 17.12 «посмотри склейку по мсп, там проблемы»: cliffs where two neighbours meet): ours
+// west, A east of it 40 over ours, B north of A 20 under ours - their seam (y 20, x 21..40) to the middle of them,
+// each one's change carried into it over `cells`, ours as it was
+TEST(near_ring_between_two_neighbours_eased) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -40.0f, "grass.bmp", 200), b = flat(20, 20, 20.0f, "grass.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    const float none = std::nanf("");
+    std::vector<float> moved(m.g.cells.size(), 0.0f);
+    const size_t eased = nearring::easeBetween(m, 8, {none, none}, {0, 0}, &moved);
+    CHECK(eased > 0);
+    CHECK(std::fabs(at(m, 30, 19).h[2] + 10.0f) < 1e-3f);  // A's corner on the seam (30, 20): -10, the middle
+    CHECK(std::fabs(at(m, 30, 20).h[0] + 10.0f) < 1e-3f);  // B's there too
+    CHECK(std::fabs(at(m, 30, 15).h[2] + 25.0f) < 1e-3f);  // A's at (30, 16), 4 off: half its change
+    CHECK(std::fabs(at(m, 30, 11).h[0] + 40.0f) < 1e-3f);  // 9 off (30, 11): its own
+    CHECK(std::fabs(at(m, 30, 23).h[2] - 5.0f) < 1e-3f);   // B's at (30, 24), 4 off: half
+    CHECK(std::fabs(at(m, 30, 30).h[0] - 20.0f) < 1e-3f);  // its own
+    CHECK(std::fabs(at(m, 5, 5).h[0]) < 1e-4f && std::fabs(at(m, 19, 19).h[3]) < 1e-4f);  // ours
+    CHECK(moved[size_t(19) * size_t(m.g.width) + 30] > 10.0f);  // A's cell by the seam: down (+y)
+    CHECK(moved[size_t(20) * size_t(m.g.width) + 30] < -10.0f); // B's: up
+    CHECK(std::fabs(moved[size_t(5) * size_t(m.g.width) + 30]) < 1e-4f);
+}
+
+// a bump of A's by the seam stays a bump over the land eased round it
+TEST(near_ring_between_keeps_the_relief) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    gnd::Ground a = flat(20, 20, -40.0f, "grass.bmp", 200);
+    const gnd::Ground b = flat(20, 20, 20.0f, "grass.bmp", 200);
+    a.cells[size_t(17) * 20 + 10].h[3] -= 6.0f;  // a's cell (10, 17): its corner (11, 18) 6 higher - (31, 18) merged
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    const float none = std::nanf("");
+    nearring::easeBetween(m, 8, {none, none}, {0, 0});
+    CHECK(std::fabs((at(m, 30, 17).h[3] - at(m, 32, 17).h[3]) + 6.0f) < 1e-3f);  // (31, 18) over (33, 18) by 6
+}
+
+// B a sea - its corners under its water at 10 kept under it (the middle 5 is over it): its bed up to 11 at the most;
+// A dry, without water of its own, to the middle
+TEST(near_ring_between_a_sea_kept_under_its_water) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -20.0f, "grass.bmp", 200), b = flat(20, 20, 30.0f, "sand.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {std::nanf(""), 10.0f}, {0, 0});
+    CHECK(std::fabs(at(m, 30, 19).h[2] - 5.0f) < 1e-3f);   // A's: the middle of -20 and 30
+    CHECK(std::fabs(at(m, 30, 20).h[0] - 11.0f) < 1e-3f);  // B's: under its water still
+    CHECK(std::fabs(at(m, 30, 22).h[0] - 11.0f) < 1e-3f);  // 2 off: 8.9 eased, kept at 11
+    CHECK(at(m, 30, 25).h[0] > 11.0f && at(m, 30, 25).h[0] < 30.0f);  // 5 off: 22.1
+}
+
+// a piece hung in the sky (yuno) left as it is: B fixed - no seam, A's as it was
+TEST(near_ring_between_a_hung_piece_left) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, -40.0f, "grass.bmp", 200), b = flat(20, 20, 20.0f, "grass.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    const float none = std::nanf("");
+    CHECK_EQ(nearring::easeBetween(m, 8, {none, none}, {0, 1}), size_t(0));
+    CHECK(std::fabs(at(m, 30, 19).h[2] + 40.0f) < 1e-4f && std::fabs(at(m, 30, 20).h[0] - 20.0f) < 1e-4f);
+}
+
+// 3.0.27-beta.19: a town's model over our field kept where it stands on our ground - within kSitsOn of our cell's
+// corners' mean there (ours 0 at its west half, 30 deeper at its east half: up is -y); not over a cell of theirs
+TEST(near_ring_a_model_sits_on_ours) {
+    gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    for (int j = 0; j < 20; ++j)
+        for (int i = 10; i < 20; ++i)
+            for (float& v : ours.cells[size_t(j) * 20 + size_t(i)].h) v = 30.0f;
+    const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
+    // our middle at 0: x -100..100; cell (5, 10) at x -45, z 5; cell (15, 10) at x 55
+    CHECK(nearring::sitsOnOurs(m, ours, -45.0f, 4.0f, 5.0f));     // 4 under its foot: on it
+    CHECK(!nearring::sitsOnOurs(m, ours, -45.0f, -15.0f, 5.0f));  // 15 over it: in the air
+    CHECK(!nearring::sitsOnOurs(m, ours, -45.0f, 25.0f, 5.0f));   // 25 in it
+    CHECK(nearring::sitsOnOurs(m, ours, 55.0f, 28.0f, 5.0f));     // the deep half: 30
+    CHECK(!nearring::sitsOnOurs(m, ours, 55.0f, 0.0f, 5.0f));
+    CHECK(!nearring::sitsOnOurs(m, ours, 150.0f, 0.0f, 5.0f));    // over east's cell
+    CHECK(!nearring::sitsOnOurs(m, ours, 950.0f, 0.0f, 5.0f));    // off the grid
+}
+
+// 3.0.27-beta.19: a next map by the ring's land (its height -20 there, theirs -60): at it the ring's height, half its
+// change kFarJoin / 2 in, its own kFarJoin in; a bump of its kept over the land eased round it
+TEST(near_ring_the_far_maps_meet_the_ring) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    gnd::Ground a = flat(40, 40, -50.0f, "grass.bmp", 200);
+    a.cells[size_t(20) * 40 + 3].h[0] -= 5.0f;  // its corner (3, 20): 5 higher
+    const std::vector<nearring::Piece> one = {{&a, 100.0f, 0.0f, -10.0f}};
+    int ax = 0, ay = 0;
+    nearring::firstCellOf(ours, one[0], ax, ay);
+    const auto ring = [ax](int x, int) { return x < ax && x >= ax - 30; };  // the ring's land west of it
+    const auto ringHeight = [ax](int x, int) { return x < ax && x >= ax - 30 ? -20.0f : std::nanf(""); };
+    const nearring::FarGround fg = nearring::farGroundOf(ours, one, 200, ring, ringHeight);
+    const int half = nearring::kFarJoin / 2;
+    CHECK(std::fabs(fg.at(ax, ay + 10).height + 20.0f) < 1e-3f);           // by the ring: its height
+    CHECK(std::fabs(fg.at(ax + half, ay + 10).height + 40.0f) < 1e-3f);    // half way: -60 + 40 / 2
+    CHECK(std::fabs(fg.at(ax + nearring::kFarJoin + 1, ay + 10).height + 60.0f) < 1e-3f);  // its own
+    // the bump at (3, 20) over (3, 22) - as far from the ring - as before; moved with the land round it
+    const nearring::FarGround was = nearring::farGroundOf(ours, one, 200, ring);
+    const float bump = fg.at(ax + 3, ay + 20).height, beside = fg.at(ax + 3, ay + 22).height;
+    const float bumpWas = was.at(ax + 3, ay + 20).height, besideWas = was.at(ax + 3, ay + 22).height;
+    CHECK(bumpWas < besideWas - 1.0f);
+    CHECK(std::fabs((bump - beside) - (bumpWas - besideWas)) < 1e-3f);
+    CHECK(bump - bumpWas > 30.0f);
+}
+
+// 3.0.27-beta.19: a town's model where our hidden copy of it stood - of its file within kTwinAt each way
+TEST(near_ring_a_model_where_our_copy_stood) {
+    const std::map<std::string, std::vector<std::pair<float, float>>> hidden = {
+        {"wall.rsm", {{10.0f, 20.0f}, {100.0f, 20.0f}}}, {"tower.rsm", {{50.0f, 50.0f}}}};
+    CHECK(nearring::twinAt(hidden, "wall.rsm", 15.0f, 25.0f));     // 5 off
+    CHECK(nearring::twinAt(hidden, "wall.rsm", 108.0f, 12.0f));    // 8 off the second
+    CHECK(!nearring::twinAt(hidden, "wall.rsm", 25.0f, 20.0f));    // 15 off
+    CHECK(!nearring::twinAt(hidden, "tower.rsm", 15.0f, 25.0f));   // not where a tower stood
+    CHECK(!nearring::twinAt(hidden, "gate.rsm", 10.0f, 20.0f));    // no copy of its file
+}

@@ -8,6 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.19 (the owner 17.12: «проблема с высотами и склейкой»): towns onto the fields' copies of them,
+        // the seams between two neighbours and the far maps' edge eased, a town's models over a field on its ground
+        {"near_ring_seams_27b19", "3.0.27-beta.19", "view3d.near_maps",
+         {"3D: towns on their copies, no cliffs between the neighbours",
+          "3D: міста на своїх копіях, без урвищ між сусідами",
+          "3D: города на своих копиях, без обрывов между соседями"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp gef_fild07 321 187, look east: Geffen's west "
+          "gate stands at the field's level where the field's painted copy of it stood - no cliff under it, no wall "
+          "cut off. Look round: where two neighbouring maps meet past the edge, no long straight cliff between them; "
+          "the far maps go on from the near ones at their height. By Payon (pay_fild08) its houses stand on the "
+          "ground.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp gef_fild07 321 187, подивіться на схід: "
+          "західна брама Геффена стоїть на рівні поля там, де стояла її намальована копія, - без урвища під нею, без "
+          "обрізаної стіни. Огляньтеся: де за краєм сходяться дві сусідні карти, між ними немає довгого прямого "
+          "урвища; дальні карти продовжують ближні на їхній висоті. Біля Пайона (pay_fild08) його будинки стоять на "
+          "землі.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp gef_fild07 321 187, посмотрите на восток: "
+          "западные ворота Геффена стоят на уровне поля там, где стояла их нарисованная копия, - без обрыва под ними, "
+          "без обрезанной стены. Оглядитесь: где за краем сходятся две соседние карты, между ними нет длинного прямого "
+          "обрыва; дальние карты продолжают ближние на их высоте. У Пайона (pay_fild08) его дома стоят на земле."}},
         // 3.0.27-beta.17/.18 (the owner's check 17.12): the makers' open margin covered, the lid's cracks gone
         {"near_ring_lid_27b18", "3.0.27-beta.18", "view3d.near_maps",
          {"3D: the seam by a map's edge, no gap or spikes", "3D: шов біля краю карти без щілини й шпичаків",

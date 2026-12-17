@@ -107,6 +107,23 @@ int ownerAt(const Merged& m, const gnd::Ground& ours, float x, float z) {
     return at < 0 || m.owner.size() != m.g.cells.size() ? -2 : m.owner[size_t(at)];
 }
 
+bool twinAt(const std::map<std::string, std::vector<std::pair<float, float>>>& hidden, const std::string& key, float x,
+            float z) {
+    const auto it = hidden.find(key);
+    if (it == hidden.end()) return false;
+    for (const auto& [hx, hz] : it->second)
+        if (std::fabs(hx - x) <= kTwinAt && std::fabs(hz - z) <= kTwinAt) return true;
+    return false;
+}
+
+bool sitsOnOurs(const Merged& m, const gnd::Ground& ours, float x, float y, float z) {
+    const long at = cellOf(m, ours, x, z);
+    if (at < 0 || m.owner.size() != m.g.cells.size() || m.owner[size_t(at)] != -1) return false;
+    const gnd::Cell& c = m.g.cells[size_t(at)];
+    if (c.top < 0) return false;
+    return std::fabs(y - 0.25f * (c.h[0] + c.h[1] + c.h[2] + c.h[3])) <= kSitsOn;
+}
+
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
              float theirLevel, float dx, float dz) {
     if (ourWater && theirWater) {
@@ -526,6 +543,130 @@ void stitch(Merged& m, int cells, std::vector<float>* moved) {
         }
 }
 
+size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const std::vector<uint8_t>& fixed,
+                   std::vector<float>* moved) {
+    gnd::Ground& g = m.g;
+    const int W = g.width, H = g.height;
+    const size_t pieces = m.rects.size();
+    if (W <= 0 || H <= 0 || cells <= 0 || pieces < 2 || m.owner.size() != g.cells.size() ||
+        g.cells.size() < size_t(W) * size_t(H))
+        return 0;
+    const float none = std::nanf("");
+    const auto cellAt = [&](int x, int y) -> long {
+        return x < 0 || y < 0 || x >= W || y >= H ? -1L : long(y) * long(W) + long(x);
+    };
+    const auto takes = [&](int p) { return p >= 0 && size_t(p) < pieces && !(size_t(p) < fixed.size() && fixed[p]); };
+    // each piece's points: its rectangle's, (x1 - x0 + 1) x (y1 - y0 + 1); its change at its seam points (NaN none)
+    std::vector<std::vector<float>> delta(pieces);
+    std::vector<int> rx(pieces), ry(pieces), rw(pieces), rh(pieces);
+    for (size_t p = 0; p < pieces; ++p) {
+        const Merged::Rect& r = m.rects[p];
+        rx[p] = r.x0, ry[p] = r.y0, rw[p] = std::max(r.x1 - r.x0 + 1, 0), rh[p] = std::max(r.y1 - r.y0 + 1, 0);
+        if (takes(int(p))) delta[p].assign(size_t(rw[p]) * size_t(rh[p]), none);
+    }
+    // a grid point's cells: (X - 1, Y - 1) its corner 3, (X, Y - 1) its 2, (X - 1, Y) its 1, (X, Y) its 0
+    const int offX[4] = {-1, 0, -1, 0}, offY[4] = {-1, -1, 0, 0}, cornerOf[4] = {3, 2, 1, 0};
+    bool any = false;
+    for (int Y = 0; Y <= H; ++Y)
+        for (int X = 0; X <= W; ++X) {
+            int who[4] = {0, 0, 0, 0}, count[4] = {0, 0, 0, 0}, n = 0;
+            float sum[4] = {0, 0, 0, 0};
+            bool oursThere = false;
+            for (int q = 0; q < 4 && !oursThere; ++q) {
+                const long at = cellAt(X + offX[q], Y + offY[q]);
+                if (at < 0 || g.cells[size_t(at)].top < 0) continue;
+                const int o = m.owner[size_t(at)];
+                if (o == -1) oursThere = true;
+                if (!takes(o)) continue;
+                int k = 0;
+                while (k < n && who[k] != o) ++k;
+                if (k == n) who[n++] = o;
+                sum[k] += g.cells[size_t(at)].h[cornerOf[q]], ++count[k];
+            }
+            if (oursThere || n < 2) continue;  // ours: the stitch eases them to it
+            float target = 0.0f;
+            for (int k = 0; k < n; ++k) target += sum[k] / float(count[k]);
+            target /= float(n);
+            for (int k = 0; k < n; ++k) {
+                const size_t p = size_t(who[k]);
+                const int lx = X - rx[p], ly = Y - ry[p];
+                if (lx < 0 || ly < 0 || lx >= rw[p] || ly >= rh[p]) continue;
+                delta[p][size_t(ly) * size_t(rw[p]) + size_t(lx)] = target - sum[k] / float(count[k]);
+                any = true;
+            }
+        }
+    if (!any) return 0;
+    constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most
+    const float kDiag = 1.41421356f, kFar = 1e9f;
+    size_t movedCorners = 0;
+    for (size_t p = 0; p < pieces; ++p) {
+        if (!takes(int(p))) continue;
+        const int w = rw[p], h = rh[p];
+        const size_t n = size_t(w) * size_t(h);
+        const std::vector<float>& dl = delta[p];
+        const auto ownCell = [&](int x, int y) -> long {  // its rectangle's cell (x, y) when it is its own
+            const long at = cellAt(rx[p] + x, ry[p] + y);
+            return at >= 0 && m.owner[size_t(at)] == int(p) && g.cells[size_t(at)].top >= 0 ? at : -1L;
+        };
+        std::vector<uint8_t> mine(n, 0);  // the points its own cells touch: the way its change goes
+        for (int y = 0; y + 1 < h; ++y)
+            for (int x = 0; x + 1 < w; ++x)
+                if (ownCell(x, y) >= 0)
+                    for (int k = 0; k < 4; ++k) mine[size_t(y + (k >> 1)) * size_t(w) + size_t(x + (k & 1))] = 1;
+        // the distance to its nearest seam point over its own points (chamfer 1 and 1.414, two passes), that point
+        std::vector<float> d(n, kFar);
+        std::vector<int32_t> src(n, -1);
+        bool seams = false;
+        for (size_t o = 0; o < n; ++o)
+            if (std::isfinite(dl[o])) d[o] = 0.0f, src[o] = int32_t(o), seams = true;
+        if (!seams) continue;
+        const auto step = [&](size_t o, int x, int y, float by) {
+            if (x < 0 || y < 0 || x >= w || y >= h) return;
+            const size_t q = size_t(y) * size_t(w) + size_t(x);
+            if (!mine[q] || !(d[q] + by < d[o])) return;
+            d[o] = d[q] + by, src[o] = src[q];
+        };
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const size_t o = size_t(y) * size_t(w) + size_t(x);
+                if (!mine[o]) continue;
+                step(o, x - 1, y, 1.0f), step(o, x, y - 1, 1.0f), step(o, x - 1, y - 1, kDiag),
+                    step(o, x + 1, y - 1, kDiag);
+            }
+        for (int y = h - 1; y >= 0; --y)
+            for (int x = w - 1; x >= 0; --x) {
+                const size_t o = size_t(y) * size_t(w) + size_t(x);
+                if (!mine[o]) continue;
+                step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f), step(o, x + 1, y + 1, kDiag),
+                    step(o, x - 1, y + 1, kDiag);
+            }
+        const float level = p < levels.size() ? levels[p] : none;
+        for (int y = 0; y + 1 < h; ++y)
+            for (int x = 0; x + 1 < w; ++x) {
+                const long at = ownCell(x, y);
+                if (at < 0) continue;
+                gnd::Cell& c = g.cells[size_t(at)];
+                float change = 0.0f;
+                for (int k = 0; k < 4; ++k) {
+                    const size_t o = size_t(y + (k >> 1)) * size_t(w) + size_t(x + (k & 1));
+                    if (src[o] < 0 || !(d[o] < float(cells))) continue;
+                    const float was = c.h[k];
+                    float now = was + dl[size_t(src[o])] * (1.0f - smooth(d[o] / float(cells)));
+                    if (std::isfinite(level)) {  // up is -y: under its water a corner deeper than its level
+                        if (was > level) now = std::max(now, std::min(was, level + kKeepWet));
+                        else now = std::min(now, std::max(was, level - kKeepWet));
+                    }
+                    if (!(std::fabs(now - was) > 1e-6f)) continue;
+                    c.h[k] = now;
+                    change += now - was;
+                    ++movedCorners;
+                }
+                if (moved && size_t(at) < moved->size()) (*moved)[size_t(at)] += change * 0.25f;
+            }
+    }
+    return movedCorners;
+}
+
 gnd::Ground ringOnly(const Merged& m) {
     gnd::Ground g = m.g;
     for (size_t at = 0; at < g.cells.size(); ++at)
@@ -855,7 +996,8 @@ outskirts::FarPoint FarGround::at(int x, int y) const {
 }
 
 FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
-                      const std::function<bool(int x, int y)>& alsoLand) {
+                      const std::function<bool(int x, int y)>& alsoLand,
+                      const std::function<float(int x, int y)>& landHeight) {
     FarGround f;
     f.x0 = -margin, f.y0 = -margin;
     f.w = ours.width + 2 * margin + 1, f.h = ours.height + 2 * margin + 1;
@@ -1024,6 +1166,48 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 f.albedo[o * 3 + size_t(ch)] = colourSum[o * 3 + size_t(ch)] / float(colourCount[o]);
         float s = std::clamp((in[o] - 1.0f) / float(kFarEase), 0.0f, 1.0f);  // its own edge (1 from none) 0
         f.share[o] = s * s * (3.0f - 2.0f * s);
+    }
+    // 3.0.27-beta.19: on the ring's land or beside it at its height (beside: the mean of its corners round), that
+    // change carried in from the nearest such corner, none kFarJoin off; a corner under their water kept under it
+    if (landHeight) {
+        std::vector<float> ring(n, std::nanf(""));
+        for (int y = 0; y < f.h; ++y)
+            for (int x = 0; x < f.w; ++x) ring[size_t(y) * size_t(f.w) + size_t(x)] = landHeight(x + f.x0, y + f.y0);
+        std::vector<float> delta(n, std::nanf(""));
+        bool any = false;
+        for (int y = 0; y < f.h; ++y)
+            for (int x = 0; x < f.w; ++x) {
+                const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+                if (!count[o]) continue;
+                float r = ring[o];
+                if (!std::isfinite(r)) {
+                    float sum = 0.0f;
+                    int k = 0;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const int X = x + dx, Y = y + dy;
+                            if ((dx == 0 && dy == 0) || X < 0 || Y < 0 || X >= f.w || Y >= f.h) continue;
+                            const float v = ring[size_t(Y) * size_t(f.w) + size_t(X)];
+                            if (std::isfinite(v)) sum += v, ++k;
+                        }
+                    if (!k) continue;
+                    r = sum / float(k);
+                }
+                delta[o] = r - f.height[o];
+                any = true;
+            }
+        if (any) {
+            std::vector<float> d;
+            std::vector<int32_t> src;
+            chamfer([&delta](size_t o) { return std::isfinite(delta[o]); }, false, d, &src);
+            for (size_t o = 0; o < n; ++o) {
+                if (!count[o] || src[o] < 0 || !(d[o] < float(kFarJoin))) continue;
+                const float was = f.height[o];
+                float now = was + delta[size_t(src[o])] * (1.0f - smooth(d[o] / float(kFarJoin)));
+                if (std::isfinite(f.water[o])) now = std::max(now, std::min(was, f.water[o] + 1.0f));  // up is -y
+                f.height[o] = now;
+            }
+        }
     }
     return f;
 }
