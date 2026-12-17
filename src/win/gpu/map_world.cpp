@@ -1092,46 +1092,57 @@ void MapWorld::loop() {
                         // land past it (izlude's north: Prontera's cliff and meadow, 45 over its sea, a long strip
                         // between prt_fild06's sea and its own) - laid on its sea's bed where past that edge lies a
                         // map's water (ours or a neighbour's; a hole of the sheet none - its sea a guess)
+                        // 3.0.27-beta.26 (alb2trea on .25: round tur_dun01 a square wall 43 over the open sea - its
+                        // makers' frame, past it no map): a hole of the sheet as the outskirts lay it - their sea by
+                        // a sea's map (holeSea over ours and the neighbours'), there the makers' frame alone laid
+                        // down; the next maps' past the ring no hole - land as before (their real ground lies there;
+                        // their water none: alberta's corner 100 over its sea by a next map's lake in the census)
                         size_t sunkBackdrop = 0;
                         std::string sunkWhere;
                         if (!nearMaps.empty()) {
-                            std::vector<std::pair<int, int>> first(nearMaps.size());
-                            for (size_t k = 0; k < nearMaps.size(); ++k)
-                                nearring::firstCellOf(full, {&nearMaps[k].g, nearMaps[k].dx, nearMaps[k].dz,
-                                                             nearMaps[k].lift},
-                                                      first[k].first, first[k].second);
+                            std::vector<nearring::Box> boxes{{{0, 0, full.width, full.height},
+                                                              w.waterKnown && nearring::seaMap(full, w.waterLevel)}};
+                            std::vector<const gnd::Ground*> boxGround{&full};
+                            std::vector<float> boxLevel{w.waterKnown ? w.waterLevel : std::nanf("")};
+                            const auto box = [&](const gnd::Ground& g, float dx, float dz, float lift, bool sea,
+                                                 float level) {
+                                int x0 = 0, y0 = 0;
+                                nearring::firstCellOf(full, {&g, dx, dz, lift}, x0, y0);
+                                boxes.push_back({{x0, y0, x0 + g.width, y0 + g.height}, sea});
+                                boxGround.push_back(&g), boxLevel.push_back(level);
+                            };
+                            for (const NearMap& o : nearMaps)
+                                box(o.g, o.dx, o.dz, o.lift, o.sea,
+                                    o.world && o.w.waterKnown ? o.w.waterLevel : std::nanf(""));
+                            const std::vector<nearring::Box> holeBoxes = boxes;  // the outskirts' holeMaps
+                            for (const FarMap& fm : farMaps) box(fm.g, fm.dx, fm.dz, fm.lift, false, std::nanf(""));
                             const auto under = [](const gnd::Cell& c, float level) {  // up is -y
                                 return c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level;
                             };
                             const auto mapWaterAt = [&](int x, int y) {  // our grid
-                                if (x >= 0 && y >= 0 && x < full.width && y < full.height) {
-                                    const gnd::Cell& c = full.cells[size_t(y) * size_t(full.width) + size_t(x)];
-                                    return c.top >= 0 && w.waterKnown && under(c, w.waterLevel);
-                                }
-                                for (size_t k = 0; k < nearMaps.size(); ++k) {
-                                    const NearMap& o = nearMaps[k];
-                                    const int lx = x - first[k].first, ly = y - first[k].second;
-                                    if (lx < 0 || ly < 0 || lx >= o.g.width || ly >= o.g.height) continue;
-                                    const gnd::Cell& c = o.g.cells[size_t(ly) * size_t(o.g.width) + size_t(lx)];
-                                    return c.top >= 0 && o.world && o.w.waterKnown && under(c, o.w.waterLevel);
-                                }
-                                return false;
+                                return nearring::waterPast(
+                                    boxes, x, y, w.waterKnown ? &holeBoxes : nullptr, [&](size_t k, int lx, int ly) {
+                                        const gnd::Ground& g = *boxGround[k];
+                                        const gnd::Cell& c = g.cells[size_t(ly) * size_t(g.width) + size_t(lx)];
+                                        return c.top >= 0 && std::isfinite(boxLevel[k]) && under(c, boxLevel[k]);
+                                    });
                             };
                             for (size_t k = 0; k < nearMaps.size(); ++k) {
                                 NearMap& nm = nearMaps[k];
                                 std::vector<uint8_t> gat;
                                 if (!nm.sea || !readGame("data\\" + nm.map + ".gat", gat)) continue;
+                                const int x0 = boxes[k + 1].r.x0, y0 = boxes[k + 1].r.y0;
                                 const size_t sunk = nearring::sinkBackdrop(
                                     nm.g, nm.w.waterLevel, nearring::walkOf(gat, nm.g.width, nm.g.height),
-                                    [&](int x, int y) { return mapWaterAt(first[k].first + x, first[k].second + y); });
+                                    [&](int x, int y) { return mapWaterAt(x0 + x, y0 + y); });
                                 if (!sunk) continue;
                                 sunkBackdrop += sunk;
                                 sunkWhere += (sunkWhere.empty() ? "" : ", ") + nm.map + " " + std::to_string(sunk);
                             }
                             if (sunkBackdrop)
                                 LOG_INFO("near ring: %s - the sea's maps' land by their edges no one walks on laid on "
-                                         "their sea's bed where a map's water lies past it: %s", name.c_str(),
-                                         sunkWhere.c_str());
+                                         "their sea's bed where a map's water lies past it, their frame where the "
+                                         "sheet's sea does: %s", name.c_str(), sunkWhere.c_str());
                         }
                         if (!nearMaps.empty() && realTowns && name.find("fild") != std::string::npos) {
                             std::vector<uint8_t> decks;

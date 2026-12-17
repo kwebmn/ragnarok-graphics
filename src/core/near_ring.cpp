@@ -1930,10 +1930,17 @@ std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& fl
 void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y) { firstCell(ours, p, x, y); }
 
 size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
-                    const std::function<bool(int x, int y)>& mapWaterPast) {
+                    const std::function<int(int x, int y)>& mapWaterPast) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (!n || g.cells.size() < n || walk.size() != n || !mapWaterPast) return 0;
+    std::vector<uint8_t> fillerPicture(g.textures.size(), 0);  // 3.0.27-beta.26: the makers' frame
+    for (size_t t = 0; t < g.textures.size(); ++t) fillerPicture[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
+    const auto frame = [&](const gnd::Cell& c) {
+        if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
+        const int t = g.surfaces[size_t(c.top)].texture;
+        return t >= 0 && size_t(t) < fillerPicture.size() && fillerPicture[size_t(t)] != 0;
+    };
     std::vector<uint8_t> nearWalk(n, 0);  // within kWalkKeep of a cell walked on
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -1955,11 +1962,22 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
             else if (d == w - 1 - x) px = w - 1 + kBackdropPast;
             else if (d == y) py = -kBackdropPast;
             else py = h - 1 + kBackdropPast;
-            if (!mapWaterPast(px, py)) continue;
+            const int past = mapWaterPast(px, py);
+            if (past == kPastLand || (past == kPastSheetSea && !frame(c))) continue;
             for (float& v : c.h) v = level + kSeaBed;  // up is -y
             ++sunk;
         }
     return sunk;
+}
+
+int waterPast(const std::vector<Box>& maps, int x, int y, const std::vector<Box>* holeMaps,
+              const std::function<bool(size_t k, int lx, int ly)>& wetIn) {
+    for (size_t k = 0; k < maps.size(); ++k) {
+        const Merged::Rect& r = maps[k].r;
+        if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1)
+            return wetIn && wetIn(k, x - r.x0, y - r.y0) ? kPastMapWater : kPastLand;
+    }
+    return holeMaps && holeSea(*holeMaps, x, y) >= 0.5f ? kPastSheetSea : kPastLand;
 }
 
 bool seaMap(const gnd::Ground& g, float level) {

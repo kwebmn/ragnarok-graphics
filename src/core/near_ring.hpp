@@ -395,15 +395,28 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels);
 bool hungGround(const gnd::Ground& g);
 // The piece's first cell in our grid (merge's place for it)
 void firstCellOf(const gnd::Ground& ours, const Piece& p, int& x, int& y);
+// What lies past a sea's map's edge (sinkBackdrop's look, waterPast's answer): land; a map's water; the sheet's sea - a
+// hole of the sheet by a sea's map, the outskirts' sea there (3.0.27-beta.26: a guess - no map's)
+enum Past : int { kPastLand = 0, kPastMapWater = 1, kPastSheetSea = 2 };
 // 3.0.24-beta.73 (R-RSEB5W «а можно чтото с этими стыками сделать между картами?»: izlude's north - Prontera's cliff
 // and meadow at the editor's 0, 45 over its sea, the town's north way's landing on it - stood a long strip between
 // prt_fild06's sea and its own in the ring): a sea's map's land (a cell with a corner over its water at `level`) within
 // kBackdropEdge of its edge and kWalkKeep off any cell walked on (`walk`: walkOf's) - the makers' backdrop of the land
-// past it - laid kSeaBed under the water where past that edge lies a map's water: `mapWaterPast(x, y)`, a cell of g's
-// grid past its edges (kBackdropPast off; a hole of the sheet none - its sea a guess, the outskirts' own). The cells
-// laid down
+// past it - laid kSeaBed under the water where past that edge lies a map's water: `mapWaterPast(x, y)` (a Past), a
+// cell of g's grid past its edges (kBackdropPast off). 3.0.27-beta.26 (tur_dun01's frame round its island 43 over the
+// open sea): with the sheet's sea past it only the makers' frame - a filler's picture (outskirts::fillerTexture) - laid
+// down; their land kept (that sea a guess: alberta's hills 60-110 over its water by its edges in alb2trea's ring). The
+// cells laid down
 size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
-                    const std::function<bool(int x, int y)>& mapWaterPast);
+                    const std::function<int(int x, int y)>& mapWaterPast);
+// 3.0.27-beta.26 (alb2trea on .25: round tur_dun01 a square wall 43 over the open sea - its makers' frame, its outer
+// cells at -108 over its water at -65; past it no map, a hole of the sheet the outskirts lay as sea, so sinkBackdrop
+// kept it): sinkBackdrop's look past a sea's map's edge (`x`, `y` in our grid; a Past) - in a map's box (`maps`: ours
+// first, the neighbours' as placed, the next maps' past them; the first holding it) that map's water there (`wetIn`:
+// the box's index, the place in it); in none, a hole of the sheet: the sea the outskirts lay there - holeSea over
+// `holeMaps` (as theirs: ours and the neighbours') at a half at least; no `holeMaps` (our water not known): no sea
+int waterPast(const std::vector<Box>& maps, int x, int y, const std::vector<Box>* holeMaps,
+              const std::function<bool(size_t k, int lx, int ly)>& wetIn);
 // A neighbour's water on the cells the game lays it on (terrain::water's: a top with a corner under its level less the
 // waves' height) where the ring puts it (moved by offsetOf from ours, lifted by p.lift) - flat at its level, its cells
 // joined into rectangles within kWaterChunk cells a side (the renderer places each triangle on the processor every
