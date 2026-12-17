@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.27 — what's new · 2026-12-17
+
+- Fixed: in the 3D view, thin dark lines showed in the sea, along the water of the neighbouring maps and from their corners across the open sea, for example round Turtle Island by alb2trea, in the sea south of moc_fild12 and by Alberta. These were slits between pieces of water: the far water bends down a little beyond the horizon, and the long straight edge of one piece sank below the water beside it, with the dark sea bed showing through the slit. Now the corners of the water on both sides of a seam stand in the same places, and long edges are split into short ones. By count over the 74 maps with neighbours there were 75,245 such long edges with another piece's corners on them; now there are 6, and the widest slit is 16 times thinner. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close» and «Land beyond the horizon».
+
 # uaRO Graphics 3.0.27-beta.26 — what's new · 2026-12-17
 
 - Fixed: in the 3D view, on alb2trea a square wall stood round Turtle Island in the open sea. This is the frame the makers of tur_dun01 lay round the island. Now, where the sea lies past the edge of the next map, this frame sinks under the water. By count over 83 maps this changes alb2trea alone. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
