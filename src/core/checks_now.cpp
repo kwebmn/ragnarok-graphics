@@ -8,27 +8,28 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.21 (the check of .20 on TestHD 17.12: Morocc's neighbours right, Geffen's gate not): the
-        // field's gate kept on the pit's rim at last, the seams by a sea or a lake between two neighbours eased
-        {"near_ring_shore_27b21", "3.0.27-beta.21", "view3d.near_maps",
-         {"3D: Geffen's gate on the pit's rim, no step by an oasis between two neighbours",
-          "3D: брама Геффена на краю ями, без уступу біля оази між сусідами",
-          "3D: ворота Геффена на краю ямы, без уступа у оазиса между соседями"},
-         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp gef_fild07 321 187, look east (and @warp "
-          "gef_fild04 187 65, look south): the field's gate with its towers stands whole on the rim, Geffen in its "
-          "bowl behind it - not just the tops of its walls. @warp moc_fild12 240 52, look south past the edge: "
-          "where the two desert maps meet by their oasis (moc_fild17, moc_fild18), the land slopes down to the "
-          "water - no step between them.",
-          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp gef_fild07 321 187, подивіться на схід "
-          "(і @warp gef_fild04 187 65, подивіться на південь): брама поля з вежами стоїть ціла на краю ями, Геффен "
-          "у чаші - за нею, а не самі зубці стін. @warp moc_fild12 240 52, подивіться на південь за край: де дві "
-          "пустельні карти сходяться біля оази (moc_fild17, moc_fild18), земля спускається до води - без уступу "
-          "між ними.",
-          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp gef_fild07 321 187, посмотрите на восток "
-          "(и @warp gef_fild04 187 65, посмотрите на юг): ворота поля с башнями стоят целиком на краю ямы, Геффен "
-          "в чаше - за ними, а не одни зубцы стен. @warp moc_fild12 240 52, посмотрите на юг за край: где две "
-          "пустынные карты сходятся у оазиса (moc_fild17, moc_fild18), земля спускается к воде - без уступа между "
-          "ними."}},
+        // 3.0.27-beta.22 (the check of .21 on TestHD 17.12: Geffen's gate right at last; from above a straight wall by
+        // moc_fild17's moat and a trench along cmd_fild08's edge): the land behind a map's moat eased, the makers'
+        // filler healed to the map's edge
+        {"near_ring_edges_27b22", "3.0.27-beta.22", "view3d.near_maps",
+         {"3D: Geffen's gate on the rim, no walls or trenches along the seams from above",
+          "3D: брама Геффена на краю, згори без стін і канав уздовж швів",
+          "3D: ворота Геффена на краю, сверху без стен и канав вдоль швов"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» on. @warp gef_fild07 321 187, look east: the field's "
+          "gate with its towers stands whole, Geffen in its bowl behind it. @warp moc_fild12 240 52, Ctrl+Shift+C "
+          "(the free camera), Space to fly up, look south: the high desert left of the oasis slopes down to its "
+          "water - no straight wall along the seam. @warp cmd_fild08 350 52, the free camera up, look south-east: "
+          "the canyon's rim goes on into the next maps - no dark line or trench along the edge.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» увімкнено. @warp gef_fild07 321 187, подивіться на схід: "
+          "брама поля з вежами стоїть ціла, Геффен у чаші - за нею. @warp moc_fild12 240 52, Ctrl+Shift+C (вільна "
+          "камера), пробілом угору, подивіться на південь: висока пустеля ліворуч від оази спускається схилом до "
+          "води - без прямої стіни вздовж шва. @warp cmd_fild08 350 52, вільна камера вгору, подивіться на "
+          "південний схід: край каньйону переходить у сусідні карти - без темної лінії чи канави вздовж краю.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» включено. @warp gef_fild07 321 187, посмотрите на восток: "
+          "ворота поля с башнями стоят целиком, Геффен в чаше - за ними. @warp moc_fild12 240 52, Ctrl+Shift+C "
+          "(свободная камера), пробелом вверх, посмотрите на юг: высокая пустыня слева от оазиса спускается склоном "
+          "к воде - без прямой стены вдоль шва. @warp cmd_fild08 350 52, свободная камера вверх, посмотрите на "
+          "юго-восток: край каньона переходит в соседние карты - без тёмной линии или канавы вдоль края."}},
         // 3.0.27-beta.19 (the owner 17.12: «проблема с высотами и склейкой»): towns onto the fields' copies of them,
         // the seams between two neighbours and the far maps' edge eased, a town's models over a field on its ground
         {"near_ring_seams_27b19", "3.0.27-beta.19", "view3d.near_maps",

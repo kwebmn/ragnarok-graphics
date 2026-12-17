@@ -31,8 +31,10 @@ inline bool outskirtsInView(bool wideView, bool outdoors, bool pitWalls, bool ri
 }
 constexpr int kNearTexels = 256;  // the neighbours' textures at most this a side (their larger levels let go)
 // 3.0.24-beta.62: the makers' filler healed out to this many cells from the real ground, its lid this much over the
-// game's own black (up is -y) - the near ring alone draws over the game's ground there
-constexpr int kHealReach = 8;
+// game's own black (up is -y) - the near ring alone draws over the game's ground there. 3.0.27-beta.22 (cmd_fild08's
+// band 9 wide, its corner 18 off - healed to 8 alone: a trench 265 deep along the seam): 24, a band of 12 with its
+// corners, 24 along an edge
+constexpr int kHealReach = 24;
 constexpr float kHealLift = 0.3f;
 constexpr float kGapUnder = 2.0f;  // 3.0.24-beta.99: a gap filled under water across - its ground this far under it
 
@@ -305,6 +307,11 @@ std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& fl
 // walked land, its water and what lies deeper in as they were. moved: each cell's change of height (+y down: its
 // models moved alike). Returns the cells eased
 constexpr int kBorderFull = 16, kBorderMost = 24;  // eased whole up to kBorderFull, less to none at kBorderMost
+// 3.0.27-beta.22 (.21 checked on TestHD 17.12 from moc_fild12: moc_fild17's plateau no one walks on a straight wall 230
+// over the oasis by its seam with moc_fild18 - the makers' moat round its edge, a cell under its own water, stopped
+// the easing): the way from the seam let through such cells (wet, no one walks on) within kMoatMost of the edge - the
+// moat as it was, the land behind it eased; a sea's wide water stops it still
+constexpr float kMoatMost = 4.0f;
 // 3.0.24-beta.83 (the desktop check 29.11, prontera's corner by izlude's sea: sheets of its water over its border eased
 // down towards the sea's bed, a saw of water where the slope crossed its level): a map with water - its dry land eased
 // no lower than this over its water (its water stays on the cells it was on)
