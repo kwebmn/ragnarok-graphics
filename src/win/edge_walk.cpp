@@ -114,7 +114,21 @@ bool clickedPast(const PickMiss& m, int& x, int& y) {
     return true;
 }
 
-void start(const PickMiss& m, int x, int y) {
+// 3.0.27-beta.17 (the owner's check on gef_fild07 17.12: Geffen the ring draws past the exit stands on the field's
+// own cells - its painted copy - and the game's pick finds one there): a click on a cell of the map's own deep in the
+// walls (core edgewalk::deepInWall) - the land past the walked cells; the map's cells across and down
+bool onLandPast(int x, int y, int& w, int& h) {
+    const std::string map = readGameMap();
+    const std::shared_ptr<const refindex::Index> index = reference::index();
+    const walkgrid::Grid* grid = map.empty() ? nullptr : gridOf(index.get(), map);
+    if (!grid || grid->w <= 0 || grid->h <= 0) return false;
+    w = grid->w, h = grid->h;
+    return edgewalk::deepInWall(x, y, [grid](int cx, int cy) { return grid->at(cx, cy) != walkgrid::kWall; });
+}
+
+// The walk begun by a click at the cell (x, y) of a map w x h - past its edge, or (`ours`) on the land past its walked
+// cells by an exit
+void start(int w, int h, int x, int y, bool ours) {
     const std::string map = readGameMap();
     const std::shared_ptr<const refindex::Index> index = reference::index();
     if (map.empty() || !index) {
@@ -141,8 +155,16 @@ void start(const PickMiss& m, int x, int y) {
     };
     const std::optional<edgewalk::Exit> exit =
         hints == index->maps.end() ? std::nullopt
-                                   : edgewalk::exitToward(hints->second.warps, map, m.w, m.h, x, y, reachable, sizeOf);
-    const edgewalk::Side side = edgewalk::sideOf(x, y, m.w, m.h);
+        : ours ? edgewalk::exitBeyond(hints->second.warps, map, w, h, x, y, reachable, sizeOf)
+               : edgewalk::exitToward(hints->second.warps, map, w, h, x, y, reachable, sizeOf);
+    const edgewalk::Side side = exit ? exit->side : edgewalk::sideOf(x, y, w, h);
+    if (!exit && ours) {  // the game's own click on its cell: its own walk
+        stop("a click on the map");
+        if (g.told++ < 20)
+            LOG_INFO("edge walk: %s - a click on the land past the walked cells at (%d, %d): no exit short of it",
+                     map.c_str(), x, y);
+        return;
+    }
     if (!exit) {
         stop("a click past the edge where no exit is");
         const ULONGLONG now = GetTickCount64();
@@ -157,17 +179,18 @@ void start(const PickMiss& m, int x, int y) {
         return;
     }
     const walkgrid::Grid* nextGrid = gridOf(index.get(), exit->warp.dest);
-    g.after = edgewalk::onNext(exit->warp, exit->side, m.w, m.h, x, y, nextGrid ? nextGrid->w : 0,
-                               nextGrid ? nextGrid->h : 0, g.landing);
     stop("a new click past the edge");
+    g.after = edgewalk::onNext(exit->warp, exit->side, w, h, x, y, nextGrid ? nextGrid->w : 0,
+                               nextGrid ? nextGrid->h : 0, g.landing);
     g.next = exit->warp.dest;
     g.asks = 0;
     aim(map, {exit->warp.x, exit->warp.y}, Stage::ToExit);
-    say(settings::Text::EdgeWalkTo, {exit->warp.dest});
+    // the edges touching show our own land short of the edge: over the exit alone
+    say(ours && !g.landing ? settings::Text::EdgeWalkToExit : settings::Text::EdgeWalkTo, {exit->warp.dest});
     if (g.told++ < 40)
-        LOG_INFO("edge walk: %s - a click past the %s edge at (%d, %d): to the warp at (%d, %d) to %s, then on to (%d, "
-                 "%d) there (%s); the map's cells %s", map.c_str(), kSides[int(side)], x, y, exit->warp.x,
-                 exit->warp.y, exit->warp.dest.c_str(), g.after.first, g.after.second,
+        LOG_INFO("edge walk: %s - a click %s %s at (%d, %d): to the warp at (%d, %d) to %s, then on to (%d, %d) there "
+                 "(%s); the map's cells %s", map.c_str(), ours ? "on the land by the" : "past the", kSides[int(side)],
+                 x, y, exit->warp.x, exit->warp.y, exit->warp.dest.c_str(), g.after.first, g.after.second,
                  g.landing ? "the landing on the warp" : "the edges touching", g.cells.w > 0 ? "known" : "not known");
 }
 
@@ -269,13 +292,17 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
     (void)answer;
     if (!g.on || m != WM_LBUTTONDOWN || !inGameWorld() || !cursorOverWorld() || uaui::over(game, m, lp)) return false;
     PickMiss miss;
-    int x = 0, y = 0;
-    if (pointedActor() || !lastMiss(miss) || !clickedPast(miss, x, y)) {
+    int x = 0, y = 0, w = 0, h = 0;
+    if (pointedActor()) {
+        stop("a click on someone");
+    } else if (lastMiss(miss) && clickedPast(miss, x, y)) {
+        start(miss.w, miss.h, x, y, false);
+    } else if (lastPick(x, y) && onLandPast(x, y, w, h)) {
+        start(w, h, x, y, true);  // .27-beta.17: the land past the walked cells (the game walks to the nearest one)
+    } else {
         stop("a click on the map");
-        return false;
     }
-    start(miss, x, y);
-    return false;  // the game's as well: its pick found no cell there - nothing of its own
+    return false;  // the game's as well: past the edge its pick found no cell - nothing of its own
 }
 
 void frame() {

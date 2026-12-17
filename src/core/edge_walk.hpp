@@ -27,6 +27,9 @@ constexpr int kStep = 14;        // cells asked of the server at a time: its pat
 constexpr int kAskAgain = 4;     // the next leg asked this near the cell asked last
 constexpr uint64_t kStillMs = 800;    // standing this long after an ask: asked again (refused, or ended short)
 constexpr uint64_t kStuckMs = 6000;   // no nearer to the goal this long: given up
+// 3.0.27-beta.17: a wall cell with none walked on this near - the land past the path (a click on the rock beside it
+// stays the game's: it walks to the nearest walked cell)
+constexpr int kWallDepth = 2;
 
 // The cell the mouse's ray points at past the map's edge: the ray as the game's pick has it (core/ground_pick:
 // origin x, y, z, then direction; y the height, up along -y), the ground's cells across (w) and down (h), a cell's
@@ -55,9 +58,21 @@ std::optional<Exit> exitToward(const std::vector<refindex::Warp>& warps, const s
                                int y, const std::function<bool(int, int)>& reachable = {},
                                const SizeOf& sizeOf = {});
 
+// 3.0.27-beta.17 (the owner's check on gef_fild07 17.12: Geffen the ring draws past the exit stands on the field's own
+// cells, its painted copy - the game's pick finds one there): the warp to take toward a cell of the map's own past an
+// exit - of the sides whose edge lies within kExitReach of it, the nearest first (the other by a corner when that one
+// has none), the exit of exitToward's rules standing farther from that edge than the cell; none off the map
+std::optional<Exit> exitBeyond(const std::vector<refindex::Warp>& warps, const std::string& map, int w, int h, int x,
+                               int y, const std::function<bool(int, int)>& reachable = {},
+                               const SizeOf& sizeOf = {});
+// Whether the cell lies deep in the walls: neither it nor any cell within kWallDepth walked on (`walked`: the map's
+// cells; off the map none)
+bool deepInWall(int x, int y, const std::function<bool(int, int)>& walked);
+
 // The same spot on the next map (its cells tw x th; 0 not known: not kept on it), the cell (x, y) of ours past
 // `side` - as the near ring lays the next map there: `landing` (3.0.27-beta.8, [view3d] seams_by_portals) the warp's
-// landing on the warp; else their edges touching, the warp beside its landing along the edge (3.0.24-beta.63)
+// landing on the warp; else their edges touching, the warp beside its landing along the edge (3.0.24-beta.63) - a
+// cell of the map's own then (3.0.27-beta.17, the map's own land drawn there) the landing itself
 walkpath::Cell onNext(const refindex::Warp& warp, Side side, int w, int h, int x, int y, int tw, int th, bool landing);
 
 // The cell to ask the server for along `path` (the character's cell first, the goal last): kStep cells on, the goal

@@ -1305,6 +1305,7 @@ enum class Text : uint16_t {
     // 3.0.27-beta.16 (RO Classic+ ideas 21 and 22)
     View3dNearMapsNormal, View3dNearMapsNormalHint, WhyNearMapsNormal, InterfaceEdgeWalk, InterfaceEdgeWalkHint,
     WhyEdgeWalk, EdgeWalkTo, EdgeWalkNoExit, EdgeWalkStopped,
+    EdgeWalkToExit,  // 3.0.27-beta.17: the land short of the edge (the edges touching) - over the exit alone
     Count
 };
 

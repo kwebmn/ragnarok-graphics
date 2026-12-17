@@ -303,6 +303,50 @@ TEST(near_ring_our_band_no_rim_over_the_sea) {
     CHECK(plainFile.textures.size() == 1 && noneOut.size() == 1 && !noneOut[0]);
 }
 
+// 3.0.27-beta.17 (the owner's check 17.12, moc_fild10's east edge in the game's own view: a black strip two cells wide
+// between our ground and the ring's - its filler, BLACK.BMP, lidded, the last column past it with no ground at all
+// left open: the game draws nothing there, the ring none of ours but the healed): the cells with no ground joined to
+// the map's edge within kOpenFrame of it lidded from the ground beside them as the filler is; a pit deeper in, one by
+// the edge not joined to it, and a map hung in the sky (hungGround) as they are
+TEST(near_ring_our_band_lids_the_open_frame) {
+    gnd::Ground file = flat(20, 15, -50.0f, "sand.bmp", 200);
+    fillerOn(file, 18, 18, 0.0f);  // the makers' filler, 50 under the ground (up is -y)
+    const auto cell = [](int x, int y) { return size_t(y) * 20 + size_t(x); };
+    for (int j = 0; j < 15; ++j) file.cells[cell(19, j)].top = -1;  // the last column: no ground
+    file.cells[cell(10, 7)].top = -1;                               // a pit deeper in
+    file.cells[cell(2, 7)].top = -1;                                // one by the west edge, ground round it
+    gnd::Ground ours = file;
+    std::vector<uint8_t> healed, leftOut(file.textures.size(), 0);
+    CHECK_EQ(nearring::healOurBand(file, ours, outskirts::Options{}, healed, leftOut), size_t(30));
+    CHECK(healed[cell(18, 7)] && healed[cell(19, 7)] && healed[cell(19, 0)] && healed[cell(19, 14)]);
+    CHECK(!healed[cell(10, 7)] && !healed[cell(2, 7)] && !healed[cell(17, 7)]);
+    const gnd::Cell& last = ours.cells[cell(19, 7)];
+    CHECK_EQ(last.top, 0);                                        // the real ground's surface
+    for (float v : last.h) CHECK(std::fabs(v + 50.0f) < 1e-4f);  // level with it
+    CHECK(last.front < 0 && last.right < 0);
+    CHECK(ours.cells[cell(10, 7)].top < 0 && ours.cells[cell(2, 7)].top < 0);
+    CHECK(file.cells[cell(19, 7)].top < 0);  // the file's as read
+    const std::vector<uint8_t> frame = nearring::openFrameOf(file);
+    CHECK(frame.size() == 300 && frame[cell(19, 3)] && !frame[cell(18, 3)]);
+    CHECK(frame.size() == 300 && !frame[cell(10, 7)] && !frame[cell(2, 7)]);
+    // deeper than kOpenFrame from the edge: as it is (a sea or a gap between the makers' islands)
+    gnd::Ground deep = flat(40, 30, -50.0f, "sand.bmp", 200);  // an eighth with no ground: not hung
+    const auto deepCell = [](int x, int y) { return size_t(y) * 40 + size_t(x); };
+    for (int j = 1; j < 29; ++j)  // the first and last rows' ground kept: the margin reached across from the edge
+        for (int i = 40 - nearring::kOpenFrame - 1; i < 40; ++i) deep.cells[deepCell(i, j)].top = -1;
+    const std::vector<uint8_t> deepFrame = nearring::openFrameOf(deep);
+    CHECK(deepFrame.size() == 1200 && deepFrame[deepCell(39, 7)] && deepFrame[deepCell(40 - nearring::kOpenFrame, 7)]);
+    CHECK(deepFrame.size() == 1200 && !deepFrame[deepCell(40 - nearring::kOpenFrame - 1, 7)]);
+    // a map hung in the sky (a fifth of its cells with no ground at least: yuno, gonryun): its open frame as it is
+    gnd::Ground hung = flat(20, 15, -50.0f, "sand.bmp", 200), hungOurs;
+    for (int j = 0; j < 15; ++j)
+        for (int i = 15; i < 20; ++i) hung.cells[cell(i, j)].top = -1;  // a quarter
+    hungOurs = hung;
+    std::vector<uint8_t> hungHealed, hungOut(1, 0);
+    CHECK(nearring::openFrameOf(hung).empty());
+    CHECK_EQ(nearring::healOurBand(hung, hungOurs, outskirts::Options{}, hungHealed, hungOut), size_t(0));
+}
+
 // 3.0.24-beta.85 (R-B5URTU, payon: a black strip along its river at the seam - its edge row in an ordinary picture
 // blackened by its surface's colour #000000, under the river's water): the cells of an ordinary picture blackened so
 // within kBlackEdge of the map's edge healed as the filler is - under the water too (the lid there under it); deeper in

@@ -1101,7 +1101,8 @@ bool fillerTop(const gnd::Ground& g, size_t at) {
 
 }  // namespace
 
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, float lift) {
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, float lift,
+                  const std::vector<uint8_t>* frame) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (healed) healed->assign(n, 0);
@@ -1113,7 +1114,9 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour
-            const bool filler = outskirts::fillerCell(g, o, x, y) || outskirts::blackEdgeCell(g, x, y);
+            // 3.0.27-beta.17: and the open margin's given (openFrameOf: no ground at all)
+            const bool open = frame && i < frame->size() && (*frame)[i];
+            const bool filler = open || outskirts::fillerCell(g, o, x, y) || outskirts::blackEdgeCell(g, x, y);
             state[i] = filler ? 1 : g.cells[i].top >= 0 ? 0 : -1;
             waiting += filler ? 1 : 0;
         }
@@ -1188,12 +1191,40 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     return made;
 }
 
+std::vector<uint8_t> openFrameOf(const gnd::Ground& g) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || g.cells.size() < n || hungGround(g)) return {};
+    std::vector<uint8_t> frame(n, 0);
+    std::vector<size_t> todo;
+    const auto take = [&](int x, int y) {  // a cell with no ground within the margin, joined to the edge
+        const size_t i = size_t(y) * size_t(w) + size_t(x);
+        if (frame[i] || g.cells[i].top >= 0 || std::min({x, y, w - 1 - x, h - 1 - y}) >= kOpenFrame) return;
+        frame[i] = 1;
+        todo.push_back(i);
+    };
+    for (int x = 0; x < w; ++x) take(x, 0), take(x, h - 1);
+    for (int y = 0; y < h; ++y) take(0, y), take(w - 1, y);
+    while (!todo.empty()) {
+        const size_t i = todo.back();
+        todo.pop_back();
+        const int x = int(i % size_t(w)), y = int(i / size_t(w));
+        if (x > 0) take(x - 1, y);
+        if (x + 1 < w) take(x + 1, y);
+        if (y > 0) take(x, y - 1);
+        if (y + 1 < h) take(x, y + 1);
+    }
+    return frame;
+}
+
 size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,
                    std::vector<uint8_t>& leftOut) {
     // 3.0.25-beta.43 (payon's south river: a thin bright line at the band's inner edge through our one sea - the lid
     // 0.3 over our bed beside it, no wall between, the void under it seen through the slit): at the real ground's
     // height itself - in the 3D view nothing is drawn under it (our faces left out, the game's dropped: dropBand)
-    const size_t made = healFiller(ours, o, &healed, 0.0f);
+    // 3.0.27-beta.17: and the makers' open margin round it (openFrameOf) - nothing of the game's there to drop
+    const std::vector<uint8_t> frame = openFrameOf(ours);
+    const size_t made = healFiller(ours, o, &healed, 0.0f, frame.empty() ? nullptr : &frame);
     if (!made) return 0;
     std::vector<int32_t> originalOf;
     const std::vector<uint8_t> split = splitFloor(file, healed, originalOf);
