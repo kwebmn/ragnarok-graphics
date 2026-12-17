@@ -772,6 +772,17 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("layout_file", running.layoutFile, file.layoutFile));
         n.layoutFile = file.layoutFile;
     }
+    flagAtOnce("hotbar_next", &Config::hotbarNext);  // 3.0.27-beta.15 (idea 12): the more bars, their shapes
+    flagAtOnce("hotbar_third", &Config::hotbarThird);
+    flagAtOnce("hotbar_own", &Config::hotbarOwn);
+    flagAtOnce("hotbar_sets", &Config::hotbarSets);
+    for (const auto& [key, field] : {std::pair{"hotbar_next_shape", &Config::hotbarNextShape},
+                                     std::pair{"hotbar_third_shape", &Config::hotbarThirdShape},
+                                     std::pair{"hotbar_own_shape", &Config::hotbarOwnShape}})
+        if (file.*field != running.*field) {
+            u.applied.push_back(change(key, running.*field, file.*field));
+            n.*field = file.*field;
+        }
     flagAtOnce("party_marks", &Config::partyMarks);  // 3.0.27-beta.10 (#292): the party's marks
     flagAtOnce("names_monsters", &Config::namesMonsters);  // 3.0.27-beta.11 (idea 9): every actor's name
     flagAtOnce("names_npcs", &Config::namesNpcs);

@@ -164,6 +164,7 @@ constexpr const char* kHudLayout = "uaro-graphics\\hud-layout.txt";
 constexpr const char* kHudLayouts = "uaro-graphics\\layouts";  // 3.0.11-beta.288: each character's own
 // 3.0.11-beta.78: each character's own hotkeys bar (core/hotbar_bars)
 constexpr const char* kHotbarBars = "uaro-graphics\\hotbar-bars.txt";
+constexpr const char* kHotbarOwn = "uaro-graphics\\hotbar-own.txt";  // 3.0.27-beta.15: the own cells (idea 12)
 // 3.0.11-beta.148 (2.6.17, parked till R-4FBB8B): the moment before which no character selection goes (Windows'
 // seconds since 1601)
 constexpr const char* kMapEntry = "uaro-graphics\\map-entry.txt";

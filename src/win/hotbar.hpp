@@ -45,6 +45,14 @@ void setTimers(bool on);
 // 3.0.11-beta.281 (the owner's feature 16): [interface] potion_warn - the bar's healing items: a chime at 10 left and
 // at none, their counts red from 10 down (core/potion_warn)
 void setPotionWarn(bool on);
+// 3.0.27-beta.15 (RO Classic+ idea 12: «Несколько панелей умений: до 4, всего 40 ячеек, у каждой форма и место;
+// кнопка комплекта экипировки на панели. Ячейки сверх тех, что хранит сервер, — в файле у игрока»): [interface]
+// hotbar_next, hotbar_third - the rows F12 would bring next on bars of their own (none in the battle mode); hotbar_own
+// - 13 own cells (uaro-graphics\hotbar-own.txt, each character's profile its own; used through the game's bar on F9
+// of the row shown for the call, the bar put back); their shapes ("row", "column", "block"); each its place and size
+// in «Розміщення інтерфейсу»; hotbar_sets - the gear sets 1-3 as chips past the battle mode's button (win/equip_window)
+void setMore(bool next, bool third, bool own, const std::string& nextShape, const std::string& thirdShape,
+             const std::string& ownShape, bool sets);
 // 3.0.11-beta.288 (the owner's feature 20): Ctrl+Shift+1..3 - the character's own bar's three profiles (with
 // [interface] hotbar_per_character); true: the key was theirs
 bool profileKeyPress(UINT m, WPARAM wp, LPARAM lp);

@@ -8,6 +8,34 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.15 (RO Classic+ idea 12): more skill bars - the next rows', 13 own cells, the gear sets' chips
+        {"hotbar_more_27b15", "3.0.27-beta.15", "interface.hotbar_next",
+         {"More skill bars, own cells, set buttons", "Більше панелей навичок, власні клітинки, кнопки комплектів",
+          "Больше панелей навыков, свои ячейки, кнопки комплектов"},
+         {"Alt+O → «Interface» → «Hotbar» → «In detail · N ›»: tick «Skill bar: a second one (the next row)», «Skill "
+          "bar: a third one (the row after)» and «Skill bar: 13 own cells»: three bars stand over the hotbar, a click "
+          "on a cell uses it as on the hotbar; after F12 the second and third show the rows after the new one. Drag a "
+          "skill from Alt+S onto an own cell, log out and in: it is still there (uaro-graphics\\hotbar-own.txt). "
+          "«Second bar: its shape» → «Column» or «Block»; «Arrange the interface» moves and sizes each bar. Tick "
+          "«Skill bar: gear set buttons»: chips 1 2 3 right of the battle mode's button - a right click keeps what is "
+          "worn, a click puts the set on with «Equipment» closed, the chat tells what came of it. uaro-graphics.log: "
+          "«hotbar: ...», «equip: the hotbar's chip ...».",
+          "Alt+O → «Інтерфейс» → «Панель навичок» → «Детально · N ›»: позначте «Панель навичок: друга (наступний "
+          "ряд)», «Панель навичок: третя (ряд за ним)» і «Панель навичок: 13 власних клітинок»: над панеллю стануть "
+          "три панелі, клік по клітинці застосовує її, як на основній; після F12 друга й третя показують ряди за "
+          "новим. Перетягніть уміння з Alt+S на власну клітинку, вийдіть і зайдіть: воно там "
+          "(uaro-graphics\\hotbar-own.txt). «Друга панель: форма» → «Стовпчик» або «Блок»; «Розмістити інтерфейс» "
+          "пересуває й змінює розмір кожної панелі. Позначте «Панель навичок: кнопки комплектів»: праворуч від кнопки "
+          "бойового режиму кнопки 1 2 3 — правий клік зберігає надіте, клік надягає комплект при закритому "
+          "«Спорядженні», у чаті — що вийшло. uaro-graphics.log: «hotbar: ...», «equip: the hotbar's chip ...».",
+          "Alt+O → «Интерфейс» → «Панель навыков» → «Подробно · N ›»: отметьте «Панель навыков: вторая (следующий "
+          "ряд)», «Панель навыков: третья (ряд за ним)» и «Панель навыков: 13 своих ячеек»: над панелью встанут три "
+          "панели, щелчок по ячейке применяет её, как на основной; после F12 вторая и третья показывают ряды за "
+          "новым. Перетащите умение из Alt+S на свою ячейку, выйдите и зайдите: оно там "
+          "(uaro-graphics\\hotbar-own.txt). «Вторая панель: форма» → «Столбец» или «Блок»; «Разместить интерфейс» "
+          "двигает и меняет размер каждой панели. Отметьте «Панель навыков: кнопки комплектов»: справа от кнопки "
+          "боевого режима кнопки 1 2 3 — правый щелчок сохраняет надетое, щелчок надевает комплект при закрытом "
+          "«Снаряжении», в чате — что вышло. uaro-graphics.log: «hotbar: ...», «equip: the hotbar's chip ...»."}},
         // 3.0.27-beta.14 (RO Classic+ idea 11): the layouts - the grid, the parts not shown, the file, the controller's
         {"layouts_27b14", "3.0.27-beta.14", "interface.layout_grid",
          {"Layouts: grid, frames, files, the controller's", "Розміщення: сітка, рамки, файли, геймпад",

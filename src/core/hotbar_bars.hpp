@@ -13,6 +13,9 @@ namespace uagfx::hotbar {
 // uaro-graphics\hotbar-bars.txt: a line a character - its name and its 27 slots as the game's session has them (hex),
 // with their levels.
 constexpr int kBarSlots = 27;
+// 3.0.27-beta.15 (RO Classic+ idea 12: «до 4, всего 40 ячеек ... Ячейки сверх тех, что хранит сервер, — в файле у
+// игрока»): the slots' space of the bars - 0-26 the game's, 27-39 the player's own cells (in the driver's file)
+constexpr int kGameSlots = kBarSlots, kOwnCells = 13, kAllSlots = kGameSlots + kOwnCells;
 struct Bar {
     std::array<std::string, kBarSlots> slots;  // "##AC_DOUBLE" a skill, "501" an item, "" none
     std::array<int, kBarSlots> levels{};
@@ -29,5 +32,18 @@ int dropUnlearned(Bar& bar, const std::set<std::string>& learned);
 // with their levels (to an empty one: moved there); a slot emptied; a slot out of the bar changes nothing
 void swapSlots(Bar& bar, int a, int b);
 void emptySlot(Bar& bar, int slot);
+
+// 3.0.27-beta.15 (idea 12): the own cells (a bar of their own, [interface] hotbar_own) by the character's name and
+// its bar's profile («<name>#<n>», the first the name alone) - their values as the game's slots ("##AL_HEAL" a skill,
+// "501" an item, "" none) and a skill's level; uaro-graphics\hotbar-own.txt, a line each, as the bars' file
+struct Own {
+    std::array<std::string, kOwnCells> slots;
+    std::array<int, kOwnCells> levels{};
+    bool operator==(const Own& o) const { return slots == o.slots && levels == o.levels; }
+    bool operator!=(const Own& o) const { return !(*this == o); }
+};
+using Owns = std::map<std::string, Own>;
+Owns parseOwns(const std::string& text);  // a line it cannot read skipped
+std::string ownsText(const Owns& owns);
 
 }  // namespace uagfx::hotbar

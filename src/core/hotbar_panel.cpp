@@ -16,6 +16,7 @@ namespace {
 // bar
 constexpr float kCell = 48, kCellBattle = 44, kGap = 4, kPad = 6, kRowW = 34, kLabelW = 18, kToggle = 28;
 constexpr float kHeaderH = 22, kTipH = 42, kTipLineH = 18;  // a two-line tip; each line's step in it
+constexpr float kSetW = 18, kSetH = 14, kSetGap = 2;  // 3.0.27-beta.15: a gear set's chip
 constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000;
 constexpr uint32_t kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5, kRed = 0xC0392B;
 // 3.0.11-beta.45: the «SP» plate (the SP bar's blue), the tips' lines of no SP and of «не тут» (the concept's red for
@@ -135,11 +136,29 @@ panel::Box tipBox(const Layout& L, int hover, const std::vector<TipLine>& lines)
         w = std::max(w, panel::wordsWidth(lines[i].text, (i ? 11.5f : 13) * L.s, i == 0));
     w += 20 * L.s;
     const panel::Box& c = L.cells[size_t(hover)];
-    const float x = std::clamp(c.x + c.w / 2 - w / 2, 0.0f, std::max(0.0f, float(L.w) - w));
     // 3.0.26-beta.25 (R-USV3X7): as tall as its lines - a skill's third one (the wheel's level) was left under the
     // two-line box; over the bar it grows up from where a two-line one ends, under it down from where one starts
     const float h = (kTipH + kTipLineH * float(std::max<size_t>(lines.size(), 2) - 2)) * L.s;
+    if (L.outside) {  // 3.0.27-beta.15 (idea 12): a more bar's - outside its picture, kept on the screen
+        const float m = 6 * L.s;
+        const panel::Box& sc = L.screen;
+        if (L.tipSide != 0) {
+            const float y = std::clamp(c.y + c.h / 2 - h / 2, sc.y, std::max(sc.y, sc.y + sc.h - h));
+            return panel::Box{L.tipSide > 0 ? L.glass.x + L.glass.w + m : L.glass.x - m - w, y, w, h};
+        }
+        const float x = std::clamp(c.x + c.w / 2 - w / 2, sc.x, std::max(sc.x, sc.x + sc.w - w));
+        return panel::Box{x, L.below ? L.glass.y + L.glass.h + m : L.glass.y - m - h, w, h};
+    }
+    const float x = std::clamp(c.x + c.w / 2 - w / 2, 0.0f, std::max(0.0f, float(L.w) - w));
     return panel::Box{x, L.below ? L.tipRoom.y : L.tipRoom.y + L.tipRoom.h - h, w, h};
+}
+
+// 3.0.27-beta.15 (idea 12): a gear set's chip's tip over it, as the toggle's
+panel::Box setTip(const Layout& L, int i, const std::string& words) {
+    const float w = panel::wordsWidth(words, 12 * L.s, false) + 20 * L.s;
+    const panel::Box& c = L.sets[size_t(i)];
+    const float x = std::clamp(c.x + c.w / 2 - w / 2, 0.0f, std::max(0.0f, float(L.w) - w));
+    return panel::Box{x, L.below ? L.tipRoom.y + 4 * L.s : L.tipRoom.y + L.tipRoom.h - 26 * L.s, w, 22 * L.s};
 }
 
 // 3.0.11-beta.147: the battle mode button's tip over it - what a click does
@@ -244,7 +263,7 @@ bool Settle::settled(bool over, uint64_t nowMs, uint64_t afterMs) {
     return nowMs - since >= afterMs;
 }
 
-Layout layout(Mode mode, int centreX, int bottom, float scale) {
+Layout layout(Mode mode, int centreX, int bottom, float scale, bool sets) {
     Layout L;
     const float s = scale > 0 ? scale : 1.0f;
     L.s = s;
@@ -254,7 +273,8 @@ Layout layout(Mode mode, int centreX, int bottom, float scale) {
     const float cellsW = 9 * side + 8 * gap;
     const bool battle = mode == Mode::Battle;
     const float leftW = (battle ? kLabelW : kRowW) * s;
-    const float w = pad + leftW + pad + cellsW + pad + kToggle * s + pad;
+    const float setsW = sets ? kSetW * s + pad : 0.0f;  // 3.0.27-beta.15: the gear sets' chips past the toggle
+    const float w = pad + leftW + pad + cellsW + pad + kToggle * s + pad + setsW;
     const float top = tip + pad + (battle ? kHeaderH * s + gap : 0.0f);
     const int rows = battle ? 3 : 1;
     const float h = (top - tip) + float(rows) * side + float(rows - 1) * gap + pad;
@@ -269,18 +289,79 @@ Layout layout(Mode mode, int centreX, int bottom, float scale) {
     else L.row = panel::Box{pad, top, leftW, side};
     L.toggle = panel::Box{x0 + cellsW + pad, top + ((battle ? 3 * side + 2 * gap : side) - kToggle * s) / 2,
                           kToggle * s, kToggle * s};
+    if (sets) {  // 3.0.27-beta.15: three chips one under another, their middle the toggle's
+        const float cw = kSetW * s, ch = kSetH * s, cg = kSetGap * s, mid = L.toggle.y + L.toggle.h / 2;
+        const float y0 = mid - (float(kSetChips) * ch + float(kSetChips - 1) * cg) / 2;
+        for (int i = 0; i < kSetChips; ++i)
+            L.sets.push_back(panel::Box{L.toggle.x + L.toggle.w + pad, y0 + float(i) * (ch + cg), cw, ch});
+    }
     L.tipRoom = panel::Box{0, 0, L.glass.w, tip - 6 * s};
     L.w = int(std::ceil(std::max(L.glass.w, 300 * s)));
     // the glass centred in the picture
     const float shift = (float(L.w) - L.glass.w) / 2;
     for (panel::Box* b : {&L.glass, &L.row, &L.header, &L.toggle}) b->x += shift;
     for (panel::Box& b : L.cells) b.x += shift;
+    for (panel::Box& b : L.sets) b.x += shift;
     for (panel::Box& b : L.rowLabels) b.x += shift;
     L.tipRoom.w = float(L.w);
     L.h = int(std::ceil(L.glass.y + L.glass.h));
     L.x = centreX - L.w / 2;
     L.y = bottom - L.h;
     return L;
+}
+
+Shape shapeOf(const std::string& word) {
+    return word == "column" ? Shape::Column : word == "block" ? Shape::Block : Shape::Row;
+}
+const char* wordOf(Shape shape) { return shape == Shape::Column ? "column" : shape == Shape::Block ? "block" : "row"; }
+
+std::vector<int> moreSlots(More bar, int rowInUse, Mode mode) {
+    std::vector<int> out;
+    if (bar == More::Own) {
+        for (int i = kGameSlots; i < kAllSlots; ++i) out.push_back(i);
+        return out;
+    }
+    if (mode == Mode::Battle || int(bar) >= kMore) return out;
+    const int row = ((rowInUse % 3 + 3) % 3 + (bar == More::Next ? 1 : 2)) % 3;
+    for (int c = 0; c < 9; ++c) out.push_back(row * 9 + c);
+    return out;
+}
+
+Layout moreLayout(Shape shape, int cells, float scale) {
+    Layout L;
+    const float s = scale > 0 ? scale : 1.0f;
+    L.s = s;
+    L.outside = true;
+    const int n = std::max(0, cells);
+    const int cols = std::max(1, shape == Shape::Column ? 1 : shape == Shape::Block ? (n > 9 ? 5 : 3) : n);
+    const int rows = std::max(1, (n + cols - 1) / cols);
+    const float pad = kPad * s, side = kCell * s, gap = kGap * s;
+    for (int i = 0; i < n; ++i)
+        L.cells.push_back(
+            panel::Box{pad + float(i % cols) * (side + gap), pad + float(i / cols) * (side + gap), side, side});
+    L.glass = panel::Box{0, 0, 2 * pad + float(cols) * side + float(cols - 1) * gap,
+                         2 * pad + float(rows) * side + float(rows - 1) * gap};
+    L.w = int(std::ceil(L.glass.w));
+    L.h = int(std::ceil(L.glass.h));
+    return L;
+}
+
+void tipsBy(Layout& L, Shape shape, int targetW, int targetH) {
+    L.screen = panel::Box{-float(L.x), -float(L.y), float(targetW), float(targetH)};
+    const float cx = float(L.x) + L.glass.x + L.glass.w / 2, cy = float(L.y) + L.glass.y + L.glass.h / 2;
+    L.tipSide = shape == Shape::Column ? (cx < float(targetW) / 2 ? 1 : -1) : 0;
+    L.below = shape != Shape::Column && cy < float(targetH) / 2;
+}
+
+void besideOf(const Layout& L, Shape shape, const panel::Box& before, int targetW, int targetH, int& x, int& y) {
+    const float gap = 8 * L.s, w = float(L.w), h = float(L.h);
+    float px = before.x + before.w / 2 - w / 2, py = before.y - gap - h;  // over it, middles level
+    if (shape != Shape::Row && before.x + before.w + gap + w <= float(targetW)) {  // right of it, bottoms level
+        px = before.x + before.w + gap;
+        py = before.y + before.h - h;
+    }
+    x = std::clamp(int(std::lround(px)), 0, std::max(0, targetW - L.w));
+    y = std::clamp(int(std::lround(py)), 0, std::max(0, targetH - L.h));
 }
 
 void flip(Layout& L) {
@@ -290,12 +371,15 @@ void flip(Layout& L) {
         if (b->w > 0) b->y -= up;
     for (panel::Box& b : L.cells) b.y -= up;
     for (panel::Box& b : L.rowLabels) b.y -= up;
+    for (panel::Box& b : L.sets) b.y -= up;  // 3.0.27-beta.15
     L.tipRoom.y = L.glass.y + L.glass.h + gap;
     L.below = true;
 }
 
 Hit hitTest(const Layout& L, float x, float y) {
     if (L.toggle.contains(x, y)) return Hit{Part::Toggle, -1};
+    for (size_t i = 0; i < L.sets.size(); ++i)  // 3.0.27-beta.15: a gear set's chip
+        if (L.sets[i].contains(x, y)) return Hit{Part::Set, int(i)};
     for (size_t i = 0; i < L.cells.size(); ++i)
         if (L.cells[i].contains(x, y)) return Hit{Part::Cell, int(i)};
     return L.glass.contains(x, y) ? Hit{Part::Body, -1} : Hit{};
@@ -410,6 +494,10 @@ View view(const Layout& L, const std::vector<Cell>& cells, int row, const Show& 
         v.pills.push_back(p);
     }
     if (show.hoverToggle) v.toggleTip = {toggleTip(L, t), toggleText(L, t), kText};
+    for (size_t i = 0; i < L.sets.size() && i < show.sets.size(); ++i)  // 3.0.27-beta.15: the gear sets' chips
+        v.sets.push_back(SetView{L.sets[i], std::to_string(i + 1), show.sets[i], int(i) == show.hoverSet});
+    if (!show.hoverToggle && show.hoverSet >= 0 && show.hoverSet < int(L.sets.size()) && !show.setTip.empty())
+        v.toggleTip = {setTip(L, show.hoverSet, show.setTip), show.setTip, kText};
     if (show.profile > 1)
         v.profile = {panel::Box{L.toggle.x + L.toggle.w - 6 * s, L.toggle.y - 7 * s, 12 * s, 12 * s},
                      std::to_string(show.profile), kGold2};

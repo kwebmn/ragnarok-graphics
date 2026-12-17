@@ -12,7 +12,10 @@ namespace uagfx::hudlayout {
 // 60-160 %; a part not moved stands where it always does (some by others: the buffs under the minimap). The file:
 // uaro-graphics\hud-layout.txt, a line a part.
 // .278 Hunt, .280 Mvp
-enum class Part : uint8_t { Character, Minimap, Buffs, Tracker, Hotbar, Target, Party, Chat, Hunt, Mvp, kCount };
+// 3.0.27-beta.15 (RO Classic+ idea 12): Hotbar2, Hotbar3, HotbarOwn - the more bars (win/hotbar)
+enum class Part : uint8_t {
+    Character, Minimap, Buffs, Tracker, Hotbar, Target, Party, Chat, Hunt, Mvp, Hotbar2, Hotbar3, HotbarOwn, kCount
+};
 constexpr int kParts = int(Part::kCount);
 const char* keyOf(Part p);  // its word in the file: "character", "minimap", ...
 

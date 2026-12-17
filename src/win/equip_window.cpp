@@ -108,6 +108,10 @@ struct State {
     std::string setsOf;
     std::vector<equipsets::Step> setQueue;
     ULONGLONG setStepAt = 0;
+    // 3.0.27-beta.15 (idea 12): the sets from the hotbar's chips with «Спорядження» closed - what is worn read when,
+    // the chat's code page (what came of a set told there)
+    ULONGLONG gearAt = 0;
+    unsigned chatCodePage = 0;
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
@@ -585,6 +589,14 @@ std::string setSaid(settings::Text text, int set, const std::string& more = "") 
 }
 
 void setNote(State& s, std::string words) {  // under the row a while, then the row's own hint again
+    if (!s.shown) {  // 3.0.27-beta.15 (idea 12): from the hotbar's chips, «Спорядження» closed - told in the chat
+        constexpr uint32_t kChatPush = 0x4DB310;  // the chat's line (win/console_hint.cpp)
+        using ChatPushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour,
+                                                             int more);
+        const std::string line = narrowed(widened(words, CP_UTF8), s.chatCodePage);
+        if (inGameWorld() && !line.empty())
+            reinterpret_cast<ChatPushFn>(uintptr_t(kChatPush))(kWindowMgr, 1, line.c_str(), 0x64FFFF, 0);
+    }
     s.setNote = std::move(words);
     s.setNoteUntil = GetTickCount64() + 6000;
     s.key.clear();
@@ -723,6 +735,33 @@ void setPadItems(State& s, uikit::equip::Model& m, const std::function<std::stri
         v.words = words;
         m.padItems.push_back(v);
     }
+}
+
+// 3.0.27-beta.15 (idea 12): what is worn and the bag for the sets while «Спорядження» is closed - its slots' things
+// alone (no names, icons or portrait: its own read makes them when it opens)
+void readGear(State& s) {
+    readBag(s);
+    readWorn(s);
+    for (ew::Worn& w : s.data.slots) w = ew::Worn{};
+    std::vector<Thing> worn = s.worn;
+    for (const Thing& t : s.bag)
+        if (t.worn & kAmmoBit) worn.push_back(t);
+    for (const Thing& t : worn) {
+        if (!t.worn) continue;
+        const std::vector<int> slots = ew::slotsOf(t.worn);
+        for (size_t n = 0; n < slots.size(); ++n) {
+            ew::Worn& w = s.data.slots[slots[n]];
+            w.index = t.index;
+            w.id = t.id;
+            w.refine = t.refine;
+            w.count = t.count;
+            w.location = t.worn;
+            for (int c = 0; c < 4; ++c) w.cards[c] = t.cards[c];
+            w.identified = t.identified;
+            w.spill = n > 0;
+        }
+    }
+    s.readAt = 0;  // «Спорядження» opening reads it all at once
 }
 
 void setSteps(State& s) {  // one thing a step, as the game's own window wears them
@@ -1251,6 +1290,37 @@ std::vector<uagfx::padcarry::Place> slotPlaces() {  // 3.0.11-beta.121
         out.push_back(p);
     }
     return out;
+}
+
+int setLook(int set) {  // 3.0.27-beta.15 (idea 12)
+    const State& s = state();
+    if (set < 0 || set >= equipsets::kSets || s.sets[set].things.empty()) return 0;
+    return equipsets::wornNow(s.sets[set], s.data.slots) ? 2 : 1;
+}
+
+void setClick(int set, bool keep) {
+    State& s = state();
+    if (set < 0 || set >= equipsets::kSets || !inGameWorld()) return;
+    readSets(s);
+    if (!s.shown) readGear(s);  // what is worn now
+    LOG_INFO("equip: the hotbar's chip of the set %d %s", set + 1, keep ? "right-clicked" : "clicked");
+    if (keep || s.sets[set].things.empty()) keepSet(s, set);
+    else if (equipsets::wornNow(s.sets[set], s.data.slots)) setNote(s, setSaid(settings::Text::EquipSetDone, set));
+    else putSet(s, set);
+}
+
+void setsFrame(unsigned codePage) {
+    State& s = state();
+    s.chatCodePage = codePage;
+    if (s.shown || !inGameWorld()) return;  // open: its own frame reads the sets and puts them on
+    readSets(s);
+    const ULONGLONG now = GetTickCount64();
+    const bool stepping = !s.setQueue.empty() || s.setWearing >= 0;
+    if (now - s.gearAt >= (stepping ? 150u : 500u)) {
+        s.gearAt = now;
+        readGear(s);
+    }
+    setSteps(s);
 }
 
 bool wearThing(int bagIndex, int slot) {  // 3.0.11-beta.121

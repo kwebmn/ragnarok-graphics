@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <bitset>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -89,12 +90,13 @@ const char* const kParts[] = {"the windows' panel", "the answer card", "the new 
                               "the new chat room", "the new popup menu", "the new whisper cards",
                               "the mercenary's block", "the hunt's panel", "the MVP panel",
                               "the new shop's opening", "the death's recap", "a slot's card",
-                              "the collection", "the party members' own frames", "uaUI's window"};
+                              "the collection", "the party members' own frames", "the second skill bar",
+                              "the third skill bar", "the own cells' bar", "uaUI's window"};
 static_assert(std::size(kParts) == size_t(uapad::gamewindow::kBlockerCount), "a name for each part");
-// 3.0.11-beta.167: 64 bits - the parts passed 32 at 3.0.11-beta.154 («Візок»: part 32), a 32-bit 1u << 32 wrapped
-uint64_t g_told = 0;    // the parts whose first cursor over them is logged
-uint64_t g_hidden = 0;  // 3.0.11-beta.33: the parts whose first actor hidden under them is logged
-static_assert(uapad::gamewindow::kBlockerCount <= 64, "a bit for each part in g_told and g_hidden");
+// 3.0.11-beta.167: 64 bits - the parts passed 32 at 3.0.11-beta.154 («Візок»: part 32), a 32-bit 1u << 32 wrapped;
+// 3.0.27-beta.15: a bit for each part however many (the more skill bars took them past 64)
+std::bitset<uapad::gamewindow::kBlockerCount> g_told;    // the parts whose first cursor over them is logged
+std::bitset<uapad::gamewindow::kBlockerCount> g_hidden;  // 3.0.11-beta.33: the first actor hidden under them
 int g_drops = 0;        // 3.0.11-beta.40: the drops over the parts logged
 // 3.0.11-beta.99: this frame's answer (1: a window under the cursor - the game's or a part) and the actor the game's
 // cursor points at in the world (the pick's record, its id at +0x18)
@@ -113,8 +115,8 @@ int windowsAnswer(uint32_t manager) {
     const int part = uapad::gamewindow::blockedUnder(x, y, width, height);
     if (part < 0 || part >= int(std::size(kParts))) return answer;
     if (answer == 0) reinterpret_cast<ArrowFn>(uintptr_t(kArrow))(0, 0);  // no window of the game's set one there
-    if (!(g_told & (uint64_t(1) << part))) {
-        g_told |= uint64_t(1) << part;
+    if (!g_told.test(size_t(part))) {
+        g_told.set(size_t(part));
         LOG_INFO("world mouse: the cursor over %s (%d, %d in %dx%d) - a window for the game, the world under it does "
                  "not react", kParts[part], x, y, width, height);
     }
@@ -134,8 +136,8 @@ void* pickedUnder(uint32_t world, float x, float y) {
     if (!actor || !uapad::clientmouse::read(cx, cy, width, height)) return actor;
     const int part = uapad::gamewindow::blockedUnder(int(x), int(y), width, height);
     if (part < 0 || part >= int(std::size(kParts))) return actor;
-    if (!(g_hidden & (uint64_t(1) << part))) {
-        g_hidden |= uint64_t(1) << part;
+    if (!g_hidden.test(size_t(part))) {
+        g_hidden.set(size_t(part));
         LOG_INFO("world mouse: under %s the game pointed at an actor (%d, %d) - hidden: no name, no talk or sword "
                  "cursor through it", kParts[part], int(x), int(y));
     }
@@ -216,7 +218,10 @@ int __attribute__((thiscall)) droppedOn(uint32_t manager, int x, int y, uint32_t
     const int part = uapad::gamewindow::blockedUnder(x, y, width, height);
     if (part < 0 || part >= int(std::size(kParts))) return answer;
     // 3.0.11-beta.42: «Речі» gives it to the game's own window (from the storage, the cart, the gear into the bag)
-    const bool taken = (part == int(uapad::gamewindow::Blocker::Hotbar) && hotbarwin::drop(x, y, drag)) ||
+    using uapad::gamewindow::Blocker;  // 3.0.27-beta.15: the more skill bars the hotbar's too
+    const bool bar = part == int(Blocker::Hotbar) || part == int(Blocker::Hotbar2) ||
+                     part == int(Blocker::Hotbar3) || part == int(Blocker::HotbarOwn);
+    const bool taken = (bar && hotbarwin::drop(x, y, drag)) ||
                        (part == int(uapad::gamewindow::Blocker::Items) && itemswin::drop(x, y, drag)) ||
                        (part == int(uapad::gamewindow::Blocker::Equip) && equipwin::drop(x, y, drag)) ||  // .97
                        (part == int(uapad::gamewindow::Blocker::Storage) && storagewin::drop(x, y, drag)) ||  // .115

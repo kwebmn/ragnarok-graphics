@@ -1296,6 +1296,12 @@ enum class Text : uint16_t {
     InterfaceLayoutPlaceholders, InterfaceLayoutPlaceholdersHint, InterfaceLayoutFile, InterfaceLayoutFileHint,
     LayoutFileFolder, InterfacePadLayout, InterfacePadLayoutHint, InterfacePadBigger, InterfacePadBiggerHint,
     WhyLayouts, WhyPadLayout, HudEditTitlePad,
+    // 3.0.27-beta.15 (RO Classic+ idea 12): up to 4 skill bars, 40 cells; the gear sets' chips
+    InterfaceHotbarNext, InterfaceHotbarNextHint, InterfaceHotbarThird, InterfaceHotbarThirdHint, InterfaceHotbarCells,
+    InterfaceHotbarCellsHint, InterfaceHotbarNextShape, InterfaceHotbarThirdShape, InterfaceHotbarCellsShape,
+    InterfaceHotbarShapeHint, HotbarShapeRow, HotbarShapeColumn, HotbarShapeBlock, InterfaceHotbarSets,
+    InterfaceHotbarSetsHint, WhyMoreBars, WhyHotbarSets, HudPartHotbar2, HudPartHotbar3, HudPartHotbarCells,
+    HotbarSetEmptyTip, HotbarSetPutOnTip, HotbarSetWornTip,
     Count
 };
 

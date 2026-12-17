@@ -9,8 +9,9 @@
 namespace uagfx::hudlayout {
 namespace {
 
-const char* const kKeys[kParts] = {"character", "minimap", "buffs", "tracker", "hotbar",
-                                   "target",    "party",   "chat",  "hunt", "mvp"};  // .278, .280
+const char* const kKeys[kParts] = {"character", "minimap", "buffs",   "tracker", "hotbar",
+                                   "target",    "party",   "chat",    "hunt",    "mvp",  // .278, .280
+                                   "hotbar2",   "hotbar3", "hotbar_own"};  // 3.0.27-beta.15 (idea 12)
 
 float within(float size) { return std::clamp(size, kLeastSize, kMostSize); }
 
@@ -79,7 +80,10 @@ Box placeholderOf(Part p, float scale, int targetW, int targetH) {
         {220, 200, 0, 0, 0, 104},        // party: under the character block
         {440, 220, 0, 2, 0, 0},          // chat
         {240, 120, 2, 1, 0, 0},          // hunt
-        {300, 80, 1, 0, 0, 88}};         // mvp: under the target's card
+        {300, 80, 1, 0, 0, 88},          // mvp: under the target's card
+        {524, 60, 1, 2, 0, 64},          // 3.0.27-beta.15 (idea 12): the second bar over the hotbar
+        {524, 60, 1, 2, 0, 128},         // the third over it
+        {680, 60, 1, 2, 0, 192}};        // the own cells over them
     if (int(p) >= kParts) return Box{};
     const Usual& u = kUsual[int(p)];
     const auto px = [scale](int v) { return int(std::lround(float(v) * scale)); };

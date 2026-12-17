@@ -1028,6 +1028,13 @@ struct Config {
     // момент когда они заканчиваются»): [interface] hotbar_ammo - the ammo worn and how many left on a pill over the
     // hotbar (core/hotbar_panel Ammo, win/ammo_watch); on
     bool hotbarAmmo = true;
+    // 3.0.27-beta.15 (RO Classic+ idea 12: «Несколько панелей умений: до 4, всего 40 ячеек, у каждой форма и место;
+    // кнопка комплекта экипировки на панели»): [interface] hotbar_next, hotbar_third - the rows F12 would bring next
+    // on bars of their own; hotbar_own - 13 own cells past the game's 27 (core/hotbar_bars Own); each its shape
+    // (hotbar_*_shape: row, column, block - core/hotbar_panel Shape) and its place («Розміщення інтерфейсу»);
+    // hotbar_sets - the gear sets' chips on the bar (win/hotbar); all off
+    bool hotbarNext = false, hotbarThird = false, hotbarOwn = false, hotbarSets = false;
+    std::string hotbarNextShape = "row", hotbarThirdShape = "row", hotbarOwnShape = "row";
     // 3.0.21-beta.12 (the owner: «думаю также пора кнопку в интерфейс с 3д режимами вставить»): [interface]
     // view3d_buttons - the 3D view's two icons in the character block's second row (core/closed_windows Own::Behind,
     // Own::Eyes); on

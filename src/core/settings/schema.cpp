@@ -218,6 +218,24 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.16-beta.8: the gems, stones and spheres the bar's skills spend
         {"interface", "hotbar_supplies", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceHotbarSupplies, Text::InterfaceHotbarSuppliesHint, ""},
+        // 3.0.27-beta.15 (RO Classic+ idea 12): up to 4 bars, 40 cells, each its shape; the gear sets' chips
+        {"interface", "hotbar_next", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+         Text::InterfaceHotbarNext, Text::InterfaceHotbarNextHint, ""},
+        {"interface", "hotbar_next_shape", Page::Interface, Control::Choice, 0, 0, 0, {"row", "column", "block"},
+         {Text::HotbarShapeRow, Text::HotbarShapeColumn, Text::HotbarShapeBlock}, Text::InterfaceHotbarNextShape,
+         Text::InterfaceHotbarShapeHint, ""},
+        {"interface", "hotbar_third", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+         Text::InterfaceHotbarThird, Text::InterfaceHotbarThirdHint, ""},
+        {"interface", "hotbar_third_shape", Page::Interface, Control::Choice, 0, 0, 0, {"row", "column", "block"},
+         {Text::HotbarShapeRow, Text::HotbarShapeColumn, Text::HotbarShapeBlock}, Text::InterfaceHotbarThirdShape,
+         Text::InterfaceHotbarShapeHint, ""},
+        {"interface", "hotbar_own", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+         Text::InterfaceHotbarCells, Text::InterfaceHotbarCellsHint, ""},
+        {"interface", "hotbar_own_shape", Page::Interface, Control::Choice, 0, 0, 0, {"row", "column", "block"},
+         {Text::HotbarShapeRow, Text::HotbarShapeColumn, Text::HotbarShapeBlock}, Text::InterfaceHotbarCellsShape,
+         Text::InterfaceHotbarShapeHint, ""},
+        {"interface", "hotbar_sets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
+         Text::InterfaceHotbarSets, Text::InterfaceHotbarSetsHint, ""},
         // 3.0.16-beta.13: what a skill lacks, the combo's window, broken gear, the pet's hunger
         {"interface", "skill_needs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceSkillNeeds, Text::InterfaceSkillNeedsHint, ""},
@@ -2006,6 +2024,13 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.server_position") return c.serverPosition ? "1" : "0";        // 3.0.27-beta.11 (idea 20)
     if (k == "interface.party_buffs") return partyBuffsToken(c.partyBuffs);     // 3.0.25-beta.24
     if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
+    if (k == "interface.hotbar_next") return c.hotbarNext ? "1" : "0";  // 3.0.27-beta.15 (idea 12)
+    if (k == "interface.hotbar_third") return c.hotbarThird ? "1" : "0";
+    if (k == "interface.hotbar_own") return c.hotbarOwn ? "1" : "0";
+    if (k == "interface.hotbar_sets") return c.hotbarSets ? "1" : "0";
+    if (k == "interface.hotbar_next_shape") return c.hotbarNextShape;
+    if (k == "interface.hotbar_third_shape") return c.hotbarThirdShape;
+    if (k == "interface.hotbar_own_shape") return c.hotbarOwnShape;
     if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13
     if (k == "interface.combo_window") return c.comboWindow ? "1" : "0";
     if (k == "interface.broken_gear") return c.brokenGear ? "1" : "0";

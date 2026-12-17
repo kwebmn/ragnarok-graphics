@@ -11755,6 +11755,70 @@ constexpr Entry kTexts[] = {
      "Выключено, пока не выберете: одно размещение и размер для мыши и геймпада"},
     {Text::HudEditTitlePad, "Interface layout: the controller's", "Розміщення інтерфейсу: геймпад",
      "Размещение интерфейса: геймпад"},
+    // 3.0.27-beta.15 (RO Classic+ idea 12: «Несколько панелей умений: до 4, всего 40 ячеек, у каждой форма и место;
+    // кнопка комплекта экипировки на панели. Ячейки сверх тех, что хранит сервер, — в файле у игрока»)
+    {Text::InterfaceHotbarNext, "Skill bar: a second one (the next row)", "Панель навичок: друга (наступний ряд)",
+     "Панель навыков: вторая (следующий ряд)"},
+    {Text::InterfaceHotbarNextHint,
+     "A bar of its own with the row F12 would bring next - its skills and items at a click, no F12. Its place and "
+     "size in «Interface layout»; none in the battle mode (its bar has all three rows).",
+     "Окрема панель із рядом, який F12 показав би наступним, — його навички й речі одним кліком, без F12. Її місце й "
+     "розмір — у «Розміщенні інтерфейсу»; у бойовому режимі її немає (там на панелі всі три ряди).",
+     "Отдельная панель с рядом, который F12 показал бы следующим, — его навыки и вещи одним щелчком, без F12. Её "
+     "место и размер — в «Размещении интерфейса»; в боевом режиме её нет (там на панели все три ряда)."},
+    {Text::InterfaceHotbarThird, "Skill bar: a third one (the row after)", "Панель навичок: третя (ряд за ним)",
+     "Панель навыков: третья (ряд за ним)"},
+    {Text::InterfaceHotbarThirdHint, "The third row of the game's 27 cells on a bar of its own, as the second one.",
+     "Третій ряд із 27 клітинок гри на окремій панелі, як і друга.",
+     "Третий ряд из 27 ячеек игры на отдельной панели, как и вторая."},
+    {Text::InterfaceHotbarCells, "Skill bar: 13 own cells", "Панель навичок: 13 власних клітинок",
+     "Панель навыков: 13 своих ячеек"},
+    {Text::InterfaceHotbarCellsHint,
+     "A bar of 13 cells past the game's 27 (40 in all): skills and items dragged onto it as onto the bar, used with a "
+     "click. The server keeps only 27 - these are kept in a file on this computer (uaro-graphics\\hotbar-own.txt), "
+     "for each character and its bar's profile.",
+     "Панель із 13 клітинок понад 27 гри (усього 40): навички й речі перетягуються на неї, як на панель, і "
+     "застосовуються кліком. Сервер зберігає лише 27 — ці зберігаються у файлі на цьому комп'ютері "
+     "(uaro-graphics\\hotbar-own.txt), для кожного персонажа і профілю його панелі.",
+     "Панель из 13 ячеек сверх 27 игры (всего 40): навыки и вещи перетаскиваются на неё, как на панель, и "
+     "применяются щелчком. Сервер хранит только 27 — эти хранятся в файле на этом компьютере "
+     "(uaro-graphics\\hotbar-own.txt), для каждого персонажа и профиля его панели."},
+    {Text::InterfaceHotbarNextShape, "Second bar: its shape", "Друга панель: форма", "Вторая панель: форма"},
+    {Text::InterfaceHotbarThirdShape, "Third bar: its shape", "Третя панель: форма", "Третья панель: форма"},
+    {Text::InterfaceHotbarCellsShape, "Own cells: their shape", "Власні клітинки: форма", "Свои ячейки: форма"},
+    {Text::InterfaceHotbarShapeHint, "A row, a column or a block (rows of 3 cells; of 5 for the own 13).",
+     "Ряд, стовпчик або блок (рядки по 3 клітинки; по 5 для власних 13).",
+     "Ряд, столбец или блок (строки по 3 ячейки; по 5 для своих 13)."},
+    {Text::HotbarShapeRow, "Row", "Ряд", "Ряд"},
+    {Text::HotbarShapeColumn, "Column", "Стовпчик", "Столбец"},
+    {Text::HotbarShapeBlock, "Block", "Блок", "Блок"},
+    {Text::InterfaceHotbarSets, "Skill bar: gear set buttons", "Панель навичок: кнопки комплектів",
+     "Панель навыков: кнопки комплектов"},
+    {Text::InterfaceHotbarSetsHint,
+     "Sets 1-3 of «Equipment» as three small buttons right of the battle mode's: a click puts the set on (into an "
+     "empty one it keeps what is worn), a right click keeps what is worn into it. «Equipment» need not be open.",
+     "Комплекти 1–3 зі «Спорядження» — три маленькі кнопки праворуч від кнопки бойового режиму: клік надягає "
+     "комплект (у порожній — зберігає надіте), правий клік зберігає в нього надіте. Відкривати «Спорядження» не треба.",
+     "Комплекты 1–3 из «Снаряжения» — три маленькие кнопки справа от кнопки боевого режима: щелчок надевает комплект "
+     "(в пустой — сохраняет надетое), правый щелчок сохраняет в него надетое. Открывать «Снаряжение» не нужно."},
+    {Text::WhyMoreBars, "Off until you choose: one bar of 9 cells, as the game has it",
+     "Вимкнено, доки не оберете: одна панель на 9 клітинок, як у грі",
+     "Выключено, пока не выберете: одна панель на 9 ячеек, как в игре"},
+    {Text::WhyHotbarSets, "Off until you choose: the sets are changed in «Equipment»",
+     "Вимкнено, доки не оберете: комплекти змінюються у «Спорядженні»",
+     "Выключено, пока не выберете: комплекты меняются в «Снаряжении»"},
+    {Text::HudPartHotbar2, "Second skill bar", "Друга панель навичок", "Вторая панель навыков"},
+    {Text::HudPartHotbar3, "Third skill bar", "Третя панель навичок", "Третья панель навыков"},
+    {Text::HudPartHotbarCells, "Own cells", "Власні клітинки", "Свои ячейки"},
+    {Text::HotbarSetEmptyTip, "Set {1}: empty \xC2\xB7 click - keep what is worn",
+     "Комплект {1}: порожній \xC2\xB7 клік — зберегти надіте",
+     "Комплект {1}: пустой \xC2\xB7 щелчок — сохранить надетое"},
+    {Text::HotbarSetPutOnTip, "Set {1} \xC2\xB7 click - put on, right click - keep what is worn",
+     "Комплект {1} \xC2\xB7 клік — надягти, правий — зберегти надіте",
+     "Комплект {1} \xC2\xB7 щелчок — надеть, правый — сохранить надетое"},
+    {Text::HotbarSetWornTip, "Set {1}: worn \xC2\xB7 right click - keep what is worn",
+     "Комплект {1}: надіто \xC2\xB7 правий клік — зберегти надіте",
+     "Комплект {1}: надет \xC2\xB7 правый щелчок — сохранить надетое"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
