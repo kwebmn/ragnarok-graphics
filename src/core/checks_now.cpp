@@ -8,6 +8,24 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.27 (TestHD 17.12 on .26: thin dark lines along the neighbours' water and across the sea from
+        // their corners, gone with [view3d] world_bend 0): the waters' corners on the same places (the bend's slits)
+        {"near_ring_sea_lines_27b27", "3.0.27-beta.27", "view3d.near_maps",
+         {"3D: no thin dark lines in the sea where the waters of two maps meet",
+          "3D: без тонких темних ліній у морі там, де сходиться вода двох карт",
+          "3D: без тонких тёмных линий в море там, где сходится вода двух карт"},
+         {"3D view (Direct3D 12), «Neighbouring maps up close» and «Land beyond the horizon» on. @warp alb2trea 86 45, "
+          "Ctrl+Shift+C (the free camera), Space to fly high up, look south-east at Turtle Island: the sea round it "
+          "even - no thin dark lines along its square of water or off its corners across the sea. The same at sea "
+          "from moc_fild12 240 52 (look south) and over Alberta.",
+          "3D-режим (Direct3D 12), «Сусідні карти поруч» і «Земля за обрій» увімкнено. @warp alb2trea 86 45, "
+          "Ctrl+Shift+C (вільна камера), пробілом високо вгору, подивіться на південний схід на Черепаший острів: "
+          "море довкола рівне - без тонких темних ліній уздовж його квадрата води чи від його кутів через море. Так "
+          "само в морі з moc_fild12 240 52 (на південь) і над Альбертою.",
+          "3D-режим (Direct3D 12), «Соседние карты рядом» и «Земля за горизонт» включены. @warp alb2trea 86 45, "
+          "Ctrl+Shift+C (свободная камера), пробелом высоко вверх, посмотрите на юго-восток на Черепаший остров: "
+          "море вокруг ровное - без тонких тёмных линий вдоль его квадрата воды или от его углов через море. Так же "
+          "в море с moc_fild12 240 52 (на юг) и над Альбертой."}},
         // 3.0.27-beta.26 (the check of .25 on TestHD 17.12: moc_fild12's crest without the slit; from alb2trea round
         // Turtle Island a square wall over the sea - tur_dun01's frame, past it no map): the sea's maps' frame laid
         // under the sea where the sheet's sea lies past it
