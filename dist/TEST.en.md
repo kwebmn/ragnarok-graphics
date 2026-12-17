@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.31 — what's new · 2026-12-18
+
+- Fixed: in the 3D view, the land that has filled the gaps between maps since beta .30 stood as a step at the band's ends beside the neighbouring map's land — for example at the west end of the band under Geffen's south wall. Now the filled land meets the land beside it on every side without steps and lies as an even slope.
+- Fixed: where such a band runs by a lake and dips below its surface, the water ended in a straight edge over a dry pit — for example gef_fild09's lake under Geffen, seen from gef_fild07 or gef_fild13. Now the lake runs on into the dip and ends at a shore where the land rises out of the water. By count over the 74 maps with neighbours, dry pits by water went from 276 to 122; no steps or creases were added at the seams. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.30 — what's new · 2026-12-17
 
 - Fixed: in the 3D view, an empty band was left in places between a town and the neighbouring maps, and in its place a flat shelf or a deep trench with sheer walls showed — for example under Geffen's south wall (a band nine cells deep down to the lake, with a straight drop and a staircase at its end), by Hugel's west side (a trench 14 cells wide) and between the Prontera Guild and prt_fild06 south of prt_fild01. Neighbouring maps placed by their portals don't always meet edge to edge, and such gaps were filled with land only up to eight cells. Now gaps of up to 16 cells are filled with a slope from one map's edge to the other's. By count over the 74 maps with neighbours this touches only those places; no steps or creases were added at the seams. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
