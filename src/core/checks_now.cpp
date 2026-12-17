@@ -8,6 +8,22 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.32 (TestHD 18.12 on .31: from gef_fild13 a straight black line along gef_fild09's north edge east
+        // of Geffen - the next map gef_fild00's lake 20.6 over gef_fild09's): a next map's water meeting the ring's at
+        // its level
+        {"near_ring_far_water_27b32", "3.0.27-beta.32", "view3d.near_maps",
+         {"3D: no black line where a far map's lake meets a near one",
+          "3D: без чорної лінії там, де озеро дальньої карти сходиться з ближнім",
+          "3D: без чёрной линии там, где озеро дальней карты сходится с ближним"},
+         {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 309 317, Ctrl+Shift+C (the free camera), Space "
+          "to fly up and fly north-east past the corner to the lake south of Geffen: east of the town the lake goes on "
+          "as one water, with no straight black line or step along it.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 309 317, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору й летіть на північний схід за кут до озера під Геффеном: на схід від міста озеро тягнеться однією "
+          "водою, без прямої чорної лінії чи сходинки вздовж нього.",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 309 317, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх и летите на северо-восток за угол к озеру под Геффеном: к востоку от города озеро тянется "
+          "одной водой, без прямой чёрной линии или ступеньки вдоль него."}},
         // 3.0.27-beta.31 (TestHD 17.12 on .30: a step at the west end of the land filled under Geffen's south wall; the
         // census: dry dips under gef_fild09's lake by it in gef_fild07's and gef_fild13's rings): the filled land meets
         // the land beside it, a lake beside it runs into its dips
