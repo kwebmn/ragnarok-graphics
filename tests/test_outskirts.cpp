@@ -1067,6 +1067,112 @@ TEST(outskirts_a_coast_over_the_sea_meets_it_with_a_bank) {
                         outskirts::heightAt(g, none, float(x), 8.0f)) < 0.01f);
 }
 
+// 3.0.27-beta.38 (F32, gef_fild13 on .37 from above: a dark notch where the ring's lake ice meets the land past it
+// by 308,200 - that land the next maps' hill at 7.4 over the ice at 20, its corners in a hole of the sheet by a sea's
+// map (wet), so never eased to the ring: the ring's wall up to it stood 13 over the ice): land standing over our water
+// eased to the ring as dry land, down to its water by its edge
+TEST(outskirts_land_over_the_sea_comes_down_to_the_rings_water) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -25.0f;  // the ground at -20 under it: a sea's map, the land past it wet
+    o.covered = [](int x, int) { return x >= 40 && x < 70; };
+    o.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? -25.0f : std::nanf(""); };  // the ring's lake at ours
+    o.farGround = [](int x, int, outskirts::FarPoint& p) {  // the next maps' land past our sea, 20 over the water
+        if (x < 18) return false;
+        p.share = 1.0f, p.height = -45.0f;
+        return true;
+    };
+    outskirts::Options none = o;
+    none.ringHeight = nullptr;
+    CHECK(outskirts::heightAt(g, none, 40.0f, 8.0f) < -40.0f);  // the far land by the ring's water: over it
+    const float edge = outskirts::heightAt(g, o, 40.0f, 8.0f);
+    CHECK(std::fabs(edge - o.waterLevel) < 0.5f);  // down to the lake's surface by its edge
+    float last = edge;
+    for (int x = 39; x >= 22; --x) {  // a slope up from the lake to the far land's own
+        const float h = outskirts::heightAt(g, o, float(x), 8.0f);
+        CHECK(h <= last + 0.01f && h < o.waterLevel);
+        last = h;
+    }
+    CHECK(std::fabs(outskirts::heightAt(g, o, 22.0f, 8.0f) + 45.0f) < 0.5f);
+}
+
+// 3.0.27-beta.38 (F32's census, Prontera's ring: a diagonal of steps up to 53 where land over our water in a hole of
+// the sheet stopped over the water while the same land beside it, dry, went down into the sea to the ring's bed): land
+// over our water eased alike, wet or dry
+TEST(outskirts_land_over_the_sea_eases_as_the_dry_land_beside_it) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -15.0f;  // the map dry, over its water
+    o.seaHoles = true;
+    o.holeSea = [](int, int y) { return y >= 8 ? 1.0f : 0.0f; };  // a hole of the sheet by a sea's map: rows 8 on
+    o.covered = [](int x, int) { return x >= 40 && x < 70; };
+    o.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? 60.0f : std::nanf(""); };  // its edge the sea's bed
+    o.farGround = [](int x, int, outskirts::FarPoint& p) {  // the next maps' land over our water
+        if (x < 18) return false;
+        p.share = 1.0f, p.height = -45.0f;
+        return true;
+    };
+    for (int x = 39; x >= 25; --x) {
+        const float dry = outskirts::heightAt(g, o, float(x), 7.0f), wet = outskirts::heightAt(g, o, float(x), 8.0f);
+        CHECK(std::fabs(dry - wet) < 0.5f);
+    }
+    CHECK(outskirts::heightAt(g, o, 39.0f, 8.0f) > o.waterLevel);  // into the sea by the ring's bed (up is -y)
+}
+
+// 3.0.27-beta.38 (F32's census, Prontera's ring again: land 0.2 over the water eased whole beside the bed 0.2 under it
+// held by its water - a step of 16): the land's share grows with its height over the water, none at its level
+TEST(outskirts_land_coming_out_of_the_sea_eased_without_a_step) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -15.0f;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };
+    o.covered = [](int x, int) { return x >= 40 && x < 70; };
+    o.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? 20.0f : std::nanf(""); };  // its edge the sea's bed
+    // a slope out of the water: 2 a cell, the water's line at 30.5
+    o.farGround = [](int x, int, outskirts::FarPoint& p) {
+        if (x < 18) return false;
+        p.share = 1.0f, p.height = -15.0f + (float(x) - 30.5f) * 2.0f;
+        return true;
+    };
+    for (int x = 25; x < 39; ++x)
+        CHECK(std::fabs(outskirts::heightAt(g, o, float(x), 8.0f) - outskirts::heightAt(g, o, float(x + 1), 8.0f)) <
+              6.0f);
+}
+
+// 3.0.27-beta.38 (F32's census, prt_fild01's ring: a far map's plateau over our water now eased down to the ring's
+// deep edge, the far sea's bed beside it held - a wall of 45 under the water): the sea's bed by the ring eased down to
+// an edge deeper than it as the land beside it (never up: .95's light shelf)
+TEST(outskirts_the_sea_bed_goes_down_to_a_deeper_rings_edge_with_the_land_beside_it) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -15.0f;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };
+    o.covered = [](int x, int) { return x >= 40 && x < 70; };
+    o.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? 55.0f : std::nanf(""); };  // its edge deep
+    // a plateau 45 over the water south, the sea's bed north
+    o.farGround = [](int x, int y, outskirts::FarPoint& p) {
+        if (x < 18) return false;
+        p.share = 1.0f, p.height = y < 8 ? -60.0f : -3.0f;
+        return true;
+    };
+    for (int x = 37; x <= 39; ++x)
+        CHECK(std::fabs(outskirts::heightAt(g, o, float(x), 7.0f) - outskirts::heightAt(g, o, float(x), 8.0f)) <
+              8.0f);
+    outskirts::Options shallow = o;  // an edge shallower than the bed: the bed kept (no shelf)
+    shallow.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? -10.0f : std::nanf(""); };
+    for (int x = 30; x <= 39; ++x) CHECK(std::fabs(outskirts::heightAt(g, shallow, float(x), 9.0f) + 3.0f) < 0.01f);
+}
+
 // 3.0.24-beta.95: the ring's ground under its own water - the land past it eased to that water's surface, not down
 // to its bed (a river's mouth at a neighbour's outer edge: a dry trench beside it)
 TEST(outskirts_the_rings_water_is_its_shore) {
