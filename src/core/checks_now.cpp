@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.39 (F21, alb2trea from above: light lines round Turtle Island's square of sea - tur_dun01's
+        // makers' frame laid 20 under its water, a ridge 45 over its bed): the frame laid on the bed beside it
+        {"near_ring_frame_on_bed_27b39", "3.0.27-beta.39", "view3d.near_maps",
+         {"3D: no light lines round Turtle Island's square of sea",
+          "3D: без світлих ліній довкола квадрата моря Черепашого острова",
+          "3D: без светлых линий вокруг квадрата моря Черепашьего острова"},
+         {"3D view, «Neighbouring maps up close» on. @warp alb2trea 86 45, Ctrl+Shift+C (the free camera), Space to "
+          "fly high up, look south-east at Turtle Island: the sea round it even - no light lines along a square round "
+          "the island.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp alb2trea 86 45, Ctrl+Shift+C (вільна камера), пробілом "
+          "високо вгору, подивіться на південний схід на Черепаший острів: море довкола рівне - без світлих ліній "
+          "уздовж квадрата навколо острова.",
+          "3D-режим, «Соседние карты рядом» включены. @warp alb2trea 86 45, Ctrl+Shift+C (свободная камера), "
+          "пробелом высоко вверх, посмотрите на юго-восток на Черепаший остров: море вокруг ровное - без светлых "
+          "линий вдоль квадрата вокруг острова."}},
         // 3.0.27-beta.38 (gef_fild13 from above on .37: a dark notch where the ring's lake ice meets the land past it
         // by 308,200): land over our water past the ring eased as the dry land beside it, the sea's bed with it
         {"near_ring_land_to_ice_27b38", "3.0.27-beta.38", "view3d.near_maps",
