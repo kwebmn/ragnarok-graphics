@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.39 — what's new · 2026-12-18
+
+- Fixed: in the 3D view, round Turtle Island (looking down from alb2trea) light lines along a square showed in the sea. It was the island map's frame: it was laid only 20 under the water, a shallow ridge over the deep bed, its picture seen through the clear water. Now land by the edges of sea and lake maps that is laid under the water lies on the bed beside it - as deep and in the same picture, no ridges or strips under the water. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.38 — what's new · 2026-12-18
 
 - Fixed: in the 3D view, by the edge of a neighbouring map with ice or sea past it, the land beyond the ring stood in places as a step over the water: a dark notch along the ice's edge (for example at the far north-east end of the lake ice, looking from gef_fild13). That land was taken for part of the sea and never brought to the neighbouring map's edge. Now land over the water comes down to the neighbour's edge as the dry land beside it does: to ice and water in a slope, to a deep edge into the sea. The sea's bed beside it goes down with it, no walls under the water. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
