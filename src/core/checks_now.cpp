@@ -53,9 +53,9 @@ const std::vector<Check>& all() {
           "3D-режим, «Соседние карты рядом» и снег зимой включены. @warp gef_fild13 309 317, Ctrl+Shift+C "
           "(свободная камера), пробелом вверх и посмотрите на северо-восток над Геффеном: земля далеко за городом, "
           "соседние карты тоже, белая, как земля возле вас, - без зелёной земли за линией вокруг вас."}},
-        // 3.0.27-beta.33 (TestHD 18.12 on .32 from above: a straight crease running off a corner of the ring's land over
-        // the next map): the far land eased to the ring's smooth by its corners
-        {"near_ring_far_corner_27b33", "3.0.27-beta.33", "view3d.near_maps",
+        // 3.0.27-beta.35 (TestHD 18.12 on .32 and .33 from above: a straight crease running off a corner of the ring's
+        // land over the next map - .33 eased the far ground there, .35 the land past the ring)
+        {"near_ring_far_corner_27b35", "3.0.27-beta.35", "view3d.near_maps",
          {"3D: no straight crease running off a corner of the near maps over the far land",
           "3D: без прямої складки від кута сусідніх карт по дальній землі",
           "3D: без прямой складки от угла соседних карт по дальней земле"},
