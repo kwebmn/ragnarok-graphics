@@ -396,11 +396,19 @@ public:
             // 3.0.24-beta.93: by the ring's own edge its height (no cliff from a neighbour's table to the land);
             // 3.0.24-beta.95: the sea's bed never (a beach out of the sea by alb2trea's coast) - the coast meets it
             // deep; land under our water's level that is no sea eased all the same (prontera's 23 over its meadows)
-            if (!ringD_.empty() && wet < 1.0f) {
+            // 3.0.27-beta.37 (TestHD 18.12 from the sea south of gef_fild12 in gef_fild13's ring: a wall of stretched
+            // grass ~100 over the ice along the neighbour's coast - the sea's bed 150 under its edge, the ring's
+            // nothing laid there and the step closed by a wall; the census: 966 such corners over 20 on gef_fild13):
+            // by a coast over our water the land eased up to it where it stands over the water - a bank down to the
+            // water's edge, the sea's bed under the water past it as before (no shallow shelf: .95's light strips)
+            if (!ringD_.empty()) {
                 const size_t at = size_t(j + r_) * size_t(side_) + size_t(i + r_);
-                if (ringD_[at] < float(kRingEase))
-                    base += (ringH_[at] - base) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at])) *
-                            (1.0f - wet);
+                if (ringD_[at] < float(kRingEase)) {
+                    const float bank =
+                        base + (ringH_[at] - base) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at]));
+                    if (wet < 1.0f) base += (bank - base) * (1.0f - wet);
+                    if (wet > 0.0f && o_.water && bank < o_.waterLevel) base = std::min(base, bank);  // up is -y
+                }
             }
         }
         kept = base;

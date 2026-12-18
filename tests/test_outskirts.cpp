@@ -1029,20 +1029,42 @@ TEST(outskirts_a_wet_filler_corner_keeps_its_land) {
 // 3.0.24-beta.95 (the desktop check 30.11, alberta on .94: light cyan strips with straight edges on the sea by
 // alb2trea - .93's ease lifted the outskirts' sea bed (58, the water at 43) to a neighbour's dry coast at -13.7 over
 // 16 cells, a beach out of the sea): a sea's bed never eased up to the ring - its coast meets the deep water as the
-// game's own maps' edges do; the land over the water eased as before
-TEST(outskirts_the_sea_keeps_its_bed_by_the_rings_coast) {
+// game's own maps' edges do. 3.0.27-beta.37 (TestHD 18.12 from the sea south of gef_fild12 in gef_fild13's ring: a
+// wall of stretched grass ~100 over the ice along the neighbour's coast, the sea's bed 150 under its edge): by a coast
+// over the water the land eased up to it where it stands over the water - a bank down to the water's edge, the sea's
+// bed under the water past it as before (no shallow shelf: .95's light strips)
+TEST(outskirts_a_coast_over_the_sea_meets_it_with_a_bank) {
     const gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
     outskirts::Options o;
     o.relief = false;
     o.water = true;
     o.waterLevel = -25.0f;  // the ground at -20 under it: a sea's map, the land past it its sea's bed
-    o.covered = [](int x, int) { return x >= 30 && x < 60; };
-    o.ringHeight = [](int x, int) { return x >= 30 && x < 60 ? -80.0f : std::nanf(""); };  // a dry coast there
+    o.covered = [](int x, int) { return x >= 40 && x < 70; };
+    o.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? -80.0f : std::nanf(""); };  // a dry coast there
     outskirts::Options none = o;
     none.ringHeight = nullptr;
-    const float bed = outskirts::heightAt(g, none, 29.0f, 8.0f);
-    CHECK(bed > -25.0f);  // the sea's bed past the edge: under the water (up along -y)
-    CHECK(std::fabs(outskirts::heightAt(g, o, 29.0f, 8.0f) - bed) < 0.01f);  // kept by the coast
+    CHECK(outskirts::heightAt(g, none, 39.0f, 8.0f) > -25.0f);  // the sea's bed past the edge: under the water
+    CHECK(outskirts::heightAt(g, o, 39.0f, 8.0f) < -70.0f);     // up to the coast (55 over the water; up along -y)
+    int over = 0, bed = 0;
+    float last = -1.0e9f;
+    for (int x = 39; x >= 25; --x) {  // from the coast towards ours
+        const float h = outskirts::heightAt(g, o, float(x), 8.0f);
+        if (h < o.waterLevel) {
+            CHECK(!bed && h >= last - 0.01f);  // the bank down from the coast to the water's edge, the sea past it
+            last = h;
+            ++over;
+        } else {  // under the water: the sea's bed as it was
+            CHECK(std::fabs(h - outskirts::heightAt(g, none, float(x), 8.0f)) < 0.01f);
+            ++bed;
+        }
+    }
+    CHECK(over >= 8 && bed >= 1);
+    // the ring's own water at ours (its surface its height there): no bank, the bed kept
+    outskirts::Options wetCoast = o;
+    wetCoast.ringHeight = [](int x, int) { return x >= 40 && x < 70 ? -25.0f : std::nanf(""); };
+    for (int x = 39; x >= 25; --x)
+        CHECK(std::fabs(outskirts::heightAt(g, wetCoast, float(x), 8.0f) -
+                        outskirts::heightAt(g, none, float(x), 8.0f)) < 0.01f);
 }
 
 // 3.0.24-beta.95: the ring's ground under its own water - the land past it eased to that water's surface, not down
