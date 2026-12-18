@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.35 — what's new · 2026-12-18
+
+- Fixed: in the 3D view a thin straight line ran diagonally across the far land from a corner of the neighbouring maps - two slopes of different heights met there. The land past the corner followed the nearest edge of the neighbouring map, and where the nearest edge changed it made a step. Now the land past the corner passes smoothly from one edge to the other. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.34 — what's new · 2026-12-18
 
 - Fixed: in winter, on maps with water (Izlude, for one), the far land near the horizon stayed green. In the 3D view the far land curves gently down past the horizon, and the snow took it for lying below the map's water level, where no snow lies. Now the snow looks at the land's height without that curve. Alt+O → «Picture» → «Day, night and seasons» → «Seasons on the map», «Snow in winter».
