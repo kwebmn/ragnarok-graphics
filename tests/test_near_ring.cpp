@@ -927,7 +927,7 @@ TEST(near_ring_a_seas_backdrop_by_its_edge_laid_down) {
     const gnd::Ground before = g;
     // water past the north and the east edges (the band's east end looks east)
     CHECK_EQ(nearring::sinkBackdrop(g, 45.0f, walk, [](int x, int y) { return y >= 30 || x >= 30; }), size_t(90 - 18));
-    for (float v : g.cells[28 * 30 + 20].h) CHECK(std::fabs(v - (45.0f + nearring::kSeaBed)) < 1e-4f);  // under it
+    for (float v : g.cells[28 * 30 + 20].h) CHECK(std::fabs(v - 60.0f) < 1e-4f);  // on the sea's bed beside it (.39)
     CHECK(std::fabs(g.cells[28 * 30 + 4].h[0]) < 1e-4f);   // by the way's landing: kept
     CHECK(std::fabs(g.cells[15 * 30 + 15].h[0]) < 1e-4f);  // the island as it was
     gnd::Ground land = before;
@@ -988,12 +988,60 @@ TEST(near_ring_water_past_a_seas_edge_in_the_sheets_hole) {
                                                                    [](size_t, int, int) { return false; });
                                     }),
              size_t(106));
-    for (float v : g.cells[0].h) CHECK(std::fabs(v - (45.0f + nearring::kSeaBed)) < 1e-4f);  // the frame laid down
+    for (float v : g.cells[0].h) CHECK(std::fabs(v - 60.0f) < 1e-4f);  // the frame laid down on the bed (.39)
     CHECK(std::fabs(g.cells[15].h[0] - 2.0f) < 1e-4f);              // the land's picture by it kept: the sea a guess
     CHECK(std::fabs(g.cells[15 * 30 + 15].h[0] - 60.0f) < 1e-4f);  // its bed as it was
     gnd::Ground byWater = before;  // a map's water past it: all its land by the edge
     CHECK_EQ(nearring::sinkBackdrop(byWater, 45.0f, walk, [](int, int) { return int(nearring::kPastMapWater); }),
              size_t(116));
+}
+
+// 3.0.27-beta.39 (F21, alb2trea's ring from above: light lines round tur_dun01 - its makers' frame, 2 cells round it,
+// laid kSeaBed under its water: a ridge 45 over its bed 65 under, its filler picture through the sea): the cells laid
+// down on the sea's bed beside them - their corners where they meet it, its picture; no bed: kSeaBed under as before
+TEST(near_ring_a_seas_frame_laid_on_the_bed_beside_it) {
+    gnd::Ground g = flat(30, 30, 110.0f, "sand.bmp", 200);  // the sea's bed 65 under its water at 45 (up is -y)
+    g.textures.push_back("backside.bmp");
+    gnd::Surface frame = g.surfaces[0];
+    frame.texture = int16_t(g.textures.size() - 1);
+    g.surfaces.push_back(frame);
+    const int32_t framed = int32_t(g.surfaces.size() - 1);
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 30; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * 30 + size_t(x)];
+            if (std::min({x, y, 29 - x, 29 - y}) < 2) {
+                for (float& v : c.h) v = 2.0f;  // the frame 43 over its water
+                c.top = framed;
+            } else if (x < 6) {  // the bed down westwards to it: 110 at the corners' x 6, 130 at 2
+                c.h[0] = c.h[2] = 110.0f + float(6 - x) * 5.0f;
+                c.h[1] = c.h[3] = 110.0f + float(5 - x) * 5.0f;
+            }
+        }
+    g.textures.push_back("black.bmp");  // the makers' black filler under the water by the frame: not the bed's picture
+    gnd::Surface black = g.surfaces[0];
+    black.texture = int16_t(g.textures.size() - 1);
+    g.surfaces.push_back(black);
+    g.cells[15 * 30 + 2].top = int32_t(g.surfaces.size() - 1);
+    const gnd::Ground before = g;
+    const std::vector<uint8_t> walk(900, 0);
+    CHECK_EQ(nearring::sinkBackdrop(g, 45.0f, walk, [](int, int) { return int(nearring::kPastMapWater); }),
+             size_t(900 - 26 * 26));
+    CHECK_EQ(g.cells[15 * 30 + 1].top, 0);  // by the black filler: the bed's picture past it
+    // the west band's inner corners on the bed's edge (130) - no step - and the band past them flat at it
+    const gnd::Cell& inner = g.cells[15 * 30 + 1];
+    CHECK(std::fabs(inner.h[1] - 130.0f) < 1e-3f && std::fabs(inner.h[3] - 130.0f) < 1e-3f);
+    for (const float v : g.cells[15 * 30].h) CHECK(std::fabs(v - 130.0f) < 1e-3f);
+    // the east band on the bed's 110 (not kSeaBed's 65 - the ridge), in the bed's picture (not the frame's)
+    for (const float v : g.cells[15 * 30 + 29].h) CHECK(std::fabs(v - 110.0f) < 1e-3f);
+    CHECK_EQ(g.cells[15 * 30 + 29].top, 0);
+    CHECK_EQ(g.cells[15 * 30].top, 0);
+    for (const float v : g.cells[0].h) CHECK(v > 45.0f + 1.0f);  // its corner under the water too
+    CHECK(std::fabs(g.cells[15 * 30 + 3].h[0] - before.cells[15 * 30 + 3].h[0]) < 1e-6f);  // the bed as it was
+    // no bed in the map (land all over): kSeaBed under its water as before
+    gnd::Ground dry = flat(30, 30, 2.0f, "sand.bmp", 200);
+    CHECK(nearring::sinkBackdrop(dry, 45.0f, walk, [](int, int) { return int(nearring::kPastMapWater); }) > 0);
+    for (const float v : dry.cells[15 * 30].h) CHECK(std::fabs(v - (45.0f + nearring::kSeaBed)) < 1e-4f);
+    CHECK_EQ(dry.cells[15 * 30].top, 0);
 }
 
 // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»): the cells

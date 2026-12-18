@@ -441,8 +441,9 @@ enum Past : int { kPastLand = 0, kPastMapWater = 1, kPastSheetSea = 2 };
 // past it - laid kSeaBed under the water where past that edge lies a map's water: `mapWaterPast(x, y)` (a Past), a
 // cell of g's grid past its edges (kBackdropPast off). 3.0.27-beta.26 (tur_dun01's frame round its island 43 over the
 // open sea): with the sheet's sea past it only the makers' frame - a filler's picture (outskirts::fillerTexture) - laid
-// down; their land kept (that sea a guess: alberta's hills 60-110 over its water by its edges in alb2trea's ring). The
-// cells laid down
+// down; their land kept (that sea a guess: alberta's hills 60-110 over its water by its edges in alb2trea's ring).
+// 3.0.27-beta.39: laid on the sea's bed beside them - as deep, in its picture (the map's cells under its water, not
+// its filler) - kSeaBed under where the map has none. The cells laid down
 size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
                     const std::function<int(int x, int y)>& mapWaterPast);
 // 3.0.27-beta.26 (alb2trea on .25: round tur_dun01 a square wall 43 over the open sea - its makers' frame, its outer

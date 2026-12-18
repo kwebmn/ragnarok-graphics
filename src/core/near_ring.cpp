@@ -2319,6 +2319,7 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
                     nearWalk[size_t(sy) * size_t(w) + size_t(sx)] = 1;
         }
     size_t sunk = 0;
+    std::vector<uint8_t> down(n, 0);  // the cells laid down
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
@@ -2333,8 +2334,70 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
             else py = h - 1 + kBackdropPast;
             const int past = mapWaterPast(px, py);
             if (past == kPastLand || (past == kPastSheetSea && !frame(c))) continue;
-            for (float& v : c.h) v = level + kSeaBed;  // up is -y
+            down[i] = 1;
             ++sunk;
+        }
+    if (!sunk) return 0;
+    // 3.0.27-beta.39 (F21, alb2trea's ring from above: light lines round tur_dun01 - its makers' frame, 2 cells round
+    // it, laid kSeaBed under its water: a ridge 45 over its bed 65 under, its filler picture through the sea): each
+    // laid down on the sea's bed beside it - its corners at the nearest corners of the map's cells under the water (all
+    // four under it, none laid down, none the makers' filler: their black frame under the water by the edge no bed),
+    // its picture the nearest such cell's; no such cell: kSeaBed under as before
+    const int cw = w + 1, chh = h + 1;
+    const size_t corners = size_t(cw) * size_t(chh);
+    const float kFar = 1e9f, kDiag = 1.41421356f;
+    std::vector<float> bedSum(corners, 0.0f), cornerD(corners, kFar), cellD(n, kFar);
+    std::vector<uint16_t> bedCount(corners, 0);
+    std::vector<int32_t> cornerFrom(corners, -1), cellFrom(n, -1);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            const gnd::Cell& c = g.cells[i];
+            if (down[i] || c.top < 0 || frame(c) ||
+                !(c.h[0] > level && c.h[1] > level && c.h[2] > level && c.h[3] > level))
+                continue;  // up is -y: the bed all four corners under the water
+            cellD[i] = 0.0f, cellFrom[i] = int32_t(i);
+            for (int k = 0; k < 4; ++k) {
+                const size_t o = size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1));
+                bedSum[o] += c.h[k];
+                if (bedCount[o] < 0xFFFF) ++bedCount[o];
+                cornerD[o] = 0.0f, cornerFrom[o] = int32_t(o);
+            }
+        }
+    // each its nearest source (chamfer 1 and 1.414, two passes)
+    const auto nearest = [kDiag](int gw, int gh, std::vector<float>& d, std::vector<int32_t>& from) {
+        const auto step = [&](size_t o, int x, int y, float by) {
+            if (x < 0 || y < 0 || x >= gw || y >= gh) return;
+            const size_t q = size_t(y) * size_t(gw) + size_t(x);
+            if (d[q] + by < d[o]) d[o] = d[q] + by, from[o] = from[q];
+        };
+        for (int y = 0; y < gh; ++y)
+            for (int x = 0; x < gw; ++x) {
+                const size_t o = size_t(y) * size_t(gw) + size_t(x);
+                step(o, x - 1, y, 1.0f), step(o, x, y - 1, 1.0f), step(o, x - 1, y - 1, kDiag),
+                    step(o, x + 1, y - 1, kDiag);
+            }
+        for (int y = gh - 1; y >= 0; --y)
+            for (int x = gw - 1; x >= 0; --x) {
+                const size_t o = size_t(y) * size_t(gw) + size_t(x);
+                step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f), step(o, x + 1, y + 1, kDiag),
+                    step(o, x - 1, y + 1, kDiag);
+            }
+    };
+    nearest(cw, chh, cornerD, cornerFrom);
+    nearest(w, h, cellD, cellFrom);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            if (!down[i]) continue;
+            gnd::Cell& c = g.cells[i];
+            for (int k = 0; k < 4; ++k) {
+                const int32_t from = cornerFrom[size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1))];
+                c.h[k] = from >= 0 && bedCount[size_t(from)]
+                             ? bedSum[size_t(from)] / float(bedCount[size_t(from)])
+                             : level + kSeaBed;  // up is -y
+            }
+            if (cellFrom[i] >= 0) c.top = g.cells[size_t(cellFrom[i])].top;
         }
     return sunk;
 }
