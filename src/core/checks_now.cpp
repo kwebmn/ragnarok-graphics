@@ -8,21 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.37 (TestHD 18.12 from the sea south of gef_fild12 in gef_fild13's ring: a wall of stretched
-        // grass ~100 over the ice along the neighbour's coast): the land past the ring down to the water in a bank
-        {"near_ring_coast_bank_27b37", "3.0.27-beta.37", "view3d.near_maps",
-         {"3D: no green wall along a near map's coast over the sea",
-          "3D: без зеленої стіни вздовж берега сусідньої карти над морем",
-          "3D: без зелёной стены вдоль берега соседней карты над морем"},
-         {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 40 60, Ctrl+Shift+C (the free camera), fly out "
-          "south-west over the ice and look north at the coast of the map west of gef_fild13: its land comes down to "
-          "the ice in a slope - no upright wall of stretched grass under its edge.",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 40 60, Ctrl+Shift+C (вільна камера), "
-          "вилетіть на південний захід над кригу й подивіться на північ, на берег карти на захід від gef_fild13: її "
-          "земля спускається до криги схилом - без прямовисної стіни з розтягнутої трави під її краєм.",
-          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 40 60, Ctrl+Shift+C (свободная камера), "
-          "вылетите на юго-запад надо льдом и посмотрите на север, на берег карты к западу от gef_fild13: её земля "
-          "спускается ко льду склоном - без отвесной стены из растянутой травы под её краем."}},
+        // 3.0.27-beta.38 (gef_fild13 from above on .37: a dark notch where the ring's lake ice meets the land past it
+        // by 308,200): land over our water past the ring eased as the dry land beside it, the sea's bed with it
+        {"near_ring_land_to_ice_27b38", "3.0.27-beta.38", "view3d.near_maps",
+         {"3D: the land past a near map comes down to its lake ice",
+          "3D: земля за сусідньою картою сходить до її крижаного озера",
+          "3D: земля за соседней картой сходит к её ледяному озеру"},
+         {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 305 305, Ctrl+Shift+C (the free camera), fly "
+          "about 1000 east and look east-north-east at the far end of the lake ice: the land beyond it comes down to "
+          "the ice in a slope - no dark notch along the ice's edge.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 305 305, Ctrl+Shift+C (вільна камера), "
+          "пролетіть приблизно 1000 на схід і подивіться на схід-північний схід, на дальній край крижаного озера: "
+          "земля за ним сходить до криги схилом - без темної виїмки вздовж краю криги.",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 305 305, Ctrl+Shift+C (свободная камера), "
+          "пролетите около 1000 на восток и посмотрите на восток-северо-восток, на дальний край ледяного озера: "
+          "земля за ним сходит ко льду склоном - без тёмной выемки вдоль края льда."}},
         // 3.0.27-beta.32 (TestHD 18.12 on .31: from gef_fild13 a straight black line along gef_fild09's north edge east
         // of Geffen - the next map gef_fild00's lake 20.6 over gef_fild09's): a next map's water meeting the ring's at
         // its level
