@@ -17,6 +17,9 @@ namespace {
 constexpr float kHills = 14.0f, kMountains = 380.0f;  // units up
 constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
 constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under the water a sea's map has
+// 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
+// land (none at the water's level)
+constexpr float kLandOver = 8.0f;
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
 
@@ -401,13 +404,24 @@ public:
             // nothing laid there and the step closed by a wall; the census: 966 such corners over 20 on gef_fild13):
             // by a coast over our water the land eased up to it where it stands over the water - a bank down to the
             // water's edge, the sea's bed under the water past it as before (no shallow shelf: .95's light strips)
+            // 3.0.27-beta.38 (F32, gef_fild13 from above: a dark notch where the ring's lake ice meets the land past
+            // it by 308,200 - the next maps' hill at 7.4 over the ice at 20 in a hole of the sheet by a sea's map,
+            // wet, so never eased: the ring's wall up to it stood 13 over the ice): land standing over our water eased
+            // as dry land - down to the ring's water by its edge, or into the sea where the ring's edge is its bed
             if (!ringD_.empty()) {
                 const size_t at = size_t(j + r_) * size_t(side_) + size_t(i + r_);
                 if (ringD_[at] < float(kRingEase)) {
+                    const float own = base;
                     const float bank =
-                        base + (ringH_[at] - base) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at]));
-                    if (wet < 1.0f) base += (bank - base) * (1.0f - wet);
-                    if (wet > 0.0f && o_.water && bank < o_.waterLevel) base = std::min(base, bank);  // up is -y
+                        own + (ringH_[at] - own) * (1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at]));
+                    // its land's share: none at our water's level, whole kLandOver over it (up is -y) - as the dry land
+                    // beside it, and no step where the land comes out of the water (Prontera's ring: 16 else)
+                    const float land = o_.water ? smoothBetween(0.0f, kLandOver, o_.waterLevel - own) : 1.0f;
+                    base += (bank - base) * ((1.0f - wet) + wet * land);
+                    // the sea's bed up to a coast over the water (.37), down to a deeper edge with the land beside it
+                    // (.38, prt_fild01's ring: a wall of 45 under the water else) - never up to a shallower (.95)
+                    if (wet > 0.0f && o_.water)
+                        base = bank < o_.waterLevel ? std::min(base, bank) : std::max(base, bank);
                 }
             }
         }
