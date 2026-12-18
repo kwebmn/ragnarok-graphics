@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.36 — what's new · 2026-12-18
+
+- Fixed: in the 3D view a row of sharp triangles (teeth) stuck out along the slope by which the land past the neighbouring maps goes down from their edge. It happened where the foot of that slope ran on a slant (for example by Geffen's east edge over the lake on gef_fild13): every square of land was cut into two triangles always along the same diagonal, so one triangle lay on the slope and the other on the flat land. Now each square is cut along the diagonal where the land is more even, and the foot of the slope runs smoothly. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.35 — what's new · 2026-12-18
 
 - Fixed: in the 3D view a thin straight line ran diagonally across the far land from a corner of the neighbouring maps - two slopes of different heights met there. The land past the corner followed the nearest edge of the neighbouring map, and where the nearest edge changed it made a step. Now the land past the corner passes smoothly from one edge to the other. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
