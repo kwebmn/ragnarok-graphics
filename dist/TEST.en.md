@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.38 — what's new · 2026-12-18
+
+- Fixed: in the 3D view, by the edge of a neighbouring map with ice or sea past it, the land beyond the ring stood in places as a step over the water: a dark notch along the ice's edge (for example at the far north-east end of the lake ice, looking from gef_fild13). That land was taken for part of the sea and never brought to the neighbouring map's edge. Now land over the water comes down to the neighbour's edge as the dry land beside it does: to ice and water in a slope, to a deep edge into the sea. The sea's bed beside it goes down with it, no walls under the water. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
+
 # uaRO Graphics 3.0.27-beta.37 — what's new · 2026-12-18
 
 - Fixed: in the 3D view, where a neighbouring map ends in a high coast over the sea past its edge, an upright wall of stretched grass stood (for example gef_fild12's south coast over the ice, looking south-west from gef_fild13). The sea past the edge lay on its deep bed right by the coast, and the step up to the land's edge was closed by a wall. Now the land goes down from such a coast in a slope to the water, and past it the sea is deep at once as before - no light shallows along the coast. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
