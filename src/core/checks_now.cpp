@@ -25,19 +25,6 @@ const std::vector<Check>& all() {
           "полосы земли вдали под небом."}},
         // 3.0.27-beta.34 (TestHD 18.12 over gef_fild13: thin light lines across the far land): the outskirts' chunks of
         // two sizes stitched
-        {"far_land_no_slits_27b34", "3.0.27-beta.34", "view3d.near_maps",
-         {"3D: no thin light lines across the far land",
-          "3D: без тонких світлих ліній на дальній землі",
-          "3D: без тонких светлых линий на дальней земле"},
-         {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 309 317, Ctrl+Shift+C (the free camera), Space to "
-          "fly up over the castles and look north-east past the frozen lake: the land beyond has no thin light or grey "
-          "lines running across its hills (the sky showed through them).",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 309 317, Ctrl+Shift+C (вільна камера), "
-          "пробілом угору над замками й подивіться на північний схід за замерзле озеро: на пагорбах далі немає тонких "
-          "світлих чи сірих ліній упоперек (крізь них просвічувало небо).",
-          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 309 317, Ctrl+Shift+C (свободная камера), "
-          "пробелом вверх над замками и посмотрите на северо-восток за замёрзшее озеро: на холмах дальше нет тонких "
-          "светлых или серых линий поперёк (сквозь них просвечивало небо)."}},
         // 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the snow ending in a ring round the eye): the snow
         // past the 3D view's sight too
         {"winter_snow_far_27b33", "3.0.27-beta.33", "effects.season_snow",
@@ -55,19 +42,22 @@ const std::vector<Check>& all() {
           "соседние карты тоже, белая, как земля возле вас, - без зелёной земли за линией вокруг вас."}},
         // 3.0.27-beta.35 (TestHD 18.12 on .32 and .33 from above: a straight crease running off a corner of the ring's
         // land over the next map - .33 eased the far ground there, .35 the land past the ring)
-        {"near_ring_far_corner_27b35", "3.0.27-beta.35", "view3d.near_maps",
-         {"3D: no straight crease running off a corner of the near maps over the far land",
-          "3D: без прямої складки від кута сусідніх карт по дальній землі",
-          "3D: без прямой складки от угла соседних карт по дальней земле"},
+        {"near_ring_corner_teeth_27b36", "3.0.27-beta.36", "view3d.near_maps",
+         {"3D: no row of teeth along the slope by a corner of the near maps",
+          "3D: без ряду зубців уздовж схилу біля кута сусідніх карт",
+          "3D: без ряда зубцов вдоль склона у угла соседних карт"},
          {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 309 317, Ctrl+Shift+C (the free camera), Space "
-          "to fly high and look down to the north-east, past the corner where the land under Geffen's south wall meets "
-          "the lake: no thin straight line runs on from that corner over the land and the ice beyond.",
+          "to fly high and look down to the north-east, at the corner where the land under Geffen's south wall meets "
+          "the lake: the slope going down from Geffen's edge east of that corner ends smoothly - no row of sharp "
+          "triangles (teeth) along its foot.",
           "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 309 317, Ctrl+Shift+C (вільна камера), "
-          "пробілом високо вгору й подивіться вниз на північний схід, за кут, де земля під південною стіною Геффена "
-          "сходиться з озером: від цього кута по землі й льоду далі не тягнеться тонка пряма лінія.",
+          "пробілом високо вгору й подивіться вниз на північний схід, на кут, де земля під південною стіною Геффена "
+          "сходиться з озером: схил, що спускається від краю Геффена на схід від цього кута, закінчується рівно - "
+          "без ряду гострих трикутників (зубців) уздовж підніжжя.",
           "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 309 317, Ctrl+Shift+C (свободная камера), "
-          "пробелом высоко вверх и посмотрите вниз на северо-восток, за угол, где земля под южной стеной Геффена "
-          "сходится с озером: от этого угла по земле и льду дальше не тянется тонкая прямая линия."}},
+          "пробелом высоко вверх и посмотрите вниз на северо-восток, на угол, где земля под южной стеной Геффена "
+          "сходится с озером: склон, спускающийся от края Геффена к востоку от этого угла, кончается ровно - "
+          "без ряда острых треугольников (зубцов) вдоль подножия."}},
         // 3.0.27-beta.32 (TestHD 18.12 on .31: from gef_fild13 a straight black line along gef_fild09's north edge east
         // of Geffen - the next map gef_fild00's lake 20.6 over gef_fild09's): a next map's water meeting the ring's at
         // its level
