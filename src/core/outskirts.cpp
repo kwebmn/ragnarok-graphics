@@ -252,10 +252,18 @@ public:
                     ringD_[at] = 0.0f, ringH_[at] = hgt;
                 }
             }
+        // 3.0.27-beta.35 (TestHD 18.12 over gef_fild13: a thin step running diagonally off a corner of the ring's
+        // land where it meets the lake - the nearest edge's height jumped where two edges level at the corner part
+        // along it: a crease up the bisector the ease's whole width): the step spread - each pair of side by side
+        // corners keeps its difference as carried (the land's own slopes, a bumpy edge's bumps straight out) unless
+        // their edge corners lie apart (that line: eased together), relaxed (a field with those differences)
+        std::vector<uint32_t> from(n, UINT32_MAX);  // each corner's nearest edge corner
+        for (size_t at = 0; at < n; ++at)
+            if (ringD_[at] == 0.0f) from[at] = uint32_t(at);
         const auto step = [&](size_t at, int ci, int cj, float by) {
             if (ci < 0 || cj < 0 || ci >= side_ || cj >= rows_) return;
             const size_t o = size_t(cj) * size_t(side_) + size_t(ci);
-            if (ringD_[o] + by < ringD_[at]) ringD_[at] = ringD_[o] + by, ringH_[at] = ringH_[o];
+            if (ringD_[o] + by < ringD_[at]) ringD_[at] = ringD_[o] + by, ringH_[at] = ringH_[o], from[at] = from[o];
         };
         for (int cj = 0; cj < rows_; ++cj)
             for (int ci = 0; ci < side_; ++ci) {
@@ -269,6 +277,56 @@ public:
                 step(at, ci + 1, cj, 1.0f), step(at, ci, cj + 1, 1.0f);
                 step(at, ci + 1, cj + 1, kDiag), step(at, ci - 1, cj + 1, kDiag);
             }
+        std::vector<size_t> zone;
+        bool split = false;  // a pair apart at all (none: the carried as it is)
+        const auto apart = [&](size_t a, size_t b) {
+            if (from[a] == UINT32_MAX || from[b] == UINT32_MAX) return true;
+            const int ax = int(from[a] % uint32_t(side_)), ay = int(from[a] / uint32_t(side_));
+            const int bx = int(from[b] % uint32_t(side_)), by = int(from[b] / uint32_t(side_));
+            return std::max(std::abs(ax - bx), std::abs(ay - by)) > kRingApart;
+        };
+        for (int cj = 0; cj < rows_; ++cj)
+            for (int ci = 0; ci < side_; ++ci) {
+                const size_t at = size_t(cj) * size_t(side_) + size_t(ci);
+                if (!(ringD_[at] > 0.0f && ringD_[at] < float(kRingEase))) continue;
+                zone.push_back(at);
+                if (ci + 1 < side_ && ringD_[at + 1] < float(kRingEase) && apart(at, at + 1)) split = true;
+                if (cj + 1 < rows_ && ringD_[at + size_t(side_)] < float(kRingEase) && apart(at, at + size_t(side_)))
+                    split = true;
+            }
+        if (!split) return;
+        struct Eased {
+            size_t at;
+            uint8_t near, k;  // its side by side corners within the ease (bits W E N S), how many
+            float kept;       // their carried differences kept (those apart: none)
+        };
+        std::vector<Eased> eased;
+        eased.reserve(zone.size());
+        const ptrdiff_t by[4] = {-1, 1, -ptrdiff_t(side_), ptrdiff_t(side_)};
+        for (const size_t at : zone) {
+            const int ci = int(at % size_t(side_)), cj = int(at / size_t(side_));
+            Eased e{at, 0, 0, 0.0f};
+            const int dx[4] = {-1, 1, 0, 0}, dy[4] = {0, 0, -1, 1};
+            for (int q = 0; q < 4; ++q) {
+                const int x = ci + dx[q], y = cj + dy[q];
+                if (x < 0 || y < 0 || x >= side_ || y >= rows_) continue;
+                const size_t o = size_t(y) * size_t(side_) + size_t(x);
+                if (ringD_[o] >= float(kRingEase)) continue;
+                e.near = uint8_t(e.near | (1u << q)), ++e.k;
+                if (!apart(at, o)) e.kept += ringH_[at] - ringH_[o];
+            }
+            if (e.k) eased.push_back(e);
+        }
+        const auto relax = [&](const Eased& e) {
+            float sum = e.kept;
+            for (int q = 0; q < 4; ++q)
+                if (e.near >> q & 1u) sum += ringH_[size_t(ptrdiff_t(e.at) + by[q])];
+            ringH_[e.at] = sum / float(e.k);
+        };
+        for (int sweep = 0; sweep < kRingSmooth; ++sweep) {
+            for (const Eased& e : eased) relax(e);
+            for (auto it = eased.rbegin(); it != eased.rend(); ++it) relax(*it);
+        }
     }
 
     bool any() const { return any_; }    // a cell of ground at all

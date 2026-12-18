@@ -1138,23 +1138,46 @@ TEST(outskirts_no_crack_where_two_quad_sizes_meet) {
 }
 
 // 3.0.27-beta.35 (TestHD 18.12 over gef_fild13 on .33: a thin step running diagonally off a corner of the ring's land
-// where it meets the lake - the far ground eased smooth there since .33, the land past the ring not): the land eased
-// to the ring's edge without a crease up a concave corner's bisector - the nearest edge's height jumped there
+// where it meets the lake - the far ground eased smooth there since .33, the land past the ring not; census: the step
+// there 10 by the corner, 29 four cells out, 39 six): the land eased to the ring's edge without a crease up a concave
+// corner's bisector - the nearest edge's height jumped there where two edges level at the corner part along it
 TEST(outskirts_the_land_by_a_corner_of_the_ring_smooth) {
     const gnd::Ground g = groundOf();  // 16 x 16 at -20
     outskirts::Options o;
     o.relief = false;
-    // the ring's land round a corner at 40, 40: east of it at -80, south of it at +10 (up is -y)
+    // the ring's land round a corner at 40, 40: east of it flat at 10; south of it 10 by the corner, falling 9 a
+    // cell west of it to -80 and flat on (as gef_fild13's corner by the lake)
     o.covered = [](int x, int y) { return x >= 40 || y >= 40; };
-    o.ringHeight = [](int x, int y) { return x >= 40 ? -80.0f : y >= 40 ? 10.0f : std::nanf(""); };
-    CHECK(outskirts::heightAt(g, o, 39.0f, 20.0f) < -70.0f);  // by each edge its height
-    CHECK(outskirts::heightAt(g, o, 20.0f, 39.0f) > 0.0f);
+    o.ringHeight = [](int x, int y) {
+        if (x >= 40) return 10.0f;
+        return y >= 40 ? std::max(10.0f - 9.0f * float(40 - x), -80.0f) : std::nanf("");
+    };
+    const int x0 = 22, y0 = 22, n = 19;  // corners 22 .. 40 both ways
+    const std::vector<float> h = outskirts::heightsOf(g, o, x0, y0, x0 + n - 1, y0 + n - 1);
+    CHECK(h.size() == size_t(n) * size_t(n));
+    if (h.size() != size_t(n) * size_t(n)) return;
+    const auto at = [&](int x, int y) { return h[size_t(y - y0) * size_t(n) + size_t(x - x0)]; };
     float most = 0.0f;
-    for (int y = 26; y < 40; ++y)
-        for (int x = 26; x < 40; ++x) {
-            const float h = outskirts::heightAt(g, o, float(x), float(y));
-            most = std::max({most, std::fabs(h - outskirts::heightAt(g, o, float(x + 1), float(y))),
-                             std::fabs(h - outskirts::heightAt(g, o, float(x), float(y + 1)))});
-        }
-    CHECK(most < 12.0f);  // from the nearest edge alone: a step up the bisector
+    for (int y = y0; y < 39; ++y)  // corners off the ring's land, side by side
+        for (int x = x0; x < 39; ++x)
+            most = std::max({most, std::fabs(at(x, y) - at(x + 1, y)), std::fabs(at(x, y) - at(x, y + 1))});
+    CHECK(most < 16.0f);  // from the nearest edge alone: a step up the bisector (43 here; 11 eased)
+}
+
+// 3.0.27-beta.35 (the census of the first try: the ease's carried height relaxed whole bent the first row off the
+// ring's land away from it - gef_fild07: steps over 20 from its edge 0 -> 18, the most 19 -> 35): a bumpy edge's
+// bumps carried straight out as before - the first row off the ring's land by the land's own height
+TEST(outskirts_the_first_row_past_the_ring_keeps_its_edge) {
+    const gnd::Ground g = groundOf();
+    outskirts::Options o;
+    o.relief = false;
+    o.covered = [](int x, int) { return x >= 40; };
+    o.ringHeight = [](int x, int y) { return x >= 40 ? ((y + 99) / 3 % 2 ? 40.0f : 10.0f) : std::nanf(""); };
+    const int y0 = -30, n = 61;
+    const std::vector<float> h = outskirts::heightsOf(g, o, 39, y0, 40, y0 + n - 1);
+    CHECK(h.size() == size_t(n) * 2);
+    if (h.size() != size_t(n) * 2) return;
+    float most = 0.0f;
+    for (int k = 0; k < n; ++k) most = std::max(most, std::fabs(h[size_t(k) * 2] - h[size_t(k) * 2 + 1]));
+    CHECK(most < 3.0f);  // its bumps of 30 smoothed off at once: a fold along the edge
 }
