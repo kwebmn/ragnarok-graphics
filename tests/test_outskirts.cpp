@@ -1181,3 +1181,38 @@ TEST(outskirts_the_first_row_past_the_ring_keeps_its_edge) {
     for (int k = 0; k < n; ++k) most = std::max(most, std::fabs(h[size_t(k) * 2] - h[size_t(k) * 2 + 1]));
     CHECK(most < 3.0f);  // its bumps of 30 smoothed off at once: a fold along the edge
 }
+
+// 3.0.27-beta.36 (TestHD 18.12 on .35 over gef_fild13's NE corner: teeth along the foot of the land past the ring
+// easing down off Geffen's edge to the lake - the foot ran on a slant across quads all split on their other diagonal,
+// one triangle of each on the slope and one off it): a quad's two triangles split along its flatter diagonal - a
+// crease on a slant held by the triangles' edges
+TEST(outskirts_a_slanted_crease_held_by_the_quads_split) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.relief = false;
+    o.farGround = [](int x, int y, outskirts::FarPoint& p) {  // the next maps' land flat, a slope up past y = x + 64
+        p.height = -12.0f * float(std::max(0, y - x - 64));
+        p.share = 1.0f;
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    size_t near = 0, across = 0;
+    for (const terrain::Batch& b : m.batches)
+        for (uint32_t k = 0; k + 2 < b.indexCount; k += 3) {
+            float s[3], gx[3], gy[3];
+            for (int c = 0; c < 3; ++c) {
+                const terrain::Vertex& v = m.vertices[b.firstVertex + m.indices[b.firstIndex + k + uint32_t(c)]];
+                gx[c] = v.pos[0] / g.zoom + 8.0f, gy[c] = v.pos[2] / g.zoom + 8.0f;
+                s[c] = gy[c] - gx[c] - 64.0f;  // which side of the crease
+            }
+            const float area = (gx[1] - gx[0]) * (gy[2] - gy[0]) - (gx[2] - gx[0]) * (gy[1] - gy[0]);
+            if (std::fabs(area) < 1e-3f) continue;  // a skirt's (upright)
+            const float lo = std::min({s[0], s[1], s[2]}), hi = std::max({s[0], s[1], s[2]});
+            if (lo > 0.5f || hi < -0.5f) continue;  // wholly on one side, not touching it
+            ++near;
+            across += lo < -0.5f && hi > 0.5f ? 1 : 0;
+        }
+    CHECK(near > 50);
+    CHECK(across == 0);
+}
