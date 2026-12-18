@@ -947,6 +947,17 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 v.blend = (plan.corner(cx, cy) & 0xFFFFFFu) | off << 24;
                 return v;
             };
+            // 3.0.27-beta.36 (TestHD 18.12 on .35 over gef_fild13's NE corner: teeth along the foot of the land easing
+            // down off Geffen's edge to the lake - the foot on a slant across quads all split on their other diagonal,
+            // one triangle of each on the slope and one off it): a quad's two triangles split along its flatter
+            // diagonal - a crease on a slant held by their edges (ties as before: b-c)
+            const auto quadOf = [](Part& part, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+                const std::vector<terrain::Vertex>& v = part.vertices;
+                if (std::fabs(v[a].pos[1] - v[d].pos[1]) < std::fabs(v[b].pos[1] - v[c].pos[1]))
+                    part.indices.insert(part.indices.end(), {a, b, d, a, d, c});
+                else
+                    part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
+            };
             const auto vertexOf = [&](Part& part, int texture, int i, int j) -> uint32_t {
                 int32_t& at = part.grid[size_t(j) * size_t(n + 1) + size_t(i)];
                 if (at >= 0) return uint32_t(at);
@@ -1036,7 +1047,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                 if (std::hypot(cmx - cbx, cmy - cby) > float(o.ring)) continue;
                                 const uint32_t a = own(cx, cy), b = own(cx + 1, cy);
                                 const uint32_t c = own(cx, cy + 1), d = own(cx + 1, cy + 1);
-                                part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
+                                quadOf(part, a, b, c, d);
                                 if (cx == x0 || o.covered(cx - 1, cy)) hangOwn(a, c);
                                 if (cx == x0 + q - 1 || o.covered(cx + 1, cy)) hangOwn(b, d);
                                 if (cy == y0 || o.covered(cx, cy - 1)) hangOwn(a, b);
@@ -1046,7 +1057,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     }
                     const uint32_t a = vertexOf(part, texture, i, j), b = vertexOf(part, texture, i + 1, j);
                     const uint32_t c = vertexOf(part, texture, i, j + 1), d = vertexOf(part, texture, i + 1, j + 1);
-                    part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
+                    quadOf(part, a, b, c, d);
                     // the chunk's edges a skirt down; where the ground begins a curtain
                     const auto hang = [&](uint32_t p0, uint32_t p1, float down) {
                         const uint32_t u0 = under(part, p0, down), u1 = under(part, p1, down);
