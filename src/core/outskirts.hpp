@@ -113,6 +113,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
 // dry land): the light of the land `depth` units under the water - less the deeper, kBedLeast at the least; 1 over it
 constexpr float kBedLeast = 0.12f, kBedFade = 10.0f;
 constexpr int kRingEase = 16;  // 3.0.24-beta.93: the land past the ring eased to its edge within this many cells
+// 3.0.27-beta.35 (TestHD 18.12 over gef_fild13: a thin step running diagonally off a corner of the ring's land): the
+// height that ease carries out from the ring's edge kept as it was - each corner its nearest edge corner's, the slopes
+// between side by side corners as theirs - but where two side by side took edge corners more than kRingApart cells
+// apart (the line up a concave corner's bisector: two edges' heights met in a step), those two eased together
+// instead: relaxed kRingSmooth sweeps each way (the step spread over the land round that line)
+constexpr int kRingApart = 2;
+constexpr int kRingSmooth = 32;
 float bedShade(float depth);
 // 3.0.20-beta.48 (the audit's question 3; the owner's «делай 1-9», 6): the makers' filler - a ground texture named
 // BACKSIDE.BMP or BLACK.BMP (its file's own name, any case, whatever its folder). Its cells lie round the ground at
