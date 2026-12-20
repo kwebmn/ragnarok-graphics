@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.41 — what's new · 2026-12-20
+
+- Fixed: in the 3D view, by Payon's south gate on pay_fild01 a second bridge deck lay on the grass, the grass flickering through its boards. Those were two spans of Payon's real bridge. The near maps are placed by the portals: Payon's edge lies under the field's painted copy of its moat, and its real bridge 32 cells south of the field's own, right on the grass. The «next span of a bridge» rule (3.0.24-beta.85) took those spans for the field's bridge going on. Now a neighbour's piece lying wholly over our map is no such span: the usual rule for a neighbour's models over our map applies to it. From Payon, the field's two spans inside the town are gone the same way. On all the maps there were 48 such pieces: Prontera's walls from prt_fild08 and prt_fild06, Rachel's and Morocc's walls, Alberta's blocks, Einbroch's walls, Izlude's banners, Niflheim's trees and a Juno cliff too. Pieces on the seam itself (Geffen's wall by gef_fild00's gate) stay as they were. With «Map seams at the portals» on: the console (Ctrl+~) → «Trials».
+
 # uaRO Graphics 3.0.27-beta.40 — what's new · 2026-12-20
 
 - Fixed: with several game windows, a character back from the character selection could come in with the F-row skills of the character in another window. The game reads its F-row again at every entry, from the registry all its windows share. Now the character's own bar is put again at every entry, the same character's too.
