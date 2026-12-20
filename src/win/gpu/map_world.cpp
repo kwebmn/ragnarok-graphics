@@ -1696,6 +1696,7 @@ void MapWorld::loop() {
                             ourY[lower(mo.file)].push_back(mo.pos[1]);
                         }
                         size_t seamGoingOn = 0;
+                        size_t spansOverOurs = 0;  // 3.0.27-beta.41: of them wholly over our map, by its rule
                         constexpr float kSeamCopy = 200.0f;
                         const float ourHalfX = float(full.width) * full.zoom * 0.5f;
                         const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
@@ -1763,10 +1764,12 @@ void MapWorld::loop() {
                             // 3.0.24-beta.103 (the owner's frame: payon's south bridge in two halves, the neighbour's
                             // lower): a copy kept at the height of ours it goes on from (its lift and ease undone)
                             std::map<size_t, float> keptY;
+                            std::vector<size_t> handed;  // 3.0.27-beta.41: wholly over ours - by the rule below
+                            std::vector<char> handedOver(nm.w.models.size(), 0);
                             for (bool more = !copies.empty(); more;) {
                                 more = false;
                                 for (const size_t k : copies) {
-                                    if (!leftOut[k]) continue;
+                                    if (!leftOut[k] || handedOver[k]) continue;
                                     const rsw::Model& mo = nm.w.models[k];
                                     const rsm::Model* f = fileOf(mo);
                                     if (!f) continue;
@@ -1782,12 +1785,26 @@ void MapWorld::loop() {
                                     std::vector<float>& heights = ourY[lower(mo.file)];
                                     const float y = nearring::seamCopyHeight(mx + mo.pos[0], mz + mo.pos[2], places,
                                                                              heights, mo.pos[1] + nm.lift);
-                                    keptY[k] = y - nm.lift;  // its own map's place (the ring lifts it by nm.lift)
                                     places.push_back({mx + mo.pos[0], mz + mo.pos[2]});
                                     heights.push_back(y);
+                                    more = true;
+                                    // 3.0.27-beta.41 (R-XAEE5X «какаято лажа с мостом»: from pay_fild01 Payon's real
+                                    // bridge, laid by the landing rule 32 cells south of the field's own, kept as its
+                                    // next two spans at its height - the deck flush with the grass past the gate): one
+                                    // wholly over our own ground no span of ours - the next still goes on from it -
+                                    // but by the rule for the neighbour's models over our map below
+                                    if (seamsByPortals && merged &&
+                                        nearring::spanInsideOurs(mx + mo.pos[0], mz + mo.pos[2], std::max(ex, ez),
+                                                                 ourHalfX, ourHalfZ) &&
+                                        nearring::ownerAt(*merged, full, mx + mo.pos[0], mz + mo.pos[2]) == -1) {
+                                        handedOver[k] = 1;
+                                        handed.push_back(k);
+                                        ++spansOverOurs;
+                                        continue;
+                                    }
+                                    keptY[k] = y - nm.lift;  // its own map's place (the ring lifts it by nm.lift)
                                     leftOut[k] = 0;
                                     ++seamGoingOn;
-                                    more = true;
                                 }
                             }
                             // 3.0.24-beta.159 (R-SC9HX6; [view3d] real_towns): from the town, the field beside it -
@@ -1834,6 +1851,7 @@ void MapWorld::loop() {
                             // pillars 120-170 over gef_fild06's edge): those where our copy of them stood
                             // (nearring::twinAt: its walls' places 30-70 off our ground) or on our ground alone
                             if (seamsByPortals && merged) {
+                                for (const size_t k : handed) leftOut[k] = 0;  // 3.0.27-beta.41: by this rule too
                                 const int piece = int(&nm - nearMaps.data());
                                 for (size_t k = 0; k < nm.w.models.size(); ++k) {
                                     if (leftOut[k] || keptY.count(k)) continue;
@@ -1891,13 +1909,15 @@ void MapWorld::loop() {
                             nearring::appendMesh(own->models, placed, remap, ox, nm.lift, oz);
                             nearModels += keep.size();
                         }
-                        if (seamCopies || seamGoingOn)
+                        if (seamCopies || seamGoingOn || spansOverOurs)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
                                      "ours: a field's backdrop of the town's wall; %zu of them its painted copy of "
                                      "us past it, [view3d] real_towns; %zu over our map or another's, [view3d] "
                                      "seams_by_portals - %zu of them a town's by our own pieces over its copy), %zu "
-                                     "kept going on from ours (a bridge's spans)",
-                                     name.c_str(), seamCopies, backdropLeft, overOurs, byOwnPieces, seamGoingOn);
+                                     "kept going on from ours (a bridge's spans; %zu more wholly over our map, by its "
+                                     "rule for that)",
+                                     name.c_str(), seamCopies, backdropLeft, overOurs, byOwnPieces, seamGoingOn,
+                                     spansOverOurs);
                         if (stitchedModels)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
                                      "our seam ([view3d] seams_by_portals, ease_seams)", name.c_str(), stitchedModels);
