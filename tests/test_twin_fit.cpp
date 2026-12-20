@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/gnd.hpp"
 #include "core/twin_fit.hpp"
 #include "test.hpp"
 
@@ -137,4 +138,98 @@ TEST(twin_fit_few_files_a_short_way_alone) {
     CHECK(!f.found && f.twins >= twinfit::kTwins);  // 20 cells off: further than kMostFew
     f = twinfit::fit(copyAt(40.0f, 0.0f, false), town, -900.0f, 0.0f);
     CHECK(!f.found && f.files == size_t(1));
+}
+
+// 3.0.27-beta.42 (R-B5FYPU, the owner on pay_fild01 20.12 «мост порезаный»: the field's bridge ending over the river at
+// its edge, Payon's bank 4-5 cells past it - the landing rule put Payon 32 GAT cells south of the field's copy of its
+// bridge): a town by a field placed by its bridge - the field's models standing over its water with twins in the town
+// (the same file and turn, the scale aside); pay_fild01's two spans (다리.rsm, turned 90, z 860 and 960, y 20) and
+// Payon's (z -849.9 and -749.9, y -1; the north one mirrored) with Payon placed by the landing rule at (810, 1550)
+namespace {
+
+twinfit::Model turned(const std::string& key, float x, float y, float z, float turn) {
+    twinfit::Model m{key, x, y, z};
+    m.turn[1] = turn;
+    return m;
+}
+
+}  // namespace
+
+TEST(twin_bridge_fit_by_the_spans) {
+    const std::vector<twinfit::Model> field = {turned("bridge", 670.0f, 20.0f, 960.0f, 90.0f),
+                                               turned("bridge", 670.0f, 20.0f, 860.0f, 90.0f)};
+    const std::vector<twinfit::Model> town = {turned("bridge", -140.0f, -1.0f, -749.9f, 90.0f),
+                                              turned("bridge", -140.0f, -1.0f, -849.9f, 90.0f),
+                                              turned("tree", 300.0f, -60.0f, 200.0f, 0.0f)};
+    const twinfit::Fit f = twinfit::bridgeFit(field, town, 810.0f, 1550.0f);
+    CHECK(f.found);
+    CHECK(std::fabs(f.dx) < 0.01f);
+    CHECK(std::fabs(f.dz - 159.9f) < 0.01f);  // Payon 32 GAT cells north onto the field's spans
+    CHECK(std::fabs(f.dy - 21.0f) < 0.01f);
+    CHECK_EQ(f.twins, size_t(2));
+    CHECK_EQ(f.files, size_t(1));
+}
+
+// a span alone (one twin), the twins turned another way, or at two heights: not a bridge of both
+TEST(twin_bridge_fit_needs_two_twins_one_turn_one_height) {
+    const std::vector<twinfit::Model> town = {turned("bridge", -140.0f, -1.0f, -749.9f, 90.0f),
+                                              turned("bridge", -140.0f, -1.0f, -849.9f, 90.0f)};
+    CHECK(!twinfit::bridgeFit({turned("bridge", 670.0f, 20.0f, 960.0f, 90.0f)}, town, 810.0f, 1550.0f).found);
+    const twinfit::Fit across = twinfit::bridgeFit({turned("bridge", 670.0f, 20.0f, 960.0f, 0.0f),
+                                                    turned("bridge", 670.0f, 20.0f, 860.0f, 0.0f)},
+                                                   town, 810.0f, 1550.0f);
+    CHECK(!across.found && across.twins == size_t(0));
+    // a turn a whole round apart (450 and 90, -270 and 90) the same
+    const twinfit::Fit round = twinfit::bridgeFit({turned("bridge", 670.0f, 20.0f, 960.0f, 450.0f),
+                                                   turned("bridge", 670.0f, 20.0f, 860.0f, -270.0f)},
+                                                  town, 810.0f, 1550.0f);
+    CHECK(round.found && std::fabs(round.dz - 159.9f) < 0.01f);
+    const twinfit::Fit apart = twinfit::bridgeFit({turned("bridge", 670.0f, 20.0f, 960.0f, 90.0f),
+                                                   turned("bridge", 670.0f, 45.0f, 860.0f, 90.0f)},
+                                                  town, 810.0f, 1550.0f);
+    CHECK(!apart.found && apart.twins == size_t(2));
+}
+
+// two offsets with as many twins (a row of posts: which pair is the bridge?) - a guess, none; too far - none
+TEST(twin_bridge_fit_not_a_guess) {
+    std::vector<twinfit::Model> town, field;
+    for (int k = 0; k < 3; ++k) {
+        town.push_back(turned("post", 0.0f, 0.0f, 100.0f * float(k), 0.0f));
+        field.push_back(turned("post", 500.0f, 10.0f, 100.0f * float(k) + 40.0f, 0.0f));
+    }
+    // three twins at +40, two at -60 and at +140: the best alone
+    twinfit::Fit f = twinfit::bridgeFit(field, town, 500.0f, 0.0f);
+    CHECK(f.found && f.twins == size_t(3) && std::fabs(f.dz - 40.0f) < 0.01f);
+    // two posts of each: +40 twice, -60 and +140 once - found
+    field.pop_back(), town.pop_back();
+    f = twinfit::bridgeFit(field, town, 500.0f, 0.0f);
+    CHECK(f.found && f.twins == size_t(2) && std::fabs(f.dz - 40.0f) < 0.01f);
+    // the town's third post again: +40 twice, -60 twice - the same count, a guess
+    town.push_back(turned("post", 0.0f, 0.0f, 200.0f, 0.0f));
+    f = twinfit::bridgeFit(field, town, 500.0f, 0.0f);
+    CHECK(!f.found && f.twins == size_t(2));
+    f = twinfit::bridgeFit({turned("bridge", 670.0f, 20.0f, 960.0f, 90.0f),
+                            turned("bridge", 670.0f, 20.0f, 860.0f, 90.0f)},
+                           {turned("bridge", -140.0f, -1.0f, -749.9f, 90.0f),
+                            turned("bridge", -140.0f, -1.0f, -849.9f, 90.0f)},
+                           810.0f, 1050.0f);  // 660 off: further than kReach
+    CHECK(!f.found);
+}
+
+// the field's models over its water: its cell there (+y down) deeper than the water's level
+TEST(twin_over_water) {
+    gnd::Ground g;
+    g.width = 4, g.height = 4, g.zoom = 10.0f;
+    gnd::Cell dry;
+    for (float& v : dry.h) v = 0.0f;
+    dry.top = 0;
+    g.cells.assign(16, dry);
+    for (float& v : g.cells[size_t(2) * 4 + 1].h) v = 20.0f;  // cell (1, 2): a river's bed 20 under the ground
+    g.cells[size_t(3) * 4 + 3].top = -1;                        // cell (3, 3): no ground
+    for (float& v : g.cells[size_t(3) * 4 + 3].h) v = 20.0f;
+    CHECK(twinfit::overWater(g, 10.0f, -5.0f, 5.0f));    // x -5: cell 1, z 5: row 2
+    CHECK(!twinfit::overWater(g, 10.0f, 5.0f, 5.0f));    // cell (2, 2): dry
+    CHECK(!twinfit::overWater(g, 25.0f, -5.0f, 5.0f));   // the water's level under the bed
+    CHECK(!twinfit::overWater(g, 10.0f, 15.0f, 15.0f));  // no ground there
+    CHECK(!twinfit::overWater(g, 10.0f, 25.0f, 5.0f));   // off the ground
 }

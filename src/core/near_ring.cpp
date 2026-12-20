@@ -307,7 +307,7 @@ bool Merged::covers(int x, int y) const {
     return (at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0);
 }
 
-size_t closeSteps(gnd::Ground& g, float least) {
+size_t closeSteps(gnd::Ground& g, float least, const std::vector<uint8_t>* prefer) {
     const int w = g.width, h = g.height;
     if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return 0;
     size_t made = 0;
@@ -325,6 +325,10 @@ size_t closeSteps(gnd::Ground& g, float least) {
                 const float b0 = o.h[0], b1 = side == 0 ? o.h[2] : o.h[1];
                 if (std::max(std::fabs(a0 - b0), std::fabs(a1 - b1)) <= least) continue;
                 wall = c.top >= 0 ? c.top : o.top;
+                // 3.0.27-beta.42: beside a preferred cell (with a top) its picture
+                const size_t ci = size_t(y) * size_t(w) + size_t(x), oi = size_t(ny) * size_t(w) + size_t(nx);
+                const auto preferred = [prefer](size_t i) { return prefer && i < prefer->size() && (*prefer)[i]; };
+                if (preferred(oi) && !preferred(ci) && o.top >= 0) wall = o.top;
                 ++made;
             }
         }
@@ -779,7 +783,7 @@ terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours) {
     return out;
 }
 
-void stitch(Merged& m, int cells, std::vector<float>* moved) {
+void stitch(Merged& m, int cells, std::vector<float>* moved, const std::vector<uint8_t>* held) {
     gnd::Ground& g = m.g;
     if (moved) moved->assign(g.cells.size(), 0.0f);
     const int w0 = m.ox, h0 = m.oy;  // our place in the merged grid: cells [w0, w1) x [h0, h1)
@@ -807,10 +811,16 @@ void stitch(Merged& m, int cells, std::vector<float>* moved) {
             }
         return n ? sum / float(n) : std::nanf("");
     };
+    // 3.0.27-beta.42: a held piece's cells as placed
+    const auto isHeld = [&m, held](size_t at) {
+        if (!held || at >= m.owner.size()) return false;
+        const int p = m.owner[at];
+        return p >= 0 && size_t(p) < held->size() && (*held)[size_t(p)] != 0;
+    };
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const size_t at = size_t(j) * size_t(g.width) + size_t(i);
-            if (ours(at)) continue;
+            if (ours(at) || isHeld(at)) continue;
             gnd::Cell& c = g.cells[at];
             for (int k = 0; k < 4; ++k) {
                 const int gx = i + (k & 1), gy = j + (k >> 1);

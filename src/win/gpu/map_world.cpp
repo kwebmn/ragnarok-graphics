@@ -800,6 +800,9 @@ void MapWorld::loop() {
                         // copy of the town (core/twin_fit) - the copy's floor not levelled: the town stands on it
                         bool onCopy = false;
                         float copyMoved = 0;  // 3.0.27-beta.20: its lift's change by it (from the medians')
+                        // 3.0.27-beta.42 (R-B5FYPU): a town by our field (a field by our town) placed by its bridge
+                        // (twinfit::bridgeFit) - its seam with ours not stitched, the cliff there of its picture
+                        bool byBridge = false;
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -936,14 +939,26 @@ void MapWorld::loop() {
                             // copy of it - the twins of their models (core/twin_fit): the offset and the height of
                             // them all; the town's lift the copy's, not the dry medians' (Geffen's floor in its bowl,
                             // its rim at the field's grass)
-                            std::string onCopyHow;
+                            std::string onCopyHow, byBridgeHow;
                             if (seamsByPortals && realTowns) {
                                 const bool ourField = !realhz::landmark(name);
                                 const auto modelsOf = [](const rsw::World& wd) {
                                     std::vector<twinfit::Model> out;
                                     out.reserve(wd.models.size());
-                                    for (const rsw::Model& mo : wd.models)
-                                        out.push_back({nearring::fileKey(mo.file), mo.pos[0], mo.pos[1], mo.pos[2]});
+                                    for (const rsw::Model& mo : wd.models) {
+                                        twinfit::Model m{nearring::fileKey(mo.file), mo.pos[0], mo.pos[1], mo.pos[2]};
+                                        for (int k = 0; k < 3; ++k) m.turn[k] = mo.rot[k];  // 3.0.27-beta.42
+                                        out.push_back(std::move(m));
+                                    }
+                                    return out;
+                                };
+                                // 3.0.27-beta.42: a field's models standing over its water (bridgeFit's)
+                                const auto overItsWater = [](const std::vector<twinfit::Model>& all,
+                                                             const rsw::World& wd, const gnd::Ground& g) {
+                                    std::vector<twinfit::Model> out;
+                                    if (!wd.waterKnown) return out;
+                                    for (const twinfit::Model& m : all)
+                                        if (twinfit::overWater(g, wd.waterLevel, m.x, m.z)) out.push_back(m);
                                     return out;
                                 };
                                 const std::vector<twinfit::Model> ourModels = modelsOf(w);
@@ -956,7 +971,33 @@ void MapWorld::loop() {
                                     const twinfit::Fit f = twinfit::fit(ourField ? ourModels : theirs,
                                                                         ourField ? theirs : ourModels,
                                                                         s * at.dx * 5.0f, s * at.dz * 5.0f);
-                                    if (!f.found) continue;
+                                    if (!f.found) {
+                                        // 3.0.27-beta.42 (R-B5FYPU, the owner on pay_fild01 20.12 «мост порезаный»:
+                                        // the field's bridge ending over the river at its edge, Payon's bank 4-5 cells
+                                        // past it - the warps land on the two ends of the bridge, the landing rule put
+                                        // Payon 32 GAT cells south of the field's copy of it): no painted copy - the
+                                        // town placed by its bridge, the field's spans over its water and their twins
+                                        // in the town (core/twin_fit; the census: pay_fild01 and Payon alone, both
+                                        // ways); the lift by the water as it was (the decks within 5 of each other)
+                                        const std::vector<twinfit::Model> fieldWet =
+                                            ourField ? overItsWater(ourModels, w, full)
+                                                     : overItsWater(theirs, nm.w, nm.g);
+                                        const twinfit::Fit b =
+                                            twinfit::bridgeFit(fieldWet, ourField ? theirs : ourModels,
+                                                               s * at.dx * 5.0f, s * at.dz * 5.0f);
+                                        if (!b.found) continue;
+                                        at.dx += s * b.dx / 5.0f, at.dz += s * b.dz / 5.0f;
+                                        nm.byBridge = true;
+                                        char line[192];
+                                        std::snprintf(line, sizeof line,
+                                                      "%s%s moved %+.1f, %+.1f cells (%zu twins over the field's "
+                                                      "water, %zu files; lift %.1f, the twins' %.1f)",
+                                                      byBridgeHow.empty() ? "" : ", ", nm.map.c_str(),
+                                                      double(s * b.dx / 5.0f), double(s * b.dz / 5.0f), b.twins,
+                                                      b.files, double(nm.lift), double(s * b.dy));
+                                        byBridgeHow += line;
+                                        continue;
+                                    }
                                     at.dx += s * f.dx / 5.0f, at.dz += s * f.dz / 5.0f;
                                     char line[192];
                                     std::snprintf(line, sizeof line,
@@ -999,6 +1040,10 @@ void MapWorld::loop() {
                             if (!onCopyHow.empty())
                                 LOG_INFO("near ring: %s - onto the fields' painted copies of the towns (their models' "
                                          "twins; [view3d] real_towns): %s", name.c_str(), onCopyHow.c_str());
+                            if (!byBridgeHow.empty())
+                                LOG_INFO("near ring: %s - by the bridges over the fields' water (their spans' twins; "
+                                         "[view3d] real_towns), the seam not stitched: %s",
+                                         name.c_str(), byBridgeHow.c_str());
                             // 3.0.27-beta.20 (the check of .19 on TestHD: from moc_fild12 Morocc onto its copy 83.5
                             // lower than the medians had it, moc_fild19 beside it left at the medians' - a cliff 30
                             // between them, its oasis keeping the easing off): a town's change onto its copy carried
@@ -1447,10 +1492,14 @@ void MapWorld::loop() {
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): our seam meets the neighbours' walked
                             // land (their painted border under ours) - eased wider with ease_seams, their models
                             // with it
+                            // 3.0.27-beta.42 (R-B5FYPU): a neighbour placed by its bridge as placed - stitched,
+                            // its bank sank into our river from our edge (the bridge's end over the water again)
+                            std::vector<uint8_t> heldByBridge;
+                            for (const NearMap& nm : nearMaps) heldByBridge.push_back(nm.byBridge ? 1 : 0);
                             if (seamsByPortals && easeSeams)
-                                nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved);
+                                nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved, &heldByBridge);
                             else
-                                nearring::stitch(*merged, nearring::kStitch);
+                                nearring::stitch(*merged, nearring::kStitch, nullptr, &heldByBridge);
                             // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest): a
                             // neighbour's filler under its water - its sea's floor - stitched up out of it painted as
                             // the land beside it
@@ -2151,7 +2200,20 @@ void MapWorld::loop() {
                             // 3.0.24-beta.96 (the desktop check 30.11: light strips along alb2trea's edges - a sea
                             // floor at 63 by a bed at 107.7, no wall between; census: alberta 1827 such steps, morocc
                             // 6525, up to 265 high): every step with no wall gets one - no gap one sees the sky through
-                            const size_t closed = nearring::closeSteps(ringGround, 0.5f);
+                            // 3.0.27-beta.42 (R-B5FYPU): by a neighbour placed by its bridge (not stitched) a cliff
+                            // 15-75 high along the seam - of its picture (Payon's wall), not our river bed's grass
+                            std::vector<uint8_t> byBridgeCells;
+                            if (std::any_of(nearMaps.begin(), nearMaps.end(),
+                                            [](const NearMap& nm) { return nm.byBridge; })) {
+                                byBridgeCells.assign(merged->owner.size(), 0);
+                                for (size_t i = 0; i < merged->owner.size(); ++i) {
+                                    const int o = merged->owner[i];
+                                    byBridgeCells[i] = o >= 0 && size_t(o) < nearMaps.size() &&
+                                                       nearMaps[size_t(o)].byBridge;
+                                }
+                            }
+                            const size_t closed = nearring::closeSteps(
+                                ringGround, 0.5f, byBridgeCells.empty() ? nullptr : &byBridgeCells);
                             if (closed)
                                 LOG_INFO("near ring: %s - %zu steps between cells closed by walls (gaps one saw the "
                                          "sky through)",

@@ -155,7 +155,10 @@ float waterMeetLift(const Merged& m, const gnd::Ground& ours, const Piece& next,
                     float ourSurface, size_t least, size_t* meets = nullptr, int* by = nullptr);
 // The neighbours' corners within `cells` of this map's place eased (smoothstep) from its edge's heights to their own
 // 3.0.27-beta.8: `moved` (when given) out - each merged cell's change of its mean height (+y down: its models with it)
-void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr);
+// 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge over pay_fild01's river - the stitch sank its bank into the
+// river from the field's edge, the bridge's end over the water): `held` (when given, by the pieces' order) - the
+// pieces left as placed (1)
+void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr, const std::vector<uint8_t>* held = nullptr);
 // 3.0.27-beta.8 (worldplace's landing rule: our seam meets a neighbour's walked land 20-70 cells into it - the
 // makers' border no longer between, softenBorders' slope of it hidden under ours): the stitch's width then, with
 // [view3d] ease_seams (kStitch without)
@@ -183,7 +186,10 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
 // 3.0.24-beta.96 (light strips along alb2trea's edges: its sea floor at 63 by its bed at 107.7 with no wall between -
 // a gap one sees the sky through): each step over `least` along a shared edge with no wall gets one, of the drawn
 // cell's own picture (the near or left one's, else the other's) - towards a neighbour with no top too; how many made
-size_t closeSteps(gnd::Ground& ring, float least);
+// 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge, its bank not stitched to pay_fild01's river - a cliff 15-75
+// high along the seam, the river bed's grass up it): `prefer` (when given, ring's cells) - a wall beside such a cell
+// (with a top) of its picture
+size_t closeSteps(gnd::Ground& ring, float least, const std::vector<uint8_t>* prefer = nullptr);
 // 3.0.24-beta.100 (a dark line along hugel's sea edges): water at the level over our healed lids (band: healFiller's)
 // that lie under it where the file's cell had none (the game draws no water there, our own water follows the file) -
 // a quad a cell, our map's places (the middle at 0)
