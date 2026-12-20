@@ -8,6 +8,25 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.42 (R-B5FYPU «мост порезаный»: the field's bridge ended over the river at its edge, Payon's bank
+        // 4-5 cells past it): Payon placed by its bridge (twinfit::bridgeFit), its seam with the field not stitched
+        {"bridge_lands_on_payon_27b42", "3.0.27-beta.42", "view3d.real_towns",
+         {"3D view: pay_fild01's bridge lands on Payon's bank",
+          "3D-режим: міст pay_fild01 доходить до берега Пайона",
+          "3D-режим: мост pay_fild01 доходит до берега Пайона"},
+         {"@warp pay_fild01 334 352, the 3D view, look north along the bridge: its far end lies on Payon's land by "
+          "its wall — no open water past the end. Payon's bank along the river is a steep wall mostly of Payon's own "
+          "stone (not green grass), the town's wall on top. Then walk into Payon and look south from its gate: the "
+          "bridge's south end lies on the field's forest bank, not hanging over water or sunk land.",
+          "@warp pay_fild01 334 352, 3D-режим, подивіться на північ уздовж мосту: його дальній кінець лежить на "
+          "землі Пайона біля стіни — жодної відкритої води за кінцем. Берег Пайона вздовж річки — крута стіна "
+          "здебільшого з каменю Пайона (не зелена трава), на ній міська стіна. Потім зайдіть у Пайон і подивіться на "
+          "південь від воріт: південний кінець мосту лежить на лісовому березі поля, не висить над водою чи осілою "
+          "землею.",
+          "@warp pay_fild01 334 352, 3D-режим, посмотрите на север вдоль моста: его дальний конец лежит на земле "
+          "Пайона у стены — никакой открытой воды за концом. Берег Пайона вдоль реки — крутая стена в основном из "
+          "камня Пайона (не зелёная трава), на ней городская стена. Потом зайдите в Пайон и посмотрите на юг от "
+          "ворот: южный конец моста лежит на лесном берегу поля, не висит над водой или осевшей землёй."}},
         // 3.0.27-beta.41 (R-XAEE5X «какаято лажа с мостом»: from pay_fild01 Payon's real bridge laid on the field's
         // grass past its gate as the next two spans of the field's own): a neighbour's span wholly over our map no
         // span of ours
