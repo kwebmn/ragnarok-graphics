@@ -23,6 +23,7 @@
 #include "core/updates_exe.hpp"
 #include "win/damage_numbers.hpp"
 #include "win/entry_hook.hpp"
+#include "win/game_files.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 
@@ -164,6 +165,67 @@ void* paletteStandIn(void* self, const char* name, uint32_t* size) {
         LOG_INFO("files: %s is in none of the client's archives - its sprite's own palette (%s) in its place (the "
                  "game would crash drawing it: its Palettes.grf misses that dye)",
                  name, sprite.c_str());
+    return copy;
+}
+
+// 3.0.27-beta.40 (R-PE3AWJ: «ResourceError : Can't find file izlude.rsw» three times, then the crash on the world it
+// had not loaded - while the driver read the same map from the same data.grf): a file the game's own read did not
+// give, read by the driver's reader of the client's archives (the loose files, updates\, DATA.INI's) - a copy as the
+// game's own makes it, the reason told with the game's address space; the names that reader has not either asked
+// once (core/updates Misses). Not for the driver's own reads (readGameFile: their callers read the archives then).
+CRITICAL_SECTION g_ours;
+bool g_oursMade = false;
+thread_local bool t_driversRead = false;
+
+// The game's free address space and its largest piece, in MB
+void freeRoom(uint32_t& freeMb, uint32_t& largestMb) {
+    uint64_t free = 0, largest = 0;
+    MEMORY_BASIC_INFORMATION m{};
+    for (uintptr_t at = 0x10000; VirtualQuery(reinterpret_cast<const void*>(at), &m, sizeof m) == sizeof m;) {
+        if (m.State == MEM_FREE) {
+            free += m.RegionSize;
+            if (m.RegionSize > largest) largest = m.RegionSize;
+        }
+        const uintptr_t next = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize;
+        if (next <= at) break;
+        at = next;
+    }
+    freeMb = uint32_t(free >> 20);
+    largestMb = uint32_t(largest >> 20);
+}
+
+void* oursInstead(const char* name, uint32_t* size) {
+    if (!g_oursMade || !name || !*name || t_driversRead) return nullptr;
+    static gamefiles::Reader* reader = nullptr;  // made at the first use, under g_ours
+    static updates::Misses misses;
+    std::vector<uint8_t> bytes;
+    std::string from;
+    bool found = false;
+    EnterCriticalSection(&g_ours);
+    try {
+        if (!misses.known(name)) {
+            if (!reader) reader = new gamefiles::Reader(g_dir);
+            found = reader->read(name, bytes, &from);
+            if (!found) misses.add(name);
+        }
+    } catch (const std::bad_alloc&) {
+        found = false;
+    }
+    LeaveCriticalSection(&g_ours);
+    if (!found) return nullptr;
+    void* const copy = VirtualAlloc(nullptr, bytes.size() + 8, MEM_COMMIT, PAGE_READWRITE);
+    static volatile LONG told = 0;
+    if (InterlockedIncrement(&told) <= 20) {
+        uint32_t freeMb = 0, largestMb = 0;
+        freeRoom(freeMb, largestMb);
+        LOG_INFO("files: the game could not read %s - %s (%u bytes, %s); the game's address space then %u MB free, "
+                 "the largest piece %u MB",
+                 name, copy ? "the driver's copy given in its place" : "the driver's copy could not be made either",
+                 unsigned(bytes.size()), from.empty() ? "?" : from.c_str(), freeMb, largestMb);
+    }
+    if (!copy) return nullptr;
+    if (!bytes.empty()) std::memcpy(copy, bytes.data(), bytes.size());
+    if (size) *size = uint32_t(bytes.size());
     return copy;
 }
 
@@ -323,6 +385,7 @@ void* __attribute__((thiscall)) getData(void* self, const char* name, uint32_t* 
     void* data = copy;
     if (!data) {
         data = readInTurn(reinterpret_cast<GetDataFn>(g_getData), self, name, size);
+        if (!data && name) data = oursInstead(name, size);  // 3.0.27-beta.40
         if (!data && name) data = paletteStandIn(self, name, size);  // 3.0.19-beta.1
     }
     if (data && name && size) noteGameWeather(name, data, *size);  // 3.0.25-beta.14
@@ -384,6 +447,8 @@ void installUpdates() {
     if (!GetModuleHandleA("dinput.dll")) return;  // the game alone (it imports DINPUT.dll), not setup.exe
     InitializeCriticalSection(&g_lock);
     InitializeCriticalSection(&g_turn);
+    InitializeCriticalSection(&g_ours);  // 3.0.27-beta.40
+    g_oursMade = true;
     std::string text;
     readTextFile(ourFile(layout::File::Ini), text);
     const bool on = parseConfig(text).clientUpdates;
@@ -466,8 +531,10 @@ bool readGameFile(const std::string& name, std::string& out) {
             LOG_INFO("files: %s read by our own reader - the game's files busy (a map loading)", name.c_str());
         return false;
     }
+    t_driversRead = true;  // 3.0.27-beta.40: the caller's own reader takes a file the game's does not give
     if (g_getData) data = getData(self, name.c_str(), &size);  // hooked: the updates, then the game's own in turn
     else data = readInTurn(reinterpret_cast<GetDataFn>(uintptr_t(updates_exe::kGetData)), self, name.c_str(), &size);
+    t_driversRead = false;
     if (lock) LeaveCriticalSection(lock);
     if (!data) return false;
     out.assign(static_cast<const char*>(data), size);

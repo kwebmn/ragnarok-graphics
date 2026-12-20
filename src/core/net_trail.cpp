@@ -469,6 +469,8 @@ uint32_t awakeOf(const Drop& d) { return d.gapMs - std::min(d.sleptMs, d.gapMs);
 
 bool throughLocalRelay(const Drop& d) { return d.link && (d.ip & 255u) == 127u; }
 
+bool asleepBefore(const Drop& d) { return d.sleepKnown && d.sleptMs >= kCauseFromMs; }
+
 bool Trail::dropPending(uint32_t ms) const { return pending_ && (ready_ || ms - drop_.ms >= kNoticeJoinMs); }
 
 Drop Trail::takeDrop() {

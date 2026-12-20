@@ -9,14 +9,21 @@ namespace uagfx::map_entry {
 // - sends CZ_ENTER and gives up after 15 s (CLoginMode state 0xc), then logs in again from the start. The uAthena map
 // server loses the next entry's node while the old one lingers (chrif_authok): one slow entry turned into a loop of
 // failed ones until the old node was gone - 90 s for a client that never came, 270 s for one that came and left,
-// each with a sweep every 30 s ("works after several tries or ten minutes", the server left as it is).
+// each with a sweep every 30 s ("works after several tries or ten minutes", the server left as it is) - the next
+// selection held 125 s / 305 s. 3.0.27-beta.40 (R-KRM9B4: a refusal with code 8, then «the character's selection
+// waits 272 s» - the player closed the game 14 s into it): the server's fix of 17.11 keeps no node past its session
+// and holds a relogin until the account is offline (19.12: 143 held, median 4.5 s, the longest 12.1 s; 3 code 8 in
+// 11 812 map logins) - 30 s from the entry's start, whether the client came or not.
 constexpr uint32_t kPatientWaitMs = 60000;              // the client's wait for the map, patient (was 15000)
 constexpr int kMaxReconnects = 4;                        // a failed connect made again, an entry's most
-constexpr uint64_t kNodeGoneMs = 125000;                 // a node whose client never came: 90 s + 30 s + 5 s
-constexpr uint64_t kNodeOfLeftClientGoneMs = 305000;     // one whose client came and left: 270 s + 30 s + 5 s
+constexpr uint64_t kFailedEntryHoldMs = 30000;
 // A client opened again soon after it was closed (Alt-F4): the map server keeps the closed session until the char
 // server has saved it, and an entry before that is lost - the first selection waits till this long after the exit.
 constexpr uint64_t kAfterExitMs = 30000;
+// A hold the former client left (map-entry.txt: until when by the wall clock, in seconds): its milliseconds left, no
+// more than the longest hold now (an older client's 305 s: 30 s)
+constexpr uint64_t kLongestHoldMs = kFailedEntryHoldMs > kAfterExitMs ? kFailedEntryHoldMs : kAfterExitMs;
+uint64_t carriedHoldMs(uint64_t untilWallS, uint64_t wallNowS);
 
 enum class Step { None, Reconnect };
 
@@ -42,7 +49,6 @@ public:
 private:
     bool entering_ = false;
     uint64_t since_ = 0;   // the map's address had: its node made about then
-    bool came_ = false;    // the client came to the map
     int reconnects_ = 0;
     uint64_t holdUntil_ = 0;
 };

@@ -49,6 +49,10 @@ std::vector<PadItem> padItems(const Talk& t, const Texts& tx) {  // 3.0.11-beta.
     return {{padglyph::Button::B, tx.close}};
 }
 
+// 3.0.27-beta.40 (R-6KZVVN: the Prontera guide's «^FFFFFF33333^000000» read on our dark window): white - the game's
+// window is white too, a script hides words with it; nothing of them shown
+constexpr uint32_t kHidden = 0xFF000000u;
+
 // A line's runs from the colour `now` on (left at the line's last colour)
 std::vector<Run> runsFrom(const std::string& utf8, uint32_t base, uint32_t& now) {
     std::vector<Run> out;
@@ -63,16 +67,17 @@ std::vector<Run> runsFrom(const std::string& utf8, uint32_t base, uint32_t& now)
                 v = v << 4 | uint32_t(h < 0 ? 0 : h);
             }
             if (ok) {
-                if (!run.empty()) out.push_back(Run{run, now});
+                if (!run.empty() && now != kHidden) out.push_back(Run{run, now});
                 run.clear();
-                now = readable(v, base);
+                now = v == 0xFFFFFFu ? kHidden : readable(v, base);
                 i += 7;
                 continue;
             }
         }
         run += utf8[i++];
     }
-    if (!run.empty() || out.empty()) out.push_back(Run{run, now});
+    if (now == kHidden) run.clear();
+    if (!run.empty() || out.empty()) out.push_back(Run{run, now == kHidden ? base : now});
     return out;
 }
 

@@ -220,13 +220,13 @@ struct State {
     // 3.0.11-beta.78: each character's own bar (core/hotbar_bars, uaro-graphics\hotbar-bars.txt)
     bool barsChecked = false, barsCan = false, barsRead = false;
     hb::Bars bars;
-    std::string barOf;  // the character whose own bar the game's is now ("" none yet)
+    hb::BarOwner barOwner;  // the character whose own bar the game's is now (none yet; 3.0.27-beta.40: core)
     int profile = 1;    // 3.0.11-beta.288 (the owner's feature 20): its bar's profile now (1-3, Ctrl+Shift+1..3)
     ULONGLONG profileShownAt = 0;
     int levelTold = 0;  // 3.0.11-beta.289
     enum class BarStep : uint8_t { None, Put, Kept } barStep = BarStep::None;
     ULONGLONG barSince = 0, barReadAt = 0, barChangedAt = 0;
-    hb::Bar barKept;                // as last kept for barOf
+    hb::Bar barKept;                // as last kept for its owner
     std::set<std::string> learned;  // the character's learned skills' AEGIS names (the session's list)
     bool learnedCame = false;       // that list there at all
     // 3.0.11-beta.125: the ammo's pill - its warning shown by how low it fell, the one last told the log
@@ -547,7 +547,7 @@ void ownBar(State& s, bool own, unsigned codePage) {
     }
     if (!own || !s.barsCan) {
         s.barStep = State::BarStep::None;
-        s.barOf.clear();
+        s.barOwner.forget();
         return;
     }
     if (!s.barsRead) {
@@ -559,8 +559,7 @@ void ownBar(State& s, bool own, unsigned codePage) {
     const ULONGLONG now = GetTickCount64();
     const std::string name = readOwnName();
     if (name.empty()) return;
-    if (name != s.barOf) {  // another character came in: its own bar
-        s.barOf = name;
+    if (s.barOwner.cameIn(true, name)) {  // a character came in: its own bar
         s.profile = 1;  // 3.0.11-beta.288: its first profile
         s.barStep = State::BarStep::Put;
         s.barSince = now;
@@ -1794,7 +1793,7 @@ bool profileKeyPress(UINT m, WPARAM wp, LPARAM lp) {
 
 bool profilesReady() {
     const State& s = state();
-    return s.barStep == State::BarStep::Kept && !s.barOf.empty() && inGameWorld();
+    return s.barStep == State::BarStep::Kept && !s.barOwner.name().empty() && inGameWorld();
 }
 
 bool switchProfile(int want, const char* why) {
@@ -1802,12 +1801,12 @@ bool switchProfile(int want, const char* why) {
     if (want < 1 || want > 3 || !profilesReady()) return false;
     if (want == s.profile) return true;
     const hb::Bar now = barNow();
-    keepBar(s, profileKey(s.barOf, s.profile), now);
-    const auto it = s.bars.find(profileKey(s.barOf, want));
+    keepBar(s, profileKey(s.barOwner.name(), s.profile), now);
+    const auto it = s.bars.find(profileKey(s.barOwner.name(), want));
     const bool known = it != s.bars.end();
     const hb::Bar next = known ? it->second : now;
     if (known) putBar(next);
-    else keepBar(s, profileKey(s.barOf, want), next);
+    else keepBar(s, profileKey(s.barOwner.name(), want), next);
     s.barKept = next;
     s.barChangedAt = 0;
     LOG_INFO("hotbar: profile %d -> %d (%s, %d cells, %s)", s.profile, want, known ? "put in" : "new - the bar copied",
@@ -1893,6 +1892,17 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
         if (!s.known) LOG_INFO("hotbar: the game's slots are not where this build has them - no new bar");
     }
     const bool world = inGameWorld();
+    // 3.0.27-beta.40 (R-K26PHC: several windows - a sniper back from the character selection came in with the priest's
+    // skills of the other window): the game reads its F-row again at each entry, from the registry all its windows
+    // share - at the login screens whose bar stands is forgotten, so the character's own is put back at its next
+    // entry, the same character's too
+    if (!world && !s.barOwner.name().empty()) {
+        LOG_INFO("hotbar: the login screens - %s's own bar to be put again at its next entry (the game reads its F-row "
+                 "anew there, from the registry every game window shares)",
+                 utf8Of(widened(s.barOwner.name(), codePage)).c_str());
+        s.barOwner.cameIn(false, "");
+        s.barStep = State::BarStep::None;
+    }
     if (world && s.known) holdGameBar(s, on);
     s.codePage = codePage;
     if (world && s.known) ownBar(s, ownBars, codePage);  // 3.0.11-beta.78: each character's own bar, on or not

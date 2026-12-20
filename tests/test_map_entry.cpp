@@ -45,23 +45,36 @@ TEST(map_entry_patient_wait_reconnects_a_failed_connect_a_few_times) {
 }
 
 TEST(map_entry_pause_after_a_failed_entry_until_the_map_forgets_it) {
-    // The server keeps the failed entry's node: 90 s if the client never came (+30 s sweep), 270 s if it came and
-    // left (+30 s); a selection before that is lost. Held until then; nothing held after an entry that worked.
+    // 2.6.17: the server kept a failed entry's node (90 s if the client never came, 270 s if it came and left, +30 s
+    // sweeps) and a selection before that was lost. 3.0.27-beta.40 (R-KRM9B4: a refusal with code 8, then «the
+    // character's selection waits 272 s» - the player closed the game 14 s into it): the server's fix of 17.11 keeps
+    // no node past its session and holds a relogin until the account is offline (19.12: 143 held, median 4.5 s, the
+    // longest 12.1 s) - 30 s from the entry's start either way; nothing held after an entry that worked.
     Guard g;
     g.frame(entering(), 10000, true);
     g.frame(loginScreen(), 25000, true);  // back on the login screen: failed, never connected
-    CHECK_EQ(g.holdUntil(), uint64_t(10000 + map_entry::kNodeGoneMs));
-    CHECK(g.holding(20000, true) && !g.holding(10000 + map_entry::kNodeGoneMs, true));
+    CHECK_EQ(g.holdUntil(), uint64_t(10000 + 30000));
+    CHECK(g.holding(20000, true) && !g.holding(40000, true));
     CHECK(!g.holding(20000, false));  // the pause off: nothing held
     g.frame(entering(), 200000, true);
     g.frame(entering(true), 201000, true);  // it came to the map
-    g.frame(loginScreen(), 260000, true);
-    CHECK_EQ(g.holdUntil(), uint64_t(200000 + map_entry::kNodeOfLeftClientGoneMs));
+    g.frame(loginScreen(), 203500, true);   // refused (code 8): back at the selection 3.5 s later
+    CHECK_EQ(g.holdUntil(), uint64_t(200000 + 30000));
+    CHECK(g.holding(229000, true) && !g.holding(230000, true));
     g.frame(entering(), 600000, true);
     Seen game;  // the login mode gone: on the map
     g.frame(game, 603000, true);
     CHECK_EQ(g.holdUntil(), uint64_t(0));
     CHECK(!g.holding(603001, true));
+}
+
+// 3.0.27-beta.40: a hold the former client left in uaro-graphics\map-entry.txt (an older one's up to 305 s) counts
+// no longer than the longest hold now
+TEST(map_entry_a_carried_hold_is_no_longer_than_ours) {
+    CHECK_EQ(map_entry::carriedHoldMs(1000, 1000), uint64_t(0));   // ended
+    CHECK_EQ(map_entry::carriedHoldMs(1000, 2000), uint64_t(0));   // long past
+    CHECK_EQ(map_entry::carriedHoldMs(1010, 1000), uint64_t(10000));
+    CHECK_EQ(map_entry::carriedHoldMs(1300, 1000), uint64_t(30000));  // the 305 s of an older client: 30 s
 }
 
 TEST(map_entry_switches_on_by_default) {

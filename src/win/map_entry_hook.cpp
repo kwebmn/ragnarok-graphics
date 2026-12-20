@@ -98,11 +98,12 @@ void loadHold(uint64_t now) {
     if (!readTextFile(holdFile(), text)) return;
     const uint64_t until = std::strtoull(text.c_str(), nullptr, 10), wall = wallSeconds();
     g_savedWall = until;
-    if (until <= wall) return;
-    g_guard.holdAtLeastUntil(now + (until - wall) * 1000);
+    const uint64_t left = map_entry::carriedHoldMs(until, wall);  // 3.0.27-beta.40: an older client's 305 s, 30 s
+    if (!left) return;
+    g_guard.holdAtLeastUntil(now + left);
     g_lastHold = g_guard.holdUntil();
     LOG_INFO("map entry: the former client's hold - the first selection waits up to %u s",
-             unsigned(until - wall));
+             unsigned((left + 999) / 1000));
 }
 
 // The client's queueing of CH_SELECT_CHAR (its call in CLoginMode state 9, kSelectCall): held back while the map

@@ -489,3 +489,20 @@ TEST(trail_a_drop_through_a_local_relay_says_so) {
     const nettrail::Drop unknown;  // no connection known
     CHECK(!nettrail::throughLocalRelay(unknown));
 }
+
+// 3.0.27-beta.40 (R-UBKY32: the computer asleep 13 min 24 s before the drop; the owner's «делай» 20.12): a drop after
+// the computer slept in the pause before it - the sleep ended the connection, the box's words say so, no report
+TEST(trail_a_drop_after_the_computer_slept_sends_no_report) {
+    nettrail::Drop d;
+    d.sleepKnown = true;
+    d.gapMs = 805000;
+    d.sleptMs = 804000;
+    CHECK(nettrail::asleepBefore(d));
+    d.sleptMs = nettrail::kCauseFromMs;
+    CHECK(nettrail::asleepBefore(d));
+    d.sleptMs = nettrail::kCauseFromMs - 1;  // a short sleep tells no cause
+    CHECK(!nettrail::asleepBefore(d));
+    d.sleptMs = 804000;
+    d.sleepKnown = false;  // that clock not given
+    CHECK(!nettrail::asleepBefore(d));
+}

@@ -114,4 +114,14 @@ void emptySlot(Bar& bar, int slot) {
     bar.levels[size_t(slot)] = 0;
 }
 
+bool BarOwner::cameIn(bool world, const std::string& name) {
+    if (!world) {  // the login screens: the game reads its F-row anew at the next entry
+        of_.clear();
+        return false;
+    }
+    if (name.empty() || name == of_) return false;
+    of_ = name;
+    return true;
+}
+
 }  // namespace uagfx::hotbar

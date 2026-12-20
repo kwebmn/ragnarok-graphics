@@ -43,6 +43,17 @@ std::vector<std::string> archiveOrder(const std::vector<std::string>& files, con
     return out;
 }
 
+std::vector<std::string> readerArchives(const std::vector<std::string>& files, const std::vector<std::string>& dataIni,
+                                        bool updatesOnly) {
+    return archiveOrder(files, updatesOnly ? std::vector<std::string>{} : dataIni);
+}
+
+bool Misses::known(const std::string& name) const { return names_.count(lookupKey(name)) != 0; }
+
+void Misses::add(const std::string& name) {
+    if (names_.size() < kMissesKept) names_.insert(lookupKey(name));
+}
+
 void Index::add(int archive, const std::vector<std::string>& names) {
     for (const std::string& n : names) hits_.emplace(lookupKey(n), Hit{archive, n});
 }

@@ -176,3 +176,25 @@ TEST(npc_talk_keeps_its_top_between_steps) {
     st = npctalk::Steady{};
     CHECK_EQ(npctalk::topOf(st, 600, 90), 510);
 }
+
+// 3.0.27-beta.40 (R-6KZVVN: «текст 3333 допомоги:) Пасхалочка у гіда Пронтери»): a script hides words in white on the
+// game's white window (the guide's «^FFFFFF33333^000000») - our dark window showed them; nothing of them shown now, in
+// the menu's options too (a colour begun goes on in the next ones, as the game's list keeps it)
+TEST(npc_talk_drops_the_words_a_script_hides_in_white) {
+    const auto shown = [](const std::vector<npctalk::Run>& runs) {
+        std::string all;
+        for (const npctalk::Run& r : runs) all += r.text;
+        return all;
+    };
+    const std::vector<npctalk::Run> runs = npctalk::colours("Ask the ^FFFFFF33333^000000guide", 0xEEF2F8);
+    CHECK_EQ(shown(runs), std::string("Ask the guide"));
+    CHECK(runs.size() == 2 && runs[1].rgb == 0xEEF2F8u);
+    const std::vector<npctalk::Run> hidden = npctalk::colours("^ffffffco", 0xEEF2F8);  // all of it hidden
+    CHECK(hidden.size() == 1 && hidden[0].text.empty());
+    CHECK_EQ(shown(npctalk::colours("^FFFFFEnear white^FFFFFF", 0xEEF2F8)), std::string("near white"));
+    const auto options = npctalk::optionRuns({"^FFFFFFsecret", "still hidden", "^FF0000Red", "Go"}, 0xEEF2F8);
+    CHECK(options.size() == 4);
+    CHECK(shown(options[0]).empty() && shown(options[1]).empty());
+    CHECK_EQ(shown(options[2]), std::string("Red"));
+    CHECK(options[3].size() == 1 && options[3][0].text == "Go" && options[3][0].rgb == 0xFF0000u);
+}

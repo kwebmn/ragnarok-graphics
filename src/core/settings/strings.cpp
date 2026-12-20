@@ -8693,16 +8693,16 @@ constexpr Entry kTexts[] = {
      "вместо ошибки игры Failed to connect to Server."},
     {Text::ConnEntryPause, "Pause after a failed entry", "Пауза після невдалого входу", "Пауза после неудачного входа"},
     {Text::ConnEntryPauseHint,
-     "If getting onto a map failed, the next character selection waits until the server has forgotten that attempt "
-     "(two to five minutes, a countdown over the game; also after the game is closed and opened again) - straight "
+     "If getting onto a map failed, the next character selection waits until the server has let that attempt go "
+     "(up to half a minute, a countdown over the game; also after the game is closed and opened again) - straight "
      "away it would fail again. Opened again within half a minute of closing, the first selection waits out that "
      "half minute: the server is still saving the closed session.",
-     "Якщо вхід на карту зірвався, наступний вибір персонажа чекає, доки сервер забуде ту спробу (від двох до п'яти "
-     "хвилин, відлік над грою; і після закриття й нового запуску гри), — одразу він знову не вдався б. Якщо гру "
+     "Якщо вхід на карту зірвався, наступний вибір персонажа чекає, доки сервер відпустить ту спробу (до пів "
+     "хвилини, відлік над грою; і після закриття й нового запуску гри), — одразу він знову не вдався б. Якщо гру "
      "відкрили знову за пів хвилини після закриття, перший вибір чекає ці пів хвилини: сервер ще зберігає закриту "
      "сесію.",
-     "Если вход на карту сорвался, следующий выбор персонажа ждёт, пока сервер забудет ту попытку (от двух до пяти "
-     "минут, отсчёт над игрой; и после закрытия и нового запуска игры), — сразу он снова бы не удался. Если игру "
+     "Если вход на карту сорвался, следующий выбор персонажа ждёт, пока сервер отпустит ту попытку (до полуминуты, "
+     "отсчёт над игрой; и после закрытия и нового запуска игры), — сразу он снова бы не удался. Если игру "
      "открыли снова в течение полуминуты после закрытия, первый выбор ждёт эти полминуты: сервер ещё сохраняет "
      "закрытую сессию."},
     {Text::ConnEntryWait, "Onto the map in {1}: the server has not let go of the last entry yet",
