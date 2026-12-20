@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.41 (R-XAEE5X «какаято лажа с мостом»: from pay_fild01 Payon's real bridge laid on the field's
+        // grass past its gate as the next two spans of the field's own): a neighbour's span wholly over our map no
+        // span of ours
+        {"one_bridge_by_payon_27b41", "3.0.27-beta.41", "view3d.seams_by_portals",
+         {"3D view: one bridge at Payon's south gate (pay_fild01)", "3D-режим: один міст біля південних воріт Пайона (pay_fild01)",
+          "3D-режим: один мост у южных ворот Пайона (pay_fild01)"},
+         {"@warp pay_fild01 334 352, the 3D view: south of the gate (the field's side) only grass — no second bridge "
+          "deck lying on it, no grass flickering through boards; the field's own bridge and gate north of you as before. "
+          "Then walk into Payon: at its south gate one bridge, no second deck over it or sticking out of the ground.",
+          "@warp pay_fild01 334 352, 3D-режим: на південь від воріт (з боку поля) лише трава — жодного другого настилу "
+          "мосту на ній, трава не мерехтить крізь дошки; власні міст і ворота поля на північ від вас — як були. Потім "
+          "зайдіть у Пайон: біля його південних воріт один міст, без другого настилу поверх нього чи з землі.",
+          "@warp pay_fild01 334 352, 3D-режим: к югу от ворот (со стороны поля) только трава — никакого второго "
+          "настила моста на ней, трава не мерцает сквозь доски; свои мост и ворота поля к северу от вас — как были. "
+          "Потом зайдите в Пайон: у его южных ворот один мост, без второго настила поверх него или из земли."}},
         // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
         // priest's skills of the other window): the character's own bar put again at every entry
         {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
