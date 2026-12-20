@@ -111,3 +111,27 @@ TEST(updates_a_missing_palette_stands_in_by_its_sprite) {
     CHECK(!updates::spritePalette(old, pal));
     CHECK(!updates::spritePalette({'X', 'X', 1, 2}, pal));
 }
+
+// 3.0.27-beta.40 (every report's log: «game files: <client>\2026-12-05-server-items.grf cannot be read»): a reader of
+// the updates alone (the interface's shipped markups, uaui) looked for the folder's GRFs beside the game, not in
+// updates\ - the same paths and order as a whole reader's, without DATA.INI's
+TEST(updates_a_reader_of_the_updates_alone_looks_in_their_folder) {
+    const std::vector<std::string> files = {"2026-09-01.grf", "2026-10-25.grf"};
+    const std::vector<std::string> data = {"uaro.grf", "data.grf"};
+    const std::vector<std::string> alone = {"updates\\2026-10-25.grf", "updates\\2026-09-01.grf"};
+    CHECK(updates::readerArchives(files, data, true) == alone);
+    CHECK(updates::readerArchives(files, data, false) == updates::archiveOrder(files, data));
+    CHECK(updates::readerArchives({}, data, true).empty());
+}
+
+// 3.0.27-beta.40 (R-PE3AWJ: «ResourceError : Can't find file izlude.rsw» from the game while the driver read it from
+// the same data.grf): the names the game failed to read and the driver's own reader did not find either - asked once,
+// as the game asks (case, '/'), at most kMissesKept of them
+TEST(updates_misses_asked_once) {
+    updates::Misses m;
+    CHECK(!m.known("data\\izlude.rsw"));
+    m.add("data\\Izlude.rsw");
+    CHECK(m.known("DATA/izlude.RSW"));
+    for (size_t i = 0; i < updates::kMissesKept + 10; ++i) m.add("data\\x" + std::to_string(i) + ".spr");
+    CHECK(m.size() <= updates::kMissesKept);
+}

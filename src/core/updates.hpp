@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace uagfx::updates {
@@ -20,6 +21,11 @@ std::vector<std::string> lookupOrder(std::vector<std::string> files);
 // The archives the driver's own readers look in after the loose files: the folder's GRFs (as lookupOrder, with the
 // folder before them), then DATA.INI's in their order
 std::vector<std::string> archiveOrder(const std::vector<std::string>& files, const std::vector<std::string>& dataIni);
+// The archives a reader looks in: all of them (archiveOrder), or the folder's GRFs alone (`updatesOnly`). 3.0.27-beta.40
+// (every report's log: «game files: <client>\2026-12-05-server-items.grf cannot be read»): the updates-only reader
+// (the interface's shipped markups, uaui) looked for them beside the game - by the folder now, as a whole reader's
+std::vector<std::string> readerArchives(const std::vector<std::string>& files, const std::vector<std::string>& dataIni,
+                                        bool updatesOnly);
 
 // 3.0.18-beta.251 (R-NGSWJM; the castles' crash «не можу попасти в замок», R-FPT4KM): uaRO.exe reads each archive
 // through one window of it (FUN_00510c20: 512 MB, halved while that fails - 256 MB here) and maps another for a file
@@ -58,6 +64,21 @@ public:
 
 private:
     std::unordered_map<std::string, Hit> hits_;
+};
+
+// 3.0.27-beta.40 (R-PE3AWJ: «ResourceError : Can't find file izlude.rsw» - the game failed to read the map while the
+// driver read it from the same data.grf): a file the game's own read did not give is asked of the driver's reader of
+// the client's archives (win/updates_hook); the names that reader has not either kept, by lookupKey, so that each is
+// asked once - at most kMissesKept of them
+constexpr size_t kMissesKept = 4096;
+class Misses {
+public:
+    bool known(const std::string& name) const;
+    void add(const std::string& name);
+    size_t size() const { return names_.size(); }
+
+private:
+    std::unordered_set<std::string> names_;
 };
 
 }  // namespace uagfx::updates

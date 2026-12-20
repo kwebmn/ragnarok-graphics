@@ -46,4 +46,20 @@ using Owns = std::map<std::string, Own>;
 Owns parseOwns(const std::string& text);  // a line it cannot read skipped
 std::string ownsText(const Owns& owns);
 
+// Whose own bar stands in the game's (3.0.11-beta.78), as the frames see the game: a character's own bar is put when
+// it comes in. 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in
+// with the priest's skills of the other window): the game reads its F-row again at each entry, from the registry all
+// its windows share - forgotten at the login screens, the same character's own bar put again at its next entry
+class BarOwner {
+public:
+    // Once a frame: in the world with the character's name ("" not read yet), or not in it (the login screens). True:
+    // the character came in - its own bar to put
+    bool cameIn(bool world, const std::string& name);
+    const std::string& name() const { return of_; }
+    void forget() { of_.clear(); }
+
+private:
+    std::string of_;
+};
+
 }  // namespace uagfx::hotbar

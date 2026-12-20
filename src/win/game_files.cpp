@@ -157,7 +157,10 @@ bool openShared(const std::string& path, grf::Archive& out, std::string& why) {
 // The archives a reader of `dir` looks in (as Reader::read lists them): their paths and whether a GRF
 std::vector<std::pair<std::string, bool>> archivePaths(const std::string& dir, bool updatesOnly) {
     std::vector<std::pair<std::string, bool>> out;
-    for (const std::string& file : updatesOnly ? updateFiles(dir) : archives(dir)) {
+    // 3.0.27-beta.40: the updates-only reader's GRFs in updates\ (they were looked for beside the game)
+    const std::vector<std::string> files = updateFiles(dir);
+    for (const std::string& file :
+         updates::readerArchives(files, updatesOnly ? std::vector<std::string>{} : dataArchives(dir), updatesOnly)) {
         const std::string ext = lower(file.size() > 4 ? file.substr(file.size() - 4) : "");
         if (ext != ".grf" && ext != ".zip" && ext != ".gpf") continue;
         out.emplace_back(file.find(':') != std::string::npos ? file : dir + "\\" + file, ext != ".zip");

@@ -113,6 +113,9 @@ struct Drop {
 // computer itself (127.x.x.x) - a relay between the game and the servers, such as OpenKore's XKore: the drop is the
 // relay's, not ours to send
 bool throughLocalRelay(const Drop& d);
+// 3.0.27-beta.40 (R-UBKY32: the computer asleep 13 min 24 s before the drop; the owner's «делай» 20.12): the computer
+// slept kCauseFromMs or more in the pause before the drop - the sleep ended the connection, no report sent
+bool asleepBefore(const Drop& d);
 
 // 3.0.26-beta.26: the part of the drop's pause the computer was awake (all of it, its sleep not known) - the part the
 // caller asks its watchers about (from kCauseFromMs)

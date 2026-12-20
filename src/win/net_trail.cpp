@@ -342,6 +342,19 @@ void tell(State& st, const nettrail::Drop& dropped) {
         LOG_INFO("net trail: not sent - the server's nightly restart (03:00-03:04 Kyiv time)");
         return;
     }
+    // 3.0.27-beta.40 (R-ZX92TD, the reports 20.12; the owner's «делай»): the server's notice «another one logged in
+    // with this account» (code 2) by a login of another computer too (this one's own windows told above) - the box's
+    // words say so, a report adds nothing
+    if (reconnect::causeOf(d) == reconnect::Cause::OtherLogin) {
+        LOG_INFO("net trail: not sent - the server's notice 2: another one logged in with this account");
+        return;
+    }
+    // 3.0.27-beta.40 (R-UBKY32: the computer asleep 13 min 24 s before the drop): the sleep ended the connection
+    if (nettrail::asleepBefore(d)) {
+        LOG_INFO("net trail: not sent - the computer slept %.1f s in the pause before the drop",
+                 double(d.sleptMs) / 1000.0);
+        return;
+    }
     ++st.reports;
     if (!st.on) {
         LOG_INFO("net trail: not sent - [report] disconnects is off");

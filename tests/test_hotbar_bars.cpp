@@ -63,3 +63,20 @@ TEST(hotbar_bars_swap_and_empty) {
     hotbar::emptySlot(b, hotbar::kBarSlots);
     CHECK(b == same);
 }
+
+// 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
+// priest's skills from the other window): the game reads its F-row again at each entry, from the registry all its
+// windows share; the character's own bar is put back at every entry, the same character's after the login screens too
+TEST(hotbar_bars_own_bar_put_again_after_the_login_screens) {
+    hotbar::BarOwner o;
+    CHECK(!o.cameIn(true, ""));  // its name not read yet
+    CHECK(o.cameIn(true, "Sniper"));
+    CHECK_EQ(o.name(), std::string("Sniper"));
+    CHECK(!o.cameIn(true, "Sniper"));  // still in: nothing to put
+    o.cameIn(false, "");               // back at the character selection
+    CHECK(o.name().empty());
+    CHECK(o.cameIn(true, "Sniper"));  // the same one again: its own bar put again
+    CHECK(o.cameIn(true, "Priest"));  // another one
+    o.forget();
+    CHECK(o.cameIn(true, "Priest"));
+}
