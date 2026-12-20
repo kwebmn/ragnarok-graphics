@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.27-beta.40 — what's new · 2026-12-20
+
+- Fixed: with several game windows, a character back from the character selection could come in with the F-row skills of the character in another window. The game reads its F-row again at every entry, from the registry all its windows share. Now the character's own bar is put again at every entry, the same character's too.
+- Fixed: the NPC talk window showed words a script hides in white on the game's white window (for example «33333» and «co» in the Prontera guide's words). Now such words are not shown, neither in the text nor in the menu's options. Alt+O → «The new interface» → «Talk with NPCs».
+- Changed: after a failed entry onto a map the next character selection waits up to half a minute (two to five minutes before). Since 17.11 the server lets the last attempt go by itself within seconds (19.12: 4.5 s on average, 12 s the longest), so the long pause only stood in the way: a player saw a countdown of four and a half minutes. Alt+O → «Game» → «Pause after a failed entry».
+- Fixed: the interface's files from the administrator's update GRFs (the updates\ folder) were never read - the driver looked for those GRFs beside the game, not in updates\ (every report's log had «game files: ...server-items.grf cannot be read»).
+- New: when the game cannot read a file from its own archives (as «Can't find file izlude.rsw» for one player, with the file in their data.grf), the driver gives it its own copy of the same file and writes the reason to its log, with the game's free memory.
+- Changed: a drop after the computer slept (5 s or more in the pause before it) and a drop with the server's words «someone logged in with this account» (code 2) send no automatic report any more - the game's window tells the reason anyway.
+
 # uaRO Graphics 3.0.27-beta.39 — what's new · 2026-12-18
 
 - Fixed: in the 3D view, round Turtle Island (looking down from alb2trea) light lines along a square showed in the sea. It was the island map's frame: it was laid only 20 under the water, a shallow ridge over the deep bed, its picture seen through the clear water. Now land by the edges of sea and lake maps that is laid under the water lies on the bed beside it - as deep and in the same picture, no ridges or strips under the water. Alt+O → «3D view» → «Sky and horizon» → «Neighbouring maps up close».
