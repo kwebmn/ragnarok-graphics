@@ -8,6 +8,40 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
+        // priest's skills of the other window): the character's own bar put again at every entry
+        {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
+         {"F-row: back from the character selection with its own skills (two windows)",
+          "F-ряд: після вибору персонажа — зі своїми навичками (два вікна)",
+          "F-ряд: после выбора персонажа — со своими навыками (два окна)"},
+         {"Two game windows, two characters with different skills on the F-row: A in the first window, B in the "
+          "second. In the first window Esc → «Character select», enter with A again: the F-row has A's own skills, not "
+          "B's. The same with B in the second window.",
+          "Два вікна гри, два персонажі з різними навичками на F-ряду: A в першому вікні, B у другому. У першому вікні "
+          "Esc → «Вибір персонажа», зайдіть знову за A: на F-ряду навички A, не B. Так само з B у другому вікні.",
+          "Два окна игры, два персонажа с разными навыками на F-ряду: A в первом окне, B во втором. В первом окне "
+          "Esc → «Выбор персонажа», зайдите снова за A: на F-ряду навыки A, не B. То же с B во втором окне."}},
+        // 3.0.27-beta.40 (R-6KZVVN: «текст 3333 допомоги:) Пасхалочка у гіда Пронтери»): the words a script hides in
+        // white on the game's white window not shown in ours
+        {"npc_white_words_hidden_27b40", "3.0.27-beta.40", "interface.npc_talk",
+         {"NPC window: no «33333» in the Prontera guide's words", "Вікно NPC: без «33333» у словах гіда Пронтери",
+          "Окно NPC: без «33333» в словах гида Пронтеры"},
+         {"@warp prontera 154 183, talk to the Guide in the middle of the town (the same at each gate): «If you have "
+          "questions or need help finding something in the city...» - no «33333» and no «co» in the words.",
+          "@warp prontera 154 183, поговоріть із гідом у центрі міста (такий самий біля кожної брами): «If you have "
+          "questions or need help finding something in the city...» — без «33333» і без «co» у словах.",
+          "@warp prontera 154 183, поговорите с гидом в центре города (такой же у каждых ворот): «If you have "
+          "questions or need help finding something in the city...» — без «33333» и без «co» в словах."}},
+        // 3.0.27-beta.40 (R-UBKY32: the computer asleep 13 min 24 s before the drop): no report of a drop after a sleep
+        {"net_no_report_after_sleep_27b40", "3.0.27-beta.40", "report.disconnects",
+         {"The computer slept: the dropped connection sends no report", "Комп'ютер спав: обрив без звіту",
+          "Компьютер спал: обрыв без отчёта"},
+         {"In the game, put the computer to sleep for two minutes or longer, then wake it: the game says the connection "
+          "was lost - and no new «disconnect» report from this computer comes to the site.",
+          "У грі переведіть комп'ютер у сплячий режим на дві хвилини чи довше, потім розбудіть: гра скаже, що "
+          "з'єднання втрачено, — і нового звіту «обрив» з цього комп'ютера на сайт не приходить.",
+          "В игре переведите компьютер в спящий режим на две минуты или дольше, потом разбудите: игра скажет, что "
+          "соединение потеряно, — и нового отчёта «обрыв» с этого компьютера на сайт не приходит."}},
         // 3.0.27-beta.39 (F21, alb2trea from above: light lines round Turtle Island's square of sea - tur_dun01's
         // makers' frame laid 20 under its water, a ridge 45 over its bed): the frame laid on the bed beside it
         {"near_ring_frame_on_bed_27b39", "3.0.27-beta.39", "view3d.near_maps",
