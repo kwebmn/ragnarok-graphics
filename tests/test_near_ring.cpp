@@ -675,6 +675,31 @@ TEST(near_ring_steps_with_no_wall_closed) {
     CHECK_EQ(made, size_t(3));
 }
 
+// 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge, its bank not stitched to pay_fild01's river - a cliff 15-75
+// high along the seam over the field's healed river bed): a wall beside a cell `prefer`s (the held piece's) of its
+// picture
+TEST(near_ring_steps_closed_with_the_preferred_picture) {
+    gnd::Ground g;
+    g.width = 2, g.height = 2, g.zoom = 10.0f;
+    gnd::Cell bed;
+    bed.top = 1;
+    bed.front = bed.right = -1;
+    for (float& v : bed.h) v = 17.0f;  // a river's bed (ours healed)
+    g.cells.assign(4, bed);
+    gnd::Cell& bank = g.cells[2];  // (0, 1): the town's bank 50 over it
+    for (float& v : bank.h) v = -33.0f;
+    bank.top = 5;
+    std::vector<uint8_t> prefer(4, 0);
+    prefer[2] = 1;
+    gnd::Ground plain = g;
+    CHECK_EQ(nearring::closeSteps(g, 0.5f, &prefer), size_t(2));
+    CHECK_EQ(g.cells[0].front, int32_t(5));  // (0, 0) - (0, 1): the bank's own picture
+    CHECK_EQ(g.cells[2].right, int32_t(5));  // (0, 1) - (1, 1): the bank's again
+    CHECK_EQ(nearring::closeSteps(plain, 0.5f), size_t(2));
+    CHECK_EQ(plain.cells[0].front, int32_t(1));  // none preferred: the near one's as before
+    CHECK_EQ(plain.cells[2].right, int32_t(5));
+}
+
 // 3.0.24-beta.99 (the desktop check 30.11: a dashed dark line along payon's river seam - the game's water waves at
 // its edge, the neighbour's flat beside it, a slit opening where the wave dips): a neighbour's water cells touching
 // our map one quad each - a corner at every cell's on the seam, for the renderer to wave them as the game's
@@ -1906,6 +1931,28 @@ TEST(near_ring_stitch_tells_the_moves) {
     CHECK(std::fabs(mean - (-40.0f + moved[5 * 40 + 21])) < 1e-3f);  // the cell's mean moved by it
     CHECK_EQ(nearring::cellOf(m, ours, 115.0f, -45.0f), long(5 * 40 + 21));  // x 115: cell 21, z -45: row 5
     CHECK_EQ(nearring::cellOf(m, ours, 115.0f, 250.0f), -1L);
+}
+
+// 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge over pay_fild01's river - the landing stitch sank its bank
+// into the river from the field's edge, the bridge's end over the water): a piece held is not stitched, its ground as
+// placed; the others eased as before
+TEST(near_ring_stitch_leaves_the_held) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground east = flat(20, 20, -40.0f, "grass.bmp", 200);
+    const gnd::Ground north = flat(20, 20, -40.0f, "grass.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}, {&north, 0.0f, 40.0f, 0.0f}});
+    CHECK(m.ox == 0 && m.oy == 0 && m.g.width == 40 && m.g.height == 40);
+    std::vector<float> moved;
+    const std::vector<uint8_t> held = {1, 0};
+    nearring::stitch(m, 8, &moved, &held);
+    CHECK(std::fabs(at(m, 20, 5).h[0] + 40.0f) < 1e-4f);  // the held one's corner on the seam: its own
+    CHECK(std::fabs(at(m, 22, 5).h[3] + 40.0f) < 1e-4f);
+    CHECK(std::fabs(moved[5 * 40 + 21]) < 1e-6f);
+    CHECK(at(m, 5, 22).h[0] > -20.0f && at(m, 5, 22).h[0] < 0.0f);  // the other one eased
+    CHECK(moved[22 * 40 + 5] > 10.0f);
+    nearring::Merged plain = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}, {&north, 0.0f, 40.0f, 0.0f}});
+    nearring::stitch(plain, 8);  // none held: both
+    CHECK(at(plain, 22, 5).h[0] > -20.0f && at(plain, 22, 5).h[0] < 0.0f);
 }
 
 // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring in the 3D view always,

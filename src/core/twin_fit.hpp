@@ -11,11 +11,14 @@
 #include <string>
 #include <vector>
 
+#include "core/gnd.hpp"
+
 namespace uagfx::twinfit {
 
 struct Model {
     std::string key;            // its file's, as nearring::fileKey makes it
     float x = 0, y = 0, z = 0;  // its place in its own map's world (the .rsw's; up is -y)
+    float turn[3] = {0, 0, 0};  // 3.0.27-beta.42: its turn (the .rsw's, degrees) - bridgeFit's twins turned alike
 };
 
 constexpr float kReach = 400.0f;      // the copy looked for this far round the town's place now (units, each way)
@@ -44,5 +47,23 @@ struct Fit {
 // same file, their places apart by it - within kNear), the medians of their offsets and heights; found when there are
 // kTwins, kLevelShare of them at one height, and of kFiles within kMost (of kFewFiles within kMostFew)
 Fit fit(const std::vector<Model>& field, const std::vector<Model>& town, float townX, float townZ);
+
+// 3.0.27-beta.42 (R-B5FYPU, the owner on pay_fild01 20.12 «мост порезаный»: the field's bridge ended over the river at
+// its edge, Payon's bank 4-5 cells past it; the warps pay_fild01 (333,360) -> payon (122,31) and back land on the two
+// ends of the bridge, so the landing rule put Payon 32 GAT cells south of the field's copy of its bridge - two spans
+// of 다리.rsm, exact twins of Payon's, too few for fit): a town by a field placed by its bridge - the field's models
+// standing over its water (overWater) with twins in the town: the same file, turned alike (each axis within
+// kBridgeTurn, a whole round aside; the scale aside - the field's spans narrower, one of Payon's mirrored). The
+// offset with the most of them (each of the field's models once, within kBridgeNear of it), kBridgeTwins at the
+// least, no other as many (a guess: a row of posts), within kReach; their heights within kLevel of their median.
+// The census over the world sheet's 181 maps (956 pairs, the landing rule and fit as the game): pay_fild01 and Payon
+// alone, both ways (Payon 0, +160 from the field)
+constexpr size_t kBridgeTwins = 2;
+constexpr float kBridgeNear = 2.0f;  // units, each way
+constexpr float kBridgeTurn = 1.0f;  // degrees
+Fit bridgeFit(const std::vector<Model>& fieldOverWater, const std::vector<Model>& town, float townX, float townZ);
+// whether (x, z) of a map's world (units, +z north, its middle at 0) lies over its water: the ground's cell there
+// (with a top) deeper than `level` on average (+y down)
+bool overWater(const gnd::Ground& g, float level, float x, float z);
 
 }  // namespace uagfx::twinfit
