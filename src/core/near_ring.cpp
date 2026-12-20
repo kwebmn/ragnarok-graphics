@@ -1932,6 +1932,12 @@ bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float 
     return along >= 0.9f * best;  // within some 25 degrees of its long way: end to end
 }
 
+bool spanInsideOurs(float x, float z, float length, float ourHalfX, float ourHalfZ) {
+    if (!(length > 0.0f)) return false;
+    const float depth = std::min(std::min(x + ourHalfX, ourHalfX - x), std::min(z + ourHalfZ, ourHalfZ - z));
+    return depth > kSpanInside * length;
+}
+
 bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std::string& file) {
     const auto field = [](const std::string& m) { return m.find("fild") != std::string::npos; };
     if (field(ourMap) && field(theirMap)) return false;

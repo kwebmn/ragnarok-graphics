@@ -85,6 +85,15 @@ struct Merged {
 constexpr float kSpanLeast = 0.5f;
 bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float width,
                 const std::vector<std::pair<float, float>>& ours);
+// 3.0.27-beta.41 (R-XAEE5X «какаято лажа с мостом»: from pay_fild01 Payon's real south bridge - the landing rule
+// (core/world_place) lays the town's south 70 rows under the field's painted copy of its moat, its real bridge 32 cells
+// south of the field's own - kept as our bridge's next two spans at its height, the deck flush with the grass past the
+// gate; the census /root/.claude/jobs/1fd93be3/tmp/bridge/spancensus.cpp, 181 maps: 151 spans kept, 58 over the map's
+// own ground, 48 of them wholly): a neighbour's span at (x, z) (our places, our middle at 0) of its long way `length`,
+// its middle deeper in our ground (its half sizes ourHalfX, ourHalfZ) than half its length - wholly over ours: no next
+// span of ours (its border past its portal under ours, our own piece drawn there); one across our edge still may be
+constexpr float kSpanInside = 0.5f;  // of its length
+bool spanInsideOurs(float x, float z, float length, float ourHalfX, float ourHalfZ);
 // 3.0.24-beta.103 (the owner's frame, payon's south bridge: its halves overlapping, the neighbour's lower): a seam copy
 // kept (seamGoesOn) at the height of the nearest of our places it goes on from (heights: each place's); none - `own`
 float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>>& places,

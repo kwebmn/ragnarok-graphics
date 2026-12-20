@@ -492,6 +492,23 @@ TEST(near_ring_a_seams_copy_that_goes_on) {
     CHECK(!nearring::seamGoesOn(-140.0f, -940.0f, 0.0f, 1.0f, 100.0f, 40.0f, {}));    // none of ours
 }
 
+// 3.0.27-beta.41 (R-XAEE5X «какаято лажа с мостом»: from pay_fild01 Payon's real south bridge - placed by the landing
+// rule 32 cells south of the field's copy of it, over the field's own land past its gate - kept as our bridge's next
+// two spans at its height, the deck flush with the grass; from Payon the field's two spans inside the town): a span
+// whose middle lies deeper in our ground than half its length - wholly over ours - no next span of ours
+TEST(near_ring_a_span_wholly_over_ours_no_next_span) {
+    // pay_fild01 (200 x 200 cells of 10): Payon's two spans of 100 at GAT y 340 and 360, ours ends at y 400
+    CHECK(nearring::spanInsideOurs(670.0f, 700.0f, 100.0f, 1000.0f, 1000.0f));
+    CHECK(nearring::spanInsideOurs(670.0f, 800.0f, 100.0f, 1000.0f, 1000.0f));
+    CHECK(!nearring::spanInsideOurs(670.0f, 980.0f, 100.0f, 1000.0f, 1000.0f));   // across our edge: on the seam
+    CHECK(!nearring::spanInsideOurs(670.0f, 1040.0f, 100.0f, 1000.0f, 1000.0f));  // past our edge
+    CHECK(!nearring::spanInsideOurs(960.0f, 0.0f, 100.0f, 1000.0f, 1000.0f));     // by the east edge: on the seam
+    // Payon (150 x 180 cells): R-B5URTU's next span past its south edge kept as before; the field's spans inside it not
+    CHECK(!nearring::spanInsideOurs(-140.0f, -940.0f, 100.0f, 750.0f, 900.0f));
+    CHECK(nearring::spanInsideOurs(-140.0f, -690.0f, 100.0f, 750.0f, 900.0f));
+    CHECK(!nearring::spanInsideOurs(0.0f, 0.0f, 0.0f, 750.0f, 900.0f));  // no length: none
+}
+
 // 3.0.27-beta.21 (.20 checked on TestHD: from gef_fild07 Geffen's wall still down to its battlements - with the town
 // placed onto the field's copy (.19) each of the copy's walls stands on its twin, 0 off: «along» 0 >= 0.9 x 0 made it
 // the next span of itself, 18 copies kept, the copy's hull 8 cells short of the edge, its floor lost and with it the
