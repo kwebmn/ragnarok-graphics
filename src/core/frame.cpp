@@ -122,13 +122,21 @@ void FrameRecord::dropCommand(size_t index) {
 }
 
 size_t FrameRecord::dropInterface() {
-    const size_t before = commands_.size();
-    commands_.erase(std::remove_if(commands_.begin(), commands_.end(),
-                                   [this](const Command& c) {
-                                       return c.type == Cmd::Draw && states_[draws_[c.index].state].ui;
-                                   }),
-                    commands_.end());
-    return before - commands_.size();
+    size_t out = 0, kept = 0;
+    bool placed = false;
+    for (const Command& c : commands_) {
+        const bool ofIt = c.type == Cmd::Draw && states_[draws_[c.index].state].ui;
+        if (ofIt) {
+            DrawCmd& d = draws_[c.index];
+            out += d.vertexCount > 0 ? 1 : 0;
+            if (placed) continue;
+            placed = true;  // 3.0.27-beta.44: the first one's place, a draw of no corners
+            d.vertexCount = d.indexCount = 0;
+        }
+        commands_[kept++] = c;
+    }
+    commands_.resize(kept);
+    return out;
 }
 
 size_t FrameRecord::firstInterface() const {
