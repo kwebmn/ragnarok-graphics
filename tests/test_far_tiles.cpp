@@ -124,6 +124,25 @@ TEST(far_tiles_a_black_tint_their_picture_untinted) {
         CHECK(px == 0xFF336699u);
 }
 
+// 3.0.27-beta.44 (gef_fild10, pay_fild10: the makers' border #323232, not black - a thin dark line along the seam of
+// two next maps): the makers' border of a next map (outskirts::makersBorderOf) - its picture as it is too; the same
+// colour elsewhere on it (a shade painted on its land) kept
+TEST(far_tiles_the_makers_dark_border_untinted) {
+    gnd::Ground g = plainGround(40, 40, 0xFFFFFFFFu);
+    gnd::Surface grey = g.surfaces[0];
+    grey.color = 0xFF323232u;
+    g.surfaces.push_back(grey);
+    for (int y = 0; y < 40; ++y) g.cells[size_t(y * 40 + 1)].top = 1;  // its second column
+    for (int y = 18; y < 22; ++y)
+        for (int x = 18; x < 22; ++x) g.cells[size_t(y * 40 + x)].top = 1;
+    const std::vector<std::vector<uint32_t>> levels = {std::vector<uint32_t>(4, 0xFF336699u)};
+    const std::vector<fartiles::Source> sources = {sourceOf(g, 0, 0, levels, 2)};
+    for (const uint32_t px : fartiles::bake(sources, 0, 0, 4, 8, [](float, float) { return 0xFF00FF00u; }))
+        CHECK(px == 0xFF336699u);
+    for (const uint32_t px : fartiles::bake(sources, 19, 19, 1, 2, [](float, float) { return 0xFF00FF00u; }))
+        CHECK(channel(px, 2) < 0x40);
+}
+
 // past their edge (a hole of the sheet, the ring's land), or on a cell of theirs with no picture (their outer rows
 // none, the makers' black past healFiller's reach - cmd_fild06/07's seam a brown line), within kReachOut the nearest
 // cell of theirs with one, its picture mirrored a cell over (prepare) - no line of the plain colour in their land

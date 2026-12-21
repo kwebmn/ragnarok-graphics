@@ -737,21 +737,25 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y) {
 
 namespace {
 
-// a cell of an ordinary picture (not a filler's) blackened by its surface's colour (each channel kBlackMost at most);
-// `filler`: of a filler's instead (its own rule: fillerCell)
-bool blackCell(const gnd::Ground& g, int x, int y, bool filler = false) {
-    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+// the brightest channel of a cell's surface's colour - of an ordinary picture's (`filler`: of a filler's instead, its
+// own rule: fillerCell); -1 the other's, no top, off the map
+int brightestOf(const gnd::Ground& g, int x, int y, bool filler = false) {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return -1;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
-    if (at >= g.cells.size()) return false;
+    if (at >= g.cells.size()) return -1;
     const gnd::Cell& c = g.cells[at];
-    if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
+    if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return -1;
     const gnd::Surface& s = g.surfaces[size_t(c.top)];
     if (filler != (s.texture >= 0 && size_t(s.texture) < g.textures.size() &&
                    fillerTexture(g.textures[size_t(s.texture)])))
-        return false;
-    for (const int shift : {16, 8, 0})
-        if (((s.color >> shift) & 255u) > kBlackMost) return false;
-    return true;
+        return -1;
+    return int(std::max({(s.color >> 16) & 255u, (s.color >> 8) & 255u, s.color & 255u}));
+}
+
+// a cell of an ordinary picture blackened by its surface's colour (each channel kBlackMost at most)
+bool blackCell(const gnd::Ground& g, int x, int y) {
+    const int m = brightestOf(g, x, y);
+    return m >= 0 && m <= int(kBlackMost);
 }
 
 bool byEdge(const gnd::Ground& g, int x, int y) {
@@ -764,9 +768,50 @@ bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
     return byEdge(g, x, y) && blackCell(g, x, y);
 }
 
+std::vector<uint8_t> makersBorderOf(const gnd::Ground& g) {
+    if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
+    const int w = g.width, h = g.height;
+    std::vector<uint8_t> out(size_t(w) * size_t(h), 0);
+    for (int side = 0; side < 4; ++side) {  // west, east, south, north
+        const int along = side < 2 ? h : w, across = side < 2 ? w : h;
+        const auto place = [&](int in, int q, int& x, int& y) {
+            const int deep = side == 1 || side == 3 ? across - 1 - in : in;
+            x = side < 2 ? deep : q, y = side < 2 ? q : deep;
+        };
+        int x = 0, y = 0;
+        for (int in = 0; in < std::min(kBlackEdge, across); ++in) {
+            int all = 0, dark = 0, border = 0;
+            for (int q = 0; q < along; ++q) {
+                place(in, q, x, y);
+                const int m = brightestOf(g, x, y);
+                const bool black = m >= 0 && m <= int(kBlackMost);
+                if (black) out[size_t(y) * size_t(w) + size_t(x)] = 1;
+                if (q < kBlackEdge || q >= along - kBlackEdge) continue;
+                if (black || brightestOf(g, x, y, true) >= 0) ++border;
+                all += g.cells[size_t(y) * size_t(w) + size_t(x)].top >= 0 ? 1 : 0;
+                if (black || m < 0 || m > int(kDarkMost)) continue;
+                int land = -1;
+                for (int k = kBlackEdge; k < kBlackEdge + kBorderLand; ++k) {
+                    place(k, q, x, y);
+                    land = std::max(land, brightestOf(g, x, y));
+                }
+                dark += 2 * m < land ? 1 : 0;
+            }
+            if (!dark || float(dark + border) < kBorderLine * float(all)) continue;
+            for (int q = 0; q < along; ++q) {
+                place(in, q, x, y);
+                const int m = brightestOf(g, x, y);
+                if (m >= 0 && m <= int(kDarkMost)) out[size_t(y) * size_t(w) + size_t(x)] = 1;
+            }
+        }
+    }
+    return out;
+}
+
 std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
     const int w = g.width, h = g.height;
+    const std::vector<uint8_t> border = makersBorderOf(g);
     std::vector<uint8_t> out(size_t(w) * size_t(h), 0);
     std::vector<int> queue;  // the filler's cells, then the black ones reached from them, step by step
     for (int y = 0; y < h; ++y)
@@ -774,7 +819,11 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
             const size_t at = size_t(y) * size_t(w) + size_t(x);
             if (fillerCell(g, o, x, y))
                 out[at] = 1, queue.push_back(int(at));
-            else if (byEdge(g, x, y) && (blackCell(g, x, y) || blackCell(g, x, y, true)))
+            else if (border[at])
+                out[at] = 1;
+            else if (g.cells[at].top < 0)
+                out[at] = kNoGround;
+            else if (const int m = brightestOf(g, x, y, true); byEdge(g, x, y) && m >= 0 && m <= int(kDarkMost))
                 out[at] = 1;  // 3.0.27-beta.43: and the filler's under the water (payon's row 0)
         }
     size_t from = 0;

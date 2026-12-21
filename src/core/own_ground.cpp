@@ -380,7 +380,7 @@ bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float z
     const float fx = x / zoom + float(width) / 2.0f, fz = z / zoom + float(height) / 2.0f;
     if (!(fx >= 0.0f) || !(fz >= 0.0f)) return false;
     const int i = int(fx), j = int(fz);
-    return i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] != 0;
+    return i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] == 1;
 }
 
 bool fillerCorner(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z) {
@@ -389,7 +389,7 @@ bool fillerCorner(const std::vector<uint8_t>& filler, int width, int height, flo
     const float fx = x / zoom + float(width) / 2.0f, fz = z / zoom + float(height) / 2.0f;
     if (!std::isfinite(fx) || !std::isfinite(fz)) return false;
     const long i = std::lround(fx), j = std::lround(fz);  // the corner, as Shading::note finds it
-    return i >= 0 && j >= 0 && i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] != 0;
+    return i >= 0 && j >= 0 && i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] == 1;
 }
 
 bool bandFace(const std::vector<uint8_t>& band, int width, int height, float zoom, const float lo[2], const float hi[2]) {

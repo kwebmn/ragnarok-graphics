@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/outskirts.hpp"
+
 namespace uagfx::fartiles {
 
 int texelsOfCell(float dmin) { return dmin < kNearCells ? kNearTexels : kFarTexels; }
@@ -41,8 +43,10 @@ namespace {
 constexpr unsigned kBlackTint = 8;  // a surface's colour this dark in each channel: black (outskirts::kBlackMost)
 
 // a black surface's colour (3.0.24-beta.155, cmd_fild06's south: 9 rows blackened, healFiller's kBlackEdge 6) the
-// makers' darkened edge, never drawn for a next map - white: its picture as it is
-uint32_t tintOf(const gnd::Surface& sf) {
+// makers' darkened edge, never drawn for a next map - white: its picture as it is. 3.0.27-beta.44: and that of their
+// border not black (Source::border; `cell` of its cells)
+uint32_t tintOf(const Source& s, size_t cell, const gnd::Surface& sf) {
+    if (cell < s.border.size() && s.border[cell]) return 0xFFFFFFFFu;
     const bool black = ((sf.color >> 16) & 255u) <= kBlackTint && ((sf.color >> 8) & 255u) <= kBlackTint &&
                        (sf.color & 255u) <= kBlackTint;
     return black ? 0xFFFFFFFFu : sf.color;
@@ -88,7 +92,7 @@ bool cellColour(const Source& s, int cx, int cy, float fu, float fv, float perCe
     const float down = std::max(std::fabs(sf.v[2] - sf.v[0]), std::fabs(sf.v[1] - sf.v[0])) * float(t->height);
     const float ratio = std::max(across, down) / std::max(perCell, 1e-3f);
     const int level = ratio > 1.0f ? int(std::floor(std::log2(ratio))) : 0;
-    return tinted(sample(*t, u, v, level), tintOf(sf), out);
+    return tinted(sample(*t, u, v, level), tintOf(s, size_t(cy) * size_t(s.g->width) + size_t(cx), sf), out);
 }
 
 bool usable(const Source& s) {
@@ -104,13 +108,15 @@ void prepare(Source& s) {
     const int w = s.g->width, h = s.g->height, r = kReachOut;
     const int ew = w + 2 * r, eh = h + 2 * r;
     s.nearest.assign(size_t(ew) * size_t(eh), -1);
+    s.border = outskirts::makersBorderOf(*s.g);
     std::vector<int32_t> wave;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const Texture* t = nullptr;
             const gnd::Surface* sf = topOf(s, x, y, &t);
             uint32_t mean = 0;  // its picture's last level: its mean - the makers' black none
-            if (!sf || !tinted(t->levels->back().empty() ? 0u : t->levels->back()[0], tintOf(*sf), mean)) continue;
+            const uint32_t last = sf && !t->levels->back().empty() ? t->levels->back()[0] : 0u;
+            if (!sf || !tinted(last, tintOf(s, size_t(y) * size_t(w) + size_t(x), *sf), mean)) continue;
             const int32_t e = int32_t((y + r) * ew + (x + r));
             s.nearest[size_t(e)] = int32_t(y * w + x);
             wave.push_back(e);

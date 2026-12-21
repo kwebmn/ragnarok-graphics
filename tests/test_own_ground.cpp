@@ -642,6 +642,24 @@ TEST(own_ground_corners_past_the_filler_take_the_lands_colour) {
     CHECK(std::find(changed.begin(), changed.end(), 3u) != changed.end());
     CHECK(std::find(changed.begin(), changed.end(), 4u) != changed.end());
     CHECK(channel(s.landColour(4, 0.0f)) < 0xA0);
+    // 3.0.27-beta.44 (moc_fild17: the filler's row between the land and a row with no ground read that one's corner,
+    // taught by nothing - the map's mean by the land's own light): no ground (outskirts::kNoGround) teaches none
+    own_ground::Shading open;
+    open.reset(8, 1, 10.0f);
+    std::vector<uint8_t> edge(8, 0);
+    edge[0] = 2, edge[1] = 1;  // no ground, the filler
+    open.setLand(edge);
+    for (int j = 0; j <= 1; ++j)
+        for (int i = 2; i < 8; ++i) {
+            const auto p = at(i, j);
+            open.note(p.first, p.second, i < 4 ? 0xFFFFFFFFu : 0xFF202020u, true);
+        }
+    CHECK(channel(open.landColour(1, 0.0f)) >= 0xE0);  // the land's by it, white
+    CHECK(channel(open.landColour(0, 0.0f)) >= 0xB0);  // two cells off, on its way to the mean
+    // a vertex of the land's cell on a corner no cell owns still fills it (the game's own colour there)
+    CHECK(own_ground::fillerCorner(edge, 8, 1, 10.0f, -30.0f, -5.0f));   // the filler's: left out
+    CHECK(!own_ground::fillerCorner(edge, 8, 1, 10.0f, -40.0f, -5.0f));  // no ground's: noted
+    CHECK(!own_ground::fillerAt(edge, 8, 1, 10.0f, -35.0f, 0.0f));
     // none told: the mean, as before
     own_ground::Shading plain;
     plain.reset(8, 1, 10.0f);

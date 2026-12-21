@@ -512,6 +512,82 @@ TEST(outskirts_the_black_filler_under_the_water) {
     CHECK(!f[size_t(20 * 50 + 20)]);       // black deep inside
 }
 
+// 3.0.27-beta.44 (TestHD 22.12, moc_fild17's west: a dark band along the seam; gef_fild10's the same): the makers'
+// border isn't always black - #323232 on gef_fild10 and pay_fild10, #202020 on izlu2dun, #0A0A0A on gef_fild04, a cell
+// wide all along an edge (the census of 83 maps: 19 such lines on 9 of them, each 3/4 of its line or more with the
+// black and the filler in it; the shades painted on the land by an edge: 37 % of a line at the most). A line of the
+// edge's cells dark (kDarkMost at the most) under half the land's straight in from it - the border, its dark cells
+// teach no colour; a patch by the edge, a line deeper in, a map dark all over - as they are
+TEST(outskirts_a_dark_line_along_the_edge_is_the_makers_border) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = 50;
+    g.cells.assign(size_t(50 * 50), g.cells[5]);  // all the land: a.bmp, its colour white
+    gnd::Surface grey = g.surfaces[0], shade = g.surfaces[0];
+    grey.color = 0xFF323232u;
+    shade.color = 0xFF1F1F1Fu;
+    g.surfaces.push_back(grey);   // 2
+    g.surfaces.push_back(shade);  // 3
+    const auto put = [&g](int x, int y, int16_t top) { g.cells[size_t(y * 50 + x)].top = top; };
+    for (int y = 0; y < 50; ++y) put(1, y, 2);     // gef_fild10's west: its second column
+    for (int y = 10; y < 25; ++y) put(47, y, 3);   // a cliff's shade by the east edge: 15 of the 38 between the ends
+    for (int x = 8; x < 42; ++x) put(x, 9, 2);     // a line nine rows in
+    const std::vector<uint8_t> f = outskirts::fillerCellsOf(g, outskirts::Options{});
+    CHECK_EQ(f.size(), size_t(50 * 50));
+    if (f.size() != size_t(50 * 50)) return;
+    const auto at = [&f](int x, int y) { return f[size_t(y * 50 + x)] != 0; };
+    CHECK(at(1, 25) && at(1, 6) && at(1, 0) && at(1, 49));  // the line, to its ends
+    CHECK(!at(0, 25) && !at(2, 25));                        // the land each side of it
+    CHECK(!at(47, 15));                                     // the shade
+    CHECK(!at(20, 9));                                      // deeper in
+    // three quarters of a line with the black among it: the rest of it too (moc_fild18's west: 168 black, 8 #202020)
+    gnd::Ground mixed = g;
+    mixed.cells.assign(size_t(50 * 50), g.cells[size_t(25 * 50 + 25)]);
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;
+    mixed.surfaces.push_back(black);  // 4
+    for (int y = 0; y < 50; ++y) mixed.cells[size_t(y * 50 + 1)].top = y % 10 == 5 ? 2 : 4;
+    const std::vector<uint8_t> m = outskirts::fillerCellsOf(mixed, outskirts::Options{});
+    CHECK(m.size() == size_t(50 * 50) && m[size_t(24 * 50 + 1)] && m[size_t(25 * 50 + 1)]);
+    // a map dark all over: its own light, no border
+    gnd::Ground dark = g;
+    for (gnd::Cell& c : dark.cells) c.top = 2;
+    const std::vector<uint8_t> d = outskirts::fillerCellsOf(dark, outskirts::Options{});
+    for (const uint8_t v : d) CHECK_EQ(int(v), 0);
+}
+
+// 3.0.27-beta.44 (moc_fild17: its row 1 BACKSIDE.BMP under the water in #202020, the black one of its ground's picture
+// beside it read that): a filler's picture under the water by the edge as dark as the border teaches no colour, and
+// where the map has no ground at all none does either (kNoGround, not the makers' filler) - the corners beside it read
+// the land's nearest, not the map's mean
+TEST(outskirts_a_dark_wet_filler_and_no_ground_teach_nothing) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = 50;
+    g.cells.assign(size_t(50 * 50), g.cells[5]);  // the land: a.bmp at -20, over the water at 25
+    g.textures.push_back("BACKSIDE.BMP");
+    gnd::Surface dim = g.surfaces[0];
+    dim.texture = 2;
+    dim.color = 0xFF202020u;
+    g.surfaces.push_back(dim);  // 2
+    for (int y = 0; y < 50; ++y) {
+        g.cells[size_t(y * 50 + 0)].top = -1;
+        gnd::Cell& c = g.cells[size_t(y * 50 + 1)];
+        c.top = 2;
+        for (float& h : c.h) h = 50.0f;  // under it
+    }
+    gnd::Cell& deep = g.cells[size_t(25 * 50 + 25)];
+    deep.top = 2;
+    for (float& h : deep.h) h = 50.0f;
+    outskirts::Options wet;
+    wet.water = true;
+    wet.waterLevel = 25.0f;
+    const std::vector<uint8_t> f = outskirts::fillerCellsOf(g, wet);
+    CHECK_EQ(f.size(), size_t(50 * 50));
+    if (f.size() != size_t(50 * 50)) return;
+    CHECK_EQ(int(f[size_t(20 * 50 + 1)]), 1);
+    CHECK_EQ(int(f[size_t(20 * 50 + 0)]), int(outskirts::kNoGround));
+    CHECK(!f[size_t(20 * 50 + 2)] && !f[size_t(25 * 50 + 25)]);  // the land; the same filler deep in the map
+}
+
 // 3.0.24-beta.61 (the near ring): the land left out where a neighbouring map lies (Options::covered, the cells round the
 // map in its own grid) - its chunks there gone, the others as they were
 TEST(outskirts_left_out_where_a_neighbour_lies) {

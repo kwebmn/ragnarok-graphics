@@ -531,6 +531,27 @@ TEST(near_ring_heal_the_blackened_edge) {
     CHECK(walled.cells[size_t(1 * 30 + 3)].front == -1 && walled.cells[size_t(1 * 30 + 3)].right == -1);
 }
 
+// 3.0.27-beta.44 (gef_fild10's west: a dark band along the seam - its second column in #323232, the makers' border as
+// the black one): a dark line of an ordinary picture along an edge healed too, from the land beside it; a filler's
+// under the water by its frame's rule alone (wetFrameOf)
+TEST(near_ring_heal_the_makers_dark_line) {
+    gnd::Ground g = flat(40, 40, -20.0f, "grass.bmp", 200);
+    gnd::Surface grey = g.surfaces[0];
+    grey.color = 0xFF323232u;
+    g.surfaces.push_back(grey);
+    for (int y = 0; y < 40; ++y) {
+        g.cells[size_t(y * 40 + 1)].top = 1;
+        for (float& h : g.cells[size_t(y * 40 + 1)].h) h = -26.0f;
+    }
+    g.cells[size_t(20 * 40 + 37)].top = 1;  // one alone by the east edge
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed, 0.0f), size_t(40));
+    const gnd::Cell& c = g.cells[size_t(20 * 40 + 1)];
+    CHECK(healed[size_t(20 * 40 + 1)] && c.top == 0);  // the grass in its own light
+    for (const float v : c.h) CHECK(std::fabs(v + 20.0f) < 1e-3f);
+    CHECK(!healed[size_t(20 * 40 + 37)] && g.cells[size_t(20 * 40 + 37)].top == 1);
+}
+
 // 3.0.25-beta.43 (payon's south river, the desktop check 11.12 with our water hidden: a black band at the river's end
 // - its row 0 BLACK.BMP under the water (no dry filler: not healed, the real ground's), row 1 the bed blackened by its
 // colour): a healed cell takes a real picture's surface beside it before the wet filler's - the bed's, not the black
@@ -1686,6 +1707,15 @@ TEST(near_ring_the_far_maps_colours) {
     CHECK(fg.at(5000, 5000).albedo[0] < 0.0f);  // off them: none
     pieces[0].means = nullptr;
     CHECK(nearring::farGroundOf(ours, pieces, 80).at(fx + 20, fy + 20).albedo[0] < 0.0f);  // no pictures known
+    // 3.0.27-beta.44: the makers' border along its edge (outskirts::makersBorderOf: gef_fild10's second column in
+    // #323232) no colour of the land's - the corners by it their other cells'
+    gnd::Surface grey = sand.surfaces[0];
+    grey.color = 0xFF323232u;
+    sand.surfaces.push_back(grey);
+    for (int j = 0; j < 40; ++j) sand.cells[size_t(j * 40 + 1)].top = 1;
+    pieces[0].means = &means;
+    const outskirts::FarPoint byBorder = nearring::farGroundOf(ours, pieces, 80).at(fx + 2, fy + 20);
+    CHECK(std::fabs(byBorder.albedo[0] - 0.8f) < 1e-3f && std::fabs(byBorder.albedo[2] - 0.3f) < 1e-3f);
 }
 
 // two next maps side by side: theirs together - their shared edge wholly theirs (no sea between them), only the outer
