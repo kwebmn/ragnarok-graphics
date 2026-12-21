@@ -167,6 +167,26 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         CpuTime t(cpuPartTicks[kCpuGameModels]);
         if (!drawGameModelsAlone()) return;
     }
+    // 3.0.24-beta.66 (the full check 29.11, the laptop at gef_fild07 341,181: the 3D view high over the map's east edge
+    // looking out - black; .65's line: 438 draws, none of the game's ground, the own ground's ring drawn, no sky):
+    // none of the game's map in sight, and its ground was the one sign of a world - the sky and the haze never came,
+    // the ring stood in the map's fog (black there). A 3D picture with the camera known and the own ground or its
+    // ring drawn is a world: its passes go as on a picture with the game's ground. 3.0.27-beta.43: known at its first
+    // blended draw already - the passes go before the water
+    if (!inner && (s.ui || s.blend) && !groundDrawn && ownState.drawn && camera::wideView() && viewToWorldValid) {
+        groundDrawn = true;
+        if (worldAloneSkyMap != mapName) {
+            worldAloneSkyMap = mapName;
+            LOG_INFO("3D view: %s - none of the game's ground in sight; the sky and the world's passes over ours",
+                     mapName.c_str());
+        }
+    }
+    // 3.0.27-beta.43 (TestHD 22.12, gef_fild13's lake with the character hidden: dark slivers on the water): the
+    // passes over the world's opaque draws at its first blended one, before the own water - with no character drawn
+    // that one is the sorted list's first, the water went first and the bed's sun shadows and corner shading lay over
+    // it. At the interface with the own water still to come (no blended draw of the world's at all) likewise
+    const bool waterToCome = ownState.frame && !ownState.wallsOnly && !ownState.waterDrawn;
+    if (!inner && (s.ui ? waterToCome : s.blend) && !applyUnderBlended()) return;
     // 3.0.4-beta.20: the own water past the far plane, after the characters (the modern water's copy of the world taken
     // there, as before). 3.0.4-beta.24 (R-PTAMG4 «на корабле видна полоса»): at the start of the game's sorted list -
     // its water and its models' keyed faces back to front, depth not written (uaRO.exe 0x40e4d0) -, not at its first
@@ -199,17 +219,6 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         CpuTime t(cpuPartTicks[kCpuOwnModelNotes]);
         noteOwnModels(rec, d);
     }
-    if (!inner && !s.ui && s.blend && seamsDue() && !applySeams()) return;  // 1.9: before the soft shadows
-    if (!inner && !s.ui && s.blend && aoDue() && !applyAo()) return;
-    if (!inner && !s.ui && s.blend && groundLifeDue() && !applyGroundLife()) return;  // 1.7: under the grass
-    // 3.0.20-beta.50 (a trial): the 3D view's real shadows over the world drawn so far - before the sky and the grass
-    // (its blades take the ground's colour), before the characters
-    if (!inner && !s.ui && s.blend && sunShadowsDue() && !applySunShadows()) return;
-    // 3.0.20-beta.48: the 3D view's sky where nothing is drawn, before the world's blended draws - an effect, an item,
-    // a blade of grass against it stays over it
-    if (!inner && !s.ui && s.blend && skyFillDue() && !applySkyFill()) return;
-    if (!inner && !s.ui && s.blend && grassDue() && !applyGrass()) return;  // 0.81: the grass under the characters
-    if (!inner && !s.ui && s.blend && grass3dDue() && !applyGrass3d()) return;  // 3.0.19-beta.33: the 3D view's
     // 0.32: the characters' shadows likewise - from this draw on the frame's characters stand on the ground - and
     // the game's round ones are in them.
     if (!inner && !s.ui && s.blend && actorShadowsDue()) {
@@ -240,19 +249,6 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         warpsToldMap = mapName;
         LOG_INFO("portals: the warps shaded anew on %s - their rings' light spikes and floor at full resolution",
                  mapName.c_str());
-    }
-    // 3.0.24-beta.66 (the full check 29.11, the laptop at gef_fild07 341,181: the 3D view high over the map's east edge
-    // looking out - black; .65's line: 438 draws, none of the game's ground, the own ground's ring drawn, no sky):
-    // none of the game's map in sight, and its ground was the one sign of a world - the sky and the haze never came,
-    // the ring stood in the map's fog (black there). A 3D picture with the camera known and the own ground or its
-    // ring drawn is a world: its passes go as on a picture with the game's ground
-    if (!inner && s.ui && !groundDrawn && ownState.drawn && camera::wideView() && viewToWorldValid) {
-        groundDrawn = true;
-        if (worldAloneSkyMap != mapName) {
-            worldAloneSkyMap = mapName;
-            LOG_INFO("3D view: %s - none of the game's ground in sight; the sky and the world's passes over ours",
-                     mapName.c_str());
-        }
     }
     // 0.21: the world done - at the interface - its colours, then its glow.
     if (s.ui && !upscale && !finishWorld()) return;

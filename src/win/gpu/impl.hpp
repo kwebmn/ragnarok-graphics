@@ -2680,6 +2680,10 @@ struct Renderer::Impl {
     ID3D12PipelineState* waterfallPipeline(UINT samples);
     bool gradeDue() const { return gradeWanted() && groundDrawn && !gradeDone; }
     bool applyGrade();  // once a frame (gradeDone), the world drawn: before its glow and the interface; false: lost
+    // 3.0.27-beta.43: the passes over the world's opaque draws that are due (the seams' strips, the corner shading, the
+    // ground's life, the 3D view's sun shadows, its sky where nothing is drawn, the grass) - at the world's first
+    // blended draw, before the characters and the own water; finishWorld's when none came. False: lost
+    bool applyUnderBlended();
     // The world's shadows if they are due, then its colours: before the interface, a present or a read of the
     // picture (and under DLSS before the upscale). False: lost.
     bool finishWorld();
