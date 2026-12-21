@@ -8,40 +8,68 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.42 (R-B5FYPU «мост порезаный»: the field's bridge ended over the river at its edge, Payon's bank
-        // 4-5 cells past it): Payon placed by its bridge (twinfit::bridgeFit), its seam with the field not stitched
-        {"bridge_lands_on_payon_27b42", "3.0.27-beta.42", "view3d.real_towns",
-         {"3D view: pay_fild01's bridge lands on Payon's bank",
-          "3D-режим: міст pay_fild01 доходить до берега Пайона",
-          "3D-режим: мост pay_fild01 доходит до берега Пайона"},
-         {"@warp pay_fild01 334 352, the 3D view, look north along the bridge: its far end lies on Payon's land by "
-          "its wall — no open water past the end. Payon's bank along the river is a steep wall mostly of Payon's own "
-          "stone (not green grass), the town's wall on top. Then walk into Payon and look south from its gate: the "
-          "bridge's south end lies on the field's forest bank, not hanging over water or sunk land.",
-          "@warp pay_fild01 334 352, 3D-режим, подивіться на північ уздовж мосту: його дальній кінець лежить на "
-          "землі Пайона біля стіни — жодної відкритої води за кінцем. Берег Пайона вздовж річки — крута стіна "
-          "здебільшого з каменю Пайона (не зелена трава), на ній міська стіна. Потім зайдіть у Пайон і подивіться на "
-          "південь від воріт: південний кінець мосту лежить на лісовому березі поля, не висить над водою чи осілою "
-          "землею.",
-          "@warp pay_fild01 334 352, 3D-режим, посмотрите на север вдоль моста: его дальний конец лежит на земле "
-          "Пайона у стены — никакой открытой воды за концом. Берег Пайона вдоль реки — крутая стена в основном из "
-          "камня Пайона (не зелёная трава), на ней городская стена. Потом зайдите в Пайон и посмотрите на юг от "
-          "ворот: южный конец моста лежит на лесном берегу поля, не висит над водой или осевшей землёй."}},
-        // 3.0.27-beta.41 (R-XAEE5X «какаято лажа с мостом»: from pay_fild01 Payon's real bridge laid on the field's
-        // grass past its gate as the next two spans of the field's own): a neighbour's span wholly over our map no
-        // span of ours
-        {"one_bridge_by_payon_27b41", "3.0.27-beta.41", "view3d.seams_by_portals",
-         {"3D view: one bridge at Payon's south gate (pay_fild01)", "3D-режим: один міст біля південних воріт Пайона (pay_fild01)",
-          "3D-режим: один мост у южных ворот Пайона (pay_fild01)"},
-         {"@warp pay_fild01 334 352, the 3D view: south of the gate (the field's side) only grass — no second bridge "
-          "deck lying on it, no grass flickering through boards; the field's own bridge and gate north of you as before. "
-          "Then walk into Payon: at its south gate one bridge, no second deck over it or sticking out of the ground.",
-          "@warp pay_fild01 334 352, 3D-режим: на південь від воріт (з боку поля) лише трава — жодного другого настилу "
-          "мосту на ній, трава не мерехтить крізь дошки; власні міст і ворота поля на північ від вас — як були. Потім "
-          "зайдіть у Пайон: біля його південних воріт один міст, без другого настилу поверх нього чи з землі.",
-          "@warp pay_fild01 334 352, 3D-режим: к югу от ворот (со стороны поля) только трава — никакого второго "
-          "настила моста на ней, трава не мерцает сквозь доски; свои мост и ворота поля к северу от вас — как были. "
-          "Потом зайдите в Пайон: у его южных ворот один мост, без второго настила поверх него или из земли."}},
+        // 3.0.27-beta.43 (F37, TestHD 22.12 on .42 from pay_fild01's bridge: a black strip and a dry pebble bed across
+        // the river; the census of 74 maps: 7 thousand edges where a near map's water hung or met another in a step):
+        // the neighbours' waters laid as one over the eased ground
+        {"near_ring_waters_27b43", "3.0.27-beta.43", "view3d.near_maps",
+         {"3D view: rivers and the sea run on past the map's edge",
+          "3D-режим: річки й море тягнуться за край карти",
+          "3D-режим: реки и море продолжаются за краем карты"},
+         {"3D view, «Neighbouring maps up close» on. @warp pay_fild01 334 352, look north-east along the river: past "
+          "the map's edge it runs on as one water with banks - no straight black strip across it, no dry pebble bed. "
+          "Ctrl+Shift+C (the free camera), Space to fly up: the same from above.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp pay_fild01 334 352, подивіться на північний схід уздовж "
+          "річки: за краєм карти вона тягнеться однією водою з берегами - без прямої чорної смуги впоперек і без "
+          "сухого галькового дна. Ctrl+Shift+C (вільна камера), пробілом угору: згори те саме.",
+          "3D-режим, «Соседние карты рядом» включены. @warp pay_fild01 334 352, посмотрите на северо-восток вдоль "
+          "реки: за краем карты она продолжается одной водой с берегами - без прямой чёрной полосы поперёк и без "
+          "сухого галечного дна. Ctrl+Shift+C (свободная камера), пробелом вверх: сверху то же."}},
+        // 3.0.27-beta.43 (F38, F39 - from Payon: the field's cliff a dark wall with a black band, its gate at the
+        // bridge's south end not there; 224 models of the neighbours taken for painted copies of ours), with .42's
+        // (R-B5FYPU «мост порезаный»): the bridge between the two banks
+        {"payon_and_its_bridge_27b43", "3.0.27-beta.43", "view3d.real_towns",
+         {"3D view: Payon's bridge, the field's gate at its end, no black band on the cliff",
+          "3D-режим: міст Пайона, ворота поля на його кінці, без чорної смуги на обриві",
+          "3D-режим: мост Пайона, ворота поля на его конце, без чёрной полосы на обрыве"},
+         {"@warp payon 122 44, the 3D view, look south over the river: the bridge's south end lies on the field's "
+          "forest bank with the wooden gate standing there, the bank has no black band along its top. Then @warp "
+          "pay_fild01 334 352 and look north: the bridge's far end lies on Payon's bank under the town's wall.",
+          "@warp payon 122 44, 3D-режим, подивіться на південь за річку: південний кінець мосту лежить на лісовому "
+          "березі поля, там стоять дерев'яні ворота, уздовж верху берега немає чорної смуги. Потім @warp pay_fild01 "
+          "334 352 і подивіться на північ: дальній кінець мосту лежить на березі Пайона під міською стіною.",
+          "@warp payon 122 44, 3D-режим, посмотрите на юг за реку: южный конец моста лежит на лесном берегу поля, "
+          "там стоят деревянные ворота, вдоль верха берега нет чёрной полосы. Потом @warp pay_fild01 334 352 и "
+          "посмотрите на север: дальний конец моста лежит на берегу Пайона под городской стеной."}},
+        // 3.0.27-beta.43 (F40, gef_fild13's lake with the character hidden: the bed's sun shadows and corner shading
+        // dark over the water): the ground's passes before the first blended draw, not the first character
+        {"shade_under_water_27b43", "3.0.27-beta.43", "effects.own_ground",
+         {"3D view, first person: no dark patches of shadow on top of the water",
+          "3D-режим, від першої особи: без темних плям тіні поверх води",
+          "3D-режим, от первого лица: без тёмных пятен тени поверх воды"},
+         {"@warp gef_fild13 309 221, turn the mouse wheel to the first person (your own character out of sight), look "
+          "round at the lake: the water is even - no dark patches in the shape of the bed's hollows and shadows on it. "
+          "Turning the wheel back changes nothing about the water.",
+          "@warp gef_fild13 309 221, коліщатком до виду від першої особи (свого персонажа не видно), огляньте озеро: "
+          "вода рівна - без темних плям за формою западин і тіней дна. Якщо відкрутити коліщатко назад, вода не "
+          "змінюється.",
+          "@warp gef_fild13 309 221, колесом до вида от первого лица (своего персонажа не видно), осмотрите озеро: "
+          "вода ровная - без тёмных пятен по форме впадин и теней дна. Если открутить колесо назад, вода не "
+          "меняется."}},
+        // 3.0.27-beta.43 (F41, Prontera's guide in a small window: his picture over the talk's right edge, half of
+        // «Next» and the cross under it; in 15 logs the picture moved up off the panels, hanging in the air)
+        {"npc_picture_under_talk_27b43", "3.0.27-beta.43", "interface.npc_talk",
+         {"NPC window: over the NPC's picture, which stands at the screen's bottom",
+          "Вікно NPC: поверх картинки NPC, а сама вона стоїть внизу екрана",
+          "Окно NPC: поверх картинки NPC, а сама она стоит внизу экрана"},
+         {"The game in a small window (1280 x 720). @warp prontera 154 183, talk to the guide in the middle of the "
+          "town: his picture stands on the screen's bottom edge at the right, the talk window lies over it whole - "
+          "«Next» and the cross in sight.",
+          "Гра в невеликому вікні (1280 x 720). @warp prontera 154 183, поговоріть із гідом у центрі міста: його "
+          "картинка стоїть праворуч на нижньому краї екрана, вікно розмови лежить поверх неї цілим - «Далі» і хрестик "
+          "видно.",
+          "Игра в небольшом окне (1280 x 720). @warp prontera 154 183, поговорите с гидом в центре города: его "
+          "картинка стоит справа на нижнем крае экрана, окно разговора лежит поверх неё целиком - «Далее» и крестик "
+          "видны."}},
         // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
         // priest's skills of the other window): the character's own bar put again at every entry
         {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
@@ -55,17 +83,6 @@ const std::vector<Check>& all() {
           "Esc → «Вибір персонажа», зайдіть знову за A: на F-ряду навички A, не B. Так само з B у другому вікні.",
           "Два окна игры, два персонажа с разными навыками на F-ряду: A в первом окне, B во втором. В первом окне "
           "Esc → «Выбор персонажа», зайдите снова за A: на F-ряду навыки A, не B. То же с B во втором окне."}},
-        // 3.0.27-beta.40 (R-6KZVVN: «текст 3333 допомоги:) Пасхалочка у гіда Пронтери»): the words a script hides in
-        // white on the game's white window not shown in ours
-        {"npc_white_words_hidden_27b40", "3.0.27-beta.40", "interface.npc_talk",
-         {"NPC window: no «33333» in the Prontera guide's words", "Вікно NPC: без «33333» у словах гіда Пронтери",
-          "Окно NPC: без «33333» в словах гида Пронтеры"},
-         {"@warp prontera 154 183, talk to the Guide in the middle of the town (the same at each gate): «If you have "
-          "questions or need help finding something in the city...» - no «33333» and no «co» in the words.",
-          "@warp prontera 154 183, поговоріть із гідом у центрі міста (такий самий біля кожної брами): «If you have "
-          "questions or need help finding something in the city...» — без «33333» і без «co» у словах.",
-          "@warp prontera 154 183, поговорите с гидом в центре города (такой же у каждых ворот): «If you have "
-          "questions or need help finding something in the city...» — без «33333» и без «co» в словах."}},
         // 3.0.27-beta.40 (R-UBKY32: the computer asleep 13 min 24 s before the drop): no report of a drop after a sleep
         {"net_no_report_after_sleep_27b40", "3.0.27-beta.40", "report.disconnects",
          {"The computer slept: the dropped connection sends no report", "Комп'ютер спав: обрив без звіту",
@@ -76,36 +93,6 @@ const std::vector<Check>& all() {
           "з'єднання втрачено, — і нового звіту «обрив» з цього комп'ютера на сайт не приходить.",
           "В игре переведите компьютер в спящий режим на две минуты или дольше, потом разбудите: игра скажет, что "
           "соединение потеряно, — и нового отчёта «обрыв» с этого компьютера на сайт не приходит."}},
-        // 3.0.27-beta.39 (F21, alb2trea from above: light lines round Turtle Island's square of sea - tur_dun01's
-        // makers' frame laid 20 under its water, a ridge 45 over its bed): the frame laid on the bed beside it
-        {"near_ring_frame_on_bed_27b39", "3.0.27-beta.39", "view3d.near_maps",
-         {"3D: no light lines round Turtle Island's square of sea",
-          "3D: без світлих ліній довкола квадрата моря Черепашого острова",
-          "3D: без светлых линий вокруг квадрата моря Черепашьего острова"},
-         {"3D view, «Neighbouring maps up close» on. @warp alb2trea 86 45, Ctrl+Shift+C (the free camera), Space to "
-          "fly high up, look south-east at Turtle Island: the sea round it even - no light lines along a square round "
-          "the island.",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp alb2trea 86 45, Ctrl+Shift+C (вільна камера), пробілом "
-          "високо вгору, подивіться на південний схід на Черепаший острів: море довкола рівне - без світлих ліній "
-          "уздовж квадрата навколо острова.",
-          "3D-режим, «Соседние карты рядом» включены. @warp alb2trea 86 45, Ctrl+Shift+C (свободная камера), "
-          "пробелом высоко вверх, посмотрите на юго-восток на Черепаший остров: море вокруг ровное - без светлых "
-          "линий вдоль квадрата вокруг острова."}},
-        // 3.0.27-beta.38 (gef_fild13 from above on .37: a dark notch where the ring's lake ice meets the land past it
-        // by 308,200): land over our water past the ring eased as the dry land beside it, the sea's bed with it
-        {"near_ring_land_to_ice_27b38", "3.0.27-beta.38", "view3d.near_maps",
-         {"3D: the land past a near map comes down to its lake ice",
-          "3D: земля за сусідньою картою сходить до її крижаного озера",
-          "3D: земля за соседней картой сходит к её ледяному озеру"},
-         {"3D view, «Neighbouring maps up close» on. @warp gef_fild13 305 305, Ctrl+Shift+C (the free camera), fly "
-          "about 1000 east and look east-north-east at the far end of the lake ice: the land beyond it comes down to "
-          "the ice in a slope - no dark notch along the ice's edge.",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild13 305 305, Ctrl+Shift+C (вільна камера), "
-          "пролетіть приблизно 1000 на схід і подивіться на схід-північний схід, на дальній край крижаного озера: "
-          "земля за ним сходить до криги схилом - без темної виїмки вздовж краю криги.",
-          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild13 305 305, Ctrl+Shift+C (свободная камера), "
-          "пролетите около 1000 на восток и посмотрите на восток-северо-восток, на дальний край ледяного озера: "
-          "земля за ним сходит ко льду склоном - без тёмной выемки вдоль края льда."}},
         // 3.0.27-beta.32 (TestHD 18.12 on .31: from gef_fild13 a straight black line along gef_fild09's north edge east
         // of Geffen - the next map gef_fild00's lake 20.6 over gef_fild09's): a next map's water meeting the ring's at
         // its level
