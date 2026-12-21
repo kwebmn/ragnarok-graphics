@@ -366,6 +366,50 @@ TEST(frame_takes_the_interface_alone) {
     CHECK(f.takeInterface(5, 9, kept).empty() && kept == 0);
 }
 
+// 3.0.27-beta.43 (TestHD 22.12: the guide's picture over the talk window's right edge, half of its «Next» under it):
+// the game's windows out of the frame in two parts - the NPC's picture, the first of them, put back under the driver's
+// windows, the rest over them; the world's draws and the uploads among them stay in their order
+TEST(frame_takes_the_games_windows_in_two_parts) {
+    FrameRecord f;
+    uint8_t v[4 * 32] = {};
+    DrawSetup world, ui;
+    ui.ui = true;
+    DrawCmd d;
+    d.primitive = d3d7::PT_TRIANGLESTRIP;
+    d.fvf = d3d7::FVF_TL1;
+    const uint32_t worldState = f.addState(world), uiState = f.addState(ui);
+    const auto put = [&](uint32_t state) {
+        d.state = state;
+        f.draw(d, v, 4, nullptr, 0);
+    };
+    put(worldState);  // draw 0: the ground
+    put(uiState);     // 1: a name over a head
+    put(uiState);     // 2, 4: the picture, a monster drawn between its parts
+    put(worldState);
+    put(uiState);
+    const uint32_t px[4] = {1, 2, 3, 4};
+    f.upload(7, 0, Rect{0, 0, 2, 2}, px);
+    put(uiState);     // 5: the game's window
+    put(worldState);
+    put(uiState);     // 7: its cursor
+    put(uiState);     // 8: past its interface's list
+    size_t kept = 99;
+    FrameRecord::TakenInterface t = f.takeInterface(f.interfaceDraw(1), f.interfaceDraw(3), f.interfaceDraw(5), kept);
+    CHECK_EQ(kept, size_t(2));
+    CHECK(t.under.size() == 2 && t.under[0].index == 2 && t.under[1].index == 4);
+    CHECK(t.over.size() == 2 && t.over[0].index == 5 && t.over[1].index == 7);
+    const std::vector<Command>& c = f.commands();
+    CHECK(c.size() == 6 && c[0].index == 0 && c[1].index == 1 && c[2].index == 3 && c[3].type == Cmd::Upload &&
+          c[4].index == 6 && c[5].index == 8);
+    // no picture: the parts' border at the start - all of them over, as before
+    FrameRecord g;
+    d.state = g.addState(ui);
+    g.draw(d, v, 4, nullptr, 0);
+    g.draw(d, v, 4, nullptr, 0);
+    FrameRecord::TakenInterface whole = g.takeInterface(0, 0, 9, kept);
+    CHECK(whole.under.empty() && whole.over.size() == 2 && g.empty() && kept == 0);
+}
+
 // 3.0.4-beta.5 (the user's idea 5): the photo mode - the game's interface (the draws after its depth went off: the
 // windows, the text, the cursor) and the driver's own panel out of the frame, the world, its clears and uploads kept
 TEST(frame_drops_the_interface) {

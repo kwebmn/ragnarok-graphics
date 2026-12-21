@@ -19,6 +19,7 @@
 #include "core/pad_glyphs.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
+#include "core/world_windows.hpp"
 #include "pad/win/client_npc.hpp"
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
@@ -558,6 +559,8 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
 
 bool shown() { return state().shown; }
 
+bool on() { return state().on; }
+
 bool numberOpen() { return inGameWorld() && window(kNumberWnd, kNumberClass) != 0; }
 
 bool padCommand(uapad::DialogCommand c) {
@@ -623,7 +626,7 @@ namespace {
 // 3.0.13-beta.10: the NPC's picture - the windows' manager's +0x198 (made by FUN_004ab7e0, its class 0x69B048); the
 // game mode's messages (vtable + 0x14, FUN_005707d0 in this build): 0x71 shows a picture, an empty one with type -1
 // closes it (the packet 0x01B3 with 255, uaRO.exe 0x57B657)
-constexpr uint32_t kCutinWnd = 0x727ED8 + 0x198, kCutinClass = 0x69B048;
+constexpr uint32_t kCutinWnd = 0x727ED8 + worldwindows::kNpcPictureAt, kCutinClass = worldwindows::kNpcPicture;
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kCutinMsg = 0x71;
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 bool g_cutinEsc = true;

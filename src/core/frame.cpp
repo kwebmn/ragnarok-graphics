@@ -164,6 +164,18 @@ std::vector<Command> FrameRecord::takeInterface(size_t from, size_t to, size_t& 
     return taken;
 }
 
+FrameRecord::TakenInterface FrameRecord::takeInterface(size_t from, size_t mid, size_t to, size_t& world) {
+    to = std::max(from, std::min(to, commands_.size()));
+    mid = std::clamp(mid, from, to);
+    TakenInterface t;
+    t.under = takeInterface(from, mid, world);
+    // what stayed of the first part lies at `from`: the second one's places down by the draws taken alone
+    size_t later = 0;
+    t.over = takeInterface(mid - t.under.size(), to - t.under.size(), later);
+    world += later;
+    return t;
+}
+
 void FrameRecord::putBack(std::vector<Command>& tail) {
     commands_.insert(commands_.end(), tail.begin(), tail.end());
     tail.clear();

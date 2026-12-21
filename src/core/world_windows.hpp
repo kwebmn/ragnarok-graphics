@@ -14,5 +14,11 @@ bool worldWindow(uint32_t vtable);
 // + 0x1C (0: none), made by CMode 0x4F5880 for a hover over the game's windows (the old inventory's item names): of the
 // words' class, yet the interface's - drawn in the game's order, over the window it tells about
 bool worldWindowOf(uint32_t vtable, uint32_t window, uint32_t modeTip);
+// 3.0.27-beta.43: the NPC's picture (a script's cutin), the windows' manager's + 0x198 (made by FUN_004ab7e0)
+constexpr uint32_t kNpcPicture = 0x69B048, kNpcPictureAt = 0x198;
+// A window of the game's never moved off the driver's panels as it opens (win/windows_draw keepGameWindowsApart): the
+// world's, and the NPC's picture - drawn to stand on the screen's bottom edge, at the left, in the middle or at the
+// right, as its script says
+bool staysPut(uint32_t vtable);
 
 }  // namespace uagfx::worldwindows

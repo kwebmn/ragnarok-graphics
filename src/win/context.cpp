@@ -811,6 +811,11 @@ void Context::markGameWindows(size_t facesBefore) {
     gameWindowsFaces_ = facesBefore;
 }
 
+void Context::markNpcPicture(size_t facesAfter) {
+    Guard guard;
+    if (pictureFaces_ == SIZE_MAX) pictureFaces_ = facesAfter;  // the first time a frame, as its windows' mark
+}
+
 void Context::markInterfaceEnd(size_t faces) {
     Guard guard;
     interfaceFaces_ = faces;
@@ -846,7 +851,8 @@ void Context::endScene() {
         // names over the heads, the chat's balloons stay under the driver's windows
         // 3.0.11-beta.190 (R-RCFQHR): to the interface list's end - the depth-sorted screen list after it (the bars
         // under the characters) stays under the driver's windows
-        std::vector<Command> game;
+        // 3.0.27-beta.43: the NPC's picture, the first of them, back over the panels and under the driver's windows
+        std::vector<Command> game, picture;
         size_t sorted = 0;
         if (gameWindowsMarked_ && gameWindowsFaces_ != SIZE_MAX) {
             const size_t from = record.interfaceDraw(gameWindowsFaces_);
@@ -854,8 +860,18 @@ void Context::endScene() {
                                   ? record.interfaceDraw(interfaceFaces_)
                                   : record.commands().size();
             sorted = record.commands().size() - std::min(to, record.commands().size());
+            const size_t mid = pictureFaces_ != SIZE_MAX && pictureFaces_ > gameWindowsFaces_
+                                   ? record.interfaceDraw(pictureFaces_)
+                                   : from;
             size_t world = 0;  // 3.0.11-beta.294 (R-WTXHXN): the world's draws among them stay under the panels
-            game = record.takeInterface(from, to, world);
+            FrameRecord::TakenInterface taken = record.takeInterface(from, mid, to, world);
+            game = std::move(taken.over);
+            picture = std::move(taken.under);
+            if (!picture.empty() && !pictureTold_) {
+                pictureTold_ = true;
+                LOG_INFO("windows: the NPC's picture (%zu draws) under the driver's windows, over its panels",
+                         picture.size());
+            }
             if (world > 0 && worldInWindowsTold_ < 5) {
                 ++worldInWindowsTold_;
                 LOG_INFO("windows: %zu of the world's draws among the game's own windows (from its interface draw "
@@ -866,7 +882,7 @@ void Context::endScene() {
         }
         // 3.0.11-beta.193 (R-9RSSAW): the game's cursor is among them - while they are out, a part looking for it
         // (panel::cursorDraw, to stay under it) finds none, not the bar under the mouse
-        record.setCursorAside(!game.empty());
+        record.setCursorAside(!game.empty() || !picture.empty());
         if (!game.empty() && !gameWindowsTold_) {
             gameWindowsTold_ = true;
             LOG_INFO("windows: the game's own windows and its cursor (%zu draws) over the driver's interface; the "
@@ -897,6 +913,7 @@ void Context::endScene() {
         chatwin::draw(record, *renderer);       // 3.0.11-beta.41: the chat
         expbars::draw(record, *renderer);       // 3.0.11-beta.236: the experience's strip at the bottom
         minimapproto::drawBig(record, *renderer);  // 3.0.11-beta.201: the big map over the panels, under the windows
+        if (!picture.empty()) record.putBack(picture);  // 3.0.27-beta.43
         // 3.0.11-beta.108: «Речі», «Характеристики», «Навички», «Спорядження», the NPC talk, the shop and «Довідник»
         // in their stack's order - the last opened or clicked in on top (they were each in a place of its own)
         windowstack::draw(record, *renderer);
@@ -922,7 +939,7 @@ void Context::endScene() {
         record.takeWork();  // the driver's own draws are not the game's
     }
     gameWindowsMarked_ = false;  // 3.0.11-beta.109: the next frame's own
-    interfaceFaces_ = SIZE_MAX;
+    interfaceFaces_ = pictureFaces_ = SIZE_MAX;
     flush();
 }
 
