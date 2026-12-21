@@ -104,6 +104,9 @@ public:
         reportNote_ = note;
     }
     void markGameWindows(size_t facesBefore);
+    // 3.0.27-beta.43: of them the NPC's picture alone filed first (win/windows_draw) - its faces end here: at EndScene
+    // it goes back over the driver's panels, under its windows
+    void markNpcPicture(size_t facesAfter);
     // 3.0.11-beta.190 (R-RCFQHR «строка хп поверх интерфейса»): at the game's BeginScene - its interface list's faces
     // in all (win/windows_draw interfaceFaces): its windows and its cursor are the faces from facesBefore to there; the
     // depth-sorted screen list drawn after them (the bars under the characters) stays under the driver's windows
@@ -142,6 +145,8 @@ private:
     bool gameWindowsMarked_ = false;      // 3.0.11-beta.109: the game drew its own windows this frame
     size_t gameWindowsFaces_ = SIZE_MAX;  // 3.0.11-beta.185: its interface's faces filed before them
     size_t interfaceFaces_ = SIZE_MAX;    // 3.0.11-beta.190: and in all, at its scene's begin
+    size_t pictureFaces_ = SIZE_MAX;      // 3.0.27-beta.43: and with the NPC's picture filed, the first of them
+    bool pictureTold_ = false;
     bool gameWindowsTold_ = false;
     int worldInWindowsTold_ = 0;  // 3.0.11-beta.294: the world's draws among the game's windows told
     Context();

@@ -34,3 +34,15 @@ TEST(world_windows_the_mode_s_tooltip_is_the_interface_s) {
     CHECK(worldwindows::worldWindowOf(0x696068, words, 0));     // no tooltip now
     CHECK(!worldwindows::worldWindowOf(0x699248, words, tip));  // the menu: the interface's as ever
 }
+
+// 3.0.27-beta.43 (15 times in the last 400 reports' logs: «the game's window (class 0x69B048, 400x500) opened over the
+// driver's panels at 968, 268 - moved to 752, 200»): the NPC's picture stays where its script puts it - drawn to stand
+// on the screen's bottom edge, it hung in the air, cut at the waist, once moved off the driver's panels as a window is
+TEST(world_windows_stay_where_the_game_puts_them) {
+    CHECK(worldwindows::staysPut(worldwindows::kNpcPicture));
+    CHECK(worldwindows::staysPut(0x69B048));
+    CHECK(worldwindows::staysPut(0x696D4C));   // an actor's gauge
+    CHECK(worldwindows::staysPut(0x69673C));   // a shop's sign
+    CHECK(!worldwindows::staysPut(0x699248));  // the menu: moved off them as it opens
+    CHECK(!worldwindows::staysPut(0));
+}

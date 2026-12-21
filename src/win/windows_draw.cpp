@@ -180,9 +180,9 @@ bool worldGauge(uint32_t window, uint32_t tip) {
 
 // The shown windows of the manager's list that are (gauges) or are not (the rest) the world's - the bars, the words
 // and the signs over the characters - their shown flags held at 0 (kept in `held` to put back)
-size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, int32_t>>& held) {
+template <typename IsHeld>  // 3.0.27-beta.43: those it says so of
+size_t holdWhere(uint32_t manager, std::vector<std::pair<uint32_t, int32_t>>& held, const IsHeld& isHeld) {
     const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
-    const uint32_t tip = modeTip();  // 3.0.24-beta.153 (R-G24V3K)
     size_t seen = 0, others = 0;
     for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
          node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
@@ -190,7 +190,7 @@ size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, 
         const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
         auto* shown = reinterpret_cast<int32_t*>(uintptr_t(w + kWindowShown));
         if (!w || !*shown) continue;
-        if (worldGauge(w, tip) != gauges) {
+        if (!isHeld(w)) {
             ++others;
             continue;
         }
@@ -198,6 +198,24 @@ size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, 
         *shown = 0;
     }
     return others;  // the shown ones left drawn
+}
+size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, int32_t>>& held) {
+    const uint32_t tip = modeTip();  // 3.0.24-beta.153 (R-G24V3K)
+    return holdWhere(manager, held, [&](uint32_t w) { return worldGauge(w, tip) == gauges; });
+}
+
+// 3.0.27-beta.43 (TestHD 22.12, the talk with Prontera's guide: his picture over the talk window's right edge, half of
+// «Next» under it - the game's own windows go over the driver's): the NPC's picture on the screen
+// (core/world_windows), 0 none. It is drawn alone, the first of the game's windows, its faces told apart
+// (Context::markNpcPicture) - over the driver's panels, under its windows: the words, the choice and their buttons
+// always over the picture
+uint32_t npcPicture(uint32_t manager) {
+    uint32_t w = 0, table = 0;
+    int32_t shown = 0;
+    return readGame(manager + worldwindows::kNpcPictureAt, &w, 4) && w && readGame(w, &table, 4) &&
+                   table == worldwindows::kNpcPicture && readGame(w + kWindowShown, &shown, 4) && shown
+               ? w
+               : 0;
 }
 
 // 3.0.20-beta.84 (R-7WTVBF «когда отдаляю, то полоска хп выглядит огромной»): [interface] far_bars - the faces the
@@ -471,7 +489,7 @@ void keepGameWindowsApart(uint32_t manager) {
         uint32_t table = 0;
         int32_t shown = 0;
         if (!w || !readGame(w, &table, 4) || !readGame(w + kWindowShown, &shown, 4) || !shown ||
-            worldwindows::worldWindow(table) || table == kNameClass || table == kNameSideClass)
+            worldwindows::staysPut(table) || table == kNameClass || table == kNameSideClass)
             continue;
         now.push_back(w);
         if (!known || std::find(before.begin(), before.end(), w) != before.end()) continue;
@@ -605,6 +623,15 @@ void __attribute__((thiscall)) windowsDraw(uint32_t manager) {
         ++g_gaugesTold;
         LOG_INFO("windows draw: %zu of the world's window(s) - the bars, the words and the signs over the characters - "
                  "drawn before the game's windows: under the driver's", gauges);
+    }
+    // 3.0.27-beta.43: with the game's own talk window its picture goes in the game's order, as before
+    const uint32_t picture = npcwin::on() ? npcPicture(manager) : 0;
+    if (picture) {
+        holdWhere(manager, held, [&](uint32_t w) { return w != picture; });
+        reinterpret_cast<DrawFn>(uintptr_t(kDraw))(manager);
+        putBack(held);
+        Context::get().markNpcPicture(interfaceFaces());
+        holdWhere(manager, held, [&](uint32_t w) { return w == picture; });
     }
     if (gauges > 0) holdShown(manager, true, held);
     reinterpret_cast<DrawFn>(uintptr_t(kDraw))(manager);

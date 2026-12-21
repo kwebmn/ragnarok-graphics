@@ -163,6 +163,12 @@ public:
     // the world's draws among them (not interface draws) and the uploads stay at `from`, under what is drawn later;
     // `world` - how many draws stayed
     std::vector<Command> takeInterface(size_t from, size_t to, size_t& world);
+    // 3.0.27-beta.43: the same in two parts - the draws of [from, mid) (the NPC's picture, the first of the game's
+    // windows: it goes back under the driver's windows) and of [mid, to) (the rest: over them)
+    struct TakenInterface {
+        std::vector<Command> under, over;
+    };
+    TakenInterface takeInterface(size_t from, size_t mid, size_t to, size_t& world);
     void putBack(std::vector<Command>& tail);
     uint64_t generation() const { return generation_; }
     // 3.0.11-beta.193 (R-9RSSAW): the game's cursor out of the record with its windows while the driver draws its

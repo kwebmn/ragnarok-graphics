@@ -26,6 +26,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool key(UINT m, WPARAM wp, LPARAM lp);
 void beforeGameDraw();
 bool shown();
+bool on();  // 3.0.27-beta.43: the talk is ours now ([interface] npc_talk; the compare key: the game's)
 bool numberOpen();  // 3.0.11-beta.258: the game's number field open (its hint line shows the digits)
 // 3.0.26-beta.7: when an NPC's talk was last seen open (ours, or the game's text or menu window; now if open now; 0
 // never) - the chat's Enter on an empty line left to it then (and just after: its last Enter, a teleport)
