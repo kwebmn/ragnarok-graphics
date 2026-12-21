@@ -1305,16 +1305,24 @@ bool Renderer::Impl::applyBloom() {
     return worldPass(bloomApplyPipelines[code], w, h, c, bloomSrv[0], true);
 }
 
+bool Renderer::Impl::applyUnderBlended() {
+    if (seamsDue() && !applySeams()) return false;            // 1.9: before the soft shadows
+    if (aoDue() && !applyAo()) return false;
+    if (groundLifeDue() && !applyGroundLife()) return false;  // 1.7: under the grass
+    // 3.0.20-beta.50 (a trial): the 3D view's real shadows over the world drawn so far - before the sky and the grass
+    // (its blades take the ground's colour), before the characters
+    if (sunShadowsDue() && !applySunShadows()) return false;
+    // 3.0.20-beta.48: the 3D view's sky where nothing is drawn, before the world's blended draws - an effect, an item,
+    // a blade of grass against it stays over it
+    if (skyFillDue() && !applySkyFill()) return false;
+    if (grassDue() && !applyGrass()) return false;            // 0.81: the grass under the characters
+    return !grass3dDue() || applyGrass3d();                   // 3.0.19-beta.33: the 3D view's
+}
+
 bool Renderer::Impl::finishWorld() {
     endWaterTiming();  // 3.0.24-beta.42: the world's last draws were its water
     if (!stampRec.draws().empty() && !applyStamps()) return false;  // 3.0.16-beta.25: the last sprites' shapes
-    if (aoDue() && !applyAo()) return false;
-    if (seamsDue() && !applySeams()) return false;            // 1.9
-    if (groundLifeDue() && !applyGroundLife()) return false;  // 1.7
-    if (sunShadowsDue() && !applySunShadows()) return false;  // 3.0.20-beta.50: the 3D view's real shadows (trial)
-    if (skyFillDue() && !applySkyFill()) return false;        // 3.0.20-beta.48: no blended draw came - the sky now
-    if (grassDue() && !applyGrass()) return false;            // 0.81
-    if (grass3dDue() && !applyGrass3d()) return false;        // 3.0.19-beta.33
+    if (!applyUnderBlended()) return false;                   // no blended draw came - now
     if (stepsDue() && !applySteps()) return false;            // 0.80: on the ground, under the night
     if (nightDue() && !applyNight()) return false;    // 0.63: the night first - the lights shine out of it
     if (torchDue() && !applyTorches()) return false;  // 0.23: lit and burning before the colours
