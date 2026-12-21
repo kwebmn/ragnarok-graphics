@@ -775,7 +775,7 @@ void MapWorld::loop() {
                         // (cmd_fild08): and the makers' black line along the filler (outskirts::fillerCellsOf)
                         own->fillerCells = outskirts::fillerCellsOf(full, filler);
                         size_t cells = 0;
-                        for (const uint8_t f : own->fillerCells) cells += f ? 1 : 0;
+                        for (const uint8_t f : own->fillerCells) cells += f == 1 ? 1 : 0;  // not kNoGround
                         if (cells)
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);

@@ -1289,9 +1289,11 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
         for (const gnd::Cell& c : g.cells)
             if (c.top >= 0) litSum += lightOf(c), ++litCount;
         const float litMean = litCount ? std::max(float(litSum / double(litCount)), 1.0f) : 1.0f;
+        const std::vector<uint8_t> border = outskirts::makersBorderOf(g);  // 3.0.27-beta.44: no colour of the land's
         for (int ly = 0; ly < g.height; ++ly)
             for (int lx = 0; lx < g.width; ++lx) {
-                const gnd::Cell& c = g.cells[size_t(ly) * size_t(g.width) + size_t(lx)];
+                const size_t cellAt = size_t(ly) * size_t(g.width) + size_t(lx);
+                const gnd::Cell& c = g.cells[cellAt];
                 if (c.top < 0) continue;
                 const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f);
                 bool wet = false;  // up is -y: a corner under its water
@@ -1299,7 +1301,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                     for (const float v : c.h) wet = wet || v > p.waterLevel;
                 // 3.0.24-beta.92: its colour - its picture's mean times its surface's (the black edge none)
                 float colour[3] = {-1.0f, -1.0f, -1.0f};
-                if (p.means && size_t(c.top) < g.surfaces.size()) {
+                if (p.means && size_t(c.top) < g.surfaces.size() && !border[cellAt]) {
                     const gnd::Surface& s = g.surfaces[size_t(c.top)];
                     const size_t t = size_t(s.texture);
                     if (s.texture >= 0 && t * 3 + 2 < p.means->size() && (*p.means)[t * 3] >= 0.0f) {
@@ -1699,14 +1701,16 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     if (healed) healed->assign(n, 0);
     if (!n || g.cells.size() < n) return 0;
     std::vector<uint8_t> waiting(n, 0);
+    // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour; 3.0.27-beta.44 the makers'
+    // dark line along an edge, not black, too (gef_fild10's #323232)
+    const std::vector<uint8_t> border = outskirts::makersBorderOf(g);
     bool any = false;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
-            // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour
             // 3.0.27-beta.17: and the frame's given (openFrameOf's: no ground at all; .43 wetFrameOf's)
             const bool framed = frame && i < frame->size() && (*frame)[i];
-            waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || outskirts::blackEdgeCell(g, x, y) ? 1 : 0;
+            waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || border[i] ? 1 : 0;
             any = any || waiting[i];
         }
     return any ? healCells(g, waiting, healed, lift) : 0;

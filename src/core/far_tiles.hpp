@@ -37,6 +37,8 @@ struct Source {  // a next map on our grid
     // prepare's: each cell of its grid grown by kReachOut a side - its nearest cell with a picture not the makers'
     // black (its index in g's cells; -1 none within kReachOut)
     std::vector<int32_t> nearest;
+    // prepare's too (3.0.27-beta.44): the makers' border of its cells (outskirts::makersBorderOf), its picture untinted
+    std::vector<uint8_t> border;
 };
 // its nearest cells (Source::nearest) - after its textures are set; bake without them takes its own cells alone
 void prepare(Source& s);

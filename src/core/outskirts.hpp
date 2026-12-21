@@ -139,6 +139,19 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y);
 constexpr int kBlackEdge = 6;
 constexpr unsigned kBlackMost = 8;
 bool blackEdgeCell(const gnd::Ground& g, int x, int y);
+// 3.0.27-beta.44 (TestHD 22.12, moc_fild17's west: a dark band along the seam; gef_fild10's the same): the makers'
+// border isn't always black - #323232 on gef_fild10 and pay_fild10, #202020 on izlu2dun, #0A0A0A on gef_fild04, all
+// along an edge. The border's cells of ordinary pictures (width x height, 1 each; a ground not whole: empty) - the
+// black ones by the edge (blackEdgeCell) and those of a dark line: a row or column within kBlackEdge of an edge, its
+// cells of ground kBorderLine or more of them the border's already, a filler's or dark (each channel kDarkMost at the
+// most, under half the brightest of the kBorderLand cells straight in past kBlackEdge; the lines' ends, the corners of
+// the map, not counted) - its dark cells the border's to the line's ends. The census of 83 maps: 19 such lines on 9 of
+// them, the least 78 % (cmd_fild06's north); the shades painted on the land by an edge 35 % of a line at the most
+// (gef_fild04's east) - left as they are
+constexpr unsigned kDarkMost = 64;
+constexpr int kBorderLand = 4;
+constexpr float kBorderLine = 0.75f;
+std::vector<uint8_t> makersBorderOf(const gnd::Ground& g);
 // 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its south band - its row 9, nine cells in, in
 // its ground's own picture blackened by its colour, past kBlackEdge): the cells (width x height, 1 each) whose colours
 // the game's draws don't teach (OwnGround::fillerCells) - the filler (fillerCell), the black border (blackEdgeCell)
@@ -149,8 +162,13 @@ bool blackEdgeCell(const gnd::Ground& g, int x, int y);
 // gef_fild07's black gorge by its edges and cmd_fild08's black crack through the map (past 20 steps) as they are
 // 3.0.27-beta.43 (TestHD 22.12 from Payon's south bridge: the field's cliff by the seam a dark wall, a black band on
 // its grass; 395 such cells on 15 of the ring's maps): and the filler under the water within kBlackEdge of the edge
-// painted as black (payon's row 0) - one in its own light teaches as the land
+// painted as black (payon's row 0) - one in its own light teaches as the land. 3.0.27-beta.44: painted as dark as the
+// border may be (kDarkMost: moc_fild17's #202020 - the black cells of its ground beside it read that), and the
+// makers' border whole (makersBorderOf)
 constexpr int kBlackRimSteps = 4;
+// 3.0.27-beta.44: a cell with no ground at all (moc_fild17's outer row) - no one's colour either, though no filler: the
+// corners by it read the land's nearest, not one nothing teaches (the map's mean)
+constexpr uint8_t kNoGround = 2;
 std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'
 // surfaces copied - so that a renderer can leave their batches out where the land is drawn (the 3D view) and draw

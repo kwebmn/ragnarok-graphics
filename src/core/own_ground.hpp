@@ -96,6 +96,7 @@ void bendPlace(const Bend& b, float f[3]);
 void bendBox(const Bend& b, float lo[3], float hi[3]);
 // 3.0.24-beta.78 (R-8CFYCW: the black band past gef_fild07's portal): whether the place (x, z) - the file's places,
 // the map's middle at 0 - lies in a cell of `filler` (width x height, 1 a cell of the makers' filler round the ground)
+// (3.0.27-beta.44: outskirts::kNoGround, a cell with no ground at all, is none - here and in fillerCorner)
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
 // 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its east band): whether the corner nearest
 // (x, z) is the first corner (its least x and z, as Shading::note counts them) of a cell of `filler` - the game colours
@@ -228,6 +229,7 @@ public:
     // `filler` (width x height, 1 a cell of the makers' filler - OwnGround::fillerCells) - a corner no cell of the land
     // teaches (its own cell the filler's, as fillerCorner leaves it out) read as the nearest one taught, eased to the
     // mean over kLandBlend cells (landColour, diffuseAt); its changes told for those reading it too (takeChanged)
+    // 3.0.27-beta.44: a cell with no ground at all (outskirts::kNoGround) teaches none either
     void setLand(const std::vector<uint8_t>& filler);
     // a vertex of the game's ground at (x, z) in the file's places: its corner's colour. 3.0.4-beta.15: `own` - the
     // cell's first corner (its least x and z): its colour the corner's; any other only fills a corner not seen yet
