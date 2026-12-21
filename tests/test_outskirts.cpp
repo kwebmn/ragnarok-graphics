@@ -482,6 +482,36 @@ TEST(outskirts_the_black_rim_along_the_filler) {
     CHECK(w.size() == f.size() && !w[size_t(0 * 50 + 10)] && !w[size_t(9 * 50 + 10)]);
 }
 
+// 3.0.27-beta.43 (TestHD 22.12 from Payon's south bridge: pay_fild01's cliff by the seam a dark wall, a black band on
+// its grass - the ring takes our nearest edge corner's colour, and Payon's row 0 is BLACK.BMP under its river painted
+// #000000; the census: 395 such cells on 15 maps, 213 in the edge rows): the filler under the water painted black by
+// the map's edge teaches no colour either; one in its own light, or deeper in, as it is
+TEST(outskirts_the_black_filler_under_the_water) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = 50;
+    g.cells.assign(size_t(50 * 50), g.cells[5]);  // all the bed: a.bmp at -20, under the water at -30
+    g.textures.push_back("BLACK.BMP");
+    gnd::Surface lit = g.surfaces[0];
+    lit.texture = 2;
+    gnd::Surface black = lit;
+    black.color = 0xFF000000u;
+    g.surfaces.push_back(lit);    // 2: the filler in its own light
+    g.surfaces.push_back(black);  // 3: painted black
+    const auto put = [&g](int x, int y, int16_t top) { g.cells[size_t(y * 50 + x)].top = top; };
+    for (int x = 0; x < 50; ++x) put(x, 0, 3), put(x, 49, 2);
+    put(20, 20, 3);
+    outskirts::Options wet;
+    wet.water = true;
+    wet.waterLevel = -30.0f;
+    const std::vector<uint8_t> f = outskirts::fillerCellsOf(g, wet);
+    CHECK_EQ(f.size(), size_t(50 * 50));
+    if (f.size() != size_t(50 * 50)) return;
+    CHECK(f[10] && f[49]);                 // the black row by the edge
+    CHECK(!f[size_t(1 * 50 + 10)]);        // the bed beside it
+    CHECK(!f[size_t(49 * 50 + 10)]);       // the filler lit as the land
+    CHECK(!f[size_t(20 * 50 + 20)]);       // black deep inside
+}
+
 // 3.0.24-beta.61 (the near ring): the land left out where a neighbouring map lies (Options::covered, the cells round the
 // map in its own grid) - its chunks there gone, the others as they were
 TEST(outskirts_left_out_where_a_neighbour_lies) {
@@ -1186,11 +1216,16 @@ TEST(outskirts_the_rings_water_is_its_shore) {
     const gnd::Ground ours = groundOf();
     const nearring::Merged m = nearring::merge(ours, pieces);
     const nearring::Merged::Rect& r = m.rects[0];
-    const std::vector<float> surfaces = {10.0f};
-    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, surfaces, std::nanf("")) - 10.0f) < 0.01f);
-    const std::vector<float> dry = {std::nanf("")};
-    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, dry, std::nanf("")) - 40.0f) < 0.01f);
-    CHECK(std::isnan(nearring::ringHeightAt(m, m.ox + 3, m.oy + 3, surfaces, std::nanf(""))));  // ours: none
+    std::vector<float> surface(m.g.cells.size() * 4, 10.0f);  // 3.0.27-beta.43: ringwater::Waters', 4 a cell
+    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, surface) - 10.0f) < 0.01f);
+    const std::vector<float> dry(m.g.cells.size() * 4, std::nanf(""));
+    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, dry) - 40.0f) < 0.01f);
+    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, {}) - 40.0f) < 0.01f);  // no waters: the ground's
+    CHECK(std::isnan(nearring::ringHeightAt(m, m.ox + 3, m.oy + 3, surface)));             // ours: none
+    // over a slope the mean of its corners
+    const size_t at = size_t(r.y0 + 1) * size_t(m.g.width) + size_t(r.x0 + 1);
+    surface[at * 4] = surface[at * 4 + 2] = -10.0f;
+    CHECK(std::fabs(nearring::ringHeightAt(m, r.x0 + 1, r.y0 + 1, surface)) < 0.01f);
 }
 
 // 3.0.24-beta.95: the land past the ring lower than our water's level but no sea of the outskirts (prontera's 23 over

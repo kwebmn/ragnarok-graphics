@@ -147,6 +147,9 @@ bool blackEdgeCell(const gnd::Ground& g, int x, int y);
 // on 5 maps - hu_fild01 852, cmd_fild06 156, cmd_fild08 155, pay_arche 88, gef_fild10 6; hu_fild01's 2-4 cells thick
 // round its filler deep in the map, past any distance from the edge). Not from the black border alone, nor further:
 // gef_fild07's black gorge by its edges and cmd_fild08's black crack through the map (past 20 steps) as they are
+// 3.0.27-beta.43 (TestHD 22.12 from Payon's south bridge: the field's cliff by the seam a dark wall, a black band on
+// its grass; 395 such cells on 15 of the ring's maps): and the filler under the water within kBlackEdge of the edge
+// painted as black (payon's row 0) - one in its own light teaches as the land
 constexpr int kBlackRimSteps = 4;
 std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'

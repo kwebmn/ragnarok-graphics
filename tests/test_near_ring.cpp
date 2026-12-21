@@ -198,14 +198,103 @@ TEST(near_ring_append_mesh) {
 // an open sea's cells with no ground given a floor under its water (terrain::water lays its quads over cells with a
 // top): the sea round an island drawn, not a hole
 TEST(near_ring_sea_floor) {
-    gnd::Ground g = flat(4, 1, 0.0f, "sand.bmp", 200);
-    g.cells[1].top = g.cells[2].top = -1;
-    const gnd::Ground s = nearring::seaFloor(g, 30.0f);
-    CHECK(s.cells[1].top == 0 && s.cells[2].top == 0);
-    CHECK(std::fabs(s.cells[1].h[0] - 50.0f) < 1e-4f);  // 20 under the water at 30 (up is -y)
-    CHECK(std::fabs(s.cells[0].h[0]) < 1e-4f);          // a cell with ground as it was
+    gnd::Ground g = flat(24, 14, 0.0f, "sand.bmp", 200);
+    const auto cell = [&g](gnd::Ground& of, int x, int y) -> gnd::Cell& { return of.cells[size_t(y * g.width + x)]; };
+    cell(g, 11, 7).top = cell(g, 12, 7).top = -1;
+    const gnd::Ground s0 = nearring::seaFloor(g, 30.0f);
+    gnd::Ground s = s0;
+    CHECK(cell(s, 11, 7).top == 0 && cell(s, 12, 7).top == 0);
+    CHECK(std::fabs(cell(s, 11, 7).h[0] - 50.0f) < 1e-4f);  // 20 under the water at 30 (up is -y)
+    CHECK(std::fabs(cell(s, 3, 7).h[0]) < 1e-4f);           // a cell with ground as it was
     const terrain::Mesh water = terrain::water(s, 30.0f, 0.0f);
     CHECK(water.vertices.size() >= 8);  // the two cells at least
+}
+
+// 3.0.27-beta.43 (the census 22.12: a canal a cell wide along gef_fild01's edge by gef_fild07's land, 343 cells of it,
+// gef_fild09's 331 - every sea's map's one column with no ground at its edge laid as a sea floor beside dry land): a
+// sea's map's open margin (openFrameOf) goes on as the ground beside it, dry or wet; the holes deeper in a sea floor
+TEST(near_ring_a_seas_open_margin_its_grounds_end) {
+    gnd::Ground g = flat(24, 14, -20.0f, "sand.bmp", 200);  // 20 over the water at 0 (up is -y)
+    const auto cell = [&g](gnd::Ground& of, int x, int y) -> gnd::Cell& { return of.cells[size_t(y * g.width + x)]; };
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < 24; ++x)
+            for (float& v : cell(g, x, y).h) v = 40.0f;         // the south half a sea's bed
+    for (int y = 0; y < 14; ++y) cell(g, 23, y).top = -1;       // the makers' open last column
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 12; ++x) cell(g, x, y).top = -1;    // an open sea deeper than the margin
+    gnd::Ground s = nearring::seaFloor(g, 0.0f);
+    CHECK_EQ(cell(s, 23, 11).top, 0);
+    for (const float v : cell(s, 23, 11).h) CHECK(std::fabs(v + 20.0f) < 1e-3f);  // the land's end, dry
+    for (const float v : cell(s, 23, 3).h) CHECK(std::fabs(v - 40.0f) < 1e-3f);   // the bed's
+    CHECK(cell(s, 8, 4).top == 0 && std::fabs(cell(s, 8, 4).h[0] - nearring::kSeaBed) < 1e-3f);
+    for (const gnd::Cell& c : s.cells) CHECK(c.top >= 0);  // no hole left
+}
+
+// 3.0.27-beta.43 (the census 22.12: moc_fild17's row 1 BACKSIDE.BMP 25 under its water all round, dry land behind it -
+// a canal round the map; payon's row 0 BLACK.BMP in the river): the makers' frame under the water, a few cells of
+// their filler by the edge (past the open margin) with ground behind, is the frame's too - lidded as the dry filler
+// is, by the ground behind; a wide bed of it (alberta's sea) and an ordinary picture's water by the edge are not
+TEST(near_ring_the_wet_frame) {
+    gnd::Ground g = flat(40, 30, -50.0f, "grass.bmp", 200);
+    g.textures.push_back("BACKSIDE.BMP");
+    gnd::Surface filler = g.surfaces[0];
+    filler.texture = 1;
+    g.surfaces.push_back(filler);
+    const auto cell = [&g](int x, int y) -> gnd::Cell& { return g.cells[size_t(y * 40 + x)]; };
+    const auto put = [&](int x, int y, int32_t top, float h) {
+        cell(x, y).top = top;
+        for (float& v : cell(x, y).h) v = h;
+    };
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = -20.0f;  // the filler at 5 is 25 under it
+    for (int x = 0; x < 40; ++x) cell(x, 0).top = -1, put(x, 1, 1, 5.0f), put(x, 2, 1, 5.0f);  // the south's
+    for (int y = 1; y < 30; ++y) put(0, y, 1, 5.0f), put(1, y, 1, 5.0f);                         // the west's
+    for (int y = 10; y < 20; ++y) put(0, y, 0, 5.0f), put(1, y, 0, 5.0f), put(2, y, 0, 5.0f);    // a river's mouth
+    for (int x = 20; x < 30; ++x)
+        for (int y = 20; y < 30; ++y) put(x, y, 1, 5.0f);  // a wide bed of it by the north edge
+    const std::vector<uint8_t> f = nearring::wetFrameOf(g, o);
+    CHECK_EQ(f.size(), size_t(40 * 30));
+    if (f.size() != size_t(40 * 30)) return;
+    const auto at = [&f](int x, int y) { return f[size_t(y * 40 + x)] != 0; };
+    CHECK(at(10, 1) && at(10, 2) && at(39, 2) && !at(10, 0) && !at(10, 3));  // the open row its own rule's
+    CHECK(at(0, 5) && at(1, 25) && !at(2, 5));
+    CHECK(at(0, 1) && at(1, 1) && at(1, 2));    // the corner the two meet in
+    CHECK(!at(0, 15) && !at(1, 15));            // the river's mouth in its own picture
+    CHECK(!at(25, 29) && !at(25, 25));          // the wide bed
+    outskirts::Options dry = o;
+    dry.water = false;
+    CHECK(nearring::wetFrameOf(g, dry).empty());  // no water: the filler's own rule
+    std::vector<uint8_t> healed;
+    CHECK(nearring::healFiller(g, o, &healed, 0.0f, &f) > 0);
+    CHECK_EQ(cell(10, 1).top, 0);
+    for (const float v : cell(10, 1).h) CHECK(std::fabs(v + 50.0f) < 1e-3f);
+    CHECK(cell(25, 25).top == 1 && std::fabs(cell(25, 25).h[0] - 5.0f) < 1e-3f);
+}
+
+// ours too: the wet frame lidded for the ring, its faces left out (healOurBand)
+TEST(near_ring_our_wet_frame_lidded) {
+    gnd::Ground file = flat(30, 20, -50.0f, "grass.bmp", 200);
+    file.textures.push_back("BLACK.BMP");
+    gnd::Surface filler = file.surfaces[0];
+    filler.texture = 1;
+    file.surfaces.push_back(filler);
+    for (int x = 0; x < 30; ++x) {
+        gnd::Cell& c = file.cells[size_t(x)];
+        c.top = 1;
+        for (float& v : c.h) v = 5.0f;
+    }
+    gnd::Ground ours = file;
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = -20.0f;
+    std::vector<uint8_t> healed, leftOut;
+    CHECK_EQ(nearring::healOurBand(file, ours, o, healed, leftOut), size_t(30));
+    CHECK(healed.size() == 600 && healed[7] && !healed[size_t(30 + 7)]);
+    CHECK_EQ(ours.cells[7].top, 0);
+    CHECK(std::fabs(ours.cells[7].h[0] + 50.0f) < 1e-3f);
+    const int t = file.surfaces[size_t(file.cells[7].top)].texture;
+    CHECK(t >= 0 && size_t(t) < leftOut.size() && leftOut[size_t(t)] == 1);  // its own face left out
 }
 
 // 3.0.24-beta.62: the makers' filler round a ground (black.bmp, backside.bmp - mostly under the ground, up to 120
@@ -642,7 +731,7 @@ TEST(near_ring_water_on_its_own_cells_alone) {
         return m.owner[size_t((rb.y0 + y) * m.g.width + rb.x0 + x)] == int16_t(1);
     };
     const terrain::Mesh all = nearring::waterOf(ours, pieces[1], 10.0f, 0.0f);
-    const terrain::Mesh own = nearring::waterOf(ours, pieces[1], 10.0f, 0.0f, nullptr, mine);
+    const terrain::Mesh own = nearring::waterOf(ours, pieces[1], 10.0f, 0.0f, mine);
     float leastAll = 1e9f, leastOwn = 1e9f;
     for (const terrain::Vertex& v : all.vertices) leastAll = std::min(leastAll, v.pos[0]);
     for (const terrain::Vertex& v : own.vertices) leastOwn = std::min(leastOwn, v.pos[0]);
@@ -818,7 +907,8 @@ TEST(near_ring_water_of_a_neighbour) {
         CHECK(std::fabs(v.pos[1] + 6.0f) < 1e-4f);  // its level, lifted
         const float cell = (v.pos[0] - ox) / 10.0f + 10.0f;  // in its own cells
         CHECK(cell >= 3.0f - 1e-3f && cell <= 4.0f + 1e-3f);
-        CHECK(std::fabs(v.uv[0] - cell * 0.25f) < 1e-4f);  // a picture every four cells, as the game's (wrapped)
+        // a picture every four cells, as the game's (wrapped); 3.0.27-beta.43: of ours - it goes on from our water's
+        CHECK(std::fabs(v.uv[0] - (v.pos[0] / 10.0f + 10.0f) * 0.25f) < 1e-4f);
     }
     for (const terrain::Chunk& c : w.chunks) CHECK(c.lo[0] >= 100.0f);  // east of ours (x 100 our edge)
 }
@@ -855,6 +945,31 @@ TEST(near_ring_seam_copies_only_a_towns_structures) {
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", tree));    // the field's trees stay
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", bench));   // common props stay
     CHECK(!nearring::seamCopy("yuno_fild01", "yuno_fild02", rock));  // two fields: theirs stays
+    // 3.0.27-beta.43 (the census: pay_fild01's pines by Payon, hu_fild03's and hu_fild06's trees and reefs by Hugel -
+    // 63 of the fields' own hidden as a copy of the town): the trees and reefs in the towns' own folders
+    const std::string pine = "\xC6\xE4\xC0\xCC\xBF\xE6\\\xBC\xD2\xB3\xAA\xB9\xAB.rsm";                  // 페이욘\소나무
+    const std::string fence = "\xC6\xE4\xC0\xCC\xBF\xE6\\\xB3\xAA\xB9\xAB\xBF\xEF\xC5\xB8\xB8\xAE.rsm";  // 페이욘\나무울타리
+    const std::string birch = "\xB8\xAE\xC8\xF7\xC5\xB8\xB8\xA3\xC1\xA8\\\xB3\xAA\xB9\xAB" "02.RSM";  // 리히타르젠\나무02
+    const std::string reef = "\xB5\xEE\xB4\xEB\xBC\xB6\\\xBE\xCF\xC3\xCA.rsm";                        // 등대섬\암초
+    CHECK(!nearring::seamCopy("payon", "pay_fild01", pine));
+    CHECK(!nearring::seamCopy("hugel", "hu_fild06", birch));
+    CHECK(!nearring::seamCopy("hugel", "hu_fild06", reef));
+    CHECK(nearring::seamCopy("payon", "pay_fild01", fence));  // a wooden fence is built, no tree
+}
+
+// 3.0.27-beta.43 (TestHD 22.12: in Payon's ring pay_fild01's own gate gone from the bridge's south end - Payon has
+// three of its file, the nearest 959 off; the census: from Payon 100 of pay_gld's buildings and fences gone too, ours
+// of their files 394-1668 off): a neighbour's model of a file of ours is a copy where one of ours stands at its place,
+// or where its painted copy of our wall stands by it (a gate in that wall goes with the wall)
+TEST(near_ring_a_copy_stands_for_one_of_ours) {
+    const std::vector<std::pair<float, float>> gates = {{1000.0f, 0.0f}, {0.0f, 500.0f}};
+    CHECK(nearring::copyOfOurs(1022.0f, 14.0f, gates, {}));    // moc_ruins' wall 14-22 off Morocc's own
+    CHECK(!nearring::copyOfOurs(1000.0f, 60.0f, gates, {}));   // 60 off: its own
+    CHECK(!nearring::copyOfOurs(41.0f, -959.0f, gates, {}));   // pay_fild01's gate
+    const std::vector<std::pair<float, float>> wall = {{40.0f, -1040.0f}, {400.0f, -1040.0f}};
+    CHECK(nearring::copyOfOurs(41.0f, -959.0f, gates, wall));   // prt_fild06's gate in the painted wall, 81 by it
+    CHECK(!nearring::copyOfOurs(220.0f, -1040.0f, gates, wall));  // 180 from either piece: its own
+    CHECK(!nearring::copyOfOurs(0.0f, 0.0f, {}, {}));
 }
 
 // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»: from gef_fild07 in 3D its own copy of Geffen's walls and houses by its
@@ -1140,8 +1255,6 @@ TEST(near_ring_gaps_between_maps_filled) {
     CHECK(std::fabs(surf(1, 4, 0) - 50.0f) < 1e-3f && std::fabs(surf(1, 7, 2) - 70.0f) < 1e-3f);
     CHECK(surf(1, 5, 0) > 50.0f && surf(1, 5, 0) < 70.0f);
     CHECK(std::isnan(surf(1, 2, 0)));  // not a gap's cell
-    const terrain::Mesh gw = nearring::gapWaterOf(wet, wet.g);
-    CHECK(gw.vertices.size() >= 16);  // the four rows' cells under it (their beds 60 .. 100 under 50 .. 70)
     nearring::Merged half = m;
     nearring::fillGaps(half, 8, {}, [](int, int y) { return y < 4 ? 50.0f : std::nanf(""); });
     for (const float v : half.gapWater) CHECK(std::isnan(v));  // one side dry: none
@@ -1474,57 +1587,6 @@ TEST(near_ring_a_dry_border_kept_over_its_water) {
     gnd::Ground dryMap = flat(30, 4, 0.0f, "grass.bmp", 200);  // no water: down to the bed across as before
     nearring::softenBorder(dryMap, walk, false, 0.0f, across, nullptr);
     CHECK(dryMap.cells[size_t(2 * 30 + 29)].h[1] > 50.0f);
-}
-
-// 3.0.24-beta.87 (R-B5URTU's left: payon's river at -15 running into pay_fild01's water at 2.2 - a dry strip and a
-// step between two waters at the seam): a neighbour with water whose seam has water across - its water's surface
-// within kBorderMost of that seam from the level across to its own (smooth), all its cells there, wet or eased
-TEST(near_ring_water_slopes_across_a_seam) {
-    gnd::Ground g = flat(40, 4, 30.0f, "riverbed.bmp", 200);  // its bed 20 under its water at 10 (up is -y)
-    std::vector<uint8_t> walk(size_t(40 * 4), 0);
-    for (int j = 0; j < 4; ++j) walk[size_t(j * 40)] = 1;
-    const auto across = [](int x, int) { return x >= 40 ? 0.0f : std::nanf(""); };           // our river's bed
-    const auto waterAcross = [](int x, int) { return x >= 40 ? -10.0f : std::nanf(""); };    // our water at -10
-    std::vector<float> surface;
-    nearring::softenBorder(g, walk, true, 10.0f, across, nullptr, waterAcross, &surface);
-    CHECK_EQ(surface.size(), size_t(41 * 5));
-    const auto at = [&](int cx, int cy) { return surface[size_t(cy) * 41 + size_t(cx)]; };
-    CHECK(std::fabs(at(40, 2) - (-10.0f)) < 0.5f);                       // by the seam: ours
-    CHECK(std::fabs(at(40 - nearring::kBorderMost, 2) - 10.0f) < 0.5f);  // the band's end: its own
-    CHECK(at(30, 2) > at(40, 2) && at(30, 2) < at(20, 2));               // between: ours to its own
-    CHECK(std::isnan(at(5, 2)));                                         // past the band: none
-    gnd::Ground dry = flat(40, 4, 30.0f, "riverbed.bmp", 200);
-    std::vector<float> none;
-    nearring::softenBorder(dry, walk, true, 10.0f, across, nullptr, [](int, int) { return std::nanf(""); }, &none);
-    for (const float v : none) CHECK(std::isnan(v));  // no water across: as it was
-}
-
-// 3.0.24-beta.87: a neighbour's water over that band - a quad a cell at its corners' surface (lifted), where some
-// corner of its ground lies under it; its flat water elsewhere as before
-TEST(near_ring_water_on_its_slope) {
-    const gnd::Ground ours = flat(4, 4, 0.0f, "grass.bmp", 200);
-    const gnd::Ground next = flat(4, 1, 30.0f, "riverbed.bmp", 200);
-    std::vector<float> surface(size_t(5 * 2), std::nanf(""));
-    for (int cy = 0; cy < 2; ++cy)
-        for (int cx = 2; cx <= 4; ++cx) surface[size_t(cy * 5 + cx)] = 10.0f - 5.0f * float(cx - 2);  // 10, 5, 0
-    const nearring::Piece p{&next, 8.0f, 0.0f, -3.0f};
-    const terrain::Mesh m = nearring::waterOf(ours, p, 10.0f, 0.0f, &surface);
-    int sloped = 0, flatOnes = 0;
-    for (const terrain::Vertex& v : m.vertices) {
-        if (std::fabs(v.pos[1] - (10.0f - 3.0f)) < 1e-3f) ++flatOnes;  // its level, lifted
-        if (v.pos[1] < 6.5f) ++sloped;                                   // up the slope
-    }
-    CHECK(sloped >= 4);   // the two cells of the slope's own heights
-    CHECK(flatOnes >= 4);  // the first two cells flat at its level
-    float least = 1e9f;
-    for (const terrain::Vertex& v : m.vertices) least = std::min(least, v.pos[1]);
-    CHECK(std::fabs(least - (0.0f - 3.0f)) < 1e-3f);  // the slope's top by the seam, lifted
-    // its dry land under the slope left dry (no sheet of water over a bank: only its own water's height changes)
-    gnd::Ground bank = flat(4, 1, 30.0f, "riverbed.bmp", 200);
-    for (float& v : bank.cells[3].h) v = 5.0f;  // over its water at 10, under the slope's 0 .. -5 there
-    const nearring::Piece pb{&bank, 8.0f, 0.0f, -3.0f};
-    const terrain::Mesh mb = nearring::waterOf(ours, pb, 10.0f, 0.0f, &surface);
-    for (const terrain::Vertex& v : mb.vertices) CHECK(v.pos[1] > 1.5f);  // none at its far corner's -3
 }
 
 // 3.0.24-beta.79: the ring's neighbours eased by their seams together - across ours ours (it stays), between two
@@ -2236,9 +2298,11 @@ TEST(near_ring_the_filler_risen_out_of_its_water_painted) {
         for (int x = 20; x <= 21; ++x)
             for (float& v : m.g.cells[size_t(y) * size_t(m.g.width) + size_t(x)].h) v = -50.0f;
     m.g.cells[size_t(12) * size_t(m.g.width) + 20].h[3] = 9.0f;  // row 12: one corner over the water - out too
-    CHECK_EQ(nearring::paintRisenFiller(m, {std::nanf("")}), size_t(0));  // no water known: left
+    // 3.0.27-beta.43: the water over the ring's cells (ringwater::Waters::surface), 4 a cell; NaN none
+    std::vector<float> surface(m.g.cells.size() * 4, 10.0f);
+    CHECK_EQ(nearring::paintRisenFiller(m, {std::nanf("")}, surface), size_t(0));  // no water known: left
     CHECK_EQ(texOf(20, 5), std::string("black.bmp"));
-    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}), size_t(21));
+    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}, surface), size_t(21));
     CHECK_EQ(texOf(20, 5), std::string("grass.bmp"));  // ours beside it the nearest
     CHECK_EQ(texOf(21, 5), std::string("sand.bmp"));   // its own land beside it
     CHECK_EQ(texOf(20, 12), std::string("grass.bmp"));
@@ -2251,9 +2315,16 @@ TEST(near_ring_the_filler_risen_out_of_its_water_painted) {
     m.owner[gap] = -2;
     m.filled.assign(m.g.cells.size(), 0);
     m.filled[gap] = 1;
-    m.gapWater.assign(m.g.cells.size() * 4, std::nanf(""));
-    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}), size_t(1));
+    for (int k = 0; k < 4; ++k) surface[gap * 4 + size_t(k)] = std::nanf("");
+    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}, surface), size_t(1));
     CHECK_EQ(texOf(21, 17), std::string("sand.bmp"));
+    // 3.0.27-beta.43: under a slope's surface over its own level there: its sea's floor still
+    fillerOn(m.g, 25, 25, 5.0f);  // over its level at 10
+    for (int y = 0; y < 20; ++y) {
+        const size_t i = size_t(y) * size_t(m.g.width) + 25;
+        for (int k = 0; k < 4; ++k) surface[i * 4 + size_t(k)] = -5.0f;  // the water across comes in over it
+    }
+    CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}, surface), size_t(0));
 }
 
 namespace {
