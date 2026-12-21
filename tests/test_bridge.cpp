@@ -291,6 +291,21 @@ TEST(bridge_a_record_read_back_knows_its_interface) {
     CHECK(back.commands()[2].ui && !back.commands()[3].ui);
 }
 
+// 3.0.27-beta.44: the photo mode's record - the interface out but for its place, a draw of no corners - crosses whole
+TEST(bridge_the_photo_modes_record_keeps_the_interfaces_place) {
+    FrameRecord photo = busyRecord();
+    const size_t place = photo.firstInterface();
+    CHECK(photo.dropInterface() > 0);
+    CHECK_EQ(photo.firstInterface(), place);
+    const std::vector<uint8_t> bytes = bytesOf(photo);
+    FrameRecord back;
+    WireReader rd(bytes.data(), bytes.size());
+    CHECK(readRecord(rd, back));
+    CHECK_EQ(back.firstInterface(), place);
+    CHECK_EQ(back.interfaceDraw(1), back.commands().size());  // the only one
+    CHECK_EQ(back.draws()[back.commands()[place].index].vertexCount, 0u);
+}
+
 namespace {
 
 // A ring over plain memory as the shared block lays it out: 256 bytes of chunks, at most 112 bytes a chunk

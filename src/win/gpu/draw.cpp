@@ -56,7 +56,10 @@ void Renderer::Impl::prepareGeometry(const FrameRecord& rec) {
 }
 
 void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
-    if (d.vertexCount == 0 || !vertexBase) return;
+    // 3.0.27-beta.44: a draw of no corners of the interface's - its place in the photo mode's picture
+    // (FrameRecord::dropInterface): all that waits for the interface's first draw goes at it, then nothing of its own
+    const bool place = d.vertexCount == 0 && rec.states()[d.state].ui;
+    if ((d.vertexCount == 0 && !place) || !vertexBase) return;
     if (d.primitive != d3d7::PT_TRIANGLELIST && d.primitive != d3d7::PT_TRIANGLESTRIP) {
         static bool logged = false;  // the client only draws lists and strips (states.md §4)
         if (!logged) LOG_INFO("primitive type %u not drawn", static_cast<unsigned>(d.primitive));
@@ -253,6 +256,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 0.21: the world done - at the interface - its colours, then its glow.
     if (s.ui && !upscale && !finishWorld()) return;
     if (s.ui && !upscale && glowDrawn && !addGlowToTarget()) return;
+    if (place) return;
     const bool adds = !s.ui && s.blend && s.dstBlend == d3d7::BLEND_ONE;
     if (adds && !glowActive && glowWanted()) startGlow();
     // 2.7.38 (the tester, Magnus by day in Comodo: «все умения, и даже когда кастуется что-то, какие-то очень

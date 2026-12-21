@@ -150,7 +150,10 @@ public:
     // 3.0.11-beta.102: a command out of the frame (the game's cursor while the controller's stick walks); none there:
     // nothing
     void dropCommand(size_t index);
-    // 3.0.4-beta.5: the photo mode - the interface's draws (DrawSetup::ui) out of the commands; how many went
+    // 3.0.4-beta.5: the photo mode - the interface's draws (DrawSetup::ui) out of the commands; how many went.
+    // 3.0.27-beta.44 (TestHD 22.12, gef_fild01: no ground, no models - the sky below the horizon): the first one's
+    // place stays, a draw of no corners - the renderer does at it what waits for the interface (the own ground and its
+    // water where the picture has no blended draw, the world's passes) and draws nothing of its own
     size_t dropInterface();
     // 3.0.11-beta.49: the first interface draw's place among the commands (the world's end), commands().size() none
     size_t firstInterface() const;

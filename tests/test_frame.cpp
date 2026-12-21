@@ -432,15 +432,60 @@ TEST(frame_drops_the_interface) {
     d.state = f.addState(ui);
     f.draw(d, v, 4, nullptr, 0);
     CHECK_EQ(f.dropInterface(), size_t(2));
-    CHECK_EQ(f.commands().size(), size_t(4));  // the clear, two world draws, the upload
-    size_t draws = 0;
+    CHECK_EQ(f.commands().size(), size_t(5));  // the clear, two world draws, the upload, the interface's place
+    size_t draws = 0, shown = 0;
     for (const Command& c : f.commands())
-        if (c.type == Cmd::Draw) {
+        if (c.type == Cmd::Draw && !c.ui) {
             ++draws;
             CHECK(!f.states()[f.draws()[c.index].state].ui);
+        } else if (c.type == Cmd::Draw) {
+            shown += f.draws()[c.index].vertexCount + f.draws()[c.index].indexCount;
         }
     CHECK_EQ(draws, size_t(2));
+    CHECK_EQ(shown, size_t(0));  // nothing of the interface's drawn
     CHECK_EQ(f.dropInterface(), size_t(0));
+    CHECK_EQ(f.commands().size(), size_t(5));
+}
+
+// 3.0.27-beta.44 (TestHD 22.12, gef_fild01 in the photo mode, the camera high, the character hidden: the sky below the
+// horizon too - no ground, no models): what waits for the interface's first draw (the own ground, its water, the
+// world's passes) waited in vain once the photo mode took every one of them out. The first one's place stays, in its
+// order among the world's, a draw of no corners; a record without any has none
+TEST(frame_the_photo_mode_keeps_the_interfaces_place) {
+    FrameRecord f;
+    uint8_t v[4 * 32] = {};
+    const uint16_t quad[6] = {0, 1, 2, 0, 2, 3};
+    DrawSetup world, ui;
+    ui.ui = true;
+    DrawCmd d;
+    d.primitive = d3d7::PT_TRIANGLELIST;
+    d.fvf = d3d7::FVF_TL1;
+    d.state = f.addState(world);
+    f.draw(d, v, 4, quad, 6);
+    d.state = f.addState(ui);
+    f.draw(d, v, 4, quad, 6);
+    f.draw(d, v, 4, quad, 6);
+    d.state = f.addState(world);
+    f.draw(d, v, 4, quad, 6);
+    CHECK_EQ(f.dropInterface(), size_t(2));
+    CHECK_EQ(f.commands().size(), size_t(3));
+    if (f.commands().size() != 3) return;
+    const Command& place = f.commands()[1];  // after the world's first draw, before its last one
+    CHECK(place.type == Cmd::Draw && place.ui && f.states()[f.draws()[place.index].state].ui);
+    CHECK(f.draws()[place.index].vertexCount == 0 && f.draws()[place.index].indexCount == 0);
+    CHECK(!f.commands()[0].ui && !f.commands()[2].ui);
+    CHECK_EQ(f.firstInterface(), size_t(1));
+    // more of the interface recorded after (a frame drawn in two parts): out too, the place one
+    d.state = f.addState(ui);
+    f.draw(d, v, 4, quad, 6);
+    CHECK_EQ(f.dropInterface(), size_t(1));
+    CHECK_EQ(f.commands().size(), size_t(3));
+    // none of the interface's in the record: no place made up
+    FrameRecord bare;
+    d.state = bare.addState(world);
+    bare.draw(d, v, 4, quad, 6);
+    CHECK_EQ(bare.dropInterface(), size_t(0));
+    CHECK_EQ(bare.commands().size(), size_t(1));
 }
 
 // 3.0.11-beta.49: where the world ends - the first interface draw's place (the world dimmed under the windows goes
