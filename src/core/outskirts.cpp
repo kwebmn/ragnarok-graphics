@@ -737,27 +737,31 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y) {
 
 namespace {
 
-// a cell of an ordinary picture (not a filler's) blackened by its surface's colour (each channel kBlackMost at most)
-bool blackCell(const gnd::Ground& g, int x, int y) {
+// a cell of an ordinary picture (not a filler's) blackened by its surface's colour (each channel kBlackMost at most);
+// `filler`: of a filler's instead (its own rule: fillerCell)
+bool blackCell(const gnd::Ground& g, int x, int y, bool filler = false) {
     if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
     if (at >= g.cells.size()) return false;
     const gnd::Cell& c = g.cells[at];
     if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
     const gnd::Surface& s = g.surfaces[size_t(c.top)];
-    if (s.texture >= 0 && size_t(s.texture) < g.textures.size() && fillerTexture(g.textures[size_t(s.texture)]))
-        return false;  // the filler's own rule (fillerCell)
+    if (filler != (s.texture >= 0 && size_t(s.texture) < g.textures.size() &&
+                   fillerTexture(g.textures[size_t(s.texture)])))
+        return false;
     for (const int shift : {16, 8, 0})
         if (((s.color >> shift) & 255u) > kBlackMost) return false;
     return true;
 }
 
+bool byEdge(const gnd::Ground& g, int x, int y) {
+    return std::min({x, y, g.width - 1 - x, g.height - 1 - y}) < kBlackEdge;
+}
+
 }  // namespace
 
 bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
-    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
-    if (std::min({x, y, g.width - 1 - x, g.height - 1 - y}) >= kBlackEdge) return false;
-    return blackCell(g, x, y);
+    return byEdge(g, x, y) && blackCell(g, x, y);
 }
 
 std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
@@ -770,8 +774,8 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
             const size_t at = size_t(y) * size_t(w) + size_t(x);
             if (fillerCell(g, o, x, y))
                 out[at] = 1, queue.push_back(int(at));
-            else if (blackEdgeCell(g, x, y))
-                out[at] = 1;
+            else if (byEdge(g, x, y) && (blackCell(g, x, y) || blackCell(g, x, y, true)))
+                out[at] = 1;  // 3.0.27-beta.43: and the filler's under the water (payon's row 0)
         }
     size_t from = 0;
     for (int step = 1; step <= kBlackRimSteps && from < queue.size(); ++step) {

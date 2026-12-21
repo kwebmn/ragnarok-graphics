@@ -2040,6 +2040,9 @@ bool Renderer::Impl::drawOwnWater() {
     if (camera::wideView() && mapOutdoors && g->seaFrame.size() >= 9 && effects.hidePart != 5) {
         const std::vector<float>& frame = g->seaFrame;
         const float tile = 1.0f / (4.0f * g->zoom);
+        // 3.0.27-beta.43: on from our water's picture (a tile every four of our cells from the map's corner), not from
+        // the map's middle - half a tile off where half the map is no multiple of four
+        const float phaseU = float(g->width) * 0.125f, phaseV = float(g->height) * 0.125f;
         // the depths its triangles are cut at, ascending: where the depth is squeezed, where the fog begins and ends
         float seaCuts[own_ground::kMostDepthCuts] = {squeeze, 0.0f, 0.0f, 0.0f};  // .62: not `from` (the sight)
         int seaCutCount = 1;
@@ -2094,7 +2097,7 @@ bool Renderer::Impl::drawOwnWater() {
                         v.x = placed.x, v.y = placed.y, v.z = placed.z, v.rhw = placed.rhw;
                         v.diffuse = colour;
                         v.specular = fogged ? o.shading.specularAt(at[2]) : plain;
-                        v.u = place[0] * tile, v.v = place[2] * tile;
+                        v.u = place[0] * tile + phaseU, v.v = place[2] * tile + phaseV;
                         o.waterVerts.push_back(v);
                     }
                     if (!ok) {

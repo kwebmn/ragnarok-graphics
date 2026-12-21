@@ -22,6 +22,7 @@
 #include "core/grf/grf.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
+#include "core/ring_water.hpp"
 #include "core/outdoors.hpp"
 #include "core/outskirts.hpp"
 #include "core/pit_walls.hpp"
@@ -789,8 +790,6 @@ void MapWorld::loop() {
                         bool world = false;
                         bool sea = false;  // 3.0.24-beta.69: a sea's map (seaMap) - a hole beside it sea
                         float dx = 0, dz = 0, lift = 0;
-                        // 3.0.24-beta.87: its water's surface by a seam with water across (softenBorder's)
-                        std::vector<float> surface;
                         // 3.0.24-beta.159: a field's by our town - its .gat's decks (nearring::decksOf) over its
                         // ground as read, before the ring heals and eases it
                         std::vector<uint8_t> decks;
@@ -806,6 +805,7 @@ void MapWorld::loop() {
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
+                    ringwater::Waters ringWaters;  // 3.0.27-beta.43: the waters over its cells
                     // 3.0.27-beta.8 ([view3d] seams_by_portals with ease_seams): the stitch's change of each merged
                     // cell's height - the neighbours' models there moved with their ground
                     std::vector<float> stitchMoved;
@@ -893,7 +893,10 @@ void MapWorld::loop() {
                                 theirFiller.waterLevel = nm.w.waterLevel;
                                 // 3.0.24-beta.73 (R-RSEB5W): at its real ground's height, over its filler's own too
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
-                                healedTheirs += nearring::healFiller(nm.g, theirFiller);
+                                // 3.0.27-beta.43: and its frame under its water (moc_fild17's canal round it)
+                                const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(nm.g, theirFiller);
+                                healedTheirs += nearring::healFiller(nm.g, theirFiller, nullptr, nearring::kHealLift,
+                                                                     wetFrame.empty() ? nullptr : &wetFrame);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel, nm.dx, nm.dz);
                                 // 3.0.24-beta.62: a sea's map (Izlude, Alberta) a sea floor under its open cells - its
@@ -1108,7 +1111,9 @@ void MapWorld::loop() {
                                 outskirts::Options farFiller;
                                 farFiller.water = fm.world && fm.w.waterKnown;
                                 farFiller.waterLevel = fm.w.waterLevel;
-                                nearring::healFiller(fm.g, farFiller);
+                                const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(fm.g, farFiller);
+                                nearring::healFiller(fm.g, farFiller, nullptr, nearring::kHealLift,
+                                                     wetFrame.empty() ? nullptr : &wetFrame);
                                 farMaps.push_back(std::move(fm));
                             }
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): by the warps from the ring's maps (the
@@ -1398,19 +1403,7 @@ void MapWorld::loop() {
                                     b.water = nm.world && nm.w.waterKnown;
                                     b.waterLevel = nm.w.waterLevel;
                                 }
-                                // 3.0.24-beta.87: and their water by a seam with water across sloped to it
-                                const size_t eased = nearring::softenBorders(ours, borders, w.waterKnown, w.waterLevel);
-                                size_t slopedMaps = 0;
-                                for (size_t k = 0; k < nearMaps.size(); ++k) {
-                                    std::vector<float>& s = borders[k].surface;
-                                    if (std::any_of(s.begin(), s.end(), [](float v) { return std::isfinite(v); })) {
-                                        nearMaps[k].surface = std::move(s);
-                                        ++slopedMaps;
-                                    }
-                                }
-                                if (slopedMaps)
-                                    LOG_INFO("near ring: %s - %zu neighbour(s)' water sloped by a seam to the water "
-                                             "across (a river from one map into another's)", name.c_str(), slopedMaps);
+                                const size_t eased = nearring::softenBorders(ours, borders);
                                 size_t modelsMoved = 0;
                                 for (size_t k = 0; k < nearMaps.size(); ++k) {
                                     NearMap& nm = nearMaps[k];
@@ -1445,10 +1438,18 @@ void MapWorld::loop() {
                             // their water kept, a map hung in the sky left as it is; their models moved with them
                             std::vector<float> betweenMoved;
                             std::vector<float> levels;  // each neighbour's water, lifted (NaN: none known)
-                            for (const NearMap& nm : nearMaps)
+                            std::vector<ringwater::Level> pieceWaters;
+                            for (const NearMap& nm : nearMaps) {
                                 levels.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
                                                      ? nm.w.waterLevel + nm.lift
                                                      : std::nanf(""));
+                                pieceWaters.push_back({levels.back(), nm.w.waveHeight});
+                            }
+                            // 3.0.27-beta.43: the cells the maps' waters lie on, before any easing
+                            const ringwater::Level ourWaters{
+                                w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf(""), w.waveHeight};
+                            const std::vector<uint8_t> wetBefore =
+                                ringwater::wetCells(*merged, pieceWaters, ourWaters);
                             if (easeSeams) {
                                 betweenMoved.assign(merged->g.cells.size(), 0.0f);
                                 const size_t between = nearring::easeBetween(*merged, nearring::kBetween, levels,
@@ -1503,7 +1504,16 @@ void MapWorld::loop() {
                             // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest): a
                             // neighbour's filler under its water - its sea's floor - stitched up out of it painted as
                             // the land beside it
-                            const size_t risen = nearring::paintRisenFiller(*merged, levels);
+                            // 3.0.27-beta.43 (TestHD 22.12 from pay_fild01 across the river by Payon's bridge: a
+                            // black strip and a dry pebble bed; the census of the 74 rings: 7 thousand edges where a
+                            // water hung over lower ground or two of them met in a step): the ring's waters as one,
+                            // over the ground as it lies now - ours' level at our edge, the higher's between two
+                            ringWaters = ringwater::over(*merged, wetBefore, pieceWaters, ourWaters);
+                            if (ringWaters.flooded || ringWaters.dried)
+                                LOG_INFO("near ring: %s - the neighbours' waters over the eased ground: let in over "
+                                         "%zu cells dry in their maps, none over %zu raised out of them",
+                                         name.c_str(), ringWaters.flooded, ringWaters.dried);
+                            const size_t risen = nearring::paintRisenFiller(*merged, levels, ringWaters.surface);
                             if (risen)
                                 LOG_INFO("near ring: %s - %zu cells of the neighbours' black filler under their water "
                                          "raised out of it by the seams: the land's picture beside them",
@@ -1744,8 +1754,10 @@ void MapWorld::loop() {
                             ourAt[lower(mo.file)].push_back({mo.pos[0], mo.pos[2]});
                             ourY[lower(mo.file)].push_back(mo.pos[1]);
                         }
+                        const auto ourPlaces = ourAt;  // 3.0.27-beta.43: ours alone (the spans going on join ourAt)
                         size_t seamGoingOn = 0;
                         size_t spansOverOurs = 0;  // 3.0.27-beta.41: of them wholly over our map, by its rule
+                        size_t theirOwn = 0;  // 3.0.27-beta.43: of a file of ours, yet no copy (nearring::copyOfOurs)
                         constexpr float kSeamCopy = 200.0f;
                         const float ourHalfX = float(full.width) * full.zoom * 0.5f;
                         const float ourHalfZ = float(full.height) * full.zoom * 0.5f;
@@ -1786,6 +1798,7 @@ void MapWorld::loop() {
                             // 3.0.24-beta.159 ([view3d] real_towns): a town beside a field of ours - our copy of it
                             // left out above, the town's own stay but where ours by it are still shown (a bridge)
                             std::set<std::string> nearOurs;
+                            const bool theirField = nm.map.find("fild") != std::string::npos;
                             const bool townByOurField = realTowns && fieldOfOurs && town;
                             if (townByOurField) {
                                 const float thx = float(nm.g.width) * nm.g.zoom * 0.5f;
@@ -1859,7 +1872,9 @@ void MapWorld::loop() {
                             // 3.0.24-beta.159 (R-SC9HX6; [view3d] real_towns): from the town, the field beside it -
                             // its painted copy of us past kSeamCopy too (gef_fild07's row 230 off Geffen's edge), by
                             // nearring::backdropOf in the field's own world
-                            if (realTowns && realhz::landmark(name) && nm.map.find("fild") != std::string::npos) {
+                            const bool fieldByOurTown = realTowns && realhz::landmark(name) && theirField;
+                            std::vector<std::pair<float, float>> painted;  // 3.0.27-beta.43: that copy's places
+                            if (fieldByOurTown) {
                                 std::map<std::string, std::vector<std::pair<float, float>>> usAt;
                                 for (const rsw::Model& mo : w.models)
                                     usAt[nearring::fileKey(mo.file)].push_back({mo.pos[0] - mx, mo.pos[2] - mz});
@@ -1887,9 +1902,26 @@ void MapWorld::loop() {
                                 const float fhz = float(nm.g.height) * nm.g.zoom * 0.5f;
                                 for (const size_t k :
                                      nearring::backdropOf(nm.map, name, fieldModels, fhx, fhz, usAt, -ourHalfX - mx,
-                                                          -ourHalfZ - mz, ourHalfX - mx, ourHalfZ - mz))
+                                                          -ourHalfZ - mz, ourHalfX - mx, ourHalfZ - mz)) {
+                                    painted.push_back({mx + nm.w.models[k].pos[0], mz + nm.w.models[k].pos[2]});
                                     if (!leftOut[k] && !keptY.count(k)) leftOut[k] = 1, ++backdropLeft;
+                                }
                             }
+                            // 3.0.27-beta.43 (TestHD 22.12: from Payon pay_fild01's own gate gone from the bridge's
+                            // south end, pay_gld's houses and fences by the seam too - Payon has some of their files
+                            // 400-1650 off): with the painted copies known by themselves (real_towns), and between two
+                            // towns, one of a file of ours alone is the neighbour's own but where ours stands
+                            if (fieldByOurTown || townByOurField || (!fieldOfOurs && !theirField))
+                                for (const size_t k : copies) {
+                                    if (!leftOut[k] || handedOver[k]) continue;
+                                    const rsw::Model& mo = nm.w.models[k];
+                                    const auto at = ourPlaces.find(lower(mo.file));
+                                    if (at != ourPlaces.end() && nearring::copyOfOurs(mx + mo.pos[0], mz + mo.pos[2],
+                                                                                      at->second, painted))
+                                        continue;
+                                    leftOut[k] = 0;
+                                    ++theirOwn;
+                                }
                             for (const size_t k : nm.floorProps)  // 3.0.24-beta.160: on its copy's floor levelled
                                 if (k < leftOut.size() && !leftOut[k] && !keptY.count(k)) leftOut[k] = 1;
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): its painted border past its portal lies
@@ -1958,15 +1990,15 @@ void MapWorld::loop() {
                             nearring::appendMesh(own->models, placed, remap, ox, nm.lift, oz);
                             nearModels += keep.size();
                         }
-                        if (seamCopies || seamGoingOn || spansOverOurs)
+                        if (seamCopies || seamGoingOn || spansOverOurs || theirOwn)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models left out by the seam (copies of "
                                      "ours: a field's backdrop of the town's wall; %zu of them its painted copy of "
                                      "us past it, [view3d] real_towns; %zu over our map or another's, [view3d] "
                                      "seams_by_portals - %zu of them a town's by our own pieces over its copy), %zu "
                                      "kept going on from ours (a bridge's spans; %zu more wholly over our map, by its "
-                                     "rule for that)",
+                                     "rule for that), %zu of a file of ours their own (ours of it not there)",
                                      name.c_str(), seamCopies, backdropLeft, overOurs, byOwnPieces, seamGoingOn,
-                                     spansOverOurs);
+                                     spansOverOurs, theirOwn);
                         if (stitchedModels)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
                                      "our seam ([view3d] seams_by_portals, ease_seams)", name.c_str(), stitchedModels);
@@ -2000,15 +2032,9 @@ void MapWorld::loop() {
                             // 3.0.24-beta.93 (morocc south: a neighbour a table with cliffs over the land past it):
                             // the ring's own ground there - the land by its edge eased to it; 3.0.24-beta.95: under
                             // its water that water's surface (no dry trench by a river's mouth)
-                            std::vector<float> surfaces;
-                            for (const NearMap& nm : nearMaps)
-                                surfaces.push_back(nm.world && nm.w.waterKnown && nm.w.waterType != 4
-                                                       ? nm.w.waterLevel + nm.lift
-                                                       : std::nanf(""));
-                            const float ourSurface = w.waterKnown ? w.waterLevel : std::nanf("");
-                            ring.ringHeight = [&merged, surfaces, ourSurface](int x, int y) {
-                                return nearring::ringHeightAt(*merged, x + merged->ox, y + merged->oy, surfaces,
-                                                              ourSurface);
+                            ring.ringHeight = [&merged, &ringWaters](int x, int y) {
+                                return nearring::ringHeightAt(*merged, x + merged->ox, y + merged->oy,
+                                                              ringWaters.surface);
                             };
                         }
                         // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's sea frame at its water's 23 over
@@ -2225,15 +2251,15 @@ void MapWorld::loop() {
                             // bed darker the deeper under its water, as the outskirts' (a river's as the game has it)
                             const nearring::Merged& sm = *merged;
                             nearring::darkenSeaBeds(ringMesh, sm, full, [&](int x, int y) {
-                                for (size_t k = 0; k < sm.rects.size() && k < nearMaps.size(); ++k) {
-                                    const nearring::Merged::Rect& r = sm.rects[k];
-                                    if (x < r.x0 || y < r.y0 || x >= r.x1 || y >= r.y1) continue;
-                                    const NearMap& nm = nearMaps[k];
-                                    return nm.sea && nm.world && nm.w.waterKnown && nm.w.waterType != 4
-                                               ? nm.w.waterLevel + nm.lift
-                                               : std::nanf("");
-                                }
-                                return std::nanf("");
+                                const float none = std::nanf("");
+                                if (x < 0 || y < 0 || x >= sm.g.width || y >= sm.g.height) return none;
+                                const size_t at = size_t(y) * size_t(sm.g.width) + size_t(x);
+                                const int k = at < sm.owner.size() ? int(sm.owner[at]) : -2;
+                                if (k < 0 || size_t(k) >= nearMaps.size() || !nearMaps[size_t(k)].sea) return none;
+                                if (ringWaters.surface.size() < at * 4 + 4) return none;
+                                float mean = 0.0f;  // 3.0.27-beta.43: its surface there (NaN: no water)
+                                for (size_t c = 0; c < 4; ++c) mean += ringWaters.surface[at * 4 + c] * 0.25f;
+                                return mean;
                             });
                             const size_t nearCells = ringMesh.vertices.size() / 4;
                             own->ringChunks = ringMesh.chunks.size();  // 3.0.24-beta.96 ([view3d] hide_part)
@@ -2347,30 +2373,20 @@ void MapWorld::loop() {
                     own->nearWaterFrom = own->water.chunks.size();
                     int nearWaterKind = -1;
                     size_t nearWaterQuads = 0;
-                    if (own->nearRing)
-                        for (size_t k = 0; k < nearMaps.size(); ++k) {
-                            const NearMap& nm = nearMaps[k];
-                            if (!nm.world || !nm.w.waterKnown || nm.w.waterType == 4) continue;
-                            // 3.0.24-beta.94 (gef_fild07 358 + 5500 cells, geffen 13507: their water drawn twice where
-                            // they lie over ours or another's): on its own cells of the merged grid alone
-                            std::function<bool(int, int)> mine;
-                            if (merged && k < merged->rects.size() && merged->owner.size() == merged->g.cells.size()) {
-                                const nearring::Merged& mg = *merged;
-                                const nearring::Merged::Rect r = mg.rects[k];
-                                mine = [&mg, r, k](int x, int y) {
-                                    const int X = r.x0 + x, Y = r.y0 + y;
-                                    if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return true;
-                                    return mg.owner[size_t(Y) * size_t(mg.g.width) + size_t(X)] == int16_t(k);
-                                };
-                            }
-                            const terrain::Mesh theirs =
-                                nearring::waterOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, nm.w.waterLevel,
-                                                  nm.w.waveHeight, nm.surface.empty() ? nullptr : &nm.surface, mine);
-                            if (theirs.vertices.empty()) continue;
-                            nearring::appendMesh(own->water, theirs, {});
-                            nearWaterQuads += theirs.vertices.size() / 4;
-                            if (nearWaterKind < 0) nearWaterKind = nm.w.waterType;
+                    // 3.0.24-beta.94 (gef_fild07 358 + 5500 cells, geffen 13507: their water drawn twice where they lie
+                    // over ours or another's): each on its own cells of the merged grid alone; 3.0.27-beta.43: all of
+                    // them and the gaps' one mesh (ringwater), sloped where two waters meet
+                    if (own->nearRing && merged) {
+                        const terrain::Mesh theirs = ringwater::meshOf(*merged, full, ringWaters.surface);
+                        nearring::appendMesh(own->water, theirs, {});
+                        nearWaterQuads = theirs.vertices.size() / 4;
+                        const size_t cells = std::min(merged->owner.size(), ringWaters.surface.size() / 4);
+                        for (size_t i = 0; i < cells && nearWaterKind < 0; ++i) {
+                            const int k = merged->owner[i];
+                            if (k >= 0 && size_t(k) < nearMaps.size() && std::isfinite(ringWaters.surface[i * 4]))
+                                nearWaterKind = nearMaps[size_t(k)].w.waterType;
                         }
+                    }
                     size_t farWaterQuads = 0;  // 3.0.24-beta.80 (idea 6): the next maps' too
                     if (own->nearRing)
                         for (const FarMap& fm : farMaps) {
@@ -2385,27 +2401,17 @@ void MapWorld::loop() {
                                     const int X = fx + x + mg.ox, Y = fy + y + mg.oy;
                                     if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return true;
                                     const size_t at = size_t(Y) * size_t(mg.g.width) + size_t(X);
-                                    // a gap filled across has its own (gapWaterOf)
+                                    // a gap filled across has its own (ringwater::over)
                                     return mg.owner[at] == int16_t(-2) && !(at < mg.filled.size() && mg.filled[at]);
                                 };
                             }
                             const terrain::Mesh theirs = nearring::waterOf(
-                                full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel, fm.w.waveHeight, nullptr, free);
+                                full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel, fm.w.waveHeight, free);
                             if (theirs.vertices.empty()) continue;
                             nearring::appendMesh(own->water, theirs, {});
                             farWaterQuads += theirs.vertices.size() / 4;
                             if (nearWaterKind < 0) nearWaterKind = fm.w.waterType;
                         }
-                    size_t gapWaterQuads = 0;  // 3.0.24-beta.87: over the gaps filled between two waters
-                    if (own->nearRing && merged) {
-                        const terrain::Mesh gapWater = nearring::gapWaterOf(*merged, full);
-                        if (!gapWater.vertices.empty()) {
-                            nearring::appendMesh(own->water, gapWater, {});
-                            gapWaterQuads = gapWater.vertices.size() / 4;
-                            LOG_INFO("near ring: %s - water over %zu cells of the gaps filled between two waters",
-                                     name.c_str(), gapWaterQuads);
-                        }
-                    }
                     // 3.0.24-beta.100 (a dark line along hugel's sea edges: its edge filler healed down to the sea's
                     // bed, dry in the file - neither the game's water nor ours over it; census hugel 237 cells): water
                     // over our healed lids under our water's level, drawn as the neighbours' (from the near plane)

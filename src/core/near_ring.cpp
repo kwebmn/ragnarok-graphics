@@ -8,6 +8,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "core/seam_carry.hpp"
+
 namespace uagfx::nearring {
 namespace {
 
@@ -369,18 +371,16 @@ float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>
     return at;
 }
 
-float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surfaces, float ourSurface) {
+float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surface) {
     if (x < 0 || y < 0 || x >= m.g.width || y >= m.g.height) return std::nanf("");
     const size_t at = size_t(y) * size_t(m.g.width) + size_t(x);
     if (at >= m.g.cells.size() || at >= m.theirs.size() || !m.theirs[at]) return std::nanf("");
     const gnd::Cell& c = m.g.cells[at];
     if (c.top < 0) return std::nanf("");
     const float mean = (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f;
-    const int owner = at < m.owner.size() ? int(m.owner[at]) : -2;
-    const float surface = owner == -1                                       ? ourSurface
-                          : owner >= 0 && size_t(owner) < surfaces.size() ? surfaces[size_t(owner)]
-                                                                            : std::nanf("");
-    return std::isfinite(surface) && mean > surface ? surface : mean;  // up along -y: under it its surface
+    float water = 0.0f;
+    for (size_t k = 0; k < 4; ++k) water += at * 4 + k < surface.size() ? surface[at * 4 + k] * 0.25f : std::nanf("");
+    return std::isfinite(water) && mean > water ? water : mean;  // up along -y: under it its surface
 }
 
 bool Merged::has(int x, int y) const {
@@ -663,11 +663,11 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
     return fills.size();
 }
 
-size_t paintRisenFiller(Merged& m, const std::vector<float>& levels) {
+size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::vector<float>& surface) {
     gnd::Ground& g = m.g;
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
-    if (!n || g.cells.size() < n) return 0;
+    if (!n || g.cells.size() < n || surface.size() < n * 4) return 0;
     std::vector<uint8_t> fillerPicture(g.textures.size(), 0);
     for (size_t t = 0; t < g.textures.size(); ++t) fillerPicture[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
     const auto filler = [&](const gnd::Cell& c) {
@@ -675,7 +675,6 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels) {
         const int t = g.surfaces[size_t(c.top)].texture;
         return t >= 0 && size_t(t) < fillerPicture.size() && fillerPicture[size_t(t)] != 0;
     };
-    const bool gapWaterKnown = m.gapWater.size() >= n * 4;
     std::vector<uint8_t> risen(n, 0), reached(n, 0);
     std::vector<int32_t> from(n, -1);  // the surface each cell would take: its nearest real picture's
     std::vector<size_t> queue;
@@ -689,16 +688,12 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels) {
             continue;
         }
         if (i >= m.theirs.size() || !m.theirs[i] || (i < m.healed.size() && m.healed[i])) continue;  // ours
+        const int owner = i < m.owner.size() ? m.owner[i] : -2;
+        if (owner >= 0 && !(size_t(owner) < levels.size() && std::isfinite(levels[size_t(owner)]))) continue;
         bool out = false;
-        if (i < m.filled.size() && m.filled[i]) {
-            for (int k = 0; k < 4 && !out; ++k) {
-                const float water = gapWaterKnown ? m.gapWater[i * 4 + size_t(k)] : std::nanf("");
-                out = !std::isfinite(water) || c.h[k] < water;  // up is -y: over it
-            }
-        } else {
-            const int owner = i < m.owner.size() ? m.owner[i] : -2;
-            const float level = owner >= 0 && size_t(owner) < levels.size() ? levels[size_t(owner)] : std::nanf("");
-            for (int k = 0; k < 4 && !out && std::isfinite(level); ++k) out = c.h[k] < level;
+        for (size_t k = 0; k < 4 && !out; ++k) {
+            const float water = surface[i * 4 + k];
+            out = !std::isfinite(water) || g.cells[i].h[k] < water;  // up is -y: over it
         }
         if (out) risen[i] = 1, ++risenCount;
     }
@@ -720,67 +715,6 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels) {
     for (size_t i = 0; i < n; ++i)
         if (risen[i] && from[i] >= 0) g.cells[i].top = from[i], ++painted;
     return painted;
-}
-
-terrain::Mesh gapWaterOf(const Merged& m, const gnd::Ground& ours) {
-    terrain::Mesh out;
-    const gnd::Ground& g = m.g;
-    const int w = g.width, h = g.height;
-    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
-    if (!n || m.gapWater.size() < n * 4 || m.filled.size() < n || g.cells.size() < n) return out;
-    const float zoom = ours.zoom > 0.0f ? ours.zoom : g.zoom;
-    for (int cy0 = 0; cy0 < h; cy0 += kWaterChunk)
-        for (int cx0 = 0; cx0 < w; cx0 += kWaterChunk) {
-            terrain::Chunk ch;
-            ch.cellX = cx0, ch.cellY = cy0;
-            ch.firstVertex = uint32_t(out.vertices.size());
-            ch.firstBatch = uint32_t(out.batches.size());
-            terrain::Batch b;
-            b.texture = 0;
-            b.firstVertex = ch.firstVertex;
-            b.firstIndex = uint32_t(out.indices.size());
-            for (int y = cy0; y < std::min(cy0 + kWaterChunk, h); ++y)
-                for (int x = cx0; x < std::min(cx0 + kWaterChunk, w); ++x) {
-                    const size_t i = size_t(y) * size_t(w) + size_t(x);
-                    if (!m.filled[i]) continue;
-                    const float* s = &m.gapWater[i * 4];
-                    bool known = true, under = false;
-                    for (int k = 0; k < 4; ++k) {
-                        known = known && std::isfinite(s[k]);
-                        under = under || g.cells[i].h[k] > s[k];  // up is -y
-                    }
-                    if (!known || !under) continue;
-                    const uint32_t first = uint32_t(out.vertices.size()) - b.firstVertex;
-                    for (int k = 0; k < 4; ++k) {
-                        const int cx = x + (k & 1), cy = y + (k >> 1);
-                        terrain::Vertex v{};
-                        v.pos[0] = (float(cx - m.ox) - float(ours.width) * 0.5f) * zoom;
-                        v.pos[1] = s[k];
-                        v.pos[2] = (float(cy - m.oy) - float(ours.height) * 0.5f) * zoom;
-                        v.plain = v.pos[1];
-                        v.normal[1] = -1.0f;
-                        v.uv[0] = float(cx) * 0.25f;
-                        v.uv[1] = float(cy) * 0.25f;
-                        v.color = 0x90FFFFFFu;
-                        out.vertices.push_back(v);
-                    }
-                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) out.indices.push_back(first + k);
-                }
-            b.vertexCount = uint32_t(out.vertices.size()) - b.firstVertex;
-            b.indexCount = uint32_t(out.indices.size()) - b.firstIndex;
-            if (!b.vertexCount) continue;
-            ch.vertexCount = b.vertexCount;
-            ch.batchCount = 1;
-            for (int a = 0; a < 3; ++a) ch.lo[a] = 1e30f, ch.hi[a] = -1e30f;
-            for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k)
-                for (int a = 0; a < 3; ++a) {
-                    ch.lo[a] = std::min(ch.lo[a], out.vertices[k].pos[a]);
-                    ch.hi[a] = std::max(ch.hi[a], out.vertices[k].pos[a]);
-                }
-            out.batches.push_back(b);
-            out.chunks.push_back(ch);
-        }
-    return out;
 }
 
 void stitch(Merged& m, int cells, std::vector<float>* moved, const std::vector<uint8_t>* held) {
@@ -945,7 +879,6 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             }
         }
     if (!any) return 0;
-    const float kDiag = 1.41421356f, kFar = 1e9f;
     size_t movedCorners = 0;
     for (size_t p = 0; p < pieces; ++p) {
         if (!takes(int(p))) continue;
@@ -961,82 +894,17 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             for (int x = 0; x + 1 < w; ++x)
                 if (ownCell(x, y) >= 0)
                     for (int k = 0; k < 4; ++k) mine[size_t(y + (k >> 1)) * size_t(w) + size_t(x + (k & 1))] = 1;
-        // the distance to its nearest seam point over its own points (chamfer 1 and 1.414, two passes), that point
-        std::vector<float> d(n, kFar);
-        std::vector<int32_t> src(n, -1);
-        bool seams = false;
-        for (size_t o = 0; o < n; ++o)
-            if (std::isfinite(dl[o])) d[o] = 0.0f, src[o] = int32_t(o), seams = true;
-        if (!seams) continue;
-        const auto step = [&](size_t o, int x, int y, float by) {
-            if (x < 0 || y < 0 || x >= w || y >= h) return;
-            const size_t q = size_t(y) * size_t(w) + size_t(x);
-            if (!mine[q] || !(d[q] + by < d[o])) return;
-            d[o] = d[q] + by, src[o] = src[q];
-        };
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                const size_t o = size_t(y) * size_t(w) + size_t(x);
-                if (!mine[o]) continue;
-                step(o, x - 1, y, 1.0f), step(o, x, y - 1, 1.0f), step(o, x - 1, y - 1, kDiag),
-                    step(o, x + 1, y - 1, kDiag);
-            }
-        for (int y = h - 1; y >= 0; --y)
-            for (int x = w - 1; x >= 0; --x) {
-                const size_t o = size_t(y) * size_t(w) + size_t(x);
-                if (!mine[o]) continue;
-                step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f), step(o, x + 1, y + 1, kDiag),
-                    step(o, x - 1, y + 1, kDiag);
-            }
         // 3.0.27-beta.29 (the census 17.12: 2066 cells of the 74 maps' rings with their corners pulled 20 apart or more
         // - gef_fild13's land by gef_fild07 down 13, by gef_fild09's lake 45, a straight cliff 50 high along the line
         // halfway between the two seams, where the nearest seam point gave its change alone): the change at a point
-        // the seam points' within reach, each weighed by its nearness (1 - d^2 / reach^2)^2 / (d^2 + 0.5) - on a seam its
-        // own; where those round it all change alike (within kAlike), the nearest one's
-        const float reach = float(cells), reach2 = reach * reach;
-        constexpr float kAlike = 0.25f;
-        std::vector<float> carried(n, none);
-        {
-            // buckets of half the reach: those a point's reach touches, 5 x 5 (a third fewer looked at than 3 x 3 of it)
-            const int B = std::max(cells / 2, 1), span = (cells + B - 1) / B, bw = w / B + 1, bh = h / B + 1;
-            std::vector<std::vector<int32_t>> bucket(size_t(bw) * size_t(bh));
-            std::vector<float> least(size_t(bw) * size_t(bh), std::numeric_limits<float>::infinity());
-            std::vector<float> most(size_t(bw) * size_t(bh), -std::numeric_limits<float>::infinity());
-            for (size_t o = 0; o < n; ++o)
-                if (std::isfinite(dl[o])) {
-                    const size_t b = size_t(int(o / size_t(w)) / B) * size_t(bw) + size_t(int(o % size_t(w)) / B);
-                    bucket[b].push_back(int32_t(o));
-                    least[b] = std::min(least[b], dl[o]), most[b] = std::max(most[b], dl[o]);
-                }
-            for (size_t o = 0; o < n; ++o) {
-                if (src[o] < 0 || !(d[o] < reach)) continue;
-                carried[o] = dl[size_t(src[o])];
-                if (std::isfinite(dl[o])) continue;
-                const int x = int(o % size_t(w)), y = int(o / size_t(w)), bx = x / B, by = y / B;
-                const int qx0 = std::max(bx - span, 0), qx1 = std::min(bx + span, bw - 1);
-                const int qy0 = std::max(by - span, 0), qy1 = std::min(by + span, bh - 1);
-                float lo = std::numeric_limits<float>::infinity(), hi = -std::numeric_limits<float>::infinity();
-                for (int qy = qy0; qy <= qy1; ++qy)
-                    for (int qx = qx0; qx <= qx1; ++qx) {
-                        const size_t b = size_t(qy) * size_t(bw) + size_t(qx);
-                        lo = std::min(lo, least[b]), hi = std::max(hi, most[b]);
-                    }
-                if (!(hi - lo > kAlike)) continue;
-                float weights = 0.0f, sum = 0.0f;
-                for (int qy = qy0; qy <= qy1; ++qy)
-                    for (int qx = qx0; qx <= qx1; ++qx)
-                        for (const int32_t s : bucket[size_t(qy) * size_t(bw) + size_t(qx)]) {
-                            const float dx = float(int(size_t(s) % size_t(w)) - x);
-                            const float dy = float(int(size_t(s) / size_t(w)) - y);
-                            const float q = dx * dx + dy * dy;
-                            if (!(q < reach2)) continue;
-                            const float fade = 1.0f - q / reach2;
-                            const float weight = fade * fade / (q + 0.5f);
-                            weights += weight, sum += weight * dl[size_t(s)];
-                        }
-                if (weights > 0.0f) carried[o] = sum / weights;
-            }
-        }
+        // the seam points' within reach, weighed by their nearness (core/seam_carry)
+        const Carried carriedOver = carry(dl, mine, w, h, cells);
+        const std::vector<float>& carried = carriedOver.change;
+        const std::vector<float>& d = carriedOver.distance;
+        const std::vector<int32_t>& src = carriedOver.nearest;
+        if (carried.size() < n || std::none_of(dl.begin(), dl.end(), [](float v) { return std::isfinite(v); }))
+            continue;
+        const float reach = float(cells);
         const float level = p < levels.size() ? levels[p] : none;
         // 3.0.27-beta.29 (the census 17.12: gef_fild09's edge column at 80 by its shore at 60, its level - one grid
         // point's corners a little under and a little over its water, one held under it, one carried 40 up: a crack in
@@ -1207,67 +1075,11 @@ void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<
     }
 }
 
-namespace {
-
-// 3.0.24-beta.87: a map's water's surface within kBorderMost of its sides with water across - every corner's distance
-// to such a side (Dijkstra, 1 and 1.414 a step), the level across carried along; from it to the map's own, smooth
-void waterSlope(int w, int h, float level, const std::function<float(int x, int y)>& waterAcrossAt,
-                std::vector<float>& surface) {
-    const int cw = w + 1, ch = h + 1;
-    const size_t corners = size_t(cw) * size_t(ch);
-    const float kFar = 1e9f, kDiag = 1.41421356f;
-    std::vector<float> dist(corners, kFar), from(corners, std::nanf(""));
-    using Item = std::pair<float, size_t>;
-    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
-    const auto seed = [&](int cx, int cy, int ax, int ay) {
-        const size_t c = size_t(cy) * size_t(cw) + size_t(cx);
-        const float a = waterAcrossAt(ax, ay);
-        if (!std::isfinite(a) || dist[c] == 0.0f) return;
-        dist[c] = 0.0f, from[c] = a;
-        queue.push({0.0f, c});
-    };
-    for (int cy = 0; cy < ch; ++cy) {
-        seed(0, cy, -1, std::min(cy, h - 1));
-        seed(w, cy, w, std::min(cy, h - 1));
-    }
-    for (int cx = 0; cx < cw; ++cx) {
-        seed(cx, 0, std::min(cx, w - 1), -1);
-        seed(cx, h, std::min(cx, w - 1), h);
-    }
-    while (!queue.empty()) {
-        const auto [d, c] = queue.top();
-        queue.pop();
-        if (d > dist[c] || d > float(kBorderMost)) continue;
-        const int cx = int(c % size_t(cw)), cy = int(c / size_t(cw));
-        for (int dy = -1; dy <= 1; ++dy)
-            for (int dx = -1; dx <= 1; ++dx) {
-                const int x = cx + dx, y = cy + dy;
-                if ((!dx && !dy) || x < 0 || y < 0 || x >= cw || y >= ch) continue;
-                const size_t o = size_t(y) * size_t(cw) + size_t(x);
-                const float nd = d + (dx && dy ? kDiag : 1.0f);
-                if (nd >= dist[o]) continue;
-                dist[o] = nd, from[o] = from[c];
-                queue.push({nd, o});
-            }
-    }
-    for (size_t c = 0; c < corners; ++c) {
-        if (!(dist[c] <= float(kBorderMost)) || !std::isfinite(from[c])) continue;
-        float t = std::clamp(dist[c] / float(kBorderMost), 0.0f, 1.0f);
-        t = t * t * (3.0f - 2.0f * t);
-        surface[c] = from[c] + (level - from[c]) * t;
-    }
-}
-
-}  // namespace
-
 size_t softenBorder(gnd::Ground& g, const std::vector<uint8_t>& walk, bool water, float waterLevel,
-                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved,
-                    const std::function<float(int x, int y)>& waterAcrossAt, std::vector<float>* surface) {
+                    const std::function<float(int x, int y)>& acrossAt, std::vector<float>* moved) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (moved) moved->assign(n, 0.0f);
-    if (surface) surface->assign(n ? size_t(w + 1) * size_t(h + 1) : 0, std::nanf(""));
-    if (surface && n && water && waterAcrossAt) waterSlope(w, h, waterLevel, waterAcrossAt, *surface);
     if (!n || g.cells.size() < n || walk.size() < n || !acrossAt) return 0;
     // the cells kept as they are: walked on, under the water (up is -y); one of no top (the makers' nothing round the
     // edge) let through - its height no one's, nothing drawn there
@@ -1688,7 +1500,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     return f;
 }
 
-size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, bool ourWater, float ourLevel) {
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
     const auto mean = [](const gnd::Cell& c) { return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f; };
     const auto inside = [](const gnd::Ground& g, int x, int y) {
         return x >= 0 && y >= 0 && x < g.width && y < g.height &&
@@ -1726,25 +1538,7 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, bool ou
             }
             return std::nanf("");
         };
-        // 3.0.24-beta.87: the water across - ours where our cell is under our water, another's where its is
-        const auto waterAcrossAt = [&](int x, int y) {
-            const int gx = m.x0 + x, gy = m.y0 + y;
-            const auto wet = [](const gnd::Cell& c, float level) {
-                return c.top >= 0 && (c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level);
-            };
-            if (inside(ours, gx, gy)) {
-                const gnd::Cell& c = ours.cells[size_t(gy) * size_t(ours.width) + size_t(gx)];
-                return ourWater && wet(c, ourLevel) ? ourLevel - m.lift : std::nanf("");
-            }
-            for (size_t j = 0; j < maps.size(); ++j) {
-                const Border& o = maps[j];
-                if (j == k || !o.g || !inside(*o.g, gx - o.x0, gy - o.y0)) continue;
-                const gnd::Cell& c = o.g->cells[size_t(gy - o.y0) * size_t(o.g->width) + size_t(gx - o.x0)];
-                return o.water && wet(c, o.waterLevel) ? o.waterLevel + o.lift - m.lift : std::nanf("");
-            }
-            return std::nanf("");
-        };
-        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel, acrossAt, &m.moved, waterAcrossAt, &m.surface);
+        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel, acrossAt, &m.moved);
     }
     return made;
 }
@@ -1761,26 +1555,15 @@ bool fillerTop(const gnd::Ground& g, size_t at) {
 
 }  // namespace
 
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, float lift,
-                  const std::vector<uint8_t>* frame) {
+namespace {
+
+// the cells `waiting` takes given the real ground's surface beside them, a wave a cell at a time (healFiller's note)
+size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vector<uint8_t>* healed, float lift) {
     const int w = g.width, h = g.height;
-    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
-    if (healed) healed->assign(n, 0);
-    if (!n || g.cells.size() < n) return 0;
+    const size_t n = size_t(w) * size_t(h);
     // a cell's state: -1 no top, 0 the real ground, 1 a filler's waiting, 2 healed
     std::vector<int8_t> state(n, -1);
-    size_t waiting = 0;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const size_t i = size_t(y) * size_t(w) + size_t(x);
-            // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour
-            // 3.0.27-beta.17: and the open margin's given (openFrameOf: no ground at all)
-            const bool open = frame && i < frame->size() && (*frame)[i];
-            const bool filler = open || outskirts::fillerCell(g, o, x, y) || outskirts::blackEdgeCell(g, x, y);
-            state[i] = filler ? 1 : g.cells[i].top >= 0 ? 0 : -1;
-            waiting += filler ? 1 : 0;
-        }
-    if (!waiting) return 0;
+    for (size_t i = 0; i < n; ++i) state[i] = waiting[i] ? 1 : g.cells[i].top >= 0 ? 0 : -1;
     std::vector<float> base(n * 4, 0.0f);  // a healed cell's corners before its lift: what the next wave takes
     const auto cornerOf = [&](size_t i, int k) { return state[i] == 2 ? base[i * 4 + size_t(k)] : g.cells[i].h[k]; };
     // 3.0.27-beta.18: a wave's cell's source's mean (NaN: none yet; once healed the cell is ground round its corners)
@@ -1863,6 +1646,72 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     return made;
 }
 
+// 3.0.27-beta.43: the thin frame round the map of the cells `of` takes - from its edge in, past those of `before`
+// (kOpenFrame at the most), a run of kOpenFrame of them at the most with ground behind it - and those in a corner the
+// runs of its two sides begin within twice that of. g's cells, 1 the frame's (none: empty)
+std::vector<uint8_t> thinFrameOf(const gnd::Ground& g, const std::vector<uint8_t>& of,
+                                 const std::vector<uint8_t>& before) {
+    const int w = g.width, h = g.height;
+    std::vector<uint8_t> frame(of.size(), 0);
+    int runs[4][2];  // each side's first and last place with such a run: south, north, west, east
+    bool any = false;
+    for (int side = 0; side < 4; ++side) {
+        const bool alongX = side < 2;
+        const int len = alongX ? w : h, deep = alongX ? h : w;
+        const auto cellAt = [&](int place, int in) {
+            const int d = side & 1 ? deep - 1 - in : in;
+            return alongX ? size_t(d) * size_t(w) + size_t(place) : size_t(place) * size_t(w) + size_t(d);
+        };
+        runs[side][0] = len, runs[side][1] = -1;
+        for (int t = 0; t < len; ++t) {
+            int from = 0;
+            while (from < std::min(kOpenFrame, deep) && before[cellAt(t, from)]) ++from;
+            int to = from;
+            while (to < deep && to - from <= kOpenFrame && of[cellAt(t, to)]) ++to;
+            if (to == from || to - from > kOpenFrame || to >= deep || g.cells[cellAt(t, to)].top < 0) continue;
+            for (int d = from; d < to; ++d) frame[cellAt(t, d)] = 1;
+            runs[side][0] = std::min(runs[side][0], t), runs[side][1] = t;
+            any = true;
+        }
+    }
+    if (!any) return {};
+    for (int north = 0; north < 2; ++north)
+        for (int east = 0; east < 2; ++east) {
+            if (runs[north][1] < 0 || runs[2 + east][1] < 0) continue;
+            const int across = east ? w - 1 - runs[north][1] : runs[north][0];
+            const int up = north ? h - 1 - runs[2 + east][1] : runs[2 + east][0];
+            if (std::max(across, up) > 2 * kOpenFrame) continue;
+            for (int y = 0; y < up; ++y)
+                for (int x = 0; x < across; ++x) {
+                    const size_t i = size_t(north ? h - 1 - y : y) * size_t(w) + size_t(east ? w - 1 - x : x);
+                    if (of[i]) frame[i] = 1;
+                }
+        }
+    return frame;
+}
+
+}  // namespace
+
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, float lift,
+                  const std::vector<uint8_t>* frame) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (healed) healed->assign(n, 0);
+    if (!n || g.cells.size() < n) return 0;
+    std::vector<uint8_t> waiting(n, 0);
+    bool any = false;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour
+            // 3.0.27-beta.17: and the frame's given (openFrameOf's: no ground at all; .43 wetFrameOf's)
+            const bool framed = frame && i < frame->size() && (*frame)[i];
+            waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || outskirts::blackEdgeCell(g, x, y) ? 1 : 0;
+            any = any || waiting[i];
+        }
+    return any ? healCells(g, waiting, healed, lift) : 0;
+}
+
 std::vector<uint8_t> openFrameOf(const gnd::Ground& g) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
@@ -1889,13 +1738,33 @@ std::vector<uint8_t> openFrameOf(const gnd::Ground& g) {
     return frame;
 }
 
+std::vector<uint8_t> wetFrameOf(const gnd::Ground& g, const outskirts::Options& o) {
+    const size_t n = g.width > 0 && g.height > 0 ? size_t(g.width) * size_t(g.height) : 0;
+    if (!n || g.cells.size() < n || !o.water) return {};
+    std::vector<uint8_t> wet(n, 0), open(n, 0);
+    bool any = false;
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            const size_t i = size_t(y) * size_t(g.width) + size_t(x);
+            open[i] = g.cells[i].top < 0 ? 1 : 0;
+            wet[i] = fillerTop(g, i) && !outskirts::fillerCell(g, o, x, y) ? 1 : 0;  // fillerCell: the dry
+            any = any || wet[i];
+        }
+    return any ? thinFrameOf(g, wet, open) : std::vector<uint8_t>{};
+}
+
 size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,
                    std::vector<uint8_t>& leftOut) {
     // 3.0.25-beta.43 (payon's south river: a thin bright line at the band's inner edge through our one sea - the lid
     // 0.3 over our bed beside it, no wall between, the void under it seen through the slit): at the real ground's
     // height itself - in the 3D view nothing is drawn under it (our faces left out, the game's dropped: dropBand)
     // 3.0.27-beta.17: and the makers' open margin round it (openFrameOf) - nothing of the game's there to drop
-    const std::vector<uint8_t> frame = openFrameOf(ours);
+    // 3.0.27-beta.43: and their frame under the water (wetFrameOf)
+    std::vector<uint8_t> frame = wetFrameOf(ours, o);
+    const std::vector<uint8_t> open = openFrameOf(ours);
+    if (frame.empty()) frame = open;
+    else
+        for (size_t i = 0; i < open.size(); ++i) frame[i] |= open[i];
     const size_t made = healFiller(ours, o, &healed, 0.0f, frame.empty() ? nullptr : &frame);
     if (!made) return 0;
     std::vector<int32_t> originalOf;
@@ -1958,7 +1827,18 @@ bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std:
     const std::string folder = file.substr(0, file.find('\\'));
     for (const char* c : kCommon)
         if (folder == c) return false;
+    static const char* const kNature[] = {"\xB3\xAA\xB9\xAB",   // 나무: a tree (소나무 a pine)
+                                          "\xBE\xCF\xC3\xCA"};  // 암초: a reef
+    std::string stem = file.substr(0, file.rfind('.'));
+    while (!stem.empty() && stem.back() >= '0' && stem.back() <= '9') stem.pop_back();
+    for (const std::string c : kNature)
+        if (stem.size() >= c.size() && stem.compare(stem.size() - c.size(), c.size(), c) == 0) return false;
     return true;
+}
+
+bool copyOfOurs(float x, float z, const std::vector<std::pair<float, float>>& ours,
+                const std::vector<std::pair<float, float>>& painted) {
+    return nearAny(ours, x, z, kCopyPlace) || nearAny(painted, x, z, kCopyPart);
 }
 
 std::vector<uint8_t> walkOf(const std::vector<uint8_t>& gat, int width, int height) {
@@ -2445,7 +2325,7 @@ bool seaMap(const gnd::Ground& g, float level) {
 }
 
 terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
-                      const std::vector<float>* surface, const std::function<bool(int x, int y)>& mine) {
+                      const std::function<bool(int x, int y)>& mine) {
     terrain::Mesh out;
     if (!p.g) return out;
     const gnd::Ground& g = *p.g;
@@ -2459,26 +2339,6 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
         // 3.0.24-beta.94: another's in the merged grid (ours, or a neighbour placed before) - its water there
         if (wet[i] && mine && !mine(int(i % size_t(w)), int(i / size_t(w)))) wet[i] = 0;
     }
-    // 3.0.24-beta.87: the cells by a seam with water across - their own quads at the surface's corners (1 such)
-    std::vector<uint8_t> sloped(size_t(w) * size_t(h), 0);
-    const bool slopes = surface && surface->size() >= size_t(w + 1) * size_t(h + 1);
-    const auto surfaceAt = [&](int cx, int cy) { return (*surface)[size_t(cy) * size_t(w + 1) + size_t(cx)]; };
-    if (slopes)
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                const gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
-                bool known = c.top >= 0, under = false;
-                for (int k = 0; k < 4 && known; ++k) {
-                    const float s = surfaceAt(x + (k & 1), y + (k >> 1));
-                    known = std::isfinite(s);
-                    under = under || c.h[k] > s - waveHeight;
-                }
-                if (!known || (mine && !mine(x, y))) continue;
-                // its own water's height changed alone - a dry bank under the slope left dry (no sheet over it)
-                const bool own = wet[size_t(y) * size_t(w) + size_t(x)] != 0;
-                wet[size_t(y) * size_t(w) + size_t(x)] = 0;  // its flat water left out there
-                sloped[size_t(y) * size_t(w) + size_t(x)] = own && under ? 1 : 0;
-            }
     const auto at = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
     // 3.0.24-beta.99 (a dashed slit along payon's river seam): its cells touching our map a quad each, flat - a corner
     // at every cell's on the seam, for the renderer to wave as the game waves its own water there
@@ -2530,27 +2390,8 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
                         v.pos[2] = (float(cy) - half[1]) * g.zoom + oz;
                         v.plain = y;
                         v.normal[1] = -1.0f;
-                        v.uv[0] = float(cx) * 0.25f;
-                        v.uv[1] = float(cy) * 0.25f;
-                        v.color = 0x90FFFFFFu;
-                        out.vertices.push_back(v);
-                    }
-                    for (uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) out.indices.push_back(first + k);
-                }
-            for (int y0 = cy0; y0 < cy1 && slopes; ++y0)  // 3.0.24-beta.87: a quad a cell on the slope
-                for (int x0 = cx0; x0 < cx1; ++x0) {
-                    if (!sloped[at(x0, y0)]) continue;
-                    const uint32_t first = uint32_t(out.vertices.size()) - b.firstVertex;
-                    for (int k = 0; k < 4; ++k) {
-                        const int cx = x0 + (k & 1), cy = y0 + (k >> 1);
-                        terrain::Vertex v{};
-                        v.pos[0] = (float(cx) - half[0]) * g.zoom + ox;
-                        v.pos[1] = surfaceAt(cx, cy) + p.lift;
-                        v.pos[2] = (float(cy) - half[1]) * g.zoom + oz;
-                        v.plain = v.pos[1];
-                        v.normal[1] = -1.0f;
-                        v.uv[0] = float(cx) * 0.25f;
-                        v.uv[1] = float(cy) * 0.25f;
+                        v.uv[0] = float(fx + cx) * 0.25f;
+                        v.uv[1] = float(fy + cy) * 0.25f;
                         v.color = 0x90FFFFFFu;
                         out.vertices.push_back(v);
                     }
@@ -2580,8 +2421,8 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
                         v.pos[2] = (float(cy) - half[1]) * g.zoom + oz;
                         v.plain = y;
                         v.normal[1] = -1.0f;
-                        v.uv[0] = float(cx) * 0.25f;
-                        v.uv[1] = float(cy) * 0.25f;
+                        v.uv[0] = float(fx + cx) * 0.25f;
+                        v.uv[1] = float(fy + cy) * 0.25f;
                         v.color = 0x90FFFFFFu;
                         out.vertices.push_back(v);
                     }
@@ -2608,6 +2449,15 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
 gnd::Ground seaFloor(const gnd::Ground& g, float level) {
     gnd::Ground s = g;
     if (s.surfaces.empty()) return s;
+    // 3.0.27-beta.43: its open margin its ground's end first (gef_fild01's last column by gef_fild07's land: a canal a
+    // cell wide), the floor under what stays open
+    const size_t n = g.width > 0 && g.height > 0 ? size_t(g.width) * size_t(g.height) : 0;
+    if (n && g.cells.size() >= n) {
+        std::vector<uint8_t> open(n, 0);
+        for (size_t i = 0; i < n; ++i) open[i] = g.cells[i].top < 0 ? 1 : 0;
+        const std::vector<uint8_t> margin = thinFrameOf(g, open, std::vector<uint8_t>(n, 0));
+        if (!margin.empty()) healCells(s, margin, nullptr, 0.0f);
+    }
     for (gnd::Cell& c : s.cells) {
         if (c.top >= 0) continue;
         for (float& h : c.h) h = level + kSeaBed;  // up is -y
