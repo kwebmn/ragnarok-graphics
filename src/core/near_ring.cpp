@@ -9,6 +9,7 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "core/seam_carry.hpp"
 
@@ -1720,7 +1721,8 @@ size_t lightMouths(Merged& m, const std::vector<float>& surface) {
 namespace {
 
 // the cells `waiting` takes given the real ground's surface beside them, a wave a cell at a time (healFiller's note)
-size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vector<uint8_t>* healed) {
+size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vector<uint8_t>* healed,
+                 const outskirts::Options* o = nullptr) {
     const int w = g.width, h = g.height;
     const size_t n = size_t(w) * size_t(h);
     // a cell's state: -1 no top, 0 the real ground, 1 a filler's waiting, 2 healed
@@ -1732,6 +1734,48 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
     // a real picture's surface to take: not the wet filler's, nor one blackened by its colour
     const auto pictured = [&](size_t s) {
         return !fillerTop(g, s) && !outskirts::blackCell(g, int(s % size_t(w)), int(s / size_t(w)));
+    };
+    // 3.0.27-beta.50 (healFiller's note): the real cell whose picture the lids beside the real cell `s` take - its own
+    // where it may lie side by side, else the nearest's that may, on its side of the water; none near: its own
+    std::map<int, bool> may;  // by a texture
+    std::map<size_t, size_t> pictures;
+    const auto pictureOf = [&](size_t s) {
+        if (!o || !o->plainOf || state[s] != 0 || !pictured(s)) return s;
+        const auto known = pictures.find(s);
+        if (known != pictures.end()) return known->second;
+        const auto plain = [&](size_t at) {
+            const int t = g.surfaces[size_t(g.cells[at].top)].texture;  // pictured: one of them
+            const auto it = may.find(t);
+            return it != may.end() ? it->second : may.emplace(t, o->plainOf(g.textures[size_t(t)])).first->second;
+        };
+        const auto under = [&](size_t at) {  // up is -y
+            const float* v = g.cells[at].h;
+            return o->water && (v[0] + v[1] + v[2] + v[3]) * 0.25f > o->waterLevel;
+        };
+        const bool wet = under(s);
+        size_t found = s;
+        std::vector<size_t> round{s};  // step by step further
+        std::unordered_set<size_t> seen{s};
+        int step = 0;
+        for (size_t k = 0, end = 1; k < round.size(); ++k) {
+            if (k == end) {
+                if (++step > kPlainReach) break;
+                end = round.size();
+            }
+            const size_t at = round[k];
+            if (pictured(at) && under(at) == wet && plain(at)) {
+                found = at;
+                break;
+            }
+            const int x = int(at % size_t(w)), y = int(at / size_t(w));
+            for (const auto& d : kWays) {
+                const int nx = x + d[0], ny = y + d[1];
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                const size_t to = size_t(ny) * size_t(w) + size_t(nx);
+                if (state[to] == 0 && seen.insert(to).second) round.push_back(to);
+            }
+        }
+        return pictures[s] = found;
     };
     // 3.0.27-beta.47 (cmd_fild08's south, the black rim above its filler healed too: the dry band's cells beside the
     // filler under the water took the black one, a cell farther each row): the cells such a picture comes to within the
@@ -1816,7 +1860,7 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
         }
         for (const Heal& e : wave) {  // the wave's own corners taken from before it alone
             gnd::Cell& c = g.cells[e.cell];
-            c.top = g.cells[e.from].top;
+            c.top = g.cells[pictureOf(e.from)].top;
             // 3.0.24-beta.88 (R-B5URTU's left: a dark fin in payon's river): no walls of its own - the filler's stood
             // from its new height to its neighbour's
             c.front = c.right = -1;
@@ -1905,7 +1949,7 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
                          (framed || outskirts::fillerCell(g, o, x, y) || border[i]);
             any = any || waiting[i];
         }
-    return off + (any ? healCells(g, waiting, healed) : 0);
+    return off + (any ? healCells(g, waiting, healed, &o) : 0);
 }
 
 std::vector<uint8_t> leftFiller(const gnd::Ground& healed, const outskirts::Options& o) {

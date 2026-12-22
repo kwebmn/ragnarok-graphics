@@ -2938,3 +2938,72 @@ TEST(near_ring_the_far_land_smooth_by_a_corner_of_the_ring) {
         }
     CHECK(most < 10.0f);  // from the nearest alone: 29
 }
+
+// 3.0.27-beta.50 (ein_fild01's north and yuno_fild08's ring on TestHD 22.12: a grid of stone along the edge - the lids
+// over the filler each in the crest's picture of the cliff beside it, one over another; 77 thousand lids of 285): a
+// picture that may not lie side by side gives way to the nearest real cell's that may, on its own side of the water
+TEST(near_ring_a_lid_in_a_picture_that_lies_side_by_side) {
+    // from the west: six cells of the filler, three of a cliff's crest, a cell of dirt, the grass
+    const auto groundOf = [](float height) {
+        gnd::Ground g = flat(40, 4, height, "grass.bmp", 200);
+        fillerOn(g, 0, 5, 0.0f);
+        for (const char* t : {"crest.bmp", "dirt.bmp"}) {
+            g.textures.push_back(t);
+            gnd::Surface s = g.surfaces[0];
+            s.texture = int16_t(g.textures.size() - 1);
+            g.surfaces.push_back(s);
+        }
+        const int32_t crest = int32_t(g.surfaces.size() - 2), dirt = crest + 1;
+        for (int y = 0; y < 4; ++y)
+            for (int x = 6; x < 10; ++x) g.cells[size_t(y * 40 + x)].top = x < 9 ? crest : dirt;
+        return g;
+    };
+    const auto pictureAt = [](const gnd::Ground& g, int x, int y) {
+        return g.textures[size_t(g.surfaces[size_t(g.cells[size_t(y * g.width + x)].top)].texture)];
+    };
+    std::vector<std::string> asked;
+    outskirts::Options o;
+    o.plainOf = [&](const std::string& name) {
+        asked.push_back(name);
+        return name != "crest.bmp";
+    };
+    gnd::Ground g = groundOf(-50.0f);
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, o, &healed), size_t(24));
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 10; ++x) {
+            CHECK_EQ(pictureAt(g, x, y), std::string(x < 6 || x == 9 ? "dirt.bmp" : "crest.bmp"));  // the nearest
+            for (const float v : g.cells[size_t(y * 40 + x)].h) CHECK(std::fabs(v + 50.0f) < 1e-3f);
+        }
+    std::sort(asked.begin(), asked.end());  // each once at the most, those looked at alone
+    CHECK(std::unique(asked.begin(), asked.end()) == asked.end());
+    CHECK(std::find(asked.begin(), asked.end(), "grass.bmp") == asked.end());
+    // not known which may: the one beside it, as before
+    g = groundOf(-50.0f);
+    nearring::healFiller(g, outskirts::Options{}, nullptr);
+    CHECK_EQ(pictureAt(g, 2, 2), std::string("crest.bmp"));
+    // none within its reach: its own
+    o.plainOf = [&](const std::string& name) { return name == "grass.bmp"; };
+    g = groundOf(-50.0f);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 10; x < 7 + nearring::kPlainReach; ++x) g.cells[size_t(y * 40 + x)].top = g.cells[9].top;
+    nearring::healFiller(g, o, nullptr);
+    CHECK_EQ(pictureAt(g, 2, 2), std::string("crest.bmp"));
+    // a shore: the grass over the water not taken for the sea's floor, the sand under it is
+    o.plainOf = [&](const std::string& name) { return name != "crest.bmp"; };
+    o.water = true, o.waterLevel = -20.0f;  // up is -y
+    g = groundOf(-50.0f);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 9; ++x)
+            for (float& v : g.cells[size_t(y * 40 + x)].h) v = 0.0f;  // the filler's and the crest's under the water
+    std::vector<uint8_t> all(g.cells.size(), 0);  // the filler under the water lidded as a frame's
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 6; ++x) all[size_t(y * 40 + x)] = 1;
+    gnd::Ground sand = g;
+    nearring::healFiller(g, o, nullptr, &all);
+    CHECK_EQ(pictureAt(g, 2, 2), std::string("crest.bmp"));
+    for (int y = 0; y < 4; ++y)
+        for (float& v : sand.cells[size_t(y * 40 + 9)].h) v = 0.0f;  // the dirt under it too
+    nearring::healFiller(sand, o, nullptr, &all);
+    CHECK_EQ(pictureAt(sand, 2, 2), std::string("dirt.bmp"));
+}
