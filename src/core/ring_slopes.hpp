@@ -19,8 +19,8 @@ namespace uagfx::ringslopes {
 // by the seams on ground turned under them (a side of the ground's change under a foot more than 20 over the other's:
 // 548 on 89 rings) - a side in the air, a side in the ground. Here, once the seams are stitched: a cell as steep by
 // our doing given its makers' slope back, the change it took spread over the ground kReach cells round it as a sheet
-// held at its rim; the ground under a house of a neighbour's moved as one. 39858 -> 6133 (863 over 40: by our own
-// cliffs, chasms, the held), the houses 548 -> 109.
+// held at its rim; the ground under a house of a neighbour's moved as one. 39858 -> 6499 (894 over 40: by our own
+// cliffs, chasms, the held), the houses 548 -> 121.
 
 // a ground's corners, as its makers left them (taken before the first ease)
 using Heights = std::vector<std::array<float, 4>>;

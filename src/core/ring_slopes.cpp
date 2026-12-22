@@ -15,6 +15,7 @@ constexpr float kTurned = 0.5f;      // a house's cell whose corners' change dif
 constexpr float kOverWater = 1.0f;   // a corner stays as far from its water's level (or as near as it lay)
 constexpr int kSweeps = 80;          // over the corners, to and fro
 constexpr float kOver = 1.7f;        // the over-relaxation of a sweep
+constexpr int kGentle = 4;           // links from what stays on the change is plain; nearer stiffer
 
 float rangeOf(const float* h) {
     return std::max({h[0], h[1], h[2], h[3]}) - std::min({h[0], h[1], h[2], h[3]});
@@ -175,6 +176,27 @@ Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<f
         links[next[size_t(b)]++] = {a, -by, held};
         weight[size_t(a)] += held, weight[size_t(b)] += held;
     });
+    // stiffer by what stays, the nearer the more (kGentle links from it on plain): the change begins gently there, no
+    // crease - no line of another light - along a seam
+    std::vector<int> off(corners, kGentle);
+    std::vector<size_t> run;
+    for (size_t c = 0; c < corners; ++c)
+        if (stays[c]) off[c] = 0, run.push_back(c);
+    for (size_t at = 0; at < run.size(); ++at) {
+        const size_t c = run[at];
+        for (uint32_t l = from[c]; l < from[c + 1]; ++l) {
+            const size_t to = size_t(links[l].to);
+            if (off[to] > off[c] + 1) off[to] = off[c] + 1, run.push_back(to);
+        }
+    }
+    for (size_t c = 0; c < corners; ++c) {
+        weight[c] = 0.0f;
+        for (uint32_t l = from[c]; l < from[c + 1]; ++l) {
+            const float near = 2.0f * float(kGentle) / float(off[c] + off[size_t(links[l].to)] + 1);
+            links[l].weight *= std::max(1.0f, near * near);
+            weight[c] += links[l].weight;
+        }
+    }
     const auto settle = [&](size_t c) {
         if (stays[c] || weight[c] <= 0.0f) return;
         float sum = 0.0f;
