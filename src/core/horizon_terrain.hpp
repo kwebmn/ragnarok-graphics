@@ -67,5 +67,12 @@ LightSet lightAt(float night);
 LightSet lightAt(float night, float rise);
 constexpr float kExposure = 0.8f;
 Rgb toDisplay(const Rgb& linear);  // ACES-like curve of linear x kExposure, then gamma 2.2
+// 3.0.27-beta.52 (ra_fild02's west: the painted land pale over the drawn land's end): the drawn world goes through no
+// curve - the painted land's texels (linear, in the map's own light: realhz::Strip::lit) are what the drawn level land
+// shows. A slope's share of the level land's light, both by lightAt(night, toward.y): `normal` and `toward` (to the
+// light) up +y, `shadow` 1 lit; kReliefMost at most - the game's own light stops at a picture's own colours
+constexpr float kReliefMost = 1.25f;
+Rgb reliefOf(float night, const Vec3& normal, const Vec3& toward, float shadow);
+Rgb landShown(const Rgb& albedo, const Rgb& relief);  // on the screen: gamma 2.2 of the two
 
 }  // namespace uagfx::horizon

@@ -1,5 +1,9 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
+
+#include "core/night_look.hpp"
 
 namespace uagfx::gpu {
 
@@ -40,5 +44,28 @@ struct Constants {
 };
 constexpr uint32_t kConstantCount = sizeof(Constants) / 4;
 static_assert(kConstantCount == 61, "Constants must stay 61 DWORDs: the cbuffer in shaders.cpp, the root's 64");
+
+// 3.0.27-beta.52 (core night_look): the light of the time as night_ps reads it - but the winter's (fogColor.y,
+// sourceClamp.xyz: the lights' pass, which keeps these constants, has other use for them)
+inline void nightTo(Constants& c, const night_look::Look& l) {
+    std::copy(l.tint, l.tint + 3, c.twin);
+    c.twin[3] = l.moon;
+    c.sourceRect[3] = l.saturation;
+    c.footprint = l.deep;
+    c.sharpen = l.amount;
+}
+// and as skyPanorama does - the land painted on the horizon - in the places the sky's passes leave free under the open
+// sky (the first three as the bits of floats: no draw's state is read there)
+inline void skyNightTo(Constants& c, const night_look::Look& l) {
+    std::memcpy(&c.stage0[0], &l.tint[0], 4);
+    std::memcpy(&c.stage0[1], &l.tint[1], 4);
+    std::memcpy(&c.stage1[0], &l.tint[2], 4);
+    c.uiPixels[3] = l.saturation;
+    std::copy(l.cool, l.cool + 3, c.hole + 2);
+    c.hole[5] = l.winterLight;
+    c.footprint = l.deep;
+    c.twin[3] = l.moon;
+    c.sourceClamp[3] = l.amount;
+}
 
 }  // namespace uagfx::gpu

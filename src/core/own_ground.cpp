@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstdlib>
 
@@ -365,6 +366,26 @@ float bendDip(const Bend& b) {
     // the line to the horizon's land: (h + k (H - from)^2) / H with h = k (H^2 - from^2), so 2 k (H - from)
     const float x = 2.0f * b.k * (b.horizon - b.from);
     return x / std::sqrt(1.0f + x * x);
+}
+
+bool meetsSea(const Bend& b, const float eye[3], float level, const float half[2], const float dir[3]) {
+    const float over = level - eye[1];  // up is -y
+    if (!(over > 0.0f) || !(dir[1] > 0.0f)) return false;
+    const float flat = std::max(std::sqrt(dir[0] * dir[0] + dir[2] * dir[2]), 1e-6f * dir[1]);
+    float end = std::numeric_limits<float>::infinity();  // the frame's along the way
+    for (int k = 0; k < 2; ++k) {
+        const float d = dir[k * 2] / flat, at = eye[k * 2];
+        if (std::fabs(d) > 1e-6f)
+            end = std::min(end, ((d > 0.0f ? half[k] : -half[k]) - at) / d);
+        else if (std::fabs(at) > half[k])
+            return false;
+    }
+    // the way goes under the bent sea before its horizon, or not at all: what the sea lies under the eye over how far
+    // it is falls up to there
+    if (b.k > 0.0f) end = std::min(end, std::sqrt(b.from * b.from + over / b.k));
+    if (!(end > 0.0f) || !std::isfinite(end)) return end > 0.0f;  // (straight down, no bend)
+    const float past = std::max(end - b.from, 0.0f);
+    return dir[1] / flat * end > over + b.k * past * past;
 }
 
 float unbentHeight(float y, float distance, float from, float k) {

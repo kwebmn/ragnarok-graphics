@@ -423,6 +423,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     }
     begin(out, ask.w, ask.h);
     std::copy(ours.lit, ours.lit + 3, out.lit);  // 3.0.27-beta.51
+    if (ask.nearCut > 0.0f) out.hazeFrom = std::max(ours.halfX, ours.halfZ) + ask.nearCut;  // 3.0.27-beta.52
     // 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом плохо ... чтобы там не залито цветом»; Q3's
     // rule, the owner 29.11 01:20: «если дыра листа рядом с морской картой, рисовать там море»): the maps on the sheet
     // round this one (the ground's cells, a tenth of a world unit; ours first) and whether each is a sea's - the land

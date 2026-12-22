@@ -832,6 +832,37 @@ TEST(own_ground_the_bent_lands_horizon_under_the_eye) {
     CHECK(own_ground::bendDip(own_ground::Bend{}) == 0.0f);
 }
 
+// 3.0.27-beta.52 (TestHD 22.12, alb2trea and Turtle Island by night: the sea by the horizon bluer than the sea before
+// it): whether the eye's way meets the sea drawn past the land - its bed's horizon lies under its own, the sea between
+// the two has nothing drawn under it and the night took it for the sky
+TEST(own_ground_a_way_meets_the_sea_past_the_land) {
+    const float eye[3] = {300.0f, -254.0f, -200.0f}, half[2] = {4000.0f, 4200.0f};
+    const own_ground::Bend none;
+    // no bend: the ways that come down to it within its frame
+    const float down[3] = {1.0f, 0.1f, 0.0f}, shallow[3] = {1.0f, 0.05f, 0.0f};  // at 2540, at 5080
+    CHECK(own_ground::meetsSea(none, eye, 0.0f, half, down));
+    CHECK(!own_ground::meetsSea(none, eye, 0.0f, half, shallow));  // its frame ends at 3700 that way
+    const float back[3] = {-1.0f, 0.062f, 0.0f};                   // at 4097, the frame's end at 4300 there
+    CHECK(own_ground::meetsSea(none, eye, 0.0f, half, back));
+    const float up[3] = {1.0f, -0.1f, 0.0f}, straight[3] = {0.0f, 1.0f, 0.0f};
+    CHECK(!own_ground::meetsSea(none, eye, 0.0f, half, up));
+    CHECK(own_ground::meetsSea(none, eye, 0.0f, half, straight));
+    CHECK(!own_ground::meetsSea(none, eye, -300.0f, half, down));  // from under the water none
+    const float off[3] = {9000.0f, -254.0f, 0.0f};
+    CHECK(!own_ground::meetsSea(none, off, 0.0f, half, down));  // from past the frame, looking away
+    // bent under the horizon: the ways under the sea's own horizon, whatever the frame's end
+    const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, 1200.0f, 2835.0f);
+    const float t = std::tan(std::asin(own_ground::bendDip(b)));  // down by it a unit along
+    const float under[3] = {0.6f, t * 1.004f, 0.8f}, over[3] = {0.6f, t * 0.996f, 0.8f};
+    CHECK(own_ground::meetsSea(b, eye, 0.0f, half, under));
+    CHECK(!own_ground::meetsSea(b, eye, 0.0f, half, over));
+    // a sea lower than the land has its own horizon lower: at sqrt(from^2 + 314 / k), 3098 off
+    CHECK(!own_ground::meetsSea(b, eye, 60.0f, half, under));
+    const float still[3] = {0.6f, t * 1.157f, 0.8f}, lower[3] = {0.6f, t * 1.164f, 0.8f};
+    CHECK(!own_ground::meetsSea(b, eye, 60.0f, half, still));
+    CHECK(own_ground::meetsSea(b, eye, 60.0f, half, lower));
+}
+
 // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler at -30, our
 // lid over it): a face of the game's ground over our edge band (its box, the file's places) - a top whose middle lies
 // in a band cell, an upright wall with a band cell on either side of it; the others kept

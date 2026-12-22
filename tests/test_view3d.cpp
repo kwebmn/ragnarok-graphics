@@ -392,6 +392,28 @@ TEST(view3d_haze_whole_at_the_sight) {
     CHECK(view3d::hazeReach(outdoors, 0.0f) > 0.0f);     // nonsense: never none
 }
 
+// 3.0.27-beta.52 (TestHD 22.12, from over alb2trea, Turtle Island and Nameless Island: a line across the far sea, 40
+// of 255 darker over it): the sky's rays add their whole light to what is drawn and 0.3 of it where nothing is - the
+// sea past the last of its bed among it, and the land's end against the sky's painted land. In the 3D view what is
+// far takes ever less of them, by its horizon as little as the sky: one share on both sides, no line
+TEST(view3d_the_suns_rays_fade_to_the_skys_share_by_the_horizon) {
+    const float horizon = 2835.0f;  // alb2trea's
+    const view3d::RaysFade f = view3d::raysFade(horizon);
+    CHECK(f.from > 1200.0f);  // the map about the character as it was
+    CHECK(f.to < 0.9f * horizon);
+    CHECK(view3d::raysShare(0.0f, f) == 1.0f && view3d::raysShare(f.from, f) == 1.0f);
+    CHECK(view3d::raysShare(f.to, f) == view3d::kRaysSky && view3d::raysShare(1.0e4f, f) == view3d::kRaysSky);
+    float before = 1.0f;
+    for (float d = f.from; d <= f.to; d += 20.0f) {
+        const float now = view3d::raysShare(d, f);
+        CHECK(now <= before && before - now < 0.02f);  // no step on the way
+        before = now;
+    }
+    // the game's own view (no horizon in it): the whole at any distance
+    const view3d::RaysFade none = view3d::raysFade(0.0f);
+    CHECK(view3d::raysShare(1500.0f, none) == 1.0f && none.to == 0.0f);
+}
+
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
 // моба скіл який вимагає кліка по мобу»): whom a skill the game waits a target for goes to at a left press
 TEST(view3d_skill_target_at_a_press) {

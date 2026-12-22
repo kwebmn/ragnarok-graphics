@@ -85,6 +85,12 @@ float unbentHeight(float y, float distance, float from, float k);
 // how far under the eye's level the land's own horizon lies - the sine of the eye's line to it (the sky's rise, -dir.y,
 // that far down); 0 with no bend. The strip of the far landmarks goes down by it, its feet on that horizon
 float bendDip(const Bend& b);
+// 3.0.27-beta.52 (TestHD 22.12, alb2trea by night: the sea by the horizon bluer than the sea before it): whether the
+// eye's way `dir` (the file's places, down +y; of any length) meets the sea drawn past the land (outskirts::seaFrame:
+// at `level`, out to half[0] and half[1] from the map's middle), bent by `b` - before the frame's end and the sea's
+// own horizon, past which the bend hides it. Its bed's horizon lies under its own: the sea between the two has nothing
+// drawn under it, as the sky (night_ps's twin: the night is over that sea too)
+bool meetsSea(const Bend& b, const float eye[3], float level, const float half[2], const float dir[3]);
 // 3.0.24-beta.99 (a dashed slit along payon's river seam: the game's water waves at its edge, a neighbour's lies flat):
 // whether a vertex (the map's middle at 0, x and z) lies on the map's outline at a whole corner (gx, gy) - within
 // 0.05 of a cell

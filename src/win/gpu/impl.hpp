@@ -1958,6 +1958,9 @@ struct Renderer::Impl {
         // from the camera on) - the game's quads of it left out (draw())
         bool oneSea = false;
         bool seaPast = false;  // 3.0.27-beta.51: the sea past the map's edges drawn this picture (the mists over it)
+        // 3.0.27-beta.52: how far out it goes from the map's middle (its frame's x and z), of which ground (its serial)
+        float seaReach[2] = {0.0f, 0.0f};
+        uint32_t seaReachOf = 0;
         bool waterGame = false;  // this picture's waterTexture the game's own (its first water quad)
         // 3.0.4-beta.23: the phase of the game's waves, read from its first water quad of a picture, and when
         int wavePhase = 0;
@@ -2636,6 +2639,7 @@ struct Renderer::Impl {
     seasons::Look yearShown() const;  // the year with the scheduled snowfall's snow on it (item 5)
     bool coolWanted() const;          // item 19: the picture cooler while the snow lies
     float winterLight() const;        // 3.0.25-beta.15: Lutie's light (night_ps fogColor.y), 0 none
+    night_look::Look nightLookNow() const;  // 3.0.27-beta.52: the light of the time (night_ps, the painted land)
     float winterSky() const;          // item 17: the winter in the 3D sky (0-1)
     float iceNow() const;             // item 12: the lakes' and rivers' ice (0-1) - the sea's none
     float winterSeaNow() const;       // item 14: the sea's winter (0-1)

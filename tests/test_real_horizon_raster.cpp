@@ -174,6 +174,28 @@ TEST(real_horizon_raster_the_seas_mark) {
     CHECK(far(at(s.light, 2, row)) < 0.01f);
 }
 
+// 3.0.27-beta.52: the air begins where the land drawn in 3D ends - none of it over that (the owner: «дымка - надо
+// убрать»), so none jumps in where the painted land goes on from it
+TEST(real_horizon_raster_the_air_from_the_drawn_lands_end) {
+    const float green[3] = {0.1f, 0.4f, 0.1f};
+    const auto hazeAt = [&](float from, float rise) {
+        Strip s;
+        begin(s, kW, kH);
+        s.hazeFrom = from;
+        draw(s, landRing(40.0f, green, 150.0f, 20000.0f), 0.0f, 5e-5f);
+        finish(s);
+        const int row = rowOf(rise);
+        const float d = s.depth[size_t(row) * size_t(kW) + size_t(kW / 4)];
+        return std::pair<float, float>(d, float(at(s.light, kW / 4, row)[3]) / 255.0f);
+    };
+    const auto near = hazeAt(2700.0f, -0.02f), far = hazeAt(2700.0f, -0.0045f), before = hazeAt(0.0f, -0.0045f);
+    CHECK(near.first < 2700.0f && near.second == 0.0f);
+    CHECK(far.first > 5000.0f);
+    CHECK(std::fabs(before.second - (1.0f - std::exp(-before.first * 5e-5f))) < 0.03f);
+    CHECK(far.second < before.second - 0.05f);
+    CHECK(std::fabs(far.second - (1.0f - std::exp(-(far.first - 2700.0f) * 5e-5f))) < 0.03f);
+}
+
 // 3.0.27-beta.47 (louyang's strip: black slits along the sea, its shore in blocks of 40 texels): the land goes on under
 // the sea, so that no bare sky shows between their levels; the shore in steps of a degree at most
 TEST(real_horizon_land_ring_goes_on_under_the_sea) {

@@ -313,6 +313,23 @@ LightSet lightAt(float night, float rise) {
     return l;
 }
 
+Rgb reliefOf(float night, const Vec3& normal, const Vec3& toward, float shadow) {
+    const LightSet l = lightAt(night, toward.y);
+    const float facing =
+        std::max(0.0f, normal.x * toward.x + normal.y * toward.y + normal.z * toward.z) * clamp01(shadow);
+    const float around = 0.75f + 0.25f * normal.y, level = std::max(0.0f, toward.y);
+    const auto share = [&](float sun, float ambient) {  // a share of the sun's thrown back into the shade: 0.18
+        const float whole = std::max(ambient + sun * (0.18f + level), 1e-4f);
+        return std::min((ambient * around + sun * (0.18f + facing)) / whole, kReliefMost);
+    };
+    return {share(l.sun.r, l.ambient.r), share(l.sun.g, l.ambient.g), share(l.sun.b, l.ambient.b)};
+}
+
+Rgb landShown(const Rgb& albedo, const Rgb& relief) {
+    const auto shown = [](float v) { return std::pow(clamp01(v), 1.0f / 2.2f); };
+    return {shown(albedo.r * relief.r), shown(albedo.g * relief.g), shown(albedo.b * relief.b)};
+}
+
 Rgb toDisplay(const Rgb& linear) {
     const auto curve = [](float v) {
         const float x = std::max(0.0f, v) * kExposure;

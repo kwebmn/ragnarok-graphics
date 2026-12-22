@@ -25,12 +25,14 @@ struct Strip {
     std::vector<float> depth;          // the horizontal distance of what is drawn (a far one never over a near one)
     std::vector<uint8_t> cover;        // 3.0.24-beta.59: a texel's 2 x 2 samples something covers (finish)
     float lit[3] = {1.0f, 1.0f, 1.0f};  // 3.0.27-beta.51: the light all its land stands in (linear); the water in none
+    float hazeFrom = 0.0f;  // 3.0.27-beta.52: the air over it begins this far out - where the land in 3D ends
 };
 
 void begin(Strip& s, int w, int h);
 
 // The mesh drawn from the eye at (0, eyeY, 0): a triangle across u 0/1 drawn at both ends, the nearer one kept, the
-// haze 1 - exp(-distance x haze); the rows in kBands bands through `run` (the same bytes whatever its threads).
+// haze 1 - exp(-distance past Strip::hazeFrom x haze); the rows in kBands bands through `run` (the same bytes whatever
+// its threads).
 // 3.0.24-beta.59: a textured triangle in its picture (`textures`, the level by how many of its texels fall in a strip
 // texel; a see-through texel leaves the strip's as it was); a one-sided triangle turned away from the eye behind by
 // kBackBias (a thin wall's inner face lost to its outer one); a two-sided one turned away lit as its other side

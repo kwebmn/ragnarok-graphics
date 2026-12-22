@@ -1933,6 +1933,12 @@ bool Renderer::Impl::drawOwnWater() {
                         g->waterType != 4;
     o.oneSea = oneSea;
     o.seaPast = seaPast && g->waterType != 4;
+    if (o.seaPast && o.seaReachOf != g->serial) {  // 3.0.27-beta.52: for the night over it (night_ps)
+        o.seaReachOf = g->serial;
+        o.seaReach[0] = o.seaReach[1] = 0.0f;
+        for (size_t k = 0; k < g->seaFrame.size(); ++k)
+            if (k % 3 != 1) o.seaReach[k % 3 / 2] = std::max(o.seaReach[k % 3 / 2], std::fabs(g->seaFrame[k]));
+    }
     // 3.0.24-beta.134: one sea leaves the game's own water quads out, and with them noteWaterLevel - the mirror's plane
     // stayed the corner of whichever quad came first on the map, before its file was read (R-DBYJYP's gef_fild07: 21
     // for its water at 20 - the world in it a unit low); our flat water's own level instead
