@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.45 — what's new · 2026-12-22
+
+- Fixed: in the 3D view the land past the map's edge ran on to the horizon in straight strips - a road, a paving, cliffs, a sand's rim, a river's dark bed, each in a lane of its own (the hill north of cmd_fild08, Rachel, Hugel, Aldebaran). Only the map's own even pictures cover the land past the edge now: meadow, sand, rock. A narrow strip at the edge dies out within its own width.
+- Fixed: the morning fog over the sea in the 3D view. In 3.0.27-beta.44 we wrote that the straight line in the fog was gone, but it stayed: the cause was another one. The fog's height was taken from the point the camera looks at and changed with its every turn. The fog now keeps to your character's height, and over water it lies on the surface.
+- Fixed: in the game's normal view with «Neighbouring maps in the normal view too» on, the sea ended at the map's edge in a straight line and the bare bed went on (Alberta's docks, izlu2dun, the south of Izlude). The water goes on there too now.
+- Fixed: with «Own ground» on, a labyrinth's rooms (prt_maze01) broke off in a hard lit edge. They darken softly towards their edges now, as in the game itself.
+
 # uaRO Graphics 3.0.27-beta.44 — what's new · 2026-12-22
 
 - Fixed: in the photo mode in the 3D view the ground, the water, the houses and the trees could disappear, with the sky in their place. It happened when no character or effect was in the picture: the first person, a hidden character, an empty stretch of land. Only the interface goes now.
