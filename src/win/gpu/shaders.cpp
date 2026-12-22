@@ -4554,24 +4554,42 @@ float treeCrown(float3 w) {
 // fogEnable twice the cell the world's 0 lies at, footprint a unit in cells. x: how much of the snow the ground holds
 // by its slope, y: whether what stands at the height y is that ground (1; a model over it, a wall's face, off the
 // grid: 0 - farther off, at z, its height less exact), z: how much of a makers' black pit it is; 3.0.27-beta.52: w its
-// height there (1e5: none known)
+// height there (1e5: none known). 3.0.27-beta.53 (F104: the slopes past the map's edge in hard rectangular steps of
+// snow): with no ground there the land's own, by its cells two of the ground's a side, their header (cells across and
+// down, the land's cell the ground's 0 begins at) in the row under the ground's; the pit then how near one is
 float4 snowHeld(float2 xz, float y, float z) {
     int2 cells = int2(colorKey & 0xFFFFu, colorKey >> 16);
     float2 at = xz * footprint + float2(alphaTest, fogEnable) * 0.5;
     int2 cell = int2(floor(at));
-    if (any(cell < 0) || any(cell >= cells)) return float4(1.0, 0.0, 0.0, 1e5);
+    float nearPit = 0.0;
     float2 f = at - float2(cell);
     float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-    float4 texel = tex0.Load(int3(cell, 0));
-    float4 steps = floor(texel / 256.0);
-    float4 low = texel - steps * 256.0;
-    if (steps.x >= 64000.0) return float4(1.0, 0.0, dot(low, weigh) / 127.0, 1e5);  // no ground: the land past it
+    float4 texel = float4(0.0, 0.0, 0.0, 0.0), steps = float4(64000.0, 0.0, 0.0, 0.0), low = texel;
+    if (all(cell >= 0) && all(cell < cells)) {
+        texel = tex0.Load(int3(cell, 0));
+        steps = floor(texel / 256.0);
+        low = texel - steps * 256.0;
+        if (steps.x >= 64000.0) nearPit = dot(low, weigh) / 127.0;
+    }
+    if (steps.x >= 64000.0) {  // no ground: the land past it
+        float4 land = tex0.Load(int3(0, cells.y, 0));
+        at = at * 0.5 + land.zw;
+        cell = int2(floor(at));
+        if (any(cell < 0) || any(cell >= int2(land.xy))) return float4(1.0, 0.0, nearPit, 1e5);
+        f = at - float2(cell);
+        weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+        texel = tex0.Load(int3(cell.x, cells.y + 1 + cell.y, 0));
+        steps = floor(texel / 256.0);
+        low = texel - steps * 256.0;
+        if (steps.x >= 64000.0) return float4(1.0, 0.0, nearPit, 1e5);
+    }
     float4 pits = step(127.5, low);
     float4 h = steps / 8.0;
     float range = max(max(h.x, h.y), max(h.z, h.w)) - min(min(h.x, h.y), min(h.z, h.w));
     float height = dot(h, weigh);
     float off = abs(height - y) / (3.0 + 0.3 * range + 0.004 * z);
-    return float4(dot(low - pits * 128.0, weigh) / 127.0, 1.0 - smoothstep(1.0, 1.6, off), dot(pits, weigh), height);
+    return float4(dot(low - pits * 128.0, weigh) / 127.0, 1.0 - smoothstep(1.0, 1.6, off),
+                  max(dot(pits, weigh), nearPit), height);
 }
 
 // 3.0.27-beta.52 (F100; core/snow_hold standOf): how the point at the height y (up is -y, the far bend taken back)

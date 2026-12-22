@@ -53,9 +53,9 @@ constexpr float kLowerBy = 2.0f;
 // kLowerBy) and the reach there by its side and the map's broad noise (wide in some places and slight in others);
 // none on its paths (`tread` as trodden::Mask's, 0-255 a cell, the reach eased off; empty or another size: none known)
 // nor kReach and further from an obstacle; the obstacles' edge cells inside their face with the largest reach of the
-// cells beside them that one walks on (the walls' and trunks' feet stand on them), their inner cells none. 3.0.27-beta.53
-// (F105): none by the map's edge (groundway::awayFromEdge) - the files' last row is walked, the rock before it is not:
-// a drift a cell wide lay along the whole edge. Empty with no cells
+// cells beside them that one walks on (the walls' and trunks' feet stand on them), their inner cells none.
+// 3.0.27-beta.53 (F105): none by the map's edge (groundway::awayFromEdge) - the files' last row is walked, the rock
+// before it is not: a drift a cell wide lay along the whole edge. Empty with no cells
 std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_t>& tread, Wind wind, uint32_t seed);
 
 // A post's or a trunk's foot - where a model standing on the ground meets it
