@@ -53,6 +53,12 @@ constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};  // 3.0.24-beta.92: a next ma
 struct FarTile {
     int texture = -1, side = 0;
 };
+// 3.0.27-beta.47: a corner of the near ring's ground as the land past it takes it: its tint (before the light), its
+// very colour (ARGB both), its normal of the smooth hills' light (up along -y)
+struct RingCorner {
+    uint32_t tint = 0xFFFFFFFFu, colour = 0xFFFFFFFFu;
+    float normal[3] = {0.0f, -1.0f, 0.0f};
+};
 struct Options {
     int ring = kRing;
     bool water = false;  // the map's water: its level (up along -y, under it greater)
@@ -104,8 +110,11 @@ struct Options {
     // same sun) - the land's vertices begin in them at its edge; null: worked out here
     const groundcolours::Corners* light = nullptr;
     // 3.0.27-beta.47: the near ring's own corner at a corner (our grid) by its edge, the nearest in height to the
-    // land's there: its tint (before the light) and its very colour (ringcolour::Rim); false: none near that height
-    std::function<bool(int x, int y, float height, uint32_t& tint, uint32_t& colour)> ringColour;
+    // land's there (ringcolour::Rim); false: none near that height
+    std::function<bool(int x, int y, float height, RingCorner& out)> ringColour;
+    // 3.0.27-beta.47: the ground's corners' normals of the smooth hills' light ((width + 1) x (height + 1), 3 floats
+    // each: own_ground::cornerNormals) - the land's vertices have them at its edge; null: the land's own slope's
+    const std::vector<float>* normals = nullptr;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
 };
@@ -168,6 +177,7 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y);
 constexpr int kBlackEdge = 6;
 constexpr unsigned kBlackMost = 8;
 bool blackEdgeCell(const gnd::Ground& g, int x, int y);
+bool blackCell(const gnd::Ground& g, int x, int y);  // such a one wherever it lies
 // 3.0.27-beta.44 (TestHD 22.12, moc_fild17's west: a dark band along the seam; gef_fild10's the same): the makers'
 // border isn't always black - #323232 on gef_fild10 and pay_fild10, #202020 on izlu2dun, #0A0A0A on gef_fild04, all
 // along an edge. The border's cells of ordinary pictures (width x height, 1 each; a ground not whole: empty) - the
@@ -195,13 +205,19 @@ std::vector<uint8_t> makersBorderOf(const gnd::Ground& g);
 // border may be (kDarkMost: moc_fild17's #202020 - the black cells of its ground beside it read that), and the
 // makers' border whole (makersBorderOf)
 constexpr int kBlackRimSteps = 4;
+// 3.0.27-beta.47: that rim alone (g's cells, 1 each; none: empty) - the near ring's lids heal it with the filler;
+// `frame` (when given: g's cells, 1 each - nearring::wetFrameOf's, the filler's under the water): along it too
+std::vector<uint8_t> blackRimOf(const gnd::Ground& g, const Options& o, const std::vector<uint8_t>* frame = nullptr);
 // 3.0.27-beta.44: a cell with no ground at all (moc_fild17's outer row) - no one's colour either, though no filler: the
 // corners by it read the land's nearest, not one nothing teaches (the map's mean)
 constexpr uint8_t kNoGround = 2;
 // 3.0.27-beta.47: one the ground closes round (Plan::covered none of its): the land lies in it neither - the game's
 // black at the corners by it stays
 constexpr uint8_t kHole = 3;
-std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o);
+// `frame` (when given: g's cells, 1 each): the makers' frame under the water the near ring lids (wetFrameOf) - no
+// one's colours either, nor the black rim along it
+std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o,
+                                   const std::vector<uint8_t>* frame = nullptr);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'
 // surfaces copied - so that a renderer can leave their batches out where the land is drawn (the 3D view) and draw
 // them elsewhere (the top view: the map's black border as ever). 1 a texture so appended, by the ground's textures

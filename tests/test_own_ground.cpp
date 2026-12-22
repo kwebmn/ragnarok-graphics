@@ -380,6 +380,27 @@ TEST(own_ground_colourss_its_corners_once_and_its_points_between_them) {
     CHECK(own_ground::lightAt({}, g.width, g.height, g.zoom, 0.0f, 0.0f) == 1.0f);  // none: no light
 }
 
+// 3.0.27-beta.47: the same light by a vertex's own normal, for the neighbours' ground and the land past the edges (up
+// to 990 000 vertices a map, the light's own part worked out once)
+TEST(own_ground_the_hills_light_by_a_vertexs_normal) {
+    const float toSun[3] = {1.2f, -1.6f, 0.0f};  // of any length
+    const own_ground::Relief half(toSun, 0.55f, 0.6f);
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-5f; };
+    const float flat[3] = {0.0f, -1.0f, 0.0f}, to[3] = {0.6f, -0.8f, 0.0f}, off[3] = {-0.6f, -0.8f, 0.0f};
+    CHECK(near(half.at(flat), 1.0f));
+    CHECK(near(half.at(to), 1.0f + (1.0f / 0.91f - 1.0f) * 0.6f));     // 0.55 + 0.45 x 0.8 the flat's
+    CHECK(near(half.at(off), 1.0f + (0.676f / 0.91f - 1.0f) * 0.6f));  // 0.55 + 0.45 x 0.28
+    const float back[3] = {-1.0f, 0.0f, 0.0f};
+    CHECK(near(own_ground::Relief(toSun, 0.0f, 1.0f).at(back), 0.6f));  // 0.6 the least
+    for (const float* n : {flat, to, off, back})
+        CHECK_EQ(half.at(n), own_ground::reliefLight(n, toSun, 0.55f, 0.6f));
+    const float none[3] = {0.0f, 0.0f, 0.0f};
+    CHECK(own_ground::Relief(none, 0.55f, 1.0f).at(to) == 1.0f);  // no sun
+    // on a colour: each channel, 255 at most, its alpha its own
+    CHECK_EQ(own_ground::lighted(0x80FF6400u, 1.2f), 0x80FF7800u);
+    CHECK_EQ(own_ground::lighted(0xFF6432C8u, 0.5f), 0xFF321964u);
+}
+
 
 // 3.0.5-beta.13: the view's depth of a world place as one row (the seams on the card leave out a cell at the near
 // plane by it) - toView's depth, for a camera turned and tilted

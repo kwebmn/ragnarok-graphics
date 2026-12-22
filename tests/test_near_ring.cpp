@@ -301,6 +301,32 @@ TEST(near_ring_the_wet_frame) {
     CHECK(at(0, 1) && at(1, 1) && at(1, 2));    // the corner the two meet in
     CHECK(!at(0, 15) && !at(1, 15));            // the river's mouth in its own picture
     CHECK(!at(25, 29) && !at(25, 25));          // the wide bed
+    // 3.0.27-beta.47 (cmd_fild06's and cmd_fild08's south: nine rows of it under their river, a black rectangle at its
+    // end from the next maps): as deep as that yet
+    for (int x = 4; x < 9; ++x)
+        for (int y = 21; y < 30; ++y) put(x, y, 1, 5.0f);
+    const std::vector<uint8_t> nine = nearring::wetFrameOf(g, o);
+    CHECK(nine[size_t(29 * 40 + 5)] && nine[size_t(21 * 40 + 8)] && !nine[size_t(20 * 40 + 5)]);
+    CHECK(!nine[size_t(25 * 40 + 25)] && !nine[size_t(29 * 40 + 25)]);  // ten: the wide bed
+    // and the bed's row blackened by its colour over it (cmd_fild06's row 9) the rim's too, lidded with it
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;
+    gnd::Ground river = g;
+    river.surfaces.push_back(black);
+    for (int x = 4; x < 9; ++x) river.cells[size_t(20 * 40 + x)].top = 2;
+    std::vector<uint8_t> lidded;
+    nearring::healFiller(river, o, &lidded, &nine);
+    for (int x = 4; x < 9; ++x) {
+        CHECK(lidded[size_t(20 * 40 + x)] && river.cells[size_t(20 * 40 + x)].top == 0);
+        CHECK_EQ(river.cells[size_t(29 * 40 + x)].top, 0);
+    }
+    {  // the corner of the nine rows and the west's two columns (cmd_fild06's south-west)
+        gnd::Ground wide = g;
+        for (int x = 2; x < 16; ++x)
+            for (int y = 21; y < 30; ++y) wide.cells[size_t(y * 40 + x)] = g.cells[size_t(25 * 40 + 5)];
+        const std::vector<uint8_t> corner = nearring::wetFrameOf(wide, o);
+        CHECK(corner[size_t(29 * 40 + 0)] && corner[size_t(21 * 40 + 1)] && corner[size_t(25 * 40 + 15)]);
+    }
     outskirts::Options dry = o;
     dry.water = false;
     CHECK(nearring::wetFrameOf(g, dry).empty());  // no water: the filler's own rule
@@ -591,6 +617,58 @@ TEST(near_ring_heal_the_makers_dark_line) {
     CHECK(healed[size_t(20 * 40 + 1)] && c.top == 0);  // the grass in its own light
     for (const float v : c.h) CHECK(std::fabs(v + 20.0f) < 1e-3f);
     CHECK(!healed[size_t(20 * 40 + 37)] && g.cells[size_t(20 * 40 + 37)].top == 1);
+}
+
+// 3.0.27-beta.47 (cmd_fild08's row 9, cmd_fild06's, pay_arche's column 12, hu_fild01's 852: the ground's own picture
+// blackened by its colour along the filler, past the edge's kBlackEdge - the filler's lids took their surface of it,
+// all of the band black once the ring is drawn in the makers' colours): healed as the filler (outskirts::blackRimOf)
+TEST(near_ring_heal_the_black_rim_along_the_filler) {
+    gnd::Ground g = flat(40, 40, -20.0f, "grass.bmp", 200);
+    g.surfaces[0].color = 0xFFB0A080u;
+    fillerOn(g, 0, 8, 40.0f);  // far under it
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;
+    g.surfaces.push_back(black);
+    for (int y = 0; y < 40; ++y) g.cells[size_t(y * 40 + 9)].top = 2;
+    for (int x = 10; x < 16; ++x) g.cells[size_t(20 * 40 + x)].top = 2;  // a black crack on from it, into the land
+    g.cells[size_t(30 * 40 + 30)].top = 2;                               // one alone
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed), size_t(10 * 40 + 3));
+    for (int x = 0; x < 10; ++x) {
+        const gnd::Cell& c = g.cells[size_t(25 * 40 + x)];
+        CHECK(healed[size_t(25 * 40 + x)] && c.top == 0);
+        for (const float v : c.h) CHECK(std::fabs(v + 20.0f) < 1e-3f);
+    }
+    // kBlackRimSteps cells of the crack, the rest of it as it is
+    CHECK(healed[size_t(20 * 40 + 12)] && g.cells[size_t(20 * 40 + 12)].top == 0);
+    CHECK(!healed[size_t(20 * 40 + 13)] && g.cells[size_t(20 * 40 + 13)].top == 2);
+    CHECK(!healed[size_t(30 * 40 + 30)] && g.cells[size_t(30 * 40 + 30)].top == 2);
+}
+
+// 3.0.27-beta.47 (cmd_fild08's south from the next map: a black trapezoid by its gorge, a cell wider each row out): the
+// band's dry cells beside the filler under the water, the rim over both, wait for the land's picture - none takes the
+// black one a step sooner
+TEST(near_ring_heal_the_band_beside_the_wet_filler_waits_for_the_land) {
+    gnd::Ground g = flat(40, 40, -20.0f, "grass.bmp", 200);
+    fillerOn(g, 0, 40, 20.0f);  // whole, dry: the water's at 30
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;
+    g.surfaces.push_back(black);
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 40 + x)];
+            if (y > 8) c.top = y == 9 ? 2 : 0;
+            for (float& v : c.h) v = y > 8 ? -20.0f : x < 20 ? 20.0f : 40.0f;  // the right half's under the water
+        }
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 30.0f;
+    std::vector<uint8_t> healed;
+    // the dry band, the rim over it and kBlackRimSteps on, the black border by the east edge
+    CHECK_EQ(nearring::healFiller(g, o, &healed), size_t(200 + outskirts::kBlackRimSteps + outskirts::kBlackEdge));
+    for (int y = 0; y < 9; ++y)
+        for (int x = 0; x < 20; ++x) CHECK_EQ(g.cells[size_t(y * 40 + x)].top, 0);
+    CHECK_EQ(g.cells[size_t(4 * 40 + 20)].top, 1);  // the bed under the water as it is
 }
 
 // 3.0.25-beta.43 (payon's south river, the desktop check 11.12 with our water hidden: a black band at the river's end
@@ -1326,6 +1404,32 @@ TEST(near_ring_gaps_between_maps_filled) {
     CHECK(low.top == 0 && high.top == 1);  // the nearer side's surface
     CHECK(m.theirs[5 * 4 + 3] == 1);        // the ring draws them
     CHECK(m.has(2, 6) && !wide.has(2, 6));
+}
+
+// 3.0.27-beta.47 (mjolnir_09 from above, 22.12: a black slit a cell wide along its NE and SW neighbours' outer edges -
+// their last rows and columns with no ground, the land past the ring kept off all their rectangle; the census: 40939
+// cells on 58 of the 74 rings, Prontera's margin three wide all round, pay_arche's bands): a neighbour's cells with no
+// ground joined to the outside of the ring are the land's, up to its ground; a hole in it as the makers left it
+TEST(near_ring_a_neighbours_bare_edge_left_to_the_land) {
+    const gnd::Ground ours = flat(8, 8, 0.0f, "a.bmp", 255);
+    gnd::Ground east = flat(16, 8, 0.0f, "b.bmp", 255);
+    const auto bare = [&east](int x, int y) { east.cells[size_t(y) * 16 + size_t(x)].top = -1; };
+    for (int y = 0; y < 8; ++y) bare(15, y);  // its last column
+    bare(14, 3), bare(13, 3), bare(13, 4);    // a band in from it
+    bare(8, 4), bare(9, 4);                   // a hole in its ground
+    nearring::Merged m = nearring::merge(ours, {{&east, 24.0f, 0.0f, 0.0f}});
+    const auto covered = [&m](int x, int y) { return m.covers(m.ox + 8 + x, m.oy + y); };
+    CHECK(covered(15, 2));  // till it is worked out: the whole rectangle
+    CHECK_EQ(nearring::openBare(m), size_t(11));
+    for (int y = 0; y < 8; ++y) CHECK(!covered(15, y));
+    CHECK(!covered(14, 3) && !covered(13, 3) && !covered(13, 4));
+    CHECK(covered(8, 4) && covered(9, 4));
+    CHECK(covered(14, 2) && covered(0, 0) && covered(13, 5));
+    CHECK(!covered(16, 2) && !covered(-1, 2));  // past it; ours
+    // a map hung in the sky keeps the sky round its ground
+    nearring::Merged hung = nearring::merge(ours, {{&east, 24.0f, 0.0f, 0.0f}});
+    CHECK_EQ(nearring::openBare(hung, {1}), size_t(0));
+    CHECK(hung.covers(hung.ox + 8 + 15, hung.oy + 2));
 }
 
 // 3.0.27-beta.30 (TestHD 17.12, the free camera over Geffen's south: a flat shelf at the town's rim between its wall

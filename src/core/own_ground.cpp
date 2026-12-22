@@ -568,19 +568,35 @@ std::vector<float> cornerNormals(const gnd::Ground& g) {
     return n;
 }
 
+Relief::Relief(const float toSun[3], float ambient, float strength) {
+    const float l = std::sqrt(toSun[0] * toSun[0] + toSun[1] * toSun[1] + toSun[2] * toSun[2]);
+    if (l < 1e-6f) return;
+    for (int k = 0; k < 3; ++k) way_[k] = toSun[k] / l;
+    const float flat = std::max(ambient + (1.0f - ambient) * std::max(-way_[1], 0.0f), 1e-3f);
+    base_ = ambient / flat, by_ = (1.0f - ambient) / flat, strength_ = strength;
+}
+
+float Relief::at(const float n[3]) const {
+    const float lit = std::max(n[0] * way_[0] + n[1] * way_[1] + n[2] * way_[2], 0.0f);
+    return 1.0f + (std::clamp(base_ + by_ * lit, 0.6f, 1.4f) - 1.0f) * strength_;
+}
+
 float reliefLight(const float n[3], const float toSun[3], float ambient, float strength) {
-    const float sl = std::sqrt(toSun[0] * toSun[0] + toSun[1] * toSun[1] + toSun[2] * toSun[2]);
-    if (sl < 1e-6f) return 1.0f;
-    const float L[3] = {toSun[0] / sl, toSun[1] / sl, toSun[2] / sl};
-    const float lit = std::max(n[0] * L[0] + n[1] * L[1] + n[2] * L[2], 0.0f), flat = std::max(-L[1], 0.0f);
-    const float k = (ambient + (1.0f - ambient) * lit) / std::max(ambient + (1.0f - ambient) * flat, 1e-3f);
-    return 1.0f + (std::clamp(k, 0.6f, 1.4f) - 1.0f) * strength;
+    return Relief(toSun, ambient, strength).at(n);
+}
+
+uint32_t lighted(uint32_t argb, float light) {
+    uint32_t c = argb & 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8)
+        c |= uint32_t(std::clamp(int(float((argb >> shift) & 0xFFu) * light + 0.5f), 0, 255)) << shift;
+    return c;
 }
 
 std::vector<float> cornerLights(const std::vector<float>& normals, const float toSun[3], float ambient,
                                 float strength) {
     std::vector<float> out(normals.size() / 3);
-    for (size_t k = 0; k < out.size(); ++k) out[k] = reliefLight(&normals[k * 3], toSun, ambient, strength);
+    const Relief relief(toSun, ambient, strength);
+    for (size_t k = 0; k < out.size(); ++k) out[k] = relief.at(&normals[k * 3]);
     return out;
 }
 

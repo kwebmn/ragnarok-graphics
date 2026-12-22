@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "core/outskirts.hpp"
+#include "core/own_ground.hpp"
 
 namespace uagfx::ringcolour {
 
@@ -293,7 +294,28 @@ uint32_t Ring::of(int x, int y, terrain::Face face, int corner) const {
     return shaded(terrain::lit(tintAt(at.x, at.y), sun_, into), at);
 }
 
-Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours) {
+std::vector<float> hillNormals(const nearring::Merged& m, std::vector<float>& own) {
+    std::vector<float> all = own_ground::cornerNormals(m.g);
+    const size_t row = size_t(std::max(m.ourWidth, 0) + 1), rows = size_t(std::max(m.ourHeight, 0) + 1);
+    const size_t wide = size_t(std::max(m.g.width, 0) + 1);
+    if (own.size() != row * rows * 3 || (size_t(m.oy) + rows) * wide * 3 > all.size()) return all;
+    for (size_t j = 0; j < rows; ++j)
+        std::copy_n(&all[((size_t(m.oy) + j) * wide + size_t(m.ox)) * 3], row * 3, &own[j * row * 3]);
+    return all;
+}
+
+void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vector<float>& normals) {
+    const int w = m.g.width, h = m.g.height;
+    if (w <= 0 || h <= 0 || m.g.zoom <= 0.0f || normals.size() < size_t(w + 1) * size_t(h + 1) * 3) return;
+    for (terrain::Vertex& v : mesh.vertices) {
+        if (terrain::isWall(v)) continue;
+        const int x = std::clamp(int(std::lround(v.pos[0] / m.g.zoom + 0.5f * float(w))), 0, w);
+        const int y = std::clamp(int(std::lround(v.pos[2] / m.g.zoom + 0.5f * float(h))), 0, h);
+        std::copy_n(&normals[(size_t(y) * size_t(w + 1) + size_t(x)) * 3], 3, v.normal);
+    }
+}
+
+Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours, const std::vector<float>* normals) {
     const int w = ring.width, h = ring.height;
     if (w <= 0 || h <= 0 || ring.cells.size() < size_t(w) * size_t(h)) return;
     // the cells the land past the ring lies on, the merged grid and one round it
@@ -311,16 +333,19 @@ Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours
                 const int gx = x + (k & 1), gy = y + (k >> 1);  // the four cells at it: from (gx - 1, gy - 1) on
                 const uint8_t* cell = &open[size_t(gy) * size_t(w + 2) + size_t(gx)];
                 if (!cell[0] && !cell[1] && !cell[w + 2] && !cell[w + 3]) continue;
-                corners_.push_back({gx - m.ox, gy - m.oy, c.h[k], colours.tint(x, y, k),
-                                    colours.of(x, y, terrain::Face::Top, k)});
+                Corner at{gx - m.ox, gy - m.oy, c.h[k], {}};
+                at.is.tint = colours.tint(x, y, k), at.is.colour = colours.of(x, y, terrain::Face::Top, k);
+                const size_t normal = (size_t(gy) * size_t(w + 1) + size_t(gx)) * 3;
+                if (normals && normal + 3 <= normals->size()) std::copy_n(&(*normals)[normal], 3, at.is.normal);
+                corners_.push_back(at);
             }
         }
     std::sort(corners_.begin(), corners_.end(), [](const Corner& a, const Corner& b) {
-        return std::tie(a.y, a.x, a.h, a.colour) < std::tie(b.y, b.x, b.h, b.colour);
+        return std::tie(a.y, a.x, a.h, a.is.colour) < std::tie(b.y, b.x, b.h, b.is.colour);
     });
 }
 
-bool Rim::at(int x, int y, float height, uint32_t& tint, uint32_t& colour) const {
+bool Rim::at(int x, int y, float height, outskirts::RingCorner& out) const {
     const auto before = [](const Corner& c, const std::pair<int, int>& p) {
         return std::tie(c.y, c.x) < std::tie(p.second, p.first);
     };
@@ -331,7 +356,7 @@ bool Rim::at(int x, int y, float height, uint32_t& tint, uint32_t& colour) const
         const float off = std::fabs(it->h - height);
         if (any ? !(off < least) : !(off <= least)) continue;
         least = off, any = true;
-        tint = it->tint, colour = it->colour;
+        out = it->is;
     }
     return any;
 }

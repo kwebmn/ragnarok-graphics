@@ -199,6 +199,19 @@ bool boxInView(const View& v, const camera::Projection& p, int width, int height
 // way to the sun, the light all round (ambient), the strength (0 none, 1 the whole) - 0.6 to 1.4 before the strength
 std::vector<float> cornerNormals(const gnd::Ground& g);
 float reliefLight(const float n[3], const float toSun[3], float ambient, float strength);
+// 3.0.27-beta.47 (54127 corners of the 74 rings' seams, by this light alone 6.2 % over a tenth apart): the same for the
+// neighbours' ground and the land past the edges, each of their vertices by its own normal (some 990 000 a map) - all
+// that is the light's own worked out once
+class Relief {
+public:
+    Relief(const float toSun[3], float ambient, float strength);
+    float at(const float n[3]) const;
+
+private:
+    float way_[3] = {0.0f, 0.0f, 0.0f};  // to the sun, one long; none: no light of it
+    float base_ = 1.0f, by_ = 0.0f, strength_ = 0.0f;
+};
+uint32_t lighted(uint32_t argb, float light);  // each channel times it, 255 at most; its alpha as it is
 // 3.0.4-beta.30: that light a corner (made once a light: a map's corners), a place's between its cell's four - the
 // normal and the light at each point cost 73 ns, the light between the corners a few; no corners' lights: 1
 std::vector<float> cornerLights(const std::vector<float>& normals, const float toSun[3], float ambient, float strength);

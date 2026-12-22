@@ -6,6 +6,7 @@
 #include "core/gnd.hpp"
 #include "core/ground_colours.hpp"
 #include "core/near_ring.hpp"
+#include "core/outskirts.hpp"
 #include "core/terrain.hpp"
 
 namespace uagfx::ringcolour {
@@ -49,20 +50,29 @@ private:
     uint32_t shaded(uint32_t colour, const terrain::Place& at) const;
 };
 
+// The smooth hills' light (own_ground::reliefLight, till .46 on our own ground alone) over all of it: the merged
+// grid's corners' normals (own_ground::cornerNormals), ours' own (`own`, as cornerNormals of our map) made the same at
+// the seams; and those given to the ring's mesh (terrain::build of the merged grid, before nearring::moveToOurs) - its
+// tops' vertices, each its corner's; a wall's stays its own (terrain::isWall)
+std::vector<float> hillNormals(const nearring::Merged& m, std::vector<float>& own);
+void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vector<float>& normals);
+
 // The ring's corners the land past it begins at (outskirts::Options::ringColour), those by a cell neither the ring's
-// (Merged::covers) nor ours with ground: a corner (our grid) of a height within kRimReach of `height`, the nearest
+// (Merged::covers) nor ours with ground: a corner (our grid) of a height within kRimReach of `height`, the nearest.
+// normals: hillNormals' (null none: flat)
 constexpr float kRimReach = 10.0f;
 class Rim {
 public:
-    Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours);
-    bool at(int x, int y, float height, uint32_t& tint, uint32_t& colour) const;
+    Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours,
+        const std::vector<float>* normals = nullptr);
+    bool at(int x, int y, float height, outskirts::RingCorner& out) const;
     size_t size() const { return corners_.size(); }
 
 private:
     struct Corner {
         int32_t x, y;
         float h;
-        uint32_t tint, colour;
+        outskirts::RingCorner is;
     };
     std::vector<Corner> corners_;  // by y, x
 };
