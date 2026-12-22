@@ -2060,7 +2060,8 @@ void MapWorld::loop() {
                                 const float height = (f->hi[1] - f->lo[1]) * std::fabs(mo.scale[1]);
                                 const float width = std::max(f->hi[0] - f->lo[0], f->hi[2] - f->lo[2]) *
                                                     std::fabs(mo.scale[0]);
-                                if (!realhz::keepModel(height, width, town, smallSeen)) continue;
+                                const float over = realhz::groundAt(nm.g, mo.pos[0], mo.pos[2]) - mo.pos[1];  // .50
+                                if (!realhz::keepModel(height, width, over, town, smallSeen)) continue;
                                 keep.push_back(mo);
                                 if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
                                 else if (!stitchMoved.empty() && merged) {  // 3.0.27-beta.8: with the stitched ground

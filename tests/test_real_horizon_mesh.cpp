@@ -75,12 +75,29 @@ TEST(real_horizon_mesh_ground) {
 
 TEST(real_horizon_mesh_keep) {
     size_t seen = 0;
-    CHECK(keepModel(10.0f, 10.0f, true, seen));     // a town: all
-    CHECK(keepModel(120.0f, 10.0f, false, seen));   // a field's tall one
-    CHECK(keepModel(10.0f, 150.0f, false, seen));   // a field's wide one
+    CHECK(keepModel(10.0f, 10.0f, 0.0f, true, seen));     // a town: all
+    CHECK(keepModel(120.0f, 10.0f, 0.0f, false, seen));   // a field's tall one
+    CHECK(keepModel(10.0f, 150.0f, 0.0f, false, seen));   // a field's wide one
     int kept = 0;
-    for (int k = 0; k < 16; ++k) kept += keepModel(10.0f, 10.0f, false, seen) ? 1 : 0;
+    for (int k = 0; k < 16; ++k) kept += keepModel(10.0f, 10.0f, 0.0f, false, seen) ? 1 : 0;
     CHECK_EQ(kept, 2);  // every 8th small one
+}
+
+// 3.0.27-beta.50 (TestHD 22.12, from yuno_fild11 over the sea: rusty panels full of holes standing in the water -
+// ein_fild10's pier, its six pillars tall enough, its deck, rails and stairs of small pieces one in eight; a field's
+// trees with one in eight of the bushes their crowns are made of): a small one standing over its ground is a part of
+// something - kept, and none of the count of the others
+TEST(real_horizon_mesh_keep_what_stands_over_the_ground) {
+    size_t seen = 0;
+    int kept = 0;
+    for (int k = 0; k < 16; ++k) kept += keepModel(1.0f, 40.0f, 41.0f, false, seen) ? 1 : 0;  // the pier's plates
+    CHECK_EQ(kept, 16);
+    CHECK_EQ(seen, size_t(0));
+    kept = 0;
+    for (int k = 0; k < 16; ++k) kept += keepModel(10.0f, 10.0f, 3.0f, false, seen) ? 1 : 0;  // a bush on a slope
+    for (int k = 0; k < 16; ++k) kept += keepModel(10.0f, 10.0f, -20.0f, false, seen) ? 1 : 0;  // sunk in the ground
+    for (int k = 0; k < 16; ++k) kept += keepModel(10.0f, 10.0f, std::nanf(""), false, seen) ? 1 : 0;  // off its map
+    CHECK_EQ(kept, 6);
 }
 
 TEST(real_horizon_mesh_water) {
