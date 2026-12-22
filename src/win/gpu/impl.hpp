@@ -1766,6 +1766,7 @@ struct Renderer::Impl {
             float x, z;
             uint32_t diffuse;
             bool first;
+            bool filler;  // 3.0.27-beta.45: the filler's colour (own_ground::coloursOf), not the land's
         };
         struct Wall {
             const DrawCmd* d = nullptr;
@@ -1860,6 +1861,7 @@ struct Renderer::Impl {
         std::vector<int32_t> chunkAt;  // a chunk's index by its square of cells (kChunk), -1 none
         int chunksWide = 0;
         std::vector<uint32_t> changed;
+        std::vector<uint32_t> changedDark;  // 3.0.27-beta.45: the filler's corners ours take another colour at
         // 3.0.4-beta.14 (the user chose «Дома и деревья вдали»): the map's models past the game's far plane - their
         // textures (after the ground's in the pictures put up), their colours learnt from the game's own draws of them
         // near (own_models::Learning), the state of the game's model draws

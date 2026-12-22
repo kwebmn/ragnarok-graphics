@@ -192,6 +192,9 @@ void Shading::reset(int width, int height, float zoom) {
     std::fill(sum_, sum_ + 4, 0);
     seen_ = 0;
     changed_.clear();
+    filler_.clear();  // 3.0.27-beta.45
+    fillerChanged_.clear();
+    landShown_ = false;
     tooMany_ = false;
     toldMean_ = 0xFFFFFFFFu;
     beginFrame();
@@ -265,15 +268,22 @@ void Shading::setLand(const std::vector<uint8_t>& filler) {
 uint32_t Shading::cornerAt(size_t at, uint32_t mean) const {
     if (at >= corners_.size()) return mean;
     if (const uint32_t c = corners_[at]) return c;
+    if (!landShown_ && at < filler_.size() && filler_[at]) return filler_[at];  // 3.0.27-beta.45: the game's own there
     if (at >= from_.size() || from_[at] == kNoCorner || from_[at] == at || !corners_[from_[at]]) return mean;
     return towards(corners_[from_[at]], mean, landFade(float(apart_[at])));
 }
 
-void Shading::note(float x, float z, uint32_t diffuse, bool own) {
+size_t Shading::cornerOf(float x, float z) const {
     const int i = int(std::lround(x / zoom_ + float(width_) / 2.0f));
     const int j = int(std::lround(z / zoom_ + float(height_) / 2.0f));
-    if (i < 0 || j < 0 || i > width_ || j > height_ || corners_.empty() || !diffuse) return;
-    uint32_t& c = corners_[size_t(j) * size_t(width_ + 1) + size_t(i)];
+    if (i < 0 || j < 0 || i > width_ || j > height_) return corners_.size();
+    return size_t(j) * size_t(width_ + 1) + size_t(i);
+}
+
+void Shading::note(float x, float z, uint32_t diffuse, bool own) {
+    const size_t at = cornerOf(x, z);
+    if (at >= corners_.size() || !diffuse) return;
+    uint32_t& c = corners_[at];
     if (c == diffuse || (c && !own)) return;
     for (int k = 0; k < 4; ++k) {
         if (c) sum_[k] -= (c >> (k * 8)) & 0xFF;
@@ -282,16 +292,36 @@ void Shading::note(float x, float z, uint32_t diffuse, bool own) {
     seen_ += c ? 0 : 1;
     c = diffuse;
     if (changed_.size() < 65536)
-        changed_.push_back(uint32_t(j) * uint32_t(width_ + 1) + uint32_t(i));
+        changed_.push_back(uint32_t(at));
     else
         tooMany_ = true;
 }
 
+void Shading::noteFiller(float x, float z, uint32_t diffuse, bool own) {
+    const size_t at = cornerOf(x, z);
+    if (at >= corners_.size() || !diffuse) return;
+    if (filler_.empty()) filler_.assign(corners_.size(), 0u);
+    uint32_t& c = filler_[at];
+    if (c == diffuse || (c && !own)) return;
+    c = diffuse;
+    if (landShown_ || corners_[at]) return;  // none of it drawn
+    if (fillerChanged_.size() < 65536)
+        fillerChanged_.push_back(uint32_t(at));
+    else
+        tooMany_ = true;
+}
+
+void Shading::setLandShown(bool shown) {
+    if (shown == landShown_) return;
+    landShown_ = shown;
+    fillerChanged_.clear();
+    for (size_t at = 0; at < filler_.size(); ++at)
+        if (filler_[at] && !corners_[at]) fillerChanged_.push_back(uint32_t(at));
+}
+
 bool Shading::taken(float x, float z) const {
-    const int i = int(std::lround(x / zoom_ + float(width_) / 2.0f));
-    const int j = int(std::lround(z / zoom_ + float(height_) / 2.0f));
-    if (i < 0 || j < 0 || i > width_ || j > height_ || corners_.empty()) return true;
-    return corners_[size_t(j) * size_t(width_ + 1) + size_t(i)] != 0;
+    const size_t at = cornerOf(x, z);
+    return at >= corners_.size() || corners_[at] != 0 || (at < filler_.size() && filler_[at] != 0);
 }
 
 uint32_t Shading::mean() const {
@@ -301,9 +331,11 @@ uint32_t Shading::mean() const {
     return m;
 }
 
-void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean) {
+void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean, std::vector<uint32_t>& dark) {
     corners.swap(changed_);
     changed_.clear();
+    dark.swap(fillerChanged_);
+    fillerChanged_.clear();
     if (!from_.empty() && !corners.empty()) {  // 3.0.27-beta.24: and the corners reading a changed one (setLand)
         bool any = false;  // a corner others read among them - else nothing more (most pictures)
         for (const uint32_t c : corners) any = any || (c < source_.size() && source_[c]);
@@ -383,13 +415,19 @@ bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float z
     return i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] == 1;
 }
 
-bool fillerCorner(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z) {
-    if (filler.empty() || width <= 0 || height <= 0 || zoom <= 0.0f || filler.size() < size_t(width) * size_t(height))
-        return false;
+Colours coloursOf(const std::vector<uint8_t>& filler, int width, int height, float zoom, bool ofFiller, float x,
+                  float z) {
+    if (width <= 0 || height <= 0 || !(zoom > 0.0f)) return Colours::None;
     const float fx = x / zoom + float(width) / 2.0f, fz = z / zoom + float(height) / 2.0f;
-    if (!std::isfinite(fx) || !std::isfinite(fz)) return false;
+    if (!std::isfinite(fx) || !std::isfinite(fz)) return Colours::None;
     const long i = std::lround(fx), j = std::lround(fz);  // the corner, as Shading::note finds it
-    return i >= 0 && j >= 0 && i < width && j < height && filler[size_t(j) * size_t(width) + size_t(i)] == 1;
+    if (i < 0 || j < 0 || i > width || j > height) return Colours::None;
+    if (filler.size() < size_t(width) * size_t(height)) return Colours::Land;
+    const bool owned = i < width && j < height;
+    const uint8_t kind = owned ? filler[size_t(j) * size_t(width) + size_t(i)] : uint8_t(2);  // no cell: no ground
+    if (kind == 1) return Colours::Filler;
+    if (!ofFiller) return Colours::Land;
+    return kind == 0 ? Colours::None : Colours::Filler;
 }
 
 bool bandFace(const std::vector<uint8_t>& band, int width, int height, float zoom, const float lo[2], const float hi[2]) {
