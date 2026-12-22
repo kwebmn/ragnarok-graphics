@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "core/outdoors.hpp"
 #include "core/seam_carry.hpp"
 
 namespace uagfx::nearring {
@@ -2117,8 +2118,7 @@ bool spanInsideOurs(float x, float z, float length, float ourHalfX, float ourHal
 }
 
 bool seamCopy(const std::string& ourMap, const std::string& theirMap, const std::string& file) {
-    const auto field = [](const std::string& m) { return m.find("fild") != std::string::npos; };
-    if (field(ourMap) && field(theirMap)) return false;
+    if (fieldMap(ourMap) && fieldMap(theirMap)) return false;
     static const char* const kCommon[] = {
         "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9",  // 나무잡초꽃: trees, weeds, flowers
         "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0",            // 외부소품: outdoor props
@@ -2200,7 +2200,7 @@ std::vector<size_t> backdropOf(const std::string& field, const std::string& town
                                const std::map<std::string, std::vector<std::pair<float, float>>>& townAt, float x0,
                                float z0, float x1, float z1) {
     std::vector<size_t> out;
-    if (field.find("fild") == std::string::npos || town.find("fild") != std::string::npos) return out;
+    if (!fieldMap(field) || fieldMap(town)) return out;
     // each file's twin by the seam: one of the town's within kTwinReach of the field's ground
     std::map<std::string, bool> twin;
     for (const auto& [key, places] : townAt)

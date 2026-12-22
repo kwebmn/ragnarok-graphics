@@ -162,3 +162,11 @@ TEST(outdoors_the_open_maps_sound) {
         CHECK(uagfx::sound::roomOf(m) == uagfx::sound::Room::Cave);
     CHECK(uagfx::sound::roomOf("arug_cas01") == uagfx::sound::Room::Indoor);
 }
+
+// 3.0.27-beta.54 (from Geffen's west shore, TestHD 22.12: the horizon's mountains stretched up as a town is; Aldebaran
+// never placed onto mjolnir_12's copy of its gate): the twelve maps of the Mjolnir mountains are fields by another name
+TEST(field_maps) {
+    for (const char* m : {"prt_fild08", "um_fild04", "mjolnir_01", "mjolnir_12"}) CHECK(uagfx::fieldMap(m));
+    for (const char* m : {"prontera", "glast_01", "prt_gld", "alb2trea", "nameless_n", "mjo_dun01", ""})
+        CHECK(!uagfx::fieldMap(m));
+}

@@ -395,16 +395,13 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, Loaded& l, const Ours&
             stood.push_back({mo.pos[0], mo.pos[1], mo.pos[2], height, width, over});
             which.push_back(i), with.push_back(m);
         }
-        const std::vector<uint8_t> keeps = keptModels(stood, town);
+        const std::vector<uint8_t> keeps = keptModels(stood, keepsAll(n.map));
         std::vector<rsw::Model> keep;
         std::vector<const rsm::Model*> files;
         for (size_t k = 0; k < keeps.size(); ++k)
             if (keeps[k]) keep.push_back(l.w.models[which[k]]), files.push_back(with[k]);
         models = modelsOf(keep, files, tex);
-        for (FarPart& p : models.parts) {  // each instance's foot: the ground under it
-            const float y = groundAt(l.g, p.x, p.z);
-            if (!std::isnan(y)) p.base = y;
-        }
+        if (town) footModels(models, l.g, l.w.waterKnown ? l.w.waterLevel : kNoWater);  // for the raise
     }
     for (FarMesh* m : {&ground, &models, &water}) place(*m, dx, dz, levels.lifts[at]);
     if (town) raiseModels(models, k);  // the landmarks' buildings taller by distance (3.0.24-beta.60: not the ground)

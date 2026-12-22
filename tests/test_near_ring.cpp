@@ -1240,6 +1240,7 @@ TEST(near_ring_seam_copies_only_a_towns_structures) {
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", tree));    // the field's trees stay
     CHECK(!nearring::seamCopy("prontera", "prt_fild05", bench));   // common props stay
     CHECK(!nearring::seamCopy("yuno_fild01", "yuno_fild02", rock));  // two fields: theirs stays
+    CHECK(!nearring::seamCopy("mjolnir_01", "gef_fild04", rock));    // 3.0.27-beta.54: a mountain's a field
     // 3.0.27-beta.43 (the census: pay_fild01's pines by Payon, hu_fild03's and hu_fild06's trees and reefs by Hugel -
     // 63 of the fields' own hidden as a copy of the town): the trees and reefs in the towns' own folders
     const std::string pine = "\xC6\xE4\xC0\xCC\xBF\xE6\\\xBC\xD2\xB3\xAA\xB9\xAB.rsm";                  // 페이욘\소나무
@@ -1309,6 +1310,9 @@ TEST(near_ring_a_fields_backdrop_of_the_town) {
     CHECK(nearring::backdropOf("gef_fild07", "gef_fild08", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
     CHECK(nearring::backdropOf("geffen", "gef_fild07", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
     CHECK(nearring::backdropOf("geffen", "prontera", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
+    // 3.0.27-beta.54: the maps of the Mjolnir mountains are fields too (mjolnir_12's copy of Aldebaran's gate)
+    CHECK((nearring::backdropOf("mjolnir_12", "aldebaran", models, 950, 950, townAt, 950, -610, 2150, 590) == left));
+    CHECK(nearring::backdropOf("gef_fild07", "mjolnir_01", models, 950, 950, townAt, 950, -610, 2150, 590).empty());
     CHECK(nearring::fileKey("A\\B.RSM") == "a\\b.rsm");
     CHECK(nearring::fromBox(900.0f, 700.0f, 950.0f, -610.0f, 2150.0f, 590.0f) > 120.0f);
     CHECK(nearring::fromBox(1000.0f, 0.0f, 950.0f, -610.0f, 2150.0f, 590.0f) == 0.0f);  // inside

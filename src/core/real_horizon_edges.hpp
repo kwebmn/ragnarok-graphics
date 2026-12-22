@@ -15,7 +15,6 @@ namespace uagfx::realhz {
 
 constexpr int kEdgeEase = 16;   // cells in from its edge a far map's ground comes down within
 constexpr int kEdgeAcross = 8;  // cells past the edge another map's ground is looked for
-constexpr float kNoWater = 1e9f;
 
 // A map's ground as those beside it see it: the highest and the lowest of what the strip draws at each corner of its
 // cells (NaN: nothing), its middle's place - all in the strip's world units (up is -y), at the level it is drawn at

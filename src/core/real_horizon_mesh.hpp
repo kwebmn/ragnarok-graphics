@@ -36,6 +36,9 @@ constexpr uint8_t kSea = 2;
 struct FarPart {
     uint32_t first = 0, count = 0;
     float base = 0, x = 0, z = 0;
+    // 3.0.27-beta.54: 0 and more - moved up as it is, its foot that far over what the rest goes up from (footModels): a
+    // moored airship (modelsOf: 0), what nothing holds; below 0 - stretched
+    float up = -1.0f;
 };
 
 struct FarMesh {
@@ -106,6 +109,26 @@ bool seaMap(const FarMesh& ground, float water);
 // The neighbour's lift: a sea map's water to `ourSea`, else its median to `ourLevel` (this map's standingLevel)
 float liftOf(const FarMesh& ground, float ourLevel, bool sea, float ourSea, float theirWater);
 void place(FarMesh& m, float dx, float dz, float lift);  // world units
+// 3.0.27-beta.54 (from Geffen's west shore, TestHD 22.12: pieces of a watchtower and of hanging bridges in the sky, no
+// two together): each instance goes up with what carries it - its base and its place that one's, down to what stands.
+// They were all stretched from the ground right under their own middles, which tore what touches apart: a storey out
+// over a cliff's edge, a bridge over its gorge; 323 models of 20 of the sheet's 40 towns had nothing left to hold them
+// (none now). One that stands (kModelRaised at most over its ground): from the ground under it, a cliff's side with its
+// top flush with the upper terrace from that. One over its ground:
+//   - on what is under it, kBroad of its plan at least (their boxes kJoined apart at most);
+//   - else, hanging out of a cliff (the ground reaching its foot somewhere under it), from its own foot - and so all
+//     that goes on from there at that level (kDeckStep): a bridge's deck stays where it is, a pillar up to it no
+//     higher;
+//   - else on what is under it, however narrow;
+//   - else, with all that is on it, on what any of it meets the most of.
+// What nothing holds moves up as it is (FarPart::up), and so does an airship at its mast: four times as tall it was an
+// egg on its end. `water`: the map's - where it lies over the ground it is what carries (Alberta's ships and Izlude's
+// piers went up from the sea's bed, a hundred and more over the water)
+constexpr float kNoWater = 1e9f;
+constexpr float kJoined = 5.0f;
+constexpr float kBroad = 0.25f;
+constexpr float kDeckStep = 10.0f;
+void footModels(FarMesh& m, const gnd::Ground& g, float water = kNoWater);
 // 3.0.24-beta.60 (R-56R8F6: the ground raised made Izlude's island a plateau): the landmarks' models stretched up from
 // their foot by raiseOf(the instance's distance from the eye at the middle, in cells, k); the ground as it is
 void raiseModels(FarMesh& m, float k);

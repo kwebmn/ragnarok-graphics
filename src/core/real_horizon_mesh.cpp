@@ -5,6 +5,8 @@
 #include <cmath>
 #include <unordered_map>
 
+#include "core/airships.hpp"
+
 namespace uagfx::realhz {
 namespace {
 
@@ -340,7 +342,8 @@ FarMesh modelsOf(const std::vector<rsw::Model>& instances, const std::vector<con
             std::copy(s, s + 3, m.v[k].normal);
         }
         if (m.i.size() > firstTriangle)
-            m.parts.push_back({base, uint32_t(m.v.size()) - base, at.pos[1], at.pos[0], at.pos[2]});
+            m.parts.push_back({base, uint32_t(m.v.size()) - base, at.pos[1], at.pos[0], at.pos[2],
+                               at.file == airships::kModel ? 0.0f : -1.0f});
     }
     return m;
 }
@@ -439,6 +442,213 @@ void place(FarMesh& m, float dx, float dz, float lift) {
     for (FarPart& p : m.parts) p.x += dx, p.base += lift, p.z += dz;
 }
 
+namespace {
+
+struct Box {
+    float lo[3], hi[3];  // up is -y: lo[1] its top, hi[1] its foot
+};
+
+Box boxOf(const FarMesh& m, const FarPart& p) {
+    Box b{{1e30f, 1e30f, 1e30f}, {-1e30f, -1e30f, -1e30f}};
+    for (uint32_t q = p.first; q < p.first + p.count && q < m.v.size(); ++q)
+        for (int k = 0; k < 3; ++k)
+            b.lo[k] = std::min(b.lo[k], m.v[q].pos[k]), b.hi[k] = std::max(b.hi[k], m.v[q].pos[k]);
+    return b;
+}
+
+// The ground under a box: how much of its plan lies where the ground reaches its foot (kModelRaised short at most), and
+// the level it stands at there - its highest quarter's (kBroad; the half of it all where less than that reaches it)
+struct Under {
+    float area = 0.0f, level = 0.0f;
+};
+
+Under groundUnder(const gnd::Ground& g, const Box& b, float water) {
+    Under out;
+    if (g.zoom <= 0) return out;
+    const float hw = float(g.width) * 0.5f, hh = float(g.height) * 0.5f;
+    const int i1 = std::min(int(std::floor(b.hi[0] / g.zoom + hw)), g.width - 1);
+    const int j1 = std::min(int(std::floor(b.hi[2] / g.zoom + hh)), g.height - 1);
+    std::vector<std::pair<float, float>> at;  // the height, the area
+    for (int j = std::max(int(std::floor(b.lo[2] / g.zoom + hh)), 0); j <= j1; ++j)
+        for (int i = std::max(int(std::floor(b.lo[0] / g.zoom + hw)), 0); i <= i1; ++i) {
+            const float* h = g.cells[size_t(j) * size_t(g.width) + size_t(i)].h;
+            if (std::min({h[0], h[1], h[2], h[3], water}) > b.hi[1] + kModelRaised) continue;  // up is -y
+            const float x = (float(i) - hw) * g.zoom, z = (float(j) - hh) * g.zoom;
+            const float area = std::max(0.0f, std::min(b.hi[0], x + g.zoom) - std::max(b.lo[0], x)) *
+                               std::max(0.0f, std::min(b.hi[2], z + g.zoom) - std::max(b.lo[2], z));
+            const float height = std::min((h[0] + h[1] + h[2] + h[3]) * 0.25f, water);
+            if (area > 0.0f) at.push_back({height, area}), out.area += area;
+        }
+    std::sort(at.begin(), at.end());
+    const float upTo = std::min(kBroad * (b.hi[0] - b.lo[0]) * (b.hi[2] - b.lo[2]), 0.5f * out.area);
+    float sum = 0.0f;
+    for (const auto& [height, area] : at) {
+        out.level = height, sum += area;
+        if (sum >= upTo) break;
+    }
+    return out;
+}
+
+// one box by another (kJoined apart at most): how much of them meets, and whether the other is under it
+struct Meets {
+    uint32_t other;
+    float area;
+    bool under;
+};
+
+// for each instance over its ground, those its box meets
+std::vector<std::vector<Meets>> meetingOf(const std::vector<Box>& box, const std::vector<uint8_t>& over) {
+    std::vector<std::vector<Meets>> out(box.size());
+    std::vector<uint32_t> order(box.size());
+    for (size_t k = 0; k < order.size(); ++k) order[k] = uint32_t(k);
+    std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return box[a].lo[0] < box[b].lo[0]; });
+    const auto meet = [&](uint32_t i, uint32_t j) {
+        if (!over[i]) return;
+        float o[3];
+        for (int k = 0; k < 3; ++k)
+            o[k] = std::min(box[i].hi[k], box[j].hi[k]) - std::max(box[i].lo[k], box[j].lo[k]) + kJoined;
+        const bool under = box[j].hi[1] > box[i].hi[1] + kModelRaised;
+        out[i].push_back({j, under ? o[0] * o[2] : o[1] * std::max(o[0], o[2]), under});
+    };
+    for (size_t a = 0; a < order.size(); ++a) {
+        const Box& p = box[order[a]];
+        for (size_t b = a + 1; b < order.size() && box[order[b]].lo[0] <= p.hi[0] + kJoined; ++b) {
+            const Box& q = box[order[b]];
+            if (p.lo[1] > q.hi[1] + kJoined || q.lo[1] > p.hi[1] + kJoined) continue;
+            if (p.lo[2] > q.hi[2] + kJoined || q.lo[2] > p.hi[2] + kJoined) continue;
+            meet(order[a], order[b]), meet(order[b], order[a]);
+        }
+    }
+    return out;
+}
+
+constexpr uint32_t kNone = ~0u;
+
+// What carries what in a town (footModels)
+struct Footing {
+    std::vector<Box> box;
+    std::vector<uint8_t> over;  // higher than what is under its middle
+    std::vector<float> base;    // what one that stands goes up from
+    std::vector<uint32_t> by;   // what each goes up with: itself - it stands, on its base; kNone - not found yet
+    std::vector<std::vector<Meets>> meets;
+
+    uint32_t rootOf(uint32_t k) const {
+        while (by[k] != kNone && by[k] != k) k = by[k];
+        return k;
+    }
+};
+
+// on the ground or the water: from there; a cliff's side, a model with its top flush with the upper terrace, from that
+Footing standing(const FarMesh& m, const gnd::Ground& g, float water) {
+    const uint32_t n = uint32_t(m.parts.size());
+    Footing f{std::vector<Box>(n), std::vector<uint8_t>(n, 0), std::vector<float>(n, 0.0f),
+              std::vector<uint32_t>(n, kNone), {}};
+    for (uint32_t k = 0; k < n; ++k) {
+        const FarPart& p = m.parts[k];
+        f.box[k] = boxOf(m, p);
+        const float under = std::min(groundAt(g, p.x, p.z), water);  // NaN off the ground
+        f.base[k] = std::isnan(under) ? p.base : under;
+        f.over[k] = !std::isnan(under) && under - f.box[k].hi[1] > kModelRaised ? 1 : 0;
+        if (f.over[k]) continue;
+        f.by[k] = k;
+        const Under ground = groundUnder(g, f.box[k], water);
+        if (ground.area > 0.0f && std::fabs(ground.level - f.box[k].lo[1]) <= kDeckStep)
+            f.base[k] = std::min(f.base[k], ground.level);
+    }
+    f.meets = meetingOf(f.box, f.over);
+    return f;
+}
+
+// over the ground: on what is under it, or out of a cliff - and all that goes on from there at that level
+void carried(Footing& f, const gnd::Ground& g, float water) {
+    const uint32_t n = uint32_t(f.box.size());
+    std::vector<uint32_t> narrow(n, kNone);  // what is under it, too narrow to be sure
+    for (uint32_t k = 0; k < n; ++k) {
+        if (!f.over[k]) continue;
+        const Box& b = f.box[k];
+        const Meets* most = nullptr;
+        for (const Meets& o : f.meets[k])
+            if (o.under && (!most || o.area > most->area)) most = &o;
+        const Under ground = groundUnder(g, b, water);
+        const float plan = (b.hi[0] - b.lo[0]) * (b.hi[2] - b.lo[2]);
+        if (most && most->area >= kBroad * plan && most->area >= ground.area)
+            f.by[k] = most->other;
+        else if (ground.area > 0.0f)
+            f.by[k] = k, f.base[k] = std::clamp(ground.level, b.lo[1], std::max(b.lo[1], b.hi[1]));
+        else if (most)
+            narrow[k] = most->other;
+    }
+    std::vector<uint32_t> decks;
+    for (uint32_t k = 0; k < n; ++k)
+        if (f.by[k] == k) decks.push_back(k);
+    std::vector<std::vector<uint32_t>> above(n);  // the ones over their ground each of all meets
+    for (uint32_t k = 0; k < n; ++k)
+        for (const Meets& o : f.meets[k]) above[o.other].push_back(k);
+    for (size_t at = 0; at < decks.size(); ++at)
+        for (const uint32_t t : above[decks[at]])
+            if (f.by[t] == kNone && std::fabs(f.box[t].hi[1] - f.base[decks[at]]) <= kDeckStep)
+                f.by[t] = t, f.base[t] = f.box[t].hi[1], decks.push_back(t);
+    for (uint32_t k = 0; k < n; ++k)
+        if (f.by[k] == kNone && narrow[k] != kNone) f.by[k] = narrow[k];
+    for (const uint32_t d : decks)  // a pillar up to a deck: no higher than that
+        for (const Meets& o : f.meets[d])
+            if (o.under && !f.over[o.other] && f.box[o.other].lo[1] >= f.box[d].lo[1] - kDeckStep)
+                f.base[o.other] = std::min(f.base[o.other], f.box[d].hi[1]);
+}
+
+// what stands on nothing, with all that is on it: hung on what any of it meets the most of
+void hung(Footing& f) {
+    const uint32_t n = uint32_t(f.box.size());
+    for (bool more = true; more;) {
+        std::vector<const Meets*> most(n, nullptr);
+        for (uint32_t k = 0; k < n; ++k) {
+            const uint32_t root = f.rootOf(k);
+            if (f.by[root] != kNone) continue;
+            for (const Meets& o : f.meets[k])
+                if (f.by[f.rootOf(o.other)] != kNone && (!most[root] || o.area > most[root]->area)) most[root] = &o;
+        }
+        more = false;
+        for (uint32_t k = 0; k < n; ++k)
+            if (most[k]) f.by[k] = most[k]->other, more = true;
+    }
+}
+
+}  // namespace
+
+void footModels(FarMesh& m, const gnd::Ground& g, float water) {
+    const uint32_t n = uint32_t(m.parts.size());
+    Footing f = standing(m, g, water);
+    carried(f, g, water);
+    hung(f);
+    std::vector<std::vector<uint32_t>> with(n);  // what is on each that nothing holds, itself too
+    for (uint32_t k = 0; k < n; ++k)
+        if (const uint32_t root = f.rootOf(k); f.by[root] == kNone) with[root].push_back(k);
+    std::vector<uint8_t> seen(n, 0);
+    for (uint32_t k = 0; k < n; ++k) {  // the groups in the air: up as they are, by as much as they are over the ground
+        if (with[k].empty() || seen[k]) continue;
+        std::vector<uint32_t> roots{k};
+        seen[k] = 1;
+        float under = 0.0f, foot = -1e30f;
+        for (size_t at = 0; at < roots.size(); ++at) {
+            under += f.base[roots[at]];
+            for (const uint32_t t : with[roots[at]]) {
+                foot = std::max(foot, f.box[t].hi[1]);
+                for (const Meets& o : f.meets[t])
+                    if (const uint32_t next = f.rootOf(o.other); !seen[next]) seen[next] = 1, roots.push_back(next);
+            }
+        }
+        const float up = std::max(under / float(roots.size()) - foot, 0.0f);
+        for (const uint32_t root : roots)
+            for (const uint32_t t : with[root]) m.parts[t].up = up;
+    }
+    const std::vector<FarPart> stood = m.parts;
+    for (uint32_t k = 0; k < n; ++k) {
+        const uint32_t root = f.rootOf(k);
+        m.parts[k].base = f.base[root], m.parts[k].x = stood[root].x, m.parts[k].z = stood[root].z;
+        if (stood[k].up == 0.0f) m.parts[k].up = std::max(f.base[root] - f.box[k].hi[1], 0.0f);  // a moored airship
+    }
+}
+
 void raiseModels(FarMesh& m, float k) {
     if (!(k > 1.0f)) return;
     for (const FarPart& p : m.parts) {
@@ -446,7 +656,10 @@ void raiseModels(FarMesh& m, float k) {
         if (!(f > 1.0f)) continue;
         for (uint32_t q = p.first; q < p.first + p.count && q < m.v.size(); ++q) {
             float& y = m.v[q].pos[1];
-            if (y < p.base) y = p.base + (y - p.base) * f;  // over its foot (up is -y); under the ground as it is
+            if (p.up >= 0.0f)
+                y -= (f - 1.0f) * p.up;  // nothing holds it: moved up as it is
+            else if (y < p.base)
+                y = p.base + (y - p.base) * f;  // over its foot (up is -y); under the ground as it is
         }
     }
 }

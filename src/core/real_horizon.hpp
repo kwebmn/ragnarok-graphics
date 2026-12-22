@@ -27,8 +27,11 @@ struct Neighbour {
 // none when `map` is not on the sheet
 std::vector<Neighbour> neighbours(const worldmap::Sheet& s, const std::string& map, int steps = kSteps);
 
-// A town or a castle (no «fild» in the map's name): raised by distance, all its models kept
+// A town or a castle (no field by its name: core/outdoors.hpp fieldMap): raised by distance, all its models kept
 bool landmark(const std::string& map);
+// 3.0.27-beta.54: a map drawn with every model of its: a town's or a castle's - and the Mjolnir mountains' twelve,
+// fields, but drawn so since .58 (another field's small ones are one in eight)
+bool keepsAll(const std::string& map);
 
 // The raise at `cells` from the eye: 1 up to kRaiseNear, k from kRaiseFull, smooth between; k <= 1: none
 float raiseOf(float cells, float k);

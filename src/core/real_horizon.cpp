@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/outdoors.hpp"
+
 namespace uagfx::realhz {
 namespace {
 
@@ -27,7 +29,9 @@ std::vector<Neighbour> neighbours(const worldmap::Sheet& s, const std::string& m
     return out;
 }
 
-bool landmark(const std::string& map) { return map.find("fild") == std::string::npos; }
+bool landmark(const std::string& map) { return !fieldMap(map); }
+
+bool keepsAll(const std::string& map) { return landmark(map) || map.find("fild") == std::string::npos; }
 
 float raiseOf(float cells, float k) {
     if (!(k > 1.0f)) return 1.0f;

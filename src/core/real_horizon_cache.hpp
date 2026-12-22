@@ -10,7 +10,7 @@
 
 namespace uagfx::realhz {
 
-constexpr int kBakeVersion = 11; // 3.0.24-beta.59: the pictures, the faces turned to the eye, the soft edges;
+constexpr int kBakeVersion = 12; // 3.0.24-beta.59: the pictures, the faces turned to the eye, the soft edges;
                                  // 3.0.24-beta.60: the models raised, not the ground; the open sea; the even last row;
                                  // 3.0.24-beta.70: the gaps by a sea's map the sea (Q3, R-WHF87X);
                                  // 3.0.24-beta.82: blackened surfaces left out, the near ring's fields whole
@@ -22,6 +22,8 @@ constexpr int kBakeVersion = 11; // 3.0.24-beta.59: the pictures, the faces turn
                                  // sea bed's or a picture's under the makers' paint, all of it in this map's light
                                  // 3.0.27-beta.52: the waters' own pictures read (.jpg)
                                  // 3.0.27-beta.53: no sea by a map that is a sea's by its makers' black frame alone
+                                 // 3.0.27-beta.54: the Mjolnir mountains not raised, a town's models each with what
+                                 // carries it (footModels)
 
 std::string cacheKey(int version, float k, uint64_t sheetHash, const std::vector<std::string>& neighbourStamps, int w,
                      int h);
