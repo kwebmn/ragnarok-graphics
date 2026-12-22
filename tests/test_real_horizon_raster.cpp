@@ -152,6 +152,45 @@ TEST(real_horizon_land_ring_with_sea_holes) {
     for (const FarVertex& v : plain.v) CHECK(std::fabs(v.pos[1] - 40.0f) < 1e-4f);
 }
 
+// 3.0.27-beta.52 (Nameless Island's north, TestHD 22.12: the painted coast by Veins an olive band in the island's own
+// colour, cut off straight beside Niflheim's brown): the land under the gaps in the colours of the maps by it - by a
+// map its own, between two a mix of theirs
+TEST(real_horizon_land_ring_in_the_maps_colours) {
+    const std::vector<MapLand> maps = {{-200.0f, -200.0f, 200.0f, 200.0f, {0.1f, 0.4f, 0.1f}},
+                                       {4000.0f, -1000.0f, 6000.0f, 1000.0f, {0.5f, 0.2f, 0.1f}}};
+    const auto near = [&](float x, float z, const float want[3]) {
+        float got[3];
+        landBetween(maps, x, z, got);
+        return std::fabs(got[0] - want[0]) < 0.02f && std::fabs(got[1] - want[1]) < 0.02f &&
+               std::fabs(got[2] - want[2]) < 0.02f;
+    };
+    CHECK(near(0.0f, 0.0f, maps[0].albedo) && near(-900.0f, 300.0f, maps[0].albedo));
+    CHECK(near(5000.0f, 0.0f, maps[1].albedo) && near(6500.0f, 0.0f, maps[1].albedo));
+    float half[3];
+    landBetween(maps, 2100.0f, 0.0f, half);  // as far from both
+    CHECK(half[0] > 0.2f && half[0] < 0.4f && half[1] > 0.25f && half[1] < 0.35f);
+    float none[3] = {0.3f, 0.3f, 0.3f};
+    landBetween({}, 0.0f, 0.0f, none);
+    CHECK(none[0] == 0.3f && none[2] == 0.3f);  // no maps: as it was
+    const float green[3] = {0.1f, 0.4f, 0.1f}, blue[3] = {0.0f, 0.1f, 0.2f};
+    const auto westIsSea = [](float x, float) { return x < 0.0f ? 1.0f : 0.0f; };
+    const FarMesh ring =
+        landRing(40.0f, green, 150.0f, 3000.0f, westIsSea, 38.0f, blue,
+                 [&maps](float x, float z, float rgb[3]) { landBetween(maps, x, z, rgb); });
+    size_t brown = 0, own = 0;
+    for (const FarVertex& v : ring.v) {
+        if (std::fabs(v.pos[1] - 38.0f) < 1e-4f) {
+            CHECK(v.albedo[2] == 0.2f);  // the sea in its own
+            continue;
+        }
+        float want[3];
+        landBetween(maps, v.pos[0], v.pos[2], want);
+        CHECK(std::fabs(v.albedo[0] - want[0]) < 1e-6f);
+        (v.albedo[0] > 0.4f ? brown : own) += 1;
+    }
+    CHECK(brown > 0 && own > 0);
+}
+
 // 3.0.27-beta.51: the sea's texels marked in the light layer - both of their normal's parts 1, no land's normal - for
 // the sky's shader to show them as the drawn sea; the strip turned into the game's world, a mark still
 TEST(real_horizon_raster_the_seas_mark) {

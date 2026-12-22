@@ -118,11 +118,21 @@ void dropInside(FarMesh& m, float halfX, float halfZ);
 // a half) the sea, at `seaY` in the far water's colour (`seaColour`: waterOf's); none: all the land as before
 // 3.0.27-beta.47: the sea over the land, a little above it - the land goes on under it (between their quads at two
 // levels one saw bare sky: louyang's strip); its quads kShoreStep wide and deep, for the shore not to show them
+// 3.0.27-beta.52: `colourAt(x, z, rgb)` the land's colour at a place, `albedo` in it before; none: `albedo` everywhere
 constexpr int kShoreQuads = 384;     // the sea's round the eye (the land's 96)
 constexpr float kShoreStep = 1.06f;  // from ring to ring (the land's 1.25)
 FarMesh landRing(float y, const float albedo[3], float r0, float r1,
                  const std::function<float(float x, float z)>& seaAt = nullptr, float seaY = 0.0f,
-                 const float* seaColour = nullptr);
+                 const float* seaColour = nullptr,
+                 const std::function<void(float x, float z, float rgb[3])>& colourAt = nullptr);
+// 3.0.27-beta.52 (Nameless Island's north, TestHD 22.12: the painted coast by Veins an olive band in the island's own
+// colour, cut off straight beside Niflheim's brown): the land between the maps in theirs - each map's place (world
+// units from ours' middle) and its land's colour; the nearer the more of its own (by the eighth power of how far)
+struct MapLand {
+    float x0 = 0.0f, z0 = 0.0f, x1 = 0.0f, z1 = 0.0f;
+    float albedo[3] = {0.0f, 0.0f, 0.0f};
+};
+void landBetween(const std::vector<MapLand>& maps, float x, float z, float rgb[3]);  // no maps: rgb as it is
 // One mesh after another (the ground, the models, the water of a map) into `to`
 void append(FarMesh& to, const FarMesh& from);
 
