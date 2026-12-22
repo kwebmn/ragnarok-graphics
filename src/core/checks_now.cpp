@@ -8,6 +8,50 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.49 (F83, TestHD 22.12 on .48: the neighbours' part of the black canyon by Juno in a stone tile,
+        // an orange floor by ra_fild07 and ra_fild11 - 30 surroundings, 217 thousand cells: an old rule for a river's
+        // bed dressed the chasms)
+        {"chasms_black_27b49", "3.0.27-beta.49", "effects.own_ground",
+         {"The chasms black again on the neighbouring maps too", "Провалля знову чорні й на сусідніх картах",
+          "Пропасти снова чёрные и на соседних картах"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp yuno_fild04 352 231, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look east: the canyon is black on past the edge (3.0.27-beta.48 laid stone and sand over "
+          "it). The same from @warp ra_fild07 146 100 to the west and from @warp hu_fild01 200 160 to the north.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp yuno_fild04 352 231, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на схід: каньйон чорний і за краєм карти (у 3.0.27-beta.48 на ньому лежали "
+          "камінь і пісок). Так само з @warp ra_fild07 146 100 на захід і з @warp hu_fild01 200 160 на північ.",
+          "3D-режим, «Соседние карты рядом» включены. @warp yuno_fild04 352 231, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на восток: каньон чёрный и за краем карты (в 3.0.27-beta.48 на нём лежали "
+          "камень и песок). Так же с @warp ra_fild07 146 100 на запад и с @warp hu_fild01 200 160 на север."}},
+        // 3.0.27-beta.49 (F81, F86: a light strip across the mouths of the chasms painted black by their surfaces'
+        // colours, the land past the edge a quarter darker than the field's sand by that paint)
+        {"od_canyon_27b49", "3.0.27-beta.49", "effects.own_ground",
+         {"Od Canyon: one chasm to the map's edge, the land past it as bright as the field",
+          "Каньйон Од: одне провалля до краю карти, земля за ним така ж світла, як поле",
+          "Каньон Од: одна пропасть до края карты, земля за ним такая же светлая, как поле"},
+         {"The 3D view. @warp ra_fild02 130 236, the free camera up, look west and north: the black goes on to the "
+          "map's edge and fades into the land past it (a light strip lay across it there), and that land has the "
+          "colour of the field's own sand (it was a quarter darker). The same to the north from @warp ein_fild01 124 "
+          "322 and to the north-west from @warp ra_fild11 27 314.",
+          "3D-режим. @warp ra_fild02 130 236, вільною камерою вгору, подивіться на захід і північ: чорнота тягнеться "
+          "до краю карти й плавно переходить у землю за ним (там упоперек лежала світла смуга), а сама земля має "
+          "колір піску цього поля (була на чверть темніша). Так само на північ з @warp ein_fild01 124 322 і на "
+          "північний захід з @warp ra_fild11 27 314.",
+          "3D-режим. @warp ra_fild02 130 236, свободной камерой вверх, посмотрите на запад и север: чернота идёт до "
+          "края карты и плавно переходит в землю за ним (там поперёк лежала светлая полоса), а сама земля цвета "
+          "песка этого поля (была на четверть темнее). Так же на север с @warp ein_fild01 124 322 и на северо-запад с "
+          "@warp ra_fild11 27 314."}},
+        // 3.0.27-beta.49 (F84, TestHD 22.12: a thin black line in the air over the sea round nameless_n - the walls of
+        // its makers' frame)
+        {"no_black_line_27b49", "3.0.27-beta.49", "effects.own_ground",
+         {"No thin black line over the sea round a lone island", "Без тонкої чорної лінії над морем довкола острова",
+          "Без тонкой чёрной линии над морем вокруг острова"},
+         {"The 3D view. @warp nameless_n 160 166, the free camera up over the island, look round: nothing but the sea "
+          "out to the horizon, no thin black line over it where the map ends. The same on @warp odin_tem03 225 175.",
+          "3D-режим. @warp nameless_n 160 166, вільною камерою вгору над островом, роззирніться: лише море до обрію, "
+          "без тонкої чорної лінії над ним там, де закінчується карта. Так само на @warp odin_tem03 225 175.",
+          "3D-режим. @warp nameless_n 160 166, свободной камерой вверх над островом, осмотритесь: только море до "
+          "горизонта, без тонкой чёрной линии над ним там, где кончается карта. Так же на @warp odin_tem03 225 175."}},
         // 3.0.27-beta.48 (F70, F73-F75, F79, TestHD 22.12: a light floor of land in the middle of nif_fild02's black
         // chasms, a straight cut at the map's edge; the canyon by Juno black on yuno_fild04 alone, lidded on the three
         // maps it goes on over)
