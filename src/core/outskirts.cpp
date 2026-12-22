@@ -1511,26 +1511,45 @@ std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o) {
     const size_t before = g.textures.size();
     std::map<int32_t, int32_t> copies;  // a filler's surface -> its copy
     std::map<int, int> again;           // a filler's texture -> its own named again
+    const auto split = [&](int32_t& surface) {
+        if (size_t(g.surfaces[size_t(surface)].texture) >= before) return;  // a copy's already
+        auto copy = copies.find(surface);
+        if (copy == copies.end()) {
+            gnd::Surface s = g.surfaces[size_t(surface)];
+            auto t = again.find(s.texture);
+            if (t == again.end()) {
+                g.textures.push_back(g.textures[size_t(s.texture)]);
+                t = again.emplace(int(s.texture), int(g.textures.size() - 1)).first;
+            }
+            s.texture = int16_t(t->second);
+            g.surfaces.push_back(s);
+            copy = copies.emplace(surface, int32_t(g.surfaces.size() - 1)).first;
+        }
+        surface = copy->second;
+    };
+    std::vector<uint8_t> taken(g.cells.size(), 0);  // the cells the land takes
     for (int y = 0; y < g.height; ++y)
         for (int x = 0; x < g.width; ++x) {
             if (!fillerCell(g, o, x, y)) continue;
-            gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
-            if (size_t(g.surfaces[size_t(c.top)].texture) >= before) continue;  // a copy's already
-            auto copy = copies.find(c.top);
-            if (copy == copies.end()) {
-                gnd::Surface s = g.surfaces[size_t(c.top)];
-                auto t = again.find(s.texture);
-                if (t == again.end()) {
-                    g.textures.push_back(g.textures[size_t(s.texture)]);
-                    t = again.emplace(int(s.texture), int(g.textures.size() - 1)).first;
-                }
-                s.texture = int16_t(t->second);
-                g.surfaces.push_back(s);
-                copy = copies.emplace(c.top, int32_t(g.surfaces.size() - 1)).first;
-            }
-            c.top = copy->second;
+            const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+            taken[at] = 1;
+            split(g.cells[at].top);
         }
     if (g.textures.size() == before) return {};
+    // 3.0.27-beta.49 (nameless_n: a black line over the sea round it): and its own walls to the cells beside those -
+    // to any but a pit's, whose side it is
+    const auto wall = [&](int32_t& surface, size_t a, size_t b) {
+        if (surface < 0 || size_t(surface) >= g.surfaces.size() || !(taken[a] || taken[b])) return;
+        const int t = g.surfaces[size_t(surface)].texture;
+        if (t < 0 || size_t(t) >= g.textures.size() || !fillerTexture(g.textures[size_t(t)])) return;
+        if (!pitCell(o, a) && !pitCell(o, b)) split(surface);
+    };
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+            if (x + 1 < g.width) wall(g.cells[at].right, at, at + 1);
+            if (y + 1 < g.height) wall(g.cells[at].front, at, at + size_t(g.width));
+        }
     std::vector<uint8_t> own(g.textures.size(), 0);
     for (size_t t = before; t < g.textures.size(); ++t) own[t] = 1;
     return own;

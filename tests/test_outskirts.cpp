@@ -955,6 +955,38 @@ TEST(outskirts_the_fillers_dry_cells_get_a_texture_of_their_own) {
     CHECK(outskirts::splitFiller(plain, o).empty() && plain.textures.size() == 2);
 }
 
+// 3.0.27-beta.49 (nameless_n on TestHD 22.12, a map with no neighbours, from the air: a thin black line over the sea
+// all round it - its frame's walls, BACKSIDE.BMP from the bed up to 10 over the water; 672 of them, odin_tem03 792,
+// spl_fild01-03, mid_camp): the filler's own walls between a cell the land takes and any other left out with its top
+TEST(outskirts_the_fillers_walls_go_with_its_tops) {
+    gnd::Ground g = groundOf();
+    const int w = g.width;
+    g.textures.push_back("BACKSIDE.BMP");
+    gnd::Surface filler = g.surfaces[0];
+    filler.texture = 2;
+    g.surfaces.push_back(filler);
+    const int32_t black = int32_t(g.surfaces.size() - 1);
+    const auto at = [&](int x, int y) -> gnd::Cell& { return g.cells[size_t(y) * size_t(w) + size_t(x)]; };
+    at(0, 5).top = black;                             // a cell of the frame, dry
+    at(0, 5).right = black, at(0, 5).front = black;   // its walls to the ground beside it and north of it
+    at(0, 4).front = black;                           // the ground's south of it, up to it
+    at(1, 5).front = 0;                               // a cliff's picture: the ground's
+    at(6, 6).right = black;                           // a black wall between two cells of the ground: the makers' own
+    at(9, 9).top = black, at(9, 9).right = black;     // a pit of the makers' own
+    at(10, 9).top = black, at(10, 9).right = black;   // and a frame's cell beside it
+    std::vector<uint8_t> pits(g.cells.size(), 0);
+    pits[size_t(9 * w + 9)] = 1;
+    outskirts::Options o;
+    o.pits = &pits;
+    const std::vector<uint8_t> own = outskirts::splitFiller(g, o);
+    CHECK(own == (std::vector<uint8_t>{0, 0, 0, 1}));
+    const auto split = [&](int32_t s) { return s >= 0 && own[size_t(g.surfaces[size_t(s)].texture)] == 1; };
+    CHECK(split(at(0, 5).top) && split(at(0, 5).right) && split(at(0, 5).front) && split(at(0, 4).front));
+    CHECK(!split(at(1, 5).front) && !split(at(6, 6).right));
+    CHECK(!split(at(9, 9).top) && !split(at(9, 9).right));    // the pit's side to the frame: the pit's own
+    CHECK(split(at(10, 9).top) && split(at(10, 9).right));
+}
+
 
 // 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its south band - its row 9, nine cells in, in
 // the ground's own picture blackened by its colour, past kBlackEdge): the cells whose colours the game's draws don't
