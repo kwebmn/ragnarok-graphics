@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.46 — what's new · 2026-12-22
+
+- The land past the map's edge in the 3D view now has a picture like the map's own ground. It had been one flat colour, as if painted over, since its very first day (3.0.20-beta.30). Where two pictures meet (meadow and snow, sand and rock) the border is soft, without steps, and the slopes are evenly lit.
+- Fixed: a straight dark ditch ran from a narrow river at the map's edge all the way to the horizon (Hugel and six more maps by the sea).
+- Fixed: the shadows on the neighbouring maps' ground were cut in a straight line right along your map's edge (gef_fild10, gef_fild01, Payon). They meet softly now, and the thin dark line along the edge is gone.
+- Fixed: round Prontera and nine more maps a part of the neighbours' ground lay under someone else's shadows, and in the 3D view with the sun's shadows the neighbours' painted shadows had light holes in them.
+- Fixed: going to another map with the free camera on (Ctrl+Shift+C) left the camera where it was, with an empty even ground in place of the map. It now starts from your character again.
+
 # uaRO Graphics 3.0.27-beta.45 — what's new · 2026-12-22
 
 - Fixed: in the 3D view the land past the map's edge ran on to the horizon in straight strips - a road, a paving, cliffs, a sand's rim, a river's dark bed, each in a lane of its own (the hill north of cmd_fild08, Rachel, Hugel, Aldebaran). Only the map's own even pictures cover the land past the edge now: meadow, sand, rock. A narrow strip at the edge dies out within its own width.
