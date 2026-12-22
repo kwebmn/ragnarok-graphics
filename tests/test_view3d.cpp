@@ -503,6 +503,20 @@ TEST(view3d_free_camera_flies_within_its_reach) {
     CHECK(still[0] == 5 && still[1] == -13 && still[2] == 5);
 }
 
+// 3.0.27-beta.46 (TestHD 22.12, Hugel after Rachel with the free camera on: its eye stayed at the last map's place, far
+// off the new one's - nothing of the map in sight): on another map, or left past its reach by a character gone off (a
+// wing), it starts again from the character; on the same map within its reach it stays where it was left
+TEST(view3d_the_free_camera_by_the_character_again_on_another_map) {
+    const float feet[3] = {450, 0, 1150};
+    const float left[3] = {300, -300, 900};
+    CHECK(!view3d::freeEyeLost(false, left, feet));
+    CHECK(view3d::freeEyeLost(true, left, feet));
+    const float held[3] = {450, 0, 1150 + view3d::kFreeReach};  // held at its reach by the keys (keepWithin)
+    CHECK(!view3d::freeEyeLost(false, held, feet));
+    const float off[3] = {450, 0, 1150 + view3d::kFreeReach * 1.2f};
+    CHECK(view3d::freeEyeLost(false, off, feet));
+}
+
 // 3.0.19-beta.38 (R-S3NQBF: in the 3D view the monsters' HP bars stood in the air over the hills hiding them): whether
 // the ground lets the eye see a place - the way between them sampled, a ground point over it hides it
 TEST(view3d_ground_hides_what_is_behind_a_hill) {

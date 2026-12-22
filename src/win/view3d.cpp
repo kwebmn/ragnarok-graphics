@@ -129,6 +129,9 @@ struct State {
     float eyeNow[3] = {0, 0, 0};  // the eye of the last frame (the free camera starts there)
     bool eyeKnown = false;
     double flewAt = 0.0;  // 3.0.22-beta.24: precise seconds (preciseNow), 0 none yet
+    // 3.0.27-beta.46: the map its eye is on, and when it last started again from the character (freeEyeLost)
+    std::string freeMap;
+    double freeAnewAt = 0.0;
     int freeStopsTold = 0;  // 3.0.19-beta.41: kept off a model
     int freeRockTold = 0;   // 3.0.19-beta.45: kept out of the ground's rock
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 1 - the cinema camera for the channel's videos): the flight's glide,
@@ -144,6 +147,7 @@ struct State {
     bool mouseSmooth = true;  // 3.0.24-beta.127: [view3d] mouse_smooth
     std::vector<view3d::Waypoint> points;
     uint32_t pointsWorld = 0;
+    std::string pointsMap;  // 3.0.27-beta.46: a new map's world can stand at the last one's address
     bool flying = false;
     double flightAt = 0.0;
     view3d::FlightPose pose;
@@ -920,7 +924,7 @@ void lookShown(State& s) {
     const float seconds = float(std::min(gap, 0.1));
     s.lookAt = now;
     if (gap > 0.25) s.shown = s.look;  // a pause (the 3D view off, a load): no swing back to an old look
-    if (!s.points.empty() && s.worldNow != s.pointsWorld) {  // another map: its own points
+    if (!s.points.empty() && (s.worldNow != s.pointsWorld || readGameMap() != s.pointsMap)) {  // another map: its own
         LOG_INFO("3D view: the flight's %zu point(s) cleared - another map", s.points.size());
         s.points.clear();
         s.flying = false;
@@ -940,6 +944,7 @@ void lookShown(State& s) {
             w.pitch = s.shown.pitch;
             s.points.push_back(w);
             s.pointsWorld = s.worldNow;
+            s.pointsMap = readGameMap();
             note(settings::Text::FlightPointNote, int(s.points.size()));
             LOG_INFO("3D view: flight point %zu at (%.0f, %.0f, %.0f), yaw %.0f, pitch %.0f", s.points.size(),
                      w.eye[0], w.eye[1], w.eye[2], w.yaw, w.pitch);
@@ -1106,11 +1111,29 @@ void __attribute__((thiscall)) build(uint32_t view) {
         s.wantFree = false;
         s.free = !s.free && s.eyeKnown;
         if (s.free) std::copy(s.eyeNow, s.eyeNow + 3, s.freeEye);
+        s.freeMap = readGameMap();
+        s.freeAnewAt = 0.0;
         s.flewAt = 0.0;
         s.glide = view3d::Glide{};  // 3.0.22-beta.24: from rest; the flight over with the free camera
         s.flying = false;
         LOG_INFO("3D view: the free camera %s", s.free ? "on - W A S D fly it, Space up, C down, Shift faster; the "
                                                          "character stays" : "off - back with the character");
+    }
+    // 3.0.27-beta.46 (TestHD 22.12): another map with it on - from the character again, half a second with it (the
+    // game's shown point settles in the map's first pictures)
+    if (s.free && !s.flying) {
+        const std::string map = readGameMap();
+        if (view3d::freeEyeLost(map != s.freeMap, s.freeEye, feet)) {
+            s.freeAnewAt = preciseNow();
+            LOG_INFO("3D view: the free camera by the character again on %s - its eye was left at %.0f, %.0f, %.0f "
+                     "on %s", map.c_str(), s.freeEye[0], s.freeEye[1], s.freeEye[2], s.freeMap.c_str());
+            s.freeMap = map;
+        }
+        if (s.freeAnewAt > 0.0 && preciseNow() - s.freeAnewAt < 0.5) {
+            std::copy(eye, eye + 3, s.freeEye);
+            s.glide = view3d::Glide{};
+            if (s.movePending) s.freeAnewAt = 0.0;  // the MCP's move: on from here
+        }
     }
     if (s.free) {
         float f[3], right[3];

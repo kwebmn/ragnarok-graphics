@@ -243,6 +243,10 @@ bool ownOut(Mode m, float behind, bool outBefore);
 // cinema camera for the channel's videos): its reach 250 -> 1200 (a city from above in one flight; the monsters
 // and the players only near the character still)
 constexpr float kFreeSpeed = 40.0f, kFreeFast = 3.0f, kFreeReach = 1200.0f;
+// 3.0.27-beta.46 (TestHD 22.12, Hugel after Rachel with the free camera on: its eye stayed at the last map's place, far
+// off the new one's - nothing of the map in sight): whether it starts again from the character - on another map, or
+// left more than a tenth past its reach by a character gone off (a wing on the same map)
+bool freeEyeLost(bool otherMap, const float eye[3], const float feet[3]);
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 1 - the cinema camera): the free camera glides - its speed eases
 // toward the keys' (kGlideEase seconds the time constant) so a flight starts and stops gently; scale: [view3d]
 // free_speed (1 the usual kFreeSpeed); smooth false: at once, flyStep's way. Kept within kFreeReach of the feet.
