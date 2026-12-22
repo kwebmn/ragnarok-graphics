@@ -8,64 +8,60 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.46 (F58, F51, F59, F52, TestHD 22.12 over Hugel and cmd_fild08: the land past the edges one flat
-        // colour since 3.0.20-beta.30 - the game's CLAMP on its ground's pictures; hard steps between two pictures;
-        // a ditch from a river's end to the horizon)
-        {"land_past_edges_27b46", "3.0.27-beta.46", "effects.own_ground",
-         {"3D view: the land past the map's edge in its picture, soft borders, no ditch",
-          "3D-режим: земля за краєм карти з малюнком, м'які переходи, без канави",
-          "3D-режим: земля за краем карты с рисунком, мягкие переходы, без канавы"},
-         {"@warp hugel 90 230, the 3D view, look north, Ctrl+Shift+C (the free camera) and Space to fly up. The "
-          "land past the edge has the grass's picture as the map's own ground (it was one flat colour, as if "
-          "painted over), the pale grass and the snow by the edge fade into the meadow softly, no straight dark "
-          "ditch runs to the horizon. @warp cmd_fild08 271 353, look north: the hill past the edge is sand with its "
-          "grain, without steps where two pictures meet. Look far off too: does the repeated picture show as a "
-          "grid?",
-          "@warp hugel 90 230, 3D-режим, подивіться на північ, Ctrl+Shift+C (вільна камера) і пробілом угору. Земля "
-          "за краєм має малюнок трави, як на самій карті (досі вона була одноколірна, наче зафарбована), світла "
-          "трава й сніг біля краю м'яко переходять у луг, до обрію не тягнеться пряма темна канава. @warp "
-          "cmd_fild08 271 353, подивіться на північ: пагорб за краєм — пісок із зерном, без сходинок там, де "
-          "сходяться два малюнки. Гляньте й удалину: чи не видно повторюваного малюнка сіткою?",
-          "@warp hugel 90 230, 3D-режим, посмотрите на север, Ctrl+Shift+C (свободная камера) и пробелом вверх. У "
-          "земли за краем рисунок травы, как на самой карте (до сих пор она была одноцветной, будто закрашенной), "
-          "светлая трава и снег у края мягко переходят в луг, к горизонту не тянется прямая тёмная канава. @warp "
-          "cmd_fild08 271 353, посмотрите на север: холм за краем — песок с зерном, без ступенек там, где сходятся "
-          "два рисунка. Посмотрите и вдаль: не виден ли повторяющийся рисунок сеткой?"}},
-        // 3.0.27-beta.46 (F49, F56, F57, TestHD 22.12: the neighbours' painted shadows cut in a straight line along the
-        // seams, a thin dark line just inside our edge; ten rings with over 65535 lightmaps - Prontera's among them -
-        // lit by a wrong one; with the sun's shadows holes in the neighbours' painted ones)
-        {"seam_shadows_27b46", "3.0.27-beta.46", "view3d.near_maps",
-         {"The shadows on the ground go on over the map's edge without a straight cut",
-          "Тіні на землі переходять через край карти без прямого зрізу",
-          "Тени на земле переходят через край карты без прямого среза"},
-         {"«Neighbouring maps up close» on, the 3D view. @warp gef_fild10 26 207 and look at the west edge, then "
-          "@warp gef_fild01 20 105 (its west edge) and @warp payon 160 60: the shadows of trees and cliffs fade "
-          "over the edge, they do not end in a straight line, and no thin dark line runs along the edge. @warp "
-          "prontera 156 30, look south: the fields' ground round the town has its own shadows, no patches of "
-          "someone else's.",
-          "«Сусідні карти поруч» увімкнено, 3D-режим. @warp gef_fild10 26 207 і подивіться на західний край, потім "
-          "@warp gef_fild01 20 105 (теж західний край) і @warp payon 160 60: тіні дерев і скель плавно переходять "
-          "через край, не обриваються прямою лінією, і вздовж краю немає тонкої темної лінії. @warp prontera 156 "
-          "30, подивіться на південь: земля полів довкола міста має власні тіні, без чужих плям.",
-          "«Соседние карты рядом» включены, 3D-режим. @warp gef_fild10 26 207 и посмотрите на западный край, потом "
-          "@warp gef_fild01 20 105 (тоже западный край) и @warp payon 160 60: тени деревьев и скал плавно переходят "
-          "через край, не обрываются прямой линией, и вдоль края нет тонкой тёмной линии. @warp prontera 156 30, "
-          "посмотрите на юг: у земли полей вокруг города свои тени, без чужих пятен."}},
-        // 3.0.27-beta.46 (F50, TestHD 22.12: from Rachel to Hugel with the free camera on - one flat olive ground, a
-        // straight horizon, no map): the free camera starts again from the character on a new map
-        {"free_camera_new_map_27b46", "3.0.27-beta.46", "",
-         {"The free camera comes along to a new map",
-          "Вільна камера переходить на нову карту разом із персонажем",
-          "Свободная камера переходит на новую карту вместе с персонажем"},
-         {"The 3D view, Ctrl+Shift+C (the free camera), fly well away from your character, then go to another map "
-          "without leaving it (a gate or @warp hugel 90 230): the camera is by your character again and the new map "
-          "is in sight. Until now an empty even ground could show in place of the map.",
-          "3D-режим, Ctrl+Shift+C (вільна камера), відлетіть подалі від персонажа й, не вимикаючи її, перейдіть на "
-          "іншу карту (через портал або @warp hugel 90 230): камера знову біля персонажа, нову карту видно. Досі "
-          "замість карти могла з'явитися порожня рівна земля.",
-          "3D-режим, Ctrl+Shift+C (свободная камера), отлетите подальше от персонажа и, не выключая её, перейдите "
-          "на другую карту (через портал или @warp hugel 90 230): камера снова у персонажа, новая карта видна. До "
-          "сих пор вместо карты могла появиться пустая ровная земля."}},
+        // 3.0.27-beta.47 (F60-F64, F67, TestHD 22.12: the neighbours' ground each cell flat in one light, without its
+        // makers' own colours, light bands along the grid by the seams; a dark pit past cmd_fild08's north edge)
+        {"near_ground_light_27b47", "3.0.27-beta.47", "view3d.near_maps",
+         {"The neighbouring maps' ground in its own colours, lit as in the game",
+          "Земля сусідніх карт у власних кольорах, освітлена як у грі",
+          "Земля соседних карт в своих цветах, освещена как в игре"},
+         {"«Neighbouring maps up close» on, the 3D view. @warp gef_fild01 20 105 (its west edge), then @warp "
+          "gef_fild10 26 207: the slopes past the edge go on in the same light, without light or dark bands along the "
+          "grid. @warp prt_fild02 370 203, look east, then walk over to that map: its ground has the same colours "
+          "seen from either side. @warp cmd_fild08 271 353, look north: no dark pit by the cliff past the edge.",
+          "«Сусідні карти поруч» увімкнено, 3D-режим. @warp gef_fild01 20 105 (західний край), потім @warp gef_fild10 "
+          "26 207: схили за краєм освітлені так само, без світлих чи темних смуг уздовж клітинок. @warp prt_fild02 "
+          "370 203, подивіться на схід, потім перейдіть на ту карту: її земля має ті самі кольори з обох боків. @warp "
+          "cmd_fild08 271 353, подивіться на північ: біля скелі за краєм немає темної ями.",
+          "«Соседние карты рядом» включены, 3D-режим. @warp gef_fild01 20 105 (западный край), потом @warp gef_fild10 "
+          "26 207: склоны за краем освещены так же, без светлых и тёмных полос вдоль клеток. @warp prt_fild02 370 "
+          "203, посмотрите на восток, потом перейдите на ту карту: у её земли те же цвета с обеих сторон. @warp "
+          "cmd_fild08 271 353, посмотрите на север: у скалы за краем нет тёмной ямы."}},
+        // 3.0.27-beta.47 (F66, F68, F69: a black slit a cell wide along the outer edge of 58 rings' neighbours; the
+        // makers' black rim along their filler; cmd_fild08's gorge ended in a black rectangle)
+        {"no_black_edges_27b47", "3.0.27-beta.47", "effects.own_ground",
+         {"No black slits or bands along the maps' edges",
+          "Без чорних щілин і смуг уздовж країв карт",
+          "Без чёрных щелей и полос вдоль краёв карт"},
+         {"The 3D view. @warp mjolnir_09 365 347, look north-east, Ctrl+Shift+C (the free camera), Space to fly up: no "
+          "black slit a cell wide along the far edge of the neighbouring maps; the same from @warp mjolnir_09 87 47 to "
+          "the south-west. @warp cmd_fild08 194 27, look south and fly up: the bed of the gorge goes on over the edge "
+          "(it ended in a black rectangle).",
+          "3D-режим. @warp mjolnir_09 365 347, подивіться на північний схід, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору: уздовж дальнього краю сусідніх карт немає чорної щілини в клітинку завширшки; так само з @warp "
+          "mjolnir_09 87 47 на південний захід. @warp cmd_fild08 194 27, подивіться на південь і злетіть угору: дно "
+          "ущелини йде далі за край (воно обривалося чорним прямокутником).",
+          "3D-режим. @warp mjolnir_09 365 347, посмотрите на северо-восток, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх: вдоль дальнего края соседних карт нет чёрной щели в клетку шириной; то же с @warp mjolnir_09 87 47 "
+          "на юго-запад. @warp cmd_fild08 194 27, посмотрите на юг и взлетите: дно ущелья идёт дальше за край (оно "
+          "обрывалось чёрным прямоугольником)."}},
+        // 3.0.27-beta.47 (F53, TestHD 22.12: over the horizon west of ein_fild04 and north of Rachel slabs of rock hung
+        // in the air; on the sea's maps the eye of the painted horizon stood under the water)
+        {"horizon_on_the_ground_27b47", "3.0.27-beta.47", "view3d.panorama",
+         {"The horizon: no mountains hanging in the air, the sea under it",
+          "Обрій: гори не висять у повітрі, море лежить під ним",
+          "Горизонт: горы не висят в воздухе, море лежит под ним"},
+         {"The 3D view, «Horizon panorama» on. @warp ein_fild04 15 205, look west, then @warp rachel 150 249, look "
+          "north: the far mountains stand on the ground (slabs of rock hung in the air there). @warp alb2trea 86 45, "
+          "look round: the sea goes to the horizon and the mainland stands on its shore (the sea stood over the "
+          "horizon as a band). The first time on each map its horizon is drawn anew, this takes a moment.",
+          "3D-режим, «Панорама обрію» увімкнено. @warp ein_fild04 15 205, подивіться на захід, потім @warp rachel 150 "
+          "249, подивіться на північ: далекі гори стоять на землі (там у повітрі висіли брили скель). @warp alb2trea "
+          "86 45, роззирніться: море йде до обрію, материк стоїть на березі (море стояло смугою над обрієм). Першого "
+          "разу на кожній карті обрій малюється наново, це забирає мить.",
+          "3D-режим, «Панорама горизонта» включена. @warp ein_fild04 15 205, посмотрите на запад, потом @warp rachel "
+          "150 249, посмотрите на север: дальние горы стоят на земле (там в воздухе висели глыбы скал). @warp "
+          "alb2trea 86 45, осмотритесь: море идёт до горизонта, материк стоит на берегу (море стояло полосой над "
+          "горизонтом). В первый раз на каждой карте горизонт рисуется заново, это занимает мгновение."}},
         // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
         // priest's skills of the other window): the character's own bar put again at every entry
         {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
