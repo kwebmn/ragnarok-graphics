@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.54 — what's new · 2026-12-23
+
+- 3D view: past the edge of many maps the land now goes down to the sea by a natural shore. It used to break off in upright walls, by large squares (Umbala, Niflheim, a field of Payon, 63 maps in all).
+- 3D view: no more false walls of grass where two maps meet. The ground between them rises and falls gently, and the houses of the neighbouring map stand on even ground. The green wall by the west gate of Geffen, bare of snow in winter, is gone.
+- The horizon: far towns and the mountains of Mjolnir stand whole. No pieces of towers and bridges hang in the sky any more, and the moored airships keep their own shape.
+- 3D view: no more thin light slits in the ground by the cliffs.
+
 # uaRO Graphics 3.0.27-beta.53 — what's new · 2026-12-22
 
 - @mobsearch marks the monsters on the minimap again, whatever language the server answers you in: since the beginning of December it speaks Ukrainian and Russian too, and the client waited for the English words. The chat's short lines about autoloot and shown experience work in every language as well.
