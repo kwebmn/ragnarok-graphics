@@ -255,8 +255,9 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o,
                                    const std::vector<uint8_t>* frame = nullptr);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'
 // surfaces copied - so that a renderer can leave their batches out where the land is drawn (the 3D view) and draw
-// them elsewhere (the top view: the map's black border as ever). 1 a texture so appended, by the ground's textures
-// after it; none to take: empty, the ground as it was
+// them elsewhere (the top view: the map's black border as ever); 3.0.27-beta.49: and the filler's own walls beside
+// them (to no pit's cell). 1 a texture so appended, by the ground's textures after it; none to take: empty, the
+// ground as it was
 std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o);
 // the land's height (up along -y) at the cells' corner (cx, cy) - the map's first corner 0, 0
 float heightAt(const gnd::Ground& g, const Options& o, float cx, float cy);
