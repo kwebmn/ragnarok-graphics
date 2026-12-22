@@ -85,9 +85,25 @@ struct Options {
     // corner on our grid, its least distance off the map's edge) - its quads over them drawn in it (their UVs
     // fartiles::uvOf, their colours grey: the picture carries theirs); none (-1): farTexture as before
     std::function<FarTile(int ox, int oy, float dmin)> farTile;
+    // 3.0.27-beta.45 (cmd_fild08's north edge, TestHD 22.12: the hill between two neighbours in stripes - our edge's
+    // cliffs, its sand's rim, the river's dark bed each laid straight out as a carpet): by the .gnd's texture 1 a
+    // picture the land may be covered in (plainPicture) - the land takes the most common of those on the ground's cells
+    // by its edge alike (dry ones, or for its bed those under the water) round its place, the further from the edge the
+    // further round (a strip's own dies out within its width); empty: not known, each may
+    std::vector<uint8_t> plain;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
 };
+// 3.0.27-beta.45: how plain a ground's picture is - whether it may be laid side by side over the land: its large blots
+// (its sixteen parts' mean colours off the whole's, rms in 0-255) and its seam (its opposite edges' colours apart, the
+// worse of the two ways). The 1640 pictures of the 731 maps' grounds: sands, grasses, rocks, pavings under 12 and 26;
+// rims of two grounds, cliffs' crests, single things on a ground over
+struct Plainness {
+    float blots = 0.0f, seam = 0.0f;
+};
+constexpr float kPlainBlots = 12.0f, kPlainSeam = 26.0f;
+Plainness plainnessOf(const uint32_t* argb, int width, int height);
+bool plainPicture(const uint32_t* argb, int width, int height);  // none read (null, no size): not
 // 3.0.25-beta.33: the land's vertices under the water, and those given the map's own bed's light by its edge (brighter
 // than beta.83's by the depth) with their shades summed
 struct BedStats {
