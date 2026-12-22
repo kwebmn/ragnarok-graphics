@@ -8,6 +8,65 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.54 (F113, TestHD 22.12: the world map's painted sea taken cell by cell of its picture)
+        {"sea_coast_soft_27b54", "3.0.27-beta.54", "effects.own_ground",
+         {"The sea's coast past the map's edge is a natural shore",
+          "Морський берег за краєм карти схожий на справжній",
+          "Морской берег за краем карты похож на настоящий"},
+         {"The 3D view, «Own ground» on. @warp umbala 109 285, Ctrl+Shift+C (the free camera), Space to fly up, look "
+          "north; @warp niflheim 357 235, look east; @warp nif_fild01 213 47, look south: the land goes down to the "
+          "sea by a slope, the shore runs smoothly (it broke off in upright walls, by large squares).",
+          "3D-режим, «Своя земля» увімкнено. @warp umbala 109 285, Ctrl+Shift+C (вільна камера), пробілом угору, "
+          "подивіться на північ; @warp niflheim 357 235, подивіться на схід; @warp nif_fild01 213 47, подивіться на "
+          "південь: земля спускається до моря схилом, берег іде плавно (обривався прямовисними стінами, великими "
+          "квадратами).",
+          "3D-режим, «Своя земля» включена. @warp umbala 109 285, Ctrl+Shift+C (свободная камера), пробелом вверх, "
+          "посмотрите на север; @warp niflheim 357 235, посмотрите на восток; @warp nif_fild01 213 47, посмотрите на "
+          "юг: земля спускается к морю склоном, берег идёт плавно (обрывался отвесными стенами, крупными "
+          "квадратами)."}},
+        // 3.0.27-beta.54 (F112, TestHD 22.12: a green wall by Geffen's west gate where the makers have a flat plateau)
+        {"no_walls_of_ours_27b54", "3.0.27-beta.54", "view3d.near_maps",
+         {"Where two maps meet, no false walls; the houses there stand on even ground",
+          "Де сходяться дві карти, немає хибних стін, а будинки стоять на рівній землі",
+          "Где сходятся две карты, нет ложных стен, а дома стоят на ровной земле"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp geffen 30 120, the free camera up, look north-west: "
+          "behind the wall the ground rises gently (a green wall stood there, bare of snow in winter). @warp ve_fild07 "
+          "178 362, the free camera up, look north: the houses of Veins stand on even ground.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp geffen 30 120, вільною камерою вгору, подивіться на "
+          "північний захід: за міською стіною земля піднімається полого (там стояла зелена стіна, взимку без снігу). "
+          "@warp ve_fild07 178 362, вільною камерою вгору, подивіться на північ: будинки Вейнса стоять на рівній "
+          "землі.",
+          "3D-режим, «Соседние карты рядом» включены. @warp geffen 30 120, свободной камерой вверх, посмотрите на "
+          "северо-запад: за городской стеной земля поднимается полого (там стояла зелёная стена, зимой без снега). "
+          "@warp ve_fild07 178 362, свободной камерой вверх, посмотрите на север: дома Вейнса стоят на ровной "
+          "земле."}},
+        // 3.0.27-beta.54 (F111, TestHD 22.12: the mountains of Mjolnir taken for towns; each piece of a building
+        // stretched up from its own foot)
+        {"horizon_towns_whole_27b54", "3.0.27-beta.54", "view3d.panorama",
+         {"The towns on the horizon stand whole, nothing hangs in the sky",
+          "Міста на обрії цілі, у небі нічого не висить", "Города на горизонте целые, в небе ничего не висит"},
+         {"The 3D view, «Horizon panorama» on. @warp geffen 120 60, Ctrl+Shift+C (the free camera), Space to fly up, "
+          "look north: no pieces of a tower and of bridges over the woods. @warp prt_fild09 200 300, up, look "
+          "north-east: the airship by the tower of Izlude is of its own shape (it stood upright, like an egg).",
+          "3D-режим, «Панорама обрію» увімкнено. @warp geffen 120 60, Ctrl+Shift+C (вільна камера), пробілом угору, "
+          "подивіться на північ: над лісом немає шматків вежі та мостів. @warp prt_fild09 200 300, угору, подивіться "
+          "на північний схід: дирижабль біля вежі Ізлуда своєї форми (стояв сторчма, мов яйце).",
+          "3D-режим, «Панорама горизонта» включена. @warp geffen 120 60, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на север: над лесом нет кусков башни и мостов. @warp prt_fild09 200 300, вверх, "
+          "посмотрите на северо-восток: дирижабль у башни Излуда своей формы (стоял торчком, как яйцо)."}},
+        // 3.0.27-beta.54 (F110, TestHD 22.12: the smooth side of a cell of ours apart from the straight one by it)
+        {"no_light_slits_27b54", "3.0.27-beta.54", "effects.own_ground",
+         {"No light slits in the ground by the cliffs", "Біля скель у землі немає світлих щілин",
+          "У скал в земле нет светлых щелей"},
+         {"The 3D view, «Own ground» on. @warp prt_fild08 187 35, the free camera down to the cliff at the map's "
+          "south edge: between the rock and the ground past it no thin light slit (the sky showed through). Look at "
+          "the foot of cliffs on other maps too.",
+          "3D-режим, «Своя земля» увімкнено. @warp prt_fild08 187 35, вільною камерою вниз до скелі біля південного "
+          "краю карти: між скелею й землею за нею немає тонкої світлої щілини (крізь неї просвічувало небо). "
+          "Подивіться й на підніжжя скель на інших картах.",
+          "3D-режим, «Своя земля» включена. @warp prt_fild08 187 35, свободной камерой вниз к скале у южного края "
+          "карты: между скалой и землёй за ней нет тонкой светлой щели (сквозь неё просвечивало небо). Посмотрите и "
+          "на подножия скал на других картах."}},
         // 3.0.27-beta.53 (R-XMMV74): the server answers in the player's language since 02.12
         {"mob_search_language_27b53", "3.0.27-beta.53", "interface.minimap",
          {"@mobsearch marks the monsters on the minimap whatever language the server speaks",
