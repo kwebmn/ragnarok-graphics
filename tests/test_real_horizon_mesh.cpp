@@ -2,11 +2,13 @@
 // ground a quad a cell in its textures' average colours, its models kept by the landmark rule, its water, its place,
 // its level (the sea rule) and the landmarks raised by distance
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/horizon_terrain.hpp"
 #include "core/real_horizon.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/rsm.hpp"
@@ -154,6 +156,33 @@ TEST(real_horizon_mesh_water) {
     CHECK_EQ(w.i.size(), size_t(6));
     for (const FarVertex& v : w.v) CHECK(std::fabs(v.pos[1] - 20.0f) < 1e-4f);
     CHECK(waterOf(flat(5, 1, 0.0f), 20.0f, false).v.empty());
+}
+
+// 3.0.27-beta.51 (TestHD 22.12 from over Nameless Island, Alberta: a bright teal band between the sea and the sky): the
+// far water in its map's own water's colour, its triangles marked as water; that colour by the water's picture - lit by
+// the day and shown as the sky's pass does, the deep water's own (half its picture: water_ps)
+TEST(real_horizon_mesh_water_in_its_own_colour) {
+    const float own[3] = {0.02f, 0.05f, 0.07f};
+    const FarMesh w = waterOf(flat(3, 1, 30.0f), 20.0f, false, nullptr, own);
+    CHECK(!w.v.empty() && w.flags.size() * 3 == w.i.size());
+    for (const FarVertex& v : w.v)
+        for (int k = 0; k < 3; ++k) CHECK_EQ(v.albedo[k], own[k]);
+    for (const uint8_t f : w.flags) CHECK((f & kSea) != 0 && (f & kTwoSided) != 0);
+    for (const uint8_t f : groundOf(flat(3, 1, 30.0f), green).flags) CHECK((f & kSea) == 0);
+    const horizon::LightSet day = horizon::lightAt(0.0f, 0.7f);
+    // the game's water000, water100, water200, water300: their pictures' means
+    for (const std::array<float, 3>& mean : {std::array<float, 3>{24, 111, 151}, std::array<float, 3>{5, 75, 97},
+                                             std::array<float, 3>{50, 151, 157}, std::array<float, 3>{45, 63, 95}}) {
+        float linear[3], body[3];
+        for (int k = 0; k < 3; ++k) linear[k] = mean[size_t(k)] / 255.0f * (mean[size_t(k)] / 255.0f);
+        waterBody(linear, body);
+        const horizon::Rgb lit = horizon::toDisplay({body[0] * (day.ambient.r + day.sun.r * 0.88f),
+                                                     body[1] * (day.ambient.g + day.sun.g * 0.88f),
+                                                     body[2] * (day.ambient.b + day.sun.b * 0.88f)});
+        CHECK(std::fabs(lit.r - 0.505f * mean[0] / 255.0f) < 0.04f);
+        CHECK(std::fabs(lit.g - 0.505f * mean[1] / 255.0f) < 0.04f);
+        CHECK(std::fabs(lit.b - 0.505f * mean[2] / 255.0f) < 0.04f);
+    }
 }
 
 // 3.0.27-beta.47: a river in high land ends where its bed comes down by the map's edge (core/real_horizon_edges) - its

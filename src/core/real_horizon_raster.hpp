@@ -3,6 +3,7 @@
 // CPU from far triangles, in the two layers today's strip has so the sky's skyPanorama lights it as before: land =
 // the albedo (linear) and the coverage, light = the normal's x and z (x 0.5 + 0.5), the map's shadow and the haze -
 // both premultiplied by the coverage. Columns u = horizon::uOf, rows by horizon::rowOfRise. No Windows here.
+// 3.0.27-beta.51: the water's texels (kSea) with both of the normal's parts 1 (no land's: its length is 1 at most)
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -23,6 +24,7 @@ struct Strip {
     std::vector<uint8_t> land, light;  // RGBA8 each, rows top down (premultiplied by the coverage once finished)
     std::vector<float> depth;          // the horizontal distance of what is drawn (a far one never over a near one)
     std::vector<uint8_t> cover;        // 3.0.24-beta.59: a texel's 2 x 2 samples something covers (finish)
+    float lit[3] = {1.0f, 1.0f, 1.0f};  // 3.0.27-beta.51: the light all its land stands in (linear); the water in none
 };
 
 void begin(Strip& s, int w, int h);

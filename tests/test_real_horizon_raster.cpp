@@ -152,6 +152,28 @@ TEST(real_horizon_land_ring_with_sea_holes) {
     for (const FarVertex& v : plain.v) CHECK(std::fabs(v.pos[1] - 40.0f) < 1e-4f);
 }
 
+// 3.0.27-beta.51: the sea's texels marked in the light layer - both of their normal's parts 1, no land's normal - for
+// the sky's shader to show them as the drawn sea; the strip turned into the game's world, a mark still
+TEST(real_horizon_raster_the_seas_mark) {
+    const float green[3] = {0.1f, 0.4f, 0.1f}, blue[3] = {0.0f, 0.1f, 0.2f};
+    const auto eastIsSea = [](float x, float) { return x > 0.0f ? 1.0f : 0.0f; };
+    Strip s;
+    begin(s, kW, kH);
+    draw(s, landRing(40.0f, green, 150.0f, 3000.0f, eastIsSea, 38.0f, blue), 0.0f, 0.0f);
+    finish(s);
+    const int row = rowOf(-0.02f);
+    const auto far = [](const uint8_t* t) {  // its normal's parts' length squared
+        const float x = float(t[0]) / 127.5f - 1.0f, z = float(t[1]) / 127.5f - 1.0f;
+        return x * x + z * z;
+    };
+    CHECK_EQ(int(at(s.land, 2, row)[2]), 51);  // the sea in the colour given
+    CHECK(far(at(s.light, 2, row)) > 1.9f);
+    CHECK(far(at(s.light, kW / 2, row)) < 0.01f);  // the land level
+    mirror(s, -1, 1);
+    CHECK(far(at(s.light, kW / 2 - 3, row)) > 1.9f);
+    CHECK(far(at(s.light, 2, row)) < 0.01f);
+}
+
 // 3.0.27-beta.47 (louyang's strip: black slits along the sea, its shore in blocks of 40 texels): the land goes on under
 // the sea, so that no bare sky shows between their levels; the shore in steps of a degree at most
 TEST(real_horizon_land_ring_goes_on_under_the_sea) {
