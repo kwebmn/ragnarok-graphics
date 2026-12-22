@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.48 — what's new · 2026-12-22
+
+- The black chasms are as the game's makers left them: black to the bottom, with no light patches of ground in them (the Valley of Gyoll in Nifflheim, Od Canyon by Rachel, the fields by the Tower of Thanatos and by Juno). The canyon by Juno lies on four maps at once and now goes on over their edges in one piece. Where a chasm comes to the map's edge, its black fades into the land past it; it had been cut off in a straight line.
+- The garden of Freya's temple in Rachel, Morroc Ruins, Turtle Island, the Valfreyja Realm and Unnamed Islet now count as places under the open sky: they have the sky instead of black, the neighbouring maps or the sea round them, and sounds without the echo of a cave.
+- Horizon panorama: over the open sea there is no brown strip of land any more, the water goes to the horizon wherever the world map has the sea. The far land by Odin's temple and Moscovia is no longer black. The first time on each map its horizon is drawn anew, this takes a moment.
+- A town's surroundings, and those of the first map after entering the game, come some seconds sooner: in winter the neighbouring maps had been read twice.
+- Fixed: holes and black pieces on the neighbouring maps and on the land past them, walls and steps in the water where a river comes to the map's edge (the Einbroch fields, the fields by Juno, Einbech), and a thin film of water that flickered on the dry ground of the neighbouring maps.
+
 # uaRO Graphics 3.0.27-beta.47 — what's new · 2026-12-22
 
 - The neighbouring maps' ground now has the same colours and the same light as when you stand on it. It had been drawn without the tints the game's makers gave its cells (a quarter of all the ground has them), and each cell was lit on its own, so light and dark bands showed on the slopes past the map's edge.
