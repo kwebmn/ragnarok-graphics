@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.51 — what's new · 2026-12-22
+
+- The sea goes on to the horizon in one colour, that of the map's own water: no bright teal line under the sky, no darker strip before it, no brown or olive one. The land on the painted horizon stands in the map's own light and no longer looks like a pale band behind the field (best seen on Rachel's sands).
+- Winter: the snow lies on rocks and cliffs in soft patches by the shape of the ground, without hard triangles, thin lines along the ledges and fine stripes far away. The black chasms stay black. The stony lands of Juno, Einbroch and Rachel are no longer grey all over like a trodden road, nor cut off by a straight line at the map's edge.
+- The trees of the neighbouring maps stand on their trunks again: in 3.0.27-beta.50 some crowns hung in the air.
+- No hard black edge where two neighbouring maps meet by a chasm (another slip of 3.0.27-beta.50).
+- The morning fog thins out upwards instead of ending in a level line across the mountains, and goes on over the open sea.
+
 # uaRO Graphics 3.0.27-beta.50 — what's new · 2026-12-22
 
 - Fixed the picture stopping for good some seconds after entering a map (only closing and starting the game again helped), and houses, trees or bridges that sometimes stayed missing until the next map. Both had one cause: the game loads its models on a thread of its own, and at that moment two of our messages to the program that draws could be written over each other.
