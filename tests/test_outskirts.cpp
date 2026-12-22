@@ -192,6 +192,47 @@ TEST(outskirts_a_river_at_the_edge_is_no_sea) {
     CHECK(under == 0);
 }
 
+// 3.0.27-beta.46 (TestHD 22.12 over Hugel: a straight dark ditch from its north edge to the horizon, a notch in the
+// skyline there - a river three cells wide at the edge of a sea's map, a quarter of its corners' windows under the
+// water: the bed's share straight out for ever; hugel, mid_camp, cmd_fild02, prt_gld, ma_fild02, lou_fild01,
+// spl_fild03): a run of the edge's corners with eight half wet or fewer is a river's end, dry past it as on a map that
+// is no sea's; the sea's own sides and a wide mouth their bed as before
+TEST(outskirts_a_river_by_a_sea_is_no_strait) {
+    gnd::Ground g;
+    g.width = g.height = 64;
+    g.zoom = 10.0f;
+    gnd::Lightmap l{};
+    for (uint8_t& b : l.brightness) b = 200;
+    g.lightmaps.push_back(l);
+    gnd::Surface s;
+    g.textures = {"a.bmp"};
+    s.texture = 0, s.lightmap = 0;
+    g.surfaces.push_back(s);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            gnd::Cell c;
+            const bool river = y > 40 && x >= 10 && x < 13;  // three cells wide to the north edge
+            const bool mouth = y > 40 && x >= 32 && x < 52;  // twenty: a strait
+            for (float& h : c.h) h = y < 16 || river || mouth ? 10.0f : -20.0f;  // the south a sea's side
+            c.top = 0;
+            g.cells.push_back(c);
+        }
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.relief = false;
+    CHECK(!outskirts::seaFrame(g, o).empty());                                         // a sea's map
+    const std::vector<float> north = outskirts::heightsOf(g, o, 0, 64 + 40, 63, 64 + 40);  // a row 40 cells off
+    CHECK(north.size() == 64);
+    if (north.size() != 64) return;
+    for (int x = 4; x < 20; ++x) CHECK(std::fabs(north[size_t(x)] - north[2]) < 1.0f);  // no ditch
+    CHECK(north[2] < o.waterLevel - 5.0f);
+    CHECK(north[42] >= o.waterLevel + 14.9f);  // the wide mouth: the sea's bed
+    CHECK(outskirts::heightsOf(g, o, 32, -40, 32, -40)[0] >= o.waterLevel + 14.9f);  // the sea's side
+    // by the edge the river's bed yet: its water's end no bank across it
+    CHECK(outskirts::heightsOf(g, o, 11, 64, 11, 64)[0] > o.waterLevel);
+}
+
 namespace {
 
 // groundOf with its outermost `rings` rows and columns of cells without a top (as most of the game's maps: one to

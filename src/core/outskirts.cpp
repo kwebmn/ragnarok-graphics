@@ -18,6 +18,9 @@ namespace {
 constexpr float kHills = 14.0f, kMountains = 380.0f;  // units up
 constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
 constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under the water a sea's map has
+// 3.0.27-beta.46: a sea's map's run of the edge's corners with as many of them half wet at the most - a river's or a
+// lake's end, not the sea (10 units a corner; 77 maps: 60 runs under it, the next up from 13)
+constexpr size_t kRiverMost = 8;
 // 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
 // land (none at the water's level)
 constexpr float kLandOver = 8.0f;
@@ -307,6 +310,7 @@ public:
         }
         wetShare_ = rim.empty() ? 0.0f : float(wet) / float(rim.size());
         sea_ = o.water && wetShare_ >= kSeaShare;
+        if (sea_) dryRivers(rim);
         double sum = 0.0;  // the dry corners' - the land far off never sinks under the water
         size_t dry = 0;
         for (const uint32_t c : rim) {
@@ -319,6 +323,32 @@ public:
         meanHeight = dry ? float(sum / double(dry)) : 0.0f;
         settle();
         if (o.ringHeight && o.covered) ringEase();  // 3.0.24-beta.93
+    }
+
+    // 3.0.27-beta.46 (TestHD 22.12, Hugel: a ditch from the river at its north edge straight to the horizon - a quarter
+    // of the sea's bed for ever): the edge's corners with some of the water by them (`rim`), those touching a run; one
+    // too narrow for the sea (kRiverMost) dry, as on a map that is no sea's
+    void dryRivers(const std::vector<uint32_t>& rim) {
+        const uint32_t row = uint32_t(w_ + 1);
+        std::vector<uint8_t> left(edges_.size(), 0);
+        for (const uint32_t c : rim) left[c] = edges_[c].wet > 0.0f ? 1 : 0;
+        std::vector<uint32_t> run;
+        for (const uint32_t first : rim) {
+            if (!left[first]) continue;
+            run.assign(1, first), left[first] = 0;
+            size_t half = 0;
+            for (size_t k = 0; k < run.size(); ++k) {
+                const int i = int(run[k] % row), j = int(run[k] / row);
+                half += edges_[run[k]].wet >= 0.5f ? 1 : 0;
+                for (int y = std::max(j - 1, 0); y <= std::min(j + 1, h_); ++y)
+                    for (int x = std::max(i - 1, 0); x <= std::min(i + 1, w_); ++x) {
+                        const uint32_t next = uint32_t(y) * row + uint32_t(x);
+                        if (left[next]) left[next] = 0, run.push_back(next);
+                    }
+            }
+            if (half > kRiverMost) continue;
+            for (const uint32_t c : run) edges_[c].wet = 0.0f;
+        }
     }
 
     // 3.0.24-beta.93: each corner's distance (cells, up to kRingEase) to the ring's own ground and its height there -
