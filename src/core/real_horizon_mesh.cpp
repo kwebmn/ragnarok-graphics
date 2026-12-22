@@ -52,7 +52,7 @@ void flatQuad(FarMesh& m, const float p[4][3], const float albedo[3]) {
 
 // the lightmap's brightness at a cell's corner (0 x0 z0, 1 x1 z0, 2 x0 z1, 3 x1 z1): the cell covers its texels 1..6
 // (core/terrain lightmapUv), a corner falls between two of them each way
-float cornerShadow(const gnd::Ground& g, uint16_t lightmap, int corner) {
+float cornerShadow(const gnd::Ground& g, uint32_t lightmap, int corner) {
     if (lightmap >= g.lightmaps.size()) return 1.0f;
     const int x0 = (corner & 1) ? 6 : 0, y0 = (corner & 2) ? 6 : 0;
     float s = 0;
