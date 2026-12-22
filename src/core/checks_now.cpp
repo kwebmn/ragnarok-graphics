@@ -8,70 +8,76 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.44 (F42, TestHD 22.12 on .43: gef_fild01 in the photo mode with the character out of sight - no
-        // blended draw of the world's, and with the interface dropped nothing told the own ground to go: the sky below
-        // the horizon): the interface's place kept in the picture
-        {"photo_mode_ground_27b44", "3.0.27-beta.44", "",
-         {"Photo mode in the 3D view: the ground, the water and the trees stay in the picture",
-          "Фоторежим у 3D-виді: земля, вода й дерева лишаються в кадрі",
-          "Фоторежим в 3D-виде: земля, вода и деревья остаются в кадре"},
-         {"@warp gef_fild01 60 60, turn the mouse wheel to the first person (your own character out of sight), "
-          "Ctrl+Alt+F12 (the photo mode), look round: only the interface is gone. Until now, with no character or "
-          "effect in sight, the ground, the water and the trees went as well and the sky stood in their place.",
-          "@warp gef_fild01 60 60, коліщатком до виду від першої особи (свого персонажа не видно), Ctrl+Alt+F12 "
-          "(фоторежим), озирніться: зник лише інтерфейс. Досі, якщо в кадрі не було жодного персонажа чи ефекту, "
-          "разом із ним зникали земля, вода й дерева, а на їхньому місці було небо.",
-          "@warp gef_fild01 60 60, колесом до вида от первого лица (своего персонажа не видно), Ctrl+Alt+F12 "
-          "(фоторежим), осмотритесь: исчез только интерфейс. До сих пор, если в кадре не было ни одного персонажа "
-          "или эффекта, вместе с ним исчезали земля, вода и деревья, а на их месте было небо."}},
-        // 3.0.27-beta.44 (F43, TestHD 22.12: a dark band 1.7 cells wide along moc_fild17's and gef_fild10's west
-        // seams): the makers' border in a dark grey, not only in black, healed and teaching no colour
-        {"near_ring_dark_border_27b44", "3.0.27-beta.44", "view3d.near_maps",
-         {"3D view: no dark band along the line where two maps meet",
-          "3D-режим: без темної смуги вздовж межі двох карт",
-          "3D-режим: без тёмной полосы вдоль границы двух карт"},
-         {"3D view, «Neighbouring maps up close» on. @warp gef_fild10 26 207, then @warp moc_fild17 46 206, look west: "
-          "past the map's edge the land goes on in its own light, with no dark band a cell or two wide along the edge.",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild10 26 207, потім @warp moc_fild17 46 206, "
-          "подивіться на захід: за краєм карти земля тягнеться у своєму світлі, без темної смуги в одну-дві клітинки "
-          "вздовж краю.",
-          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild10 26 207, потом @warp moc_fild17 46 206, "
-          "посмотрите на запад: за краем карты земля продолжается в своём свете, без тёмной полосы в одну-две клетки "
-          "вдоль края."}},
-        // 3.0.27-beta.44 (F44, TestHD 22.12 on .43): a neighbour's healed cells 0.3 over its ground beside them - a
-        // slit too small for a wall (69 thousand on 74 rings); the field held by Payon's bridge with its bed as placed,
-        // 15 over the next one's under the water
-        {"river_by_payon_27b44", "3.0.27-beta.44", "view3d.near_maps",
-         {"3D view: the river by Payon's bridge with no thin dark line and no straight strip of pebbles",
-          "3D-режим: річка біля мосту Пайона без тонкої темної лінії та рівної смуги гальки",
-          "3D-режим: река у моста Пайона без тонкой тёмной линии и ровной полосы гальки"},
-         {"@warp pay_fild01 334 352, the 3D view, look north-east along the river: no thin dark line on the water. "
-          "Then @warp payon 122 44, Ctrl+Shift+C (the free camera), Space to fly up and fly east along the shore: the "
-          "river's bed goes down evenly, with no straight strip of pebbles just under the water. The bridge still lies "
-          "on both banks.",
-          "@warp pay_fild01 334 352, 3D-режим, подивіться на північний схід уздовж річки: на воді немає тонкої темної "
-          "лінії. Потім @warp payon 122 44, Ctrl+Shift+C (вільна камера), пробілом угору й летіть на схід уздовж "
-          "берега: дно річки опускається рівно, без прямої смуги гальки під самою водою. Міст, як і раніше, лежить на "
-          "обох берегах.",
-          "@warp pay_fild01 334 352, 3D-режим, посмотрите на северо-восток вдоль реки: на воде нет тонкой тёмной "
-          "линии. Потом @warp payon 122 44, Ctrl+Shift+C (свободная камера), пробелом вверх и летите на восток вдоль "
-          "берега: дно реки опускается ровно, без прямой полосы гальки под самой водой. Мост по-прежнему лежит на "
-          "обоих берегах."}},
-        // 3.0.27-beta.44 (F44, alb2trea's south sea, TestHD 22.12: a darker patch with straight edges - the wisps lay
-        // on the bed under the water, cut where Alberta's stands 27 over the bed beside it)
-        {"mist_on_the_water_27b44", "3.0.27-beta.44", "effects.morning_fog",
-         {"Morning fog over the sea lies on the water, with no dark rectangle in it",
-          "Ранковий туман над морем лежить на воді, без темного прямокутника",
-          "Утренний туман над морем лежит на воде, без тёмного прямоугольника"},
-         {"While the morning fog lies (thickest from 6 to 8): @warp alb2trea 60 60, the 3D view, Ctrl+Shift+C (the "
-          "free camera), Space to fly up, look south over the sea: the wisps go on evenly, with no rectangle of dark "
-          "water where they are cut off along a straight line.",
-          "Поки стелиться ранковий туман (найгустіший з 6 до 8): @warp alb2trea 60 60, 3D-режим, Ctrl+Shift+C (вільна "
-          "камера), пробілом угору, подивіться на південь над морем: пасма туману тягнуться рівно, без темного "
-          "прямокутника води, де вони обрізані по прямій лінії.",
-          "Пока стелется утренний туман (гуще всего с 6 до 8): @warp alb2trea 60 60, 3D-режим, Ctrl+Shift+C (свободная "
-          "камера), пробелом вверх, посмотрите на юг над морем: пряди тумана тянутся ровно, без тёмного прямоугольника "
-          "воды, где они обрезаны по прямой линии."}},
+        // 3.0.27-beta.45 (F48, TestHD 22.12: cmd_fild08's hill between two neighbours in stripes - cliffs, a sand's
+        // rim, a river's bed laid side by side): the land past the edges covered in the ground's plain pictures alone
+        {"land_plain_pictures_27b45", "3.0.27-beta.45", "view3d.near_maps",
+         {"3D view: the land past the map's edge with no straight strips",
+          "3D-режим: земля за краєм карти без прямих смуг",
+          "3D-режим: земля за краем карты без прямых полос"},
+         {"@warp cmd_fild08 271 353, the 3D view, look north; if the cliff hides it, Ctrl+Shift+C (the free camera) "
+          "and Space to fly up. The hill past the edge is even sand, not straight strips of cliffs, sand's rim and "
+          "dark grass side by side. The same past other maps' edges: meadow or sand as by the edge, and no road, "
+          "paving or cliff runs on to the horizon in a straight strip (Rachel, Hugel, Aldebaran). uaro-graphics.log: "
+          "«covered in the ... plain pictures».",
+          "@warp cmd_fild08 271 353, 3D-режим, подивіться на північ; якщо заважає скеля — Ctrl+Shift+C (вільна "
+          "камера) і пробілом угору. Пагорб за краєм — рівний пісок, а не прямі смуги скель, піщаної кромки й темної "
+          "трави поруч. Так само за краєм інших карт: луг чи пісок, як біля краю, і жодна дорога, бруківка чи скеля "
+          "не тягнеться до обрію прямою смугою (Рахель, Хугель, Альдебаран). uaro-graphics.log: «covered in the ... "
+          "plain pictures».",
+          "@warp cmd_fild08 271 353, 3D-режим, посмотрите на север; если мешает скала — Ctrl+Shift+C (свободная "
+          "камера) и пробелом вверх. Холм за краем — ровный песок, а не прямые полосы скал, песчаной кромки и тёмной "
+          "травы рядом. Так же за краем других карт: луг или песок, как у края, и ни одна дорога, мостовая или скала "
+          "не тянется до горизонта прямой полосой (Рахель, Хугель, Альдебаран). uaro-graphics.log: «covered in the "
+          "... plain pictures»."}},
+        // 3.0.27-beta.45 (F45, TestHD 22.12 on .44: the dark patch in alb2trea's sea and a straight edge across it
+        // stayed - the low fog's level was the 3D view's axis's, not the character's ground)
+        {"fog_level_27b45", "3.0.27-beta.45", "effects.morning_fog",
+         {"Morning fog keeps its height whichever way the 3D camera turns",
+          "Ранковий туман не змінює висоти, коли повертаєш 3D-камеру",
+          "Утренний туман не меняет высоту при повороте 3D-камеры"},
+         {"While the morning fog lies (thickest from 6 to 8): @warp alb2trea 60 60, the 3D view, turn and tilt the "
+          "camera, then Ctrl+Shift+C (the free camera) and fly over the sea to the south. The fog lies evenly on the "
+          "water: no dark patch that comes and goes with the camera and no straight edge across the sea. In the "
+          "fields it stays at your character's feet.",
+          "Поки стелиться ранковий туман (найгустіший з 6 до 8): @warp alb2trea 60 60, 3D-режим, повертайте й "
+          "нахиляйте камеру, потім Ctrl+Shift+C (вільна камера) і політ над морем на південь. Туман рівно лежить на "
+          "воді: немає ні темної плями, що з'являється й зникає разом із поворотом камери, ні прямої межі поперек "
+          "моря. У полях він лишається біля ніг персонажа.",
+          "Пока стелется утренний туман (гуще всего с 6 до 8): @warp alb2trea 60 60, 3D-режим, поворачивайте и "
+          "наклоняйте камеру, потом Ctrl+Shift+C (свободная камера) и полёт над морем на юг. Туман ровно лежит на "
+          "воде: нет ни тёмного пятна, которое появляется и исчезает с поворотом камеры, ни прямой границы поперёк "
+          "моря. В полях он остаётся у ног персонажа."}},
+        // 3.0.27-beta.45 (F47, TestHD 22.12: in the game's own view the water ended at the map's edge in a straight
+        // line, the ring's bed bare past it): the sea's frame in that view too, our own water whole with it
+        {"sea_normal_view_27b45", "3.0.27-beta.45", "view3d.near_maps_normal",
+         {"The sea goes on past the map's edge in the normal view too",
+          "Море тягнеться за край карти й у звичайному виді",
+          "Море продолжается за краем карты и в обычном виде"},
+         {"«Neighbouring maps in the normal view too» on (Alt+O → «3D view» → «Sky and horizon» → «In detail · N ›»). "
+          "@warp alberta 237 60, then @warp izlude 128 40, the game's own view (not the 3D view): past the edge the "
+          "water goes on with no straight line where it ends and bare bed begins, and with no slit along the edge.",
+          "«Сусідні карти й у звичайному виді» увімкнено (Alt+O → «3D-режим» → «Небо й обрій» → «Детально · N ›»). "
+          "@warp alberta 237 60, потім @warp izlude 128 40, звичайний вид гри (не 3D-режим): за краєм карти вода "
+          "тягнеться далі, без прямої лінії, де вона закінчується й починається голе дно, і без щілини вздовж краю.",
+          "«Соседние карты и в обычном виде» включено (Alt+O → «3D-режим» → «Небо и горизонт» → «Подробно · N ›»). "
+          "@warp alberta 237 60, потом @warp izlude 128 40, обычный вид игры (не 3D-режим): за краем карты вода "
+          "продолжается, без прямой линии, где она кончается и начинается голое дно, и без щели вдоль края."}},
+        // 3.0.27-beta.45 (F46, TestHD 22.12: prt_maze01's rooms lit up to a hard edge on our own ground - the game
+        // darkens their last cells by the black of the makers' filler beside them): the filler's colours at those
+        // corners again
+        {"room_edges_27b45", "3.0.27-beta.45", "effects.own_ground",
+         {"A labyrinth's rooms darken softly towards their edges",
+          "Кімнати лабіринту плавно темніють до країв",
+          "Комнаты лабиринта плавно темнеют к краям"},
+         {"@warp prt_maze01 4 60 (or any room of the labyrinth), the game's own view: towards the room's edge the "
+          "floor goes softly into the dark, as the game draws it with «Own ground» off. Until now the last cell "
+          "stayed lit and broke off in a hard edge.",
+          "@warp prt_maze01 4 60 (або будь-яка кімната лабіринту), звичайний вид гри: до краю кімнати підлога плавно "
+          "тоне в темряві, як малює сама гра без «Своєї землі». Досі остання клітинка лишалася світлою й обривалася "
+          "різким краєм.",
+          "@warp prt_maze01 4 60 (или любая комната лабиринта), обычный вид игры: к краю комнаты пол плавно уходит в "
+          "темноту, как рисует сама игра без «Своей земли». До сих пор последняя клетка оставалась светлой и "
+          "обрывалась резким краем."}},
         // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
         // priest's skills of the other window): the character's own bar put again at every entry
         {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
