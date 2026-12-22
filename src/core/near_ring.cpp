@@ -198,7 +198,17 @@ float waterMeetLift(const Merged& m, const gnd::Ground& ours, const Piece& next,
     return (best == surfaces.size() ? ourSurface : surfaces[best]) - next.waterLevel;
 }
 
-Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed) {
+std::vector<uint32_t> lightsOf(const gnd::Ground& g) {
+    std::vector<uint32_t> of(g.cells.size(), kNoLight);
+    for (size_t i = 0; i < of.size(); ++i) {
+        const int32_t top = g.cells[i].top;
+        if (top >= 0 && size_t(top) < g.surfaces.size()) of[i] = g.surfaces[size_t(top)].lightmap;
+    }
+    return of;
+}
+
+Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed,
+             const gnd::Ground* file) {
     Merged m;
     const int w = ours.width, h = ours.height;
     // each piece's first cell in our grid: its middle at ours plus its offset (the game's cells, two a ground cell)
@@ -224,6 +234,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
     m.theirs.assign(out.cells.size(), 0);
     m.healed.assign(out.cells.size(), 0);
     m.owner.assign(out.cells.size(), int16_t(-2));  // 3.0.24-beta.94
+    m.lent.assign(out.cells.size(), 0);             // 3.0.27-beta.46
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
@@ -231,7 +242,9 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
     out.surfaces = ours.surfaces;
     std::unordered_map<std::string, int> textureAt, lightmapAt;
     for (size_t t = 0; t < ours.textures.size(); ++t) textureAt.emplace(ours.textures[t], int(t));
-    for (size_t l = 0; l < ours.lightmaps.size(); ++l) lightmapAt.emplace(keyOf(ours.lightmaps[l]), int(l));
+    // 3.0.27-beta.46: a neighbour's lightmap alike to one of ours its own all the same - where the sun's own shadows
+    // are drawn ours' are lit in their painted ones (sun_shadows::sunlessRows): 5 % of the neighbours' cells on the 74
+    // rings, wholly in a shadow, were lit with them, holes in their painted shadows
     {  // ours' mean cell where terrain::meanLightCell of ours points (the outskirts' light), as lightmapAtlas makes it
         double sum[4] = {0, 0, 0, 0};
         size_t count = 0;
@@ -253,8 +266,12 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             cell.brightness[k] = mean(0);
             for (int ch = 0; ch < 3; ++ch) cell.rgb[k * 3 + ch] = mean(1 + ch);
         }
+        m.meanLight = int(out.lightmaps.size());
         out.lightmaps.push_back(cell);  // not shared: its place is ours.lightmaps.size()
     }
+    const bool filed = file && file->width == w && file->height == h && file->cells.size() == ours.cells.size();
+    const std::vector<uint32_t> fileLight = filed ? lightsOf(*file) : std::vector<uint32_t>{};
+    const std::vector<uint32_t> ourLight = filed ? lightsOf(ours) : std::vector<uint32_t>{};
     for (int j = 0; j < h; ++j)
         for (int i = 0; i < w; ++i) {
             const size_t at = size_t(j + m.oy) * size_t(out.width) + size_t(i + m.ox);
@@ -263,6 +280,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             taken[at] = 1;
             m.owner[at] = -1;
             if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
+            m.lent[at] = from < fileLight.size() && fileLight[from] != ourLight[from] ? 1 : 0;
         }
     for (size_t p = 0; p < pieces.size(); ++p) {
         const gnd::Ground& g = *pieces[p].g;
@@ -284,6 +302,11 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             out.surfaces.push_back(s);
         }
         const auto rebased = [&](int32_t s) { return s >= 0 ? s + surfaceBase : -1; };
+        const std::vector<uint32_t> none;
+        const std::vector<uint32_t>& was = pieces[p].light && pieces[p].light->size() == g.cells.size()
+                                               ? *pieces[p].light
+                                               : none;
+        const std::vector<uint32_t> now = was.empty() ? none : lightsOf(g);
         for (int j = 0; j < g.height; ++j)
             for (int i = 0; i < g.width; ++i) {
                 const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
@@ -297,6 +320,8 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                 taken[at] = 1;
                 m.theirs[at] = 1;
                 m.owner[at] = int16_t(p);
+                const size_t from = size_t(j) * size_t(g.width) + size_t(i);
+                m.lent[at] = from < was.size() && was[from] != now[from] ? 1 : 0;
             }
     }
     return m;
@@ -650,6 +675,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
     }
     if (m.theirs.size() < n) m.theirs.resize(n, 0);
     if (m.filled.size() < n) m.filled.resize(n, 0);
+    if (m.lent.size() < n) m.lent.resize(n, 0);  // 3.0.27-beta.46: lit by the side's cell
     if (waterAt && m.gapWater.size() < n * 4) m.gapWater.resize(n * 4, none);
     if (waterAt && m.lake.size() < n) m.lake.resize(n, 0);
     for (size_t i = 0; i < fills.size(); ++i) {
@@ -657,6 +683,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
         g.cells[f.cell] = f.c;
         m.theirs[f.cell] = 1;
         m.filled[f.cell] = 1;
+        m.lent[f.cell] = 1;
         if (!waterAt) continue;
         const bool reached = std::isfinite(lakeLevel[i]);
         m.lake[f.cell] = reached ? 1 : 0;
@@ -714,8 +741,9 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::
             }
     }
     size_t painted = 0;
+    if (m.lent.size() < n) m.lent.resize(n, 0);
     for (size_t i = 0; i < n; ++i)
-        if (risen[i] && from[i] >= 0) g.cells[i].top = from[i], ++painted;
+        if (risen[i] && from[i] >= 0) g.cells[i].top = from[i], m.lent[i] = 1, ++painted;
     return painted;
 }
 

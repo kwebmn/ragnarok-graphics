@@ -130,6 +130,36 @@ gnd::Ground shaded() {
 
 }  // namespace
 
+// 3.0.27-beta.46 (core/ring_light): the near ring's lightmaps beside ours have a brightness of their own there - eased
+// to ours without its shadows; the others, a neighbour's too, as the atlas has them
+TEST(sun_shadows_the_ring_s_own_light_there) {
+    gnd::Ground g = shaded();
+    const sun_shadows::Sunless plain = sun_shadows::sunlessOf(g);
+    const size_t first = g.lightmaps.size() + 1;  // ours' mean cell between
+    g.lightmaps.resize(first + 300, g.lightmaps[1]);
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    sun_shadows::Sunless s = plain;
+    std::array<uint8_t, 64> own;
+    for (int k = 0; k < 64; ++k) own[size_t(k)] = uint8_t(120 + k);
+    sun_shadows::giveOwn(s, {uint32_t(first + 2), uint32_t(first + 290)}, {own, own});
+    std::vector<uint32_t> out(atlas.argb.size());
+    for (int row = 0; row < atlas.height; row += 3)  // in strips that cut through the cells
+        sun_shadows::sunlessRows(atlas, s, row, std::min(3, atlas.height - row),
+                                 out.data() + size_t(row) * size_t(atlas.width));
+    const auto at = [&](const std::vector<uint32_t>& a, size_t lightmap, int k) {
+        const size_t cols = size_t(atlas.width) / 8;
+        return a[(lightmap / cols * 8 + size_t(k / 8)) * size_t(atlas.width) + lightmap % cols * 8 + size_t(k % 8)];
+    };
+    size_t wrong = 0;
+    for (const size_t l : {first + 2, first + 290})
+        for (int k = 0; k < 64; ++k)
+            wrong += at(out, l, k) != ((at(atlas.argb, l, k) & 0xFFFFFFu) | uint32_t(120 + k) << 24);
+    for (const size_t l : {first + 1, first + 3, first + 289, first + 291})
+        for (int k = 0; k < 64; ++k) wrong += at(out, l, k) != at(atlas.argb, l, k);
+    CHECK_EQ(wrong, size_t(0));
+    CHECK((at(out, 1, 9) >> 24) == 200u);  // ours' as before
+}
+
 TEST(sun_shadows_the_painted_shadows_out_of_the_grounds_light) {
     const gnd::Ground g = shaded();
     const terrain::Atlas atlas = terrain::lightmapAtlas(g);

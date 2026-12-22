@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -45,7 +46,13 @@ float shadeOf(const gnd::Ground& g);
 struct Sunless {
     std::vector<uint8_t> tops;
     uint32_t lit = 255;
+    // 3.0.27-beta.46 (core/ring_light): the near ring's lightmaps beside ours with a brightness of their own here,
+    // eased to ours without its shadows - each lightmap's place in `own` (-1, or past the list: the atlas's as it is)
+    std::vector<int32_t> ownAt;
+    std::vector<std::array<uint8_t, 64>> own;
 };
+// those lightmaps' numbers and their brightness given to s
+void giveOwn(Sunless& s, const std::vector<uint32_t>& at, std::vector<std::array<uint8_t, 64>> light);
 Sunless sunlessOf(const gnd::Ground& g);
 // rows `row` .. `row + rows` of the atlas without the painted shadows, into out (the atlas's width a row)
 void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out);

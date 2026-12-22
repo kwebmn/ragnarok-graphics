@@ -22,6 +22,7 @@
 #include "core/grf/grf.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
+#include "core/ring_light.hpp"
 #include "core/ring_water.hpp"
 #include "core/outdoors.hpp"
 #include "core/outskirts.hpp"
@@ -802,6 +803,7 @@ void MapWorld::loop() {
                         // 3.0.27-beta.42 (R-B5FYPU): a town by our field (a field by our town) placed by its bridge
                         // (twinfit::bridgeFit) - its seam with ours not stitched, the cliff there of its picture
                         bool byBridge = false;
+                        std::vector<uint32_t> light;  // 3.0.27-beta.46: its cells' lightmaps as read (Piece::light)
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -877,6 +879,7 @@ void MapWorld::loop() {
                                 if (!readGame("data\\" + n.map + ".gnd", nb) ||
                                     !gnd::parse(nb.data(), nb.size(), nm.g, nwhy))
                                     continue;  // its files not here: the outskirts on that side
+                                nm.light = nearring::lightsOf(nm.g);
                                 nm.world = readGame("data\\" + n.map + ".rsw", nb) &&
                                            rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
                                 // 3.0.24-beta.159 ([view3d] real_towns): a field by our town - where its walk map
@@ -1425,8 +1428,12 @@ void MapWorld::loop() {
                                              name.c_str(), eased, modelsMoved);
                             }
                             std::vector<nearring::Piece> pieces;
-                            for (const NearMap& nm : nearMaps) pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
-                            merged = std::make_unique<nearring::Merged>(nearring::merge(ours, pieces, &oursHealed));
+                            for (const NearMap& nm : nearMaps) {
+                                pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
+                                pieces.back().light = &nm.light;
+                            }
+                            merged = std::make_unique<nearring::Merged>(
+                                nearring::merge(ours, pieces, &oursHealed, &full));
                             // 3.0.24-beta.76 (R-3YAQNJ «потрібно заповнити порожнини»): the gaps of nothing between
                             // the maps' ground filled across (not in a map hung in the sky)
                             std::vector<uint8_t> keepOpen;
@@ -1651,8 +1658,17 @@ void MapWorld::loop() {
                     own->width = full.width;
                     own->height = full.height;
                     own->zoom = full.zoom;
-                    own->atlas = terrain::lightmapAtlas(merged ? merged->g : full);  // ours first: the same places
                     own->sunless = sun_shadows::sunlessOf(full);  // 3.0.20-beta.50: for the trial of real shadows
+                    if (merged) {  // 3.0.27-beta.46 (F49): the neighbours' painted light to ours along the seams
+                        ringlight::Eased e = ringlight::ease(*merged, int(own->sunless.lit));
+                        if (e.cells)
+                            LOG_INFO("near ring: %s - the neighbours' painted light eased along the seams: %zu cells, "
+                                     "%zu of them healed or filled, %zu lightmaps (%zu another without our shadows), "
+                                     "the dark rim off %zu of ours",
+                                     name.c_str(), e.cells, e.lent, e.lightmaps, e.at.size(), e.ours);
+                        sun_shadows::giveOwn(own->sunless, e.at, std::move(e.sunless));
+                    }
+                    own->atlas = terrain::lightmapAtlas(merged ? merged->g : full);  // ours first: the same places
                     own->shade = sun_shadows::shadeOf(full);
                     own->cornerNormals = own_ground::cornerNormals(full);  // 3.0.4-beta.26: the smooth hills' light
                     // 3.0.4-beta.12: the strips between the cells, none round a patch laid by hand

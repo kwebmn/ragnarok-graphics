@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace uagfx::sun_shadows {
@@ -105,6 +106,15 @@ Sunless sunlessOf(const gnd::Ground& g) {
     return s;
 }
 
+void giveOwn(Sunless& s, const std::vector<uint32_t>& at, std::vector<std::array<uint8_t, 64>> light) {
+    s.ownAt.clear();
+    s.own = std::move(light);
+    for (size_t k = 0; k < at.size() && k < s.own.size(); ++k) {
+        if (s.ownAt.size() <= at[k]) s.ownAt.resize(size_t(at[k]) + 1, -1);
+        s.ownAt[at[k]] = int32_t(k);
+    }
+}
+
 void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out) {
     const int cols = atlas.width / 8;
     for (int y = 0; y < rows; ++y) {
@@ -116,6 +126,9 @@ void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int row
             const size_t lightmap = size_t(ay / 8) * size_t(std::max(cols, 1)) + size_t(x / 8);
             const bool top = cols > 0 && x / 8 < cols && lightmap < s.tops.size() && s.tops[lightmap];
             to[x] = top && (from[x] >> 24) < s.lit ? (from[x] & 0x00FFFFFFu) | (s.lit << 24) : from[x];
+            const int32_t own = cols > 0 && x / 8 < cols && lightmap < s.ownAt.size() ? s.ownAt[lightmap] : -1;
+            if (own >= 0)
+                to[x] = (from[x] & 0x00FFFFFFu) | uint32_t(s.own[size_t(own)][size_t(ay % 8 * 8 + x % 8)]) << 24;
         }
     }
 }

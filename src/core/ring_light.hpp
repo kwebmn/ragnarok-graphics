@@ -1,0 +1,40 @@
+// 3.0.27-beta.46 (F49, TestHD 22.12, gef_fild10's west edge in the game's own view): the light painted on the near
+// ring's ground - its cells' lightmaps - eased across the ring's seams. Each map's makers painted its trees' and
+// cliffs' shadows on its own ground to its edge: along a seam they were cut off in a straight line, ours and theirs
+// (the census of the 74 rings, neighbouring texels over 0.2 of the light apart: 23.5 % of them along our seams, 24.3 %
+// along those between two neighbours, 4.7 % inside the maps; now 0.01 % on both); and the cells healed or filled
+// between them were lit each by the one cell they took their surface from - a shadow's edge through that one drawn
+// again in each (gef_fild01's west: a dark comb)
+#pragma once
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "core/near_ring.hpp"
+
+namespace uagfx::ringlight {
+
+constexpr int kReach = 8;   // cells a seam's light is eased over, whole at the seam
+constexpr int kLent = 24;   // cells into a healed or filled patch the light of a neighbour's edge is carried
+
+struct Eased {
+    size_t cells = 0;      // the ring's cells whose light was changed
+    size_t lent = 0;       // of them healed or filled ones
+    size_t lightmaps = 0;  // the lightmaps made for them
+    size_t ours = 0;       // ours' lightmaps with the makers' black taken off their outer texels by the ring
+    // for the ground's light without ours' painted shadows ([view3d] shadows, sun_shadows::giveOwn): the lightmaps
+    // whose brightness is another there - eased to ours lit where it is painted dark - rising, and that brightness
+    std::vector<uint32_t> at;
+    std::vector<std::array<uint8_t, 64>> sunless;
+};
+
+// The merged grid's tops' light: a healed or filled cell's from the edges round its patch - a neighbour's first, else
+// ours and the land's past the ring (Merged::meanLight) -; two neighbours' along their seam to the middle of theirs;
+// the ring's outer edge to the land's; and all of it to ours along our edge. Each cell's change its seam's within
+// `cells`, less the farther (smoothstep), never past the light it is eased to; at the seam itself texel by texel. Ours'
+// drawn light stays as it is - the outer texels of its lightmaps by the ring alone, the makers' black at their map's
+// edge, take the drawn ones' beside them; a cell changed gets a surface of its own and a lightmap after all the others.
+// lit: ours' level with no shadow (sun_shadows::Sunless::lit) for `sunless`; -1: none wanted
+Eased ease(nearring::Merged& m, int lit = -1, int cells = kReach);
+
+}  // namespace uagfx::ringlight
