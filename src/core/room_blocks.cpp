@@ -15,7 +15,7 @@ struct Look {
     int run = 1;             // cells the picture runs over
     float downPerUnit = 0;   // of the picture a unit of the wall's height
     int lightmap = -1;       // the walls' lightmaps evened out: made when first laid (evenedOf)
-    std::vector<uint16_t> lit;  // the walls' own lightmaps
+    std::vector<uint32_t> lit;  // the walls' own lightmaps
     bool known() const { return texture >= 0; }
 };
 
@@ -58,13 +58,13 @@ Look lookOf(const gnd::Ground& g, const std::map<int, std::vector<Seen>>& byText
 // the look's lightmap: its walls' own brightness, each texel their mean - added to the ground's once. No colour of
 // its own (a lightmap's colour is added to the picture): from above these faces show the makers' black, and black
 // must stay black there
-uint16_t evenedOf(gnd::Ground& g, Look& look) {
-    if (look.lightmap >= 0) return uint16_t(look.lightmap);
+uint32_t evenedOf(gnd::Ground& g, Look& look) {
+    if (look.lightmap >= 0) return uint32_t(look.lightmap);
     gnd::Lightmap mean{};
     std::fill(mean.brightness, mean.brightness + 64, uint8_t(255));
     if (!look.lit.empty()) {
         uint32_t bright[64] = {};
-        for (uint16_t id : look.lit) {
+        for (const uint32_t id : look.lit) {
             const gnd::Lightmap& one = g.lightmaps[id];
             for (int i = 0; i < 64; ++i) bright[i] += one.brightness[i];
         }
@@ -73,7 +73,7 @@ uint16_t evenedOf(gnd::Ground& g, Look& look) {
     }
     g.lightmaps.push_back(mean);
     look.lightmap = int(g.lightmaps.size() - 1);
-    return uint16_t(look.lightmap);
+    return uint32_t(look.lightmap);
 }
 
 }  // namespace
@@ -196,7 +196,7 @@ Done dress(gnd::Ground& g, const rooms::Map& rooms) {
             const int room = block[size_t(y) * size_t(w) + size_t(x)];
             if (!room) continue;
             Look& look = looks[size_t(room)].known() ? looks[size_t(room)] : common;  // a room of no wall: the map's
-            const uint16_t lightmap = evenedOf(g, look);
+            const uint32_t lightmap = evenedOf(g, look);
             const float share = 1.0f / float(look.run);
             // its top: the picture's upper band (its rim) over the cells across
             gnd::Surface top;
