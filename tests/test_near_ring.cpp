@@ -2706,6 +2706,55 @@ TEST(near_ring_the_filler_risen_out_of_its_water_painted) {
     CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}, surface), size_t(0));
 }
 
+// 3.0.27-beta.49 (yuno_fild04 on TestHD 22.12 on .48: past its east and north seams its canyon went on in the
+// neighbours in a cliff's stone tiles - 8368 cells of their pits, dry, BACKSIDE.BMP, taken for a sea's floor risen out
+// of its water): a pit of the makers' own stays in its black, the floor risen beside it painted as before
+TEST(near_ring_a_neighbours_pit_stays_black) {
+    gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    fillerOn(ours, 0, 2, 90.0f);  // a chasm of ours
+    gnd::Ground a = flat(20, 20, 30.0f, "sand.bmp", 200);
+    fillerOn(a, 5, 9, 90.0f);    // its chasm
+    fillerOn(a, 14, 15, 30.0f);  // its sea's floor
+    std::vector<uint8_t> oursPits(ours.cells.size(), 0), pits(a.cells.size(), 0);
+    for (size_t i = 0; i < pits.size(); ++i) {
+        oursPits[i] = i % 20 <= 2 ? 1 : 0;
+        pits[i] = i % 20 >= 5 && i % 20 <= 9 ? 1 : 0;
+    }
+    nearring::Piece piece{&a, 40.0f, 0.0f, 0.0f};
+    piece.pits = &pits;
+    nearring::Merged m = nearring::merge(ours, {piece}, nullptr, nullptr, nullptr, &oursPits);
+    CHECK_EQ(m.pit.size(), m.g.cells.size());
+    for (int x = 0; x < 40 && m.pit.size() == m.g.cells.size(); ++x)
+        CHECK_EQ(int(m.pit[size_t(4) * size_t(m.g.width) + size_t(x)]), int(x <= 2 || (x >= 25 && x <= 29)));
+    const auto texOf = [&m](int x, int y) {
+        return m.g.textures[size_t(m.g.surfaces[size_t(at(m, x, y).top)].texture)];
+    };
+    const std::vector<float> dry(m.g.cells.size() * 4, std::nanf(""));  // no water over any of it
+    CHECK_EQ(nearring::paintRisenFiller(m, {200.0f}, dry), size_t(40));  // the floor's two columns alone
+    CHECK_EQ(texOf(27, 5), std::string("black.bmp"));
+    CHECK_EQ(texOf(34, 5), std::string("sand.bmp"));
+    CHECK_EQ(texOf(1, 5), std::string("black.bmp"));
+}
+
+// a gap between a pit and the next map's ground (or its pit): the cells filled with the pit's picture the pit's too
+TEST(near_ring_a_gap_by_a_pit_stays_black) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    gnd::Ground a = flat(20, 20, 30.0f, "sand.bmp", 200);
+    fillerOn(a, 0, 5, 90.0f);
+    std::vector<uint8_t> pits(a.cells.size(), 0);
+    for (size_t i = 0; i < pits.size(); ++i) pits[i] = i % 20 <= 5 ? 1 : 0;
+    nearring::Piece piece{&a, 48.0f, 0.0f, 0.0f};  // its first column at merged x 24: nothing at 20..23
+    piece.pits = &pits;
+    nearring::Merged m = nearring::merge(ours, {piece});
+    CHECK_EQ(nearring::fillGaps(m, 16), size_t(80));
+    const size_t row = size_t(7) * size_t(m.g.width);
+    CHECK_EQ(m.pit.size(), m.g.cells.size());
+    for (int x = 18; x < 32 && m.pit.size() == m.g.cells.size(); ++x)
+        CHECK_EQ(int(m.pit[row + size_t(x)]), int(x >= 22 && x <= 29));
+    const std::vector<float> dry(m.g.cells.size() * 4, std::nanf(""));
+    CHECK_EQ(nearring::paintRisenFiller(m, {200.0f}, dry), size_t(0));
+}
+
 namespace {
 
 // a 20 x 20 ground flat at `y` with the rows y0..y1 (south 0, north 19) 30 under it: a lake by that edge

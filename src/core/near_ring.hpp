@@ -56,6 +56,7 @@ struct Piece {
     const std::vector<uint32_t>* light = nullptr;
     // 3.0.27-beta.48 (Merged::left): its makers' filler past its lids (leftFiller), its grid's, 1 each - the land's
     const std::vector<uint8_t>* left = nullptr;
+    const std::vector<uint8_t>* pits = nullptr;  // 3.0.27-beta.49 (Merged::pit): its own pits (outskirts::pitsOf)
 };
 constexpr uint32_t kNoLight = 0xFFFFFFFFu;
 std::vector<uint32_t> lightsOf(const gnd::Ground& g);  // each cell's top's lightmap, kNoLight with none
@@ -81,6 +82,10 @@ struct Merged {
     // land past the ring, as the land takes our filler wherever it lies
     std::vector<uint8_t> left;
     bool leftAt(int x, int y) const;
+    // 3.0.27-beta.49 (yuno_fild04 on TestHD 22.12: past its seams the canyon in stone tiles - 8368 dry cells of the
+    // neighbours' chasms taken by paintRisenFiller for a sea's floor risen out of its water): the cells of the makers'
+    // own pits, ours and the neighbours' (1 a cell) - black, as the game has them; a gap filled with a pit's too
+    std::vector<uint8_t> pit;
     // 3.0.24-beta.76: this map's own cells in it (from ox, oy); the cells fillGaps filled (in `theirs` too, covers'
     // own: the outskirts leave them)
     int ourWidth = 0, ourHeight = 0;
@@ -124,10 +129,10 @@ float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>
 
 // 3.0.24-beta.62: `oursHealed` (ours' cells, 1 a healed filler's) - those of ours the ring draws (theirs and healed)
 // 3.0.27-beta.46: `file` - ours as its file has it (Merged::lent: ours' cells lit by another's by it; the same grid)
-// 3.0.27-beta.48: `oursLeft` - our filler past the lids (Merged::left)
+// 3.0.27-beta.48: `oursLeft` - our filler past the lids (Merged::left); 3.0.27-beta.49: `oursPits` (Merged::pit)
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,
              const std::vector<uint8_t>* oursHealed = nullptr, const gnd::Ground* file = nullptr,
-             const std::vector<uint8_t>* oursLeft = nullptr);
+             const std::vector<uint8_t>* oursLeft = nullptr, const std::vector<uint8_t>* oursPits = nullptr);
 // A piece's middle from ours in world units, as merge places its cells (rounded to the ground's cells) - its models'
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 // 3.0.27-beta.8 (worldplace's landing rule: a neighbour's painted border past its portal lies over ours): the owner of
@@ -492,7 +497,8 @@ size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen = {});
 // which stands out of its water after the easing and the stitch (3.0.27-beta.43: `surface` - ringwater::Waters', the
 // merged cells' corners', NaN none: out) - of a piece with no water known (levels[owner] NaN) left as it is - given the
 // nearest real picture's surface (the merged grid's cells with a top not a filler's, ours too; 8 ways, a wave a cell
-// at a time), its heights kept. Not ours, not our healed band. The cells given
+// at a time), its heights kept. Not ours, not our healed band, nor (3.0.27-beta.49) a pit's (Merged::pit). The cells
+// given
 size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::vector<float>& surface);
 // a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
 // rest 6.8 % at most - Prontera's open margin all round, pay_arche's bands 23.6 %) and, the columns and rows by its
