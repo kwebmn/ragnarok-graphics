@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <utility>
 
 namespace uagfx::mobsearch {
 namespace {
 
-const std::string kHeader = "Mob Search... ";
+// The header's words: English, and uAthena's db/lang_ua, lang_ru, lang_id and lang_ms (22.12; the other dictionaries
+// are BornRok's alone)
+const char* const kHeaders[] = {"Mob Search... ", "Пошук монстра... ", "Поиск монстра... ", "Cari Monster... "};
 
 std::string lowered(std::string s) {
     for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -30,21 +33,40 @@ bool number(const std::string& s, size_t& at, int& v) {
     return at > from;
 }
 
-}  // namespace
-
-std::optional<std::pair<std::string, std::string>> header(const std::string& line) {
-    if (line.compare(0, kHeader.size(), kHeader) != 0) return std::nullopt;
-    const std::string rest = line.substr(kHeader.size());
+// «NAME MAP» - the last word the map
+std::optional<std::pair<std::string, std::string>> nameAndMap(const std::string& rest) {
     const size_t last = rest.find_last_of(' ');
     if (last == std::string::npos || last == 0 || last + 1 >= rest.size()) return std::nullopt;
     return std::make_pair(rest.substr(0, last), rest.substr(last + 1));
 }
 
+// A map's name as the server writes it: small letters, digits, «_», «-», «@»
+bool mapName(const std::string& s) {
+    return s.size() >= 3 && s.size() <= 16 && std::all_of(s.begin(), s.end(), [](unsigned char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '@';
+    });
+}
+
+// A header under words not known: «WORDS... NAME MAP», no player's line («Name : words»)
+std::optional<std::pair<std::string, std::string>> headerByShape(const std::string& line) {
+    const size_t dots = line.find("... ");
+    if (dots == std::string::npos || dots == 0 || line.find(" : ") != std::string::npos) return std::nullopt;
+    auto h = nameAndMap(line.substr(dots + 4));
+    return h && mapName(h->second) ? h : std::nullopt;
+}
+
+}  // namespace
+
+std::optional<std::pair<std::string, std::string>> header(const std::string& line) {
+    for (const std::string words : kHeaders)
+        if (line.compare(0, words.size(), words) == 0) return nameAndMap(line.substr(words.size()));
+    return std::nullopt;
+}
+
 std::optional<Point> point(const std::string& line) {
     size_t at = 0;
-    int n = 0;
     Point p;
-    if (!number(line, at, n) || at >= line.size() || line[at] != '[') return std::nullopt;
+    if (!number(line, at, p.n) || at >= line.size() || line[at] != '[') return std::nullopt;
     ++at;
     if (!number(line, at, p.x) || at >= line.size() || line[at] != ':') return std::nullopt;
     ++at;
@@ -59,12 +81,22 @@ bool sameMap(const std::string& searched, const std::string& shown) {
 }
 
 bool Reader::line(const std::string& text, uint64_t nowMs) {
+    const std::string before = std::exchange(before_, text);
+    const uint64_t beforeAt = std::exchange(beforeAt_, nowMs);
+    fresh_ = false;
     if (const auto h = header(text)) {
         result_ = Result{h->first, h->second, {}};
-        active_ = collecting_ = true;
+        active_ = collecting_ = fresh_ = true;
         lastAt_ = nowMs;
         return true;
     }
+    if (const auto p = point(text); p && p->n == 1 && nowMs - beforeAt <= kLineGapMs && !header(before))
+        if (const auto h = headerByShape(before)) {
+            result_ = Result{h->first, h->second, {*p}};
+            active_ = collecting_ = fresh_ = true;
+            lastAt_ = nowMs;
+            return true;
+        }
     if (collecting_ && nowMs - lastAt_ <= kLineGapMs) {
         if (const auto p = point(text)) {
             result_.points.push_back(*p);
@@ -78,7 +110,8 @@ bool Reader::line(const std::string& text, uint64_t nowMs) {
 
 void Reader::clear() {
     result_ = Result{};
-    active_ = collecting_ = false;
+    active_ = collecting_ = fresh_ = false;
+    before_.clear();
 }
 
 }  // namespace uagfx::mobsearch
