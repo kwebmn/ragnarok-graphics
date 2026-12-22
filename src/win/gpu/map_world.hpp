@@ -13,6 +13,7 @@
 #include "core/grass_beds.hpp"
 #include "core/ground_heights.hpp"
 #include "core/map_axes.hpp"
+#include "core/map_reads.hpp"
 #include "core/rsw.hpp"
 #include "win/gpu/own_ground_data.hpp"
 
@@ -161,6 +162,7 @@ private:
     void loop();
     void tryAxes();
     void ask(const std::string& name);  // the loader's thread reads it
+    void askFor(mapreads::Look at);     // 3.0.27-beta.48: the map shown, for a wish told just now
 
     std::unique_ptr<Shared> shared_;  // with the loader's thread
     // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime): the next maps' pictures' mean colours by
