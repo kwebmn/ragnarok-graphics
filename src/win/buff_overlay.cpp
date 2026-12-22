@@ -141,6 +141,10 @@ void render(State& s, const std::vector<Slot>& slots, const std::vector<std::str
 
 void packet(const packets::Event& e) {
     State& s = state();
+    if (std::holds_alternative<packets::LetIn>(e)) {  // 3.0.27-beta.50: another character, of one account too
+        s.timers.clear();
+        return;
+    }
     if (!known()) return;
     const uint32_t me = own();
     if (me != s.account) {  // another character: its buffs are its own

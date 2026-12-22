@@ -58,6 +58,11 @@ bool Watch::packet(uint16_t id, const uint8_t* p, size_t size) {
         case 0x0092:
             pet_ = homun_ = -1;
             break;
+        case 0x0073: {  // 3.0.27-beta.50 (R-B3ECCR): another character - nothing of the one before it
+            const bool changed = petWas >= 0 || homunWas >= 0 || !broken_.empty();
+            *this = Watch{};
+            return changed;
+        }
         default: return false;
     }
     return pet_ != petWas || homun_ != homunWas;

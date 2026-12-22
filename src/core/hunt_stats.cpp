@@ -32,6 +32,13 @@ void Stats::reset(uint64_t now) {
     party_.clear();
 }
 
+void Stats::whose(const std::string& name, uint64_t now) {
+    if (name.empty() || name == whose_) return;
+    const bool another = !whose_.empty();
+    whose_ = name;
+    if (another) reset(now);
+}
+
 void Stats::partyHit(uint32_t account, const std::string& name, int damage, uint64_t now) {
     if (!began_) reset(now);
     if (damage <= 0) return;

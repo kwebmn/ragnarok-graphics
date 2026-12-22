@@ -66,6 +66,8 @@ bool textOf(const uint8_t* p, size_t size, size_t at, std::string& out) {
 Event parse(const uint8_t* p, size_t size) {
     if (!p || size < 2) return {};
     switch (rd16(p, 0)) {
+        case 0x0073:  // 3.0.27-beta.50
+            return size < 11 ? Event{} : Event{LetIn{}};
         case 0x0097: {
             if (size < 28) return {};
             const size_t len = rd16(p, 2);

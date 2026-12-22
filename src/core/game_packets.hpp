@@ -259,12 +259,17 @@ struct Cutin {
 struct ProduceList {
     std::vector<int> items;
 };
+
+// 3.0.27-beta.50 (R-B3ECCR): the map server's welcome, 0x0073 - a character let into the world from the characters'
+// list. It comes in the login's loop (win/packet_tap takeLogin). What is known of the character before it is not this
+// one's: the server tells what it has, not what it has not (a party, a homunculus)
+struct LetIn {};
 using Event = std::variant<std::monostate, Whisper, PartyInvite, TradeRequest, GuildInvite, FriendRequest, StatusIcon,
                            Vanish, SkillCast, Hit, PartyList, PartyMember, PartyLeft, PartyHp, PartyChat, GuildChat,
                            Chat, Status, Pickup, StatusLong, Casting, Appear, PartyPos, ActorInfo, NpcSay, NpcMenu,
                            StorageCount, ShopSign, Viewpoint, GuildPos, ActorName, RoomSign, PartyExp, ShopSold,
                            ServerList, Cutin, ProduceList, OwnChat, Announce, WhisperResult, WhisperList,
-                           AllianceAsk>;
+                           AllianceAsk, LetIn>;
 
 // A packet as the game took it, `size` bytes of it readable: one of the above, or nothing (another packet, one cut
 // short or naming more bytes than there are).

@@ -155,6 +155,15 @@ uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* pa
         itemnet::packet(id, packet);
         groundwin::packet(id, packet);
         upkeepwatch::packet(id, packet);
+        // 3.0.27-beta.50 (R-B3ECCR: «на снайпері показує Гомункула»): and the others that keep what is a character's
+        // own - the server tells the next one what it has, never that it has none (a party, spheres, walls standing)
+        groundunitswin::packet(id, packet);
+        spherewatch::packet(id, packet);
+        const packets::Event in = packets::LetIn{};
+        buffoverlay::packet(in);
+        partywin::packet(in);
+        huntwin::packet(in);
+        minimapproto::packet(in);
     }
     return id;
 }

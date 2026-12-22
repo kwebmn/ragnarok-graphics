@@ -13,7 +13,9 @@ namespace uagfx::upkeep {
 //   <type>.B 2 <unit>.L 3 <value>.L 7 - type 0 it came out, 2 its fullness (to its owner alone);
 // - the homunculus's: 0x022e <flags>.B at 26 (bit 1 put to rest, bit 2 dead) <hunger>.W at 29; 0x0230 <type>.W 2
 //   (0x200 the hunger) <unit>.L 4 <value>.L 8;
-// - 0x0080 <unit>.L <type>.B: its unit gone - not known; a map change (0x0091, 0x0092) forgets both till told again.
+// - 0x0080 <unit>.L <type>.B: its unit gone - not known; a map change (0x0091, 0x0092) forgets both till told again;
+// - 3.0.27-beta.50 (R-B3ECCR: a sniper with an alchemist's hungry homunculus): the map server's welcome (0x0073) -
+//   another character of the account - forgets everything: the server never says that this one has none.
 class Watch {
 public:
     // A packet the character got; true when something here changed

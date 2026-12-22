@@ -1988,6 +1988,11 @@ void heard(const std::string& line, unsigned long long ms) {
 
 void packet(const packets::Event& e) {
     State& s = state();
+    if (std::holds_alternative<packets::LetIn>(e)) {  // 3.0.27-beta.50: another character - of the same map too
+        s.spots.clear();
+        s.mates.clear();
+        return;
+    }
     if (const auto* v = std::get_if<packets::Viewpoint>(&e)) {  // 3.0.11-beta.201: the server's mark
         const std::pair<uint32_t, int> key{v->npc, v->id};
         if (v->type == 2 || (v->x == 0 && v->y == 0)) {
