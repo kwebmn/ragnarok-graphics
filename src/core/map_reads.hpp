@@ -9,7 +9,8 @@ namespace uagfx::mapreads {
 // asked for and how far it has come. A wish told while a map is read - its own ground, its neighbours, a town's
 // garlands - needs that map read again only when the thread has looked at the wish already: it looks at them at these
 // places, in this order. Kept under the caller's lock.
-enum class Look : uint8_t { None, Ground, FlatWalls, Eaves };
+// 3.0.27-beta.51: Snow - the ground's own hold of the snow (core/snow_hold), once the neighbours' ground is made
+enum class Look : uint8_t { None, Ground, Snow, FlatWalls, Eaves };
 
 class Reads {
   public:

@@ -177,6 +177,7 @@ public:
         takeWeather();  // 2.6.22: the map's own, or the one chosen; 3.0.25-beta.5: the season's (drawnKind)
         mistLogged_ = weatherLogged_ = false;
         mapWorld_.setMap(map);  // 2.5.1: its file - the lamps' lights
+        mapWorld_.setSnowHold(snowHoldWanted());  // 3.0.27-beta.51: told with the map, read with it
         trodden_.newMap(map);   // 3.0.25-beta.3
         if (!map.empty()) fadeStart_ = waterTime();  // 2.5.2: the world comes in from black (0.83)
         groundMap_ = groundlight::Tally{};  // 3.0.22-beta.10: the new map's ground, its light map checked anew
@@ -783,6 +784,15 @@ private:
                (winter && driftCells() ? 16 : 0);  // 3.0.25-beta.35: 16 the drifts
     }
     bool uploadTrodden();
+    // 3.0.27-beta.51 (F87, as Direct3D 12's; core/snow_hold): how much of the snow the ground holds by its own slope
+    bool snowHoldWanted() const {
+        return outdoors_ && effects_.seasons &&
+               ((effects_.seasonSnow && year_.snow > 0.0f) ||
+                (effects_.seasonGrass && (year_.dry > 0.0f || year_.lush > 0.0f)));
+    }
+    bool uploadSnowHold();
+    bool uploadCells(ID3D11Texture2D*& data, ID3D11ShaderResourceView*& srv, int& width, int& height,
+                     const float* texels, int w, int h, const char* what);
     bool grass3dWanted() const {  // 3.0.19-beta.37
         return effects_.grass && effects_.grassAmount > 0 && effects_.grass3d && grass3dVs_ && grass3dPs_ &&
                grass3dRootsPs_ &&
@@ -1105,6 +1115,11 @@ private:
     ID3D11ShaderResourceView* troddenSrv_ = nullptr;
     int troddenWidth_ = 0, troddenHeight_ = 0;
     bool troddenFailed_ = false;
+    ID3D11Texture2D* snowHoldData_ = nullptr;  // 3.0.27-beta.51
+    ID3D11ShaderResourceView* snowHoldSrv_ = nullptr;
+    int snowHoldWidth_ = 0, snowHoldHeight_ = 0;
+    uint32_t snowHoldKey_ = 0;
+    bool snowHoldFailed_ = false;
     bool trampleFailed_ = false;
     // the round shadows' middles drawn this frame, in the world; 3.0.25-beta.42: with their gaits
     std::vector<footsteps::Foot> frameFeet_;

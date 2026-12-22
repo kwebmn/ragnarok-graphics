@@ -9,12 +9,13 @@
 
 #include "core/cave_vault.hpp"
 #include "core/garlands.hpp"
-#include "core/snowdrifts.hpp"
 #include "core/grass_beds.hpp"
 #include "core/ground_heights.hpp"
 #include "core/map_axes.hpp"
 #include "core/map_reads.hpp"
 #include "core/rsw.hpp"
+#include "core/snow_hold.hpp"
+#include "core/snowdrifts.hpp"
 #include "win/gpu/own_ground_data.hpp"
 
 namespace uagfx::gpu {
@@ -144,6 +145,12 @@ public:
     void setDriftPosts(bool wanted);
     const std::vector<snowdrifts::Foot>& driftFeet() const { return driftFeet_; }
     bool driftFeetRead() const { return ready_ && driftPostsRead_; }
+    // 3.0.27-beta.51 (F87; core/snow_hold): an outdoor map's ground's own hold of the snow, ours and the neighbours' -
+    // worked out with the map while wanted (the year's snow, its grass's colour); turned on for a map read without
+    // it, the map is read again. None: not wanted, not read, not outdoors; snowHoldKey changes with it (0: none)
+    void setSnowHold(bool wanted);
+    const snowhold::Map* snowHold() const { return ready_ && !snowHold_.empty() ? &snowHold_ : nullptr; }
+    uint32_t snowHoldKey() const { return snowHold() ? reads_ : 0; }
     // 3.0.24-beta.74 (core/airships): the airship's model, read with the run's first map; null until then or unread
     const AirshipModel* airship() const { return airship_.get(); }
     // 3.0.24-beta.131 (core/vessels): the ships' and boats' models, read with the run's first map; null until then
@@ -181,6 +188,8 @@ private:
     bool eavesRead_ = false;                 // this map read with them wanted
     std::vector<snowdrifts::Foot> driftFeet_;  // 3.0.25-beta.35
     bool driftPostsWanted_ = false, driftPostsRead_ = false;
+    snowhold::Map snowHold_;  // 3.0.27-beta.51
+    bool snowHoldWanted_ = false, snowHoldRead_ = false;
     float walls_ = 0.0f;                   // 3.0.20-beta.52
     float wallsColour_[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54
     bool wallsColourKnown_ = false;

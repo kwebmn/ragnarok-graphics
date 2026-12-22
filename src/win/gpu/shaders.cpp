@@ -4467,6 +4467,35 @@ float treeCrown(float3 w) {
     return smoothstep(6.0, 10.0, h) * (1.0 - smoothstep(122.0, 126.0, h)) * (1.0 - smoothstep(reach, reach + 4.0, r));
 }
 
+// 3.0.27-beta.51 (F87; core/snow_hold): the ground at the world's xz by tex0 - a texel a cell of ours and the
+// neighbours', its corners' heights and holds; colorKey the cells across | down << 16 (0: none bound), alphaTest and
+// fogEnable twice the cell the world's 0 lies at, footprint a unit in cells. x: how much of the snow the ground holds
+// by its slope, y: whether what stands at the height y is that ground (1; a model over it, a wall's face, off the
+// grid: 0 - farther off, at z, its height less exact), z: how much of a makers' black pit it is
+float3 snowHeld(float2 xz, float y, float z) {
+    int2 cells = int2(colorKey & 0xFFFFu, colorKey >> 16);
+    float2 at = xz * footprint + float2(alphaTest, fogEnable) * 0.5;
+    int2 cell = int2(floor(at));
+    if (any(cell < 0) || any(cell >= cells)) return float3(1.0, 0.0, 0.0);
+    float2 f = at - float2(cell);
+    float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    float4 texel = tex0.Load(int3(cell, 0));
+    float4 steps = floor(texel / 256.0);
+    float4 low = texel - steps * 256.0;
+    if (steps.x >= 64000.0) return float3(1.0, 0.0, dot(low, weigh) / 127.0);  // no ground there: the land past it
+    float4 pits = step(127.5, low);
+    float4 h = steps / 8.0;
+    float range = max(max(h.x, h.y), max(h.z, h.w)) - min(min(h.x, h.y), min(h.z, h.w));
+    float off = abs(dot(h, weigh) - y) / (3.0 + 0.3 * range + 0.004 * z);
+    return float3(dot(low - pits * 128.0, weigh) / 127.0, 1.0 - smoothstep(1.0, 1.6, off), dot(pits, weigh));
+}
+
+// an octave of the snow's ragged edge on a slope: waves 1 / `often` units long, down the slope too; none where a pixel
+// spans half of one
+float snowRag(float3 w, float often, float pixel) {
+    return (valueNoise(w.xz * often + often * 13.0 + w.y * often * 0.6) - 0.5) * saturate(1.6 - pixel * often * 2.0);
+}
+
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -4536,11 +4565,43 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
     // ground) and 1.9.8's pebbles (sourceClamp.y) are gone - specks a few pixels across over every paved square.
     // 3.0.25-beta.11: .y the water's line the snow stops at (set with the snow alone)
     if (any(sourceRect > 0.0) || sourceClamp.z > 0.0 || twinY > 0.0) {
-        float3 l = bedViewAt(max(wp - int2(1, 0), int2(0, 0))), r = bedViewAt(min(wp + int2(1, 0), last));
-        float3 u = bedViewAt(max(wp - int2(0, 1), int2(0, 0))), d = bedViewAt(min(wp + int2(0, 1), last));
-        float3 n = normalize(cross(d - u, r - l));
+        // 3.0.27-beta.51 (F87: a hatch over the far slopes): past the game's far plane the depth is kept in steps of a
+        // pixel's size and more (bedDepth) - its slope by pixels farther apart there
+        int apart = 1 + int(clamp((v.z - farZ) / 300.0, 0.0, 5.0));
+        float3 l = bedViewAt(max(wp - int2(apart, 0), int2(0, 0))), r = bedViewAt(min(wp + int2(apart, 0), last));
+        float3 u = bedViewAt(max(wp - int2(0, apart), int2(0, 0))), d = bedViewAt(min(wp + int2(0, apart), last));
+        // 3.0.27-beta.51 (F87: a thin dark line along every crest): where the depth steps on one side - 1 / z runs even
+        // over a plane - the slope by the other, the ground the point lies on
+        float4 q = v.z / float4(l.z, r.z, u.z, d.z) - 1.0;
+        q = float4(wp.x < apart ? 9.0 : q.x, wp.x > last.x - apart ? 9.0 : q.y, wp.y < apart ? 9.0 : q.z,
+                   wp.y > last.y - apart ? 9.0 : q.w);  // off the picture: by the side in it
+        float3 overX = abs(q.x + q.y) > 0.004 * float(apart) ? (abs(q.x) < abs(q.y) ? v - l : r - v) : r - l;
+        float3 overY = abs(q.z + q.w) > 0.004 * float(apart) ? (abs(q.z) < abs(q.w) ? v - u : d - v) : d - u;
+        float3 n = normalize(cross(overY, overX));
         float3 nw = n.x * float3(r0, r1, r2) + n.y * float3(r3, r4, r5) + n.z * float3(r6, r7, r8);
         float up = smoothstep(0.55, 0.85, abs(nw.y));
+        // 3.0.27-beta.51 (F87; TestHD 22.12 over El Mes, Thanatos' mountain, Mjolnir's river: the snow and the
+        // season's grass on the cliffs in hard-edged triangles - each facet by its own slope): on the ground of ours
+        // and the neighbours' the snow by what it holds there (snowHeld: its corners' mean slopes, eased between
+        // them), its edge ragged, none on faces all but upright; the flat ground as it was; far off, where the depth
+        // knows no slopes, all of it. The season's grass whatever the ground's slope
+        float upSnow = up, upGrass = up, inPit = 0.0;
+        if (colorKey != 0u) {
+            float pastFrom = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);  // the far bend taken back
+            float3 held = snowHeld(w.xz, w.y - targetSize.y * pastFrom * pastFrom, v.z);
+            inPit = held.z;
+            upGrass = max(up, held.y);
+            float past = smoothstep(0.85, 1.0, v.z / farZ);
+            float slope = max(1.0 - smoothstep(0.95, 0.985, held.x), past) * held.y;
+            [branch] if (slope > 0.0) {
+                float pixel = v.z / (f0 * scale);
+                float rag = snowRag(w, 0.11, pixel) * 0.45 + snowRag(w, 0.37, pixel) * 0.35 +
+                            snowRag(w, 1.1, pixel) * 0.2;
+                float whole = smoothstep(0.60, 0.80, held.x + rag * 0.30) *
+                              lerp(smoothstep(0.08, 0.25, abs(nw.y)), 1.0, past);
+                upSnow = lerp(up, whole, slope);
+            }
+        }
         float green = saturate((col.g - max(col.r, col.b)) * 6.0);
         // on what faces up within a few units of the ground's height alone (not a crown or a roof over a path)
         float onGround = twinY > 0.0 ? 1.0 - smoothstep(4.0, 10.0, abs(w.y - cellY)) : 0.0;
@@ -4548,14 +4609,15 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // steeper slopes too (to 70 degrees; a wall none); its edges against what lies beyond (a jump in the depth)
         // a soft darker line under the snow
         float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, cellY - w.y) * saturate(sourceClamp.w) : 0.0;
-        float snowUp = max(up, smoothstep(0.3, 0.6, abs(nw.y)) * roof);
-        float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) / max(v.z, 1.0);
+        float snowUp = max(upSnow, smoothstep(0.3, 0.6, abs(nw.y)) * roof);
+        float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
+                     (max(v.z, 1.0) * float(apart));
         float eave = smoothstep(0.015, 0.05, jump) * roof;
         if (sourceRect.z > 0.0 || sourceRect.w > 0.0) {  // the grass's colour by the season
             float3 straw = float3(luma * 1.2, luma * 1.05, luma * 0.55);
             float3 c2 = lerp(col, straw, sourceRect.z * 0.7);
             c2 = lerp(c2, col * float3(0.9, 1.12, 0.88), sourceRect.w * 0.6);
-            float k = green * up;
+            float k = green * upGrass;
             o = lerp(o, c2, k / max(a + k, 1e-3));
             a = saturate(max(a, k));
         }
@@ -4697,7 +4759,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 lip = onWall * smoothstep(reach - 0.05, reach + 0.15, above) *
                       (1.0 - smoothstep(reach + 0.3, reach + 1.0, above));
                 if (climb > 0.0) {
-                    float perPixel = max(0.5 * length(d - u), 1e-3);
+                    float perPixel = max(0.5 * length(d - u) / float(apart), 1e-3);
                     int down = int(min(max(above, 0.0) / perPixel + 3.0 * sc, 80.0));
                     // 3.0.26-beta.21 (the beta.20 check 14.12, prt_fild08 179,374 on both renderers: the snow up a
                     // wall's foot in upright streaks - each column lit by the one ground pixel under it, the grass's
@@ -4716,6 +4778,9 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 cover = max(cover, max(driftCover * snowUp, climb));
             }
             cover *= 1.0 - smoothstep(0.93, 1.0, soft);  // already white (was from 0.7: the pale stones left bare)
+            // 3.0.27-beta.51 (F87: El Mes Gorge, Od Canyon's black plain a grey-violet snow field): the makers' black
+            // depths stay black, snow there only where they are lit
+            cover *= lerp(1.0, smoothstep(0.05, 0.3, soft), inPit);
             // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): none under the water - sourceRect.y its
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
             // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
@@ -4793,7 +4858,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float2 wd = normalize(float2(holeG, holeUy) + float2(1e-4, 0.0));
                 float patch = smoothstep(0.48, 0.68, valueNoise(w.xz * 0.025 + 8.8));
                 // none where a pixel spans a third of a crest (far off, the 3D view's distance)
-                float foot = 0.5 * max(length(r - l), length(d - u));
+                float foot = 0.5 * max(length(r - l), length(d - u)) / float(apart);
                 // 3.0.25-beta.44 (the owner 11.12 «1», [effects] season_road_ripples): over the packed roads and
                 // paths too (holeUz 1)
                 float keep = patch * (1.0 - smoothstep(0.2, 1.0, abs(h))) *

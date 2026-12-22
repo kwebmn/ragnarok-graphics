@@ -96,6 +96,9 @@ struct MapWorld::Shared {
     bool driftPosts = false;                       // 3.0.25-beta.35: an outdoor map's posts wanted for the drifts
     std::vector<snowdrifts::Foot> doneDriftFeet;  // and their feet
     bool doneDriftPostsWanted = false;
+    bool snowHold = false;  // 3.0.27-beta.51: an outdoor map's ground's own hold of the snow wanted
+    snowhold::Map doneSnowHold;
+    bool doneSnowHoldWanted = false;
     float doneWalls = 0.0f;                   // 3.0.20-beta.52: indoors, the walls' height by the models
     float doneWallsColour[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54: and their upper part's colour
     bool doneWallsColourKnown = false;
@@ -171,6 +174,8 @@ void MapWorld::setMap(const std::string& name) {
     eavesRead_ = false;
     driftFeet_.clear();  // 3.0.25-beta.35
     driftPostsRead_ = false;
+    snowHold_ = snowhold::Map{};  // 3.0.27-beta.51
+    snowHoldRead_ = false;
     walls_ = 0.0f;
     wallsColourKnown_ = false;
     rock_ = VaultRock{};
@@ -255,6 +260,20 @@ void MapWorld::setDriftPosts(bool wanted) {
         return;
     }
     if (!driftPostsRead_ && outdoors(shown_)) askFor(mapreads::Look::Eaves);  // read again for them
+}
+
+void MapWorld::setSnowHold(bool wanted) {
+    if (wanted == snowHoldWanted_) return;
+    snowHoldWanted_ = wanted;
+    EnterCriticalSection(&shared_->lock);
+    shared_->snowHold = wanted;
+    LeaveCriticalSection(&shared_->lock);
+    if (!wanted) {
+        snowHold_ = snowhold::Map{};
+        snowHoldRead_ = false;
+        return;
+    }
+    if (!snowHoldRead_ && outdoors(shown_)) askFor(mapreads::Look::Snow);  // read again for it
 }
 
 void MapWorld::setEaseSeams(bool wanted) {
@@ -361,6 +380,9 @@ void MapWorld::poll() {
         driftFeet_ = std::move(shared_->doneDriftFeet);  // 3.0.25-beta.35
         driftPostsRead_ = shared_->doneDriftPostsWanted && driftPostsWanted_;
         if (!driftPostsWanted_) driftFeet_.clear();
+        snowHold_ = std::move(shared_->doneSnowHold);  // 3.0.27-beta.51
+        snowHoldRead_ = shared_->doneSnowHoldWanted && snowHoldWanted_;
+        if (!snowHoldWanted_) snowHold_ = snowhold::Map{};
         walls_ = shared_->doneWalls;
         std::copy(shared_->doneWallsColour, shared_->doneWallsColour + 3, wallsColour_);
         wallsColourKnown_ = shared_->doneWallsColourKnown;
@@ -745,6 +767,25 @@ void MapWorld::loop() {
         rooms::Map roomsOfMap;           // 3.0.20-beta.57
         terrain::Mesh flatWallsMesh;     // 3.0.23-beta.8: Direct3D 11's room walls
         std::unique_ptr<OwnGround> own;  // 3.0.4-beta.10
+        // 3.0.27-beta.51 (F87): the ground's own hold of the snow (core/snow_hold), from the ground as it is drawn -
+        // the neighbours' with ours where they were read. Its wish looked at once, as late as that ground lives: told
+        // with the map's first pictures, the map is not read again for it
+        snowhold::Map hold;
+        bool holdLooked = false, holdWanted = false;
+        const auto wantHold = [&] {
+            if (!holdLooked) {
+                EnterCriticalSection(&shared_->lock);
+                shared_->reads.look(mapreads::Look::Snow);
+                holdWanted = shared_->snowHold;
+                LeaveCriticalSection(&shared_->lock);
+                holdLooked = true;
+            }
+            return holdWanted && outdoors(name);
+        };
+        const auto toldHold = [&](const char* whose) {
+            LOG_INFO("snow: %s - its ground's own hold of it by its slopes, %dx%d cells (%s)", name.c_str(),
+                     hold.width - 2 * snowhold::kMargin, hold.height - 2 * snowhold::kMargin, whose);
+        };
         if (ok) {
             const std::string gnd = win::gamefiles::Reader::realName(dir, "data\\" + name + ".gnd");  // .140
             std::vector<uint8_t> gb;
@@ -2633,6 +2674,14 @@ void MapWorld::loop() {
                         }
                     }
                     std::vector<FarMap>().swap(farMaps);  // their grounds no longer wanted
+                    if (wantHold()) {  // 3.0.27-beta.51
+                        hold = merged ? snowhold::of(merged->g, merged->pit,
+                                                     float(full.width) * 0.5f + float(merged->ox),
+                                                     float(full.height) * 0.5f + float(merged->oy))
+                                      : snowhold::of(full, own->pits, float(full.width) * 0.5f,
+                                                     float(full.height) * 0.5f);
+                        toldHold(merged ? "its neighbours' with it" : "its own");
+                    }
                     // 3.0.24-beta.129 ([view3d] one_sea): our water joined into rectangles for the 3D view (lava left
                     // the game's)
                     if (w.waterKnown && w.waterType != 4)
@@ -2764,6 +2813,20 @@ void MapWorld::loop() {
             } catch (const std::bad_alloc&) {
                 own.reset();
                 LOG_INFO("own ground: %s - no room for it in the game's memory: the game's own ground", name.c_str());
+            }
+            if (!holdLooked && wantHold() && !gfrom.empty()) try {  // 3.0.27-beta.51: no own ground made
+                gnd::Ground lite;
+                if (gnd::parse(gb.data(), gb.size(), lite, why)) {
+                    outskirts::Options filler;
+                    filler.water = w.waterKnown;
+                    filler.waterLevel = w.waterLevel;
+                    hold = snowhold::of(lite, outskirts::pitsOf(lite, filler), float(lite.width) * 0.5f,
+                                        float(lite.height) * 0.5f);
+                    toldHold("its own, the game's ground");
+                }
+            } catch (const std::bad_alloc&) {
+                hold = snowhold::Map{};
+                LOG_INFO("snow: %s - no room for its ground's own hold of it: by the picture's depth", name.c_str());
             }
             // 3.0.20-beta.53 (the owner's «делай 1-9», 8 - «трава не на камне у всех»): beta.46's rule - no grass on a
             // cell whose own texture is not green - where the own ground did not give it (it is off or was not made;
@@ -3061,6 +3124,8 @@ void MapWorld::loop() {
         shared_->doneEavesWanted = eavesWanted;
         shared_->doneDriftFeet = std::move(driftFeet);  // 3.0.25-beta.35
         shared_->doneDriftPostsWanted = driftPostsWanted;
+        shared_->doneSnowHold = std::move(hold);  // 3.0.27-beta.51
+        shared_->doneSnowHoldWanted = holdWanted;
         shared_->doneWalls = walls;
         std::copy(wallsColour, wallsColour + 3, shared_->doneWallsColour);
         shared_->doneWallsColourKnown = wallsColourKnown;
