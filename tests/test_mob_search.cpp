@@ -48,6 +48,46 @@ TEST(mob_search_reader) {
     CHECK(!r.active() && r.result().points.empty());
 }
 
+// 3.0.27-beta.53 (R-XMMV74, gld_dun03: «раніше відображався моб на карті точкою … зараз щось нема вже пара днів»): since
+// 02.12 uAthena says its own chat lines in the player's language (db/lang_*.txt; for the game's clients the Ukrainian,
+// the Russian, the Indonesian and the Malay ones) - the same answer under other words
+TEST(mob_search_in_the_players_language) {
+    for (const char* words : {"Mob Search... ", "Пошук монстра... ", "Поиск монстра... ", "Cari Monster... "}) {
+        const auto h = mobsearch::header(std::string(words) + "Golden Thief Bug prt_sewb4");
+        CHECK(h && h->first == "Golden Thief Bug" && h->second == "prt_sewb4");
+        mobsearch::Reader r;
+        CHECK(r.line(std::string(words) + "Maya gld_dun03", 1000) && r.fresh());
+        CHECK(r.active() && r.result().what == "Maya" && r.result().map == "gld_dun03");
+        CHECK(r.line(" 1[ 41:122] Maya", 1010) && !r.fresh());
+        CHECK(r.result().points.size() == 1 && r.result().points[0].x == 41 && r.result().points[0].y == 122);
+        CHECK(r.line(std::string(words) + "Poring gld_dun03", 5000) && r.fresh());  // nothing found: the marks before gone
+        CHECK(r.active() && r.result().points.empty());
+    }
+}
+
+// Words not known here (another dictionary, the ones here worded anew): the answer by its shape - a line that ends with
+// a map's name and the first monster's line right after it
+TEST(mob_search_under_words_not_known) {
+    mobsearch::Reader r;
+    CHECK(!r.line("Busca de monstro... Golden Thief Bug prt_sewb4", 1000) && !r.active());
+    CHECK(r.line(" 1[123: 45] Golden Thief Bug", 1010) && r.fresh());
+    CHECK(r.active() && r.result().what == "Golden Thief Bug" && r.result().map == "prt_sewb4");
+    CHECK(r.line(" 2[  7:200] Golden Thief Bug", 1020) && !r.fresh());
+    CHECK_EQ(int(r.result().points.size()), 2);
+    // no search: a player's words before it, no map's name at the line's end, not the first of a list, long after
+    const auto none = [](const char* before, const char* line, uint64_t after) {
+        mobsearch::Reader n;
+        n.line(before, 1000);
+        return !n.line(line, 1000 + after) && !n.active();
+    };
+    CHECK(none("Bob : let us go to... prt_sewb4", " 1[123: 45] Poring", 10));
+    CHECK(none("Busca de monstro... Poring Prontera", " 1[123: 45] Poring", 10));
+    CHECK(none("Busca de monstro... Poring prt_sewb4", " 2[123: 45] Poring", 10));
+    CHECK(none("Busca de monstro... Poring prt_sewb4", " 1[123: 45] Poring", 9000));
+    // a player's line that looks like one leaves the marks shown as they are
+    CHECK(!r.line("Bob : 1[123: 45] Poring", 1500) && r.active() && r.result().points.size() == 2);
+}
+
 // The map's name as the game keeps it (with its .rsw or .gat, any case) is the search's map
 TEST(mob_search_same_map) {
     CHECK(mobsearch::sameMap("prt_fild08", "prt_fild08"));

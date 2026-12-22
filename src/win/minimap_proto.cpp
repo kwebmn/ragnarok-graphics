@@ -1977,8 +1977,8 @@ bool following(std::string& target, bool& walk) {
 void heard(const std::string& line, unsigned long long ms) {
     State& s = state();
     const size_t before = s.found.result().points.size();
-    const bool fresh = line.compare(0, 14, "Mob Search... ") == 0;
     if (!s.found.line(line, ms)) return;
+    const bool fresh = s.found.fresh();
     if (fresh) LOG_INFO("minimap: @mobsearch «%s» on %s", s.found.result().what.c_str(), s.found.result().map.c_str());
     if (s.found.result().points.size() != before || fresh) {
         s.othersKey.clear();
