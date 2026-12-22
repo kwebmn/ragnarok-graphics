@@ -47,8 +47,9 @@ Season seasonOf(const std::string& map, int month) {
 
 bool evergreen(const std::string& map) {
     // 3.0.25-beta.4: Einbroch and Lighthalzen off the list - the climate table's normal winter (and autumn's crowns)
+    // 3.0.27-beta.48: the turtles' jungle island; Arunafeltz' guild land, among Veins' fields on the world map
     static const char* const kEvergreen[] = {"moc", "morocc", "ve_", "veins", "cmd", "comodo", "um_", "umbala",
-                                             "bra", "dew", "mal", "ayo", "nif", "gl_", "glast"};
+                                             "bra", "dew", "mal", "ayo", "nif", "gl_", "glast", "tur_", "aru"};
     for (const char* p : kEvergreen)
         if (startsWith(map, p)) return true;
     return false;
