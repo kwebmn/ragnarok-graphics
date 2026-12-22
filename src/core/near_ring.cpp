@@ -359,7 +359,11 @@ bool Merged::leftAt(int x, int y) const {
 landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken) {
     std::vector<uint8_t> fillers;  // the pictures' names asked once
     for (const std::string& name : m.g.textures) fillers.push_back(outskirts::fillerTexture(name) ? 1 : 0);
-    return [&m, &ourTaken, fillers = std::move(fillers)](int x, int y, landrim::Cell& out) {
+    std::vector<int16_t> map(m.owner);  // a gap's cells 0, ours 1, the neighbours' from 2 on
+    int maps = 2;
+    for (int16_t& of : map) of = int16_t(of + 2), maps = std::max(maps, of + 1);
+    return [&m, &ourTaken, fillers = std::move(fillers), cliffs = landrim::cliffPictures(m.g, map, maps),
+            pictures = m.g.textures.size()](int x, int y, landrim::Cell& out) {
         const int mx = x + m.ox, my = y + m.oy;
         if (!m.has(mx, my) || m.leftAt(mx, my)) return false;
         const size_t at = size_t(my) * size_t(m.g.width) + size_t(mx);
@@ -371,6 +375,8 @@ landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken) {
             if (ours < ourTaken.size() && ourTaken[ours]) return false;
         }
         if (!landrim::cellOf(m.g, at, out)) return false;
+        const size_t cliff = (at < m.owner.size() ? size_t(m.owner[at] + 2) : 0) * pictures + size_t(out.texture);
+        out.cliff = cliff < cliffs.size() && cliffs[cliff];
         return size_t(out.texture) >= fillers.size() || !fillers[size_t(out.texture)];
     };
 }

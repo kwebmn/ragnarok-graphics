@@ -1896,11 +1896,14 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     // takes, the makers' pits and any other in their filler's picture (a sea's bed)
     std::vector<uint8_t> fillers;
     for (const std::string& name : g.textures) fillers.push_back(fillerTexture(name) ? 1 : 0);
+    const std::vector<uint8_t> cliffs = o.shown ? std::vector<uint8_t>{} : landrim::cliffPictures(g);
     const landrim::Shown shownOwn = [&](int x, int y, landrim::Cell& out) {
         if (x < 0 || y < 0 || x >= g.width || y >= g.height || plan.covered(x, y)) return false;
         const size_t at = size_t(y) * size_t(g.width) + size_t(x);
         if (o.pits && at < o.pits->size() && (*o.pits)[at]) return false;
-        return landrim::cellOf(g, at, out) && !(size_t(out.texture) < fillers.size() && fillers[size_t(out.texture)]);
+        if (!landrim::cellOf(g, at, out)) return false;
+        out.cliff = size_t(out.texture) < cliffs.size() && cliffs[size_t(out.texture)];
+        return size_t(out.texture) >= fillers.size() || !fillers[size_t(out.texture)];
     };
     // two places of the lightmaps' atlas in one light as the eye sees it
     const auto alike = [&atlas](const float a[2], const float b[2]) {
