@@ -168,6 +168,7 @@ int main(int argc, char** argv) {
     ask.w = width, ask.h = width * 384 / 4096;
     ask.haze = horizon::climateOf(horizon::climateRegion(map, "")).haze;
     if (const char* cut = std::getenv("RH_NEARCUT")) ask.nearCut = float(std::atof(cut));  // the near ring's (log)
+    ask.worldSea = !std::getenv("RH_NOWORLDSEA");
     realhz::Strip s;
     realhz::BakeStats st;
     const unsigned threads = std::max(1u, std::thread::hardware_concurrency() / 2);

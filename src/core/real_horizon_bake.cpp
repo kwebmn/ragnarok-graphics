@@ -11,6 +11,7 @@
 
 #include "core/gnd.hpp"
 #include "core/near_ring.hpp"
+#include "core/outskirts.hpp"
 #include "core/own_models.hpp"
 #include "core/pack_source.hpp"
 #include "core/real_horizon_edges.hpp"
@@ -18,6 +19,7 @@
 #include "core/real_horizon_texture.hpp"
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
+#include "core/world_ocean.hpp"
 
 namespace uagfx::realhz {
 namespace {
@@ -123,8 +125,22 @@ struct Ours {
     float level = 0.0f, eyeY = 0.0f, seaY = 0.0f, landY = 0.0f;
     float halfX = 0.0f, halfZ = 0.0f;  // its own place (world units from its middle): the game draws it
     bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap)
+    bool shores = false;  // 3.0.27-beta.48: wetShores
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
+
+// 3.0.27-beta.48: whether the sea comes up to a map's edge as the land past it in 3D takes it (core/outskirts) - its
+// makers' dry filler round it no ground: an island in their frame (tur_dun01, two cells of it 43 over the sea)
+bool wetShores(const gnd::Ground& g, const rsw::World& w) {
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = w.waterLevel;
+    gnd::Ground bare = g;
+    for (int j = 0; j < g.height; ++j)
+        for (int i = 0; i < g.width; ++i)
+            if (outskirts::fillerCell(g, o, i, j)) bare.cells[size_t(j) * size_t(g.width) + size_t(i)].top = -1;
+    return nearring::seaMap(bare, w.waterLevel);
+}
 
 bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     std::vector<uint8_t> bytes;
@@ -136,6 +152,7 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     const bool wet = kept.file("data\\" + map + ".rsw", bytes) &&
                      rsw::parse(bytes.data(), bytes.size(), w, error) && w.waterKnown;
     o.sea = wet && nearring::seaMap(g, w.waterLevel);  // 3.0.24-beta.70
+    o.shores = wet && wetShores(g, w);
     const FarMesh ground = groundOf(g, nullptr);  // all its cells: the level, the low tenth
     if (ground.v.empty()) return false;
     o.halfX = float(g.width) * g.zoom * 0.5f, o.halfZ = float(g.height) * g.zoom * 0.5f;
@@ -156,10 +173,16 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     o.seaY = under * 50 > ys.size() ? w.waterLevel : ys[ys.size() * 9 / 10] + kSeaOver;
     o.landY = o.seaY + kSeaOver;
     // its colour: the most common ground at its edge (3.0.24-beta.59: a town's grass outside its walls, not its
-    // cobbles) that is not the void, in its cells' mean tint; else its most common ground's
+    // cobbles) that is not the void, in its cells' mean tint; else its most common ground's. 3.0.27-beta.48: the
+    // makers' dark paint left out of the tint (outskirts::kDarkMost: Moscovia's edge, Odin's temples' - a black land
+    // along the horizon): the edge's other cells, a tenth of them or more, else the whole map's
     constexpr int kEdge = 12;
     std::map<int, size_t> atEdge, all;
-    std::map<int, double> tintSum;
+    struct Tint {
+        double sum = 0.0;
+        size_t n = 0;
+    };
+    std::map<int, Tint> edgeTint, allTint;
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
@@ -167,11 +190,13 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
             const gnd::Surface& s = g.surfaces[size_t(c.top)];
             if (s.texture < 0 || size_t(s.texture) >= g.textures.size()) continue;
             ++all[s.texture];
-            if (i >= kEdge && j >= kEdge && i < g.width - kEdge && j < g.height - kEdge) continue;
-            ++atEdge[s.texture];
-            const float lum =
-                (float((s.color >> 16) & 255) + float((s.color >> 8) & 255) + float(s.color & 255)) / 765.0f;
-            tintSum[s.texture] += double(lum * lum);
+            const bool edge = i < kEdge || j < kEdge || i >= g.width - kEdge || j >= g.height - kEdge;
+            if (edge) ++atEdge[s.texture];
+            const uint32_t r = (s.color >> 16) & 255, gr = (s.color >> 8) & 255, b = s.color & 255;
+            if (std::max({r, gr, b}) <= outskirts::kDarkMost) continue;
+            const float lum = float(r + gr + b) / 765.0f;
+            for (Tint* t : {&allTint[s.texture], edge ? &edgeTint[s.texture] : nullptr})
+                if (t) t->sum += double(lum * lum), ++t->n;
         }
     for (const std::map<int, size_t>* counts : {&atEdge, &all}) {
         std::vector<std::pair<size_t, int>> order;
@@ -185,8 +210,10 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
             int index = -1;
             float rgb[3];
             if (!kept.texture(g.textures[size_t(texture)], index, rgb) || rgb[0] + rgb[1] + rgb[2] < 0.0036f) continue;
-            const float tint = counts == &atEdge && n > 0 ? float(tintSum[texture] / double(n)) : 1.0f;
-            for (int k = 0; k < 3; ++k) o.albedo[k] = rgb[k] * tint;
+            const Tint& near = edgeTint[texture];
+            const Tint& tint = counts == &atEdge && near.n * 10 >= n ? near : allTint[texture];
+            const float by = tint.n > 0 ? float(tint.sum / double(tint.n)) : 1.0f;
+            for (int k = 0; k < 3; ++k) o.albedo[k] = rgb[k] * by;
             return true;
         }
     }
@@ -200,6 +227,7 @@ struct Loaded {
     rsw::World w;
     bool ground = false, world = false;
     bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap) - the gaps beside it sea
+    bool shores = false;  // 3.0.27-beta.48: wetShores
 };
 
 // `count` neighbours' files from `from` on: read here, one at a time, parsed through `run`; those in `left` left out
@@ -218,6 +246,7 @@ std::vector<Loaded> load(Kept& kept, const std::vector<Neighbour>& ns, size_t fr
         l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
         l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
         l.sea = l.ground && l.world && l.w.waterKnown && nearring::seaMap(l.g, l.w.waterLevel);  // .24-b70
+        l.shores = l.ground && l.world && l.w.waterKnown && wetShores(l.g, l.w);
         l.gndBytes = {}, l.rswBytes = {};
     });
     return loaded;
@@ -336,14 +365,15 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     // rule, the owner 29.11 01:20: «если дыра листа рядом с морской картой, рисовать там море»): the maps on the sheet
     // round this one (the ground's cells, a tenth of a world unit; ours first) and whether each is a sea's - the land
     // under the gaps drawn last (the strip keeps depth: the gaps alone), the sea in the holes by a sea's map
-    std::vector<nearring::Box> maps;
+    std::vector<nearring::Box> maps, lands;  // lands: 3.0.27-beta.48 - the painted sea kept off those with dry shores
     constexpr float kCell = 10.0f;  // world units a cell of the maps' ground
-    const auto boxOf = [&](float x0, float z0, float x1, float z1, bool sea) {
+    const auto boxOf = [&](float x0, float z0, float x1, float z1, bool sea, bool shores) {
         maps.push_back({{int(std::floor(x0 / kCell)), int(std::floor(z0 / kCell)), int(std::ceil(x1 / kCell)),
                          int(std::ceil(z1 / kCell))},
                         sea});
+        lands.push_back({maps.back().r, shores});
     };
-    boxOf(-ours.halfX, -ours.halfZ, ours.halfX, ours.halfZ, ours.sea);
+    boxOf(-ours.halfX, -ours.halfZ, ours.halfX, ours.halfZ, ours.sea, ours.shores);
     // 3.0.24-beta.82 (the desktop check 29.11, morocc looking south: moc_fild12's part past the cut's box hung over the
     // bent 3D world as thin dark lines): with the near ring drawn in 3D its fields left out of the strip whole - still
     // read, their places on the sheet for the gaps' sea
@@ -380,7 +410,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
                 const float x = ns[g0 + i].dx * kUnitsPerCell, z = ns[g0 + i].dz * kUnitsPerCell;
                 const float hx = float(loaded[i].g.width) * loaded[i].g.zoom * 0.5f;
                 const float hz = float(loaded[i].g.height) * loaded[i].g.zoom * 0.5f;
-                boxOf(x - hx, z - hz, x + hx, z + hz, loaded[i].sea);
+                boxOf(x - hx, z - hz, x + hx, z + hz, loaded[i].sea, loaded[i].shores);
             }
         std::vector<FarMesh> built(count);
         runAll(run, count,
@@ -406,10 +436,18 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     }
     if (!stats.stopped) {
         const Clock::time_point d0 = Clock::now();
-        bool anySea = false;
+        bool anySea = ask.worldSea;
         for (const nearring::Box& b : maps) anySea = anySea || b.sea;
-        const std::function<float(float, float)> seaAt = [&maps](float x, float z) {
-            return nearring::holeSea(maps, int(std::floor(x / kCell)), int(std::floor(z / kCell)));
+        // 3.0.27-beta.48 (over the open sea at alb2trea and Izlude an olive strip of land along the horizon): and where
+        // the world map's painting has its open sea, past the lands' maps - as the land past the ring in 3D
+        const worldmap::Tile* tile = worldmap::tileOf(sheet, ask.map);
+        const float tileX = float(tile->l) + 0.5f * float(tile->w), tileY = float(tile->t) + 0.5f * float(tile->h);
+        constexpr float kPx = kStepPx / (kCellsPerStep * kUnitsPerCell);  // the sheet's pixels a world unit
+        const std::function<float(float, float)> seaAt = [&](float x, float z) {
+            const int cx = int(std::floor(x / kCell)), cz = int(std::floor(z / kCell));
+            const bool painted = ask.worldSea && worldmap::ocean(tileX + x * kPx, tileY - z * kPx);  // its y down
+            const float open = painted ? nearring::pastMaps(lands, cx, cz) : 0.0f;
+            return open < 1.0f ? std::max(open, nearring::holeSea(maps, cx, cz)) : open;
         };
         draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr, ours.seaY),
              ours.eyeY, ask.haze, run);

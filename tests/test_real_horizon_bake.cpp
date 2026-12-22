@@ -1,8 +1,10 @@
 // 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 5): the real horizon's bake from the game's
 // files - each neighbour where the sheet puts it (east at u 0, north at u 0.25), one with no files skipped, the land
 // under the gaps in this map's own colour, a stop between neighbours, the same bytes whatever the threads
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -403,4 +405,80 @@ TEST(real_horizon_bake_the_sea_by_a_map_with_none) {
     CHECK_EQ(st.read, 2);
     CHECK(sea(at(s, 0.0f, -0.016f)));  // 32 under the eye, 2000 off
     CHECK_EQ(floating(s, 0, s.w), 0);  // nor a slit between it and the land past it
+}
+
+// 3.0.27-beta.48 (TestHD 22.12 at alb2trea looking south, Izlude looking east: over the open sea a flat olive strip of
+// land along the horizon - the gaps by a land's map its land, however far out in the sea): where the world map's
+// painting has its open sea (worldmap::ocean) the horizon has it too
+TEST(real_horizon_bake_the_world_maps_open_sea) {
+    World w = world();
+    // alb2trea's tile, the open sea east and south of it; a land's map on it east, another on the mainland west
+    w.sheet.w = 1396, w.sheet.h = 1009;
+    w.sheet.world = {{"here", 1101, 907, 58, 58}, {"east_fild01", 1159, 907, 58, 58},
+                     {"north_fild02", 1043, 907, 58, 58}};
+    BakeAsk a = askOf();
+    Strip s;
+    BakeStats st;
+    a.worldSea = false;
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    const auto land = [](const uint8_t* t) { return t[3] == 255 && t[1] > 2 * t[0] && t[1] > 2 * t[2]; };  // green
+    CHECK(land(at(s, 0.0f, -0.006f)) && land(at(s, 0.75f, -0.006f)) && land(at(s, 0.5f, -0.006f)));
+    a.worldSea = true;
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    CHECK(sea(at(s, 0.0f, -0.006f)));   // past the east field, about 1130 cells off
+    CHECK(sea(at(s, 0.75f, -0.006f)));  // south: off the painting its edge's
+    CHECK(sea(at(s, 0.75f, -0.02f)));
+    CHECK(land(at(s, 0.5f, -0.006f)));  // west the mainland, 933 of its pixels
+    CHECK(red(at(s, 0.0f, -0.015f)));   // the maps' own ground over it
+    // an island's map in it (tur_dun01 from Alberta: a green round of land about it on the sea) - its makers' dry frame
+    // two cells round it, its bed past that: none of the land the sea is kept off
+    World isle = w;
+    isle.sheet.world = {{"here", 1101, 907, 58, 58}, {"isle_dun01", 1190, 907, 58, 58},
+                        {"north_fild02", 1043, 907, 58, 58}};
+    std::string frame = gndTwo(100, 100, "r.bmp", "backside.bmp", 2);
+    const size_t cells = frame.size() - 100 * 100 * 28;
+    for (int j = 0; j < 100; ++j)
+        for (int i = 0; i < 100; ++i)
+            for (int k = 0; k < 4; ++k) {
+                const int in = std::min({i, j, 99 - i, 99 - j});
+                const float y = in < 2 ? -60.0f : in < 40 ? 80.0f : 0.0f;  // the frame, the sea's bed, the island
+                std::memcpy(&frame[cells + size_t(j * 100 + i) * 28 + size_t(k) * 4], &y, sizeof y);
+            }
+    isle.files["data\\isle_dun01.gnd"] = frame;
+    isle.files["data\\isle_dun01.rsw"] = rswOf(45.0f);
+    isle.files["data\\texture\\backside.bmp"] = bmpOf(0xFF000000u);
+    CHECK(bake(isle.sheet, a, isle.reader(), nullptr, nullptr, s, st));
+    CHECK_EQ(st.read, 2);
+    int shore = 0;  // the columns by the island, all the rows from the near sea to the far
+    for (int x = -60; x <= 60; ++x)
+        for (float rise = -0.02f; rise < -0.004f; rise += 0.0005f)
+            shore += land(at(s, float((x + s.w) % s.w) / float(s.w), rise)) ? 1 : 0;
+    CHECK_EQ(shore, 0);
+    // inland none of it, wherever one looks
+    w.sheet.world = {{"here", 780, 500, 58, 58}, {"east_fild01", 838, 500, 58, 58}, {"north_fild02", 780, 442, 58, 58}};
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    for (const float u : {0.1f, 0.4f, 0.5f, 0.6f, 0.75f}) CHECK(land(at(s, u, -0.012f)));
+}
+
+// 3.0.27-beta.48 (Moscovia, Odin's temples: the land along their horizon all but black): the makers paint a map's
+// ground dark by its edge - the land past it its ground's own colour, as the land past the ring in 3D has it
+TEST(real_horizon_bake_the_makers_dark_paint_at_the_edge) {
+    World w = world();
+    const BakeAsk a = askOf();
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    const std::array<int, 3> usual = {at(s, 0.5f, -0.02f)[0], at(s, 0.5f, -0.02f)[1], at(s, 0.5f, -0.02f)[2]};
+    CHECK(usual[1] > 60);
+    std::string dark = gndTwo(40, 40, "g.bmp", "g.bmp", 13);  // the outer 13 cells of its one picture in #202020
+    const size_t colour = dark.size() - 40 * 40 * 28 - 4;
+    for (size_t k = 0; k < 3; ++k) dark[colour + k] = char(0x20);
+    w.files["data\\here.gnd"] = dark;
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    for (size_t k = 0; k < 3; ++k) CHECK(std::abs(int(at(s, 0.5f, -0.02f)[k]) - usual[k]) <= 2);
+    // a map painted dark all over: its picture's own colour
+    w.files["data\\here.gnd"] = gndTwo(40, 40, "g.bmp", "g.bmp", 20);
+    for (size_t k = 0; k < 3; ++k) w.files["data\\here.gnd"][colour + k] = char(0x20);
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    for (size_t k = 0; k < 3; ++k) CHECK(std::abs(int(at(s, 0.5f, -0.02f)[k]) - usual[k]) <= 2);
 }

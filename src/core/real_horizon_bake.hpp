@@ -27,6 +27,9 @@ struct BakeAsk {
     // 3.0.24-beta.61 (the near ring): world units past this map within which its neighbours are drawn in 3D - their
     // land and models left out of the strip (0: none drawn so)
     float nearCut = 0.0f;
+    // 3.0.27-beta.48 ([view3d] world_sea): the gaps between the maps and the land past them the open sea where the
+    // world map's painting has it (worldmap::ocean) - past the lands' maps (nearring::pastMaps)
+    bool worldSea = true;
 };
 
 struct BakeStats {

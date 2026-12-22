@@ -141,17 +141,18 @@ bool keep(const std::string& gameDir, const std::string& path, const std::string
 
 bool HorizonBaker::Ask::operator==(const Ask& o) const {
     return map == o.map && gameDir == o.gameDir && region == o.region && k == o.k && w == o.w && h == o.h &&
-           mapRadius == o.mapRadius && axisX == o.axisX && axisZ == o.axisZ && nearCut == o.nearCut;
+           mapRadius == o.mapRadius && axisX == o.axisX && axisZ == o.axisZ && nearCut == o.nearCut &&
+           worldSea == o.worldSea;
 }
 
 std::string HorizonBaker::Ask::text() const {
     char s[96];
     std::snprintf(s, sizeof s, " %.2f %dx%d %.0f %d %d %.0f", double(k), w, h, double(mapRadius), axisX, axisZ,
                   double(nearCut));
-    return map + " " + region + s;
+    return map + " " + region + s + (worldSea ? "" : " land");
 }
 
-HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks,
+HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks, bool worldSea,
                              const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
                              const rsw::World* world, float nearCut) {
     HorizonBaker::Ask a;
@@ -167,6 +168,7 @@ HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir,
     a.axisX = axes.known() ? axes.x : 1;
     a.axisZ = axes.known() ? axes.z : 1;
     a.nearCut = std::max(0.0f, nearCut);
+    a.worldSea = worldSea;
     return a;
 }
 
@@ -283,6 +285,7 @@ void HorizonBaker::loop() {
         if (!ns.empty()) {
             std::vector<std::string> stamps{stampOf(*files, a.map)};
             if (a.nearCut > 0.0f) stamps.push_back("near " + std::to_string(int(a.nearCut)));  // 3.0.24-beta.61
+            if (!a.worldSea) stamps.push_back("no world sea");  // 3.0.27-beta.48
             for (const realhz::Neighbour& n : ns) stamps.push_back(stampOf(*files, n.map));
             const std::string key = realhz::cacheKey(realhz::kBakeVersion, a.k, fnv(sheetText), stamps, a.w, a.h);
             if (cached(path, key, strip)) {
@@ -296,6 +299,7 @@ void HorizonBaker::loop() {
                 b.w = a.w, b.h = a.h;
                 b.haze = horizon::climateOf(a.region).haze;
                 b.nearCut = a.nearCut;
+                b.worldSea = a.worldSea;
                 const realhz::ReadFile read = [&files](const std::string& e, std::vector<uint8_t>& out) {
                     return files->read(e, out);
                 };
