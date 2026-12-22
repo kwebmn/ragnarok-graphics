@@ -26,7 +26,9 @@ bool outdoors(const std::string& map) {
         "pay_gld",  "alde_gld",  "prt_gld",   "sch_gld",   "te_alde_gld", "te_prt_gld", "odin_tem01",
         "odin_tem02", "odin_tem03", "prt_monk", "job_monk", "tur_dun03", "yggdrasil01", "pvp_y_1-3", "pvp_y_2-3",
         "pvp_y_3-3", "pvp_y_4-3", "pvp_y_5-3", "pvp_y_6-3", "pvp_y_7-3", "pvp_y_8-3", "pvp_flo", "poring_w01",
-        "poring_w02", "p_track01", "p_track02"};
+        "poring_w02", "p_track01", "p_track02",
+        // 3.0.27-beta.48 (TestHD 22.12: a black sky over Rachel's temple garden in the 3D view): the world map's others
+        "ra_temple", "moc_ruins", "tur_dun01", "aru_gld", "nameless_n", "nameless_i", "dicastes01", "dicastes02"};
     for (const char* o : kOpen)
         if (map == o) return true;
     static const char* const kIndoors[] = {"_in", "dun", "@", "cas", "gld", "tower", "pvp", "arena", "que_", "job",
@@ -54,8 +56,8 @@ float floorShine(const std::string& map) {
     static const char* const kSmooth[] = {
         "prt_castle", "prt_church", "prtg_cas", "payg_cas", "gefg_cas", "aldeg_cas", "schg_cas", "arug_cas",
         "nguild_",    "gl_cas",     "gl_church", "gl_knt",  "gl_in",    "c_tower",   "alde_dun", "tha_t",
-        "lhz_dun",    "lhz_in",     "kh_dun",   "kh_kiehl", "kh_rossi", "kh_vila",   "ra_temple", "ra_temin",
-        "ra_temsky",  "ra_san",     "ice_dun",  "xmas_dun", "jupe_core", "juperos_",
+        "lhz_dun",    "lhz_in",     "kh_dun",   "kh_kiehl", "kh_rossi", "kh_vila",   "ra_temin",  "ra_temsky",
+        "ra_san",     "ice_dun",    "xmas_dun", "jupe_core", "juperos_",
         // 3.0.24-beta.143: the server's maps the client has by ra_san04's and ra_temsky's files (data\resnametable.txt)
         "que_san04",  "que_temsky"};
     for (const char* k : kSmooth)

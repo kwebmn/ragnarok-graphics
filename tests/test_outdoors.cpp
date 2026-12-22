@@ -1,5 +1,6 @@
 #include "core/outdoors.hpp"
 #include "core/cave_vault.hpp"
+#include "core/climate.hpp"
 #include "core/sound_place.hpp"
 #include "core/living.hpp"
 #include "test.hpp"
@@ -131,4 +132,33 @@ TEST(outdoors_the_towns_by_name) {
     CHECK(!town("prt_in"));
     CHECK(!town("pay_dun00"));
     CHECK(!town(""));
+}
+
+// 3.0.27-beta.48 (TestHD 22.12: Rachel's temple garden in the 3D view under a black sky in broad day, nothing past its
+// walls): open maps the name rule took for a roof, all but Nameless Island's day and El Dicastes on the world map's
+// sheet - no word of a field in their names, «dun» or «gld» in some
+TEST(outdoors_the_open_maps_of_the_world_map) {
+    for (const char* m : {"ra_temple", "moc_ruins", "tur_dun01", "aru_gld", "nameless_n", "nameless_i", "dicastes01",
+                          "dicastes02"})
+        CHECK(outdoors(m));
+    for (const char* m : {"ra_temin", "ra_temsky", "tur_dun02", "nameless_in", "dic_in01", "arug_cas01", "moc_pryd01",
+                          "gld_dun01", "aru_in01"})
+        CHECK(!outdoors(m));
+    CHECK(floorShine("ra_temple") == 0.0f);  // stone walks: the rain decides there
+    CHECK(floorShine("ra_temin") == 1.0f);
+    // the turtles' jungle and the guilds' land among Veins' fields have no winter; the temple has Rachel's
+    CHECK(climate::of("tur_dun01") == climate::Winter::None);
+    CHECK(climate::of("aru_gld") == climate::Winter::None);
+    CHECK(climate::of("ra_temple") == climate::of("rachel"));
+}
+
+// 3.0.27-beta.48: an open map with «dun» or «gld» in its name answers as a field, not as a cave
+TEST(outdoors_the_open_maps_sound) {
+    for (const char* m : {"tur_dun01", "izlu2dun", "mosk_dun01", "aru_gld", "pay_gld", "prt_gld"})
+        CHECK(uagfx::sound::roomOf(m) == uagfx::sound::Room::Open);
+    CHECK(uagfx::sound::roomOf("ein_fild01") == uagfx::sound::Room::Open);  // «in_» in it: a room
+    CHECK(uagfx::sound::roomOf("ra_temple") == uagfx::sound::Room::Town);  // its walls
+    for (const char* m : {"tur_dun02", "gld_dun01", "pay_dun01", "comodo"})
+        CHECK(uagfx::sound::roomOf(m) == uagfx::sound::Room::Cave);
+    CHECK(uagfx::sound::roomOf("arug_cas01") == uagfx::sound::Room::Indoor);
 }
