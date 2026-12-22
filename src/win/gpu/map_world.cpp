@@ -28,6 +28,7 @@
 #include "core/ring_colour.hpp"
 #include "core/ring_light.hpp"
 #include "core/ring_slopes.hpp"
+#include "core/ring_stands.hpp"
 #include "core/ring_water.hpp"
 #include "core/seam_rim.hpp"
 #include "core/outdoors.hpp"
@@ -921,6 +922,7 @@ void MapWorld::loop() {
                         // 3.0.27-beta.54 (core/ring_slopes): its corners before the first ease, its cells under a house
                         ringslopes::Heights makers;
                         std::vector<uint8_t> houses;
+                        std::vector<float> madeY;  // 3.0.27-beta.55: its models' heights then (core/ring_stands)
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -1554,6 +1556,7 @@ void MapWorld::loop() {
                                     b.waterLevel = nm.w.waterLevel;
                                     b.waves = nm.w.waveHeight;  // 3.0.27-beta.48
                                     nm.makers = ringslopes::heightsOf(nm.g);  // 3.0.27-beta.54: before the first ease
+                                    for (const rsw::Model& mo : nm.w.models) nm.madeY.push_back(mo.pos[1]);
                                 }
                                 const size_t eased = nearring::softenBorders(ours, borders);
                                 size_t modelsMoved = 0;
@@ -2195,13 +2198,40 @@ void MapWorld::loop() {
                             }
                             const std::vector<uint8_t> keeps =
                                 realhz::keptModels(stood, realhz::keepsAll(nm.map));  // .51
+                            // 3.0.27-beta.55 (Geffen's town wall sunk to its battlements from the fields round it):
+                            // with the ground they stand on, by the ring as it lies now (core/ring_stands)
+                            std::vector<float> theirChange;
+                            if (merged && !nm.madeY.empty() && nm.madeY.size() == nm.w.models.size()) {
+                                ringstands::Place place;
+                                place.makers = &nm.makers, place.width = nm.g.width, place.height = nm.g.height;
+                                place.zoom = nm.g.zoom, place.lift = nm.lift, place.index = int(&nm - nearMaps.data());
+                                nearring::firstCellOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, place.x0, place.y0);
+                                place.x0 += merged->ox, place.y0 += merged->oy;
+                                if (nm.w.waterKnown && nm.w.waterType != 4) place.water = nm.w.waterLevel;
+                                place.surface = &ringWaters.surface;
+                                std::vector<rsw::Model> made;
+                                std::vector<const rsm::Model*> madeFiles;
+                                std::vector<float> given(keeps.size(), std::nanf(""));  // spans going on from ours
+                                for (size_t n = 0; n < keeps.size(); ++n) {
+                                    made.push_back(nm.w.models[which[n]]);
+                                    made.back().pos[1] = nm.madeY[which[n]];
+                                    madeFiles.push_back(keeps[n] ? with[n] : nullptr);
+                                    const auto ky = keptY.find(which[n]);
+                                    if (ky != keptY.end()) given[n] = ky->second - made.back().pos[1];
+                                }
+                                theirChange = ringstands::changesOf(*merged, place, made, madeFiles, given);
+                            }
                             for (size_t n = 0; n < keeps.size(); ++n) {
                                 if (!keeps[n]) continue;
                                 const size_t k = which[n];
                                 const rsw::Model& mo = nm.w.models[k];
                                 keep.push_back(mo);
                                 if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
-                                else if (!stitchMoved.empty() && merged) {  // 3.0.27-beta.8: with the stitched ground
+                                else if (n < theirChange.size() && std::isfinite(theirChange[n])) {
+                                    const float to = nm.madeY[k] + theirChange[n];
+                                    if (std::fabs(to - nm.madeY[k]) > 0.05f) ++stitchedModels;
+                                    keep.back().pos[1] = to;
+                                } else if (!stitchMoved.empty() && merged) {  // 3.0.27-beta.8: the stitched ground's
                                     const long at = nearring::cellOf(*merged, full, mx + mo.pos[0], mz + mo.pos[2]);
                                     if (at >= 0 && size_t(at) < stitchMoved.size()) {
                                         keep.back().pos[1] += stitchMoved[size_t(at)];
