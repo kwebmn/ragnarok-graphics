@@ -68,13 +68,26 @@ bool thinned(const Mask& m, float worldX, float worldZ);
 // heights are another map's (another size). 3.0.25-beta.4: `road` as build's (1 a road the map's makers painted) -
 // such a cell's tread + 2 (the winter's roads under trodden snow); another size than the mask's: none marked.
 // 3.0.25-beta.17: past each 4 the painted roads' soft edge there (markOf)
-std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road = {});
+// 3.0.27-beta.51: `soft` - the roads the soft edge is made of (paintedRoads); null: `road` itself
+std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road = {},
+                          const std::vector<uint8_t>* soft = nullptr);
+
+// 3.0.27-beta.51 (F95, the winter check of 22.12: El Mes Plateau, Einbroch's and Rachel's fields under a grey packed
+// snow with the rock through it in dark specks, cut straight along the map's edge - 0.7 to 1.0 of their walked ground
+// is not green, a road's all of it; of prt_fild08's a quarter): the roads people tread of the cells whose own texture
+// is not green (`bare`, MapWorld's). In a town as they are, its streets. In the wild the walked ones, with the small
+// things standing on them (kOnRoad of a cell's eight neighbours the road's) - none where more than kLandBare of the
+// walked ground is bare: that is the land, not a road. Another size than the cells': empty, none known
+constexpr float kLandBare = 0.5f;
+constexpr int kOnRoad = 5;
+std::vector<uint8_t> paintedRoads(const std::vector<uint8_t>& bare, const walkpath::Cells& cells, bool town);
 
 // 3.0.25-beta.17 (the desktop check of .16, 10.12: the field road's edge still in its tiles' steps): the painted roads'
 // cells blurred kRoadSoft cells about (a Gaussian's sigma; the map's edge carried on outward), 8 bits a cell - the
 // shaders pack the winter's snow where the blend of the four cells round a point passes kRoadLevel (ground_life_ps:
 // its edge as smooth as the blur, whatever the tiles' steps; a road a tile wide whole along its length)
 constexpr float kRoadSoft = 1.2f, kRoadLevel = 0.38f;
+constexpr int kRoadEnd = 6;  // 3.0.27-beta.51: over the last cells before the map's edge the road fades out
 // a texel's first float taken apart as the shaders do (ground_life_ps, roadSoftAt, the 3D grass's cellGrass): its
 // soft edge 0-1, whether a road was painted on the cell itself and its tread 0-1
 struct Mark {
