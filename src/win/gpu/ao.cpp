@@ -1106,14 +1106,15 @@ bool Renderer::Impl::uploadSnowHold() {
     const snowhold::Map* m = mapWorld.snowHold();
     if (!m || snowHoldFailed) return false;
     if (snowHoldData && snowHoldKey == mapWorld.snowHoldKey()) return true;
-    if (m->texels.size() != size_t(m->width) * size_t(m->height) * 4) return false;
+    if (m->texels.size() != size_t(m->stride) * size_t(m->rows) * 4) return false;
     if (!uploadCells(snowHoldData, snowHoldState, snowHoldSrv, snowHoldWidth, snowHoldHeight, m->texels.data(),
-                     m->width, m->height, "snow hold")) {
+                     m->stride, m->rows, "snow hold")) {
         snowHoldFailed = !snowHoldData;
         return false;
     }
     snowHoldKey = mapWorld.snowHoldKey();
-    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells", mapName.c_str(), m->width, m->height);
+    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells, the land's past it %dx%d", mapName.c_str(),
+             m->width, m->height, m->landWidth, m->landHeight);
     return true;
 }
 

@@ -159,7 +159,8 @@ TEST(snowdrifts_vary_by_place) {
     const std::vector<float> other =
         snowdrifts::field(g, {}, snowdrifts::Wind{0.0f, -1.0f}, snowdrifts::seedOf("geffen"));
     int differ = 0;
-    for (int x = 10; x < w - 10; ++x) differ += std::fabs(reachAt(other, w, x, 13) - reachAt(f, w, x, 13)) > 0.1f ? 1 : 0;
+    for (int x = 10; x < w - 10; ++x)
+        differ += std::fabs(reachAt(other, w, x, 13) - reachAt(f, w, x, 13)) > 0.1f ? 1 : 0;
     CHECK(differ > 30);  // another map, other places
 }
 

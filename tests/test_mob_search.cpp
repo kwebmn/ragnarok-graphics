@@ -48,9 +48,9 @@ TEST(mob_search_reader) {
     CHECK(!r.active() && r.result().points.empty());
 }
 
-// 3.0.27-beta.53 (R-XMMV74, gld_dun03: «раніше відображався моб на карті точкою … зараз щось нема вже пара днів»): since
-// 02.12 uAthena says its own chat lines in the player's language (db/lang_*.txt; for the game's clients the Ukrainian,
-// the Russian, the Indonesian and the Malay ones) - the same answer under other words
+// 3.0.27-beta.53 (R-XMMV74, gld_dun03: «раніше відображався моб на карті точкою … зараз щось нема вже пара днів»):
+// since 02.12 uAthena says its own chat lines in the player's language (db/lang_*.txt; for the game's clients the
+// Ukrainian, the Russian, the Indonesian and the Malay ones) - the same answer under other words
 TEST(mob_search_in_the_players_language) {
     for (const char* words : {"Mob Search... ", "Пошук монстра... ", "Поиск монстра... ", "Cari Monster... "}) {
         const auto h = mobsearch::header(std::string(words) + "Golden Thief Bug prt_sewb4");
@@ -60,8 +60,8 @@ TEST(mob_search_in_the_players_language) {
         CHECK(r.active() && r.result().what == "Maya" && r.result().map == "gld_dun03");
         CHECK(r.line(" 1[ 41:122] Maya", 1010) && !r.fresh());
         CHECK(r.result().points.size() == 1 && r.result().points[0].x == 41 && r.result().points[0].y == 122);
-        CHECK(r.line(std::string(words) + "Poring gld_dun03", 5000) && r.fresh());  // nothing found: the marks before gone
-        CHECK(r.active() && r.result().points.empty());
+        CHECK(r.line(std::string(words) + "Poring gld_dun03", 5000) && r.fresh());
+        CHECK(r.active() && r.result().points.empty());  // nothing found: the marks before gone
     }
 }
 

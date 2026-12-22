@@ -11,6 +11,7 @@
 
 #include "core/outskirts.hpp"
 #include "core/snow_hold.hpp"
+#include "core/terrain.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -53,7 +54,7 @@ TEST(snow_hold_packs_a_corner_in_one_float) {
 TEST(snow_hold_by_the_slope) {
     const snowhold::Map flat = snowhold::of(groundOf(6, 6, [](int, int) { return -30.0f; }), {}, 0.0f, 0.0f);
     CHECK_EQ(flat.width, 6 + 2 * snowhold::kMargin);
-    CHECK_EQ(flat.texels.size(), size_t(flat.width) * size_t(flat.height) * 4);
+    CHECK_EQ(flat.texels.size(), size_t(flat.stride) * size_t(flat.rows) * 4);
     for (float y = 0.5f; y < 6.0f; y += 1.0f)
         for (float x = 0.5f; x < 6.0f; x += 1.0f) {
             const snowhold::Place p = placeAt(flat, x, y);
@@ -148,6 +149,133 @@ TEST(snow_hold_past_the_ground) {
     CHECK(!snowhold::at(m, 0.0f, float(-snowhold::kMargin - 1) * 10.0f, p) && !snowhold::at(m, 0.0f, 230.0f, p));
 }
 
+// 3.0.27-beta.53 (F104, TestHD 22.12, hu_fild01's north on .52: the snow on the slopes past the edge in hard
+// rectangular steps - the hold ended with the ground's cells, the land past them snowed facet by facet): the land past
+// the edges (outskirts::build's mesh) holds the snow by its own smooth slopes
+namespace {
+
+// the land past the east edge of a map 8 x 8 cells, `across` x 8 of its cells in quads `q` a side at the heights given,
+// its corners' normals smooth; a curtain hung along the edge and a soft layer over the first quad, as the land's own
+terrain::Mesh landPast(int across, int q, const std::function<float(int x, int y)>& height) {
+    terrain::Mesh m;
+    const auto corner = [&](int x, int y) {
+        terrain::Vertex v{};
+        v.pos[0] = (float(x) - 4.0f) * 10.0f, v.pos[1] = height(x, y), v.pos[2] = (float(y) - 4.0f) * 10.0f;
+        const float dx = (height(x + 1, y) - height(x - 1, y)) / 20.0f;
+        const float dz = (height(x, y + 1) - height(x, y - 1)) / 20.0f;
+        const float l = std::sqrt(dx * dx + 1.0f + dz * dz);
+        v.normal[0] = dx / l, v.normal[1] = -1.0f / l, v.normal[2] = dz / l;
+        return v;
+    };
+    const auto quad = [&](const terrain::Vertex (&v)[4], uint8_t layer) {
+        terrain::Batch b;
+        b.layer = layer;
+        b.firstVertex = uint32_t(m.vertices.size()), b.vertexCount = 4;
+        b.firstIndex = uint32_t(m.indices.size()), b.indexCount = 6;
+        m.vertices.insert(m.vertices.end(), v, v + 4);
+        for (const uint32_t k : {0u, 1u, 2u, 2u, 1u, 3u}) m.indices.push_back(k);
+        m.batches.push_back(b);
+    };
+    for (int y = 0; y < 8; y += q)
+        for (int x = 8; x < 8 + across; x += q)
+            quad({corner(x, y), corner(x + q, y), corner(x, y + q), corner(x + q, y + q)}, terrain::kGround);
+    terrain::Vertex low[2] = {corner(8, 0), corner(8, 8)};
+    for (terrain::Vertex& v : low) v.pos[1] += 60.0f;
+    quad({corner(8, 0), low[0], corner(8, 8), low[1]}, terrain::kGround);
+    terrain::Vertex over[4] = {corner(8, 0), corner(8 + q, 0), corner(8, q), corner(8 + q, q)};
+    for (terrain::Vertex& v : over) v.pos[1] -= 500.0f;
+    quad(over, terrain::kSoft);
+    return m;
+}
+
+}  // namespace
+
+TEST(snow_hold_on_the_land_past_the_edge) {
+    // flat to cell 10, a slope of 45 degrees down to 20, flat again
+    const auto height = [](int x, int) { return 10.0f * float(std::clamp(x - 10, 0, 10)); };
+    for (const int q : {1, 2, 4}) {
+        snowhold::Map m = snowhold::of(groundOf(8, 8, height), {}, 4.0f, 4.0f);
+        const snowhold::Map alone = m;
+        snowhold::addLand(m, landPast(24, q, height), 8, 8);
+        CHECK_EQ(m.width, alone.width);
+        CHECK_EQ(m.texels.size(), size_t(m.stride) * size_t(m.rows) * 4);
+        snowhold::Place p, before;
+        CHECK(snowhold::at(m, 0.0f, 0.0f, before) && before.ground && before.hold > 0.99f);  // the ground's own
+        for (float x = 4.0f; x < 32.0f; x += 0.25f)
+            for (const float y : {0.3f, 3.7f, 7.9f}) {
+                const float wx = (x - 4.0f) * 10.0f, wz = (y - 4.0f) * 10.0f;
+                CHECK(snowhold::at(m, wx, wz, p) && p.ground);
+                const float along = std::clamp(x - 10.0f, 0.0f, 10.0f) * 10.0f;
+                CHECK(std::fabs(p.height - along) < (q == 4 ? 10.1f : 2.6f));
+                if (x > 14.0f && x < 16.0f) CHECK(std::fabs(p.hold - 0.707f) < 0.02f);
+                if (x < 8.0f || x > 24.0f) CHECK(p.hold > 0.99f);
+            }
+        for (float x = 7.0f; x < 30.0f; x += 0.25f) {  // no step of it anywhere, over the edge neither
+            snowhold::at(m, (x - 4.0f) * 10.0f, 3.0f, p);
+            if (x > 7.0f) CHECK(std::fabs(p.hold - before.hold) < 0.08f);
+            before = p;
+        }
+        CHECK(!snowhold::at(m, 285.0f, 0.0f, p) || !p.ground);  // past the land: none
+        CHECK(!snowhold::at(m, -200.0f, 0.0f, p) || !p.ground);
+        CHECK(!snowhold::at(alone, 200.0f, 0.0f, p) || !p.ground);
+    }
+}
+
+// the land past a chasm's way out begins in its black: how near the pit is, kept with the land's own hold
+TEST(snow_hold_the_land_by_a_pit) {
+    const auto height = [](int, int) { return 40.0f; };
+    std::vector<uint8_t> pits(64, 0);
+    for (int y = 0; y < 8; ++y) pits[size_t(y * 8 + 7)] = 1;
+    snowhold::Map m = snowhold::of(groundOf(8, 8, height), pits, 4.0f, 4.0f);
+    snowhold::addLand(m, landPast(32, 2, height), 8, 8);
+    snowhold::Place p;
+    CHECK(snowhold::at(m, 41.0f, 0.0f, p) && p.ground && p.hold > 0.99f && p.pit > 0.95f);
+    CHECK(snowhold::at(m, 120.0f, 0.0f, p) && p.ground && p.pit > 0.4f && p.pit < 0.6f);
+    CHECK(snowhold::at(m, 230.0f, 0.0f, p) && p.ground && p.pit < 0.01f);
+}
+
+// the real land round a map (outskirts::build): known all over it, a point of its quads where the hold says it lies;
+// an odd map's too (its middle, the world's 0, at half a cell)
+TEST(snow_hold_all_over_the_land) {
+    for (const auto& [w, h] : {std::pair{20, 16}, {21, 13}}) {
+        gnd::Ground g = groundOf(w, h, [](int x, int y) { return 4.0f * float((x * 7 + y * 5) % 9); });
+        g.zoom = 10.0f;
+        g.textures = {"a.bmp"};
+        g.lightmaps.push_back({});
+        g.surfaces[0].texture = 0, g.surfaces[0].lightmap = 0;
+        for (int k = 0; k < 4; ++k) g.surfaces[0].u[k] = float(k & 1), g.surfaces[0].v[k] = float(k >> 1);
+        outskirts::Options o;
+        o.ring = 64;
+        const terrain::Mesh land = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+        CHECK(!land.vertices.empty());
+        snowhold::Map m = snowhold::of(g, {}, float(w) * 0.5f, float(h) * 0.5f);
+        snowhold::addLand(m, land, w, h);
+        size_t unknown = 0, off = 0, places = 0;
+        for (float y = -50.5f; y < float(h) + 50.0f; y += 3.7f)
+            for (float x = -50.5f; x < float(w) + 50.0f; x += 3.7f) {
+                snowhold::Place p;
+                if (std::hypot(std::max({-x, x - float(w), 0.0f}), std::max({-y, y - float(h), 0.0f})) > 50.0f)
+                    continue;  // past the ring's corners none is drawn
+                ++places;
+                if (!snowhold::at(m, (x - float(w) * 0.5f) * 10.0f, (y - float(h) * 0.5f) * 10.0f, p) || !p.ground)
+                    ++unknown;
+            }
+        for (const terrain::Batch& b : land.batches) {
+            if (b.layer != terrain::kGround) continue;
+            for (uint32_t v = b.firstVertex; v < b.firstVertex + b.vertexCount; ++v) {
+                const terrain::Vertex& at = land.vertices[v];
+                snowhold::Place p;
+                if (std::fabs(at.normal[1]) < 0.2f || !snowhold::at(m, at.pos[0] * 0.9999f, at.pos[2] * 0.9999f, p))
+                    continue;
+                off += p.ground && at.pos[1] < p.height - 3.0f - 0.5f * p.range ? 1 : 0;  // over the ground told
+            }
+        }
+        CHECK(places > 500);
+        CHECK_EQ(unknown, size_t(0));
+        CHECK(off * 50 < land.vertices.size());
+    }
+}
+
 // the world's 0 where it is told: a map in the middle of its ring
 TEST(snow_hold_by_the_worlds_places) {
     const gnd::Ground g = groundOf(7, 5, [](int x, int y) { return -3.0f * float(x * y); });
@@ -217,7 +345,10 @@ TEST(snow_hold_the_shaders_alike) {
                              "if (drawn < 8000.0) {",
                              "over = inside ? min(over, drawn - y) : drawn - y;",
                              "if (!inside) off = abs(drawn - y);",
-                             "smoothstep(10.0, 18.0, stand.x)"}) {
+                             "smoothstep(10.0, 18.0, stand.x)",
+                             // 3.0.27-beta.53: the land's cells, their header in the row under the ground's
+                             "float4 land = tex0.Load(int3(0, cells.y, 0));", "at = at * 0.5 + land.zw;",
+                             "tex0.Load(int3(cell.x, cells.y + 1 + cell.y, 0))"}) {
         if (s.find(line) == std::string::npos) std::printf("  not in the shaders: %s\n", line);
         CHECK(s.find(line) != std::string::npos);
     }

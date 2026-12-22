@@ -783,8 +783,9 @@ void MapWorld::loop() {
             return holdWanted && outdoors(name);
         };
         const auto toldHold = [&](const char* whose) {
-            LOG_INFO("snow: %s - its ground's own hold of it by its slopes, %dx%d cells (%s)", name.c_str(),
-                     hold.width - 2 * snowhold::kMargin, hold.height - 2 * snowhold::kMargin, whose);
+            LOG_INFO("snow: %s - its ground's own hold of it by its slopes, %dx%d cells (%s), the land's past it %dx%d",
+                     name.c_str(), hold.width - 2 * snowhold::kMargin, hold.height - 2 * snowhold::kMargin, whose,
+                     hold.landWidth, hold.landHeight);
         };
         if (ok) {
             const std::string gnd = win::gamefiles::Reader::realName(dir, "data\\" + name + ".gnd");  // .140
@@ -2681,6 +2682,7 @@ void MapWorld::loop() {
                                                      float(full.height) * 0.5f + float(merged->oy))
                                       : snowhold::of(full, own->pits, float(full.width) * 0.5f,
                                                      float(full.height) * 0.5f);
+                        snowhold::addLand(hold, own->outskirts, full.width, full.height);  // 3.0.27-beta.53
                         toldHold(merged ? "its neighbours' with it" : "its own");
                     }
                     // 3.0.24-beta.129 ([view3d] one_sea): our water joined into rectangles for the 3D view (lava left

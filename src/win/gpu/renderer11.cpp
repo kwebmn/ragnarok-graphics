@@ -3864,15 +3864,15 @@ bool Renderer11::uploadSnowHold() {
     const snowhold::Map* m = mapWorld_.snowHold();
     if (!m || snowHoldFailed_) return false;
     if (snowHoldData_ && snowHoldKey_ == mapWorld_.snowHoldKey()) return true;
-    if (m->texels.size() != size_t(m->width) * size_t(m->height) * 4) return false;
-    if (!uploadCells(snowHoldData_, snowHoldSrv_, snowHoldWidth_, snowHoldHeight_, m->texels.data(), m->width,
-                     m->height, "snow hold")) {
+    if (m->texels.size() != size_t(m->stride) * size_t(m->rows) * 4) return false;
+    if (!uploadCells(snowHoldData_, snowHoldSrv_, snowHoldWidth_, snowHoldHeight_, m->texels.data(), m->stride,
+                     m->rows, "snow hold")) {
         snowHoldFailed_ = true;
         return false;
     }
     snowHoldKey_ = mapWorld_.snowHoldKey();
-    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells (Direct3D 11)", map_.c_str(), m->width,
-             m->height);
+    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells, the land's past it %dx%d (Direct3D 11)",
+             map_.c_str(), m->width, m->height, m->landWidth, m->landHeight);
     return true;
 }
 

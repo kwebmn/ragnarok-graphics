@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/terrain.hpp"
 
 namespace uagfx::snowhold {
 
@@ -18,11 +19,16 @@ namespace uagfx::snowhold {
 // surface's colour (outskirts::blackCell) - snow there only where they are lit; in a cell with no ground of its own
 // (kNoGround: the land past the edges is drawn there) how near such a pit is, 127ths - the land past a chasm's way
 // out begins in its black
+// 3.0.27-beta.53 (F104): under the ground's cells a row whose first texel is the land's header (its cells across and
+// down, the land's cell the ground's cell 0 begins at), then the land's own cells (addLand)
 struct Map {
     int width = 0, height = 0;             // cells, kMargin of no ground round the ground's own
     float originX = 0.0f, originY = 0.0f;  // the cell the world's x 0, z 0 lies at (cells, from cell 0's first corner)
     float side = 10.0f;                    // a cell's, the world's units
-    std::vector<float> texels;             // width x height x 4
+    int landWidth = 0, landHeight = 0;     // the land's cells, kLandCell of the ground's a side; 0: none
+    float landX = 0.0f, landY = 0.0f;      // the land's cell the ground's cell 0's first corner lies at
+    int stride = 0, rows = 0;              // the card's texture: texels a row (the wider of the two), rows
+    std::vector<float> texels;             // stride x rows x 4
     bool empty() const { return texels.empty(); }
 };
 constexpr float kSteps = 8.0f;        // a height's steps a unit
@@ -37,9 +43,16 @@ Corner unpack(float texel);
 // The hold of ground `g` as it is drawn: `pits` - 1 or more a cell of the makers' own pits (outskirts::pitsOf,
 // nearring::Merged::pit); another size or empty: none. originX, originY: the cell of g the world's x 0, z 0 lies at
 Map of(const gnd::Ground& g, const std::vector<uint8_t>& pits, float originX, float originY);
+// 3.0.27-beta.53 (F104, TestHD 22.12, hu_fild01's north on .52: the snow on the slopes past the map's edge in hard
+// rectangular steps): the land past the ground (outskirts::build's mesh, laid from the first corner of our own map,
+// `width` x `height` cells round the world's 0) into the map - at each of its cells' corners the height it is drawn at
+// and the hold of its corners' smooth normals; the ground's own where that is drawn there, and along the ground's edge
+// one hold for both. Its curtains and its soft layers none of it
+constexpr int kLandCell = 2;
+void addLand(Map& m, const terrain::Mesh& land, int width, int height);
 // what the shader reads at the world's x, z (a cell's corners blended as ground_life_ps does): the ground's height,
-// its hold, how much of a pit it is, how far its corners' heights lie apart; with no ground there `ground` false and
-// the pit alone; false: off the grid
+// its hold, how much of a pit it is, how far its corners' heights lie apart; with no ground there the land's
+// (3.0.27-beta.53), the pit how near one is; none of either: `ground` false and the pit alone; false: off both grids
 struct Place {
     bool ground = false;
     float height = 0.0f, hold = 0.0f, pit = 0.0f, range = 0.0f;
