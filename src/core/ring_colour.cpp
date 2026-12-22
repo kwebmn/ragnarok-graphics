@@ -20,22 +20,52 @@ enum Kind : uint8_t { kNothing, kOurs, kTheirs, kLent };
 
 constexpr int kLentReach = 24;  // cells into a healed or filled patch the colours round it are weighed
 
+float eased(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+// 3.0.27-beta.48: the makers' filler among a ground's pictures, 1 each
+std::vector<uint8_t> blackPictures(const gnd::Ground& g) {
+    std::vector<uint8_t> black(g.textures.size(), 0);
+    for (size_t t = 0; t < black.size(); ++t) black[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
+    return black;
+}
+// a top in one of them, black whatever its colour: a chasm of the makers' own (outskirts::pitsOf), a black sea's bed
+bool blackTop(const gnd::Ground& g, const gnd::Cell& c, const std::vector<uint8_t>& black) {
+    if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
+    const int t = g.surfaces[size_t(c.top)].texture;
+    return t >= 0 && size_t(t) < black.size() && black[size_t(t)] != 0;
+}
+
+// a cell of the merged grid that is one of ours of the makers' filler (tintsOf's `filler`)
+bool ourFiller(const nearring::Merged& m, int x, int y, const std::vector<uint8_t>* filler) {
+    x -= m.ox, y -= m.oy;
+    if (!filler || x < 0 || y < 0 || x >= m.ourWidth || y >= m.ourHeight) return false;
+    const size_t at = size_t(y) * size_t(m.ourWidth) + size_t(x);
+    return at < filler->size() && (*filler)[at] != 0;
+}
+
 class Tints {
 public:
-    Tints(const nearring::Merged& m, const std::vector<uint8_t>* filler) : m_(m), w_(m.g.width), h_(m.g.height) {
+    Tints(const nearring::Merged& m, const std::vector<uint8_t>* filler, const groundcolours::Corners* ours)
+        : m_(m), ours_(ours), w_(m.g.width), h_(m.g.height) {
         const gnd::Ground& g = m.g;
         const size_t n = w_ > 0 && h_ > 0 ? size_t(w_) * size_t(h_) : 0;
         if (!n || g.cells.size() < n || m.theirs.size() < n || m.owner.size() < n) return;
         kind_.assign(n, kNothing);
         colour_.assign(n * 3, 0.0f);
+        black_.assign(n, 0);
+        const std::vector<uint8_t> black = blackPictures(g);
         for (size_t i = 0; i < n; ++i) {
             const int32_t top = g.cells[i].top;
-            if (top < 0 || (!m.theirs[i] && ourFiller(int(i % size_t(w_)), int(i / size_t(w_)), filler))) continue;
+            if (top < 0 || (!m.theirs[i] && ourFiller(m, int(i % size_t(w_)), int(i / size_t(w_)), filler))) continue;
             const auto marked = [i](const std::vector<uint8_t>& of) { return i < of.size() && of[i] != 0; };
             const bool lent = marked(m.lent) || marked(m.healed) || marked(m.filled) || (m.theirs[i] && m.owner[i] < 0);
             kind_[i] = lent ? kLent : m.theirs[i] ? kTheirs : kOurs;
             const uint32_t tint = size_t(top) < g.surfaces.size() ? g.surfaces[size_t(top)].color : 0xFFFFFFFFu;
             for (int k = 0; k < 3; ++k) colour_[i * 3 + size_t(k)] = float((tint >> (16 - 8 * k)) & 0xFFu);
+            black_[i] = !lent && blackTop(g, g.cells[i], black) ? 1 : 0;
         }
         slot_.assign(n, -1);
     }
@@ -55,12 +85,6 @@ public:
     }
 
 private:
-    bool ourFiller(int x, int y, const std::vector<uint8_t>* filler) const {
-        x -= m_.ox, y -= m_.oy;
-        if (!filler || x < 0 || y < 0 || x >= m_.ourWidth || y >= m_.ourHeight) return false;
-        const size_t at = size_t(y) * size_t(m_.ourWidth) + size_t(x);
-        return at < filler->size() && (*filler)[at] != 0;
-    }
     // a cell a colour is given at: what it is to have, and that less what it has
     struct Given {
         int32_t cell = 0;
@@ -69,6 +93,9 @@ private:
     };
     using Over = std::function<bool(size_t cell)>;
     using Joined = std::function<bool(size_t a, size_t b)>;  // two cells the same colours are carried over
+
+    // a cell's colour as it is seen over a seam: 3.0.27-beta.48 - a chasm's black
+    float seen(size_t cell, size_t k) const { return black_[cell] ? 0.0f : colour_[cell * 3 + k]; }
 
     // the four cells beside one
     template <class Look>
@@ -148,35 +175,89 @@ private:
         for (const int32_t cell : cells) slot_[size_t(cell)] = -1;
     }
 
-    // the healed and filled cells' between the colours of the neighbours' cells round their patch - along our edge as
-    // if the neighbour began there, eased to ours from it on; by no neighbour's: ours'
-    void lend() {
-        std::vector<uint8_t> told(kind_.size(), 0);
-        for (const Kind by : {kTheirs, kOurs}) {
-            std::vector<Given> given;
-            for (size_t i = 0; i < kind_.size(); ++i) {
-                if (kind_[i] != by) continue;
-                bool any = false;
-                beside(i, [&](size_t o) { any = any || (kind_[o] == kLent && !told[o]); });
-                if (!any) continue;
-                Given g;
-                g.cell = int32_t(i), g.count = 1;
-                for (int k = 0; k < 3; ++k) g.want[k] = colour_[i * 3 + size_t(k)];
-                given.push_back(g);
-            }
-            const Over untold = [this, &told](size_t c) { return kind_[c] == kLent && !told[c]; };
-            carry(given, kLentReach, std::numeric_limits<float>::infinity(), untold,
-                  [](size_t, size_t) { return true; }, [this, &told](size_t cell, float off, const Given& at) {
-                      if (off > 0.0f) std::copy(at.want, at.want + 3, &colour_[cell * 3]), told[cell] = 1;
-                  });
+    // the cells of a kind beside a healed or filled one, each with its colour to give
+    std::vector<Given> besideLent(Kind kind) const {
+        std::vector<Given> given;
+        for (size_t i = 0; i < kind_.size(); ++i) {
+            if (kind_[i] != kind || black_[i]) continue;
+            bool any = false;
+            beside(i, [&](size_t o) { any = any || kind_[o] == kLent; });
+            if (!any) continue;
+            Given g;
+            g.cell = int32_t(i), g.count = 1;
+            for (int k = 0; k < 3; ++k) g.want[k] = colour_[i * 3 + size_t(k)];
+            given.push_back(g);
         }
+        return given;
+    }
+
+    // each neighbour's land's usual colour: its cells' mean, the dark ones (outskirts::kDarkMost at the most) left out
+    // where it has others; 3 a neighbour, by its number
+    std::vector<float> usualOf() const {
+        std::vector<double> sum;  // 8 a neighbour: the others' red, green, blue and count, the dark ones' the same
+        for (size_t i = 0; i < kind_.size(); ++i) {
+            if (kind_[i] != kTheirs || black_[i]) continue;
+            const float* c = &colour_[i * 3];
+            const bool dark = std::max({c[0], c[1], c[2]}) <= float(outskirts::kDarkMost);
+            const size_t at = size_t(m_.owner[i]) * 8 + (dark ? 4 : 0);
+            if (sum.size() < at + 8) sum.resize((size_t(m_.owner[i]) + 1) * 8 + 8, 0.0);
+            for (size_t k = 0; k < 3; ++k) sum[at + k] += double(c[k]);
+            sum[at + 3] += 1.0;
+        }
+        std::vector<float> usual(sum.size() / 8 * 3, 255.0f);
+        for (size_t n = 0; n < sum.size() / 8; ++n) {
+            const double* of = &sum[n * 8 + (sum[n * 8 + 3] > 0.0 ? 0 : 4)];
+            for (size_t k = 0; k < 3 && of[3] > 0.0; ++k) usual[n * 3 + k] = float(of[k] / of[3]);
+        }
+        return usual;
+    }
+
+    // the healed and filled cells' by the neighbours' cells round their patch, along our edge as if the neighbour began
+    // there (eased to ours' from it on, toOurs), and by ours'.
+    // 3.0.27-beta.48 (ra_fild07's west, ra_fild10's north: the lids over the makers' open pits black as far as they
+    // reached, 24 cells and more, by our ground's edge painted black or by one black cell of a neighbour's at their
+    // end): each colour goes over to its land's usual one within kTintReach cells of it - ours' to the map's mean, as
+    // the land's own past the ground (groundcolours::easedTint) -, a neighbour's to ours' from as far on, by kLentReach
+    void lend() {
+        const float kNever = std::numeric_limits<float>::infinity();
+        const Over lent = [this](size_t c) { return kind_[c] == kLent; };
+        const Joined any = [](size_t, size_t) { return true; };
+        std::vector<float> off(kind_.size(), kNever);  // the nearest of the neighbours' cells
+        const std::vector<float> usual = usualOf();
+        std::vector<Given> given = besideLent(kTheirs);
+        for (Given& g : given)
+            for (int k = 0; k < 3; ++k) {
+                const float has = g.want[k];
+                g.want[k] = usual[size_t(m_.owner[size_t(g.cell)]) * 3 + size_t(k)], g.change[k] = has - g.want[k];
+            }
+        carry(given, kLentReach, kNever, lent, any, [this, &off](size_t cell, float d, const Given& at) {
+            if (!(d > 0.0f)) return;
+            off[cell] = d;
+            const float left = 1.0f - eased(d / float(kTintReach));
+            for (int k = 0; k < 3; ++k) colour_[cell * 3 + size_t(k)] = at.want[k] + at.change[k] * left;
+        });
+        given = besideLent(kOurs);
+        carry(given, kLentReach, kNever, lent, any, [this, &off](size_t cell, float d, const Given& at) {
+            const float part = eased((off[cell] - float(kTintReach)) / float(kLentReach - kTintReach));
+            if (!(d > 0.0f) || !(part > 0.0f)) return;
+            uint32_t mean = 0;
+            if (ours_) {
+                const float* h = m_.g.cells[cell].h;  // up is -y: under the water greater; no water (NaN): none
+                mean = 0.25f * (h[0] + h[1] + h[2] + h[3]) > ours_->waterLevel ? ours_->meanUnder : ours_->mean;
+            }
+            const float gone = ours_ ? eased(d / float(kTintReach)) : 0.0f;
+            for (int k = 0; k < 3; ++k) {
+                const float to = at.want[k] + (float((mean >> (16 - 8 * k)) & 0xFFu) - at.want[k]) * gone;
+                float& has = colour_[cell * 3 + size_t(k)];
+                has += (to - has) * part;
+            }
+        });
     }
 
     // each cell's by its seam's within kTintReach, less the farther, never past the colour it is eased to
     void ease(std::vector<Given>& given, const Over& over, const Joined& joined) {
         carry(given, kTintReach, float(kTintReach), over, joined, [this](size_t cell, float off, const Given& at) {
-            float t = off / float(kTintReach);
-            t = 1.0f - t * t * (3.0f - 2.0f * t);
+            const float t = 1.0f - eased(off / float(kTintReach));
             for (int k = 0; k < 3; ++k) {
                 float& has = colour_[cell * 3 + size_t(k)];
                 const float room = at.want[k] - has, by = at.change[k] * t;
@@ -188,56 +269,59 @@ private:
     void between() {  // two neighbours' to the middle of the two
         std::vector<Given> given;
         for (size_t i = 0; i < kind_.size(); ++i) {
-            if (kind_[i] != kTheirs) continue;
+            if (kind_[i] != kTheirs || black_[i]) continue;
             Given g;
             g.cell = int32_t(i);
             beside(i, [&](size_t o) {
                 if (kind_[o] != kTheirs || m_.owner[o] == m_.owner[i]) return;
                 ++g.count;
                 for (size_t k = 0; k < 3; ++k) {
-                    const float has = colour_[i * 3 + k], other = colour_[o * 3 + k];
+                    const float has = colour_[i * 3 + k], other = seen(o, k);
                     g.want[k] += 0.5f * (has + other), g.change[k] += 0.5f * (other - has);
                 }
             });
             if (g.count) given.push_back(g);
         }
-        ease(given, [this](size_t c) { return kind_[c] == kTheirs; },
+        ease(given, [this](size_t c) { return kind_[c] == kTheirs && !black_[c]; },
              [this](size_t a, size_t b) { return m_.owner[a] == m_.owner[b]; });
     }
 
     void toOurs() {
         std::vector<Given> given;
         for (size_t i = 0; i < kind_.size(); ++i) {
-            if (kind_[i] < kTheirs) continue;
+            if (kind_[i] < kTheirs || black_[i]) continue;
             Given g;
             g.cell = int32_t(i);
             beside(i, [&](size_t o) {
                 if (kind_[o] != kOurs) return;
                 ++g.count;
                 for (size_t k = 0; k < 3; ++k)
-                    g.want[k] += colour_[o * 3 + k], g.change[k] += colour_[o * 3 + k] - colour_[i * 3 + k];
+                    g.want[k] += seen(o, k), g.change[k] += seen(o, k) - colour_[i * 3 + k];
             });
             if (g.count) given.push_back(g);
         }
-        ease(given, [this](size_t c) { return kind_[c] >= kTheirs; }, [](size_t, size_t) { return true; });
+        ease(given, [this](size_t c) { return kind_[c] >= kTheirs && !black_[c]; },
+             [](size_t, size_t) { return true; });
     }
 
     const nearring::Merged& m_;
+    const groundcolours::Corners* ours_;
     int w_ = 0, h_ = 0;
-    std::vector<uint8_t> kind_;
+    std::vector<uint8_t> kind_, black_;  // black_: ours or theirs in a black picture
     std::vector<float> colour_;  // red, green, blue a cell
     std::vector<int32_t> slot_;  // a cell's place in carry()'s lists, -1 none
 };
 
 }  // namespace
 
-std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler) {
-    return Tints(m, filler).run();
+std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler,
+                              const groundcolours::Corners* ours) {
+    return Tints(m, filler, ours).run();
 }
 
 Ring::Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
            const terrain::Sun& sun, std::function<float(int, int)> seaAt, const std::vector<uint8_t>* filler)
-    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler)) {
+    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler, ours)) {
     if (ours_ && ours_->land.size() != size_t(m.ourWidth + 1) * size_t(m.ourHeight + 1)) ours_ = nullptr;
 }
 
@@ -315,15 +399,18 @@ void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vect
     }
 }
 
-Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours, const std::vector<float>* normals) {
+Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours, const std::vector<float>* normals,
+         const std::vector<uint8_t>* filler) {
     const int w = ring.width, h = ring.height;
     if (w <= 0 || h <= 0 || ring.cells.size() < size_t(w) * size_t(h)) return;
+    const std::vector<uint8_t> black = blackPictures(ring);
     // the cells the land past the ring lies on, the merged grid and one round it
     std::vector<uint8_t> open(size_t(w + 2) * size_t(h + 2), 0);
     for (int y = -1; y <= h; ++y)
         for (int x = -1; x <= w; ++x) {
             const bool ours = x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight;
-            open[size_t(y + 1) * size_t(w + 2) + size_t(x + 1)] = !m.covers(x, y) && !(ours && m.has(x, y)) ? 1 : 0;
+            const bool ground = ours && m.has(x, y) && !ourFiller(m, x, y, filler);  // 3.0.27-beta.48: not the filler
+            open[size_t(y + 1) * size_t(w + 2) + size_t(x + 1)] = !m.covers(x, y) && !ground ? 1 : 0;
         }
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -335,6 +422,7 @@ Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours
                 if (!cell[0] && !cell[1] && !cell[w + 2] && !cell[w + 3]) continue;
                 Corner at{gx - m.ox, gy - m.oy, c.h[k], {}};
                 at.is.tint = colours.tint(x, y, k), at.is.colour = colours.of(x, y, terrain::Face::Top, k);
+                if (blackTop(ring, c, black)) at.is.tint = at.is.colour = 0xFF000000u;  // 3.0.27-beta.48
                 const size_t normal = (size_t(gy) * size_t(w + 1) + size_t(gx)) * 3;
                 if (normals && normal + 3 <= normals->size()) std::copy_n(&(*normals)[normal], 3, at.is.normal);
                 corners_.push_back(at);

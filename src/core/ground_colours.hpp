@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "core/gnd.hpp"
@@ -33,6 +34,7 @@ struct Corners {
     // the land's cells' colours' mean: of its dry ones, of those under the map's water (the one for both where there
     // are none of the other)
     uint32_t mean = 0xFFFFFFFFu, meanUnder = 0xFFFFFFFFu;
+    float waterLevel = std::numeric_limits<float>::quiet_NaN();  // the one they are told by (NaN: none)
 };
 constexpr float kTintFade = 4.0f;  // cells off the ground the land's tint is the mean by
 uint32_t easedTint(uint32_t tint, uint32_t mean, float cells);

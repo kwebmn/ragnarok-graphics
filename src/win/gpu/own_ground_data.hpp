@@ -58,6 +58,8 @@ struct OwnGround {
     // 3.0.20-beta.48: 1 a texture of the .gnd's that is the makers' filler (outskirts::fillerTexture) - where the land
     // past the edges is drawn its batches are left out: the land lies there
     std::vector<uint8_t> fillerTextures;
+    // 3.0.27-beta.48: 1 a cell of the makers' own pits (outskirts::pitsOf; width x height, none: empty) - no filler
+    std::vector<uint8_t> pits;
     // 3.0.24-beta.78 (R-8CFYCW): 1 a cell of the makers' filler round the ground (width x height) - the game draws
     // them black (BACKSIDE.BMP's colour #FF000000): their corners not learnt (the land past the edge took that black)
     std::vector<uint8_t> fillerCells;

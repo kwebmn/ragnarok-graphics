@@ -195,6 +195,48 @@ TEST(ring_water_down_to_lower_dry_ground) {
     CHECK(std::fabs(surf(high, flat, 10, 4, 0) - 10.0f) < 1e-3f);
 }
 
+// 3.0.27-beta.48 (ein_fild04's river into Einbroch: a step of 12): our river's bed up to its surface at the seam - no
+// depth there for the neighbour's higher water to meet, so it comes down to that ground as to a dry one
+TEST(ring_water_ours_no_depth_at_the_seam) {
+    Ring r = ringOf(38.0f, 35.0f, {{60, 38.0f, 23.0f}});
+    for (int y = 0; y < 8; ++y) {
+        r.cell(9, y).h[1] = r.cell(9, y).h[3] = 35.0f;
+        r.cell(10, y).h[0] = r.cell(10, y).h[2] = 35.0f;
+    }
+    r.wet = ringwater::wetCells(r.m, r.levels, r.ours);
+    const ringwater::Waters w = over(r);
+    CHECK(std::fabs(surf(r, w, 9, 4, 1) - 35.0f) < 1e-3f);
+    CHECK(std::fabs(surf(r, w, 10, 4, 0) - 35.0f) < 1e-3f);
+    CHECK(surf(r, w, 20, 4, 0) < 35.0f && surf(r, w, 20, 4, 0) > 23.0f);
+    CHECK(std::fabs(surf(r, w, 10 + nearring::kBorderMost, 4, 0) - 23.0f) < 1e-3f);
+}
+
+// 3.0.27-beta.48 (yuno_fild03 by yuno_fild02 - ten edges, 10.6 at the most; einbech by Einbroch's channel): cells the
+// easing laid under the water, flooded from it, end at a lower dry ground across too - the surface down to it as from
+// the cells wet in the map, none hanging over the seam
+TEST(ring_water_flooded_cells_down_to_dry_ground) {
+    Ring r = ringOf(17.0f, kNone, {{60, 30.0f, 6.0f}});
+    for (int y = 0; y < 8; ++y)
+        for (int x = 10; x < 16; ++x) r.flat(x, y, -10.0f);  // its bank, dry in the map
+    r.wet = ringwater::wetCells(r.m, r.levels, r.ours);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 10; x < 16; ++x) r.flat(x, y, 17.0f);  // the easing: down to ours
+    const ringwater::Waters w = over(r);
+    CHECK(has(r, w, 15, 4));  // the bank flooded by the water beside it
+    int ends = 0;
+    for (int x = 10; x < 40; ++x) {
+        if (!has(r, w, x, 4)) continue;
+        if (has(r, w, x - 1, 4)) {
+            CHECK(std::fabs(surf(r, w, x, 4, 0) - surf(r, w, x - 1, 4, 1)) < 1e-3f);
+            continue;
+        }
+        ++ends;
+        CHECK(17.0f - surf(r, w, x, 4, 0) < 0.5f);  // its end at the ground, nothing hanging
+    }
+    CHECK_EQ(ends, 1);
+    CHECK(std::fabs(surf(r, w, 10 + nearring::kBorderMost, 4, 0) - 6.0f) < 1e-3f);
+}
+
 // The easing raised a wet cell out of its water: none there; a gap filled between two of them its nearest's
 TEST(ring_water_risen_cells_and_gaps) {
     Ring r = ringOf(-40.0f, kNone, {{30, 30.0f, 10.0f}, {30, 30.0f, 10.0f}});

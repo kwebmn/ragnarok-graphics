@@ -342,6 +342,152 @@ TEST(ring_colour_told_to_the_land_past_it) {
     CHECK(at.normal[0] == 0.0f && at.normal[1] == -1.0f && at.normal[2] == 0.0f);  // none told: flat
 }
 
+namespace {
+
+// our map 64 wide: its land white, 4 cells painted black by the makers' filler from column 16 on, the ring's lids over
+// the filler's first 24 columns; a neighbour west of it, by none of them
+struct Lids {
+    gnd::Ground ours, west;
+    std::vector<uint8_t> filler, healed;
+    nearring::Merged m;
+    explicit Lids(float under = 0.0f)
+        : ours(groundBy(64, 16, [under](int x, int) { return x < 16 ? 0.0f : under; })),
+          west(groundBy(16, 16, [](int, int) { return 0.0f; })), filler(64 * 16, 0), healed(64 * 16, 0) {
+        for (int y = 0; y < 16; ++y)
+            for (int x = 12; x < 64; ++x) {
+                const size_t at = size_t(y) * 64 + size_t(x);
+                if (x >= 16) filler[at] = 1, healed[at] = x < 40 ? 1 : 0;
+                else tintOf(ours, x, y) = 0xFF000000u;
+            }
+        m = nearring::merge(ours, {{&west, -80.0f, 0.0f, 0.0f}}, &healed);
+    }
+    int grey(const std::vector<uint32_t>& tints, int x, int y) const {
+        return greyOf(tints[size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + x)]);
+    }
+};
+
+}  // namespace
+
+// 3.0.27-beta.48 (nif_fild02, ra_fild07 and ra_fild10 on .47: a light patch with a hard edge in the makers' black
+// pits): past the lids' reach the land lies on our own filler - it begins there in the lids' colour too
+TEST(ring_colour_told_to_the_land_over_our_filler) {
+    const Lids by;
+    const gnd::Ground ring = nearring::ringOnly(by.m);
+    const groundcolours::Corners own = groundcolours::cornersOf(by.ours, sunHalf(), by.filler, std::nanf(""));
+    const ringcolour::Ring colours(by.m, ring, &own, sunHalf(), {}, &by.filler);
+    const ringcolour::Rim rim(by.m, ring, colours, nullptr, &by.filler);
+    outskirts::RingCorner at;
+    CHECK(rim.at(40, 8, 0.0f, at));  // the last lid's corner by the filler left open
+    CHECK_EQ(at.colour, colours.of(by.m.ox + 39, by.m.oy + 8, terrain::Face::Top, 1));
+    CHECK(!rim.at(30, 8, 0.0f, at));  // between two lids
+    CHECK(!rim.at(16, 8, 0.0f, at));  // by our ground: no land there
+    CHECK(!ringcolour::Rim(by.m, ring, colours).at(40, 8, 0.0f, at));  // no filler told: a top is ground
+}
+
+// ra_fild07's west and ra_fild10's north (22.12): the ground painted black by a pit - the lids over the pit black 24
+// cells on, a band no land has. By no neighbour's colour a lid goes over to the land's mean within kTintReach cells of
+// our ground, as the land past it does
+TEST(ring_colour_the_lids_of_our_dark_edge_fade_to_the_land) {
+    const Lids by;
+    const groundcolours::Corners own = groundcolours::cornersOf(by.ours, sunHalf(), by.filler, std::nanf(""));
+    CHECK_EQ(greyOf(own.mean), 191);  // 12 columns white, 4 black
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(by.m, &by.filler, &own);
+    CHECK(tints.size() == by.m.g.cells.size());
+    if (tints.size() != by.m.g.cells.size()) return;
+    CHECK_EQ(by.grey(tints, 15, 8), 0);
+    CHECK(by.grey(tints, 16, 8) <= 16);  // no step by our edge
+    for (int x = 17; x < 40; ++x) {
+        const int step = by.grey(tints, x, 8) - by.grey(tints, x - 1, 8);
+        CHECK(step >= 0 && step <= 48);
+        if (x >= 16 + ringcolour::kTintReach) CHECK_EQ(by.grey(tints, x, 8), 191);
+    }
+    // under our water the mean of the ground under it, here the map's one for both
+    gnd::Ground wet = by.ours;
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 4; ++x) {
+            tintOf(wet, x, y) = 0xFF404040u;
+            for (float& h : wet.cells[size_t(y) * 64 + size_t(x)].h) h = 30.0f;
+        }
+    for (const float level : {-10.0f, 10.0f}) {  // up is -y: the lids at 0 under the one, over the other
+        const groundcolours::Corners c = groundcolours::cornersOf(wet, sunHalf(), by.filler, level);
+        const nearring::Merged m = nearring::merge(wet, {{&by.west, -80.0f, 0.0f, 0.0f}}, &by.healed);
+        const std::vector<uint32_t> t = ringcolour::tintsOf(m, &by.filler, &c);
+        const uint32_t mean = level < 0.0f ? c.meanUnder : c.mean;
+        CHECK_EQ(greyOf(t[size_t(m.oy + 8) * size_t(m.g.width) + size_t(m.ox + 30)]), greyOf(mean));
+    }
+}
+
+// ra_fild07's west after that (22.12): a band of lids 100 cells long black all along by one black cell of a neighbour's
+// at its end. A neighbour's colours beside the lids go over to what its land has (its cells' mean but the dark ones)
+// within kTintReach cells of it, and that to our land's mean by 24
+TEST(ring_colour_the_lids_by_a_neighbours_dark_edge) {
+    Lids by;
+    for (int y = 0; y < 16; ++y)
+        for (int x = 40; x < 64; ++x) by.healed[size_t(y) * 64 + size_t(x)] = 1;  // the lids up to the east edge
+    gnd::Ground east = groundBy(16, 16, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) tintOf(east, x, y) = x < 3 ? 0xFF000000u : 0xFF808080u;
+    by.m = nearring::merge(by.ours, {{&east, 80.0f, 0.0f, 0.0f}}, &by.healed);
+    const groundcolours::Corners own = groundcolours::cornersOf(by.ours, sunHalf(), by.filler, std::nanf(""));
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(by.m, &by.filler, &own);
+    CHECK(tints.size() == by.m.g.cells.size());
+    if (tints.size() != by.m.g.cells.size()) return;
+    const auto at = [&](int x) { return by.grey(tints, x, 8); };
+    CHECK_EQ(at(64), 0);    // the neighbour's own
+    CHECK(at(63) <= 12);    // no step by it
+    CHECK_EQ(at(56), 128);  // eight off it: its land's
+    CHECK_EQ(at(40), 191);  // 24 off: ours
+    CHECK_EQ(at(24), 191);
+    for (int x = 57; x < 64; ++x) CHECK(at(x) <= at(x - 1) && at(x - 1) - at(x) <= 28);
+    for (int x = 41; x <= 56; ++x) CHECK(at(x) <= at(x - 1) && at(x - 1) - at(x) <= 8);
+    CHECK(at(16) <= 16);
+    for (int x = 17; x <= 24; ++x) CHECK(at(x) >= at(x - 1) && at(x) - at(x - 1) <= 48);
+}
+
+// 3.0.27-beta.48 (the makers' own chasms, black in the game, going on to the map's edge - hu_fild01, ra_fild10,
+// yuno_fild04, nif_fild02): their picture black whatever their cells' colour - a neighbour's ground by ours goes over
+// to black as by any dark ground, the land past a neighbour's begins in black; to its land's usual colour, to the lids
+// beside it, a chasm gives nothing
+TEST(ring_colour_by_a_chasm) {
+    const auto put = [](gnd::Ground& g, int x0, int x1) {  // the makers' black on those columns, their tint white
+        g.textures.push_back("BLACK.BMP");
+        for (int y = 0; y < g.height; ++y)
+            for (int x = x0; x <= x1; ++x)
+                g.surfaces[size_t(g.cells[size_t(y) * size_t(g.width) + size_t(x)].top)].texture =
+                    int16_t(g.textures.size() - 1);
+    };
+    gnd::Ground ours = groundBy(24, 16, [](int, int) { return 0.0f; });
+    put(ours, 8, 23);
+    gnd::Ground east = groundBy(64, 16, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 32; ++x) tintOf(east, x, y) = 0xFF646464u;
+    put(east, 32, 63);
+    nearring::Merged m = nearring::merge(ours, {{&east, 88.0f, 0.0f, 0.0f}});
+    CHECK(m.rects[0].x0 == m.ox + 24);
+    for (int y = 0; y < 16; ++y)  // its lids between its ground and its chasm
+        for (int x = 16; x < 32; ++x) m.lent[size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + 24 + x)] = 1;
+    const groundcolours::Corners own =
+        groundcolours::cornersOf(ours, sunHalf(), std::vector<uint8_t>(24 * 16, 0), std::nanf(""));
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m, nullptr, &own);
+    const auto grey = [&](int x) {
+        return greyOf(tints[size_t(m.oy + 8) * size_t(m.g.width) + size_t(m.ox + x)]);
+    };
+    CHECK(grey(24) <= 8);  // its first column, by our chasm
+    for (int x = 25; x < 24 + ringcolour::kTintReach; ++x) CHECK(grey(x) >= grey(x - 1) && grey(x) - grey(x - 1) <= 24);
+    CHECK_EQ(grey(24 + ringcolour::kTintReach), 100);
+    CHECK(std::abs(grey(24 + 20) - 100) <= 1 && std::abs(grey(24 + 31) - 100) <= 1);  // its lids: its land's colour
+    CHECK_EQ(grey(24 + 40), 255);  // the chasm's own cells as the file has them: the game's rule for their corners
+
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+    const ringcolour::Rim rim(m, ring, colours);
+    outskirts::RingCorner at;
+    CHECK(rim.at(24 + 64, 8, 0.0f, at));
+    CHECK_EQ(at.colour, 0xFF000000u);
+    CHECK_EQ(at.tint, 0xFF000000u);
+    CHECK(rim.at(24 + 8, 0, 0.0f, at) && greyOf(at.tint) == 100);  // the ground's edge as it was
+}
+
 // a sea's bed there: its tint as dark as it is drawn - the land goes on from it (outskirts::Options::ringColour)
 TEST(ring_colour_told_to_the_land_past_a_seas_bed) {
     const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });

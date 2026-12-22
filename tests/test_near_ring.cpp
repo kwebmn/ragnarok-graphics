@@ -330,11 +330,57 @@ TEST(near_ring_the_wet_frame) {
     outskirts::Options dry = o;
     dry.water = false;
     CHECK(nearring::wetFrameOf(g, dry).empty());  // no water: the filler's own rule
+    // 3.0.27-beta.48: a pit of the makers' own (outskirts::pitsOf), dry by the edge, is no frame under the water
+    gnd::Ground pit = flat(40, 30, -50.0f, "grass.bmp", 200);
+    pit.textures = g.textures;
+    pit.surfaces.push_back(filler);
+    std::vector<uint8_t> pits(size_t(40 * 30), 0);
+    for (int x = 10; x < 20; ++x) pit.cells[size_t(2 * 40 + x)].top = 1, pits[size_t(2 * 40 + x)] = 1;
+    outskirts::Options with = o;
+    with.pits = &pits;
+    CHECK(nearring::wetFrameOf(pit, with).empty());
+    std::vector<uint8_t> left;
+    CHECK_EQ(nearring::healFiller(pit, with, &left), size_t(0));  // nor lidded
+    CHECK_EQ(pit.cells[size_t(2 * 40 + 15)].top, 1);
     std::vector<uint8_t> healed;
     CHECK(nearring::healFiller(g, o, &healed, &f) > 0);
     CHECK_EQ(cell(10, 1).top, 0);
     for (const float v : cell(10, 1).h) CHECK(std::fabs(v + 50.0f) < 1e-3f);
     CHECK(cell(25, 25).top == 1 && std::fabs(cell(25, 25).h[0] - 5.0f) < 1e-3f);
+}
+
+// 3.0.27-beta.48 (tur_dun01 under the open sky: a black wall 43 over the sea round the turtles' island, two cells from
+// its map's edge - the makers' frame, dry at the edge, then a cell of its picture down into the water, the bed of that
+// picture past it): lidded whole, on the bed
+TEST(near_ring_the_filler_standing_over_the_sea) {
+    gnd::Ground g = flat(40, 30, 0.0f, "sand.bmp", 200);  // the bed, 65 under the sea
+    g.textures.push_back("BACKSIDE.BMP");
+    gnd::Surface filler = g.surfaces[0];
+    filler.texture = 1;
+    g.surfaces.push_back(filler);
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 40; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 40 + x)];
+            if (std::min({x, y, 39 - x, 29 - y}) < 12) c.top = 1;  // a wide bed of the filler's picture
+            for (int k = 0; k < 4; ++k) {
+                const int cx = x + (k & 1), cy = y + (k >> 1);
+                if (std::min({cx, cy, 40 - cx, 30 - cy}) < 2) c.h[k] = -108.0f;
+            }
+        }
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = -65.0f;
+    gnd::Ground ours = g;
+    std::vector<uint8_t> healed, leftOut;
+    CHECK(nearring::healOurBand(g, ours, o, healed, leftOut) > 0);
+    CHECK_EQ(healed.size(), size_t(40 * 30));
+    if (healed.size() != size_t(40 * 30)) return;
+    for (int y = 0; y < 30; ++y)
+        for (int x = 0; x < 40; ++x) {
+            const size_t i = size_t(y * 40 + x);
+            CHECK_EQ(healed[i] != 0, std::min({x, y, 39 - x, 29 - y}) < 2);
+            for (int k = 0; k < 4; ++k) CHECK_EQ(ours.cells[i].h[k], 0.0f);  // on the bed
+        }
 }
 
 // ours too: the wet frame lidded for the ring, its faces left out (healOurBand)
@@ -1432,6 +1478,94 @@ TEST(near_ring_a_neighbours_bare_edge_left_to_the_land) {
     CHECK(hung.covers(hung.ox + 8 + 15, hung.oy + 2));
 }
 
+// 3.0.27-beta.48 (the census of the sheet's 176 rings: 46465 cells of the neighbours' dry filler past their lids' 24
+// cells black on 26 of them - ra_fild07's pit from ra_fild10, hu_fild01's from Hugel -, 8315 of ours on 7 with nothing
+// drawn at all where a neighbour's rectangle lies over them): the land past the ring takes those as it takes ours -
+// the neighbour's none of the ring's ground (another's lies there where it has any), neither covered
+TEST(near_ring_the_filler_past_the_lids_the_lands) {
+    outskirts::Options o;
+    gnd::Ground ours = flat(80, 20, 0.0f, "ours.bmp", 200);
+    fillerOn(ours, 20, 79, 30.0f);  // 60 columns of it, the lids over the first 24
+    std::vector<uint8_t> healed;
+    CHECK(nearring::healFiller(ours, o, &healed) > 0);
+    const std::vector<uint8_t> oursLeft = nearring::leftFiller(ours, o);
+    CHECK_EQ(oursLeft.size(), size_t(80 * 20));
+    if (oursLeft.size() != size_t(80 * 20)) return;
+    CHECK(!oursLeft[10] && !oursLeft[43] && oursLeft[44] && oursLeft[79]);
+    CHECK(nearring::leftFiller(flat(8, 8, 0.0f, "a.bmp", 200), o).empty());
+
+    // a neighbour over ours' last 10 columns: its ground, a pit of the filler 60 wide in it, ground again
+    gnd::Ground east = flat(100, 20, 0.0f, "east.bmp", 200);
+    fillerOn(east, 20, 79, 30.0f);
+    nearring::healFiller(east, o);
+    const std::vector<uint8_t> eastLeft = nearring::leftFiller(east, o);
+    CHECK_EQ(size_t(std::count(eastLeft.begin(), eastLeft.end(), 1)), size_t(12 * 20));  // 24 from each side
+    // and one past it, over its columns 50 on: its ground shows through what is left of the pit
+    const gnd::Ground far = flat(60, 20, 0.0f, "far.bmp", 200);
+    std::vector<nearring::Piece> pieces;
+    pieces.push_back({&east, float(70 + 50 - 40) * 2.0f, 0.0f, 0.0f});
+    pieces.back().left = &eastLeft;
+    pieces.push_back({&far, float(120 + 30 - 40) * 2.0f, 0.0f, 0.0f});
+    nearring::Merged m = nearring::merge(ours, pieces, &healed, nullptr, &oursLeft);
+    CHECK(m.rects[0].x0 == m.ox + 70 && m.rects[1].x0 == m.ox + 120);
+    const auto owner = [&m](int x) { return int(m.owner[size_t(m.oy + 10) * size_t(m.g.width) + size_t(m.ox + x)]); };
+    const auto has = [&m](int x) { return m.has(m.ox + x, m.oy + 10); };
+    const auto covers = [&m](int x) { return m.covers(m.ox + x, m.oy + 10); };
+    CHECK(owner(90) == 0 && has(90) && owner(113) == 0);  // its ground, its lids
+    CHECK(!has(114) && !has(119) && owner(119) == -2);    // the pit past them
+    CHECK(owner(120) == 1 && owner(125) == 1);            // the other's ground there
+    CHECK(owner(126) == 0);                               // its lids again
+    CHECK(has(75) && covers(75) && covers(116));          // not worked out yet
+    CHECK(nearring::openBare(m) > 0);
+    CHECK(!covers(75) && !covers(70));      // ours under its rectangle: the land's
+    CHECK(!covers(114) && !covers(119));    // its own: the land's
+    CHECK(covers(90) && covers(113) && covers(120) && covers(126));
+    CHECK(m.leftAt(m.ox + 75, m.oy + 10) && m.leftAt(m.ox + 116, m.oy + 10));
+    CHECK(!m.leftAt(m.ox + 90, m.oy + 10) && !m.leftAt(m.ox + 122, m.oy + 10) && !m.leftAt(-5, 0));
+    // the ring's own mesh: ours' not drawn by it
+    const gnd::Ground ring = nearring::ringOnly(m);
+    CHECK(ring.cells[size_t(m.oy + 10) * size_t(m.g.width) + size_t(m.ox + 75)].top < 0);
+}
+
+// 3.0.27-beta.48: a next map's past its lids none of its ground either - the land goes on over it
+TEST(near_ring_the_next_maps_filler_past_the_lids) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "ours.bmp", 200);
+    gnd::Ground next = flat(200, 40, 5.0f, "next.bmp", 200);
+    fillerOn(next, 80, 199, 80.0f);
+    const outskirts::Options o;
+    nearring::healFiller(next, o);
+    const std::vector<uint8_t> left = nearring::leftFiller(next, o);
+    nearring::Piece p{&next, float(40 + 100 - 10) * 2.0f, 0.0f, 0.0f};  // its first column at 40 of ours
+    const nearring::FarGround whole = nearring::farGroundOf(ours, {p}, 260);
+    CHECK(whole.at(90, 10).share > 0.9f && whole.at(190, 10).share > 0.9f);
+    p.left = &left;
+    const nearring::FarGround f = nearring::farGroundOf(ours, {p}, 260);
+    CHECK(f.at(90, 10).share > 0.9f);  // its ground
+    CHECK(f.at(143, 10).share < 0.1f && f.at(150, 10).share == 0.0f && f.at(190, 10).share == 0.0f);
+}
+
+// 3.0.27-beta.48 (nif_fild02's south pit: a dark hollow 24 deep in the middle of the land there, a sheet of sea over it
+// - the sheet's Niflheim lies in the open sea of the world map's painting): that sea is past the maps - none deep
+// within a land's map (the makers' filler, a hole of its own), whole by its edge and past it; a sea's map none's bar
+TEST(near_ring_no_open_sea_within_the_maps) {
+    using nearring::Box;
+    const std::vector<Box> maps = {
+        {{0, 0, 200, 200}, false}, {{200, 0, 400, 200}, false}, {{400, 0, 600, 200}, true}};
+    CHECK(nearring::pastMaps(maps, -30, 100) == 1.0f && nearring::pastMaps(maps, 100, 260) == 1.0f);
+    CHECK(nearring::pastMaps(maps, 3, 100) == 1.0f && nearring::pastMaps(maps, 100, 8) == 1.0f);  // the edge's band
+    CHECK(nearring::pastMaps(maps, 100, 100) == 0.0f && nearring::pastMaps(maps, 16, 100) == 0.0f);
+    CHECK(nearring::pastMaps(maps, 300, 30) == 0.0f);
+    CHECK(nearring::pastMaps(maps, 200, 100) == 0.0f);  // two maps side by side: within them
+    CHECK(nearring::pastMaps(maps, 500, 100) == 1.0f && nearring::pastMaps(maps, 397, 100) == 1.0f);  // the sea's
+    float before = 1.0f;
+    for (int x = 0; x <= 20; ++x) {
+        const float now = nearring::pastMaps(maps, x, 100);
+        CHECK(now <= before && before - now <= 0.3f);
+        before = now;
+    }
+    CHECK(nearring::pastMaps({}, 5, 5) == 1.0f);
+}
+
 // 3.0.27-beta.30 (TestHD 17.12, the free camera over Geffen's south: a flat shelf at the town's rim between its wall
 // and the lake maps, a straight drop and a staircase at its end - the outskirts in nine rows of nothing, x 30..89 under
 // Geffen, the lake maps placed by the portals nine rows off; west of Hugel a trench of fourteen; kGapFill was 8): gaps
@@ -1750,6 +1884,28 @@ TEST(near_ring_a_dry_border_kept_over_its_water) {
     gnd::Ground dryMap = flat(30, 4, 0.0f, "grass.bmp", 200);  // no water: down to the bed across as before
     nearring::softenBorder(dryMap, walk, false, 0.0f, across, nullptr);
     CHECK(dryMap.cells[size_t(2 * 30 + 29)].h[1] > 50.0f);
+}
+
+// 3.0.27-beta.48 (the census of 180 rings: on 112 of them 46135 cells of the neighbours eased to 0.5 over their water,
+// under its waves' crests - a film of water flickering over the dry land; yuno_fild03's black chasm by yuno_fild04's
+// corner with a puddle in it): eased no lower than just over the waves; a cell the game lays water on as it was
+TEST(near_ring_a_dry_border_over_the_waves) {
+    const gnd::Ground ours = flat(10, 4, 60.0f, "grass.bmp", 200);  // a sea's bed across, at 60
+    gnd::Ground a = flat(30, 4, 0.0f, "grass.bmp", 200);            // dry at 0 over its water at 10
+    for (float& v : a.cells[size_t(1 * 30 + 3)].h) v = 9.4f;        // within the waves' reach: the game's water on it
+    std::vector<nearring::Border> maps(1);
+    maps[0].g = &a, maps[0].x0 = 10, maps[0].y0 = 0;  // east of ours
+    maps[0].walk.assign(size_t(30 * 4), 0);
+    for (int j = 0; j < 4; ++j) maps[0].walk[size_t(j * 30 + 29)] = 1;
+    maps[0].water = true, maps[0].waterLevel = 10.0f, maps[0].waves = 1.0f;
+    CHECK(nearring::softenBorders(ours, maps) > 0);
+    const float crest = 10.0f - 1.0f;
+    for (int i = 0; i < 30 * 4; ++i) {
+        if (i == 1 * 30 + 3) continue;
+        for (const float v : a.cells[size_t(i)].h) CHECK(v <= crest - nearring::kDryOverWater + 1e-4f);
+    }
+    CHECK(a.cells[size_t(2 * 30)].h[0] > crest - nearring::kDryOverWater - 1e-3f);  // eased down to just over them
+    for (const float v : a.cells[size_t(1 * 30 + 3)].h) CHECK(v == 9.4f);
 }
 
 // 3.0.24-beta.79: the ring's neighbours eased by their seams together - across ours ours (it stays), between two

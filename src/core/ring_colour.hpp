@@ -21,11 +21,15 @@ namespace uagfx::ringcolour {
 // - the cells' own colours of the merged grid, ARGB, a cell with no top none (0): ours as they are; a neighbour's gone
 // over to ours along our edge within kTintReach cells, two neighbours' to the middle of the two along their seam (the
 // makers painted each map to its edge: patches cut off in a straight line there, as their shadows were - core/
-// ring_light); a healed or filled cell's (Merged::lent) between those of the neighbours' cells round its patch. filler:
-// our grid's cells of the makers' filler (outskirts::fillerCellsOf; null none) - not the healed ones none (0): the
-// land past us is drawn there, no colour of theirs to go over to
+// ring_light); a healed or filled cell's (Merged::lent) by the neighbours' cells round its patch, each one's colour
+// gone over to its land's usual one within as many cells of it, farther off by ours' gone over to our land's mean
+// (`ours`, null: ours' alone; 3.0.27-beta.48). filler: our grid's cells of the makers' filler
+// (outskirts::fillerCellsOf; null none) - not the healed ones none (0): the land past us is drawn there, no colour of
+// theirs to go over to. A cell in the makers' black picture (a chasm of their own: outskirts::pitsOf) black to the
+// ones over its seam, nothing to the lids beside it nor to its land's usual colour (3.0.27-beta.48)
 constexpr int kTintReach = 8;
-std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler = nullptr);
+std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler = nullptr,
+                              const groundcolours::Corners* ours = nullptr);
 
 class Ring {
 public:
@@ -59,12 +63,14 @@ void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vect
 
 // The ring's corners the land past it begins at (outskirts::Options::ringColour), those by a cell neither the ring's
 // (Merged::covers) nor ours with ground: a corner (our grid) of a height within kRimReach of `height`, the nearest.
-// normals: hillNormals' (null none: flat)
+// normals: hillNormals' (null none: flat); filler: tintsOf's - its cells no ground of ours, the land lies on those the
+// ring doesn't lid (3.0.27-beta.48: a light patch with a hard edge in nif_fild02's, ra_fild07's and ra_fild10's black
+// pits, past the lids' 24 cells)
 constexpr float kRimReach = 10.0f;
 class Rim {
 public:
     Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours,
-        const std::vector<float>* normals = nullptr);
+        const std::vector<float>* normals = nullptr, const std::vector<uint8_t>* filler = nullptr);
     bool at(int x, int y, float height, outskirts::RingCorner& out) const;
     size_t size() const { return corners_.size(); }
 

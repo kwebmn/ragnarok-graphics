@@ -208,7 +208,7 @@ std::vector<uint32_t> lightsOf(const gnd::Ground& g) {
 }
 
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed,
-             const gnd::Ground* file) {
+             const gnd::Ground* file, const std::vector<uint8_t>* oursLeft) {
     Merged m;
     const int w = ours.width, h = ours.height;
     // each piece's first cell in our grid: its middle at ours plus its offset (the game's cells, two a ground cell)
@@ -235,6 +235,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
     m.healed.assign(out.cells.size(), 0);
     m.owner.assign(out.cells.size(), int16_t(-2));  // 3.0.24-beta.94
     m.lent.assign(out.cells.size(), 0);             // 3.0.27-beta.46
+    m.left.assign(out.cells.size(), 0);             // 3.0.27-beta.48
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
@@ -280,6 +281,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             taken[at] = 1;
             m.owner[at] = -1;
             if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
+            if (oursLeft && from < oursLeft->size() && (*oursLeft)[from] && !m.theirs[at]) m.left[at] = 1;
             m.lent[at] = from < fileLight.size() && fileLight[from] != ourLight[from] ? 1 : 0;
         }
     for (size_t p = 0; p < pieces.size(); ++p) {
@@ -313,6 +315,12 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                 if (c.top < 0) continue;
                 const size_t at = size_t(py[p] + m.oy + j) * size_t(out.width) + size_t(px[p] + m.ox + i);
                 if (taken[at]) continue;  // ours, or a neighbour's before it
+                const size_t from = size_t(j) * size_t(g.width) + size_t(i);
+                if (pieces[p].left && from < pieces[p].left->size() && (*pieces[p].left)[from]) {
+                    m.left[at] = 1;
+                    continue;
+                }
+                m.left[at] = 0;
                 gnd::Cell n = c;
                 for (float& v : n.h) v += pieces[p].lift;
                 n.top = rebased(c.top), n.front = rebased(c.front), n.right = rebased(c.right);
@@ -320,7 +328,6 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                 taken[at] = 1;
                 m.theirs[at] = 1;
                 m.owner[at] = int16_t(p);
-                const size_t from = size_t(j) * size_t(g.width) + size_t(i);
                 m.lent[at] = from < was.size() && was[from] != now[from] ? 1 : 0;
             }
     }
@@ -335,6 +342,12 @@ bool Merged::covers(int x, int y) const {
         if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return true;
     // 3.0.24-beta.62: our healed filler - the ring draws it; 3.0.24-beta.76: and the gaps filled
     return in && ((at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0));
+}
+
+bool Merged::leftAt(int x, int y) const {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    return at < left.size() && left[at] != 0;
 }
 
 size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen) {
@@ -359,9 +372,12 @@ size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen) {
     };
     static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
     for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x)
+        for (int x = 0; x < w; ++x) {
+            if (m.leftAt(x, y) && !(m.has(x, y) && m.theirs[size_t(y) * size_t(w) + size_t(x)]))
+                found[size_t(y) * size_t(w) + size_t(x)] = 1, todo.emplace_back(x, y);  // 3.0.27-beta.48
             for (const auto& d : kWays)
                 if (may[size_t(y) * size_t(w) + size_t(x)] && outside(x + d[0], y + d[1])) take(x, y);
+        }
     for (size_t k = 0; k < todo.size(); ++k) {
         const auto [x, y] = todo[k];
         for (const auto& d : kWays) take(x + d[0], y + d[1]);
@@ -1092,8 +1108,9 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
             // ours with ground: the game draws it there (3.0.24-beta.97: ours with none - the land past the ring takes
             // it, at its height: no wall up to the editor's 0 over the sea)
             const size_t at = size_t(y) * size_t(w) + size_t(x);
+            // (3.0.27-beta.48: nor our filler past the lids, the land's: a wall over it by the makers' height else)
             if (x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight && at < m.g.cells.size() &&
-                m.g.cells[at].top >= 0)
+                m.g.cells[at].top >= 0 && !m.leftAt(x, y))
                 continue;
             for (int k = 0; k < 4; ++k) {
                 const float v = corners[size_t(y + (k >> 1)) * size_t(w + 1) + size_t(x + (k & 1))];
@@ -1351,7 +1368,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
             for (int lx = 0; lx < g.width; ++lx) {
                 const size_t cellAt = size_t(ly) * size_t(g.width) + size_t(lx);
                 const gnd::Cell& c = g.cells[cellAt];
-                if (c.top < 0) continue;
+                if (c.top < 0 || (p.left && cellAt < p.left->size() && (*p.left)[cellAt])) continue;  // .48: left
                 const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f);
                 bool wet = false;  // up is -y: a corner under its water
                 if (p.water)
@@ -1597,7 +1614,8 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
             }
             return std::nanf("");
         };
-        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel, acrossAt, &m.moved);
+        // 3.0.27-beta.48: no lower than over its waves' crests (ringwater::wetCells' rule, the game's)
+        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel - m.waves, acrossAt, &m.moved);
     }
     return made;
 }
@@ -1789,10 +1807,22 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             // 3.0.27-beta.17: and the frame's given (openFrameOf's: no ground at all; .43 wetFrameOf's)
             const bool framed = (frame && i < frame->size() && (*frame)[i]) || (!rim.empty() && rim[i]);
-            waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || border[i] ? 1 : 0;
+            waiting[i] = !outskirts::pitCell(o, i) && (framed || outskirts::fillerCell(g, o, x, y) || border[i]);
             any = any || waiting[i];
         }
     return any ? healCells(g, waiting, healed) : 0;
+}
+
+std::vector<uint8_t> leftFiller(const gnd::Ground& healed, const outskirts::Options& o) {
+    const size_t n = healed.width > 0 && healed.height > 0 ? size_t(healed.width) * size_t(healed.height) : 0;
+    if (!n || healed.cells.size() < n) return {};
+    std::vector<uint8_t> left(n, 0);
+    bool any = false;
+    for (size_t i = 0; i < n; ++i)
+        if (outskirts::fillerCell(healed, o, int(i % size_t(healed.width)), int(i / size_t(healed.width))))
+            left[i] = 1, any = true;
+    if (!any) left.clear();
+    return left;
 }
 
 std::vector<uint8_t> openFrameOf(const gnd::Ground& g) {
@@ -1830,7 +1860,7 @@ std::vector<uint8_t> wetFrameOf(const gnd::Ground& g, const outskirts::Options& 
         for (int x = 0; x < g.width; ++x) {
             const size_t i = size_t(y) * size_t(g.width) + size_t(x);
             open[i] = g.cells[i].top < 0 ? 1 : 0;
-            wet[i] = fillerTop(g, i) && !outskirts::fillerCell(g, o, x, y) ? 1 : 0;  // fillerCell: the dry
+            wet[i] = fillerTop(g, i) && !outskirts::fillerCell(g, o, x, y) && !outskirts::pitCell(o, i) ? 1 : 0;
             any = any || wet[i];
         }
     return any ? thinFrameOf(g, wet, open, kWetFrame) : std::vector<uint8_t>{};
@@ -1857,6 +1887,27 @@ size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Option
     for (size_t t = 0; t < split.size(); ++t) leftOut[t] |= split[t];
     ours.textures = file.textures;  // the copies' names too: the merged grid's textures in the pictures' order
     return made;
+}
+
+float pastMaps(const std::vector<Box>& maps, int x, int y) {
+    int least = INT32_MAX;  // the way out of the lands' maps, west, east, south or north
+    for (const auto& d : {std::pair<int, int>{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+        int cx = x, cy = y;
+        for (bool on = true; on;) {
+            on = false;
+            for (const Box& b : maps) {
+                const Merged::Rect& r = b.r;
+                if (b.sea || cx < r.x0 || cx > r.x1 || cy < r.y0 || cy > r.y1) continue;
+                const int ex = d.first < 0 ? r.x0 : d.first > 0 ? r.x1 : cx;
+                const int ey = d.second < 0 ? r.y0 : d.second > 0 ? r.y1 : cy;
+                if (ex != cx || ey != cy) cx = ex, cy = ey, on = true;
+            }
+        }
+        least = std::min(least, std::abs(cx - x) + std::abs(cy - y));
+        if (!least) return 1.0f;  // on none
+    }
+    const float t = std::clamp(float(least - kSeaEdge) / float(kSeaEdge), 0.0f, 1.0f);
+    return 1.0f - t * t * (3.0f - 2.0f * t);
 }
 
 float holeSea(const std::vector<Box>& maps, int x, int y) {
