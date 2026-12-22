@@ -85,6 +85,7 @@ Waters over(const Merged& m, const std::vector<uint8_t>& wet, const std::vector<
         if (p < pieces.size() && std::isfinite(pieces[p].y)) order.push_back(p), done[p] = 0;
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return pieces[a].y < pieces[b].y; });
 
+    std::vector<uint8_t> counted(n, 0);  // the cells looked at for the fallen pools (each its owner's alone)
     for (const size_t p : order) {
         const float level = pieces[p].y;
         // its points: its rectangle's and the widest gap's round it
@@ -233,6 +234,40 @@ Waters over(const Merged& m, const std::vector<uint8_t>& wet, const std::vector<
             for (const auto& [point, down] : hangs) seed(point, down, 1);
             carryChange();
             run();
+        }
+        std::vector<size_t> pool;
+        for (const size_t from : queue) {  // 3.0.27-beta.52: its pieces of water, the fallen ones (kFallen)
+            if (counted[from]) continue;
+            pool.assign(1, from);
+            counted[from] = 1;
+            size_t down = 0;
+            float steepest = 0.0f;
+            bool meets = false;
+            for (size_t q = 0; q < pool.size(); ++q) {
+                const size_t i = pool[q];
+                const float* s = &out.surface[i * 4];
+                down += (s[0] + s[1] + s[2] + s[3]) * 0.25f > level + kFallen ? 1 : 0;
+                steepest = std::max({steepest, std::fabs(s[1] - s[0]), std::fabs(s[3] - s[2]), std::fabs(s[2] - s[0]),
+                                     std::fabs(s[3] - s[1])});
+                const int x = int(i % size_t(W)), y = int(i / size_t(W));
+                for (const Side& side : kSides) {
+                    const int nx = x + side.dx, ny = y + side.dy;
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+                    const size_t o = size_t(ny) * size_t(W) + size_t(nx);
+                    if (owner[o] != int16_t(p)) {  // another's water there, or a lower one's to come
+                        meets = meets || hasWater(o) || (owner[o] >= 0 && !done[size_t(owner[o])] && wet[o]);
+                    } else if (hasWater(o) && !counted[o]) {
+                        counted[o] = 1;
+                        pool.push_back(o);
+                    }
+                }
+            }
+            if (meets || down * 2 <= pool.size() || steepest <= kSteepest) continue;
+            for (const size_t i : pool) {
+                for (size_t k = 0; k < 4; ++k) out.surface[i * 4 + k] = kNone;
+                if (!wet[i]) --flooded;
+            }
+            out.fallen += pool.size();
         }
         out.flooded += flooded, out.dried += dried;
     }

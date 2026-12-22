@@ -29,6 +29,7 @@ struct Waters {
     std::vector<float> surface;  // over each merged cell's corners, 4 a cell, lifted; NaN: no water there
     size_t flooded = 0;          // cells dry in their map under a water let in over a seam
     size_t dried = 0;            // cells wet in their map raised over it by the easing
+    size_t fallen = 0;           // cells of the pools fallen down a chasm's side, none now
 };
 
 // The surface over the eased ground (m), `wet` of it before (wetCells). Ours flat at its level on its wet cells. The
@@ -41,6 +42,11 @@ struct Waters {
 Waters over(const nearring::Merged& m, const std::vector<uint8_t>& wet, const std::vector<Level>& pieces,
             const Level& ours);
 constexpr float kFloodLeast = 0.25f;  // ground this far under the surface at the least let in to
+// 3.0.27-beta.52 (F103; hu_fild01's north on TestHD 22.12: a tilted plate of water in the air over the chasm's end - a
+// pool of hu_fild02's, 7 deep by its edge, our chasm's floor 81 under it): a piece of a neighbour's water that meets no
+// other, more than half of its cells let down with their ground further than kFallen from their level and a cell of it
+// steeper than kSteepest (its corners apart along a side) lies on a chasm's side as no water does: none
+constexpr float kFallen = 16.0f, kSteepest = 3.0f;
 
 // The neighbours' water laid (none of ours): a quad a cell at its corners' surface, level ones joined into rectangles
 // - nearring::kWaterRun cells a side at the most, within blocks at its multiples in our cells -, those touching our map
