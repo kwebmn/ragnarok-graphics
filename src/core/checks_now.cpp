@@ -8,6 +8,64 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.48 (F70, F73-F75, F79, TestHD 22.12: a light floor of land in the middle of nif_fild02's black
+        // chasms, a straight cut at the map's edge; the canyon by Juno black on yuno_fild04 alone, lidded on the three
+        // maps it goes on over)
+        {"chasms_whole_27b48", "3.0.27-beta.48", "effects.own_ground",
+         {"The black chasms whole, on over the maps' edges", "Чорні провалля цілі й тягнуться через край карти",
+          "Чёрные пропасти целые и идут через край карты"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp yuno_fild04 352 231, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look north-east: the black canyon goes on over the edges in one piece, with no light "
+          "patches of ground in it. @warp nif_fild02 277 210, then @warp ra_fild10 198 213, fly up: the chasms are "
+          "black to the bottom, and where one comes to the map's edge its black fades into the land past it.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp yuno_fild04 352 231, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на північний схід: чорний каньйон тягнеться через краї карт одним цілим, без "
+          "світлих клаптів землі в ньому. @warp nif_fild02 277 210, потім @warp ra_fild10 198 213, злетіть угору: "
+          "провалля чорні до дна, а біля краю карти чорнота плавно переходить у землю за ним.",
+          "3D-режим, «Соседние карты рядом» включены. @warp yuno_fild04 352 231, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на северо-восток: чёрный каньон идёт через края карт одним целым, без светлых "
+          "клочков земли в нём. @warp nif_fild02 277 210, потом @warp ra_fild10 198 213, взлетите: пропасти чёрные "
+          "до дна, а у края карты чернота плавно переходит в землю за ним."}},
+        // 3.0.27-beta.48 (F77, TestHD 22.12: a black sky over ra_temple's garden, no neighbours round it)
+        {"open_sky_maps_27b48", "3.0.27-beta.48", "view3d.near_maps",
+         {"The sky and the surroundings where there was only black", "Небо й околиці там, де була сама чорнота",
+          "Небо и окрестности там, где была одна чернота"},
+         {"The 3D view. @warp ra_temple 197 37 (the temple's garden), @warp moc_ruins 80 160, @warp tur_dun01 159 40, "
+          "@warp aru_gld 160 160, @warp nameless_n 160 164: each has the sky (it was black) and the land or the sea "
+          "round it, and the sounds have no echo of a cave.",
+          "3D-режим. @warp ra_temple 197 37 (сад храму), @warp moc_ruins 80 160, @warp tur_dun01 159 40, @warp aru_gld "
+          "160 160, @warp nameless_n 160 164: скрізь є небо (було чорне), довкола земля або море, а звуки без відлуння "
+          "печери.",
+          "3D-режим. @warp ra_temple 197 37 (сад храма), @warp moc_ruins 80 160, @warp tur_dun01 159 40, @warp aru_gld "
+          "160 160, @warp nameless_n 160 164: везде есть небо (было чёрное), вокруг земля или море, а звуки без эха "
+          "пещеры."}},
+        // 3.0.27-beta.48 (F76, TestHD 22.12: an olive strip of land on the horizon over the open sea by alb2trea)
+        {"sea_horizon_27b48", "3.0.27-beta.48", "view3d.panorama",
+         {"The horizon by the sea: water, no brown strip of land", "Обрій біля моря: вода, без бурої смуги землі",
+          "Горизонт у моря: вода, без бурой полосы земли"},
+         {"The 3D view, «Horizon panorama» on. @warp alb2trea 86 45, then @warp izlude 128 114, look round over the "
+          "open sea: the water goes to the horizon, with no brown or olive strip of land where the world map has the "
+          "sea. The first time on each map its horizon is drawn anew, this takes a moment.",
+          "3D-режим, «Панорама обрію» увімкнено. @warp alb2trea 86 45, потім @warp izlude 128 114, роззирніться над "
+          "відкритим морем: вода йде до обрію, без бурої чи оливкової смуги землі там, де на карті світу море. Першого "
+          "разу на кожній карті обрій малюється наново, це забирає мить.",
+          "3D-режим, «Панорама горизонта» включена. @warp alb2trea 86 45, потом @warp izlude 128 114, осмотритесь над "
+          "открытым морем: вода идёт до горизонта, без бурой или оливковой полосы земли там, где на карте мира море. "
+          "В первый раз на каждой карте горизонт рисуется заново, это занимает мгновение."}},
+        // 3.0.27-beta.48 (F78, the log of 22.12: a town's neighbours read twice in winter - the garlands are wanted
+        // from the town's own objects on -, the first map of a run twice too)
+        {"surroundings_sooner_27b48", "3.0.27-beta.48", "view3d.near_maps",
+         {"A town's surroundings come some seconds sooner", "Околиці міста з'являються на кілька секунд раніше",
+          "Окрестности города появляются на несколько секунд раньше"},
+         {"The 3D view. @warp rachel 134 225, then @warp izlude 128 114, look past the town's edge: the neighbouring "
+          "maps come in once and stay (they came in, then were read again). After entering the game the first map's "
+          "surroundings come sooner too.",
+          "3D-режим. @warp rachel 134 225, потім @warp izlude 128 114, подивіться за край міста: сусідні карти "
+          "з'являються один раз і лишаються (вони з'являлися, а потім читалися вдруге). Після входу в гру околиці "
+          "першої карти теж з'являються раніше.",
+          "3D-режим. @warp rachel 134 225, потом @warp izlude 128 114, посмотрите за край города: соседние карты "
+          "появляются один раз и остаются (они появлялись, а потом читались второй раз). После входа в игру "
+          "окрестности первой карты тоже появляются раньше."}},
         // 3.0.27-beta.47 (F60-F64, F67, TestHD 22.12: the neighbours' ground each cell flat in one light, without its
         // makers' own colours, light bands along the grid by the seams; a dark pit past cmd_fild08's north edge)
         {"near_ground_light_27b47", "3.0.27-beta.47", "view3d.near_maps",
