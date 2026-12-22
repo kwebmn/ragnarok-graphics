@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.47 — what's new · 2026-12-22
+
+- The neighbouring maps' ground now has the same colours and the same light as when you stand on it. It had been drawn without the tints the game's makers gave its cells (a quarter of all the ground has them), and each cell was lit on its own, so light and dark bands showed on the slopes past the map's edge.
+- "Hills without steps of light" now works on the neighbouring maps and on the land past them too: a hill no longer changes its light at the seam.
+- Fixed: a dark pit by the cliff past the north edge of cmd_fild08, and triangular slopes lit too brightly where a wall runs out to nothing.
+- Fixed: black slits one cell wide along the far edge of the neighbouring maps (seen from 58 maps), and black bands where a river or a gorge reaches the map's edge. The gorge on cmd_fild08 ended in a black rectangle; its bed goes on now.
+- Horizon panorama: the far mountains no longer hang in the air (the Einbroch fields, Rachel and others). On maps in the middle of the sea (Izlude, the island by Alberta and others) the sea now lies under the horizon with the shore standing on it; it had stood over the horizon as a band. The first time on each map its horizon is drawn anew, this takes a moment.
+
 # uaRO Graphics 3.0.27-beta.46 — what's new · 2026-12-22
 
 - The land past the map's edge in the 3D view now has a picture like the map's own ground. It had been one flat colour, as if painted over, since its very first day (3.0.20-beta.30). Where two pictures meet (meadow and snow, sand and rock) the border is soft, without steps, and the slopes are evenly lit.
