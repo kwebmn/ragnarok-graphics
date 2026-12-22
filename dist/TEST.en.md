@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.44 — what's new · 2026-12-22
+
+- Fixed: in the photo mode in the 3D view the ground, the water, the houses and the trees could disappear, with the sky in their place. It happened when no character or effect was in the picture: the first person, a hidden character, an empty stretch of land. Only the interface goes now.
+- Fixed: in the 3D view a dark band a cell or two wide ran along the edge of some maps (gef_fild10, pay_fild10, gef_fild04, moc_fild17). It is the map's border, painted dark grey by its makers; the driver already put the land beside it in place of a black border, but not of a dark grey one. Now it does.
+- Fixed: thin dark lines showed here and there on the rivers and the land past the map's edge, for example on pay_fild01's river by Payon's bridge. The restored cells of the near maps lay 0.3 of a unit over the ground beside them, and the background showed through the slit. They lie level now. On the 74 maps checked there were about 70 thousand such slits; 274 are left, none wider than a fiftieth of a unit.
+- Fixed: a strip of pebbles with straight edges lay just under the water in the river by Payon - pay_fild01's bed did not meet the beds of the maps beside it, up to 15 units apart. The bed goes down smoothly now. The banks and the bridge stay where they were.
+- Fixed: the morning fog over water lay on the bed under it, and where the depth changed sharply its wisps were cut off along a straight line (the sea south of alb2trea). It lies on the water's surface now.
+
 # uaRO Graphics 3.0.27-beta.43 — what's new · 2026-12-22
 
 - Fixed: in the 3D view the rivers and seas of the near maps no longer break off past your map's edge. The ground eased along the seams and the neighbours' waters were worked out apart: a water could hang over lower ground in a straight edge, two of them could meet in a step, and pay_fild01's river east of the bridge had a black strip across it and a dry pebble bed. Now the waters of all the near maps are laid over the eased ground as one surface: at your map's edge at your water's level, between two neighbours smoothly from level to level, running into the hollows and ending in a bank before a rise. On the 74 maps checked there were about 7 thousand such edges and steps, now 0. The waves past the edge go on from yours.
