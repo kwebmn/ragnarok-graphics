@@ -17,7 +17,7 @@ struct Lightmap {
 struct Surface {
     float u[4], v[4];  // the corners (x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)
     int16_t texture = -1;
-    uint16_t lightmap = 0;
+    uint32_t lightmap = 0;  // the file's 16 bits; 3.0.27-beta.46: wider - the near ring's together go past them
     uint32_t color = 0xFFFFFFFF;  // ARGB
 };
 struct Cell {

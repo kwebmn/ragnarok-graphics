@@ -280,7 +280,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
         const int surfaceBase = int(out.surfaces.size());
         for (gnd::Surface s : g.surfaces) {
             if (s.texture >= 0 && size_t(s.texture) < texture.size()) s.texture = int16_t(texture[size_t(s.texture)]);
-            if (s.lightmap < lightmap.size()) s.lightmap = uint16_t(std::min(lightmap[s.lightmap], 0xFFFF));
+            if (s.lightmap < lightmap.size()) s.lightmap = uint32_t(lightmap[s.lightmap]);
             out.surfaces.push_back(s);
         }
         const auto rebased = [&](int32_t s) { return s >= 0 ? s + surfaceBase : -1; };

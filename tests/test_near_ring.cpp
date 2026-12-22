@@ -86,6 +86,34 @@ TEST(near_ring_merge_places_and_indices) {
     CHECK(m.covers(30, 10) && m.covers(10, 30) && !m.covers(30, 30) && !m.covers(10, 10));
 }
 
+// 3.0.27-beta.46 (the census of 74 rings: ten with over 65535 lightmaps together - Prontera's 91733, 22282 cells of its
+// neighbours lit by the last one a surface's 16 bits could name): each cell by its own
+TEST(near_ring_merge_a_cell_by_its_own_lightmap_past_65535) {
+    const auto many = [](uint8_t tag) {  // 200 x 200, a lightmap a cell, its number in its first texels
+        gnd::Ground g = flat(200, 200, 0.0f, "grass.bmp", 0);
+        g.lightmaps.resize(size_t(200) * 200, g.lightmaps[0]);
+        g.surfaces.resize(size_t(200) * 200, g.surfaces[0]);
+        for (size_t k = 0; k < g.cells.size(); ++k) {
+            uint8_t* b = g.lightmaps[k].brightness;
+            b[0] = tag, b[1] = uint8_t(k & 255), b[2] = uint8_t(k >> 8);
+            g.surfaces[k].lightmap = decltype(g.surfaces[k].lightmap)(k);
+            g.cells[k].top = int32_t(k);
+        }
+        return g;
+    };
+    const gnd::Ground ours = many(1), east = many(2);
+    const nearring::Merged m = nearring::merge(ours, {{&east, 400.0f, 0.0f, 0.0f}});
+    CHECK_EQ(m.g.lightmaps.size(), size_t(80001));  // ours, ours' mean, theirs
+    size_t wrong = 0;
+    for (int j = 0; j < 200; ++j)
+        for (int i = 0; i < 200; ++i) {
+            const size_t k = size_t(j) * 200 + size_t(i);
+            const uint8_t* b = m.g.lightmaps[m.g.surfaces[size_t(at(m, 200 + i, j).top)].lightmap].brightness;
+            wrong += b[0] != 2 || b[1] != uint8_t(k & 255) || b[2] != uint8_t(k >> 8);
+        }
+    CHECK_EQ(wrong, size_t(0));
+}
+
 TEST(near_ring_merge_ours_and_first_win) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     const gnd::Ground a = flat(20, 20, -30.0f, "a.bmp", 10);
