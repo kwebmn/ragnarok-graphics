@@ -1807,6 +1807,15 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     if (healed) healed->assign(n, 0);
     if (!n || g.cells.size() < n) return 0;
     std::vector<uint8_t> waiting(n, 0);
+    size_t off = 0;  // 3.0.27-beta.49: the map's outside - its black paint off, its own picture and heights
+    const auto outside = [&](size_t i) { return o.outside && i < o.outside->size() ? (*o.outside)[i] : -1; };
+    for (size_t i = 0; i < n; ++i) {
+        gnd::Cell& c = g.cells[i];
+        if (outside(i) < 0 || size_t(outside(i)) >= g.surfaces.size() || c.top < 0) continue;
+        c.top = outside(i), c.front = c.right = -1;  // the steps beside them closed with the lids' (closeSteps)
+        if (healed) (*healed)[i] = 1;
+        ++off;
+    }
     // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour; 3.0.27-beta.44 the makers'
     // dark line along an edge, not black, too (gef_fild10's #323232)
     // 3.0.27-beta.47: and the black rim along the filler, past the edge's few cells
@@ -1817,10 +1826,11 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             // 3.0.27-beta.17: and the frame's given (openFrameOf's: no ground at all; .43 wetFrameOf's)
             const bool framed = (frame && i < frame->size() && (*frame)[i]) || (!rim.empty() && rim[i]);
-            waiting[i] = !outskirts::pitCell(o, i) && (framed || outskirts::fillerCell(g, o, x, y) || border[i]);
+            waiting[i] = !outskirts::pitCell(o, i) && outside(i) < 0 &&
+                         (framed || outskirts::fillerCell(g, o, x, y) || border[i]);
             any = any || waiting[i];
         }
-    return any ? healCells(g, waiting, healed) : 0;
+    return off + (any ? healCells(g, waiting, healed) : 0);
 }
 
 std::vector<uint8_t> leftFiller(const gnd::Ground& healed, const outskirts::Options& o) {
