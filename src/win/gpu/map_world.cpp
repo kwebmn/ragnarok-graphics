@@ -1590,6 +1590,11 @@ void MapWorld::loop() {
                                 LOG_INFO("near ring: %s - %zu cells of the neighbours' black filler under their water "
                                          "raised out of it by the seams: the land's picture beside them",
                                          name.c_str(), risen);
+                            // 3.0.27-beta.49: our ground's picture on into the neighbours' chasms, fading out
+                            if (const size_t mouths = nearring::lightMouths(*merged, ringWaters.surface))
+                                LOG_INFO("near ring: %s - our ground goes on into the neighbours' chasms, fading out "
+                                         "in their black: %zu cells",
+                                         name.c_str(), mouths);
                             if (!betweenMoved.empty()) {  // 3.0.27-beta.19: the models with the seams between them too
                                 if (stitchMoved.size() != betweenMoved.size())
                                     stitchMoved.assign(betweenMoved.size(), 0.0f);

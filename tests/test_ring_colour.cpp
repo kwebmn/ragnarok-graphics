@@ -488,6 +488,116 @@ TEST(ring_colour_by_a_chasm) {
     CHECK(rim.at(24 + 8, 0, 0.0f, at) && greyOf(at.tint) == 100);  // the ground's edge as it was
 }
 
+// 3.0.27-beta.49 (the census once the chasms painted black went on to their maps' edges: 60 seams where one map has a
+// chasm and the next its lit ground - ra_fild02 by ra_fild07, lhz_fild03 by lhz_fild02, a line cut straight in black;
+// and a bright one beside it, the lit cells' corners along the seam white by the colour of the black picture's cells):
+// a chasm has no colour to meet halfway with - the other neighbour's ground goes over to its black whole, black along
+// the seam
+TEST(ring_colour_between_two_by_a_chasm) {
+    const gnd::Ground ours = groundBy(24, 8, [](int, int) { return 0.0f; });
+    gnd::Ground south = groundBy(24, 24, [](int, int) { return 0.0f; }), north = south;
+    north.textures.push_back("BACKSIDE.BMP");
+    for (int y = 0; y < 24; ++y)
+        for (int x = 8; x < 24; ++x) north.surfaces[size_t(north.cells[size_t(y * 24 + x)].top)].texture = 1;  // white
+    const nearring::Merged m = nearring::merge(ours, {{&south, 0.0f, 32.0f, 0.0f}, {&north, 0.0f, 80.0f, 0.0f}});
+    const int y0 = m.oy + 8, seam = y0 + 24, x = m.ox + 16;
+    CHECK(m.rects[1].y0 == seam);
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m);
+    const auto grey = [&](int cx, int y) { return greyOf(tints[size_t(y) * size_t(m.g.width) + size_t(cx)]); };
+    CHECK(grey(x, seam - 1) <= 8);
+    for (int d = 2; d <= ringcolour::kTintReach; ++d) CHECK(grey(x, seam - d) >= grey(x, seam - d + 1));
+    CHECK_EQ(grey(x, seam - 1 - ringcolour::kTintReach), 255);
+    CHECK_EQ(grey(m.ox + 0, seam - 1), 255);  // by its lit columns nothing changes, but beside the chasm's
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const ringcolour::Ring colours(m, ring, nullptr, sunHalf(), {});
+    for (int k = 2; k < 4; ++k) CHECK_EQ(greyOf(colours.tint(x, seam - 1, k)), 0);  // its corners along the seam
+    CHECK_EQ(greyOf(colours.tint(x, seam + 8, 0)), 255);                             // within the chasm the game's rule
+    CHECK_EQ(greyOf(colours.tint(m.ox + 8, seam + 8, 0)), 255);                      // beside its own ground too
+    // its lids by the seam (healed, another cell's surface) the same; those by its own chasm's side never
+    nearring::Merged lids = m;
+    for (int y = seam - 5; y < seam; ++y)
+        for (int cx = m.ox; cx < m.ox + 24; ++cx) lids.lent[size_t(y) * size_t(m.g.width) + size_t(cx)] = 1;
+    for (int y = seam; y < seam + 24; ++y) lids.lent[size_t(y) * size_t(m.g.width) + size_t(m.ox + 7)] = 1;
+    const std::vector<uint32_t> over = ringcolour::tintsOf(lids);
+    const auto lid = [&](int cx, int y) { return greyOf(over[size_t(y) * size_t(m.g.width) + size_t(cx)]); };
+    CHECK(lid(x, seam - 1) <= 8);
+    for (int d = 2; d <= ringcolour::kTintReach; ++d) CHECK(lid(x, seam - d) >= lid(x, seam - d + 1));
+    CHECK_EQ(lid(x, seam - 1 - ringcolour::kTintReach), 255);
+    CHECK_EQ(lid(m.ox + 7, seam + 12), 255);
+    // a filled gap's row between the two (ra_fild10's ring by ra_fild02 and ra_fild07): over it into its ground
+    nearring::Merged gap = m;
+    for (int cx = m.ox; cx < m.ox + 24; ++cx) {
+        const size_t i = size_t(seam - 1) * size_t(m.g.width) + size_t(cx);
+        gap.lent[i] = 1, gap.owner[i] = -2;
+    }
+    const std::vector<uint32_t> past = ringcolour::tintsOf(gap);
+    const auto by = [&](int y) { return greyOf(past[size_t(y) * size_t(m.g.width) + size_t(x)]); };
+    CHECK(by(seam - 1) <= 8 && by(seam - 2) <= 40 && by(seam - 5) > by(seam - 3) && by(seam - 5) < 200);
+    // four cells of a chasm by a seam (ra_fild06's ring: a corner of ra_fild05's): not as far darkened as by a wide one
+    nearring::Merged few = m;
+    for (int y = seam; y < seam + 24; ++y)
+        for (int cx = m.ox + 8; cx < m.ox + 24; ++cx)
+            if (cx < x - 2 || cx > x + 1)  // its lit surface there
+                few.g.cells[size_t(y) * size_t(m.g.width) + size_t(cx)].top =
+                    m.g.cells[size_t(y) * size_t(m.g.width) + size_t(m.ox + 2)].top;
+    const std::vector<uint32_t> little = ringcolour::tintsOf(few);
+    const auto spot = [&](int y) { return greyOf(little[size_t(y) * size_t(m.g.width) + size_t(x)]); };
+    CHECK(spot(seam - 1) <= 8);
+    CHECK(spot(seam - 4) > grey(x, seam - 4) + 40);
+    CHECK(spot(seam - 6) > grey(x, seam - 6) + 20);
+}
+
+// 3.0.27-beta.49: our ground's picture on into a chasm (nearring::lightMouths) and a chasm painted black by colour
+// (outskirts::pitsOf's way out): where such a cell ends by one in the black picture the corner black, not white by that
+// one's colour (yuno_fild04's north: a light line round the end of the paving fading out)
+TEST(ring_colour_a_chasms_corners_by_its_black_picture) {
+    const gnd::Ground ours = groundBy(8, 24, [](int, int) { return 0.0f; });
+    gnd::Ground east = groundBy(24, 24, [](int, int) { return 0.0f; });
+    east.textures.push_back("BLACK.BMP");
+    for (int y = 0; y < 24; ++y)
+        for (int x = 6; x < 24; ++x) east.surfaces[size_t(east.cells[size_t(y * 24 + x)].top)].texture = 1;  // white
+    std::vector<uint8_t> pits(east.cells.size(), 0);
+    for (int y = 0; y < 24; ++y)
+        for (int x = 3; x < 24; ++x) pits[size_t(y * 24 + x)] = 1;
+    for (int y = 0; y < 24; ++y)
+        for (int x = 3; x < 6; ++x) tintOf(east, x, y) = 0xFF000000u;  // the chasm's, black by colour
+    nearring::Piece piece{&east, 32.0f, 0.0f, 0.0f};
+    piece.pits = &pits;
+    nearring::Merged m = nearring::merge(ours, {piece});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const int x0 = m.rects[0].x0, y0 = m.rects[0].y0;
+    const ringcolour::Ring colours(m, ring, nullptr, sunHalf(), {});
+    CHECK_EQ(greyOf(colours.tint(x0 + 5, y0 + 12, 1)), 0);
+    CHECK_EQ(greyOf(colours.tint(x0 + 5, y0 + 12, 3)), 0);
+    CHECK_EQ(greyOf(colours.tint(x0 + 9, y0 + 12, 1)), 255);  // within the black picture the game's rule
+    m.pit.assign(m.pit.size(), 0);                            // the neighbour's own ground by its filler: the game's
+    const ringcolour::Ring was(m, ring, nullptr, sunHalf(), {});
+    CHECK_EQ(greyOf(was.tint(x0 + 5, y0 + 12, 1)), 255);
+    // the cells given our ground's picture (Merged::mouth) by the chasm's own map's lit ground: no light of its let in
+    // over their last cell (the black picture had none there), that ground's corners as they were; two of them one
+    const auto cellOf = [&](int x, int y) { return size_t(y0 + y) * size_t(m.g.width) + size_t(x0 + x); };
+    for (int y = 0; y < 24; ++y)
+        for (int x = 6; x < 24; ++x) m.g.surfaces[size_t(m.g.cells[cellOf(x, y)].top)].texture = 0;
+    for (int y = 0; y < 24; ++y)
+        for (int x = 3; x < 6; ++x) m.pit[cellOf(x, y)] = 1;
+    const ringcolour::Ring lit(m, ring, nullptr, sunHalf(), {});
+    CHECK_EQ(greyOf(lit.tint(x0 + 5, y0 + 12, 1)), 255);  // black by colour alone: the game's rule
+    m.mouth = m.pit;
+    const ringcolour::Ring given(m, ring, nullptr, sunHalf(), {});
+    for (int k = 0; k < 4; ++k) CHECK_EQ(greyOf(given.tint(x0 + 5, y0 + 12, k)), 0);
+    CHECK_EQ(greyOf(given.tint(x0 + 6, y0 + 12, 0)), 255);
+    for (int k = 0; k < 4; ++k) CHECK_EQ(greyOf(given.tint(x0 + 4, y0 + 12, k)), 0);
+    // hu_fild02's west: that map's cells beside them black by colour as they are (an ordinary picture, no pit), all of
+    // them fading out from our colour - one colour either side, no step between
+    for (int y = 0; y < 24; ++y)
+        for (int x = 0; x < 24; ++x) m.g.surfaces[size_t(m.g.cells[cellOf(x, y)].top)].color = 0xFF000000u;
+    const ringcolour::Ring faded(m, ring, nullptr, sunHalf(), {});
+    const int step = greyOf(faded.tint(x0 + 4, y0 + 12, 0)) - greyOf(faded.tint(x0 + 5, y0 + 12, 0));
+    CHECK(step > 15);
+    CHECK(greyOf(faded.tint(x0 + 6, y0 + 12, 0)) > 0);
+    CHECK_EQ(greyOf(faded.tint(x0 + 5, y0 + 12, 1)), greyOf(faded.tint(x0 + 6, y0 + 12, 0)));
+}
+
 // a sea's bed there: its tint as dark as it is drawn - the land goes on from it (outskirts::Options::ringColour)
 TEST(ring_colour_told_to_the_land_past_a_seas_bed) {
     const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });

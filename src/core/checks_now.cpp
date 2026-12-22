@@ -16,13 +16,16 @@ const std::vector<Check>& all() {
           "Пропасти снова чёрные и на соседних картах"},
          {"The 3D view, «Neighbouring maps up close» on. @warp yuno_fild04 352 231, Ctrl+Shift+C (the free camera), "
           "Space to fly up, look east: the canyon is black on past the edge (3.0.27-beta.48 laid stone and sand over "
-          "it). The same from @warp ra_fild07 146 100 to the west and from @warp hu_fild01 200 160 to the north.",
+          "it). The same from @warp ra_fild07 146 100 to the west and from @warp hu_fild01 200 160 to the north. From "
+          "@warp yuno_fild04 237 289 to the north: the paving fades into the black, no straight line across.",
           "3D-режим, «Сусідні карти поруч» увімкнено. @warp yuno_fild04 352 231, Ctrl+Shift+C (вільна камера), "
           "пробілом угору, подивіться на схід: каньйон чорний і за краєм карти (у 3.0.27-beta.48 на ньому лежали "
-          "камінь і пісок). Так само з @warp ra_fild07 146 100 на захід і з @warp hu_fild01 200 160 на північ.",
+          "камінь і пісок). Так само з @warp ra_fild07 146 100 на захід і з @warp hu_fild01 200 160 на північ. З "
+          "@warp yuno_fild04 237 289 на північ: бруківка плавно зникає в чорноті, без прямої лінії впоперек.",
           "3D-режим, «Соседние карты рядом» включены. @warp yuno_fild04 352 231, Ctrl+Shift+C (свободная камера), "
           "пробелом вверх, посмотрите на восток: каньон чёрный и за краем карты (в 3.0.27-beta.48 на нём лежали "
-          "камень и песок). Так же с @warp ra_fild07 146 100 на запад и с @warp hu_fild01 200 160 на север."}},
+          "камень и песок). Так же с @warp ra_fild07 146 100 на запад и с @warp hu_fild01 200 160 на север. С "
+          "@warp yuno_fild04 237 289 на север: мостовая плавно исчезает в черноте, без прямой линии поперёк."}},
         // 3.0.27-beta.49 (F81, F86: a light strip across the mouths of the chasms painted black by their surfaces'
         // colours, the land past the edge a quarter darker than the field's sand by that paint)
         {"od_canyon_27b49", "3.0.27-beta.49", "effects.own_ground",

@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <queue>
 #include <cstring>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 
 #include "core/seam_carry.hpp"
@@ -1641,6 +1643,79 @@ bool fillerTop(const gnd::Ground& g, size_t at) {
 }
 
 }  // namespace
+
+size_t lightMouths(Merged& m, const std::vector<float>& surface) {
+    gnd::Ground& g = m.g;
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || g.cells.size() < n || m.pit.size() < n || m.owner.size() < n || m.theirs.size() < n) return 0;
+    const auto lit = [&](size_t i) {
+        const int x = int(i % size_t(w)), y = int(i / size_t(w)), top = g.cells[i].top;
+        return top >= 0 && size_t(top) < g.surfaces.size() && !fillerTop(g, i) && !outskirts::blackCell(g, x, y);
+    };
+    const auto mouth = [&](size_t i) {
+        return m.theirs[i] && m.pit[i] && fillerTop(g, i) &&
+               !(i * 4 < surface.size() && std::isfinite(surface[i * 4]));
+    };
+    // from a cell on to one beside it: the chasms' and all between, but never from a map's ground into its own chasm
+    const auto on = [&](size_t from, size_t to) {
+        if (!m.theirs[to] || g.cells[to].top < 0) return false;
+        return !mouth(to) || !m.theirs[from] || mouth(from) || m.owner[from] < 0 || m.owner[from] != m.owner[to];
+    };
+    struct Reached {
+        float off;
+        int32_t from;  // our ground's cell the nearest
+    };
+    using Way = std::tuple<float, int32_t, int32_t>;  // how far, the cell, that one
+    std::priority_queue<Way, std::vector<Way>, std::greater<Way>> open;
+    std::unordered_map<int32_t, Reached> reached;
+    const auto inOurs = [&](int x, int y) {
+        return x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight;
+    };
+    const auto reach = [&](int32_t by, int x, int y, float off, int32_t from) {
+        if (x < 0 || y < 0 || x >= w || y >= h || inOurs(x, y) || !(off < float(kMouthReach))) return;
+        const int32_t to = int32_t(y * w + x);
+        const auto known = reached.find(to);
+        if ((known != reached.end() && !(off < known->second.off)) || !on(size_t(by), size_t(to))) return;
+        reached[to] = {off, from};
+        open.push({off, to, from});
+    };
+    for (int y = std::max(m.oy, 0); y < std::min(m.oy + m.ourHeight, h); ++y)
+        for (int x = std::max(m.ox, 0); x < std::min(m.ox + m.ourWidth, w); ++x) {
+            const bool edge = x == m.ox || y == m.oy || x == m.ox + m.ourWidth - 1 || y == m.oy + m.ourHeight - 1;
+            const int32_t at = int32_t(y * w + x);
+            if (!edge || m.owner[size_t(at)] != -1 || !lit(size_t(at))) continue;
+            reach(at, x - 1, y, 0.0f, at), reach(at, x + 1, y, 0.0f, at);
+            reach(at, x, y - 1, 0.0f, at), reach(at, x, y + 1, 0.0f, at);
+        }
+    while (!open.empty()) {
+        const auto [off, cell, from] = open.top();
+        open.pop();
+        if (off > reached[cell].off) continue;
+        const int x = cell % w, y = cell / w;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                if (dx || dy) reach(cell, x + dx, y + dy, off + (dx && dy ? 1.41421356f : 1.0f), from);
+    }
+    std::vector<std::pair<int32_t, int32_t>> mouths;  // in the cells' order: the same surfaces made each time
+    for (const auto& [cell, at] : reached)
+        if (mouth(size_t(cell))) mouths.push_back({cell, at.from});
+    std::sort(mouths.begin(), mouths.end());
+    if (!mouths.empty()) m.mouth.assign(n, 0);
+    std::map<std::pair<int32_t, int32_t>, int32_t> made;  // our surface, theirs -> the one of both
+    for (const auto& [cell, at] : mouths) {
+        const int32_t from = g.cells[size_t(at)].top, has = g.cells[size_t(cell)].top;
+        const auto it = made.emplace(std::make_pair(from, has), int32_t(g.surfaces.size()));
+        if (it.second) {
+            gnd::Surface s = g.surfaces[size_t(from)];
+            s.lightmap = g.surfaces[size_t(has)].lightmap;
+            s.color = 0xFF000000u;
+            g.surfaces.push_back(s);
+        }
+        g.cells[size_t(cell)].top = it.first->second, m.mouth[size_t(cell)] = 1;
+    }
+    return mouths.size();
+}
 
 namespace {
 

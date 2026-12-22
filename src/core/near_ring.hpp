@@ -86,6 +86,7 @@ struct Merged {
     // neighbours' chasms taken by paintRisenFiller for a sea's floor risen out of its water): the cells of the makers'
     // own pits, ours and the neighbours' (1 a cell) - black, as the game has them; a gap filled with a pit's too
     std::vector<uint8_t> pit;
+    std::vector<uint8_t> mouth;  // those of them given our ground's picture (lightMouths; empty: none worked out)
     // 3.0.24-beta.76: this map's own cells in it (from ox, oy); the cells fillGaps filled (in `theirs` too, covers'
     // own: the outskirts leave them)
     int ourWidth = 0, ourHeight = 0;
@@ -500,6 +501,14 @@ size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen = {});
 // at a time), its heights kept. Not ours, not our healed band, nor (3.0.27-beta.49) a pit's (Merged::pit). The cells
 // given
 size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::vector<float>& surface);
+// 3.0.27-beta.49 (hu_fild02's west by hu_fild01's chasm, ra_fild10's south by ra_fild11's: our lit ground cut off
+// straight by the black across the seam): a neighbour's pit (Merged::pit) in the makers' black picture beside our lit
+// ground, or our lids by the seam, gets the nearest one's picture, kMouthReach cells round it, its colour black - the
+// colours' ease to ours' (ringcolour::kTintReach, as many) fades it out. Over the lids, the filled gaps and another
+// neighbour's few cells between, they as they are; a neighbour's own ground by its own chasm as its makers have it.
+// Its heights and its painted light its own; not under a water. The cells given
+constexpr int kMouthReach = 8;
+size_t lightMouths(Merged& m, const std::vector<float>& surface = {});
 // a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
 // rest 6.8 % at most - Prontera's open margin all round, pay_arche's bands 23.6 %) and, the columns and rows by its
 // edges nine tenths open or more taken away, a tenth of the box left open at least (yuno 19.4 %, gonryun 56.3 %; the

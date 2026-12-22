@@ -751,6 +751,91 @@ TEST(near_ring_heal_takes_a_real_picture_over_the_wet_filler) {
     CHECK_EQ(lone.cells[4].top, 2);
 }
 
+// 3.0.27-beta.49 (the census of the seams by a chasm: hu_fild02's west by hu_fild01's, ra_fild10's south by
+// ra_fild11's, 23 and 11 cells - our lit ground, drawn as the game has it, cut off straight by the black across): our
+// ground's picture goes on into a neighbour's chasm beside it, black there but for the colours eased to ours'
+// (core/ring_colour, as many cells); round our ground's ends too, over a band of our lids by the seam (hu_fild02: two
+// cells of them) and over a filled gap
+TEST(near_ring_our_ground_goes_on_into_a_neighbours_chasm) {
+    gnd::Ground ours = flat(24, 24, -50.0f, "grass.bmp", 200);
+    gnd::Ground east = flat(24, 24, -20.0f, "rock.bmp", 200);
+    fillerOn(east, 0, 23, 30.0f);
+    fillerOn(ours, 20, 23, 0.0f);  // ours: four columns, but the rows from 12 on its ground
+    const int32_t ground = ours.cells[0].top;
+    for (int y = 12; y < 24; ++y)
+        for (int x = 20; x < 24; ++x) ours.cells[size_t(y * 24 + x)].top = ground;
+    std::vector<uint8_t> pits(east.cells.size(), 1);
+    for (int x = 0; x < 24; ++x) pits[size_t(23 * 24 + x)] = 0;  // its last row a filler of no pit
+    nearring::Piece piece{&east, 48.0f, 0.0f, 0.0f};
+    piece.pits = &pits;
+    nearring::Merged m = nearring::merge(ours, {piece});
+    const auto placeOf = [&](int x, int y) { return size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + x); };
+    const auto surfaceAt = [&](int x, int y) { return m.g.surfaces[size_t(m.g.cells[placeOf(x, y)].top)]; };
+    const auto pictureAt = [&](int x, int y) { return m.g.textures[size_t(surfaceAt(x, y).texture)]; };
+    const auto off = [](int x, int y, int x0) {  // steps from the first column past ours, by our ground's rows
+        const float dx = float(x - x0), dy = float(std::max(12 - y, 0));
+        return std::max(dx, dy) + 0.41421356f * std::min(dx, dy);
+    };
+    CHECK_EQ(pictureAt(24, 16), std::string("black.bmp"));
+    const gnd::Surface was = surfaceAt(30, 16);
+    const nearring::Merged before = m;
+    const size_t given = nearring::lightMouths(m);
+    size_t ran = 0;
+    for (int y = 0; y < 24; ++y)
+        for (int x = 24; x < 48; ++x) {
+            const bool on = y < 23 && off(x, y, 24) < float(nearring::kMouthReach);
+            ran += on;
+            CHECK_EQ(pictureAt(x, y), std::string(on ? "grass.bmp" : "black.bmp"));
+            CHECK_EQ(surfaceAt(x, y).color, on ? 0xFF000000u : was.color);
+            CHECK_EQ(m.g.cells[placeOf(x, y)].h[0], 30.0f);  // its floor where it lies
+            CHECK_EQ(int(m.mouth[placeOf(x, y)]), on ? 1 : 0);
+        }
+    CHECK_EQ(given, ran);
+    CHECK(ran > size_t(11 * nearring::kMouthReach));  // the rows from 12 to 22, and round their end
+    CHECK_EQ(surfaceAt(30, 16).lightmap, was.lightmap);
+    for (int k = 0; k < 4; ++k) CHECK(surfaceAt(24, 16).u[k] == ours.surfaces[size_t(ground)].u[k]);
+    // our two last columns there lids of the ring's: from them on the same
+    m = before;
+    for (int y = 12; y < 24; ++y)
+        for (int x = 22; x < 24; ++x) m.theirs[placeOf(x, y)] = m.healed[placeOf(x, y)] = 1;
+    CHECK_EQ(nearring::lightMouths(m), ran);
+    CHECK_EQ(pictureAt(24, 16), std::string("grass.bmp"));
+    // two columns between of a gap filled in our ground's picture: over them, none given to them
+    m = before;
+    m.filled.assign(m.g.cells.size(), 0);
+    for (int y = 0; y < 24; ++y)
+        for (int x = 24; x < 26; ++x) {
+            m.g.cells[placeOf(x, y)].top = ground, m.pit[placeOf(x, y)] = 0;
+            m.owner[placeOf(x, y)] = -2, m.filled[placeOf(x, y)] = 1;
+        }
+    CHECK(nearring::lightMouths(m) > 0);
+    for (int x = 24; x < 48; ++x)
+        CHECK_EQ(pictureAt(x, 16), std::string(x < 24 + nearring::kMouthReach ? "grass.bmp" : "black.bmp"));
+    CHECK_EQ(surfaceAt(25, 16).color, ours.surfaces[size_t(ground)].color);
+    // a column of another neighbour's lit ground between (ra_fild06's west: lhz_fild01's): over it too; of the
+    // chasm's own map: its own edge, as its makers have it
+    for (const int16_t whose : {int16_t(1), int16_t(0)}) {
+        m = before;
+        for (int y = 0; y < 24; ++y) {
+            m.g.cells[placeOf(24, y)].top = ground, m.pit[placeOf(24, y)] = 0;
+            m.owner[placeOf(24, y)] = whose;
+        }
+        CHECK_EQ(nearring::lightMouths(m) > 0, whose != 0);
+        for (int x = 25; x < 48; ++x) {
+            const bool on = whose != 0 && x < 24 + nearring::kMouthReach;
+            CHECK_EQ(pictureAt(x, 16), std::string(on ? "grass.bmp" : "black.bmp"));
+        }
+    }
+    // a damaged file's numbers past the table along our edge: nothing of them goes on
+    m = before;
+    for (int y = 0; y < 24; ++y) m.g.cells[placeOf(23, y)].top = int32_t(m.g.surfaces.size()) + 1000;
+    CHECK_EQ(nearring::lightMouths(m), size_t(0));
+    // ours painted black, a chasm of ours: nothing of it goes on
+    ours.surfaces[size_t(ground)].color = 0xFF000000u;
+    m = nearring::merge(ours, {piece});
+    CHECK_EQ(nearring::lightMouths(m), size_t(0));
+}
+
 // 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over
 // its own copy of the river, left out as copies of ours): a neighbour's model that goes on from one of ours end to end
 // - an elongated one offset along its long way by no more than 1.5 of its length - kept; one beside ours left out
