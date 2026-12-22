@@ -26,6 +26,34 @@ constexpr DWORD kAnswerMs = 10000;            // a renderer that does not answer
 
 }  // namespace
 
+// 3.0.27-beta.50: one message, from its first byte to its last in the ring - the other threads' wait meanwhile, one
+// begun in its own wait for room (drain() below) has another room. Before, every message was written into one buffer:
+// at a map's first frame a model's node, captured in the game's own code, and a texture, made on the thread the game
+// loads the map's models on, wrote into it at once. The renderer then refused the node («a node refused»: the logs of
+// five games) or was asked for a texture of a node's numbers - and every renderer gone with 0xC0000409 stood in just
+// that, a texture's making in a map's first seconds (R-EGT98G, R-JW5W4N, R-9KGWXS, R-QYF9Z9, R-5CCAWA)
+class Remote::Message {
+public:
+    explicit Message(Remote& r) : hold_(r.channel_), remote_(r), bytes_(r.outbox_.open()) {}
+    ~Message() { remote_.outbox_.close(); }
+    Message(const Message&) = delete;
+    Message& operator=(const Message&) = delete;
+    std::vector<uint8_t>& bytes() { return bytes_; }
+    bool send(Msg type) { return remote_.send(type, bytes_); }
+
+private:
+    struct Hold {
+        explicit Hold(win::bridge::Channel& c) : channel(c) { channel.hold(); }
+        ~Hold() { channel.release(); }
+        Hold(const Hold&) = delete;
+        Hold& operator=(const Hold&) = delete;
+        win::bridge::Channel& channel;
+    };
+    Hold hold_;  // first in, last out
+    Remote& remote_;
+    std::vector<uint8_t>& bytes_;
+};
+
 Remote::~Remote() {
     if (process_.hProcess) {
         if (!lost_ && channel_.send(Msg::Quit, nullptr, 0, 2000) &&
@@ -260,9 +288,9 @@ void Remote::setUiSharp(bool sharp) { send(Msg::SetUiSharp, {uint8_t(sharp ? 1 :
 void Remote::setWorldScale(double share) {
     if (share == worldScale_) return;
     worldScale_ = share;
-    buffer_.clear();
-    WireWriter(buffer_).f64(share);
-    send(Msg::SetWorldScale, buffer_);
+    Message m(*this);
+    WireWriter(m.bytes()).f64(share);
+    m.send(Msg::SetWorldScale);
 }
 
 void Remote::setLight(uint8_t flags) {
@@ -278,40 +306,46 @@ void Remote::setProfile(bool on) {
 }
 
 void Remote::profileCut(const std::string& tag, bool byCuts) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.str(tag);
     w.u8(byCuts ? 1 : 0);
-    send(Msg::ProfileCut, buffer_);
+    m.send(Msg::ProfileCut);
 }
 
 void Remote::preparePipelines(const std::string& file) {
-    buffer_.clear();
-    WireWriter(buffer_).str(file);
-    send(Msg::PreparePipelines, buffer_);
+    Message m(*this);
+    WireWriter(m.bytes()).str(file);
+    m.send(Msg::PreparePipelines);
 }
 
 bool Remote::setTarget(int width, int height) {
-    buffer_.clear();
-    WireWriter w(buffer_);
-    w.i32(width);
-    w.i32(height);
+    {
+        Message m(*this);
+        WireWriter w(m.bytes());
+        w.i32(width);
+        w.i32(height);
+        if (!m.send(Msg::SetTarget)) return false;
+    }
     std::vector<uint8_t> reply;
-    if (!send(Msg::SetTarget, buffer_) || !await(Msg::TargetSet, reply, kAnswerMs)) return false;
+    if (!await(Msg::TargetSet, reply, kAnswerMs)) return false;
     samples_ = 1;
     return !reply.empty() && reply[0] != 0;
 }
 
 bool Remote::setScale(double k, int width, int height, int samples, bool upscale) {
-    buffer_.clear();
-    WireWriter w(buffer_);
-    w.f64(k);
-    w.i32(width);
-    w.i32(height);
-    w.i32(samples);
-    w.u8(upscale ? 1 : 0);
+    {
+        Message m(*this);
+        WireWriter w(m.bytes());
+        w.f64(k);
+        w.i32(width);
+        w.i32(height);
+        w.i32(samples);
+        w.u8(upscale ? 1 : 0);
+        if (!m.send(Msg::SetScale)) return false;
+    }
     std::vector<uint8_t> reply;
-    if (!send(Msg::SetScale, buffer_) || !await(Msg::ScaleSet, reply, kAnswerMs)) return false;
+    if (!await(Msg::ScaleSet, reply, kAnswerMs)) return false;
     WireReader rd(reply.data(), reply.size());
     const bool ok = rd.u8() != 0;
     const int made = rd.i32();
@@ -320,8 +354,8 @@ bool Remote::setScale(double k, int width, int height, int samples, bool upscale
 }
 
 void Remote::setCamera(bool valid, const float view[12], float targetZ) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.u8(valid ? 1 : 0);
     for (int i = 0; i < 12; ++i) w.f32(valid ? view[i] : 0.0f);
     w.f32(valid ? targetZ : 0.0f);  // 1.4.2
@@ -339,80 +373,80 @@ void Remote::setCamera(bool valid, const float view[12], float targetZ) {
     const bool stands = camera::character(at);
     w.u8(stands ? 1 : 0);
     for (float f : at) w.f32(f);
-    send(Msg::Camera, buffer_);
+    m.send(Msg::Camera);
 }
 
 void Remote::setSeeThrough(const float hole[8], uint8_t flags) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     for (int i = 0; i < 8; ++i) w.f32(hole[i]);
     w.u8(flags);  // .30
-    send(Msg::SeeThrough, buffer_);
+    m.send(Msg::SeeThrough);
 }
 
 // 3.0.20-beta.3 (stage 2a of «Модели нашим рендером»): a node the driver captured, whole
 void Remote::sendGameModel(const gamemodels::Node& n) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     gamemodels::write(w, n);
-    send(Msg::GameModel, buffer_);
+    m.send(Msg::GameModel);
 }
 
 // 3.0.20-beta.4 (stage 2b): the frame's nodes drawn by the renderer in place of the game's, its colour factors
 void Remote::sendGameModelsFrame(const gamemodels::Frame& f) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     gamemodels::write(w, f);
-    send(Msg::GameModelsFrame, buffer_);
+    m.send(Msg::GameModelsFrame);
 }
 
 void Remote::sendIcon(uint64_t key, int width, int height, const uint32_t* argb) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.u64(key);
     w.i32(width);
     w.i32(height);
     w.bytes(argb, size_t(width) * size_t(height) * 4);
-    send(Msg::IconWanted, buffer_);
+    m.send(Msg::IconWanted);
 }
 
 void Remote::setMap(const std::string& map) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.str(map);
-    send(Msg::Map, buffer_);
+    m.send(Msg::Map);
 }
 
 void Remote::setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps) {  // 3.0.25-beta.3
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     bridge::writeMapWarps(w, map, warps);
-    send(Msg::MapWarps, buffer_);
+    m.send(Msg::MapWarps);
 }
 
 void Remote::setDrawQuality(int anisotropy, bool alphaToCoverage, uint8_t aiKinds, uint8_t aiSprites) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.i32(anisotropy);
     w.u8(alphaToCoverage ? 1 : 0);
     w.u8(aiKinds);  // 2.2.1: the kinds shown (was 0 or 1: all or none)
     w.u8(aiSprites);  // 2.2.2: the sprites' kinds shown
-    send(Msg::SetDrawQuality, buffer_);
+    m.send(Msg::SetDrawQuality);
 }
 
 void Remote::setStudio(uint8_t flags, int x, int y) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     bridge::writeStudioKeys(w, bridge::StudioKeys{flags, x, y});
-    send(Msg::SetStudio, buffer_);
+    m.send(Msg::SetStudio);
 }
 
 void Remote::setEffects(const EffectSettings& e) {
     if (effectsSent_ && e == effects_) return;
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     writeEffects(w, e);  // 3.0.24-beta.96: core/bridge_wire (every schema-bound field too)
-    if (send(Msg::SetEffects, buffer_)) {
+    if (m.send(Msg::SetEffects)) {
         effects_ = e;
         effectsSent_ = true;
     }
@@ -421,36 +455,36 @@ void Remote::setEffects(const EffectSettings& e) {
 uint32_t Remote::createTexture(int width, int height, int levels) {
     if (lost_) return 0;
     const uint32_t id = nextTexture_++;
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.u32(id);
     w.i32(width);
     w.i32(height);
     w.i32(levels);
-    return send(Msg::CreateTexture, buffer_) ? id : 0;
+    return m.send(Msg::CreateTexture) ? id : 0;
 }
 
 void Remote::releaseTexture(uint32_t id) {
-    buffer_.clear();
-    WireWriter(buffer_).u32(id);
-    send(Msg::ReleaseTexture, buffer_);
+    Message m(*this);
+    WireWriter(m.bytes()).u32(id);
+    m.send(Msg::ReleaseTexture);
 }
 
 void Remote::noteObjectTexture(uint32_t id, uint8_t kind) {
-    buffer_.clear();
-    WireWriter w(buffer_);
+    Message m(*this);
+    WireWriter w(m.bytes());
     w.u32(id);
     w.u8(kind);
-    send(Msg::ObjectTexture, buffer_);
+    m.send(Msg::ObjectTexture);
 }
 
 void Remote::execute(const FrameRecord& record) {
     if (lost_ || record.empty()) return;
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
-    // 3.0.19-beta.29 (R-63EH75: in the 3D view the game's thread copied a frame's megabytes into buffer_, then into
+    // 3.0.19-beta.29 (R-63EH75: in the 3D view the game's thread copied a frame's megabytes into a message, then into
     // the ring - its copies 14 %): written straight into the ring when it fits one chunk (core/bridge_wire putRecord,
-    // the same bytes); a larger one, or a scene being recorded, by buffer_ as before
+    // the same bytes); a larger one, or a scene being recorded, as every message
     const size_t bytes = bridge::recordBytes(record);
     if (recordFile_ == INVALID_HANDLE_VALUE && bytes <= channel_.maxChunk()) {
         struct Fill {
@@ -472,8 +506,8 @@ void Remote::execute(const FrameRecord& record) {
                      double(bytes) / (1024.0 * 1024.0));
         }
     } else {
-        buffer_.clear();
-        WireWriter w(buffer_);
+        Message m(*this);
+        WireWriter w(m.bytes());
         bridge::writeRecord(w, record);
         if (recordFile_ != INVALID_HANDLE_VALUE) {  // 3.0.17-beta.8: what the recorded frame carries
             uint64_t uploads = 0, writes = 0;
@@ -483,7 +517,7 @@ void Remote::execute(const FrameRecord& record) {
                 writes += uint64_t(t.rect.width()) * uint64_t(t.rect.height()) * 4;
             record_.noteFrame(uploads, writes, record.vertexBytes().size());
         }
-        send(Msg::Execute, buffer_);
+        m.send(Msg::Execute);
     }
     QueryPerformanceCounter(&b);
     sendTicks_ += b.QuadPart - a.QuadPart;  // 2.1.1
@@ -513,6 +547,11 @@ void Remote::timeLog() {
     sendTicks_ = waitTicks_ = 0;
     frames_ = 0;
     since_ = now.QuadPart;
+    if (const uint32_t held = channel_.heldUp(); held != heldUpTold_) {  // 3.0.27-beta.50
+        LOG_INFO("bridge: %u messages of one thread waited for another's to end since the start (written into one "
+                 "buffer together before 3.0.27-beta.50)", held);
+        heldUpTold_ = held;
+    }
 }
 
 bool Remote::readTarget(std::vector<uint32_t>& argb) {
@@ -546,9 +585,9 @@ void Remote::showOn(HWND window, int outputWidth) {
         setLost("the game's window cannot show the 64-bit renderer's picture: " + error);
         return;
     }
-    buffer_.clear();
-    WireWriter(buffer_).u64(handle);
-    if (send(Msg::SetSurface, buffer_))
+    Message m(*this);
+    WireWriter(m.bytes()).u64(handle);
+    if (m.send(Msg::SetSurface))
         LOG_INFO("bridge: the picture comes through a composition surface (scale %.4f)", double(scale));
 }
 
@@ -572,26 +611,28 @@ void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect&
         setLost(who_ + " exited");
         return;
     }
-    buffer_.clear();
-    WireWriter w(buffer_);
-    w.u64(uint64_t(uintptr_t(window)));
-    w.i32(outputWidth);
-    w.i32(outputHeight);
-    w.rect(source);
-    w.u8(o.vsync ? 1 : 0);
-    w.u8(o.allowTearing ? 1 : 0);
-    w.i32(o.fpsLimit);
-    w.f32(o.sharpen);
-    w.u8(o.foreground ? 1 : 0);
-    w.str(o.screenshot);  // 0.54
-    w.u8(o.hdr ? 1 : 0);  // 0.65
-    w.u8(o.pacerSleeps ? 1 : 0);  // 2.5.20
-    w.u8(o.screenshotWhole ? 1 : 0);  // 3.0.13-beta.16
-    w.u8(o.crossPresent ? 1 : 0);     // 3.0.19-beta.9
-    w.u8(o.loading ? 1 : 0);          // 3.0.19-beta.51: the renderer's long frames leave a loading picture out
-    w.u8(uint8_t(std::clamp(o.hdrHighlights, 0, 100)));  // 3.0.26-beta.20
-    w.u8(o.gpuPriority ? 1 : 0);                          // 3.0.27-beta.9 (#290)
-    if (!send(Msg::Present, buffer_)) return;
+    {
+        Message m(*this);
+        WireWriter w(m.bytes());
+        w.u64(uint64_t(uintptr_t(window)));
+        w.i32(outputWidth);
+        w.i32(outputHeight);
+        w.rect(source);
+        w.u8(o.vsync ? 1 : 0);
+        w.u8(o.allowTearing ? 1 : 0);
+        w.i32(o.fpsLimit);
+        w.f32(o.sharpen);
+        w.u8(o.foreground ? 1 : 0);
+        w.str(o.screenshot);  // 0.54
+        w.u8(o.hdr ? 1 : 0);  // 0.65
+        w.u8(o.pacerSleeps ? 1 : 0);  // 2.5.20
+        w.u8(o.screenshotWhole ? 1 : 0);  // 3.0.13-beta.16
+        w.u8(o.crossPresent ? 1 : 0);     // 3.0.19-beta.9
+        w.u8(o.loading ? 1 : 0);          // 3.0.19-beta.51: the renderer's long frames leave a loading picture out
+        w.u8(uint8_t(std::clamp(o.hdrHighlights, 0, 100)));  // 3.0.26-beta.20
+        w.u8(o.gpuPriority ? 1 : 0);                          // 3.0.27-beta.9 (#290)
+        if (!m.send(Msg::Present)) return;
+    }
     ++presentsSent_;
     // 2.5.25: with DLSS frame generation the renderer has Reflex on, and Reflex holds each frame back until the card
     // is about to be free: the game's next frame starts only after this one is shown and Reflex has slept, taking

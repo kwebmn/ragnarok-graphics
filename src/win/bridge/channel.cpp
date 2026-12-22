@@ -131,6 +131,12 @@ bool Channel::wait(HANDLE event, DWORD ms) {
     return r == WAIT_OBJECT_0;
 }
 
+void Channel::hold() {
+    if (TryEnterCriticalSection(&sendLock_)) return;
+    EnterCriticalSection(&sendLock_);
+    ++heldUp_;
+}
+
 bool Channel::send(Msg type, const void* data, size_t size, DWORD ms) {
     if (!view_ || size > 0xFFFFFFFFu) return false;
     const uint8_t* bytes = static_cast<const uint8_t*>(data);

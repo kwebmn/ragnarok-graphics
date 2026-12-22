@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/bridge_outbox.hpp"
 #include "core/game_models.hpp"
 #include "core/frame.hpp"
 #include "core/image.hpp"
@@ -125,7 +126,11 @@ private:
     void* unknownContext_ = nullptr;
     Renderer::StartSink startSink_ = nullptr;  // 0.40: what the renderer's start does (Msg::StartProgress)
     void* startContext_ = nullptr;
-    std::vector<uint8_t> buffer_;  // a message being written; kept to keep its memory
+    // 3.0.27-beta.50: a message being written and sent (remote.cpp) - a room of its own (core/bridge_outbox.hpp), the
+    // other threads' waiting till it is in the ring
+    class Message;
+    bridge::Outbox outbox_;
+    uint32_t heldUpTold_ = 0;
     // 3.0.17-beta.7: [debug] record_scene - what send() sends, into uaro-graphics\scene-record.bin
     scenerecord::Recorder record_;
     HANDLE recordFile_ = INVALID_HANDLE_VALUE;

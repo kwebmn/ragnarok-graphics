@@ -2,6 +2,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/bridge_outbox.hpp"
 #include "core/bridge_ring.hpp"
 #include "core/bridge_wire.hpp"
 #include "core/config.hpp"
@@ -368,6 +369,68 @@ TEST(bridge_ring_reserve_refuses_without_room) {
     CHECK(t.ring.peek(h, data) && h.type == 1 && h.size == 112);  // what was there untouched
     t.ring.consume();
     CHECK(t.ring.reserve(3, 1, 0, 1) != nullptr);  // room again
+}
+
+// 3.0.27-beta.50 (the bridge's one room for every message: 3.0.27-beta.48's log of 22.12 - a model's 18582 bytes, the
+// first sixteen of them a texture's): a message begun while another waits for room in the ring writes into a room of
+// its own
+TEST(bridge_a_message_begun_while_another_waits_keeps_out_of_its_bytes) {
+    Outbox box;
+    std::vector<uint8_t>& model = box.open();
+    for (int i = 0; i < 300; ++i) model.push_back(uint8_t(i));
+    const uint8_t* const place = model.data();
+    {
+        std::vector<uint8_t>& texture = box.open();
+        CHECK(texture.empty());
+        WireWriter w(texture);
+        for (uint32_t v : {0x40000107u, 64u, 64u, 1u}) w.u32(v);
+        CHECK_EQ(box.depth(), size_t(2));
+        box.close();
+    }
+    CHECK_EQ(box.depth(), size_t(1));
+    CHECK_EQ(model.size(), size_t(300));
+    CHECK(model.data() == place);  // the ring copies from the place it was given
+    bool whole = true;
+    for (int i = 0; i < 300; ++i) whole = whole && model[size_t(i)] == uint8_t(i);
+    CHECK(whole);
+    box.close();
+}
+
+TEST(bridge_a_messages_room_is_emptied_and_keeps_its_memory) {
+    Outbox box;
+    box.open().resize(100000);
+    box.close();
+    std::vector<uint8_t>& next = box.open();
+    CHECK(next.empty());
+    CHECK(next.capacity() >= 100000);
+    // many deep: the first one's room stands where it stood
+    std::vector<uint8_t>* deeper = nullptr;
+    for (int i = 0; i < 40; ++i) deeper = &box.open();
+    next.push_back(7);
+    deeper->push_back(9);
+    CHECK_EQ(next.size(), size_t(1));
+    CHECK_EQ(int(next[0]), 7);
+    for (int i = 0; i < 41; ++i) box.close();
+    CHECK_EQ(box.depth(), size_t(0));
+    box.close();  // one too many: nothing
+    CHECK_EQ(box.depth(), size_t(0));
+}
+
+// ... and a texture with another message's numbers (a model's: its map's serial wide, as many pictures high, a
+// texture's id its levels) never comes to the card: six renderers died in such a texture's making (R-U5PP9T, R-EGT98G,
+// R-JW5W4N, R-9KGWXS, R-QYF9Z9, R-5CCAWA)
+TEST(bridge_a_texture_no_card_makes_is_refused) {
+    CHECK(textureMakes(64, 64, 1));
+    CHECK(textureMakes(1, 1, 1));
+    CHECK(textureMakes(256, 256, 9));
+    CHECK(textureMakes(256, 32, 9));      // down to 1x1 by the longer side
+    CHECK(textureMakes(16384, 16384, 15));
+    CHECK(!textureMakes(256, 256, 10));   // a level past 1x1
+    CHECK(!textureMakes(3, 7, 0x40000107));
+    CHECK(!textureMakes(0, 64, 1));
+    CHECK(!textureMakes(64, -1, 1));
+    CHECK(!textureMakes(955, 19785, 1));
+    CHECK(!textureMakes(64, 64, 0));
 }
 
 // 3.0.25-beta.3 (the trodden paths): the map's warps' cells cross to the renderer, which reads the map's .gat itself
