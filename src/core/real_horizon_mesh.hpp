@@ -55,8 +55,12 @@ constexpr float kCrease = 5.0f;
 FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex);
 
 // A model kept for the far strip: a town's always; a field's when taller than 70 or wider than 100 units, else every
-// 8th (counted in `smallSeen`)
-bool keepModel(float height, float width, bool town, size_t& smallSeen);
+// 8th (counted in `smallSeen`); 3.0.27-beta.50 (ein_fild10's pier from yuno_fild11: its six pillars alone in the sea,
+// its deck of small plates one in eight): and one standing `over` its map's ground by more than kModelRaised (NaN: not
+// known) - a part of something: a deck, a rail, a roof, a tree's crown of bushes (of the 151 fields' 148863 small ones
+// 14474, 25 triangles each)
+constexpr float kModelRaised = 5.0f;
+bool keepModel(float height, float width, float over, bool town, size_t& smallSeen);
 
 // The models' faces placed in their map (rsw::placeInMap) - a mirrored instance's turned back; each vertex's normal
 // the mean of its faces' where an instance's faces of one texture share a corner and its UV; a null file left out, a

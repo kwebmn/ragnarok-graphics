@@ -325,7 +325,8 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, Loaded& l, const Ours&
                 continue;
             const float height = (m->hi[1] - m->lo[1]) * std::fabs(mo.scale[1]);
             const float width = std::max(m->hi[0] - m->lo[0], m->hi[2] - m->lo[2]) * std::fabs(mo.scale[0]);
-            if (!keepModel(height, width, town, small)) continue;
+            const float over = groundAt(l.g, mo.pos[0], mo.pos[2]) - mo.pos[1];  // up is -y
+            if (!keepModel(height, width, over, town, small)) continue;
             keep.push_back(mo);
             files.push_back(m);
         }

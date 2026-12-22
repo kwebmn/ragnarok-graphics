@@ -223,8 +223,8 @@ FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex) {
     return m;
 }
 
-bool keepModel(float height, float width, bool town, size_t& smallSeen) {
-    if (town || height > 70.0f || width > 100.0f) return true;
+bool keepModel(float height, float width, float over, bool town, size_t& smallSeen) {
+    if (town || height > 70.0f || width > 100.0f || over > kModelRaised) return true;
     return (smallSeen++ % 8) == 0;
 }
 
