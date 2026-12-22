@@ -78,8 +78,11 @@ std::vector<float> texels(const Mask& m, const groundway::Heights& heights, cons
 // is not green (`bare`, MapWorld's). In a town as they are, its streets. In the wild the walked ones, with the small
 // things standing on them (kOnRoad of a cell's eight neighbours the road's) - none where more than kLandBare of the
 // walked ground is bare: that is the land, not a road. Another size than the cells': empty, none known
+// 3.0.27-beta.53 (F105: a road's side along every edge of Alberta, Geffen, Umbala, Amatsu): nor is the files' frame a
+// town's street - the cells not green nobody walks from the map's edge in to its land, kFrameDeep of them at most;
+// before a street that ends at it the street goes on; a town's bare land out to the edge as it was
 constexpr float kLandBare = 0.5f;
-constexpr int kOnRoad = 5;
+constexpr int kOnRoad = 5, kFrameDeep = 8;
 std::vector<uint8_t> paintedRoads(const std::vector<uint8_t>& bare, const walkpath::Cells& cells, bool town);
 
 // 3.0.25-beta.17 (the desktop check of .16, 10.12: the field road's edge still in its tiles' steps): the painted roads'
@@ -87,7 +90,10 @@ std::vector<uint8_t> paintedRoads(const std::vector<uint8_t>& bare, const walkpa
 // shaders pack the winter's snow where the blend of the four cells round a point passes kRoadLevel (ground_life_ps:
 // its edge as smooth as the blur, whatever the tiles' steps; a road a tile wide whole along its length)
 constexpr float kRoadSoft = 1.2f, kRoadLevel = 0.38f;
-constexpr int kRoadEnd = 6;  // 3.0.27-beta.51: over the last cells before the map's edge the road fades out
+// 3.0.27-beta.53 (F105): the files' frame by a map's edge, walked and black on most fields - no road of its own; the
+// soft edge runs on over it as it is there, the roads' look fades out (groundway::awayFromEdge; .51 faded the share
+// itself, a road's side drawn along the whole edge of the towns)
+constexpr int kRoadFrame = 3;
 // a texel's first float taken apart as the shaders do (ground_life_ps, roadSoftAt, the 3D grass's cellGrass): its
 // soft edge 0-1, whether a road was painted on the cell itself and its tread 0-1
 struct Mark {

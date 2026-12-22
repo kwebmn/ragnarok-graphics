@@ -33,6 +33,14 @@ struct Heights {
 };
 bool parseGat(const std::string& bytes, Heights& out);
 
+// 3.0.27-beta.53 (F105, TestHD 22.12, hu_fild01's north: a thin blue line on the snow all along the map's edge): how
+// much of what the winter lays by the map's own cells alone - its packed roads, its drifts - shows at a point (x, y in
+// cells from the first corner) of a map w x h cells: none by its edge (kEdgeFrame cells: the files' frame, walked and
+// black on most fields) and past it, where the neighbours have neither; all of it kEdgeWhole cells in. The shader's
+// own: ground_life_ps
+constexpr float kEdgeFrame = 2.0f, kEdgeWhole = 6.0f;
+float awayFromEdge(float x, float y, int w, int h);
+
 // A map's cell's middle in the game's world (minimap::cellOf backwards: the width's and height's halves cut as the
 // game cuts them)
 inline void cellToWorld(int x, int y, int width, int height, int cellSize, float& wx, float& wz) {

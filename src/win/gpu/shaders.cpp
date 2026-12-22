@@ -4765,6 +4765,12 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 aside = float2(valueNoise(w.xz * 0.045 + 9.1), valueNoise(w.xz * 0.045 + 4.4)) * 0.75 +
                         float2(valueNoise(w.xz * 0.13 + 1.7), valueNoise(w.xz * 0.13 + 6.2)) * 0.25 - 0.5;
             float2 cellAside = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5 + aside;
+            // 3.0.27-beta.53 (F105: a thin blue line on the snow all along the towns' edges): how much of the roads'
+            // look shows here, by the way in from the map's edge in cells (core ground_way awayFromEdge; the drifts'
+            // own reach fades in the cells)
+            float2 inMap = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5);
+            float2 toEdge = min(inMap, sourceClamp.xy - inMap);
+            float roadIn = smoothstep(2.0, 6.0, min(toEdge.x, toEdge.y));
             float h = 0.0, driftCover = 0.0, climb = 0.0, bank = 0.0, lip = 0.0, litBelow = 0.0, roadFloor = 0.0;
             float driftWhole = 0.0;  // 3.0.25-beta.45: the drifts' cover before the ways' easing in
             float2 g = float2(0.0, 0.0);
@@ -4815,14 +4821,14 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                     float nearest = min(roadSoftAt(cellAside + kAcross), roadSoftAt(cellAside - kAcross));
                     nearest = min(nearest, min(roadSoftAt(cellAside + kAlong), roadSoftAt(cellAside - kAlong)));
                     roadFloor = (1.0 - smoothstep(0.30, 0.42, nearest)) * (1.0 - smoothstep(0.0, 0.3 * wide, dOut)) *
-                                (1.0 - smoothstep(0.1, 0.6, h)) * saturate(holeF * 1.2);
+                                (1.0 - smoothstep(0.1, 0.6, h)) * saturate(holeF * 1.2) * roadIn;
                     if (holeZ < 1.5) {  // sunk: the snow round it kSink over the road, stepping down to it over
                                         // 0.7 cells from the packed edge out
                         const float kSink = 0.19;
                         float bw = 0.7 * wide;
                         float u = saturate(dOut / bw);
-                        h -= kSink * holeF * (1.0 - u * u * (3.0 - 2.0 * u));
-                        g += kSink * holeF * (6.0 * u * (1.0 - u) / bw) * outward;
+                        h -= kSink * holeF * roadIn * (1.0 - u * u * (3.0 - 2.0 * u));
+                        g += kSink * holeF * roadIn * (6.0 * u * (1.0 - u) / bw) * outward;
                     } else {  // banks: the snow pushed aside, a ridge from the packed edge out over 0.8 cells -
                               // steep to the road (its first third), gentle outward - lumpy, fresh snow on it.
                               // 3.0.25-beta.40 (the .39 check: a third of the mock-up's lit ridge): over 1.1 cells,
@@ -4842,10 +4848,10 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                                 slope = -1.5 * sqrt(ca) * sin(a) * (1.5708 / 0.7);
                             }
                         }
-                        float lumps = kBank * holeF * (0.55 + 0.9 * valueNoise(w.xz * 0.4 + 2.9));
+                        float lumps = kBank * holeF * roadIn * (0.55 + 0.9 * valueNoise(w.xz * 0.4 + 2.9));
                         h += lumps * prof;
                         g += lumps * (slope / bw) * outward;
-                        bank = saturate(prof * 1.3) * 0.75 * onGround;
+                        bank = saturate(prof * 1.3) * 0.75 * onGround * roadIn;
                     }
                 }
                 // 3.0.25-beta.36 (the .35 check over the MCP 11.12: the drifts flat white and wide, the ground gone
@@ -4923,7 +4929,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float rag = valueNoise(w.xz * 0.45) * 0.6 + valueNoise(w.xz * 1.7 + 5.3) * 0.4;
                 packed = max(packed, smoothstep(0.2, 0.7, tread + (rag - 0.5) * 0.35));
             }
-            packed *= onGround;
+            packed *= onGround * roadIn;
             // 3.0.25-beta.45 (the .44 check over the MCP 11.12: Prontera's streets with season_road_ripples off showed
             // a quarter of the ripples a second after the map's cells came, gone a second later - the ripples and
             // the ways eased in by one clock, the ripples kept off by the eased share: e (1 - e)): the ripples kept

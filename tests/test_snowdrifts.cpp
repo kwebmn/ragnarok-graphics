@@ -144,23 +144,54 @@ TEST(snowdrifts_lie_along_every_wall_white_at_its_foot) {
 
 // «где-то много, где-то мало»: along a long wall the drift wide in some places and slight in others
 TEST(snowdrifts_vary_by_place) {
-    const int w = 220, h = 12;
+    const int w = 220, h = 24;
     groundway::Heights g = flat(w, h);
-    for (int x = 0; x < w; ++x) block(g, x, 8, 0.0f);
+    for (int x = 0; x < w; ++x) block(g, x, 14, 0.0f);
     const std::vector<float> f =
         snowdrifts::field(g, {}, snowdrifts::Wind{0.0f, -1.0f}, snowdrifts::seedOf("prontera"));
     float least = 9.0f, most = 0.0f;
     for (int x = 10; x < w - 10; ++x) {
-        least = std::min(least, reachAt(f, w, x, 7));
-        most = std::max(most, reachAt(f, w, x, 7));
+        least = std::min(least, reachAt(f, w, x, 13));
+        most = std::max(most, reachAt(f, w, x, 13));
     }
     CHECK(most > 0.95f);
     CHECK(least < most * 0.5f);
     const std::vector<float> other =
         snowdrifts::field(g, {}, snowdrifts::Wind{0.0f, -1.0f}, snowdrifts::seedOf("geffen"));
     int differ = 0;
-    for (int x = 10; x < w - 10; ++x) differ += std::fabs(reachAt(other, w, x, 7) - reachAt(f, w, x, 7)) > 0.1f ? 1 : 0;
+    for (int x = 10; x < w - 10; ++x) differ += std::fabs(reachAt(other, w, x, 13) - reachAt(f, w, x, 13)) > 0.1f ? 1 : 0;
     CHECK(differ > 30);  // another map, other places
+}
+
+// 3.0.27-beta.53 (F105, TestHD 22.12, hu_fild01's north: a thin blue line on the snow all along the map's edge, gone
+// with season_snowdrifts off): the files' last row is walked, the rock before it is not - a drift lay along the whole
+// edge, a cell wide, cut by it. None by a map's edge (groundway::awayFromEdge), the drift of a wall that runs to it
+// thinning away; the rock's other side as it was. A post's heap the same
+TEST(snowdrifts_none_along_the_maps_edge) {
+    const int w = 40, h = 40;
+    groundway::Heights g = flat(w, h);
+    for (int x = 0; x < w; ++x)
+        for (int y = 30; y < h - 1; ++y) block(g, x, y, 0.0f);  // the rock, the frame's row north of it walked
+    const std::vector<float> f = snowdrifts::field(g, {}, snowdrifts::Wind{}, 7);
+    CHECK_EQ(f.size(), size_t(w) * size_t(h));
+    float d = 0.0f, r = 0.0f, most = 0.0f, inner = 0.0f, third = 0.0f;
+    for (int x = 0; x < w; ++x) {
+        for (int y = h - 2; y < h; ++y) {
+            snowdrifts::unpackPlace(at(f, w, x, y), d, r);
+            most = std::max(most, r);
+        }
+        snowdrifts::unpackPlace(at(f, w, x, 29), d, r);
+        if (x < 2) CHECK(r < 0.02f);  // the wall's own foot, by the west edge
+        if (x >= 6 && x < w - 6) inner = x == 6 ? r : std::min(inner, r);
+        if (x == 3) third = r;
+        if (x == 5) CHECK(third > 0.05f && third < 0.6f * r);  // thinning away to it, not cut
+    }
+    CHECK(most < 0.02f);
+    CHECK(inner > 0.2f);
+    std::vector<float> heaps(size_t(w) * size_t(h), 0.0f);
+    snowdrifts::addPosts(heaps, w, h, {{0.5f, 20.5f}, {20.5f, 39.5f}, {20.5f, 20.5f}}, snowdrifts::Wind{});
+    CHECK(at(heaps, w, 0, 20) < 0.01f && at(heaps, w, 20, 39) < 0.01f);
+    CHECK(at(heaps, w, 20, 20) > 0.9f);
 }
 
 // none on the paths trodden between the warps, none by an obstacle lying lower (water, a pit), none with no cells

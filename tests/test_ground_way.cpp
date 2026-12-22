@@ -68,6 +68,24 @@ TEST(ground_way_gat_tells_where_one_cannot_walk) {
     CHECK(!none.walkable(0, 0));
 }
 
+// 3.0.27-beta.53 (F105): what the winter lays by a map's own cells alone fades out by the map's edge - none over the
+// files' frame and past the edge, whole a few cells in, no step on the way
+TEST(ground_way_fades_by_the_maps_edge) {
+    const int w = 40, h = 24;
+    CHECK(groundway::awayFromEdge(20.0f, 12.0f, w, h) == 1.0f);
+    for (float out : {-5.0f, 0.0f, 1.0f, 2.0f}) {
+        CHECK(groundway::awayFromEdge(out, 12.0f, w, h) == 0.0f);
+        CHECK(groundway::awayFromEdge(float(w) - out, 12.0f, w, h) == 0.0f);
+        CHECK(groundway::awayFromEdge(20.0f, out, w, h) == 0.0f);
+        CHECK(groundway::awayFromEdge(20.0f, float(h) - out, w, h) == 0.0f);
+    }
+    CHECK(groundway::awayFromEdge(6.0f, 6.0f, w, h) == 1.0f);
+    for (float y = 0.5f; y <= 6.0f; y += 0.5f) {
+        const float step = groundway::awayFromEdge(20.0f, y, w, h) - groundway::awayFromEdge(20.0f, y - 0.5f, w, h);
+        CHECK(step >= 0.0f && step < 0.2f);
+    }
+}
+
 TEST(ground_way_points_along_the_ground) {
     groundway::Heights g;
     CHECK(groundway::parseGat(gat(10, 10, [](int x, int) { return -float(x); }), g));  // rising east (up: -y)

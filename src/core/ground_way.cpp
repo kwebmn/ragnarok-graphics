@@ -22,6 +22,12 @@ bool Heights::walkable(int x, int y) const {
     return type != 1 && type != 5;
 }
 
+float awayFromEdge(float x, float y, int w, int h) {
+    const float in = std::min({x, y, float(w) - x, float(h) - y});
+    const float t = std::clamp((in - kEdgeFrame) / (kEdgeWhole - kEdgeFrame), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 bool parseGat(const std::string& bytes, Heights& out) {
     if (bytes.size() < 14 || bytes.compare(0, 4, "GRAT") != 0) return false;
     int32_t w = 0, h = 0;
