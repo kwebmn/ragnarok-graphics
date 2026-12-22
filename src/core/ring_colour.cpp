@@ -73,6 +73,7 @@ public:
     std::vector<uint32_t> run() {
         lend();
         between();
+        toChasms();
         toOurs();
         std::vector<uint32_t> out(kind_.size(), 0u);
         for (size_t i = 0; i < out.size(); ++i) {
@@ -273,10 +274,10 @@ private:
             Given g;
             g.cell = int32_t(i);
             beside(i, [&](size_t o) {
-                if (kind_[o] != kTheirs || m_.owner[o] == m_.owner[i]) return;
+                if (kind_[o] != kTheirs || black_[o] || m_.owner[o] == m_.owner[i]) return;
                 ++g.count;
                 for (size_t k = 0; k < 3; ++k) {
-                    const float has = colour_[i * 3 + k], other = seen(o, k);
+                    const float has = colour_[i * 3 + k], other = colour_[o * 3 + k];
                     g.want[k] += 0.5f * (has + other), g.change[k] += 0.5f * (other - has);
                 }
             });
@@ -284,6 +285,32 @@ private:
         }
         ease(given, [this](size_t c) { return kind_[c] == kTheirs && !black_[c]; },
              [this](size_t a, size_t b) { return m_.owner[a] == m_.owner[b]; });
+    }
+
+    // 3.0.27-beta.49: a neighbour's and the healed ones by another neighbour's chasm: to its black whole - it has no
+    // colour to meet halfway with. Those by another's ground stay (a few cells of a chasm do not darken as far as a
+    // wide one); over the healed and the gaps between both
+    void toChasms() {
+        std::vector<Given> given;
+        bool any = false;
+        for (size_t i = 0; i < kind_.size(); ++i) {
+            if (kind_[i] < kTheirs || black_[i]) continue;
+            bool seam = false, chasm = false;
+            beside(i, [&](size_t o) {
+                const bool other = kind_[o] == kTheirs && m_.owner[o] != m_.owner[i];
+                seam = seam || other, chasm = chasm || (other && black_[o]);
+            });
+            if (!seam) continue;
+            Given g;
+            g.cell = int32_t(i), g.count = 1;
+            for (size_t k = 0; k < 3; ++k) g.want[k] = colour_[i * 3 + k];
+            for (size_t k = 0; k < 3 && chasm; ++k) g.change[k] = -g.want[k], g.want[k] = 0.0f;
+            given.push_back(g), any = any || chasm;
+        }
+        if (!any) return;
+        ease(given, [this](size_t c) { return kind_[c] >= kTheirs && !black_[c]; }, [this](size_t a, size_t b) {
+            return m_.owner[a] == m_.owner[b] || m_.owner[a] < 0 || m_.owner[b] < 0;
+        });
     }
 
     void toOurs() {
@@ -323,18 +350,40 @@ Ring::Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolou
            const terrain::Sun& sun, std::function<float(int, int)> seaAt, const std::vector<uint8_t>* filler)
     : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler, ours)) {
     if (ours_ && ours_->land.size() != size_t(m.ourWidth + 1) * size_t(m.ourHeight + 1)) ours_ = nullptr;
+    const std::vector<uint8_t> black = blackPictures(m.g);
+    black_.assign(tints_.size(), 0);
+    for (size_t i = 0; i < black_.size(); ++i) black_[i] = tints_[i] && blackTop(m.g, m.g.cells[i], black) ? 1 : 0;
 }
 
-uint32_t Ring::tintAt(int gx, int gy) const {
+uint32_t Ring::tintAt(int gx, int gy, long mouth) const {
     static const int kRound[4][2] = {{0, 0}, {-1, 0}, {0, -1}, {-1, -1}};  // the cell it is the first corner of first
     const gnd::Ground& g = m_.g;
+    size_t round[4];
+    int count = 0;
     for (const auto& r : kRound) {
         const int x = gx + r[0], y = gy + r[1];
         if (x < 0 || y < 0 || x >= g.width || y >= g.height) continue;
         const size_t cell = size_t(y) * size_t(g.width) + size_t(x);
-        if (cell < tints_.size() && tints_[cell]) return tints_[cell];
+        if (cell >= tints_.size() || !tints_[cell]) continue;
+        // 3.0.27-beta.49 (yuno_fild04's north): a chasm's cell given our ground's picture by its own map's lit ground -
+        // none of that one's light over it (its ground black by colour goes over to ours' as they do: hu_fild02's west)
+        const size_t top = size_t(g.cells[cell].top);
+        if (mouth >= 0 && m_.owner[cell] == m_.owner[size_t(mouth)] && !m_.pit[cell] &&
+            (top >= g.surfaces.size() || (g.surfaces[top].color & 0xFFFFFFu)))
+            continue;
+        round[count++] = cell;
     }
-    return 0xFFFFFFFFu;
+    if (!count) return 0xFFFFFFFFu;
+    // 3.0.27-beta.49: by a chasm in the makers' black picture that black, not its cells' colour (white) - on a seam and
+    // where the chasm's own goes on in another picture (black by colour, nearring::lightMouths's); a neighbour's ground
+    // by its own chasm as the game has it
+    for (int a = 0; a < count; ++a)
+        for (int b = 0; b < count && black_[round[a]]; ++b) {
+            const size_t other = round[b];
+            if (black_[other]) continue;
+            if (m_.owner[round[a]] != m_.owner[other] || (other < m_.pit.size() && m_.pit[other])) return 0xFF000000u;
+        }
+    return tints_[round[0]];
 }
 
 // the place's corner of our map where our own ground stands at that height, -1 none
@@ -355,10 +404,16 @@ uint32_t Ring::shaded(uint32_t colour, const terrain::Place& at) const {
     return out;
 }
 
+// the cell at (x, y) if it is one given our ground's picture (Merged::mouth), -1 any other
+long Ring::mouthAt(int x, int y) const {
+    const size_t cell = size_t(y) * size_t(m_.g.width) + size_t(x);
+    return cell < m_.mouth.size() && cell < m_.pit.size() && m_.mouth[cell] ? long(cell) : -1;
+}
+
 uint32_t Ring::tint(int x, int y, int corner) const {
     const terrain::Place at = terrain::placeOf(ring_, x, y, terrain::Face::Top, corner);
     const long our = ourCorner(at);
-    return our >= 0 ? ours_->tint[size_t(our)] : shaded(tintAt(at.x, at.y), at);
+    return our >= 0 ? ours_->tint[size_t(our)] : shaded(tintAt(at.x, at.y, mouthAt(x, y)), at);
 }
 
 uint32_t Ring::of(int x, int y, terrain::Face face, int corner) const {
@@ -375,7 +430,8 @@ uint32_t Ring::of(int x, int y, terrain::Face face, int corner) const {
         const float way = next <= own ? 1.0f : -1.0f;
         into[0] = right ? way : 0.0f, into[1] = 0.0f, into[2] = right ? 0.0f : way;
     }
-    return shaded(terrain::lit(tintAt(at.x, at.y), sun_, into), at);
+    const long mouth = face == terrain::Face::Top ? mouthAt(x, y) : -1;
+    return shaded(terrain::lit(tintAt(at.x, at.y, mouth), sun_, into), at);
 }
 
 std::vector<float> hillNormals(const nearring::Merged& m, std::vector<float>& own) {

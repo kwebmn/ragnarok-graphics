@@ -26,7 +26,9 @@ namespace uagfx::ringcolour {
 // (`ours`, null: ours' alone; 3.0.27-beta.48). filler: our grid's cells of the makers' filler
 // (outskirts::fillerCellsOf; null none) - not the healed ones none (0): the land past us is drawn there, no colour of
 // theirs to go over to. A cell in the makers' black picture (a chasm of their own: outskirts::pitsOf) black to the
-// ones over its seam, nothing to the lids beside it nor to its land's usual colour (3.0.27-beta.48)
+// ones over its seam, nothing to the lids beside it nor to its land's usual colour (3.0.27-beta.48); another
+// neighbour's ground goes over to its black whole, not to the middle, the corners along the seam black
+// (3.0.27-beta.49)
 constexpr int kTintReach = 8;
 std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler = nullptr,
                               const groundcolours::Corners* ours = nullptr);
@@ -49,7 +51,10 @@ private:
     terrain::Sun sun_;
     std::function<float(int, int)> seaAt_;
     std::vector<uint32_t> tints_;  // tintsOf(m)
-    uint32_t tintAt(int gx, int gy) const;  // at a point of the grid
+    std::vector<uint8_t> black_;   // its cells in the makers' black picture
+    // at a point of the grid; mouth: the cell it is asked for, one given our ground's picture (Merged::mouth), else -1
+    uint32_t tintAt(int gx, int gy, long mouth) const;
+    long mouthAt(int x, int y) const;
     long ourCorner(const terrain::Place& at) const;
     uint32_t shaded(uint32_t colour, const terrain::Place& at) const;
 };
