@@ -243,7 +243,11 @@ TEST(trodden_paths_round_the_painted_roads_steps) {
 // 3.0.27-beta.51 (F95, prt_fild01 and most fields: a grey-blue band dead straight along the map's edge - their files'
 // last row and column walked and black): over the last kRoadEnd cells before the map's edge a road fades into the
 // snow - the neighbours beyond have none known, theirs lies fresh (it was as strong at the edge as along its middle)
-TEST(trodden_paths_keep_a_narrow_road_and_fade_by_the_maps_edge) {
+// 3.0.27-beta.53 (F105): the share itself faded there, and where it passed kRoadLevel the shaders drew a sunk road's
+// side - along the whole edge of 20 towns, all of whose ground is streets (Veins, Morroc, Alberta: 396 of Veins' 400
+// cells a side). The share runs on to the edge as it is kRoadFrame cells in, the frame's own cells none; the look fades
+// (groundway::awayFromEdge)
+TEST(trodden_paths_keep_a_narrow_road_to_the_maps_edge) {
     const int w = 24, h = 24;
     std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
     for (int y = 0; y < h; ++y) {
@@ -253,11 +257,49 @@ TEST(trodden_paths_keep_a_narrow_road_and_fade_by_the_maps_edge) {
     const std::vector<trodden::Mark> k = marksOf(w, h, road);
     auto at = [&](int x, int y) { return k[size_t(y * w + x)]; };
     CHECK(at(11, 12).soft > trodden::kRoadLevel + 0.1f);
-    CHECK(at(12, trodden::kRoadEnd).soft > trodden::kRoadLevel + 0.1f);
-    CHECK(at(12, 0).soft < 0.05f && at(12, h - 1).soft < 0.05f);  // its ends at the map's edges
-    for (int y = 1; y <= trodden::kRoadEnd; ++y) CHECK(at(12, y).soft >= at(12, y - 1).soft - 0.01f);
     CHECK(at(9, 12).soft < trodden::kRoadLevel);
-    for (int x = 0; x < 4; ++x) CHECK(at(x, 12).soft < 0.2f);  // the frame's: no snow packed there
+    for (int x = 0; x < 4; ++x) CHECK(at(x, 12).soft < 0.05f);  // the frame's: no snow packed there
+    // no side of a road across it by the map's edges: as much of it there as in its middle
+    for (int y = 0; y < h; ++y)
+        for (int x = 9; x <= 14; ++x) CHECK(std::fabs(at(x, y).soft - at(x, 12).soft) < 0.01f);
+}
+
+// a town's ground is streets whole, to its edges: no side of a road anywhere; a map narrower than two frames too
+TEST(trodden_paths_a_towns_streets_have_no_side_by_its_edge) {
+    for (const auto& [w, h] : {std::pair{24, 24}, {5, 24}, {1, 1}}) {
+        const std::vector<uint8_t> road(size_t(w) * size_t(h), 1);
+        for (const trodden::Mark& k : marksOf(w, h, road)) CHECK(k.soft > 0.99f);
+    }
+}
+
+// 3.0.27-beta.53 (F105): Alberta's frame is six .gat cells of black nobody walks, Geffen's and Umbala's four - a
+// town's ground taken as streets whole, a road's side ran along the land beside them on every edge: the frame is no
+// street, its corners too. Before a street that ends at it the street goes on to the edge; a bare land out to the
+// edge (Morroc's sand) stays as it was
+TEST(trodden_paths_a_towns_frame_is_no_street) {
+    const int w = 40, h = 40, frame = 6;
+    walkpath::Cells cells;
+    cells.w = w;
+    cells.h = h;
+    cells.walk.assign(size_t(w) * size_t(h), 1);
+    std::vector<uint8_t> bare(size_t(w) * size_t(h), 0);
+    auto at = [&](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            if (std::min({x, y, w - 1 - x, h - 1 - y}) < frame) bare[at(x, y)] = 1, cells.walk[at(x, y)] = 0;
+    for (int x = 0; x < w; ++x) bare[at(x, h - 1)] = 0;  // the outermost row without ground of its own (Geffen's)
+    for (int y = 0; y < h; ++y) cells.walk[at(w - 1, y)] = 1;  // the outermost column walked (Umbala's, Amatsu's)
+    for (int y = frame; y < 20; ++y) bare[at(18, y)] = bare[at(19, y)] = 1;  // a street to the south edge
+    const std::vector<uint8_t> road = trodden::paintedRoads(bare, cells, true);
+    CHECK_EQ(road.size(), bare.size());
+    size_t left = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) left += (x < 18 || x > 19) ? road[at(x, y)] : 0;
+    CHECK_EQ(left, size_t(0));
+    for (int y = 0; y < 20; ++y) CHECK(road[at(18, y)] == 1 && road[at(19, y)] == 1);
+    // the sand round a desert town, nobody walking on it either
+    std::vector<uint8_t> sand(size_t(w) * size_t(h), 1);
+    CHECK(trodden::paintedRoads(sand, cells, true) == sand);
 }
 
 // 3.0.27-beta.51 (F95, the winter check of 22.12: El Mes Plateau, Einbroch's and Rachel's fields all «road» - 0.9 of

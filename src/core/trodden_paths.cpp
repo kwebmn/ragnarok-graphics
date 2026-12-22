@@ -278,11 +278,12 @@ bool thinned(const Mask& m, float worldX, float worldZ) {
 namespace {
 
 // 3.0.25-beta.17: the painted roads (1 a road) of a map `w` cells across blurred kRoadSoft cells about - a Gaussian
-// across, then down; past the map's edge its own cells carried on - 0-255 a cell. 3.0.27-beta.51 (F95: a grey-blue
-// band along the edges of most fields - their files' last row and column walked and black, no green): fading out over
-// the last kRoadEnd cells, the neighbours' snow past the edge lies fresh (.17: as strong at the edge as along it)
+// across, then down; past the map's edge its own cells carried on - 0-255 a cell. 3.0.27-beta.53 (F95, F105): so from
+// kRoadFrame cells in - the files' own last row and column, walked and black, made a band along the edges of most
+// fields, and the share faded out there (.51) a road's side along the towns' edges
 std::vector<uint8_t> softRoads(const std::vector<uint8_t>& road, int w, int h) {
     const int reach = int(std::ceil(kRoadSoft * 3.0f));
+    const int fx = std::min(kRoadFrame, (w - 1) / 2), fy = std::min(kRoadFrame, (h - 1) / 2);  // none on a narrow map
     std::vector<float> weight(size_t(reach) * 2 + 1);
     float sum = 0.0f;
     for (int d = -reach; d <= reach; ++d)
@@ -294,7 +295,7 @@ std::vector<uint8_t> softRoads(const std::vector<uint8_t>& road, int w, int h) {
         for (int x = 0; x < w; ++x) {
             float s = 0.0f;
             for (int d = -reach; d <= reach; ++d) {
-                const size_t at = size_t(y) * size_t(w) + size_t(std::clamp(x + d, 0, w - 1));
+                const size_t at = size_t(y) * size_t(w) + size_t(std::clamp(x + d, fx, w - 1 - fx));
                 s += road[at] ? weight[size_t(d + reach)] : 0.0f;
             }
             across[size_t(y) * size_t(w) + size_t(x)] = s;
@@ -304,14 +305,34 @@ std::vector<uint8_t> softRoads(const std::vector<uint8_t>& road, int w, int h) {
         for (int x = 0; x < w; ++x) {
             float s = 0.0f;
             for (int d = -reach; d <= reach; ++d)
-                s += across[size_t(std::clamp(y + d, 0, h - 1)) * size_t(w) + size_t(x)] * weight[size_t(d + reach)];
-            // 3.0.27-beta.51: fading out by the map's edge
-            const float in = (float(std::min({x, y, w - 1 - x, h - 1 - y})) + 0.5f) / float(kRoadEnd);
-            const float t = std::clamp(in, 0.0f, 1.0f);
-            s *= t * t * (3.0f - 2.0f * t);
+                s += across[size_t(std::clamp(y + d, fy, h - 1 - fy)) * size_t(w) + size_t(x)] *
+                     weight[size_t(d + reach)];
             soft[size_t(y) * size_t(w) + size_t(x)] = uint8_t(std::lround(std::clamp(s, 0.0f, 1.0f) * 255.0f));
         }
     return soft;
+}
+
+// a town's streets without the files' frame round it (kFrameDeep): in from each edge's cell over the cells nobody
+// walks to the first of the land (the outermost two may have no ground of their own, or be walked, as most files' last
+// row and column are). Twice: the corners' cells, whose ways in run along the other edge's frame, after it
+void dropFrame(std::vector<uint8_t>& road, const walkpath::Cells& cells) {
+    const int w = cells.w, h = cells.h;
+    for (int pass = 0; pass < 2; ++pass)
+        for (int side = 0; side < 4; ++side)
+            for (int s = 0, along = side < 2 ? h : w, across = side < 2 ? w : h; s < along; ++s) {
+                const auto at = [&](int in) {
+                    const int x = side == 0 ? in : side == 1 ? w - 1 - in : s;
+                    const int y = side == 2 ? in : side == 3 ? h - 1 - in : s;
+                    return size_t(y) * size_t(w) + size_t(x);
+                };
+                for (int in = 0; in <= kFrameDeep && in < across; ++in) {
+                    const size_t i = at(in);
+                    if (road[i] && cells.walk[i] && in >= 2) break;  // a street
+                    if (road[i] || in < 2) continue;
+                    for (int k = 0; k < in; ++k) road[at(k)] = 0;
+                    break;
+                }
+            }
 }
 
 }  // namespace
@@ -320,7 +341,11 @@ std::vector<uint8_t> paintedRoads(const std::vector<uint8_t>& bare, const walkpa
     const int w = std::max(cells.w, 0), h = std::max(cells.h, 0);
     const size_t n = size_t(w) * size_t(h);
     if (n == 0 || bare.size() != n || cells.walk.size() != n) return {};
-    if (town) return bare;
+    if (town) {
+        std::vector<uint8_t> streets = bare;
+        dropFrame(streets, cells);
+        return streets;
+    }
     size_t walked = 0, bareWalked = 0;
     std::vector<uint8_t> trod(n, 0);
     for (size_t i = 0; i < n; ++i) {

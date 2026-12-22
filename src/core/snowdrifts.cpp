@@ -140,6 +140,7 @@ std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_
             const float variety = kVarietyLeast + (kVarietyMost - kVarietyLeast) * smooth01(0.25f, 0.75f, broad);
             float r = kReachMean * side * variety;
             if (trod) r *= 1.0f - smooth01(0.25f, 0.6f, float(tread[i]) / 255.0f);  // none on the paths
+            r *= groundway::awayFromEdge(float(x) + 0.5f, float(y) + 0.5f, w, h);  // 3.0.27-beta.53 (F105)
             dist[i] = best;
             reach[i] = r;
         }
@@ -210,7 +211,9 @@ void addPosts(std::vector<float>& heaps, int w, int h, const std::vector<Foot>& 
                 const float tail =
                     along > 0.0f ? 0.75f * std::exp(-(along / kPostTail) * (along / kPostTail) - side * side) : 0.0f;
                 float& v = heaps[size_t(y) * size_t(w) + size_t(x)];
-                v = std::clamp(std::max(v, std::max(heap, tail)), 0.0f, 1.0f);
+                // 3.0.27-beta.53 (F105): thinning away by the map's edge, as the walls'
+                const float in = groundway::awayFromEdge(float(x) + 0.5f, float(y) + 0.5f, w, h);
+                v = std::clamp(std::max(v, std::max(heap, tail) * in), 0.0f, 1.0f);
             }
     }
 }
