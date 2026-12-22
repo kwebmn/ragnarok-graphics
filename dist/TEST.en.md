@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.50 — what's new · 2026-12-22
+
+- Fixed the picture stopping for good some seconds after entering a map (only closing and starting the game again helped), and houses, trees or bridges that sometimes stayed missing until the next map. Both had one cause: the game loads its models on a thread of its own, and at that moment two of our messages to the program that draws could be written over each other.
+- Another character of the account no longer sees what belonged to the one before: the homunculus, the pet, broken gear, spirit spheres, the times of buffs, the party's list, the hunt's numbers.
+- The chasms by the maps' edges are open to the very end: the black wall across them is gone (the fields of Lighthalzen and Einbroch, the Tower of Thanatos, El Mes Plateau by Juno). El Mes Gorge is black to its bottom in the 3D view too, as in the game's own view.
+- Along the maps' edges the ground no longer goes on in rows of the same stone squares: the map's own plain grass or sand lies there.
+- The neighbouring maps' piers, decks, rails and the crowns of their trees are drawn whole; only one small part in eight was. Best seen over the sea to the south of Juno, by the steel pier of the Einbroch field.
+
 # uaRO Graphics 3.0.27-beta.49 — what's new · 2026-12-22
 
 - Fixed a fault of the last beta: the black chasms on the neighbouring maps (the canyon by Juno, Od Canyon by Rachel, the fields by the Tower of Thanatos and round Nifflheim) had been covered with stone and sand. They are black again, in one piece over the maps' edges.
