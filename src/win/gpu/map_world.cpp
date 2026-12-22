@@ -27,6 +27,7 @@
 #include "core/near_ring.hpp"
 #include "core/ring_colour.hpp"
 #include "core/ring_light.hpp"
+#include "core/ring_slopes.hpp"
 #include "core/ring_water.hpp"
 #include "core/seam_rim.hpp"
 #include "core/outdoors.hpp"
@@ -917,6 +918,9 @@ void MapWorld::loop() {
                         // 3.0.27-beta.48: its makers' own pits (outskirts::pitsOf), its filler past the lids
                         // (nearring::leftFiller) - the land's
                         std::vector<uint8_t> pits, left;
+                        // 3.0.27-beta.54 (core/ring_slopes): its corners before the first ease, its cells under a house
+                        ringslopes::Heights makers;
+                        std::vector<uint8_t> houses;
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -924,6 +928,20 @@ void MapWorld::loop() {
                     // 3.0.27-beta.8 ([view3d] seams_by_portals with ease_seams): the stitch's change of each merged
                     // cell's height - the neighbours' models there moved with their ground
                     std::vector<float> stitchMoved;
+                    // 3.0.24-beta.61: the neighbours' models' files, each read once; 3.0.27-beta.54: by the ring's
+                    // ground already (their houses' feet: core/ring_slopes)
+                    std::map<std::string, std::unique_ptr<rsm::Model>> nearFiles;
+                    const auto nearFileOf = [&](const rsw::Model& mo) -> const rsm::Model* {
+                        std::unique_ptr<rsm::Model>& f = nearFiles[lower(mo.file)];
+                        if (!f) {
+                            std::vector<uint8_t> mb;
+                            f = std::make_unique<rsm::Model>();
+                            if (!readGame("data\\model\\" + mo.file, mb) ||
+                                !rsm::parse(mb.data(), mb.size(), *f, why))
+                                f->faces.clear();
+                        }
+                        return f->faces.empty() ? nullptr : f.get();
+                    };
                     // 3.0.24-beta.80 (idea 6): the next maps past the ring - their real ground in the outskirts'
                     // place, their water with the neighbours'
                     struct FarMap {
@@ -1535,6 +1553,7 @@ void MapWorld::loop() {
                                     b.water = nm.world && nm.w.waterKnown;
                                     b.waterLevel = nm.w.waterLevel;
                                     b.waves = nm.w.waveHeight;  // 3.0.27-beta.48
+                                    nm.makers = ringslopes::heightsOf(nm.g);  // 3.0.27-beta.54: before the first ease
                                 }
                                 const size_t eased = nearring::softenBorders(ours, borders);
                                 size_t modelsMoved = 0;
@@ -1657,8 +1676,41 @@ void MapWorld::loop() {
                             if (seamsByPortals && easeSeams)
                                 nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved, &heldByBridge,
                                                  &levels);
-                            else
-                                nearring::stitch(*merged, nearring::kStitch, nullptr, &heldByBridge, &levels);
+                            else  // 3.0.27-beta.54: its changes told with ease_seams - the models with their ground
+                                nearring::stitch(*merged, nearring::kStitch, easeSeams ? &stitchMoved : nullptr,
+                                                 &heldByBridge, &levels);
+                            // 3.0.27-beta.54 (TestHD 22.12, Geffen's west gate in winter: a bare green wall 55 high
+                            // where the makers' plateau is flat - the eases' own, 39858 such cells over 180 rings;
+                            // houses by the seams on ground turned under them): spread over the ground round them
+                            if (easeSeams) {
+                                const ULONGLONG slopesFrom = GetTickCount64();
+                                std::vector<ringslopes::Piece> slopes(nearMaps.size());
+                                size_t houses = 0;
+                                for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                    NearMap& nm = nearMaps[k];
+                                    ringslopes::Piece& p = slopes[k];
+                                    p.makers = &nm.makers, p.width = nm.g.width, p.height = nm.g.height;
+                                    nearring::firstCellOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, p.x0, p.y0);
+                                    p.x0 += merged->ox, p.y0 += merged->oy;
+                                    p.level = levels[k];
+                                    p.held = nm.byBridge || keepOpen[k];
+                                    if (p.held || !nm.world) continue;
+                                    for (const rsw::Model& mo : nm.w.models) {
+                                        const rsm::Model* f = nearFileOf(mo);
+                                        float foot[4];
+                                        if (!f || !ringslopes::houseFoot(mo, *f, foot)) continue;
+                                        ringslopes::houseCells(nm.g, foot, nm.houses);
+                                        ++houses;
+                                    }
+                                    p.houses = nm.houses.empty() ? nullptr : &nm.houses;
+                                }
+                                const ringslopes::Told told = ringslopes::spread(*merged, slopes, &stitchMoved);
+                                LOG_INFO("near ring: %s - the walls the seams' ease made spread over the ground round "
+                                         "them: %zu cells as steep, %zu under the neighbours' %zu houses turned by it "
+                                         "- %zu corners moved, %llu ms ([view3d] ease_seams)",
+                                         name.c_str(), told.steep, told.turned, houses, told.corners,
+                                         static_cast<unsigned long long>(GetTickCount64() - slopesFrom));
+                            }
                             // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest): a
                             // neighbour's filler under its water - its sea's floor - stitched up out of it painted as
                             // the land beside it
@@ -1919,7 +1971,6 @@ void MapWorld::loop() {
                         std::map<std::string, int> textureAt;
                         for (size_t t = 0; t < modelTextureNames.size(); ++t)
                             textureAt.emplace(lower(modelTextureNames[t]), int(t));
-                        std::map<std::string, std::unique_ptr<rsm::Model>> nearFiles;
                         // 3.0.24-beta.71 (R-R5PM44 «тут стык двойная стена ... и таких мест много»): a field keeps by
                         // its edge a copy of the town's wall it borders (the game's backdrop seen from the field) -
                         // with the town drawn too there stood two walls; a neighbour's model of a file of ours within
@@ -1963,17 +2014,6 @@ void MapWorld::loop() {
                             const bool town = realhz::landmark(nm.map);
                             float mx = 0, mz = 0;
                             nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, mx, mz);
-                            const auto fileOf = [&](const rsw::Model& mo) -> const rsm::Model* {
-                                std::unique_ptr<rsm::Model>& f = nearFiles[lower(mo.file)];
-                                if (!f) {
-                                    std::vector<uint8_t> mb;
-                                    f = std::make_unique<rsm::Model>();
-                                    if (!readGame("data\\model\\" + mo.file, mb) ||
-                                        !rsm::parse(mb.data(), mb.size(), *f, why))
-                                        f->faces.clear();
-                                }
-                                return f->faces.empty() ? nullptr : f.get();
-                            };
                             // 3.0.24-beta.72: a town's structures by the seam of files of ours its copies (seamCopy -
                             // a field's trees stay); 3.0.24-beta.85: but those going on from ours end to end kept, one
                             // after another (a bridge's spans: the second goes on from the first)
@@ -2015,7 +2055,7 @@ void MapWorld::loop() {
                                 for (const size_t k : copies) {
                                     if (!leftOut[k] || handedOver[k]) continue;
                                     const rsw::Model& mo = nm.w.models[k];
-                                    const rsm::Model* f = fileOf(mo);
+                                    const rsm::Model* f = nearFileOf(mo);
                                     if (!f) continue;
                                     const float ex = (f->hi[0] - f->lo[0]) * std::fabs(mo.scale[0]);
                                     const float ez = (f->hi[2] - f->lo[2]) * std::fabs(mo.scale[2]);
@@ -2071,7 +2111,7 @@ void MapWorld::loop() {
                                     if (!nm.decks.empty() && gx >= 0 && gy >= 0 && gx < gw && gy < gh)
                                         fm.deck = nm.decks[size_t(gy) * size_t(gw) + size_t(gx)] != 0;
                                     if (!usAt.count(nearring::fileKey(mo.file))) continue;  // no copy: no sizes
-                                    const rsm::Model* f = fileOf(mo);
+                                    const rsm::Model* f = nearFileOf(mo);
                                     if (!f) continue;
                                     const float ex = (f->hi[0] - f->lo[0]) * std::fabs(mo.scale[0]);
                                     const float ez = (f->hi[2] - f->lo[2]) * std::fabs(mo.scale[2]);
@@ -2144,7 +2184,7 @@ void MapWorld::loop() {
                                     ++seamCopies;
                                     continue;
                                 }
-                                const rsm::Model* f = fileOf(mo);
+                                const rsm::Model* f = nearFileOf(mo);
                                 if (!f) continue;
                                 const float height = (f->hi[1] - f->lo[1]) * std::fabs(mo.scale[1]);
                                 const float width = std::max(f->hi[0] - f->lo[0], f->hi[2] - f->lo[2]) *
