@@ -30,12 +30,10 @@ inline bool outskirtsInView(bool wideView, bool outdoors, bool pitWalls, bool ri
     return wideView ? outdoors || pitWalls : ringDrawn;
 }
 constexpr int kNearTexels = 256;  // the neighbours' textures at most this a side (their larger levels let go)
-// 3.0.24-beta.62: the makers' filler healed out to this many cells from the real ground, its lid this much over the
-// game's own black (up is -y) - the near ring alone draws over the game's ground there. 3.0.27-beta.22 (cmd_fild08's
-// band 9 wide, its corner 18 off - healed to 8 alone: a trench 265 deep along the seam): 24, a band of 12 with its
-// corners, 24 along an edge
+// 3.0.24-beta.62: the makers' filler healed out to this many cells from the real ground - the near ring alone draws
+// over the game's ground there. 3.0.27-beta.22 (cmd_fild08's band 9 wide, its corner 18 off - healed to 8 alone: a
+// trench 265 deep along the seam): 24, a band of 12 with its corners, 24 along an edge
 constexpr int kHealReach = 24;
-constexpr float kHealLift = 0.3f;
 constexpr float kGapUnder = 2.0f;  // 3.0.24-beta.99: a gap filled under water across - its ground this far under it
 // 3.0.27-beta.28: two waters this far apart at the most (the wet side's bed under its water, the dry side's shore over
 // its own) - a step no higher than this at the water's edge, left (gef_fild13 59.5 by gef_fild09 60); a lake reaching
@@ -158,7 +156,13 @@ float waterMeetLift(const Merged& m, const gnd::Ground& ours, const Piece& next,
 // 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge over pay_fild01's river - the stitch sank its bank into the
 // river from the field's edge, the bridge's end over the water): `held` (when given, by the pieces' order) - the
 // pieces left as placed (1)
-void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr, const std::vector<uint8_t>* held = nullptr);
+// 3.0.27-beta.44 (Payon's river by pay_fild01, TestHD 22.12: a straight strip of pebble bed just under the water - the
+// field held, the next one beside it stitched down to our bed: 15 apart along their seam): `levels` (when given, by
+// the pieces' order: each one's water, lifted; NaN none) - a held piece's bed under its water eased to our edge's as
+// well, under the water still; the less the nearer its dry land (whole kHeldShore cells off it), its models not told
+constexpr int kHeldShore = 4;
+void stitch(Merged& m, int cells, std::vector<float>* moved = nullptr, const std::vector<uint8_t>* held = nullptr,
+            const std::vector<float>* levels = nullptr);
 // 3.0.27-beta.8 (worldplace's landing rule: our seam meets a neighbour's walked land 20-70 cells into it - the
 // makers' border no longer between, softenBorders' slope of it hidden under ours): the stitch's width then, with
 // [view3d] ease_seams (kStitch without)
@@ -189,6 +193,9 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
 // 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge, its bank not stitched to pay_fild01's river - a cliff 15-75
 // high along the seam, the river bed's grass up it): `prefer` (when given, ring's cells) - a wall beside such a cell
 // (with a top) of its picture
+// 3.0.27-beta.44 (pay_fild01's river: a thin dark line where the ground beside a step of 0.3 was left open): the ring's
+// least - under it two heights are one, rounded
+constexpr float kStepLeast = 0.02f;
 size_t closeSteps(gnd::Ground& ring, float least, const std::vector<uint8_t>* prefer = nullptr);
 // 3.0.24-beta.100 (a dark line along hugel's sea edges): water at the level over our healed lids (band: healFiller's)
 // that lie under it where the file's cell had none (the game draws no water there, our own water follows the file) -
@@ -219,17 +226,20 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // BLACK.BMP or BACKSIDE.BMP; of 50 maps looked at, 300-1000 cells round each field, most 30-120 units under the
 // ground, level with it in geffen and morocc, now and then over it) given the nearest real cell's surface out to
 // kHealReach cells, a wave a cell at a time: each corner the real (or healed) corners' height there, else its
-// source's mean - and kHealLift over that: a lid over the game's own black.
+// source's mean.
 // `healed` (when given): g's cells, 1 a healed one. The cells healed
 // 3.0.24-beta.73 (R-RSEB5W; the census: raised rims on 92 maps): a neighbour's at the real ground's height alone, a
 // filler over it (izlude's band at the editor's 0, 45 over its sea) laid down to it; 3.0.25-beta.30 (hugel's rim):
 // ours too - the faces over it of our own ground left out (healOurBand), no ridge over the black left to hide
 // 3.0.25-beta.43 (payon's south river, the desktop check 11.12): the surface taken a real picture's beside it before
-// the wet filler's (BLACK.BMP under the water: not healed, the real ground's - a black band at the river's end); the
-// lid `lift` over the ground (our band's, healOurBand: none - nothing under it to stand over)
+// the wet filler's (BLACK.BMP under the water: not healed, the real ground's - a black band at the river's end)
+// 3.0.27-beta.44 (pay_fild01's river, TestHD 22.12: a thin dark line over the water two cells inside Payon - its lids
+// 0.3 over its own bed beside them, a step too small for a wall, the void under them seen through the slit; 69
+// thousand such edges on 74 rings): every lid at the ground's height itself - ours stood so since 3.0.25-beta.43, and
+// a neighbour never had the game's black under it to stand over
 // 3.0.27-beta.17: `frame` (when given, openFrameOf's) - its cells with no ground lidded as the filler too
 size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr,
-                  float lift = kHealLift, const std::vector<uint8_t>* frame = nullptr);
+                  const std::vector<uint8_t>* frame = nullptr);
 // 3.0.24-beta.62 (the neighbours' water): whether g is a sea's map - of the corners of its ground's edge (its cells
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes

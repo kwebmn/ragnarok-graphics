@@ -24,6 +24,8 @@ float smooth(float t) {
     return t * t * (3.0f - 2.0f * t);
 }
 
+constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most (easeBetween, stitch)
+
 }  // namespace
 
 namespace {
@@ -717,7 +719,43 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::
     return painted;
 }
 
-void stitch(Merged& m, int cells, std::vector<float>* moved, const std::vector<uint8_t>* held) {
+namespace {
+
+// 3.0.27-beta.44 (stitch): the merged grid's points' way in cells (chamfer 1 and 1.414) to the nearest corner of a
+// held piece's land - over its water at `levels`; empty with no held piece in water
+std::vector<float> heldShore(const Merged& m, const std::vector<uint8_t>& held, const std::vector<float>& levels) {
+    const int w = m.g.width, h = m.g.height;
+    const size_t cells = size_t(w) * size_t(h), stride = size_t(w) + 1;
+    std::vector<float> way;
+    if (m.owner.size() < cells) return way;
+    for (size_t at = 0; at < cells; ++at) {
+        const int p = m.owner[at];
+        if (p < 0 || size_t(p) >= held.size() || !held[size_t(p)] || size_t(p) >= levels.size()) continue;
+        const float level = levels[size_t(p)];
+        if (!std::isfinite(level)) continue;
+        if (way.empty()) way.assign(stride * (size_t(h) + 1), 1e9f);
+        const size_t x = at % size_t(w), y = at / size_t(w);
+        for (size_t k = 0; k < 4; ++k)
+            if (m.g.cells[at].top >= 0 && !(m.g.cells[at].h[k] > level)) way[(y + (k >> 1)) * stride + x + (k & 1)] = 0;
+    }
+    if (way.empty()) return way;
+    constexpr float kDiag = 1.41421356f;
+    const auto step = [&](int x, int y, int dx, int dy) {
+        if (x + dx < 0 || y + dy < 0 || x + dx > w || y + dy > h) return;
+        float& mine = way[size_t(y) * stride + size_t(x)];
+        mine = std::min(mine, way[size_t(y + dy) * stride + size_t(x + dx)] + (dx && dy ? kDiag : 1.0f));
+    };
+    for (int y = 0; y <= h; ++y)
+        for (int x = 0; x <= w; ++x) step(x, y, -1, 0), step(x, y, 0, -1), step(x, y, -1, -1), step(x, y, 1, -1);
+    for (int y = h; y >= 0; --y)
+        for (int x = w; x >= 0; --x) step(x, y, 1, 0), step(x, y, 0, 1), step(x, y, 1, 1), step(x, y, -1, 1);
+    return way;
+}
+
+}  // namespace
+
+void stitch(Merged& m, int cells, std::vector<float>* moved, const std::vector<uint8_t>* held,
+            const std::vector<float>* levels) {
     gnd::Ground& g = m.g;
     if (moved) moved->assign(g.cells.size(), 0.0f);
     const int w0 = m.ox, h0 = m.oy;  // our place in the merged grid: cells [w0, w1) x [h0, h1)
@@ -745,16 +783,24 @@ void stitch(Merged& m, int cells, std::vector<float>* moved, const std::vector<u
             }
         return n ? sum / float(n) : std::nanf("");
     };
-    // 3.0.27-beta.42: a held piece's cells as placed
+    // 3.0.27-beta.42: a held piece's cells as placed; 3.0.27-beta.44: but its bed under its water (toShore known)
     const auto isHeld = [&m, held](size_t at) {
         if (!held || at >= m.owner.size()) return false;
         const int p = m.owner[at];
         return p >= 0 && size_t(p) < held->size() && (*held)[size_t(p)] != 0;
     };
+    const std::vector<float> toShore = held && levels ? heldShore(m, *held, *levels) : std::vector<float>();
+    const auto levelOf = [&](size_t at) {
+        const size_t p = size_t(m.owner[at]);  // a held one's
+        return toShore.empty() || p >= levels->size() ? std::nanf("") : (*levels)[p];
+    };
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const size_t at = size_t(j) * size_t(g.width) + size_t(i);
-            if (ours(at) || isHeld(at)) continue;
+            if (ours(at)) continue;
+            const bool placed = isHeld(at);
+            const float level = placed ? levelOf(at) : 0.0f;
+            if (!std::isfinite(level)) continue;
             gnd::Cell& c = g.cells[at];
             for (int k = 0; k < 4; ++k) {
                 const int gx = i + (k & 1), gy = j + (k >> 1);
@@ -764,6 +810,13 @@ void stitch(Merged& m, int cells, std::vector<float>* moved, const std::vector<u
                 const float edge = ourAt(ex, ey);
                 if (std::isnan(edge)) continue;
                 const float was = c.h[k];
+                if (placed) {  // up is -y: its land as it is, its bed under its water still, its models not told
+                    if (!(was > level)) continue;
+                    const float shore = toShore[size_t(gy) * (size_t(g.width) + 1) + size_t(gx)];
+                    c.h[k] += (std::max(edge, level + kKeepWet) - was) * (1.0f - smooth(float(d) / float(cells))) *
+                              smooth(shore / float(kHeldShore));
+                    continue;
+                }
                 c.h[k] = edge + (c.h[k] - edge) * smooth(float(d) / float(cells));
                 if (moved) (*moved)[at] += (c.h[k] - was) * 0.25f;
             }
@@ -807,7 +860,6 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             apartAt[p].assign(size_t(rw[p]) * size_t(rh[p]), none);
         }
     }
-    constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most
     // a grid point's cells: (X - 1, Y - 1) its corner 3, (X, Y - 1) its 2, (X - 1, Y) its 1, (X, Y) its 0
     const int offX[4] = {-1, 0, -1, 0}, offY[4] = {-1, -1, 0, 0}, cornerOf[4] = {3, 2, 1, 0};
     bool any = false;
@@ -1560,14 +1612,12 @@ bool fillerTop(const gnd::Ground& g, size_t at) {
 namespace {
 
 // the cells `waiting` takes given the real ground's surface beside them, a wave a cell at a time (healFiller's note)
-size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vector<uint8_t>* healed, float lift) {
+size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vector<uint8_t>* healed) {
     const int w = g.width, h = g.height;
     const size_t n = size_t(w) * size_t(h);
     // a cell's state: -1 no top, 0 the real ground, 1 a filler's waiting, 2 healed
     std::vector<int8_t> state(n, -1);
     for (size_t i = 0; i < n; ++i) state[i] = waiting[i] ? 1 : g.cells[i].top >= 0 ? 0 : -1;
-    std::vector<float> base(n * 4, 0.0f);  // a healed cell's corners before its lift: what the next wave takes
-    const auto cornerOf = [&](size_t i, int k) { return state[i] == 2 ? base[i * 4 + size_t(k)] : g.cells[i].h[k]; };
     // 3.0.27-beta.18: a wave's cell's source's mean (NaN: none yet; once healed the cell is ground round its corners)
     std::vector<float> sourceMean(n, std::nanf(""));
     static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
@@ -1600,7 +1650,7 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
             if (from == n) from = anyFrom;
             if (from == n) continue;
             float mean = 0.0f;
-            for (int k = 0; k < 4; ++k) mean += cornerOf(from, k) * 0.25f;
+            for (int k = 0; k < 4; ++k) mean += g.cells[from].h[k] * 0.25f;
             sourceMean[i] = mean;
             wave.push_back(Heal{i, from, {0, 0, 0, 0}});
         }
@@ -1620,7 +1670,7 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
                         if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
                         const size_t a = size_t(cy) * size_t(w) + size_t(cx);
                         if (state[a] == 0 || state[a] == 2) {
-                            sum += cornerOf(a, (gx - cx) | ((gy - cy) << 1));
+                            sum += g.cells[a].h[(gx - cx) | ((gy - cy) << 1)];
                             ++count;
                         } else if (!std::isnan(sourceMean[a])) {
                             waveSum += sourceMean[a];
@@ -1636,10 +1686,7 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
             // 3.0.24-beta.88 (R-B5URTU's left: a dark fin in payon's river): no walls of its own - the filler's stood
             // from its new height to its neighbour's
             c.front = c.right = -1;
-            for (int k = 0; k < 4; ++k) {
-                base[e.cell * 4 + size_t(k)] = e.lid[k];
-                c.h[k] = e.lid[k] - lift;
-            }
+            std::copy(e.lid, e.lid + 4, c.h);
             state[e.cell] = 2;
             if (healed) (*healed)[e.cell] = 1;
             ++made;
@@ -1694,7 +1741,7 @@ std::vector<uint8_t> thinFrameOf(const gnd::Ground& g, const std::vector<uint8_t
 
 }  // namespace
 
-size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed, float lift,
+size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed,
                   const std::vector<uint8_t>* frame) {
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
@@ -1713,7 +1760,7 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || border[i] ? 1 : 0;
             any = any || waiting[i];
         }
-    return any ? healCells(g, waiting, healed, lift) : 0;
+    return any ? healCells(g, waiting, healed) : 0;
 }
 
 std::vector<uint8_t> openFrameOf(const gnd::Ground& g) {
@@ -1769,7 +1816,7 @@ size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Option
     if (frame.empty()) frame = open;
     else
         for (size_t i = 0; i < open.size(); ++i) frame[i] |= open[i];
-    const size_t made = healFiller(ours, o, &healed, 0.0f, frame.empty() ? nullptr : &frame);
+    const size_t made = healFiller(ours, o, &healed, frame.empty() ? nullptr : &frame);
     if (!made) return 0;
     std::vector<int32_t> originalOf;
     const std::vector<uint8_t> split = splitFloor(file, healed, originalOf);
@@ -2460,7 +2507,7 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level) {
         std::vector<uint8_t> open(n, 0);
         for (size_t i = 0; i < n; ++i) open[i] = g.cells[i].top < 0 ? 1 : 0;
         const std::vector<uint8_t> margin = thinFrameOf(g, open, std::vector<uint8_t>(n, 0));
-        if (!margin.empty()) healCells(s, margin, nullptr, 0.0f);
+        if (!margin.empty()) healCells(s, margin, nullptr);
     }
     for (gnd::Cell& c : s.cells) {
         if (c.top >= 0) continue;
