@@ -137,7 +137,7 @@ TEST(ground_colours_the_land_goes_on_past_the_makers_filler) {
     gnd::Ground g = groundBy(16, 1, [](int, int) { return 0.0f; });
     g.textures.push_back("BLACK.BMP");
     for (int x = 0; x < 16; ++x) tintOf(g, x, 0) = x < 8 ? 0xFF808080u : 0xFF000000u;
-    tintOf(g, 0, 0) = tintOf(g, 1, 0) = 0xFF202020u;  // the land's mean under its edge's
+    tintOf(g, 0, 0) = tintOf(g, 1, 0) = 0xFF505050u;  // the land's mean under its edge's
     for (int x = 8; x < 16; ++x) g.surfaces[size_t(cellOf(g, x, 0).top)].texture = 1;
     const terrain::Sun sun = sunHalf();
     const std::vector<uint8_t> filler = outskirts::fillerCellsOf(g, outskirts::Options{});
@@ -150,7 +150,7 @@ TEST(ground_colours_the_land_goes_on_past_the_makers_filler) {
     const float flat[3] = {0.0f, 1.0f, 0.0f};
     const auto level = [](uint32_t v) { return int(v & 0xFFu); };
     const int mean = level(c.mean);
-    CHECK(mean == (0x20 * 2 + 0x80 * 6) / 8);
+    CHECK(mean == (0x50 * 2 + 0x80 * 6) / 8);
     CHECK_EQ(c.game[8], 0xFF000000u);  // the filler's first corner: the game's black
     CHECK_EQ(c.land[8], terrain::lit(0xFF808080u, sun, flat));  // the land's: as the cell beside it
     CHECK_EQ(c.tint[8], 0xFF808080u);
@@ -195,7 +195,22 @@ TEST(ground_colours_the_dry_lands_mean_and_the_beds) {
     // no water, or none of one kind: the one mean for both
     const groundcolours::Corners dry = groundcolours::cornersOf(g, sunHalf(), filler, kNone);
     CHECK_EQ(dry.mean, dry.meanUnder);
-    CHECK((dry.mean & 0xFFu) == (0xA0u + 0x20u) / 2u);
+    // 3.0.27-beta.49 (ra_fild02 from above, a quarter of its cells painted black: all the land past its edge a third
+    // darker than its sand): the dark paint none of the mean where there is other land, as in the neighbours' (Ring)
+    CHECK_EQ(dry.mean, 0xFFE0C0A0u);
+    gnd::Ground shade = g;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 4; x < 8; ++x) tintOf(shade, x, y) = 0xFF606060u;  // a shade, no paint
+    CHECK((groundcolours::cornersOf(shade, sunHalf(), filler, kNone).mean & 0xFFu) == (0xA0u + 0x60u) / 2u);
+    // a bed's dark is its depth, no paint round the map
+    gnd::Ground bed = g;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 5; x < 8; ++x) tintOf(bed, x, y) = 0xFFE0C0A0u;
+    CHECK((groundcolours::cornersOf(bed, sunHalf(), filler, 10.0f).meanUnder & 0xFFu) == (0xA0u * 3u + 0x20u) / 4u);
+    // most of the ground so dark: its own look (mora's rocks) - all of it counts
+    gnd::Ground most = g;
+    for (int y = 0; y < 2; ++y) tintOf(most, 3, y) = 0xFF202020u;
+    CHECK((groundcolours::cornersOf(most, sunHalf(), filler, kNone).mean & 0xFFu) == (0xA0u * 3u + 0x20u * 5u) / 8u);
     // 3.0.27-beta.48: a pit of the makers' own is ground (outskirts::pitsOf: none of `filler`), its black picture's
     // colours no land's
     gnd::Ground pit = g;
