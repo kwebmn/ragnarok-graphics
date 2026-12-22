@@ -237,6 +237,43 @@ TEST(ring_water_flooded_cells_down_to_dry_ground) {
     CHECK(std::fabs(surf(r, w, 10 + nearring::kBorderMost, 4, 0) - 6.0f) < 1e-3f);
 }
 
+// 3.0.27-beta.52 (F103; hu_fild01's north on TestHD 22.12: a tilted blue plate in the air over the chasm's end): a
+// neighbour's shallow pool by its edge, our chasm's floor 81 under it - eased down with its ground it was a sheet of
+// water lying on the chasm's side. Alone, most of it far under its level, steeper than any water lies: none. A lake
+// with such an end keeps its water, a pool let down a little too, and one a water runs on from
+TEST(ring_water_a_pool_fallen_into_a_chasm) {
+    const auto poolBy = [](float floor, float ourLevel, int longer) {  // its pool 8 + `longer` cells from the seam
+        Ring r = ringOf(floor, ourLevel, {{60, -30.0f, 0.0f}});
+        for (int y = 2; y < 6; ++y)
+            for (int x = 10; x < 18 + longer; ++x) r.flat(x, y, 6.0f);
+        r.wet = ringwater::wetCells(r.m, r.levels, r.ours);
+        // the easing: its ground from the chasm's floor up to its own over kBorderMost cells
+        for (int y = 0; y < 8; ++y)
+            for (int x = 10; x < 10 + nearring::kBorderMost; ++x)
+                for (int k = 0; k < 4; ++k) {
+                    float& h = r.cell(x, y).h[k];
+                    const float t = float(x + (k & 1) - 10) / float(nearring::kBorderMost);
+                    h += floor * (1.0f - t * t * (3.0f - 2.0f * t));
+                }
+        return r;
+    };
+    const auto cellsOf = [](const Ring& r, const ringwater::Waters& w) {
+        size_t n = 0;
+        for (int y = 0; y < 8; ++y)
+            for (int x = 10; x < 70; ++x) n += has(r, w, x, y);
+        return n;
+    };
+    const Ring fallen = poolBy(81.0f, kNone, 0);
+    CHECK_EQ(cellsOf(fallen, over(fallen)), size_t(0));
+    const Ring lake = poolBy(81.0f, kNone, 40);  // a lake's end alone let down
+    const ringwater::Waters its = over(lake);
+    CHECK(cellsOf(lake, its) >= size_t(160) && std::fabs(surf(lake, its, 50, 4, 0)) < 1e-3f);
+    const Ring little = poolBy(12.0f, kNone, 0);
+    CHECK(cellsOf(little, over(little)) >= size_t(20));
+    const Ring runsOn = poolBy(81.0f, 60.0f, 0);  // our river across, 21 deep there
+    CHECK(cellsOf(runsOn, over(runsOn)) >= size_t(8));
+}
+
 // The easing raised a wet cell out of its water: none there; a gap filled between two of them its nearest's
 TEST(ring_water_risen_cells_and_gaps) {
     Ring r = ringOf(-40.0f, kNone, {{30, 30.0f, 10.0f}, {30, 30.0f, 10.0f}});

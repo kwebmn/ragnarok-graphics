@@ -1665,10 +1665,11 @@ void MapWorld::loop() {
                             // water hung over lower ground or two of them met in a step): the ring's waters as one,
                             // over the ground as it lies now - ours' level at our edge, the higher's between two
                             ringWaters = ringwater::over(*merged, wetBefore, pieceWaters, ourWaters);
-                            if (ringWaters.flooded || ringWaters.dried)
+                            if (ringWaters.flooded || ringWaters.dried || ringWaters.fallen)
                                 LOG_INFO("near ring: %s - the neighbours' waters over the eased ground: let in over "
-                                         "%zu cells dry in their maps, none over %zu raised out of them",
-                                         name.c_str(), ringWaters.flooded, ringWaters.dried);
+                                         "%zu cells dry in their maps, none over %zu raised out of them, none on %zu "
+                                         "fallen with their ground down a chasm's side",
+                                         name.c_str(), ringWaters.flooded, ringWaters.dried, ringWaters.fallen);
                             const size_t risen = nearring::paintRisenFiller(*merged, levels, ringWaters.surface);
                             if (risen)
                                 LOG_INFO("near ring: %s - %zu cells of the neighbours' black filler under their water "
