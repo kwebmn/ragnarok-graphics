@@ -1,6 +1,7 @@
 #include "core/world_ocean.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace uagfx::worldmap {
@@ -582,15 +583,37 @@ const uint8_t kOcean[] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 };
 
+// a cell of the painting the sea's; 3.0.27-beta.48: the outermost cells a frame of another colour here and there (east
+// at 8..63) - the ones in from it instead
+bool seaCell(int cx, int cy) {
+    const int bit = std::clamp(cy, 1, kOceanHeight - 2) * kOceanWidth + std::clamp(cx, 1, kOceanWidth - 2);
+    return (kOcean[bit >> 3] >> (bit & 7)) & 1;
+}
+
 }  // namespace
 
-bool ocean(float x, float y) {
-    // 3.0.27-beta.48: the outermost cells a frame of another colour here and there (east at 8..63) - the ones in from
-    // it instead
-    const int cx = std::clamp(int(x / float(kOceanCell)), 1, kOceanWidth - 2);
-    const int cy = std::clamp(int(y / float(kOceanCell)), 1, kOceanHeight - 2);
-    const int bit = cy * kOceanWidth + cx;
-    return (kOcean[bit >> 3] >> (bit & 7)) & 1;
+bool ocean(float x, float y) { return seaCell(int(x / float(kOceanCell)), int(y / float(kOceanCell))); }
+
+float openSea(float x, float y) {
+    const float cx = std::floor(x / float(kOceanCell)), cy = std::floor(y / float(kOceanCell));
+    // a place's f off its cell's middle (-0.5 to 0.5 of it): the weights of the two cells before, its own, two after
+    const auto weigh = [](float f, float w[5]) {
+        const float f2 = f * f;
+        const float even = 19.0f / 96.0f + 0.25f * f2 - f2 * f2 / 6.0f, odd = f * (11.0f - 4.0f * f2) / 24.0f;
+        const float before = (0.5f - f) * (0.5f - f), after = (0.5f + f) * (0.5f + f);
+        w[0] = before * before / 24.0f, w[1] = even - odd;
+        w[2] = 115.0f / 192.0f - 0.625f * f2 + 0.25f * f2 * f2;
+        w[3] = even + odd, w[4] = after * after / 24.0f;
+    };
+    float wx[5], wy[5];
+    weigh(x / float(kOceanCell) - cx - 0.5f, wx);
+    weigh(y / float(kOceanCell) - cy - 0.5f, wy);
+    float open = 0.0f;
+    int cells = 0;
+    for (int j = 0; j < 5; ++j)
+        for (int i = 0; i < 5; ++i)
+            if (seaCell(int(cx) + i - 2, int(cy) + j - 2)) open += wx[i] * wy[j], ++cells;
+    return cells == 25 ? 1.0f : open;  // all of them: the sea whole
 }
 
 }  // namespace uagfx::worldmap
