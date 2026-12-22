@@ -759,8 +759,9 @@ bool Renderer::Impl::applyTorches() {
         // effect_light::kGroundLight over the player's ground (the camera's target) - else o.height over the middle
         float up[3] = {0.0f, 0.0f, 0.0f};
         if (viewToWorldValid) camera::upInView(viewToWorld, up);
-        const bool groundKnown = viewToWorldValid && cameraTargetZ > 0.0f;
-        const float groundY = groundKnown ? camera::targetHeight(viewToWorld, cameraTargetZ) : 0.0f;
+        float stands[3] = {0.0f, 0.0f, 0.0f};  // 3.0.27-beta.45: the character's own place, not the view's axis
+        const bool groundKnown = viewToWorldValid && camera::characterPlace(viewToWorld, cameraTargetZ, stands);
+        const float groundY = stands[1];
         const float fire = float(std::clamp(effects.fireLightStrength, 0, 200)) / 100.0f;
         for (const effect_light::OrbPlace& p : effect_light::gatherOrbs(fireSparks, 160.0f)) {
             if (lights.size() >= kMaxLights) break;

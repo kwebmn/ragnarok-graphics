@@ -223,6 +223,37 @@ TEST(game_camera_target_point_is_where_the_camera_looks) {
     }
 }
 
+// 3.0.27-beta.45 (alb2trea's south sea, TestHD 22.12: the low fog's level went with the 3D view's camera, a dark patch
+// with straight edges in the sea came and went as it turned): the character's place as the game holds it - told, it is
+// that place however the camera looks (the 3D view past it, the free camera away from it, the eyes with it behind the
+// near plane); not told, the point of the view's axis at its depth, as in the game's own view
+TEST(camera_character_place_is_told_not_guessed_from_the_axis) {
+    const V3 feet{50, -12.5f, 80};
+    const float at[3] = {feet.x, feet.y, feet.z};
+    float view[12], v4[16], inv[16], toWorld[12];
+    lookAt({feet.x + 40, feet.y - 60, feet.z + 20}, {feet.x + 400, feet.y - 20, feet.z + 300}, {0, -1, 0}, view);
+    affine4(view, v4);
+    CHECK(inverse4(v4, inv));
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 3; ++c) toWorld[3 * r + c] = inv[4 * r + c];
+    float out[3] = {};
+    setCharacter(false, at);
+    CHECK(!character(out));
+    CHECK(!characterPlace(toWorld, 0.0f, out));  // behind the near plane, not told: not known
+    CHECK(characterPlace(toWorld, 200.0f, out));
+    CHECK(std::fabs(out[1] - targetHeight(toWorld, 200.0f)) < 1e-3f);  // not told: the axis's
+    CHECK(std::fabs(out[1] - feet.y) > 10.0f);                         // - far from the feet in such a view
+    setCharacter(true, at);
+    for (const float depth : {0.0f, 200.0f, 900.0f}) {
+        CHECK(characterPlace(toWorld, depth, out));
+        CHECK(out[0] == feet.x && out[1] == feet.y && out[2] == feet.z);
+    }
+    const float bad[3] = {1.0f, NAN, 2.0f};
+    setCharacter(true, bad);
+    CHECK(!character(out));  // no place: as not told
+    setCharacter(false, at);
+}
+
 // 3.0.13-beta.5 (the owner's pick 15 of «50 идей»): [camera] tilt - the room the game's Shift tilt keeps from the
 // horizon, k 42 outdoors: as the game -28, lower -13, to the ground -3 (the game's own Ctrl limit)
 TEST(camera_tilt_room_by_its_choice) {

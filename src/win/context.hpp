@@ -312,6 +312,9 @@ private:
     // (0x7710E4, E8, EC - FUN_004E5E20) into camera::setGroundFactors, for the own ground's walls; 1 when not read
     void noteGroundFactors();
     bool groundFactorsTold_ = false;
+    // 3.0.27-beta.45: where the character stands into camera::setCharacter, with the camera - the low fog's level and
+    // what lies round the character, whichever way the 3D view looks; `known` the camera is
+    void noteCharacter(bool known);
     static constexpr uint64_t kTypingWatchMs = 5000;
     uint64_t mapCameMs_ = 0;  // when this map came (0: none watched)
     unsigned arrivalsSeen_ = 0;  // 3.0.26-beta.7: the map's starts and moves known (a wing's on the same map too)

@@ -73,9 +73,11 @@ bool Renderer::Impl::applyCritters() {
     crittersTime = seconds;
     const float* m = viewToWorld;
     const camera::Projection proj = camera::projectionFor(gameWidth, gameHeight);
-    const float tz = cameraTargetZ;
-    if (cameraValid && tz > 0.0f) {  // the point the camera looks at: the player
-        f.centre = critters::Point{tz * m[6] + m[9], tz * m[7] + m[10], tz * m[8] + m[11]};
+    // 3.0.27-beta.45: the player's own place - the point the camera looks at is it in the game's own view alone (the 3D
+    // view's axis went past it, the free camera's anywhere; from the eyes none was known)
+    float stands[3];
+    if (cameraValid && camera::characterPlace(m, cameraTargetZ, stands)) {
+        f.centre = critters::Point{stands[0], stands[1], stands[2]};
         f.centreKnown = true;
     } else {  // else the feet nearest the middle of the screen (the view's z axis)
         float nearest = 1e30f;

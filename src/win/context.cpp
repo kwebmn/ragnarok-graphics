@@ -694,6 +694,7 @@ void Context::flush() {
         const bool known = readGameCamera(view);
         if (!known || !readCameraTargetDepth(targetZ)) targetZ = 0;
         noteGroundFactors();  // 3.0.20-beta.80
+        noteCharacter(known);  // 3.0.27-beta.45
         renderer->setCamera(known, view, targetZ);
     }
     // 3.0.13-beta.26: [effects] fade_models - the hole round the character, told while there is one
@@ -1726,6 +1727,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
         const bool known = readGameCamera(view);
         if (!known || !readCameraTargetDepth(targetZ)) targetZ = 0;
         noteGroundFactors();  // 3.0.20-beta.80
+        noteCharacter(known);  // 3.0.27-beta.45
         renderer->setCamera(known, view, targetZ);
         if (known != cameraKnown_) {
             cameraKnown_ = known;
@@ -2148,6 +2150,12 @@ void Context::noteGroundFactors() {
         LOG_INFO("own ground: the game draws its ground in the factors %.3f %.3f %.3f now (uaRO.exe 0x7710E4 - the "
                  "night, a dungeon's darkness): the own ground's walls in them too", f[0], f[1], f[2]);
     }
+}
+
+void Context::noteCharacter(bool known) {
+    float view[12], at[3] = {};
+    known = known && readCameraAndTarget(view, at);
+    camera::setCharacter(known, at);
 }
 
 void Context::watchNewMapTyping() {

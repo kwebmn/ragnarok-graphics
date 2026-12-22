@@ -149,13 +149,8 @@ void Renderer11::applyHoliday() {
     v.height = ht;
     v.wide = camera::wideView();
     v.axes = mapWorld_.axes();
-    if (cameraTargetZ_ > 0.0f) {  // the point the camera looks at: the character
-        const float tz = cameraTargetZ_;
-        v.centre[0] = tz * m[6] + m[9];
-        v.centre[1] = tz * m[7] + m[10];
-        v.centre[2] = tz * m[8] + m[11];
-        v.centreKnown = true;
-    }
+    // the character (3.0.27-beta.45: its own place, not the point the camera looks at)
+    v.centreKnown = camera::characterPlace(m, cameraTargetZ_, v.centre);
     static holiday_sprites::Frame frame;  // 120 KB: not on the stack
     const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
     holiday_sprites::build(v, bulbs, winter, night, double(waterTime()), fireworks, frame);

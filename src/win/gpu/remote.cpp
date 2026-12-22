@@ -335,6 +335,10 @@ void Remote::setCamera(bool valid, const float view[12], float targetZ) {
     w.u8(grass ? 1 : 0);
     w.f32(gx);
     w.f32(gz);
+    float at[3] = {0.0f, 0.0f, 0.0f};  // 3.0.27-beta.45: where the character stands
+    const bool stands = camera::character(at);
+    w.u8(stands ? 1 : 0);
+    for (float f : at) w.f32(f);
     send(Msg::Camera, buffer_);
 }
 
