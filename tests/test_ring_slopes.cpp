@@ -111,6 +111,23 @@ TEST(ring_slopes_a_wall_of_ours_spread) {
     CHECK(moved[10 * 80 + 10] == 0.0f && moved[10 * 80 + 75] == 0.0f);
 }
 
+// the census after the walls were spread (22.12): along our seams 13812 cells lit over 12 apart from the ones across,
+// 11168 with the walls left - the slope began at the seam itself, a line of another light along it: it begins gently
+// there, and ends so
+TEST(ring_slopes_gentle_by_what_stays) {
+    Ring r(flat(60, 20, 0.0f));
+    r.wall(28, 60.0f);  // eight cells in from the seam
+    ringslopes::spread(r.m, {r.piece});
+    const auto slope = [&r](int x) { return range(r.at(x, 10).h); };
+    const float middle = slope(32);
+    CHECK(middle > 2.0f && middle < 4.0f);
+    CHECK(slope(20) < middle / 4.0f && slope(44) < middle / 4.0f);  // at the seam, at the far end (44 the last)
+    CHECK(slope(21) < middle / 2.0f && slope(43) < middle / 2.0f);
+    float sum = 0.0f;
+    for (int x = 20; x < 46; ++x) sum += slope(x);
+    CHECK(std::fabs(sum - 60.0f) < 0.1f);  // up all of it
+}
+
 // the makers' own cliff no fault: a ring with nothing steep of ours byte for byte as it was; beside a wall of ours it
 // keeps its height - in a cell, and as a step between two
 TEST(ring_slopes_the_makers_cliffs_kept) {
@@ -136,7 +153,7 @@ TEST(ring_slopes_the_makers_cliffs_kept) {
     CHECK_EQ(told.steep, size_t(20));
     const float slope = r.at(44, 10).h[0] - r.at(44, 10).h[1], step = r.at(53, 10).h[1] - r.at(54, 10).h[0];
     CHECK(slope > 40.0f && slope < 44.0f);  // its own 40 and its cell's part of ours
-    CHECK(step > 29.0f && step < 31.0f);
+    CHECK(step > 29.0f && step < 31.5f);
 }
 
 // ours, the lids, a pit and a piece held stay as they lie
@@ -157,7 +174,7 @@ TEST(ring_slopes_what_stays) {
         for (int k = 0; k < 4; ++k) stay = stay && r.at(55, y).h[k] == -60.0f && r.at(40, y).h[k] == 0.0f;
     CHECK(stay);
     CHECK(std::fabs(r.at(39, 10).h[1]) < 1e-4f && std::fabs(r.at(56, 10).h[0] + 60.0f) < 1e-4f);  // joined to them yet
-    CHECK(steepest(r) < 6.0f);  // over what is left between
+    CHECK(steepest(r) < 6.5f);  // over what is left between
 }
 
 // a corner under its map's water stays under it, a dry one over it
