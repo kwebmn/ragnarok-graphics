@@ -70,21 +70,25 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
         const int t = top(x, y)->texture;
         return t >= 0 && size_t(t) < black.size() && black[size_t(t)] != 0 && !under(x, y);
     };
-    double sum[2][3] = {{0, 0, 0}, {0, 0, 0}};
-    size_t cells[2] = {0, 0};  // the dry ones, those under the water
+    double sum[3][3] = {};
+    size_t cells[3] = {};  // the dry ones, those under the water, the dry ones in the makers' dark paint
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             if (!land(x, y) || pit(x, y)) continue;
-            const int kind = under(x, y) ? 1 : 0;
             const uint32_t tint = top(x, y)->color;
+            const uint32_t most = std::max({(tint >> 16) & 0xFFu, (tint >> 8) & 0xFFu, tint & 0xFFu});
+            const int kind = under(x, y) ? 1 : most <= outskirts::kDarkMost ? 2 : 0;
             for (int k = 0; k < 3; ++k) sum[kind][k] += double((tint >> (16 - 8 * k)) & 0xFFu);
             ++cells[kind];
         }
     const auto meanOf = [&](int kind) {
-        if (!cells[kind]) kind = 1 - kind;
-        if (!cells[kind]) return 0xFFFFFFFFu;
+        if (!(kind ? cells[1] : cells[0] + cells[2])) kind = 1 - kind;
+        const bool paint = !kind && cells[2] > cells[0];  // most of it: the ground's own look
+        const size_t count = cells[kind] + (paint ? cells[2] : 0);
+        if (!count) return 0xFFFFFFFFu;
         uint32_t out = 0xFF000000u;
-        for (int k = 0; k < 3; ++k) out |= uint32_t(sum[kind][k] / double(cells[kind]) + 0.5) << (16 - 8 * k);
+        for (int k = 0; k < 3; ++k)
+            out |= uint32_t((sum[kind][k] + (paint ? sum[2][k] : 0.0)) / double(count) + 0.5) << (16 - 8 * k);
         return out;
     };
     c.mean = meanOf(0), c.meanUnder = meanOf(1), c.waterLevel = waterLevel;

@@ -354,10 +354,10 @@ struct Lids {
         : ours(groundBy(64, 16, [under](int x, int) { return x < 16 ? 0.0f : under; })),
           west(groundBy(16, 16, [](int, int) { return 0.0f; })), filler(64 * 16, 0), healed(64 * 16, 0) {
         for (int y = 0; y < 16; ++y)
-            for (int x = 12; x < 64; ++x) {
+            for (int x = 0; x < 64; ++x) {
                 const size_t at = size_t(y) * 64 + size_t(x);
                 if (x >= 16) filler[at] = 1, healed[at] = x < 40 ? 1 : 0;
-                else tintOf(ours, x, y) = 0xFF000000u;
+                else tintOf(ours, x, y) = x < 12 ? 0xFFBFBFBFu : 0xFF000000u;
             }
         m = nearring::merge(ours, {{&west, -80.0f, 0.0f, 0.0f}}, &healed);
     }
@@ -390,7 +390,7 @@ TEST(ring_colour_told_to_the_land_over_our_filler) {
 TEST(ring_colour_the_lids_of_our_dark_edge_fade_to_the_land) {
     const Lids by;
     const groundcolours::Corners own = groundcolours::cornersOf(by.ours, sunHalf(), by.filler, std::nanf(""));
-    CHECK_EQ(greyOf(own.mean), 191);  // 12 columns white, 4 black
+    CHECK_EQ(greyOf(own.mean), 191);  // the four black columns none of it (3.0.27-beta.49)
     const std::vector<uint32_t> tints = ringcolour::tintsOf(by.m, &by.filler, &own);
     CHECK(tints.size() == by.m.g.cells.size());
     if (tints.size() != by.m.g.cells.size()) return;

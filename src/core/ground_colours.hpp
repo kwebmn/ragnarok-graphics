@@ -32,7 +32,8 @@ struct Corners {
     std::vector<uint32_t> tint;  // the land's colour there before the light: never 0
     std::vector<float> at;       // the height of the land's cell's corner `land` is lit at (NaN: no land's cell there)
     // the land's cells' colours' mean: of its dry ones, of those under the map's water (the one for both where there
-    // are none of the other)
+    // are none of the other). 3.0.27-beta.49: the makers' dark paint of the dry ones (outskirts::kDarkMost at the most)
+    // only where it is most of them
     uint32_t mean = 0xFFFFFFFFu, meanUnder = 0xFFFFFFFFu;
     float waterLevel = std::numeric_limits<float>::quiet_NaN();  // the one they are told by (NaN: none)
 };
