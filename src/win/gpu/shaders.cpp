@@ -2956,7 +2956,10 @@ float4 mist_ps(PresentOut i) : SV_Target {
         w = lerp(float3(r9, r10, r11), w, over / down);
         down = over;
     }
-    float low = saturate((w.y - gy + 4.0) / 8.0);  // up is -y: the lower, the thicker
+    // 3.0.27-beta.51 (hu_fild01 in the morning, TestHD 22.12: a ruled line across the far mountains - its top, 8 units
+    // high, a few pixels there): soft over a tenth of the picture's height at least, at the character's ground half
+    float soft = max(6.0, 0.05 * uiPixels.y * v.z / max(f1 * scale, 1.0));
+    float low = smoothstep(-soft, soft, w.y - gy);  // up is -y: the lower, the thicker
     float t = sharpen;
     float wisps = fbm4(w.xz * 0.025 + float2(t * 0.02, -t * 0.013));
     float across = v.z * length(v) / max(abs(down) * f1 * scale, 1.0);  // the level ground a pixel's height holds there
