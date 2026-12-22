@@ -12,6 +12,7 @@
 #include <unordered_map>
 
 #include "core/gnd.hpp"
+#include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "core/own_models.hpp"
@@ -68,12 +69,15 @@ struct Kept {
     }
 };
 
-// A picture decoded and kept small (the magenta key, a TGA's alpha)
+// A picture decoded and kept small (the magenta key, a TGA's alpha). 3.0.27-beta.52: a .jpg too - the game's water is
+// one, and the far sea stood in the default colour on every map
 bool textureOf(const std::vector<uint8_t>& bytes, FarTexture& out) {
     std::vector<uint32_t> argb;
     int w = 0, h = 0;
     bool alpha = false;
     if (pack::decodeBmp(bytes.data(), bytes.size(), argb, w, h)) return farTextureOf(argb, w, h, false, out);
+    if (bytes.size() > 2 && bytes[0] == 0xFF && bytes[1] == 0xD8)
+        return jpeg::decode(bytes.data(), bytes.size(), argb, w, h) && farTextureOf(argb, w, h, false, out);
     return pack::decodeTga(bytes.data(), bytes.size(), argb, w, h, alpha) && farTextureOf(argb, w, h, alpha, out);
 }
 
