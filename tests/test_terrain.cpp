@@ -554,6 +554,23 @@ TEST(terrain_blends_where_two_textures_meet) {
     CHECK(lowSide == atEdge && highSide > 0);
 }
 
+// 3.0.27-beta.46 (the near ring's lightmaps go past 65535: Prontera's 91733): a cell's, its walls' and its strips'
+// places in the atlas by the whole number - 16 bits of it lit them by another's
+TEST(terrain_a_lightmap_s_place_past_65535) {
+    for (gnd::Ground g : {flat(), walled()}) {
+        const size_t before = g.lightmaps.size();
+        g.lightmaps.resize(70000 + before, g.lightmaps[0]);
+        for (gnd::Surface& s : g.surfaces) s.lightmap += 70000;
+        const terrain::Atlas a = terrain::lightmapAtlas(g);
+        const float first = float(70000 / (a.width / 8) * 8) / float(a.height);  // the row of the least of them
+        const terrain::Mesh m = terrain::build(g, 3, a);
+        size_t wrong = 0;
+        for (const terrain::Vertex& v : m.vertices) wrong += v.lm[1] < first;
+        CHECK_EQ(wrong, size_t(0));
+    }
+    CHECK(layerBatches(terrain::build(flat(), 3, terrain::lightmapAtlas(flat())), terrain::kNeighbour) > 0);
+}
+
 TEST(terrain_no_blend_over_a_step_nor_far_off_nor_round_a_laid_patch) {
     const gnd::Ground stepped = parsed();  // the dirt 30 below the grass all round
     const terrain::Atlas a1 = terrain::lightmapAtlas(stepped);

@@ -141,7 +141,7 @@ struct Builder {
     };
     std::map<int, Part> parts, bands, strips;  // by texture: the ground's; 3.0.4-beta.12 the own bands', the strips'
 
-    void lightmapUv(uint16_t lightmap, float fu, float fv, float* out) const {
+    void lightmapUv(uint32_t lightmap, float fu, float fv, float* out) const {
         const int cols = std::max(atlas.width / 8, 1);
         const float x = float(lightmap % cols) * 8.0f + 1.0f + fu * 6.0f;
         const float y = float(lightmap / cols) * 8.0f + 1.0f + fv * 6.0f;

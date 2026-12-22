@@ -210,6 +210,15 @@ TEST(real_horizon_mesh_ground_shadow_corners) {
     CHECK(m.v[1].shadow > 0.99f && m.v[3].shadow > 0.99f);  // x1
 }
 
+// 3.0.27-beta.46: by the lightmap's whole number - its low 16 bits took another's
+TEST(real_horizon_mesh_ground_shadow_past_65535) {
+    gnd::Ground g = flat(1, 1, 0.0f);
+    g.lightmaps.resize(65536 + 2, g.lightmaps[0]);
+    for (uint8_t& b : g.lightmaps[65536 + 1].brightness) b = 100;
+    g.surfaces[0].lightmap = 65536 + 1;
+    for (const FarVertex& v : groundOf(g, green).v) CHECK(std::fabs(v.shadow - 100.0f / 255.0f) < 1e-3f);
+}
+
 // a cliff: the cell's front wall down to the next row's cell, both sides alike
 TEST(real_horizon_mesh_ground_walls) {
     gnd::Ground g = flat(1, 2, 0.0f);
