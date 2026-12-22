@@ -56,6 +56,7 @@ public:
         kind_.assign(n, kNothing);
         colour_.assign(n * 3, 0.0f);
         black_.assign(n, 0);
+        chasm_.assign(n, 0);
         const std::vector<uint8_t> black = blackPictures(g);
         for (size_t i = 0; i < n; ++i) {
             const int32_t top = g.cells[i].top;
@@ -70,6 +71,7 @@ public:
             const uint32_t tint = size_t(top) < g.surfaces.size() ? g.surfaces[size_t(top)].color : 0xFFFFFFFFu;
             for (int k = 0; k < 3; ++k) colour_[i * 3 + size_t(k)] = float((tint >> (16 - 8 * k)) & 0xFFu);
             black_[i] = ourPit || (!lent && blackTop(g, g.cells[i], black)) ? 1 : 0;
+            chasm_[i] = black_[i] || pit ? 1 : 0;
         }
         slot_.assign(n, -1);
     }
@@ -184,7 +186,7 @@ private:
     std::vector<Given> besideLent(Kind kind) const {
         std::vector<Given> given;
         for (size_t i = 0; i < kind_.size(); ++i) {
-            if (kind_[i] != kind || black_[i]) continue;
+            if (kind_[i] != kind || chasm_[i]) continue;
             bool any = false;
             beside(i, [&](size_t o) { any = any || kind_[o] == kLent; });
             if (!any) continue;
@@ -274,11 +276,11 @@ private:
     void between() {  // two neighbours' to the middle of the two
         std::vector<Given> given;
         for (size_t i = 0; i < kind_.size(); ++i) {
-            if (kind_[i] != kTheirs || black_[i]) continue;
+            if (kind_[i] != kTheirs || chasm_[i]) continue;
             Given g;
             g.cell = int32_t(i);
             beside(i, [&](size_t o) {
-                if (kind_[o] != kTheirs || black_[o] || m_.owner[o] == m_.owner[i]) return;
+                if (kind_[o] != kTheirs || chasm_[o] || m_.owner[o] == m_.owner[i]) return;
                 ++g.count;
                 for (size_t k = 0; k < 3; ++k) {
                     const float has = colour_[i * 3 + k], other = colour_[o * 3 + k];
@@ -287,22 +289,23 @@ private:
             });
             if (g.count) given.push_back(g);
         }
-        ease(given, [this](size_t c) { return kind_[c] == kTheirs && !black_[c]; },
+        ease(given, [this](size_t c) { return kind_[c] == kTheirs && !chasm_[c]; },
              [this](size_t a, size_t b) { return m_.owner[a] == m_.owner[b]; });
     }
 
     // 3.0.27-beta.49: a neighbour's and the healed ones by another neighbour's chasm: to its black whole - it has no
     // colour to meet halfway with. Those by another's ground stay (a few cells of a chasm do not darken as far as a
-    // wide one); over the healed and the gaps between both
+    // wide one); over the healed and the gaps between both. 3.0.27-beta.51 (lhz_fild02's by ein_fild03's lids: black,
+    // half and white within two cells): a chasm black by its cells' colour alone too
     void toChasms() {
         std::vector<Given> given;
         bool any = false;
         for (size_t i = 0; i < kind_.size(); ++i) {
-            if (kind_[i] < kTheirs || black_[i]) continue;
+            if (kind_[i] < kTheirs || chasm_[i]) continue;
             bool seam = false, chasm = false;
             beside(i, [&](size_t o) {
                 const bool other = kind_[o] == kTheirs && m_.owner[o] != m_.owner[i];
-                seam = seam || other, chasm = chasm || (other && black_[o]);
+                seam = seam || other, chasm = chasm || (other && chasm_[o]);
             });
             if (!seam) continue;
             Given g;
@@ -312,7 +315,7 @@ private:
             given.push_back(g), any = any || chasm;
         }
         if (!any) return;
-        ease(given, [this](size_t c) { return kind_[c] >= kTheirs && !black_[c]; }, [this](size_t a, size_t b) {
+        ease(given, [this](size_t c) { return kind_[c] >= kTheirs && !chasm_[c]; }, [this](size_t a, size_t b) {
             return m_.owner[a] == m_.owner[b] || m_.owner[a] < 0 || m_.owner[b] < 0;
         });
     }
@@ -339,6 +342,7 @@ private:
     const groundcolours::Corners* ours_;
     int w_ = 0, h_ = 0;
     std::vector<uint8_t> kind_, black_;  // black_: ours or theirs in a black picture
+    std::vector<uint8_t> chasm_;         // 3.0.27-beta.51: those and a neighbour's pit's cells (black by their colour)
     std::vector<float> colour_;  // red, green, blue a cell
     std::vector<int32_t> slot_;  // a cell's place in carry()'s lists, -1 none
 };
