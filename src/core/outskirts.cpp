@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/far_tiles.hpp"
@@ -29,6 +30,18 @@ constexpr float kPictureWander = 10.0f, kPictureWave = 14.0f;
 // the ground's cells this far in from its edge at the most counted: a town's paving inside its meadow is none of the
 // land's (prontera, geffen)
 constexpr int kPictureDeep = 2 * 6;
+// 3.0.27-beta.46 (cmd_fild08's north slope, Hugel's north plain: hard steps where one of the land's pictures gave way
+// to another): the pictures at a corner of the land - how much of each round it, a tent kMixReach cells each way (or
+// as far as the quads there are wide), asked every half a quad's cells; a share under kMixLeast left out, kMixMost
+// pictures at the most
+constexpr int kMixReach = 4, kMixMost = 4;
+constexpr float kMixLeast = 1.0f / 32.0f;
+// the next maps' own picture (Options::farTile's, farTexture) among the .gnd's texture numbers: after them all
+constexpr int16_t kNextMaps = 32767;
+constexpr int16_t kNoPicture = -1, kNotAsked = -2;
+// how far off the ground (cells) a chunk's quads are 1, 2, 4, 8, 16 cells wide from (quadStepOf)
+constexpr float kStepFrom[] = {0.0f, 32.0f, 96.0f, 192.0f, 288.0f};
+constexpr int kSteps = int(sizeof kStepFrom / sizeof kStepFrom[0]);
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
 
@@ -99,6 +112,68 @@ bool dryCell(const gnd::Cell& c, const Options& o) {
         if (h > o.waterLevel) return false;
     return true;
 }
+
+// 3.0.27-beta.46: the pictures showing at a corner of the land, in their order, each one's share - their sum 1 (none
+// known: n 0)
+struct Mix {
+    static constexpr int kMost = 2 * kMixMost;  // between two corners: theirs together
+    int n = 0;
+    int16_t of[kMost] = {};
+    float share[kMost] = {};
+    // how much of a picture shows over those before it in the order (its vertex's alpha): with each so, all of them as
+    // much as their shares
+    float over(int16_t picture) const {
+        float before = 0.0f;
+        for (int k = 0; k < n && of[k] <= picture; ++k) {
+            before += share[k];
+            if (of[k] == picture) return share[k] / before;
+        }
+        return 0.0f;
+    }
+};
+// pictures counted together: `most` of the greatest, none under `least` of the whole, their sum 1
+struct Tally {
+    int n = 0;
+    int16_t of[32] = {};
+    float by[32] = {};
+    void add(int16_t picture, float weight) {
+        if (picture < 0 || weight <= 0.0f) return;
+        int k = 0;
+        while (k < n && of[k] != picture) ++k;
+        if (k == n) {
+            if (n == int(sizeof of / sizeof of[0])) return;
+            of[n++] = picture;
+        }
+        by[k] += weight;
+    }
+    void add(const Mix& m, float weight) {
+        for (int k = 0; k < m.n; ++k) add(m.of[k], m.share[k] * weight);
+    }
+    Mix mix(int most, float least) {
+        Mix out;
+        float sum = 0.0f;
+        for (int k = 0; k < n; ++k) sum += by[k];
+        while (n > 0) {  // the least taken out, one at a time
+            int low = 0;
+            for (int k = 1; k < n; ++k)
+                if (by[k] < by[low] || (by[k] == by[low] && of[k] > of[low])) low = k;
+            if (n <= most && by[low] >= least * sum) break;
+            --n;
+            of[low] = of[n], by[low] = by[n];
+        }
+        sum = 0.0f;
+        for (int k = 0; k < n; ++k) sum += by[k];
+        while (n > 0) {  // in their order
+            int first = 0;
+            for (int k = 1; k < n; ++k)
+                if (of[k] < of[first]) first = k;
+            out.of[out.n] = of[first], out.share[out.n++] = by[first] / sum;
+            --n;
+            of[first] = of[n], by[first] = by[n];
+        }
+        return out;
+    }
+};
 
 class Plan {
 public:
@@ -399,6 +474,86 @@ public:
             if (plainMost_[k] >= 0) return plainMost_[k];
         return edge(i, j).texture;
     }
+    // 3.0.27-beta.46: the picture a cell of the land wears (of the .gnd's), kNextMaps where it is the next maps' -
+    // their share 1/2 or more, their colour known (3.0.24-beta.92) -, by its corner nearest to the ground, dry or the
+    // bed's by its middle's height over the water; kNoPicture none at all. Asked once a cell
+    int16_t cellPicture(int x, int y) const {
+        x = std::clamp(x, -r_, w_ + r_ - 1), y = std::clamp(y, -r_, h_ + r_ - 1);
+        if (cellPictures_.empty()) cellPictures_.assign(size_t(side_) * size_t(rows_), kNotAsked);
+        int16_t& kept = cellPictures_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
+        if (kept != kNotAsked) return kept;
+        FarPoint next;
+        if ((o_.farTexture >= 0 || o_.farTile) && o_.farGround && o_.farGround(x, y, next) && next.share >= 0.5f &&
+            next.albedo[0] >= 0.0f)
+            return kept = kNextMaps;
+        int ci = x, cj = y;
+        float least = 1e30f;
+        for (int k = 0; k < 4; ++k) {
+            const float d = distance(x + (k & 1), y + (k >> 1));
+            if (d < least) least = d, ci = x + (k & 1), cj = y + (k >> 1);
+        }
+        const bool under = o_.water && 0.25f * (height(x, y) + height(x + 1, y) + height(x, y + 1) +
+                                                height(x + 1, y + 1)) > o_.waterLevel;
+        const int t = picture(ci, cj, under);
+        return kept = t >= 0 && t < kNextMaps ? int16_t(t) : kNoPicture;
+    }
+    // a cell's picture where the land lies on it - kNoPicture on the map's own ground, on a neighbour
+    int16_t landPicture(int x, int y) const {
+        x = std::clamp(x, -r_, w_ + r_ - 1), y = std::clamp(y, -r_, h_ + r_ - 1);
+        if (landPictures_.empty()) landPictures_.assign(size_t(side_) * size_t(rows_), kNotAsked);
+        int16_t& kept = landPictures_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
+        if (kept == kNotAsked)
+            kept = covered(x, y) && !(o_.covered && o_.covered(x, y)) ? cellPicture(x, y) : kNoPicture;
+        return kept;
+    }
+    // 3.0.27-beta.46: the pictures at a corner of the land where the widest quads meeting there are `wide` cells - by
+    // the place alone, the same for every chunk drawing it; of the land's cells round it (the map's own ground and a
+    // neighbour's not counted unless they are all there is)
+    Mix mixAt(int i, int j, int wide) const {
+        const int reach = std::max(kMixReach, wide), by = std::max(1, wide / 2), n = 2 * reach / by;
+        const auto place = [&](int from, int k) { return from - reach + k * by + by / 2; };
+        const auto near = [&](int k) {
+            return 1.0f - std::fabs((float(k) + 0.5f) * float(by) - float(reach)) / float(reach);
+        };
+        // most of the land one picture all round: told by looking alone
+        int16_t one = kNoPicture;
+        bool same = true;
+        for (int k = 0; k < n * n && same; ++k) {
+            const int16_t t = landPicture(place(i, k % n), place(j, k / n));
+            if (one == kNoPicture) one = t;
+            same = t == one || t == kNoPicture;
+        }
+        if (same && one != kNoPicture) {
+            Mix whole;
+            whole.n = 1, whole.of[0] = one, whole.share[0] = 1.0f;
+            return whole;
+        }
+        Tally some;
+        for (int k = 0; k < n * n; ++k) {
+            const int x = place(i, k % n), y = place(j, k / n);
+            some.add(one == kNoPicture ? cellPicture(x, y) : landPicture(x, y), near(k % n) * near(k / n));
+        }
+        return some.mix(kMixMost, kMixLeast);
+    }
+    // 3.0.27-beta.46 (Hugel's north from above: the slopes' light in steps along the chunks where their quads grow
+    // twice as wide - each by its own quads' width): the land's height's change a cell east and south at a corner,
+    // over as many cells each way as the quads there are wide, that width growing smoothly with the way off the ground
+    void slopeAt(int i, int j, float& east, float& south) const {
+        const float d = std::hypot(float(std::max({0, i - w_, -i})), float(std::max({0, j - h_, -j})));
+        int step = 0;
+        while (step + 1 < kSteps && d >= kStepFrom[step + 1]) ++step;
+        const auto over = [&](int by, float& e, float& s) {
+            e = (height(i + by, j) - height(i - by, j)) / float(2 * by);
+            s = (height(i, j + by) - height(i, j - by)) / float(2 * by);
+        };
+        over(1 << step, east, south);
+        if (step + 1 >= kSteps) return;
+        const float t = (d - kStepFrom[step]) / (kStepFrom[step + 1] - kStepFrom[step]);
+        if (t <= 0.0f) return;
+        float e = 0.0f, s = 0.0f;
+        over(2 << step, e, s);
+        east += (e - east) * t, south += (s - south) * t;
+    }
     // the land's height at a corner (up along -y): at the ground's edge the ground's own, a few cells on its edge's
     // smoothed, then the edge's mean, the hills, the mountains to the horizon
     float height(int i, int j) const {
@@ -684,6 +839,7 @@ private:
     std::vector<int16_t> way_;      // a corner's way to its nearest corner of the ground: x, y (cells)
     mutable std::vector<float> heights_;
     mutable std::vector<EdgePoint> edges_;  // by the ground's corners, made when first asked for
+    mutable std::vector<int16_t> cellPictures_, landPictures_;  // 3.0.27-beta.46: by the cells' first corners
     std::vector<float> exact_;              // the ground's corners' own heights
     std::vector<float> base_;               // 3.0.20-beta.43: the land's base, every corner as far as it goes
     std::map<int, float> spanOf_;
@@ -703,10 +859,18 @@ private:
     float wetShare_ = 0.0f;
 };
 
+// a chunk's quads in one picture - whole, or softly over those before it
 struct Part {
     std::vector<terrain::Vertex> vertices;
     std::vector<uint32_t> indices;
-    std::vector<int32_t> grid;  // a corner's vertex, -1 none yet
+    std::vector<int32_t> grid;  // a cells' corner's vertex, -1 none yet
+};
+// 3.0.27-beta.46: a corner of the land, the same in each of its pictures - its height, its slope's normal, its light
+// over a flat top's (the next maps' own there, the sea's bed's), the next map's colour, the pictures' shares
+struct Corner {
+    uint32_t made = 0;  // the chunk's number it was made for
+    float height = 0.0f, normal[3] = {0.0f, -1.0f, 0.0f}, light = 1.0f, albedo[3] = {};
+    Mix mix;
 };
 
 // the cells of [xa, xb) x [ya, yb) `in` takes as boxes: each row's runs, a run the same as the row's before joined to
@@ -1093,7 +1257,9 @@ int quadStepOf(int width, int height, int ring, int ox, int oy) {
     const float gapY = float(std::max({0, oy - height, -(oy + kChunkCells)}));
     const float d = std::hypot(gapX, gapY);
     if (d > float(ring)) return 0;
-    return d < 32.0f ? 1 : d < 96.0f ? 2 : d < 192.0f ? 4 : d < 288.0f ? 8 : 16;
+    int step = 0;
+    while (step + 1 < kSteps && d >= kStepFrom[step + 1]) ++step;
+    return 1 << step;
 }
 
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
@@ -1110,101 +1276,151 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     const float flat[3] = {0.0f, 1.0f, 0.0f};  // the game's normal of a flat top: into the ground
     const float flatLight = float((terrain::lit(0xFFFFFFFFu, sun, flat) >> 8) & 0xFFu);
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
+    constexpr int kSide = kChunkCells + 1;
+    std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
+    uint32_t number = 0;                                         // the chunk's
     for (int oy = start; oy < g.height + o.ring; oy += kChunkCells)
         for (int ox = start; ox < g.width + o.ring; ox += kChunkCells) {
             const float gapX = float(std::max({0, ox - g.width, -(ox + kChunkCells)}));
             const float gapY = float(std::max({0, oy - g.height, -(oy + kChunkCells)}));
             const float dmin = std::hypot(gapX, gapY);
-            const int q = quadStepOf(g.width, g.height, o.ring, ox, oy);
+            int round[3][3];  // its quads' width and the eight chunks' round it (0: none there)
+            for (int k = 0; k < 9; ++k)
+                round[k / 3][k % 3] = quadStepOf(g.width, g.height, o.ring, ox + (k % 3 - 1) * kChunkCells,
+                                                 oy + (k / 3 - 1) * kChunkCells);
+            const int q = round[1][1];
             if (!q) continue;
+            ++number;
             const int n = kChunkCells / q;
             // 3.0.24-beta.61/.62: a neighbour's land (the near ring) - each quad left out whose middle lies on it, a
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
             const auto onNeighbour = [&o, q](int x, int y) { return o.covered && o.covered(x + q / 2, y + q / 2); };
-            std::map<int, Part> parts;
-            FarTile tile;  // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
-            bool tileAsked = false;
-            // 3.0.27-beta.34 (TestHD 18.12 over gef_fild13: thin sky-coloured lines across the far land; the census:
-            // 68 corners on the seams of two quad sizes more than the skirts' kSkirt off the coarser chunk's edge, 57
-            // at most): a corner on an edge by a coarser chunk on that one's edge line - no crack between two sizes
-            // however steep the land (the skirts hang the rest)
-            const int qW = quadStepOf(g.width, g.height, o.ring, ox - kChunkCells, oy);
-            const int qE = quadStepOf(g.width, g.height, o.ring, ox + kChunkCells, oy);
-            const int qN = quadStepOf(g.width, g.height, o.ring, ox, oy - kChunkCells);
-            const int qS = quadStepOf(g.width, g.height, o.ring, ox, oy + kChunkCells);
-            const auto heightOn = [&](int cx, int cy) {
-                const auto along = [&](bool vertical, int coarse) {  // NaN: not between two of the coarser's
-                    const int k = vertical ? cy - oy : cx - ox;
-                    if (coarse <= q || k <= 0 || k >= kChunkCells || k % coarse == 0)
-                        return std::numeric_limits<float>::quiet_NaN();
-                    const int k0 = k / coarse * coarse;
-                    const float a = vertical ? plan.height(cx, oy + k0) : plan.height(ox + k0, cy);
-                    const float b = vertical ? plan.height(cx, oy + k0 + coarse) : plan.height(ox + k0 + coarse, cy);
-                    return a + (b - a) * float(k - k0) / float(coarse);
-                };
-                float h = cx == ox ? along(true, qW) : cx == ox + kChunkCells ? along(true, qE)
-                                                                             : std::numeric_limits<float>::quiet_NaN();
-                if (!std::isfinite(h)) h = cy == oy ? along(false, qN) : cy == oy + kChunkCells ? along(false, qS) : h;
-                return std::isfinite(h) ? h : plan.height(cx, cy);
-            };
-            // a corner's vertex (3.0.27-beta.26: any corner's - the cells of a quad partly on a neighbour drawn one
-            // by one; its slope over the chunk's step all the same)
-            const auto makeVertex = [&](int texture, int cx, int cy) -> terrain::Vertex {
-                terrain::Vertex v{};
-                v.pos[0] = (float(cx) - half[0]) * g.zoom;
-                v.pos[1] = heightOn(cx, cy);  // 3.0.27-beta.34: on a coarser chunk's edge line
-                v.pos[2] = (float(cy) - half[1]) * g.zoom;
-                v.plain = v.pos[1];
-                const float across = 2.0f * float(q) * g.zoom;
-                const float dx = (plan.height(cx + q, cy) - plan.height(cx - q, cy)) / across;
-                const float dz = (plan.height(cx, cy + q) - plan.height(cx, cy - q)) / across;
+            // a corner's slope, light and the next map's colour by the place alone (3.0.27-beta.46: whatever chunk
+            // asks; 3.0.27-beta.26: any cell's corner)
+            const auto lightAt = [&](Corner& c, int cx, int cy) {
+                float dx = 0.0f, dz = 0.0f;
+                plan.slopeAt(cx, cy, dx, dz);
+                dx /= g.zoom, dz /= g.zoom;
                 const float len = std::sqrt(dx * dx + 1.0f + dz * dz);
-                v.normal[0] = dx / len, v.normal[1] = -1.0f / len, v.normal[2] = dz / len;
-                const float into[3] = {-v.normal[0], -v.normal[1], -v.normal[2]};
+                c.normal[0] = dx / len, c.normal[1] = -1.0f / len, c.normal[2] = dz / len;
+                const float into[3] = {-c.normal[0], -c.normal[1], -c.normal[2]};
                 const float light = float((terrain::lit(0xFFFFFFFFu, sun, into) >> 8) & 0xFFu);
-                float ratio = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
+                c.light = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
                 FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
-                    ratio *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
+                    c.light *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
+                std::copy_n(real.albedo[0] >= 0.0f ? real.albedo : kEarth, 3, c.albedo);
                 // 3.0.24-beta.83: the sea's bed dark under the water over it - ours, or a next map's own there (the
                 // higher of the two: up along -y the less)
                 float surface = o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN();
                 if (real.share > 0.0f && std::isfinite(real.water))
                     surface = std::isfinite(surface) ? std::min(surface, real.water) : real.water;
-                if (std::isfinite(surface)) {
-                    // 3.0.25-beta.33 (hugel's rim, the desktop check 11.12: from the camera's height its sea past the
-                    // east edge near black by its own light one - its sand 22 under, its lightmaps at 255): no darker
-                    // than the map's own bed by its edge (alberta's black: beta.83's dark as before); over the next
-                    // maps (their beds not known) beta.83's alone
-                    float shade = bedShade(v.pos[1] - surface);
-                    const EdgePoint& e = plan.edge(cx, cy);
-                    const bool raised = e.bed > shade && real.share < 1.0f && v.pos[1] > surface;
-                    if (raised) shade += (e.bed - shade) * (1.0f - std::clamp(real.share, 0.0f, 1.0f));
-                    if (o.bedStats && v.pos[1] > surface) {
-                        ++o.bedStats->under;
-                        o.bedStats->raised += raised ? 1 : 0;
-                        o.bedStats->light += raised ? shade : 0.0f;
+                if (!std::isfinite(surface)) return;
+                // 3.0.25-beta.33 (hugel's rim, the desktop check 11.12: from the camera's height its sea past the
+                // east edge near black by its own light one - its sand 22 under, its lightmaps at 255): no darker
+                // than the map's own bed by its edge (alberta's black: beta.83's dark as before); over the next
+                // maps (their beds not known) beta.83's alone
+                float shade = bedShade(c.height - surface);
+                const EdgePoint& e = plan.edge(cx, cy);
+                const bool raised = e.bed > shade && real.share < 1.0f && c.height > surface;
+                if (raised) shade += (e.bed - shade) * (1.0f - std::clamp(real.share, 0.0f, 1.0f));
+                if (o.bedStats && c.height > surface) {
+                    ++o.bedStats->under;
+                    o.bedStats->raised += raised ? 1 : 0;
+                    o.bedStats->light += raised ? shade : 0.0f;
+                }
+                c.light *= shade;
+            };
+            const auto between = [](Corner& c, const Corner& a, const Corner& b, float t) {
+                const auto mid = [t](float from, float to) { return from + (to - from) * t; };
+                c.height = mid(a.height, b.height), c.light = mid(a.light, b.light);
+                for (int k = 0; k < 3; ++k)
+                    c.normal[k] = mid(a.normal[k], b.normal[k]), c.albedo[k] = mid(a.albedo[k], b.albedo[k]);
+                Tally both;
+                both.add(a.mix, 1.0f - t), both.add(b.mix, t);
+                c.mix = both.mix(Mix::kMost, 0.0f);
+            };
+            // a cells' corner of the chunk. 3.0.27-beta.34 (TestHD 18.12 over gef_fild13: thin sky-coloured lines
+            // across the far land; the census: 68 corners on the seams of two quad sizes more than the skirts' kSkirt
+            // off the coarser chunk's edge, 57 at most): one on an edge by a coarser chunk on that one's edge line -
+            // no crack between two sizes however steep the land (the skirts hang the rest); 3.0.27-beta.46: its light
+            // and its pictures' shares on that line too - no line of another shade
+            const auto cornerOf = [&](const auto& self, int cx, int cy) -> const Corner& {
+                const int kx = cx - ox, ky = cy - oy;
+                Corner& c = corners[size_t(ky) * size_t(kSide) + size_t(kx)];
+                if (c.made == number) return c;
+                c.made = number;
+                const int col = kx == 0 ? 0 : kx == kChunkCells ? 2 : 1, row = ky == 0 ? 0 : ky == kChunkCells ? 2 : 1;
+                if ((col == 1) != (row == 1)) {  // on an edge, off its ends
+                    const int coarse = col == 1 ? round[row][1] : round[1][col], k = col == 1 ? kx : ky;
+                    if (coarse > q && k % coarse) {
+                        const int k0 = k / coarse * coarse;
+                        const Corner& a = col == 1 ? self(self, ox + k0, cy) : self(self, cx, oy + k0);
+                        const Corner& b = col == 1 ? self(self, ox + k0 + coarse, cy)
+                                                   : self(self, cx, oy + k0 + coarse);
+                        between(c, a, b, float(k - k0) / float(coarse));
+                        return c;
                     }
-                    ratio *= shade;
                 }
-                const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
-                v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
-                const bool tiled = tile.texture >= 0 && texture == tile.texture;  // 3.0.24-beta.155: its colour grey
-                if (!tiled && texture == o.farTexture && o.farTexture >= 0) {  // 3.0.24-beta.92: the next map's own
-                    const float* albedo = real.albedo[0] >= 0.0f ? real.albedo : kEarth;
-                    v.color = 0xFF000000u;
-                    for (int ch = 0; ch < 3; ++ch)
-                        v.color |= uint32_t(std::clamp(albedo[ch] * ratio * 127.5f, 0.0f, 255.0f) + 0.5f)
-                                   << (16 - 8 * ch);
+                c.height = plan.height(cx, cy);
+                lightAt(c, cx, cy);
+                if (kx % q == 0 && ky % q == 0) {
+                    int wide = q;  // the widest quads' meeting there
+                    for (int b = std::min(row, 1); b <= std::max(row, 1); ++b)
+                        for (int a = std::min(col, 1); a <= std::max(col, 1); ++a) wide = std::max(wide, round[b][a]);
+                    c.mix = plan.mixAt(cx, cy, wide);
+                    return c;
                 }
-                const float span = plan.spanOf(texture);
+                // a cell's of a quad drawn cell by cell: the pictures' shares between the quad's corners'
+                const float tx = float(kx % q) / float(q), ty = float(ky % q) / float(q);
+                Tally all;
+                for (int k = 0; k < 4; ++k) {
+                    const float weight = ((k & 1) ? tx : 1.0f - tx) * ((k >> 1) ? ty : 1.0f - ty);
+                    if (weight > 0.0f)
+                        all.add(self(self, cx - kx % q + (k & 1) * q, cy - ky % q + (k >> 1) * q).mix, weight);
+                }
+                c.mix = all.mix(Mix::kMost, 0.0f);
+                return c;
+            };
+            FarTile tile;  // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
+            bool tileAsked = false;
+            // a picture's number among the renderer's textures; 3.0.24-beta.92: over the next maps the plain picture;
+            // 3.0.24-beta.155 (R-PE6GJP): the chunk's own picture of theirs, else the plain one
+            const auto textureOf = [&](int16_t picture) {
+                const auto named = [&o](int t) { return t >= 0 && o.landTextures >= 0 ? o.landTextures + t : t; };
+                if (picture != kNextMaps) return named(picture);
+                if (o.farTile && !tileAsked) tile = o.farTile(ox, oy, dmin), tileAsked = true;
+                return tile.texture >= 0 ? tile.texture : o.farTexture >= 0 ? o.farTexture
+                                                                            : named(plan.picture(ox, oy, false));
+            };
+            std::map<std::pair<uint8_t, int>, Part> parts;  // by the layer, the texture: the order they are drawn in
+            // a corner's vertex in a picture - whole, or as much of it as shows over those before it
+            const auto vertexOf = [&](Part& part, uint8_t layer, int16_t picture, int cx, int cy) -> uint32_t {
+                int32_t& at = part.grid[size_t(cy - oy) * size_t(kSide) + size_t(cx - ox)];
+                if (at >= 0) return uint32_t(at);
+                at = int32_t(part.vertices.size());
+                const Corner& c = cornerOf(cornerOf, cx, cy);
+                terrain::Vertex v{};
+                v.pos[0] = (float(cx) - half[0]) * g.zoom;
+                v.pos[1] = v.plain = c.height;
+                v.pos[2] = (float(cy) - half[1]) * g.zoom;
+                std::copy_n(c.normal, 3, v.normal);
+                const bool theirs = picture == kNextMaps, tiled = theirs && tile.texture >= 0;
+                const float shows = layer == terrain::kSoft ? c.mix.over(picture) : 1.0f;
+                v.color = uint32_t(std::clamp(shows, 0.0f, 1.0f) * 255.0f + 0.5f) << 24;
+                for (int k = 0; k < 3; ++k) {  // 3.0.24-beta.92: the next map's own colour, a chunk's own picture grey
+                    const float tint = theirs && !tiled && o.farTexture >= 0 ? c.albedo[k] : 1.0f;
+                    v.color |= uint32_t(std::clamp(tint * c.light * 127.5f, 0.0f, 255.0f) + 0.5f) << (16 - 8 * k);
+                }
+                const float span = theirs ? 0.25f : plan.spanOf(picture);
                 v.uv[0] = tiled ? fartiles::uvOf(float(cx - ox), kChunkCells, tile.side) : float(cx) * span;
                 v.uv[1] = tiled ? fartiles::uvOf(float(cy - oy), kChunkCells, tile.side) : float(cy) * span;
                 v.lm[0] = lm[0], v.lm[1] = lm[1];
                 // 3.0.20-beta.42: its corner of the ground and how far off, for its colour (the renderer's)
                 const uint32_t off = uint32_t(std::clamp(std::lround(plan.distance(cx, cy) * 16.0f), 0L, 255L));
                 v.blend = (plan.corner(cx, cy) & 0xFFFFFFu) | off << 24;
-                return v;
+                part.vertices.push_back(v);
+                return uint32_t(at);
             };
             // 3.0.27-beta.36 (TestHD 18.12 on .35 over gef_fild13's NE corner: teeth along the foot of the land easing
             // down off Geffen's edge to the lake - the foot on a slant across quads all split on their other diagonal,
@@ -1217,20 +1433,17 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 else
                     part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
             };
-            const auto vertexOf = [&](Part& part, int texture, int i, int j) -> uint32_t {
-                int32_t& at = part.grid[size_t(j) * size_t(n + 1) + size_t(i)];
-                if (at >= 0) return uint32_t(at);
-                at = int32_t(part.vertices.size());
-                part.vertices.push_back(makeVertex(texture, ox + i * q, oy + j * q));
-                return uint32_t(at);
-            };
-            // a vertex hanging `down` units under another (a skirt's, a curtain's)
-            const auto under = [&](Part& part, uint32_t from, float down) {
-                terrain::Vertex v = part.vertices[from];
-                v.pos[1] += down;
-                v.plain = v.pos[1];
-                part.vertices.push_back(v);
-                return uint32_t(part.vertices.size() - 1);
+            // an edge's face hanging `down` units (a skirt, a curtain)
+            const auto hang = [](Part& part, uint32_t p0, uint32_t p1, float down) {
+                const auto under = [&part, down](uint32_t from) {
+                    terrain::Vertex v = part.vertices[from];
+                    v.pos[1] += down;
+                    v.plain = v.pos[1];
+                    part.vertices.push_back(v);
+                    return uint32_t(part.vertices.size() - 1);
+                };
+                const uint32_t u0 = under(p0), u1 = under(p1);
+                part.indices.insert(part.indices.end(), {p0, p1, u0, p1, u1, u0});
             };
             // 3.0.27-beta.26 (moc_fild12 on TestHD 17.12: thin straight light strips in the sea along the far edges
             // of the sea's neighbours - the sky through the land; the census: 911 cells in 201 quads of 2-8 cells):
@@ -1249,6 +1462,10 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 if (onCells.empty() || i < 0 || j < 0 || i >= n || j >= n) return -1;
                 return onCells[size_t(j) * size_t(n) + size_t(i)];
             };
+            const auto pastRing = [&](float mx, float my) {
+                const float bx = std::clamp(mx, 0.0f, float(g.width)), by = std::clamp(my, 0.0f, float(g.height));
+                return std::hypot(mx - bx, my - by) > float(o.ring);
+            };
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {
                     const int x0 = ox + i * q, y0 = oy + j * q;
@@ -1257,85 +1474,53 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     const int on = onOf(i, j);
                     if (on < 0 ? onNeighbour(x0, y0) : on == q * q) continue;
                     const bool partly = on > 0;
-                    const float mx = float(x0) + 0.5f * float(q), my = float(y0) + 0.5f * float(q);
-                    const float bx = std::clamp(mx, 0.0f, float(g.width)), by = std::clamp(my, 0.0f, float(g.height));
-                    if (!partly && std::hypot(mx - bx, my - by) > float(o.ring)) continue;
-                    // its picture: its corner's nearest to the ground (a larger one's middle)
-                    int ci = x0 + q / 2, cj = y0 + q / 2;
-                    if (q == 1) {
-                        float least = 1e30f;
-                        for (int k = 0; k < 4; ++k) {
-                            const float d = plan.distance(x0 + (k & 1), y0 + (k >> 1));
-                            if (d < least) least = d, ci = x0 + (k & 1), cj = y0 + (k >> 1);
+                    if (!partly && pastRing(float(x0) + 0.5f * float(q), float(y0) + 0.5f * float(q))) continue;
+                    // 3.0.27-beta.45: plain pictures of the edge's cells alike; 3.0.27-beta.46: those with a share at
+                    // any of its corners, in their order - the first whole, each next softly over it
+                    int16_t worn[4 * Mix::kMost];
+                    int pictures = 0;
+                    for (int k = 0; k < 4; ++k) {
+                        const Mix& mix = cornerOf(cornerOf, x0 + (k & 1) * q, y0 + (k >> 1) * q).mix;
+                        for (int t = 0; t < mix.n; ++t)
+                            if (std::find(worn, worn + pictures, mix.of[t]) == worn + pictures)
+                                worn[pictures++] = mix.of[t];
+                    }
+                    std::sort(worn, worn + pictures);
+                    for (int w = 0; w < pictures; ++w) {
+                        const uint8_t layer = w ? terrain::kSoft : terrain::kGround;
+                        const int16_t picture = worn[w];
+                        Part& part = parts[{layer, textureOf(picture)}];
+                        if (part.grid.empty()) part.grid.assign(size_t(kSide) * size_t(kSide), -1);
+                        const auto at = [&](int cx, int cy) { return vertexOf(part, layer, picture, cx, cy); };
+                        if (partly) {  // its cells off the neighbour, each its own corners; skirts down by the
+                            // neighbour and along the quad's sides (the larger quads beside them their corners q apart)
+                            for (int cy = y0; cy < y0 + q; ++cy)
+                                for (int cx = x0; cx < x0 + q; ++cx) {
+                                    if (o.covered(cx, cy)) continue;
+                                    if (pastRing(float(cx) + 0.5f, float(cy) + 0.5f)) continue;
+                                    const uint32_t a = at(cx, cy), b = at(cx + 1, cy);
+                                    const uint32_t c = at(cx, cy + 1), d = at(cx + 1, cy + 1);
+                                    quadOf(part, a, b, c, d);
+                                    if (cx == x0 || o.covered(cx - 1, cy)) hang(part, a, c, kSkirt);
+                                    if (cx == x0 + q - 1 || o.covered(cx + 1, cy)) hang(part, b, d, kSkirt);
+                                    if (cy == y0 || o.covered(cx, cy - 1)) hang(part, a, b, kSkirt);
+                                    if (cy == y0 + q - 1 || o.covered(cx, cy + 1)) hang(part, c, d, kSkirt);
+                                }
+                            continue;
                         }
-                    }
-                    // 3.0.27-beta.45: a plain one of the edge's cells alike - by its middle's height over the water or
-                    // under it
-                    const float tall = q > 1 ? plan.height(ci, cj)
-                                             : 0.25f * (plan.height(x0, y0) + plan.height(x0 + 1, y0) +
-                                                        plan.height(x0, y0 + 1) + plan.height(x0 + 1, y0 + 1));
-                    int texture = plan.picture(ci, cj, o.water && tall > o.waterLevel);
-                    if (texture < 0) continue;
-                    // 3.0.24-beta.92: over the next maps (their share 1/2 or more, their colour known) the plain
-                    // picture
-                    if ((o.farTexture >= 0 || o.farTile) && o.farGround) {
-                        FarPoint mid;
-                        if (o.farGround(x0 + q / 2, y0 + q / 2, mid) && mid.share >= 0.5f && mid.albedo[0] >= 0.0f) {
-                            // 3.0.24-beta.155 (R-PE6GJP): the chunk's own picture of theirs, else the plain one
-                            if (o.farTile && !tileAsked) tile = o.farTile(ox, oy, dmin), tileAsked = true;
-                            if (tile.texture >= 0) {
-                                texture = tile.texture;
-                            } else if (o.farTexture >= 0) {
-                                texture = o.farTexture;
-                            }
+                        const uint32_t a = at(x0, y0), b = at(x0 + q, y0), c = at(x0, y0 + q), d = at(x0 + q, y0 + q);
+                        quadOf(part, a, b, c, d);
+                        // the chunk's edges a skirt down; where the ground begins a curtain
+                        if (i == 0 || onNeighbour(x0 - q, y0) || onOf(i - 1, j) > 0) hang(part, a, c, kSkirt);
+                        if (i == n - 1 || onNeighbour(x0 + q, y0) || onOf(i + 1, j) > 0) hang(part, b, d, kSkirt);
+                        if (j == 0 || onNeighbour(x0, y0 - q) || onOf(i, j - 1) > 0) hang(part, a, b, kSkirt);
+                        if (j == n - 1 || onNeighbour(x0, y0 + q) || onOf(i, j + 1) > 0) hang(part, c, d, kSkirt);
+                        if (q == 1) {  // 3.0.20-beta.42: by the ground's own cells, wherever they lie
+                            if (plan.ground(x0 - 1, y0)) hang(part, a, c, kCurtain);  // the ground west of it
+                            if (plan.ground(x0 + 1, y0)) hang(part, b, d, kCurtain);  // east
+                            if (plan.ground(x0, y0 - 1)) hang(part, a, b, kCurtain);  // north
+                            if (plan.ground(x0, y0 + 1)) hang(part, c, d, kCurtain);  // south
                         }
-                    }
-                    Part& part = parts[texture];
-                    if (part.grid.empty()) part.grid.assign(size_t(n + 1) * size_t(n + 1), -1);
-                    if (partly) {  // its cells off the neighbour, each its own corners; skirts down by the neighbour
-                        // and along the quad's sides (the larger quads beside them their corners q apart)
-                        const auto own = [&](int x, int y) {
-                            part.vertices.push_back(makeVertex(texture, x, y));
-                            return uint32_t(part.vertices.size() - 1);
-                        };
-                        const auto hangOwn = [&](uint32_t p0, uint32_t p1) {
-                            const uint32_t u0 = under(part, p0, kSkirt), u1 = under(part, p1, kSkirt);
-                            part.indices.insert(part.indices.end(), {p0, p1, u0, p1, u1, u0});
-                        };
-                        for (int cy = y0; cy < y0 + q; ++cy)
-                            for (int cx = x0; cx < x0 + q; ++cx) {
-                                if (o.covered(cx, cy)) continue;
-                                const float cmx = float(cx) + 0.5f, cmy = float(cy) + 0.5f;
-                                const float cbx = std::clamp(cmx, 0.0f, float(g.width));
-                                const float cby = std::clamp(cmy, 0.0f, float(g.height));
-                                if (std::hypot(cmx - cbx, cmy - cby) > float(o.ring)) continue;
-                                const uint32_t a = own(cx, cy), b = own(cx + 1, cy);
-                                const uint32_t c = own(cx, cy + 1), d = own(cx + 1, cy + 1);
-                                quadOf(part, a, b, c, d);
-                                if (cx == x0 || o.covered(cx - 1, cy)) hangOwn(a, c);
-                                if (cx == x0 + q - 1 || o.covered(cx + 1, cy)) hangOwn(b, d);
-                                if (cy == y0 || o.covered(cx, cy - 1)) hangOwn(a, b);
-                                if (cy == y0 + q - 1 || o.covered(cx, cy + 1)) hangOwn(c, d);
-                            }
-                        continue;
-                    }
-                    const uint32_t a = vertexOf(part, texture, i, j), b = vertexOf(part, texture, i + 1, j);
-                    const uint32_t c = vertexOf(part, texture, i, j + 1), d = vertexOf(part, texture, i + 1, j + 1);
-                    quadOf(part, a, b, c, d);
-                    // the chunk's edges a skirt down; where the ground begins a curtain
-                    const auto hang = [&](uint32_t p0, uint32_t p1, float down) {
-                        const uint32_t u0 = under(part, p0, down), u1 = under(part, p1, down);
-                        part.indices.insert(part.indices.end(), {p0, p1, u0, p1, u1, u0});
-                    };
-                    if (i == 0 || onNeighbour(x0 - q, y0) || onOf(i - 1, j) > 0) hang(a, c, kSkirt);
-                    if (i == n - 1 || onNeighbour(x0 + q, y0) || onOf(i + 1, j) > 0) hang(b, d, kSkirt);
-                    if (j == 0 || onNeighbour(x0, y0 - q) || onOf(i, j - 1) > 0) hang(a, b, kSkirt);
-                    if (j == n - 1 || onNeighbour(x0, y0 + q) || onOf(i, j + 1) > 0) hang(c, d, kSkirt);
-                    if (q == 1) {  // 3.0.20-beta.42: by the ground's own cells, wherever they lie
-                        if (plan.ground(x0 - 1, y0)) hang(a, c, kCurtain);  // the ground west of it
-                        if (plan.ground(x0 + 1, y0)) hang(b, d, kCurtain);  // east
-                        if (plan.ground(x0, y0 - 1)) hang(a, b, kCurtain);  // north
-                        if (plan.ground(x0, y0 + 1)) hang(c, d, kCurtain);  // south
                     }
                 }
             if (parts.empty()) continue;
@@ -1347,8 +1532,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             for (int k = 0; k < 3; ++k) ch.lo[k] = 1e30f, ch.hi[k] = -1e30f;
             for (const auto& t : parts) {
                 terrain::Batch batch;
-                batch.texture = t.first;
-                batch.layer = terrain::kGround;
+                batch.texture = t.first.second;
+                batch.layer = t.first.first;
                 batch.firstVertex = uint32_t(m.vertices.size());
                 batch.vertexCount = uint32_t(t.second.vertices.size());
                 batch.firstIndex = uint32_t(m.indices.size());

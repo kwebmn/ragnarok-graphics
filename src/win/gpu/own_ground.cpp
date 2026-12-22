@@ -10,6 +10,7 @@
 
 #include "core/d3d7.hpp"
 #include "core/game_camera.hpp"
+#include "core/ground_states.hpp"
 #include "core/near_ring.hpp"
 #include "core/own_ground.hpp"
 #include "core/own_ground_card.hpp"
@@ -326,10 +327,11 @@ bool Renderer::Impl::prepareOwnGround() {
     // second after a map's start, then gave way to it; the models' and the water's go up on while it is drawn
     if (!o.groundUp && (o.up || (o.texture >= g->textures.size() && (!o.atlas || o.atlasRow >= g->atlas.height)))) {
         o.groundUp = true;
-        unsigned made = 0;
+        unsigned made = 0, own = 0;
         for (uint32_t id : o.ids) made += id != 0;
+        for (const OwnGround::Picture& pic : g->textures) own += pic.of < 0 ? 1 : 0;  // .27-beta.46: not the land's
         LOG_INFO("own ground: %s's pictures up - %u of %u textures, lightmaps %dx%d; %s", g->map.c_str(), made,
-                 unsigned(o.ids.size()), g->atlas.width, g->atlas.height,
+                 own, g->atlas.width, g->atlas.height,
                  g->wallsOnly ? "its room walls drawn in the 3D view, the ground the game's"
                               : "the game's ground left out from now");
     }
@@ -715,7 +717,8 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
                 // begins, the map's mean a few cells on (Shading::landColour; the vertex's blend names the corner) -
                 // not the colour at the map's rectangle: a filler cell's grey there darkened the land to the horizon
                 const uint32_t edge = o.shading.landColour(tv.blend & 0xFFFFFFu, float(tv.blend >> 24) / 16.0f);
-                uint32_t c = edge & 0xFF000000u;
+                // 3.0.27-beta.46: a soft picture's as much as the land says (its own alpha)
+                uint32_t c = (bt.layer == terrain::kSoft ? tv.color : edge) & 0xFF000000u;
                 for (int part = 0; part < 3; ++part) {
                     // 3.0.24-beta.92: each channel its own (the next maps' colour; grey elsewhere: all alike)
                     const float slope = float((tv.color >> (part * 8)) & 0xFFu) / 127.5f;
@@ -760,7 +763,7 @@ void Renderer::Impl::ownChunk(const OwnMaking& m, const OwnState::ChunkJob& job,
     thread_local std::vector<uint8_t> behind;
     for (uint32_t b = ch.firstBatch; b < ch.firstBatch + ch.batchCount; ++b) {
         const terrain::Batch& bt = mesh.batches[b];
-        if (bt.layer != terrain::kGround && !m.blends) continue;
+        if ((bt.layer == terrain::kOwnBand || bt.layer == terrain::kNeighbour) && !m.blends) continue;
         if (m.leftOut && job.which != 2 && bt.texture >= 0 && size_t(bt.texture) < m.leftOut->size() &&
             (*m.leftOut)[size_t(bt.texture)])
             continue;  // 3.0.20-beta.48: the makers' filler - the land's own there
@@ -775,7 +778,7 @@ void Renderer::Impl::ownChunk(const OwnMaking& m, const OwnState::ChunkJob& job,
         const size_t base = 0;  // its own, from 0: pending's place added as it goes in
         behind.assign(bt.vertexCount, 0);
         // the strips a little towards the camera: on the ground's own points, the bands near them (as the seams')
-        const float lift = bt.layer < 3 ? own_ground::card::kLift[bt.layer] : 0.0f;
+        const float lift = bt.layer < terrain::kLayers ? own_ground::card::kLift[bt.layer] : 0.0f;
         for (uint32_t i = 0; i < bt.vertexCount; ++i) {  // 3.0.20-beta.23: in core, as ground_vs puts them
             own_ground::Tl2& t = pd.verts[base + i];
             if (!own_ground::card::putVertex(m.putting, mesh.vertices[bt.firstVertex + i], job.which == 0, bt.layer,
@@ -1034,40 +1037,34 @@ bool Renderer::Impl::drawOwnGround() {
         o.drawLayer.clear();
         o.drawCard.clear();  // 3.0.20-beta.23
         o.drawBits.clear();
-        DrawSetup st = o.like;
-        st.cull = d3d7::CULL_NONE;                     // the axes may turn the cells over
-        st.stage[0].mipFilter = d3d7::TFP_LINEAR;      // its pictures have their mipmaps: no shimmer far off
-        st.stage[1].mipFilter = d3d7::TFP_NONE;        // the lightmaps' one level
-        DrawSetup bs = st;                             // the strips': as the seams' (applySeams)
-        bs.blend = true;
-        bs.srcBlend = d3d7::BLEND_SRCALPHA;
-        bs.dstBlend = d3d7::BLEND_INVSRCALPHA;
-        bs.zWrite = false;
-        bs.zFunc = seamsView == 2 ? d3d7::CMP_ALWAYS : d3d7::CMP_LESSEQUAL;
-        bs.alphaTest = false;
-        // 3.0.9-beta.3 (R-6JBVTG: magenta strips along Izlude's bridge and wall): a texture with the game's
-        // see-through magenta (keyed away when read, OwnGround::Picture::keyed) - its clear texels cut, as the game's
-        // colour key drops them
-        DrawSetup ks = st;
-        ks.colorKey = true;
-        ks.alphaTest = true;
-        ks.alphaFunc = d3d7::CMP_GREATEREQUAL;
-        ks.alphaRef = 0x80;
-        // 3.0.24-beta.155 (R-PE6GJP): a chunk's own picture of the next maps (OwnGround::Picture::clamp) clamped -
-        // its edge texels on the chunk's edges, the next chunk's alike; repeated, the far side's bled in
-        DrawSetup cs = st;
-        cs.stage[0].addressU = cs.stage[0].addressV = d3d7::TADDRESS_CLAMP;
-        const uint32_t state = o.rec.addState(st), blendState = o.rec.addState(bs), keyedState = o.rec.addState(ks);
-        const uint32_t clampState = o.rec.addState(cs);
+        // 3.0.27-beta.46: the states in core (own_ground::stateOf) - by the layer, a picture with see-through texels
+        // (keyed away when read, OwnGround::Picture::keyed), how it is taken past its edges: a chunk's own picture of
+        // the next maps (Picture::clamp) clamped, its edge texels on the chunk's edges (3.0.24-beta.155); the land's
+        // (Picture::of) again and again - the game's own clamp drew one texel of it out over all the land
+        uint32_t states[terrain::kLayers][2][3];
+        for (auto& layer : states)
+            for (auto& keyed : layer) std::fill(std::begin(keyed), std::end(keyed), ~0u);
+        const auto stateIn = [&](uint8_t layer, bool keyed, own_ground::Edges edges) {
+            uint32_t& kept = states[std::min<int>(layer, terrain::kLayers - 1)][keyed ? 1 : 0][size_t(edges)];
+            if (kept == ~0u) kept = o.rec.addState(own_ground::stateOf(o.like, layer, keyed, edges, seamsView));
+            return kept;
+        };
         // 3.0.20-beta.20: a layer's texture's draw - its state, its pictures (the record's room made by place below)
         // 3.0.20-beta.71 (core/room_blocks): a house's blocks dressed in their rooms' wall pictures show them in
         // the 3D view alone - from above their faces take the makers' black they had
         const bool dressedShown = camera::wideView();
         const auto drawOf = [&](uint8_t layer, size_t t) {
             DrawCmd cmd;
-            const bool keyed = t < g->textures.size() && g->textures[t].keyed;
-            const bool clamped = t < g->textures.size() && g->textures[t].clamp;  // 3.0.24-beta.155
-            cmd.state = layer == terrain::kGround ? (keyed ? keyedState : clamped ? clampState : state) : blendState;
+            const auto pictureAt = [g](size_t k) { return k < g->textures.size() ? &g->textures[k] : nullptr; };
+            const OwnGround::Picture* pic = pictureAt(t);
+            const bool land = pic && pic->of >= 0;  // 3.0.27-beta.46: the land's - the ground's picture it is one of
+            const bool clamped = pic && pic->clamp;  // 3.0.24-beta.155
+            if (land) t = size_t(pic->of), pic = pictureAt(t);
+            const bool keyed = pic && pic->keyed;
+            cmd.state = stateIn(layer, keyed,
+                                land      ? own_ground::Edges::Repeat
+                                : clamped ? own_ground::Edges::Clamp
+                                          : own_ground::Edges::Game);
             const size_t shown = !dressedShown && t < g->fromAbove.size() && g->fromAbove[t] >= 0
                                      ? size_t(g->fromAbove[t])
                                      : t;
@@ -1227,7 +1224,8 @@ bool Renderer::Impl::drawOwnGround() {
                 const OwnState::ChunkOut& out = o.outs[n];
                 for (size_t q = 0; q < out.used; ++q) {
                     const OwnState::Piece& pc = out.pieces[q];
-                    if (pc.layer >= 3 || pc.tex >= o.currentBatch[pc.layer].size() || pc.idx.empty()) continue;
+                    if (pc.layer >= terrain::kLayers || pc.tex >= o.currentBatch[pc.layer].size() || pc.idx.empty())
+                        continue;
                     uint32_t& b = o.currentBatch[pc.layer][pc.tex];
                     if (b == ~0u || o.batches[b].vertices + pc.vertexCount + pc.indexCount / 3 * 2 > 65535) {
                         b = uint32_t(o.batches.size());
@@ -1239,8 +1237,8 @@ bool Renderer::Impl::drawOwnGround() {
                     bt.indices += uint32_t(pc.idx.size());
                 }
             }
-            // the draws' rooms in the record: the ground, then the own bands, then the neighbours' strips, each layer's
-            // textures in their order, a texture's draws in theirs
+            // the draws' rooms in the record: the ground, then the own bands, then the neighbours' strips, the land's
+            // soft pictures, each layer's textures in their order, a texture's draws in theirs
             o.batchOrder.resize(o.batches.size());
             for (uint32_t k = 0; k < o.batchOrder.size(); ++k) o.batchOrder[k] = k;
             std::stable_sort(o.batchOrder.begin(), o.batchOrder.end(), [&o](uint32_t x, uint32_t y) {
@@ -1308,6 +1306,7 @@ bool Renderer::Impl::drawOwnGround() {
             for (size_t k = 0; k < o.rec.draws().size(); ++k) {
                 seamPass = o.drawLayer[k] == terrain::kOwnBand || o.drawLayer[k] == terrain::kNeighbour;
                 seamOwnBand = o.drawLayer[k] == terrain::kOwnBand;
+                softLand = o.drawLayer[k] == terrain::kSoft;  // 3.0.27-beta.46
                 const bool card = k < o.drawCard.size() && o.drawCard[k] != 0;
                 const bool ofModels = card && k < o.drawBits.size() && (o.drawBits[k] & 128u) != 0;  // .24-b77
                 if (card && !(ofModels ? modelsCard : groundCard)) continue;  // its buffer let go: nothing to read
@@ -1316,14 +1315,14 @@ bool Renderer::Impl::drawOwnGround() {
                 cardGroundCount = cardGroundDraw ? o.drawCard[k] : 0;
                 cardGroundBits = cardGroundDraw ? o.drawBits[k] : 0;
                 groundCardDraws += cardGroundDraw ? 1 : 0;
-                draw(o.rec, o.rec.draws()[k]);  // layer 3: the models (as the game's own models are drawn)
+                draw(o.rec, o.rec.draws()[k]);  // kModelsLayer: the models (as the game's own models are drawn)
             }
             if (fromCard) flushDraws();  // the last one from the card gathered with its constants
             groundCardFrames += fromCard ? 1 : 0;
             cardGroundDraw = false;
             cardGroundCount = cardGroundBits = 0;
             if (fromCard) cardFog = nullptr;
-            seamPass = seamOwnBand = false;
+            seamPass = seamOwnBand = softLand = false;
             ownPass = false;
             // 3.0.20-beta.4: the game's still models drawn here when it leaves them
             if (gameModelsHere) gameModelsNow.drawn(o.modelLikeKnown);
@@ -1374,10 +1373,13 @@ bool Renderer::Impl::drawOwnGround() {
         }
         const StageSetup& s0 = o.like.stage[0];
         const StageSetup& s1 = o.like.stage[1];
+        // 3.0.27-beta.46: and how the game takes its picture and its lightmap past their edges (D3DTADDRESS: 1 again
+        // and again, 3 clamped, 4 a border) - the land past the map's edges has its own way
         LOG_INFO("own ground: %s's colours - the game's corners' mean #%08X, its specular #%06X, stage 0 op %u (%u, "
-                 "%u), stage 1 op %u (%u, %u), the hills' light %s %.2f-%.2f", g->map.c_str(),
-                 o.shading.meanColour(), o.shading.specularAt(0.0f) & 0xFFFFFFu, s0.colorOp, s0.colorArg1,
-                 s0.colorArg2, s1.colorOp, s1.colorArg1, s1.colorArg2, o.lightOn ? "on" : "off", lo, hi);
+                 "%u), stage 1 op %u (%u, %u), past their edges %u and %u, the hills' light %s %.2f-%.2f",
+                 g->map.c_str(), o.shading.meanColour(), o.shading.specularAt(0.0f) & 0xFFFFFFu, s0.colorOp,
+                 s0.colorArg1, s0.colorArg2, s1.colorOp, s1.colorArg1, s1.colorArg2, s0.addressU, s1.addressU,
+                 o.lightOn ? "on" : "off", lo, hi);
     }
     // 3.0.4-beta.27: a minute's worth - how much was drawn again as it was, and why it was made anew
     if (o.minuteFrames >= 3600) {
@@ -1509,7 +1511,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
             cmd.primitive = d3d7::PT_TRIANGLELIST;
             cmd.fvf = d3d7::FVF_TL1;
             o.rec.draw(cmd, pd.verts.data(), uint32_t(pd.verts.size()), pd.idx.data(), uint32_t(pd.idx.size()));
-            o.drawLayer.push_back(3);
+            o.drawLayer.push_back(OwnState::kModelsLayer);
         }
         pd.verts.clear();
         pd.idx.clear();
@@ -1566,7 +1568,7 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
             if (n == 4) n = 5;  // never a quad's four: draw() takes those for sprites and effects
             const uint32_t room = o.rec.drawRoom(cmd, n, 0);
             modelRooms.push_back(room);
-            o.drawLayer.push_back(3);
+            o.drawLayer.push_back(OwnState::kModelsLayer);
             o.drawCard.resize(size_t(room) + 1, 0u);
             o.drawBits.resize(size_t(room) + 1, 0u);
             o.drawCard[room] = dr.count;

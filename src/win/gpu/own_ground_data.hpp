@@ -83,6 +83,9 @@ struct OwnGround {
         std::vector<std::vector<uint32_t>> levels;  // ARGB, the whole first, then each half
         bool keyed = false;  // 3.0.9-beta.3: it had the game's see-through magenta, made clear (keyMagenta)
         bool clamp = false;  // 3.0.24-beta.155: a chunk's own picture (core/far_tiles) - drawn clamped at its edges
+        // 3.0.27-beta.46 (the land past the edges one flat colour): the land's name for the ground's picture of this
+        // index (-1 none) - that one drawn again and again (own_ground::Edges::Repeat); no levels of its own
+        int of = -1;
     };
     std::vector<Picture> textures;  // the .gnd's, by index; 0 x 0 not found
     // 3.0.4-beta.14 (the user chose «Дома и деревья вдали»): the map's models placed (core/own_models.hpp), their

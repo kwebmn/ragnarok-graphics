@@ -1710,6 +1710,15 @@ void MapWorld::loop() {
                     if (merged)  // 3.0.24-beta.61: the neighbours' textures after ours, small
                         for (size_t t = full.textures.size(); t < merged->g.textures.size(); ++t)
                             own->textures.push_back(smallPicture(picture(merged->g.textures[t], true)));
+                    // 3.0.27-beta.46 (TestHD 22.12, Hugel's north, cmd_fild08: the land past the edges one flat colour
+                    // from its first day): the land's own names for the ground's pictures - the same ones, drawn again
+                    // and again (outskirts::Options::landTextures, OwnGround::Picture::of); the next maps' after them
+                    const int landTextures = int(own->textures.size());
+                    for (size_t t = 0; t < full.textures.size(); ++t) {
+                        OwnGround::Picture named;
+                        named.of = int(t);
+                        own->textures.push_back(std::move(named));
+                    }
                     // 3.0.24-beta.92: a plain white picture - the land over the next maps in their own colours
                     // (outskirts::Options::farTexture)
                     int farWhite = -1;
@@ -2035,6 +2044,7 @@ void MapWorld::loop() {
                         outskirts::Options ring;
                         ring.relief = outskirtsRelief;  // 3.0.22-beta.16: the panorama's land past it instead
                         ring.farTexture = farWhite;     // 3.0.24-beta.92: the next maps in their own colours
+                        ring.landTextures = landTextures;  // 3.0.27-beta.46
                         ring.water = w.waterKnown;
                         ring.waterLevel = w.waterLevel;
                         uint32_t seed = 2166136261u;  // the map's name hashed (FNV-1a): its own hills, every time
@@ -2312,7 +2322,7 @@ void MapWorld::loop() {
                                      "%zu of theirs; %s; %llu ms",
                                      name.c_str(), nearMaps.size(), names.c_str(), nearCells, nearModels,
                                      double(own->nearReach), own->atlas.width, own->atlas.height,
-                                     own->textures.size(), healedOurs, healedTheirs,
+                                     own->textures.size() - full.textures.size(), healedOurs, healedTheirs,
                                      own->nearOnly ? "alone («Своя земля» off: the game's ground kept)"
                                                    : "with «Своя земля»",
                                      static_cast<unsigned long long>(GetTickCount64() - nearFrom));

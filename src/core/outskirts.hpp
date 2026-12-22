@@ -91,6 +91,12 @@ struct Options {
     // by its edge alike (dry ones, or for its bed those under the water) round its place, the further from the edge the
     // further round (a strip's own dies out within its width); empty: not known, each may
     std::vector<uint8_t> plain;
+    // 3.0.27-beta.46 (cmd_fild08, Hugel's north: the land one flat colour in the game since its first day - the game
+    // takes a ground's picture clamped at its edges, the land's goes on over it past them): the first of the land's own
+    // names for the .gnd's textures among the renderer's (its texture t drawn as landTextures + t: repeated,
+    // own_ground::Edges) - the map's and the ring's cells keep theirs; -1: the .gnd's own numbers. farTexture and the
+    // tiles' numbers after them: a quad's pictures lie over each other in their numbers' order (terrain::kSoft)
+    int landTextures = -1;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
 };

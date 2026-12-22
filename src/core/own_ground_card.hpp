@@ -62,11 +62,14 @@ struct Putting {
     Bend bend;  // 3.0.24-beta.78: the far land bent under the horizon (own_ground::bendFor; k 0 none)
 };
 // the strips a little towards the camera (by layer: the ground, its own band, a neighbour's strip) - on the ground's
-// own points, the bands near them, as the seams'
-constexpr float kLift[3] = {0.0f, 0.12f, 0.05f};
+// own points, the bands near them, as the seams'; 3.0.27-beta.46: the land's soft pictures not at all - the very
+// triangles of the picture under them (the same depth, drawn where it is no farther: a lift far off is lost in the
+// squeezed depth's steps - here and there a pixel behind)
+constexpr float kLift[terrain::kLayers] = {0.0f, 0.12f, 0.05f, 0.0f};
 // The processor's way (ownChunk, 3.0.4-beta.10 on): where the game would put it on the screen, the smooth ground
 // (3.0.4-beta.29) eased onto the plain one as it nears the change, a strip's depth lifted, the fog's alpha by the line
-// (a strip's specular the blend's colour), both texture coordinates - its diffuse left; false behind the near plane
+// (a strip's specular the blend's colour; the land's soft pictures the fog's), both texture coordinates - its diffuse
+// left; false behind the near plane
 bool putVertex(const Putting& pu, const terrain::Vertex& v, bool smooth, uint8_t layer, Tl2& out);
 // The card's (ground_vs, the same sums): the game's screen x and y and its depth, each times w, w the view's depth -
 // the card divides; the depth the near side's (the game's) or the past one's (squeezed), so that a triangle across
@@ -89,7 +92,8 @@ using ParallelFor = std::function<void(size_t count, const std::function<void(si
 
 class Lists {
 public:
-    // a picture's: the .gnd's textures; blends - the strips too; leftOut (3.0.20-beta.48): 1 a texture whose batches
+    // a picture's: the .gnd's textures; blends - the strips too (the land's soft pictures drawn whatever they are,
+    // 3.0.27-beta.46: half its look, not a nicety); leftOut (3.0.20-beta.48): 1 a texture whose batches
     // of the map's two meshes are left out (the makers' filler where the land past the edge is drawn), kept till plan()
     void begin(size_t textures, bool blends, const std::vector<uint8_t>* leftOut = nullptr);
     // a chunk in view: of the mesh `which` (0 the smooth one, 1 the plain, 2 the outskirts), the sides of the squeeze

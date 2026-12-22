@@ -1,10 +1,12 @@
 // 3.0.20-beta.30 (the owner's «6,7,8,9», 6 - «Горизонт за краем карты в 3D-режиме»: past a map's edge nothing, the
 // world an island in the sky): the land round a map past its ground's edges - the edge's heights going over into hills
 // and mountains to the horizon, the edge's texture, a lightmap cell of the map's mean light, each chunk's skirt
+#include <array>
 #include <cmath>
 #include <functional>
 #include <map>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include <algorithm>
@@ -88,7 +90,7 @@ TEST(outskirts_the_land_round_a_map_past_its_edges) {
     CHECK(outside == int(m.vertices.size()));  // none on the map's own ground
     for (const terrain::Batch& b : m.batches) {
         textures.insert(b.texture);
-        CHECK(b.layer == terrain::kGround && b.indexCount % 3 == 0);
+        CHECK((b.layer == terrain::kGround || b.layer == terrain::kSoft) && b.indexCount % 3 == 0);
     }
     CHECK(textures == (std::set<int>{0, 1}));  // the edges' own
     for (const terrain::Chunk& c : m.chunks)  // each chunk's box round its vertices
@@ -1049,13 +1051,14 @@ TEST(outskirts_the_next_maps_in_their_chunks_pictures) {
     };
     const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
     for (const auto& a : asked) CHECK(a.second == 1);
-    int tiles = 0, checked = 0;
+    int checked = 0;
+    std::set<int> tiles;  // 3.0.27-beta.46: a chunk's own by its number - whole and softly over the land's
     for (const terrain::Chunk& ch : m.chunks)
         for (uint32_t b = ch.firstBatch; b < ch.firstBatch + ch.batchCount; ++b) {
             const terrain::Batch& bt = m.batches[b];
             CHECK(bt.texture != 5);
             if (bt.texture < 100) continue;
-            ++tiles;
+            tiles.insert(bt.texture);
             const int side = sideOf[bt.texture];
             for (uint32_t k = bt.firstVertex; k < bt.firstVertex + bt.vertexCount; ++k) {
                 const terrain::Vertex& v = m.vertices[k];
@@ -1067,7 +1070,7 @@ TEST(outskirts_the_next_maps_in_their_chunks_pictures) {
                 ++checked;
             }
         }
-    CHECK(tiles > 0 && tiles == int(asked.size()) && checked > 0);
+    CHECK(!tiles.empty() && tiles.size() == asked.size() && checked > 0);
 }
 
 // 3.0.24-beta.93 (the desktop check 29.11, morocc south: the near ring's field a table with cliff walls over the flat
@@ -1521,21 +1524,76 @@ gnd::Ground stripedGround() {
         }
     return g;
 }
-// each flat triangle of the mesh: its middle (cells from the map's corner), its lowest and highest corner, its picture
-void eachTriangle(const terrain::Mesh& m, const gnd::Ground& g,
-                  const std::function<void(float x, float y, float low, float high, int texture)>& take) {
-    for (const terrain::Batch& b : m.batches)
-        for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
-            const terrain::Vertex* v[3];
-            for (int k = 0; k < 3; ++k) v[k] = &m.vertices[b.firstVertex + m.indices[i + uint32_t(k)]];
-            const float ax = v[1]->pos[0] - v[0]->pos[0], az = v[1]->pos[2] - v[0]->pos[2];
-            const float bx = v[2]->pos[0] - v[0]->pos[0], bz = v[2]->pos[2] - v[0]->pos[2];
-            if (std::fabs(ax * bz - az * bx) < 1.0f) continue;  // upright: a skirt or a curtain
-            take((v[0]->pos[0] + v[1]->pos[0] + v[2]->pos[0]) / 3.0f / g.zoom + 0.5f * float(g.width),
-                 (v[0]->pos[2] + v[1]->pos[2] + v[2]->pos[2]) / 3.0f / g.zoom + 0.5f * float(g.height),
-                 std::max({v[0]->pos[1], v[1]->pos[1], v[2]->pos[1]}),  // up along -y
-                 std::min({v[0]->pos[1], v[1]->pos[1], v[2]->pos[1]}), b.texture);
+// how much of each picture shows at a place (its texture's number, its share)
+using Shares = std::map<int, float>;
+float shareOf(const Shares& s, int texture) {
+    const auto it = s.find(texture);
+    return it == s.end() ? 0.0f : it->second;
+}
+// a flat triangle of the land as the renderer draws it - the picture drawn whole, then those laid over it softly
+// (terrain::kSoft) in their textures' order, each by its corners' alpha
+struct Worn {
+    size_t chunk = 0;
+    const terrain::Vertex* v[3] = {};                     // the whole one's
+    std::vector<std::pair<int, std::array<float, 3>>> by;  // a texture, its alpha at each corner
+    Shares at(float a, float b, float c) const {  // of the corners' weights
+        Shares s;
+        for (const auto& p : by) {
+            const float alpha = p.second[0] * a + p.second[1] * b + p.second[2] * c;
+            for (auto& one : s) one.second *= 1.0f - alpha;
+            s[p.first] += alpha;
         }
+        return s;
+    }
+};
+// each flat triangle of the mesh drawn whole with those over it; `odd` counts the soft ones over none and those out of
+// order
+std::vector<Worn> wornOf(const terrain::Mesh& m, size_t* odd = nullptr) {
+    std::vector<Worn> out;
+    for (size_t k = 0; k < m.chunks.size(); ++k) {
+        const terrain::Chunk& ch = m.chunks[k];
+        std::map<std::array<float, 9>, size_t> whole;  // a chunk's triangle by its corners' places
+        for (uint32_t n = ch.firstBatch; n < ch.firstBatch + ch.batchCount; ++n) {
+            const terrain::Batch& b = m.batches[n];
+            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                const terrain::Vertex* v[3];
+                std::array<float, 9> key;
+                for (int c = 0; c < 3; ++c) {
+                    v[c] = &m.vertices[b.firstVertex + m.indices[i + uint32_t(c)]];
+                    for (int a = 0; a < 3; ++a) key[size_t(c * 3 + a)] = v[c]->pos[a];
+                }
+                const float ax = v[1]->pos[0] - v[0]->pos[0], az = v[1]->pos[2] - v[0]->pos[2];
+                const float bx = v[2]->pos[0] - v[0]->pos[0], bz = v[2]->pos[2] - v[0]->pos[2];
+                if (std::fabs(ax * bz - az * bx) < 1.0f) continue;  // upright: a skirt or a curtain
+                const auto it = whole.find(key);
+                if (b.layer == terrain::kGround) {
+                    if (it != whole.end() && odd) ++*odd;  // drawn whole twice
+                    whole[key] = out.size();
+                    out.push_back({k, {v[0], v[1], v[2]}, {{b.texture, {1.0f, 1.0f, 1.0f}}}});
+                    continue;
+                }
+                if (b.layer != terrain::kSoft || it == whole.end() || out[it->second].by.back().first >= b.texture) {
+                    if (odd) ++*odd;
+                    continue;
+                }
+                std::array<float, 3> alpha;
+                for (int c = 0; c < 3; ++c) alpha[size_t(c)] = float(v[c]->color >> 24) / 255.0f;
+                out[it->second].by.push_back({b.texture, alpha});
+            }
+        }
+    }
+    return out;
+}
+// each flat triangle of the land: its middle (cells from the map's corner), its lowest and highest corner, its
+// pictures' shares there
+void eachTriangle(const terrain::Mesh& m, const gnd::Ground& g,
+                  const std::function<void(float x, float y, float low, float high, const Shares& worn)>& take) {
+    const float third = 1.0f / 3.0f;
+    for (const Worn& w : wornOf(m))
+        take((w.v[0]->pos[0] + w.v[1]->pos[0] + w.v[2]->pos[0]) / 3.0f / g.zoom + 0.5f * float(g.width),
+             (w.v[0]->pos[2] + w.v[1]->pos[2] + w.v[2]->pos[2]) / 3.0f / g.zoom + 0.5f * float(g.height),
+             std::max({w.v[0]->pos[1], w.v[1]->pos[1], w.v[2]->pos[1]}),  // up along -y
+             std::min({w.v[0]->pos[1], w.v[1]->pos[1], w.v[2]->pos[1]}), w.at(third, third, third));
 }
 }  // namespace
 
@@ -1548,13 +1606,22 @@ TEST(outskirts_the_land_in_plain_pictures_of_the_dry_edge) {
     o.waterLevel = 10.0f;  // up along -y: the sand over it, the river's bed under
     o.plain = {1, 0, 1};   // the cliff's not plain
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
-    size_t dry = 0, dryOther = 0, bed = 0, bedOther = 0, cliff = 0;
-    eachTriangle(m, g, [&](float x, float y, float low, float high, int texture) {
-        cliff += texture == 1 ? 1 : 0;
-        if (low < o.waterLevel - 1.0f) ++dry, dryOther += texture != 0 ? 1 : 0;
-        if (y > 60.0f && y < 61.0f && x > 33.0f && x < 37.0f && high > o.waterLevel + 1.0f)
-            ++bed, bedOther += texture != 2 ? 1 : 0;
+    std::vector<std::array<float, 2>> wet;  // the bed's triangles
+    eachTriangle(m, g, [&](float x, float y, float low, float, const Shares&) {
+        if (low >= o.waterLevel - 1.0f) wet.push_back({x, y});
     });
+    size_t dry = 0, dryOther = 0, bed = 0, bedOther = 0, cliff = 0;
+    eachTriangle(m, g, [&](float x, float y, float low, float high, const Shares& worn) {
+        cliff += shareOf(worn, 1) > 0.0f ? 1 : 0;
+        // 3.0.27-beta.46: the two softly over each other by the water's edge alone
+        const bool byWater = std::any_of(wet.begin(), wet.end(), [x, y](const std::array<float, 2>& w) {
+            return std::fabs(w[0] - x) < 8.0f && std::fabs(w[1] - y) < 8.0f;
+        });
+        if (!byWater && low < o.waterLevel - 1.0f) ++dry, dryOther += shareOf(worn, 0) < 0.999f ? 1 : 0;
+        if (y > 60.0f && y < 61.0f && x > 34.0f && x < 36.0f && high > o.waterLevel + 1.0f)
+            ++bed, bedOther += shareOf(worn, 2) < 0.75f ? 1 : 0;
+    });
+    CHECK(!wet.empty());
     CHECK(dry > 1000 && dryOther == 0);
     CHECK(bed > 0 && bedOther == 0);
     CHECK(cliff == 0);
@@ -1572,9 +1639,9 @@ TEST(outskirts_a_narrow_strips_picture_dies_out) {
     o.plain = {1, 1, 1};
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     size_t by = 0, byStrip = 0, far = 0, farStrip = 0;
-    eachTriangle(m, g, [&](float x, float y, float, float, int texture) {
-        if (y > 60.0f && y < 61.0f && x > 22.0f && x < 26.0f) ++by, byStrip += texture == 1 ? 1 : 0;
-        if (y > 60.0f + 24.0f) ++far, farStrip += texture == 1 ? 1 : 0;
+    eachTriangle(m, g, [&](float x, float y, float, float, const Shares& worn) {
+        if (y > 60.0f && y < 61.0f && x > 23.0f && x < 25.0f) ++by, byStrip += shareOf(worn, 1) > 0.75f ? 1 : 0;
+        if (y > 60.0f + 32.0f) ++far, farStrip += shareOf(worn, 1) > 0.0f ? 1 : 0;
     });
     CHECK(by > 0 && byStrip == by);
     CHECK(far > 1000 && farStrip == 0);
@@ -1599,7 +1666,9 @@ TEST(outskirts_the_lands_picture_by_the_edge_not_the_towns) {
     const auto wornBesides = [&](int meadow) {
         const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
         size_t other = 0, all = 0;
-        eachTriangle(m, g, [&](float, float, float, float, int texture) { ++all, other += texture != meadow ? 1 : 0; });
+        eachTriangle(m, g, [&](float, float, float, float, const Shares& worn) {
+            ++all, other += worn.size() != 1 || shareOf(worn, meadow) < 1.0f ? 1 : 0;
+        });
         CHECK(all > 1000);
         return other;
     };
@@ -1626,11 +1695,11 @@ TEST(outskirts_a_cliffs_cell_counts_for_the_ground_by_it) {
     o.plain = {1, 0, 1};
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     size_t south = 0, southPaved = 0, north = 0, northPaved = 0, far = 0, farPaved = 0;
-    eachTriangle(m, g, [&](float x, float y, float, float, int texture) {
-        const bool paved = texture == 0;
-        if (y < -1.0f && x > 0.0f && x < 120.0f) ++south, southPaved += paved ? 1 : 0;
-        if (y > 120.0f && y < 122.0f && x > 20.0f && x < 100.0f) ++north, northPaved += paved ? 1 : 0;
-        if (y > 120.0f + 220.0f) ++far, farPaved += paved ? 1 : 0;
+    eachTriangle(m, g, [&](float x, float y, float, float, const Shares& worn) {
+        const float paved = shareOf(worn, 0);
+        if (y < -1.0f && x > 0.0f && x < 120.0f) ++south, southPaved += paved > 0.0f ? 1 : 0;
+        if (y > 120.0f && y < 121.0f && x > 20.0f && x < 100.0f) ++north, northPaved += paved > 0.75f ? 1 : 0;
+        if (y > 120.0f + 220.0f) ++far, farPaved += paved > 0.0f ? 1 : 0;
     });
     CHECK(south > 1000 && southPaved == 0);
     CHECK(north > 0 && northPaved == north);  // by the paving itself its own
@@ -1657,9 +1726,9 @@ TEST(outskirts_a_narrow_strip_counts_for_its_cells_alone) {
     o.plain = {1, 1, 1, 1, 1};
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     size_t far = 0, paved = 0;
-    eachTriangle(m, g, [&](float x, float y, float, float, int texture) {
+    eachTriangle(m, g, [&](float x, float y, float, float, const Shares& worn) {
         if (y > -150.0f && x > -150.0f && y < 350.0f && x < 350.0f) return;
-        ++far, paved += texture == 0 ? 1 : 0;
+        ++far, paved += shareOf(worn, 0) > 0.0f ? 1 : 0;
     });
     CHECK(far > 1000);
     CHECK(paved == 0);
@@ -1675,11 +1744,187 @@ TEST(outskirts_no_plain_picture_at_all) {
     o.plain = {0, 0, 0};
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     size_t all = 0, none = 0;
-    eachTriangle(m, g, [&](float, float, float, float, int texture) { ++all, none += texture < 0 ? 1 : 0; });
+    eachTriangle(m, g, [&](float, float, float, float, const Shares& worn) {
+        ++all, none += worn.empty() || worn.begin()->first < 0 ? 1 : 0;
+    });
     outskirts::Options as = o;
     as.plain.clear();
     const terrain::Mesh before = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, as);
     size_t allBefore = 0;
-    eachTriangle(before, g, [&](float, float, float, float, int) { ++allBefore; });
+    eachTriangle(before, g, [&](float, float, float, float, const Shares&) { ++allBefore; });
     CHECK(all > 1000 && none == 0 && all == allBefore);
+}
+
+namespace {
+// 60 x 60 cells flat at 0, a picture west of column `split`, another east of it, the two with nothing between them
+gnd::Ground halvesGround(int split) {
+    gnd::Ground g = stripedGround();
+    g.textures = {"grass.bmp", "sand.bmp"};
+    g.surfaces.pop_back();
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 60; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * 60 + size_t(x)];
+            c.top = x < split ? 0 : 1;
+            for (float& h : c.h) h = 0.0f;
+        }
+    return g;
+}
+// the shares at each corner of the land's triangles by the corner's place (cells from the map's first corner), a
+// triangle's each; `apart`: the most two triangles meeting at one differ by
+std::map<std::pair<int, int>, Shares> sharesAtCorners(const terrain::Mesh& m, const gnd::Ground& g, float& apart) {
+    std::map<std::pair<int, int>, Shares> at;
+    apart = 0.0f;
+    for (const Worn& w : wornOf(m))
+        for (int k = 0; k < 3; ++k) {
+            const std::pair<int, int> place{int(std::lround(w.v[k]->pos[0] / g.zoom + 0.5f * float(g.width))),
+                                            int(std::lround(w.v[k]->pos[2] / g.zoom + 0.5f * float(g.height)))};
+            const Shares s = w.at(k == 0 ? 1.0f : 0.0f, k == 1 ? 1.0f : 0.0f, k == 2 ? 1.0f : 0.0f);
+            const auto was = at.emplace(place, s);
+            if (was.second) continue;
+            const Shares& first = was.first->second;
+            for (const Shares* one : {&s, &first})
+                for (const auto& p : *one)
+                    apart = std::max(apart, std::fabs(shareOf(s, p.first) - shareOf(first, p.first)));
+        }
+    return at;
+}
+}  // namespace
+
+// 3.0.27-beta.46 (cmd_fild08's north slope, Hugel's north plain: the land's two pictures in a hard border of steps a
+// quad high): one softly over the other - the lowest with a share at any of a quad's corners drawn whole, each next
+// over it by its corners' alpha; where triangles meet, within a chunk or on its edges, the same shares of each
+TEST(outskirts_two_pictures_of_the_land_softly_over_each_other) {
+    const gnd::Ground g = halvesGround(30);
+    outskirts::Options o;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t odd = 0;
+    const std::vector<Worn> worn = wornOf(m, &odd);
+    CHECK(odd == 0);  // each soft one over a whole one of the same corners, by its texture's number after it
+    size_t two = 0;
+    for (const Worn& w : worn) two += w.by.size() == 2 ? 1 : 0;
+    CHECK(two > 100 && two < worn.size() / 4);  // where they meet alone
+    float apart = 0.0f;
+    const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
+    CHECK(apart < 0.02f);
+    // north of the edge, a cell off: from the one to the other over some cells, never a step of half or more a cell
+    float before = 0.0f, most = 0.0f;
+    int between = 0;
+    for (int x = 0; x <= 60; ++x) {
+        const auto it = at.find({x, 61});
+        CHECK(it != at.end());
+        if (it == at.end()) continue;
+        const float sand = shareOf(it->second, 1);
+        CHECK(std::fabs(shareOf(it->second, 0) + sand - 1.0f) < 0.01f);
+        if (x) most = std::max(most, sand - before);
+        between += sand > 0.05f && sand < 0.95f ? 1 : 0;
+        before = sand;
+    }
+    CHECK(shareOf(at.at({4, 61}), 0) > 0.999f && shareOf(at.at({56, 61}), 1) > 0.999f);
+    CHECK(between >= 4 && between <= 9 && most < 0.4f);
+}
+
+// where a chunk's quads are twice as wide as the next one's: a corner between two of the wide ones' on that line its
+// shares and its light between theirs - no line of another picture or shade along it
+TEST(outskirts_two_quad_sizes_meet_in_one_look) {
+    const gnd::Ground g = halvesGround(30);
+    outskirts::Options o;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    float apart = 0.0f;
+    const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
+    std::map<std::pair<int, int>, const terrain::Vertex*> any;
+    float shades = 0.0f, normals = 0.0f;  // the most apart at one corner
+    for (const Worn& w : wornOf(m))
+        for (const terrain::Vertex* v : w.v) {
+            const std::pair<int, int> place{int(std::lround(v->pos[0] / g.zoom + 30.0f)),
+                                            int(std::lround(v->pos[2] / g.zoom + 30.0f))};
+            const auto was = any.emplace(place, v);
+            const terrain::Vertex& f = *was.first->second;
+            shades = std::max(shades, std::fabs(float(v->color & 0xFFu) - float(f.color & 0xFFu)));
+            for (int a = 0; a < 3; ++a) normals = std::max(normals, std::fabs(v->normal[a] - f.normal[a]));
+        }
+    CHECK(shades <= 1.0f);
+    CHECK(normals < 0.01f);
+    // the line past the south edge between quads of one cell and of two: 60 rounded up to the chunks' 64, 96
+    int lines = 0, checked = 0;
+    float off = 0.0f, dim = 0.0f;
+    for (int y = 64; y < 60 + o.ring; y += outskirts::kChunkCells) {
+        const int near = outskirts::quadStepOf(60, 60, o.ring, 0, y - outskirts::kChunkCells);
+        const int wide = outskirts::quadStepOf(60, 60, o.ring, 0, y);
+        if (!near || !wide || near == wide) continue;
+        ++lines;
+        for (int x = 0; x < 64; x += near) {
+            if (x % wide == 0) continue;
+            const int x0 = x / wide * wide;
+            const float t = float(x - x0) / float(wide);
+            const auto here = at.find({x, y}), a = at.find({x0, y}), b = at.find({x0 + wide, y});
+            CHECK(here != at.end() && a != at.end() && b != at.end());
+            if (here == at.end() || a == at.end() || b == at.end()) continue;
+            const float mid = shareOf(a->second, 1) * (1.0f - t) + shareOf(b->second, 1) * t;
+            off = std::max(off, std::fabs(shareOf(here->second, 1) - mid));
+            const auto shade = [&](int px) { return float(any.at({px, y})->color & 0xFFu); };
+            dim = std::max(dim, std::fabs(shade(x) - (shade(x0) * (1.0f - t) + shade(x0 + wide) * t)));
+            ++checked;
+        }
+    }
+    CHECK(lines == 4 && checked == 60);
+    CHECK(off < 0.02f);
+    CHECK(dim <= 1.5f);
+}
+
+// the ground's pictures under the land's own names (Options::landTextures: drawn again and again, the map's cells'
+// clamped at their edges as the game's); the next maps' by their own numbers
+TEST(outskirts_the_lands_names_for_its_pictures) {
+    const gnd::Ground g = halvesGround(30);
+    outskirts::Options o;
+    const terrain::Mesh plain = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    o.landTextures = 40;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    CHECK(m.batches.size() == plain.batches.size() && m.vertices.size() == plain.vertices.size());
+    for (size_t k = 0; k < m.batches.size() && k < plain.batches.size(); ++k)
+        CHECK(m.batches[k].texture == plain.batches[k].texture + 40 && m.batches[k].layer == plain.batches[k].layer);
+}
+
+// the land's own picture and the next maps' over each other as softly, a chunk's own asked once wherever a share of it
+// shows
+TEST(outskirts_the_next_maps_pictures_softly_over_the_lands) {
+    const gnd::Ground g = halvesGround(60);  // all the one picture
+    // theirs from a column on, near where the quads are two cells wide and far off where they are eight
+    for (const std::array<int, 2>& from : {std::array<int, 2>{104, 8}, std::array<int, 2>{272, 16}}) {
+        outskirts::Options o;
+        o.farTexture = 5;
+        o.farGround = [&from](int x, int, outskirts::FarPoint& out) {
+            if (x < from[0] - 4) return false;  // the next map far east, a half theirs at its column
+            out.height = 0.0f, out.share = std::min(1.0f, float(x - from[0] + 4) / 8.0f), out.light = 1.0f;
+            out.albedo[0] = 0.8f, out.albedo[1] = 0.6f, out.albedo[2] = 0.3f;
+            return true;
+        };
+        std::map<std::pair<int, int>, int> asked;
+        int next = 100;
+        o.farTile = [&](int ox, int oy, float dmin) {
+            ++asked[{ox, oy}];
+            return outskirts::FarTile{next++, fartiles::texelsOfCell(dmin) * outskirts::kChunkCells};
+        };
+        const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+        size_t odd = 0;
+        const std::vector<Worn> worn = wornOf(m, &odd);
+        CHECK(odd == 0);
+        for (const auto& a : asked) CHECK(a.second == 1);
+        // their share by the way east on the rows by the map, each corner's in any chunk's own
+        std::map<int, float> theirs;
+        float apart = 0.0f;
+        for (const Worn& w : worn)
+            for (int k = 0; k < 3; ++k) {
+                const int x = int(std::lround(w.v[k]->pos[0] / g.zoom + 30.0f));
+                const int y = int(std::lround(w.v[k]->pos[2] / g.zoom + 30.0f));
+                if (y < 0 || y > 60) continue;
+                const Shares s = w.at(k == 0 ? 1.0f : 0.0f, k == 1 ? 1.0f : 0.0f, k == 2 ? 1.0f : 0.0f);
+                float share = 0.0f;
+                for (const auto& p : s) share += p.first >= 100 ? p.second : 0.0f;
+                const auto was = theirs.emplace(x, share);
+                if (!was.second) apart = std::max(apart, std::fabs(was.first->second - share));
+            }
+        CHECK(apart < 0.02f);
+        CHECK(theirs.at(from[0] - from[1]) < 0.001f && theirs.at(from[0] + from[1]) > 0.999f);
+        CHECK(theirs.at(from[0]) > 0.3f && theirs.at(from[0]) < 0.7f);
+    }
 }

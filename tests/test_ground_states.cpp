@@ -1,0 +1,107 @@
+// 3.0.27-beta.46 (TestHD 22.12, Hugel's north and cmd_fild08's slopes: the 3D view's land past a map's edges one flat
+// colour, no grass nor sand in it): the states the own ground's pictures are drawn with (core/ground_states) - the game
+// has its ground's picture stage clamped for the whole run (uaRO.exe 0x4041b8) and the land's pictures go on past 1
+#include "core/ground_states.hpp"
+#include "core/terrain.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+using own_ground::Edges;
+
+namespace {
+
+// the game's ground as the driver learns it: the picture times the light, the lightmap's (colour and light) over it;
+// the picture's stage clamped, the lightmap's to a black border
+DrawSetup gamesGround() {
+    DrawSetup s;
+    s.zEnable = s.zWrite = true;
+    s.cull = d3d7::CULL_CCW;
+    s.fog = true;
+    s.fogColor = 0x00203040u;
+    StageSetup& a = s.stage[0];
+    a.colorOp = d3d7::TOP_MODULATE, a.colorArg1 = d3d7::TA_TEXTURE, a.colorArg2 = d3d7::TA_DIFFUSE;
+    a.alphaOp = d3d7::TOP_SELECTARG1, a.alphaArg1 = d3d7::TA_TEXTURE, a.alphaArg2 = d3d7::TA_CURRENT;
+    a.addressU = a.addressV = d3d7::TADDRESS_CLAMP;
+    a.magFilter = d3d7::TFG_LINEAR, a.minFilter = d3d7::TFN_LINEAR, a.mipFilter = d3d7::TFP_NONE;
+    StageSetup& b = s.stage[1];
+    b = a;
+    b.colorOp = d3d7::TOP_MODULATEALPHA_ADDCOLOR, b.colorArg2 = d3d7::TA_CURRENT;
+    b.texCoord = 1;
+    b.addressU = b.addressV = d3d7::TADDRESS_BORDER;
+    b.borderColor = 0xFF000000u;
+    b.mipFilter = d3d7::TFP_LINEAR;
+    return s;
+}
+
+}  // namespace
+
+TEST(ground_states_the_maps_own_cells_as_the_game_has_them) {
+    const DrawSetup like = gamesGround();
+    const DrawSetup s = own_ground::stateOf(like, terrain::kGround, false, Edges::Game, 0);
+    DrawSetup want = like;
+    want.cull = d3d7::CULL_NONE;                 // the axes may turn the cells over
+    want.stage[0].mipFilter = d3d7::TFP_LINEAR;  // the pictures' mipmaps
+    want.stage[1].mipFilter = d3d7::TFP_NONE;    // the lightmaps' one level
+    CHECK(s == want);
+}
+
+TEST(ground_states_the_lands_pictures_repeated_the_chunks_own_clamped) {
+    for (const uint32_t games : {d3d7::TADDRESS_CLAMP, d3d7::TADDRESS_WRAP, d3d7::TADDRESS_MIRROR}) {
+        DrawSetup like = gamesGround();
+        like.stage[0].addressU = like.stage[0].addressV = uint8_t(games);
+        for (const uint8_t layer : {terrain::kGround, terrain::kSoft}) {
+            const DrawSetup land = own_ground::stateOf(like, layer, false, Edges::Repeat, 0);
+            CHECK(land.stage[0].addressU == d3d7::TADDRESS_WRAP && land.stage[0].addressV == d3d7::TADDRESS_WRAP);
+            const DrawSetup tile = own_ground::stateOf(like, layer, false, Edges::Clamp, 0);
+            CHECK(tile.stage[0].addressU == d3d7::TADDRESS_CLAMP && tile.stage[0].addressV == d3d7::TADDRESS_CLAMP);
+            // the lightmaps' stage never touched
+            CHECK(land.stage[1].addressU == d3d7::TADDRESS_BORDER && tile.stage[1].addressV == d3d7::TADDRESS_BORDER);
+        }
+        const DrawSetup cells = own_ground::stateOf(like, terrain::kGround, false, Edges::Game, 0);
+        CHECK(cells.stage[0].addressU == games && cells.stage[0].addressV == games);
+    }
+}
+
+TEST(ground_states_a_keyed_picture_cut_whatever_its_edges) {
+    const DrawSetup like = gamesGround();
+    for (const Edges edges : {Edges::Game, Edges::Clamp, Edges::Repeat}) {
+        const DrawSetup s = own_ground::stateOf(like, terrain::kGround, true, edges, 0);
+        CHECK(s.colorKey && s.alphaTest && s.alphaFunc == d3d7::CMP_GREATEREQUAL && s.alphaRef == 0x80);
+        CHECK(s.zWrite && !s.blend);
+        const DrawSetup plain = own_ground::stateOf(like, terrain::kGround, false, edges, 0);
+        CHECK(s.stage[0] == plain.stage[0] && s.stage[1] == plain.stage[1]);
+    }
+}
+
+// the strips between the map's textures (their alpha the noise's, the shader's): blended over, no depth written
+TEST(ground_states_the_strips_blended_over_the_cells) {
+    const DrawSetup like = gamesGround();
+    for (const uint8_t layer : {terrain::kOwnBand, terrain::kNeighbour})
+        for (const int view : {0, 1, 2}) {
+            const DrawSetup s = own_ground::stateOf(like, layer, false, Edges::Game, view);
+            CHECK(s.blend && s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA);
+            CHECK(!s.zWrite && s.zEnable && !s.alphaTest);
+            CHECK(s.zFunc == (view == 2 ? d3d7::CMP_ALWAYS : d3d7::CMP_LESSEQUAL));
+        }
+}
+
+// a picture laid softly over another on the land (terrain::kSoft): as much of it as its corners' alpha says - the
+// picture's own alpha times theirs after both stages, the light on it the same as under it
+TEST(ground_states_a_soft_picture_as_much_as_its_corners_say) {
+    const DrawSetup like = gamesGround();
+    const DrawSetup under = own_ground::stateOf(like, terrain::kGround, false, Edges::Repeat, 0);
+    for (const int view : {0, 2}) {
+        const DrawSetup s = own_ground::stateOf(like, terrain::kSoft, false, Edges::Repeat, view);
+        CHECK(s.blend && s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA);
+        CHECK(!s.zWrite && s.zEnable && s.zFunc == d3d7::CMP_LESSEQUAL && !s.alphaTest);
+        CHECK(s.stage[0].alphaOp == d3d7::TOP_MODULATE);
+        CHECK(s.stage[0].alphaArg1 == d3d7::TA_TEXTURE && s.stage[0].alphaArg2 == d3d7::TA_DIFFUSE);
+        CHECK(s.stage[1].alphaOp == d3d7::TOP_DISABLE);  // the alpha so far passes through
+        for (int k = 0; k < 2; ++k) {
+            CHECK(s.stage[k].colorOp == under.stage[k].colorOp);
+            CHECK(s.stage[k].colorArg1 == under.stage[k].colorArg1 && s.stage[k].colorArg2 == under.stage[k].colorArg2);
+            CHECK(s.stage[k].addressU == under.stage[k].addressU && s.stage[k].mipFilter == under.stage[k].mipFilter);
+        }
+        CHECK(s.fog == under.fog && s.fogColor == under.fogColor && s.cull == under.cull);
+    }
+}
