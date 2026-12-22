@@ -1,6 +1,14 @@
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <string>
+
 #include "core/config.hpp"
 #include "core/daylight.hpp"
 #include "core/effect_groups.hpp"
+#include "core/night_look.hpp"
+#include "core/region_look.hpp"
+#include "core/seasons.hpp"
 #include "core/settings/schema.hpp"
 #include "test.hpp"
 
@@ -53,6 +61,44 @@ TEST(night_in_old_files_goes_by_the_clock_too) {
     EffectSettings e = parseConfig("[effects]\nnight = 0\nnight_clock = 0\n").effects;
     applyClock(e, 23 * 60);
     CHECK_EQ(e.nightNow, 60);
+}
+
+// 3.0.27-beta.52: the light of the time as numbers - the night's pass over the drawn world and the land painted on the
+// sky take the same ones, through the same function of the shaders
+TEST(night_the_painted_land_in_the_drawn_worlds_light) {
+    EffectSettings e;
+    e.nightStrength = 60;
+    applyClock(e, 13 * 60);
+    e.dayCycle = false;
+    const night_look::Look noon = night_look::of(e, region_look::Look{}, seasons::Cool{}, 0.0f);
+    for (int k = 0; k < 3; ++k) CHECK(noon.tint[k] == 1.0f && noon.cool[k] == 0.0f);
+    CHECK(noon.saturation == 0.0f && noon.amount == 0.0f && noon.deep == 0.0f && noon.winterLight == 0.0f);
+    e.nightNow = 150;  // the deep night
+    e.moonLight = true;
+    e.moonStrength = 80;
+    region_look::Look region;
+    region.tint[2] = 1.1f;
+    region.saturation = 0.9f;
+    seasons::Cool cool;
+    cool.tint[0] = 0.95f;
+    cool.saturation = 0.9f;
+    const night_look::Look deep = night_look::of(e, region, cool, 0.5f);
+    CHECK(deep.amount == 1.0f && deep.deep == 0.5f && std::fabs(deep.moon - 0.8f) < 1e-6f);
+    CHECK(deep.tint[2] == 1.1f && std::fabs(deep.cool[0] + 0.05f) < 1e-6f && deep.winterLight == 0.5f);
+    CHECK(std::fabs(deep.saturation - (0.81f - 1.0f)) < 1e-6f);
+    e.moonLight = false;
+    CHECK(night_look::of(e, region, cool, 0.5f).moon == 0.0f);
+
+    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
+    const std::string s((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const size_t land = s.find("float3 skyPanorama("), sky = s.find("float3 skyAlong(");
+    const size_t night = s.find("float4 night_ps(");
+    CHECK(land != std::string::npos && sky != std::string::npos && night != std::string::npos);
+    if (land == std::string::npos || sky == std::string::npos || night == std::string::npos) return;
+    const std::string panorama = s.substr(land, sky - land), pass = s.substr(night, s.find("\n}\n", night) - night);
+    CHECK(panorama.find("nightOf(") != std::string::npos);
+    CHECK(pass.find("nightOf(") != std::string::npos);
+    CHECK(panorama.find("1.25)") != std::string::npos);  // horizon::kReliefMost
 }
 
 TEST(night_none_with_the_effects_set_off) {

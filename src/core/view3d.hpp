@@ -373,6 +373,17 @@ constexpr float kHazeWholePast = 100.0f;
 constexpr int kSightDefault = 1200, kSightLeast = 800, kSightMost = 1500;
 // The haze's reach in the 3D view for a sight: whole kHazeWholePast past it at the sight, a nearer sky's kept
 float hazeReach(float skyReach, float sight);
+// 3.0.27-beta.52 (TestHD 22.12: a line across the far sea, darker over it): how much of the sky's rays (shafts_ps) lies
+// before a thing `distance` off in the 3D view - whole to `from`, ever less on to `to`, there as little as the sky's
+// own (kRaysSky): the sea past its bed's horizon and the land's end against the painted land have one share on both
+// sides. `horizon` where the land's own lies (own_ground::Bend::horizon), or the haze is whole; 0 (the game's own
+// view): none of it, the whole at any distance
+constexpr float kRaysSky = 0.3f;
+struct RaysFade {
+    float from = 0.0f, to = 0.0f;  // to 0: none
+};
+RaysFade raysFade(float horizon);
+float raysShare(float distance, const RaysFade& f);
 Sky skyOf(float night, bool vault);
 // 3.0.20-beta.49: the open sky's parts as one number for the shaders (skyAlong): 1 the stars, 2 the moon, 4 the
 // dawn's and the dusk's glow ([view3d] stars, moon, dawn)

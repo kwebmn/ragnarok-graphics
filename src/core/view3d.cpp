@@ -669,6 +669,17 @@ float hazeReach(float skyReach, float sight) {
     return std::max(std::min(skyReach, sight - kHazeWholePast), kHazeWholePast);
 }
 
+RaysFade raysFade(float horizon) {
+    if (!(horizon > 0.0f)) return {};
+    return {0.45f * horizon, 0.85f * horizon};
+}
+
+float raysShare(float distance, const RaysFade& f) {
+    if (!(f.to > f.from)) return 1.0f;
+    const float t = std::clamp((distance - f.from) / (f.to - f.from), 0.0f, 1.0f);
+    return t >= 1.0f ? kRaysSky : 1.0f + (kRaysSky - 1.0f) * t * t * (3.0f - 2.0f * t);
+}
+
 Ranges rangesFor(bool wanted, bool outdoors, bool hung, bool sea, bool sand, bool snow) {
     if (!wanted || !outdoors || hung) return Ranges::None;
     if (sea) return Ranges::Low;

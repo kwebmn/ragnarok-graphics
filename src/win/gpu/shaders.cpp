@@ -1406,17 +1406,24 @@ float2 waveSlopeLimited(float2 p, float t, float fw) {
     return g;
 }
 
-// 0.21, light on the bed: where the moving surface focuses the sun (its height field concave), bright and narrow.
-float causticAt(float2 p, float t) {
-    const float2 dir[4] = {float2(0.83, 0.56), float2(-0.37, 0.93), float2(-0.95, -0.31), float2(0.45, -0.89)};
-    const float len[4] = {8.7, 6.1, 4.4, 3.2};
-    const float speed[4] = {1.3, 1.1, 0.9, 0.8};
-    float focus = 0.0;
-    [unroll] for (int k = 0; k < 4; ++k) {
-        float w = 6.2831853 / len[k];
-        focus += sin(w * (dot(dir[k], p) - speed[k] * t));
+// 0.21, light on the bed: where the moving surface focuses the sun. 3.0.27-beta.52 (core light_patterns::bedLight; the
+// four waves of causticAt repeated every 35 - a lattice of dots): a net of bright lines - six waves a golden turn
+// apart, the lines where they or their quarter turns cancel out; past two units a pixel its mean alone
+float bedLight(float2 p, float t, float pixel) {
+    const float2 dir[6] = {float2(0.8253, 0.5646), float2(-0.9900, 0.1412), float2(0.6346, -0.7728),
+                           float2(0.0541, 0.9985), float2(-0.7144, -0.6998), float2(0.9994, 0.0334)};
+    const float len[6] = {13.1, 10.7, 8.9, 7.3, 6.1, 5.3};
+    const float speed[6] = {1.3, 1.15, 1.0, 0.95, 0.85, 0.8};
+    p.x += 4.0 * sin(p.y / 25.0 + 0.3 * t);
+    p.y += 4.0 * sin(p.x / 30.0 - 0.25 * t + 1.0);
+    float2 sum = float2(0.0, 0.0);
+    [unroll] for (int k = 0; k < 6; ++k) {
+        float a = 6.2831853 / len[k] * (dot(dir[k], p) - speed[k] * t) + 1.7 * float(k);
+        sum += float2(sin(a), cos(a));
     }
-    return pow(saturate(focus * 0.25 + 0.5), 7.0) * 2.5;
+    float bright = max(1.0 - sqrt(abs(sum.x * sum.y)) / 2.6, 0.0);
+    bright *= bright;
+    return lerp(1.92 * bright * bright, 0.4, smoothstep(0.5, 2.0, pixel));
 }
 
 float hash12(float2 p) {
@@ -1608,6 +1615,60 @@ void hzLightFor(float night, float rise, out float3 sun, out float3 ambient) {
     ambient = lerp(ambient, warmAmbient, 0.5 * low);
     sun *= hzSmooth(-0.02, 0.10, rise);
 }
+// 0.63, night, and the light of the time: a colour of the world as it is drawn by day, in it (night_ps the whole
+// picture; 3.0.27-beta.52: and the land painted on the horizon, skyPanorama - one light on both sides of the drawn
+// land's end). core night_look::Look: `tint` the time of day's (0.74) and the region's (0.79), `saturation` less one,
+// `cool` and `winter` the winter's, `flash` a lightning's, `deep`, `moonlight`, the moon's `beam` there (0-1) and its
+// `lift`, `amount` how much of the night (0-1)
+float3 nightOf(float3 c, float3 tint, float saturation, float3 cool, float winter, float flash, float deep,
+               float moonlight, float beam, float lift, float amount) {
+    c *= tint;
+    float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = max(lerp(float3(grey, grey, grey), c, 1.0 + saturation), 0.0);
+    // 3.0.25-beta.16 (the desktop check 10.12: the white snow lilac-blue, Geffen's past Lutie's own): the winter's cool
+    // look (`cool` its tint less one, core seasons::coolOf - was in the tint's for all alike) whole in the shade,
+    // half on the light: the snow's white stays white
+    float lumCool = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c *= 1.0 + cool * lerp(1.0, 0.5, smoothstep(0.55, 0.9, lumCool));
+    // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's - the shades a
+    // little lilac, the light a touch cooler and brighter, softer than Lutie's own (`winter` its strength 0-1: the
+    // snow lying, core seasons::winterLightOf). The snow's own shade (0.6-0.8) on the lilac side, its light not
+    if (winter > 0.0) {
+        float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
+        float3 shadeTint = lerp(float3(1.0, 1.0, 1.0), float3(0.86, 0.85, 1.0), 0.6 * winter);
+        float3 lightTint = lerp(float3(1.0, 1.0, 1.0), float3(1.02, 1.02, 1.03), 0.6 * winter);
+        c *= lerp(shadeTint, lightTint, smoothstep(0.55, 0.9, lum));
+    }
+    c += (c * 1.3 + float3(0.10, 0.11, 0.15)) * flash;  // 0.80: a flash of lightning
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
+    float sat = (hi - lo) / max(hi, 1e-3);
+    // 2.7.57 (R-ZPEV4V, the guild emblems on the flags grey at night; the user: «днём всё хорошо ... надо как-то
+    // продумать, чтобы не портились так сильно картинки»): a vivid colour - an emblem, a flag, a dress, a flower -
+    // keeps its hue in the dark (85 % of its colour under a pale silver), darkened as all is; the dull ground, stone
+    // and walls as before
+    float vivid = smoothstep(0.35, 0.75, sat) * smoothstep(0.08, 0.2, hi);
+    // 2.7.16: deeper past the whole night (`deep` 0-1, «Глибока ніч»): 45 % of the light down to 25 % (2.7.17, the
+    // user's choice: 16 % was black)
+    float3 night = lerp(float3(l, l, l), c, lerp(0.55, 0.85, vivid)) *
+                   lerp(float3(0.55, 0.68, 1.0), float3(0.80, 0.85, 1.0), vivid) *
+                   lerp(0.45, 0.25, saturate(deep));
+    // 2.7.18, moonlight (`moonlight` its strength, 0-2). 2.7.19 (the user: «луна должна светить и карта должна быть
+    // яркой от лунного света», 2.7.18's about 30 % of the day's light «не играбельно»): the night's main light - the
+    // map bright under it, silver-blue and muted, about 60 % of the day's light (the deep night's about 53 %); never
+    // darker than the night without it, nor brighter than the day
+    // 2.7.47 (the user: «хотелось бы, чтобы ... в лунном луче цвета нормальными становились»): in a beam's middle the
+    // colours come back - 60 % of them, not 35 %, and the silver less blue (as bright: its luminance kept)
+    float3 silver = lerp(float3(0.62, 0.74, 1.0), float3(0.662, 0.740, 0.871), beam);
+    float3 moon = lerp(float3(l, l, l), c, lerp(0.35 + 0.25 * beam, 0.85, vivid)) *
+                  lerp(silver, float3(0.85, 0.90, 1.0), vivid) * lerp(0.82, 0.72, saturate(deep)) * moonlight * lift;
+    night = min(max(night, moon), max(c, float3(l, l, l)));
+    // 2.7.17: what stays bright is a light - a fire's, a lamp's, a spell's colour - not a white flower, pale hair or
+    // stone: under «Глибока ніч» the meadow's flowers stood out of the dark as stars on the ground
+    float keep = smoothstep(0.72, 0.97, l) * smoothstep(0.12, 0.35, sat);
+    return lerp(c, lerp(night, c, keep), amount);
+}
+
 // The panorama over the sky along dir (the world's, y down), its land lit by the night and the map's sun, its feet
 // into the horizon's colour by the baked haze, faded in by `fade` once its bake is done; 3.0.22-beta.15 `sunMoves`
 // (view3d::kSunMovesPart): the sun under the horizon, the moon opposite it lights the land; 3.0.24-beta.82 (the desktop
@@ -1639,9 +1700,10 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float sea = smoothstep(1.2, 1.8, dot(n.xz, n.xz));
     n.xz *= 1.0 - sea;
     n.y = sqrt(saturate(1.0 - n.x * n.x - n.z * n.z));
-    // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the
-    // climates' own snow (core horizon), the steep rock as it is: no green land past a white map's edge
-    albedo = lerp(albedo, float3(0.92, 0.94, 0.98), winter * smoothstep(0.55, 0.85, n.y) * (1.0 - sea));
+    // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the drawn
+    // land's own (3.0.27-beta.52: ground_life_ps's in the light, linear), the steep rock as it is: no green land past
+    // a white map's edge
+    albedo = lerp(albedo, float3(0.8525, 0.8830, 0.9099), winter * smoothstep(0.55, 0.85, n.y) * (1.0 - sea));
     bool sunKnown = dot(toSun, toSun) > 0.25;
     float3 light = sunMoves && toSun.y > 0.0 ? -toSun : toSun;  // core view3d::lightWay
     float3 toward = sunKnown ? normalize(float3(light.x, -light.y, light.z)) : normalize(float3(0.5, 0.7, 0.5));
@@ -1650,12 +1712,24 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     // 3.0.24-beta.59 (R-3G7PXB: the real horizon's walls in shade near black, navy): the shade's light the sky's blue
     // and a share of the sun's thrown back, the walls lit as the ground - a wall in shade about a third of one in the
     // sun, as the game's own (tools/real_horizon_preview's twin)
+    // 3.0.27-beta.52 (ra_fild02's west, TestHD 22.12: a band of land paler than the drawn land before it, (231, 220,
+    // 181) over (207, 173, 97)): the texels are what the drawn level land shows - it goes through no curve of light: a
+    // slope by its share of the level land's light (core horizon::reliefOf, landShown), then all in the light of the
+    // time as the drawn world is (nightOf - core night_look::Look in the places the open sky leaves free: skyNightTo)
     float3 fill = ambient * (0.75 + 0.25 * n.y) + sun * 0.18;
-    float3 lit = albedo * (fill + sun * max(dot(n, toward), 0.0) * saturate(detail.b));
+    float3 level = max(ambient + sun * (0.18 + max(toward.y, 0.0)), 1e-4);
+    float3 relief = min((fill + sun * max(dot(n, toward), 0.0) * saturate(detail.b)) / level, 1.25);
+    float3 land = pow(saturate(albedo * relief), 1.0 / 2.2);
     // 3.0.22-beta.16 (R-PTSZNW «горы в небе»): hazed into the air a shade darker and bluer than the sky at the horizon
     // (core horizon::airOf) - into the sky's own colour the land's feet were lost in it, its peaks hung in the sky
-    float3 own = lerp(hzDisplay(lit), sky * 0.92, 0.55 * sea);
-    own = lerp(own, dot(own, float3(0.299, 0.587, 0.114)) * float3(0.92, 0.96, 1.0), 0.45 * winter * sea);
+    // the sea's texels (core realhz::waterBody) are half its picture as the day's light shows it; the sky's its sheen
+    float3 daySun, dayAmbient;
+    hzLightAt(0.0, daySun, dayAmbient);
+    float3 water = lerp(hzDisplay(albedo * (dayAmbient + daySun * 0.88)), sky * 0.92, 0.55);
+    water = lerp(water, dot(water, float3(0.299, 0.587, 0.114)) * float3(0.92, 0.96, 1.0), 0.45 * winter);
+    float3 own = nightOf(lerp(land, water, sea), float3(asfloat(stage0.x), asfloat(stage0.y), asfloat(stage1.x)),
+                         uiPixels.w, float3(holeH, holeZ, holeG), holeUy, 0.0, footprint, twinH, 0.0, 1.0,
+                         sourceClamp.w);
     float3 shown = lerp(own, horizon * float3(0.80, 0.86, 0.94), saturate(detail.a));
     return lerp(sky, shown, cover * fade);
 }
@@ -1944,7 +2018,8 @@ float4 water(WaterIn i) {
         float3 ray = normalize(i.world - eye);
         float2 bedXz = i.world.xz + ray.xz * (path / max(dot(ray, float3(r6, r7, r8)), 0.2));
         float shallow = exp(-path * lerp(0.3, 0.05, twinY));
-        if ((life & 32) != 0) bed *= 1.0 + causticAt(bedXz, t) * shallow * waves;
+        [branch] if ((life & 32) != 0 && shallow * waves > 0.004)
+            bed *= 1.0 + bedLight(bedXz, t, fw) * shallow * waves;
     } else {
         bed = sceneColor.Load(int3(px, 0)).rgb;  // the place's light below
         path = thick;
@@ -2227,48 +2302,47 @@ float moonBeam(float2 g, float t) {
     return band * gap;
 }
 
+// 3.0.27-beta.52 (core light_patterns::moonGlade; the 3D view by night: moonBeam's rows a lattice of light tiles on the
+// land and the sea to the horizon): in the 3D view the moonlight through the clouds in patches no two alike, drawn out
+// the same slanting way
+float moonGlade(float2 g, float t) {
+    float2 p = float2(dot(g, float2(0.7071, 0.7071)) / 105.0 + t * 0.017,
+                      dot(g, float2(-0.7071, 0.7071)) / 300.0 - t * 0.0056);
+    return smoothstep(0.49, 0.75, 0.65 * valueNoise(p) + 0.35 * valueNoise(p * 2.03 + float2(1.7, -0.9)));
+}
+
+// 3.0.27-beta.52 (core own_ground::meetsSea): whether the way `dir` from the eye (the world's, down +y) meets the sea
+// drawn past the land - at `level`, out to `reach` from the map's middle, bent past `start` by k - before the sea's
+// own horizon
+bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
+    float over = level - r10;
+    if (over <= 0.0 || dir.y <= 0.0) return false;
+    float run = max(length(dir.xz), 1e-5 * dir.y);
+    float2 side = float2(dir.x > 0.0 ? 1.0 : -1.0, dir.z > 0.0 ? 1.0 : -1.0);
+    float2 to = (side * reach - float2(r9, r11)) / (side * max(abs(dir.xz / run), 1e-5));  // the frame's end
+    float end = min(to.x, to.y);
+    if (k > 0.0) end = min(end, sqrt(start * start + over / k));
+    if (end <= 0.0) return false;
+    float past = max(end - start, 0.0);
+    return dir.y / run * end > over + k * past * past;
+}
+
 // 0.63, night: the world from its copy (t2) darker and colder - the bright stays (a fire, a lamp, a spark), and the
 // torches' light (after this) shines out of it. sharpen how much (0-1). 0.74: first the time of day's light (twinX,
 // twinY, twinW: its tint, 1 none); 0.79: and the region's look - its tint in that too, its saturation 1 + sourceRect.w.
 float4 night_ps(PresentOut i) : SV_Target {
-    // 3.0.20-beta.48: the 3D view's sky laid before the night (fogColor.x 1) has its own night - left as it is
-    if (fogColor.x > 0.5 && sceneDepth.Load(int3(int2(i.pos.xy), 0)) >= 0.99999)
-        return float4(sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb, 1.0);
-    float3 c = sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb * float3(twinX, twinY, twinW);
-    float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
-    c = max(lerp(float3(grey, grey, grey), c, 1.0 + sourceRect.w), 0.0);
-    // 3.0.25-beta.16 (the desktop check 10.12: the white snow lilac-blue, Geffen's past Lutie's own): the winter's cool
-    // look (sourceClamp.xyz its tint less one, core seasons::coolOf - was in twin's for all alike) whole in the shade,
-    // half on the light: the snow's white stays white
-    float lumCool = dot(c, float3(0.2126, 0.7152, 0.0722));
-    c *= 1.0 + sourceClamp.xyz * lerp(1.0, 0.5, smoothstep(0.55, 0.9, lumCool));
-    // 3.0.25-beta.15 (the owner 10.12, the winter page's 6 «сразу»): the winter's light as Lutie's - the shades a
-    // little lilac, the light a touch cooler and brighter, softer than Lutie's own (fogColor.y its strength 0-1: the
-    // snow lying, core seasons::winterLightOf). The snow's own shade (0.6-0.8) on the lilac side, its light not
-    if (fogColor.y > 0.0) {
-        float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-        float3 shadeTint = lerp(float3(1.0, 1.0, 1.0), float3(0.86, 0.85, 1.0), 0.6 * fogColor.y);
-        float3 lightTint = lerp(float3(1.0, 1.0, 1.0), float3(1.02, 1.02, 1.03), 0.6 * fogColor.y);
-        c *= lerp(shadeTint, lightTint, smoothstep(0.55, 0.9, lum));
+    // 3.0.20-beta.48: the 3D view's sky laid before the night (fogColor.x 1) has its own night - left as it is.
+    // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX its level,
+    // holeY and holeH how far out, holeZ and holeG the far bend's start and k): the night over it as over the rest
+    [branch] if (fogColor.x > 0.5) {
+        bool bare = sceneDepth.Load(int3(int2(i.pos.xy), 0)) >= 0.99999;
+        [branch] if (bare && fogColor.z > 0.5) {
+            float3 v = viewFromZ(int2(i.pos.xy), 1.0);
+            float3 dir = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8);
+            bare = !meetsSea(dir, holeX, float2(holeY, holeH), holeZ, holeG);
+        }
+        if (bare) return float4(sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb, 1.0);
     }
-    c += (c * 1.3 + float3(0.10, 0.11, 0.15)) * sourceRect.x;  // 0.80: a flash of lightning
-    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
-    float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
-    float sat = (hi - lo) / max(hi, 1e-3);
-    // 2.7.57 (R-ZPEV4V, the guild emblems on the flags grey at night; the user: «днём всё хорошо ... надо как-то
-    // продумать, чтобы не портились так сильно картинки»): a vivid colour - an emblem, a flag, a dress, a flower -
-    // keeps its hue in the dark (85 % of its colour under a pale silver), darkened as all is; the dull ground, stone
-    // and walls as before
-    float vivid = smoothstep(0.35, 0.75, sat) * smoothstep(0.08, 0.2, hi);
-    // 2.7.16: deeper past the whole night (footprint 0-1, «Глибока ніч»): 45 % of the light down to 25 % (2.7.17, the
-    // user's choice: 16 % was black)
-    float3 night = lerp(float3(l, l, l), c, lerp(0.55, 0.85, vivid)) *
-                   lerp(float3(0.55, 0.68, 1.0), float3(0.80, 0.85, 1.0), vivid) *
-                   lerp(0.45, 0.25, saturate(footprint));
-    // 2.7.18, moonlight (twinH its strength, 0-2). 2.7.19 (the user: «луна должна светить и карта должна быть яркой
-    // от лунного света», 2.7.18's about 30 % of the day's light «не играбельно»): the night's main light - the map
-    // bright under it, silver-blue and muted, about 60 % of the day's light (the deep night's about 53 %); never
-    // darker than the night without it, nor brighter than the day
     // 2.7.20: the moon's beams where the map is drawn (sourceRect.y their strength, 0-1; sourceRect.z the time; the
     // depth t3, the view's place in the world r0-r11): 1.56 times the moonlight in them, 0.86 between - the map as
     // bright as before on the whole (a fifth of it in the beams)
@@ -2276,23 +2350,20 @@ float4 night_ps(PresentOut i) : SV_Target {
     if (sourceRect.y > 0.0) {
         float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
         if (raw < 0.99999) {
-            float3 v = viewFrom(int2(i.pos.xy), raw);
+            // 3.0.27-beta.52: in the 3D view moonGlade, none far off (core light_patterns::moonGladeShare), the far
+            // land where it lies (viewDepth had all of it past 1500 on one wall: upright stripes along the horizon)
+            bool wide = fogColor.x > 0.5;
+            float3 v = viewFromZ(int2(i.pos.xy), wide ? bedDepth(raw) : viewDepth(raw));
             float3 w =
                 v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
-            beam = sourceRect.y * moonBeam(w.xz, sourceRect.z);
-            lift = 1.0 + 0.7 * beam - 0.14 * sourceRect.y;
+            float share = sourceRect.y * (wide ? 1.0 - smoothstep(600.0, 2000.0, length(v)) : 1.0);
+            [branch] if (share > 0.0)
+                beam = share * (wide ? moonGlade(w.xz, sourceRect.z) : moonBeam(w.xz, sourceRect.z));
+            lift = 1.0 + 0.7 * beam - 0.14 * share;
         }
     }
-    // 2.7.47 (the user: «хотелось бы, чтобы ... в лунном луче цвета нормальными становились»): in a beam's middle the
-    // colours come back - 60 % of them, not 35 %, and the silver less blue (as bright: its luminance kept)
-    float3 tint = lerp(float3(0.62, 0.74, 1.0), float3(0.662, 0.740, 0.871), beam);
-    float3 moon = lerp(float3(l, l, l), c, lerp(0.35 + 0.25 * beam, 0.85, vivid)) *
-                  lerp(tint, float3(0.85, 0.90, 1.0), vivid) * lerp(0.82, 0.72, saturate(footprint)) * twinH * lift;
-    night = min(max(night, moon), max(c, float3(l, l, l)));
-    // 2.7.17: what stays bright is a light - a fire's, a lamp's, a spell's colour - not a white flower, pale hair or
-    // stone: under «Глибока ніч» the meadow's flowers stood out of the dark as stars on the ground
-    float keep = smoothstep(0.72, 0.97, l) * smoothstep(0.12, 0.35, sat);
-    return float4(lerp(c, lerp(night, c, keep), sharpen), 1.0);
+    return float4(nightOf(sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb, float3(twinX, twinY, twinW), sourceRect.w,
+                          sourceClamp.xyz, fogColor.y, sourceRect.x, footprint, twinH, beam, lift, sharpen), 1.0);
 }
 
 // 0.78, bloom (ao.cpp applyBloom): the picture's bright parts at a quarter of its size - over footprint, the brighter
@@ -5452,7 +5523,7 @@ float4 shafts_ps(PresentOut i) : SV_Target {
     float raw = sceneDepth.Load(int3(wp, 0));
     float2 g = (float2(wp) - float2(jitterX, jitterY)) / scale;
     float3 dir = normalize(float3((g.x - cx) / f0, (g.y - cy) / f1, 1.0));
-    float far = raw >= 0.99999 ? 1e4 : length(viewAt(wp));
+    float far = raw >= 0.99999 ? 1e4 : length(viewFromZ(wp, bedDepth(raw)));
     float3 sum = float3(0.0, 0.0, 0.0);
     int count = int(footprint);
     [loop] for (int k = 0; k < count; ++k) {
@@ -5478,7 +5549,11 @@ float4 shafts_ps(PresentOut i) : SV_Target {
             rays += (sceneDepth.Load(int3(clamp(int2(q), int2(0, 0), last), 0)) >= 0.99999 ? 1.0 : 0.0) * decay;
             decay *= 0.94;
         }
-        sum += sourceRect.z * float3(1.0, 0.93, 0.78) * (rays / 24.0 * twinY * (raw >= 0.99999 ? 0.3 : 1.0));
+        // 3.0.27-beta.52 (core view3d::raysShare): in the 3D view (holeY over 0) ever less of them before what is far,
+        // by the land's horizon as little as before the sky - the sea past its bed's horizon has nothing drawn under it
+        // and stood a third as light as the sea before it, a line across the sea
+        float share = raw >= 0.99999 ? 0.3 : holeY > 0.0 ? lerp(1.0, 0.3, smoothstep(holeX, holeY, far)) : 1.0;
+        sum += sourceRect.z * float3(1.0, 0.93, 0.78) * (rays / 24.0 * twinY * share);
     }
     if (dot(sum, sum) < 1e-6) discard;
     return float4(sum, 1.0);

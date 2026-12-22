@@ -112,21 +112,20 @@ horizon::Rgb seen(const realhz::Strip& s, const float d[3], const Day& day, floa
     const float sea = mark * mark * (3.0f - 2.0f * mark);
     n[0] *= 1.0f - sea, n[2] *= 1.0f - sea;
     n[1] = std::sqrt(std::clamp(1.0f - n[0] * n[0] - n[2] * n[2], 0.0f, 1.0f));
-    const horizon::LightSet l = horizon::lightAt(0.0f, day.toSun[1]);
-    const float ndl = std::max(0.0f, n[0] * day.toSun[0] + n[1] * day.toSun[1] + n[2] * day.toSun[2]) *
-                      std::clamp(detail[2] / colour[3], 0.0f, 1.0f);
-    // 3.0.24-beta.59: the shade's light - the sky's blue and a share of the sun's (its light thrown back), the walls
-    // as lit as the ground: a wall in shadow about a third of one in the sun, as the game's own (skyPanorama's twin)
-    const float amb = 0.75f + 0.25f * n[1];
-    const float al[3] = {colour[0] / colour[3], colour[1] / colour[3], colour[2] / colour[3]};
-    const horizon::Rgb fill{l.ambient.r * amb + l.sun.r * 0.18f, l.ambient.g * amb + l.sun.g * 0.18f,
-                            l.ambient.b * amb + l.sun.b * 0.18f};
-    const horizon::Rgb lit{al[0] * (fill.r + l.sun.r * ndl), al[1] * (fill.g + l.sun.g * ndl),
-                           al[2] * (fill.b + l.sun.b * ndl)};
+    // 3.0.27-beta.52: the land by its share of the level land's light (its texels are what that shows by day: no
+    // curve), the sea by the day's light through the curve (skyPanorama's twin)
+    const horizon::Rgb al{colour[0] / colour[3], colour[1] / colour[3], colour[2] / colour[3]};
+    const horizon::Rgb ground = horizon::landShown(
+        al, horizon::reliefOf(0.0f, {n[0], n[1], n[2]}, {day.toSun[0], day.toSun[1], day.toSun[2]},
+                              std::clamp(detail[2] / colour[3], 0.0f, 1.0f)));
+    const horizon::LightSet l = horizon::lightAt(0.0f);
+    const horizon::Rgb water = mixed(horizon::toDisplay({al.r * (l.ambient.r + l.sun.r * 0.88f),
+                                                         al.g * (l.ambient.g + l.sun.g * 0.88f),
+                                                         al.b * (l.ambient.b + l.sun.b * 0.88f)}),
+                                     {sky.r * 0.92f, sky.g * 0.92f, sky.b * 0.92f}, 0.55f);
     const view3d::Sky vs = view3d::skyOf(0.0f, false);
     const horizon::Rgb air{vs.horizon[0] * 0.80f, vs.horizon[1] * 0.86f, vs.horizon[2] * 0.94f};
-    const horizon::Rgb own =
-        mixed(horizon::toDisplay(lit), {sky.r * 0.92f, sky.g * 0.92f, sky.b * 0.92f}, 0.55f * sea);
+    const horizon::Rgb own = mixed(ground, water, sea);
     const horizon::Rgb land = mixed(own, air, std::clamp(detail[3] / colour[3], 0.0f, 1.0f));
     return mixed(sky, land, cover);
 }

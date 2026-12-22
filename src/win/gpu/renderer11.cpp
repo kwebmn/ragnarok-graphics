@@ -3098,6 +3098,15 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
         Sleep(15);  // the window is covered: Present does not wait for vblank
 }
 
+// 3.0.27-beta.52 (as Direct3D 12's, ao.cpp): the light of the time (core night_look) - 3.0.25-beta.16: the winter's
+// cool look less in a cold region
+night_look::Look Renderer11::nightLookNow() const {
+    const region_look::Look look = region_look::of(map_, effects_.regionLooks ? effects_.regionLooksStrength : 0);
+    const seasons::Cool cool =
+        coolWanted() ? seasons::coolOf(year_.snow, seasons::winterRoomOf(look.tint)) : seasons::Cool{};
+    return night_look::of(effects_, look, cool, winterLight());
+}
+
 // 0.59: the Effects page's colours on Direct3D 11 - grade_ps from a copy of the picture into it, RGB only (as
 // Direct3D 12's Impl::applyGrade).
 void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its strength now
@@ -3108,19 +3117,12 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     // 2.5.21: the region's look only when it changes the picture - with region_looks off this was a pass for nothing
     // on every map of a region, and with super-light's 16-bit world (no copy of it into scene_) a black world
     // 3.0.25-beta.5 (the seasons page's 19): and the winter's cool look while the snow lies
-    // 3.0.25-beta.16: less in a cold region, its tint to night_ps apart (as Direct3D 12's, ao.cpp)
-    const seasons::Cool cool =
-        coolWanted() ? seasons::coolOf(year_.snow, seasons::winterRoomOf(look.tint)) : seasons::Cool{};
     if ((!night && !day && !region_look::changes(look) && !coolWanted() && winterLight() <= 0.0f) || !nightPs_ ||
         !target_.texture)
         return;
     Constants c{};
-    c.sharpen = night ? float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f : 0.0f;
-    c.footprint = float(std::clamp(effects_.nightNow - 100, 0, 100)) / 100.0f;  // 2.7.16: «Глибока ніч»
-    c.twin[3] = effects_.moonLight ? float(std::clamp(effects_.moonStrength, 0, 200)) / 100.0f : 0.0f;  // 2.7.18
-    const daylight::Light light = daylight::at(day ? effects_.dayNow : -1);  // 0.74: the time of day's tint
-    for (int k = 0; k < 3; ++k) c.twin[k] = light.tint[k] * look.tint[k];  // 0.79: and the region's
-    c.sourceRect[3] = look.saturation * cool.saturation - 1.0f;
+    const night_look::Look now = nightLookNow();
+    nightTo(c, now);
     c.uiPixels[0] = float(target_.width);
     c.uiPixels[1] = float(target_.height);
     // 2.7.20: the moon's beams (ao.cpp's applyNight) - night_ps by the depth, kept to the map
@@ -3143,8 +3145,8 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     // 3.0.20-beta.48: the 3D view's sky is in the picture already - night_ps leaves it (after the look is kept)
     const bool skyLaid = skyFillDone_ && camera::wideView() && depthViews();
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;
-    c.fogColor[1] = winterLight();  // 3.0.25-beta.15: Lutie's winter light
-    for (int k = 0; k < 3; ++k) c.sourceClamp[k] = cool.tint[k] - 1.0f;  // 3.0.25-beta.16: the cool look's
+    c.fogColor[1] = now.winterLight;  // 3.0.25-beta.15: Lutie's winter light
+    std::copy(now.cool, now.cool + 3, c.sourceClamp);  // 3.0.25-beta.16: the cool look's
     worldPass(nightPs_, c, 2, 0, beams || skyLaid ? depthSrv_ : nullptr);  // the copy just made
 }
 
@@ -4720,6 +4722,11 @@ void Renderer11::applyShafts() {
     c.sourceRect[2] = 1.0f;
     c.twin[2] = float(skillAirFirst_);  // 2.7.36: the skills' lights, a third of the glow (haze.cpp)
     c.twin[3] = float(skillAirEnd_);
+    if (camera::wideView()) {  // 3.0.27-beta.52: less of the rays before what is far (as Direct3D 12's; no bend here)
+        const view3d::RaysFade fade = view3d::raysFade(camera::sightNow());
+        c.hole[0] = fade.from;
+        c.hole[1] = fade.to;
+    }
     // 2.5.7: at half the size into a target of its own (a quarter of the rays' depth reads), added over smoothly
     const int hw = std::max(1, (w + 1) / 2), hh = std::max(1, (h + 1) / 2);
     if (shafts_.width != hw || shafts_.height != hh) {
@@ -5020,6 +5027,7 @@ void Renderer11::skyPass(bool fill) {
         t0 = horizon_[1].srv;
         c.uiPixels[2] = float(skyPartsNow() | view3d::kPanoramaPart);
         c.hole[0] = horizonFade_;
+        skyNightTo(c, nightLookNow());  // 3.0.27-beta.52: its land in the light of the time
     }
     worldPass(fill ? sky3dPs_ : sky3dHazePs_, c, false, 1, depthSrv_, t0, t1);
 }

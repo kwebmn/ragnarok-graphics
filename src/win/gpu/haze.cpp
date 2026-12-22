@@ -271,6 +271,7 @@ bool Renderer::Impl::skyPass(bool fill) {
         // 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the strip floated over a band of sky): the
         // strip down by how far under the eye's level the bent land's horizon lies, its feet on it
         c.hole[1] = own_ground::bendDip(farBend);
+        skyNightTo(c, nightLookNow());  // 3.0.27-beta.52: its land in the light of the time, as the drawn (night_ps)
     }
     return worldPass(pso, w, h, c, t0, true, t1);
 }
@@ -562,6 +563,14 @@ bool Renderer::Impl::applyShafts() {
     c.sourceRect[3] = 2.0f;  // 2.5.7: a pixel for the world's two by two
     c.twin[2] = float(skillAirFirst);  // 2.7.36: the skills' lights, a third of the glow
     c.twin[3] = float(skillAirEnd);
+    // 3.0.27-beta.52: in the 3D view ever less of the rays before what is far - by the land's horizon, or where the
+    // haze is whole, as little as before the sky (view3d::raysShare)
+    if (camera::wideView()) {
+        const float ends = std::max(camera::sightNow(), farReachDrawn() ? ownMostDepth() : 0.0f);
+        const view3d::RaysFade fade = view3d::raysFade(farBend.k > 0.0f ? farBend.horizon : ends);
+        c.hole[0] = fade.from;
+        c.hole[1] = fade.to;
+    }
     const UINT lights = torchDataSrv;
     transition(shaftsTarget, shaftsState, D3D12_RESOURCE_STATE_RENDER_TARGET);
     const float none[4] = {0.0f, 0.0f, 0.0f, 0.0f};

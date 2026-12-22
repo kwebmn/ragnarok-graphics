@@ -12,7 +12,6 @@
 #include "core/snowdrifts.hpp"
 #include "core/grass_card.hpp"
 #include "core/d3d7.hpp"
-#include "core/daylight.hpp"
 #include "core/game_camera.hpp"
 #include "core/lightning.hpp"
 #include "core/region_look.hpp"
@@ -259,6 +258,18 @@ bool Renderer::Impl::applyGrade() {
     return worldPass(gradePipelines[code], sceneWidth, sceneHeight, c, sceneColorSrv, true);
 }
 
+// 3.0.27-beta.52 (core night_look): the light of the time - the clock's night, its depth and moon (2.6.19, 2.7.16,
+// 2.7.18), the time of day's tint (0.74), the region's look (0.79), the winter's
+night_look::Look Renderer::Impl::nightLookNow() const {
+    const region_look::Look look = region_look::of(mapName, effects.regionLooks ? effects.regionLooksStrength : 0);
+    // 3.0.25-beta.5 (the seasons page's 19): the winter's cool look while the snow lies. 3.0.25-beta.16 (the desktop
+    // check 10.12: the white snow lilac-blue, Geffen's past Lutie's own): less where the region's own look is cold
+    // (seasons::winterRoomOf), its tint to night_ps apart - whole in the shade, half on the snow's light
+    const seasons::Cool cool =
+        coolWanted() ? seasons::coolOf(mapYear.snow, seasons::winterRoomOf(look.tint)) : seasons::Cool{};
+    return night_look::of(effects, look, cool, winterLight());
+}
+
 // 0.63: the night (night_ps) - as the colours are made, from the picture's copy into it.
 bool Renderer::Impl::applyNight() {
     nightDone = true;
@@ -284,8 +295,11 @@ bool Renderer::Impl::applyNight() {
     // 3.0.20-beta.48: the 3D view's sky is in the picture already - night_ps leaves it (it has its own night)
     const bool skyLaid = skyFillDone && camera::wideView();
     if (!copySceneColor() || ((beams || skyLaid) && !copySceneDepth())) return false;
+    // 3.0.27-beta.52 (alb2trea by night: the sea by the horizon bluer than the sea before it): the sea past the last of
+    // its bed has nothing drawn under it, as the sky has - known by the eye's way (own_ground::meetsSea), the night's
+    const bool farSea = skyLaid && viewToWorldValid && waterLevelKnown && ownState.waterDrawn && ownState.seaPast;
     Constants c{};
-    if (beams) {
+    if (beams || farSea) {
         const camera::Projection proj = camera::projectionFor(gameWidth, gameHeight);
         const float pv[6] = {proj.f0, proj.f1, proj.cx, proj.cy, proj.nearZ, proj.farZ};
         std::copy(pv, pv + 6, c.projection);
@@ -295,21 +309,13 @@ bool Renderer::Impl::applyNight() {
             c.jitter[0] = jitter[0];
             c.jitter[1] = jitter[1];
         }
+    }
+    if (beams) {
         c.sourceRect[1] = 1.0f;
         c.sourceRect[2] = waterTime();
     }
-    c.sharpen = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;  // 2.6.19: the night always the clock's
-    c.footprint = float(std::clamp(effects.nightNow - 100, 0, 100)) / 100.0f;  // 2.7.16: «Глибока ніч»
-    c.twin[3] = effects.moonLight ? float(std::clamp(effects.moonStrength, 0, 200)) / 100.0f : 0.0f;  // 2.7.18
-    const daylight::Light day = daylight::at(effects.dayCycle ? effects.dayNow : -1);  // 0.74
-    const region_look::Look look = region_look::of(mapName, effects.regionLooks ? effects.regionLooksStrength : 0);
-    // 3.0.25-beta.5 (the seasons page's 19): the winter's cool look while the snow lies. 3.0.25-beta.16 (the desktop
-    // check 10.12: the white snow lilac-blue, Geffen's past Lutie's own): less where the region's own look is cold
-    // (seasons::winterRoomOf), its tint to night_ps apart - whole in the shade, half on the snow's light
-    const seasons::Cool cool =
-        coolWanted() ? seasons::coolOf(mapYear.snow, seasons::winterRoomOf(look.tint)) : seasons::Cool{};
-    for (int k = 0; k < 3; ++k) c.twin[k] = day.tint[k] * look.tint[k];  // 0.79: and the region's
-    c.sourceRect[3] = look.saturation * cool.saturation - 1.0f;
+    const night_look::Look look = nightLookNow();
+    nightTo(c, look);
     c.sourceRect[0] = flashNow();  // 0.80
     c.uiPixels[0] = float(sceneWidth);
     c.uiPixels[1] = float(sceneHeight);
@@ -318,8 +324,16 @@ bool Renderer::Impl::applyNight() {
     dayWanted = torchDue();
     nightLook = c;
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;  // after the look is kept: the lights' pass has other use for it
-    c.fogColor[1] = winterLight();          // 3.0.25-beta.15: Lutie's winter light
-    for (int k = 0; k < 3; ++k) c.sourceClamp[k] = cool.tint[k] - 1.0f;  // 3.0.25-beta.16: the cool look's
+    c.fogColor[1] = look.winterLight;       // 3.0.25-beta.15: Lutie's winter light
+    std::copy(look.cool, look.cool + 3, c.sourceClamp);  // 3.0.25-beta.16: the cool look's
+    if (farSea) {
+        c.fogColor[2] = 1.0f;
+        c.hole[0] = waterLevel;
+        c.hole[1] = ownState.seaReach[0];
+        c.hole[2] = ownState.seaReach[1];
+        c.hole[3] = farBend.from;
+        c.hole[4] = farBend.k;
+    }
     return worldPass(nightPipelines[code], sceneWidth, sceneHeight, c, sceneColorSrv, true);
 }
 

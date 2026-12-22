@@ -73,8 +73,6 @@ void drawBand(Strip& s, const FarMesh& m, const std::vector<Projected>& p, float
             sampleA[k] = A0 * kSamples[k][0] + B0 * kSamples[k][1];
             sampleB[k] = A1 * kSamples[k][0] + B1 * kSamples[k][1];
         }
-        const float hazeA = 1.0f - std::exp(-pa->dist * haze), hazeB = 1.0f - std::exp(-pb->dist * haze);
-        const float hazeC = 1.0f - std::exp(-pc->dist * haze);
         for (int y = y0; y <= y1; ++y) {
             const float rowA = B0 * float(y) + C0, rowB = B1 * float(y) + C1;
             for (int x = x0; x <= x1; ++x) {
@@ -117,7 +115,7 @@ void drawBand(Strip& s, const FarMesh& m, const std::vector<Projected>& p, float
                 light[0] = sea ? 255 : byteOf(nx * 0.5f + 0.5f);
                 light[1] = sea ? 255 : byteOf(nz * 0.5f + 0.5f);
                 light[2] = byteOf(wa * va.shadow + wb * vb.shadow + wc * vc.shadow);
-                light[3] = byteOf(wa * hazeA + wb * hazeB + wc * hazeC);
+                light[3] = byteOf(1.0f - std::exp(-std::max(dist - s.hazeFrom, 0.0f) * haze));
             }
         }
     }
@@ -141,6 +139,7 @@ void begin(Strip& s, int w, int h) {
     s.depth.assign(size_t(s.w) * size_t(s.h), std::numeric_limits<float>::infinity());
     s.cover.assign(size_t(s.w) * size_t(s.h), 0);
     std::fill(s.lit, s.lit + 3, 1.0f);
+    s.hazeFrom = 0.0f;
 }
 
 void draw(Strip& s, const FarMesh& m, float eyeY, float haze, const ParallelFor& run,

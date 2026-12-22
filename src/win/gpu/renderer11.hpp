@@ -357,6 +357,7 @@ private:
     seasons::Look yearShown() const;  // the year with the scheduled snowfall's snow on it (item 5)
     bool coolWanted() const;          // item 19
     float winterLight() const;        // 3.0.25-beta.15: Lutie's light, as Direct3D 12's
+    night_look::Look nightLookNow() const;  // 3.0.27-beta.52: the light of the time, as Direct3D 12's
     float winterSky() const;          // item 17 (0-1)
     float iceNow() const;             // item 12 (0-1)
     float winterSeaNow() const;       // item 14 (0-1)

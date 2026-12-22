@@ -293,6 +293,35 @@ TEST(horizon_light_by_the_height_of_its_source) {
     CHECK(moon.sun.b == night.sun.b);  // a high moon's light the night's as it was
 }
 
+// 3.0.27-beta.52 (ra_fild02's west, TestHD 22.12: the painted land over the drawn land's end pale, (231, 220, 181) over
+// (207, 173, 97) - its colours through the tone curve, the drawn world's none): the painted land's texels are what the
+// drawn level land shows; a slope has more or less of the level land's light, by the same light
+TEST(horizon_the_painted_land_as_the_drawn) {
+    const auto unit = [](float x, float y, float z) {
+        const float l = std::sqrt(x * x + y * y + z * z);
+        return horizon::Vec3{x / l, y / l, z / l};
+    };
+    const horizon::Vec3 up{0.0f, 1.0f, 0.0f};
+    for (const float night : {0.0f, 0.5f, 1.0f})
+        for (const float height : {0.1f, 0.7f, 2.0f}) {
+            const horizon::Vec3 toward = unit(0.5f, height, 0.5f);
+            const horizon::Rgb level = horizon::reliefOf(night, up, toward, 1.0f);
+            CHECK(std::fabs(level.r - 1.0f) < 1e-5f && std::fabs(level.g - 1.0f) < 1e-5f &&
+                  std::fabs(level.b - 1.0f) < 1e-5f);
+            const horizon::Rgb facing = horizon::reliefOf(night, toward, toward, 1.0f);
+            CHECK(facing.r >= 1.0f && facing.r <= horizon::kReliefMost && facing.b <= horizon::kReliefMost);
+        }
+    const horizon::Vec3 toward = unit(0.5f, 0.7f, 0.5f);
+    const horizon::Rgb away = horizon::reliefOf(0.0f, unit(-1.0f, 0.0f, -1.0f), toward, 1.0f);
+    CHECK(away.r > 0.15f && away.r < 0.4f && away.b > away.r);  // a wall in shade: a third of it, bluer
+    CHECK(horizon::reliefOf(0.0f, up, toward, 0.0f).r < 0.4f);  // in a painted shadow
+    // the texel's colour as shown: on level ground its own, no curve
+    const horizon::Rgb sand = horizon::landShown({144.0f / 255.0f, 98.0f / 255.0f, 41.0f / 255.0f}, {1.0f, 1.0f, 1.0f});
+    CHECK(std::fabs(sand.r - 0.771f) < 0.002f && std::fabs(sand.g - 0.647f) < 0.002f &&
+          std::fabs(sand.b - 0.436f) < 0.002f);
+    CHECK(horizon::landShown({0.9f, 0.9f, 0.9f}, {1.25f, 1.25f, 1.25f}).g == 1.0f);  // no more than white
+}
+
 // 3.0.22-beta.16 (the owner's R-PTSZNW «горы в небе», R-VT7R3Q, prt_fild08): far peaks capped with snow, not white
 // to their feet - the snow line at least 0.62 of the strip's roof that far off (white cones on the horizon read as
 // clouds); near, the climate's own line as before
