@@ -4,6 +4,7 @@
 
 #include "core/ground_way.hpp"
 #include "core/map_axes.hpp"
+#include "core/outdoors.hpp"
 #include "core/snowdrifts.hpp"
 #include "core/walk_path.hpp"
 #include "win/game_files.hpp"
@@ -52,13 +53,18 @@ std::shared_ptr<const TroddenWorker::Made> make(win::gamefiles::Reader& files, c
     auto made = std::make_shared<TroddenWorker::Made>();
     made->map = map;
     const bool roads = road.size() == cells.walk.size();
-    made->mask = trodden::build(cells, warps, roads ? road : std::vector<uint8_t>{});
-    made->texels = trodden::texels(made->mask, heights, roads ? road : std::vector<uint8_t>{});  // 3.0.25-beta.4
-    size_t trod = 0;
+    // 3.0.27-beta.51: of its cells not green the roads people tread (core trodden paintedRoads: none on a bare land)
+    const std::vector<uint8_t> trodden = roads ? trodden::paintedRoads(road, cells, town(map)) : std::vector<uint8_t>{};
+    made->mask = trodden::build(cells, warps, trodden);
+    made->texels = trodden::texels(made->mask, heights, roads ? road : std::vector<uint8_t>{}, &trodden);
+    size_t trod = 0, ofRoads = 0;
     for (uint8_t t : made->mask.tread) trod += t >= 64 ? 1 : 0;
-    LOG_INFO("trodden paths: %s - %zu warps joined, %zu of its %dx%d cells trodden%s, in %llu ms", map.c_str(),
-             warps.size(), trod, heights.w, heights.h, roads ? " (its painted roads kept to)" : "",
-             static_cast<unsigned long long>(GetTickCount64() - t0));
+    for (uint8_t r : trodden) ofRoads += r;
+    LOG_INFO("trodden paths: %s - %zu warps joined, %zu of its %dx%d cells trodden%s, in %llu ms; %zu cells of painted "
+             "roads%s", map.c_str(), warps.size(), trod, heights.w, heights.h,
+             roads && ofRoads ? " (its painted roads kept to)" : "",
+             static_cast<unsigned long long>(GetTickCount64() - t0), ofRoads,
+             !roads ? " (its pictures not known)" : ofRoads ? "" : " (none, or the land itself bare)");
     // 3.0.25-beta.35 (the owner 11.12 on the drifts page): the winter's drifts by the cells one cannot walk on - the
     // walls, the trees, the rocks, the cliffs (core snowdrifts) - the texels' third float, the map's own wind
     const ULONGLONG t1 = GetTickCount64();

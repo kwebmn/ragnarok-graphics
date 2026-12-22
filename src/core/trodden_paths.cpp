@@ -278,8 +278,9 @@ bool thinned(const Mask& m, float worldX, float worldZ) {
 namespace {
 
 // 3.0.25-beta.17: the painted roads (1 a road) of a map `w` cells across blurred kRoadSoft cells about - a Gaussian
-// across, then down; past the map's edge its own cells carried on (a road running off the map as strong at the edge
-// as along it) - 0-255 a cell
+// across, then down; past the map's edge its own cells carried on - 0-255 a cell. 3.0.27-beta.51 (F95: a grey-blue
+// band along the edges of most fields - their files' last row and column walked and black, no green): fading out over
+// the last kRoadEnd cells, the neighbours' snow past the edge lies fresh (.17: as strong at the edge as along it)
 std::vector<uint8_t> softRoads(const std::vector<uint8_t>& road, int w, int h) {
     const int reach = int(std::ceil(kRoadSoft * 3.0f));
     std::vector<float> weight(size_t(reach) * 2 + 1);
@@ -304,6 +305,10 @@ std::vector<uint8_t> softRoads(const std::vector<uint8_t>& road, int w, int h) {
             float s = 0.0f;
             for (int d = -reach; d <= reach; ++d)
                 s += across[size_t(std::clamp(y + d, 0, h - 1)) * size_t(w) + size_t(x)] * weight[size_t(d + reach)];
+            // 3.0.27-beta.51: fading out by the map's edge
+            const float in = (float(std::min({x, y, w - 1 - x, h - 1 - y})) + 0.5f) / float(kRoadEnd);
+            const float t = std::clamp(in, 0.0f, 1.0f);
+            s *= t * t * (3.0f - 2.0f * t);
             soft[size_t(y) * size_t(w) + size_t(x)] = uint8_t(std::lround(std::clamp(s, 0.0f, 1.0f) * 255.0f));
         }
     return soft;
@@ -311,12 +316,44 @@ std::vector<uint8_t> softRoads(const std::vector<uint8_t>& road, int w, int h) {
 
 }  // namespace
 
-std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road) {
+std::vector<uint8_t> paintedRoads(const std::vector<uint8_t>& bare, const walkpath::Cells& cells, bool town) {
+    const int w = std::max(cells.w, 0), h = std::max(cells.h, 0);
+    const size_t n = size_t(w) * size_t(h);
+    if (n == 0 || bare.size() != n || cells.walk.size() != n) return {};
+    if (town) return bare;
+    size_t walked = 0, bareWalked = 0;
+    std::vector<uint8_t> trod(n, 0);
+    for (size_t i = 0; i < n; ++i) {
+        if (!cells.walk[i]) continue;
+        ++walked;
+        if (bare[i]) trod[i] = 1, ++bareWalked;
+    }
+    std::vector<uint8_t> road(n, 0);
+    if (float(bareWalked) > kLandBare * float(walked)) return road;  // the land itself
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            if (!bare[i]) continue;
+            int round = 0;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int nx = x + dx, ny = y + dy;
+                    if ((dx || dy) && nx >= 0 && ny >= 0 && nx < w && ny < h)
+                        round += trod[size_t(ny) * size_t(w) + size_t(nx)];
+                }
+            road[i] = trod[i] || round >= kOnRoad ? 1 : 0;
+        }
+    return road;
+}
+
+std::vector<float> texels(const Mask& m, const groundway::Heights& heights, const std::vector<uint8_t>& road,
+                          const std::vector<uint8_t>* softOf) {
     const size_t n = size_t(std::max(m.w, 0)) * size_t(std::max(m.h, 0));
     if (n == 0 || heights.w != m.w || heights.h != m.h || heights.corners.size() < n * 4 || m.tread.size() < n)
         return {};
     const bool roads = road.size() == n;
-    const std::vector<uint8_t> soft = roads ? softRoads(road, m.w, m.h) : std::vector<uint8_t>{};
+    const std::vector<uint8_t>& trod = softOf && softOf->size() == n ? *softOf : road;  // 3.0.27-beta.51
+    const std::vector<uint8_t> soft = roads ? softRoads(trod, m.w, m.h) : std::vector<uint8_t>{};
     std::vector<float> out(n * 2);
     for (size_t i = 0; i < n; ++i) {
         const float soften = roads ? 4.0f * float(soft[i]) : 0.0f;  // 3.0.25-beta.17: the road's soft edge

@@ -239,20 +239,91 @@ TEST(trodden_paths_round_the_painted_roads_steps) {
 }
 
 // a road a tile wide (2 cells) whole along its length: its middle well over the level (the snow packed all along it,
-// not in pieces), two cells off it under; a road along the map's edge as strong there as along its middle
-TEST(trodden_paths_keep_a_narrow_road_and_one_along_the_maps_edge) {
+// not in pieces), two cells off it under
+// 3.0.27-beta.51 (F95, prt_fild01 and most fields: a grey-blue band dead straight along the map's edge - their files'
+// last row and column walked and black): over the last kRoadEnd cells before the map's edge a road fades into the
+// snow - the neighbours beyond have none known, theirs lies fresh (it was as strong at the edge as along its middle)
+TEST(trodden_paths_keep_a_narrow_road_and_fade_by_the_maps_edge) {
     const int w = 24, h = 24;
     std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
     for (int y = 0; y < h; ++y) {
         road[size_t(y * w + 11)] = road[size_t(y * w + 12)] = 1;
-        for (int x = 0; x < 4; ++x) road[size_t(y * w + x)] = 1;  // the west edge's
+        for (int x = 0; x < 2; ++x) road[size_t(y * w + x)] = 1;  // the west edge's: the files' frame
     }
     const std::vector<trodden::Mark> k = marksOf(w, h, road);
     auto at = [&](int x, int y) { return k[size_t(y * w + x)]; };
     CHECK(at(11, 12).soft > trodden::kRoadLevel + 0.1f);
-    CHECK(at(12, 0).soft > trodden::kRoadLevel + 0.1f);  // at the map's north edge too
+    CHECK(at(12, trodden::kRoadEnd).soft > trodden::kRoadLevel + 0.1f);
+    CHECK(at(12, 0).soft < 0.05f && at(12, h - 1).soft < 0.05f);  // its ends at the map's edges
+    for (int y = 1; y <= trodden::kRoadEnd; ++y) CHECK(at(12, y).soft >= at(12, y - 1).soft - 0.01f);
     CHECK(at(9, 12).soft < trodden::kRoadLevel);
-    CHECK(at(0, 12).soft > 0.95f);
+    for (int x = 0; x < 4; ++x) CHECK(at(x, 12).soft < 0.2f);  // the frame's: no snow packed there
+}
+
+// 3.0.27-beta.51 (F95, the winter check of 22.12: El Mes Plateau, Einbroch's and Rachel's fields all «road» - 0.9 of
+// their walked ground is rock and sand - under a grey packed snow with dark specks, cut straight along the map's edge):
+// a field most of whose walked ground is bare has no painted roads - the land itself is bare; a town's streets as they
+// were
+TEST(trodden_paths_no_roads_on_a_bare_land) {
+    const int w = 20, h = 20;
+    walkpath::Cells cells;
+    cells.w = w;
+    cells.h = h;
+    cells.walk.assign(size_t(w) * size_t(h), 1);
+    std::vector<uint8_t> bare(size_t(w) * size_t(h), 1);
+    for (int i = 0; i < w * 4; ++i) bare[size_t(i)] = 0;  // a fifth of it green
+    const std::vector<uint8_t> wild = trodden::paintedRoads(bare, cells, false);
+    CHECK_EQ(wild.size(), bare.size());  // known: none
+    CHECK_EQ(std::count(wild.begin(), wild.end(), uint8_t(1)), 0);
+    CHECK(trodden::paintedRoads(bare, cells, true) == bare);
+    // a road across a green field - its walked cells a road
+    std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 8; x < 12; ++x) road[size_t(y * w + x)] = 1;
+    CHECK(trodden::paintedRoads(road, cells, false) == road);
+    CHECK(trodden::paintedRoads({1, 0}, cells, false).empty());  // another size: none known
+}
+
+// in the wild a road is what one walks on: the rock of the cliffs beside it is none (their snow lay packed, the rock
+// through it in specks); a post, a rock or a cart on the road leaves no hole in it
+TEST(trodden_paths_a_road_is_walked) {
+    const int w = 24, h = 24;
+    walkpath::Cells cells;
+    cells.w = w;
+    cells.h = h;
+    cells.walk.assign(size_t(w) * size_t(h), 1);
+    std::vector<uint8_t> bare(size_t(w) * size_t(h), 0);
+    const auto at = [&](int x, int y) { return size_t(y * w + x); };
+    for (int y = 0; y < h; ++y) {
+        for (int x = 4; x < 10; ++x) bare[at(x, y)] = 1;                             // the road
+        for (int x = 10; x < 14; ++x) bare[at(x, y)] = 1, cells.walk[at(x, y)] = 0;  // the cliff's rock by it
+    }
+    cells.walk[at(6, 6)] = 0;                                                         // a post
+    for (int y = 14; y < 16; ++y) for (int x = 6; x < 8; ++x) cells.walk[at(x, y)] = 0;  // a cart, 2 x 2
+    const std::vector<uint8_t> road = trodden::paintedRoads(bare, cells, false);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 4; x < 10; ++x) CHECK_EQ(int(road[at(x, y)]), 1);
+        for (int x = 10; x < 14; ++x) CHECK_EQ(int(road[at(x, y)]), 0);
+        CHECK_EQ(int(road[at(2, y)]), 0);
+    }
+    CHECK(trodden::paintedRoads(bare, cells, true) == bare);  // a town's paving under its houses and stalls as it was
+}
+
+// the texel's own mark (+ 2: a cell not green, no winter's straw there) as it was, its soft edge by the roads alone
+TEST(trodden_paths_mark_the_bare_soften_the_roads) {
+    const trodden::Mask m = made(12, 1, 0);
+    groundway::Heights g;
+    g.w = 12;
+    g.h = 1;
+    g.corners.assign(48, 0.0f);
+    const std::vector<uint8_t> bare(12, 1), none(12, 0);
+    const std::vector<float> t = trodden::texels(m, g, bare, &none);
+    for (size_t i = 0; i * 2 < t.size(); ++i) {
+        const trodden::Mark k = trodden::markOf(t[i * 2]);
+        CHECK(k.road);
+        CHECK(k.soft < 1e-6f);
+    }
+    CHECK(trodden::texels(m, g, bare) == trodden::texels(m, g, bare, &bare));
 }
 
 // 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells reach
