@@ -8,6 +8,81 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.51 (F85, TestHD 22.12: a bright teal line under the sky, a darker strip and an olive one before
+        // it over the sea; a pale band over Rachel's sand): the painted horizon in the maps' own water, light, ground
+        {"sea_horizon_27b51", "3.0.27-beta.51", "view3d.panorama",
+         {"The sea in one colour to the very sky",
+          "Море одного кольору аж до неба",
+          "Море одного цвета до самого неба"},
+         {"The 3D view, «Horizon panorama» on. @warp nameless_n 160 166, then @warp alb2trea 86 45, Ctrl+Shift+C "
+          "(the free camera), Space to fly up, look round: the sea goes on to the sky in its own colour, with no "
+          "bright teal line under the sky and no darker or olive strip before it. @warp ra_fild02 130 236, look "
+          "west: the land on the horizon is sand too (a pale band lay there). The first time on each map its "
+          "horizon is drawn anew, this takes a moment.",
+          "3D-режим, «Панорама обрію» увімкнено. @warp nameless_n 160 166, потім @warp alb2trea 86 45, "
+          "Ctrl+Shift+C (вільна камера), пробілом угору, роззирніться: море тягнеться до неба одним своїм "
+          "кольором, без яскравої бірюзової лінії під небом і без темнішої чи оливкової смуги перед нею. @warp "
+          "ra_fild02 130 236, подивіться на захід: земля на обрії теж піщана (там лежала бліда смуга). Першого "
+          "разу на кожній карті обрій малюється наново, це забирає мить.",
+          "3D-режим, «Панорама горизонта» включена. @warp nameless_n 160 166, потом @warp alb2trea 86 45, "
+          "Ctrl+Shift+C (свободная камера), пробелом вверх, осмотритесь: море идёт до неба одним своим цветом, "
+          "без яркой бирюзовой линии под небом и без более тёмной или оливковой полосы перед ней. @warp ra_fild02 "
+          "130 236, посмотрите на запад: земля на горизонте тоже песчаная (там лежала бледная полоса). В первый "
+          "раз на каждой карте горизонт рисуется заново, это занимает мгновение."}},
+        // 3.0.27-beta.51 (F87, F95, TestHD 22.12 in the winter: the snow on cliffs in hard-edged triangles, stripes far
+        // off, a grey «road» snow over the whole of stony lands, cut straight along the map's edge)
+        {"winter_rocks_27b51", "3.0.27-beta.51", "effects.season",
+         {"Winter: soft snow on the rocks, the black chasms stay black",
+          "Зима: м'який сніг на скелях, чорні провалля лишаються чорними",
+          "Зима: мягкий снег на скалах, чёрные пропасти остаются чёрными"},
+         {"Alt+O → «Picture» → «Day, night and seasons»: «Season» → «Winter». The 3D view, the free camera up. "
+          "@warp mjolnir_09 365 347, look south-west at the river's cliffs: the snow lies on the ledges in soft "
+          "patches, without hard triangles. @warp yuno_fild04 352 231, look east: the chasm is black to its "
+          "bottom, the stony ground is white, with no grey all over it and no straight line along the map's edge; "
+          "the far slopes have no fine stripes. Then put «Season» back.",
+          "Alt+O → «Картинка» → «День, ніч і пори року»: «Пора року» → «Зима». 3D-режим, вільною камерою вгору. "
+          "@warp mjolnir_09 365 347, подивіться на південний захід, на скелі біля річки: сніг лежить на уступах "
+          "м'якими плямами, без різких трикутників. @warp yuno_fild04 352 231, подивіться на схід: провалля чорне "
+          "до дна, кам'яниста земля біла, без сірого нальоту по всьому полю й без прямої лінії вздовж краю карти; "
+          "на далеких схилах немає дрібних смуг. Потім поверніть «Пору року».",
+          "Alt+O → «Картинка» → «День, ночь и времена года»: «Время года» → «Зима». 3D-режим, свободной камерой "
+          "вверх. @warp mjolnir_09 365 347, посмотрите на юго-запад, на скалы у реки: снег лежит на уступах "
+          "мягкими пятнами, без резких треугольников. @warp yuno_fild04 352 231, посмотрите на восток: пропасть "
+          "чёрная до дна, каменистая земля белая, без серого налёта по всему полю и без прямой линии вдоль края "
+          "карты; на дальних склонах нет мелких полос. Потом верните «Время года»."}},
+        // 3.0.27-beta.51 (F93, F94, both from .50: the crowns of the neighbours' trees without their trunks; a hard
+        // black edge between two neighbours by a chasm opened at its end)
+        {"neighbours_whole_27b51", "3.0.27-beta.51", "view3d.near_maps",
+         {"The neighbouring maps: trees on their trunks, no hard black edge between two of them",
+          "Сусідні карти: дерева на стовбурах, без різкої чорної межі між двома з них",
+          "Соседние карты: деревья на стволах, без резкой чёрной границы между двумя из них"},
+         {"«Neighbouring maps up close» on, the 3D view. @warp yuno_fild11 63 76, the free camera up, look west "
+          "and south over the sea: the trees of the Einbroch field stand on their trunks (in 3.0.27-beta.50 the "
+          "crowns hung in the air). Then look north: where two neighbouring maps meet by the gorge, their ground "
+          "fades into its black softly (a hard black edge stood there).",
+          "«Сусідні карти поруч» увімкнено, 3D-режим. @warp yuno_fild11 63 76, вільною камерою вгору, подивіться "
+          "над морем на захід і південь: дерева поля Ейнброха стоять на стовбурах (у 3.0.27-beta.50 крони висіли "
+          "в повітрі). Потім подивіться на північ: там, де дві сусідні карти сходяться біля ущелини, їхня земля "
+          "плавно переходить у чорноту (стояла різка чорна межа).",
+          "«Соседние карты рядом» включены, 3D-режим. @warp yuno_fild11 63 76, свободной камерой вверх, "
+          "посмотрите над морем на запад и юг: деревья поля Эйнброха стоят на стволах (в 3.0.27-beta.50 кроны "
+          "висели в воздухе). Потом посмотрите на север: там, где две соседние карты сходятся у ущелья, их земля "
+          "плавно переходит в черноту (стояла резкая чёрная граница)."}},
+        // 3.0.27-beta.51 (F92, TestHD 22.12: the top of the morning mist a level line across the mountains by
+        // hu_fild01)
+        {"mist_top_27b51", "3.0.27-beta.51", "effects.morning_fog",
+         {"The morning fog fades upwards, no straight line across the mountains",
+          "Ранковий туман угорі тане, без рівної лінії впоперек гір",
+          "Утренний туман вверху тает, без ровной линии поперёк гор"},
+         {"Alt+O → «Picture» → «Day, night and seasons»: «Clock» → «Dawn 6:30». The 3D view. @warp hu_fild01 200 "
+          "160, the free camera up, look north at the mountains round Thanatos Tower: the fog lies below and "
+          "thins out upwards, with no level line across the slopes. Then put «Clock» back.",
+          "Alt+O → «Картинка» → «День, ніч і пори року»: «Годинник» → «Світанок 6:30». 3D-режим. @warp hu_fild01 "
+          "200 160, вільною камерою вгору, подивіться на північ, на гори довкола вежі Танатоса: туман лежить "
+          "унизу й плавно тане догори, без рівної лінії впоперек схилів. Потім поверніть «Годинник».",
+          "Alt+O → «Картинка» → «День, ночь и времена года»: «Часы» → «Рассвет 6:30». 3D-режим. @warp hu_fild01 "
+          "200 160, свободной камерой вверх, посмотрите на север, на горы вокруг башни Танатоса: туман лежит "
+          "внизу и плавно тает кверху, без ровной линии поперёк склонов. Потом верните «Часы»."}},
         // 3.0.27-beta.50 (F88, F90, TestHD 22.12 on .49: a black slab across the end of the chasms by the map's edge -
         // the makers' frame a cell or two wide at its own height; El Mes Gorge to be lidded over by F82's pictures)
         {"chasm_ends_27b50", "3.0.27-beta.50", "effects.own_ground",
