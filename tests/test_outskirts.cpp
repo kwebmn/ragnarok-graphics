@@ -2,6 +2,7 @@
 // world an island in the sky): the land round a map past its ground's edges - the edge's heights going over into hills
 // and mountains to the horizon, the edge's texture, a lightmap cell of the map's mean light, each chunk's skirt
 #include <cmath>
+#include <functional>
 #include <map>
 #include <set>
 #include <vector>
@@ -1454,4 +1455,231 @@ TEST(outskirts_a_slanted_crease_held_by_the_quads_split) {
         }
     CHECK(near > 50);
     CHECK(across == 0);
+}
+
+// 3.0.27-beta.45 (cmd_fild08's north edge, TestHD 22.12: the hill between two neighbours in stripes - our edge's
+// cliffs, its sand's rim, the river's dark bed each laid straight out as a carpet; from above cliffs' tiles over the
+// whole land west and north of the map): a picture the land may be covered in - its opposite edges alike (laid side by
+// side no seam between), no large blots (a rim of two grounds, a cliff's crest)
+namespace {
+std::vector<uint32_t> pictureOf(int side, const std::function<float(int, int)>& light) {
+    std::vector<uint32_t> px(size_t(side) * size_t(side));
+    uint32_t dice = 12345u;
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
+            dice = dice * 1664525u + 1013904223u;  // a grain of its own, as sand's and grass's
+            const float v = std::clamp(light(x, y) + float(int(dice >> 24) - 128) * 0.15f, 0.0f, 255.0f);
+            const uint32_t c = uint32_t(v);
+            px[size_t(y) * size_t(side) + size_t(x)] = 0xFF000000u | c << 16 | (c * 3 / 4) << 8 | c / 2;
+        }
+    return px;
+}
+}  // namespace
+
+TEST(outskirts_a_plain_picture_told_by_its_texels) {
+    const auto plain = [](int side, const std::function<float(int, int)>& light) {
+        const std::vector<uint32_t> px = pictureOf(side, light);
+        return outskirts::plainPicture(px.data(), side, side);
+    };
+    CHECK(plain(64, [](int, int) { return 150.0f; }));   // sand
+    CHECK(plain(256, [](int, int) { return 150.0f; }));  // of any size
+    CHECK(!plain(64, [](int x, int) { return x < 32 ? 90.0f : 180.0f; }));  // half one ground, half another
+    CHECK(!plain(64, [](int, int y) { return 100.0f + float(y); }));        // darker towards one edge
+    CHECK(!plain(64, [](int x, int y) {  // its edges alike, a blot in its middle
+        return std::hypot(float(x) - 32.0f, float(y) - 32.0f) < 22.0f ? 90.0f : 180.0f;
+    }));
+    CHECK(!outskirts::plainPicture(nullptr, 64, 64));  // none read
+    const uint32_t one = 0xFF808080u;
+    CHECK(outskirts::plainPicture(&one, 1, 1));
+}
+
+namespace {
+// 60 x 60 cells of sand (0) at 0; two strips straight to the north edge: cliffs (1) at columns 20-27, a river's bed (2)
+// at 32-37, 30 deep
+gnd::Ground stripedGround() {
+    gnd::Ground g;
+    g.width = g.height = 60;
+    g.zoom = 10.0f;
+    g.textures = {"sand.bmp", "cliff.bmp", "bed.bmp"};
+    gnd::Lightmap l{};
+    for (int i = 0; i < 64; ++i) l.brightness[i] = 200;
+    g.lightmaps.push_back(l);
+    for (int t = 0; t < 3; ++t) {
+        gnd::Surface s;
+        s.u[0] = 0.0f, s.u[1] = 0.25f, s.u[2] = 0.0f, s.u[3] = 0.25f;
+        s.v[0] = 0.0f, s.v[1] = 0.0f, s.v[2] = 0.25f, s.v[3] = 0.25f;
+        s.texture = int16_t(t);
+        s.lightmap = 0;
+        g.surfaces.push_back(s);
+    }
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 60; ++x) {
+            gnd::Cell c;
+            c.top = x >= 20 && x < 28 ? 1 : x >= 32 && x < 38 ? 2 : 0;
+            for (float& h : c.h) h = c.top == 2 ? 30.0f : 0.0f;
+            g.cells.push_back(c);
+        }
+    return g;
+}
+// each flat triangle of the mesh: its middle (cells from the map's corner), its lowest and highest corner, its picture
+void eachTriangle(const terrain::Mesh& m, const gnd::Ground& g,
+                  const std::function<void(float x, float y, float low, float high, int texture)>& take) {
+    for (const terrain::Batch& b : m.batches)
+        for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+            const terrain::Vertex* v[3];
+            for (int k = 0; k < 3; ++k) v[k] = &m.vertices[b.firstVertex + m.indices[i + uint32_t(k)]];
+            const float ax = v[1]->pos[0] - v[0]->pos[0], az = v[1]->pos[2] - v[0]->pos[2];
+            const float bx = v[2]->pos[0] - v[0]->pos[0], bz = v[2]->pos[2] - v[0]->pos[2];
+            if (std::fabs(ax * bz - az * bx) < 1.0f) continue;  // upright: a skirt or a curtain
+            take((v[0]->pos[0] + v[1]->pos[0] + v[2]->pos[0]) / 3.0f / g.zoom + 0.5f * float(g.width),
+                 (v[0]->pos[2] + v[1]->pos[2] + v[2]->pos[2]) / 3.0f / g.zoom + 0.5f * float(g.height),
+                 std::max({v[0]->pos[1], v[1]->pos[1], v[2]->pos[1]}),  // up along -y
+                 std::min({v[0]->pos[1], v[1]->pos[1], v[2]->pos[1]}), b.texture);
+        }
+}
+}  // namespace
+
+// the land past the edges in the plain pictures of the edge's dry cells - never a cliff's or a rim's laid out as a
+// carpet, nor a river's bed over dry land; under the water the bed's own
+TEST(outskirts_the_land_in_plain_pictures_of_the_dry_edge) {
+    const gnd::Ground g = stripedGround();
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 10.0f;  // up along -y: the sand over it, the river's bed under
+    o.plain = {1, 0, 1};   // the cliff's not plain
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t dry = 0, dryOther = 0, bed = 0, bedOther = 0, cliff = 0;
+    eachTriangle(m, g, [&](float x, float y, float low, float high, int texture) {
+        cliff += texture == 1 ? 1 : 0;
+        if (low < o.waterLevel - 1.0f) ++dry, dryOther += texture != 0 ? 1 : 0;
+        if (y > 60.0f && y < 61.0f && x > 33.0f && x < 37.0f && high > o.waterLevel + 1.0f)
+            ++bed, bedOther += texture != 2 ? 1 : 0;
+    });
+    CHECK(dry > 1000 && dryOther == 0);
+    CHECK(bed > 0 && bedOther == 0);
+    CHECK(cliff == 0);
+}
+
+// a plain strip's picture (a road, a meadow's tongue) by the edge as there, gone within a couple of its widths: the
+// cells asked round the land's place the further from the edge the further round
+TEST(outskirts_a_narrow_strips_picture_dies_out) {
+    gnd::Ground g = stripedGround();
+    for (gnd::Cell& c : g.cells) {
+        for (float& h : c.h) h = 0.0f;
+        if (c.top == 2) c.top = 0;
+    }
+    outskirts::Options o;
+    o.plain = {1, 1, 1};
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t by = 0, byStrip = 0, far = 0, farStrip = 0;
+    eachTriangle(m, g, [&](float x, float y, float, float, int texture) {
+        if (y > 60.0f && y < 61.0f && x > 22.0f && x < 26.0f) ++by, byStrip += texture == 1 ? 1 : 0;
+        if (y > 60.0f + 24.0f) ++far, farStrip += texture == 1 ? 1 : 0;
+    });
+    CHECK(by > 0 && byStrip == by);
+    CHECK(far > 1000 && farStrip == 0);
+}
+
+// a town's paving, the most of its map, 14 cells in from a meadow round it: the land past it the meadow's however far
+// (the windows wide enough to take the town in ask the ground by the edge alone), a map all wet by its edge its bed's
+TEST(outskirts_the_lands_picture_by_the_edge_not_the_towns) {
+    gnd::Ground g = stripedGround();
+    g.width = g.height = 120;
+    g.cells.assign(120 * 120, gnd::Cell{});
+    for (int y = 0; y < 120; ++y)
+        for (int x = 0; x < 120; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * 120 + size_t(x)];
+            c.top = x >= 14 && y >= 14 && x < 106 && y < 106 ? 0 : 2;  // the paving (8464), the meadow (5936)
+            for (float& h : c.h) h = 0.0f;
+        }
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 10.0f;
+    o.plain = {1, 1, 1};
+    const auto wornBesides = [&](int meadow) {
+        const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+        size_t other = 0, all = 0;
+        eachTriangle(m, g, [&](float, float, float, float, int texture) { ++all, other += texture != meadow ? 1 : 0; });
+        CHECK(all > 1000);
+        return other;
+    };
+    CHECK(wornBesides(2) == 0);
+    for (gnd::Cell& c : g.cells)  // the meadow under the water: a moat's bed (geffen), the land past it no paving
+        if (c.top == 2)
+            for (float& h : c.h) h = 12.0f;
+    CHECK(wornBesides(2) == 0);
+}
+
+// a field's edge all cliffs (no plain picture) but a town's paving in four rows of one side (prt_fild08's north): the
+// cliffs count for the plain ground nearest to them - the land past the other sides the field's meadow, not the paving
+TEST(outskirts_a_cliffs_cell_counts_for_the_ground_by_it) {
+    gnd::Ground g = stripedGround();
+    g.width = g.height = 120;
+    g.cells.assign(120 * 120, gnd::Cell{});
+    for (int y = 0; y < 120; ++y)
+        for (int x = 0; x < 120; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * 120 + size_t(x)];
+            const bool cliffs = x < 12 || y < 12 || x >= 108 || y >= 108;
+            c.top = y >= 116 ? 0 : cliffs ? 1 : 2;  // the paving, the cliffs, the meadow
+        }
+    outskirts::Options o;
+    o.plain = {1, 0, 1};
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t south = 0, southPaved = 0, north = 0, northPaved = 0, far = 0, farPaved = 0;
+    eachTriangle(m, g, [&](float x, float y, float, float, int texture) {
+        const bool paved = texture == 0;
+        if (y < -1.0f && x > 0.0f && x < 120.0f) ++south, southPaved += paved ? 1 : 0;
+        if (y > 120.0f && y < 122.0f && x > 20.0f && x < 100.0f) ++north, northPaved += paved ? 1 : 0;
+        if (y > 120.0f + 220.0f) ++far, farPaved += paved ? 1 : 0;
+    });
+    CHECK(south > 1000 && southPaved == 0);
+    CHECK(north > 0 && northPaved == north);  // by the paving itself its own
+    CHECK(far > 100 && farPaved == 0);
+}
+
+// a paving in the very rows and columns a sparse count asks (each 16th): four rows of one side of a big field, its
+// meadow of three grasses mixed - the far land no paving
+TEST(outskirts_a_narrow_strip_counts_for_its_cells_alone) {
+    gnd::Ground g = stripedGround();
+    g.textures.push_back("ground\\grass2.bmp");  // 3
+    g.textures.push_back("ground\\grass3.bmp");  // 4
+    for (const int t : {3, 4}) {
+        gnd::Surface s = g.surfaces[2];
+        s.texture = int16_t(t);
+        g.surfaces.push_back(s);
+    }
+    g.width = g.height = 200;
+    g.cells.assign(200 * 200, gnd::Cell{});
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 200; ++x)
+            g.cells[size_t(y) * 200 + size_t(x)].top = y >= 190 && y < 196 ? 0 : 2 + (x + y) % 3;
+    outskirts::Options o;
+    o.plain = {1, 1, 1, 1, 1};
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t far = 0, paved = 0;
+    eachTriangle(m, g, [&](float x, float y, float, float, int texture) {
+        if (y > -150.0f && x > -150.0f && y < 350.0f && x < 350.0f) return;
+        ++far, paved += texture == 0 ? 1 : 0;
+    });
+    CHECK(far > 1000);
+    CHECK(paved == 0);
+}
+
+// no plain picture on the map at all (a town's edge all rims and walls): its most common dry one, as before - never
+// none (every quad left out)
+TEST(outskirts_no_plain_picture_at_all) {
+    const gnd::Ground g = stripedGround();
+    outskirts::Options o;
+    o.water = true;
+    o.waterLevel = 10.0f;
+    o.plain = {0, 0, 0};
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t all = 0, none = 0;
+    eachTriangle(m, g, [&](float, float, float, float, int texture) { ++all, none += texture < 0 ? 1 : 0; });
+    outskirts::Options as = o;
+    as.plain.clear();
+    const terrain::Mesh before = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, as);
+    size_t allBefore = 0;
+    eachTriangle(before, g, [&](float, float, float, float, int) { ++allBefore; });
+    CHECK(all > 1000 && none == 0 && all == allBefore);
 }

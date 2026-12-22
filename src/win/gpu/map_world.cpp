@@ -2024,6 +2024,20 @@ void MapWorld::loop() {
                         uint32_t seed = 2166136261u;  // the map's name hashed (FNV-1a): its own hills, every time
                         for (const char c : name) seed = (seed ^ uint8_t(c)) * 16777619u;
                         ring.seed = seed;
+                        // 3.0.27-beta.45 (cmd_fild08's hill between two neighbours in stripes - cliffs, a sand's rim,
+                        // a river's bed laid side by side): the pictures the land may be covered in, told by their
+                        // texels (a level of 64 a side at the most)
+                        size_t plain = 0;
+                        for (size_t t = 0; t < full.textures.size() && t < own->textures.size(); ++t) {
+                            const OwnGround::Picture& p = own->textures[t];
+                            size_t k = 0;
+                            while (k + 1 < p.levels.size() && std::max(p.width >> k, p.height >> k) > 64) ++k;
+                            const int pw = std::max(p.width >> k, 1), ph = std::max(p.height >> k, 1);
+                            const bool may = k < p.levels.size() && p.levels[k].size() >= size_t(pw) * size_t(ph) &&
+                                             outskirts::plainPicture(p.levels[k].data(), pw, ph);
+                            ring.plain.push_back(may ? 1 : 0);
+                            plain += may ? 1 : 0;
+                        }
                         // 3.0.20-beta.31: the sea past it (3.0.20-beta.42: made with it, one plan for both)
                         // 3.0.24-beta.61: where a neighbour lies its real ground, not the land made up
                         if (merged) {
@@ -2314,13 +2328,15 @@ void MapWorld::loop() {
                             LOG_INFO("own ground: %s's outskirts - %u chunks, %u vertices, %u triangles past its "
                                      "edges, %d cells off (the 3D view's horizon)%s%s; under the water %zu of their "
                                      "vertices, %zu of them lit as the map's own bed by its edge (their mean %.2f; "
-                                     "beta.83's dark by the depth for the rest)",
+                                     "beta.83's dark by the depth for the rest); covered in the %zu plain pictures of "
+                                     "the ground's %zu",
                                      name.c_str(), unsigned(own->outskirts.chunks.size()),
                                      unsigned(own->outskirts.vertices.size()),
                                      unsigned(own->outskirts.indices.size() / 3), ring.ring,
                                      own->seaFrame.empty() ? "" : "; the sea past its wet edges",
                                      ring.relief ? "" : "; no hills of its own (the horizon panorama's)", bed.under,
-                                     bed.raised, bed.raised ? bed.light / double(bed.raised) : 0.0);
+                                     bed.raised, bed.raised ? bed.light / double(bed.raised) : 0.0, plain,
+                                     ring.plain.size());
                     }
                     // 3.0.20-beta.41: the grass's cells of the whole map (60 ms here, not on the renderer's thread);
                     // 3.0.20-beta.42: the land's own within the map's rectangle too (the open cells it fills)

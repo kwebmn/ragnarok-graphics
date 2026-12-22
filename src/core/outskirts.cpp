@@ -20,6 +20,15 @@ constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under 
 // 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
 // land (none at the water's level)
 constexpr float kLandOver = 8.0f;
+// 3.0.27-beta.45: the land's pictures - round a place of the edge its cells counted in windows of kWindow cells each
+// way, twice as wide at each level, as wide as the land's place lies off; its place shifted by a noise of so many
+// cells' waves, by half its distance off and no more than kPictureWander cells - no straight line out where two
+// pictures meet
+constexpr int kPictureLevels = 6;
+constexpr float kPictureWander = 10.0f, kPictureWave = 14.0f;
+// the ground's cells this far in from its edge at the most counted: a town's paving inside its meadow is none of the
+// land's (prontera, geffen)
+constexpr int kPictureDeep = 2 * 6;
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
 
@@ -203,6 +212,7 @@ public:
         size_t most = 0;
         for (const auto& u : uses)
             if (u.second > most) most = u.second, common_ = u.first;
+        countPictures();  // 3.0.27-beta.45
         // the ground's edge: its corners that are an open cell's the land fills too. 3.0.20-beta.31: a sea's map - a
         // quarter of them under the water at least (alberta 0.29, comodo 0.38, izlude 0.91); a river's or a lake's
         // at the edge (prt_fild08 0.17, pay_fild01 0.13) no sea: the edge all dry
@@ -363,6 +373,32 @@ public:
         }
         return e;
     }
+    // 3.0.27-beta.45: the land's picture at a corner of it, its bed's (`under` the water) or the dry land's: the most
+    // common one the ground's cells alike count for (votesOf) round the edge's corner nearest to it - its place shifted
+    // by a noise the more the further it lies -, the window as wide as it lies off, its cells by the edge alone
+    // (kPictureDeep); none in it: a wider one, the whole edge's, the other kind's (the dry land past a moat: its
+    // bed's), the whole map's; no plain picture at all: the edge's most common one, as beta.30's
+    int picture(int i, int j, bool under) const {
+        const float away = std::min(0.5f * distance(i, j), kPictureWander);
+        if (away >= 1.0f) {
+            const float x = float(i) / kPictureWave, y = float(j) / kPictureWave;
+            i += int(std::lround(away * 3.0f * (fbm(x, y, o_.seed + 1201u) - 0.5f)));
+            j += int(std::lround(away * 3.0f * (fbm(x + 37.7f, y + 11.3f, o_.seed + 1303u) - 0.5f)));
+        }
+        const uint32_t c = corner(i, j);
+        const int x = int(c % uint32_t(w_ + 1)), y = int(c / uint32_t(w_ + 1));
+        const float d = distance(i, j);
+        for (int level = 0; level < kPictureLevels; ++level) {
+            const int reach = kWindow << level;
+            if (level + 1 < kPictureLevels && float(reach) < d) continue;
+            const int t = mostCommon(x - reach, y - reach, x + reach, y + reach, under);
+            if (t >= 0) return t;
+        }
+        const int alike = under ? 1 : 0;
+        for (const int k : {alike, under ? 3 : 1 - alike, under ? 1 - alike : 2, under ? 2 : 3})
+            if (plainMost_[k] >= 0) return plainMost_[k];
+        return edge(i, j).texture;
+    }
     // the land's height at a corner (up along -y): at the ground's edge the ground's own, a few cells on its edge's
     // smoothed, then the edge's mean, the hills, the mountains to the horizon
     float height(int i, int j) const {
@@ -464,6 +500,102 @@ private:
         if (!(t >= 0 && size_t(t) < backside_.size() && backside_[size_t(t)])) return &c;
         return dryCell(c, o_) ? nullptr : &c;
     }
+    // 3.0.27-beta.45: how far in from the ground's edge each cell lies (from a cell the land fills, the map's
+    // rectangle's outside among them; cells, 255 at the most) - two sweeps over the cells, the eight round each
+    std::vector<uint8_t> depths() const {
+        std::vector<uint8_t> in(size_t(w_) * size_t(h_), 255);
+        const auto at = [&](int x, int y) { return covered(x, y) ? 0 : int(in[size_t(y) * size_t(w_) + size_t(x)]); };
+        const auto step = [&](int x, int y, int by) {
+            int least = at(x, y);
+            for (const int dx : {-1, 0, 1}) least = std::min(least, at(x + dx, y + by) + 1);
+            least = std::min(least, at(x + by, y) + 1);
+            in[size_t(y) * size_t(w_) + size_t(x)] = uint8_t(std::min(least, 255));
+        };
+        for (int y = 0; y < h_; ++y)
+            for (int x = 0; x < w_; ++x) step(x, y, -1);
+        for (int y = h_ - 1; y >= 0; --y)
+            for (int x = w_ - 1; x >= 0; --x) step(x, y, 1);
+        return in;
+    }
+    // 3.0.27-beta.45: the picture each cell of the ground counts for, those lying dry (`under` false) or under the
+    // water by their mean height - its own where a plain one (Options::plain), else that of the cell alike with a plain
+    // one nearest to it: a cliff's cell counts for the ground it stands in (a field's edge all cliffs but a town's
+    // paving in some rows of one side, prt_fild08: the land the field's meadow); -1 nothing, another kind's cell
+    std::vector<int16_t> votesOf(bool under) const {
+        std::vector<int16_t> votes(size_t(w_) * size_t(h_), -1);
+        std::vector<uint8_t> alike(votes.size(), 0);
+        std::vector<int> queue;
+        for (int y = 0; y < h_; ++y)
+            for (int x = 0; x < w_; ++x) {
+                const gnd::Cell* c = top(x, y);
+                if (!c) continue;
+                if ((o_.water && 0.25f * (c->h[0] + c->h[1] + c->h[2] + c->h[3]) > o_.waterLevel) != under) continue;
+                const size_t at = size_t(y) * size_t(w_) + size_t(x);
+                alike[at] = 1;
+                const int t = g_.surfaces[size_t(c->top)].texture;
+                if (t < 0 || size_t(t) >= g_.textures.size() || backside_[size_t(t)]) continue;
+                if (!o_.plain.empty() && (size_t(t) >= o_.plain.size() || !o_.plain[size_t(t)])) continue;
+                votes[at] = int16_t(t);
+                queue.push_back(int(at));
+            }
+        for (size_t q = 0; q < queue.size(); ++q) {
+            const int x = queue[q] % w_, y = queue[q] / w_;
+            for (int b = std::max(y - 1, 0); b <= std::min(y + 1, h_ - 1); ++b)
+                for (int a = std::max(x - 1, 0); a <= std::min(x + 1, w_ - 1); ++a) {
+                    const size_t to = size_t(b) * size_t(w_) + size_t(a);
+                    if (votes[to] >= 0) continue;
+                    votes[to] = votes[size_t(queue[q])];
+                    queue.push_back(int(to));
+                }
+        }
+        for (size_t at = 0; at < votes.size(); ++at)
+            if (!alike[at]) votes[at] = -1;
+        return votes;
+    }
+    // 3.0.27-beta.45: the votes counted - for each picture with any by the edge (kPictureDeep) a table of the count of
+    // them in the rectangle from the map's corner to each corner of a cell, so any window's in four reads (a cell in
+    // eight asked of a wide one: a row of paving in the very row asked was a fourth of the whole edge); the whole
+    // edge's most common one and the whole map's
+    void countPictures() {
+        const std::vector<uint8_t> in = depths();
+        for (const bool under : {false, true}) {
+            const std::vector<int16_t> votes = votesOf(under);
+            std::vector<int> all(g_.textures.size(), 0), edge(g_.textures.size(), 0);
+            for (size_t at = 0; at < votes.size(); ++at)
+                if (votes[at] >= 0) ++all[size_t(votes[at])], edge[size_t(votes[at])] += in[at] <= kPictureDeep ? 1 : 0;
+            const auto best = [](const std::vector<int>& of) {
+                int most = 0, t = -1;
+                for (size_t k = 0; k < of.size(); ++k)
+                    if (of[k] > most) most = of[k], t = int(k);
+                return t;
+            };
+            plainMost_[under ? 1 : 0] = best(edge), plainMost_[under ? 3 : 2] = best(all);
+            for (size_t t = 0; t < edge.size(); ++t) {
+                if (edge[t] == 0) continue;
+                counts_.push_back({int(t), under, std::vector<int>(size_t(w_ + 1) * size_t(h_ + 1), 0)});
+                std::vector<int>& sum = counts_.back().sum;
+                for (int y = 0; y < h_; ++y)
+                    for (int x = 0, row = 0; x < w_; ++x) {
+                        const size_t at = size_t(y) * size_t(w_) + size_t(x);
+                        row += votes[at] == int(t) && in[at] <= kPictureDeep ? 1 : 0;
+                        sum[size_t(y + 1) * size_t(w_ + 1) + size_t(x + 1)] =
+                            sum[size_t(y) * size_t(w_ + 1) + size_t(x + 1)] + row;
+                    }
+            }
+        }
+    }
+    // the most common picture the ground's cells by the edge count for in [x0, x1) x [y0, y1); -1 none there
+    int mostCommon(int x0, int y0, int x1, int y1, bool under) const {
+        x0 = std::clamp(x0, 0, w_), x1 = std::clamp(x1, 0, w_), y0 = std::clamp(y0, 0, h_), y1 = std::clamp(y1, 0, h_);
+        int best = -1, most = 0;
+        for (const Count& c : counts_) {
+            if (c.under != under) continue;
+            const auto to = [&](int x, int y) { return c.sum[size_t(y) * size_t(w_ + 1) + size_t(x)]; };
+            const int n = to(x1, y1) - to(x0, y1) - to(x1, y0) + to(x0, y0);
+            if (n > most) most = n, best = c.picture;
+        }
+        return best;
+    }
     // 3.0.20-beta.43: the land's base - a sheet between the ground's edge (its corners' own heights) and the edge's
     // mean kSettle cells off, every corner between the mean of its four neighbours: sweeps to and fro, each corner
     // taken past the mean of its neighbours (successive over-relaxation), from a first guess by the distance alone
@@ -557,6 +689,15 @@ private:
     std::map<int, float> spanOf_;
     std::vector<float> ringD_, ringH_;  // 3.0.24-beta.93: ringEase's
     int common_ = -1;                   // 3.0.24-beta.94: the map's most common picture but the filler's
+    // 3.0.27-beta.45: the votes by the edge counted (countPictures); the most common picture of the dry cells by the
+    // edge, of those under the water there, of the whole map's dry ones and wet ones (-1 none)
+    struct Count {
+        int picture = -1;
+        bool under = false;
+        std::vector<int> sum;  // by the cells' corners, row by row
+    };
+    std::vector<Count> counts_;
+    int plainMost_[4] = {-1, -1, -1, -1};
     std::vector<bool> backside_;
     bool any_ = false, hung_ = false, sea_ = false;
     float wetShare_ = 0.0f;
@@ -719,6 +860,49 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
 }
 
 }  // namespace
+
+Plainness plainnessOf(const uint32_t* argb, int width, int height) {
+    Plainness p;
+    if (!argb || width <= 0 || height <= 0) return p;
+    using Colour = std::array<double, 3>;
+    // the mean colour of the picture's part from (ax, ay) to (bx, by), in 1/n of its sides (a texel at the least)
+    const auto mean = [&](int ax, int ay, int bx, int by, int n) {
+        const int x0 = std::min(ax * width / n, width - 1), x1 = std::max(std::min(bx * width / n, width), x0 + 1);
+        const int y0 = std::min(ay * height / n, height - 1), y1 = std::max(std::min(by * height / n, height), y0 + 1);
+        Colour sum = {0.0, 0.0, 0.0};
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                const uint32_t c = argb[size_t(y) * size_t(width) + size_t(x)];
+                for (int k = 0; k < 3; ++k) sum[size_t(k)] += double((c >> (16 - 8 * k)) & 0xFFu);
+            }
+        for (double& s : sum) s /= double((x1 - x0) * (y1 - y0));
+        return sum;
+    };
+    const auto apart = [](const Colour& a, const Colour& b) {
+        return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+    };
+    const Colour whole = mean(0, 0, 1, 1, 1);
+    double blots = 0.0;
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) {
+            const double d = apart(mean(x, y, x + 1, y + 1, 4), whole);
+            blots += d * d;
+        }
+    p.blots = float(std::sqrt(blots / 16.0));
+    double across = 0.0, down = 0.0;  // its opposite edges, a sixteenth deep, eight pieces along each
+    for (int k = 0; k < 16; k += 2) {
+        across += apart(mean(0, k, 1, k + 2, 16), mean(15, k, 16, k + 2, 16));
+        down += apart(mean(k, 0, k + 2, 1, 16), mean(k, 15, k + 2, 16, 16));
+    }
+    p.seam = float(std::max(across, down) / 8.0);
+    return p;
+}
+
+bool plainPicture(const uint32_t* argb, int width, int height) {
+    if (!argb || width <= 0 || height <= 0) return false;
+    const Plainness p = plainnessOf(argb, width, height);
+    return p.blots <= kPlainBlots && p.seam <= kPlainSeam;
+}
 
 float bedShade(float depth) {
     if (!(depth > 0.0f)) return 1.0f;  // up along -y: over the water, or no depth known
@@ -1085,7 +1269,12 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                             if (d < least) least = d, ci = x0 + (k & 1), cj = y0 + (k >> 1);
                         }
                     }
-                    int texture = plan.edge(ci, cj).texture;
+                    // 3.0.27-beta.45: a plain one of the edge's cells alike - by its middle's height over the water or
+                    // under it
+                    const float tall = q > 1 ? plan.height(ci, cj)
+                                             : 0.25f * (plan.height(x0, y0) + plan.height(x0 + 1, y0) +
+                                                        plan.height(x0, y0 + 1) + plan.height(x0 + 1, y0 + 1));
+                    int texture = plan.picture(ci, cj, o.water && tall > o.waterLevel);
                     if (texture < 0) continue;
                     // 3.0.24-beta.92: over the next maps (their share 1/2 or more, their colour known) the plain
                     // picture
