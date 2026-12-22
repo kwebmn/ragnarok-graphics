@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "core/settings/search.hpp"
+#include "core/server_lines.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 
@@ -1554,18 +1555,11 @@ static std::string notOnlineName(const std::string& text) {
 bool shortSystem(const std::string& text, const Texts& t, Line& out) {
     std::string v, w;
     std::string said;
-    if (after(text, "Autolooting items with drop rates of ", v) && !t.autoloot.empty()) {
-        said = put2(t.autoloot, v, "");
-    } else if (text.rfind("Autoloot is now off", 0) == 0 && !t.autolootOff.empty()) {
-        said = t.autolootOff;
-    } else if (text.rfind("Gained exp is now shown", 0) == 0 && !t.expOn.empty()) {
-        said = t.expOn;
-    } else if (text.rfind("Gained exp will not be shown", 0) == 0 && !t.expOff.empty()) {
-        said = t.expOff;
-    } else if (text.rfind("Gained zeny is now shown", 0) == 0 && !t.zenyOn.empty()) {
-        said = t.zenyOn;
-    } else if (text.rfind("Gained zeny will not be shown", 0) == 0 && !t.zenyOff.empty()) {
-        said = t.zenyOff;
+    // 3.0.27-beta.53: whatever language the server says them in
+    const serverlines::Line known = serverlines::read(text, &v);
+    if (known != serverlines::Line::None) {
+        const std::string* const words[] = {&t.autoloot, &t.autolootOff, &t.expOn, &t.expOff, &t.zenyOn, &t.zenyOff};
+        said = put2(*words[size_t(known) - 1], v, "");
     } else if (const std::string who = notOnlineName(text); !who.empty() && !t.notOnline.empty()) {
         said = put2(t.notOnline, who, "");  // 3.0.24-beta.32: the party's invite by name, no such player online
     } else if (playlimit::Notice n; !t.limit.reached.empty() && playlimit::read(text, n)) {

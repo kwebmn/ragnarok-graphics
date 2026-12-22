@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/chat_panel.hpp"
+#include "core/server_lines.hpp"
 #include "core/game_packets.hpp"
 #include "core/item_packets.hpp"
 #include "core/settings/search.hpp"
@@ -302,6 +303,38 @@ TEST(chat_panel_taken_up_by_a_click_enter_or_a_letter) {
     CHECK(cp::arrowsToChat(true, true));
     CHECK(!cp::arrowsToChat(false, true));   // the game's field has the keys, the chat not taken up: walking
     CHECK(!cp::arrowsToChat(true, false));
+}
+
+// 3.0.27-beta.53 (R-XMMV74's cause here too): the server says these in the player's language since 02.12 (the very
+// lines of uAthena's db/lang_*.txt) - each short in the interface's words, whatever language it came in
+TEST(chat_panel_the_servers_lines_in_every_language) {
+    chatpanel::Texts t;
+    t.autoloot = "Loot to {1}", t.autolootOff = "Loot off", t.expOn = "Exp on", t.expOff = "Exp off";
+    t.zenyOn = "Zeny on", t.zenyOff = "Zeny off";
+    const char* const said[][6] = {
+        {"Autolooting items with drop rates of 12.50% and below.", "Autoloot is now off.", "Gained exp is now shown",
+         "Gained exp will not be shown.", "Gained zeny is now shown", "Gained zeny will not be shown."},
+        {"Автопідбір предметів із шансом дропу 12.50% і нижче.", "Автопідбір тепер вимкнено.",
+         "Отриманий досвід тепер показується", "Отриманий досвід не показуватиметься.",
+         "Отримані zeny тепер показуються", "Отримані zeny не показуватимуться."},
+        {"Автоподбор предметов с шансом дропа 12.50% и ниже.", "Автоподбор теперь выключен.",
+         "Полученный опыт теперь показывается", "Полученный опыт не будет показываться.",
+         "Полученные zeny теперь показываются", "Полученные zeny не будут показываться."},
+        {"Autoloot item dengan drop rate 12.50% ke bawah.", "Autoloot sekarang nonaktif.",
+         "Exp yang didapat sekarang ditampilkan", "Exp yang didapat tidak akan ditampilkan.",
+         "Zeny yang didapat sekarang ditampilkan", "Zeny yang didapat tidak akan ditampilkan."}};
+    const char* const shown[6] = {"Loot to 12.50%", "Loot off", "Exp on", "Exp off", "Zeny on", "Zeny off"};
+    for (const auto& lines : said)
+        for (int k = 0; k < 6; ++k) {
+            chatpanel::Line l;
+            CHECK(chatpanel::shortSystem(lines[k], t, l));
+            CHECK(l.kind == chatpanel::Kind::System && l.spans.size() == 1 && l.spans[0].text == shown[k]);
+            CHECK_EQ(int(serverlines::read(lines[k])), k + 1);
+        }
+    chatpanel::Line as;
+    CHECK(!chatpanel::shortSystem("Отриманий предмет показується", t, as));
+    CHECK(!chatpanel::shortSystem("Автопідбір предметів із шансом дропу і нижче.", t, as));  // no rate
+    CHECK(serverlines::read("") == serverlines::Line::None);
 }
 
 // 3.0.24-beta.32 (the party's invite by name): the server's «Character '%s' is not online.» in the player's words
