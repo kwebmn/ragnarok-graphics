@@ -580,6 +580,42 @@ TEST(ring_colour_between_two_by_a_way_out_opened) {
     }
 }
 
+// 3.0.27-beta.51 (the census: lhz_fild02's chasm, black by its cells' colour alone, by ein_fild03's lids in Einbroch's
+// ring - black, half and white within two cells): a neighbour's chasm by colour alone (Merged::pit) a chasm for the
+// others as one in the black picture is - their ground and lids over to its black within kTintReach, its own black
+TEST(ring_colour_between_two_by_a_chasm_by_colour) {
+    const gnd::Ground ours = groundBy(24, 8, [](int, int) { return 0.0f; });
+    gnd::Ground south = groundBy(24, 24, [](int, int) { return 0.0f; }), north = south;
+    for (int y = 0; y < 24; ++y)
+        for (int x = 8; x < 24; ++x) tintOf(north, x, y) = 0xFF000000u;
+    nearring::Merged m = nearring::merge(ours, {{&south, 0.0f, 32.0f, 0.0f}, {&north, 0.0f, 80.0f, 0.0f}});
+    const int seam = m.oy + 8 + 24;
+    CHECK(m.rects[1].y0 == seam);
+    const auto at = [&](int x, int y) { return size_t(y) * size_t(m.g.width) + size_t(m.ox + x); };
+    for (int y = seam; y < seam + 24; ++y)
+        for (int x = 8; x < 24; ++x) m.pit[at(x, y)] = 1;
+    for (int x = 0; x < 24; ++x)  // the south's lids: its last row, in places two
+        for (int y = seam - (x % 7 < 3 ? 2 : 1); y < seam; ++y) m.lent[at(x, y)] = 1;
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m);
+    const auto grey = [&](int x, int y) { return greyOf(tints[at(x, y)]); };
+    for (int x = 12; x < 24; ++x) {
+        CHECK(grey(x, seam - 1) <= 8);
+        for (int d = 2; d <= ringcolour::kTintReach; ++d) {
+            CHECK(grey(x, seam - d) >= grey(x, seam - d + 1));
+            CHECK(grey(x, seam - d) - grey(x, seam - d + 1) <= 64);
+            CHECK(std::abs(grey(x, seam - d) - grey(x - 1, seam - d)) <= 16);  // the lids as the ground beside them
+        }
+        CHECK_EQ(grey(x, seam - 1 - ringcolour::kTintReach), 255);
+        CHECK_EQ(grey(x, seam), 0);
+        CHECK_EQ(grey(x, seam + 5), 0);
+    }
+    CHECK_EQ(grey(0, seam - 1), 255);
+    CHECK_EQ(grey(7, seam + 12), 255);  // its own ground beside it as the file's
+    for (int y = seam + 8; y < seam + 16; ++y) m.lent[at(7, y)] = 1;  // its own lids there take none of its black
+    const std::vector<uint32_t> beside = ringcolour::tintsOf(m);
+    for (int y = seam + 8; y < seam + 16; ++y) CHECK_EQ(greyOf(beside[at(7, y)]), 255);
+}
+
 // 3.0.27-beta.50: our chasm's way out laid by the ring (outskirts::openWays) - black as the chasm it is, by its colour
 // alone too (lhz_fild02's), no lid's colour by the ground round it; the neighbour's ground past it goes over to it
 TEST(ring_colour_our_chasms_way_out_opened) {
