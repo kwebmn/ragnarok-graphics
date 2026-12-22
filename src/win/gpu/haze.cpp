@@ -52,6 +52,8 @@ bool Renderer::Impl::applyMist() {
         c.sourceClamp[0] = camera::targetHeight(viewToWorld, cameraTargetZ);
         c.sourceClamp[1] = 1.0f;
     }
+    c.sourceClamp[2] = waterLevel;  // 3.0.27-beta.44: over the water on its face, not on its bed
+    c.sourceClamp[3] = waterLevelKnown ? 1.0f : 0.0f;
     if (swampy) {  // 1.7: a swamp's mist, always
         static const float kMurk[3] = {0.62f, 0.68f, 0.55f};
         std::copy(kMurk, kMurk + 3, c.sourceRect);

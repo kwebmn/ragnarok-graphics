@@ -4836,6 +4836,8 @@ void Renderer11::applyMist() {
         c.sourceClamp[0] = camera::targetHeight(viewToWorld_, cameraTargetZ_);
         c.sourceClamp[1] = 1.0f;
     }
+    c.sourceClamp[2] = waterLevel_;  // 3.0.27-beta.44: over the water on its face, not on its bed
+    c.sourceClamp[3] = waterLevelKnown_ ? 1.0f : 0.0f;
     c.sharpen = waterTime();
     if (!mistLogged_)
         LOG_INFO("mists: %s over %s (Direct3D 11)", swampy ? "a swamp's" : "the morning's", map_.c_str());
