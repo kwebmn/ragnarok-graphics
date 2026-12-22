@@ -59,15 +59,15 @@ const std::vector<Check>& all() {
           "Земля за краем карты идёт на той же высоте"},
          {"The 3D view, «Neighbouring maps up close» and «Own ground» on. @warp cmd_fild05 345 374, look north; @warp "
           "cmd_fild03 226 382, look north; @warp um_fild04 370 316, look east (the free camera shows it best): right "
-          "past the edge no ditch and no bank along it. @warp ve_fild06 134 265, the free camera to the north edge: "
+          "past the edge no ditch and no bank along it. @warp ve_fild06 87 265, the free camera to the north edge: "
           "no dark slit and no sea.",
           "3D-режим, «Сусідні карти поруч» і «Своя земля» увімкнено. @warp cmd_fild05 345 374, подивіться на північ; "
           "@warp cmd_fild03 226 382, подивіться на північ; @warp um_fild04 370 316, подивіться на схід (найкраще видно "
-          "вільною камерою): одразу за краєм немає ні рову, ні валу вздовж нього. @warp ve_fild06 134 265, вільною "
+          "вільною камерою): одразу за краєм немає ні рову, ні валу вздовж нього. @warp ve_fild06 87 265, вільною "
           "камерою до північного краю: немає ні темної щілини, ні моря.",
           "3D-режим, «Соседние карты рядом» и «Своя земля» включены. @warp cmd_fild05 345 374, посмотрите на север; "
           "@warp cmd_fild03 226 382, посмотрите на север; @warp um_fild04 370 316, посмотрите на восток (лучше всего "
-          "видно свободной камерой): сразу за краем нет ни рва, ни вала вдоль него. @warp ve_fild06 134 265, "
+          "видно свободной камерой): сразу за краем нет ни рва, ни вала вдоль него. @warp ve_fild06 87 265, "
           "свободной камерой к северному краю: нет ни тёмной щели, ни моря."}},
         // 3.0.27-beta.53 (F104, F105, TestHD 22.12 in the winter on .52)
         {"winter_edge_27b53", "3.0.27-beta.53", "effects.season",
