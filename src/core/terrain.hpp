@@ -34,7 +34,10 @@ constexpr uint8_t kGround = 0, kOwnBand = 1, kNeighbour = 2;
 // to another): on the land past the edges alone (core/outskirts) - a picture laid softly over another of its quad's,
 // its vertices' colours' alpha how much of it shows there; drawn whatever the strips are
 constexpr uint8_t kSoft = 3;
-constexpr int kLayers = 4;
+// 3.0.27-beta.53 (F107): over them the ground's own cells mirrored over its edge, dying out (core/land_rim)
+constexpr uint8_t kRim = 4;
+constexpr int kLayers = 5;
+constexpr bool soft(uint8_t layer) { return layer == kSoft || layer == kRim; }  // as much as its corners' alpha says
 // 3.0.4-beta.10: a batch's vertices lie together and its indices count from its first - one draw of 16-bit indices
 struct Batch {
     int texture = -1;  // the .gnd's texture

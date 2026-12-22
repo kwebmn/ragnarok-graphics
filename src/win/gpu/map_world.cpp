@@ -2242,6 +2242,8 @@ void MapWorld::loop() {
                                 return nearring::ringHeightAt(*merged, x + merged->ox, y + merged->oy,
                                                               ringWaters.surface);
                             };
+                            // 3.0.27-beta.53 (F107): the land begins in the pictures of the ground as it is drawn
+                            ring.shown = nearring::shownOf(*merged, own->fillerCells);
                         }
                         // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's sea frame at its water's 23 over
                         // prt_fild07's meadows at 38 - 1.66 million cells of the neighbours under a frame on 74 maps):

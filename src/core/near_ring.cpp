@@ -356,6 +356,25 @@ bool Merged::leftAt(int x, int y) const {
     return at < left.size() && left[at] != 0;
 }
 
+landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken) {
+    std::vector<uint8_t> fillers;  // the pictures' names asked once
+    for (const std::string& name : m.g.textures) fillers.push_back(outskirts::fillerTexture(name) ? 1 : 0);
+    return [&m, &ourTaken, fillers = std::move(fillers)](int x, int y, landrim::Cell& out) {
+        const int mx = x + m.ox, my = y + m.oy;
+        if (!m.has(mx, my) || m.leftAt(mx, my)) return false;
+        const size_t at = size_t(my) * size_t(m.g.width) + size_t(mx);
+        const auto marked = [at](const std::vector<uint8_t>& cells) { return at < cells.size() && cells[at] != 0; };
+        if (marked(m.pit) || marked(m.bare)) return false;
+        if (at < m.owner.size() && m.owner[at] == -1 && !marked(m.healed)) {
+            const size_t ours = size_t(y) * size_t(m.ourWidth) + size_t(x);
+            if (x < 0 || y < 0 || x >= m.ourWidth || y >= m.ourHeight) return false;
+            if (ours < ourTaken.size() && ourTaken[ours]) return false;
+        }
+        if (!landrim::cellOf(m.g, at, out)) return false;
+        return size_t(out.texture) >= fillers.size() || !fillers[size_t(out.texture)];
+    };
+}
+
 size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen) {
     const int w = m.g.width, h = m.g.height;
     m.bare.clear();

@@ -31,7 +31,7 @@ DrawSetup stateOf(const DrawSetup& like, uint8_t layer, bool keyed, Edges edges,
     s.zWrite = false;
     s.zFunc = d3d7::CMP_LESSEQUAL;
     s.alphaTest = false;
-    if (layer != terrain::kSoft) {
+    if (!terrain::soft(layer)) {
         if (seamsView == 2) s.zFunc = d3d7::CMP_ALWAYS;
         return s;  // their alpha the noise's (shade() bit 31)
     }

@@ -19,6 +19,10 @@ namespace {
 
 constexpr float kHills = 14.0f, kMountains = 380.0f;  // units up
 constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
+// 3.0.27-beta.53 (F107): the ground's rim over the land (core/land_rim) where its quads are as wide at the most - some
+// 100 cells off our edges, about the 3D view's sight (to 190 cells off: 141k corners a map for 86k, by the census); and
+// of 255, a light painted on the ground the eye takes for even
+constexpr int kRimQuads = 2, kSameLight = 6;
 constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under the water a sea's map has
 // 3.0.27-beta.46: a sea's map's run of the edge's corners with as many of them half wet at the most - a river's or a
 // lake's end, not the sea (10 units a corner; 77 maps: 60 runs under it, the next up from 13)
@@ -1888,6 +1892,28 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     }
     const std::vector<float>* normals = o.normals;  // and in its smooth hills' light
     if (normals && normals->size() != size_t(g.width + 1) * size_t(g.height + 1) * 3) normals = nullptr;
+    // 3.0.27-beta.53: the map's own ground, where no other is told (Options::shown): its cells but those the land
+    // takes, the makers' pits and any other in their filler's picture (a sea's bed)
+    std::vector<uint8_t> fillers;
+    for (const std::string& name : g.textures) fillers.push_back(fillerTexture(name) ? 1 : 0);
+    const landrim::Shown shownOwn = [&](int x, int y, landrim::Cell& out) {
+        if (x < 0 || y < 0 || x >= g.width || y >= g.height || plan.covered(x, y)) return false;
+        const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+        if (o.pits && at < o.pits->size() && (*o.pits)[at]) return false;
+        return landrim::cellOf(g, at, out) && !(size_t(out.texture) < fillers.size() && fillers[size_t(out.texture)]);
+    };
+    // two places of the lightmaps' atlas in one light as the eye sees it
+    const auto alike = [&atlas](const float a[2], const float b[2]) {
+        const auto at = [&atlas](const float uv[2]) {
+            const int x = int(uv[0] * float(atlas.width)), y = int(uv[1] * float(atlas.height));
+            const size_t i = size_t(std::max(y, 0)) * size_t(atlas.width) + size_t(std::max(x, 0));
+            return i < atlas.argb.size() ? atlas.argb[i] : 0u;
+        };
+        const uint32_t p = at(a), q = at(b);
+        for (int part = 0; part < 32; part += 8)
+            if (std::abs(int((p >> part) & 0xFF) - int((q >> part) & 0xFF)) > kSameLight) return false;
+        return true;
+    };
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
     constexpr int kSide = kChunkCells + 1;
     std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
@@ -1908,6 +1934,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             // 3.0.24-beta.61/.62: a neighbour's land (the near ring) - each quad left out whose middle lies on it, a
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
             const auto onNeighbour = [&o, q](int x, int y) { return o.covered && o.covered(x + q / 2, y + q / 2); };
+            const auto onTheirs = [&o](int x, int y) { return o.covered && o.covered(x, y); };  // a cell alone
             // a corner's slope, colours and the next map's by the place alone (3.0.27-beta.46: whatever chunk asks;
             // 3.0.27-beta.26: any cell's corner). 3.0.27-beta.47 (TestHD 22.12: a band of another light along our edge
             // - its corners' colours as the game lights them, times the land's own slope's light once more): whole
@@ -2117,6 +2144,45 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const float bx = std::clamp(mx, 0.0f, float(g.width)), by = std::clamp(my, 0.0f, float(g.height));
                 return std::hypot(mx - bx, my - by) > float(o.ring);
             };
+            // 3.0.27-beta.53 (F107): by the ground's edge its own cells first, the light painted on them too, mirrored
+            // over it, dying out over the land's pictures and its even light (core/land_rim) - but where the land has
+            // the very same picture and light
+            const auto landAt = [&](int x, int y) {
+                return plan.covered(x, y) && !onTheirs(x, y) && !pastRing(float(x) + 0.5f, float(y) + 0.5f);
+            };
+            const landrim::Rim rim(q <= kRimQuads ? (o.shown ? o.shown : shownOwn) : landrim::Shown{}, landAt, ox, oy,
+                                   kChunkCells);
+            struct Rimmed {
+                const landrim::Rim::Quad* quad;
+                float light[4][2];  // its corners' places in the atlas
+            };
+            std::vector<Rimmed> rimmed;
+            std::vector<uint8_t> split;  // the land's quads of 2 cells and more it lies on
+            for (const landrim::Rim::Quad& r : rim.quads) {
+                if (r.cell.texture < 0) continue;
+                Rimmed over;
+                over.quad = &r;
+                bool same = true;
+                for (int k = 0; k < 4; ++k) {
+                    const int own = k ^ r.turned;
+                    if (r.cell.lightmap >= 0)
+                        terrain::lightmapUv(atlas, r.cell.lightmap, float(own & 1), float(own >> 1), over.light[k]);
+                    else
+                        std::copy_n(lm, 2, over.light[k]);
+                    const Mix& mix = cornerOf(cornerOf, r.x + (k & 1), r.y + (k >> 1)).mix;
+                    same = same && mix.n == 1 && int(mix.of[0]) == r.cell.texture && alike(over.light[k], lm);
+                }
+                if (same) continue;
+                rimmed.push_back(over);
+                if (q == 1) continue;
+                split.resize(size_t(n) * size_t(n), 0);
+                split[size_t((r.y - oy) / q) * size_t(n) + size_t((r.x - ox) / q)] = 1;
+            }
+            // a quad of the land drawn cell by cell: partly on a neighbour, or the rim over it (on its very triangles)
+            const auto byCells = [&](int i, int j) {
+                if (i < 0 || j < 0 || i >= n || j >= n) return false;
+                return onOf(i, j) > 0 || (!split.empty() && split[size_t(j) * size_t(n) + size_t(i)] != 0);
+            };
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {
                     const int x0 = ox + i * q, y0 = oy + j * q;
@@ -2124,7 +2190,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     if (q == 1 && !plan.covered(x0, y0)) continue;
                     const int on = onOf(i, j);
                     if (on < 0 ? onNeighbour(x0, y0) : on == q * q) continue;
-                    const bool partly = on > 0;
+                    const bool partly = byCells(i, j);
                     if (!partly && pastRing(float(x0) + 0.5f * float(q), float(y0) + 0.5f * float(q))) continue;
                     // 3.0.27-beta.45: plain pictures of the edge's cells alike; 3.0.27-beta.46: those with a share at
                     // any of its corners, in their order - the first whole, each next softly over it
@@ -2147,25 +2213,25 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                             // neighbour and along the quad's sides (the larger quads beside them their corners q apart)
                             for (int cy = y0; cy < y0 + q; ++cy)
                                 for (int cx = x0; cx < x0 + q; ++cx) {
-                                    if (o.covered(cx, cy)) continue;
+                                    if (onTheirs(cx, cy)) continue;
                                     if (pastRing(float(cx) + 0.5f, float(cy) + 0.5f)) continue;
                                     const uint32_t a = at(cx, cy), b = at(cx + 1, cy);
                                     const uint32_t c = at(cx, cy + 1), d = at(cx + 1, cy + 1);
                                     quadOf(part, a, b, c, d);
-                                    if (cx == x0 || o.covered(cx - 1, cy)) hang(part, a, c, kSkirt);
-                                    if (cx == x0 + q - 1 || o.covered(cx + 1, cy)) hang(part, b, d, kSkirt);
-                                    if (cy == y0 || o.covered(cx, cy - 1)) hang(part, a, b, kSkirt);
-                                    if (cy == y0 + q - 1 || o.covered(cx, cy + 1)) hang(part, c, d, kSkirt);
+                                    if (cx == x0 || onTheirs(cx - 1, cy)) hang(part, a, c, kSkirt);
+                                    if (cx == x0 + q - 1 || onTheirs(cx + 1, cy)) hang(part, b, d, kSkirt);
+                                    if (cy == y0 || onTheirs(cx, cy - 1)) hang(part, a, b, kSkirt);
+                                    if (cy == y0 + q - 1 || onTheirs(cx, cy + 1)) hang(part, c, d, kSkirt);
                                 }
                             continue;
                         }
                         const uint32_t a = at(x0, y0), b = at(x0 + q, y0), c = at(x0, y0 + q), d = at(x0 + q, y0 + q);
                         quadOf(part, a, b, c, d);
                         // the chunk's edges a skirt down; where the ground begins a curtain
-                        if (i == 0 || onNeighbour(x0 - q, y0) || onOf(i - 1, j) > 0) hang(part, a, c, kSkirt);
-                        if (i == n - 1 || onNeighbour(x0 + q, y0) || onOf(i + 1, j) > 0) hang(part, b, d, kSkirt);
-                        if (j == 0 || onNeighbour(x0, y0 - q) || onOf(i, j - 1) > 0) hang(part, a, b, kSkirt);
-                        if (j == n - 1 || onNeighbour(x0, y0 + q) || onOf(i, j + 1) > 0) hang(part, c, d, kSkirt);
+                        if (i == 0 || onNeighbour(x0 - q, y0) || byCells(i - 1, j)) hang(part, a, c, kSkirt);
+                        if (i == n - 1 || onNeighbour(x0 + q, y0) || byCells(i + 1, j)) hang(part, b, d, kSkirt);
+                        if (j == 0 || onNeighbour(x0, y0 - q) || byCells(i, j - 1)) hang(part, a, b, kSkirt);
+                        if (j == n - 1 || onNeighbour(x0, y0 + q) || byCells(i, j + 1)) hang(part, c, d, kSkirt);
                         if (q == 1) {  // 3.0.20-beta.42: by the ground's own cells, wherever they lie
                             if (plan.ground(x0 - 1, y0)) hang(part, a, c, kCurtain);  // the ground west of it
                             if (plan.ground(x0 + 1, y0)) hang(part, b, d, kCurtain);  // east
@@ -2174,6 +2240,27 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         }
                     }
                 }
+            for (const Rimmed& over : rimmed) {
+                const landrim::Rim::Quad& r = *over.quad;
+                Part& part = parts[{terrain::kRim, r.cell.texture}];
+                const uint32_t first = uint32_t(part.vertices.size());
+                for (int k = 0; k < 4; ++k) {
+                    const int cx = r.x + (k & 1), cy = r.y + (k >> 1);
+                    const Corner& c = cornerOf(cornerOf, cx, cy);
+                    terrain::Vertex v{};
+                    v.pos[0] = (float(cx) - half[0]) * g.zoom;
+                    v.pos[1] = v.plain = c.height;
+                    v.pos[2] = (float(cy) - half[1]) * g.zoom;
+                    std::copy_n(c.normal, 3, v.normal);
+                    v.color = uint32_t(rim.shows(cx, cy) * 255.0f + 0.5f) << 24;
+                    for (int ch = 0; ch < 3; ++ch)
+                        v.color |= uint32_t(std::clamp(c.ours[ch], 0.0f, 1.0f) * 255.0f + 0.5f) << (16 - 8 * ch);
+                    v.uv[0] = r.cell.u[k], v.uv[1] = r.cell.v[k];
+                    std::copy_n(over.light[k], 2, v.lm);
+                    part.vertices.push_back(v);
+                }
+                quadOf(part, first, first + 1, first + 2, first + 3);
+            }
             if (parts.empty()) continue;
             terrain::Chunk ch;
             ch.cellX = ox;

@@ -14,6 +14,7 @@
 #include "core/far_tiles.hpp"
 #include "core/ground_colours.hpp"
 #include "core/near_ring.hpp"
+#include "core/land_rim.hpp"
 #include "core/outskirts.hpp"
 #include "test.hpp"
 
@@ -91,7 +92,7 @@ TEST(outskirts_the_land_round_a_map_past_its_edges) {
     CHECK(outside == int(m.vertices.size()));  // none on the map's own ground
     for (const terrain::Batch& b : m.batches) {
         textures.insert(b.texture);
-        CHECK((b.layer == terrain::kGround || b.layer == terrain::kSoft) && b.indexCount % 3 == 0);
+        CHECK((b.layer == terrain::kGround || terrain::soft(b.layer)) && b.indexCount % 3 == 0);
     }
     CHECK(textures == (std::set<int>{0, 1}));  // the edges' own
     for (const terrain::Chunk& c : m.chunks)  // each chunk's box round its vertices
@@ -1812,11 +1813,15 @@ TEST(outskirts_the_seas_bed_no_darker_than_the_maps_own_by_its_edge) {
         const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
         double sum = 0.0;
         deep = 0;
-        for (const terrain::Vertex& v : m.vertices) {
-            const float cx = v.pos[0] / g.zoom + 8.0f, cy = v.pos[2] / g.zoom + 8.0f;
-            if (cx < -0.5f && cy > 1.0f && cy < 15.0f && v.pos[1] > o.waterLevel + 15.0f) {
-                ++deep;
-                sum += double(v.color & 0xFFu);
+        for (const terrain::Batch& b : m.batches) {
+            if (b.layer == terrain::kRim) continue;  // 3.0.27-beta.53: the ground's own over it
+            for (uint32_t at = b.firstVertex; at < b.firstVertex + b.vertexCount; ++at) {
+                const terrain::Vertex& v = m.vertices[at];
+                const float cx = v.pos[0] / g.zoom + 8.0f, cy = v.pos[2] / g.zoom + 8.0f;
+                if (cx < -0.5f && cy > 1.0f && cy < 15.0f && v.pos[1] > o.waterLevel + 15.0f) {
+                    ++deep;
+                    sum += double(v.color & 0xFFu);
+                }
             }
         }
         return deep ? sum / deep : 0.0;
@@ -2416,6 +2421,7 @@ std::vector<Worn> wornOf(const terrain::Mesh& m, size_t* odd = nullptr) {
         std::map<std::array<float, 9>, size_t> whole;  // a chunk's triangle by its corners' places
         for (uint32_t n = ch.firstBatch; n < ch.firstBatch + ch.batchCount; ++n) {
             const terrain::Batch& b = m.batches[n];
+            if (b.layer == terrain::kRim) continue;  // 3.0.27-beta.53: the ground's own over the land's
             for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
                 const terrain::Vertex* v[3];
                 std::array<float, 9> key;
@@ -2741,8 +2747,14 @@ TEST(outskirts_the_lands_names_for_its_pictures) {
     o.landTextures = 40;
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     CHECK(m.batches.size() == plain.batches.size() && m.vertices.size() == plain.vertices.size());
-    for (size_t k = 0; k < m.batches.size() && k < plain.batches.size(); ++k)
-        CHECK(m.batches[k].texture == plain.batches[k].texture + 40 && m.batches[k].layer == plain.batches[k].layer);
+    size_t rims = 0;
+    for (size_t k = 0; k < m.batches.size() && k < plain.batches.size(); ++k) {
+        CHECK_EQ(m.batches[k].layer, plain.batches[k].layer);
+        const bool rim = m.batches[k].layer == terrain::kRim;  // the ground's cells as the ground has them
+        CHECK_EQ(m.batches[k].texture, plain.batches[k].texture + (rim ? 0 : 40));
+        rims += rim ? 1 : 0;
+    }
+    CHECK(rims > 0);
 }
 
 // the land's own picture and the next maps' over each other as softly, a chunk's own asked once wherever a share of it
@@ -2788,4 +2800,174 @@ TEST(outskirts_the_next_maps_pictures_softly_over_the_lands) {
         CHECK(theirs.at(from[0] - from[1]) < 0.001f && theirs.at(from[0] + from[1]) > 0.999f);
         CHECK(theirs.at(from[0]) > 0.3f && theirs.at(from[0]) < 0.7f);
     }
+}
+
+// 3.0.27-beta.53 (F107, TestHD 22.12: hu_fild01's grey rock against the grass past its edge along one straight line;
+// 16175 of the 32837 cells of the rings' edges so): the land begins in the ground's own cells, mirrored over the edge,
+// where its picture there is another - no step of colour, dying out within a few cells
+TEST(outskirts_the_land_begins_in_the_grounds_pictures) {
+    gnd::Ground g;
+    g.width = g.height = 40;
+    g.zoom = 10.0f;
+    g.textures = {"rock.bmp", "grass.bmp"};
+    gnd::Lightmap l{};
+    for (uint8_t& b : l.brightness) b = 200;
+    g.lightmaps.push_back(l);
+    for (int t = 0; t < 2; ++t)
+        for (int part = 0; part < 16; ++part) {  // a picture over 4 x 4 cells
+            gnd::Surface s;
+            for (int k = 0; k < 4; ++k)
+                s.u[k] = 0.25f * float(part % 4 + (k & 1)), s.v[k] = 0.25f * float(part / 4 + (k >> 1));
+            s.texture = int16_t(t), s.lightmap = 0;
+            g.surfaces.push_back(s);
+        }
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            gnd::Cell c;
+            for (int k = 0; k < 4; ++k) c.h[k] = -20.0f - 3.0f * float((x + (k & 1)) % 5);
+            c.top = (x < 20 ? 0 : 16) + (y % 4) * 4 + x % 4;
+            g.cells.push_back(c);
+        }
+    outskirts::Options o;
+    o.plain = {0, 1};  // the rock no picture to cover the land in: it is all grass
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    std::map<std::pair<int, int>, const terrain::Vertex*> land;  // its corners as they are drawn whole
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kGround) continue;
+        CHECK_EQ(b.texture, 1);
+        for (uint32_t v = b.firstVertex; v < b.firstVertex + b.vertexCount; ++v) {
+            const terrain::Vertex& at = m.vertices[v];
+            const int cx = int(std::lround(at.pos[0] / 10.0f)) + 20, cy = int(std::lround(at.pos[2] / 10.0f)) + 20;
+            const auto it = land.find({cx, cy});
+            if (it == land.end() || at.pos[1] < it->second->pos[1]) land[{cx, cy}] = &at;  // not a skirt's foot
+        }
+    }
+    size_t atEdge = 0, corners = 0;
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kRim) continue;
+        CHECK_EQ(b.texture, 0);  // by the grass none: the land there is the same
+        for (uint32_t v = b.firstVertex; v < b.firstVertex + b.vertexCount; ++v, ++corners) {
+            const terrain::Vertex& at = m.vertices[v];
+            const int cx = int(std::lround(at.pos[0] / 10.0f)) + 20, cy = int(std::lround(at.pos[2] / 10.0f)) + 20;
+            const auto it = land.find({cx, cy});
+            CHECK(it != land.end());
+            if (it == land.end()) continue;
+            for (int k = 0; k < 3; ++k) CHECK_EQ(at.pos[k], it->second->pos[k]);  // on the land's very corners
+            CHECK_EQ(at.color & 0xFFFFFFu, it->second->color & 0xFFFFFFu);        // in its light
+            const float off = std::hypot(float(std::max({-cx, cx - 40, 0})), float(std::max({-cy, cy - 40, 0})));
+            CHECK(off <= float(landrim::kReach));
+            atEdge += off == 0.0f ? 1 : 0;
+            if (off == 0.0f) CHECK_EQ(at.color >> 24, 255u);
+            if (off >= 1.0f) CHECK((at.color >> 24) < 255u);
+        }
+    }
+    CHECK(corners > 80 * 4 * 4 && atEdge > 80);
+    // the ground as it is drawn, where another says (the near ring's): its pictures, none where it has none
+    o.shown = [](int x, int y, landrim::Cell& out) {
+        out.texture = 7;
+        return x >= 0 && y >= 0 && x < 40 && y < 20;
+    };
+    size_t sevens = 0;
+    for (const terrain::Mesh& other : {outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o)})
+        for (const terrain::Batch& b : other.batches) {
+            if (b.layer != terrain::kRim) continue;
+            CHECK_EQ(b.texture, 7);
+            sevens += b.vertexCount;
+            for (uint32_t v = b.firstVertex; v < b.firstVertex + b.vertexCount; ++v)
+                CHECK(other.vertices[v].pos[2] <= float(landrim::kReach) * 10.0f);
+        }
+    CHECK(sevens > 0);
+}
+
+// 3.0.27-beta.53 (F107): and in the light painted on them (their lightmaps) - a mountain's shadow the makers laid to
+// the map's edge does not end there along a straight line; where the land has both the same, nothing
+TEST(outskirts_the_painted_light_goes_on_over_the_land) {
+    gnd::Ground g;
+    g.width = g.height = 40;
+    g.zoom = 10.0f;
+    g.textures = {"grass.bmp"};
+    for (const uint8_t light : {200, 40}) {  // the land lies in 196 of it (the cells' mean)
+        gnd::Lightmap l{};
+        for (uint8_t& b : l.brightness) b = light;
+        g.lightmaps.push_back(l);
+        gnd::Surface s;
+        for (int k = 0; k < 4; ++k) s.u[k] = 0.25f * float(k & 1), s.v[k] = 0.25f * float(k >> 1);
+        s.texture = 0, s.lightmap = uint32_t(g.lightmaps.size() - 1);
+        g.surfaces.push_back(s);
+    }
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            gnd::Cell c;
+            for (float& h : c.h) h = -20.0f;
+            c.top = x < 4 && y >= 10 && y < 20 ? 1 : 0;  // the shadow by the west edge
+            g.cells.push_back(c);
+        }
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, outskirts::Options{});
+    size_t shadowed = 0;
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kRim) continue;
+        for (uint32_t v = b.firstVertex; v + 4 <= b.firstVertex + b.vertexCount; v += 4) {
+            const terrain::Vertex* at = &m.vertices[v];
+            const float cx = at[0].pos[0] / 10.0f + 20.0f, cy = at[0].pos[2] / 10.0f + 20.0f;
+            CHECK(cx > -4.5f && cx < -0.5f && cy > 9.5f && cy < 19.5f);  // over the shadow's own cells alone
+            for (int k = 0; k < 4; ++k) {
+                float uv[2];  // the mirrored cell's: its corner over the edge
+                terrain::lightmapUv(atlas, 1, float((k & 1) ^ 1), float(k >> 1), uv);
+                CHECK_EQ(at[k].lm[0], uv[0]);
+                CHECK_EQ(at[k].lm[1], uv[1]);
+            }
+            ++shadowed;
+        }
+    }
+    CHECK_EQ(shadowed, size_t(10 * 4));  // as deep as the shadow is on the ground
+}
+
+// 3.0.27-beta.53 (F107): by a neighbour's far edge too, where the land's quads are 2 cells wide (the census of the
+// ring's outer edges: three quarters of them a line) - the land cell by cell under it, each of its triangles the land's
+// very own (they are drawn at its depth), none left out by the edge
+TEST(outskirts_the_rim_on_the_lands_own_triangles) {
+    const gnd::Ground g = halvesGround(40);  // 60 x 60
+    outskirts::Options o;
+    const auto theirs = [](int x, int y) { return x >= 60 && x < 140 && y >= 0 && y < 40; };  // a neighbour east of us
+    o.covered = theirs;
+    o.ringHeight = [](int x, int y) { return -30.0f - 4.0f * float((x * 7 + y * 3) % 5); };
+    o.shown = [theirs](int x, int y, landrim::Cell& out) {
+        const bool ours = x >= 0 && y >= 0 && x < 60 && y < 60;
+        out.texture = ours ? 5 : 7;
+        for (int k = 0; k < 4; ++k) out.u[k] = 0.25f * float(k & 1), out.v[k] = 0.25f * float(k >> 1);
+        return ours || theirs(x, y);
+    };
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    using Key = std::array<float, 9>;
+    const auto keyOf = [&m](const terrain::Batch& b, uint32_t i) {
+        Key key;
+        for (uint32_t c = 0; c < 3; ++c)
+            for (int a = 0; a < 3; ++a) key[c * 3 + uint32_t(a)] = m.vertices[b.firstVertex + m.indices[i + c]].pos[a];
+        return key;
+    };
+    std::set<Key> land;
+    for (const terrain::Batch& b : m.batches)
+        if (b.layer == terrain::kGround)
+            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) land.insert(keyOf(b, i));
+    size_t rims = 0, off = 0;
+    std::set<int> whole[3];  // its north, south, east edge: the places along it where the rim lies whole
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kRim) continue;
+        for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3, ++rims)
+            off += land.count(keyOf(b, i)) ? 0 : 1;
+        for (uint32_t v = b.firstVertex; v < b.firstVertex + b.vertexCount; ++v) {
+            const terrain::Vertex& at = m.vertices[v];
+            const int cx = int(std::lround(at.pos[0] / 10.0f)) + 30, cy = int(std::lround(at.pos[2] / 10.0f)) + 30;
+            if ((at.color >> 24) != 255u || b.texture != 7) continue;
+            if (cy == 40 && cx >= 60 && cx <= 140) whole[0].insert(cx);
+            if (cy == 0 && cx >= 60 && cx <= 140) whole[1].insert(cx);
+            if (cx == 140 && cy >= 0 && cy <= 40) whole[2].insert(cy);
+        }
+    }
+    CHECK(rims > 800);
+    CHECK_EQ(off, size_t(0));
+    CHECK_EQ(whole[0].size(), size_t(81));  // every corner of its north and south edges
+    CHECK_EQ(whole[1].size(), size_t(81));
+    CHECK_EQ(whole[2].size(), size_t(41));  // and of its east one, 80 cells off
 }

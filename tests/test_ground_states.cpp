@@ -105,3 +105,16 @@ TEST(ground_states_a_soft_picture_as_much_as_its_corners_say) {
         CHECK(s.fog == under.fog && s.fogColor == under.fogColor && s.cull == under.cull);
     }
 }
+
+// 3.0.27-beta.53 (F107): the ground's own pictures going on over the land (terrain::kRim) as the soft ones, over them -
+// but as the ground's cells have them at their edges (the game's way)
+TEST(ground_states_the_grounds_rim_as_the_soft_pictures) {
+    const DrawSetup like = gamesGround();
+    static_assert(terrain::kRim > terrain::kSoft && terrain::kRim < terrain::kLayers);
+    for (const Edges edges : {Edges::Game, Edges::Clamp, Edges::Repeat})
+        for (const int view : {0, 2})
+            CHECK(own_ground::stateOf(like, terrain::kRim, false, edges, view) ==
+                  own_ground::stateOf(like, terrain::kSoft, false, edges, view));
+    CHECK(terrain::soft(terrain::kSoft) && terrain::soft(terrain::kRim));
+    CHECK(!terrain::soft(terrain::kGround) && !terrain::soft(terrain::kOwnBand) && !terrain::soft(terrain::kNeighbour));
+}
