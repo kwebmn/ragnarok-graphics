@@ -69,4 +69,11 @@ TEST(real_horizon_landmark) {
     CHECK(realhz::landmark("prt_gld"));
     CHECK(!realhz::landmark("gef_fild07"));
     CHECK(!realhz::landmark("yuno_fild04"));
+    // 3.0.27-beta.54 (from Geffen's west shore, TestHD 22.12: the firs on the horizon four times as high, pieces of the
+    // hanging bridges in the sky): the twelve maps of the Mjolnir mountains are fields by another name
+    CHECK(!realhz::landmark("mjolnir_01"));
+    CHECK(!realhz::landmark("mjolnir_12"));
+    // but every model of theirs drawn as before (a field's small ones are one in eight)
+    CHECK(realhz::keepsAll("mjolnir_01") && realhz::keepsAll("geffen"));
+    CHECK(!realhz::keepsAll("gef_fild07"));
 }

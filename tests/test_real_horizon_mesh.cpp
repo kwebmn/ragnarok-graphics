@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "core/airships.hpp"
 #include "core/gnd.hpp"
 #include "core/horizon_terrain.hpp"
 #include "core/real_horizon.hpp"
@@ -219,6 +220,192 @@ TEST(real_horizon_mesh_raise_models) {
     CHECK(std::fabs(m.v[0].pos[1] + 80.0f) < 1e-3f);
 }
 
+// 3.0.27-beta.54 (from Geffen's west shore, TestHD 22.12: pieces of a watchtower and of hanging bridges in the sky, no
+// two together): each instance was stretched from the ground right under its own middle, so in 36 of the sheet's 40
+// towns what touches was torn apart - a storey out over a cliff's edge, a bridge's middle over its gorge, a pillar
+// through its deck. Now what holds together goes up together: every corner by its place alone
+namespace {
+
+// a box of a model: its middle's place, half its width along x and z, its top and its foot (up is -y); its corners in
+// eighths of its width too, as a real model's
+void boxOf(FarMesh& m, float x, float z, float hx, float hz, float top, float foot) {
+    const uint32_t first = uint32_t(m.v.size());
+    for (int k = 0; k < 9; ++k)
+        for (const float y : {top, foot})
+            for (const float side : {-hz, hz}) {
+                FarVertex v{};
+                v.pos[0] = x + hx * (float(k) / 4.0f - 1.0f), v.pos[1] = y, v.pos[2] = z + side;
+                m.v.push_back(v);
+            }
+    m.parts.push_back({first, uint32_t(m.v.size()) - first, foot, x, z});
+}
+
+// 20 x 4 cells at 0, the columns [from, to) `down` under them
+gnd::Ground sunk(int from, int to, float down) {
+    gnd::Ground g = flat(20, 4, 0.0f);
+    for (int j = 0; j < 4; ++j)
+        for (int i = from; i < to; ++i)
+            for (float& h : g.cells[size_t(j) * 20 + size_t(i)].h) h = down;
+    return g;
+}
+
+// the raise at its whole, four times: as far away as that (the places kept beside for the checks)
+void raisedFar(FarMesh& m, const gnd::Ground& g, float water = kNoWater) {
+    footModels(m, g, water);
+    constexpr float kFar = 1000.0f * kUnitsPerCell;
+    for (FarVertex& v : m.v) v.pos[0] += kFar;
+    for (FarPart& p : m.parts) p.x += kFar;
+    raiseModels(m, 4.0f);
+    for (FarVertex& v : m.v) v.pos[0] -= kFar;
+}
+
+// a part's corner nearest a place, of its top (or its foot): its height
+float heightBy(const FarMesh& m, size_t part, float x, bool top) {
+    const FarPart& p = m.parts[part];
+    float best = 1e9f, y = 0.0f;
+    for (uint32_t q = p.first; q < p.first + p.count; ++q) {
+        if ((((q - p.first) / 2) % 2 == 0) != top) continue;
+        const float off = std::fabs(m.v[q].pos[0] - x);
+        if (off < best) best = off, y = m.v[q].pos[1];
+    }
+    return y;
+}
+
+}  // namespace
+
+TEST(real_horizon_mesh_foot_tower) {  // a tower at a cliff's edge, its upper storey out over the low ground
+    const gnd::Ground g = sunk(10, 20, 100.0f);
+    FarMesh m;
+    boxOf(m, -20.0f, 0.0f, 18.0f, 15.0f, -40.0f, 0.0f);   // stands on the high ground
+    boxOf(m, 12.0f, 0.0f, 20.0f, 15.0f, -90.0f, -40.0f);  // its middle over the low one, 140 over it
+    boxOf(m, 80.0f, 0.0f, 10.0f, 10.0f, 60.0f, 100.0f);   // a house below, by itself
+    raisedFar(m, g);
+    CHECK(std::fabs(heightBy(m, 0, -20.0f, false)) < 1e-2f);            // its foot where it stood
+    CHECK(std::fabs(heightBy(m, 0, -20.0f, true) + 160.0f) < 1e-2f);    // 40 tall: 160
+    CHECK(std::fabs(heightBy(m, 1, -8.0f, false) + 160.0f) < 1.0f);     // the storey on it
+    CHECK(std::fabs(heightBy(m, 1, 32.0f, false) + 160.0f) < 1.0f);     // level
+    CHECK(std::fabs(heightBy(m, 1, 12.0f, true) + 360.0f) < 1.0f);
+    CHECK(std::fabs(heightBy(m, 2, 80.0f, false) - 100.0f) < 1e-2f);    // the house from its own ground
+    CHECK(std::fabs(heightBy(m, 2, 80.0f, true) + 60.0f) < 1e-2f);
+}
+
+TEST(real_horizon_mesh_foot_bridge) {  // a bridge over a gorge 100 deep, a pillar under it from the gorge's floor
+    const gnd::Ground g = sunk(5, 15, 100.0f);
+    FarMesh m;
+    boxOf(m, -45.0f, 0.0f, 20.0f, 10.0f, -6.0f, 0.0f);  // from the west's edge
+    boxOf(m, -8.0f, 0.0f, 19.0f, 10.0f, -4.0f, 3.0f);   // sagging a little, nothing but the gorge under it
+    boxOf(m, 28.0f, 0.0f, 19.0f, 10.0f, -4.0f, 3.0f);
+    boxOf(m, 62.0f, 0.0f, 17.0f, 10.0f, -6.0f, 0.0f);  // to the east's
+    boxOf(m, 10.0f, 0.0f, 4.0f, 4.0f, 4.0f, 100.0f);   // the pillar, its top at the deck's foot
+    raisedFar(m, g);
+    for (size_t k : {0u, 1u, 2u, 3u})
+        for (const float x : {-60.0f, -45.0f, -26.0f, -8.0f, 10.0f, 28.0f, 46.0f, 62.0f})
+            if (std::fabs(x - m.parts[k].x + 1000.0f * kUnitsPerCell) < 19.0f)
+                CHECK(std::fabs(heightBy(m, k, x, false)) < 12.0f);  // the deck where it was
+    CHECK(heightBy(m, 4, 10.0f, true) > -12.0f);                    // the pillar's top at it, not 300 over it
+    CHECK(std::fabs(heightBy(m, 4, 10.0f, false) - 100.0f) < 1e-2f);
+}
+
+// a roof's three rows, one on another, on a house by a cliff's foot; a crown on its trunk
+TEST(real_horizon_mesh_foot_roof) {
+    const gnd::Ground g = sunk(10, 20, 30.0f);
+    FarMesh m;
+    boxOf(m, 25.0f, 0.0f, 15.0f, 15.0f, -10.0f, 30.0f);   // the house on the low ground, 40 tall
+    boxOf(m, 12.0f, 0.0f, 25.0f, 17.0f, -20.0f, -10.0f);  // the roof, out over the high ground
+    boxOf(m, -3.0f, 0.0f, 12.0f, 10.0f, -30.0f, -20.0f);  // its middle over the high ground
+    boxOf(m, -3.0f, 0.0f, 6.0f, 6.0f, -40.0f, -30.0f);
+    boxOf(m, 80.0f, 0.0f, 2.0f, 2.0f, 0.0f, 30.0f);     // a trunk
+    boxOf(m, 80.0f, 0.0f, 14.0f, 14.0f, -40.0f, 0.0f);  // its crown, too broad for the trunk to be a wall
+    raisedFar(m, g);
+    CHECK(std::fabs(heightBy(m, 0, 25.0f, true) + 130.0f) < 1e-2f);  // 40 tall from 30: 160
+    for (size_t k : {1u, 2u, 3u}) {  // each row's foot at the top of the one under it, and level
+        const float x = m.parts[k].x - 1000.0f * kUnitsPerCell;
+        CHECK(std::fabs(heightBy(m, k, x, false) - heightBy(m, k - 1, x, true)) < 1e-2f);
+        CHECK(std::fabs(heightBy(m, k, -100.0f, true) - heightBy(m, k, 100.0f, true)) < 1e-2f);
+    }
+    CHECK(std::fabs(heightBy(m, 5, 80.0f, false) - heightBy(m, 4, 80.0f, true)) < 1e-2f);
+}
+
+TEST(real_horizon_mesh_foot_cliff) {  // a cliff's side, a model between two terraces: no higher than the upper
+    const gnd::Ground g = sunk(10, 20, 60.0f);
+    FarMesh m;
+    boxOf(m, 5.0f, 0.0f, 20.0f, 15.0f, 0.0f, 62.0f);     // its middle over the low ground, its top level with the high
+    boxOf(m, 5.0f, 0.0f, 20.0f, 15.0f, -2.0f, 50.0f);    // one that hangs, 10 over the low ground
+    boxOf(m, 60.0f, 0.0f, 15.0f, 15.0f, 20.0f, 60.0f);   // a house on the low ground alone
+    raisedFar(m, g);
+    CHECK(std::fabs(heightBy(m, 0, 5.0f, true)) < 1e-2f);
+    CHECK(heightBy(m, 1, 5.0f, true) > -8.5f);
+    CHECK(std::fabs(heightBy(m, 2, 60.0f, true) + 100.0f) < 1e-2f);
+}
+
+TEST(real_horizon_mesh_foot_air) {  // an airship: nothing holds it - moved up, its shape its own
+    const gnd::Ground g = flat(20, 4, 0.0f);
+    FarMesh m;
+    boxOf(m, 0.0f, 0.0f, 50.0f, 15.0f, -60.0f, -30.0f);
+    boxOf(m, 80.0f, 0.0f, 10.0f, 10.0f, -20.0f, 0.0f);
+    raisedFar(m, g);
+    CHECK(std::fabs(heightBy(m, 0, 0.0f, false) + 120.0f) < 1e-2f);  // its foot 30 up: four times as high
+    CHECK(std::fabs(heightBy(m, 0, 0.0f, true) + 150.0f) < 1e-2f);   // 30 tall as before
+    CHECK(std::fabs(heightBy(m, 1, 80.0f, true) + 80.0f) < 1e-2f);   // the house beside it stretched
+}
+
+TEST(real_horizon_mesh_foot_island) {  // rocks and a castle hanging in the air, joined to a cliff by their upper row
+    const gnd::Ground g = sunk(10, 20, 100.0f);
+    FarMesh m;
+    boxOf(m, 60.0f, 0.0f, 15.0f, 15.0f, 20.0f, 50.0f);    // the lowest rock, nothing by it
+    boxOf(m, 60.0f, 0.0f, 20.0f, 15.0f, -10.0f, 20.0f);   // the row on it
+    boxOf(m, 60.0f, 0.0f, 10.0f, 10.0f, -60.0f, -10.0f);  // the castle
+    boxOf(m, -4.0f, 0.0f, 16.0f, 15.0f, -10.0f, 20.0f);   // a rock out of the cliff
+    boxOf(m, 27.0f, 0.0f, 14.0f, 15.0f, -10.0f, 20.0f);   // the one between
+    raisedFar(m, g);
+    const float row = heightBy(m, 1, 60.0f, true);
+    CHECK(std::fabs(heightBy(m, 4, 27.0f, true) - row) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 3, -4.0f, true) - row) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 1, 60.0f, false) - heightBy(m, 0, 60.0f, true)) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 2, 60.0f, false) - row) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 2, 60.0f, true) - (row - 200.0f)) < 1e-2f);  // the castle 50 tall: four times
+}
+
+TEST(real_horizon_mesh_foot_cloud) {  // two rows of rock with nothing near them: moved up together, as they are
+    const gnd::Ground g = flat(20, 4, 0.0f);
+    FarMesh m;
+    boxOf(m, 0.0f, 0.0f, 15.0f, 15.0f, -60.0f, -30.0f);
+    boxOf(m, 0.0f, 0.0f, 20.0f, 15.0f, -90.0f, -60.0f);
+    raisedFar(m, g);
+    CHECK(std::fabs(heightBy(m, 0, 0.0f, false) + 120.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 1, 0.0f, false) + 150.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 1, 0.0f, true) + 180.0f) < 1e-2f);
+}
+
+TEST(real_horizon_mesh_foot_water) {  // what floats on the sea or stands in it: from the water, not from its bed
+    const gnd::Ground g = flat(20, 4, 60.0f);
+    FarMesh m;
+    boxOf(m, -40.0f, 0.0f, 20.0f, 8.0f, -20.0f, 14.0f);  // a ship, 4 of it under the water
+    boxOf(m, 30.0f, 0.0f, 3.0f, 3.0f, -20.0f, 60.0f);    // a pier's pillar
+    boxOf(m, 30.0f, 0.0f, 20.0f, 10.0f, -24.0f, -20.0f);  // its deck, 30 over the water
+    raisedFar(m, g, 10.0f);
+    CHECK(std::fabs(heightBy(m, 0, -40.0f, false) - 14.0f) < 1e-2f);  // not 184 up in the air
+    CHECK(std::fabs(heightBy(m, 0, -40.0f, true) + 110.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 2, 30.0f, false) + 110.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 1, 30.0f, true) + 110.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 1, 30.0f, false) - 60.0f) < 1e-2f);
+}
+
+TEST(real_horizon_mesh_foot_airship) {  // one moored: up with its mast's top, its shape its own
+    const gnd::Ground g = flat(20, 4, 0.0f);
+    FarMesh m;
+    boxOf(m, 0.0f, 0.0f, 10.0f, 10.0f, -40.0f, 0.0f);      // the mast's tower
+    boxOf(m, 40.0f, 0.0f, 32.0f, 12.0f, -70.0f, -30.0f);   // the ship at its top
+    boxOf(m, -60.0f, 0.0f, 32.0f, 12.0f, -45.0f, -5.0f);   // one down on the ground
+    m.parts[1].up = m.parts[2].up = 0.0f;
+    raisedFar(m, g);
+    CHECK(std::fabs(heightBy(m, 0, 0.0f, true) + 160.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 1, 40.0f, false) + 120.0f) < 1e-2f);  // 30 up: four times as high
+    CHECK(std::fabs(heightBy(m, 1, 40.0f, true) + 160.0f) < 1e-2f);   // 40 tall as before
+    CHECK(std::fabs(heightBy(m, 2, -60.0f, false) + 20.0f) < 1e-2f);
+    CHECK(std::fabs(heightBy(m, 2, -60.0f, true) + 60.0f) < 1e-2f);
+}
+
 // the ground's height at a place (its cell's corners between them) - an instance's foot
 TEST(real_horizon_mesh_ground_at) {
     gnd::Ground g = flat(2, 1, 0.0f);
@@ -418,6 +605,10 @@ TEST(real_horizon_mesh_models) {
     CHECK((ny < 0) == (up(mm) < 0));  // the same way after the mirror
     CHECK(std::fabs(m.v[m.i[1]].uv[0] - 1.0f) < 1e-6f);
     CHECK(modelsOf({at}, {nullptr}, tex).i.empty());
+    rsw::Model ship;  // 3.0.27-beta.54: a moored airship keeps its shape in the raise
+    ship.file = airships::kModel;
+    const FarMesh two = modelsOf({at, ship}, {&file, &file}, tex);
+    CHECK(two.parts.size() == 2 && two.parts[0].up < 0.0f && two.parts[1].up == 0.0f);
 }
 
 // 3.0.24-beta.59 (the offline strip of prt_fild08: a black wedge in Prontera): a model's face in a picture as dark as

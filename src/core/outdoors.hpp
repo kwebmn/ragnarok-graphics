@@ -8,6 +8,10 @@ namespace uagfx {
 bool outdoors(const std::string& map);
 // 3.0.25-beta.6 (the seasons page's 21: the holiday's garlands on its roofs): a town - outdoors() by its towns' names
 bool town(const std::string& map);
+// 3.0.27-beta.54: a field - «fild» in the map's name, or one of the twelve of the Mjolnir mountains (mjolnir_01..12):
+// taken for towns, they stood four times as high on the painted horizon, their hanging bridges in pieces in the sky,
+// and Aldebaran was not placed onto mjolnir_12's copy of its gate
+bool fieldMap(const std::string& map);
 // 2.6.10: whether the game's own fog is drawn - as the state asks, but under the open sky with no_game_fog
 // 3.0.24-beta.67 (the owner: «простое небо» for the 3D view on «Без ефектів»): in the 3D view under the open sky
 // never - the game's fog, made for its camera from above, stood there as a coloured wall over the sky

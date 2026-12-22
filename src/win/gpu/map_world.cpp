@@ -998,8 +998,7 @@ void MapWorld::loop() {
                                            rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
                                 // 3.0.24-beta.159 ([view3d] real_towns): a field by our town - where its walk map
                                 // stands over its ground, for its backdrop of us (nearring::backdropOf)
-                                if (realTowns && nm.world && realhz::landmark(name) &&
-                                    n.map.find("fild") != std::string::npos) {
+                                if (realTowns && nm.world && realhz::landmark(name) && fieldMap(n.map)) {
                                     std::vector<uint8_t> gat;
                                     if (readGame("data\\" + n.map + ".gat", gat))
                                         nm.decks = nearring::decksOf(gat, nm.g);
@@ -1324,7 +1323,7 @@ void MapWorld::loop() {
                                          "their sea's bed where a map's water lies past it, their frame where the "
                                          "sheet's sea does: %s", name.c_str(), sunkWhere.c_str());
                         }
-                        if (!nearMaps.empty() && realTowns && name.find("fild") != std::string::npos) {
+                        if (!nearMaps.empty() && realTowns && fieldMap(name)) {
                             std::vector<uint8_t> decks;
                             if (readGame("data\\" + name + ".gat", ourGat)) decks = nearring::decksOf(ourGat, full);
                             const int gw = full.width * 2, gh = full.height * 2;
@@ -1441,7 +1440,7 @@ void MapWorld::loop() {
                             std::string townFloorsWhere;
                             if (realTowns && realhz::landmark(name))
                                 for (NearMap& nm : nearMaps) {
-                                    if (!nm.world || nm.map.find("fild") == std::string::npos) continue;
+                                    if (!nm.world || !fieldMap(nm.map)) continue;
                                     float mx = 0, mz = 0;
                                     nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, mx, mz);
                                     std::map<std::string, std::vector<std::pair<float, float>>> usAt;
@@ -1949,7 +1948,7 @@ void MapWorld::loop() {
                         size_t overOurs = 0;  // 3.0.27-beta.8: over ours or another's cells (seams_by_portals)
                         size_t byOwnPieces = 0;  // 3.0.27-beta.20: of them a town's by the field's own pieces kept
                         size_t stitchedModels = 0;  // 3.0.27-beta.8: moved with the stitched ground
-                        const bool fieldOfOurs = name.find("fild") != std::string::npos;
+                        const bool fieldOfOurs = fieldMap(name);
                         // 3.0.27-beta.19: our models left out for a town by us (its painted copy, the props on its
                         // floor) by their files - its own over ours kept where they stood (nearring::twinAt)
                         std::map<std::string, std::vector<std::pair<float, float>>> ourHidden;
@@ -1981,7 +1980,7 @@ void MapWorld::loop() {
                             // 3.0.24-beta.159 ([view3d] real_towns): a town beside a field of ours - our copy of it
                             // left out above, the town's own stay but where ours by it are still shown (a bridge)
                             std::set<std::string> nearOurs;
-                            const bool theirField = nm.map.find("fild") != std::string::npos;
+                            const bool theirField = fieldMap(nm.map);
                             const bool townByOurField = realTowns && fieldOfOurs && town;
                             if (townByOurField) {
                                 const float thx = float(nm.g.width) * nm.g.zoom * 0.5f;
@@ -2154,7 +2153,8 @@ void MapWorld::loop() {
                                 stood.push_back({mo.pos[0], mo.pos[1], mo.pos[2], height, width, over});
                                 which.push_back(k), with.push_back(f);
                             }
-                            const std::vector<uint8_t> keeps = realhz::keptModels(stood, town);  // .51
+                            const std::vector<uint8_t> keeps =
+                                realhz::keptModels(stood, realhz::keepsAll(nm.map));  // .51
                             for (size_t n = 0; n < keeps.size(); ++n) {
                                 if (!keeps[n]) continue;
                                 const size_t k = which[n];
