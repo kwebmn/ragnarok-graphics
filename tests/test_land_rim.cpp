@@ -101,3 +101,72 @@ TEST(land_rim_from_the_grounds_own_edge) {
     }
     CHECK(mirrored && again);
 }
+
+// a cliff standing off the edge does not come back past it as a patch of rock on the plain: the ground between it and
+// the edge goes on instead, there and back; one that runs to the edge goes on
+TEST(land_rim_no_cliff_from_off_the_edge) {
+    const auto cliff = [](int x, int y) {
+        const bool off = x >= 6 && x < 9 && y >= 3 && y < 6;             // three cells off the edge at y 0
+        const bool slanted = y < 12 && x >= 20 + y / 2 && x < 23 + y / 2;  // to it, aslant
+        return off || slanted;
+    };
+    const landrim::Shown ground = [&cliff](int x, int y, landrim::Cell& out) {
+        if (off(x, y)) return false;
+        out.cliff = cliff(x, y);
+        out.texture = x + 100 * y;
+        for (int k = 0; k < 4; ++k) out.u[k] = float(x + (k & 1)), out.v[k] = float(y + (k >> 1));
+        return true;
+    };
+    const landrim::Rim rim(ground, off, 0, -32, 32);
+    size_t back = 0, slanted = 0;
+    for (const landrim::Rim::Quad& q : rim.quads) {
+        const int x = q.cell.texture % 100, y = q.cell.texture / 100, depth = -1 - q.y;
+        CHECK(!(x < 12 && cliff(x, y)));
+        if (q.x >= 6 && q.x < 9 && depth >= 3) {  // where the cliff would be: rows 2, 1, 0, 0 …
+            ++back;
+            CHECK_EQ(x, q.x);
+            CHECK_EQ(y, depth < 6 ? 5 - depth : depth - 6);
+            for (int k = 0; k < 4; ++k) CHECK_EQ(q.cell.v[k], float(y + (depth < 6 ? k >> 1 : 1 - (k >> 1))));
+        } else {
+            CHECK(x == q.x && y == depth);
+            slanted += cliff(x, y);
+        }
+    }
+    CHECK(back > 6 && slanted > 12);
+    // the same whichever square asks: the way to the edge may lie off it
+    const landrim::Rim part(ground, off, 24, -16, 16);
+    size_t same = 0;
+    for (const landrim::Rim::Quad& q : part.quads)
+        for (const landrim::Rim::Quad& w : rim.quads)
+            if (w.x == q.x && w.y == q.y) {
+                ++same;
+                CHECK_EQ(w.cell.texture, q.cell.texture);
+            }
+    CHECK(same > 20);
+}
+
+// a cliffs' picture: most of its cells on the map steep
+TEST(land_rim_the_cliffs_pictures) {
+    gnd::Ground g;
+    g.width = 10, g.height = 3, g.zoom = 10.0f;
+    g.textures = {"rock.bmp", "grass.bmp", "none.bmp"};
+    for (int i = 0; i < 30; ++i) {
+        gnd::Surface s;
+        s.texture = int16_t(i < 10 ? 0 : 1);
+        g.surfaces.push_back(s);
+        gnd::Cell c;
+        for (float& h : c.h) h = 0.0f;
+        if (i < 7 || i == 12) c.h[1] = c.h[3] = -8.0f;  // seven of ten; one of twenty
+        c.top = i;
+        g.cells.push_back(c);
+    }
+    CHECK((landrim::cliffPictures(g) == std::vector<uint8_t>{1, 0, 0}));
+    // of several maps in one ground by each alone: a town lays the field's cliffs flat
+    std::vector<int16_t> maps(30, 0);
+    for (int i = 0; i < 30; ++i) {
+        if (i >= 10 && i < 24) g.surfaces[size_t(i)].texture = 0, maps[size_t(i)] = 2;
+        if (i >= 24) maps[size_t(i)] = 1;
+    }
+    CHECK((landrim::cliffPictures(g) == std::vector<uint8_t>{0, 0, 0}));
+    CHECK((landrim::cliffPictures(g, maps, 3) == std::vector<uint8_t>{1, 0, 0, 0, 0, 0, 0, 0, 0}));
+}

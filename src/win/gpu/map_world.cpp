@@ -28,6 +28,7 @@
 #include "core/ring_colour.hpp"
 #include "core/ring_light.hpp"
 #include "core/ring_water.hpp"
+#include "core/seam_rim.hpp"
 #include "core/outdoors.hpp"
 #include "core/outskirts.hpp"
 #include "core/pit_walls.hpp"
@@ -2473,6 +2474,17 @@ void MapWorld::loop() {
                                                       [&colours](int x, int y, terrain::Face face, int corner) {
                                                           return colours.of(x, y, face, corner);
                                                       });
+                            // 3.0.27-beta.53 (F108): the pictures by the seams going on over them, dying out
+                            seamrim::Options seams;
+                            seams.ourTaken = &own->fillerCells, seams.surface = &ringWaters.surface;
+                            seams.colour = [&colours](int x, int y, int corner) {
+                                return colours.of(x, y, terrain::Face::Top, corner);
+                            };
+                            const terrain::Mesh overSeams = seamrim::over(sm, ringGround, own->atlas, seams);
+                            nearring::appendMesh(ringMesh, overSeams, {});
+                            if (!overSeams.batches.empty())
+                                LOG_INFO("near ring: %s - %zu cells by the seams begin in the map's across them",
+                                         name.c_str(), overSeams.vertices.size() / 4);
                             // and in the smooth hills' light, ours by the seams the same
                             const std::vector<float> normals = ringcolour::hillNormals(sm, own->cornerNormals);
                             ringcolour::giveNormals(ringMesh, sm, normals);
