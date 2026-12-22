@@ -29,6 +29,10 @@ inline bool ringInView(bool wideView, bool normalToo) { return wideView || norma
 inline bool outskirtsInView(bool wideView, bool outdoors, bool pitWalls, bool ringDrawn) {
     return wideView ? outdoors || pitWalls : ringDrawn;
 }
+// 3.0.27-beta.45 (alberta's docks, TestHD 22.12: in the game's own view the sea ended at the map's edge in a straight
+// line, the ring's bed bare past it): the sea past the map's wet edges (outskirts' frame), our own water whole and flat
+// with it - wherever the land past the edges is drawn on a map under the sky
+inline bool seaPastInView(bool wideView, bool outdoors, bool ringDrawn) { return outdoors && (wideView || ringDrawn); }
 constexpr int kNearTexels = 256;  // the neighbours' textures at most this a side (their larger levels let go)
 // 3.0.24-beta.62: the makers' filler healed out to this many cells from the real ground - the near ring alone draws
 // over the game's ground there. 3.0.27-beta.22 (cmd_fild08's band 9 wide, its corner 18 off - healed to 8 alone: a
