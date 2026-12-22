@@ -61,14 +61,15 @@ public:
             const int32_t top = g.cells[i].top;
             if (top < 0 || (!m.theirs[i] && ourFiller(m, int(i % size_t(w_)), int(i / size_t(w_)), filler))) continue;
             const auto marked = [i](const std::vector<uint8_t>& of) { return i < of.size() && of[i] != 0; };
-            // 3.0.27-beta.50: our chasm's way out the ring lays (outskirts::openWays) ours all the same, black
-            const bool pit = m.owner[i] == -1 && marked(m.pit);
+            // 3.0.27-beta.50: our chasm's way out the ring lays (outskirts::openWays) ours all the same, black;
+            // 3.0.27-beta.51: a neighbour's its own chasm's, no lid - by another neighbour's ground too
+            const bool pit = m.owner[i] >= -1 && marked(m.pit), ourPit = pit && m.owner[i] < 0;
             const bool lent = !pit && (marked(m.lent) || marked(m.healed) || marked(m.filled) ||
                                        (m.theirs[i] && m.owner[i] < 0));
-            kind_[i] = lent ? kLent : m.theirs[i] && !pit ? kTheirs : kOurs;
+            kind_[i] = lent ? kLent : m.theirs[i] && !ourPit ? kTheirs : kOurs;
             const uint32_t tint = size_t(top) < g.surfaces.size() ? g.surfaces[size_t(top)].color : 0xFFFFFFFFu;
             for (int k = 0; k < 3; ++k) colour_[i * 3 + size_t(k)] = float((tint >> (16 - 8 * k)) & 0xFFu);
-            black_[i] = pit || (!lent && blackTop(g, g.cells[i], black)) ? 1 : 0;
+            black_[i] = ourPit || (!lent && blackTop(g, g.cells[i], black)) ? 1 : 0;
         }
         slot_.assign(n, -1);
     }

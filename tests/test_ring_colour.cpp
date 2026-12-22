@@ -547,6 +547,39 @@ TEST(ring_colour_between_two_by_a_chasm) {
     CHECK(spot(seam - 6) > grey(x, seam - 6) + 20);
 }
 
+// 3.0.27-beta.51 (the census of .50: yuno_fild04's north by yuno_fild05 from ein_fild01, a line cut in black again): a
+// neighbour's chasm by a seam with its way out opened (outskirts::openWays: another surface than the file's, a lid by
+// Merged::lent) is the chasm still - by the other neighbour's ground all as with its cells the file's, in the black
+// picture and black by colour alone
+TEST(ring_colour_between_two_by_a_way_out_opened) {
+    const gnd::Ground ours = groundBy(24, 8, [](int, int) { return 0.0f; });
+    const gnd::Ground south = groundBy(24, 24, [](int, int) { return 0.0f; });
+    for (const bool picture : {true, false}) {
+        gnd::Ground north = south;
+        north.textures.push_back("BACKSIDE.BMP");
+        for (int y = 0; y < 24; ++y)
+            for (int x = 8; x < 24; ++x) {
+                gnd::Surface& top = north.surfaces[size_t(north.cells[size_t(y * 24 + x)].top)];
+                if (picture) top.texture = 1;  // its colour white
+                else top.color = 0xFF000000u;
+            }
+        nearring::Merged m = nearring::merge(ours, {{&south, 0.0f, 32.0f, 0.0f}, {&north, 0.0f, 80.0f, 0.0f}});
+        const int seam = m.oy + 8 + 24, x = m.ox + 16;
+        CHECK(m.rects[1].y0 == seam);
+        const auto at = [&](int cx, int y) { return size_t(y) * size_t(m.g.width) + size_t(cx); };
+        for (int y = seam; y < seam + 24; ++y)
+            for (int cx = m.ox + 8; cx < m.ox + 24; ++cx) m.pit[at(cx, y)] = 1;
+        const std::vector<uint32_t> filed = ringcolour::tintsOf(m);
+        CHECK(greyOf(filed[at(x, seam - 1)]) <= (picture ? 8 : 128));
+        for (int y = seam; y < seam + 2; ++y)
+            for (int cx = m.ox + 8; cx < m.ox + 24; ++cx) m.lent[at(cx, y)] = 1;
+        CHECK(ringcolour::tintsOf(m) == filed);
+        const gnd::Ground ring = nearring::ringOnly(m);
+        const ringcolour::Ring colours(m, ring, nullptr, sunHalf(), {});
+        for (int k = 2; k < 4; ++k) CHECK(greyOf(colours.tint(x, seam - 1, k)) <= (picture ? 0 : 128));
+    }
+}
+
 // 3.0.27-beta.50: our chasm's way out laid by the ring (outskirts::openWays) - black as the chasm it is, by its colour
 // alone too (lhz_fild02's), no lid's colour by the ground round it; the neighbour's ground past it goes over to it
 TEST(ring_colour_our_chasms_way_out_opened) {
