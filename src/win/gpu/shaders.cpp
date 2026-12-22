@@ -2930,29 +2930,39 @@ float4 shadow_ps(ShadowIn i) : SV_Target {
 // 3.0.27-beta.44 (alb2trea's south sea, TestHD 22.12: a darker patch with straight edges - the wisps lay on the bed
 // under the water, Alberta's 27 over the bed beside it: cut along the step): over the water on its face (sourceClamp.z
 // its height, .w 1 when known)
+// 3.0.27-beta.45 (the patch stayed, coming and going with the camera's turn: the fog's level was the 3D view's axis's,
+// not the character's ground - camera::characterPlace now): how thick it lies by the water's face too, not by the bed
+// under it; the places past the far plane at their own depth (bedViewAt - put on the far plane all of them they rose
+// over the level: a straight edge across the sea), thinned out there; the wisps even where a pixel holds many of them
 float4 mist_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;  // nothing drawn there
-    float3 v = viewAt(wp);
+    float3 v = bedViewAt(wp);
     float gy = sourceClamp.x;  // 2.2.2: the ground's height at the character (.y 1 when known)
     if (sourceClamp.y < 0.5) {
         int2 last = int2(uiPixels.xy) - 1;
         int2 mid = int2(uiPixels.xy * float2(0.5, 0.58));
         gy = 0.0;
         [unroll] for (int k = 0; k < 5; ++k) {
-            float3 m = viewAt(clamp(mid + int2((k - 2) * int(uiPixels.x) / 16, 0), int2(0, 0), last));
+            float3 m = bedViewAt(clamp(mid + int2((k - 2) * int(uiPixels.x) / 16, 0), int2(0, 0), last));
             gy += m.x * r1 + m.y * r4 + m.z * r7 + r10;
         }
         gy *= 0.2;
     }
     float3 w = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
-    float low = saturate((w.y - gy + 4.0) / 8.0);  // up is -y: the lower, the thicker
-    float2 lies = w.xz;
     float over = sourceClamp.z - r10, down = w.y - r10;  // the eye (r9, r10, r11): its height over the water, the place
-    if (sourceClamp.w > 0.5 && over > 0.0 && down > over) lies = lerp(float2(r9, r11), w.xz, over / down);
+    if (sourceClamp.w > 0.5 && over > 0.0 && down > over) {  // under the water: its face on the way there
+        v *= over / down;
+        w = lerp(float3(r9, r10, r11), w, over / down);
+        down = over;
+    }
+    float low = saturate((w.y - gy + 4.0) / 8.0);  // up is -y: the lower, the thicker
     float t = sharpen;
-    float wisps = fbm4(lies * 0.025 + float2(t * 0.02, -t * 0.013));
+    float wisps = fbm4(w.xz * 0.025 + float2(t * 0.02, -t * 0.013));
+    float across = v.z * length(v) / max(abs(down) * f1 * scale, 1.0);  // the level ground a pixel's height holds there
+    wisps = lerp(wisps, 0.5, smoothstep(8.0, 30.0, across));            // (a wisp is some 40 across)
     float f = low * (0.45 + 0.55 * smoothstep(0.3, 0.7, wisps)) * sourceRect.w;
+    f *= 1.0 - smoothstep(farZ, 2.4 * farZ, v.z);
     if (f < 0.003) discard;
     return float4(sourceRect.rgb, f);
 }

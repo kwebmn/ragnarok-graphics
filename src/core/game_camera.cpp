@@ -60,6 +60,30 @@ bool grassCentre(float& x, float& z) {
     return true;
 }
 
+namespace {
+std::atomic<bool> g_characterKnown{false};  // 3.0.27-beta.45
+std::atomic<float> g_character[3] = {0.0f, 0.0f, 0.0f};
+}  // namespace
+
+void setCharacter(bool known, const float at[3]) {
+    const bool ok = known && std::isfinite(at[0]) && std::isfinite(at[1]) && std::isfinite(at[2]);
+    for (int k = 0; k < 3; ++k) g_character[k].store(ok ? at[k] : 0.0f, std::memory_order_relaxed);
+    g_characterKnown.store(ok, std::memory_order_relaxed);
+}
+
+bool character(float out[3]) {
+    if (!g_characterKnown.load(std::memory_order_relaxed)) return false;
+    for (int k = 0; k < 3; ++k) out[k] = g_character[k].load(std::memory_order_relaxed);
+    return true;
+}
+
+bool characterPlace(const float viewToWorld[12], float targetZ, float out[3]) {
+    if (character(out)) return true;
+    if (!(targetZ > 0.0f)) return false;
+    targetPoint(viewToWorld, targetZ, out);
+    return true;
+}
+
 void setSight(float units) {
     g_sight.store(std::isfinite(units) && units > kNear && units <= kFar ? units : kFar, std::memory_order_relaxed);
 }

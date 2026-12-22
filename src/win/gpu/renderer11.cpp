@@ -4358,9 +4358,9 @@ void Renderer11::applyCritters() {
         critters::Point at;
         if (fires.size() < 32 && critters::fireOf(fl, proj, m, at)) fires.push_back(at);
     }
-    if (cameraTargetZ_ > 0.0f) {  // the point the camera looks at: the player
-        const float tz = cameraTargetZ_;
-        f.centre = critters::Point{tz * m[6] + m[9], tz * m[7] + m[10], tz * m[8] + m[11]};
+    float stands[3];  // 3.0.27-beta.45: the player's own place (critters.cpp)
+    if (camera::characterPlace(m, cameraTargetZ_, stands)) {
+        f.centre = critters::Point{stands[0], stands[1], stands[2]};
         f.centreKnown = true;
     } else {  // else the feet nearest the middle of the screen (the view's z axis)
         float nearest = 1e30f;
@@ -4832,8 +4832,9 @@ void Renderer11::applyMist() {
         std::copy(kMist, kMist + 3, c.sourceRect);
         c.sourceRect[3] = std::min(1.0f, morning * 0.6f);
     }
-    if (cameraTargetZ_ > 0.0f) {  // the low fog at the ground's height at the character
-        c.sourceClamp[0] = camera::targetHeight(viewToWorld_, cameraTargetZ_);
+    float stands[3];  // 3.0.27-beta.45: the character's own place, not the 3D view's axis at its depth (haze.cpp)
+    if (camera::characterPlace(viewToWorld_, cameraTargetZ_, stands)) {  // the low fog at the ground's height there
+        c.sourceClamp[0] = stands[1];
         c.sourceClamp[1] = 1.0f;
     }
     c.sourceClamp[2] = waterLevel_;  // 3.0.27-beta.44: over the water on its face, not on its bed

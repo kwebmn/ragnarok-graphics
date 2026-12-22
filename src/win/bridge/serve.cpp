@@ -110,11 +110,18 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
                 gx = rd.f32();
                 gz = rd.f32();
             }
+            bool stands = false;  // 3.0.27-beta.45: where the character stands
+            float at[3] = {0.0f, 0.0f, 0.0f};
+            if (rd.left() >= 13) {
+                stands = rd.u8() != 0;
+                for (float& f : at) f = rd.f32();
+            }
             if (rd.ok()) {
                 camera::setFov(fov);
                 camera::setSight(sight);
                 camera::setGroundFactors(factors);
                 camera::setGrassCentre(grass, gx, gz);
+                camera::setCharacter(stands, at);
                 renderer_.setCamera(valid, view, targetZ);
             }
             break;

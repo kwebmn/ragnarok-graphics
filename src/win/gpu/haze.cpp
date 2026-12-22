@@ -48,8 +48,11 @@ bool Renderer::Impl::applyMist() {
     // 2.2.2: the low fog lies at the ground's height at the character (sourceClamp.x, .y 1 when known) - five depths
     // across the screen gave it until now, and walking past walls (their tops, the void beyond) it jumped up and
     // down: the walls went light and dark by turns (alde_dun03)
-    if (cameraValid && cameraTargetZ > 0.0f) {
-        c.sourceClamp[0] = camera::targetHeight(viewToWorld, cameraTargetZ);
+    // 3.0.27-beta.45: at the character's own place - the 3D view's axis at its depth was some other height, going up
+    // and down with the camera's turn (alb2trea's sea: the fog's edge a dark patch in it)
+    float stands[3];
+    if (cameraValid && camera::characterPlace(viewToWorld, cameraTargetZ, stands)) {
+        c.sourceClamp[0] = stands[1];
         c.sourceClamp[1] = 1.0f;
     }
     c.sourceClamp[2] = waterLevel;  // 3.0.27-beta.44: over the water on its face, not on its bed

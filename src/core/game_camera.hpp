@@ -97,6 +97,14 @@ float sightNow();
 // message as the field of view. Not known (the 3D view off, an old game side): false - the eye's then
 void setGrassCentre(bool known, float x, float z);
 bool grassCentre(float& x, float& z);
+// 3.0.27-beta.45 (alb2trea's south sea, TestHD 22.12: the low fog's level followed the camera's turn - a dark patch in
+// the sea came and went with it): where the character stands in the world, as the game holds it (CView kViewAt, eased
+// after it a tenth a frame) - the low fog's level, an orb's light over the ground, the living world round the
+// character. The view's axis at its depth (targetPoint) is that place in the game's own view alone: the 3D view looks
+// past it, the free camera and the eyes have it behind the near plane. In the renderer's process from the bridge's
+// Camera message as the field of view; not known (no world, an old game side): false
+void setCharacter(bool known, const float at[3]);
+bool character(float out[3]);
 // 3.0.20-beta.80 (the owner: «засветление стен» - «иногда случается, иногда нет»): the factors uaRO.exe draws every
 // surface of its ground with this moment (FUN_004E5E20: 0x7710E4, E8, EC - the server's night, a dungeon's darkness)
 // - the own ground's walls in them, as its tops in the game's corners already are. In the renderer's process from the
@@ -123,6 +131,10 @@ inline float targetHeight(const float viewToWorld[12], float targetZ) {
 inline void targetPoint(const float viewToWorld[12], float targetZ, float out[3]) {
     for (int a = 0; a < 3; ++a) out[a] = targetZ * viewToWorld[6 + a] + viewToWorld[9 + a];
 }
+
+// 3.0.27-beta.45: the character's place - as told (character), else that point of the axis at its depth (above 0:
+// known); false where neither is
+bool characterPlace(const float viewToWorld[12], float targetZ, float out[3]);
 
 // 2.7.22: the world's up (y down positive: -y) in the view, a unit vector - the view's axes in the world are the
 // affine's rows, so its view coordinates are their y's, negated.

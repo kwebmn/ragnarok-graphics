@@ -478,8 +478,9 @@ void Renderer11::applyTorchLight() {
         // 2.7.24 (torches.cpp): a ground light over the player's ground, its strength negative
         float up[3] = {0.0f, 0.0f, 0.0f};
         if (cameraValid_) camera::upInView(viewToWorld_, up);
-        const bool groundKnown = cameraValid_ && cameraTargetZ_ > 0.0f;
-        const float groundY = groundKnown ? camera::targetHeight(viewToWorld_, cameraTargetZ_) : 0.0f;
+        float stands[3] = {0.0f, 0.0f, 0.0f};  // 3.0.27-beta.45: the character's own place, not the view's axis
+        const bool groundKnown = cameraValid_ && camera::characterPlace(viewToWorld_, cameraTargetZ_, stands);
+        const float groundY = stands[1];
         const float fireAmount = float(std::clamp(effects_.fireLightStrength, 0, 200)) / 100.0f;
         for (const effect_light::OrbPlace& p : effect_light::gatherOrbs(sparks, 160.0f)) {
             const effect_light::OrbLight o = effect_light::orbLight(p.w, darkNow, fireAmount);
