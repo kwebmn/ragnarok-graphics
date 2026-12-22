@@ -2120,6 +2120,18 @@ TEST(near_ring_in_the_game_view_by_its_switch) {
     CHECK(!nearring::outskirtsInView(false, false, true, false));  // never the pits' walls there
 }
 
+// 3.0.27-beta.45 (alberta's docks, izlude's south, izlu2dun on TestHD 22.12: with the neighbours in the game's own view
+// the sea ended at the map's edge in a straight line, the bed bare past it - the sea there was the 3D view's alone):
+// the sea past the edges wherever the land past them is, on a map under the sky
+TEST(near_ring_the_sea_past_the_edges_in_the_game_view_too) {
+    CHECK(nearring::seaPastInView(true, true, false));    // the 3D view: as before, a ring or none
+    CHECK(nearring::seaPastInView(true, true, true));
+    CHECK(nearring::seaPastInView(false, true, true));    // the game's own view: with the ring drawn
+    CHECK(!nearring::seaPastInView(false, true, false));  // none: the game's black past the edge
+    CHECK(!nearring::seaPastInView(true, false, false));  // indoors never
+    CHECK(!nearring::seaPastInView(false, false, true));
+}
+
 // 3.0.27-beta.19 (the owner 17.12 «посмотри склейку по мсп, там проблемы»: cliffs where two neighbours meet): ours
 // west, A east of it 40 over ours, B north of A 20 under ours - their seam (y 20, x 21..40) to the middle of them,
 // each one's change carried into it over `cells`, ours as it was

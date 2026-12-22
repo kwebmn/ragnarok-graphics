@@ -371,17 +371,19 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     bool water = false;
     // 3.0.24-beta.78: a run of cells gathered by the driver (core/quad_batch) alike
     const bool cells = water::cellsShaped(d.vertexCount, d.indexCount);
-    if (!s.ui && waterWanted() && d.fvf == d3d7::FVF_TL1 && (cells || ownWater == 1) && s.blend &&
+    if (!s.ui && (waterWanted() || ownState.oneSea) && d.fvf == d3d7::FVF_TL1 && (cells || ownWater == 1) && s.blend &&
         s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA) {
         const std::vector<uint8_t>& v = rec.vertexBytes();
         const size_t stride = FrameRecord::stride(d.fvf);
-        water = (ownWater == 1 || (d.vertexOffset + 4 * stride <= v.size() &&
-                                   water::isWaterCells(v.data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
-                                                       d.primitive == d3d7::PT_TRIANGLESTRIP))) &&
-                copyScene();
+        water = ownWater == 1 || (d.vertexOffset + 4 * stride <= v.size() &&
+                                  water::isWaterCells(v.data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
+                                                      d.primitive == d3d7::PT_TRIANGLESTRIP));
         // 3.0.24-beta.129 ([view3d] one_sea): the game's own quads of the map's water left out - drawOwnWater drew it
-        // whole this frame (before the game's sorted list), flat with the sea round it
+        // whole this frame (before the game's sorted list), flat with the sea round it. 3.0.27-beta.45: with the
+        // modern water off too ([effects] water), or its copies not made - until now both were drawn, one over the
+        // other
         if (water && ownWater != 1 && ownState.oneSea) return;
+        water = water && waterWanted() && copyScene();
         if (water && mirrorDue() && !applyMirror()) return;  // 1.16: the world mirrored, before the first water
         if (water) {  // 3.0.24-beta.44: how many and how much of the picture (the log's water line)
             ++waterDrawTally;

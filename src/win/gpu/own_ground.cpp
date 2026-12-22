@@ -1894,7 +1894,13 @@ bool Renderer::Impl::drawOwnWater() {
     // on, joined into rectangles and flat (terrain::waterFlat), the neighbours' and the sea round the map flat with it
     // - one sea: the game's waves no longer dip under a flat one (R-K425VA «полосы в воде»: a dashed dark slit along
     // the map's edge), and the game's quads of it left out (draw(): a draw a cell)
-    const bool oneSea = camera::wideView() && effects.oneSea && !g->waterFlat.chunks.empty() && g->waterType != 4;
+    // 3.0.27-beta.45 (alberta's docks): in the game's own view with the neighbours drawn too, where the sea goes on
+    // past our edge - a frame flat beside the game's waves left the same dashed slit along it; else its water the
+    // game's
+    const bool seaPast = nearring::seaPastInView(camera::wideView(), mapOutdoors, nearRingDrawn()) &&
+                         g->seaFrame.size() >= 9 && effects.hidePart != 5;
+    const bool oneSea = (camera::wideView() || seaPast) && effects.oneSea && !g->waterFlat.chunks.empty() &&
+                        g->waterType != 4;
     o.oneSea = oneSea;
     // 3.0.24-beta.134: one sea leaves the game's own water quads out, and with them noteWaterLevel - the mirror's plane
     // stayed the corner of whichever quad came first on the map, before its file was read (R-DBYJYP's gef_fild07: 21
@@ -2050,7 +2056,8 @@ bool Renderer::Impl::drawOwnWater() {
     // (outskirts::seaFrame, four quads round the map) at every depth - the game has none there: each triangle cut at
     // the near plane, then where the depth is squeezed (one depth each piece, as the own ground's); its picture every
     // four cells, as the game's water's
-    if (camera::wideView() && mapOutdoors && g->seaFrame.size() >= 9 && effects.hidePart != 5) {
+    // 3.0.27-beta.45: and in the game's own view with the neighbours drawn (seaPast)
+    if (seaPast) {
         const std::vector<float>& frame = g->seaFrame;
         const float tile = 1.0f / (4.0f * g->zoom);
         // 3.0.27-beta.43: on from our water's picture (a tile every four of our cells from the map's corner), not from
