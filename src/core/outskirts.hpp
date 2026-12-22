@@ -214,8 +214,22 @@ constexpr int kLidReach = 24;
 constexpr int kPitFade = 16;
 constexpr size_t kMouthLeast = 10;
 std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o);
+// 3.0.27-beta.50 (TestHD 22.12, lhz_fild03's south, hu_fild01's north: a black slab standing free at the chasm's end, a
+// hard black strip along its top): the frame's cells of a way out shut it, a wall 40-270 over its floor (seven maps),
+// or drop to the frame's own height, 60-180 under it (six) - nothing was seen past them. Told apart in what pitsOf
+// tells: kPitShut, the pit's cells from the edge in to the last step of over kPitDeep within kWayShut cells of it
+// (from cell to cell of a line, in the mean), the corner of the map between two such with them. The land takes them
+// as the filler where no ring is drawn; openWays lays them at the floor's height past them, corner by corner, in its
+// picture, with no walls (the near ring's: nearring::healFiller) - 1 each in `laid`; how many
+constexpr uint8_t kPitShut = 2;
+constexpr int kWayShut = 4;
+size_t openWays(gnd::Ground& g, const std::vector<uint8_t>& pits, std::vector<uint8_t>* laid = nullptr);
 // whether a cell (g.cells' number) is one of Options::pits
 inline bool pitCell(const Options& o, size_t at) { return o.pits && at < o.pits->size() && (*o.pits)[at] != 0; }
+// and one of their ways out the frame shut
+inline bool shutCell(const Options& o, size_t at) {
+    return o.pits && at < o.pits->size() && (*o.pits)[at] == kPitShut;
+}
 // 3.0.24-beta.85 (R-B5URTU, payon: a black strip along its river at the seam): a cell within kBlackEdge of the map's
 // edge whose top is an ordinary picture blackened by its surface's colour (each channel kBlackMost at the most) - the
 // makers' black border in their own pictures (the census of 74 maps: 29096 such cells by the edges, 3757 six to twenty

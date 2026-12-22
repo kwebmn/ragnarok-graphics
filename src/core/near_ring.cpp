@@ -286,7 +286,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             m.owner[at] = -1;
             if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
             if (oursLeft && from < oursLeft->size() && (*oursLeft)[from] && !m.theirs[at]) m.left[at] = 1;
-            if (oursPits && from < oursPits->size() && (*oursPits)[from] && !m.theirs[at]) m.pit[at] = 1;
+            if (oursPits && from < oursPits->size() && (*oursPits)[from]) m.pit[at] = 1;  // .50: a way out laid too
             m.lent[at] = from < fileLight.size() && fileLight[from] != ourLight[from] ? 1 : 0;
         }
     for (size_t p = 0; p < pieces.size(); ++p) {
@@ -1935,6 +1935,7 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
         if (healed) (*healed)[i] = 1;
         ++off;
     }
+    if (o.pits) off += outskirts::openWays(g, *o.pits, healed);  // 3.0.27-beta.50: a chasm's way out shut
     // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour; 3.0.27-beta.44 the makers'
     // dark line along an edge, not black, too (gef_fild10's #323232)
     // 3.0.27-beta.47: and the black rim along the filler, past the edge's few cells
