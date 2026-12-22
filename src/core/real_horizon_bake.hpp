@@ -28,7 +28,7 @@ struct BakeAsk {
     // land and models left out of the strip (0: none drawn so)
     float nearCut = 0.0f;
     // 3.0.27-beta.48 ([view3d] world_sea): the gaps between the maps and the land past them the open sea where the
-    // world map's painting has it (worldmap::ocean) - past the lands' maps (nearring::pastMaps)
+    // world map's painting has it (worldmap::openSea) - past the lands' maps (nearring::pastMaps)
     bool worldSea = true;
 };
 

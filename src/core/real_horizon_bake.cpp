@@ -528,8 +528,8 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         constexpr float kPx = kStepPx / (kCellsPerStep * kUnitsPerCell);  // the sheet's pixels a world unit
         const std::function<float(float, float)> seaAt = [&](float x, float z) {
             const int cx = int(std::floor(x / kCell)), cz = int(std::floor(z / kCell));
-            const bool painted = ask.worldSea && worldmap::ocean(tileX + x * kPx, tileY - z * kPx);  // its y down
-            const float open = painted ? nearring::pastMaps(lands, cx, cz) : 0.0f;
+            float open = ask.worldSea ? worldmap::openSea(tileX + x * kPx, tileY - z * kPx) : 0.0f;  // its y down
+            if (open > 0.0f) open *= nearring::pastMaps(lands, cx, cz);
             return open < 1.0f ? std::max(open, nearring::holeSea(maps, cx, cz)) : open;
         };
         float open[3];  // 3.0.27-beta.51

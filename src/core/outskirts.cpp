@@ -23,6 +23,10 @@ constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
 // 100 cells off our edges, about the 3D view's sight (to 190 cells off: 141k corners a map for 86k, by the census); and
 // of 255, a light painted on the ground the eye takes for even
 constexpr int kRimQuads = 2, kSameLight = 6;
+// 3.0.27-beta.54 (nif_fild01, ama_fild01: from the crest at the map's edge 330 down to the sea's bed within 8 cells -
+// up to 60 a cell, an upright wall): the bank past the edge kBankLeast cells wide, a high edge's wider - as many as it
+// falls by kBankSlope a cell -, kBankMost at the most
+constexpr float kBankLeast = 8.0f, kBankMost = 24.0f, kBankSlope = 12.0f;
 constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under the water a sea's map has
 // 3.0.27-beta.46: a sea's map's run of the edge's corners with as many of them half wet at the most - a river's or a
 // lake's end, not the sea (10 units a corner; 77 maps: 60 runs under it, the next up from 13)
@@ -708,7 +712,7 @@ public:
             // 3.0.20-beta.31: past a wet edge the sea's bed - flat, 15 units under the water's level at least
             if (o_.water) {
                 const float bed = std::max(e.smooth, o_.waterLevel + 15.0f);
-                base += (bed - base) * wet * smoothBetween(0.0f, 8.0f, d);
+                base += (bed - base) * wet * smoothBetween(0.0f, bankAt(i, j, d, bed - base), d);
             }
             if (o_.relief) {
                 const float cx = float(i), cy = float(j);
@@ -752,6 +756,14 @@ public:
         }
         kept = base;
         return base;
+    }
+    // 3.0.27-beta.54: the cells the bank at a corner of the land takes (d of them off the edge), `fall` down to the
+    // bed; by the near ring's ground (our own lids too) kBankLeast - the ease from it does the rest (kRingEase)
+    float bankAt(int i, int j, float d, float fall) const {
+        const float wide = std::clamp(fall / kBankSlope, kBankLeast, kBankMost);
+        if (ringD_.empty()) return wide;
+        const float off = ringD_[size_t(j + r_) * size_t(side_) + size_t(i + r_)] - d;
+        return kBankLeast + (wide - kBankLeast) * smoothBetween(0.0f, kBankLeast, off);
     }
     // 3.0.27-beta.47: the corner of the ring's own ground nearest to a corner of the land, nearer than `most` cells -
     // how far off (cells); `most`: none

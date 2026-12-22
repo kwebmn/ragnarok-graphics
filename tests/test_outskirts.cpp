@@ -2107,6 +2107,42 @@ TEST(outskirts_a_coast_over_the_sea_meets_it_with_a_bank) {
                         outskirts::heightAt(g, none, float(x), 8.0f)) < 0.01f);
 }
 
+// 3.0.27-beta.54 (nif_fild01's crest at its edge 330 over the sea's bed, down to it within 8 cells: an upright wall, up
+// to 60 a cell): a high edge's bank as wide as it is high, a low one's as before
+TEST(outskirts_a_high_edges_bank_into_the_sea_no_wall) {
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = 0.0f;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };  // the sea all round
+    const auto steepest = [&o](float top) {
+        gnd::Ground g = groundOf();
+        for (gnd::Cell& c : g.cells)
+            for (float& h : c.h) h = top;
+        float most = 0.0f;
+        for (int x = 0; x < 30; ++x)
+            most = std::max(most, std::fabs(outskirts::heightAt(g, o, float(-x - 1), 8.0f) -
+                                            outskirts::heightAt(g, o, float(-x), 8.0f)));
+        CHECK(std::fabs(outskirts::heightAt(g, o, -25.0f, 8.0f) - 15.0f) < 0.01f);  // its bed, 15 under the water
+        return most;
+    };
+    CHECK(steepest(-300.0f) < 21.0f);
+    const float low = steepest(-20.0f);
+    CHECK(low > 5.0f && low < 7.0f);  // 35 in 8 cells
+    // by the near ring's ground the ease from it goes on from the bed: together no steeper than before
+    o.covered = [](int x, int) { return x >= -4 && x < 0; };
+    o.ringHeight = [](int x, int) { return x >= -4 && x < 0 ? -300.0f : std::nanf(""); };
+    gnd::Ground g = groundOf();
+    for (gnd::Cell& c : g.cells)
+        for (float& h : c.h) h = -300.0f;
+    float most = 0.0f;
+    for (int x = 4; x < 30; ++x)
+        most = std::max(most, std::fabs(outskirts::heightAt(g, o, float(-x - 1), 8.0f) -
+                                        outskirts::heightAt(g, o, float(-x), 8.0f)));
+    CHECK(most < 30.0f);  // 29.4; its own bank as wide as with no ring there: 31.5
+}
+
 // 3.0.27-beta.38 (F32, gef_fild13 on .37 from above: a dark notch where the ring's lake ice meets the land past it
 // by 308,200 - that land the next maps' hill at 7.4 over the ice at 20, its corners in a hole of the sheet by a sea's
 // map (wet), so never eased to the ring: the ring's wall up to it stood 13 over the ice): land standing over our water

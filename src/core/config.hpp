@@ -295,7 +295,7 @@ struct EffectSettings {
     // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», ideas 6 and
     // 2): [view3d] far_maps - past the near ring the next maps' real ground (their hills and valleys, their light,
     // their water) in the made-up land's place; [view3d] world_sea - past a coast the open sea of the world map's
-    // painting (worldmap::ocean); both from the next map read
+    // painting (worldmap::openSea); both from the next map read
     bool farMaps = true;
     bool worldSea = true;
     // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»; the owner's «делать»): [view3d]

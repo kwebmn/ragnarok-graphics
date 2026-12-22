@@ -440,7 +440,7 @@ TEST(real_horizon_bake_the_sea_by_a_map_with_none) {
 
 // 3.0.27-beta.48 (TestHD 22.12 at alb2trea looking south, Izlude looking east: over the open sea a flat olive strip of
 // land along the horizon - the gaps by a land's map its land, however far out in the sea): where the world map's
-// painting has its open sea (worldmap::ocean) the horizon has it too
+// painting has its open sea (worldmap::openSea) the horizon has it too
 TEST(real_horizon_bake_the_world_maps_open_sea) {
     World w = world();
     // alb2trea's tile, the open sea east and south of it; a land's map on it east, another on the mainland west

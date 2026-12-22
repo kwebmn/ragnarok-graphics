@@ -2350,19 +2350,21 @@ void MapWorld::loop() {
                             }
                         }
                         // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира», idea 2): past a
-                        // coast the world map painting's open sea (worldmap::ocean) - the land sunk to the sea's bed,
+                        // coast the world map painting's open sea (worldmap::openSea) - the land sunk to the sea's bed,
                         // our sea's frame over it; a map with water of its own ([view3d] world_sea)
                         if (ourTile.known && w.waterKnown && worldSeaWanted && ourTile.w > 0.0f && ourTile.h > 0.0f) {
                             const float tl = ourTile.l, tt = ourTile.t, tw = ourTile.w, th = ourTile.h;
                             const int gw = full.width, gh = full.height;
-                            const auto oceanAt = [tl, tt, tw, th, gw, gh](int x, int y) {  // the sheet's y down: south
-                                return worldmap::ocean(tl + float(x) / float(gw) * tw,
-                                                       tt + th - float(y) / float(gh) * th);
+                            // 3.0.27-beta.54: its share there, its coast smooth (before: the painting's cells as they
+                            // are - a stair of upright walls down to the sea's bed)
+                            const auto openAt = [tl, tt, tw, th, gw, gh](int x, int y) {  // the sheet's y down: south
+                                return worldmap::openSea(tl + float(x) / float(gw) * tw,
+                                                         tt + th - float(y) / float(gh) * th);
                             };
                             size_t oceanSeen = 0;
                             for (int y = -outskirts::kRing; y <= gh + outskirts::kRing; y += 16)
                                 for (int x = -outskirts::kRing; x <= gw + outskirts::kRing; x += 16)
-                                    oceanSeen += oceanAt(x, y) ? 1 : 0;
+                                    oceanSeen += openAt(x, y) > 0.0f ? 1 : 0;
                             if (oceanSeen) {
                                 const std::function<float(int, int)> holes = ring.holeSea;
                                 // 3.0.27-beta.48 (nif_fild02's south pit a hollow 24 deep under a sheet of sea: the
@@ -2371,8 +2373,9 @@ void MapWorld::loop() {
                                 const int ox = merged ? merged->ox : 0, oy = merged ? merged->oy : 0;
                                 if (!merged) lands.push_back({{0, 0, gw, gh}, ourSea});
                                 ring.seaHoles = true;
-                                ring.holeSea = [holes, oceanAt, lands, ox, oy](int x, int y) {
-                                    const float past = oceanAt(x, y) ? nearring::pastMaps(lands, x + ox, y + oy) : 0.0f;
+                                ring.holeSea = [holes, openAt, lands, ox, oy](int x, int y) {
+                                    float past = openAt(x, y);
+                                    if (past > 0.0f) past *= nearring::pastMaps(lands, x + ox, y + oy);
                                     return past < 1.0f && holes ? std::max(past, holes(x, y)) : past;
                                 };
                                 LOG_INFO("near ring: %s - the world map's open sea round it (%zu of its samples)",
