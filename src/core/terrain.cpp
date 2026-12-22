@@ -50,18 +50,46 @@ float catmull(float p0, float p1, float p2, float p3, float t) {
                    (3.0f * p1 - p0 - 3.0f * p2 + p3) * t3);
 }
 
-// A cell's height at (fu, fv) in it: the patch over the 4 x 4 corners around it when they are all whole ground, else
-// the game's own plane between its four corners
-float heightAt(const gnd::Cell& c, const Grid& grid, int x, int y, float fu, float fv, bool smooth) {
-    if (smooth) {
-        float rows[4];
-        for (int r = 0; r < 4; ++r)
-            rows[r] = catmull(grid.get(x - 1, y - 1 + r), grid.get(x, y - 1 + r), grid.get(x + 1, y - 1 + r),
-                              grid.get(x + 2, y - 1 + r), fu);
-        return catmull(rows[0], rows[1], rows[2], rows[3], fv);
+// How a cell's ground lies: `smooth`, the patch over the 4 x 4 corners around it (they are all whole ground), else the
+// game's own plane between its four corners. 3.0.27-beta.54: `straight`, a smooth one's sides (bits: 1 its west, 2 its
+// east, 4 its south, 8 its north) by a plain one - or by what another mesh draws (build's `others`): straight there
+// too, as it is on the other side. The patch's curve left a slit along it with nothing behind (prt_fild08's south
+// cliff on TestHD 22.12), up to 37 wide, over 0.5 on 479 of 722 maps
+struct Lies {
+    bool smooth = false;
+    uint8_t straight = 0;
+    bool joined = false;  // its corners as one with those by them (the smooth ground's: a plain cell's too)
+};
+
+float patchAt(const Grid& grid, int x, int y, float fu, float fv) {
+    float rows[4];
+    for (int r = 0; r < 4; ++r)
+        rows[r] = catmull(grid.get(x - 1, y - 1 + r), grid.get(x, y - 1 + r), grid.get(x + 1, y - 1 + r),
+                          grid.get(x + 2, y - 1 + r), fu);
+    return catmull(rows[0], rows[1], rows[2], rows[3], fv);
+}
+
+// A cell's height at (fu, fv) in it
+float heightAt(const gnd::Cell& c, const Grid& grid, int x, int y, float fu, float fv, const Lies& lies) {
+    if (!lies.smooth) {
+        float h[4] = {c.h[0], c.h[1], c.h[2], c.h[3]};
+        for (int k = 0; k < 4 && lies.joined; ++k)
+            if (const float one = grid.get(x + (k & 1), y + (k >> 1)); !std::isnan(one)) h[k] = one;
+        const float top = h[0] + (h[1] - h[0]) * fu, bottom = h[2] + (h[3] - h[2]) * fu;
+        return top + (bottom - top) * fv;
     }
-    const float top = c.h[0] + (c.h[1] - c.h[0]) * fu, bottom = c.h[2] + (c.h[3] - c.h[2]) * fu;
-    return top + (bottom - top) * fv;
+    float h = patchAt(grid, x, y, fu, fv);
+    if (!lies.straight) return h;
+    // how far the curve stands off the straight line `t` along a side: taken out there, less and less over the cell
+    const auto off = [&](int i0, int j0, int i1, int j1, float t) {
+        const float a = grid.get(x + i0, y + j0), b = grid.get(x + i1, y + j1);
+        return patchAt(grid, x, y, float(i0) + float(i1 - i0) * t, float(j0) + float(j1 - j0) * t) - (a + (b - a) * t);
+    };
+    if (lies.straight & 1) h -= off(0, 0, 0, 1, fv) * (1.0f - fu);
+    if (lies.straight & 2) h -= off(1, 0, 1, 1, fv) * fu;
+    if (lies.straight & 4) h -= off(0, 0, 1, 0, fu) * (1.0f - fv);
+    if (lies.straight & 8) h -= off(0, 1, 1, 1, fu) * fv;
+    return h;
 }
 
 // 3.0.4-beta.29: the plain ground's height in a cell - its two triangles as the plain mesh has them (quad(): a b c,
@@ -93,9 +121,9 @@ float jointPlainAt(const Grid& grid, int x, int y, float fu, float fv) {  // pla
 }
 
 // 3.0.6-beta.3: heightAt kept no higher (up along -y) than the joined corners' plain cells where `keep`
-float surfaceAt(const gnd::Cell& c, const Grid& grid, int x, int y, float fu, float fv, bool smooth, bool keep) {
-    const float h = heightAt(c, grid, x, y, fu, fv, smooth);
-    return keep && smooth ? std::max(h, jointPlainAt(grid, x, y, fu, fv)) : h;
+float surfaceAt(const gnd::Cell& c, const Grid& grid, int x, int y, float fu, float fv, const Lies& lies, bool keep) {
+    const float h = heightAt(c, grid, x, y, fu, fv, lies);
+    return keep && lies.smooth ? std::max(h, jointPlainAt(grid, x, y, fu, fv)) : h;
 }
 
 bool patchWhole(const Grid& grid, int x, int y) {
@@ -103,6 +131,17 @@ bool patchWhole(const Grid& grid, int x, int y) {
         for (int i = x - 1; i <= x + 2; ++i)
             if (std::isnan(grid.get(i, j))) return false;
     return true;
+}
+
+// `whole`: the smooth ground's cells the patch lies over (none by the border); empty for the plain one
+Lies liesAt(const gnd::Ground& g, const std::vector<uint8_t>& whole, int x, int y) {
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    Lies out{at < whole.size() && whole[at] != 0, 0, !whole.empty()};
+    if (!out.smooth) return out;
+    const size_t next[4] = {at - 1, at + 1, at - size_t(g.width), at + size_t(g.width)};  // west, east, south, north
+    for (int k = 0; k < 4; ++k)
+        if (!whole[next[k]]) out.straight |= uint8_t(1 << k);
+    return out;
 }
 
 // 3.0.4-beta.12, the strips (as core/seams.cpp's): a tile ending at 1 and the next starting at 0 is the same place
@@ -155,7 +194,7 @@ struct Builder {
 };
 
 // 3.0.4-beta.12: the strips inside cell (x, y) along its edges with the neighbours that look different (terrain.hpp)
-void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const std::vector<uint8_t>* laid,
+void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lies, const std::vector<uint8_t>* laid,
               const std::vector<uint8_t>* resting) {
     const gnd::Ground& g = b.g;
     const auto cellAt = [&](int cx, int cy) -> const gnd::Cell* {
@@ -167,7 +206,6 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const std::vect
     const gnd::Cell* c = cellAt(x, y);
     if (!c || handLaid(x, y)) return;
     const gnd::Surface& s = g.surfaces[size_t(c->top)];
-    const bool smooth = patchWhole(grid, x, y);
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
     const float step = 1.0f / float(n);
     const int rows = (n + 1) / 2;  // the cell's own rows that reach its middle
@@ -215,7 +253,7 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const std::vect
         };
         const auto placed = [&](float fu, float fv, Vertex& v) {
             v.pos[0] = (float(x) + fu - half[0]) * g.zoom;
-            v.pos[1] = surfaceAt(*c, grid, x, y, fu, fv, smooth, underModel(resting, g, x, y, fu, fv));  // 3.0.6-beta.3
+            v.pos[1] = surfaceAt(*c, grid, x, y, fu, fv, lies, underModel(resting, g, x, y, fu, fv));  // 3.0.6-beta.3
             v.pos[2] = (float(y) + fv - half[1]) * g.zoom;
             v.plain = plainAt(*c, fu, fv);
             v.normal[0] = 0.0f, v.normal[1] = -1.0f, v.normal[2] = 0.0f;
@@ -384,13 +422,22 @@ Atlas lightmapAtlas(const gnd::Ground& g) {
 }
 
 Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::vector<uint8_t>* laid,
-           const std::vector<uint8_t>* resting, const Sun* sun, const Colours& colours) {
+           const std::vector<uint8_t>* resting, const Sun* sun, const Colours& colours,
+           const std::vector<uint8_t>* others) {
+    if (others && others->size() != g.cells.size()) others = nullptr;
     const Sun light = sun ? *sun : Sun{};
     const int n = std::clamp(subdivide, 1, 8);
     const bool told = colours && n == 1;  // 3.0.27-beta.47
     if (laid && laid->size() != g.cells.size()) laid = nullptr;
     if (resting && resting->size() != g.cells.size()) resting = nullptr;
     const Grid grid = joinedCorners(g);
+    std::vector<uint8_t> whole;  // the cells the smooth patch lies over; none on the plain ground
+    if (n > 1) {
+        whole.resize(g.cells.size());
+        for (size_t i = 0; i < whole.size(); ++i)
+            whole[i] = g.cells[i].top >= 0 && !(others && (*others)[i]) &&
+                       patchWhole(grid, int(i % size_t(g.width)), int(i / size_t(g.width)));
+    }
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
     const float step = 1.0f / float(n), e = 0.05f;
     Mesh m;
@@ -403,7 +450,7 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
                     const gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
                     if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) continue;
                     const gnd::Surface& s = g.surfaces[size_t(c.top)];
-                    const bool smooth = n > 1 && patchWhole(grid, x, y);
+                    const Lies lies = liesAt(g, whole, x, y);
                     Builder::Part& part = b.parts[s.texture];
                     const uint32_t first = uint32_t(part.vertices.size());
                     for (int j = 0; j <= n; ++j)
@@ -413,16 +460,16 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
                             v.pos[0] = (float(x) + fu - half[0]) * g.zoom;
                             // 3.0.6-beta.3: under a model no higher than the plain cells (its slope taken the same)
                             const bool keep = underModel(resting, g, x, y, fu, fv);
-                            v.pos[1] = surfaceAt(c, grid, x, y, fu, fv, smooth, keep);
+                            v.pos[1] = surfaceAt(c, grid, x, y, fu, fv, lies, keep);
                             v.pos[2] = (float(y) + fv - half[1]) * g.zoom;
                             v.plain = n > 1 ? plainAt(c, fu, fv) : v.pos[1];
                             // its slope: the height's change along x and z (world units)
                             const float u0 = std::max(fu - e, 0.0f), u1 = std::min(fu + e, 1.0f);
                             const float w0 = std::max(fv - e, 0.0f), w1 = std::min(fv + e, 1.0f);
-                            const float dx = (surfaceAt(c, grid, x, y, u1, fv, smooth, keep) -
-                                              surfaceAt(c, grid, x, y, u0, fv, smooth, keep)) / ((u1 - u0) * g.zoom);
-                            const float dz = (surfaceAt(c, grid, x, y, fu, w1, smooth, keep) -
-                                              surfaceAt(c, grid, x, y, fu, w0, smooth, keep)) / ((w1 - w0) * g.zoom);
+                            const float dx = (surfaceAt(c, grid, x, y, u1, fv, lies, keep) -
+                                              surfaceAt(c, grid, x, y, u0, fv, lies, keep)) / ((u1 - u0) * g.zoom);
+                            const float dz = (surfaceAt(c, grid, x, y, fu, w1, lies, keep) -
+                                              surfaceAt(c, grid, x, y, fu, w0, lies, keep)) / ((w1 - w0) * g.zoom);
                             v.normal[0] = dx, v.normal[1] = -1.0f, v.normal[2] = dz;
                             normalize(v.normal);
                             const float top = s.u[0] + (s.u[1] - s.u[0]) * fu, bottom = s.u[2] + (s.u[3] - s.u[2]) * fu;
@@ -499,7 +546,8 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
             if (b.parts.empty()) continue;
             if (n > 1)  // 3.0.4-beta.12: the strips between the cells that look different
                 for (int y = cy0; y < cy1; ++y)
-                    for (int x = cx0; x < cx1; ++x) blendsOf(b, grid, x, y, n, laid, resting);
+                    for (int x = cx0; x < cx1; ++x)
+                        blendsOf(b, grid, x, y, n, liesAt(g, whole, x, y), laid, resting);
             Chunk ch;
             ch.cellX = cx0;
             ch.cellY = cy0;

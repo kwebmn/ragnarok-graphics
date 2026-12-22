@@ -118,8 +118,11 @@ constexpr float kJoin = 0.5f;  // corners closer than this are one: whole ground
 // cmd_fild02's fortress stairs, 0.1 over their slope's cells); a point a cell shares takes it from either cell.
 // 3.0.7-beta.3: sun, the map's light on its walls (none: the game's own)
 // 3.0.27-beta.47: colours - when given, a plain ground's (subdivide 1) vertices' whole colours, tops' and walls'
+// 3.0.27-beta.54: others, a cell row by row 1 where another mesh draws the ground (the near ring's lids, the land past
+// the edges over the makers' filler) - straight by it as that one is, no slit between the two
 Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::vector<uint8_t>* laid = nullptr,
-           const std::vector<uint8_t>* resting = nullptr, const Sun* sun = nullptr, const Colours& colours = {});
+           const std::vector<uint8_t>* resting = nullptr, const Sun* sun = nullptr, const Colours& colours = {},
+           const std::vector<uint8_t>* others = nullptr);
 // 3.0.6-beta.3: the cells a model's face lies on - from kRestReach over its plain cells to kRestUnder under them (the
 // patch rises at most a few units over them) - the models placed in the ground's places (own_models::place)
 constexpr float kRestReach = 4.0f, kRestUnder = 1.0f;

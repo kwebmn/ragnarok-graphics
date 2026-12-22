@@ -2209,9 +2209,15 @@ void MapWorld::loop() {
                     const float ourLevel = w.waterKnown ? w.waterLevel : std::nanf("");
                     groundcolours::Corners corners =
                         groundcolours::cornersOf(full, sun, own->fillerCells, ourLevel);
+                    // 3.0.27-beta.54 (prt_fild08's south cliff on TestHD 22.12: a light slit along it): straight by
+                    // what others draw there - the land past the edges over the filler, the ring's lids
+                    std::vector<uint8_t> others = own->fillerCells;
+                    others.resize(full.cells.size(), 0);
+                    for (size_t i = 0; i < own->bandCells.size() && i < others.size(); ++i)
+                        others[i] |= own->bandCells[i];
                     // (3.0.24-beta.62: for the near ring alone the plain one - ours drawn past the sight only)
                     own->mesh = terrain::build(full, own->nearOnly ? 1 : sizeof(void*) == 8 ? 3 : 2, own->atlas, laid,
-                                               &resting, &sun);
+                                               &resting, &sun, {}, &others);
                     // (3.0.24-beta.62: for the near ring alone that one is all - no second plain one)
                     if (!own->nearOnly) own->distant = terrain::build(full, 1, own->atlas, nullptr, nullptr, &sun);
                     {  // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): the land past its edges - the 3D view's horizon
