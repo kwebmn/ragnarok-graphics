@@ -115,6 +115,9 @@ struct Options {
     // 3.0.27-beta.47: the ground's corners' normals of the smooth hills' light ((width + 1) x (height + 1), 3 floats
     // each: own_ground::cornerNormals) - the land's vertices have them at its edge; null: the land's own slope's
     const std::vector<float>* normals = nullptr;
+    // 3.0.27-beta.48: the makers' own pits (pitsOf: the ground's cells, 1 each) - their filler's tops ground as any
+    // other, not the land's to take; null: none
+    const std::vector<uint8_t>* pits = nullptr;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
 };
@@ -168,8 +171,40 @@ float bedShade(float depth);
 // map's own sea bed (alberta: 6427 cells of BLACK.BMP under its sea), left as it is
 bool fillerTexture(const std::string& name);
 // whether the cell (x, y) is a filler's the land takes: its top of a filler's texture, none of its corners under the
-// map's water; false off the map
+// map's water; false off the map. 3.0.27-beta.48 (tur_dun01, the turtles' island, under the open sky at last: its
+// makers' frame two cells round it - the dry one 43 over the sea, then one of its picture down to the bed 65 under:
+// a black wall round the sea, the land past it no sea but a pit 56 under the water): and its bank down into the
+// water, a cell of it with a side by a dry one over the water (584 cells there; gon_fild01's 141, 10 over; one or two
+// on 17 maps more)
 bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y);
+// 3.0.27-beta.48 (nif_fild02's chasms on .47, black to the bottom in the game: a light floor of land in the middle of
+// them; ra_fild10's canyon with a river of sand down it): the makers' own pits (g's cells, 1 each; none: empty) - a
+// patch of their filler (fillerCell; through cells with no ground too), kPitBlack or more of the ground's cells beside
+// it painted black (blackCell), the ground within kPitRound cells of it kPitDeep or more over it on the mean; the
+// kPitFrame cells by the map's edge none of it (their frame round the map joins all they touch): closed round by the
+// ground, or, of kPitLeast cells or more, open into that frame by kPitMouth of its sides at the most - its way straight
+// out to the edge with it then, the cells painted black there too (yuno_fild04's last rows, 38 of them). The census of
+// the 234 outdoor maps: nif_fild02's 3886 cells closed, 98 % black beside it, 68 deep, its 6124 with a mouth of 5 %,
+// hu_fild01's 4464 (10 %), ra_fild10's 3049 (18 %), yuno_fild04's 7172 (24 %, 53 % black); tur_dun03's five closed are
+// rocks' tops 31-41 over the ground, yuno_fild04's small hole lies in lit land. And a deep one the lids (kLidReach)
+// don't close, kPitLeast cells of it or more past them, whatever its sides' paint and its mouth: of the 731 maps' four
+// more - yuno_fild03|05|06's parts of yuno_fild04's canyon (108, 152 and 77 deep, lit; they meet cell to cell) and
+// ra_fild07's west, on from ra_fild03's (100 % black, open by 49 %) -, 1397-2662 cells past the lids; the next,
+// tur_dun03's, 3. A run of kPitBand cells at the most in from the edge with ground behind it is the frame's
+// (yuno_fild05's south: 3; the narrowest of a chasm by the edge 5)
+constexpr float kPitBlack = 0.5f, kPitDeep = 10.0f, kPitMouth = 1.0f / 3.0f;
+constexpr int kPitRound = 12, kPitFrame = 2, kPitBand = 4;
+constexpr size_t kPitLeast = 1000;
+// the makers' filler lidded with its ground's pictures in to this many cells from it (nearring::healFiller)
+constexpr int kLidReach = 24;
+// the land past one's way out to the map's edge begins in its black, its own colour this many cells off (ra_fild10's
+// north: 125 cells of black cut off in a straight line, sand past it); past the near ring's edge where that is black in
+// kMouthLeast corners in a row or more the same (ra_fild07's ring: our part of the canyon and the next maps')
+constexpr int kPitFade = 16;
+constexpr size_t kMouthLeast = 10;
+std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o);
+// whether a cell (g.cells' number) is one of Options::pits
+inline bool pitCell(const Options& o, size_t at) { return o.pits && at < o.pits->size() && (*o.pits)[at] != 0; }
 // 3.0.24-beta.85 (R-B5URTU, payon: a black strip along its river at the seam): a cell within kBlackEdge of the map's
 // edge whose top is an ordinary picture blackened by its surface's colour (each channel kBlackMost at the most) - the
 // makers' black border in their own pictures (the census of 74 maps: 29096 such cells by the edges, 3757 six to twenty

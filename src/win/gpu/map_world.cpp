@@ -783,6 +783,10 @@ void MapWorld::loop() {
                         outskirts::Options filler;
                         filler.water = w.waterKnown;
                         filler.waterLevel = w.waterLevel;
+                        // 3.0.27-beta.48 (nif_fild02's chasm: a light patch of land in it): the makers' own pits
+                        // stay as the file has them - outdoors, where the land would take them
+                        if (outdoors(name)) own->pits = outskirts::pitsOf(full, filler);
+                        filler.pits = &own->pits;
                         own->fillerTextures = outskirts::splitFiller(full, filler);
                         // 3.0.24-beta.85 (R-B5URTU): the edge's cells blackened by their colour too; 3.0.27-beta.23
                         // (cmd_fild08): and the makers' black line along the filler (outskirts::fillerCellsOf)
@@ -793,6 +797,9 @@ void MapWorld::loop() {
                         if (cells)
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);
+                        if (!own->pits.empty())
+                            LOG_INFO("own ground: %s - %zu cells of a pit of its makers' own left black as in the game",
+                                     name.c_str(), size_t(std::count(own->pits.begin(), own->pits.end(), 1)));
                     }
                     // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»; core/near_ring):
                     // outdoors the neighbours on the world sheet - read, lifted to this map's level, merged with it
@@ -817,6 +824,9 @@ void MapWorld::loop() {
                         // (twinfit::bridgeFit) - its seam with ours not stitched, the cliff there of its picture
                         bool byBridge = false;
                         std::vector<uint32_t> light;  // 3.0.27-beta.46: its cells' lightmaps as read (Piece::light)
+                        // 3.0.27-beta.48: its makers' own pits (outskirts::pitsOf), its filler past the lids
+                        // (nearring::leftFiller) - the land's
+                        std::vector<uint8_t> pits, left;
                     };
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
@@ -832,6 +842,7 @@ void MapWorld::loop() {
                         rsw::World w;
                         bool world = false;
                         float dx = 0, dz = 0, lift = 0;
+                        std::vector<uint8_t> left;  // 3.0.27-beta.48: its filler past the lids (Piece::left)
                     };
                     std::vector<FarMap> farMaps;
                     std::unique_ptr<nearring::FarGround> farGround;
@@ -907,6 +918,8 @@ void MapWorld::loop() {
                                 outskirts::Options theirFiller;
                                 theirFiller.water = nm.world && nm.w.waterKnown;
                                 theirFiller.waterLevel = nm.w.waterLevel;
+                                nm.pits = outskirts::pitsOf(nm.g, theirFiller);  // 3.0.27-beta.48
+                                theirFiller.pits = &nm.pits;
                                 // 3.0.24-beta.73 (R-RSEB5W): at its real ground's height, over its filler's own too
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
                                 // 3.0.27-beta.43: and its frame under its water (moc_fild17's canal round it)
@@ -1127,8 +1140,11 @@ void MapWorld::loop() {
                                 outskirts::Options farFiller;
                                 farFiller.water = fm.world && fm.w.waterKnown;
                                 farFiller.waterLevel = fm.w.waterLevel;
+                                const std::vector<uint8_t> pits = outskirts::pitsOf(fm.g, farFiller);
+                                farFiller.pits = &pits;  // 3.0.27-beta.48
                                 const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(fm.g, farFiller);
                                 nearring::healFiller(fm.g, farFiller, nullptr, wetFrame.empty() ? nullptr : &wetFrame);
+                                fm.left = nearring::leftFiller(fm.g, farFiller);
                                 farMaps.push_back(std::move(fm));
                             }
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): by the warps from the ring's maps (the
@@ -1383,6 +1399,7 @@ void MapWorld::loop() {
                             outskirts::Options ourFiller;
                             ourFiller.water = w.waterKnown;
                             ourFiller.waterLevel = w.waterLevel;
+                            ourFiller.pits = &own->pits;  // 3.0.27-beta.48
                             // 3.0.24-beta.86: the ring alone - the game's faces there left out in the 3D view
                             // (Renderer::dropBand): the lid at the ground's own height, no ridge over the black.
                             // 3.0.25-beta.30 (hugel's rim: «Своя земля» on, a white strip 4.5 over the sea along its
@@ -1417,6 +1434,7 @@ void MapWorld::loop() {
                                         b.walk = nearring::walkOf(gat, nm.g.width, nm.g.height);
                                     b.water = nm.world && nm.w.waterKnown;
                                     b.waterLevel = nm.w.waterLevel;
+                                    b.waves = nm.w.waveHeight;  // 3.0.27-beta.48
                                 }
                                 const size_t eased = nearring::softenBorders(ours, borders);
                                 size_t modelsMoved = 0;
@@ -1440,17 +1458,30 @@ void MapWorld::loop() {
                                              "%zu of their models moved with them",
                                              name.c_str(), eased, modelsMoved);
                             }
-                            std::vector<nearring::Piece> pieces;
-                            for (const NearMap& nm : nearMaps) {
-                                pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
-                                pieces.back().light = &nm.light;
-                            }
-                            merged = std::make_unique<nearring::Merged>(
-                                nearring::merge(ours, pieces, &oursHealed, &full));
                             // 3.0.24-beta.76 (R-3YAQNJ «потрібно заповнити порожнини»): the gaps of nothing between
                             // the maps' ground filled across (not in a map hung in the sky)
                             std::vector<uint8_t> keepOpen;
                             for (const NearMap& nm : nearMaps) keepOpen.push_back(nearring::hungGround(nm.g) ? 1 : 0);
+                            std::vector<nearring::Piece> pieces;
+                            for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                NearMap& nm = nearMaps[k];
+                                // 3.0.27-beta.48 (the census of 176 rings: on 26 the neighbours' filler past its lids
+                                // black, on 7 nothing drawn over ours under a neighbour's rectangle): the land's (a
+                                // map hung in the sky as it is)
+                                if (!keepOpen[k]) {
+                                    outskirts::Options theirs;
+                                    theirs.water = nm.world && nm.w.waterKnown;
+                                    theirs.waterLevel = nm.w.waterLevel;
+                                    theirs.pits = &nm.pits;
+                                    nm.left = nearring::leftFiller(nm.g, theirs);
+                                }
+                                pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
+                                pieces.back().light = &nm.light;
+                                pieces.back().left = nm.left.empty() ? nullptr : &nm.left;
+                            }
+                            const std::vector<uint8_t> oursLeft = nearring::leftFiller(ours, ourFiller);
+                            merged = std::make_unique<nearring::Merged>(nearring::merge(
+                                ours, pieces, &oursHealed, &full, oursLeft.empty() ? nullptr : &oursLeft));
                             // 3.0.27-beta.19 (the owner 17.12 «похоже там какаято проблема с высотами и склейкой»:
                             // over gef_fild07 long straight cliffs where two neighbours meet, gef_fild06|08 by y 336):
                             // their seams eased to the middle of them before ours is stitched ([view3d] ease_seams) -
@@ -1511,7 +1542,8 @@ void MapWorld::loop() {
                                          name.c_str(), gaps);
                             if (const size_t bare = nearring::openBare(*merged, keepOpen))  // 3.0.27-beta.47
                                 LOG_INFO("near ring: %s - %zu cells of the neighbours' with no ground by their outer "
-                                         "edges: the land past them goes on into those",
+                                         "edges and of the makers' filler past the lids: the land past them goes on "
+                                         "into those",
                                          name.c_str(), bare);
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): our seam meets the neighbours' walked
                             // land (their painted border under ours) - eased wider with ease_seams, their models
@@ -1630,6 +1662,7 @@ void MapWorld::loop() {
                                     // 3.0.24-beta.83: their own water (lava none) - the outskirts' bed dark under it
                                     fp.water = fm.world && fm.w.waterKnown && fm.w.waterType != 4;
                                     fp.waterLevel = fm.w.waterLevel;
+                                    fp.left = fm.left.empty() ? nullptr : &fm.left;  // 3.0.27-beta.48
                                     farPieces.push_back(fp);
                                 }
                                 const nearring::Merged& mr = *merged;
@@ -2070,6 +2103,7 @@ void MapWorld::loop() {
                         ring.landTextures = landTextures;  // 3.0.27-beta.46
                         ring.water = w.waterKnown;
                         ring.waterLevel = w.waterLevel;
+                        ring.pits = &own->pits;  // 3.0.27-beta.48
                         uint32_t seed = 2166136261u;  // the map's name hashed (FNV-1a): its own hills, every time
                         for (const char c : name) seed = (seed ^ uint8_t(c)) * 16777619u;
                         ring.seed = seed;
@@ -2172,9 +2206,15 @@ void MapWorld::loop() {
                                     oceanSeen += oceanAt(x, y) ? 1 : 0;
                             if (oceanSeen) {
                                 const std::function<float(int, int)> holes = ring.holeSea;
+                                // 3.0.27-beta.48 (nif_fild02's south pit a hollow 24 deep under a sheet of sea: the
+                                // sheet's Niflheim lies in that sea): past the lands' maps (nearring::pastMaps)
+                                std::vector<nearring::Box> lands = holeMaps;
+                                const int ox = merged ? merged->ox : 0, oy = merged ? merged->oy : 0;
+                                if (!merged) lands.push_back({{0, 0, gw, gh}, nearring::seaMap(full, w.waterLevel)});
                                 ring.seaHoles = true;
-                                ring.holeSea = [holes, oceanAt](int x, int y) {
-                                    return oceanAt(x, y) ? 1.0f : holes ? holes(x, y) : 0.0f;
+                                ring.holeSea = [holes, oceanAt, lands, ox, oy](int x, int y) {
+                                    const float past = oceanAt(x, y) ? nearring::pastMaps(lands, x + ox, y + oy) : 0.0f;
+                                    return past < 1.0f && holes ? std::max(past, holes(x, y)) : past;
                                 };
                                 LOG_INFO("near ring: %s - the world map's open sea round it (%zu of its samples)",
                                          name.c_str(), oceanSeen);
@@ -2327,7 +2367,8 @@ void MapWorld::loop() {
                             const std::vector<float> normals = ringcolour::hillNormals(sm, own->cornerNormals);
                             ringcolour::giveNormals(ringMesh, sm, normals);
                             nearring::moveToOurs(ringMesh, sm, full);
-                            ringRim = std::make_unique<ringcolour::Rim>(sm, ringGround, colours, &normals);
+                            ringRim = std::make_unique<ringcolour::Rim>(sm, ringGround, colours, &normals,
+                                                                        &own->fillerCells);
                             ring.ringColour = [&ringRim](int x, int y, float height, outskirts::RingCorner& out) {
                                 return ringRim->at(x, y, height, out);
                             };
@@ -2669,6 +2710,7 @@ void MapWorld::loop() {
             const bool wantRooms = cave_vault::ceilingFor(name, outdoors(name));
             // 3.0.23-beta.8: Direct3D 11's room walls - their mesh alone (no own ground there)
             EnterCriticalSection(&shared_->lock);
+            shared_->reads.look(mapreads::Look::FlatWalls);
             const bool flatWanted = shared_->flatWalls;
             LeaveCriticalSection(&shared_->lock);
             const bool wantFlat = flatWanted && roomWalls && pitwalls::wallsFor(name);
@@ -2710,7 +2752,6 @@ void MapWorld::loop() {
                     std::copy(found.mean, found.mean + 3, rock.mean);
                     if (found.side > 0 && !held.levels.empty() && found.x + found.side <= held.width &&
                         found.y + found.side <= held.height) {
-            shared_->reads.look(mapreads::Look::FlatWalls);
                         std::vector<uint32_t> cut(size_t(found.side) * size_t(found.side));
                         for (int y = 0; y < found.side; ++y)
                             std::copy_n(held.levels[0].data() + size_t(found.y + y) * size_t(held.width) +
@@ -2831,6 +2872,7 @@ void MapWorld::loop() {
         // holiday_garlands): a town's garlands - its roofs' eaves (core/garlands), each model as the map places it,
         // its plants' none; each file read once (not kept: a town's hundred and more)
         EnterCriticalSection(&shared_->lock);
+        shared_->reads.look(mapreads::Look::Eaves);
         const bool eavesWanted = shared_->eaves;
         const bool driftPostsWanted = shared_->driftPosts;  // 3.0.25-beta.35
         LeaveCriticalSection(&shared_->lock);
@@ -2872,7 +2914,6 @@ void MapWorld::loop() {
                         lowest >= groundY - snowdrifts::kPostGround)
                         driftFeet.push_back(foot);
                 }
-        shared_->reads.look(mapreads::Look::Eaves);
             }
             if (eavesHere) {
                 bulbs = finder.bulbs();
@@ -2965,9 +3006,9 @@ void MapWorld::loop() {
         shared_->doneOk = ok;
         shared_->doneReady = true;
         shared_->doneSerial = serial;
+        shared_->reads.done();
         LeaveCriticalSection(&shared_->lock);
     }
 }
 
 }  // namespace uagfx::gpu
-        shared_->reads.done();

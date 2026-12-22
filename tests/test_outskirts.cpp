@@ -421,6 +421,45 @@ TEST(outskirts_begin_in_the_rings_own_light) {
     CHECK(west > 0 && south > 0 && north > 0 && near > 0 && far > 0);
 }
 
+// 3.0.27-beta.48 (ra_fild07's ring from above: our chasm's black goes over into the land within 16 cells, the next
+// map's of the same canyon within four - a break where the two meet; the census of 180 rings: 34 such edges of 30
+// corners or more): a neighbour's chasm by the ring's edge - ten corners in a row told black at the least - as ours; a
+// few black corners as before
+TEST(outskirts_past_a_neighbours_chasm) {
+    const gnd::Ground g = slopedOf();
+    const terrain::Sun sun = sunLow();
+    // the land's by its corners, the neighbour's edge black in these rows
+    const auto lightsWith = [&](int from, int to) {
+        outskirts::Options o;
+        o.relief = false;
+        o.covered = [](int x, int y) { return x >= -12 && x < 0 && y >= 0 && y < 16; };
+        o.ringHeight = [](int, int) { return -20.0f; };
+        o.ringColour = [from, to](int x, int y, float, outskirts::RingCorner& out) {
+            out.tint = out.colour = x == -12 && y >= from && y <= to ? 0xFF000000u : 0xFFC0C0C0u;
+            return true;
+        };
+        std::map<std::pair<int, int>, int> lights;
+        for (const terrain::Vertex& v : outskirts::build(g, terrain::lightmapAtlas(g), sun, o).vertices)
+            if (!terrain::isWall(v))
+                lights[{int(std::lround(v.pos[0] / g.zoom + 8.0f)), int(std::lround(v.pos[2] / g.zoom + 8.0f))}] =
+                    channelOf(v.color, 1);
+        return lights;
+    };
+    std::map<std::pair<int, int>, int> chasm = lightsWith(2, 14), few = lightsWith(7, 9), none = lightsWith(99, 99);
+    const auto at = [](int off) { return std::make_pair(-12 - off, 8); };
+    CHECK(none.count(at(0)) && none.count(at(8)) && none.count(at(16)));
+    CHECK(chasm[at(0)] == 0 && few[at(0)] == 0 && none[at(0)] > 60);
+    int before = 0;
+    for (int off = 2; off <= outskirts::kPitFade; off += 2) {
+        CHECK(chasm[at(off)] >= before);
+        before = chasm[at(off)];
+    }
+    CHECK(chasm[at(4)] < none[at(4)] / 2 && chasm[at(8)] < none[at(8)] * 3 / 4);
+    CHECK_EQ(chasm[at(16)], none[at(16)]);
+    CHECK_EQ(few[at(6)], none[at(6)]);
+    CHECK_EQ((chasm[{4, -6}]), (none[{4, -6}]));  // by our own edge
+}
+
 // cmd_fild07's west edge (the census of 22.12: its last cells under the water healed - the ring draws them - in full
 // light, the land past them from its first corner at two fifths): by a corner of the ring's own the land begins in its
 // colour at our very edge too; and a river's bed as light as its makers have it goes over into the land's dark one
@@ -642,6 +681,248 @@ TEST(outskirts_the_makers_filler_is_the_lands_own) {
     CHECK(none.empty());
     wet.waterLevel = 40.0f;  // the water under them: dry
     CHECK(outskirts::fillerCell(g, wet, 0, 5));
+}
+
+namespace {
+
+// 60 x 60 of land at -20 with a patch of BLACK.BMP from (20, 20) to (39, 39), `deep` under it, the ground round it
+// painted black `rim` cells wide
+gnd::Ground pitted(float deep, int rim) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = 60;
+    g.cells.assign(size_t(60 * 60), g.cells[5]);
+    g.textures.push_back("BLACK.BMP");
+    gnd::Surface filler = g.surfaces[0], black = g.surfaces[0];
+    filler.texture = 2;
+    black.color = 0xFF000000u;
+    g.surfaces.push_back(filler);  // 2
+    g.surfaces.push_back(black);   // 3
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 60; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 60 + x)];
+            const int off = std::max({20 - x, x - 39, 20 - y, y - 39});
+            if (off <= 0) {
+                c.top = 2;
+                for (float& h : c.h) h += deep;
+            } else if (off <= rim) {
+                c.top = 3;
+            }
+        }
+    return g;
+}
+
+// 80 x 80, the filler on [x0, x1] x [y0, y1] and a way of `wide` rows from it to the west edge, black ground round
+// them, the makers' frame a cell wide round it all
+gnd::Ground chasm(int x0, int x1, int y0, int y1, int wide) {
+    gnd::Ground g = pitted(76.0f, 1);
+    const gnd::Cell filler = g.cells[size_t(30 * 60 + 30)], black = g.cells[size_t(19 * 60 + 30)], land = g.cells[0];
+    g.width = g.height = 80;
+    g.cells.assign(size_t(80 * 80), land);
+    const auto in = [&](int x, int y) {
+        return (x >= x0 && x <= x1 && y >= y0 && y <= y1) || (x < x0 && y >= y0 + 4 && y < y0 + 4 + wide);
+    };
+    for (int y = 0; y < 80; ++y)
+        for (int x = 0; x < 80; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 80 + x)];
+            if (in(x, y) || x == 0 || y == 0 || x == 79 || y == 79) c = filler;
+            else if (in(x - 1, y) || in(x + 1, y) || in(x, y - 1) || in(x, y + 1)) c = black;
+        }
+    return g;
+}
+
+}  // namespace
+
+// 3.0.27-beta.48 (nif_fild02's chasm on .47: a light patch of land in the middle of it): a pit of the makers' own -
+// their filler closed round by the ground, that ground black beside it and well over it - is no hole for the land to
+// fill: left as the file has it, black as in the game. The census of the outdoor maps: one such (nif_fild02, 3886
+// cells, 98 % black beside it, 76 under the ground round it)
+TEST(outskirts_the_makers_own_pits) {
+    const outskirts::Options o;
+    const gnd::Ground g = pitted(76.0f, 3);
+    const std::vector<uint8_t> pits = outskirts::pitsOf(g, o);
+    CHECK_EQ(pits.size(), size_t(60 * 60));
+    if (pits.size() != size_t(60 * 60)) return;
+    size_t cells = 0;
+    for (const uint8_t p : pits) cells += p ? 1 : 0;
+    CHECK(cells == 400 && pits[size_t(20 * 60 + 20)] && pits[size_t(39 * 60 + 39)]);
+    CHECK(outskirts::pitsOf(pitted(76.0f, 0), o).empty());   // the ground beside it lit: a hole in the land
+    CHECK(outskirts::pitsOf(pitted(5.0f, 3), o).empty());    // not deep
+    CHECK(outskirts::pitsOf(pitted(-40.0f, 3), o).empty());  // a rock's top (tur_dun03)
+    gnd::Ground open = g;  // open to the outside through its own filler
+    for (int x = 0; x < 20; ++x) open.cells[size_t(30 * 60 + x)] = open.cells[size_t(30 * 60 + 25)];
+    CHECK(outskirts::pitsOf(open, o).empty());
+    for (int x = 0; x < 20; ++x) open.cells[size_t(30 * 60 + x)].top = -1;  // through cells with no ground
+    CHECK(outskirts::pitsOf(open, o).empty());
+    outskirts::Options wet;
+    wet.water = true;
+    wet.waterLevel = 0.0f;  // its cells at 56 under the water: a sea's bed
+    CHECK(outskirts::pitsOf(g, wet).empty());
+
+    // the land's rules with it told
+    outskirts::Options with;
+    with.pits = &pits;
+    CHECK(outskirts::fillerCell(g, o, 30, 30) && !outskirts::fillerCell(g, with, 30, 30));
+    CHECK(!outskirts::blackRimOf(g, o).empty() && outskirts::blackRimOf(g, with).empty());
+    CHECK_EQ(outskirts::fillerCellsOf(g, with)[size_t(30 * 60 + 30)], 0);
+    gnd::Ground split = g;
+    CHECK(outskirts::splitFiller(split, with).empty() && split.cells[size_t(30 * 60 + 30)].top == 2);
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    CHECK_EQ(coveredIn(outskirts::build(g, atlas, terrain::Sun{}, o), g).size(), size_t(400));
+    CHECK(coveredIn(outskirts::build(g, atlas, terrain::Sun{}, with), g).empty());
+    // by the map's edge too: no dark filler of a frame
+    gnd::Ground low = g;
+    low.surfaces[2].color = 0xFF000000u;
+    std::vector<uint8_t> all(size_t(60 * 60), 0);
+    for (int x = 2; x < 30; ++x) low.cells[size_t(3 * 60 + x)].top = 2, all[size_t(3 * 60 + x)] = 1;
+    with.pits = &all;
+    CHECK_EQ(outskirts::fillerCellsOf(low, with)[size_t(3 * 60 + 10)], 0);
+}
+
+// 3.0.27-beta.48 (nif_fild02's south chasm, 6124 cells deep black in the game and a light floor of land in it on ours:
+// it opens to the map's edge by a mouth 21 cells wide and through it into the makers' frame, a cell wide round the map;
+// the same: hu_fild01's ravine, ra_fild10's canyon with a river of sand down its middle, yuno_fild04's): a big one open
+// by a narrow mouth is their pit too, its way out to the edge with it - not the frame, not their black by the edge
+TEST(outskirts_a_chasm_open_by_a_narrow_mouth) {
+    const outskirts::Options o;
+    const auto countOf = [](const std::vector<uint8_t>& pits) { return std::count(pits.begin(), pits.end(), 1); };
+    const gnd::Ground g = chasm(20, 59, 20, 59, 6);
+    const std::vector<uint8_t> pits = outskirts::pitsOf(g, o);
+    CHECK_EQ(countOf(pits), 40 * 40 + 6 * 20);
+    if (pits.size() != size_t(80 * 80)) return;
+    CHECK(pits[size_t(30 * 80 + 30)] && pits[size_t(26 * 80 + 10)]);
+    CHECK(pits[size_t(26 * 80 + 1)] && pits[size_t(26 * 80 + 0)]);   // out to the edge
+    CHECK(!pits[size_t(40 * 80 + 0)] && !pits[size_t(0 * 80 + 40)]);  // the frame
+    CHECK(outskirts::pitsOf(chasm(20, 39, 20, 39, 3), o).empty());    // a small one: a hole of the edge's black
+    CHECK(outskirts::pitsOf(chasm(1, 40, 1, 50, 0), o).empty());      // their black in the map's corner
+    CHECK_EQ(countOf(outskirts::pitsOf(chasm(20, 39, 20, 39, 0), o)), 400);  // closed: any size
+    // yuno_fild04's north: the way out's last cell an ordinary picture painted black - theirs too, no border of the
+    // map's (a light line of the island's stone over the black, its lids)
+    gnd::Ground painted = g;
+    painted.cells[size_t(26 * 80)].top = 3;
+    painted.cells[size_t(28 * 80)].top = painted.cells[size_t(28 * 80 + 1)].top = 3;  // both rows of the frame
+    const std::vector<uint8_t> all = outskirts::pitsOf(painted, o);
+    CHECK_EQ(countOf(all), 40 * 40 + 6 * 20);
+    outskirts::Options with;
+    with.pits = &all;
+    CHECK_EQ(outskirts::fillerCellsOf(painted, with)[size_t(26 * 80)], 0);
+    CHECK_EQ(outskirts::fillerCellsOf(painted, with)[size_t(40 * 80)], 1);  // the frame's
+    CHECK(!nearring::healFiller(painted, with, nullptr) || painted.cells[size_t(26 * 80)].top == 3);
+    CHECK(painted.cells[size_t(28 * 80)].top == 3 && painted.cells[size_t(28 * 80 + 1)].top == 3);
+    CHECK(painted.cells[size_t(40 * 80)].top != 2);  // the frame's lidded
+}
+
+// 3.0.27-beta.48 (the canyon by Juno from above: one chasm of the makers' over four maps - the black parts of
+// yuno_fild03|04|05|06 meet cell to cell -, yuno_fild04's alone taken for one: the rest open to the map's edge by half
+// their sides or in lit land, lidded 24 cells in and past them a light patch of land closed round in the black;
+// ra_fild07's west the same by ra_fild03's): a deep patch the lids don't close is their chasm whatever the paint beside
+// it and however wide its mouth, the corner of their frame between two ways out with it - not the frame's own run of
+// four cells at the most with ground behind (yuno_fild05's south: three)
+TEST(outskirts_a_chasm_the_lids_dont_close) {
+    const outskirts::Options o;
+    // 120 x 120 of lit land, the filler `deep` under it in the south-west corner on [0, x1] x [0, y1] and three rows
+    // deep all along the south edge
+    const auto corner = [](int x1, int y1, float deep) {
+        gnd::Ground g = pitted(deep, 0);
+        const gnd::Cell filler = g.cells[size_t(30 * 60 + 30)], land = g.cells[0];
+        g.width = g.height = 120;
+        g.cells.assign(size_t(120 * 120), land);
+        for (int y = 0; y < 120; ++y)
+            for (int x = 0; x < 120; ++x)
+                if ((x <= x1 && y <= y1) || y < 3) g.cells[size_t(y * 120 + x)] = filler;
+        return g;
+    };
+    const std::vector<uint8_t> pits = outskirts::pitsOf(corner(69, 79, 76.0f), o);
+    CHECK_EQ(std::count(pits.begin(), pits.end(), 1), 70 * 80);
+    if (pits.size() != size_t(120 * 120)) return;
+    CHECK(pits[size_t(79 * 120 + 69)] && pits[size_t(40 * 120)] && pits[size_t(30)]);
+    CHECK(pits[0] && pits[size_t(1 * 120 + 1)]);  // the frame's corner between the two ways out
+    CHECK(!pits[size_t(2 * 120 + 70)] && !pits[size_t(1 * 120 + 90)] && !pits[size_t(119)]);  // the frame's own
+    CHECK(outskirts::pitsOf(corner(39, 49, 76.0f), o).empty());   // the lids close it but for a few cells
+    CHECK(outskirts::pitsOf(corner(69, 79, 5.0f), o).empty());    // not deep
+    CHECK(outskirts::pitsOf(corner(69, 79, -40.0f), o).empty());  // over the ground
+}
+
+// 3.0.27-beta.48 (ra_fild10's north, 125 cells of black cut off in a straight line at the map's edge, sand past it):
+// the land past a chasm's mouth begins in its black and goes over to its own colour within kPitFade cells; the land by
+// the ground's edge beside the mouth in that ground's colour as ever
+TEST(outskirts_the_land_past_a_chasms_mouth) {
+    const gnd::Ground g = chasm(20, 59, 20, 59, 30);  // its way out: the rows 24 .. 53
+    outskirts::Options o;
+    o.relief = false;
+    const std::vector<uint8_t> pits = outskirts::pitsOf(g, o);
+    CHECK(!pits.empty() && pits[size_t(40 * 80)]);
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    o.pits = &pits;
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    const auto at = [&](int x, int y) {  // the land's light at a corner, -1 none of it there
+        for (const terrain::Vertex& v : m.vertices)
+            if (!terrain::isWall(v) && std::lround(v.pos[0] / g.zoom + 40.0f) == x &&
+                std::lround(v.pos[2] / g.zoom + 40.0f) == y)
+                return int(v.color & 0xFFu);
+        return -1;
+    };
+    const int land = at(-40, 40);
+    CHECK(land > 60);
+    CHECK_EQ(at(0, 40), 0);
+    int before = 0;
+    for (int off = 1; off <= outskirts::kPitFade; ++off) {
+        const int now = at(-off, 40);
+        CHECK(now >= before && now - before <= land / 4);
+        before = now;
+    }
+    CHECK(before >= land * 9 / 10);
+    CHECK(at(-2, 40) < land / 4);
+    for (int y = 60; y < 78; y += 4) CHECK(at(1, y) >= land * 9 / 10);  // the ground's edge beside it, a frame in
+}
+
+// 3.0.27-beta.48 (tur_dun01, the turtles' island, under the open sky at last: its makers' frame two cells round it, the
+// dry one 43 over the sea and a bank of its picture down to the bed 65 under - its ground's edge that bank's top, so no
+// sea past it, the land there a pit 56 under the water with a ridge out of it all round the map): the bank the filler's
+// too, the bed past it the ground's edge
+TEST(outskirts_the_fillers_bank_down_into_the_sea) {
+    gnd::Ground g = groundOf();
+    g.textures.push_back("tex\\BACKSIDE.BMP");
+    gnd::Surface black = g.surfaces[0];
+    black.texture = 2;
+    g.surfaces.push_back(black);
+    const int32_t filler = int32_t(g.surfaces.size()) - 1;
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 16 + x)];
+            c.front = c.right = -1;
+            if (std::min({x, y, 15 - x, 15 - y}) < 5) c.top = filler;  // the bed of its picture too
+            for (int k = 0; k < 4; ++k) {
+                const int cx = x + (k & 1), cy = y + (k >> 1);
+                c.h[k] = std::min({cx, cy, 16 - cx, 16 - cy}) < 2 ? -108.0f : 0.0f;
+            }
+        }
+    outskirts::Options o;
+    o.ring = 64;
+    o.water = true;
+    o.waterLevel = -65.0f;
+    CHECK(outskirts::fillerCell(g, o, 0, 7) && outskirts::fillerCell(g, o, 1, 7));
+    CHECK(outskirts::fillerCell(g, o, 14, 7));
+    CHECK(outskirts::fillerCell(g, o, 7, 1));
+    CHECK(outskirts::fillerCell(g, o, 7, 14));
+    CHECK(outskirts::fillerCell(g, o, 1, 1) && outskirts::fillerCell(g, o, 14, 14));
+    CHECK(!outskirts::fillerCell(g, o, 2, 7) && !outskirts::fillerCell(g, o, 4, 4));
+    CHECK(!outskirts::seaFrame(g, o).empty());
+    for (const float off : {-1.0f, -2.0f, -4.0f, -8.0f, -20.0f, -40.0f}) {
+        CHECK_EQ(outskirts::heightAt(g, o, off, 7.0f), 0.0f);  // the bed as deep as it is by its edge
+        CHECK_EQ(outskirts::heightAt(g, o, 7.0f, 16.0f - off), 0.0f);
+    }
+    // the ring's own lids there tell the land the water's surface (nearring::ringHeightAt): no ridge up to it
+    o.covered = [](int x, int y) {
+        return x >= 0 && y >= 0 && x < 16 && y < 16 && std::min({x, y, 15 - x, 15 - y}) < 2;
+    };
+    o.ringHeight = [](int, int) { return -65.0f; };
+    for (const float off : {-1.0f, -2.0f, -4.0f, -8.0f}) CHECK_EQ(outskirts::heightAt(g, o, off, 7.0f), 0.0f);
+    // a bank of it that comes down to no dry one of it is the ground's (a shore painted in it, a rock in the sea)
+    gnd::Ground shore = g;
+    shore.cells[size_t(3 * 16 + 8)].h[0] = shore.cells[size_t(3 * 16 + 8)].h[2] = -100.0f;
+    CHECK(!outskirts::fillerCell(shore, o, 8, 3));
+    for (int y = 0; y < 16; ++y) shore.cells[size_t(y * 16)].top = 0;
+    CHECK(!outskirts::fillerCell(shore, o, 1, 7) && outskirts::fillerCell(shore, o, 14, 7));
 }
 
 // 3.0.20-beta.48: the filler's cells the land takes get textures of their own - each filler's picture again at the

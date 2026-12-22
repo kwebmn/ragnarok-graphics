@@ -196,6 +196,40 @@ TEST(ground_colours_the_dry_lands_mean_and_the_beds) {
     const groundcolours::Corners dry = groundcolours::cornersOf(g, sunHalf(), filler, kNone);
     CHECK_EQ(dry.mean, dry.meanUnder);
     CHECK((dry.mean & 0xFFu) == (0xA0u + 0x20u) / 2u);
+    // 3.0.27-beta.48: a pit of the makers' own is ground (outskirts::pitsOf: none of `filler`), its black picture's
+    // colours no land's
+    gnd::Ground pit = g;
+    pit.textures.push_back("BLACK.BMP");
+    for (int y = 0; y < 2; ++y)
+        for (int x = 1; x < 3; ++x) {
+            gnd::Surface& s = pit.surfaces[size_t(pit.cells[size_t(y) * 8 + size_t(x)].top)];
+            s.texture = int16_t(pit.textures.size() - 1), s.color = 0xFFFFFFFFu;
+        }
+    CHECK_EQ(groundcolours::cornersOf(pit, sunHalf(), {}, 10.0f).mean, 0xFFE0C0A0u);
     // not a whole ground: nothing
     CHECK(groundcolours::cornersOf(gnd::Ground{}, sunHalf(), {}, kNone).game.empty());
+}
+
+// 3.0.27-beta.48 (nif_fild02's south chasm by the map's edge: a bright strip a cell wide down each side of its mouth):
+// a pit of the makers' own is black whatever its cells' colour - where it alone stands by the filler, the lids over
+// that begin in its black; a corner that land shares with it stays as the game has it
+TEST(ground_colours_the_filler_by_a_pit) {
+    gnd::Ground g = groundBy(12, 3, [](int, int) { return 0.0f; });
+    g.textures.push_back("BLACK.BMP");
+    std::vector<uint8_t> filler(12 * 3, 0);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 12; ++x) {
+            if (x < 3) tintOf(g, x, y) = 0xFFE0C0A0u;
+            else if (x < 6) g.surfaces[size_t(cellOf(g, x, y).top)].texture = 1;  // the pit, its cells' colour white
+            else filler[size_t(y) * 12 + size_t(x)] = 1;
+        }
+    const groundcolours::Corners c = groundcolours::cornersOf(g, sunHalf(), filler, kNone);
+    const auto at = [](int x) { return size_t(1 * 13 + x); };
+    CHECK_EQ(c.land[at(6)], 0xFF000000u);
+    CHECK_EQ(c.tint[at(6)], 0xFF000000u);
+    for (int x = 7; x <= 12; ++x) CHECK((c.tint[at(x)] & 0xFFu) > (c.tint[at(x - 1)] & 0xFFu) || x > 10);  // eased
+    CHECK_EQ(c.tint[at(10)], 0xFFE0C0A0u);
+    CHECK_EQ(c.land[at(3)], c.game[at(3)]);  // the land's and the pit's: the game's
+    CHECK((c.game[at(3)] & 0xFFu) > 100u);
+    CHECK_EQ(c.land[at(2)], c.game[at(2)]);
 }

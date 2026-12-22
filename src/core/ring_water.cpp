@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "core/seam_carry.hpp"
 
@@ -107,47 +108,63 @@ Waters over(const Merged& m, const std::vector<uint8_t>& wet, const std::vector<
 
         // the surface's change at its seam points: `by` whose word goes first - ours 3, a neighbour's 2, the dry
         // ground's 1; of two alike the higher surface
-        std::vector<float> change(size_t(w) * size_t(h), kNone);
+        std::vector<float> change(size_t(w) * size_t(h), kNone), surface;
         std::vector<uint8_t> rank(change.size(), 0), mine(change.size(), 0);
         const auto seed = [&](size_t point, float surface, uint8_t by) {
             const float c = surface - level;
             if (by > rank[point]) rank[point] = by, change[point] = c;
             else if (by == rank[point]) change[point] = std::min(change[point], c);
         };
-        std::vector<size_t> letIn;  // its cells a water across comes in to
-        eachOfIts([&](size_t i, int x, int y) {
-            for (int k = 0; k < 4; ++k) mine[pointOf(x, y, k)] = 1;
+        // its cells with a side to another's done already: the ground at its two corners, the lower and the higher of
+        // both, that one's surface over them - `f` (its cell, its place, the side, the other's cell)
+        struct Seam {
+            float low[2], high[2], across[2];
+            bool meets;  // the other's water stands over the ground there
+        };
+        const auto eachSeam = [&](size_t i, int x, int y, const auto& f) {
             for (const Side& s : kSides) {
                 const int nx = x + s.dx, ny = y + s.dy;
                 if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
                 const size_t o = size_t(ny) * size_t(W) + size_t(nx);
                 if (owner[o] == int16_t(p) || owner[o] < -1 || cells[o].top < 0) continue;
                 if (owner[o] >= 0 && !done[size_t(owner[o])]) continue;  // a lower one: it comes up to this one's
-                float low[2], high[2], across[2];
+                Seam e;
                 for (int q = 0; q < 2; ++q) {
                     const float a = cells[i].h[s.own[q]], b = cells[o].h[s.theirs[q]];
-                    low[q] = std::max(a, b), high[q] = std::min(a, b);  // up is -y
-                    across[q] = out.surface[o * 4 + size_t(s.theirs[q])];
+                    e.low[q] = std::max(a, b), e.high[q] = std::min(a, b);  // up is -y
+                    e.across[q] = out.surface[o * 4 + size_t(s.theirs[q])];
                 }
-                if (hasWater(o) && (low[0] > across[0] || low[1] > across[1])) {
-                    for (int q = 0; q < 2; ++q) seed(pointOf(x, y, s.own[q]), across[q], owner[o] == -1 ? 3 : 2);
-                    letIn.push_back(i);
-                } else if (!hasWater(o) && wet[i]) {
-                    for (int q = 0; q < 2; ++q)
-                        if (low[q] > level) seed(pointOf(x, y, s.own[q]), std::max(high[q], level), 1);
-                }
+                e.meets = hasWater(o) && (e.low[0] > e.across[0] || e.low[1] > e.across[1]);
+                f(s, o, e);
             }
+        };
+        std::vector<size_t> letIn;  // its cells a water across comes in to
+        eachOfIts([&](size_t i, int x, int y) {
+            for (int k = 0; k < 4; ++k) mine[pointOf(x, y, k)] = 1;
+            eachSeam(i, x, y, [&](const Side& s, size_t o, const Seam& e) {
+                if (e.meets) {
+                    for (int q = 0; q < 2; ++q) seed(pointOf(x, y, s.own[q]), e.across[q], owner[o] == -1 ? 3 : 2);
+                    letIn.push_back(i);
+                } else if (wet[i]) {
+                    // 3.0.27-beta.48: and by a water ending there with no depth (our river's bed up to its surface at
+                    // ein_fild04's edge, Einbroch's water 12 over it)
+                    for (int q = 0; q < 2; ++q)
+                        if (e.low[q] > level) seed(pointOf(x, y, s.own[q]), std::max(e.high[q], level), 1);
+                }
+            });
         });
 
-        std::vector<float> surface(change.size(), level);
-        if (std::any_of(change.begin(), change.end(),
-                        [](float c) { return std::isfinite(c) && std::fabs(c) > 0.01f; })) {
+        const auto carryChange = [&] {
+            surface.assign(change.size(), level);
+            if (std::none_of(change.begin(), change.end(),
+                             [](float c) { return std::isfinite(c) && std::fabs(c) > 0.01f; }))
+                return;
             const nearring::Carried carried = nearring::carry(change, mine, w, h, nearring::kBorderMost);
             for (size_t o = 0; o < surface.size(); ++o)
                 if (std::isfinite(carried.change[o]))
                     surface[o] += carried.change[o] *
                                   (1.0f - smooth(carried.distance[o] / float(nearring::kBorderMost)));
-        }
+        };
         const auto lay = [&](size_t i, int x, int y) {
             for (int k = 0; k < 4; ++k) out.surface[i * 4 + size_t(k)] = surface[pointOf(x, y, k)];
         };
@@ -156,38 +173,68 @@ Waters over(const Merged& m, const std::vector<uint8_t>& wet, const std::vector<
                 if (cells[i].h[k] > surface[pointOf(x, y, k)] + by) return true;
             return false;
         };
-        std::vector<size_t> queue;
-        eachOfIts([&](size_t i, int x, int y) {
-            if (!wet[i]) return;
-            if (!under(i, x, y, -pieces[p].waves)) {
-                ++out.dried;
-                return;
-            }
-            lay(i, x, y);
-            queue.push_back(i);
-        });
+        std::vector<size_t> queue;  // its cells with the water over them
+        size_t flooded = 0, dried = 0;
         const auto floodTo = [&](size_t i, int x, int y) {
             if (hasWater(i) || !under(i, x, y, kFloodLeast)) return;
             lay(i, x, y);
-            ++out.flooded;
+            ++flooded;
             queue.push_back(i);
         };
-        for (const size_t i : letIn) floodTo(i, int(i % size_t(W)), int(i / size_t(W)));
-        for (size_t q = 0; q < queue.size(); ++q) {
-            const size_t i = queue[q];
-            const int x = int(i % size_t(W)), y = int(i / size_t(W));
-            for (const Side& s : kSides) {
-                const int nx = x + s.dx, ny = y + s.dy;
-                if (nx < x0 || ny < y0 || nx >= x1 || ny >= y1) continue;
-                const size_t o = size_t(ny) * size_t(W) + size_t(nx);
-                if (!isIts(o) || hasWater(o)) continue;
-                bool through = false;
-                for (int e = 0; e < 2; ++e)
-                    through = through || std::max(cells[i].h[s.own[e]], cells[o].h[s.theirs[e]]) >
-                                             surface[pointOf(x, y, s.own[e])] + kFloodLeast;
-                if (through) floodTo(o, nx, ny);
+        const auto run = [&] {
+            for (const size_t i : queue)
+                for (size_t k = 0; k < 4; ++k) out.surface[i * 4 + k] = kNone;
+            queue.clear();
+            flooded = dried = 0;
+            eachOfIts([&](size_t i, int x, int y) {
+                if (!wet[i]) return;
+                if (!under(i, x, y, -pieces[p].waves)) {
+                    ++dried;
+                    return;
+                }
+                lay(i, x, y);
+                queue.push_back(i);
+            });
+            for (const size_t i : letIn) floodTo(i, int(i % size_t(W)), int(i / size_t(W)));
+            for (size_t q = 0; q < queue.size(); ++q) {
+                const size_t i = queue[q];
+                const int x = int(i % size_t(W)), y = int(i / size_t(W));
+                for (const Side& s : kSides) {
+                    const int nx = x + s.dx, ny = y + s.dy;
+                    if (nx < x0 || ny < y0 || nx >= x1 || ny >= y1) continue;
+                    const size_t o = size_t(ny) * size_t(W) + size_t(nx);
+                    if (!isIts(o) || hasWater(o)) continue;
+                    bool through = false;
+                    for (int e = 0; e < 2; ++e)
+                        through = through || std::max(cells[i].h[s.own[e]], cells[o].h[s.theirs[e]]) >
+                                                 surface[pointOf(x, y, s.own[e])] + kFloodLeast;
+                    if (through) floodTo(o, nx, ny);
+                }
             }
+        };
+        carryChange();
+        run();
+        // 3.0.27-beta.48 (yuno_fild03 by yuno_fild02, einbech by Einbroch's channel): where it ran over cells the
+        // easing laid under it, or stands raised to a water across elsewhere, it may end over a lower dry ground too -
+        // known only now: down to that ground as well, and run once more
+        std::vector<std::pair<size_t, float>> hangs;
+        for (const size_t i : queue) {
+            const int x = int(i % size_t(W)), y = int(i / size_t(W));
+            eachSeam(i, x, y, [&](const Side& s, size_t, const Seam& e) {
+                if (e.meets) return;
+                for (int q = 0; q < 2; ++q) {
+                    const size_t point = pointOf(x, y, s.own[q]);
+                    if (e.low[q] > surface[point] + kFloodLeast)
+                        hangs.emplace_back(point, std::max(e.high[q], surface[point]));
+                }
+            });
         }
+        if (!hangs.empty()) {
+            for (const auto& [point, down] : hangs) seed(point, down, 1);
+            carryChange();
+            run();
+        }
+        out.flooded += flooded, out.dried += dried;
     }
     return out;
 }

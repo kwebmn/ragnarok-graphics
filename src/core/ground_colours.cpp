@@ -59,16 +59,26 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
     const auto land = [&](int x, int y) {
         return top(x, y) && (cellAt(x, y) >= filler.size() || !filler[cellAt(x, y)]);
     };
+    std::vector<uint8_t> black(g.textures.size(), 0);
+    for (size_t t = 0; t < black.size(); ++t) black[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
+    const auto under = [&](int x, int y) {  // the map's water (NaN: none)
+        const float* at = g.cells[cellAt(x, y)].h;
+        return 0.25f * (at[0] + at[1] + at[2] + at[3]) > waterLevel;
+    };
+    // 3.0.27-beta.48: a pit's of the makers' own (outskirts::pitsOf) - black whatever its colour
+    const auto pit = [&](int x, int y) {
+        const int t = top(x, y)->texture;
+        return t >= 0 && size_t(t) < black.size() && black[size_t(t)] != 0 && !under(x, y);
+    };
     double sum[2][3] = {{0, 0, 0}, {0, 0, 0}};
     size_t cells[2] = {0, 0};  // the dry ones, those under the water
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            if (!land(x, y)) continue;
-            const gnd::Cell& at = g.cells[cellAt(x, y)];
-            const int under = 0.25f * (at.h[0] + at.h[1] + at.h[2] + at.h[3]) > waterLevel ? 1 : 0;  // NaN: none
+            if (!land(x, y) || pit(x, y)) continue;
+            const int kind = under(x, y) ? 1 : 0;
             const uint32_t tint = top(x, y)->color;
-            for (int k = 0; k < 3; ++k) sum[under][k] += double((tint >> (16 - 8 * k)) & 0xFFu);
-            ++cells[under];
+            for (int k = 0; k < 3; ++k) sum[kind][k] += double((tint >> (16 - 8 * k)) & 0xFFu);
+            ++cells[kind];
         }
     const auto meanOf = [&](int kind) {
         if (!cells[kind]) kind = 1 - kind;
@@ -77,7 +87,7 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
         for (int k = 0; k < 3; ++k) out |= uint32_t(sum[kind][k] / double(cells[kind]) + 0.5) << (16 - 8 * k);
         return out;
     };
-    c.mean = meanOf(0), c.meanUnder = meanOf(1);
+    c.mean = meanOf(0), c.meanUnder = meanOf(1), c.waterLevel = waterLevel;
 
     const size_t row = size_t(w + 1), n = row * size_t(h + 1);
     c.game.assign(n, 0xFF000000u), c.land.assign(n, 0xFF000000u), c.tint.assign(n, 0u);
@@ -105,6 +115,10 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
                 queue.push_back(uint32_t(at));
                 break;
             }
+            if (!c.tint[at]) continue;
+            bool pits = true;  // no land there but a pit's: the filler by it begins in its black
+            for (const auto& r : kRound) pits = pits && (!land(i + r[0], j + r[1]) || pit(i + r[0], j + r[1]));
+            if (pits) c.tint[at] = c.land[at] = 0xFF000000u;
         }
     // past those a cell a step, 8 ways: the nearest one's
     std::vector<uint32_t> from(n, 0xFFFFFFFFu), steps(n, 0);

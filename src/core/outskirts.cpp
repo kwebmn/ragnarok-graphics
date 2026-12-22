@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -189,6 +190,10 @@ public:
         // its cells the land's own (top() takes them for open)
         backside_.resize(g.textures.size(), false);
         for (size_t t = 0; t < g.textures.size(); ++t) backside_[t] = fillerTexture(g.textures[t]);
+        filler_.assign(size_t(w_) * size_t(h_), 0);
+        for (int y = 0; y < h_; ++y)
+            for (int x = 0; x < w_; ++x)
+                filler_[size_t(y) * size_t(w_) + size_t(x)] = fillerCell(g, o, x, y) ? 1 : 0;
         // the open cells reached from outside, and the outer band's share of open ones
         out_.assign(size_t(w_) * size_t(h_), 0);
         std::vector<int> stack;
@@ -352,6 +357,71 @@ public:
         }
     }
 
+    // 3.0.27-beta.48: the chasms' ways out - of the corners the land begins at those by a cell of the makers' own pits
+    // (Options::pits) and those of the near ring's ground told black (Options::ringColour), kMouthLeast in a row of
+    // them at the least; the rest of the corners round them (`bank_`). Asked for once the land's heights are known
+    void findMouths() {
+        const bool pits = o_.pits && o_.pits->size() == size_t(w_) * size_t(h_);
+        const bool ring = o_.ringColour && !ringD_.empty();
+        if (!any_ || (!pits && !ring)) return;
+        const auto lands = [this](int x, int y) { return covered(x, y) && !(o_.covered && o_.covered(x, y)); };
+        const auto pitAt = [&](int x, int y) {
+            return pits && x >= 0 && y >= 0 && x < w_ && y < h_ && pitCell(o_, size_t(y) * size_t(w_) + size_t(x));
+        };
+        std::vector<std::pair<int, int>> edge;
+        std::set<std::pair<int, int>> black;
+        const int out = ring ? r_ : 0;
+        for (int j = -out; j <= h_ + out; ++j)
+            for (int i = -out; i <= w_ + out; ++i) {
+                const int16_t* v = wayAt(i, j);
+                const bool theirs = ring && ringD_[size_t(j + r_) * size_t(side_) + size_t(i + r_)] == 0.0f;
+                if ((v[0] != 0 || v[1] != 0) && !theirs) continue;
+                bool land = false, pit = false;
+                for (int k = 0; k < 4; ++k) {
+                    const int x = i - 1 + (k & 1), y = j - 1 + (k >> 1);
+                    land = land || lands(x, y), pit = pit || pitAt(x, y);
+                }
+                if (!land) continue;
+                RingCorner told;
+                if (pit)
+                    mouth_.push_back({i, j});
+                else if (theirs && o_.ringColour(i, j, height(i, j), told) && (told.colour & 0xFFFFFFu) == 0)
+                    black.insert({i, j});
+                else
+                    edge.push_back({i, j});
+            }
+        while (!black.empty()) {
+            std::vector<std::pair<int, int>> run{*black.begin()};
+            black.erase(black.begin());
+            for (size_t k = 0; k < run.size(); ++k)
+                for (int d = 0; d < 25; ++d) {
+                    const auto it = black.find({run[k].first + d % 5 - 2, run[k].second + d / 5 - 2});
+                    if (it != black.end()) run.push_back(*it), black.erase(it);
+                }
+            std::vector<std::pair<int, int>>& to = run.size() >= kMouthLeast ? mouth_ : edge;
+            to.insert(to.end(), run.begin(), run.end());
+        }
+        if (mouth_.empty()) return;
+        // how far each corner of the land lies from the nearest of them, up to kPitFade; the squares of kPitFade cells
+        // no more than three off one of them - the rest of the edge there alone tells
+        mouthOff_.assign(size_t(side_) * size_t(rows_), float(kPitFade));
+        std::set<std::pair<int, int>> squares;
+        for (const auto& c : mouth_) {
+            for (int j = std::max(c.second - kPitFade, -r_); j <= std::min(c.second + kPitFade, h_ + r_); ++j)
+                for (int i = std::max(c.first - kPitFade, -r_); i <= std::min(c.first + kPitFade, w_ + r_); ++i) {
+                    float& off = mouthOff_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
+                    off = std::min(off, std::hypot(float(i - c.first), float(j - c.second)));
+                }
+            squares.insert({(c.first + r_) / kPitFade, (c.second + r_) / kPitFade});
+        }
+        for (const auto& c : edge) {
+            bool by = false;
+            for (int d = 0; d < 49 && !by; ++d)
+                by = squares.count({(c.first + r_) / kPitFade + d % 7 - 3, (c.second + r_) / kPitFade + d / 7 - 3}) > 0;
+            if (by) bank_.push_back(c);
+        }
+    }
+
     // 3.0.24-beta.93: each corner's distance (cells, up to kRingEase) to the ring's own ground and its height there -
     // chamfer 1 and 1.414, two sweeps, from the corners of the cells a neighbour covers with ground
     void ringEase() {
@@ -446,6 +516,22 @@ public:
             for (const Eased& e : eased) relax(e);
             for (auto it = eased.rbegin(); it != eased.rend(); ++it) relax(*it);
         }
+    }
+
+    // 3.0.27-beta.48: how much of a chasm's black reaches a corner of the land (0-1): whole at its way out, none
+    // kPitFade cells off nor at the edge of the ground beside it (findMouths)
+    float dark(int i, int j) const {
+        if (mouthOff_.empty() || i < -r_ || j < -r_ || i > w_ + r_ || j > h_ + r_) return 0.0f;
+        const float mouth = mouthOff_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
+        if (mouth >= float(kPitFade)) return 0.0f;
+        int least = INT32_MAX;
+        for (const auto& c : bank_) {
+            const int dx = c.first - i, dy = c.second - j;
+            least = std::min(least, dx * dx + dy * dy);
+        }
+        const float bank = std::sqrt(float(least));
+        const float whose = bank_.empty() ? 1.0f : smooth01(bank / std::max(bank + mouth, 1e-6f));
+        return (1.0f - smoothBetween(0.0f, float(kPitFade), mouth)) * whose;
     }
 
     bool any() const { return any_; }    // a cell of ground at all
@@ -699,10 +785,8 @@ private:
     // a cell of the ground: with a top that is not the makers' filler lying dry (3.0.20-beta.48, fillerCell's rule)
     const gnd::Cell* top(int x, int y) const {
         if (!topped(x, y)) return nullptr;
-        const gnd::Cell& c = g_.cells[size_t(y) * size_t(w_) + size_t(x)];
-        const int t = g_.surfaces[size_t(c.top)].texture;
-        if (!(t >= 0 && size_t(t) < backside_.size() && backside_[size_t(t)])) return &c;
-        return dryCell(c, o_) ? nullptr : &c;
+        const size_t at = size_t(y) * size_t(w_) + size_t(x);
+        return filler_[at] ? nullptr : &g_.cells[at];
     }
     // 3.0.27-beta.45: how far in from the ground's edge each cell lies (from a cell the land fills, the map's
     // rectangle's outside among them; cells, 255 at the most) - two sweeps over the cells, the eight round each
@@ -893,6 +977,8 @@ private:
     std::vector<float> base_;               // 3.0.20-beta.43: the land's base, every corner as far as it goes
     std::map<int, float> spanOf_;
     std::vector<float> ringD_, ringH_;  // 3.0.24-beta.93: ringEase's
+    std::vector<std::pair<int, int>> mouth_, bank_;  // 3.0.27-beta.48: findMouths'
+    std::vector<float> mouthOff_;
     int common_ = -1;                   // 3.0.24-beta.94: the map's most common picture but the filler's
     // 3.0.27-beta.45: the votes by the edge counted (countPictures); the most common picture of the dry cells by the
     // edge, of those under the water there, of the whole map's dry ones and wet ones (-1 none)
@@ -904,6 +990,7 @@ private:
     std::vector<Count> counts_;
     int plainMost_[4] = {-1, -1, -1, -1};
     std::vector<bool> backside_;
+    std::vector<uint8_t> filler_;  // the cells the land takes of its own (fillerCell)
     bool any_ = false, hung_ = false, sea_ = false;
     float wetShare_ = 0.0f;
 };
@@ -1124,13 +1211,25 @@ float bedShade(float depth) {
 }
 
 bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y) {
-    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
-    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
-    if (at >= g.cells.size()) return false;
-    const gnd::Cell& c = g.cells[at];
-    if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
-    const int t = g.surfaces[size_t(c.top)].texture;
-    return t >= 0 && size_t(t) < g.textures.size() && fillerTexture(g.textures[size_t(t)]) && dryCell(c, o);
+    const auto of = [&](int cx, int cy) -> const gnd::Cell* {  // a cell of its picture, no pit
+        if (cx < 0 || cy < 0 || cx >= g.width || cy >= g.height) return nullptr;
+        const size_t at = size_t(cy) * size_t(g.width) + size_t(cx);
+        if (at >= g.cells.size() || pitCell(o, at)) return nullptr;
+        const gnd::Cell& c = g.cells[at];
+        if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return nullptr;
+        const int t = g.surfaces[size_t(c.top)].texture;
+        return t >= 0 && size_t(t) < g.textures.size() && fillerTexture(g.textures[size_t(t)]) ? &c : nullptr;
+    };
+    const gnd::Cell* c = of(x, y);
+    if (!c) return false;
+    if (dryCell(*c, o)) return true;
+    // 3.0.27-beta.48: the bank - a side over the water, both its corners, by a dry one of it
+    const auto by = [&](int a, int b, int cx, int cy) {
+        if (!(c->h[a] < o.waterLevel && c->h[b] < o.waterLevel)) return false;  // up is -y
+        const gnd::Cell* next = of(cx, cy);
+        return next && dryCell(*next, o);
+    };
+    return by(0, 2, x - 1, y) || by(1, 3, x + 1, y) || by(0, 1, x, y - 1) || by(2, 3, x, y + 1);
 }
 
 namespace {
@@ -1163,6 +1262,136 @@ bool blackCell(const gnd::Ground& g, int x, int y) {
 
 bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
     return byEdge(g, x, y) && blackCell(g, x, y);
+}
+
+std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o) {
+    if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
+    const int w = g.width, h = g.height;
+    const size_t n = size_t(w) * size_t(h);
+    Options every = o;  // the filler's cells, whatever pits are told
+    every.pits = nullptr;
+    enum : uint8_t { kGround, kNone, kFiller };
+    std::vector<uint8_t> kind(n, kGround), seen(n, 0), pits(n, 0);
+    for (size_t i = 0; i < n; ++i)
+        kind[i] = g.cells[i].top < 0 ? kNone : fillerCell(g, every, int(i % size_t(w)), int(i / size_t(w))) ? kFiller
+                                                                                                         : kGround;
+    const auto inside = [w, h](int x, int y, int by) { return x >= by && y >= by && x < w - by && y < h - by; };
+    static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    // their frame's own band deeper than kPitFrame: a run in from the edge of kPitBand cells at the most, ground behind
+    std::vector<uint8_t> band(n, 0);
+    for (int side = 0; side < 4; ++side) {
+        const bool alongX = side < 2;
+        const int len = alongX ? w : h, deep = alongX ? h : w;
+        const auto cellAt = [&](int place, int in) {
+            const int d = side & 1 ? deep - 1 - in : in;
+            return alongX ? size_t(d) * size_t(w) + size_t(place) : size_t(place) * size_t(w) + size_t(d);
+        };
+        for (int t = 0; t < len; ++t) {
+            int to = 0;
+            while (to < deep && to <= kPitBand && kind[cellAt(t, to)] != kGround) ++to;
+            if (to > kPitBand || to >= deep) continue;
+            for (int d = 0; d < to; ++d) band[cellAt(t, d)] = 1;
+        }
+    }
+    // the filler's cells the lids over it come to, a cell a step from the ground (nearring::healFiller)
+    std::vector<uint8_t> lidded(n, 0);
+    {
+        std::vector<size_t> now, next;
+        for (size_t i = 0; i < n; ++i)
+            if (kind[i] == kGround) now.push_back(i);
+        for (int step = 0; step < kLidReach && !now.empty(); ++step) {
+            next.clear();
+            for (const size_t at : now)
+                for (const auto& d : kWays) {
+                    const int x = int(at % size_t(w)) + d[0], y = int(at / size_t(w)) + d[1];
+                    const size_t to = size_t(y) * size_t(w) + size_t(x);
+                    if (inside(x, y, 0) && kind[to] == kFiller && !lidded[to]) lidded[to] = 1, next.push_back(to);
+                }
+            now.swap(next);
+        }
+    }
+    const auto heightOf = [&g](size_t at) {
+        const float* v = g.cells[at].h;
+        return 0.25 * (double(v[0]) + double(v[1]) + double(v[2]) + double(v[3]));
+    };
+    struct Out {  // the way out of a patch into the frame by the map's edge: its last cell there, the way
+        size_t at;
+        int way;
+    };
+    std::vector<uint32_t> wave(n, 0);  // the patch the ground round was last counted for
+    uint32_t number = 0;
+    bool any = false;
+    const auto blacked = [&](int x, int y) {
+        return kind[size_t(y) * size_t(w) + size_t(x)] == kFiller || blackCell(g, x, y);
+    };
+    for (int fy = kPitFrame; fy < h - kPitFrame; ++fy)
+        for (int fx = kPitFrame; fx < w - kPitFrame; ++fx) {
+            const size_t from = size_t(fy) * size_t(w) + size_t(fx);
+            if (kind[from] != kFiller || seen[from] || band[from]) continue;
+            ++number;
+            std::vector<size_t> patch{from}, round;
+            std::vector<Out> mouth;
+            seen[from] = 1;
+            size_t filler = 0, sides = 0, black = 0, past = 0;
+            double low = 0.0;
+            for (size_t k = 0; k < patch.size(); ++k) {
+                const size_t at = patch[k];
+                if (kind[at] == kFiller) ++filler, low += heightOf(at), past += lidded[at] ? 0 : 1;
+                for (int d = 0; d < 4; ++d) {
+                    const int x = int(at % size_t(w)) + kWays[d][0], y = int(at / size_t(w)) + kWays[d][1];
+                    const size_t to = size_t(y) * size_t(w) + size_t(x);
+                    if (!inside(x, y, kPitFrame) && (kind[to] == kNone || blacked(x, y))) {
+                        mouth.push_back({at, d});
+                    } else if (kind[to] == kGround) {
+                        ++sides, black += blackCell(g, x, y) ? 1 : 0;
+                        if (wave[to] != number) wave[to] = number, round.push_back(to);
+                    } else if (!seen[to] && !band[to]) {
+                        seen[to] = 1, patch.push_back(to);
+                    }
+                }
+            }
+            if (!sides) continue;
+            const bool wide = !mouth.empty() && (filler < kPitLeast ||
+                                                 float(mouth.size()) > kPitMouth * float(sides + mouth.size()));
+            if (past < kPitLeast && (wide || float(black) < kPitBlack * float(sides))) continue;
+            double high = 0.0;
+            size_t step = 0;  // the first of the cells a step further from the patch
+            for (int far = 1; far <= kPitRound && step < round.size(); ++far) {
+                const size_t end = round.size();
+                for (; step < end; ++step) {
+                    high += heightOf(round[step]);
+                    if (far == kPitRound) continue;
+                    for (const auto& d : kWays) {
+                        const int x = int(round[step] % size_t(w)) + d[0], y = int(round[step] / size_t(w)) + d[1];
+                        const size_t to = size_t(y) * size_t(w) + size_t(x);
+                        if (!inside(x, y, 0) || kind[to] != kGround || wave[to] == number) continue;
+                        wave[to] = number, round.push_back(to);
+                    }
+                }
+            }
+            // up is -y: the pit's own heights greater
+            if (!(low / double(filler) - high / double(round.size()) >= double(kPitDeep))) continue;
+            any = true;
+            for (const size_t at : patch)
+                if (kind[at] == kFiller) pits[at] = 1;
+            for (const Out& out : mouth) {  // straight on through the frame, its cells painted black with it
+                int x = int(out.at % size_t(w)) + kWays[out.way][0], y = int(out.at / size_t(w)) + kWays[out.way][1];
+                for (; inside(x, y, 0); x += kWays[out.way][0], y += kWays[out.way][1])
+                    if (blacked(x, y)) pits[size_t(y) * size_t(w) + size_t(x)] = 1;
+            }
+        }
+    if (!any) return {};
+    for (int north = 0; north < 2; ++north)  // the frame's corner between two ways out
+        for (int east = 0; east < 2; ++east) {
+            const auto cell = [&](int x, int y) {
+                return size_t(north ? h - 1 - y : y) * size_t(w) + size_t(east ? w - 1 - x : x);
+            };
+            if (w <= kPitFrame || h <= kPitFrame || !pits[cell(kPitFrame, 0)] || !pits[cell(0, kPitFrame)]) continue;
+            for (int y = 0; y < kPitFrame; ++y)
+                for (int x = 0; x < kPitFrame; ++x)
+                    if (blacked(east ? w - 1 - x : x, north ? h - 1 - y : y)) pits[cell(x, y)] = 1;
+        }
+    return pits;
 }
 
 std::vector<uint8_t> makersBorderOf(const gnd::Ground& g) {
@@ -1226,7 +1455,7 @@ std::vector<uint8_t> blackRimOf(const gnd::Ground& g, const Options& o, const st
                     const int nx = x + dx, ny = y + dy;
                     if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
                     const size_t at = size_t(ny) * size_t(w) + size_t(nx);
-                    if (out[at] || !blackCell(g, nx, ny)) continue;
+                    if (out[at] || !blackCell(g, nx, ny) || pitCell(o, at)) continue;
                     out[at] = 1;
                     queue.push_back(int(at));
                 }
@@ -1246,7 +1475,9 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o, const
         for (int x = 0; x < w; ++x) {
             const size_t at = size_t(y) * size_t(w) + size_t(x);
             const bool framed = (frame && at < frame->size() && (*frame)[at]) || (!rim.empty() && rim[at]);
-            if (framed || fillerCell(g, o, x, y) || border[at])
+            if (pitCell(o, at))
+                continue;  // 3.0.27-beta.48: ground as the file has it
+            else if (framed || fillerCell(g, o, x, y) || border[at])
                 out[at] = 1;
             else if (g.cells[at].top < 0)
                 out[at] = kNoGround;
@@ -1349,9 +1580,10 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     terrain::Mesh m;
     if (sea) sea->clear();
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return m;
-    const Plan plan(g, o);
+    Plan plan(g, o);
     if (!plan.any() || plan.hung()) return m;  // 3.0.20-beta.42: a map hung in the sky keeps the sky round it
     if (sea) *sea = seaOf(g, o, plan);
+    plan.findMouths();  // 3.0.27-beta.48
     float lm[2];
     terrain::lightmapUv(atlas, terrain::meanLightCell(g), 0.5f, 0.5f, lm);
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
@@ -1426,6 +1658,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         o.bedStats->light += raised ? shade : 0.0f;
                     }
                 }
+                shade *= 1.0f - plan.dark(cx, cy);  // 3.0.27-beta.48: by a chasm's way out its black
                 for (int k = 0; k < 3; ++k) c.theirs[k] = light[k] * by * shade;
                 const auto part = [](uint32_t colour, int k) {
                     return float((colour >> (16 - 8 * k)) & 0xFFu) / 255.0f;
