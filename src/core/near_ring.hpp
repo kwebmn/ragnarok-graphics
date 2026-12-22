@@ -52,7 +52,11 @@ struct Piece {
     float waterLevel = 0;
     // 3.0.24-beta.92 (farGroundOf): its pictures' mean colours, 3 a texture of its own (0-1; < 0 not known)
     const std::vector<float>* means = nullptr;
+    // 3.0.27-beta.46 (Merged::lent): its cells' lightmaps as its file has them (lightsOf, before any step on them)
+    const std::vector<uint32_t>* light = nullptr;
 };
+constexpr uint32_t kNoLight = 0xFFFFFFFFu;
+std::vector<uint32_t> lightsOf(const gnd::Ground& g);  // each cell's top's lightmap, kNoLight with none
 
 struct Merged {
     gnd::Ground g;
@@ -75,6 +79,11 @@ struct Merged {
     // 3.0.24-beta.94: each cell's owner - ours -1, a piece its index (the first placed there), -2 none
     std::vector<int16_t> owner;
     bool has(int x, int y) const;  // a cell of it with ground (a top)
+    // 3.0.27-beta.46 (core/ring_light): the cells lit by another cell's lightmap, its surface lent to them - our filler
+    // and theirs healed, their backdrop laid on the sea's bed, a gap's filled, the risen filler painted (1); the maps'
+    // mean light's lightmap (-1 none)
+    std::vector<uint8_t> lent;
+    int meanLight = -1;
 };
 
 // 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over
@@ -102,8 +111,9 @@ float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>
                      const std::vector<float>& heights, float own);
 
 // 3.0.24-beta.62: `oursHealed` (ours' cells, 1 a healed filler's) - those of ours the ring draws (theirs and healed)
+// 3.0.27-beta.46: `file` - ours as its file has it (Merged::lent: ours' cells lit by another's by it; the same grid)
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,
-             const std::vector<uint8_t>* oursHealed = nullptr);
+             const std::vector<uint8_t>* oursHealed = nullptr, const gnd::Ground* file = nullptr);
 // A piece's middle from ours in world units, as merge places its cells (rounded to the ground's cells) - its models'
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 // 3.0.27-beta.8 (worldplace's landing rule: a neighbour's painted border past its portal lies over ours): the owner of

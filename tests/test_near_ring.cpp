@@ -71,14 +71,16 @@ TEST(near_ring_merge_places_and_indices) {
     CHECK(m.ox == 0 && m.oy == 0);
     CHECK_EQ(m.g.textures.size(), size_t(2));  // grass once, sand after it
     CHECK(m.g.textures[0] == "grass.bmp" && m.g.textures[1] == "sand.bmp");
-    // ours, then ours' mean cell (terrain::meanLightCell of ours: the outskirts' light), then north's; east's alike to
-    // ours: once
-    CHECK_EQ(m.g.lightmaps.size(), size_t(3));
+    // ours, then ours' mean cell (terrain::meanLightCell of ours: the outskirts' light), then theirs - 3.0.27-beta.46
+    // (F57): east's its own though alike to ours. The sun's own shadows ([view3d] shadows) light ours' lightmaps where
+    // they are painted dark: a neighbour's cell sharing one (5 % of them, wholly in a shadow) was lit with them, a
+    // hole in its painted shadow
+    CHECK_EQ(m.g.lightmaps.size(), size_t(4));
     CHECK(m.g.lightmaps[1].brightness[0] == 200 && m.g.lightmaps[1].brightness[63] == 200);
     const gnd::Cell& e = at(m, 25, 5);
-    CHECK(e.top >= 0 && m.g.surfaces[size_t(e.top)].texture == 0 && m.g.surfaces[size_t(e.top)].lightmap == 0);
+    CHECK(e.top >= 0 && m.g.surfaces[size_t(e.top)].texture == 0 && m.g.surfaces[size_t(e.top)].lightmap == 2);
     const gnd::Cell& n = at(m, 5, 25);
-    CHECK(n.top >= 0 && m.g.surfaces[size_t(n.top)].texture == 1 && m.g.surfaces[size_t(n.top)].lightmap == 2);
+    CHECK(n.top >= 0 && m.g.surfaces[size_t(n.top)].texture == 1 && m.g.surfaces[size_t(n.top)].lightmap == 3);
     CHECK(std::fabs(n.h[0] + 6.0f) < 1e-4f);
     CHECK(at(m, 25, 25).top < 0);  // the corner no map covers
     CHECK(!m.theirs[size_t(5) * 40 + 5] && m.theirs[size_t(5) * 40 + 25] && m.theirs[size_t(25) * 40 + 5]);
@@ -112,6 +114,39 @@ TEST(near_ring_merge_a_cell_by_its_own_lightmap_past_65535) {
             wrong += b[0] != 2 || b[1] != uint8_t(k & 255) || b[2] != uint8_t(k >> 8);
         }
     CHECK_EQ(wrong, size_t(0));
+}
+
+// 3.0.27-beta.46 (core/ring_light): the cells lit by another cell's lightmap marked - whatever step gave them its
+// surface (healFiller, sinkBackdrop, a gap filled, the risen filler painted): by the lightmaps their files have there
+TEST(near_ring_the_cells_lit_by_another_s_marked) {
+    const auto each = [](float light) {  // each cell a lightmap of its own, as the makers' files
+        gnd::Ground g = flat(20, 20, 0.0f, "grass.bmp", uint8_t(light));
+        const gnd::Surface s = g.surfaces[0];
+        const gnd::Lightmap lm = g.lightmaps[0];
+        g.surfaces.assign(400, s), g.lightmaps.assign(400, lm);
+        for (size_t i = 0; i < 400; ++i) g.surfaces[i].lightmap = uint32_t(i), g.cells[i].top = int32_t(i);
+        return g;
+    };
+    const gnd::Ground file = each(200);
+    gnd::Ground ours = file, east = each(90);
+    const std::vector<uint32_t> eastWas = nearring::lightsOf(east);
+    CHECK(eastWas.size() == 400 && eastWas[7] == 7u);
+    ours.cells[5 * 20 + 19].top = ours.cells[5 * 20 + 17].top;  // healed
+    east.cells[7 * 20 + 2].top = east.cells[7 * 20 + 3].top;    // theirs
+    east.surfaces.push_back(east.surfaces[9 * 20]);             // a copy of its own surface: its own light still
+    east.cells[9 * 20].top = 400;
+    std::vector<uint8_t> drawn(400, 0);
+    drawn[5 * 20 + 19] = drawn[5 * 20 + 18] = 1;  // two of ours the ring draws, one of them healed
+    nearring::Piece piece{&east, 44.0f, 0.0f, 0.0f};  // two columns of nothing between
+    piece.light = &eastWas;
+    nearring::Merged m = nearring::merge(ours, {piece}, &drawn, &file);
+    CHECK_EQ(m.lent.size(), m.g.cells.size());
+    CHECK_EQ(std::count(m.lent.begin(), m.lent.end(), uint8_t(1)), std::ptrdiff_t(2));
+    CHECK(m.lent[5 * 42 + 19] && !m.lent[5 * 42 + 18] && m.lent[7 * 42 + 24]);
+    CHECK_EQ(m.meanLight, 400);
+    CHECK_EQ(nearring::fillGaps(m, 8), size_t(40));
+    CHECK_EQ(std::count(m.lent.begin(), m.lent.end(), uint8_t(1)), std::ptrdiff_t(42));
+    CHECK(m.lent[9 * 42 + 20] && m.lent[9 * 42 + 21]);
 }
 
 TEST(near_ring_merge_ours_and_first_win) {
@@ -2431,6 +2466,7 @@ TEST(near_ring_the_filler_risen_out_of_its_water_painted) {
     CHECK_EQ(nearring::paintRisenFiller(m, {std::nanf("")}, surface), size_t(0));  // no water known: left
     CHECK_EQ(texOf(20, 5), std::string("black.bmp"));
     CHECK_EQ(nearring::paintRisenFiller(m, {10.0f}, surface), size_t(21));
+    CHECK_EQ(std::count(m.lent.begin(), m.lent.end(), uint8_t(1)), std::ptrdiff_t(21));  // 3.0.27-beta.46: marked
     CHECK_EQ(texOf(20, 5), std::string("grass.bmp"));  // ours beside it the nearest
     CHECK_EQ(texOf(21, 5), std::string("sand.bmp"));   // its own land beside it
     CHECK_EQ(texOf(20, 12), std::string("grass.bmp"));
