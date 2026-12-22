@@ -109,12 +109,13 @@ void drawBand(Strip& s, const FarMesh& m, const std::vector<Projected>& p, float
                 s.depth[at] = dist + bias;
                 uint8_t* land = &s.land[at * 4];
                 uint8_t* light = &s.light[at * 4];
-                for (int k = 0; k < 3; ++k) land[k] = byteOf(albedo[k]);
+                const bool sea = (flags & kSea) != 0;  // 3.0.27-beta.51: its mark
+                for (int k = 0; k < 3; ++k) land[k] = byteOf(sea ? albedo[k] : albedo[k] * s.lit[k]);
                 land[3] = 255;
                 const float nx = turn * (wa * va.normal[0] + wb * vb.normal[0] + wc * vc.normal[0]);
                 const float nz = turn * (wa * va.normal[2] + wb * vb.normal[2] + wc * vc.normal[2]);
-                light[0] = byteOf(nx * 0.5f + 0.5f);
-                light[1] = byteOf(nz * 0.5f + 0.5f);
+                light[0] = sea ? 255 : byteOf(nx * 0.5f + 0.5f);
+                light[1] = sea ? 255 : byteOf(nz * 0.5f + 0.5f);
                 light[2] = byteOf(wa * va.shadow + wb * vb.shadow + wc * vc.shadow);
                 light[3] = byteOf(wa * hazeA + wb * hazeB + wc * hazeC);
             }
@@ -139,6 +140,7 @@ void begin(Strip& s, int w, int h) {
     s.light.assign(size_t(s.w) * size_t(s.h) * 4, 0);
     s.depth.assign(size_t(s.w) * size_t(s.h), std::numeric_limits<float>::infinity());
     s.cover.assign(size_t(s.w) * size_t(s.h), 0);
+    std::fill(s.lit, s.lit + 3, 1.0f);
 }
 
 void draw(Strip& s, const FarMesh& m, float eyeY, float haze, const ParallelFor& run,

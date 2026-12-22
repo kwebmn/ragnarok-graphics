@@ -1633,10 +1633,15 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float4 detail = hzFetch(tex0, u, v) / colour.a;  // both premultiplied by the coverage
     float3 albedo = colour.rgb / colour.a;
     float3 n = float3(detail.r * 2.0 - 1.0, 0.0, detail.g * 2.0 - 1.0);
+    // 3.0.27-beta.51 (from over Nameless Island, Alberta: a band of bright teal between the drawn sea and the sky): the
+    // far sea (core realhz::kSea: both of its normal's parts 1, no land's) - level, under no snow, over half the sky's
+    // colour above it in it, as the drawn one's has it at such a look (water_ps), in the winter as grey
+    float sea = smoothstep(1.2, 1.8, dot(n.xz, n.xz));
+    n.xz *= 1.0 - sea;
     n.y = sqrt(saturate(1.0 - n.x * n.x - n.z * n.z));
     // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the
     // climates' own snow (core horizon), the steep rock as it is: no green land past a white map's edge
-    albedo = lerp(albedo, float3(0.92, 0.94, 0.98), winter * smoothstep(0.55, 0.85, n.y));
+    albedo = lerp(albedo, float3(0.92, 0.94, 0.98), winter * smoothstep(0.55, 0.85, n.y) * (1.0 - sea));
     bool sunKnown = dot(toSun, toSun) > 0.25;
     float3 light = sunMoves && toSun.y > 0.0 ? -toSun : toSun;  // core view3d::lightWay
     float3 toward = sunKnown ? normalize(float3(light.x, -light.y, light.z)) : normalize(float3(0.5, 0.7, 0.5));
@@ -1649,7 +1654,9 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float3 lit = albedo * (fill + sun * max(dot(n, toward), 0.0) * saturate(detail.b));
     // 3.0.22-beta.16 (R-PTSZNW «горы в небе»): hazed into the air a shade darker and bluer than the sky at the horizon
     // (core horizon::airOf) - into the sky's own colour the land's feet were lost in it, its peaks hung in the sky
-    float3 shown = lerp(hzDisplay(lit), horizon * float3(0.80, 0.86, 0.94), saturate(detail.a));
+    float3 own = lerp(hzDisplay(lit), sky * 0.92, 0.55 * sea);
+    own = lerp(own, dot(own, float3(0.299, 0.587, 0.114)) * float3(0.92, 0.96, 1.0), 0.45 * winter * sea);
+    float3 shown = lerp(own, horizon * float3(0.80, 0.86, 0.94), saturate(detail.a));
     return lerp(sky, shown, cover * fade);
 }
 
@@ -2934,10 +2941,13 @@ float4 shadow_ps(ShadowIn i) : SV_Target {
 // not the character's ground - camera::characterPlace now): how thick it lies by the water's face too, not by the bed
 // under it; the places past the far plane at their own depth (bedViewAt - put on the far plane all of them they rose
 // over the level: a straight edge across the sea), thinned out there; the wisps even where a pixel holds many of them
+// 3.0.27-beta.51 (from over Nameless Island, Alberta: the wisps cut along the end of the bed far out, a darker band of
+// bare sea past it): with the sea past the map's edges drawn (sourceClamp.w 2) on its face there too, till it thins out
 float4 mist_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
-    if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;  // nothing drawn there
-    float3 v = bedViewAt(wp);
+    bool bare = sceneDepth.Load(int3(wp, 0)) >= 0.99999;  // nothing drawn there but that sea
+    if (bare && sourceClamp.w < 1.5) discard;
+    float3 v = bare ? viewFromZ(wp, farZ) : bedViewAt(wp);
     float gy = sourceClamp.x;  // 2.2.2: the ground's height at the character (.y 1 when known)
     if (sourceClamp.y < 0.5) {
         int2 last = int2(uiPixels.xy) - 1;
@@ -2951,7 +2961,8 @@ float4 mist_ps(PresentOut i) : SV_Target {
     }
     float3 w = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
     float over = sourceClamp.z - r10, down = w.y - r10;  // the eye (r9, r10, r11): its height over the water, the place
-    if (sourceClamp.w > 0.5 && over > 0.0 && down > over) {  // under the water: its face on the way there
+    if (bare && (over <= 0.0 || down * 2.4 <= over)) discard;  // the sky, or past where it has thinned out
+    if (sourceClamp.w > 0.5 && over > 0.0 && (bare || down > over)) {  // under the water: its face on the way there
         v *= over / down;
         w = lerp(float3(r9, r10, r11), w, over / down);
         down = over;

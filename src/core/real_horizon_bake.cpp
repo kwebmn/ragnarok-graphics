@@ -4,6 +4,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <limits>
 #include <map>
 #include <memory>
 #include <set>
@@ -19,6 +21,7 @@
 #include "core/real_horizon_texture.hpp"
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
+#include "core/terrain.hpp"
 #include "core/world_ocean.hpp"
 
 namespace uagfx::realhz {
@@ -119,6 +122,30 @@ void fillTextures(Kept& kept, const std::vector<std::string>& names, const Paral
     }
 }
 
+// 3.0.27-beta.51: the water of a kind (rsw::World::waterType) - its first picture as the game reads it (FUN_004e3b80),
+// or the kind modulo 6's where there is none; the names to fill first (fillTextures), then its far colour (waterBody)
+std::string waterPicture(int kind) {
+    char file[40];
+    std::snprintf(file, sizeof file, "\xBF\xF6\xC5\xCD\\water%d00.jpg", kind);
+    return file;
+}
+
+void addWaterPictures(int kind, std::vector<std::string>& names) {
+    names.push_back(waterPicture(kind));
+    if (kind != kind % 6) names.push_back(waterPicture(kind % 6));
+}
+
+bool waterColour(const Kept& kept, int kind, float out[3]) {
+    for (const int k : {kind, kind % 6}) {
+        int index = -1;
+        float mean[3];
+        if (!kept.texture(waterPicture(k), index, mean)) continue;
+        waterBody(mean, out);
+        return true;
+    }
+    return false;
+}
+
 // This map: the level one stands at on it (the neighbours levelled to it), the eye over that, the sea's level and the
 // land's under the gaps
 struct Ours {
@@ -126,6 +153,8 @@ struct Ours {
     float halfX = 0.0f, halfZ = 0.0f;  // its own place (world units from its middle): the game draws it
     bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap)
     bool shores = false;  // 3.0.27-beta.48: wetShores
+    int water = -1;       // 3.0.27-beta.51: its water's kind; -1: none of its ground under it
+    float lit[3] = {1.0f, 1.0f, 1.0f};  // 3.0.27-beta.51: its light on level ground as the game has it, linear
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
 
@@ -151,6 +180,12 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     rsw::World w;
     const bool wet = kept.file("data\\" + map + ".rsw", bytes) &&
                      rsw::parse(bytes.data(), bytes.size(), w, error) && w.waterKnown;
+    if (w.lightKnown) {
+        const float level[3] = {0.0f, 1.0f, 0.0f};  // into the ground
+        terrain::lightOf(terrain::sunOf(w.lightLongitude, w.lightLatitude, w.lightDiffuse, w.lightAmbient), level,
+                         o.lit);
+        for (float& c : o.lit) c *= c;
+    }
     o.sea = wet && nearring::seaMap(g, w.waterLevel);  // 3.0.24-beta.70
     o.shores = wet && wetShores(g, w);
     const FarMesh ground = groundOf(g, nullptr);  // all its cells: the level, the low tenth
@@ -171,33 +206,47 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     }
     std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() * 9 / 10), ys.end());
     o.seaY = under * 50 > ys.size() ? w.waterLevel : ys[ys.size() * 9 / 10] + kSeaOver;
+    if (under * 50 > ys.size()) o.water = w.waterType;
     o.landY = o.seaY + kSeaOver;
     // its colour: the most common ground at its edge (3.0.24-beta.59: a town's grass outside its walls, not its
     // cobbles) that is not the void, in its cells' mean tint; else its most common ground's. 3.0.27-beta.48: the
     // makers' dark paint left out of the tint (outskirts::kDarkMost: Moscovia's edge, Odin's temples' - a black land
-    // along the horizon): the edge's other cells, a tenth of them or more, else the whole map's
+    // along the horizon): the edge's other cells, a tenth of them or more, else the whole map's. 3.0.27-beta.51
+    // (Nameless Island: an olive line on its horizon, its sea's bed's): of its ground over its water, where it has any;
+    // (ra_fild02: a pale grey band over its orange sand): the picture under that paint none of the land's either
     constexpr int kEdge = 12;
-    std::map<int, size_t> atEdge, all;
+    const auto dry = [&](const gnd::Cell& c) {
+        return !wet || (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f <= w.waterLevel;  // up is -y
+    };
+    const bool someDry =
+        std::any_of(g.cells.begin(), g.cells.end(), [&dry](const gnd::Cell& c) { return c.top >= 0 && dry(c); });
+    std::map<int, size_t> atEdge, all, painted;
+    size_t edgeCells = 0, edgeLight = 0;
     struct Tint {
-        double sum = 0.0;
+        double sum[3] = {0.0, 0.0, 0.0};  // 3.0.27-beta.51: each colour's (one of all three before)
         size_t n = 0;
     };
     std::map<int, Tint> edgeTint, allTint;
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i) {
             const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
-            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) continue;
+            if (c.top < 0 || size_t(c.top) >= g.surfaces.size() || (someDry && !dry(c))) continue;
             const gnd::Surface& s = g.surfaces[size_t(c.top)];
             if (s.texture < 0 || size_t(s.texture) >= g.textures.size()) continue;
-            ++all[s.texture];
             const bool edge = i < kEdge || j < kEdge || i >= g.width - kEdge || j >= g.height - kEdge;
-            if (edge) ++atEdge[s.texture];
+            edgeCells += edge ? 1 : 0;
             const uint32_t r = (s.color >> 16) & 255, gr = (s.color >> 8) & 255, b = s.color & 255;
-            if (std::max({r, gr, b}) <= outskirts::kDarkMost) continue;
-            const float lum = float(r + gr + b) / 765.0f;
+            if (std::max({r, gr, b}) <= outskirts::kDarkMost) {
+                ++painted[s.texture];
+                continue;
+            }
+            ++all[s.texture];
+            if (edge) ++atEdge[s.texture], ++edgeLight;
             for (Tint* t : {&allTint[s.texture], edge ? &edgeTint[s.texture] : nullptr})
-                if (t) t->sum += double(lum * lum), ++t->n;
+                if (t) t->sum[0] += r * r, t->sum[1] += gr * gr, t->sum[2] += b * b, ++t->n;
         }
+    if (edgeLight * 10 < edgeCells) atEdge.clear();
+    if (all.empty()) all = painted;  // all of it under the paint: its pictures as they are
     for (const std::map<int, size_t>* counts : {&atEdge, &all}) {
         std::vector<std::pair<size_t, int>> order;
         for (const auto& [texture, n] : *counts) order.emplace_back(n, texture);
@@ -206,14 +255,13 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
         std::vector<std::string> names;
         for (const auto& o : order) names.push_back(g.textures[size_t(o.second)]);
         fillTextures(kept, names, nullptr);
-        for (const auto& [n, texture] : order) {
+        for (const auto& [cells, texture] : order) {
             int index = -1;
-            float rgb[3];
+            float rgb[3] = {};
             if (!kept.texture(g.textures[size_t(texture)], index, rgb) || rgb[0] + rgb[1] + rgb[2] < 0.0036f) continue;
-            const Tint& near = edgeTint[texture];
-            const Tint& tint = counts == &atEdge && near.n * 10 >= n ? near : allTint[texture];
-            const float by = tint.n > 0 ? float(tint.sum / double(tint.n)) : 1.0f;
-            for (int k = 0; k < 3; ++k) o.albedo[k] = rgb[k] * by;
+            const Tint& tint = counts == &atEdge ? edgeTint[texture] : allTint[texture];
+            for (int k = 0; k < 3; ++k)
+                o.albedo[k] = rgb[k] * (tint.n > 0 ? float(tint.sum[k] / (255.0 * 255.0 * double(tint.n))) : 1.0f);
             return true;
         }
     }
@@ -305,8 +353,11 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, Loaded& l, const Ours&
         return kept.texture(name, index, rgb);
     };
     FarMesh models, water;
-    if (l.world && l.w.waterKnown)
-        water = waterOf(l.g, l.w.waterLevel, openSea(l.g, l.w.waterLevel), &levels.edges[at].drops);
+    if (l.world && l.w.waterKnown) {
+        float own[3];  // 3.0.27-beta.51: its own water's
+        water = waterOf(l.g, l.w.waterLevel, openSea(l.g, l.w.waterLevel), &levels.edges[at].drops,
+                        waterColour(kept, l.w.waterType, own) ? own : nullptr);
+    }
     lower(l.g, levels.edges[at].drops);
     lower(l.w.models, levels.fields[at], levels.edges[at].drops);
     FarMesh ground = groundOf(l.g, tex);
@@ -367,6 +418,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         return false;
     }
     begin(out, ask.w, ask.h);
+    std::copy(ours.lit, ours.lit + 3, out.lit);  // 3.0.27-beta.51
     // 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом плохо ... чтобы там не залито цветом»; Q3's
     // rule, the owner 29.11 01:20: «если дыра листа рядом с морской картой, рисовать там море»): the maps on the sheet
     // round this one (the ground's cells, a tenth of a world unit; ours first) and whether each is a sea's - the land
@@ -386,6 +438,9 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     std::set<std::string> inRing;
     if (ask.nearCut > 0.0f)
         for (const Neighbour& n : neighbours(sheet, ask.map, 1)) inRing.insert(n.map);
+    // 3.0.27-beta.51: the open sea's kind of water - ours, else the nearest sea's map's, else the game's sea's
+    int seaKind = ours.water;
+    float seaOff = std::numeric_limits<float>::infinity();
     const Clock::time_point l0 = Clock::now();
     const double levelsRead = kept.readMs;
     Levels levels;
@@ -405,6 +460,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             if (l.ground) textures.insert(textures.end(), l.g.textures.begin(), l.g.textures.end());
             if (l.world)
                 for (const rsw::Model& mo : l.w.models) modelFiles.push_back(mo.file);
+            if (l.world && l.w.waterKnown) addWaterPictures(l.w.waterType, textures);  // 3.0.27-beta.51
         }
         fillModels(kept, modelFiles, run);
         for (const std::string& f : modelFiles)
@@ -417,6 +473,8 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
                 const float hx = float(loaded[i].g.width) * loaded[i].g.zoom * 0.5f;
                 const float hz = float(loaded[i].g.height) * loaded[i].g.zoom * 0.5f;
                 boxOf(x - hx, z - hz, x + hx, z + hz, loaded[i].sea, loaded[i].shores);
+                const float off = std::hypot(x, z);  // 3.0.27-beta.51
+                if (ours.water < 0 && loaded[i].sea && off < seaOff) seaOff = off, seaKind = loaded[i].w.waterType;
             }
         std::vector<FarMesh> built(count);
         runAll(run, count,
@@ -455,7 +513,14 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             const float open = painted ? nearring::pastMaps(lands, cx, cz) : 0.0f;
             return open < 1.0f ? std::max(open, nearring::holeSea(maps, cx, cz)) : open;
         };
-        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr, ours.seaY),
+        float open[3];  // 3.0.27-beta.51
+        std::vector<std::string> waters;
+        addWaterPictures(std::max(seaKind, 0), waters);
+        if (anySea) fillTextures(kept, waters, nullptr);
+        const bool known = anySea && waterColour(kept, std::max(seaKind, 0), open);
+        draw(out,
+             landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr, ours.seaY,
+                      known ? open : nullptr),
              ours.eyeY, ask.haze, run);
         finish(out);  // the silhouettes' coverage
         evenLastRow(out);  // what the sky pass goes on with under the strip

@@ -1845,6 +1845,7 @@ void Renderer::Impl::noteOwnWaterAhead(const FrameRecord& rec, size_t from) {
 bool Renderer::Impl::drawOwnWater() {
     OwnState& o = ownState;
     o.waterDrawn = true;
+    o.seaPast = false;  // 3.0.27-beta.51
     const OwnGround* g = mapWorld.ownGround();
     if (!g || g->serial != o.serial || g->water.chunks.empty()) return true;
     if (g->nearOnly && !nearRingDrawn()) return true;  // 3.0.24-beta.62: the ring alone not shown - none of it
@@ -1931,6 +1932,7 @@ bool Renderer::Impl::drawOwnWater() {
     const bool oneSea = (camera::wideView() || seaPast) && effects.oneSea && !g->waterFlat.chunks.empty() &&
                         g->waterType != 4;
     o.oneSea = oneSea;
+    o.seaPast = seaPast && g->waterType != 4;
     // 3.0.24-beta.134: one sea leaves the game's own water quads out, and with them noteWaterLevel - the mirror's plane
     // stayed the corner of whichever quad came first on the map, before its file was read (R-DBYJYP's gef_fild07: 21
     // for its water at 20 - the world in it a unit low); our flat water's own level instead

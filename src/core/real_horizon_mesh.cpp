@@ -8,7 +8,9 @@
 namespace uagfx::realhz {
 namespace {
 
-constexpr float kWater[3] = {0.10f, 0.22f, 0.30f};  // linear: the far water's own colour (the sky lights it)
+// 3.0.27-beta.51: linear, the far water's own colour (waterBody) by the game's sea's picture (water000.jpg)
+constexpr float kWater[3] = {0.0014f, 0.0303f, 0.0561f};
+constexpr float kDeep = 0.16f;  // half the picture as shown, under the day's light (horizon::lightAt, toDisplay)
 constexpr float kVoid = 0.0012f;  // linear (0.035 shown, the mock-up's): a texture this dark is the edges' void
 
 void normalize(float n[3], const float fallback[3]) {
@@ -37,8 +39,8 @@ void pushQuad(FarMesh& m, const FarVertex q[4], int tex, uint8_t flags) {
     m.flags.insert(m.flags.end(), 2, flags);
 }
 
-// a flat quad (the water, the land under) in one colour, up, lit, both sides alike
-void flatQuad(FarMesh& m, const float p[4][3], const float albedo[3]) {
+// a flat quad (the water, the land under) in one colour, up, lit, both sides alike; `kind` its flags besides
+void flatQuad(FarMesh& m, const float p[4][3], const float albedo[3], uint8_t kind = 0) {
     FarVertex q[4];
     for (int k = 0; k < 4; ++k) {
         q[k] = FarVertex{};
@@ -47,7 +49,7 @@ void flatQuad(FarMesh& m, const float p[4][3], const float albedo[3]) {
         std::copy(kUp, kUp + 3, q[k].normal);
         q[k].shadow = 1.0f;
     }
-    pushQuad(m, q, -1, kTwoSided);
+    pushQuad(m, q, -1, uint8_t(kTwoSided | kind));
 }
 
 // the lightmap's brightness at a cell's corner (0 x0 z0, 1 x1 z0, 2 x0 z1, 3 x1 z1): the cell covers its texels 1..6
@@ -360,8 +362,13 @@ float groundAt(const gnd::Ground& g, float x, float z) {
     return top + (bottom - top) * fv;
 }
 
-FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<float>* drops) {
+void waterBody(const float mean[3], float out[3]) {
+    for (int k = 0; k < 3; ++k) out[k] = mean[k] * kDeep;
+}
+
+FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<float>* drops, const float* colour) {
     FarMesh m;
+    if (!colour) colour = kWater;
     const float hw = float(g.width) * 0.5f, hh = float(g.height) * 0.5f;
     if (drops && drops->size() != size_t(g.width + 1) * size_t(g.height + 1)) drops = nullptr;
     const auto comesDown = [&](int i, int j) {
@@ -383,7 +390,7 @@ FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<f
                 const float x0 = (float(from) - hw) * g.zoom, x1 = (float(i) - hw) * g.zoom;
                 const float z0 = (float(j) - hh) * g.zoom, z1 = z0 + g.zoom;
                 const float p[4][3] = {{x0, level, z0}, {x1, level, z0}, {x0, level, z1}, {x1, level, z1}};
-                flatQuad(m, p, kWater);
+                flatQuad(m, p, colour, kSea);
                 from = -1;
             }
         }
@@ -464,9 +471,9 @@ void dropInside(FarMesh& m, float halfX, float halfZ) {
 namespace {
 
 // rings of flat quads round the eye from r0 to r1 cells, `around` of them in each, each `step` times as far as the one
-// before; only those with their middle where `over` says (none: all)
+// before; only those with their middle where `over` says (none: all); `kind` their flags (flatQuad)
 void rings(FarMesh& m, float y, const float albedo[3], float r0, float r1, int around, float step,
-           const std::function<bool(float x, float z)>& over) {
+           const std::function<bool(float x, float z)>& over, uint8_t kind = 0) {
     std::vector<float> radii;
     for (float r = r0; r < r1; r *= step) radii.push_back(r * kUnitsPerCell);
     radii.push_back(r1 * kUnitsPerCell);
@@ -483,19 +490,19 @@ void rings(FarMesh& m, float y, const float albedo[3], float r0, float r1, int a
                                    {radii[k] * c[j + 1], y, radii[k] * s[j + 1]},
                                    {radii[k + 1] * c[j], y, radii[k + 1] * s[j]},
                                    {radii[k + 1] * c[j + 1], y, radii[k + 1] * s[j + 1]}};
-            flatQuad(m, p, albedo);
+            flatQuad(m, p, albedo, kind);
         }
 }
 
 }  // namespace
 
 FarMesh landRing(float y, const float albedo[3], float r0, float r1,
-                 const std::function<float(float x, float z)>& seaAt, float seaY) {
+                 const std::function<float(float x, float z)>& seaAt, float seaY, const float* seaColour) {
     FarMesh m;
     rings(m, y, albedo, r0, r1, 96, 1.25f, nullptr);  // 3.75 degrees a quad
     if (seaAt)
-        rings(m, seaY, kWater, r0, r1, kShoreQuads, kShoreStep,
-              [&seaAt](float x, float z) { return seaAt(x, z) > 0.5f; });
+        rings(m, seaY, seaColour ? seaColour : kWater, r0, r1, kShoreQuads, kShoreStep,
+              [&seaAt](float x, float z) { return seaAt(x, z) > 0.5f; }, kSea);
     return m;
 }
 

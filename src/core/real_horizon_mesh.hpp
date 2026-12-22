@@ -28,6 +28,9 @@ struct FarVertex {
 };
 
 constexpr uint8_t kTwoSided = 1;  // a triangle seen from both sides alike (a leaf, a cliff's wall, the water)
+// 3.0.27-beta.51: a triangle of water - its texels' normal in the strip both parts 1, no land's: the sky's shader shows
+// them as the drawn sea (skyPanorama), under no snow
+constexpr uint8_t kSea = 2;
 
 // 3.0.24-beta.60: a model instance's vertices, the ground under it (its foot) and its place - the landmarks' raise
 struct FarPart {
@@ -39,7 +42,7 @@ struct FarMesh {
     std::vector<FarVertex> v;
     std::vector<uint32_t> i;
     std::vector<int32_t> tex;    // a triangle's texture (the bake's table), -1: its vertices' colour alone
-    std::vector<uint8_t> flags;  // a triangle's kTwoSided
+    std::vector<uint8_t> flags;  // a triangle's kTwoSided, kSea
     std::vector<FarPart> parts;  // the models' instances (modelsOf)
 };
 
@@ -82,7 +85,13 @@ FarMesh modelsOf(const std::vector<rsw::Model>& instances, const std::vector<con
 // 3.0.27-beta.47: none over a cell whose ground comes down by the map's edge by more than kDryDrop (`drops`, a corner
 // each: core/real_horizon_edges) - it would hang in the air over the slope
 constexpr float kDryDrop = 4.0f;
-FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<float>* drops = nullptr);
+// 3.0.27-beta.51 (TestHD 22.12 from over Nameless Island, Alberta: the drawn sea dark blue, past it to the sky a band
+// of bright teal - one colour for all the far water): its own colour (linear) by its picture's mean (linear, as
+// TextureOf gives it) - lit by the day as the land the deep water's, half its picture (water_ps); not known (null):
+// the game's sea's
+void waterBody(const float mean[3], float out[3]);
+FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<float>* drops = nullptr,
+                const float* colour = nullptr);
 // More than a third of the map's cells under its water or with no ground: its water over all of them (waterOf)
 bool openSea(const gnd::Ground& g, float level);
 // The ground's height at a place of the map (its cell's corners between them); NaN off it
@@ -106,13 +115,14 @@ void dropInside(FarMesh& m, float halfX, float halfZ);
 // height y (the lower ground), in one colour
 // 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом ... не залито цветом»; Q3's rule in the
 // strip): `seaAt(x, z)` (world units from this map's middle, 0-1) - a quad whose middle is a hole by a sea's map (over
-// a half) the sea, at `seaY` in the far water's colour; none: all the land as before
+// a half) the sea, at `seaY` in the far water's colour (`seaColour`: waterOf's); none: all the land as before
 // 3.0.27-beta.47: the sea over the land, a little above it - the land goes on under it (between their quads at two
 // levels one saw bare sky: louyang's strip); its quads kShoreStep wide and deep, for the shore not to show them
 constexpr int kShoreQuads = 384;     // the sea's round the eye (the land's 96)
 constexpr float kShoreStep = 1.06f;  // from ring to ring (the land's 1.25)
 FarMesh landRing(float y, const float albedo[3], float r0, float r1,
-                 const std::function<float(float x, float z)>& seaAt = nullptr, float seaY = 0.0f);
+                 const std::function<float(float x, float z)>& seaAt = nullptr, float seaY = 0.0f,
+                 const float* seaColour = nullptr);
 // One mesh after another (the ground, the models, the water of a map) into `to`
 void append(FarMesh& to, const FarMesh& from);
 

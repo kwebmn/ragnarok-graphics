@@ -1957,6 +1957,7 @@ struct Renderer::Impl {
         // 3.0.24-beta.129 ([view3d] one_sea): the map's water drawn whole by us this frame (core terrain::waterFlat,
         // from the camera on) - the game's quads of it left out (draw())
         bool oneSea = false;
+        bool seaPast = false;  // 3.0.27-beta.51: the sea past the map's edges drawn this picture (the mists over it)
         bool waterGame = false;  // this picture's waterTexture the game's own (its first water quad)
         // 3.0.4-beta.23: the phase of the game's waves, read from its first water quad of a picture, and when
         int wavePhase = 0;

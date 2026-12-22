@@ -92,11 +92,11 @@ std::string gndHigh(int w, int h, const std::function<float(int, int)>& heightAt
 }
 
 // 3.0.27-beta.47: a world file (2.1): its water's level, one model `file` at x, y, z (none: no model)
-std::string rswOf(float water, const std::string& file = "", float x = 0, float y = 0, float z = 0) {
+std::string rswOf(float water, const std::string& file = "", float x = 0, float y = 0, float z = 0, int kind = 0) {
     std::string s = "GRSW";
     s += char(2), s += char(1);
     s.append(160, char(0));
-    put<float>(s, water), put<int32_t>(s, 0);
+    put<float>(s, water), put<int32_t>(s, kind);
     for (int k = 0; k < 3; ++k) put<float>(s, 1.0f);
     put<int32_t>(s, 0);                        // the water's animation
     put<int32_t>(s, 45), put<int32_t>(s, 45);  // the light's angles
@@ -460,6 +460,64 @@ TEST(real_horizon_bake_the_world_maps_open_sea) {
     for (const float u : {0.1f, 0.4f, 0.5f, 0.6f, 0.75f}) CHECK(land(at(s, u, -0.012f)));
 }
 
+// 3.0.27-beta.51 (TestHD 22.12: the drawn sea dark blue, the strip's past it a bright teal band under the sky): the
+// strip's sea in the map's own water's picture's colour - its kind's, one with no pictures of its own the kind modulo 6
+// (as the game reads them) -, a far map's water in its own
+TEST(real_horizon_bake_the_waters_own_colour) {
+    const std::string water = "data\\texture\\\xBF\xF6\xC5\xCD\\water";
+    World w = world();
+    w.files.erase("data\\north_fild02.gnd");
+    w.files["data\\here.gnd"] = gndHigh(40, 40, [](int i, int) { return i > 26 ? 0.0f : 80.0f; }, "g.bmp");
+    w.files[water + "300.jpg"] = bmpOf(0xFF5080C0u);
+    w.files[water + "100.jpg"] = bmpOf(0xFFC08050u);
+    const auto near = [](const uint8_t* t, int r, int g, int b) {
+        return t[3] == 255 && std::abs(t[0] - r) <= 1 && std::abs(t[1] - g) <= 1 && std::abs(t[2] - b) <= 1;
+    };
+    Strip s;
+    BakeStats st;
+    for (const int kind : {3, 9}) {
+        w.files["data\\here.rsw"] = rswOf(45.0f, "", 0, 0, 0, kind);
+        CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+        // 0.16 of its colour in linear light
+        for (const float u : {0.4f, 0.5f, 0.6f}) CHECK(near(at(s, u, -0.03f), 4, 10, 23));
+    }
+    // the east field a sea too, its water of the kind 1
+    w.files["data\\east_fild01.gnd"] = gndOf(100, 100, 80.0f, "r.bmp");
+    w.files["data\\east_fild01.rsw"] = rswOf(45.0f, "", 0, 0, 0, 1);
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    CHECK(near(at(s, 0.0f, -0.035f), 23, 10, 4));
+    CHECK(near(at(s, 0.5f, -0.03f), 4, 10, 23));
+    // a dry map by a sea: the open sea in the sea's map's colour, not the dry one's kind's
+    w.files["data\\here.gnd"] = gndOf(40, 40, 0.0f, "g.bmp");
+    w.files["data\\here.rsw"] = rswOf(400.0f, "", 0, 0, 0, 3);
+    w.sheet.world = {{"here", 116, 58, 58, 58}, {"east_fild01", 174, 58, 58, 58}};
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    CHECK(near(at(s, 0.0f, -0.006f), 23, 10, 4));
+}
+
+// 3.0.27-beta.51 (Nameless Island: an olive line along its horizon - its sea's bed's colour): the land past a map in
+// the colour of its ground over its water
+TEST(real_horizon_bake_the_land_not_in_the_beds_colour) {
+    World w = world();
+    w.files.erase("data\\north_fild02.gnd");
+    std::string isle = gndTwo(40, 40, "g.bmp", "c.bmp", 8);  // green, a grey bed eight cells wide round it
+    const size_t cells = isle.size() - 40 * 40 * 28;
+    for (int j = 0; j < 40; ++j)
+        for (int i = 0; i < 40; ++i)
+            for (int k = 0; k < 4; ++k) {
+                const float y = std::min({i, j, 39 - i, 39 - j}) < 8 ? 80.0f : 0.0f;
+                std::memcpy(&isle[cells + size_t(j * 40 + i) * 28 + size_t(k) * 4], &y, sizeof y);
+            }
+    w.files["data\\here.gnd"] = isle;
+    w.files["data\\here.rsw"] = rswOf(45.0f);
+    w.files["data\\texture\\c.bmp"] = bmpOf(0xFF909090u);
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    const uint8_t* far = at(s, 0.0f, -0.009f);  // past the red field
+    CHECK(far[3] == 255 && far[1] > 2 * far[0] && far[1] > 2 * far[2]);
+}
+
 // 3.0.27-beta.48 (Moscovia, Odin's temples: the land along their horizon all but black): the makers paint a map's
 // ground dark by its edge - the land past it its ground's own colour, as the land past the ring in 3D has it
 TEST(real_horizon_bake_the_makers_dark_paint_at_the_edge) {
@@ -481,4 +539,56 @@ TEST(real_horizon_bake_the_makers_dark_paint_at_the_edge) {
     for (size_t k = 0; k < 3; ++k) w.files["data\\here.gnd"][colour + k] = char(0x20);
     CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
     for (size_t k = 0; k < 3; ++k) CHECK(std::abs(int(at(s, 0.5f, -0.02f)[k]) - usual[k]) <= 2);
+    // 3.0.27-beta.51 (ra_fild02 looking west, TestHD 22.12: a pale grey band along the horizon over its orange sand -
+    // the stone slabs' picture its makers painted black): the picture under the paint none of the land's
+    w.files["data\\texture\\c.bmp"] = bmpOf(0xFF909090u);
+    for (const int border : {13, 10}) {  // all of its edge painted; a strip two cells wide inside it left
+        w.files["data\\here.gnd"] = gndTwo(40, 40, "g.bmp", "c.bmp", border);
+        for (size_t k = 0; k < 3; ++k) w.files["data\\here.gnd"][colour + k] = char(0x20);
+        CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+        for (size_t k = 0; k < 3; ++k) CHECK(std::abs(int(at(s, 0.5f, -0.02f)[k]) - usual[k]) <= 2);
+    }
+}
+
+// 3.0.27-beta.51 (ra_fild02 looking west, TestHD 22.12: the drawn sand (250, 207, 145), the strip's past it (216, 211,
+// 185)): all the land of the strip in this map's own light, as the game lights its ground and the neighbours drawn in
+// 3D - the sea in none; our land in its makers' colours of its cells, each colour by itself
+TEST(real_horizon_bake_in_the_maps_own_light) {
+    World w = world();
+    w.files.erase("data\\north_fild02.gnd");
+    w.files["data\\here.gnd"] = gndHigh(40, 40, [](int i, int) { return i > 26 ? 0.0f : 80.0f; }, "g.bmp");
+    w.files["data\\here.rsw"] = rswOf(45.0f);
+    w.files["data\\east_fild01.rsw"] = rswOf(400.0f);
+    Strip s;
+    BakeStats st;
+    const auto texel = [&s](float u, float rise) {
+        const uint8_t* t = at(s, u, rise);
+        return std::array<int, 3>{t[0], t[1], t[2]};
+    };
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    const std::array<int, 3> field = texel(0.0f, -0.035f), sea = texel(0.5f, -0.03f);
+    // level ground lit 0.8, 0.6, 0.4 from 45 degrees: the diffuse, the ambient (the neighbour's own light not its own)
+    const float light[6] = {0.70711f, 0.42426f, 0.42426f, 0.3f, 0.3f, 0.1f}, dark[6] = {};
+    std::memcpy(&w.files["data\\here.rsw"][198], light, sizeof light);
+    std::memcpy(&w.files["data\\east_fild01.rsw"][198], dark, sizeof dark);
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    const float by[3] = {0.64f, 0.36f, 0.16f};
+    CHECK(field[0] > 60 && sea[2] > 5);
+    for (size_t k = 0; k < 3; ++k) {
+        CHECK(std::fabs(float(texel(0.0f, -0.035f)[k]) - float(field[k]) * by[k]) <= 1.0f);
+        CHECK_EQ(texel(0.5f, -0.03f)[k], sea[k]);
+    }
+    // a dry map of ours, its cells coloured (255, 128, 64)
+    w.files["data\\here.gnd"] = gndOf(40, 40, 0.0f, "g.bmp");
+    w.files.erase("data\\here.rsw");
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    const std::array<int, 3> land = texel(0.5f, -0.02f);
+    CHECK(land[1] > 60);
+    std::string& ground = w.files["data\\here.gnd"];
+    const size_t colour = ground.size() - 40 * 40 * 28 - 4;
+    ground[colour] = 64, ground[colour + 1] = char(128);
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    const float own[3] = {1.0f, 0.252f, 0.063f};
+    for (size_t k = 0; k < 3; ++k)
+        CHECK(std::fabs(float(texel(0.5f, -0.02f)[k]) - float(land[k]) * own[k]) <= 1.0f);
 }
