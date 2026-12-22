@@ -8,6 +8,88 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.52 (F97, F98, F99, TestHD 22.12 on .51: a line across the sea with a darker strip under it, olive
+        // strips of land over it): one light and one colour on the sea with a bed under it and without
+        {"sea_line_27b52", "3.0.27-beta.52", "view3d.panorama",
+         {"No line across the far sea", "Без лінії впоперек далекого моря", "Без линии поперёк далёкого моря"},
+         {"The 3D view, «Horizon panorama» on. @warp alb2trea 86 45, Ctrl+Shift+C (the free camera), Space to fly up, "
+          "look south: the sea goes on to the sky evenly (a straight line with a darker strip lay across it). @warp "
+          "nameless_n 160 166, look north: no thin olive strip over the sea. @warp tur_dun01 159 40, look south: "
+          "the far sea is of the same colour as the near one.",
+          "3D-режим, «Панорама обрію» увімкнено. @warp alb2trea 86 45, Ctrl+Shift+C (вільна камера), пробілом угору, "
+          "подивіться на південь: море рівно тягнеться до неба (впоперек лежала пряма лінія з темнішою смугою). "
+          "@warp nameless_n 160 166, подивіться на північ: над морем немає тонкої оливкової смуги. @warp tur_dun01 "
+          "159 40, подивіться на південь: далеке море того самого кольору, що й близьке.",
+          "3D-режим, «Панорама горизонта» включена. @warp alb2trea 86 45, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на юг: море ровно идёт до неба (поперёк лежала прямая линия с более тёмной полосой). "
+          "@warp nameless_n 160 166, посмотрите на север: над морем нет тонкой оливковой полосы. @warp tur_dun01 "
+          "159 40, посмотрите на юг: далёкое море того же цвета, что и близкое."}},
+        // 3.0.27-beta.52 (F96, TestHD 22.12: the painted land paler than the drawn land it goes on from, by night most)
+        {"far_land_hours_27b52", "3.0.27-beta.52", "view3d.panorama",
+         {"The land on the horizon in the same light as the land near by, at every hour",
+          "Земля на обрії в тому самому світлі, що й поруч, у будь-яку годину",
+          "Земля на горизонте в том же свете, что и рядом, в любой час"},
+         {"The 3D view, «Horizon panorama» on. @warp ra_fild02 130 236, the free camera up, look west. Alt+O → "
+          "«Picture» → «Day, night and seasons»: «Clock» → «Day 13:00», «Sunset 18:30», «Night 0:00», «Deep night "
+          "3:00» in turn: the sand on the horizon goes on from the sand before it, without a pale band between "
+          "them. Then put «Clock» back.",
+          "3D-режим, «Панорама обрію» увімкнено. @warp ra_fild02 130 236, вільною камерою вгору, подивіться на захід. "
+          "Alt+O → «Картинка» → «День, ніч і пори року»: «Годинник» → по черзі «День 13:00», «Захід 18:30», «Ніч "
+          "0:00», «Глибока ніч 3:00»: пісок на обрії продовжує пісок перед ним, без блідої смуги між ними. "
+          "Потім поверніть «Годинник».",
+          "3D-режим, «Панорама горизонта» включена. @warp ra_fild02 130 236, свободной камерой вверх, посмотрите на "
+          "запад. Alt+O → «Картинка» → «День, ночь и времена года»: «Часы» → по очереди «День 13:00», "
+          "«Закат 18:30», «Ночь 0:00», «Глубокая ночь 3:00»: песок на горизонте продолжает песок перед "
+          "ним, без бледной полосы между ними. Потом верните «Часы»."}},
+        // 3.0.27-beta.52 (F101, F102, TestHD 22.12: the light on a pond's shallow bed a grid of dots, the moon's beams
+        // a lattice of light tiles out to the horizon)
+        {"light_no_grid_27b52", "3.0.27-beta.52", "effects.water",
+         {"No regular grid in the light on the water and by the moon",
+          "Світло на воді та місячні плями без рівної сітки",
+          "Свет на воде и лунные пятна без ровной сетки"},
+         {"The 3D view. @warp yuno_fild11 63 76 by day, look at the pond's shallows: the sun's light on the bed is a "
+          "living net of lines, not rows of the same dots. Then «Clock» → «Night 0:00», the free camera up over @warp "
+          "alb2trea 86 45: the moonlight lies on the sea and the land in patches no two alike, thinning out far off "
+          "(rows of light tiles went to the horizon). Then put «Clock» back.",
+          "3D-режим. Удень @warp yuno_fild11 63 76, подивіться на мілину ставка: сонячне світло на дні — жива сітка "
+          "ліній, а не ряди однакових крапок. Потім «Годинник» → «Ніч 0:00», вільною камерою вгору над @warp alb2trea "
+          "86 45: місячне світло лежить на морі й землі неоднаковими плямами, що вдалині зникають (до обрію йшли ряди "
+          "світлих плиток). Потім поверніть «Годинник».",
+          "3D-режим. Днём @warp yuno_fild11 63 76, посмотрите на мелководье пруда: солнечный свет на дне — живая сеть "
+          "линий, а не ряды одинаковых точек. Потом «Часы» → «Ночь 0:00», свободной камерой вверх над @warp alb2trea "
+          "86 45: лунный свет лежит на море и земле неодинаковыми пятнами, которые вдали пропадают (до горизонта шли "
+          "ряды светлых плиток). Потом верните «Часы»."}},
+        // 3.0.27-beta.52 (F100, TestHD 22.12 in the winter: the neighbours' cliffs taken for roofs, snowed facet by
+        // facet in hard triangles)
+        {"winter_far_cliffs_27b52", "3.0.27-beta.52", "effects.season_roofs",
+         {"Winter: the neighbouring maps' cliffs under soft snow too",
+          "Зима: скелі сусідніх карт теж під м'яким снігом", "Зима: скалы соседних карт тоже под мягким снегом"},
+         {"Alt+O → «Picture» → «Day, night and seasons»: «Season» → «Winter», «White roofs» on. The 3D view. @warp "
+          "yuno_fild04 352 231, the free camera up, look north-east at the cliffs past the map's edge: ragged snow on "
+          "the ledges and bare rock between, no hard-edged white triangles. The roofs and the trees' crowns of the "
+          "neighbouring maps stay white. Then put «Season» back.",
+          "Alt+O → «Картинка» → «День, ніч і пори року»: «Пора року» → «Зима», «Білі дахи» увімкнено. 3D-режим. @warp "
+          "yuno_fild04 352 231, вільною камерою вгору, подивіться на північний схід, на скелі за краєм карти: "
+          "нерівний сніг на уступах і голий камінь між ними, без різких білих трикутників. Дахи й крони дерев "
+          "сусідніх карт лишаються білими. Потім поверніть «Пору року».",
+          "Alt+O → «Картинка» → «День, ночь и времена года»: «Время года» → «Зима», «Белые крыши» включены. 3D-режим. "
+          "@warp yuno_fild04 352 231, свободной камерой вверх, посмотрите на северо-восток, на скалы за краем карты: "
+          "неровный снег на уступах и голый камень между ними, без резких белых треугольников. Крыши и кроны "
+          "деревьев соседних карт остаются белыми. Потом верните «Время года»."}},
+        // 3.0.27-beta.52 (F103, TestHD 22.12: a tilted plate of hu_fild02's pool, of ice in the winter, over the
+        // chasm's end)
+        {"no_water_plate_27b52", "3.0.27-beta.52", "view3d.near_maps",
+         {"No plate of water in the air by Thanatos Tower", "Без плити води в повітрі біля вежі Танатоса",
+          "Без плиты воды в воздухе у башни Танатоса"},
+         {"«Neighbouring maps up close» on, the 3D view. @warp hu_fild01 200 160, the free camera up, fly north to the "
+          "end of the black chasm and look along it: its side is bare rock and grass (a tilted blue plate of the next "
+          "map's stream hung there).",
+          "«Сусідні карти поруч» увімкнено, 3D-режим. @warp hu_fild01 200 160, вільною камерою вгору, летіть на "
+          "північ до кінця чорного провалля й подивіться вздовж нього: його схил — камінь і трава (там висіла "
+          "похила блакитна плита струмка сусідньої карти).",
+          "«Соседние карты рядом» включены, 3D-режим. @warp hu_fild01 200 160, свободной камерой вверх, летите на "
+          "север до конца чёрной пропасти и посмотрите вдоль неё: её склон — камень и трава (там висела наклонная "
+          "голубая плита ручья соседней карты)."}},
         // 3.0.27-beta.51 (F85, TestHD 22.12: a bright teal line under the sky, a darker strip and an olive one before
         // it over the sea; a pale band over Rachel's sand): the painted horizon in the maps' own water, light, ground
         {"sea_horizon_27b51", "3.0.27-beta.51", "view3d.panorama",
