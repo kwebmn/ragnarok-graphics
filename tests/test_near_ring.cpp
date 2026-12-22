@@ -266,7 +266,7 @@ TEST(near_ring_the_wet_frame) {
     dry.water = false;
     CHECK(nearring::wetFrameOf(g, dry).empty());  // no water: the filler's own rule
     std::vector<uint8_t> healed;
-    CHECK(nearring::healFiller(g, o, &healed, 0.0f, &f) > 0);
+    CHECK(nearring::healFiller(g, o, &healed, &f) > 0);
     CHECK_EQ(cell(10, 1).top, 0);
     for (const float v : cell(10, 1).h) CHECK(std::fabs(v + 50.0f) < 1e-3f);
     CHECK(cell(25, 25).top == 1 && std::fabs(cell(25, 25).h[0] - 5.0f) < 1e-3f);
@@ -299,7 +299,7 @@ TEST(near_ring_our_wet_frame_lidded) {
 
 // 3.0.24-beta.62: the makers' filler round a ground (black.bmp, backside.bmp - mostly under the ground, up to 120
 // units; level with it in geffen and morocc; now and then over it) given the nearest real cell's surface, a lid at the
-// ground's height a little over it
+// ground's height
 TEST(near_ring_heal_filler_takes_the_real_cell) {
     gnd::Ground g = flat(6, 2, -50.0f, "grass.bmp", 200);
     fillerOn(g, 4, 5, 0.0f);  // 50 under the ground (up is -y)
@@ -309,9 +309,11 @@ TEST(near_ring_heal_filler_takes_the_real_cell) {
     for (int i = 4; i < 6; ++i) {
         const gnd::Cell& c = g.cells[size_t(i)];
         CHECK_EQ(c.top, 0);  // the real cell's surface
-        for (float v : c.h) CHECK(std::fabs(v - (-50.0f - nearring::kHealLift)) < 1e-4f);
+        for (float v : c.h) CHECK(std::fabs(v + 50.0f) < 1e-4f);
     }
     CHECK(std::fabs(g.cells[3].h[1] + 50.0f) < 1e-4f);  // the real ones as they were
+    // 3.0.27-beta.44 (pay_fild01's river: a thin dark line along Payon's healed frame): one height along their edge
+    CHECK(g.cells[3].h[1] == g.cells[4].h[0] && g.cells[3].h[3] == g.cells[4].h[2]);
 }
 
 // 3.0.27-beta.22 (.21 checked on TestHD 17.12 over cmd_fild08: its filler 9 cells wide along its east and south
@@ -349,7 +351,7 @@ TEST(near_ring_heal_filler_lid_without_cracks) {
             for (float& v : g.cells[at(i, j)].h) v = -10.0f * float(j);  // a row a step higher (up is -y)
     fillerOn(g, 4, 5, 0.0f);
     std::vector<uint8_t> healed;
-    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed, 0.0f), size_t(8));
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed), size_t(8));
     // a grid point's height as each healed cell round it has it: all the same
     size_t shared = 0;
     for (int gy = 1; gy < 4; ++gy)
@@ -377,7 +379,7 @@ TEST(near_ring_heal_filler_lays_a_higher_one_down) {
     CHECK_EQ(nearring::healFiller(g, outskirts::Options{}), size_t(1));
     const gnd::Cell& c = g.cells[3];
     CHECK_EQ(c.top, 0);
-    for (float v : c.h) CHECK(std::fabs(v - (-50.0f - nearring::kHealLift)) < 1e-4f);  // at the ground's height
+    for (float v : c.h) CHECK(std::fabs(v + 50.0f) < 1e-4f);  // at the ground's height
 }
 
 TEST(near_ring_heal_filler_leaves_the_sea_bed) {
@@ -403,7 +405,7 @@ TEST(near_ring_heal_filler_of_a_neighbour_follows_the_ground) {
     o.waterLevel = 45.0f;
     CHECK_EQ(nearring::healFiller(g, o), size_t(1));
     CHECK_EQ(g.cells[3].top, 0);
-    for (float v : g.cells[3].h) CHECK(std::fabs(v - (60.0f - nearring::kHealLift)) < 1e-4f);  // under the sea
+    for (float v : g.cells[3].h) CHECK(std::fabs(v - 60.0f) < 1e-4f);  // under the sea
 }
 
 // 3.0.25-beta.30 (hugel's rim, the desktop 10.12 night, «Своя земля» on: a white strip 4.5 over the sea along the
@@ -516,7 +518,7 @@ TEST(near_ring_heal_the_blackened_edge) {
     CHECK(healed[size_t(1 * 30 + 3)] && !healed[size_t(15 * 30 + 15)]);
     const gnd::Cell& c = g.cells[size_t(1 * 30 + 3)];
     CHECK_EQ(c.top, 0);  // the river bed's own surface
-    for (float v : c.h) CHECK(std::fabs(v - (0.0f - nearring::kHealLift)) < 1e-4f && v > o.waterLevel);  // under it
+    for (float v : c.h) CHECK(std::fabs(v) < 1e-4f && v > o.waterLevel);  // under it
     CHECK_EQ(g.cells[size_t(15 * 30 + 15)].top, 1);  // deep inside: as it is
     // 3.0.24-beta.88 (R-B5URTU's left: a dark fin in payon's river at the seam - a healed cell's own walls, the
     // filler's, standing from its new height to its neighbour's): a healed cell has no walls of its own
@@ -545,7 +547,7 @@ TEST(near_ring_heal_the_makers_dark_line) {
     }
     g.cells[size_t(20 * 40 + 37)].top = 1;  // one alone by the east edge
     std::vector<uint8_t> healed;
-    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed, 0.0f), size_t(40));
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed), size_t(40));
     const gnd::Cell& c = g.cells[size_t(20 * 40 + 1)];
     CHECK(healed[size_t(20 * 40 + 1)] && c.top == 0);  // the grass in its own light
     for (const float v : c.h) CHECK(std::fabs(v + 20.0f) < 1e-3f);
@@ -783,6 +785,24 @@ TEST(near_ring_steps_with_no_wall_closed) {
     CHECK_EQ(g.cells[3].right, int32_t(7));   // kept
     CHECK_EQ(g.cells[2].front, int32_t(-1));  // (2, 0) - (2, 1): no top above, (2, 1) level with it
     CHECK_EQ(made, size_t(3));
+}
+
+// 3.0.27-beta.44 (pay_fild01's river by its bridge, TestHD 22.12: a thin dark line over the water, two cells inside
+// Payon - its healed frame 0.3 over its own bed beside it, a step too small for a wall: the census 69 thousand edges
+// 0.1-0.5 apart on 74 rings): the ring's own measure closes a few tenths too; two heights all but equal left
+TEST(near_ring_steps_of_a_few_tenths_closed) {
+    gnd::Ground g;
+    g.width = 3, g.height = 1, g.zoom = 10.0f;
+    gnd::Cell bed;
+    bed.top = 0;
+    bed.front = bed.right = -1;
+    for (float& v : bed.h) v = 0.0f;
+    g.cells.assign(3, bed);
+    for (float& v : g.cells[1].h) v = 0.3f;
+    for (float& v : g.cells[2].h) v = 0.31f;
+    CHECK_EQ(nearring::closeSteps(g, nearring::kStepLeast), size_t(1));
+    CHECK_EQ(g.cells[0].right, int32_t(0));
+    CHECK_EQ(g.cells[1].right, int32_t(-1));
 }
 
 // 3.0.27-beta.42 (R-B5FYPU: Payon placed by its bridge, its bank not stitched to pay_fild01's river - a cliff 15-75
@@ -2045,6 +2065,44 @@ TEST(near_ring_stitch_leaves_the_held) {
     nearring::Merged plain = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}, {&north, 0.0f, 40.0f, 0.0f}});
     nearring::stitch(plain, 8);  // none held: both
     CHECK(at(plain, 22, 5).h[0] > -20.0f && at(plain, 22, 5).h[0] < 0.0f);
+}
+
+// 3.0.27-beta.44 (Payon's river by pay_fild01, TestHD 22.12: a straight strip of pebble bed just under the water -
+// the field held as placed by its bridge, the next one beside it stitched down to our bed: 15 apart between them): the
+// held one's bed under its water eased to our edge as the others, all of it under the water still; its land and the
+// bed by its shore as placed, its models too
+TEST(near_ring_stitch_eases_the_held_under_its_water) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "bed.bmp", 200);  // under the water at -15 (up is -y)
+    gnd::Ground east = flat(20, 20, -14.0f, "pebble.bmp", 200);   // its bed a unit under it
+    for (int y = 0; y < 20; ++y)
+        for (int x = 14; x < 20; ++x)
+            for (float& v : east.cells[size_t(y * 20 + x)].h) v = -40.0f;  // its bank
+    const std::vector<uint8_t> held = {1};
+    const std::vector<float> levels = {-15.0f};
+    nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
+    std::vector<float> moved;
+    nearring::stitch(m, 16, &moved, &held, &levels);
+    CHECK(std::fabs(at(m, 20, 5).h[0]) < 1e-3f);                              // met by our bed at the seam
+    CHECK(at(m, 25, 5).h[0] < -1.0f && at(m, 25, 5).h[0] > -13.0f);          // on its way
+    CHECK(at(m, 33, 5).h[0] > -14.1f && at(m, 33, 5).h[0] < -12.5f);         // a cell off its bank: all but as placed
+    CHECK(std::fabs(at(m, 35, 5).h[0] + 40.0f) < 1e-4f);                      // its bank as placed
+    bool wet = true, still = true;
+    for (int y = 0; y < 20; ++y)
+        for (int x = 20; x < 34; ++x)
+            for (const float v : at(m, x, y).h) wet = wet && v > -15.0f;
+    for (const float v : moved) still = still && v == 0.0f;
+    CHECK(wet);
+    CHECK(still);  // its models as placed (its bridge)
+    // our edge over the water: its bed up to the water's edge at the most
+    const gnd::Ground bank = flat(20, 20, -30.0f, "grass.bmp", 200);
+    nearring::Merged dry = nearring::merge(bank, {{&east, 40.0f, 0.0f, 0.0f}});
+    nearring::stitch(dry, 16, nullptr, &held, &levels);
+    CHECK(at(dry, 20, 5).h[0] > -15.0f && at(dry, 20, 5).h[0] <= -14.0f + 1e-3f);
+    // no water of its own: as placed
+    const std::vector<float> none = {std::nanf("")};
+    nearring::Merged plain = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
+    nearring::stitch(plain, 16, nullptr, &held, &none);
+    CHECK(std::fabs(at(plain, 20, 5).h[0] + 14.0f) < 1e-4f);
 }
 
 // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring in the 3D view always,

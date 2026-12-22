@@ -895,7 +895,7 @@ void MapWorld::loop() {
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
                                 // 3.0.27-beta.43: and its frame under its water (moc_fild17's canal round it)
                                 const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(nm.g, theirFiller);
-                                healedTheirs += nearring::healFiller(nm.g, theirFiller, nullptr, nearring::kHealLift,
+                                healedTheirs += nearring::healFiller(nm.g, theirFiller, nullptr,
                                                                      wetFrame.empty() ? nullptr : &wetFrame);
                                 nm.lift = nearring::liftOf(full, nm.g, w.waterKnown, w.waterLevel,
                                                            nm.world && nm.w.waterKnown, nm.w.waterLevel, nm.dx, nm.dz);
@@ -1112,8 +1112,7 @@ void MapWorld::loop() {
                                 farFiller.water = fm.world && fm.w.waterKnown;
                                 farFiller.waterLevel = fm.w.waterLevel;
                                 const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(fm.g, farFiller);
-                                nearring::healFiller(fm.g, farFiller, nullptr, nearring::kHealLift,
-                                                     wetFrame.empty() ? nullptr : &wetFrame);
+                                nearring::healFiller(fm.g, farFiller, nullptr, wetFrame.empty() ? nullptr : &wetFrame);
                                 farMaps.push_back(std::move(fm));
                             }
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): by the warps from the ring's maps (the
@@ -1494,13 +1493,15 @@ void MapWorld::loop() {
                             // land (their painted border under ours) - eased wider with ease_seams, their models
                             // with it
                             // 3.0.27-beta.42 (R-B5FYPU): a neighbour placed by its bridge as placed - stitched,
-                            // its bank sank into our river from our edge (the bridge's end over the water again)
+                            // its bank sank into our river from our edge (the bridge's end over the water again);
+                            // 3.0.27-beta.44: but its bed under its water, met by ours
                             std::vector<uint8_t> heldByBridge;
                             for (const NearMap& nm : nearMaps) heldByBridge.push_back(nm.byBridge ? 1 : 0);
                             if (seamsByPortals && easeSeams)
-                                nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved, &heldByBridge);
+                                nearring::stitch(*merged, nearring::kStitchLanding, &stitchMoved, &heldByBridge,
+                                                 &levels);
                             else
-                                nearring::stitch(*merged, nearring::kStitch, nullptr, &heldByBridge);
+                                nearring::stitch(*merged, nearring::kStitch, nullptr, &heldByBridge, &levels);
                             // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest): a
                             // neighbour's filler under its water - its sea's floor - stitched up out of it painted as
                             // the land beside it
@@ -2238,8 +2239,9 @@ void MapWorld::loop() {
                                                        nearMaps[size_t(o)].byBridge;
                                 }
                             }
-                            const size_t closed = nearring::closeSteps(
-                                ringGround, 0.5f, byBridgeCells.empty() ? nullptr : &byBridgeCells);
+                            const size_t closed =
+                                nearring::closeSteps(ringGround, nearring::kStepLeast,
+                                                     byBridgeCells.empty() ? nullptr : &byBridgeCells);
                             if (closed)
                                 LOG_INFO("near ring: %s - %zu steps between cells closed by walls (gaps one saw the "
                                          "sky through)",
