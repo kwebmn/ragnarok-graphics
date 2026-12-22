@@ -1916,7 +1916,6 @@ void MapWorld::loop() {
                             if (!nm.world) continue;
                             std::vector<rsw::Model> keep;
                             std::vector<const rsm::Model*> keepFiles;
-                            size_t smallSeen = 0;
                             const bool town = realhz::landmark(nm.map);
                             float mx = 0, mz = 0;
                             nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, mx, mz);
@@ -2092,6 +2091,9 @@ void MapWorld::loop() {
                                     byOwnPieces += byOwn;
                                 }
                             }
+                            std::vector<realhz::Stood> stood;
+                            std::vector<size_t> which;
+                            std::vector<const rsm::Model*> with;
                             for (size_t k = 0; k < nm.w.models.size(); ++k) {
                                 const rsw::Model& mo = nm.w.models[k];
                                 if (leftOut[k]) {
@@ -2104,7 +2106,14 @@ void MapWorld::loop() {
                                 const float width = std::max(f->hi[0] - f->lo[0], f->hi[2] - f->lo[2]) *
                                                     std::fabs(mo.scale[0]);
                                 const float over = realhz::groundAt(nm.g, mo.pos[0], mo.pos[2]) - mo.pos[1];  // .50
-                                if (!realhz::keepModel(height, width, over, town, smallSeen)) continue;
+                                stood.push_back({mo.pos[0], mo.pos[1], mo.pos[2], height, width, over});
+                                which.push_back(k), with.push_back(f);
+                            }
+                            const std::vector<uint8_t> keeps = realhz::keptModels(stood, town);  // .51
+                            for (size_t n = 0; n < keeps.size(); ++n) {
+                                if (!keeps[n]) continue;
+                                const size_t k = which[n];
+                                const rsw::Model& mo = nm.w.models[k];
                                 keep.push_back(mo);
                                 if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
                                 else if (!stitchMoved.empty() && merged) {  // 3.0.27-beta.8: with the stitched ground
@@ -2114,7 +2123,7 @@ void MapWorld::loop() {
                                         if (stitchMoved[size_t(at)] != 0.0f) ++stitchedModels;
                                     }
                                 }
-                                keepFiles.push_back(f);
+                                keepFiles.push_back(with[n]);
                             }
                             std::vector<std::string> names;
                             const terrain::Mesh placed =

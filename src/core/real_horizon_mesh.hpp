@@ -62,6 +62,15 @@ FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex);
 constexpr float kModelRaised = 5.0f;
 bool keepModel(float height, float width, float over, bool town, size_t& smallSeen);
 
+// A model of a map as keptModels weighs it: its place, its size, how far it stands over the map's ground (NaN: not known)
+struct Stood {
+    float x = 0, y = 0, z = 0, height = 0, width = 0, over = 0;
+};
+// The models of a map kept, 1 each: keepModel's and - 3.0.27-beta.51 (ein_fild10's trees from yuno_fild11: the crowns of
+// bushes in the air, their trunks one in eight) - what holds a kept raised one up: a small one under it (within half its
+// width) with its top at its foot or past it, kModelRaised short at most
+std::vector<uint8_t> keptModels(const std::vector<Stood>& models, bool town);
+
 // The models' faces placed in their map (rsw::placeInMap) - a mirrored instance's turned back; each vertex's normal
 // the mean of its faces' where an instance's faces of one texture share a corner and its UV; a null file left out, a
 // face in a picture as dark as the ground's void too (black.bmp: a door's or an arch's dark inside)

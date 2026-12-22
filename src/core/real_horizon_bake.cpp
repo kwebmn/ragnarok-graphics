@@ -314,10 +314,11 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, Loaded& l, const Ours&
     const bool town = landmark(n.map);
     const float dx = n.dx * kUnitsPerCell, dz = n.dz * kUnitsPerCell;
     if (l.world) {
-        std::vector<rsw::Model> keep;
-        std::vector<const rsm::Model*> files;
-        size_t small = 0;
-        for (const rsw::Model& mo : l.w.models) {
+        std::vector<Stood> stood;
+        std::vector<size_t> which;
+        std::vector<const rsm::Model*> with;
+        for (size_t i = 0; i < l.w.models.size(); ++i) {
+            const rsw::Model& mo = l.w.models[i];
             const rsm::Model* m = kept.model(mo.file);
             if (!m) continue;
             const float margin = std::max(kNearMargin, nearCut);  // 3.0.24-beta.61: the near ring's in 3D
@@ -326,10 +327,14 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, Loaded& l, const Ours&
             const float height = (m->hi[1] - m->lo[1]) * std::fabs(mo.scale[1]);
             const float width = std::max(m->hi[0] - m->lo[0], m->hi[2] - m->lo[2]) * std::fabs(mo.scale[0]);
             const float over = groundAt(l.g, mo.pos[0], mo.pos[2]) - mo.pos[1];  // up is -y
-            if (!keepModel(height, width, over, town, small)) continue;
-            keep.push_back(mo);
-            files.push_back(m);
+            stood.push_back({mo.pos[0], mo.pos[1], mo.pos[2], height, width, over});
+            which.push_back(i), with.push_back(m);
         }
+        const std::vector<uint8_t> keeps = keptModels(stood, town);
+        std::vector<rsw::Model> keep;
+        std::vector<const rsm::Model*> files;
+        for (size_t k = 0; k < keeps.size(); ++k)
+            if (keeps[k]) keep.push_back(l.w.models[which[k]]), files.push_back(with[k]);
         models = modelsOf(keep, files, tex);
         for (FarPart& p : models.parts) {  // each instance's foot: the ground under it
             const float y = groundAt(l.g, p.x, p.z);
