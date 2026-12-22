@@ -13,6 +13,7 @@
 #include "core/game_models_card.hpp"
 #include "core/own_ground.hpp"
 #include "core/model_fade.hpp"
+#include "core/snow_hold.hpp"
 #include "core/trees.hpp"
 #include "win/gpu/shaders.hpp"
 
@@ -30,6 +31,16 @@ inline void packStage(const StageSetup& st, bool keyed, uint32_t out[2]) {
              uint32_t(st.alphaOp) << 24;
     out[1] = uint32_t(st.alphaArg1) | uint32_t(st.alphaArg2) << 8 | uint32_t(st.texCoord) << 16 |
              uint32_t(keyed ? 1 : 0) << 24;
+}
+
+// 3.0.27-beta.51 (F87): the ground's own hold of the snow for ground_life_ps (snowHeld), t0 its texels: its cells
+// across and down (colorKey; 0: none), twice the cell the world's x 0, z 0 lies at (alphaTest, fogEnable: the pass
+// reads no draw state), a unit of the world in cells (footprint)
+inline void tellSnowHold(const snowhold::Map& m, Constants& c) {
+    c.colorKey = uint32_t(m.width) | uint32_t(m.height) << 16;
+    c.alphaTest = uint32_t(m.originX * 2.0f + 0.5f);
+    c.fogEnable = uint32_t(m.originY * 2.0f + 0.5f);
+    c.footprint = 1.0f / m.side;
 }
 
 // The game pixels an interface quad covers (stage 3, review C1): Direct3D 7 draws pixel x when x0 <= x < x1.

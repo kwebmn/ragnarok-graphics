@@ -2162,6 +2162,7 @@ void Renderer::Impl::destroy() {
     releaseCom(stepsData);
     releaseCom(trampleData);  // 2.6.8
     releaseCom(troddenData);  // 3.0.25-beta.3
+    releaseCom(snowHoldData);  // 3.0.27-beta.51
     releaseBloom();  // 0.78
     releaseCom(bloomDownPipeline);
     releaseCom(bloomBlurPipeline);
@@ -2520,6 +2521,7 @@ void Renderer::setMap(const std::string& map) {
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
     LOG_INFO("trees: %s - the crowns %s", map.c_str(), trees::word(impl_->treeSeasonShown()));  // 3.0.25-beta.7
     impl_->mapOutdoors = outdoors(map);  // 0.33: the open sky's effects
+    impl_->mapWorld.setSnowHold(impl_->snowHoldWanted());  // 3.0.27-beta.51: told with the map, read with it
     impl_->mapGrass = grassGrows(map);   // 3.0.18-beta.252: and a castle's courtyards
     impl_->mapCastle = castleGrounds(map);
     impl_->hallsLogged = false;

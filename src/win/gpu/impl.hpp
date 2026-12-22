@@ -2512,6 +2512,24 @@ struct Renderer::Impl {
     UINT troddenSrv = kNoSrv;
     int troddenWidth = 0, troddenHeight = 0;
     bool troddenFailed = false;
+    // 3.0.27-beta.51 (F87; core/snow_hold): how much of the snow the ground holds by its own slope - ground_life_ps's
+    // t0, RGBA32F a cell of ours and the neighbours' (mapWorld's, worked out with the map while the year's look lies
+    // on the ground: the snow, its grass's colour)
+    ID3D12Resource* snowHoldData = nullptr;
+    D3D12_RESOURCE_STATES snowHoldState = D3D12_RESOURCE_STATE_COPY_DEST;
+    UINT snowHoldSrv = kNoSrv;
+    int snowHoldWidth = 0, snowHoldHeight = 0;
+    uint32_t snowHoldKey = 0;  // MapWorld's of what is on the card; 0 none
+    bool snowHoldFailed = false;
+    bool snowHoldWanted() const {
+        return mapOutdoors && effects.seasons &&
+               ((effects.seasonSnow && mapYear.snow > 0.0f) ||
+                (effects.seasonGrass && (mapYear.dry > 0.0f || mapYear.lush > 0.0f)));
+    }
+    bool uploadSnowHold();  // into the frame's list once worked out; false: not on the card
+    // a grid of four floats a cell onto the card (its texture made anew for another size), in this frame's list
+    bool uploadCells(ID3D12Resource*& data, D3D12_RESOURCE_STATES& state, UINT& srv, int& width, int& height,
+                     const float* texels, int w, int h, const char* what);
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2, 3): the cells under the winter's snow too -
     // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)

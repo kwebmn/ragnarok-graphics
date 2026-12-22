@@ -988,6 +988,9 @@ bool Renderer::Impl::applyGroundLife() {
         c.sourceClamp[0] = float(troddenWidth);
         c.sourceClamp[1] = float(troddenHeight);
     }
+    // 3.0.27-beta.51 (F87): the ground's own hold of the snow (core/snow_hold), t0
+    const bool hold = snowHoldWanted() && uploadSnowHold();
+    if (hold) tellSnowHold(*mapWorld.snowHold(), c);
     // 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells
     // come 2-3.5 s after it shows (MapWorld's bare cells first) - its roads, roofs and paths were none until then,
     // all at once after; now eased in from their coming (sourceClamp.w, core trodden::WaysClock)
@@ -1064,7 +1067,7 @@ bool Renderer::Impl::applyGroundLife() {
                  (ways & 4) && paths != kNoSrv ? ", the paths trodden in it" : "",
                  (ways & 8) && paths != kNoSrv ? ", the roofs white" : "");  // 3.0.25-beta.6
     groundLifeLogged = true;
-    return worldPass(pso, w, h, c, sceneColorSrv, true, paths);
+    return worldPass(pso, w, h, c, hold ? snowHoldSrv : sceneColorSrv, true, paths);
 }
 
 // 3.0.25-beta.3: the map's trodden paths (trodden_worker) onto the card once made - RG32F a .gat cell, the tread and
@@ -1074,29 +1077,55 @@ bool Renderer::Impl::uploadTrodden() {
     if (!m || m->texels.empty() || troddenFailed) return false;
     const int w = m->mask.w, h = m->mask.h;
     if (!trodden.fresh() && troddenData && w == troddenWidth && h == troddenHeight) return true;
-    if (!troddenData || w != troddenWidth || h != troddenHeight) {
-        discard(troddenData);
-        troddenData = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
-                                      D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
-        if (troddenData && troddenSrv == kNoSrv) troddenSrv = allocSrv();
-        if (!troddenData || troddenSrv == kNoSrv) {
-            LOG_ERROR("trodden paths: no video memory for %s's %dx%d cells - none drawn", mapName.c_str(), w, h);
-            releaseCom(troddenData);
-            troddenFailed = true;  // not tried again
+    if (m->texels.size() != size_t(w) * size_t(h) * 4) return false;  // 3.0.25-beta.35: four floats a cell
+    if (!uploadCells(troddenData, troddenState, troddenSrv, troddenWidth, troddenHeight, m->texels.data(), w, h,
+                     "trodden paths")) {
+        troddenFailed = !troddenData;  // no video memory for it: not tried again
+        return false;
+    }
+    trodden.uploaded();
+    LOG_INFO("trodden paths: %s's %dx%d cells on the card", mapName.c_str(), w, h);
+    return true;
+}
+
+bool Renderer::Impl::uploadSnowHold() {
+    const snowhold::Map* m = mapWorld.snowHold();
+    if (!m || snowHoldFailed) return false;
+    if (snowHoldData && snowHoldKey == mapWorld.snowHoldKey()) return true;
+    if (m->texels.size() != size_t(m->width) * size_t(m->height) * 4) return false;
+    if (!uploadCells(snowHoldData, snowHoldState, snowHoldSrv, snowHoldWidth, snowHoldHeight, m->texels.data(),
+                     m->width, m->height, "snow hold")) {
+        snowHoldFailed = !snowHoldData;
+        return false;
+    }
+    snowHoldKey = mapWorld.snowHoldKey();
+    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells", mapName.c_str(), m->width, m->height);
+    return true;
+}
+
+bool Renderer::Impl::uploadCells(ID3D12Resource*& data, D3D12_RESOURCE_STATES& state, UINT& srv, int& width,
+                                 int& height, const float* texels, int w, int h, const char* what) {
+    if (!data || w != width || h != height) {
+        discard(data);
+        data = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
+                               D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
+        if (data && srv == kNoSrv) srv = allocSrv();
+        if (!data || srv == kNoSrv) {
+            LOG_ERROR("%s: no video memory for %s's %dx%d cells - none drawn", what, mapName.c_str(), w, h);
+            releaseCom(data);
             return false;
         }
-        troddenState = D3D12_RESOURCE_STATE_COPY_DEST;
-        troddenWidth = w;
-        troddenHeight = h;
-        nameResource(troddenData, "trodden paths");
-        device->CreateShaderResourceView(troddenData, nullptr, cpuSrvHandle(troddenSrv));
+        state = D3D12_RESOURCE_STATE_COPY_DEST;
+        width = w;
+        height = h;
+        nameResource(data, what);
+        device->CreateShaderResourceView(data, nullptr, cpuSrvHandle(srv));
     }
-    if (m->texels.size() != size_t(w) * size_t(h) * 4) return false;  // 3.0.25-beta.35: four floats a cell
     const UINT row = UINT(w) * 16, pitch = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
                                             ~UINT(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
     const Upload u = allocUpload(UINT64(pitch) * UINT64(h), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     if (!u.cpu) return false;
-    for (int y = 0; y < h; ++y) std::memcpy(u.cpu + size_t(y) * pitch, &m->texels[size_t(y) * size_t(w) * 4], row);
+    for (int y = 0; y < h; ++y) std::memcpy(u.cpu + size_t(y) * pitch, texels + size_t(y) * size_t(w) * 4, row);
     D3D12_TEXTURE_COPY_LOCATION src{}, to{};
     src.pResource = slots[slot].upload;
     src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
@@ -1106,13 +1135,11 @@ bool Renderer::Impl::uploadTrodden() {
     src.PlacedFootprint.Footprint.Height = UINT(h);
     src.PlacedFootprint.Footprint.Depth = 1;
     src.PlacedFootprint.Footprint.RowPitch = pitch;
-    to.pResource = troddenData;
+    to.pResource = data;
     to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    transition(troddenData, troddenState, D3D12_RESOURCE_STATE_COPY_DEST);
+    transition(data, state, D3D12_RESOURCE_STATE_COPY_DEST);
     list->CopyTextureRegion(&to, 0, 0, 0, &src, nullptr);
-    transition(troddenData, troddenState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    trodden.uploaded();
-    LOG_INFO("trodden paths: %s's %dx%d cells on the card", mapName.c_str(), w, h);
+    transition(data, state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     return true;
 }
 
@@ -1339,7 +1366,8 @@ bool Renderer::Impl::finishWorld() {
     const bool wantEaves = garlandsWanted() || iciclesWanted();
     mapWorld.setEaves(wantEaves);
     mapWorld.setDriftPosts(driftPostsWanted());  // 3.0.25-beta.35: the posts' feet for the drifts' heaps
-    if (wantEaves || driftPostsWanted()) mapWorld.poll();
+    mapWorld.setSnowHold(snowHoldWanted());      // 3.0.27-beta.51
+    if (wantEaves || driftPostsWanted() || snowHoldWanted()) mapWorld.poll();
     if (holidayDue() && !applyHoliday()) return false;  // the garlands, the fireworks, the icicles, the breath
     if (shaftsDue() && !applyShafts()) return false;  // 0.73: the light in the air
     if (heatDue() && !applyHeat()) return false;      // 0.35: the hot air shimmering over all of that

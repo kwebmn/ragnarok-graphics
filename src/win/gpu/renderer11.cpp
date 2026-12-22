@@ -220,6 +220,8 @@ Renderer11::~Renderer11() {
     drop(trampleData_);
     drop(troddenSrv_);  // 3.0.25-beta.3
     drop(troddenData_);
+    drop(snowHoldSrv_);  // 3.0.27-beta.51
+    drop(snowHoldData_);
     drop(vaultSrv_);  // 3.0.19-beta.32
     drop(vaultData_);
     drop(vaultRockSrv_);  // 3.0.20-beta.54
@@ -2858,6 +2860,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     collectVariants();     // 2.5.16: the draw shaders made meanwhile
     mapWorld_.setEaves(garlandsWanted() || iciclesWanted());  // 3.0.25-beta.6: a town's garlands (.13 icicles)
     mapWorld_.setDriftPosts(driftPostsWanted());  // 3.0.25-beta.35: the posts' feet for the drifts' heaps
+    mapWorld_.setSnowHold(snowHoldWanted());      // 3.0.27-beta.51
     mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
     trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
@@ -3760,6 +3763,9 @@ void Renderer11::applyGroundLife() {
         c.sourceClamp[0] = float(troddenWidth_);
         c.sourceClamp[1] = float(troddenHeight_);
     }
+    // 3.0.27-beta.51 (F87): the ground's own hold of the snow (core/snow_hold), t0
+    const bool hold = snowHoldWanted() && uploadSnowHold();
+    if (hold) tellSnowHold(*mapWorld_.snowHold(), c);
     // 3.0.25-beta.15 (as ao.cpp's): the roads, the roofs and the paths eased in from their cells' coming
     c.sourceClamp[3] = waysClock_.at(paths != nullptr, wallSeconds());
     // 3.0.25-beta.35 (as ao.cpp's): the winter's drifts (core snowdrifts) - holeX, holeY, holeH, holeZ, holeF, the
@@ -3831,7 +3837,7 @@ void Renderer11::applyGroundLife() {
                  (ways & 4) && paths ? ", the paths trodden in it" : "",
                  (ways & 8) && paths ? ", the roofs white" : "");  // 3.0.25-beta.6
     groundLifeLogged_ = true;
-    worldPass(groundLifePs_, c, 1, 1, depthSrv_, nullptr, paths);
+    worldPass(groundLifePs_, c, 1, 1, depthSrv_, hold ? snowHoldSrv_ : nullptr, paths);
 }
 
 // 3.0.25-beta.3: as Direct3D 12's uploadTrodden (ao.cpp) - the map's trodden paths onto the card once made
@@ -3840,33 +3846,58 @@ bool Renderer11::uploadTrodden() {
     if (!m || m->texels.empty() || troddenFailed_) return false;
     const int w = m->mask.w, h = m->mask.h;
     if (!trodden_.fresh() && troddenData_ && w == troddenWidth_ && h == troddenHeight_) return true;
-    if (!troddenData_ || w != troddenWidth_ || h != troddenHeight_) {
-        drop(troddenSrv_);
-        drop(troddenData_);
+    if (m->texels.size() != size_t(w) * size_t(h) * 4) return false;  // 3.0.25-beta.35: four floats a cell
+    if (!uploadCells(troddenData_, troddenSrv_, troddenWidth_, troddenHeight_, m->texels.data(), w, h,
+                     "trodden paths")) {
+        troddenFailed_ = true;  // not tried again
+        return false;
+    }
+    trodden_.uploaded();
+    LOG_INFO("trodden paths: %s's %dx%d cells on the card (Direct3D 11)", map_.c_str(), w, h);
+    return true;
+}
+
+// 3.0.27-beta.51: as Direct3D 12's (ao.cpp)
+bool Renderer11::uploadSnowHold() {
+    const snowhold::Map* m = mapWorld_.snowHold();
+    if (!m || snowHoldFailed_) return false;
+    if (snowHoldData_ && snowHoldKey_ == mapWorld_.snowHoldKey()) return true;
+    if (m->texels.size() != size_t(m->width) * size_t(m->height) * 4) return false;
+    if (!uploadCells(snowHoldData_, snowHoldSrv_, snowHoldWidth_, snowHoldHeight_, m->texels.data(), m->width,
+                     m->height, "snow hold")) {
+        snowHoldFailed_ = true;
+        return false;
+    }
+    snowHoldKey_ = mapWorld_.snowHoldKey();
+    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells (Direct3D 11)", map_.c_str(), m->width,
+             m->height);
+    return true;
+}
+
+bool Renderer11::uploadCells(ID3D11Texture2D*& data, ID3D11ShaderResourceView*& srv, int& width, int& height,
+                             const float* texels, int w, int h, const char* what) {
+    if (!data || w != width || h != height) {
+        drop(srv);
+        drop(data);
         D3D11_TEXTURE2D_DESC d{};
         d.Width = UINT(w);
         d.Height = UINT(h);
         d.MipLevels = d.ArraySize = 1;
-        d.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;  // 3.0.25-beta.35: the drifts third, the posts' heaps fourth
+        d.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
         d.SampleDesc.Count = 1;
         d.Usage = D3D11_USAGE_DEFAULT;
         d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        if (FAILED(device_->CreateTexture2D(&d, nullptr, &troddenData_)) ||
-            FAILED(device_->CreateShaderResourceView(troddenData_, nullptr, &troddenSrv_))) {
-            drop(troddenSrv_);
-            drop(troddenData_);
-            troddenFailed_ = true;  // not tried again
-            LOG_ERROR("trodden paths: no video memory for %s's %dx%d cells (Direct3D 11) - none drawn", map_.c_str(),
-                      w, h);
+        if (FAILED(device_->CreateTexture2D(&d, nullptr, &data)) ||
+            FAILED(device_->CreateShaderResourceView(data, nullptr, &srv))) {
+            drop(srv);
+            drop(data);
+            LOG_ERROR("%s: no video memory for %s's %dx%d cells (Direct3D 11) - none drawn", what, map_.c_str(), w, h);
             return false;
         }
-        troddenWidth_ = w;
-        troddenHeight_ = h;
+        width = w;
+        height = h;
     }
-    if (m->texels.size() != size_t(w) * size_t(h) * 4) return false;  // 3.0.25-beta.35: four floats a cell
-    ctx_->UpdateSubresource(troddenData_, 0, nullptr, m->texels.data(), UINT(w) * 16, 0);
-    trodden_.uploaded();
-    LOG_INFO("trodden paths: %s's %dx%d cells on the card (Direct3D 11)", map_.c_str(), w, h);
+    ctx_->UpdateSubresource(data, 0, nullptr, texels, UINT(w) * 16, 0);
     return true;
 }
 
