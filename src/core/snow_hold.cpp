@@ -138,4 +138,19 @@ bool at(const Map& m, float x, float z, Place& out) {
     return true;
 }
 
+Stand standOf(float y, float byCells, bool inside, const Place* drawn) {
+    Stand s{inside ? byCells - y : 0.0f, std::fabs(byCells - y)};
+    if (drawn && drawn->ground) {
+        const float byDrawn = drawn->height - y;
+        s.over = inside ? std::min(s.over, byDrawn) : byDrawn;
+        if (!inside) s.off = std::fabs(byDrawn);
+    }
+    return s;
+}
+
+float roofShare(float over) {
+    const float t = std::clamp((over - 10.0f) / 8.0f, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 }  // namespace uagfx::snowhold

@@ -4553,23 +4553,39 @@ float treeCrown(float3 w) {
 // neighbours', its corners' heights and holds; colorKey the cells across | down << 16 (0: none bound), alphaTest and
 // fogEnable twice the cell the world's 0 lies at, footprint a unit in cells. x: how much of the snow the ground holds
 // by its slope, y: whether what stands at the height y is that ground (1; a model over it, a wall's face, off the
-// grid: 0 - farther off, at z, its height less exact), z: how much of a makers' black pit it is
-float3 snowHeld(float2 xz, float y, float z) {
+// grid: 0 - farther off, at z, its height less exact), z: how much of a makers' black pit it is; 3.0.27-beta.52: w its
+// height there (1e5: none known)
+float4 snowHeld(float2 xz, float y, float z) {
     int2 cells = int2(colorKey & 0xFFFFu, colorKey >> 16);
     float2 at = xz * footprint + float2(alphaTest, fogEnable) * 0.5;
     int2 cell = int2(floor(at));
-    if (any(cell < 0) || any(cell >= cells)) return float3(1.0, 0.0, 0.0);
+    if (any(cell < 0) || any(cell >= cells)) return float4(1.0, 0.0, 0.0, 1e5);
     float2 f = at - float2(cell);
     float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
     float4 texel = tex0.Load(int3(cell, 0));
     float4 steps = floor(texel / 256.0);
     float4 low = texel - steps * 256.0;
-    if (steps.x >= 64000.0) return float3(1.0, 0.0, dot(low, weigh) / 127.0);  // no ground there: the land past it
+    if (steps.x >= 64000.0) return float4(1.0, 0.0, dot(low, weigh) / 127.0, 1e5);  // no ground: the land past it
     float4 pits = step(127.5, low);
     float4 h = steps / 8.0;
     float range = max(max(h.x, h.y), max(h.z, h.w)) - min(min(h.x, h.y), min(h.z, h.w));
-    float off = abs(dot(h, weigh) - y) / (3.0 + 0.3 * range + 0.004 * z);
-    return float3(dot(low - pits * 128.0, weigh) / 127.0, 1.0 - smoothstep(1.0, 1.6, off), dot(pits, weigh));
+    float height = dot(h, weigh);
+    float off = abs(height - y) / (3.0 + 0.3 * range + 0.004 * z);
+    return float4(dot(low - pits * 128.0, weigh) / 127.0, 1.0 - smoothstep(1.0, 1.6, off), dot(pits, weigh), height);
+}
+
+// 3.0.27-beta.52 (F100; core/snow_hold standOf): how the point at the height y (up is -y, the far bend taken back)
+// stands to the ground under it - x how far over it (a roof), y how far from it either way (what lies on the ground).
+// byCells: the ground by our own .gat cells, `inside` false: past them, the nearest one's on their edge; drawn: the
+// ground as it is drawn there (snowHeld's w). A neighbour's cliff over our edge's level was a roof, white facet by
+// facet
+float2 standOf(float y, float byCells, bool inside, float drawn) {
+    float over = inside ? byCells - y : 0.0, off = abs(byCells - y);
+    if (drawn < 8000.0) {
+        over = inside ? min(over, drawn - y) : drawn - y;
+        if (!inside) off = abs(drawn - y);
+    }
+    return float2(over, off);
 }
 
 // an octave of the snow's ragged edge on a slope: waves 1 / `often` units long, down the slope too; none where a pixel
@@ -4623,6 +4639,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
     // sourceClamp.xy the cells across and down). Each texel's road mark taken apart from its tread before the four
     // round the point are blended
     float tread = 0.0, road = 0.0, cellY = 0.0;
+    bool inCells = false;  // 3.0.27-beta.52: over our own cells (cellY past them the nearest one's on their edge)
     uint ways = uint(max(twinY, 0.0) + 0.5);
     if (twinY > 0.0) {
         float2 cell = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5;
@@ -4636,7 +4653,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         marks -= floor(marks * 0.25) * 4.0;  // 3.0.25-beta.17: the soft edge's (roadSoftAt) off
         float4 roads = step(1.5, marks);
         float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-        float inside = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? 1.0 : 0.0;
+        inCells = all(c0 >= int2(-1, -1)) && all(c0 <= most);
+        float inside = inCells ? 1.0 : 0.0;
         tread = dot(marks - 2.0 * roads, weigh) * inside;
         road = dot(roads, weigh) * inside;
         cellY = dot(float4(s00.y, s10.y, s01.y, s11.y), weigh);
@@ -4667,11 +4685,15 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // and the neighbours' the snow by what it holds there (snowHeld: its corners' mean slopes, eased between
         // them), its edge ragged, none on faces all but upright; the flat ground as it was; far off, where the depth
         // knows no slopes, all of it. The season's grass whatever the ground's slope
-        float upSnow = up, upGrass = up, inPit = 0.0;
+        float upSnow = up, upGrass = up, inPit = 0.0, drawnY = 1e5;
+        // the point's height on the land as it lies: the far bend's drop (its from targetSize.x, its k by the axes' y
+        // targetSize.y; 0 none) taken back (core own_ground::unbentHeight)
+        float pastBend = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);
+        float levelY = w.y - targetSize.y * pastBend * pastBend;
         if (colorKey != 0u) {
-            float pastFrom = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);  // the far bend taken back
-            float3 held = snowHeld(w.xz, w.y - targetSize.y * pastFrom * pastFrom, v.z);
+            float4 held = snowHeld(w.xz, levelY, v.z);
             inPit = held.z;
+            drawnY = held.w;
             upGrass = max(up, held.y);
             float past = smoothstep(0.85, 1.0, v.z / farZ);
             float slope = max(1.0 - smoothstep(0.95, 0.985, held.x), past) * held.y;
@@ -4686,11 +4708,13 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         }
         float green = saturate((col.g - max(col.r, col.b)) * 6.0);
         // on what faces up within a few units of the ground's height alone (not a crown or a roof over a path)
-        float onGround = twinY > 0.0 ? 1.0 - smoothstep(4.0, 10.0, abs(w.y - cellY)) : 0.0;
+        // 3.0.27-beta.52 (F100): past our cells by the neighbours' ground as it is drawn (standOf), a roof too
+        float2 stand = standOf(levelY, cellY, inCells, drawnY);
+        float onGround = twinY > 0.0 ? 1.0 - smoothstep(4.0, 10.0, stand.y) : 0.0;
         // 3.0.25-beta.6 (the seasons page's 20): a roof - well over the ground (up along -y) - takes the snow on its
         // steeper slopes too (to 70 degrees; a wall none); its edges against what lies beyond (a jump in the depth)
         // a soft darker line under the snow
-        float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, cellY - w.y) * saturate(sourceClamp.w) : 0.0;
+        float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, stand.x) * saturate(sourceClamp.w) : 0.0;
         float snowUp = max(upSnow, smoothstep(0.3, 0.6, abs(nw.y)) * roof);
         float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
                      (max(v.z, 1.0) * float(apart));
@@ -4867,10 +4891,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
             // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
             // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land green past some way off, white with
-            // [view3d] world_bend 0): the line measured on the far land as it lies - the bend's drop (its from
-            // targetSize.x, its k by the axes' y targetSize.y; 0 none) taken back (core own_ground::unbentHeight)
-            float pastBend = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);
-            cover *= 1.0 - saturate(w.y - targetSize.y * pastBend * pastBend - sourceRect.y + 1.0);
+            // [view3d] world_bend 0): the line measured on the far land as it lies (levelY)
+            cover *= 1.0 - saturate(levelY - sourceRect.y + 1.0);
             // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): none on Lutie's tree - its own painted snow
             float crown = treeCrown(w);
             cover *= 1.0 - crown;
