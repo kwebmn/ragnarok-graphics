@@ -52,6 +52,7 @@ class Context {
 public:
     static Context& get();
     void lock() { EnterCriticalSection(&cs_); }
+    bool tryLock() { return TryEnterCriticalSection(&cs_) != FALSE; }  // 3.0.27-beta.50: not held by another thread now
     void unlock() { LeaveCriticalSection(&cs_); }
     // 3.0.24-beta.151: whether this thread is inside one of the driver's DirectDraw calls (holds the lock) - a
     // game's lock is never waited for there (win/resource_lock; R-STGQE9)

@@ -119,6 +119,7 @@ std::vector<uint32_t> g_frameIds;
 size_t g_told = 0;
 uint32_t g_ours = 0, g_oursFrames = 0, g_keptBlended = 0, g_moved = 0;
 uint32_t g_lateTextures = 0, g_lateNodes = 0;  // 3.0.20-beta.74: pictures sent at their node's capture, for the log
+uint32_t g_loaderInside = 0;  // 3.0.27-beta.50: captures that found another thread inside the driver, for the log
 using MatrixFn = void(__attribute__((thiscall)) *)(float* out, const void* local, const void* parent);
 constexpr uint32_t kNodeMatrix = 0x409720, kNodeLocal = 0xB4, kNodeChildren = 0xAC;
 // a texture of the game's with its own alpha (CTexture +0x10 format 1, A4R4G4B4): its faces go to the game's blended
@@ -407,8 +408,26 @@ bool animated(uintptr_t node, bool* alike = nullptr) {
     return moves;
 }
 
+// 3.0.27-beta.50: the driver's lock for a capture, as its every DirectDraw call has it. The game draws a model outside
+// them all - while, at a map's start, the thread it loads the map's models on makes their textures inside them: the two
+// wrote their messages to the renderer into one buffer (win/gpu/remote.cpp Message). Nothing of the game's is called or
+// waited for under it (win/resource_lock: the loader may hold the game's lock and wait for ours)
+class InDriver {
+public:
+    InDriver() {
+        Context& c = Context::get();
+        if (c.tryLock()) return;
+        ++g_loaderInside;
+        c.lock();
+    }
+    ~InDriver() { Context::get().unlock(); }
+    InDriver(const InDriver&) = delete;
+    InDriver& operator=(const InDriver&) = delete;
+};
+
 void capture(uintptr_t node, bool flipped, const float* parent, const float* points, const float* matrix, int count,
              bool moving = false) {
+    const InDriver inside;
     const uintptr_t view = view3dwin::lastView(), mesh = at<uint32_t>(node + mc::kNodeMesh);
     if (!view || !mesh || !points || !matrix) return;
     const uint32_t vertices = at<uint32_t>(mesh + kMeshVertexCount), faces = at<uint32_t>(mesh + mc::kMeshFaces);
@@ -949,6 +968,11 @@ void frame() {
                  "with several keys all alike), %u of them moving - their own vertices, placed by the frame's "
                  "matrices (%u of them hung on a moving one)", g_sentNodes, g_sentFaces, g_alike, g_animated, g_under);
     g_sentNodes = g_sentFaces = g_animated = g_under = g_alike = 0;
+    if (g_loaderInside)  // 3.0.27-beta.50
+        LOG_INFO("models: %u of the captures waited for another thread inside the driver - the game loading the map's "
+                 "models makes their textures meanwhile (before 3.0.27-beta.50 the two could write one message to the "
+                 "renderer together: a model refused, or a texture its card's driver died of)", g_loaderInside);
+    g_loaderInside = 0;
     if (g_lateTextures)  // 3.0.20-beta.74
         LOG_INFO("models: %u pictures of %u nodes were not with the renderer yet at their capture - sent then (before "
                  "3.0.20-beta.74 only a draw of the game's own sent one: a picture whose faces were turned away or "

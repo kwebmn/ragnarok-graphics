@@ -107,6 +107,7 @@ void ownColours(const void* image, const void* palette, int cellW, int cellH) {
 // its own (SprImg + 8, a CTexture whose surface is one of ours) and the effect draws from it, not from the sprite
 // cache - the renderer learns which texture is which frame.
 void noteObjectTextures(uint32_t sprite, objects::File file) {
+    const Guard guard;  // 3.0.27-beta.50: the game's own code, outside its DirectDraw calls (model_census InDriver)
     gpu::Renderer* renderer = Context::get().renderer;
     const uint32_t list = sprite + sprite_exe::kRgbaImages;
     if (!renderer || !readable(list, 8)) return;

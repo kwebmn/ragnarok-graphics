@@ -46,6 +46,11 @@ public:
     uint32_t maxChunk() const { return out_.maxChunk(); }
     // A small message only if it fits now: false, and nothing sent, when the ring is full (log lines never wait).
     bool trySend(Msg type, const std::vector<uint8_t>& payload);
+    // 3.0.27-beta.50 (core/bridge_outbox.hpp): a message's writing and sending one step for the other threads - their
+    // sends wait from hold() to release(); the same thread may send meanwhile. heldUp(): how often one waited so
+    void hold();
+    void release() { LeaveCriticalSection(&sendLock_); }
+    uint32_t heldUp() const { return heldUp_; }
     // Called while send() waits for room: the driver reads what the renderer sends meanwhile, so that neither waits
     // for the other forever (0.8 review C4).
     void setWhileWaiting(void (*fn)(void*), void* context) {
@@ -97,6 +102,7 @@ private:
     void (*whileWaiting_)(void*) = nullptr;
     void* waitingContext_ = nullptr;
     bool inWhileWaiting_ = false;
+    uint32_t heldUp_ = 0;  // changed inside sendLock_
 };
 
 }  // namespace uagfx::win::bridge

@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 
+#include "core/bridge_outbox.hpp"
 #include "core/bridge_wire.hpp"
 #include "core/game_camera.hpp"
 #include "core/gpu_timing.hpp"
@@ -62,8 +63,12 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
             const int width = rd.i32();
             const int height = rd.i32();
             const int levels = rd.i32();
-            if (rd.ok() && !renderer_.createTextureAs(id, width, height, levels))
+            if (rd.ok() && !uagfx::bridge::textureMakes(width, height, levels)) {  // 3.0.27-beta.50: a damaged message
+                if (refusedTextures_++ < 8)
+                    LOG_ERROR("texture %u: %dx%d, %d levels - no card makes one, refused", id, width, height, levels);
+            } else if (rd.ok() && !renderer_.createTextureAs(id, width, height, levels)) {
                 LOG_ERROR("texture %u (%dx%d, %d levels) not made", id, width, height, levels);
+            }
             break;
         }
         case Msg::ReleaseTexture: renderer_.releaseTexture(rd.u32()); break;

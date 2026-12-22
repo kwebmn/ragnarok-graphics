@@ -43,6 +43,7 @@ private:
     uint32_t timingSent_ = 0;
     bool lostSent_ = false;
     uint32_t refusedNodes_ = 0;  // 3.0.25-beta.29: game models refused, told (eight at most)
+    uint32_t refusedTextures_ = 0;  // 3.0.27-beta.50: textures no card makes, likewise
 };
 
 }  // namespace uagfx::win::bridge
