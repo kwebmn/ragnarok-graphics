@@ -1478,10 +1478,11 @@ void MapWorld::loop() {
                                 pieces.push_back({&nm.g, nm.dx, nm.dz, nm.lift});
                                 pieces.back().light = &nm.light;
                                 pieces.back().left = nm.left.empty() ? nullptr : &nm.left;
+                                pieces.back().pits = nm.pits.empty() ? nullptr : &nm.pits;  // 3.0.27-beta.49
                             }
                             const std::vector<uint8_t> oursLeft = nearring::leftFiller(ours, ourFiller);
                             merged = std::make_unique<nearring::Merged>(nearring::merge(
-                                ours, pieces, &oursHealed, &full, oursLeft.empty() ? nullptr : &oursLeft));
+                                ours, pieces, &oursHealed, &full, oursLeft.empty() ? nullptr : &oursLeft, &own->pits));
                             // 3.0.27-beta.19 (the owner 17.12 «похоже там какаято проблема с высотами и склейкой»:
                             // over gef_fild07 long straight cliffs where two neighbours meet, gef_fild06|08 by y 336):
                             // their seams eased to the middle of them before ours is stitched ([view3d] ease_seams) -

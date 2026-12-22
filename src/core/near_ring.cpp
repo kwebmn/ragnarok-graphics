@@ -208,7 +208,7 @@ std::vector<uint32_t> lightsOf(const gnd::Ground& g) {
 }
 
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed,
-             const gnd::Ground* file, const std::vector<uint8_t>* oursLeft) {
+             const gnd::Ground* file, const std::vector<uint8_t>* oursLeft, const std::vector<uint8_t>* oursPits) {
     Merged m;
     const int w = ours.width, h = ours.height;
     // each piece's first cell in our grid: its middle at ours plus its offset (the game's cells, two a ground cell)
@@ -236,6 +236,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
     m.owner.assign(out.cells.size(), int16_t(-2));  // 3.0.24-beta.94
     m.lent.assign(out.cells.size(), 0);             // 3.0.27-beta.46
     m.left.assign(out.cells.size(), 0);             // 3.0.27-beta.48
+    m.pit.assign(out.cells.size(), 0);              // 3.0.27-beta.49
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
@@ -282,6 +283,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             m.owner[at] = -1;
             if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
             if (oursLeft && from < oursLeft->size() && (*oursLeft)[from] && !m.theirs[at]) m.left[at] = 1;
+            if (oursPits && from < oursPits->size() && (*oursPits)[from] && !m.theirs[at]) m.pit[at] = 1;
             m.lent[at] = from < fileLight.size() && fileLight[from] != ourLight[from] ? 1 : 0;
         }
     for (size_t p = 0; p < pieces.size(); ++p) {
@@ -329,6 +331,7 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                 m.theirs[at] = 1;
                 m.owner[at] = int16_t(p);
                 m.lent[at] = from < was.size() && was[from] != now[from] ? 1 : 0;
+                m.pit[at] = pieces[p].pits && from < pieces[p].pits->size() && (*pieces[p].pits)[from] ? 1 : 0;
             }
     }
     return m;
@@ -522,7 +525,9 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
         size_t cell;
         gnd::Cell c;
         float water[4];  // 3.0.24-beta.87: its corners' water surface, NaN none
+        uint8_t pit;     // 3.0.27-beta.49: its picture a pit's (Merged::pit)
     };
+    const auto pitAt = [&m](size_t cell) { return uint8_t(cell < m.pit.size() ? m.pit[cell] : 0); };
     const float none = std::nanf("");
     std::vector<Fill> fills;  // worked out from the ground as it was, then put in
     for (int y = 0; y < h; ++y)
@@ -539,6 +544,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
             gnd::Cell c;
             c.front = c.right = -1;
             float water[4] = {none, none, none, none};
+            uint8_t pit = 0;
             if (along <= across) {  // between the rows: corner rows down + 1 .. up eased
                 const gnd::Cell &a = g.cells[at(x, down)], &b = g.cells[at(x, up)];
                 const auto share = [&](int row) { return float(row - (down + 1)) / float(up - (down + 1)); };
@@ -547,6 +553,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
                 };
                 c.h[0] = ease(y, 0), c.h[1] = ease(y, 1), c.h[2] = ease(y + 1, 0), c.h[3] = ease(y + 1, 1);
                 c.top = y - down <= up - y ? a.top : b.top;
+                pit = pitAt(at(x, y - down <= up - y ? down : up));
                 const float wa = waterAt ? waterAt(x, down) : none, wb = waterAt ? waterAt(x, up) : none;
                 if (std::isfinite(wa) && std::isfinite(wb))
                     for (int k = 0; k < 4; ++k) water[k] = wa + (wb - wa) * share(y + (k >> 1));
@@ -558,6 +565,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
                 };
                 c.h[0] = ease(x, 0), c.h[1] = ease(x + 1, 0), c.h[2] = ease(x, 1), c.h[3] = ease(x + 1, 1);
                 c.top = x - left <= right - x ? a.top : b.top;
+                pit = pitAt(at(x - left <= right - x ? left : right, y));
                 const float wa = waterAt ? waterAt(left, y) : none, wb = waterAt ? waterAt(right, y) : none;
                 if (std::isfinite(wa) && std::isfinite(wb))
                     for (int k = 0; k < 4; ++k) water[k] = wa + (wb - wa) * share(x + (k & 1));
@@ -566,7 +574,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
             // water laid across): under water across - its ground under that water
             for (int k = 0; k < 4; ++k)
                 if (std::isfinite(water[k])) c.h[k] = std::max(c.h[k], water[k] + kGapUnder);  // up along -y
-            fills.push_back({at(x, y), c, {water[0], water[1], water[2], water[3]}});
+            fills.push_back({at(x, y), c, {water[0], water[1], water[2], water[3]}, pit});
         }
     if (fills.empty()) return 0;
     int cx0 = w, cy0 = h, cx1 = -1, cy1 = -1;  // the cells filled lie within
@@ -733,6 +741,7 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen,
         g.cells[f.cell] = f.c;
         m.theirs[f.cell] = 1;
         m.filled[f.cell] = 1;
+        if (f.cell < m.pit.size()) m.pit[f.cell] = f.pit;
         m.lent[f.cell] = 1;
         if (!waterAt) continue;
         const bool reached = std::isfinite(lakeLevel[i]);
@@ -767,6 +776,7 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::
             continue;
         }
         if (i >= m.theirs.size() || !m.theirs[i] || (i < m.healed.size() && m.healed[i])) continue;  // ours
+        if (i < m.pit.size() && m.pit[i]) continue;  // 3.0.27-beta.49: a chasm, never a water's floor
         const int owner = i < m.owner.size() ? m.owner[i] : -2;
         if (owner >= 0 && !(size_t(owner) < levels.size() && std::isfinite(levels[size_t(owner)]))) continue;
         bool out = false;
