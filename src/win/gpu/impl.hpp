@@ -1928,8 +1928,11 @@ struct Renderer::Impl {
         // 3.0.27-beta.24: the makers' filler left out of the picture (the ring drawn) - left out of the sun's casters
         bool fillerLeftOut = false;
         float lightSun[3] = {0.0f, 0.0f, 0.0f}, lightAmbient = 0.0f, lightStrength = 0.0f;
-        // 3.0.20-beta.80: the game's ground factors its walls' colours were made in (camera::groundFactors)
-        float wallFactors[3] = {1.0f, 1.0f, 1.0f};
+        // 3.0.20-beta.80: the game's ground factors its walls' colours were made in (camera::groundFactors);
+        // 3.0.27-beta.47: and its tops', the neighbours' and the land's
+        float factors[3] = {1.0f, 1.0f, 1.0f};
+        bool factorsMoved = false;  // this picture
+        bool topsTold = false;      // 3.0.27-beta.47: the tops' colours against the file's, in the log once a map
         bool lightPending = false;  // 3.0.4-beta.28: chunks in view still in the light before it moved
         std::vector<float> cornerLight;  // 3.0.4-beta.30: the light at each corner of the cells (cornerLights)
         // 3.0.4-beta.27 (the reuse 0 % in R-35N5QN and later): why a picture was made anew - the camera, the corners'
@@ -2020,6 +2023,8 @@ struct Renderer::Impl {
     own_ground::Bend farBendNow() const;
     void noteOwnGround(const FrameRecord& rec, const DrawCmd& d);
     void flushOwnNotes(LONGLONG* outer);  // 3.0.20-beta.38: the noted ones worked out (outer: the span it is in)
+    void ownFactors();     // 3.0.27-beta.47: the game's ground factors of the moment, the chunks' colours made in them
+    void tellOwnTops();    // 3.0.27-beta.47: the game's corners against the file's, in the log
     // 3.0.24-beta.86 (R-B5URTU's left): the game's ground faces over our edge band (OwnGround::bandCells) flattened in
     // the record's upload (vertexCpu) - found once a picture (bandFaces: their first vertices' byte offsets), the ring
     // drawing that band healed at the ground's own height

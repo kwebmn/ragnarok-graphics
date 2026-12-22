@@ -1,0 +1,70 @@
+#pragma once
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "core/gnd.hpp"
+#include "core/ground_colours.hpp"
+#include "core/near_ring.hpp"
+#include "core/terrain.hpp"
+
+namespace uagfx::ringcolour {
+
+// 3.0.27-beta.47 (TestHD 22.12, gef_fild01's and gef_fild10's west: hard-edged bands of light along the grid on the
+// neighbours' slopes; gef_fild11 by gef_fild10, 72 % of its cells painted by its makers, all drawn plain): the near
+// ring's ground (nearring::Merged) in the game's own light, one map with ours - each corner by the rule of
+// core/ground_colours over the merged grid, lit by our map's sun: smooth over whole ground (kStepLeast apart at most:
+// the seams' eases), its colour the top's of the cell it is the first corner of, whichever map's; past the last of
+// them, where the game has black, the one's beside it. By our edge, at our height there, our own corner's very colour
+// (groundcolours::Corners::land) - no line of light along the seam. Its walls as terrain::wallLight, never black either
+// - the cells' own colours of the merged grid, ARGB, a cell with no top none (0): ours as they are; a neighbour's gone
+// over to ours along our edge within kTintReach cells, two neighbours' to the middle of the two along their seam (the
+// makers painted each map to its edge: patches cut off in a straight line there, as their shadows were - core/
+// ring_light); a healed or filled cell's (Merged::lent) between those of the neighbours' cells round its patch. filler:
+// our grid's cells of the makers' filler (outskirts::fillerCellsOf; null none) - not the healed ones none (0): the
+// land past us is drawn there, no colour of theirs to go over to
+constexpr int kTintReach = 8;
+std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler = nullptr);
+
+class Ring {
+public:
+    // ring: nearring::ringOnly's of m, its steps closed; ours: our map's, null none; seaAt: the level (up along -y) of
+    // the water over a sea's map's cell of the merged grid, NaN none (3.0.24-beta.91, alberta by alb2trea: a sea's bed
+    // the darker the deeper it lies, outskirts::bedShade; a river's as its file has it); filler: tintsOf's
+    Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
+         const terrain::Sun& sun, std::function<float(int x, int y)> seaAt,
+         const std::vector<uint8_t>* filler = nullptr);
+    uint32_t of(int x, int y, terrain::Face face, int corner) const;  // terrain::Colours
+    uint32_t tint(int x, int y, int corner) const;  // a top's before the light, a sea's bed as dark as it is drawn
+
+private:
+    const nearring::Merged& m_;
+    const gnd::Ground& ring_;
+    const groundcolours::Corners* ours_;
+    terrain::Sun sun_;
+    std::function<float(int, int)> seaAt_;
+    std::vector<uint32_t> tints_;  // tintsOf(m)
+    uint32_t tintAt(int gx, int gy) const;  // at a point of the grid
+    long ourCorner(const terrain::Place& at) const;
+    uint32_t shaded(uint32_t colour, const terrain::Place& at) const;
+};
+
+// The ring's corners the land past it begins at (outskirts::Options::ringColour), those by a cell neither the ring's
+// (Merged::covers) nor ours with ground: a corner (our grid) of a height within kRimReach of `height`, the nearest
+constexpr float kRimReach = 10.0f;
+class Rim {
+public:
+    Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours);
+    bool at(int x, int y, float height, uint32_t& tint, uint32_t& colour) const;
+    size_t size() const { return corners_.size(); }
+
+private:
+    struct Corner {
+        int32_t x, y;
+        float h;
+        uint32_t tint, colour;
+    };
+    std::vector<Corner> corners_;  // by y, x
+};
+
+}  // namespace uagfx::ringcolour

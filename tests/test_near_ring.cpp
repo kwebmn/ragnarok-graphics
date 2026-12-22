@@ -209,30 +209,6 @@ TEST(near_ring_lift_of) {
     CHECK(std::fabs(nearring::liftOf(ours, sea, true, 12.0f, true, 20.0f) + 8.0f) < 1e-4f);
 }
 
-// the ring's vertices coloured as the outskirts' are: a grey of their slope's light against flat ground's (127.5 the
-// edge's own) and the corner of this map's edge they lie nearest, how far off in sixteenths of a cell
-TEST(near_ring_shade_like_the_outskirts) {
-    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
-    const gnd::Ground east = flat(20, 20, 0.0f, "grass.bmp", 200);
-    const nearring::Merged m = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
-    const gnd::Ground ring = nearring::ringOnly(m);
-    const terrain::Atlas atlas = terrain::lightmapAtlas(ring);
-    terrain::Mesh mesh = terrain::build(ring, 1, atlas, nullptr, nullptr, nullptr);
-    nearring::moveToOurs(mesh, m, ours);
-    nearring::shadeRing(mesh, ours, terrain::Sun{});
-    bool seen = false;
-    for (const terrain::Vertex& v : mesh.vertices) {
-        const int grey = int(v.color & 0xFFu);
-        CHECK(grey >= 127 && grey <= 128);  // flat: the edge's own light
-        if (std::fabs(v.pos[0] - 150.0f) < 1e-3f && std::fabs(v.pos[2]) < 1e-3f) {
-            seen = true;
-            CHECK_EQ(v.blend & 0xFFFFFFu, uint32_t(10 * 21 + 20));  // the east edge's corner at row 10
-            CHECK_EQ(v.blend >> 24, uint32_t(80));                  // 5 cells off
-        }
-    }
-    CHECK(seen);
-}
-
 // one mesh after another: the batches' and chunks' first vertices and indices moved on, the textures renumbered, the
 // moved one's places shifted
 TEST(near_ring_append_mesh) {
@@ -736,27 +712,6 @@ TEST(near_ring_our_open_cells_at_the_outskirts_height) {
     nearring::nothingAtLand(ring, m, corners);
     for (const float v : ring.cells[1].h) CHECK(std::fabs(v - 49.0f) < 1e-4f);  // the land's
     CHECK(std::fabs(ring.cells[0].h[0] - 50.0f) < 1e-4f);  // ours with ground: the game draws it there
-}
-
-// 3.0.24-beta.91 (the desktop check 29.11, alberta: alb2trea's sea a light cyan field with a straight seam to alberta's
-// dark one - its bed 65 under its water, its own light lightmaps): a sea's map's bed in the ring darker the deeper it
-// lies under its water, as the outskirts' bed (outskirts::bedShade); a land's map's (a river) as it is
-TEST(near_ring_a_sea_maps_bed_dark) {
-    nearring::Merged m;
-    m.g = flat(4, 2, 0.0f, "sand.bmp", 200);
-    m.ox = 0, m.oy = 0, m.ourWidth = 0, m.ourHeight = 0;
-    terrain::Mesh mesh;
-    for (int k = 0; k < 2; ++k) {
-        terrain::Vertex v{};
-        v.pos[0] = k == 0 ? -10.0f : 10.0f;  // the cells x 1 and 2 (our places: the merged grid's middle at 0)
-        v.pos[1] = 60.0f;                    // 60 under the water at 0 (up is -y)
-        v.color = 0xFF808080u;
-        mesh.vertices.push_back(v);
-    }
-    const auto seaAt = [](int x, int) { return x < 2 ? 0.0f : std::nanf(""); };  // the west half a sea's map's
-    nearring::darkenSeaBeds(mesh, m, m.g, seaAt);
-    CHECK((mesh.vertices[0].color & 0xFFu) < 0x40u);   // a sea's bed: dark
-    CHECK((mesh.vertices[1].color & 0xFFu) == 0x80u);  // the other: as it was
 }
 
 // 3.0.27-beta.27 (TestHD 17.12 on .26: thin dark lines along the neighbours' water under the far bend, gone with

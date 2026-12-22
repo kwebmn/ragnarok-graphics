@@ -12,6 +12,7 @@
 #include <algorithm>
 
 #include "core/far_tiles.hpp"
+#include "core/ground_colours.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "test.hpp"
@@ -297,26 +298,172 @@ TEST(outskirts_begin_where_the_ground_ends_not_at_the_maps_rectangle) {
     CHECK(most >= float(o.ring));
 }
 
-// 3.0.20-beta.42: a vertex of the land knows the corner of the ground it lies nearest to and how far off (its
-// `blend`: the corner's number row by row of width + 1 in the low 24 bits, the distance in sixteenths of a cell, 255
-// at most, in the high 8) - the renderer gives it that corner's colour as the game draws it, going over to the map's
-// mean a few cells on (beta.30 took the colour at the rectangle's edge: the filler's grey, half the ground's light)
-TEST(outskirts_vertices_know_their_corner_of_the_ground) {
-    const gnd::Ground g = ringedOf(1);
-    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
-    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, outskirts::Options{});
-    int atEdge = 0, far = 0;
+namespace {
+
+// 16 x 16 cells of one picture, each its own surface in #C0C0C0: flat at -20 but its three east columns, rising to
+// the east - and one cell of its east edge painted by its makers
+gnd::Ground slopedOf() {
+    gnd::Ground g = groundOf();
+    g.surfaces.clear();
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) {
+            gnd::Surface s;
+            s.texture = 0;
+            s.color = x == 15 && y == 5 ? 0xFF804020u : 0xFFC0C0C0u;
+            gnd::Cell& c = g.cells[size_t(y) * 16 + size_t(x)];
+            c.top = int32_t(g.surfaces.size());
+            for (int k = 0; k < 4; ++k) c.h[k] = -20.0f - 5.0f * float(std::max(0, x + (k & 1) - 13));
+            g.surfaces.push_back(s);
+        }
+    return g;
+}
+
+terrain::Sun sunLow() {  // from the west, its light another in each channel
+    const float diffuse[3] = {0.6f, 0.5f, 0.4f}, ambient[3] = {0.2f, 0.2f, 0.3f};
+    terrain::Sun s;
+    s.way[0] = 0.6f, s.way[1] = 0.8f, s.way[2] = 0.0f;
+    std::copy(diffuse, diffuse + 3, s.diffuse);
+    std::copy(ambient, ambient + 3, s.ambient);
+    return s;
+}
+
+int channelOf(uint32_t c, int k) { return int((c >> (16 - 8 * k)) & 0xFFu); }
+
+}  // namespace
+
+// 3.0.27-beta.47 (TestHD 22.12, cmd_fild08's and Hugel's edges: a band of another light along our own edge - the
+// corner's colour as the game lights it, times the land's own slope's light once more; before: 3.0.20-beta.42 the
+// corner's in the vertices' `blend`, the renderer's to multiply): the land's vertices in full colours - by our ground
+// the very colour it ends in (groundcolours::Corners::land), past it that corner's tint going over to the map's mean
+// within kTintFade cells, in the light of the land's own slope, every channel its own
+TEST(outskirts_begin_in_the_grounds_own_light) {
+    const gnd::Ground g = slopedOf();
+    const terrain::Sun sun = sunLow();
+    outskirts::Options o;
+    o.relief = false;
+    const groundcolours::Corners own =
+        groundcolours::cornersOf(g, sun, outskirts::fillerCellsOf(g, o), std::nanf(""));
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), sun, o);
+    CHECK(own.land.size() == 17 * 17);
+    if (own.land.size() != 17 * 17) return;
+    std::set<std::pair<int, int>> rim;
+    int flat = 0, off = 0;
+    const float into[3] = {0.0f, 1.0f, 0.0f};
+    const uint32_t far = terrain::lit(own.mean, sun, into);
     for (const terrain::Vertex& v : m.vertices) {
-        const uint32_t corner = v.blend & 0xFFFFFFu, sixteenths = v.blend >> 24;
-        const int i = int(corner % 17u), j = int(corner / 17u);
-        CHECK(i >= 1 && i <= 15 && j >= 1 && j <= 15);  // a corner of the ground (its cells 1..14)
-        const float cx = v.pos[0] / g.zoom + 8.0f, cy = v.pos[2] / g.zoom + 8.0f;
-        const float d = std::hypot(cx - float(i), cy - float(j));
-        if (d < 15.9f) CHECK(std::fabs(float(sixteenths) / 16.0f - d) < 0.1f);
-        else CHECK(sixteenths == 255u);
-        atEdge += d < 0.01f ? 1 : 0, far += sixteenths == 255u ? 1 : 0;
+        const int i = int(std::lround(v.pos[0] / g.zoom + 8.0f)), j = int(std::lround(v.pos[2] / g.zoom + 8.0f));
+        const float d = std::hypot(float(std::max({0, i - 16, -i})), float(std::max({0, j - 16, -j})));
+        CHECK_EQ(v.color >> 24, 0xFFu);
+        if (d == 0.0f) {
+            rim.insert({i, j});
+            CHECK_EQ(v.color, own.land[size_t(j) * 17 + size_t(i)]);
+        } else if (d >= 61.0f) {  // settled: flat
+            ++flat;
+            for (int k = 0; k < 3; ++k) CHECK(std::abs(channelOf(v.color, k) - channelOf(far, k)) <= 1);
+        }
+        if (j == 5 && i > 16 && i < 20) {  // off the painted cell: its red share less and less, the mean's grey by 4
+            ++off;
+            const float red = float(channelOf(v.color, 0)) / float(channelOf(v.color, 2));
+            const float light[3] = {-v.normal[0], -v.normal[1], -v.normal[2]};
+            float rgb[3];
+            terrain::lightOf(sun, light, rgb);
+            const uint32_t tint = groundcolours::easedTint(0xFF804020u, own.mean, float(i - 16));
+            const float want = float(channelOf(tint, 0)) * rgb[0] / (float(channelOf(tint, 2)) * rgb[2]);
+            CHECK(std::fabs(red - want) < 0.1f);
+        }
     }
-    CHECK(atEdge > 0 && far > 0);
+    CHECK_EQ(rim.size(), size_t(64));  // every corner of the outline
+    CHECK(flat > 0 && off >= 3);
+    // the table given: the same
+    o.light = &own;
+    const terrain::Mesh given = outskirts::build(g, terrain::lightmapAtlas(g), sun, o);
+    CHECK(given.vertices.size() == m.vertices.size());
+    for (size_t k = 0; k < m.vertices.size() && k < given.vertices.size(); ++k)
+        CHECK_EQ(given.vertices[k].color, m.vertices[k].color);
+}
+
+// and by the near ring's edge in the ring's (Options::ringColour: its corner's tint and its very colour, told by the
+// corner's place and the land's height there; none near that height: the land's own)
+TEST(outskirts_begin_in_the_rings_own_light) {
+    const gnd::Ground g = slopedOf();
+    const terrain::Sun sun = sunLow();
+    outskirts::Options o;
+    o.relief = false;
+    o.covered = [](int x, int y) { return x >= -12 && x < 0 && y >= 0 && y < 16; };  // a neighbour to the west
+    o.ringHeight = [](int, int) { return -20.0f; };
+    int asked = 0;
+    o.ringColour = [&asked](int x, int y, float height, uint32_t& tint, uint32_t& colour) {
+        ++asked;
+        CHECK(x >= -12 && x <= 0 && y >= 0 && y <= 16);  // its corners alone
+        CHECK(std::fabs(height + 20.0f) < 1.0f);
+        if (y == 16) return false;  // its north edge: water, say
+        tint = 0xFF208060u, colour = 0xFF103020u;
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), sun, o);
+    CHECK(asked > 0);
+    int west = 0, south = 0, north = 0, near = 0, far = 0;
+    for (const terrain::Vertex& v : m.vertices) {
+        const int i = int(std::lround(v.pos[0] / g.zoom + 8.0f)), j = int(std::lround(v.pos[2] / g.zoom + 8.0f));
+        const float green = float(channelOf(v.color, 1)) / float(channelOf(v.color, 0));
+        const float grey = (0.2f + 0.5f * 0.8f) / (0.2f + 0.6f * 0.8f);  // of the map's mean, flat
+        const bool ringsWest = i == -12 && j > 0 && j < 16, ringsSouth = j == 0 && i > -12 && i < 0;
+        west += ringsWest ? 1 : 0, south += ringsSouth ? 1 : 0;
+        if (ringsWest || ringsSouth) CHECK_EQ(v.color, 0xFF103020u);
+        const bool watery = j == 16 && i > -8 && i < -4, past = i == -17 && j == 8;
+        north += watery ? 1 : 0, far += past ? 1 : 0;
+        if (watery || past) CHECK(std::fabs(green - grey) < 0.05f);
+        if (i == -14 && j == 8) {  // half the way over
+            ++near;
+            CHECK(green > 1.3f * grey && green < 4.0f * grey);
+        }
+    }
+    CHECK(west > 0 && south > 0 && north > 0 && near > 0 && far > 0);
+}
+
+// cmd_fild07's west edge (the census of 22.12: its last cells under the water healed - the ring draws them - in full
+// light, the land past them from its first corner at two fifths): by a corner of the ring's own the land begins in its
+// colour at our very edge too; and a river's bed as light as its makers have it goes over into the land's dark one
+// within kTintFade cells, not in one
+TEST(outskirts_begin_in_the_rings_own_light_under_the_water) {
+    gnd::Ground g = slopedOf();
+    for (gnd::Cell& c : g.cells)
+        for (float& h : c.h) h = 0.0f;
+    outskirts::Options o;
+    o.relief = false, o.water = true, o.waterLevel = -20.0f;  // all of it 20 under
+    // a neighbour to the west, our first two columns healed
+    o.covered = [](int x, int y) { return x >= -12 && x < 2 && y >= 0 && y < 16; };
+    o.ringHeight = [](int, int) { return 0.0f; };
+    o.ringColour = [](int, int, float, uint32_t& tint, uint32_t& colour) {
+        tint = 0xFFFFFFFFu, colour = 0xFFF0F0F0u;
+        return true;
+    };
+    terrain::Sun plain;
+    std::fill(plain.ambient, plain.ambient + 3, 1.0f), std::fill(plain.diffuse, plain.diffuse + 3, 0.0f);
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), plain, o);
+    int edge = 0;
+    float past[6] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+    for (const terrain::Vertex& v : m.vertices) {
+        const int i = int(std::lround(v.pos[0] / g.zoom + 8.0f)), j = int(std::lround(v.pos[2] / g.zoom + 8.0f));
+        if (j == 0 && (i == 0 || i == 1)) {
+            ++edge;
+            CHECK_EQ(v.color, 0xFFF0F0F0u);
+        }
+        if (i == -6 && j <= 0 && j > -6) past[-j] = float(channelOf(v.color, 1));
+    }
+    CHECK(edge > 0);
+    CHECK_EQ(past[0], 240.0f);
+    int seen = 0;
+    float before = 255.0f;
+    for (int k = 1; k < 6; ++k) {
+        if (past[k] < 0.0f) continue;  // no corner of the land's there
+        ++seen;
+        CHECK(past[k] <= before + 0.5f);
+        before = past[k];
+        if (k >= 4) CHECK(past[k] < 150.0f);  // its own dark bed
+        if (k <= 2) CHECK(past[k] > 150.0f);  // half the way
+    }
+    CHECK(seen >= 3);
 }
 
 // 3.0.20-beta.42: a map its makers hung in the sky (yuno, gonryun: nine tenths and more of its outer band of cells
@@ -632,6 +779,33 @@ TEST(outskirts_a_dark_wet_filler_and_no_ground_teach_nothing) {
     CHECK(!f[size_t(20 * 50 + 2)] && !f[size_t(25 * 50 + 25)]);  // the land; the same filler deep in the map
 }
 
+// 3.0.27-beta.47: what has no ground inside a map told by what is drawn there - open to the outside the land lies in
+// it (kNoGround), closed round by the ground nothing does (kHole: the corners by it stay the game's black); through
+// the makers' filler too, as the land goes
+TEST(outskirts_a_hole_the_ground_closes_round_apart) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = 50;
+    g.cells.assign(size_t(50 * 50), g.cells[5]);  // the land: a.bmp at -20
+    g.textures.push_back("BLACK.BMP");
+    gnd::Surface filler = g.surfaces[0];
+    filler.texture = 2;
+    g.surfaces.push_back(filler);  // 2
+    const auto cell = [&g](int x, int y) -> gnd::Cell& { return g.cells[size_t(y * 50 + x)]; };
+    cell(20, 20).top = cell(21, 20).top = -1;  // the ground round it
+    for (int x = 0; x < 6; ++x) cell(x, 30).top = -1;  // open to the west edge
+    cell(6, 30).top = 2;   // the filler goes on from there
+    cell(7, 30).top = -1;  // and past it none again
+    const std::vector<uint8_t> f = outskirts::fillerCellsOf(g, outskirts::Options{});
+    CHECK_EQ(f.size(), size_t(50 * 50));
+    if (f.size() != size_t(50 * 50)) return;
+    CHECK_EQ(int(f[size_t(20 * 50 + 20)]), int(outskirts::kHole));
+    CHECK_EQ(int(f[size_t(20 * 50 + 21)]), int(outskirts::kHole));
+    CHECK_EQ(int(f[size_t(30 * 50 + 3)]), int(outskirts::kNoGround));
+    CHECK_EQ(int(f[size_t(30 * 50 + 6)]), 1);
+    CHECK_EQ(int(f[size_t(30 * 50 + 7)]), int(outskirts::kNoGround));
+    CHECK_EQ(int(f[size_t(20 * 50 + 22)]), 0);
+}
+
 // 3.0.24-beta.61 (the near ring): the land left out where a neighbouring map lies (Options::covered, the cells round the
 // map in its own grid) - its chunks there gone, the others as they were
 TEST(outskirts_left_out_where_a_neighbour_lies) {
@@ -922,7 +1096,7 @@ TEST(outskirts_the_far_maps_ground_taken) {
     const float own = outskirts::heightAt(g, none, 115.0f, 8.0f);
     CHECK(std::fabs(outskirts::heightAt(g, o, 115.0f, 8.0f) - (own + (-200.0f - own) * 0.5f)) < 1e-2f);
     CHECK(std::fabs(outskirts::heightAt(g, o, 200.0f, 8.0f) - outskirts::heightAt(g, none, 200.0f, 8.0f)) < 1e-4f);
-    // a vertex deep in theirs half as bright as there unlit by them (127.5: the edge's own light)
+    // a vertex deep in theirs half as bright as there unlit by them
     const terrain::Atlas atlas = terrain::lightmapAtlas(g);
     const terrain::Mesh lit = outskirts::build(g, atlas, terrain::Sun{}, o);
     const terrain::Mesh plain = outskirts::build(g, atlas, terrain::Sun{}, none);
@@ -957,12 +1131,12 @@ TEST(outskirts_the_seas_bed_dark_under_the_water) {
         // the bed west of the map, 15 under (the chunks' skirts and the ground's curtains hang under their own land)
         if (cx < -2.0f && v.pos[1] > o.waterLevel + 14.0f && v.pos[1] < o.waterLevel + 16.0f) {
             ++deep;
-            CHECK(grey <= int(127.5f * outskirts::bedShade(v.pos[1] - o.waterLevel) * 2.0f + 1.0f));
-            CHECK(grey < 60);
+            // by its depth, or no darker than the map's own bed by its edge (its lightmap: 100 of 255)
+            CHECK(grey <= int(255.0f * std::max(outskirts::bedShade(v.pos[1] - o.waterLevel), 100.0f / 255.0f) + 1.0f));
         }
         if (v.pos[1] < o.waterLevel - 5.0f) {
             ++dry;
-            CHECK(grey >= 44);  // the dry land as lit as it was (its slopes 0.35 of the flat's at the least)
+            CHECK(grey >= 76);  // the dry land lit (its darkest slope by the light all round, 0.3)
         }
     }
     CHECK(deep > 0 && dry > 0);
@@ -1010,7 +1184,7 @@ TEST(outskirts_the_seas_bed_no_darker_than_the_maps_own_by_its_edge) {
     CHECK(darkStats.under > 0 && darkStats.raised == 0);
     CHECK(lit > 0 && lit == dark);
     CHECK(litGrey > 3.0 * darkGrey);           // by a lit bed: as lit as it, not beta.83's near black
-    CHECK(darkGrey < 127.5 * 2.0 * 0.23 + 1);  // by a black one: beta.83's dark as before
+    CHECK(darkGrey < 255.0 * 0.23 + 1);  // by a black one: beta.83's dark as before
 }
 
 // 3.0.24-beta.83: and under a next map's own water (outskirts::FarPoint::water) - darker by its depth there

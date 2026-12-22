@@ -1,0 +1,42 @@
+#pragma once
+#include <cstdint>
+#include <vector>
+
+#include "core/gnd.hpp"
+#include "core/terrain.hpp"
+
+namespace uagfx::groundcolours {
+
+// 3.0.27-beta.47 (TestHD 22.12: hard-edged bands of light along the grid on the neighbours' slopes by gef_fild01's and
+// gef_fild10's seams; a near-black pit in the land past cmd_fild08's north edge): the light uaRO.exe gives the tops of
+// its ground (FUN_004E4190), worked out from the map's file - for the ground the game never draws: the neighbours', the
+// land past the edges, our own not in its sight yet.
+// - a top's corner takes the unit normals, into the ground, of the triangles that meet at that point of the grid (two a
+//   cell: its corners 0 1 2 and 1 3 2) - of the up to four cells round it whose own corner there stands at the very
+//   same height -, summed and made one long: smooth over whole ground, an edge at a step;
+// - its colour is the TOP's surface's of the cell that point is the FIRST corner of (corner 0 its own cell's, 1 the
+//   one's to the right, 2 the next row's, 3 the one's across), lit by that normal (terrain::lit); where there is no
+//   such cell, or it has no top, nothing - BLACK: a map's last row and column end dark, so does the ground by a hole.
+// the first of them, a top's at its corner k (0-3) of cell (x, y): corners `apart` or nearer in height are one (the
+// game: 0, the very same); a cell with no top: straight into the ground
+void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[3]);
+
+// The colours of a map's corners, (width + 1) x (height + 1) row by row, ARGB (alpha 255); empty for a ground not whole
+struct Corners {
+    std::vector<uint32_t> game;  // as the game draws them (before its factors of the moment, own_ground::byFactors)
+    // as the land goes on past the ground: the game's where a cell of the land owns the corner or a hole the ground
+    // closes round does; else - the makers' filler, no ground, past the last row and column - the colour of the land's
+    // cell beside it lit by that cell's own corner; further off the nearest one's colour eased to the mean
+    std::vector<uint32_t> land;
+    std::vector<uint32_t> tint;  // the land's colour there before the light: never 0
+    std::vector<float> at;       // the height of the land's cell's corner `land` is lit at (NaN: no land's cell there)
+    // the land's cells' colours' mean: of its dry ones, of those under the map's water (the one for both where there
+    // are none of the other)
+    uint32_t mean = 0xFFFFFFFFu, meanUnder = 0xFFFFFFFFu;
+};
+constexpr float kTintFade = 4.0f;  // cells off the ground the land's tint is the mean by
+uint32_t easedTint(uint32_t tint, uint32_t mean, float cells);
+// filler: outskirts::fillerCellsOf's; waterLevel: the map's (up along -y), NaN none
+Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vector<uint8_t>& filler, float waterLevel);
+
+}  // namespace uagfx::groundcolours

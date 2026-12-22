@@ -104,6 +104,9 @@ bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float z
 // far corners, and the ring's land by the edge took it from there. The filler's (Shading::noteFiller) at the first
 // corner of a cell of `filler`, else the land's (Shading::note); 3.0.27-beta.45: from a cell of the filler (`ofFiller`)
 // the filler's where no cell of the land owns the corner, none where one does (its own to teach); off the map none
+// 3.0.27-beta.47 (cmd_fild08's north edge, TestHD 22.12: a near-black pit of the land past the ground's last row): past
+// the last row and column, and by a cell with no ground the land lies in (outskirts::kNoGround), the game has black -
+// the filler's too, not the land's to go on with; by a hole the ground closes round (kHole) it stays the land's own
 enum class Colours : uint8_t { None, Land, Filler };
 Colours coloursOf(const std::vector<uint8_t>& filler, int width, int height, float zoom, bool ofFiller, float x,
                   float z);
@@ -215,7 +218,6 @@ int channelsApart(uint32_t a, uint32_t b);
 
 // The game's own colours of its ground, learnt from its draws: each cell corner's vertex colour (the colour the game
 // lights its ground with) and the fog of this frame (the specular's alpha by the view depth)
-constexpr float kLandBlend = 4.0f;  // 3.0.20-beta.42: cells off the ground the land's colour is the map's mean by
 
 // 3.0.20-beta.38 (the owner's «6,7,8,9», 9 - the frame's work on more threads): a part of a frame's fog vertices of the
 // game's ground (its notes worked out on the frame's threads) - added to the shading's in their order (Shading::fogOf)
@@ -229,26 +231,28 @@ struct FogSums {
 class Shading {
 public:
     void reset(int width, int height, float zoom);  // a map's cells, its corners all unseen
-    // 3.0.27-beta.24 (cmd_fild08: past the black line a soft dark one - the corners by the filler took the map's mean):
-    // `filler` (width x height, 1 a cell of the makers' filler - OwnGround::fillerCells) - a corner no cell of the land
-    // teaches (its own cell the filler's, as coloursOf tells it) read as the nearest one taught, eased to the
-    // mean over kLandBlend cells (landColour, diffuseAt); its changes told for those reading it too (takeChanged)
-    // 3.0.27-beta.44: a cell with no ground at all (outskirts::kNoGround) teaches none either
-    void setLand(const std::vector<uint8_t>& filler);
+    // 3.0.27-beta.47: the corners' colours worked out from the map's file (groundcolours::cornersOf: `game`, `land`,
+    // both (width + 1) x (height + 1); another size: none) - a corner the game has not drawn yet takes them by the
+    // factors of the moment (before: the mean of those seen - the ground's far half in one colour, patches of the day's
+    // in the night), so does one it draws alike (kAlike a channel): the factors move, all of them move together, the
+    // ones out of the game's sight too. One it draws another way is the game's own, as ever
+    void setFile(std::vector<uint32_t> game, std::vector<uint32_t> land);
+    void setFactors(const float factors[3]);  // camera::groundFactors
     // a vertex of the game's ground at (x, z) in the file's places: its corner's colour. 3.0.4-beta.15: `own` - the
     // cell's first corner (its least x and z): its colour the corner's; any other only fills a corner not seen yet
-    // (the game colours a corner in each cell round it, and taken in turn it changed four times a picture)
+    // (the game colours a corner in each cell round it, and taken in turn it changed four times a picture).
+    // 3.0.27-beta.47: the file's known - its own cell's alone
     void note(float x, float z, uint32_t diffuse, bool own);
     // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: a labyrinth's rooms fade into the black round them in the game, on our
     // own ground they stood lit up to a hard edge): the game's own colour at a corner the filler's cell owns (or one
     // past the last row that no cell does), kept apart - our cells take it while no land is drawn past the edges
-    // (setLandShown false, as a map begins), the land's by setLand while it is. landColour, the mean and seen() never
+    // (setLandShown false, as a map begins), the file's `land` while it is. landColour, the mean and seen() never
     void noteFiller(float x, float z, uint32_t diffuse, bool own);
     void setLandShown(bool shown);
     // 3.0.24-beta.77: the corner at (x, z) noted already, or none there - another cell's note of it changes nothing
     bool taken(float x, float z) const;
     uint32_t seen() const { return seen_; }  // the corners noted so far
-    // between the four corners round (x, z); one not seen yet takes the mean of those seen (none: white)
+    // between the four corners round (x, z); one not seen yet: the file's; none told: the mean of those seen (white)
     uint32_t diffuseAt(float x, float z) const;
     void beginFrame();
     void fog(float zd, uint32_t specular);  // a vertex of the game's ground this frame: its depth and its specular
@@ -261,13 +265,17 @@ public:
     float fogB() const { return fogB_; }
     uint32_t specularRgb() const { return specularRgb_; }
     uint32_t meanColour() const { return mean(); }  // 3.0.17-beta.19: the corners seen, for the log (none: white)
-    // 3.0.20-beta.42 (the audit of the horizon): the colour of the land past the ground (core/outskirts.hpp) by the
-    // corner of the ground it lies nearest to (its number row by row of width + 1) and how far off (cells): the
-    // corner's own as the game draws it where the land begins, the mean of the corners seen from kLandBlend cells on
-    uint32_t landColour(uint32_t corner, float cells) const;
+    // 3.0.22-beta.22: the colour of a pit's wall (core/pit_walls) by its floor's corner (row by row of width + 1)
+    uint32_t landColour(uint32_t corner) const;
+    // 3.0.27-beta.47: the proof on the players' maps, for the log - the land's corners the game has drawn, each told
+    // once, how many of them alike with the file's, and the first apart: "x,y: the game's ..., the file's ..."
+    unsigned fileSeen() const { return fileSeen_; }
+    unsigned fileAlike() const { return fileAlike_; }
+    const std::string& fileApart() const { return fileApart_; }
+    static constexpr int kAlike = 2;
     // 3.0.4-beta.12: the corners given another colour since the last call (index j * (width + 1) + i, in the order
-    // seen) - the renderer makes the colours round them again; mean: the mean the unseen ones take moved by more than
-    // a little (all to make again)
+    // seen) - the renderer makes the colours round them again; mean: the mean the unseen ones take (no file told) moved
+    // by more than a little (all to make again)
     // 3.0.27-beta.45: dark - the filler's corners our own cells take another colour at (noteFiller, setLandShown); the
     // land past the edges reads none of them
     void takeChanged(std::vector<uint32_t>& corners, bool& mean, std::vector<uint32_t>& dark);
@@ -281,16 +289,20 @@ private:
     uint32_t toldMean_ = 0xFFFFFFFFu;
     int width_ = 0, height_ = 0;
     float zoom_ = 1.0f;
-    std::vector<uint32_t> corners_;  // (width + 1) x (height + 1), ARGB; 0 not seen
-    // 3.0.27-beta.24 (setLand): each corner's nearest corner the land teaches (itself if it is one; kNoCorner none
-    // reached) and how many cells off it (255 at most); empty when not told
-    std::vector<uint32_t> from_;
-    std::vector<uint8_t> apart_;
-    std::vector<uint8_t> source_;  // a corner others read (takeChanged looks for those reading it only then)
+    std::vector<uint32_t> corners_;  // (width + 1) x (height + 1), ARGB: as the game drew them last; 0 not seen
+    std::vector<uint32_t> drawn_;    // 3.0.27-beta.47: what our own cells take there (settled); 0 not known: the mean
+    std::vector<uint32_t> game_, land_;  // 3.0.27-beta.47 (setFile): both empty or as corners_
+    std::vector<uint8_t> state_;         // a corner's kFiled .. kTold
+    static constexpr uint8_t kFiled = 1, kFillerFiled = 2, kTold = 4;  // drawn as the file's, told in the check
+    uint32_t settled(size_t at) const;
+    float factors_[3] = {1.0f, 1.0f, 1.0f};
+    unsigned fileSeen_ = 0, fileAlike_ = 0;
+    std::string fileApart_;
+    bool alike(const std::vector<uint32_t>& file, size_t at, uint32_t colour) const;
     std::vector<uint32_t> filler_;  // 3.0.27-beta.45 (noteFiller): as corners_, 0 not seen; empty when none was noted
     std::vector<uint32_t> fillerChanged_;
     bool landShown_ = false;
-    uint32_t cornerAt(size_t at, uint32_t mean) const;  // its own, else its nearest taught one's eased, else the mean
+    uint32_t cornerAt(size_t at, uint32_t mean) const;
     uint64_t sum_[4] = {0, 0, 0, 0};  // of the corners seen, by channel
     uint32_t seen_ = 0;
     double n_ = 0, sz_ = 0, sa_ = 0, szz_ = 0, sza_ = 0;  // the frame's fog: least squares of alpha on depth

@@ -1,0 +1,201 @@
+// 3.0.27-beta.47 (core/ground_colours): the light the game gives the tops of its ground (uaRO.exe FUN_004E4190), worked
+// out from the map's file - for the neighbours' ground, the land past the edges and our own corners not drawn yet
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <vector>
+
+#include "core/gnd.hpp"
+#include "core/ground_colours.hpp"
+#include "core/outskirts.hpp"
+#include "core/terrain.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+
+namespace {
+
+// a w x h ground, each cell a surface of its own (white) of one picture, its corners by their place
+template <class Height>
+gnd::Ground groundBy(int w, int h, const Height& height) {
+    gnd::Ground g;
+    g.width = w, g.height = h, g.zoom = 10.0f;
+    g.textures = {"grass.bmp"};
+    g.lightmaps.resize(1);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            gnd::Surface s;
+            s.texture = 0;
+            gnd::Cell c;
+            c.top = int32_t(g.surfaces.size());
+            for (int k = 0; k < 4; ++k) c.h[k] = height(x + (k & 1), y + (k >> 1));
+            g.surfaces.push_back(s);
+            g.cells.push_back(c);
+        }
+    return g;
+}
+
+gnd::Cell& cellOf(gnd::Ground& g, int x, int y) { return g.cells[size_t(y) * size_t(g.width) + size_t(x)]; }
+uint32_t& tintOf(gnd::Ground& g, int x, int y) { return g.surfaces[size_t(cellOf(g, x, y).top)].color; }
+
+bool near3(const float n[3], float x, float y, float z) {
+    return std::fabs(n[0] - x) < 1e-4f && std::fabs(n[1] - y) < 1e-4f && std::fabs(n[2] - z) < 1e-4f;
+}
+
+terrain::Sun sunHalf() {  // its light down and to the east: a slope rising to the east the brighter
+    const float diffuse[3] = {0.6f, 0.6f, 0.6f}, ambient[3] = {0.2f, 0.2f, 0.2f};
+    terrain::Sun s;
+    s.way[0] = 0.6f, s.way[1] = 0.8f, s.way[2] = 0.0f;
+    std::copy(diffuse, diffuse + 3, s.diffuse);
+    std::copy(ambient, ambient + 3, s.ambient);
+    return s;
+}
+
+const float kNone = std::nanf("");
+
+}  // namespace
+
+// a top's corner: the unit normals (into the ground) of the triangles that meet there - 0 1 2 and 1 3 2 of each cell -
+// summed over the cells whose own corner there stands at the same height
+TEST(ground_colours_a_corner_shared_by_the_cells_at_its_height) {
+    // flat to x = 1, then a slope up to the east at 45 degrees (up is -y)
+    const gnd::Ground g = groundBy(3, 2, [](int x, int) { return x > 1 ? -10.0f * float(x - 1) : 0.0f; });
+    float out[3];
+    groundcolours::normalOf(g, 0, 0, 0, 0.0f, out);
+    CHECK(near3(out, 0.0f, 1.0f, 0.0f));  // the flat's own
+    groundcolours::normalOf(g, 2, 0, 1, 0.0f, out);
+    const float s = std::sqrt(0.5f);
+    CHECK(near3(out, s, s, 0.0f));  // the slope's own: into the ground, to the east
+    // the corner between them on the map's south edge: both triangles of the flat's meet there, one of the slope's
+    float x = s, y = 2.0f + s;
+    float l = std::hypot(x, y);
+    groundcolours::normalOf(g, 0, 0, 1, 0.0f, out);
+    CHECK(near3(out, x / l, y / l, 0.0f));
+    groundcolours::normalOf(g, 1, 0, 0, 0.0f, out);
+    CHECK(near3(out, x / l, y / l, 0.0f));  // from the slope's cell the very same: no edge of light there
+    // inside the map three of each cell pair's: 2 + 1 of the flat's, 1 + 2 of the slope's
+    x = 3.0f * s, y = 3.0f + 3.0f * s, l = std::hypot(x, y);
+    groundcolours::normalOf(g, 1, 1, 0, 0.0f, out);
+    CHECK(near3(out, x / l, y / l, 0.0f));
+    // a cell with no top: straight into the ground
+    gnd::Ground open = g;
+    cellOf(open, 2, 0).top = -1;
+    groundcolours::normalOf(open, 2, 0, 0, 0.0f, out);
+    CHECK(near3(out, 0.0f, 1.0f, 0.0f));
+    groundcolours::normalOf(open, 1, 0, 1, 0.0f, out);  // and no part of its neighbours'
+    CHECK(near3(out, s, s, 0.0f));
+}
+
+// a step between two cells: each its own light - the game's own rule is the very same height; the near ring's, moved
+// along its seams, `apart` (heights this near are one)
+TEST(ground_colours_a_step_parts_the_light) {
+    gnd::Ground g = groundBy(2, 1, [](int x, int) { return x > 1 ? -10.0f : 0.0f; });
+    const float s = std::sqrt(0.5f);
+    for (float& h : cellOf(g, 1, 0).h) h -= 0.01f;  // the slope's cell lifted by a hair
+    float out[3];
+    groundcolours::normalOf(g, 0, 0, 1, 0.0f, out);
+    CHECK(near3(out, 0.0f, 1.0f, 0.0f));
+    groundcolours::normalOf(g, 1, 0, 0, 0.0f, out);
+    CHECK(near3(out, s, s, 0.0f));
+    groundcolours::normalOf(g, 1, 0, 0, 0.02f, out);
+    CHECK(out[1] > s + 0.05f);  // one height: the flat's in it
+}
+
+// its colour: the TOP's of the cell the grid point is the FIRST corner of, whichever cell is drawn; none with a top
+// there - black (the last row and column, a cell by a hole)
+TEST(ground_colours_a_corners_colour_by_the_cell_it_is_first_of) {
+    gnd::Ground g = groundBy(3, 2, [](int x, int) { return x > 1 ? -10.0f * float(x - 1) : 0.0f; });
+    tintOf(g, 0, 0) = 0xFF804020u, tintOf(g, 1, 0) = 0xFF406080u, tintOf(g, 1, 1) = 0xFFC0A080u;
+    const terrain::Sun sun = sunHalf();
+    const std::vector<uint8_t> filler = outskirts::fillerCellsOf(g, outskirts::Options{});
+    const groundcolours::Corners c = groundcolours::cornersOf(g, sun, filler, kNone);
+    CHECK(c.game.size() == 4 * 3 && c.land.size() == 4 * 3 && c.tint.size() == 4 * 3);
+    if (c.game.size() != 4 * 3 || c.land.size() != 4 * 3 || c.tint.size() != 4 * 3) return;
+    float into[3];
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 3; ++x) {
+            groundcolours::normalOf(g, x, y, 0, 0.0f, into);
+            CHECK_EQ(c.game[size_t(y * 4 + x)], terrain::lit(tintOf(g, x, y), sun, into));
+            CHECK_EQ(c.land[size_t(y * 4 + x)], c.game[size_t(y * 4 + x)]);  // the land's own: the same
+            CHECK_EQ(c.tint[size_t(y * 4 + x)], tintOf(g, x, y));
+        }
+    // the last column and row: the game's black - the land's as the cell beside them, lit by its own corner there
+    CHECK_EQ(c.game[0 * 4 + 3], 0xFF000000u);
+    CHECK_EQ(c.game[2 * 4 + 1], 0xFF000000u);
+    groundcolours::normalOf(g, 2, 0, 1, 0.0f, into);
+    CHECK_EQ(c.land[0 * 4 + 3], terrain::lit(0xFFFFFFFFu, sun, into));
+    groundcolours::normalOf(g, 1, 1, 2, 0.0f, into);
+    CHECK_EQ(c.land[2 * 4 + 1], terrain::lit(0xFFC0A080u, sun, into));
+    CHECK_EQ(c.tint[2 * 4 + 1], 0xFFC0A080u);
+    CHECK(std::fabs(c.at[0 * 4 + 3] - -20.0f) < 1e-5f);  // the height that light is at
+}
+
+// the makers' filler and what has no ground: the game's own colour there kept apart from the land's - the land's cell
+// beside it; past those the nearest one's, eased to the land's mean over kTintFade cells; a hole the ground closes
+// round black in both (nothing is drawn there)
+TEST(ground_colours_the_land_goes_on_past_the_makers_filler) {
+    gnd::Ground g = groundBy(16, 1, [](int, int) { return 0.0f; });
+    g.textures.push_back("BLACK.BMP");
+    for (int x = 0; x < 16; ++x) tintOf(g, x, 0) = x < 8 ? 0xFF808080u : 0xFF000000u;
+    tintOf(g, 0, 0) = tintOf(g, 1, 0) = 0xFF202020u;  // the land's mean under its edge's
+    for (int x = 8; x < 16; ++x) g.surfaces[size_t(cellOf(g, x, 0).top)].texture = 1;
+    const terrain::Sun sun = sunHalf();
+    const std::vector<uint8_t> filler = outskirts::fillerCellsOf(g, outskirts::Options{});
+    CHECK(filler[7] == 0 && filler[8] == 1 && filler[15] == 1);
+    const groundcolours::Corners c = groundcolours::cornersOf(g, sun, filler, kNone);
+    if (c.land.size() != 17 * 2) {
+        CHECK(false);
+        return;
+    }
+    const float flat[3] = {0.0f, 1.0f, 0.0f};
+    const auto level = [](uint32_t v) { return int(v & 0xFFu); };
+    const int mean = level(c.mean);
+    CHECK(mean == (0x20 * 2 + 0x80 * 6) / 8);
+    CHECK_EQ(c.game[8], 0xFF000000u);  // the filler's first corner: the game's black
+    CHECK_EQ(c.land[8], terrain::lit(0xFF808080u, sun, flat));  // the land's: as the cell beside it
+    CHECK_EQ(c.tint[8], 0xFF808080u);
+    CHECK(level(c.tint[9]) < 0x80 && level(c.tint[9]) > level(c.tint[10]) && level(c.tint[10]) > mean);
+    CHECK(std::abs(level(c.tint[12]) - mean) <= 1 && std::abs(level(c.tint[16]) - mean) <= 1);
+    CHECK_EQ(c.land[12], terrain::lit(c.tint[12], sun, flat));
+    // the height: of the land's cells' corners alone (the near ring meets ours by it)
+    CHECK(c.at[7] == 0.0f && c.at[8] == 0.0f && std::isnan(c.at[9]) && std::isnan(c.at[16]));
+
+    // a hole in the middle of a ground: its corner black for the land too, the cells round it not left without a tint
+    gnd::Ground holed = groundBy(5, 5, [](int, int) { return 0.0f; });
+    cellOf(holed, 2, 2).top = -1;
+    const std::vector<uint8_t> kinds = outskirts::fillerCellsOf(holed, outskirts::Options{});
+    const groundcolours::Corners r = groundcolours::cornersOf(holed, sun, kinds, kNone);
+    if (r.land.size() != 36) {
+        CHECK(false);
+        return;
+    }
+    CHECK_EQ(r.game[2 * 6 + 2], 0xFF000000u);
+    CHECK_EQ(r.land[2 * 6 + 2], 0xFF000000u);
+    CHECK_EQ(r.tint[2 * 6 + 2], 0xFFFFFFFFu);
+    CHECK_EQ(r.land[2 * 6 + 3], terrain::lit(0xFFFFFFFFu, sun, flat));
+    // the same open to the edge: the land lies in it, lit
+    gnd::Ground open = holed;
+    cellOf(open, 2, 1).top = cellOf(open, 2, 0).top = -1;
+    const groundcolours::Corners o =
+        groundcolours::cornersOf(open, sun, outskirts::fillerCellsOf(open, outskirts::Options{}), kNone);
+    CHECK_EQ(o.game[2 * 6 + 2], 0xFF000000u);
+    CHECK_EQ(o.land[2 * 6 + 2], terrain::lit(0xFFFFFFFFu, sun, flat));
+}
+
+// the means the land goes over to: of the dry land's cells and of those under the map's water apart (a gorge painted
+// near black under its river darkened all the land round gef_fild07)
+TEST(ground_colours_the_dry_lands_mean_and_the_beds) {
+    gnd::Ground g = groundBy(8, 2, [](int x, int) { return x > 4 ? 30.0f : 0.0f; });
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 8; ++x) tintOf(g, x, y) = x < 4 ? 0xFFE0C0A0u : 0xFF202020u;
+    const std::vector<uint8_t> filler = outskirts::fillerCellsOf(g, outskirts::Options{});
+    const groundcolours::Corners c = groundcolours::cornersOf(g, sunHalf(), filler, 10.0f);
+    CHECK_EQ(c.mean, 0xFFE0C0A0u);
+    CHECK_EQ(c.meanUnder, 0xFF202020u);
+    // no water, or none of one kind: the one mean for both
+    const groundcolours::Corners dry = groundcolours::cornersOf(g, sunHalf(), filler, kNone);
+    CHECK_EQ(dry.mean, dry.meanUnder);
+    CHECK((dry.mean & 0xFFu) == (0xA0u + 0x20u) / 2u);
+    // not a whole ground: nothing
+    CHECK(groundcolours::cornersOf(gnd::Ground{}, sunHalf(), {}, kNone).game.empty());
+}

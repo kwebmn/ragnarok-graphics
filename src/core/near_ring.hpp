@@ -222,15 +222,6 @@ terrain::Mesh bandWaterOf(const gnd::Ground& file, const gnd::Ground& healed, co
 float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surface);
 // A mesh built of the merged ground (terrain::build: its middle at 0) moved so that this map's middle is at 0
 void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
-// The ring's vertices coloured as core/outskirts colours its land (the renderer's ownColours, the third mesh): a grey
-// of their slope's light by the map's sun against flat ground's (127.5 the edge's own), and in `blend` the corner of
-// this map's edge they lie nearest with how far off in sixteenths of a cell
-void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun);
-// 3.0.24-beta.91 (the desktop check 29.11, alberta: alb2trea's sea light cyan by alberta's dark one): the ring's
-// vertices (our places, moveToOurs's) under a sea's map's water - seaAt (the merged grid's cell: its water's level,
-// lifted; NaN none, or not a sea's map) - darker the deeper (outskirts::bedShade)
-void darkenSeaBeds(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours,
-                   const std::function<float(int x, int y)>& seaAt);
 // A copy of `g` whose cells with no ground lie 20 units under its water at `level` (the first surface's): an open sea
 // laid by terrain::water over them too. 3.0.27-beta.43 (the census 22.12: every sea's map of the 74 rings has a cell
 // or up to three of no ground at its edge, 1100 of them by dry land - a canal along gef_fild01's seam): the open

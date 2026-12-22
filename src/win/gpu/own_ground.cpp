@@ -31,6 +31,8 @@ constexpr int kAtlasStrip = 256;                    // the lightmaps' rows a pie
 // i7-8700 (R-N6FC5V); 3.0.19-beta.20: core own_ground::fineDepthOf (the 3D view from 150, R-K2JPUU)
 constexpr int kRelitAPicture = 8;  // 3.0.4-beta.28: chunks made again a picture when the hills' light moved
 constexpr unsigned kWallsChecked = 32;  // 3.0.7-beta.3: the game's walls seen before the log tells how many are alike
+constexpr unsigned kTopsChecked = 1000;  // 3.0.27-beta.47: likewise the corners of its tops
+constexpr float kFactorsJump = 0.1f;     // 3.0.27-beta.47: the game's ground factors moved so far at once - no fade
 // 3.0.20-beta.23: the own ground's vertices put up on the card a picture (2 MB of them, their blends)
 constexpr uint32_t kGroundPiece = 65536;
 constexpr uint32_t kModelsColourPiece = 131072;
@@ -230,7 +232,9 @@ bool Renderer::Impl::prepareOwnGround() {
         dropOwnGround();
         o.serial = g->serial;
         o.shading.reset(g->width, g->height, g->zoom);
-        o.shading.setLand(g->fillerCells);  // 3.0.27-beta.24: past the filler's rim the land's colour, not the mean
+        // 3.0.27-beta.47: its corners in the light the game gives them, by the map's file - till the game draws them
+        o.shading.setFile(g->cornersGame, g->cornersLand);
+        o.topsTold = false;
         o.notesSeenAt = 0;  // 3.0.24-beta.77: all of its cells noted till its corners are seen
         o.wallCheck.reset(g->width, g->height, g->zoom);  // 3.0.7-beta.3
         o.wallApartDraw.clear();
@@ -618,6 +622,38 @@ void Renderer::Impl::dropBand(const FrameRecord& rec) {
     }
 }
 
+// 3.0.20-beta.80 (the owner: «засветление стен» - «иногда случается, иногда нет»): the factors the game draws its
+// ground with (camera::groundFactors) moved - the night coming, a dungeon's own: the walls made again in them, a few
+// chunks a picture as in a moved light; 3.0.27-beta.47: and all else worked out from the maps' files - the corners the
+// game has not drawn (Shading::setFactors), the neighbours' ground, the land; all at once where they jumped
+void Renderer::Impl::ownFactors() {
+    OwnState& o = ownState;
+    float now[3];
+    camera::groundFactors(now);
+    float most = 0.0f;
+    for (int k = 0; k < 3; ++k) most = std::max(most, std::fabs(now[k] - o.factors[k]));
+    o.factorsMoved = most > 0.004f;
+    if (!o.factorsMoved) return;
+    std::copy(now, now + 3, o.factors);
+    o.shading.setFactors(now);
+    for (std::vector<uint8_t>& f : o.fresh)
+        for (uint8_t& c : f) c = c && most < kFactorsJump ? uint8_t(2) : uint8_t(0);
+}
+
+// 3.0.27-beta.47: the light worked out from the maps' files (core/ground_colours) proven on the players' maps - the
+// corners the game has drawn against ours, in the log once kTopsChecked of the map's are seen
+void Renderer::Impl::tellOwnTops() {
+    OwnState& o = ownState;
+    const OwnGround* g = o.topsTold ? nullptr : mapWorld.ownGround();
+    if (!g || g->serial != o.serial || o.shading.fileSeen() < kTopsChecked) return;
+    o.topsTold = true;
+    const std::string& apart = o.shading.fileApart();
+    LOG_INFO("own ground: %s's tops - %u corners of the game's seen, %u lit as the file's (a channel %d apart at "
+             "most)%s%s",
+             g->map.c_str(), o.shading.fileSeen(), o.shading.fileAlike(), own_ground::Shading::kAlike,
+             apart.empty() ? "" : "; first apart: ", apart.c_str());
+}
+
 // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): a wall of the game's ground - its colour against the light
 // the own ground gives it (terrain::wallLight); in the log once kWallsChecked walls of the map's are seen
 void Renderer::Impl::noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w) {
@@ -712,17 +748,20 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
         const terrain::Batch& bt = mesh.batches[b];
         for (uint32_t v = bt.firstVertex; v < bt.firstVertex + bt.vertexCount; ++v) {
             const terrain::Vertex& tv = mesh.vertices[v];
-            if (job.which == 2) {  // 3.0.20-beta.30: the outskirts - the edge's colour times their own slope's light
-                // 3.0.20-beta.42 (the audit): the colour of the ground's corner it lies nearest to where the land
-                // begins, the map's mean a few cells on (Shading::landColour; the vertex's blend names the corner) -
-                // not the colour at the map's rectangle: a filler cell's grey there darkened the land to the horizon
-                const uint32_t edge = o.shading.landColour(tv.blend & 0xFFFFFFu, float(tv.blend >> 24) / 16.0f);
-                // 3.0.27-beta.46: a soft picture's as much as the land says (its own alpha)
-                uint32_t c = (bt.layer == terrain::kSoft ? tv.color : edge) & 0xFF000000u;
+            // 3.0.27-beta.47 (TestHD 22.12: bands of another light on the neighbours' slopes and along our edge): the
+            // neighbours' ground and the land past the edges - the game's own light on them worked out as the map was
+            // read (core/ring_colour, core/outskirts; before: the edge's colour times their slope's against the flat's,
+            // the light laid twice), in the factors of the moment; a soft picture's alpha its own
+            if (job.which == 2 && !g->pitWalls) {
+                colours[v] = own_ground::byFactors(tv.color, o.factors);
+                continue;
+            }
+            if (job.which == 2) {  // 3.0.22-beta.22: a pit's wall - its floor's corner's times its own light
+                const uint32_t floor = o.shading.landColour(tv.blend & 0xFFFFFFu);
+                uint32_t c = floor & 0xFF000000u;
                 for (int part = 0; part < 3; ++part) {
-                    // 3.0.24-beta.92: each channel its own (the next maps' colour; grey elsewhere: all alike)
                     const float slope = float((tv.color >> (part * 8)) & 0xFFu) / 127.5f;
-                    const float channel = float((edge >> (part * 8)) & 0xFF) * slope;
+                    const float channel = float((floor >> (part * 8)) & 0xFF) * slope;
                     c |= uint32_t(std::clamp(int(channel + 0.5f), 0, 255)) << (part * 8);
                 }
                 colours[v] = c;
@@ -734,7 +773,7 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
             // game's own corners' colours
             const bool wall = terrain::isWall(tv);
             uint32_t c =
-                wall ? own_ground::byFactors(tv.color, o.wallFactors) : o.shading.diffuseAt(tv.pos[0], tv.pos[2]);
+                wall ? own_ground::byFactors(tv.color, o.factors) : o.shading.diffuseAt(tv.pos[0], tv.pos[2]);
             if (o.lightOn && !wall) {  // 3.0.4-beta.26: the smooth hills' light; 3.0.4-beta.30 the corners' between
                 const float light =
                     own_ground::lightAt(o.cornerLight, g->width, g->height, g->zoom, tv.pos[0], tv.pos[2]);
@@ -883,6 +922,7 @@ bool Renderer::Impl::drawOwnGround() {
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     farBend = farBendNow();  // 3.0.24-beta.78: this picture's bend of the far land
+    ownFactors();            // before the notes: the file's colours in them told from the game's own
     flushOwnNotes(&cpuPartTicks[kCpuOwnGround]);  // 3.0.20-beta.38: the game's ground noted so far, worked out
     o.shading.fit();
     // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
@@ -895,6 +935,7 @@ bool Renderer::Impl::drawOwnGround() {
     // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: the rooms' edges cut hard): the game's own dark at the filler's corners
     // while no land lies past them
     o.shading.setLandShown(outskirts && !g->pitWalls);
+    tellOwnTops();
     // the corners the game gave another colour: the chunks round them made again
     bool meanMoved = false;
     o.shading.takeChanged(o.changed, meanMoved, o.changedDark);
@@ -912,8 +953,8 @@ bool Renderer::Impl::drawOwnGround() {
     if (meanMoved) {
         for (std::vector<uint8_t>& f : o.fresh) std::fill(f.begin(), f.end(), uint8_t(0));
     } else {
-        // 3.0.20-beta.42: a corner of the ground's edge the land past it takes its colour from - the land's chunks
-        // made again, a few a picture (as in a moved light)
+        // a corner of the floor a pit's wall takes its colour from - the walls' chunks made again, a few a picture (as
+        // in a moved light)
         bool edgeChanged = false;
         for (uint32_t c : o.changed) edgeChanged = edgeChanged || (c < g->edgeCorners.size() && g->edgeCorners[c]);
         if (edgeChanged)
@@ -962,20 +1003,6 @@ bool Renderer::Impl::drawOwnGround() {
         for (std::vector<uint8_t>& f : o.fresh)
             for (uint8_t& c : f) c = c ? uint8_t(2) : uint8_t(0);
     }
-    // 3.0.20-beta.80 (the owner: «засветление стен» - «иногда случается, иногда нет»): the factors the game draws its
-    // ground with moved (the night coming, a dungeon's own) - the walls made again in them, a few chunks a picture as
-    // in a moved light
-    {
-        float factors[3];
-        camera::groundFactors(factors);
-        bool moved = false;
-        for (int k = 0; k < 3; ++k) moved = moved || std::fabs(factors[k] - o.wallFactors[k]) > 0.004f;
-        if (moved) {
-            std::copy(factors, factors + 3, o.wallFactors);
-            for (std::vector<uint8_t>& f : o.fresh)
-                for (uint8_t& c : f) c = c ? uint8_t(2) : uint8_t(0);
-        }
-    }
     const bool blends = effects.groundSeams && mapOutdoors;  // outdoors, as the game's ground's seams (seamsWanted)
     // 3.0.4-beta.15: the record of the last picture again when nothing it was made of changed
     // 3.0.20-beta.23 (the owner's «берем», item 1): the own ground from the card once all of it is up there - a piece
@@ -1005,7 +1032,8 @@ bool Renderer::Impl::drawOwnGround() {
     now.outskirts = outskirts;        // 3.0.27-beta.17: the ring's switches likewise
     now.valid = true;
     // 3.0.4-beta.32 (R-Q3W727): the models' colours learnt anew at most every kModelsColoursEvery pictures
-    const bool same = o.made.valid && !meanMoved && !lightMoved && !o.lightPending && o.changed.empty() &&
+    const bool same = o.made.valid && !meanMoved && !lightMoved && !o.factorsMoved && !o.lightPending &&
+                      o.changed.empty() &&
                       o.changedDark.empty() &&
                       std::memcmp(o.made.view, now.view, sizeof now.view) == 0 && o.made.width == now.width &&
                       o.made.height == now.height && o.made.serial == now.serial && o.made.blends == now.blends &&
@@ -1021,7 +1049,7 @@ bool Renderer::Impl::drawOwnGround() {
         const int why = std::memcmp(o.made.view, now.view, sizeof now.view) != 0 ? 0
                         : !o.changed.empty() || !o.changedDark.empty()        ? 1
                         : meanMoved                                           ? 2
-                        : lightMoved                                          ? 3
+                        : lightMoved || o.factorsMoved                        ? 3
                         : o.made.fog[0] != now.fog[0] || o.made.fog[1] != now.fog[1] ? 4
                         : !(o.made.like == now.like)                          ? 5
                         : o.made.matched != now.matched                       ? 6

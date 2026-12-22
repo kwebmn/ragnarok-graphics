@@ -20,8 +20,10 @@
 #include "core/full_colour.hpp"
 #include "core/gnd.hpp"
 #include "core/grf/grf.hpp"
+#include "core/ground_colours.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
+#include "core/ring_colour.hpp"
 #include "core/ring_light.hpp"
 #include "core/ring_water.hpp"
 #include "core/outdoors.hpp"
@@ -2035,6 +2037,12 @@ void MapWorld::loop() {
                     const terrain::Sun sun = w.lightKnown ? terrain::sunOf(w.lightLongitude, w.lightLatitude,
                                                                            w.lightDiffuse, w.lightAmbient)
                                                           : terrain::Sun{};
+                    // 3.0.27-beta.47 (TestHD 22.12: the bands of light by the seams, the dark pit of the land by
+                    // cmd_fild08's river): the ground's corners in the same light, by the file - ours till the game
+                    // draws them, the neighbours' ground and the land past the edges begin in them
+                    const float ourLevel = w.waterKnown ? w.waterLevel : std::nanf("");
+                    groundcolours::Corners corners =
+                        groundcolours::cornersOf(full, sun, own->fillerCells, ourLevel);
                     // (3.0.24-beta.62: for the near ring alone the plain one - ours drawn past the sight only)
                     own->mesh = terrain::build(full, own->nearOnly ? 1 : sizeof(void*) == 8 ? 3 : 2, own->atlas, laid,
                                                &resting, &sun);
@@ -2245,17 +2253,9 @@ void MapWorld::loop() {
                                 return tile;
                             };
                         }
-                        outskirts::BedStats bed;  // 3.0.25-beta.33 (hugel's rim): for the log
-                        ring.bedStats = &bed;
-                        own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
-                        ring.bedStats = nullptr;
-                        ring.farTile = nullptr;  // its pictures and sources this block's alone
-                        if (farGround && farTexturesWanted)
-                            LOG_INFO("far textures: %s - %zu chunks over the next maps in their own pictures (%zu KB), "
-                                     "baked in %llu ms from %zu of theirs read in %llu ms (%zu maps)",
-                                     name.c_str(), farTiles, farTileBytes / 1024,
-                                     static_cast<unsigned long long>(farBakeMs), farPictures.size(),
-                                     static_cast<unsigned long long>(farReadMs), farSources.size());
+                        ring.light = &corners;  // 3.0.27-beta.47: the land begins in the ground's own light
+                        terrain::Mesh ringMesh;
+                        std::unique_ptr<ringcolour::Rim> ringRim;  // 3.0.27-beta.47: and in the ring's by its edge
                         if (merged) {
                             // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river): the ring's nothing at the
                             // outskirts' height - its walls to it end at the land past the ring, not at the editor's 0
@@ -2286,13 +2286,10 @@ void MapWorld::loop() {
                                 LOG_INFO("near ring: %s - %zu steps between cells closed by walls (gaps one saw the "
                                          "sky through)",
                                          name.c_str(), closed);
-                            terrain::Mesh ringMesh = terrain::build(ringGround, 1, own->atlas, nullptr, nullptr, &sun);
-                            nearring::moveToOurs(ringMesh, *merged, full);
-                            nearring::shadeRing(ringMesh, full, sun);
                             // 3.0.24-beta.91 (alberta: alb2trea's sea light cyan by alberta's dark one): a sea's map's
                             // bed darker the deeper under its water, as the outskirts' (a river's as the game has it)
                             const nearring::Merged& sm = *merged;
-                            nearring::darkenSeaBeds(ringMesh, sm, full, [&](int x, int y) {
+                            const auto seaAt = [&](int x, int y) {
                                 const float none = std::nanf("");
                                 if (x < 0 || y < 0 || x >= sm.g.width || y >= sm.g.height) return none;
                                 const size_t at = size_t(y) * size_t(sm.g.width) + size_t(x);
@@ -2302,7 +2299,34 @@ void MapWorld::loop() {
                                 float mean = 0.0f;  // 3.0.27-beta.43: its surface there (NaN: no water)
                                 for (size_t c = 0; c < 4; ++c) mean += ringWaters.surface[at * 4 + c] * 0.25f;
                                 return mean;
-                            });
+                            };
+                            // 3.0.27-beta.47: the neighbours' ground in the game's own light, one map with ours
+                            // (core/ring_colour)
+                            const ringcolour::Ring colours(sm, ringGround, &corners, sun, seaAt, &own->fillerCells);
+                            ringMesh = terrain::build(ringGround, 1, own->atlas, nullptr, nullptr, &sun,
+                                                      [&colours](int x, int y, terrain::Face face, int corner) {
+                                                          return colours.of(x, y, face, corner);
+                                                      });
+                            nearring::moveToOurs(ringMesh, sm, full);
+                            ringRim = std::make_unique<ringcolour::Rim>(sm, ringGround, colours);
+                            ring.ringColour = [&ringRim](int x, int y, float height, uint32_t& tint,
+                                                         uint32_t& colour) {
+                                return ringRim->at(x, y, height, tint, colour);
+                            };
+                        }
+                        outskirts::BedStats bed;  // 3.0.25-beta.33 (hugel's rim): for the log
+                        ring.bedStats = &bed;
+                        own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
+                        ring.bedStats = nullptr;
+                        ring.farTile = nullptr;  // its pictures and sources this block's alone
+                        ring.light = nullptr, ring.ringColour = nullptr;
+                        if (farGround && farTexturesWanted)
+                            LOG_INFO("far textures: %s - %zu chunks over the next maps in their own pictures (%zu KB), "
+                                     "baked in %llu ms from %zu of theirs read in %llu ms (%zu maps)",
+                                     name.c_str(), farTiles, farTileBytes / 1024,
+                                     static_cast<unsigned long long>(farBakeMs), farPictures.size(),
+                                     static_cast<unsigned long long>(farReadMs), farSources.size());
+                        if (merged) {
                             const size_t nearCells = ringMesh.vertices.size() / 4;
                             own->ringChunks = ringMesh.chunks.size();  // 3.0.24-beta.96 ([view3d] hide_part)
                             nearring::appendMesh(ringMesh, own->outskirts, {});
@@ -2338,13 +2362,20 @@ void MapWorld::loop() {
                                 own->outskirts = std::move(raised);
                                 own->seaFrame.clear();
                                 own->pitWalls = true;
+                                own->edgeCorners.assign(size_t(full.width + 1) * size_t(full.height + 1), 0);
+                                for (const terrain::Vertex& v : own->outskirts.vertices) {
+                                    const uint32_t corner = v.blend & 0xFFFFFFu;
+                                    if (corner < own->edgeCorners.size()) own->edgeCorners[corner] = 1;
+                                }
+                                // 3.0.27-beta.47: no land past a room's edges - the void round it a hole of its own:
+                                // its corners' dark the floor's and the walls' over them, as in the game
+                                for (uint8_t& kind : own->fillerCells)
+                                    if (kind == outskirts::kNoGround) kind = outskirts::kHole;
+                                corners = groundcolours::cornersOf(full, sun, own->fillerCells, ourLevel);
                             }
                         }
-                        own->edgeCorners.assign(size_t(full.width + 1) * size_t(full.height + 1), 0);
-                        for (const terrain::Vertex& v : own->outskirts.vertices) {
-                            const uint32_t corner = v.blend & 0xFFFFFFu;
-                            if (corner < own->edgeCorners.size()) own->edgeCorners[corner] = 1;
-                        }
+                        own->cornersGame = std::move(corners.game);
+                        own->cornersLand = std::move(corners.land);
                         if (own->pitWalls)
                             LOG_INFO("own ground: %s - its pits standing for walls (a maze from above) given upright "
                                      "walls for the 3D view: %u faces in %u chunks ([view3d] room_walls)",

@@ -186,9 +186,12 @@ void Shading::reset(int width, int height, float zoom) {
     height_ = std::max(height, 0);
     zoom_ = zoom > 0.0f ? zoom : 1.0f;
     corners_.assign(size_t(width_ + 1) * size_t(height_ + 1), 0u);
-    from_.clear();  // 3.0.27-beta.24: told again (setLand)
-    apart_.clear();
-    source_.clear();
+    drawn_.assign(corners_.size(), 0u);
+    game_.clear();  // 3.0.27-beta.47: told again (setFile); the factors go on
+    land_.clear();
+    state_.assign(corners_.size(), 0);
+    fileSeen_ = fileAlike_ = 0;
+    fileApart_.clear();
     std::fill(sum_, sum_ + 4, 0);
     seen_ = 0;
     changed_.clear();
@@ -201,76 +204,38 @@ void Shading::reset(int width, int height, float zoom) {
     fit();
 }
 
-namespace {
-
-constexpr uint32_t kNoCorner = 0xFFFFFFFFu;
-
-float landFade(float cells) {
-    const float t = std::clamp(cells / kLandBlend, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
+void Shading::setFile(std::vector<uint32_t> game, std::vector<uint32_t> land) {
+    if (corners_.empty() || game.size() != corners_.size() || land.size() != corners_.size()) return;
+    game_ = std::move(game);
+    land_ = std::move(land);
+    for (size_t at = 0; at < corners_.size(); ++at) drawn_[at] = settled(at);
 }
 
-uint32_t towards(uint32_t from, uint32_t to, float t) {
-    uint32_t out = 0;
-    for (int k = 0; k < 32; k += 8) {
-        const float a = float((from >> k) & 0xFF), b = float((to >> k) & 0xFF);
-        out |= uint32_t(std::clamp(a + (b - a) * t, 0.0f, 255.0f) + 0.5f) << k;
+void Shading::setFactors(const float factors[3]) {
+    if (std::equal(factors, factors + 3, factors_)) return;
+    std::copy(factors, factors + 3, factors_);
+    if (land_.empty()) return;
+    for (size_t at = 0; at < corners_.size(); ++at) {
+        // one drawn by these already (the game's draws a picture ahead of them): the file's again
+        if (corners_[at] && !(state_[at] & kFiled) && alike(land_, at, corners_[at])) state_[at] |= kFiled;
+        drawn_[at] = settled(at);
     }
-    return out;
 }
 
-}  // namespace
+bool Shading::alike(const std::vector<uint32_t>& file, size_t at, uint32_t colour) const {
+    return channelsApart(byFactors(file[at], factors_), colour) <= kAlike;
+}
 
-void Shading::setLand(const std::vector<uint8_t>& filler) {
-    from_.clear();
-    apart_.clear();
-    source_.clear();
-    const int w = width_, h = height_;
-    if (w <= 0 || h <= 0 || filler.size() < size_t(w) * size_t(h)) return;
-    const size_t n = size_t(w + 1) * size_t(h + 1);
-    from_.assign(n, kNoCorner);
-    apart_.assign(n, 255);
-    const auto land = [&](int x, int y) {
-        return x >= 0 && y >= 0 && x < w && y < h && !filler[size_t(y) * size_t(w) + size_t(x)];
-    };
-    std::vector<uint32_t> queue;
-    for (int j = 0; j <= h; ++j)
-        for (int i = 0; i <= w; ++i) {
-            // a corner the game's draws teach (ownCellOf): its own cell's, unless the filler's; past the last row or
-            // column (no cell its own) a far corner of a land cell
-            const bool taught = i < w && j < h ? land(i, j) : land(i - 1, j) || land(i, j - 1) || land(i - 1, j - 1);
-            if (!taught) continue;
-            const uint32_t at = uint32_t(j) * uint32_t(w + 1) + uint32_t(i);
-            from_[at] = at, apart_[at] = 0;
-            queue.push_back(at);
-        }
-    for (size_t k = 0; k < queue.size(); ++k) {  // on through the rest, a cell a step (8 ways)
-        const uint32_t at = queue[k];
-        const int i = int(at % uint32_t(w + 1)), j = int(at / uint32_t(w + 1));
-        for (int dj = -1; dj <= 1; ++dj)
-            for (int di = -1; di <= 1; ++di) {
-                const int ni = i + di, nj = j + dj;
-                if (ni < 0 || nj < 0 || ni > w || nj > h) continue;
-                const uint32_t to = uint32_t(nj) * uint32_t(w + 1) + uint32_t(ni);
-                if (from_[to] != kNoCorner) continue;
-                from_[to] = from_[at];
-                apart_[to] = uint8_t(std::min(int(apart_[at]) + 1, 255));
-                queue.push_back(to);
-            }
-    }
-    source_.assign(n, 0);
-    bool reads = false;
-    for (size_t c = 0; c < n; ++c)
-        if (from_[c] != kNoCorner && from_[c] != c) source_[from_[c]] = 1, reads = true;
-    if (!reads) from_.clear(), apart_.clear(), source_.clear();  // no filler: as before
+uint32_t Shading::settled(size_t at) const {
+    const bool filed = !land_.empty();
+    if (corners_[at] && !(state_[at] & kFiled)) return corners_[at];
+    if (corners_[at] || landShown_) return filed ? byFactors(land_[at], factors_) : 0u;
+    if (at < filler_.size() && filler_[at] && !(state_[at] & kFillerFiled)) return filler_[at];  // the game's own there
+    return filed ? byFactors(game_[at], factors_) : 0u;
 }
 
 uint32_t Shading::cornerAt(size_t at, uint32_t mean) const {
-    if (at >= corners_.size()) return mean;
-    if (const uint32_t c = corners_[at]) return c;
-    if (!landShown_ && at < filler_.size() && filler_[at]) return filler_[at];  // 3.0.27-beta.45: the game's own there
-    if (at >= from_.size() || from_[at] == kNoCorner || from_[at] == at || !corners_[from_[at]]) return mean;
-    return towards(corners_[from_[at]], mean, landFade(float(apart_[at])));
+    return at < drawn_.size() && drawn_[at] ? drawn_[at] : mean;
 }
 
 size_t Shading::cornerOf(float x, float z) const {
@@ -283,6 +248,7 @@ size_t Shading::cornerOf(float x, float z) const {
 void Shading::note(float x, float z, uint32_t diffuse, bool own) {
     const size_t at = cornerOf(x, z);
     if (at >= corners_.size() || !diffuse) return;
+    if (!own && !land_.empty()) return;  // 3.0.27-beta.47: by the file's; another cell's at a step - in another light
     uint32_t& c = corners_[at];
     if (c == diffuse || (c && !own)) return;
     for (int k = 0; k < 4; ++k) {
@@ -290,7 +256,26 @@ void Shading::note(float x, float z, uint32_t diffuse, bool own) {
         sum_[k] += (diffuse >> (k * 8)) & 0xFF;
     }
     seen_ += c ? 0 : 1;
+    const uint32_t before = drawn_[at];
     c = diffuse;
+    if (!land_.empty()) {
+        const bool filed = alike(land_, at, diffuse);
+        state_[at] = uint8_t(filed ? state_[at] | kFiled : state_[at] & ~kFiled);
+        if (!(state_[at] & kTold)) {
+            state_[at] |= kTold;
+            ++fileSeen_;
+            fileAlike_ += filed ? 1 : 0;
+            if (!filed && fileApart_.empty()) {
+                char told[96];
+                std::snprintf(told, sizeof told, "%u,%u: the game's %08x, the file's %08x",
+                              unsigned(at % size_t(width_ + 1)), unsigned(at / size_t(width_ + 1)), unsigned(diffuse),
+                              unsigned(byFactors(land_[at], factors_)));
+                fileApart_ = told;
+            }
+        }
+    }
+    drawn_[at] = settled(at);
+    if (drawn_[at] == before) return;  // 3.0.27-beta.47: drawn so already, by the file
     if (changed_.size() < 65536)
         changed_.push_back(uint32_t(at));
     else
@@ -304,7 +289,13 @@ void Shading::noteFiller(float x, float z, uint32_t diffuse, bool own) {
     uint32_t& c = filler_[at];
     if (c == diffuse || (c && !own)) return;
     c = diffuse;
-    if (landShown_ || corners_[at]) return;  // none of it drawn
+    if (!game_.empty() && alike(game_, at, diffuse))
+        state_[at] |= kFillerFiled;
+    else
+        state_[at] &= uint8_t(~kFillerFiled);
+    const uint32_t before = drawn_[at];
+    drawn_[at] = settled(at);
+    if (drawn_[at] == before) return;  // none of it drawn, or drawn so already
     if (fillerChanged_.size() < 65536)
         fillerChanged_.push_back(uint32_t(at));
     else
@@ -315,8 +306,12 @@ void Shading::setLandShown(bool shown) {
     if (shown == landShown_) return;
     landShown_ = shown;
     fillerChanged_.clear();
-    for (size_t at = 0; at < filler_.size(); ++at)
-        if (filler_[at] && !corners_[at]) fillerChanged_.push_back(uint32_t(at));
+    for (size_t at = 0; at < corners_.size(); ++at) {
+        if (corners_[at]) continue;
+        const uint32_t before = drawn_[at];
+        drawn_[at] = settled(at);
+        if (drawn_[at] != before) fillerChanged_.push_back(uint32_t(at));
+    }
 }
 
 bool Shading::taken(float x, float z) const {
@@ -336,21 +331,9 @@ void Shading::takeChanged(std::vector<uint32_t>& corners, bool& mean, std::vecto
     changed_.clear();
     dark.swap(fillerChanged_);
     fillerChanged_.clear();
-    if (!from_.empty() && !corners.empty()) {  // 3.0.27-beta.24: and the corners reading a changed one (setLand)
-        bool any = false;  // a corner others read among them - else nothing more (most pictures)
-        for (const uint32_t c : corners) any = any || (c < source_.size() && source_[c]);
-        std::vector<uint8_t> moved(any ? from_.size() : 0, 0);
-        for (const uint32_t c : corners)
-            if (c < moved.size()) moved[c] = 1;
-        const size_t told = corners.size();
-        for (size_t c = 0; any && c < from_.size(); ++c)
-            if (from_[c] != kNoCorner && from_[c] != c && moved[from_[c]] && !corners_[c])
-                corners.push_back(uint32_t(c));
-        if (corners.size() > told + 65536) tooMany_ = true;
-    }
     const uint32_t now = this->mean();
     bool moved = tooMany_;
-    for (int k = 0; k < 32; k += 8)
+    for (int k = 0; k < 32 && land_.empty(); k += 8)  // 3.0.27-beta.47: the file told - none takes the mean
         moved = moved || std::abs(int((now >> k) & 0xFF) - int((toldMean_ >> k) & 0xFF)) > 4;
     if (moved) toldMean_ = now;
     tooMany_ = false;
@@ -423,11 +406,11 @@ Colours coloursOf(const std::vector<uint8_t>& filler, int width, int height, flo
     const long i = std::lround(fx), j = std::lround(fz);  // the corner, as Shading::note finds it
     if (i < 0 || j < 0 || i > width || j > height) return Colours::None;
     if (filler.size() < size_t(width) * size_t(height)) return Colours::Land;
-    const bool owned = i < width && j < height;
-    const uint8_t kind = owned ? filler[size_t(j) * size_t(width) + size_t(i)] : uint8_t(2);  // no cell: no ground
-    if (kind == 1) return Colours::Filler;
-    if (!ofFiller) return Colours::Land;
-    return kind == 0 ? Colours::None : Colours::Filler;
+    const bool owned = i < width && j < height;  // else no cell: no ground
+    const uint8_t kind = owned ? filler[size_t(j) * size_t(width) + size_t(i)] : outskirts::kNoGround;
+    if (kind == outskirts::kHole) return ofFiller ? Colours::Filler : Colours::Land;
+    if (kind) return Colours::Filler;
+    return ofFiller ? Colours::None : Colours::Land;
 }
 
 bool bandFace(const std::vector<uint8_t>& band, int width, int height, float zoom, const float lo[2], const float hi[2]) {
@@ -482,17 +465,9 @@ uint32_t Shading::diffuseAt(float x, float z) const {
     return out;
 }
 
-uint32_t Shading::landColour(uint32_t corner, float cells) const {
-    const uint32_t mean = this->mean();
-    uint32_t own = mean;
-    if (corner < corners_.size() && corners_[corner]) {
-        own = corners_[corner];
-    } else if (corner < from_.size() && from_[corner] != kNoCorner && from_[corner] != corner &&
-               corners_[from_[corner]]) {  // 3.0.27-beta.24: past the filler's rim the nearest taught one's, further
-        own = corners_[from_[corner]];
-        cells += float(apart_[corner]);
-    }
-    return towards(own, mean, landFade(cells));
+uint32_t Shading::landColour(uint32_t corner) const {
+    if (corner < corners_.size() && corners_[corner]) return drawn_[corner];
+    return corner < land_.size() ? byFactors(land_[corner], factors_) : mean();
 }
 
 int channelsApart(uint32_t a, uint32_t b) {

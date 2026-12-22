@@ -49,9 +49,12 @@ struct OwnGround {
     // the 3D view's room walls alone - the game's ground stays the game's, only the walls (the third mesh) drawn
     bool wallsOnly = false;
     std::vector<float> seaFrame;  // 3.0.20-beta.31: the sea past its wet edges (outskirts::seaFrame), x y z a corner
-    // 3.0.20-beta.42: 1 a corner of the ground (row by row of width + 1) some vertex of the outskirts takes its colour
-    // from (its blend) - the land's chunks are coloured again when the game gives one of them another colour
+    // 1 a corner of the ground (row by row of width + 1) some vertex of a pit's wall (pitWalls) takes its colour from
+    // (its blend) - the walls' chunks are coloured again when the game gives one of them another colour; empty: none
     std::vector<uint8_t> edgeCorners;
+    // 3.0.27-beta.47: the ground's corners in the light the game gives them, worked out from the map's file (core/
+    // ground_colours Corners::game and ::land) - for the shading (own_ground::Shading::setFile)
+    std::vector<uint32_t> cornersGame, cornersLand;
     // 3.0.20-beta.48: 1 a texture of the .gnd's that is the makers' filler (outskirts::fillerTexture) - where the land
     // past the edges is drawn its batches are left out: the land lies there
     std::vector<uint8_t> fillerTextures;

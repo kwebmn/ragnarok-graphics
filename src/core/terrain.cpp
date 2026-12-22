@@ -288,13 +288,18 @@ Sun sunOf(int longitude, int latitude, const float diffuse[3], const float ambie
     return s;
 }
 
-uint32_t lit(uint32_t surface, const Sun& sun, const float normal[3]) {
+void lightOf(const Sun& sun, const float normal[3], float rgb[3]) {
     const float light = std::max(0.0f, normal[0] * sun.way[0] + normal[1] * sun.way[1] + normal[2] * sun.way[2]);
+    for (int k = 0; k < 3; ++k) rgb[k] = std::min(1.0f, light * sun.diffuse[k] + sun.ambient[k]);
+}
+
+uint32_t lit(uint32_t surface, const Sun& sun, const float normal[3]) {
+    float f[3];
+    lightOf(sun, normal, f);
     uint32_t out = 0xFF000000u;
     for (int k = 0; k < 3; ++k) {  // red, green, blue
         const int shift = 16 - 8 * k;
-        const float f = std::min(1.0f, light * sun.diffuse[k] + sun.ambient[k]);
-        out |= uint32_t(float((surface >> shift) & 0xFFu) * f) << shift;  // cut, as the game's __ftol
+        out |= uint32_t(float((surface >> shift) & 0xFFu) * f[k]) << shift;  // cut, as the game's __ftol
     }
     return out;
 }
@@ -314,6 +319,17 @@ uint32_t wallLight(const gnd::Ground& g, int x, int y, bool right, const Sun& su
     const int top = g.cells[size_t(ty) * size_t(g.width) + size_t(tx)].top;
     if (top < 0 || size_t(top) >= g.surfaces.size()) return 0xFF000000u;
     return lit(g.surfaces[size_t(top)].color, sun, across);
+}
+
+Place placeOf(const gnd::Ground& g, int x, int y, Face face, int corner) {
+    const auto cell = [&g](int cx, int cy) -> const gnd::Cell& {
+        return g.cells[size_t(cy) * size_t(g.width) + size_t(cx)];
+    };
+    const int across = corner & 1, lower = corner >> 1;
+    if (face == Face::Top) return {x + across, y + lower, cell(x, y).h[corner]};
+    if (face == Face::Right)  // from (x + 1, y + 1) to (x + 1, y)
+        return {x + 1, y + 1 - across, lower ? cell(x + 1, y).h[across ? 0 : 2] : cell(x, y).h[across ? 1 : 3]};
+    return {x + across, y + 1, lower ? cell(x, y + 1).h[across] : cell(x, y).h[2 + across]};
 }
 
 bool isWall(const Vertex& v) { return v.normal[1] == 0.0f; }  // a top's or a strip's is never 0 (-1 before its unit)
@@ -368,9 +384,10 @@ Atlas lightmapAtlas(const gnd::Ground& g) {
 }
 
 Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::vector<uint8_t>* laid,
-           const std::vector<uint8_t>* resting, const Sun* sun) {
+           const std::vector<uint8_t>* resting, const Sun* sun, const Colours& colours) {
     const Sun light = sun ? *sun : Sun{};
     const int n = std::clamp(subdivide, 1, 8);
+    const bool told = colours && n == 1;  // 3.0.27-beta.47
     if (laid && laid->size() != g.cells.size()) laid = nullptr;
     if (resting && resting->size() != g.cells.size()) resting = nullptr;
     const Grid grid = joinedCorners(g);
@@ -413,7 +430,7 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
                             v.uv[0] = top + (bottom - top) * fv;
                             v.uv[1] = vt + (vb - vt) * fv;
                             b.lightmapUv(s.lightmap, fu, fv, v.lm);
-                            v.color = s.color;
+                            v.color = told ? colours(x, y, Face::Top, i + 2 * j) : s.color;
                             part.vertices.push_back(v);
                         }
                     for (int j = 0; j < n; ++j)
@@ -431,12 +448,14 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
             const auto wall = [&](int surface, const float* p0, const float* p1, const float* p2, const float* p3,
                                   const uint32_t* colours) {
                 if (surface < 0 || size_t(surface) >= g.surfaces.size()) return;
+                // 3.0.27-beta.47: how far it stands open at its first end, or - closed there, a triangle (4857 walls of
+                // 398 maps) - at the other: no face came of the first's nothing, the flat ground's normal, and the wall
+                // was lit as the ground beside it; closed at both (89268, the editor's leavings) it is none
+                const float open = p2[1] != p0[1] ? p2[1] - p0[1] : p3[1] - p1[1];
+                if (open == 0.0f) return;
                 const gnd::Surface& s = g.surfaces[size_t(surface)];
                 const float* p[4] = {p0, p1, p2, p3};
-                float nrm[3];
-                const float ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2];
-                const float bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
-                nrm[0] = ay * bz - az * by, nrm[1] = az * bx - ax * bz, nrm[2] = ax * by - ay * bx;
+                float nrm[3] = {-(p1[2] - p0[2]) * open, 0.0f, (p1[0] - p0[0]) * open};  // along it by straight up
                 normalize(nrm);
                 Builder::Part& part = b.parts[s.texture];
                 const uint32_t first = uint32_t(part.vertices.size());
@@ -463,7 +482,8 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
                         const float a[3] = {x1, c.h[3], z1}, b2[3] = {x1, c.h[1], z0}, d[3] = {x1, r.h[2], z1},
                                     e2[3] = {x1, r.h[0], z0};
                         uint32_t lit4[4];
-                        for (int k = 0; k < 4; ++k) lit4[k] = wallLight(g, x, y, true, light, k);
+                        for (int k = 0; k < 4; ++k)
+                            lit4[k] = told ? colours(x, y, Face::Right, k) : wallLight(g, x, y, true, light, k);
                         wall(c.right, a, b2, d, e2, lit4);
                     }
                     if (c.front >= 0 && y + 1 < g.height) {  // its far side to the next row's cell
@@ -471,7 +491,8 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
                         const float a[3] = {x0, c.h[2], z1}, b2[3] = {x1, c.h[3], z1}, d[3] = {x0, f.h[0], z1},
                                     e2[3] = {x1, f.h[1], z1};
                         uint32_t lit4[4];
-                        for (int k = 0; k < 4; ++k) lit4[k] = wallLight(g, x, y, false, light, k);
+                        for (int k = 0; k < 4; ++k)
+                            lit4[k] = told ? colours(x, y, Face::Far, k) : wallLight(g, x, y, false, light, k);
                         wall(c.front, a, b2, d, e2, lit4);
                     }
                 }

@@ -1,0 +1,339 @@
+#include "core/ring_colour.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <limits>
+#include <queue>
+#include <tuple>
+#include <utility>
+
+#include "core/outskirts.hpp"
+
+namespace uagfx::ringcolour {
+
+namespace {
+
+// a cell of the merged grid: with no top; ours; a neighbour's; healed, filled or lit by another's lightmap
+enum Kind : uint8_t { kNothing, kOurs, kTheirs, kLent };
+
+constexpr int kLentReach = 24;  // cells into a healed or filled patch the colours round it are weighed
+
+class Tints {
+public:
+    Tints(const nearring::Merged& m, const std::vector<uint8_t>* filler) : m_(m), w_(m.g.width), h_(m.g.height) {
+        const gnd::Ground& g = m.g;
+        const size_t n = w_ > 0 && h_ > 0 ? size_t(w_) * size_t(h_) : 0;
+        if (!n || g.cells.size() < n || m.theirs.size() < n || m.owner.size() < n) return;
+        kind_.assign(n, kNothing);
+        colour_.assign(n * 3, 0.0f);
+        for (size_t i = 0; i < n; ++i) {
+            const int32_t top = g.cells[i].top;
+            if (top < 0 || (!m.theirs[i] && ourFiller(int(i % size_t(w_)), int(i / size_t(w_)), filler))) continue;
+            const auto marked = [i](const std::vector<uint8_t>& of) { return i < of.size() && of[i] != 0; };
+            const bool lent = marked(m.lent) || marked(m.healed) || marked(m.filled) || (m.theirs[i] && m.owner[i] < 0);
+            kind_[i] = lent ? kLent : m.theirs[i] ? kTheirs : kOurs;
+            const uint32_t tint = size_t(top) < g.surfaces.size() ? g.surfaces[size_t(top)].color : 0xFFFFFFFFu;
+            for (int k = 0; k < 3; ++k) colour_[i * 3 + size_t(k)] = float((tint >> (16 - 8 * k)) & 0xFFu);
+        }
+        slot_.assign(n, -1);
+    }
+
+    std::vector<uint32_t> run() {
+        lend();
+        between();
+        toOurs();
+        std::vector<uint32_t> out(kind_.size(), 0u);
+        for (size_t i = 0; i < out.size(); ++i) {
+            if (kind_[i] == kNothing) continue;
+            out[i] = 0xFF000000u;
+            for (int k = 0; k < 3; ++k)
+                out[i] |= uint32_t(std::clamp(colour_[i * 3 + size_t(k)], 0.0f, 255.0f) + 0.5f) << (16 - 8 * k);
+        }
+        return out;
+    }
+
+private:
+    bool ourFiller(int x, int y, const std::vector<uint8_t>* filler) const {
+        x -= m_.ox, y -= m_.oy;
+        if (!filler || x < 0 || y < 0 || x >= m_.ourWidth || y >= m_.ourHeight) return false;
+        const size_t at = size_t(y) * size_t(m_.ourWidth) + size_t(x);
+        return at < filler->size() && (*filler)[at] != 0;
+    }
+    // a cell a colour is given at: what it is to have, and that less what it has
+    struct Given {
+        int32_t cell = 0;
+        int count = 0;
+        float want[3] = {}, change[3] = {};
+    };
+    using Over = std::function<bool(size_t cell)>;
+    using Joined = std::function<bool(size_t a, size_t b)>;  // two cells the same colours are carried over
+
+    // the four cells beside one
+    template <class Look>
+    void beside(size_t cell, const Look& look) const {
+        const int x = int(cell % size_t(w_)), y = int(cell / size_t(w_));
+        if (x > 0) look(cell - 1);
+        if (x + 1 < w_) look(cell + 1);
+        if (y > 0) look(cell - size_t(w_));
+        if (y + 1 < h_) look(cell + size_t(w_));
+    }
+
+    // the given ones carried over the cells `over` takes, as far as `most` steps' way (1 along, 1.414 across): each
+    // one's told to `use` - theirs within `reach` weighed by their nearness (core/seam_carry's), else the nearest's -
+    // and how far off it is
+    template <class Use>
+    void carry(std::vector<Given>& given, int reach, float most, const Over& over, const Joined& joined,
+               const Use& use) {
+        for (Given& g : given)
+            for (int k = 0; k < 3; ++k) g.want[k] /= float(g.count), g.change[k] /= float(g.count);
+        const int B = std::max(reach / 2, 1), span = (reach + B - 1) / B, bw = w_ / B + 1, bh = h_ / B + 1;
+        std::vector<std::vector<int32_t>> bucket(size_t(bw) * size_t(bh));
+        using Way = std::tuple<float, int32_t, int32_t>;  // how far, the cell, the given one it comes from
+        std::priority_queue<Way, std::vector<Way>, std::greater<Way>> open;
+        std::vector<int32_t> cells;
+        std::vector<float> distance;
+        std::vector<int32_t> nearest;
+        const auto reached = [&](int32_t cell, float d, int32_t from) {
+            int32_t& s = slot_[size_t(cell)];
+            if (s >= 0 && !(d < distance[size_t(s)])) return;
+            if (s < 0) s = int32_t(cells.size()), cells.push_back(cell), distance.push_back(d), nearest.push_back(from);
+            distance[size_t(s)] = d, nearest[size_t(s)] = from;
+            open.push({d, cell, from});
+        };
+        for (size_t k = 0; k < given.size(); ++k) {
+            const int x = given[k].cell % w_, y = given[k].cell / w_;
+            bucket[size_t(y / B) * size_t(bw) + size_t(x / B)].push_back(int32_t(k));
+            reached(given[k].cell, 0.0f, int32_t(k));
+        }
+        while (!open.empty()) {
+            const auto [d, cell, from] = open.top();
+            open.pop();
+            if (d > distance[size_t(slot_[size_t(cell)])]) continue;
+            const int x = cell % w_, y = cell / w_;
+            for (int ny = std::max(y - 1, 0); ny <= std::min(y + 1, h_ - 1); ++ny)
+                for (int nx = std::max(x - 1, 0); nx <= std::min(x + 1, w_ - 1); ++nx) {
+                    const size_t to = size_t(ny) * size_t(w_) + size_t(nx);
+                    const float next = d + (nx != x && ny != y ? 1.41421356f : 1.0f);
+                    if (to == size_t(cell) || !(next < most) || !over(to) || !joined(size_t(cell), to)) continue;
+                    reached(int32_t(to), next, from);
+                }
+        }
+        const float reach2 = float(reach) * float(reach);
+        for (size_t s = 0; s < cells.size(); ++s) {
+            const size_t cell = size_t(cells[s]);
+            Given at = given[size_t(nearest[s])];
+            const int x = cells[s] % w_, y = cells[s] / w_;
+            if (distance[s] > 0.0f) {
+                float weights = 0.0f;
+                Given sum;
+                for (int qy = std::max(y / B - span, 0); qy <= std::min(y / B + span, bh - 1); ++qy)
+                    for (int qx = std::max(x / B - span, 0); qx <= std::min(x / B + span, bw - 1); ++qx)
+                        for (const int32_t k : bucket[size_t(qy) * size_t(bw) + size_t(qx)]) {
+                            const Given& g = given[size_t(k)];
+                            const float dx = float(g.cell % w_ - x), dy = float(g.cell / w_ - y);
+                            const float q = dx * dx + dy * dy;
+                            if (!(q < reach2) || !joined(size_t(g.cell), cell)) continue;
+                            const float fade = 1.0f - q / reach2, weight = fade * fade / (q + 0.5f);
+                            weights += weight;
+                            for (int c = 0; c < 3; ++c)
+                                sum.want[c] += weight * g.want[c], sum.change[c] += weight * g.change[c];
+                        }
+                for (int c = 0; c < 3 && weights > 0.0f; ++c)
+                    at.want[c] = sum.want[c] / weights, at.change[c] = sum.change[c] / weights;
+            }
+            use(cell, distance[s], at);
+        }
+        for (const int32_t cell : cells) slot_[size_t(cell)] = -1;
+    }
+
+    // the healed and filled cells' between the colours of the neighbours' cells round their patch - along our edge as
+    // if the neighbour began there, eased to ours from it on; by no neighbour's: ours'
+    void lend() {
+        std::vector<uint8_t> told(kind_.size(), 0);
+        for (const Kind by : {kTheirs, kOurs}) {
+            std::vector<Given> given;
+            for (size_t i = 0; i < kind_.size(); ++i) {
+                if (kind_[i] != by) continue;
+                bool any = false;
+                beside(i, [&](size_t o) { any = any || (kind_[o] == kLent && !told[o]); });
+                if (!any) continue;
+                Given g;
+                g.cell = int32_t(i), g.count = 1;
+                for (int k = 0; k < 3; ++k) g.want[k] = colour_[i * 3 + size_t(k)];
+                given.push_back(g);
+            }
+            const Over untold = [this, &told](size_t c) { return kind_[c] == kLent && !told[c]; };
+            carry(given, kLentReach, std::numeric_limits<float>::infinity(), untold,
+                  [](size_t, size_t) { return true; }, [this, &told](size_t cell, float off, const Given& at) {
+                      if (off > 0.0f) std::copy(at.want, at.want + 3, &colour_[cell * 3]), told[cell] = 1;
+                  });
+        }
+    }
+
+    // each cell's by its seam's within kTintReach, less the farther, never past the colour it is eased to
+    void ease(std::vector<Given>& given, const Over& over, const Joined& joined) {
+        carry(given, kTintReach, float(kTintReach), over, joined, [this](size_t cell, float off, const Given& at) {
+            float t = off / float(kTintReach);
+            t = 1.0f - t * t * (3.0f - 2.0f * t);
+            for (int k = 0; k < 3; ++k) {
+                float& has = colour_[cell * 3 + size_t(k)];
+                const float room = at.want[k] - has, by = at.change[k] * t;
+                has += by > 0.0f ? std::clamp(room, 0.0f, by) : std::clamp(room, by, 0.0f);
+            }
+        });
+    }
+
+    void between() {  // two neighbours' to the middle of the two
+        std::vector<Given> given;
+        for (size_t i = 0; i < kind_.size(); ++i) {
+            if (kind_[i] != kTheirs) continue;
+            Given g;
+            g.cell = int32_t(i);
+            beside(i, [&](size_t o) {
+                if (kind_[o] != kTheirs || m_.owner[o] == m_.owner[i]) return;
+                ++g.count;
+                for (size_t k = 0; k < 3; ++k) {
+                    const float has = colour_[i * 3 + k], other = colour_[o * 3 + k];
+                    g.want[k] += 0.5f * (has + other), g.change[k] += 0.5f * (other - has);
+                }
+            });
+            if (g.count) given.push_back(g);
+        }
+        ease(given, [this](size_t c) { return kind_[c] == kTheirs; },
+             [this](size_t a, size_t b) { return m_.owner[a] == m_.owner[b]; });
+    }
+
+    void toOurs() {
+        std::vector<Given> given;
+        for (size_t i = 0; i < kind_.size(); ++i) {
+            if (kind_[i] < kTheirs) continue;
+            Given g;
+            g.cell = int32_t(i);
+            beside(i, [&](size_t o) {
+                if (kind_[o] != kOurs) return;
+                ++g.count;
+                for (size_t k = 0; k < 3; ++k)
+                    g.want[k] += colour_[o * 3 + k], g.change[k] += colour_[o * 3 + k] - colour_[i * 3 + k];
+            });
+            if (g.count) given.push_back(g);
+        }
+        ease(given, [this](size_t c) { return kind_[c] >= kTheirs; }, [](size_t, size_t) { return true; });
+    }
+
+    const nearring::Merged& m_;
+    int w_ = 0, h_ = 0;
+    std::vector<uint8_t> kind_;
+    std::vector<float> colour_;  // red, green, blue a cell
+    std::vector<int32_t> slot_;  // a cell's place in carry()'s lists, -1 none
+};
+
+}  // namespace
+
+std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler) {
+    return Tints(m, filler).run();
+}
+
+Ring::Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
+           const terrain::Sun& sun, std::function<float(int, int)> seaAt, const std::vector<uint8_t>* filler)
+    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler)) {
+    if (ours_ && ours_->land.size() != size_t(m.ourWidth + 1) * size_t(m.ourHeight + 1)) ours_ = nullptr;
+}
+
+uint32_t Ring::tintAt(int gx, int gy) const {
+    static const int kRound[4][2] = {{0, 0}, {-1, 0}, {0, -1}, {-1, -1}};  // the cell it is the first corner of first
+    const gnd::Ground& g = m_.g;
+    for (const auto& r : kRound) {
+        const int x = gx + r[0], y = gy + r[1];
+        if (x < 0 || y < 0 || x >= g.width || y >= g.height) continue;
+        const size_t cell = size_t(y) * size_t(g.width) + size_t(x);
+        if (cell < tints_.size() && tints_[cell]) return tints_[cell];
+    }
+    return 0xFFFFFFFFu;
+}
+
+// the place's corner of our map where our own ground stands at that height, -1 none
+long Ring::ourCorner(const terrain::Place& at) const {
+    const int x = at.x - m_.ox, y = at.y - m_.oy;
+    if (!ours_ || x < 0 || y < 0 || x > m_.ourWidth || y > m_.ourHeight) return -1;
+    const long corner = long(y) * long(m_.ourWidth + 1) + long(x);
+    return std::fabs(ours_->at[size_t(corner)] - at.h) <= nearring::kStepLeast ? corner : -1;
+}
+
+uint32_t Ring::shaded(uint32_t colour, const terrain::Place& at) const {
+    const float level = seaAt_ ? seaAt_(at.x, at.y) : std::nanf("");
+    if (!std::isfinite(level) || !(at.h > level)) return colour;  // up is -y: under it
+    const float shade = outskirts::bedShade(at.h - level);
+    uint32_t out = colour & 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8)
+        out |= uint32_t(float((colour >> shift) & 0xFFu) * shade + 0.5f) << shift;
+    return out;
+}
+
+uint32_t Ring::tint(int x, int y, int corner) const {
+    const terrain::Place at = terrain::placeOf(ring_, x, y, terrain::Face::Top, corner);
+    const long our = ourCorner(at);
+    return our >= 0 ? ours_->tint[size_t(our)] : shaded(tintAt(at.x, at.y), at);
+}
+
+uint32_t Ring::of(int x, int y, terrain::Face face, int corner) const {
+    const terrain::Place at = terrain::placeOf(ring_, x, y, face, corner);
+    float into[3];
+    if (face == terrain::Face::Top) {
+        if (const long our = ourCorner(at); our >= 0) return ours_->land[size_t(our)];
+        groundcolours::normalOf(ring_, x, y, corner, nearring::kStepLeast, into);
+    } else {  // across it into its higher side (terrain::wallLight)
+        const bool right = face == terrain::Face::Right;
+        const float own = ring_.cells[size_t(y) * size_t(ring_.width) + size_t(x)].h[2];
+        const float next = ring_.cells[size_t(y + (right ? 0 : 1)) * size_t(ring_.width) + size_t(x + (right ? 1 : 0))]
+                               .h[0];
+        const float way = next <= own ? 1.0f : -1.0f;
+        into[0] = right ? way : 0.0f, into[1] = 0.0f, into[2] = right ? 0.0f : way;
+    }
+    return shaded(terrain::lit(tintAt(at.x, at.y), sun_, into), at);
+}
+
+Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours) {
+    const int w = ring.width, h = ring.height;
+    if (w <= 0 || h <= 0 || ring.cells.size() < size_t(w) * size_t(h)) return;
+    // the cells the land past the ring lies on, the merged grid and one round it
+    std::vector<uint8_t> open(size_t(w + 2) * size_t(h + 2), 0);
+    for (int y = -1; y <= h; ++y)
+        for (int x = -1; x <= w; ++x) {
+            const bool ours = x >= m.ox && y >= m.oy && x < m.ox + m.ourWidth && y < m.oy + m.ourHeight;
+            open[size_t(y + 1) * size_t(w + 2) + size_t(x + 1)] = !m.covers(x, y) && !(ours && m.has(x, y)) ? 1 : 0;
+        }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const gnd::Cell& c = ring.cells[size_t(y) * size_t(w) + size_t(x)];
+            if (c.top < 0) continue;
+            for (int k = 0; k < 4; ++k) {
+                const int gx = x + (k & 1), gy = y + (k >> 1);  // the four cells at it: from (gx - 1, gy - 1) on
+                const uint8_t* cell = &open[size_t(gy) * size_t(w + 2) + size_t(gx)];
+                if (!cell[0] && !cell[1] && !cell[w + 2] && !cell[w + 3]) continue;
+                corners_.push_back({gx - m.ox, gy - m.oy, c.h[k], colours.tint(x, y, k),
+                                    colours.of(x, y, terrain::Face::Top, k)});
+            }
+        }
+    std::sort(corners_.begin(), corners_.end(), [](const Corner& a, const Corner& b) {
+        return std::tie(a.y, a.x, a.h, a.colour) < std::tie(b.y, b.x, b.h, b.colour);
+    });
+}
+
+bool Rim::at(int x, int y, float height, uint32_t& tint, uint32_t& colour) const {
+    const auto before = [](const Corner& c, const std::pair<int, int>& p) {
+        return std::tie(c.y, c.x) < std::tie(p.second, p.first);
+    };
+    float least = kRimReach;
+    bool any = false;
+    for (auto it = std::lower_bound(corners_.begin(), corners_.end(), std::make_pair(x, y), before);
+         it != corners_.end() && it->x == x && it->y == y; ++it) {
+        const float off = std::fabs(it->h - height);
+        if (any ? !(off < least) : !(off <= least)) continue;
+        least = off, any = true;
+        tint = it->tint, colour = it->colour;
+    }
+    return any;
+}
+
+}  // namespace uagfx::ringcolour
