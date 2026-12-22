@@ -8,68 +8,70 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.43 (F37, TestHD 22.12 on .42 from pay_fild01's bridge: a black strip and a dry pebble bed across
-        // the river; the census of 74 maps: 7 thousand edges where a near map's water hung or met another in a step):
-        // the neighbours' waters laid as one over the eased ground
-        {"near_ring_waters_27b43", "3.0.27-beta.43", "view3d.near_maps",
-         {"3D view: rivers and the sea run on past the map's edge",
-          "3D-режим: річки й море тягнуться за край карти",
-          "3D-режим: реки и море продолжаются за краем карты"},
-         {"3D view, «Neighbouring maps up close» on. @warp pay_fild01 334 352, look north-east along the river: past "
-          "the map's edge it runs on as one water with banks - no straight black strip across it, no dry pebble bed. "
-          "Ctrl+Shift+C (the free camera), Space to fly up: the same from above.",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp pay_fild01 334 352, подивіться на північний схід уздовж "
-          "річки: за краєм карти вона тягнеться однією водою з берегами - без прямої чорної смуги впоперек і без "
-          "сухого галькового дна. Ctrl+Shift+C (вільна камера), пробілом угору: згори те саме.",
-          "3D-режим, «Соседние карты рядом» включены. @warp pay_fild01 334 352, посмотрите на северо-восток вдоль "
-          "реки: за краем карты она продолжается одной водой с берегами - без прямой чёрной полосы поперёк и без "
-          "сухого галечного дна. Ctrl+Shift+C (свободная камера), пробелом вверх: сверху то же."}},
-        // 3.0.27-beta.43 (F38, F39 - from Payon: the field's cliff a dark wall with a black band, its gate at the
-        // bridge's south end not there; 224 models of the neighbours taken for painted copies of ours), with .42's
-        // (R-B5FYPU «мост порезаный»): the bridge between the two banks
-        {"payon_and_its_bridge_27b43", "3.0.27-beta.43", "view3d.real_towns",
-         {"3D view: Payon's bridge, the field's gate at its end, no black band on the cliff",
-          "3D-режим: міст Пайона, ворота поля на його кінці, без чорної смуги на обриві",
-          "3D-режим: мост Пайона, ворота поля на его конце, без чёрной полосы на обрыве"},
-         {"@warp payon 122 44, the 3D view, look south over the river: the bridge's south end lies on the field's "
-          "forest bank with the wooden gate standing there, the bank has no black band along its top. Then @warp "
-          "pay_fild01 334 352 and look north: the bridge's far end lies on Payon's bank under the town's wall.",
-          "@warp payon 122 44, 3D-режим, подивіться на південь за річку: південний кінець мосту лежить на лісовому "
-          "березі поля, там стоять дерев'яні ворота, уздовж верху берега немає чорної смуги. Потім @warp pay_fild01 "
-          "334 352 і подивіться на північ: дальній кінець мосту лежить на березі Пайона під міською стіною.",
-          "@warp payon 122 44, 3D-режим, посмотрите на юг за реку: южный конец моста лежит на лесном берегу поля, "
-          "там стоят деревянные ворота, вдоль верха берега нет чёрной полосы. Потом @warp pay_fild01 334 352 и "
-          "посмотрите на север: дальний конец моста лежит на берегу Пайона под городской стеной."}},
-        // 3.0.27-beta.43 (F40, gef_fild13's lake with the character hidden: the bed's sun shadows and corner shading
-        // dark over the water): the ground's passes before the first blended draw, not the first character
-        {"shade_under_water_27b43", "3.0.27-beta.43", "effects.own_ground",
-         {"3D view, first person: no dark patches of shadow on top of the water",
-          "3D-режим, від першої особи: без темних плям тіні поверх води",
-          "3D-режим, от первого лица: без тёмных пятен тени поверх воды"},
-         {"@warp gef_fild13 309 221, turn the mouse wheel to the first person (your own character out of sight), look "
-          "round at the lake: the water is even - no dark patches in the shape of the bed's hollows and shadows on it. "
-          "Turning the wheel back changes nothing about the water.",
-          "@warp gef_fild13 309 221, коліщатком до виду від першої особи (свого персонажа не видно), огляньте озеро: "
-          "вода рівна - без темних плям за формою западин і тіней дна. Якщо відкрутити коліщатко назад, вода не "
-          "змінюється.",
-          "@warp gef_fild13 309 221, колесом до вида от первого лица (своего персонажа не видно), осмотрите озеро: "
-          "вода ровная - без тёмных пятен по форме впадин и теней дна. Если открутить колесо назад, вода не "
-          "меняется."}},
-        // 3.0.27-beta.43 (F41, Prontera's guide in a small window: his picture over the talk's right edge, half of
-        // «Next» and the cross under it; in 15 logs the picture moved up off the panels, hanging in the air)
-        {"npc_picture_under_talk_27b43", "3.0.27-beta.43", "interface.npc_talk",
-         {"NPC window: over the NPC's picture, which stands at the screen's bottom",
-          "Вікно NPC: поверх картинки NPC, а сама вона стоїть внизу екрана",
-          "Окно NPC: поверх картинки NPC, а сама она стоит внизу экрана"},
-         {"The game in a small window (1280 x 720). @warp prontera 154 183, talk to the guide in the middle of the "
-          "town: his picture stands on the screen's bottom edge at the right, the talk window lies over it whole - "
-          "«Next» and the cross in sight.",
-          "Гра в невеликому вікні (1280 x 720). @warp prontera 154 183, поговоріть із гідом у центрі міста: його "
-          "картинка стоїть праворуч на нижньому краї екрана, вікно розмови лежить поверх неї цілим - «Далі» і хрестик "
-          "видно.",
-          "Игра в небольшом окне (1280 x 720). @warp prontera 154 183, поговорите с гидом в центре города: его "
-          "картинка стоит справа на нижнем крае экрана, окно разговора лежит поверх неё целиком - «Далее» и крестик "
-          "видны."}},
+        // 3.0.27-beta.44 (F42, TestHD 22.12 on .43: gef_fild01 in the photo mode with the character out of sight - no
+        // blended draw of the world's, and with the interface dropped nothing told the own ground to go: the sky below
+        // the horizon): the interface's place kept in the picture
+        {"photo_mode_ground_27b44", "3.0.27-beta.44", "",
+         {"Photo mode in the 3D view: the ground, the water and the trees stay in the picture",
+          "Фоторежим у 3D-виді: земля, вода й дерева лишаються в кадрі",
+          "Фоторежим в 3D-виде: земля, вода и деревья остаются в кадре"},
+         {"@warp gef_fild01 60 60, turn the mouse wheel to the first person (your own character out of sight), "
+          "Ctrl+Alt+F12 (the photo mode), look round: only the interface is gone. Until now, with no character or "
+          "effect in sight, the ground, the water and the trees went as well and the sky stood in their place.",
+          "@warp gef_fild01 60 60, коліщатком до виду від першої особи (свого персонажа не видно), Ctrl+Alt+F12 "
+          "(фоторежим), озирніться: зник лише інтерфейс. Досі, якщо в кадрі не було жодного персонажа чи ефекту, "
+          "разом із ним зникали земля, вода й дерева, а на їхньому місці було небо.",
+          "@warp gef_fild01 60 60, колесом до вида от первого лица (своего персонажа не видно), Ctrl+Alt+F12 "
+          "(фоторежим), осмотритесь: исчез только интерфейс. До сих пор, если в кадре не было ни одного персонажа "
+          "или эффекта, вместе с ним исчезали земля, вода и деревья, а на их месте было небо."}},
+        // 3.0.27-beta.44 (F43, TestHD 22.12: a dark band 1.7 cells wide along moc_fild17's and gef_fild10's west
+        // seams): the makers' border in a dark grey, not only in black, healed and teaching no colour
+        {"near_ring_dark_border_27b44", "3.0.27-beta.44", "view3d.near_maps",
+         {"3D view: no dark band along the line where two maps meet",
+          "3D-режим: без темної смуги вздовж межі двох карт",
+          "3D-режим: без тёмной полосы вдоль границы двух карт"},
+         {"3D view, «Neighbouring maps up close» on. @warp gef_fild10 26 207, then @warp moc_fild17 46 206, look west: "
+          "past the map's edge the land goes on in its own light, with no dark band a cell or two wide along the edge.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild10 26 207, потім @warp moc_fild17 46 206, "
+          "подивіться на захід: за краєм карти земля тягнеться у своєму світлі, без темної смуги в одну-дві клітинки "
+          "вздовж краю.",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild10 26 207, потом @warp moc_fild17 46 206, "
+          "посмотрите на запад: за краем карты земля продолжается в своём свете, без тёмной полосы в одну-две клетки "
+          "вдоль края."}},
+        // 3.0.27-beta.44 (F44, TestHD 22.12 on .43): a neighbour's healed cells 0.3 over its ground beside them - a
+        // slit too small for a wall (69 thousand on 74 rings); the field held by Payon's bridge with its bed as placed,
+        // 15 over the next one's under the water
+        {"river_by_payon_27b44", "3.0.27-beta.44", "view3d.near_maps",
+         {"3D view: the river by Payon's bridge with no thin dark line and no straight strip of pebbles",
+          "3D-режим: річка біля мосту Пайона без тонкої темної лінії та рівної смуги гальки",
+          "3D-режим: река у моста Пайона без тонкой тёмной линии и ровной полосы гальки"},
+         {"@warp pay_fild01 334 352, the 3D view, look north-east along the river: no thin dark line on the water. "
+          "Then @warp payon 122 44, Ctrl+Shift+C (the free camera), Space to fly up and fly east along the shore: the "
+          "river's bed goes down evenly, with no straight strip of pebbles just under the water. The bridge still lies "
+          "on both banks.",
+          "@warp pay_fild01 334 352, 3D-режим, подивіться на північний схід уздовж річки: на воді немає тонкої темної "
+          "лінії. Потім @warp payon 122 44, Ctrl+Shift+C (вільна камера), пробілом угору й летіть на схід уздовж "
+          "берега: дно річки опускається рівно, без прямої смуги гальки під самою водою. Міст, як і раніше, лежить на "
+          "обох берегах.",
+          "@warp pay_fild01 334 352, 3D-режим, посмотрите на северо-восток вдоль реки: на воде нет тонкой тёмной "
+          "линии. Потом @warp payon 122 44, Ctrl+Shift+C (свободная камера), пробелом вверх и летите на восток вдоль "
+          "берега: дно реки опускается ровно, без прямой полосы гальки под самой водой. Мост по-прежнему лежит на "
+          "обоих берегах."}},
+        // 3.0.27-beta.44 (F44, alb2trea's south sea, TestHD 22.12: a darker patch with straight edges - the wisps lay
+        // on the bed under the water, cut where Alberta's stands 27 over the bed beside it)
+        {"mist_on_the_water_27b44", "3.0.27-beta.44", "effects.morning_fog",
+         {"Morning fog over the sea lies on the water, with no dark rectangle in it",
+          "Ранковий туман над морем лежить на воді, без темного прямокутника",
+          "Утренний туман над морем лежит на воде, без тёмного прямоугольника"},
+         {"While the morning fog lies (thickest from 6 to 8): @warp alb2trea 60 60, the 3D view, Ctrl+Shift+C (the "
+          "free camera), Space to fly up, look south over the sea: the wisps go on evenly, with no rectangle of dark "
+          "water where they are cut off along a straight line.",
+          "Поки стелиться ранковий туман (найгустіший з 6 до 8): @warp alb2trea 60 60, 3D-режим, Ctrl+Shift+C (вільна "
+          "камера), пробілом угору, подивіться на південь над морем: пасма туману тягнуться рівно, без темного "
+          "прямокутника води, де вони обрізані по прямій лінії.",
+          "Пока стелется утренний туман (гуще всего с 6 до 8): @warp alb2trea 60 60, 3D-режим, Ctrl+Shift+C (свободная "
+          "камера), пробелом вверх, посмотрите на юг над морем: пряди тумана тянутся ровно, без тёмного прямоугольника "
+          "воды, где они обрезаны по прямой линии."}},
         // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
         // priest's skills of the other window): the character's own bar put again at every entry
         {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
