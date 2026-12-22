@@ -1148,6 +1148,33 @@ TEST(near_ring_sea_map_by_its_edge) {
     CHECK(nearring::seaMap(g, -10.0f));
 }
 
+// 3.0.27-beta.53 (F109): no sea's by its makers' frame alone - BLACK.BMP a few units under a map's water along its
+// edges, high dry ground behind (ve_fild06, mjolnir_12, ma_fild01: half of the edge, a sea laid past them)
+TEST(near_ring_no_sea_map_by_the_makers_frame) {
+    gnd::Ground g = flat(20, 20, -245.0f, "sand.bmp", 200);
+    g.textures.push_back("BLACK.BMP");
+    gnd::Surface black = g.surfaces[0];
+    black.texture = 1;
+    g.surfaces.push_back(black);
+    outskirts::Options o;
+    o.water = true, o.waterLevel = 55.0f;
+    CHECK(!nearring::seaMap(g, o));
+    const auto lay = [&](int32_t top) {  // the last row and the last column
+        for (int k = 0; k < 20; ++k)
+            for (const int at : {19 * 20 + k, k * 20 + 19}) {
+                g.cells[size_t(at)].top = top;
+                for (float& v : g.cells[size_t(at)].h) v = 61.0f;
+            }
+    };
+    lay(1);
+    CHECK(nearring::seaMap(g, 55.0f));  // by the edge as it is
+    CHECK(!nearring::seaMap(g, o));
+    lay(0);  // the same row a real shore, in the ground's picture
+    CHECK(nearring::seaMap(g, o));
+    o.water = false;
+    CHECK(!nearring::seaMap(g, o));
+}
+
 TEST(near_ring_water_of_a_neighbour) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
     gnd::Ground east = flat(20, 20, -40.0f, "grass.bmp", 200);

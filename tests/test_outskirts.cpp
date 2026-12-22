@@ -1960,6 +1960,70 @@ TEST(outskirts_the_land_meets_the_rings_edge) {
     CHECK(outskirts::heightAt(g, none, 29.0f, 8.0f) > -40.0f);  // none known: as before
 }
 
+// 3.0.27-beta.53 (F109, the census of 180 rings: a slit 306 deep and a cell wide along the whole north and east edge of
+// ve_fild06, the land past it falling into a sea there is none of): a last row of BLACK.BMP a few units under a map's
+// water, its ground high and dry behind it - the near ring lids it at the ground's height (nearring::wetFrameOf), so
+// it is none of the ground for the land past it either: that begins at the lids, dry
+TEST(outskirts_the_frame_under_the_water_lidded_is_no_shore) {
+    gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
+    g.textures.push_back("BLACK.BMP");
+    gnd::Surface black = g.surfaces[0];
+    black.texture = 2;
+    g.surfaces.push_back(black);
+    const auto framed = [](int x, int y) { return x >= 0 && y >= 0 && x < 16 && y < 16 && (x == 15 || y == 15); };
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) {
+            if (!framed(x, y)) continue;
+            gnd::Cell& c = g.cells[size_t(y * 16 + x)];
+            c.top = int32_t(g.surfaces.size() - 1);
+            for (float& h : c.h) h = 61.0f;
+        }
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true, o.waterLevel = 55.0f;
+    o.covered = framed;  // the ring's lids over them
+    std::vector<uint8_t> lids(256, 0);
+    for (int i = 0; i < 256; ++i) lids[size_t(i)] = framed(i % 16, i / 16) ? 1 : 0;
+    o.lids = &lids;
+    o.ringHeight = [&](int x, int y) { return framed(x, y) ? -20.0f : std::nanf(""); };
+    for (const float y : {16.0f, 17.0f, 20.0f, 40.0f}) {
+        const float at = outskirts::heightAt(g, o, 8.0f, y);
+        CHECK(at < -15.0f && at > -35.0f);  // on from the ground's own height, no slit and no bed
+    }
+}
+
+// the same (yuno_fild11's south, two cells of its sea's bed left among the lids: a ridge 100 over the sea from them to
+// the horizon): what the lids leave of the ground in small pieces of its own is none of its edge
+TEST(outskirts_a_piece_left_among_the_lids_is_no_edge) {
+    gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
+    const auto framed = [](int x, int y) { return x >= 0 && y >= 12 && x < 16 && y < 16 && !(x == 8 && y == 14); };
+    for (float& h : g.cells[size_t(14 * 16 + 8)].h) h = 61.0f;  // one cell of the last four rows not lidded
+    std::vector<uint8_t> lids(256, 0);
+    for (int i = 0; i < 256; ++i) lids[size_t(i)] = framed(i % 16, i / 16) ? 1 : 0;
+    outskirts::Options o;
+    o.relief = false;
+    o.covered = framed;
+    o.ringHeight = [&](int x, int y) { return framed(x, y) ? -20.0f : std::nanf(""); };
+    o.lids = &lids;
+    for (const float y : {17.0f, 24.0f, 40.0f}) {
+        const float at = outskirts::heightAt(g, o, 8.0f, y);
+        CHECK(at < -15.0f && at > -35.0f);
+    }
+}
+
+// the same: the ring's rectangles lie over our own ground too where a neighbour's comes in under it (`covered`) - ours
+// is drawn there, the land by it begins at its own height all the same
+TEST(outskirts_our_ground_within_a_neighbours_rectangle_is_the_lands_edge) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20, its west column -30
+    outskirts::Options o;
+    o.relief = false;
+    const float alone = outskirts::heightAt(g, o, 0.0f, 16.0f);
+    CHECK(std::fabs(alone + 30.0f) < 0.01f);
+    o.covered = [](int x, int y) { return x < 1 && y >= 0 && y < 16; };
+    o.ringHeight = [](int, int) { return std::nanf(""); };
+    CHECK(std::fabs(outskirts::heightAt(g, o, 0.0f, 16.0f) - alone) < 0.01f);
+}
+
 // 3.0.24-beta.94 (the desktop check 29.11, alberta: past its north-east corner a light cyan field to the horizon -
 // the outskirts' quarter past that corner empty, the sea's frame alone over the sky): a map's corner of the makers'
 // filler under its water (alberta: 1529 cells of BLACK.BMP within 48 of it, no other top nearer than 71) - the edge's

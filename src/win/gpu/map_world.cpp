@@ -852,6 +852,7 @@ void MapWorld::loop() {
                                      dressed.made);
                         }
                     }
+                    bool ourSea = false;  // a sea's map (nearring::seaMap)
                     {  // 3.0.20-beta.48 (the audit's question 3): the makers' filler round the ground (BACKSIDE.BMP,
                        // BLACK.BMP; dry) the 3D view's land takes - its cells' tops given textures of their own, for
                        // the renderer to leave out where the land is drawn. Before the pictures are read (theirs too)
@@ -866,6 +867,7 @@ void MapWorld::loop() {
                         // its makers' black paint round it taken off in the ring's lids
                         if (outdoors(name)) own->outside = outskirts::outsideOf(full, filler);
                         filler.outside = &own->outside;
+                        ourSea = nearring::seaMap(full, filler);  // 3.0.27-beta.53 (F109): not by their frame alone
                         if (!own->outside.empty())
                             LOG_INFO("own ground: %s - %zu cells round it its makers painted black: in the 3D view in "
                                      "their own pictures and light", name.c_str(),
@@ -1279,8 +1281,7 @@ void MapWorld::loop() {
                         size_t sunkBackdrop = 0;
                         std::string sunkWhere;
                         if (!nearMaps.empty()) {
-                            std::vector<nearring::Box> boxes{{{0, 0, full.width, full.height},
-                                                              w.waterKnown && nearring::seaMap(full, w.waterLevel)}};
+                            std::vector<nearring::Box> boxes{{{0, 0, full.width, full.height}, ourSea}};
                             std::vector<const gnd::Ground*> boxGround{&full};
                             std::vector<float> boxLevel{w.waterKnown ? w.waterLevel : std::nanf("")};
                             const auto box = [&](const gnd::Ground& g, float dx, float dz, float lift, bool sea,
@@ -2243,6 +2244,7 @@ void MapWorld::loop() {
                                 return nearring::ringHeightAt(*merged, x + merged->ox, y + merged->oy,
                                                               ringWaters.surface);
                             };
+                            ring.lids = &own->bandCells;  // 3.0.27-beta.53 (F109)
                             // 3.0.27-beta.53 (F107): the land begins in the pictures of the ground as it is drawn
                             ring.shown = nearring::shownOf(*merged, own->fillerCells);
                         }
@@ -2287,7 +2289,7 @@ void MapWorld::loop() {
                         if (merged) {
                             holeMaps.push_back({{merged->ox, merged->oy, merged->ox + full.width,
                                                  merged->oy + full.height},
-                                                w.waterKnown && nearring::seaMap(full, w.waterLevel)});
+                                                ourSea});
                             for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k)
                                 holeMaps.push_back({merged->rects[k], nearMaps[k].sea});
                             size_t seas = 0;
@@ -2321,7 +2323,7 @@ void MapWorld::loop() {
                                 // sheet's Niflheim lies in that sea): past the lands' maps (nearring::pastMaps)
                                 std::vector<nearring::Box> lands = holeMaps;
                                 const int ox = merged ? merged->ox : 0, oy = merged ? merged->oy : 0;
-                                if (!merged) lands.push_back({{0, 0, gw, gh}, nearring::seaMap(full, w.waterLevel)});
+                                if (!merged) lands.push_back({{0, 0, gw, gh}, ourSea});
                                 ring.seaHoles = true;
                                 ring.holeSea = [holes, oceanAt, lands, ox, oy](int x, int y) {
                                     const float past = oceanAt(x, y) ? nearring::pastMaps(lands, x + ox, y + oy) : 0.0f;

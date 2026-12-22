@@ -162,17 +162,21 @@ struct Ours {
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
 
+outskirts::Options shoreOptions(const rsw::World& w) {
+    outskirts::Options o;
+    o.water = w.waterKnown, o.waterLevel = w.waterLevel;
+    return o;
+}
+
 // 3.0.27-beta.48: whether the sea comes up to a map's edge as the land past it in 3D takes it (core/outskirts) - its
 // makers' dry filler round it no ground: an island in their frame (tur_dun01, two cells of it 43 over the sea)
 bool wetShores(const gnd::Ground& g, const rsw::World& w) {
-    outskirts::Options o;
-    o.water = true;
-    o.waterLevel = w.waterLevel;
+    const outskirts::Options o = shoreOptions(w);
     gnd::Ground bare = g;
     for (int j = 0; j < g.height; ++j)
         for (int i = 0; i < g.width; ++i)
             if (outskirts::fillerCell(g, o, i, j)) bare.cells[size_t(j) * size_t(g.width) + size_t(i)].top = -1;
-    return nearring::seaMap(bare, w.waterLevel);
+    return nearring::seaMap(bare, o);
 }
 
 // The colour a map's land goes on in past it (linear; `out` as it is where none is known)
@@ -251,7 +255,8 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
                          o.lit);
         for (float& c : o.lit) c *= c;
     }
-    o.sea = wet && nearring::seaMap(g, w.waterLevel);  // 3.0.24-beta.70
+    // 3.0.24-beta.70; 3.0.27-beta.53 (F109): not by its makers' black frame alone
+    o.sea = wet && nearring::seaMap(g, shoreOptions(w));
     o.shores = wet && wetShores(g, w);
     const FarMesh ground = groundOf(g, nullptr);  // all its cells: the level, the low tenth
     if (ground.v.empty()) return false;
@@ -302,7 +307,7 @@ std::vector<Loaded> load(Kept& kept, const std::vector<Neighbour>& ns, size_t fr
         std::string error;
         l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
         l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
-        l.sea = l.ground && l.world && l.w.waterKnown && nearring::seaMap(l.g, l.w.waterLevel);  // .24-b70
+        l.sea = l.ground && l.world && nearring::seaMap(l.g, shoreOptions(l.w));  // .24-b70
         l.shores = l.ground && l.world && l.w.waterKnown && wetShores(l.g, l.w);
         l.gndBytes = {}, l.rswBytes = {};
     });
