@@ -2927,6 +2927,9 @@ float4 shadow_ps(ShadowIn i) : SV_Target {
 // pixel's place in the world (r0-r11 the camera backwards, f0-farZ the projection); over the low ground the mist
 // drifts - sourceRect.rgb its colour, .w how much, the ground's height the character's (2.2.2: sourceClamp.x, .y 1
 // when known; else that near the middle of the view); sharpen the time. Blended over the picture by its alpha.
+// 3.0.27-beta.44 (alb2trea's south sea, TestHD 22.12: a darker patch with straight edges - the wisps lay on the bed
+// under the water, Alberta's 27 over the bed beside it: cut along the step): over the water on its face (sourceClamp.z
+// its height, .w 1 when known)
 float4 mist_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;  // nothing drawn there
@@ -2944,8 +2947,11 @@ float4 mist_ps(PresentOut i) : SV_Target {
     }
     float3 w = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
     float low = saturate((w.y - gy + 4.0) / 8.0);  // up is -y: the lower, the thicker
+    float2 lies = w.xz;
+    float over = sourceClamp.z - r10, down = w.y - r10;  // the eye (r9, r10, r11): its height over the water, the place
+    if (sourceClamp.w > 0.5 && over > 0.0 && down > over) lies = lerp(float2(r9, r11), w.xz, over / down);
     float t = sharpen;
-    float wisps = fbm4(w.xz * 0.025 + float2(t * 0.02, -t * 0.013));
+    float wisps = fbm4(lies * 0.025 + float2(t * 0.02, -t * 0.013));
     float f = low * (0.45 + 0.55 * smoothstep(0.3, 0.7, wisps)) * sourceRect.w;
     if (f < 0.003) discard;
     return float4(sourceRect.rgb, f);
