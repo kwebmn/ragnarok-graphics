@@ -1,8 +1,12 @@
 // The winter's snow held by the ground's own slope (core/snow_hold.hpp, 3.0.27-beta.51 F87).
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <functional>
+#include <sstream>
+#include <string>
 #include <vector>
 
 #include "core/outskirts.hpp"
@@ -153,4 +157,68 @@ TEST(snow_hold_by_the_worlds_places) {
     CHECK(snowhold::at(a, 42.0f, 33.0f, p) && snowhold::at(b, 7.0f, 8.0f, q));
     CHECK(std::fabs(p.height - q.height) < 1e-3f && std::fabs(p.hold - q.hold) < 1e-3f);
     CHECK(snowhold::of(gnd::Ground{}, {}, 0.0f, 0.0f).empty());
+}
+
+// 3.0.27-beta.52 (F100): the roofs' snow (season_roofs) on what stands over the ground UNDER it. El Mes' cliff past our
+// edge, 100 over our edge's cells: ground, no roof - by our edge alone every facet of it was one
+TEST(snow_hold_a_neighbours_cliff_no_roof) {
+    const auto cliff = [](int x, int) { return x < 4 ? -95.0f : -95.0f - 20.0f * float(x - 4); };
+    const snowhold::Map m = snowhold::of(groundOf(12, 6, cliff), {}, 0.0f, 0.0f);
+    for (float x = 4.05f; x < 12.0f; x += 0.1f) {  // our cells end at x 4, their edge at -95
+        const snowhold::Place p = placeAt(m, x, 3.0f);
+        CHECK(snowhold::roofShare(snowhold::standOf(p.height, -95.0f, false, &p).over) == 0.0f);
+        CHECK(snowhold::standOf(p.height, -95.0f, false, &p).off < 0.1f);  // the ground it is, whatever its level
+        // a house's roof on that cliff: 30 over its own ground
+        const snowhold::Stand roof = snowhold::standOf(p.height - 30.0f, -95.0f, false, &p);
+        CHECK(snowhold::roofShare(roof.over) == 1.0f && roof.off > 29.9f);
+        // and one low in a valley under our edge's level - none by our edge alone
+        CHECK(snowhold::roofShare(snowhold::standOf(p.height - 30.0f, p.height - 60.0f, false, &p).over) == 1.0f);
+    }
+}
+
+// past our cells with no ground known (the land past the ring, its hills over our edge's level): nothing a roof; the
+// wind's ripples go on past the edge by its level, as they did
+TEST(snow_hold_no_roof_on_land_not_known) {
+    const snowhold::Place none;
+    for (const snowhold::Place* p : {static_cast<const snowhold::Place*>(nullptr), &none}) {
+        CHECK(snowhold::roofShare(snowhold::standOf(-200.0f, -95.0f, false, p).over) == 0.0f);
+        CHECK(std::fabs(snowhold::standOf(-97.0f, -95.0f, false, p).off - 2.0f) < 1e-4f);
+        CHECK(snowhold::standOf(-200.0f, -95.0f, false, p).off > 100.0f);
+        // inside our cells they tell it alone
+        CHECK(snowhold::roofShare(snowhold::standOf(-125.0f, -95.0f, true, p).over) == 1.0f);
+    }
+}
+
+// inside our cells a roof stands over both grounds: neither a bridge's deck (its .gat's ground, the river's bed 40
+// under it) nor a lid over the makers' filler (its .gat's 90 under it) is one. What lies on the ground (the paths, the
+// drifts) lies on the cells': on the deck, not on the bed under it
+TEST(snow_hold_a_roof_over_both_grounds_inside) {
+    snowhold::Place bed;
+    bed.ground = true, bed.height = 40.0f;
+    CHECK(snowhold::roofShare(snowhold::standOf(-1.0f, 0.0f, true, &bed).over) == 0.0f);
+    CHECK(snowhold::standOf(-1.0f, 0.0f, true, &bed).off < 1.01f);
+    CHECK(snowhold::standOf(40.0f, 0.0f, true, &bed).off > 39.9f);
+    CHECK(snowhold::roofShare(snowhold::standOf(-60.0f, 0.0f, true, &bed).over) == 1.0f);
+    snowhold::Place lid;
+    lid.ground = true, lid.height = -90.0f;
+    CHECK(snowhold::roofShare(snowhold::standOf(-90.0f, 0.0f, true, &lid).over) == 0.0f);
+    CHECK(snowhold::roofShare(snowhold::standOf(-120.0f, 0.0f, true, &lid).over) == 1.0f);
+}
+
+// the shader's own the same rule
+TEST(snow_hold_the_shaders_alike) {
+    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
+    std::stringstream read;
+    read << f.rdbuf();
+    const std::string s = read.str();
+    CHECK(!s.empty());
+    for (const char* line : {"float2 standOf(float y, float byCells, bool inside, float drawn)",
+                             "float over = inside ? byCells - y : 0.0, off = abs(byCells - y);",
+                             "if (drawn < 8000.0) {",
+                             "over = inside ? min(over, drawn - y) : drawn - y;",
+                             "if (!inside) off = abs(drawn - y);",
+                             "smoothstep(10.0, 18.0, stand.x)"}) {
+        if (s.find(line) == std::string::npos) std::printf("  not in the shaders: %s\n", line);
+        CHECK(s.find(line) != std::string::npos);
+    }
 }

@@ -45,5 +45,20 @@ struct Place {
     float height = 0.0f, hold = 0.0f, pit = 0.0f, range = 0.0f;
 };
 bool at(const Map& m, float x, float z, Place& out);
+// 3.0.27-beta.52 (F100; TestHD 22.12 at El Mes on .51: the neighbours' cliffs still in hard-edged triangles of snow -
+// season_roofs whitens the steeper slopes of what stands well over the ground, and the ground there was our edge's
+// nearest cell's: every neighbour's cliff over its level a roof, white facet by facet): how a point at the height y
+// (up is -y, the far bend taken back) stands to the ground under it. byCells: the ground by our map's own .gat cells -
+// `inside` false: past them, the nearest one's on their edge; drawn: the ground as it is drawn there (at), null or
+// none told: not known. A roof stands over both inside (a bridge's deck is its .gat's ground, a lid over the makers'
+// filler the drawn one's), what lies on the ground lies on the cells' (a path on the bridge, not on the bed under it);
+// past them by the drawn ground alone. Where none is known there nothing is a roof, and what lies on the ground (the
+// wind's ripples) goes on by our edge's level
+struct Stand {
+    float over = 0.0f;  // how far over the ground: a roof's, a crown's snow by it (roofShare)
+    float off = 0.0f;   // how far from it, over or under
+};
+Stand standOf(float y, float byCells, bool inside, const Place* drawn);
+float roofShare(float over);  // how much of a roof what stands so far over the ground is: 0 to 10 units, 1 from 18
 
 }  // namespace uagfx::snowhold
