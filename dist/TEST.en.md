@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.55 — what's new · 2026-12-23
+
+- 3D view: the town walls and houses of the next map no longer sink into the ground where two maps meet. Geffen's wall stands at its full height from the fields around the town (only its battlements showed), and the houses of Veins are not dug into the slope.
+- 3D view: the bridges, piers, rails and treetops of the next maps hold together. Where two maps met, their parts stood at different heights: a bridge went in steps, its pillars came off its deck.
+
 # uaRO Graphics 3.0.27-beta.54 — what's new · 2026-12-23
 
 - 3D view: past the edge of many maps the land now goes down to the sea by a natural shore. It used to break off in upright walls, by large squares (Umbala, Niflheim, a field of Payon, 63 maps in all).
