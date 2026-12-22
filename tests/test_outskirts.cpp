@@ -392,12 +392,12 @@ TEST(outskirts_begin_in_the_rings_own_light) {
     o.covered = [](int x, int y) { return x >= -12 && x < 0 && y >= 0 && y < 16; };  // a neighbour to the west
     o.ringHeight = [](int, int) { return -20.0f; };
     int asked = 0;
-    o.ringColour = [&asked](int x, int y, float height, uint32_t& tint, uint32_t& colour) {
+    o.ringColour = [&asked](int x, int y, float height, outskirts::RingCorner& out) {
         ++asked;
         CHECK(x >= -12 && x <= 0 && y >= 0 && y <= 16);  // its corners alone
         CHECK(std::fabs(height + 20.0f) < 1.0f);
         if (y == 16) return false;  // its north edge: water, say
-        tint = 0xFF208060u, colour = 0xFF103020u;
+        out.tint = 0xFF208060u, out.colour = 0xFF103020u;
         return true;
     };
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), sun, o);
@@ -434,8 +434,8 @@ TEST(outskirts_begin_in_the_rings_own_light_under_the_water) {
     // a neighbour to the west, our first two columns healed
     o.covered = [](int x, int y) { return x >= -12 && x < 2 && y >= 0 && y < 16; };
     o.ringHeight = [](int, int) { return 0.0f; };
-    o.ringColour = [](int, int, float, uint32_t& tint, uint32_t& colour) {
-        tint = 0xFFFFFFFFu, colour = 0xFFF0F0F0u;
+    o.ringColour = [](int, int, float, outskirts::RingCorner& out) {
+        out.tint = 0xFFFFFFFFu, out.colour = 0xFFF0F0F0u;
         return true;
     };
     terrain::Sun plain;
@@ -464,6 +464,49 @@ TEST(outskirts_begin_in_the_rings_own_light_under_the_water) {
         if (k <= 2) CHECK(past[k] > 150.0f);  // half the way
     }
     CHECK(seen >= 3);
+}
+
+// 3.0.27-beta.47: the smooth hills' light (own_ground::reliefLight) goes on over the land - its vertices carry the
+// normals it is worked out of: by our edge the ground's own corners' (Options::normals, own_ground::cornerNormals), by
+// the ring's its corner's (RingCorner::normal), else the land's own slope's; the game's light on it as it was
+TEST(outskirts_carry_the_normals_of_the_hills_light) {
+    const gnd::Ground g = slopedOf();
+    const terrain::Sun sun = sunLow();
+    outskirts::Options o;
+    o.relief = false;
+    o.covered = [](int x, int y) { return x >= -12 && x < 0 && y >= 0 && y < 16; };  // a neighbour to the west
+    o.ringHeight = [](int, int) { return -20.0f; };
+    o.ringColour = [](int, int, float, outskirts::RingCorner& out) {
+        out.tint = out.colour = 0xFF808080u;
+        out.normal[0] = 0.6f, out.normal[1] = -0.8f, out.normal[2] = 0.0f;
+        return true;
+    };
+    const terrain::Mesh plain = outskirts::build(g, terrain::lightmapAtlas(g), sun, o);
+    std::vector<float> ours(17 * 17 * 3, 0.0f);
+    for (size_t k = 0; k < ours.size(); k += 3) ours[k + 1] = -0.6f, ours[k + 2] = 0.8f;
+    o.normals = &ours;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), sun, o);
+    CHECK_EQ(m.vertices.size(), plain.vertices.size());
+    int own = 0, ring = 0, land = 0;
+    for (size_t q = 0; q < m.vertices.size() && q < plain.vertices.size(); ++q) {
+        const terrain::Vertex& v = m.vertices[q];
+        CHECK_EQ(v.color, plain.vertices[q].color);
+        const int i = int(std::lround(v.pos[0] / g.zoom + 8.0f)), j = int(std::lround(v.pos[2] / g.zoom + 8.0f));
+        if (i == 16 && j > 0 && j < 16) {
+            ++own;
+            CHECK(v.normal[0] == 0.0f && v.normal[1] == -0.6f && v.normal[2] == 0.8f);
+            CHECK(plain.vertices[q].normal[2] != 0.8f);  // none told: the land's own slope's
+        } else if (i == -12 && j > 0 && j < 16) {
+            ++ring;
+            CHECK(v.normal[0] == 0.6f && v.normal[1] == -0.8f && v.normal[2] == 0.0f);
+        } else if (i > 16 || i < -12) {
+            ++land;
+            for (int k = 0; k < 3; ++k) CHECK_EQ(v.normal[k], plain.vertices[q].normal[k]);
+            const float len = std::hypot(v.normal[0], v.normal[1], v.normal[2]);
+            CHECK(std::fabs(len - 1.0f) < 1e-3f && v.normal[1] < 0.0f);
+        }
+    }
+    CHECK(own > 0 && ring > 0 && land > 0);
 }
 
 // 3.0.20-beta.42: a map its makers hung in the sky (yuno, gonryun: nine tenths and more of its outer band of cells
@@ -671,6 +714,14 @@ TEST(outskirts_the_black_rim_along_the_filler) {
     wet.waterLevel = -30.0f;  // the filler at -20 under it (up along -y)
     const std::vector<uint8_t> w = outskirts::fillerCellsOf(g, wet);
     CHECK(w.size() == f.size() && !w[size_t(0 * 50 + 10)] && !w[size_t(9 * 50 + 10)]);
+    // 3.0.27-beta.47: but the makers' frame of it the ring lids (nearring::wetFrameOf) - no one's colours either
+    std::vector<uint8_t> frame(size_t(50 * 50), 0);
+    for (int y = 0; y < 9; ++y)
+        for (int x = 0; x < 20; ++x) frame[size_t(y * 50 + x)] = 1;
+    const std::vector<uint8_t> lidded = outskirts::fillerCellsOf(g, wet, &frame);
+    CHECK(lidded[size_t(0 * 50 + 10)] == 1 && lidded[size_t(8 * 50 + 19)] == 1);
+    CHECK(lidded[size_t(9 * 50 + 10)] == 1 && lidded[size_t(9 * 50 + 23)] == 1);  // the black row over it too
+    CHECK(!lidded[size_t(9 * 50 + 24)] && !lidded[size_t(0 * 50 + 30)]);
 }
 
 // 3.0.27-beta.43 (TestHD 22.12 from Payon's south bridge: pay_fild01's cliff by the seam a dark wall, a black band on

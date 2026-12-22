@@ -1150,17 +1150,16 @@ int brightestOf(const gnd::Ground& g, int x, int y, bool filler = false) {
     return int(std::max({(s.color >> 16) & 255u, (s.color >> 8) & 255u, s.color & 255u}));
 }
 
-// a cell of an ordinary picture blackened by its surface's colour (each channel kBlackMost at most)
-bool blackCell(const gnd::Ground& g, int x, int y) {
-    const int m = brightestOf(g, x, y);
-    return m >= 0 && m <= int(kBlackMost);
-}
-
 bool byEdge(const gnd::Ground& g, int x, int y) {
     return std::min({x, y, g.width - 1 - x, g.height - 1 - y}) < kBlackEdge;
 }
 
 }  // namespace
+
+bool blackCell(const gnd::Ground& g, int x, int y) {
+    const int m = brightestOf(g, x, y);
+    return m >= 0 && m <= int(kBlackMost);
+}
 
 bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
     return byEdge(g, x, y) && blackCell(g, x, y);
@@ -1206,24 +1205,17 @@ std::vector<uint8_t> makersBorderOf(const gnd::Ground& g) {
     return out;
 }
 
-std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
+std::vector<uint8_t> blackRimOf(const gnd::Ground& g, const Options& o, const std::vector<uint8_t>* frame) {
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
     const int w = g.width, h = g.height;
-    const std::vector<uint8_t> border = makersBorderOf(g);
     std::vector<uint8_t> out(size_t(w) * size_t(h), 0);
     std::vector<int> queue;  // the filler's cells, then the black ones reached from them, step by step
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t at = size_t(y) * size_t(w) + size_t(x);
-            if (fillerCell(g, o, x, y))
-                out[at] = 1, queue.push_back(int(at));
-            else if (border[at])
-                out[at] = 1;
-            else if (g.cells[at].top < 0)
-                out[at] = kNoGround;
-            else if (const int m = brightestOf(g, x, y, true); byEdge(g, x, y) && m >= 0 && m <= int(kDarkMost))
-                out[at] = 1;  // 3.0.27-beta.43: and the filler's under the water (payon's row 0)
+            if ((frame && at < frame->size() && (*frame)[at]) || fillerCell(g, o, x, y)) queue.push_back(int(at));
         }
+    const size_t filler = queue.size();
     size_t from = 0;
     for (int step = 1; step <= kBlackRimSteps && from < queue.size(); ++step) {
         const size_t to = queue.size();
@@ -1241,6 +1233,26 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
         }
         from = to;
     }
+    if (queue.size() == filler) out.clear();
+    return out;
+}
+
+std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o, const std::vector<uint8_t>* frame) {
+    if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
+    const int w = g.width, h = g.height;
+    const std::vector<uint8_t> border = makersBorderOf(g), rim = blackRimOf(g, o, frame);
+    std::vector<uint8_t> out(size_t(w) * size_t(h), 0);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t at = size_t(y) * size_t(w) + size_t(x);
+            const bool framed = (frame && at < frame->size() && (*frame)[at]) || (!rim.empty() && rim[at]);
+            if (framed || fillerCell(g, o, x, y) || border[at])
+                out[at] = 1;
+            else if (g.cells[at].top < 0)
+                out[at] = kNoGround;
+            else if (const int m = brightestOf(g, x, y, true); byEdge(g, x, y) && m >= 0 && m <= int(kDarkMost))
+                out[at] = 1;  // 3.0.27-beta.43: and the filler's under the water (payon's row 0)
+        }
     // 3.0.27-beta.47: of the cells with no ground those the land doesn't reach (as Plan's open ones: from outside,
     // through the dry filler's)
     std::vector<uint8_t> open(size_t(w) * size_t(h), 0);
@@ -1351,6 +1363,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                           o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN());
         own = &worked;
     }
+    const std::vector<float>* normals = o.normals;  // and in its smooth hills' light
+    if (normals && normals->size() != size_t(g.width + 1) * size_t(g.height + 1) * 3) normals = nullptr;
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
     constexpr int kSide = kChunkCells + 1;
     std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
@@ -1423,19 +1437,24 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 int rx = 0, ry = 0;
                 float past = o.ringColour ? plan.ringCorner(cx, cy, groundcolours::kTintFade, rx, ry)
                                           : groundcolours::kTintFade;
-                uint32_t ringTint = 0, ringOwn = 0;
-                if (past < groundcolours::kTintFade && !o.ringColour(rx, ry, plan.height(rx, ry), ringTint, ringOwn))
+                RingCorner rings;
+                if (past < groundcolours::kTintFade && !o.ringColour(rx, ry, plan.height(rx, ry), rings))
                     past = groundcolours::kTintFade;
                 if (past == 0.0f || off == 0.0f) {
                     for (int k = 0; k < 3; ++k)
-                        c.ours[k] = past == 0.0f ? part(ringOwn, k) : part(own->land[corner], k) * by * shade;
+                        c.ours[k] = past == 0.0f ? part(rings.colour, k) : part(own->land[corner], k) * by * shade;
+                    // the smooth hills' light begins in theirs too
+                    if (past == 0.0f)
+                        std::copy_n(rings.normal, 3, c.normal);
+                    else if (normals)
+                        std::copy_n(&(*normals)[size_t(corner) * 3], 3, c.normal);
                     return;
                 }
                 const uint32_t tint =
                     groundcolours::easedTint(own->tint[corner], under ? own->meanUnder : own->mean, off);
                 const float t = smoothBetween(0.0f, 1.0f, past / groundcolours::kTintFade);
                 for (int k = 0; k < 3; ++k) {
-                    const float ring = part(ringTint, k), land = part(tint, k) * shade;
+                    const float ring = part(rings.tint, k), land = part(tint, k) * shade;
                     c.ours[k] = (ring + (land - ring) * t) * light[k] * by;
                 }
             };

@@ -68,7 +68,10 @@ struct Merged {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // a piece's cells [x0, x1) x [y0, y1) in it
     };
     std::vector<Rect> rects;     // the pieces', in their order
-    bool covers(int x, int y) const;  // a cell of it (outside it too) within a piece's rectangle
+    bool covers(int x, int y) const;  // a cell of it (outside it too) within a piece's rectangle, not `bare`
+    // 3.0.27-beta.47: a piece's cells with no ground joined to the outside of the ring (openBare: 1; empty: none worked
+    // out) - the land past it goes on into them, up to the piece's ground
+    std::vector<uint8_t> bare;
     // 3.0.24-beta.76: this map's own cells in it (from ox, oy); the cells fillGaps filled (in `theirs` too, covers'
     // own: the outskirts leave them)
     int ourWidth = 0, ourHeight = 0;
@@ -357,9 +360,13 @@ constexpr int kOpenFrame = 4;
 std::vector<uint8_t> openFrameOf(const gnd::Ground& g);
 // 3.0.27-beta.43 (the census 22.12 of the 74 rings' maps: a canal round moc_fild17 - its row 1 BACKSIDE.BMP 25 under
 // its water, dry land behind; payon's row 0 BLACK.BMP in its river; 15 maps have such cells): the makers' frame under
-// the water - from the edge in, past open cells (kOpenFrame at most), a run of kOpenFrame wet cells of their filler
+// the water - from the edge in, past open cells (kOpenFrame at most), a run of kWetFrame wet cells of their filler
 // (outskirts::fillerTexture) at most with ground behind it, and the corner two such meet in. A wide bed of it
 // (alberta's sea) is none. g's cells, 1 the frame's (none: empty): lidded as the dry filler is (healFiller's `frame`)
+// 3.0.27-beta.47 (cmd_fild08's south from the next map: a black rectangle under its river's end - nine rows of
+// BACKSIDE.BMP, as the dry band beside them; cmd_fild06's too, mjolnir_09's few; the other maps' runs are 4 at the
+// most, alberta's sea's 10 and more): nine deep yet, four before
+constexpr int kWetFrame = 9;
 std::vector<uint8_t> wetFrameOf(const gnd::Ground& g, const outskirts::Options& o);
 // Of the places (the .rsw's x, z in g's world) those on a cell of the floor, their indices
 std::vector<size_t> onFloor(const gnd::Ground& g, const std::vector<uint8_t>& floor,
@@ -453,6 +460,10 @@ constexpr int kGapFill = 16, kGapMargin = 4;
 // a lake and dry land under it, 89 by 90: left)
 size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {},
                 const std::function<float(int x, int y)>& waterAt = nullptr);
+// 3.0.27-beta.47 (mjolnir_09 from above: a black slit a cell wide along two neighbours' outer edges; of the 74 rings 58
+// with such cells, 40939 in all - Prontera's margin, pay_arche's bands): Merged::bare worked out, after the gaps are
+// filled - not in the pieces `keepOpen` takes (a map hung in the sky). How many
+size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen = {});
 // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest - moc_fild17's west frame, BACKSIDE.BMP
 // at 50 under its sea's 25 (a wet filler: its sea's floor, never healed), placed by the portals by our edge and stitched
 // up to it 400 over its water): a neighbour's cell with a filler's picture (outskirts::fillerTexture) some corner of

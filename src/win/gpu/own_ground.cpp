@@ -744,6 +744,7 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
     const terrain::Mesh& mesh = meshOf(*g, job.which);
     const terrain::Chunk& ch = mesh.chunks[job.k];
     std::vector<uint32_t>& colours = o.colours[job.which];  // this chunk's vertices alone written
+    const own_ground::Relief relief(o.lightSun, o.lightAmbient, o.lightStrength);
     for (uint32_t b = ch.firstBatch; b < ch.firstBatch + ch.batchCount; ++b) {
         const terrain::Batch& bt = mesh.batches[b];
         for (uint32_t v = bt.firstVertex; v < bt.firstVertex + bt.vertexCount; ++v) {
@@ -751,9 +752,12 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
             // 3.0.27-beta.47 (TestHD 22.12: bands of another light on the neighbours' slopes and along our edge): the
             // neighbours' ground and the land past the edges - the game's own light on them worked out as the map was
             // read (core/ring_colour, core/outskirts; before: the edge's colour times their slope's against the flat's,
-            // the light laid twice), in the factors of the moment; a soft picture's alpha its own
+            // the light laid twice), in the factors of the moment; a soft picture's alpha its own. In the smooth hills'
+            // light as ours beside them, by the normals in their vertices
             if (job.which == 2 && !g->pitWalls) {
-                colours[v] = own_ground::byFactors(tv.color, o.factors);
+                const uint32_t game = own_ground::byFactors(tv.color, o.factors);
+                const bool hill = o.lightOn && !terrain::isWall(tv);
+                colours[v] = hill ? own_ground::lighted(game, relief.at(tv.normal)) : game;
                 continue;
             }
             if (job.which == 2) {  // 3.0.22-beta.22: a pit's wall - its floor's corner's times its own light
@@ -777,12 +781,7 @@ void Renderer::Impl::ownColours(const OwnMaking& m, const OwnState::ChunkJob& jo
             if (o.lightOn && !wall) {  // 3.0.4-beta.26: the smooth hills' light; 3.0.4-beta.30 the corners' between
                 const float light =
                     own_ground::lightAt(o.cornerLight, g->width, g->height, g->zoom, tv.pos[0], tv.pos[2]);
-                uint32_t lit = c & 0xFF000000u;
-                for (int part = 0; part < 3; ++part) {
-                    const float channel = float((c >> (part * 8)) & 0xFF) * light;
-                    lit |= uint32_t(std::clamp(int(channel + 0.5f), 0, 255)) << (part * 8);
-                }
-                c = lit;
+                c = own_ground::lighted(c, light);
             }
             // a neighbour's strip: its alpha how much the place is the neighbour's
             colours[v] = bt.layer == terrain::kNeighbour ? (c & 0xFFFFFFu) | (tv.color & 0xFF000000u) : c;

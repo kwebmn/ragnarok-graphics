@@ -328,12 +328,46 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
 }
 
 bool Merged::covers(int x, int y) const {
+    const bool in = x >= 0 && y >= 0 && x < g.width && y < g.height;
+    const size_t at = in ? size_t(y) * size_t(g.width) + size_t(x) : 0;
+    if (in && at < bare.size() && bare[at]) return false;  // 3.0.27-beta.47: the land's
     for (const Rect& r : rects)
         if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return true;
     // 3.0.24-beta.62: our healed filler - the ring draws it; 3.0.24-beta.76: and the gaps filled
-    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
-    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
-    return (at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0);
+    return in && ((at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0));
+}
+
+size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen) {
+    const int w = m.g.width, h = m.g.height;
+    m.bare.clear();
+    if (w <= 0 || h <= 0 || m.g.cells.size() < size_t(w) * size_t(h)) return 0;
+    std::vector<uint8_t> may(size_t(w) * size_t(h), 0), found(may.size(), 0);
+    for (size_t k = 0; k < m.rects.size(); ++k) {
+        if (k < keepOpen.size() && keepOpen[k]) continue;
+        const Merged::Rect& r = m.rects[k];
+        for (int y = std::max(r.y0, 0); y < std::min(r.y1, h); ++y)
+            for (int x = std::max(r.x0, 0); x < std::min(r.x1, w); ++x)
+                may[size_t(y) * size_t(w) + size_t(x)] = m.has(x, y) ? 0 : 1;
+    }
+    // nothing of the ring's nor of ours: the land past them is there already
+    const auto outside = [&](int x, int y) { return !m.covers(x, y) && !m.has(x, y); };
+    std::vector<std::pair<int, int>> todo;
+    const auto take = [&](int x, int y) {
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const size_t at = size_t(y) * size_t(w) + size_t(x);
+        if (may[at] && !found[at]) found[at] = 1, todo.emplace_back(x, y);
+    };
+    static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            for (const auto& d : kWays)
+                if (may[size_t(y) * size_t(w) + size_t(x)] && outside(x + d[0], y + d[1])) take(x, y);
+    for (size_t k = 0; k < todo.size(); ++k) {
+        const auto [x, y] = todo[k];
+        for (const auto& d : kWays) take(x + d[0], y + d[1]);
+    }
+    if (!todo.empty()) m.bare = std::move(found);
+    return todo.size();
 }
 
 size_t closeSteps(gnd::Ground& g, float least, const std::vector<uint8_t>* prefer) {
@@ -1592,6 +1626,31 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
     // 3.0.27-beta.18: a wave's cell's source's mean (NaN: none yet; once healed the cell is ground round its corners)
     std::vector<float> sourceMean(n, std::nanf(""));
     static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    // a real picture's surface to take: not the wet filler's, nor one blackened by its colour
+    const auto pictured = [&](size_t s) {
+        return !fillerTop(g, s) && !outskirts::blackCell(g, int(s % size_t(w)), int(s / size_t(w)));
+    };
+    // 3.0.27-beta.47 (cmd_fild08's south, the black rim above its filler healed too: the dry band's cells beside the
+    // filler under the water took the black one, a cell farther each row): the cells such a picture comes to within the
+    // reach, a step a cell - they wait for it
+    std::vector<uint8_t> comes(n, 0);
+    std::vector<size_t> open, next;
+    const auto spread = [&](size_t s, std::vector<size_t>& to) {
+        const int x = int(s % size_t(w)), y = int(s / size_t(w));
+        for (const auto& d : kWays) {
+            const int nx = x + d[0], ny = y + d[1];
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const size_t i = size_t(ny) * size_t(w) + size_t(nx);
+            if (state[i] == 1 && !comes[i]) comes[i] = 1, to.push_back(i);
+        }
+    };
+    for (size_t i = 0; i < n; ++i)
+        if (state[i] == 0 && pictured(i)) spread(i, open);
+    for (int step = 1; step < kHealReach && !open.empty(); ++step) {
+        next.clear();
+        for (const size_t s : open) spread(s, next);
+        open.swap(next);
+    }
     size_t made = 0;
     struct Heal {
         size_t cell, from;
@@ -1604,7 +1663,8 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
             if (state[i] != 1) continue;
             const int x = int(i % size_t(w)), y = int(i / size_t(w));
             // 3.0.25-beta.43: a real picture's surface first - the wet filler's (BLACK.BMP under the water, the real
-            // ground's by the rule) only with none beside it
+            // ground's by the rule) only with none beside it; 3.0.27-beta.47: only with none coming, nor one blackened
+            // by its colour before
             size_t from = n, anyFrom = n;
             for (const auto& d : kWays) {
                 const int sx = x + d[0], sy = y + d[1];
@@ -1612,13 +1672,13 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
                 const size_t s = size_t(sy) * size_t(w) + size_t(sx);
                 if (state[s] == 0 || state[s] == 2) {
                     if (anyFrom == n) anyFrom = s;
-                    if (!fillerTop(g, s)) {
+                    if (pictured(s)) {
                         from = s;
                         break;
                     }
                 }
             }
-            if (from == n) from = anyFrom;
+            if (from == n && !comes[i]) from = anyFrom;
             if (from == n) continue;
             float mean = 0.0f;
             for (int k = 0; k < 4; ++k) mean += g.cells[from].h[k] * 0.25f;
@@ -1667,10 +1727,10 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
 }
 
 // 3.0.27-beta.43: the thin frame round the map of the cells `of` takes - from its edge in, past those of `before`
-// (kOpenFrame at the most), a run of kOpenFrame of them at the most with ground behind it - and those in a corner the
+// (kOpenFrame at the most), a run of `most` of them at the most with ground behind it - and those in a corner the
 // runs of its two sides begin within twice that of. g's cells, 1 the frame's (none: empty)
 std::vector<uint8_t> thinFrameOf(const gnd::Ground& g, const std::vector<uint8_t>& of,
-                                 const std::vector<uint8_t>& before) {
+                                 const std::vector<uint8_t>& before, int most = kOpenFrame) {
     const int w = g.width, h = g.height;
     std::vector<uint8_t> frame(of.size(), 0);
     int runs[4][2];  // each side's first and last place with such a run: south, north, west, east
@@ -1687,8 +1747,8 @@ std::vector<uint8_t> thinFrameOf(const gnd::Ground& g, const std::vector<uint8_t
             int from = 0;
             while (from < std::min(kOpenFrame, deep) && before[cellAt(t, from)]) ++from;
             int to = from;
-            while (to < deep && to - from <= kOpenFrame && of[cellAt(t, to)]) ++to;
-            if (to == from || to - from > kOpenFrame || to >= deep || g.cells[cellAt(t, to)].top < 0) continue;
+            while (to < deep && to - from <= most && of[cellAt(t, to)]) ++to;
+            if (to == from || to - from > most || to >= deep || g.cells[cellAt(t, to)].top < 0) continue;
             for (int d = from; d < to; ++d) frame[cellAt(t, d)] = 1;
             runs[side][0] = std::min(runs[side][0], t), runs[side][1] = t;
             any = true;
@@ -1700,7 +1760,7 @@ std::vector<uint8_t> thinFrameOf(const gnd::Ground& g, const std::vector<uint8_t
             if (runs[north][1] < 0 || runs[2 + east][1] < 0) continue;
             const int across = east ? w - 1 - runs[north][1] : runs[north][0];
             const int up = north ? h - 1 - runs[2 + east][1] : runs[2 + east][0];
-            if (std::max(across, up) > 2 * kOpenFrame) continue;
+            if (std::max(across, up) > 2 * most) continue;
             for (int y = 0; y < up; ++y)
                 for (int x = 0; x < across; ++x) {
                     const size_t i = size_t(north ? h - 1 - y : y) * size_t(w) + size_t(east ? w - 1 - x : x);
@@ -1721,13 +1781,14 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     std::vector<uint8_t> waiting(n, 0);
     // 3.0.24-beta.85 (R-B5URTU): and the edge's cells blackened by their surface's colour; 3.0.27-beta.44 the makers'
     // dark line along an edge, not black, too (gef_fild10's #323232)
-    const std::vector<uint8_t> border = outskirts::makersBorderOf(g);
+    // 3.0.27-beta.47: and the black rim along the filler, past the edge's few cells
+    const std::vector<uint8_t> border = outskirts::makersBorderOf(g), rim = outskirts::blackRimOf(g, o, frame);
     bool any = false;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             // 3.0.27-beta.17: and the frame's given (openFrameOf's: no ground at all; .43 wetFrameOf's)
-            const bool framed = frame && i < frame->size() && (*frame)[i];
+            const bool framed = (frame && i < frame->size() && (*frame)[i]) || (!rim.empty() && rim[i]);
             waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || border[i] ? 1 : 0;
             any = any || waiting[i];
         }
@@ -1772,7 +1833,7 @@ std::vector<uint8_t> wetFrameOf(const gnd::Ground& g, const outskirts::Options& 
             wet[i] = fillerTop(g, i) && !outskirts::fillerCell(g, o, x, y) ? 1 : 0;  // fillerCell: the dry
             any = any || wet[i];
         }
-    return any ? thinFrameOf(g, wet, open) : std::vector<uint8_t>{};
+    return any ? thinFrameOf(g, wet, open, kWetFrame) : std::vector<uint8_t>{};
 }
 
 size_t healOurBand(gnd::Ground& file, gnd::Ground& ours, const outskirts::Options& o, std::vector<uint8_t>& healed,

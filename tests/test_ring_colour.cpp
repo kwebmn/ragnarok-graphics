@@ -9,6 +9,7 @@
 #include "core/ground_colours.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
+#include "core/own_ground.hpp"
 #include "core/ring_colour.hpp"
 #include "core/terrain.hpp"
 #include "test.hpp"
@@ -324,20 +325,21 @@ TEST(ring_colour_told_to_the_land_past_it) {
     const groundcolours::Corners own = cornersOf(ours);
     const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
     const ringcolour::Rim rim(m, ring, colours);
-    uint32_t tint = 0, colour = 0;
-    CHECK(rim.at(24, 4, -10.0f, tint, colour));  // the east one's last column: its corner 1 of row 4's cell (white)
-    CHECK_EQ(colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
-    CHECK_EQ(tint, 0xFFFFFFFFu);
-    CHECK(rim.at(24, 3, -4.0f, tint, colour));  // near enough
-    CHECK_EQ(tint, 0xFF806040u);
-    CHECK_EQ(colour, colours.of(m.ox + 23, m.oy + 3, terrain::Face::Top, 1));
-    CHECK(!rim.at(24, 3, 5.0f, tint, colour));   // 15 off it
-    CHECK(rim.at(12, 0, 0.0f, tint, colour));    // its south edge
-    CHECK(!rim.at(12, 4, 0.0f, tint, colour));   // inside it: covered all round
-    CHECK(!rim.at(0, 4, 0.0f, tint, colour));    // ours
-    CHECK(!rim.at(60, 4, 0.0f, tint, colour));   // none there
-    CHECK(rim.at(8, 0, 0.0f, tint, colour));     // where ours, the ring and the land meet: ours there
-    CHECK_EQ(colour, own.land[8]);
+    outskirts::RingCorner at;
+    CHECK(rim.at(24, 4, -10.0f, at));  // the east one's last column: its corner 1 of row 4's cell (white)
+    CHECK_EQ(at.colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
+    CHECK_EQ(at.tint, 0xFFFFFFFFu);
+    CHECK(rim.at(24, 3, -4.0f, at));  // near enough
+    CHECK_EQ(at.tint, 0xFF806040u);
+    CHECK_EQ(at.colour, colours.of(m.ox + 23, m.oy + 3, terrain::Face::Top, 1));
+    CHECK(!rim.at(24, 3, 5.0f, at));   // 15 off it
+    CHECK(rim.at(12, 0, 0.0f, at));    // its south edge
+    CHECK(!rim.at(12, 4, 0.0f, at));   // inside it: covered all round
+    CHECK(!rim.at(0, 4, 0.0f, at));    // ours
+    CHECK(!rim.at(60, 4, 0.0f, at));   // none there
+    CHECK(rim.at(8, 0, 0.0f, at));     // where ours, the ring and the land meet: ours there
+    CHECK_EQ(at.colour, own.land[8]);
+    CHECK(at.normal[0] == 0.0f && at.normal[1] == -1.0f && at.normal[2] == 0.0f);  // none told: flat
 }
 
 // a sea's bed there: its tint as dark as it is drawn - the land goes on from it (outskirts::Options::ringColour)
@@ -349,9 +351,62 @@ TEST(ring_colour_told_to_the_land_past_a_seas_bed) {
     const groundcolours::Corners own = cornersOf(ours);
     const ringcolour::Ring colours(m, ring, &own, sunHalf(), [](int, int) { return -10.0f; });  // 10 under the water
     const ringcolour::Rim rim(m, ring, colours);
-    uint32_t tint = 0, colour = 0;
-    CHECK(rim.at(24, 4, 0.0f, tint, colour));
+    outskirts::RingCorner at;
+    CHECK(rim.at(24, 4, 0.0f, at));
     const uint32_t part = uint32_t(255.0f * outskirts::bedShade(10.0f) + 0.5f);
-    CHECK_EQ(tint, 0xFF000000u | part << 16 | part << 8 | part);
-    CHECK_EQ(colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
+    CHECK_EQ(at.tint, 0xFF000000u | part << 16 | part << 8 | part);
+    CHECK_EQ(at.colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
+}
+
+// the smooth hills' light (own_ground::reliefLight; till .46 baked into our own ground alone - of 54127 corners of the
+// 74 rings' seams 6.2 % over a tenth apart by it): the corners' normals of the whole merged ground - the neighbours'
+// tops keep theirs in the vertices, ours by the seam take the same ones, the land past the ring begins in them
+TEST(ring_colour_the_hills_light_over_the_seam) {
+    const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });
+    gnd::Ground east = groundBy(16, 8, [](int x, int) { return -5.0f * float(x); });  // a slope up
+    for (int y = 0; y < 8; ++y) {
+        east.cells[size_t(y) * 16 + 12].right = 0;  // and a wall down in it
+        for (size_t x = 13; x < 16; ++x) std::fill_n(east.cells[size_t(y) * 16 + x].h, 4, -40.0f);
+    }
+    const nearring::Merged m = nearring::merge(ours, {{&east, 24.0f, 0.0f, 0.0f}});
+    const std::vector<float> alone = own_ground::cornerNormals(ours);
+    std::vector<float> own = alone;
+    const std::vector<float> normals = ringcolour::hillNormals(m, own);
+    const size_t row = size_t(m.g.width + 1);
+    CHECK(normals.size() == row * size_t(m.g.height + 1) * 3 && own.size() == alone.size());
+    if (normals.size() != row * size_t(m.g.height + 1) * 3 || own.size() != alone.size()) return;
+    for (int j = 0; j <= 8; ++j)
+        for (int i = 0; i <= 8; ++i)
+            for (size_t a = 0; a < 3; ++a) {
+                const float ringsThere = normals[(size_t(m.oy + j) * row + size_t(m.ox + i)) * 3 + a];
+                const size_t at = (size_t(j) * 9 + size_t(i)) * 3 + a;
+                CHECK_EQ(own[at], ringsThere);
+                CHECK(i == 8 || own[at] == alone[at]);
+            }
+    CHECK(own[8 * 3] < -0.1f && own[8 * 3] > -0.4f);  // by the seam between the flat's and the slope's
+    const gnd::Ground ring = nearring::ringOnly(m);
+    terrain::Mesh mesh = terrain::build(ring, 1, terrain::lightmapAtlas(m.g));
+    ringcolour::giveNormals(mesh, m, normals);
+    int tops = 0, walls = 0;
+    for (const terrain::Vertex& v : mesh.vertices) {
+        const int i = int(std::lround(v.pos[0] / 10.0f + 0.5f * float(m.g.width)));
+        const int j = int(std::lround(v.pos[2] / 10.0f + 0.5f * float(m.g.height)));
+        if (v.normal[1] == 0.0f) {
+            ++walls;
+            CHECK(std::fabs(v.normal[0]) == 1.0f);
+            continue;
+        }
+        ++tops;
+        for (size_t a = 0; a < 3; ++a) CHECK_EQ(v.normal[a], normals[(size_t(j) * row + size_t(i)) * 3 + a]);
+    }
+    CHECK(tops == 16 * 8 * 4 && walls == 8 * 4);
+    // and told to the land past it
+    const groundcolours::Corners own2 = cornersOf(ours);
+    const ringcolour::Ring colours(m, ring, &own2, sunHalf(), {});
+    const ringcolour::Rim rim(m, ring, colours, &normals);
+    outskirts::RingCorner at;
+    CHECK(rim.at(12, 8, -20.0f, at));  // its north edge
+    for (size_t a = 0; a < 3; ++a)
+        CHECK_EQ(at.normal[a], normals[(size_t(m.oy + 8) * row + size_t(m.ox + 12)) * 3 + a]);
+    CHECK(at.normal[0] < -0.4f);
 }

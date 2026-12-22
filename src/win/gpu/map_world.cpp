@@ -776,7 +776,8 @@ void MapWorld::loop() {
                         own->fillerTextures = outskirts::splitFiller(full, filler);
                         // 3.0.24-beta.85 (R-B5URTU): the edge's cells blackened by their colour too; 3.0.27-beta.23
                         // (cmd_fild08): and the makers' black line along the filler (outskirts::fillerCellsOf)
-                        own->fillerCells = outskirts::fillerCellsOf(full, filler);
+                        const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(full, filler);
+                        own->fillerCells = outskirts::fillerCellsOf(full, filler, &wetFrame);
                         size_t cells = 0;
                         for (const uint8_t f : own->fillerCells) cells += f == 1 ? 1 : 0;  // not kNoGround
                         if (cells)
@@ -1498,6 +1499,10 @@ void MapWorld::loop() {
                             if (gaps)
                                 LOG_INFO("near ring: %s - %zu cells of nothing between the maps' ground filled across",
                                          name.c_str(), gaps);
+                            if (const size_t bare = nearring::openBare(*merged, keepOpen))  // 3.0.27-beta.47
+                                LOG_INFO("near ring: %s - %zu cells of the neighbours' with no ground by their outer "
+                                         "edges: the land past them goes on into those",
+                                         name.c_str(), bare);
                             // 3.0.27-beta.8 ([view3d] seams_by_portals): our seam meets the neighbours' walked
                             // land (their painted border under ours) - eased wider with ease_seams, their models
                             // with it
@@ -2101,7 +2106,8 @@ void MapWorld::loop() {
                                 const int X = x + merged->ox, Y = y + merged->oy;
                                 for (size_t k = 0; k < keepsOwn.size(); ++k) {
                                     const nearring::Merged::Rect& r = merged->rects[k];
-                                    if (keepsOwn[k] && X >= r.x0 && X < r.x1 && Y >= r.y0 && Y < r.y1) return true;
+                                    if (keepsOwn[k] && X >= r.x0 && X < r.x1 && Y >= r.y0 && Y < r.y1)
+                                        return merged->covers(X, Y);  // 3.0.27-beta.47: not its bare edge
                                 }
                                 return false;
                             };
@@ -2307,19 +2313,22 @@ void MapWorld::loop() {
                                                       [&colours](int x, int y, terrain::Face face, int corner) {
                                                           return colours.of(x, y, face, corner);
                                                       });
+                            // and in the smooth hills' light, ours by the seams the same
+                            const std::vector<float> normals = ringcolour::hillNormals(sm, own->cornerNormals);
+                            ringcolour::giveNormals(ringMesh, sm, normals);
                             nearring::moveToOurs(ringMesh, sm, full);
-                            ringRim = std::make_unique<ringcolour::Rim>(sm, ringGround, colours);
-                            ring.ringColour = [&ringRim](int x, int y, float height, uint32_t& tint,
-                                                         uint32_t& colour) {
-                                return ringRim->at(x, y, height, tint, colour);
+                            ringRim = std::make_unique<ringcolour::Rim>(sm, ringGround, colours, &normals);
+                            ring.ringColour = [&ringRim](int x, int y, float height, outskirts::RingCorner& out) {
+                                return ringRim->at(x, y, height, out);
                             };
                         }
+                        ring.normals = &own->cornerNormals;  // 3.0.27-beta.47: its smooth hills' light from ours on
                         outskirts::BedStats bed;  // 3.0.25-beta.33 (hugel's rim): for the log
                         ring.bedStats = &bed;
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
                         ring.bedStats = nullptr;
                         ring.farTile = nullptr;  // its pictures and sources this block's alone
-                        ring.light = nullptr, ring.ringColour = nullptr;
+                        ring.light = nullptr, ring.ringColour = nullptr, ring.normals = nullptr;
                         if (farGround && farTexturesWanted)
                             LOG_INFO("far textures: %s - %zu chunks over the next maps in their own pictures (%zu KB), "
                                      "baked in %llu ms from %zu of theirs read in %llu ms (%zu maps)",
