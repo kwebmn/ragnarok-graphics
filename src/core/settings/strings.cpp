@@ -9849,11 +9849,14 @@ constexpr Entry kTexts[] = {
     {Text::View3dWorldSea, "The sea of the world map", "Море з карти світу", "Море с карты мира"},
     {Text::View3dWorldSeaHint,
      "In the 3D view with «Neighbouring maps up close» on a map with water, past a coast the open sea where the "
-     "world map shows it - the land made up there sinks under it (Direct3D 12; from the next map). Off: the land.",
+     "world map shows it - the land made up there sinks under it (Direct3D 12; from the next map); along the horizon "
+     "too. Off: the land.",
      "У 3D-режимі з «Сусідні карти поруч» на карті з водою за узбережжям відкрите море там, де його показує карта "
-     "світу, - вигадана земля там іде під воду (Direct3D 12; з наступної карти). Вимкнено - земля.",
+     "світу, - вигадана земля там іде під воду (Direct3D 12; з наступної карти); так само й на обрії. Вимкнено - "
+     "земля.",
      "В 3D-режиме с «Соседние карты рядом» на карте с водой за побережьем открытое море там, где его показывает карта "
-     "мира, - выдуманная земля там уходит под воду (Direct3D 12; со следующей карты). Выключено - земля."},
+     "мира, - выдуманная земля там уходит под воду (Direct3D 12; со следующей карты); так же и на горизонте. "
+     "Выключено - земля."},
     {Text::View3dFarTextures, "The next maps' textures", "Текстури наступних карт", "Текстуры следующих карт"},
     {Text::View3dFarTexturesHint,
      "In the 3D view with «The next maps far off» their land in their own textures, made small - hills and "

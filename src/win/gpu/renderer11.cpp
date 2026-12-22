@@ -5021,7 +5021,8 @@ void Renderer11::horizonFrame() {
     if (!g || g->width <= 0 || g->height <= 0) return;  // the map's ground not read yet: its size not known
     const horizon::Level level = horizon::levelForCard(2);
     const HorizonBaker::Ask a =
-        horizonAsk(map_, gameDir_, effects_.farLandmarks, level, *g, mapWorld_.axes(), mapWorld_.world());
+        horizonAsk(map_, gameDir_, effects_.farLandmarks, effects_.worldSea, level, *g, mapWorld_.axes(),
+                   mapWorld_.world());
     horizonBaker_.ask(a);
     HorizonBaker::Result r;
     if (horizonBaker_.take(r)) {

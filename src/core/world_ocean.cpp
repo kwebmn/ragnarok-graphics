@@ -585,8 +585,10 @@ const uint8_t kOcean[] = {
 }  // namespace
 
 bool ocean(float x, float y) {
-    const int cx = std::clamp(int(x / float(kOceanCell)), 0, kOceanWidth - 1);
-    const int cy = std::clamp(int(y / float(kOceanCell)), 0, kOceanHeight - 1);
+    // 3.0.27-beta.48: the outermost cells a frame of another colour here and there (east at 8..63) - the ones in from
+    // it instead
+    const int cx = std::clamp(int(x / float(kOceanCell)), 1, kOceanWidth - 2);
+    const int cy = std::clamp(int(y / float(kOceanCell)), 1, kOceanHeight - 2);
     const int bit = cy * kOceanWidth + cx;
     return (kOcean[bit >> 3] >> (bit & 7)) & 1;
 }
