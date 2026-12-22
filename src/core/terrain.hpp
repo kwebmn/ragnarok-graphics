@@ -29,6 +29,11 @@ struct Vertex {
 // cell's own rows up to the middle, on its vertices exactly, shown where the noise over the world says - one wandering
 // line both sides agree on), as the game's ground seams (core/seams.hpp) on the game's cells
 constexpr uint8_t kGround = 0, kOwnBand = 1, kNeighbour = 2;
+// 3.0.27-beta.46 (cmd_fild08's north slope, Hugel's north plain: hard steps where one of the land's pictures gave way
+// to another): on the land past the edges alone (core/outskirts) - a picture laid softly over another of its quad's,
+// its vertices' colours' alpha how much of it shows there; drawn whatever the strips are
+constexpr uint8_t kSoft = 3;
+constexpr int kLayers = 4;
 // 3.0.4-beta.10: a batch's vertices lie together and its indices count from its first - one draw of 16-bit indices
 struct Batch {
     int texture = -1;  // the .gnd's texture

@@ -23,10 +23,11 @@ uint32_t fogOf(const Putting& pu, float zd) {  // own_ground::Shading::specularA
 
 uint32_t specularOf(const Putting& pu, const terrain::Vertex& v, uint8_t layer, float zd) {
     const uint32_t fog = fogOf(pu, zd);
-    return layer == terrain::kGround ? fog : (fog & 0xFF000000u) | (v.blend & 0xFFFFFFu);
+    const bool strip = layer == terrain::kOwnBand || layer == terrain::kNeighbour;
+    return strip ? (fog & 0xFF000000u) | (v.blend & 0xFFFFFFu) : fog;
 }
 
-float liftOf(uint8_t layer) { return layer < 3 ? kLift[layer] : 0.0f; }
+float liftOf(uint8_t layer) { return layer < terrain::kLayers ? kLift[layer] : 0.0f; }
 
 }  // namespace
 
@@ -144,7 +145,7 @@ void Lists::add(const terrain::Mesh& mesh, int which, size_t chunk, bool nearSid
 
 const std::vector<Draw>& Lists::plan() {
     // a group a layer's texture's side: (layer * (textures + 1) + texture) * 2 + side - the draws in its order
-    const size_t groups = size_t(3) * (textures_ + 1) * 2;
+    const size_t groups = size_t(terrain::kLayers) * (textures_ + 1) * 2;
     counts_.assign(groups, 0u);
     drawOf_.assign(groups, 0u);
     parts_.clear();
@@ -155,8 +156,8 @@ const std::vector<Draw>& Lists::plan() {
         const terrain::Chunk& ch = ad.mesh->chunks[ad.chunk];
         for (uint32_t b = ch.firstBatch; b < ch.firstBatch + ch.batchCount && b < ad.mesh->batches.size(); ++b) {
             const terrain::Batch& bt = ad.mesh->batches[b];
-            if (bt.layer > terrain::kNeighbour || bt.indexCount == 0 || (bt.layer != terrain::kGround && !blends_))
-                continue;
+            const bool strip = bt.layer == terrain::kOwnBand || bt.layer == terrain::kNeighbour;
+            if (bt.layer >= terrain::kLayers || bt.indexCount == 0 || (strip && !blends_)) continue;
             const size_t tex = bt.texture >= 0 && size_t(bt.texture) < textures_ ? size_t(bt.texture) : textures_;
             if (leftOut_ && ad.which != 2 && tex < leftOut_->size() && (*leftOut_)[tex]) continue;  // the filler's
             for (int side = 0; side < 2; ++side) {

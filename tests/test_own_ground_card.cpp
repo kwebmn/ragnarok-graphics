@@ -185,6 +185,12 @@ TEST(own_ground_card_puts_a_vertex_as_the_processor_did) {
     CHECK(card::putVertex(pu, v, true, terrain::kNeighbour, strip));
     CHECK(strip.x == want.x && strip.z == own_ground::depthOf(pu.p, zd - 0.05f));
     CHECK(strip.specular == (uint32_t(fog) << 24 | 0x00112233u));
+    // 3.0.27-beta.46: a soft picture over another of the land's at its very depth (the same triangles), in the ground's
+    // own fog
+    own_ground::Tl2 soft{};
+    CHECK(card::putVertex(pu, v, true, terrain::kSoft, soft));
+    CHECK(soft.x == t.x && soft.y == t.y && soft.z == t.z && soft.rhw == t.rhw);
+    CHECK(soft.specular == t.specular);
     // far off (past fineDepth): on the plain height - the plain mesh's own never eased
     terrain::Vertex far = v;
     far.pos[2] = 2000.0f, far.pos[1] = 10.0f, far.plain = 30.0f;
@@ -213,7 +219,7 @@ TEST(own_ground_card_clips_a_vertex_where_the_processor_puts_it) {
         v.pos[2] = unit(s) * 3200.0f - 200.0f;
         v.plain = v.pos[1] + unit(s) * 8.0f - 4.0f;
         const bool smooth = (n & 1) != 0;
-        const uint8_t layer = uint8_t(n % 3);
+        const uint8_t layer = uint8_t(n % terrain::kLayers);
         own_ground::Tl2 t{};
         if (!card::putVertex(pu, v, smooth, layer, t)) continue;
         const float zd = 1.0f / t.rhw;
@@ -255,6 +261,37 @@ TEST(own_ground_card_lists_take_the_outskirts_after_the_two) {
     std::vector<uint32_t> w(card::kVertexWords, 0u);
     card::vertexWords(card::Meshes{&fine, &plain, &outskirts}, 15, 1, w.data());  // the outskirts' first
     CHECK(w[0] == bitsOf(100.0f));
+}
+
+// 3.0.27-beta.46 (hard steps between the land's pictures): one laid softly over another (terrain::kSoft) drawn after
+// the ground's draws and the strips', whatever the strips are
+TEST(own_ground_card_lists_the_soft_pictures_last_whatever_the_strips) {
+    const terrain::Mesh fine = fineMesh(), plain = plainMesh();
+    terrain::Mesh land;  // one chunk: a ground of texture 1, then of texture 0, texture 1 again softly over that
+    for (int i = 0; i < 9; ++i) land.vertices.push_back(vertexOf(200.0f + float(i), 0.0f, 0u));
+    land.indices = {0, 1, 2, 0, 2, 1, 2, 1, 0};
+    land.batches = {batchOf(1, terrain::kGround, 0, 3, 0, 3), batchOf(0, terrain::kGround, 3, 3, 3, 3),
+                    batchOf(1, terrain::kSoft, 6, 3, 6, 3)};
+    land.chunks = {chunkOf(0, 9, 0, 3)};
+    for (const bool strips : {false, true}) {
+        card::Lists lists;
+        lists.begin(2, strips);
+        lists.add(fine, 0, 0, true, false);
+        lists.add(land, 2, 0, true, true);
+        const std::vector<card::Draw>& d = lists.plan();
+        CHECK(d.size() == size_t(strips ? 7 : 6));
+        CHECK(d[0].layer == terrain::kGround && d[0].texture == 0 && !d[0].past && d[0].count == 3);
+        CHECK(d[2].layer == terrain::kGround && d[2].texture == 1 && !d[2].past && d[2].count == 9);
+        if (strips) CHECK(d[4].layer == terrain::kNeighbour && d[4].texture == 0);
+        const card::Draw &nearSoft = d[d.size() - 2], &pastSoft = d[d.size() - 1];
+        CHECK(nearSoft.layer == terrain::kSoft && nearSoft.texture == 1 && !nearSoft.past && nearSoft.count == 3);
+        CHECK(pastSoft.layer == terrain::kSoft && pastSoft.texture == 1 && pastSoft.past && pastSoft.count == 3);
+        std::vector<std::vector<uint32_t>> into(d.size());
+        for (size_t k = 0; k < d.size(); ++k) into[k].assign(d[k].count, 999u);
+        lists.fill(card::layoutOf(card::Meshes{&fine, &plain, &land}), [&into](size_t k) { return into[k].data(); },
+                   kBackwards);
+        CHECK(into.back() == (std::vector<uint32_t>{23, 22, 21}));  // 9 + 6 + its own 6 on
+    }
 }
 
 // 3.0.20-beta.48 (the audit's question 3; the owner's «делай 1-9», 6): the makers' filler round a map's ground

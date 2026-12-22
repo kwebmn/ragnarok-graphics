@@ -1812,7 +1812,8 @@ struct Renderer::Impl {
         std::string wallApartDraw;  // 3.0.18-beta.5: the first wall apart's draw, for the log
         FrameRecord rec, uploads;
         // 3.0.20-beta.20: the layers' textures' vertices go straight into rec's draws (Batch, PiecePlace below)
-        std::vector<uint8_t> drawLayer;  // of each of rec's draws
+        std::vector<uint8_t> drawLayer;  // of each of rec's draws: the ground's layer (terrain::kGround ...) or
+        static constexpr uint8_t kModelsLayer = 255;  // the models'
         // 3.0.20-beta.23: of each of rec's draws - its indices from the card (0: vertices of its own), ground_vs's bits
         std::vector<uint32_t> drawCard, drawBits;
         std::vector<uint32_t> cardRooms;  // the card's draws' places in rec, in the lists' order
@@ -1855,7 +1856,7 @@ struct Renderer::Impl {
         std::vector<Batch> batches;
         std::vector<uint32_t> batchOrder;
         std::vector<PiecePlace> places;
-        std::vector<uint32_t> currentBatch[3];  // by layer, by texture: its draw now, ~0u none
+        std::vector<uint32_t> currentBatch[terrain::kLayers];  // by layer, by texture: its draw now, ~0u none
         std::vector<ChunkJob> jobs;
         std::vector<ChunkOut> outs;
         std::vector<int32_t> chunkAt;  // a chunk's index by its square of cells (kChunk), -1 none
@@ -1985,6 +1986,7 @@ struct Renderer::Impl {
     } ownState;
     uint32_t nextOwnTexture = 0xF0000000u;  // the driver's own textures, far above the game's (counted from 1)
     bool ownPass = false;
+    bool softLand = false;  // 3.0.27-beta.46: draw() draws the land's soft pictures (terrain::kSoft)
     uint8_t ownWater = 0;  // 3.0.4-beta.20: the own far water's draws - 1 water, 2 lava - drawn as the game's own are
     ULONGLONG ownOffSince = 0;  // when it was turned off (GetTickCount64); 0 on
     bool ownGroundWanted() const { return effects.ownGround && viewToWorldValid && gameWidth > 0 && gameHeight > 0; }

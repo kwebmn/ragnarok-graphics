@@ -184,7 +184,7 @@ void Renderer::Impl::drawGameModels(const own_ground::View& view, const camera::
             cmd.primitive = d3d7::PT_TRIANGLELIST;
             cmd.fvf = d3d7::FVF_TL1;
             rec.draw(cmd, pd.verts.data(), uint32_t(pd.verts.size()), pd.idx.data(), uint32_t(pd.idx.size()));
-            if (layers) layers->push_back(3);
+            if (layers) layers->push_back(OwnState::kModelsLayer);
         }
         pd.verts.clear();
         pd.idx.clear();

@@ -360,7 +360,7 @@ GroundOut ground_vs(uint id : SV_VertexID) {
         v = groundView(float3(f.x, f.y + (plain - f.y) * m, f.z), bits);
     }
     float zd = v.z;
-    float lift = layer == 2u ? 0.05 : (layer == 1u ? 0.12 : 0.0);
+    float lift = layer == 2u ? 0.05 : (layer == 1u ? 0.12 : 0.0);  // 3 (3.0.27-beta.46): card::kLift
     float zl = lift > 0.0 ? max(zd - lift, nearZ + 0.005) : zd;
     float da = farZ / (farZ - nearZ), db = farZ * nearZ / (farZ - nearZ), split = farZ - 10.0;
     bool beyond = (bits & 4u) != 0u;
@@ -379,7 +379,7 @@ GroundOut ground_vs(uint id : SV_VertexID) {
     if ((bits & 64u) != 0u && id < asuint(sourceClamp.z)) o.cut.z = zd - sourceClamp.w;
     o.diffuse = colourOf(colour);
     float haze = clamp(floor(holeX + holeY * zd + 0.5), 0.0, 255.0);
-    uint tint = layer == 0u ? (asuint(holeH) & 0xFFFFFFu) : (blend & 0xFFFFFFu);
+    uint tint = layer == 0u || layer == 3u ? (asuint(holeH) & 0xFFFFFFu) : (blend & 0xFFFFFFu);
     o.specular = colourOf((uint(haze) << 24) | tint);
     o.uv0 = asfloat(b.xy);
     o.uv1 = asfloat(b.zw);

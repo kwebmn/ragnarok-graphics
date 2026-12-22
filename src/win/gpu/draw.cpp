@@ -513,7 +513,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     Texture* matTex = nullptr;
     if (materialsWanted() && !(modelProbe.flags & 2) && !s.ui && !water && !smoke && !lava && !ray && !soft &&
         !quad && !adds && !d.twin &&
-        (s.zWrite || seamPass) && d.texture[0] && d.texture[0] != white) {
+        (s.zWrite || seamPass || softLand) && d.texture[0] && d.texture[0] != white) {  // .27-beta.46: soft land
         const auto it = textures.find(d.texture[0]);
         if (it != textures.end() && !it->second.leafy && ensureMaterial(it->first, it->second, aiDrawn[0]))
             matTex = &it->second;
