@@ -811,6 +811,142 @@ TEST(outskirts_a_chasm_open_by_a_narrow_mouth) {
     CHECK(painted.cells[size_t(40 * 80)].top != 2);  // the frame's lidded
 }
 
+namespace {
+
+// 80 x 80 of grass at `ground(x)`, a frame of BACKSIDE.BMP a cell wide round it at 0; x0..x1 by y0..y1 of it painted
+// black by its surface's colour, at `floor`
+template <class Ground>
+gnd::Ground paintedBlack(int x0, int x1, int y0, int y1, float floor, Ground ground) {
+    gnd::Ground g;
+    g.width = g.height = 80;
+    g.zoom = 10.0f;
+    g.textures = {"grass.bmp", "BACKSIDE.BMP"};
+    g.lightmaps.resize(1);
+    gnd::Surface s;
+    s.texture = 0, s.color = 0xFFFFFFFFu;
+    g.surfaces.push_back(s);  // 0: the grass
+    s.color = 0xFF000000u;
+    g.surfaces.push_back(s);  // 1: the grass painted black
+    s.texture = 1, s.color = 0xFFFFFFFFu;
+    g.surfaces.push_back(s);  // 2: the frame's
+    g.cells.resize(80 * 80);
+    for (int y = 0; y < 80; ++y)
+        for (int x = 0; x < 80; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 80 + x)];
+            const bool frame = x == 0 || y == 0 || x == 79 || y == 79;
+            const bool black = !frame && x >= x0 && x <= x1 && y >= y0 && y <= y1;
+            for (int k = 0; k < 4; ++k) c.h[k] = frame ? 0.0f : black ? floor : ground(x + (k & 1));
+            c.top = frame ? 2 : black ? 1 : 0;
+        }
+    return g;
+}
+
+}  // namespace
+
+// 3.0.27-beta.49 (ein_fild01's two chasms by its north edge and ra_fild11's by its corner from above, painted black by
+// their surfaces' colours, no filler: cut straight by a light strip a few cells wide along the edge - the makers' black
+// border healed over their mouths): such a chasm's way out to the edge the pits'
+TEST(outskirts_a_chasm_painted_black_out_to_the_edge) {
+    const outskirts::Options o;
+    const auto level = [](int) { return -40.0f; };
+    const auto countOf = [](const std::vector<uint8_t>& pits) { return std::count(pits.begin(), pits.end(), 1); };
+    const gnd::Ground g = paintedBlack(30, 49, 50, 79, 0.0f, level);  // 40 under the ground, out by the north
+    const std::vector<uint8_t> pits = outskirts::pitsOf(g, o);
+    CHECK_EQ(countOf(pits), 20 * 6);  // the frame's cells there with it; the chasm itself ground as any
+    if (pits.size() != size_t(80 * 80)) return;
+    CHECK(pits[size_t(74 * 80 + 40)] && pits[size_t(76 * 80 + 30)] && pits[size_t(79 * 80 + 49)]);
+    CHECK(!pits[size_t(79 * 80 + 29)] && !pits[size_t(60 * 80 + 40)]);
+    outskirts::Options with;
+    with.pits = &pits;
+    gnd::Ground healed = g;
+    nearring::healFiller(healed, with, nullptr);
+    CHECK_EQ(healed.cells[size_t(76 * 80 + 40)].top, 1);  // black to the edge
+    CHECK_EQ(healed.cells[size_t(79 * 80 + 10)].top, 0);  // the frame beside it lidded
+    CHECK(outskirts::pitsOf(paintedBlack(30, 49, 50, 79, -35.0f, level), o).empty());  // 5 deep: a shade
+    CHECK(outskirts::pitsOf(paintedBlack(30, 39, 64, 79, 0.0f, level), o).empty());    // a small one: the edge's black
+    CHECK(outskirts::pitsOf(paintedBlack(30, 49, 30, 49, 0.0f, level), o).empty());    // closed round: no way out
+    // in the map's corner (ra_fild11's north-west): the corner of the border with it
+    const std::vector<uint8_t> corner = outskirts::pitsOf(paintedBlack(0, 29, 50, 79, 0.0f, level), o);
+    CHECK(corner.size() == size_t(80 * 80) && corner[size_t(78 * 80 + 1)] && corner[size_t(79 * 80 + 0)]);
+    gnd::Ground same = g;
+    CHECK(outskirts::outsideOf(same, with).empty());  // no outside of the map's
+    // by the feet of the mountains, open by most of its round (ra_fild02's whole west and north, 40 cells wide): one
+    // with its southern neighbour's black filler cell to cell - a chasm too
+    gnd::Ground foot = paintedBlack(0, 39, 0, 79, 0.0f, [](int x) { return -3.0f * float(std::max(0, x - 40)); });
+    CHECK_EQ(countOf(outskirts::pitsOf(foot, o)), (68 + 34 + 34) * 6 + 2 * 36);
+    CHECK(outskirts::outsideOf(foot, o).empty() && foot.surfaces.size() == size_t(3));
+}
+
+// 3.0.27-beta.49 (ve_fild03's north from above: a black half circle on a mountain's top, cut off in a straight line
+// where the land begins): one open to the edge by most of its round and no deeper than the ground beside it is the
+// map's outside - its makers' black, with its fade into the ground, taken off it: its own picture, its own heights
+TEST(outskirts_a_black_plain_round_the_map_loses_its_paint) {
+    outskirts::Options o;
+    const auto level = [](int) { return 0.0f; };
+    gnd::Ground g = paintedBlack(0, 39, 0, 79, 0.0f, level);
+    const auto black = [](int x, int y) { return x < 40 || (x < 42 && y >= 60 && y < 70); };  // with a step in it
+    for (int k = 0; k < 3; ++k) {  // the fade: a quarter, a half and three quarters of the light
+        gnd::Surface s = g.surfaces[0];
+        s.color = 0xFF000000u | uint32_t(0x3F + 0x40 * k) * 0x010101u;
+        g.surfaces.push_back(s);
+    }
+    size_t painted = 0;
+    for (int y = 1; y < 79; ++y)
+        for (int x = 1; x < 48; ++x) {
+            int far = 4;  // the steps from the black, the corners' among them, as the makers' brush laid it
+            for (int d = 0; d < 4 && far == 4; ++d)
+                for (int k = 0; k < (2 * d + 1) * (2 * d + 1); ++k)
+                    if (black(x + k % (2 * d + 1) - d, y + k / (2 * d + 1) - d)) far = d;
+            if (far < 4) g.cells[size_t(y * 80 + x)].top = far ? 2 + far : 1, ++painted;
+        }
+    for (int y = 20; y < 30; ++y) g.cells[size_t(y * 80 + 60)].top = 4;  // a shade of the ground's own
+    for (int y = 10; y < 15; ++y) {  // a level run in the fade: a half, a half, a half, three quarters
+        g.cells[size_t(y * 80 + 42)].top = g.cells[size_t(y * 80 + 43)].top = 4;
+        g.cells[size_t(y * 80 + 44)].top = 5;
+        painted += 2;
+    }
+    gnd::Surface shade = g.surfaces[0];
+    shade.color = 0xFFDFDFDFu;
+    g.surfaces.push_back(shade);
+    for (int y = 30; y < 35; ++y) {  // no fade there: the lit ground, a shaded line of it first, to the black
+        g.cells[size_t(y * 80 + 40)].top = 6;
+        g.cells[size_t(y * 80 + 41)].top = g.cells[size_t(y * 80 + 42)].top = 0;
+        painted -= 3;
+    }
+    CHECK(outskirts::pitsOf(g, o).empty());
+    const size_t surfaces = g.surfaces.size();
+    const gnd::Ground was = g;
+    const std::vector<int32_t> lit = outskirts::outsideOf(g, o);
+    CHECK_EQ(lit.size(), size_t(80 * 80));
+    if (lit.size() != size_t(80 * 80)) return;
+    CHECK_EQ(size_t(std::count_if(lit.begin(), lit.end(), [](int32_t s) { return s >= 0; })), painted);
+    CHECK(lit[size_t(40 * 80 + 1)] >= int32_t(surfaces) && lit[size_t(40 * 80 + 42)] >= int32_t(surfaces));
+    CHECK(lit[size_t(40 * 80 + 43)] < 0 && lit[size_t(25 * 80 + 60)] < 0 && lit[size_t(40 * 80)] < 0);
+    CHECK(lit[size_t(12 * 80 + 43)] >= 0 && lit[size_t(12 * 80 + 44)] >= 0 && lit[size_t(32 * 80 + 40)] < 0);
+    CHECK(g.cells[size_t(40 * 80 + 20)].top == 1 && g.textures.size() == was.textures.size());  // the file's as it is
+    if (lit[size_t(40 * 80 + 20)] < 0) return;
+    const gnd::Surface& off = g.surfaces[size_t(lit[size_t(40 * 80 + 20)])];
+    CHECK(off.color == 0xFFFFFFFFu && off.texture == 0);
+
+    o.outside = &lit;  // the lids: those cells first, whatever their way from the ground
+    const std::vector<uint8_t> told = outskirts::fillerCellsOf(g, o);  // its colour none for the corners by it
+    CHECK(told[size_t(40 * 80 + 20)] == 1 && told[size_t(40 * 80 + 42)] == 1 && told[size_t(40 * 80 + 43)] == 0);
+    gnd::Ground healed = g;
+    std::vector<uint8_t> mask;
+    nearring::healFiller(healed, o, &mask);
+    CHECK_EQ(healed.cells[size_t(40 * 80 + 3)].top, lit[size_t(40 * 80 + 3)]);
+    CHECK(healed.cells[size_t(40 * 80 + 3)].h[0] == 0.0f && mask[size_t(40 * 80 + 3)] && mask[size_t(40 * 80 + 41)]);
+    CHECK(!mask[size_t(40 * 80 + 43)]);
+    CHECK_EQ(healed.cells[size_t(40 * 80)].top, lit[size_t(40 * 80 + 1)]);  // the frame lidded with it
+
+    // over the ground round it (mora's rocks), under the water (a sea's bed): as the makers have them
+    gnd::Ground rocks = paintedBlack(0, 39, 0, 79, -100.0f, level), sea = paintedBlack(0, 39, 0, 79, 0.0f, level);
+    outskirts::Options wet, dry;
+    wet.water = true, wet.waterLevel = -20.0f;
+    CHECK(outskirts::outsideOf(rocks, dry).empty() && rocks.surfaces.size() == size_t(3));
+    CHECK(outskirts::outsideOf(sea, wet).empty());
+}
+
 // 3.0.27-beta.48 (the canyon by Juno from above: one chasm of the makers' over four maps - the black parts of
 // yuno_fild03|04|05|06 meet cell to cell -, yuno_fild04's alone taken for one: the rest open to the map's edge by half
 // their sides or in lit land, lidded 24 cells in and past them a light patch of land closed round in the black;

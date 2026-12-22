@@ -60,6 +60,8 @@ struct OwnGround {
     std::vector<uint8_t> fillerTextures;
     // 3.0.27-beta.48: 1 a cell of the makers' own pits (outskirts::pitsOf; width x height, none: empty) - no filler
     std::vector<uint8_t> pits;
+    // 3.0.27-beta.49: by a cell its surface with its makers' black paint off (outskirts::outsideOf; -1 or empty: none)
+    std::vector<int32_t> outside;
     // 3.0.24-beta.78 (R-8CFYCW): 1 a cell of the makers' filler round the ground (width x height) - the game draws
     // them black (BACKSIDE.BMP's colour #FF000000): their corners not learnt (the land past the edge took that black)
     std::vector<uint8_t> fillerCells;

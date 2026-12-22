@@ -1264,7 +1264,172 @@ bool blackEdgeCell(const gnd::Ground& g, int x, int y) {
     return byEdge(g, x, y) && blackCell(g, x, y);
 }
 
+namespace {
+
+// 3.0.27-beta.49: an area painted black by its surfaces' colours (kVoidLeast's note)
+struct Painted {
+    std::vector<size_t> cells;   // its own, past kBlackEdge of the edge; a pit's joined to it not among them
+    std::vector<size_t> way;     // its mouth's straight way to the edge, the border's corner between two of them too
+    size_t mouth = 0, sides = 0;
+    bool pit = false;   // a pit's cells joined to it
+    double deep = 0.0;  // its floor under the ground round it, on the mean
+};
+
+std::vector<Painted> paintedOf(const gnd::Ground& g, const Options& o) {
+    const int w = g.width, h = g.height, in = kBlackEdge;
+    if (w <= 2 * in || h <= 2 * in || g.cells.size() < size_t(w) * size_t(h)) return {};
+    const size_t n = size_t(w) * size_t(h);
+    enum : uint8_t { kLit, kColour, kPit, kFrame };  // kFrame: the filler's, or none - of a way out alone
+    std::vector<uint8_t> kind(n, kLit), seen(n, 0);
+    bool any = false;
+    for (size_t i = 0; i < n; ++i) {
+        const int x = int(i % size_t(w)), y = int(i / size_t(w));
+        if (pitCell(o, i)) kind[i] = kPit;
+        else if (g.cells[i].top < 0 || fillerCell(g, o, x, y)) kind[i] = kFrame;
+        else if (blackCell(g, x, y) && dryCell(g.cells[i], o)) kind[i] = kColour, any = true;
+    }
+    if (!any) return {};
+    static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    const auto inner = [&](int x, int y) { return x >= in && y >= in && x < w - in && y < h - in; };
+    const auto heightOf = [&g](size_t at) {
+        const float* v = g.cells[at].h;
+        return 0.25 * (double(v[0]) + double(v[1]) + double(v[2]) + double(v[3]));
+    };
+    std::vector<uint32_t> wave(n, 0);  // the area the ground round was last counted for
+    uint32_t number = 0;
+    std::vector<Painted> out;
+    for (int fy = in; fy < h - in; ++fy)
+        for (int fx = in; fx < w - in; ++fx) {
+            const size_t from = size_t(fy) * size_t(w) + size_t(fx);
+            if (kind[from] != kColour || seen[from]) continue;
+            Painted a;
+            std::vector<size_t> all{from}, round;
+            seen[from] = 1, ++number;
+            double low = 0.0, high = 0.0;
+            std::map<size_t, int> corners;  // of the inner corners' cells of it, the ways out
+            for (size_t k = 0; k < all.size(); ++k) {
+                const size_t at = all[k];
+                const int x = int(at % size_t(w)), y = int(at / size_t(w));
+                low += heightOf(at);
+                if (kind[at] == kColour) a.cells.push_back(at);
+                else a.pit = true;
+                for (const auto& d : kWays) {
+                    int nx = x + d[0], ny = y + d[1];
+                    size_t to = size_t(ny) * size_t(w) + size_t(nx);
+                    if (!inner(nx, ny)) {  // black straight on to the edge: its mouth
+                        const size_t before = a.way.size();
+                        bool on = true;
+                        for (; on && nx >= 0 && ny >= 0 && nx < w && ny < h; nx += d[0], ny += d[1]) {
+                            to = size_t(ny) * size_t(w) + size_t(nx);
+                            on = kind[to] != kLit;
+                            if (on && g.cells[to].top >= 0) a.way.push_back(to);
+                        }
+                        if (!on) a.way.resize(before);
+                        ++(on ? a.mouth : a.sides);
+                        if (on) ++corners[at];
+                    } else if (kind[to] == kColour || kind[to] == kPit) {
+                        if (!seen[to]) seen[to] = 1, all.push_back(to);
+                    } else {
+                        ++a.sides;
+                        if (kind[to] == kLit && wave[to] != number) wave[to] = number, round.push_back(to);
+                    }
+                }
+            }
+            if (a.cells.size() < kVoidLeast || round.empty()) continue;
+            size_t step = 0;  // the first of the cells a step further from the area
+            for (int far = 1; far <= kPitRound && step < round.size(); ++far)
+                for (const size_t end = round.size(); step < end; ++step) {
+                    high += heightOf(round[step]);
+                    if (far == kPitRound) continue;
+                    for (const auto& d : kWays) {
+                        const int x = int(round[step] % size_t(w)) + d[0], y = int(round[step] / size_t(w)) + d[1];
+                        const size_t to = size_t(y) * size_t(w) + size_t(x);
+                        if (x < 0 || y < 0 || x >= w || y >= h || kind[to] != kLit || wave[to] == number) continue;
+                        wave[to] = number, round.push_back(to);
+                    }
+                }
+            a.deep = low / double(all.size()) - high / double(round.size());  // up is -y
+            for (const auto& [at, ways] : corners) {
+                if (ways < 2) continue;
+                const int cx = int(at % size_t(w)), cy = int(at / size_t(w));
+                for (int y = cy == in ? 0 : h - in; y < (cy == in ? in : h); ++y)
+                    for (int x = cx == in ? 0 : w - in; x < (cx == in ? in : w); ++x) {
+                        const size_t to = size_t(y) * size_t(w) + size_t(x);
+                        if (kind[to] != kLit && g.cells[to].top >= 0) a.way.push_back(to);
+                    }
+            }
+            out.push_back(std::move(a));
+        }
+    return out;
+}
+
+// whether such an area is the map's outside: open to the edge by most of its round, no deeper than the ground beside it
+bool outsideArea(const Painted& a) {
+    return !a.pit && std::fabs(a.deep) < double(kPitDeep) && float(a.mouth) > kPitMouth * float(a.mouth + a.sides);
+}
+
+std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o);
+
+}  // namespace
+
 std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o) {
+    std::vector<uint8_t> pits = fillerPitsOf(g, o);
+    Options with = o;
+    with.pits = &pits;
+    std::vector<size_t> more;
+    for (const Painted& a : paintedOf(g, with))
+        if (a.deep >= double(kPitDeep)) more.insert(more.end(), a.way.begin(), a.way.end());
+    if (more.empty()) return pits;
+    pits.resize(size_t(g.width) * size_t(g.height), 0);
+    for (const size_t at : more) pits[at] = 1;
+    return pits;
+}
+
+std::vector<int32_t> outsideOf(gnd::Ground& g, const Options& o) {
+    const int w = g.width;
+    std::vector<size_t> now, next;
+    std::vector<uint8_t> off(g.cells.size(), 0);  // the cells their paint is taken off: 1 and the level steps up to it
+    for (const Painted& a : paintedOf(g, o))
+        if (outsideArea(a))
+            for (const std::vector<size_t>* some : {&a.cells, &a.way})
+                for (const size_t at : *some) {
+                    if (off[at] || !blackCell(g, int(at % size_t(w)), int(at / size_t(w)))) continue;  // the frame's
+                    off[at] = 1, now.push_back(at);
+                }
+    if (now.empty()) return {};
+    for (int step = 0; step < kPaintFade && !now.empty(); ++step) {  // and its fade, step by step lighter
+        next.clear();
+        for (const size_t at : now) {
+            const int x = int(at % size_t(w)), y = int(at / size_t(w)), dark = brightestOf(g, x, y);
+            for (int k = 0; k < 9; ++k) {  // over the corners too, as the makers' brush laid it
+                const int nx = x + k % 3 - 1, ny = y + k / 3 - 1, light = brightestOf(g, nx, ny);
+                if (light < dark || light > std::min(dark + kPaintStep, kPaintMost)) continue;  // -1 off the map
+                const size_t to = size_t(ny) * size_t(w) + size_t(nx);
+                const int run = light > dark ? 1 : off[at] + 1;
+                if (run > kPaintLevel + 1 || (off[to] && off[to] <= run)) continue;
+                if (!pitCell(o, to) && dryCell(g.cells[to], o)) off[to] = uint8_t(run), next.push_back(to);
+            }
+        }
+        now.swap(next);
+    }
+    std::vector<int32_t> lit(g.cells.size(), -1);
+    std::map<int32_t, int32_t> copies;  // a surface -> its own without the paint
+    for (size_t at = 0; at < off.size(); ++at) {
+        if (!off[at]) continue;
+        const auto copy = copies.emplace(g.cells[at].top, int32_t(g.surfaces.size()));
+        if (copy.second) {
+            gnd::Surface s = g.surfaces[size_t(g.cells[at].top)];
+            s.color = 0xFFFFFFFFu;
+            g.surfaces.push_back(s);
+        }
+        lit[at] = copy.first->second;
+    }
+    return lit;
+}
+
+namespace {
+
+std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o) {
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
     const int w = g.width, h = g.height;
     const size_t n = size_t(w) * size_t(h);
@@ -1394,6 +1559,8 @@ std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o) {
     return pits;
 }
 
+}  // namespace
+
 std::vector<uint8_t> makersBorderOf(const gnd::Ground& g) {
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
     const int w = g.width, h = g.height;
@@ -1479,6 +1646,8 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o, const
                 continue;  // 3.0.27-beta.48: ground as the file has it
             else if (framed || fillerCell(g, o, x, y) || border[at])
                 out[at] = 1;
+            else if (o.outside && at < o.outside->size() && (*o.outside)[at] >= 0)
+                out[at] = 1;  // 3.0.27-beta.49: the paint round the map no one's colour
             else if (g.cells[at].top < 0)
                 out[at] = kNoGround;
             else if (const int m = brightestOf(g, x, y, true); byEdge(g, x, y) && m >= 0 && m <= int(kDarkMost))

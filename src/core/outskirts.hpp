@@ -61,6 +61,7 @@ struct RingCorner {
 };
 struct Options {
     int ring = kRing;
+    const std::vector<int32_t>* outside = nullptr;  // 3.0.27-beta.49: outsideOf's - the lids lay them over its cells
     bool water = false;  // the map's water: its level (up along -y, under it greater)
     float waterLevel = 0.0f;
     uint32_t seed = 0;  // the hills' own (the map's name hashed)
@@ -213,6 +214,24 @@ constexpr int kBlackEdge = 6;
 constexpr unsigned kBlackMost = 8;
 bool blackEdgeCell(const gnd::Ground& g, int x, int y);
 bool blackCell(const gnd::Ground& g, int x, int y);  // such a one wherever it lies
+// 3.0.27-beta.49 (the census of the outdoor maps: 23 such areas on 12 of them open to the edge): an area the makers
+// painted black by its surfaces' colours (blackCell, dry; a pit's cells joined), kVoidLeast cells or more of it past
+// kBlackEdge of the map's edge. Its mouth - the black straight on from it to the edge. The way out of one kPitDeep or
+// more under the ground within kPitRound cells of it on the mean is the pits' (pitsOf: ein_fild01's two,
+// lhz_fild02|03's canyons, ra_fild05|06|11's; ra_fild02's whole west and north, one with ra_fild07's filler) - black to
+// the edge, not the light strip of the border healed over it; its own cells are ground as any. One open by over
+// kPitMouth of its sides, no pit's in it, neither so deep nor so high: the map's outside (ve_fild03's north, 426 cells
+// on a mountain's top)
+constexpr size_t kVoidLeast = 200;
+// that outside with its paint taken off, by the ground's cells (none of it: -1; none at all: empty): the surface of its
+// own picture, white, at the end of `g`'s - the cells themselves as the file has them, for the top view; the near
+// ring's lids lay it over them (nearring::healFiller, Options::outside). With its fade into the ground, cell by cell
+// (over the corners too) lighter by kPaintStep at the most - as ra_fild02's is, 31, 63 .. 223 in eight cells -,
+// kPaintLevel cells of one light in a row at the most, to kPaintMost, in kPaintFade cells: a shade of the ground's own
+// beside the black is no fade (ve_fild03's cliffs, 159). Its height is the ground's own, whatever the lids' reach.
+// `o.pits` told before
+constexpr int kPaintMost = 240, kPaintStep = 64, kPaintLevel = 4, kPaintFade = 16;
+std::vector<int32_t> outsideOf(gnd::Ground& g, const Options& o);
 // 3.0.27-beta.44 (TestHD 22.12, moc_fild17's west: a dark band along the seam; gef_fild10's the same): the makers'
 // border isn't always black - #323232 on gef_fild10 and pay_fild10, #202020 on izlu2dun, #0A0A0A on gef_fild04, all
 // along an edge. The border's cells of ordinary pictures (width x height, 1 each; a ground not whole: empty) - the

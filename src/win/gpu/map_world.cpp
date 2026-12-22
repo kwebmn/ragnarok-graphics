@@ -787,6 +787,15 @@ void MapWorld::loop() {
                         // stay as the file has them - outdoors, where the land would take them
                         if (outdoors(name)) own->pits = outskirts::pitsOf(full, filler);
                         filler.pits = &own->pits;
+                        // 3.0.27-beta.49 (ve_fild03's north from above: a black patch cut off straight by the land):
+                        // its makers' black paint round it taken off in the ring's lids
+                        if (outdoors(name)) own->outside = outskirts::outsideOf(full, filler);
+                        filler.outside = &own->outside;
+                        if (!own->outside.empty())
+                            LOG_INFO("own ground: %s - %zu cells round it its makers painted black: in the 3D view in "
+                                     "their own pictures and light", name.c_str(),
+                                     size_t(std::count_if(own->outside.begin(), own->outside.end(),
+                                                          [](int32_t s) { return s >= 0; })));
                         own->fillerTextures = outskirts::splitFiller(full, filler);
                         // 3.0.24-beta.85 (R-B5URTU): the edge's cells blackened by their colour too; 3.0.27-beta.23
                         // (cmd_fild08): and the makers' black line along the filler (outskirts::fillerCellsOf)
@@ -920,6 +929,8 @@ void MapWorld::loop() {
                                 theirFiller.waterLevel = nm.w.waterLevel;
                                 nm.pits = outskirts::pitsOf(nm.g, theirFiller);  // 3.0.27-beta.48
                                 theirFiller.pits = &nm.pits;
+                                const std::vector<int32_t> outside = outskirts::outsideOf(nm.g, theirFiller);
+                                theirFiller.outside = &outside;  // 3.0.27-beta.49
                                 // 3.0.24-beta.73 (R-RSEB5W): at its real ground's height, over its filler's own too
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
                                 // 3.0.27-beta.43: and its frame under its water (moc_fild17's canal round it)
@@ -1142,6 +1153,8 @@ void MapWorld::loop() {
                                 farFiller.waterLevel = fm.w.waterLevel;
                                 const std::vector<uint8_t> pits = outskirts::pitsOf(fm.g, farFiller);
                                 farFiller.pits = &pits;  // 3.0.27-beta.48
+                                const std::vector<int32_t> outside = outskirts::outsideOf(fm.g, farFiller);
+                                farFiller.outside = &outside;  // 3.0.27-beta.49
                                 const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(fm.g, farFiller);
                                 nearring::healFiller(fm.g, farFiller, nullptr, wetFrame.empty() ? nullptr : &wetFrame);
                                 fm.left = nearring::leftFiller(fm.g, farFiller);
@@ -1400,6 +1413,7 @@ void MapWorld::loop() {
                             ourFiller.water = w.waterKnown;
                             ourFiller.waterLevel = w.waterLevel;
                             ourFiller.pits = &own->pits;  // 3.0.27-beta.48
+                            ourFiller.outside = &own->outside;  // 3.0.27-beta.49
                             // 3.0.24-beta.86: the ring alone - the game's faces there left out in the 3D view
                             // (Renderer::dropBand): the lid at the ground's own height, no ridge over the black.
                             // 3.0.25-beta.30 (hugel's rim: «Своя земля» on, a white strip 4.5 over the sea along its
