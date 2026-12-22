@@ -8,6 +8,81 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.53 (R-XMMV74): the server answers in the player's language since 02.12
+        {"mob_search_language_27b53", "3.0.27-beta.53", "interface.minimap",
+         {"@mobsearch marks the monsters on the minimap whatever language the server speaks",
+          "@mobsearch позначає монстрів на мінікарті, якою б мовою не говорив сервер",
+          "@mobsearch отмечает монстров на мини-карте, на каком бы языке ни говорил сервер"},
+         {"On prt_fild08 type @mobsearch Poring in the chat: the found ones are dots on the minimap, under it the line "
+          "«Poring · their number» with a cross that takes the marks away. The same with the server's language "
+          "Ukrainian or Russian. In the chat the server's lines about autoloot and shown experience are short in those "
+          "languages too.",
+          "На prt_fild08 напишіть у чаті @mobsearch Poring: знайдені стоять крапками на мінікарті, під нею рядок "
+          "«Poring · скільки їх» із хрестиком, який прибирає позначки. Те саме, якщо мова сервера українська або "
+          "російська. Рядки сервера про автолут і показ досвіду в чаті теж короткі цими мовами.",
+          "На prt_fild08 напишите в чате @mobsearch Poring: найденные стоят точками на мини-карте, под ней строка "
+          "«Poring · сколько их» с крестиком, который убирает отметки. То же самое, если язык сервера украинский или "
+          "русский. Строки сервера об автолуте и показе опыта в чате тоже короткие на этих языках."}},
+        // 3.0.27-beta.53 (F108, TestHD 22.12): each map's makers painted it up to its own edge alone
+        {"map_seams_soft_27b53", "3.0.27-beta.53", "view3d.near_maps",
+         {"Between two maps, no straight line where one ground ends and the other begins",
+          "Між двома картами немає прямої лінії, де закінчується одна земля й починається інша",
+          "Между двумя картами нет прямой линии, где кончается одна земля и начинается другая"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp prt_fild08 187 35, look south: the grass goes over into "
+          "the desert's sand raggedly, a few steps wide (it ended by a straight line). Look along the edges of other "
+          "fields too.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp prt_fild08 187 35, подивіться на південь: трава переходить "
+          "у пісок пустелі нерівно, на кілька кроків завширшки (закінчувалася по прямій). Подивіться і вздовж країв "
+          "інших полів.",
+          "3D-режим, «Соседние карты рядом» включены. @warp prt_fild08 187 35, посмотрите на юг: трава переходит в "
+          "песок пустыни неровно, шириной в несколько шагов (кончалась по прямой). Посмотрите и вдоль краёв "
+          "других полей."}},
+        // 3.0.27-beta.53 (F107): the same where the land past the edge begins, in its pictures and the painted shadows
+        {"land_edge_soft_27b53", "3.0.27-beta.53", "effects.own_ground",
+         {"The land past the map's edge begins softly", "Земля за краєм карти починається м'яко",
+          "Земля за краем карты начинается мягко"},
+         {"The 3D view, «Own ground» on. @warp hu_fild01 200 160, Ctrl+Shift+C (the free camera), Space to fly up, "
+          "look north: the rock at the map's edge goes over into the grass past it without a straight line. @warp "
+          "ayo_fild02 200 20, look south; @warp xmas 149 300, look north: the painted shadows at the edge die out on "
+          "the land past it, not cut off.",
+          "3D-режим, «Своя земля» увімкнено. @warp hu_fild01 200 160, Ctrl+Shift+C (вільна камера), пробілом угору, "
+          "подивіться на північ: скеля біля краю карти переходить у траву за ним без прямої лінії. @warp ayo_fild02 "
+          "200 20, подивіться на південь; @warp xmas 149 300, подивіться на північ: намальовані тіні біля краю карти "
+          "сходять нанівець на землі за ним, а не обрізані.",
+          "3D-режим, «Своя земля» включена. @warp hu_fild01 200 160, Ctrl+Shift+C (свободная камера), пробелом вверх, "
+          "посмотрите на север: скала у края карты переходит в траву за ним без прямой линии. @warp ayo_fild02 200 "
+          "20, посмотрите на юг; @warp xmas 149 300, посмотрите на север: нарисованные тени у края карты сходят на "
+          "нет на земле за ним, а не обрезаны."}},
+        // 3.0.27-beta.53 (F109): the makers' black frame and rim taken for the ground's edge
+        {"land_edge_level_27b53", "3.0.27-beta.53", "view3d.near_maps",
+         {"The land past the map's edge goes on at its height", "Земля за краєм карти йде на тій самій висоті",
+          "Земля за краем карты идёт на той же высоте"},
+         {"The 3D view, «Neighbouring maps up close» and «Own ground» on. @warp cmd_fild05 345 374, look north; @warp "
+          "cmd_fild03 226 382, look north; @warp um_fild04 370 316, look east (the free camera shows it best): right "
+          "past the edge no ditch and no bank along it. @warp ve_fild06 134 265, the free camera to the north edge: "
+          "no dark slit and no sea.",
+          "3D-режим, «Сусідні карти поруч» і «Своя земля» увімкнено. @warp cmd_fild05 345 374, подивіться на північ; "
+          "@warp cmd_fild03 226 382, подивіться на північ; @warp um_fild04 370 316, подивіться на схід (найкраще видно "
+          "вільною камерою): одразу за краєм немає ні рову, ні валу вздовж нього. @warp ve_fild06 134 265, вільною "
+          "камерою до північного краю: немає ні темної щілини, ні моря.",
+          "3D-режим, «Соседние карты рядом» и «Своя земля» включены. @warp cmd_fild05 345 374, посмотрите на север; "
+          "@warp cmd_fild03 226 382, посмотрите на север; @warp um_fild04 370 316, посмотрите на восток (лучше всего "
+          "видно свободной камерой): сразу за краем нет ни рва, ни вала вдоль него. @warp ve_fild06 134 265, "
+          "свободной камерой к северному краю: нет ни тёмной щели, ни моря."}},
+        // 3.0.27-beta.53 (F104, F105, TestHD 22.12 in the winter on .52)
+        {"winter_edge_27b53", "3.0.27-beta.53", "effects.season",
+         {"Winter: the snow goes over the map's edge evenly", "Зима: сніг рівно переходить через край карти",
+          "Зима: снег ровно переходит через край карты"},
+         {"The 3D view, Alt+O → «Picture» → «Day, night and seasons» → «Season» → «Winter». @warp hu_fild01 200 160, "
+          "Ctrl+Shift+C (the free camera), Space to fly up, look north: no thin blue line along the map's edge, no "
+          "rectangular steps of snow on the slopes past it. The same at the edges of towns. Then put the season back.",
+          "3D-режим, Alt+O → «Картинка» → «День, ніч і пори року» → «Пора року» → «Зима». @warp hu_fild01 200 160, "
+          "Ctrl+Shift+C (вільна камера), пробілом угору, подивіться на північ: немає тонкої синьої лінії вздовж краю "
+          "карти й прямокутних сходинок снігу на схилах за ним. Те саме на краях міст. Потім поверніть пору року.",
+          "3D-режим, Alt+O → «Картинка» → «День, ночь и времена года» → «Время года» → «Зима». @warp hu_fild01 200 "
+          "160, Ctrl+Shift+C (свободная камера), пробелом вверх, посмотрите на север: нет тонкой синей линии вдоль "
+          "края карты и прямоугольных ступенек снега на склонах за ним. То же самое у краёв городов. Потом верните "
+          "время года."}},
         // 3.0.27-beta.52 (F97, F98, F99, TestHD 22.12 on .51: a line across the sea with a darker strip under it, olive
         // strips of land over it): one light and one colour on the sea with a bed under it and without
         {"sea_line_27b52", "3.0.27-beta.52", "view3d.panorama",
