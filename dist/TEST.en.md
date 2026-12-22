@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.52 — what's new · 2026-12-22
+
+- The far sea goes on evenly to the very sky: no straight line across it with a darker strip under it any more, and the water on the horizon has the same colour as the water near by, on each map its own (Turtle Island, Hugel, Comodo, Nameless Island). No thin olive strips over the sea.
+- The land on the horizon stands in the same light as the land before it, at every hour: by day, at sunset and by night it is no longer paler than the field it lies behind. Between the maps it takes the colours of the nearest ones.
+- By night in the 3D view the moonlight lies in patches no two alike, not in rows of light tiles to the horizon. The sun's light on the bed of shallow water is a living net of lines, not an even grid of dots.
+- Winter: the snow on the neighbouring maps' cliffs lies softly along the ledges too, without hard white triangles.
+- By Thanatos Tower, no tilted plate of water (of ice in winter) hangs over the end of the black chasm any more.
+
 # uaRO Graphics 3.0.27-beta.51 — what's new · 2026-12-22
 
 - The sea goes on to the horizon in one colour, that of the map's own water: no bright teal line under the sky, no darker strip before it, no brown or olive one. The land on the painted horizon stands in the map's own light and no longer looks like a pale band behind the field (best seen on Rachel's sands).
