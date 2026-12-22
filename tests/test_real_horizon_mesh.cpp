@@ -100,6 +100,51 @@ TEST(real_horizon_mesh_keep_what_stands_over_the_ground) {
     CHECK_EQ(kept, 6);
 }
 
+// 3.0.27-beta.51 (TestHD 22.12, from yuno_fild11 west: ein_fild10's trees, their crowns of bushes in the air - the
+// raised kept since .50, the trunks under them one in eight; over the 151 fields 7261 small ones hold up what is over
+// them - trunks, a mine's props, a bridge's pillars): what a kept raised one stands on is kept with it
+TEST(real_horizon_mesh_keep_what_holds_the_raised_up) {
+    std::vector<Stood> models;
+    const auto put = [&](float x, float z, float y, float height, float width, float over) {
+        models.push_back({x, y, z, height, width, over});
+        return models.size() - 1;
+    };
+    for (int k = 0; k < 8; ++k) put(1000.0f + 50.0f * float(k), 0.0f, 0.0f, 10.0f, 10.0f, 0.0f);  // the count's turns
+    std::vector<size_t> held, not_held, raised;
+    for (int k = 0; k < 7; ++k) {  // up is -y: a tree each, its crown 40 wide at 30 over the ground
+        const float x = 200.0f * float(k);
+        held.push_back(put(x + 3.0f, 500.0f, 0.0f, 32.0f, 6.0f, 0.0f));  // its trunk, into the crown
+        raised.push_back(put(x, 500.0f, -30.0f, 16.0f, 40.0f, 30.0f));
+    }
+    for (int k = 0; k < 7; ++k) {
+        const float x = 200.0f * float(k);
+        not_held.push_back(put(x - 5.0f, 505.0f, 0.0f, 8.0f, 8.0f, 0.0f));    // the grass under it
+        not_held.push_back(put(x + 60.0f, 500.0f, 0.0f, 32.0f, 6.0f, 0.0f));  // a bare trunk beside it
+    }
+    const size_t deck = put(-900.0f, 0.0f, -40.0f, 5.0f, 160.0f, 40.0f);  // a big one raised: a bridge's deck
+    held.push_back(put(-840.0f, 0.0f, 0.0f, 37.0f, 8.0f, 0.0f));          // its leg, 3 short of it
+    const size_t off = put(-840.0f, 5.0f, 0.0f, 37.0f, 8.0f, std::nanf(""));  // off its map: not known, by its place
+    const std::vector<uint8_t> kept = keptModels(models, false);
+    CHECK_EQ(kept.size(), models.size());
+    for (const size_t k : held) CHECK_EQ(int(kept[k]), 1);
+    for (const size_t k : raised) CHECK_EQ(int(kept[k]), 1);
+    CHECK_EQ(int(kept[deck]), 1);
+    CHECK_EQ(int(kept[off]), 1);
+    size_t seen = 0;  // all the others by their turn, as before
+    for (size_t k = 0; k < models.size(); ++k) {
+        const Stood& m = models[k];
+        const bool turn = keepModel(m.height, m.width, m.over, false, seen);
+        const bool holds = std::find(held.begin(), held.end(), k) != held.end() || k == off;
+        CHECK_EQ(int(kept[k]), turn || holds ? 1 : 0);
+    }
+    size_t others = 0;
+    for (const size_t k : not_held) others += kept[k];
+    CHECK(others <= 3);  // 14 of them, one in eight
+    const std::vector<uint8_t> all = keptModels(models, true);
+    CHECK_EQ(size_t(std::count(all.begin(), all.end(), uint8_t(1))), models.size());  // a town: all
+    CHECK(keptModels({}, false).empty());
+}
+
 TEST(real_horizon_mesh_water) {
     gnd::Ground g = flat(5, 1, 0.0f);
     for (int i = 1; i <= 3; ++i)

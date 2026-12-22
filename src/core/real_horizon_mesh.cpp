@@ -228,6 +228,33 @@ bool keepModel(float height, float width, float over, bool town, size_t& smallSe
     return (smallSeen++ % 8) == 0;
 }
 
+std::vector<uint8_t> keptModels(const std::vector<Stood>& models, bool town) {
+    std::vector<uint8_t> kept(models.size(), 0);
+    size_t smallSeen = 0;
+    std::vector<const Stood*> raised;  // by their place from the west on
+    float reach = 0.0f;
+    for (size_t k = 0; k < models.size(); ++k) {
+        const Stood& m = models[k];
+        kept[k] = keepModel(m.height, m.width, m.over, town, smallSeen) ? 1 : 0;
+        if (kept[k] && m.over > kModelRaised) raised.push_back(&m), reach = std::max(reach, 0.5f * m.width);
+    }
+    std::sort(raised.begin(), raised.end(), [](const Stood* a, const Stood* b) { return a->x < b->x; });
+    for (size_t k = 0; k < models.size() && !raised.empty(); ++k) {
+        if (kept[k]) continue;
+        const Stood& m = models[k];
+        const float top = m.y - m.height;  // up is -y
+        auto it = std::lower_bound(raised.begin(), raised.end(), m.x - reach,
+                                   [](const Stood* a, float x) { return a->x < x; });
+        for (; it != raised.end() && (*it)->x <= m.x + reach && !kept[k]; ++it) {
+            const Stood& over = **it;
+            const float dx = over.x - m.x, dz = over.z - m.z;
+            kept[k] = over.y < m.y && top <= over.y + kModelRaised &&
+                      dx * dx + dz * dz <= 0.25f * over.width * over.width;
+        }
+    }
+    return kept;
+}
+
 namespace {
 
 // an instance's corner shared by its faces of one texture with one UV (their normals' mean)
