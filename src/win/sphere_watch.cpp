@@ -24,7 +24,7 @@ State& state() {
 
 void packet(uint16_t id, const uint8_t* packet) {
     State& s = state();
-    if (id == 0x0091 || id == 0x0092) {
+    if (id == 0x0091 || id == 0x0092 || id == 0x0073) {  // 0x0073: another character (3.0.27-beta.50)
         s.count = 0;
         return;
     }

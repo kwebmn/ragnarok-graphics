@@ -32,6 +32,9 @@ public:
     void partyHit(uint32_t account, const std::string& name, int damage, uint64_t now);  // 3.0.13-beta.14: a mate's
     void status(int level, long long exp, long long next, long long zeny, uint64_t now);
     void kill(const std::string& name);
+    // 3.0.27-beta.50: the character's name now - another one's hunt starts anew, the same one's (back after a lost
+    // connection) goes on; "" (not read yet) changes nothing
+    void whose(const std::string& name, uint64_t now);
     View view(uint64_t now) const;
     bool started() const { return began_ != 0; }
 
@@ -41,6 +44,7 @@ private:
         int damage, skill;
     };
     uint64_t began_ = 0;
+    std::string whose_;  // 3.0.27-beta.50
     std::deque<Dealt> dealt_;  // the last minute's
     int level_ = 0;
     long long exp_ = 0, next_ = 0, zeny_ = 0, zenyFrom_ = 0;

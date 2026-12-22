@@ -76,3 +76,37 @@ TEST(upkeep_own_pet_from_other_packets) {
     spawn[16] = 0;
     CHECK_EQ(upkeep::petClassOf(0x0078, spawn, sizeof spawn, unit), 0);
 }
+
+// 3.0.27-beta.50 (R-B3ECCR: a sniper's «Гомункул», very hungry): another character of the account in - the map server's
+// welcome (0x0073) forgets the one before it: its pet and homunculus (no packet tells the next one it has none), its
+// broken gear; what the new one's first list has broken was broken before - no chime
+TEST(upkeep_another_character_starts_anew) {
+    upkeep::Watch w;
+    uint8_t status[35] = {0xa2, 0x01};
+    status[29] = 60;
+    w.packet(0x01a2, status, sizeof status);
+    uint8_t info[71] = {0x2e, 0x02};
+    info[29] = 23;
+    w.packet(0x022e, info, sizeof info);
+    uint8_t unit[12] = {0x30, 0x02, 0x00, 0x00, 0x77};
+    w.packet(0x0230, unit, sizeof unit);
+    auto worn = equipList({{2301, 1}});
+    w.packet(0x00a4, worn.data(), worn.size());
+    CHECK_EQ(w.homun(), 23);
+
+    const uint8_t welcome[11] = {0x73, 0x00};
+    CHECK(w.packet(0x0073, welcome, sizeof welcome));
+    CHECK_EQ(w.pet(), -1);
+    CHECK_EQ(w.homun(), -1);
+    CHECK(w.broken().empty());
+
+    auto next = equipList({{1201, 1}});
+    w.packet(0x00a4, next.data(), next.size());
+    CHECK(w.broken().count(1201) == 1);
+    CHECK(w.takeFresh().empty());
+    // the unit of the one before it, gone in sight of the new one, is nothing of its own
+    w.packet(0x022e, info, sizeof info);
+    const uint8_t gone[7] = {0x80, 0x00, 0x77, 0, 0, 0, 1};
+    w.packet(0x0080, gone, sizeof gone);
+    CHECK_EQ(w.homun(), 23);
+}

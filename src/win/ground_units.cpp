@@ -48,7 +48,7 @@ uint16_t countedSkill(uint8_t type) {
 
 void packet(uint16_t id, const uint8_t* packet) {
     State& s = state();
-    if (id == 0x0091 || id == 0x0092) {
+    if (id == 0x0091 || id == 0x0092 || id == 0x0073) {  // 0x0073: another character (3.0.27-beta.50)
         s.tracker.clear();
         s.timers.clear();  // 3.0.16-beta.21
         return;

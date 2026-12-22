@@ -49,3 +49,26 @@ TEST(hunt_party_damage_shares) {
     s.reset(60);
     CHECK(s.view(70).party.empty());
 }
+
+// 3.0.27-beta.50 (R-B3ECCR's kind): another character's hunt is its own - from an alchemist of 99 with ten million to a
+// sniper of 98 the panel told minus millions of zeny an hour and the kills of the one before; the same one back (a lost
+// connection) goes on, and a name not read yet changes nothing
+TEST(hunt_another_character_starts_anew) {
+    hunt::Stats h;
+    h.reset(1000);
+    h.whose("Alchemist", 1000);
+    h.status(98, 100, 1000, 10000000, 1000);
+    h.status(98, 600, 1000, 10050000, 60000);
+    h.kill("Orc Warrior");
+    h.whose("", 61000);
+    h.whose("Alchemist", 62000);
+    CHECK_EQ(h.view(62000).kills, 1);
+
+    h.whose("Sniper", 100000);
+    h.status(98, 900, 1000, 500, 100000);
+    const hunt::View v = h.view(100000 + 3600 * 1000);
+    CHECK_EQ(v.kills, 0);
+    CHECK_EQ(v.zenyPerHour, 0);
+    CHECK(v.levelPerHour == 0);
+    CHECK_EQ(v.seconds, 3600);
+}

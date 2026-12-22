@@ -179,6 +179,11 @@ bool uiFrame(State& s) {
 
 void packet(const packets::Event& e) {
     State& s = state();
+    if (std::holds_alternative<packets::LetIn>(e)) {  // 3.0.27-beta.50: another character - its party told anew
+        s.party.clear();
+        s.fought.clear();
+        return;
+    }
     if (const auto* l = std::get_if<packets::PartyList>(&e)) {  // 3.0.13-beta.14: who is in the party
         s.party.clear();
         for (const packets::PartySeat& seat : l->seats) s.party[seat.account] = seat.name;
@@ -231,6 +236,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     if (!on || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !inGameWorld()) return hide();
     if (ownwin::closed(closedwin::Window::Hunt)) return hide();  // 3.0.18-beta.120: ✕
     const uint64_t now = GetTickCount64();
+    s.stats.whose(readOwnName(), now);  // 3.0.27-beta.50: another character's hunt its own
     charstatus::Status st;
     if (readOwnStatus(st)) s.stats.status(st.baseLevel, st.baseExp, st.baseNext, st.zeny, now);
     if (!s.stats.started()) s.stats.reset(now);

@@ -642,3 +642,12 @@ TEST(packets_parse_own_chat_announce_result_list) {
         }
     }
 }
+
+// 3.0.27-beta.50 (R-B3ECCR): the map server's welcome, 0x0073 <start time>.L <cell>.3B <x>.B <y>.B - a character in the
+// world from the characters' list; what is known of the one before it (its party, its buffs' times, its guild's mates
+// on the minimap) is not this one's, and the server says nothing of what it has not
+TEST(game_packets_a_character_let_in) {
+    const std::vector<uint8_t> p = packet(0x0073, 11);
+    CHECK(std::holds_alternative<packets::LetIn>(packets::parse(p.data(), p.size())));
+    CHECK(std::holds_alternative<std::monostate>(packets::parse(p.data(), 10)));  // cut short
+}

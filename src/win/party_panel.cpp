@@ -670,6 +670,17 @@ void packet(const packets::Event& e) {
         return;
     }
     State& s = state();
+    if (std::holds_alternative<packets::LetIn>(e)) {
+        // 3.0.27-beta.50: another character - its party's list comes with its map; one in no party is sent none, and
+        // the party of the character before it stood in the panel
+        if (!s.order.empty()) LOG_INFO("party: another character in - the %zu others of the last forgotten",
+                                       s.order.size());
+        s.seats.clear();
+        s.order.clear();
+        s.buffs.clear();
+        g_expShare = -1;
+        return;
+    }
     const uint32_t me = own();
     if (const auto* l = std::get_if<packets::PartyList>(&e)) {  // the whole list anew: the HP known stays
         std::map<uint32_t, Seat> was;
