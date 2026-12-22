@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.53 — what's new · 2026-12-22
+
+- @mobsearch marks the monsters on the minimap again, whatever language the server answers you in: since the beginning of December it speaks Ukrainian and Russian too, and the client waited for the English words. The chat's short lines about autoloot and shown experience work in every language as well.
+- The 3D view: where two maps meet, the grass, the sand or the rock of one goes over into the other's raggedly, a few steps wide, not by a straight line. The same where the land past the map's edge begins: the ground and its painted shadows die out there softly.
+- The 3D view: right past the edge of several fields the land no longer falls into a ditch and no bank rises there (cmd_fild03, cmd_fild05, um_fild04); by Veins Field (ve_fild06) the dark slit along the edge and the sea that was never there are gone.
+- Winter: no thin blue line along the edge of the map on the snow, and the snow on the slopes past the edge lies smoothly, without rectangular steps.
+
 # uaRO Graphics 3.0.27-beta.52 — what's new · 2026-12-22
 
 - The far sea goes on evenly to the very sky: no straight line across it with a darker strip under it any more, and the water on the horizon has the same colour as the water near by, on each map its own (Turtle Island, Hugel, Comodo, Nameless Island). No thin olive strips over the sea.
