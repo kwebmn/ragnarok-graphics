@@ -1075,63 +1075,6 @@ void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours) {
     for (terrain::Chunk& c : mesh.chunks) c.lo[0] += sx, c.hi[0] += sx, c.lo[2] += sz, c.hi[2] += sz;
 }
 
-void shadeRing(terrain::Mesh& mesh, const gnd::Ground& ours, const terrain::Sun& sun) {
-    std::vector<float> n(mesh.vertices.size() * 3, 0.0f);
-    for (const terrain::Batch& b : mesh.batches)
-        for (uint32_t i = 0; i + 2 < b.indexCount; i += 3) {
-            const uint32_t k[3] = {b.firstVertex + mesh.indices[b.firstIndex + i],
-                                   b.firstVertex + mesh.indices[b.firstIndex + i + 1],
-                                   b.firstVertex + mesh.indices[b.firstIndex + i + 2]};
-            const float* p0 = mesh.vertices[k[0]].pos;
-            const float* p1 = mesh.vertices[k[1]].pos;
-            const float* p2 = mesh.vertices[k[2]].pos;
-            const float u[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
-            const float v[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
-            float f[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
-            if (f[1] > 0) f[0] = -f[0], f[1] = -f[1], f[2] = -f[2];  // up is -y
-            for (uint32_t q : k)
-                for (int a = 0; a < 3; ++a) n[size_t(q) * 3 + size_t(a)] += f[a];
-        }
-    const float flat[3] = {0.0f, 1.0f, 0.0f};  // the game's normal of a flat top: into the ground
-    const float flatLight = float((terrain::lit(0xFFFFFFFFu, sun, flat) >> 8) & 0xFFu);
-    const float w = float(ours.width), h = float(ours.height);
-    for (size_t q = 0; q < mesh.vertices.size(); ++q) {
-        terrain::Vertex& v = mesh.vertices[q];
-        float* nv = &n[q * 3];
-        const float l = std::sqrt(nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2]);
-        const float into[3] = {l > 1e-9f ? -nv[0] / l : 0.0f, l > 1e-9f ? -nv[1] / l : 1.0f,
-                               l > 1e-9f ? -nv[2] / l : 0.0f};
-        const float light = float((terrain::lit(0xFFFFFFFFu, sun, into) >> 8) & 0xFFu);
-        const float ratio = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
-        const uint32_t grey = uint32_t(std::clamp(ratio * 127.5f, 0.0f, 255.0f) + 0.5f);
-        v.color = 0xFF000000u | grey << 16 | grey << 8 | grey;
-        const float gx = v.pos[0] / ours.zoom + w * 0.5f, gz = v.pos[2] / ours.zoom + h * 0.5f;
-        const int cx = int(std::lround(std::clamp(gx, 0.0f, w))), cz = int(std::lround(std::clamp(gz, 0.0f, h)));
-        const float off = std::hypot(std::max({0.0f, -gx, gx - w}), std::max({0.0f, -gz, gz - h}));
-        v.blend = (uint32_t(cz) * uint32_t(ours.width + 1) + uint32_t(cx)) & 0xFFFFFFu;
-        v.blend |= uint32_t(std::clamp(std::lround(off * 16.0f), 0L, 255L)) << 24;
-    }
-}
-
-void darkenSeaBeds(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours,
-                   const std::function<float(int x, int y)>& seaAt) {
-    if (!seaAt || ours.zoom <= 0.0f) return;
-    for (terrain::Vertex& v : mesh.vertices) {
-        // its cell of the merged grid (moveToOurs's way back)
-        const int x = int(std::floor(v.pos[0] / ours.zoom + float(ours.width) * 0.5f + float(m.ox)));
-        const int y = int(std::floor(v.pos[2] / ours.zoom + float(ours.height) * 0.5f + float(m.oy)));
-        const float level = seaAt(x, y);
-        if (!std::isfinite(level) || !(v.pos[1] > level)) continue;  // up is -y: under it
-        const float shade = outskirts::bedShade(v.pos[1] - level);
-        uint32_t c = v.color & 0xFF000000u;
-        for (int shift = 0; shift < 24; shift += 8) {
-            const float part = float((v.color >> shift) & 0xFFu) * shade;
-            c |= uint32_t(std::clamp(part + 0.5f, 0.0f, 255.0f)) << shift;
-        }
-        v.color = c;
-    }
-}
-
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx, float lift,
                 float dz) {
     const uint32_t vertexBase = uint32_t(to.vertices.size()), indexBase = uint32_t(to.indices.size());

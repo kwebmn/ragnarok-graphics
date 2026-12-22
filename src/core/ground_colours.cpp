@@ -1,0 +1,138 @@
+#include "core/ground_colours.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+#include "core/outskirts.hpp"
+
+namespace uagfx::groundcolours {
+
+void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[3]) {
+    out[0] = 0.0f, out[1] = 1.0f, out[2] = 0.0f;
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height || g.cells.size() < size_t(g.width) * size_t(g.height)) return;
+    const gnd::Cell& own = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
+    if (own.top < 0) return;
+    const int gx = x + (k & 1), gy = y + (k >> 1);
+    float sum[3] = {0.0f, 0.0f, 0.0f};
+    for (int cy = std::max(gy - 1, 0); cy <= std::min(gy, g.height - 1); ++cy)
+        for (int cx = std::max(gx - 1, 0); cx <= std::min(gx, g.width - 1); ++cx) {
+            const gnd::Cell& c = g.cells[size_t(cy) * size_t(g.width) + size_t(cx)];
+            const int corner = (gx - cx) | (gy - cy) << 1;
+            if (c.top < 0 || !(std::fabs(c.h[corner] - own.h[k]) <= apart)) continue;
+            for (int t = 0; t < 2; ++t) {
+                if (corner == (t ? 0 : 3)) continue;  // the triangle not at that corner
+                // the heights' change along x and z over the triangle 0 1 2, then 1 3 2
+                const float dx = t ? c.h[3] - c.h[2] : c.h[1] - c.h[0], dz = t ? c.h[3] - c.h[1] : c.h[2] - c.h[0];
+                const float l = std::sqrt(dx * dx + g.zoom * g.zoom + dz * dz);
+                if (!(l > 0.0f)) continue;
+                sum[0] -= dx / l, sum[1] += g.zoom / l, sum[2] -= dz / l;
+            }
+        }
+    const float l = std::sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
+    if (!(l > 0.0f)) return;
+    for (int a = 0; a < 3; ++a) out[a] = sum[a] / l;
+}
+
+uint32_t easedTint(uint32_t tint, uint32_t mean, float cells) {
+    float t = std::clamp(cells / kTintFade, 0.0f, 1.0f);
+    t = t * t * (3.0f - 2.0f * t);
+    uint32_t out = 0xFF000000u;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const float a = float((tint >> shift) & 0xFFu), b = float((mean >> shift) & 0xFFu);
+        out |= uint32_t(a + (b - a) * t + 0.5f) << shift;
+    }
+    return out;
+}
+
+Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vector<uint8_t>& filler,
+                  float waterLevel) {
+    Corners c;
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return c;
+    const auto cellAt = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
+    const auto top = [&](int x, int y) -> const gnd::Surface* {
+        if (x < 0 || y < 0 || x >= w || y >= h) return nullptr;
+        const int s = g.cells[cellAt(x, y)].top;
+        return s >= 0 && size_t(s) < g.surfaces.size() ? &g.surfaces[size_t(s)] : nullptr;
+    };
+    const auto land = [&](int x, int y) {
+        return top(x, y) && (cellAt(x, y) >= filler.size() || !filler[cellAt(x, y)]);
+    };
+    double sum[2][3] = {{0, 0, 0}, {0, 0, 0}};
+    size_t cells[2] = {0, 0};  // the dry ones, those under the water
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!land(x, y)) continue;
+            const gnd::Cell& at = g.cells[cellAt(x, y)];
+            const int under = 0.25f * (at.h[0] + at.h[1] + at.h[2] + at.h[3]) > waterLevel ? 1 : 0;  // NaN: none
+            const uint32_t tint = top(x, y)->color;
+            for (int k = 0; k < 3; ++k) sum[under][k] += double((tint >> (16 - 8 * k)) & 0xFFu);
+            ++cells[under];
+        }
+    const auto meanOf = [&](int kind) {
+        if (!cells[kind]) kind = 1 - kind;
+        if (!cells[kind]) return 0xFFFFFFFFu;
+        uint32_t out = 0xFF000000u;
+        for (int k = 0; k < 3; ++k) out |= uint32_t(sum[kind][k] / double(cells[kind]) + 0.5) << (16 - 8 * k);
+        return out;
+    };
+    c.mean = meanOf(0), c.meanUnder = meanOf(1);
+
+    const size_t row = size_t(w + 1), n = row * size_t(h + 1);
+    c.game.assign(n, 0xFF000000u), c.land.assign(n, 0xFF000000u), c.tint.assign(n, 0u);
+    c.at.assign(n, std::numeric_limits<float>::quiet_NaN());
+    // the cells round a corner, its own first: which of their corners it is
+    static const int kRound[4][3] = {{0, 0, 0}, {-1, 0, 1}, {0, -1, 2}, {-1, -1, 3}};
+    std::vector<uint32_t> queue;
+    std::vector<uint8_t> dark(n, 0);  // a corner of a hole's: nothing lit there
+    for (int j = 0; j <= h; ++j)
+        for (int i = 0; i <= w; ++i) {
+            const size_t at = size_t(j) * row + size_t(i);
+            float into[3];
+            if (const gnd::Surface* own = top(i, j)) {
+                normalOf(g, i, j, 0, 0.0f, into);
+                c.game[at] = terrain::lit(own->color, sun, into);
+            }
+            const uint8_t kind = i < w && j < h && cellAt(i, j) < filler.size() ? filler[cellAt(i, j)] : uint8_t(0);
+            dark[at] = kind == outskirts::kHole ? 1 : 0;
+            for (const auto& r : kRound) {
+                if (!land(i + r[0], j + r[1])) continue;
+                normalOf(g, i + r[0], j + r[1], r[2], 0.0f, into);
+                c.tint[at] = top(i + r[0], j + r[1])->color | 0xFF000000u;
+                c.land[at] = dark[at] ? c.game[at] : terrain::lit(c.tint[at], sun, into);
+                c.at[at] = g.cells[cellAt(i + r[0], j + r[1])].h[r[2]];
+                queue.push_back(uint32_t(at));
+                break;
+            }
+        }
+    // past those a cell a step, 8 ways: the nearest one's
+    std::vector<uint32_t> from(n, 0xFFFFFFFFu), steps(n, 0);
+    for (const uint32_t at : queue) from[at] = at;
+    for (size_t k = 0; k < queue.size(); ++k) {
+        const uint32_t at = queue[k];
+        const int i = int(at % uint32_t(row)), j = int(at / uint32_t(row));
+        for (int y = std::max(j - 1, 0); y <= std::min(j + 1, h); ++y)
+            for (int x = std::max(i - 1, 0); x <= std::min(i + 1, w); ++x) {
+                const uint32_t to = uint32_t(y) * uint32_t(row) + uint32_t(x);
+                if (from[to] != 0xFFFFFFFFu) continue;
+                from[to] = from[at], steps[to] = steps[at] + 1;
+                queue.push_back(to);
+            }
+    }
+    for (size_t at = 0; at < n; ++at) {
+        if (c.tint[at] && steps[at] == 0) continue;
+        const int i = int(at % row), j = int(at / row);
+        c.tint[at] = from[at] == 0xFFFFFFFFu ? c.mean : easedTint(c.tint[from[at]], c.mean, float(steps[at]));
+        float into[3] = {0.0f, 1.0f, 0.0f};
+        for (const auto& r : kRound) {  // what is drawn there all the same: the filler's, the black border's
+            if (!top(i + r[0], j + r[1])) continue;
+            normalOf(g, i + r[0], j + r[1], r[2], 0.0f, into);
+            break;
+        }
+        if (!dark[at]) c.land[at] = terrain::lit(c.tint[at], sun, into);
+    }
+    return c;
+}
+
+}  // namespace uagfx::groundcolours

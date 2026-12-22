@@ -8,6 +8,10 @@
 #include "core/gnd.hpp"
 #include "core/terrain.hpp"
 
+namespace uagfx::groundcolours {
+struct Corners;
+}
+
 namespace uagfx::outskirts {
 
 // 3.0.20-beta.30 (the owner's «6,7,8,9», 6 - «Горизонт за краем карты в 3D-режиме»: past a map's edge nothing, the
@@ -15,10 +19,9 @@ namespace uagfx::outskirts {
 // the map's corners, a few cells on the edge's own smoothed along it (its cells within kWindow), going over into hills
 // and, from some 40 cells off, mountains rising to the horizon (the 3D view's haze takes them). Its texture the edge's
 // most common one there, as many cells a picture as there; its light a lightmap cell of the map's mean
-// (terrain::meanLightCell); its colour the renderer's - the edge's (own_ground::Shading) times its own slope's light
-// by the map's sun, kept in each vertex's colour (grey, 127.5 the edge's own). Chunks of kChunkCells a side, their
-// quads the larger the further off; each chunk's edges hang a skirt down (no crack between two sizes), the map's edge
-// a curtain.
+// (terrain::meanLightCell); its colour the game's own rule (3.0.27-beta.47: Options::light) - the edge's tint by its
+// own slope's light by the map's sun, whole in each vertex's colour. Chunks of kChunkCells a side, their quads the
+// larger the further off; each chunk's edges hang a skirt down (no crack between two sizes), the map's edge a curtain.
 // 3.0.20-beta.31: where the edge lies under the map's water its bed, flat under the level (seaFrame's sea over it)
 // 3.0.24-beta.78 (the far land bent under the horizon a vertex at a time): the sea's frame in tiles of this many cells
 // at most - a quad as wide as the frame stayed flat across the bend; 3.0.27-beta.27: at its multiples from the map's
@@ -97,6 +100,12 @@ struct Options {
     // own_ground::Edges) - the map's and the ring's cells keep theirs; -1: the .gnd's own numbers. farTexture and the
     // tiles' numbers after them: a quad's pictures lie over each other in their numbers' order (terrain::kSoft)
     int landTextures = -1;
+    // 3.0.27-beta.47: the ground's corners' colours by its own light (groundcolours::cornersOf of the same map, the
+    // same sun) - the land's vertices begin in them at its edge; null: worked out here
+    const groundcolours::Corners* light = nullptr;
+    // 3.0.27-beta.47: the near ring's own corner at a corner (our grid) by its edge, the nearest in height to the
+    // land's there: its tint (before the light) and its very colour (ringcolour::Rim); false: none near that height
+    std::function<bool(int x, int y, float height, uint32_t& tint, uint32_t& colour)> ringColour;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
 };
@@ -124,9 +133,7 @@ struct BedStats {
 // 3.0.20-beta.42 (the audit of the horizon): the land begins where the map's ground ends, not at its rectangle - the
 // open cells (no top) reached from outside are the land's too (most maps keep one to three rings of them: a trench of
 // nothing lay between the ground and beta.30's land); a hole the ground closes round stays the map's. A map hung in
-// the sky by its makers (nine tenths of its outer band of cells open: yuno, gonryun) has no land round it at all. A
-// vertex's `blend`: the corner of the ground it lies nearest to (its number row by row of width + 1, the low 24 bits)
-// and how far off in sixteenths of a cell (the high 8, 255 at most) - the renderer colours it by that corner.
+// the sky by its makers (nine tenths of its outer band of cells open: yuno, gonryun) has no land round it at all.
 // sea: seaFrame's of the same map, made with it (one plan for both)
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
                     std::vector<float>* sea = nullptr);
@@ -191,6 +198,9 @@ constexpr int kBlackRimSteps = 4;
 // 3.0.27-beta.44: a cell with no ground at all (moc_fild17's outer row) - no one's colour either, though no filler: the
 // corners by it read the land's nearest, not one nothing teaches (the map's mean)
 constexpr uint8_t kNoGround = 2;
+// 3.0.27-beta.47: one the ground closes round (Plan::covered none of its): the land lies in it neither - the game's
+// black at the corners by it stays
+constexpr uint8_t kHole = 3;
 std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o);
 // Those cells' tops given textures of their own - each filler's texture named again at the list's end, the tops'
 // surfaces copied - so that a renderer can leave their batches out where the land is drawn (the 3D view) and draw

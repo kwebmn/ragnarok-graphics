@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "core/gnd.hpp"
@@ -82,6 +83,7 @@ struct Sun {
 };
 Sun sunOf(int longitude, int latitude, const float diffuse[3], const float ambient[3]);
 uint32_t lit(uint32_t surface, const Sun& sun, const float normal[3]);  // ARGB
+void lightOf(const Sun& sun, const float normal[3], float rgb[3]);  // 3.0.27-beta.47: that light alone, 1 at most
 // The light the game gives a cell's right side (right) or its far side: lit by its normal into the higher side (the
 // next cell's first corner against this one's (x, y + 1), as FUN_004e4190 has it); 0 when it has none
 // 3.0.20-beta.80 (the owner: «засветление стен»): the colour of a wall's corner (0-3, gnd::Surface's order) as uaRO.exe
@@ -90,6 +92,17 @@ uint32_t lit(uint32_t surface, const Sun& sun, const float normal[3]);  // ARGB
 // side's 0 and 2 by (x, y + 1), 1 and 3 by (x + 1, y + 1); no such cell or top - black (0xFF000000). In the wall's
 // own light (lit, its way across by which cell stands higher). 0: no wall there
 uint32_t wallLight(const gnd::Ground& g, int x, int y, bool right, const Sun& sun, int corner = 0);
+// 3.0.27-beta.47 (core/ring_colour): a cell's faces - its top, its right side, its far side - and where a corner (0-3,
+// gnd::Surface's order) of one lies: its point of the grid and its height; a side's 0 and 1 on its own cell's edge, 2
+// and 3 on the next cell's. placeOf: a side's of a cell with the next one there
+enum class Face : uint8_t { Top, Right, Far };
+struct Place {
+    int x = 0, y = 0;
+    float h = 0.0f;
+};
+Place placeOf(const gnd::Ground& g, int x, int y, Face face, int corner);
+// a face's corner's colour (ARGB) told by the caller
+using Colours = std::function<uint32_t(int x, int y, Face face, int corner)>;
 // A wall's vertex - upright, its normal across: its colour the game's light on it (lit, by build), where a top's is
 // the game's own as the renderer learns it
 bool isWall(const Vertex& v);
@@ -101,8 +114,9 @@ constexpr float kJoin = 0.5f;  // corners closer than this are one: whole ground
 // (restingOn) - the smooth ground there no higher than the game's plain cells (the patch rose over the steps of
 // cmd_fild02's fortress stairs, 0.1 over their slope's cells); a point a cell shares takes it from either cell.
 // 3.0.7-beta.3: sun, the map's light on its walls (none: the game's own)
+// 3.0.27-beta.47: colours - when given, a plain ground's (subdivide 1) vertices' whole colours, tops' and walls'
 Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::vector<uint8_t>* laid = nullptr,
-           const std::vector<uint8_t>* resting = nullptr, const Sun* sun = nullptr);
+           const std::vector<uint8_t>* resting = nullptr, const Sun* sun = nullptr, const Colours& colours = {});
 // 3.0.6-beta.3: the cells a model's face lies on - from kRestReach over its plain cells to kRestUnder under them (the
 // patch rises at most a few units over them) - the models placed in the ground's places (own_models::place)
 constexpr float kRestReach = 4.0f, kRestUnder = 1.0f;

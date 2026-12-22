@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/far_tiles.hpp"
+#include "core/ground_colours.hpp"
 
 namespace uagfx::outskirts {
 namespace {
@@ -649,6 +650,24 @@ public:
         kept = base;
         return base;
     }
+    // 3.0.27-beta.47: the corner of the ring's own ground nearest to a corner of the land, nearer than `most` cells -
+    // how far off (cells); `most`: none
+    float ringCorner(int i, int j, float most, int& ri, int& rj) const {
+        if (ringD_.empty()) return most;
+        i = clampI(i), j = clampJ(j);
+        const auto off = [this](int x, int y) {
+            return ringD_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
+        };
+        if (!(off(i, j) < most)) return most;
+        const int reach = off(i, j) == 0.0f ? 0 : int(std::ceil(most));
+        float least = most;
+        for (int y = clampJ(j - reach); y <= clampJ(j + reach); ++y)
+            for (int x = clampI(i - reach); x <= clampI(i + reach); ++x) {
+                const float d = std::hypot(float(x - i), float(y - j));
+                if (off(x, y) == 0.0f && d < least) least = d, ri = x, rj = y;
+            }
+        return least;
+    }
     float spanOf(int texture) const {
         const auto it = spanOf_.find(texture);
         return it == spanOf_.end() ? 0.25f : it->second;
@@ -662,14 +681,14 @@ private:
     int clampJ(int j) const { return std::clamp(j, -r_, h_ + r_); }
     int16_t* wayAt(int i, int j) { return &way_[(size_t(j + r_) * size_t(side_) + size_t(i + r_)) * 2]; }
     const int16_t* wayAt(int i, int j) const { return &way_[(size_t(j + r_) * size_t(side_) + size_t(i + r_)) * 2]; }
-    // 3.0.25-beta.33: a top's light as the game draws it - its lightmap's brightness by its colour, a filler's black
+    // 3.0.25-beta.33: a top's light as the game draws it - its lightmap's brightness, a filler's black
+    // (3.0.27-beta.47: its surface's colour apart, the land's tint there)
     float bedLight(const gnd::Surface& s) const {
         if (s.texture >= 0 && size_t(s.texture) < backside_.size() && backside_[size_t(s.texture)]) return 0.0f;
         double brightness = 0.0;
         if (s.lightmap < g_.lightmaps.size())
             for (const uint8_t b : g_.lightmaps[s.lightmap].brightness) brightness += b;
-        const double colour = double(((s.color >> 16) & 0xFFu) + ((s.color >> 8) & 0xFFu) + (s.color & 0xFFu)) / 765.0;
-        return float(brightness / (64.0 * 255.0) * colour);
+        return float(brightness / (64.0 * 255.0));
     }
     // a cell with a top at all (the makers' filler too)
     bool topped(int x, int y) const {
@@ -895,11 +914,12 @@ struct Part {
     std::vector<uint32_t> indices;
     std::vector<int32_t> grid;  // a cells' corner's vertex, -1 none yet
 };
-// 3.0.27-beta.46: a corner of the land, the same in each of its pictures - its height, its slope's normal, its light
-// over a flat top's (the next maps' own there, the sea's bed's), the next map's colour, the pictures' shares
+// 3.0.27-beta.46: a corner of the land, the same in each of its pictures - its height, its slope's normal, the next
+// map's colour, the pictures' shares; 3.0.27-beta.47: its colours (red, green, blue, 1 whole) in the ground's pictures
+// and, with no tint of the ground's, in the next maps'
 struct Corner {
     uint32_t made = 0;  // the chunk's number it was made for
-    float height = 0.0f, normal[3] = {0.0f, -1.0f, 0.0f}, light = 1.0f, albedo[3] = {};
+    float height = 0.0f, normal[3] = {0.0f, -1.0f, 0.0f}, albedo[3] = {}, ours[3] = {}, theirs[3] = {};
     Mix mix;
 };
 
@@ -1221,6 +1241,26 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o) {
         }
         from = to;
     }
+    // 3.0.27-beta.47: of the cells with no ground those the land doesn't reach (as Plan's open ones: from outside,
+    // through the dry filler's)
+    std::vector<uint8_t> open(size_t(w) * size_t(h), 0);
+    std::vector<int> reached;
+    const auto reach = [&](int x, int y) {
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const size_t at = size_t(y) * size_t(w) + size_t(x);
+        if (open[at] || (g.cells[at].top >= 0 && !fillerCell(g, o, x, y))) return;
+        open[at] = 1;
+        reached.push_back(int(at));
+    };
+    for (int x = 0; x < w; ++x) reach(x, 0), reach(x, h - 1);
+    for (int y = 0; y < h; ++y) reach(0, y), reach(w - 1, y);
+    while (!reached.empty()) {
+        const int x = reached.back() % w, y = reached.back() / w;
+        reached.pop_back();
+        reach(x - 1, y), reach(x + 1, y), reach(x, y - 1), reach(x, y + 1);
+    }
+    for (size_t at = 0; at < out.size(); ++at)
+        if (out[at] == kNoGround && !open[at]) out[at] = kHole;
     return out;
 }
 
@@ -1303,8 +1343,14 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     float lm[2];
     terrain::lightmapUv(atlas, terrain::meanLightCell(g), 0.5f, 0.5f, lm);
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
-    const float flat[3] = {0.0f, 1.0f, 0.0f};  // the game's normal of a flat top: into the ground
-    const float flatLight = float((terrain::lit(0xFFFFFFFFu, sun, flat) >> 8) & 0xFFu);
+    // 3.0.27-beta.47: the ground's corners in its own light - the land begins in them
+    groundcolours::Corners worked;
+    const groundcolours::Corners* own = o.light;
+    if (!own || own->land.size() != size_t(g.width + 1) * size_t(g.height + 1)) {
+        worked = groundcolours::cornersOf(g, sun, fillerCellsOf(g, o),
+                                          o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN());
+        own = &worked;
+    }
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
     constexpr int kSide = kChunkCells + 1;
     std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
@@ -1325,8 +1371,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             // 3.0.24-beta.61/.62: a neighbour's land (the near ring) - each quad left out whose middle lies on it, a
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
             const auto onNeighbour = [&o, q](int x, int y) { return o.covered && o.covered(x + q / 2, y + q / 2); };
-            // a corner's slope, light and the next map's colour by the place alone (3.0.27-beta.46: whatever chunk
-            // asks; 3.0.27-beta.26: any cell's corner)
+            // a corner's slope, colours and the next map's by the place alone (3.0.27-beta.46: whatever chunk asks;
+            // 3.0.27-beta.26: any cell's corner). 3.0.27-beta.47 (TestHD 22.12: a band of another light along our edge
+            // - its corners' colours as the game lights them, times the land's own slope's light once more): whole
+            // colours - `ours` the edge's nearest corner's tint, the map's mean from kTintFade cells on (its bed's
+            // under the water), by the light of the land's own slope; at the edge itself the very colour the ground
+            // ends in. By the near ring's edge its own corners' the same way. `theirs` with no tint of ours: the next
+            // maps' pictures carry their own
             const auto lightAt = [&](Corner& c, int cx, int cy) {
                 float dx = 0.0f, dz = 0.0f;
                 plan.slopeAt(cx, cy, dx, dz);
@@ -1334,38 +1385,67 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const float len = std::sqrt(dx * dx + 1.0f + dz * dz);
                 c.normal[0] = dx / len, c.normal[1] = -1.0f / len, c.normal[2] = dz / len;
                 const float into[3] = {-c.normal[0], -c.normal[1], -c.normal[2]};
-                const float light = float((terrain::lit(0xFFFFFFFFu, sun, into) >> 8) & 0xFFu);
-                c.light = flatLight > 0.0f ? std::clamp(light / flatLight, 0.35f, 2.0f) : 1.0f;
+                float light[3], by = 1.0f, shade = 1.0f;  // the slope's; the next maps' shadows over it, the water's
+                terrain::lightOf(sun, into, light);
                 FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
-                    c.light *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
+                    by *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
                 std::copy_n(real.albedo[0] >= 0.0f ? real.albedo : kEarth, 3, c.albedo);
                 // 3.0.24-beta.83: the sea's bed dark under the water over it - ours, or a next map's own there (the
                 // higher of the two: up along -y the less)
                 float surface = o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN();
                 if (real.share > 0.0f && std::isfinite(real.water))
                     surface = std::isfinite(surface) ? std::min(surface, real.water) : real.water;
-                if (!std::isfinite(surface)) return;
                 // 3.0.25-beta.33 (hugel's rim, the desktop check 11.12: from the camera's height its sea past the
                 // east edge near black by its own light one - its sand 22 under, its lightmaps at 255): no darker
                 // than the map's own bed by its edge (alberta's black: beta.83's dark as before); over the next
                 // maps (their beds not known) beta.83's alone
-                float shade = bedShade(c.height - surface);
-                const EdgePoint& e = plan.edge(cx, cy);
-                const bool raised = e.bed > shade && real.share < 1.0f && c.height > surface;
-                if (raised) shade += (e.bed - shade) * (1.0f - std::clamp(real.share, 0.0f, 1.0f));
-                if (o.bedStats && c.height > surface) {
-                    ++o.bedStats->under;
-                    o.bedStats->raised += raised ? 1 : 0;
-                    o.bedStats->light += raised ? shade : 0.0f;
+                const bool under = std::isfinite(surface) && c.height > surface;
+                if (under) {
+                    shade = bedShade(c.height - surface);
+                    const EdgePoint& e = plan.edge(cx, cy);
+                    const bool raised = e.bed > shade && real.share < 1.0f;
+                    if (raised) shade += (e.bed - shade) * (1.0f - std::clamp(real.share, 0.0f, 1.0f));
+                    if (o.bedStats) {
+                        ++o.bedStats->under;
+                        o.bedStats->raised += raised ? 1 : 0;
+                        o.bedStats->light += raised ? shade : 0.0f;
+                    }
                 }
-                c.light *= shade;
+                for (int k = 0; k < 3; ++k) c.theirs[k] = light[k] * by * shade;
+                const auto part = [](uint32_t colour, int k) {
+                    return float((colour >> (16 - 8 * k)) & 0xFFu) / 255.0f;
+                };
+                // by the ring's own ground its corner's (our healed cells' by our very edge too), its tint - a bed's as
+                // dark as it lies there - going over to the land's within kTintFade cells
+                const float off = plan.distance(cx, cy);
+                const uint32_t corner = plan.corner(cx, cy);
+                int rx = 0, ry = 0;
+                float past = o.ringColour ? plan.ringCorner(cx, cy, groundcolours::kTintFade, rx, ry)
+                                          : groundcolours::kTintFade;
+                uint32_t ringTint = 0, ringOwn = 0;
+                if (past < groundcolours::kTintFade && !o.ringColour(rx, ry, plan.height(rx, ry), ringTint, ringOwn))
+                    past = groundcolours::kTintFade;
+                if (past == 0.0f || off == 0.0f) {
+                    for (int k = 0; k < 3; ++k)
+                        c.ours[k] = past == 0.0f ? part(ringOwn, k) : part(own->land[corner], k) * by * shade;
+                    return;
+                }
+                const uint32_t tint =
+                    groundcolours::easedTint(own->tint[corner], under ? own->meanUnder : own->mean, off);
+                const float t = smoothBetween(0.0f, 1.0f, past / groundcolours::kTintFade);
+                for (int k = 0; k < 3; ++k) {
+                    const float ring = part(ringTint, k), land = part(tint, k) * shade;
+                    c.ours[k] = (ring + (land - ring) * t) * light[k] * by;
+                }
             };
             const auto between = [](Corner& c, const Corner& a, const Corner& b, float t) {
                 const auto mid = [t](float from, float to) { return from + (to - from) * t; };
-                c.height = mid(a.height, b.height), c.light = mid(a.light, b.light);
-                for (int k = 0; k < 3; ++k)
+                c.height = mid(a.height, b.height);
+                for (int k = 0; k < 3; ++k) {
                     c.normal[k] = mid(a.normal[k], b.normal[k]), c.albedo[k] = mid(a.albedo[k], b.albedo[k]);
+                    c.ours[k] = mid(a.ours[k], b.ours[k]), c.theirs[k] = mid(a.theirs[k], b.theirs[k]);
+                }
                 Tally both;
                 both.add(a.mix, 1.0f - t), both.add(b.mix, t);
                 c.mix = both.mix(Mix::kMost, 0.0f);
@@ -1438,17 +1518,15 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const bool theirs = picture == kNextMaps, tiled = theirs && tile.texture >= 0;
                 const float shows = layer == terrain::kSoft ? c.mix.over(picture) : 1.0f;
                 v.color = uint32_t(std::clamp(shows, 0.0f, 1.0f) * 255.0f + 0.5f) << 24;
+                const bool named = !theirs || (!tiled && o.farTexture < 0);  // in one of the ground's pictures
                 for (int k = 0; k < 3; ++k) {  // 3.0.24-beta.92: the next map's own colour, a chunk's own picture grey
-                    const float tint = theirs && !tiled && o.farTexture >= 0 ? c.albedo[k] : 1.0f;
-                    v.color |= uint32_t(std::clamp(tint * c.light * 127.5f, 0.0f, 255.0f) + 0.5f) << (16 - 8 * k);
+                    const float part = named ? c.ours[k] : tiled ? c.theirs[k] : c.theirs[k] * c.albedo[k];
+                    v.color |= uint32_t(std::clamp(part, 0.0f, 1.0f) * 255.0f + 0.5f) << (16 - 8 * k);
                 }
                 const float span = theirs ? 0.25f : plan.spanOf(picture);
                 v.uv[0] = tiled ? fartiles::uvOf(float(cx - ox), kChunkCells, tile.side) : float(cx) * span;
                 v.uv[1] = tiled ? fartiles::uvOf(float(cy - oy), kChunkCells, tile.side) : float(cy) * span;
                 v.lm[0] = lm[0], v.lm[1] = lm[1];
-                // 3.0.20-beta.42: its corner of the ground and how far off, for its colour (the renderer's)
-                const uint32_t off = uint32_t(std::clamp(std::lround(plan.distance(cx, cy) * 16.0f), 0L, 255L));
-                v.blend = (plan.corner(cx, cy) & 0xFFFFFFu) | off << 24;
                 part.vertices.push_back(v);
                 return uint32_t(at);
             };

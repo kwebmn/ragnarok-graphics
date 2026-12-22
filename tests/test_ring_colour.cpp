@@ -1,0 +1,357 @@
+// 3.0.27-beta.47 (core/ring_colour): the near ring's ground in the light the game would give it, one map with ours
+// (TestHD 22.12: hard-edged bands of light along the grid on the neighbours' slopes by gef_fild01's and gef_fild10's
+// seams - each cell lit flat by itself; and their makers' own colours of the cells, a quarter of all, not drawn at all)
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "core/gnd.hpp"
+#include "core/ground_colours.hpp"
+#include "core/near_ring.hpp"
+#include "core/outskirts.hpp"
+#include "core/ring_colour.hpp"
+#include "core/terrain.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+
+namespace {
+
+// a w x h ground, each cell a surface of its own (white) of one picture, its corners by their place
+template <class Height>
+gnd::Ground groundBy(int w, int h, const Height& height) {
+    gnd::Ground g;
+    g.width = w, g.height = h, g.zoom = 10.0f;
+    g.textures = {"grass.bmp"};
+    g.lightmaps.resize(1);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            gnd::Surface s;
+            s.texture = 0;
+            gnd::Cell c;
+            c.top = int32_t(g.surfaces.size());
+            for (int k = 0; k < 4; ++k) c.h[k] = height(x + (k & 1), y + (k >> 1));
+            g.surfaces.push_back(s);
+            g.cells.push_back(c);
+        }
+    return g;
+}
+
+uint32_t& tintOf(gnd::Ground& g, int x, int y) {
+    return g.surfaces[size_t(g.cells[size_t(y) * size_t(g.width) + size_t(x)].top)].color;
+}
+
+terrain::Sun sunHalf() {  // its light down and to the east: a slope rising to the east the brighter
+    const float diffuse[3] = {0.6f, 0.6f, 0.5f}, ambient[3] = {0.2f, 0.2f, 0.3f};
+    terrain::Sun s;
+    s.way[0] = 0.6f, s.way[1] = 0.8f, s.way[2] = 0.0f;
+    std::copy(diffuse, diffuse + 3, s.diffuse);
+    std::copy(ambient, ambient + 3, s.ambient);
+    return s;
+}
+
+groundcolours::Corners cornersOf(const gnd::Ground& g) {
+    return groundcolours::cornersOf(g, sunHalf(), outskirts::fillerCellsOf(g, outskirts::Options{}), std::nanf(""));
+}
+
+const float kAcrossX[3] = {-1.0f, 0.0f, 0.0f};  // a wall whose higher side lies west
+const float kFlat[3] = {0.0f, 1.0f, 0.0f};
+
+}  // namespace
+
+// a slope of theirs: every corner smooth over the cells at it, as the game lights it on its own map (before: each
+// cell by itself); past its last column and row, where the game has black, the cell's own colour
+TEST(ring_colour_a_neighbours_slope_as_the_game_lights_it) {
+    const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });
+    const gnd::Ground east = groundBy(8, 8, [](int x, int y) {
+        return -(x > 3 ? 6.0f * float(x - 3) : 0.0f) - (y > 4 ? 4.0f * float(y - 4) : 0.0f);
+    });
+    const nearring::Merged m = nearring::merge(ours, {{&east, 16.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const groundcolours::Corners own = cornersOf(ours), theirs = cornersOf(east);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+    const int x0 = m.ox + 8, y0 = m.oy;
+    uint32_t least = 0xFFu, most = 0;
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x)
+            for (int k = 0; k < 4; ++k) {
+                const int gx = x + (k & 1), gy = y + (k >> 1);
+                if (gx == 0) continue;  // by ours (the next test)
+                const uint32_t c = colours.of(x0 + x, y0 + y, terrain::Face::Top, k);
+                CHECK_EQ(c, theirs.land[size_t(gy) * 9 + size_t(gx)]);
+                least = std::min(least, c & 0xFFu), most = std::max(most, c & 0xFFu);
+            }
+    CHECK(most > least + 10);  // a slope to tell
+}
+
+// by our edge: at the same height ours exactly - no step of light over the seam, whatever lies on either side; at
+// another (a step there) its own light, the makers' colour eased to ours all the same
+TEST(ring_colour_ours_at_the_seam) {
+    gnd::Ground ours = groundBy(8, 8, [](int x, int) { return x > 6 ? -5.0f * float(x - 6) : 0.0f; });  // -10 there
+    tintOf(ours, 7, 3) = 0xFF806040u;
+    const groundcolours::Corners own = cornersOf(ours);
+    for (const float at : {-10.0f, -20.0f}) {
+        gnd::Ground east = groundBy(8, 8, [at](int, int) { return at; });
+        tintOf(east, 0, 5) = 0xFF404040u;
+        const nearring::Merged m = nearring::merge(ours, {{&east, 16.0f, 0.0f, 0.0f}});
+        const gnd::Ground ring = nearring::ringOnly(m);
+        const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+        for (int y = 0; y < 8; ++y)
+            for (const int k : {0, 2}) {
+                const uint32_t c = colours.of(m.ox + 8, m.oy + y, terrain::Face::Top, k);
+                const int gy = y + (k >> 1);
+                if (at == -10.0f) CHECK_EQ(c, own.land[size_t(gy) * 9 + 8]);
+                else CHECK_EQ(c, terrain::lit(gy == 3 ? 0xFF806040u : 0xFFFFFFFFu, sunHalf(), kFlat));
+            }
+    }
+}
+
+// the makers' own colours: a corner's by the cell it is the first of; past the last row and column the cell's own (the
+// game: black)
+TEST(ring_colour_the_makers_own_colours) {
+    const gnd::Ground ours = groundBy(8, 24, [](int, int) { return 0.0f; });
+    gnd::Ground east = groundBy(24, 24, [](int, int) { return 0.0f; });
+    tintOf(east, 12, 11) = 0xFF806040u;
+    tintOf(east, 23, 11) = 0xFF404040u;
+    const nearring::Merged m = nearring::merge(ours, {{&east, 32.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const groundcolours::Corners own = cornersOf(ours);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+    const int x0 = m.ox + 8, y0 = m.oy;
+    const auto top = [&](int x, int y, int k) { return colours.of(x0 + x, y0 + y, terrain::Face::Top, k); };
+    const auto flat = [](uint32_t tint) { return terrain::lit(tint, sunHalf(), kFlat); };
+    CHECK_EQ(top(12, 11, 0), flat(0xFF806040u));  // the cell's own first corner, and from the three round it
+    CHECK_EQ(top(11, 11, 1), flat(0xFF806040u));
+    CHECK_EQ(top(12, 10, 2), flat(0xFF806040u));
+    CHECK_EQ(top(11, 10, 3), flat(0xFF806040u));
+    CHECK_EQ(top(12, 11, 1), flat(0xFFFFFFFFu));  // its others the next cells'
+    CHECK_EQ(top(23, 11, 1), flat(0xFF404040u));  // nothing past the last column: its own
+    CHECK_EQ(colours.tint(x0 + 12, y0 + 11, 0), 0xFF806040u);
+    CHECK_EQ(colours.tint(x0 + 23, y0 + 11, 1), 0xFF404040u);
+}
+
+namespace {
+
+int greyOf(uint32_t c) { return int(c & 0xFFu); }
+
+}  // namespace
+
+// 3.0.27-beta.47 (the census of the 74 rings: neighbouring cells' own colours over 0.2 apart 21.7 % of them along the
+// seams, 6.4 % inside the maps; gef_fild11's dark patches by gef_fild10 cut off in a straight line): along our edge a
+// neighbour's go over to ours within kTintReach cells - whole at the seam, its own past them, never past ours
+TEST(ring_colour_the_makers_colours_eased_to_ours) {
+    const gnd::Ground ours = groundBy(8, 24, [](int, int) { return 0.0f; });  // white
+    gnd::Ground east = groundBy(24, 24, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 24; ++y)
+        for (int x = 0; x < 24; ++x) tintOf(east, x, y) = 0xFF808080u;
+    tintOf(east, 2, 12) = 0xFF404040u;  // a dark one by the seam
+    const nearring::Merged m = nearring::merge(ours, {{&east, 32.0f, 0.0f, 0.0f}});
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m);
+    CHECK(tints.size() == m.g.cells.size());
+    if (tints.size() != m.g.cells.size()) return;
+    const auto at = [&](int x, int y) {  // of the neighbour's cells
+        return greyOf(tints[size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + 8 + x)]);
+    };
+    CHECK_EQ(at(-1, 5), 255);  // ours as they are
+    CHECK_EQ(at(0, 5), 255);   // the seam's
+    int before = 255;
+    for (int x = 1; x < 24; ++x) {
+        CHECK(at(x, 5) <= before && before - at(x, 5) <= 28);
+        before = at(x, 5);
+        if (x >= ringcolour::kTintReach) CHECK_EQ(at(x, 5), 128);
+    }
+    CHECK(at(2, 12) > 0x40 && at(2, 12) < at(2, 5));  // lighter by the seam, still darker than those round it
+    // ours darker than theirs: theirs darkened, none past ours
+    gnd::Ground dark = ours;
+    for (int y = 0; y < 24; ++y) tintOf(dark, 7, y) = 0xFF606060u;
+    const nearring::Merged d = nearring::merge(dark, {{&east, 32.0f, 0.0f, 0.0f}});
+    const std::vector<uint32_t> eased = ringcolour::tintsOf(d);
+    for (int x = 0; x < 24; ++x)
+        for (int y = 0; y < 24; ++y) {
+            const int g = greyOf(eased[size_t(d.oy + y) * size_t(d.g.width) + size_t(d.ox + 8 + x)]);
+            const int was = x == 2 && y == 12 ? 0x40 : 0x80;
+            CHECK(g >= std::min(was, 0x60) && g <= std::max(was, 0x60));
+        }
+}
+
+// gef_fild10's last row (22.12): our own cells the ring draws (Merged::healed) between our ground and a neighbour's -
+// no step at either side of them, whatever colour they were given: the neighbour's, eased to ours from our edge on
+TEST(ring_colour_the_makers_colours_eased_over_our_healed_edge) {
+    const gnd::Ground ours = groundBy(8, 24, [](int, int) { return 0.0f; });  // white
+    gnd::Ground east = groundBy(24, 24, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 24; ++y)
+        for (int x = 0; x < 24; ++x) tintOf(east, x, y) = 0xFF808080u;
+    for (const int band : {1, 3}) {
+        nearring::Merged m = nearring::merge(ours, {{&east, 32.0f, 0.0f, 0.0f}});
+        m.healed.assign(m.g.cells.size(), 0);
+        for (int y = 0; y < 24; ++y)
+            for (int x = 8 - band; x < 8; ++x) {
+                const size_t i = size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + x);
+                m.healed[i] = 1, m.theirs[i] = 1;
+                m.g.surfaces[size_t(m.g.cells[i].top)].color = y & 1 ? 0xFF202020u : 0xFFFFFFFFu;  // in stripes
+            }
+        const std::vector<uint32_t> tints = ringcolour::tintsOf(m);
+        const auto at = [&](int x, int y) {
+            return greyOf(tints[size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + x)]);
+        };
+        for (const int y : {8, 9}) {
+            CHECK_EQ(at(8 - band, y), 255);  // by our edge ours'
+            for (int x = 8 - band; x < 24; ++x) CHECK(at(x, y) <= at(x - 1, y) && at(x - 1, y) - at(x, y) <= 28);
+            CHECK_EQ(at(8 - band + ringcolour::kTintReach, y), 128);
+        }
+    }
+}
+
+// hu_fild01's west (22.12): our cells of the makers' filler (black, the land past us drawn over them) are no colour to
+// go over to - the neighbours' stay theirs, no corner black
+TEST(ring_colour_the_makers_colours_not_eased_to_our_filler) {
+    gnd::Ground ours = groundBy(8, 24, [](int, int) { return 0.0f; });
+    gnd::Ground east = groundBy(24, 24, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 24; ++y)
+        for (int x = 0; x < 24; ++x) tintOf(east, x, y) = 0xFF808080u;
+    std::vector<uint8_t> filler(8 * 24, 0);
+    for (int y = 0; y < 24; ++y)
+        for (int x = 6; x < 8; ++x) filler[size_t(y) * 8 + size_t(x)] = 1, tintOf(ours, x, y) = 0xFF000000u;
+    const nearring::Merged m = nearring::merge(ours, {{&east, 32.0f, 0.0f, 0.0f}});
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m, &filler);
+    for (int y = 0; y < 24; ++y)
+        for (int x = -2; x < 24; ++x) {
+            const size_t i = size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + 8 + x);
+            CHECK_EQ(tints[i], x < 0 ? 0u : 0xFF808080u);
+        }
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const groundcolours::Corners own = groundcolours::cornersOf(ours, sunHalf(), filler, std::nanf(""));
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {}, &filler);
+    CHECK_EQ(colours.of(m.ox + 8, m.oy + 5, terrain::Face::Top, 0), terrain::lit(0xFF808080u, sunHalf(), kFlat));
+}
+
+// two neighbours along their seam each to the middle of the two; the healed and filled cells (Merged::lent: their
+// surface another cell's) between those round them, whatever they were lent
+TEST(ring_colour_the_makers_colours_eased_between) {
+    const gnd::Ground ours = groundBy(24, 8, [](int, int) { return 0.0f; });
+    gnd::Ground west = groundBy(24, 24, [](int, int) { return 0.0f; }), east = west;
+    for (int y = 0; y < 24; ++y)
+        for (int x = 0; x < 24; ++x) tintOf(east, x, y) = 0xFF808080u;
+    nearring::Merged m = nearring::merge(ours, {{&west, 0.0f, 32.0f, 0.0f}, {&east, 48.0f, 32.0f, 0.0f}});
+    const auto at = [&m](const std::vector<uint32_t>& t, int x, int y) {
+        return greyOf(t[size_t(m.oy + 8 + y) * size_t(m.g.width) + size_t(m.ox + x)]);
+    };
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m);
+    CHECK(tints.size() == m.g.cells.size());
+    if (tints.size() != m.g.cells.size()) return;
+    const int y = 16;  // far off ours
+    CHECK(std::abs(at(tints, 23, y) - 192) <= 1 && std::abs(at(tints, 24, y) - 192) <= 1);
+    for (int x = 1; x < 48; ++x) CHECK(at(tints, x, y) <= at(tints, x - 1, y));
+    CHECK_EQ(at(tints, 23 - ringcolour::kTintReach, y), 255);
+    CHECK_EQ(at(tints, 24 + ringcolour::kTintReach, y), 128);
+    // a gap between them filled with one cell's surface: from the one's colour over to the other's
+    m.lent.assign(m.g.cells.size(), 0);
+    for (int gy = 0; gy < 24; ++gy)
+        for (int x = 20; x < 28; ++x) {
+            const size_t i = size_t(m.oy + 8 + gy) * size_t(m.g.width) + size_t(m.ox + x);
+            m.lent[i] = 1, m.owner[i] = -2;
+            m.g.surfaces[size_t(m.g.cells[i].top)].color = gy & 1 ? 0xFF202020u : 0xFFFFFFFFu;  // in stripes
+        }
+    const std::vector<uint32_t> filled = ringcolour::tintsOf(m);
+    for (int x = 20; x < 28; ++x) {
+        CHECK(at(filled, x, y) <= at(filled, x - 1, y) && at(filled, x, y) >= 128);
+        CHECK(std::abs(at(filled, x, y) - at(filled, x, y + 1)) <= 1);
+    }
+    CHECK(at(filled, 20, y) > 215 && at(filled, 27, y) < 165);
+}
+
+// their walls: the light across them, each corner in the colour of the top at it (terrain::wallLight) - by our edge
+// and past their last cells, where the game has black, the nearest one's
+TEST(ring_colour_walls_never_black) {
+    const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });
+    gnd::Ground east = groundBy(16, 8, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 8; ++y)
+        for (int x = 12; x < 16; ++x)
+            for (float& h : east.cells[size_t(y) * 16 + size_t(x)].h) h = 30.0f;  // a step down inside it
+    tintOf(east, 12, 5) = 0xFF806040u;
+    nearring::Merged m = nearring::merge(ours, {{&east, 24.0f, 0.0f, 0.0f}});
+    for (int y = 0; y < 8; ++y)  // and one along our edge
+        for (float& h : m.g.cells[size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + 7)].h) h = -20.0f;
+    gnd::Ground ring = nearring::ringOnly(m);
+    CHECK(nearring::closeSteps(ring, nearring::kStepLeast) >= 16);
+    const groundcolours::Corners own = cornersOf(ours);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+    const uint32_t white = terrain::lit(0xFFFFFFFFu, sunHalf(), kAcrossX);
+    for (int y = 0; y < 8; ++y)
+        for (int k = 0; k < 4; ++k) {
+            const uint32_t inside = colours.of(m.ox + 8 + 11, m.oy + y, terrain::Face::Right, k);
+            const int gy = y + 1 - (k & 1);
+            CHECK_EQ(inside, gy == 5 ? terrain::lit(0xFF806040u, sunHalf(), kAcrossX) : white);
+            CHECK_EQ(colours.of(m.ox + 7, m.oy + y, terrain::Face::Right, k), white);
+        }
+}
+
+// 3.0.24-beta.91 (the desktop check 29.11, alberta: alb2trea's sea a light cyan field with a straight seam to alberta's
+// dark one - its bed 65 under its water, its own light lightmaps): a sea's map's bed in the ring darker the deeper it
+// lies under its water, as the outskirts' bed (outskirts::bedShade), its walls too, each corner by its own height; a
+// land's map's (a river) as it is
+TEST(ring_colour_a_sea_maps_bed_dark) {
+    const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 60.0f; });
+    gnd::Ground east = groundBy(8, 8, [](int, int) { return 60.0f; });  // 60 under the water at 0 (up is -y)
+    for (int y = 0; y < 8; ++y)
+        for (int x = 4; x < 8; ++x)
+            for (float& h : east.cells[size_t(y) * 8 + size_t(x)].h) h = 5.0f;  // a shoal
+    const nearring::Merged m = nearring::merge(ours, {{&east, 16.0f, 0.0f, 0.0f}});
+    gnd::Ground ring = nearring::ringOnly(m);
+    nearring::closeSteps(ring, nearring::kStepLeast);
+    const groundcolours::Corners own = cornersOf(ours);
+    const int x0 = m.ox + 8;
+    const auto seaAt = [x0](int x, int) { return x >= x0 ? 0.0f : std::nanf(""); };
+    const ringcolour::Ring sea(m, ring, &own, sunHalf(), seaAt), dry(m, ring, &own, sunHalf(), {});
+    const auto shade = [](uint32_t c, float by) { return int(float(c & 0xFFu) * by + 0.5f); };
+    using terrain::Face;
+    const uint32_t bed = dry.of(x0 + 1, m.oy + 2, Face::Top, 0), wall = dry.of(x0 + 3, m.oy + 2, Face::Right, 0);
+    CHECK_EQ(int(sea.of(x0 + 1, m.oy + 2, Face::Top, 0) & 0xFFu), shade(bed, outskirts::bedShade(60.0f)));
+    CHECK_EQ(int(sea.of(x0 + 5, m.oy + 2, Face::Top, 0) & 0xFFu), shade(bed, outskirts::bedShade(5.0f)));
+    CHECK_EQ(int(sea.of(x0 + 3, m.oy + 2, Face::Right, 0) & 0xFFu), shade(wall, outskirts::bedShade(60.0f)));
+    CHECK_EQ(int(sea.of(x0 + 3, m.oy + 2, Face::Right, 2) & 0xFFu), shade(wall, outskirts::bedShade(5.0f)));
+    CHECK_EQ(sea.of(x0, m.oy + 2, Face::Top, 0), own.land[2 * 9 + 8]);  // by our edge ours
+}
+
+// where the ring ends the land past it begins in its colour (outskirts::Options::ringColour): the ring's corners by
+// cells it doesn't cover, by their place on our grid and their height - the nearest one within a cell's size of it
+TEST(ring_colour_told_to_the_land_past_it) {
+    const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });
+    gnd::Ground east = groundBy(16, 8, [](int x, int) { return x > 14 ? -5.0f * float(x - 14) : 0.0f; });
+    tintOf(east, 15, 3) = 0xFF806040u;
+    const nearring::Merged m = nearring::merge(ours, {{&east, 24.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const groundcolours::Corners own = cornersOf(ours);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+    const ringcolour::Rim rim(m, ring, colours);
+    uint32_t tint = 0, colour = 0;
+    CHECK(rim.at(24, 4, -10.0f, tint, colour));  // the east one's last column: its corner 1 of row 4's cell (white)
+    CHECK_EQ(colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
+    CHECK_EQ(tint, 0xFFFFFFFFu);
+    CHECK(rim.at(24, 3, -4.0f, tint, colour));  // near enough
+    CHECK_EQ(tint, 0xFF806040u);
+    CHECK_EQ(colour, colours.of(m.ox + 23, m.oy + 3, terrain::Face::Top, 1));
+    CHECK(!rim.at(24, 3, 5.0f, tint, colour));   // 15 off it
+    CHECK(rim.at(12, 0, 0.0f, tint, colour));    // its south edge
+    CHECK(!rim.at(12, 4, 0.0f, tint, colour));   // inside it: covered all round
+    CHECK(!rim.at(0, 4, 0.0f, tint, colour));    // ours
+    CHECK(!rim.at(60, 4, 0.0f, tint, colour));   // none there
+    CHECK(rim.at(8, 0, 0.0f, tint, colour));     // where ours, the ring and the land meet: ours there
+    CHECK_EQ(colour, own.land[8]);
+}
+
+// a sea's bed there: its tint as dark as it is drawn - the land goes on from it (outskirts::Options::ringColour)
+TEST(ring_colour_told_to_the_land_past_a_seas_bed) {
+    const gnd::Ground ours = groundBy(8, 8, [](int, int) { return 0.0f; });
+    const gnd::Ground east = groundBy(16, 8, [](int, int) { return 0.0f; });
+    const nearring::Merged m = nearring::merge(ours, {{&east, 24.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const groundcolours::Corners own = cornersOf(ours);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), [](int, int) { return -10.0f; });  // 10 under the water
+    const ringcolour::Rim rim(m, ring, colours);
+    uint32_t tint = 0, colour = 0;
+    CHECK(rim.at(24, 4, 0.0f, tint, colour));
+    const uint32_t part = uint32_t(255.0f * outskirts::bedShade(10.0f) + 0.5f);
+    CHECK_EQ(tint, 0xFF000000u | part << 16 | part << 8 | part);
+    CHECK_EQ(colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
+}

@@ -447,6 +447,32 @@ TEST(terrain_walls_take_their_colours_from_the_tops_at_their_corners) {
     }
 }
 
+// 3.0.27-beta.47 (core/ring_colour): the near ring's colours are told by the caller - a top's corner, a right side's, a
+// far side's, each where placeOf has it; ours without: as they were
+TEST(terrain_colours_told_by_the_caller) {
+    const gnd::Ground g = walledColoured(false);
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Colours tell = [](int x, int y, terrain::Face face, int corner) {
+        return 0xFF000000u | uint32_t(x) << 16 | uint32_t(y) << 8 | uint32_t(face) << 4 | uint32_t(corner);
+    };
+    const terrain::Mesh m = terrain::build(g, 1, atlas, nullptr, nullptr, nullptr, tell);
+    int seen[3] = {0, 0, 0};
+    for (const terrain::Vertex& v : m.vertices) {
+        const int x = int((v.color >> 16) & 0xFFu), y = int((v.color >> 8) & 0xFFu), k = int(v.color & 0xFu);
+        const auto face = terrain::Face((v.color >> 4) & 0xFu);
+        const bool told = x < g.width && y < g.height && face <= terrain::Face::Far && k < 4;
+        CHECK(told);
+        if (!told) continue;
+        ++seen[size_t(face)];
+        const terrain::Place at = terrain::placeOf(g, x, y, face, k);
+        CHECK(v.pos[0] == (float(at.x) - float(g.width) / 2.0f) * g.zoom);
+        CHECK(v.pos[2] == (float(at.y) - float(g.height) / 2.0f) * g.zoom);
+        CHECK(v.pos[1] == at.h);
+        CHECK(terrain::isWall(v) == (face != terrain::Face::Top));
+    }
+    CHECK(seen[0] == 4 * 4 && seen[1] == 4 && seen[2] == 4);
+}
+
 TEST(terrain_in_chunks_for_the_view) {
     // the renderer projects the chunks in view alone: each its own vertices and batches, all of them together the mesh
     const gnd::Ground g = parsed();
@@ -831,4 +857,44 @@ TEST(terrain_flat_water_joins_its_cells) {
     CHECK_EQ(flat.chunks.size(), cells.chunks.size());  // the same chunks (their boxes for the view)
     for (size_t k = 0; k < flat.chunks.size() && k < cells.chunks.size(); ++k)
         CHECK(flat.chunks[k].cellX == cells.chunks[k].cellX && flat.chunks[k].cellY == cells.chunks[k].cellY);
+}
+
+// 3.0.27-beta.47 (the census of the ring's light; 4857 walls of 398 maps): a wall closed at its first end - a triangle
+// - had the flat ground's normal (no face from its first corner's two sides), so it was no wall to the own ground: lit
+// as the ground beside it. A wall closed at both ends (89268 of 1223667, the editor's leavings) is none
+TEST(terrain_a_wall_closed_at_one_end) {
+    // the far cell a step below at the wall's one end, level with the near one at its other
+    const auto wallsOf = [](float at0, float at1, bool right) {  // at the wall's first corner's end, at its second's
+        gnd::Ground g;
+        g.width = right ? 2 : 1, g.height = right ? 1 : 2, g.zoom = 10.0f;
+        g.textures = {"t"};
+        gnd::Surface sf{};
+        sf.color = 0xFFFFFFFFu;
+        g.surfaces = {sf};
+        gnd::Cell near{}, far{};
+        near.top = far.top = 0, near.front = near.right = far.front = far.right = -1;
+        (right ? near.right : near.front) = 0;
+        // a right side runs from (x + 1, y + 1) to (x + 1, y), a far one from (x, y + 1) to (x + 1, y + 1)
+        if (right) far.h[2] = at0, far.h[0] = at1;
+        else far.h[0] = at0, far.h[1] = at1;
+        g.cells = {near, far};
+        std::vector<terrain::Vertex> walls;
+        const terrain::Mesh m = terrain::build(g, 1, terrain::Atlas{});
+        for (size_t v = 8; v < m.vertices.size(); ++v) walls.push_back(m.vertices[v]);  // past the two tops'
+        return walls;
+    };
+    for (const bool right : {true, false}) {
+        const std::vector<terrain::Vertex> whole = wallsOf(20.0f, 20.0f, right);
+        CHECK(whole.size() == 4);
+        if (whole.size() != 4) return;
+        for (const auto& ends : {std::pair{0.0f, 20.0f}, std::pair{20.0f, 0.0f}}) {
+            const std::vector<terrain::Vertex> half = wallsOf(ends.first, ends.second, right);
+            CHECK(half.size() == 4);
+            for (const terrain::Vertex& v : half) {
+                CHECK(terrain::isWall(v));
+                for (int k = 0; k < 3; ++k) CHECK(std::fabs(v.normal[k] - whole[0].normal[k]) < 1e-5f);
+            }
+        }
+        CHECK(wallsOf(0.0f, 0.0f, right).empty());
+    }
 }
