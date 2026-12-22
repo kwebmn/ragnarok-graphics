@@ -8,6 +8,34 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.55 (F114, TestHD 23.12: a neighbour's models moved with the ground under their middle)
+        {"town_walls_whole_27b55", "3.0.27-beta.55", "view3d.near_maps",
+         {"The next town's walls and houses are not sunk into the ground",
+          "Стіни й будинки сусіднього міста не втоплені в землю",
+          "Стены и дома соседнего города не утоплены в землю"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp gef_fild07 339 190, Ctrl+Shift+C (the free camera), fly "
+          "east into Geffen and look back: the town wall stands at its full height (only its battlements showed over "
+          "the town's floor). @warp ve_fild07 178 362, up, look north: no corners of roofs out of the slope.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild07 339 190, Ctrl+Shift+C (вільна камера), "
+          "пролетіть на схід у Геффен і озирніться: міська стіна стоїть на повен зріст (над міською підлогою було "
+          "видно самі зубці). @warp ve_fild07 178 362, угору, подивіться на північ: зі схилу не стирчать кути дахів.",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild07 339 190, Ctrl+Shift+C (свободная камера), "
+          "пролетите на восток в Геффен и оглянитесь: городская стена стоит во весь рост (над полом города были "
+          "видны одни зубцы). @warp ve_fild07 178 362, вверх, посмотрите на север: из склона не торчат углы крыш."}},
+        // 3.0.27-beta.55 (F115): each piece moved by the ground under itself, a gorge's bottom or a lake's bed
+        {"bridges_whole_27b55", "3.0.27-beta.55", "view3d.near_maps",
+         {"The next maps' bridges, piers and treetops hold together",
+          "Мости, причали та крони дерев сусідніх карт тримаються разом",
+          "Мосты, причалы и кроны деревьев соседних карт держатся вместе"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp um_fild03 27 252, Ctrl+Shift+C (the free camera), Space "
+          "to fly up, look west: the wooden walks go from tree to tree without breaks. @warp ayo_fild01 43 223, look "
+          "south-west: the pier goes down to the water evenly, its legs under its deck.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp um_fild03 27 252, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на захід: дерев'яні містки йдуть від дерева до дерева без розривів. @warp ayo_fild01 "
+          "43 223, подивіться на південний захід: причал рівно спускається до води, опори стоять під настилом.",
+          "3D-режим, «Соседние карты рядом» включены. @warp um_fild03 27 252, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на запад: деревянные мостки идут от дерева к дереву без разрывов. @warp "
+          "ayo_fild01 43 223, посмотрите на юго-запад: причал ровно спускается к воде, опоры стоят под настилом."}},
         // 3.0.27-beta.54 (F113, TestHD 22.12: the world map's painted sea taken cell by cell of its picture)
         {"sea_coast_soft_27b54", "3.0.27-beta.54", "effects.own_ground",
          {"The sea's coast past the map's edge is a natural shore",
