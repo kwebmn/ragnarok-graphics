@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.49 — what's new · 2026-12-22
+
+- Fixed a fault of the last beta: the black chasms on the neighbouring maps (the canyon by Juno, Od Canyon by Rachel, the fields by the Tower of Thanatos and round Nifflheim) had been covered with stone and sand. They are black again, in one piece over the maps' edges.
+- Od Canyon, the Einbroch and Lighthalzen fields: a chasm goes on to the map's edge and fades into the land past it; a light strip lay across it there. Where the next map has ordinary ground at that place, the black fades into it and no longer ends in a straight line.
+- The land past the edge has the colour of the map's own ground again: by Od Canyon and the Valley of Gyoll it was up to a quarter darker.
+- On lone islands and other maps with no neighbours (Unnamed Islet, Odin's temple, the Splendide and Manuk fields) no thin black line hangs over the sea or the ground at the map's edge any more. A black patch cut off by the edge is gone from a mountain in the Veins field.
+
 # uaRO Graphics 3.0.27-beta.48 — what's new · 2026-12-22
 
 - The black chasms are as the game's makers left them: black to the bottom, with no light patches of ground in them (the Valley of Gyoll in Nifflheim, Od Canyon by Rachel, the fields by the Tower of Thanatos and by Juno). The canyon by Juno lies on four maps at once and now goes on over their edges in one piece. Where a chasm comes to the map's edge, its black fades into the land past it; it had been cut off in a straight line.
