@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/land_rim.hpp"
 #include "core/terrain.hpp"
 
 namespace uagfx::groundcolours {
@@ -122,6 +123,10 @@ struct Options {
     // 3.0.27-beta.48: the makers' own pits (pitsOf: the ground's cells, 1 each) - their filler's tops ground as any
     // other, not the land's to take; null: none
     const std::vector<uint8_t>* pits = nullptr;
+    // 3.0.27-beta.53 (F107): the ground as it is drawn at a cell of our grid - ours, the near ring's, the lids over our
+    // filler; its picture among the renderer's (batches of terrain::kRim keep that number) - the land by it begins in
+    // it; false: none there, or none to go on with (a filler's, a pit's). Null: the map's own ground
+    landrim::Shown shown;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
 };

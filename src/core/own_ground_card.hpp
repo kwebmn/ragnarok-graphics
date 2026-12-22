@@ -65,7 +65,13 @@ struct Putting {
 // own points, the bands near them, as the seams'; 3.0.27-beta.46: the land's soft pictures not at all - the very
 // triangles of the picture under them (the same depth, drawn where it is no farther: a lift far off is lost in the
 // squeezed depth's steps - here and there a pixel behind)
-constexpr float kLift[terrain::kLayers] = {0.0f, 0.12f, 0.05f, 0.0f};
+constexpr float kLift[terrain::kLayers] = {0.0f, 0.12f, 0.05f, 0.0f, 0.0f};
+// a draw's bits for ground_vs: its layer in two of them (3.0.27-beta.53: the ground's rim over the land put as the
+// soft pictures are), past the squeeze 4, the map's axes turned 8 x, 16 y, 32 z
+constexpr uint32_t drawBits(uint8_t layer, bool past, const map::Axes& axes) {
+    return uint32_t(layer == terrain::kRim ? terrain::kSoft : layer) | (past ? 4u : 0u) | (axes.x < 0 ? 8u : 0u) |
+           (axes.y < 0 ? 16u : 0u) | (axes.z < 0 ? 32u : 0u);
+}
 // The processor's way (ownChunk, 3.0.4-beta.10 on): where the game would put it on the screen, the smooth ground
 // (3.0.4-beta.29) eased onto the plain one as it nears the change, a strip's depth lifted, the fog's alpha by the line
 // (a strip's specular the blend's colour; the land's soft pictures the fog's), both texture coordinates - its diffuse

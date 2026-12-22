@@ -358,3 +358,17 @@ TEST(own_ground_card_puts_and_clips_the_far_land_bent) {
     CHECK(bentPut == card::putVertex(flat, nearV, false, terrain::kGround, b));
     CHECK(a.x == b.x && a.y == b.y && a.z == b.z);
 }
+
+// 3.0.27-beta.53 (F107): a draw's bits for ground_vs - its layer in two of them (the ground's rim over the land as the
+// soft pictures), past the squeeze, the map's axes turned: none in another's place
+TEST(own_ground_card_a_draws_bits) {
+    const map::Axes as{1, 1, 1}, turned{-1, 1, -1}, across{1, -1, 1};
+    for (uint8_t layer = 0; layer < terrain::kLayers; ++layer) {
+        const uint32_t bits = card::drawBits(layer, false, as);
+        CHECK_EQ(bits, bits & 3u);
+        CHECK_EQ(card::drawBits(layer, true, turned), bits | 4u | 8u | 32u);
+        CHECK_EQ(card::drawBits(layer, false, across), bits | 16u);
+        CHECK_EQ(bits == 2u ? 0.05f : bits == 1u ? 0.12f : 0.0f, card::kLift[layer]);  // the shader's lift by them
+    }
+    CHECK_EQ(card::drawBits(terrain::kRim, false, as), uint32_t(terrain::kSoft));
+}

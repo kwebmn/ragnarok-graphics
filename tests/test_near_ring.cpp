@@ -3045,3 +3045,50 @@ TEST(near_ring_a_lid_in_a_picture_that_lies_side_by_side) {
     nearring::healFiller(sand, o, nullptr, &all);
     CHECK_EQ(pictureAt(sand, 2, 2), std::string("dirt.bmp"));
 }
+
+// 3.0.27-beta.53 (F107): what is drawn at a cell of the ring for the land past it to begin in (landrim::Shown) - ours,
+// the neighbours', the lids over our filler, a gap's filled; none in a filler's picture, of a pit, of those the land
+// takes, off the ring
+TEST(near_ring_shown_to_the_land_by_it) {
+    nearring::Merged m;
+    m.g = flat(8, 2, -20.0f, "grass.bmp", 200);
+    m.g.textures.push_back("BLACK.BMP");
+    m.g.textures.push_back("rock.bmp");
+    for (const int t : {1, 2}) {
+        gnd::Surface s = m.g.surfaces[0];
+        s.texture = int16_t(t);
+        for (float& u : s.u) u = float(t);
+        m.g.surfaces.push_back(s);
+    }
+    m.ox = 1, m.oy = 0, m.ourWidth = 4, m.ourHeight = 2;
+    const size_t all = m.g.cells.size();
+    m.owner.assign(all, -1);
+    m.pit.assign(all, 0), m.healed.assign(all, 0), m.left.assign(all, 0), m.bare.assign(all, 0);
+    for (int x = 5; x < 8; ++x) m.owner[size_t(x)] = 0;  // a neighbour's
+    m.g.cells[2].top = 2;                                // ours in rock
+    m.g.cells[3].top = 1;                                // our filler
+    m.pit[4] = 1;                                        // our pit
+    m.g.cells[6].top = -1;                               // none of the neighbour's
+    m.left[7] = 1;                                       // its filler past the lids
+    m.g.cells[8 + 3].top = 2, m.healed[8 + 3] = 1;       // our filler healed
+    std::vector<uint8_t> taken(8, 0);                    // ours the land takes (fillerCellsOf)
+    taken[2] = 1, taken[4 + 2] = 1, taken[4 + 1] = 1;    // (2, 0), (2, 1) healed, (1, 1)
+    const landrim::Shown of = nearring::shownOf(m, taken);
+    const auto shown = [&of](int x, int y) {
+        landrim::Cell c;
+        return of(x, y, c) ? c.texture : -1;
+    };
+    CHECK_EQ(shown(0, 0), 0);
+    CHECK_EQ(shown(1, 0), 2);
+    CHECK_EQ(shown(2, 0), -1);  // our filler, not healed
+    CHECK_EQ(shown(3, 0), -1);  // the pit
+    CHECK_EQ(shown(4, 0), 0);   // the neighbour's
+    CHECK_EQ(shown(5, 0), -1);
+    CHECK_EQ(shown(6, 0), -1);
+    CHECK_EQ(shown(2, 1), 2);   // healed: the lid
+    CHECK_EQ(shown(1, 1), -1);  // the land's
+    CHECK_EQ(shown(-2, 0), -1);
+    CHECK_EQ(shown(0, 2), -1);
+    landrim::Cell c;
+    CHECK(of(1, 0, c) && c.u[3] == 2.0f && c.v[0] == m.g.surfaces[2].v[0]);
+}

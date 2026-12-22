@@ -497,6 +497,11 @@ size_t fillGaps(Merged& m, int most, const std::vector<uint8_t>& keepOpen = {},
 // filled - not in the pieces `keepOpen` takes (a map hung in the sky). How many. 3.0.27-beta.48: and the filler left
 // past the lids (Merged::left), wherever it lies
 size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen = {});
+// 3.0.27-beta.53 (F107): what is drawn at a cell of our grid - ours, the neighbours', the lids over our filler, a gap's
+// filled (its picture's number the merged ground's) - for the land past it to begin in; false: none there, a pit, a
+// filler's picture, one the land takes. ourTaken: ours the land takes (outskirts::fillerCellsOf; 0 none). Both are
+// asked as they are then: kept as long as it
+landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken);
 // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest - moc_fild17's west frame, BACKSIDE.BMP
 // at 50 under its sea's 25 (a wet filler: its sea's floor, never healed), placed by the portals by our edge and stitched
 // up to it 400 over its water): a neighbour's cell with a filler's picture (outskirts::fillerTexture) some corner of

@@ -1213,7 +1213,6 @@ bool Renderer::Impl::drawOwnGround() {
                 vertices += mesh.chunks[job.k].vertexCount;
             }
             const std::vector<own_ground::card::Draw>& planned = groundLists.plan();
-            const uint32_t turned = (axes.x < 0 ? 8u : 0u) | (axes.y < 0 ? 16u : 0u) | (axes.z < 0 ? 32u : 0u);
             o.cardRooms.clear();
             for (const own_ground::card::Draw& dr : planned) {
                 uint32_t n = (dr.count + 9) / 10;
@@ -1224,7 +1223,7 @@ bool Renderer::Impl::drawOwnGround() {
                 o.drawCard.resize(size_t(room) + 1, 0u);
                 o.drawBits.resize(size_t(room) + 1, 0u);
                 o.drawCard[room] = dr.count;
-                o.drawBits[room] = uint32_t(dr.layer) | (dr.past ? 4u : 0u) | turned;
+                o.drawBits[room] = own_ground::card::drawBits(dr.layer, dr.past, axes);
                 triangles += dr.count / 3;
             }
             uint8_t* into = o.rec.vertexData();
@@ -1333,7 +1332,7 @@ bool Renderer::Impl::drawOwnGround() {
             for (size_t k = 0; k < o.rec.draws().size(); ++k) {
                 seamPass = o.drawLayer[k] == terrain::kOwnBand || o.drawLayer[k] == terrain::kNeighbour;
                 seamOwnBand = o.drawLayer[k] == terrain::kOwnBand;
-                softLand = o.drawLayer[k] == terrain::kSoft;  // 3.0.27-beta.46
+                softLand = terrain::soft(o.drawLayer[k]);  // 3.0.27-beta.46
                 const bool card = k < o.drawCard.size() && o.drawCard[k] != 0;
                 const bool ofModels = card && k < o.drawBits.size() && (o.drawBits[k] & 128u) != 0;  // .24-b77
                 if (card && !(ofModels ? modelsCard : groundCard)) continue;  // its buffer let go: nothing to read
