@@ -27,6 +27,7 @@ constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under 
 // 3.0.27-beta.46: a sea's map's run of the edge's corners with as many of them half wet at the most - a river's or a
 // lake's end, not the sea (10 units a corner; 77 maps: 60 runs under it, the next up from 13)
 constexpr size_t kRiverMost = 8;
+constexpr size_t kPieceMost = 64;  // 3.0.27-beta.53: Plan::pieces
 // 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
 // land (none at the water's level)
 constexpr float kLandOver = 8.0f;
@@ -192,6 +193,8 @@ bool landCell(const gnd::Ground& g, const Options& o, int x, int y) {
     return at < g.cells.size() && g.cells[at].top >= 0 && shutCell(o, at);
 }
 
+bool lidded(const Options& o, size_t at) { return o.lids && at < o.lids->size() && (*o.lids)[at] != 0; }
+
 class Plan {
 public:
     Plan(const gnd::Ground& g, const Options& o) : g_(g), o_(o), w_(g.width), h_(g.height) {
@@ -205,7 +208,8 @@ public:
         filler_.assign(size_t(w_) * size_t(h_), 0);
         for (int y = 0; y < h_; ++y)
             for (int x = 0; x < w_; ++x)
-                filler_[size_t(y) * size_t(w_) + size_t(x)] = landCell(g, o, x, y) ? 1 : 0;
+                filler_[size_t(y) * size_t(w_) + size_t(x)] =
+                    landCell(g, o, x, y) || lidded(o, size_t(y) * size_t(w_) + size_t(x)) ? 1 : 0;
         // the open cells reached from outside, and the outer band's share of open ones
         out_.assign(size_t(w_) * size_t(h_), 0);
         std::vector<int> stack;
@@ -242,9 +246,10 @@ public:
         // every corner's nearest corner of the ground: the way to it (cells), two sweeps over the corners
         // (8SSEDT); a corner of the ground itself 0, 0
         way_.assign(size_t(side_) * size_t(rows_) * 2, kFar);
+        const std::vector<uint8_t> apart = pieces();
         for (int y = 0; y < h_; ++y)
             for (int x = 0; x < w_; ++x) {
-                if (!top(x, y)) continue;
+                if (!top(x, y) || (!apart.empty() && apart[size_t(y) * size_t(w_) + size_t(x)])) continue;
                 any_ = true;
                 for (int k = 0; k < 4; ++k) {
                     int16_t* v = wayAt(x + (k & 1), y + (k >> 1));
@@ -799,6 +804,35 @@ private:
         if (!topped(x, y)) return nullptr;
         const size_t at = size_t(y) * size_t(w_) + size_t(x);
         return filler_[at] ? nullptr : &g_.cells[at];
+    }
+    // 3.0.27-beta.53 (yuno_fild11: two cells of its sea's bed left - a ridge 100 over the sea from them to the
+    // horizon): the ground's cells the near ring's lids leave in pieces of their own, kPieceMost at the most (17 pieces
+    // on 7 of the 180 rings' maps, none over 34) - no edge of it for the land; 1 a cell, empty: none
+    std::vector<uint8_t> pieces() const {
+        std::vector<uint8_t> out;
+        if (!o_.lids) return out;
+        std::vector<uint8_t> seen(filler_.size(), 0);
+        std::vector<size_t> run;
+        for (size_t first = 0; first < seen.size(); ++first) {
+            if (seen[first] || !top(int(first % size_t(w_)), int(first / size_t(w_)))) continue;
+            run.assign(1, first), seen[first] = 1;
+            bool lid = false;
+            for (size_t k = 0; k < run.size(); ++k)
+                for (int d = 0; d < 4; ++d) {
+                    const int x = int(run[k] % size_t(w_)) + (d == 0) - (d == 1);
+                    const int y = int(run[k] / size_t(w_)) + (d == 2) - (d == 3);
+                    if (x < 0 || y < 0 || x >= w_ || y >= h_) continue;
+                    const size_t at = size_t(y) * size_t(w_) + size_t(x);
+                    if (!top(x, y))
+                        lid = lid || lidded(o_, at);
+                    else if (!seen[at])
+                        seen[at] = 1, run.push_back(at);
+                }
+            if (!lid || run.size() > kPieceMost) continue;
+            out.resize(seen.size(), 0);
+            for (const size_t at : run) out[at] = 1;
+        }
+        return out;
     }
     // 3.0.27-beta.45: how far in from the ground's edge each cell lies (from a cell the land fills, the map's
     // rectangle's outside among them; cells, 255 at the most) - two sweeps over the cells, the eight round each

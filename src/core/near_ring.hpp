@@ -277,6 +277,10 @@ std::vector<uint8_t> leftFiller(const gnd::Ground& healed, const outskirts::Opti
 // with a top beside the map's end or an open cell) a quarter at least under its water at `level` (up is -y), as the
 // outskirts tell a sea (kSeaShare): its open cells then a sea floor under the water (seaFloor), not holes
 bool seaMap(const gnd::Ground& g, float level);
+// 3.0.27-beta.53 (F109; of the 731 maps' 68 such ve_fild06, mjolnir_12 and ma_fild01 by their makers' black frame
+// alone, a few units under the water along a half of the edge, dry ground up to 300 over it behind): and with that
+// frame (wetFrameOf) taken away too
+bool seaMap(const gnd::Ground& g, const outskirts::Options& o);
 // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «да, делай так как предлагаешь» - «если дыра листа рядом с морской
 // картой, рисовать там море, а не землю»; the full check: south of Alberta a raised flat green slab over the sea): a
 // map on the merged grid - its cells' rectangle and whether it is a sea's (seaMap); a hole's sea, 0-1 (the cell (x, y)

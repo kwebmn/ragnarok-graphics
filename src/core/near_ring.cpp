@@ -2607,11 +2607,16 @@ int waterPast(const std::vector<Box>& maps, int x, int y, const std::vector<Box>
     return holeMaps && holeSea(*holeMaps, x, y) >= 0.5f ? kPastSheetSea : kPastLand;
 }
 
-bool seaMap(const gnd::Ground& g, float level) {
+namespace {
+
+// seaMap's edge; `without` (g's cells, 1 each; empty: none) - as cells with no ground
+bool seaByEdge(const gnd::Ground& g, float level, const std::vector<uint8_t>& without) {
     const int w = g.width, h = g.height;
     if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return false;
     const auto ground = [&](int x, int y) {
-        return x >= 0 && y >= 0 && x < w && y < h && g.cells[size_t(y) * size_t(w) + size_t(x)].top >= 0;
+        if (x < 0 || y < 0 || x >= w || y >= h) return false;
+        const size_t at = size_t(y) * size_t(w) + size_t(x);
+        return g.cells[at].top >= 0 && !(at < without.size() && without[at]);
     };
     size_t wet = 0, all = 0;
     for (int y = 0; y < h; ++y)
@@ -2621,6 +2626,16 @@ bool seaMap(const gnd::Ground& g, float level) {
             for (const float v : g.cells[size_t(y) * size_t(w) + size_t(x)].h) wet += v > level ? 1 : 0, ++all;
         }
     return all > 0 && wet * 4 >= all;
+}
+
+}  // namespace
+
+bool seaMap(const gnd::Ground& g, float level) { return seaByEdge(g, level, {}); }
+
+bool seaMap(const gnd::Ground& g, const outskirts::Options& o) {
+    if (!o.water || !seaByEdge(g, o.waterLevel, {})) return false;
+    const std::vector<uint8_t> frame = wetFrameOf(g, o);
+    return frame.empty() || seaByEdge(g, o.waterLevel, frame);
 }
 
 terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
