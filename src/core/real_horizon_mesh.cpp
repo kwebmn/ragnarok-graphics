@@ -497,13 +497,30 @@ void rings(FarMesh& m, float y, const float albedo[3], float r0, float r1, int a
 }  // namespace
 
 FarMesh landRing(float y, const float albedo[3], float r0, float r1,
-                 const std::function<float(float x, float z)>& seaAt, float seaY, const float* seaColour) {
+                 const std::function<float(float x, float z)>& seaAt, float seaY, const float* seaColour,
+                 const std::function<void(float x, float z, float rgb[3])>& colourAt) {
     FarMesh m;
     rings(m, y, albedo, r0, r1, 96, 1.25f, nullptr);  // 3.75 degrees a quad
+    if (colourAt)
+        for (FarVertex& v : m.v) colourAt(v.pos[0], v.pos[2], v.albedo);
     if (seaAt)
         rings(m, seaY, seaColour ? seaColour : kWater, r0, r1, kShoreQuads, kShoreStep,
               [&seaAt](float x, float z) { return seaAt(x, z) > 0.5f; }, kSea);
     return m;
+}
+
+void landBetween(const std::vector<MapLand>& maps, float x, float z, float rgb[3]) {
+    constexpr float kSoft = 600.0f;  // a map's own colour this far round it
+    double sum[3] = {0.0, 0.0, 0.0}, whole = 0.0;
+    for (const MapLand& m : maps) {
+        const float dx = std::max({m.x0 - x, x - m.x1, 0.0f}), dz = std::max({m.z0 - z, z - m.z1, 0.0f});
+        const double off = 1.0 + double(dx * dx + dz * dz) / double(kSoft * kSoft);
+        const double w = 1.0 / (off * off * off * off);
+        for (int k = 0; k < 3; ++k) sum[k] += w * double(m.albedo[k]);
+        whole += w;
+    }
+    if (whole <= 0.0) return;
+    for (int k = 0; k < 3; ++k) rgb[k] = float(sum[k] / whole);
 }
 
 void append(FarMesh& to, const FarMesh& from) {

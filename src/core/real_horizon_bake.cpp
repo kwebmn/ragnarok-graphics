@@ -175,44 +175,9 @@ bool wetShores(const gnd::Ground& g, const rsw::World& w) {
     return nearring::seaMap(bare, w.waterLevel);
 }
 
-bool oursOf(Kept& kept, const std::string& map, Ours& o) {
-    std::vector<uint8_t> bytes;
-    std::string error;
-    gnd::Ground g;
-    if (!kept.file("data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
-        return false;
-    rsw::World w;
-    const bool wet = kept.file("data\\" + map + ".rsw", bytes) &&
-                     rsw::parse(bytes.data(), bytes.size(), w, error) && w.waterKnown;
-    if (w.lightKnown) {
-        const float level[3] = {0.0f, 1.0f, 0.0f};  // into the ground
-        terrain::lightOf(terrain::sunOf(w.lightLongitude, w.lightLatitude, w.lightDiffuse, w.lightAmbient), level,
-                         o.lit);
-        for (float& c : o.lit) c *= c;
-    }
-    o.sea = wet && nearring::seaMap(g, w.waterLevel);  // 3.0.24-beta.70
-    o.shores = wet && wetShores(g, w);
-    const FarMesh ground = groundOf(g, nullptr);  // all its cells: the level, the low tenth
-    if (ground.v.empty()) return false;
-    o.halfX = float(g.width) * g.zoom * 0.5f, o.halfZ = float(g.height) * g.zoom * 0.5f;
-    // 3.0.27-beta.47: over the water - on a sea's map the median is its bed, and the eye 30 over that stood under the
-    // sea (alb2trea, izlude ...): drawn as a band up over the horizon
-    o.level = wet ? standingLevel(ground, w.waterLevel) : medianHeight(ground);
-    o.eyeY = o.level - kEyeOver;
-    // the sea: at its water when some of it lies under it, else by its low tenth (the mock-up's) - a map with none has
-    // its level hidden anywhere under its ground (346 under mjolnir_04's); the land under the gaps a little under it
-    std::vector<float> ys;
-    ys.reserve(ground.v.size());
-    size_t under = 0;
-    for (const FarVertex& v : ground.v) {
-        ys.push_back(v.pos[1]);
-        under += wet && v.pos[1] > w.waterLevel ? 1 : 0;
-    }
-    std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() * 9 / 10), ys.end());
-    o.seaY = under * 50 > ys.size() ? w.waterLevel : ys[ys.size() * 9 / 10] + kSeaOver;
-    if (under * 50 > ys.size()) o.water = w.waterType;
-    o.landY = o.seaY + kSeaOver;
-    // its colour: the most common ground at its edge (3.0.24-beta.59: a town's grass outside its walls, not its
+// The colour a map's land goes on in past it (linear; `out` as it is where none is known)
+void landColour(Kept& kept, const gnd::Ground& g, bool wet, float waterLevel, float out[3]) {
+    // the most common ground at its edge (3.0.24-beta.59: a town's grass outside its walls, not its
     // cobbles) that is not the void, in its cells' mean tint; else its most common ground's. 3.0.27-beta.48: the
     // makers' dark paint left out of the tint (outskirts::kDarkMost: Moscovia's edge, Odin's temples' - a black land
     // along the horizon): the edge's other cells, a tenth of them or more, else the whole map's. 3.0.27-beta.51
@@ -220,7 +185,7 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     // (ra_fild02: a pale grey band over its orange sand): the picture under that paint none of the land's either
     constexpr int kEdge = 12;
     const auto dry = [&](const gnd::Cell& c) {
-        return !wet || (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f <= w.waterLevel;  // up is -y
+        return !wet || (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f <= waterLevel;  // up is -y
     };
     const bool someDry =
         std::any_of(g.cells.begin(), g.cells.end(), [&dry](const gnd::Cell& c) { return c.top >= 0 && dry(c); });
@@ -265,10 +230,50 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
             if (!kept.texture(g.textures[size_t(texture)], index, rgb) || rgb[0] + rgb[1] + rgb[2] < 0.0036f) continue;
             const Tint& tint = counts == &atEdge ? edgeTint[texture] : allTint[texture];
             for (int k = 0; k < 3; ++k)
-                o.albedo[k] = rgb[k] * (tint.n > 0 ? float(tint.sum[k] / (255.0 * 255.0 * double(tint.n))) : 1.0f);
-            return true;
+                out[k] = rgb[k] * (tint.n > 0 ? float(tint.sum[k] / (255.0 * 255.0 * double(tint.n))) : 1.0f);
+            return;
         }
     }
+}
+
+bool oursOf(Kept& kept, const std::string& map, Ours& o) {
+    std::vector<uint8_t> bytes;
+    std::string error;
+    gnd::Ground g;
+    if (!kept.file("data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
+        return false;
+    rsw::World w;
+    const bool wet = kept.file("data\\" + map + ".rsw", bytes) &&
+                     rsw::parse(bytes.data(), bytes.size(), w, error) && w.waterKnown;
+    if (w.lightKnown) {
+        const float level[3] = {0.0f, 1.0f, 0.0f};  // into the ground
+        terrain::lightOf(terrain::sunOf(w.lightLongitude, w.lightLatitude, w.lightDiffuse, w.lightAmbient), level,
+                         o.lit);
+        for (float& c : o.lit) c *= c;
+    }
+    o.sea = wet && nearring::seaMap(g, w.waterLevel);  // 3.0.24-beta.70
+    o.shores = wet && wetShores(g, w);
+    const FarMesh ground = groundOf(g, nullptr);  // all its cells: the level, the low tenth
+    if (ground.v.empty()) return false;
+    o.halfX = float(g.width) * g.zoom * 0.5f, o.halfZ = float(g.height) * g.zoom * 0.5f;
+    // 3.0.27-beta.47: over the water - on a sea's map the median is its bed, and the eye 30 over that stood under the
+    // sea (alb2trea, izlude ...): drawn as a band up over the horizon
+    o.level = wet ? standingLevel(ground, w.waterLevel) : medianHeight(ground);
+    o.eyeY = o.level - kEyeOver;
+    // the sea: at its water when some of it lies under it, else by its low tenth (the mock-up's) - a map with none has
+    // its level hidden anywhere under its ground (346 under mjolnir_04's); the land under the gaps a little under it
+    std::vector<float> ys;
+    ys.reserve(ground.v.size());
+    size_t under = 0;
+    for (const FarVertex& v : ground.v) {
+        ys.push_back(v.pos[1]);
+        under += wet && v.pos[1] > w.waterLevel ? 1 : 0;
+    }
+    std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() * 9 / 10), ys.end());
+    o.seaY = under * 50 > ys.size() ? w.waterLevel : ys[ys.size() * 9 / 10] + kSeaOver;
+    if (under * 50 > ys.size()) o.water = w.waterType;
+    o.landY = o.seaY + kSeaOver;
+    landColour(kept, g, wet, w.waterLevel, o.albedo);
     return true;
 }
 
@@ -429,6 +434,9 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     // round this one (the ground's cells, a tenth of a world unit; ours first) and whether each is a sea's - the land
     // under the gaps drawn last (the strip keeps depth: the gaps alone), the sea in the holes by a sea's map
     std::vector<nearring::Box> maps, lands;  // lands: 3.0.27-beta.48 - the painted sea kept off those with dry shores
+    std::vector<MapLand> grounds;  // 3.0.27-beta.52: their lands' colours, for the land between them
+    grounds.push_back({-ours.halfX, -ours.halfZ, ours.halfX, ours.halfZ,
+                       {ours.albedo[0], ours.albedo[1], ours.albedo[2]}});
     constexpr float kCell = 10.0f;  // world units a cell of the maps' ground
     const auto boxOf = [&](float x0, float z0, float x1, float z1, bool sea, bool shores) {
         maps.push_back({{int(std::floor(x0 / kCell)), int(std::floor(z0 / kCell)), int(std::ceil(x1 / kCell)),
@@ -478,6 +486,10 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
                 const float hx = float(loaded[i].g.width) * loaded[i].g.zoom * 0.5f;
                 const float hz = float(loaded[i].g.height) * loaded[i].g.zoom * 0.5f;
                 boxOf(x - hx, z - hz, x + hx, z + hz, loaded[i].sea, loaded[i].shores);
+                MapLand land{x - hx, z - hz, x + hx, z + hz, {-1.0f, 0.0f, 0.0f}};
+                const bool wet = loaded[i].world && loaded[i].w.waterKnown;
+                landColour(kept, loaded[i].g, wet, loaded[i].w.waterLevel, land.albedo);
+                if (land.albedo[0] >= 0.0f) grounds.push_back(land);
                 const float off = std::hypot(x, z);  // 3.0.27-beta.51
                 if (ours.water < 0 && loaded[i].sea && off < seaOff) seaOff = off, seaKind = loaded[i].w.waterType;
             }
@@ -525,7 +537,8 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         const bool known = anySea && waterColour(kept, std::max(seaKind, 0), open);
         draw(out,
              landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr, ours.seaY,
-                      known ? open : nullptr),
+                      known ? open : nullptr,
+                      [&grounds](float x, float z, float rgb[3]) { landBetween(grounds, x, z, rgb); }),
              ours.eyeY, ask.haze, run);
         finish(out);  // the silhouettes' coverage
         evenLastRow(out);  // what the sky pass goes on with under the strip

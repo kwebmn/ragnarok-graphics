@@ -209,6 +209,14 @@ World world() {
     return w;
 }
 
+// ... its red field with a ridge 300 high across it
+World ridged() {
+    World w = world();
+    w.files["data\\east_fild01.gnd"] =
+        gndHigh(100, 100, [](int, int j) { return j >= 40 && j <= 60 ? -300.0f : 0.0f; }, "r.bmp");
+    return w;
+}
+
 BakeAsk askOf() {
     BakeAsk a;
     a.map = "here";
@@ -255,8 +263,11 @@ TEST(real_horizon_bake_neighbours) {
     CHECK(east[3] == 255 && east[0] > 3 * east[1] && east[0] > 3 * east[2]);  // red
     const uint8_t* north = at(s, 0.25f, -0.015f);
     CHECK(north[3] == 255 && north[2] > 3 * north[0] && north[2] > north[1]);  // blue
-    const uint8_t* west = at(s, 0.5f, -0.015f);
+    const uint8_t* west = at(s, 0.5f, -0.03f);
     CHECK(west[3] == 255 && west[1] > 2 * west[0] && west[1] > 2 * west[2]);  // the land under: this map's green
+    // 3.0.27-beta.52: past the red field its own colour goes on, not this map's (from the horizon to the field's rows)
+    const uint8_t* past = at(s, 0.0f, -0.0055f);
+    CHECK(past[3] == 255 && past[0] > 3 * past[1]);
     CHECK_EQ(int(at(s, 0.0f, 0.05f)[3]), 0);  // flat: nothing over the horizon
     CHECK_EQ(int(at(s, 0.75f, 0.05f)[3]), 0);
 }
@@ -300,28 +311,30 @@ TEST(real_horizon_bake_land_by_the_edge) {
 // 3.0.24-beta.61 (the near ring): with the neighbours drawn in 3D up close the strip leaves out what lies within
 // `nearCut` past this map (the ring draws it) - the east field gone from it, the land under in its place
 TEST(real_horizon_bake_near_cut) {
-    const World w = world();
+    const World w = ridged();
     BakeAsk a = askOf();
-    a.nearCut = 2500.0f;
     Strip s;
     BakeStats st;
     bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st);
-    const uint8_t* east = at(s, 0.0f, -0.015f);
-    CHECK(east[3] > 200 && east[1] > 2 * east[0]);  // the land under (green), not the red field
+    CHECK(red(at(s, 0.0f, 0.12f)));  // the field's ridge
+    a.nearCut = 2500.0f;
+    bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st);
+    CHECK_EQ(int(at(s, 0.0f, 0.12f)[3]), 0);  // the field gone with its ridge
+    CHECK(at(s, 0.0f, -0.015f)[3] > 200);     // the land under
 }
 
 // 3.0.24-beta.82 (the desktop check 29.11, morocc looking south: thin dark lines and a floating slab of moc_fild12 over
 // the horizon - the part of a near ring's field past the cut's box, left in the strip unbent over the bent 3D world):
 // with the near ring drawn in 3D its fields (one step on the sheet) left out of the strip whole, however small the cut
 TEST(real_horizon_bake_near_ring_whole) {
-    const World w = world();
+    const World w = ridged();
     BakeAsk a = askOf();
     a.nearCut = 100.0f;  // the east field lies wholly past the cut's box
     Strip s;
     BakeStats st;
     bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st);
-    const uint8_t* east = at(s, 0.0f, -0.015f);
-    CHECK(east[3] > 200 && east[1] > 2 * east[0]);  // the land under (green), not the red field
+    CHECK_EQ(int(at(s, 0.0f, 0.12f)[3]), 0);  // no ridge of the field's
+    CHECK(at(s, 0.0f, -0.015f)[3] > 200);     // the land under
     CHECK_EQ(st.read, 0);  // both fields of the near ring left unread
 }
 
@@ -329,9 +342,7 @@ TEST(real_horizon_bake_near_ring_whole) {
 // air): high ground that runs on to its tile's edge is cut off there in the air, and one looks under it at bare sky -
 // a ridge across the whole field, seen from its end; its edges go down to the land under the gaps
 TEST(real_horizon_bake_no_land_over_sky) {
-    World w = world();
-    w.files["data\\east_fild01.gnd"] =
-        gndHigh(100, 100, [](int, int j) { return j >= 40 && j <= 60 ? -300.0f : 0.0f; }, "r.bmp");
+    const World w = ridged();
     Strip s;
     BakeStats st;
     CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
@@ -436,12 +447,13 @@ TEST(real_horizon_bake_the_world_maps_open_sea) {
     w.sheet.w = 1396, w.sheet.h = 1009;
     w.sheet.world = {{"here", 1101, 907, 58, 58}, {"east_fild01", 1159, 907, 58, 58},
                      {"north_fild02", 1043, 907, 58, 58}};
+    w.files["data\\north_fild02.gnd"] = gndOf(100, 100, 0.0f, "r.bmp");  // no blue land by the sea
     BakeAsk a = askOf();
     Strip s;
     BakeStats st;
     a.worldSea = false;
     CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
-    const auto land = [](const uint8_t* t) { return t[3] == 255 && t[1] > 2 * t[0] && t[1] > 2 * t[2]; };  // green
+    const auto land = [](const uint8_t* t) { return t[3] == 255 && std::max(t[0], t[1]) > 2 * t[2]; };  // green, red
     CHECK(land(at(s, 0.0f, -0.006f)) && land(at(s, 0.75f, -0.006f)) && land(at(s, 0.5f, -0.006f)));
     a.worldSea = true;
     CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
@@ -455,7 +467,7 @@ TEST(real_horizon_bake_the_world_maps_open_sea) {
     World isle = w;
     isle.sheet.world = {{"here", 1101, 907, 58, 58}, {"isle_dun01", 1190, 907, 58, 58},
                         {"north_fild02", 1043, 907, 58, 58}};
-    std::string frame = gndTwo(100, 100, "r.bmp", "backside.bmp", 2);
+    std::string frame = gndTwo(100, 100, "none.bmp", "backside.bmp", 2);  // no colour of its own to give the land
     const size_t cells = frame.size() - 100 * 100 * 28;
     for (int j = 0; j < 100; ++j)
         for (int i = 0; i < 100; ++i)
@@ -469,10 +481,12 @@ TEST(real_horizon_bake_the_world_maps_open_sea) {
     isle.files["data\\texture\\backside.bmp"] = bmpOf(0xFF000000u);
     CHECK(bake(isle.sheet, a, isle.reader(), nullptr, nullptr, s, st));
     CHECK_EQ(st.read, 2);
-    int shore = 0;  // the columns by the island, all the rows from the near sea to the far
+    int shore = 0;  // the columns by the island, all the rows from the near sea to the far: the land under, green
     for (int x = -60; x <= 60; ++x)
-        for (float rise = -0.02f; rise < -0.004f; rise += 0.0005f)
-            shore += land(at(s, float((x + s.w) % s.w) / float(s.w), rise)) ? 1 : 0;
+        for (float rise = -0.02f; rise < -0.004f; rise += 0.0005f) {
+            const uint8_t* t = at(s, float((x + s.w) % s.w) / float(s.w), rise);
+            shore += t[3] == 255 && t[1] > 2 * t[0] && t[1] > 2 * t[2] ? 1 : 0;
+        }
     CHECK_EQ(shore, 0);
     // inland none of it, wherever one looks
     w.sheet.world = {{"here", 780, 500, 58, 58}, {"east_fild01", 838, 500, 58, 58}, {"north_fild02", 780, 442, 58, 58}};
@@ -531,10 +545,11 @@ TEST(real_horizon_bake_the_land_not_in_the_beds_colour) {
     w.files["data\\here.gnd"] = isle;
     w.files["data\\here.rsw"] = rswOf(45.0f);
     w.files["data\\texture\\c.bmp"] = bmpOf(0xFF909090u);
+    w.files.erase("data\\texture\\r.bmp");  // 3.0.27-beta.52: the field's own colour not known - this map's past it
     Strip s;
     BakeStats st;
     CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
-    const uint8_t* far = at(s, 0.0f, -0.009f);  // past the red field
+    const uint8_t* far = at(s, 0.0f, -0.009f);  // past the field
     CHECK(far[3] == 255 && far[1] > 2 * far[0] && far[1] > 2 * far[2]);
 }
 
