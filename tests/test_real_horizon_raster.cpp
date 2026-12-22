@@ -134,10 +134,10 @@ TEST(real_horizon_land_ring) {
 TEST(real_horizon_land_ring_with_sea_holes) {
     const float green[3] = {0.1f, 0.4f, 0.1f};
     const auto eastIsSea = [](float x, float) { return x > 0.0f ? 1.0f : 0.0f; };
-    const FarMesh ring = landRing(40.0f, green, 150.0f, 3000.0f, eastIsSea, 60.0f);
+    const FarMesh ring = landRing(40.0f, green, 150.0f, 3000.0f, eastIsSea, 38.0f);
     size_t sea = 0, land = 0;
     for (const FarVertex& v : ring.v) {
-        const bool atSea = std::fabs(v.pos[1] - 60.0f) < 1e-4f;
+        const bool atSea = std::fabs(v.pos[1] - 38.0f) < 1e-4f;
         CHECK(atSea || std::fabs(v.pos[1] - 40.0f) < 1e-4f);
         if (atSea) {
             ++sea;
@@ -150,6 +150,29 @@ TEST(real_horizon_land_ring_with_sea_holes) {
     CHECK(sea > 0 && land > 0);
     const FarMesh plain = landRing(40.0f, green, 150.0f, 3000.0f);  // no rule: all land, as before
     for (const FarVertex& v : plain.v) CHECK(std::fabs(v.pos[1] - 40.0f) < 1e-4f);
+}
+
+// 3.0.27-beta.47 (louyang's strip: black slits along the sea, its shore in blocks of 40 texels): the land goes on under
+// the sea, so that no bare sky shows between their levels; the shore in steps of a degree at most
+TEST(real_horizon_land_ring_goes_on_under_the_sea) {
+    const float green[3] = {0.1f, 0.4f, 0.1f};
+    const auto beyond = [](float x, float z) { return x > 4000.0f || z * z > 9e6f ? 1.0f : 0.0f; };
+    const FarMesh ring = landRing(40.0f, green, 150.0f, 3000.0f, beyond, 38.0f);
+    size_t land = 0;
+    for (const FarVertex& v : ring.v) land += std::fabs(v.pos[1] - 40.0f) < 1e-4f ? 1 : 0;
+    CHECK_EQ(land, landRing(40.0f, green, 150.0f, 3000.0f).v.size());  // all of it
+    for (size_t q = 0; q + 3 < ring.v.size(); q += 4) {
+        const float *a = ring.v[q].pos, *b = ring.v[q + 1].pos, *c = ring.v[q + 2].pos;
+        if (std::fabs(a[1] - 38.0f) > 1e-4f) continue;
+        const float r = std::hypot(a[0], a[2]), wide = std::hypot(b[0] - a[0], b[2] - a[2]);
+        CHECK(wide < 0.0176f * r && std::hypot(c[0], c[2]) < 1.08f * r);
+    }
+    Strip s;
+    begin(s, kW, kH);
+    draw(s, ring, 0.0f, 0.0f);
+    finish(s);
+    for (int x = 0; x < kW; ++x)
+        for (int y = rowOf(-0.01f); y < kH; ++y) CHECK_EQ(int(at(s.land, x, y)[3]), 255);
 }
 
 // 3.0.24-beta.58 (task 5): the strip turned into the game's world when its axes point against the files' (map::Axes)

@@ -13,6 +13,7 @@
 #include "core/near_ring.hpp"
 #include "core/own_models.hpp"
 #include "core/pack_source.hpp"
+#include "core/real_horizon_edges.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/real_horizon_texture.hpp"
 #include "core/rsm.hpp"
@@ -116,12 +117,11 @@ void fillTextures(Kept& kept, const std::vector<std::string>& names, const Paral
     }
 }
 
-// This map: its ground's median (the neighbours levelled to it), the eye over it, the land under the gaps
+// This map: the level one stands at on it (the neighbours levelled to it), the eye over that, the sea's level and the
+// land's under the gaps
 struct Ours {
-    FarMesh ground;
-    float water = 0.0f, landY = 0.0f, eyeY = 0.0f;
+    float level = 0.0f, eyeY = 0.0f, seaY = 0.0f, landY = 0.0f;
     float halfX = 0.0f, halfZ = 0.0f;  // its own place (world units from its middle): the game draws it
-    bool waterKnown = false;
     bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap)
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
@@ -133,23 +133,28 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     if (!kept.file("data\\" + map + ".gnd", bytes) || !gnd::parse(bytes.data(), bytes.size(), g, error))
         return false;
     rsw::World w;
-    if (kept.file("data\\" + map + ".rsw", bytes) && rsw::parse(bytes.data(), bytes.size(), w, error))
-        o.water = w.waterLevel, o.waterKnown = w.waterKnown;
-    o.sea = o.waterKnown && nearring::seaMap(g, o.water);  // 3.0.24-beta.70
-    o.ground = groundOf(g, nullptr);  // all its cells: the median, the low tenth
-    if (o.ground.v.empty()) return false;
+    const bool wet = kept.file("data\\" + map + ".rsw", bytes) &&
+                     rsw::parse(bytes.data(), bytes.size(), w, error) && w.waterKnown;
+    o.sea = wet && nearring::seaMap(g, w.waterLevel);  // 3.0.24-beta.70
+    const FarMesh ground = groundOf(g, nullptr);  // all its cells: the level, the low tenth
+    if (ground.v.empty()) return false;
     o.halfX = float(g.width) * g.zoom * 0.5f, o.halfZ = float(g.height) * g.zoom * 0.5f;
-    o.eyeY = medianHeight(o.ground) - kEyeOver;
-    // the land under: at its water when some of it lies under it, else its low tenth (the mock-up's)
+    // 3.0.27-beta.47: over the water - on a sea's map the median is its bed, and the eye 30 over that stood under the
+    // sea (alb2trea, izlude ...): drawn as a band up over the horizon
+    o.level = wet ? standingLevel(ground, w.waterLevel) : medianHeight(ground);
+    o.eyeY = o.level - kEyeOver;
+    // the sea: at its water when some of it lies under it, else by its low tenth (the mock-up's) - a map with none has
+    // its level hidden anywhere under its ground (346 under mjolnir_04's); the land under the gaps a little under it
     std::vector<float> ys;
-    ys.reserve(o.ground.v.size());
+    ys.reserve(ground.v.size());
     size_t under = 0;
-    for (const FarVertex& v : o.ground.v) {
+    for (const FarVertex& v : ground.v) {
         ys.push_back(v.pos[1]);
-        under += o.waterKnown && v.pos[1] > o.water ? 1 : 0;
+        under += wet && v.pos[1] > w.waterLevel ? 1 : 0;
     }
     std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() * 9 / 10), ys.end());
-    o.landY = under * 50 > ys.size() ? o.water + 2.0f : ys[ys.size() * 9 / 10] + 4.0f;
+    o.seaY = under * 50 > ys.size() ? w.waterLevel : ys[ys.size() * 9 / 10] + kSeaOver;
+    o.landY = o.seaY + kSeaOver;
     // its colour: the most common ground at its edge (3.0.24-beta.59: a town's grass outside its walls, not its
     // cobbles) that is not the void, in its cells' mean tint; else its most common ground's
     constexpr int kEdge = 12;
@@ -197,18 +202,86 @@ struct Loaded {
     bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap) - the gaps beside it sea
 };
 
-// Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground. Its models at
-// this map's edge (within kNearMargin of it - a field's copy of the town's wall it borders) left out: drawn from this
-// map's middle they stood behind the town's own, seen past them from where the player walks (R-GD27VW)
-FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const Ours& ours, float k,
-                    float nearCut) {
-    FarMesh out;
-    if (!l.ground) return out;
+// `count` neighbours' files from `from` on: read here, one at a time, parsed through `run`; those in `left` left out
+std::vector<Loaded> load(Kept& kept, const std::vector<Neighbour>& ns, size_t from, size_t count,
+                         const ParallelFor& run, const std::set<std::string>& left = {}) {
+    std::vector<Loaded> loaded(count);
+    for (size_t i = 0; i < count; ++i) {
+        const std::string& map = ns[from + i].map;
+        if (left.count(map)) continue;
+        loaded[i].ground = kept.file("data\\" + map + ".gnd", loaded[i].gndBytes);
+        loaded[i].world = kept.file("data\\" + map + ".rsw", loaded[i].rswBytes);
+    }
+    runAll(run, count, [&](size_t i) {
+        Loaded& l = loaded[i];
+        std::string error;
+        l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
+        l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
+        l.sea = l.ground && l.world && l.w.waterKnown && nearring::seaMap(l.g, l.w.waterLevel);  // .24-b70
+        l.gndBytes = {}, l.rswBytes = {};
+    });
+    return loaded;
+}
+
+// 3.0.27-beta.47: the levels the strip draws the neighbours at and how far down their edges come (core/
+// real_horizon_edges), one each as the neighbours; none of a map not read, or drawn in 3D by the near ring
+struct Levels {
+    std::vector<float> lifts;
+    std::vector<FarField> fields;
+    std::vector<Edges> edges;
+};
+
+// False: stopped
+bool levelsOf(Kept& kept, const std::vector<Neighbour>& ns, const std::set<std::string>& inRing, const Ours& ours,
+              const std::function<bool()>& stop, const ParallelFor& run, Levels& out) {
+    out.lifts.assign(ns.size(), 0.0f);
+    out.fields.assign(ns.size(), FarField{});
+    out.edges.assign(ns.size(), Edges{});
     const TextureOf tex = [&kept](const std::string& name, int& index, float rgb[3]) {
         return kept.texture(name, index, rgb);
     };
-    FarMesh ground = groundOf(l.g, tex), models, water;
-    if (ground.v.empty()) return out;
+    for (size_t g0 = 0; g0 < ns.size(); g0 += kGroup) {
+        if (stop && stop()) return false;
+        const std::vector<Loaded> loaded = load(kept, ns, g0, std::min(kGroup, ns.size() - g0), run, inRing);
+        std::vector<std::string> textures;
+        for (const Loaded& l : loaded)
+            if (l.ground) textures.insert(textures.end(), l.g.textures.begin(), l.g.textures.end());
+        fillTextures(kept, textures, run);
+        runAll(run, loaded.size(), [&](size_t i) {
+            const Loaded& l = loaded[i];
+            const FarMesh ground = l.ground ? groundOf(l.g, tex) : FarMesh{};
+            if (ground.v.empty()) return;
+            const bool wet = l.world && l.w.waterKnown;
+            const float lift =
+                liftOf(ground, ours.level, wet && seaMap(ground, l.w.waterLevel), ours.seaY, l.w.waterLevel);
+            const Neighbour& n = ns[g0 + i];
+            out.lifts[g0 + i] = lift;
+            out.fields[g0 + i] = fieldOf(ground, l.g.width, l.g.height, l.g.zoom, n.dx * kUnitsPerCell,
+                                         n.dz * kUnitsPerCell, lift, wet ? l.w.waterLevel : kNoWater);
+        });
+    }
+    runAll(run, ns.size(), [&](size_t i) { out.edges[i] = edgesOf(out.fields, i, ours.landY); });
+    return true;
+}
+
+// Its far triangles, placed and levelled (the models and the textures kept already); empty: no ground. Its models at
+// this map's edge (within kNearMargin of it - a field's copy of the town's wall it borders) left out: drawn from this
+// map's middle they stood behind the town's own, seen past them from where the player walks (R-GD27VW). `at`: its place
+// among the levels; its edges come down by them, the water as the file has it
+FarMesh neighbourOf(const Kept& kept, const Neighbour& n, Loaded& l, const Ours& ours, float k, float nearCut,
+                    const Levels& levels, size_t at) {
+    FarMesh out;
+    if (!l.ground || levels.fields[at].high.empty()) return out;
+    const TextureOf tex = [&kept](const std::string& name, int& index, float rgb[3]) {
+        return kept.texture(name, index, rgb);
+    };
+    FarMesh models, water;
+    if (l.world && l.w.waterKnown)
+        water = waterOf(l.g, l.w.waterLevel, openSea(l.g, l.w.waterLevel), &levels.edges[at].drops);
+    lower(l.g, levels.edges[at].drops);
+    lower(l.w.models, levels.fields[at], levels.edges[at].drops);
+    FarMesh ground = groundOf(l.g, tex);
+    reachOut(ground, levels.fields[at], levels.edges[at]);
     const bool town = landmark(n.map);
     const float dx = n.dx * kUnitsPerCell, dz = n.dz * kUnitsPerCell;
     if (l.world) {
@@ -232,11 +305,8 @@ FarMesh neighbourOf(const Kept& kept, const Neighbour& n, const Loaded& l, const
             const float y = groundAt(l.g, p.x, p.z);
             if (!std::isnan(y)) p.base = y;
         }
-        if (l.w.waterKnown) water = waterOf(l.g, l.w.waterLevel, openSea(l.g, l.w.waterLevel));
     }
-    const bool sea = l.world && l.w.waterKnown && ours.waterKnown && seaMap(ground, l.w.waterLevel);
-    const float lift = liftOf(ground, ours.ground, sea, ours.water, l.w.waterLevel);
-    for (FarMesh* m : {&ground, &models, &water}) place(*m, dx, dz, lift);
+    for (FarMesh* m : {&ground, &models, &water}) place(*m, dx, dz, levels.lifts[at]);
     if (town) raiseModels(models, k);  // the landmarks' buildings taller by distance (3.0.24-beta.60: not the ground)
     for (FarMesh* m : {&ground, &water})  // over this map's own place (3.0.24-beta.61: and the near ring's)
         dropInside(*m, ours.halfX + nearCut, ours.halfZ + nearCut);
@@ -280,6 +350,11 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
     std::set<std::string> inRing;
     if (ask.nearCut > 0.0f)
         for (const Neighbour& n : neighbours(sheet, ask.map, 1)) inRing.insert(n.map);
+    const Clock::time_point l0 = Clock::now();
+    const double levelsRead = kept.readMs;
+    Levels levels;
+    stats.stopped = !levelsOf(kept, ns, inRing, ours, stop, run, levels);
+    stats.buildMs += std::max(0.0, msSince(l0) - (kept.readMs - levelsRead));
     for (size_t g0 = 0; g0 < ns.size() && !stats.stopped; g0 += kGroup) {
         if (stop && stop()) {
             stats.stopped = true;
@@ -288,20 +363,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         const size_t count = std::min(kGroup, ns.size() - g0);
         const Clock::time_point b0 = Clock::now();
         const double readBefore = kept.readMs;
-        std::vector<Loaded> loaded(count);
-        for (size_t i = 0; i < count; ++i) {
-            const std::string& map = ns[g0 + i].map;
-            loaded[i].ground = kept.file("data\\" + map + ".gnd", loaded[i].gndBytes);
-            loaded[i].world = kept.file("data\\" + map + ".rsw", loaded[i].rswBytes);
-        }
-        runAll(run, count, [&](size_t i) {
-            Loaded& l = loaded[i];
-            std::string error;
-            l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
-            l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
-            l.sea = l.ground && l.world && l.w.waterKnown && nearring::seaMap(l.g, l.w.waterLevel);  // .24-b70
-            l.gndBytes = {}, l.rswBytes = {};
-        });
+        std::vector<Loaded> loaded = load(kept, ns, g0, count, run);
         std::vector<std::string> modelFiles, textures;
         for (const Loaded& l : loaded) {
             if (l.ground) textures.insert(textures.end(), l.g.textures.begin(), l.g.textures.end());
@@ -324,7 +386,8 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         runAll(run, count,
                [&](size_t i) {
                    if (!inRing.count(ns[g0 + i].map))
-                       built[i] = neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k, ask.nearCut);
+                       built[i] =
+                           neighbourOf(kept, ns[g0 + i], loaded[i], ours, ask.k, ask.nearCut, levels, g0 + i);
                });
         loaded.clear();
         stats.buildMs += std::max(0.0, msSince(b0) - (kept.readMs - readBefore));
@@ -348,8 +411,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         const std::function<float(float, float)> seaAt = [&maps](float x, float z) {
             return nearring::holeSea(maps, int(std::floor(x / kCell)), int(std::floor(z / kCell)));
         };
-        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr,
-                           ours.waterKnown ? ours.water : ours.landY),
+        draw(out, landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr, ours.seaY),
              ours.eyeY, ask.haze, run);
         finish(out);  // the silhouettes' coverage
         evenLastRow(out);  // what the sky pass goes on with under the strip

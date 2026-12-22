@@ -50,6 +50,7 @@ using TextureOf = std::function<bool(const std::string& texture, int& index, flo
 // The ground: a quad a cell with a top surface (void cells - a texture this dark - left out), its texture's triangles,
 // tinted by the surface's colour; each corner's normal the mean of the cells meeting there (a step past kCrease keeps
 // its edge), its shadow the lightmap's at that corner; then the cells' walls (front, right) down to their neighbours
+// (3.0.27-beta.47: where the makers left one out between two cells drawn too, in the first one's picture)
 constexpr float kCrease = 5.0f;
 FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex);
 
@@ -64,18 +65,24 @@ FarMesh modelsOf(const std::vector<rsw::Model>& instances, const std::vector<con
                  const TextureOf& tex);
 
 // The water: runs of cells under `level` (their mean height past it) along each row, a quad each, at the level;
-// 3.0.24-beta.60 (R-56R8F6): a sea map's (`sea`) cells with no ground too - the game's open sea has no floor
-FarMesh waterOf(const gnd::Ground& g, float level, bool sea);
+// 3.0.24-beta.60 (R-56R8F6): a sea map's (`sea`) cells with no ground too - the game's open sea has no floor;
+// 3.0.27-beta.47: none over a cell whose ground comes down by the map's edge by more than kDryDrop (`drops`, a corner
+// each: core/real_horizon_edges) - it would hang in the air over the slope
+constexpr float kDryDrop = 4.0f;
+FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<float>* drops = nullptr);
 // More than a third of the map's cells under its water or with no ground: its water over all of them (waterOf)
 bool openSea(const gnd::Ground& g, float level);
 // The ground's height at a place of the map (its cell's corners between them); NaN off it
 float groundAt(const gnd::Ground& g, float x, float z);
 
 float medianHeight(const FarMesh& ground);
+// 3.0.27-beta.47: the level one stands at on a map: the median height; where that lies under its water (a sea's bed),
+// the median of the ground over the water, the water's own with none
+float standingLevel(const FarMesh& ground, float water);
 // More than a third of the ground under its water: a sea map, levelled by its water
 bool seaMap(const FarMesh& ground, float water);
-// The neighbour's lift: by the waters for a sea map, else by the medians
-float liftOf(const FarMesh& ground, const FarMesh& ours, bool sea, float ourWater, float theirWater);
+// The neighbour's lift: a sea map's water to `ourSea`, else its median to `ourLevel` (this map's standingLevel)
+float liftOf(const FarMesh& ground, float ourLevel, bool sea, float ourSea, float theirWater);
 void place(FarMesh& m, float dx, float dz, float lift);  // world units
 // 3.0.24-beta.60 (R-56R8F6: the ground raised made Izlude's island a plateau): the landmarks' models stretched up from
 // their foot by raiseOf(the instance's distance from the eye at the middle, in cells, k); the ground as it is
@@ -87,6 +94,10 @@ void dropInside(FarMesh& m, float halfX, float halfZ);
 // 3.0.24-beta.70 (R-WHF87X, the owner from Prontera: «в дали за излудом ... не залито цветом»; Q3's rule in the
 // strip): `seaAt(x, z)` (world units from this map's middle, 0-1) - a quad whose middle is a hole by a sea's map (over
 // a half) the sea, at `seaY` in the far water's colour; none: all the land as before
+// 3.0.27-beta.47: the sea over the land, a little above it - the land goes on under it (between their quads at two
+// levels one saw bare sky: louyang's strip); its quads kShoreStep wide and deep, for the shore not to show them
+constexpr int kShoreQuads = 384;     // the sea's round the eye (the land's 96)
+constexpr float kShoreStep = 1.06f;  // from ring to ring (the land's 1.25)
 FarMesh landRing(float y, const float albedo[3], float r0, float r1,
                  const std::function<float(float x, float z)>& seaAt = nullptr, float seaY = 0.0f);
 // One mesh after another (the ground, the models, the water of a map) into `to`

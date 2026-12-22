@@ -1,8 +1,10 @@
 // 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 2): a neighbour's far triangles - its
 // ground a quad a cell in its textures' average colours, its models kept by the landmark rule, its water, its place,
 // its level (the sea rule) and the landmarks raised by distance
+#include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "core/gnd.hpp"
 #include "core/real_horizon.hpp"
@@ -92,6 +94,19 @@ TEST(real_horizon_mesh_water) {
     CHECK(waterOf(flat(5, 1, 0.0f), 20.0f, false).v.empty());
 }
 
+// 3.0.27-beta.47: a river in high land ends where its bed comes down by the map's edge (core/real_horizon_edges) - its
+// water would hang in the air over the slope
+TEST(real_horizon_mesh_water_where_the_ground_comes_down) {
+    const gnd::Ground g = flat(6, 1, 30.0f);
+    std::vector<float> drops(7 * 2, 0.0f);
+    drops[0] = drops[7] = 90.0f, drops[1] = drops[8] = 40.0f, drops[2] = drops[9] = 2.0f;
+    const FarMesh w = waterOf(g, 20.0f, false, &drops);
+    CHECK_EQ(w.v.size(), size_t(4));
+    float west = 1e9f;
+    for (const FarVertex& v : w.v) west = std::min(west, v.pos[0]);
+    CHECK(std::fabs(west + 10.0f) < 1e-4f);  // from the third cell on: its ground down by 2 at most
+}
+
 // 3.0.24-beta.60 (R-56R8F6: Izlude's island a plateau): the landmarks' raise stretches their models up from the ground
 // under each one, by the instance's distance from the eye; the ground itself stays as it is
 TEST(real_horizon_mesh_raise_models) {
@@ -144,10 +159,22 @@ TEST(real_horizon_mesh_place_and_level) {
     const FarMesh seaGround = groundOf(sea, green);
     CHECK(seaMap(seaGround, 20.0f));
     CHECK(!seaMap(groundOf(flat(4, 1, 0.0f), green), 20.0f));
-    const FarMesh ours = groundOf(flat(2, 2, 3.0f), green);
-    CHECK(std::fabs(liftOf(seaGround, ours, true, 47.0f, 20.0f) - 27.0f) < 1e-4f);
-    CHECK(std::fabs(liftOf(groundOf(flat(2, 2, -6.0f), green), ours, false, 0, 0) - 9.0f) < 1e-4f);
-    CHECK(std::fabs(medianHeight(ours) - 3.0f) < 1e-4f);
+    CHECK(std::fabs(liftOf(seaGround, 3.0f, true, 47.0f, 20.0f) - 27.0f) < 1e-4f);
+    CHECK(std::fabs(liftOf(groundOf(flat(2, 2, -6.0f), green), 3.0f, false, 0, 0) - 9.0f) < 1e-4f);
+    CHECK(std::fabs(medianHeight(groundOf(flat(2, 2, 3.0f), green)) - 3.0f) < 1e-4f);
+}
+
+// 3.0.27-beta.47 (alb2trea's strip: the sea a band seven degrees up over the horizon): the level one stands at on a map
+// - its ground's median; where most of its ground lies under its water, the median of what stands over it
+TEST(real_horizon_mesh_standing_level) {
+    gnd::Ground g = flat(20, 1, 80.0f);  // a sea's bed ...
+    for (int i = 0; i < 5; ++i)
+        for (float& v : g.cells[size_t(2 * i)].h) v = -10.0f - float(i);  // ... and an island
+    for (int i = 1; i < 20; i += 2) g.cells[size_t(i)].top = -1;           // (apart: no walls between them)
+    const FarMesh m = groundOf(g, green);
+    CHECK(std::fabs(standingLevel(m, 45.0f) + 12.0f) < 1e-4f);     // the island's
+    CHECK(std::fabs(standingLevel(m, 200.0f) - 80.0f) < 1e-4f);    // the water far under it all: the median
+    CHECK(std::fabs(standingLevel(m, -100.0f) + 100.0f) < 1e-4f);  // nothing over the water: at it
 }
 
 // 3.0.24-beta.58 (task 5): a far map's black cells at its edges (the «outside» the game shows no one) are not land -
@@ -230,6 +257,34 @@ TEST(real_horizon_mesh_ground_walls) {
     float lo = 1e9f, hi = -1e9f;
     for (size_t k = 8; k < 12; ++k) lo = std::min(lo, m.v[k].pos[1]), hi = std::max(hi, m.v[k].pos[1]);
     CHECK(std::fabs(lo + 40.0f) < 1e-4f && std::fabs(hi) < 1e-4f);
+}
+
+// 3.0.27-beta.47 (Lighthalzen's terraces seen from the north: sky-coloured holes at their ends): a step between two
+// cells with no wall - left out where the game's own camera never sees it - closed in the picture of the first one's
+// top; none towards a cell with no top, a cell in the void, nor where the makers have one
+TEST(real_horizon_mesh_ground_closed_steps) {
+    gnd::Ground g = flat(3, 2, 0.0f);
+    g.textures.push_back("rock.bmp");
+    gnd::Surface rock = g.surfaces[0];
+    rock.texture = 1;
+    g.surfaces.push_back(rock);
+    for (float& h : g.cells[0].h) h = -40.0f;  // 40 up: a step to the right, one to the far row
+    for (float& h : g.cells[2].h) h = 25.0f;   // 25 down, the makers' own wall to it
+    g.cells[1].right = 1;
+    g.cells[5].top = -1;                        // no top by it: no wall
+    const auto tex = [](const std::string& name, int& index, float rgb[3]) {
+        index = name == "rock.bmp" ? 4 : 3;
+        rgb[0] = rgb[1] = rgb[2] = 0.3f;
+        return true;
+    };
+    const FarMesh m = groundOf(g, tex);
+    CHECK_EQ(m.i.size(), size_t((5 + 3) * 6));
+    int grass = 0, stone = 0;
+    for (size_t t = 10; t < m.tex.size(); ++t) {
+        ++(m.tex[t] == 4 ? stone : grass);
+        CHECK_EQ(int(m.flags[t]), int(kTwoSided));
+    }
+    CHECK(grass == 4 && stone == 2);
 }
 
 // the models: a face its texture's triangle, its UVs, a two-sided face (a leaf) flagged; a mirrored instance's faces

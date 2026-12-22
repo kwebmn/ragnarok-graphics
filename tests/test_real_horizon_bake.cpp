@@ -1,7 +1,10 @@
 // 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 5): the real horizon's bake from the game's
 // files - each neighbour where the sheet puts it (east at u 0, north at u 0.25), one with no files skipped, the land
 // under the gaps in this map's own colour, a stop between neighbours, the same bytes whatever the threads
+#include <array>
 #include <cstdint>
+#include <cstring>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -73,6 +76,72 @@ std::string gndTwo(int w, int h, const std::string& inner, const std::string& ed
     return s;
 }
 
+// 3.0.27-beta.47: a w x h ground of the one texture `tex`, its height by its corners' column and row (0..w, 0..h)
+std::string gndHigh(int w, int h, const std::function<float(int, int)>& heightAt, const std::string& tex) {
+    std::string s = gndOf(w, h, 0.0f, tex);
+    const size_t cells = s.size() - size_t(w) * size_t(h) * 28;  // four heights, three surfaces a cell
+    for (int j = 0; j < h; ++j)
+        for (int i = 0; i < w; ++i)
+            for (int k = 0; k < 4; ++k) {
+                const float y = heightAt(i + (k & 1), j + (k >> 1));
+                std::memcpy(&s[cells + size_t(j * w + i) * 28 + size_t(k) * 4], &y, sizeof y);
+            }
+    return s;
+}
+
+// 3.0.27-beta.47: a world file (2.1): its water's level, one model `file` at x, y, z (none: no model)
+std::string rswOf(float water, const std::string& file = "", float x = 0, float y = 0, float z = 0) {
+    std::string s = "GRSW";
+    s += char(2), s += char(1);
+    s.append(160, char(0));
+    put<float>(s, water), put<int32_t>(s, 0);
+    for (int k = 0; k < 3; ++k) put<float>(s, 1.0f);
+    put<int32_t>(s, 0);                        // the water's animation
+    put<int32_t>(s, 45), put<int32_t>(s, 45);  // the light's angles
+    for (int k = 0; k < 7; ++k) put<float>(s, 1.0f);
+    s.append(16, char(0));  // the ground's box
+    put<int32_t>(s, file.empty() ? 0 : 1);
+    if (file.empty()) return s;
+    put<int32_t>(s, 1);
+    s.append(52, char(0));
+    std::string name = file;
+    name.resize(160, char(0));
+    s += name;
+    for (const float v : {x, y, z, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f}) put<float>(s, v);
+    return s;
+}
+
+// 3.0.27-beta.47: a model file (1.4): a sheet of the one texture `tex` across z, `wide` x `high`, seen from both sides
+std::string rsmSheet(float wide, float high, const std::string& tex) {
+    const auto named = [](std::string n) {
+        n.resize(40, char(0));
+        return n;
+    };
+    std::string s = "GRSM";
+    s += char(1), s += char(4);
+    s.append(8 + 1 + 16, char(0));
+    put<int32_t>(s, 1);
+    s += named(tex) + named("a");
+    put<int32_t>(s, 1);
+    s += named("a") + named("");
+    put<int32_t>(s, 1), put<int32_t>(s, 0);
+    for (int k = 0; k < 9; ++k) put<float>(s, k % 4 == 0 ? 1.0f : 0.0f);  // its matrix
+    for (int k = 0; k < 6; ++k) put<float>(s, 0.0f);                      // its offset, its place
+    for (const float v : {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f}) put<float>(s, v);  // its turn, its scale
+    put<int32_t>(s, 4);
+    for (const float y : {-high, 0.0f})
+        for (const float z : {-0.5f * wide, 0.5f * wide}) put<float>(s, 0.0f), put<float>(s, y), put<float>(s, z);
+    put<int32_t>(s, 1), put<uint32_t>(s, 0xFFFFFFFFu), put<float>(s, 0.5f), put<float>(s, 0.5f);
+    put<int32_t>(s, 2);
+    for (const auto& f : {std::array<uint16_t, 3>{0, 1, 2}, std::array<uint16_t, 3>{1, 3, 2}}) {
+        for (const uint16_t v : f) put<uint16_t>(s, v);
+        s.append(6 + 2 + 2, char(0));
+        put<int32_t>(s, 1), put<int32_t>(s, 0);
+    }
+    put<int32_t>(s, 0);
+    return s;
+}
+
 // a 2 x 2 picture of one colour, 24 bits as the game's textures
 std::string bmpOf(uint32_t argb) {
     std::string b(54 + 16, '\0');
@@ -129,6 +198,26 @@ BakeAsk askOf() {
 const uint8_t* at(const Strip& s, float u, float rise) {
     const int x = int(u * float(s.w)) % s.w, y = int(horizon::rowOfRise(rise) * float(s.h));
     return &s.land[(size_t(y) * size_t(s.w) + size_t(x)) * 4];
+}
+
+bool red(const uint8_t* t) { return t[3] == 255 && t[0] > 3 * t[1] && t[0] > 3 * t[2]; }
+bool sea(const uint8_t* t) { return t[3] == 255 && t[2] > t[1] && t[1] > t[0]; }  // the far water's colour
+
+// 3.0.27-beta.47: the columns from `from` on, `count` of them, with land over bare sky
+int floating(const Strip& s, int from, int count) {
+    int columns = 0;
+    for (int d = 0; d < count; ++d) {
+        const int x = (from + d + s.w) % s.w;
+        bool land = false, over = false, hit = false;
+        for (int y = s.h - 1; y >= 0; --y) {
+            const uint8_t a = s.land[(size_t(y) * size_t(s.w) + size_t(x)) * 4 + 3];
+            hit = hit || (a >= 252 && over);
+            land = land || a >= 252;
+            over = over || (a <= 2 && land);
+        }
+        columns += hit ? 1 : 0;
+    }
+    return columns;
 }
 
 }  // namespace
@@ -212,4 +301,106 @@ TEST(real_horizon_bake_near_ring_whole) {
     const uint8_t* east = at(s, 0.0f, -0.015f);
     CHECK(east[3] > 200 && east[1] > 2 * east[0]);  // the land under (green), not the red field
     CHECK_EQ(st.read, 0);  // both fields of the near ring left unread
+}
+
+// 3.0.27-beta.47 (TestHD 22.12: over the horizon west of ein_fild04 and north of Rachel pale slabs of rock hung in the
+// air): high ground that runs on to its tile's edge is cut off there in the air, and one looks under it at bare sky -
+// a ridge across the whole field, seen from its end; its edges go down to the land under the gaps
+TEST(real_horizon_bake_no_land_over_sky) {
+    World w = world();
+    w.files["data\\east_fild01.gnd"] =
+        gndHigh(100, 100, [](int, int j) { return j >= 40 && j <= 60 ? -300.0f : 0.0f; }, "r.bmp");
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    CHECK_EQ(floating(s, -20, 41), 0);  // the field in all of them
+    for (const float u : {0.0f, 0.003f, 0.997f}) CHECK(red(at(s, u, 0.12f)));  // the ridge as high as it was
+}
+
+// ... its models with the ground under them: a tall one three cells in from that edge stands on the slope's foot
+TEST(real_horizon_bake_models_down_with_the_ground) {
+    World w = world();
+    const auto plateau = [](int i, int) { return i <= 30 ? -300.0f : (i < 40 ? -30.0f * float(40 - i) : 0.0f); };
+    w.files["data\\east_fild01.gnd"] = gndHigh(100, 100, plateau, "r.bmp");
+    w.files["data\\east_fild01.rsw"] = rswOf(5000.0f, "sheet.rsm", -470.0f, -300.0f, 0.0f);
+    w.files["data\\model\\sheet.rsm"] = rsmSheet(80.0f, 100.0f, "b.bmp");
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    // the sheet 1530 from the eye: 100 high, its foot about 28 over the level (the eye 30)
+    int low = 0, high = 0;
+    const int split = int(horizon::rowOfRise(0.09f) * float(s.h));
+    for (int y = 0; y < s.h; ++y) {
+        const uint8_t* t = &s.land[size_t(y) * size_t(s.w) * 4];
+        if (t[3] > 200 && t[2] > 3 * t[0]) ++(y > split ? low : high);  // blue
+    }
+    CHECK(low > 5);
+    CHECK_EQ(high, 0);
+}
+
+// ... and two of the strip's maps side by side stay one land over their seam: no notch in the skyline along it
+TEST(real_horizon_bake_seams_between_the_far_maps) {
+    World w = world();
+    w.sheet.world = {{"here", 58, 58, 58, 58}, {"east_fild01", 116, 29, 58, 58}, {"north_fild02", 116, 87, 58, 58}};
+    // the seam runs from the eye to the east; a plateau 90 cells wide on each side of it, the rest at the level. Side
+    // by side, and 4 cells apart (the tiles are not all of one size)
+    for (const int rows : {200, 196}) {
+        w.files["data\\east_fild01.gnd"] =
+            gndHigh(200, rows, [](int, int j) { return j <= 90 ? -300.0f : 0.0f; }, "r.bmp");
+        w.files["data\\north_fild02.gnd"] =
+            gndHigh(200, rows, [rows](int, int j) { return j >= rows - 90 ? -300.0f : 0.0f; }, "r.bmp");
+        Strip s;
+        BakeStats st;
+        CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+        CHECK_EQ(st.read, 2);
+        for (const float u : {0.0f, 0.01f, 0.99f}) CHECK(red(at(s, u, 0.15f)));
+    }
+}
+
+// ... and a river in high land ends where its bed comes down: its water would hang over the slope
+TEST(real_horizon_bake_no_water_over_the_slope) {
+    World w = world();
+    w.files["data\\here.gnd"] = gndHigh(40, 40, [](int i, int) { return i >= 34 ? 0.0f : -200.0f; }, "g.bmp");
+    w.files["data\\east_fild01.gnd"] =
+        gndHigh(100, 100, [](int, int j) { return j >= 40 && j <= 60 ? 0.0f : -40.0f; }, "r.bmp");
+    w.files["data\\east_fild01.rsw"] = rswOf(-20.0f);
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    CHECK(sea(at(s, 0.0f, -0.025f)));  // the river 50 under the eye, 2000 off
+    CHECK(red(at(s, 0.0f, -0.032f)));  // the slope down from it at the field's edge, 1500 off
+}
+
+// 3.0.27-beta.47 (alb2trea's strip: the sea a band seven degrees up over the horizon, the shores of the mainland under
+// it): on a sea's map - its ground's median its bed - the eye stands over what stands over the water, the lands round
+// it at that level
+TEST(real_horizon_bake_the_eye_over_the_sea) {
+    World w = world();
+    w.files.erase("data\\north_fild02.gnd");
+    w.files["data\\here.gnd"] = gndHigh(40, 40, [](int i, int) { return i > 26 ? 0.0f : 80.0f; }, "g.bmp");
+    w.files["data\\here.rsw"] = rswOf(45.0f);
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    for (const float u : {0.4f, 0.5f, 0.6f}) {  // the open sea in the west: under the horizon
+        CHECK_EQ(int(at(s, u, 0.005f)[3]), 0);
+        CHECK(sea(at(s, u, -0.03f)));
+    }
+    CHECK(red(at(s, 0.0f, -0.016f)));  // the field 30 under the eye, as if on the island
+}
+
+// 3.0.27-beta.47: a sea's map beside one whose own water lies hidden deep under its ground (346 under mjolnir_04): its
+// sea at the lowlands' level there, not in a pit under them
+TEST(real_horizon_bake_the_sea_by_a_map_with_none) {
+    World w = world();
+    w.sheet.world = {{"here", 116, 58, 58, 58}, {"east_fild01", 174, 58, 58, 58}, {"north_fild02", 232, 58, 58, 58}};
+    w.files["data\\here.rsw"] = rswOf(200.0f);
+    w.files["data\\east_fild01.gnd"] = gndOf(100, 100, 80.0f, "r.bmp");  // the sea's bed, its water 35 over it
+    w.files["data\\east_fild01.rsw"] = rswOf(45.0f);
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    CHECK_EQ(st.read, 2);
+    CHECK(sea(at(s, 0.0f, -0.016f)));  // 32 under the eye, 2000 off
+    CHECK_EQ(floating(s, 0, s.w), 0);  // nor a slit between it and the land past it
 }
