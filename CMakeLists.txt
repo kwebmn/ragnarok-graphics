@@ -109,6 +109,7 @@ set_source_files_properties(src/core/horizon_terrain.cpp PROPERTIES COMPILE_OPTI
 # 3.0.24-beta.59: the real horizon's bake too - the host tests and tools/real_horizon_preview time it as players get it
 set_source_files_properties(src/core/real_horizon_raster.cpp src/core/real_horizon_mesh.cpp
                             src/core/real_horizon_texture.cpp src/core/real_horizon_bake.cpp
+                            src/core/real_horizon_edges.cpp
                             PROPERTIES COMPILE_OPTIONS "-O2")
 target_link_libraries(uagfx_core PUBLIC uagfx_miniz uagfx_webp uagfx_stb uagfx_minimp3 uagfx_libdeflate)
 

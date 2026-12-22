@@ -198,20 +198,26 @@ FarMesh groundOf(const gnd::Ground& g, const TextureOf& tex) {
         }
         pushQuad(m, q, l.index, kTwoSided);
     };
+    // 3.0.27-beta.47: a side with none between two cells drawn - in the first one's own picture (the makers left out
+    // what the game's camera never sees; from the next maps one sees the sky through it)
+    const auto sideOf = [&](int given, int i, int j, int i2, int j2) {
+        const bool both = drawn[size_t(j) * size_t(w) + size_t(i)] && drawn[size_t(j2) * size_t(w) + size_t(i2)];
+        return given < 0 && both ? cell(i, j).top : given;
+    };
     for (int j = 0; j < h; ++j)
         for (int i = 0; i < w; ++i) {
             const gnd::Cell& c = cell(i, j);
             const float x0 = (float(i) - hw) * g.zoom, x1 = x0 + g.zoom;
             const float z0 = (float(j) - hh) * g.zoom, z1 = z0 + g.zoom;
-            if (c.right >= 0 && i + 1 < w) {
+            if (i + 1 < w) {
                 const gnd::Cell& r = cell(i + 1, j);
                 const float p[4][3] = {{x1, c.h[3], z1}, {x1, c.h[1], z0}, {x1, r.h[2], z1}, {x1, r.h[0], z0}};
-                wall(c.right, p);
+                wall(sideOf(c.right, i, j, i + 1, j), p);
             }
-            if (c.front >= 0 && j + 1 < h) {
+            if (j + 1 < h) {
                 const gnd::Cell& f = cell(i, j + 1);
                 const float p[4][3] = {{x0, c.h[2], z1}, {x1, c.h[3], z1}, {x0, f.h[0], z1}, {x1, f.h[1], z1}};
-                wall(c.front, p);
+                wall(sideOf(c.front, i, j, i, j + 1), p);
             }
         }
     return m;
@@ -327,9 +333,15 @@ float groundAt(const gnd::Ground& g, float x, float z) {
     return top + (bottom - top) * fv;
 }
 
-FarMesh waterOf(const gnd::Ground& g, float level, bool sea) {
+FarMesh waterOf(const gnd::Ground& g, float level, bool sea, const std::vector<float>* drops) {
     FarMesh m;
     const float hw = float(g.width) * 0.5f, hh = float(g.height) * 0.5f;
+    if (drops && drops->size() != size_t(g.width + 1) * size_t(g.height + 1)) drops = nullptr;
+    const auto comesDown = [&](int i, int j) {
+        for (int k = 0; k < 4 && drops; ++k)
+            if ((*drops)[size_t(j + (k >> 1)) * size_t(g.width + 1) + size_t(i + (k & 1))] > kDryDrop) return true;
+        return false;
+    };
     for (int j = 0; j < g.height; ++j) {
         int from = -1;
         for (int i = 0; i <= g.width; ++i) {
@@ -337,6 +349,7 @@ FarMesh waterOf(const gnd::Ground& g, float level, bool sea) {
             if (i < g.width) {
                 const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
                 wet = c.top >= 0 ? (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f > level : sea;  // under it: up is -y
+                wet = wet && !comesDown(i, j);
             }
             if (wet && from < 0) from = i;
             if (!wet && from >= 0) {
@@ -351,13 +364,30 @@ FarMesh waterOf(const gnd::Ground& g, float level, bool sea) {
     return m;
 }
 
+namespace {
+
+float medianOf(std::vector<float>& ys) {
+    if (ys.empty()) return 0.0f;
+    std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() / 2), ys.end());
+    return ys[ys.size() / 2];
+}
+
+}  // namespace
+
 float medianHeight(const FarMesh& ground) {
-    if (ground.v.empty()) return 0.0f;
     std::vector<float> ys;
     ys.reserve(ground.v.size());
     for (const FarVertex& v : ground.v) ys.push_back(v.pos[1]);
-    std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() / 2), ys.end());
-    return ys[ys.size() / 2];
+    return medianOf(ys);
+}
+
+float standingLevel(const FarMesh& ground, float water) {
+    const float median = medianHeight(ground);
+    if (median <= water) return median;  // up is -y
+    std::vector<float> over;
+    for (const FarVertex& v : ground.v)
+        if (v.pos[1] <= water) over.push_back(v.pos[1]);
+    return over.empty() ? water : medianOf(over);
 }
 
 bool seaMap(const FarMesh& ground, float water) {
@@ -366,8 +396,8 @@ bool seaMap(const FarMesh& ground, float water) {
     return under * 3 > ground.v.size();
 }
 
-float liftOf(const FarMesh& ground, const FarMesh& ours, bool sea, float ourWater, float theirWater) {
-    return sea ? ourWater - theirWater : medianHeight(ours) - medianHeight(ground);
+float liftOf(const FarMesh& ground, float ourLevel, bool sea, float ourSea, float theirWater) {
+    return sea ? ourSea - theirWater : ourLevel - medianHeight(ground);
 }
 
 void place(FarMesh& m, float dx, float dz, float lift) {
@@ -404,25 +434,41 @@ void dropInside(FarMesh& m, float halfX, float halfZ) {
     m.flags.resize(std::min(m.flags.size(), kept));
 }
 
+namespace {
+
+// rings of flat quads round the eye from r0 to r1 cells, `around` of them in each, each `step` times as far as the one
+// before; only those with their middle where `over` says (none: all)
+void rings(FarMesh& m, float y, const float albedo[3], float r0, float r1, int around, float step,
+           const std::function<bool(float x, float z)>& over) {
+    std::vector<float> radii;
+    for (float r = r0; r < r1; r *= step) radii.push_back(r * kUnitsPerCell);
+    radii.push_back(r1 * kUnitsPerCell);
+    std::vector<float> c(size_t(around) + 1), s(size_t(around) + 1);
+    for (int j = 0; j <= around; ++j) {
+        const float a = 6.2831853f * float(j) / float(around);
+        c[size_t(j)] = std::cos(a), s[size_t(j)] = std::sin(a);
+    }
+    for (size_t k = 0; k + 1 < radii.size(); ++k)
+        for (size_t j = 0; j + 1 < c.size(); ++j) {
+            const float mid = 6.2831853f * (float(j) + 0.5f) / float(around), rm = 0.5f * (radii[k] + radii[k + 1]);
+            if (over && !over(rm * std::cos(mid), rm * std::sin(mid))) continue;
+            const float p[4][3] = {{radii[k] * c[j], y, radii[k] * s[j]},
+                                   {radii[k] * c[j + 1], y, radii[k] * s[j + 1]},
+                                   {radii[k + 1] * c[j], y, radii[k + 1] * s[j]},
+                                   {radii[k + 1] * c[j + 1], y, radii[k + 1] * s[j + 1]}};
+            flatQuad(m, p, albedo);
+        }
+}
+
+}  // namespace
+
 FarMesh landRing(float y, const float albedo[3], float r0, float r1,
                  const std::function<float(float x, float z)>& seaAt, float seaY) {
     FarMesh m;
-    constexpr int kSegments = 96;  // 3.75 degrees a quad
-    std::vector<float> radii;
-    for (float r = r0; r < r1; r *= 1.25f) radii.push_back(r * kUnitsPerCell);
-    radii.push_back(r1 * kUnitsPerCell);
-    for (size_t k = 0; k + 1 < radii.size(); ++k)
-        for (int j = 0; j < kSegments; ++j) {
-            const float a0 = 6.2831853f * float(j) / kSegments, a1 = 6.2831853f * float(j + 1) / kSegments;
-            const float mid = 0.5f * (a0 + a1), rm = 0.5f * (radii[k] + radii[k + 1]);
-            const bool sea = seaAt && seaAt(rm * std::cos(mid), rm * std::sin(mid)) > 0.5f;
-            const float h = sea ? seaY : y;
-            const float p[4][3] = {{radii[k] * std::cos(a0), h, radii[k] * std::sin(a0)},
-                                   {radii[k] * std::cos(a1), h, radii[k] * std::sin(a1)},
-                                   {radii[k + 1] * std::cos(a0), h, radii[k + 1] * std::sin(a0)},
-                                   {radii[k + 1] * std::cos(a1), h, radii[k + 1] * std::sin(a1)}};
-            flatQuad(m, p, sea ? kWater : albedo);
-        }
+    rings(m, y, albedo, r0, r1, 96, 1.25f, nullptr);  // 3.75 degrees a quad
+    if (seaAt)
+        rings(m, seaY, kWater, r0, r1, kShoreQuads, kShoreStep,
+              [&seaAt](float x, float z) { return seaAt(x, z) > 0.5f; });
     return m;
 }
 
