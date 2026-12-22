@@ -776,9 +776,109 @@ TEST(terrain_no_higher_than_the_plain_cells_where_a_model_rests) {
                 }
         return out;
     };
-    const std::vector<std::pair<int, int>> was = cracks(before), now = cracks(after);
-    CHECK(!was.empty());  // the border's, as before
-    for (const auto& k : now) CHECK(std::find(was.begin(), was.end(), k) != was.end());  // none new (some gone)
+    CHECK(cracks(before).empty() && cracks(after).empty());  // 3.0.27-beta.54: the border's plain cells' too
+}
+
+namespace {
+
+// A valley bent along x, a wall 60 high over rows 8 and on: rows 1 to 5 smooth, those by the wall and the border plain
+gnd::Ground valleyByWall() {
+    gnd::Ground g = flat();
+    g.width = g.height = 12;
+    g.zoom = 10.0f;
+    g.cells.assign(144, g.cells[0]);
+    for (int y = 0; y < 12; ++y)
+        for (int x = 0; x < 12; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 12 + x)];
+            c.top = 0, c.front = c.right = -1;
+            for (int k = 0; k < 4; ++k) {
+                const float i = float(x + (k & 1) - 6);
+                c.h[k] = -2.0f * i * i - (y >= 8 ? 60.0f : 0.0f);
+            }
+        }
+    return g;
+}
+
+// the height of the smooth ground's (3 a side) point (i, j) of cell (x, y)
+float pointOf(const terrain::Mesh& m, const gnd::Ground& g, int x, int y, int i, int j) {
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kGround) continue;
+        for (uint32_t k = b.firstVertex; k + 16 <= b.firstVertex + b.vertexCount; k += 16) {
+            const terrain::Vertex& v = m.vertices[k];
+            if (std::fabs(v.pos[0] - (float(x) - float(g.width) / 2.0f) * g.zoom) < 0.01f &&
+                std::fabs(v.pos[2] - (float(y) - float(g.height) / 2.0f) * g.zoom) < 0.01f)
+                return m.vertices[k + uint32_t(j * 4 + i)].pos[1];
+        }
+    }
+    return std::nanf("");
+}
+
+}  // namespace
+
+// 3.0.27-beta.54 (prt_fild08's south cliff on TestHD 22.12: a light slit along it, the sky's colour): a smooth cell's
+// side by a plain one was the patch's curve, the plain cell's a straight line - up to 37 apart, over 0.5 on 479 of 722
+// maps; and by the ring's lids and the land past the edge, straight too
+TEST(terrain_smooth_cells_sides_by_plain_ones_straight) {
+    const gnd::Ground g = valleyByWall();
+    const terrain::Mesh m = terrain::build(g, 3, terrain::lightmapAtlas(g));
+    // the third of the way along the bent valley's side, between its corners at 8 and 2 over the bottom
+    const float line = -8.0f + 6.0f / 3.0f, curve = -2.0f * (5.0f / 3.0f) * (5.0f / 3.0f);
+    CHECK(std::fabs(pointOf(m, g, 4, 4, 1, 0) - curve) < 1e-3f);  // between two smooth cells: the curve, from both
+    CHECK(std::fabs(pointOf(m, g, 4, 3, 1, 3) - curve) < 1e-3f);
+    CHECK(std::fabs(pointOf(m, g, 4, 5, 1, 3) - line) < 1e-3f);  // by the plain row 6 (the wall two rows on)
+    CHECK(std::fabs(pointOf(m, g, 4, 6, 1, 0) - line) < 1e-3f);
+    CHECK(std::fabs(pointOf(m, g, 4, 1, 1, 0) - line) < 1e-3f);  // by the plain row 0 (the border)
+    // over the cell from the straight side to the curve on the other one
+    CHECK(std::fabs(pointOf(m, g, 4, 5, 1, 1) - (curve + (line - curve) / 3.0f)) < 1e-3f);
+    CHECK(std::fabs(pointOf(m, g, 4, 5, 1, 0) - curve) < 1e-3f);
+    // a corner joined within kJoin: the plain cells' at the same height as the smooth ones'
+    gnd::Ground rough = g;
+    for (int x = 0; x < 12; ++x)
+        for (float& h : rough.cells[size_t(6 * 12 + x)].h) h -= 0.4f;  // the plain row by the wall 0.4 over row 5
+    const terrain::Mesh joined = terrain::build(rough, 3, terrain::lightmapAtlas(rough));
+    CHECK(std::fabs(pointOf(joined, rough, 4, 5, 0, 3) - (-8.0f - 0.2f)) < 1e-3f);  // their mean
+    for (int i = 0; i < 4; ++i)
+        CHECK(std::fabs(pointOf(joined, rough, 4, 5, i, 3) - pointOf(joined, rough, 4, 6, i, 0)) < 1e-3f);
+    int own = 0;  // the plain ground's (1 a side): each cell's own, as the game has them
+    for (const terrain::Vertex& v : terrain::build(rough, 1, terrain::lightmapAtlas(rough)).vertices)
+        own += std::fabs(v.pos[0] + 20.0f) < 0.01f && std::fabs(v.pos[2]) < 0.01f && std::fabs(v.pos[1] + 8.4f) < 1e-3f;
+    CHECK_EQ(own, 2);  // cells (3, 6) and (4, 6)
+    // the strips between two pictures lie on the ground's own points
+    gnd::Ground two = g;
+    two.surfaces.push_back(two.surfaces[0]);
+    two.surfaces[1].texture = two.surfaces[0].texture + 1;
+    two.textures.resize(size_t(two.surfaces[1].texture) + 1, "b.bmp");
+    for (int y = 0; y < 12; ++y)
+        for (int x = 6; x < 12; ++x) two.cells[size_t(y * 12 + x)].top = 1;
+    const terrain::Mesh blended = terrain::build(two, 3, terrain::lightmapAtlas(two));
+    int strips = 0;
+    for (const terrain::Batch& b : blended.batches) {
+        if (b.layer != terrain::kNeighbour) continue;
+        for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k) {
+            const terrain::Vertex& v = blended.vertices[k];
+            const float gx = v.pos[0] / 10.0f + 6.0f, gz = v.pos[2] / 10.0f + 6.0f;
+            bool on = false;  // a point of a cell it lies on
+            for (int cx = std::max(int(gx - 0.01f), 0); cx <= std::min(int(gx + 0.01f), 11); ++cx)
+                for (int cy = std::max(int(gz - 0.01f), 0); cy <= std::min(int(gz + 0.01f), 11); ++cy)
+                    on = on || std::fabs(pointOf(blended, two, cx, cy, int(std::lround((gx - float(cx)) * 3.0f)),
+                                                 int(std::lround((gz - float(cy)) * 3.0f))) - v.pos[1]) < 1e-3f;
+            CHECK(on);
+            ++strips;
+        }
+    }
+    CHECK(strips > 0);
+}
+
+TEST(terrain_smooth_cells_sides_by_what_another_mesh_draws_straight) {
+    const gnd::Ground g = valleyByWall();
+    std::vector<uint8_t> others(144, 0);  // the ring's lids over rows 0 to 3
+    for (int k = 0; k < 48; ++k) others[size_t(k)] = 1;
+    const terrain::Mesh m =
+        terrain::build(g, 3, terrain::lightmapAtlas(g), nullptr, nullptr, nullptr, {}, &others);
+    const float line = -8.0f + 6.0f / 3.0f, curve = -2.0f * (5.0f / 3.0f) * (5.0f / 3.0f);
+    CHECK(std::fabs(pointOf(m, g, 4, 4, 1, 0) - line) < 1e-3f);
+    CHECK(std::fabs(pointOf(m, g, 4, 3, 1, 3) - line) < 1e-3f);  // ours there likewise (the game's own view draws it)
+    CHECK(std::fabs(pointOf(m, g, 4, 4, 1, 3) - curve) < 1e-3f);
 }
 
 TEST(terrain_knows_where_a_model_rests_on_the_ground) {
