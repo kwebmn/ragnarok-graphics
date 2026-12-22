@@ -180,6 +180,14 @@ struct Tally {
     }
 };
 
+// a cell of the ground the land takes: the makers' filler's, 3.0.27-beta.50: a chasm's way out their frame shut
+bool landCell(const gnd::Ground& g, const Options& o, int x, int y) {
+    if (fillerCell(g, o, x, y)) return true;
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    return at < g.cells.size() && g.cells[at].top >= 0 && shutCell(o, at);
+}
+
 class Plan {
 public:
     Plan(const gnd::Ground& g, const Options& o) : g_(g), o_(o), w_(g.width), h_(g.height) {
@@ -193,7 +201,7 @@ public:
         filler_.assign(size_t(w_) * size_t(h_), 0);
         for (int y = 0; y < h_; ++y)
             for (int x = 0; x < w_; ++x)
-                filler_[size_t(y) * size_t(w_) + size_t(x)] = fillerCell(g, o, x, y) ? 1 : 0;
+                filler_[size_t(y) * size_t(w_) + size_t(x)] = landCell(g, o, x, y) ? 1 : 0;
         // the open cells reached from outside, and the outer band's share of open ones
         out_.assign(size_t(w_) * size_t(h_), 0);
         std::vector<int> stack;
@@ -1372,6 +1380,89 @@ std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o);
 
 }  // namespace
 
+size_t openWays(gnd::Ground& g, const std::vector<uint8_t>& pits, std::vector<uint8_t>* laid) {
+    const int w = g.width, h = g.height;
+    const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
+    if (!n || pits.size() != n || g.cells.size() < n) return 0;
+    std::vector<size_t> waiting, left, now;
+    for (size_t i = 0; i < n; ++i)
+        if (pits[i] == kPitShut) waiting.push_back(i);
+    std::vector<uint8_t> open = pits;  // 1: its floor's, as the file has it or laid
+    // the cell straight in from it, and which of that one's corners its own four take: its side towards the edge
+    static const struct {
+        int dx, dy, from[4];
+    } kIn[4] = {{1, 0, {0, 0, 2, 2}}, {-1, 0, {1, 1, 3, 3}}, {0, 1, {0, 1, 0, 1}}, {0, -1, {2, 3, 2, 3}}};
+    size_t made = 0;
+    do {  // out from the floor, a cell at a time
+        left.clear(), now.clear();
+        for (const size_t i : waiting) {
+            const int x = int(i % size_t(w)), y = int(i / size_t(w));
+            const bool by[4] = {x < kWayShut, x >= w - kWayShut, y < kWayShut, y >= h - kWayShut};
+            const auto floorAt = [&](int k) {
+                const int sx = x + kIn[k].dx, sy = y + kIn[k].dy;
+                if (!by[k] || sx < 0 || sy < 0 || sx >= w || sy >= h) return false;
+                return open[size_t(sy) * size_t(w) + size_t(sx)] == 1;
+            };
+            int k = 0;
+            while (k < 4 && !floorAt(k)) ++k;
+            if (k == 4) {
+                left.push_back(i);
+                continue;
+            }
+            const gnd::Cell& in = g.cells[size_t(y + kIn[k].dy) * size_t(w) + size_t(x + kIn[k].dx)];
+            gnd::Cell& c = g.cells[i];
+            for (int q = 0; q < 4; ++q) c.h[q] = in.h[kIn[k].from[q]];
+            c.top = in.top, c.front = c.right = -1;
+            if (laid && i < laid->size()) (*laid)[i] = 1;
+            now.push_back(i);
+        }
+        for (const size_t i : now) open[i] = 1;
+        made += now.size();
+        waiting.swap(left);
+    } while (!now.empty() && !waiting.empty());
+    return made;
+}
+
+namespace {
+
+// kPitShut's note: told in what pitsOf tells
+void tellShut(const gnd::Ground& g, std::vector<uint8_t>& pits) {
+    const int w = g.width, h = g.height;
+    const auto ground = [&](size_t i) { return pits[i] != 0 && g.cells[i].top >= 0; };
+    const auto meanOf = [&g](size_t i) {
+        const float* v = g.cells[i].h;
+        return 0.25f * (v[0] + v[1] + v[2] + v[3]);
+    };
+    std::vector<size_t> shut;
+    for (int side = 0; side < 4; ++side) {  // west, east, south, north
+        const int along = side < 2 ? h : w, deep = side < 2 ? w : h;
+        for (int t = 0; t < along; ++t) {
+            const auto cell = [&](int in) {
+                const int d = side & 1 ? deep - 1 - in : in;
+                return side < 2 ? size_t(t) * size_t(w) + size_t(d) : size_t(d) * size_t(w) + size_t(t);
+            };
+            int last = -1;  // the cell before the last such step
+            for (int in = 0; in < std::min(kWayShut, deep - 1) && ground(cell(in)) && ground(cell(in + 1)); ++in)
+                if (std::fabs(meanOf(cell(in + 1)) - meanOf(cell(in))) > kPitDeep) last = in;
+            for (int in = 0; in <= last; ++in) shut.push_back(cell(in));
+        }
+    }
+    for (const size_t i : shut) pits[i] = kPitShut;
+    if (shut.empty() || w < 2 * kWayShut || h < 2 * kWayShut) return;
+    for (int corner = 0; corner < 4; ++corner) {
+        const auto cell = [&](int inX, int inY) {
+            const int x = corner & 1 ? w - 1 - inX : inX, y = corner & 2 ? h - 1 - inY : inY;
+            return size_t(y) * size_t(w) + size_t(x);
+        };
+        for (int y = kWayShut - 1; y >= 0; --y)  // out from the inner one
+            for (int x = kWayShut - 1; x >= 0; --x)
+                if (ground(cell(x, y)) && pits[cell(x + 1, y)] == kPitShut && pits[cell(x, y + 1)] == kPitShut)
+                    pits[cell(x, y)] = kPitShut;
+    }
+}
+
+}  // namespace
+
 std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o) {
     std::vector<uint8_t> pits = fillerPitsOf(g, o);
     Options with = o;
@@ -1379,9 +1470,9 @@ std::vector<uint8_t> pitsOf(const gnd::Ground& g, const Options& o) {
     std::vector<size_t> more;
     for (const Painted& a : paintedOf(g, with))
         if (a.deep >= double(kPitDeep)) more.insert(more.end(), a.way.begin(), a.way.end());
-    if (more.empty()) return pits;
-    pits.resize(size_t(g.width) * size_t(g.height), 0);
+    if (!more.empty()) pits.resize(size_t(g.width) * size_t(g.height), 0);
     for (const size_t at : more) pits[at] = 1;
+    if (!pits.empty()) tellShut(g, pits);  // 3.0.27-beta.50
     return pits;
 }
 
@@ -1653,8 +1744,8 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o, const
         for (int x = 0; x < w; ++x) {
             const size_t at = size_t(y) * size_t(w) + size_t(x);
             const bool framed = (frame && at < frame->size() && (*frame)[at]) || (!rim.empty() && rim[at]);
-            if (pitCell(o, at))
-                continue;  // 3.0.27-beta.48: ground as the file has it
+            if (pitCell(o, at))  // 3.0.27-beta.48: ground as the file has it; .50: but its way out shut
+                out[at] = landCell(g, o, x, y) ? 1 : 0;
             else if (framed || fillerCell(g, o, x, y) || border[at])
                 out[at] = 1;
             else if (o.outside && at < o.outside->size() && (*o.outside)[at] >= 0)
@@ -1671,7 +1762,7 @@ std::vector<uint8_t> fillerCellsOf(const gnd::Ground& g, const Options& o, const
     const auto reach = [&](int x, int y) {
         if (x < 0 || y < 0 || x >= w || y >= h) return;
         const size_t at = size_t(y) * size_t(w) + size_t(x);
-        if (open[at] || (g.cells[at].top >= 0 && !fillerCell(g, o, x, y))) return;
+        if (open[at] || (g.cells[at].top >= 0 && !landCell(g, o, x, y))) return;
         open[at] = 1;
         reached.push_back(int(at));
     };
@@ -1710,7 +1801,7 @@ std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o) {
     std::vector<uint8_t> taken(g.cells.size(), 0);  // the cells the land takes
     for (int y = 0; y < g.height; ++y)
         for (int x = 0; x < g.width; ++x) {
-            if (!fillerCell(g, o, x, y)) continue;
+            if (!landCell(g, o, x, y)) continue;
             const size_t at = size_t(y) * size_t(g.width) + size_t(x);
             taken[at] = 1;
             split(g.cells[at].top);
@@ -1720,6 +1811,7 @@ std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o) {
     // to any but a pit's, whose side it is
     const auto wall = [&](int32_t& surface, size_t a, size_t b) {
         if (surface < 0 || size_t(surface) >= g.surfaces.size() || !(taken[a] || taken[b])) return;
+        if (shutCell(o, a) || shutCell(o, b)) return split(surface);  // 3.0.27-beta.50: the slab's, whatever picture
         const int t = g.surfaces[size_t(surface)].texture;
         if (t < 0 || size_t(t) >= g.textures.size() || !fillerTexture(g.textures[size_t(t)])) return;
         if (!pitCell(o, a) && !pitCell(o, b)) split(surface);

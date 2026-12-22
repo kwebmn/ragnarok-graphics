@@ -547,6 +547,32 @@ TEST(ring_colour_between_two_by_a_chasm) {
     CHECK(spot(seam - 6) > grey(x, seam - 6) + 20);
 }
 
+// 3.0.27-beta.50: our chasm's way out laid by the ring (outskirts::openWays) - black as the chasm it is, by its colour
+// alone too (lhz_fild02's), no lid's colour by the ground round it; the neighbour's ground past it goes over to it
+TEST(ring_colour_our_chasms_way_out_opened) {
+    gnd::Ground ours = groundBy(24, 40, [](int, int) { return 0.0f; });
+    std::vector<uint8_t> pits(ours.cells.size(), 0), healed(ours.cells.size(), 0);
+    for (int y = 0; y < 40; ++y) {
+        for (int x = 8; x < 24 && y >= 16 && y < 24; ++x)
+            tintOf(ours, x, y) = 0xFF000000u, pits[size_t(y * 24 + x)] = x > 21 ? outskirts::kPitShut : 1;
+        for (int x = 22; x < 24; ++x) healed[size_t(y * 24 + x)] = 1;
+    }
+    const gnd::Ground east = groundBy(24, 40, [](int, int) { return 0.0f; });
+    const nearring::Merged m = nearring::merge(ours, {{&east, 48.0f, 0.0f, 0.0f}}, &healed, nullptr, nullptr, &pits);
+    CHECK(m.rects[0].x0 == m.ox + 24);
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(m);
+    const auto grey = [&](int x, int y) {
+        return greyOf(tints[size_t(m.oy + y) * size_t(m.g.width) + size_t(m.ox + x)]);
+    };
+    CHECK_EQ(grey(22, 20), 0);
+    CHECK_EQ(grey(23, 20), 0);
+    CHECK(grey(24, 20) <= 8);
+    CHECK_EQ(grey(23, 2), 255);  // the lids along the edge in the ground's colour
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const ringcolour::Ring colours(m, ring, nullptr, sunHalf(), {});
+    for (int k = 0; k < 4; ++k) CHECK(greyOf(colours.tint(m.ox + 23, m.oy + 20, k)) <= 8);
+}
+
 // 3.0.27-beta.49: our ground's picture on into a chasm (nearring::lightMouths) and a chasm painted black by colour
 // (outskirts::pitsOf's way out): where such a cell ends by one in the black picture the corner black, not white by that
 // one's colour (yuno_fild04's north: a light line round the end of the paving fading out)

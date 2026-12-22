@@ -8,6 +8,66 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.50 (F88, F90, TestHD 22.12 on .49: a black slab across the end of the chasms by the map's edge -
+        // the makers' frame a cell or two wide at its own height; El Mes Gorge to be lidded over by F82's pictures)
+        {"chasm_ends_27b50", "3.0.27-beta.50", "effects.own_ground",
+         {"The chasms open to the map's edge, no black slab across their end",
+          "Провалля відкриті до краю карти, без чорної плити впоперек",
+          "Пропасти открыты до края карты, без чёрной плиты поперёк"},
+         {"The 3D view. @warp lhz_fild03 98 105, Ctrl+Shift+C (the free camera), Space to fly up, look south: the "
+          "chasm's floor goes on to the map's very edge (a black wall with streaks stood across it). The same from "
+          "@warp hu_fild01 200 160 to the north. @warp yuno_fild07 230 180, fly up: the gorge round the island is "
+          "black to its bottom, as in the game's own view.",
+          "3D-режим. @warp lhz_fild03 98 105, Ctrl+Shift+C (вільна камера), пробілом угору, подивіться на південь: "
+          "дно провалля тягнеться до самого краю карти (там упоперек стояла чорна стіна з патьоками). Так само з "
+          "@warp hu_fild01 200 160 на північ. @warp yuno_fild07 230 180, злетіть угору: ущелина довкола острова чорна "
+          "до дна, як у звичайному вигляді гри.",
+          "3D-режим. @warp lhz_fild03 98 105, Ctrl+Shift+C (свободная камера), пробелом вверх, посмотрите на юг: дно "
+          "пропасти идёт до самого края карты (там поперёк стояла чёрная стена с потёками). Так же с @warp hu_fild01 "
+          "200 160 на север. @warp yuno_fild07 230 180, взлетите: ущелье вокруг острова чёрное до дна, как в обычном "
+          "виде игры."}},
+        // 3.0.27-beta.50 (F82, TestHD 22.12: a stone grid along ein_fild01's north edge - the lids over the makers'
+        // filler in a cliff's crest picture laid side by side)
+        {"no_stone_grid_27b50", "3.0.27-beta.50", "effects.own_ground",
+         {"No stone grid along the maps' edges", "Без кам'яної сітки вздовж країв карт",
+          "Без каменной сетки вдоль краёв карт"},
+         {"The 3D view. @warp ein_fild01 124 322, the free camera up, look north along the map's edge: plain sand or "
+          "grass there, not one row of the same stone squares after another. The same to the south from @warp "
+          "lhz_fild03 98 105.",
+          "3D-режим. @warp ein_fild01 124 322, вільною камерою вгору, подивіться на північ уздовж краю карти: там "
+          "рівний пісок або трава, а не ряди однакових кам'яних квадратів. Так само на південь з @warp lhz_fild03 98 "
+          "105.",
+          "3D-режим. @warp ein_fild01 124 322, свободной камерой вверх, посмотрите на север вдоль края карты: там "
+          "ровный песок или трава, а не ряды одинаковых каменных квадратов. Так же на юг с @warp lhz_fild03 98 105."}},
+        // 3.0.27-beta.50 (F89, TestHD 22.12: dark squares over the sea by Juno - the pillars of ein_fild10's pier, its
+        // deck of small models drawn one in eight)
+        {"far_pier_whole_27b50", "3.0.27-beta.50", "view3d.near_maps",
+         {"The neighbouring map's pier whole, its trees with their crowns",
+          "Пірс сусідньої карти цілий, дерева з кронами", "Пирс соседней карты целый, деревья с кронами"},
+         {"«Neighbouring maps up close» on, the 3D view. @warp yuno_fild11 63 76, the free camera up, look west and "
+          "south over the sea: the steel pier of the Einbroch field stands there with its deck and rails (only some "
+          "of its pillars were drawn). The trees of the neighbouring maps have their crowns.",
+          "«Сусідні карти поруч» увімкнено, 3D-режим. @warp yuno_fild11 63 76, вільною камерою вгору, подивіться над "
+          "морем на захід і південь: там стоїть сталевий пірс поля Ейнброха з настилом і поручнями (малювалися лише "
+          "деякі його опори). Дерева сусідніх карт мають крони.",
+          "«Соседние карты рядом» включены, 3D-режим. @warp yuno_fild11 63 76, свободной камерой вверх, посмотрите "
+          "над морем на запад и юг: там стоит стальной пирс поля Эйнброха с настилом и поручнями (рисовались только "
+          "некоторые его опоры). У деревьев соседних карт есть кроны."}},
+        // 3.0.27-beta.50 (R-B3ECCR: the homunculus, the pet, the broken gear, the spheres of the character before on
+        // the next one of the account)
+        {"another_character_27b50", "3.0.27-beta.50", "",
+         {"Another character of the account starts with nothing of the last one",
+          "Інший персонаж акаунта не бачить нічого від попереднього",
+          "Другой персонаж аккаунта не видит ничего от предыдущего"},
+         {"Enter with a character that has a homunculus, a pet, a party or broken gear. Then Esc, «Character Select» "
+          "and enter with another one: none of it stays on the screen - no homunculus, pet, broken gear, spirit "
+          "spheres, the times of buffs, the party's list, the hunt's numbers.",
+          "Увійдіть персонажем, у якого є гомункул, улюбленець, група або зламане спорядження. Потім Esc, «Character "
+          "Select» і вхід іншим персонажем: на екрані не лишається нічого від першого — ні гомункула, ні улюбленця, "
+          "ні зламаних речей, ні сфер духу, ні часу бафів, ні списку групи, ні лічильників полювання.",
+          "Войдите персонажем, у которого есть гомункул, питомец, группа или сломанное снаряжение. Потом Esc, "
+          "«Character Select» и вход другим персонажем: на экране не остаётся ничего от первого — ни гомункула, ни "
+          "питомца, ни сломанных вещей, ни сфер духа, ни времени баффов, ни списка группы, ни счётчиков охоты."}},
         // 3.0.27-beta.49 (F83, TestHD 22.12 on .48: the neighbours' part of the black canyon by Juno in a stone tile,
         // an orange floor by ra_fild07 and ra_fild11 - 30 surroundings, 217 thousand cells: an old rule for a river's
         // bed dressed the chasms)

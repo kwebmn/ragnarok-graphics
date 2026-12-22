@@ -867,6 +867,96 @@ TEST(outskirts_a_gorge_in_lit_ground) {
     CHECK(outskirts::pitsOf(gorge(20, 28, 30, 38, 0), o).empty());  // a small one: 81 cells
 }
 
+// 3.0.27-beta.50 (TestHD 22.12, lhz_fild03's south and hu_fild01's north: the chasm ended by the map's edge in a black
+// slab standing free, a hard black strip along its top - the makers' frame, 133 and 70 over its floor, shut its way
+// out, as nothing was seen past it): those cells told apart (kPitShut) and laid at the floor's height past them - the
+// near ring's lids -, the land's where no ring is drawn. The census: walls on 7 maps' chasms, slots down to the frame
+// on 6
+TEST(outskirts_a_chasms_way_out_opened) {
+    outskirts::Options o;
+    const gnd::Ground open = chasm(20, 59, 20, 59, 6);  // its way out: the rows 24 .. 29
+    const auto at = [](int x, int y) { return size_t(y * 80 + x); };
+    const auto shut = [](const std::vector<uint8_t>& p) {
+        return size_t(std::count(p.begin(), p.end(), outskirts::kPitShut));
+    };
+    const float floor = open.cells[at(10, 26)].h[0], level = open.cells[at(10, 40)].h[0];
+    CHECK_EQ(shut(outskirts::pitsOf(open, o)), size_t(0));  // its floor out to the edge as it is
+    gnd::Ground g = open;
+    for (int y = 24; y < 27; ++y)  // two cells at the ground's level across it; a ridge over them; a slot past one
+        for (int k = 0; k < 4; ++k) {
+            g.cells[at(1, y)].h[k] = level;
+            g.cells[at(0, y)].h[k] = y == 25 ? level - 40.0f : y == 26 ? floor + 60.0f : level;
+        }
+    for (int y = 27; y < 30; ++y)  // its floor up to the edge gently: 8 a cell
+        for (int x = 0; x < 6; ++x)
+            for (int k = 0; k < 4; ++k) g.cells[at(x, y)].h[k] = floor - 8.0f * float(6 - x - (k & 1));
+    g.cells[at(1, 25)].right = 0, g.cells[at(1, 26)].front = 0;  // its slab's side, in a cliff's picture; and across it
+    g.cells[at(3, 25)].right = 0;                                 // the floor's own
+    const std::vector<uint8_t> pits = outskirts::pitsOf(g, o);
+    CHECK_EQ(shut(pits), size_t(6));
+    if (pits.size() != g.cells.size()) return;
+    for (int y = 24; y < 30; ++y)
+        for (int x = 0; x < 3; ++x) CHECK_EQ(int(pits[at(x, y)]), x < 2 && y < 27 ? int(outskirts::kPitShut) : 1);
+    const gnd::Ground was = g;
+    std::vector<uint8_t> laid(g.cells.size(), 0);
+    CHECK_EQ(outskirts::openWays(g, pits, &laid), size_t(6));
+    for (size_t i = 0; i < g.cells.size(); ++i) {
+        const float* h = g.cells[i].h;
+        const bool way = pits[i] == outskirts::kPitShut;
+        CHECK_EQ(int(laid[i]), int(way));
+        CHECK(way ? std::count(h, h + 4, floor) == 4 : std::equal(h, h + 4, was.cells[i].h));
+        CHECK(way ? g.cells[i].right < 0 && g.cells[i].front < 0 : g.cells[i].right == was.cells[i].right);
+    }
+    CHECK_EQ(outskirts::openWays(g, {}), size_t(0));  // no pits told
+
+    // the file's own ground with no ring: those cells the land's, in it the floor's height out from the floor; their
+    // tops and every wall by them left out with the filler's, the floor's own kept
+    o.pits = &pits;
+    const std::vector<uint8_t> taken = outskirts::fillerCellsOf(was, o);
+    CHECK(taken[at(0, 25)] == 1 && taken[at(1, 25)] == 1 && taken[at(2, 25)] == 0 && taken[at(1, 28)] == 0);
+    CHECK(std::fabs(outskirts::heightAt(was, o, 2.0f, 25.0f) - floor) < 0.01f);
+    gnd::Ground file = was;
+    const std::vector<uint8_t> own = outskirts::splitFiller(file, o);
+    const auto split = [&](int32_t s) { return s >= 0 && own[size_t(file.surfaces[size_t(s)].texture)] == 1; };
+    CHECK(split(file.cells[at(0, 25)].top) && split(file.cells[at(1, 25)].top) && !split(file.cells[at(2, 25)].top));
+    CHECK(split(file.cells[at(1, 25)].right) && split(file.cells[at(1, 26)].front));
+    CHECK(!split(file.cells[at(3, 25)].right) && !split(file.cells[at(1, 28)].top));
+}
+
+// at a corner of the map two ways out by each other: the corner itself too, by any of the four; corner by corner the
+// floor's slope along the edge kept
+TEST(outskirts_a_chasms_ways_out_opened_at_a_corner) {
+    const auto plane = [](int i, int j) { return 76.0f + 0.5f * float(i) + 0.25f * float(j); };
+    for (int turn = 0; turn < 4; ++turn) {
+        gnd::Ground g = pitted(76.0f, 0);
+        const gnd::Cell filler = g.cells[size_t(30 * 60 + 30)], land = g.cells[0];
+        g.width = g.height = 120;
+        g.cells.assign(size_t(120 * 120), land);
+        const auto at = [&](int x, int y) {
+            return size_t((turn & 2 ? 119 - y : y) * 120 + (turn & 1 ? 119 - x : x));
+        };
+        const auto in = [](int x, int y) { return x < 70 && y < 80; };
+        for (int y = 0; y < 80; ++y)
+            for (int x = 0; x < 70; ++x) {
+                gnd::Cell& c = g.cells[at(x, y)];
+                c = filler;
+                for (int k = 0; k < 4 && x > 1 && y > 1; ++k)
+                    c.h[k ^ turn] = land.h[0] + plane(x + (k & 1), y + (k >> 1));
+                for (int k = 0; k < 4 && (x < 2 || y < 2); ++k) c.h[k] = land.h[0];
+            }
+        const std::vector<uint8_t> pits = outskirts::pitsOf(g, outskirts::Options{});
+        CHECK_EQ(std::count(pits.begin(), pits.end(), outskirts::kPitShut), 2 * 80 + 2 * 70 - 4);
+        if (pits.size() != g.cells.size()) return;
+        CHECK_EQ(outskirts::openWays(g, pits), size_t(2 * 80 + 2 * 70 - 4));
+        for (int y = 0; y < 80; ++y)
+            for (int x = 0; x < 70; ++x)
+                for (int k = 0; k < 4 && in(x, y); ++k) {
+                    const float to = land.h[0] + plane(std::max(x + (k & 1), 2), std::max(y + (k >> 1), 2));
+                    CHECK(std::fabs(g.cells[at(x, y)].h[k ^ turn] - to) < 0.001f);
+                }
+    }
+}
+
 namespace {
 
 // 80 x 80 of grass at `ground(x)`, a frame of BACKSIDE.BMP a cell wide round it at 0; x0..x1 by y0..y1 of it painted

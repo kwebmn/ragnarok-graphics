@@ -838,9 +838,13 @@ void MapWorld::loop() {
                         if (cells)
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);
-                        if (!own->pits.empty())
-                            LOG_INFO("own ground: %s - %zu cells of a pit of its makers' own left black as in the game",
-                                     name.c_str(), size_t(std::count(own->pits.begin(), own->pits.end(), 1)));
+                        if (!own->pits.empty())  // 3.0.27-beta.50: their ways out their frame shut
+                            LOG_INFO("own ground: %s - %zu cells of a pit of its makers' own left black as in the "
+                                     "game, %zu of them their frame across its way out, in the 3D view at its floor's "
+                                     "height", name.c_str(),
+                                     size_t(std::count_if(own->pits.begin(), own->pits.end(),
+                                                          [](uint8_t p) { return p != 0; })),
+                                     size_t(std::count(own->pits.begin(), own->pits.end(), outskirts::kPitShut)));
                     }
                     // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»; core/near_ring):
                     // outdoors the neighbours on the world sheet - read, lifted to this map's level, merged with it

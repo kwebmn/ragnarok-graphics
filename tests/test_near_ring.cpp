@@ -2821,6 +2821,44 @@ TEST(near_ring_a_neighbours_pit_stays_black) {
     CHECK_EQ(texOf(1, 5), std::string("black.bmp"));
 }
 
+// 3.0.27-beta.50 (outskirts::kPitShut): a chasm's way out its makers' frame shut, laid at its floor's height among the
+// ring's lids - the frame beside it lidded in the ground's picture as ever -, drawn by the ring in the chasm's black
+TEST(near_ring_a_chasms_way_out_opened) {
+    gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    fillerOn(ours, 0, 19, 50.0f);
+    const gnd::Cell land = flat(1, 1, 0.0f, "grass.bmp", 200).cells[0];
+    std::vector<uint8_t> pits(ours.cells.size(), 0);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 20; ++x) {
+            const bool pit = y >= 6 && y < 14 && x < 12;
+            gnd::Cell& c = ours.cells[size_t(y * 20 + x)];
+            if (x > 0 && !pit) c = land;
+            if (x == 0) std::fill_n(c.h, 4, -30.0f);  // the makers' frame over all
+            pits[size_t(y * 20 + x)] = !pit ? 0 : x == 0 ? outskirts::kPitShut : 1;
+        }
+    outskirts::Options o;
+    o.pits = &pits;
+    const gnd::Ground file = ours;
+    std::vector<uint8_t> healed;
+    CHECK_EQ(nearring::healFiller(ours, o, &healed), size_t(20));
+    for (int y = 0; y < 20 && healed.size() == ours.cells.size(); ++y) {
+        const bool pit = y >= 6 && y < 14;
+        CHECK_EQ(int(healed[size_t(y * 20)]), 1);
+        CHECK_EQ(int(healed[size_t(y * 20 + 1)]), 0);
+        const gnd::Cell& c = ours.cells[size_t(y * 20)];
+        CHECK_EQ(ours.textures[size_t(ours.surfaces[size_t(c.top)].texture)],
+                 std::string(pit ? "black.bmp" : "grass.bmp"));
+        if (pit) CHECK(std::count(c.h, c.h + 4, 50.0f) == 4);
+    }
+    CHECK(ours.cells[size_t(2 * 20)].h[0] == 0.0f);  // the frame's lid beside it at the ground's height
+    const gnd::Ground west = flat(20, 20, 0.0f, "sand.bmp", 200);
+    const nearring::Merged m = nearring::merge(ours, {{&west, -40.0f, 0.0f, 0.0f}}, &healed, &file, nullptr, &pits);
+    const size_t row = size_t(m.oy + 8) * size_t(m.g.width) + size_t(m.ox);
+    CHECK(m.theirs[row] && m.healed[row] && m.pit[row]);
+    CHECK(!m.theirs[row + 1] && m.pit[row + 1]);
+    CHECK(!m.pit[size_t(m.oy + 2) * size_t(m.g.width) + size_t(m.ox)]);
+}
+
 // a gap between a pit and the next map's ground (or its pit): the cells filled with the pit's picture the pit's too
 TEST(near_ring_a_gap_by_a_pit_stays_black) {
     const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
