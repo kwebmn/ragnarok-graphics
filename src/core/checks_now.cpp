@@ -8,76 +8,64 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.45 (F48, TestHD 22.12: cmd_fild08's hill between two neighbours in stripes - cliffs, a sand's
-        // rim, a river's bed laid side by side): the land past the edges covered in the ground's plain pictures alone
-        {"land_plain_pictures_27b45", "3.0.27-beta.45", "view3d.near_maps",
-         {"3D view: the land past the map's edge with no straight strips",
-          "3D-режим: земля за краєм карти без прямих смуг",
-          "3D-режим: земля за краем карты без прямых полос"},
-         {"@warp cmd_fild08 271 353, the 3D view, look north; if the cliff hides it, Ctrl+Shift+C (the free camera) "
-          "and Space to fly up. The hill past the edge is even sand, not straight strips of cliffs, sand's rim and "
-          "dark grass side by side. The same past other maps' edges: meadow or sand as by the edge, and no road, "
-          "paving or cliff runs on to the horizon in a straight strip (Rachel, Hugel, Aldebaran). uaro-graphics.log: "
-          "«covered in the ... plain pictures».",
-          "@warp cmd_fild08 271 353, 3D-режим, подивіться на північ; якщо заважає скеля — Ctrl+Shift+C (вільна "
-          "камера) і пробілом угору. Пагорб за краєм — рівний пісок, а не прямі смуги скель, піщаної кромки й темної "
-          "трави поруч. Так само за краєм інших карт: луг чи пісок, як біля краю, і жодна дорога, бруківка чи скеля "
-          "не тягнеться до обрію прямою смугою (Рахель, Хугель, Альдебаран). uaro-graphics.log: «covered in the ... "
-          "plain pictures».",
-          "@warp cmd_fild08 271 353, 3D-режим, посмотрите на север; если мешает скала — Ctrl+Shift+C (свободная "
-          "камера) и пробелом вверх. Холм за краем — ровный песок, а не прямые полосы скал, песчаной кромки и тёмной "
-          "травы рядом. Так же за краем других карт: луг или песок, как у края, и ни одна дорога, мостовая или скала "
-          "не тянется до горизонта прямой полосой (Рахель, Хугель, Альдебаран). uaro-graphics.log: «covered in the "
-          "... plain pictures»."}},
-        // 3.0.27-beta.45 (F45, TestHD 22.12 on .44: the dark patch in alb2trea's sea and a straight edge across it
-        // stayed - the low fog's level was the 3D view's axis's, not the character's ground)
-        {"fog_level_27b45", "3.0.27-beta.45", "effects.morning_fog",
-         {"Morning fog keeps its height whichever way the 3D camera turns",
-          "Ранковий туман не змінює висоти, коли повертаєш 3D-камеру",
-          "Утренний туман не меняет высоту при повороте 3D-камеры"},
-         {"While the morning fog lies (thickest from 6 to 8): @warp alb2trea 60 60, the 3D view, turn and tilt the "
-          "camera, then Ctrl+Shift+C (the free camera) and fly over the sea to the south. The fog lies evenly on the "
-          "water: no dark patch that comes and goes with the camera and no straight edge across the sea. In the "
-          "fields it stays at your character's feet.",
-          "Поки стелиться ранковий туман (найгустіший з 6 до 8): @warp alb2trea 60 60, 3D-режим, повертайте й "
-          "нахиляйте камеру, потім Ctrl+Shift+C (вільна камера) і політ над морем на південь. Туман рівно лежить на "
-          "воді: немає ні темної плями, що з'являється й зникає разом із поворотом камери, ні прямої межі поперек "
-          "моря. У полях він лишається біля ніг персонажа.",
-          "Пока стелется утренний туман (гуще всего с 6 до 8): @warp alb2trea 60 60, 3D-режим, поворачивайте и "
-          "наклоняйте камеру, потом Ctrl+Shift+C (свободная камера) и полёт над морем на юг. Туман ровно лежит на "
-          "воде: нет ни тёмного пятна, которое появляется и исчезает с поворотом камеры, ни прямой границы поперёк "
-          "моря. В полях он остаётся у ног персонажа."}},
-        // 3.0.27-beta.45 (F47, TestHD 22.12: in the game's own view the water ended at the map's edge in a straight
-        // line, the ring's bed bare past it): the sea's frame in that view too, our own water whole with it
-        {"sea_normal_view_27b45", "3.0.27-beta.45", "view3d.near_maps_normal",
-         {"The sea goes on past the map's edge in the normal view too",
-          "Море тягнеться за край карти й у звичайному виді",
-          "Море продолжается за краем карты и в обычном виде"},
-         {"«Neighbouring maps in the normal view too» on (Alt+O → «3D view» → «Sky and horizon» → «In detail · N ›»). "
-          "@warp alberta 237 60, then @warp izlude 128 40, the game's own view (not the 3D view): past the edge the "
-          "water goes on with no straight line where it ends and bare bed begins, and with no slit along the edge.",
-          "«Сусідні карти й у звичайному виді» увімкнено (Alt+O → «3D-режим» → «Небо й обрій» → «Детально · N ›»). "
-          "@warp alberta 237 60, потім @warp izlude 128 40, звичайний вид гри (не 3D-режим): за краєм карти вода "
-          "тягнеться далі, без прямої лінії, де вона закінчується й починається голе дно, і без щілини вздовж краю.",
-          "«Соседние карты и в обычном виде» включено (Alt+O → «3D-режим» → «Небо и горизонт» → «Подробно · N ›»). "
-          "@warp alberta 237 60, потом @warp izlude 128 40, обычный вид игры (не 3D-режим): за краем карты вода "
-          "продолжается, без прямой линии, где она кончается и начинается голое дно, и без щели вдоль края."}},
-        // 3.0.27-beta.45 (F46, TestHD 22.12: prt_maze01's rooms lit up to a hard edge on our own ground - the game
-        // darkens their last cells by the black of the makers' filler beside them): the filler's colours at those
-        // corners again
-        {"room_edges_27b45", "3.0.27-beta.45", "effects.own_ground",
-         {"A labyrinth's rooms darken softly towards their edges",
-          "Кімнати лабіринту плавно темніють до країв",
-          "Комнаты лабиринта плавно темнеют к краям"},
-         {"@warp prt_maze01 4 60 (or any room of the labyrinth), the game's own view: towards the room's edge the "
-          "floor goes softly into the dark, as the game draws it with «Own ground» off. Until now the last cell "
-          "stayed lit and broke off in a hard edge.",
-          "@warp prt_maze01 4 60 (або будь-яка кімната лабіринту), звичайний вид гри: до краю кімнати підлога плавно "
-          "тоне в темряві, як малює сама гра без «Своєї землі». Досі остання клітинка лишалася світлою й обривалася "
-          "різким краєм.",
-          "@warp prt_maze01 4 60 (или любая комната лабиринта), обычный вид игры: к краю комнаты пол плавно уходит в "
-          "темноту, как рисует сама игра без «Своей земли». До сих пор последняя клетка оставалась светлой и "
-          "обрывалась резким краем."}},
+        // 3.0.27-beta.46 (F58, F51, F59, F52, TestHD 22.12 over Hugel and cmd_fild08: the land past the edges one flat
+        // colour since 3.0.20-beta.30 - the game's CLAMP on its ground's pictures; hard steps between two pictures;
+        // a ditch from a river's end to the horizon)
+        {"land_past_edges_27b46", "3.0.27-beta.46", "effects.own_ground",
+         {"3D view: the land past the map's edge in its picture, soft borders, no ditch",
+          "3D-режим: земля за краєм карти з малюнком, м'які переходи, без канави",
+          "3D-режим: земля за краем карты с рисунком, мягкие переходы, без канавы"},
+         {"@warp hugel 90 230, the 3D view, look north, Ctrl+Shift+C (the free camera) and Space to fly up. The "
+          "land past the edge has the grass's picture as the map's own ground (it was one flat colour, as if "
+          "painted over), the pale grass and the snow by the edge fade into the meadow softly, no straight dark "
+          "ditch runs to the horizon. @warp cmd_fild08 271 353, look north: the hill past the edge is sand with its "
+          "grain, without steps where two pictures meet. Look far off too: does the repeated picture show as a "
+          "grid?",
+          "@warp hugel 90 230, 3D-режим, подивіться на північ, Ctrl+Shift+C (вільна камера) і пробілом угору. Земля "
+          "за краєм має малюнок трави, як на самій карті (досі вона була одноколірна, наче зафарбована), світла "
+          "трава й сніг біля краю м'яко переходять у луг, до обрію не тягнеться пряма темна канава. @warp "
+          "cmd_fild08 271 353, подивіться на північ: пагорб за краєм — пісок із зерном, без сходинок там, де "
+          "сходяться два малюнки. Гляньте й удалину: чи не видно повторюваного малюнка сіткою?",
+          "@warp hugel 90 230, 3D-режим, посмотрите на север, Ctrl+Shift+C (свободная камера) и пробелом вверх. У "
+          "земли за краем рисунок травы, как на самой карте (до сих пор она была одноцветной, будто закрашенной), "
+          "светлая трава и снег у края мягко переходят в луг, к горизонту не тянется прямая тёмная канава. @warp "
+          "cmd_fild08 271 353, посмотрите на север: холм за краем — песок с зерном, без ступенек там, где сходятся "
+          "два рисунка. Посмотрите и вдаль: не виден ли повторяющийся рисунок сеткой?"}},
+        // 3.0.27-beta.46 (F49, F56, F57, TestHD 22.12: the neighbours' painted shadows cut in a straight line along the
+        // seams, a thin dark line just inside our edge; ten rings with over 65535 lightmaps - Prontera's among them -
+        // lit by a wrong one; with the sun's shadows holes in the neighbours' painted ones)
+        {"seam_shadows_27b46", "3.0.27-beta.46", "view3d.near_maps",
+         {"The shadows on the ground go on over the map's edge without a straight cut",
+          "Тіні на землі переходять через край карти без прямого зрізу",
+          "Тени на земле переходят через край карты без прямого среза"},
+         {"«Neighbouring maps up close» on, the 3D view. @warp gef_fild10 26 207 and look at the west edge, then "
+          "@warp gef_fild01 20 105 (its west edge) and @warp payon 160 60: the shadows of trees and cliffs fade "
+          "over the edge, they do not end in a straight line, and no thin dark line runs along the edge. @warp "
+          "prontera 156 30, look south: the fields' ground round the town has its own shadows, no patches of "
+          "someone else's.",
+          "«Сусідні карти поруч» увімкнено, 3D-режим. @warp gef_fild10 26 207 і подивіться на західний край, потім "
+          "@warp gef_fild01 20 105 (теж західний край) і @warp payon 160 60: тіні дерев і скель плавно переходять "
+          "через край, не обриваються прямою лінією, і вздовж краю немає тонкої темної лінії. @warp prontera 156 "
+          "30, подивіться на південь: земля полів довкола міста має власні тіні, без чужих плям.",
+          "«Соседние карты рядом» включены, 3D-режим. @warp gef_fild10 26 207 и посмотрите на западный край, потом "
+          "@warp gef_fild01 20 105 (тоже западный край) и @warp payon 160 60: тени деревьев и скал плавно переходят "
+          "через край, не обрываются прямой линией, и вдоль края нет тонкой тёмной линии. @warp prontera 156 30, "
+          "посмотрите на юг: у земли полей вокруг города свои тени, без чужих пятен."}},
+        // 3.0.27-beta.46 (F50, TestHD 22.12: from Rachel to Hugel with the free camera on - one flat olive ground, a
+        // straight horizon, no map): the free camera starts again from the character on a new map
+        {"free_camera_new_map_27b46", "3.0.27-beta.46", "",
+         {"The free camera comes along to a new map",
+          "Вільна камера переходить на нову карту разом із персонажем",
+          "Свободная камера переходит на новую карту вместе с персонажем"},
+         {"The 3D view, Ctrl+Shift+C (the free camera), fly well away from your character, then go to another map "
+          "without leaving it (a gate or @warp hugel 90 230): the camera is by your character again and the new map "
+          "is in sight. Until now an empty even ground could show in place of the map.",
+          "3D-режим, Ctrl+Shift+C (вільна камера), відлетіть подалі від персонажа й, не вимикаючи її, перейдіть на "
+          "іншу карту (через портал або @warp hugel 90 230): камера знову біля персонажа, нову карту видно. Досі "
+          "замість карти могла з'явитися порожня рівна земля.",
+          "3D-режим, Ctrl+Shift+C (свободная камера), отлетите подальше от персонажа и, не выключая её, перейдите "
+          "на другую карту (через портал или @warp hugel 90 230): камера снова у персонажа, новая карта видна. До "
+          "сих пор вместо карты могла появиться пустая ровная земля."}},
         // 3.0.27-beta.40 (R-K26PHC: several game windows - a sniper back from the character selection came in with the
         // priest's skills of the other window): the character's own bar put again at every entry
         {"hotbar_own_bar_again_27b40", "3.0.27-beta.40", "",
