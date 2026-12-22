@@ -101,6 +101,9 @@ struct Options {
     // by its edge alike (dry ones, or for its bed those under the water) round its place, the further from the edge the
     // further round (a strip's own dies out within its width); empty: not known, each may
     std::vector<uint8_t> plain;
+    // 3.0.27-beta.50: whether a picture of that name may (plainPicture) - asked for the lids over the makers' filler
+    // (nearring::healFiller), of those beside it and round it alone; none: each may
+    std::function<bool(const std::string& name)> plainOf;
     // 3.0.27-beta.46 (cmd_fild08, Hugel's north: the land one flat colour in the game since its first day - the game
     // takes a ground's picture clamped at its edges, the land's goes on over it past them): the first of the land's own
     // names for the .gnd's textures among the renderer's (its texture t drawn as landTextures + t: repeated,
@@ -193,9 +196,16 @@ bool fillerCell(const gnd::Ground& g, const Options& o, int x, int y);
 // ra_fild07's west, on from ra_fild03's (100 % black, open by 49 %) -, 1397-2662 cells past the lids; the next,
 // tur_dun03's, 3. A run of kPitBand cells at the most in from the edge with ground behind it is the frame's
 // (yuno_fild05's south: 3; the narrowest of a chasm by the edge 5)
+// 3.0.27-beta.50 (yuno_fild07's gorge, 84 deep, its sides lit and too narrow for the last rule: lidded over): and one
+// of kPitShaped cells or more, no wider open, kPitMet or more of its sides at the ground's own heights there
+// (kPitMeets) - shaped down from it by the makers' hands; the filler they forgot stands off its ground by a step (of
+// the 731 maps' patches all of the sides meet or hardly one: 97 % that gorge's, 100 % its west end's on ein_fild06 and
+// yuno_fild04's small pit's)
 constexpr float kPitBlack = 0.5f, kPitDeep = 10.0f, kPitMouth = 1.0f / 3.0f;
 constexpr int kPitRound = 12, kPitFrame = 2, kPitBand = 4;
 constexpr size_t kPitLeast = 1000;
+constexpr float kPitMet = 0.75f, kPitMeets = 1.0f;
+constexpr size_t kPitShaped = 100;
 // the makers' filler lidded with its ground's pictures in to this many cells from it (nearring::healFiller)
 constexpr int kLidReach = 24;
 // the land past one's way out to the map's edge begins in its black, its own colour this many cells off (ra_fild10's

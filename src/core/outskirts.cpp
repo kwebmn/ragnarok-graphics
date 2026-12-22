@@ -1442,6 +1442,8 @@ std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o) {
                                                                                                          : kGround;
     const auto inside = [w, h](int x, int y, int by) { return x >= by && y >= by && x < w - by && y < h - by; };
     static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    static const int kMine[4][2] = {{0, 2}, {1, 3}, {0, 1}, {2, 3}};  // the corners of a cell's side that way
+    static const int kTheirs[4][2] = {{1, 3}, {0, 2}, {2, 3}, {0, 1}};
     // their frame's own band deeper than kPitFrame: a run in from the edge of kPitBand cells at the most, ground behind
     std::vector<uint8_t> band(n, 0);
     for (int side = 0; side < 4; ++side) {
@@ -1498,6 +1500,7 @@ std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o) {
             std::vector<Out> mouth;
             seen[from] = 1;
             size_t filler = 0, sides = 0, black = 0, past = 0;
+            size_t beside = 0, met = 0;  // 3.0.27-beta.50: the filler's own sides by the ground, those at its heights
             double low = 0.0;
             for (size_t k = 0; k < patch.size(); ++k) {
                 const size_t at = patch[k];
@@ -1509,6 +1512,12 @@ std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o) {
                         mouth.push_back({at, d});
                     } else if (kind[to] == kGround) {
                         ++sides, black += blackCell(g, x, y) ? 1 : 0;
+                        if (kind[at] == kFiller) {
+                            const float *mine = g.cells[at].h, *its = g.cells[to].h;
+                            ++beside;
+                            met += std::fabs(mine[kMine[d][0]] - its[kTheirs[d][0]]) <= kPitMeets &&
+                                   std::fabs(mine[kMine[d][1]] - its[kTheirs[d][1]]) <= kPitMeets;
+                        }
                         if (wave[to] != number) wave[to] = number, round.push_back(to);
                     } else if (!seen[to] && !band[to]) {
                         seen[to] = 1, patch.push_back(to);
@@ -1516,9 +1525,11 @@ std::vector<uint8_t> fillerPitsOf(const gnd::Ground& g, const Options& o) {
                 }
             }
             if (!sides) continue;
-            const bool wide = !mouth.empty() && (filler < kPitLeast ||
-                                                 float(mouth.size()) > kPitMouth * float(sides + mouth.size()));
-            if (past < kPitLeast && (wide || float(black) < kPitBlack * float(sides))) continue;
+            const bool wide = float(mouth.size()) > kPitMouth * float(sides + mouth.size());
+            const bool dark = float(black) >= kPitBlack * float(sides) && (mouth.empty() || filler >= kPitLeast);
+            const bool shaped = filler >= kPitShaped && 2 * filler >= patch.size() &&  // 3.0.27-beta.50
+                                float(met) >= kPitMet * float(beside);
+            if (past < kPitLeast && (wide || (!dark && !shaped))) continue;
             double high = 0.0;
             size_t step = 0;  // the first of the cells a step further from the patch
             for (int far = 1; far <= kPitRound && step < round.size(); ++far) {

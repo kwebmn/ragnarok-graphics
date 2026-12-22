@@ -38,6 +38,7 @@ constexpr int kNearTexels = 256;  // the neighbours' textures at most this a sid
 // over the game's ground there. 3.0.27-beta.22 (cmd_fild08's band 9 wide, its corner 18 off - healed to 8 alone: a
 // trench 265 deep along the seam): 24, a band of 12 with its corners, 24 along an edge
 constexpr int kHealReach = outskirts::kLidReach;
+constexpr int kPlainReach = 16;  // 3.0.27-beta.50: how far a lid's picture is looked for (healFiller), steps a cell
 constexpr float kGapUnder = 2.0f;  // 3.0.24-beta.99: a gap filled under water across - its ground this far under it
 // 3.0.27-beta.28: two waters this far apart at the most (the wet side's bed under its water, the dry side's shore over
 // its own) - a step no higher than this at the water's edge, left (gef_fild13 59.5 by gef_fild09 60); a lake reaching
@@ -263,6 +264,10 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // thousand such edges on 74 rings): every lid at the ground's height itself - ours stood so since 3.0.25-beta.43, and
 // a neighbour never had the game's black under it to stand over
 // 3.0.27-beta.17: `frame` (when given, openFrameOf's) - its cells with no ground lidded as the filler too
+// 3.0.27-beta.50 (ein_fild01's north, yuno_fild08's ring: a grid of stone along the edge, a cliff's crest laid over
+// every lid beside it): a picture that may not lie side by side (Options::plainOf) gives way to the nearest real
+// cell's that may, within kPlainReach steps, on the same side of the water - the grass over it is no sea's floor. The
+// heights, the light and the colours by the cells beside them as before
 size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>* healed = nullptr,
                   const std::vector<uint8_t>* frame = nullptr);
 // 3.0.27-beta.48: the dry filler left in a healed ground - past the lids' reach (Piece::left; its cells, 1 each; none:

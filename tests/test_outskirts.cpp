@@ -813,6 +813,62 @@ TEST(outskirts_a_chasm_open_by_a_narrow_mouth) {
 
 namespace {
 
+// 80 x 80 of lit ground, the filler on [x0, x1] x [y0, y1] and a way of `wide` rows from it to the west edge, its cells
+// going down from the ground's own height at their sides, 19 a cell to 76
+gnd::Ground gorge(int x0, int x1, int y0, int y1, int wide) {
+    gnd::Ground g = chasm(x0, x1, y0, y1, wide);
+    const gnd::Cell land = pitted(76.0f, 0).cells[0];
+    const float level = land.h[0];
+    const auto in = [&](int x, int y) {
+        return (x >= x0 && x <= x1 && y >= y0 && y <= y1) || (x < x0 && y >= y0 + 4 && y < y0 + 4 + wide);
+    };
+    std::vector<int> deep(size_t(81 * 81), 0);  // a corner's cells in from the ground: 4 at the most
+    for (int y = 0; y <= 80; ++y)
+        for (int x = 0; x <= 80; ++x) {
+            int d = 4;
+            for (int by = -4; by < 4; ++by)
+                for (int bx = -4; bx < 4; ++bx)
+                    if (x + bx >= 0 && !in(x + bx, y + by))
+                        d = std::min(d, std::max(bx < 0 ? -bx - 1 : bx, by < 0 ? -by - 1 : by));
+            deep[size_t(y * 81 + x)] = d;
+        }
+    for (int y = 0; y < 80; ++y)
+        for (int x = 0; x < 80; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 80 + x)];
+            const bool frame = x == 0 || y == 0 || x == 79 || y == 79;
+            if (!in(x, y) && !frame) c = land;
+            if (in(x, y))
+                for (int k = 0; k < 4; ++k)
+                    c.h[k] = level + 19.0f * float(deep[size_t((y + (k >> 1)) * 81 + x + (k & 1))]);
+        }
+    return g;
+}
+
+}  // namespace
+
+// 3.0.27-beta.50 (F82's pictures from above: yuno_fild07's gorge, 4361 cells of the makers' filler 84 under its cliffs
+// and black in the game, lidded since the lids' first day - its sides lit, no wider than two lids' reach): one whose
+// sides go on from the ground beside them at its own heights was shaped by the makers' hands - their pit whatever its
+// ground's paint; their forgotten filler stands off its ground by a step. The census of the 731 maps: three more of
+// kPitShaped cells - that gorge, its west end on ein_fild06 (328 cells, 81 deep) and a pit of yuno_fild04 (192, 43)
+TEST(outskirts_a_gorge_in_lit_ground) {
+    const outskirts::Options o;
+    const auto countOf = [](const std::vector<uint8_t>& pits) { return std::count(pits.begin(), pits.end(), 1); };
+    CHECK_EQ(countOf(outskirts::pitsOf(gorge(20, 59, 30, 41, 0), o)), 40 * 12);  // closed round
+    const std::vector<uint8_t> open = outskirts::pitsOf(gorge(20, 59, 30, 41, 4), o);
+    CHECK_EQ(countOf(open), 40 * 12 + 4 * 20);
+    if (open.size() == size_t(80 * 80)) CHECK(open[size_t(35 * 80 + 0)] && !open[size_t(50 * 80 + 0)]);
+    CHECK(outskirts::pitsOf(chasm(20, 59, 30, 41, 0), o).size() == size_t(80 * 80));  // stepped, its rim black: as ever
+    gnd::Ground stepped = gorge(20, 59, 30, 41, 0);  // the same floor straight down from the lit ground: forgotten
+    for (int y = 30; y <= 41; ++y)
+        for (int x = 20; x <= 59; ++x)
+            for (float& h : stepped.cells[size_t(y * 80 + x)].h) h = stepped.cells[0].h[0] + 76.0f;
+    CHECK(outskirts::pitsOf(stepped, o).empty());
+    CHECK(outskirts::pitsOf(gorge(20, 28, 30, 38, 0), o).empty());  // a small one: 81 cells
+}
+
+namespace {
+
 // 80 x 80 of grass at `ground(x)`, a frame of BACKSIDE.BMP a cell wide round it at 0; x0..x1 by y0..y1 of it painted
 // black by its surface's colour, at `floor`
 template <class Ground>

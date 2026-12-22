@@ -8,7 +8,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <new>
+#include <unordered_map>
 
 #include "core/airships.hpp"
 #include "core/garlands.hpp"
@@ -467,6 +469,8 @@ void MapWorld::loop() {
     bool airshipTried = false;  // 3.0.24-beta.74
     bool vesselsTried = false;  // 3.0.24-beta.131
     bool sleighTried = false;   // 3.0.25-beta.46
+    // 3.0.27-beta.50: whether a ground's picture may lie side by side, by its name (plainOf below) - told once
+    std::unordered_map<std::string, bool> plainNames;
     for (;;) {
         WaitForSingleObject(shared_->wake, INFINITE);
         EnterCriticalSection(&shared_->lock);
@@ -481,6 +485,7 @@ void MapWorld::loop() {
         if (listedFor != dir) {  // DATA.INI's archives, opened when first looked in
             listedFor = dir;
             archives.clear();
+            plainNames.clear();
             for (const std::string& file : win::gamefiles::archives(dir)) {
                 auto a = std::make_unique<Archive>();
                 a->path = file.find(':') != std::string::npos ? file : dir + "\\" + file;
@@ -584,6 +589,33 @@ void MapWorld::loop() {
                 pw = hw, ph = hh;
             }
             return pic;
+        };
+        // 3.0.27-beta.45 (cmd_fild08's hill between two neighbours in stripes - cliffs, a sand's rim, a river's bed
+        // laid side by side): whether the land may be covered in a picture, by its texels (a level of 64 at the most)
+        const auto mayCover = [](const OwnGround::Picture& p) {
+            size_t k = 0;
+            while (k + 1 < p.levels.size() && std::max(p.width >> k, p.height >> k) > 64) ++k;
+            const int pw = std::max(p.width >> k, 1), ph = std::max(p.height >> k, 1);
+            return k < p.levels.size() && p.levels[k].size() >= size_t(pw) * size_t(ph) &&
+                   outskirts::plainPicture(p.levels[k].data(), pw, ph);
+        };
+        // 3.0.27-beta.50 (ein_fild01's north, a grid of stone along the edge): and the lids over the makers' filler -
+        // by the picture's name; one not read now (the archives busy) is asked again another time
+        size_t plainRead = 0;
+        double plainMs = 0;
+        const std::function<bool(const std::string&)> plainOf = [&](const std::string& t) {
+            const auto known = plainNames.find(t);
+            if (known != plainNames.end()) return known->second;
+            LARGE_INTEGER from, to, hz;
+            QueryPerformanceCounter(&from);
+            const OwnGround::Picture p = picture(t, true);
+            const bool may = mayCover(p);
+            if (!p.levels.empty()) plainNames.emplace(t, may);
+            QueryPerformanceCounter(&to);
+            QueryPerformanceFrequency(&hz);
+            ++plainRead;
+            plainMs += double(to.QuadPart - from.QuadPart) * 1000.0 / double(hz.QuadPart);
+            return may;
         };
         // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они
         // двигались в небе»): the airship's model and pictures with the run's first map - Izlude's own (core/airships
@@ -931,6 +963,7 @@ void MapWorld::loop() {
                                 theirFiller.pits = &nm.pits;
                                 const std::vector<int32_t> outside = outskirts::outsideOf(nm.g, theirFiller);
                                 theirFiller.outside = &outside;  // 3.0.27-beta.49
+                                theirFiller.plainOf = plainOf;   // 3.0.27-beta.50
                                 // 3.0.24-beta.73 (R-RSEB5W): at its real ground's height, over its filler's own too
                                 // (the game never draws its black) - izlude's band stood 45 over its sea
                                 // 3.0.27-beta.43: and its frame under its water (moc_fild17's canal round it)
@@ -1155,6 +1188,7 @@ void MapWorld::loop() {
                                 farFiller.pits = &pits;  // 3.0.27-beta.48
                                 const std::vector<int32_t> outside = outskirts::outsideOf(fm.g, farFiller);
                                 farFiller.outside = &outside;  // 3.0.27-beta.49
+                                farFiller.plainOf = plainOf;   // 3.0.27-beta.50
                                 const std::vector<uint8_t> wetFrame = nearring::wetFrameOf(fm.g, farFiller);
                                 nearring::healFiller(fm.g, farFiller, nullptr, wetFrame.empty() ? nullptr : &wetFrame);
                                 fm.left = nearring::leftFiller(fm.g, farFiller);
@@ -1414,12 +1448,17 @@ void MapWorld::loop() {
                             ourFiller.waterLevel = w.waterLevel;
                             ourFiller.pits = &own->pits;  // 3.0.27-beta.48
                             ourFiller.outside = &own->outside;  // 3.0.27-beta.49
+                            ourFiller.plainOf = plainOf;        // 3.0.27-beta.50
                             // 3.0.24-beta.86: the ring alone - the game's faces there left out in the 3D view
                             // (Renderer::dropBand): the lid at the ground's own height, no ridge over the black.
                             // 3.0.25-beta.30 (hugel's rim: «Своя земля» on, a white strip 4.5 over the sea along its
                             // east edge, a black band under it - the lid at the filler's 2.8, our walls from the bed up
                             // to it): with our own ground likewise - its faces over the band left out (healOurBand)
                             healedOurs = nearring::healOurBand(full, ours, ourFiller, oursHealed, own->fillerTextures);
+                            LOG_INFO("near ring: %s - the lids over the makers' filler in the nearest picture that may "
+                                     "lie side by side (within %d cells): %zu pictures looked at now in %.0f ms, %zu "
+                                     "known by now", name.c_str(), nearring::kPlainReach, plainRead, plainMs,
+                                     plainNames.size());
                             if (!copyFloor.empty()) {  // 3.0.24-beta.160: the copy's floor levelled in the ring's
                                 nearring::unsplit(ours, floorSurfaces);
                                 const size_t made = nearring::levelFloor(ours, copyFloor);
@@ -2128,17 +2167,9 @@ void MapWorld::loop() {
                         uint32_t seed = 2166136261u;  // the map's name hashed (FNV-1a): its own hills, every time
                         for (const char c : name) seed = (seed ^ uint8_t(c)) * 16777619u;
                         ring.seed = seed;
-                        // 3.0.27-beta.45 (cmd_fild08's hill between two neighbours in stripes - cliffs, a sand's rim,
-                        // a river's bed laid side by side): the pictures the land may be covered in, told by their
-                        // texels (a level of 64 a side at the most)
-                        size_t plain = 0;
+                        size_t plain = 0;  // 3.0.27-beta.45: the pictures the land may be covered in (mayCover)
                         for (size_t t = 0; t < full.textures.size() && t < own->textures.size(); ++t) {
-                            const OwnGround::Picture& p = own->textures[t];
-                            size_t k = 0;
-                            while (k + 1 < p.levels.size() && std::max(p.width >> k, p.height >> k) > 64) ++k;
-                            const int pw = std::max(p.width >> k, 1), ph = std::max(p.height >> k, 1);
-                            const bool may = k < p.levels.size() && p.levels[k].size() >= size_t(pw) * size_t(ph) &&
-                                             outskirts::plainPicture(p.levels[k].data(), pw, ph);
+                            const bool may = mayCover(own->textures[t]);
                             ring.plain.push_back(may ? 1 : 0);
                             plain += may ? 1 : 0;
                         }
