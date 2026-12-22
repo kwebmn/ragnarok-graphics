@@ -23,6 +23,7 @@
 #include "core/chat_keys.hpp"
 #include "core/chat_line.hpp"
 #include "core/chat_match.hpp"
+#include "core/server_lines.hpp"
 #include "core/voice_line.hpp"
 #include "core/voice_model.hpp"
 #include "core/ui_chime.hpp"
@@ -499,12 +500,13 @@ void take(State& s) {
             LOG_INFO("chat: a line from %s (%zu bytes, colour %06X)", sourceName(r.source), r.text.size(), r.colour);
         }
         const std::string words = utf8(s, r.text);
+        const serverlines::Line told = serverlines::read(words);  // 3.0.27-beta.53: whatever language it says it in
         if (words.find("Experience Gained Base:") != std::string::npos ||
-            words.rfind("Gained exp is now shown", 0) == 0) {  // 3.0.12-beta.3
+            told == serverlines::Line::ExpOn) {  // 3.0.12-beta.3
             if (!s.serverExpAt && s.serverExpTold++ < 3)
                 LOG_INFO("chat: the server tells the experience - the chat's own lines of it held");
             s.serverExpAt = GetTickCount64();
-        } else if (words.rfind("Gained exp will not be shown", 0) == 0) {
+        } else if (told == serverlines::Line::ExpOff) {
             s.serverExpAt = 0;
         }
         // 3.0.26-beta.4 (way B, stage 3 - events): an experience of nothing; the game's echo of a pick-up already told
