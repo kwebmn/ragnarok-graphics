@@ -96,13 +96,17 @@ void bendPlace(const Bend& b, float f[3]);
 void bendBox(const Bend& b, float lo[3], float hi[3]);
 // 3.0.24-beta.78 (R-8CFYCW: the black band past gef_fild07's portal): whether the place (x, z) - the file's places,
 // the map's middle at 0 - lies in a cell of `filler` (width x height, 1 a cell of the makers' filler round the ground)
-// (3.0.27-beta.44: outskirts::kNoGround, a cell with no ground at all, is none - here and in fillerCorner)
+// (3.0.27-beta.44: outskirts::kNoGround, a cell with no ground at all, is none - here and in coloursOf)
 bool fillerAt(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
-// 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its east band): whether the corner nearest
-// (x, z) is the first corner (its least x and z, as Shading::note counts them) of a cell of `filler` - the game colours
-// a vertex in the colour of the cell it is the first corner of, a cell of the land beside the filler had the filler's
-// black at its far corners and the ring's land by the edge took it from there
-bool fillerCorner(const std::vector<uint8_t>& filler, int width, int height, float zoom, float x, float z);
+// 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its east band): whose colour a vertex of a cell
+// of the game's ground at (x, z) gives - the game colours a vertex in the colour of the cell it is the first corner of
+// (its least x and z, as Shading::note counts them): a cell of the land beside the filler has the filler's black at its
+// far corners, and the ring's land by the edge took it from there. The filler's (Shading::noteFiller) at the first
+// corner of a cell of `filler`, else the land's (Shading::note); 3.0.27-beta.45: from a cell of the filler (`ofFiller`)
+// the filler's where no cell of the land owns the corner, none where one does (its own to teach); off the map none
+enum class Colours : uint8_t { None, Land, Filler };
+Colours coloursOf(const std::vector<uint8_t>& filler, int width, int height, float zoom, bool ofFiller, float x,
+                  float z);
 // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler drawn at -30,
 // the ring's lid over it): whether a face of the game's ground (its box lo .. hi, x and z, the file's places) lies over
 // `band` (width x height, 1 a cell the near ring draws in its place: our filler and blackened edge, healed) - a top
@@ -227,7 +231,7 @@ public:
     void reset(int width, int height, float zoom);  // a map's cells, its corners all unseen
     // 3.0.27-beta.24 (cmd_fild08: past the black line a soft dark one - the corners by the filler took the map's mean):
     // `filler` (width x height, 1 a cell of the makers' filler - OwnGround::fillerCells) - a corner no cell of the land
-    // teaches (its own cell the filler's, as fillerCorner leaves it out) read as the nearest one taught, eased to the
+    // teaches (its own cell the filler's, as coloursOf tells it) read as the nearest one taught, eased to the
     // mean over kLandBlend cells (landColour, diffuseAt); its changes told for those reading it too (takeChanged)
     // 3.0.27-beta.44: a cell with no ground at all (outskirts::kNoGround) teaches none either
     void setLand(const std::vector<uint8_t>& filler);
@@ -235,6 +239,12 @@ public:
     // cell's first corner (its least x and z): its colour the corner's; any other only fills a corner not seen yet
     // (the game colours a corner in each cell round it, and taken in turn it changed four times a picture)
     void note(float x, float z, uint32_t diffuse, bool own);
+    // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: a labyrinth's rooms fade into the black round them in the game, on our
+    // own ground they stood lit up to a hard edge): the game's own colour at a corner the filler's cell owns (or one
+    // past the last row that no cell does), kept apart - our cells take it while no land is drawn past the edges
+    // (setLandShown false, as a map begins), the land's by setLand while it is. landColour, the mean and seen() never
+    void noteFiller(float x, float z, uint32_t diffuse, bool own);
+    void setLandShown(bool shown);
     // 3.0.24-beta.77: the corner at (x, z) noted already, or none there - another cell's note of it changes nothing
     bool taken(float x, float z) const;
     uint32_t seen() const { return seen_; }  // the corners noted so far
@@ -258,9 +268,12 @@ public:
     // 3.0.4-beta.12: the corners given another colour since the last call (index j * (width + 1) + i, in the order
     // seen) - the renderer makes the colours round them again; mean: the mean the unseen ones take moved by more than
     // a little (all to make again)
-    void takeChanged(std::vector<uint32_t>& corners, bool& mean);
+    // 3.0.27-beta.45: dark - the filler's corners our own cells take another colour at (noteFiller, setLandShown); the
+    // land past the edges reads none of them
+    void takeChanged(std::vector<uint32_t>& corners, bool& mean, std::vector<uint32_t>& dark);
 
 private:
+    size_t cornerOf(float x, float z) const;  // the corner nearest (x, z); past corners_ where there is none
     uint32_t cornerOr(int i, int j, uint32_t none) const;
     uint32_t mean() const;
     std::vector<uint32_t> changed_;
@@ -274,6 +287,9 @@ private:
     std::vector<uint32_t> from_;
     std::vector<uint8_t> apart_;
     std::vector<uint8_t> source_;  // a corner others read (takeChanged looks for those reading it only then)
+    std::vector<uint32_t> filler_;  // 3.0.27-beta.45 (noteFiller): as corners_, 0 not seen; empty when none was noted
+    std::vector<uint32_t> fillerChanged_;
+    bool landShown_ = false;
     uint32_t cornerAt(size_t at, uint32_t mean) const;  // its own, else its nearest taught one's eased, else the mean
     uint64_t sum_[4] = {0, 0, 0, 0};  // of the corners seen, by channel
     uint32_t seen_ = 0;

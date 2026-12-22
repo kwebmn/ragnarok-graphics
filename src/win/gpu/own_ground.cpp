@@ -362,7 +362,7 @@ namespace {
 // apart, for the renderer's thread (its check logs). On any of the frame's threads (3.0.20-beta.38)
 // 3.0.24-beta.77: `colours` - its corners' colours noted this picture (else its fog alone, its walls while checked);
 // another cell's note of a corner taken already left out (Shading::taken: it changes nothing). 3.0.24-beta.78
-// (R-8CFYCW): a cell of the makers' filler (g's fillerCells) noted for its fog alone - the game draws it black
+// (R-8CFYCW): a cell of the makers' filler (g's fillerCells) - the game draws it black - teaches the land nothing
 void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const camera::Projection& p, const float* m,
                const map::Axes& axes, bool walls, bool colours, const own_ground::Shading& shading,
                const OwnGround* g, Renderer::Impl::OwnNotePart& out) {
@@ -399,16 +399,22 @@ void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const
         return;
     }
     if (!colours) return;
-    if (g && own_ground::fillerAt(g->fillerCells, g->width, g->height, g->zoom, (lo[0] + hi[0]) * 0.5f,
-                                  (lo[1] + hi[1]) * 0.5f))
-        return;
+    const bool fillers = g && own_ground::fillerAt(g->fillerCells, g->width, g->height, g->zoom,
+                                                   (lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f);
     for (uint32_t i = 0; i < n; ++i) {
         const bool first = at[i][0] - lo[0] < 0.5f && at[i][1] - lo[1] < 0.5f;
         if (!first && shading.taken(at[i][0], at[i][1])) continue;
         // 3.0.27-beta.23 (cmd_fild08: a soft black line along its east band): a corner the filler's cell is the first
         // corner of - the game's colour there the filler's own (its black) in the land's cell beside it too
-        if (g && own_ground::fillerCorner(g->fillerCells, g->width, g->height, g->zoom, at[i][0], at[i][1])) continue;
-        out.corners.push_back(Renderer::Impl::OwnNotePart::Corner{at[i][0], at[i][1], v[i].diffuse, first});
+        // 3.0.27-beta.45 (prt_maze01: the rooms' soft dark edges gone): kept apart (Shading::noteFiller) - ours where
+        // no land is drawn past the edges; a filler's cell's corner a land's cell owns is that one's to teach
+        using own_ground::Colours;
+        const Colours whose = g ? own_ground::coloursOf(g->fillerCells, g->width, g->height, g->zoom, fillers,
+                                                        at[i][0], at[i][1])
+                                : Colours::Land;
+        if (whose == Colours::None) continue;
+        out.corners.push_back(Renderer::Impl::OwnNotePart::Corner{at[i][0], at[i][1], v[i].diffuse, first,
+                                                                  whose == Colours::Filler});
     }
 }
 
@@ -469,7 +475,9 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
         const OwnNotePart& part = o.noteParts[k];
         o.shading.fogOf(part.fog);
         for (const OwnNotePart::Wall& w : part.walls) noteOwnWall(rec, w);
-        for (const OwnNotePart::Corner& c : part.corners) o.shading.note(c.x, c.z, c.diffuse, c.first);
+        for (const OwnNotePart::Corner& c : part.corners)
+            c.filler ? o.shading.noteFiller(c.x, c.z, c.diffuse, c.first)
+                     : o.shading.note(c.x, c.z, c.diffuse, c.first);
     }
     o.notes.clear();
 }
@@ -874,9 +882,19 @@ bool Renderer::Impl::drawOwnGround() {
     farBend = farBendNow();  // 3.0.24-beta.78: this picture's bend of the far land
     flushOwnNotes(&cpuPartTicks[kCpuOwnGround]);  // 3.0.20-beta.38: the game's ground noted so far, worked out
     o.shading.fit();
+    // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
+    // (core/outskirts.hpp) - its chunks after the map's, the third mesh
+    // 3.0.22-beta.22 (R-GK3ZCT): indoors the walls raised over the pits there (core/pit_walls)
+    // 3.0.27-beta.16 (RO Classic+ idea 21): in the game's own view the ring's while it is drawn
+    const bool outskirts =
+        nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->pitWalls, nearRingDrawn()) &&
+        !g->outskirts.chunks.empty();
+    // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: the rooms' edges cut hard): the game's own dark at the filler's corners
+    // while no land lies past them
+    o.shading.setLandShown(outskirts && !g->pitWalls);
     // the corners the game gave another colour: the chunks round them made again
     bool meanMoved = false;
-    o.shading.takeChanged(o.changed, meanMoved);
+    o.shading.takeChanged(o.changed, meanMoved, o.changedDark);
     o.cornersChanged += o.changed.size();  // 3.0.4-beta.15: for the log
     // 3.0.18-beta.189 (R-VHMGXR «словил глюк с берсрком»: the ground and the walls washed pink-white, the models not):
     // the game's corners' mean when it jumps - the light the game gives its ground taken from it - at most 20 a map
@@ -897,17 +915,18 @@ bool Renderer::Impl::drawOwnGround() {
         for (uint32_t c : o.changed) edgeChanged = edgeChanged || (c < g->edgeCorners.size() && g->edgeCorners[c]);
         if (edgeChanged)
             for (uint8_t& f : o.fresh[2]) f = f ? uint8_t(2) : uint8_t(0);
-        for (uint32_t c : o.changed) {
-            const int i = int(c % uint32_t(g->width + 1)), j = int(c / uint32_t(g->width + 1));
-            for (int cy = j - 1; cy <= j; ++cy)
-                for (int cx = i - 1; cx <= i; ++cx) {
-                    if (cx < 0 || cy < 0 || cx >= g->width || cy >= g->height) continue;
-                    const int32_t k = o.chunkAt[size_t(cy / terrain::kChunk) * size_t(o.chunksWide) +
-                                                size_t(cx / terrain::kChunk)];
-                    for (int m = 0; m < 2; ++m)
-                        if (k >= 0 && size_t(k) < o.fresh[m].size()) o.fresh[m][size_t(k)] = 0;
-                }
-        }
+        for (const std::vector<uint32_t>* corners : {&o.changed, &o.changedDark})
+            for (uint32_t c : *corners) {
+                const int i = int(c % uint32_t(g->width + 1)), j = int(c / uint32_t(g->width + 1));
+                for (int cy = j - 1; cy <= j; ++cy)
+                    for (int cx = i - 1; cx <= i; ++cx) {
+                        if (cx < 0 || cy < 0 || cx >= g->width || cy >= g->height) continue;
+                        const int32_t k = o.chunkAt[size_t(cy / terrain::kChunk) * size_t(o.chunksWide) +
+                                                    size_t(cx / terrain::kChunk)];
+                        for (int m = 0; m < 2; ++m)
+                            if (k >= 0 && size_t(k) < o.fresh[m].size()) o.fresh[m][size_t(k)] = 0;
+                    }
+            }
     }
     // 3.0.4-beta.26 (the user chose «Свет своего мира»): the smooth hills' light worked out on the own ground itself
     // (own_ground::reliefLight, as hillLight) from its corners' normals - near and past the game's far plane alike -,
@@ -963,13 +982,6 @@ bool Renderer::Impl::drawOwnGround() {
     // 3.0.24-beta.62: the near ring alone only from the card (ground_vs cuts the map's own ground at the sight) - while
     // it goes up, or on the processor's way, none of it: the game's world to the sight and the haze there, as before
     if (g->nearOnly && !onCard) return true;
-    // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
-    // (core/outskirts.hpp) - its chunks after the map's, the third mesh
-    // 3.0.22-beta.22 (R-GK3ZCT): indoors the walls raised over the pits there (core/pit_walls)
-    // 3.0.27-beta.16 (RO Classic+ idea 21): in the game's own view the ring's while it is drawn
-    const bool outskirts =
-        nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->pitWalls, nearRingDrawn()) &&
-        !g->outskirts.chunks.empty();
     OwnState::Made now;
     std::memcpy(now.view, viewToWorld, sizeof now.view);
     now.width = gameWidth, now.height = gameHeight, now.serial = o.serial, now.blends = blends;
@@ -991,6 +1003,7 @@ bool Renderer::Impl::drawOwnGround() {
     now.valid = true;
     // 3.0.4-beta.32 (R-Q3W727): the models' colours learnt anew at most every kModelsColoursEvery pictures
     const bool same = o.made.valid && !meanMoved && !lightMoved && !o.lightPending && o.changed.empty() &&
+                      o.changedDark.empty() &&
                       std::memcmp(o.made.view, now.view, sizeof now.view) == 0 && o.made.width == now.width &&
                       o.made.height == now.height && o.made.serial == now.serial && o.made.blends == now.blends &&
                       o.made.models == now.models && o.made.seamsView == now.seamsView &&
@@ -1003,7 +1016,7 @@ bool Renderer::Impl::drawOwnGround() {
     if (same) ++o.reused, ++o.minuteReused, o.sinceMade = std::min(o.sinceMade + 1, 1 << 20);
     if (!same && o.made.valid) {  // 3.0.4-beta.27: the first reason found
         const int why = std::memcmp(o.made.view, now.view, sizeof now.view) != 0 ? 0
-                        : !o.changed.empty()                                  ? 1
+                        : !o.changed.empty() || !o.changedDark.empty()        ? 1
                         : meanMoved                                           ? 2
                         : lightMoved                                          ? 3
                         : o.made.fog[0] != now.fog[0] || o.made.fog[1] != now.fog[1] ? 4

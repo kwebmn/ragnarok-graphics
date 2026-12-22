@@ -142,22 +142,22 @@ TEST(own_ground_tells_which_corners_changed) {
     // another colour (their look-ups were most of the pass: 4.4 of its 5.7 ms at zoom 1200 on prt_fild08)
     own_ground::Shading s;
     s.reset(4, 2, 10.0f);
-    std::vector<uint32_t> changed;
+    std::vector<uint32_t> changed, dark;
     bool mean = false;
-    s.takeChanged(changed, mean);
+    s.takeChanged(changed, mean, dark);
     CHECK(changed.empty());
     s.note(-20.0f, -10.0f, 0xFF808080u, true);  // corner (0, 0)
     s.note(-10.0f, -10.0f, 0xFF808080u, true);  // corner (1, 0)
-    s.takeChanged(changed, mean);
+    s.takeChanged(changed, mean, dark);
     CHECK_EQ(changed.size(), size_t(2));
     CHECK(mean);  // the first seen: the mean the unseen ones take moved from white
     CHECK(changed.size() == 2 && changed[0] == 0u && changed[1] == 1u);
     s.note(-20.0f, -10.0f, 0xFF808080u, true);  // the same colour again: nothing
-    s.takeChanged(changed, mean);
+    s.takeChanged(changed, mean, dark);
     CHECK(changed.empty() && !mean);
     // corner (4, 2): its index 2 * 5 + 4; the mean moved by less than a little
     s.note(20.0f, 10.0f, 0xFF828282u, true);
-    s.takeChanged(changed, mean);
+    s.takeChanged(changed, mean, dark);
     CHECK(changed.size() == 1 && changed[0] == 14u && !mean);
 }
 
@@ -192,13 +192,13 @@ TEST(own_ground_a_corner_keeps_one_cell_s_colour) {
     // picture. Its own colour is the one of the cell whose first corner it is; the others only fill a corner not seen
     own_ground::Shading s;
     s.reset(4, 2, 10.0f);
-    std::vector<uint32_t> changed;
+    std::vector<uint32_t> changed, dark;
     bool mean = false;
     for (int picture = 0; picture < 3; ++picture) {
         s.note(-10.0f, -10.0f, 0xFF404040u, false);  // corner (1, 0) as the cell (0, 0)'s second corner
         s.note(-10.0f, -10.0f, 0xFF808080u, true);   // the cell (1, 0)'s own first corner
         s.note(-10.0f, -10.0f, 0xFF606060u, false);  // and as another's
-        s.takeChanged(changed, mean);
+        s.takeChanged(changed, mean, dark);
         if (picture > 0) CHECK(changed.empty());  // no change from the second picture on
     }
     CHECK_EQ(s.diffuseAt(-10.0f, -10.0f) & 0xFFu, 0x80u);
@@ -581,22 +581,33 @@ TEST(own_ground_a_filler_cell_by_its_place) {
 
 // 3.0.27-beta.23 (cmd_fild08 on TestHD 17.12: a soft black line along its east band - the game colours a vertex in
 // the colour of the cell it is the first corner of, a cell of the land beside the filler took the filler's black at
-// its far corners, and the ring's land by the edge took it from there): whether the corner nearest (x, z) is the
-// first corner (its least x and z, as Shading::note counts them) of a cell of the filler; outside the map none
-TEST(own_ground_a_corner_owned_by_the_filler) {
+// its far corners, and the ring's land by the edge took it from there): whose the corner nearest (x, z) is - the
+// filler's when it is the first corner (its least x and z, as Shading::note counts them) of a cell of the filler
+// 3.0.27-beta.45 (prt_maze01: the game's soft dark edges of its rooms): and what a cell of the filler teaches - its own
+// corner and those past the last row or by no ground, that no cell owns; a land cell's corner that one's to teach
+TEST(own_ground_whose_corner_a_vertex_colours) {
+    using own_ground::Colours;
     const int w = 4, h = 3;
     const float zoom = 10.0f;
     std::vector<uint8_t> filler(size_t(w * h), 0);
     filler[size_t(1 * w + 3)] = 1;  // the cell (3, 1): x from 10 to 20, z from -5 to 5
-    CHECK(own_ground::fillerCorner(filler, w, h, zoom, 10.0f, -5.0f));   // its first corner
-    CHECK(own_ground::fillerCorner(filler, w, h, zoom, 9.6f, -4.7f));    // a vertex a little off it
-    CHECK(own_ground::fillerCorner(filler, w, h, zoom, 10.4f, -5.3f));
-    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, 20.0f, -5.0f));  // its east corner: past the map
-    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, 10.0f, 5.0f));   // its north one: the cell (3, 2)'s
-    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, 0.0f, -5.0f));   // the cell (2, 1)'s: the land's
-    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, -25.0f, -20.0f));  // before the map
-    CHECK(!own_ground::fillerCorner(filler, w, h, zoom, std::nanf(""), -5.0f));
-    CHECK(!own_ground::fillerCorner({}, w, h, zoom, 10.0f, -5.0f));      // none known
+    const auto land = [&](float x, float z) { return own_ground::coloursOf(filler, w, h, zoom, false, x, z); };
+    const auto dark = [&](float x, float z) { return own_ground::coloursOf(filler, w, h, zoom, true, x, z); };
+    CHECK(land(10.0f, -5.0f) == Colours::Filler);   // a land cell's vertex on the filler's first corner
+    CHECK(land(9.6f, -4.7f) == Colours::Filler);    // a vertex a little off it
+    CHECK(land(10.4f, -5.3f) == Colours::Filler);
+    CHECK(land(20.0f, -5.0f) == Colours::Land);     // its east corner: past the map, no cell's
+    CHECK(land(10.0f, 5.0f) == Colours::Land);      // its north one: the cell (3, 2)'s
+    CHECK(land(0.0f, -5.0f) == Colours::Land);      // the cell (2, 1)'s: the land's
+    CHECK(land(-25.0f, -20.0f) == Colours::None);   // before the map
+    CHECK(land(std::nanf(""), -5.0f) == Colours::None);
+    CHECK(own_ground::coloursOf({}, w, h, zoom, false, 10.0f, -5.0f) == Colours::Land);  // no filler known
+    CHECK(dark(10.0f, -5.0f) == Colours::Filler);   // its own corner
+    CHECK(dark(20.0f, -5.0f) == Colours::Filler);   // past the last column: no cell's
+    CHECK(dark(10.0f, 5.0f) == Colours::None);      // the land cell (3, 2)'s
+    filler[size_t(2 * w + 3)] = 2;                  // no ground at all there (outskirts::kNoGround)
+    CHECK(dark(10.0f, 5.0f) == Colours::Filler);
+    CHECK(land(10.0f, 5.0f) == Colours::Land);      // as since .44
 }
 // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали какието полосы»): the far land bent under
 
@@ -634,11 +645,11 @@ TEST(own_ground_corners_past_the_filler_take_the_lands_colour) {
     // the land's last cell between its own corners and the filler's: white still, not dimmed to the mean
     CHECK(channel(s.diffuseAt(-5.0f, 0.0f)) >= 0xF0);
     // its source drawn anew: the corner reading it changed too
-    std::vector<uint32_t> changed;
+    std::vector<uint32_t> changed, dark;
     bool meanMoved = false;
-    s.takeChanged(changed, meanMoved);
+    s.takeChanged(changed, meanMoved, dark);
     note(3, 0, 0xFF808080u);
-    s.takeChanged(changed, meanMoved);
+    s.takeChanged(changed, meanMoved, dark);
     CHECK(std::find(changed.begin(), changed.end(), 3u) != changed.end());
     CHECK(std::find(changed.begin(), changed.end(), 4u) != changed.end());
     CHECK(channel(s.landColour(4, 0.0f)) < 0xA0);
@@ -657,8 +668,8 @@ TEST(own_ground_corners_past_the_filler_take_the_lands_colour) {
     CHECK(channel(open.landColour(1, 0.0f)) >= 0xE0);  // the land's by it, white
     CHECK(channel(open.landColour(0, 0.0f)) >= 0xB0);  // two cells off, on its way to the mean
     // a vertex of the land's cell on a corner no cell owns still fills it (the game's own colour there)
-    CHECK(own_ground::fillerCorner(edge, 8, 1, 10.0f, -30.0f, -5.0f));   // the filler's: left out
-    CHECK(!own_ground::fillerCorner(edge, 8, 1, 10.0f, -40.0f, -5.0f));  // no ground's: noted
+    CHECK(own_ground::coloursOf(edge, 8, 1, 10.0f, false, -30.0f, -5.0f) == own_ground::Colours::Filler);
+    CHECK(own_ground::coloursOf(edge, 8, 1, 10.0f, false, -40.0f, -5.0f) == own_ground::Colours::Land);
     CHECK(!own_ground::fillerAt(edge, 8, 1, 10.0f, -35.0f, 0.0f));
     // none told: the mean, as before
     own_ground::Shading plain;
@@ -666,6 +677,62 @@ TEST(own_ground_corners_past_the_filler_take_the_lands_colour) {
     plain.note(-40.0f, -5.0f, 0xFF202020u, true);
     CHECK_EQ(channel(plain.landColour(4, 0.0f)), 0x20);
 }
+
+// 3.0.27-beta.45 (prt_maze01, TestHD 22.12: in the game a labyrinth's room fades into the black round it, on our own
+// ground it stood lit up to a hard edge - since .23 and .24 the corners the filler's cells own took the land's colour
+// everywhere): the game's own colour at such a corner kept apart (noteFiller) - our cells take it while no land is
+// drawn past the edges (as it begins; setLandShown), the land's while it is; the land past the edges, the mean and
+// the count of the corners seen never know of it
+TEST(own_ground_the_filler_keeps_the_games_dark_where_no_land_is_drawn) {
+    own_ground::Shading s;
+    s.reset(8, 1, 10.0f);  // 8 x 1 cells of 10: corner (i, j) at x = (i - 4) * 10, z = (j - 0.5) * 10
+    std::vector<uint8_t> filler(8, 0);
+    for (int x = 4; x < 8; ++x) filler[size_t(x)] = 1;  // the cells 4..7 the filler's
+    s.setLand(filler);
+    const auto channel = [](uint32_t c) { return int(c & 0xFF); };
+    for (int j = 0; j <= 1; ++j)
+        for (int i = 0; i < 4; ++i) s.note(float(i - 4) * 10.0f, (float(j) - 0.5f) * 10.0f, 0xFFFFFFFFu, true);
+    const uint32_t mean = s.meanColour(), seen = s.seen();
+    std::vector<uint32_t> changed, dark;
+    bool meanMoved = false;
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK(dark.empty());
+    CHECK(!s.taken(0.0f, -5.0f));
+    for (int j = 0; j <= 1; ++j) s.noteFiller(0.0f, (float(j) - 0.5f) * 10.0f, 0xFF000000u, false);
+    CHECK(s.taken(0.0f, -5.0f));  // known: not worked out again each picture
+    CHECK(s.meanColour() == mean && s.seen() == seen);
+    // no land past the edges: the last cell of the room from white down to the black, as the game draws it
+    CHECK(std::abs(channel(s.diffuseAt(-5.0f, 0.0f)) - 0x80) <= 2);
+    CHECK(channel(s.diffuseAt(-10.0f, 0.0f)) == 0xFF && channel(s.diffuseAt(-0.01f, 0.0f)) <= 1);
+    CHECK(channel(s.landColour(4, 0.0f)) >= 0xE0);  // the land's by it, were it drawn
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK(changed.empty() && !meanMoved);
+    CHECK(dark == (std::vector<uint32_t>{4u, 13u}));  // our own cells round them made again
+    // the land drawn past the edges: lit up to them, the corners told once
+    s.setLandShown(true);
+    CHECK(channel(s.diffuseAt(-5.0f, 0.0f)) >= 0xF0);
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK(changed.empty() && dark.size() == 2);
+    s.setLandShown(true);
+    s.noteFiller(0.0f, -5.0f, 0xFF101010u, true);  // the cell's own: another - nothing of it seen now
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK(changed.empty() && dark.empty());
+    // and gone again: the game's own, as last noted
+    s.setLandShown(false);
+    CHECK_EQ(channel(s.diffuseAt(-0.0f, -5.0f)), 0x10);
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK(dark.size() == 2);
+    s.noteFiller(0.0f, -5.0f, 0xFF202020u, false);  // another cell's corner there: the cell's own stays
+    CHECK_EQ(channel(s.diffuseAt(-0.0f, -5.0f)), 0x10);
+    // a corner the land teaches (past the last row, no cell its own) keeps the land's
+    s.note(-10.0f, 5.0f, 0xFFC0C0C0u, true);
+    s.noteFiller(-10.0f, 5.0f, 0xFF000000u, false);
+    CHECK_EQ(channel(s.diffuseAt(-10.0f, 5.0f)), 0xC0);
+    // another map: none of it left
+    s.reset(8, 1, 10.0f);
+    CHECK(!s.taken(0.0f, -5.0f));
+}
+
 // the horizon - nothing before `from` (the game's own world), past it down by k times the square (down: +y in the
 // file's places); k from the eye's height so the land's own horizon lies at `horizon` - the world's end past it
 TEST(own_ground_the_far_land_bent_under_the_horizon) {
