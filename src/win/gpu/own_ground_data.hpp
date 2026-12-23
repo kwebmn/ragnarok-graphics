@@ -53,6 +53,7 @@ struct OwnGround {
     // the 3D view's room walls alone - the game's ground stays the game's, only the walls (the third mesh) drawn
     bool wallsOnly = false;
     std::vector<float> seaFrame;  // 3.0.20-beta.31: the sea past its wet edges (outskirts::seaFrame), x y z a corner
+    std::vector<own_ground::SeaBlock> seaBlocks;  // 3.0.27-beta.58: its triangles by squares, as they are drawn
     // 1 a corner of the ground (row by row of width + 1) some vertex of a pit's wall (pitWalls) takes its colour from
     // (its blend) - the walls' chunks are coloured again when the game gives one of them another colour; empty: none
     std::vector<uint8_t> edgeCorners;

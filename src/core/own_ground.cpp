@@ -1,6 +1,7 @@
 #include "core/own_ground.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <cstdio>
@@ -180,6 +181,55 @@ bool boxInView(const View& v, const camera::Projection& p, int width, int height
     for (int n : out)
         if (n == 8) return false;
     return true;
+}
+
+Screen screenOf(const camera::Projection& p, int width, int height) {
+    Screen s;
+    s.left = (-1.0f - p.cx) / p.f0, s.right = (float(width) + 1.0f - p.cx) / p.f0;
+    s.top = (-1.0f - p.cy) / p.f1, s.bottom = (float(height) + 1.0f - p.cy) / p.f1;
+    return s;
+}
+bool offScreen(const Screen& s, const float c[3][3]) {
+    const auto all = [&c](int axis, float side, bool under) {
+        for (int k = 0; k < 3; ++k)
+            if (under ? c[k][axis] >= side * c[k][2] : c[k][axis] <= side * c[k][2]) return false;
+        return true;
+    };
+    return all(0, s.left, true) || all(0, s.right, false) || all(1, s.top, true) || all(1, s.bottom, false);
+}
+
+std::vector<SeaBlock> seaBlocksOf(std::vector<float>& frame, float side) {
+    std::vector<SeaBlock> out;
+    const size_t n = frame.size() / 9;
+    if (!n || !(side > 0.0f)) return out;
+    float x0 = frame[0], z0 = frame[2];
+    for (size_t k = 0; k < n * 9; k += 3) x0 = std::min(x0, frame[k]), z0 = std::min(z0, frame[k + 2]);
+    std::vector<std::array<int, 3>> order(n);  // each triangle's square by its middle, row and column, then its number
+    for (size_t t = 0; t < n; ++t) {
+        const float* f = &frame[t * 9];
+        const float x = (f[0] + f[3] + f[6]) / 3.0f, z = (f[2] + f[5] + f[8]) / 3.0f;
+        order[t] = {int((z - z0) / side), int((x - x0) / side), int(t)};
+    }
+    std::sort(order.begin(), order.end());
+    std::vector<float> put;
+    put.reserve(n * 9);
+    for (size_t k = 0; k < n; ++k) {
+        const float* f = &frame[size_t(order[k][2]) * 9];
+        if (!k || order[k][0] != order[k - 1][0] || order[k][1] != order[k - 1][1]) {
+            out.emplace_back();
+            out.back().first = uint32_t(k);
+            for (int a = 0; a < 3; ++a) out.back().lo[a] = out.back().hi[a] = f[a];
+        }
+        SeaBlock& b = out.back();
+        ++b.count;
+        for (int c = 0; c < 9; ++c) {
+            b.lo[c % 3] = std::min(b.lo[c % 3], f[c]);
+            b.hi[c % 3] = std::max(b.hi[c % 3], f[c]);
+        }
+        put.insert(put.end(), f, f + 9);
+    }
+    frame.swap(put);
+    return out;
 }
 
 void Shading::reset(int width, int height, float zoom) {

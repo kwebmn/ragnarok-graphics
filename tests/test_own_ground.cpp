@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -90,6 +91,77 @@ TEST(own_ground_chunks_in_view) {
     // the screen at zoom 300)
     const float underLo[3] = {-10, 100, -50}, underHi[3] = {10, 120, 50};
     CHECK(!own_ground::boxInView(v, p, 1920, 1080, underLo, underHi, 4000.0f, nearest));
+}
+
+// 3.0.27-beta.58 (the review of the sea past the edges: 2514 triangles a map, 1061 before, 8135 at most, each bent, cut
+// and put up every picture): one all past one side of the screen left out before that - never one with a point on it
+TEST(own_ground_triangle_off_the_screen) {
+    const camera::Projection p = camera::projectionFor(1920, 1080);
+    const own_ground::Screen screen = own_ground::screenOf(p, 1920, 1080);
+    const auto onScreen = [&](const float (&at)[3]) {
+        own_ground::Tl2 t;
+        return own_ground::placeView(p, at, t) && t.x >= 0 && t.x <= 1920 && t.y >= 0 && t.y <= 1080;
+    };
+    uint32_t seed = 7;
+    const auto next = [&seed](float from, float to) {
+        seed = seed * 1664525u + 1013904223u;
+        return from + (to - from) * float(seed >> 8) / float(1u << 24);
+    };
+    size_t shown = 0, hidden = 0, out = 0;
+    for (int n = 0; n < 20000; ++n) {
+        float c[3][3], middle[3] = {next(-4000, 4000), next(-1500, 1500), next(-2500, 4000)};
+        for (auto& corner : c)
+            for (int a = 0; a < 3; ++a) corner[a] = middle[a] + next(-400, 400);
+        bool any = false;
+        for (int i = 0; i <= 12; ++i)
+            for (int k = 0; i + k <= 12; ++k) {
+                const float s = float(i) / 12.0f, t = float(k) / 12.0f;
+                const float at[3] = {c[0][0] + s * (c[1][0] - c[0][0]) + t * (c[2][0] - c[0][0]),
+                                     c[0][1] + s * (c[1][1] - c[0][1]) + t * (c[2][1] - c[0][1]),
+                                     c[0][2] + s * (c[1][2] - c[0][2]) + t * (c[2][2] - c[0][2])};
+                any = any || onScreen(at);
+            }
+        const bool off = own_ground::offScreen(screen, c);
+        CHECK(!(any && off));
+        shown += any, hidden += !any, out += off;
+    }
+    CHECK(shown > 500);
+    CHECK(double(out) > 0.9 * double(hidden));  // nearly all of the hidden ones known by it
+    // round the whole screen, its three corners off it by three sides: shown
+    const float round[3][3] = {{-9000, 3000, 1000}, {9000, 3000, 1000}, {0, -9000, 1000}};
+    CHECK(!own_ground::offScreen(screen, round));
+}
+
+// and the sheet by squares, a box each: every triangle in one of them, whole and once
+TEST(own_ground_seas_squares) {
+    std::vector<float> frame;
+    for (int y = 0; y < 30; ++y)  // 40 x 30 of them 100 wide, row by row, each at a level of its own
+        for (int x = 0; x < 40; ++x) {
+            const float at[2] = {-2000.0f + 100.0f * float(x), -1500.0f + 100.0f * float(y)}, level = float(x - 3 * y);
+            for (const std::array<float, 2>& c : {std::array<float, 2>{0, 0}, {100, 0}, {0, 100}})
+                frame.insert(frame.end(), {at[0] + c[0], level + 0.01f * c[1], at[1] + c[1]});
+        }
+    const auto sorted = [](const std::vector<float>& of) {
+        std::vector<std::array<float, 9>> out(of.size() / 9);
+        for (size_t k = 0; k < out.size() * 9; ++k) out[k / 9][k % 9] = of[k];
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    const std::vector<std::array<float, 9>> before = sorted(frame);
+    const std::vector<own_ground::SeaBlock> blocks = own_ground::seaBlocksOf(frame, 640.0f);
+    CHECK(sorted(frame) == before);
+    CHECK_EQ(blocks.size(), size_t(7 * 5));  // 4000 x 3000 by 640, from the sheet's own corner
+    size_t next = 0;
+    for (const own_ground::SeaBlock& b : blocks) {
+        CHECK(b.first == next && b.count > 0);
+        next += b.count;
+        for (size_t k = size_t(b.first) * 9; k < next * 9 && k < frame.size(); ++k)
+            CHECK(frame[k] >= b.lo[k % 3] && frame[k] <= b.hi[k % 3]);
+        CHECK(b.hi[0] - b.lo[0] <= 740.0f && b.hi[2] - b.lo[2] <= 740.0f);
+    }
+    CHECK_EQ(next, before.size());
+    std::vector<float> none;
+    CHECK(own_ground::seaBlocksOf(none, 640.0f).empty());
 }
 
 TEST(own_ground_takes_the_game_s_colours) {
