@@ -5668,9 +5668,16 @@ float4 floor_reflect_ps(PresentOut i) : SV_Target {
     int2 last = int2(uiPixels.xy) - 1;
     int2 wp = min(int2(i.pos.xy) * 2, last);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) return float4(0.0, 0.0, 0.0, 0.0);
-    float3 p = viewAt(wp);
-    float3 l = viewAt(max(wp - int2(1, 0), int2(0, 0))), r = viewAt(min(wp + int2(1, 0), last));
-    float3 u = viewAt(max(wp - int2(0, 1), int2(0, 0))), d = viewAt(min(wp + int2(0, 1), last));
+    // 3.0.27-beta.59 (F133; TestHD 23.12, ein_fild07 in the rain: a straight border across the far sea and the hills):
+    // the ground past the game's far plane at its own depth (bedViewAt; on the plane, one wall facing the eye, none of
+    // it was wet), its slope by pixels farther apart as ground_life_ps's - the wet thins out on the way to the painted
+    // horizon, which has none
+    float3 p = bedViewAt(wp);
+    float sight = 1.0 - smoothstep(1.0, 2.6, p.z / farZ);
+    if (sight <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);
+    int apart = 1 + int(clamp((p.z - farZ) / 300.0, 0.0, 5.0));
+    float3 l = bedViewAt(max(wp - int2(apart, 0), int2(0, 0))), r = bedViewAt(min(wp + int2(apart, 0), last));
+    float3 u = bedViewAt(max(wp - int2(0, apart), int2(0, 0))), d = bedViewAt(min(wp + int2(0, apart), last));
     float3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l;
     float3 dy = abs(d.z - p.z) < abs(p.z - u.z) ? d - p : p - u;
     float3 n = normalize(cross(dy, dx));
@@ -5692,7 +5699,7 @@ float4 floor_reflect_ps(PresentOut i) : SV_Target {
     if (dot(up, p) > 0.0) up = -up;
     float3 nr = rain ? up : n;
     float flat = rain ? smoothstep(0.6, 0.85, -nw.y) : smoothstep(0.88, 0.97, -nw.y);  // up is -y
-    float shine = flat * (1.0 - rim) * smoothstep(0.15, 0.3, dot(-v, nr));  // what reflects
+    float shine = sight * flat * (1.0 - rim) * smoothstep(0.15, 0.3, dot(-v, nr));  // what reflects
     // 3.0.18-beta.252 (R-9UNG8S, the owner on prtg_cas01: «в замке трава плоская с отражением»): a castle's halls
     // reflect, its courtyards' grass does not - green ground about the pixel (the grass's own test of a root,
     // greenGround, softly over five pixels: a field's yellow and dark specks are no polished floor)
@@ -5708,11 +5715,11 @@ float4 floor_reflect_ps(PresentOut i) : SV_Target {
         shine *= 1.0 - grassy;
     }
     // the rain's wet darkens a rim as the floor about it (taken for floor): no light specks along the edges
-    float wet = rain ? lerp(flat, 1.0, rim) : 0.0;
+    float wet = rain ? sight * lerp(flat, 1.0, rim) : 0.0;
     if (shine <= 0.0 && wet <= 0.0) return float4(0.0, 0.0, 0.0, 0.0);
     float weight = 0.0;
     float3 c = float3(0.0, 0.0, 0.0);
-    if (shine > 0.0)  // 2.7.17: the rain's water mirrors what stands close by
+    if (shine > 0.0 && p.z < farZ)  // 2.7.17: the rain's water mirrors what stands close by
         c = rain ? puddleReflection(p + nr * 0.6, reflect(v, nr), uiPixels.xy, weight)
                  : reflectionIn(p + nr * 0.6, reflect(v, nr), uiPixels.xy, weight);
     float fresnel = 0.04 + 0.96 * pow(1.0 - saturate(dot(-v, nr)), 5.0);
