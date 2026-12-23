@@ -647,8 +647,8 @@ private:
                 float over[2], under[2];
                 for (int k = 0; k < 2; ++k) {
                     const float t = stops[n + k], from = mix(posts[0].from, posts[1].from, t);
-                    under[k] = mix(line[1][0], line[1][1], t);
-                    over[k] = std::clamp(from, mix(line[0][0], line[0][1], t), under[k]);
+                    under[k] = mix(line[1][0], line[1][1], t);  // where the wall ends in a point a hair over `line[0]`
+                    over[k] = std::min(std::max(from, mix(line[0][0], line[0][1], t)), under[k]);
                 }
                 if (under[0] - over[0] < 1e-3f && under[1] - over[1] < 1e-3f) continue;
                 const uint32_t a = corner(stops[n], over[0], r), b = corner(stops[n + 1], over[1], r);
