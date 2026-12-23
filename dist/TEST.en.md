@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.57 — what's new · 2026-12-23
+
+- The HP bars over monsters hardly load the processor any more: many monsters around used to cost the game several milliseconds a frame. The bars themselves look the same.
+- The game no longer stops for up to two seconds when you change the interface's theme or when the winter's frost comes on the windows and goes.
+- 3D view: where two maps meet whose lakes lie at very different heights (the fields by Juno and Einbroch), a bank parts them. A wall of water up to 250 high used to stand there.
+- The log says when the login server stops answering and when it answers again.
+
 # uaRO Graphics 3.0.27-beta.56 — what's new · 2026-12-23
 
 - 3D view: where two maps meet, the next map's town walls, fences, rails and wooden walks go along a slope whole. Each piece used to stand at its own height, so they went in steps: Rachel's wall, Payon's fence, the walks between Umbala's trees, a corner of Geffen's town wall.
