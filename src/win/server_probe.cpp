@@ -101,7 +101,12 @@ DWORD WINAPI run(void*) {
         ReleaseSRWLockShared(&g_lock);
         const int ms = host.empty() || port <= 0 ? -1 : probe(c, host, port);
         g_ping = ms;
-        g_state = int(ms >= 0 ? srvstatus::State::Up : srvstatus::State::Down);
+        const auto now = ms >= 0 ? srvstatus::State::Up : srvstatus::State::Down;
+        // 3.0.27-beta.57 (R-9U4DNK: three minutes without a way to the server, not a word in the log): each change once
+        if (g_state.exchange(int(now)) != int(now)) {
+            if (ms >= 0) LOG_INFO("login: the server answers (%d ms)", ms);
+            else LOG_INFO("login: no answer from the server within 3 s");
+        }
         Sleep(DWORD(srvstatus::kProbeSec * 1000));
     }
 }
