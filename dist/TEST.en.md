@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.56 — what's new · 2026-12-23
+
+- 3D view: where two maps meet, the next map's town walls, fences, rails and wooden walks go along a slope whole. Each piece used to stand at its own height, so they went in steps: Rachel's wall, Payon's fence, the walks between Umbala's trees, a corner of Geffen's town wall.
+- 3D view: flat rocks on the slopes by Veins lie on the ground instead of standing out of it in the air. What lies in the boats by the next map's piers stays in the boats.
+- No more false crash report when you close the game and open it again within a few seconds.
+- Less load on the processor when a map loads and in crowds of monsters: the game shrinks its pictures for the distance 7 times faster, the picture itself is the same.
+
 # uaRO Graphics 3.0.27-beta.55 — what's new · 2026-12-23
 
 - 3D view: the town walls and houses of the next map no longer sink into the ground where two maps meet. Geffen's wall stands at its full height from the fields around the town (only its battlements showed), and the houses of Veins are not dug into the slope.
