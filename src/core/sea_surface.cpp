@@ -145,10 +145,13 @@ Surface over(int width, int height, int ring, const std::vector<End>& ends, floa
     s.held = hold([](const End& e) { return e.sea; });
     if (s.held) s.level_ = s.held_[corners[0]];
     if (!same) film();
-    // the others: where one is met the surface comes to it, and so within kMeets of the rest of its shore
+    // the others: where one is met the surface comes to it, and so within kMeets of the rest of its shore; where no sea
+    // holds it, the first met give the level of a flat one - ours alone left a step along their shore
     for (size_t met = 1; met;) {
+        const bool first = corners.empty();
         met = hold([&s](const End& e) { return !e.sea && std::fabs(e.level - s.at(e.x, e.y)) <= kMeets; });
         s.mouths += met;
+        if (met && first) s.level_ = s.held_[corners[0]];
         if (met && !same) film();
     }
     if (same) s.held_ = {};

@@ -77,6 +77,24 @@ TEST(sea_surface_meets_the_whole_of_a_rivers_shore) {
     CHECK(s.at(0, 20) == 54.0f && s.at(60, 20) == 54.0f);
 }
 
+// no sea round the map, the next one's lake alone by the sheet: the whole of it at the lake's level, not at ours beside
+// it with a step; a second lake is met by its height against that one's
+TEST(sea_surface_by_a_lakes_level_where_no_sea_is) {
+    std::vector<seasurface::End> ends;
+    line(ends, 0, 8, 40, 30.0f, false);
+    const seasurface::Surface one = seasurface::over(40, 40, 64, ends, 20.0f);
+    CHECK_EQ(one.held, size_t(0));
+    CHECK_EQ(one.mouths, size_t(9));
+    CHECK(one.flat() && one.at(4, 40) == 30.0f && one.at(-64, -64) == 30.0f);
+    line(ends, 60, 70, 40, 50.0f, false);
+    const seasurface::Surface two = seasurface::over(40, 40, 64, ends, 20.0f);
+    CHECK_EQ(two.mouths, size_t(20));
+    CHECK(two.at(4, 40) == 30.0f && two.at(65, 40) == 50.0f);
+    line(ends, 20, 30, 0, 90.0f, false);  // a lake far over all of them: the land's
+    const seasurface::Surface three = seasurface::over(40, 40, 64, ends, 20.0f);
+    CHECK_EQ(three.mouths, size_t(20));
+}
+
 // a sea's end and a river's at one corner (a neighbour's lake beside the next one's sea): the sea's very level there,
 // not the two of them added up (Alberta's east: 86 of 43 and 43, a dark hump of its bed out of the water)
 TEST(sea_surface_where_a_river_ends_at_a_seas_corner) {
