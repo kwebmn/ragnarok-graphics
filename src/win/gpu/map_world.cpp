@@ -2002,6 +2002,7 @@ void MapWorld::loop() {
                         size_t overOurs = 0;  // 3.0.27-beta.8: over ours or another's cells (seams_by_portals)
                         size_t byOwnPieces = 0;  // 3.0.27-beta.20: of them a town's by the field's own pieces kept
                         size_t stitchedModels = 0;  // 3.0.27-beta.8: moved with the stitched ground
+                        size_t leaning = 0;         // .56: of them
                         const bool fieldOfOurs = fieldMap(name);
                         // 3.0.27-beta.19: our models left out for a town by us (its painted copy, the props on its
                         // floor) by their files - its own over ours kept where they stood (nearring::twinAt)
@@ -2199,8 +2200,9 @@ void MapWorld::loop() {
                             const std::vector<uint8_t> keeps =
                                 realhz::keptModels(stood, realhz::keepsAll(nm.map));  // .51
                             // 3.0.27-beta.55 (Geffen's town wall sunk to its battlements from the fields round it):
-                            // with the ground they stand on, by the ring as it lies now (core/ring_stands)
-                            std::vector<float> theirChange;
+                            // with the ground they stand on, by the ring as it lies now (core/ring_stands); .56: walls,
+                            // fences, walks and slabs leaning as it does
+                            std::vector<ringstands::Change> theirChange;
                             if (merged && !nm.madeY.empty() && nm.madeY.size() == nm.w.models.size()) {
                                 ringstands::Place place;
                                 place.makers = &nm.makers, place.width = nm.g.width, place.height = nm.g.height;
@@ -2227,10 +2229,13 @@ void MapWorld::loop() {
                                 const rsw::Model& mo = nm.w.models[k];
                                 keep.push_back(mo);
                                 if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
-                                else if (n < theirChange.size() && std::isfinite(theirChange[n])) {
-                                    const float to = nm.madeY[k] + theirChange[n];
-                                    if (std::fabs(to - nm.madeY[k]) > 0.05f) ++stitchedModels;
-                                    keep.back().pos[1] = to;
+                                else if (n < theirChange.size() && std::isfinite(theirChange[n].down)) {
+                                    const ringstands::Change& way = theirChange[n];
+                                    const bool leans = std::hypot(way.lean[0], way.lean[1]) > 0.01f;
+                                    if (std::fabs(way.down) > 0.05f || leans) ++stitchedModels;
+                                    leaning += leans;
+                                    keep.back().pos[1] = nm.madeY[k] + way.down;
+                                    std::copy(way.lean, way.lean + 2, keep.back().lean);
                                 } else if (!stitchMoved.empty() && merged) {  // 3.0.27-beta.8: the stitched ground's
                                     const long at = nearring::cellOf(*merged, full, mx + mo.pos[0], mz + mo.pos[2]);
                                     if (at >= 0 && size_t(at) < stitchMoved.size()) {
@@ -2265,7 +2270,8 @@ void MapWorld::loop() {
                                      spansOverOurs, theirOwn);
                         if (stitchedModels)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
-                                     "our seam ([view3d] seams_by_portals, ease_seams)", name.c_str(), stitchedModels);
+                                     "our seam ([view3d] seams_by_portals, ease_seams), %zu of them leaning with it",
+                                     name.c_str(), stitchedModels, leaning);
                     }
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun

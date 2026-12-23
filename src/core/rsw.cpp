@@ -153,6 +153,7 @@ void placeInMap(const Model& at, float p[3]) {
     turn(p, 1, at.rot[1]);
     turn(p, 0, at.rot[0]);
     turn(p, 2, at.rot[2]);
+    p[1] += at.lean[0] * p[0] + at.lean[1] * p[2];
     for (int a = 0; a < 3; ++a) p[a] += at.pos[a];
 }
 

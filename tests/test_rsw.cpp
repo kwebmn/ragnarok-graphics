@@ -89,3 +89,20 @@ TEST(rsw_light_goes_the_way_the_game_turns_it) {
     CHECK(goes(10, 90, 0.1736482f, 0.0f, 0.9848078f));  // nearly along +z, from the side
     CHECK(goes(0, 0, 0.0f, 1.0f, 0.0f));                 // straight down
 }
+
+// 3.0.27-beta.56 (core/ring_stands): one that leans - each unit off its place along x and z so much further down, after
+// its turn and scale; none in a file
+TEST(rsw_a_model_leans_off_its_place) {
+    rsw::Model at;
+    at.pos[0] = 100.0f, at.pos[1] = -5.0f, at.pos[2] = 50.0f;
+    at.rot[1] = 90.0f, at.scale[0] = 2.0f;
+    float level[3] = {3.0f, -8.0f, 4.0f}, leant[3] = {3.0f, -8.0f, 4.0f}, middle[3] = {0.0f, -8.0f, 0.0f};
+    rsw::placeInMap(at, level);
+    CHECK(at.lean[0] == 0.0f && at.lean[1] == 0.0f);
+    at.lean[0] = 0.5f, at.lean[1] = -0.25f;
+    rsw::placeInMap(at, leant), rsw::placeInMap(at, middle);
+    CHECK(leant[0] == level[0] && leant[2] == level[2]);
+    const float by = 0.5f * (level[0] - 100.0f) - 0.25f * (level[2] - 50.0f);
+    CHECK(std::fabs(by) > 1.0f && std::fabs(leant[1] - level[1] - by) < 1e-4f);
+    CHECK(std::fabs(middle[1] + 13.0f) < 1e-4f);  // over its place as it was
+}
