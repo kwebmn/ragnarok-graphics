@@ -3790,15 +3790,43 @@ TEST(outskirts_the_bed_goes_on_from_a_deeper_lakes) {
     int steep = 0;
     for (int x = 59; x > 40; --x) steep += std::fabs(land(x, 4) - last) > 6.0f ? 1 : 0, last = land(x, 4);
     CHECK_EQ(steep, 0);
-    // a shallower lake's never: no shelf of light out into the sea's deep bed
+    // from a shallower lake's down to the sea's within a few cells (F131), no shelf of light out past them
     s.o.holeSea = [](int, int) { return 1.0f; };
     const auto before = s.land();
     s.o.ringBed = [&s](int x, int y) { return s.theirs(x, y) ? 23.0f : std::nanf(""); };
     const auto after = s.land();
     int moved = 0;
-    for (int x = 20; x < 59; ++x) moved += after(x, 4) < before(x, 4) - 25.5f ? 1 : 0;
+    for (int x = 20; x < 54; ++x) moved += after(x, 4) < before(x, 4) - 25.5f ? 1 : 0;
     CHECK_EQ(moved, 0);
     CHECK(after(50, 4) > 34.0f);
+}
+
+// 3.0.27-beta.58 (F131, izlude's and hu_fild06's south: the neighbour's light shelf cut off by a straight line where
+// our sea's deep bed begins): from a shallower bed under the same sea down to ours, within a few cells, never over it
+TEST(outskirts_the_bed_goes_down_from_a_neighbours_shelf) {
+    SeaRing s;
+    s.shown = [](int, int) { return 0.0f; };
+    s.water = [](int, int, bool& sea) { return sea = true, 0.0f; };
+    s.lay();
+    for (gnd::Cell& c : s.g.cells)
+        for (float& h : c.h) h = 60.0f;
+    s.o.ringBed = [&s](int x, int y) { return s.theirs(x, y) ? 12.0f : std::nanf(""); };
+    const auto land = s.land();
+    CHECK(std::fabs(land(60, 4) - 12.0f) < 0.5f);
+    int steep = 0, over = 0;
+    for (int x = 60; x > 30; --x) {
+        steep += std::fabs(land(x - 1, 4) - land(x, 4)) > 15.0f ? 1 : 0;
+        over += land(x, 4) < 11.5f ? 1 : 0;  // up is -y: a ridge over the shelf
+    }
+    CHECK_EQ(steep, 0);
+    CHECK_EQ(over, 0);
+    CHECK(land(52, 4) > 58.0f && land(90, -48) > 58.0f);  // the deep bed a few cells off
+    // a bed at the sea's level draws none up to it: no strip of sand along the edge
+    s.o.ringBed = [&s](int x, int y) { return s.theirs(x, y) ? 0.2f : std::nanf(""); };
+    const auto bar = s.land();
+    int strip = 0;
+    for (int x = 59; x > 30; --x) strip += bar(x, 4) < 20.0f ? 1 : 0;
+    CHECK_EQ(strip, 0);
 }
 
 // 3.0.27-beta.58 (F130, alberta's south: a tuft of grass in the open sea right by the corner of pay_fild06's water): a

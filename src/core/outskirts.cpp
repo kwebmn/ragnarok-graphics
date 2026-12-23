@@ -48,6 +48,7 @@ constexpr size_t kPieceMost = 64;  // 3.0.27-beta.53: Plan::pieces
 // land (none at the water's level)
 constexpr float kLandOver = 8.0f;
 constexpr float kUnderWhole = 2.0f;  // 3.0.27-beta.58: and land this far under the sea past it is wholly its bed
+constexpr float kShelf = 6.0f;       // 3.0.27-beta.58: the cells our deep bed goes down from the ring's shallow one in
 // 3.0.27-beta.58 (F119): the bank between the sea and a lower river or land by the ring's or a next map's edge - up
 // out of it within kRingEase cells, kCrestOver units over the sea as many cells on as three of the quads there are
 // wide and kCrestLeast more (a crest a wide quad's corners don't step over), then down to the bed within two of them,
@@ -1013,7 +1014,13 @@ public:
                     if (sheet && own > level && underSheet(i, j)) {
                         const float under = smoothBetween(0.0f, kUnderWhole, own - level);
                         wet = std::max(wet, under);
-                        if (!ringB_.empty() && ringB_[at] > own) base += (ringB_[at] - own) * by * under;
+                        const float bed = ringB_.empty() ? std::nanf("") : ringB_[at];
+                        if (bed > own) base += (bed - own) * by * under;
+                        // (F131, izlude's and hu_fild06's south: a light shelf cut off by a straight line) down from
+                        // the ring's shallower bed under the same water within kShelf cells
+                        if (bed > level && bed < own)
+                            base += (bed - own) * smoothBetween(0.0f, kUnderWhole, bed - level) *
+                                    (1.0f - smoothBetween(0.0f, kShelf, ringD_[at]));
                     }
                     base += (bank - base) * ((1.0f - wet) + wet * land);
                     // the sea's bed up to a coast over the water (.37), down to a deeper edge with the land beside it
