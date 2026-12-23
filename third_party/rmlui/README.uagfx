@@ -5,3 +5,5 @@ Local changes (search «uaRO Graphics»): 3.0.18-beta.176 a hidden document skip
 ElementScroll, ElementUtilities::GetDensityIndependentPixelRatio).
 3.0.21-beta.9 data-attr-value is updated after its element's other attribute views (DataView::AddSortOffset,
 DataViewCommon::Initialize): a slider gets its min and max first, then its value.
+3.0.27-beta.57 ElementDocument::ReloadStyleSheet(false) keeps the style sheets read since the caller cleared them (many
+documents of one theme: uikit/restyle).
