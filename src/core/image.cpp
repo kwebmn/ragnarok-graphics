@@ -61,6 +61,44 @@ struct Taps {
     float t = 0.0f;
 };
 
+// Two texels standing together (T holds both), one pair every `step` bytes of the row, side by side in `to`.
+template <typename T>
+void pairsOf(const uint8_t* from, size_t step, uint8_t* to, size_t count) {
+    for (size_t i = 0; i < count; ++i) std::memcpy(to + i * sizeof(T), from + i * step, sizeof(T));
+}
+
+// 3.0.27-beta.56 (R-YEHSBF: this was 8 to 12 % of the game's thread among many monsters): the game makes each mip level
+// from level 0 (uaRO.exe FUN_004175d0) - 2, 4, 8 ... times smaller, where a pixel's centre falls between two of the
+// source's on both axes. Those four a row at a time in whole numbers: the same pixels as the taps' (half and half,
+// halves up). False for any other size: nothing written.
+bool shrinkEven(Image& dst, const Rect& dr, const Rect& full, const Image& src, const Rect& sr) {
+    const int nx = sr.width() / full.width(), ny = sr.height() / full.height();
+    if (nx < 2 || ny < 2 || nx % 2 != 0 || ny % 2 != 0) return false;
+    if (nx * full.width() != sr.width() || ny * full.height() != sr.height()) return false;
+    const PixelFormat f = src.format();
+    const size_t bpp = size_t(bytesPerPixel(f)), count = size_t(dr.width()), step = size_t(nx) * bpp;
+    const size_t first = size_t(sr.left + (dr.left - full.left) * nx + nx / 2 - 1) * bpp;
+    std::vector<uint8_t> pairs(count * 2 * bpp);
+    std::vector<uint32_t> upper(count * 2), lower(count * 2);
+    const auto taken = [&](int y, std::vector<uint32_t>& out) {  // the two texels of each block's row, as ARGB
+        if (bpp == 2)
+            pairsOf<uint32_t>(src.row(y) + first, step, pairs.data(), count);
+        else
+            pairsOf<uint64_t>(src.row(y) + first, step, pairs.data(), count);
+        rowToArgb8(f, pairs.data(), out.data(), int(count * 2));
+    };
+    const auto mean = [](uint32_t a, uint32_t b) { return (a | b) - (((a ^ b) >> 1) & 0x7F7F7F7Fu); };  // halves up
+    for (int y = dr.top; y < dr.bottom; ++y) {
+        const int top = sr.top + (y - full.top) * ny + ny / 2 - 1;
+        taken(top, upper);
+        taken(top + 1, lower);
+        for (size_t i = 0; i < count; ++i)
+            upper[i] = mean(mean(upper[2 * i], upper[2 * i + 1]), mean(lower[2 * i], lower[2 * i + 1]));
+        rowFromArgb8(f, upper.data(), dst.row(y) + size_t(dr.left) * bpp, int(count));
+    }
+    return true;
+}
+
 }  // namespace
 
 bool clipRect(const Rect& bounds, Rect& r) {
@@ -120,6 +158,7 @@ bool stretch(Image& dst, Rect dr, const Image& src, Rect sr, StretchFilter filte
     if (dr.empty() || !inside(sr, src)) return false;
     const Rect full = dr;  // the mapping is defined by the unclipped rectangles
     if (!clipRect(dst.bounds(), dr)) return true;
+    if (filter == StretchFilter::Linear && shrinkEven(dst, dr, full, src, sr)) return true;
     const PixelFormat f = src.format();
     const float sx = float(sr.width()) / float(full.width());
     const float sy = float(sr.height()) / float(full.height());

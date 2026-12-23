@@ -220,6 +220,12 @@ TEST(image_stretch_stays_as_it_was_bit_for_bit) {
         {8, 8, {0, 0, 9, 8}, 4, 4, {0, 0, 4, 4}},                  // a source rect outside: false
         {8, 8, {0, 0, 8, 8}, 4, 4, {0, 0, 0, 4}},                  // an empty destination: false
         {8, 8, {0, 0, 8, 8}, 4, 4, {5, 5, 9, 9}},                  // wholly outside the destination: true, nothing
+        // 3.0.27-beta.56: an even whole number of times smaller goes a row at a time (shrinkEven)
+        {130, 70, {3, 5, 123, 65}, 40, 40, {-7, 4, 23, 34}},       // four and two times, an odd part, clipped left
+        {130, 70, {1, 0, 129, 64}, 40, 12, {20, -3, 52, 13}},      // four, clipped on three sides
+        {66, 50, {2, 2, 66, 50}, 32, 16, {0, 0, 32, 16}},          // two and three times: not even on one axis
+        {60, 60, {0, 0, 60, 60}, 10, 10, {0, 0, 10, 10}},          // six times: even, not a power of two
+        {256, 256, {0, 0, 256, 256}, 128, 128, {0, 0, 128, 128}},  // a sprite's or a map's texture
     };
     uint32_t seed = 12345;
     int checked = 0, differ = 0;

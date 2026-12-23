@@ -100,3 +100,30 @@ TEST(full_colour_keys_the_games_magenta) {
     CHECK_EQ(plain[0], 0xFF102030u);
     CHECK_EQ(plain[1], 0xFFFFFFFFu);
 }
+
+// 3.0.27-beta.56 (R-YEHSBF): at a map's load the texels merged one call each were 5 % of the game's thread - a row at a
+// time gives every one as merge does
+TEST(full_colour_a_row_is_merged_as_each_texel) {
+    uint32_t seed = 77;
+    const auto random = [&seed] { return seed = seed * 1664525u + 1013904223u; };
+    int taken = 0, left = 0;
+    for (const PixelFormat f :
+         {PixelFormat::A1R5G5B5, PixelFormat::A4R4G4B4, PixelFormat::R5G6B5, PixelFormat::X1R5G5B5}) {
+        constexpr int kCount = 1003;
+        std::vector<uint8_t> raw(kCount * 2 + 1);  // the rows of the game's surfaces need not be aligned
+        std::vector<uint32_t> argb(kCount), full(kCount), want(kCount);
+        for (int i = 0; i < kCount; ++i) {
+            full[size_t(i)] = random() ^ random() >> 7;
+            uint32_t r = fromArgb8(f, full[size_t(i)]);
+            if (random() >> 16 & 1) r = (random() >> 9) & 0xFFFF;  // written again since: another texel
+            if (f == PixelFormat::X1R5G5B5 && (random() >> 20 & 1)) r ^= 0x8000;  // its unused bit says nothing
+            writePixel(f, &raw[size_t(2 * i + 1)], r);
+            argb[size_t(i)] = (random() >> 18 & 3) ? toArgb8(f, r) : 0u;  // some keyed away
+            want[size_t(i)] = full_colour::merge(f, r, argb[size_t(i)], full[size_t(i)]);
+            ++(want[size_t(i)] == argb[size_t(i)] ? left : taken);
+        }
+        full_colour::mergeRow(f, &raw[1], argb.data(), full.data(), kCount);
+        CHECK(argb == want);
+    }
+    CHECK(taken > 800 && left > 800);  // both kinds among them
+}

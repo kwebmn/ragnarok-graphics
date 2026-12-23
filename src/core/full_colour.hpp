@@ -32,6 +32,8 @@ void texelsOf(const uint32_t* picture, int pitch, const Write& at, std::vector<u
 // picture's texel was full: full's colour - and A4R4G4B4's alpha - when the 16 bits are still full's, else argb (a
 // texel keyed away, or written again since).
 uint32_t merge(PixelFormat f, uint32_t raw, uint32_t argb, uint32_t full);
+// 3.0.27-beta.56: a row of them - raw the surface's own bytes (16-bit texels), argb changed in place
+void mergeRow(PixelFormat f, const uint8_t* raw, uint32_t* argb, const uint32_t* full, int count);
 // A mip level's texel: the game's (argb, of its own mip made from the 16-bit level 0) tells whether it shows; one that
 // does takes the colour of the level made from the full colours (full) - and its alpha in A4R4G4B4.
 uint32_t mergeMip(PixelFormat f, uint32_t argb, uint32_t full);
