@@ -200,3 +200,32 @@ TEST(far_shore_over_no_other_water) {
     std::vector<farshore::Sheet> none;
     CHECK_EQ(farshore::grow(none, bare.ours, bare.land, 0, {}), size_t(0));
 }
+
+// 3.0.27-beta.58 (TestHD 23.12 from Gonryun and Yuno: plates of water in the sky - the next maps', 47675 cells of it
+// round the three maps with no land past their edges; past the land's reach on 166 more): water on the land's cells
+// alone, none where no land is drawn at all
+TEST(far_shore_no_water_where_no_land_is_drawn) {
+    Scene s = sceneOf([](int, int) { return 12.0f; });  // all of it under its water
+    const farshore::Sheet was = s.sheets[0];
+    const size_t cut = farshore::cut(s.sheets, s.ours, s.land, 0);
+    const farshore::Sheet& w = s.sheets[0];
+    size_t gone = 0, wrong = 0;
+    for (int j = 0; j < 200; j += 3)
+        for (int i = 0; i < kWide; i += 5) {
+            const bool on = std::isfinite(landAt(s.land, s.ours, float(kX0 + i) + 0.5f, float(kY0 + j) + 0.5f));
+            wrong += (w.wet[cellAt(i, j)] != 0) != on ? 1 : 0;
+            gone += on ? 0 : 1;
+        }
+    CHECK_EQ(wrong, size_t(0));
+    CHECK(gone > 0 && gone < 67 * 108 / 2);  // the land's reach is a round one: its far corner's cells
+    CHECK_EQ(cut, size_t(std::count(was.wet.begin(), was.wet.end(), uint8_t(1)) -
+                         std::count(w.wet.begin(), w.wet.end(), uint8_t(1))));
+    CHECK(w.wet[cellAt(200, 199)] && w.wet[cellAt(200, 100)] && !w.wet[cellAt(kWide - 1, 0)]);
+    CHECK_EQ(farshore::cut(s.sheets, s.ours, s.land, 0), size_t(0));  // nothing left to take
+    // a map in the sky: no land past its edges, none of the water
+    s.sheets[0] = was;
+    CHECK_EQ(farshore::cut(s.sheets, s.ours, terrain::Mesh{}, 0), size_t(kWide * 200));
+    CHECK(std::count(s.sheets[0].wet.begin(), s.sheets[0].wet.end(), uint8_t(1)) == 0);
+    std::vector<farshore::Sheet> none;
+    CHECK_EQ(farshore::cut(none, s.ours, s.land, 0), size_t(0));
+}

@@ -536,7 +536,10 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         // (one mean colour of the whole round there: no sea's, no land's)
         const bool in3d = ask.nearCut > 0.0f;
         constexpr float kPast = float(outskirts::kRing) * kCell;  // the land past the edges
-        const std::vector<uint8_t> seen = seaSeen(ask.end, ours.halfX, ours.halfZ, kPast);
+        // the widening whole in the strip's lowest row alone, none at that end (moc_fild12's south west, glast_01's
+        // north east: the sea cut off from the land by an upright edge from the one up to the other): a coast going away
+        const std::vector<float> seen = seaSeen(ask.end, ours.halfX, ours.halfZ, kPast);
+        const float lowest = (ours.seaY - ours.eyeY) / -horizon::kRiseLow;  // what lies in that row this far off
         const auto toEnd = [&](float& x, float& z) {
             if (in3d) toDrawnEnd(ours.halfX + kPast, ours.halfZ + kPast, x, z);
         };
@@ -545,8 +548,12 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             landBetween(grounds, x, z, rgb);
         };
         const std::function<float(float, float)> seaAt = [&](float x, float z) {
-            if (in3d && !seen.empty() && std::fabs(x) < ours.halfX + kPast && std::fabs(z) < ours.halfZ + kPast)
-                return float(seen[std::min(size_t(horizon::uOf(x, z) * float(seen.size())), seen.size() - 1)]);
+            const float in = std::max(std::fabs(x) / (ours.halfX + kPast), std::fabs(z) / (ours.halfZ + kPast));
+            if (in3d && !seen.empty() && in < 1.0f) {
+                const float off = std::max(std::hypot(x, z), 1.0f), wide = (1.0f - in) / (off / lowest - in);
+                const float at = seen[std::min(size_t(horizon::uOf(x, z) * float(seen.size())), seen.size() - 1)];
+                return at <= (off <= lowest ? 1.0f : std::min(wide, 1.0f)) ? 1.0f : 0.0f;
+            }
             toEnd(x, z);
             const int cx = int(std::floor(x / kCell)), cz = int(std::floor(z / kCell));
             float open = ask.worldSea ? worldmap::openSea(tileX + x * kPx, tileY - z * kPx) : 0.0f;  // its y down
@@ -555,7 +562,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         };
         // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one on from it blue):
         // the sea past this map's edges in 3D is drawn with its own water's pictures, seen on the map or not
-        if (std::count(seen.begin(), seen.end(), uint8_t(1)) && ours.kind >= 0) seaKind = ours.kind;
+        if (std::count(seen.begin(), seen.end(), 0.0f) && ours.kind >= 0) seaKind = ours.kind;
         float open[3];  // 3.0.27-beta.51
         std::vector<std::string> waters;
         addWaterPictures(std::max(seaKind, 0), waters);
@@ -570,7 +577,7 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
                  lowestRow(ours.eyeY, out.h, ours.albedo, anySea ? seaAt : nullptr, known ? open : nullptr, colourAt),
                  ours.eyeY, ask.haze, run);
         finish(out);  // the silhouettes' coverage
-        if (!in3d) evenLastRow(out);  // what the sky pass goes on with under the strip
+        in3d ? softLastRows(out) : evenLastRow(out);  // what the sky pass goes on with under the strip
         stats.drawMs += msSince(d0);
     }
     stats.readMs = kept.readMs;

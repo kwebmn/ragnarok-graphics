@@ -58,5 +58,10 @@ void mirror(Strip& s, int axisX, int axisZ);
 // 3.0.24-beta.60 (R-56R8F6: stripes under Izlude): the lowest row made one colour, its own mean (premultiplied, both
 // layers) - the sky pass goes on with it under the strip, where a varied row drew a curtain of stripes
 void evenLastRow(Strip& s);
+// 3.0.27-beta.58 (moc_fild12's south west: that row, a sea or a land by the way one looks, drew an upright edge under
+// the strip): the last kSoftRows rows softened along - the lowest over a kSoftPart of the round each way, less up
+constexpr int kSoftRows = 16;
+constexpr float kSoftPart = 1.0f / 400.0f;
+void softLastRows(Strip& s);
 
 }  // namespace uagfx::realhz

@@ -124,6 +124,25 @@ private:
 
 }  // namespace
 
+size_t cut(std::vector<Sheet>& sheets, const gnd::Ground& ours, const terrain::Mesh& land, size_t firstChunk,
+           int ring) {
+    if (ours.zoom <= 0.0f) return 0;
+    const std::vector<float> noFrame;  // Drawn keeps it by reference
+    Drawn drawn(ours, land, firstChunk, noFrame, ring);
+    size_t taken = 0;
+    for (Sheet& s : sheets) {
+        if (s.width <= 0 || s.height <= 0 || s.wet.size() != size_t(s.width) * size_t(s.height)) continue;
+        for (int y = 0; y < s.height; ++y)
+            for (int x = 0; x < s.width; ++x) {
+                uint8_t& wet = s.wet[size_t(y) * size_t(s.width) + size_t(x)];
+                int quad = 0;
+                if (!wet || drawn.deepest(s.x0 + x, s.y0 + y, quad) != kNone) continue;
+                wet = 0, ++taken;
+            }
+    }
+    return taken;
+}
+
 size_t grow(std::vector<Sheet>& sheets, const gnd::Ground& ours, const terrain::Mesh& land, size_t firstChunk,
             const std::vector<float>& frame, int ring) {
     if (ours.zoom <= 0.0f || sheets.size() > size_t(std::numeric_limits<int16_t>::max())) return 0;

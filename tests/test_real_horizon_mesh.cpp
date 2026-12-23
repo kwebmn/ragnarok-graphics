@@ -700,15 +700,16 @@ TEST(real_horizon_mesh_the_sea_seen_from_all_over_the_map) {
     std::fill(end.begin(), end.begin() + 20, uint8_t(1));         // another round the first way
     std::fill(end.begin() + 1010, end.end(), uint8_t(1));
     // a field 2000 across, the 3D's end 3200 off its edges: asin(1414 / 4200) - 19.7 degrees, 56 ways
-    const std::vector<uint8_t> seen = seaSeen(end, 1000.0f, 1000.0f, 3200.0f);
+    const std::vector<float> seen = seaSeen(end, 1000.0f, 1000.0f, 3200.0f);
     CHECK_EQ(int(seen.size()), 1024);
     if (seen.size() != 1024) return;
-    CHECK(seen[200] && seen[299] && seen[250]);
-    CHECK(seen[200 - 50] && seen[299 + 50]);
-    CHECK(!seen[200 - 62] && !seen[299 + 62]);
-    CHECK(!seen[600] && !seen[602] && !seen[590]);
-    CHECK(seen[0] && seen[19 + 50] && seen[1010 - 50] && !seen[19 + 62] && !seen[1010 - 62]);
+    CHECK(seen[200] == 0.0f && seen[299] == 0.0f && seen[250] == 0.0f);
+    CHECK(seen[200 - 50] <= 1.0f && seen[299 + 50] <= 1.0f && std::fabs(seen[200 - 28] - 0.5f) < 0.02f);
+    CHECK(seen[200 - 62] > 1.0f && seen[299 + 62] > 1.0f);
+    CHECK(seen[600] > 1.0f && seen[602] > 1.0f && seen[590] > 1.0f);
+    CHECK(seen[0] == 0.0f && seen[19 + 50] <= 1.0f && seen[1010 - 50] <= 1.0f);
+    CHECK(seen[19 + 62] > 1.0f && seen[1010 - 62] > 1.0f);
     CHECK(seaSeen({}, 1000.0f, 1000.0f, 3200.0f).empty());
-    const std::vector<uint8_t> all = seaSeen(std::vector<uint8_t>(1024, 1), 1000.0f, 1000.0f, 3200.0f);
-    CHECK_EQ(int(std::count(all.begin(), all.end(), 1)), 1024);
+    const std::vector<float> all = seaSeen(std::vector<uint8_t>(1024, 1), 1000.0f, 1000.0f, 3200.0f);
+    CHECK_EQ(int(std::count(all.begin(), all.end(), 0.0f)), 1024);
 }

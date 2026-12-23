@@ -479,7 +479,7 @@ Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const gnd::Cell& c = ring.cells[size_t(y) * size_t(w) + size_t(x)];
-            if (c.top < 0) continue;
+            if (c.top < 0 || m.hangs(x, y)) continue;  // 3.0.27-beta.58: no land begins in a hung map
             for (int k = 0; k < 4; ++k) {
                 const int gx = x + (k & 1), gy = y + (k >> 1);  // the four cells at it: from (gx - 1, gy - 1) on
                 const uint8_t* cell = &open[size_t(gy) * size_t(w + 2) + size_t(gx)];
