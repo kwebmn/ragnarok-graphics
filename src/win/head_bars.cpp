@@ -59,12 +59,12 @@ void fill(State& s, uisheet::Content& c) {
     const auto box = [kk](const headbars::Box& b) { return panel::Box{b.x * kk, b.y * kk, b.w * kk, b.h * kk}; };
     for (const Shown& one : s.shown) {
         const headbars::Bars& b = one.bars;
-        c.rect(c.under, box(b.frame), 0, 0x000000, 0.72f);
-        c.rect(c.under, box(b.hpFill), 0, b.hpRgb, 1);
-        if (b.sp.w > 0) c.rect(c.under, box(b.spFill), 0, headbars::kBlue, 1);
+        c.fill(box(b.frame), 0x000000, 0.72f);  // 3.0.27-beta.57: one element for them all (uikit/fills)
+        c.fill(box(b.hpFill), b.hpRgb, 1);
+        if (b.sp.w > 0) c.fill(box(b.spFill), headbars::kBlue, 1);
         const float tw = std::max(1.0f, kk * 0.75f);
         const float top = b.hp.y * kk, bottom = (b.sp.w > 0 ? b.sp.y + b.sp.h : b.hp.y + b.hp.h) * kk;
-        for (const float x : b.ticks) c.rect(c.under, panel::Box{x * kk - tw / 2, top, tw, bottom - top}, 0, 0, 0.55f);
+        for (const float x : b.ticks) c.fill(panel::Box{x * kk - tw / 2, top, tw, bottom - top}, 0, 0.55f);
         if (!b.words.empty()) {
             const panel::Box w = box(b.wordsBox);
             c.words.push_back(uisheet::Word{w.x, w.y, w.w, w.h, 11 * s.scale, w.h, b.words, "#ffffff",

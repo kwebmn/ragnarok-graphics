@@ -11,12 +11,14 @@
 #include "core/ui_theme_css.hpp"
 #include "uikit/doc_sources.hpp"
 #include "uikit/applying.hpp"
+#include "uikit/fills.hpp"
 
 namespace rmlhost {
 namespace {
 
 std::string g_log;
 Work g_work;  // 3.0.21-beta.8: what the frame under way cost
+std::vector<Quad> g_quads;  // 3.0.27-beta.57: and the plain boxes it drew
 std::map<std::string, int> g_loads;  // 3.0.21-beta.14: the textures' loads by source
 std::set<std::string> g_failing;     // and the sources whose loads fail
 
@@ -45,13 +47,15 @@ class Render final : public Rml::RenderInterface {
         Rml::Rectanglei by;
     };
     std::map<Rml::CompiledGeometryHandle, Placed> placed_;  // each geometry as the frame before drew it
+    std::map<Rml::CompiledGeometryHandle, std::vector<Rml::Vertex>> made_;
     Rml::CompiledGeometryHandle next_ = 1;
     bool cut_ = false;
     Rml::Rectanglei by_;
 
 public:
-    Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex>, Rml::Span<const int>) override {
+    Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> v, Rml::Span<const int>) override {
         ++g_work.compiled;
+        made_[next_].assign(v.begin(), v.end());
         return next_++;
     }
     void RenderGeometry(Rml::CompiledGeometryHandle g, Rml::Vector2f t, Rml::TextureHandle) override {
@@ -61,8 +65,19 @@ public:
                           it->second.cut == cut_ && (!cut_ || it->second.by == by_);
         if (!same) ++g_work.moved;
         placed_[g] = Placed{t.x, t.y, cut_, by_};
+        const std::vector<Rml::Vertex>& v = made_[g];
+        for (size_t i = 0; i + 4 <= v.size(); i += 4) {
+            const Rml::ColourbPremultiplied c = v[i].colour;
+            Quad q{1e9f, 1e9f, -1e9f, -1e9f,
+                   unsigned(c.red) << 24 | unsigned(c.green) << 16 | unsigned(c.blue) << 8 | unsigned(c.alpha)};
+            for (size_t k = i; k < i + 4; ++k) {
+                q.x0 = std::min(q.x0, v[k].position.x + t.x), q.x1 = std::max(q.x1, v[k].position.x + t.x);
+                q.y0 = std::min(q.y0, v[k].position.y + t.y), q.y1 = std::max(q.y1, v[k].position.y + t.y);
+            }
+            g_quads.push_back(q);
+        }
     }
-    void ReleaseGeometry(Rml::CompiledGeometryHandle g) override { placed_.erase(g); }
+    void ReleaseGeometry(Rml::CompiledGeometryHandle g) override { placed_.erase(g), made_.erase(g); }
     Rml::TextureHandle LoadTexture(Rml::Vector2i& dimensions, const Rml::String& source) override {
         ++g_loads[source];  // 3.0.21-beta.14: each source's loads counted, the failing ones refused
         if (g_failing.count(source)) {
@@ -79,6 +94,7 @@ public:
 };
 
 const uagfx::uitheme::Theme* g_theme = nullptr;  // 3.0.24-beta.33
+int g_themeReads = 0;
 
 class Files final : public Rml::FileInterface {
     struct Open {
@@ -96,6 +112,7 @@ public:
             return Rml::FileHandle(f);
         }
         if (path != "uaui:theme.rcss") return 0;
+        ++g_themeReads;
         auto* f = new struct Open;
         f->data = g_theme ? uagfx::uitheme::themedCss(*g_theme, uagfx::uitheme::builtInCss())
                           : uagfx::uitheme::builtInCss();
@@ -173,6 +190,7 @@ Rml::Context* context(int w, int h) {
         Rml::SetFontEngineInterface(&g_fonts);
         Rml::SetRenderInterface(&g_render);
         Rml::Initialise();
+        uagfx::uikit::registerFills();
         g_context = Rml::CreateContext("host", Rml::Vector2i(w, h));
     }
     g_context->SetDimensions(Rml::Vector2i(w, h));
@@ -216,6 +234,7 @@ void update() {
 
 Work frame() {
     g_work = Work{};
+    g_quads.clear();
     {
         const uagfx::uikit::Applying applying;
         context()->Update();
@@ -224,6 +243,9 @@ Work frame() {
     return g_work;
 }
 
+const std::vector<Quad>& quads() { return g_quads; }
+
+int themeReads() { return g_themeReads; }
 void failTextures(const std::set<std::string>& sources) { g_failing = sources; }
 int textureLoads(const std::string& source) {
     const auto it = g_loads.find(source);

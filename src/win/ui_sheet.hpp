@@ -10,6 +10,7 @@
 #include "core/ui_theme.hpp"
 #include "core/ui_icons.hpp"
 #include "core/window_panel.hpp"
+#include "uikit/fills.hpp"
 #include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
 
@@ -66,6 +67,8 @@ struct Content {
     float w = 0, h = 0, op = 1;  // op: the whole one's opacity (3.0.18-beta.32: the quiet chat)
     Box glass;  // w 0: none
     Rml::String ground = "#00000000";  // 3.0.18-beta.86: never an empty style value, even before the first fill
+    // 3.0.27-beta.57: the plain boxes that move every frame (fill()) - one element for them all, under everything
+    std::vector<uikit::Fill> fills;
     std::vector<Box> under, over;
     std::vector<Icon> icons;
     std::vector<Word> words;
@@ -96,11 +99,18 @@ struct Content {
         x.bd = rgba(edge, edgeA);
         to.push_back(x);
     }
-    Rml::String rgba(uint32_t rgb, float a) const {
-        char b[16];
+    // a plain box, no corners and no edge, of those that are said anew each frame (the bars over the monsters)
+    void fill(const panel::Box& b, uint32_t rgb, float a) {
+        if (b.w > 0 && b.h > 0) fills.push_back(uikit::Fill{b.x, b.y, b.w, b.h, colour(rgb, a)});
+    }
+    uint32_t colour(uint32_t rgb, float a) const {  // in the theme, 0xrrggbbaa
         a = uitheme::groundAlpha(uitheme::active(group), rgb, a);  // 3.0.24-beta.33: a light ground less see-through
         const int alpha = a <= 0 ? 0 : a >= 1 ? 255 : int(a * 255 + 0.5f);
-        std::snprintf(b, sizeof b, "#%06x%02x", unsigned(uaui::themed(rgb, group) & 0xFFFFFF), alpha);
+        return (uaui::themed(rgb, group) & 0xFFFFFF) << 8 | uint32_t(alpha);
+    }
+    Rml::String rgba(uint32_t rgb, float a) const {
+        char b[16];
+        std::snprintf(b, sizeof b, "#%08x", unsigned(colour(rgb, a)));
         return b;
     }
     Rml::String hex(uint32_t rgb) const {  // 3.0.24-beta.19: a word's colour, in the theme
@@ -185,6 +195,7 @@ public:
 private:
     uaui::Doc doc_;
     Content c_;
+    Rml::String fills_;  // 3.0.27-beta.57: c_.fills as their element reads them (uikit/fills)
     int gen_ = -1;
     std::map<std::string, panel::Picture> made_;
     std::map<std::string, std::string> sources_;

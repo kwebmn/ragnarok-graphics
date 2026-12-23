@@ -2,6 +2,7 @@
 #include <functional>
 #include <set>
 #include <string>
+#include <vector>
 
 #include <RmlUi/Core.h>
 
@@ -25,6 +26,16 @@ struct Work {
     int measured = 0;  // 3.0.21-beta.9: words measured - a layout of the document measures them again
 };
 Work frame();
+// 3.0.27-beta.57: what the last frame() drew in plain boxes, in their order - four vertices of one colour each, where
+// they came on the target; the colour as drawn, premultiplied, #rrggbbaa
+struct Quad {
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    unsigned rgba = 0;
+    bool operator==(const Quad& o) const {
+        return x0 == o.x0 && y0 == o.y0 && x1 == o.x1 && y1 == o.y1 && rgba == o.rgba;
+    }
+};
+const std::vector<Quad>& quads();
 // 3.0.21-beta.14: the textures' loads asked by RmlUi, by source; the sources whose loads fail (none by default)
 void failTextures(const std::set<std::string>& sources);
 int textureLoads(const std::string& source);
@@ -32,6 +43,7 @@ void close(Rml::ElementDocument* doc);
 // 3.0.24-beta.33 (R-8BCJAH «белый интерфейс не читабелен»): the built-in theme served through a theme (core/ui_theme
 // themedCss) for the documents loaded after it; nullptr: as built (dark)
 void theme(const uagfx::uitheme::Theme* t);
+int themeReads();  // 3.0.27-beta.57: how often the library asked for the theme's text
 const std::string& log();  // RmlUi's warnings and errors since the start
 
 }  // namespace rmlhost
