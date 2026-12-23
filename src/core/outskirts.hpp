@@ -37,6 +37,7 @@ constexpr int kChunkCells = 32;
 // 3.0.27-beta.34: a chunk's quads' side in cells by how far off the ground (width x height) its first cell (ox, oy)
 // lies - 1 by it, 2, 4, 8, 16 further; 0 past the ring (none drawn)
 int quadStepOf(int width, int height, int ring, int ox, int oy);
+constexpr int kQuadMost = 16;
 constexpr int kWindow = 6;        // cells round a point of the edge it is smoothed over
 constexpr int kSettle = 60;       // 3.0.20-beta.43: cells off the ground the land's base is the edge's mean by
 // 3.0.24-beta.80 (idea 6): a corner of the next maps' real ground - its height (up along -y), how much it is theirs
@@ -160,7 +161,9 @@ struct BedStats {
 // open cells (no top) reached from outside are the land's too (most maps keep one to three rings of them: a trench of
 // nothing lay between the ground and beta.30's land); a hole the ground closes round stays the map's. A map hung in
 // the sky by its makers (nine tenths of its outer band of cells open: yuno, gonryun) has no land round it at all.
-// sea: seaFrame's of the same map, made with it (one plan for both)
+// sea: seaFrame's of the same map, made with it (one plan for both). 3.0.27-beta.58 (F33): its vertices lie on the
+// cells' corners but those of the water's line on the quads' sides (outskirts.cpp's kShoreAcross) - at its level,
+// between them
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
                     std::vector<float>* sea = nullptr);
 // 3.0.24-beta.83 (the desktop check 29.11, alberta: the map's water dark navy, the sea past it light cyan with a hard
