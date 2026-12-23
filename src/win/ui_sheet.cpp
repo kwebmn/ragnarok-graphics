@@ -19,6 +19,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 <div class="glass" data-if="glass.w > 0" data-style-left="glass.x + 'px'" data-style-top="glass.y + 'px'"
   data-style-width="glass.w + 'px'" data-style-height="glass.h + 'px'" data-style-border-radius="glass.r + 'px'"
   data-style-border-width="glass.e + 'px'" data-style-background-color="ground"></div>
+<ua-fills class="a" data-attr-boxes="fills"></ua-fills>
 <div class="a" data-for="b : under">
  <div data-if="!b.paint" data-attr-class="b.cls" data-style-left="b.x + 'px'" data-style-top="b.y + 'px'"
    data-style-width="b.w + 'px'" data-style-height="b.h + 'px'" data-style-border-radius="b.r + 'px'"
@@ -276,6 +277,7 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
                 m.Bind("op", &c_.op);
                 m.Bind("glass", &c_.glass);
                 m.Bind("ground", &c_.ground);
+                m.Bind("fills", &fills_);
                 m.Bind("under", &c_.under);
                 m.Bind("icons", &c_.icons);
                 m.Bind("over", &c_.over);
@@ -333,6 +335,8 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
         changed("op", c_.op, next.op);
         changed("glass", c_.glass, next.glass);
         changed("ground", c_.ground, next.ground);
+        Rml::String fills = uikit::fillsText(next.fills);
+        changed("fills", fills_, fills);
         changed("under", c_.under, next.under);
         changed("icons", c_.icons, next.icons);
         changed("over", c_.over, next.over);

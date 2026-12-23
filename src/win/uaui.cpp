@@ -36,6 +36,7 @@
 #include "core/window_panel.hpp"
 #include "uikit/applying.hpp"
 #include "uikit/doc_sources.hpp"
+#include "uikit/fills.hpp"
 #include "uikit/ui_check.hpp"
 #include "win/paths.hpp"
 #include "pad/win/game_window.hpp"
@@ -110,6 +111,7 @@ struct Stats {
     int frames = 0, draws = 0, vertices = 0;
     long remeshed = 0;  // 3.0.18-beta.70: geometries meshed anew (the rest reused)
     double update = 0, render = 0, emit = 0, worst = 0;
+    double emitNow = 0;  // 3.0.27-beta.57: the frame under way, its layers together (`frames` counted the layers)
     double ours = 0;  // 3.0.18-beta.161: of `update`, our parts' frames before RmlUi's own (begin to its Update)
     double since = 0;
 };
@@ -1160,6 +1162,7 @@ bool start(State& s) {
         return false;
     }
     Rml::Factory::RegisterElementInstancer("ua-ring", &g_ringInstancer);  // 3.0.18-beta.17
+    ::uagfx::uikit::registerFills();  // 3.0.27-beta.57: <ua-fills>, many plain boxes in one element
     static ShadowInstancer shadow;  // 3.0.18-beta.61
     g_shadow = &shadow;
     Rml::Factory::RegisterDecoratorInstancer("ua-shadow", g_shadow);
@@ -2139,6 +2142,8 @@ void end() {
     s.stats.update += t1 - s.frameStart;
     s.stats.ours += t0 - s.frameStart;
     s.stats.render += t2 - t1;
+    ++s.stats.frames;
+    s.stats.emitNow = 0;
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer) {
@@ -2249,12 +2254,12 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer) {
     const double spent = clockNow() - t0;
     Stats& st = s.stats;
     st.emit += spent;
+    st.emitNow += spent;
     st.draws += draws;
     st.vertices += vertices;
-    ++st.frames;
     const double now = clockNow();
     if (st.since == 0) st.since = now;
-    st.worst = std::max(st.worst, spent);
+    st.worst = std::max(st.worst, st.emitNow);
     if (now - st.since >= 10.0 && st.frames > 0) {
         // 3.0.18-beta.46 (R-4YDWHF: the chat and the hotbar not seen): each document shown - its place, size, opacity,
         // z-index, whether it fades in still, the elements in it
