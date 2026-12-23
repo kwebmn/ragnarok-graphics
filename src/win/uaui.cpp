@@ -1127,11 +1127,14 @@ public:
 };
 Close g_close;
 
-// Every document's style sheets again; the theme's text parsed once a group of windows (3.0.27-beta.57: uikit/restyle)
-void restyleAll(State& s) {
+// Every document's style sheets again; the theme's text parsed once a group of windows (3.0.27-beta.57: uikit/restyle).
+// The milliseconds it took: the log says them
+double restyleAll(State& s) {
+    const double t0 = clockNow();
     std::vector<Rml::ElementDocument*> docs;
     for (Doc* d : s.docs) docs.push_back(d->doc());
     ::uagfx::uikit::restyle(docs);
+    return (clockNow() - t0) * 1000;
 }
 
 bool themeChanged(State& s) {
@@ -1893,16 +1896,18 @@ void themeFrame(State& s, const uitheme::Look& look, bool lookAtFile) {
     }
     uitheme::setActive(s.themes);  // the live kits' colours (core/ui_theme paint) by the same
     ++s.themeSerial;
+    double took = 0;
     if (s.started) {  // 3.0.18-beta.54: the documents' style sheets again, the parts' own colours said again
-        restyleAll(s);
+        took = restyleAll(s);
         uistyle::bump();
     }
     char accent[16] = "the tone's";
     if (look.accent) std::snprintf(accent, sizeof accent, "#%06x", unsigned(look.accent));
-    LOG_INFO("uaui: the theme %s%s, the accent %s%s%s%s%s", look.tone == uitheme::Tone::Light ? "light" : "dark",
-             groups.c_str(), accent, look.winter ? ", winter's frost on the windows ([effects] season_ui)" : "",
+    LOG_INFO("uaui: the theme %s%s, the accent %s%s%s%s%s (%.0f ms)",
+             look.tone == uitheme::Tone::Light ? "light" : "dark", groups.c_str(), accent,
+             look.winter ? ", winter's frost on the windows ([effects] season_ui)" : "",
              text.empty() ? "" : ", the palette's file over it", bad.empty() ? "" : " - a line not understood: ",
-             bad.c_str());
+             bad.c_str(), took);
 }
 
 }  // namespace
@@ -1967,8 +1972,8 @@ void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     if (nowMs - s.themeAt >= 1000) {  // the theme's file read again within a second of a change
         s.themeAt = nowMs;
         if (themeChanged(s)) {
-            restyleAll(s);
-            LOG_INFO("uaui: the theme read again - %s", s.themeFile ? themeFile().c_str() : "built in");
+            const double took = restyleAll(s);
+            LOG_INFO("uaui: the theme read again - %s (%.0f ms)", s.themeFile ? themeFile().c_str() : "built in", took);
         }
     }
     int cx = 0, cy = 0;
