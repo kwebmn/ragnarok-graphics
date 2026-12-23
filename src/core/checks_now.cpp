@@ -8,6 +8,46 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.57 (R-YEHSBF): the monsters' and the party's bars drawn by one element (uikit/fills)
+        {"crowd_bars_light_27b57", "3.0.27-beta.57", "interface.mob_hp",
+         {"The bars over monsters look as before and hardly load the processor",
+          "Смужки над монстрами такі самі, а процесор майже не навантажують",
+          "Полоски над монстрами такие же, а процессор почти не нагружают"},
+         {"«Monsters' HP bars» - «All». Go where there are many monsters and hit a few of them: the bars stand over "
+          "their monsters, their length follows the HP, the ones that hit you have a red frame. In a crowd the game "
+          "runs smoother than before, most of all on a laptop.",
+          "«Смужки HP монстрів» — «Усі». Підіть туди, де багато монстрів, і вдарте кількох: смужки стоять над своїми "
+          "монстрами, довжина йде за HP, у тих, хто вас б'є, червона рамка. У натовпі гра йде плавніше, ніж раніше, "
+          "найбільше на ноутбуці.",
+          "«Полоски HP монстров» — «Все». Пойдите туда, где много монстров, и ударьте нескольких: полоски стоят над "
+          "своими монстрами, длина идёт за HP, у тех, кто вас бьёт, красная рамка. В толпе игра идёт плавнее, чем "
+          "раньше, больше всего на ноутбуке."}},
+        // 3.0.27-beta.57 (R-YEHSBF): the theme's style sheet read once a group of windows (uikit/restyle)
+        {"theme_quick_27b57", "3.0.27-beta.57", "interface.theme",
+         {"A change of the interface's theme does not stop the game",
+          "Зміна теми інтерфейсу не зупиняє гру",
+          "Смена темы интерфейса не останавливает игру"},
+         {"On a map open Alt+O and change «Interface theme» to another and back: the new look comes at once (the "
+          "game stood still for up to two seconds each time, and also when the winter's frost came on the windows or "
+          "went).",
+          "На карті відкрийте Alt+O і змініть «Тему інтерфейсу» на іншу й назад: новий вигляд з'являється одразу "
+          "(гра щоразу завмирала до двох секунд, а також коли на вікнах з'являвся чи зникав зимовий іній).",
+          "На карте откройте Alt+O и смените «Тему интерфейса» на другую и обратно: новый вид появляется сразу (игра "
+          "каждый раз замирала до двух секунд, а также когда на окнах появлялся или исчезал зимний иней)."}},
+        // 3.0.27-beta.57 (F106, TestHD 22.12: yuno_fild07's ring, a wave of water 200 high between two maps' lakes)
+        {"lake_bank_27b57", "3.0.27-beta.57", "view3d.near_maps",
+         {"Two lakes at different heights are parted by a bank, not joined by a wall of water",
+          "Озера на різній висоті розділяє берег, а не з'єднує стіна води",
+          "Озёра на разной высоте разделяет берег, а не соединяет стена воды"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp yuno_fild07 100 27, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look south: the upper lake ends at a bank, the lower water lies at its foot (the water "
+          "went down there in a blue wall).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp yuno_fild07 100 27, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на південь: верхнє озеро закінчується берегом, нижня вода лежить біля його "
+          "підніжжя (вода спускалася там синьою стіною).",
+          "3D-режим, «Соседние карты рядом» включены. @warp yuno_fild07 100 27, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на юг: верхнее озеро кончается берегом, нижняя вода лежит у его подножия (вода "
+          "спускалась там синей стеной)."}},
         // 3.0.27-beta.56 (F116, F117, TestHD 23.12): a wall's pieces each moved as a whole with their ground - in steps
         {"walls_on_slopes_27b56", "3.0.27-beta.56", "view3d.near_maps",
          {"The next maps' walls, fences and wooden walks go along a slope without steps",
