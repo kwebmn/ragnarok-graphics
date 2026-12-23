@@ -61,11 +61,10 @@ bool TextureLevels::mergeFull(const Rect& r, std::vector<uint32_t>& argb) const 
     if (full_.empty() || !clipRect(fullRect_, m)) return false;
     const Image& img = images_[0];
     const size_t w0 = size_t(img.width());
-    for (int y = m.top; y < m.bottom; ++y)
-        for (int x = m.left; x < m.right; ++x) {
-            uint32_t& t = argb[size_t(y - r.top) * size_t(r.width()) + size_t(x - r.left)];
-            t = full_colour::merge(img.format(), img.pixel(x, y), t, full_[size_t(y) * w0 + size_t(x)]);
-        }
+    for (int y = m.top; y < m.bottom; ++y)  // 3.0.27-beta.56: a row at a time
+        full_colour::mergeRow(img.format(), img.row(y) + 2 * m.left,
+                              argb.data() + size_t(y - r.top) * size_t(r.width()) + size_t(m.left - r.left),
+                              full_.data() + size_t(y) * w0 + size_t(m.left), m.width());
     return true;
 }
 

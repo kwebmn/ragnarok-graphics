@@ -1,8 +1,30 @@
 #include "core/full_colour.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 namespace uagfx::full_colour {
+namespace {
+
+inline uint32_t mergeOne(PixelFormat f, uint32_t raw, uint32_t argb, uint32_t full) {
+    if ((argb >> 24) == 0) return argb;  // keyed away: as the game has it
+    const uint32_t bits = f == PixelFormat::X1R5G5B5 ? 0x7FFFu : 0xFFFFu;
+    if ((fromArgb8(f, full) & bits) != (raw & bits)) return argb;  // written again since
+    if (f == PixelFormat::A4R4G4B4) return full;
+    return (argb & 0xFF000000u) | (full & 0x00FFFFFFu);
+}
+
+// The row's loop for one format, known when compiled (as pixel.cpp's rows).
+template <PixelFormat F>
+void mergeRowOf(const uint8_t* raw, uint32_t* argb, const uint32_t* full, int count) {
+    for (int i = 0; i < count; ++i) {
+        uint16_t texel;
+        std::memcpy(&texel, raw + 2 * i, 2);
+        argb[i] = mergeOne(F, texel, argb[i], full[i]);
+    }
+}
+
+}  // namespace
 
 bool shortFormat(PixelFormat f) {
     return f == PixelFormat::R5G6B5 || f == PixelFormat::X1R5G5B5 || f == PixelFormat::A1R5G5B5 ||
@@ -31,12 +53,16 @@ void texelsOf(const uint32_t* picture, int pitch, const Write& at, std::vector<u
     }
 }
 
-uint32_t merge(PixelFormat f, uint32_t raw, uint32_t argb, uint32_t full) {
-    if ((argb >> 24) == 0) return argb;  // keyed away: as the game has it
-    const uint32_t bits = f == PixelFormat::X1R5G5B5 ? 0x7FFFu : 0xFFFFu;
-    if ((fromArgb8(f, full) & bits) != (raw & bits)) return argb;  // written again since
-    if (f == PixelFormat::A4R4G4B4) return full;
-    return (argb & 0xFF000000u) | (full & 0x00FFFFFFu);
+uint32_t merge(PixelFormat f, uint32_t raw, uint32_t argb, uint32_t full) { return mergeOne(f, raw, argb, full); }
+
+void mergeRow(PixelFormat f, const uint8_t* raw, uint32_t* argb, const uint32_t* full, int count) {
+    switch (f) {
+        case PixelFormat::R5G6B5: return mergeRowOf<PixelFormat::R5G6B5>(raw, argb, full, count);
+        case PixelFormat::X1R5G5B5: return mergeRowOf<PixelFormat::X1R5G5B5>(raw, argb, full, count);
+        case PixelFormat::A1R5G5B5: return mergeRowOf<PixelFormat::A1R5G5B5>(raw, argb, full, count);
+        case PixelFormat::A4R4G4B4: return mergeRowOf<PixelFormat::A4R4G4B4>(raw, argb, full, count);
+        default: return;  // no 16-bit format: its texels are full already
+    }
 }
 
 uint32_t mergeMip(PixelFormat f, uint32_t argb, uint32_t full) {
