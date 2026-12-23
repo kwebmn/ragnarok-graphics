@@ -43,6 +43,27 @@ Which whichLog(const std::string& start, const std::string& now, const std::stri
     return firstLine(prev) == start ? Which::Previous : Which::None;
 }
 
+unsigned long processOf(const std::string& line) {
+    static const std::string kWord = "(process ";
+    const size_t at = line.rfind(kWord);  // the last: the folder's name may hold one
+    if (at == std::string::npos) return 0;
+    unsigned long n = 0;
+    size_t i = at + kWord.size();
+    for (; i < line.size() && line[i] >= '0' && line[i] <= '9'; ++i)
+        n = n * 10 + static_cast<unsigned long>(line[i] - '0');
+    return i < line.size() && line[i] == ')' ? n : 0;
+}
+
+Which whichLog(unsigned long process, const std::string& start, const std::string& now, const std::string& nowPart,
+               const std::string& prev) {
+    const unsigned long current = processOf(firstLine(now)), aside = processOf(firstLine(nowPart));
+    const unsigned long before = processOf(firstLine(prev));
+    if (process && (current == process || aside == process)) return Which::Now;
+    if (process && before == process) return Which::Previous;
+    // another process's log: not the watched game's, whatever line was noted at the start
+    return current || aside ? Which::None : whichLog(start, now, nowPart, prev);
+}
+
 std::string folderOf(const std::string& path) {
     const size_t slash = path.find_last_of('\\');
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
