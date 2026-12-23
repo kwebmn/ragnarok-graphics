@@ -213,6 +213,16 @@ constexpr int kStitchLanding = 16;
 // it; fixed: pieces left as they are (hung in the sky: their edges no seam). moved (when given): each merged cell's
 // change of its mean height added (+y down). Returns the corners moved
 constexpr int kBetween = 16;
+// 3.0.27-beta.57 (F106; from yuno_fild07 on TestHD 22.12 a light still wave 200 high over the lake where ein_fild07
+// and yuno_fild11 meet: both beds eased under the lower water, the higher one's surface led down over them, 12.6 a
+// cell): where two neighbours' waters stand further than this apart land parts them - all along where the higher one
+// comes to the seam its bed up to a bank kBankOver over it (to the middle of the two grounds where that is higher
+// still), the lower map's ground up to that, its water at the foot, each at its own level. Less apart one surface
+// goes down from the one to the other over kBorderMost cells, 6 a cell at the steepest: looked at both ways, rivers
+// 68-98 apart run down as rapids and would be dammed, a sea 34-92 apart (Geffen's, Izlude's, moc_fild17|18, Hugel's
+// in hu_fild05's ring) shows it little and would get a straight dyke across. Of the 226 pairs of theirs on the 180
+// rings ten are further apart, 119 to 256: yuno_fild07's and ein_fild06's lakes, streams' ends on eight more
+constexpr float kWatersApart = 100.0f, kBankOver = 4.0f;
 size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const std::vector<uint8_t>& fixed,
                    std::vector<float>* moved = nullptr);
 // The merged ground with this map's own cells taken away (no top, no walls): the ring alone
