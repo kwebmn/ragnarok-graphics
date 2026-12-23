@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/horizon.hpp"
+#include "core/real_horizon_mesh.hpp"
 #include "core/horizon_terrain.hpp"
 #include "test.hpp"
 
@@ -429,17 +430,41 @@ TEST(horizon_sea_under_its_horizon) {
 // 3.0.27-beta.58 (moc_fild12, louyang looking over the sea from above: a paler band between the end of the drawn sea
 // and the sky): the painted sea mirrors the sky as the drawn one does - the steeper the look the less of it, and the
 // sky as high over the horizon as the look goes under it
+// 3.0.27-beta.59 (F135; lou_fild01, Alberta from above, TestHD 23.12: the painted sea a dark band past the end of the
+// drawn one, 8-25 of 255 darker): by the drawn one's own numbers (water_ps) - its share by [effects] water_reflections,
+// not cut at 0.55, the body half the water's picture, and the sky with its clouds and the sun's halo, not a bare one
 TEST(horizon_the_far_sea_mirrors_as_the_drawn) {
-    const auto share = [](float down, float is) { return std::fabs(horizon::seaMirror(down) - is) < 0.002f; };
-    CHECK(share(0.0f, 0.55f) && share(0.1f, 0.55f) && share(-0.3f, 0.55f));  // its waves keep it from a whole mirror
-    CHECK(share(0.1874f, 0.4575f) && share(1.0f, 0.16f));
-    for (float d = 0.0f; d < 0.99f; d += 0.01f) CHECK(horizon::seaMirror(d + 0.01f) <= horizon::seaMirror(d) + 1e-6f);
+    const auto share = [](float down, float reflections, float is) {
+        return std::fabs(horizon::seaMirror(down, reflections) - is) < 0.002f;
+    };
+    CHECK(share(0.0f, 0.5f, 1.0f) && share(0.1f, 0.5f, 0.656f) && share(-0.3f, 0.5f, 1.0f));
+    CHECK(share(0.1874f, 0.5f, 0.4575f) && share(1.0f, 0.5f, 0.16f));
+    CHECK(share(0.1f, 0.0f, 0.5987f) && share(0.1f, 1.0f, 0.7133f) && share(1.0f, 0.0f, 0.02f));
+    for (float d = 0.0f; d < 0.99f; d += 0.01f)
+        CHECK(horizon::seaMirror(d + 0.01f, 0.5f) <= horizon::seaMirror(d, 0.5f) + 1e-6f);
     std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    const size_t from = text.find("float3 skyPanorama("), to = text.find("float3 skyAlong(");
-    CHECK(from != std::string::npos && to != std::string::npos && from < to);
-    if (from >= to) return;
-    const std::string panorama = text.substr(from, to - from);
-    CHECK(panorama.find("float mirror = min(0.16 + 0.84 * pow(1.0 - down, 5.0), 0.55);") != std::string::npos);
-    CHECK(panorama.find("smoothstep(-0.03, 0.55, down)") != std::string::npos);
+    const auto part = [&text](const char* begin, const char* end) {
+        const size_t from = text.find(begin), to = from == std::string::npos ? from : text.find(end, from + 1);
+        CHECK(from != std::string::npos && to != std::string::npos);
+        return from != std::string::npos && to != std::string::npos ? text.substr(from, to - from) : std::string();
+    };
+    const auto has = [](const std::string& where, const char* what) { return where.find(what) != std::string::npos; };
+    const std::string drawn = part("float4 water(WaterIn i)", "\n}\n");
+    const std::string panorama = part("float3 skyPanorama(", "\n}\n");
+    const std::string fill = part("float4 sky3d_ps(", "\n}\n");
+    // the share, one formula in both
+    CHECK(has(drawn, "float f0r = lerp(0.02, 0.3, twinX);") && has(panorama, "float f0r = lerp(0.02, 0.3, seaShare);"));
+    CHECK(has(drawn, "float fresnel = f0r + (1.0 - f0r) * pow(1.0 - ndv, 5.0);"));
+    CHECK(has(panorama, "float mirror = f0r + (1.0 - f0r) * pow(1.0 - saturate(dir.y), 5.0);"));
+    // the body of deep water: 0.45 of its picture, then a tenth of it over that (core realhz::waterBody undone)
+    CHECK(has(drawn, "tint * 0.45, absorb)") && has(drawn, "body = lerp(body, tint, 0.1);"));
+    CHECK(has(panorama, "pow(max(albedo / 0.16, 0.0), 1.0 / 2.2) * 0.505"));
+    const float one[3] = {1.0f, 1.0f, 1.0f};
+    float texel[3];
+    realhz::waterBody(one, texel);
+    CHECK(std::fabs(texel[0] - 0.16f) < 1e-6f);
+    // the sky it mirrors: the open sky's along the way back up, as the drawn one's (reflect by a flat face)
+    CHECK(has(panorama, "mirrored * 0.92, mirror)"));
+    CHECK(has(fill, "skyOpen(float3(dir.x, -dir.y, dir.z)"));
 }

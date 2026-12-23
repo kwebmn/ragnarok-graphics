@@ -901,6 +901,12 @@ TEST(view3d_far_ranges_by_the_map) {
     CHECK_EQ(view3d::skyParts(true, false, true, Ranges::Dunes), 5 + 16 + 32);
     CHECK_EQ(view3d::skyParts(false, false, false, Ranges::Snow), 16 + 64);
     CHECK_EQ(view3d::skyParts(false, false, false, Ranges::Low), 16 + 96);
+    // 3.0.27-beta.59 (F135): the water's sky with the land painted on the horizon in the ranges' place - none of them
+    // mirrored in the sea, the other parts as they were
+    CHECK_EQ(view3d::withoutRanges(view3d::skyParts(true, false, true, Ranges::Dunes, true)), 5 + 256);
+    CHECK_EQ(view3d::withoutRanges(view3d::skyParts(true, true, true, Ranges::Low) | view3d::winterPart(1.0f)),
+             7 | view3d::winterPart(1.0f));
+    CHECK_EQ(view3d::withoutRanges(view3d::kPanoramaPart | 3), view3d::kPanoramaPart | 3);
     // the maps hung in the sky by their names (where the ground's file is not read to tell)
     CHECK(view3d::hungMap("yuno"));
     CHECK(view3d::hungMap("gonryun"));

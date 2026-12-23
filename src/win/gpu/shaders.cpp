@@ -1679,8 +1679,10 @@ float3 skyZenith(float night, float winter) {
     return lerp(lerp(float3(0.30, 0.52, 0.86), float3(0.50, 0.62, 0.78), winter * 0.7), float3(0.015, 0.025, 0.07),
                 night);
 }
+// 3.0.27-beta.59: `mirrored` the open sky the painted sea has over it along dir (skyOpen by the way back up; the
+// haze's passes: its bare colours), `seaShare` [effects] water_reflections
 float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves,
-                   float dip, float winter) {
+                   float dip, float winter, float3 mirrored, float seaShare) {
     float rise = -dir.y + dip;
     float v = (hzRiseHigh - rise) / (hzRiseHigh - hzRiseLow);
     if (fade <= 0.0 || v < 0.0) return sky;
@@ -1728,16 +1730,14 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float3 land = pow(saturate(albedo * relief), 1.0 / 2.2);
     // 3.0.22-beta.16 (R-PTSZNW «горы в небе»): hazed into the air a shade darker and bluer than the sky at the horizon
     // (core horizon::airOf) - into the sky's own colour the land's feet were lost in it, its peaks hung in the sky
-    // the sea's texels (core realhz::waterBody) are half its picture as the day's light shows it; the sky's its sheen
-    float3 daySun, dayAmbient;
-    hzLightAt(0.0, daySun, dayAmbient);
     // 3.0.27-beta.58 (moc_fild12, louyang from above: a paler band between the end of the drawn sea and the sky): the
-    // steeper the look the less of it, and the sky as high over the horizon as the look goes under it, as the drawn
-    // one's (core horizon::seaMirror)
-    float down = saturate(dir.y);
-    float mirror = min(0.16 + 0.84 * pow(1.0 - down, 5.0), 0.55);
-    float3 mirrored = lerp(sky, skyZenith(night, winter), smoothstep(-0.03, 0.55, down)) * 0.92;
-    float3 water = lerp(hzDisplay(albedo * (dayAmbient + daySun * 0.88)), mirrored, mirror);
+    // steeper the look the less of the sky in it, as in the drawn one. 3.0.27-beta.59 (F135; lou_fild01, Alberta from
+    // above: a dark band past the drawn sea's end, 8-25 of 255 darker): by the drawn one's own numbers (water()'s
+    // deep water by a flat face: core horizon::seaMirror) and the same sky, its clouds and the sun's halo in it - half
+    // the water's picture (its texels core realhz::waterBody's) under the open sky along the way back up
+    float f0r = lerp(0.02, 0.3, seaShare);
+    float mirror = f0r + (1.0 - f0r) * pow(1.0 - saturate(dir.y), 5.0);
+    float3 water = lerp(pow(max(albedo / 0.16, 0.0), 1.0 / 2.2) * 0.505, mirrored * 0.92, mirror);
     water = lerp(water, dot(water, float3(0.299, 0.587, 0.114)) * float3(0.92, 0.96, 1.0), 0.45 * winter);
     float3 own = nightOf(lerp(land, water, sea), float3(asfloat(stage0.x), asfloat(stage0.y), asfloat(stage1.x)),
                          uiPixels.w, float3(holeH, holeZ, holeG), holeUy, 0.0, footprint, twinH, 0.0, 1.0,
@@ -1746,9 +1746,10 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     return lerp(sky, shown, cover * fade);
 }
 
-float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, float parts, float fade, float dip) {
+// The open sky along dir: its colours, the glow, the clouds, the stars, the sun and the moon - without what stands
+// along the horizon (skyOver)
+float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, uint has) {
     float rise = -dir.y;  // the world's y points down
-    uint has = uint(parts + 0.5);
     // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 17; view3d::winterPart): the winter's sky - paler,
     // its clouds greyer and more, its dawn and dusk pink, the panorama's land under snow
     float winter = float((has >> 9) & 15u) / 15.0;
@@ -1849,7 +1850,14 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
     cloud = lerp(cloud, horizon * 0.45, night * 0.85);
     // the moon's rim
     if ((has & 2u) != 0u && sunKnown) cloud += float3(0.16, 0.18, 0.26) * (pow(moonUp, 10.0) * night);
-    float3 whole = lerp(sky, cloud, cover * 0.85);
+    return lerp(sky, cloud, cover * 0.85);
+}
+
+// `whole`, the open sky along dir, behind the ranges or the land painted on the horizon; `mirrored`, `seaShare`:
+// skyPanorama's
+float3 skyOver(float3 whole, float3 dir, float3 horizon, float night, float3 toSun, uint has, float fade, float dip,
+               float3 mirrored, float seaShare) {
+    float rise = -dir.y;
     // 3.0.20-beta.72: the far ranges before it all, along the horizon alone (their highest crest 0.107 up)
     float3 shown = whole;
     [branch] if ((has & 16u) != 0u && rise > -0.01 && rise < 0.13)
@@ -1858,8 +1866,19 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
     // fades in
     [branch] if ((has & 128u) != 0u)
         shown = skyPanorama(lerp(shown, whole, fade), dir, horizon, night, toSun, fade, (has & 256u) != 0u, dip,
-                            winter);
+                            float((has >> 9) & 15u) / 15.0, mirrored, seaShare);
     return shown;
+}
+
+// 3.0.27-beta.59: the bare sky over the horizon as high as dir goes under it - no clouds (what far things fade into)
+float3 skyBare(float3 dir, float3 horizon, float night, uint has) {
+    return lerp(horizon, skyZenith(night, float((has >> 9) & 15u) / 15.0), smoothstep(-0.03, 0.55, saturate(dir.y)));
+}
+
+float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, float parts, float fade, float dip) {
+    uint has = uint(parts + 0.5);
+    return skyOver(skyOpen(dir, horizon, night, toSun, t, has), dir, horizon, night, toSun, has, fade, dip,
+                   skyBare(dir, horizon, night, has), 0.5);
 }
 
 // 3.0.24-beta.43: `lean` a weak card's (water_ps's bit 64) - fewer, longer steps
@@ -3540,8 +3559,15 @@ float4 sky3d_ps(PresentOut i) : SV_Target {
     // 3.0.20-beta.32: shared with the water's reflection; 3.0.20-beta.49: uiPixels.z the sky's parts;
     // 3.0.22-beta.11: holeX the horizon panorama's fade; 3.0.22-beta.19: the game's fog over its horizon;
     // 3.0.24-beta.82: holeY the bent land's horizon under the eye's level (the panorama that far down)
-    return float4(
-        gameFogOver(skyAlong(dir, horizon, night, sourceClamp.xyz, sharpen, uiPixels.z, holeX, holeY), -dir.y), 1.0);
+    uint has = uint(uiPixels.z + 0.5);
+    float3 whole = skyOpen(dir, horizon, night, sourceClamp.xyz, sharpen, has);
+    // 3.0.27-beta.59 (F135): the sky the sea painted on the horizon mirrors - its clouds and the sun's halo as in the
+    // drawn sea up to it; holeF [effects] water_reflections
+    float3 mirrored = whole;
+    [branch] if ((has & 128u) != 0u && dir.y > 0.0)
+        mirrored = skyOpen(float3(dir.x, -dir.y, dir.z), horizon, night, sourceClamp.xyz, sharpen, has);
+    return float4(gameFogOver(skyOver(whole, dir, horizon, night, sourceClamp.xyz, has, holeX, holeY, mirrored, holeF),
+                              -dir.y), 1.0);
 }
 
 // 0.82, the skills' sparks (torches.cpp applyEmbers), added on: about each place a skill burns or shines (t1, two

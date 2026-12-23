@@ -1243,6 +1243,7 @@ struct Renderer::Impl {
     // 3.0.20-beta.72: the open sky's parts for skyAlong - the stars, the moon, the dawn's glow and the far ranges
     // along the horizon with their kind by the map (view3d::skyParts, rangesFor)
     int skyPartsNow() const;
+    int waterSkyParts() const;  // 3.0.27-beta.59: those the water mirrors
     // 3.0.19-beta.32 (the concept's decision 4, core/cave_vault): a dungeon's vault for the 3D sky - its heights a
     // texture (a texel a cell, R32_FLOAT, sky3d_ps's t1) made of the map's ground once its axes are known; kNoSrv none
     UINT vaultTexture();

@@ -1903,7 +1903,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             // 3.0.20-beta.32: the sky it reflects (draw.cpp's)
             c.hole[0] = night;
             // 3.0.20-beta.49: 1 under the open sky, and the sky's parts (stars, the moon, the dawn's glow)
-            c.hole[1] = outdoors_ ? 1.0f + float(skyPartsNow()) : 0.0f;  // 3.0.20-beta.72: the far ranges too
+            c.hole[1] = outdoors_ ? 1.0f + float(waterSkyParts()) : 0.0f;  // 3.0.20-beta.72: the far ranges too
             float toSun[3] = {0.0f, 0.0f, 0.0f};
             if (outdoors_ && skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);  // 3.0.22-beta.15
         }
@@ -2397,7 +2397,7 @@ bool Renderer11::drawWaterSky() {
     std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
     c.fogColor[3] = 2.0f;
     c.hole[0] = night;
-    c.hole[1] = 1.0f + float(skyPartsNow());
+    c.hole[1] = 1.0f + float(waterSkyParts());
     float toSun[3] = {0.0f, 0.0f, 0.0f};
     if (skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);
     c.sharpen = waterTime();
@@ -4903,6 +4903,11 @@ int Renderer11::skyPartsNow() const {
            firstStarPartNow();                   // 3.0.25-beta.46: the first star on its evening
 }
 
+int Renderer11::waterSkyParts() const {  // 3.0.27-beta.59 (haze.cpp's): what the water mirrors of it
+    const int parts = skyPartsNow();
+    return horizonShown_ && horizonFade_ >= 0.5f ? view3d::withoutRanges(parts) : parts;
+}
+
 void Renderer11::applySky3d() {  // the haze over what is drawn, at the world's end
     sky3dDone_ = true;
     if (!skyFillDone_) skyPass(true);  // no blended draw this picture: the sky now
@@ -5027,6 +5032,7 @@ void Renderer11::skyPass(bool fill) {
         t0 = horizon_[1].srv;
         c.uiPixels[2] = float(skyPartsNow() | view3d::kPanoramaPart);
         c.hole[0] = horizonFade_;
+        c.hole[7] = float(effects_.waterReflections) / 100.0f;  // 3.0.27-beta.59: its sea's mirror (haze.cpp)
         skyNightTo(c, nightLookNow());  // 3.0.27-beta.52: its land in the light of the time
     }
     worldPass(fill ? sky3dPs_ : sky3dHazePs_, c, false, 1, depthSrv_, t0, t1);
