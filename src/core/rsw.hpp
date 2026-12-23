@@ -24,11 +24,14 @@ struct Effect {
 
 // 2.0: a model the map places (its textures for the pack: core/map_textures.hpp, uaRO Studio's catalog) - its file
 // under data\model\ (cp949 bytes, as the map names it), its place, its turn (degrees about x, y, z) and its scale.
+// 3.0.27-beta.56: and its lean (none in a file; core/ring_stands) - how much further down (+y) each unit off its place
+// along x and along z lies: its upright sides upright still, its level ones a slope
 struct Model {
     std::string file;
     float pos[3] = {0, 0, 0};
     float rot[3] = {0, 0, 0};
     float scale[3] = {1, 1, 1};
+    float lean[2] = {0, 0};
 };
 
 // 3.0.4-beta.7 (the user's idea 6): a sound its makers placed - birds, a brook, waves, the wind: its file under

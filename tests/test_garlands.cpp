@@ -124,6 +124,41 @@ TEST(garlands_plants_by_their_files) {
     CHECK(!garlands::plantModel("\xB0\xB2\xC9\xB0.rsm"));
 }
 
+// 3.0.27-beta.56 (core/ring_stands): the plants themselves - a bridge, a plank, a box, a trunk of wood named by the
+// same letters (나무) not
+TEST(garlands_leaves_by_their_files) {
+    const char* const leaves[] = {
+        // 나무잡초꽃\나뭇잎01
+        "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xB3\xAA\xB9\xB5\xC0\xD9" "01.rsm",
+        // 아인브로크\필드나무01
+        "\xBE\xC6\xC0\xCE\xBA\xEA\xB7\xCE\xC5\xA9\\\xC7\xCA\xB5\xE5\xB3\xAA\xB9\xAB" "01.rsm",
+        // 대만\대만_나무2
+        "\xB4\xEB\xB8\xB8\\\xB4\xEB\xB8\xB8_\xB3\xAA\xB9\xAB" "2.rsm",
+        // 유노\유노_덤블1
+        "\xC0\xAF\xB3\xEB\\\xC0\xAF\xB3\xEB_\xB4\xFD\xBA\xED" "1.rsm",
+        // 라헬\덩쿨02
+        "\xB6\xF3\xC7\xEF\\\xB5\xA2\xC4\xF0" "02.rsm",
+        // 움발라\움발라-나뭇잎3
+        "\xBF\xF2\xB9\xDF\xB6\xF3\\\xBF\xF2\xB9\xDF\xB6\xF3-\xB3\xAA\xB9\xB5\xC0\xD9" "3.rsm",
+    };
+    const char* const wooden[] = {
+        // 움발라\움발라-나무다리2
+        "\xBF\xF2\xB9\xDF\xB6\xF3\\\xBF\xF2\xB9\xDF\xB6\xF3-\xB3\xAA\xB9\xAB\xB4\xD9\xB8\xAE" "2.rsm",
+        // 해변마을\해변가_나무판1
+        "\xC7\xD8\xBA\xAF\xB8\xB6\xC0\xBB\\\xC7\xD8\xBA\xAF\xB0\xA1_\xB3\xAA\xB9\xAB\xC6\xC7" "1.rsm",
+        // 내부소품\나무상자02
+        "\xB3\xBB\xBA\xCE\xBC\xD2\xC7\xB0\\\xB3\xAA\xB9\xAB\xBB\xF3\xC0\xDA" "02.rsm",
+        // 외부소품\나무다리
+        "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0\\\xB3\xAA\xB9\xAB\xB4\xD9\xB8\xAE" ".rsm",
+        // 외부소품\광산_레일01
+        "\xBF\xDC\xBA\xCE\xBC\xD2\xC7\xB0\\\xB1\xA4\xBB\xEA_\xB7\xB9\xC0\xCF" "01.rsm",
+        // 움발라\움발라-큰나무기둥1-1
+        "\xBF\xF2\xB9\xDF\xB6\xF3\\\xBF\xF2\xB9\xDF\xB6\xF3-\xC5\xAB\xB3\xAA\xB9\xAB\xB1\xE2\xB5\xD5" "1-1.rsm",
+    };
+    for (const char* file : leaves) CHECK(garlands::leafModel(file));
+    for (const char* file : wooden) CHECK(!garlands::leafModel(file));
+}
+
 TEST(garlands_along_the_roofs_outline_alone) {
     // a house's roof with a raised part in its middle (a tower's, a dormer's): the raised part's eaves inside the
     // roof's outline seen from above - none there; the outer eaves' alone

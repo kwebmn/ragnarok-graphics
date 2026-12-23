@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.56 (F116, F117, TestHD 23.12): a wall's pieces each moved as a whole with their ground - in steps
+        {"walls_on_slopes_27b56", "3.0.27-beta.56", "view3d.near_maps",
+         {"The next maps' walls, fences and wooden walks go along a slope without steps",
+          "Стіни, огорожі й дерев'яні містки сусідніх карт ідуть схилом без сходинок",
+          "Стены, ограды и деревянные мостки соседних карт идут по склону без ступеней"},
+         {"The 3D view, «Neighbouring maps up close» on; each time Ctrl+Shift+C (the free camera) and Space to fly up. "
+          "@warp ra_fild08 60 34, look south-west: Rachel's wall goes along the slope in one piece. @warp pay_fild07 "
+          "60 349, look north: Payon's fence goes on without steps.",
+          "3D-режим, «Сусідні карти поруч» увімкнено; щоразу Ctrl+Shift+C (вільна камера) і пробілом угору. @warp "
+          "ra_fild08 60 34, подивіться на південний захід: стіна Рахелі йде схилом цілою. @warp pay_fild07 60 349, "
+          "подивіться на північ: огорожа Пайона тягнеться без сходинок.",
+          "3D-режим, «Соседние карты рядом» включены; каждый раз Ctrl+Shift+C (свободная камера) и пробелом вверх. "
+          "@warp ra_fild08 60 34, посмотрите на юго-запад: стена Рахели идёт по склону целой. @warp pay_fild07 60 "
+          "349, посмотрите на север: ограда Пайона тянется без ступеней."}},
         // 3.0.27-beta.55 (F114, TestHD 23.12: a neighbour's models moved with the ground under their middle)
         {"town_walls_whole_27b55", "3.0.27-beta.55", "view3d.near_maps",
          {"The next town's walls and houses are not sunk into the ground",

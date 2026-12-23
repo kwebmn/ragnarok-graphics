@@ -87,6 +87,7 @@ const Word kPlantWords[] = {
     {2, {0xB2, 0xC9}},  // 꽃: a flower (벗꽃 cherry blossom)
     {2, {0xC7, 0xAE}},  // 풀: grass
     {4, {0xB4, 0xFD, 0xBA, 0xD2}},  // 덤불: a bush
+    {4, {0xB4, 0xFD, 0xBA, 0xED}},  // 덤블: the same, as Juno's are named
     {4, {0xB3, 0xD5, 0xC4, 0xF0}},  // 넝쿨: a vine
     {4, {0xB5, 0xA2, 0xC4, 0xF0}},  // 덩쿨: a vine
     {4, {0xB5, 0xA2, 0xB1, 0xBC}},  // 덩굴: a vine
@@ -99,15 +100,28 @@ const Word kPlantWords[] = {
     {6, {0xC4, 0xA7, 0xBF, 0xB1, 0xBC, 0xF6}},  // 침엽수: a conifer
     {6, {0xBC, 0xB1, 0xC0, 0xCE, 0xC0, 0xE5}}};  // 선인장: a cactus
 
-}  // namespace
-
-bool plantModel(const std::string& file) {
-    for (size_t i = 0; i < file.size();) {  // at each letter's start alone
-        for (const Word& w : kPlantWords)
-            if (i + w.size <= file.size() && std::memcmp(file.data() + i, w.bytes, w.size) == 0) return true;
+// a word of theirs in a file's name, at a letter's start alone; `wood` 나무 as a thing's of wood too
+bool named(const std::string& file, bool wood) {
+    for (size_t i = 0; i < file.size();) {
+        for (const Word& w : kPlantWords) {
+            if (i + w.size > file.size() || std::memcmp(file.data() + i, w.bytes, w.size) != 0) continue;
+            const size_t next = i + w.size;  // 나무 and then a letter: a thing of it (나무다리), a digit: a tree (나무01)
+            if (wood || &w != kPlantWords || next >= file.size() || static_cast<unsigned char>(file[next]) < 0x81)
+                return true;
+        }
         i += static_cast<unsigned char>(file[i]) >= 0x81 ? 2 : 1;
     }
     return false;
+}
+
+}  // namespace
+
+bool plantModel(const std::string& file) {
+    return named(file, true);
+}
+
+bool leafModel(const std::string& file) {
+    return named(file, false);
 }
 
 void Finder::reset() {

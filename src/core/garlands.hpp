@@ -47,6 +47,9 @@ struct Icicle {
 // bush, a vine, leaves... - their leaves' lower edges look like eaves (the real towns: Prontera's 24865 bulbs, 17440
 // of them on its trees); none on them
 bool plantModel(const std::string& file);
+// 3.0.27-beta.56 (core/ring_stands): of those a tree, a bush, leaves, flowers themselves - not a thing of wood
+// (나무다리 a wooden bridge, 나무판 a plank: the same letters)
+bool leafModel(const std::string& file);
 
 // the ground's height (y) under x, z; false: not known there (no bulbs)
 using Ground = std::function<bool(float x, float z, float& y)>;
