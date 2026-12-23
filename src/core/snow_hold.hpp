@@ -27,6 +27,7 @@ struct Map {
     float side = 10.0f;                    // a cell's, the world's units
     int landWidth = 0, landHeight = 0;     // the land's cells, kLandCell of the ground's a side; 0: none
     float landX = 0.0f, landY = 0.0f;      // the land's cell the ground's cell 0's first corner lies at
+    int ownWidth = 0, ownHeight = 0;       // our own map's cells round the world's 0 (addWaters); 0: no waters told
     int stride = 0, rows = 0;              // the card's texture: texels a row (the wider of the two), rows
     std::vector<float> texels;             // stride x rows x 4
     bool empty() const { return texels.empty(); }
@@ -50,6 +51,24 @@ Map of(const gnd::Ground& g, const std::vector<uint8_t>& pits, float originX, fl
 // one hold for both. Its curtains and its soft layers none of it
 constexpr int kLandCell = 2;
 void addLand(Map& m, const terrain::Mesh& land, int width, int height);
+// 3.0.27-beta.58 (F125; the census of the 180 maps with neighbours: 2.1 million cells of their dry land lower than
+// our water bare in the winter - near half of all that is seen round Einbroch and Rachel -, 0.7 million of the beds
+// under their higher waters white through them, Geffen 80 thousand): the snow stops at the water that lies at a
+// place, not at our map's all over. The waters past our own map (`width` x `height` cells) as they are drawn -
+// `water`'s chunks from `firstChunk`, the sea's `frame` (outskirts::seaFrame's triangles) - into a map with its land:
+// under the land's cells two of them a texel across and down, each the line of the highest water at its middle (a
+// corner of its four of the ground's: a water on any of them has it), kNoWater where none lies. No level is carried
+// past a shore: the ground beyond the cells its water lies on is over the soft unit nearly everywhere (carried on
+// over it more cells are wrong, more hard edges, not fewer). The land's cells with water given
+constexpr float kNoWater = 1e9f;  // the line where none lies: far below (water::snowWaterLine's)
+size_t addWaters(Map& m, const terrain::Mesh& water, size_t firstChunk, const std::vector<float>& frame, int width,
+                 int height);
+// The height the snow stops at at the world's x, z as the shader takes it (snowLine; the snow over it
+// water::snowOverWater): on our own map, and while no waters are told, `ours` - our water's one line, as it was; past
+// it that of the land's cell there, eased to those beside it with water (a water let down from one map's level to
+// another's - Prontera's sea to Izlude's: by one level a cell the snow lay in steps along the shore), kNoWater on a
+// cell with none
+float lineAt(const Map& m, float x, float z, float ours);
 // what the shader reads at the world's x, z (a cell's corners blended as ground_life_ps does): the ground's height,
 // its hold, how much of a pit it is, how far its corners' heights lie apart; with no ground there the land's
 // (3.0.27-beta.53), the pit how near one is; none of either: `ground` false and the pit alone; false: off both grids

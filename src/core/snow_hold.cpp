@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/outskirts.hpp"
+#include "core/water.hpp"
 
 namespace uagfx::snowhold {
 namespace {
@@ -287,6 +288,93 @@ bool at(const Map& m, float x, float z, Place& out) {
     land.pit = out.pit;
     out = land;
     return true;
+}
+
+size_t addWaters(Map& m, const terrain::Mesh& water, size_t firstChunk, const std::vector<float>& frame, int width,
+                 int height) {
+    if (m.landWidth <= 0 || m.landHeight <= 0 || m.ownWidth > 0 || width <= 0 || height <= 0) return 0;
+    const size_t first = size_t(m.rows) * size_t(m.stride);  // their first texel
+    m.rows += (m.landHeight + 1) / 2;
+    m.texels.reserve(size_t(m.rows) * size_t(m.stride) * 4);  // no more: grown by itself it would hold twice its size
+    m.texels.resize(size_t(m.rows) * size_t(m.stride) * 4, kNoWater);
+    m.ownWidth = width, m.ownHeight = height;
+    constexpr float kNear = 1e-3f, kCell = float(kLandCell);
+    size_t told = 0;
+    // a triangle of a water, seen from above: its surface at the middles of the land's cells on it and on its edges,
+    // row by row
+    const auto lay = [&](const float* a, const float* b, const float* c) {
+        const float* v[3] = {a, b, c};
+        float x[3], y[3];  // in the land's cells from the first one's middle
+        for (int k = 0; k < 3; ++k) {
+            x[k] = (v[k][0] / m.side + m.originX) / kCell + m.landX - 0.5f;
+            y[k] = (v[k][2] / m.side + m.originY) / kCell + m.landY - 0.5f;
+        }
+        const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        if (std::fabs(area) < kNear) return;
+        const float rise1 = v[1][1] - v[0][1], rise2 = v[2][1] - v[0][1];
+        const float byX = (rise1 * (y[2] - y[0]) - rise2 * (y[1] - y[0])) / area;
+        const float byY = (rise2 * (x[1] - x[0]) - rise1 * (x[2] - x[0])) / area;
+        const auto [low, high] = std::minmax({y[0], y[1], y[2]});
+        const int j0 = std::max(0, int(std::ceil(low - kNear)));
+        const int j1 = std::min(m.landHeight - 1, int(std::floor(high + kNear)));
+        for (int j = j0; j <= j1; ++j) {
+            const float at = float(j);
+            float from = 1e9f, to = -1e9f;  // where its sides cross the row
+            for (int k = 0; k < 3; ++k) {
+                const int n = (k + 1) % 3;
+                if (std::fabs(y[n] - y[k]) < kNear || at < std::min(y[k], y[n]) - kNear ||
+                    at > std::max(y[k], y[n]) + kNear)
+                    continue;
+                const float side = x[k] + (x[n] - x[k]) * std::clamp((at - y[k]) / (y[n] - y[k]), 0.0f, 1.0f);
+                from = std::min(from, side), to = std::max(to, side);
+            }
+            const int i0 = std::max(0, int(std::ceil(from - kNear)));
+            const int i1 = std::min(m.landWidth - 1, int(std::floor(to + kNear)));
+            const size_t row = first + size_t(j / 2) * size_t(m.stride);
+            for (int i = i0; i <= i1; ++i) {
+                float& line = m.texels[(row + size_t(i / 2)) * 4 + size_t((j & 1) * 2 + (i & 1))];
+                told += line >= kNoWater;
+                const float level = v[0][1] + byX * (float(i) - x[0]) + byY * (at - y[0]);
+                line = std::min(line, water::snowWaterLine(true, level));  // up is -y
+            }
+        }
+    };
+    for (size_t c = firstChunk; c < water.chunks.size(); ++c) {
+        const terrain::Chunk& chunk = water.chunks[c];
+        for (uint32_t k = chunk.firstBatch; k < chunk.firstBatch + chunk.batchCount; ++k) {
+            const terrain::Batch& b = water.batches[k];
+            const terrain::Vertex* v = water.vertices.data() + b.firstVertex;
+            for (uint32_t i = b.firstIndex; i + 2 < b.firstIndex + b.indexCount; i += 3)
+                lay(v[water.indices[i]].pos, v[water.indices[i + 1]].pos, v[water.indices[i + 2]].pos);
+        }
+    }
+    for (size_t t = 0; t + 9 <= frame.size(); t += 9) lay(&frame[t], &frame[t + 3], &frame[t + 6]);
+    return told;
+}
+
+float lineAt(const Map& m, float x, float z, float ours) {
+    const float gx = x / m.side, gy = z / m.side;  // cells from our own map's middle
+    if (m.ownWidth <= 0 ||
+        (std::fabs(gx) * 2.0f <= float(m.ownWidth) && std::fabs(gy) * 2.0f <= float(m.ownHeight)))
+        return ours;
+    // from the land's first cell's middle: the four middles round the place
+    const float ax = (gx + m.originX) / float(kLandCell) + m.landX - 0.5f;
+    const float ay = (gy + m.originY) / float(kLandCell) + m.landY - 0.5f;
+    const int cx = int(std::floor(ax)), cy = int(std::floor(ay));
+    float sum = 0.0f, weigh = 0.0f;
+    bool wet = false;  // the cell it lies in
+    for (int k = 0; k < 4; ++k) {
+        const int i = cx + (k & 1), j = cy + (k >> 1);
+        if (i < 0 || j < 0 || i >= m.landWidth || j >= m.landHeight) continue;
+        const size_t row = size_t(m.height + 1 + m.landHeight + j / 2);
+        const float level = m.texels[(row * size_t(m.stride) + size_t(i / 2)) * 4 + size_t((j & 1) * 2 + (i & 1))];
+        if (level >= kNoWater) continue;
+        const float u = (k & 1) ? ax - float(cx) : 1.0f - (ax - float(cx));
+        const float v = (k >> 1) ? ay - float(cy) : 1.0f - (ay - float(cy));
+        sum += level * u * v, weigh += u * v;
+        wet |= u >= 0.5f && v >= 0.5f;
+    }
+    return wet ? sum / weigh : kNoWater;
 }
 
 Stand standOf(float y, float byCells, bool inside, const Place* drawn) {

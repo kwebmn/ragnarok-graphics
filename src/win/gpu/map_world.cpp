@@ -2834,6 +2834,12 @@ void MapWorld::loop() {
                                                      float(full.height) * 0.5f);
                         snowhold::addLand(hold, own->outskirts, full.width, full.height);  // 3.0.27-beta.53
                         toldHold(merged ? "its neighbours' with it" : "its own");
+                        // 3.0.27-beta.58 (F125): past our map the snow stops at the water of the place, not at ours
+                        const size_t wet = snowhold::addWaters(hold, own->water, own->nearWaterFrom, own->seaFrame,
+                                                               full.width, full.height);
+                        if (hold.ownWidth)
+                            LOG_INFO("snow: %s - past it none under the waters there, each at its own level: over "
+                                     "%zu of the land's cells", name.c_str(), wet);
                     }
                     // 3.0.24-beta.129 ([view3d] one_sea): our water joined into rectangles for the 3D view (lava left
                     // the game's)
