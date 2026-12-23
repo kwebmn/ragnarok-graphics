@@ -1750,6 +1750,33 @@ void MapWorld::loop() {
                             if (!farMaps.empty()) {
                                 const float ourSurface =
                                     w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf("");
+                                // 3.0.27-beta.58 (louyang looking west: gon_fild01's water 52 over the sea past
+                                // lou_fild01, a box standing in it): one that meets none of the ring's by the sea
+                                // past its maps (nearring::seaMeetLift)
+                                std::vector<nearring::Box> seaMaps;
+                                std::vector<float> seaLevels;
+                                seaMaps.push_back({{merged->ox, merged->oy, merged->ox + full.width,
+                                                    merged->oy + full.height},
+                                                   ourSea});
+                                seaLevels.push_back(w.waterLevel);
+                                for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k) {
+                                    seaMaps.push_back({merged->rects[k], nearMaps[k].sea});
+                                    seaLevels.push_back(nearMaps[k].w.waterLevel + nearMaps[k].lift);
+                                }
+                                std::vector<nearring::Merged::Rect> nextRects;  // where the next maps lie
+                                for (const FarMap& fm : farMaps) {
+                                    int fx = 0, fy = 0;
+                                    nearring::firstCellOf(full, {&fm.g, fm.dx, fm.dz, 0.0f}, fx, fy);
+                                    fx += merged->ox, fy += merged->oy;
+                                    nextRects.push_back({fx, fy, fx + fm.g.width, fy + fm.g.height});
+                                }
+                                const auto seaAt = [&](int x, int y) {
+                                    x += merged->ox, y += merged->oy;
+                                    for (const nearring::Merged::Rect& r : nextRects)
+                                        if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return std::nanf("");
+                                    return merged->covers(x, y) ? std::nanf("")
+                                                                : nearring::holeSeaLevel(seaMaps, seaLevels, x, y);
+                                };
                                 std::string metHow;
                                 for (FarMap& fm : farMaps) {
                                     if (!fm.world || !fm.w.waterKnown || fm.w.waterType == 4) continue;
@@ -1757,8 +1784,10 @@ void MapWorld::loop() {
                                     np.water = true, np.waterLevel = fm.w.waterLevel;
                                     size_t meets = 0;
                                     int by = -2;
-                                    const float lift = nearring::waterMeetLift(*merged, ours, np, levels, ourSurface,
-                                                                               nearring::kWaterMeets, &meets, &by);
+                                    float lift = nearring::waterMeetLift(*merged, ours, np, levels, ourSurface,
+                                                                         nearring::kWaterMeets, &meets, &by);
+                                    if (!std::isfinite(lift))
+                                        by = -2, lift = nearring::seaMeetLift(full, np, seaAt, &meets);
                                     if (!std::isfinite(lift) || std::fabs(lift - fm.lift) <= 0.5f) continue;
                                     char line[192];
                                     std::snprintf(line, sizeof line, "%s%s %+.1f -> %+.1f (by %s, %zu cells)",
@@ -1766,13 +1795,14 @@ void MapWorld::loop() {
                                                   double(lift),
                                                   by >= 0 && size_t(by) < nearMaps.size()
                                                       ? nearMaps[size_t(by)].map.c_str()
-                                                      : "ours",
+                                                  : by == -1 ? "ours"
+                                                             : "the sea",
                                                   meets);
                                     metHow += line;
                                     fm.lift = lift;
                                 }
                                 if (!metHow.empty())
-                                    LOG_INFO("near ring: %s - the next maps' water laid at the ring's it meets: %s",
+                                    LOG_INFO("near ring: %s - the next maps' water laid at that it meets: %s",
                                              name.c_str(), metHow.c_str());
                             }
                             // 3.0.24-beta.80 (idea 6): the next maps on our grid - eased by their edges against
@@ -1825,6 +1855,7 @@ void MapWorld::loop() {
                                     // 3.0.24-beta.83: their own water (lava none) - the outskirts' bed dark under it
                                     fp.water = fm.world && fm.w.waterKnown && fm.w.waterType != 4;
                                     fp.waterLevel = fm.w.waterLevel;
+                                    fp.sea = fp.water && nearring::seaMap(fm.g, fm.w.waterLevel);  // 3.0.27-beta.58
                                     fp.left = fm.left.empty() ? nullptr : &fm.left;  // 3.0.27-beta.48
                                     farPieces.push_back(fp);
                                 }
@@ -2327,47 +2358,39 @@ void MapWorld::loop() {
                                 return nearring::ringHeightAt(*merged, x + merged->ox, y + merged->oy,
                                                               ringWaters.surface);
                             };
+                            ring.ringBed = [&merged, &ringWaters](int x, int y) {
+                                return nearring::ringBedAt(*merged, x + merged->ox, y + merged->oy,
+                                                           ringWaters.surface);
+                            };
                             ring.lids = &own->bandCells;  // 3.0.27-beta.53 (F109)
                             // 3.0.27-beta.53 (F107): the land begins in the pictures of the ground as it is drawn
                             ring.shown = nearring::shownOf(*merged, own->fillerCells);
                         }
-                        // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's sea frame at its water's 23 over
-                        // prt_fild07's meadows at 38 - 1.66 million cells of the neighbours under a frame on 74 maps):
-                        // the frame left out over a neighbour keeping its own water - a land's, a sea's at our level;
-                        // a sea's at another kept under it (no step of water at its edge)
-                        std::vector<uint8_t> keepsOwn;
-                        if (merged) {
-                            for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k) {
-                                const NearMap& nm = nearMaps[k];
-                                keepsOwn.push_back(!nm.sea || !(nm.world && nm.w.waterKnown) || !w.waterKnown ||
-                                                   std::fabs(nm.w.waterLevel + nm.lift - w.waterLevel) < 1.0f);
-                            }
-                            ring.ownWater = [&merged, &keepsOwn](int x, int y) {
-                                const int X = x + merged->ox, Y = y + merged->oy;
-                                for (size_t k = 0; k < keepsOwn.size(); ++k) {
-                                    const nearring::Merged::Rect& r = merged->rects[k];
-                                    if (keepsOwn[k] && X >= r.x0 && X < r.x1 && Y >= r.y0 && Y < r.y1)
-                                        return merged->covers(X, Y);  // 3.0.27-beta.47: not its bare edge
-                                }
-                                return false;
+                        // 3.0.27-beta.58 (F119): the waters over the ring's cells - the sea past them goes from the
+                        // level of each sea to the next one's, a bank up out of a lower river; each neighbour keeps
+                        // its own water (3.0.24-beta.73, prontera's sea frame over prt_fild07's meadows: a land's
+                        // alone, a sea's at our level; a sea's at another lay under the frame)
+                        outskirts::SeaStats seaStats;
+                        if (merged)
+                            ring.ringWater = [&merged, &ringWaters, &nearMaps](int x, int y, int k, bool& sea) {
+                                int of = -2;
+                                const float at = ringwater::surfaceAt(*merged, ringWaters.surface, x + merged->ox,
+                                                                      y + merged->oy, k, of);
+                                sea = of >= 0 && size_t(of) < nearMaps.size() && nearMaps[size_t(of)].sea;
+                                return at;
                             };
-                        }
+                        ring.seaStats = &seaStats;
                         // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «если дыра листа рядом с морской картой,
                         // рисовать там море, а не землю»; the full check: south of Alberta a flat green slab over the
                         // sea): a hole by a sea's map (ours or a neighbour) sea - the land sunk to the bed, our frame
-                        // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie - our sea's frame left out
-                        // over it where it is wholly theirs (a land's lifted by medians lies under a sea's map's water:
-                        // the near ring's rule of .73 for them too), kept over their edges eased to it
-                        if (farGround) {
+                        // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie - the sea's frame left out
+                        // over it where it is wholly theirs or under their water (3.0.27-beta.58), kept over their
+                        // edges eased to it
+                        if (farGround)
                             ring.farGround = [&farGround](int x, int y, outskirts::FarPoint& p) {
                                 p = farGround->at(x, y);
                                 return p.share > 0.0f;
                             };
-                            const std::function<bool(int, int)> nearOwn = ring.ownWater;
-                            ring.ownWater = [nearOwn, &farGround](int x, int y) {
-                                return (nearOwn && nearOwn(x, y)) || farGround->at(x, y).share > 0.99f;
-                            };
-                        }
                         std::vector<nearring::Box> holeMaps;
                         if (merged) {
                             holeMaps.push_back({{merged->ox, merged->oy, merged->ox + full.width,
@@ -2375,6 +2398,9 @@ void MapWorld::loop() {
                                                 ourSea});
                             for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k)
                                 holeMaps.push_back({merged->rects[k], nearMaps[k].sea});
+                            nearring::hideCorners(holeMaps, [&](int x, int y) {  // 3.0.27-beta.58 (F122)
+                                return std::isfinite(nearring::ringBedAt(*merged, x, y, ringWaters.surface));
+                            });
                             size_t seas = 0;
                             for (const nearring::Box& b : holeMaps) seas += b.sea ? 1 : 0;
                             if (seas && w.waterKnown) {
@@ -2585,9 +2611,16 @@ void MapWorld::loop() {
                         }
                         ring.normals = &own->cornerNormals;  // 3.0.27-beta.47: its smooth hills' light from ours on
                         outskirts::BedStats bed;  // 3.0.25-beta.33 (hugel's rim): for the log
-                        ring.bedStats = &bed;
+                        ring.bedStats = &bed, ring.end = &own->end;
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
-                        ring.bedStats = nullptr;
+                        ring.bedStats = nullptr, ring.seaStats = nullptr, ring.end = nullptr;
+                        if (seaStats.held || seaStats.mouths || seaStats.low)  // 3.0.27-beta.58
+                            LOG_INFO("near ring: %s - the sea past the edges from %.1f to %.1f (ours %.1f): held at "
+                                     "%zu corners by the seas it meets, at %zu by other waters, at %zu by shores a "
+                                     "little lower; %zu corners of the edges further under it, a bank by them",
+                                     name.c_str(), double(seaStats.highest), double(seaStats.lowest),
+                                     double(w.waterLevel), seaStats.held, seaStats.mouths, seaStats.shores,
+                                     seaStats.low);
                         ring.farTile = nullptr;  // its pictures and sources this block's alone
                         ring.light = nullptr, ring.ringColour = nullptr, ring.normals = nullptr;
                         if (farGround && farTexturesWanted)
@@ -2814,7 +2847,7 @@ void MapWorld::loop() {
                         // 3.0.24-beta.132 (the owner: «и учти чтобы корабли не врезались»): the models standing in
                         // it kept off too (the near ring's piers, rocks, moored ships)
                         own->sea = vessels::seaOf(own->outskirts, own->seaFrame, full.width, full.height, full.zoom,
-                                                  w.waterLevel, &own->models);
+                                                  &own->models);
                         std::vector<uint8_t> keepOff(full.cells.size(), 0);
                         std::vector<uint8_t> gatBytes;
                         if (readGame("data\\" + name + ".gat", gatBytes)) {

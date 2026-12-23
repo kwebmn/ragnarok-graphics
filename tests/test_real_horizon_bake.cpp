@@ -494,6 +494,59 @@ TEST(real_horizon_bake_the_world_maps_open_sea) {
     for (const float u : {0.1f, 0.4f, 0.5f, 0.6f, 0.75f}) CHECK(land(at(s, u, -0.012f)));
 }
 
+// 3.0.27-beta.58 (yuno_fild01 looking north east to south east: between the end of the drawn sea and the painted one a
+// brown band - the drawn one 145 lower out there than our lake, the strip's lowest rows seen over it): with the near
+// ring in 3D what lies in under the strip's far land is, whichever way one looks, what there is where the land drawn in
+// 3D ends, down to the lowest row, with which the sky pass goes on - no land for a sea there, no one mean of the round
+TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
+    World w = world();
+    // alb2trea's tile, the open sea east and south of it; a land's map on it east, two on the mainland west
+    w.sheet.w = 1396, w.sheet.h = 1009;
+    w.sheet.world = {{"here", 1101, 907, 58, 58},
+                     {"east_fild01", 1159, 907, 58, 58},
+                     {"north_fild02", 1043, 907, 58, 58},
+                     {"far_fild03", 985, 907, 58, 58}};
+    w.files["data\\north_fild02.gnd"] = gndOf(100, 100, 0.0f, "r.bmp");  // no blue land by the sea
+    w.files["data\\far_fild03.gnd"] = gndOf(100, 100, 0.0f, "r.bmp");
+    BakeAsk a = askOf();
+    a.nearCut = 2300.0f;
+    Strip s;
+    BakeStats st;
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    CHECK_EQ(st.read, 1);  // the far one; the others in 3D
+    const float lowest = horizon::riseOfRow((float(s.h) - 0.5f) / float(s.h));
+    for (const float rise : {-0.01f, -0.02f, -0.035f, lowest}) {
+        CHECK(sea(at(s, 0.0f, rise)));
+        CHECK(sea(at(s, 0.75f, rise)));
+        const uint8_t* west = at(s, 0.5f, rise);
+        CHECK(west[3] == 255 && std::max(west[0], west[1]) > 2 * west[2]);  // the mainland
+    }
+    int coasts = 0, stripes = 0;  // along the lowest row: two or four coasts, each side of them one smooth colour
+    for (int x = 0; x < s.w; ++x) {
+        const uint8_t *here = at(s, (float(x) + 0.5f) / float(s.w), lowest);
+        const uint8_t *next = at(s, (float((x + 1) % s.w) + 0.5f) / float(s.w), lowest);
+        if (sea(here) != sea(next)) {
+            ++coasts;
+            continue;
+        }
+        for (int k = 0; k < 3; ++k) stripes += std::abs(int(here[k]) - int(next[k])) > 3 ? 1 : 0;
+    }
+    CHECK(coasts == 2 || coasts == 4);
+    CHECK_EQ(stripes, 0);
+    // told what the 3D shows there (outskirts::Options::end), that: the sea north alone, whatever the maps round it are
+    a.end.assign(1024, 0);
+    std::fill(a.end.begin() + 200, a.end.begin() + 312, uint8_t(1));
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    for (const float rise : {-0.02f, -0.035f, lowest}) {
+        CHECK(sea(at(s, 0.25f, rise)));
+        for (const float u : {0.0f, 0.5f, 0.75f}) {
+            const uint8_t* t = at(s, u, rise);
+            CHECK(t[3] == 255 && !sea(t));
+        }
+    }
+    CHECK(sea(at(s, 0.0f, -0.006f)));  // past it as before
+}
+
 // 3.0.27-beta.51 (TestHD 22.12: the drawn sea dark blue, the strip's past it a bright teal band under the sky): the
 // strip's sea in the map's own water's picture's colour - its kind's, one with no pictures of its own the kind modulo 6
 // (as the game reads them) -, a far map's water in its own
@@ -526,6 +579,19 @@ TEST(real_horizon_bake_the_waters_own_colour) {
     w.files["data\\here.rsw"] = rswOf(400.0f, "", 0, 0, 0, 3);
     w.sheet.world = {{"here", 116, 58, 58, 58}, {"east_fild01", 174, 58, 58, 58}};
     CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+    CHECK(near(at(s, 0.0f, -0.006f), 23, 10, 4));
+    // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one past it blue): with the
+    // sea drawn in 3D past that dry map's edges its own water's - the one that sea is drawn with
+    BakeAsk a = askOf();
+    a.nearCut = 2300.0f;
+    a.end.assign(1024, 0);
+    std::fill(a.end.begin(), a.end.begin() + 100, uint8_t(1));
+    w.sheet.world.push_back({"far_fild03", 0, 58, 58, 58});
+    w.files["data\\far_fild03.gnd"] = gndOf(100, 100, 0.0f, "r.bmp");
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    CHECK(near(at(s, 0.0f, -0.035f), 4, 10, 23));
+    std::fill(a.end.begin(), a.end.end(), uint8_t(0));  // none drawn: the nearest sea's map's as before
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
     CHECK(near(at(s, 0.0f, -0.006f), 23, 10, 4));
 }
 

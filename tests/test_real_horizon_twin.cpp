@@ -27,6 +27,12 @@ TEST(real_horizon_twin_strip) {
     }
     CHECK(low > 64);  // the land along most of the horizon
     CHECK_EQ(top, 0);  // nothing at rise 0.35
+    // 3.0.27-beta.58: all of it land in the sun as the real horizon's layers say it (seaPart, litPart)
+    for (size_t at = 0; at < a.light.size(); at += 4) {
+        if (a.land[at + 3] < 252) continue;
+        const float third = float(a.light[at + 2]) / float(a.land[at + 3]);
+        CHECK(seaPart(third) < 0.02f && litPart(third) > 0.98f);
+    }
 }
 
 // 3.0.24-beta.156 (R-GHNBP2, malangdo: «горизонт чтото не такой как надо»): the climate strip's rays marched to their

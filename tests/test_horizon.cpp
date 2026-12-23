@@ -1,4 +1,6 @@
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 
@@ -422,4 +424,22 @@ TEST(horizon_sea_under_its_horizon) {
     const horizon::Hit land =
         horizon::march(horizon::climateOf("Prontera"), 950.0f, horizon::kEyeHeight, flat, rise, 0.0f, 64, pixel);
     CHECK(!land.hit && land.coverage == 0.0f);
+}
+
+// 3.0.27-beta.58 (moc_fild12, louyang looking over the sea from above: a paler band between the end of the drawn sea and
+// the sky): the painted sea mirrors the sky as the drawn one does - the steeper the look the less of it, and the sky as
+// high over the horizon as the look goes under it
+TEST(horizon_the_far_sea_mirrors_as_the_drawn) {
+    const auto share = [](float down, float is) { return std::fabs(horizon::seaMirror(down) - is) < 0.002f; };
+    CHECK(share(0.0f, 0.55f) && share(0.1f, 0.55f) && share(-0.3f, 0.55f));  // its waves keep it from a whole mirror
+    CHECK(share(0.1874f, 0.4575f) && share(1.0f, 0.16f));
+    for (float d = 0.0f; d < 0.99f; d += 0.01f) CHECK(horizon::seaMirror(d + 0.01f) <= horizon::seaMirror(d) + 1e-6f);
+    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const size_t from = text.find("float3 skyPanorama("), to = text.find("float3 skyAlong(");
+    CHECK(from != std::string::npos && to != std::string::npos && from < to);
+    if (from >= to) return;
+    const std::string panorama = text.substr(from, to - from);
+    CHECK(panorama.find("float mirror = min(0.16 + 0.84 * pow(1.0 - down, 5.0), 0.55);") != std::string::npos);
+    CHECK(panorama.find("smoothstep(-0.03, 0.55, down)") != std::string::npos);
 }

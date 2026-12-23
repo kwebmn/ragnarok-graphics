@@ -42,7 +42,11 @@ struct SeaGrid {
     // 3.0.24-beta.132: each open square's distance to the nearest one not (land, the map, past the frame) - chamfer
     // 3-4 in thirds of a square
     std::vector<uint16_t> room;
+    // 3.0.27-beta.58 (F119: the sea past the edges goes from one sea's level to another's): the frame's level at each
+    // square's middle (up along -y), NaN none
+    std::vector<float> level;
     bool openAt(float x, float z) const;   // the file's places (x, z; the map's middle 0)
+    float levelAt(float x, float z) const;  // between the middles of the four squares round it that know it; NaN none
     bool clearAt(float x, float z) const;  // its square and the eight round it open
     float roomAt(float x, float z) const;  // units of open sea round it (to the nearest edge of a square not), 0 none
     size_t openCount() const;
@@ -51,7 +55,7 @@ struct SeaGrid {
 // null) - every square a model's triangle touches that reaches within kMastHeight over the water no sea (a neighbour's
 // pier, a rock, a moored ship); one higher up (a cliff's top, a bridge's deck) none
 constexpr float kMastHeight = 300.0f;  // the galleon's masts 229 and some
-SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom, float level,
+SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom,
               const terrain::Mesh* models = nullptr);
 
 // A ship's voyage: from where it comes out of sight to where it goes out of it, in a straight line kOffLand or more

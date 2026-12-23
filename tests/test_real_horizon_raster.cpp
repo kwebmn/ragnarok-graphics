@@ -2,6 +2,10 @@
 // in today's two layers - its rows by the rise, the seam at u 0/1, the nearer wins, the threads give the same bytes,
 // both layers premultiplied by the coverage
 #include <cmath>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "core/horizon.hpp"
@@ -107,7 +111,7 @@ TEST(real_horizon_raster_premultiplied) {
     const uint8_t* emptyLight = at(s.light, kW / 2, row);
     CHECK(emptyLight[0] == 0 && emptyLight[1] == 0 && emptyLight[2] == 0 && emptyLight[3] == 0);
     const uint8_t* lit = at(s.light, 1, row);
-    CHECK(lit[2] == 255);  // the shadow: lit
+    CHECK(litPart(float(lit[2]) / 255.0f) > 0.99f && seaPart(float(lit[2]) / 255.0f) < 0.01f);  // in the sun, a land
     CHECK(lit[0] < 10);    // the normal toward the eye: x -1 -> 0
 }
 
@@ -191,8 +195,9 @@ TEST(real_horizon_land_ring_in_the_maps_colours) {
     CHECK(brown > 0 && own > 0);
 }
 
-// 3.0.27-beta.51: the sea's texels marked in the light layer - both of their normal's parts 1, no land's normal - for
-// the sky's shader to show them as the drawn sea; the strip turned into the game's world, a mark still
+// 3.0.27-beta.51: the sea's texels marked in the light layer for the sky's shader to show them as the drawn sea; the
+// strip turned into the game's world, a mark still. 3.0.27-beta.58: the mark in the shadow's part (seaPart), the sea
+// level as any flat ground
 TEST(real_horizon_raster_the_seas_mark) {
     const float green[3] = {0.1f, 0.4f, 0.1f}, blue[3] = {0.0f, 0.1f, 0.2f};
     const auto eastIsSea = [](float x, float) { return x > 0.0f ? 1.0f : 0.0f; };
@@ -201,16 +206,48 @@ TEST(real_horizon_raster_the_seas_mark) {
     draw(s, landRing(40.0f, green, 150.0f, 3000.0f, eastIsSea, 38.0f, blue), 0.0f, 0.0f);
     finish(s);
     const int row = rowOf(-0.02f);
-    const auto far = [](const uint8_t* t) {  // its normal's parts' length squared
-        const float x = float(t[0]) / 127.5f - 1.0f, z = float(t[1]) / 127.5f - 1.0f;
-        return x * x + z * z;
-    };
+    const auto third = [&](int x) { return float(at(s.light, x, row)[2]) / 255.0f; };
     CHECK_EQ(int(at(s.land, 2, row)[2]), 51);  // the sea in the colour given
-    CHECK(far(at(s.light, 2, row)) > 1.9f);
-    CHECK(far(at(s.light, kW / 2, row)) < 0.01f);  // the land level
+    CHECK(seaPart(third(2)) == 1.0f);
+    CHECK(seaPart(third(kW / 2)) < 0.01f && litPart(third(kW / 2)) > 0.99f);  // the land, all of the sun on it
     mirror(s, -1, 1);
-    CHECK(far(at(s.light, kW / 2 - 3, row)) > 1.9f);
-    CHECK(far(at(s.light, 2, row)) < 0.01f);
+    CHECK(seaPart(third(kW / 2 - 3)) == 1.0f);
+    CHECK(seaPart(third(2)) < 0.01f && litPart(third(2)) > 0.99f);
+}
+
+// 3.0.27-beta.58 (yuno_fild01 looking north east, 23.12: dark dashes all along the painted coasts, (97, 90, 84) between
+// a sea of (119, 137, 153) and a land of (141, 124, 105)): the card reads between the strip's texels. The sea was marked
+// by a normal no land has, (1, 1): halfway to a level land's (0, 0) a steep slope in the shade. Halfway over a coast it
+// is half a sea, level, the land's part of it in the land's own light
+TEST(real_horizon_raster_halfway_over_a_coast) {
+    const float green[3] = {0.1f, 0.4f, 0.1f}, blue[3] = {0.0f, 0.1f, 0.2f};
+    const auto eastIsSea = [](float x, float) { return x > 0.0f ? 1.0f : 0.0f; };
+    Strip s;
+    begin(s, kW, kH);
+    draw(s, landRing(40.0f, green, 150.0f, 3000.0f, eastIsSea, 38.0f, blue), 0.0f, 0.0f);
+    finish(s);
+    int coasts = 0;
+    for (int y = rowOf(-0.02f); y < rowOf(-0.045f); ++y)
+        for (int x = 0; x + 1 < kW; ++x) {
+            const bool sea = at(s.land, x, y)[1] < 60, next = at(s.land, x + 1, y)[1] < 60;  // the land green
+            if (sea == next) continue;
+            ++coasts;
+            float t[3];
+            for (int k = 0; k < 3; ++k)
+                t[k] = (float(at(s.light, x, y)[k]) + float(at(s.light, x + 1, y)[k])) / 510.0f;
+            CHECK(std::fabs(t[0] * 2.0f - 1.0f) < 0.01f && std::fabs(t[1] * 2.0f - 1.0f) < 0.01f);
+            CHECK(std::fabs(seaPart(t[2]) - 0.5f) < 0.01f && litPart(t[2]) > 0.99f);
+        }
+    CHECK(coasts > 4);
+    // the sky's shader takes them so
+    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const size_t from = text.find("float3 skyPanorama("), to = text.find("float3 skyAlong(");
+    CHECK(from != std::string::npos && to != std::string::npos && from < to);
+    if (from >= to) return;
+    const std::string panorama = text.substr(from, to - from);
+    CHECK(panorama.find("float sea = saturate(detail.b * 2.0 - 1.0);") != std::string::npos);  // seaPart
+    CHECK(panorama.find("float lit = saturate(detail.b * 2.0);") != std::string::npos);        // litPart
 }
 
 // 3.0.27-beta.52: the air begins where the land drawn in 3D ends - none of it over that (the owner: «дымка - надо

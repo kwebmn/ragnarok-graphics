@@ -56,6 +56,7 @@ struct Shown {
     int kind = 0;  // 0-2 the ships, 3-5 the boats (vesselIds' index)
     const vessels::Kind* of = nullptr;
     float pos[2] = {0, 0};  // x, z of the file's places
+    float level = 0.0f;     // the water's there
     float heading = 0.0f;
     float fade = 1.0f;
     vessels::Sway sway;
@@ -176,6 +177,8 @@ bool Renderer::Impl::drawVessels() {
             v.model = kinds[v.kind];
             v.of = &vessels::kShips[v.kind];
             v.pos[0] = p.pos[0], v.pos[1] = p.pos[1], v.heading = s.shown, v.fade = fade;
+            v.level = g->sea.levelAt(p.pos[0], p.pos[1]);  // 3.0.27-beta.58
+            if (!std::isfinite(v.level)) v.level = g->waterLevel;
             v.sway = vessels::swayOf(true, seconds, seed + uint32_t(k) * 101u);
             shown.push_back(v);
         }
@@ -192,6 +195,7 @@ bool Renderer::Impl::drawVessels() {
             v.of = &kind;
             v.pos[0] = (b.boat.at[0] - float(g->width) / 2.0f) * g->zoom;
             v.pos[1] = (b.boat.at[1] - float(g->height) / 2.0f) * g->zoom;
+            v.level = g->waterLevel;
             if (std::hypot(v.pos[0] - eye[0], v.pos[1] - eye[2]) > sight + kBoatsSeen) continue;
             v.heading = b.boat.heading;
             v.sway = vessels::swayOf(false, seconds, seed + uint32_t(b.lake) * 977u);
@@ -288,7 +292,7 @@ bool Renderer::Impl::drawVessels() {
         const float bow = v.of->bow * kPi / 180.0f;
         const float along[3] = {std::cos(bow), 0.0f, std::sin(bow)}, beam[3] = {-std::sin(bow), 0.0f, std::cos(bow)};
         const float pitch = v.sway.pitch * kPi / 180.0f, roll = v.sway.roll * kPi / 180.0f;
-        const float base = g->waterLevel + v.of->draft * v.of->scale + v.sway.heave +
+        const float base = v.level + v.of->draft * v.of->scale + v.sway.heave +
                            own_ground::bendDrop(farBend, v.pos[0], v.pos[1]);
         const uint32_t alpha = uint32_t(std::clamp(v.fade * 255.0f, 0.0f, 255.0f) + 0.5f) << 24;
         seen.resize(mesh.vertices.size() * 3);

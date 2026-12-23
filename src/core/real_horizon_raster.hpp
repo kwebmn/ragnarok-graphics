@@ -3,7 +3,10 @@
 // CPU from far triangles, in the two layers today's strip has so the sky's skyPanorama lights it as before: land =
 // the albedo (linear) and the coverage, light = the normal's x and z (x 0.5 + 0.5), the map's shadow and the haze -
 // both premultiplied by the coverage. Columns u = horizon::uOf, rows by horizon::rowOfRise. No Windows here.
-// 3.0.27-beta.51: the water's texels (kSea) with both of the normal's parts 1 (no land's: its length is 1 at most)
+// 3.0.27-beta.51: the water's texels (kSea) marked - 3.0.27-beta.58: in the shadow's part, the sea's 1, a land's its
+// sunlit share in the lower half (seaPart, litPart; the sky's shader has them alike): halfway between two texels it is
+// half a sea in the land's own light (a mark in the normal stood there as a steep slope: dark dashes along the coasts)
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -18,6 +21,10 @@ namespace uagfx::realhz {
 // gives its pool - MinGW here has no std::thread); null: one after another on the caller's
 using ParallelFor = std::function<void(size_t count, const std::function<void(size_t)>& body)>;
 void runAll(const ParallelFor& run, size_t count, const std::function<void(size_t)>& body);
+
+constexpr float kLandShare = 0.5f;  // the shadow's part of a land's texel in the sun
+inline float seaPart(float third) { return std::clamp((third - kLandShare) / (1.0f - kLandShare), 0.0f, 1.0f); }
+inline float litPart(float third) { return std::clamp(third / kLandShare, 0.0f, 1.0f); }
 
 struct Strip {
     int w = 0, h = 0;

@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "core/airships.hpp"
+#include "core/horizon.hpp"
 
 namespace uagfx::realhz {
 namespace {
@@ -734,6 +735,58 @@ void landBetween(const std::vector<MapLand>& maps, float x, float z, float rgb[3
     }
     if (whole <= 0.0) return;
     for (int k = 0; k < 3; ++k) rgb[k] = float(sum[k] / whole);
+}
+
+void toDrawnEnd(float halfX, float halfZ, float& x, float& z) {
+    const float in = std::max(std::fabs(x) / halfX, std::fabs(z) / halfZ);
+    if (in > 0.0f && in < 1.0f) x /= in, z /= in;
+}
+
+std::vector<uint8_t> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past) {
+    const int n = int(end.size());
+    if (!n || std::count(end.begin(), end.end(), uint8_t(0)) == 0) return end;
+    const int first = int(std::find(end.begin(), end.end(), uint8_t(0)) - end.begin());  // the runs from a gap on
+    const int least = int(std::lround(kMouthMost * float(n)));
+    const float off = std::hypot(halfX, halfZ) / (std::min(halfX, halfZ) + past);
+    const int most = int(std::lround(std::asin(std::min(off, 0.99f)) / 6.2831853f * float(n)));
+    std::vector<uint8_t> out(size_t(n), 0);
+    for (int k = 0; k < n;) {
+        if (!end[size_t((first + k) % n)]) {
+            ++k;
+            continue;
+        }
+        const int from = k;
+        while (k < n && end[size_t((first + k) % n)]) ++k;
+        if (k - from <= least) continue;
+        for (int i = from - most; i < std::min(k + most, from - most + n); ++i) out[size_t((first + i + n) % n)] = 1;
+    }
+    return out;
+}
+
+FarMesh lowestRow(float eyeY, int rows, const float albedo[3], const std::function<float(float x, float z)>& seaAt,
+                  const float* seaColour, const std::function<void(float x, float z, float rgb[3])>& colourAt) {
+    constexpr float kOff = 24.0f;  // the raster draws nothing nearer than 20
+    const auto heightOf = [&](float row) {
+        const float rise = horizon::riseOfRow(row / float(rows));
+        return eyeY - kOff * rise / std::sqrt(1.0f - rise * rise);  // up is -y
+    };
+    const float top = heightOf(float(rows) - 0.95f), low = heightOf(float(rows) + 0.05f);  // that row's samples alone
+    FarMesh m;
+    for (int j = 0; j < kShoreQuads; ++j) {
+        const auto way = [](float quads) { return 6.2831853f * quads / float(kShoreQuads); };
+        const float a0 = way(float(j)), a1 = way(float(j) + 1.0f), mid = way(float(j) + 0.5f);
+        const float x0 = std::cos(a0), z0 = std::sin(a0), x1 = std::cos(a1), z1 = std::sin(a1);
+        const float p[4][3] = {{kOff * x0, top, kOff * z0},
+                               {kOff * x1, top, kOff * z1},
+                               {kOff * x0, low, kOff * z0},
+                               {kOff * x1, low, kOff * z1}};
+        const bool sea = seaAt && seaAt(std::cos(mid), std::sin(mid)) > 0.5f;
+        flatQuad(m, p, sea ? (seaColour ? seaColour : kWater) : albedo, sea ? kSea : 0);
+        if (sea || !colourAt) continue;
+        colourAt(x0, z0, m.v[m.v.size() - 4].albedo), colourAt(x1, z1, m.v[m.v.size() - 3].albedo);
+        colourAt(x0, z0, m.v[m.v.size() - 2].albedo), colourAt(x1, z1, m.v[m.v.size() - 1].albedo);
+    }
+    return m;
 }
 
 void append(FarMesh& to, const FarMesh& from) {

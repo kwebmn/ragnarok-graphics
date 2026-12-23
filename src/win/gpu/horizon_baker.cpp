@@ -27,6 +27,15 @@ uint64_t fnv(const std::string& s) {
     return h;
 }
 
+// Of what the 3D shows where it ends, for the keys (none: nothing)
+std::string endText(const std::vector<uint8_t>& end) {
+    if (end.empty()) return "";
+    char s[32];
+    std::snprintf(s, sizeof s, " end %016llx",
+                  static_cast<unsigned long long>(fnv(std::string(end.begin(), end.end()))));
+    return s;
+}
+
 // The bake's own helpers, below the normal priority (the renderer's - parallelChunks - are left to its frames): a
 // round runs body(0 .. count - 1), the caller taking its share too (MinGW here has no std::thread)
 class Helpers {
@@ -142,19 +151,19 @@ bool keep(const std::string& gameDir, const std::string& path, const std::string
 bool HorizonBaker::Ask::operator==(const Ask& o) const {
     return map == o.map && gameDir == o.gameDir && region == o.region && k == o.k && w == o.w && h == o.h &&
            mapRadius == o.mapRadius && axisX == o.axisX && axisZ == o.axisZ && nearCut == o.nearCut &&
-           worldSea == o.worldSea;
+           worldSea == o.worldSea && end == o.end;
 }
 
 std::string HorizonBaker::Ask::text() const {
     char s[96];
     std::snprintf(s, sizeof s, " %.2f %dx%d %.0f %d %d %.0f", double(k), w, h, double(mapRadius), axisX, axisZ,
                   double(nearCut));
-    return map + " " + region + s + (worldSea ? "" : " land");
+    return map + " " + region + s + (worldSea ? "" : " land") + endText(end);
 }
 
 HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks, bool worldSea,
                              const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
-                             const rsw::World* world, float nearCut) {
+                             const rsw::World* world, float nearCut, const std::vector<uint8_t>* end) {
     HorizonBaker::Ask a;
     a.map = map;
     a.gameDir = gameDir;
@@ -169,6 +178,7 @@ HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir,
     a.axisZ = axes.known() ? axes.z : 1;
     a.nearCut = std::max(0.0f, nearCut);
     a.worldSea = worldSea;
+    if (end && a.nearCut > 0.0f) a.end = *end;
     return a;
 }
 
@@ -286,6 +296,7 @@ void HorizonBaker::loop() {
             std::vector<std::string> stamps{stampOf(*files, a.map)};
             if (a.nearCut > 0.0f) stamps.push_back("near " + std::to_string(int(a.nearCut)));  // 3.0.24-beta.61
             if (!a.worldSea) stamps.push_back("no world sea");  // 3.0.27-beta.48
+            if (!a.end.empty()) stamps.push_back(endText(a.end));  // 3.0.27-beta.58
             for (const realhz::Neighbour& n : ns) stamps.push_back(stampOf(*files, n.map));
             const std::string key = realhz::cacheKey(realhz::kBakeVersion, a.k, fnv(sheetText), stamps, a.w, a.h);
             if (cached(path, key, strip)) {
@@ -300,6 +311,7 @@ void HorizonBaker::loop() {
                 b.haze = horizon::climateOf(a.region).haze;
                 b.nearCut = a.nearCut;
                 b.worldSea = a.worldSea;
+                b.end = a.end;
                 const realhz::ReadFile read = [&files](const std::string& e, std::vector<uint8_t>& out) {
                     return files->read(e, out);
                 };

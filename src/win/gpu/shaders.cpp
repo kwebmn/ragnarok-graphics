@@ -1674,6 +1674,11 @@ float3 nightOf(float3 c, float3 tint, float saturation, float3 cool, float winte
 // (view3d::kSunMovesPart): the sun under the horizon, the moon opposite it lights the land; 3.0.24-beta.82 (the desktop
 // check 29.11, izlude from high up: the strip floated over a band of sky) `dip` - the bent land's horizon under the
 // eye's level (core own_ground::bendDip): the strip that far down, its feet on that horizon
+// the 3D sky's colour overhead: the day's, the winter's paler, the night's
+float3 skyZenith(float night, float winter) {
+    return lerp(lerp(float3(0.30, 0.52, 0.86), float3(0.50, 0.62, 0.78), winter * 0.7), float3(0.015, 0.025, 0.07),
+                night);
+}
 float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves,
                    float dip, float winter) {
     float rise = -dir.y + dip;
@@ -1694,12 +1699,13 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float4 detail = hzFetch(tex0, u, v) / colour.a;  // both premultiplied by the coverage
     float3 albedo = colour.rgb / colour.a;
     float3 n = float3(detail.r * 2.0 - 1.0, 0.0, detail.g * 2.0 - 1.0);
-    // 3.0.27-beta.51 (from over Nameless Island, Alberta: a band of bright teal between the drawn sea and the sky): the
-    // far sea (core realhz::kSea: both of its normal's parts 1, no land's) - level, under no snow, over half the sky's
-    // colour above it in it, as the drawn one's has it at such a look (water_ps), in the winter as grey
-    float sea = smoothstep(1.2, 1.8, dot(n.xz, n.xz));
-    n.xz *= 1.0 - sea;
     n.y = sqrt(saturate(1.0 - n.x * n.x - n.z * n.z));
+    // 3.0.27-beta.51 (from over Nameless Island, Alberta: a band of bright teal between the drawn sea and the sky): the
+    // far sea (core realhz::kSea) - under no snow, over half the sky's colour above it in it, as the drawn one's has it
+    // at such a look (water_ps), in the winter as grey. 3.0.27-beta.58 (yuno_fild01: dark dashes along every painted
+    // coast): told by the shadow's part, a land's in the lower half of it (core realhz::seaPart, litPart)
+    float sea = saturate(detail.b * 2.0 - 1.0);
+    float lit = saturate(detail.b * 2.0);
     // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the drawn
     // land's own (3.0.27-beta.52: ground_life_ps's in the light, linear), the steep rock as it is: no green land past
     // a white map's edge
@@ -1718,14 +1724,20 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     // time as the drawn world is (nightOf - core night_look::Look in the places the open sky leaves free: skyNightTo)
     float3 fill = ambient * (0.75 + 0.25 * n.y) + sun * 0.18;
     float3 level = max(ambient + sun * (0.18 + max(toward.y, 0.0)), 1e-4);
-    float3 relief = min((fill + sun * max(dot(n, toward), 0.0) * saturate(detail.b)) / level, 1.25);
+    float3 relief = min((fill + sun * max(dot(n, toward), 0.0) * lit) / level, 1.25);
     float3 land = pow(saturate(albedo * relief), 1.0 / 2.2);
     // 3.0.22-beta.16 (R-PTSZNW «горы в небе»): hazed into the air a shade darker and bluer than the sky at the horizon
     // (core horizon::airOf) - into the sky's own colour the land's feet were lost in it, its peaks hung in the sky
     // the sea's texels (core realhz::waterBody) are half its picture as the day's light shows it; the sky's its sheen
     float3 daySun, dayAmbient;
     hzLightAt(0.0, daySun, dayAmbient);
-    float3 water = lerp(hzDisplay(albedo * (dayAmbient + daySun * 0.88)), sky * 0.92, 0.55);
+    // 3.0.27-beta.58 (moc_fild12, louyang from above: a paler band between the end of the drawn sea and the sky): the
+    // steeper the look the less of it, and the sky as high over the horizon as the look goes under it, as the drawn
+    // one's (core horizon::seaMirror)
+    float down = saturate(dir.y);
+    float mirror = min(0.16 + 0.84 * pow(1.0 - down, 5.0), 0.55);
+    float3 mirrored = lerp(sky, skyZenith(night, winter), smoothstep(-0.03, 0.55, down)) * 0.92;
+    float3 water = lerp(hzDisplay(albedo * (dayAmbient + daySun * 0.88)), mirrored, mirror);
     water = lerp(water, dot(water, float3(0.299, 0.587, 0.114)) * float3(0.92, 0.96, 1.0), 0.45 * winter);
     float3 own = nightOf(lerp(land, water, sea), float3(asfloat(stage0.x), asfloat(stage0.y), asfloat(stage1.x)),
                          uiPixels.w, float3(holeH, holeZ, holeG), holeUy, 0.0, footprint, twinH, 0.0, 1.0,
@@ -1740,8 +1752,7 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
     // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page's 17; view3d::winterPart): the winter's sky - paler,
     // its clouds greyer and more, its dawn and dusk pink, the panorama's land under snow
     float winter = float((has >> 9) & 15u) / 15.0;
-    float3 zenith = lerp(lerp(float3(0.30, 0.52, 0.86), float3(0.50, 0.62, 0.78), winter * 0.7),
-                         float3(0.015, 0.025, 0.07), night);
+    float3 zenith = skyZenith(night, winter);
     float3 sky = lerp(horizon, zenith, smoothstep(-0.03, 0.55, rise));
     bool sunKnown = dot(toSun, toSun) > 0.25;
     float3 sunWay = sunKnown ? normalize(toSun) : float3(0.0, -1.0, 0.0);

@@ -12,6 +12,7 @@
 #include <unordered_map>
 
 #include "core/gnd.hpp"
+#include "core/horizon.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
@@ -158,6 +159,7 @@ struct Ours {
     bool sea = false;  // 3.0.24-beta.70: a sea's map (nearring::seaMap)
     bool shores = false;  // 3.0.27-beta.48: wetShores
     int water = -1;       // 3.0.27-beta.51: its water's kind; -1: none of its ground under it
+    int kind = -1;        // 3.0.27-beta.58: the kind in its file, seen on it or not; -1: no water in it
     float lit[3] = {1.0f, 1.0f, 1.0f};  // 3.0.27-beta.51: its light on level ground as the game has it, linear
     float albedo[3] = {0.3f, 0.3f, 0.3f};
 };
@@ -277,6 +279,7 @@ bool oursOf(Kept& kept, const std::string& map, Ours& o) {
     std::nth_element(ys.begin(), ys.begin() + std::ptrdiff_t(ys.size() * 9 / 10), ys.end());
     o.seaY = under * 50 > ys.size() ? w.waterLevel : ys[ys.size() * 9 / 10] + kSeaOver;
     if (under * 50 > ys.size()) o.water = w.waterType;
+    if (wet) o.kind = w.waterType;
     o.landY = o.seaY + kSeaOver;
     landColour(kept, g, wet, w.waterLevel, o.albedo);
     return true;
@@ -526,12 +529,33 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         const worldmap::Tile* tile = worldmap::tileOf(sheet, ask.map);
         const float tileX = float(tile->l) + 0.5f * float(tile->w), tileY = float(tile->t) + 0.5f * float(tile->h);
         constexpr float kPx = kStepPx / (kCellsPerStep * kUnitsPerCell);  // the sheet's pixels a world unit
+        // 3.0.27-beta.58 (yuno_fild01 looking north east to south east, 23.12: a brown band between the end of the drawn
+        // sea, 145 lower out there than our lake, and the painted one): with the near ring in 3D what lies nearer than
+        // where the land drawn so ends is what there is at that end, whichever way one looks - our map's own land and
+        // the land round the next ones are not to be seen there -, down to the lowest row and with it under the strip
+        // (one mean colour of the whole round there: no sea's, no land's)
+        const bool in3d = ask.nearCut > 0.0f;
+        constexpr float kPast = float(outskirts::kRing) * kCell;  // the land past the edges
+        const std::vector<uint8_t> seen = seaSeen(ask.end, ours.halfX, ours.halfZ, kPast);
+        const auto toEnd = [&](float& x, float& z) {
+            if (in3d) toDrawnEnd(ours.halfX + kPast, ours.halfZ + kPast, x, z);
+        };
+        const std::function<void(float, float, float[3])> colourAt = [&](float x, float z, float rgb[3]) {
+            toEnd(x, z);
+            landBetween(grounds, x, z, rgb);
+        };
         const std::function<float(float, float)> seaAt = [&](float x, float z) {
+            if (in3d && !seen.empty() && std::fabs(x) < ours.halfX + kPast && std::fabs(z) < ours.halfZ + kPast)
+                return float(seen[std::min(size_t(horizon::uOf(x, z) * float(seen.size())), seen.size() - 1)]);
+            toEnd(x, z);
             const int cx = int(std::floor(x / kCell)), cz = int(std::floor(z / kCell));
             float open = ask.worldSea ? worldmap::openSea(tileX + x * kPx, tileY - z * kPx) : 0.0f;  // its y down
             if (open > 0.0f) open *= nearring::pastMaps(lands, cx, cz);
             return open < 1.0f ? std::max(open, nearring::holeSea(maps, cx, cz)) : open;
         };
+        // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one on from it blue):
+        // the sea past this map's edges in 3D is drawn with its own water's pictures, seen on the map or not
+        if (std::count(seen.begin(), seen.end(), uint8_t(1)) && ours.kind >= 0) seaKind = ours.kind;
         float open[3];  // 3.0.27-beta.51
         std::vector<std::string> waters;
         addWaterPictures(std::max(seaKind, 0), waters);
@@ -539,11 +563,14 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         const bool known = anySea && waterColour(kept, std::max(seaKind, 0), open);
         draw(out,
              landRing(ours.landY, ours.albedo, kLandNear, kLandFar, anySea ? seaAt : nullptr, ours.seaY,
-                      known ? open : nullptr,
-                      [&grounds](float x, float z, float rgb[3]) { landBetween(grounds, x, z, rgb); }),
+                      known ? open : nullptr, colourAt),
              ours.eyeY, ask.haze, run);
+        if (in3d)
+            draw(out,
+                 lowestRow(ours.eyeY, out.h, ours.albedo, anySea ? seaAt : nullptr, known ? open : nullptr, colourAt),
+                 ours.eyeY, ask.haze, run);
         finish(out);  // the silhouettes' coverage
-        evenLastRow(out);  // what the sky pass goes on with under the strip
+        if (!in3d) evenLastRow(out);  // what the sky pass goes on with under the strip
         stats.drawMs += msSince(d0);
     }
     stats.readMs = kept.readMs;

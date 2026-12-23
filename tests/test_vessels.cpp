@@ -51,7 +51,7 @@ vessels::SeaGrid testSea() {
     quad(land, -40, 400, 40, 480, -10);         // an island in it
     std::vector<float> frame;
     frameOver(frame, -2000, -2000, 1500, 2000, 10);
-    return vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f);
+    return vessels::seaOf(land, frame, 40, 40, 10.0f);
 }
 
 // 3.0.24-beta.132 (the owner on .131, R-PJA97A: «горы возле корабля смотрятся не очень. сам корабль возможно имеет
@@ -64,7 +64,7 @@ vessels::SeaGrid straitSea() {
     quad(land, 800, -2000, 2000, 2000, -20);   // land east of it
     std::vector<float> frame;
     frameOver(frame, -2000, -2000, 2000, 2000, 10);
-    return vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f);
+    return vessels::seaOf(land, frame, 40, 40, 10.0f);
 }
 
 float lineOff(const vessels::Voyage& v, float x, float z) {  // the eye's distance to the voyage's line
@@ -82,7 +82,7 @@ vessels::SeaGrid seaPast(bool east, bool south, bool west, bool north) {
     quad(land, -300, 300, 300, 2000, south ? 30.0f : -20.0f);
     std::vector<float> frame;
     frameOver(frame, -2000, -2000, 2000, 2000, 10);
-    return vessels::seaOf(land, frame, 60, 60, 10.0f, 10.0f);
+    return vessels::seaOf(land, frame, 60, 60, 10.0f);
 }
 
 // a 60 x 60 cells ground, dry at 0; `wet` cells 30 deep (its water at 10, waves 1)
@@ -150,8 +150,8 @@ TEST(vessels_models_in_the_sea_are_kept_off) {
     quad(land, -200, 200, 200, 2000, 30);
     std::vector<float> frame;
     frameOver(frame, -2000, -2000, 1500, 2000, 10);
-    const vessels::SeaGrid with = vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f, &models);
-    const vessels::SeaGrid without = vessels::seaOf(land, frame, 40, 40, 10.0f, 10.0f);
+    const vessels::SeaGrid with = vessels::seaOf(land, frame, 40, 40, 10.0f, &models);
+    const vessels::SeaGrid without = vessels::seaOf(land, frame, 40, 40, 10.0f);
     CHECK(!with.openAt(900.0f, 0.0f) && without.openAt(900.0f, 0.0f));
     CHECK(with.roomAt(900.0f, 250.0f) < vessels::kOffLand && without.roomAt(900.0f, 250.0f) >= vessels::kOffLand);
     CHECK(with.openAt(900.0f, 600.0f));
@@ -170,6 +170,26 @@ TEST(vessels_the_open_sea_round_a_map) {
     CHECK(sea.openAt(0.0f, 300.0f) && !sea.clearAt(0.0f, 300.0f));   // beside it
     CHECK(!sea.openAt(1700.0f, 0.0f));                               // past the frame
     CHECK(!sea.openAt(5000.0f, 0.0f) && !sea.clearAt(-5000.0f, 0.0f));  // off the grid
+}
+
+// 3.0.27-beta.58 (F119): a sea that isn't level - 10 east of the map, from x 1000 on down to 50 at 2000: a ship at the
+// level under it, a shoal 2 under the water there no open sea (26 under our water's level), one 20 under it open
+TEST(vessels_the_sea_at_its_own_level) {
+    terrain::Mesh land;
+    quad(land, 200, -2000, 2000, 2000, 90);
+    quad(land, 1560, 960, 1640, 1040, 36);      // the sea at 34 there
+    quad(land, 1560, -1040, 1640, -960, 54);
+    std::vector<float> frame;
+    frameOver(frame, -2000, -2000, 1000, 2000, 10);
+    for (const float v : {1000.0f, 10.0f, -2000.0f, 2000.0f, 50.0f, -2000.0f, 2000.0f, 50.0f, 2000.0f,
+                          1000.0f, 10.0f, -2000.0f, 2000.0f, 50.0f, 2000.0f, 1000.0f, 10.0f, 2000.0f})
+        frame.push_back(v);
+    const vessels::SeaGrid sea = vessels::seaOf(land, frame, 40, 40, 10.0f);
+    CHECK(std::fabs(sea.levelAt(600.0f, 100.0f) - 10.0f) < 0.01f);
+    CHECK(std::fabs(sea.levelAt(1500.0f, 100.0f) - 30.0f) < 0.1f);
+    CHECK(std::fabs(sea.levelAt(1533.0f, -700.0f) - 31.32f) < 0.1f);  // between two squares' middles too
+    CHECK(!sea.openAt(1600.0f, 1000.0f) && sea.openAt(1600.0f, -1000.0f));
+    CHECK(!std::isfinite(sea.levelAt(5000.0f, 0.0f)) && !std::isfinite(vessels::SeaGrid().levelAt(0.0f, 0.0f)));
 }
 
 // a voyage: over open squares all the way (clear ones at its looks), from out of sight to out of sight, passing
@@ -209,7 +229,7 @@ TEST(vessels_a_voyage_over_the_open_sea) {
         vessels::Voyage v;
         CHECK(!vessels::voyageOf(strait, 77u, 0, n, 150.0f, 0.0f, reach, 10.0, {}, v));
     }
-    const vessels::SeaGrid none = vessels::seaOf({}, {}, 40, 40, 10.0f, 10.0f);
+    const vessels::SeaGrid none = vessels::seaOf({}, {}, 40, 40, 10.0f);
     vessels::Voyage v;
     CHECK(none.openCount() == 0 && !vessels::voyageOf(none, 77u, 0, 1, 150.0f, 0.0f, reach, 0.0, {}, v));
 }

@@ -672,3 +672,43 @@ TEST(real_horizon_mesh_ground_black_tint) {
     CHECK_EQ(m.i.size(), size_t(3 * 6 + 6));  // three tops and the ordinary wall
     for (const FarVertex& v : m.v) CHECK(v.albedo[0] + v.albedo[1] + v.albedo[2] > 0.01f);
 }
+
+// 3.0.27-beta.58: a place over the land drawn in 3D - a box round the eye - out from the eye to where that ends
+TEST(real_horizon_mesh_to_the_drawn_lands_end) {
+    float x = 100.0f, z = -50.0f;
+    toDrawnEnd(4200.0f, 3700.0f, x, z);
+    CHECK(std::fabs(x - 4200.0f) < 0.1f && std::fabs(z + 2100.0f) < 0.1f);  // the same way, on its east side
+    x = -10.0f, z = 100.0f;
+    toDrawnEnd(4200.0f, 3700.0f, x, z);
+    CHECK(std::fabs(x + 370.0f) < 0.1f && std::fabs(z - 3700.0f) < 0.1f);
+    x = 4300.0f, z = 12.0f;  // past it: where it is
+    toDrawnEnd(4200.0f, 3700.0f, x, z);
+    CHECK(x == 4300.0f && z == 12.0f);
+    x = 0.0f, z = 0.0f;  // under the eye: no way out
+    toDrawnEnd(4200.0f, 3700.0f, x, z);
+    CHECK(x == 0.0f && z == 0.0f);
+}
+
+// 3.0.27-beta.58: the strip is one round, painted from over the map's middle, and seen so from all over the map: what
+// lies a third of the round off from there may stand twenty degrees on from the map's corner. So the sea where the 3D
+// ends is widened by as much each way (over the land there it is the sea beyond it; land over the sea is not) - but a
+// run of it no wider than a river's mouth is none
+TEST(real_horizon_mesh_the_sea_seen_from_all_over_the_map) {
+    std::vector<uint8_t> end(1024, 0);
+    std::fill(end.begin() + 200, end.begin() + 300, uint8_t(1));  // 35 degrees of sea
+    std::fill(end.begin() + 600, end.begin() + 605, uint8_t(1));  // a mouth
+    std::fill(end.begin(), end.begin() + 20, uint8_t(1));         // another round the first way
+    std::fill(end.begin() + 1010, end.end(), uint8_t(1));
+    // a field 2000 across, the 3D's end 3200 off its edges: asin(1414 / 4200) - 19.7 degrees, 56 ways
+    const std::vector<uint8_t> seen = seaSeen(end, 1000.0f, 1000.0f, 3200.0f);
+    CHECK_EQ(int(seen.size()), 1024);
+    if (seen.size() != 1024) return;
+    CHECK(seen[200] && seen[299] && seen[250]);
+    CHECK(seen[200 - 50] && seen[299 + 50]);
+    CHECK(!seen[200 - 62] && !seen[299 + 62]);
+    CHECK(!seen[600] && !seen[602] && !seen[590]);
+    CHECK(seen[0] && seen[19 + 50] && seen[1010 - 50] && !seen[19 + 62] && !seen[1010 - 62]);
+    CHECK(seaSeen({}, 1000.0f, 1000.0f, 3200.0f).empty());
+    const std::vector<uint8_t> all = seaSeen(std::vector<uint8_t>(1024, 1), 1000.0f, 1000.0f, 3200.0f);
+    CHECK_EQ(int(std::count(all.begin(), all.end(), 1)), 1024);
+}

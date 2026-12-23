@@ -57,14 +57,17 @@ float wrapAngle(float a) {  // into -pi..pi
 
 int floorDiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
-// whether (px, py) lies in the triangle a b c (either winding; its edges in)
-bool inTriangle(float px, float py, const float a[2], const float b[2], const float c[2]) {
+// whether (px, py) lies in the triangle a b c (either winding; its edges in), and the shares of its corners there
+bool inTriangle(float px, float py, const float a[2], const float b[2], const float c[2], float share[3]) {
     const auto side = [](const float* p, const float* q, float x, float y) {
         return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
     };
     const float d1 = side(a, b, px, py), d2 = side(b, c, px, py), d3 = side(c, a, px, py);
     const bool neg = d1 < 0.0f || d2 < 0.0f || d3 < 0.0f, pos = d1 > 0.0f || d2 > 0.0f || d3 > 0.0f;
-    return !(neg && pos);
+    const float all = d1 + d2 + d3;
+    if ((neg && pos) || all == 0.0f) return false;
+    share[0] = d2 / all, share[1] = d3 / all, share[2] = d1 / all;
+    return true;
 }
 
 }  // namespace
@@ -81,6 +84,23 @@ bool SeaGrid::openAt(float x, float z) const {
     const float fy = std::floor((cy - float(y0)) / float(kSeaStep));
     if (!(fx >= 0.0f && fy >= 0.0f && fx < float(width) && fy < float(height))) return false;
     return open[size_t(fy) * size_t(width) + size_t(fx)] != 0;
+}
+
+float SeaGrid::levelAt(float x, float z) const {
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    if (level.size() != size_t(width) * size_t(height) || level.empty() || zoom <= 0.0f) return none;
+    const float fx = (x / zoom + float(mapW) / 2.0f - float(x0)) / float(kSeaStep) - 0.5f;  // in squares' middles
+    const float fy = (z / zoom + float(mapH) / 2.0f - float(y0)) / float(kSeaStep) - 0.5f;
+    const float bx = std::floor(fx), by = std::floor(fy);
+    float sum = 0.0f, all = 0.0f;
+    for (int k = 0; k < 4; ++k) {
+        const float sx = bx + float(k & 1), sy = by + float(k >> 1);
+        if (!(sx >= 0.0f && sy >= 0.0f && sx < float(width) && sy < float(height))) continue;
+        const float at = level[size_t(sy) * size_t(width) + size_t(sx)];
+        const float share = (1.0f - std::fabs(fx - sx)) * (1.0f - std::fabs(fy - sy));
+        if (std::isfinite(at) && share > 0.0f) sum += at * share, all += share;
+    }
+    return all > 0.0f ? sum / all : none;
 }
 
 bool SeaGrid::clearAt(float x, float z) const {
@@ -102,7 +122,7 @@ float SeaGrid::roomAt(float x, float z) const {
 
 size_t SeaGrid::openCount() const { return size_t(std::count(open.begin(), open.end(), uint8_t(1))); }
 
-SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom, float level,
+SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int mapW, int mapH, float zoom,
               const terrain::Mesh* models) {
     SeaGrid s;
     s.mapW = mapW, s.mapH = mapH, s.zoom = zoom;
@@ -123,7 +143,8 @@ SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int ma
         return s;
     }
     const size_t n = size_t(s.width) * size_t(s.height);
-    std::vector<uint8_t> surface(n, 0), known(n, 0);
+    std::vector<uint8_t> known(n, 0);
+    s.level.assign(n, std::numeric_limits<float>::quiet_NaN());
     std::vector<float> highest(n, std::numeric_limits<float>::max());  // the land's highest (up along -y: least)
     const auto squareOf = [&](float cell, int origin, int count) {
         return std::clamp(int(std::floor((cell - float(origin)) / float(kSeaStep))), 0, count - 1);
@@ -142,7 +163,10 @@ SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int ma
             for (int sx = squareOf(tlo[0], s.x0, s.width); sx <= squareOf(thi[0], s.x0, s.width); ++sx) {
                 const float mx = float(s.x0 + sx * kSeaStep) + float(kSeaStep) / 2.0f;
                 const float my = float(s.y0 + sy * kSeaStep) + float(kSeaStep) / 2.0f;
-                if (inTriangle(mx, my, c[0], c[1], c[2])) surface[size_t(sy) * size_t(s.width) + size_t(sx)] = 1;
+                float share[3];
+                if (inTriangle(mx, my, c[0], c[1], c[2], share))
+                    s.level[size_t(sy) * size_t(s.width) + size_t(sx)] =
+                        share[0] * frame[t + 1] + share[1] * frame[t + 4] + share[2] * frame[t + 7];
             }
     }
     // the land: every square a triangle's box touches takes its highest corner
@@ -193,12 +217,14 @@ SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int ma
                     for (int a = 0; a < 2; ++a) tlo[a] = std::min(tlo[a], c[a]), thi[a] = std::max(thi[a], c[a]);
                     lowest = std::max(lowest, p[1]);  // up along -y: the greatest the lowest
                 }
-                if (!ok || lowest < level - kMastHeight || thi[0] < float(s.x0) || thi[1] < float(s.y0) ||
+                if (!ok || thi[0] < float(s.x0) || thi[1] < float(s.y0) ||
                     tlo[0] >= float(s.x0 + s.width * kSeaStep) || tlo[1] >= float(s.y0 + s.height * kSeaStep))
                     continue;
                 for (int sy = squareOf(tlo[1], s.y0, s.height); sy <= squareOf(thi[1], s.y0, s.height); ++sy)
-                    for (int sx = squareOf(tlo[0], s.x0, s.width); sx <= squareOf(thi[0], s.x0, s.width); ++sx)
-                        blocked[size_t(sy) * size_t(s.width) + size_t(sx)] = 1;
+                    for (int sx = squareOf(tlo[0], s.x0, s.width); sx <= squareOf(thi[0], s.x0, s.width); ++sx) {
+                        const size_t q = size_t(sy) * size_t(s.width) + size_t(sx);
+                        if (!(lowest < s.level[q] - kMastHeight)) blocked[q] = 1;
+                    }
             }
     s.open.assign(n, 0);
     for (int sy = 0; sy < s.height; ++sy)
@@ -206,7 +232,7 @@ SeaGrid seaOf(const terrain::Mesh& land, const std::vector<float>& frame, int ma
             const int cx = s.x0 + sx * kSeaStep, cy = s.y0 + sy * kSeaStep;
             const bool onMap = cx < mapW && cx + kSeaStep > 0 && cy < mapH && cy + kSeaStep > 0;
             const size_t q = size_t(sy) * size_t(s.width) + size_t(sx);
-            s.open[q] = !onMap && !blocked[q] && surface[q] && known[q] && highest[q] > level + kSeaDepth ? 1 : 0;
+            s.open[q] = !onMap && !blocked[q] && known[q] && highest[q] > s.level[q] + kSeaDepth ? 1 : 0;
         }
     // 3.0.24-beta.132: how far each open square lies from one not (past the grid: not)
     constexpr int kFar = 60000;

@@ -98,7 +98,7 @@ void Renderer::Impl::horizonFrame() {
                                  : 0.0f;
     const HorizonBaker::Ask a =
         horizonAsk(mapName, gameDir, effects.farLandmarks, effects.worldSea, level, *g, mapWorld.axes(),
-                   mapWorld.world(), nearCut);
+                   mapWorld.world(), nearCut, ringOf ? &ringOf->end : nullptr);
     horizonBaker.ask(a);
     HorizonBaker::Result r;
     if (horizonBaker.take(r)) {

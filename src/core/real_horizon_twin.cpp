@@ -30,7 +30,7 @@ void rows(Strip& s, const horizon::Climate& c, float mapRadius, int steps, int r
             s.land[at] = byteOf(al.r * cov), s.land[at + 1] = byteOf(al.g * cov), s.land[at + 2] = byteOf(al.b * cov);
             s.land[at + 3] = byteOf(cov);
             s.light[at] = byteOf((n.x * 0.5f + 0.5f) * cov), s.light[at + 1] = byteOf((n.z * 0.5f + 0.5f) * cov);
-            s.light[at + 2] = byteOf(cov), s.light[at + 3] = byteOf(haze * cov);
+            s.light[at + 2] = byteOf(kLandShare * cov), s.light[at + 3] = byteOf(haze * cov);
             s.depth[size_t(y) * size_t(s.w) + size_t(x)] = h.distance;
         }
     }

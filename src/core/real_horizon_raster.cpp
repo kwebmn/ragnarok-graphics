@@ -112,9 +112,9 @@ void drawBand(Strip& s, const FarMesh& m, const std::vector<Projected>& p, float
                 land[3] = 255;
                 const float nx = turn * (wa * va.normal[0] + wb * vb.normal[0] + wc * vc.normal[0]);
                 const float nz = turn * (wa * va.normal[2] + wb * vb.normal[2] + wc * vc.normal[2]);
-                light[0] = sea ? 255 : byteOf(nx * 0.5f + 0.5f);
-                light[1] = sea ? 255 : byteOf(nz * 0.5f + 0.5f);
-                light[2] = byteOf(wa * va.shadow + wb * vb.shadow + wc * vc.shadow);
+                light[0] = byteOf(nx * 0.5f + 0.5f);
+                light[1] = byteOf(nz * 0.5f + 0.5f);
+                light[2] = sea ? 255 : byteOf((wa * va.shadow + wb * vb.shadow + wc * vc.shadow) * kLandShare);
                 light[3] = byteOf(1.0f - std::exp(-std::max(dist - s.hazeFrom, 0.0f) * haze));
             }
         }
