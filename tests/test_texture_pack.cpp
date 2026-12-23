@@ -257,6 +257,7 @@ TEST(pack_writer_replaces_a_picture_and_the_index_keeps_its_model) {
     const auto& e = back.pictures.at("sprites/32x32/aa.webp");
     CHECK(e.kind == uagfx::ai::Kind::Sprites && e.model == "anime6b" && e.group == "players");
     CHECK_EQ(int(back.pictures.size()), 1);
+    std::remove(path.c_str());
 }
 
 TEST(pack_writer_takes_pictures_out) {
