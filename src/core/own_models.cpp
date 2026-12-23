@@ -17,6 +17,7 @@ std::string lower(std::string s) {  // the ASCII letters (the Korean names' cp94
 struct Part {  // a chunk's texture: its vertices, its triangles' indices into them
     std::vector<terrain::Vertex> vertices;
     std::vector<uint32_t> indices;
+    std::vector<uint8_t> sides;  // a triangle's Side
     std::map<std::array<uint32_t, 5>, uint32_t> known;  // a corner (its place and texture coordinates' bits) -> vertex
 };
 
@@ -30,8 +31,9 @@ std::array<uint32_t, 5> bitsOf(const float p[3], const float uv[2]) {
 }  // namespace
 
 terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
-                    int height, float zoom, std::vector<std::string>& textures) {
+                    int height, float zoom, std::vector<std::string>& textures, std::vector<uint8_t>* sides) {
     terrain::Mesh m;
+    if (sides) sides->clear();
     std::map<std::string, int> known;  // a texture's name (lower case) -> its index
     std::map<int64_t, std::map<int, Part>> chunks;  // the chunk's square (y, x) -> its textures
     for (size_t i = 0; i < instances.size() && i < files.size(); ++i) {
@@ -41,6 +43,7 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
         const int cx = std::clamp(int(std::floor(at.pos[0] / zoom + float(width) / 2.0f)), 0, std::max(width - 1, 0));
         const int cy = std::clamp(int(std::floor(at.pos[2] / zoom + float(height) / 2.0f)), 0, std::max(height - 1, 0));
         std::map<int, Part>& chunk = chunks[int64_t(cy / terrain::kChunk) << 32 | int64_t(cx / terrain::kChunk)];
+        const Side front = at.scale[0] * at.scale[1] * at.scale[2] < 0.0f ? kFrontMirrored : kFront;
         for (const rsm::Face& f : file->faces) {
             if (f.texture < 0 || size_t(f.texture) >= file->textures.size()) continue;
             const std::string name = lower(file->textures[size_t(f.texture)]);
@@ -61,6 +64,7 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
             if (l < 1e-9f) continue;  // no area
             for (float& c : n) c /= l;
             Part& part = chunk[t->second];
+            part.sides.push_back(f.twoSided ? kBothSides : front);
             for (int k = 0; k < 3; ++k) {
                 const auto key = bitsOf(p[k], f.uv[k]);
                 auto at = part.known.find(key);
@@ -100,6 +104,7 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
                 std::map<uint32_t, uint32_t> local;  // the part's vertex -> the batch's
                 for (; i + 3 <= part.indices.size(); i += 3) {
                     if (local.size() + 3 > 65535) break;
+                    if (sides) sides->push_back(part.sides[i / 3]);
                     for (int k = 0; k < 3; ++k) {
                         const uint32_t pv = part.indices[i + size_t(k)];
                         auto at = local.find(pv);

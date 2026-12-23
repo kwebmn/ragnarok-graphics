@@ -108,21 +108,21 @@ horizon::Rgb seen(const realhz::Strip& s, const float d[3], const Day& day, floa
     const float across = std::max(2.0f * kPi / float(s.w) / pixelAngle, 1.0f);
     const float cover = std::clamp((colour[3] - 0.5f) * across + 0.5f, 0.0f, 1.0f);
     float n[3] = {detail[0] / colour[3] * 2.0f - 1.0f, 0.0f, detail[1] / colour[3] * 2.0f - 1.0f};
-    const float mark = std::clamp((n[0] * n[0] + n[2] * n[2] - 1.2f) / 0.6f, 0.0f, 1.0f);  // 3.0.27-beta.51: the sea's
-    const float sea = mark * mark * (3.0f - 2.0f * mark);
-    n[0] *= 1.0f - sea, n[2] *= 1.0f - sea;
+    const float third = detail[2] / colour[3], sea = realhz::seaPart(third);  // 3.0.27-beta.51, .58: the sea's mark
     n[1] = std::sqrt(std::clamp(1.0f - n[0] * n[0] - n[2] * n[2], 0.0f, 1.0f));
     // 3.0.27-beta.52: the land by its share of the level land's light (its texels are what that shows by day: no
     // curve), the sea by the day's light through the curve (skyPanorama's twin)
     const horizon::Rgb al{colour[0] / colour[3], colour[1] / colour[3], colour[2] / colour[3]};
     const horizon::Rgb ground = horizon::landShown(
         al, horizon::reliefOf(0.0f, {n[0], n[1], n[2]}, {day.toSun[0], day.toSun[1], day.toSun[2]},
-                              std::clamp(detail[2] / colour[3], 0.0f, 1.0f)));
+                              realhz::litPart(third)));
     const horizon::LightSet l = horizon::lightAt(0.0f);
+    const float down = std::max(-d[1], 0.0f), up[3] = {d[0], down, d[2]};
+    const horizon::Rgb over = skyOf(up, day);  // the sky it mirrors
     const horizon::Rgb water = mixed(horizon::toDisplay({al.r * (l.ambient.r + l.sun.r * 0.88f),
                                                          al.g * (l.ambient.g + l.sun.g * 0.88f),
                                                          al.b * (l.ambient.b + l.sun.b * 0.88f)}),
-                                     {sky.r * 0.92f, sky.g * 0.92f, sky.b * 0.92f}, 0.55f);
+                                     {over.r * 0.92f, over.g * 0.92f, over.b * 0.92f}, horizon::seaMirror(down));
     const view3d::Sky vs = view3d::skyOf(0.0f, false);
     const horizon::Rgb air{vs.horizon[0] * 0.80f, vs.horizon[1] * 0.86f, vs.horizon[2] * 0.94f};
     const horizon::Rgb own = mixed(ground, water, sea);

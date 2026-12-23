@@ -3374,7 +3374,7 @@ TEST(near_ring_the_sea_goes_on_under_a_hung_neighbour) {
     o.water = true, o.waterLevel = 0.0f, o.relief = false;
     o.covered = [&m](int x, int y) { return m.covers(x + m.ox, y + m.oy); };
     o.ringHeight = [&m](int x, int y) { return nearring::ringHeightAt(m, x + m.ox, y + m.oy, {}); };
-    o.ownWater = o.covered;  // a land's map keeps its own water where it covers
+    o.ringWater = [](int, int, int, bool&) { return std::nanf(""); };  // no water in the town
     std::vector<float> frame;
     const terrain::Mesh land = outskirts::build(ours, terrain::lightmapAtlas(ours), terrain::Sun{}, o, &frame);
     // the height drawn over a cell's middle; NaN none

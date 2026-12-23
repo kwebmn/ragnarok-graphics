@@ -206,6 +206,19 @@ own_ground::Bend Renderer::Impl::farBendNow() const {
     return own_ground::bendFor(eye, ground, camera::sightNow(), kBendHorizon * ownMostDepth());
 }
 
+void Renderer::Impl::seaLevelsTo(float out[3]) const {
+    out[0] = waterLevel, out[1] = out[2] = 0.0f;
+    if (!viewToWorldValid || !ownState.seaPast) return;
+    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
+    float toWorld[12], at[3];
+    for (int k = 0; k < 12; ++k) toWorld[k] = viewToWorld[k] * sign[k % 3];  // the file's places
+    const camera::Projection proj = camera::projectionFor(gameWidth, gameHeight);
+    own_ground::seaAcross(ownState.seaRim, toWorld, -proj.cx / proj.f0, (float(gameWidth) - proj.cx) / proj.f0,
+                          waterLevel * sign[1], at);
+    out[0] = at[1] * sign[1], out[1] = (at[0] - at[1]) * sign[1], out[2] = (at[2] - at[1]) * sign[1];
+}
+
 bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
@@ -1029,6 +1042,7 @@ bool Renderer::Impl::drawOwnGround() {
     sunlessDrawn = sunless;
     now.hidePart = effects.hidePart;  // 3.0.25-beta.30: hugel's rim - the ring hidden kept till the camera moved
     now.outskirts = outskirts;        // 3.0.27-beta.17: the ring's switches likewise
+    now.wide = camera::wideView();    // 3.0.27-beta.58: the steps' walls are the 3D view's
     now.valid = true;
     // 3.0.4-beta.32 (R-Q3W727): the models' colours learnt anew at most every kModelsColoursEvery pictures
     const bool same = o.made.valid && !meanMoved && !lightMoved && !o.factorsMoved && !o.lightPending &&
@@ -1041,7 +1055,7 @@ bool Renderer::Impl::drawOwnGround() {
                       o.made.fog[0] == now.fog[0] && o.made.fog[1] == now.fog[1] && o.made.like == now.like &&
                       o.made.gameModels == now.gameModels && o.made.onCard == now.onCard &&
                       o.made.sunless == now.sunless && o.made.hidePart == now.hidePart &&
-                      o.made.outskirts == now.outskirts;
+                      o.made.outskirts == now.outskirts && o.made.wide == now.wide;
     size_t chunks = o.madeChunks, vertices = o.madeVertices, triangles = o.madeTriangles;
     if (same) ++o.reused, ++o.minuteReused, o.sinceMade = std::min(o.sinceMade + 1, 1 << 20);
     if (!same && o.made.valid) {  // 3.0.4-beta.27: the first reason found
@@ -1130,8 +1144,12 @@ bool Renderer::Impl::drawOwnGround() {
             const bool past = n >= mapChunks;
             const size_t k = past ? n - mapChunks : n;
             // 3.0.24-beta.96: [view3d] hide_part - the near ring's ground (1) or the land past it (2) left out
-            if (past && (effects.hidePart == 1 ? k < g->ringChunks : effects.hidePart == 2 && k >= g->ringChunks))
+            if (past && (effects.hidePart == 1 ? k < g->ringChunks
+                                               : effects.hidePart == 2 && k >= g->ringChunks && k < g->stepsFrom))
                 continue;
+            // 3.0.27-beta.58 (F121): the walls of our ground's steps the makers left open - the 3D view's alone, the
+            // game's own view (the ring in it: near_maps_normal) stays the game's
+            if (past && k >= g->stepsFrom && !camera::wideView()) continue;
             const terrain::Chunk& box = past ? g->outskirts.chunks[k] : g->mesh.chunks[k];
             float flo[3] = {box.lo[0], box.lo[1], box.lo[2]}, fhi[3] = {box.hi[0], box.hi[1], box.hi[2]};
             own_ground::bendBox(farBend, flo, fhi);  // 3.0.24-beta.78: grown down by the bend
@@ -1932,12 +1950,8 @@ bool Renderer::Impl::drawOwnWater() {
                         g->waterType != 4;
     o.oneSea = oneSea;
     o.seaPast = seaPast && g->waterType != 4;
-    if (o.seaPast && o.seaReachOf != g->serial) {  // 3.0.27-beta.52: for the night over it (night_ps)
-        o.seaReachOf = g->serial;
-        o.seaReach[0] = o.seaReach[1] = 0.0f;
-        for (size_t k = 0; k < g->seaFrame.size(); ++k)
-            if (k % 3 != 1) o.seaReach[k % 3 / 2] = std::max(o.seaReach[k % 3 / 2], std::fabs(g->seaFrame[k]));
-    }
+    if (o.seaPast && o.seaRimOf != g->serial)  // 3.0.27-beta.52: for the night over it (night_ps)
+        o.seaRimOf = g->serial, o.seaRim = own_ground::seaRimOf(g->seaFrame);
     // 3.0.24-beta.134: one sea leaves the game's own water quads out, and with them noteWaterLevel - the mirror's plane
     // stayed the corner of whichever quad came first on the map, before its file was read (R-DBYJYP's gef_fild07: 21
     // for its water at 20 - the world in it a unit low); our flat water's own level instead

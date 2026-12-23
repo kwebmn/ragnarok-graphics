@@ -1567,10 +1567,21 @@ TEST(outskirts_a_hole_by_a_sea_map_is_sea) {
     CHECK(outskirts::seaFrame(g, o).empty());  // a dry map with no sea's hole: none, as before
 }
 
+namespace {
+// a neighbour of the ring at the cells `theirs`, all of it a sea's at our water's level
+void besideASea(outskirts::Options& o, bool (*theirs)(int x, int y)) {
+    o.covered = theirs;
+    o.ringHeight = [theirs, level = o.waterLevel](int x, int y) { return theirs(x, y) ? level : std::nanf(""); };
+    o.ringWater = [theirs, level = o.waterLevel](int x, int y, int, bool& sea) {
+        sea = true;
+        return theirs(x, y) ? level : std::nanf("");
+    };
+}
+}  // namespace
+
 // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's frame at its water's 23 lay over prt_fild07, whose meadows lie
 // at 38 - a field under 15 units of sea; 1.66 million cells of the neighbours under a frame on 74 maps): with the near
-// ring's neighbours that keep their own water (Options::ownWater: a land's, a sea's at the frame's level) the frame lies
-// round the map less their rectangles
+// ring the frame lies round the map less the neighbours' rectangles
 TEST(outskirts_the_seas_frame_leaves_the_neighbours_out) {
     const gnd::Ground g = groundOf();  // 16 x 16, its middle at 0
     outskirts::Options o;
@@ -1579,7 +1590,7 @@ TEST(outskirts_the_seas_frame_leaves_the_neighbours_out) {
     o.relief = false;
     o.seaHoles = true;
     o.holeSea = [](int, int) { return 1.0f; };
-    o.ownWater = [](int x, int y) { return x >= 30 && x < 60 && y >= -10 && y < 26; };  // a neighbour east, a gap of 14
+    besideASea(o, [](int x, int y) { return x >= 30 && x < 60 && y >= -10 && y < 26; });  // east, a gap of 14
     const std::vector<float> frame = outskirts::seaFrame(g, o);
     const auto under = [&frame, &g](float cx, float cy) {  // a place (cells) under one of the frame's triangles
         const float px = (cx - 8.0f) * g.zoom, pz = (cy - 8.0f) * g.zoom;
@@ -1620,7 +1631,7 @@ TEST(outskirts_the_seas_frame_no_long_edge_by_another_water) {
     o.relief = false;
     o.seaHoles = true;
     o.holeSea = [](int, int) { return 1.0f; };
-    o.ownWater = [](int x, int y) { return x >= 30 && x < 157 && y >= -10 && y < 126; };  // a neighbour east
+    besideASea(o, [](int x, int y) { return x >= 30 && x < 157 && y >= -10 && y < 126; });  // a neighbour east
     const std::vector<float> frame = outskirts::seaFrame(g, o);
     CHECK(!frame.empty());
     const float zoom = g.zoom, most = float(outskirts::kSeaEdge) * zoom + 0.01f;
@@ -3397,8 +3408,7 @@ TEST(outskirts_the_shore_no_upright_walls) {
     }
 }
 
-// the shore of our own sea past the edges: the line's points where its frame lies, none where a neighbour of the ring
-// keeps its own water (Options::ownWater) - no frame there, nothing at our level over the land
+// the shore of our own sea past the edges: the line's points where its frame lies, none on a neighbour of the ring
 TEST(outskirts_the_shore_of_our_own_sea) {
     const gnd::Ground g = groundOf();  // 16 x 16 at -20
     outskirts::Options o;
@@ -3411,7 +3421,7 @@ TEST(outskirts_the_shore_of_our_own_sea) {
         p.share = 1.0f, p.height = -15.0f + 2.0f * (float(y) - 101.5f);
         return true;
     };
-    o.ownWater = [](int x, int) { return x >= 60 && x < 160; };
+    o.covered = [](int x, int) { return x >= 60 && x < 160; };
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     size_t ours = 0, theirs = 0;
     for (const terrain::Batch& b : m.batches) {
@@ -3497,7 +3507,6 @@ struct SeaRing {
             p.share = 1.0f, p.height = 45.0f, p.water = 20.0f, p.sea = true;
             return true;
         };
-        o.ownWater = [](int x, int y) { return theirs(x, y) || far(x); };
     }
     // the sea's level over each cell from -160 to 175 each way, NaN where it doesn't lie
     static constexpr int kFrom = -160, kSide = 336;

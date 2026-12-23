@@ -1917,6 +1917,7 @@ struct Renderer::Impl {
             int hidePart = 0;         // 3.0.25-beta.30: [view3d] hide_part (a still camera kept the record before it)
             // 3.0.27-beta.17: the land past the edges (the near ring) drawn - its switches with a still camera
             bool outskirts = false;
+            bool wide = false;  // 3.0.27-beta.58: in the 3D view - the steps' walls (OwnGround::stepsFrom) with it
             bool valid = false;
         } made;
         size_t gameTriangles = 0;  // 3.0.20-beta.4: the game's still models' in the record (drawGameModels)
@@ -1958,9 +1959,10 @@ struct Renderer::Impl {
         // from the camera on) - the game's quads of it left out (draw())
         bool oneSea = false;
         bool seaPast = false;  // 3.0.27-beta.51: the sea past the map's edges drawn this picture (the mists over it)
-        // 3.0.27-beta.52: how far out it goes from the map's middle (its frame's x and z), of which ground (its serial)
-        float seaReach[2] = {0.0f, 0.0f};
-        uint32_t seaReachOf = 0;
+        // 3.0.27-beta.52: how far out it goes from the map's middle (its frame's x and z), of which ground (its serial);
+        // 3.0.27-beta.58: and its level there, no longer one with ours
+        own_ground::SeaRim seaRim;
+        uint32_t seaRimOf = 0;
         bool waterGame = false;  // this picture's waterTexture the game's own (its first water quad)
         // 3.0.4-beta.23: the phase of the game's waves, read from its first water quad of a picture, and when
         int wavePhase = 0;
@@ -2025,6 +2027,9 @@ struct Renderer::Impl {
     own_ground::Bend farBend;
     static constexpr float kBendHorizon = 0.9f;
     own_ground::Bend farBendNow() const;
+    // 3.0.27-beta.58 (F119): the level of the sea past the edges at its end - in the picture's middle, and how much it
+    // differs at its left and its right side (the shaders' seaLevelAt); ours with none drawn
+    void seaLevelsTo(float out[3]) const;
     void noteOwnGround(const FrameRecord& rec, const DrawCmd& d);
     void flushOwnNotes(LONGLONG* outer);  // 3.0.20-beta.38: the noted ones worked out (outer: the span it is in)
     void ownFactors();     // 3.0.27-beta.47: the game's ground factors of the moment, the chunks' colours made in them

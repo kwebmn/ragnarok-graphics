@@ -388,6 +388,56 @@ bool meetsSea(const Bend& b, const float eye[3], float level, const float half[2
     return dir[1] / flat * end > over + b.k * past * past;
 }
 
+namespace {
+// where a point of a frame's end lies along it: a side a unit, round from the east corner of its -z end by the east
+float alongRim(const float half[2], float x, float z) {
+    const float u = x / std::max(half[0], 1.0f), v = z / std::max(half[1], 1.0f);
+    if (std::fabs(u) >= std::fabs(v)) return u > 0.0f ? 0.5f + 0.5f * v / u : 2.5f + 0.5f * v / u;
+    return v > 0.0f ? 1.5f - 0.5f * u / v : 3.5f - 0.5f * u / v;
+}
+}  // namespace
+
+SeaRim seaRimOf(const std::vector<float>& frame) {
+    SeaRim rim;
+    for (size_t k = 0; k + 3 <= frame.size(); k += 3) {
+        rim.half[0] = std::max(rim.half[0], std::fabs(frame[k]));
+        rim.half[1] = std::max(rim.half[1], std::fabs(frame[k + 2]));
+    }
+    for (size_t k = 0; k + 3 <= frame.size(); k += 3)
+        if (std::fabs(frame[k]) >= rim.half[0] - 0.01f || std::fabs(frame[k + 2]) >= rim.half[1] - 0.01f)
+            rim.levels.emplace_back(alongRim(rim.half, frame[k], frame[k + 2]), frame[k + 1]);
+    std::sort(rim.levels.begin(), rim.levels.end());
+    rim.levels.erase(std::unique(rim.levels.begin(), rim.levels.end()), rim.levels.end());
+    return rim;
+}
+
+float seaAhead(const SeaRim& rim, const float eye[3], const float dir[3], float ours) {
+    if (rim.levels.empty()) return ours;
+    float end = std::numeric_limits<float>::infinity();
+    for (int k = 0; k < 2; ++k)
+        if (const float d = dir[k * 2]; std::fabs(d) > 1e-6f)
+            end = std::min(end, ((d > 0.0f ? rim.half[k] : -rim.half[k]) - eye[k * 2]) / d);
+    if (!(end > 0.0f) || !std::isfinite(end)) return ours;
+    const float at = alongRim(rim.half, eye[0] + dir[0] * end, eye[2] + dir[2] * end);
+    const auto next = std::lower_bound(rim.levels.begin(), rim.levels.end(), std::make_pair(at, -1e30f));
+    const auto& b = next == rim.levels.end() ? rim.levels.front() : *next;  // round past the last to the first
+    const auto& a = next == rim.levels.begin() ? rim.levels.back() : *(next - 1);
+    const float wide = b.first - a.first + (b.first < a.first ? 4.0f : 0.0f);
+    const float in = at - a.first + (at < a.first ? 4.0f : 0.0f);
+    return wide > 1e-6f ? a.second + (b.second - a.second) * std::clamp(in / wide, 0.0f, 1.0f) : b.second;
+}
+
+void seaAcross(const SeaRim& rim, const float toWorld[12], float left, float right, float ours, float out[3]) {
+    // up or down the view to the horizon's row; straight down none: the picture's middle row
+    const float up = std::fabs(toWorld[4]) > 0.2f ? -toWorld[7] / toWorld[4] : 0.0f;
+    const float at[3] = {left, 0.5f * (left + right), right};
+    for (int k = 0; k < 3; ++k) {
+        float dir[3];
+        for (int a = 0; a < 3; ++a) dir[a] = at[k] * toWorld[a] + up * toWorld[3 + a] + toWorld[6 + a];
+        out[k] = seaAhead(rim, toWorld + 9, dir, ours);
+    }
+}
+
 float unbentHeight(float y, float distance, float from, float k) {
     const float past = std::max(distance - from, 0.0f);
     return y - k * past * past;

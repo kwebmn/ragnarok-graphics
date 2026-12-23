@@ -77,16 +77,13 @@ struct Options {
     // made though the map's own edge is no sea's (its water's level)
     std::function<float(int x, int y)> holeSea;
     bool seaHoles = false;
-    // 3.0.24-beta.73 (the census after R-RSEB5W: prontera's frame at its water's 23 over prt_fild07's meadows at 38 - a
-    // field under 15 units of sea; 1.66 million cells of the neighbours under a frame on 74 maps): a cell round the map
-    // (its own grid) on a neighbour that keeps its own water - a land's, or a sea's at the frame's level - the sea's
-    // frame left out there (a sea's at another level kept under it: no step of water at its edge)
-    std::function<bool(int x, int y)> ownWater;
     // 3.0.27-beta.58 (F119): the near ring's own water at a cell of our grid past the map (its first corner, its next
     // along x, along y and across: k 0-3) - its surface there, NaN none; `sea`: a sea's map (nearring::seaMap). With it
     // the sea past the edges goes from the level of each sea it meets to the next one's (core/sea_surface) and never
     // stands over a lower river or land by its edge: down to one a little lower the sea comes itself, up out of a lower
-    // one a bank goes and over it (kCrestOver, kCrestLeast). None: one level, our water's, as before
+    // one a bank goes and over it (kCrestOver, kCrestLeast). The neighbours' ground and the next maps' are their own, the
+    // sea left out there (3.0.24-beta.73: prontera's at 23 over prt_fild07's meadows at 38). None: one level, our
+    // water's, everywhere past the map
     std::function<float(int x, int y, int k, bool& sea)> ringWater;
     // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6): the
     // next maps' real ground past the near ring (nearring::FarGround) - at a corner (the map's grid) its FarPoint; the

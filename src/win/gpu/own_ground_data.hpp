@@ -28,6 +28,9 @@ struct OwnGround {
     // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): the land past its edges (core/outskirts.hpp) - the 3D view's horizon
     terrain::Mesh outskirts;
     size_t ringChunks = 0;  // 3.0.24-beta.96: the near ring's ground's chunks at its start (then the land past it)
+    // 3.0.27-beta.58 (F121, core/ground_steps): its last chunks from this one on - walls for the steps of our own
+    // ground the makers left without one; the 3D view's alone, never in the game's own view (past the end: none)
+    size_t stepsFrom = ~size_t(0);
     // 3.0.24-beta.61 (the near ring, core/near_ring): the third mesh holds the neighbours' real ground (then the
     // outskirts in the sheet's gaps); how far it reaches from the map's middle (world units, the farther way)
     bool nearRing = false;

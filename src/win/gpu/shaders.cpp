@@ -2170,6 +2170,13 @@ float3 viewAt(int2 wp) {  // the point of the view the world pixel wp shows (its
     return viewFrom(wp, sceneDepth.Load(int3(wp, 0)));
 }
 
+// 3.0.27-beta.58 (core own_ground::seaAcross; F119): the level of the sea past the edges at its end, in a column of
+// the picture - x in its middle, y and z how much it differs at its left and its right side
+float seaLevelAt(float column, float3 level) {
+    float t = column / uiPixels.x * 2.0 - 1.0;
+    return level.x + (t < 0.0 ? level.y : level.z) * abs(t);
+}
+
 float3 viewFromZ(int2 wp, float z) {  // 3.0.5-beta.21: viewFrom with the view depth worked out already
     float2 g = (float2(wp) - float2(jitterX, jitterY)) / scale;
     return float3((g.x - cx) * z / f0, (g.y - cy) * z / f1, z);
@@ -2343,14 +2350,16 @@ bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
 // twinY, twinW: its tint, 1 none); 0.79: and the region's look - its tint in that too, its saturation 1 + sourceRect.w.
 float4 night_ps(PresentOut i) : SV_Target {
     // 3.0.20-beta.48: the 3D view's sky laid before the night (fogColor.x 1) has its own night - left as it is.
-    // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX its level,
-    // holeY and holeH how far out, holeZ and holeG the far bend's start and k): the night over it as over the rest
+    // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX, holeUy and
+    // holeUz its level, holeY and holeH how far out, holeZ and holeG the far bend's start and k): the night over it as
+    // over the rest
     [branch] if (fogColor.x > 0.5) {
         bool bare = sceneDepth.Load(int3(int2(i.pos.xy), 0)) >= 0.99999;
         [branch] if (bare && fogColor.z > 0.5) {
             float3 v = viewFromZ(int2(i.pos.xy), 1.0);
             float3 dir = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8);
-            bare = !meetsSea(dir, holeX, float2(holeY, holeH), holeZ, holeG);
+            float level = seaLevelAt(i.pos.x, float3(holeX, holeUy, holeUz));  // 3.0.27-beta.58: its own there
+            bare = !meetsSea(dir, level, float2(holeY, holeH), holeZ, holeG);
         }
         if (bare) return float4(sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb, 1.0);
     }
@@ -3025,6 +3034,7 @@ float4 shadow_ps(ShadowIn i) : SV_Target {
 // over the level: a straight edge across the sea), thinned out there; the wisps even where a pixel holds many of them
 // 3.0.27-beta.51 (from over Nameless Island, Alberta: the wisps cut along the end of the bed far out, a darker band of
 // bare sea past it): with the sea past the map's edges drawn (sourceClamp.w 2) on its face there too, till it thins out
+// (3.0.27-beta.58: that sea's level holeX, holeY and holeH - seaLevelAt)
 float4 mist_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     bool bare = sceneDepth.Load(int3(wp, 0)) >= 0.99999;  // nothing drawn there but that sea
@@ -3042,7 +3052,9 @@ float4 mist_ps(PresentOut i) : SV_Target {
         gy *= 0.2;
     }
     float3 w = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
-    float over = sourceClamp.z - r10, down = w.y - r10;  // the eye (r9, r10, r11): its height over the water, the place
+    // the eye (r9, r10, r11): its height over the water, the place; 3.0.27-beta.58: that sea at its own level there
+    float level = bare ? seaLevelAt(i.pos.x, float3(holeX, holeY, holeH)) : sourceClamp.z;
+    float over = level - r10, down = w.y - r10;
     if (bare && (over <= 0.0 || down * 2.4 <= over)) discard;  // the sky, or past where it has thinned out
     if (sourceClamp.w > 0.5 && over > 0.0 && (bare || down > over)) {  // under the water: its face on the way there
         v *= over / down;

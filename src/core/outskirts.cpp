@@ -551,8 +551,7 @@ public:
     }
     // whether a cell past the map's own ground is a neighbour's or a next map's, its own water there
     bool theirs(int x, int y) const {
-        if (!meets_) return o_.ownWater && o_.ownWater(x, y);
-        if (x < -r_ || y < -r_ || x >= w_ + r_ || y >= h_ + r_) return false;
+        if (!meets_ || x < -r_ || y < -r_ || x >= w_ + r_ || y >= h_ + r_) return false;
         return whose_[size_t(y + r_) * size_t(side_ - 1) + size_t(x + r_)] != kLand;
     }
     // whether the sea's frame lies on a cell
@@ -1162,8 +1161,7 @@ private:
             }
     }
     // the sea's frame's rule for a cell: over the open cells within the map; 3.0.24-beta.73: round it less the
-    // neighbours that keep their own water (Options::ownWater); 3.0.27-beta.58: none by a lower edge's bank, none in a
-    // hollow no sea reaches
+    // neighbours', with their own water; 3.0.27-beta.58: none by a lower edge's bank, none in a hollow no sea reaches
     bool laidOn(int x, int y) const {
         const bool within = x >= 0 && y >= 0 && x < w_ && y < h_;
         if (meets_ ? theirs(x, y) : within ? !covered(x, y) : theirs(x, y)) return false;
@@ -1515,7 +1513,7 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
     const int w = g.width, h = g.height, ring = o.ring;
     const float x0 = -0.5f * float(w) * g.zoom, z0 = -0.5f * float(h) * g.zoom;
     std::vector<CellBox> boxes;  // in cells from the map's corner
-    if (o.ownWater || plan.meets()) {
+    if (plan.meets()) {
         const auto round = [&](int x, int y) {
             return (x < 0 || y < 0 || x >= w || y >= h) && plan.sheetOn(x, y);
         };

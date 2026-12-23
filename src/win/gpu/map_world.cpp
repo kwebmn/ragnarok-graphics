@@ -24,6 +24,7 @@
 #include "core/gnd.hpp"
 #include "core/grf/grf.hpp"
 #include "core/ground_colours.hpp"
+#include "core/ground_steps.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
 #include "core/ring_colour.hpp"
@@ -1988,8 +1989,9 @@ void MapWorld::loop() {
                         own->leftOutOwn.insert(own->leftOutOwn.end(), mo.scale, mo.scale + 3);
                     }
                     std::vector<std::string> modelTextureNames;
+                    std::vector<uint8_t> modelSides;  // 3.0.27-beta.58: from where each face is seen (ground_steps)
                     own->models = own_models::place(w.models, perInstance, full.width, full.height, full.zoom,
-                                                    modelTextureNames);
+                                                    modelTextureNames, &modelSides);
                     for (const std::string& t : modelTextureNames) own->modelTextures.push_back(picture(t, true));
                     own->modelFiles = unsigned(modelNames.size());
                     for (bool ok : filesOk) own->modelFilesRead += ok ? 1 : 0;
@@ -2628,13 +2630,14 @@ void MapWorld::loop() {
                         ring.bedStats = &bed, ring.end = &own->end;
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
                         ring.bedStats = nullptr, ring.seaStats = nullptr, ring.end = nullptr;
-                        if (seaStats.held || seaStats.mouths || seaStats.low)  // 3.0.27-beta.58
+                        if (seaStats.held || seaStats.mouths || seaStats.low || seaStats.hollows)  // 3.0.27-beta.58
                             LOG_INFO("near ring: %s - the sea past the edges from %.1f to %.1f (ours %.1f): held at "
                                      "%zu corners by the seas it meets, at %zu by other waters, at %zu by shores a "
-                                     "little lower; %zu corners of the edges further under it, a bank by them",
+                                     "little lower; %zu corners of the edges further under it, a bank by them; none "
+                                     "in hollows it never reaches (%zu of the land's corners, every 4th)",
                                      name.c_str(), double(seaStats.highest), double(seaStats.lowest),
                                      double(w.waterLevel), seaStats.held, seaStats.mouths, seaStats.shores,
-                                     seaStats.low);
+                                     seaStats.low, seaStats.hollows);
                         ring.farTile = nullptr;  // its pictures and sources this block's alone
                         ring.light = nullptr, ring.ringColour = nullptr, ring.normals = nullptr;
                         if (farGround && farTexturesWanted)
@@ -2908,6 +2911,44 @@ void MapWorld::loop() {
                         LOG_INFO("vessels: %s - the open sea round it %zu squares of %d cells for ships; %zu lake(s) "
                                  "for boats, %zu cells of room", name.c_str(), own->sea.openCount(),
                                  vessels::kSeaStep, own->lakes.size(), room);
+                    }
+                    // 3.0.27-beta.58 (F121; gef_fild04 142-203,34 on TestHD 23.12: flat patches of the horizon's
+                    // green under Geffen's wall): walls for the steps of our own ground the makers left without one -
+                    // the third mesh's last chunks, drawn in the 3D view alone; behind what the models show there
+                    if (!own->pitWalls && !own->outskirts.chunks.empty()) {
+                        LARGE_INTEGER from, to, hz;
+                        QueryPerformanceCounter(&from);
+                        const auto clearOf = [](const std::vector<OwnGround::Picture>& pictures) {
+                            return [&pictures](int texture, float u, float v) {
+                                const size_t t = size_t(texture);
+                                if (texture < 0 || t >= pictures.size() || pictures[t].levels.empty()) return false;
+                                const OwnGround::Picture& p = pictures[t];
+                                const auto at = [](float place, int size) {
+                                    return std::clamp(int((place - std::floor(place)) * float(size)), 0, size - 1);
+                                };
+                                const size_t row = size_t(at(v, p.height)) * size_t(p.width);
+                                const size_t texel = row + size_t(at(u, p.width));
+                                return texel < p.levels[0].size() && (p.levels[0][texel] >> 24) < 128;
+                            };
+                        };
+                        groundsteps::Options steps;
+                        if (own->nearOnly) steps.least = groundsteps::kHair;  // the game's own cells there
+                        steps.leftOut = &own->fillerTextures;
+                        steps.clear = clearOf(own->textures), steps.modelClear = clearOf(own->modelTextures);
+                        steps.models = &own->models, steps.sides = &modelSides;
+                        groundsteps::Told told;
+                        const terrain::Mesh walls = groundsteps::build(full, own->atlas, sun, steps, &told);
+                        own->stepsFrom = own->outskirts.chunks.size();
+                        nearring::appendMesh(own->outskirts, walls, {});
+                        QueryPerformanceCounter(&to);
+                        QueryPerformanceFrequency(&hz);
+                        if (told.steps || told.filled)
+                            LOG_INFO("own ground: %s - %zu of its steps with no wall of the makers' closed for the "
+                                     "3D view (%zu in the picture of a wall beside, %zu behind a model there), %zu "
+                                     "left as the models fill them, %zu an island's rim; %zu triangles, %.1f ms",
+                                     name.c_str(), told.steps, told.beside, told.behind, told.filled, told.rims,
+                                     walls.indices.size() / 3,
+                                     double(to.QuadPart - from.QuadPart) * 1000.0 / double(hz.QuadPart));
                     }
                     if (nearWaterQuads || farWaterQuads || farCut)
                         LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d), "

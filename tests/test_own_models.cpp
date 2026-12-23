@@ -40,6 +40,32 @@ TEST(own_models_stand_where_the_map_puts_them) {
     CHECK_EQ(m.vertices.size(), size_t(4));
 }
 
+// 3.0.27-beta.58 (F121; core/ground_steps: what closes a step without a wall): a face's front alone is there for the
+// game - a wall seen from behind closes nothing (alberta 182,90: two houses' backs, 68 % of the looks go through)
+TEST(own_models_tell_from_which_side_a_face_is_seen) {
+    const std::vector<uint8_t> b = testfiles::rsmWall();
+    rsm::Model wall;
+    std::string error;
+    CHECK(rsm::parse(b.data(), b.size(), wall, error));
+    CHECK_EQ(wall.faces.size(), size_t(2));
+    if (wall.faces.size() != 2) return;
+    wall.faces[0].twoSided = true, wall.faces[1].twoSided = false;
+    rsw::Model at[2];
+    at[0].pos[0] = 100.0f, at[0].pos[2] = 50.0f;
+    at[1].pos[0] = -300.0f, at[1].scale[0] = -1.0f;  // mirrored: its corners the other way round; another chunk
+    std::vector<std::string> textures;
+    std::vector<uint8_t> sides(3, 9);
+    const terrain::Mesh m = own_models::place({at[0], at[1]}, {&wall, &wall}, 200, 200, 10.0f, textures, &sides);
+    CHECK_EQ(m.indices.size(), size_t(12));
+    CHECK_EQ(sides.size(), size_t(4));  // a triangle's, in the indices' order
+    if (sides.size() != 4) return;
+    const size_t mirrored = m.vertices[m.batches[0].firstVertex].pos[0] < 0 ? 0 : 2, plain = 2 - mirrored;
+    CHECK_EQ(int(sides[plain]), int(own_models::kBothSides));
+    CHECK_EQ(int(sides[plain + 1]), int(own_models::kFront));
+    CHECK_EQ(int(sides[mirrored]), int(own_models::kBothSides));
+    CHECK_EQ(int(sides[mirrored + 1]), int(own_models::kFrontMirrored));
+}
+
 TEST(own_models_leave_out_what_is_not_read) {
     rsw::Model at;
     std::vector<std::string> textures;

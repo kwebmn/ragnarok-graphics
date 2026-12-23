@@ -562,7 +562,10 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         };
         // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one on from it blue):
         // the sea past this map's edges in 3D is drawn with its own water's pictures, seen on the map or not
-        if (std::count(seen.begin(), seen.end(), 0.0f) && ours.kind >= 0) seaKind = ours.kind;
+        if (std::count(seen.begin(), seen.end(), 0.0f)) {
+            anySea = true;
+            if (ours.kind >= 0) seaKind = ours.kind;
+        }
         float open[3];  // 3.0.27-beta.51
         std::vector<std::string> waters;
         addWaterPictures(std::max(seaKind, 0), waters);
