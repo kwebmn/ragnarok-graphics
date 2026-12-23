@@ -2,6 +2,7 @@
 // under Geffen's wall): the makers' ground steps between two of its cells with no wall in the file where their own
 // camera never looked from - the 3D view's looked through. Walls there in what the driver draws alone
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <string>
@@ -536,6 +537,31 @@ TEST(ground_steps_set_back_lay_no_floor_over_ground_that_falls_away) {
                 const float over[3] = {-30.0f + float(i), -80, z}, down[3] = {0, 1, 0};
                 CHECK(meets({&m.ground, &m.walls}, over, down).mesh == &m.ground);
             }
+    }
+}
+
+// set back where the ground over it falls away down to the low one, a wall ends in a point: its upper line and its foot
+// meet there - but for the rounding, by which the foot came out up to 0.00002 over the line
+TEST(ground_steps_set_back_end_in_a_point_where_the_ground_falls_to_the_low_one) {
+    const std::array<float, 4> made[] = {{-0.443999767f, 8.78000069f, 9.23999977f, -0.399993896f},
+                                         {-1.17600012f, 10.3800001f, 13.8810005f, 1.6000061f}};
+    for (const auto& [slope, top, in, at] : made) {
+        // the low ground slopes along the step; the high one goes from `top` over it to `in` under it a cell further
+        gnd::Ground g = groundOf(3, 4, [](int, int) { return 0.0f; });
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 3; ++x)
+                for (int k = 0; k < 4; ++k) {
+                    const float low = at + slope * float(x + (k & 1));
+                    const int line = y + (k >> 1);
+                    cellAt(g, x, y).h[k] = y < 2 ? low : line == 2 ? low - top : low + in;
+                }
+        const terrain::Mesh model = modelOf({{-15, -60, 5, 15, -60, 5, 15, 60, 5, -15, 60, 5}});
+        groundsteps::Options o;
+        o.models = &model;
+        const Made m = madeOf(g, o);
+        CHECK_EQ(m.told.behind, size_t(2));  // the middle one closed by the model whole
+        for (const terrain::Vertex& v : m.walls.vertices)
+            CHECK(v.pos[1] > at - 3.6f - top && v.pos[1] < at + 1e-3f);
     }
 }
 
