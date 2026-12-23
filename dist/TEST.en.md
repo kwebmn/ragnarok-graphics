@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.27-beta.58 — what's new · 2026-12-23
+
+- 3D view: the sea past the map's edge now meets the rivers, lakes and seas of the next maps each at its own level. Before, black walls and straight dams stood in the water there (by ayothaya, Alberta, Juno and Rachel), and the sea lay over the low shores of the next maps. From the ship, Alberta's docks now stand over the water.
+- 3D view: the sea goes on under the towns in the sky. Gonryun stood in a pale rectangle cut out of the sea, and thin plates of water hung in the sky by Juno and Gonryun. The purple patches on the far hills are gone too.
+- 3D view: no square piece of sea in the desert west of Rachel, no square hill in the sea by Einbroch's field.
+- Horizon: the drawn sea goes over into the painted one without a brown or dark band.
+- Winter: snow lies on the low fields of the next maps too. By Prontera, Rachel and Einbroch they stayed green and brown.
+- 3D view: the holes in ledges, stairs and walls, through which the free camera saw the sea or the sky, are closed.
+- 3D view: far shores are smoother. No straight spits or tufts of grass stand out of the sea by the edges of maps, and no light patches with straight edges show through the water.
+
 # uaRO Graphics 3.0.27-beta.57 — what's new · 2026-12-23
 
 - The HP bars over monsters hardly load the processor any more: many monsters around used to cost the game several milliseconds a frame. The bars themselves look the same.
