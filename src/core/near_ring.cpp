@@ -2648,13 +2648,10 @@ bool seaMap(const gnd::Ground& g, const outskirts::Options& o) {
     return frame.empty() || seaByEdge(g, o.waterLevel, frame);
 }
 
-terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
-                      const std::function<bool(int x, int y)>& mine) {
-    terrain::Mesh out;
-    if (!p.g) return out;
-    const gnd::Ground& g = *p.g;
+std::vector<uint8_t> wetOf(const gnd::Ground& g, float level, float waveHeight,
+                           const std::function<bool(int x, int y)>& mine) {
     const int w = g.width, h = g.height;
-    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return out;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return {};
     const float highest = level - waveHeight;  // up is -y
     std::vector<uint8_t> wet(size_t(w) * size_t(h), 0);
     for (size_t i = 0; i < wet.size(); ++i) {
@@ -2663,6 +2660,21 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, floa
         // 3.0.24-beta.94: another's in the merged grid (ours, or a neighbour placed before) - its water there
         if (wet[i] && mine && !mine(int(i % size_t(w)), int(i / size_t(w)))) wet[i] = 0;
     }
+    return wet;
+}
+
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
+                      const std::function<bool(int x, int y)>& mine) {
+    if (!p.g) return {};
+    return waterOf(ours, p, level, wetOf(*p.g, level, waveHeight, mine));
+}
+
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, std::vector<uint8_t> wet) {
+    terrain::Mesh out;
+    if (!p.g) return out;
+    const gnd::Ground& g = *p.g;
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || wet.size() != size_t(w) * size_t(h)) return out;
     const auto at = [w](int x, int y) { return size_t(y) * size_t(w) + size_t(x); };
     // 3.0.24-beta.99 (a dashed slit along payon's river seam): its cells touching our map a quad each, flat - a corner
     // at every cell's on the seam, for the renderer to wave as the game waves its own water there

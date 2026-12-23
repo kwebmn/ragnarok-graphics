@@ -18,6 +18,7 @@
 #include "core/vessels.hpp"
 #include "core/sleigh.hpp"
 #include "core/config.hpp"
+#include "core/far_shore.hpp"
 #include "core/far_tiles.hpp"
 #include "core/full_colour.hpp"
 #include "core/gnd.hpp"
@@ -2732,15 +2733,22 @@ void MapWorld::loop() {
                         }
                     }
                     size_t farWaterQuads = 0;  // 3.0.24-beta.80 (idea 6): the next maps' too
-                    if (own->nearRing)
+                    // 3.0.27-beta.58 (F33): each on to the shore the land drawn there gives it (core/far_shore)
+                    std::vector<farshore::Sheet> farSheets;
+                    std::vector<const FarMap*> farOf;
+                    size_t farGrown = 0;
+                    if (own->nearRing) {
                         for (const FarMap& fm : farMaps) {
                             if (!fm.world || !fm.w.waterKnown || fm.w.waterType == 4) continue;
+                            farshore::Sheet sheet;
+                            sheet.width = fm.g.width, sheet.height = fm.g.height;
+                            sheet.level = fm.w.waterLevel + fm.lift;
+                            nearring::firstCellOf(full, {&fm.g, fm.dx, fm.dz, fm.lift}, sheet.x0, sheet.y0);
                             // 3.0.24-beta.94: not over the ring's or ours (the merged grid's cells taken)
                             std::function<bool(int, int)> free;
                             if (merged && merged->owner.size() == merged->g.cells.size()) {
                                 const nearring::Merged& mg = *merged;
-                                int fx = 0, fy = 0;
-                                nearring::firstCellOf(full, {&fm.g, fm.dx, fm.dz, fm.lift}, fx, fy);
+                                const int fx = sheet.x0, fy = sheet.y0;
                                 free = [&mg, fx, fy](int x, int y) {
                                     const int X = fx + x + mg.ox, Y = fy + y + mg.oy;
                                     if (X < 0 || Y < 0 || X >= mg.g.width || Y >= mg.g.height) return true;
@@ -2749,13 +2757,21 @@ void MapWorld::loop() {
                                     return mg.owner[at] == int16_t(-2) && !(at < mg.filled.size() && mg.filled[at]);
                                 };
                             }
-                            const terrain::Mesh theirs = nearring::waterOf(
-                                full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel, fm.w.waveHeight, free);
-                            if (theirs.vertices.empty()) continue;
+                            sheet.wet = nearring::wetOf(fm.g, fm.w.waterLevel, fm.w.waveHeight, free);
+                            if (std::count(sheet.wet.begin(), sheet.wet.end(), uint8_t(1)) == 0) continue;
+                            farSheets.push_back(std::move(sheet)), farOf.push_back(&fm);
+                        }
+                        farGrown = farshore::grow(farSheets, full, own->outskirts, own->ringChunks, own->seaFrame);
+                        for (size_t k = 0; k < farSheets.size(); ++k) {
+                            const FarMap& fm = *farOf[k];
+                            const terrain::Mesh theirs =
+                                nearring::waterOf(full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel,
+                                                  std::move(farSheets[k].wet));
                             nearring::appendMesh(own->water, theirs, {});
                             farWaterQuads += theirs.vertices.size() / 4;
                             if (nearWaterKind < 0) nearWaterKind = fm.w.waterType;
                         }
+                    }
                     // 3.0.24-beta.100 (a dark line along hugel's sea edges: its edge filler healed down to the sea's
                     // bed, dry in the file - neither the game's water nor ours over it; census hugel 237 cells): water
                     // over our healed lids under our water's level, drawn as the neighbours' (from the near plane)
@@ -2838,8 +2854,9 @@ void MapWorld::loop() {
                                  vessels::kSeaStep, own->lakes.size(), room);
                     }
                     if (nearWaterQuads || farWaterQuads)
-                        LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d)",
-                                 name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind);
+                        LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d), "
+                                 "%zu cells of it on to the shores drawn",
+                                 name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind, farGrown);
                     // its pictures: ours, or the first watery neighbour's where we have none (3.0.24-beta.62)
                     const int waterKind = w.waterKnown && own->nearWaterFrom > 0 ? w.waterType
                                           : nearWaterKind >= 0                    ? nearWaterKind

@@ -3071,3 +3071,399 @@ TEST(outskirts_the_rim_on_the_lands_own_triangles) {
     CHECK_EQ(whole[1].size(), size_t(81));
     CHECK_EQ(whole[2].size(), size_t(41));  // and of its east one, 80 cells off
 }
+
+// 3.0.27-beta.58 (F33; gef_fild13's north east from the air: the next maps' shores in teeth, straight pieces of the
+// quads' sides and diagonals): the makers' cliffs have a tooth a cell deep every four cells, a quad's side from a
+// high cliff to a shallow bed met the water's level up to its whole width off the shore. The drawn line within a cell
+// of the true one whatever the quads there, for a few triangles more
+namespace {
+
+// a coast of the next maps' on a slant all round groundOf's map: cliffs 30 over their water (level 0), every fourth
+// column a cell further out, its bed 12 under it
+constexpr float kCoastRise = 0.3f, kCoastFrom = 70.0f;
+bool toothedCoast(int x, int y, outskirts::FarPoint& p) {
+    const float shore = kCoastFrom + kCoastRise * float(x) + ((x & 3) == 0 ? 1.0f : 0.0f);
+    p.height = float(y) < shore ? -30.0f : 12.0f;
+    p.share = 1.0f;
+    p.water = 0.0f;
+    return true;
+}
+// the makers' teeth and the rows' steps evened out: the line a quarter of a cell further, the first wet row half a
+// cell past it, the level 30 / 42 of the way to that row from the one before
+float evenShore(float x) { return kCoastFrom + kCoastRise * x + 0.25f + 0.5f - (1.0f - 30.0f / 42.0f); }
+
+struct ShorePiece {  // of the line a level makes on the land, in cells of the map's grid
+    float x[2], y[2];
+    int quad;  // the quads' width there
+};
+std::vector<ShorePiece> shoreOn(const terrain::Mesh& m, const gnd::Ground& g, float level) {
+    std::vector<ShorePiece> out;
+    for (const terrain::Chunk& ch : m.chunks)
+        for (uint32_t bi = ch.firstBatch; bi < ch.firstBatch + ch.batchCount; ++bi) {
+            const terrain::Batch& b = m.batches[bi];
+            if (b.layer != terrain::kGround) continue;
+            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                float x[3], y[3], h[3];
+                for (uint32_t c = 0; c < 3; ++c) {
+                    const terrain::Vertex& v = m.vertices[b.firstVertex + m.indices[i + c]];
+                    x[c] = v.pos[0] / g.zoom + 0.5f * float(g.width);
+                    y[c] = v.pos[2] / g.zoom + 0.5f * float(g.height);
+                    h[c] = v.pos[1] - level;  // under it over 0
+                }
+                const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+                if (std::fabs(area) < 1e-3f) continue;  // a skirt
+                ShorePiece s{};
+                int ends = 0;
+                for (int c = 0; c < 3; ++c) {
+                    const int d = (c + 1) % 3;
+                    if ((h[c] > 0.0f) == (h[d] > 0.0f) || ends == 2) continue;
+                    const float t = h[c] / (h[c] - h[d]);
+                    s.x[ends] = x[c] + (x[d] - x[c]) * t, s.y[ends] = y[c] + (y[d] - y[c]) * t, ++ends;
+                }
+                if (ends < 2 || std::hypot(s.x[1] - s.x[0], s.y[1] - s.y[0]) < 1e-3f) continue;
+                s.quad = outskirts::quadStepOf(g.width, g.height, outskirts::kRing, ch.cellX, ch.cellY);
+                out.push_back(s);
+            }
+        }
+    return out;
+}
+
+}  // namespace
+
+TEST(outskirts_the_far_shore_a_line_not_teeth) {
+    const gnd::Ground g = groundOf();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.relief = false;
+    o.farGround = toothedCoast;
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    std::map<int, std::array<float, 3>> by;  // by the quads' width: the line's length, its way off summed, the most
+    for (const ShorePiece& s : shoreOn(m, g, 0.0f)) {
+        const float l = std::hypot(s.x[1] - s.x[0], s.y[1] - s.y[0]);
+        const int n = std::max(1, int(std::ceil(l * 4.0f)));
+        std::array<float, 3>& at = by[s.quad];
+        for (int k = 0; k < n; ++k) {
+            const float t = (float(k) + 0.5f) / float(n);
+            const float x = s.x[0] + (s.x[1] - s.x[0]) * t, y = s.y[0] + (s.y[1] - s.y[0]) * t;
+            const float off = std::fabs(y - evenShore(x)) / std::hypot(1.0f, kCoastRise);
+            at[0] += l / float(n), at[1] += off * l / float(n), at[2] = std::max(at[2], off);
+        }
+    }
+    for (const int q : {2, 4, 8, 16}) {
+        CHECK(by.count(q) && by[q][0] > 40.0f);
+        if (!by.count(q)) continue;
+        CHECK(by[q][1] / by[q][0] < 0.3f);  // was 0.57 of a cell by quads of 2, 1.35, 2.38, 4.22 by the wider
+        CHECK(by[q][2] < 1.0f);             // was 1.64, 5.35, 10.8, 10.8
+    }
+    // the same land with no water over it: what the line costs
+    o.farGround = [](int x, int y, outskirts::FarPoint& p) {
+        toothedCoast(x, y, p);
+        p.water = std::numeric_limits<float>::quiet_NaN();
+        return true;
+    };
+    const terrain::Mesh dry = outskirts::build(g, atlas, terrain::Sun{}, o);
+    CHECK(m.indices.size() > dry.indices.size());
+    CHECK(m.indices.size() < dry.indices.size() + dry.indices.size() / 50);
+}
+
+// where the line crosses from quads of one width to another's both sides in the very same corners, points and light:
+// no slit, no step of light (F28, F59 with the line's points in the sides)
+TEST(outskirts_the_shores_points_shared_by_two_quad_sizes) {
+    const gnd::Ground g = groundOf();
+    outskirts::Options o;
+    o.relief = false;
+    o.farGround = toothedCoast;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    struct Along {  // a triangle's side on a line between two chunks: from, to along it, its heights and lights there
+        float k[2], h[2], light[2];
+    };
+    // by the line's way (0 along x, 1 along y), its cell, the chunk's first along it: the chunk before it, after it
+    std::map<std::array<int, 3>, std::array<std::vector<Along>, 2>> lines;
+    const int C = outskirts::kChunkCells;
+    for (const terrain::Chunk& ch : m.chunks)
+        for (uint32_t bi = ch.firstBatch; bi < ch.firstBatch + ch.batchCount; ++bi) {
+            const terrain::Batch& b = m.batches[bi];
+            if (b.layer != terrain::kGround) continue;
+            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                const terrain::Vertex* v[3];
+                float at[3][2];
+                for (uint32_t c = 0; c < 3; ++c) {
+                    v[c] = &m.vertices[b.firstVertex + m.indices[i + c]];
+                    at[c][0] = v[c]->pos[0] / g.zoom + 8.0f, at[c][1] = v[c]->pos[2] / g.zoom + 8.0f;
+                }
+                const float area = (at[1][0] - at[0][0]) * (at[2][1] - at[0][1]) -
+                                   (at[2][0] - at[0][0]) * (at[1][1] - at[0][1]);
+                if (std::fabs(area) < 1e-3f) continue;
+                for (int way = 0; way < 2; ++way)
+                    for (int side = 0; side < 2; ++side) {
+                        const int line = (way ? ch.cellX : ch.cellY) + side * C;
+                        for (int c = 0; c < 3; ++c) {
+                            const int d = (c + 1) % 3;
+                            if (std::fabs(at[c][1 - way] - float(line)) > 1e-3f ||
+                                std::fabs(at[d][1 - way] - float(line)) > 1e-3f)
+                                continue;
+                            lines[{way, line, way ? ch.cellY : ch.cellX}][size_t(1 - side)].push_back(
+                                {{at[c][way], at[d][way]},
+                                 {v[c]->pos[1], v[d]->pos[1]},
+                                 {float(v[c]->color & 0xFFu), float(v[d]->color & 0xFFu)}});
+                        }
+                    }
+            }
+        }
+    size_t sizes = 0, crossed = 0;
+    float apart = 0.0f, lit = 0.0f;
+    for (const auto& [key, sides] : lines) {
+        if (sides[0].empty() || sides[1].empty()) continue;
+        const int from = key[2], line = key[1];
+        const auto quadAt = [&](int off) {
+            return key[0] ? outskirts::quadStepOf(16, 16, o.ring, line + off, from)
+                          : outskirts::quadStepOf(16, 16, o.ring, from, line + off);
+        };
+        if (quadAt(-C) == quadAt(0)) continue;
+        ++sizes;
+        bool wet = false, dry = false;
+        for (float k = 0.05f; k < float(C); k += 0.1f) {
+            float h[2] = {NAN, NAN}, light[2] = {NAN, NAN};
+            for (size_t s = 0; s < 2; ++s)
+                for (const Along& a : sides[s]) {
+                    const float t = (float(from) + k - a.k[0]) / (a.k[1] - a.k[0]);
+                    if (t < 0.0f || t > 1.0f) continue;
+                    h[s] = a.h[0] + (a.h[1] - a.h[0]) * t, light[s] = a.light[0] + (a.light[1] - a.light[0]) * t;
+                }
+            if (std::isnan(h[0]) || std::isnan(h[1])) continue;  // the ground's own cells there
+            apart = std::max(apart, std::fabs(h[0] - h[1])), lit = std::max(lit, std::fabs(light[0] - light[1]));
+            wet |= h[0] > 0.0f, dry |= h[0] < 0.0f;
+        }
+        crossed += wet && dry ? 1 : 0;
+    }
+    CHECK(sizes > 40);
+    CHECK(crossed >= 3);
+    CHECK(apart < 0.01f);
+    CHECK(lit < 1.6f);
+}
+
+// by the near ring's own edge (a neighbour's rectangle) the point where the ground there meets the water, not the
+// mean of the lines beside it: the land meets the ring in its own corners - an edge within a chunk and between two
+TEST(outskirts_the_shore_by_the_ring_where_the_rings_is) {
+    const gnd::Ground g = groundOf();
+    for (const int edge : {80, 96}) {
+        outskirts::Options o;
+        o.relief = false;
+        o.covered = [edge](int x, int y) { return x >= 16 && x < edge && y >= -20 && y < 120; };  // one east of us
+        o.farGround = [edge](int x, int y, outskirts::FarPoint& p) {  // cliffs to y 41 by its edge, to 46 past it
+            p.height = y < (x < edge + 2 ? 41 : 46) ? -30.0f : 12.0f;
+            p.share = 1.0f, p.water = 0.0f;
+            return true;
+        };
+        const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+        const std::vector<float> h = outskirts::heightsOf(g, o, edge, 32, edge, 48);  // along the edge
+        float meets = NAN;
+        for (size_t k = 0; k + 1 < h.size(); ++k)
+            if (h[k] < 0.0f && h[k + 1] > 0.0f) meets = 32.0f + float(k) + h[k] / (h[k] - h[k + 1]);
+        CHECK(!std::isnan(meets));
+        float drawn = NAN;
+        for (const ShorePiece& s : shoreOn(m, g, 0.0f))
+            for (int e = 0; e < 2; ++e)
+                if (std::fabs(s.x[e] - float(edge)) < 1e-3f && s.y[e] > 32.0f && s.y[e] < 48.0f) drawn = s.y[e];
+        CHECK(!std::isnan(drawn));
+        CHECK(std::fabs(drawn - meets) < 0.05f);  // was 0.71 of a cell off by the quads of 2 there
+    }
+}
+
+// whatever way the line goes through a quad (a ford, a spit, a bend: one to four points on its sides) the land stays
+// whole - its triangles as much ground as without the water, none turned over -, and a picture softly over another
+// lies on its very triangles
+TEST(outskirts_the_shores_quads_whole) {
+    const gnd::Ground g = halvesGround(30);  // two pictures of the land
+    outskirts::Options o;
+    o.relief = false;
+    float level = 0.0f;
+    o.farGround = [&level](int x, int y, outskirts::FarPoint& p) {  // hills and hollows every ten cells or so
+        p.height = 20.0f * std::sin(float(x) * 0.41f + 0.3f * float(y)) * std::cos(float(y) * 0.33f);
+        p.share = 1.0f, p.water = level;
+        return true;
+    };
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    using Key = std::array<float, 9>;
+    double ground[2] = {};
+    size_t turned = 0, triangles[2] = {}, soft = 0, off = 0;
+    for (int wet = 0; wet < 2; ++wet) {
+        level = wet ? 0.0f : std::numeric_limits<float>::quiet_NaN();
+        const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+        std::set<Key> whole;
+        for (const uint8_t layer : {terrain::kGround, terrain::kSoft})
+            for (const terrain::Batch& b : m.batches) {
+                if (b.layer != layer) continue;
+                for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                    Key key;
+                    for (uint32_t c = 0; c < 3; ++c)
+                        for (int a = 0; a < 3; ++a)
+                            key[c * 3 + uint32_t(a)] = m.vertices[b.firstVertex + m.indices[i + c]].pos[a];
+                    if (layer == terrain::kSoft) {
+                        ++soft, off += whole.count(key) ? 0 : 1;
+                        continue;
+                    }
+                    whole.insert(key);
+                    const double area = 0.5 * ((double(key[3]) - key[0]) * (double(key[8]) - key[2]) -
+                                               (double(key[6]) - key[0]) * (double(key[5]) - key[2]));
+                    if (std::fabs(area) < 0.05) continue;  // a skirt's
+                    turned += area < 0.0 ? 1 : 0;
+                    ground[wet] += area, ++triangles[wet];
+                }
+            }
+    }
+    CHECK(triangles[1] > triangles[0] + 5000);
+    CHECK_EQ(turned, size_t(0));
+    CHECK(std::fabs(ground[1] / ground[0] - 1.0) < 1e-6);
+    CHECK(soft > 1000);
+    CHECK_EQ(off, size_t(0));
+}
+
+// the land bright down to the water: the line's points in the light of their own place, not between the dry corner's
+// and the drowned one's (dark by its depth) - a dark rim along the whole shore
+TEST(outskirts_the_shore_in_its_own_light) {
+    const gnd::Ground g = groundOf();
+    outskirts::Options o;
+    o.relief = false;
+    o.farGround = [](int, int y, outskirts::FarPoint& p) {  // one slope down into the water, its line at y 101.5
+        p.height = 2.0f * (float(y) - 101.5f);
+        p.share = 1.0f, p.water = 0.0f;
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t points = 0;
+    float dry[2] = {255.0f, 0.0f}, line[2] = {255.0f, 0.0f}, bed = 255.0f;  // the least and the most of their light
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kGround) continue;
+        for (uint32_t i = b.firstIndex; i < b.firstIndex + b.indexCount; ++i) {
+            const terrain::Vertex& v = m.vertices[b.firstVertex + m.indices[i]];
+            const float y = v.pos[2] / g.zoom + 8.0f, light = float(v.color & 0xFFu);
+            if (std::fabs(y - 101.5f) < 1e-3f && v.pos[1] == 0.0f)
+                ++points, line[0] = std::min(line[0], light), line[1] = std::max(line[1], light);
+            else if (y > 80.0f && y < 101.0f && v.pos[1] == 2.0f * (std::round(y) - 101.5f))
+                dry[0] = std::min(dry[0], light), dry[1] = std::max(dry[1], light);
+            else if (y > 103.0f && y < 113.0f)
+                bed = std::min(bed, light);
+        }
+    }
+    CHECK(points > 100);
+    CHECK(dry[1] - dry[0] <= 1.0f && bed < 0.6f * dry[0]);
+    CHECK(std::fabs(line[0] - dry[0]) <= 1.0f && std::fabs(line[1] - dry[1]) <= 1.0f);
+}
+
+// a high cliff the water's line runs along almost straight, slanted the one way and the other: by turns close to the
+// quads' corners and to the far ends of their next sides. No face down to the water steeper than the sides may be
+// (kShoreFall 60 a cell, both ways at once)
+TEST(outskirts_the_shore_no_upright_walls) {
+    const gnd::Ground g = groundOf();
+    outskirts::Options o;
+    o.relief = false;
+    for (const float slant : {0.07f, -0.07f}) {
+        o.farGround = [slant](int x, int y, outskirts::FarPoint& p) {  // 60 over the water, 12 under it: 72 in a cell
+            p.height = float(y) < 64.0f + slant * float(x) ? -60.0f : 12.0f;
+            p.share = 1.0f, p.water = 0.0f;
+            return true;
+        };
+        const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+        size_t faces = 0;
+        float steepest = 0.0f;
+        for (const terrain::Chunk& c : m.chunks) {
+            if (outskirts::quadStepOf(g.width, g.height, o.ring, c.cellX, c.cellY) < 2) continue;  // the true cliff
+            for (uint32_t k = c.firstBatch; k < c.firstBatch + c.batchCount; ++k) {
+                const terrain::Batch& b = m.batches[k];
+                if (b.layer != terrain::kGround) continue;
+                for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                    float x[3], y[3], h[3];
+                    for (uint32_t n = 0; n < 3; ++n) {
+                        const terrain::Vertex& v = m.vertices[b.firstVertex + m.indices[i + n]];
+                        x[n] = v.pos[0] / g.zoom, y[n] = v.pos[2] / g.zoom, h[n] = v.pos[1];
+                    }
+                    const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+                    // a skirt's; one under the water
+                    if (std::fabs(area) < 1e-3f || h[0] + h[1] + h[2] > -1e-3f) continue;
+                    const float dx = ((h[1] - h[0]) * (y[2] - y[0]) - (h[2] - h[0]) * (y[1] - y[0])) / area;
+                    const float dy = ((h[2] - h[0]) * (x[1] - x[0]) - (h[1] - h[0]) * (x[2] - x[0])) / area;
+                    const float fall = std::sqrt(dx * dx + dy * dy);
+                    faces += fall > 5.0f ? 1 : 0, steepest = std::max(steepest, fall);
+                }
+            }
+        }
+        CHECK(faces > 200);
+        CHECK(steepest < 86.0f);
+    }
+}
+
+// the shore of our own sea past the edges: the line's points where its frame lies, none where a neighbour of the ring
+// keeps its own water (Options::ownWater) - no frame there, nothing at our level over the land
+TEST(outskirts_the_shore_of_our_own_sea) {
+    const gnd::Ground g = groundOf();  // 16 x 16 at -20
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true;
+    o.waterLevel = -15.0f;
+    o.seaHoles = true;
+    o.holeSea = [](int, int) { return 1.0f; };  // the sea all round
+    o.farGround = [](int, int y, outskirts::FarPoint& p) {  // a dry map's slope down into it, its line at y 101.5
+        p.share = 1.0f, p.height = -15.0f + 2.0f * (float(y) - 101.5f);
+        return true;
+    };
+    o.ownWater = [](int x, int) { return x >= 60 && x < 160; };
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    size_t ours = 0, theirs = 0;
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer != terrain::kGround) continue;
+        for (uint32_t i = b.firstIndex; i < b.firstIndex + b.indexCount; ++i) {
+            const terrain::Vertex& v = m.vertices[b.firstVertex + m.indices[i]];
+            const float x = v.pos[0] / g.zoom + 8.0f, y = v.pos[2] / g.zoom + 8.0f;
+            if (std::fabs(y - 101.5f) > 1e-3f || v.pos[1] != o.waterLevel) continue;
+            ours += x < 60.0f ? 1 : 0, theirs += x > 60.0f && x < 160.0f ? 1 : 0;
+        }
+    }
+    CHECK(ours > 100);
+    CHECK_EQ(theirs, size_t(0));
+}
+
+// a quad beside one drawn cell by cell (partly on a neighbour of the ring), in its chunk and over the chunk's edge:
+// the line's point on the side between them where those cells have it, in their light - a point of its own would
+// stand beside their corners, a step of light down to the water (gef_fild13's isle by 305,208)
+TEST(outskirts_the_shore_beside_quads_drawn_cell_by_cell) {
+    const gnd::Ground g = groundOf();
+    outskirts::Options o;
+    o.relief = false;
+    o.farGround = toothedCoast;  // its line by y 91, quads of 2 there
+    for (const int from : {71, 65}) {
+        // our map, and a neighbour across the line from an odd cell on: the quads of the cell before partly on it
+        o.covered = [from](int x, int y) {
+            return (x >= 0 && y >= 0 && x < 16 && y < 16) || (x >= from && x < 131 && y >= 40 && y < 140);
+        };
+        const float side = float(from - 1);
+        const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+        struct Place {
+            float y, light;
+        };
+        std::vector<Place> met[2];  // where the level crosses the side: the quads west of it, the cells east
+        for (const terrain::Batch& b : m.batches) {
+            if (b.layer != terrain::kGround) continue;
+            for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
+                const terrain::Vertex* v[3];
+                float x[3];
+                for (uint32_t c = 0; c < 3; ++c)
+                    v[c] = &m.vertices[b.firstVertex + m.indices[i + c]], x[c] = v[c]->pos[0] / g.zoom + 8.0f;
+                for (int c = 0; c < 3; ++c) {
+                    const int d = (c + 1) % 3, e = (c + 2) % 3;
+                    if (std::fabs(x[c] - side) > 1e-3f || std::fabs(x[d] - side) > 1e-3f) continue;
+                    if (std::fabs(x[e] - side) < 1e-3f || (v[c]->pos[1] < 0.0f) == (v[d]->pos[1] < 0.0f)) continue;
+                    const float t = v[c]->pos[1] / (v[c]->pos[1] - v[d]->pos[1]);
+                    const float light[2] = {float(v[c]->color & 0xFFu), float(v[d]->color & 0xFFu)};
+                    met[x[e] < side ? 0 : 1].push_back({v[c]->pos[2] + (v[d]->pos[2] - v[c]->pos[2]) * t,
+                                                        light[0] + (light[1] - light[0]) * t});
+                }
+            }
+        }
+        CHECK_EQ(met[0].size(), size_t(1));
+        CHECK_EQ(met[1].size(), size_t(1));
+        if (met[0].size() != 1 || met[1].size() != 1) continue;
+        CHECK(std::fabs(met[0][0].y - met[1][0].y) < 0.1f);  // of a cell's 10; 5 apart
+        CHECK(std::fabs(met[0][0].light - met[1][0].light) <= 2.0f);  // 107 apart
+    }
+}

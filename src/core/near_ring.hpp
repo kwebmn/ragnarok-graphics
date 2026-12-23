@@ -577,6 +577,10 @@ static_assert(kWaterChunk % kWaterRun == 0, "a chunk whole blocks");
 // 3.0.24-beta.94: `mine` - whether its cell (x, y) is its own in the merged grid (null: all): another's left out
 terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, float waveHeight,
                       const std::function<bool(int x, int y)>& mine = nullptr);
+// 3.0.27-beta.58 (F33): those cells of its grid, 1 each; and its water laid on the cells given (farshore::grow's)
+std::vector<uint8_t> wetOf(const gnd::Ground& g, float level, float waveHeight,
+                           const std::function<bool(int x, int y)>& mine = nullptr);
+terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, std::vector<uint8_t> wet);
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,

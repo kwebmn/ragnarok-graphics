@@ -23,6 +23,16 @@ constexpr float kSkirt = 10.0f, kCurtain = 8.0f;      // units down
 // 100 cells off our edges, about the 3D view's sight (to 190 cells off: 141k corners a map for 86k, by the census); and
 // of 255, a light painted on the ground the eye takes for even
 constexpr int kRimQuads = 2, kSameLight = 6;
+// 3.0.27-beta.58 (F33; gef_fild13's north east from the air: the next maps' shores in teeth - their makers' cliffs
+// have one a cell deep every four cells, and a quad's side from a high cliff to a shallow bed met the water's level
+// up to its whole width off the shore): a side of 2 cells and more the water's line crosses has a corner of its own
+// there (build's pointOn) - as far along as the true land lies dry, the mean over the lines beside it within
+// kShoreAcross cells, the outer ones at half (a tooth every four cells: no change), no nearer to its ends than
+// kShoreEnd of it. The census of the 180 rings: the line drawn 0.90 of a cell off the true one on the mean -> 0.47,
+// 29 % of it over a cell off -> 14 %, for 1.5 % of the land's triangles. And no side falls more than kShoreFall a
+// cell down to it: a point close by a high corner made an upright wall (moc_fild03's ring: 237 a cell)
+constexpr int kShoreAcross = 2;
+constexpr float kShoreEnd = 0.04f, kShoreFall = 60.0f;
 // 3.0.27-beta.54 (nif_fild01, ama_fild01: from the crest at the map's edge 330 down to the sea's bed within 8 cells -
 // up to 60 a cell, an upright wall): the bank past the edge kBankLeast cells wide, a high edge's wider - as many as it
 // falls by kBankSlope a cell -, kBankMost at the most
@@ -56,6 +66,7 @@ constexpr int16_t kNoPicture = -1, kNotAsked = -2;
 // how far off the ground (cells) a chunk's quads are 1, 2, 4, 8, 16 cells wide from (quadStepOf)
 constexpr float kStepFrom[] = {0.0f, 32.0f, 96.0f, 192.0f, 288.0f};
 constexpr int kSteps = int(sizeof kStepFrom / sizeof kStepFrom[0]);
+static_assert(1 << (kSteps - 1) == kQuadMost);
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
 
@@ -1066,6 +1077,14 @@ struct Corner {
     uint32_t made = 0;  // the chunk's number it was made for
     float height = 0.0f, normal[3] = {0.0f, -1.0f, 0.0f}, albedo[3] = {}, ours[3] = {}, theirs[3] = {};
     Mix mix;
+    bool told = false;  // 3.0.27-beta.58: a next map's own water there (build's theirWater), once asked for
+    float water = 0.0f;
+};
+// 3.0.27-beta.58 (F33): the corner the water's line has on a side of a quad - how far along it (0-1), 0 none
+struct ShorePoint {
+    uint32_t made = 0;  // the chunk's number it was looked for in
+    float t = 0.0f;
+    Corner corner;
 };
 
 // the cells of [xa, xb) x [ya, yb) `in` takes as boxes: each row's runs, a run the same as the row's before joined to
@@ -1102,19 +1121,30 @@ std::vector<CellBox> boxesOf(int xa, int xb, int ya, int yb, const In& in) {
     return done;
 }
 
+// whether the sea's frame is made at all, and whether it lies on a cell then (seaOf's rule, the shore's too)
+bool framed(const Options& o, const Plan& plan) {
+    // 3.0.24-beta.69 (Q3): or a hole of the sheet by a sea's map round it
+    return o.water && plan.any() && !plan.hung() && (plan.sea() || o.seaHoles);
+}
+bool frameOn(const gnd::Ground& g, const Options& o, const Plan& plan, int x, int y) {
+    if (x >= 0 && y >= 0 && x < g.width && y < g.height) return plan.covered(x, y);
+    // 3.0.24-beta.73: round the map less the neighbours that keep their own water (Options::ownWater)
+    return !(o.ownWater && o.ownWater(x, y));
+}
+
 // 3.0.20-beta.31 (6 and 7: the sea past a map's wet edges), 3.0.20-beta.42 (over the open cells within the map too -
 // its own water ends where its ground does): four quads round the rectangle, then the open cells within it the land
 // fills, their rows' runs joined downwards
 std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& plan) {
     std::vector<float> out;
-    // 3.0.24-beta.69 (Q3): or a hole of the sheet by a sea's map round it
-    if (!o.water || !plan.any() || plan.hung() || !(plan.sea() || o.seaHoles)) return out;
+    if (!framed(o, plan)) return out;
     const int w = g.width, h = g.height, ring = o.ring;
     const float x0 = -0.5f * float(w) * g.zoom, z0 = -0.5f * float(h) * g.zoom;
     std::vector<CellBox> boxes;  // in cells from the map's corner
     if (o.ownWater) {
-        // 3.0.24-beta.73: round the map less the neighbours that keep their own water (Options::ownWater)
-        const auto round = [&](int x, int y) { return (x < 0 || y < 0 || x >= w || y >= h) && !o.ownWater(x, y); };
+        const auto round = [&](int x, int y) {
+            return (x < 0 || y < 0 || x >= w || y >= h) && frameOn(g, o, plan, x, y);
+        };
         boxes = boxesOf(-ring, w + ring, -ring, h + ring, round);
     } else {
         boxes = {{-ring, w + ring, -ring, 0}, {-ring, w + ring, h, h + ring}, {-ring, 0, 0, h}, {w, w + ring, 0, h}};
@@ -1963,10 +1993,55 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             if (std::abs(int((p >> part) & 0xFF) - int((q >> part) & 0xFF)) > kSameLight) return false;
         return true;
     };
+    // 3.0.27-beta.58 (F33): a next map's own water over a corner of the land, told with its light or asked for;
+    // NaN none ...
+    const auto theirWater = [&o](Corner& c, int cx, int cy) {
+        if (c.told) return c.water;
+        FarPoint real;
+        const bool theirs = o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f;
+        c.told = true, c.water = theirs ? real.water : std::numeric_limits<float>::quiet_NaN();
+        return c.water;
+    };
+    // ... and the water seen there: that, or our sea's where its frame lies on a cell by the corner - the higher of
+    // the two (up along -y the less)
+    const bool sheet = framed(o, plan);
+    const auto waterOver = [&](Corner& c, int cx, int cy) {
+        const float theirs = theirWater(c, cx, cy);
+        if (!sheet || !(c.height > o.waterLevel) || theirs <= o.waterLevel) return theirs;
+        for (int k = 0; k < 4; ++k)
+            if (frameOn(g, o, plan, cx - (k & 1), cy - (k >> 1))) return o.waterLevel;
+        return theirs;
+    };
+    // how much of the way from a dry corner to one under `level`, `wide` cells on along (dx, dy), lies dry by the
+    // true heights - looked at every four cells, closer where the line goes through -, the lines within `across`
+    // cells beside it counted too (kShoreAcross)
+    const auto dryPart = [&plan](int ax, int ay, int dx, int dy, int wide, int across, float level) {
+        float sum = 0.0f, lines = 0.0f;
+        for (int line = -across; line <= across; ++line) {
+            const auto under = [&](int k) {
+                return plan.height(ax + dx * k + dy * line, ay + dy * k + dx * line) - level;
+            };
+            const auto dryOf = [&under](const auto& self, int k, float hk, int m, float hm) -> float {
+                const bool same = (hk <= 0.0f) == (hm <= 0.0f);
+                if (m - k > (same ? 4 : 1)) {
+                    const int mid = (k + m) / 2;
+                    const float h = under(mid);
+                    return self(self, k, hk, mid, h) + self(self, mid, h, m, hm);
+                }
+                if (same) return hk <= 0.0f ? float(m - k) : 0.0f;
+                return std::fabs(hk <= 0.0f ? hk : hm) / std::fabs(hk - hm);
+            };
+            const float weight = across && std::abs(line) == across ? 0.5f : 1.0f;
+            sum += weight * dryOf(dryOf, 0, under(0), wide, under(wide)) / float(wide), lines += weight;
+        }
+        return std::clamp(sum / lines, kShoreEnd, 1.0f - kShoreEnd);
+    };
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
     constexpr int kSide = kChunkCells + 1;
     std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
-    uint32_t number = 0;                                         // the chunk's
+    std::vector<ShorePoint> points[2];  // 3.0.27-beta.58: by a side's first corner - along x, along y
+    for (std::vector<ShorePoint>& p : points) p.resize(corners.size());
+    uint32_t number = 0;  // the chunk's
     for (int oy = start; oy < g.height + o.ring; oy += kChunkCells)
         for (int ox = start; ox < g.width + o.ring; ox += kChunkCells) {
             const float gapX = float(std::max({0, ox - g.width, -(ox + kChunkCells)}));
@@ -2003,6 +2078,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
                     by *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
+                c.told = true;  // 3.0.27-beta.58: theirWater's
+                c.water = real.share > 0.0f ? real.water : std::numeric_limits<float>::quiet_NaN();
                 std::copy_n(real.albedo[0] >= 0.0f ? real.albedo : kEarth, 3, c.albedo);
                 // 3.0.24-beta.83: the sea's bed dark under the water over it - ours, or a next map's own there (the
                 // higher of the two: up along -y the less)
@@ -2069,16 +2146,50 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 both.add(a.mix, 1.0f - t), both.add(b.mix, t);
                 c.mix = both.mix(Mix::kMost, 0.0f);
             };
+            // 3.0.27-beta.58 (F33): the point the water's line has on the side of `wide` cells from the corner
+            // (cx, cy) on, along x or `down` along y (kShoreAcross) - at the very level, in its place's own light
+            // (the land bright down to the water: between the corners' it went dark before it), its pictures' shares
+            // between theirs. By the near ring's edge where the ring's own ground meets the water, the lines beside
+            // it not counted: the land meets the ring in its corners
+            const auto pointOn = [&](const auto& corner, int cx, int cy, bool down, int wide) -> const ShorePoint& {
+                ShorePoint& p = points[down ? 1 : 0][size_t(cy - oy) * size_t(kSide) + size_t(cx - ox)];
+                if (p.made == number) return p;
+                p.made = number, p.t = 0.0f;
+                const int dx = down ? 0 : 1, dy = down ? 1 : 0, ex = cx + dx * wide, ey = cy + dy * wide;
+                Corner &a = corner(corner, cx, cy), &b = corner(corner, ex, ey);
+                if (a.height == b.height) return p;
+                const bool falls = b.height > a.height;  // towards its end
+                Corner &low = falls ? b : a, &high = falls ? a : b;
+                const int lx = falls ? ex : cx, ly = falls ? ey : cy, hx = falls ? cx : ex, hy = falls ? cy : ey;
+                const auto crossed = [&](float level) { return low.height > level && high.height < level; };
+                if (!crossed(theirWater(low, lx, ly)) && !(sheet && crossed(o.waterLevel))) return p;  // nearly all
+                const float level = waterOver(low, lx, ly);
+                if (!crossed(level) || high.height > waterOver(high, hx, hy)) return p;  // under another's, higher
+                const int mx = cx + dx * (wide / 2), my = cy + dy * (wide / 2);
+                const bool byRing = onTheirs(mx, my) != onTheirs(mx - dy, my - dx);
+                const int across = byRing ? 0 : kShoreAcross;
+                const int on = falls ? 1 : -1;
+                float dry = dryPart(hx, hy, on * dx, on * dy, wide, across, level);
+                const float least = (level - high.height) / (kShoreFall * float(wide));
+                if (!byRing) dry = std::max(dry, std::min(least, 1.0f - kShoreEnd));
+                p.t = falls ? dry : 1.0f - dry;
+                between(p.corner, a, b, p.t);
+                p.corner.height = level;
+                const int along = int(std::lround(p.t * float(wide)));
+                lightAt(p.corner, cx + dx * along, cy + dy * along);
+                return p;
+            };
             // a cells' corner of the chunk. 3.0.27-beta.34 (TestHD 18.12 over gef_fild13: thin sky-coloured lines
             // across the far land; the census: 68 corners on the seams of two quad sizes more than the skirts' kSkirt
             // off the coarser chunk's edge, 57 at most): one on an edge by a coarser chunk on that one's edge line -
             // no crack between two sizes however steep the land (the skirts hang the rest); 3.0.27-beta.46: its light
-            // and its pictures' shares on that line too - no line of another shade
-            const auto cornerOf = [&](const auto& self, int cx, int cy) -> const Corner& {
+            // and its pictures' shares on that line too - no line of another shade; 3.0.27-beta.58: the line by way
+            // of the water's point on it
+            const auto cornerOf = [&](const auto& self, int cx, int cy) -> Corner& {
                 const int kx = cx - ox, ky = cy - oy;
                 Corner& c = corners[size_t(ky) * size_t(kSide) + size_t(kx)];
                 if (c.made == number) return c;
-                c.made = number;
+                c.made = number, c.told = false;
                 const int col = kx == 0 ? 0 : kx == kChunkCells ? 2 : 1, row = ky == 0 ? 0 : ky == kChunkCells ? 2 : 1;
                 if ((col == 1) != (row == 1)) {  // on an edge, off its ends
                     const int coarse = col == 1 ? round[row][1] : round[1][col], k = col == 1 ? kx : ky;
@@ -2087,7 +2198,15 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         const Corner& a = col == 1 ? self(self, ox + k0, cy) : self(self, cx, oy + k0);
                         const Corner& b = col == 1 ? self(self, ox + k0 + coarse, cy)
                                                    : self(self, cx, oy + k0 + coarse);
-                        between(c, a, b, float(k - k0) / float(coarse));
+                        const ShorePoint& p = col == 1 ? pointOn(self, ox + k0, cy, false, coarse)
+                                                       : pointOn(self, cx, oy + k0, true, coarse);
+                        const float t = float(k - k0) / float(coarse);
+                        if (p.t <= 0.0f)
+                            between(c, a, b, t);
+                        else if (t < p.t)
+                            between(c, a, p.corner, t / p.t);
+                        else
+                            between(c, p.corner, b, (t - p.t) / (1.0f - p.t));
                         return c;
                     }
                 }
@@ -2124,15 +2243,12 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             };
             std::map<std::pair<uint8_t, int>, Part> parts;  // by the layer, the texture: the order they are drawn in
             // a corner's vertex in a picture - whole, or as much of it as shows over those before it
-            const auto vertexOf = [&](Part& part, uint8_t layer, int16_t picture, int cx, int cy) -> uint32_t {
-                int32_t& at = part.grid[size_t(cy - oy) * size_t(kSide) + size_t(cx - ox)];
-                if (at >= 0) return uint32_t(at);
-                at = int32_t(part.vertices.size());
-                const Corner& c = cornerOf(cornerOf, cx, cy);
+            const auto vertexAt = [&](Part& part, uint8_t layer, int16_t picture, const Corner& c, float cx,
+                                      float cy) -> uint32_t {
                 terrain::Vertex v{};
-                v.pos[0] = (float(cx) - half[0]) * g.zoom;
+                v.pos[0] = (cx - half[0]) * g.zoom;
                 v.pos[1] = v.plain = c.height;
-                v.pos[2] = (float(cy) - half[1]) * g.zoom;
+                v.pos[2] = (cy - half[1]) * g.zoom;
                 std::copy_n(c.normal, 3, v.normal);
                 const bool theirs = picture == kNextMaps, tiled = theirs && tile.texture >= 0;
                 const float shows = layer == terrain::kSoft ? c.mix.over(picture) : 1.0f;
@@ -2143,10 +2259,16 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     v.color |= uint32_t(std::clamp(part, 0.0f, 1.0f) * 255.0f + 0.5f) << (16 - 8 * k);
                 }
                 const float span = theirs ? 0.25f : plan.spanOf(picture);
-                v.uv[0] = tiled ? fartiles::uvOf(float(cx - ox), kChunkCells, tile.side) : float(cx) * span;
-                v.uv[1] = tiled ? fartiles::uvOf(float(cy - oy), kChunkCells, tile.side) : float(cy) * span;
+                v.uv[0] = tiled ? fartiles::uvOf(cx - float(ox), kChunkCells, tile.side) : cx * span;
+                v.uv[1] = tiled ? fartiles::uvOf(cy - float(oy), kChunkCells, tile.side) : cy * span;
                 v.lm[0] = lm[0], v.lm[1] = lm[1];
                 part.vertices.push_back(v);
+                return uint32_t(part.vertices.size() - 1);
+            };
+            const auto vertexOf = [&](Part& part, uint8_t layer, int16_t picture, int cx, int cy) -> uint32_t {
+                int32_t& at = part.grid[size_t(cy - oy) * size_t(kSide) + size_t(cx - ox)];
+                if (at < 0)
+                    at = int32_t(vertexAt(part, layer, picture, cornerOf(cornerOf, cx, cy), float(cx), float(cy)));
                 return uint32_t(at);
             };
             // 3.0.27-beta.36 (TestHD 18.12 on .35 over gef_fild13's NE corner: teeth along the foot of the land easing
@@ -2159,6 +2281,72 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     part.indices.insert(part.indices.end(), {a, b, d, a, d, c});
                 else
                     part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
+            };
+            // 3.0.27-beta.58 (F33): a side of the quads here with the water's point on it - on a coarser chunk's edge
+            // that one's, where it falls within this side; none: no corner
+            struct Side {
+                float t = 0.0f;
+                const Corner* corner = nullptr;
+            };
+            const auto sideOf = [&](int cx, int cy, bool down) -> Side {
+                const int line = down ? cx - ox : cy - oy, k = down ? cy - oy : cx - ox;
+                int coarse = q;
+                if (line == 0) coarse = std::max(q, down ? round[1][0] : round[0][1]);
+                if (line == kChunkCells) coarse = std::max(q, down ? round[1][2] : round[2][1]);
+                if (coarse < 2) return {};
+                const int k0 = k / coarse * coarse;
+                const ShorePoint& p = pointOn(cornerOf, down ? cx : ox + k0, down ? oy + k0 : cy, down, coarse);
+                const float t = (p.t * float(coarse) - float(k - k0)) / float(q);
+                return p.t > 0.0f && t > 1e-4f && t < 1.0f - 1e-4f ? Side{t, &p.corner} : Side{};
+            };
+            // how much a triangle falls a unit of its ground, squared
+            const auto fallOf = [](const Part& part, uint32_t i, uint32_t j, uint32_t k) {
+                const float *p = part.vertices[i].pos, *u = part.vertices[j].pos, *v = part.vertices[k].pos;
+                const float ux = u[0] - p[0], uh = u[1] - p[1], uz = u[2] - p[2];
+                const float vx = v[0] - p[0], vh = v[1] - p[1], vz = v[2] - p[2];
+                const float area = ux * vz - vx * uz, dx = uh * vz - vh * uz, dz = vh * ux - uh * vx;
+                return (dx * dx + dz * dz) / std::max(area * area, 1e-6f);
+            };
+            // the quad of the corners c round it (north west, north east, south east, south west), a point p on each
+            // side after its corner or -1: two of them (nearly all) - cut along the line between them, a half of four
+            // corners the way its steeper triangle falls the less (along the flatter diagonal, F30's rule: a sliver
+            // between a point by a high corner and one at the far end of the next side - an upright wall); one - in
+            // triangles from it; more (a ford, a spit) - round the vertex `middle` gives
+            const auto shoreQuad = [&fallOf](Part& part, const uint32_t (&c)[4], const int64_t (&p)[4],
+                                             const auto& middle) {
+                const auto tri = [&part](uint32_t i, uint32_t j, uint32_t k) {
+                    part.indices.insert(part.indices.end(), {i, j, k});
+                };
+                int on[4], n = 0;
+                for (int k = 0; k < 4; ++k)
+                    if (p[k] >= 0) on[n++] = k;
+                if (n == 1) {
+                    for (int k = 1; k < 4; ++k) tri(uint32_t(p[on[0]]), c[(on[0] + k) & 3], c[(on[0] + k + 1) & 3]);
+                } else if (n == 2) {
+                    for (int half = 0; half < 2; ++half) {  // from a point round the corners after it to the other
+                        const int from = on[half], corners = (on[1 - half] - from) & 3;
+                        const uint32_t a = uint32_t(p[from]), b = uint32_t(p[on[1 - half]]);
+                        const uint32_t first = c[(from + 1) & 3], last = c[(from + corners) & 3];
+                        if (corners == 1) tri(a, first, b);
+                        if (corners == 3) tri(first, c[(from + 2) & 3], last);
+                        if (corners == 1) continue;
+                        const float byA = std::max(fallOf(part, a, first, last), fallOf(part, a, last, b));
+                        const float byB = std::max(fallOf(part, a, first, b), fallOf(part, first, last, b));
+                        if (byA < byB)
+                            tri(a, first, last), tri(a, last, b);
+                        else
+                            tri(a, first, b), tri(first, last, b);
+                    }
+                } else {
+                    const uint32_t mid = middle();
+                    for (int k = 0; k < 4; ++k) {
+                        const uint32_t a = c[k], b = c[(k + 1) & 3];
+                        if (p[k] < 0)
+                            tri(a, b, mid);
+                        else
+                            tri(a, uint32_t(p[k]), mid), tri(uint32_t(p[k]), b, mid);
+                    }
+                }
             };
             // an edge's face hanging `down` units (a skirt, a curtain)
             const auto hang = [](Part& part, uint32_t p0, uint32_t p1, float down) {
@@ -2232,6 +2420,15 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 if (i < 0 || j < 0 || i >= n || j >= n) return false;
                 return onOf(i, j) > 0 || (!split.empty() && split[size_t(j) * size_t(n) + size_t(i)] != 0);
             };
+            // 3.0.27-beta.58 (F33, gef_fild13's isle by 305,208: a line of light down to the water): and one beside
+            // it in the next chunk, of the same width - partly on a neighbour
+            const auto byCellsBeside = [&](int i, int j) {
+                if (i >= 0 && j >= 0 && i < n && j < n) return byCells(i, j);
+                if (round[j < 0 ? 0 : j < n ? 1 : 2][i < 0 ? 0 : i < n ? 1 : 2] != q) return false;
+                int cells = 0;
+                for (int k = 0; k < q * q; ++k) cells += onTheirs(ox + i * q + k % q, oy + j * q + k / q) ? 1 : 0;
+                return cells > 0 && cells < q * q;
+            };
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {
                     const int x0 = ox + i * q, y0 = oy + j * q;
@@ -2252,6 +2449,30 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                 worn[pictures++] = mix.of[t];
                     }
                     std::sort(worn, worn + pictures);
+                    // 3.0.27-beta.58 (F33): the water's points on its north, east, south, west side; beside a quad
+                    // drawn cell by cell where the line meets those cells' side, in the light there - they have no
+                    // corner at a point of ours: a jog of the line, a step of light down to it
+                    Side sides[4];
+                    Corner beside[4];
+                    for (int k = 0; k < 4 && !partly; ++k) {
+                        const int cx = x0 + (k == 1 ? q : 0), cy = y0 + (k == 2 ? q : 0), dx = k & 1 ? 0 : 1;
+                        sides[k] = sideOf(cx, cy, dx == 0);
+                        if (!sides[k].corner || !byCellsBeside(i + (k == 1) - (k == 3), j + (k == 2) - (k == 0)))
+                            continue;
+                        const float level = sides[k].corner->height;
+                        for (int c = 0; c < q; ++c) {
+                            const Corner& a = cornerOf(cornerOf, cx + dx * c, cy + (1 - dx) * c);
+                            const Corner& b = cornerOf(cornerOf, cx + dx * (c + 1), cy + (1 - dx) * (c + 1));
+                            if ((a.height > level) == (b.height > level)) continue;
+                            const float t = (level - a.height) / (b.height - a.height);
+                            const float way = (float(c) + t) / float(q);
+                            between(beside[k], a, b, t);
+                            beside[k].height = level;
+                            sides[k] = way > 1e-4f && way < 1.0f - 1e-4f ? Side{way, &beside[k]} : Side{};
+                            break;
+                        }
+                    }
+                    const bool shore = sides[0].corner || sides[1].corner || sides[2].corner || sides[3].corner;
                     for (int w = 0; w < pictures; ++w) {
                         const uint8_t layer = w ? terrain::kSoft : terrain::kGround;
                         const int16_t picture = worn[w];
@@ -2275,12 +2496,39 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                             continue;
                         }
                         const uint32_t a = at(x0, y0), b = at(x0 + q, y0), c = at(x0, y0 + q), d = at(x0 + q, y0 + q);
-                        quadOf(part, a, b, c, d);
+                        int64_t point[4] = {-1, -1, -1, -1};  // the vertices of the water's points on its sides
+                        if (!shore) {
+                            quadOf(part, a, b, c, d);
+                        } else {
+                            for (int k = 0; k < 4; ++k) {
+                                if (!sides[k].corner) continue;
+                                const float way = sides[k].t * float(q);
+                                const float px = float(x0) + (k & 1 ? (k == 1 ? float(q) : 0.0f) : way);
+                                const float py = float(y0) + (k & 1 ? way : (k == 2 ? float(q) : 0.0f));
+                                point[k] = int64_t(vertexAt(part, layer, picture, *sides[k].corner, px, py));
+                            }
+                            shoreQuad(part, {a, b, d, c}, point, [&] {  // its middle's own height and light
+                                Corner mid;
+                                Tally all;
+                                for (int k = 0; k < 4; ++k)
+                                    all.add(cornerOf(cornerOf, x0 + (k & 1) * q, y0 + (k >> 1) * q).mix, 0.25f);
+                                mid.mix = all.mix(Mix::kMost, 0.0f);
+                                const int cx = x0 + q / 2, cy = y0 + q / 2;
+                                mid.height = plan.height(cx, cy);
+                                lightAt(mid, cx, cy);
+                                return vertexAt(part, layer, picture, mid, float(cx), float(cy));
+                            });
+                        }
+                        const auto skirt = [&](int side, uint32_t from, uint32_t to) {
+                            if (point[side] < 0) return hang(part, from, to, kSkirt);
+                            const uint32_t mid = uint32_t(point[side]);
+                            hang(part, from, mid, kSkirt), hang(part, mid, to, kSkirt);
+                        };
                         // the chunk's edges a skirt down; where the ground begins a curtain
-                        if (i == 0 || onNeighbour(x0 - q, y0) || byCells(i - 1, j)) hang(part, a, c, kSkirt);
-                        if (i == n - 1 || onNeighbour(x0 + q, y0) || byCells(i + 1, j)) hang(part, b, d, kSkirt);
-                        if (j == 0 || onNeighbour(x0, y0 - q) || byCells(i, j - 1)) hang(part, a, b, kSkirt);
-                        if (j == n - 1 || onNeighbour(x0, y0 + q) || byCells(i, j + 1)) hang(part, c, d, kSkirt);
+                        if (i == 0 || onNeighbour(x0 - q, y0) || byCells(i - 1, j)) skirt(3, a, c);
+                        if (i == n - 1 || onNeighbour(x0 + q, y0) || byCells(i + 1, j)) skirt(1, b, d);
+                        if (j == 0 || onNeighbour(x0, y0 - q) || byCells(i, j - 1)) skirt(0, a, b);
+                        if (j == n - 1 || onNeighbour(x0, y0 + q) || byCells(i, j + 1)) skirt(2, c, d);
                         if (q == 1) {  // 3.0.20-beta.42: by the ground's own cells, wherever they lie
                             if (plan.ground(x0 - 1, y0)) hang(part, a, c, kCurtain);  // the ground west of it
                             if (plan.ground(x0 + 1, y0)) hang(part, b, d, kCurtain);  // east
