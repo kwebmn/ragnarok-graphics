@@ -3801,6 +3801,40 @@ TEST(outskirts_the_bed_goes_on_from_a_deeper_lakes) {
     CHECK(after(50, 4) > 34.0f);
 }
 
+// 3.0.27-beta.58 (alb2trea by Alberta's quay, a thin dotted black line on the sea): the ring's water has a corner at
+// every cell where it isn't level - the sheet's side beside it goes by each of them, no slit between the two
+TEST(outskirts_the_sheets_side_goes_by_every_corner_of_the_rings_water) {
+    SeaRing s;
+    s.shown = [](int, int) { return 60.0f; };
+    s.water = [](int, int, bool& sea) { return sea = true, 0.0f; };
+    s.lay();
+    const auto level = [](int y) { return 10.0f + 4.0f * std::sin(float(y) * 0.21f); };  // at a corner's row
+    s.o.ringWater = [&level](int x, int y, int k, bool& sea) {
+        return SeaRing::theirs(x, y) ? (sea = true, level(y + (k >> 1))) : std::nanf("");
+    };
+    const std::vector<float> f = outskirts::seaFrame(s.g, s.o);
+    float worst = 0.0f;
+    int met = 0;
+    for (size_t t = 0; t + 9 <= f.size(); t += 9)
+        for (size_t k = 0; k < 3; ++k) {
+            const float* p = &f[t + k * 3];
+            const float* q = &f[t + (k + 1) % 3 * 3];
+            const float* r = &f[t + (k + 2) % 3 * 3];
+            const auto cell = [&s](float v) { return v / s.g.zoom + 8.0f; };
+            if (std::fabs(cell(p[0]) - 60.0f) > 0.01f || std::fabs(cell(q[0]) - 60.0f) > 0.01f) continue;
+            if (cell(r[0]) > 60.0f) continue;  // a side of it at the ring's west edge
+            const float from = cell(std::min(p[2], q[2])), to = cell(std::max(p[2], q[2]));
+            const float h0 = p[2] < q[2] ? p[1] : q[1], h1 = p[2] < q[2] ? q[1] : p[1];
+            for (int y = std::max(-40, int(std::lround(from))); y <= std::min(60, int(std::lround(to))); ++y) {
+                const float at = h0 + (h1 - h0) * (float(y) - from) / (to - from);
+                worst = std::max(worst, std::fabs(at - level(y)));
+                ++met;
+            }
+        }
+    CHECK(met > 100);
+    CHECK(worst < 0.05f);
+}
+
 // 3.0.27-beta.58 (F131, izlude's and hu_fild06's south: the neighbour's light shelf cut off by a straight line where
 // our sea's deep bed begins): from a shallower bed under the same sea down to ours, within a few cells, never over it
 TEST(outskirts_the_bed_goes_down_from_a_neighbours_shelf) {
