@@ -14,6 +14,71 @@ float uvOf(float in, int cells, int side) {
     return (0.5f + in / float(cells) * float(side - 1)) / float(side);
 }
 
+namespace {
+
+// a place on a surface's picture: at (fu, fv) in its cell, between its corners'
+void placeOn(const gnd::Surface& s, float fu, float fv, float& u, float& v) {
+    const float top = s.u[0] + (s.u[1] - s.u[0]) * fu, bottom = s.u[2] + (s.u[3] - s.u[2]) * fu;
+    const float vt = s.v[0] + (s.v[1] - s.v[0]) * fu, vb = s.v[2] + (s.v[3] - s.v[2]) * fu;
+    u = top + (bottom - top) * fv, v = vt + (vb - vt) * fv;
+}
+
+}  // namespace
+
+Look lookOf(const std::vector<uint32_t>& argb, int width, int height) {
+    Look look;
+    if (width <= 0 || height <= 0 || argb.size() < size_t(width) * size_t(height)) return look;
+    look.shows.fill(0u);
+    // the parts a texel lies in across: one of a large picture's, some of a small one's
+    std::vector<uint32_t> parts(size_t(width), 0u);
+    for (int x = 0; x < width; ++x)
+        for (int i = x * kLookSide / width; i * width < (x + 1) * kLookSide; ++i) parts[size_t(x)] |= 1u << i;
+    uint64_t sum[3] = {0, 0, 0}, there = 0;
+    for (int y = 0; y < height; ++y) {
+        const uint32_t* row = argb.data() + size_t(y) * size_t(width);
+        uint32_t shows = 0;
+        for (int x = 0; x < width; ++x) {
+            const uint32_t px = row[x];
+            if ((px >> 24) < 128u) continue;
+            ++there, shows |= parts[size_t(x)];
+            sum[0] += (px >> 16) & 255u, sum[1] += (px >> 8) & 255u, sum[2] += px & 255u;
+        }
+        for (int j = y * kLookSide / height; j * height < (y + 1) * kLookSide; ++j) look.shows[size_t(j)] |= shows;
+    }
+    if (there)
+        for (int ch = 0; ch < 3; ++ch) look.mean[size_t(ch)] = float(double(sum[ch]) / (double(there) * 255.0));
+    return look;
+}
+
+std::vector<uint8_t> clearCells(const gnd::Ground& g, const std::vector<Look>& looks) {
+    std::vector<uint8_t> out;
+    std::vector<uint8_t> whole(looks.size(), 1);  // most pictures have no see-through part
+    for (size_t t = 0; t < looks.size(); ++t)
+        for (const uint32_t row : looks[t].shows) whole[t] = whole[t] && row == 0xFFFFFFFFu;
+    constexpr int kPlaces = 8;  // looked at so many across a cell and down it
+    for (size_t at = 0; at < g.cells.size(); ++at) {
+        const int32_t top = g.cells[at].top;
+        if (top < 0 || size_t(top) >= g.surfaces.size()) continue;
+        const gnd::Surface& s = g.surfaces[size_t(top)];
+        if (s.texture < 0 || size_t(s.texture) >= looks.size() || whole[size_t(s.texture)]) continue;
+        const Look& look = looks[size_t(s.texture)];
+        bool any = false;
+        for (int k = 0; k < kPlaces * kPlaces && !any; ++k) {
+            const float fu = (float(k % kPlaces) + 0.5f) / float(kPlaces);
+            const float fv = (float(k / kPlaces) + 0.5f) / float(kPlaces);
+            float u = 0.0f, v = 0.0f;
+            placeOn(s, fu, fv, u, v);
+            const int i = std::clamp(int((u - std::floor(u)) * float(kLookSide)), 0, kLookSide - 1);
+            const int j = std::clamp(int((v - std::floor(v)) * float(kLookSide)), 0, kLookSide - 1);
+            any = ((look.shows[size_t(j)] >> i) & 1u) != 0;
+        }
+        if (any) continue;
+        if (out.empty()) out.assign(g.cells.size(), 0);
+        out[at] = 1;
+    }
+    return out;
+}
+
 uint32_t sample(const Texture& t, float u, float v, int level) {
     if (!t.levels || t.levels->empty() || t.width <= 0 || t.height <= 0) return 0;
     level = std::clamp(level, 0, int(t.levels->size()) - 1);
@@ -29,6 +94,18 @@ uint32_t sample(const Texture& t, float u, float v, int level) {
     const uint32_t a = px[size_t(y0) * size_t(w) + size_t(x0)], b = px[size_t(y0) * size_t(w) + size_t(x1)];
     const uint32_t c = px[size_t(y1) * size_t(w) + size_t(x0)], d = px[size_t(y1) * size_t(w) + size_t(x1)];
     uint32_t out = 0;
+    if (((a & b & c & d) >> 24) != 255u) {  // 3.0.27-beta.58: each as much as it shows
+        const float show[4] = {(1.0f - fx) * (1.0f - fy) * float(a >> 24), fx * (1.0f - fy) * float(b >> 24),
+                               (1.0f - fx) * fy * float(c >> 24), fx * fy * float(d >> 24)};
+        const float all = show[0] + show[1] + show[2] + show[3];
+        if (all < 0.5f) return 0;
+        for (int sh = 0; sh < 24; sh += 8) {
+            const float mean = (show[0] * float((a >> sh) & 255u) + show[1] * float((b >> sh) & 255u) +
+                                show[2] * float((c >> sh) & 255u) + show[3] * float((d >> sh) & 255u)) / all;
+            out |= uint32_t(std::clamp(int(mean + 0.5f), 0, 255)) << sh;
+        }
+        return out | uint32_t(std::clamp(int(all + 0.5f), 0, 255)) << 24;
+    }
     for (int sh = 0; sh < 32; sh += 8) {
         const float ca = float((a >> sh) & 255u), cb = float((b >> sh) & 255u);
         const float cc = float((c >> sh) & 255u), cd = float((d >> sh) & 255u);
@@ -66,11 +143,13 @@ bool tinted(uint32_t px, uint32_t tint, uint32_t& out) {
     return sum >= 8;
 }
 
-// a cell's surface's picture, if any: its top's (null: none)
+// a cell's surface's picture, if any: its top's (null: none, or no ground of its own - Source::left)
 const gnd::Surface* topOf(const Source& s, int cx, int cy, const Texture** t) {
     const gnd::Ground& g = *s.g;
-    const gnd::Cell& c = g.cells[size_t(cy) * size_t(g.width) + size_t(cx)];
+    const size_t at = size_t(cy) * size_t(g.width) + size_t(cx);
+    const gnd::Cell& c = g.cells[at];
     if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return nullptr;
+    if (s.left && at < s.left->size() && (*s.left)[at]) return nullptr;
     const gnd::Surface& sf = g.surfaces[size_t(c.top)];
     if (sf.texture < 0 || size_t(sf.texture) >= s.textures.size()) return nullptr;
     *t = &s.textures[size_t(sf.texture)];
@@ -78,21 +157,38 @@ const gnd::Surface* topOf(const Source& s, int cx, int cy, const Texture** t) {
 }
 
 // the colour of a source's cell at (fu, fv) in it, its picture's level by `perCell` texels a cell; false: no picture
-// there or the makers' black
-bool cellColour(const Source& s, int cx, int cy, float fu, float fv, float perCell, uint32_t& out) {
+// there, the makers' black or (3.0.27-beta.58) less than half of a texel showing - in a cell all of which shows
+// (`whole`) any of it is enough: a smaller level's texel by the cell's side takes in what lies beside it there
+bool cellColour(const Source& s, int cx, int cy, float fu, float fv, float perCell, bool whole, uint32_t& out) {
     const Texture* t = nullptr;
     const gnd::Surface* found = topOf(s, cx, cy, &t);
     if (!found) return false;
     const gnd::Surface& sf = *found;
-    const float top = sf.u[0] + (sf.u[1] - sf.u[0]) * fu, bottom = sf.u[2] + (sf.u[3] - sf.u[2]) * fu;
-    const float vt = sf.v[0] + (sf.v[1] - sf.v[0]) * fu, vb = sf.v[2] + (sf.v[3] - sf.v[2]) * fu;
-    const float u = top + (bottom - top) * fv, v = vt + (vb - vt) * fv;
+    float u = 0.0f, v = 0.0f;
+    placeOn(sf, fu, fv, u, v);
     // the picture's texels a cell takes in, across and down: its level the one whose texels come about one to one
     const float across = std::max(std::fabs(sf.u[1] - sf.u[0]), std::fabs(sf.u[2] - sf.u[0])) * float(t->width);
     const float down = std::max(std::fabs(sf.v[2] - sf.v[0]), std::fabs(sf.v[1] - sf.v[0])) * float(t->height);
     const float ratio = std::max(across, down) / std::max(perCell, 1e-3f);
     const int level = ratio > 1.0f ? int(std::floor(std::log2(ratio))) : 0;
-    return tinted(sample(*t, u, v, level), tintOf(s, size_t(cy) * size_t(s.g->width) + size_t(cx), sf), out);
+    const uint32_t px = sample(*t, u, v, level);
+    if ((px >> 24) < (whole ? 1u : 128u)) return false;
+    return tinted(px, tintOf(s, size_t(cy) * size_t(s.g->width) + size_t(cx), sf), out);
+}
+
+// 3.0.27-beta.58: whether all of a cell shows - one of a picture with a see-through part looked at in 4 x 4 places
+bool wholeCell(const gnd::Surface& sf, const Texture& t) {
+    if (t.levels->back().empty() || (t.levels->back()[0] >> 24) == 255u) return true;
+    const float across = std::max(std::fabs(sf.u[1] - sf.u[0]), std::fabs(sf.u[2] - sf.u[0])) * float(t.width);
+    const float down = std::max(std::fabs(sf.v[2] - sf.v[0]), std::fabs(sf.v[1] - sf.v[0])) * float(t.height);
+    const float ratio = std::max(across, down) / 4.0f;
+    const int level = ratio > 1.0f ? int(std::floor(std::log2(ratio))) : 0;
+    for (int k = 0; k < 16; ++k) {
+        float u = 0.0f, v = 0.0f;
+        placeOn(sf, (float(k % 4) + 0.5f) / 4.0f, (float(k / 4) + 0.5f) / 4.0f, u, v);
+        if ((sample(t, u, v, level) >> 24) < 128u) return false;
+    }
+    return true;
 }
 
 bool usable(const Source& s) {
@@ -117,6 +213,7 @@ void prepare(Source& s) {
             uint32_t mean = 0;  // its picture's last level: its mean - the makers' black none
             const uint32_t last = sf && !t->levels->back().empty() ? t->levels->back()[0] : 0u;
             if (!sf || !tinted(last, tintOf(s, size_t(y) * size_t(w) + size_t(x), *sf), mean)) continue;
+            if (!wholeCell(*sf, *t)) continue;  // 3.0.27-beta.58
             const int32_t e = int32_t((y + r) * ew + (x + r));
             s.nearest[size_t(e)] = int32_t(y * w + x);
             wave.push_back(e);
@@ -158,7 +255,11 @@ std::vector<uint32_t> bake(const std::vector<Source>& sources, int cx, int cy, i
                 const float lx = x - float(s.x0), ly = y - float(s.y0);
                 if (lx < 0.0f || ly < 0.0f || lx > float(s.g->width) || ly > float(s.g->height)) continue;
                 const int ux = std::min(int(lx), s.g->width - 1), uy = std::min(int(ly), s.g->height - 1);
-                if ((found = cellColour(s, ux, uy, lx - float(ux), ly - float(uy), perCell, col))) break;
+                // prepare's nearest of a cell all of which shows: itself
+                const size_t row = size_t(s.g->width + 2 * kReachOut);
+                const size_t in = size_t(uy + kReachOut) * row + size_t(ux + kReachOut);
+                const bool whole = in >= s.nearest.size() || s.nearest[in] == int32_t(uy * s.g->width + ux);
+                if ((found = cellColour(s, ux, uy, lx - float(ux), ly - float(uy), perCell, whole, col))) break;
             }
             // past their edges, or over a cell of theirs with none, within kReachOut the nearest cell of theirs with
             // a picture (prepare), mirrored a cell over - its edge meets its copies' (no line of the plain colour)
@@ -181,7 +282,7 @@ std::vector<uint32_t> bake(const std::vector<Source>& sources, int cx, int cy, i
                 const float ox = lx - std::floor(lx), oy = ly - std::floor(ly);
                 fu = dx & 1 ? 1.0f - ox : ox, fv = dy & 1 ? 1.0f - oy : oy;
             }
-            if (!found && by) found = cellColour(*by, bx, by_, fu, fv, perCell, col);
+            if (!found && by) found = cellColour(*by, bx, by_, fu, fv, perCell, true, col);
             if (!found) col = fallback ? fallback(x, y) : 0xFF000000u;
             out[size_t(j) * size_t(side) + size_t(i)] = col | 0xFF000000u;
         }

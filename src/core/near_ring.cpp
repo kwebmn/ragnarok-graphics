@@ -327,11 +327,16 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                                                ? *pieces[p].light
                                                : none;
         const std::vector<uint32_t> now = was.empty() ? none : lightsOf(g);
+        m.hung.push_back(hungGround(g) ? 1 : 0);  // 3.0.27-beta.58
         for (int j = 0; j < g.height; ++j)
             for (int i = 0; i < g.width; ++i) {
                 const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
-                if (c.top < 0) continue;
                 const size_t at = size_t(py[p] + m.oy + j) * size_t(out.width) + size_t(px[p] + m.ox + i);
+                if (c.top < 0) {
+                    if (m.hung[p] && !taken[at])  // its walls go down to its own nothing's height (nothingAtLand)
+                        for (int k = 0; k < 4; ++k) out.cells[at].h[k] = c.h[k] + pieces[p].lift;
+                    continue;
+                }
                 if (taken[at]) continue;  // ours, or a neighbour's before it
                 const size_t from = size_t(j) * size_t(g.width) + size_t(i);
                 if (pieces[p].left && from < pieces[p].left->size() && (*pieces[p].left)[from]) {
@@ -357,8 +362,11 @@ bool Merged::covers(int x, int y) const {
     const bool in = x >= 0 && y >= 0 && x < g.width && y < g.height;
     const size_t at = in ? size_t(y) * size_t(g.width) + size_t(x) : 0;
     if (in && at < bare.size() && bare[at]) return false;  // 3.0.27-beta.47: the land's
-    for (const Rect& r : rects)
+    for (size_t k = 0; k < rects.size(); ++k) {
+        const Rect& r = rects[k];
+        if (k < hung.size() && hung[k]) continue;  // 3.0.27-beta.58: over the land
         if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return true;
+    }
     // 3.0.24-beta.62: our healed filler - the ring draws it; 3.0.24-beta.76: and the gaps filled
     return in && ((at < healed.size() && healed[at] != 0) || (at < filled.size() && filled[at] != 0));
 }
@@ -378,7 +386,7 @@ landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken) {
     return [&m, &ourTaken, fillers = std::move(fillers), cliffs = landrim::cliffPictures(m.g, map, maps),
             pictures = m.g.textures.size()](int x, int y, landrim::Cell& out) {
         const int mx = x + m.ox, my = y + m.oy;
-        if (!m.has(mx, my) || m.leftAt(mx, my)) return false;
+        if (!m.has(mx, my) || m.leftAt(mx, my) || m.hangs(mx, my)) return false;
         const size_t at = size_t(my) * size_t(m.g.width) + size_t(mx);
         const auto marked = [at](const std::vector<uint8_t>& cells) { return at < cells.size() && cells[at] != 0; };
         if (marked(m.pit) || marked(m.bare)) return false;
@@ -430,7 +438,8 @@ size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen) {
     return todo.size();
 }
 
-size_t closeSteps(gnd::Ground& g, float least, const std::vector<uint8_t>* prefer) {
+size_t closeSteps(gnd::Ground& g, float least, const std::vector<uint8_t>* prefer,
+                  const std::vector<uint8_t>* leave) {
     const int w = g.width, h = g.height;
     if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return 0;
     size_t made = 0;
@@ -443,13 +452,16 @@ size_t closeSteps(gnd::Ground& g, float least, const std::vector<uint8_t>* prefe
                 const gnd::Cell& o = g.cells[size_t(ny) * size_t(w) + size_t(nx)];
                 int32_t& wall = side == 0 ? c.right : c.front;
                 if (wall >= 0 || (c.top < 0 && o.top < 0)) continue;
+                const size_t ci = size_t(y) * size_t(w) + size_t(x), oi = size_t(ny) * size_t(w) + size_t(nx);
+                if (leave && ci < leave->size() && oi < leave->size() && (c.top < 0 || o.top < 0) &&
+                    (*leave)[c.top >= 0 ? ci : oi])
+                    continue;
                 // the shared edge's two corners on each side (up along -y)
                 const float a0 = side == 0 ? c.h[1] : c.h[2], a1 = c.h[3];
                 const float b0 = o.h[0], b1 = side == 0 ? o.h[2] : o.h[1];
                 if (std::max(std::fabs(a0 - b0), std::fabs(a1 - b1)) <= least) continue;
                 wall = c.top >= 0 ? c.top : o.top;
                 // 3.0.27-beta.42: beside a preferred cell (with a top) its picture
-                const size_t ci = size_t(y) * size_t(w) + size_t(x), oi = size_t(ny) * size_t(w) + size_t(nx);
                 const auto preferred = [prefer](size_t i) { return prefer && i < prefer->size() && (*prefer)[i]; };
                 if (preferred(oi) && !preferred(ci) && o.top >= 0) wall = o.top;
                 ++made;
@@ -516,6 +528,31 @@ bool Merged::has(int x, int y) const {
     if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
     const size_t at = size_t(y) * size_t(g.width) + size_t(x);
     return at < g.cells.size() && g.cells[at].top >= 0;
+}
+
+bool Merged::hangs(int x, int y) const {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return false;
+    const size_t at = size_t(y) * size_t(g.width) + size_t(x);
+    const int whose = at < owner.size() ? int(owner[at]) : -2;
+    if (whose >= 0) return size_t(whose) < hung.size() && hung[size_t(whose)] != 0;
+    if (whose == -1) return false;  // ours
+    bool in = false;
+    for (size_t k = 0; k < rects.size() && k < hung.size(); ++k) {
+        const Rect& r = rects[k];
+        if (x < r.x0 || y < r.y0 || x >= r.x1 || y >= r.y1) continue;
+        if (!hung[k]) return false;
+        in = true;
+    }
+    return in;
+}
+
+std::vector<uint8_t> hangingCells(const Merged& m) {
+    std::vector<uint8_t> out;
+    if (std::none_of(m.hung.begin(), m.hung.end(), [](uint8_t is) { return is != 0; })) return out;
+    out.assign(m.g.cells.size(), 0);
+    for (size_t at = 0; at < out.size(); ++at)
+        out[at] = m.hangs(int(at % size_t(m.g.width)), int(at / size_t(m.g.width))) ? 1 : 0;
+    return out;
 }
 
 bool hungGround(const gnd::Ground& g) {
@@ -1173,7 +1210,7 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             gnd::Cell& c = ring.cells[size_t(y) * size_t(w) + size_t(x)];
-            if (c.top >= 0) continue;
+            if (c.top >= 0 || m.hangs(x, y)) continue;  // 3.0.27-beta.58: a hung map's at its own file's
             // ours with ground: the game draws it there (3.0.24-beta.97: ours with none - the land past the ring takes
             // it, at its height: no wall up to the editor's 0 over the sea)
             const size_t at = size_t(y) * size_t(w) + size_t(x);

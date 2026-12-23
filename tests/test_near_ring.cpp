@@ -3275,3 +3275,135 @@ TEST(near_ring_shown_to_the_land_by_it) {
     landrim::Cell c;
     CHECK(of(1, 0, c) && c.u[3] == 2.0f && c.v[0] == m.g.surfaces[2].v[0]);
 }
+
+namespace {
+
+// a map hung in the sky by its makers, 20 x 20: two islands 6 x 16 at -80, a wall of the file's own from the west
+// one's east side down to the editor's 0, a terrace 10 higher on the east one with no wall
+gnd::Ground islandsAt80() {
+    gnd::Ground g = flat(20, 20, -80.0f, "rock.bmp", 200);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 20; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * 20 + size_t(x)];
+            c.front = c.right = -1;
+            const bool west = x >= 2 && x < 8, east = x >= 12 && x < 18;
+            if (y < 2 || y >= 18 || (!west && !east)) {
+                c.top = -1;
+                for (float& v : c.h) v = 0.0f;
+            }
+            if (x == 7 && y == 9) c.right = 0;
+            if (x >= 15 && c.top >= 0)
+                for (float& v : c.h) v = -90.0f;
+        }
+    return g;
+}
+
+}  // namespace
+
+// 3.0.27-beta.58 (TestHD 23.12 from ama_fild01: Gonryun, hung in the sky, in a square hole of the sea - 14657 of its
+// 22500 cells with nothing drawn at, the land and the sea past the ring left out over its whole rectangle): it lies
+// over that land, not in its place; another neighbour's rectangle, and its ground where the two overlap, as before
+TEST(near_ring_a_hung_neighbour_over_the_land) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "sand.bmp", 200), town = islandsAt80();
+    const gnd::Ground north = flat(20, 20, 0.0f, "grass.bmp", 200);
+    CHECK(nearring::hungGround(town) && !nearring::hungGround(north));
+    // the town 20 cells east of ours, the other north of ours and 4 cells into the town's place
+    nearring::Merged m = nearring::merge(ours, {{&town, 40.0f, 0.0f, -70.0f}, {&north, 8.0f, 24.0f, 0.0f}});
+    const int tx = m.rects[0].x0, ty = m.rects[0].y0, nx = m.rects[1].x0, ny = m.rects[1].y0;
+    CHECK(tx == m.ox + 20 && ty == m.oy && nx == m.ox + 4 && ny == m.oy + 12);
+    nearring::openBare(m, {1, 0});
+    // its ground, its nothing
+    for (const auto& c : {std::pair<int, int>{4, 5}, {14, 5}, {10, 5}, {0, 0}, {19, 19}}) {
+        CHECK(!m.covers(tx + c.first, ty + c.second));
+        CHECK(m.hangs(tx + c.first, ty + c.second));
+    }
+    CHECK(m.has(tx + 4, ty + 5) && m.theirs[size_t(ty + 5) * size_t(m.g.width) + size_t(tx + 4)]);  // still drawn
+    CHECK(m.covers(nx + 5, ny + 15) && !m.hangs(nx + 5, ny + 15));  // the other's
+    CHECK(m.covers(tx + 1, ty + 14) && !m.hangs(tx + 1, ty + 14));  // over the town's nothing: the other's ground
+    CHECK(!m.hangs(m.ox + 3, m.oy + 3) && !m.hangs(-1, 0) && !m.hangs(m.g.width, 0));  // ours, off the grid
+    const std::vector<uint8_t> hanging = nearring::hangingCells(m);
+    CHECK_EQ(hanging.size(), m.g.cells.size());
+    size_t told = 0;
+    for (size_t i = 0; i < hanging.size(); ++i) {
+        CHECK_EQ(int(hanging[i]), m.hangs(int(i) % m.g.width, int(i) / m.g.width) ? 1 : 0);
+        told += hanging[i];
+    }
+    CHECK(told >= size_t(20 * 20 - 4 * 8 - 12) && told <= size_t(20 * 20));
+    // none of its pictures begin in the land under it
+    const std::vector<uint8_t> none;
+    const landrim::Shown shown = nearring::shownOf(m, none);
+    landrim::Cell cell;
+    CHECK(!shown(20 + 4, 5, cell) && shown(3, 3, cell) && shown(4 + 5, 12 + 15, cell));
+    // no map in the sky: nothing told
+    const nearring::Merged low = nearring::merge(ours, {{&north, 0.0f, 40.0f, 0.0f}});
+    CHECK(nearring::hangingCells(low).empty() && low.covers(low.ox + 5, low.oy + 25));
+}
+
+// 3.0.27-beta.58 (the walls closeSteps hung from a map's edge in the sky: Gonryun's 690, 10 long in the mean and up
+// to 70, Yuno's 1113, its guild ground's 126 up to 115 - grass under the islands' rock): its nothing at its own
+// file's height, lifted - the file's walls end where they do in the town itself -, no other wall from its sides to
+// nothing; a step within its ground closed as any
+TEST(near_ring_a_hung_neighbours_edge_as_its_file_has_it) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "sand.bmp", 200), town = islandsAt80();
+    nearring::Merged m = nearring::merge(ours, {{&town, 40.0f, 0.0f, -70.0f}});
+    nearring::openBare(m, {1});
+    gnd::Ground ring = nearring::ringOnly(m);
+    const std::vector<float> corners(size_t(m.g.width + 1) * size_t(m.g.height + 1), 120.0f);  // the bed under it
+    nearring::nothingAtLand(ring, m, corners);
+    const auto cell = [&](int x, int y) -> gnd::Cell& {
+        return ring.cells[size_t(m.rects[0].y0 + y) * size_t(m.g.width) + size_t(m.rects[0].x0 + x)];
+    };
+    for (const float v : cell(8, 9).h) CHECK(std::fabs(v + 70.0f) < 1e-4f);  // its 0, lifted
+    for (const float v : cell(4, 9).h) CHECK(std::fabs(v + 150.0f) < 1e-4f);
+    gnd::Ground walled = ring;
+    const std::vector<uint8_t> hanging = nearring::hangingCells(m);
+    const size_t inside = nearring::closeSteps(ring, nearring::kStepLeast, nullptr, &hanging);
+    CHECK_EQ(inside, size_t(16));  // the terrace's side alone, 16 cells of it
+    CHECK(cell(14, 9).right >= 0 && cell(14, 9).right == cell(14, 9).top);
+    CHECK(cell(7, 9).right >= 0 && cell(7, 8).right < 0 && cell(1, 9).right < 0 && cell(4, 17).front < 0);
+    CHECK(nearring::closeSteps(walled, nearring::kStepLeast) > inside + 80);  // told nothing: as before
+}
+
+// 3.0.27-beta.58 (Gonryun from ama_fild01): the land and the sea past the ring as they are drawn - under the whole of
+// a map in the sky, its ground and its nothing, the sea's bed at its own depth, not drawn up to the town
+TEST(near_ring_the_sea_goes_on_under_a_hung_neighbour) {
+    const gnd::Ground ours = flat(20, 20, 30.0f, "sand.bmp", 200), town = islandsAt80();  // ours a bed 30 under
+    nearring::Merged m = nearring::merge(ours, {{&town, 40.0f, 0.0f, -70.0f}});
+    nearring::openBare(m, {1});
+    outskirts::Options o;
+    o.water = true, o.waterLevel = 0.0f, o.relief = false;
+    o.covered = [&m](int x, int y) { return m.covers(x + m.ox, y + m.oy); };
+    o.ringHeight = [&m](int x, int y) { return nearring::ringHeightAt(m, x + m.ox, y + m.oy, {}); };
+    o.ownWater = o.covered;  // a land's map keeps its own water where it covers
+    std::vector<float> frame;
+    const terrain::Mesh land = outskirts::build(ours, terrain::lightmapAtlas(ours), terrain::Sun{}, o, &frame);
+    // the height drawn over a cell's middle; NaN none
+    const auto over = [&ours](const float* a, const float* b, const float* c, float px, float py) {
+        const float* p[3] = {a, b, c};
+        float x[3], y[3];
+        for (int k = 0; k < 3; ++k)
+            x[k] = p[k][0] / ours.zoom + 10.0f - px, y[k] = p[k][2] / ours.zoom + 10.0f - py;
+        const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        if (std::fabs(area) < 1e-3f) return std::nanf("");
+        const float u = (x[1] * y[2] - x[2] * y[1]) / area, v = (x[2] * y[0] - x[0] * y[2]) / area;
+        const float w = 1.0f - u - v;
+        if (std::min({u, v, w}) < -1e-4f) return std::nanf("");
+        return u * p[0][1] + v * p[1][1] + w * p[2][1];
+    };
+    for (int y = 0; y < 20; y += 3)
+        for (int x = 20; x < 40; ++x) {
+            const float px = float(x) + 0.5f, py = float(y) + 0.5f;
+            float bed = std::nanf(""), sea = std::nanf("");
+            for (const terrain::Batch& b : land.batches)
+                for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount && !std::isfinite(bed); i += 3) {
+                    const auto pos = [&](uint32_t k) {
+                        return land.vertices[b.firstVertex + land.indices[i + k]].pos;
+                    };
+                    bed = over(pos(0), pos(1), pos(2), px, py);
+                }
+            for (size_t i = 0; i + 9 <= frame.size() && !std::isfinite(sea); i += 9)
+                sea = over(&frame[i], &frame[i + 3], &frame[i + 6], px, py);
+            CHECK(std::isfinite(bed) && bed > 5.0f);
+            CHECK(std::isfinite(sea) && std::fabs(sea) < 1e-3f);
+        }
+}

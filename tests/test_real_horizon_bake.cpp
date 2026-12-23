@@ -522,14 +522,13 @@ TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
         CHECK(west[3] == 255 && std::max(west[0], west[1]) > 2 * west[2]);  // the mainland
     }
     int coasts = 0, stripes = 0;  // along the lowest row: two or four coasts, each side of them one smooth colour
+    const auto low = [&](int x) { return at(s, (float((x + s.w) % s.w) + 0.5f) / float(s.w), lowest); };
+    const auto marked = [&s](const uint8_t* t) { return s.light[size_t(t - s.land.data()) + 2] > 191; };  // the sea's
     for (int x = 0; x < s.w; ++x) {
-        const uint8_t *here = at(s, (float(x) + 0.5f) / float(s.w), lowest);
-        const uint8_t *next = at(s, (float((x + 1) % s.w) + 0.5f) / float(s.w), lowest);
-        if (sea(here) != sea(next)) {
-            ++coasts;
-            continue;
-        }
-        for (int k = 0; k < 3; ++k) stripes += std::abs(int(here[k]) - int(next[k])) > 3 ? 1 : 0;
+        coasts += marked(low(x)) != marked(low(x + 1)) ? 1 : 0;
+        bool coast = false;  // by one the row is softened along
+        for (int d = -3; d <= 3; ++d) coast = coast || marked(low(x + d)) != marked(low(x + d + 1));
+        for (int k = 0; k < 3 && !coast; ++k) stripes += std::abs(int(low(x)[k]) - int(low(x + 1)[k])) > 3 ? 1 : 0;
     }
     CHECK(coasts == 2 || coasts == 4);
     CHECK_EQ(stripes, 0);
@@ -545,6 +544,24 @@ TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
         }
     }
     CHECK(sea(at(s, 0.0f, -0.006f)));  // past it as before
+    // 3.0.27-beta.58 (moc_fild12's south west, glast_01's north east: the sea cut off from the land by an upright edge
+    // from the drawn land's end up to the far land): its coast goes away slanting - where the 3D has it at the far end
+    // of those rows, out to where it is seen from the map's far corner in the lowest one
+    const auto coastAt = [&](float rise) {
+        for (int x = s.w / 4; x > 0; --x)
+            if (!marked(at(s, (float(x) + 0.5f) / float(s.w), rise))) return float(x) / float(s.w);
+        return 0.0f;
+    };
+    const float ends = 200.0f / 1024.0f, corner = std::asin(std::hypot(200.0f, 200.0f) / 3400.0f) / 6.2831853f;
+    CHECK(std::fabs(coastAt(-0.0095f) - ends) < 0.006f);
+    CHECK(std::fabs(coastAt(lowest) - (ends - corner)) < 0.003f);
+    float last = coastAt(-0.0095f);
+    int upright = 0;
+    for (const float rise : {-0.018f, -0.026f, -0.034f, -0.042f, lowest}) {
+        const float now = coastAt(rise);
+        upright += now > last - 0.0015f ? 1 : 0, last = now;
+    }
+    CHECK_EQ(upright, 0);
 }
 
 // 3.0.27-beta.51 (TestHD 22.12: the drawn sea dark blue, the strip's past it a bright teal band under the sky): the

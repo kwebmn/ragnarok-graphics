@@ -46,13 +46,17 @@ constexpr size_t kPieceMost = 64;  // 3.0.27-beta.53: Plan::pieces
 // 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
 // land (none at the water's level)
 constexpr float kLandOver = 8.0f;
+constexpr float kUnderWhole = 2.0f;  // 3.0.27-beta.58: and land this far under the sea past it is wholly its bed
 // 3.0.27-beta.58 (F119): the bank between the sea and a lower river or land by the ring's or a next map's edge - up out
 // of it within kRingEase cells, kCrestOver units over the sea as many cells on as three of the quads there are wide and
 // kCrestLeast more (a crest a wide quad's corners don't step over), then down to the bed within two of them, kBankLeast
 // at the least; the sea left out from its edge to the crest's middle, in blocks of kCrestBlock cells (boxes, not a stair
 // of its cells). Lower: by kLowBy units. An edge (its corners within two cells of another in one run) no more than
 // kShoreMost lower gets none: the sea comes down to it, by dry ground kShoreUnder under it; asked kShoreRounds times
-// at the most, each by the sea as the one before left it
+// at the most, each by the sea as the one before left it. And none by a hollow no sea reaches (ra_fild09's south, a dam
+// 180 high along the whole edge, the sea itself 100 cells on past the hills): the land under the sea's level from such
+// an edge on, every kCrestBlock-th corner of it, no corner of the sea's bed among it - the sheet not laid there, the land
+// as it is (Plan::hollowBy)
 constexpr float kCrestOver = 4.0f, kLowBy = 1.5f, kCrestLeast = 4.0f;
 constexpr float kShoreMost = 24.0f, kShoreUnder = 0.5f;
 constexpr int kCrestBlock = 4, kShoreRounds = 3;
@@ -409,11 +413,6 @@ public:
                     if (n[0] & n[1] & n[side_] & n[side_ + 1]) of = kNext;  // all four the one or the other
                 }
             }
-        struct Edge {
-            int x, y;
-            float shown;  // the ground there, or the water over it
-            bool wet;
-        };
         std::vector<Edge> edges;
         std::vector<seasurface::End> ends;
         const auto shownAt = [](float ground, float water) { return ground > water ? water : ground; };  // up is -y
@@ -453,11 +452,13 @@ public:
                 }
             }
         surface_ = seasurface::over(w_, h_, r_, ends, o_.waterLevel);
+        meets_ = true;
         // the edges' corners lower than it, those within two cells of another in one run: down to a run nowhere over
         // kShoreMost lower the sea comes itself, a further one gets a bank - told anew where the sea has come down by
-        // the others
+        // the others; none of a hollow no sea reaches
         std::vector<Edge> run, banks;
         for (int round = 0; round < kShoreRounds; ++round) {
+            meetAt(ends);
             std::map<std::pair<int, int>, Edge> low;
             for (const Edge& e : edges)
                 if (e.shown > surface_.at(e.x, e.y) + kLowBy) {
@@ -478,6 +479,7 @@ public:
                         if (it != low.end()) run.push_back(it->second), low.erase(it);
                     }
                 }
+                if (hollowBy(run)) continue;
                 if (most > kShoreMost) {
                     banks.insert(banks.end(), run.begin(), run.end());
                     continue;
@@ -488,7 +490,7 @@ public:
             seaStats_.shores += ends.size() - before;
             surface_ = seasurface::over(w_, h_, r_, ends, o_.waterLevel);
         }
-        meets_ = true;
+        layHollows();
         seaStats_.held = surface_.held, seaStats_.mouths = surface_.mouths;
         seaStats_.highest = seaStats_.lowest = seaAt(0, 0);
         for (const seasurface::End& e : ends) {
@@ -935,7 +937,12 @@ public:
     float height(int i, int j) const {
         i = clampI(i), j = clampJ(j);
         float& kept = heights_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
-        if (kept != kUnset) return kept;
+        if (kept == kUnset) kept = made(i, j, true);
+        return kept;
+    }
+    // the same worked out; without the sea told by the ring's waters (`sheet` false) no banks by the lower edges, no bed
+    // under its sheet - `share`: the sea's there by our own edge or a hole of the sheet, if given
+    float made(int i, int j, bool sheet, float* share = nullptr) const {
         const float d = distance(i, j);
         // 3.0.20-beta.43: the sheet settled between the ground's edge and the edge's mean (settle) - beta.30's base
         // went by each corner's nearest corner of the edge alone, its ridges and valleys straight out
@@ -947,6 +954,7 @@ public:
             const EdgePoint& e = edge(i, j);
             // 3.0.24-beta.69 (Q3): or in a hole of the sheet by a sea's map
             wet = o_.holeSea && o_.water ? std::max(e.wet, o_.holeSea(i, j)) : e.wet;
+            if (share) *share = wet;
             // 3.0.20-beta.31: past a wet edge the sea's bed - flat, 15 units under the water's level at least
             const float level = seaAt(i, j);
             if (o_.water) {
@@ -961,7 +969,8 @@ public:
                 base -= (hills + mountains) * (1.0f - wet);
             }
             // 3.0.27-beta.58 (F119): the bank by a lower river or land, up from our own edge within kRingEase cells too
-            if (const float crest = crestAt(i, j) * smoothBetween(0.0f, float(kRingEase), d); crest > 0.0f) {
+            const float crest = sheet ? crestAt(i, j) * smoothBetween(0.0f, float(kRingEase), d) : 0.0f;
+            if (crest > 0.0f) {
                 base += (std::min(base, level - kCrestOver) - base) * crest;
                 wet *= 1.0f - crest;
             }
@@ -992,10 +1001,12 @@ public:
                     const float land = o_.water ? smoothBetween(0.0f, kLandOver, level - own) : 1.0f;
                     // 3.0.27-beta.58: under the sea's sheet its bed wherever the hole's share of the sea begins, no
                     // ridge up to a lake's surface at the sea's level (glast_01's south west corner); down to that
-                    // lake's deeper bed (gef_fild12's south east: a light square of ours between the neighbours')
-                    if (own > level && underSheet(i, j)) {
-                        wet = 1.0f;
-                        if (!ringB_.empty() && ringB_[at] > own) base += (ringB_[at] - own) * by;
+                    // lake's deeper bed (gef_fild12's south east: a light square of ours between the neighbours'),
+                    // whole from kUnderWhole under the level on (prt_fild03's south: a stair of cells for a shore)
+                    if (sheet && own > level && underSheet(i, j)) {
+                        const float under = smoothBetween(0.0f, kUnderWhole, own - level);
+                        wet = std::max(wet, under);
+                        if (!ringB_.empty() && ringB_[at] > own) base += (ringB_[at] - own) * by * under;
                     }
                     base += (bank - base) * ((1.0f - wet) + wet * land);
                     // the sea's bed up to a coast over the water (.37), down to a deeper edge with the land beside it
@@ -1006,7 +1017,6 @@ public:
                 }
             }
         }
-        kept = base;
         return base;
     }
     // 3.0.27-beta.54: the cells the bank at a corner of the land takes (d of them off the edge), `fall` down to the
@@ -1047,11 +1057,119 @@ private:
     // 3.0.27-beta.58: whose ground a cell is - ours, the ring's, a next map's (its four corners wholly theirs, or under
     // its water); the land's else
     enum : uint8_t { kLand, kOurs, kRings, kNext };
+    // a corner of its edge: what is shown there - the ground, or the water over it
+    struct Edge {
+        int x, y;
+        float shown;
+        bool wet;
+    };
+    // what a corner looked for a hollow by is (hollowBy): the land there under the sea's level, by the sea or not; over
+    // it, or none of the land's
+    enum : uint8_t { kUnseen, kOver, kUnder, kBySea, kHollow };
+    // 3.0.27-beta.58: the corners a hollow is looked for by - every kCrestBlock-th of the box's, row by row
+    int hollowsAcross() const { return (w_ + 2 * r_) / kCrestBlock + 1; }
+    int hollowsDown() const { return (h_ + 2 * r_) / kCrestBlock + 1; }
+    // what one of them is, the land there as it lies without the sea; `wet`: the sea's bed there
+    uint8_t hollowAt(int a, int b, bool& wet) const {
+        const int i = a * kCrestBlock - r_, j = b * kCrestBlock - r_;
+        bool land = false;
+        for (int k = 0; k < 4 && !land; ++k) {
+            const int x = i - (k & 1), y = j - (k >> 1);
+            land = x >= -r_ && y >= -r_ && x < w_ + r_ && y < h_ + r_ &&
+                   whose_[size_t(y + r_) * size_t(side_ - 1) + size_t(x + r_)] == kLand;
+        }
+        float share = 0.0f;
+        if (!land || !(made(i, j, false, &share) > seaAt(i, j))) return kOver;  // up is -y
+        wet = share > 0.0f || (!metAt_.empty() && metAt_[size_t(b) * size_t(hollowsAcross()) + size_t(a)]);
+        return kUnder;
+    }
+    // those of them round the ends the sea is held at
+    void meetAt(const std::vector<seasurface::End>& ends) {
+        metAt_.assign(size_t(hollowsAcross()) * size_t(hollowsDown()), 0);
+        for (const seasurface::End& e : ends) {
+            if (!(std::fabs(surface_.at(e.x, e.y) - e.level) < 0.05f)) continue;
+            const int a = (e.x + r_) / kCrestBlock, b = (e.y + r_) / kCrestBlock;
+            for (int k = 0; k < 4; ++k) {
+                const int x = a + (k & 1), y = b + (k >> 1);
+                if (x >= 0 && y >= 0 && x < hollowsAcross() && y < hollowsDown())
+                    metAt_[size_t(y) * size_t(hollowsAcross()) + size_t(x)] = 1;
+            }
+        }
+    }
+    // whether a run of the lower edges' corners lies by a hollow of the land no sea reaches: on from it over the land
+    // under the sea's level, to a corner of the sea's bed or one the sea is held at - none. Told once a corner
+    bool hollowBy(const std::vector<Edge>& run) {
+        const int across = hollowsAcross(), down = hollowsDown();
+        if (hollows_.empty()) hollows_.assign(size_t(across) * size_t(down), kUnseen);
+        std::vector<int> found;
+        bool sea = false, hollow = false;
+        const auto look = [&](int a, int b) {
+            if (a < 0 || b < 0 || a >= across || b >= down) return;
+            uint8_t& of = hollows_[size_t(b) * size_t(across) + size_t(a)];
+            sea = sea || of == kBySea, hollow = hollow || of == kHollow;
+            if (of != kUnseen) return;
+            bool wet = false;
+            of = hollowAt(a, b, wet);
+            if (of == kUnder) found.push_back(b * across + a), sea = sea || wet;
+        };
+        for (size_t k = 0; k < run.size() && !sea; ++k) {
+            const int a = (run[k].x + r_) / kCrestBlock, b = (run[k].y + r_) / kCrestBlock;
+            for (int d = 0; d < 16 && !sea; ++d) look(a - 1 + d % 4, b - 1 + d / 4);
+        }
+        for (size_t k = 0; k < found.size() && !sea; ++k)
+            for (int d = 0; d < 9 && !sea; ++d) look(found[k] % across - 1 + d % 3, found[k] / across - 1 + d / 3);
+        for (const int at : found) hollows_[size_t(at)] = sea ? kBySea : kHollow;
+        if (sea || (!hollow && found.empty())) return false;
+        for (const Edge& e : run) hollowBy_.push_back({e.x, e.y});
+        return true;
+    }
+    // the hollows' blocks of cells, those of the edges by them, and those round them the land stands over the sea in,
+    // left out of its sheet
+    void layHollows() {
+        if (hollowBy_.empty()) return;
+        const int across = hollowsAcross(), down = hollowsDown();
+        std::vector<uint8_t> dry(hollows_.size(), 0);
+        const auto block = [&](int a, int b) -> uint8_t& { return dry[size_t(b) * size_t(across) + size_t(a)]; };
+        for (int b = 0; b < down; ++b)
+            for (int a = 0; a < across; ++a) {
+                if (hollows_[size_t(b) * size_t(across) + size_t(a)] != kHollow) continue;
+                ++seaStats_.hollows;
+                for (int k = 0; k < 4; ++k)
+                    if (a >= (k & 1) && b >= (k >> 1)) block(a - (k & 1), b - (k >> 1)) = 1;
+            }
+        for (const auto& e : hollowBy_)
+            for (int k = 0; k < 4; ++k)
+                block((clampI(e.first - (k & 1)) + r_) / kCrestBlock,
+                      (clampJ(e.second - (k >> 1)) + r_) / kCrestBlock) = 1;
+        dry_ = dry;
+        const auto over = [&](int a, int b) {
+            if (a >= across || b >= down) return true;
+            uint8_t& of = hollows_[size_t(b) * size_t(across) + size_t(a)];
+            bool wet = false;
+            if (of == kUnseen) of = hollowAt(a, b, wet);
+            return of == kOver;
+        };
+        for (int b = 0; b < down; ++b)
+            for (int a = 0; a < across; ++a) {
+                if (block(a, b)) continue;
+                bool by = false;
+                for (int d = 0; d < 9 && !by; ++d) {
+                    const int x = a - 1 + d % 3, y = b - 1 + d / 3;
+                    by = x >= 0 && y >= 0 && x < across && y < down && block(x, y);
+                }
+                if (by && over(a, b) && over(a + 1, b) && over(a, b + 1) && over(a + 1, b + 1))
+                    dry_[size_t(b) * size_t(across) + size_t(a)] = 1;
+            }
+    }
     // the sea's frame's rule for a cell: over the open cells within the map; 3.0.24-beta.73: round it less the
-    // neighbours that keep their own water (Options::ownWater); 3.0.27-beta.58: none by a lower edge's bank
+    // neighbours that keep their own water (Options::ownWater); 3.0.27-beta.58: none by a lower edge's bank, none in a
+    // hollow no sea reaches
     bool laidOn(int x, int y) const {
         const bool within = x >= 0 && y >= 0 && x < w_ && y < h_;
         if (meets_ ? theirs(x, y) : within ? !covered(x, y) : theirs(x, y)) return false;
+        if (!dry_.empty() && dry_[size_t((clampJ(y) + r_) / kCrestBlock) * size_t(hollowsAcross()) +
+                                  size_t((clampI(x) + r_) / kCrestBlock)])
+            return false;
         if (lowOff_.empty()) return true;
         const auto middle = [](int v) {
             const int block = v >= 0 ? v / kCrestBlock : -((kCrestBlock - 1 - v) / kCrestBlock);
@@ -1310,6 +1428,8 @@ private:
     seasurface::Surface surface_;
     SeaStats seaStats_;
     std::vector<float> lowOff_;           // a corner's way to a lower edge (cells); empty: none lower
+    std::vector<uint8_t> metAt_, hollows_, dry_;  // hollowBy's corners and those the sea is held at; the blocks left out
+    std::vector<std::pair<int, int>> hollowBy_;   // the lower edges' corners by the hollows
     mutable std::vector<uint8_t> sheet_;  // by the cells: 1 the sea's frame on it (sheetOn)
     std::vector<std::pair<int, int>> mouth_, bank_;  // 3.0.27-beta.48: findMouths'
     std::vector<float> mouthOff_;

@@ -200,6 +200,30 @@ void evenLastRow(Strip& s) {
         }
 }
 
+void softLastRows(Strip& s) {
+    if (s.w <= 0 || s.h <= 0 || s.land.size() < size_t(s.w) * size_t(s.h) * 4 || s.light.size() < s.land.size())
+        return;
+    std::vector<uint32_t> sum(size_t(s.w) + 1);
+    const int rows = std::min(kSoftRows, s.h);
+    for (int r = 0; r < rows; ++r) {
+        const int half = int(std::lround(0.5f * kSoftPart * float(s.w) * float(rows - r) / float(rows)));
+        if (half < 1) break;  // two boxes this wide each way, one after the other
+        const size_t row = size_t(s.h - 1 - r) * size_t(s.w) * 4;
+        for (std::vector<uint8_t>* t : {&s.land, &s.light})
+            for (int k = 0; k < 8; ++k) {  // the four parts, twice
+                uint8_t* line = t->data() + row + size_t(k & 3);
+                for (int x = 0; x < s.w; ++x) sum[size_t(x) + 1] = sum[size_t(x)] + line[size_t(x) * 4];
+                const uint32_t all = sum[size_t(s.w)], wide = uint32_t(2 * half + 1);
+                for (int x = 0; x < s.w; ++x) {
+                    const int a = x - half, b = x + half + 1;
+                    const uint32_t from = a < 0 ? sum[size_t(a + s.w)] : sum[size_t(a)] + all;
+                    const uint32_t to = b > s.w ? sum[size_t(b - s.w)] + 2 * all : sum[size_t(b)] + all;
+                    line[size_t(x) * 4] = uint8_t((to - from + wide / 2) / wide);
+                }
+            }
+    }
+}
+
 void mirror(Strip& s, int axisX, int axisZ) {
     const bool fx = axisX < 0, fz = axisZ < 0;
     if ((!fx && !fz) || s.w <= 0 || s.h <= 0) return;

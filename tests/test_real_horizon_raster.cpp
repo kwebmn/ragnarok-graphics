@@ -414,3 +414,34 @@ TEST(real_horizon_raster_even_last_row) {
     }
     CHECK(s.land[(size_t(2) * 8) * 4] == 77);
 }
+
+// 3.0.27-beta.58 (moc_fild12's south west from a height: the sky pass goes on with the lowest row under the strip - an
+// upright edge between the sea and the land from there down to the drawn land): the lowest rows softened along
+TEST(real_horizon_raster_soft_last_rows) {
+    Strip s;
+    s.w = 4096, s.h = 64;
+    s.land.assign(size_t(s.w) * size_t(s.h) * 4, 255);
+    s.light.assign(s.land.size(), 128);
+    for (int y = 0; y < s.h; ++y)
+        for (int x = 0; x < s.w; ++x) {
+            const bool sea = x >= 1000 && x < 3000;
+            const size_t at = (size_t(y) * size_t(s.w) + size_t(x)) * 4;
+            s.land[at] = sea ? 10 : 110;
+            s.light[at + 2] = sea ? 255 : 128;  // the sea's mark
+        }
+    softLastRows(s);
+    const auto most = [&s](const std::vector<uint8_t>& t, int y, int k) {
+        int out = 0;
+        for (int x = 0; x < s.w; ++x) {
+            const size_t row = size_t(y) * size_t(s.w);
+            out = std::max(out, std::abs(int(t[(row + size_t(x)) * 4 + size_t(k)]) -
+                                         int(t[(row + size_t((x + 1) % s.w)) * 4 + size_t(k)])));
+        }
+        return out;
+    };
+    CHECK(most(s.land, s.h - 1, 0) <= 10 && most(s.light, s.h - 1, 2) <= 13);
+    CHECK_EQ(most(s.land, s.h - 24, 0), 100);  // further up as it was
+    const auto at = [&s](int x, int y) { return int(s.land[(size_t(y) * size_t(s.w) + size_t(x)) * 4]); };
+    CHECK(std::abs(at(1000, s.h - 1) - 60) <= 6 && at(960, s.h - 1) == 110 && at(1040, s.h - 1) == 10);
+    CHECK(at(0, s.h - 1) == 110 && at(4095, s.h - 1) == 110);  // the round closed
+}

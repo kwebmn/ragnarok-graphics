@@ -709,6 +709,32 @@ TEST(ring_colour_told_to_the_land_past_a_seas_bed) {
     CHECK_EQ(at.colour, colours.of(m.ox + 23, m.oy + 4, terrain::Face::Top, 1));
 }
 
+// 3.0.27-beta.58 (Gonryun from ama_fild01, hung in the sky over the sea): the land goes on under a hung neighbour -
+// it begins in the light of none of its corners, near in height as they may be; at a low one's outer edge as before
+TEST(ring_colour_none_told_under_a_hung_neighbour) {
+    const auto level = [](int, int) { return 0.0f; };
+    const gnd::Ground ours = groundBy(8, 8, level), low = groundBy(20, 20, level);
+    gnd::Ground town = low;  // two islands, nothing round and between them
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 20; ++x)
+            if (x < 2 || x >= 18 || y < 2 || y >= 18 || (x >= 8 && x < 12))
+                town.cells[size_t(y) * 20 + size_t(x)].top = -1;
+    CHECK(nearring::hungGround(town) && !nearring::hungGround(low));
+    const groundcolours::Corners own = cornersOf(ours);
+    size_t told[2] = {0, 0};
+    for (size_t k = 0; k < 2; ++k) {
+        const nearring::Merged m = nearring::merge(ours, {{k ? &low : &town, 28.0f, 0.0f, 0.0f}});
+        const gnd::Ground ring = nearring::ringOnly(m);
+        const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+        const ringcolour::Rim rim(m, ring, colours);
+        outskirts::RingCorner at;
+        for (int y = 0; y <= 20; ++y)
+            for (int x = 0; x <= 20; ++x) told[k] += rim.at(8 + x, y - 6, 0.0f, at) ? 1 : 0;
+    }
+    CHECK_EQ(told[0], size_t(0));
+    CHECK_EQ(told[1], size_t(80 - 7));  // its outer corners less those between it and ours alone
+}
+
 // the smooth hills' light (own_ground::reliefLight; till .46 baked into our own ground alone - of 54127 corners of the
 // 74 rings' seams 6.2 % over a tenth apart by it): the corners' normals of the whole merged ground - the neighbours'
 // tops keep theirs in the vertices, ours by the seam take the same ones, the land past the ring begins in them

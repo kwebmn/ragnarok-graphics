@@ -3642,6 +3642,42 @@ TEST(outskirts_the_sea_comes_down_to_a_low_shore) {
     CHECK_EQ(dry, 0);  // its bed under it all the way out
 }
 
+// low ground round our map and the neighbour's no sea reaches - the next map's lies past a ridge, 80 over it or 10: no
+// sheet in the hollow, no bank along its edges nor a shore, the ground as if there were no sea (ra_fild09's south: a dam
+// 180 high straight along the whole edge, a strip of the sea behind it, the sea itself 100 cells on past the hills)
+TEST(outskirts_no_sea_in_a_hollow_it_never_reaches) {
+    for (const float level : {-100.0f, -30.0f}) {
+        SeaRing s;
+        s.shown = [](int, int) { return -20.0f; };
+        s.water = [](int, int, bool&) { return std::nanf(""); };
+        s.lay();
+        s.o.holeSea = [](int x, int) { return x < -60 ? 1.0f : 0.0f; };
+        s.o.farGround = [level](int x, int, outskirts::FarPoint& p) {
+            const bool ridge = x >= -60 && x <= -40, sea = x >= -200 && x <= -100;
+            if (!ridge && !sea) return false;
+            p.share = 1.0f, p.height = ridge ? level - 50.0f : level + 25.0f;
+            p.water = sea ? level : std::nanf(""), p.sea = sea;
+            return true;
+        };
+        const std::vector<float> sea = s.sheet();
+        const auto at = [&sea](int x, int y) {
+            return sea[size_t(y - SeaRing::kFrom) * size_t(SeaRing::kSide) + size_t(x - SeaRing::kFrom)];
+        };
+        int laid = 0;
+        for (int y = SeaRing::kFrom; y < SeaRing::kFrom + SeaRing::kSide; ++y)
+            for (int x = -36; x < SeaRing::kFrom + SeaRing::kSide; ++x) laid += std::isnan(at(x, y)) ? 0 : 1;
+        CHECK_EQ(laid, 0);
+        CHECK(std::fabs(at(-80, 8) - level) < 1.0f);  // past the ridge the sea
+        const auto land = s.land();
+        s.o.water = false;
+        const auto dry = s.land();
+        int off = 0;
+        for (int y = -80; y < 90; ++y)
+            for (int x = -36; x < 100; ++x) off += std::fabs(land(x, y) - dry(x, y)) > 0.01f ? 1 : 0;
+        CHECK_EQ(off, 0);
+    }
+}
+
 // a river 28 under the sea, a shore 8 under it past its one end (Izlude's south: pay_fild04's at 70, the sea at 45): come
 // down by the shore the sea is near the river's end alone, the rest of it told too low - a green shoal piled up in the
 // sea before it (54 at 57.7). One water, met whole
@@ -3752,6 +3788,30 @@ TEST(outskirts_the_bed_goes_on_from_a_deeper_lakes) {
     for (int x = 20; x < 59; ++x) moved += after(x, 4) < before(x, 4) - 25.5f ? 1 : 0;
     CHECK_EQ(moved, 0);
     CHECK(after(50, 4) > 34.0f);
+}
+
+// land going slowly down under the sea along the edge of that lake (prt_fild03's south: the shore in scallops a cell
+// wide, the bed the lake's 15 deep right from where the land goes under): down to its bed over some cells, not 38 in one
+TEST(outskirts_the_shore_by_a_deeper_lake_no_stair) {
+    SeaRing s;
+    s.shown = [](int, int) { return 20.0f; };
+    s.water = [](int, int, bool&) { return 20.0f; };
+    s.lay();
+    for (gnd::Cell& c : s.g.cells)
+        for (float& h : c.h) h = 32.0f;
+    s.o.waterLevel = 40.0f;
+    s.o.holeSea = [](int x, int) { return x > 30 ? 0.0f : 1.0f; };
+    s.o.ringBed = [&s](int x, int y) { return s.theirs(x, y) ? 60.0f : std::nanf(""); };
+    s.o.farGround = [far = s.o.farGround](int x, int y, outskirts::FarPoint& p) {
+        if (x < 30) return far(x, y, p);
+        p.share = 0.9f, p.height = 20.0f + 0.5f * float(y - 4), p.water = std::nanf(""), p.sea = false;
+        return true;
+    };
+    const auto land = s.land();
+    CHECK(land(58, -34) < 20.0f && land(58, 54) > 50.0f);
+    int steep = 0;
+    for (int y = -34; y < 54; ++y) steep += std::fabs(land(58, y + 1) - land(58, y)) > 20.0f ? 1 : 0;
+    CHECK_EQ(steep, 0);
 }
 
 // our own cells with no ground of the makers' are no water's either: those a neighbour's rectangle lies over

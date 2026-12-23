@@ -684,8 +684,20 @@ void dropInside(FarMesh& m, float halfX, float halfZ) {
 
 namespace {
 
+constexpr int kShoreParts = 4;  // 3.0.27-beta.58: a quad the shore goes through in this many each way, for no stair
+
+// the kth part of `parts` along a quad (corners as in flatQuad) and the lth across it, on the quad itself
+void partOf(const float p[4][3], int k, int l, int parts, int down, float out[4][3]) {
+    for (int c = 0; c < 4; ++c) {
+        const float u = float(k + (c & 1)) / float(parts), v = float(l + (c >> 1)) / float(down);
+        for (int i = 0; i < 3; ++i)
+            out[c][i] = (p[0][i] * (1 - u) + p[1][i] * u) * (1 - v) + (p[2][i] * (1 - u) + p[3][i] * u) * v;
+    }
+}
+
 // rings of flat quads round the eye from r0 to r1 cells, `around` of them in each, each `step` times as far as the one
-// before; only those with their middle where `over` says (none: all); `kind` their flags (flatQuad)
+// before; only those with their middle where `over` says (none: all), by parts where it says both; `kind` their flags
+// (flatQuad)
 void rings(FarMesh& m, float y, const float albedo[3], float r0, float r1, int around, float step,
            const std::function<bool(float x, float z)>& over, uint8_t kind = 0) {
     std::vector<float> radii;
@@ -699,12 +711,24 @@ void rings(FarMesh& m, float y, const float albedo[3], float r0, float r1, int a
     for (size_t k = 0; k + 1 < radii.size(); ++k)
         for (size_t j = 0; j + 1 < c.size(); ++j) {
             const float mid = 6.2831853f * (float(j) + 0.5f) / float(around), rm = 0.5f * (radii[k] + radii[k + 1]);
-            if (over && !over(rm * std::cos(mid), rm * std::sin(mid))) continue;
             const float p[4][3] = {{radii[k] * c[j], y, radii[k] * s[j]},
                                    {radii[k] * c[j + 1], y, radii[k] * s[j + 1]},
                                    {radii[k + 1] * c[j], y, radii[k + 1] * s[j]},
                                    {radii[k + 1] * c[j + 1], y, radii[k + 1] * s[j + 1]}};
-            flatQuad(m, p, albedo, kind);
+            const bool in = !over || over(rm * std::cos(mid), rm * std::sin(mid));
+            bool shore = false;
+            for (int i = 0; over && i < 4 && !shore; ++i) shore = over(p[i][0], p[i][2]) != in;
+            if (!shore) {
+                if (in) flatQuad(m, p, albedo, kind);
+                continue;
+            }
+            float q[4][3];
+            for (int i = 0; i < kShoreParts * kShoreParts; ++i) {
+                partOf(p, i % kShoreParts, i / kShoreParts, kShoreParts, kShoreParts, q);
+                if (over(0.25f * (q[0][0] + q[1][0] + q[2][0] + q[3][0]),
+                         0.25f * (q[0][2] + q[1][2] + q[2][2] + q[3][2])))
+                    flatQuad(m, q, albedo, kind);
+            }
         }
 }
 
@@ -742,14 +766,15 @@ void toDrawnEnd(float halfX, float halfZ, float& x, float& z) {
     if (in > 0.0f && in < 1.0f) x /= in, z /= in;
 }
 
-std::vector<uint8_t> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past) {
+std::vector<float> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past) {
     const int n = int(end.size());
-    if (!n || std::count(end.begin(), end.end(), uint8_t(0)) == 0) return end;
+    if (!n || std::count(end.begin(), end.end(), uint8_t(0)) == 0) return std::vector<float>(size_t(n), 0.0f);
     const int first = int(std::find(end.begin(), end.end(), uint8_t(0)) - end.begin());  // the runs from a gap on
     const int least = int(std::lround(kMouthMost * float(n)));
     const float off = std::hypot(halfX, halfZ) / (std::min(halfX, halfZ) + past);
-    const int most = int(std::lround(std::asin(std::min(off, 0.99f)) / 6.2831853f * float(n)));
-    std::vector<uint8_t> out(size_t(n), 0);
+    const float most = std::asin(std::min(off, 0.99f)) / 6.2831853f * float(n);
+    constexpr float kNever = 2.0f;
+    std::vector<float> out(size_t(n), kNever);
     for (int k = 0; k < n;) {
         if (!end[size_t((first + k) % n)]) {
             ++k;
@@ -758,7 +783,12 @@ std::vector<uint8_t> seaSeen(const std::vector<uint8_t>& end, float halfX, float
         const int from = k;
         while (k < n && end[size_t((first + k) % n)]) ++k;
         if (k - from <= least) continue;
-        for (int i = from - most; i < std::min(k + most, from - most + n); ++i) out[size_t((first + i + n) % n)] = 1;
+        for (int i = 0; i < n; ++i) {
+            const int off0 = ((from - i) % n + n) % n, off1 = ((i - k + 1) % n + n) % n;  // ways on to it, ways back
+            const bool in = i >= from && i < k;
+            float& to = out[size_t((first + i) % n)];
+            to = std::min(to, in ? 0.0f : std::min(kNever, float(std::min(off0, off1)) / std::max(most, 1.0f)));
+        }
     }
     return out;
 }
@@ -772,19 +802,29 @@ FarMesh lowestRow(float eyeY, int rows, const float albedo[3], const std::functi
     };
     const float top = heightOf(float(rows) - 0.95f), low = heightOf(float(rows) + 0.05f);  // that row's samples alone
     FarMesh m;
-    for (int j = 0; j < kShoreQuads; ++j) {
-        const auto way = [](float quads) { return 6.2831853f * quads / float(kShoreQuads); };
-        const float a0 = way(float(j)), a1 = way(float(j) + 1.0f), mid = way(float(j) + 0.5f);
-        const float x0 = std::cos(a0), z0 = std::sin(a0), x1 = std::cos(a1), z1 = std::sin(a1);
+    const auto way = [](int j) { return 6.2831853f * float(j) / float(2 * kShoreParts * kShoreQuads); };
+    const auto seaBy = [&seaAt, &way](int j) { return seaAt && seaAt(std::cos(way(j)), std::sin(way(j))) > 0.5f; };
+    const auto lay = [&](int from, int to) {  // half parts of a quad
+        const float x0 = std::cos(way(from)), z0 = std::sin(way(from)), x1 = std::cos(way(to)), z1 = std::sin(way(to));
         const float p[4][3] = {{kOff * x0, top, kOff * z0},
                                {kOff * x1, top, kOff * z1},
                                {kOff * x0, low, kOff * z0},
                                {kOff * x1, low, kOff * z1}};
-        const bool sea = seaAt && seaAt(std::cos(mid), std::sin(mid)) > 0.5f;
+        const bool sea = seaBy((from + to) / 2);
         flatQuad(m, p, sea ? (seaColour ? seaColour : kWater) : albedo, sea ? kSea : 0);
-        if (sea || !colourAt) continue;
+        if (sea || !colourAt) return;
         colourAt(x0, z0, m.v[m.v.size() - 4].albedo), colourAt(x1, z1, m.v[m.v.size() - 3].albedo);
         colourAt(x0, z0, m.v[m.v.size() - 2].albedo), colourAt(x1, z1, m.v[m.v.size() - 1].albedo);
+    };
+    for (int j = 0; j < kShoreQuads; ++j) {
+        constexpr int kWhole = 2 * kShoreParts;
+        const int from = j * kWhole;
+        const bool sea = seaBy(from + kWhole / 2);
+        if (seaBy(from) == sea && seaBy(from + kWhole) == sea) {
+            lay(from, from + kWhole);
+            continue;
+        }
+        for (int k = 0; k < kWhole; k += 2) lay(from + k, from + k + 2);
     }
     return m;
 }

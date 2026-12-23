@@ -162,9 +162,10 @@ void toDrawnEnd(float halfX, float halfZ, float& x, float& z);
 // 3.0.27-beta.58: where the sea is seen from somewhere on the map right past the land drawn in 3D, by the way from the
 // map's middle: `end` (outskirts::Options::end's, any number of ways round), its runs of sea narrower than kMouthMost
 // of the round left out, widened each way by how far a place `past` units off the map's edge can stand to the side of
-// that way from the map's corner (its half sizes)
+// that way from the map's corner (its half sizes). By the way: 0 the sea itself, up to 1 how much of that widening it
+// takes for the sea to reach it, over 1 none
 constexpr float kMouthMost = 1.0f / 90.0f;
-std::vector<uint8_t> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past);
+std::vector<float> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past);
 // 3.0.27-beta.58: a strip's lowest row alone (`rows` of them, the eye at height eyeY) by where one looks - quads round
 // the eye nearer than any land, each the sea or the land as landRing has them at a place in that direction (`seaAt`,
 // `colourAt` asked with one a unit off the eye: toDrawnEnd's)

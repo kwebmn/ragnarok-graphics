@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -26,6 +27,24 @@ constexpr int kReachOut = 16;
 // texels' centres - the next chunk's edge texels baked at the same place (no seam; the picture drawn clamped)
 float uvOf(float in, int cells, int side);
 
+// 3.0.27-beta.58 (TestHD 23.12 by Ayothaya: purple patches on the hills over the sea; the census of the 180 rings:
+// 176835 texels of the next maps' land on 59 of them with the makers' see-through colour in them - Gonryun's 93792,
+// Yuno's 39899, its guild ground's 26160 -, their pictures read with it for a colour): what a picture shows, its
+// see-through texels (alpha under a half) nothing of it - in no mean, and a cell of them alone no ground
+constexpr int kLookSide = 32;
+struct Look {
+    Look() { shows.fill(0xFFFFFFFFu); }
+    std::array<float, 3> mean{-1.0f, -1.0f, -1.0f};  // what shows, red, green, blue, 0-1; < 0: not read, nothing does
+    // kLookSide rows of kLookSide parts of it, a bit each (the first the lowest): something shows there
+    std::array<uint32_t, kLookSide> shows;
+};
+Look lookOf(const std::vector<uint32_t>& argb, int width, int height);
+// the cells of a next map whose top shows nothing at all (g's, 1 each; none: empty) - the makers' unseen edge 1-3
+// cells wide round their islands in the sky: a look for each of g's textures. Given to the land as any other with no
+// ground (nearring::Piece::left): it lies there at its own height in its own pictures, or closes a narrow gap with
+// theirs
+std::vector<uint8_t> clearCells(const gnd::Ground& g, const std::vector<Look>& looks);
+
 struct Texture {  // a picture's levels, ARGB (the whole first, then each half); none: levels null
     int width = 0, height = 0;
     const std::vector<std::vector<uint32_t>>* levels = nullptr;
@@ -37,6 +56,8 @@ struct Source {  // a next map on our grid
     // prepare's: each cell of its grid grown by kReachOut a side - its nearest cell with a picture not the makers'
     // black (its index in g's cells; -1 none within kReachOut)
     std::vector<int32_t> nearest;
+    // 3.0.27-beta.58: its cells that are no ground of its own (nearring::Piece::left's), 1 each; null: none
+    const std::vector<uint8_t>* left = nullptr;
     // prepare's too (3.0.27-beta.44): the makers' border of its cells (outskirts::makersBorderOf), its picture untinted
     std::vector<uint8_t> border;
 };

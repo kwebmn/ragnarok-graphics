@@ -99,6 +99,12 @@ struct Merged {
     // 3.0.24-beta.94: each cell's owner - ours -1, a piece its index (the first placed there), -2 none
     std::vector<int16_t> owner;
     bool has(int x, int y) const;  // a cell of it with ground (a top)
+    // 3.0.27-beta.58 (TestHD 23.12 from ama_fild01: Gonryun, hung in the sky by its makers, in a square hole of the
+    // sea - 14657 of its 22500 cells with nothing drawn at): the pieces that hang (hungGround), 1 each in order. They
+    // lie over the land past the ring, not in its place: it goes on under the whole of their rectangles with its sea
+    // (`covers` false there), is not eased to them, begins in none of their pictures or colours
+    std::vector<uint8_t> hung;
+    bool hangs(int x, int y) const;  // a cell of such a piece: its ground, or its nothing where no other piece lies
     // 3.0.27-beta.46 (core/ring_light): the cells lit by another cell's lightmap, its surface lent to them - our filler
     // and theirs healed, their backdrop laid on the sea's bed, a gap's filled, the risen filler painted (1); the maps'
     // mean light's lightmap (-1 none)
@@ -244,7 +250,12 @@ void nothingAtLand(gnd::Ground& ring, const Merged& m, const std::vector<float>&
 // 3.0.27-beta.44 (pay_fild01's river: a thin dark line where the ground beside a step of 0.3 was left open): the ring's
 // least - under it two heights are one, rounded
 constexpr float kStepLeast = 0.02f;
-size_t closeSteps(gnd::Ground& ring, float least, const std::vector<uint8_t>* prefer = nullptr);
+// 3.0.27-beta.58 (the three rings with a map hung in the sky: 1929 such walls round Gonryun, Yuno and its guild
+// ground, up to 120 long, grass hanging under their islands' rock): `leave` (when given, ring's cells: hangingCells)
+// - no wall from such a cell's side to nothing: its edge as its makers have it, as in the town itself
+size_t closeSteps(gnd::Ground& ring, float least, const std::vector<uint8_t>* prefer = nullptr,
+                  const std::vector<uint8_t>* leave = nullptr);
+std::vector<uint8_t> hangingCells(const Merged& m);  // Merged::hangs' cells, 1 each; none: empty
 // 3.0.24-beta.100 (a dark line along hugel's sea edges): water at the level over our healed lids (band: healFiller's)
 // that lie under it where the file's cell had none (the game draws no water there, our own water follows the file) -
 // a quad a cell, our map's places (the middle at 0)

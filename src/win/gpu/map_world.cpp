@@ -1760,6 +1760,7 @@ void MapWorld::loop() {
                                                    ourSea});
                                 seaLevels.push_back(w.waterLevel);
                                 for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k) {
+                                    if (merged->hung[k]) continue;  // over the land and the sea, not in their place
                                     seaMaps.push_back({merged->rects[k], nearMaps[k].sea});
                                     seaLevels.push_back(nearMaps[k].w.waterLevel + nearMaps[k].lift);
                                 }
@@ -1809,9 +1810,12 @@ void MapWorld::loop() {
                             // nothing, whole up to the ring's own land and ours
                             if (!farMaps.empty()) {
                                 // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon):
-                                // their pictures' mean colours - each read once (textureMeans_, kept for the next maps)
+                                // their pictures' mean colours - each read once (farLooks_, kept for the next maps)
+                                // 3.0.27-beta.58 (TestHD 23.12: purple patches on the far hills round Ayothaya,
+                                // Gonryun's edge): as the game keys them, their see-through part no colour of
+                                // theirs - and a cell of it alone no ground of their map: the land's
                                 std::vector<std::vector<float>> farMeans(farMaps.size());
-                                size_t meansRead = 0, meansUsed = 0;
+                                size_t meansRead = 0, meansUsed = 0, clear = 0;
                                 for (size_t k = 0; k < farMaps.size(); ++k) {
                                     const gnd::Ground& fg = farMaps[k].g;
                                     std::vector<uint8_t> used(fg.textures.size(), 0);
@@ -1821,32 +1825,34 @@ void MapWorld::loop() {
                                             if (tex >= 0 && size_t(tex) < used.size()) used[size_t(tex)] = 1;
                                         }
                                     farMeans[k].assign(fg.textures.size() * 3, -1.0f);
+                                    std::vector<fartiles::Look> looks(fg.textures.size());
                                     for (size_t tex = 0; tex < used.size(); ++tex) {
                                         if (!used[tex]) continue;
                                         const std::string key = lower(fg.textures[tex]);
-                                        auto known = textureMeans_.find(key);
-                                        if (known == textureMeans_.end()) {
-                                            std::array<float, 3> mean{-1.0f, -1.0f, -1.0f};
-                                            const OwnGround::Picture pic = picture(fg.textures[tex], false, false);
-                                            if (!pic.levels.empty() && !pic.levels[0].empty()) {
-                                                double s[3] = {0.0, 0.0, 0.0};
-                                                for (const uint32_t px : pic.levels[0]) {
-                                                    s[0] += (px >> 16) & 255u, s[1] += (px >> 8) & 255u;
-                                                    s[2] += px & 255u;
-                                                }
-                                                const double all = double(pic.levels[0].size()) * 255.0;
-                                                for (int ch = 0; ch < 3; ++ch) mean[size_t(ch)] = float(s[ch] / all);
-                                            }
-                                            known = textureMeans_.emplace(key, mean).first;
+                                        auto known = farLooks_.find(key);
+                                        if (known == farLooks_.end()) {
+                                            const OwnGround::Picture pic = picture(fg.textures[tex], true, false);
+                                            fartiles::Look look;
+                                            if (!pic.levels.empty())
+                                                look = fartiles::lookOf(pic.levels[0], pic.width, pic.height);
+                                            known = farLooks_.emplace(key, look).first;
                                             ++meansRead;
                                         }
+                                        looks[tex] = known->second;
                                         for (int ch = 0; ch < 3; ++ch)
-                                            farMeans[k][tex * 3 + size_t(ch)] = known->second[size_t(ch)];
+                                            farMeans[k][tex * 3 + size_t(ch)] = looks[tex].mean[size_t(ch)];
                                         ++meansUsed;
                                     }
+                                    const std::vector<uint8_t> none = fartiles::clearCells(fg, looks);
+                                    if (none.empty()) continue;
+                                    std::vector<uint8_t>& left = farMaps[k].left;
+                                    left.resize(none.size(), 0);
+                                    for (size_t i = 0; i < none.size(); ++i)
+                                        if (none[i]) left[i] = 1, ++clear;
                                 }
-                                LOG_INFO("near ring: %s - the next maps' own colours from %zu pictures (%zu read now)",
-                                         name.c_str(), meansUsed, meansRead);
+                                LOG_INFO("near ring: %s - the next maps' own colours from %zu pictures (%zu read "
+                                         "now), %zu of their cells see-through: the land's",
+                                         name.c_str(), meansUsed, meansRead, clear);
                                 std::vector<nearring::Piece> farPieces;  // («far» a macro of Windows' headers)
                                 for (size_t k = 0; k < farMaps.size(); ++k) {
                                     const FarMap& fm = farMaps[k];
@@ -1874,7 +1880,7 @@ void MapWorld::loop() {
                                             if (cx < 0 || cy < 0 || cx >= mr.g.width || cy >= mr.g.height) continue;
                                             const gnd::Cell& c = mr.g.cells[size_t(cy) * size_t(mr.g.width) +
                                                                             size_t(cx)];
-                                            if (c.top < 0) continue;
+                                            if (c.top < 0 || mr.hangs(cx, cy)) continue;  // .58: over the land
                                             sum += c.h[(dx == -1 ? 1 : 0) | (dy == -1 ? 2 : 0)], ++k;
                                         }
                                     return k ? sum / float(k) : std::nanf("");
@@ -2396,8 +2402,10 @@ void MapWorld::loop() {
                             holeMaps.push_back({{merged->ox, merged->oy, merged->ox + full.width,
                                                  merged->oy + full.height},
                                                 ourSea});
+                            // 3.0.27-beta.58 (F120; Gonryun from ama_fild01): none of a neighbour hung in the sky -
+                            // no land's map there but the land and the sea round it, on under it
                             for (size_t k = 0; k < merged->rects.size() && k < nearMaps.size(); ++k)
-                                holeMaps.push_back({merged->rects[k], nearMaps[k].sea});
+                                if (!merged->hung[k]) holeMaps.push_back({merged->rects[k], nearMaps[k].sea});
                             nearring::hideCorners(holeMaps, [&](int x, int y) {  // 3.0.27-beta.58 (F122)
                                 return std::isfinite(nearring::ringBedAt(*merged, x, y, ringWaters.surface));
                             });
@@ -2463,6 +2471,7 @@ void MapWorld::loop() {
                                     continue;
                                 fartiles::Source src;
                                 src.g = &fg;
+                                src.left = fm.left.empty() ? nullptr : &fm.left;  // 3.0.27-beta.58
                                 const nearring::Piece fp{&fg, fm.dx, fm.dz, fm.lift};
                                 nearring::firstCellOf(full, fp, src.x0, src.y0);
                                 std::vector<uint8_t> used(fg.textures.size(), 0);
@@ -2484,7 +2493,8 @@ void MapWorld::loop() {
                                     const std::string key = lower(fg.textures[t]);
                                     auto it = farPictures.find(key);
                                     if (it == farPictures.end()) {
-                                        OwnGround::Picture p = picture(fg.textures[t], false);
+                                        // 3.0.27-beta.58: its see-through part no colour (before: purple hills)
+                                        OwnGround::Picture p = picture(fg.textures[t], true);
                                         const int most = fartiles::kTheirTexels;
                                         while ((p.width > most || p.height > most) && p.levels.size() > 1) {
                                             p.levels.erase(p.levels.begin());
@@ -2560,9 +2570,13 @@ void MapWorld::loop() {
                                                        nearMaps[size_t(o)].byBridge;
                                 }
                             }
+                            // 3.0.27-beta.58 (Gonryun from ama_fild01, Yuno's guild ground from Yuno): none down a
+                            // neighbour's edge in the sky
+                            const std::vector<uint8_t> hanging = nearring::hangingCells(*merged);
                             const size_t closed =
                                 nearring::closeSteps(ringGround, nearring::kStepLeast,
-                                                     byBridgeCells.empty() ? nullptr : &byBridgeCells);
+                                                     byBridgeCells.empty() ? nullptr : &byBridgeCells,
+                                                     hanging.empty() ? nullptr : &hanging);
                             if (closed)
                                 LOG_INFO("near ring: %s - %zu steps between cells closed by walls (gaps one saw the "
                                          "sky through)",
@@ -2769,7 +2783,7 @@ void MapWorld::loop() {
                     // 3.0.27-beta.58 (F33): each on to the shore the land drawn there gives it (core/far_shore)
                     std::vector<farshore::Sheet> farSheets;
                     std::vector<const FarMap*> farOf;
-                    size_t farGrown = 0;
+                    size_t farGrown = 0, farCut = 0;
                     if (own->nearRing) {
                         for (const FarMap& fm : farMaps) {
                             if (!fm.world || !fm.w.waterKnown || fm.w.waterType == 4) continue;
@@ -2794,12 +2808,15 @@ void MapWorld::loop() {
                             if (std::count(sheet.wet.begin(), sheet.wet.end(), uint8_t(1)) == 0) continue;
                             farSheets.push_back(std::move(sheet)), farOf.push_back(&fm);
                         }
+                        // 3.0.27-beta.58 (Gonryun, Yuno: plates of water in the sky): none where no land is drawn
+                        farCut = farshore::cut(farSheets, full, own->outskirts, own->ringChunks);
                         farGrown = farshore::grow(farSheets, full, own->outskirts, own->ringChunks, own->seaFrame);
                         for (size_t k = 0; k < farSheets.size(); ++k) {
                             const FarMap& fm = *farOf[k];
                             const terrain::Mesh theirs =
                                 nearring::waterOf(full, {&fm.g, fm.dx, fm.dz, fm.lift}, fm.w.waterLevel,
                                                   std::move(farSheets[k].wet));
+                            if (theirs.vertices.empty()) continue;  // 3.0.27-beta.58: cut whole - its kind no one's
                             nearring::appendMesh(own->water, theirs, {});
                             farWaterQuads += theirs.vertices.size() / 4;
                             if (nearWaterKind < 0) nearWaterKind = fm.w.waterType;
@@ -2892,10 +2909,10 @@ void MapWorld::loop() {
                                  "for boats, %zu cells of room", name.c_str(), own->sea.openCount(),
                                  vessels::kSeaStep, own->lakes.size(), room);
                     }
-                    if (nearWaterQuads || farWaterQuads)
+                    if (nearWaterQuads || farWaterQuads || farCut)
                         LOG_INFO("near ring: %s - its neighbours' water, %zu cells, the next maps' %zu (kind %d), "
-                                 "%zu cells of it on to the shores drawn",
-                                 name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind, farGrown);
+                                 "%zu cells of it on to the shores drawn, %zu past the land drawn left out",
+                                 name.c_str(), nearWaterQuads, farWaterQuads, nearWaterKind, farGrown, farCut);
                     // its pictures: ours, or the first watery neighbour's where we have none (3.0.24-beta.62)
                     const int waterKind = w.waterKnown && own->nearWaterFrom > 0 ? w.waterType
                                           : nearWaterKind >= 0                    ? nearWaterKind

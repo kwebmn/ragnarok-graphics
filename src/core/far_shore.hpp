@@ -30,4 +30,10 @@ constexpr float kUnder = 0.1f;
 size_t grow(std::vector<Sheet>& sheets, const gnd::Ground& ours, const terrain::Mesh& land, size_t firstChunk,
             const std::vector<float>& frame, int ring = outskirts::kRing);
 
+// 3.0.27-beta.58 (TestHD 23.12 from Gonryun and Yuno: plates of water in the sky, the next maps' - 47675 cells of it
+// round the three maps with no land past their edges, and past the land's reach on 166 more): the sheets' cells no
+// land is drawn on taken away - all of them where it is not drawn at all. The cells taken
+size_t cut(std::vector<Sheet>& sheets, const gnd::Ground& ours, const terrain::Mesh& land, size_t firstChunk,
+           int ring = outskirts::kRing);
+
 }  // namespace uagfx::farshore

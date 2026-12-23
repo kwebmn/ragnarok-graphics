@@ -170,9 +170,10 @@ struct BedStats {
 };
 // 3.0.27-beta.58 (F119, Options::ringWater): the corners the sea is held at - by the seas it meets, by other waters
 // within seasurface::kMeets of it, by the shores a little lower it comes down to -, its highest and lowest level there
-// (up along -y), the corners of the edges standing further lower (a bank by each)
+// (up along -y), the corners of the edges standing further lower (a bank by each); of the land's corners looked at by
+// lower edges those in hollows no sea reaches (the sheet left out there)
 struct SeaStats {
-    size_t held = 0, mouths = 0, shores = 0, low = 0;
+    size_t held = 0, mouths = 0, shores = 0, low = 0, hollows = 0;
     float highest = 0.0f, lowest = 0.0f;
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'

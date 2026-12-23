@@ -1,11 +1,14 @@
 #include "core/far_tiles.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
 
+#include "core/full_colour.hpp"
 #include "core/gnd.hpp"
+#include "core/near_ring.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -199,4 +202,136 @@ TEST(far_tiles_levels_halve_by_means) {
     CHECK(l[0] == whole && l[1].size() == 4 && l[2].size() == 1);
     CHECK(l[1][0] == 0xFFFFFFFFu && l[1][1] == 0xFF000000u);
     CHECK(std::abs(channel(l[2][0], 0) - 64) <= 1 && (l[2][0] >> 24) == 0xFFu);
+}
+
+namespace {
+
+// a picture of 16 x 16 read as the game reads it: its left half green, its right half the makers' see-through colour
+std::vector<uint32_t> halfThere() {
+    std::vector<uint32_t> px(256, 0xFF208040u);
+    for (size_t i = 0; i < px.size(); ++i)
+        if (i % 16 >= 8) px[i] = 0xFFFF00FFu;
+    CHECK(full_colour::keyMagenta(px));
+    return px;
+}
+std::vector<std::vector<uint32_t>> halvesOf(std::vector<uint32_t> px, int side) {
+    std::vector<std::vector<uint32_t>> levels = {std::move(px)};
+    int w = side, h = side;
+    while (w > 1 || h > 1) {
+        std::vector<uint32_t> next;
+        int nw = 0, nh = 0;
+        full_colour::halve(levels.back(), w, h, next, nw, nh);
+        levels.push_back(std::move(next)), w = nw, h = nh;
+    }
+    return levels;
+}
+bool green(uint32_t px) {
+    return (px >> 24) == 0xFFu && std::abs(channel(px, 0) - 0x20) <= 1 && std::abs(channel(px, 1) - 0x80) <= 1 &&
+           std::abs(channel(px, 2) - 0x40) <= 1;
+}
+// a surface of g's picture 0 between the columns u0 and u1 of it
+int32_t surfaceFrom(gnd::Ground& g, float u0, float u1) {
+    gnd::Surface s = g.surfaces[0];
+    for (int k = 0; k < 4; ++k) s.u[k] = (k & 1) ? u1 : u0;
+    g.surfaces.push_back(s);
+    return int32_t(g.surfaces.size() - 1);
+}
+
+}  // namespace
+
+// 3.0.27-beta.58 (TestHD 23.12 by Ayothaya: purple patches on the hills over the sea - Gonryun's see-through cells;
+// 176835 such texels on 59 of the 180 rings): a picture's colour by what it shows alone, and where it shows; one that
+// shows nothing has none, one not read is whole for all that is known
+TEST(far_tiles_a_pictures_look_without_its_see_through_part) {
+    const fartiles::Look look = fartiles::lookOf(halfThere(), 16, 16);
+    const float want[3] = {32.0f / 255.0f, 128.0f / 255.0f, 64.0f / 255.0f};
+    for (size_t ch = 0; ch < 3; ++ch) CHECK(std::fabs(look.mean[ch] - want[ch]) < 1e-3f);
+    for (const uint32_t row : look.shows) CHECK_EQ(row, 0x0000FFFFu);
+    const fartiles::Look none = fartiles::lookOf(std::vector<uint32_t>(16, 0x00080808u), 4, 4);
+    CHECK(none.mean[0] < 0.0f);
+    for (const uint32_t row : none.shows) CHECK_EQ(row, 0u);
+    // no key in it: the plain mean, whole (3.0.24-beta.92's)
+    const fartiles::Look whole = fartiles::lookOf({0xFF000000u, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFF000000u}, 2, 2);
+    for (size_t ch = 0; ch < 3; ++ch) CHECK(std::fabs(whole.mean[ch] - 0.5f) < 1e-3f);
+    for (const uint32_t row : whole.shows) CHECK_EQ(row, 0xFFFFFFFFu);
+    const fartiles::Look unread = fartiles::lookOf({}, 0, 0);
+    CHECK(unread.mean[0] < 0.0f && unread.shows[0] == 0xFFFFFFFFu);
+    // one texel of a large picture shows: its part of it does
+    std::vector<uint32_t> dot(size_t(128 * 128), 0x00080808u);
+    dot[size_t(77) * 128 + 5] = 0xFF102030u;
+    const fartiles::Look one = fartiles::lookOf(dot, 128, 128);
+    for (size_t j = 0; j < one.shows.size(); ++j) CHECK_EQ(one.shows[j], j == 77 / 4 ? 1u << (5 / 4) : 0u);
+}
+
+// 3.0.27-beta.58: the makers' unseen edge round their islands in the sky (Gonryun 1000 cells, Yuno 1001, its guild
+// ground 1263: the see-through part of a picture over the whole cell) told as no ground: the next map's land closes
+// the gap with its nearest cells there, their picture and their colour
+TEST(far_tiles_cells_that_show_nothing_no_ground) {
+    gnd::Ground g = plainGround(12, 12);
+    const int32_t there = surfaceFrom(g, 0.0f, 0.5f), clear = surfaceFrom(g, 0.5f, 1.0f);
+    const int32_t part = surfaceFrom(g, 0.25f, 0.75f), edge = surfaceFrom(g, 0.501f, 0.999f);
+    for (gnd::Cell& c : g.cells) c.top = there;
+    const auto cell = [&g](int x, int y) -> gnd::Cell& { return g.cells[size_t(y) * 12 + size_t(x)]; };
+    for (int y = 0; y < 12; ++y) cell(6, y).top = clear, cell(6, y).h[0] = -40.0f;
+    cell(2, 2).top = part, cell(3, 3).top = -1, cell(7, 5).top = edge;
+    const std::vector<fartiles::Look> looks = {fartiles::lookOf(halfThere(), 16, 16)};
+    const std::vector<uint8_t> none = fartiles::clearCells(g, looks);
+    CHECK_EQ(none.size(), size_t(144));
+    if (none.size() != 144) return;
+    for (int y = 0; y < 12; ++y)
+        for (int x = 0; x < 12; ++x)
+            CHECK_EQ(int(none[size_t(y) * 12 + size_t(x)]), x == 6 || (x == 7 && y == 5) ? 1 : 0);
+    CHECK(fartiles::clearCells(plainGround(4, 4), {fartiles::Look{}}).empty());  // none such: nothing to take
+    CHECK(fartiles::clearCells(g, {}).empty());                                  // its pictures not told
+    // the land there in their neighbours' picture, none of it in the see-through part's
+    const std::vector<std::vector<uint32_t>> levels = halvesOf(halfThere(), 16);
+    fartiles::Source s;
+    s.g = &g, s.left = &none;
+    s.textures.push_back(fartiles::Texture{16, 16, &levels});
+    fartiles::prepare(s);
+    const std::vector<uint32_t> t = fartiles::bake({s}, 4, 6, 4, 32, [](float, float) { return 0xFFFF0000u; });
+    CHECK_EQ(t.size(), size_t(32 * 32));
+    for (const uint32_t px : t) CHECK(green(px));
+    // and their colour in the mean, for a land with no pictures
+    std::vector<float> means(looks[0].mean.begin(), looks[0].mean.end());
+    nearring::Piece p{&g, 0.0f, 0.0f, 0.0f};
+    p.means = &means, p.left = &none;
+    const nearring::FarGround f = nearring::farGroundOf(plainGround(12, 12), {p}, 16);
+    const outskirts::FarPoint over = f.at(6, 6);
+    CHECK(std::fabs(over.albedo[1] - 128.0f / 255.0f) < 1e-3f && std::fabs(over.albedo[0] - 32.0f / 255.0f) < 1e-3f);
+    CHECK(std::fabs(over.height) < 1e-3f);  // the unseen cells' heights none of the land's
+}
+
+// 3.0.27-beta.58 (Morocc's 9720 texels a shade off: its pictures' smaller levels take in the see-through part beside
+// a cell's own): a see-through texel lends its neighbours no colour at any level; one that shows nothing itself in a
+// cell that does - the nearest whole cell's picture, none near it the far ground's colour
+TEST(far_tiles_no_colour_from_a_see_through_texel) {
+    gnd::Ground g = plainGround(8, 8);
+    const int32_t there = surfaceFrom(g, 0.0f, 0.5f);
+    for (gnd::Cell& c : g.cells) c.top = there;
+    const std::vector<std::vector<uint32_t>> levels = halvesOf(halfThere(), 16);
+    const std::vector<fartiles::Source> sources = {sourceOf(g, 0, 0, levels, 16)};
+    const auto red = [](float, float) { return 0xFFFF0000u; };
+    for (const int side : {16, 32, 64})  // from a texel or two a cell up: the levels from the coarsest on
+        for (const uint32_t px : fartiles::bake(sources, 0, 0, 8, side, red)) CHECK(green(px));
+    // between two texels by their alpha: the colour the showing one's whole, the alpha between
+    const fartiles::Texture t{16, 16, &levels};
+    const uint32_t mid = fartiles::sample(t, 0.5f, 0.5f, 0);
+    CHECK(green(mid | 0xFF000000u) && std::abs(int(mid >> 24) - 128) <= 1);
+    // a cell half of it there (two of Yuno's): the half that is not in the next whole cell's picture; alone the
+    // far ground's colour
+    gnd::Ground one = plainGround(8, 8);
+    const int32_t whole = surfaceFrom(one, 0.0f, 0.4f);
+    for (gnd::Cell& c : one.cells) c.top = whole;
+    one.cells[size_t(4 * 8 + 4)].top = 0;  // the whole picture across it: green to its middle
+    const std::vector<fartiles::Source> beside = {sourceOf(one, 0, 0, levels, 16)};
+    for (const uint32_t px : fartiles::bake(beside, 4, 4, 1, 8, red)) CHECK(green(px));
+    for (gnd::Cell& c : one.cells) c.top = 0;
+    const std::vector<fartiles::Source> alone = {sourceOf(one, 0, 0, levels, 16)};
+    const std::vector<uint32_t> px = fartiles::bake(alone, 4, 4, 1, 8, red);
+    for (int j = 0; j < 8; ++j)
+        for (int i = 0; i < 8; ++i) {
+            if (i < 4) CHECK(green(px[size_t(j) * 8 + size_t(i)]));
+            if (i == 5 || i == 6) CHECK_EQ(px[size_t(j) * 8 + size_t(i)], 0xFFFF0000u);  // the last wraps round
+        }
 }
