@@ -42,6 +42,7 @@ constexpr float kSeaShare = 0.25f;  // 3.0.20-beta.31: the edge's corners under 
 // 3.0.27-beta.46: a sea's map's run of the edge's corners with as many of them half wet at the most - a river's or a
 // lake's end, not the sea (10 units a corner; 77 maps: 60 runs under it, the next up from 13)
 constexpr size_t kRiverMost = 8;
+constexpr float kBedOwn = 4.0f;  // 3.0.27-beta.58: the cells past a wet edge its own bed's bumps go on for
 constexpr size_t kPieceMost = 64;  // 3.0.27-beta.53: Plan::pieces
 // 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
 // land (none at the water's level)
@@ -703,7 +704,8 @@ public:
         // along it: a crease up the bisector the ease's whole width): the step spread - each pair of side by side
         // corners keeps its difference as carried (the land's own slopes, a bumpy edge's bumps straight out) unless
         // their edge corners lie apart (that line: eased together), relaxed (a field with those differences)
-        std::vector<uint32_t> from(n, UINT32_MAX);  // each corner's nearest edge corner
+        std::vector<uint32_t>& from = ringFrom_;
+        from.assign(n, UINT32_MAX);
         for (size_t at = 0; at < n; ++at)
             if (ringD_[at] == 0.0f) from[at] = uint32_t(at);
         const auto step = [&](size_t at, int ci, int cj, float by) {
@@ -958,6 +960,10 @@ public:
             // 3.0.20-beta.31: past a wet edge the sea's bed - flat, 15 units under the water's level at least
             const float level = seaAt(i, j);
             if (o_.water) {
+                // 3.0.27-beta.58 (F130, lou_fild01's corners: an islet of sand in the open sea, a light strip from it
+                // along both edges): from its own bed on, not up with the sheet towards the mean of all the edges
+                const float own = e.exact + (e.smooth - e.exact) * smoothBetween(0.0f, kBedOwn, d);
+                if (base < own) base += (own - base) * e.wet;
                 const float bed = std::max(e.smooth, level + 15.0f);
                 base += (bed - base) * wet * smoothBetween(0.0f, bankAt(i, j, d, bed - base), d);
             }
@@ -1013,12 +1019,21 @@ public:
                     // the sea's bed up to a coast over the water (.37), down to a deeper edge with the land beside it
                     // (.38, prt_fild01's ring: a wall of 45 under the water else) - never up to a shallower (.95),
                     // nor (3.0.27-beta.58) to a water the sea meets there, no more than kLowBy over it
+                    // - nor by a corner of that water, where the sea falls away from it faster than the ease does
+                    // (alberta's south: a tuft of grass in the open sea)
                     if (wet > 0.0f && o_.water)
-                        base = bank < level - (meets_ ? kLowBy : 0.0f) ? std::min(base, bank) : std::max(base, bank);
+                        base = bank < level - (meets_ ? kLowBy : 0.0f) && !byMetWater(at) ? std::min(base, bank)
+                                                                                         : std::max(base, bank);
                 }
             }
         }
         return base;
+    }
+    // 3.0.27-beta.58 (F130): whether the ring's edge nearest to a corner is a water the sea meets there
+    bool byMetWater(size_t at) const {
+        if (!meets_ || ringB_.empty() || !std::isfinite(ringB_[at])) return false;
+        const uint32_t edge = ringFrom_[at], side = uint32_t(side_);
+        return ringH_[edge] > seaAt(int(edge % side) - r_, int(edge / side) - r_) - kLowBy;
     }
     // 3.0.27-beta.54: the cells the bank at a corner of the land takes (d of them off the edge), `fall` down to the
     // bed; by the near ring's ground (our own lids too) kBankLeast - the ease from it does the rest (kRingEase)
@@ -1423,6 +1438,7 @@ private:
     std::map<int, float> spanOf_;
     std::vector<float> ringD_, ringH_;  // 3.0.24-beta.93: ringEase's
     std::vector<float> ringB_;  // 3.0.27-beta.58: the nearest edge's bed under its water (Options::ringBed; NaN none)
+    std::vector<uint32_t> ringFrom_;  // each corner's nearest corner of the ring's edge (UINT32_MAX none)
     bool meets_ = false;                // 3.0.27-beta.58: meetTheSeas'
     std::vector<uint8_t> whose_;        // by the cells of the box
     seasurface::Surface surface_;
