@@ -99,6 +99,13 @@ int Renderer::Impl::skyPartsNow() const {
            firstStarPartNow();                  // 3.0.25-beta.46: the first star on its evening
 }
 
+// 3.0.27-beta.59 (F135): the parts the water mirrors - no ranges once the land painted on the horizon stands in their
+// place (the sky's own fade: skyOver)
+int Renderer::Impl::waterSkyParts() const {
+    const int parts = skyPartsNow();
+    return horizonShown && horizonFade >= 0.5f ? view3d::withoutRanges(parts) : parts;
+}
+
 // 3.0.19-beta.6 (the 3D view, core/view3d): the game's camera from behind or from the eyes sees past all the game ever
 // drew - a sky where nothing is drawn (the horizon's colour up to the zenith's, the sun the map's light comes from,
 // soft clouds; a dark vault in a dungeon) and a haze to it over what is, by its distance (sky3d_ps). After the mists.
@@ -274,6 +281,7 @@ bool Renderer::Impl::skyPass(bool fill) {
         // 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the strip floated over a band of sky): the
         // strip down by how far under the eye's level the bent land's horizon lies, its feet on it
         c.hole[1] = own_ground::bendDip(farBend);
+        c.hole[7] = float(effects.waterReflections) / 100.0f;  // 3.0.27-beta.59: its sea's mirror, as the drawn one's
         skyNightTo(c, nightLookNow());  // 3.0.27-beta.52: its land in the light of the time, as the drawn (night_ps)
     }
     return worldPass(pso, w, h, c, t0, true, t1);

@@ -400,8 +400,11 @@ Ranges rangesFor(bool wanted, bool outdoors, bool hung, bool sea, bool sand, boo
 bool hungMap(const std::string& name);
 // (8 is the shaders' own: the sun's halo without its disc; 16 the ranges, their kind less one in the next two bits)
 // 3.0.22-beta.11: 128 - the horizon panorama is bound (t1 its colour, t0 the rest; core/horizon), set by the sky
-// passes alone (the water's reflection keeps the ranges)
+// passes alone (the water's reflection keeps the ranges till it is there: withoutRanges)
 constexpr int kPanoramaPart = 128;
+// 3.0.27-beta.59 (F135): the water's sky once the panorama stands in the ranges' place - the sea mirrored mountains no
+// one sees on its horizon, a dark band along its far end
+constexpr int withoutRanges(int parts) { return parts & ~(16 | 3 << 5); }
 // 3.0.22-beta.15 (the owner 19.11: «можно» - the sun moving with the time of day, setting behind the panorama's
 // ridges; [effects] day_cycle «Сонце рухається за годинником»): the 3D sky's sun at `minute` of the day (0-1439) - at
 // 13:00 the map's own light (mapWay, the world's axes, y down: its painted light and the sky agree at noon), rising at

@@ -237,7 +237,7 @@ bool Renderer::Impl::drawWaterSky() {
     std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
     c.fogColor[3] = 2.0f;
     c.hole[0] = night;
-    c.hole[1] = 1.0f + float(skyPartsNow());
+    c.hole[1] = 1.0f + float(waterSkyParts());
     float toSun[3] = {0.0f, 0.0f, 0.0f};
     if (skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);
     c.sharpen = waterTime();

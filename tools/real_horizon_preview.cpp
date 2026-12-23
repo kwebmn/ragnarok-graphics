@@ -116,13 +116,11 @@ horizon::Rgb seen(const realhz::Strip& s, const float d[3], const Day& day, floa
     const horizon::Rgb ground = horizon::landShown(
         al, horizon::reliefOf(0.0f, {n[0], n[1], n[2]}, {day.toSun[0], day.toSun[1], day.toSun[2]},
                               realhz::litPart(third)));
-    const horizon::LightSet l = horizon::lightAt(0.0f);
     const float down = std::max(-d[1], 0.0f), up[3] = {d[0], down, d[2]};
     const horizon::Rgb over = skyOf(up, day);  // the sky it mirrors
-    const horizon::Rgb water = mixed(horizon::toDisplay({al.r * (l.ambient.r + l.sun.r * 0.88f),
-                                                         al.g * (l.ambient.g + l.sun.g * 0.88f),
-                                                         al.b * (l.ambient.b + l.sun.b * 0.88f)}),
-                                     {over.r * 0.92f, over.g * 0.92f, over.b * 0.92f}, horizon::seaMirror(down));
+    const auto deep = [](float texel) { return std::pow(std::max(texel / 0.16f, 0.0f), 1.0f / 2.2f) * 0.505f; };
+    const horizon::Rgb water = mixed({deep(al.r), deep(al.g), deep(al.b)},
+                                     {over.r * 0.92f, over.g * 0.92f, over.b * 0.92f}, horizon::seaMirror(down, 0.5f));
     const view3d::Sky vs = view3d::skyOf(0.0f, false);
     const horizon::Rgb air{vs.horizon[0] * 0.80f, vs.horizon[1] * 0.86f, vs.horizon[2] * 0.94f};
     const horizon::Rgb own = mixed(ground, water, sea);
