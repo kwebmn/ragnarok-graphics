@@ -41,6 +41,9 @@ inline void tellSnowHold(const snowhold::Map& m, Constants& c) {
     c.alphaTest = uint32_t(m.originX * 2.0f + 0.5f);
     c.fogEnable = uint32_t(m.originY * 2.0f + 0.5f);
     c.footprint = 1.0f / m.side;
+    // 3.0.27-beta.58 (F125): our own map's cells across and down, past them the snow stops at the water of the place
+    // (snowLine); 0: none told
+    c.uiMode = uint32_t(m.ownWidth) | uint32_t(m.ownHeight) << 16;
 }
 
 // The game pixels an interface quad covers (stage 3, review C1): Direct3D 7 draws pixel x when x0 <= x < x1.

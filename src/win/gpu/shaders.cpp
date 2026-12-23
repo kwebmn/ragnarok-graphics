@@ -4603,6 +4603,37 @@ float4 snowHeld(float2 xz, float y, float z) {
                   max(dot(pits, weigh), nearPit), height);
 }
 
+// 3.0.27-beta.58 (F125; the winter round Einbroch and Rachel: the neighbours' land lower than our water bare, the
+// beds under their higher waters white): the height the snow stops at at the world's xz (up is -y) - on our own map
+// its water's one line (sourceRect.y, the grass's), past it the water's that lies there, 1e9 where none does (core
+// snowhold::addWaters, lineAt): under the land's cells two of them a texel across and down, eased between the cells
+// with water (their waters let down to each other's levels). uiMode our own map's cells across | down << 16; 0: none
+// told (Direct3D 11, no land drawn past the map) - the one line everywhere
+float snowLine(float2 xz) {
+    float2 own = float2(uiMode & 0xFFFFu, uiMode >> 16);
+    float2 at = xz * footprint;
+    if (uiMode == 0u || all(abs(at) * 2.0 <= own)) return sourceRect.y;
+    int down = int(colorKey >> 16);
+    float4 land = tex0.Load(int3(0, down, 0));
+    at = (at + float2(alphaTest, fogEnable) * 0.5) * 0.5 + land.zw - 0.5;
+    int2 first = int2(floor(at));
+    float2 f = at - float2(first);
+    float sum = 0.0, weigh = 0.0, wet = 0.0;
+    [unroll] for (int k = 0; k < 4; ++k) {
+        int2 cell = first + int2(k & 1, k >> 1);
+        bool off = any(cell < 0) || any(cell >= int2(land.xy));
+        float4 lines = tex0.Load(int3(cell.x >> 1, down + 1 + int(land.y) + (cell.y >> 1), 0));
+        float2 two = (cell.y & 1) != 0 ? lines.zw : lines.xy;
+        float level = off ? 1e9 : (cell.x & 1) != 0 ? two.y : two.x;
+        float2 part = float2((k & 1) != 0 ? f.x : 1.0 - f.x, (k >> 1) != 0 ? f.y : 1.0 - f.y);
+        float share = level < 1e8 ? part.x * part.y : 0.0;
+        sum += share * level;
+        weigh += share;
+        if (level < 1e8 && all(part >= 0.5)) wet = 1.0;
+    }
+    return wet > 0.0 ? sum / weigh : 1e9;
+}
+
 // 3.0.27-beta.52 (F100; core/snow_hold standOf): how the point at the height y (up is -y, the far bend taken back)
 // stands to the ground under it - x how far over it (a roof), y how far from it either way (what lies on the ground).
 // byCells: the ground by our own .gat cells, `inside` false: past them, the nearest one's on their edge; drawn: the
@@ -4927,7 +4958,8 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
             // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land green past some way off, white with
             // [view3d] world_bend 0): the line measured on the far land as it lies (levelY)
-            cover *= 1.0 - saturate(levelY - sourceRect.y + 1.0);
+            // 3.0.27-beta.58 (F125): past our own map by the water at the place (snowLine)
+            cover *= 1.0 - saturate(levelY - snowLine(w.xz) + 1.0);
             // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): none on Lutie's tree - its own painted snow
             float crown = treeCrown(w);
             cover *= 1.0 - crown;
