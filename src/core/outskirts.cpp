@@ -64,6 +64,7 @@ constexpr float kShoreMost = 24.0f, kShoreUnder = 0.5f;
 constexpr int kCrestBlock = 4, kShoreRounds = 3;
 constexpr float kNoneLow = 1.0e9f;
 constexpr float kSeaOff = 0.75f;  // 3.0.27-beta.58: how far off its surface the sea's drawn tiles may lie (units)
+constexpr float kSeaSlit = 0.02f;  // 3.0.27-beta.58: and their sides beside another water off that water's corners
 // 3.0.27-beta.45: the land's pictures - round a place of the edge its cells counted in windows of kWindow cells each
 // way, twice as wide at each level, as wide as the land's place lies off; its place shifted by a noise of so many
 // cells' waves, by half its distance off and no more than kPictureWander cells - no straight line out where two
@@ -1606,13 +1607,23 @@ std::vector<float> seaOf(const gnd::Ground& g, const Options& o, const Plan& pla
         at.erase(std::unique(at.begin(), at.end()), at.end());
         if (plan.surface().flat()) return;
         // 3.0.27-beta.58: and where the sea off the line between two of them lies over kSeaOff (the ring's waters
-        // meet from level to level within some cells), halved - the same from both sides of the line
+        // meet from level to level within some cells), halved - the same from both sides of the line. Beside another
+        // water, which has a corner at every cell it isn't level over (alb2trea by Alberta's quay, a thin dotted
+        // black line: the bed through a slit half a unit high), at the corner most off it till none is by kSeaSlit
         const auto level = [&](int c) { return alongX ? plan.seaAt(c, line) : plan.seaAt(line, c); };
+        const auto offLine = [&](int c, int from, int to) {
+            const float t = float(c - from) / float(to - from);
+            return std::fabs(level(c) - level(from) - (level(to) - level(from)) * t);
+        };
         for (size_t k = 0; k <= at.size();) {
-            const int from = k ? at[k - 1] : a, to = k < at.size() ? at[k] : b, mid = (from + to) / 2;
-            const float t = float(mid - from) / float(to - from);
-            if (to - from > 1 && std::fabs(level(mid) - level(from) - (level(to) - level(from)) * t) > kSeaOff)
-                at.insert(at.begin() + ptrdiff_t(k), mid);
+            const int from = k ? at[k - 1] : a, to = k < at.size() ? at[k] : b;
+            int cut = (from + to) / 2;
+            float over = cut > from ? offLine(cut, from, to) - kSeaOff : 0.0f;
+            if (by[size_t(from - a)])  // to its end: cut already where the other water begins or ends
+                for (int c = from + 1; c < to; ++c)
+                    if (const float off = offLine(c, from, to) - kSeaSlit; off > over) over = off, cut = c;
+            if (over > 0.0f)
+                at.insert(at.begin() + ptrdiff_t(k), cut);
             else
                 ++k;
         }
