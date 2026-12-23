@@ -197,6 +197,10 @@ float uOf(float x, float z) {
 float riseOfRow(float v) { return kRiseHigh - v * (kRiseHigh - kRiseLow); }
 
 float rowOfRise(float rise) { return (kRiseHigh - rise) / (kRiseHigh - kRiseLow); }
+float seaMirror(float down) {
+    const float flat = 1.0f - std::clamp(down, 0.0f, 1.0f);
+    return std::min(0.16f + 0.84f * flat * flat * flat * flat * flat, 0.55f);
+}
 
 bool wanted(bool on, bool wideView, bool outdoors, bool hung) { return on && wideView && outdoors && !hung; }
 

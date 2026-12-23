@@ -156,6 +156,20 @@ struct MapLand {
     float albedo[3] = {0.0f, 0.0f, 0.0f};
 };
 void landBetween(const std::vector<MapLand>& maps, float x, float z, float rgb[3]);  // no maps: rgb as it is
+// 3.0.27-beta.58: a place within a box round the eye - the land drawn in 3D - out from the eye to the box's side (one
+// past it, one under the eye: where it is)
+void toDrawnEnd(float halfX, float halfZ, float& x, float& z);
+// 3.0.27-beta.58: where the sea is seen from somewhere on the map right past the land drawn in 3D, by the way from the
+// map's middle: `end` (outskirts::Options::end's, any number of ways round), its runs of sea narrower than kMouthMost
+// of the round left out, widened each way by how far a place `past` units off the map's edge can stand to the side of
+// that way from the map's corner (its half sizes)
+constexpr float kMouthMost = 1.0f / 90.0f;
+std::vector<uint8_t> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past);
+// 3.0.27-beta.58: a strip's lowest row alone (`rows` of them, the eye at height eyeY) by where one looks - quads round
+// the eye nearer than any land, each the sea or the land as landRing has them at a place in that direction (`seaAt`,
+// `colourAt` asked with one a unit off the eye: toDrawnEnd's)
+FarMesh lowestRow(float eyeY, int rows, const float albedo[3], const std::function<float(float x, float z)>& seaAt,
+                  const float* seaColour, const std::function<void(float x, float z, float rgb[3])>& colourAt);
 // One mesh after another (the ground, the models, the water of a map) into `to`
 void append(FarMesh& to, const FarMesh& from);
 

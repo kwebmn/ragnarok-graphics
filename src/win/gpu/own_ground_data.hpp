@@ -32,6 +32,7 @@ struct OwnGround {
     // outskirts in the sheet's gaps); how far it reaches from the map's middle (world units, the farther way)
     bool nearRing = false;
     float nearReach = 0.0f;
+    std::vector<uint8_t> end;  // 3.0.27-beta.58: outskirts::Options::end's, for the painted horizon past it
     // 3.0.24-beta.62 (the owner: «всем»): read with «Своя земля» off for the near ring alone - the game's ground stays
     // its own; ours drawn past the game's sight only (ground_vs cuts it there), the ring whole
     bool nearOnly = false;

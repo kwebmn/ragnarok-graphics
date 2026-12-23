@@ -30,6 +30,7 @@ public:
         int axisX = 1, axisZ = 1;          // map::Axes' signs (1 while not known)
         float nearCut = 0.0f;              // 3.0.24-beta.61: the near ring drawn in 3D this far past the map
         bool worldSea = true;              // 3.0.27-beta.48: [view3d] world_sea, the horizon's too
+        std::vector<uint8_t> end;          // 3.0.27-beta.58: realhz::BakeAsk::end (with nearCut)
         bool operator==(const Ask& o) const;
         bool operator!=(const Ask& o) const { return !(*this == o); }
         std::string text() const;  // all of it (realhz::Show's key)
@@ -65,6 +66,7 @@ private:
 // water over most of its outline), the strip of the card's level, the map's size, the axes found (1 while not known)
 HorizonBaker::Ask horizonAsk(const std::string& map, const std::string& gameDir, int farLandmarks, bool worldSea,
                              const horizon::Level& level, const ground_heights::Ground& g, const map::Axes& axes,
-                             const rsw::World* world, float nearCut = 0.0f);
+                             const rsw::World* world, float nearCut = 0.0f,
+                             const std::vector<uint8_t>* end = nullptr);
 
 }  // namespace uagfx::gpu

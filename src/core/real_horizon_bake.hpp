@@ -30,6 +30,9 @@ struct BakeAsk {
     // 3.0.27-beta.48 ([view3d] world_sea): the gaps between the maps and the land past them the open sea where the
     // world map's painting has it (worldmap::openSea) - past the lands' maps (nearring::pastMaps)
     bool worldSea = true;
+    // 3.0.27-beta.58 (with nearCut): what the land drawn in 3D past this map's edges shows where it ends, by the way
+    // round (outskirts::Options::end) - the strip nearer than that goes on with it; empty: as the maps say
+    std::vector<uint8_t> end;
 };
 
 struct BakeStats {

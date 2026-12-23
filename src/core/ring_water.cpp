@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 #include "core/seam_carry.hpp"
@@ -272,6 +273,15 @@ Waters over(const Merged& m, const std::vector<uint8_t>& wet, const std::vector<
         out.flooded += flooded, out.dried += dried;
     }
     return out;
+}
+
+float surfaceAt(const nearring::Merged& m, const std::vector<float>& surface, int x, int y, int k, int& of) {
+    of = -2;
+    if (x < 0 || y < 0 || x >= m.g.width || y >= m.g.height) return std::numeric_limits<float>::quiet_NaN();
+    const size_t at = size_t(y) * size_t(m.g.width) + size_t(x);
+    if (at < m.owner.size()) of = int(m.owner[at]);
+    return at * 4 + size_t(k) < surface.size() ? surface[at * 4 + size_t(k)]
+                                                : std::numeric_limits<float>::quiet_NaN();
 }
 
 terrain::Mesh meshOf(const Merged& m, const gnd::Ground& ours, const std::vector<float>& surface) {

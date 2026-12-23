@@ -58,6 +58,7 @@ struct Piece {
     // 3.0.27-beta.48 (Merged::left): its makers' filler past its lids (leftFiller), its grid's, 1 each - the land's
     const std::vector<uint8_t>* left = nullptr;
     const std::vector<uint8_t>* pits = nullptr;  // 3.0.27-beta.49 (Merged::pit): its own pits (outskirts::pitsOf)
+    bool sea = false;  // 3.0.27-beta.58 (farGroundOf): a sea's map (seaMap)
 };
 constexpr uint32_t kNoLight = 0xFFFFFFFFu;
 std::vector<uint32_t> lightsOf(const gnd::Ground& g);  // each cell's top's lightmap, kNoLight with none
@@ -170,6 +171,8 @@ bool nearAny(const std::vector<std::pair<float, float>>& places, float x, float 
 // their waters where one sea lies between them - both wet by the seam facing the other (kWetSide of the cells of the
 // kSideBand outer rows on that side under the water; (dx, dz) where it lies from ours, the game's cells: +x east,
 // +z north; none known: not this way); else by the medians of their dry land (over their water; all of it with none)
+// 3.0.27-beta.58 (F124: yuno_fild07's file names a water at 110, under all its ground - the two lakes' fields by it
+// laid 210 lower than from their own side; Geffen's at 60): by the waters only where ours shows any at that level
 constexpr int kSideBand = 4;
 constexpr int kSideSkip = 8;  // 3.0.24-beta.87: the side's border (open, filler, blackened) passed over at most
 constexpr float kWetSide = 0.25f;
@@ -251,6 +254,8 @@ terrain::Mesh bandWaterOf(const gnd::Ground& file, const gnd::Ground& healed, co
 // its mean height, or its water's surface where it lies under it (3.0.27-beta.43: `surface` - ringwater::Waters', the
 // merged cells' corners', NaN none; empty: no water) - NaN where none of the ring's
 float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surface);
+// 3.0.27-beta.58 (F127): its bed there - its ground's mean height where that lies under its water; NaN dry or none
+float ringBedAt(const Merged& m, int x, int y, const std::vector<float>& surface);
 // A mesh built of the merged ground (terrain::build: its middle at 0) moved so that this map's middle is at 0
 void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours);
 // A copy of `g` whose cells with no ground lie 20 units under its water at `level` (the first surface's): an open sea
@@ -300,8 +305,24 @@ constexpr float kLandKeep = 24.0f, kHoleEase = 8.0f;
 struct Box {
     Merged::Rect r;
     bool sea = false;
+    uint8_t hidden = 0;  // its corners other maps hide (hideCorners): a bit each, x high | y high << 1
 };
+// 3.0.27-beta.58 (F122, ein_fild07's south east: a square hill of land in the open sea, in the gap between two seas'
+// maps, by our land's corner behind both): tells the lands' maps' corners with other maps along both their sides over
+// kLandKeep cells and only their water round the gap past them (`wet(x, y)`: a map's cell on the merged grid lies
+// under its water) - by those holeSea keeps no land
+void hideCorners(std::vector<Box>& maps, const std::function<bool(int x, int y)>& wet);
 float holeSea(const std::vector<Box>& maps, int x, int y);
+// 3.0.27-beta.58 (louyang looking west: gon_fild01 two maps off, its water 52 over the sea past lou_fild01 - a box
+// standing in it, its black bed seen in under its water's edge): that sea's level there - its nearest sea's map's
+// (`levels`: each map's water's, lifted), NaN where the hole is no sea's by a half; and the lift of a next map to lay
+// its water at the level of the sea its wet outer cells stand by - `seaAt(x, y)` that at a cell of our grid past its
+// sides, NaN for none (the ring's, another next map's, land) -, the middle one's of them; NaN (its lift as it is)
+// under kWaterMeets of them or under kSeaSides of all its sides: a river's mouth. `meets`: how many
+constexpr float kSeaSides = 0.1f;
+float holeSeaLevel(const std::vector<Box>& maps, const std::vector<float>& levels, int x, int y);
+float seaMeetLift(const gnd::Ground& ours, const Piece& next, const std::function<float(int x, int y)>& seaAt,
+                  size_t* meets = nullptr);
 // 3.0.27-beta.48 (nif_fild02's south pit: a hollow 24 deep in its land, the sea over it - Niflheim lies in the open sea
 // of the world map's painting, and that sea was laid on the land wherever it is): how far past the maps a corner of the
 // merged grid lies, for that sea - 1 off the lands' maps (a sea's its own sea) and in their outer kSeaEdge cells, none
@@ -448,6 +469,7 @@ struct FarGround {
     int x0 = 0, y0 = 0, w = 0, h = 0;  // its corners' box on our grid: x0 .. x0 + w - 1
     std::vector<float> height, share, light;
     std::vector<float> water;  // 3.0.24-beta.83: a wet cell's corner its piece's water level, lifted (NaN: none)
+    std::vector<uint8_t> sea;  // 3.0.27-beta.58: 1 where that piece is a sea's map
     std::vector<float> albedo;  // 3.0.24-beta.92: a corner's colour, 3 each (its cells' pictures' means; < 0 none)
     outskirts::FarPoint at(int x, int y) const;  // off them: share 0
 };

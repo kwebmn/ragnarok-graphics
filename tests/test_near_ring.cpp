@@ -27,7 +27,7 @@ gnd::Ground flat(int w, int h, float y, const std::string& tex, uint8_t light) {
     for (uint8_t& b : lm.brightness) b = light;
     for (uint8_t& c : lm.rgb) c = 0;
     g.lightmaps.push_back(lm);
-    gnd::Surface s;
+    gnd::Surface s{};
     s.texture = 0;
     s.lightmap = 0;
     g.surfaces.push_back(s);
@@ -206,7 +206,9 @@ TEST(near_ring_lift_of) {
     const gnd::Ground high = flat(10, 10, -15.0f, "grass.bmp", 200);
     CHECK(std::fabs(nearring::liftOf(ours, high, false, 0, false, 0) - 20.0f) < 1e-4f);
     gnd::Ground sea = flat(10, 10, 30.0f, "sand.bmp", 200);  // all of it under its water at 20 (up is -y)
-    CHECK(std::fabs(nearring::liftOf(ours, sea, true, 12.0f, true, 20.0f) + 8.0f) < 1e-4f);
+    gnd::Ground pond = ours;
+    pond.cells[44].h[0] = 15.0f;  // ours shows its water at 12 (3.0.27-beta.58: else no water to lay the sea's by)
+    CHECK(std::fabs(nearring::liftOf(pond, sea, true, 12.0f, true, 20.0f) + 8.0f) < 1e-4f);
 }
 
 // one mesh after another: the batches' and chunks' first vertices and indices moved on, the textures renumbered, the
@@ -1206,6 +1208,33 @@ TEST(near_ring_water_of_a_neighbour) {
         CHECK(std::fabs(v.uv[0] - (v.pos[0] / 10.0f + 10.0f) * 0.25f) < 1e-4f);
     }
     for (const terrain::Chunk& c : w.chunks) CHECK(c.lo[0] >= 100.0f);  // east of ours (x 100 our edge)
+}
+
+// 3.0.27-beta.58 (ein_fild07's south east: a square hill of land in the open sea, in the gap between two seas' maps, by
+// our land's corner that lies behind both of them): a land's map keeps no land by a corner other maps hide where all
+// that shows round the gap is their water
+TEST(near_ring_no_land_kept_by_a_hidden_corner) {
+    const std::vector<nearring::Box> maps = {
+        {{0, 0, 200, 200}, false}, {{176, -2, 376, 198}, true}, {{-2, -164, 198, 36}, true}};
+    const auto all = [](int, int) { return true; };
+    std::vector<nearring::Box> wet = maps;
+    nearring::hideCorners(wet, all);
+    CHECK(nearring::holeSea(wet, 206, -8) > 0.99f && nearring::holeSea(wet, 212, -12) > 0.99f);
+    CHECK(nearring::holeSea(wet, 199, -12) > 0.99f && nearring::holeSea(wet, 198, -24) > 0.99f);  // the gap's west end
+    CHECK(nearring::holeSea(wet, -10, 210) < 0.01f);  // its corners seen: the land's as before
+    // dry land by the gap (prt_monk's north, a sea's map's own hills there): the land goes on into it as before
+    std::vector<nearring::Box> dry = maps;
+    nearring::hideCorners(dry, [](int x, int) { return x < 210; });
+    CHECK(nearring::holeSea(dry, 206, -8) < 0.01f);
+    // open along one of its two sides: seen
+    std::vector<nearring::Box> one = {{{0, 0, 200, 200}, false}, {{200, 0, 400, 200}, true}};
+    nearring::hideCorners(one, all);
+    CHECK(nearring::holeSea(one, 204, -4) < 0.01f);
+    // the map before it a land's itself: that keeps it
+    std::vector<nearring::Box> lands = maps;
+    lands[1].sea = false;
+    nearring::hideCorners(lands, all);
+    CHECK(nearring::holeSea(lands, 206, -8) < 0.01f);
 }
 
 // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «да, делай так как предлагаешь» - «если дыра листа рядом с морской картой,
@@ -2217,6 +2246,26 @@ TEST(near_ring_a_lift_by_one_sea_or_the_dry_land) {
     CHECK(std::fabs(nearring::liftOf(a, b, false, 0.0f, false, 0.0f, 40.0f, 0.0f) - (-15.0f)) < 1e-3f);
 }
 
+// 3.0.27-beta.58 (F124; 12 neighbours of 7 maps): a level our own map shows no water at - its file's 110 under all of
+// its ground but the makers' filler (yuno_fild07, its lakes' neighbours laid 210 lower than from their own side;
+// Geffen's 60) - no sea of ours: a sea's map by it by the dry land, as from its own side
+TEST(near_ring_no_lift_by_a_water_ours_never_shows) {
+    gnd::Ground ours = flat(40, 40, -170.0f, "rock.bmp", 200);
+    gnd::Ground lakes = flat(40, 40, -90.0f, "grass.bmp", 200);
+    for (int j = 0; j < 40; ++j)
+        for (int i = 0; i < 20; ++i)
+            for (float& v : lakes.cells[size_t(j * 40 + i)].h) v = 0.0f;  // half of it under its water at -18
+    const float dry = -170.0f - -90.0f;
+    CHECK(std::fabs(nearring::liftOf(ours, lakes, true, 110.0f, true, -18.0f, 80.0f, 0.0f) - dry) < 1e-3f);
+    CHECK(std::fabs(nearring::liftOf(lakes, ours, true, -18.0f, true, 110.0f, -80.0f, 0.0f) + dry) < 1e-3f);
+    // our filler lies as deep as its editor left it: no ground of ours
+    fillerOn(ours, 0, 2, 200.0f);
+    CHECK(std::fabs(nearring::liftOf(ours, lakes, true, 110.0f, true, -18.0f, 80.0f, 0.0f) - dry) < 1e-3f);
+    // a pond of ours at it: one water, as before
+    for (float& v : ours.cells[20 * 40 + 20].h) v = 115.0f;
+    CHECK(std::fabs(nearring::liftOf(ours, lakes, true, 110.0f, true, -18.0f, 80.0f, 0.0f) - 128.0f) < 1e-3f);
+}
+
 // 3.0.24-beta.87 (R-B5URTU's left: pay_fild07's river by payon's lay past three open rows and its black-and-filler
 // border - its side taken for dry, its water 17 under payon's): a side's wetness by its first rows of real ground, the
 // open cells, the makers' filler and the blackened edge passed over
@@ -3034,6 +3083,50 @@ TEST(near_ring_a_next_maps_water_not_meeting_the_rings_left) {
     CHECK_EQ(meets, size_t(nearring::kWaterMeets - 1));
     nearring::Piece noWater{&next, 40.0f, 40.0f, -10.6f};  // a map with no water of its own: none
     CHECK(std::isnan(nearring::waterMeetLift(m, ours, noWater, {28.0f}, std::nanf(""), nearring::kWaterMeets)));
+}
+
+// 3.0.27-beta.58 (louyang looking west: gon_fild01 two maps off, its water 52 over the sea past lou_fild01 - a box
+// standing in it, its black bed seen in under its water's edge): a next map whose own water meets that sea along its
+// outer sides - the lift laying its water at the sea's level, the middle one's where it is not one
+TEST(near_ring_a_next_maps_water_meets_the_sea) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground next = lakeRows(-10.0f, 0, 4);  // its lake by its south edge, its level 10
+    nearring::Piece far{&next, 40.0f, 40.0f, -10.6f};  // its first row our grid's 20
+    far.water = true, far.waterLevel = 10.0f;
+    const float none = std::nanf("");
+    const auto south = [none](int x, int y) { return y >= 20 ? none : x < 23 ? 50.0f : 28.0f; };
+    size_t meets = 0;
+    CHECK(std::fabs(nearring::seaMeetLift(ours, far, south, &meets) - 18.0f) < 1e-4f);  // its 10 laid at 28
+    CHECK_EQ(meets, size_t(20));
+    // its dry sides alone by the sea, a few of its cells' water, no water of its own, no sea: its lift as it is
+    CHECK(std::isnan(nearring::seaMeetLift(ours, far, [none](int, int y) { return y < 40 ? none : 28.0f; }, &meets)));
+    CHECK_EQ(meets, size_t(0));
+    const auto few = [none](int x, int y) { return y < 20 && x < 27 ? 28.0f : none; };
+    CHECK(std::isnan(nearring::seaMeetLift(ours, far, few, &meets)));
+    CHECK_EQ(meets, size_t(7));
+    nearring::Piece dry = far;
+    dry.water = false;
+    CHECK(std::isnan(nearring::seaMeetLift(ours, dry, south, &meets)));
+    CHECK(std::isnan(nearring::seaMeetLift(ours, far, [none](int, int) { return none; })));
+    // a river's mouth: 12 of a wide map's 400 sides - its land's height, not the river's, is to be kept
+    gnd::Ground wide = flat(100, 100, -10.0f, "grass.bmp", 200);
+    for (int x = 40; x < 52; ++x)
+        for (float& v : wide.cells[size_t(x)].h) v = 30.0f;
+    nearring::Piece mouth{&wide, 0.0f, 120.0f, 0.0f};
+    mouth.water = true, mouth.waterLevel = 10.0f;
+    CHECK(std::isnan(nearring::seaMeetLift(ours, mouth, [none](int, int y) { return y < 20 ? 28.0f : none; }, &meets)));
+    CHECK_EQ(meets, size_t(12));
+}
+
+// the level of that sea: its nearest sea's map's, where the hole between the maps is the sea's (holeSea)
+TEST(near_ring_the_level_of_a_holes_sea) {
+    const std::vector<nearring::Box> maps = {
+        {{0, 0, 200, 200}, false}, {{200, 0, 400, 200}, true}, {{0, -600, 200, -400}, true}};
+    const std::vector<float> levels = {5.0f, 30.0f, 45.0f};
+    CHECK_EQ(nearring::holeSeaLevel(maps, levels, 500, 100), 30.0f);
+    CHECK_EQ(nearring::holeSeaLevel(maps, levels, 100, -350), 45.0f);
+    CHECK(std::isnan(nearring::holeSeaLevel(maps, levels, -100, 100)));  // by the land's map
+    CHECK(std::isnan(nearring::holeSeaLevel({{{0, 0, 200, 200}, false}}, {5.0f}, 500, 100)));
 }
 
 // 3.0.27-beta.33 (TestHD 18.12 on .32 over gef_fild13's ring from above: a thin straight crease up the bisector of the

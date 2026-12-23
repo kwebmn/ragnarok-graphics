@@ -52,6 +52,10 @@ Level levelForCard(int card);
 float uOf(float x, float z);  // [0,1): atan2(z, x) / 2pi wrapped - u 0 at the world's +x, 0.25 at +z
 float riseOfRow(float v);     // v 0 the top row .. 1 the bottom -> rise
 float rowOfRise(float rise);
+// 3.0.27-beta.58: the share of the sky in the painted sea by how steep one looks down on it (`down`: the sine of the
+// look's way under the level) - as in the drawn one (shaders.cpp water(), the reflections at half: a mirror the more
+// the flatter the look; its waves keep a far one from a whole mirror)
+float seaMirror(float down);
 
 // The 3D view looks at a horizon: the switch, the wide view on, the map outdoors and not hung in the sky
 bool wanted(bool on, bool wideView, bool outdoors, bool hung);

@@ -66,6 +66,18 @@ float dryMedianOf(const gnd::Ground& g, bool water, float level) {
     return ys[ys.size() / 2];
 }
 
+// 3.0.27-beta.58 (F124): whether any of its own ground, not the makers' filler, lies under its water
+bool showsWater(const gnd::Ground& g, float level) {
+    std::vector<uint8_t> filler(g.textures.size(), 0);
+    for (size_t t = 0; t < filler.size(); ++t) filler[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
+    return std::any_of(g.cells.begin(), g.cells.end(), [&](const gnd::Cell& c) {
+        if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
+        const int t = g.surfaces[size_t(c.top)].texture;
+        if (t >= 0 && size_t(t) < filler.size() && filler[size_t(t)]) return false;
+        return c.h[0] > level || c.h[1] > level || c.h[2] > level || c.h[3] > level;  // up is -y
+    });
+}
+
 // its side's kSideBand outer rows (0 west, 1 east, 2 south - y 0 -, 3 north) under its water at kWetSide of them
 bool sideWet(const gnd::Ground& g, float level, int side) {
     const int w = g.width, h = g.height;
@@ -138,7 +150,7 @@ bool sitsOnOurs(const Merged& m, const gnd::Ground& ours, float x, float y, floa
 
 float liftOf(const gnd::Ground& ours, const gnd::Ground& theirs, bool ourWater, float ourLevel, bool theirWater,
              float theirLevel, float dx, float dz) {
-    if (ourWater && theirWater) {
+    if (ourWater && theirWater && showsWater(ours, ourLevel)) {
         size_t under = 0, all = 0;
         for (const gnd::Cell& c : theirs.cells)
             if (c.top >= 0)
@@ -490,6 +502,14 @@ float ringHeightAt(const Merged& m, int x, int y, const std::vector<float>& surf
     float water = 0.0f;
     for (size_t k = 0; k < 4; ++k) water += at * 4 + k < surface.size() ? surface[at * 4 + k] * 0.25f : std::nanf("");
     return std::isfinite(water) && mean > water ? water : mean;  // up along -y: under it its surface
+}
+
+float ringBedAt(const Merged& m, int x, int y, const std::vector<float>& surface) {
+    const float shown = ringHeightAt(m, x, y, surface);
+    if (!std::isfinite(shown)) return shown;
+    const gnd::Cell& c = m.g.cells[size_t(y) * size_t(m.g.width) + size_t(x)];
+    const float mean = (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f;
+    return mean > shown ? mean : std::nanf("");
 }
 
 bool Merged::has(int x, int y) const {
@@ -1372,6 +1392,7 @@ outskirts::FarPoint FarGround::at(int x, int y) const {
     const size_t k = size_t(j) * size_t(w) + size_t(i);
     p.height = height[k], p.share = share[k], p.light = light[k];
     if (water.size() >= n) p.water = water[k];
+    if (sea.size() >= n) p.sea = sea[k] != 0;
     if (albedo.size() >= n * 3)
         for (int c = 0; c < 3; ++c) p.albedo[c] = albedo[k * 3 + size_t(c)];
     return p;
@@ -1389,6 +1410,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     std::vector<float> sum(n, 0.0f), lit(n, 0.0f);
     std::vector<uint16_t> count(n, 0);
     f.water.assign(n, std::nanf(""));  // 3.0.24-beta.83: their water's level where their cells are wet
+    f.sea.assign(n, 0);
     std::vector<float> colourSum(n * 3, 0.0f);  // 3.0.24-beta.92: their pictures' colours round each corner
     std::vector<uint16_t> colourCount(n, 0);
     for (const Piece& p : pieces) {
@@ -1444,7 +1466,8 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                     sum[o] += c.h[k] + p.lift;
                     lit[o] += l;
                     if (count[o] < 0xFFFF) ++count[o];
-                    if (wet && std::isnan(f.water[o])) f.water[o] = p.waterLevel + p.lift;
+                    if (wet && std::isnan(f.water[o]))
+                        f.water[o] = p.waterLevel + p.lift, f.sea[o] = p.sea ? 1 : 0;
                     if (colour[0] >= 0.0f && colourCount[o] < 0xFFFF) {
                         for (int ch = 0; ch < 3; ++ch) colourSum[o * 3 + size_t(ch)] += colour[ch];
                         ++colourCount[o];
@@ -2086,12 +2109,50 @@ float pastMaps(const std::vector<Box>& maps, int x, int y) {
     return 1.0f - t * t * (3.0f - 2.0f * t);
 }
 
+void hideCorners(std::vector<Box>& maps, const std::function<bool(int x, int y)>& wet) {
+    constexpr int kFar = int(kLandKeep);
+    const auto within = [](const Box& b, int x, int y) {
+        return x >= b.r.x0 && x < b.r.x1 && y >= b.r.y0 && y < b.r.y1;
+    };
+    const auto onAny = [&](int x, int y, const Box* but) {
+        return std::any_of(maps.begin(), maps.end(), [&](const Box& o) { return &o != but && within(o, x, y); });
+    };
+    for (Box& b : maps) {
+        b.hidden = 0;
+        if (b.sea) continue;
+        const int across = std::min(kFar, b.r.x1 - b.r.x0 - 1), up = std::min(kFar, b.r.y1 - b.r.y0 - 1);
+        for (int k = 0; k < 4; ++k) {
+            const int ex = k & 1 ? 1 : -1, ny = k >> 1 ? 1 : -1;  // outwards by its corner
+            const int x = ex > 0 ? b.r.x1 - 1 : b.r.x0, y = ny > 0 ? b.r.y1 - 1 : b.r.y0;  // its corner cell
+            bool hidden = true;
+            for (int i = 0; i <= across && hidden; ++i) hidden = onAny(x - ex * i, y + ny, &b);
+            for (int i = 0; i <= up && hidden; ++i) hidden = onAny(x + ex, y - ny * i, &b);
+            // the gap past it: whatever of the maps' shows round it within kLandKeep cells
+            for (int j = -kFar; j <= kFar && hidden; ++j)
+                for (int i = -kFar; i <= kFar && hidden; ++i) {
+                    const int cx = x + i, cy = y + j;
+                    if (!onAny(cx, cy, nullptr)) continue;
+                    const bool shows = !onAny(cx - 1, cy, nullptr) || !onAny(cx + 1, cy, nullptr) ||
+                                       !onAny(cx, cy - 1, nullptr) || !onAny(cx, cy + 1, nullptr);
+                    if (shows) hidden = wet(cx, cy);
+                }
+            if (hidden) b.hidden = uint8_t(b.hidden | 1u << k);
+        }
+    }
+}
+
 float holeSea(const std::vector<Box>& maps, int x, int y) {
     float sea = 1e9f, land = 1e9f;
     const float px = float(x) + 0.5f, py = float(y) + 0.5f;
     for (const Box& b : maps) {
         const float dx = std::max({float(b.r.x0) - px, 0.0f, px - float(b.r.x1)});
         const float dy = std::max({float(b.r.y0) - py, 0.0f, py - float(b.r.y1)});
+        if (b.hidden) {  // 3.0.27-beta.58: by a corner of it no one sees
+            const bool west = px < float(b.r.x0) + kLandKeep, east = px > float(b.r.x1) - kLandKeep;
+            const bool south = py < float(b.r.y0) + kLandKeep, north = py > float(b.r.y1) - kLandKeep;
+            const auto by = [&](int k, bool x, bool y) { return x && y && (b.hidden >> k & 1u); };
+            if (by(0, west, south) || by(1, east, south) || by(2, west, north) || by(3, east, north)) continue;
+        }
         float& nearest = b.sea ? sea : land;
         nearest = std::min(nearest, std::sqrt(dx * dx + dy * dy));
     }
@@ -2101,6 +2162,46 @@ float holeSea(const std::vector<Box>& maps, int x, int y) {
         return t * t * (3.0f - 2.0f * t);
     };
     return ease((land - sea) / kHoleEase) * ease((land - (kLandKeep - kHoleEase)) / kHoleEase);
+}
+
+float holeSeaLevel(const std::vector<Box>& maps, const std::vector<float>& levels, int x, int y) {
+    float level = std::numeric_limits<float>::quiet_NaN();
+    if (holeSea(maps, x, y) < 0.5f) return level;
+    float nearest = 1e9f;
+    const float px = float(x) + 0.5f, py = float(y) + 0.5f;
+    for (size_t k = 0; k < maps.size() && k < levels.size(); ++k) {
+        const Merged::Rect& r = maps[k].r;
+        const float dx = std::max({float(r.x0) - px, 0.0f, px - float(r.x1)});
+        const float dy = std::max({float(r.y0) - py, 0.0f, py - float(r.y1)});
+        const float off = std::sqrt(dx * dx + dy * dy);
+        if (maps[k].sea && off < nearest) nearest = off, level = levels[k];
+    }
+    return level;
+}
+
+float seaMeetLift(const gnd::Ground& ours, const Piece& next, const std::function<float(int x, int y)>& seaAt,
+                  size_t* meets) {
+    if (meets) *meets = 0;
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    if (!next.g || !next.water || !seaAt) return none;
+    const gnd::Ground& g = *next.g;
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return none;
+    int fx = 0, fy = 0;
+    firstCell(ours, next, fx, fy);
+    std::vector<float> met;
+    const auto side = [&](int x, int y, int px, int py) {  // a cell of its outer row, the one past it
+        const gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
+        if (c.top < 0 || !(std::max({c.h[0], c.h[1], c.h[2], c.h[3]}) > next.waterLevel)) return;  // up is -y
+        const float level = seaAt(fx + px, fy + py);
+        if (std::isfinite(level)) met.push_back(level);
+    };
+    for (int x = 0; x < w; ++x) side(x, 0, x, -1), side(x, h - 1, x, h);
+    for (int y = 0; y < h; ++y) side(0, y, -1, y), side(w - 1, y, w, y);
+    if (meets) *meets = met.size();
+    if (met.size() < kWaterMeets || float(met.size()) < kSeaSides * float(2 * (w + h))) return none;
+    std::nth_element(met.begin(), met.begin() + std::ptrdiff_t(met.size() / 2), met.end());
+    return met[met.size() / 2] - next.waterLevel;
 }
 
 bool seamGoesOn(float x, float z, float axisX, float axisZ, float length, float width,
