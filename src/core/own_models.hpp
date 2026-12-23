@@ -16,8 +16,12 @@ namespace uagfx::own_models {
 // (an instance's place), each a batch a texture; a corner the faces share one vertex (each projected once a picture),
 // its normal their mean, its colour white (the renderer's).
 // files[i]: instance i's model, null where none was read; textures: the names the batches index, filled in.
+// 3.0.27-beta.58 (core/ground_steps): sides, when given, filled in - by the mesh's triangle, in its indices' order,
+// from where the game shows it (gamemodels::shown): both sides, its front alone, or that of a mirrored model
+enum Side : uint8_t { kBothSides, kFront, kFrontMirrored };
 terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
-                    int height, float zoom, std::vector<std::string>& textures);
+                    int height, float zoom, std::vector<std::string>& textures,
+                    std::vector<uint8_t>* sides = nullptr);
 
 // 3.0.4-beta.33 (R-5ZC9JX, a minute still in prontera: «noted 360600, 0 (0 %) where ours lie»): the game's model
 // triangles noted a picture - at most kMostNoted, in turn: the next picture's from where this one's stopped, from the

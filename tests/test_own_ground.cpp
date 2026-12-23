@@ -863,6 +863,47 @@ TEST(own_ground_a_way_meets_the_sea_past_the_land) {
     CHECK(own_ground::meetsSea(b, eye, 60.0f, half, lower));
 }
 
+// 3.0.27-beta.58 (F119: the sea past the edges goes over to the waters it meets - yuno_fild07's 220 over our lake, 14 of
+// 161 maps' as level as ours to its end): its level at the end of its frame by the way one looks, for the night and the
+// mist over it past its bed; by our own water's one level a band of it by the horizon was taken for the sky
+TEST(own_ground_the_seas_level_at_its_end_by_the_way) {
+    // a sheet 8000 by 8400 in tiles of 400, its level 20 at its east end and 130 at its west one
+    const auto levelAt = [](float x) { return 75.0f - 55.0f * x / 4000.0f; };
+    std::vector<float> frame;
+    for (int j = 0; j < 21; ++j)
+        for (int i = 0; i < 20; ++i) {
+            const float x0 = -4000.0f + 400.0f * float(i), z0 = -4200.0f + 400.0f * float(j);
+            const float c[6][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 1}};
+            for (const auto& k : c) {
+                const float x = x0 + 400.0f * k[0], z = z0 + 400.0f * k[1];
+                frame.insert(frame.end(), {x, levelAt(x), z});
+            }
+        }
+    const own_ground::SeaRim rim = own_ground::seaRimOf(frame);
+    CHECK(rim.half[0] == 4000.0f && rim.half[1] == 4200.0f);
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 0.5f; };
+    const float eye[3] = {0.0f, -60.0f, 0.0f}, aside[3] = {2000.0f, -60.0f, 1000.0f};
+    const float east[3] = {1.0f, 0.02f, 0.0f}, west[3] = {-2.0f, 0.02f, 0.0f}, north[3] = {0.0f, 0.0f, 1.0f};
+    CHECK(near(own_ground::seaAhead(rim, eye, east, 0.0f), 20.0f));
+    CHECK(near(own_ground::seaAhead(rim, eye, west, 0.0f), 130.0f));
+    CHECK(near(own_ground::seaAhead(rim, eye, north, 0.0f), 75.0f));
+    CHECK(near(own_ground::seaAhead(rim, aside, north, 0.0f), levelAt(2000.0f)));  // where it leaves the frame
+    const float corner[3] = {-0.5f, 0.0f, -0.8f};  // by z first: at -2000, -4200 less the eye's
+    CHECK(near(own_ground::seaAhead(rim, aside, corner, 0.0f), levelAt(2000.0f - 5200.0f * 0.5f / 0.8f)));
+    // none known: ours. No way along the ground (straight down): ours too
+    const float down[3] = {0.0f, 1.0f, 0.0f};
+    CHECK(own_ground::seaAhead(own_ground::SeaRim{}, eye, east, 17.0f) == 17.0f);
+    CHECK(own_ground::seaAhead(rim, eye, down, 17.0f) == 17.0f);
+    // across a picture: at its left side, its middle, its right one - by the ways to the horizon there, whatever the
+    // camera's pitch (60 across; looking north 30 down: right is east)
+    const float s30 = 0.5f, c30 = std::sqrt(3.0f) / 2.0f, wide = 0.57735f;
+    const float toWorld[12] = {1, 0, 0, 0, c30, -s30, 0, s30, c30, 0, -60, 0};
+    float across[3];
+    own_ground::seaAcross(rim, toWorld, -wide, wide, 0.0f, across);
+    const float x = 4200.0f * wide * c30;  // the ways to the horizon's row lie flatter than the picture's middle
+    CHECK(near(across[0], levelAt(-x)) && near(across[1], 75.0f) && near(across[2], levelAt(x)));
+}
+
 // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler at -30, our
 // lid over it): a face of the game's ground over our edge band (its box, the file's places) - a top whose middle lies
 // in a band cell, an upright wall with a band cell on either side of it; the others kept

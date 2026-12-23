@@ -328,11 +328,15 @@ bool Renderer::Impl::applyNight() {
     std::copy(look.cool, look.cool + 3, c.sourceClamp);  // 3.0.25-beta.16: the cool look's
     if (farSea) {
         c.fogColor[2] = 1.0f;
-        c.hole[0] = waterLevel;
-        c.hole[1] = ownState.seaReach[0];
-        c.hole[2] = ownState.seaReach[1];
+        float level[3];  // 3.0.27-beta.58: at its end, not ours - it goes over to the waters it meets
+        seaLevelsTo(level);
+        c.hole[0] = level[0];
+        c.hole[1] = ownState.seaRim.half[0];
+        c.hole[2] = ownState.seaRim.half[1];
         c.hole[3] = farBend.from;
         c.hole[4] = farBend.k;
+        c.hole[5] = level[1];
+        c.hole[6] = level[2];
     }
     return worldPass(nightPipelines[code], sceneWidth, sceneHeight, c, sceneColorSrv, true);
 }

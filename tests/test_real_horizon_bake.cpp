@@ -562,6 +562,9 @@ TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
         upright += now > last - 0.0015f ? 1 : 0, last = now;
     }
     CHECK_EQ(upright, 0);
+    a.worldSea = false;  // the seas of the world map's painting off, no sea's map round it: what the 3D shows still
+    CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
+    CHECK(sea(at(s, 0.25f, -0.035f)) && sea(at(s, 0.25f, lowest)) && !sea(at(s, 0.5f, lowest)));
 }
 
 // 3.0.27-beta.51 (TestHD 22.12: the drawn sea dark blue, the strip's past it a bright teal band under the sky): the

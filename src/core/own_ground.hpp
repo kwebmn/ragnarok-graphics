@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/game_camera.hpp"
@@ -91,6 +92,19 @@ float bendDip(const Bend& b);
 // own horizon, past which the bend hides it. Its bed's horizon lies under its own: the sea between the two has nothing
 // drawn under it, as the sky (night_ps's twin: the night is over that sea too)
 bool meetsSea(const Bend& b, const float eye[3], float level, const float half[2], const float dir[3]);
+// 3.0.27-beta.58 (F119: the sea past the edges goes over to the waters it meets - 220 over our lake's level at
+// yuno_fild07, 175 at ra_fild09; of 161 maps' only 14 end within 2 of it): the end of its frame, how far out it lies
+// from the map's middle and its level along it - round from its -z end's east corner, a side a unit
+struct SeaRim {
+    float half[2] = {0.0f, 0.0f};
+    std::vector<std::pair<float, float>> levels;  // where along it (0-4), the level there; ascending
+};
+SeaRim seaRimOf(const std::vector<float>& frame);  // of outskirts::seaFrame - x, y, z a corner
+// the sea's level where the eye's way along the ground leaves that frame; `ours` where none is known
+float seaAhead(const SeaRim& rim, const float eye[3], const float dir[3], float ours);
+// and at a picture's left side, its middle and its right one: by the ways to the horizon there, the camera's axes in
+// the file's places (rows: right, down, ahead, the eye), the sides' places across the view at a unit's depth
+void seaAcross(const SeaRim& rim, const float toWorld[12], float left, float right, float ours, float out[3]);
 // 3.0.24-beta.99 (a dashed slit along payon's river seam: the game's water waves at its edge, a neighbour's lies flat):
 // whether a vertex (the map's middle at 0, x and z) lies on the map's outline at a whole corner (gx, gy) - within
 // 0.05 of a cell
