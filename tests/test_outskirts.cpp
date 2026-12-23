@@ -3801,6 +3801,51 @@ TEST(outskirts_the_bed_goes_on_from_a_deeper_lakes) {
     CHECK(after(50, 4) > 34.0f);
 }
 
+// 3.0.27-beta.58 (F130, alberta's south: a tuft of grass in the open sea right by the corner of pay_fild06's water): a
+// neighbour's sea at 50 over ours - round its corners the sea falls away from its level faster than the land eased
+// from it; past a water the sea meets the land stays the sea's bed
+TEST(outskirts_no_islet_by_a_corner_of_the_seas) {
+    SeaRing s;
+    s.shown = [](int, int) { return -50.0f; };
+    s.water = [](int, int, bool& sea) { return sea = true, -50.0f; };
+    s.lay();
+    s.o.ringBed = [&s](int x, int y) { return s.theirs(x, y) ? -20.0f : std::nanf(""); };
+    const std::vector<float> sea = s.sheet();
+    const auto land = s.land();
+    int over = 0, by = 0;
+    for (int y = -60; y < 80; ++y)
+        for (int x = 40; x < 140; ++x) {
+            const float level = sea[size_t(y - SeaRing::kFrom) * size_t(SeaRing::kSide) + size_t(x - SeaRing::kFrom)];
+            if (std::isnan(level)) continue;
+            const float lies = 0.25f * (land(x, y) + land(x + 1, y) + land(x, y + 1) + land(x + 1, y + 1));
+            ++by, over += lies < level ? 1 : 0;  // up is -y
+        }
+    CHECK(by > 5000);
+    CHECK_EQ(over, 0);
+    CHECK_EQ(s.dams(1.5f), 0);
+}
+
+// (F130, lou_fild01's corners: a round islet of sand in the open sea, a light strip from it along both edges) past our
+// own edge wholly under our water its bed goes on down to the sea's: no ridge up towards the mean of all the edges
+TEST(outskirts_no_ridge_past_our_own_sea) {
+    gnd::Ground g = groundOf();
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x)
+            for (float& h : g.cells[size_t(y) * size_t(g.width) + size_t(x)].h) h = x > 9 || y > 9 ? -150.0f : 21.0f;
+    outskirts::Options o;
+    o.relief = false;
+    o.water = true, o.waterLevel = 10.0f;
+    const std::vector<float> h = outskirts::heightsOf(g, o, -40, -40, 0, 0);
+    const auto at = [&h](int x, int y) { return h[size_t(y + 40) * 41u + size_t(x + 40)]; };
+    float corner = 0.0f, side = 0.0f;
+    for (int d = 1; d <= 30; ++d) corner = std::max(corner, 21.0f - at(-d, -d));
+    CHECK(corner < 1.0f);
+    CHECK(std::fabs(at(-30, -30) - 25.0f) < 1.0f);  // the sea's bed there
+    const std::vector<float> west = outskirts::heightsOf(g, o, -40, 0, 0, 6);
+    for (int d = 1; d <= 30; ++d) side = std::max(side, 21.0f - west[size_t(4) * 41u + size_t(40 - d)]);
+    CHECK(side < 1.0f);
+}
+
 // land going slowly down under the sea along the edge of that lake (prt_fild03's south: the shore in scallops a cell
 // wide, the bed the lake's 15 deep right from where the land goes under): down to its bed over some cells, not 38 in
 // one
