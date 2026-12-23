@@ -212,6 +212,23 @@ int pastCuts(float start, float squeeze, float out[2]);
 bool boxInView(const View& v, const camera::Projection& p, int width, int height, const float lo[3], const float hi[3],
                float most, float& nearest, float* farthest = nullptr);
 
+// 3.0.27-beta.58: the planes through the eye and the screen's edges, a pixel past them, for points in the view: a
+// triangle with its three corners past one of them shows nowhere (they hold behind the eye too)
+struct Screen {
+    float left = 0.0f, right = 0.0f, top = 0.0f, bottom = 0.0f;
+};
+Screen screenOf(const camera::Projection& p, int width, int height);
+bool offScreen(const Screen& s, const float c[3][3]);
+// 3.0.27-beta.58 (the review: the sea past the edges of 2514 triangles a map in the mean, 8135 at most - 1061 and 2292
+// before -, each bent, cut and put up every picture on the drawing thread): its frame's triangles (outskirts::seaFrame)
+// put in the order of the squares of `side` they lie in, from its own corner on, each square's box - those in view are
+// drawn on the own ground's threads, with the neighbours' water
+struct SeaBlock {
+    float lo[3] = {0.0f, 0.0f, 0.0f}, hi[3] = {0.0f, 0.0f, 0.0f};
+    uint32_t first = 0, count = 0;  // its triangles
+};
+std::vector<SeaBlock> seaBlocksOf(std::vector<float>& frame, float side);
+
 // 3.0.4-beta.26 (the user chose «Свет своего мира»): the smooth hills' light (shaders.cpp hillLight) worked out by the
 // own ground itself, all over it - the game's hills grid ends with the game's cells. Each corner of the cells its
 // normal (up along -y, one long), the cells' slopes round it averaged ((width + 1) x (height + 1), 3 floats each); a

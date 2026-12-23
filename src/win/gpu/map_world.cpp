@@ -3000,6 +3000,7 @@ void MapWorld::loop() {
                         own->sea = vessels::SeaGrid();  // 3.0.24-beta.131: no ships on a sea not drawn
                         std::vector<uint8_t>().swap(own->edgeCorners);
                     }
+                    own->seaBlocks = own_ground::seaBlocksOf(own->seaFrame, float(outskirts::kSeaTile) * full.zoom);
                     if (room == own_ground::Room::Coarse) {  // the plain ground near too (distant empty: mesh all)
                         own->mesh = std::move(own->distant);
                         own->distant = terrain::Mesh();

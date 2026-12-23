@@ -2008,6 +2008,16 @@ bool Renderer::Impl::drawOwnWater() {
             continue;  // none of it past where it begins: the game's own
         inView.push_back(s);
     }
+    // a job's piece with room for so many corners more
+    const auto pieceFor = [](OwnState::WaterJob& job, size_t corners) -> OwnState::ModelPending& {
+        if (job.used == 0 || job.pieces[job.used - 1].verts.size() + corners > 65535) {
+            if (job.used == job.pieces.size()) job.pieces.emplace_back();
+            job.pieces[job.used].verts.clear();
+            job.pieces[job.used].idx.clear();
+            ++job.used;
+        }
+        return job.pieces[job.used - 1];
+    };
     const auto doChunk = [&](OwnState::WaterJob& job, const OwnState::WaterSeen& s) {
         const terrain::Mesh& mesh = *s.mesh;  // 3.0.24-beta.129: ours joined (one sea) or the water's own
         const terrain::Chunk& box = mesh.chunks[s.chunk];
@@ -2043,13 +2053,7 @@ bool Renderer::Impl::drawOwnWater() {
                 const own_ground::DepthPiece& piece = pieces[pc];
                 const int corners = piece.corners;
                 if (piece.band < 1 || corners < 3) continue;
-                if (job.used == 0 || job.pieces[job.used - 1].verts.size() + size_t(corners) > 65535) {
-                    if (job.used == job.pieces.size()) job.pieces.emplace_back();
-                    job.pieces[job.used].verts.clear();
-                    job.pieces[job.used].idx.clear();
-                    ++job.used;
-                }
-                OwnState::ModelPending& into = job.pieces[job.used - 1];
+                OwnState::ModelPending& into = pieceFor(job, size_t(corners));
                 const size_t base = into.verts.size();
                 bool ok = true;
                 for (int q = 0; q < corners && ok; ++q) {
@@ -2081,41 +2085,23 @@ bool Renderer::Impl::drawOwnWater() {
             }
         }
     };
-    const size_t jobs = std::min(inView.size(), kModelJobs);
-    if (o.waterJobs.size() < jobs) o.waterJobs.resize(jobs);
-    parallelChunks(jobs, [&](size_t job) {
-        OwnState::WaterJob& out = o.waterJobs[job];
-        out.used = out.triangles = 0;
-        const size_t first = inView.size() * job / jobs, last = inView.size() * (job + 1) / jobs;
-        for (size_t s = first; s < last; ++s) doChunk(out, inView[s]);
-    });
-    for (size_t job = 0; job < jobs; ++job) {  // into the draws in the chunks' order (a draw 65535 corners at most)
-        const OwnState::WaterJob& out = o.waterJobs[job];
-        for (size_t k = 0; k < out.used; ++k) {
-            const OwnState::ModelPending& piece = out.pieces[k];
-            if (piece.idx.empty()) continue;
-            if (o.waterVerts.size() + piece.verts.size() > 65535) emit();
-            const size_t base = o.waterVerts.size();
-            o.waterVerts.insert(o.waterVerts.end(), piece.verts.begin(), piece.verts.end());
-            for (const uint16_t i : piece.idx) o.waterIdx.push_back(uint16_t(base + i));
-        }
-        triangles += out.triangles;
-    }
-
     // 3.0.20-beta.31 (the owner's «6,7,8,9», 6 and 7): in the 3D view the sea past the map's wet edges
     // (outskirts::seaFrame, four quads round the map) at every depth - the game has none there: each triangle cut at
     // the near plane, then where the depth is squeezed (one depth each piece, as the own ground's); its picture every
     // four cells, as the game's water's
     // 3.0.27-beta.45: and in the game's own view with the neighbours drawn (seaPast)
+    const std::vector<float>& frame = g->seaFrame;
+    const float tile = 1.0f / (4.0f * g->zoom);
+    // 3.0.27-beta.43: on from our water's picture (a tile every four of our cells from the map's corner), not from
+    // the map's middle - half a tile off where half the map is no multiple of four
+    const float phaseU = float(g->width) * 0.125f, phaseV = float(g->height) * 0.125f;
+    // the depths its triangles are cut at, ascending: where the depth is squeezed, where the fog begins and ends
+    float seaCuts[own_ground::kMostDepthCuts] = {squeeze, 0.0f, 0.0f, 0.0f};  // .62: not `from` (the sight)
+    int seaCutCount = 1;
+    // 3.0.27-beta.58 (own_ground::seaBlocksOf): its squares in view alone, on the same threads
+    std::vector<uint32_t>& seaInView = o.seaInView;
+    seaInView.clear();
     if (seaPast) {
-        const std::vector<float>& frame = g->seaFrame;
-        const float tile = 1.0f / (4.0f * g->zoom);
-        // 3.0.27-beta.43: on from our water's picture (a tile every four of our cells from the map's corner), not from
-        // the map's middle - half a tile off where half the map is no multiple of four
-        const float phaseU = float(g->width) * 0.125f, phaseV = float(g->height) * 0.125f;
-        // the depths its triangles are cut at, ascending: where the depth is squeezed, where the fog begins and ends
-        float seaCuts[own_ground::kMostDepthCuts] = {squeeze, 0.0f, 0.0f, 0.0f};  // .62: not `from` (the sight)
-        int seaCutCount = 1;
         if (fogged && std::fabs(o.shading.fogB()) > 1e-6f)
             for (const float alpha : {255.0f, 0.0f}) {
                 const float at = (alpha - o.shading.fogA()) / o.shading.fogB();
@@ -2123,7 +2109,22 @@ bool Renderer::Impl::drawOwnWater() {
             }
         for (int a = 1; a < seaCutCount; ++a)  // three at most: put in order by hand
             for (int b = a; b > 0 && seaCuts[b] < seaCuts[b - 1]; --b) std::swap(seaCuts[b], seaCuts[b - 1]);
-        for (size_t t = 0; t + 9 <= frame.size(); t += 9) {
+        for (size_t k = 0; k < g->seaBlocks.size(); ++k) {
+            const own_ground::SeaBlock& block = g->seaBlocks[k];
+            float flo[3] = {block.lo[0], block.lo[1], block.lo[2]}, fhi[3] = {block.hi[0], block.hi[1], block.hi[2]};
+            own_ground::bendBox(farBend, flo, fhi);
+            float lo[3], hi[3], nearest = 0.0f;
+            for (int a = 0; a < 3; ++a) {
+                lo[a] = std::min(flo[a] * sign[a], fhi[a] * sign[a]);
+                hi[a] = std::max(flo[a] * sign[a], fhi[a] * sign[a]);
+            }
+            if (own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, 1e30f, nearest))
+                seaInView.push_back(uint32_t(k));
+        }
+    }
+    const own_ground::Screen screen = own_ground::screenOf(p, gameWidth, gameHeight);
+    const auto doSea = [&](OwnState::WaterJob& job, const own_ground::SeaBlock& block) {
+        for (size_t t = size_t(block.first) * 9; t < (size_t(block.first) + block.count) * 9; t += 9) {
             float c[3][3], f[3][3];
             for (int k = 0; k < 3; ++k) {
                 for (int a = 0; a < 3; ++a) f[k][a] = frame[t + size_t(k) * 3 + size_t(a)];
@@ -2131,6 +2132,7 @@ bool Renderer::Impl::drawOwnWater() {
                 const float w[3] = {f[k][0] * sign[0], f[k][1] * sign[1], f[k][2] * sign[2]};
                 own_ground::toView(view, w, c[k]);
             }
+            if (own_ground::offScreen(screen, c)) continue;
             const float zd[3] = {c[0][2], c[1][2], c[2][2]};
             float front[4][3];
             const int n = own_ground::pastDepth(zd, p.nearZ + 0.5f, front);  // the part in front of the near plane
@@ -2151,8 +2153,8 @@ bool Renderer::Impl::drawOwnWater() {
                     const own_ground::DepthPiece& part = pieces[piece];
                     const int m = part.corners;
                     if (m < 3) continue;
-                    if (o.waterVerts.size() + own_ground::kMostPieceCorners > 65535) emit();
-                    const size_t base = o.waterVerts.size();
+                    OwnState::ModelPending& into = pieceFor(job, size_t(m));
+                    const size_t base = into.verts.size();
                     bool ok = true;
                     for (int q = 0; q < m && ok; ++q) {
                         float at[3] = {0, 0, 0}, place[3] = {0, 0, 0};
@@ -2168,21 +2170,45 @@ bool Renderer::Impl::drawOwnWater() {
                         v.diffuse = colour;
                         v.specular = fogged ? o.shading.specularAt(at[2]) : plain;
                         v.u = place[0] * tile + phaseU, v.v = place[2] * tile + phaseV;
-                        o.waterVerts.push_back(v);
+                        into.verts.push_back(v);
                     }
                     if (!ok) {
-                        o.waterVerts.resize(base);
+                        into.verts.resize(base);
                         continue;
                     }
                     for (int q = 1; q + 1 < m; ++q) {
-                        o.waterIdx.push_back(uint16_t(base));
-                        o.waterIdx.push_back(uint16_t(base + size_t(q)));
-                        o.waterIdx.push_back(uint16_t(base + size_t(q) + 1));
-                        ++triangles;
+                        into.idx.push_back(uint16_t(base));
+                        into.idx.push_back(uint16_t(base + size_t(q)));
+                        into.idx.push_back(uint16_t(base + size_t(q) + 1));
+                        ++job.triangles;
                     }
                 }
             }
         }
+    };
+    const size_t water = inView.size(), all = water + seaInView.size();  // the sea's after the maps' own
+    const size_t jobs = std::min(all, kModelJobs);
+    if (o.waterJobs.size() < jobs) o.waterJobs.resize(jobs);
+    parallelChunks(jobs, [&](size_t job) {
+        OwnState::WaterJob& out = o.waterJobs[job];
+        out.used = out.triangles = 0;
+        for (size_t s = all * job / jobs, last = all * (job + 1) / jobs; s < last; ++s)
+            if (s < water)
+                doChunk(out, inView[s]);
+            else
+                doSea(out, g->seaBlocks[seaInView[s - water]]);
+    });
+    for (size_t job = 0; job < jobs; ++job) {  // into the draws in the chunks' order (a draw 65535 corners at most)
+        const OwnState::WaterJob& out = o.waterJobs[job];
+        for (size_t k = 0; k < out.used; ++k) {
+            const OwnState::ModelPending& piece = out.pieces[k];
+            if (piece.idx.empty()) continue;
+            if (o.waterVerts.size() + piece.verts.size() > 65535) emit();
+            const size_t base = o.waterVerts.size();
+            o.waterVerts.insert(o.waterVerts.end(), piece.verts.begin(), piece.verts.end());
+            for (const uint16_t i : piece.idx) o.waterIdx.push_back(uint16_t(base + i));
+        }
+        triangles += out.triangles;
     }
     emit();
     o.waterTriangles = triangles;

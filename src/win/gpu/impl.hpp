@@ -1990,6 +1990,7 @@ struct Renderer::Impl {
             size_t used = 0, triangles = 0;
         };
         std::vector<WaterSeen> waterInView;
+        std::vector<uint32_t> seaInView;  // 3.0.27-beta.58: of OwnGround::seaBlocks, the sea past the edges
         std::vector<WaterJob> waterJobs;
         size_t waterTriangles = 0, waterMost = 0;  // past the far plane: the last picture, the most in one
         uint32_t waterFrames = 0;
