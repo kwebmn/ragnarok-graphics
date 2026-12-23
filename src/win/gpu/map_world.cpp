@@ -2919,9 +2919,9 @@ void MapWorld::loop() {
                         LARGE_INTEGER from, to, hz;
                         QueryPerformanceCounter(&from);
                         const auto clearOf = [](const std::vector<OwnGround::Picture>& pictures) {
-                            return [&pictures](int texture, float u, float v) {
-                                const size_t t = size_t(texture);
-                                if (texture < 0 || t >= pictures.size() || pictures[t].levels.empty()) return false;
+                            return [&pictures](int which, float u, float v) {
+                                const size_t t = size_t(which);
+                                if (which < 0 || t >= pictures.size() || pictures[t].levels.empty()) return false;
                                 const OwnGround::Picture& p = pictures[t];
                                 const auto at = [](float place, int size) {
                                     return std::clamp(int((place - std::floor(place)) * float(size)), 0, size - 1);
