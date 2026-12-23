@@ -48,8 +48,8 @@ constexpr float kFloodLeast = 0.25f;  // ground this far under the surface at th
 // steeper than kSteepest (its corners apart along a side) lies on a chasm's side as no water does: none
 constexpr float kFallen = 16.0f, kSteepest = 3.0f;
 
-// 3.0.27-beta.58 (F119): that surface over a corner of a merged cell (k: its first, its next along x, along y, across),
-// NaN none; `of`: whose the cell is (Merged::owner), -2 off the grid
+// 3.0.27-beta.58 (F119): that surface over a corner of a merged cell (k: its first, its next along x, along y,
+// across), NaN none; `of`: whose the cell is (Merged::owner), -2 off the grid
 float surfaceAt(const nearring::Merged& m, const std::vector<float>& surface, int x, int y, int k, int& of);
 
 // The neighbours' water laid (none of ours): a quad a cell at its corners' surface, level ones joined into rectangles

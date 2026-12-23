@@ -2391,9 +2391,9 @@ void MapWorld::loop() {
                         // 3.0.24-beta.69 (Q3; the owner 29.11 01:20: «если дыра листа рядом с морской картой,
                         // рисовать там море, а не землю»; the full check: south of Alberta a flat green slab over the
                         // sea): a hole by a sea's map (ours or a neighbour) sea - the land sunk to the bed, our frame
-                        // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie - the sea's frame left out
-                        // over it where it is wholly theirs or under their water (3.0.27-beta.58), kept over their
-                        // edges eased to it
+                        // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie - the sea's frame left
+                        // out over it where it is wholly theirs or under their water (3.0.27-beta.58), kept over
+                        // their edges eased to it
                         if (farGround)
                             ring.farGround = [&farGround](int x, int y, outskirts::FarPoint& p) {
                                 p = farGround->at(x, y);

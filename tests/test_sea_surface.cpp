@@ -66,8 +66,8 @@ TEST(sea_surface_takes_near_mouths_alone) {
     CHECK(least > 19.9f && most < 30.1f);  // a film: never past what holds it
 }
 
-// a river's water along a shore the seas' surface comes within kMeets of at one end alone (Izlude's south: pay_fild04's
-// at 70, the sea at 45 by six of its corners and at 46 by the rest): one water - met whole
+// a river's water along a shore the seas' surface comes within kMeets of at one end alone (Izlude's south:
+// pay_fild04's at 70, the sea at 45 by six of its corners and at 46 by the rest): one water - met whole
 TEST(sea_surface_meets_the_whole_of_a_rivers_shore) {
     std::vector<seasurface::End> ends;
     for (int y = -64; y <= 104; ++y) ends.push_back({-64, y, 20.0f, true}), ends.push_back({104, y, 40.0f, true});

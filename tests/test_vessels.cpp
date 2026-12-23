@@ -172,8 +172,8 @@ TEST(vessels_the_open_sea_round_a_map) {
     CHECK(!sea.openAt(5000.0f, 0.0f) && !sea.clearAt(-5000.0f, 0.0f));  // off the grid
 }
 
-// 3.0.27-beta.58 (F119): a sea that isn't level - 10 east of the map, from x 1000 on down to 50 at 2000: a ship at the
-// level under it, a shoal 2 under the water there no open sea (26 under our water's level), one 20 under it open
+// 3.0.27-beta.58 (F119): a sea that isn't level - 10 east of the map, from x 1000 on down to 50 at 2000: a ship at
+// the level under it, a shoal 2 under the water there no open sea (26 under our water's level), one 20 under it open
 TEST(vessels_the_sea_at_its_own_level) {
     terrain::Mesh land;
     quad(land, 200, -2000, 2000, 2000, 90);

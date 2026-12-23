@@ -1701,9 +1701,9 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float3 n = float3(detail.r * 2.0 - 1.0, 0.0, detail.g * 2.0 - 1.0);
     n.y = sqrt(saturate(1.0 - n.x * n.x - n.z * n.z));
     // 3.0.27-beta.51 (from over Nameless Island, Alberta: a band of bright teal between the drawn sea and the sky): the
-    // far sea (core realhz::kSea) - under no snow, over half the sky's colour above it in it, as the drawn one's has it
-    // at such a look (water_ps), in the winter as grey. 3.0.27-beta.58 (yuno_fild01: dark dashes along every painted
-    // coast): told by the shadow's part, a land's in the lower half of it (core realhz::seaPart, litPart)
+    // far sea (core realhz::kSea) - under no snow, over half the sky's colour above it in it, as the drawn one's has
+    // it at such a look (water_ps), in the winter as grey. 3.0.27-beta.58 (yuno_fild01: dark dashes along every
+    // painted coast): told by the shadow's part, a land's in the lower half of it (core realhz::seaPart, litPart)
     float sea = saturate(detail.b * 2.0 - 1.0);
     float lit = saturate(detail.b * 2.0);
     // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the drawn
@@ -2350,9 +2350,9 @@ bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
 // twinY, twinW: its tint, 1 none); 0.79: and the region's look - its tint in that too, its saturation 1 + sourceRect.w.
 float4 night_ps(PresentOut i) : SV_Target {
     // 3.0.20-beta.48: the 3D view's sky laid before the night (fogColor.x 1) has its own night - left as it is.
-    // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX, holeUy and
-    // holeUz its level, holeY and holeH how far out, holeZ and holeG the far bend's start and k): the night over it as
-    // over the rest
+    // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX, holeUy
+    // and holeUz its level, holeY and holeH how far out, holeZ and holeG the far bend's start and k): the night over
+    // it as over the rest
     [branch] if (fogColor.x > 0.5) {
         bool bare = sceneDepth.Load(int3(int2(i.pos.xy), 0)) >= 0.99999;
         [branch] if (bare && fogColor.z > 0.5) {

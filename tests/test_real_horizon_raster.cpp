@@ -215,10 +215,10 @@ TEST(real_horizon_raster_the_seas_mark) {
     CHECK(seaPart(third(2)) < 0.01f && litPart(third(2)) > 0.99f);
 }
 
-// 3.0.27-beta.58 (yuno_fild01 looking north east, 23.12: dark dashes all along the painted coasts, (97, 90, 84) between
-// a sea of (119, 137, 153) and a land of (141, 124, 105)): the card reads between the strip's texels. The sea was marked
-// by a normal no land has, (1, 1): halfway to a level land's (0, 0) a steep slope in the shade. Halfway over a coast it
-// is half a sea, level, the land's part of it in the land's own light
+// 3.0.27-beta.58 (yuno_fild01 looking north east, 23.12: dark dashes all along the painted coasts, (97, 90, 84)
+// between a sea of (119, 137, 153) and a land of (141, 124, 105)): the card reads between the strip's texels. The sea
+// was marked by a normal no land has, (1, 1): halfway to a level land's (0, 0) a steep slope in the shade. Halfway
+// over a coast it is half a sea, level, the land's part of it in the land's own light
 TEST(real_horizon_raster_halfway_over_a_coast) {
     const float green[3] = {0.1f, 0.4f, 0.1f}, blue[3] = {0.0f, 0.1f, 0.2f};
     const auto eastIsSea = [](float x, float) { return x > 0.0f ? 1.0f : 0.0f; };
@@ -415,8 +415,8 @@ TEST(real_horizon_raster_even_last_row) {
     CHECK(s.land[(size_t(2) * 8) * 4] == 77);
 }
 
-// 3.0.27-beta.58 (moc_fild12's south west from a height: the sky pass goes on with the lowest row under the strip - an
-// upright edge between the sea and the land from there down to the drawn land): the lowest rows softened along
+// 3.0.27-beta.58 (moc_fild12's south west from a height: the sky pass goes on with the lowest row under the strip -
+// an upright edge between the sea and the land from there down to the drawn land): the lowest rows softened along
 TEST(real_horizon_raster_soft_last_rows) {
     Strip s;
     s.w = 4096, s.h = 64;
