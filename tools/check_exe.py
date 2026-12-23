@@ -58,6 +58,7 @@ ALLOWED = {
         "GlobalFree", "GlobalLock", "GlobalUnlock", "InitializeCriticalSection", "IsDBCSLeadByteEx",
         "IsWow64Process", "LeaveCriticalSection", "LoadLibraryA", "LoadLibraryW", "LoadResource", "LocalFree",
         "LockResource", "MoveFileExW", "MulDiv", "MultiByteToWideChar", "OpenMutexW", "OpenProcess", "GetProcessTimes", "TerminateProcess",
+        "GetExitCodeProcess",  # 3.0.27-beta.56: the watcher says how the game ended (Windows XP and later)
         "Process32FirstW",
         "Process32NextW", "QueryFullProcessImageNameW", "ReadFile", "ReleaseSemaphore", "RemoveDirectoryW",
         "SetLastError", "SetUnhandledExceptionFilter", "SizeofResource", "Sleep", "TlsAlloc", "TlsFree",
