@@ -1000,6 +1000,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             float target = 0.0f;
             for (int k = 0; k < n; ++k) target += sum[k] / float(count[k]);
             target /= float(n);
+            const float middle = target;
             // 3.0.27-beta.21 (gef_fild09|10 58 apart in gef_fild03's ring: the middle over the sea's water, its side
             // held under it, the dry one only halfway down): the middle moved to where each one's water lets it be -
             // a side under its water no higher than kKeepWet under it, one over it no lower than kKeepWet over it
@@ -1010,6 +1011,8 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             // shallowest one's (a shore at its water's edge kept, the deeper beds up to it)
             bool allWet = true;
             float shallowest = std::numeric_limits<float>::infinity();
+            // 3.0.27-beta.57: the highest water one of them lies under, the lowest any of them has (up is -y)
+            float highest = std::numeric_limits<float>::infinity(), lowest = -highest;
             for (int k = 0; k < n; ++k) {
                 const float level = size_t(who[k]) < levels.size() ? levels[size_t(who[k])] : none;
                 const float mean = sum[k] / float(count[k]);
@@ -1017,7 +1020,9 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
                     allWet = false;
                     continue;
                 }
+                lowest = std::max(lowest, level);
                 if (mean > level) {  // up is -y: under it
+                    highest = std::min(highest, level);
                     lo = std::max(lo, level + kKeepWet);
                     shallowest = std::min(shallowest, mean);
                 } else {
@@ -1034,7 +1039,12 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
             // own water let it - gef_fild13's land 25 over gef_fild09's lake, a straight bank along the seam): they
             // meet halfway between their waters, each side that little past its own
             const bool across = lo > hi, apart = lo > hi + kApartWall;
-            if (apart) target = hi;
+            // 3.0.27-beta.57 (F106, yuno_fild07's ring on TestHD 22.12: ein_fild07's river bed drawn 185 down under
+            // yuno_fild11's lake, its water led down over it - a wave 200 high): two waters further than kWatersApart
+            // apart - a bank over the higher one, all along where it comes to the seam, the lower map's shore too
+            const bool parted = lowest - highest > kWatersApart;
+            if (parted) target = std::min({highest - kBankOver, hi, middle});
+            else if (apart) target = hi;
             else if (across) target = (lo + hi) * 0.5f;
             else target = std::clamp(target, lo, hi);
             for (int k = 0; k < n; ++k) {
@@ -1043,7 +1053,7 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
                 if (lx < 0 || ly < 0 || lx >= rw[p] || ly >= rh[p]) continue;
                 const size_t o = size_t(ly) * size_t(rw[p]) + size_t(lx);
                 delta[p][o] = target - sum[k] / float(count[k]);
-                apartAt[p][o] = across ? target : none;
+                apartAt[p][o] = across || parted ? target : none;
                 any = true;
             }
         }

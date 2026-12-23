@@ -2648,6 +2648,65 @@ TEST(near_ring_between_two_wet_sides_keep_the_shore) {
     CHECK(std::fabs(at(m2, 30, 20).h[0] - 2.4f) < 1e-3f);
 }
 
+// 3.0.27-beta.57 (F106, yuno_fild07 on TestHD 22.12: a light still wave 200 high over the lake where ein_fild07 and
+// yuno_fild11 meet - both beds eased under the lower water, the higher one's surface led down over them): two waters
+// further than kWatersApart apart - A's bed up out of its water by the seam, a bank kBankOver over it, B's ground up
+// to that, its lake at the foot
+TEST(near_ring_between_two_waters_far_apart_a_bank) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, 18.0f, "sand.bmp", 200), b = flat(20, 20, 220.0f, "sand.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    std::vector<float> moved(m.g.cells.size(), 0.0f);
+    nearring::easeBetween(m, 8, {0.0f, 200.0f}, {0, 0}, &moved);
+    const float crest = -nearring::kBankOver;  // up is -y: over A's water at 0
+    CHECK(std::fabs(at(m, 30, 19).h[2] - crest) < 1e-3f);  // A's on the seam
+    CHECK(std::fabs(at(m, 30, 20).h[0] - crest) < 1e-3f);  // B's too - no step between
+    CHECK(std::fabs(at(m, 30, 15).h[2] - 7.0f) < 1e-3f);   // A's 4 off: half its change of 22, under its water again
+    CHECK(std::fabs(at(m, 30, 23).h[2] - 108.0f) < 1e-3f);  // B's 4 off: half its change of 224, the cliff
+    CHECK(std::fabs(at(m, 30, 11).h[0] - 18.0f) < 1e-4f);  // past the reach: their own
+    CHECK(std::fabs(at(m, 30, 30).h[0] - 220.0f) < 1e-4f);
+    for (int y = 0; y < 40; ++y)
+        for (int x = 20; x < 40; ++x)
+            for (const float v : at(m, x, y).h) CHECK(v >= crest - 1e-3f);  // no corner carried over the bank
+    CHECK(moved[size_t(19) * size_t(m.g.width) + 30] < 0.0f);  // A's models by the seam up with their bed
+    CHECK(std::fabs(at(m, 19, 10).h[1]) < 1e-4f);              // ours as it was
+}
+
+// ... kWatersApart or less apart (a river down from one map to the next, a sea a little lower): as before, both beds
+// under both waters, one surface led down over them - a bank there would dam it
+TEST(near_ring_between_two_waters_less_apart_no_bank) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, 18.0f, "sand.bmp", 200);
+    const gnd::Ground b = flat(20, 20, nearring::kWatersApart + 20.0f, "sand.bmp", 200);
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {0.0f, nearring::kWatersApart}, {0, 0});
+    const float under = nearring::kWatersApart + 1.0f;
+    CHECK(std::fabs(at(m, 30, 19).h[2] - under) < 1e-3f && std::fabs(at(m, 30, 20).h[0] - under) < 1e-3f);
+    nearring::Merged far = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(far, 8, {0.0f, nearring::kWatersApart + 1.0f}, {0, 0});
+    CHECK(std::fabs(at(far, 30, 19).h[2] + nearring::kBankOver) < 1e-3f);
+}
+
+// ... the bank goes on along the lower map's shore too, by the two maps' waters and not by the ground at each point
+// (lhz_fild02's ring, ein_fild08 by lhz_fild03: the ground across 85 to 46 under the higher water, a bank a few cells
+// long in the middle of the stream and the water round it); where that map's land stands over it, their middle
+TEST(near_ring_between_two_waters_far_apart_along_the_shore) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(20, 20, 18.0f, "sand.bmp", 200);
+    gnd::Ground b = flat(20, 20, 220.0f, "sand.bmp", 200);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 8; x < 20; ++x)
+            for (float& v : b.cells[size_t(y) * 20 + size_t(x)].h) v = x < 14 ? 50.0f : -60.0f;  // shore, hill
+    nearring::Merged m = nearring::merge(ours, {{&a, 40.0f, 0.0f, 0.0f}, {&b, 40.0f, 40.0f, 0.0f}});
+    nearring::easeBetween(m, 8, {0.0f, 200.0f}, {0, 0});
+    const float crest = -nearring::kBankOver;
+    CHECK(std::fabs(at(m, 24, 19).h[2] - crest) < 1e-3f);          // by its lake
+    CHECK(std::fabs(at(m, 31, 19).h[2] - crest) < 1e-3f);          // by its shore, 50 under A's water
+    CHECK(std::fabs(at(m, 37, 19).h[2] - (18.0f - 60.0f) * 0.5f) < 1e-3f);  // by its hill: halfway to it
+    for (int x = 21; x < 40; ++x)  // (at x 20 ours: the stitch's)
+        for (int k = 2; k < 4; ++k) CHECK(at(m, x, 19).h[k] <= crest + 1e-3f);  // A's water nowhere to the seam
+}
+
 // 3.0.27-beta.29 (the census 17.12: gef_fild09's edge column at 80 by its shore at 60, its level - the corners of one
 // grid point a little under and a little over the water, one held under it, one carried 40 up: a crack in the piece):
 // a grid point's corners kept to the same side of the water - under it or over it by their mean

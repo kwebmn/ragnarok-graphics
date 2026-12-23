@@ -183,6 +183,33 @@ TEST(ring_water_two_neighbours_meet_at_the_higher) {
     CHECK(std::fabs(surf(r, w, 50 - nearring::kBorderMost, 4, 0) - 10.0f) < 1e-3f);
 }
 
+// 3.0.27-beta.57 (F106: where ein_fild07 and yuno_fild11 meet a wave 200 high over the lake, 12.6 up a cell; 1875
+// cells steeper than 8 on 15 of the 180 rings): two lakes further than nearring::kWatersApart apart, their seam
+// eased - each level up to its shore, the bank between dry; less apart - one surface from the higher to the lower
+TEST(ring_water_two_lakes_far_apart_each_its_level) {
+    const auto steepest = [](const Ring& r, const ringwater::Waters& w) {
+        float most = 0.0f;
+        for (int x = 10; x < 70; ++x)
+            for (int y = 0; y < 8; ++y)
+                if (has(r, w, x, y)) most = std::max(most, std::fabs(surf(r, w, x, y, 1) - surf(r, w, x, y, 0)));
+        return most;
+    };
+    Ring far = ringOf(-60.0f, kNone, {{30, 18.0f, 0.0f}, {30, 220.0f, 200.0f}});
+    nearring::easeBetween(far.m, nearring::kBetween, {0.0f, 200.0f}, {0, 0});
+    const ringwater::Waters w = ringwater::over(far.m, far.wet, far.levels, far.ours);
+    CHECK(steepest(far, w) < 1e-3f);
+    CHECK(std::fabs(surf(far, w, 25, 4, 0)) < 1e-3f);           // the higher at its level
+    CHECK(std::fabs(surf(far, w, 60, 4, 0) - 200.0f) < 1e-3f);  // the lower at its own
+    CHECK(!has(far, w, 39, 4) && !has(far, w, 40, 4));          // the bank, over both
+    CHECK(w.flooded == 0);
+    Ring near = ringOf(-60.0f, kNone, {{30, 18.0f, 0.0f}, {30, 60.0f, 40.0f}});
+    nearring::easeBetween(near.m, nearring::kBetween, {0.0f, 40.0f}, {0, 0});
+    const ringwater::Waters down = ringwater::over(near.m, near.wet, near.levels, near.ours);
+    CHECK(has(near, down, 39, 4) && has(near, down, 40, 4));
+    CHECK(std::fabs(surf(near, down, 40, 4, 0)) < 1e-3f);
+    CHECK(steepest(near, down) > 1.0f && steepest(near, down) < 2.6f);  // 40 over 24 cells
+}
+
 // Our ground by the seam dry and lower than the neighbour's water: that water comes down to it, none hanging over it
 TEST(ring_water_down_to_lower_dry_ground) {
     const Ring r = ringOf(22.0f, kNone, {{60, 30.0f, 10.0f}});  // ours at 22, no water of its own
