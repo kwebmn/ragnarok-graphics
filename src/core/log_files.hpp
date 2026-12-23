@@ -23,5 +23,11 @@ enum class Which { Now, Previous, None };
 std::string firstLine(const std::string& log);
 Which whichLog(const std::string& start, const std::string& now, const std::string& nowPart,
                const std::string& prev);
+// 3.0.27-beta.56 (R-7M6GFQ: the watcher was 18 s on the network before it looked, its game closed by then and started
+// again - the new game's log, still running, went as a «crash»): the process a log's first line names («... loaded in
+// C:\x\uaRO.exe (process 19164) - ...», 3.0.24-beta.141), 0 for none; the watched process's log by it, else by `start`
+unsigned long processOf(const std::string& line);
+Which whichLog(unsigned long process, const std::string& start, const std::string& now, const std::string& nowPart,
+               const std::string& prev);
 
 }  // namespace uagfx::logfiles

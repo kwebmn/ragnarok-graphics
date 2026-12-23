@@ -313,6 +313,17 @@ void usageState(const std::wstring& dir, std::string& lastSent, unsigned long lo
 }
 
 int watchGame(unsigned long pid, int logSlot) {
+    // 3.0.27-beta.56 (R-7M6GFQ): the game's process and its log's first line before the network's steps below - they
+    // took 18 s there, the game closed by then and started again: the new game's log went as a «crash» while it ran.
+    // A game that died in those seconds was never told of either
+    HANDLE game = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!game) game = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    // 3.0.16-beta.15 (R-TZUA5M): this game's log by its first line - a game started again before the end's read
+    // writes that file anew, this one's moved to .prev
+    const std::wstring driverLog = ourPlace(exeFolder(), layout::now(layout::File::DriverLog));
+    const std::string logPath = logfiles::slotted(utf8(driverLog), logSlot);
+    std::string startLine;
+    if (readFile(wide(logPath), startLine)) startLine = logfiles::firstLine(startLine);
     // 2.10: the update check of every game's start: uaro-graphics\update.ini for the next start's question
     checkNow(exeFolder());
     // 3.0.9-beta.4: the developer's answers for the game's card - at its start, then every 10 minutes while it runs;
@@ -347,15 +358,11 @@ int watchGame(unsigned long pid, int logSlot) {
     firstgame::Outcome first;
     const bool firstPending =
         readFile(firstPath, firstText) && firstgame::parse(firstText, first) && !firstgame::complete(first);
-    if (!config.reportAuto && !config.statsSend && !answers && !live && !firstPending) return 0;  // nothing to wait for
-    HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, pid);
     if (!game) return 0;
-    // 3.0.16-beta.15 (R-TZUA5M): this game's log by its first line - a game started again before the end's read
-    // writes that file anew, this one's moved to .prev
-    const std::wstring driverLog = ourPlace(exeFolder(), layout::now(layout::File::DriverLog));
-    const std::string logPath = logfiles::slotted(utf8(driverLog), logSlot);
-    std::string startLine;
-    if (readFile(wide(logPath), startLine)) startLine = logfiles::firstLine(startLine);
+    if (!config.reportAuto && !config.statsSend && !answers && !live && !firstPending) {  // nothing to wait for
+        CloseHandle(game);
+        return 0;
+    }
     ULONGLONG answered = GetTickCount64();
     while (WaitForSingleObject(game, live ? kOnlineEveryMs : answers ? kAnswersEveryMs : INFINITE) == WAIT_TIMEOUT) {
         if (live) {
@@ -369,13 +376,17 @@ int watchGame(unsigned long pid, int logSlot) {
             noteAnswers(exeFolder());
         }
     }
+    // 3.0.27-beta.56: its exit code goes with the report - a log cut short with no crash line is a game ended from
+    // outside (the Task Manager's code is 1) as well as one that fell without a word
+    DWORD exitCode = 0;
+    const bool codeKnown = GetExitCodeProcess(game, &exitCode) != 0;
     CloseHandle(game);
     Sleep(2000);  // the log closed and flushed
     std::string log, part, prev;  // 3.0.3-beta.1: that game window's
     bool logRead = readFile(wide(logPath), log);
     readFile(wide(logfiles::part(logPath)), part);
     readFile(wide(logfiles::previous(logPath)), prev);
-    switch (logfiles::whichLog(startLine, log, part, prev)) {
+    switch (logfiles::whichLog(pid, startLine, log, part, prev)) {
         case logfiles::Which::Now: break;
         case logfiles::Which::Previous: log = prev; logRead = true; break;
         case logfiles::Which::None: logRead = false; break;
@@ -408,7 +419,13 @@ int watchGame(unsigned long pid, int logSlot) {
     // 3.0.20-beta.75: of this version's games, a lost connection's report apart (core/reports lastBadEnd)
     if (std::time(nullptr) - lastBadEndIn(m.paths().dir, kVersion) < kAutoEvery) return 0;
     // 2.13: kept for later when the site does not answer (app/reports), and in the tester's «Звернення»
-    const NewReport r = sendNew(m.paths().dir, makeUpload(m, reason, true, "", {}, logSlot));
+    std::vector<std::string> facts;
+    if (codeKnown) {
+        char ended[64];
+        std::snprintf(ended, sizeof ended, "the game's process ended with code 0x%08lx", exitCode);
+        facts.push_back(ended);
+    }
+    const NewReport r = sendNew(m.paths().dir, makeUpload(m, reason, true, "", facts, logSlot));
     return r.code.empty() && !r.queued ? 1 : 0;
 }
 
