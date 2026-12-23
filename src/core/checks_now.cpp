@@ -8,6 +8,104 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.58 (F119, TestHD 23.12: a black wall in the sea by ayothaya): the sea past the edges goes over
+        // from the level of each river, lake and sea it meets to the next one's
+        {"sea_meets_rivers_27b58", "3.0.27-beta.58", "view3d.near_maps",
+         {"The sea past the map's edge meets the next maps' rivers without walls",
+          "Море за краєм карти сходиться з річками сусідніх карт без стін",
+          "Море за краем карты сходится с реками соседних карт без стен"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp ayothaya 210 110, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look south-east: a grassy bank by the far shore (a black wall stood in the sea there). "
+          "@warp alb2trea 86 45, up, look west: Alberta's docks stand over the water (they were under it, only "
+          "crates and cranes stuck out).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp ayothaya 210 110, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на південний схід: біля далекого берега трав'яний схил (там у морі стояла чорна стіна). "
+          "@warp alb2trea 86 45, угору, подивіться на захід: причали Альберти стоять над водою (вони були під нею, "
+          "стирчали самі ящики й крани).",
+          "3D-режим, «Соседние карты рядом» включены. @warp ayothaya 210 110, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на юго-восток: у дальнего берега травяной склон (там в море стояла чёрная "
+          "стена). @warp alb2trea 86 45, вверх, посмотрите на запад: причалы Альберты стоят над водой (они были под "
+          "ней, торчали одни ящики и краны)."}},
+        // 3.0.27-beta.58 (F120, TestHD 23.12): a town in the sky covers nothing of the sea under it, no far map's
+        // water is drawn over the sky
+        {"sky_towns_27b58", "3.0.27-beta.58", "view3d.near_maps",
+         {"The towns in the sky: the sea goes on under them",
+          "Міста в небі: море тягнеться й під ними",
+          "Города в небе: море продолжается и под ними"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp ama_fild01 325 234, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look east: the sea lies under Gonryun's islands (a pale rectangle was cut out of it). "
+          "@warp yuno 160 300, up, look north-east: no thin plate of water in the sky over the tower.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp ama_fild01 325 234, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на схід: під островами Гонрюна лежить море (з нього було вирізано блідий "
+          "прямокутник). @warp yuno 160 300, угору, подивіться на північний схід: у небі над вежею немає тонкої "
+          "пластини води.",
+          "3D-режим, «Соседние карты рядом» включены. @warp ama_fild01 325 234, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на восток: под островами Гонрюна лежит море (из него был вырезан бледный "
+          "прямоугольник). @warp yuno 160 300, вверх, посмотрите на северо-восток: в небе над башней нет тонкой "
+          "пластины воды."}},
+        // 3.0.27-beta.58 (F122, TestHD 23.12): a gap between placed maps is a sea's where no land's map comes near it
+        {"no_odd_sea_27b58", "3.0.27-beta.58", "view3d.near_maps",
+         {"No piece of sea in the desert, no square hill in the sea",
+          "Без шматка моря в пустелі й квадратного пагорба в морі",
+          "Без куска моря в пустыне и квадратного холма в море"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp rachel 35 255, Ctrl+Shift+C (the free camera), Space "
+          "to fly up, look west: sand alone (a square piece of sea lay on it). @warp ein_fild07 338 77, up, look "
+          "south-east: open water (a square hill stood in it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp rachel 35 255, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на захід: самий пісок (на ньому лежав квадратний шматок моря). @warp ein_fild07 338 77, "
+          "угору, подивіться на південний схід: чиста вода (посеред неї стояв квадратний пагорб).",
+          "3D-режим, «Соседние карты рядом» включены. @warp rachel 35 255, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на запад: один песок (на нём лежал квадратный кусок моря). @warp ein_fild07 338 77, "
+          "вверх, посмотрите на юго-восток: чистая вода (посреди неё стоял квадратный холм)."}},
+        // 3.0.27-beta.58 (F126): the painted horizon goes on from what the drawn world shows where it ends
+        {"sea_to_horizon_27b58", "3.0.27-beta.58", "view3d.panorama",
+         {"The far sea goes over into the horizon without a band",
+          "Далеке море переходить в обрій без смуги",
+          "Далёкое море переходит в горизонт без полосы"},
+         {"The 3D view, «Horizon panorama» and «Neighbouring maps up close» on. @warp moc_fild12 210 32, "
+          "Ctrl+Shift+C (the free camera), Space to fly up, look south: the sea goes on to the sky (a brown band lay "
+          "across it). @warp alberta 34 35, up, look south: no dark band on the horizon and no straight green dam in "
+          "the sea.",
+          "3D-режим, «Панорама обрію» та «Сусідні карти поруч» увімкнено. @warp moc_fild12 210 32, Ctrl+Shift+C "
+          "(вільна камера), пробілом угору, подивіться на південь: море тягнеться до неба (впоперек лежала бура "
+          "смуга). @warp alberta 34 35, угору, подивіться на південь: немає темної смуги на обрії та прямої зеленої "
+          "греблі в морі.",
+          "3D-режим, «Панорама горизонта» и «Соседние карты рядом» включены. @warp moc_fild12 210 32, Ctrl+Shift+C "
+          "(свободная камера), пробелом вверх, посмотрите на юг: море идёт до неба (поперёк лежала бурая полоса). "
+          "@warp alberta 34 35, вверх, посмотрите на юг: нет тёмной полосы на горизонте и прямой зелёной плотины в "
+          "море."}},
+        // 3.0.27-beta.58 (F125): each neighbour's snow ends at its own water, not at our map's
+        {"winter_low_fields_27b58", "3.0.27-beta.58", "effects.season",
+         {"Winter: snow on the next maps' low fields too",
+          "Зима: сніг лежить і на низьких полях сусідніх карт",
+          "Зима: снег лежит и на низких полях соседних карт"},
+         {"The 3D view, «Neighbouring maps up close» on. Alt+O → «Picture» → «Day, night and seasons» → «Season» → "
+          "«Winter». @warp prontera 45 46, Ctrl+Shift+C (the free camera), Space to fly up, look south-west: the "
+          "field past the wall is white (it was green). The same at @warp rachel 45 45: the desert under the snow. "
+          "Then put the season back.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. Alt+O → «Картинка» → «День, ніч і пори року» → «Пора року» → "
+          "«Зима». @warp prontera 45 46, Ctrl+Shift+C (вільна камера), пробілом угору, подивіться на південний "
+          "захід: поле за стіною біле (воно було зелене). Те саме на @warp rachel 45 45: пустеля під снігом. Потім "
+          "поверніть пору року.",
+          "3D-режим, «Соседние карты рядом» включены. Alt+O → «Картинка» → «День, ночь и времена года» → «Время "
+          "года» → «Зима». @warp prontera 45 46, Ctrl+Shift+C (свободная камера), пробелом вверх, посмотрите на "
+          "юго-запад: поле за стеной белое (оно было зелёным). То же на @warp rachel 45 45: пустыня под снегом. "
+          "Потом верните время года."}},
+        // 3.0.27-beta.58 (F121): a step of the ground whose wall the makers left out (no camera of theirs sees it)
+        // has one in the 3D view
+        {"ledges_closed_27b58", "3.0.27-beta.58", "view3d.near_maps",
+         {"No holes in the ledges of the ground", "Без дірок в уступах землі", "Без дыр в уступах земли"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp alberta 34 35, Ctrl+Shift+C (the free camera), Space "
+          "to fly up, fly south over the town's wall and look back to the north: every house by the wall has its "
+          "walls (one saw the sea through the white house in the corner). Look at ledges, stairs and roofs of other "
+          "maps the same way.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp alberta 34 35, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, пролетіть на південь над міською стіною й озирніться на північ: у кожного будинку біля стіни є "
+          "стіни (крізь білий будинок у кутку було видно море). Так само подивіться на уступи, сходи й дахи інших "
+          "карт.",
+          "3D-режим, «Соседние карты рядом» включены. @warp alberta 34 35, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, пролетите на юг над городской стеной и оглянитесь на север: у каждого дома у стены есть стены "
+          "(сквозь белый дом в углу было видно море). Так же посмотрите на уступы, лестницы и крыши других карт."}},
         // 3.0.27-beta.57 (R-YEHSBF): the monsters' and the party's bars drawn by one element (uikit/fills)
         {"crowd_bars_light_27b57", "3.0.27-beta.57", "interface.mob_hp",
          {"The bars over monsters look as before and hardly load the processor",
