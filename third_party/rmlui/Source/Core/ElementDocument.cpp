@@ -283,7 +283,7 @@ void ElementDocument::SetStyleSheetContainer(SharedPtr<StyleSheetContainer> _sty
 	DirtyMediaQueries();
 }
 
-void ElementDocument::ReloadStyleSheet()
+void ElementDocument::ReloadStyleSheet(bool clear_caches)
 {
 	if (!context)
 		return;
@@ -295,8 +295,11 @@ void ElementDocument::ReloadStyleSheet()
 		return;
 	}
 
-	Factory::ClearStyleSheetCache();
-	Factory::ClearTemplateCache();
+	if (clear_caches)  // uaRO Graphics 3.0.27-beta.57
+	{
+		Factory::ClearStyleSheetCache();
+		Factory::ClearTemplateCache();
+	}
 	ElementPtr temp_doc = Factory::InstanceDocumentStream(nullptr, stream.get(), context->GetDocumentsBaseTag());
 	if (!temp_doc)
 	{

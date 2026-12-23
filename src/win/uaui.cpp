@@ -37,6 +37,7 @@
 #include "uikit/applying.hpp"
 #include "uikit/doc_sources.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/restyle.hpp"
 #include "uikit/ui_check.hpp"
 #include "win/paths.hpp"
 #include "pad/win/game_window.hpp"
@@ -1126,6 +1127,13 @@ public:
 };
 Close g_close;
 
+// Every document's style sheets again; the theme's text parsed once a group of windows (3.0.27-beta.57: uikit/restyle)
+void restyleAll(State& s) {
+    std::vector<Rml::ElementDocument*> docs;
+    for (Doc* d : s.docs) docs.push_back(d->doc());
+    ::uagfx::uikit::restyle(docs);
+}
+
 bool themeChanged(State& s) {
     WIN32_FILE_ATTRIBUTE_DATA a{};
     const bool there = GetFileAttributesExA(themeFile().c_str(), GetFileExInfoStandard, &a) != 0;
@@ -1886,9 +1894,7 @@ void themeFrame(State& s, const uitheme::Look& look, bool lookAtFile) {
     uitheme::setActive(s.themes);  // the live kits' colours (core/ui_theme paint) by the same
     ++s.themeSerial;
     if (s.started) {  // 3.0.18-beta.54: the documents' style sheets again, the parts' own colours said again
-        Rml::Factory::ClearStyleSheetCache();
-        for (Doc* d : s.docs)
-            if (d->doc()) d->doc()->ReloadStyleSheet();
+        restyleAll(s);
         uistyle::bump();
     }
     char accent[16] = "the tone's";
@@ -1961,9 +1967,7 @@ void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     if (nowMs - s.themeAt >= 1000) {  // the theme's file read again within a second of a change
         s.themeAt = nowMs;
         if (themeChanged(s)) {
-            Rml::Factory::ClearStyleSheetCache();
-            Rml::Factory::ClearTemplateCache();
-            for (Doc* d : s.docs) d->doc()->ReloadStyleSheet();
+            restyleAll(s);
             LOG_INFO("uaui: the theme read again - %s", s.themeFile ? themeFile().c_str() : "built in");
         }
     }

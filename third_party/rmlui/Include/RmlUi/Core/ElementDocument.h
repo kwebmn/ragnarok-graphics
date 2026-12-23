@@ -62,7 +62,9 @@ public:
 	/// Reload the document's style sheet from source files.
 	/// Styles will be reloaded from <style> tags and external style sheets, but not inline 'style' attributes.
 	/// @note The source url originally used to load the document must still be a valid RML document.
-	void ReloadStyleSheet();
+	/// uaRO Graphics 3.0.27-beta.57: clear_caches false - the caller let the style sheets kept go once for many documents
+	/// (Factory::ClearStyleSheetCache), so one they share is read and parsed once.
+	void ReloadStyleSheet(bool clear_caches = true);
 
 	/// Returns the document's style sheet container.
 	const StyleSheetContainer* GetStyleSheetContainer() const;
