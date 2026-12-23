@@ -698,7 +698,7 @@ TEST(near_ring_heal_the_black_rim_along_the_filler) {
 // black one a step sooner
 TEST(near_ring_heal_the_band_beside_the_wet_filler_waits_for_the_land) {
     gnd::Ground g = flat(40, 40, -20.0f, "grass.bmp", 200);
-    fillerOn(g, 0, 40, 20.0f);  // whole, dry: the water's at 30
+    fillerOn(g, 0, 39, 20.0f);  // whole, dry: the water's at 30
     gnd::Surface black = g.surfaces[0];
     black.color = 0xFF000000u;
     g.surfaces.push_back(black);
@@ -1210,9 +1210,9 @@ TEST(near_ring_water_of_a_neighbour) {
     for (const terrain::Chunk& c : w.chunks) CHECK(c.lo[0] >= 100.0f);  // east of ours (x 100 our edge)
 }
 
-// 3.0.27-beta.58 (ein_fild07's south east: a square hill of land in the open sea, in the gap between two seas' maps, by
-// our land's corner that lies behind both of them): a land's map keeps no land by a corner other maps hide where all
-// that shows round the gap is their water
+// 3.0.27-beta.58 (ein_fild07's south east: a square hill of land in the open sea, in the gap between two seas' maps,
+// by our land's corner that lies behind both of them): a land's map keeps no land by a corner other maps hide where
+// all that shows round the gap is their water
 TEST(near_ring_no_land_kept_by_a_hidden_corner) {
     const std::vector<nearring::Box> maps = {
         {{0, 0, 200, 200}, false}, {{176, -2, 376, 198}, true}, {{-2, -164, 198, 36}, true}};

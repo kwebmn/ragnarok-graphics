@@ -4,8 +4,9 @@
 // the albedo (linear) and the coverage, light = the normal's x and z (x 0.5 + 0.5), the map's shadow and the haze -
 // both premultiplied by the coverage. Columns u = horizon::uOf, rows by horizon::rowOfRise. No Windows here.
 // 3.0.27-beta.51: the water's texels (kSea) marked - 3.0.27-beta.58: in the shadow's part, the sea's 1, a land's its
-// sunlit share in the lower half (seaPart, litPart; the sky's shader has them alike): halfway between two texels it is
-// half a sea in the land's own light (a mark in the normal stood there as a steep slope: dark dashes along the coasts)
+// sunlit share in the lower half (seaPart, litPart; the sky's shader has them alike): halfway between two texels it
+// is half a sea in the land's own light (a mark in the normal stood there as a steep slope: dark dashes along the
+// coasts)
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

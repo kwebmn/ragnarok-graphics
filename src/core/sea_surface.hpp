@@ -12,9 +12,9 @@
 
 namespace uagfx::seasurface {
 
-// a corner of our grid where a map's own water ends by the sea past the edges, that water's level there (lifted, up is
-// -y); `sea`: a sea's map (nearring::seaMap) - the surface is held there; another's (a river's mouth, a lake by the
-// edge) only where it lies within kMeets of the surface the seas give, the whole of a shore met so in one place:
+// a corner of our grid where a map's own water ends by the sea past the edges, that water's level there (lifted, up
+// is -y); `sea`: a sea's map (nearring::seaMap) - the surface is held there; another's (a river's mouth, a lake by
+// the edge) only where it lies within kMeets of the surface the seas give, the whole of a shore met so in one place:
 // further off its shore is the land's
 struct End {
     int x = 0, y = 0;

@@ -863,9 +863,9 @@ TEST(own_ground_a_way_meets_the_sea_past_the_land) {
     CHECK(own_ground::meetsSea(b, eye, 60.0f, half, lower));
 }
 
-// 3.0.27-beta.58 (F119: the sea past the edges goes over to the waters it meets - yuno_fild07's 220 over our lake, 14 of
-// 161 maps' as level as ours to its end): its level at the end of its frame by the way one looks, for the night and the
-// mist over it past its bed; by our own water's one level a band of it by the horizon was taken for the sky
+// 3.0.27-beta.58 (F119: the sea past the edges goes over to the waters it meets - yuno_fild07's 220 over our lake, 14
+// of 161 maps' as level as ours to its end): its level at the end of its frame by the way one looks, for the night
+// and the mist over it past its bed; by our own water's one level a band of it by the horizon was taken for the sky
 TEST(own_ground_the_seas_level_at_its_end_by_the_way) {
     // a sheet 8000 by 8400 in tiles of 400, its level 20 at its east end and 130 at its west one
     const auto levelAt = [](float x) { return 75.0f - 55.0f * x / 4000.0f; };

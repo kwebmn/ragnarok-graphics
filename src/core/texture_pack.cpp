@@ -164,8 +164,8 @@ bool centralDirectoryOf(uint64_t size, const ReadAt& read, std::vector<Found>& o
             error = "a broken central directory entry";
             return false;
         }
-        e.name.assign(reinterpret_cast<const char*>(&cd[p + 46]), nameLen);
-        zip64Values(&cd[p + 46 + nameLen], extraLen, e.size, e.compressed, e.header);
+        e.name.assign(reinterpret_cast<const char*>(cd.data() + p + 46), nameLen);
+        zip64Values(cd.data() + p + 46 + nameLen, extraLen, e.size, e.compressed, e.header);
         out.push_back(std::move(e));
         p = extraEnd + commentLen;
     }
@@ -540,9 +540,9 @@ bool countOf(const std::string& path, Counted& out, std::string& error) {
             error = "a broken central directory entry";
             return false;
         }
-        if (nameLen != indexLen || std::memcmp(&cd[p + 46], kIndexName, indexLen) != 0) ++found;
+        if (nameLen != indexLen || std::memcmp(cd.data() + p + 46, kIndexName, indexLen) != 0) ++found;
         uint64_t size = get32(&cd[p + 24]), compressed = get32(&cd[p + 20]), header = get32(&cd[p + 42]);
-        zip64Values(&cd[p + 46 + nameLen], extraLen, size, compressed, header);
+        zip64Values(cd.data() + p + 46 + nameLen, extraLen, size, compressed, header);
         const uint64_t held = 30 + nameLen + compressed;
         used += held;
         end = std::max(end, header + held);

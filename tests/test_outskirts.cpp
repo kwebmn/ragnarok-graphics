@@ -3482,9 +3482,9 @@ TEST(outskirts_the_shore_beside_quads_drawn_cell_by_cell) {
     }
 }
 
-// 3.0.27-beta.58 (F119; ayothaya's south east on TestHD 23.12: between the next map's river at 130 and our sea at 20 a
-// black wall of water; louyang: the sea 107 over lou_fild01's own). A map of ours, dry at -20 with a fountain at 0, in
-// a sea; a neighbour east of it (x 60-119, y -40 to 59), the next map's sea far west (x -200 to -101) at 20
+// 3.0.27-beta.58 (F119; ayothaya's south east on TestHD 23.12: between the next map's river at 130 and our sea at 20
+// a black wall of water; louyang: the sea 107 over lou_fild01's own). A map of ours, dry at -20 with a fountain at 0,
+// in a sea; a neighbour east of it (x 60-119, y -40 to 59), the next map's sea far west (x -200 to -101) at 20
 namespace {
 
 struct SeaRing {
@@ -3591,7 +3591,8 @@ TEST(outskirts_the_sea_goes_from_one_seas_level_to_anothers) {
             if (!std::isnan(at(x, y + 1))) steepest = std::max(steepest, std::fabs(at(x, y + 1) - at(x, y)));
             const bool byOurs = x > -30 && x < 46 && y > -30 && y < 46;  // our dry edge's bank
             // (3.0.27-beta.58: by the neighbour's very edge too - its bed no higher there than its water)
-            if (!byOurs && y % 7 == 0 && (x % 7 == 0 || x == 57 || x == 59)) over += land(x, y) < at(x, y) + 4.0f ? 1 : 0;
+            if (!byOurs && y % 7 == 0 && (x % 7 == 0 || x == 57 || x == 59))
+                over += land(x, y) < at(x, y) + 4.0f ? 1 : 0;
         }
     CHECK(steepest < 2.0f);
     CHECK_EQ(over, 0);
@@ -3628,8 +3629,8 @@ TEST(outskirts_a_bank_between_a_low_river_and_the_sea) {
     CHECK(std::fabs(at(59, 50) - 20.0f) < 1.0f);  // by its dry edge 42 cells on: the sea
 }
 
-// dry land by its edge a little lower than the sea (10 of its 20, y 0-7; Alberta's north: 2-6 lower, eleven corners of
-// it, a tongue of grass 30 cells out into the sea): the sea comes down to it, no bank between them
+// dry land by its edge a little lower than the sea (10 of its 20, y 0-7; Alberta's north: 2-6 lower, eleven corners
+// of it, a tongue of grass 30 cells out into the sea): the sea comes down to it, no bank between them
 TEST(outskirts_the_sea_comes_down_to_a_low_shore) {
     SeaRing s;
     const auto low = [](int x, int y) { return x < 100 && y >= 0 && y < 8; };
@@ -3651,9 +3652,10 @@ TEST(outskirts_the_sea_comes_down_to_a_low_shore) {
     CHECK_EQ(dry, 0);  // its bed under it all the way out
 }
 
-// low ground round our map and the neighbour's no sea reaches - the next map's lies past a ridge, 80 over it or 10: no
-// sheet in the hollow, no bank along its edges nor a shore, the ground as if there were no sea (ra_fild09's south: a dam
-// 180 high straight along the whole edge, a strip of the sea behind it, the sea itself 100 cells on past the hills)
+// low ground round our map and the neighbour's no sea reaches - the next map's lies past a ridge, 80 over it or 10:
+// no sheet in the hollow, no bank along its edges nor a shore, the ground as if there were no sea (ra_fild09's south:
+// a dam 180 high straight along the whole edge, a strip of the sea behind it, the sea itself 100 cells on past the
+// hills)
 TEST(outskirts_no_sea_in_a_hollow_it_never_reaches) {
     for (const float level : {-100.0f, -30.0f}) {
         SeaRing s;
@@ -3687,9 +3689,9 @@ TEST(outskirts_no_sea_in_a_hollow_it_never_reaches) {
     }
 }
 
-// a river 28 under the sea, a shore 8 under it past its one end (Izlude's south: pay_fild04's at 70, the sea at 45): come
-// down by the shore the sea is near the river's end alone, the rest of it told too low - a green shoal piled up in the
-// sea before it (54 at 57.7). One water, met whole
+// a river 28 under the sea, a shore 8 under it past its one end (Izlude's south: pay_fild04's at 70, the sea at 45):
+// come down by the shore the sea is near the river's end alone, the rest of it told too low - a green shoal piled up
+// in the sea before it (54 at 57.7). One water, met whole
 TEST(outskirts_the_sea_meets_a_river_along_the_whole_of_it) {
     SeaRing s;
     const auto river = [](int x, int y) { return x < 100 && y >= -38 && y < 6; };
@@ -3746,9 +3748,9 @@ TEST(outskirts_the_sea_by_our_lids_under_the_water) {
     }
 }
 
-// a neighbour's lake by land that is lower than the sea and so under it (glast_01's south west corner looking out: a thin
-// green line under the water along the whole edge, its moat's level and the sea's one): the land under the sheet not
-// eased up to the lake's surface, wherever the hole's sea begins
+// a neighbour's lake by land that is lower than the sea and so under it (glast_01's south west corner looking out: a
+// thin green line under the water along the whole edge, its moat's level and the sea's one): the land under the sheet
+// not eased up to the lake's surface, wherever the hole's sea begins
 TEST(outskirts_no_ridge_between_two_waters_of_one_level) {
     SeaRing s;
     s.shown = [](int, int) { return 20.0f; };
@@ -3800,7 +3802,8 @@ TEST(outskirts_the_bed_goes_on_from_a_deeper_lakes) {
 }
 
 // land going slowly down under the sea along the edge of that lake (prt_fild03's south: the shore in scallops a cell
-// wide, the bed the lake's 15 deep right from where the land goes under): down to its bed over some cells, not 38 in one
+// wide, the bed the lake's 15 deep right from where the land goes under): down to its bed over some cells, not 38 in
+// one
 TEST(outskirts_the_shore_by_a_deeper_lake_no_stair) {
     SeaRing s;
     s.shown = [](int, int) { return 20.0f; };
@@ -3824,8 +3827,8 @@ TEST(outskirts_the_shore_by_a_deeper_lake_no_stair) {
 }
 
 // our own cells with no ground of the makers' are no water's either: those a neighbour's rectangle lies over
-// (ra_fild08's south rows, under ra_fild12's: the sea past the map, 70 over them, laid a strip of itself two cells wide
-// in the air along the whole edge) and those the near ring lids
+// (ra_fild08's south rows, under ra_fild12's: the sea past the map, 70 over them, laid a strip of itself two cells
+// wide in the air along the whole edge) and those the near ring lids
 TEST(outskirts_no_sea_over_the_rings_cells_within_the_map) {
     SeaRing s;
     s.shown = [](int, int) { return -120.0f; };
@@ -3876,9 +3879,9 @@ TEST(outskirts_the_bank_by_a_low_river_in_dry_light) {
     CHECK(bed > 0 && bed < 90);
 }
 
-// 3.0.27-beta.58 (F126; yuno_fild01 looking east: squares of brown land on the painted horizon right over the drawn sea,
-// the two told by rules of their own): what the land past the edges shows where the sea's sheet ends, by the way one
-// looks at it from the map's middle - the painted horizon goes on from that
+// 3.0.27-beta.58 (F126; yuno_fild01 looking east: squares of brown land on the painted horizon right over the drawn
+// sea, the two told by rules of their own): what the land past the edges shows where the sea's sheet ends, by the way
+// one looks at it from the map's middle - the painted horizon goes on from that
 TEST(outskirts_what_it_shows_where_it_ends) {
     const gnd::Ground g = groundOf();  // 20 over 0, 30 its west edge
     outskirts::Options o;

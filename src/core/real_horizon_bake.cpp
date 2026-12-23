@@ -529,15 +529,16 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
         const worldmap::Tile* tile = worldmap::tileOf(sheet, ask.map);
         const float tileX = float(tile->l) + 0.5f * float(tile->w), tileY = float(tile->t) + 0.5f * float(tile->h);
         constexpr float kPx = kStepPx / (kCellsPerStep * kUnitsPerCell);  // the sheet's pixels a world unit
-        // 3.0.27-beta.58 (yuno_fild01 looking north east to south east, 23.12: a brown band between the end of the drawn
-        // sea, 145 lower out there than our lake, and the painted one): with the near ring in 3D what lies nearer than
-        // where the land drawn so ends is what there is at that end, whichever way one looks - our map's own land and
-        // the land round the next ones are not to be seen there -, down to the lowest row and with it under the strip
-        // (one mean colour of the whole round there: no sea's, no land's)
+        // 3.0.27-beta.58 (yuno_fild01 looking north east to south east, 23.12: a brown band between the end of the
+        // drawn sea, 145 lower out there than our lake, and the painted one): with the near ring in 3D what lies
+        // nearer than where the land drawn so ends is what there is at that end, whichever way one looks - our map's
+        // own land and the land round the next ones are not to be seen there -, down to the lowest row and with it
+        // under the strip (one mean colour of the whole round there: no sea's, no land's)
         const bool in3d = ask.nearCut > 0.0f;
         constexpr float kPast = float(outskirts::kRing) * kCell;  // the land past the edges
         // the widening whole in the strip's lowest row alone, none at that end (moc_fild12's south west, glast_01's
-        // north east: the sea cut off from the land by an upright edge from the one up to the other): a coast going away
+        // north east: the sea cut off from the land by an upright edge from the one up to the other): a coast going
+        // away
         const std::vector<float> seen = seaSeen(ask.end, ours.halfX, ours.halfZ, kPast);
         const float lowest = (ours.seaY - ours.eyeY) / -horizon::kRiseLow;  // what lies in that row this far off
         const auto toEnd = [&](float& x, float& z) {
@@ -560,8 +561,8 @@ bool bake(const worldmap::Sheet& sheet, const BakeAsk& ask, const ReadFile& read
             if (open > 0.0f) open *= nearring::pastMaps(lands, cx, cz);
             return open < 1.0f ? std::max(open, nearring::holeSea(maps, cx, cz)) : open;
         };
-        // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one on from it blue):
-        // the sea past this map's edges in 3D is drawn with its own water's pictures, seen on the map or not
+        // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one on from it
+        // blue): the sea past this map's edges in 3D is drawn with its own water's pictures, seen on the map or not
         if (std::count(seen.begin(), seen.end(), 0.0f)) {
             anySea = true;
             if (ours.kind >= 0) seaKind = ours.kind;

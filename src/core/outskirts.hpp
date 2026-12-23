@@ -78,12 +78,12 @@ struct Options {
     std::function<float(int x, int y)> holeSea;
     bool seaHoles = false;
     // 3.0.27-beta.58 (F119): the near ring's own water at a cell of our grid past the map (its first corner, its next
-    // along x, along y and across: k 0-3) - its surface there, NaN none; `sea`: a sea's map (nearring::seaMap). With it
-    // the sea past the edges goes from the level of each sea it meets to the next one's (core/sea_surface) and never
-    // stands over a lower river or land by its edge: down to one a little lower the sea comes itself, up out of a lower
-    // one a bank goes and over it (kCrestOver, kCrestLeast). The neighbours' ground and the next maps' are their own, the
-    // sea left out there (3.0.24-beta.73: prontera's at 23 over prt_fild07's meadows at 38). None: one level, our
-    // water's, everywhere past the map
+    // along x, along y and across: k 0-3) - its surface there, NaN none; `sea`: a sea's map (nearring::seaMap). With
+    // it the sea past the edges goes from the level of each sea it meets to the next one's (core/sea_surface) and
+    // never stands over a lower river or land by its edge: down to one a little lower the sea comes itself, up out of
+    // a lower one a bank goes and over it (kCrestOver, kCrestLeast). The neighbours' ground and the next maps' are
+    // their own, the sea left out there (3.0.24-beta.73: prontera's at 23 over prt_fild07's meadows at 38). None: one
+    // level, our water's, everywhere past the map
     std::function<float(int x, int y, int k, bool& sea)> ringWater;
     // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», idea 6): the
     // next maps' real ground past the near ring (nearring::FarGround) - at a corner (the map's grid) its FarPoint; the
@@ -93,8 +93,9 @@ struct Options {
     // past it): the ring's own ground at a cell of our grid (its mean height; NaN none there) - the land within
     // kRingEase cells of it eased to it
     std::function<float(int x, int y)> ringHeight;
-    // 3.0.27-beta.58 (F127): the ring's bed at a cell under its own water (its mean height; NaN dry or none) - the land
-    // under the sea's sheet beside it as deep at least, no light patch with straight edges seen through the water
+    // 3.0.27-beta.58 (F127): the ring's bed at a cell under its own water (its mean height; NaN dry or none) - the
+    // land under the sea's sheet beside it as deep at least, no light patch with straight edges seen through the
+    // water
     std::function<float(int x, int y)> ringBed;
     // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon): a plain picture (white) of
     // the atlas's - the land over the next maps (their share 1/2 or more) drawn in it, its vertices' colours their own
@@ -145,9 +146,9 @@ struct Options {
     struct SeaStats* seaStats = nullptr;  // 3.0.27-beta.58: when given, what holds the sea past the edges - for the log
     std::vector<uint8_t>* end = nullptr;  // 3.0.27-beta.58: when given, what the land shows where it ends (kEndWays)
 };
-// 3.0.27-beta.58 (F126): what the land past the edges shows where the sea's sheet ends, Options::ring cells off the map,
-// by the way one looks at it from the map's middle - the first along +x, a quarter of the round on along +y: 1 the sea,
-// 0 land. The painted horizon goes on from it (realhz::BakeAsk::end)
+// 3.0.27-beta.58 (F126): what the land past the edges shows where the sea's sheet ends, Options::ring cells off the
+// map, by the way one looks at it from the map's middle - the first along +x, a quarter of the round on along +y: 1
+// the sea, 0 land. The painted horizon goes on from it (realhz::BakeAsk::end)
 constexpr int kEndWays = 1024;
 // 3.0.27-beta.45: how plain a ground's picture is - whether it may be laid side by side over the land: its large blots
 // (its sixteen parts' mean colours off the whole's, rms in 0-255) and its seam (its opposite edges' colours apart, the
@@ -166,9 +167,9 @@ struct BedStats {
     double light = 0.0;
 };
 // 3.0.27-beta.58 (F119, Options::ringWater): the corners the sea is held at - by the seas it meets, by other waters
-// within seasurface::kMeets of it, by the shores a little lower it comes down to -, its highest and lowest level there
-// (up along -y), the corners of the edges standing further lower (a bank by each); of the land's corners looked at by
-// lower edges those in hollows no sea reaches (the sheet left out there)
+// within seasurface::kMeets of it, by the shores a little lower it comes down to -, its highest and lowest level
+// there (up along -y), the corners of the edges standing further lower (a bank by each); of the land's corners looked
+// at by lower edges those in hollows no sea reaches (the sheet left out there)
 struct SeaStats {
     size_t held = 0, mouths = 0, shores = 0, low = 0, hollows = 0;
     float highest = 0.0f, lowest = 0.0f;

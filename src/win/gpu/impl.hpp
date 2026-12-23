@@ -1959,7 +1959,8 @@ struct Renderer::Impl {
         // from the camera on) - the game's quads of it left out (draw())
         bool oneSea = false;
         bool seaPast = false;  // 3.0.27-beta.51: the sea past the map's edges drawn this picture (the mists over it)
-        // 3.0.27-beta.52: how far out it goes from the map's middle (its frame's x and z), of which ground (its serial);
+        // 3.0.27-beta.52: how far out it goes from the map's middle (its frame's x and z), of which ground (its
+        // serial);
         // 3.0.27-beta.58: and its level there, no longer one with ours
         own_ground::SeaRim seaRim;
         uint32_t seaRimOf = 0;
@@ -2027,8 +2028,8 @@ struct Renderer::Impl {
     own_ground::Bend farBend;
     static constexpr float kBendHorizon = 0.9f;
     own_ground::Bend farBendNow() const;
-    // 3.0.27-beta.58 (F119): the level of the sea past the edges at its end - in the picture's middle, and how much it
-    // differs at its left and its right side (the shaders' seaLevelAt); ours with none drawn
+    // 3.0.27-beta.58 (F119): the level of the sea past the edges at its end - in the picture's middle, and how much
+    // it differs at its left and its right side (the shaders' seaLevelAt); ours with none drawn
     void seaLevelsTo(float out[3]) const;
     void noteOwnGround(const FrameRecord& rec, const DrawCmd& d);
     void flushOwnNotes(LONGLONG* outer);  // 3.0.20-beta.38: the noted ones worked out (outer: the span it is in)

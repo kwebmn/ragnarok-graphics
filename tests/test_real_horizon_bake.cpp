@@ -494,10 +494,11 @@ TEST(real_horizon_bake_the_world_maps_open_sea) {
     for (const float u : {0.1f, 0.4f, 0.5f, 0.6f, 0.75f}) CHECK(land(at(s, u, -0.012f)));
 }
 
-// 3.0.27-beta.58 (yuno_fild01 looking north east to south east: between the end of the drawn sea and the painted one a
-// brown band - the drawn one 145 lower out there than our lake, the strip's lowest rows seen over it): with the near
-// ring in 3D what lies in under the strip's far land is, whichever way one looks, what there is where the land drawn in
-// 3D ends, down to the lowest row, with which the sky pass goes on - no land for a sea there, no one mean of the round
+// 3.0.27-beta.58 (yuno_fild01 looking north east to south east: between the end of the drawn sea and the painted one
+// a brown band - the drawn one 145 lower out there than our lake, the strip's lowest rows seen over it): with the
+// near ring in 3D what lies in under the strip's far land is, whichever way one looks, what there is where the land
+// drawn in 3D ends, down to the lowest row, with which the sky pass goes on - no land for a sea there, no one mean of
+// the round
 TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
     World w = world();
     // alb2trea's tile, the open sea east and south of it; a land's map on it east, two on the mainland west
@@ -532,7 +533,8 @@ TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
     }
     CHECK(coasts == 2 || coasts == 4);
     CHECK_EQ(stripes, 0);
-    // told what the 3D shows there (outskirts::Options::end), that: the sea north alone, whatever the maps round it are
+    // told what the 3D shows there (outskirts::Options::end), that: the sea north alone, whatever the maps round it
+    // are
     a.end.assign(1024, 0);
     std::fill(a.end.begin() + 200, a.end.begin() + 312, uint8_t(1));
     CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
@@ -544,9 +546,9 @@ TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
         }
     }
     CHECK(sea(at(s, 0.0f, -0.006f)));  // past it as before
-    // 3.0.27-beta.58 (moc_fild12's south west, glast_01's north east: the sea cut off from the land by an upright edge
-    // from the drawn land's end up to the far land): its coast goes away slanting - where the 3D has it at the far end
-    // of those rows, out to where it is seen from the map's far corner in the lowest one
+    // 3.0.27-beta.58 (moc_fild12's south west, glast_01's north east: the sea cut off from the land by an upright
+    // edge from the drawn land's end up to the far land): its coast goes away slanting - where the 3D has it at the
+    // far end of those rows, out to where it is seen from the map's far corner in the lowest one
     const auto coastAt = [&](float rise) {
         for (int x = s.w / 4; x > 0; --x)
             if (!marked(at(s, (float(x) + 0.5f) / float(s.w), rise))) return float(x) / float(s.w);
@@ -600,8 +602,8 @@ TEST(real_horizon_bake_the_waters_own_colour) {
     w.sheet.world = {{"here", 116, 58, 58, 58}, {"east_fild01", 174, 58, 58, 58}};
     CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
     CHECK(near(at(s, 0.0f, -0.006f), 23, 10, 4));
-    // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one past it blue): with the
-    // sea drawn in 3D past that dry map's edges its own water's - the one that sea is drawn with
+    // 3.0.27-beta.58 (yuno_fild09: a line along the horizon, the drawn sea grey, the painted one past it blue): with
+    // the sea drawn in 3D past that dry map's edges its own water's - the one that sea is drawn with
     BakeAsk a = askOf();
     a.nearCut = 2300.0f;
     a.end.assign(1024, 0);
