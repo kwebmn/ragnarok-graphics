@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.27-beta.59 — what's new · 2026-12-24
+
+- 3D view: the neighbouring maps now lie at the height of the roads that lead to them from your map. There are fewer steps and steep slopes along the maps' edges, and the castle's bridge south-east of `yuno_fild07` leans much less.
+- 3D view: the straight bars of sand in the sea are gone (by Hugel and `hu_fild06`), and the next maps' trees and bushes no longer grow right out of the water.
+- 3D view: shores past the map's edge go down into the water smoothly: the right-angled steps are almost gone, and so are the black dashes along the edge (`ve_fild07`, `mjolnir_01`).
+- 3D view: the next maps' rivers flow into the sea. Before, some of them ended over it as a plate of water (south-east of `yuno_fild11`).
+- 3D view: the thin light slits along the far edge of the neighbouring maps are closed.
+- Rain: the far land and sea grow dark together with the near ones. Before, a straight border crossed them.
+- Horizon: the drawn sea has the same tone as the near one, in the morning mist too.
+
 # uaRO Graphics 3.0.27-beta.58 — what's new · 2026-12-23
 
 - 3D view: the sea past the map's edge now meets the rivers, lakes and seas of the next maps each at its own level. Before, black walls and straight dams stood in the water there (by ayothaya, Alberta, Juno and Rachel), and the sea lay over the low shores of the next maps. From the ship, Alberta's docks now stand over the water.
