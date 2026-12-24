@@ -1,6 +1,7 @@
 #include "core/near_ring.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -2024,16 +2025,88 @@ void recolour(gnd::Ground& g, size_t cell, uint32_t colour, Recoloured& made) {
 
 namespace {
 
+// The healed cells' heights (`state`'s: 0 the real ground, 2 a healed one), a wave a cell at a time from the ground
+// beside them. A corner: the real and laid ground's round it; with none, the mean of what the ground beside this
+// wave's cells round it has at its own corner nearest to the point - 3.0.27-beta.18 (moc_fild10's east edge in the 3D
+// view: spikes along the gully's rims, cracks up to 16 between two healed cells): one cell's alone before, the next
+// row's another. One height for every healed cell round a grid point - the next waves' means of it keep it
+// 3.0.27-beta.62 (F153): at that ground's corner, the edge's - its middle's before, a crest or a ditch all along the
+// edge of a slope. And after the pictures, by all the ground beside them but the pits: a picture comes round a
+// blackened one from farther off (odin_tem02's north: the sea's bed by the edge, its picture the bank's 16 cells
+// off - at the bank's height too it was a slab over the water)
+void layHealed(gnd::Ground& g, const std::vector<int8_t>& state, const outskirts::Options* o) {
+    const int w = g.width, h = g.height;
+    const size_t n = size_t(w) * size_t(h);
+    static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    std::vector<uint8_t> lies(n, 0), on(n, 0);  // the ground a wave comes from; the wave's own cells
+    std::vector<size_t> left, now, later;
+    for (size_t i = 0; i < n; ++i) {
+        lies[i] = state[i] == 0 && !(o && outskirts::pitCell(*o, i)) ? 1 : 0;
+        if (state[i] == 2) left.push_back(i);
+    }
+    const auto eachBeside = [&](size_t i, const auto& give) {  // the ground beside a cell
+        const int x = int(i % size_t(w)), y = int(i / size_t(w));
+        for (const auto& d : kWays) {
+            const int sx = x + d[0], sy = y + d[1];
+            if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+            if (const size_t s = size_t(sy) * size_t(w) + size_t(sx); lies[s]) give(s, sx, sy);
+        }
+    };
+    std::vector<std::array<float, 4>> lids;
+    for (bool pits = false; !left.empty(); left.swap(later)) {
+        now.clear(), later.clear();
+        for (const size_t i : left) {
+            bool beside = false;
+            eachBeside(i, [&](size_t, int, int) { beside = true; });
+            (beside ? now : later).push_back(i);
+        }
+        if (now.empty()) {  // by a pit alone
+            if (pits) break;
+            pits = true;
+            for (size_t i = 0; i < n; ++i) lies[i] = lies[i] || state[i] == 0 ? 1 : 0;
+            continue;
+        }
+        for (const size_t i : now) on[i] = 1;
+        lids.assign(now.size(), {});
+        for (size_t e = 0; e < now.size(); ++e) {
+            const int x = int(now[e] % size_t(w)), y = int(now[e] / size_t(w));
+            for (int k = 0; k < 4; ++k) {
+                const int gx = x + (k & 1), gy = y + (k >> 1);
+                float sum = 0.0f, waveSum = 0.0f;
+                int count = 0, waveCount = 0;
+                for (int cy = gy - 1; cy <= gy; ++cy)
+                    for (int cx = gx - 1; cx <= gx; ++cx) {
+                        if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+                        const size_t a = size_t(cy) * size_t(w) + size_t(cx);
+                        const float own = g.cells[a].h[(gx - cx) | ((gy - cy) << 1)];
+                        if (state[a] == 0 || lies[a]) {
+                            sum += own, ++count;
+                        } else if (on[a]) {
+                            eachBeside(a, [&](size_t s, int sx, int sy) {
+                                const int corner = std::clamp(gx - sx, 0, 1) | (std::clamp(gy - sy, 0, 1) << 1);
+                                waveSum += g.cells[s].h[corner], ++waveCount;
+                            });
+                        }
+                    }
+                // its own cell's at least
+                lids[e][size_t(k)] = count ? sum / float(count) : waveSum / float(waveCount);
+            }
+        }
+        for (size_t e = 0; e < now.size(); ++e) {  // the wave's own corners taken from before it alone
+            std::copy(lids[e].begin(), lids[e].end(), g.cells[now[e]].h);
+            lies[now[e]] = 1, on[now[e]] = 0;
+        }
+    }
+}
+
 // the cells `waiting` takes given the real ground's surface beside them, a wave a cell at a time (healFiller's note)
 size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vector<uint8_t>* healed,
-                 const outskirts::Options* o = nullptr, const std::vector<uint8_t>* level = nullptr) {
+                 const outskirts::Options* o = nullptr) {
     const int w = g.width, h = g.height;
     const size_t n = size_t(w) * size_t(h);
     // a cell's state: -1 no top, 0 the real ground, 1 a filler's waiting, 2 healed
     std::vector<int8_t> state(n, -1);
     for (size_t i = 0; i < n; ++i) state[i] = waiting[i] ? 1 : g.cells[i].top >= 0 ? 0 : -1;
-    // 3.0.27-beta.18: a wave's cell's source's mean (NaN: none yet; once healed the cell is ground round its corners)
-    std::vector<float> sourceMean(n, std::nanf(""));
     static const int kWays[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
     // a real picture's surface to take: not the wet filler's, nor one blackened by its colour
     const auto pictured = [&](size_t s) {
@@ -2105,7 +2178,6 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
     size_t made = 0;
     struct Heal {
         size_t cell, from;
-        float lid[4];
     };
     std::vector<Heal> wave;
     for (int step = 0; step < kHealReach; ++step) {
@@ -2130,51 +2202,21 @@ size_t healCells(gnd::Ground& g, const std::vector<uint8_t>& waiting, std::vecto
                 }
             }
             if (from == n && !comes[i]) from = anyFrom;
-            if (from == n) continue;
-            const size_t by = level && i < level->size() && (*level)[i] ? i : from;  // 3.0.27-beta.59: takeRamps
-            float mean = 0.0f;
-            for (int k = 0; k < 4; ++k) mean += g.cells[by].h[k] * 0.25f;
-            sourceMean[i] = mean;
-            wave.push_back(Heal{i, from, {0, 0, 0, 0}});
+            if (from != n) wave.push_back(Heal{i, from});
         }
         if (wave.empty()) break;
-        // a corner: the real and healed ground's round it; with none, the mean of the sources of this wave's cells
-        // round it - 3.0.27-beta.18 (moc_fild10's east edge in the 3D view: spikes along the gully's rims, cracks up
-        // to 16 between two healed cells): its own cell's alone before, the next row's another. One height for every
-        // healed cell round a grid point - the next waves' means of it keep it
-        for (Heal& e : wave) {
-            const int x = int(e.cell % size_t(w)), y = int(e.cell / size_t(w));
-            for (int k = 0; k < 4; ++k) {
-                const int gx = x + (k & 1), gy = y + (k >> 1);
-                float sum = 0.0f, waveSum = 0.0f;
-                int count = 0, waveCount = 0;
-                for (int cy = gy - 1; cy <= gy; ++cy)
-                    for (int cx = gx - 1; cx <= gx; ++cx) {
-                        if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
-                        const size_t a = size_t(cy) * size_t(w) + size_t(cx);
-                        if (state[a] == 0 || state[a] == 2) {
-                            sum += g.cells[a].h[(gx - cx) | ((gy - cy) << 1)];
-                            ++count;
-                        } else if (!std::isnan(sourceMean[a])) {
-                            waveSum += sourceMean[a];
-                            ++waveCount;
-                        }
-                    }
-                e.lid[k] = count ? sum / float(count) : waveSum / float(waveCount);  // its own cell one at least
-            }
-        }
-        for (const Heal& e : wave) {  // the wave's own corners taken from before it alone
+        for (const Heal& e : wave) {
             gnd::Cell& c = g.cells[e.cell];
             c.top = g.cells[pictureOf(e.from)].top;
             // 3.0.24-beta.88 (R-B5URTU's left: a dark fin in payon's river): no walls of its own - the filler's stood
             // from its new height to its neighbour's
             c.front = c.right = -1;
-            std::copy(e.lid, e.lid + 4, c.h);
             state[e.cell] = 2;
             if (healed) (*healed)[e.cell] = 1;
             ++made;
         }
     }
+    layHealed(g, state, o);
     return made;
 }
 
@@ -2274,21 +2316,18 @@ size_t lightDimmed(gnd::Ground& g, std::vector<uint8_t>& dim, const std::vector<
 // height on cells going down kRampStep at the least each, kRampMost of them at the most, to a bed kRampFoot under the
 // water at the least, and kRampPast cells more under it. kRampRun such lines side by side (a rock by the edge, a
 // shore's end: a few), on a sea's map. Of the 731 maps this one alone: 1474 cells, none walked on, no model on one.
-// On another (Umbala's corner lake) the land goes on past the frame: its cells keep their own height (`level`, 1
-// each) where the ground beside them goes down under the water; laid down to it they were a ditch a cell wide and 42
-// long between the lake's shore and the land
+// On another (Umbala's corner lake) the land goes on past the frame: only the frame waits, at the ground's edge
+// (layHealed; laid down to the bed beside it, it was a ditch a cell wide and 42 long between the shore and the land)
 constexpr float kRampOver = 5.0f, kRampStep = 1.0f, kRampFoot = 5.0f, kRampLevel = 0.5f;
 constexpr int kRampMost = 6, kRampPast = 4, kRampRun = 8;
-void takeRamps(const gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>& waiting,
-               std::vector<uint8_t>& level) {
+void takeRamps(const gnd::Ground& g, const outskirts::Options& o, std::vector<uint8_t>& waiting) {
     if (!o.water) return;
     const int w = g.width, h = g.height;
     struct Line {
         int in = 0, past = 0;  // the ramp's first cell and the one past its last (0: no ramp)
-        bool shore = false;    // the ground beside the frame goes down from it under the water
     };
-    std::vector<uint8_t> taken = waiting, shores(waiting.size(), 0);
-    size_t ramps = 0, shore = 0;  // their cells
+    std::vector<uint8_t> taken = waiting;
+    size_t ramps = 0;  // their cells
     for (int side = 0; side < 4; ++side) {  // south, north, west, east
         const bool alongX = side < 2, far = (side & 1) != 0;
         const int len = alongX ? w : h, deep = alongX ? h : w;
@@ -2321,7 +2360,6 @@ void takeRamps(const gnd::Ground& g, const outskirts::Options& o, std::vector<ui
                 const float outer = sideOf(i, false), inner = sideOf(i, true);
                 if (g.cells[i].top < 0 || std::fabs(outer - at) > kRampLevel || inner < outer + kRampStep) break;
                 at = inner;
-                if (past == l.in) l.shore = 0.5f * (outer + inner) > o.waterLevel;
             }
             bool foot = past > l.in && past - l.in <= kRampMost && past + kRampPast <= deep &&
                         at >= o.waterLevel + kRampFoot;
@@ -2334,33 +2372,21 @@ void takeRamps(const gnd::Ground& g, const outskirts::Options& o, std::vector<ui
         };
         std::vector<Line> lines;
         for (int line = 0; line < len; ++line) lines.push_back(lineOf(line));
-        const auto eachRun = [&](const auto& is, const auto& take) {
-            for (size_t from = 0, to = 0; from < lines.size(); from = to + 1) {
-                for (to = from; to < lines.size() && is(lines[to]);) ++to;
-                if (to < from + size_t(kRampRun)) continue;
-                for (size_t k = from; k < to; ++k) take(int(k), lines[k]);
-            }
-        };
-        eachRun([](const Line& l) { return l.past > 0; },
-                [&](int line, const Line& l) {
-                    for (int in = l.in; in < l.past; ++in) taken[cellAt(line, in)] = 1, ++ramps;
-                });
-        eachRun([](const Line& l) { return l.shore; },
-                [&](int line, const Line& l) {
-                    for (int in = 0; in < l.in; ++in) shores[cellAt(line, in)] = 1, ++shore;
-                });
+        for (size_t from = 0, to = 0; from < lines.size(); from = to + 1) {
+            for (to = from; to < lines.size() && lines[to].past > 0;) ++to;
+            if (to < from + size_t(kRampRun)) continue;
+            for (size_t k = from; k < to; ++k)
+                for (int in = lines[k].in; in < lines[k].past; ++in) taken[cellAt(int(k), in)] = 1, ++ramps;
+        }
     }
-    if (ramps == 0 && shore == 0) return;
-    for (int y = 1; ramps > 0 && y + 1 < h; ++y)  // where two sides' ramps meet: the cell left between them
+    if (ramps == 0) return;
+    for (int y = 1; y + 1 < h; ++y)  // where two sides' ramps meet: the cell left between them
         for (int x = 1; x + 1 < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             if (g.cells[i].top >= 0 && taken[i - 1] && taken[i + 1] && taken[i - size_t(w)] && taken[i + size_t(w)])
                 taken[i] = 1;
         }
-    if (seaByEdge(g, o.waterLevel, taken))
-        waiting.swap(taken);
-    else if (shore > 0)
-        level.swap(shores);
+    if (seaByEdge(g, o.waterLevel, taken)) waiting.swap(taken);
 }
 
 }  // namespace
@@ -2399,9 +2425,9 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
             any = any || waiting[i];
         }
     off += lightDimmed(g, dim, waiting, healed);
-    std::vector<uint8_t> level;  // 3.0.27-beta.59: the frame's cells that keep their own height
-    if (any) takeRamps(g, o, waiting, level);
-    return off + (any ? healCells(g, waiting, healed, &o, &level) : 0);
+    if (!any) return off;
+    takeRamps(g, o, waiting);
+    return off + healCells(g, waiting, healed, &o);
 }
 
 std::vector<uint8_t> leftFiller(const gnd::Ground& healed, const outskirts::Options& o) {

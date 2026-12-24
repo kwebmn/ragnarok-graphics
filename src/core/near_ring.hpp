@@ -292,9 +292,9 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // 3.0.24-beta.62 (the near ring's seams): the makers' filler round a ground (outskirts::fillerCell - a dry top of
 // BLACK.BMP or BACKSIDE.BMP; of 50 maps looked at, 300-1000 cells round each field, most 30-120 units under the
 // ground, level with it in geffen and morocc, now and then over it) given the nearest real cell's surface out to
-// kHealReach cells, a wave a cell at a time: each corner the real (or healed) corners' height there, else its
-// source's mean.
-// `healed` (when given): g's cells, 1 a healed one. The cells healed
+// kHealReach cells, a wave a cell at a time; then their heights the same way from the ground nearest to each,
+// whatever picture came (3.0.27-beta.62): each corner the real (or laid) ground's there, else that ground's nearest
+// one. `healed` (when given): g's cells, 1 a healed one. The cells healed
 // 3.0.24-beta.73 (R-RSEB5W; the census: raised rims on 92 maps): a neighbour's at the real ground's height alone, a
 // filler over it (izlude's band at the editor's 0, 45 over its sea) laid down to it; 3.0.25-beta.30 (hugel's rim):
 // ours too - the faces over it of our own ground left out (healOurBand), no ridge over the black left to hide
