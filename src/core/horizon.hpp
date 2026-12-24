@@ -37,9 +37,13 @@ Climate climateOf(const std::string& region);
 constexpr float kOceanRim = 0.5f;
 std::string climateRegion(const std::string& map, const std::string& lookRegion, bool seaRound = false);
 
-// The strip: the full circle wide, «rise» (the sine of the elevation, as the sky's skyAlong uses it) from kRiseLow at
-// the bottom row to kRiseHigh at the top
-constexpr float kRiseLow = -0.05f, kRiseHigh = 0.35f;
+// The strip: the full circle wide, «rise» (the sine of the elevation, as the sky's skyAlong uses it) from kRiseHigh at
+// the top row to kRiseLow, kRowsOver of the rows down. 3.0.27-beta.59 (ve_fild05's south east, ve_fild06's south west:
+// the land drawn in 3D ends up to 460 lower than the ground under the eye, 60 pixels under the strip's last row - which
+// the sky goes on with straight down: the far sea cut off from the land by upright edges): from there on to kRiseEnd at
+// the bottom, in taller rows - as low as that end is seen from anywhere on the 180 maps (-0.155)
+constexpr float kRiseHigh = 0.35f, kRiseLow = -0.05f, kRiseEnd = -0.16f;
+constexpr float kRowsOver = 6.0f / 7.0f;
 struct Level {
     int width = 0, height = 0;  // the strip's texels
     int steps = 0;              // the ray's steps at most

@@ -773,7 +773,7 @@ std::vector<float> seaSeen(const std::vector<uint8_t>& end, float halfX, float h
     const int least = int(std::lround(kMouthMost * float(n)));
     const float off = std::hypot(halfX, halfZ) / (std::min(halfX, halfZ) + past);
     const float most = std::asin(std::min(off, 0.99f)) / 6.2831853f * float(n);
-    constexpr float kNever = 2.0f;
+    constexpr float kNever = 100.0f;
     std::vector<float> out(size_t(n), kNever);
     for (int k = 0; k < n;) {
         if (!end[size_t((first + k) % n)]) {
@@ -783,11 +783,12 @@ std::vector<float> seaSeen(const std::vector<uint8_t>& end, float halfX, float h
         const int from = k;
         while (k < n && end[size_t((first + k) % n)]) ++k;
         if (k - from <= least) continue;
+        const float whole = std::max(std::min(most, 2.0f * float(k - from)), 1.0f);  // a narrow run's the less
         for (int i = 0; i < n; ++i) {
             const int off0 = ((from - i) % n + n) % n, off1 = ((i - k + 1) % n + n) % n;  // ways on to it, ways back
             const bool in = i >= from && i < k;
             float& to = out[size_t((first + i) % n)];
-            to = std::min(to, in ? 0.0f : std::min(kNever, float(std::min(off0, off1)) / std::max(most, 1.0f)));
+            to = std::min(to, in ? 0.0f : float(std::min(off0, off1)) / whole);
         }
     }
     return out;

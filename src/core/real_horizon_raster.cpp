@@ -182,9 +182,10 @@ void finish(Strip& s) {
     s.cover.shrink_to_fit();
 }
 
-void evenLastRow(Strip& s) {
+void evenLowRows(Strip& s) {
     if (s.w <= 0 || s.h <= 0 || s.land.size() < size_t(s.w) * size_t(s.h) * 4) return;
-    const size_t row = size_t(s.h - 1) * size_t(s.w) * 4;
+    const int last = std::clamp(int(std::lround(horizon::kRowsOver * float(s.h))) - 1, 0, s.h - 1);
+    const size_t row = size_t(last) * size_t(s.w) * 4;
     double sum[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     for (size_t x = 0; x < size_t(s.w); ++x)
         for (int k = 0; k < 4; ++k) {
@@ -193,7 +194,7 @@ void evenLastRow(Strip& s) {
         }
     uint8_t even[8];
     for (int k = 0; k < 8; ++k) even[k] = uint8_t(std::lround(sum[k] / double(s.w)));
-    for (size_t x = 0; x < size_t(s.w); ++x)
+    for (size_t x = 0; x < size_t(s.w) * size_t(s.h - last); ++x)
         for (int k = 0; k < 4; ++k) {
             s.land[row + x * 4 + size_t(k)] = even[k];
             s.light[row + x * 4 + size_t(k)] = even[4 + k];

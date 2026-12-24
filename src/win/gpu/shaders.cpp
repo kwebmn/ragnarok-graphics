@@ -1572,7 +1572,13 @@ float3 skyRanges(float3 sky, float3 dir, float3 horizon, float night, uint kind)
 // 3.0.24-beta.58 (the owner 28.11: «горизонт немного слабый ... надо решение которое было бы быстрое и красивое»): the
 // strip made on the CPU (win/gpu/horizon_baker: the map's real neighbours, core/real_horizon_*) - the card's bake
 // (horizon_bake_ps, its ray-marched climate) gone with its 73 s compile
-static const float hzRiseLow = -0.05, hzRiseHigh = 0.35;
+// the strip's rows (core horizon::rowOfRise): 3.0.27-beta.59 - a seventh of them under hzRiseLow, down to hzRiseEnd
+static const float hzRiseHigh = 0.35, hzRiseLow = -0.05, hzRiseEnd = -0.16, hzRowsOver = 6.0 / 7.0;
+float hzRowOfRise(float rise) {
+    float over = (hzRiseHigh - rise) / (hzRiseHigh - hzRiseLow) * hzRowsOver;
+    float under = hzRowsOver + (hzRiseLow - rise) / (hzRiseLow - hzRiseEnd) * (1.0 - hzRowsOver);
+    return rise >= hzRiseLow ? over : under;
+}
 float hzSmooth(float a, float b, float x) {
     float t = saturate((x - a) / (b - a));
     return t * t * (3.0 - 2.0 * t);
@@ -1684,7 +1690,7 @@ float3 skyZenith(float night, float winter) {
 float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves,
                    float dip, float winter, float3 mirrored, float seaShare) {
     float rise = -dir.y + dip;
-    float v = (hzRiseHigh - rise) / (hzRiseHigh - hzRiseLow);
+    float v = hzRowOfRise(rise);
     if (fade <= 0.0 || v < 0.0) return sky;
     // 3.0.24-beta.59 (the owner on beta.58: «какая-то дымка, туман всю картину портит»; R-3G7PXB): under the strip its
     // lowest row's land goes on - the far ground of the map hazes into the land beyond, not into the sky's white

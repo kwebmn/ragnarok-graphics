@@ -163,7 +163,8 @@ void toDrawnEnd(float halfX, float halfZ, float& x, float& z);
 // the map's middle: `end` (outskirts::Options::end's, any number of ways round), its runs of sea narrower than
 // kMouthMost of the round left out, widened each way by how far a place `past` units off the map's edge can stand to
 // the side of that way from the map's corner (its half sizes). By the way: 0 the sea itself, up to 1 how much of that
-// widening it takes for the sea to reach it, over 1 none
+// widening it takes for the sea to reach it, over 1 none. 3.0.27-beta.59: on past 1 as many times that widening as it
+// is off (the strip's rows under horizon::kRiseLow); a run no wider than half of the widening widened by as much less
 constexpr float kMouthMost = 1.0f / 90.0f;
 std::vector<float> seaSeen(const std::vector<uint8_t>& end, float halfX, float halfZ, float past);
 // 3.0.27-beta.58: a strip's lowest row alone (`rows` of them, the eye at height eyeY) by where one looks - quads
