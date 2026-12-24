@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.60 — what's new · 2026-12-24
+
+- 3D view, «Shadows of houses and trees»: the shadows on slopes and at the foot of cliffs are soft now. Before, sharp facets and thin dark lines cut them (`gef_fild12`).
+- 3D view, «Shadows of houses and trees»: the far hills and fields have their shadows again. Before, the ground had none at all a few dozen steps away from the camera.
+- 3D view: the next maps' banks go down to the water by themselves, by a slope of rock or grass. Before, a smooth upright wall stood right in the water in places (north-west of `cmd_fild07`).
+
 # uaRO Graphics 3.0.27-beta.59 — what's new · 2026-12-24
 
 - 3D view: the neighbouring maps now lie at the height of the roads that lead to them from your map. There are fewer steps and steep slopes along the maps' edges, and the castle's bridge south-east of `yuno_fild07` leans much less.
