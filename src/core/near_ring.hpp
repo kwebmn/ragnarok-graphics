@@ -611,6 +611,9 @@ size_t paintRisenFiller(Merged& m, const std::vector<float>& levels, const std::
 // Its heights and its painted light its own; not under a water. The cells given
 constexpr int kMouthReach = 8;
 size_t lightMouths(Merged& m, const std::vector<float>& surface = {});
+// a cell's top in another colour: a surface of its own, one for each surface and colour (`made`: those there are)
+using Recoloured = std::map<std::pair<int32_t, uint32_t>, int32_t>;
+void recolour(gnd::Ground& g, size_t cell, uint32_t colour, Recoloured& made);
 // a map hung in the sky by its makers: a fifth of its cells with no ground at least (yuno 29.8 %, gonryun 65.1 %; the
 // rest 6.8 % at most - Prontera's open margin all round, pay_arche's bands 23.6 %) and, the columns and rows by its
 // edges nine tenths open or more taken away, a tenth of the box left open at least (yuno 19.4 %, gonryun 56.3 %; the

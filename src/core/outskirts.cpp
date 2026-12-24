@@ -2773,7 +2773,7 @@ std::vector<uint8_t> makersBorderOf(const gnd::Ground& g) {
         };
         int x = 0, y = 0;
         for (int in = 0; in < std::min(kBlackEdge, across); ++in) {
-            int all = 0, dark = 0, border = 0;
+            int all = 0, dark = 0, darker = 0, border = 0, most = int(kDarkMost);
             for (int q = 0; q < along; ++q) {
                 place(in, q, x, y);
                 const int m = brightestOf(g, x, y);
@@ -2782,19 +2782,27 @@ std::vector<uint8_t> makersBorderOf(const gnd::Ground& g) {
                 if (q < kBlackEdge || q >= along - kBlackEdge) continue;
                 if (black || brightestOf(g, x, y, true) >= 0) ++border;
                 all += g.cells[size_t(y) * size_t(w) + size_t(x)].top >= 0 ? 1 : 0;
-                if (black || m < 0 || m > int(kDarkMost)) continue;
+                if (black || m < 0) continue;
                 int land = -1;
                 for (int k = kBlackEdge; k < kBlackEdge + kBorderLand; ++k) {
                     place(k, q, x, y);
                     land = std::max(land, brightestOf(g, x, y));
                 }
-                dark += 2 * m < land ? 1 : 0;
+                if (2 * m > land) continue;
+                ++dark, most = std::max(most, m);
+                darker += m <= int(kDarkMost) && 2 * m < land ? 1 : 0;
             }
-            if (!dark || float(dark + border) < kBorderLine * float(all)) continue;
+            const auto line = [&](int cells) {
+                return cells && float(cells + border) >= kBorderLine * float(all);
+            };
+            if (!line(dark)) continue;
+            const int black = line(darker) ? int(kDarkMost) : int(kBlackMost);
             for (int q = 0; q < along; ++q) {
                 place(in, q, x, y);
                 const int m = brightestOf(g, x, y);
-                if (m >= 0 && m <= int(kDarkMost)) out[size_t(y) * size_t(w) + size_t(x)] = 1;
+                if (m < 0 || m > most) continue;
+                uint8_t& at = out[size_t(y) * size_t(w) + size_t(x)];
+                if (m <= black || at != 1) at = m <= black ? 1 : kDimmed;
             }
         }
     }
