@@ -371,18 +371,19 @@ TEST(s2c_monster_name_carries_its_hp) {
     std::memcpy(b.data() + 6, "Eggyra", 6);
     std::memcpy(b.data() + 30, "Lv. 24 | HP: 57%", 16);
     std::memcpy(b.data() + 78, "Lv. 24 | HP: 57%", 16);
-    const auto* n = as<EvActorName>(parseS2C(b));
+    auto e = parseS2C(b);
+    const auto* n = as<EvActorName>(e);
     CHECK(n && n->id == 110000001u && n->name == "Eggyra" && n->hp == 57);
     std::memset(b.data() + 30, 0, 24);
     std::memcpy(b.data() + 30, "HP: 300/600", 11);
-    n = as<EvActorName>(parseS2C(b));
+    e = parseS2C(b), n = as<EvActorName>(e);
     CHECK(n && n->hp == 50);
     std::memset(b.data() + 30, 0, 24);
     std::memcpy(b.data() + 30, "My Party", 8);  // a player's party: no HP
-    n = as<EvActorName>(parseS2C(b));
+    e = parseS2C(b), n = as<EvActorName>(e);
     CHECK(n && n->hp == -1);
     Bytes small = pkt(0x0095, 30);
     wr32(small, 2, 5);
-    n = as<EvActorName>(parseS2C(small));
+    e = parseS2C(small), n = as<EvActorName>(e);
     CHECK(n && n->hp == -1);
 }

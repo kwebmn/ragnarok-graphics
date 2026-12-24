@@ -36,7 +36,7 @@ void onGround(const Cell& c, float u, float v, float out[3]) {
     }
 }
 
-int64_t keyOf(int x, int z) { return (int64_t(x) << 32) ^ int64_t(uint32_t(z)); }
+int64_t keyOf(int x, int z) { return int64_t(uint64_t(uint32_t(x)) << 32 | uint32_t(z)); }
 int xOf(int64_t key) { return int(key >> 32); }
 int zOf(int64_t key) { return int(int32_t(uint32_t(key))); }
 

@@ -350,10 +350,10 @@ bool readRecord(WireReader& rd, FrameRecord& r) {
     if (const uint8_t* b = rd.take(n)) r.vertices_.assign(b, b + n);
     if (!count(rd, 2, n)) return fail();
     r.indices_.resize(n);
-    if (const uint8_t* b = rd.take(size_t(n) * 2)) std::memcpy(r.indices_.data(), b, size_t(n) * 2);
+    if (const uint8_t* b = rd.take(size_t(n) * 2); b && n) std::memcpy(r.indices_.data(), b, size_t(n) * 2);
     if (!count(rd, 4, n)) return fail();
     r.pixels_.resize(n);
-    if (const uint8_t* b = rd.take(size_t(n) * 4)) std::memcpy(r.pixels_.data(), b, size_t(n) * 4);
+    if (const uint8_t* b = rd.take(size_t(n) * 4); b && n) std::memcpy(r.pixels_.data(), b, size_t(n) * 4);
     if (!rd.ok()) return fail();
 
     // Consistency: every command names an item that exists, every item stays inside the data it points into.

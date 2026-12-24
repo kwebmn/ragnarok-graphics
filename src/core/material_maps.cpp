@@ -65,7 +65,7 @@ void mapsOf(const uint32_t* argb, int w, int h, const pack::MaterialScales& scal
     const auto luma = [&](int x, int y, int lod) {  // matLuma
         const int at = std::min(lod, have);
         float rgb[3];
-        texel(x << (lod - at), y << (lod - at), at, rgb);
+        texel(x * (1 << (lod - at)), y * (1 << (lod - at)), at, rgb);
         return rgb[0] * 0.299f + rgb[1] * 0.587f + rgb[2] * 0.114f;
     };
     int shift = 0;  // the source's level the material is made from: at most 512 a side

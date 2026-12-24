@@ -80,7 +80,7 @@ bool read(bridge::WireReader& r, Frame& f) {
     const uint8_t* ids = r.take(size_t(n) * sizeof(uint32_t));
     if (!ids) return false;
     f.ids.resize(n);
-    std::memcpy(f.ids.data(), ids, f.ids.size() * sizeof(uint32_t));
+    if (n) std::memcpy(f.ids.data(), ids, f.ids.size() * sizeof(uint32_t));
     for (float& k : f.factors) k = r.f32();
     f.lit = r.u8() != 0;
     const uint32_t moving = r.u32();  // 3.0.20-beta.14
@@ -88,13 +88,13 @@ bool read(bridge::WireReader& r, Frame& f) {
     const uint8_t* movingIds = r.take(size_t(moving) * sizeof(uint32_t));
     if (!movingIds) return false;
     f.moving.resize(moving);
-    std::memcpy(f.moving.data(), movingIds, f.moving.size() * sizeof(uint32_t));
+    if (moving) std::memcpy(f.moving.data(), movingIds, f.moving.size() * sizeof(uint32_t));
     const uint32_t floats = r.u32();
     if (!r.ok() || floats != moving * 12) return false;  // a matrix each
     const uint8_t* m = r.take(size_t(floats) * sizeof(float));
     if (!m) return false;
     f.matrices.resize(floats);
-    std::memcpy(f.matrices.data(), m, f.matrices.size() * sizeof(float));
+    if (floats) std::memcpy(f.matrices.data(), m, f.matrices.size() * sizeof(float));
     f.dump = r.u8() != 0;  // 3.0.20-beta.22
     f.dumpAt[0] = r.f32();
     f.dumpAt[1] = r.f32();
