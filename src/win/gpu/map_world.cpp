@@ -27,6 +27,7 @@
 #include "core/ground_steps.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/near_ring.hpp"
+#include "core/ring_black.hpp"
 #include "core/ring_colour.hpp"
 #include "core/ring_light.hpp"
 #include "core/ring_slopes.hpp"
@@ -1766,6 +1767,31 @@ void MapWorld::loop() {
                                 LOG_INFO("near ring: %s - our ground goes on into the neighbours' chasms, fading out "
                                          "in their black: %zu cells",
                                          name.c_str(), mouths);
+                            // 3.0.27-beta.61 (TestHD 24.12, gef_fild04 looking east: soot on a hillside between
+                            // mjolnir_02 and mjolnir_06): their gorges' black as far as the ring has the gorges
+                            {
+                                const ULONGLONG blackFrom = GetTickCount64();
+                                std::vector<ringblack::Piece> gorges(nearMaps.size());
+                                std::vector<std::vector<uint8_t>> kinds(nearMaps.size());
+                                for (size_t k = 0; k < nearMaps.size(); ++k) {
+                                    const NearMap& nm = nearMaps[k];
+                                    ringblack::Piece& p = gorges[k];
+                                    kinds[k] = ringblack::kindsOf(nm.g, nm.pits);
+                                    p.makers = &nm.makers, p.kinds = &kinds[k];
+                                    p.width = nm.g.width, p.height = nm.g.height, p.lift = nm.lift;
+                                    nearring::firstCellOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, p.x0, p.y0);
+                                    p.x0 += merged->ox, p.y0 += merged->oy;
+                                }
+                                const ringblack::Told told =
+                                    ringblack::lighten(*merged, gorges, ringWaters.surface);
+                                if (told.lightened || told.raised || told.ends)
+                                    LOG_INFO("near ring: %s - the makers' black of the neighbours' gorges the ring "
+                                             "has shallower: %zu cells lighter, %zu of their chasms raised beside "
+                                             "lit ground given its picture; %zu of the dim ends of their maps lit; "
+                                             "%llu ms",
+                                             name.c_str(), told.lightened, told.raised, told.ends,
+                                             static_cast<unsigned long long>(GetTickCount64() - blackFrom));
+                            }
                             if (!betweenMoved.empty()) {  // 3.0.27-beta.19: the models with the seams between them too
                                 if (stitchMoved.size() != betweenMoved.size())
                                     stitchMoved.assign(betweenMoved.size(), 0.0f);
