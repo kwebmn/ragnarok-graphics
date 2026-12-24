@@ -8,6 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.61 (F148, gef_fild04 on TestHD 24.12): the makers' black of a gorge on the ring's raised ground
+        {"no_soot_on_slopes_27b61", "3.0.27-beta.61", "view3d.near_maps",
+         {"No black patches on the slopes between the maps",
+          "Без чорних плям на схилах між картами",
+          "Без чёрных пятен на склонах между картами"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp gef_fild04 339 340, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look east: the slope to the left of the lake is plain rock in a light shade (black "
+          "patches like soot lay on it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild04 339 340, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на схід: схил ліворуч від озера — звичайна скеля з легкою тінню (на ньому "
+          "лежали чорні плями, наче сажа).",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild04 339 340, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на восток: склон слева от озера — обычная скала с лёгкой тенью (на нём "
+          "лежали чёрные пятна, будто сажа)."}},
+        // 3.0.27-beta.61 (F149): the makers' dark lines and bands along the ends of their maps
+        {"no_dark_edges_27b61", "3.0.27-beta.61", "view3d.near_maps",
+         {"No dark strips along the maps' edges",
+          "Без темних смуг уздовж країв карт",
+          "Без тёмных полос вдоль краёв карт"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp ein_fild05 107 152, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look west: the hills go on without a break (a dark strip lay over them like a rope). "
+          "@warp mjolnir_04 59 359, up, look north-west: one lawn (a dark green strip with straight edges lay "
+          "across it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp ein_fild05 107 152, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на захід: пагорби тягнуться без розриву (на них, наче канат, лежала темна "
+          "смуга). @warp mjolnir_04 59 359, угору, подивіться на північний захід: суцільна галявина (упоперек "
+          "лежала темно-зелена смуга з прямими краями).",
+          "3D-режим, «Соседние карты рядом» включены. @warp ein_fild05 107 152, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на запад: холмы идут без разрыва (на них, как канат, лежала тёмная "
+          "полоса). @warp mjolnir_04 59 359, вверх, посмотрите на северо-запад: сплошная лужайка (поперёк лежала "
+          "тёмно-зелёная полоса с прямыми краями)."}},
         // 3.0.27-beta.60 (F147, gef_fild12 on TestHD 24.12): the ground's own shadows by its slopes, not by its facets
         {"soft_slope_shadows_27b60", "3.0.27-beta.60", "view3d.shadows",
          {"Soft shadows at the foot of cliffs",
