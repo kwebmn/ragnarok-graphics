@@ -49,7 +49,8 @@ gnd::Ground gorge(int from, int to, float deep, uint32_t colour = 0xFF000000u) {
     const int32_t dark = surface(g, 0, colour), half = surface(g, 0, 0xFF808080u);
     for (int y = 0; y < kSide; ++y) {
         for (int x = from; x < to; ++x) lay(cell(g, x, y), deep), cell(g, x, y).top = dark;
-        for (const int x : {from - 1, to}) lay(cell(g, x, y), deep * 0.5f), cell(g, x, y).top = half;
+        for (const int x : {from - 1, to})
+            if (x >= 0 && x < kSide) lay(cell(g, x, y), deep * 0.5f), cell(g, x, y).top = half;
     }
     return g;
 }

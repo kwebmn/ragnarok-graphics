@@ -576,7 +576,8 @@ TEST(reference_mobs_list_groups) {
     CHECK(rowWith(split, "Event Copy") == nullptr);
     for (const refpages::Row& r : split.rows) CHECK(r.left.find("Не трапляються") == std::string::npos);
     CHECK(rowWith(refpages::found(more, Lang::Uk, "event copy"), "Event Copy") == nullptr);
-    const refpages::Row* tile = rowWith(refpages::home(more, Lang::Uk), "Монстри");
+    const refpages::Page home = refpages::home(more, Lang::Uk);
+    const refpages::Row* tile = rowWith(home, "Монстри");
     CHECK(tile && tile->right == "2");
     CHECK(!refpages::mob(more, Lang::Uk, 1999, ctx("")).rows.empty());
 }
@@ -1133,8 +1134,8 @@ TEST(reference_pages_things_no_one_can_get_are_not_listed) {
     CHECK(rowWith(refpages::section(ix, Lang::Uk, 100 + 3), "Ghost Thing") == nullptr);
     CHECK(rowWith(refpages::found(ix, Lang::Uk, "ghost"), "Ghost Thing") == nullptr);
     CHECK(rowWith(refpages::found(ix, Lang::Uk, "ghost_thing"), "Ghost Thing") == nullptr);
-    const refpages::Row* before = rowWith(refpages::home(index(), Lang::Uk), "Предмети");
-    const refpages::Row* after = rowWith(refpages::home(ix, Lang::Uk), "Предмети");
+    const refpages::Page was = refpages::home(index(), Lang::Uk), now = refpages::home(ix, Lang::Uk);
+    const refpages::Row *before = rowWith(was, "Предмети"), *after = rowWith(now, "Предмети");
     CHECK(before && after && before->right == after->right);
     CHECK(!refpages::item(ix, Lang::Uk, 7777, ctx("")).rows.empty());
 }
