@@ -915,3 +915,296 @@ TEST(ring_stands_not_on_its_own_ground) {
     t.models.resize(1), t.files.resize(1);
     CHECK(std::isnan(t.changes()[0]));
 }
+
+// 3.0.27-beta.59 (offline, cmd_fild07 looking north-west: nine palms of cmd_fild04's in the open sea): a sea's map's
+// land by its edge is laid on the sea's bed where another map's water lies past it (nearring::sinkBackdrop) - what
+// stood on it goes with it: a model by the half of its foot, a crown by its trunk; a boat by the beach stays
+TEST(ring_stands_on_land_laid_down) {
+    rsm::Model palm, trunk, crown, house, boat;
+    box(palm, -3, -3, 3, 3, 0, -40);
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(crown, -12, -12, 12, 12, 0, -30);
+    box(house, -20, -10, 80, 10, 0, -50);
+    box(boat, -15, -6, 15, 6, 0, -10);
+    Town t(0, 59);  // 60 x 20 cells at 0; its columns 0 .. 11 and 40 .. 59 laid down
+    std::vector<uint8_t> laid(60 * 20, 0);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 60; ++x) laid[size_t(y) * 60 + size_t(x)] = x < 12 || x >= 40;
+    for (int y = 0; y < 20; ++y)  // the beach's water: its bed at 30 there, its level 10
+        for (int x = 0; x < 4; ++x)
+            for (float& v : t.makers[size_t(y) * 60 + size_t(x)]) v = 30.0f;
+    t.put(palm, 6.5f, 0.0f), t.put(palm, 20.5f, 0.0f);
+    t.put(trunk, 11.5f, 0.0f), t.put(crown, 12.3f, -40.0f, kLeaves);  // the trunk on it, its crown over what stays
+    t.put(trunk, 39.5f, 0.0f), t.put(crown, 40.3f, -40.0f, kLeaves);  // the other way about
+    t.put(house, 11.5f, 0.0f), t.models.back().pos[2] = 75.0f;        // its middle on it, its foot off it
+    t.put(boat, 1.5f, 12.0f);                                           // afloat over it
+    t.put(crown, 30.5f, -40.0f, kLeaves);                             // held by nothing, over land that stays
+    t.put(crown, 50.5f, -40.0f, kLeaves);                             // held by nothing over it
+    t.put(palm, 8.5f, 0.0f), t.files.back() = nullptr;               // no file
+    const std::vector<uint8_t> goes =
+        ringstands::onLaid(t.makers, laid, 60, 20, 10.0f, 10.0f, t.models, t.files);
+    CHECK(goes == (std::vector<uint8_t>{1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0}));
+    CHECK(ringstands::onLaid(t.makers, {}, 60, 20, 10.0f, 10.0f, t.models, t.files) == std::vector<uint8_t>(11, 0));
+}
+
+// Izlude's great tree on its bank, seen from Prontera: its trunk sank with the bank, its crown, set on it with a gap
+// of 2, hung over the sea by the arena it brushes against
+TEST(ring_stands_a_crown_goes_with_the_trunk_under_it) {
+    rsm::Model trunk, crown, side, house;
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(crown, -40, -12, 40, 12, 0, -10);
+    box(side, -12, -12, 12, 12, 0, -10);
+    box(house, -20, -10, 20, 10, 0, -60);
+    Town t(0, 59);  // 60 x 20 cells at 0; its columns 0 .. 11 laid down
+    std::vector<uint8_t> laid(60 * 20, 0);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 12; ++x) laid[size_t(y) * 60 + size_t(x)] = 1;
+    t.put(trunk, 9.5f, 0.0f), t.put(crown, 9.5f, -47.0f, kLeaves);     // over the trunk's top, by a house that stays
+    t.put(house, 15.4f, 0.0f);
+    t.put(side, 5.0f, -47.0f, kLeaves), t.put(side, 4.8f, -56.0f, kLeaves);  // held by the crown, by one another
+    t.put(house, 1.0f, 0.0f), t.models.back().pos[2] = 60.0f;          // the other way about, a row further on:
+    t.put(trunk, 14.5f, 0.0f), t.models.back().pos[2] = 60.0f;         // a trunk that stays, its crown by one that goes
+    t.put(crown, 14.0f, -47.0f, kLeaves), t.models.back().pos[2] = 60.0f;
+    t.put(house, 8.0f, 0.0f), t.models.back().pos[2] = 60.0f;
+    const std::vector<uint8_t> goes =
+        ringstands::onLaid(t.makers, laid, 60, 20, 10.0f, std::nanf(""), t.models, t.files);
+    CHECK(goes == (std::vector<uint8_t>{1, 1, 0, 1, 1, 1, 0, 0, 1}));
+}
+
+// what hangs by several at one distance goes with the most of them
+TEST(ring_stands_a_deck_goes_with_the_most_of_its_posts) {
+    rsm::Model post, deck;
+    box(post, -2, -2, 2, 2, 0, -20);
+    box(deck, -42, -4, 42, 4, 0, -4);
+    Town t(0, 59);
+    std::vector<uint8_t> laid(60 * 20, 0);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 12; ++x) laid[size_t(y) * 60 + size_t(x)] = 1;
+    t.put(deck, 10.0f, -12.0f);  // its posts reach up past it
+    for (const float x : {6.5f, 8.5f, 10.5f, 13.5f}) t.put(post, x, 0.0f);
+    t.put(deck, 12.0f, -12.0f), t.models.back().pos[2] = 60.0f;
+    for (const float x : {8.5f, 10.5f, 13.5f, 15.5f}) t.put(post, x, 0.0f), t.models.back().pos[2] = 60.0f;
+    const std::vector<uint8_t> goes =
+        ringstands::onLaid(t.makers, laid, 60, 20, 10.0f, std::nanf(""), t.models, t.files);
+    CHECK(goes == (std::vector<uint8_t>{1, 1, 1, 1, 0, 0, 1, 1, 0, 0}));  // three of four; two of four: it stays
+}
+
+// 3.0.27-beta.59: a town laid by its portal over our field's cells
+namespace {
+
+// a field of ours 40 x 30, flat at 0; a town of 60 x 30, its floor at 0, laid over ours from our column 20 on and
+// lifted by 30 up (-y): its columns 0 .. 19 lie over ours, our ground 30 lower than theirs
+struct Over {
+    gnd::Ground ours = flat(40, 30, 0.0f), g = flat(60, 30, 0.0f);
+    nearring::Merged m;
+    ringslopes::Heights makers;
+    ringstands::Place place;
+    std::vector<float> surface;
+    std::vector<rsw::Model> models;
+    std::vector<const rsm::Model*> files;
+    Over() {
+        m = nearring::merge(ours, {{&g, 60.0f, 0.0f, -30.0f}});
+        makers = ringslopes::heightsOf(g);
+        place.makers = &makers, place.width = 60, place.height = 30, place.zoom = 10.0f;
+        place.x0 = 20, place.y0 = 0, place.index = 0, place.lift = -30.0f;
+    }
+    size_t cell(int x, int y) const { return size_t(y) * size_t(m.g.width) + size_t(20 + x); }
+    // our ground under the town's columns x0 .. x1: from `by` lower at x0's west side to `to` at x1's east one
+    void lower(int x0, int x1, float by, float to) {
+        for (int y = 0; y < 30; ++y)
+            for (int x = x0; x <= x1; ++x)
+                for (int k = 0; k < 4; ++k)
+                    m.g.cells[cell(x, y)].h[k] +=
+                        by + (to - by) * float(x - x0 + (k == 1 || k == 3)) / float(x1 - x0 + 1);
+    }
+    // the ring's water over our cells of the town's columns x0 .. x1, and the town's own level (as made)
+    void flood(int x0, int x1, float level, float theirs) {
+        surface.resize(m.g.cells.size() * 4, std::nanf(""));
+        for (int y = 0; y < 30; ++y)
+            for (int x = x0; x <= x1; ++x)
+                for (size_t k = 0; k < 4; ++k) surface[cell(x, y) * 4 + k] = level;
+        place.water = theirs, place.surface = &surface;
+    }
+    // the town's floor of its columns x0 .. x1 at y
+    void made(int x0, int x1, float y) {
+        for (int row = 0; row < 30; ++row)
+            for (int x = x0; x <= x1; ++x)
+                for (float& v : makers[size_t(row) * 60 + size_t(x)]) v = y;
+    }
+    void put(const rsm::Model& f, float column, float y, const char* file = "") {
+        rsw::Model at;
+        at.file = file;
+        at.pos[0] = (column - 30.0f) * 10.0f, at.pos[1] = y, at.pos[2] = 5.0f;
+        models.push_back(at), files.push_back(&f);
+    }
+    std::vector<int> stay() const {
+        std::vector<int> out;
+        for (const uint8_t s : ringstands::overOurs(m, place, models, files)) out.push_back(s);
+        return out;
+    }
+    std::vector<ringstands::Change> moved() {
+        place.overOurs = true;
+        return ringstands::changesOf(m, place, models, files);
+    }
+};
+
+}  // namespace
+
+// Prontera's gate, its tower and a tree by it over prt_fild08's painted copy, the town 30 over that: they stay, though
+// their feet are 30 off our ground, and go down onto it; one on the town's own cells is no question of this; without
+// the word for it (Place::overOurs) none of ours is touched
+TEST(ring_stands_a_towns_gate_over_our_field) {
+    rsm::Model gate, tower, tree, house;
+    box(gate, -20, -5, 20, 5, 0, -60);
+    box(tower, -8, -8, 8, 8, 0, -90);
+    box(tree, -3, -3, 3, 3, 0, -40);
+    box(house, -10, -10, 10, 10, 0, -50);
+    Over t;
+    t.put(gate, 10.5f, 0.0f), t.put(tower, 13.0f, 0.0f), t.put(tree, 4.5f, 0.0f), t.put(house, 30.5f, 0.0f);
+    CHECK(t.stay() == (std::vector<int>{1, 1, 1, 0}));
+    CHECK(!nearring::sitsOnOurs(t.m, t.ours, 105.0f, 0.0f - 30.0f, 5.0f));  // the gate, as before .59
+    const std::vector<ringstands::Change> plain = ringstands::changesOf(t.m, t.place, t.models, t.files);
+    CHECK(std::isnan(plain[0].down) && near(plain[3].down, 0.0f));
+    const std::vector<ringstands::Change> d = t.moved();
+    for (size_t k = 0; k < 3; ++k) CHECK(near(d[k].down, 30.0f) && upright(d[k]));
+    CHECK(near(d[3].down, 0.0f));
+}
+
+// Amatsu's cherry trees over ama_fild01's lawn: a crown is a file of its own, its foot 40 over its trunk's. On a mound
+// of ours 40 high the crown's foot met our ground and stayed, the trunk went: a crown lying on the grass. By the
+// place's ground one verdict for both; on the lawn both stay
+TEST(ring_stands_a_trunk_and_its_crown_one_verdict) {
+    rsm::Model trunk, crown;
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(crown, -12, -12, 12, 12, 0, -30);
+    Over t;
+    t.lower(0, 6, -70.0f, -70.0f);  // 40 over the town's floor as laid
+    t.put(trunk, 3.5f, 0.0f), t.put(crown, 3.5f, -40.0f, kLeaves);
+    t.put(trunk, 13.5f, 0.0f), t.put(crown, 13.5f, -40.0f, kLeaves);
+    t.put(trunk, 16.5f, 0.0f), t.put(crown, 16.5f, -40.0f, kLeaves);
+    CHECK(nearring::sitsOnOurs(t.m, t.ours, 35.0f, -40.0f - 30.0f, 5.0f));  // the crown, as before .59
+    CHECK(!nearring::sitsOnOurs(t.m, t.ours, 35.0f, 0.0f - 30.0f, 5.0f));   // its trunk
+    CHECK(t.stay() == (std::vector<int>{0, 0, 1, 1, 1, 1}));
+}
+
+// Izlude over prt_fild08's sea: its hedges stand on its island, ours is water there - out they stay; its pier's posts
+// stand in the one sea of both - they stay, by the water
+TEST(ring_stands_a_towns_land_over_our_sea) {
+    rsm::Model hedge, post;
+    box(hedge, -20, -4, 20, 4, 0, -12);
+    box(post, -3, -3, 3, 3, 0, -40);
+    Over t;
+    t.lower(0, 19, 25.0f, 25.0f);  // our bed at 25, our sea at 5; the town's level there as made: 35, 5 with its lift
+    t.flood(0, 19, 5.0f, 35.0f);
+    t.made(0, 9, 55.0f);           // its own bed under its columns 0 .. 9: 25 with its lift
+    t.put(post, 4.5f, 55.0f), t.put(hedge, 14.5f, 0.0f);
+    CHECK(t.stay() == (std::vector<int>{1, 0}));
+    t.place.water = 60.0f;  // its sea 25 lower than ours there: two waters
+    t.made(0, 9, 80.0f);
+    CHECK(t.stay() == (std::vector<int>{0, 0}));
+}
+
+// Einbech's sheds and rails on ein_fild09's cliff, a piece of Glast Heim's tower by gef_fild08: the two slopes only
+// cross there, some cells wide - no copy of the town's edge. They go; on a square of 7 cells they stay
+TEST(ring_stands_where_two_slopes_cross) {
+    rsm::Model shed;
+    box(shed, -8, -8, 8, 8, 0, -30);
+    Over t;
+    t.lower(0, 19, -60.0f, 60.0f);  // 6 a cell across: within 10 of the shed's on 4 cells of them
+    t.put(shed, 9.5f, 0.0f);
+    CHECK(t.stay() == (std::vector<int>{0}));
+    Over u;
+    u.lower(0, 6, -60.0f, -60.0f), u.lower(13, 19, 60.0f, 60.0f);  // 6 cells alike between a height and a pit
+    u.put(shed, 9.5f, 0.0f);
+    CHECK(u.stay() == (std::vector<int>{0}));
+    Over w;
+    w.lower(0, 5, -60.0f, -60.0f), w.lower(13, 19, 60.0f, 60.0f);  // 7
+    w.put(shed, 9.5f, 0.0f);
+    CHECK(w.stay() == (std::vector<int>{1}));
+}
+
+// Prontera castle's gate house at prt_fild01's portal: its towers stand on the lawn both maps have, the walls between
+// them and the gate at a moat the field's makers left out, some cells alike there - what touches is one building. A
+// wall's piece where our ground lies 40 off is left out of it, the rest stays
+TEST(ring_stands_what_touches_is_one_building) {
+    rsm::Model tower, wall, shed;
+    box(tower, -8, -8, 8, 8, 0, -60);
+    box(wall, -20, -4, 20, 4, 0, -40);
+    box(shed, -4, -4, 4, 4, 0, -20);
+    Over t;
+    t.lower(8, 10, 40.0f, 40.0f), t.lower(15, 19, 40.0f, 40.0f);  // ours: alike on 0 .. 7 and on 11 .. 14
+    t.put(tower, 4.5f, 0.0f), t.put(wall, 7.2f, 0.0f), t.put(wall, 9.5f, 0.0f), t.put(tower, 12.2f, 0.0f);
+    CHECK(t.stay() == (std::vector<int>{1, 1, 0, 1}));
+    Over u;  // the same tower with nothing by it
+    u.lower(8, 10, 40.0f, 40.0f), u.lower(15, 19, 40.0f, 40.0f);
+    u.put(shed, 4.5f, 0.0f), u.put(tower, 12.5f, 0.0f);
+    CHECK(u.stay() == (std::vector<int>{1, 0}));
+}
+
+// Izlude's great tree by prt_fild06: it stands on the town's bank, its middle over the water a cell on - and by that it
+// stayed, bank and all under our sea: in the air over it, its leaves with it. By what its foot stands on
+TEST(ring_stands_a_tree_on_a_bank_our_sea_covers) {
+    rsm::Model trunk, crown;
+    box(trunk, -12, -12, 12, 12, 0, -45);
+    box(crown, -25, -25, 25, 25, 0, -20);
+    Over t;
+    t.lower(0, 19, 25.0f, 25.0f);  // our bed at 25, our sea at 5; the town's level there as made: 35, 5 with its lift
+    t.flood(0, 19, 5.0f, 35.0f);
+    t.made(0, 9, 55.0f);           // its own bed under its columns 0 .. 9, its bank at 0 from there on
+    t.put(trunk, 9.5f, 0.0f), t.put(crown, 6.5f, -40.0f, kLeaves), t.put(crown, 9.5f, -40.0f, kLeaves);
+    CHECK(t.stay() == (std::vector<int>{0, 0, 0}));
+}
+
+// what hangs goes with what holds it, its own place not asked: a pier's deck with its posts, a crown with its trunk
+// (Amatsu's over a brook of ours; the crown of a tree that goes over the lawn beside it), a banner with the wall by it.
+// A pipe held by nothing: over the land as the makers hung it, over the water it goes
+TEST(ring_stands_what_hangs_with_what_holds_it) {
+    rsm::Model post, slab, wall, banner, pipe, trunk, crown;
+    box(post, -3, -3, 3, 3, 0, -40);
+    box(slab, -20, -8, 20, 8, 0, -4);
+    box(wall, -5, -20, 5, 20, 0, -40);
+    box(banner, -4, -1, 4, 1, 0, -8);
+    box(pipe, -10, -3, 10, 3, 0, -6);
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(crown, -30, -12, 30, 12, 0, -30);
+    Over t;
+    t.lower(0, 9, 25.0f, 25.0f);
+    t.flood(0, 9, 5.0f, 35.0f);
+    t.made(0, 9, 55.0f);
+    t.put(post, 2.5f, 55.0f), t.put(slab, 3.5f, 15.0f), t.put(slab, 7.0f, 15.0f), t.put(pipe, 7.0f, -20.0f);
+    CHECK(t.stay() == (std::vector<int>{1, 1, 1, 0}));
+    Over u;
+    u.lower(0, 3, 40.0f, 40.0f), u.lower(12, 12, 40.0f, 40.0f);
+    u.put(trunk, 5.5f, 0.0f), u.put(crown, 3.5f, -40.0f, kLeaves);  // a brook of ours under its crown
+    u.put(wall, 13.5f, 0.0f), u.put(banner, 12.6f, -30.0f);         // another under the banner
+    u.put(pipe, 17.5f, -20.0f);
+    CHECK(u.stay() == (std::vector<int>{1, 1, 1, 1, 1}));
+    Over v;
+    v.lower(0, 3, 40.0f, 40.0f);
+    v.put(trunk, 2.5f, 0.0f), v.put(crown, 5.5f, -40.0f, kLeaves);
+    CHECK(v.stay() == (std::vector<int>{0, 0}));
+}
+
+// ... but nothing of ours by the town's own that it touches (offline, alde_gld over yuno_fild01 and yuno_fild12): a
+// bridge over the town's water went on from its shore span by span over our meadow, to end on the grass
+TEST(ring_stands_no_bridge_goes_on_over_our_meadow) {
+    rsm::Model span;
+    box(span, -21, -10, 21, 10, 0, -4);
+    Over t;
+    t.flood(0, 25, std::nanf(""), 35.0f);  // the town's water, none of the ring's over our cells
+    t.made(0, 25, 55.0f);
+    for (const float column : {22.0f, 18.0f, 14.0f, 10.0f}) t.put(span, column, 15.0f);
+    CHECK(t.stay() == (std::vector<int>{0, 0, 0, 0}));
+}
+
+// most of them tell how far the town lies over our copy of it: a house where ours lies 25 further off goes, as a tree
+// on the town's own hill does; next to the town's own ground it goes on (a wall by the seam)
+TEST(ring_stands_as_far_off_as_most_of_them) {
+    rsm::Model house, wall;
+    box(house, -8, -8, 8, 8, 0, -30);
+    box(wall, -5, -20, 5, 20, 0, -40);
+    Over t;
+    t.lower(0, 7, 25.0f, 25.0f), t.lower(8, 16, 60.0f, 60.0f);  // the seam's last three columns as they were
+    t.put(house, 3.5f, 0.0f), t.put(wall, 18.5f, 0.0f), t.put(wall, 19.5f, 0.0f);
+    CHECK(t.stay() == (std::vector<int>{0, 1, 1}));
+}

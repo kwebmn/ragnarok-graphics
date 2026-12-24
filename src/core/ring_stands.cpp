@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numeric>
 #include <string_view>
 
 #include "core/garlands.hpp"
@@ -42,6 +43,7 @@ constexpr float kStiff = 0.3f;   // these fold by no more than kLean: past that 
 constexpr int kFolds = 4;        // of the solving, each with those that fold further
 // one in the air rests along its length: so much of its foot on the ground, the places' squares off their middle there
 constexpr float kRests = 0.05f, kAlong = 0.2f;  // a third: all along it alike
+constexpr float kFootOn = 0.25f;                // so much of its foot on the ground beside its middle: it stands there
 const std::string kGoesOn[] = {"\xBA\xAE", "\xB4\xE3", "\xBF\xEF\xC5\xB8\xB8\xAE",                   // 벽, 담, 울타리
                                "\xB3\xAD\xB0\xA3", "\xB7\xB9\xC0\xCF", "\xB0\xE8\xB4\xDC"};  // 난간, 레일, 계단
 
@@ -76,16 +78,17 @@ struct Under {
     float makers = 0.0f, change = 0.0f;
     float water = 0.0f, waterChange = 0.0f;
     bool wet = false;
+    bool covered = false;  // the ring's water lies over its ground there, whatever its makers had
 };
 
-bool underAt(const nearring::Merged& m, const Place& p, float x, float z, Under& out) {
+bool underAt(const nearring::Merged& m, const Place& p, float x, float z, Under& out, bool ours) {
     const float fx = x / p.zoom + float(p.width) * 0.5f, fy = z / p.zoom + float(p.height) * 0.5f;
     const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
     const int gx = p.x0 + cx, gy = p.y0 + cy;
     if (cx < 0 || cy < 0 || cx >= p.width || cy >= p.height) return false;
     if (gx < 0 || gy < 0 || gx >= m.g.width || gy >= m.g.height) return false;
     const size_t at = size_t(gy) * size_t(m.g.width) + size_t(gx);
-    if (m.owner[at] != p.index || m.g.cells[at].top < 0) return false;
+    if ((m.owner[at] != p.index && !(ours && m.owner[at] == -1)) || m.g.cells[at].top < 0) return false;
     const std::array<float, 4>& was = (*p.makers)[size_t(cy) * size_t(p.width) + size_t(cx)];
     const float u = fx - float(cx), v = fy - float(cy);
     const float w[4] = {(1.0f - u) * (1.0f - v), u * (1.0f - v), (1.0f - u) * v, u * v};
@@ -97,7 +100,8 @@ bool underAt(const nearring::Merged& m, const Place& p, float x, float z, Under&
         surface += waters ? w[k] * (*p.surface)[at * 4 + k] : 0.0f;
     }
     out.change = ring - p.lift - out.makers;
-    out.wet = p.water < out.makers && waters && surface < ring;  // up is -y; NaN: no water
+    out.covered = waters && surface < ring;  // up is -y; NaN: no water
+    out.wet = p.water < out.makers && out.covered;
     if (out.wet) out.water = p.water, out.waterChange = surface - p.lift - p.water;
     return true;
 }
@@ -106,6 +110,7 @@ bool underAt(const nearring::Merged& m, const Place& p, float x, float z, Under&
 // axes; the ways it may lean: none, along that, across it too
 struct Box {
     float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    bool ours = false;                                  // its middle over our cells (Place::overOurs)
     float at[2] = {0.0f, 0.0f}, way[2] = {1.0f, 0.0f};  // its place; the way of its length, across it -way[1], way[0]
     float half[2] = {0.5f, 0.5f};                       // half its length, half its width
     float all[4] = {1e9f, 1e9f, -1e9f, -1e9f};          // all of it by that: from along, across to along, across
@@ -190,6 +195,21 @@ Box boxOf(const rsw::Model& at, const rsm::Model& file) {
     return b;
 }
 
+// the places of a model's plan half a cell apart, its ends and what lies between: each one's x, z
+template <class At>
+void overPlan(const Place& p, const Box& b, const float (&plan)[4], const At& at) {
+    const auto samples = [&](float from, float to) {
+        return std::clamp(int((to - from) / (p.zoom * 0.5f)) + 2, 2, 48);
+    };
+    const int nx = samples(plan[0], plan[2]), nz = samples(plan[1], plan[3]);
+    for (int j = 0; j < nz; ++j)
+        for (int k = 0; k < nx; ++k) {
+            const float along = plan[0] + (plan[2] - plan[0]) * float(k) / float(nx - 1);
+            const float across = plan[1] + (plan[3] - plan[1]) * float(j) / float(nz - 1);
+            at(b.at[0] + along * b.way[0] - across * b.way[1], b.at[1] + along * b.way[1] + across * b.way[0]);
+        }
+}
+
 // the ground a model reaches: how much of its plan, where, how far down the ring's lies there
 struct Contact {
     float share = 0.0f, change = 0.0f;       // the changes' mean
@@ -201,26 +221,20 @@ struct Contact {
 // most - the land alone (dry) or the beds under the water too
 Contact contactOf(const nearring::Merged& m, const Place& p, const Box& b, const float (&plan)[4], float top,
                   float bottom, bool dry) {
-    const auto samples = [&](float from, float to) {  // half a cell apart: its ends and what lies between
-        return std::clamp(int((to - from) / (p.zoom * 0.5f)) + 2, 2, 48);
-    };
-    const int nx = samples(plan[0], plan[2]), nz = samples(plan[1], plan[3]);
     Contact out;
-    for (int j = 0; j < nz; ++j)
-        for (int k = 0; k < nx; ++k) {
-            const float along = plan[0] + (plan[2] - plan[0]) * float(k) / float(nx - 1);
-            const float across = plan[1] + (plan[3] - plan[1]) * float(j) / float(nz - 1);
-            const float x = b.at[0] + along * b.way[0] - across * b.way[1];
-            const float z = b.at[1] + along * b.way[1] + across * b.way[0];
-            Under u;
-            if (!underAt(m, p, x, z, u) || u.makers < top - kOn || u.makers > bottom + kOn || (dry && u.wet)) continue;
-            out.at.push_back({b.by(x, z), u.change});
-        }
+    size_t places = 0;
+    overPlan(p, b, plan, [&](float x, float z) {
+        Under u;
+        ++places;
+        if (!underAt(m, p, x, z, u, b.ours) || (dry && u.wet)) return;
+        if (u.makers < top - kOn || u.makers > bottom + kOn) return;
+        out.at.push_back({b.by(x, z), u.change});
+    });
     if (out.at.empty()) return out;
     const double many = double(out.at.size());
     double mean = 0.0, squares = 0.0, change = 0.0;
     for (const auto& [row, down] : out.at) mean += row[1], squares += row[1] * row[1], change += down;
-    out.share = float(many) / float(nx * nz), out.change = float(change / many);
+    out.share = float(many) / float(places), out.change = float(change / many);
     out.along = float(squares / many - mean * mean / (many * many));
     return out;
 }
@@ -304,6 +318,52 @@ std::vector<Touch> touchingOf(const std::vector<Box>& boxes, const std::vector<u
         }
     }
     return out;
+}
+
+enum : uint8_t { kHangs, kStays, kGoes };
+
+// what hangs goes with the nearest that holds it, from one that touches it to the next: of several at one distance with
+// one that stays, or (`most`) as the most of them do
+void withWhatHolds(const std::vector<Touch>& touching, std::vector<uint8_t>& is, bool most = false) {
+    std::vector<std::vector<uint32_t>> holds(is.size());
+    for (const Touch& t : touching)
+        for (size_t s = 0; s < 2; ++s)
+            if (is[t.of[s]] == kHangs) holds[t.of[1 - s]].push_back(t.of[s]);
+    std::vector<uint32_t> now(is.size()), next, stay(is.size(), 0), many(is.size(), 0);
+    std::iota(now.begin(), now.end(), 0u);
+    now.erase(std::remove_if(now.begin(), now.end(), [&](uint32_t i) { return is[i] == kHangs; }), now.end());
+    while (!now.empty()) {
+        for (const uint32_t i : now)
+            for (const uint32_t k : holds[i]) {
+                if (is[k] != kHangs) continue;
+                if (!many[k]++) next.push_back(k);
+                stay[k] += is[i] == kStays;
+            }
+        for (const uint32_t k : next) is[k] = (most ? stay[k] * 2 >= many[k] : stay[k] > 0) ? kStays : kGoes;
+        now.swap(next), next.clear();
+    }
+}
+
+// what is set on some that stand, its foot by their tops, goes as the most under it do, whatever else it touches
+void withWhatIsUnder(const std::vector<Box>& boxes, const std::vector<uint8_t>& told, std::vector<uint8_t>& is) {
+    std::vector<uint32_t> standing;
+    for (uint32_t i = 0; i < is.size(); ++i)
+        if (is[i] != kHangs) standing.push_back(i);
+    std::vector<uint8_t> set = is;
+    for (size_t k = 0; k < is.size(); ++k) {
+        if (!told[k] || is[k] != kHangs) continue;
+        const Box& b = boxes[k];
+        float stay = 0.0f, go = 0.0f;  // how much of it lies over each
+        for (const uint32_t i : standing) {
+            const Box& u = boxes[i];
+            if (std::fabs(b.hi[1] - u.lo[1]) > kOn) continue;
+            const float wide = std::min(b.hi[0], u.hi[0]) - std::max(b.lo[0], u.lo[0]);
+            const float deep = std::min(b.hi[2], u.hi[2]) - std::max(b.lo[2], u.lo[2]);
+            if (wide > 0.0f && deep > 0.0f) (is[i] == kStays ? stay : go) += wide * deep;
+        }
+        if (stay + go > 0.0f) set[k] = go > stay ? kGoes : kStays;
+    }
+    is.swap(set);
 }
 
 // one leans only where it goes on: another of its kind by an end of it, by a side too if it leans that way - one that
@@ -622,6 +682,135 @@ void leavesAfter(std::vector<Fall>& fall, const std::vector<uint8_t>& free, cons
 
 }  // namespace
 
+std::vector<uint8_t> onLaid(const ringslopes::Heights& made, const std::vector<uint8_t>& laid, int width, int height,
+                            float zoom, float level, const std::vector<rsw::Model>& models,
+                            const std::vector<const rsm::Model*>& files) {
+    const size_t n = models.size(), cells = size_t(std::max(width, 0)) * size_t(std::max(height, 0));
+    std::vector<uint8_t> out(n, 0), told(n, 0), is(n, kHangs);
+    if (!cells || zoom <= 0.0f || made.size() != cells || laid.size() != cells || files.size() != n) return out;
+    const auto cellAt = [&](float x, float z, float& ground) {  // its cell, the makers' ground there
+        const float fx = x / zoom + float(width) * 0.5f, fy = z / zoom + float(height) * 0.5f;
+        const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
+        if (cx < 0 || cy < 0 || cx >= width || cy >= height) return cells;
+        const size_t at = size_t(cy) * size_t(width) + size_t(cx);
+        const float u = fx - float(cx), v = fy - float(cy);
+        ground = (made[at][0] * (1.0f - u) + made[at][1] * u) * (1.0f - v) +
+                 (made[at][2] * (1.0f - u) + made[at][3] * u) * v;
+        return at;
+    };
+    Place p;
+    p.zoom = zoom;
+    std::vector<Box> boxes(n);
+    for (size_t i = 0; i < n; ++i) {
+        if (!files[i] || files[i]->faces.empty()) continue;
+        told[i] = 1, boxes[i] = boxOf(models[i], *files[i]);
+        size_t many = 0, on = 0, gone = 0;
+        const auto ground = [&](float x, float z) {  // whether it reaches it there (up is -y)
+            float y = 0.0f;
+            const size_t at = cellAt(x, z, y);
+            const bool here = at < cells && y <= boxes[i].hi[1] + kOn && y >= boxes[i].lo[1] - kOn;
+            if (here) gone += laid[at];
+            return here;
+        };
+        overPlan(p, boxes[i], boxes[i].foot, [&](float x, float z) { ++many, on += ground(x, z); });
+        const size_t was = gone;
+        const bool middle = ground(models[i].pos[0], models[i].pos[2]);
+        if (!on || (!middle && float(on) < kFootOn * float(many))) continue;
+        is[i] = was * 2 > on ? kGoes : kStays;
+    }
+    withWhatIsUnder(boxes, told, is);
+    withWhatHolds(touchingOf(boxes, told), is, true);
+    for (size_t i = 0; i < n; ++i) {
+        if (!told[i]) continue;
+        out[i] = is[i] == kGoes;
+        float y = 0.0f;
+        const size_t at = is[i] == kHangs ? cellAt(models[i].pos[0], models[i].pos[2], y) : cells;
+        if (at < cells) out[i] = laid[at] && !(level < y);  // held by nothing: by its place, but afloat
+    }
+    return out;
+}
+
+std::vector<uint8_t> overOurs(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
+                              const std::vector<const rsm::Model*>& files) {
+    const size_t n = models.size();
+    std::vector<uint8_t> out(n, 0), told(n, 0);
+    if (!p.makers || p.makers->size() != size_t(p.width) * size_t(p.height) || p.zoom <= 0.0f || files.size() != n)
+        return out;
+    std::vector<Box> boxes(n);
+    std::vector<Under> under(n);
+    std::vector<float> land;  // how far down ours lies from the town's under each of these, land on land
+    const auto alike = [&](const Under& u) { return (p.water < u.makers) == u.covered; };
+    for (size_t i = 0; i < n; ++i) {
+        if (!files[i] || files[i]->faces.empty()) continue;
+        if (underAt(m, p, models[i].pos[0], models[i].pos[2], under[i], false)) continue;  // the town's cell
+        if (!underAt(m, p, models[i].pos[0], models[i].pos[2], under[i], true)) continue;
+        told[i] = 1, boxes[i] = boxOf(models[i], *files[i]);
+        if (alike(under[i]) && !under[i].wet) land.push_back(under[i].change);
+    }
+    std::sort(land.begin(), land.end());
+    size_t most = 0, from = 0;  // the most of them within kSame of one height
+    for (size_t i = 0, k = 0; i < land.size(); ++i) {
+        while (land[i] - land[k] > 2.0f * kSame) ++k;
+        if (i - k + 1 > most) most = i - k + 1, from = k;
+    }
+    const float by = most ? land[from + most / 2] : 0.0f;
+    const auto same = [&](const Under& u) {
+        return alike(u) && std::fabs(u.wet ? u.waterChange : u.change - by) <= kSame;
+    };
+    // a square of kSameWide cells about a place, all the same or the town's own ground: any within that far of it
+    const auto wide = [&](const rsw::Model& at) {
+        constexpr int kSpread = kSameWide - 1, kSide = 2 * kSpread + 1;
+        std::array<std::array<int, kSide + 1>, kSide + 1> side{};  // of the largest with its last corner there
+        for (int j = 0; j < kSide; ++j)
+            for (int i = 0; i < kSide; ++i) {
+                const float x = at.pos[0] + float(i - kSpread) * p.zoom, z = at.pos[2] + float(j - kSpread) * p.zoom;
+                Under u;
+                if (!underAt(m, p, x, z, u, false) && !(underAt(m, p, x, z, u, true) && same(u))) continue;
+                const size_t a = size_t(j), b = size_t(i);
+                side[a + 1][b + 1] = 1 + std::min({side[a][b], side[a][b + 1], side[a + 1][b]});
+                if (side[a + 1][b + 1] >= kSameWide) return true;
+            }
+        return false;
+    };
+    std::vector<uint32_t> of(n);  // the ones that touch one another, by one of them
+    std::iota(of.begin(), of.end(), 0u);
+    const auto first = [&](uint32_t i) {
+        while (of[i] != i) i = of[i] = of[of[i]];
+        return i;
+    };
+    const std::vector<Touch> touching = touchingOf(boxes, told);
+    for (const Touch& t : touching) of[first(t.of[0])] = first(t.of[1]);
+    std::vector<uint8_t> copied(n, 0);
+    for (uint32_t i = 0; i < n; ++i)
+        if (told[i] && same(under[i]) && !copied[first(i)]) copied[first(i)] = wide(models[i]);
+    // what stands, or floats: by its middle's place, or where a quarter of its foot is on the ground beside that
+    std::vector<uint8_t> is(n, kHangs);
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!told[i]) continue;
+        bool well = same(under[i]);
+        if ((p.water < under[i].makers ? p.water : under[i].makers) - boxes[i].hi[1] > kOn) {
+            size_t many = 0, on = 0, good = 0;
+            overPlan(p, boxes[i], boxes[i].foot, [&](float x, float z) {
+                Under u;
+                ++many;
+                const bool own = underAt(m, p, x, z, u, false);
+                if (!own && !underAt(m, p, x, z, u, true)) return;
+                if (std::fabs(u.makers - boxes[i].hi[1]) <= kOn) ++on, good += own || same(u);
+            });
+            if (float(on) < kFootOn * float(many)) continue;
+            well = good * 2 >= on;
+        }
+        is[i] = well && copied[first(i)] ? kStays : kGoes;
+    }
+    withWhatHolds(touching, is);
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!told[i]) continue;
+        const bool lone = is[i] == kHangs && !(p.water < under[i].makers);  // held by nothing: not over the water
+        out[i] = is[i] == kStays || (lone && same(under[i]) && copied[first(i)]);
+    }
+    return out;
+}
+
 std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
                               const std::vector<const rsm::Model*>& files, const std::vector<float>& given) {
     const size_t n = models.size();
@@ -636,8 +825,11 @@ std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const s
     const auto set = [&](size_t i) { return i < given.size() && std::isfinite(given[i]); };
     for (size_t i = 0; i < n; ++i) {
         if (!files[i] || files[i]->faces.empty()) continue;
-        if (!set(i) && !underAt(m, p, models[i].pos[0], models[i].pos[2], middles[i])) continue;
+        const bool theirs = underAt(m, p, models[i].pos[0], models[i].pos[2], middles[i], false);
+        const bool ours = !theirs && p.overOurs && underAt(m, p, models[i].pos[0], models[i].pos[2], middles[i], true);
+        if (!set(i) && !theirs && !ours) continue;
         boxes[i] = boxOf(models[i], *files[i]), told[i] = 1;
+        boxes[i].ours = ours;
     }
     const std::vector<Touch> touching = touchingOf(boxes, told);
     goingOn(boxes, touching, models);

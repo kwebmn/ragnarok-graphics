@@ -4,8 +4,10 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <map>
+#include <queue>
 #include <set>
 #include <string>
 #include <utility>
@@ -47,8 +49,15 @@ constexpr size_t kPieceMost = 64;  // 3.0.27-beta.53: Plan::pieces
 // 3.0.27-beta.38 (F32): land past the ring this much over our water in a hole of the sheet eased to the ring as dry
 // land (none at the water's level)
 constexpr float kLandOver = 8.0f;
+// 3.0.27-beta.59 (F144): the cells within which land kBeachOver and more over a neighbour's water goes down to its bed
+constexpr float kBeach = 3.0f, kBeachOver = 24.0f;
 constexpr float kUnderWhole = 2.0f;  // 3.0.27-beta.58: and land this far under the sea past it is wholly its bed
+constexpr float kRunBed = 15.0f;  // 3.0.27-beta.59: a next map's river's bed under it down to the sea, at the most
 constexpr float kShelf = 6.0f;       // 3.0.27-beta.58: the cells our deep bed goes down from the ring's shallow one in
+// 3.0.27-beta.59 (F128): the level the land far off lies at (Plan::levels), told at every kLevelStep-th corner: the
+// mean of the dry ground there, kLevelLeast of its cells (every other one asked) at the least, else a sheet between
+// those that have it, kLevelSweeps over it
+constexpr int kLevelStep = 8, kLevelLeast = 4, kLevelSweeps = 240;
 // 3.0.27-beta.58 (F119): the bank between the sea and a lower river or land by the ring's or a next map's edge - up
 // out of it within kRingEase cells, kCrestOver units over the sea as many cells on as three of the quads there are
 // wide and kCrestLeast more (a crest a wide quad's corners don't step over), then down to the bed within two of them,
@@ -62,6 +71,9 @@ constexpr float kShelf = 6.0f;       // 3.0.27-beta.58: the cells our deep bed g
 constexpr float kCrestOver = 4.0f, kLowBy = 1.5f, kCrestLeast = 4.0f;
 constexpr float kShoreMost = 24.0f, kShoreUnder = 0.5f;
 constexpr int kCrestBlock = 4, kShoreRounds = 3;
+constexpr float kBankRise = 1.5f;  // 3.0.27-beta.59 (F134): Plan::bankLack's cells up from any other edge
+constexpr int kRimMost = 3, kRimLeak = 3;  // 3.0.27-beta.59 (F141): Plan::layRim's cells
+constexpr float kRimLevel = 0.05f;
 constexpr float kNoneLow = 1.0e9f;
 constexpr float kSeaOff = 0.75f;  // 3.0.27-beta.58: how far off its surface the sea's drawn tiles may lie (units)
 constexpr float kSeaSlit = 0.02f;  // 3.0.27-beta.58: and their sides beside another water off that water's corners
@@ -83,12 +95,16 @@ constexpr float kMixLeast = 1.0f / 32.0f;
 // the next maps' own picture (Options::farTile's, farTexture) among the .gnd's texture numbers: after them all
 constexpr int16_t kNextMaps = 32767;
 constexpr int16_t kNoPicture = -1, kNotAsked = -2;
+// a neighbour's corner so far off the side of a wide quad beside it: that quad drawn cell by cell
+constexpr float kRingOff = 0.25f;
 // how far off the ground (cells) a chunk's quads are 1, 2, 4, 8, 16 cells wide from (quadStepOf)
 constexpr float kStepFrom[] = {0.0f, 32.0f, 96.0f, 192.0f, 288.0f};
 constexpr int kSteps = int(sizeof kStepFrom / sizeof kStepFrom[0]);
 static_assert(1 << (kSteps - 1) == kQuadMost);
 constexpr int kBand = 6;            // 3.0.20-beta.42: the map's outer band of cells ...
 constexpr float kHung = 0.9f;       // ... so much of it open: a map its makers hung in the sky (yuno, gonryun)
+
+enum class Drawn { kWhole, kCells, kNot };  // how a quad of the land's is (Plan::drawnOf)
 
 float hash2(int x, int y, uint32_t seed) {
     uint32_t h = uint32_t(x) * 0x8DA6B343u ^ uint32_t(y) * 0xD8163841u ^ (seed + 0x9E3779B9u) * 0xCB1AB31Fu;
@@ -379,9 +395,14 @@ public:
         if (!dry)
             for (const uint32_t c : rim) sum += edges_[c].smooth, ++dry;
         meanHeight = dry ? float(sum / double(dry)) : 0.0f;
+        if (o.ringHeight && o.covered) levels();  // 3.0.27-beta.59
         settle();
         if (o.ringHeight && o.covered) ringEase();  // 3.0.24-beta.93
+        nextCorners();
         if (o.ringWater && framed()) meetTheSeas();  // 3.0.27-beta.58
+        runDown();  // 3.0.27-beta.59
+        if (meets_) layRim();
+        std::vector<uint8_t>().swap(next_);
     }
 
     // whether the sea's frame is made at all; 3.0.24-beta.69 (Q3): or a hole of the sheet by a sea's map round it
@@ -395,15 +416,7 @@ public:
         whose.assign(size_t(side_ - 1) * size_t(rows_ - 1), kLand);
         const auto cell = [&](int x, int y) { return size_t(y + r_) * size_t(side_ - 1) + size_t(x + r_); };
         const auto wetAt = [](const FarPoint& p) { return p.share > 0.0f && std::isfinite(p.water); };
-        std::vector<uint8_t> next;  // the next maps' corners: 1 wholly theirs, 2 under their water
-        if (o_.farGround) {
-            next.assign(size_t(side_) * size_t(rows_), 0);
-            FarPoint p;
-            size_t at = 0;
-            for (int y = -r_; y <= h_ + r_; ++y)
-                for (int x = -r_; x <= w_ + r_; ++x, ++at)
-                    if (o_.farGround(x, y, p)) next[at] = uint8_t((p.share > 0.99f ? 1 : 0) | (wetAt(p) ? 2 : 0));
-        }
+        const std::vector<uint8_t>& next = next_;
         for (int y = -r_; y < h_ + r_; ++y)
             for (int x = -r_; x < w_ + r_; ++x) {
                 uint8_t& of = whose[cell(x, y)];
@@ -413,7 +426,7 @@ public:
                     of = kRings;
                 } else if (!next.empty()) {
                     const uint8_t* n = &next[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
-                    if (n[0] & n[1] & n[side_] & n[side_ + 1]) of = kNext;  // all four the one or the other
+                    if (n[0] & n[1] & n[side_] & n[side_ + 1] & 3) of = kNext;  // all four the one or the other
                 }
             }
         std::vector<Edge> edges;
@@ -434,7 +447,7 @@ public:
                         float ground = 0.0f, water = std::nanf("");
                         bool sea = false;
                         if (of == kRings) {
-                            ground = o_.ringHeight ? o_.ringHeight(x, y) : std::nanf("");
+                            ground = ringsAt(x, y, i, j);
                             water = o_.ringWater(x, y, k, sea);
                         } else if (of == kNext) {
                             if (!o_.farGround(i, j, p)) continue;
@@ -443,7 +456,7 @@ public:
                         } else {
                             // our own; a lid's as the ring has it, the water over it ours
                             const bool lid = lidOn(x, y) && o_.ringHeight;
-                            ground = lid ? o_.ringHeight(x, y) : exact_[size_t(j) * size_t(w_ + 1) + size_t(i)];
+                            ground = lid ? ringsAt(x, y, i, j) : exact_[size_t(j) * size_t(w_ + 1) + size_t(i)];
                             if (lid) water = o_.ringWater(x, y, k, sea);
                             else if (ground > o_.waterLevel) water = o_.waterLevel;
                             sea = sea_;
@@ -488,7 +501,8 @@ public:
                     banks.insert(banks.end(), run.begin(), run.end());
                     continue;
                 }
-                for (const Edge& e : run) ends.push_back({e.x, e.y, e.shown + (e.wet ? 0.0f : kShoreUnder), true});
+                for (const Edge& e : run)
+                    ends.push_back({e.x, e.y, e.shown + (e.wet ? 0.0f : kShoreUnder), false, true});
             }
             if (ends.size() == before) break;
             seaStats_.shores += ends.size() - before;
@@ -509,6 +523,10 @@ public:
             ++seaStats_.low;
         }
         if (off.empty()) return;
+        met_.assign(size_t(side_) * size_t(rows_), 0);
+        for (const seasurface::End& e : ends)
+            if (!e.shore && std::fabs(surface_.at(e.x, e.y) - e.level) < kRimLevel)
+                met_[size_t(e.y + r_) * size_t(side_) + size_t(e.x + r_)] = 1;
         const float kDiag = 1.41421356f;  // chamfer, two sweeps
         const size_t row = size_t(side_);
         for (size_t j = 0; j < size_t(rows_); ++j)
@@ -532,11 +550,229 @@ public:
                 if (i + 1 < row) v = std::min(v, under[1] + kDiag);
             }
     }
+    // the height of the ring's edge at a corner of a cell by it: the land's there (ringEase)
+    float ringsAt(int x, int y, int i, int j) const {
+        const float own = o_.ringEdge ? o_.ringEdge(i, j) : std::nanf("");
+        return std::isfinite(own) || !o_.ringHeight ? own : o_.ringHeight(x, y);
+    }
     // a cell of ours the near ring draws a lid over
     bool lidOn(int x, int y) const {
         return x >= 0 && y >= 0 && x < w_ && y < h_ && lidded(o_, size_t(y) * size_t(w_) + size_t(x));
     }
     const SeaStats& seaStats() const { return seaStats_; }
+    // the next maps' corners (next_)
+    void nextCorners() {
+        if (!o_.farGround) return;
+        next_.assign(size_t(side_) * size_t(rows_), 0);
+        size_t at = 0;
+        for (int y = -r_; y <= h_ + r_; ++y)
+            for (int x = -r_; x <= w_ + r_; ++x, ++at) {
+                FarPoint p;
+                const bool theirs = o_.farGround(x, y, p), wet = std::isfinite(p.water);
+                next_[at] = uint8_t((theirs && p.share > 0.99f ? 1 : 0) | (theirs && p.share > 0.0f && wet ? 2 : 0) |
+                                    (wet ? 4 : 0) | (p.dried ? 8 : 0) | (p.share < 0.5f ? 16 : 0) |
+                                    (p.sunk ? 32 : 0));
+            }
+    }
+    // 3.0.27-beta.59 (F137): the next maps' waters down to where they end (Runs), their beds under them (runBed_): at
+    // their level, by the ring's edge as far under it as their ground was laid down there, no lower than the ring's
+    // own water; from an end lower than that up to it within kRunOut cells of water, the nearest end's, eight ways.
+    // Their ends: the sheet where it is seen beside them - by the land drawn under its level, and on over their own
+    // bed under it in the outer half of its way there (nearring::kFarEase; as far across the whole of a river); the
+    // ring's water; else the land drawn there, just under it
+    void runDown() {
+        const size_t row = size_t(side_), n = next_.size();
+        const float kNone = std::nanf("");
+        struct Water {
+            uint32_t at;
+            float level, base;  // its own level; that gone down with its ground by the ring's edge
+            float depth;        // of its own ground under it, less than 0 a bank's
+        };
+        std::vector<Water> waters;
+        std::vector<int32_t> of;  // each corner's among them, -1 none
+        const auto placeOf = [&](size_t k, int& i, int& j) { i = int(k % row) - r_, j = int(k / row) - r_; };
+        const auto round = [&](size_t k, const auto& each) {
+            const int i = int(k % row), j = int(k / row);
+            for (int d = 0; d < 9; ++d) {
+                const int x = i - 1 + d % 3, y = j - 1 + d / 3;
+                if (d == 4 || x < 0 || y < 0 || x >= side_ || y >= rows_) continue;
+                each(size_t(y) * row + size_t(x), d % 2 ? 1.0f : 1.41421356f);
+            }
+        };
+        std::vector<float> moved;  // how far each one's ground was laid down
+        for (size_t k = 0; k < n; ++k) {
+            if (!(next_[k] & 4)) continue;
+            int i = 0, j = 0;
+            placeOf(k, i, j);
+            FarPoint p;
+            o_.farGround(i, j, p);
+            if (of.empty()) of.assign(n, -1);
+            of[k] = int32_t(waters.size());
+            waters.push_back({uint32_t(k), p.water, p.water, p.height - p.moved - p.water});
+            moved.push_back(std::max(p.moved, 0.0f));
+        }
+        if (waters.empty()) return;
+        for (size_t w = 0; w < waters.size(); ++w) {
+            Water& its = waters[w];
+            float down = moved[w];
+            if (!(its.depth > 0.0f)) {  // a bank's corner as the beds beside it
+                float sum = 0.0f;
+                int beds = 0;
+                round(its.at, [&](size_t q, float) {
+                    if (of[q] >= 0 && waters[size_t(of[q])].depth > 0.0f) sum += moved[size_t(of[q])], ++beds;
+                });
+                if (beds) down = sum / float(beds);
+            }
+            its.base += down;
+            if (!ringB_.empty() && ringD_[its.at] < float(kRingEase) && std::isfinite(ringB_[its.at]))
+                its.base = std::max(its.level, std::min(its.base, ringH_[ringFrom_[its.at]]));
+        }
+        // their ends
+        enum : uint8_t { kSheet, kRing, kGround };
+        struct End {
+            float off = float(kRunOut), height = 0.0f;  // the cells of water to it, the surface it has there
+            uint8_t by = kSheet;
+        };
+        std::vector<End> ends;
+        using From = std::pair<float, uint32_t>;
+        std::priority_queue<From, std::vector<From>, std::greater<From>> on;
+        const auto landAt = [&](size_t k) {  // up is -y
+            int i = 0, j = 0;
+            placeOf(k, i, j);
+            const float land = drawnAt(i, j);
+            return std::isnan(land) ? height(i, j) : land;
+        };
+        const auto isWater = [&](int x, int y) {  // a cell of theirs drawn there
+            if (x < -r_ || y < -r_ || x >= w_ + r_ || y >= h_ + r_) return true;
+            const size_t k = size_t(y + r_) * row + size_t(x + r_);
+            return of[k] >= 0 && of[k + 1] >= 0 && of[k + row] >= 0 && of[k + row + 1] >= 0 && covered(x, y) &&
+                   !(o_.covered && o_.covered(x, y));
+        };
+        const auto endAt = [&](size_t k, float to, uint8_t by) {
+            if (ends.empty()) ends.assign(n, End{});
+            ends[k] = {0.0f, to, by};
+            on.push({0.0f, uint32_t(k)});
+        };
+        for (const Water& w : waters) {
+            int i = 0, j = 0;
+            placeOf(w.at, i, j);
+            if (std::max({-i, i - w_, -j, j - h_}) > o_.ring) continue;
+            if (underSheet(i, j)) {
+                const float sea = seaAt(i, j);
+                bool seen = (next_[w.at] & 16) && landAt(w.at) > sea;
+                for (int c = 0; c < 4 && !seen; ++c) {  // the dry corners of the sheet's cells by it
+                    const int x = i - (c & 1), y = j - (c >> 1);
+                    if (!sheetOn(x, y)) continue;
+                    for (int e = 0; e < 4 && !seen; ++e) {
+                        const int ex = x + (e & 1), ey = y + (e >> 1);
+                        const size_t q = size_t(ey + r_) * row + size_t(ex + r_);
+                        seen = !(next_[q] & 2) && landAt(q) > seaAt(ex, ey);
+                    }
+                }
+                if (seen) {
+                    endAt(w.at, sea, kSheet);
+                    continue;
+                }
+            }
+            if (!ringB_.empty() && ringD_[w.at] == 0.0f && std::isfinite(ringB_[w.at])) {
+                endAt(w.at, ringH_[w.at], kRing);
+                continue;
+            }
+            if (!(w.depth > 0.0f) || (isWater(i, j) && isWater(i - 1, j) && isWater(i, j - 1) && isWater(i - 1, j - 1)))
+                continue;
+            const float land = landAt(w.at);
+            if (land > w.base + 0.5f) endAt(w.at, land + 1.0f, kGround);
+        }
+        while (!on.empty()) {
+            const auto [off, k] = on.top();
+            on.pop();
+            if (off > ends[k].off) continue;
+            round(k, [&, from = ends[k], so = off](size_t q, float by) {
+                if (of[q] < 0) return;
+                if (so == 0.0f && from.by == kSheet && ends[q].off > 0.0f && (next_[q] & 16) && landAt(q) > from.height)
+                    by = 0.0f;
+                if (so + by >= ends[q].off) return;
+                ends[q] = {so + by, from.height, from.by};
+                int i = 0, j = 0;
+                placeOf(q, i, j);
+                if (so + by == 0.0f && underSheet(i, j)) ends[q].height = seaAt(i, j);  // there its very surface
+                on.push({so + by, uint32_t(q)});
+            });
+        }
+        // each corner's surface, its bed under the lowest that comes to within a quad: its side goes straight, the
+        // water in a curve - as deep as it lay, by an end on the ground none
+        std::vector<float> tops(waters.size());
+        std::vector<uint32_t> near;  // those off their level
+        for (size_t w = 0; w < waters.size(); ++w) {
+            const Water& its = waters[w];
+            tops[w] = its.base;
+            if (!ends.empty() && ends[its.at].off < float(kRunOut)) {
+                const End& end = ends[its.at];
+                int i = 0, j = 0;
+                placeOf(its.at, i, j);
+                const float fall = std::max(end.height - its.base, 0.0f);
+                const float part = smoothBetween(0.0f, float(kRunOut), end.off);
+                tops[w] += fall * (1.0f - part);
+                if (its.depth > 0.0f && fall > 0.0f) {
+                    if (runBed_.empty()) runBed_.assign(n, kNone);
+                    const float low = 1.0f - smoothBetween(0.0f, float(kRunOut), end.off - quadsAt(i, j));
+                    const float depth = std::min(its.depth, kRunBed) * (end.by == kGround ? part : 1.0f);
+                    runBed_[its.at] = its.base + fall * low + depth;
+                }
+            }
+            if (std::fabs(tops[w] - its.level) > 0.01f) near.push_back(its.at);
+        }
+        for (size_t k = 0; k < runBed_.size(); ++k)
+            if (std::isfinite(runBed_[k])) heights_[k] = kUnset;  // asked for before they were known
+        if (near.empty()) return;
+        // told at them and at their banks: the dry corners by one off its level, each by the water nearest to it - the
+        // level one's too -, as far as their sheets go on (farshore::grow: the width of the quads there, all of the
+        // land under the ring's water); none on the land where one was left out
+        std::vector<uint8_t> there(n, 0);
+        for (size_t k = 0; k < n; ++k)
+            if (next_[k] & 8) there[k] = 1;
+        for (const uint32_t k : near) there[k] = 2;
+        for (size_t from = 0, wide = 0; wide < size_t(kQuadMost) && from < near.size(); ++wide)
+            for (const size_t end = near.size(); from < end; ++from)
+                round(near[from], [&](size_t q, float) {
+                    if (there[q]) return;
+                    int i = 0, j = 0;
+                    placeOf(q, i, j);
+                    if (of[q] < 0 && !(next_[q] & 32) && float(wide) >= quadsAt(i, j)) return;
+                    there[q] = 2, near.push_back(uint32_t(q));
+                });
+        Runs runs;
+        runs.x0 = runs.y0 = -r_, runs.across = side_, runs.down = rows_;
+        runs.top.assign(n, kNone);
+        std::vector<float> dry(n, float(kQuadMost) * 2.0f);  // how far a bank's corner is from the water
+        for (const uint32_t k : near)
+            if (of[k] >= 0) runs.top[k] = tops[size_t(of[k])], dry[k] = 0.0f, on.push({0.0f, k});
+        while (!on.empty()) {
+            const auto [off, k] = on.top();
+            on.pop();
+            if (off > dry[k]) continue;
+            round(k, [&, from = k, so = off](size_t q, float by) {
+                if (there[q] != 2 || so + by >= dry[q]) return;
+                dry[q] = so + by, runs.top[q] = runs.top[from];
+                on.push({so + by, uint32_t(q)});
+            });
+        }
+        // which of them it comes to: past a shore over it the land lies dry, however low it was laid down there
+        aground_.assign(n, 0);
+        std::vector<uint32_t> comes;
+        for (const uint32_t k : near)
+            if (of[k] >= 0) comes.push_back(k);
+            else aground_[k] = 1;
+        for (size_t from = 0; from < comes.size(); ++from) {
+            const uint32_t k = comes[from];
+            if (of[k] < 0 && landAt(k) <= runs.top[k]) continue;
+            round(k, [&](size_t q, float) {
+                if (aground_[q]) aground_[q] = 0, comes.push_back(uint32_t(q));
+            });
+        }
+        runs_ = std::move(runs);
+    }
+    const Runs& runs() const { return runs_; }
     const seasurface::Surface& surface() const { return surface_; }
     bool meets() const { return meets_; }
     // the sea's level at a corner: one, our water's, but where the ring's waters are known (meetTheSeas)
@@ -569,16 +805,106 @@ public:
         }
         return sheet_[size_t(y + r_) * size_t(side_ - 1) + size_t(x + r_)] != 0;
     }
-    // whether the sea told by the ring's waters lies by a corner
+    // whether the sea told by the ring's waters lies by a corner, its rim (layRim) not counted: the land's by that
     bool underSheet(int i, int j) const {
-        return meets_ && (sheetOn(i, j) || sheetOn(i - 1, j) || sheetOn(i, j - 1) || sheetOn(i - 1, j - 1));
+        const auto laid = [this](int x, int y) {
+            return sheetOn(x, y) && sheet_[size_t(std::clamp(y, -r_, h_ + r_ - 1) + r_) * size_t(side_ - 1) +
+                                           size_t(std::clamp(x, -r_, w_ + r_ - 1) + r_)] == 1;
+        };
+        return meets_ && (laid(i, j) || laid(i - 1, j) || laid(i, j - 1) || laid(i - 1, j - 1));
+    }
+    // 3.0.27-beta.59 (F141; cmd_fild08 looking north, ve_fild07 looking south): the sheet left out by a lower edge's
+    // bank, the bank rises within a cell or two - our own water ended before it at the map's edge, straight as that,
+    // a dark slope behind its end; the sheet's end so in a hollow of the land. On from both over the low cells beside
+    // them, kRimMost off at the most, where the land closes it: not within kRimLeak cells of a way out to lower land.
+    // Near the map alone, where every corner of the land is drawn
+    void layRim() {
+        if (met_.empty()) return;
+        sheetOn(0, 0);
+        enum : uint8_t { kNone, kLow, kOut, kLaid };
+        const auto cell = [&](int x, int y) { return size_t(y + r_) * size_t(side_ - 1) + size_t(x + r_); };
+        const auto open = [&](int x, int y) {  // the land's, no sheet on it
+            const int off = std::max({-x, x - w_ + 1, -y, y - h_ + 1});
+            return off <= kStepFrom[1] && whose_[cell(x, y)] == kLand && !sheet_[cell(x, y)];
+        };
+        // the corners of a cell's side (east, west, north, south) under the sea's level, those a water ends at met
+        const auto low = [&](int x, int y, int d, int& met) {
+            int n = 0;
+            met = 0;
+            for (int e = 0; e < 2; ++e) {
+                const int i = x + (d == 0) + (d >= 2 ? e : 0), j = y + (d == 2) + (d < 2 ? e : 0);
+                if (!(height(i, j) > seaAt(i, j) + kRimLevel)) continue;  // up is -y
+                ++n, met += met_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
+            }
+            return n;
+        };
+        const auto beside = [](int x, int y, int d) {
+            return std::array<int, 2>{x + (d == 0) - (d == 1), y + (d == 2) - (d == 3)};
+        };
+        struct At { int x, y, off; };
+        std::vector<At> found, outs;
+        std::vector<uint8_t> of(whose_.size(), kNone);
+        int met = 0;
+        const int near = kStepFrom[1];
+        for (int y = -near; y < h_ + near; ++y)
+            for (int x = -near; x < w_ + near; ++x) {
+                if (!open(x, y)) continue;
+                for (int d = 0; d < 4 && of[cell(x, y)] == kNone; ++d) {
+                    const auto [a, b] = beside(x, y, d);
+                    const bool water = sheet_[cell(a, b)] != 0;
+                    if (!water && whose_[cell(a, b)] == kLand) continue;
+                    if (const int n = low(x, y, d, met); n && (water || met == n))
+                        of[cell(x, y)] = kLow, found.push_back({x, y, 1});
+                }
+            }
+        for (size_t k = 0; k < found.size(); ++k) {
+            const At at = found[k];
+            for (int d = 0; d < 4; ++d) {
+                const int n = low(at.x, at.y, d, met);
+                if (!n) continue;
+                const auto [a, b] = beside(at.x, at.y, d);
+                if (sheet_[cell(a, b)] || of[cell(a, b)] != kNone) continue;
+                if (open(a, b) && at.off < kRimMost) {
+                    of[cell(a, b)] = kLow, found.push_back({a, b, at.off + 1});
+                } else if ((whose_[cell(a, b)] == kLand || met < n) && of[cell(at.x, at.y)] != kOut) {
+                    of[cell(at.x, at.y)] = kOut, outs.push_back({at.x, at.y, 1});  // a way out
+                }
+            }
+        }
+        for (size_t k = 0; k < outs.size(); ++k) {
+            const At at = outs[k];
+            for (int d = 0; d < 4 && at.off < kRimLeak; ++d) {
+                const auto [a, b] = beside(at.x, at.y, d);
+                if (of[cell(a, b)] == kLow && low(at.x, at.y, d, met))
+                    of[cell(a, b)] = kOut, outs.push_back({a, b, at.off + 1});
+            }
+        }
+        outs.clear();  // what is left, by cells of it from a water's side on
+        for (const At& at : found)
+            if (at.off == 1 && of[cell(at.x, at.y)] == kLow) of[cell(at.x, at.y)] = kLaid, outs.push_back(at);
+        for (size_t k = 0; k < outs.size(); ++k) {
+            const At at = outs[k];
+            sheet_[cell(at.x, at.y)] = 2, ++seaStats_.rim;
+            for (int d = 0; d < 4; ++d) {
+                const auto [a, b] = beside(at.x, at.y, d);
+                if (of[cell(a, b)] != kLow || !low(at.x, at.y, d, met)) continue;
+                of[cell(a, b)] = kLaid, outs.push_back({a, b, 0});
+            }
+        }
+        std::vector<uint8_t>().swap(met_);
+    }
+    // 3.0.27-beta.59: whether a next map's water is told at a corner of dry land it does not come to (runDown)
+    bool aground(int cx, int cy) const {
+        if (aground_.empty() || cx < -r_ || cy < -r_ || cx > w_ + r_ || cy > h_ + r_) return false;
+        return aground_[size_t(cy + r_) * size_t(side_) + size_t(cx + r_)] != 0;
     }
     // 3.0.27-beta.58 (F33): the level of the water over the land at a corner - a next map's own there, the sea's
     // where its frame lies on a cell by it, the higher of the two (up along -y the less); NaN none
     float waterAt(int cx, int cy) const {
         FarPoint real;
         float level = std::numeric_limits<float>::quiet_NaN();
-        if (o_.farGround && o_.farGround(cx, cy, real) && real.share > 0.0f) level = real.water;
+        if (!aground(cx, cy) && o_.farGround && o_.farGround(cx, cy, real) && real.share > 0.0f)
+            level = runs_.at(cx, cy, real.water);
         if (!framed()) return level;
         for (int k = 0; k < 4; ++k)
             if (sheetOn(cx - (k & 1), cy - (k >> 1))) {
@@ -687,6 +1013,7 @@ public:
         ringD_.assign(n, kOff);
         ringH_.assign(n, 0.0f);
         if (o_.ringBed) ringB_.assign(n, std::nanf(""));
+        std::vector<uint8_t> cells(o_.ringEdge ? n : 0, 0);  // 3.0.27-beta.59: how many of its ground by a corner
         for (int j = -r_; j <= h_ + r_; ++j)
             for (int i = -r_; i <= w_ + r_; ++i) {
                 if (!o_.covered(i, j)) continue;
@@ -698,9 +1025,22 @@ public:
                     if (ci > w_ + r_ || cj > h_ + r_) continue;
                     const size_t at = size_t(cj + r_) * size_t(side_) + size_t(ci + r_);
                     ringD_[at] = 0.0f, ringH_[at] = hgt;
+                    if (!cells.empty()) ++cells[at];
                     if (std::isfinite(bed) && !(ringB_[at] > bed)) ringB_[at] = bed;  // the deepest beside it
                 }
             }
+        // 3.0.27-beta.59 (F134): each corner of its edge at that ground's very height there, no wall between them
+        // (ringEdge), and that edge alone the land is eased to: not to a lid's inner corner, our own ground alone
+        // past it (cmd_fild08's north by the river: through our ground a crest up to 40 over the land on both sides)
+        for (size_t at = 0; at < cells.size(); ++at) {
+            if (cells[at] == 0 || cells[at] == 4) continue;
+            const int i = int(at % size_t(side_)) - r_, j = int(at / size_t(side_)) - r_;
+            int held = cells[at];
+            for (int k = 0; k < 4; ++k) held += covered(i - (k & 1), j - (k >> 1)) ? 0 : 1;
+            const float own = o_.ringEdge(i, j);
+            if (held == 4) ringD_[at] = kOff;
+            if (std::isfinite(own)) ringH_[at] = own;
+        }
         // 3.0.27-beta.35 (TestHD 18.12 over gef_fild13: a thin step running diagonally off a corner of the ring's
         // land where it meets the lake - the nearest edge's height jumped where two edges level at the corner part
         // along it: a crease up the bisector the ease's whole width): the step spread - each pair of side by side
@@ -713,7 +1053,7 @@ public:
         const auto step = [&](size_t at, int ci, int cj, float by) {
             if (ci < 0 || cj < 0 || ci >= side_ || cj >= rows_) return;
             const size_t o = size_t(cj) * size_t(side_) + size_t(ci);
-            if (!(ringD_[o] + by < ringD_[at])) return;
+            if (!(ringD_[o] + by < ringD_[at]) || (!cells.empty() && cells[o] == 4)) return;
             ringD_[at] = ringD_[o] + by, ringH_[at] = ringH_[o], from[at] = from[o];
             if (!ringB_.empty()) ringB_[at] = ringB_[o];
         };
@@ -919,14 +1259,24 @@ public:
     }
     // 3.0.27-beta.46 (Hugel's north from above: the slopes' light in steps along the chunks where their quads grow
     // twice as wide - each by its own quads' width): the land's height's change a cell east and south at a corner,
-    // over as many cells each way as the quads there are wide, that width growing smoothly with the way off the ground
-    void slopeAt(int i, int j, float& east, float& south) const {
+    // over as many cells each way as the quads there are wide, that width growing smoothly with the way off the ground.
+    // 3.0.27-beta.59: `dry` land's by what is seen - where it goes down under the water beside it, no steeper than from
+    // its other side to it or to the water's surface, whatever drop there is under that
+    void slopeAt(int i, int j, bool dry, float& east, float& south) const {
         const float d = std::hypot(float(std::max({0, i - w_, -i})), float(std::max({0, j - h_, -j})));
         int step = 0;
         while (step + 1 < kSteps && d >= kStepFrom[step + 1]) ++step;
+        const float here = height(i, j);
+        const auto change = [&](int x, int y, int p, int q) {  // from (x, y) to (p, q), one on either side of it
+            const float a = height(x, y), b = height(p, q);
+            if (!dry) return b - a;
+            const float wa = waterAt(clampI(x), clampJ(y)), wb = waterAt(clampI(p), clampJ(q));  // NaN none
+            return (b > wb ? std::min(b, std::max(wb, 2.0f * here - a)) : b) -
+                   (a > wa ? std::min(a, std::max(wa, 2.0f * here - b)) : a);  // up is -y
+        };
         const auto over = [&](int by, float& e, float& s) {
-            e = (height(i + by, j) - height(i - by, j)) / float(2 * by);
-            s = (height(i, j + by) - height(i, j - by)) / float(2 * by);
+            e = change(i - by, j, i + by, j) / float(2 * by);
+            s = change(i, j - by, i, j + by) / float(2 * by);
         };
         over(1 << step, east, south);
         if (step + 1 >= kSteps) return;
@@ -944,6 +1294,60 @@ public:
         if (kept == kUnset) kept = made(i, j, true);
         return kept;
     }
+    // 3.0.27-beta.59 (F143; gef_fild12 looking south, ve_fild07 south east: slits of the sky along a far neighbour's
+    // edge): how a quad of `wide` cells is drawn - whole; cell by cell, partly on a neighbour or beside one whose edge
+    // has a corner off the quad's straight side there; not at all, wholly on one
+    Drawn drawnOf(int x0, int y0, int wide) const {
+        const auto theirs = [this](int x, int y) { return o_.covered && o_.covered(x, y); };
+        if (wide < 2 || !o_.covered) return theirs(x0, y0) ? Drawn::kNot : Drawn::kWhole;
+        int cells = 0;
+        for (int k = 0; k < wide * wide; ++k) cells += theirs(x0 + k % wide, y0 + k / wide) ? 1 : 0;
+        if (cells) return cells < wide * wide ? Drawn::kCells : Drawn::kNot;
+        for (int side = 0; side < 4; ++side) {  // north, east, south, west
+            const bool down = side & 1;
+            const int line = (down ? x0 : y0) + (side == 1 || side == 2 ? wide : 0);
+            const int out = side == 1 || side == 2 ? line : line - 1, from = down ? y0 : x0;
+            const auto its = [&](int k) { return down ? theirs(out, k) : theirs(k, out); };
+            const auto at = [&](int k) { return down ? height(line, k) : height(k, line); };
+            for (int k = 1; k < wide; ++k) {
+                if (!its(from + k - 1) && !its(from + k)) continue;
+                const float a = at(from), b = at(from + wide);
+                if (std::fabs(at(from + k) - a - (b - a) * float(k) / float(wide)) > kRingOff) return Drawn::kCells;
+            }
+        }
+        return Drawn::kWhole;
+    }
+    // the land's height at a cells' corner on the quads it is drawn in (quadStepOf, two triangles along the flatter
+    // diagonal), of those meeting there the lowest - up is -y; NaN: none drawn
+    float drawnAt(int i, int j) const {
+        const auto chunkOf = [](int v) {
+            return (v >= 0 ? v / kChunkCells : -((kChunkCells - 1 - v) / kChunkCells)) * kChunkCells;
+        };
+        float low = std::nanf("");
+        for (int k = 0; k < 4; ++k) {
+            const int x = i - (k & 1), y = j - (k >> 1);
+            if (x < -r_ || y < -r_ || x >= w_ + r_ || y >= h_ + r_ || !covered(x, y)) continue;
+            if (o_.covered && o_.covered(x, y)) continue;
+            const int ox = chunkOf(x), oy = chunkOf(y), q = quadStepOf(w_, h_, o_.ring, ox, oy);
+            if (!q) continue;
+            const int x0 = ox + (x - ox) / q * q, y0 = oy + (y - oy) / q * q;
+            float there = 0.0f;
+            if (q == 1 || drawnOf(x0, y0, q) != Drawn::kWhole) {
+                there = height(i, j);
+            } else {
+                const float a = height(x0, y0), b = height(x0 + q, y0), c = height(x0, y0 + q);
+                const float d = height(x0 + q, y0 + q), u = float(i - x0) / float(q), v = float(j - y0) / float(q);
+                if (std::fabs(a - d) < std::fabs(b - c))
+                    there = u >= v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v;
+                else if (u + v <= 1.0f)
+                    there = a + (b - a) * u + (c - a) * v;
+                else
+                    there = d + (c - d) * (1.0f - u) + (b - d) * (1.0f - v);
+            }
+            low = std::isnan(low) ? there : std::max(low, there);
+        }
+        return low;
+    }
     // the same worked out; without the sea told by the ring's waters (`sheet` false) no banks by the lower edges, no
     // bed under its sheet - `share`: the sea's there by our own edge or a hole of the sheet, if given
     float made(int i, int j, bool sheet, float* share = nullptr) const {
@@ -954,7 +1358,7 @@ public:
         float wet = 0.0f;  // the sea's share here (its bed past a wet edge, in a hole of the sheet by a sea's map)
         if (d > 0.0f) {
             // the sheet's last cells eased onto the mean it ends at: no crease round the map kSettle cells off
-            base += (meanHeight - base) * smoothBetween(0.6f * float(kSettle), float(kSettle), d);
+            base += (levelAt(i, j) - base) * smoothBetween(0.6f * float(kSettle), float(kSettle), d);
             const EdgePoint& e = edge(i, j);
             // 3.0.24-beta.69 (Q3): or in a hole of the sheet by a sea's map
             wet = o_.holeSea && o_.water ? std::max(e.wet, o_.holeSea(i, j)) : e.wet;
@@ -972,21 +1376,30 @@ public:
             if (o_.relief) {
                 const float cx = float(i), cy = float(j);
                 const float hills = kHills * fbm(cx / 26.0f, cy / 26.0f, o_.seed) * smoothBetween(0.0f, 12.0f, d);
-                const float mountains = kMountains * smoothBetween(40.0f, 240.0f, d) *
+                const float mountains = kMountains * smoothBetween(40.0f, 240.0f, offGround(i, j, d)) *
                                         (0.3f + 0.7f * ridged(cx / 110.0f, cy / 110.0f, o_.seed + 7u));
                 base -= (hills + mountains) * (1.0f - wet);
             }
             // 3.0.27-beta.58 (F119): the bank by a lower river or land, up from our own edge within kRingEase cells
             // too
             const float crest = sheet ? crestAt(i, j) * smoothBetween(0.0f, float(kRingEase), d) : 0.0f;
+            float left = crest;  // how much of it there is once the edges have eased the land to themselves
             if (crest > 0.0f) {
                 base += (std::min(base, level - kCrestOver) - base) * crest;
                 wet *= 1.0f - crest;
             }
             // 3.0.24-beta.80 (idea 6): the next maps' real ground where they lie
             FarPoint real;
-            if (o_.farGround && o_.farGround(i, j, real) && real.share > 0.0f && std::isfinite(real.height))
-                base += (real.height - base) * std::min(real.share, 1.0f);
+            float next = 0.0f;  // how much of the land is theirs
+            if (o_.farGround && o_.farGround(i, j, real) && real.share > 0.0f && std::isfinite(real.height)) {
+                next = std::min(real.share, 1.0f);
+                base += (real.height - base) * next, left *= 1.0f - next;
+                // 3.0.27-beta.59 (F137): their river's bed under it where it runs down to its end
+                if (sheet && !runBed_.empty()) {
+                    const float under = runBed_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
+                    if (under > base) base = under;  // NaN: none
+                }
+            }
             // 3.0.24-beta.93: by the ring's own edge its height (no cliff from a neighbour's table to the land);
             // 3.0.24-beta.95: the sea's bed never (a beach out of the sea by alb2trea's coast) - the coast meets it
             // deep; land under our water's level that is no sea eased all the same (prontera's 23 over its meadows)
@@ -1004,7 +1417,23 @@ public:
                 if (ringD_[at] < float(kRingEase)) {
                     const float own = base;
                     const float by = 1.0f - smoothBetween(0.0f, float(kRingEase), ringD_[at]);
-                    const float bank = own + (ringH_[at] - own) * by;
+                    // 3.0.27-beta.59 (F132; gef_fild01's north in gef_fild10's ring, hu_fild06's in hu_fild07's: a
+                    // dead straight light band along the edge in the middle of a lake): where a next map's own water
+                    // lies level with the ring's, to the ring's bed under it - up to its surface the land stood as a
+                    // dam, a cell or two wide, between the two beds. By its depth: a shore's at the surface as before
+                    float goal = ringH_[at];
+                    if (!ringB_.empty() && std::isfinite(ringB_[at]) && std::fabs(real.water - goal) <= kLowBy)
+                        goal += (ringB_[at] - goal) * smoothBetween(0.0f, kUnderWhole, own - real.water);
+                    // 3.0.27-beta.59 (F144; cmd_fild09 looking west: a bar of sand in the sea, its one side straight
+                    // along the neighbour's edge; a river of moc_fild02's ring ending at a ruled line - 3813 corners
+                    // of 42862 on 87 of 180 rings): by that water going on as the sea's sheet up from its bed too,
+                    // out of the water by itself - low land kRingEase cells off at the most, high within kBeach
+                    if (sheet && !ringB_.empty() && ringB_[at] > goal && levelWithSea(at) && underSheet(i, j)) {
+                        const float most = float(kRingEase), high = smoothBetween(0.0f, kBeachOver, level - own);
+                        goal += (ringB_[at] - goal) * (1.0f - crestAt(i, j)) *
+                                (1.0f - smoothBetween(0.0f, most + (kBeach - most) * high, ringD_[at]));
+                    }
+                    const float bank = own + (goal - own) * by;
                     // its land's share: none at our water's level, whole kLandOver over it (up is -y) - as the dry land
                     // beside it, and no step where the land comes out of the water (Prontera's ring: 16 else)
                     const float land = o_.water ? smoothBetween(0.0f, kLandOver, level - own) : 1.0f;
@@ -1024,6 +1453,7 @@ public:
                                     (1.0f - smoothBetween(0.0f, kShelf, ringD_[at]));
                     }
                     base += (bank - base) * ((1.0f - wet) + wet * land);
+                    left *= 1.0f - by * ((1.0f - wet) + wet * land);
                     // the sea's bed up to a coast over the water (.37), down to a deeper edge with the land beside it
                     // (.38, prt_fild01's ring: a wall of 45 under the water else) - never up to a shallower (.95),
                     // nor (3.0.27-beta.58) to a water the sea meets there, no more than kLowBy over it
@@ -1032,17 +1462,45 @@ public:
                     if (wet > 0.0f && o_.water)
                         base = bank < level - (meets_ ? kLowBy : 0.0f) && !byMetWater(at) ? std::min(base, bank)
                                                                                          : std::max(base, bank);
+                    // 3.0.27-beta.59 (F134; dashes along ve_fild07's own lids): at the very edge its height whole,
+                    // both over the water
+                    if (ringD_[at] == 0.0f && std::max(base, bank) < level) base = bank;
                 }
             }
+            if (sheet && !lowOff_.empty())
+                base += (std::min(base, level - kCrestOver) - base) * bankLack(i, j, d, next, left);
         }
         return base;
     }
-    // 3.0.27-beta.58 (F130): whether the ring's edge nearest to a corner is a water the sea meets there
-    bool byMetWater(size_t at) const {
-        if (!meets_ || ringB_.empty() || !std::isfinite(ringB_[at])) return false;
-        const uint32_t edge = ringFrom_[at], side = uint32_t(side_);
-        return ringH_[edge] > seaAt(int(edge % side) - r_, int(edge / side) - r_) - kLowBy;
+    // 3.0.27-beta.59 (F134; ve_fild07 looking south on TestHD 23.12: at 205-215, -5..-13 the sea ended in stairs with
+    // right angles over its shallow bed, prt_fild01's and prt_fild02's far south the same): how much of the bank by a
+    // lower edge a corner still lacks, `has` of it there - up from our own edge within kRingEase cells, eased away by
+    // the ring's and the next maps' (`next`: how much of the land is theirs) within as many, it stood too low where
+    // the strip between them and the lower edge is narrower than that and the way to the sheet's end together
+    // (laidOn), and that end lay open. From where the lower edge's own ease is over on the whole of it, up from any
+    // other edge within kBankRise cells by that end, the further past it the wider: a shore slanting out to the sea
+    float bankLack(int i, int j, float d, float next, float has) const {
+        const size_t at = size_t(j + r_) * size_t(side_) + size_t(i + r_);
+        const float low = lowOff_[at];
+        const float ends = sheetEnd(i, j) - 0.71f * float(kCrestBlock);  // its blocks' corners at the nearest
+        const float out = smoothBetween(ends - float(kCrestBlock), ends, low);
+        if (!(out > 0.0f)) return 0.0f;
+        const float past = std::max(0.0f, low - sheetEnd(i, j) - 0.71f * float(kCrestBlock));
+        const float off = ringD_.empty() ? d : std::min(d, ringD_[at]);
+        const float whole = crestAt(i, j) * out * smoothBetween(0.0f, kBankRise * (1.0f + past), off) * (1.0f - next);
+        return whole > has ? (whole - has) / (1.0f - has) : 0.0f;
     }
+    // how far the ring's edge nearest to a corner lies under the sea's level there (up along -y; over it: less than 0)
+    float edgeUnderSea(size_t at) const {
+        const uint32_t edge = ringFrom_[at], side = uint32_t(side_);
+        return ringH_[edge] - seaAt(int(edge % side) - r_, int(edge / side) - r_);
+    }
+    // 3.0.27-beta.58 (F130): whether that edge is a water the sea meets there; 3.0.27-beta.59: one level with it (the
+    // edge's height as carried off it goes over to another's beside it, ringEase)
+    bool byMetWater(size_t at) const {
+        return meets_ && !ringB_.empty() && std::isfinite(ringB_[at]) && edgeUnderSea(at) > -kLowBy;
+    }
+    bool levelWithSea(size_t at) const { return ringFrom_[at] != UINT32_MAX && std::fabs(edgeUnderSea(at)) <= kLowBy; }
     // 3.0.27-beta.54: the cells the bank at a corner of the land takes (d of them off the edge), `fall` down to the
     // bed; by the near ring's ground (our own lids too) kBankLeast - the ease from it does the rest (kRingEase)
     float bankAt(int i, int j, float d, float fall) const {
@@ -1052,20 +1510,28 @@ public:
         return kBankLeast + (wide - kBankLeast) * smoothBetween(0.0f, kBankLeast, off);
     }
     // 3.0.27-beta.47: the corner of the ring's own ground nearest to a corner of the land, nearer than `most` cells -
-    // how far off (cells); `most`: none
-    float ringCorner(int i, int j, float most, int& ri, int& rj) const {
+    // how far off (cells); `most`: none. 3.0.27-beta.59 (F144): `dry` - of its edge's, no water by it
+    float ringCorner(int i, int j, float most, bool dry, int& ri, int& rj) const {
         if (ringD_.empty()) return most;
         i = clampI(i), j = clampJ(j);
         const auto off = [this](int x, int y) {
             return ringD_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
         };
         if (!(off(i, j) < most)) return most;
-        const int reach = off(i, j) == 0.0f ? 0 : int(std::ceil(most));
+        const auto takes = [&](int x, int y) {
+            if (off(x, y) != 0.0f || !dry) return off(x, y) == 0.0f;
+            const size_t at = size_t(y + r_) * size_t(side_) + size_t(x + r_);
+            if ((!ringB_.empty() && std::isfinite(ringB_[at])) || height(x, y) > waterAt(x, y)) return false;
+            for (int k = 0; k < 4; ++k)
+                if (covered(x - (k & 1), y - (k >> 1)) && !o_.covered(x - (k & 1), y - (k >> 1))) return true;
+            return false;
+        };
+        const int reach = takes(i, j) || (off(i, j) == 0.0f && !dry) ? 0 : int(std::ceil(most));
         float least = most;
         for (int y = clampJ(j - reach); y <= clampJ(j + reach); ++y)
             for (int x = clampI(i - reach); x <= clampI(i + reach); ++x) {
                 const float d = std::hypot(float(x - i), float(y - j));
-                if (off(x, y) == 0.0f && d < least) least = d, ri = x, rj = y;
+                if (d < least && takes(x, y)) least = d, ri = x, rj = y;
             }
         return least;
     }
@@ -1073,7 +1539,7 @@ public:
         const auto it = spanOf_.find(texture);
         return it == spanOf_.end() ? 0.25f : it->second;
     }
-    float meanHeight = 0.0f;  // of the edge's dry corners' smoothed heights: the land far off settles to it
+    float meanHeight = 0.0f;  // of the edge's dry corners' smoothed heights: the land far off settles to it (no ring)
 
 private:
     static constexpr int16_t kFar = 16000;
@@ -1199,8 +1665,11 @@ private:
             return block * kCrestBlock + kCrestBlock / 2;
         };
         const int i = clampI(middle(x)), j = clampJ(middle(y));
-        return lowOff_[size_t(j + r_) * size_t(side_) + size_t(i + r_)] >=
-               float(kRingEase) + 1.5f * quadsAt(i, j) + 0.5f * float(kCrestBlock);
+        return lowOff_[size_t(j + r_) * size_t(side_) + size_t(i + r_)] >= sheetEnd(i, j);
+    }
+    // how far off a lower edge the sheet begins again, by the middle of a block of its cells
+    float sheetEnd(int i, int j) const {
+        return float(kRingEase) + 1.5f * quadsAt(i, j) + 0.5f * float(kCrestBlock);
     }
     int clampI(int i) const { return std::clamp(i, -r_, w_ + r_); }
     int clampJ(int j) const { return std::clamp(j, -r_, h_ + r_); }
@@ -1352,26 +1821,113 @@ private:
         }
         return best;
     }
+    // 3.0.27-beta.59 (F128, the 180 rings: past the ring and the next maps the land went back to our edge's mean,
+    // 100-300 over or under them - a wall round the world, its mountains' foot by the ring's edge): the level the land
+    // far off lies at by all the ground there is - ours, the ring's and the next maps', dry (a lake's surface tells
+    // nothing of the land's) -, a sheet between them and on from them (every place the mean of those round it, free
+    // where the land ends), and how far off any of it a place lies: the mountains begin past them all
+    void levels() {
+        levelsW_ = (side_ - 1) / kLevelStep + 2, levelsH_ = (rows_ - 1) / kLevelStep + 2;
+        const size_t n = size_t(levelsW_) * size_t(levelsH_);
+        std::vector<double> sum(n, 0.0);
+        std::vector<int> count(n, 0);
+        const auto placeOf = [&](int v) { return size_t((v + r_ + kLevelStep / 2) / kLevelStep); };
+        for (int y = -r_; y <= h_ + r_; y += 2)
+            for (int x = -r_; x <= w_ + r_; x += 2) {
+                const float height = dryGround(x, y);
+                if (!std::isfinite(height)) continue;
+                const size_t at = placeOf(y) * size_t(levelsW_) + placeOf(x);
+                sum[at] += double(height), ++count[at];
+            }
+        level_.assign(n, meanHeight);
+        off_.assign(n, float(side_ + rows_));
+        std::vector<uint8_t> known(n, 0);
+        for (size_t k = 0; k < n; ++k)
+            if (count[k] >= kLevelLeast) known[k] = 1, level_[k] = float(sum[k] / double(count[k])), off_[k] = 0.0f;
+        // each other place the nearest one's to begin with
+        const auto from = [&](int x, int y, int dx, int dy) {
+            const int X = x + dx, Y = y + dy;
+            if (X < 0 || Y < 0 || X >= levelsW_ || Y >= levelsH_) return;
+            const size_t to = size_t(y) * size_t(levelsW_) + size_t(x), of = size_t(Y) * size_t(levelsW_) + size_t(X);
+            const float by = off_[of] + float(kLevelStep) * (dx && dy ? 1.41421356f : 1.0f);
+            if (by < off_[to]) off_[to] = by, level_[to] = level_[of];
+        };
+        for (int y = 0; y < levelsH_; ++y)
+            for (int x = 0; x < levelsW_; ++x)
+                from(x, y, -1, 0), from(x, y, 0, -1), from(x, y, -1, -1), from(x, y, 1, -1);
+        for (int y = levelsH_ - 1; y >= 0; --y)
+            for (int x = levelsW_ - 1; x >= 0; --x)
+                from(x, y, 1, 0), from(x, y, 0, 1), from(x, y, 1, 1), from(x, y, -1, 1);
+        const auto relax = [&](size_t at) {
+            if (known[at]) return;
+            const int x = int(at % size_t(levelsW_)), y = int(at / size_t(levelsW_));
+            float round = 0.0f;
+            int beside = 0;
+            if (x > 0) round += level_[at - 1], ++beside;
+            if (x + 1 < levelsW_) round += level_[at + 1], ++beside;
+            if (y > 0) round += level_[at - size_t(levelsW_)], ++beside;
+            if (y + 1 < levelsH_) round += level_[at + size_t(levelsW_)], ++beside;
+            level_[at] += 1.7f * (round / float(beside) - level_[at]);
+        };
+        for (int sweep = 0; sweep < kLevelSweeps; ++sweep)
+            for (size_t k = 0; k < n; ++k) relax(sweep & 1 ? n - 1 - k : k);
+    }
+    // the ground's height at a cell, whoever's: ours, the ring's, a next map's; NaN none there, or under its water
+    float dryGround(int x, int y) const {
+        constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
+        if (const gnd::Cell* c = top(x, y)) {
+            const float mean = 0.25f * (c->h[0] + c->h[1] + c->h[2] + c->h[3]);
+            return o_.water && mean > o_.waterLevel ? kNone : mean;
+        }
+        if (o_.covered(x, y))  // (a bed is told under its water alone)
+            return o_.ringBed && std::isfinite(o_.ringBed(x, y)) ? kNone : o_.ringHeight(x, y);
+        FarPoint real;
+        if (!o_.farGround || !o_.farGround(x, y, real) || real.share <= 0.0f) return kNone;
+        return real.height > real.water ? kNone : real.height;
+    }
+    // one of the two between their places, with no edge at any (a cubic B-spline's)
+    float between(const std::vector<float>& of, int i, int j) const {
+        const auto weights = [](float t, float* w) {
+            const float u = 1.0f - t;
+            w[0] = u * u * u / 6.0f, w[1] = ((3.0f * t - 6.0f) * t * t + 4.0f) / 6.0f;
+            w[2] = ((3.0f * u - 6.0f) * u * u + 4.0f) / 6.0f, w[3] = t * t * t / 6.0f;
+        };
+        const int x = (i + r_) / kLevelStep, y = (j + r_) / kLevelStep;
+        float wx[4], wy[4], sum = 0.0f;
+        weights(float((i + r_) % kLevelStep) / float(kLevelStep), wx);
+        weights(float((j + r_) % kLevelStep) / float(kLevelStep), wy);
+        for (int b = 0; b < 4; ++b) {
+            const size_t row = size_t(std::clamp(y + b - 1, 0, levelsH_ - 1)) * size_t(levelsW_);
+            for (int a = 0; a < 4; ++a)
+                sum += wx[a] * wy[b] * of[row + size_t(std::clamp(x + a - 1, 0, levelsW_ - 1))];
+        }
+        return sum;
+    }
+    // no ring: the mean of our edge everywhere, the way off our ground `d`
+    float levelAt(int i, int j) const { return level_.empty() ? meanHeight : between(level_, i, j); }
+    float offGround(int i, int j, float d) const { return off_.empty() ? d : between(off_, i, j); }
     // 3.0.20-beta.43: the land's base - a sheet between the ground's edge (its corners' own heights) and the edge's
-    // mean kSettle cells off, every corner between the mean of its four neighbours: sweeps to and fro, each corner
-    // taken past the mean of its neighbours (successive over-relaxation), from a first guess by the distance alone
+    // mean (3.0.27-beta.59: levelAt) kSettle cells off, every corner between the mean of its four neighbours: sweeps to
+    // and fro, each corner taken past the mean of its neighbours (successive over-relaxation), from a first guess by
+    // the distance alone
     void settle() {
         base_.assign(size_t(side_) * size_t(rows_), meanHeight);
         std::vector<uint32_t> between;
-        const int most = kSettle * kSettle;
+        const int most = kSettle * kSettle, end = (kSettle + 2) * (kSettle + 2);  // and the corners beside its last
         for (int j = -r_; j <= h_ + r_; ++j)
             for (int i = -r_; i <= w_ + r_; ++i) {
                 const int16_t* v = wayAt(i, j);
                 const int d2 = int(v[0]) * v[0] + int(v[1]) * v[1];
-                if (d2 >= most) continue;
+                if (d2 >= end) continue;
                 const size_t at = size_t(j + r_) * size_t(side_) + size_t(i + r_);
                 const float own = exact_[corner(i, j)];
                 if (d2 == 0) {
                     base_[at] = own;
                     continue;
                 }
-                base_[at] = own + (meanHeight - own) * smoothBetween(0.0f, float(kSettle), std::sqrt(float(d2)));
-                between.push_back(uint32_t(at));
+                const float level = levelAt(i, j);
+                base_[at] = own + (level - own) * smoothBetween(0.0f, float(kSettle), std::sqrt(float(d2)));
+                if (d2 < most) between.push_back(uint32_t(at));
             }
         constexpr int kSweeps = 120;
         constexpr float kOver = 1.9f;
@@ -1439,10 +1995,14 @@ private:
     std::vector<uint8_t> out_;      // a cell of the map row by row: 1 open and reached from outside
     std::vector<int16_t> way_;      // a corner's way to its nearest corner of the ground: x, y (cells)
     mutable std::vector<float> heights_;
+    std::vector<float> runBed_;  // 3.0.27-beta.59: runDown's - a next map's river's bed at a corner; NaN: as it is
     mutable std::vector<EdgePoint> edges_;  // by the ground's corners, made when first asked for
     mutable std::vector<int16_t> cellPictures_, landPictures_;  // 3.0.27-beta.46: by the cells' first corners
     std::vector<float> exact_;              // the ground's corners' own heights
     std::vector<float> base_;               // 3.0.20-beta.43: the land's base, every corner as far as it goes
+    // 3.0.27-beta.59: the level far off and the way off any ground, a place every kLevelStep corners (levels)
+    std::vector<float> level_, off_;
+    int levelsW_ = 0, levelsH_ = 0;
     std::map<int, float> spanOf_;
     std::vector<float> ringD_, ringH_;  // 3.0.24-beta.93: ringEase's
     std::vector<float> ringB_;  // 3.0.27-beta.58: the nearest edge's bed under its water (Options::ringBed; NaN none)
@@ -1451,10 +2011,16 @@ private:
     std::vector<uint8_t> whose_;        // by the cells of the box
     seasurface::Surface surface_;
     SeaStats seaStats_;
+    // the next maps' corners: 1 wholly theirs, 2 by their water, 4 at their very edge too, 8 one of theirs left out,
+    // 16 less than half theirs, 32 their land laid down under the ring's water
+    std::vector<uint8_t> next_;
+    Runs runs_;                  // 3.0.27-beta.59
+    std::vector<uint8_t> aground_;  // the corners they are told at with a shore between; empty: none
     std::vector<float> lowOff_;           // a corner's way to a lower edge (cells); empty: none lower
+    std::vector<uint8_t> met_;            // 1: a corner another water ends at, the sea at its level (with lowOff_)
     std::vector<uint8_t> metAt_, hollows_, dry_;  // hollowBy's corners, those the sea is held at; the blocks left out
     std::vector<std::pair<int, int>> hollowBy_;   // the lower edges' corners by the hollows
-    mutable std::vector<uint8_t> sheet_;  // by the cells: 1 the sea's frame on it (sheetOn)
+    mutable std::vector<uint8_t> sheet_;  // by the cells: 1 the sea's frame on it (sheetOn), 2 its rim (layRim)
     std::vector<std::pair<int, int>> mouth_, bank_;  // 3.0.27-beta.48: findMouths'
     std::vector<float> mouthOff_;
     int common_ = -1;                   // 3.0.24-beta.94: the map's most common picture but the filler's
@@ -2383,8 +2949,10 @@ std::vector<float> heightsOf(const gnd::Ground& g, const Options& o, int x0, int
 }
 
 std::vector<float> seaFrame(const gnd::Ground& g, const Options& o) {
+    if (o.runs) *o.runs = {};
     if (!o.water || g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return {};
     const Plan plan(g, o);
+    if (o.runs) *o.runs = plan.runs();
     return seaOf(g, o, plan);
 }
 
@@ -2403,11 +2971,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     terrain::Mesh m;
     if (sea) sea->clear();
     if (o.end) o.end->clear();
+    if (o.runs) *o.runs = {};
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return m;
     Plan plan(g, o);
     if (!plan.any() || plan.hung()) return m;  // 3.0.20-beta.42: a map hung in the sky keeps the sky round it
     if (sea) *sea = seaOf(g, o, plan);
     if (o.seaStats) *o.seaStats = plan.seaStats();
+    if (o.runs) *o.runs = plan.runs();
     if (o.end) *o.end = endOf(g, o, plan);
     plan.findMouths();  // 3.0.27-beta.48
     float lm[2];
@@ -2450,11 +3020,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     };
     // 3.0.27-beta.58 (F33): a next map's own water over a corner of the land, told with its light or asked for;
     // NaN none ...
-    const auto theirWater = [&o](Corner& c, int cx, int cy) {
+    const auto theirWater = [&o, &plan](Corner& c, int cx, int cy) {
         if (c.told) return c.water;
         FarPoint real;
-        const bool theirs = o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f;
-        c.told = true, c.water = theirs ? real.water : std::numeric_limits<float>::quiet_NaN();
+        const bool theirs =
+            !plan.aground(cx, cy) && o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f;
+        c.told = true;
+        c.water = theirs ? plan.runs().at(cx, cy, real.water) : std::numeric_limits<float>::quiet_NaN();
         return c.water;
     };
     // ... and the water seen there: that, or the sea's where its sheet lies on a cell by the corner - the higher of
@@ -2470,11 +3042,12 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     // how much of the way from a dry corner to one under `level`, `wide` cells on along (dx, dy), lies dry by the
     // true heights - looked at every four cells, closer where the line goes through -, the lines within `across`
     // cells beside it counted too (kShoreAcross)
-    const auto dryPart = [&plan](int ax, int ay, int dx, int dy, int wide, int across, float level) {
+    const auto dryPart = [&plan](int ax, int ay, int dx, int dy, int wide, int across, const auto& levelAt) {
         float sum = 0.0f, lines = 0.0f;
         for (int line = -across; line <= across; ++line) {
             const auto under = [&](int k) {
-                return plan.height(ax + dx * k + dy * line, ay + dy * k + dx * line) - level;
+                const int x = ax + dx * k + dy * line, y = ay + dy * k + dx * line;
+                return plan.height(x, y) - levelAt(x, y);
             };
             const auto dryOf = [&under](const auto& self, int k, float hk, int m, float hm) -> float {
                 const bool same = (hk <= 0.0f) == (hm <= 0.0f);
@@ -2514,6 +3087,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
             const auto onNeighbour = [&o, q](int x, int y) { return o.covered && o.covered(x + q / 2, y + q / 2); };
             const auto onTheirs = [&o](int x, int y) { return o.covered && o.covered(x, y); };  // a cell alone
+            const auto drawnOf = [&plan](int x0, int y0, int wide) { return plan.drawnOf(x0, y0, wide); };
+            // the coarser next chunk's quad beside a side of ours: by our first or last line, along y (`down`) or x,
+            // from k0 cells on
+            const auto wholeBeside = [&](bool down, bool last, int k0, int wide) {
+                const int off = last ? kChunkCells : -wide;
+                return drawnOf(ox + (down ? off : k0), oy + (down ? k0 : off), wide) == Drawn::kWhole;
+            };
             // a corner's slope, colours and the next map's by the place alone (3.0.27-beta.46: whatever chunk asks;
             // 3.0.27-beta.26: any cell's corner). 3.0.27-beta.47 (TestHD 22.12: a band of another light along our edge
             // - its corners' colours as the game lights them, times the land's own slope's light once more): whole
@@ -2522,8 +3102,14 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             // ends in. By the near ring's edge its own corners' the same way. `theirs` with no tint of ours: the next
             // maps' pictures carry their own
             const auto lightAt = [&](Corner& c, int cx, int cy) {
+                // 3.0.24-beta.83: the sea's bed dark under the water over it - the sheet's, or a next map's own there
+                // (the higher of the two: up along -y the less). 3.0.27-beta.59 (F138; yuno_fild05 looking north: the
+                // whole plain past the edge black, ra_fild04's south, moc_fild07's west): what lies over it, no other
+                // - on a map with no sea no sheet does, however low the land lies under its lake's level
+                const float surface = plan.waterAt(cx, cy);
+                const bool under = std::isfinite(surface) && c.height > surface;
                 float dx = 0.0f, dz = 0.0f;
-                plan.slopeAt(cx, cy, dx, dz);
+                plan.slopeAt(cx, cy, !under, dx, dz);
                 dx /= g.zoom, dz /= g.zoom;
                 const float len = std::sqrt(dx * dx + 1.0f + dz * dz);
                 c.normal[0] = dx / len, c.normal[1] = -1.0f / len, c.normal[2] = dz / len;
@@ -2534,19 +3120,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
                     by *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
                 c.told = true;  // 3.0.27-beta.58: theirWater's
-                c.water = real.share > 0.0f ? real.water : std::numeric_limits<float>::quiet_NaN();
+                c.water = real.share > 0.0f && !plan.aground(cx, cy) ? plan.runs().at(cx, cy, real.water)
+                                                                     : std::numeric_limits<float>::quiet_NaN();
                 std::copy_n(real.albedo[0] >= 0.0f ? real.albedo : kEarth, 3, c.albedo);
-                // 3.0.24-beta.83: the sea's bed dark under the water over it - ours, or a next map's own there (the
-                // higher of the two: up along -y the less)
-                float surface = o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN();
-                if (real.share > 0.0f && std::isfinite(real.water))
-                    surface = std::isfinite(surface) ? std::min(surface, real.water) : real.water;
-                if (plan.meets()) surface = plan.waterAt(cx, cy);  // 3.0.27-beta.58: what lies over it, no other
                 // 3.0.25-beta.33 (hugel's rim, the desktop check 11.12: from the camera's height its sea past the
                 // east edge near black by its own light one - its sand 22 under, its lightmaps at 255): no darker
                 // than the map's own bed by its edge (alberta's black: beta.83's dark as before); over the next
                 // maps (their beds not known) beta.83's alone
-                const bool under = std::isfinite(surface) && c.height > surface;
                 if (under) {
                     shade = bedShade(c.height - surface);
                     const EdgePoint& e = plan.edge(cx, cy);
@@ -2568,7 +3148,10 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const float off = plan.distance(cx, cy);
                 const uint32_t corner = plan.corner(cx, cy);
                 int rx = 0, ry = 0;
-                float past = o.ringColour ? plan.ringCorner(cx, cy, groundcolours::kTintFade, rx, ry)
+                // 3.0.27-beta.59 (F144; moc_fild08 looking south east, pay_fild02 south west: a black slope up out of
+                // the water): dry land by its corners with no water by them alone, none of a river's bed's colours -
+                // the makers' own near black there, a sea's as dark as it lies deep
+                float past = o.ringColour ? plan.ringCorner(cx, cy, groundcolours::kTintFade, !under, rx, ry)
                                           : groundcolours::kTintFade;
                 RingCorner rings;
                 if (past < groundcolours::kTintFade && !o.ringColour(rx, ry, plan.height(rx, ry), rings))
@@ -2622,17 +3205,31 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 if (!ours && !crossed(theirWater(low, lx, ly))) return p;  // nearly all
                 const float level = waterOver(low, lx, ly);
                 if (!crossed(level) || high.height > waterOver(high, hx, hy)) return p;  // under another's, higher
+                // 3.0.27-beta.59 (F137): of a next map's off its level its height at the very place - on dry land past
+                // where it is told as at the low end
+                FarPoint real;
+                const bool runs = level == low.water && plan.runs().by(lx, ly) && o.farGround(lx, ly, real);
+                const float still = std::isfinite(real.water) ? real.water : level;
+                const auto levelAt = [&](int x, int y) { return runs ? plan.runs().at(x, y, still) : level; };
+                if (runs && !(high.height < levelAt(hx, hy))) return p;
                 const int mx = cx + dx * (wide / 2), my = cy + dy * (wide / 2);
                 const bool byRing = onTheirs(mx, my) != onTheirs(mx - dy, my - dx);
                 const int across = byRing ? 0 : kShoreAcross;
                 const int on = falls ? 1 : -1;
-                float dry = dryPart(hx, hy, on * dx, on * dy, wide, across, level);
+                float dry = dryPart(hx, hy, on * dx, on * dy, wide, across, levelAt);
                 const float least = (level - high.height) / (kShoreFall * float(wide));
                 if (!byRing) dry = std::max(dry, std::min(least, 1.0f - kShoreEnd));
                 p.t = falls ? dry : 1.0f - dry;
                 between(p.corner, a, b, p.t);
                 p.corner.height = level;
-                const int along = int(std::lround(p.t * float(wide)));
+                if (runs) {
+                    const int from = std::min(int(p.t * float(wide)), wide - 1);
+                    const float a = levelAt(cx + dx * from, cy + dy * from);
+                    const float b = levelAt(cx + dx * (from + 1), cy + dy * (from + 1));
+                    p.corner.height = a + (b - a) * (p.t * float(wide) - float(from));
+                }
+                // 3.0.27-beta.59: of the dry land's corner beside it, not of a drowned one's
+                const int along = int(falls ? std::floor(p.t * float(wide)) : std::ceil(p.t * float(wide)));
                 lightAt(p.corner, cx + dx * along, cy + dy * along);
                 return p;
             };
@@ -2650,8 +3247,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const int col = kx == 0 ? 0 : kx == kChunkCells ? 2 : 1, row = ky == 0 ? 0 : ky == kChunkCells ? 2 : 1;
                 if ((col == 1) != (row == 1)) {  // on an edge, off its ends
                     const int coarse = col == 1 ? round[row][1] : round[1][col], k = col == 1 ? kx : ky;
-                    if (coarse > q && k % coarse) {
-                        const int k0 = k / coarse * coarse;
+                    const int k0 = coarse > q ? k / coarse * coarse : k;
+                    if (k0 < k && wholeBeside(row == 1, std::max(col, row) == 2, k0, coarse)) {
                         const Corner& a = col == 1 ? self(self, ox + k0, cy) : self(self, cx, oy + k0);
                         const Corner& b = col == 1 ? self(self, ox + k0 + coarse, cy)
                                                    : self(self, cx, oy + k0 + coarse);
@@ -2750,6 +3347,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 int coarse = q;
                 if (line == 0) coarse = std::max(q, down ? round[1][0] : round[0][1]);
                 if (line == kChunkCells) coarse = std::max(q, down ? round[1][2] : round[2][1]);
+                if (coarse > q && !wholeBeside(down, line > 0, k / coarse * coarse, coarse)) coarse = q;
                 if (coarse < 2) return {};
                 const int k0 = k / coarse * coarse;
                 const ShorePoint& p = pointOn(cornerOf, down ? cx : ox + k0, down ? oy + k0 : cy, down, coarse);
@@ -2872,7 +3470,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 split.resize(size_t(n) * size_t(n), 0);
                 split[size_t((r.y - oy) / q) * size_t(n) + size_t((r.x - ox) / q)] = 1;
             }
-            // a quad of the land drawn cell by cell: partly on a neighbour, or the rim over it (on its very triangles)
+            for (int k = 0; q > 1 && o.covered && k < n * n; ++k) {  // those by a neighbour's uneven edge
+                if (onOf(k % n, k / n) > 0 || drawnOf(ox + k % n * q, oy + k / n * q, q) != Drawn::kCells) continue;
+                split.resize(size_t(n) * size_t(n), 0);
+                split[size_t(k)] = 1;
+            }
+            // a quad of the land drawn cell by cell: partly on a neighbour or by its uneven edge, or the rim over it
+            // (on its very triangles)
             const auto byCells = [&](int i, int j) {
                 if (i < 0 || j < 0 || i >= n || j >= n) return false;
                 return onOf(i, j) > 0 || (!split.empty() && split[size_t(j) * size_t(n) + size_t(i)] != 0);
@@ -2882,9 +3486,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
             const auto byCellsBeside = [&](int i, int j) {
                 if (i >= 0 && j >= 0 && i < n && j < n) return byCells(i, j);
                 if (round[j < 0 ? 0 : j < n ? 1 : 2][i < 0 ? 0 : i < n ? 1 : 2] != q) return false;
-                int cells = 0;
-                for (int k = 0; k < q * q; ++k) cells += onTheirs(ox + i * q + k % q, oy + j * q + k / q) ? 1 : 0;
-                return cells > 0 && cells < q * q;
+                return drawnOf(ox + i * q, oy + j * q, q) == Drawn::kCells;
             };
             for (int j = 0; j < n; ++j)
                 for (int i = 0; i < n; ++i) {

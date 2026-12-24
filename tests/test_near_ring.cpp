@@ -385,6 +385,125 @@ TEST(near_ring_the_filler_standing_over_the_sea) {
         }
 }
 
+// 3.0.27-beta.59 (F132): a map 60 cells each way in a frame of BACKSIDE.BMP `frame` cells wide lying at 0, the water
+// at `water`; the ground's corners by `height` (their place, how far in from the frame; up is -y)
+template <class Height>
+gnd::Ground framedMap(int frame, float water, outskirts::Options& o, const Height& height) {
+    gnd::Ground g = flat(60, 60, 0.0f, "sand.bmp", 200);
+    g.textures.push_back("BACKSIDE.BMP");
+    gnd::Surface filler = g.surfaces[0], black = g.surfaces[0];
+    filler.texture = 1;
+    black.color = 0xFF000000u;  // the ground's own picture painted black: hu_fild06's row beside the south frame
+    g.surfaces.push_back(filler);
+    g.surfaces.push_back(black);
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 60; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * 60 + x)];
+            if (std::min({x, y, 59 - x, 59 - y}) < frame) {
+                c.top = 1;
+                continue;
+            }
+            for (int k = 0; k < 4; ++k) {
+                const int cx = x + (k & 1), cy = y + (k >> 1);
+                c.h[k] = height(cx, cy, std::min({cx, cy, 60 - cx, 60 - cy}) - frame);
+            }
+        }
+    o.water = true;
+    o.waterLevel = water;
+    return g;
+}
+
+// (F132; hu_fild06 in the 3D view: a dead straight yellow bar in the sea along its whole east edge, 3 over the water,
+// a light band along its south): the makers' frame over the sea, the bed drawn up to it - 50, 38, 25, 12, 0 over the
+// last cells: the frame and that ramp lie on the bed at its foot, the shore's end and the land as they were
+TEST(near_ring_the_bed_drawn_up_to_the_frame) {
+    // land in the west, a shore ten cells wide from x 12 on, the sea's bed past it
+    const auto land = [](int cx) { return std::min(50.0f, -10.0f + 6.0f * float(std::max(cx - 12, 0))); };
+    const auto height = [&](int cx, int, int in) { return std::min(land(cx), 12.5f * float(in)); };
+    outskirts::Options o;
+    gnd::Ground g = framedMap(2, 3.0f, o, height);
+    for (int x = 2; x < 58; ++x) g.cells[size_t(2 * 60 + x)].top = 2;  // the ramp's first row black in the south
+    const gnd::Ground makers = g;
+    gnd::Ground ours = g, theirs = g;
+    std::vector<uint8_t> healed, leftOut, neighbours;
+    CHECK(nearring::healOurBand(g, ours, o, healed, leftOut) > 0);
+    CHECK_EQ(healed.size(), size_t(3600));
+    if (healed.size() != size_t(3600)) return;
+    nearring::healFiller(theirs, o, &neighbours);
+    CHECK(neighbours == healed);  // a neighbour's edge as ours
+    float highest = 1e9f, apart = 0.0f;
+    size_t wrong = 0, moved = 0, dry = 0;
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 60; ++x) {
+            const size_t i = size_t(y * 60 + x);
+            const int in = std::min({x, y, 59 - x, 59 - y});
+            for (int k = 0; k < 4; ++k) {
+                apart = std::max(apart, std::fabs(ours.cells[i].h[k] - theirs.cells[i].h[k]));
+                if (x >= 28) highest = std::min(highest, ours.cells[i].h[k]);  // the sea's part
+                if (x >= 18 && ours.cells[i].h[k] < o.waterLevel) ++dry;
+                if (!healed[i] && ours.cells[i].h[k] != makers.cells[i].h[k]) ++moved;
+            }
+            if (x >= 24) wrong += (healed[i] != 0) != (std::min({y, 59 - x, 59 - y}) < 6) ? 1 : 0;
+            if (x < 12 && in >= 3) wrong += healed[i] ? 1 : 0;  // the land behind the frame and the black row
+        }
+    CHECK_EQ(highest, 50.0f);  // no bar, no band of light: the bed out to the map's very edge, its corners too
+    CHECK_EQ(dry, size_t(0));  // the shore (the water's line at x 14) on out to it, no spit along the edge
+    CHECK_EQ(wrong, size_t(0));
+    CHECK_EQ(moved, size_t(0));
+    CHECK_EQ(apart, 0.0f);
+    CHECK_EQ(ours.cells[size_t(30 * 60 + 58)].top, 0);  // in the bed's own picture
+    CHECK(ours.cells[size_t(30 * 60 + 1)].h[0] <= 0.0f);  // the west's lids at the land's height, dry
+}
+
+// (F132; Umbala's lake in its corner: a dry line a cell wide along the map's edge and a straight ditch behind it, 42
+// cells long): on a map that is no sea's the land goes on past the frame - its cells keep their own height, the
+// lake's shore; laid down to the bed beside them they lay under the water
+TEST(near_ring_a_lakes_shore_at_the_frame) {
+    // the lake in the north-east corner: x from 36 on, y from 40 on; land 40 over the water round it
+    const auto height = [](int cx, int cy, int in) {
+        const float lake = float(std::min(cx - 36, cy - 40));
+        return lake <= 0.0f ? -40.0f : std::min({-40.0f + 16.0f * lake, 11.0f * float(in), 60.0f});
+    };
+    outskirts::Options o;
+    gnd::Ground g = framedMap(1, 2.0f, o, height);
+    gnd::Ground ours = g;
+    std::vector<uint8_t> healed, leftOut;
+    CHECK_EQ(nearring::healOurBand(g, ours, o, healed, leftOut), size_t(4 * 59));  // the frame alone
+    size_t drowned = 0;
+    for (int t = 44; t < 60; ++t)
+        for (int k = 0; k < 4; ++k) {
+            drowned += ours.cells[size_t(59 * 60 + t)].h[k] >= o.waterLevel ? 1 : 0;  // the north's lids
+            drowned += ours.cells[size_t(t * 60 + 59)].h[k] >= o.waterLevel ? 1 : 0;  // the east's
+        }
+    CHECK_EQ(drowned, size_t(0));
+    CHECK_EQ(ours.cells[size_t(59 * 60 + 50)].top, 0);  // and in the ground's picture
+}
+
+// what is no such ramp stays as the makers drew it: only the frame lidded
+TEST(near_ring_a_shore_by_the_frame_is_left) {
+    const auto lids = [](int frame, float water, const auto& height) {
+        outskirts::Options o;
+        gnd::Ground g = framedMap(frame, water, o, height);
+        std::vector<uint8_t> healed;
+        return nearring::healFiller(g, o, &healed);
+    };
+    const size_t frame = size_t(60 * 60 - 56 * 56);
+    const auto ramp = [](int, int, int in) { return std::min(50.0f, 12.5f * float(in)); };
+    CHECK_EQ(lids(2, 3.0f, ramp), size_t(60 * 60 - 48 * 48));  // the ramp itself, all round
+    CHECK_EQ(lids(2, 20.0f, ramp), frame);                     // the frame 20 over the water: a bank
+    const auto beach = [](int, int, int in) { return std::min(50.0f, 6.0f * float(in)); };  // nine cells wide
+    CHECK_EQ(lids(2, 3.0f, beach), frame);
+    const auto shoal = [](int, int, int in) { return std::min(7.0f, 3.5f * float(in)); };
+    CHECK_EQ(lids(2, 3.0f, shoal), frame);
+    const auto reef = [&](int cx, int cy, int in) { return in > 5 && in < 9 ? -4.0f : ramp(cx, cy, in); };
+    CHECK_EQ(lids(2, 3.0f, reef), frame);
+    // a rock's side seven cells long by the edge of a deep sea
+    const auto rock = [&](int cx, int cy, int in) {
+        return cx > 50 && cy >= 20 && cy <= 27 ? ramp(cx, cy, in) : 50.0f;
+    };
+    CHECK_EQ(lids(2, 3.0f, rock), frame);
+}
+
 // ours too: the wet frame lidded for the ring, its faces left out (healOurBand)
 TEST(near_ring_our_wet_frame_lidded) {
     gnd::Ground file = flat(30, 20, -50.0f, "grass.bmp", 200);
@@ -1529,6 +1648,51 @@ TEST(near_ring_a_seas_frame_laid_on_the_bed_beside_it) {
     CHECK_EQ(dry.cells[15 * 30].top, 0);
 }
 
+// 3.0.27-beta.59 (Geffen looking south, gef_fild00's corner by its lake: a pale square with straight edges in the water
+// - the corner's hill laid on the nearest bed, its own bank's foot a unit under the water, the lake's 23; 40 % of the
+// 28 508 cells so laid in the 180 rings less than 4 under): the bank of the land laid down goes with it - on the bed
+// past it; the bank of what stays as it was
+TEST(near_ring_a_backdrop_laid_with_its_bank) {
+    gnd::Ground g = flat(40, 40, 33.0f, "bed.bmp", 200);  // a lake's bed 23 under its water at 10 (up is -y)
+    g.textures.push_back("grass.bmp");
+    gnd::Surface grass = g.surfaces[0];
+    grass.texture = int16_t(g.textures.size() - 1);
+    g.surfaces.push_back(grass);
+    const int32_t green = int32_t(g.surfaces.size() - 1);
+    const auto at = [](int off) {  // corners off the hill: it, its bank's foot, the bed
+        return off <= 0 ? -50.0f : off == 1 ? 11.0f : off == 2 ? 14.0f : off == 3 ? 22.0f : 33.0f;
+    };
+    const auto lay = [&](int hx, int hy, bool east) {  // a hill in the corner by the west (east) edge, its bank round
+        for (int y = 0; y < 40; ++y)
+            for (int x = 0; x < 40; ++x) {
+                gnd::Cell& c = g.cells[size_t(y) * 40 + size_t(x)];
+                for (int k = 0; k < 4; ++k) {
+                    const int cx = x + (k & 1), cy = y + (k >> 1);
+                    const float v = at(std::max(east ? (40 - hx) - cx : cx - hx, cy - hy));
+                    if (v < c.h[k]) c.h[k] = v, c.top = v < 10.0f || c.top == green ? green : 0;
+                }
+            }
+    };
+    lay(9, 9, false);  // the hill 9 cells from the west and the south
+    std::vector<uint8_t> walk(1600, 0);
+    const gnd::Ground before = g;
+    std::vector<uint8_t> laid;  // those laid down, their bank too: what stood on them goes (ringstands::onLaid)
+    CHECK(nearring::sinkBackdrop(g, 10.0f, walk, [](int, int) { return int(nearring::kPastMapWater); }, &laid) >= 100);
+    CHECK_EQ(laid.size(), size_t(1600));
+    CHECK(laid[5 * 40 + 5] == 1 && laid[5 * 40 + 10] == 1 && laid[5 * 40 + 20] == 0 && laid[30 * 40 + 5] == 0);
+    for (int y = 0; y < 14; ++y)
+        for (int x = 0; x < 14; ++x)
+            for (const float v : g.cells[size_t(y) * 40 + size_t(x)].h) CHECK(std::fabs(v - 33.0f) < 1e-3f);
+    CHECK_EQ(g.cells[5 * 40 + 5].top, 0);  // in the bed's picture
+    // a hill walked on stays, its bank with it
+    g = before;
+    walk[3 * 40 + 3] = walk[8 * 40 + 8] = walk[3 * 40 + 8] = walk[8 * 40 + 3] = 1;
+    CHECK_EQ(nearring::sinkBackdrop(g, 10.0f, walk, [](int, int) { return int(nearring::kPastMapWater); }, &laid),
+             size_t(0));
+    CHECK(laid.empty());
+    CHECK_EQ(g.cells[5 * 40 + 11].h[0], 14.0f);
+}
+
 // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»): the cells
 // with nothing between two maps' ground (a gap of their places, a map's open margin) filled across from the ground on
 // both sides - the heights eased from one side's to the other's, the nearer side's surface; the ring draws them, the
@@ -1709,6 +1873,24 @@ TEST(near_ring_no_open_sea_within_the_maps) {
         before = now;
     }
     CHECK(nearring::pastMaps({}, 5, 5) == 1.0f);
+}
+
+// 3.0.27-beta.59 (F145, amatsu looking north: a narrow bar of land in the middle of the sea, along the line where the
+// painted open sea and the hole by amatsu's own sea cross, each eased out to about 0.7 there): the two put together
+// leave no ridge between them, each alone as it is
+TEST(near_ring_two_shares_of_one_sea_leave_no_ridge) {
+    CHECK(nearring::seaOfBoth(0.0f, 0.0f) == 0.0f && nearring::seaOfBoth(1.0f, 0.3f) == 1.0f);
+    CHECK(nearring::seaOfBoth(0.2f, 1.0f) == 1.0f);
+    CHECK(std::fabs(nearring::seaOfBoth(0.4f, 0.0f) - 0.4f) < 1e-6f);
+    CHECK(std::fabs(nearring::seaOfBoth(0.0f, 0.4f) - 0.4f) < 1e-6f);
+    // amatsu's row 205, columns 22 to 46: what the two are there
+    const float painted[] = {0.41f, 0.47f, 0.53f, 0.59f, 0.66f, 0.72f, 0.77f, 0.82f, 0.86f, 0.90f, 0.93f, 0.95f, 0.96f};
+    const float hole[] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.96f, 0.68f, 0.32f, 0.04f, 0.0f, 0.0f, 0.0f, 0.0f};
+    for (int i = 0; i < 13; ++i) {
+        const float both = nearring::seaOfBoth(painted[i], hole[i]);
+        CHECK(both > 0.86f && both <= 1.0f);
+        CHECK(both >= painted[i] && both >= hole[i]);
+    }
 }
 
 // 3.0.27-beta.30 (TestHD 17.12, the free camera over Geffen's south: a flat shelf at the town's rim between its wall
@@ -2177,6 +2359,22 @@ TEST(near_ring_the_far_maps_side_by_side) {
     CHECK(fg.at(bx + 40, by + 20).share < 0.01f);      // b's
 }
 
+// 3.0.27-beta.59 (F128): one going on past the end of our sheet - wholly its there (the end taken for its edge: the
+// land back at its own level in the last twelve cells before the horizon, a wall round the world)
+TEST(near_ring_a_far_map_past_the_sheets_end) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, -20.0f, "grass.bmp", 200);
+    const std::vector<nearring::Piece> one = {{&a, 100.0f, 0.0f, 0.0f}};
+    int ax = 0, ay = 0;
+    nearring::firstCellOf(ours, one[0], ax, ay);
+    const int margin = ax + 20 - 10;  // the sheet ends in the middle of it
+    const nearring::FarGround fg = nearring::farGroundOf(ours, one, margin);
+    CHECK(fg.at(ax + 20, ay + 20).share > 0.99f);
+    CHECK(fg.at(ax + 14, ay + 20).share > 0.99f);
+    CHECK(fg.at(ax, ay + 20).share < 0.01f);       // its own edge as before
+    CHECK(fg.at(ax + 20, ay).share < 0.01f);
+}
+
 // the near ring's own land beside one of them (`alsoLand`): no edge of theirs there - wholly theirs up to it
 TEST(near_ring_the_far_maps_by_the_ring) {
     const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
@@ -2264,6 +2462,20 @@ TEST(near_ring_no_lift_by_a_water_ours_never_shows) {
     // a pond of ours at it: one water, as before
     for (float& v : ours.cells[20 * 40 + 20].h) v = 115.0f;
     CHECK(std::fabs(nearring::liftOf(ours, lakes, true, 110.0f, true, -18.0f, 80.0f, 0.0f) - 128.0f) < 1e-3f);
+}
+
+// 3.0.27-beta.59 (F128; nif_fild01's file names a water at 100, under all its ground - 45 of 180 maps so: the sea in a
+// gap between two maps taken at it, a trench 160 deep by Niflheim's river): a map's water is the level it shows
+TEST(near_ring_a_water_under_all_the_ground_is_none) {
+    gnd::Ground g = flat(8, 8, 0.0f, "grass.bmp", 200);
+    CHECK(std::isnan(nearring::shownWater(g, true, 0, 100.0f)));
+    CHECK(std::isnan(nearring::shownWater(g, false, 0, -5.0f)));
+    CHECK(std::isnan(nearring::shownWater(g, true, 4, -5.0f)));  // lava
+    CHECK_EQ(nearring::shownWater(g, true, 0, -5.0f), -5.0f);
+    g.cells[9].h[2] = 120.0f;  // one corner under it
+    CHECK_EQ(nearring::shownWater(g, true, 3, 100.0f), 100.0f);
+    fillerOn(g, 0, 2, 120.0f);  // the makers' filler under it is no ground: that corner's cell among it
+    CHECK(std::isnan(nearring::shownWater(g, true, 3, 100.0f)));
 }
 
 // 3.0.24-beta.87 (R-B5URTU's left: pay_fild07's river by payon's lay past three open rows and its black-and-filler
@@ -2546,6 +2758,45 @@ TEST(near_ring_stitch_eases_the_held_under_its_water) {
     nearring::Merged plain = nearring::merge(ours, {{&east, 40.0f, 0.0f, 0.0f}});
     nearring::stitch(plain, 16, nullptr, &held, &none);
     CHECK(std::fabs(at(plain, 20, 5).h[0] + 14.0f) < 1e-4f);
+}
+
+// 3.0.27-beta.59 (offline, Payon looking south over its river: a green bar one cell wide, dead straight, 24 long -
+// pay_fild01, held by its bridge, its bed's last row by pay_fild07's bank: the seam between those two eased halfway
+// between their waters, 2.6 apart, a unit over the held one's, and so taken for its land and left; the bank beside it
+// stitched down to our bed): what was bed as placed is bed to the stitch, however the ease between two raised it
+TEST(near_ring_stitch_a_held_bed_the_ease_between_two_raised) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "bed.bmp", 200);
+    const gnd::Ground bed = flat(20, 10, 15.0f, "pebble.bmp", 200);    // held, 30 under its water
+    const gnd::Ground bank = flat(20, 10, -40.0f, "grass.bmp", 200);  // the next one north of it: its land
+    const std::vector<float> levels = {-15.0f, -17.6f};
+    const std::vector<uint8_t> held = {1, 0};
+    const auto lay = [&](bool told) {
+        nearring::Merged m = nearring::merge(ours, {{&bed, 40.0f, -10.0f, 0.0f}, {&bank, 40.0f, 10.0f, 0.0f}});
+        const std::vector<uint8_t> beds = nearring::bedCorners(m, levels);
+        nearring::easeBetween(m, 16, levels, {0, 0});
+        nearring::stitch(m, 16, nullptr, &held, &levels, told ? &beds : nullptr);
+        return m;
+    };
+    const nearring::Merged m = lay(true), old = lay(false);
+    CHECK_EQ(int(m.owner[5 * 40 + 25]), 0);
+    CHECK_EQ(int(m.owner[15 * 40 + 25]), 1);
+    CHECK(at(old, 22, 9).h[2] < -16.0f && at(old, 22, 10).h[0] > -1.0f);  // the bar, the bank beside it at our bed
+    float over = 0.0f, apart = 0.0f;
+    for (int x = 20; x < 30; ++x) {
+        for (int y = 0; y < 10; ++y)
+            for (const float v : at(m, x, y).h) over = std::max(over, levels[0] - v);  // up is -y
+        for (int k = 0; k < 2; ++k) apart = std::max(apart, std::fabs(at(m, x, 9).h[2 + k] - at(m, x, 10).h[k]));
+    }
+    CHECK_EQ(over, 0.0f);
+    CHECK(apart < 1.0f);  // one height on the seam
+    // its corners as merged: the bits of those under its water, none with no water of its own
+    const nearring::Merged raw = nearring::merge(ours, {{&bed, 40.0f, -10.0f, 0.0f}, {&bank, 40.0f, 10.0f, 0.0f}});
+    const std::vector<uint8_t> beds = nearring::bedCorners(raw, levels);
+    CHECK_EQ(beds.size(), raw.g.cells.size());
+    CHECK_EQ(int(beds[5 * 40 + 25]), 15);
+    CHECK_EQ(int(beds[15 * 40 + 25]), 0);
+    CHECK_EQ(int(beds[5 * 40 + 5]), 0);  // ours are not asked
+    CHECK_EQ(int(nearring::bedCorners(raw, {std::nanf(""), 0.0f})[5 * 40 + 25]), 0);
 }
 
 // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring in the 3D view always,
@@ -2856,6 +3107,126 @@ TEST(near_ring_the_far_maps_meet_the_ring) {
     CHECK(bump - bumpWas > 30.0f);
 }
 
+// 3.0.27-beta.59 (F137; cmd_fild08's east, ein_fild07's west: plates of water over black pits by the ring's edge): the
+// next map's ground laid down by the ring's lower land - a pool on the way down left out, the land on over it; a lake
+// ends by a bank where its ground begins to go down; into the ring's own water it goes down with its ground
+namespace {
+struct FarWaters {  // a map of 40 x 40 at -60, 40 over the ring's land west of it; its water at -55 where `wet` holds
+    gnd::Ground ours, a;
+    std::vector<nearring::Piece> one;
+    int ax = 0, ay = 0;
+    FarWaters(const std::function<bool(int, int)>& wet, float bed)
+        : ours(flat(10, 10, 0.0f, "grass.bmp", 200)), a(flat(40, 40, -50.0f, "grass.bmp", 200)) {
+        for (int y = 0; y < 40; ++y)
+            for (int x = 0; x < 40; ++x)
+                for (int k = 0; k < 4; ++k)  // its corners strictly inside the bed
+                    if (wet(x + (k & 1), y + (k >> 1)) && wet(x + (k & 1) - 1, y + (k >> 1) - 1))
+                        a.cells[size_t(y) * 40 + size_t(x)].h[k] = bed;
+        one = {{&a, 100.0f, 0.0f, -10.0f}};
+        one[0].water = true, one[0].waterLevel = -45.0f;
+        nearring::firstCellOf(ours, one[0], ax, ay);
+    }
+    // the ring's land at `height` - with its water at -22 in its rows from..to that its bed there, 8 over the water
+    // past them -, over the map's first `over` columns too
+    nearring::FarGround ground(float height, int from = 1, int to = 0, int over = 0) const {
+        const int x0 = ax + over, y0 = ay;
+        const auto ring = [x0](int x, int) { return x < x0 && x >= x0 - 30; };
+        const auto ringHeight = [x0, y0, height, from, to](int x, int y) {
+            if (x > x0 || x < x0 - 30) return std::nanf("");
+            return from <= to && (y < y0 + from || y > y0 + to) ? -30.0f : height;
+        };
+        const auto ringWater = [x0, y0, from, to](int x, int y) {
+            return x <= x0 && x >= x0 - 30 && y >= y0 + from && y <= y0 + to ? -22.0f : std::nanf("");
+        };
+        return nearring::farGroundOf(ours, one, 200, ring, ringHeight, ringWater);
+    }
+};
+}  // namespace
+
+TEST(near_ring_a_far_pool_on_the_way_down_left_out) {
+    const auto none = [](int, int) { return false; };
+    const auto pools = [](int x, int y) {
+        return y >= 18 && y < 24 && ((x >= 4 && x < 10) || (x >= 24 && x < 30));
+    };
+    const FarWaters with(pools, -30.0f), without(none, 0.0f);
+    const nearring::FarGround f = with.ground(-20.0f), plain = without.ground(-20.0f);
+    const int ax = with.ax, ay = with.ay;
+    CHECK(std::isfinite(with.ground(-90.0f).at(ax + 7, ay + 21).water));  // by higher land it stays
+    for (int y = 17; y < 26; ++y)
+        for (int x = 0; x < 14; ++x) {  // the one by the ring: none, the ground as if it never was
+            const outskirts::FarPoint p = f.at(ax + x, ay + y);
+            CHECK(std::isnan(p.water));
+            CHECK(std::fabs(p.height - plain.at(ax + x, ay + y).height) < 0.05f);
+        }
+    CHECK(f.leftDry(ax + 6, ay + 20) && !f.leftDry(ax + 26, ay + 20) && !plain.leftDry(ax + 6, ay + 20));
+    const outskirts::FarPoint far = f.at(ax + 27, ay + 21);  // the one past the join as it was
+    CHECK(std::fabs(far.water + 55.0f) < 1e-3f && std::fabs(far.height + 40.0f) < 1e-3f);
+}
+
+TEST(near_ring_a_far_lake_ends_by_a_bank) {
+    const FarWaters with([](int x, int y) { return y >= 12 && y < 28 && x >= 3 && x < 34; }, -30.0f);
+    const nearring::FarGround f = with.ground(-20.0f);
+    int wet = 0, banks = 0;
+    for (int y = 14; y < 26; ++y)
+        for (int x = 0; x < 34; ++x) {
+            const outskirts::FarPoint p = f.at(with.ax + x, with.ay + y), next = f.at(with.ax + x + 1, with.ay + y);
+            if (std::isnan(p.water)) {
+                if (std::isnan(next.water)) continue;
+                ++banks;
+                CHECK(next.height < next.water - 1.0f);  // up is -y
+                continue;
+            }
+            ++wet;
+            CHECK(p.moved < nearring::kFarTilt + 0.01f);
+        }
+    CHECK(banks == 12 && wet > 12 * 16);
+    CHECK(std::isnan(f.at(with.ax + 6, with.ay + 20).water) && f.at(with.ax + 20, with.ay + 20).height > -41.0f);
+}
+
+// gef_fild03's north east (a strip of bare ground along the ring's edge through one lake): the map under the ring too -
+// its water there no end of it
+TEST(near_ring_a_far_lake_under_the_ring_too_whole) {
+    const FarWaters with([](int, int y) { return y >= 12 && y < 28; }, -30.0f);
+    const nearring::FarGround f = with.ground(-20.0f, 5, 35, 4);
+    for (int x = 4; x < 39; ++x) {
+        const outskirts::FarPoint p = f.at(with.ax + x, with.ay + 20);
+        CHECK(std::fabs(p.water + 55.0f) < 1e-3f && p.height > -41.0f);
+        CHECK(!f.leftDry(with.ax + x, with.ay + 20));
+    }
+    CHECK(f.dried.empty());
+    // the ring's land dry there: the lake left out by it, whatever lies under the ring
+    const nearring::FarGround dry = with.ground(-20.0f, 1, 0, 4);
+    CHECK(dry.leftDry(with.ax + 5, with.ay + 20) && !dry.leftDry(with.ax + 1, with.ay + 20));
+    CHECK(std::isnan(dry.at(with.ax + 8, with.ay + 20).water));
+}
+
+// gef_fild01's north west, lighthalzen's river: its shore laid down under the ring's water - the lake behind it joined
+TEST(near_ring_a_far_lake_past_a_shore_under_the_rings_water) {
+    const FarWaters with([](int x, int y) { return y >= 12 && y < 28 && x >= 5 && x < 34; }, -30.0f);
+    const nearring::FarGround f = with.ground(0.0f, 5, 35);  // the ring's bed 22 under its water
+    CHECK(f.underRing(with.ax + 1, with.ay + 20) && f.underRing(with.ax + 3, with.ay + 20));
+    CHECK(!f.underRing(with.ax + 12, with.ay + 20) && !f.underRing(with.ax + 1, with.ay + 39));  // the lake; dry land
+    CHECK(f.dried.empty());
+    for (int x = 6; x < 33; ++x) CHECK(std::isfinite(f.at(with.ax + x, with.ay + 20).water));
+    // a shore over the ring's water: the lake ends behind it
+    const nearring::FarGround over = with.ground(-20.0f, 5, 35);
+    CHECK(over.sunk.empty() || !over.underRing(with.ax + 3, with.ay + 20));
+    CHECK(over.leftDry(with.ax + 6, with.ay + 20) && !over.leftDry(with.ax + 24, with.ay + 20));
+    CHECK(with.ground(0.0f, 0, 3).leftDry(with.ax + 6, with.ay + 20));  // the ring's water far along its edge
+}
+
+TEST(near_ring_a_far_river_into_the_rings_water) {
+    const auto rivers = [](int x, int y) { return x < 34 && ((y >= 10 && y < 14) || (y >= 26 && y < 30)); };
+    const FarWaters with(rivers, -30.0f);
+    const nearring::FarGround f = with.ground(-20.0f, 9, 15);  // the first alone
+    for (int x = 0; x < 30; ++x) {
+        CHECK(std::isfinite(f.at(with.ax + x, with.ay + 12).water));
+        const bool dry = std::isnan(f.at(with.ax + x, with.ay + 28).water);
+        CHECK(x < 11 ? dry : x > 17 ? !dry : true);
+    }
+    CHECK(f.at(with.ax + 2, with.ay + 12).moved > 5.0f);
+}
+
 // 3.0.27-beta.19: a town's model where our hidden copy of it stood - of its file within kTwinAt each way
 TEST(near_ring_a_model_where_our_copy_stood) {
     const std::map<std::string, std::vector<std::pair<float, float>>> hidden = {
@@ -3127,6 +3498,11 @@ TEST(near_ring_the_level_of_a_holes_sea) {
     CHECK_EQ(nearring::holeSeaLevel(maps, levels, 100, -350), 45.0f);
     CHECK(std::isnan(nearring::holeSeaLevel(maps, levels, -100, 100)));  // by the land's map
     CHECK(std::isnan(nearring::holeSeaLevel({{{0, 0, 200, 200}, false}}, {5.0f}, 500, 100)));
+    // the world map's painted sea there (3.0.27-beta.59): the nearest sea's map's level, with none about `alone`
+    CHECK_EQ(nearring::holeSeaLevel(maps, levels, -100, 100, 1.0f, 7.0f), 30.0f);
+    CHECK_EQ(nearring::holeSeaLevel({{{0, 0, 200, 200}, false}}, {5.0f}, 500, 100, 1.0f, 7.0f), 7.0f);
+    CHECK(std::isnan(nearring::holeSeaLevel({{{0, 0, 200, 200}, false}}, {5.0f}, 500, 100, 0.4f, 7.0f)));
+    CHECK(std::isnan(nearring::holeSeaLevel({{{0, 0, 200, 200}, false}}, {5.0f}, 100, 100, 1.0f, 7.0f)));  // in it
 }
 
 // 3.0.27-beta.33 (TestHD 18.12 on .32 over gef_fild13's ring from above: a thin straight crease up the bisector of the
@@ -3362,6 +3738,78 @@ TEST(near_ring_a_hung_neighbours_edge_as_its_file_has_it) {
     CHECK(cell(14, 9).right >= 0 && cell(14, 9).right == cell(14, 9).top);
     CHECK(cell(7, 9).right >= 0 && cell(7, 8).right < 0 && cell(1, 9).right < 0 && cell(4, 17).front < 0);
     CHECK(nearring::closeSteps(walled, nearring::kStepLeast) > inside + 80);  // told nothing: as before
+}
+
+// 3.0.27-beta.59 (F134; ve_fild07 looking south on TestHD 23.12: a thin dark dashed line along the crest of the land
+// past the edge - the land met each cell of the ring at its mean height, its corners lay off it, the steps between
+// closed by walls in the side's light, at the merged grid's own border by nothing): the land begins at the very
+// heights the ring's ground ends in, no wall at all
+TEST(near_ring_the_land_begins_where_the_rings_ground_ends) {
+    const gnd::Ground ours = flat(16, 16, -20.0f, "grass.bmp", 200);
+    gnd::Ground north = flat(16, 16, 0.0f, "grass.bmp", 200);
+    const auto hill = [](int i, int j) { return -20.0f - float(j) * (2.0f + 1.5f * std::sin(float(i) * 0.9f)); };
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x)
+            for (int k = 0; k < 4; ++k)  // whole across its cells
+                north.cells[size_t(y * 16 + x)].h[k] = hill(x + (k & 1), y + (k >> 1));
+    const nearring::Merged m = nearring::merge(ours, {{&north, 0.0f, 160.0f, 0.0f}});  // 64 cells north of ours
+    outskirts::Options o;
+    o.relief = false;
+    o.covered = [&m](int x, int y) { return m.covers(x + m.ox, y + m.oy); };
+    o.ringHeight = [&m](int x, int y) { return nearring::ringHeightAt(m, x + m.ox, y + m.oy, {}); };
+    o.ringEdge = [&m](int x, int y) { return nearring::ringEdgeAt(m, x + m.ox, y + m.oy, {}); };
+    const std::vector<float> land = outskirts::heightsOf(ours, o, -m.ox, -m.oy, m.g.width - m.ox, m.g.height - m.oy);
+    int sides = 0, off = 0;  // its cells' sides by the land, those of them a step or a slit stands along
+    for (int y = 0; y < m.g.height; ++y)
+        for (int x = 0; x < m.g.width; ++x)
+            for (int d = 0; d < 4 && m.covers(x, y); ++d) {
+                if (m.covers(x + (d == 0) - (d == 1), y + (d == 2) - (d == 3))) continue;
+                static const int corners[4][2] = {{1, 3}, {0, 2}, {2, 3}, {0, 1}};
+                float most = 0.0f;
+                for (const int k : corners[d]) {
+                    const float at = land[size_t(y + (k >> 1)) * size_t(m.g.width + 1) + size_t(x + (k & 1))];
+                    most = std::max(most, std::fabs(at - m.g.cells[size_t(y * m.g.width + x)].h[k]));
+                }
+                ++sides, off += most > nearring::kStepLeast ? 1 : 0;
+            }
+    CHECK_EQ(sides, 64);
+    CHECK_EQ(off, 0);
+    gnd::Ground ring = nearring::ringOnly(m);
+    nearring::nothingAtLand(ring, m, land);
+    CHECK_EQ(nearring::closeSteps(ring, nearring::kStepLeast), size_t(0));
+}
+
+// the ring's ground at a corner as it is drawn: its cells' own height there, the mean of two that differ, a water's
+// surface where it lies over that; none of ours nor of a cell with no ground
+TEST(near_ring_its_ground_at_a_corner) {
+    const gnd::Ground ours = flat(16, 16, -20.0f, "grass.bmp", 200);
+    gnd::Ground north = flat(16, 16, -30.0f, "grass.bmp", 200);
+    for (int k = 0; k < 4; ++k) north.cells[size_t(15 * 16 + 5)].h[k] = (k & 1) ? -10.0f : 50.0f;  // a slope
+    north.cells[size_t(15 * 16 + 9)].top = -1;                                                       // a hole
+    const nearring::Merged m = nearring::merge(ours, {{&north, 0.0f, 160.0f, 0.0f}});
+    const nearring::Merged::Rect& r = m.rects[0];
+    const auto at = [&](int i, int j, const std::vector<float>& surface) {
+        return nearring::ringEdgeAt(m, r.x0 + i, r.y0 + j, surface);
+    };
+    const std::vector<float> none;
+    CHECK(std::fabs(at(12, 16, none) + 30.0f) < 1e-3f);
+    CHECK(std::fabs(at(5, 16, none) - 10.0f) < 1e-3f);  // between -30 and 50 the middle
+    CHECK(std::fabs(at(6, 16, none) + 20.0f) < 1e-3f);  // between -10 and -30
+    CHECK(std::fabs(at(9, 16, none) + 30.0f) < 1e-3f);  // by the hole the other cell's alone
+    CHECK(std::isnan(at(20, 16, none)));                // past it
+    CHECK(std::isnan(at(3, -4, none)));                 // ours
+    std::vector<float> surface(m.g.cells.size() * 4, std::nanf(""));
+    const auto lay = [&](int x, float level, float slope) {
+        const size_t cell = size_t(r.y0 + 15) * size_t(m.g.width) + size_t(r.x0 + x);
+        for (size_t k = 0; k < 4; ++k) surface[cell * 4 + k] = level + slope * float(k & 1);
+    };
+    lay(5, 20.0f, 0.0f);
+    CHECK(std::fabs(at(5, 16, surface) - 10.0f) < 1e-3f);  // over the water: the ground
+    lay(5, 4.0f, 0.0f);
+    CHECK(std::fabs(at(5, 16, surface) - 4.0f) < 1e-3f);
+    lay(12, -40.0f, -8.0f);  // a water of one cell alone, the next one's ground under it too
+    CHECK(std::fabs(at(12, 16, surface) + 40.0f) < 1e-3f);
+    CHECK(std::fabs(at(13, 16, surface) + 48.0f) < 1e-3f);  // its own height at that corner
 }
 
 // 3.0.27-beta.58 (Gonryun from ama_fild01): the land and the sea past the ring as they are drawn - under the whole of

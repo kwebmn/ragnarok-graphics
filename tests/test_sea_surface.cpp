@@ -49,21 +49,65 @@ TEST(sea_surface_goes_over_from_one_sea_to_another) {
     CHECK(off < 3.0f);
 }
 
-// a river's mouth a little off it: the sea goes up to it; one far under it (ayo_fild01's 110) leaves it alone
+// a river's mouth a little off it: the sea goes up to it; a lake far over it is the land's
 TEST(sea_surface_takes_near_mouths_alone) {
     std::vector<seasurface::End> ends;
-    line(ends, -64, 104, -64, 20.0f, true);
-    line(ends, 0, 8, 40, 30.0f, false);
-    line(ends, 60, 80, 40, 130.0f, false);
+    line(ends, -64, 104, -64, 120.0f, true);
+    line(ends, 0, 8, 40, 130.0f, false);
+    line(ends, 60, 80, 40, 20.0f, false);
     const seasurface::Surface s = seasurface::over(40, 40, 64, ends, 0.0f);
     CHECK_EQ(s.held, size_t(169));
     CHECK_EQ(s.mouths, size_t(9));
-    CHECK(s.at(4, 40) == 30.0f);
-    CHECK(s.at(70, 40) > 19.0f && s.at(70, 40) < 31.0f);
+    CHECK(s.at(4, 40) == 130.0f);
+    CHECK(s.at(70, 40) > 119.0f && s.at(70, 40) < 131.0f);
     float least = 1e9f, most = -1e9f;
     for (int y = -64; y <= 104; ++y)
         for (int x = -64; x <= 104; ++x) least = std::min(least, s.at(x, y)), most = std::max(most, s.at(x, y));
-    CHECK(least > 19.9f && most < 30.1f);  // a film: never past what holds it
+    CHECK(least > 119.9f && most < 130.1f);  // a film: never past what holds it
+}
+
+// 3.0.27-beta.59 (F140): no river runs up into a sea. ayo_fild01 with Ayothaya as high as its road: the town's sea 133
+// over the field's river, a straight bank of grass 130 high across its mouth - the sea comes down to it, however far,
+// and is held then where it met another water before
+TEST(sea_surface_nowhere_over_a_rivers_mouth) {
+    std::vector<seasurface::End> ends;
+    line(ends, -64, 104, -64, -123.0f, true);
+    line(ends, 0, 26, 0, 10.0f, false);
+    line(ends, 60, 80, 60, -110.0f, false);  // met by the town's sea alone; not any more by one gone down to the river
+    const seasurface::Surface s = seasurface::over(40, 40, 64, ends, 0.0f);
+    CHECK_EQ(s.held, size_t(169));
+    CHECK_EQ(s.mouths, size_t(48));
+    CHECK(s.at(0, 0) == 10.0f && s.at(13, 0) == 10.0f && s.at(26, 0) == 10.0f);
+    CHECK(s.at(70, 60) == -110.0f);
+    CHECK(s.at(20, -64) == -123.0f);
+    float steepest = 0.0f;
+    for (int y = -64; y < 104; ++y)
+        for (int x = -64; x < 104; ++x)
+            steepest = std::max({steepest, std::fabs(s.at(x + 1, y) - s.at(x, y)),
+                                 std::fabs(s.at(x, y + 1) - s.at(x, y))});
+    CHECK(steepest < 6.0f);
+}
+
+// 3.0.27-beta.59: a dry shore the sea is laid down to (outskirts) after the waters it meets - held first, one 40 under
+// the sea by mjolnir_12's own lake drew it out of the lake's reach: a straight dam of earth across the water
+TEST(sea_surface_a_shore_after_the_waters) {
+    std::vector<seasurface::End> ends;
+    line(ends, -64, 104, -64, 49.0f, true);
+    line(ends, 0, 8, 30, 30.0f, false);   // met by the sea,
+    line(ends, 20, 28, 30, 15.0f, false);  // and then this one
+    const seasurface::Surface before = seasurface::over(40, 40, 64, ends, 15.0f);
+    CHECK_EQ(before.mouths, size_t(18));
+    CHECK(before.at(24, 30) == 15.0f);
+    const size_t waters = ends.size();
+    line(ends, 10, 18, 34, 70.0f, false);
+    line(ends, 8, 28, 36, 70.0f, false);
+    for (size_t k = waters; k < ends.size(); ++k) ends[k].shore = true;
+    const seasurface::Surface s = seasurface::over(40, 40, 64, ends, 15.0f);
+    CHECK_EQ(s.held, size_t(169));
+    CHECK_EQ(s.mouths, size_t(18));
+    CHECK_EQ(s.shores, size_t(30));
+    CHECK(s.at(4, 30) == 30.0f && s.at(24, 30) == 15.0f);
+    CHECK(s.at(14, 34) == 70.0f);
 }
 
 // a river's water along a shore the seas' surface comes within kMeets of at one end alone (Izlude's south:
@@ -90,7 +134,7 @@ TEST(sea_surface_by_a_lakes_level_where_no_sea_is) {
     const seasurface::Surface two = seasurface::over(40, 40, 64, ends, 20.0f);
     CHECK_EQ(two.mouths, size_t(20));
     CHECK(two.at(4, 40) == 30.0f && two.at(65, 40) == 50.0f);
-    line(ends, 20, 30, 0, 90.0f, false);  // a lake far over all of them: the land's
+    line(ends, 20, 30, 0, -60.0f, false);  // a lake far over all of them: the land's
     const seasurface::Surface three = seasurface::over(40, 40, 64, ends, 20.0f);
     CHECK_EQ(three.mouths, size_t(20));
 }

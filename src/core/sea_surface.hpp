@@ -14,12 +14,15 @@ namespace uagfx::seasurface {
 
 // a corner of our grid where a map's own water ends by the sea past the edges, that water's level there (lifted, up
 // is -y); `sea`: a sea's map (nearring::seaMap) - the surface is held there; another's (a river's mouth, a lake by
-// the edge) only where it lies within kMeets of the surface the seas give, the whole of a shore met so in one place:
-// further off its shore is the land's
+// the edge) where it lies within kMeets of the surface the seas give, the whole of a shore met so in one place - a
+// lake further over it is the land's -, and wherever it lies lower: no river runs up into a sea (3.0.27-beta.59:
+// ayo_fild01's south end, the town's sea 133 over its river behind a straight bank of grass across the mouth).
+// `shore`: dry ground a little lower than it, the sea laid down to it - after all of the waters
 struct End {
     int x = 0, y = 0;
     float level = 0.0f;
     bool sea = false;
+    bool shore = false;
 };
 constexpr float kMeets = 24.0f;
 // the film is worked out for every kStep-th corner, the ones between on the lines between those: no eye tells it from
@@ -33,7 +36,7 @@ public:
         : x0_(x0), y0_(y0), across_(across), down_(down), level_(level) {}
     float at(int x, int y) const;  // off its box: the nearest corner's
     bool flat() const { return film_.empty(); }
-    size_t held = 0, mouths = 0;  // the corners it is held at: the seas', the others'
+    size_t held = 0, mouths = 0, shores = 0;  // the corners it is held at: the seas', the others', the shores'
 
 private:
     friend Surface over(int, int, int, const std::vector<End>&, float);

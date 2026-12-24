@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -49,6 +51,9 @@ struct FarPoint {
     // 3.0.24-beta.92: its own colour there (its pictures' means, 0-1), < 0 none
     float albedo[3] = {-1.0f, -1.0f, -1.0f};
     bool sea = false;  // 3.0.27-beta.58: a sea's map (nearring::seaMap), its water at the corner the sea's
+    float moved = 0.0f;  // 3.0.27-beta.59: how far its height was laid down to the ring's by its edge (up along -y)
+    bool dried = false;  // 3.0.27-beta.59: a water of its own left out there (nearring::kFarTilt)
+    bool sunk = false;   // 3.0.27-beta.59: its dry land laid down under the ring's water by it
 };
 constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};  // 3.0.24-beta.92: a next map's colour not known at a corner
 // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»): a chunk's own picture over the next maps
@@ -97,6 +102,12 @@ struct Options {
     // land under the sea's sheet beside it as deep at least, no light patch with straight edges seen through the
     // water
     std::function<float(int x, int y)> ringBed;
+    // 3.0.27-beta.59 (F134; ve_fild07 looking south on TestHD 23.12: a thin dark dashed line along the crest of the
+    // land past the edge, louyang's and einbech's edges the same - the land met a cell's mean height, the cell's own
+    // corners lay up to 30 off it, and the step between was closed by a wall in the side's light): the ring's ground
+    // at a corner of our grid as it is drawn there (nearring::ringEdgeAt; NaN none) - the land by its edge begins at
+    // exactly that. None: at the mean of a cell by it (ringHeight)
+    std::function<float(int x, int y)> ringEdge;
     // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime to the horizon): a plain picture (white) of
     // the atlas's - the land over the next maps (their share 1/2 or more) drawn in it, its vertices' colours their own
     // albedo times the light (-1: the edge's picture as before)
@@ -145,6 +156,7 @@ struct Options {
     struct BedStats* bedStats = nullptr;
     struct SeaStats* seaStats = nullptr;  // 3.0.27-beta.58: when given, what holds the sea past the edges - for the log
     std::vector<uint8_t>* end = nullptr;  // 3.0.27-beta.58: when given, what the land shows where it ends (kEndWays)
+    struct Runs* runs = nullptr;  // 3.0.27-beta.59: when given, how the next maps' waters run to the sea past them
 };
 // 3.0.27-beta.58 (F126): what the land past the edges shows where the sea's sheet ends, Options::ring cells off the
 // map, by the way one looks at it from the map's middle - the first along +x, a quarter of the round on along +y: 1
@@ -168,11 +180,32 @@ struct BedStats {
 };
 // 3.0.27-beta.58 (F119, Options::ringWater): the corners the sea is held at - by the seas it meets, by other waters
 // within seasurface::kMeets of it, by the shores a little lower it comes down to -, its highest and lowest level
-// there (up along -y), the corners of the edges standing further lower (a bank by each); of the land's corners looked
-// at by lower edges those in hollows no sea reaches (the sheet left out there)
+// there (up along -y), the corners of the edges standing further lower (a bank by each; 3.0.27-beta.59: the sheet's
+// cells gone on to the foot of such banks); of the land's corners looked at by lower edges those in hollows no sea
+// reaches (the sheet left out there)
 struct SeaStats {
-    size_t held = 0, mouths = 0, shores = 0, low = 0, hollows = 0;
+    size_t held = 0, mouths = 0, shores = 0, low = 0, hollows = 0, rim = 0;
     float highest = 0.0f, lowest = 0.0f;
+};
+// 3.0.27-beta.59 (F137; yuno_fild11's south east: the rivers of the map past Einbroch's ended 37-43 over the sea past
+// it; cmd_fild08's east: two pools 68 over the desert, black pits under them - 5200 sides of their cells on 95 of 180
+// maps): a next map's water (Options::farGround) goes with its ground where that is laid down by the ring's edge
+// (FarPoint::moved): its shore stays where the makers drew it. Where it ends - by the sea's sheet, the ring's water,
+// at its map's edge on its own bed - it comes to the surface there over kRunOut cells of water, no wall of it over
+// the land. The land by the same: the bed under it, the dark of what lies under the water, the points of the water's
+// line. For its own sheet farshore::runOut
+constexpr int kRunOut = 12;
+struct Runs {
+    int x0 = 0, y0 = 0, across = 0, down = 0;  // its corners, row by row
+    std::vector<float> top;  // the water's height there, on its banks within a wide quad too; NaN: at its level
+    bool by(int x, int y) const {  // whether it is told at a corner
+        x -= x0, y -= y0;
+        return !top.empty() && x >= 0 && y >= 0 && x < across && y < down &&
+               !std::isnan(top[size_t(y) * size_t(across) + size_t(x)]);
+    }
+    float at(int x, int y, float level) const {  // a water's height at a corner, `level` its own
+        return by(x, y) ? top[size_t(y - y0) * size_t(across) + size_t(x - x0)] : level;
+    }
 };
 // 3.0.20-beta.43 (the audit of the horizon): the land's base hangs smooth between the ground's edge (its own corners'
 // heights) and the edge's mean kSettle cells off - every corner the mean of its four neighbours, a sheet over the

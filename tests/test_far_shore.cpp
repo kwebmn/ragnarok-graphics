@@ -229,3 +229,133 @@ TEST(far_shore_no_water_where_no_land_is_drawn) {
     std::vector<farshore::Sheet> none;
     CHECK_EQ(farshore::cut(none, s.ours, s.land, 0), size_t(0));
 }
+
+namespace {
+
+farshore::Sheet sheetAt(int x0, int y0, int width, int height, float level) {
+    farshore::Sheet w;
+    w.x0 = x0, w.y0 = y0, w.width = width, w.height = height, w.level = level;
+    w.wet.assign(size_t(width) * size_t(height), 1);
+    return w;
+}
+
+}  // namespace
+
+namespace {
+// a grid of `across` by `down` corners from (x0, y0) on, a water at `level` on it down to a sea at `sea`(y) by the
+// column `x0` over kRunOut columns; further in none told
+outskirts::Runs runsFrom(int x0, int y0, int across, int down, float level, const std::function<float(int)>& sea) {
+    outskirts::Runs r;
+    r.x0 = x0, r.y0 = y0, r.across = across, r.down = down;
+    for (int y = 0; y < down; ++y)
+        for (int x = 0; x < across; ++x) {
+            const float t = float(x) / float(outskirts::kRunOut), part = t * t * (3.0f - 2.0f * t);
+            r.top.push_back(t < 1.0f ? sea(y0 + y) + (level - sea(y0 + y)) * part : std::nanf(""));
+        }
+    return r;
+}
+}  // namespace
+
+// 3.0.27-beta.59 (F137; yuno_fild11's south east: the next map's river ended 37-43 over the sea past it, a plate of
+// water in the air over the dark mouth): the sheet's corners by the very field its ground is laid by
+TEST(far_shore_a_river_runs_down_to_the_sea_past_it) {
+    const auto sea = [](int y) { return float(y) / 8.0f; };
+    std::vector<farshore::Sheet> sheets = {sheetAt(30, 0, 100, 64, -50.0f)};
+    const outskirts::Runs runs = runsFrom(30, -10, 40, 90, -50.0f, sea);
+    CHECK(farshore::runOut(sheets, runs) > 0);
+    const farshore::Sheet& w = sheets[0];
+    CHECK_EQ(w.top.size(), size_t(101) * 65);
+    if (w.top.size() != size_t(101) * 65) return;
+    const auto top = [&w](int i, int j) { return w.top[size_t(j) * 101 + size_t(i)]; };
+    int off = 0, moved = 0;
+    for (int j = 0; j <= 64; ++j)
+        for (int i = 0; i <= 100; ++i) {
+            off += std::fabs(top(i, j) - runs.at(30 + i, j, -50.0f)) > 0.001f ? 1 : 0;
+            if (i >= outskirts::kRunOut) moved += std::fabs(top(i, j) + 50.0f) > 0.001f ? 1 : 0;
+        }
+    CHECK_EQ(off, 0);
+    CHECK_EQ(moved, 0);  // further in level
+    CHECK(std::fabs(top(0, 40) - sea(40)) < 0.001f && std::fabs(top(6, 32) - 0.5f * (sea(32) - 50.0f)) < 0.1f);
+    // the sea at its own level by it, none by it, or none at all: level, nothing kept
+    std::vector<farshore::Sheet> held = {sheetAt(30, 0, 100, 64, -50.0f)};
+    CHECK_EQ(farshore::runOut(held, runsFrom(30, -10, 40, 90, -50.0f, [](int) { return -50.0f; })), size_t(0));
+    CHECK_EQ(farshore::runOut(held, runsFrom(-70, -10, 40, 90, -50.0f, sea)), size_t(0));
+    CHECK_EQ(farshore::runOut(held, {}), size_t(0));
+    CHECK(held[0].top.empty());
+}
+
+// its mesh: the cells of the run a quad each at their corners' heights, the rest in one piece at the level
+TEST(far_shore_the_run_is_drawn) {
+    const gnd::Ground ours = groundWith(20, 20, [](int, int) { return -20.0f; });
+    const gnd::Ground next = groundWith(64, 64, [](int, int) { return 30.0f; });
+    // the map's south-west corner at the cell (40, -22) of ours
+    const nearring::Piece p{&next, (40.0f + 32.0f - 10.0f) * 2.0f, (-22.0f + 32.0f - 10.0f) * 2.0f, -50.0f};
+    int fx = 0, fy = 0;
+    nearring::firstCellOf(ours, p, fx, fy);
+    CHECK_EQ(fx, 40);
+    CHECK_EQ(fy, -22);
+    std::vector<farshore::Sheet> sheets = {sheetAt(40, -22, 64, 64, -50.0f)};
+    CHECK(farshore::runOut(sheets, runsFrom(40, -22, 65, 65, -50.0f, [](int) { return 0.0f; })) > 0);
+    if (sheets[0].top.size() != size_t(65) * 65) return;
+    const terrain::Mesh m = nearring::waterOf(ours, p, 0.0f, sheets[0].wet, sheets[0].top);
+    double cells = 0.0;
+    int off = 0, wide = 0;
+    for (const terrain::Chunk& ch : m.chunks)
+        for (uint32_t bi = ch.firstBatch; bi < ch.firstBatch + ch.batchCount; ++bi) {
+            const terrain::Batch& b = m.batches[bi];
+            for (uint32_t v = b.firstVertex; v + 4 <= b.firstVertex + b.vertexCount; v += 4) {
+                const float w = (m.vertices[v + 1].pos[0] - m.vertices[v].pos[0]) / 10.0f;
+                const float h = (m.vertices[v + 2].pos[2] - m.vertices[v].pos[2]) / 10.0f;
+                cells += double(w) * double(h);
+                bool sloped = false;
+                for (uint32_t k = 0; k < 4; ++k) {
+                    const terrain::Vertex& c = m.vertices[v + k];
+                    const int i = int(std::lround(c.pos[0] / 10.0f + 10.0f)) - 40;
+                    const int j = int(std::lround(c.pos[2] / 10.0f + 10.0f)) + 22;
+                    const float want = sheets[0].top[size_t(j) * 65 + size_t(i)];
+                    off += std::fabs(c.pos[1] - want) > 0.01f || std::fabs(c.plain - want) > 0.01f ? 1 : 0;
+                    sloped |= std::fabs(want + 50.0f) > 0.01f;
+                }
+                wide += sloped && (w > 1.01f || h > 1.01f) ? 1 : 0;
+            }
+        }
+    CHECK_EQ(cells, 64.0 * 64.0);
+    CHECK_EQ(off, 0);
+    CHECK_EQ(wide, 0);
+    CHECK(m.vertices.size() / 4 < size_t(64 * (outskirts::kRunOut + 8)));  // not all of it cell by cell
+}
+
+// the shore of a run is its own: the land under the map's level but over the water there stays dry
+TEST(far_shore_the_run_has_its_own_shore) {
+    Scene s = sceneOf([](int, int) { return 5.0f; });  // the land 5 under the map's water at 0
+    farshore::Sheet& w = s.sheets[0];
+    std::fill(w.wet.begin(), w.wet.end(), uint8_t(0));
+    for (int j = 0; j < 200; ++j) w.wet[cellAt(200, j)] = 1;
+    std::vector<farshore::Sheet> flat = s.sheets;
+    w.top.assign(size_t(kWide + 1) * 201, 10.0f);  // the water 10 lower all over: 5 under the land
+    CHECK(farshore::grow(flat, s.ours, s.land, 0, {}) > 0);
+    CHECK_EQ(farshore::grow(s.sheets, s.ours, s.land, 0, {}), size_t(0));
+    w.top.assign(size_t(kWide + 1) * 201, 3.0f);  // 3 lower: still over the land
+    CHECK(farshore::grow(s.sheets, s.ours, s.land, 0, {}) > 0);
+}
+
+// 3.0.27-beta.59 (F137; gef_fild01's north west, lighthalzen's river: the next map's dry land laid down to the bed of
+// the ring's lake by it, black pits between two waters): over land laid down so as far as it lies under the water;
+// over what lies low by itself no further than the quads there are wide
+TEST(far_shore_over_land_laid_under_the_rings_water) {
+    Scene s = sceneOf([](int, int y) { return y < 112 ? 6.0f : -30.0f; });
+    farshore::Sheet& w = s.sheets[0];
+    for (int j = 100; j < 200; ++j)
+        for (int i = 0; i < kWide; ++i) w.wet[cellAt(i, j)] = 0;  // dry in the file
+    const auto rowsAt = [](const farshore::Sheet& of, int i) {
+        int rows = 0;
+        while (rows < 200 && of.wet[cellAt(i, rows)]) ++rows;
+        return rows;
+    };
+    std::vector<farshore::Sheet> low = s.sheets, laid = s.sheets;
+    farshore::grow(low, s.ours, s.land, 0, {});
+    farshore::grow(laid, s.ours, s.land, 0, {}, outskirts::kRing, [](int x, int) { return x < 10; });
+    CHECK_EQ(rowsAt(low[0], 180), 104);
+    CHECK_EQ(rowsAt(laid[0], 180), 112);
+    CHECK_EQ(rowsAt(laid[0], 220), 104);  // none laid down there
+}
