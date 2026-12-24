@@ -2971,19 +2971,29 @@ std::vector<uint8_t> within(const std::vector<uint8_t>& of, int w, int h, int re
 }
 }  // namespace
 
+bool pavingTexture(const std::string& name) {  // cp949: "city", "village's floor"
+    return name.find("\xB5\xB5\xBD\xC3") != std::string::npos ||
+           name.find("\xB8\xB6\xC0\xBB\xB9\xD9\xB4\xDA") != std::string::npos;
+}
+
 size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
                     const std::function<int(int x, int y)>& mapWaterPast, std::vector<uint8_t>* laidDown) {
     if (laidDown) laidDown->clear();
     const int w = g.width, h = g.height;
     const size_t n = w > 0 && h > 0 ? size_t(w) * size_t(h) : 0;
     if (!n || g.cells.size() < n || walk.size() != n || !mapWaterPast) return 0;
-    std::vector<uint8_t> fillerPicture(g.textures.size(), 0);  // 3.0.27-beta.26: the makers' frame
-    for (size_t t = 0; t < g.textures.size(); ++t) fillerPicture[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
-    const auto frame = [&](const gnd::Cell& c) {
+    // 3.0.27-beta.26: the makers' frame; .60: a town's paving
+    std::vector<uint8_t> fillerPicture(g.textures.size(), 0), pavedPicture(g.textures.size(), 0);
+    for (size_t t = 0; t < g.textures.size(); ++t) {
+        fillerPicture[t] = outskirts::fillerTexture(g.textures[t]) ? 1 : 0;
+        pavedPicture[t] = pavingTexture(g.textures[t]) ? 1 : 0;
+    }
+    const auto wears = [&](const gnd::Cell& c, const std::vector<uint8_t>& pictures) {
         if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return false;
         const int t = g.surfaces[size_t(c.top)].texture;
-        return t >= 0 && size_t(t) < fillerPicture.size() && fillerPicture[size_t(t)] != 0;
+        return t >= 0 && size_t(t) < pictures.size() && pictures[size_t(t)] != 0;
     };
+    const auto frame = [&](const gnd::Cell& c) { return wears(c, fillerPicture); };
     std::vector<uint8_t> nearWalk(n, 0);  // within kWalkKeep of a cell walked on
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -3079,11 +3089,37 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
     };
     nearest(cw, chh, cornerD, cornerFrom);
     nearest(w, h, cellD, cellFrom);
+    // 3.0.27-beta.60 (F146, gef_fild04 looking east: a grey wall 120 high straight up out of the lake - gef_fild00's
+    // hill, its part by the edge laid down, the rest kept; 4921 sides so on 66 of 180 rings): the land kept goes down
+    // to the bed by a slope over what is laid by it, no higher than that stood; a town's quay ends upright (prt_gld
+    // looking east: prt_fild06's paved way, its towers)
+    std::vector<float> keptSum(corners, 0.0f), keptD(corners, kFar), landD(n, kFar);
+    std::vector<uint16_t> keptCount(corners, 0);
+    std::vector<uint8_t> quay(corners, 0);
+    std::vector<int32_t> keptFrom(corners, -1), landFrom(n, -1);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            const gnd::Cell& c = g.cells[i];
+            if (down[i] || c.top < 0 || wetAll(c)) continue;
+            if (!frame(c)) landD[i] = 0.0f, landFrom[i] = int32_t(i);
+            const uint8_t paved = wears(c, pavedPicture) ? 1 : 0;
+            for (int k = 0; k < 4; ++k) {
+                const size_t o = size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1));
+                keptSum[o] += c.h[k], keptD[o] = 0.0f, keptFrom[o] = int32_t(o);
+                if (keptCount[o] < 0xFFFF) ++keptCount[o];
+                quay[o] |= paved;
+            }
+        }
+    nearest(cw, chh, keptD, keptFrom);
+    nearest(w, h, landD, landFrom);
+    const auto mean = [](const gnd::Cell& c) { return 0.25f * (c.h[0] + c.h[1] + c.h[2] + c.h[3]); };
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
             if (!down[i]) continue;
             gnd::Cell& c = g.cells[i];
+            const float was = mean(c);
             for (int k = 0; k < 4; ++k) {
                 const size_t o = size_t(y + (k >> 1)) * size_t(cw) + size_t(x + (k & 1));
                 // beside a bank that stays that bank's own height: no step under the water
@@ -3091,9 +3127,23 @@ size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& wal
                 const float to = from >= 0 && bedCount[size_t(from)]
                                      ? bedSum[size_t(from)] / float(bedCount[size_t(from)])
                                      : level + kSeaBed;  // up is -y
-                c.h[k] = bank[i] ? std::max(c.h[k], to) : to;
+                float slope = to;  // from the nearest land kept, down on the bed kSlopeOff before the edge
+                if (const int32_t kept = keptFrom[o]; kept >= 0 && !quay[size_t(kept)]) {
+                    const int kx = int(kept % cw), ky = int(kept / cw), inland = std::min({kx, ky, w - kx, h - ky});
+                    const float top = keptSum[size_t(kept)] / float(keptCount[size_t(kept)]);
+                    float wide = std::min((to - top) / (kSlopeSteep * g.zoom), kSlopeMost);
+                    if (inland > kSlopeOff) wide = std::min(wide, float(inland - kSlopeOff));
+                    slope = top + (to - top) * smooth(std::min(keptD[o] / std::max(wide, 1.0f), 1.0f));
+                }
+                if (bank[i])
+                    c.h[k] = std::max(c.h[k], slope);
+                else
+                    c.h[k] = slope < to ? std::clamp(c.h[k], slope, to) : slope;
             }
-            if (cellFrom[i] >= 0 && !bank[i]) c.top = g.cells[size_t(cellFrom[i])].top;
+            // its own picture as far as it stands out of the water, a frame's the land's by it
+            const int32_t like = wetAll(c) ? cellFrom[i] : frame(c) ? landFrom[i] : -1;
+            if (like >= 0 && !bank[i]) c.top = g.cells[size_t(like)].top;
+            down[i] = mean(c) > level || mean(c) - was > kSlopeStays;  // else what stands there stays
         }
     if (laidDown) *laidDown = std::move(down);
     return sunk;

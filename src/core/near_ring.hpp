@@ -551,6 +551,13 @@ constexpr int kBackdropEdge = 12;  // cells from the edge a backdrop's land lies
 constexpr int kBackdropPast = 6;   // cells past the edge the world is looked at
 constexpr int kWalkKeep = 3;       // cells round one walked on kept (a way's landing)
 constexpr int kBankOff = 4;        // cells of a land's bank under the water: laid down with it (3.0.27-beta.59)
+// 3.0.27-beta.60 (F146): the slope from the land kept down over the backdrop laid on the bed - this steep on the mean,
+// at most as many cells wide, on the bed this many cells before the map's edge
+constexpr float kSlopeSteep = 1.2f, kSlopeMost = 9.0f;
+constexpr int kSlopeOff = 2;
+constexpr float kSlopeStays = 4.0f;  // what stands on a cell of it stays where that is lower by no more on the mean
+// a town's paving by its picture's name (a city's, a village's floor): its quay stands upright by the water
+bool pavingTexture(const std::string& name);
 // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»: by
 // prt_fild06 two rows of nothing past prt_fild08's ground, and in the five-row gap of the places the outskirts' bed 94
 // between beds of 100 and 110 - a pale band across the sea): a cell with nothing whose row or column meets ground on
@@ -624,8 +631,10 @@ enum Past : int { kPastLand = 0, kPastMapWater = 1, kPastSheetSea = 2 };
 // down; their land kept (that sea a guess: alberta's hills 60-110 over its water by its edges in alb2trea's ring).
 // 3.0.27-beta.39: laid on the sea's bed beside them - as deep, in its picture (the map's cells under its water, not
 // its filler) - kSeaBed under where the map has none. 3.0.27-beta.59: a land's bank under the water with it, on the bed
-// past it (kBankOff), the bank of what stays no bed for them. The cells of land laid down; `laid` (when given): each
-// cell laid down so, the banks too, 1 - what stood on them goes with them (ringstands::onLaid); empty: none
+// past it (kBankOff), the bank of what stays no bed for them. 3.0.27-beta.60: by the land kept a slope down to the bed,
+// no higher than the land laid down stood. The cells of land laid down; `laid` (when given): each cell laid under the
+// water so, the banks too, and what of the slope went down by over kSlopeStays, 1 - what stood on them goes with them
+// (ringstands::onLaid); empty: none
 size_t sinkBackdrop(gnd::Ground& g, float level, const std::vector<uint8_t>& walk,
                     const std::function<int(int x, int y)>& mapWaterPast, std::vector<uint8_t>* laid = nullptr);
 // 3.0.27-beta.26 (alb2trea on .25: round tur_dun01 a square wall 43 over the open sea - its makers' frame, its outer

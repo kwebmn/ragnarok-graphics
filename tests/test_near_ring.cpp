@@ -1693,6 +1693,81 @@ TEST(near_ring_a_backdrop_laid_with_its_bank) {
     CHECK_EQ(g.cells[5 * 40 + 11].h[0], 14.0f);
 }
 
+// 3.0.27-beta.60 (F146, gef_fild04 looking east: a grey wall 120 high straight up out of the lake, its picture stretched
+// - gef_fild00's hill, the part of it by the edge laid on the bed, the rest kept; 4921 sides so on 66 of 180 rings): the
+// land kept goes down to the bed over the land laid down by it, no higher than that stood, in that one's own picture as
+// far as it stands out of the water; what stood there stays on it
+TEST(near_ring_a_backdrop_laid_with_a_slope_by_the_land_kept) {
+    gnd::Ground g = flat(40, 40, 60.0f, "bed.bmp", 200);  // the sea's bed, its water at 30 (up is -y)
+    g.textures.push_back("grass.bmp"), g.textures.push_back("black.bmp");
+    for (int16_t t = 1; t < 3; ++t) g.surfaces.push_back(g.surfaces[0]), g.surfaces.back().texture = t;
+    for (int y = 10; y < 40; ++y)  // a hill 110 over the water, the north's 30 rows; in it by the edge a hollow
+        for (int x = 0; x < 40; ++x) {
+            gnd::Cell& c = g.cells[size_t(y) * 40 + size_t(x)];
+            c.top = 1;
+            for (int k = 0; k < 4; ++k) {
+                const int cx = x + (k & 1), cy = y + (k >> 1);
+                c.h[k] = cx > 21 && cx < 27 && cy > 28 ? 25.0f : -80.0f;
+            }
+        }
+    const gnd::Ground before = g;
+    std::vector<uint8_t> walk(1600, 0), laid;
+    for (int x = 0; x < 40; ++x) walk[size_t(15) * 40 + size_t(x)] = 1;  // the hill walked on; the edges' water north
+    const auto past = [](int, int y) { return int(y >= 40 ? nearring::kPastMapWater : nearring::kPastLand); };
+    const auto at = [&g](int x, int y) -> const gnd::Cell& { return g.cells[size_t(y) * 40 + size_t(x)]; };
+    CHECK(nearring::sinkBackdrop(g, 30.0f, walk, past, &laid) > 200);
+    CHECK_EQ(at(18, 26).h[0], -80.0f);  // the land kept
+    float steepest = 0.0f;
+    size_t out = 0, under = 0, stays = 0;
+    for (int y = 11; y < 40; ++y) {
+        const gnd::Cell& c = at(18, y);
+        for (int k = 0; k < 2 && y < 39; ++k)  // each two cells meet: no upright side
+            CHECK(std::fabs(c.h[2 + k] - at(18, y + 1).h[k]) < 0.01f);
+        steepest = std::max(steepest, c.h[2] - c.h[0]);
+        CHECK(c.h[2] >= c.h[0]);  // down to the bed all the way
+        if (y < 27) continue;
+        const bool shows = std::min(c.h[0], c.h[2]) < 30.0f, drowned = c.h[0] + c.h[2] > 60.0f;
+        CHECK_EQ(c.top, shows ? 1 : 0);
+        // what stood there goes with it, but where it lies about as it did (alberta's houses 116 over their slope)
+        const bool gone = 0.5f * (c.h[0] + c.h[2]) + 80.0f > nearring::kSlopeStays;
+        CHECK_EQ(int(laid[size_t(y) * 40 + 18]), int(drowned || gone));
+        out += shows, under += drowned, stays += !drowned && !gone;
+        for (int k = 0; k < 4 && y > 35; ++k) CHECK(std::fabs(c.h[k] - 60.0f) < 0.01f);  // the water open by the edge
+    }
+    CHECK(steepest > 10.0f && steepest < 35.0f);
+    CHECK(out >= 3 && under >= 5 && stays >= 1 && stays < out);
+    for (int y = 29; y < 40; ++y)  // the hollow: never higher than the land stood
+        for (int k = 0; k < 4; ++k) CHECK(at(24, y).h[k] >= 24.99f);
+    // walked on nearer to the edge: on the bed kSlopeOff cells before it still
+    walk[size_t(30) * 40 + 18] = 1;
+    g = before;
+    CHECK(nearring::sinkBackdrop(g, 30.0f, walk, past, &laid) > 200);
+    CHECK_EQ(at(18, 33).h[2], -80.0f);
+    CHECK(at(18, 35).h[0] > -60.0f && at(18, 35).h[2] < 40.0f);
+    for (int k = 0; k < 4; ++k)
+        CHECK(std::fabs(at(18, 38).h[k] - 60.0f) < 0.01f && std::fabs(at(18, 39).h[k] - 60.0f) < 0.01f);
+    walk[size_t(30) * 40 + 18] = 0;
+    // the makers' frame laid down: the slope in the land's picture, not in its black
+    g = before;
+    for (size_t i = size_t(27) * 40; i < 1600; ++i) g.cells[i].top = 2;
+    CHECK(nearring::sinkBackdrop(g, 30.0f, walk, past, &laid) > 200);
+    for (int y = 27; y < 40; ++y) CHECK_EQ(at(18, y).top, std::min(at(18, y).h[0], at(18, y).h[2]) < 30.0f ? 1 : 0);
+    // a town's paving (prt_gld looking east: prt_fild06's way along Prontera's wall) ends by an upright quay as before
+    for (const char* paving : {"\xC7\xCA\xB5\xE5\xB9\xD9\xB4\xDA\\prt_\xB5\xB5\xBD\xC3" "02.bmp",
+                               "\xBE\xCB\xBA\xA3\xB8\xA3\xC5\xB8\xB8\xB6\xC0\xBB\xB9\xD9\xB4\xDA-1.bmp"}) {
+        CHECK(nearring::pavingTexture(paving));
+        g = before;
+        g.textures[1] = paving;
+        CHECK(nearring::sinkBackdrop(g, 30.0f, walk, past, &laid) > 200);
+        CHECK_EQ(at(18, 26).h[2], -80.0f);
+        for (int y = 27; y < 40; ++y) {
+            for (int k = 0; k < 4; ++k) CHECK(std::fabs(at(18, y).h[k] - 60.0f) < 0.01f);
+            CHECK(laid[size_t(y) * 40 + 18] == 1 && at(18, y).top == 0);
+        }
+    }
+    CHECK(!nearring::pavingTexture("\xC7\xCA\xB5\xE5\xB9\xD9\xB4\xDA\\prt_01.bmp") && !nearring::pavingTexture(""));
+}
+
 // 3.0.24-beta.76 (R-3YAQNJ «на краю карти видно артефакти зшивки між картами, потрібно заповнити порожнини»): the cells
 // with nothing between two maps' ground (a gap of their places, a map's open margin) filled across from the ground on
 // both sides - the heights eased from one side's to the other's, the nearer side's surface; the ring draws them, the
