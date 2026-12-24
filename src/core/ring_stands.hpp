@@ -49,6 +49,7 @@ struct Place {                                    // a neighbour, as merge had i
     float lift = 0;
     float water = std::numeric_limits<float>::quiet_NaN();  // its own water's level, not lifted; NaN: none
     const std::vector<float>* surface = nullptr;            // ringwater::Waters::surface: the ring's waters
+    bool overOurs = false;  // those of its models over our cells go with our ground (overOurs() below)
 };
 
 // how far down (+y; the lift not counted) one goes at its place, and its lean (rsw::Model::lean)
@@ -60,9 +61,42 @@ struct Change {
     }
 };
 
+// 3.0.27-beta.59 (offline, the 180 rings with the heights of core/seam_lifts): a town laid by its portal reaches over
+// our field's cells, where the field's makers painted its edge as they saw it. Its models there stayed where their feet
+// were within 10 of our ground (nearring::sitsOnOurs) - with the town laid as high as its road asks, no more as its
+// seam did, hardly any: from prt_fild08 Prontera without its gate and the wall by it (22 of 102 left, 81 in .58), from
+// yuno_fild12 55 of alde_gld's 277 (137). Now by the ground there, how high a model stands on ours not asked: which of
+// `models`, their middles over our cells, stay (1; `files` theirs, null for what has none)
+// - the town's makers' ground and ours the same there: land on land, as far apart as under most of them (kSame), or
+//   one water on the other;
+// - and that no chance, where two slopes cross (Einbech's sheds and rails on ein_fild09's cliff): the same over a
+//   square of kSameWide cells, the town's own beside them too - under one of those that touch one another at least: a
+//   gate house stands at a moat with its walls, its towers on the lawn beside it.
+// That at its middle's place where it stands there or floats; where only a part of its foot is on the ground, its
+// middle over water or a hollow (Izlude's great tree on its bank, prt_fild06), on that part. What hangs goes with the
+// nearest that holds it, from one that touches it to the next - a crown with its trunk, a deck with its posts -, held
+// by none as its place says, but over the town's water. Those over our cells alone: what the town's own hold too, a
+// bridge over its water went on over our meadow (alde_gld by yuno_fild01).
+// With Place::overOurs changesOf then sets them on our ground.
+constexpr float kSame = 10.0f;
+constexpr int kSameWide = 7;
+std::vector<uint8_t> overOurs(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
+                              const std::vector<const rsm::Model*>& files);
+
+// 3.0.27-beta.59 (offline, cmd_fild07 looking north-west: nine palms of cmd_fild04's in the open sea): a sea's map's
+// land by its edge is laid on the sea's bed where another map's water lies past it (nearring::sinkBackdrop), and what
+// stood on it stood on in the air over the sea or deep in it. Which of its `models` go with it (1): one by the half of
+// its foot that is on the ground, what is set on it with it (a crown with its trunk), what else hangs as the most of
+// the nearest that hold it, held by nothing by the place under its middle - but what floats, on its own water at
+// `level` (NaN none). `made`: its corners before that, `laid` the cells laid down (sinkBackdrop's), both of width x
+// height cells of `zoom`; `files`: theirs, null for what is not asked
+std::vector<uint8_t> onLaid(const ringslopes::Heights& made, const std::vector<uint8_t>& laid, int width, int height,
+                            float zoom, float level, const std::vector<rsw::Model>& models,
+                            const std::vector<const rsm::Model*>& files);
+
 // where each of its models goes with the ring's ground as it lies now: `models` as its .rsw places them (before any
-// ease), `files` theirs. Its down NaN: no file, or its middle not on the neighbour's own cells. `given`: those set
-// already (a bridge's spans going on from ours at its height), NaN the others
+// ease), `files` theirs. Its down NaN: no file, or its middle not on the neighbour's own cells (nor on ours with
+// Place::overOurs). `given`: those set already (a bridge's spans going on from ours at its height), NaN the others
 std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
                               const std::vector<const rsm::Model*>& files, const std::vector<float>& given = {});
 

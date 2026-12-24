@@ -142,17 +142,29 @@ Surface over(int width, int height, int ring, const std::vector<End>& ends, floa
         s.film_ = std::move(g.film);
     };
     s.held_.assign(n, kNone);
-    s.held = hold([](const End& e) { return e.sea; });
+    s.held = hold([](const End& e) { return e.sea && !e.shore; });
     if (s.held) s.level_ = s.held_[corners[0]];
     if (!same) film();
     // the others: where one is met the surface comes to it, and so within kMeets of the rest of its shore; where no sea
-    // holds it, the first met give the level of a flat one - ours alone left a step along their shore
-    for (size_t met = 1; met;) {
-        const bool first = corners.empty();
-        met = hold([&s](const End& e) { return !e.sea && std::fabs(e.level - s.at(e.x, e.y)) <= kMeets; });
-        s.mouths += met;
-        if (met && first) s.level_ = s.held_[corners[0]];
-        if (met && !same) film();
+    // holds it, the first met give the level of a flat one - ours alone left a step along their shore. Then down to
+    // those it stands over (3.0.27-beta.59), and so on till none is left
+    const auto meet = [&] {
+        const auto water = [](const End& e) { return !e.sea && !e.shore; };
+        for (size_t met = 1; met;) {
+            const bool first = corners.empty();
+            met = hold([&](const End& e) { return water(e) && std::fabs(e.level - s.at(e.x, e.y)) <= kMeets; });
+            if (!met) met = hold([&](const End& e) { return water(e) && e.level > s.at(e.x, e.y); });  // up is -y
+            s.mouths += met;
+            if (met && first) s.level_ = s.held_[corners[0]];
+            if (met && !same) film();
+        }
+    };
+    meet();
+    s.shores = hold([](const End& e) { return e.shore; });
+    if (s.shores) {
+        if (corners.size() == s.shores) s.level_ = s.held_[corners[0]];
+        if (!same) film();
+        meet();
     }
     if (same) s.held_ = {};
     return s;
