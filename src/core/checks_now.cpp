@@ -8,6 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.60 (F147, gef_fild12 on TestHD 24.12): the ground's own shadows by its slopes, not by its facets
+        {"soft_slope_shadows_27b60", "3.0.27-beta.60", "view3d.shadows",
+         {"Soft shadows at the foot of cliffs",
+          "М'які тіні біля підніжжя скель",
+          "Мягкие тени у подножия скал"},
+         {"The 3D view, «Shadows of houses and trees» on. @warp gef_fild12 218 58, Ctrl+Shift+C (the free camera), "
+          "Space to fly up a little, look south-west: the shadow at the cliff's foot is soft (it was cut into sharp "
+          "facets with thin dark lines). Look round from higher up on any map: the far hills have their shadows too "
+          "(there were none).",
+          "3D-режим, «Тіні від будинків і дерев» увімкнено. @warp gef_fild12 218 58, Ctrl+Shift+C (вільна камера), "
+          "пробілом трохи вгору, подивіться на південний захід: тінь біля підніжжя скелі м'яка (вона була порізана на "
+          "гострі грані з тонкими темними лініями). Роздивіться з висоти будь-яку карту: на далеких пагорбах теж є "
+          "тіні (раніше їх там не було).",
+          "3D-режим, «Тени от домов и деревьев» включены. @warp gef_fild12 218 58, Ctrl+Shift+C (свободная камера), "
+          "пробелом немного вверх, посмотрите на юго-запад: тень у подножия скалы мягкая (она была изрезана на острые "
+          "грани с тонкими тёмными линиями). Осмотрите с высоты любую карту: на дальних холмах тоже есть тени (раньше "
+          "их там не было)."}},
+        // 3.0.27-beta.60 (F146): the land kept by a sea neighbour's laid backdrop goes down to the water by a slope
+        {"banks_by_a_slope_27b60", "3.0.27-beta.60", "view3d.near_maps",
+         {"The next maps' banks go down to the water by themselves",
+          "Береги сусідніх карт самі спускаються до води",
+          "Берега соседних карт сами спускаются к воде"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp cmd_fild07 102 378, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look north-west: a rocky bank between the beach and the cliff (a smooth upright wall like "
+          "concrete stood there in the water).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp cmd_fild07 102 378, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на північний захід: між пляжем і скелею кам'янистий берег (там просто у воді "
+          "стояла рівна стіна, наче бетонна).",
+          "3D-режим, «Соседние карты рядом» включены. @warp cmd_fild07 102 378, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на северо-запад: между пляжем и скалой каменистый берег (там прямо в воде "
+          "стояла ровная стена, будто бетонная)."}},
         // 3.0.27-beta.59 (F128, TestHD 23.12: the castle's bridge by yuno_fild07 like a slide): the neighbours lie by
         // the heights at the portals between them and at their seams
         {"heights_by_roads_27b59", "3.0.27-beta.59", "view3d.seams_by_portals",
