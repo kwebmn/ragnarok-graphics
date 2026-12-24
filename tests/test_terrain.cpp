@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/near_ring.hpp"
 #include "core/terrain.hpp"
 #include "test.hpp"
 
@@ -578,6 +579,35 @@ TEST(terrain_blends_where_two_textures_meet) {
     CHECK(atEdge > 0 && beyond > 0);
     // the two strips of one edge count the noise opposite ways: one line between them
     CHECK(lowSide == atEdge && highSide > 0);
+}
+
+// 3.0.27-beta.59 (F132, hu_fild06's lids by its frame): the ring's lids wear copies of their textures, left out in
+// the 3D view (nearring::splitFloor) - one picture still: the strips the game's own camera shows are those there were
+TEST(terrain_a_lids_copy_of_a_texture_is_the_same_picture) {
+    const gnd::Ground g = flat();
+    gnd::Ground lidded = g;
+    std::vector<uint8_t> lids(g.cells.size(), 0);
+    lids[1] = 1;  // the grass by the dirt, grass on its two other sides
+    std::vector<int32_t> originalOf;
+    CHECK(!nearring::splitFloor(lidded, lids, originalOf).empty());
+    CHECK(lidded.surfaces[size_t(lidded.cells[1].top)].texture != g.surfaces[size_t(g.cells[1].top)].texture);
+    const auto stripsOf = [](const gnd::Ground& of) {
+        std::vector<std::vector<float>> out;
+        const terrain::Mesh m = terrain::build(of, 3, terrain::lightmapAtlas(of));
+        for (const terrain::Batch& b : m.batches)
+            for (uint32_t k = b.firstVertex; k < b.firstVertex + b.vertexCount; ++k) {
+                const terrain::Vertex& v = m.vertices[k];
+                if (b.layer != terrain::kGround)
+                    out.push_back({float(b.layer), v.pos[0], v.pos[1], v.pos[2], v.uv[0], v.uv[1],
+                                   float(v.color >> 24), float(v.blend)});
+            }
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    const std::vector<std::vector<float>> was = stripsOf(g), is = stripsOf(lidded);
+    CHECK(!was.empty());
+    CHECK_EQ(is.size(), was.size());
+    CHECK(is == was);
 }
 
 // 3.0.27-beta.46 (the near ring's lightmaps go past 65535: Prontera's 91733): a cell's, its walls' and its strips'

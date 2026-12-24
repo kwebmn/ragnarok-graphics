@@ -193,9 +193,20 @@ struct Builder {
     }
 };
 
+// 3.0.27-beta.59 (F132, hu_fild06): each texture's picture - the first of its name. The ring's lids wear copies of
+// their textures, named again at the list's end (nearring::splitFloor): a lid and the cell beside it in one picture
+// were two to the strips - on 167 of 183 maps a false one along the lids in the game's own camera, in the 3D view
+// hanging over the ring's lid at the old height. No map's own file names a picture twice (731)
+std::vector<int> picturesOf(const gnd::Ground& g) {
+    std::map<std::string, int> first;
+    std::vector<int> out;
+    for (const std::string& name : g.textures) out.push_back(first.emplace(name, int(out.size())).first->second);
+    return out;
+}
+
 // 3.0.4-beta.12: the strips inside cell (x, y) along its edges with the neighbours that look different (terrain.hpp)
 void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lies, const std::vector<uint8_t>* laid,
-              const std::vector<uint8_t>* resting) {
+              const std::vector<uint8_t>* resting, const std::vector<int>& pictures) {
     const gnd::Ground& g = b.g;
     const auto cellAt = [&](int cx, int cy) -> const gnd::Cell* {
         if (cx < 0 || cy < 0 || cx >= g.width || cy >= g.height) return nullptr;
@@ -203,6 +214,9 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
         return c.top >= 0 && size_t(c.top) < g.surfaces.size() ? &c : nullptr;
     };
     const auto handLaid = [&](int cx, int cy) { return laid && (*laid)[size_t(cy) * size_t(g.width) + size_t(cx)]; };
+    const auto pictureOf = [&pictures](const gnd::Surface& f) {
+        return f.texture >= 0 && size_t(f.texture) < pictures.size() ? pictures[size_t(f.texture)] : int(f.texture);
+    };
     const gnd::Cell* c = cellAt(x, y);
     if (!c || handLaid(x, y)) return;
     const gnd::Surface& s = g.surfaces[size_t(c->top)];
@@ -223,7 +237,7 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
         for (int k = 0; k < 2; ++k) wall = wall || std::fabs(c->h[w.mine[k]] - o->h[w.theirs[k]]) > 0.05f * g.zoom;
         if (wall) continue;
         const gnd::Surface& t = g.surfaces[size_t(o->top)];
-        const bool one = s.texture == t.texture;
+        const bool one = pictureOf(s) == pictureOf(t);
         if (one) {  // one texture: a seam only where its coordinates jump at the edge
             bool alike = true;
             for (int k = 0; k < 2; ++k)
@@ -236,7 +250,7 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
         const auto theirs = [&](int cx, int cy) {
             if (cx == nx && cy == ny) return 1.0f;
             const gnd::Cell* k = one ? nullptr : cellAt(cx, cy);
-            return k && g.surfaces[size_t(k->top)].texture == t.texture ? 1.0f : 0.0f;
+            return k && pictureOf(g.surfaces[size_t(k->top)]) == pictureOf(t) ? 1.0f : 0.0f;
         };
         const auto claim = [&](float fu, float fv) {
             const float gx = float(x) + fu - 0.5f, gy = float(y) + fv - 0.5f;
@@ -438,6 +452,7 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
             whole[i] = g.cells[i].top >= 0 && !(others && (*others)[i]) &&
                        patchWhole(grid, int(i % size_t(g.width)), int(i / size_t(g.width)));
     }
+    const std::vector<int> pictures = picturesOf(g);  // 3.0.27-beta.59
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
     const float step = 1.0f / float(n), e = 0.05f;
     Mesh m;
@@ -547,7 +562,7 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
             if (n > 1)  // 3.0.4-beta.12: the strips between the cells that look different
                 for (int y = cy0; y < cy1; ++y)
                     for (int x = cx0; x < cx1; ++x)
-                        blendsOf(b, grid, x, y, n, liesAt(g, whole, x, y), laid, resting);
+                        blendsOf(b, grid, x, y, n, liesAt(g, whole, x, y), laid, resting, pictures);
             Chunk ch;
             ch.cellX = cx0;
             ch.cellY = cy0;
