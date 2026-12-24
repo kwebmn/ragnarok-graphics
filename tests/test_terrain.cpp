@@ -221,6 +221,45 @@ TEST(terrain_lightmaps_in_one_atlas) {
     for (const terrain::Vertex& v : m.vertices) CHECK(v.lm[0] >= 0.0f && v.lm[0] <= 1.0f && v.lm[1] <= 1.0f);
 }
 
+// 3.0.27-beta.62 (F150): every level of the painted light in the atlas after the mean cell - the land past the edges
+// lies in that of the ground beside it, not in one for the whole map -, the mean's coloured light on each
+TEST(terrain_every_level_of_light_after_the_mean) {
+    gnd::Ground g = parsed();
+    for (const size_t lightmaps : {2, 7, 8, 247, 248, 255, 256, 260}) {
+        g.lightmaps.resize(lightmaps, g.lightmaps[0]);
+        const terrain::Atlas a = terrain::lightmapAtlas(g);
+        CHECK(a.ramp > terrain::meanLightCell(g));
+        const uint32_t mean = a.argb[size_t(terrain::meanLightCell(g) / 256 * 8 + 3) * size_t(a.width) +
+                                     size_t(terrain::meanLightCell(g) % 256 * 8 + 3)];
+        float off = 0.0f;
+        size_t others = 0;
+        for (int k = 0; k <= 100; ++k) {
+            float uv[2];
+            terrain::lightRampUv(a, float(k) / 100.0f, float(k * 7 % 101) / 100.0f, uv);
+            // as the card samples it
+            const float x = uv[0] * float(a.width) - 0.5f, y = uv[1] * float(a.height) - 0.5f;
+            const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
+            float level = 0.0f;
+            for (int j = 0; j < 2; ++j)
+                for (int i = 0; i < 2; ++i) {
+                    const float part = (i ? x - float(x0) : 1.0f - x + float(x0)) *
+                                       (j ? y - float(y0) : 1.0f - y + float(y0));
+                    if (!(part > 1e-4f)) continue;
+                    if (x0 + i >= a.width || y0 + j >= a.height) {
+                        ++others;
+                        continue;
+                    }
+                    const uint32_t texel = a.argb[size_t(y0 + j) * size_t(a.width) + size_t(x0 + i)];
+                    level += part * float(texel >> 24);
+                    others += (texel & 0xFFFFFFu) != (mean & 0xFFFFFFu) ? 1 : 0;
+                }
+            off = std::max(off, std::fabs(level - 2.55f * float(k)));
+        }
+        CHECK(off < 0.6f);
+        CHECK_EQ(others, size_t(0));
+    }
+}
+
 namespace {
 
 // 3.0.7-beta.2 (R-V6ZHJX «на стенах не должно быть полос», c_tower2): 2 x 2 cells of 10, (0, 0) 10 over the rest

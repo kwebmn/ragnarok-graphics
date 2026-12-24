@@ -67,11 +67,19 @@ constexpr int kAtlasWidth = 2048;
 struct Atlas {
     int width = 0, height = 0;
     std::vector<uint32_t> argb;
+    int ramp = -1;  // the first of its cells of light alone (lightRampUv); -1: none
 };
 // 3.0.20-beta.30: after them one cell more, meanLightCell - the mean of the lightmaps of the cells' tops (the
 // outskirts' light, core/outskirts.hpp)
 Atlas lightmapAtlas(const gnd::Ground& g);
 inline int meanLightCell(const gnd::Ground& g) { return int(g.lightmaps.size()); }
+// 3.0.27-beta.62 (F150): and past it kRampCells cells of a row with every level of the painted light along them, none
+// to the whole, the mean's coloured light on each: a place of that land in the light of the ground beside it. Down
+// them all alike here; without the painted shadows (sun_shadows::sunlessRows) as they are to ours', no darker than
+// lit
+constexpr int kRampCells = 8;
+// level, ours 0-1; an atlas with none of them: its first texel
+void lightRampUv(const Atlas& atlas, float level, float ours, float out[2]);
 // where a lightmap's place (fu, fv: 0-1 over its 6 x 6 middle) lies in the atlas, 0-1
 void lightmapUv(const Atlas& atlas, int lightmap, float fu, float fv, float out[2]);
 

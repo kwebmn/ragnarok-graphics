@@ -62,7 +62,8 @@ struct Field {
 
 class Ring {
 public:
-    Ring(nearring::Merged& m, int lit) : m_(m), g_(m.g), w_(m.g.width), h_(m.g.height), lit_(lit) {
+    Ring(nearring::Merged& m, int lit, const Land& land)
+        : m_(m), g_(m.g), land_(land), w_(m.g.width), h_(m.g.height), lit_(lit) {
         const size_t n = w_ > 0 && h_ > 0 ? size_t(w_) * size_t(h_) : 0;
         if (!n || g_.cells.size() < n || m.owner.size() < n) return;
         kind_.assign(n, kNothing);
@@ -122,9 +123,22 @@ private:
         return lights_[size_t(work_[c])];
     }
 
-    float meanAt(int channel) const {  // the land's past the ring
-        if (m_.meanLight < 0 || size_t(m_.meanLight) >= g_.lightmaps.size()) return channel % kPlain ? 0.0f : 255.0f;
+    // the land's past the ring at a corner of a cell of it: the ground's beside it, its beds' the mean of ours'
+    float landAt(int x, int y, int corner, int channel) const {
+        const bool colour = channel % kPlain != 0;
+        if (!colour && land_.field && land_.field->any() && !wet(cell(x, y), corner)) {
+            const landlight::Look look = land_.field->at(float(x + (corner & 1) - m_.ox),
+                                                         float(y + (corner >> 1) - m_.oy));
+            const float painted = look.light * 255.0f;
+            return channel == kPlain ? painted + std::max(float(lit_) - painted, 0.0f) * look.ours : painted;
+        }
+        if (m_.meanLight < 0 || size_t(m_.meanLight) >= g_.lightmaps.size()) return colour ? 0.0f : 255.0f;
         return mapped(uint32_t(m_.meanLight), channel, 0);
+    }
+    bool wet(size_t c, int corner) const {  // a cell's corner under its water
+        const float h = g_.cells[c].h[corner];
+        if (m_.owner[c] == -1 && h > land_.level) return true;  // up is -y; NaN: none
+        return land_.surface && c * 4 + 4 <= land_.surface->size() && h > (*land_.surface)[c * 4 + size_t(corner)];
     }
 
     // the empty cells with a way out of the grid over such: past the ring, not a hole in a map
@@ -160,10 +174,13 @@ private:
                     if (kindAt(nx, ny) != kind || (kind == kNothing && !pastRing(nx, ny))) continue;
                     Edge e;
                     e.x = x, e.y = y, e.side = side;
-                    for (int r = 0; r < 6; ++r)
-                        for (int ch = 0; ch < kChannels; ++ch)
-                            e.want[r][ch] = kind == kNothing ? meanAt(ch)
+                    for (int ch = 0; ch < kChannels; ++ch) {
+                        const float a = kind == kNothing ? landAt(x, y, kEndA[side], ch) : 0.0f;
+                        const float b = kind == kNothing ? landAt(x, y, kEndB[side], ch) : 0.0f;
+                        for (int r = 0; r < 6; ++r)
+                            e.want[r][ch] = kind == kNothing ? a + (b - a) * placeOf(r + 1)
                                                              : lightAt(cell(nx, ny), ch, texelOf(side ^ 1, r + 1, 1));
+                    }
                     out.push_back(e);
                 }
             }
@@ -410,7 +427,7 @@ private:
                     for (int ch = 0; ch < kChannels; ++ch) {
                         const float of = a[k] < 0 ? 0.0f : one.want[size_t(a[k]) * kChannels + size_t(ch)];
                         const float by = b[k] < 0 ? 0.0f : two.want[size_t(b[k]) * kChannels + size_t(ch)];
-                        light[k][ch] = any ? share[k] * of + (1.0f - share[k]) * by : meanAt(ch);
+                        light[k][ch] = any ? share[k] * of + (1.0f - share[k]) * by : landAt(x, y, k, ch);
                     }
                 }
                 float out[kChannels][64];
@@ -556,6 +573,7 @@ private:
 
     nearring::Merged& m_;
     gnd::Ground& g_;
+    const Land& land_;
     int w_, h_, lit_, pieces_ = 0;
     bool any_ = false;
     std::vector<uint8_t> kind_, outside_;
@@ -565,6 +583,6 @@ private:
 
 }  // namespace
 
-Eased ease(nearring::Merged& m, int lit, int cells) { return Ring(m, lit).run(cells); }
+Eased ease(nearring::Merged& m, int lit, int cells, const Land& land) { return Ring(m, lit, land).run(cells); }
 
 }  // namespace uagfx::ringlight

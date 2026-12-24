@@ -15,6 +15,12 @@ namespace uagfx::groundcolours {
 struct Corners;
 }
 
+namespace uagfx::landlight {
+class Field;  // core/land_light
+}
+namespace uagfx::landpictures {
+class Field;  // core/land_pictures
+}
 namespace uagfx::outskirts {
 
 // 3.0.20-beta.30 (the owner's «6,7,8,9», 6 - «Горизонт за краем карты в 3D-режиме»: past a map's edge nothing, the
@@ -54,6 +60,7 @@ struct FarPoint {
     float moved = 0.0f;  // 3.0.27-beta.59: how far its height was laid down to the ring's by its edge (up along -y)
     bool dried = false;  // 3.0.27-beta.59: a water of its own left out there (nearring::kFarTilt)
     bool sunk = false;   // 3.0.27-beta.59: its dry land laid down under the ring's water by it
+    float bright = -1.0f;  // 3.0.27-beta.62: its painted light there, 0-1 of the whole; < 0 not known
 };
 constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};  // 3.0.24-beta.92: a next map's colour not known at a corner
 // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»): a chunk's own picture over the next maps
@@ -134,6 +141,12 @@ struct Options {
     // 3.0.27-beta.47: the ground's corners' colours by its own light (groundcolours::cornersOf of the same map, the
     // same sun) - the land's vertices begin in them at its edge; null: worked out here
     const groundcolours::Corners* light = nullptr;
+    // 3.0.27-beta.62 (F150): the painted light and the colour of the ground nearest to each place of the land, ours'
+    // or a neighbour's (landlight::fieldOf); null: told here by the ground alone
+    const landlight::Field* landLight = nullptr;
+    // 3.0.27-beta.62 (F152): the pictures of the ring's ground past its neighbours (landpictures::fieldOf), their
+    // numbers after the .gnd's - the land wears those where a neighbour lies nearest to it; null: the .gnd's alone
+    const landpictures::Field* landPictures = nullptr;
     // 3.0.27-beta.47: the near ring's own corner at a corner (our grid) by its edge, the nearest in height to the
     // land's there (ringcolour::Rim); false: none near that height
     std::function<bool(int x, int y, float height, RingCorner& out)> ringColour;
@@ -172,6 +185,9 @@ struct Plainness {
 constexpr float kPlainBlots = 12.0f, kPlainSeam = 26.0f;
 Plainness plainnessOf(const uint32_t* argb, int width, int height);
 bool plainPicture(const uint32_t* argb, int width, int height);  // none read (null, no size): not
+// 3.0.27-beta.45: how far aside of itself a place of the land, `off` cells off the ground, looks for its picture - by
+// a noise: no straight line out where two pictures meet. (x, y) our grid's; for core/land_pictures too
+void bendOf(int x, int y, float off, uint32_t seed, int& dx, int& dy);
 // 3.0.25-beta.33: the land's vertices under the water, and those given the map's own bed's light by its edge (brighter
 // than beta.83's by the depth) with their shades summed
 struct BedStats {
@@ -242,6 +258,10 @@ float bedShade(float depth);
 // ground closes round too); a map is none the more hung in the sky for them. Not one under the map's water - the
 // map's own sea bed (alberta: 6427 cells of BLACK.BMP under its sea), left as it is
 bool fillerTexture(const std::string& name);
+// 3.0.27-beta.62 (F152; paving over the meadow south of prt_fild01's castles, Louyang's sea bed of planks): what a
+// town's makers built, by the file's name - streets, floors, planks, walls: the land past the edges goes on in none
+// of it
+bool builtTexture(const std::string& name);
 // whether the cell (x, y) is a filler's the land takes: its top of a filler's texture, none of its corners under the
 // map's water; false off the map. 3.0.27-beta.48 (tur_dun01, the turtles' island, under the open sky at last: its
 // makers' frame two cells round it - the dry one 43 over the sea, then one of its picture down to the bed 65 under:

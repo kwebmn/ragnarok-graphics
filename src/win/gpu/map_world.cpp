@@ -26,6 +26,8 @@
 #include "core/ground_colours.hpp"
 #include "core/ground_steps.hpp"
 #include "core/jpeg_image.hpp"
+#include "core/land_light.hpp"
+#include "core/land_pictures.hpp"
 #include "core/near_ring.hpp"
 #include "core/ring_black.hpp"
 #include "core/ring_colour.hpp"
@@ -931,6 +933,8 @@ void MapWorld::loop() {
                     std::vector<NearMap> nearMaps;
                     std::unique_ptr<nearring::Merged> merged;
                     ringwater::Waters ringWaters;  // 3.0.27-beta.43: the waters over its cells
+                    landlight::Field landLight;    // 3.0.27-beta.62: the light of the land past it
+                    ULONGLONG landMs = 0;          // telling it and that land's pictures
                     // 3.0.27-beta.8 ([view3d] seams_by_portals with ease_seams): the stitch's change of each merged
                     // cell's height - the neighbours' models there moved with their ground
                     std::vector<float> stitchMoved;
@@ -1987,7 +1991,18 @@ void MapWorld::loop() {
                     own->zoom = full.zoom;
                     own->sunless = sun_shadows::sunlessOf(full);  // 3.0.20-beta.50: for the trial of real shadows
                     if (merged) {  // 3.0.27-beta.46 (F49): the neighbours' painted light to ours along the seams
-                        ringlight::Eased e = ringlight::ease(*merged, int(own->sunless.lit));
+                        // 3.0.27-beta.62 (F150; um_fild03 looking north east: past the neighbours a square in
+                        // another light): the land past them in the light and the colour of the ground beside it,
+                        // each place of it by that nearest to it - told before the light is eased, their edges to it
+                        const ULONGLONG landFrom = GetTickCount64();
+                        landLight = landlight::fieldOf(*merged, ringWaters.surface, own->fillerCells,
+                                                       w.waterKnown ? w.waterLevel : std::nanf(""), outskirts::kRing);
+                        landMs = GetTickCount64() - landFrom;
+                        ringlight::Land beside;
+                        beside.field = &landLight, beside.surface = &ringWaters.surface;
+                        if (w.waterKnown) beside.level = w.waterLevel;
+                        ringlight::Eased e =
+                            ringlight::ease(*merged, int(own->sunless.lit), ringlight::kReach, beside);
                         if (e.cells)
                             LOG_INFO("near ring: %s - the neighbours' painted light eased along the seams: %zu cells, "
                                      "%zu of them healed or filled, %zu lightmaps (%zu another without our shadows), "
@@ -2043,8 +2058,9 @@ void MapWorld::loop() {
                     // 3.0.27-beta.46 (TestHD 22.12, Hugel's north, cmd_fild08: the land past the edges one flat colour
                     // from its first day): the land's own names for the ground's pictures - the same ones, drawn again
                     // and again (outskirts::Options::landTextures, OwnGround::Picture::of); the next maps' after them
+                    // 3.0.27-beta.62 (F152): the neighbours' as well - the land past them in those
                     const int landTextures = int(own->textures.size());
-                    for (size_t t = 0; t < full.textures.size(); ++t) {
+                    for (size_t t = 0; t < size_t(landTextures); ++t) {
                         OwnGround::Picture named;
                         named.of = int(t);
                         own->textures.push_back(std::move(named));
@@ -2457,6 +2473,25 @@ void MapWorld::loop() {
                             ring.plain.push_back(may ? 1 : 0);
                             plain += may ? 1 : 0;
                         }
+                        // 3.0.27-beta.62 (F152; ve_fild03's grey rock round the brown fields past it, in straight
+                        // lines): past a neighbour the land in that one's pictures
+                        landpictures::Field beside;
+                        if (merged) {
+                            const ULONGLONG landFrom = GetTickCount64();
+                            std::vector<uint8_t> may = ring.plain;
+                            size_t theirs = 0;
+                            for (size_t t = may.size(); t < size_t(landTextures); ++t) {
+                                may.push_back(mayCover(own->textures[t]) ? 1 : 0);
+                                theirs += may.back();
+                            }
+                            beside = landpictures::fieldOf(*merged, ringWaters.surface, may, ourLevel, seed);
+                            if (beside.any()) ring.landPictures = &beside;
+                            LOG_INFO("near ring: %s - the land past the maps: the light and the colour of the ground "
+                                     "beside it %s, past the neighbours %s (%zu of theirs plain enough); %llu ms",
+                                     name.c_str(), landLight.any() ? "told" : "not known",
+                                     beside.any() ? "in their pictures" : "in ours", theirs,
+                                     static_cast<unsigned long long>(landMs + GetTickCount64() - landFrom));
+                        }
                         // 3.0.20-beta.31: the sea past it (3.0.20-beta.42: made with it, one plan for both)
                         // 3.0.24-beta.61: where a neighbour lies its real ground, not the land made up
                         if (merged) {
@@ -2650,6 +2685,7 @@ void MapWorld::loop() {
                             };
                         }
                         ring.light = &corners;  // 3.0.27-beta.47: the land begins in the ground's own light
+                        ring.landLight = landLight.any() ? &landLight : nullptr;  // 3.0.27-beta.62: and goes on in it
                         terrain::Mesh ringMesh;
                         std::unique_ptr<ringcolour::Rim> ringRim;  // 3.0.27-beta.47: and in the ring's by its edge
                         if (merged) {
@@ -2702,7 +2738,8 @@ void MapWorld::loop() {
                             };
                             // 3.0.27-beta.47: the neighbours' ground in the game's own light, one map with ours
                             // (core/ring_colour)
-                            const ringcolour::Ring colours(sm, ringGround, &corners, sun, seaAt, &own->fillerCells);
+                            const ringcolour::Ring colours(sm, ringGround, &corners, sun, seaAt, &own->fillerCells,
+                                                           ring.landLight);
                             ringMesh = terrain::build(ringGround, 1, own->atlas, nullptr, nullptr, &sun,
                                                       [&colours](int x, int y, terrain::Face face, int corner) {
                                                           return colours.of(x, y, face, corner);
@@ -2744,6 +2781,7 @@ void MapWorld::loop() {
                                      seaStats.low, seaStats.rim, seaStats.hollows);
                         ring.farTile = nullptr;  // its pictures and sources this block's alone
                         ring.light = nullptr, ring.ringColour = nullptr, ring.normals = nullptr;
+                        ring.landLight = nullptr;
                         if (farGround && farTexturesWanted)
                             LOG_INFO("far textures: %s - %zu chunks over the next maps in their own pictures (%zu KB), "
                                      "baked in %llu ms from %zu of theirs read in %llu ms (%zu maps)",

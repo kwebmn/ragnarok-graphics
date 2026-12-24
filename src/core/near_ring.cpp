@@ -1482,6 +1482,7 @@ outskirts::FarPoint FarGround::at(int x, int y) const {
     if (i < 0 || j < 0 || i >= w || j >= h || share.size() < n || height.size() < n || light.size() < n) return p;
     const size_t k = size_t(j) * size_t(w) + size_t(i);
     p.height = height[k], p.share = share[k], p.light = light[k];
+    if (bright.size() >= n) p.bright = bright[k];
     if (water.size() >= n) p.water = water[k];
     if (sea.size() >= n) p.sea = sea[k] != 0;
     if (moved.size() >= n) p.moved = moved[k];
@@ -1632,7 +1633,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     if (f.w <= 0 || f.h <= 0) return f;
     const size_t n = size_t(f.w) * size_t(f.h);
     // each corner's heights and lights of the pieces lying on it, all of them (two side by side: one land)
-    std::vector<float> sum(n, 0.0f), lit(n, 0.0f);
+    std::vector<float> sum(n, 0.0f), lit(n, 0.0f), drawn(n, 0.0f);
     std::vector<uint16_t> count(n, 0);
     f.water.assign(n, std::nanf(""));  // 3.0.24-beta.83: their water's level where their cells are wet
     f.sea.assign(n, 0);
@@ -1654,6 +1655,16 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
             for (const uint8_t v : g.lightmaps[lm].brightness) s += float(v);
             return s / 64.0f;
         };
+        // 3.0.27-beta.62: as it is drawn, 0-1 - none of its outer texels, the makers' black at their map's edge
+        const auto drawnOf = [&g](const gnd::Cell& c) {
+            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return 1.0f;
+            const size_t lm = g.surfaces[size_t(c.top)].lightmap;
+            if (lm >= g.lightmaps.size()) return 1.0f;
+            int s = 0;
+            for (int ty = 1; ty < 7; ++ty)
+                for (int tx = 1; tx < 7; ++tx) s += g.lightmaps[lm].brightness[ty * 8 + tx];
+            return float(s) / (36.0f * 255.0f);
+        };
         double litSum = 0.0;
         size_t litCount = 0;
         for (const gnd::Cell& c : g.cells)
@@ -1665,7 +1676,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 const size_t cellAt = size_t(ly) * size_t(g.width) + size_t(lx);
                 const gnd::Cell& c = g.cells[cellAt];
                 if (c.top < 0 || (p.left && cellAt < p.left->size() && (*p.left)[cellAt])) continue;  // .48: left
-                const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f);
+                const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f), its = drawnOf(c);
                 bool wet = false;  // up is -y: a corner under its water
                 if (p.water)
                     for (const float v : c.h) wet = wet || v > p.waterLevel;
@@ -1689,7 +1700,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                     if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) continue;
                     const size_t o = size_t(Y) * size_t(f.w) + size_t(X);
                     sum[o] += c.h[k] + p.lift;
-                    lit[o] += l;
+                    lit[o] += l, drawn[o] += its;
                     if (count[o] < 0xFFFF) ++count[o];
                     if (wet && std::isnan(f.water[o]))
                         f.water[o] = p.waterLevel + p.lift, f.sea[o] = p.sea ? 1 : 0;
@@ -1755,7 +1766,8 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
             // -91 - a dark fin in the river): from theirs within kFarGap alone - a gap by the ring's land is not theirs
             if (!(toTheirs[o] <= float(kFarGap))) continue;
             const size_t s = size_t(nearest[o]);
-            sum[o] = sum[s] / float(count[s]), lit[o] = lit[s] / float(count[s]), count[o] = 1;
+            sum[o] = sum[s] / float(count[s]), lit[o] = lit[s] / float(count[s]);
+            drawn[o] = drawn[s] / float(count[s]), count[o] = 1;
             if (colourCount[s]) {  // 3.0.24-beta.92: and its colour
                 for (int ch = 0; ch < 3; ++ch)
                     colourSum[o * 3 + size_t(ch)] = colourSum[s * 3 + size_t(ch)] / float(colourCount[s]);
@@ -1788,11 +1800,12 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     f.height.assign(n, 0.0f);
     f.share.assign(n, 0.0f);
     f.light.assign(n, 1.0f);
+    f.bright.assign(n, -1.0f);
     f.albedo.assign(n * 3, -1.0f);
     for (size_t o = 0; o < n; ++o) {
         if (!count[o]) continue;
         f.height[o] = sum[o] / float(count[o]);
-        f.light[o] = lit[o] / float(count[o]);
+        f.light[o] = lit[o] / float(count[o]), f.bright[o] = drawn[o] / float(count[o]);
         if (colourCount[o])
             for (int ch = 0; ch < 3; ++ch)
                 f.albedo[o * 3 + size_t(ch)] = colourSum[o * 3 + size_t(ch)] / float(colourCount[o]);

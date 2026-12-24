@@ -48,8 +48,9 @@ bool ourFiller(const nearring::Merged& m, int x, int y, const std::vector<uint8_
 
 class Tints {
 public:
-    Tints(const nearring::Merged& m, const std::vector<uint8_t>* filler, const groundcolours::Corners* ours)
-        : m_(m), ours_(ours), w_(m.g.width), h_(m.g.height) {
+    Tints(const nearring::Merged& m, const std::vector<uint8_t>* filler, const groundcolours::Corners* ours,
+          const landlight::Field* land)
+        : m_(m), ours_(ours), land_(land && land->any() ? land : nullptr), w_(m.g.width), h_(m.g.height) {
         const gnd::Ground& g = m.g;
         const size_t n = w_ > 0 && h_ > 0 ? size_t(w_) * size_t(h_) : 0;
         if (!n || g.cells.size() < n || m.theirs.size() < n || m.owner.size() < n) return;
@@ -225,6 +226,7 @@ private:
     // reached, 24 cells and more, by our ground's edge painted black or by one black cell of a neighbour's at their
     // end): each colour goes over to its land's usual one within kTintReach cells of it - ours' to the map's mean, as
     // the land's own past the ground (groundcolours::easedTint) -, a neighbour's to ours' from as far on, by kLentReach
+    // 3.0.27-beta.62 (F150): the land's own by the place (land_), under the water the mean as before
     void lend() {
         const float kNever = std::numeric_limits<float>::infinity();
         const Over lent = [this](size_t c) { return kind_[c] == kLent; };
@@ -247,14 +249,21 @@ private:
         carry(given, kLentReach, kNever, lent, any, [this, &off](size_t cell, float d, const Given& at) {
             const float part = eased((off[cell] - float(kTintReach)) / float(kLentReach - kTintReach));
             if (!(d > 0.0f) || !(part > 0.0f)) return;
-            uint32_t mean = 0;
+            float mean[3] = {};
             if (ours_) {
                 const float* h = m_.g.cells[cell].h;  // up is -y: under the water greater; no water (NaN): none
-                mean = 0.25f * (h[0] + h[1] + h[2] + h[3]) > ours_->waterLevel ? ours_->meanUnder : ours_->mean;
+                const bool under = 0.25f * (h[0] + h[1] + h[2] + h[3]) > ours_->waterLevel;
+                for (int k = 0; k < 3; ++k)
+                    mean[k] = float(((under ? ours_->meanUnder : ours_->mean) >> (16 - 8 * k)) & 0xFFu);
+                if (land_ && !under) {
+                    const int x = int(cell % size_t(w_)) - m_.ox, y = int(cell / size_t(w_)) - m_.oy;
+                    const landlight::Look look = land_->at(float(x) + 0.5f, float(y) + 0.5f);
+                    for (int k = 0; k < 3; ++k) mean[k] = look.tint[k] * 255.0f;
+                }
             }
             const float gone = ours_ ? eased(d / float(kTintReach)) : 0.0f;
             for (int k = 0; k < 3; ++k) {
-                const float to = at.want[k] + (float((mean >> (16 - 8 * k)) & 0xFFu) - at.want[k]) * gone;
+                const float to = at.want[k] + (mean[k] - at.want[k]) * gone;
                 float& has = colour_[cell * 3 + size_t(k)];
                 has += (to - has) * part;
             }
@@ -340,6 +349,7 @@ private:
 
     const nearring::Merged& m_;
     const groundcolours::Corners* ours_;
+    const landlight::Field* land_;
     int w_ = 0, h_ = 0;
     std::vector<uint8_t> kind_, black_;  // black_: ours or theirs in a black picture
     std::vector<uint8_t> chasm_;         // 3.0.27-beta.51: those and a neighbour's pit's cells (black by their colour)
@@ -350,13 +360,14 @@ private:
 }  // namespace
 
 std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler,
-                              const groundcolours::Corners* ours) {
-    return Tints(m, filler, ours).run();
+                              const groundcolours::Corners* ours, const landlight::Field* land) {
+    return Tints(m, filler, ours, land).run();
 }
 
 Ring::Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
-           const terrain::Sun& sun, std::function<float(int, int)> seaAt, const std::vector<uint8_t>* filler)
-    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler, ours)) {
+           const terrain::Sun& sun, std::function<float(int, int)> seaAt, const std::vector<uint8_t>* filler,
+           const landlight::Field* land)
+    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler, ours, land)) {
     if (ours_ && ours_->land.size() != size_t(m.ourWidth + 1) * size_t(m.ourHeight + 1)) ours_ = nullptr;
     const std::vector<uint8_t> black = blackPictures(m.g);
     black_.assign(tints_.size(), 0);

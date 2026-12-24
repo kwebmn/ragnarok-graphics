@@ -504,6 +504,8 @@ constexpr int kFarEase = 12, kFarGap = 8;
 struct FarGround {
     int x0 = 0, y0 = 0, w = 0, h = 0;  // its corners' box on our grid: x0 .. x0 + w - 1
     std::vector<float> height, share, light;
+    // 3.0.27-beta.62 (F150): its painted light there, 0-1 of the whole (< 0: none lies there)
+    std::vector<float> bright;
     std::vector<float> water;  // 3.0.24-beta.83: a wet cell's corner its piece's water level, lifted (NaN: none)
     std::vector<uint8_t> sea;  // 3.0.27-beta.58: 1 where that piece is a sea's map
     std::vector<float> moved;  // 3.0.27-beta.59: how far the ring's height by it laid it down (up along -y); none: not

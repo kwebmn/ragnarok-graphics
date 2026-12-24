@@ -175,6 +175,17 @@ TEST(sun_shadows_the_painted_shadows_out_of_the_grounds_light) {
     CHECK((at(sunless, 1) & 0xFFFFFFu) == (at(atlas, 1) & 0xFFFFFFu));  // its coloured light kept
     CHECK((at(sunless, 2) >> 24) == 60u);                      // a wall's own light kept
     CHECK((at(atlas, 3) >> 24) < 200u && (at(sunless, 3) >> 24) == 200u);  // the mean cell after them (the land's)
+    // 3.0.27-beta.62 (F150): the land's levels of light after it no darker either by our ground, those over the lit
+    // one's as they are; by a neighbour's, its painted shadows kept, as painted; between the two between
+    for (const float level : {0.2f, 0.6f, 0.9f})
+        for (const float ours : {0.0f, 0.43f, 1.0f}) {
+            float uv[2];
+            terrain::lightRampUv(atlas, level, ours, uv);
+            const size_t x = size_t(uv[0] * float(atlas.width)), y = size_t(uv[1] * float(atlas.height));
+            const float was = float(atlas.argb[y * size_t(atlas.width) + x] >> 24);
+            const float now = float(sunless.argb[y * size_t(atlas.width) + x] >> 24);
+            CHECK(std::fabs(now - was - ours * std::max(200.0f - was, 0.0f)) < 2.0f);
+        }
     // a renderer takes it a strip of rows at a time, from what the map's read left it: which lightmaps are tops',
     // the lit level
     const sun_shadows::Sunless kept = sun_shadows::sunlessOf(g);

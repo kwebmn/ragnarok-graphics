@@ -5,6 +5,7 @@
 
 #include "core/gnd.hpp"
 #include "core/ground_colours.hpp"
+#include "core/land_light.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "core/terrain.hpp"
@@ -28,19 +29,20 @@ namespace uagfx::ringcolour {
 // theirs to go over to. A cell in the makers' black picture (a chasm of their own: outskirts::pitsOf) black to the
 // ones over its seam, nothing to the lids beside it nor to its land's usual colour (3.0.27-beta.48); another
 // neighbour's ground goes over to its black whole, not to the middle, the corners along the seam black
-// (3.0.27-beta.49)
+// (3.0.27-beta.49). land (null none): the colour the land past the ground has by the place - ours' cells over the
+// water gone over to that, not to the mean (3.0.27-beta.62)
 constexpr int kTintReach = 8;
 std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8_t>* filler = nullptr,
-                              const groundcolours::Corners* ours = nullptr);
+                              const groundcolours::Corners* ours = nullptr, const landlight::Field* land = nullptr);
 
 class Ring {
 public:
     // ring: nearring::ringOnly's of m, its steps closed; ours: our map's, null none; seaAt: the level (up along -y) of
     // the water over a sea's map's cell of the merged grid, NaN none (3.0.24-beta.91, alberta by alb2trea: a sea's bed
-    // the darker the deeper it lies, outskirts::bedShade; a river's as its file has it); filler: tintsOf's
+    // the darker the deeper it lies, outskirts::bedShade; a river's as its file has it); filler, land: tintsOf's
     Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
          const terrain::Sun& sun, std::function<float(int x, int y)> seaAt,
-         const std::vector<uint8_t>* filler = nullptr);
+         const std::vector<uint8_t>* filler = nullptr, const landlight::Field* land = nullptr);
     uint32_t of(int x, int y, terrain::Face face, int corner) const;  // terrain::Colours
     uint32_t tint(int x, int y, int corner) const;  // a top's before the light, a sea's bed as dark as it is drawn
 

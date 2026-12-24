@@ -13,6 +13,8 @@
 
 #include "core/far_tiles.hpp"
 #include "core/ground_colours.hpp"
+#include "core/land_light.hpp"
+#include "core/land_pictures.hpp"
 #include "core/near_ring.hpp"
 #include "core/land_rim.hpp"
 #include "core/outskirts.hpp"
@@ -72,6 +74,33 @@ gnd::Ground groundOf() {
     return g;
 }
 
+// the same, `cells` a side
+gnd::Ground wideGroundOf(int cells) {
+    gnd::Ground g = groundOf();
+    g.width = g.height = cells;
+    const gnd::Cell west = g.cells[1], east = g.cells[15];
+    g.cells.clear();
+    for (int y = 0; y < cells; ++y)
+        for (int x = 0; x < cells; ++x) g.cells.push_back(x < cells / 2 ? west : east);
+    return g;
+}
+
+// the painted light a vertex lies in, as the card samples it: 0-255
+float lightOf(const terrain::Atlas& a, const terrain::Vertex& v) {
+    const float x = v.lm[0] * float(a.width) - 0.5f, y = v.lm[1] * float(a.height) - 0.5f;
+    const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
+    float sum = 0.0f;
+    for (int k = 0; k < 4; ++k) {
+        const int i = std::clamp(x0 + (k & 1), 0, a.width - 1), j = std::clamp(y0 + (k >> 1), 0, a.height - 1);
+        const float part = ((k & 1) ? x - float(x0) : 1.0f - x + float(x0)) *
+                           ((k >> 1) ? y - float(y0) : 1.0f - y + float(y0));
+        sum += part * float(a.argb[size_t(j) * size_t(a.width) + size_t(i)] >> 24);
+    }
+    return sum;
+}
+float cellX(const terrain::Vertex& v, const gnd::Ground& g) { return v.pos[0] / g.zoom + float(g.width) / 2.0f; }
+float cellY(const terrain::Vertex& v, const gnd::Ground& g) { return v.pos[2] / g.zoom + float(g.height) / 2.0f; }
+
 bool inside(const terrain::Vertex& v, const gnd::Ground& g) {  // strictly inside the map's ground
     const float cx = v.pos[0] / g.zoom + float(g.width) / 2.0f, cy = v.pos[2] / g.zoom + float(g.height) / 2.0f;
     return cx > 0.01f && cx < float(g.width) - 0.01f && cy > 0.01f && cy < float(g.height) - 0.01f;
@@ -121,8 +150,91 @@ TEST(outskirts_heights_from_the_edge_to_the_mountains) {
     CHECK(outskirts::heightAt(g, o, -50.0f, 30.0f) == outskirts::heightAt(g, o, -50.0f, 30.0f));
 }
 
-// a lightmap cell of the map's mean light after its own - the outskirts lit as the map is on the whole
-TEST(outskirts_lit_by_the_maps_mean_light) {
+// 3.0.27-beta.62 (F150; TestHD 24.12, um_fild03 looking north east: past its edge a square in another light): in the
+// light of the ground nearest to each place, not in the mean of the whole map's
+TEST(outskirts_in_the_light_of_the_ground_beside_them) {
+    gnd::Ground g = wideGroundOf(64);  // its west half painted in 100, its east half in 200
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, outskirts::Options{});
+    int west = 0, east = 0, off = 0;
+    float least = 255.0f, most = 0.0f;
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer == terrain::kRim) continue;  // the ground's own cells going on over it, in their own light
+        for (uint32_t i = b.firstVertex; i < b.firstVertex + b.vertexCount; ++i) {
+            const terrain::Vertex& v = m.vertices[i];
+            const float x = cellX(v, g), y = cellY(v, g), light = lightOf(atlas, v);
+            least = std::min(least, light), most = std::max(most, light);
+            if (y < 8.0f || y > 56.0f) continue;
+            if (x <= 0.0f && x > -4.0f) ++west, off += std::fabs(light - 100.0f) < 3.0f ? 0 : 1;
+            if (x >= 64.0f && x < 68.0f) ++east, off += std::fabs(light - 200.0f) < 3.0f ? 0 : 1;
+        }
+    }
+    CHECK(west > 20 && east > 20 && least > 99.0f && most < 201.0f);
+    CHECK_EQ(off, 0);
+    // with a field given: by that one
+    for (gnd::Surface& s : g.surfaces) s.lightmap = 0;
+    const float dry = std::numeric_limits<float>::quiet_NaN();
+    const landlight::Field dark = landlight::fieldOf(g, {}, dry, outskirts::kRing);
+    outskirts::Options o;
+    o.landLight = &dark;
+    const terrain::Mesh given = outskirts::build(g, atlas, terrain::Sun{}, o);
+    for (const terrain::Batch& b : given.batches)
+        for (uint32_t i = b.firstVertex; b.layer != terrain::kRim && i < b.firstVertex + b.vertexCount; ++i)
+            CHECK(std::fabs(lightOf(atlas, given.vertices[i]) - 100.0f) < 1.0f);
+}
+
+// and in its colour, from the edge's own within a few cells to the mean of the ground there
+TEST(outskirts_in_the_colour_of_the_ground_beside_them) {
+    gnd::Ground g = wideGroundOf(64);
+    g.surfaces[0].color = 0xFF806040u, g.surfaces[1].color = 0xFFE0E0E0u;
+    const terrain::Sun plain{{0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}};
+    outskirts::Options o;
+    o.ring = 32;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), plain, o);
+    int west = 0, east = 0, off = 0;
+    for (const terrain::Batch& b : m.batches) {
+        if (b.layer == terrain::kRim) continue;
+        for (uint32_t i = b.firstVertex; i < b.firstVertex + b.vertexCount; ++i) {
+            const terrain::Vertex& v = m.vertices[i];
+            const float x = cellX(v, g), y = cellY(v, g);
+            if (y < 8.0f || y > 56.0f) continue;
+            const int red = int((v.color >> 16) & 0xFFu), blue = int(v.color & 0xFFu);
+            if (x < -4.0f && x > -8.0f)
+                ++west, off += std::abs(red - 0x80) <= 4 && std::abs(blue - 0x40) <= 4 ? 0 : 1;
+            if (x > 68.0f && x < 72.0f)
+                ++east, off += std::abs(red - 0xE0) <= 4 && std::abs(blue - 0xE0) <= 4 ? 0 : 1;
+        }
+    }
+    CHECK(west > 10 && east > 10);
+    CHECK_EQ(off, 0);
+}
+
+// a next map's own picture there in that map's own light, no part of ours'
+TEST(outskirts_a_next_maps_picture_in_its_own_light) {
+    const gnd::Ground g = groundOf();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    outskirts::Options o;
+    o.ring = 64;
+    o.farTexture = 7;
+    o.farGround = [](int x, int, outskirts::FarPoint& out) {
+        if (x < 40) return false;
+        out.height = -20.0f, out.light = 1.0f, out.bright = 0.25f;
+        out.share = std::min(float(x - 40) / 8.0f, 1.0f);
+        std::fill_n(out.albedo, 3, 0.5f);
+        return true;
+    };
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    int theirs = 0, off = 0;
+    for (const terrain::Batch& b : m.batches)
+        for (uint32_t i = b.firstVertex; b.texture == 7 && i < b.firstVertex + b.vertexCount; ++i)
+            if (cellX(m.vertices[i], g) > 48.0f)
+                ++theirs, off += std::fabs(lightOf(atlas, m.vertices[i]) - 63.75f) < 1.0f ? 0 : 1;
+    CHECK(theirs > 20);
+    CHECK_EQ(off, 0);
+}
+
+// a lightmap cell of the map's mean light after its own - what lies under its water is lit as the map is on the whole
+TEST(outskirts_beds_lit_by_the_maps_mean_light) {
     const gnd::Ground g = groundOf();
     const terrain::Atlas atlas = terrain::lightmapAtlas(g);
     const int mean = terrain::meanLightCell(g);
@@ -132,8 +244,15 @@ TEST(outskirts_lit_by_the_maps_mean_light) {
     const int x = int(uv[0] * float(atlas.width)), y = int(uv[1] * float(atlas.height));
     const uint32_t texel = atlas.argb[size_t(y) * size_t(atlas.width) + size_t(x)];
     CHECK((texel >> 24) == 150u && ((texel >> 16) & 0xFFu) == 20u);  // west half 100, east 200; 10 and 30
-    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, outskirts::Options{});
-    CHECK(m.vertices[0].lm[0] == uv[0] && m.vertices[0].lm[1] == uv[1]);
+    outskirts::Options o;
+    o.water = true, o.waterLevel = -25.0f;  // all but its west edge's column under it
+    int beds = 0, off = 0;
+    const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
+    for (const terrain::Vertex& v : m.vertices)
+        if (v.pos[1] > -20.0f && cellX(v, g) > 24.0f)
+            ++beds, off += std::fabs(lightOf(atlas, v) - 150.0f) < 1.0f ? 0 : 1;
+    CHECK(beds > 20);
+    CHECK_EQ(off, 0);
 }
 
 // 3.0.20-beta.31 (6 and 7: the sea past a map's wet edge): where the edge lies under the map's water its bed - flat
@@ -3119,6 +3238,73 @@ TEST(outskirts_two_pictures_of_the_land_softly_over_each_other) {
     CHECK(between >= 4 && between <= 9 && most < 0.4f);
 }
 
+// 3.0.27-beta.62 (F152; gef_fild06, glast_01 from above: the lands' borders out to the horizon as if cut by a knife):
+// far off the one goes over into the other over more cells, by the ground as sharply as ever
+TEST(outskirts_two_pictures_of_the_land_softer_far_off) {
+    gnd::Ground g = halvesGround(30);
+    g.width = 400;  // the halves' border at 200, as far as the widest window goes each way
+    g.cells.assign(400 * 60, g.cells[0]);
+    for (size_t at = 0; at < g.cells.size(); ++at) g.cells[at].top = at % 400 < 200 ? 0 : 1;
+    outskirts::Options o;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    float apart = 0.0f;
+    const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
+    CHECK(apart < 0.02f);
+    const auto between = [&](int y, float& steepest) {  // cells from the one to the other along that row
+        int first = 1000, last = -1000, was = -1000;
+        float before = 0.0f;
+        for (int x = 0; x <= 400; ++x) {
+            const auto it = at.find({x, y});
+            if (it == at.end()) continue;
+            const float sand = shareOf(it->second, 1);
+            if (sand > 0.05f) first = std::min(first, x);
+            if (sand < 0.95f) last = std::max(last, x);
+            if (was > -1000) steepest = std::max(steepest, std::fabs(sand - before) / float(x - was));
+            was = x, before = sand;
+        }
+        return last - first;
+    };
+    float nearSteep = 0.0f, farSteep = 0.0f;
+    const int by = between(61, nearSteep), off = between(60 + 160, farSteep);
+    CHECK(by >= 4 && by <= 10);
+    CHECK(off >= 24 && farSteep < 0.08f);
+}
+
+// what a town's makers built - paving, planks, a hall's floor - by the names of the game's own pictures; a town's
+// meadow or a desert city's rock none
+TEST(outskirts_a_built_floor_told_by_its_name) {
+    const std::string floor = "\xC7\xCA\xB5\xE5\xB9\xD9\xB4\xDA\\";  // the folder of the ground's pictures
+    const std::string paving = floor + "prt_\xB5\xB5\xBD\xC3" "02.bmp";
+    const std::vector<std::string> built = {
+        paving, floor + "gef_01.bmp", floor + "GEF_02.BMP", floor + "glst-cstle9.bmp",
+        floor + "\xC1\xDF\xB1\xB9\xB9\xD9\xB4\xDA" "11.bmp", "\xB1\xE2\xC5\xB8\xB8\xB6\xC0\xBB\\aru_sinwall09.bmp",
+        floor + "\xB6\xF3\xC7\xEF\xBD\xC5\xC0\xFC\xB9\xD9\xB4\xDA_07.bmp"};
+    for (const std::string& name : built) CHECK(outskirts::builtTexture(name));
+    const std::vector<std::string> grown = {
+        floor + "prt_\xC3\xCA\xBF\xF8" "01.bmp", floor + "\xBB\xE7\xB8\xB7\xB5\xB5\xBD\xC3_08.bmp",
+        floor + "\xB1\xE2\xBE\xF7\xB5\xB5\xBD\xC3\xC7\xCA\xB5\xE5" "04.bmp",
+        floor + "\xB1\xE2\xBE\xF7\xB5\xB5\xBD\xC3\xB8\xB6\xC0\xBB" "03.bmp",
+        floor + "\xC1\xDF\xB1\xB9\xB9\xD9\xB4\xDA" "06.bmp", "backside.bmp", ""};
+    for (const std::string& name : grown) CHECK(!outskirts::builtTexture(name));
+    // the land past our own edge: in the grass, though the edge is paved nearly all round; paved where nothing else
+    // is
+    gnd::Ground g = halvesGround(30);
+    g.textures = {"grass.bmp", paving};
+    for (size_t at = 0; at < g.cells.size(); ++at) g.cells[at].top = at % 60 == 7 ? 0 : 1;
+    const auto paved = [&](const gnd::Ground& of) {
+        outskirts::Options o;
+        const terrain::Mesh land = outskirts::build(of, terrain::lightmapAtlas(of), terrain::Sun{}, o);
+        size_t cells = 0, all = 0;
+        eachTriangle(land, of, [&](float, float, float, float, const Shares& worn) {
+            ++all, cells += shareOf(worn, 1) > 0.01f ? 1 : 0;
+        });
+        return all ? float(cells) / float(all) : -1.0f;
+    };
+    CHECK_EQ(paved(g), 0.0f);
+    g.textures[0] = "backside.bmp";
+    CHECK_EQ(paved(g), 1.0f);
+}
+
 // where a chunk's quads are twice as wide as the next one's: a corner between two of the wide ones' on that line its
 // shares and its light between theirs - no line of another picture or shade along it
 TEST(outskirts_two_quad_sizes_meet_in_one_look) {
@@ -3184,6 +3370,92 @@ TEST(outskirts_the_lands_names_for_its_pictures) {
         rims += rim ? 1 : 0;
     }
     CHECK(rims > 0);
+}
+
+// 3.0.27-beta.62 (F152; ve_fild03 from above: its grey rock round the brown fields past it): past a neighbour the
+// land in that one's picture, as large as on its ground, past ours in ours, one softly over the other between
+TEST(outskirts_past_a_neighbour_the_land_in_its_picture) {
+    const gnd::Ground g = halvesGround(60);  // all grass
+    gnd::Ground sand = halvesGround(60);
+    sand.textures = {"dune.bmp", "sand.bmp"};
+    for (gnd::Surface& s : sand.surfaces)
+        for (int k = 0; k < 4; ++k) s.u[k] = (k & 1) ? 0.5f : 0.0f, s.v[k] = (k >> 1) ? 0.5f : 0.0f;
+    nearring::Piece p;
+    p.g = &sand, p.dx = 120.0f;  // our x 60 - 119
+    const nearring::Merged ring = nearring::merge(g, {p});
+    const int dune = 2;
+    CHECK_EQ(ring.g.textures[size_t(dune)], std::string("dune.bmp"));
+    const landpictures::Field beside = landpictures::fieldOf(ring, {}, {1, 1, 1}, std::nanf(""), 5u);
+    outskirts::Options o;
+    o.seed = 5u;
+    o.covered = [&ring](int x, int y) { return ring.covers(x + ring.ox, y + ring.oy); };
+    o.landPictures = &beside;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    float apart = 0.0f;
+    const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
+    CHECK(apart < 0.02f);
+    const auto dunes = [&at](int x, int y) {
+        const auto it = at.find({x, y});
+        return it == at.end() ? -1.0f : shareOf(it->second, dune);
+    };
+    for (const int y : {4, 30, 56}) CHECK(dunes(122, y) > 0.999f && std::fabs(dunes(-2, y)) < 0.001f);
+    CHECK(dunes(100, 62) > 0.999f && dunes(100, -2) > 0.999f && std::fabs(dunes(20, 62)) < 0.001f);
+    float most = 0.0f, before = dunes(30, 62);
+    for (int x = 32; x <= 100; x += 2) {
+        const float here = dunes(x, 62);
+        CHECK(here > -0.001f);
+        most = std::max(most, std::fabs(here - before)), before = here;
+    }
+    CHECK(before > 0.999f && most < 0.7f);  // two cells apart
+    // half a picture a cell, as the neighbour's ground has it
+    int cells = 0, off = 0;
+    for (const terrain::Batch& b : m.batches) {
+        if (b.texture != dune || b.layer == terrain::kRim) continue;
+        for (size_t i = b.firstIndex; i + 2 < b.firstIndex + b.indexCount; i += 3) {
+            const terrain::Vertex& u = m.vertices[b.firstVertex + m.indices[i]];
+            const terrain::Vertex& v = m.vertices[b.firstVertex + m.indices[i + 1]];
+            const float wide = std::fabs(u.pos[0] - v.pos[0]) / g.zoom;
+            if (wide < 0.5f) continue;
+            ++cells, off += std::fabs(std::fabs(u.uv[0] - v.uv[0]) - 0.5f * wide) > 0.01f ? 1 : 0;
+        }
+    }
+    CHECK(cells > 100);
+    CHECK_EQ(off, 0);
+}
+
+// two of its pictures over each other by the way off that neighbour, not off our map: by its edge as sharply as by
+// ours
+TEST(outskirts_past_a_neighbour_two_pictures_as_by_ours) {
+    const gnd::Ground g = halvesGround(60);  // all grass
+    gnd::Ground both = halvesGround(60);
+    both.textures = {"dune.bmp", "snow.bmp"};
+    both.width = 80, both.height = 160;  // our x 60 - 139, y -50 - 109
+    both.cells.assign(80 * 160, both.cells[0]);
+    for (size_t at = 0; at < both.cells.size(); ++at) both.cells[at].top = at / 80 < 80 ? 0 : 1;
+    nearring::Piece p;
+    p.g = &both, p.dx = 140.0f;
+    const nearring::Merged ring = nearring::merge(g, {p});
+    std::vector<uint8_t> plain(ring.g.textures.size(), 1);
+    const landpictures::Field beside = landpictures::fieldOf(ring, {}, plain, std::nanf(""), 5u);
+    outskirts::Options o;
+    o.covered = [&ring](int x, int y) { return ring.covers(x + ring.ox, y + ring.oy); };
+    o.landPictures = &beside;
+    const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    float apart = 0.0f;
+    const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
+    const auto between = [&](int x) {  // cells from the one to the other along that column
+        int first = 1000, last = -1000;
+        for (int y = -40; y <= 100; ++y) {
+            const auto it = at.find({x, y});
+            if (it == at.end()) continue;
+            const float snow = shareOf(it->second, 3);
+            if (snow > 0.05f) first = std::min(first, y);
+            if (snow < 0.95f) last = std::max(last, y);
+        }
+        return last - first;
+    };
+    CHECK(between(144) <= 12);
+    CHECK(between(232) >= 24);
 }
 
 // the land's own picture and the next maps' over each other as softly, a chunk's own asked once wherever a share of it

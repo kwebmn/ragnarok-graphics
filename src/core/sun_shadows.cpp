@@ -130,6 +130,11 @@ uint32_t sunlessTexel(const terrain::Atlas& a, const Sunless& s, int x, int y) {
     const size_t lightmap = lightmapAt(a, x, y);
     if (const int32_t own = ownOf(s, lightmap); own >= 0)
         return (from & 0x00FFFFFFu) | uint32_t(s.own[size_t(own)][size_t(y % 8 * 8 + x % 8)]) << 24;
+    if (a.ramp >= 0 && lightmap >= size_t(a.ramp)) {
+        // 3.0.27-beta.62: the land past the edges' levels of light - by a neighbour as they are, to ours' down them
+        const uint32_t level = from >> 24, up = level < s.lit ? s.lit - level : 0u;
+        return (from & 0x00FFFFFFu) | (level + (up * uint32_t(y % 8) + 3u) / 7u) << 24;
+    }
     const bool top = lightmap < s.tops.size() && s.tops[lightmap];
     return top && (from >> 24) < s.lit ? (from & 0x00FFFFFFu) | (s.lit << 24) : from;
 }

@@ -8,8 +8,10 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
+#include "core/land_light.hpp"
 #include "core/near_ring.hpp"
 
 namespace uagfx::ringlight {
@@ -28,13 +30,22 @@ struct Eased {
     std::vector<std::array<uint8_t, 64>> sunless;
 };
 
+// 3.0.27-beta.62 (F150): the light of the land past the ring - of the ground beside it, by its cells under the waters
+// (surface: theirs over the ring's cells, ringwater::Waters::surface; level: ours', NaN none) the mean of ours', as
+// the land's beds are lit; no field: that mean all along
+struct Land {
+    const landlight::Field* field = nullptr;
+    const std::vector<float>* surface = nullptr;
+    float level = std::numeric_limits<float>::quiet_NaN();
+};
+
 // The merged grid's tops' light: a healed or filled cell's from the edges round its patch - a neighbour's first, else
-// ours and the land's past the ring (Merged::meanLight) -; two neighbours' along their seam to the middle of theirs;
+// ours and the land's past the ring (Land) -; two neighbours' along their seam to the middle of theirs;
 // the ring's outer edge to the land's; and all of it to ours along our edge. Each cell's change its seam's within
 // `cells`, less the farther (smoothstep), never past the light it is eased to; at the seam itself texel by texel. Ours'
 // drawn light stays as it is - the outer texels of its lightmaps by the ring alone, the makers' black at their map's
 // edge, take the drawn ones' beside them; a cell changed gets a surface of its own and a lightmap after all the others.
 // lit: ours' level with no shadow (sun_shadows::Sunless::lit) for `sunless`; -1: none wanted
-Eased ease(nearring::Merged& m, int lit = -1, int cells = kReach);
+Eased ease(nearring::Merged& m, int lit = -1, int cells = kReach, const Land& land = {});
 
 }  // namespace uagfx::ringlight

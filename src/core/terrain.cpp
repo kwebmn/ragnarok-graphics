@@ -394,10 +394,21 @@ void lightmapUv(const Atlas& atlas, int lightmap, float fu, float fv, float out[
     out[1] = atlas.height > 0 ? y / float(atlas.height) : 0.0f;
 }
 
+void lightRampUv(const Atlas& atlas, float level, float ours, float out[2]) {
+    out[0] = out[1] = 0.0f;
+    if (atlas.ramp < 0 || atlas.width < 8 || atlas.height < 8) return;
+    const int cols = atlas.width / 8;
+    const float along = 0.5f + std::clamp(level, 0.0f, 1.0f) * float(kRampCells * 8 - 1);  // its texels' middles
+    out[0] = (float(atlas.ramp % cols) * 8.0f + along) / float(atlas.width);
+    out[1] = (float(atlas.ramp / cols) * 8.0f + 0.5f + std::clamp(ours, 0.0f, 1.0f) * 7.0f) / float(atlas.height);
+}
+
 Atlas lightmapAtlas(const gnd::Ground& g) {
     Atlas a;
     const int cols = kAtlasWidth / 8;
-    const int rows = std::max(1, int((g.lightmaps.size() + 1 + size_t(cols) - 1) / size_t(cols)));
+    const int ramp = (meanLightCell(g) / kRampCells + 1) * kRampCells;  // in one row
+    const int rows = (ramp + kRampCells + cols - 1) / cols;
+    a.ramp = ramp;
     a.width = kAtlasWidth;
     a.height = rows * 8;
     a.argb.assign(size_t(a.width) * size_t(a.height), 0xFF000000u);
@@ -432,6 +443,12 @@ Atlas lightmapAtlas(const gnd::Ground& g) {
     const int ox = int(i % size_t(cols)) * 8, oy = int(i / size_t(cols)) * 8;
     for (int y = 0; y < 8; ++y)
         for (int x = 0; x < 8; ++x) a.argb[size_t(oy + y) * size_t(a.width) + size_t(ox + x)] = texel;
+    for (int x = 0; x < kRampCells * 8; ++x) {
+        const uint32_t level = (uint32_t(x) * 255u + uint32_t(kRampCells * 4)) / uint32_t(kRampCells * 8 - 1);
+        for (int y = 0; y < 8; ++y)
+            a.argb[size_t(ramp / cols * 8 + y) * size_t(a.width) + size_t(ramp % cols * 8 + x)] =
+                (texel & 0xFFFFFFu) | std::min(level, 255u) << 24;
+    }
     return a;
 }
 
