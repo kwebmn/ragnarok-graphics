@@ -68,4 +68,46 @@ struct GroundRuns {
 };
 GroundRuns groundRuns(const terrain::Mesh& ground, const std::vector<uint8_t>& leftOut);
 
+// 3.0.27-beta.60 (F147; gef_fild12 on TestHD 24.12: a cliff's foot in sharp facets with thin dark lines under
+// [view3d] shadows, soft without): the shade faded by each facet's own way to the sun - what is turned from it is
+// dark by its own light. So are the models and the walls; the tops are not: their makers painted whether the sun sees
+// a place and no more (180 maps: turned from it wholly dark, grazed by it in the full light), and that had been taken
+// out of their light. A slope about along the sun's way stood in facets, one dark and the next light, and past the
+// box the whole ground had no shadow at all. So the pass is told the map's own tops: kTopSide x kTopSide places a
+// cell, the smooth mesh's (subdivide kTopSide - 1) vertices, each four numbers - the height drawn there (kNoTop:
+// another's ground is drawn there, or none), the plain cells' there (far off), how much of the real shadow it takes
+// (1 facing the sun by kTopFacing and more, 0 by kTopTurned and less: the sine over its slope, where cells meet their
+// slopes' together) and the light painted there, of the one left it - by kTopWalled more on a cell's first side
+// across x (its second place) or z (its second) where a wall of the makers' stands
+constexpr int kTopSide = 4;
+constexpr float kNoTop = 1.0e6f, kTopTurned = 0.1f, kTopFacing = 0.35f, kTopWalled = 2.0f;
+struct Tops {
+    int width = 0, height = 0;  // its places: the map's cells, as many of the ring's round them as there are told
+    std::vector<float> texels;  // four each
+};
+// taken: 1 a cell another's ground is drawn over (the near ring's); none told when the mesh is not cut that way.
+// ring: the near ring's ground, its first `ringChunks` chunks (terrain::build's plain cells) - those of its cells
+// told too whose light is another without ours' painted shadows (Sunless::own: raised to ours lit), up to kTopRing
+// past the edges: past the box ours lies as it is painted again, and so must they
+constexpr int kTopRing = 24;
+Tops topsOf(const terrain::Mesh& smooth, int width, int height, float zoom, const float toSun[3],
+            const terrain::Atlas& atlas, const Sunless& s, const std::vector<uint8_t>& taken,
+            const terrain::Mesh* ring = nullptr, size_t ringChunks = 0);
+// what a place of the map file's is of them, `away` off the eye, its facet's way `normal`: on one (there 1; 0 twice
+// kTopOff off it and more, square to it - farther off by more: the picture's depth tells a place less well) between
+// the heights drawn near and far - an upright facet (its way up under kTopUpright) by flat ground (its slope's square
+// under kTopFlat) kTopFoot as near: a house's foot, seldom the ground between two leaves (from kTopFootFar off not: a
+// facet's way is told by its neighbours' depths, and all that lies past the far plane shares the depth's last few
+// hundred steps); on a wall of the makers' - upright, on the side of two cells, between their heights there -: as it
+// is painted (its light keeps their shadows, laid by the same rule: a real one over it shaded it twice)
+constexpr float kTopOff = 0.5f, kTopOffAway = 0.002f, kTopUpright = 0.5f, kTopFlat = 0.5f, kTopFoot = 0.2f;
+constexpr float kTopFootFar = 1000.0f;
+struct Top {
+    float there = 0.0f, real = 1.0f, painted = 1.0f;
+};
+Top topAt(const Tops& t, float zoom, const float place[3], const float normal[3], float away);
+// how light a place is left (1: as it is) - shadowed: how much of it the map of depths has in the shade; facing: its
+// facet's way to the sun; inside: 1 in the box, 0 past it; shade: shadeOf. The shaders' sun_shadow_ps
+float laidOver(const Top& top, float shadowed, float facing, float inside, float shade);
+
 }  // namespace uagfx::sun_shadows

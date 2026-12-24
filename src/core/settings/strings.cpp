@@ -10011,14 +10011,14 @@ constexpr Entry kTexts[] = {
      "Тени от домов и деревьев"},  // 3.0.20-beta.50
     {Text::View3dShadowsHint,
      "In the 3D view under the open sky houses, trees and the ground cast real shadows - on the ground and "
-     "the grass, sharp and where the things stand; the shadows painted on the map are taken out meanwhile. Needs "
-     "«Own ground» and Direct3D 12. Off at first.",
+     "the grass, sharp and where the things stand. Near you they take the place of the shadows painted on the map, "
+     "farther off the painted ones stay. Needs «Own ground» and Direct3D 12. Off at first.",
      "У 3D-режимі під відкритим небом будинки, дерева й рельєф відкидають справжню тінь — на землю й траву, "
-     "чітку й саме там, де стоять речі; намальовані на карті тіні на цей час прибираються. Потрібні «Своя земля» й "
-     "Direct3D 12. Спочатку вимкнено.",
+     "чітку й саме там, де стоять речі. Поруч із вами вона замінює намальовані на карті тіні, а далі лишаються "
+     "намальовані. Потрібні «Своя земля» й Direct3D 12. Спочатку вимкнено.",
      "В 3D-режиме под открытым небом дома, деревья и рельеф отбрасывают настоящую тень — на землю и траву, "
-     "чёткую и именно там, где стоят вещи; нарисованные на карте тени на это время убираются. Нужны «Своя земля» и "
-     "Direct3D 12. Сначала выключено."},
+     "чёткую и именно там, где стоят вещи. Рядом с вами она заменяет нарисованные на карте тени, а дальше остаются "
+     "нарисованные. Нужны «Своя земля» и Direct3D 12. Сначала выключено."},
     {Text::View3dDenseCrowns, "Fuller tree crowns", "Густіші крони дерев", "Кроны деревьев гуще"},  // 3.0.20-beta.51
     {Text::View3dDenseCrownsHint,
      "In the 3D view a tree's leaves are drawn twice more, turned about its trunk: the flat cards of the crown no "
