@@ -277,6 +277,21 @@ bool Shading::alike(const std::vector<uint32_t>& file, size_t at, uint32_t colou
     return channelsApart(byFactors(file[at], factors_), colour) <= kAlike;
 }
 
+bool Shading::told(const std::vector<uint32_t>& file, size_t at, uint32_t colour) {
+    const bool filed = alike(file, at, colour);
+    if (state_[at] & kTold) return filed;
+    state_[at] |= kTold;
+    ++fileSeen_;
+    fileAlike_ += filed ? 1 : 0;
+    if (!filed && fileApart_.empty()) {
+        char text[96];
+        std::snprintf(text, sizeof text, "%u,%u: the game's %08x, the file's %08x", unsigned(at % size_t(width_ + 1)),
+                      unsigned(at / size_t(width_ + 1)), unsigned(colour), unsigned(byFactors(file[at], factors_)));
+        fileApart_ = text;
+    }
+    return filed;
+}
+
 uint32_t Shading::settled(size_t at) const {
     const bool filed = !land_.empty();
     if (corners_[at] && !(state_[at] & kFiled)) return corners_[at];
@@ -300,6 +315,11 @@ void Shading::note(float x, float z, uint32_t diffuse, bool own) {
     const size_t at = cornerOf(x, z);
     if (at >= corners_.size() || !diffuse) return;
     if (!own && !land_.empty()) return;  // 3.0.27-beta.47: by the file's; another cell's at a step - in another light
+    if (!land_.empty() && game_[at] != land_[at]) {  // 3.0.27-beta.62 (F151)
+        told(game_, at, diffuse);
+        noteFiller(x, z, diffuse, own);
+        return;
+    }
     uint32_t& c = corners_[at];
     if (c == diffuse || (c && !own)) return;
     for (int k = 0; k < 4; ++k) {
@@ -310,20 +330,8 @@ void Shading::note(float x, float z, uint32_t diffuse, bool own) {
     const uint32_t before = drawn_[at];
     c = diffuse;
     if (!land_.empty()) {
-        const bool filed = alike(land_, at, diffuse);
+        const bool filed = told(land_, at, diffuse);
         state_[at] = uint8_t(filed ? state_[at] | kFiled : state_[at] & ~kFiled);
-        if (!(state_[at] & kTold)) {
-            state_[at] |= kTold;
-            ++fileSeen_;
-            fileAlike_ += filed ? 1 : 0;
-            if (!filed && fileApart_.empty()) {
-                char told[96];
-                std::snprintf(told, sizeof told, "%u,%u: the game's %08x, the file's %08x",
-                              unsigned(at % size_t(width_ + 1)), unsigned(at / size_t(width_ + 1)), unsigned(diffuse),
-                              unsigned(byFactors(land_[at], factors_)));
-                fileApart_ = told;
-            }
-        }
     }
     drawn_[at] = settled(at);
     if (drawn_[at] == before) return;  // 3.0.27-beta.47: drawn so already, by the file
@@ -663,14 +671,15 @@ Room roomFor(uint64_t free, uint64_t models, uint64_t fine) {
     return Room::None;
 }
 
-std::vector<float> cornerNormals(const gnd::Ground& g) {
+std::vector<float> cornerNormals(const gnd::Ground& g, const std::vector<uint8_t>* gone) {
     const int w = std::max(g.width, 0), h = std::max(g.height, 0);
     std::vector<float> n(size_t(w + 1) * size_t(h + 1) * 3, 0.0f);
     const float zoom = g.zoom > 0.0f ? g.zoom : 1.0f;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            const gnd::Cell& c = g.cells[size_t(y) * size_t(w) + size_t(x)];
-            if (c.top < 0) continue;
+            const size_t at = size_t(y) * size_t(w) + size_t(x);
+            const gnd::Cell& c = g.cells[at];
+            if (c.top < 0 || (gone && at < gone->size() && (*gone)[at])) continue;
             const float dx = ((c.h[1] - c.h[0]) + (c.h[3] - c.h[2])) / (2.0f * zoom);
             const float dz = ((c.h[2] - c.h[0]) + (c.h[3] - c.h[1])) / (2.0f * zoom);
             for (int k = 0; k < 4; ++k) {

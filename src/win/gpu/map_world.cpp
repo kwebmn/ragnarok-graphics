@@ -1997,7 +1997,10 @@ void MapWorld::loop() {
                     }
                     own->atlas = terrain::lightmapAtlas(merged ? merged->g : full);  // ours first: the same places
                     own->shade = sun_shadows::shadeOf(full);
-                    own->cornerNormals = own_ground::cornerNormals(full);  // 3.0.4-beta.26: the smooth hills' light
+                    // 3.0.4-beta.26: the smooth hills' light; 3.0.27-beta.62 (F151): the makers' border, the land
+                    // past the edges over it, none of it
+                    own->cornerNormals =
+                        own_ground::cornerNormals(full, outdoors(name) ? &own->fillerCells : nullptr);
                     // 3.0.4-beta.12: the strips between the cells, none round a patch laid by hand
                     const std::vector<uint8_t>* laid = ground.laid.size() == full.cells.size() ? &ground.laid : nullptr;
                     unsigned found = 0;

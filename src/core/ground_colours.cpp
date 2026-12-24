@@ -8,7 +8,8 @@
 
 namespace uagfx::groundcolours {
 
-void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[3]) {
+void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[3],
+              const std::vector<uint8_t>* gone) {
     out[0] = 0.0f, out[1] = 1.0f, out[2] = 0.0f;
     if (x < 0 || y < 0 || x >= g.width || y >= g.height || g.cells.size() < size_t(g.width) * size_t(g.height)) return;
     const gnd::Cell& own = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
@@ -17,9 +18,11 @@ void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[
     float sum[3] = {0.0f, 0.0f, 0.0f};
     for (int cy = std::max(gy - 1, 0); cy <= std::min(gy, g.height - 1); ++cy)
         for (int cx = std::max(gx - 1, 0); cx <= std::min(gx, g.width - 1); ++cx) {
-            const gnd::Cell& c = g.cells[size_t(cy) * size_t(g.width) + size_t(cx)];
+            const size_t at = size_t(cy) * size_t(g.width) + size_t(cx);
+            const gnd::Cell& c = g.cells[at];
             const int corner = (gx - cx) | (gy - cy) << 1;
             if (c.top < 0 || !(std::fabs(c.h[corner] - own.h[k]) <= apart)) continue;
+            if (gone && at < gone->size() && (*gone)[at]) continue;
             for (int t = 0; t < 2; ++t) {
                 if (corner == (t ? 0 : 3)) continue;  // the triangle not at that corner
                 // the heights' change along x and z over the triangle 0 1 2, then 1 3 2
@@ -112,7 +115,7 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
             dark[at] = kind == outskirts::kHole ? 1 : 0;
             for (const auto& r : kRound) {
                 if (!land(i + r[0], j + r[1])) continue;
-                normalOf(g, i + r[0], j + r[1], r[2], 0.0f, into);
+                normalOf(g, i + r[0], j + r[1], r[2], 0.0f, into, &filler);
                 c.tint[at] = top(i + r[0], j + r[1])->color | 0xFF000000u;
                 c.land[at] = dark[at] ? c.game[at] : terrain::lit(c.tint[at], sun, into);
                 c.at[at] = g.cells[cellAt(i + r[0], j + r[1])].h[r[2]];

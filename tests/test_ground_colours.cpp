@@ -248,3 +248,39 @@ TEST(ground_colours_the_filler_by_a_pit) {
     CHECK((c.game[at(3)] & 0xFFu) > 100u);
     CHECK_EQ(c.land[at(2)], c.game[at(2)]);
 }
+
+// 3.0.27-beta.62 (F151, gon_fild01's and umbala's east and north edges: a thin dark line across the grass): the
+// makers' black cells by the edge fall steeply away - never drawn where the land goes on past the ground, so none of
+// the light at the corners by them: the land's by its own cells alone, on the west and south too (mjolnir_03's west:
+// 96 of 255 darker in the game), where a cell of the land owns the corner - the game's own there told apart
+TEST(ground_colours_the_lands_last_corners_without_the_fillers_slope) {
+    const auto at = [](int x, int y) { return size_t(y * 9 + x); };
+    const auto down = [](int v) { return v > 6 || v < 2 ? 68.0f : 0.0f; };  // cells 2 .. 5 level, 1 and 6 the slopes
+    for (const bool along : {false, true}) {
+        gnd::Ground g = groundBy(8, 8, [&](int x, int y) { return down(along ? y : x); });
+        std::vector<uint8_t> filler(8 * 8, 0);
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x) {
+                const int v = along ? y : x;
+                if (v > 1 && v < 6) continue;
+                filler[size_t(y * 8 + x)] = 1;
+                tintOf(g, x, y) = 0xFF000000u;
+            }
+        terrain::Sun sun = sunHalf();
+        if (along) std::swap(sun.way[0], sun.way[2]);
+        const groundcolours::Corners c = groundcolours::cornersOf(g, sun, filler, kNone);
+        if (c.land.size() != 9 * 9) {
+            CHECK(false);
+            return;
+        }
+        const float flat[3] = {0.0f, 1.0f, 0.0f};
+        const uint32_t level = terrain::lit(0xFFFFFFFFu, sun, flat);
+        const size_t last = along ? at(4, 6) : at(6, 4), first = along ? at(4, 2) : at(2, 4);
+        CHECK_EQ(c.land[last], level);
+        CHECK_EQ(c.game[last], 0xFF000000u);
+        CHECK_EQ(c.land[along ? at(4, 5) : at(5, 4)], level);
+        CHECK(c.game[first] != level);  // the slope up to it in its light
+        CHECK_EQ(c.land[first], level);
+        CHECK_EQ(c.game[along ? at(4, 3) : at(3, 4)], level);  // the next ones: none of the filler's
+    }
+}
