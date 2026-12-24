@@ -684,6 +684,13 @@ struct Renderer::Impl {
     std::vector<SunRun> sunRuns;
     uint32_t sunCastersOf = 0;  // the own ground (its serial) the buffers hold
     uint64_t sunVertexBytes = 0, sunIndexBytes = 0;
+    // 3.0.27-beta.60 (F147): the same map's own tops for the pass (core sun_shadows::Tops) - the heights drawn, what of
+    // the real shadow each place takes and the light painted there; none (the mesh cut another way): as before
+    ID3D12Resource* sunTops = nullptr;
+    D3D12_RESOURCE_STATES sunTopsState = D3D12_RESOURCE_STATE_COPY_DEST;
+    UINT sunTopsSrv = kNoSrv;
+    int sunTopsWidth = 0, sunTopsHeight = 0;
+    bool sunTopsUp = false;
     bool sunShadowsFailed = false, sunShadowsDone = false, sunlessDrawn = false;
     std::string sunShadowsLogged;
     // wanted now: the switch, the 3D view under the open sky, shaders made

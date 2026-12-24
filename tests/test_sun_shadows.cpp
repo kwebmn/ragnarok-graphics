@@ -4,10 +4,11 @@
 // солнца» and «Настоящие тени» were made of what the frame showed («крутились и прыгали вместе с камерой») and lay
 // over the map's own painted shadows («спорили с тенями, которые игра уже нарисовала»): these are of the whole map's
 // geometry, and the painted ones are taken out of the ground's light where they are drawn
+#include <algorithm>
+#include <array>
 #include <cmath>
-#include <vector>
-
 #include <string>
+#include <vector>
 
 #include "core/settings/catalogue.hpp"
 #include "core/config.hpp"
@@ -242,4 +243,421 @@ TEST(sun_shadows_the_grounds_casters_with_the_filler_apart) {
     r = sun_shadows::groundRuns(m, {1, 0});
     CHECK_EQ(r.drawn, 6u);
     for (uint32_t i = 0; i < 6; ++i) CHECK(r.indices[i] >= 4u && r.indices[i] < 8u);
+}
+
+namespace {
+
+// 6 x 3 cells, the same in every row: two high up in the sun, a slope down turned from it (its light 80), its foot in
+// the slope's shadow (100), one in the sun, one a step of 20 over it - a wall between
+gnd::Ground cliffsFoot() {
+    gnd::Ground g;
+    g.width = 6, g.height = 3;
+    g.zoom = 10.0f;
+    g.textures = {"a.bmp"};
+    const uint8_t levels[3] = {200, 80, 100};
+    for (int k = 0; k < 3; ++k) {
+        gnd::Lightmap l{};
+        for (int i = 0; i < 64; ++i) l.brightness[i] = levels[k];
+        g.lightmaps.push_back(l);
+        gnd::Surface s;
+        s.texture = 0;
+        s.lightmap = uint16_t(k);
+        g.surfaces.push_back(s);
+    }
+    g.surfaces.push_back(g.surfaces[0]);  // the wall's
+    const float left[6] = {-40, -40, -40, 0, 0, -20}, right[6] = {-40, -40, 0, 0, 0, -20};
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 6; ++x) {
+            gnd::Cell c{};
+            c.h[0] = c.h[2] = left[x], c.h[1] = c.h[3] = right[x];
+            c.top = x == 2 ? 1 : x == 3 ? 2 : 0;
+            c.front = -1, c.right = x == 4 ? 3 : -1;
+            g.cells.push_back(c);
+        }
+    return g;
+}
+
+// a ground bent both ways: its corners' heights by no rule
+gnd::Ground rough() {
+    gnd::Ground g = cliffsFoot();
+    g.width = g.height = 9;
+    g.cells.clear();
+    const auto h = [](int i, int j) { return float((i * 7 + j * 5 + i * j * 3) % 11) * -2.0f; };
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            gnd::Cell c{};
+            c.h[0] = h(x, y), c.h[1] = h(x + 1, y), c.h[2] = h(x, y + 1), c.h[3] = h(x + 1, y + 1);
+            c.top = 0, c.front = c.right = -1;
+            g.cells.push_back(c);
+        }
+    return g;
+}
+
+// the same with its rows and columns changed over: the wall along the other axis
+gnd::Ground turnedOver(const gnd::Ground& g) {
+    gnd::Ground out = g;
+    out.width = g.height, out.height = g.width;
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            const gnd::Cell& c = g.cells[size_t(y * g.width + x)];
+            gnd::Cell& to = out.cells[size_t(x * out.width + y)];
+            to = c;
+            std::swap(to.h[1], to.h[2]);
+            std::swap(to.front, to.right);
+        }
+    return out;
+}
+
+const float kOverWest[3] = {-0.5f, -0.70710677f, -0.5f};  // the sun as most maps have it
+const float kUp[3] = {0.0f, -1.0f, 0.0f}, kWest[3] = {-1.0f, 0.0f, 0.0f};
+
+}  // namespace
+
+// 3.0.27-beta.60 (F147; gef_fild12 on TestHD 24.12: a cliff's foot in sharp facets with thin dark lines under
+// [view3d] shadows, soft without): the shade was let fade by each facet's own way to the sun, one dark and the next
+// light, over ground whose painted shadow had been taken out. The makers painted whether the sun sees a place, no
+// more: what is turned from it is wholly dark. So the pass is told the map's own tops - where they lie as they are
+// drawn, how much of the real shadow each place takes, the light painted there
+TEST(sun_shadows_the_tops_as_they_are_drawn) {
+    const gnd::Ground g = cliffsFoot();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Mesh smooth = terrain::build(g, 3, atlas);
+    std::vector<uint8_t> taken(g.cells.size(), 0);
+    taken[0] = 1;  // another's ground drawn over it
+    const sun_shadows::Tops t =
+        sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), taken);
+    CHECK_EQ(t.width, 24);
+    CHECK_EQ(t.height, 12);
+    if (t.width != 24 || t.height != 12 || t.texels.size() != 24u * 12u * 4u) return;
+    const auto at = [&](int x, int y, int i, int j) {
+        return &t.texels[(size_t(y * 4 + j) * size_t(t.width) + size_t(x * 4 + i)) * 4];
+    };
+    size_t off = 0, there = 0;  // each of the smooth mesh's vertices in its cell's place
+    for (const terrain::Vertex& v : smooth.vertices) {
+        if (terrain::isWall(v)) continue;
+        bool found = false;
+        for (int x = 0; x < 6 && !found; ++x)
+            for (int i = 0; i < 4 && !found; ++i)
+                for (int j = 0; j < 4 && !found; ++j) {
+                    const float px = (float(x) + float(i) / 3.0f - 3.0f) * 10.0f;
+                    const float pz = (1.0f + float(j) / 3.0f - 1.5f) * 10.0f;  // the middle row's
+                    if (std::fabs(px - v.pos[0]) > 0.01f || std::fabs(pz - v.pos[2]) > 0.01f) continue;
+                    const float* p = at(x, 1, i, j);
+                    found = std::fabs(p[0] - v.pos[1]) < 0.01f && std::fabs(p[1] - v.plain) < 0.01f;
+                }
+        const bool middle = std::fabs(v.pos[2]) < 4.9f;
+        off += middle && !found ? 1 : 0, there += middle && found ? 1 : 0;
+    }
+    CHECK_EQ(off, size_t(0));
+    CHECK_EQ(there, size_t(6 * 4 * 2));  // the row's two lines within it
+    for (int i = 0; i < 4; ++i) {
+        CHECK(at(0, 0, i, i)[0] == sun_shadows::kNoTop);          // taken
+        CHECK(at(0, 1, i, 1)[2] > 0.999f && at(4, 1, i, 1)[2] > 0.999f);  // flat ground faces the sun
+        CHECK(std::fabs(at(0, 1, i, 1)[3] - 1.0f) < 1e-4f);
+        CHECK(std::fabs(at(2, 1, i, 1)[3] - 0.4f) < 1e-4f);        // the light painted there, of the ground's
+        CHECK(std::fabs(at(3, 1, i, 1)[3] - 0.5f) < 1e-4f);
+    }
+    CHECK(at(2, 1, 1, 1)[2] < 0.001f && at(2, 1, 2, 2)[2] < 0.001f);  // turned from the sun
+    // a crease shares its slope: its two sides take the shadow alike
+    CHECK(std::fabs(at(2, 1, 3, 1)[2] - at(3, 1, 0, 1)[2]) < 1e-4f && at(3, 1, 0, 1)[2] < 0.999f);
+    CHECK(std::fabs(at(2, 0, 3, 3)[2] - at(3, 1, 0, 0)[2]) < 1e-4f);
+    // over a wall nothing is shared: each side at its own height, its own slope
+    CHECK(std::fabs(at(4, 1, 3, 1)[0]) < 0.01f && std::fabs(at(5, 1, 0, 1)[0] + 20.0f) < 0.01f);
+    gnd::Ground cut = g;
+    for (int y = 0; y < 3; ++y)
+        for (int k = 0; k < 4; ++k) cut.cells[size_t(y * 6 + 3)].h[k] = -12.0f;  // a step at the slope's foot
+    const sun_shadows::Tops stepped = sun_shadows::topsOf(terrain::build(cut, 3, atlas), g.width, g.height, g.zoom,
+                                                          kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+    const auto real = [&](int x, int i) { return stepped.texels[(size_t(5 * 24) + size_t(x * 4 + i)) * 4 + 2]; };
+    CHECK(real(2, 3) < 0.001f && real(3, 0) > 0.999f);
+    // a mesh of other places than these: none told
+    const terrain::Mesh plain = terrain::build(g, 1, atlas);
+    CHECK(sun_shadows::topsOf(plain, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), taken)
+              .texels.empty());
+}
+
+// the near ring's cells beside ours lit another way without our painted shadows (Sunless::own: eased to ours lit) -
+// told as ours are: past the box, where ours' painted ones lie again, theirs as they are painted too
+TEST(sun_shadows_the_rings_cells_beside_ours) {
+    const gnd::Ground g = cliffsFoot();
+    gnd::Ground wide = g;  // two cells more on each side: ours taken out of it but one the ring draws over
+    wide.width = 10, wide.height = 7;
+    for (const int level : {100, 100}) {  // the ring's lightmaps, the first with another light there
+        gnd::Lightmap l{};
+        for (int i = 0; i < 64; ++i) l.brightness[i] = uint8_t(level);
+        wide.lightmaps.push_back(l);
+        gnd::Surface s;
+        s.texture = 0;
+        s.lightmap = uint16_t(wide.lightmaps.size() - 1);
+        wide.surfaces.push_back(s);
+    }
+    wide.cells.assign(70, gnd::Cell{});
+    for (int y = 0; y < 7; ++y)
+        for (int x = 0; x < 10; ++x) {
+            gnd::Cell& c = wide.cells[size_t(y * 10 + x)];
+            const bool ours = x > 1 && x < 8 && y > 1 && y < 5;
+            c.top = ours ? (x == 2 && y == 2 ? 4 : -1) : x < 5 ? 4 : 5;
+            c.front = c.right = -1;
+            c.h[1] = c.h[3] = -9.0f;  // a slope; its other corner by itself
+            c.h[2] = -3.0f;
+        }
+    const terrain::Atlas atlas = terrain::lightmapAtlas(wide);
+    sun_shadows::Sunless light = sun_shadows::sunlessOf(g);
+    std::array<uint8_t, 64> lit;
+    lit.fill(180);
+    sun_shadows::giveOwn(light, {3}, {lit});
+    std::vector<uint8_t> taken(g.cells.size(), 0);
+    taken[0] = 1;
+    const terrain::Mesh ring = terrain::build(wide, 1, atlas);
+    const sun_shadows::Tops t = sun_shadows::topsOf(terrain::build(g, 3, atlas), g.width, g.height, g.zoom, kOverWest,
+                                                    atlas, light, taken, &ring, ring.chunks.size());
+    CHECK_EQ(t.width, 4 * 10);
+    CHECK_EQ(t.height, 4 * 7);
+    const auto at = [&](float x, float y, float z) {
+        const float place[3] = {x, y, z};
+        return sun_shadows::topAt(t, g.zoom, place, kUp, 0.0f);
+    };
+    // on both its triangles, at the height drawn there
+    for (const float x : {-45.0f, -35.0f, -25.0f}) {
+        const float z = x == -25.0f ? -10.0f : 0.0f;  // the one over a cell of ours
+        const sun_shadows::Top lower = at(x - 2.5f, -9.0f * 0.25f - 3.0f * 0.25f, z - 2.5f);
+        const sun_shadows::Top upper = at(x + 2.5f, -9.0f + 6.0f * 0.25f, z + 2.5f);
+        CHECK(lower.there > 0.999f && std::fabs(lower.painted - 100.0f / 180.0f) < 1e-3f);
+        CHECK(upper.there > 0.999f && std::fabs(upper.painted - 100.0f / 180.0f) < 1e-3f);
+        CHECK(at(x, 9.0f, z).there < 0.001f);
+    }
+    CHECK(at(45.0f, -5.25f, 0.0f).there < 0.001f);  // one lit the same both ways: as it was
+    CHECK(at(-15.0f, -40.0f, 0.0f).there > 0.999f && std::fabs(at(-5.0f, -20.0f, 0.0f).painted - 0.4f) < 1e-3f);
+    // the whole ring not told: ours alone, as before
+    CHECK_EQ(sun_shadows::topsOf(terrain::build(g, 3, atlas), g.width, g.height, g.zoom, kOverWest, atlas, light, taken,
+                                 &ring, 0).width, 24);
+}
+
+// their heights, their light and what they take of the real shadow place by place; none of it a wall's; what lies
+// farther than kTopRing not told
+TEST(sun_shadows_the_rings_cells_place_by_place) {
+    const gnd::Ground g = cliffsFoot();
+    constexpr int kPast = sun_shadows::kTopRing + 2;
+    for (const int outer : {8, -3}) {  // the one farthest off ours, three cells: to the right, to the left
+        gnd::Ground wide = g;
+        wide.width = 6 + 2 * kPast;
+        // the ring's lightmaps, lighter to the right and down; the first with a light of its own there
+        for (int k = 0; k < 2; ++k) {
+            gnd::Lightmap l{};
+            for (int i = 0; i < 64; ++i) l.brightness[i] = uint8_t(40 + 10 * (i % 8) + 5 * (i / 8));
+            wide.lightmaps.push_back(l);
+            gnd::Surface s;
+            s.texture = 0;
+            s.lightmap = uint16_t(wide.lightmaps.size() - 1);
+            wide.surfaces.push_back(s);
+        }
+        wide.cells.assign(size_t(wide.width) * 3u, gnd::Cell{});
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < wide.width; ++x) {
+                gnd::Cell& c = wide.cells[size_t(y * wide.width + x)];
+                const int at = x - kPast;  // ours 0 to 5
+                c.top = at >= 0 && at < 6 ? -1 : at == -kPast || at == -2 || at == -1 || at == outer ? 4 : 5;
+                c.front = -1, c.right = at == -2 ? 4 : -1;  // a wall between the two beside ours
+                if (at == -2) c.h[1] = c.h[3] = -9.0f, c.h[2] = -3.0f;
+                if (at == -1) c.h[0] = c.h[2] = -40.0f;  // turned from the sun
+            }
+        const terrain::Atlas atlas = terrain::lightmapAtlas(wide);
+        sun_shadows::Sunless light = sun_shadows::sunlessOf(g);
+        std::array<uint8_t, 64> lit;
+        lit.fill(180);
+        sun_shadows::giveOwn(light, {3}, {lit});
+        const terrain::Mesh ring = terrain::build(wide, 1, atlas);
+        size_t walls = 0;
+        for (const terrain::Vertex& v : ring.vertices) walls += terrain::isWall(v) ? 1 : 0;
+        CHECK(walls > 0);
+        const sun_shadows::Tops t = sun_shadows::topsOf(terrain::build(g, 3, atlas), g.width, g.height, g.zoom,
+                                                        kOverWest, atlas, light, {}, &ring, ring.chunks.size());
+        CHECK_EQ(t.width, 4 * 12);  // three cells round ours, not kPast
+        CHECK_EQ(t.height, 4 * 9);
+        if (t.width != 48 || t.height != 36) return;
+        float high = 0.0f, painted = 0.0f, turned = 0.0f, facing = 1.0f;
+        for (int j = 0; j < 4; ++j)
+            for (int i = 0; i < 4; ++i) {
+                const float u = float(i) / 3.0f, w = float(j) / 3.0f;
+                const auto at = [&](int x) { return &t.texels[size_t(((1 + 3) * 4 + j) * 48 + (x + 3) * 4 + i) * 4]; };
+                const float rough = i + j < 4 ? -9.0f * u - 3.0f * w  // cut from its second corner to its third
+                                              : -9.0f * (1.0f - w) - 3.0f * (1.0f - u) - 9.0f * (u + w - 1.0f);
+                high = std::max({high, std::fabs(at(-2)[0] - rough), std::fabs(at(-1)[0] + 40.0f * (1.0f - u)),
+                                 std::fabs(at(outer)[0]), std::fabs(at(-2)[1] - rough)});
+                for (const int x : {-2, -1, outer})
+                    painted = std::max(painted, std::fabs(at(x)[3] - (47.5f + 60.0f * u + 30.0f * w) / 180.0f));
+                if (i == 0 || i == 3) continue;  // on a side the slopes of both its cells
+                turned = std::max(turned, at(-1)[2]), facing = std::min(facing, at(outer)[2]);
+            }
+        CHECK(high < 0.01f && painted < 0.005f);
+        CHECK(turned < 0.001f && facing > 0.999f);
+    }
+}
+
+// on a ground bent both ways each of its triangles is found on its own plain, drawn near or far, between the two too
+TEST(sun_shadows_a_top_found_on_rough_ground) {
+    const gnd::Ground g = rough();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Mesh smooth = terrain::build(g, 3, atlas);
+    const sun_shadows::Tops t =
+        sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+    size_t missed = 0, apart = 0, over = 0, leaning = 0, lost = 0;
+    for (const terrain::Batch& b : smooth.batches)
+        for (uint32_t i = 0; b.layer == terrain::kGround && i + 2 < b.indexCount; i += 3) {
+            const terrain::Vertex* v[3];
+            for (uint32_t k = 0; k < 3; ++k)
+                v[k] = &smooth.vertices[b.firstVertex + smooth.indices[b.firstIndex + i + k]];
+            float p[3], e[2][3], slope[2];
+            for (int k = 0; k < 3; ++k) p[k] = (v[0]->pos[k] + v[1]->pos[k] + v[2]->pos[k]) / 3.0f;
+            const float drawn = p[1], plain = (v[0]->plain + v[1]->plain + v[2]->plain) / 3.0f;
+            for (int far = 0; far < 2; ++far) {  // the squares of its slopes
+                for (int k = 0; k < 2; ++k)
+                    e[k][0] = v[k + 1]->pos[0] - v[0]->pos[0], e[k][2] = v[k + 1]->pos[2] - v[0]->pos[2],
+                    e[k][1] = far ? v[k + 1]->plain - v[0]->plain : v[k + 1]->pos[1] - v[0]->pos[1];
+                const float nx = e[0][1] * e[1][2] - e[0][2] * e[1][1], ny = e[0][2] * e[1][0] - e[0][0] * e[1][2];
+                const float nz = e[0][0] * e[1][1] - e[0][1] * e[1][0];
+                slope[far] = (nx * nx + nz * nz) / (ny * ny);
+            }
+            for (const float y : {drawn, plain, (drawn + plain) * 0.5f}) {
+                const float place[3] = {p[0], y, p[2]};
+                missed += sun_shadows::topAt(t, g.zoom, place, kUp, 0.0f).there < 0.99f ? 1 : 0;
+            }
+            apart += std::fabs(drawn - plain) > 2.0f * std::sqrt(1.0f + slope[0]) ? 1 : 0;
+            const float higher[3] = {p[0], std::min(drawn, plain) - 1.1f * std::sqrt(1.0f + slope[0]), p[2]};
+            over += sun_shadows::topAt(t, g.zoom, higher, kUp, 0.0f).there > 0.01f ? 1 : 0;
+            // an upright facet by it: its own where the ground drawn far is steep there
+            if (slope[1] < 0.6f || slope[0] > 0.4f) continue;
+            const float by[3] = {p[0], std::min(drawn, plain) - 0.3f, p[2]};
+            ++leaning, lost += sun_shadows::topAt(t, g.zoom, by, kWest, 0.0f).there < 0.99f ? 1 : 0;
+        }
+    CHECK_EQ(missed, size_t(0));
+    CHECK_EQ(over, size_t(0));
+    CHECK_EQ(lost, size_t(0));
+    CHECK(apart > 20 && leaning > 20);
+}
+
+TEST(sun_shadows_a_top_found_by_its_place) {
+    const gnd::Ground g = cliffsFoot();
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Mesh smooth = terrain::build(g, 3, atlas);
+    const sun_shadows::Tops t =
+        sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+    const auto at = [&](float x, float y, float z, float away) {
+        const float place[3] = {x, y, z};
+        return sun_shadows::topAt(t, g.zoom, place, kUp, away);
+    };
+    // each of the smooth mesh's triangles is found on it: at its middle, by its own plain
+    size_t missed = 0, told = 0;
+    for (const terrain::Batch& b : smooth.batches)
+        for (uint32_t i = 0; b.layer == terrain::kGround && i + 2 < b.indexCount; i += 3) {
+            const terrain::Vertex* v[3];
+            for (uint32_t k = 0; k < 3; ++k)
+                v[k] = &smooth.vertices[b.firstVertex + smooth.indices[b.firstIndex + i + k]];
+            if (terrain::isWall(*v[0])) continue;
+            float p[3];
+            for (int k = 0; k < 3; ++k) p[k] = (v[0]->pos[k] + v[1]->pos[k] + v[2]->pos[k]) / 3.0f;
+            missed += at(p[0], p[1], p[2], 0.0f).there < 0.999f ? 1 : 0, ++told;
+            missed += at(p[0], (v[0]->plain + v[1]->plain + v[2]->plain) / 3.0f, p[2], 0.0f).there < 0.999f;
+        }
+    CHECK_EQ(missed, size_t(0));
+    CHECK_EQ(told, size_t(6 * 3 * 18));
+    const sun_shadows::Top slope = at(-5.0f, -20.0f, 0.0f, 0.0f);
+    CHECK(slope.there > 0.999f && slope.real < 0.001f && std::fabs(slope.painted - 0.4f) < 1e-3f);
+    // how far off it lies is asked square to it: on the slope, four times as steep as it is wide, 2 over is on it still
+    CHECK(at(-5.0f, -22.0f, 0.0f, 0.0f).there > 0.999f && at(5.0f, -2.0f, 0.0f, 0.0f).there < 0.001f);
+    CHECK(at(5.0f, -12.0f, 0.0f, 100.0f).there < 0.001f);  // a house by the foot
+    CHECK(at(19.9f, -10.0f, 0.0f, 0.0f).there < 0.001f);   // half up the step's wall
+    CHECK(at(19.9f, -0.4f, 0.0f, 0.0f).there > 0.999f && at(20.1f, -20.4f, 0.0f, 0.0f).there > 0.999f);
+    // an upright facet by the ground: a house's foot on the flat, not the ground's; on the slope it may be its own
+    const auto upright = [&](float x, float y, float away = 0.0f) {
+        const float place[3] = {x, y, 0.0f};
+        return sun_shadows::topAt(t, g.zoom, place, kWest, away).there;
+    };
+    CHECK(upright(5.0f, -0.3f) < 0.001f && upright(-22.0f, -40.3f) < 0.001f && upright(-5.0f, -21.0f) > 0.999f);
+    CHECK(upright(5.0f, -0.05f) > 0.999f);  // on it to a hair: the ground, seen between two leaves
+    // but not where the picture's depth tells a facet's way no more (past the far plane all of it in its last steps)
+    CHECK(upright(5.0f, -1.0f, 900.0f) < 0.001f && upright(5.0f, -1.0f, 1100.0f) > 0.999f);
+    // far off, where a pixel's depth tells its place less well, by more
+    CHECK(at(5.0f, -3.0f, 0.0f, 100.0f).there < 0.001f && at(5.0f, -3.0f, 0.0f, 1400.0f).there > 0.999f);
+    CHECK(at(31.0f, -20.0f, 0.0f, 0.0f).there < 0.001f && at(0.0f, 0.0f, 15.1f, 0.0f).there < 0.001f);
+    CHECK(sun_shadows::topAt(sun_shadows::Tops{}, 10.0f, kOverWest, kUp, 0.0f).there < 0.001f);
+}
+
+// the walls of its steps are painted by the same rule (180 maps: turned from the sun or shaded by the ground - wholly
+// dark) and keep that light under the pass: a real shadow over it shaded them twice
+TEST(sun_shadows_a_wall_as_its_makers_painted_it) {
+    for (const bool turned : {false, true}) {
+        gnd::Ground made = cliffsFoot();
+        made.cells[2 * 6 + 4].right = -1;  // its last row's left open by the makers
+        const gnd::Ground g = turned ? turnedOver(made) : made;
+        const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+        const terrain::Mesh smooth = terrain::build(g, 3, atlas);
+        const sun_shadows::Tops t =
+            sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+        const auto at = [&](float x, float y, float z, const float n[3], float away) {  // x across the wall
+            const float place[3] = {turned ? z : x, y, turned ? x : z};
+            const float way[3] = {turned ? n[2] : n[0], n[1], turned ? n[0] : n[2]};
+            const sun_shadows::Top top = sun_shadows::topAt(t, g.zoom, place, way, away);
+            return top.there > 0.999f ? sun_shadows::laidOver(top, 1.0f, 0.5f, 1.0f, 0.5f) : top.there < 0.001f ? 9.0f
+                                                                                                                : 5.0f;
+        };
+        size_t walls = 0, missed = 0;  // each of the mesh's walls, all of it: no shade over it
+        for (const terrain::Batch& b : smooth.batches)
+            for (uint32_t i = 0; b.layer == terrain::kGround && i + 2 < b.indexCount; i += 3) {
+                const terrain::Vertex* v[3];
+                for (uint32_t k = 0; k < 3; ++k)
+                    v[k] = &smooth.vertices[b.firstVertex + smooth.indices[b.firstIndex + i + k]];
+                if (!terrain::isWall(*v[0])) continue;
+                float p[3];
+                for (int k = 0; k < 3; ++k) p[k] = (v[0]->pos[k] + v[1]->pos[k] + v[2]->pos[k]) / 3.0f;
+                const sun_shadows::Top top = sun_shadows::topAt(t, g.zoom, p, v[0]->normal, 0.0f);
+                missed += std::fabs(sun_shadows::laidOver(top, 1.0f, 0.5f, 1.0f, 0.5f) - 1.0f) > 1e-4f ? 1 : 0;
+                ++walls;
+            }
+        CHECK_EQ(walls, size_t(2 * 2));
+        CHECK_EQ(missed, size_t(0));
+        CHECK_EQ(at(20.0f, -10.0f, 0.0f, kWest, 0.0f), 1.0f);
+        CHECK_EQ(at(20.0f, -0.3f, 0.0f, kWest, 0.0f), 1.0f);  // down to its foot and up to its edge
+        CHECK_EQ(at(20.0f, -19.7f, 0.0f, kWest, 0.0f), 1.0f);
+        CHECK_EQ(at(19.9f, -0.3f, 0.0f, kUp, 0.0f), 0.5f);  // the flat ground there in the shade
+        CHECK_EQ(at(17.0f, -10.0f, 0.0f, kWest, 0.0f), 9.0f);  // a house's wall before it: by its own way
+        CHECK_EQ(at(20.0f, -24.0f, 0.0f, kWest, 0.0f), 9.0f);  // over it, under it
+        CHECK_EQ(at(20.0f, 4.0f, 0.0f, kWest, 0.0f), 9.0f);
+        CHECK_EQ(at(20.0f, -10.0f, 0.0f, kUp, 0.0f), 9.0f);  // a board by it
+        const float along[3] = {0.0f, 0.0f, -1.0f};          // a wall across it
+        CHECK_EQ(at(20.0f, -10.0f, 0.0f, along, 0.0f), 9.0f);
+        CHECK_EQ(at(10.0f, -10.0f, 0.0f, kWest, 0.0f), 9.0f);  // a house's wall where two cells meet at one height
+        CHECK_EQ(at(17.0f, -10.0f, 0.0f, kWest, 1400.0f), 1.0f);  // far off: less well told
+        std::vector<uint8_t> taken(g.cells.size(), 0);  // the ground on one of its sides another's: by its own way
+        taken[size_t(turned ? 5 * 3 + 1 : 1 * 6 + 5)] = 1;
+        const sun_shadows::Tops half =
+            sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), taken);
+        for (const float y : {-10.0f, 40.0f}) {
+            const float place[3] = {turned ? 0.0f : 20.0f, y, turned ? 20.0f : 0.0f};
+            const float way[3] = {turned ? 0.0f : -1.0f, 0.0f, turned ? -1.0f : 0.0f};
+            CHECK(sun_shadows::topAt(half, g.zoom, place, way, 0.0f).there < 0.001f);
+        }
+        CHECK_EQ(at(20.0f, -10.0f, 10.0f, kWest, 0.0f), 9.0f);  // where they left none ours stands (core/ground_steps)
+        for (float z = -14.5f; z < 15.0f; z += 1.0f) {  // the light of the tops by it told as it is
+            const float place[3] = {turned ? z : 20.5f, -20.0f, turned ? 20.5f : z};
+            CHECK(std::fabs(sun_shadows::topAt(t, g.zoom, place, kUp, 0.0f).painted - 1.0f) < 1e-4f);
+        }
+    }
+}
+
+TEST(sun_shadows_a_cliffs_foot_in_one_shade) {
+    // a place of the map's own ground turned from the sun: as its makers painted it, whatever its facet's way
+    const sun_shadows::Top turned{1.0f, 0.0f, 0.45f}, flat{1.0f, 1.0f, 0.5f}, none{};
+    for (const float facing : {-0.3f, 0.01f, 0.06f, 0.14f, 0.24f})
+        for (const float shadowed : {0.0f, 0.4f, 1.0f})
+            CHECK(std::fabs(sun_shadows::laidOver(turned, shadowed, facing, 1.0f, 0.55f) - 0.45f) < 1e-5f);
+    // facing it: the real shadow alone, all of it whatever the facet, none of the painted one
+    CHECK(std::fabs(sun_shadows::laidOver(flat, 1.0f, 0.1f, 1.0f, 0.55f) - 0.55f) < 1e-5f);
+    CHECK(std::fabs(sun_shadows::laidOver(flat, 0.0f, 0.7f, 1.0f, 0.55f) - 1.0f) < 1e-5f);
+    // past the box, where there are no real ones, the painted ones again
+    CHECK(std::fabs(sun_shadows::laidOver(flat, 0.0f, 0.7f, 0.0f, 0.55f) - 0.5f) < 1e-5f);
+    // what is no top of ours keeps its painted light: by its own way to the sun, as before
+    CHECK(std::fabs(sun_shadows::laidOver(none, 1.0f, 0.01f, 1.0f, 0.5f) - 0.98f) < 1e-5f);
+    CHECK(std::fabs(sun_shadows::laidOver(none, 1.0f, 0.7f, 1.0f, 0.5f) - 0.5f) < 1e-5f);
+    CHECK(std::fabs(sun_shadows::laidOver(none, 1.0f, 0.7f, 0.0f, 0.5f) - 1.0f) < 1e-5f);
 }

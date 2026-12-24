@@ -5527,27 +5527,89 @@ void sun_caster_ps(SunCasterOut i) {
 // The map over the picture, multiplied in: a pixel's place in the world from its depth (r0-r11, f0-farZ), into the
 // map file's by the axes' signs (holeX, holeY, holeH), into the box. In the shade where the map (t1; uiPixels.w its
 // side) holds something nearer the sun there - sixteen of its texels round the place, a tent over them: a soft edge.
-// As dark as the map's makers painted their shadows (twinH; fogColor.w how much of it). A face turned from the sun
-// is dark by the map's own light already - none over it (its way from its neighbours' depths, the nearer of each
-// two); none by the box's edges.
+// As dark as the map's makers painted their shadows (twinH; fogColor.w how much of it), none by the box's edges. A
+// model's face turned from the sun is dark by the map's own light already - none over it (its way from its
+// neighbours' depths, the nearer of each two).
+// 3.0.27-beta.60 (F147; TestHD 24.12, gef_fild12: a cliff's foot in sharp facets with thin dark lines): the map's own
+// ground takes them by its slopes eased over its cells, not facet by facet, and has the light its makers painted back
+// where it is turned from the sun and past the box, where it had no shadow at all (core sun_shadows::Tops, t0: four
+// places a cell - the height drawn near and far, how much of the real shadow it takes, the light painted; holeF 1 / the
+// cell's size, 0: none told).
 float3 sunFileAt(int2 wp) {
-    float3 v = viewAt(wp);
+    float3 v = bedViewAt(wp);  // past the far plane too
     float3 w = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
     return w * float3(holeX, holeY, holeH);
 }
+// a place's light painted, the mark of a wall of the makers' off it (core kTopWalled)
+float4 sunTopOf(int2 at) {
+    float4 t = tex0.Load(int3(at, 0));
+    return float4(t.xyz, t.w < 2.0 ? t.w : t.w - 2.0);
+}
+// what a place is of the map's own tops, `away` off the eye, its facet's way n (core sun_shadows::topAt, the numbers
+// its): x whether one of theirs (1), y how much of the real shadow it takes, z the light painted there
+float3 sunTopAt(float3 p, float3 n, float away) {
+    float3 none = float3(0.0, 1.0, 1.0);
+    uint wide, high;
+    tex0.GetDimensions(wide, high);
+    float2 cells = float2(wide, high) / 4.0, c = p.xz * holeF + cells * 0.5;
+    float within = 0.5 + away * 0.002;  // kTopOff, kTopOffAway
+    float3 way = abs(n);
+    [branch] if (max(way.x, way.z) >= 0.8) {  // a wall of the makers' between two cells: as it is painted
+        bool z = way.z > way.x;
+        float over = z ? c.y : c.x, along = z ? c.x : c.y, side = floor(over + 0.5), by = floor(along);
+        float2 most = z ? cells.yx : cells;
+        if (side >= 1.0 && side < most.x && by >= 0.0 && by < most.y && abs(over - side) <= within * holeF) {
+            float at = (along - by) * 3.0, first = min(floor(at), 2.0), part = at - first;
+            int2 one = int2(int(side) * 4 - 1, int(by) * 4 + int(first)), on = int2(0, 1), past = int2(1, 0);
+            int2 mark = int2(int(side) * 4, int(by) * 4 + 1);
+            if (z) one = one.yx, on = on.yx, past = past.yx, mark = mark.yx;
+            float2 before = lerp(tex0.Load(int3(one, 0)).xy, tex0.Load(int3(one + on, 0)).xy, part);
+            float2 after = lerp(tex0.Load(int3(one + past, 0)).xy, tex0.Load(int3(one + past + on, 0)).xy, part);
+            float lo = min(min(before.x, before.y), min(after.x, after.y));
+            float hi = max(max(before.x, before.y), max(after.x, after.y));
+            if (tex0.Load(int3(mark, 0)).w >= 2.0 && hi <= 5.0e5 && p.y >= lo - within && p.y <= hi + within)
+                return float3(1.0, 0.0, 1.0);
+        }
+    }
+    float2 cell = floor(c);
+    if (any(c < 0.0) || any(cell >= cells)) return none;
+    float2 at = (c - cell) * 3.0, first = min(floor(at), 2.0), part = at - first;
+    int2 from = int2(cell) * 4 + int2(first);
+    // the mesh's own triangle there: its quads are cut from their second corner to their third
+    bool lower = part.x + part.y <= 1.0;
+    float4 a = sunTopOf(from + int2(1, 0)), b = sunTopOf(from + int2(0, 1));
+    float4 o = sunTopOf(from + (lower ? int2(0, 0) : int2(1, 1)));
+    if (o.x >= 5.0e5) return none;  // kNoTop: another's ground
+    float2 t = lower ? part : 1.0 - part.yx;
+    float4 told = o + (a - o) * t.x + (b - o) * t.y;
+    float4 slope = float4(a.x - o.x, b.x - o.x, a.y - o.y, b.y - o.y) * 3.0 * holeF;
+    float2 steep = float2(dot(slope.xy, slope.xy), dot(slope.zw, slope.zw));
+    // an upright facet by flat ground: a house's foot (farther than kTopFootFar the depth tells no facet's way)
+    float close = away < 1000.0 && way.y < 0.5 && max(steep.x, steep.y) < 0.5 ? within * 0.2 : within;
+    float off = max(min(told.x, told.y) - p.y, p.y - max(told.x, told.y)) / sqrt(1.0 + steep.x);
+    return float3(1.0 - smoothstep(close, 2.0 * close, off), told.z, told.w);
+}
 float4 sun_shadow_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
-    if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;  // nothing drawn there
+    float raw = sceneDepth.Load(int3(wp, 0));
+    if (raw >= 0.99999) discard;  // nothing drawn there
     float3 here = sunFileAt(wp);
     float3 place = sunPlace(here);
     float2 fromEdge = min(place.xy, 1.0 - place.xy);
     float inside = smoothstep(0.0, 0.06, min(fromEdge.x, fromEdge.y));
-    if (inside <= 0.0 || place.z <= 0.0 || place.z >= 1.0) discard;
+    if (place.z <= 0.0 || place.z >= 1.0) inside = 0.0;
+    if (inside <= 0.0 && holeF <= 0.0) discard;
+    // past the far plane the depth's steps are a pixel's size and more: the way by pixels farther apart there
+    float away = bedDepth(raw);
+    int apart = 1 + int(clamp((away - farZ) / 300.0, 0.0, 5.0));
     int2 last = int2(uiPixels.xy) - 1;
-    float3 left = sunFileAt(max(wp - int2(1, 0), int2(0, 0))), right = sunFileAt(min(wp + int2(1, 0), last));
-    float3 above = sunFileAt(max(wp - int2(0, 1), int2(0, 0))), below = sunFileAt(min(wp + int2(0, 1), last));
-    float3 across = dot(right - here, right - here) < dot(here - left, here - left) ? right - here : here - left;
-    float3 down = dot(below - here, below - here) < dot(here - above, here - above) ? below - here : here - above;
+    float3 left = sunFileAt(max(wp - int2(apart, 0), int2(0, 0))), right = sunFileAt(min(wp + int2(apart, 0), last));
+    float3 above = sunFileAt(max(wp - int2(0, apart), int2(0, 0))), below = sunFileAt(min(wp + int2(0, apart), last));
+    // the nearer of each two; by the picture's edge the one there is
+    bool onX = wp.x + apart <= last.x && dot(right - here, right - here) < dot(here - left, here - left);
+    bool onY = wp.y + apart <= last.y && dot(below - here, below - here) < dot(here - above, here - above);
+    float3 across = onX || wp.x < apart ? right - here : here - left;
+    float3 down = onY || wp.y < apart ? below - here : here - above;
     float3 n = cross(across, down);
     float len = length(n);
     if (len < 1e-9) discard;
@@ -5556,20 +5618,31 @@ float4 sun_shadow_ps(PresentOut i) : SV_Target {
     if (dot(n, eye - here) < 0.0) n = -n;  // towards the eye
     float facing = dot(n, fogColor.xyz);
     float lit = saturate(facing * 4.0);
-    if (lit <= 0.0) discard;
-    float bias = (1.5 + 3.0 * (1.0 - saturate(facing))) / (2.0 * sourceClamp.w);
-    float2 at = place.xy * uiPixels.w - 0.5;
-    float2 base = floor(at), part = at - base;
-    float shade = 0.0;
-    [unroll] for (int y = -1; y <= 2; ++y) {
-        [unroll] for (int x = -1; x <= 2; ++x) {
-            float depth = tex1.Load(int3(int2(base) + int2(x, y), 0)).r;
-            float wx = x < 0 ? 1.0 - part.x : (x > 1 ? part.x : 1.0);
-            float wy = y < 0 ? 1.0 - part.y : (y > 1 ? part.y : 1.0);
-            shade += (depth < place.z - bias ? 1.0 : 0.0) * wx * wy;
-        }
+    float3 top = float3(0.0, 1.0, 1.0);
+    if (holeF > 0.0) {  // on the land as it lies: the far bend's drop (its from holeZ, its k holeG) taken back
+        float past = max(length(here.xz - eye.xz) - holeZ, 0.0);
+        top = sunTopAt(here - float3(0.0, holeG * past * past, 0.0), n, away);
     }
-    float k = lerp(1.0, twinH, shade / 9.0 * fogColor.w * lit * inside);
+    if (top.x <= 0.0 && lit * inside <= 0.0) discard;
+    float shade = 0.0;
+    [branch] if (inside > 0.0 && max(lit * (1.0 - top.x), top.x * top.y) > 0.0) {
+        float bias = (1.5 + 3.0 * (1.0 - saturate(facing))) / (2.0 * sourceClamp.w);
+        float2 at = place.xy * uiPixels.w - 0.5;
+        float2 base = floor(at), part = at - base;
+        [unroll] for (int y = -1; y <= 2; ++y) {
+            [unroll] for (int x = -1; x <= 2; ++x) {
+                float depth = tex1.Load(int3(int2(base) + int2(x, y), 0)).r;
+                float wx = x < 0 ? 1.0 - part.x : (x > 1 ? part.x : 1.0);
+                float wy = y < 0 ? 1.0 - part.y : (y > 1 ? part.y : 1.0);
+                shade += (depth < place.z - bias ? 1.0 : 0.0) * wx * wy;
+            }
+        }
+        shade *= fogColor.w / 9.0;
+    }
+    // core sun_shadows::laidOver
+    float other = lerp(1.0, twinH, shade * lit * inside);
+    float ours = lerp(top.z, lerp(1.0, twinH, shade), top.y * inside);
+    float k = lerp(other, ours, top.x);
     return float4(k, k, k, 1.0);
 }
 #endif

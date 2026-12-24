@@ -2056,6 +2056,7 @@ void Renderer::Impl::destroy() {
     releaseCom(sunMap);
     releaseCom(sunVertices);
     releaseCom(sunIndices);
+    releaseCom(sunTops);  // 3.0.27-beta.60
     releaseCom(sunCasterVs);
     releaseCom(sunCasterPs);
     releaseCom(sunShadowPs);

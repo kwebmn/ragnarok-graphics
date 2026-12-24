@@ -54,6 +54,7 @@ bool Renderer::Impl::ensureSunCasters(const OwnGround& g) {
     discard(sunIndices);
     sunVertices = sunIndices = nullptr;
     sunRuns.clear();
+    sunTopsUp = false;
     const terrain::Mesh& ground = g.distant;
     const terrain::Mesh& models = g.models;
     const size_t vertices = ground.vertices.size() + models.vertices.size();
@@ -124,10 +125,21 @@ bool Renderer::Impl::ensureSunCasters(const OwnGround& g) {
     transition(sunIndices, state, D3D12_RESOURCE_STATE_INDEX_BUFFER);
     nameResource(sunVertices, "sun shadows' vertices");
     nameResource(sunIndices, "sun shadows' indices");
+    // 3.0.27-beta.60 (F147): the map's own tops - not where the near ring's ground is drawn over them
+    std::vector<uint8_t> taken = g.fillerCells;
+    if (taken.size() < g.bandCells.size()) taken.resize(g.bandCells.size(), 0);
+    for (size_t i = 0; i < g.bandCells.size(); ++i) taken[i] |= g.bandCells[i];
+    const ULONGLONG began = GetTickCount64();
+    const sun_shadows::Tops tops = sun_shadows::topsOf(g.mesh, g.width, g.height, g.zoom, g.toLight, g.atlas,
+                                                       g.sunless, taken, &g.outskirts, g.ringChunks);
+    sunTopsUp = !tops.texels.empty() && uploadCells(sunTops, sunTopsState, sunTopsSrv, sunTopsWidth, sunTopsHeight,
+                                                    tops.texels.data(), tops.width, tops.height, "sun shadows' tops");
     LOG_INFO("sun shadows: %s's casters on the card - its ground's %zu vertices and its models' %zu, %u triangles in "
-             "%zu runs, %.1f MB",
+             "%zu runs, %.1f MB; its tops %s, %dx%d places (%.1f MB) in %llu ms",
              g.map.c_str(), ground.vertices.size(), models.vertices.size(), at / 3, sunRuns.size(),
-             double(sunVertexBytes + sunIndexBytes) / 1048576.0);
+             double(sunVertexBytes + sunIndexBytes) / 1048576.0, sunTopsUp ? "told" : "not told", tops.width,
+             tops.height, double(tops.texels.size() * sizeof(float)) / 1048576.0,
+             static_cast<unsigned long long>(GetTickCount64() - began));
     return true;
 }
 
@@ -330,15 +342,19 @@ bool Renderer::Impl::applySunShadows() {
     c.fogColor[3] = 1.0f;       // all of the map's own shade
     c.twin[3] = g->shade;       // as dark as its makers painted theirs
     for (int k = 0; k < 3; ++k) c.hole[k] = sign[k];
+    c.hole[3] = farBend.from;  // 3.0.27-beta.60 (F147): the land as it lies, before its bend
+    c.hole[4] = farBend.k;
+    c.hole[7] = sunTopsUp ? 1.0f / g->zoom : 0.0f;  // the map's own tops told (t0); 0: each facet by its own way
     if (sunShadowsLogged != g->map) {
         sunShadowsLogged = g->map;
         LOG_INFO("sun shadows: on %s - a map of %dx%d over %.0f units round the eye (%.2f a texel), %zu draws of the "
                  "casters (%zu with their pictures' holes), the way to the sun %.2f %.2f %.2f, the shade %.2f; the "
-                 "ground's painted shadows out of its light ([view3d] shadows, a trial)",
+                 "ground's painted shadows out of its light, %s ([view3d] shadows, a trial)",
                  g->map.c_str(), side, side, double(2.0f * box.half), double(2.0f * box.half / float(side)), draws,
-                 holed, double(box.toSun[0]), double(box.toSun[1]), double(box.toSun[2]), double(g->shade));
+                 holed, double(box.toSun[0]), double(box.toSun[1]), double(box.toSun[2]), double(g->shade),
+                 sunTopsUp ? "painted on again where its slopes and the far side of the box have them" : "whole");
     }
-    return worldPass(over, w, h, c, sunMapSrv, true, sunMapSrv);
+    return worldPass(over, w, h, c, sunTopsUp ? sunTopsSrv : sunMapSrv, true, sunMapSrv);
 }
 
 }  // namespace uagfx::gpu
