@@ -8,6 +8,80 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.59 (F128, TestHD 23.12: the castle's bridge by yuno_fild07 like a slide): the neighbours lie by
+        // the heights at the portals between them and at their seams
+        {"heights_by_roads_27b59", "3.0.27-beta.59", "view3d.seams_by_portals",
+         {"The neighbouring maps lie at the height of the roads between them",
+          "Сусідні карти лежать на висоті доріг між ними",
+          "Соседние карты лежат на высоте дорог между ними"},
+         {"The 3D view, «Neighbouring maps up close» and «Map seams at the portals» on. @warp yuno_fild07 346 75, "
+          "Ctrl+Shift+C (the free camera), Space to fly up a little, look south-east: the castle's bridge leans much "
+          "less (it stood like a slide). Walk between the fields you know: there are fewer steps and steep slopes "
+          "along the maps' edges.",
+          "3D-режим, «Сусідні карти поруч» і «Стики карт по порталах» увімкнено. @warp yuno_fild07 346 75, "
+          "Ctrl+Shift+C (вільна камера), пробілом трохи вгору, подивіться на південний схід: міст замку став значно "
+          "пологішим (він стояв, як гірка). Пройдіться знайомими полями: сходинок і крутих схилів на краях карт "
+          "поменшало.",
+          "3D-режим, «Соседние карты рядом» и «Стыки карт по порталам» включены. @warp yuno_fild07 346 75, "
+          "Ctrl+Shift+C (свободная камера), пробелом немного вверх, посмотрите на юго-восток: мост замка стал заметно "
+          "положе (он стоял, как горка). Пройдитесь по знакомым полям: ступенек и крутых склонов на краях карт стало "
+          "меньше."}},
+        // 3.0.27-beta.59 (F132): the makers' forgotten row of ground along a sea map's edge lies on the sea's bed
+        {"no_sand_bars_27b59", "3.0.27-beta.59", "view3d.near_maps",
+         {"No straight bars of sand across the sea",
+          "Без прямих смуг піску впоперек моря",
+          "Без прямых полос песка поперёк моря"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp hu_fild06 328 213, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look east: open sea up to the horizon (a yellow bar as straight as a ruler crossed it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp hu_fild06 328 213, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на схід: чисте море до самого обрію (його перетинала жовта смуга, рівна, як лінійка).",
+          "3D-режим, «Соседние карты рядом» включены. @warp hu_fild06 328 213, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на восток: чистое море до самого горизонта (его пересекала жёлтая полоса, "
+          "ровная, как линейка)."}},
+        // 3.0.27-beta.59 (F134, F141, F144): the land past the edges comes out of the water by itself
+        {"natural_shores_27b59", "3.0.27-beta.59", "view3d.near_maps",
+         {"Shores past the map's edge without stairs",
+          "Береги за краєм карти без сходинок",
+          "Берега за краем карты без ступенек"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp ve_fild07 210 51, Ctrl+Shift+C (the free camera), Space "
+          "to fly up, look south: the sand goes down into the sea in a smooth line (it was cut in right-angled steps). "
+          "@warp mjolnir_01 49 200, up, look west: whole grass (black dashes ran along the map's edge).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp ve_fild07 210 51, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на південь: пісок сходить у море плавною лінією (його було зрізано прямими сходинками). "
+          "@warp mjolnir_01 49 200, угору, подивіться на захід: суцільна трава (уздовж краю карти тягнулися чорні "
+          "рисочки).",
+          "3D-режим, «Соседние карты рядом» включены. @warp ve_fild07 210 51, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на юг: песок сходит в море плавной линией (он был срезан прямыми ступеньками). "
+          "@warp mjolnir_01 49 200, вверх, посмотрите на запад: сплошная трава (вдоль края карты тянулись чёрные "
+          "чёрточки)."}},
+        // 3.0.27-beta.59 (F133, TestHD 23.12): the wet ground's darkness past the game's far plane too
+        {"rain_to_horizon_27b59", "3.0.27-beta.59", "effects.wet_ground",
+         {"Rain: the far land and sea as dark as the near ones",
+          "Дощ: далека земля й море такі ж темні, як близькі",
+          "Дождь: далёкие земля и море такие же тёмные, как близкие"},
+         {"The 3D view. @warp ein_fild07 359 40, Alt+O, «Weather» - «Rain», Ctrl+Shift+C (the free camera), Space to "
+          "fly up, look south-east and east: the wet land and the sea go on to the horizon in one tone (a straight "
+          "border crossed them, everything past it light and dry).",
+          "3D-режим. @warp ein_fild07 359 40, Alt+O, «Погода» - «Дощ», Ctrl+Shift+C (вільна камера), пробілом угору, "
+          "подивіться на південний схід і схід: мокра земля й море тягнуться до обрію одним тоном (їх перетинала пряма "
+          "межа, за нею все було світле й сухе).",
+          "3D-режим. @warp ein_fild07 359 40, Alt+O, «Погода» - «Дождь», Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на юго-восток и восток: мокрая земля и море тянутся до горизонта одним тоном (их "
+          "пересекала прямая граница, за ней всё было светлым и сухим)."}},
+        // 3.0.27-beta.59 (F135, F142): the painted sea in the drawn one's light, no upright edges under the horizon
+        {"sea_one_tone_27b59", "3.0.27-beta.59", "view3d.panorama",
+         {"The sea on the horizon in one tone with the near one",
+          "Море на обрії в один тон із близьким",
+          "Море на горизонте в один тон с близким"},
+         {"The 3D view, «Horizon panorama» on. @warp alberta 34 35, Alt+O, «Clock» - «Morning 9:00», Ctrl+Shift+C "
+          "(the free camera), Space to fly up, look south: the sea brightens evenly up to the sky (a darker band lay "
+          "along the horizon).",
+          "3D-режим, «Панораму обрію» увімкнено. @warp alberta 34 35, Alt+O, «Годинник» - «Ранок 9:00», Ctrl+Shift+C "
+          "(вільна камера), пробілом угору, подивіться на південь: море рівно світлішає до самого неба (уздовж обрію "
+          "лежала темніша смуга).",
+          "3D-режим, «Панорама горизонта» включена. @warp alberta 34 35, Alt+O, «Часы» - «Утро 9:00», Ctrl+Shift+C "
+          "(свободная камера), пробелом вверх, посмотрите на юг: море равномерно светлеет до самого неба (вдоль "
+          "горизонта лежала полоса темнее)."}},
         // 3.0.27-beta.58 (F119, TestHD 23.12: a black wall in the sea by ayothaya): the sea past the edges goes over
         // from the level of each river, lake and sea it meets to the next one's
         {"sea_meets_rivers_27b58", "3.0.27-beta.58", "view3d.near_maps",
