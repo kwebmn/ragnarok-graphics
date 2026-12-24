@@ -15,6 +15,8 @@
 
 #include "core/far_tiles.hpp"
 #include "core/ground_colours.hpp"
+#include "core/land_light.hpp"
+#include "core/land_pictures.hpp"
 #include "core/sea_surface.hpp"
 
 namespace uagfx::outskirts {
@@ -83,6 +85,9 @@ constexpr float kSeaSlit = 0.02f;  // 3.0.27-beta.58: and their sides beside ano
 // pictures meet
 constexpr int kPictureLevels = 6;
 constexpr float kPictureWander = 10.0f, kPictureWave = 14.0f;
+// 3.0.27-beta.62 (F152; gef_fild06, glast_01, ein_fild08 from above: two lands' border straight to the horizon but
+// for its small teeth): and far off in slow bends, by a quarter of the way off, no more than kPictureSwayMost cells
+constexpr float kPictureSway = 0.25f, kPictureSwayMost = 40.0f, kPictureSwayWave = 72.0f;
 // the ground's cells this far in from its edge at the most counted: a town's paving inside its meadow is none of the
 // land's (prontera, geffen)
 constexpr int kPictureDeep = 2 * 6;
@@ -92,6 +97,7 @@ constexpr int kPictureDeep = 2 * 6;
 // pictures at the most
 constexpr int kMixReach = 4, kMixMost = 4;
 constexpr float kMixLeast = 1.0f / 32.0f;
+constexpr float kMixFar = 0.15f;  // 3.0.27-beta.62 (F152): the land's own far off - so much of the way off the ground
 // the next maps' own picture (Options::farTile's, farTexture) among the .gnd's texture numbers: after them all
 constexpr int16_t kNextMaps = 32767;
 constexpr int16_t kNoPicture = -1, kNotAsked = -2;
@@ -181,6 +187,11 @@ struct Mix {
     int n = 0;
     int16_t of[kMost] = {};
     float share[kMost] = {};
+    float shareOf(int16_t picture) const {
+        for (int k = 0; k < n; ++k)
+            if (of[k] == picture) return share[k];
+        return 0.0f;
+    }
     // how much of a picture shows over those before it in the order (its vertex's alpha): with each so, all of them as
     // much as their shares
     float over(int16_t picture) const {
@@ -1174,12 +1185,9 @@ public:
     // (kPictureDeep); none in it: a wider one, the whole edge's, the other kind's (the dry land past a moat: its
     // bed's), the whole map's; no plain picture at all: the edge's most common one, as beta.30's
     int picture(int i, int j, bool under) const {
-        const float away = std::min(0.5f * distance(i, j), kPictureWander);
-        if (away >= 1.0f) {
-            const float x = float(i) / kPictureWave, y = float(j) / kPictureWave;
-            i += int(std::lround(away * 3.0f * (fbm(x, y, o_.seed + 1201u) - 0.5f)));
-            j += int(std::lround(away * 3.0f * (fbm(x + 37.7f, y + 11.3f, o_.seed + 1303u) - 0.5f)));
-        }
+        int aside[2];
+        bendOf(i, j, distance(i, j), o_.seed, aside[0], aside[1]);
+        i += aside[0], j += aside[1];
         const uint32_t c = corner(i, j);
         const int x = int(c % uint32_t(w_ + 1)), y = int(c / uint32_t(w_ + 1));
         const float d = distance(i, j);
@@ -1216,7 +1224,8 @@ public:
         const float over = meets_ ? waterAt(x, y) : o_.waterLevel;
         const bool under = o_.water && 0.25f * (height(x, y) + height(x + 1, y) + height(x, y + 1) +
                                                 height(x + 1, y + 1)) > over;
-        const int t = picture(ci, cj, under);
+        int t = o_.landPictures ? o_.landPictures->at(x, y, under) : -1;  // 3.0.27-beta.62 (F152): a neighbour's
+        if (t < 0 || t >= kNextMaps) t = picture(ci, cj, under);
         return kept = t >= 0 && t < kNextMaps ? int16_t(t) : kNoPicture;
     }
     // a cell's picture where the land lies on it - kNoPicture on the map's own ground, on a neighbour
@@ -1229,31 +1238,57 @@ public:
         return kept;
     }
     // 3.0.27-beta.46: the pictures at a corner of the land where the widest quads meeting there are `wide` cells - by
-    // the place alone, the same for every chunk drawing it; of the land's cells round it (the map's own ground and a
-    // neighbour's not counted unless they are all there is)
+    // the place alone, the same for every chunk drawing it. .62 (F152): the land's own over more cells the farther
+    // off the ground (kMixFar); the next maps' edges as they were
     Mix mixAt(int i, int j, int wide) const {
-        const int reach = std::max(kMixReach, wide), by = std::max(1, wide / 2), n = 2 * reach / by;
-        const auto place = [&](int from, int k) { return from - reach + k * by + by / 2; };
-        const auto near = [&](int k) {
-            return 1.0f - std::fabs((float(k) + 0.5f) * float(by) - float(reach)) / float(reach);
+        const int reach = std::max(kMixReach, wide);
+        const Mix beside = mixOver(i, j, reach, std::max(1, wide / 2), false);
+        const int far = int(kMixFar * (o_.landPictures ? o_.landPictures->offOf(i, j) : distance(i, j)));
+        if (far <= reach) return beside;
+        const Mix round = mixOver(i, j, far, far / 4, true);
+        const float next = beside.shareOf(kNextMaps);
+        if (!round.n || next >= 1.0f) return beside;
+        if (next <= 0.0f) return round;
+        Tally both;
+        both.add(round, 1.0f - next), both.add(kNextMaps, next);
+        return both.mix(kMixMost, kMixLeast);
+    }
+    // those of the land's cells round it (the map's own ground and a neighbour's not counted unless they are all
+    // there is), one in `by` each way: a tent `reach` cells each way; `own`: the next maps' not counted, none told of
+    // nothing but them
+    Mix mixOver(int i, int j, int reach, int by, bool own) const {
+        const auto first = [&](int at) {  // the same cells asked for every corner: its shares change evenly
+            const int from = at - reach;
+            return from >= 0 ? from / by * by : -((by - 1 - from) / by * by);
+        };
+        const int x0 = first(i), y0 = first(j), n = (2 * reach + by - 1) / by + 1;
+        const auto near = [&](int from, int k, int at) {
+            return 1.0f - std::fabs(float(from + k * by) + 0.5f * float(by) - float(at)) / float(reach);
+        };
+        const auto told = [&](int k) {
+            const int16_t t = landPicture(x0 + k % n * by + by / 2, y0 + k / n * by + by / 2);
+            return own && t == kNextMaps ? kNoPicture : t;
         };
         // most of the land one picture all round: told by looking alone
         int16_t one = kNoPicture;
         bool same = true;
         for (int k = 0; k < n * n && same; ++k) {
-            const int16_t t = landPicture(place(i, k % n), place(j, k / n));
+            if (near(x0, k % n, i) <= 0.0f || near(y0, k / n, j) <= 0.0f) continue;
+            const int16_t t = told(k);
             if (one == kNoPicture) one = t;
             same = t == one || t == kNoPicture;
         }
-        if (same && one != kNoPicture) {
+        if (same && (own || one != kNoPicture)) {
             Mix whole;
-            whole.n = 1, whole.of[0] = one, whole.share[0] = 1.0f;
+            if (one != kNoPicture) whole.n = 1, whole.of[0] = one, whole.share[0] = 1.0f;
             return whole;
         }
         Tally some;
         for (int k = 0; k < n * n; ++k) {
-            const int x = place(i, k % n), y = place(j, k / n);
-            some.add(one == kNoPicture ? cellPicture(x, y) : landPicture(x, y), near(k % n) * near(k / n));
+            const float across = near(x0, k % n, i), along = near(y0, k / n, j);
+            if (across <= 0.0f || along <= 0.0f) continue;
+            const int x = x0 + k % n * by + by / 2, y = y0 + k / n * by + by / 2;
+            some.add(one == kNoPicture ? cellPicture(x, y) : told(k), across * along);
         }
         return some.mix(kMixMost, kMixLeast);
     }
@@ -1537,7 +1572,7 @@ public:
     }
     float spanOf(int texture) const {
         const auto it = spanOf_.find(texture);
-        return it == spanOf_.end() ? 0.25f : it->second;
+        return it != spanOf_.end() ? it->second : o_.landPictures ? o_.landPictures->spanOf(texture) : 0.25f;
     }
     float meanHeight = 0.0f;  // of the edge's dry corners' smoothed heights: the land far off settles to it (no ring)
 
@@ -1760,6 +1795,7 @@ private:
                 const int t = g_.surfaces[size_t(c->top)].texture;
                 if (t < 0 || size_t(t) >= g_.textures.size() || backside_[size_t(t)]) continue;
                 if (!o_.plain.empty() && (size_t(t) >= o_.plain.size() || !o_.plain[size_t(t)])) continue;
+                if (builtTexture(g_.textures[size_t(t)])) continue;  // 3.0.27-beta.62 (F152)
                 votes[at] = int16_t(t);
                 queue.push_back(int(at));
             }
@@ -2051,6 +2087,9 @@ struct Part {
 struct Corner {
     uint32_t made = 0;  // the chunk's number it was made for
     float height = 0.0f, normal[3] = {0.0f, -1.0f, 0.0f}, albedo[3] = {}, ours[3] = {}, theirs[3] = {};
+    // 3.0.27-beta.62: the painted light it lies in, how much of ours' ground it is told by (landlight::Look) - in the
+    // ground's pictures, in the next maps'
+    float light[2] = {1.0f, 1.0f}, own[2] = {1.0f, 1.0f};
     Mix mix;
     bool told = false;  // 3.0.27-beta.58: a next map's own water there (build's theirWater), once asked for
     float water = 0.0f;
@@ -2303,6 +2342,18 @@ Plainness plainnessOf(const uint32_t* argb, int width, int height) {
     }
     p.seam = float(std::max(across, down) / 8.0);
     return p;
+}
+
+void bendOf(int x, int y, float off, uint32_t seed, int& dx, int& dy) {
+    dx = dy = 0;
+    const float away = std::min(0.5f * off, kPictureWander), sway = std::min(kPictureSway * off, kPictureSwayMost);
+    if (away < 1.0f) return;
+    const float fx = float(x) / kPictureWave, fy = float(y) / kPictureWave;
+    const float sx = float(x) / kPictureSwayWave, sy = float(y) / kPictureSwayWave;
+    dx = int(std::lround(away * 3.0f * (fbm(fx, fy, seed + 1201u) - 0.5f) +
+                         sway * 3.0f * (valueNoise(sx, sy, seed + 1409u) - 0.5f)));
+    dy = int(std::lround(away * 3.0f * (fbm(fx + 37.7f, fy + 11.3f, seed + 1303u) - 0.5f) +
+                         sway * 3.0f * (valueNoise(sx + 19.4f, sy + 53.1f, seed + 1511u) - 0.5f)));
 }
 
 bool plainPicture(const uint32_t* argb, int width, int height) {
@@ -2933,11 +2984,42 @@ std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o) {
     return own;
 }
 
-bool fillerTexture(const std::string& name) {
+namespace {
+std::string fileOf(const std::string& name) {  // a picture's file without its folder, its Latin letters small
     const size_t cut = name.find_last_of("\\/");
     std::string file = cut == std::string::npos ? name : name.substr(cut + 1);
-    for (char& c : file) c = char(std::tolower(uint8_t(c)));
+    for (char& c : file) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    return file;
+}
+}  // namespace
+
+bool fillerTexture(const std::string& name) {
+    const std::string file = fileOf(name);
     return file == "backside.bmp" || file == "black.bmp";
+}
+
+bool builtTexture(const std::string& name) {
+    static const char* const kBuilt[] = {
+        "prt_\xB5\xB5\xBD\xC3",                                  // Prontera's streets
+        "gef_0",                                                 // Geffen's
+        "glst-cstle", "ingla_cat",                               // Glast Heim's halls, Einbroch's
+        "aru_sinwall", "moc_\xBC\xBA\xB3\xBB", "moc_runb",       // a temple's and Morroc's walls
+        "\xBE\xCB\xBA\xA3\xB8\xA3\xC5\xB8\xB8\xB6\xC0\xBB",      // Alberta's quays
+        "\xBE\xCB\xB5\xA5\xB9\xD9\xB6\xF5\xB9\xD9\xB4\xDA-1",    // Aldebaran's bricks
+        "\xBE\xCB\xB5\xA5\xB9\xD9\xB6\xF5\xB9\xD9\xB4\xDA" "2",  // and stones
+        "\xB6\xF3\xC7\xEF\xB8\xB6\xC0\xBB",                      // Rachel's streets
+        "\xB6\xF3\xC7\xEF\xBD\xC5\xC0\xFC",                      // its temple's floor
+        "\xB1\xE2\xBE\xF7\xB5\xB5\xBD\xC3\xB8\xB6\xC0\xBB" "04",  // Lighthalzen's streets
+        "\xC0\xFA\xC1\xD6\xB8\xB6\xC0\xBB_05",                   // Niflheim's cobbles
+        "\xC0\xFA\xC1\xD6\xBC\xF6\xB5\xB5\xBF\xF8",              // and its cloister's floor
+        "\xC1\xDF\xB1\xB9\xB9\xD9\xB4\xDA" "11",                 // Louyang's planks
+        "\xC5\xC2\xB1\xB9\xC7\xAE\xB9\xD9\xB4\xDA" "25",         // Ayothaya's slabs
+        "\xC5\xC2\xB1\xB9\xC7\xAE\xB9\xD9\xB4\xDA" "27",
+        "rc_st", "des_min", "dadami", "mo-",
+    };
+    const std::string file = fileOf(name);
+    return std::any_of(std::begin(kBuilt), std::end(kBuilt),
+                       [&file](const char* begins) { return file.rfind(begins, 0) == 0; });
 }
 
 float heightAt(const gnd::Ground& g, const Options& o, float cx, float cy) {
@@ -2988,8 +3070,22 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     if (o.runs) *o.runs = plan.runs();
     if (o.end) *o.end = endOf(g, o, plan);
     plan.findMouths();  // 3.0.27-beta.48
-    float lm[2];
-    terrain::lightmapUv(atlas, terrain::meanLightCell(g), 0.5f, 0.5f, lm);
+    // 3.0.27-beta.62 (F150): the light it lies in - what lies under the water in the mean of the map's, as it was all
+    float even = 1.0f;
+    {
+        float at[2];
+        terrain::lightmapUv(atlas, terrain::meanLightCell(g), 0.5f, 0.5f, at);
+        const size_t row = size_t(at[1] * float(atlas.height)), column = size_t(at[0] * float(atlas.width));
+        const size_t i = row * size_t(atlas.width) + column;
+        if (i < atlas.argb.size()) even = float(atlas.argb[i] >> 24) / 255.0f;
+    }
+    landlight::Field told;
+    const landlight::Field* beside = o.landLight;
+    if (!beside) {
+        told = landlight::fieldOf(g, fillerCellsOf(g, o),
+                                  o.water ? o.waterLevel : std::numeric_limits<float>::quiet_NaN(), o.ring);
+        beside = &told;
+    }
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
     // 3.0.27-beta.47: the ground's corners in its own light - the land begins in them
     groundcolours::Corners worked;
@@ -3122,11 +3218,18 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const float len = std::sqrt(dx * dx + 1.0f + dz * dz);
                 c.normal[0] = dx / len, c.normal[1] = -1.0f / len, c.normal[2] = dz / len;
                 const float into[3] = {-c.normal[0], -c.normal[1], -c.normal[2]};
+                const bool dry = !under && beside->any();
+                const landlight::Look look = dry ? beside->at(float(cx), float(cy)) : landlight::Look{};
+                c.light[0] = c.light[1] = dry ? look.light : even, c.own[0] = c.own[1] = look.ours;
                 float light[3], by = 1.0f, shade = 1.0f;  // the slope's; the next maps' shadows over it, the water's
                 terrain::lightOf(sun, into, light);
                 FarPoint real;  // 3.0.24-beta.80 (idea 6): the next maps' own light there
                 if (o.farGround && o.farGround(cx, cy, real) && real.share > 0.0f)
                     by *= 1.0f + (real.light - 1.0f) * std::min(real.share, 1.0f);
+                // 3.0.27-beta.62: a next map's painted light its own (bright), not ours' mean by as much as theirs
+                // is off its own mean
+                const bool painted = real.share > 0.0f && real.bright >= 0.0f;
+                if (painted) c.light[1] = real.bright, c.own[1] = 0.0f;
                 c.told = true;  // 3.0.27-beta.58: theirWater's
                 c.water = real.share > 0.0f && !plan.aground(cx, cy) ? plan.runs().at(cx, cy, real.water)
                                                                      : std::numeric_limits<float>::quiet_NaN();
@@ -3147,7 +3250,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     }
                 }
                 shade *= 1.0f - plan.dark(cx, cy);  // 3.0.27-beta.48: by a chasm's way out its black
-                for (int k = 0; k < 3; ++k) c.theirs[k] = light[k] * by * shade;
+                for (int k = 0; k < 3; ++k) c.theirs[k] = light[k] * (painted ? 1.0f : by) * shade;
                 const auto part = [](uint32_t colour, int k) {
                     return float((colour >> (16 - 8 * k)) & 0xFFu) / 255.0f;
                 };
@@ -3174,8 +3277,13 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         std::copy_n(&(*normals)[size_t(corner) * 3], 3, c.normal);
                     return;
                 }
-                const uint32_t tint =
-                    groundcolours::easedTint(own->tint[corner], under ? own->meanUnder : own->mean, off);
+                uint32_t land = under ? own->meanUnder : own->mean;
+                if (dry) {
+                    land = 0xFF000000u;
+                    for (int k = 0; k < 3; ++k)
+                        land |= uint32_t(std::clamp(look.tint[k], 0.0f, 1.0f) * 255.0f + 0.5f) << (16 - 8 * k);
+                }
+                const uint32_t tint = groundcolours::easedTint(own->tint[corner], land, off);
                 const float t = smoothBetween(0.0f, 1.0f, past / groundcolours::kTintFade);
                 for (int k = 0; k < 3; ++k) {
                     const float ring = part(rings.tint, k), land = part(tint, k) * shade;
@@ -3189,6 +3297,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     c.normal[k] = mid(a.normal[k], b.normal[k]), c.albedo[k] = mid(a.albedo[k], b.albedo[k]);
                     c.ours[k] = mid(a.ours[k], b.ours[k]), c.theirs[k] = mid(a.theirs[k], b.theirs[k]);
                 }
+                for (int k = 0; k < 2; ++k)
+                    c.light[k] = mid(a.light[k], b.light[k]), c.own[k] = mid(a.own[k], b.own[k]);
                 Tally both;
                 both.add(a.mix, 1.0f - t), both.add(b.mix, t);
                 c.mix = both.mix(Mix::kMost, 0.0f);
@@ -3323,7 +3433,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const float span = theirs ? 0.25f : plan.spanOf(picture);
                 v.uv[0] = tiled ? fartiles::uvOf(cx - float(ox), kChunkCells, tile.side) : cx * span;
                 v.uv[1] = tiled ? fartiles::uvOf(cy - float(oy), kChunkCells, tile.side) : cy * span;
-                v.lm[0] = lm[0], v.lm[1] = lm[1];
+                terrain::lightRampUv(atlas, c.light[named ? 0 : 1], c.own[named ? 0 : 1], v.lm);
                 part.vertices.push_back(v);
                 return uint32_t(part.vertices.size() - 1);
             };
@@ -3465,12 +3575,14 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 bool same = true;
                 for (int k = 0; k < 4; ++k) {
                     const int own = k ^ r.turned;
+                    const Corner& c = cornerOf(cornerOf, r.x + (k & 1), r.y + (k >> 1));
+                    float lands[2];
+                    terrain::lightRampUv(atlas, c.light[0], c.own[0], lands);
                     if (r.cell.lightmap >= 0)
                         terrain::lightmapUv(atlas, r.cell.lightmap, float(own & 1), float(own >> 1), over.light[k]);
                     else
-                        std::copy_n(lm, 2, over.light[k]);
-                    const Mix& mix = cornerOf(cornerOf, r.x + (k & 1), r.y + (k >> 1)).mix;
-                    same = same && mix.n == 1 && int(mix.of[0]) == r.cell.texture && alike(over.light[k], lm);
+                        std::copy_n(lands, 2, over.light[k]);
+                    same = same && c.mix.n == 1 && int(c.mix.of[0]) == r.cell.texture && alike(over.light[k], lands);
                 }
                 if (same) continue;
                 rimmed.push_back(over);

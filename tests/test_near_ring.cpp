@@ -2508,6 +2508,14 @@ TEST(near_ring_the_far_maps_on_our_grid) {
     nearring::firstCellOf(ours, twoAt[0], fx, fy);
     CHECK(lit.at(fx + 8, fy + 20).light < 0.8f);
     CHECK(lit.at(fx + 32, fy + 20).light > 1.2f);
+    // 3.0.27-beta.62 (F150): and as it is painted - by the drawn texels, not the makers' black round them
+    CHECK(std::fabs(lit.at(fx + 8, fy + 20).bright - 100.0f / 255.0f) < 0.01f);
+    CHECK(std::fabs(lit.at(fx + 32, fy + 20).bright - 200.0f / 255.0f) < 0.01f);
+    CHECK(lit.at(fx - 5, fy + 20).bright < 0.0f && lit.at(5000, 5000).bright < 0.0f);
+    for (gnd::Lightmap& l : two.lightmaps)
+        for (int k = 0; k < 64; ++k)
+            if (k % 8 == 0 || k % 8 == 7 || k < 8 || k >= 56) l.brightness[k] = 0;
+    CHECK(std::fabs(nearring::farGroundOf(ours, twoAt, 80).at(fx + 8, fy + 20).bright - 100.0f / 255.0f) < 0.01f);
 }
 
 // 3.0.24-beta.83 (the desktop check 29.11, alberta: tur_dun01's sea light cyan over the outskirts' lit land): where a

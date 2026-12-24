@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/land_light.hpp"
 #include "core/near_ring.hpp"
 #include "core/ring_light.hpp"
 #include "core/sun_shadows.hpp"
@@ -283,6 +284,89 @@ TEST(ring_light_no_step_anywhere) {
         CHECK(std::fabs(litAt(m, i, 0, 0.5f, 0.0f) - mean) <= 3.0f);
         CHECK(std::fabs(litAt(m, i, 59, 0.5f, 1.0f) - mean) <= 3.0f);
     }
+}
+
+// 3.0.27-beta.62 (F150): the land past the ring lies in the light of the ground beside it (core/land_light) - so does
+// the ring's outer edge, not in the mean of ours'
+TEST(ring_light_the_outer_edge_as_the_land_beside_it) {
+    const gnd::Ground ours = even(64, 64, 120), east = even(64, 64, 240);
+    nearring::Merged m = nearring::merge(ours, {{&east, 128.0f, 0.0f, 0.0f}}), wet = m, was = m;
+    const std::vector<float> dry(m.g.cells.size() * 4, std::nanf(""));
+    const landlight::Field land = landlight::fieldOf(m, dry, {}, std::nanf(""), 64);
+    ringlight::Land by;
+    by.field = &land, by.surface = &dry;
+    CHECK(ringlight::ease(m, 200, ringlight::kReach, by).cells > 0);
+    ringlight::ease(was, 200);
+    const int last = m.g.width - 1;
+    for (int j = 16; j < 48; ++j) {
+        CHECK(std::fabs(litAt(m, last, j, 1.0f, 0.5f) - 240.0f) <= 4.0f);
+        CHECK(std::fabs(litAt(was, last, j, 1.0f, 0.5f) - 120.0f) <= 3.0f);
+        CHECK(std::fabs(litAt(m, 64, j, 0.0f, 0.5f) - 120.0f) <= 3.0f);  // to ours along our edge as before
+    }
+    // its cells under the water there: the land's beds are lit in the mean of ours'
+    std::vector<float> deep(dry.size(), -5.0f);
+    by.surface = &deep;
+    ringlight::ease(wet, 200, ringlight::kReach, by);
+    CHECK(std::fabs(litAt(wet, last, 30, 1.0f, 0.5f) - 120.0f) <= 3.0f);
+}
+
+// ... where ours' painted shadows are taken out ([view3d] shadows): theirs as painted, the lids over our own edge as
+// our lit ground; those under our water in the mean of ours', whatever the ground beside them
+TEST(ring_light_the_outer_edge_without_ours_shadows) {
+    const gnd::Ground file = even(64, 64, 120), east = even(64, 64, 90);
+    gnd::Ground ours = file;
+    std::vector<uint8_t> lids(64 * 64, 0);
+    for (size_t at = 0; at < lids.size(); ++at)  // along our west edge, lit by the cells beside them
+        if (at % 64 < 4) lids[at] = 1, ours.cells[at].top = ours.cells[at / 64 * 64 + 4].top;
+    const nearring::Merged was = nearring::merge(ours, {{&east, 128.0f, 0.0f, 0.0f}}, &lids, &file);
+    const std::vector<float> dry(was.g.cells.size() * 4, std::nanf(""));
+    const landlight::Field land = landlight::fieldOf(was, dry, {}, std::nanf(""), 64);
+    ringlight::Land by;
+    by.field = &land, by.surface = &dry;
+    nearring::Merged m = was;
+    const ringlight::Eased e = ringlight::ease(m, 200, ringlight::kReach, by);
+    const auto sunless = [&](int i, float fu) {
+        const size_t c = size_t(30 * m.g.width + i);
+        const uint32_t lightmap = m.g.surfaces[size_t(m.g.cells[c].top)].lightmap;
+        gnd::Lightmap l = m.g.lightmaps[lightmap];
+        if (int(lightmap) <= m.meanLight)  // one of ours': no darker than its lit ground (sun_shadows::sunlessRows)
+            for (uint8_t& b : l.brightness) b = std::max(b, uint8_t(200));
+        for (size_t k = 0; k < e.at.size(); ++k)
+            if (e.at[k] == lightmap) std::copy(e.sunless[k].begin(), e.sunless[k].end(), l.brightness);
+        return litAt(l, fu, 0.5f);
+    };
+    CHECK(std::fabs(sunless(m.g.width - 1, 1.0f) - 90.0f) <= 4.0f);
+    CHECK(std::fabs(sunless(0, 0.0f) - 200.0f) <= 4.0f);
+    CHECK(std::fabs(litAt(m, 0, 30, 0.0f, 0.5f) - 120.0f) <= 3.0f);
+    const landlight::Field bright = landlight::fieldOf(even(64, 64, 240), {}, std::nanf(""), 64);
+    by.field = &bright;
+    for (const bool under : {false, true}) {
+        if (under) by.level = -5.0f;  // up is -y
+        m = was;
+        ringlight::ease(m, 200, ringlight::kReach, by);
+        CHECK(std::fabs(litAt(m, 0, 30, 0.0f, 0.5f) - (under ? 120.0f : 240.0f)) <= 4.0f);
+    }
+}
+
+// ... and along that edge as the land's light goes over from one ground's to another's, cell by cell without a step
+TEST(ring_light_the_outer_edge_softly_along_the_land) {
+    const gnd::Ground ours = even(64, 64, 120), east = even(64, 64, 120);
+    nearring::Merged m = nearring::merge(ours, {{&east, 128.0f, 0.0f, 0.0f}});
+    const std::vector<float> dry(m.g.cells.size() * 4, std::nanf(""));
+    const gnd::Ground both = painted(128, 64, [](int, int Y) { return Y < 32 * 6 ? 100 : 240; });
+    const landlight::Field land = landlight::fieldOf(both, {}, std::nanf(""), 64);
+    ringlight::Land by;
+    by.field = &land, by.surface = &dry;
+    ringlight::ease(m, 200, ringlight::kReach, by);
+    const int last = m.g.width - 1;
+    CHECK(litAt(m, last, 20, 1.0f, 0.5f) < 115.0f && litAt(m, last, 44, 1.0f, 0.5f) > 225.0f);
+    CHECK(worstStep(m) <= 4.0f);
+    float before = litAt(m, last, 20, 1.0f, 0.0f), most = 0.0f;  // nor in stairs, a cell's length each
+    for (int k = 0; k < 24 * 6; ++k) {
+        const float here = litAt(m, last, 20 + k / 6, 1.0f, (float(k % 6) + 0.5f) / 6.0f);
+        most = std::max(most, std::fabs(here - before)), before = here;
+    }
+    CHECK(most <= 5.0f);
 }
 
 // F57: a neighbour's cell wholly in a painted shadow, its lightmap alike to one of ours in a shadow too: where ours'

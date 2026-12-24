@@ -7,6 +7,7 @@
 
 #include "core/gnd.hpp"
 #include "core/ground_colours.hpp"
+#include "core/land_light.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "core/own_ground.hpp"
@@ -415,6 +416,44 @@ TEST(ring_colour_the_lids_of_our_dark_edge_fade_to_the_land) {
         const uint32_t mean = level < 0.0f ? c.meanUnder : c.mean;
         CHECK_EQ(greyOf(t[size_t(m.oy + 8) * size_t(m.g.width) + size_t(m.ox + 30)]), greyOf(mean));
     }
+}
+
+// 3.0.27-beta.62 (F150): the land past them lies in the colour of the ground nearest to it (core/land_light) - the
+// lids go over to that, not to the whole map's mean; under our water to the mean of the ground under it as before
+TEST(ring_colour_the_lids_far_off_as_the_land_past_them) {
+    const Lids by, wet(10.0f);
+    gnd::Ground beside = groundBy(64, 16, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 64; ++x) tintOf(beside, x, y) = 0xFF608040u;
+    const landlight::Field land = landlight::fieldOf(beside, {}, std::nanf(""), 64);
+    for (const Lids* lids : {&by, &wet}) {
+        const groundcolours::Corners own = groundcolours::cornersOf(lids->ours, sunHalf(), lids->filler, 5.0f);
+        const std::vector<uint32_t> tints = ringcolour::tintsOf(lids->m, &lids->filler, &own, &land);
+        const auto at = [&](int x) {
+            return tints[size_t(lids->m.oy + 8) * size_t(lids->m.g.width) + size_t(lids->m.ox + x)];
+        };
+        CHECK(greyOf(at(16)) <= 16);  // no step by our edge
+        CHECK_EQ(at(30), lids == &by ? 0xFF608040u : own.meanUnder);
+        const gnd::Ground ring = nearring::ringOnly(lids->m);
+        const ringcolour::Ring colours(lids->m, ring, &own, sunHalf(), {}, &lids->filler, &land);
+        CHECK_EQ(colours.tint(lids->m.ox + 30, lids->m.oy + 8, 0), at(30));
+    }
+}
+
+// ... each in the land's colour at its own place
+TEST(ring_colour_the_lids_far_off_by_their_places) {
+    const Lids by;
+    gnd::Ground beside = groundBy(64, 16, [](int, int) { return 0.0f; });
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 64; ++x) tintOf(beside, x, y) = x < 32 ? 0xFF808080u : 0xFF505050u;
+    const landlight::Field land = landlight::fieldOf(beside, {}, std::nanf(""), 64);
+    const groundcolours::Corners own = groundcolours::cornersOf(by.ours, sunHalf(), by.filler, std::nanf(""));
+    const std::vector<uint32_t> tints = ringcolour::tintsOf(by.m, &by.filler, &own, &land);
+    for (int x = 26; x < 40; ++x) {
+        const float wanted = land.at(float(x) + 0.5f, 8.5f).tint[1] * 255.0f;
+        CHECK(std::fabs(float(by.grey(tints, x, 8)) - wanted) <= 1.0f);
+    }
+    CHECK(by.grey(tints, 26, 8) > 120 && by.grey(tints, 39, 8) < 88);
 }
 
 // ra_fild07's west after that (22.12): a band of lids 100 cells long black all along by one black cell of a neighbour's
