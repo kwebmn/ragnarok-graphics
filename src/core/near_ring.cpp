@@ -2011,6 +2011,17 @@ size_t lightMouths(Merged& m, const std::vector<float>& surface) {
     return mouths.size();
 }
 
+void recolour(gnd::Ground& g, size_t cell, uint32_t colour, Recoloured& made) {
+    int32_t& top = g.cells[cell].top;
+    const auto it = made.emplace(std::make_pair(top, colour), int32_t(g.surfaces.size()));
+    if (it.second) {
+        gnd::Surface s = g.surfaces[size_t(top)];
+        s.color = colour;
+        g.surfaces.push_back(s);
+    }
+    top = it.first->second;
+}
+
 namespace {
 
 // the cells `waiting` takes given the real ground's surface beside them, a wave a cell at a time (healFiller's note)
@@ -2213,6 +2224,47 @@ std::vector<uint8_t> thinFrameOf(const gnd::Ground& g, const std::vector<uint8_t
 
 bool seaByEdge(const gnd::Ground& g, float level, const std::vector<uint8_t>& without);  // seaMap's, below
 
+// 3.0.27-beta.61: the cells of `dim` (outskirts::kDimmed's; taken from it) lit as the ground beside them that neither
+// it nor `waiting` takes, from cell to cell - their own picture and heights, no channel darker. How many
+size_t lightDimmed(gnd::Ground& g, std::vector<uint8_t>& dim, const std::vector<uint8_t>& waiting,
+                   std::vector<uint8_t>* healed) {
+    const int w = g.width, h = g.height;
+    std::vector<size_t> open, next;
+    for (size_t i = 0; i < dim.size(); ++i)
+        if (dim[i]) open.push_back(i);
+    Recoloured made;
+    std::vector<std::pair<size_t, uint32_t>> lit;
+    size_t count = 0;
+    do {  // a wave a cell at a time
+        next.clear(), lit.clear();
+        for (const size_t i : open) {
+            const int x = int(i % size_t(w)), y = int(i / size_t(w));
+            uint32_t by = 0;
+            for (const auto& d : {std::pair<int, int>{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+                const int nx = x + d.first, ny = y + d.second;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h || by) continue;
+                const size_t s = size_t(ny) * size_t(w) + size_t(nx);
+                if (g.cells[s].top < 0 || dim[s] || waiting[s] || fillerTop(g, s)) continue;
+                by = g.surfaces[size_t(g.cells[s].top)].color | 0xFF000000u;
+            }
+            if (by) lit.push_back({i, by});
+            else next.push_back(i);
+        }
+        for (const auto& [i, by] : lit) {
+            gnd::Cell& c = g.cells[i];
+            const uint32_t own = g.surfaces[size_t(c.top)].color;
+            uint32_t colour = own & 0xFF000000u;
+            for (int s = 0; s < 24; s += 8) colour |= std::max((own >> s) & 255u, (by >> s) & 255u) << s;
+            recolour(g, i, colour, made);
+            c.front = c.right = -1, dim[i] = 0;
+            if (healed) (*healed)[i] = 1;
+            ++count;
+        }
+        open.swap(next);
+    } while (!lit.empty());
+    return count;
+}
+
 // 3.0.27-beta.59 (F132; hu_fild06 in the 3D view, its own and from hugel and the three fields by it: a dead straight
 // yellow bar in the sea along its whole east edge, 190 cells long and 3 over the water, along the sea's half of its
 // north too, a light band along its south): the makers' frame stands there at the editor's 0, a hand over the water,
@@ -2335,15 +2387,18 @@ size_t healFiller(gnd::Ground& g, const outskirts::Options& o, std::vector<uint8
     // 3.0.27-beta.47: and the black rim along the filler, past the edge's few cells
     const std::vector<uint8_t> border = outskirts::makersBorderOf(g), rim = outskirts::blackRimOf(g, o, frame);
     bool any = false;
+    std::vector<uint8_t> dim(n, 0);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const size_t i = size_t(y) * size_t(w) + size_t(x);
+            if (outskirts::pitCell(o, i) || outside(i) >= 0) continue;
             // 3.0.27-beta.17: and the frame's given (openFrameOf's: no ground at all; .43 wetFrameOf's)
             const bool framed = (frame && i < frame->size() && (*frame)[i]) || (!rim.empty() && rim[i]);
-            waiting[i] = !outskirts::pitCell(o, i) && outside(i) < 0 &&
-                         (framed || outskirts::fillerCell(g, o, x, y) || border[i]);
+            waiting[i] = framed || outskirts::fillerCell(g, o, x, y) || border[i] == 1;
+            dim[i] = !waiting[i] && border[i];
             any = any || waiting[i];
         }
+    off += lightDimmed(g, dim, waiting, healed);
     std::vector<uint8_t> level;  // 3.0.27-beta.59: the frame's cells that keep their own height
     if (any) takeRamps(g, o, waiting, level);
     return off + (any ? healCells(g, waiting, healed, &o, &level) : 0);

@@ -784,6 +784,44 @@ TEST(near_ring_heal_the_makers_dark_line) {
     CHECK(healed[size_t(20 * 40 + 1)] && c.top == 0);  // the grass in its own light
     for (const float v : c.h) CHECK(std::fabs(v + 20.0f) < 1e-3f);
     CHECK(!healed[size_t(20 * 40 + 37)] && g.cells[size_t(20 * 40 + 37)].top == 1);
+    // 3.0.27-beta.61: and one at half the land's light, over kDarkMost (ein_fild05's column 1 in #5F5F5F): the makers'
+    // own ground dimmed - its picture and its heights stay (cmd_fild08's north: the beach's edge at the water, a
+    // cliff's picture in from it), lit as the land in from it, no channel darker; the filler past it lidded with that
+    gnd::Ground half = flat(40, 40, -20.0f, "grass.bmp", 200);
+    half.surfaces[0].color = 0xFFBE30BEu;
+    half.textures.push_back("beach.bmp");
+    gnd::Surface dim = half.surfaces[0];
+    dim.color = 0xFF5F405Fu;
+    dim.texture = 1;
+    half.surfaces.push_back(dim);
+    for (int y = 0; y < 40; ++y) {
+        gnd::Cell* row = &half.cells[size_t(y * 40)];
+        row[1].top = row[2].top = row[1].right = 1;  // two columns of it
+        for (float& h : row[1].h) h = -24.0f;
+    }
+    fillerOn(half, 0, 0, 40.0f);
+    half.surfaces.back().color = 0xFFFFFFFFu;
+    half.surfaces.push_back(half.surfaces[0]);
+    half.surfaces.back().color = 0xFF000000u;
+    half.cells[size_t(10 * 40)].top = int32_t(half.surfaces.size() - 1);  // one of the filler's the ground's, blackened
+    std::vector<uint8_t> pit(half.cells.size(), 0);
+    pit[size_t(30 * 40)] = 1;  // and one a chasm's: it stays
+    outskirts::Options with;
+    with.pits = &pit;
+    const size_t was = half.surfaces.size();
+    CHECK_EQ(nearring::healFiller(half, with, &healed), size_t(39 + 80));
+    for (const int y : {10, 30})  // neither lights the one beside it
+        CHECK_EQ(half.surfaces[size_t(half.cells[size_t(y * 40 + 1)].top)].color, 0xFFBE40BEu);
+    for (int x = 0; x < 3; ++x) {
+        const gnd::Cell& of = half.cells[size_t(20 * 40 + x)];
+        const gnd::Surface& s = half.surfaces[size_t(of.top)];
+        CHECK_EQ(s.color, 0xFFBE40BEu);
+        CHECK_EQ(half.textures[size_t(s.texture)], std::string("beach.bmp"));
+        CHECK(healed[size_t(20 * 40 + x)] && of.front == -1 && of.right == -1);
+        for (const float v : of.h) CHECK(std::fabs(v + (x == 2 ? 20.0f : 24.0f)) < 1e-3f);
+    }
+    CHECK_EQ(half.surfaces.size(), was + 1);  // one lit for them all
+    CHECK(!healed[size_t(20 * 40 + 3)] && half.cells[size_t(20 * 40 + 3)].top == 0);
 }
 
 // 3.0.27-beta.47 (cmd_fild08's row 9, cmd_fild06's, pay_arche's column 12, hu_fild01's 852: the ground's own picture

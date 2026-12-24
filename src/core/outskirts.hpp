@@ -328,12 +328,17 @@ std::vector<int32_t> outsideOf(gnd::Ground& g, const Options& o);
 // border isn't always black - #323232 on gef_fild10 and pay_fild10, #202020 on izlu2dun, #0A0A0A on gef_fild04, all
 // along an edge. The border's cells of ordinary pictures (width x height, 1 each; a ground not whole: empty) - the
 // black ones by the edge (blackEdgeCell) and those of a dark line: a row or column within kBlackEdge of an edge, its
-// cells of ground kBorderLine or more of them the border's already, a filler's or dark (each channel kDarkMost at the
-// most, under half the brightest of the kBorderLand cells straight in past kBlackEdge; the lines' ends, the corners of
-// the map, not counted) - its dark cells the border's to the line's ends. The census of 83 maps: 19 such lines on 9 of
-// them, the least 78 % (cmd_fild06's north); the shades painted on the land by an edge 35 % of a line at the most
-// (gef_fild04's east) - left as they are
+// cells of ground kBorderLine or more of them the border's already, a filler's or dark (half the brightest of the
+// kBorderLand cells straight in past kBlackEdge at the most; the lines' ends, the corners of the map, not counted) -
+// its dark cells the border's to the line's ends (those as dark as the lightest of them, and any kDarkMost at the
+// most). The census of the rings' 180 maps: 49 such lines on 17 of them, the least 76 %; the shades painted on the
+// land by an edge 57 % of a line at the most (gef_fild04's east) - left as they are.
+// 3.0.27-beta.61 (einbroch's north-east, a dark line over the hills: ein_fild05's in #5F5F5F, on that map itself too):
+// before, kDarkMost at the most and under half the land's - 35 of the 49. The cells the others and the lighter ones
+// add are kDimmed: the makers' own ground, only its paint dark (cmd_fild08's north, the beach's edge by the water) -
+// its picture and heights as they are, lit as the land in from it (nearring::healFiller)
 constexpr unsigned kDarkMost = 64;
+constexpr uint8_t kDimmed = 2;
 constexpr int kBorderLand = 4;
 constexpr float kBorderLine = 0.75f;
 std::vector<uint8_t> makersBorderOf(const gnd::Ground& g);

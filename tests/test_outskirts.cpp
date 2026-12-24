@@ -1437,6 +1437,52 @@ TEST(outskirts_a_dark_line_along_the_edge_is_the_makers_border) {
     for (int y = 0; y < 50; ++y) mixed.cells[size_t(y * 50 + 1)].top = y % 10 == 5 ? 2 : 4;
     const std::vector<uint8_t> m = outskirts::fillerCellsOf(mixed, outskirts::Options{});
     CHECK(m.size() == size_t(50 * 50) && m[size_t(24 * 50 + 1)] && m[size_t(25 * 50 + 1)]);
+    // 3.0.27-beta.61 (einbroch's north-east: a dark line over the hills along ein_fild05's edges, on that map itself
+    // too - its row and its column 1 in #5F5F5F, the land in from them #BEBEBE to white): at half the land's light at
+    // the most, whatever its own - to the corner the two meet in; a shade over 57 % of a line (gef_fild04's east) not
+    gnd::Ground rim = g;
+    rim.cells.assign(size_t(50 * 50), g.cells[size_t(25 * 50 + 25)]);
+    gnd::Surface half = g.surfaces[0], dull = g.surfaces[0];
+    half.color = 0xFF5F5F5Fu;
+    dull.color = 0xFFBEBEBEu;
+    rim.surfaces.push_back(half);  // 4
+    rim.surfaces.push_back(dull);  // 5
+    for (int y = 10; y < 25; ++y)
+        for (int x = 2; x < 12; ++x) rim.cells[size_t(y * 50 + x)].top = 5;
+    for (int k = 1; k < 50; ++k) rim.cells[size_t(k * 50 + 1)].top = rim.cells[size_t(50 + k)].top = 4;
+    for (int y = 8; y < 30; ++y) rim.cells[size_t(y * 50 + 47)].top = 4;  // 22 of 38
+    const std::vector<uint8_t> r = outskirts::fillerCellsOf(rim, outskirts::Options{});
+    CHECK_EQ(r.size(), size_t(50 * 50));
+    if (r.size() != size_t(50 * 50)) return;
+    for (int k = 1; k < 50; ++k) CHECK(r[size_t(k * 50 + 1)] && r[size_t(50 + k)]);
+    CHECK(!r[size_t(15 * 50 + 2)] && !r[size_t(30 * 50 + 2)] && !r[size_t(2 * 50 + 30)]);  // the land in from it
+    CHECK(!r[size_t(20 * 50 + 47)]);
+    // its cells the makers' own ground dimmed (kDimmed); those of a line as dark as kDarkMost their border (1), the
+    // lighter ones in it dimmed; where two such meet the border
+    std::vector<uint8_t> b = outskirts::makersBorderOf(rim);
+    CHECK(b[size_t(20 * 50 + 1)] == outskirts::kDimmed && b[size_t(50 + 1)] == outskirts::kDimmed);
+    CHECK(b[size_t(50 + 30)] == outskirts::kDimmed && !b[size_t(20 * 50 + 47)]);
+    for (int y = 1; y < 50; ++y) rim.cells[size_t(y * 50 + 1)].top = y % 5 == 4 ? 4 : 2;
+    b = outskirts::makersBorderOf(rim);
+    CHECK(b[size_t(20 * 50 + 1)] == 1 && b[size_t(24 * 50 + 1)] == outskirts::kDimmed);
+    CHECK(b[size_t(50 + 1)] == 1 && b[size_t(50 + 30)] == outskirts::kDimmed);
+    // a line of the lighter ones, under half the land's too: its darker cells dimmed as well; the border wins whichever
+    // of the two comes first
+    for (int y = 10; y < 25; ++y)
+        for (int x = 2; x < 12; ++x) rim.cells[size_t(y * 50 + x)].top = g.cells[size_t(25 * 50 + 25)].top;
+    for (int k = 1; k < 50; ++k) {
+        rim.cells[size_t(k * 50 + 1)].top = k % 5 == 4 ? 2 : 4;
+        rim.cells[size_t(50 + k)].top = 2;
+    }
+    b = outskirts::makersBorderOf(rim);
+    CHECK(b[size_t(20 * 50 + 1)] == outskirts::kDimmed && b[size_t(24 * 50 + 1)] == outskirts::kDimmed);
+    CHECK(b[size_t(50 + 1)] == 1 && b[size_t(50 + 30)] == 1);
+    // a black line's cell as light as the land in from it: that land's own dark, no border's
+    for (int y = 0; y < 50; ++y) mixed.cells[size_t(y * 50 + 1)].top = y == 25 ? 2 : 4;
+    mixed.surfaces.push_back(half);  // 5
+    for (int x = 6; x < 10; ++x) mixed.cells[size_t(25 * 50 + x)].top = 5;
+    b = outskirts::makersBorderOf(mixed);
+    CHECK(b[size_t(24 * 50 + 1)] == 1 && !b[size_t(25 * 50 + 1)]);
     // a map dark all over: its own light, no border
     gnd::Ground dark = g;
     for (gnd::Cell& c : dark.cells) c.top = 2;
