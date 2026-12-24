@@ -8,6 +8,38 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.62 (F150, F152): the land past the maps in the light, the colour and the picture of the ground
+        // beside it
+        {"land_goes_on_27b62", "3.0.27-beta.62", "view3d.near_maps",
+         {"The land past the next maps goes on from theirs",
+          "Земля за сусідніми картами продовжує їхню",
+          "Земля за соседними картами продолжает их землю"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp hu_fild05 332 311, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look north-east: the snow of the far mountain on the left ends softly (a straight line "
+          "cut it off, with yellow grass behind). @warp prt_fild11 207 64, up, look south: sand as far as the dunes "
+          "(a green band with straight edges lay across it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp hu_fild05 332 311, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на північний схід: сніг на далекій горі ліворуч сходить м'яко (його обривала "
+          "пряма лінія, а за нею лежала жовта трава). @warp prt_fild11 207 64, угору, подивіться на південь: пісок "
+          "до самих дюн (упоперек лежала зелена смуга з прямими краями).",
+          "3D-режим, «Соседние карты рядом» включены. @warp hu_fild05 332 311, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на северо-восток: снег на дальней горе слева сходит мягко (его обрывала "
+          "прямая линия, а за ней лежала жёлтая трава). @warp prt_fild11 207 64, вверх, посмотрите на юг: песок до "
+          "самых дюн (поперёк лежала зелёная полоса с прямыми краями)."}},
+        // 3.0.27-beta.62 (F151): our own map's last corners the game lights by the slope of the makers' black border
+        {"no_edge_line_27b62", "3.0.27-beta.62", "view3d.near_maps",
+         {"No dark line along your own map's edge",
+          "Без темної лінії вздовж краю своєї карти",
+          "Без тёмной линии вдоль края своей карты"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp cmd_fild05 345 374, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look north-east: the ground goes on past the map's corner without a break (a thin dark "
+          "line ran along the edge like a frame).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp cmd_fild05 345 374, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на північний схід: земля за рогом карти тягнеться без розриву (уздовж краю, "
+          "наче рамка, йшла тонка темна лінія).",
+          "3D-режим, «Соседние карты рядом» включены. @warp cmd_fild05 345 374, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на северо-восток: земля за углом карты идёт без разрыва (вдоль края, как "
+          "рамка, шла тонкая тёмная линия)."}},
         // 3.0.27-beta.61 (F148, gef_fild04 on TestHD 24.12): the makers' black of a gorge on the ring's raised ground
         {"no_soot_on_slopes_27b61", "3.0.27-beta.61", "view3d.near_maps",
          {"No black patches on the slopes between the maps",
