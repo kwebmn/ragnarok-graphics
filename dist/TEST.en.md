@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.62 — what's new · 2026-12-24
+
+- 3D view: the land past the neighbouring maps now goes on from theirs, in the same pattern, colour and light. Before, it was your own map's ground: the snowy mountain by `hu_fild05` was cut off by a straight line with yellow grass behind it, and a green band lay across the sand by `prt_fild11`. Where two different lands meet, the border is soft and winding.
+- 3D view: no more thin dark line, like a frame, along the edge of your own map (`cmd_fild05`, `gon_fild01`, Umbala).
+- 3D view: the ground right at the edges of the maps is even, without a fold. The fold made a dark strip on the snow by `hu_fild03`.
+
 # uaRO Graphics 3.0.27-beta.61 — what's new · 2026-12-24
 
 - 3D view: no more black patches like soot on the slopes where the neighbouring maps meet (east of `gef_fild04`, by the Mjolnir mountains). They were the black bottoms of the gorges at the ends of those maps: by the seams the gorges are shallow, and now their shade is light too. Deep chasms, caves and tunnels stay black.
