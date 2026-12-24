@@ -220,7 +220,7 @@ World ridged() {
 BakeAsk askOf() {
     BakeAsk a;
     a.map = "here";
-    a.w = 1024, a.h = 384;
+    a.w = 1024, a.h = 448;
     a.haze = 2.6e-5f;
     return a;
 }
@@ -556,14 +556,26 @@ TEST(real_horizon_bake_what_is_there_where_the_drawn_land_ends) {
     };
     const float ends = 200.0f / 1024.0f, corner = std::asin(std::hypot(200.0f, 200.0f) / 3400.0f) / 6.2831853f;
     CHECK(std::fabs(coastAt(-0.0095f) - ends) < 0.006f);
-    CHECK(std::fabs(coastAt(lowest) - (ends - corner)) < 0.003f);
+    CHECK(std::fabs(coastAt(horizon::kRiseLow) - (ends - corner)) < 0.003f);
+    // 3.0.27-beta.59 (ve_fild06's south west, ve_fild05's south east: the drawn land ends far lower, and under that
+    // row an upright edge again): and on as quickly in the rows under it
+    CHECK(std::fabs(coastAt(-0.093f) - (ends - 2.0f * corner)) < 0.004f);
     float last = coastAt(-0.0095f);
     int upright = 0;
-    for (const float rise : {-0.018f, -0.026f, -0.034f, -0.042f, lowest}) {
+    for (const float rise : {-0.018f, -0.034f, -0.05f, -0.08f, -0.11f, lowest}) {
         const float now = coastAt(rise);
-        upright += now > last - 0.0015f ? 1 : 0, last = now;
+        upright += now > last - (rise < -0.02f ? 0.003f : 0.0015f) ? 1 : 0, last = now;
     }
     CHECK_EQ(upright, 0);
+    // and in bends, no straight line as by a ruler
+    const float from = coastAt(-0.0095f), slope = (coastAt(lowest) - from) / (lowest + 0.0095f);
+    float most = 0.0f, least = 0.0f;
+    for (float rise = -0.012f; rise > lowest; rise -= 0.002f) {
+        const float off = coastAt(rise) - from - slope * (rise + 0.0095f);
+        most = std::max(most, off), least = std::min(least, off);
+    }
+    CHECK(most - least > 0.002f);
+    CHECK(most - least < 0.012f);
     a.worldSea = false;  // the seas of the world map's painting off, no sea's map round it: what the 3D shows still
     CHECK(bake(w.sheet, a, w.reader(), nullptr, nullptr, s, st));
     CHECK(sea(at(s, 0.25f, -0.035f)) && sea(at(s, 0.25f, lowest)) && !sea(at(s, 0.5f, lowest)));

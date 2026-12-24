@@ -291,8 +291,8 @@ TEST(real_horizon_land_ring_goes_on_under_the_sea) {
     begin(s, kW, kH);
     draw(s, ring, 0.0f, 0.0f);
     finish(s);
-    for (int x = 0; x < kW; ++x)
-        for (int y = rowOf(-0.01f); y < kH; ++y) CHECK_EQ(int(at(s.land, x, y)[3]), 255);
+    for (int x = 0; x < kW; ++x)  // down to where this ring begins, 750 off and 40 lower
+        for (int y = rowOf(-0.01f); y < rowOf(horizon::kRiseLow); ++y) CHECK_EQ(int(at(s.land, x, y)[3]), 255);
 }
 
 // 3.0.24-beta.58 (task 5): the strip turned into the game's world when its axes point against the files' (map::Axes)
@@ -396,23 +396,27 @@ TEST(real_horizon_raster_soft_edges) {
 
 // 3.0.24-beta.60 (R-56R8F6: stripes under Izlude): the strip's lowest row made one colour - its own mean - since the
 // sky pass goes on with it under the strip (a varied row drew a curtain of stripes down there)
-TEST(real_horizon_raster_even_last_row) {
+// 3.0.27-beta.59: the last of the rows over kRiseLow, and all under it that same colour - what lies nearer than it
+// shows is not known without the land drawn in 3D past the map
+TEST(real_horizon_raster_even_low_rows) {
     Strip s;
-    begin(s, 8, 4);
-    for (int x = 0; x < 8; ++x) {
-        uint8_t* land = &s.land[(size_t(3) * 8 + size_t(x)) * 4];
-        uint8_t* light = &s.light[(size_t(3) * 8 + size_t(x)) * 4];
-        land[0] = x < 4 ? 200 : 0, land[1] = 0, land[2] = x < 4 ? 0 : 200, land[3] = 255;
-        light[0] = light[1] = 128, light[2] = 255, light[3] = x < 4 ? 10 : 30;
-    }
-    s.land[(size_t(2) * 8) * 4] = 77;  // a row above: as it is
-    evenLastRow(s);
-    for (int x = 0; x < 8; ++x) {
-        const uint8_t* land = &s.land[(size_t(3) * 8 + size_t(x)) * 4];
-        CHECK(land[0] == 100 && land[2] == 100 && land[3] == 255);
-        CHECK(s.light[(size_t(3) * 8 + size_t(x)) * 4 + 3] == 20);
-    }
-    CHECK(s.land[(size_t(2) * 8) * 4] == 77);
+    begin(s, 8, 14);  // twelve rows over kRiseLow, two under it
+    for (int y = 11; y < 14; ++y)
+        for (int x = 0; x < 8; ++x) {
+            uint8_t* land = &s.land[(size_t(y) * 8 + size_t(x)) * 4];
+            uint8_t* light = &s.light[(size_t(y) * 8 + size_t(x)) * 4];
+            land[0] = x < 4 ? 200 : 0, land[1] = uint8_t(20 * (y - 11)), land[2] = x < 4 ? 0 : 200, land[3] = 255;
+            light[0] = light[1] = 128, light[2] = 255, light[3] = x < 4 ? 10 : 30;
+        }
+    s.land[(size_t(10) * 8) * 4] = 77;  // a row above: as it is
+    evenLowRows(s);
+    for (int y = 11; y < 14; ++y)
+        for (int x = 0; x < 8; ++x) {
+            const uint8_t* land = &s.land[(size_t(y) * 8 + size_t(x)) * 4];
+            CHECK(land[0] == 100 && land[1] == 0 && land[2] == 100 && land[3] == 255);
+            CHECK(s.light[(size_t(y) * 8 + size_t(x)) * 4 + 3] == 20);
+        }
+    CHECK(s.land[(size_t(10) * 8) * 4] == 77);
 }
 
 // 3.0.27-beta.58 (moc_fild12's south west from a height: the sky pass goes on with the lowest row under the strip -

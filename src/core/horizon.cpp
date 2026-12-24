@@ -184,8 +184,8 @@ std::string climateRegion(const std::string& map, const std::string& lookRegion,
 }
 
 Level levelForCard(int card) {
-    if (card <= 1) return Level{2048, 192, 64, 0, 24};
-    return card == 2 ? Level{4096, 384, 128, 24, 64} : Level{8192, 768, 128, 24, 96};
+    if (card <= 1) return Level{2048, 224, 64, 0, 28};
+    return card == 2 ? Level{4096, 448, 128, 24, 64} : Level{8192, 896, 128, 24, 112};
 }
 
 float uOf(float x, float z) {
@@ -194,9 +194,15 @@ float uOf(float x, float z) {
     return u >= 1.0f ? 0.0f : u;
 }
 
-float riseOfRow(float v) { return kRiseHigh - v * (kRiseHigh - kRiseLow); }
+float riseOfRow(float v) {
+    if (v <= kRowsOver) return kRiseHigh - v / kRowsOver * (kRiseHigh - kRiseLow);
+    return kRiseLow - (v - kRowsOver) / (1.0f - kRowsOver) * (kRiseLow - kRiseEnd);
+}
 
-float rowOfRise(float rise) { return (kRiseHigh - rise) / (kRiseHigh - kRiseLow); }
+float rowOfRise(float rise) {
+    if (rise >= kRiseLow) return (kRiseHigh - rise) / (kRiseHigh - kRiseLow) * kRowsOver;
+    return kRowsOver + (kRiseLow - rise) / (kRiseLow - kRiseEnd) * (1.0f - kRowsOver);
+}
 float seaMirror(float down, float reflections) {
     const float flat = 1.0f - std::clamp(down, 0.0f, 1.0f), straight = 0.02f + 0.28f * reflections;
     return straight + (1.0f - straight) * flat * flat * flat * flat * flat;

@@ -45,8 +45,14 @@ struct BakeStats {
 constexpr float kEyeOver = 30.0f;
 // 3.0.27-beta.47: the sea over the land under the gaps
 constexpr float kSeaOver = 2.0f;
-// The land under the gaps: from here out to kLandFar cells (3.0.24-beta.59: from 50 - under the strip's lowest rows)
-constexpr float kLandNear = 50.0f, kLandFar = 2400.0f;
+// The land under the gaps: from here out to kLandFar cells (under the strip's lowest rows: 3.0.24-beta.59 from 50,
+// 3.0.27-beta.59 from 18)
+constexpr float kLandNear = 18.0f, kLandFar = 2400.0f;
+// 3.0.27-beta.59: how much of the strip's rise under the drawn land's end a coast goes away by the whole of seaSeen's
+// widening in - in the rows down to horizon::kRiseLow for an eye kEyeOver over a sea 4200 off, and on as quickly
+constexpr float kCoastRise = 0.043f;
+// its bends: how much of the way it has gone away by they are at the most, how many in each e times nearer
+constexpr float kCoastBend = 0.3f, kCoastBends = 1.5f;
 // 3.0.24-beta.59: a neighbour's models this near this map's own place left out (world units)
 constexpr float kNearMargin = 200.0f;
 // The neighbours built at once (their triangles held till drawn)

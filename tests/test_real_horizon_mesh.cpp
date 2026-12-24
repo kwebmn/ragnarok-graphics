@@ -709,6 +709,13 @@ TEST(real_horizon_mesh_the_sea_seen_from_all_over_the_map) {
     CHECK(seen[600] > 1.0f && seen[602] > 1.0f && seen[590] > 1.0f);
     CHECK(seen[0] == 0.0f && seen[19 + 50] <= 1.0f && seen[1010 - 50] <= 1.0f);
     CHECK(seen[19 + 62] > 1.0f && seen[1010 - 62] > 1.0f);
+    // 3.0.27-beta.59: on past that widening as many times it as they are off (the rows under kRiseLow); a run no wider
+    // than half of it widened by as much less (ve_fild05: a mouth of 12 ways made the sea of the whole south east)
+    CHECK(std::fabs(seen[299 + 112] - 2.0f) < 0.03f && std::fabs(seen[299 + 140] - 2.5f) < 0.03f);
+    std::vector<uint8_t> narrow(1024, 0);
+    std::fill(narrow.begin() + 500, narrow.begin() + 514, uint8_t(1));  // half as wide as half of the 56
+    const std::vector<float> bay = seaSeen(narrow, 1000.0f, 1000.0f, 3200.0f);
+    CHECK(bay[507] == 0.0f && std::fabs(bay[500 - 14] - 0.5f) < 0.02f && std::fabs(bay[513 + 28] - 1.0f) < 0.02f);
     CHECK(seaSeen({}, 1000.0f, 1000.0f, 3200.0f).empty());
     const std::vector<float> all = seaSeen(std::vector<uint8_t>(1024, 1), 1000.0f, 1000.0f, 3200.0f);
     CHECK_EQ(int(std::count(all.begin(), all.end(), 0.0f)), 1024);
