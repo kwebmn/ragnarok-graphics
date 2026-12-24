@@ -348,6 +348,22 @@ TEST(ring_light_the_outer_edge_without_ours_shadows) {
     }
 }
 
+// ... and lids farther than kLent cells off every edge wholly in the land's light, nothing beside them to go over to
+TEST(ring_light_lids_far_off_every_edge_in_the_land_s_light) {
+    const gnd::Ground file = even(64, 64, 120), east = even(64, 64, 120), bright = even(64, 64, 200);
+    gnd::Ground ours = file;
+    std::vector<uint8_t> lids(64 * 64, 0);
+    for (size_t at = 0; at < lids.size(); ++at)
+        if (at % 64 < 60) lids[at] = 1, ours.cells[at].top = ours.cells[at / 64 * 64 + 60].top;
+    nearring::Merged m = nearring::merge(ours, {{&east, 128.0f, 0.0f, 0.0f}}, &lids, &file);
+    const std::vector<float> dry(m.g.cells.size() * 4, std::nanf(""));
+    const landlight::Field land = landlight::fieldOf(bright, {}, std::nanf(""), 64);
+    ringlight::Land by;
+    by.field = &land, by.surface = &dry;
+    ringlight::ease(m, 200, ringlight::kReach, by);
+    CHECK(std::fabs(litAt(m, 30, 30, 0.5f, 0.5f) - 200.0f) <= 3.0f);
+}
+
 // ... and along that edge as the land's light goes over from one ground's to another's, cell by cell without a step
 TEST(ring_light_the_outer_edge_softly_along_the_land) {
     const gnd::Ground ours = even(64, 64, 120), east = even(64, 64, 120);
