@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.61 — what's new · 2026-12-24
+
+- 3D view: no more black patches like soot on the slopes where the neighbouring maps meet (east of `gef_fild04`, by the Mjolnir mountains). They were the black bottoms of the gorges at the ends of those maps: by the seams the gorges are shallow, and now their shade is light too. Deep chasms, caves and tunnels stay black.
+- 3D view: no more dark strips along the maps' edges. Before, a dark line like a rope ran over the hills around `ein_fild05`, and dark bands with straight edges lay across the lawns by `mjolnir_04` and `um_fild04`.
+
 # uaRO Graphics 3.0.27-beta.60 — what's new · 2026-12-24
 
 - 3D view, «Shadows of houses and trees»: the shadows on slopes and at the foot of cliffs are soft now. Before, sharp facets and thin dark lines cut them (`gef_fild12`).
