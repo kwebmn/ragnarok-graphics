@@ -19,15 +19,19 @@ namespace uagfx::groundcolours {
 //   one's to the right, 2 the next row's, 3 the one's across), lit by that normal (terrain::lit); where there is no
 //   such cell, or it has no top, nothing - BLACK: a map's last row and column end dark, so does the ground by a hole.
 // the first of them, a top's at its corner k (0-3) of cell (x, y): corners `apart` or nearer in height are one (the
-// game: 0, the very same); a cell with no top: straight into the ground
-void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[3]);
+// game: 0, the very same); a cell with no top: straight into the ground. `gone` (width x height): the cells of it
+// that are not drawn, their slopes left out
+void normalOf(const gnd::Ground& g, int x, int y, int k, float apart, float out[3],
+              const std::vector<uint8_t>* gone = nullptr);
 
 // The colours of a map's corners, (width + 1) x (height + 1) row by row, ARGB (alpha 255); empty for a ground not whole
 struct Corners {
     std::vector<uint32_t> game;  // as the game draws them (before its factors of the moment, own_ground::byFactors)
     // as the land goes on past the ground: the game's where a cell of the land owns the corner or a hole the ground
     // closes round does; else - the makers' filler, no ground, past the last row and column - the colour of the land's
-    // cell beside it lit by that cell's own corner; further off the nearest one's colour eased to the mean
+    // cell beside it lit by that cell's own corner; further off the nearest one's colour eased to the mean.
+    // 3.0.27-beta.62 (F151): by the land's cells alone - the filler's steep slope by them, never drawn there, left a
+    // thin dark line along a map's edge (gon_fild01's east and north, umbala's, mjolnir_03's west)
     std::vector<uint32_t> land;
     std::vector<uint32_t> tint;  // the land's colour there before the light: never 0
     std::vector<float> at;       // the height of the land's cell's corner `land` is lit at (NaN: no land's cell there)

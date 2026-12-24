@@ -233,8 +233,10 @@ std::vector<SeaBlock> seaBlocksOf(std::vector<float>& frame, float side);
 // own ground itself, all over it - the game's hills grid ends with the game's cells. Each corner of the cells its
 // normal (up along -y, one long), the cells' slopes round it averaged ((width + 1) x (height + 1), 3 floats each); a
 // place between them (file places); the light of a slope against a flat ground's, as the shader works it out: the
-// way to the sun, the light all round (ambient), the strength (0 none, 1 the whole) - 0.6 to 1.4 before the strength
-std::vector<float> cornerNormals(const gnd::Ground& g);
+// way to the sun, the light all round (ambient), the strength (0 none, 1 the whole) - 0.6 to 1.4 before the strength.
+// `gone` (3.0.27-beta.62): the cells the land past the edges lies over - their slopes not in it, no cell but them
+// flat
+std::vector<float> cornerNormals(const gnd::Ground& g, const std::vector<uint8_t>* gone = nullptr);
 float reliefLight(const float n[3], const float toSun[3], float ambient, float strength);
 // 3.0.27-beta.47 (54127 corners of the 74 rings' seams, by this light alone 6.2 % over a tenth apart): the same for the
 // neighbours' ground and the land past the edges, each of their vertices by its own normal (some 990 000 a map) - all
@@ -291,7 +293,8 @@ public:
     // a vertex of the game's ground at (x, z) in the file's places: its corner's colour. 3.0.4-beta.15: `own` - the
     // cell's first corner (its least x and z): its colour the corner's; any other only fills a corner not seen yet
     // (the game colours a corner in each cell round it, and taken in turn it changed four times a picture).
-    // 3.0.27-beta.47: the file's known - its own cell's alone
+    // 3.0.27-beta.47: the file's known - its own cell's alone. 3.0.27-beta.62 (F151): one the file has two colours
+    // for - the game's with the filler's slope in it - kept apart as the filler's are (noteFiller)
     void note(float x, float z, uint32_t diffuse, bool own);
     // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: a labyrinth's rooms fade into the black round them in the game, on our
     // own ground they stood lit up to a hard edge): the game's own colour at a corner the filler's cell owns (or one
@@ -349,6 +352,7 @@ private:
     unsigned fileSeen_ = 0, fileAlike_ = 0;
     std::string fileApart_;
     bool alike(const std::vector<uint32_t>& file, size_t at, uint32_t colour) const;
+    bool told(const std::vector<uint32_t>& file, size_t at, uint32_t colour);  // alike - counted for the log's check
     std::vector<uint32_t> filler_;  // 3.0.27-beta.45 (noteFiller): as corners_, 0 not seen; empty when none was noted
     std::vector<uint32_t> fillerChanged_;
     bool landShown_ = false;

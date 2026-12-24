@@ -452,6 +452,25 @@ TEST(own_ground_colourss_its_corners_once_and_its_points_between_them) {
     CHECK(own_ground::lightAt({}, g.width, g.height, g.zoom, 0.0f, 0.0f) == 1.0f);  // none: no light
 }
 
+// 3.0.27-beta.62 (F151): the makers' border falls steeply away by the edge - with the land past the edges over it
+// none of its slope in the hills' light of the ground's last corners; a corner of its cells alone flat
+TEST(own_ground_corner_normals_without_the_makers_border) {
+    gnd::Ground g;
+    g.width = 4, g.height = 1, g.zoom = 10.0f;
+    g.cells.resize(4);
+    for (int x = 0; x < 4; ++x) {
+        g.cells[size_t(x)].top = 0;
+        for (int k = 0; k < 4; ++k) g.cells[size_t(x)].h[k] = x + (k & 1) > 2 ? 68.0f : 0.0f;
+    }
+    const std::vector<uint8_t> border = {0, 0, 1, 1};
+    const std::vector<float> with = own_ground::cornerNormals(g), n = own_ground::cornerNormals(g, &border);
+    CHECK_EQ(n.size(), with.size());
+    CHECK(with[2 * 3] > 0.9f);  // the last corner of the ground's own turned aside
+    CHECK(n[2 * 3] == 0.0f && n[2 * 3 + 1] == -1.0f && n[2 * 3 + 2] == 0.0f);
+    CHECK(n[3 * 3] == 0.0f && n[3 * 3 + 1] == -1.0f);
+    CHECK(n[1 * 3 + 1] == with[1 * 3 + 1]);
+}
+
 // 3.0.27-beta.47: the same light by a vertex's own normal, for the neighbours' ground and the land past the edges (up
 // to 990 000 vertices a map, the light's own part worked out once)
 TEST(own_ground_the_hills_light_by_a_vertexs_normal) {
@@ -829,6 +848,39 @@ TEST(own_ground_the_filler_keeps_the_games_dark_where_no_land_is_drawn) {
     // no file told (its ground not whole): the mean where nothing is known, as before
     s.note(-40.0f, -5.0f, 0xFF202020u, true);
     CHECK_EQ(channel(s.diffuseAt(20.0f, 0.0f)), 0x20);
+}
+
+// 3.0.27-beta.62 (F151, mjolnir_03's west edge: a soft dark line along the grass - the game lights the ground's first
+// corners with the black border's slope up to them in it): a corner a cell of the land owns whose two colours in the
+// file differ - the land's is what is drawn while the land past the edges is, the game's own while it is not; the
+// log's check by the game's
+TEST(own_ground_a_corner_the_game_lights_by_the_fillers_slope) {
+    own_ground::Shading s;
+    s.reset(8, 1, 10.0f);  // corner (i, j) at x = (i - 4) * 10, z = (j - 0.5) * 10
+    std::vector<uint32_t> game(18, 0xFFC0C0C0u), land(18, 0xFFC0C0C0u);
+    game[2] = game[11] = 0xFF606060u;
+    s.setFile(game, land);
+    const auto at = [&s](int i) { return s.diffuseAt(float(i - 4) * 10.0f, -5.0f); };
+    const auto note = [&s](int i, uint32_t c, bool own) { s.note(float(i - 4) * 10.0f, -5.0f, c, own); };
+    s.setLandShown(true);
+    std::vector<uint32_t> changed, dark;
+    bool meanMoved = false;
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK_EQ(at(2), 0xFFC0C0C0u);
+    note(2, 0xFF202020u, false);  // another cell's at a step: not its light
+    CHECK(!s.taken(-20.0f, -5.0f));
+    note(2, 0xFF606060u, true), note(3, 0xFFC0C0C0u, true);
+    CHECK(s.taken(-20.0f, -5.0f) && s.taken(-10.0f, -5.0f));
+    CHECK_EQ(at(2), 0xFFC0C0C0u);  // no dark line where the land goes on past it
+    s.takeChanged(changed, meanMoved, dark);
+    CHECK(changed.empty() && dark.empty() && !meanMoved);
+    CHECK(s.fileSeen() == 2 && s.fileAlike() == 2);
+    s.setLandShown(false);  // as the game draws it
+    CHECK_EQ(at(2), 0xFF606060u);
+    note(2, 0xFF505050u, true);  // the game's own, not the file's
+    CHECK_EQ(at(2), 0xFF505050u);
+    s.setLandShown(true);
+    CHECK_EQ(at(2), 0xFFC0C0C0u);
 }
 
 // 3.0.24-beta.78 (the owner: «есть какаято дымка - ее надо убрать», «вдали какието полосы»): the far land bent under
