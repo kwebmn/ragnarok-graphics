@@ -456,8 +456,8 @@ TEST(near_ring_the_bed_drawn_up_to_the_frame) {
 }
 
 // (F132; Umbala's lake in its corner: a dry line a cell wide along the map's edge and a straight ditch behind it, 42
-// cells long): on a map that is no sea's the land goes on past the frame - its cells keep their own height, the
-// lake's shore; laid down to the bed beside them they lay under the water
+// cells long): on a map that is no sea's the land goes on past the frame - its cells at the height of the lake's
+// shore, where the ground ends; laid down to the bed beside them they lay under the water
 TEST(near_ring_a_lakes_shore_at_the_frame) {
     // the lake in the north-east corner: x from 36 on, y from 40 on; land 40 over the water round it
     const auto height = [](int cx, int cy, int in) {
@@ -601,6 +601,109 @@ TEST(near_ring_heal_filler_lid_without_cracks) {
     CHECK(std::fabs(g.cells[at(5, 1)].h[0] - (-5.0f)) < 1e-4f);  // the next wave's: as the one before had it
     CHECK(std::fabs(g.cells[at(4, 1)].h[0] - (-5.0f)) < 1e-4f);  // by the real ground: its corners' mean, as before
     for (int j = 0; j < 4; ++j) CHECK(std::fabs(g.cells[at(3, j)].h[0] + 10.0f * float(j)) < 1e-4f);  // the real
+}
+
+// 3.0.27-beta.62 (F153; hu_fild03's north edge in the 3D view: a dark straight line along the snow - the slope up to
+// the edge, 14 a cell, went down again by half of that on the lid past it): a lid goes on level from the edge's own
+// corners, not from its source's mean - no crest, no ditch along the edge of a slope; at a band's corner too
+TEST(near_ring_heal_filler_level_past_a_slope) {
+    const auto at = [](int x, int y) { return size_t(y) * 8 + size_t(x); };
+    const auto slope = [](int x, int y) { return -15.0f * float(x) - 2.0f * float(y * y); };  // up is -y
+    gnd::Ground g = flat(8, 8, 0.0f, "grass.bmp", 200);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x)
+            for (int k = 0; k < 4; ++k) g.cells[at(x, y)].h[k] = slope(x + (k & 1), y + (k >> 1));
+    fillerOn(g, 6, 7, 0.0f);  // two columns along the east edge, a row along the north
+    for (int x = 0; x < 6; ++x) {
+        g.cells[at(x, 7)].top = g.cells[at(6, 0)].top;
+        for (float& v : g.cells[at(x, 7)].h) v = 0.0f;
+    }
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}), size_t(22));
+    float east = 0.0f, north = 0.0f;
+    for (int y = 0; y < 7; ++y)
+        for (int x = 6; x < 8; ++x)
+            for (int k = 0; k < 4; ++k)
+                east = std::max(east, std::fabs(g.cells[at(x, y)].h[k] - slope(6, y + (k >> 1))));
+    for (int x = 0; x < 6; ++x)
+        for (int k = 0; k < 4; ++k)
+            north = std::max(north, std::fabs(g.cells[at(x, 7)].h[k] - slope(x + (k & 1), 7)));
+    CHECK(east < 1e-3f);
+    CHECK(north < 1e-3f);
+    for (int k = 0; k < 4; ++k) CHECK(std::fabs(g.cells[at(7, 7)].h[k] - slope(6, 7)) < 1e-3f);
+}
+
+// 3.0.27-beta.62 (F153, odin_tem02's north: the sea's bed by the edge black by its surfaces' colour, its lids'
+// picture the bank's 16 cells off - with it came the bank's height, a black slab over the water): the heights by the
+// ground nearest, whatever its picture
+TEST(near_ring_heal_filler_as_high_as_the_ground_nearest) {
+    constexpr int kSide = 40, kBank = 20;
+    const auto at = [](int x, int y) { return size_t(y) * kSide + size_t(x); };
+    gnd::Ground g = flat(kSide, kSide, 0.0f, "sand.bmp", 200);
+    gnd::Surface black = g.surfaces[0];
+    black.color = 0xFF000000u;
+    g.surfaces.push_back(black);
+    for (int y = 0; y < kSide; ++y)
+        for (int x = 0; x < kSide; ++x) {
+            gnd::Cell& c = g.cells[at(x, y)];
+            if (x < kBank) c.top = 1;  // the bed
+            else
+                for (float& v : c.h) v = -48.0f;  // the bank
+        }
+    std::vector<uint8_t> healed;
+    CHECK(nearring::healFiller(g, outskirts::Options{}, &healed) > 0);
+    int off = 0, bare = 0;
+    for (int y = kSide - outskirts::kBlackEdge; y < kSide; ++y)
+        for (int x = 0; x < kBank - outskirts::kBlackEdge - 1; ++x) {
+            const gnd::Cell& c = g.cells[at(x, y)];
+            for (const float v : c.h) off += std::fabs(v) > 1e-3f ? 1 : 0;  // the bed goes on
+            bare += healed[at(x, y)] && c.top == 0 ? 0 : 1;                  // in the bank's picture
+        }
+    CHECK_EQ(off, 0);
+    CHECK_EQ(bare, 0);
+    const gnd::Cell& by = g.cells[at(kBank - 1, kSide - 1)];  // beside the bank its height
+    CHECK(std::fabs(by.h[1] + 48.0f) < 1e-3f && std::fabs(by.h[3] + 48.0f) < 1e-3f);
+}
+
+// ... and where two lands' lids meet the later one keeps to the corners of those laid before it: no crack between
+// them, one slope from the one land to the other
+TEST(near_ring_heal_filler_meets_from_two_sides) {
+    gnd::Ground g = flat(9, 1, 0.0f, "grass.bmp", 200);
+    for (int x = 6; x < 9; ++x)
+        for (float& v : g.cells[size_t(x)].h) v = -30.0f;
+    fillerOn(g, 3, 5, 0.0f);
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}), size_t(3));
+    float off = 0.0f;
+    for (int x = 3; x < 6; ++x)
+        for (int k = 0; k < 4; ++k)
+            off = std::max(off, std::fabs(g.cells[size_t(x)].h[k] - (x + (k & 1) > 4 ? -30.0f : 0.0f)));
+    CHECK(off < 1e-3f);
+}
+
+// ... and none goes down into a chasm beside it (outskirts::pitsOf: its floor far under the land): level with the
+// land over it, down to its floor along its own side alone
+TEST(near_ring_heal_filler_past_a_chasm) {
+    constexpr int kW = 12, kH = 6, kChasm = 6;
+    gnd::Ground g = flat(kW, kH, 0.0f, "rock.bmp", 200);
+    fillerOn(g, 0, kW - 1, 0.0f);
+    std::vector<uint8_t> pits(size_t(kW * kH), 0);
+    for (int y = 0; y < kH - 2; ++y)
+        for (int x = 0; x < kW; ++x) {
+            gnd::Cell& c = g.cells[size_t(y * kW + x)];
+            c.top = 0;
+            if (x < kChasm) continue;
+            pits[size_t(y * kW + x)] = 1;
+            for (float& v : c.h) v = 200.0f;  // up is -y
+        }
+    outskirts::Options o;
+    o.pits = &pits;
+    CHECK_EQ(nearring::healFiller(g, o), size_t(2 * kW));
+    for (int x = 0; x < kW; ++x) {
+        const gnd::Cell &by = g.cells[size_t((kH - 2) * kW + x)], &far = g.cells[size_t((kH - 1) * kW + x)];
+        const float left = x < kChasm ? 0.0f : x == kChasm ? 100.0f : 200.0f;
+        const float right = x + 1 < kChasm ? 0.0f : x + 1 == kChasm ? 100.0f : 200.0f;
+        CHECK(std::fabs(by.h[0] - left) < 1e-3f && std::fabs(by.h[1] - right) < 1e-3f);
+        for (const float v : {by.h[2], by.h[3], far.h[0], far.h[1], far.h[2], far.h[3]}) CHECK(std::fabs(v) < 1e-3f);
+    }
 }
 
 // 3.0.25-beta.30 (hugel's rim): a filler over the ground laid down to it - ours as a neighbour's (.73), the faces
