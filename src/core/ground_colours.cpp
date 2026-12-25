@@ -157,7 +157,7 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
     return c;
 }
 
-size_t mendWhiteEdge(gnd::Ground& g, std::vector<WhiteCell>* was) {
+size_t mendWhiteEdge(gnd::Ground& g, std::vector<GameCell>* was) {
     const int w = g.width, h = g.height;
     if (w < 3 || h < 3 || g.cells.size() != size_t(w) * size_t(h)) return 0;
     const auto topAt = [&](int x, int y) -> int32_t& { return g.cells[size_t(y) * size_t(w) + size_t(x)].top; };
@@ -208,15 +208,15 @@ size_t mendWhiteEdge(gnd::Ground& g, std::vector<WhiteCell>* was) {
     return changed;
 }
 
-void gameWhite(Corners& corners, const gnd::Ground& g, const terrain::Sun& sun, const std::vector<WhiteCell>& was) {
+void gameCells(Corners& corners, const gnd::Ground& g, const terrain::Sun& sun, const std::vector<GameCell>& was) {
     if (g.width <= 0) return;
-    for (const WhiteCell& white : was) {
-        const int x = int(white.cell % uint32_t(g.width)), y = int(white.cell / uint32_t(g.width));
+    for (const GameCell& its : was) {
+        const int x = int(its.cell % uint32_t(g.width)), y = int(its.cell / uint32_t(g.width));
         const size_t at = size_t(y) * size_t(g.width + 1) + size_t(x);
         if (y >= g.height || at >= corners.game.size()) continue;
         float into[3];
         normalOf(g, x, y, 0, 0.0f, into);
-        corners.game[at] = terrain::lit(white.color, sun, into);
+        corners.game[at] = terrain::lit(its.color, sun, into);
     }
 }
 
