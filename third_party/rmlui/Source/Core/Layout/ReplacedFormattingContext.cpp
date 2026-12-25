@@ -43,6 +43,13 @@ void ReplacedBox::Close()
 	element->OnLayout();
 }
 
+// uaRO Graphics 3.0.27-beta.67: a block picture as wide as it is to the box made as wide as its contents - it counted
+// for nothing, only its margins did (the reference's zoom buttons were strips); a part of that very box asks nothing
+float ReplacedBox::GetShrinkToFitWidth() const
+{
+	return element->GetComputedValues().width().type == Style::Width::Percentage ? 0.f : box.GetSize().x;
+}
+
 String ReplacedBox::DebugDumpTree(int depth) const
 {
 	return String(depth * 2, ' ') + "ReplacedBox";
