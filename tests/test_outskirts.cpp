@@ -810,6 +810,9 @@ TEST(outskirts_the_makers_filler_is_the_lands_own) {
     CHECK(outskirts::fillerTexture("BLACK.BMP") && outskirts::fillerTexture("folder\\Black.bmp"));
     CHECK(!outskirts::fillerTexture("a.bmp") && !outskirts::fillerTexture("black_stone.bmp"));
     CHECK(!outskirts::fillerTexture("") && !outskirts::fillerTexture("backside2.bmp"));
+    CHECK(outskirts::fillerTexture("folder/BackSide.BMP") && outskirts::fillerTexture("a\\b\\backside.bmp"));
+    CHECK(!outskirts::fillerTexture("nblack.bmp") && !outskirts::fillerTexture("folder\\xbackside.bmp"));
+    CHECK(!outskirts::fillerTexture("black.bmp\\a.bmp") && !outskirts::fillerTexture("lack.bmp"));
     gnd::Ground g = groundOf();
     g.textures.push_back("BACKSIDE.BMP");
     gnd::Surface filler = g.surfaces[0];
