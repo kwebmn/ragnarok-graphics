@@ -143,18 +143,21 @@ struct Maker {
     std::string dot(const Row& r) const {
         return r.dot ? "<span class=\"rdot\" style=\"background-color: " + hex(r.dot) + ";\"></span>" : std::string();
     }
+    // 3.0.27-beta.66 (TestHD 25.12, Sleipnir's page: two empty ovals): each label's word in an element of its own -
+    // RmlUi lays a bare one in a flex box at no width
     std::string tags(const Row& r) const {
         if (r.tags.empty()) return {};
+        const auto word = [](const std::string& w) { return "<span>" + escape(w) + "</span></span>"; };
         std::string s = "<div class=\"rtags\">";
         for (const std::string& t : r.tags) {
             if (t.rfind("el", 0) == 0 && t.find(':') != std::string::npos && t.find(':') > 2) {  // «elN:» an element's
                 const int e = std::atoi(t.c_str() + 2);
                 s += "<span class=\"rtag\"><span class=\"rdot\" style=\"background-color: " +
-                     hex(refpages::elementColour(e)) + ";\"></span>" + escape(t.substr(t.find(':') + 1)) + "</span>";
+                     hex(refpages::elementColour(e)) + ";\"></span>" + word(t.substr(t.find(':') + 1));
             } else if (t.rfind("gold:", 0) == 0) {
-                s += "<span class=\"rtag gold\">" + escape(t.substr(5)) + "</span>";
+                s += "<span class=\"rtag gold\">" + word(t.substr(5));
             } else {
-                s += "<span class=\"rtag\">" + escape(t) + "</span>";
+                s += "<span class=\"rtag\">" + word(t);
             }
         }
         return s + "</div>";
@@ -270,7 +273,8 @@ struct Maker {
                 break;
             }
             case Style::Tab:
-                o += open("span", i, r.gold ? "rwtab on" : "rwtab") + icon(r) + dot(r) + escape(r.left) +
+                o += open("span", i, r.gold ? "rwtab on" : "rwtab") + icon(r) + dot(r) + "<span>" + escape(r.left) +
+                     "</span>" +
                      (r.right.empty() ? "" : " <span class=\"rrt\">" + escape(r.right) + "</span>") + "</span>";
                 break;
             case Style::Tool: o += open("span", i, "rwtool") + icon(r) + escape(r.left) + "</span>"; break;

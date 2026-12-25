@@ -50,7 +50,7 @@ body { width: 400px; height: 200px; background-color: #f6f8fc; font-family: Plex
     const std::vector<uikit::uicheck::Word> bad = uikit::uicheck::problems(doc);
     CHECK_EQ(bad.size(), size_t(1));
     if (bad.size() == 1) CHECK(bad[0].text == "Invite" && bad[0].cut);
-    rmlhost::close(doc);
+    rmlhost::close(doc, true);
 }
 
 // 3.0.27-beta.6 (the laptop 15.12: «Reincarnated as a Slime» listed as cut - its box ends it with «…» on purpose): a

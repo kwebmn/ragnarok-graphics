@@ -673,3 +673,50 @@ TEST(uikit_reference_narrow_location_npcs_above_the_next_block) {
     }
     rmlhost::close(l.doc);
 }
+
+// 3.0.27-beta.66 (TestHD 25.12: two empty ovals beside every thing's picture; the monsters', the skills', the world
+// map's tabs the same): a page of each kind of row there is, its labels, notes, figures and pictures - no word of it
+// bare in a flex box (rmlhost::close tells), each label and tab as wide as its word and its sides
+TEST(uikit_reference_every_kind_of_row_says_its_words) {
+    refpages::Page p;
+    for (int s = 0; s <= int(Style::Facts); ++s) {
+        if (Style(s) == Style::MapView) continue;  // its own page (the test above)
+        Row r = row(Style(s), "Left words", refpages::Go::Item, 909);
+        r.right = "7", r.sub = "a line under it", r.icon = "item:909", r.dot = 0x40A0FF;
+        r.tags = {"el3:Fire 1", "gold:MVP", "Plant"};
+        r.cells = {{"35", "Weight", 0, false}, {"All", "Jobs", 0, true}};
+        p.rows.push_back(r);
+        r.icon = "ui:location", r.dot = 0, r.gold = true;
+        p.rows.push_back(r);
+    }
+    ur::Look look;
+    look.picture = [](const std::string&) { return std::string("pic:1:1"); };
+    ur::Model m;
+    m.body = ur::body(p, look);
+    const Loaded l = load(m);
+    CHECK_EQ(l.warnings, std::string());
+    size_t told = 0;
+    for (const char* kind : {".rtag", ".rwtab"}) {
+        Rml::ElementList found;
+        if (l.doc) l.doc->QuerySelectorAll(found, kind);
+        for (Rml::Element* e : found) {
+            Rml::String words;
+            Rml::Element* own = nullptr;  // the word's element
+            for (int i = 0; i < e->GetNumChildren(); ++i)
+                if (e->GetChild(i)->GetNumChildren() == 1 && !e->GetChild(i)->IsClassSet("rdot")) {
+                    own = e->GetChild(i);
+                    break;
+                }
+            if (own) own->GetInnerRML(words);
+            const Rml::Box& b = e->GetBox();
+            const float sides = b.GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Left) +
+                                b.GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Right);
+            const float word = own ? float(Rml::ElementUtilities::GetStringWidth(own, words)) : 0.0f;
+            CHECK(word > 10.0f);
+            CHECK(b.GetSize(Rml::BoxArea::Border).x >= sides + word - 1.0f);
+            ++told;
+        }
+    }
+    CHECK(told >= 8);  // two portraits' three labels, two tabs
+    rmlhost::close(l.doc);
+}

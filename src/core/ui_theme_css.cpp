@@ -2203,7 +2203,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rlv.t3 { color: #7d8597; }
 .rfw .rtags { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 8dp; }
 .rfw .rtag { display: flex; flex-direction: row; align-items: center; height: 24dp; padding: 0 10dp;
-    margin: 0 6dp 6dp 0; border-radius: 12dp; background-color: #ffffff0f; font-size: 12.5dp; color: #c9d1de; }
+    margin: 0 6dp 6dp 0; border-radius: 12dp; background-color: #ffffff0f; font-size: 12.5dp; color: #c9d1de;
+    white-space: nowrap; }
 .rfw .rtag.gold { background-color: #c0392b33; color: #ffb3a8; }
 .rfw .rdot { display: block; flex: none; width: 9dp; height: 9dp; margin-right: 7dp; border-radius: 5dp; }
 .rfw .rtiles { display: flex; flex-direction: row; flex-wrap: wrap; margin: 4dp 0 14dp 0; }
@@ -2303,7 +2304,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rgc.heal { color: #ff9b9b; }
 .rfw .rwbar { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 10dp; }
 .rfw .rwtab { display: flex; flex-direction: row; align-items: center; height: 30dp; padding: 0 12dp; margin-right: 6dp;
-    border-radius: 8dp; background-color: #ffffff0f; color: #c9d1de; }
+    border-radius: 8dp; background-color: #ffffff0f; color: #c9d1de; white-space: nowrap; }
 .rfw .rwtab.on { background-color: #e6cb8a26; color: #e6cb8a; font-weight: bold; }
 .rfw .rwtab .ri { width: 18dp; height: 18dp; margin-right: 6dp; }
 .rfw .rwtool { display: block; height: 30dp; margin-left: 6dp; border-radius: 8dp; background-color: #ffffff0f; }
