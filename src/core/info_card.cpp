@@ -425,4 +425,6 @@ std::string withLabels(const std::string& line, const std::map<std::string, std:
     return out;
 }
 
+int referenceItem(const std::string& number, bool identified) { return identified ? std::atoi(number.c_str()) : 0; }
+
 }  // namespace uagfx::infocard
