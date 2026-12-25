@@ -125,6 +125,24 @@ TEST(report_upload_takes_the_64_bit_renderers_death_for_a_bad_end) {
     CHECK(reasonOfLog(opened + closed).empty());
 }
 
+// 3.0.27-beta.65 (R-J4858J and three more of the same second: a player's four windows ended at once, their logs cut
+// short with no word of a fault): ended from outside - the Task Manager's code 1, Windows shutting down - is no crash;
+// a game that fell, stood still or lost its renderer before is told as it was
+TEST(report_upload_a_game_ended_from_outside_is_no_crash) {
+    const std::string opened = "x DirectDrawCreateEx = 0x00000000 (uaRO renderer)\nframes\n";
+    CHECK_EQ(reasonOfEnd(opened, 1), std::string());
+    CHECK_EQ(reasonOfEnd(opened, 0x40010004u), std::string());
+    CHECK_EQ(reasonOfEnd(opened, 0), std::string("crash"));
+    CHECK_EQ(reasonOfEnd(opened, 0xC0000005u), std::string("crash"));
+    CHECK_EQ(reasonOfEnd(opened + "ERROR crash: exception 0xc0000005 at x\n", 1), std::string("crash"));
+    CHECK_EQ(reasonOfEnd(opened + "ERROR hang: the game's thread has not moved for 10 s\n", 1), std::string("hang"));
+    CHECK_EQ(reasonOfEnd(opened + "ERROR the 64-bit renderer is gone (exit code 0x1); the picture stops here\n", 1),
+             std::string("crash"));
+    CHECK_EQ(reasonOfEnd("ERROR the uaRO renderer could not start (no adapter): falling back", 1),
+             std::string("start-failed"));
+    CHECK_EQ(reasonOfEnd(opened + "INFO  DirectDraw released, renderer closed\n", 1), std::string());
+}
+
 TEST(report_upload_tells_the_api_from_the_log) {
     CHECK(apiOfLog("INFO  Direct3D 11 renderer on NVIDIA\n") == "d3d11");
     CHECK(apiOfLog("Direct3D 11 renderer on A\nDirect3D 12 renderer on A\n") == "d3d12");  // the last start
