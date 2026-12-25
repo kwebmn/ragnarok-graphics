@@ -29,6 +29,7 @@
 #include "win/window_shadow.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::menuwin {
@@ -265,7 +266,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     }
     s.show.hover = -1;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::cursorIn(winstack::Win::Menu, cx, cy)) {
         const int row = mw::buttonAt(s.layout, float(cx) * float(k) - float(s.layout.x),
                                      float(cy) * float(k) - float(s.layout.y));
         if (row >= 0) s.show.hover = row;

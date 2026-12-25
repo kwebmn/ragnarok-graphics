@@ -25,6 +25,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_live.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::commandwin {
@@ -250,7 +251,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hover = s.show.hoverTab = -1;
     s.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::cursorIn(winstack::Win::Commands, cx, cy)) {
         const cc::Hit h = cc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                       float(cy) * float(k) - float(s.layout.y));
         if (h.part == cc::Part::Row && h.index < int(shownList(s).size())) s.show.hover = h.index;

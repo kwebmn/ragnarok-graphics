@@ -23,6 +23,7 @@
 #include "win/window_shadow.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::partysetupwin {
@@ -188,7 +189,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverRow = s.show.hoverChoice = -1;
     s.show.hoverPart = 0;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::cursorIn(winstack::Win::PartySetup, cx, cy)) {
         const ps::Hit h = ps::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                       float(cy) * float(k) - float(s.layout.y));
         s.show.hoverRow = h.row;

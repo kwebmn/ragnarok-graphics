@@ -216,6 +216,20 @@ Layout layout(const std::vector<Part>& parts, int centreX, int bottom, float sca
     return L;
 }
 
+void standClear(Layout& L, const std::vector<winstack::Box>& windows) {
+    const int gap = int(std::lround(8 * L.s));
+    for (int y = L.y; y >= 0;) {
+        const auto on = std::find_if(windows.begin(), windows.end(), [&](const winstack::Box& b) {
+            return b.x < L.x + L.w && L.x < b.x + b.w && b.y < y + L.h && y < b.y + b.h;
+        });
+        if (on == windows.end()) {
+            L.y = y;
+            return;
+        }
+        y = on->y - gap - L.h;
+    }
+}
+
 std::vector<Words> words(const Layout& L, const std::vector<Part>& parts) {
     std::vector<Words> out;
     const float s = L.s;

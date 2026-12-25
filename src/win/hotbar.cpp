@@ -19,6 +19,7 @@
 #include "core/char_status.hpp"
 #include "core/hotbar_bars.hpp"
 #include "core/hotbar_panel.hpp"
+#include "core/hover_tip.hpp"
 #include "core/skill_area.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
@@ -52,6 +53,7 @@
 #include "win/ui_cost.hpp"
 #include "win/uaui.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/ui_icons.hpp"
@@ -106,7 +108,6 @@ constexpr ULONGLONG kUnseenUpMs = 250;  // the button up this long with no messa
 constexpr uint32_t kSkills = kSession + 0x2D8, kSkillId = 0xC, kSkillLevel = 0x14, kSkillSp = 0x18;
 constexpr uint32_t kBarIds = 0x64, kBarIsSkill = 0xD0;
 constexpr uint32_t kModeClass = 0x69F388, kWaitState = 0x3C4, kWaitSkill = 0x3C8, kChatTyping = 0x772D58;
-constexpr ULONGLONG kTipMs = 400;  // the concept's: a tip after 0.4 s
 constexpr ULONGLONG kReadMs = 150, kPressMs = 160;
 constexpr size_t kMostNodes = 1024;
 constexpr ULONGLONG kAsideMs = 1500;  // 3.0.11-beta.117: a window over its place this long moves it aside
@@ -182,8 +183,8 @@ struct State {
     int sp = -1, waiting = 0;       // the SP there (-1 unknown), the skill the game waits a target for
     std::string map;                // the map's code, its flags the reference's
     std::vector<std::string> flags;
-    ULONGLONG hoverSince = 0;
-    int lastHover = -1;
+    HoverTip tip;        // the cell pointed at - its tip (the concept's: after 0.4 s)
+    bool tipOn = false;  // this frame
     bool pricesTold = false;
     int waitsTold = 0, barredTold = 0;
     std::string barred;  // the cells «не тут» last logged
@@ -243,7 +244,7 @@ struct State {
     // a cell's icon; the own cells of the character's profile (uaro-graphics\hotbar-own.txt) and whose; the learned
     // skills' ids by their AEGIS names (an own cell's skill); the gear sets' chips ([interface] hotbar_sets)
     std::array<More, hb::kMore> more;
-    int hoverBar = -1, lastHoverBar = -1, pressedBar = 0, liftBar = 0;
+    int hoverBar = -1, pressedBar = 0, liftBar = 0;
     hb::Owns owns;
     bool ownsRead = false;
     hb::Own own;
@@ -1730,6 +1731,9 @@ std::string cellsKey(const std::vector<hb::Cell>& cells, const hb::Show& show) {
     return key;
 }
 
+// 3.0.27-beta.67: a cell of any of the bars by one number (HoverTip), -1 for none
+int tipCell(int bar, int cell) { return cell < 0 ? -1 : bar * hb::kAllSlots + cell; }
+
 // Their pictures (each its own uaUI document, the hotbar's markup): the cell under the cursor, pressed, lifted, the
 // one a lifted icon is over; their tips outside them
 void moreShow(State& s, const hb::Show& main, ULONGLONG now) {
@@ -1741,7 +1745,7 @@ void moreShow(State& s, const hb::Show& main, ULONGLONG now) {
         hb::Show show;
         show.hover = dragging || s.hoverBar != bar ? -1 : s.hover;
         show.pressed = now < s.pressedUntil && s.pressedBar == bar ? s.pressed : -1;
-        show.tip = !dragging && s.hoverBar == bar && s.hover >= 0 && now - s.hoverSince >= kTipMs;
+        show.tip = s.tipOn && s.hoverBar == bar;
         show.lifted = dragging && s.liftBar == bar ? s.lift.cell : -1;
         show.over = dragging && s.hoverBar == bar ? s.hover : -1;
         show.pad = main.pad;
@@ -1953,7 +1957,7 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
     s.hover = s.hoverBar = s.hoverSet = -1;
     s.hoverToggle = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::hudCursor(cx, cy)) {
         const Under u = underOf(s, float(cx) * float(k), float(cy) * float(k));  // 3.0.27-beta.15: any of the bars
         if (u.hit.part == hb::Part::Cell) {
             s.hover = u.hit.cell;
@@ -1965,15 +1969,11 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
     liftStep(s, now);  // 3.0.11-beta.147: a press on a cell's icon - lifted, let go unseen
     const bool dragging = s.lift.dragging;
     liftPaint(s);
-    if (s.hover != s.lastHover || s.hoverBar != s.lastHoverBar) {
-        s.lastHover = s.hover;
-        s.lastHoverBar = s.hoverBar;
-        s.hoverSince = now;
-    }
+    s.tipOn = s.tip.frame(tipCell(s.hoverBar, s.hover), now) && !dragging;
     hb::Show show;
     show.hover = dragging || s.hoverBar != 0 ? -1 : s.hover;
     show.pressed = now < s.pressedUntil && s.pressedBar == 0 ? s.pressed : -1;
-    show.tip = !dragging && s.hoverBar == 0 && s.hover >= 0 && now - s.hoverSince >= kTipMs;
+    show.tip = s.tipOn && s.hoverBar == 0;
     show.hoverToggle = s.hoverToggle && !dragging;
     show.lifted = dragging && s.liftBar == 0 ? s.lift.cell : -1;  // 3.0.11-beta.147: its cell faded, the one under it
     show.over = dragging && s.hoverBar == 0 ? s.hover : -1;     // outlined
@@ -2200,6 +2200,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         equipwin::setClick(h.cell, true);
     } else if (m == WM_RBUTTONDOWN && filled) {  // 3.0.11-beta.147: its card, the game's own
         const bool shownCard = cardSlot(s, slotAt(s, u.bar, h.cell));
+        if (shownCard) s.tip.opened(tipCell(u.bar, h.cell));  // 3.0.27-beta.67: no tip under its card
         if (s.cardsTold++ < 10)
             LOG_INFO("hotbar: the cell %s (%s) right-clicked - %s", keyOf(s, h.cell, u.bar).c_str(),
                      nameOf(s, h.cell, u.bar),

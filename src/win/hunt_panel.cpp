@@ -28,6 +28,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_cost.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::huntwin {
@@ -255,7 +256,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.reset = panel::Box{float(s.w) - (kPad + 48) * scale, kPad * scale, 22 * scale, 20 * scale};
     s.hoverReset = s.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::hudCursor(cx, cy)) {
         const float px = float(cx) * float(k) - float(s.x), py = float(cy) * float(k) - float(s.y);
         s.hoverReset = s.reset.contains(px, py);
         s.hoverClose = s.close.contains(px, py);

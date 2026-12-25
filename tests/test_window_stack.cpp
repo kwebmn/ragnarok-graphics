@@ -77,6 +77,22 @@ TEST(window_stack_covers_a_point) {
     CHECK(!winstack::covers({}, 492, 268));
 }
 
+// 3.0.27-beta.67 (the MCP check of .66: «Drag choose the words» over «Довідник» lying on the chat): the windows over
+// one, the top first - it is not pointed at where they lie; none over the top one and over one not open
+TEST(window_stack_those_over_a_window) {
+    winstack::Stack s;
+    s.see(Win::Items, true);
+    s.see(Win::Skills, true);
+    s.see(Win::ItemCard, true);
+    CHECK(s.above(Win::Items) == std::vector<Win>({Win::ItemCard, Win::Skills}));
+    CHECK(s.above(Win::Skills) == std::vector<Win>({Win::ItemCard}));
+    CHECK(s.above(Win::ItemCard).empty());
+    CHECK(s.above(Win::Shop).empty());
+    s.raise(Win::Items);
+    CHECK(s.above(Win::Items).empty());
+    CHECK(s.above(Win::Skills) == std::vector<Win>({Win::Items, Win::ItemCard}));
+}
+
 // 3.0.24-beta.56 (the owner's «давай», item 6: the keyboard concept's window switch - Ctrl+Tab the chat's channels):
 // Alt+` the open windows' round - the bottom one raised each press (the keys' frame goes to the top), all of them in
 // turn; one window or none: nothing to switch

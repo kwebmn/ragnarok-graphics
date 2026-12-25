@@ -10,6 +10,7 @@
 #include "core/key_hints.hpp"
 #include "core/live_config.hpp"
 #include "core/settings/schema.hpp"
+#include "core/window_stack.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -365,4 +366,33 @@ TEST(key_hints_a_right_click_puts_a_party_frame_out) {
     CHECK_EQ(std::string(kh::keyOf(Moment::PartyFrames)), std::string("party_frames"));
     CHECK_EQ(kh::capOf(Moment::PartyFrames), 8000u);
     CHECK(int(Moment::PartyFrames) < int(Moment::Sleigh));  // the sleigh's line after all the others
+}
+
+// 3.0.27-beta.67 (the MCP check of .66: the bag's «Shift+click» line lay on the bag's own weight line): a window lying
+// on the line's place - the line right over that window; a free place, or no room over it - where it always stands
+TEST(key_hints_the_line_stands_clear_of_the_windows) {
+    using uagfx::winstack::Box;
+    const std::vector<kh::Part> parts = {{"Shift+click", "into the chat's line"}};
+    const kh::Layout usual = kh::layout(parts, 960, 976, 1.0f);
+    const auto placed = [&](const std::vector<Box>& windows) {
+        kh::Layout L = usual;
+        kh::standClear(L, windows);
+        CHECK(L.x == usual.x && L.w == usual.w && L.h == usual.h);
+        return L.y;
+    };
+    CHECK_EQ(usual.y, 938);
+    CHECK_EQ(placed({}), 938);
+    // left of it, right of it, over it
+    CHECK_EQ(placed({Box{100, 100, 400, 850}, Box{1300, 100, 400, 850}, Box{900, 200, 300, 700}}), 938);
+    CHECK_EQ(placed({Box{900, 200, 300, 738}}), 938);                           // touching it
+    CHECK_EQ(placed({Box{900, 200, 300, 739}}), 200 - 8 - 38);                  // a pixel on it
+    // over the first another lies: over them both
+    CHECK_EQ(placed({Box{900, 300, 300, 700}, Box{800, 150, 300, 120}}), 150 - 8 - 38);
+    CHECK_EQ(placed({Box{800, 150, 300, 120}, Box{900, 300, 300, 700}}), 150 - 8 - 38);
+    CHECK_EQ(placed({Box{900, 300, 300, 700}, Box{800, 150, 300, 100}}), 300 - 8 - 38);  // room between the two
+    CHECK_EQ(placed({Box{900, 45, 300, 1000}}), 938);                                    // no room over it
+    CHECK_EQ(placed({Box{900, 46, 300, 1000}}), 0);
+    kh::Layout big = kh::layout(parts, 960, 976, 2.0f);  // the gap grows with it
+    kh::standClear(big, {Box{900, 500, 300, 500}});
+    CHECK_EQ(big.y, 500 - 16 - 76);
 }

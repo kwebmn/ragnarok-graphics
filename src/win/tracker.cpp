@@ -29,6 +29,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_cost.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::trackerwin {
@@ -333,7 +334,7 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     tk::Hit hover;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy))
+    if (windowstack::hudCursor(cx, cy))
         hover = tk::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                             float(cy) * float(k) - float(s.layout.y));
     s.hover = hover;

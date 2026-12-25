@@ -35,6 +35,7 @@
 #include "win/uaui.hpp"
 #include "win/updates_hook.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::buffcolumn {
@@ -672,7 +673,7 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, double k, int targ
                      panelLook == bp::Look::Row ? "rows" : "columns", s.layout.slots.size(), s.entries.size(),
                      s.layout.hidden, buffsOverflowToken(s.overflow));
     }
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::hudCursor(cx, cy)) {
         const bp::Hit h = bp::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                       float(cy) * float(k) - float(s.layout.y));
         if (h.part == bp::Part::Icon) hover = h.slot;

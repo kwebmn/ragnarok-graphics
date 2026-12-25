@@ -26,6 +26,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_live.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::roomwin {
@@ -325,7 +326,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     }
     s.show = rc::Show{};
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy))
+    if (windowstack::cursorIn(winstack::Win::Room, cx, cy))
         s.show.hover = rc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                    float(cy) * float(k) - float(s.layout.y));
     const rc::Card& c = s.card;

@@ -25,6 +25,7 @@
 #include "win/window_shadow.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::whisperwin {
@@ -232,7 +233,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetW = targetWidth;
     s.targetH = targetHeight;
     int cx = 0, cy = 0;
-    const bool cursor = readHoverCursor(cx, cy);
+    const bool cursor = windowstack::cursorIn(winstack::Win::Whispers, cx, cy);
     bool covered = false;  // the hover only on the topmost card under the cursor
     for (size_t i = s.cards.size(); i-- > 0;) {
         One& o = s.cards[i];

@@ -14,6 +14,7 @@
 #include "core/card_names.hpp"
 #include "core/game_edit.hpp"
 #include "core/hotbar_panel.hpp"
+#include "core/hover_tip.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
 #include "core/item_packets.hpp"
@@ -76,7 +77,7 @@ constexpr int kBagDragMsg = 0x11;
 constexpr uint32_t kSession = 0x771148, kMine = kSession + 0x1290, kTheirs = kSession + 0x1560, kInfoStride = 0x48;
 constexpr uint32_t kMineZeny = kSession + 0x1830, kTheirZeny = kSession + 0x1834, kZenyNow = 0x772038;
 constexpr size_t kInfoSize = 0x48;
-constexpr ULONGLONG kReadMs = 200, kBlinkMs = 530, kTipMs = 400;
+constexpr ULONGLONG kReadMs = 200, kBlinkMs = 530;
 constexpr size_t kMostDigits = 10;
 
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
@@ -92,8 +93,7 @@ struct State {
     bool sheetShown = false;
     WindowShadow shadow;
     WindowEdge edge;
-    int tipOf = -1;
-    ULONGLONG tipSince = 0;
+    HoverTip tip;  // the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false, bagAsked = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
@@ -424,18 +424,14 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverButton = -1;
     s.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy) && !s.moving) {
+    if (windowstack::cursorIn(winstack::Win::Trade, cx, cy) && !s.moving) {
         const float lx = float(cx) * float(k) - float(s.layout.x), ly = float(cy) * float(k) - float(s.layout.y);
         const tw::Hit h = tw::hitTest(s.layout, lx, ly);
         if (h.part == tw::Part::Cell) s.show.hover = h.index;
         if (h.part == tw::Part::Button) s.show.hoverButton = h.index;
         s.show.hoverClose = h.part == tw::Part::Close;
     }
-    if (s.show.hover != s.tipOf) {
-        s.tipOf = s.show.hover;
-        s.tipSince = now;
-    }
-    s.show.tip = s.show.hover >= 0 && now - s.tipSince >= kTipMs;
+    s.show.tip = s.tip.frame(s.show.hover, now);
     s.padNow = uapad::runtime::navLook().shown;
     s.show.dropping = windrag::now().kind == windrag::Kind::Item;
     if (s.padNow) {
@@ -558,6 +554,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     result = 0;
     if (m == WM_RBUTTONDOWN && h.part == tw::Part::Cell) {
         const bool shownCard = card(h.index);
+        if (shownCard) s.tip.opened(h.index);  // 3.0.27-beta.67: no tip under its card
         if (s.told++ < 30) LOG_INFO("trade: cell %d's card %s", h.index, shownCard ? "asked" : "not shown");
         return true;
     }

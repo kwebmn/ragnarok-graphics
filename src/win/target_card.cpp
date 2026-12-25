@@ -40,6 +40,7 @@
 #include "win/ui_cost.hpp"
 #include "win/uaui.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/ui_icons.hpp"
 
@@ -675,7 +676,7 @@ void frame(HWND game, bool on, bool padHints, bool whom, bool bossFrame, unsigne
     s.layout = L;
     int cx = 0, cy = 0;
     bool hover = false, hoverBook = false;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::hudCursor(cx, cy)) {
         const tc::Part p =
             tc::hitTest(s.layout, float(cx) * kk - float(s.layout.x), float(cy) * kk - float(s.layout.y));
         hover = p != tc::Part::None;

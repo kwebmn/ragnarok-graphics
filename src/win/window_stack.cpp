@@ -641,13 +641,26 @@ static void sizingFrame(State& s, int targetWidth, int targetHeight, double k) {
     gripDoc(z.hot ? &z.hotBox : nullptr, k);
 }
 
-bool covers(int x, int y) {
+static std::vector<winstack::Box> boxesOf(const std::vector<Win>& windows) {
     std::vector<winstack::Box> open;
-    for (const Win w : state().stack.topDown()) {
+    for (const Win w : windows) {
         winstack::Box b{};
         if (shown(w) && boxOf(w, b)) open.push_back(b);
     }
-    return winstack::covers(open, x, y);
+    return open;
+}
+
+std::vector<winstack::Box> boxes() { return boxesOf(state().stack.topDown()); }
+
+bool covers(int x, int y) { return winstack::covers(boxes(), x, y); }
+
+bool hudCursor(int& x, int& y) {  // 3.0.27-beta.67
+    return readHoverCursor(x, y) && !covers(int(x * sizing().k), int(y * sizing().k));
+}
+
+bool cursorIn(winstack::Win w, int& x, int& y) {
+    return readHoverCursor(x, y) &&
+           !winstack::covers(boxesOf(state().stack.above(w)), int(x * sizing().k), int(y * sizing().k));
 }
 
 json::Value describe() {
