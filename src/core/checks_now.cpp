@@ -8,6 +8,40 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.64 (F157): past a map's edge its last cells over again in rows, squares of another ground
+        {"ground_as_laid_27b64", "3.0.27-beta.64", "view3d.near_maps",
+         {"The ground past your map's edge lies naturally",
+          "Земля за краєм карти лежить природно",
+          "Земля за краем карты лежит естественно"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp hugel 40 147, Ctrl+Shift+C (the free camera), Space to "
+          "fly up, look west: the green meadow passes softly into the yellow grass (they met in a hard line, and the "
+          "grass lay in rows). @warp moc_fild20 186 14, up, look south: even sand (stripes and a dark red rectangle "
+          "lay across it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp hugel 40 147, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на захід: зелений луг м'яко переходить у жовту траву (вони сходилися різкою лінією, а "
+          "трава лежала рядами). @warp moc_fild20 186 14, угору, подивіться на південь: рівний пісок (упоперек "
+          "лежали смуги й темно-червоний прямокутник).",
+          "3D-режим, «Соседние карты рядом» включены. @warp hugel 40 147, Ctrl+Shift+C (свободная камера), пробелом "
+          "вверх, посмотрите на запад: зелёный луг мягко переходит в жёлтую траву (они сходились резкой линией, а "
+          "трава лежала рядами). @warp moc_fild20 186 14, вверх, посмотрите на юг: ровный песок (поперёк лежали "
+          "полосы и тёмно-красный прямоугольник)."}},
+        // 3.0.27-beta.64 (F157): a cliff's rock ended with the map, its slope went on under the lawn
+        {"cliffs_go_on_27b64", "3.0.27-beta.64", "view3d.near_maps",
+         {"Cliffs no longer break off at the map's edge",
+          "Скелі не обриваються на краю карти",
+          "Скалы не обрываются на краю карты"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp cmd_fild01 220 23, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look south: rock on the slopes along the path (past the map's edge nothing but grass in "
+          "rows lay on them). @warp louyang 22 275, up, look west: rock on the slopes on the left and on the right "
+          "(yellow squares lay on it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp cmd_fild01 220 23, Ctrl+Shift+C (вільна камера), "
+          "пробілом угору, подивіться на південь: на схилах уздовж стежки скеля (за краєм карти на них лежала сама "
+          "трава рядами). @warp louyang 22 275, угору, подивіться на захід: на схилах ліворуч і праворуч скеля (на "
+          "ній лежали жовті квадрати).",
+          "3D-режим, «Соседние карты рядом» включены. @warp cmd_fild01 220 23, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на юг: на склонах вдоль тропы скала (за краем карты на них лежала одна трава "
+          "рядами). @warp louyang 22 275, вверх, посмотрите на запад: на склонах слева и справа скала (на ней "
+          "лежали жёлтые квадраты)."}},
         // 3.0.27-beta.63 (F155): the coasts of the land past the maps ran dead straight along the maps' edges
         {"coasts_wind_27b63", "3.0.27-beta.63", "view3d.near_maps",
          {"Coasts past the maps in capes and bays",
