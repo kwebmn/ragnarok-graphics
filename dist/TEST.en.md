@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.67 — what's new · 2026-12-25
+
+- 3D view: the land that goes on past the neighbouring maps no longer runs to the horizon in even rows and squares of one picture: lawns, sand and forest floor lie in natural patches. It is seen best at the west edge of `gef_fild14`, looking west and south, and at `pay_arche`, looking west.
+- The world map in the reference (Ctrl+F): the zoom buttons over the map are whole again, they had shrunk to narrow strips.
+- Equipment (Alt+Q): the pictures of a saved set's things stand side by side, they lay in one pile.
+- Hints no longer show through an open window: where a window covers the chat, the skill bar, the minimap or another window, their tips and key hints stay silent.
+- A thing's tip no longer sticks out from under the card you have just opened with a right click, and the line of keys at the bottom of the screen moves above a window that lies in its place.
+
 # uaRO Graphics 3.0.27-beta.66 — what's new · 2026-12-25
 
 - The reference (Ctrl+F): the labels beside the picture — an item's kind, a monster's level, element and MVP mark — show their words again. They were empty ovals on every page, and so were the tabs over the world map.
