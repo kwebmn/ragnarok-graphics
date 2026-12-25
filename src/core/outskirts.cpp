@@ -10,6 +10,7 @@
 #include <queue>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -3147,12 +3148,18 @@ std::string fileOf(const std::string& name) {  // a picture's file without its f
     for (char& c : file) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
     return file;
 }
+
+// whether fileOf(name) is `file`, told without a copy: asked a cell at a time, those took a tenth of a map's loading
+bool fileIs(const std::string& name, std::string_view file) {
+    if (name.size() < file.size()) return false;
+    const size_t from = name.size() - file.size();
+    if (from > 0 && name[from - 1] != '\\' && name[from - 1] != '/') return false;
+    return std::equal(file.begin(), file.end(), name.begin() + std::ptrdiff_t(from),
+                      [](char small, char c) { return (c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c) == small; });
+}
 }  // namespace
 
-bool fillerTexture(const std::string& name) {
-    const std::string file = fileOf(name);
-    return file == "backside.bmp" || file == "black.bmp";
-}
+bool fillerTexture(const std::string& name) { return fileIs(name, "backside.bmp") || fileIs(name, "black.bmp"); }
 
 size_t nameFiller(gnd::Ground& g) {
     std::vector<uint8_t> dungeon(g.textures.size(), 0);
