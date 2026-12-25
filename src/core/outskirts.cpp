@@ -2998,6 +2998,23 @@ bool fillerTexture(const std::string& name) {
     return file == "backside.bmp" || file == "black.bmp";
 }
 
+size_t nameFiller(gnd::Ground& g) {
+    std::vector<uint8_t> dungeon(g.textures.size(), 0);
+    int filler = -1;
+    for (size_t t = 0; t < g.textures.size(); ++t) {
+        dungeon[t] = fileOf(g.textures[t]) == "gp-lostdun_g03.bmp" ? 1 : 0;
+        if (filler < 0 && fillerTexture(g.textures[t])) filler = int(t);
+    }
+    size_t changed = 0;
+    for (gnd::Surface& s : g.surfaces) {
+        if (s.texture < 0 || size_t(s.texture) >= dungeon.size() || !dungeon[size_t(s.texture)]) continue;
+        if (*std::min_element(s.u, s.u + 4) < kBlackQuarter || *std::min_element(s.v, s.v + 4) < kBlackQuarter) continue;
+        if (filler < 0) filler = int(g.textures.size()), g.textures.push_back("BACKSIDE.BMP");
+        s.texture = int16_t(filler), ++changed;
+    }
+    return changed;
+}
+
 bool builtTexture(const std::string& name) {
     static const char* const kBuilt[] = {
         "prt_\xB5\xB5\xBD\xC3",                                  // Prontera's streets

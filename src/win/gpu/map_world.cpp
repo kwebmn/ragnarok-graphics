@@ -1032,6 +1032,7 @@ void MapWorld::loop() {
                                 if (!readGame("data\\" + n.map + ".gnd", nb) ||
                                     !gnd::parse(nb.data(), nb.size(), nm.g, nwhy))
                                     continue;  // its files not here: the outskirts on that side
+                                outskirts::nameFiller(nm.g);  // 3.0.27-beta.63
                                 nm.light = nearring::lightsOf(nm.g);
                                 nm.world = readGame("data\\" + n.map + ".rsw", nb) &&
                                            rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
@@ -1267,6 +1268,7 @@ void MapWorld::loop() {
                                 if (!readGame("data\\" + n.map + ".gnd", fb) ||
                                     !gnd::parse(fb.data(), fb.size(), fm.g, fwhy))
                                     continue;
+                                outskirts::nameFiller(fm.g);  // 3.0.27-beta.63
                                 fm.world = readGame("data\\" + n.map + ".rsw", fb) &&
                                            rsw::parse(fb.data(), fb.size(), fm.w, fwhy);
                                 outskirts::Options farFiller;
