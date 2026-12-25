@@ -87,6 +87,16 @@ bool utf8(const std::string& s) {
     return true;
 }
 
+// A word of the game's file names in its own bytes (cp949) that reads as UTF-8 too: 풀, grass, is Ǯ (.68). Of UTF-8's
+// letters of two bytes only those of leads C6-C8 are Korean there and in no language of the windows
+bool gamesOwn(const std::string& utf8) {
+    for (size_t i = 0; i < utf8.size(); i += 2) {
+        const auto b = static_cast<unsigned char>(utf8[i]);
+        if (b < 0xC6 || b > 0xC8 || static_cast<unsigned char>(utf8[i + 1]) < 0xA1) return false;
+    }
+    return true;
+}
+
 // The first letter the font has not, as itself ("" none); the code's own marks no window shows - the control
 // letters (a separator's \x01), the byte order mark, the Korean of the game's file names - are not counted
 std::string missing(const std::string& utf8) {
@@ -196,7 +206,7 @@ TEST(code_words_letters_are_the_fonts) {
     std::string bad;
     for (const std::string& f : sourcesIn({"src/win", "src/uikit", "src/core"}))
         for (const std::string& s : literals(readAll(f))) {
-            if (!utf8(s)) continue;
+            if (!utf8(s) || gamesOwn(s)) continue;
             const std::string m = missing(s);
             if (!m.empty()) bad += f.substr(f.rfind('/') + 1) + ": " + m + " in «" + s.substr(0, 50) + "»\n";
         }

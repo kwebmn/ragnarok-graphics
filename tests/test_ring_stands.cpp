@@ -507,6 +507,25 @@ TEST(ring_stands_rails_along_themselves) {
     for (const ringstands::Change& c : d) CHECK(std::fabs(c.lean[0] - 0.4f) < 0.01f && std::fabs(c.lean[1]) < 1e-4f);
 }
 
+// 3.0.27-beta.68 (ein_fild04, the mine's rails 1.3 over their arches): rails and the post under them are one, up to 6
+// apart; no more where the post stands beside them, nor leaves so near, over it or under them
+TEST(ring_stands_rails_with_the_post_under_them) {
+    rsm::Model rails, post;
+    deck(rails, -20, -5, 20, 5, 0, -2);
+    box(post, -3, -3, 3, 3, 0, -40);
+    for (int which = 0; which < 6; ++which) {
+        Town t;
+        t.put(rails, 10.0f, which == 1 ? -47.0f : which == 2 ? -45.5f : -43.0f, which == 3 ? kLeaves : kRails);
+        t.put(post, 8.5f, 0.0f, which == 5 ? kLeaves : "");
+        if (which == 4) t.models[1].pos[2] += 7.0f;
+        t.lower(8, 8, 20.0f, 20.0f);  // the ground under the post
+        const std::vector<ringstands::Change> d = t.moved();
+        CHECK(near(d[1].down, 20.0f));
+        const bool one = which == 0 || which == 2;
+        CHECK(one ? t.apart(d, 0, 1, 8.5f) < 1.0f : t.apart(d, 0, 1, 8.5f) > 15.0f);
+    }
+}
+
 // an arch of two halves over a road (Glast Heim's from gef_fild08), its feet on walls laid down by 12, the gate's
 // leaves by them on the road risen by 15: it stays an arch, no peak of two halves that lean on one another
 TEST(ring_stands_an_arch_of_two_halves) {

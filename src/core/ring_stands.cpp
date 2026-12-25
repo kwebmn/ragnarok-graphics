@@ -6,7 +6,7 @@
 #include <numeric>
 #include <string_view>
 
-#include "core/garlands.hpp"
+#include "core/ring_boxes.hpp"
 
 namespace uagfx::ringstands {
 
@@ -20,8 +20,7 @@ namespace {
 // pieces; the ground at its middle hardly - for what nothing else holds; itself upright - its end over its place no
 // further than the rest asks for, a slope shared among the pieces of a walk; a boat at its limit by its side kQuiet of
 // it - for what it alone carries
-constexpr float kTouch = 1.0f;
-constexpr float kBroad = 0.25f, kBeside = 0.1f, kLeast = 0.01f, kJoint = 0.1f, kLeaves = 1e-3f;
+constexpr float kBeside = 0.1f, kLeast = 0.01f, kJoint = 0.1f, kLeaves = 1e-3f;
 constexpr float kAfloat = 0.003f, kUpright = 0.01f, kOwn = 1e-4f, kQuiet = 1e-3f;
 constexpr float kPart = 0.5f;    // so much of its plan within a standing one's: a part of it (a chimney on a house)
 constexpr float kHalf = 0.5f;    // shared along so much of the longer one: their slopes that way alike too
@@ -31,40 +30,11 @@ constexpr float kLevel = 5e-3f;  // nor does what holds one in the air at a plac
 constexpr float kStill = 0.01f;  // a change no larger: none
 constexpr int kRounds = 12;      // of the solving, each with those past their limits held at them
 
-// what may lean, by its shape as the map turns it: no higher than kLow of its length - a slab, rails - or a deck with
-// its rails (kDeckLevel of its plan in level faces), as what is named for going on from piece to piece up a slope (a
-// wall's corner is as wide as long); no wider than kThin of its length - a wall, a fence, a rope bridge - along itself
-// alone. None higher than kTall of its length: a wall's tower, a lamp with its arms
-constexpr float kLow = 0.35f, kThin = 0.5f, kWide = 40.0f;  // as wide as a house: no wall
-constexpr float kDeckLow = 0.5f, kDeckHigh = 40.0f, kDeckLevel = 0.7f, kTall = 1.9f;
-constexpr float kEnd = 0.6f;     // so far from its middle to its end and further: what touches it there goes on from it
-constexpr float kInLine = 0.9f;  // the ways of two that go on from each other: the cosine
 constexpr float kStiff = 0.3f;   // these fold by no more than kLean: past that held in line, by half their length
 constexpr int kFolds = 4;        // of the solving, each with those that fold further
 // one in the air rests along its length: so much of its foot on the ground, the places' squares off their middle there
 constexpr float kRests = 0.05f, kAlong = 0.2f;  // a third: all along it alike
 constexpr float kFootOn = 0.25f;                // so much of its foot on the ground beside its middle: it stands there
-const std::string kGoesOn[] = {"\xBA\xAE", "\xB4\xE3", "\xBF\xEF\xC5\xB8\xB8\xAE",                   // 벽, 담, 울타리
-                               "\xB3\xAD\xB0\xA3", "\xB7\xB9\xC0\xCF", "\xB0\xE8\xB4\xDC"};  // 난간, 레일, 계단
-
-bool goesOn(const std::string& file) {
-    for (size_t i = 0; i < file.size();) {  // at a letter's start alone: cp949, two bytes from 0x81 on
-        for (const std::string& word : kGoesOn)
-            if (file.compare(i, word.size(), word) == 0) return true;
-        i += static_cast<unsigned char>(file[i]) >= 0x81 ? 2 : 1;
-    }
-    return false;
-}
-
-// what a model is: its file's name without its folder and number (no second byte of cp949 is a digit, '_', '-', '.')
-std::string_view kindOf(std::string_view file) {
-    if (const size_t folder = file.find_last_of('\\'); folder != file.npos) file.remove_prefix(folder + 1);
-    file = file.substr(0, file.find_last_of('.'));
-    while (!file.empty() && file.back() >= '0' && file.back() <= '9') file.remove_suffix(1);
-    while (!file.empty() && (file.back() == '_' || file.back() == '-')) file.remove_suffix(1);
-    return file;
-}
-
 // by the end of what it is: leaves, blossom, vines (three spellings) grow on another; bushes, grass, flowers, weeds
 // hold nothing. A vine of the woods by its whole name: Mjolnir's great sprouts, ruins' vines have more of one
 const std::string_view kLeafy[] = {"\xC0\xD9", "\xB9\xFE\xB2\xC9"};                        // 잎, 벗꽃
@@ -78,152 +48,6 @@ bool endsBy(std::string_view kind, const std::string_view (&words)[N]) {
     return std::any_of(std::begin(words), std::end(words), [&](std::string_view w) {
         return kind.size() >= w.size() && kind.substr(kind.size() - w.size()) == w;
     });
-}
-
-// how far down a model goes: at its place, at the end of its length over that, at its side over that
-using Fall = std::array<double, 3>;
-
-double dot(const Fall& a, const Fall& b) {
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-// the ground at a place of the neighbour's (its .rsw's x, z): its makers', and how far down the ring's lies from it;
-// the same of its water, where that lies over it and the ring's still does
-struct Under {
-    float makers = 0.0f, change = 0.0f;
-    float water = 0.0f, waterChange = 0.0f;
-    bool wet = false;
-    bool covered = false;  // the ring's water lies over its ground there, whatever its makers had
-};
-
-bool underAt(const nearring::Merged& m, const Place& p, float x, float z, Under& out, bool ours) {
-    const float fx = x / p.zoom + float(p.width) * 0.5f, fy = z / p.zoom + float(p.height) * 0.5f;
-    const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
-    const int gx = p.x0 + cx, gy = p.y0 + cy;
-    if (cx < 0 || cy < 0 || cx >= p.width || cy >= p.height) return false;
-    if (gx < 0 || gy < 0 || gx >= m.g.width || gy >= m.g.height) return false;
-    const size_t at = size_t(gy) * size_t(m.g.width) + size_t(gx);
-    if ((m.owner[at] != p.index && !(ours && m.owner[at] == -1)) || m.g.cells[at].top < 0) return false;
-    const std::array<float, 4>& was = (*p.makers)[size_t(cy) * size_t(p.width) + size_t(cx)];
-    const float u = fx - float(cx), v = fy - float(cy);
-    const float w[4] = {(1.0f - u) * (1.0f - v), u * (1.0f - v), (1.0f - u) * v, u * v};
-    const bool waters = p.surface && p.surface->size() >= at * 4 + 4;
-    float ring = 0.0f, surface = 0.0f;
-    out.makers = 0.0f;
-    for (size_t k = 0; k < 4; ++k) {
-        out.makers += w[k] * was[k], ring += w[k] * m.g.cells[at].h[k];
-        surface += waters ? w[k] * (*p.surface)[at * 4 + k] : 0.0f;
-    }
-    out.change = ring - p.lift - out.makers;
-    out.covered = waters && surface < ring;  // up is -y; NaN: no water
-    out.wet = p.water < out.makers && out.covered;
-    if (out.wet) out.water = p.water, out.waterChange = surface - p.lift - p.water;
-    return true;
-}
-
-template <class Corners>
-float within(const Corners& h, float u, float v) {  // a cell's height at a place in it
-    return (h[0] * (1.0f - u) + h[1] * u) * (1.0f - v) + (h[2] * (1.0f - u) + h[3] * u) * v;
-}
-
-// the ring's ground there, whoever's, by the neighbour's own heights (its lift off); no ground: far below
-float ringAt(const nearring::Merged& m, const Place& p, float x, float z) {
-    const float fx = x / p.zoom + float(p.width) * 0.5f + float(p.x0);
-    const float fy = z / p.zoom + float(p.height) * 0.5f + float(p.y0);
-    const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
-    if (cx < 0 || cy < 0 || cx >= m.g.width || cy >= m.g.height) return std::numeric_limits<float>::infinity();
-    const gnd::Cell& c = m.g.cells[size_t(cy) * size_t(m.g.width) + size_t(cx)];
-    if (c.top < 0) return std::numeric_limits<float>::infinity();
-    return within(c.h, fx - float(cx), fy - float(cy)) - p.lift;
-}
-
-// a model as the map places it (up is -y: lo[1] its top, hi[1] its bottom); its length on the plan, by the model's own
-// axes; the ways it may lean: none, along that, across it too
-struct Box {
-    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
-    bool ours = false;                                  // its middle over our cells (Place::overOurs)
-    float at[2] = {0.0f, 0.0f}, way[2] = {1.0f, 0.0f};  // its place; the way of its length, across it -way[1], way[0]
-    float half[2] = {0.5f, 0.5f};                       // half its length, half its width
-    float all[4] = {1e9f, 1e9f, -1e9f, -1e9f};          // all of it by that: from along, across to along, across
-    float foot[4] = {1e9f, 1e9f, -1e9f, -1e9f};         // what of it lies within kFootUp of its bottom
-    int leans = 0;
-    bool leaves = false, afloat = false;  // a tree's; in the water
-
-    Fall by(float x, float z) const {  // a place by its own measure: its ends 1 off its middle
-        const float dx = x - at[0], dz = z - at[1];
-        return {1.0, double((dx * way[0] + dz * way[1]) / half[0]), double((dz * way[0] - dx * way[1]) / half[1])};
-    }
-    Fall slope(float dx, float dz) const {  // how much it falls a unit that way
-        return {0.0, double((dx * way[0] + dz * way[1]) / half[0]), double((dz * way[0] - dx * way[1]) / half[1])};
-    }
-    float middle(int side) const {  // of its length (0), of its width (1), by that measure
-        return (all[side] + all[side + 2]) * 0.5f / half[side];
-    }
-    bool ends(int side, float x, float z) const {  // the place by an end of it (0), by a side of it (1)
-        return std::fabs(by(x, z)[size_t(side) + 1] - double(middle(side))) >= double(kEnd);
-    }
-};
-
-Box boxOf(const rsw::Model& at, const rsm::Model& file) {
-    float o[3] = {0, 0, 0}, way[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};  // rsw::placeInMap once an axis
-    rsw::placeInMap(at, o);
-    for (auto& w : way) {
-        rsw::placeInMap(at, w);
-        for (int k = 0; k < 3; ++k) w[k] -= o[k];
-    }
-    Box b;
-    b.at[0] = at.pos[0], b.at[1] = at.pos[2];
-    for (const int k : {0, 2, 1}) {  // the first of its axes that lies on the plan
-        const float plan = std::hypot(way[k][0], way[k][2]);
-        if (plan <= std::fabs(way[k][1])) continue;
-        b.way[0] = way[k][0] / plan, b.way[1] = way[k][2] / plan;
-        break;
-    }
-    std::vector<std::array<float, 3>> corners;  // of its faces in turn
-    corners.reserve(file.faces.size() * 3);
-    for (const rsm::Face& face : file.faces)
-        for (const auto& c : face.pos) {
-            std::array<float, 3> p;
-            for (size_t k = 0; k < 3; ++k) {
-                p[k] = o[k] + c[0] * way[0][k] + c[1] * way[1][k] + c[2] * way[2][k];
-                b.lo[k] = std::min(b.lo[k], p[k]), b.hi[k] = std::max(b.hi[k], p[k]);
-            }
-            corners.push_back(p);
-        }
-    const auto over = [&](float(&plan)[4], const std::array<float, 3>& p) {
-        const float dx = p[0] - b.at[0], dz = p[2] - b.at[1];
-        const float along = dx * b.way[0] + dz * b.way[1], across = dz * b.way[0] - dx * b.way[1];
-        plan[0] = std::min(plan[0], along), plan[1] = std::min(plan[1], across);
-        plan[2] = std::max(plan[2], along), plan[3] = std::max(plan[3], across);
-    };
-    for (const std::array<float, 3>& c : corners) over(b.all, c);
-    if (b.all[3] - b.all[1] > b.all[2] - b.all[0]) {  // the other way is its length
-        const float x = b.way[0], a0 = b.all[0], a1 = b.all[2];
-        b.way[0] = -b.way[1], b.way[1] = x;
-        b.all[0] = b.all[1], b.all[2] = b.all[3], b.all[1] = -a1, b.all[3] = -a0;
-    }
-    for (const std::array<float, 3>& c : corners)
-        if (c[1] >= b.hi[1] - kFootUp) over(b.foot, c);
-    const float length = b.all[2] - b.all[0], width = b.all[3] - b.all[1], height = b.hi[1] - b.lo[1];
-    b.half[0] = std::max(length * 0.5f, 0.5f), b.half[1] = std::max(width * 0.5f, 0.5f);
-    b.leaves = garlands::leafModel(at.file);
-    if (b.leaves || height > kTall * length) return b;
-    const bool thin = width <= kThin * length;
-    bool level = height <= kLow * length || goesOn(at.file);
-    if (!level && height <= std::min(kDeckLow * length, kDeckHigh)) {
-        float flat = 0.0f;
-        for (size_t k = 0; k + 3 <= corners.size(); k += 3) {
-            const std::array<float, 3>&p = corners[k], &q = corners[k + 1], &r = corners[k + 2];
-            const float u[3] = {q[0] - p[0], q[1] - p[1], q[2] - p[2]}, v[3] = {r[0] - p[0], r[1] - p[1], r[2] - p[2]};
-            const float up = u[2] * v[0] - u[0] * v[2];
-            const float side = std::hypot(u[1] * v[2] - u[2] * v[1], u[0] * v[1] - u[1] * v[0]);
-            if (side < 0.3f * std::fabs(up)) flat += 0.5f * std::fabs(up);
-        }
-        level = flat >= kDeckLevel * length * width;
-    }
-    if (level) b.leans = thin ? 1 : 2;
-    if (!level && thin && width < kWide) b.leans = 1;
-    return b;
 }
 
 // the places of a model's plan half a cell apart, its ends and what lies between: each one's x, z
@@ -322,35 +146,6 @@ Fall fallBy(const Contact& c, const Box& b) {
     return out;
 }
 
-// two whose boxes touch, and where on the plan: from and to, the middle of that
-struct Touch {
-    uint32_t of[2] = {0, 0};
-    float from[2] = {0.0f, 0.0f}, to[2] = {0.0f, 0.0f};
-
-    float middle(int axis) const { return (from[axis] + to[axis]) * 0.5f; }
-};
-
-// told: those with a box
-std::vector<Touch> touchingOf(const std::vector<Box>& boxes, const std::vector<uint8_t>& told) {
-    std::vector<Touch> out;
-    std::vector<uint32_t> order;
-    for (size_t k = 0; k < boxes.size(); ++k)
-        if (told[k]) order.push_back(uint32_t(k));
-    std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return boxes[a].lo[0] < boxes[b].lo[0]; });
-    for (size_t a = 0; a < order.size(); ++a) {
-        const Box& p = boxes[order[a]];
-        for (size_t b = a + 1; b < order.size() && boxes[order[b]].lo[0] <= p.hi[0] + kTouch; ++b) {
-            const Box& q = boxes[order[b]];
-            if (p.lo[1] > q.hi[1] + kTouch || q.lo[1] > p.hi[1] + kTouch) continue;
-            if (p.lo[2] > q.hi[2] + kTouch || q.lo[2] > p.hi[2] + kTouch) continue;
-            out.push_back({{order[a], order[b]},
-                           {std::max(p.lo[0], q.lo[0]), std::max(p.lo[2], q.lo[2])},
-                           {std::min(p.hi[0], q.hi[0]), std::min(p.hi[2], q.hi[2])}});
-        }
-    }
-    return out;
-}
-
 enum : uint8_t { kHangs, kStays, kGoes };
 
 // what hangs goes with the nearest that holds it, from one that touches it to the next: of several at one distance with
@@ -401,8 +196,11 @@ void withWhatIsUnder(const std::vector<Box>& boxes, const std::vector<uint8_t>& 
 // may lean too, or by its name a wall, a fence (between two towers of its name; Hugel's inn is a house, a clock tower
 // and a passage between them of one name: that stays level). What is alone stays upright - a gate, a ruin's piece of a
 // wall, a trestle between two others: it would look as if it fell
-void goingOn(std::vector<Box>& boxes, const std::vector<Touch>& touching, const std::vector<rsw::Model>& models) {
+void goingOn(std::vector<Box>& boxes, const std::vector<Touch>& touching, const std::vector<rsw::Model>& models,
+             const std::vector<Land>& lands) {
     std::vector<uint8_t> goes(boxes.size(), 0);
+    for (const Land& l : lands)  // by what was left out there
+        if (size_t(l.of) < goes.size()) goes[size_t(l.of)] = 1;
     for (const Touch& t : touching) {
         const std::string &one = models[t.of[0]].file, &other = models[t.of[1]].file;
         const int lean = (boxes[t.of[0]].leans != 0) + (boxes[t.of[1]].leans != 0);
@@ -900,7 +698,7 @@ std::vector<uint8_t> overOurs(const nearring::Merged& m, const Place& p, const s
 
 std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
                               const std::vector<const rsm::Model*>& files, const std::vector<float>& given,
-                              const std::vector<int32_t>& on) {
+                              const std::vector<int32_t>& on, const std::vector<Land>& lands) {
     const size_t n = models.size();
     std::vector<Change> out(n);
     if (!p.makers || p.makers->size() != size_t(p.width) * size_t(p.height) || p.zoom <= 0.0f || files.size() != n)
@@ -920,7 +718,7 @@ std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const s
         boxes[i].ours = ours;
     }
     const std::vector<Touch> touching = touchingOf(boxes, told);
-    goingOn(boxes, touching, models);
+    goingOn(boxes, touching, models, lands);
     // hung there: by the ground at its middle (or the water) so fast, by what it reaches, upright
     const auto hang = [&](size_t i, float own, const Contact& c) {
         const double ground = std::pow(double(c.share), 4.0), joint = double(kJoint) * double(kJoint);
@@ -974,6 +772,16 @@ std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const s
         if (c.at.empty()) continue;
         fall[i] = fallBy(c, b);
         if (dug) fall[i][0] = std::min(fall[i][0], double(at.change));  // no lower than with the ground at its middle
+    }
+    for (const Land& l : lands) {  // an end that comes down: by a joint, as one that goes on
+        const size_t i = size_t(l.of);
+        if (i >= n) continue;
+        Free& f = held[i];
+        const double joint = double(kJoint) * double(kJoint);
+        f.hold.add(joint, boxes[i].by(l.x, l.z), double(l.down));
+        for (size_t k = 1; k < 3; ++k) f.hold.by[k][k] += double(kLevel) * joint;
+        f.most += kOn;  // it may lie there, as far as its middle: else its last piece is the steeper
+        f.held = f.moves = true;
     }
     Rows rows = rowsOf(boxes, touching, free);
     for (const Row& r : rows.all) {
