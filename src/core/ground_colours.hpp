@@ -46,4 +46,19 @@ uint32_t easedTint(uint32_t tint, uint32_t mean, float cells);
 // filler: outskirts::fillerCellsOf's; waterLevel: the map's (up along -y), NaN none
 Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vector<uint8_t>& filler, float waterLevel);
 
+// 3.0.27-beta.66 (F158: a light straight line along Ayothaya's west and south edges; Umbala's south; cmd_fild02's and
+// 04's under their sea): the makers' brush left a few maps' outermost rows white. A run of kWhiteRow cells or more of
+// such a row, the two rows behind it painted alike and not in the makers' black: each cell takes the colour of the one
+// behind it, on a surface of its own; the cells changed counted. White over a dark line of the makers' (ein_fild05)
+// stays. For a map's ground just read - ours, a neighbour's, a next map's
+constexpr int kWhiteRow = 6;
+struct WhiteCell {
+    uint32_t cell;   // row by row
+    uint32_t color;  // the one it had
+};
+size_t mendWhiteEdge(gnd::Ground& g, std::vector<WhiteCell>* was = nullptr);
+// Those cells' first corners as the game draws them, in the file's white: `corners` of our own ground mended so
+// (Corners::game alone - two colours there: own_ground::Shading keeps the land's while the land goes on past the edge)
+void gameWhite(Corners& corners, const gnd::Ground& g, const terrain::Sun& sun, const std::vector<WhiteCell>& was);
+
 }  // namespace uagfx::groundcolours

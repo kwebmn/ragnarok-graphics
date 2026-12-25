@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 
 #include "core/outskirts.hpp"
@@ -154,6 +155,69 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
         if (!dark[at]) c.land[at] = terrain::lit(c.tint[at], sun, into);
     }
     return c;
+}
+
+size_t mendWhiteEdge(gnd::Ground& g, std::vector<WhiteCell>* was) {
+    const int w = g.width, h = g.height;
+    if (w < 3 || h < 3 || g.cells.size() != size_t(w) * size_t(h)) return 0;
+    const auto topAt = [&](int x, int y) -> int32_t& { return g.cells[size_t(y) * size_t(w) + size_t(x)].top; };
+    struct Tint {
+        bool ground = false;
+        int c[3] = {}, least = 0, most = 0;
+    };
+    const auto tintOf = [&](int32_t top) {
+        Tint t;
+        if (top < 0 || size_t(top) >= g.surfaces.size()) return t;
+        const uint32_t color = g.surfaces[size_t(top)].color;
+        t.ground = true;
+        for (int k = 0; k < 3; ++k) t.c[k] = int(color >> (16 - 8 * k) & 255u);
+        t.least = std::min({t.c[0], t.c[1], t.c[2]}), t.most = std::max({t.c[0], t.c[1], t.c[2]});
+        return t;
+    };
+    // the paint goes on inside by a step of the brush (32) at the most: a dark line of the makers' there is none
+    constexpr int kWhite = 250, kPainted = 235, kNotBlack = 64, kStep = 40;
+    size_t changed = 0;
+    for (int side = 0; side < 4; ++side) {  // south, north, west, east
+        const bool rows = side < 2;
+        const int length = rows ? w : h;
+        const int edge = side == 1 ? h - 1 : side == 3 ? w - 1 : 0, in = edge == 0 ? 1 : -1, behind = edge + in;
+        const auto at = [&](int i, int line) -> int32_t& { return rows ? topAt(i, line) : topAt(line, i); };
+        const auto left = [&](int i) {  // left white by the brush
+            const Tint own = tintOf(at(i, edge)), next = tintOf(at(i, behind)), on = tintOf(at(i, behind + in));
+            if (!own.ground || own.least < kWhite || !next.ground || next.most > kPainted || next.most < kNotBlack)
+                return false;
+            for (int k = 0; k < 3; ++k)
+                if (!on.ground || std::abs(on.c[k] - next.c[k]) > kStep) return false;
+            return true;
+        };
+        for (int i = 0; i < length;) {
+            int end = i;
+            while (end < length && left(end)) ++end;
+            if (end - i >= kWhiteRow)
+                for (int k = i; k < end; ++k) {
+                    gnd::Surface s = g.surfaces[size_t(at(k, edge))];
+                    const int x = rows ? k : edge, y = rows ? edge : k;
+                    if (was) was->push_back({uint32_t(y) * uint32_t(w) + uint32_t(x), s.color});
+                    s.color = g.surfaces[size_t(at(k, behind))].color;
+                    at(k, edge) = int32_t(g.surfaces.size());
+                    g.surfaces.push_back(s), ++changed;
+                }
+            i = std::max(end, i + 1);
+        }
+    }
+    return changed;
+}
+
+void gameWhite(Corners& corners, const gnd::Ground& g, const terrain::Sun& sun, const std::vector<WhiteCell>& was) {
+    if (g.width <= 0) return;
+    for (const WhiteCell& white : was) {
+        const int x = int(white.cell % uint32_t(g.width)), y = int(white.cell / uint32_t(g.width));
+        const size_t at = size_t(y) * size_t(g.width + 1) + size_t(x);
+        if (y >= g.height || at >= corners.game.size()) continue;
+        float into[3];
+        normalOf(g, x, y, 0, 0.0f, into);
+        corners.game[at] = terrain::lit(white.color, sun, into);
+    }
 }
 
 }  // namespace uagfx::groundcolours

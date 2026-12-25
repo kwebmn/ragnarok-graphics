@@ -284,3 +284,66 @@ TEST(ground_colours_the_lands_last_corners_without_the_fillers_slope) {
         CHECK_EQ(c.game[along ? at(4, 3) : at(3, 4)], level);  // the next ones: none of the filler's
     }
 }
+
+// 3.0.27-beta.66 (F158: a light line along Ayothaya's west and south edges): the makers' brush left a few maps' first
+// row and column white - the painted cell behind each lends it its colour, on a surface of its own; a white cell or
+// two of the makers', white over white and white over the makers' black stay
+TEST(ground_colours_the_outermost_row_left_white) {
+    const auto flat = [](int, int) { return 0.0f; };
+    const uint32_t green = 0xFFBED2B4u, white = 0xFFFFFFFFu;
+    gnd::Ground g = groundBy(20, 12, flat);
+    for (gnd::Surface& s : g.surfaces) s.color = green;
+    for (int x = 0; x < 20; ++x) tintOf(g, x, 0) = white;  // the south row and the west column, their corner too
+    for (int y = 0; y < 12; ++y) tintOf(g, 0, y) = white;
+    tintOf(g, 9, 1) = 0xFF9EB294u;  // another green behind
+    cellOf(g, 12, 5).top = cellOf(g, 12, 0).top;  // the makers' surface of two cells: the one inside stays white
+    CHECK_EQ(groundcolours::mendWhiteEdge(g), size_t(31));
+    CHECK_EQ(tintOf(g, 5, 0), green);
+    CHECK_EQ(tintOf(g, 9, 0), 0xFF9EB294u);
+    CHECK_EQ(tintOf(g, 0, 7), green);
+    CHECK_EQ(tintOf(g, 0, 0), green);
+    CHECK_EQ(tintOf(g, 12, 0), green);
+    CHECK_EQ(tintOf(g, 12, 5), white);
+    CHECK_EQ(groundcolours::mendWhiteEdge(g), size_t(0));
+
+    gnd::Ground n = groundBy(20, 12, flat);
+    for (gnd::Surface& s : n.surfaces) s.color = green;
+    for (int x = 3; x < 3 + groundcolours::kWhiteRow - 1; ++x) tintOf(n, x, 0) = white;  // a cell too few
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 11) = white;                               // over the makers' black
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 10) = 0xFF202020u;
+    CHECK_EQ(groundcolours::mendWhiteEdge(n), size_t(0));
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 10) = white;  // over white
+    CHECK_EQ(groundcolours::mendWhiteEdge(n), size_t(0));
+    // over the makers' dim line (ein_fild05: 255, 95, 190 - 180 - 165 on): that is no colour to lend; a step of their
+    // brush is (Ayothaya's south: 210 behind, 178 the next)
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 10) = 0xFF5F5F5Fu;
+    CHECK_EQ(groundcolours::mendWhiteEdge(n), size_t(0));
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 9) = 0xFF9EB294u, tintOf(n, x, 10) = green;
+    gnd::Ground step = n;
+    CHECK_EQ(groundcolours::mendWhiteEdge(step), size_t(20));
+    CHECK_EQ(tintOf(step, 5, 11), green);
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 9) = green;
+
+    // the corners of ours: the land in the colour lent, the game's own as the file has them - white
+    gnd::Ground file = groundBy(20, 12, flat);
+    for (gnd::Surface& s : file.surfaces) s.color = green;
+    for (int x = 2; x < 12; ++x) tintOf(file, x, 0) = white;
+    const terrain::Sun sun;
+    const float dry = std::numeric_limits<float>::quiet_NaN();
+    const groundcolours::Corners was = groundcolours::cornersOf(file, sun, {}, dry);
+    gnd::Ground mended = file;
+    std::vector<groundcolours::WhiteCell> cells;
+    CHECK_EQ(groundcolours::mendWhiteEdge(mended, &cells), size_t(10));
+    CHECK_EQ(cells.size(), size_t(10));
+    groundcolours::Corners now = groundcolours::cornersOf(mended, sun, {}, dry);
+    CHECK(now.game != was.game);
+    groundcolours::gameWhite(now, mended, sun, cells);
+    CHECK(now.game == was.game);
+    CHECK_EQ(now.tint[5], green);
+    CHECK_EQ(was.tint[5], white);
+    CHECK(now.land[5] != now.game[5]);  // two colours at that corner: the land's stays while the land goes on past it
+
+    cellOf(n, 7, 11).top = -1;  // no ground there: the row ends by it
+    for (int x = 0; x < 20; ++x) tintOf(n, x, 10) = green;
+    CHECK_EQ(groundcolours::mendWhiteEdge(n), size_t(19));
+}
