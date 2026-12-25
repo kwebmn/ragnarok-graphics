@@ -318,10 +318,10 @@ std::string forgedLine(const int cards[4], unsigned codePage) {
 // The item card's thing: its title (+refined, [slots]), its count or «Не опізнано», its description, its slots' cards
 void itemCard(State& s, One& o, uint32_t window) {
     const std::string number = text(read32(window + kNameText), read32(window + kNameLen));
-    o.itemId = std::atoi(number.c_str());  // 3.0.18-beta.242
     uint8_t known = 0, broken = 0;
     readGame(window + kKnown, &known, 1);
     readGame(window + kBroken, &broken, 1);
+    o.itemId = ic::referenceItem(number, known != 0);  // 3.0.18-beta.242
     const int refine = int(read32(window + kRefine)), count = int(read32(window + kCount));
     int cards[4];
     for (int i = 0; i < 4; ++i) cards[i] = int(read32(window + kSlots + 4 * uint32_t(i)));

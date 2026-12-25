@@ -343,3 +343,10 @@ TEST(info_card_each_label_of_a_line_in_the_interfaces_words) {
              std::string("Subclass: ^777777Accessory^000000"));
     CHECK_EQ(infocard::withLabels("Required Level.: ^7777771^000000", words), std::string("R: ^7777771^000000"));
 }
+
+// 3.0.27-beta.66 (TestHD 25.12): a thing not identified told by its link to the reference before the appraisal
+TEST(info_card_no_reference_for_a_thing_not_identified) {
+    CHECK_EQ(infocard::referenceItem("2301", true), 2301);
+    CHECK_EQ(infocard::referenceItem("2301", false), 0);
+    CHECK_EQ(infocard::referenceItem("", true), 0);
+}
