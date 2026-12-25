@@ -8,6 +8,42 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.68 (F165): the far half of a bridge over the seam hung in the sky, as high as its own map had it
+        {"bridge_ends_27b68", "3.0.27-beta.68", "view3d.near_maps",
+         {"Bridges to the next map come down to the ground there",
+          "Мости на сусідню карту спускаються там на землю",
+          "Мосты на соседнюю карту спускаются там на землю"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp mjolnir_04 384 174, look east: the footbridge goes on "
+          "over the gorge to the other side (its far half hung in the sky). Then @warp mjolnir_02 30 258, look west: "
+          "the bridge comes down over the lake to the meadow.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp mjolnir_04 384 174, подивіться на схід: місток веде через "
+          "ущелину на той бік (раніше його друга половина висіла в небі). Потім @warp mjolnir_02 30 258, погляд на "
+          "захід: міст спускається над озером на галявину.",
+          "3D-режим, «Соседние карты рядом» включены. @warp mjolnir_04 384 174, посмотрите на восток: мостик ведёт "
+          "через ущелье на ту сторону (раньше его вторая половина висела в небе). Потом @warp mjolnir_02 30 258, "
+          "взгляд на запад: мост спускается над озером на поляну."}},
+        // 3.0.27-beta.68 (F164): leaves and vines left hanging where their tree stood across the seam
+        {"leaves_go_with_trees_27b68", "3.0.27-beta.68", "view3d.near_maps",
+         {"No leaves or vines hang in the sky by a map's edge",
+          "Біля краю карти листя й ліани не висять у небі",
+          "У края карты листва и лианы не висят в небе"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp moc_fild02 301 265 and look north, then @warp "
+          "prt_fild06 68 237 and look north: every leaf and vine is on a tree, nothing hangs in the sky.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp moc_fild02 301 265 і подивіться на північ, потім @warp "
+          "prt_fild06 68 237 і знову на північ: усе листя й усі ліани тримаються дерев, у небі нічого не висить.",
+          "3D-режим, «Соседние карты рядом» включены. @warp moc_fild02 301 265 и посмотрите на север, потом @warp "
+          "prt_fild06 68 237 и снова на север: вся листва и все лианы держатся деревьев, в небе ничего не висит."}},
+        // 3.0.27-beta.68: the driver's line of a thing's element and the description's own, one under the other
+        {"element_once_27b68", "3.0.27-beta.68", "",
+         {"A thing's element stands once in its card",
+          "Стихія речі написана в картці один раз",
+          "Стихия вещи написана в карточке один раз"},
+         {"Alt+E, a right click on an Arrow of Wind or another thing with an element: its card says «Property: Wind» "
+          "once (it stood there twice, on a line of its own and in the description).",
+          "Alt+E, правий клік на Arrow of Wind чи іншій речі зі стихією: у картці один раз написано «Стихія: Вітер» "
+          "(раніше стихія стояла двічі, окремим рядком і в описі).",
+          "Alt+E, правый щелчок по Arrow of Wind или другой вещи со стихией: в карточке один раз написано «Стихия: "
+          "Ветер» (раньше стихия стояла дважды, отдельной строкой и в описании)."}},
         // 3.0.27-beta.67 (F161): past the neighbouring maps one picture over and over in even rows to the horizon
         {"land_patches_27b67", "3.0.27-beta.67", "view3d.near_maps",
          {"The land past the maps lies in patches, not in rows",
