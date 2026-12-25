@@ -7,6 +7,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <map>
 #include <queue>
 #include <unordered_map>
 #include <utility>
@@ -584,5 +585,53 @@ private:
 }  // namespace
 
 Eased ease(nearring::Merged& m, int lit, int cells, const Land& land) { return Ring(m, lit, land).run(cells); }
+
+size_t mendEnds(gnd::Ground& g, const std::vector<uint8_t>& filler) {
+    const int w = g.width, h = g.height;
+    if (w <= 0 || h <= 0 || g.cells.size() < size_t(w) * size_t(h)) return 0;
+    const auto ground = [&](int x, int y) {
+        if (x < 0 || y < 0 || x >= w || y >= h) return false;
+        const size_t c = size_t(y) * size_t(w) + size_t(x);
+        return g.cells[c].top >= 0 && size_t(g.cells[c].top) < g.surfaces.size() && (c >= filler.size() || !filler[c]);
+    };
+    const auto mend = [](gnd::Lightmap& l, int side) {  // whether that is any change
+        bool any = false;
+        for (int row = 0; row < 8; ++row) {
+            const int out = texelOf(side, row, 0), in = texelOf(side, row, 1);
+            any = any || l.brightness[out] != l.brightness[in] || std::memcmp(l.rgb + out * 3, l.rgb + in * 3, 3);
+            l.brightness[out] = l.brightness[in];
+            std::memcpy(l.rgb + out * 3, l.rgb + in * 3, 3);
+        }
+        return any;
+    };
+    std::vector<uint8_t> uses(g.surfaces.size(), 0);  // of a surface, two at the most
+    for (const gnd::Cell& c : g.cells)
+        for (const int32_t s : {c.top, c.front, c.right})
+            if (s >= 0 && size_t(s) < uses.size() && uses[size_t(s)] < 2) ++uses[size_t(s)];
+    std::map<std::pair<uint32_t, int>, uint32_t> made;  // a lightmap of the file's with those sides mended: its number
+    size_t cells = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!ground(x, y)) continue;
+            int32_t& top = g.cells[size_t(y) * size_t(w) + size_t(x)].top;
+            const uint32_t was = g.surfaces[size_t(top)].lightmap;
+            if (was >= g.lightmaps.size()) continue;
+            gnd::Lightmap l = g.lightmaps[was];
+            int ends = 0;
+            for (int side = 0; side < 4; ++side)
+                if (!ground(x + kSideX[side], y + kSideY[side]) && mend(l, side)) ends |= 1 << side;
+            if (!ends) continue;
+            const auto [it, fresh] = made.emplace(std::make_pair(was, ends), uint32_t(g.lightmaps.size()));
+            if (fresh) g.lightmaps.push_back(l);
+            if (uses[size_t(top)] > 1) {  // another's too
+                const gnd::Surface own = g.surfaces[size_t(top)];
+                top = int32_t(g.surfaces.size());
+                g.surfaces.push_back(own);
+            }
+            g.surfaces[size_t(top)].lightmap = it->second;
+            ++cells;
+        }
+    return cells;
+}
 
 }  // namespace uagfx::ringlight

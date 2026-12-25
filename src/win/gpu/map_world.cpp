@@ -890,6 +890,13 @@ void MapWorld::loop() {
                         if (cells)
                             LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                                      "ring): the 3D view's land takes them", name.c_str(), cells);
+                        // 3.0.27-beta.63 (F156): the makers' black along our own ends, where the land goes on
+                        if (outdoors(name)) {
+                            const size_t ends = ringlight::mendEnds(full, own->fillerCells);
+                            if (ends)
+                                LOG_INFO("own ground: %s - the makers' dark line along its ends off %zu cells",
+                                         name.c_str(), ends);
+                        }
                         if (!own->pits.empty())  // 3.0.27-beta.50: their ways out their frame shut
                             LOG_INFO("own ground: %s - %zu cells of a pit of its makers' own left black as in the "
                                      "game, %zu of them their frame across its way out, in the 3D view at its floor's "

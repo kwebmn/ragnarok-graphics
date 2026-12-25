@@ -2,6 +2,7 @@
 // a neighbour's trees cut off along our edge in a straight line, the healed bands' cells each with one cell's light
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <string>
 #include <vector>
@@ -404,6 +405,67 @@ TEST(ring_light_a_neighbour_s_shadow_whole_without_ours) {
     };
     CHECK_EQ(at(15, 20, 3, 3), 200);  // ours, painted dark: lit
     for (int i = 54; i < 66; ++i) CHECK_EQ(at(i, 20, 3, 3), 100);
+}
+
+// 3.0.27-beta.63 (F156; xmas looking north and west: a thin black line over the snow along the map's edge, the land
+// past it going on): a map's own ends - its edge, its makers' filler -, their black in the outer texels there
+TEST(ring_light_no_dark_line_along_a_map_s_ends) {
+    const int w = 6, h = 5;
+    gnd::Ground g = painted(w, h, [](int X, int Y) { return 80 + 2 * X + 3 * Y; });
+    std::vector<uint8_t> filler(size_t(w) * size_t(h), 0);
+    filler[0] = filler[2 * 6 + 3] = 1;            // its makers' cells (0, 0) and (3, 2): black, no ground
+    g.cells[4 * 6 + 5].top = -1;                  // and none at all
+    g.cells[2 * 6 + 3 + 1].top = g.cells[4].top;  // (4, 2) in the surface of (4, 0), an end's
+    const auto blacken = [&](int i, int j, int tx0, int tx1, int ty0, int ty1) {
+        gnd::Lightmap& l = g.lightmaps[g.surfaces[size_t(g.cells[size_t(j) * 6 + size_t(i)].top)].lightmap];
+        for (int ty = ty0; ty <= ty1; ++ty)
+            for (int tx = tx0; tx <= tx1; ++tx) l.brightness[ty * 8 + tx] = 0;
+    };
+    blacken(2, 2, 7, 7, 0, 7), blacken(3, 1, 0, 7, 7, 7), blacken(3, 3, 0, 7, 0, 0);
+    const gnd::Ground file = g;
+    const auto of = [](const gnd::Ground& a, int i, int j) -> const gnd::Lightmap& {
+        return a.lightmaps[a.surfaces[size_t(a.cells[size_t(j) * 6 + size_t(i)].top)].lightmap];
+    };
+    CHECK_EQ(ringlight::mendEnds(g, filler), size_t(16 + 4));  // the outermost, and those round the filler
+    const auto ground = [&](int i, int j) {
+        const size_t at = size_t(j) * 6 + size_t(i);
+        return i >= 0 && j >= 0 && i < w && j < h && !filler[at] && file.cells[at].top >= 0;
+    };
+    for (int j = 0; j < h; ++j)
+        for (int i = 0; i < w; ++i) {
+            if (i == 5 && j == 4) continue;  // that of no ground
+            const gnd::Lightmap &is = of(g, i, j), &was = of(file, i, j);
+            for (int ty = 0; ty < 8; ++ty)
+                for (int tx = 0; tx < 8; ++tx) {
+                    // past an end the drawn texel beside it; elsewhere, the cells' own drawn ones and all: as it was
+                    int x = tx, y = ty;
+                    if (ground(i, j)) {
+                        if (tx == 0 && !ground(i - 1, j)) x = 1;
+                        if (tx == 7 && !ground(i + 1, j)) x = 6;
+                        if (ty == 0 && !ground(i, j - 1)) y = 1;
+                        if (ty == 7 && !ground(i, j + 1)) y = 6;
+                    }
+                    CHECK_EQ(int(is.brightness[ty * 8 + tx]), int(was.brightness[y * 8 + x]));
+                }
+        }
+    for (size_t l = 0; l < file.lightmaps.size(); ++l)  // the file's own stay: another cell may have them
+        CHECK(!std::memcmp(g.lightmaps[l].brightness, file.lightmaps[l].brightness, 64));
+    gnd::Ground none;
+    CHECK_EQ(ringlight::mendEnds(none, {}), size_t(0));
+}
+
+// one lightmap for the cells lit alike, as the makers' file has it; the coloured light likewise
+TEST(ring_light_a_map_s_ends_few_lightmaps) {
+    gnd::Ground g = even(30, 20, 200);
+    for (gnd::Surface& s : g.surfaces) s.lightmap = 0;  // one for them all: its west and south lines black
+    for (int k = 0; k < 64; ++k) g.lightmaps[0].rgb[k * 3 + 2] = k % 8 && k / 8 ? 60 : 0;
+    g.lightmaps.resize(1);
+    CHECK_EQ(ringlight::mendEnds(g, {}), size_t(30 + 19));
+    CHECK_EQ(g.lightmaps.size(), size_t(1 + 3));  // the west side's, the south side's, the corner's
+    for (int j = 0; j < 20; ++j) {
+        const gnd::Lightmap& l = g.lightmaps[g.surfaces[size_t(g.cells[size_t(j) * 30].top)].lightmap];
+        for (int ty = 1; ty < 7; ++ty) CHECK(l.brightness[ty * 8] == 200 && l.rgb[ty * 8 * 3 + 2] == 60);
+    }
 }
 
 TEST(ring_light_ours_alone_nothing_to_do) {

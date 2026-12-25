@@ -48,4 +48,11 @@ struct Land {
 // lit: ours' level with no shadow (sun_shadows::Sunless::lit) for `sunless`; -1: none wanted
 Eased ease(nearring::Merged& m, int lit = -1, int cells = kReach, const Land& land = {});
 
+// 3.0.27-beta.63 (F156; xmas looking north: a thin black line winding over the snow along the map's edge, the land
+// going on past it - on 178 of the 180 ring maps, 28 581 cells): a ground's own ends - its edge, its makers' filler
+// (`filler`: outskirts::fillerCellsOf's) -, by which they left a lightmap's outer texels black, as the drawn ones
+// beside them. A cell of them gets another lightmap after the file's, one for those lit alike. For our own ground just
+// read, whether a ring is merged with it or not; the cells changed
+size_t mendEnds(gnd::Ground& g, const std::vector<uint8_t>& filler);
+
 }  // namespace uagfx::ringlight
