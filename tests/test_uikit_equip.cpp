@@ -236,6 +236,17 @@ TEST(uikit_equip_sets_as_rows_with_their_buttons) {
     size_t shown = 0;
     for (Rml::Element* e : marks) shown += e->IsVisible() ? 1 : 0;
     CHECK_EQ(shown, size_t(1));  // «✓ Надіто» on the worn one
+    // 3.0.27-beta.67: its things' pictures side by side - they lay in one pile, each box made as wide as nothing
+    Rml::ElementList pictures;
+    doc->QuerySelectorAll(pictures, ".setrow .si img");
+    std::vector<panel::Box> at;
+    for (Rml::Element* e : pictures) {
+        if (!e->IsVisible() || e->GetBox().GetSize().x < 1.0f) continue;
+        const Rml::Vector2f from = e->GetAbsoluteOffset(Rml::BoxArea::Border), size = e->GetBox().GetSize();
+        at.push_back({from.x, from.y, size.x, size.y});
+    }
+    CHECK_EQ(at.size(), size_t(2));
+    if (at.size() == 2) CHECK(at[1].x >= at[0].x + at[0].w && at[0].w >= 22.0f && at[1].w >= 22.0f);
     float ammoX = -1, ammoBottom = -1;
     for (const uikit::Placed& p : uikit::placesOf(doc, "slot"))
         if (p.index == ew::Ammo) ammoX = p.box.x, ammoBottom = p.box.y + p.box.h;
