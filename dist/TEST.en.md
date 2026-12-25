@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.68 — what's new · 2026-12-26
+
+- 3D view: bridges over to the next map come down to the ground there. Their other half used to hang in the sky, far above ours: look east from `mjolnir_04` (384, 174), west from `mjolnir_02` (30, 258), or at Payon's stone bridge from `pay_gld`. The mine's rails seen from `ein_fild03` end at a post, not in mid-air.
+- 3D view: leaves and vines no longer hang in the sky by a map's edge, they go with the tree they grow on (`moc_fild02`, `prt_fild06`), and the trees by the edge have whole crowns.
+- An item's card names its element once, in your language. 106 items had it twice: on a line of its own and in the description.
+
 # uaRO Graphics 3.0.27-beta.67 — what's new · 2026-12-25
 
 - 3D view: the land that goes on past the neighbouring maps no longer runs to the horizon in even rows and squares of one picture: lawns, sand and forest floor lie in natural patches. It is seen best at the west edge of `gef_fild14`, looking west and south, and at `pay_arche`, looking west.
