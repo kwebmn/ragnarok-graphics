@@ -346,4 +346,25 @@ TEST(ground_colours_the_outermost_row_left_white) {
     cellOf(n, 7, 11).top = -1;  // no ground there: the row ends by it
     for (int x = 0; x < 20; ++x) tintOf(n, x, 10) = green;
     CHECK_EQ(groundcolours::mendWhiteEdge(n), size_t(19));
+
+    // each side alone, a run of the fewest cells; the makers' yellowish light is paint; two black rows behind lend none
+    for (int side = 0; side < 4; ++side) {
+        const auto row = [side](gnd::Ground& m, int i, int line) -> uint32_t& {  // `line` in from the side's edge
+            return side == 0 ? tintOf(m, i, line) : side == 1 ? tintOf(m, i, 11 - line)
+                 : side == 2 ? tintOf(m, line, i) : tintOf(m, 19 - line, i);
+        };
+        gnd::Ground m = groundBy(20, 12, flat);
+        for (gnd::Surface& s : m.surfaces) s.color = green;
+        for (int i = 3; i < 3 + groundcolours::kWhiteRow; ++i) row(m, i, 0) = 0xFFFFFFC8u;
+        CHECK_EQ(groundcolours::mendWhiteEdge(m), size_t(0));
+        for (int i = 3; i < 3 + groundcolours::kWhiteRow; ++i) row(m, i, 0) = white;
+        gnd::Ground black = m;
+        for (int i = 0; i < 12; ++i) row(black, i, 1) = row(black, i, 2) = 0xFF202020u;
+        CHECK_EQ(groundcolours::mendWhiteEdge(black), size_t(0));
+        CHECK_EQ(groundcolours::mendWhiteEdge(m), size_t(groundcolours::kWhiteRow));
+        for (int i = 0; i < 12; ++i) CHECK_EQ(row(m, i, 0), green);
+    }
+    gnd::Ground strip = groundBy(20, 2, flat);  // no third row to look at
+    for (int x = 0; x < 20; ++x) tintOf(strip, x, 0) = white, tintOf(strip, x, 1) = green;
+    CHECK_EQ(groundcolours::mendWhiteEdge(strip), size_t(0));
 }
