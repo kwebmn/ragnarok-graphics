@@ -838,6 +838,10 @@ void MapWorld::loop() {
                                      dressed.made);
                         }
                     }
+                    // 3.0.27-beta.66 (F158): the makers' forgotten white row along our edge - in the land's look
+                    // alone; the game's own keeps its white (gameWhite below)
+                    std::vector<groundcolours::WhiteCell> whiteEdge;
+                    if (outdoors(name)) groundcolours::mendWhiteEdge(full, &whiteEdge);
                     bool ourSea = false;  // a sea's map (nearring::seaMap)
                     {  // 3.0.20-beta.48 (the audit's question 3): the makers' filler round the ground (BACKSIDE.BMP,
                        // BLACK.BMP; dry) the 3D view's land takes - its cells' tops given textures of their own, for
@@ -1018,7 +1022,8 @@ void MapWorld::loop() {
                                 if (!readGame("data\\" + n.map + ".gnd", nb) ||
                                     !gnd::parse(nb.data(), nb.size(), nm.g, nwhy))
                                     continue;  // its files not here: the outskirts on that side
-                                outskirts::nameFiller(nm.g);  // 3.0.27-beta.63
+                                outskirts::nameFiller(nm.g);          // 3.0.27-beta.63
+                                groundcolours::mendWhiteEdge(nm.g);  // 3.0.27-beta.66
                                 nm.light = nearring::lightsOf(nm.g);
                                 nm.world = readGame("data\\" + n.map + ".rsw", nb) &&
                                            rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
@@ -1253,7 +1258,8 @@ void MapWorld::loop() {
                                 if (!readGame("data\\" + n.map + ".gnd", fb) ||
                                     !gnd::parse(fb.data(), fb.size(), fm.g, fwhy))
                                     continue;
-                                outskirts::nameFiller(fm.g);  // 3.0.27-beta.63
+                                outskirts::nameFiller(fm.g);          // 3.0.27-beta.63
+                                groundcolours::mendWhiteEdge(fm.g);  // 3.0.27-beta.66
                                 fm.world = readGame("data\\" + n.map + ".rsw", fb) &&
                                            rsw::parse(fb.data(), fb.size(), fm.w, fwhy);
                                 outskirts::Options farFiller;
@@ -2440,6 +2446,7 @@ void MapWorld::loop() {
                     const float ourLevel = w.waterKnown ? w.waterLevel : std::nanf("");
                     groundcolours::Corners corners =
                         groundcolours::cornersOf(full, sun, own->fillerCells, ourLevel);
+                    groundcolours::gameWhite(corners, full, sun, whiteEdge);  // 3.0.27-beta.66
                     // 3.0.27-beta.54 (prt_fild08's south cliff on TestHD 22.12: a light slit along it): straight by
                     // what others draw there - the land past the edges over the filler, the ring's lids
                     std::vector<uint8_t> others = own->fillerCells;
