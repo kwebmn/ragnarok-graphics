@@ -262,6 +262,49 @@ TEST(uikit_reference_world_page_bar_map_panel) {
     rmlhost::close(l.doc);
 }
 
+// 3.0.27-beta.67 (TestHD 25.12, .66: strips of 12 with a picture over their edges): the maps' zoom buttons as wide as
+// they are high, the picture in the middle of each - on the world's page and on a location's
+TEST(uikit_reference_zoom_buttons_square) {
+    for (const bool world : {true, false}) {
+        refpages::Page p;
+        if (world) {
+            for (const char* icon : {"ui:minus", "ui:expand", "ui:plus"}) {
+                Row tool = row(Style::Tool, "", refpages::Go::Zoom, 1);
+                tool.icon = icon;
+                p.rows.push_back(tool);
+            }
+            p.rows.push_back(row(Style::World, ""));
+        } else {
+            p.rows.push_back(row(Style::Title, "Prontera"));
+            p.rows.push_back(row(Style::MapView, "prontera"));
+        }
+        ur::Look look;
+        look.worldW = look.mapW = 500, look.worldH = look.mapH = 400;
+        look.picture = [](const std::string& key) {
+            return key.rfind("ui:", 0) == 0 ? std::string("pic:6:1") : std::string("pic:5:1");
+        };
+        ur::Model m;
+        m.body = ur::body(p, look);
+        const Loaded l = load(m);
+        Rml::ElementList tools;
+        if (l.doc) l.doc->QuerySelectorAll(tools, ".rwtool");
+        CHECK_EQ(tools.size(), size_t(3));
+        for (Rml::Element* tool : tools) {
+            const Rml::Vector2f size = tool->GetBox().GetSize(Rml::BoxArea::Border);
+            CHECK(size.y >= 29.0f && std::fabs(size.x - size.y) < 1.0f);
+            Rml::Element* picture = tool->GetFirstChild();
+            CHECK(picture != nullptr);
+            if (!picture) continue;
+            const Rml::Vector2f shown = picture->GetBox().GetSize(Rml::BoxArea::Border);
+            const Rml::Vector2f from = picture->GetAbsoluteOffset(Rml::BoxArea::Border) -
+                                       tool->GetAbsoluteOffset(Rml::BoxArea::Border);
+            CHECK(std::fabs(from.x + 0.5f * shown.x - 0.5f * size.x) < 1.0f);
+            CHECK(std::fabs(from.y + 0.5f * shown.y - 0.5f * size.y) < 1.0f);
+        }
+        rmlhost::close(l.doc);
+    }
+}
+
 // 3.0.18-beta.240 (the reference's «одна карта»): a location's card - the map's bar (its layers, its zoom), the map
 // box at its size with its picture and words, its NPCs beside it with the kinds' jump row; no picture box in the hero
 TEST(uikit_reference_location_map_and_its_npcs) {

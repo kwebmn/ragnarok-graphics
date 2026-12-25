@@ -25,6 +25,7 @@ public:
 	Box& GetBox() { return box; }
 
 	const Box* GetIfBox() const override { return &box; }
+	float GetShrinkToFitWidth() const override;
 	String DebugDumpTree(int depth) const override;
 
 private:
