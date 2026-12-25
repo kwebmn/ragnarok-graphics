@@ -5260,3 +5260,40 @@ TEST(outskirts_no_mountain_by_the_rings_far_edge) {
     CHECK(by < 20.0f);   // the hills alone, 34 cells past it
     CHECK(far > 60.0f);  // mountains on the horizon
 }
+
+// 3.0.27-beta.63 (F154; comodo from um_fild01: a black wall round it over the sea): its frame wears the black last
+// quarter of a dungeon's picture, not a filler's by its name - in the ring it is one
+TEST(outskirts_a_dungeon_s_black_quarter_is_the_filler) {
+    gnd::Ground g;
+    g.width = 4, g.height = 1;
+    g.textures = {"grass.bmp", "f\\GP-lostdun_g03.BMP"};
+    g.lightmaps.resize(1);
+    g.surfaces.resize(4);
+    g.cells.resize(4);
+    const float from[4][2] = {{0.0f, 0.0f}, {0.75f, 0.75f}, {0.75f, 0.5f}, {0.5f, 0.75f}};
+    for (int k = 0; k < 4; ++k) {
+        g.cells[size_t(k)].top = k;
+        gnd::Surface& s = g.surfaces[size_t(k)];
+        s.texture = k ? 1 : 0;
+        for (int c = 0; c < 4; ++c)
+            s.u[c] = from[k][0] + (c & 1 ? 0.25f : 0.0f), s.v[c] = from[k][1] + (c & 2 ? 0.25f : 0.0f);
+    }
+    const gnd::Ground was = g;
+    CHECK_EQ(outskirts::nameFiller(g), size_t(1));
+    CHECK(outskirts::fillerTexture(g.textures[size_t(g.surfaces[1].texture)]));
+    for (const size_t k : {size_t(0), size_t(2), size_t(3)}) CHECK_EQ(g.surfaces[k].texture, was.surfaces[k].texture);
+    CHECK_EQ(g.textures[0], was.textures[0]);
+    CHECK_EQ(g.textures[1], was.textures[1]);
+    CHECK_EQ(outskirts::nameFiller(g), size_t(0));  // told already
+    // with the filler's own picture among them its own number
+    gnd::Ground two = was;
+    two.textures.push_back("BACKSIDE.BMP");
+    CHECK_EQ(outskirts::nameFiller(two), size_t(1));
+    CHECK_EQ(two.textures.size(), size_t(3));
+    CHECK_EQ(int(two.surfaces[1].texture), 2);
+    // a surface of no picture, or of one the map has none of: as it is
+    gnd::Ground odd = was;
+    odd.surfaces[2].texture = -1, odd.surfaces[3].texture = 9;
+    CHECK_EQ(outskirts::nameFiller(odd), size_t(1));
+    CHECK(odd.surfaces[2].texture == -1 && odd.surfaces[3].texture == 9);
+}

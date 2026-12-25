@@ -310,6 +310,7 @@ std::vector<Loaded> load(Kept& kept, const std::vector<Neighbour>& ns, size_t fr
         Loaded& l = loaded[i];
         std::string error;
         l.ground = l.ground && gnd::parse(l.gndBytes.data(), l.gndBytes.size(), l.g, error);
+        outskirts::nameFiller(l.g);  // 3.0.27-beta.63
         l.world = l.world && rsw::parse(l.rswBytes.data(), l.rswBytes.size(), l.w, error);
         l.sea = l.ground && l.world && nearring::seaMap(l.g, shoreOptions(l.w));  // .24-b70
         l.shores = l.ground && l.world && l.w.waterKnown && wetShores(l.g, l.w);

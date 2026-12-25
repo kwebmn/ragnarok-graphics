@@ -272,6 +272,26 @@ TEST(real_horizon_bake_neighbours) {
     CHECK_EQ(int(at(s, 0.75f, 0.05f)[3]), 0);
 }
 
+// 3.0.27-beta.63 (F154; comodo on the horizon of um_fild04: a black slab): what wears the black quarter of a dungeon's
+// picture is the makers' filler here too - none of it drawn; the picture's other parts are
+TEST(real_horizon_bake_a_dungeon_s_black_quarter_is_no_land) {
+    for (const float from : {0.0f, 0.75f}) {
+        World w = ridged();
+        const std::string dungeon = "gp-lostdun_g03.bmp";
+        std::string ridge =
+            gndHigh(100, 100, [](int, int j) { return j >= 40 && j <= 60 ? -300.0f : 0.0f; }, dungeon);
+        const size_t uv = ridge.size() - 100 * 100 * 28 - 40;  // its one surface's
+        for (size_t k = 0; k < 8; ++k) std::memcpy(&ridge[uv + k * 4], &from, sizeof from);
+        w.files["data\\east_fild01.gnd"] = ridge;
+        w.files["data\\texture\\" + dungeon] = bmpOf(0xFFC03020u);
+        w.files["data\\texture\\BACKSIDE.BMP"] = bmpOf(0xFF000000u);
+        Strip s;
+        BakeStats st;
+        CHECK(bake(w.sheet, askOf(), w.reader(), nullptr, nullptr, s, st));
+        CHECK_EQ(at(s, 0.0f, 0.05f)[3] != 0, from < 0.5f);
+    }
+}
+
 TEST(real_horizon_bake_off_sheet_and_stop) {
     const World w = world();
     Strip s;

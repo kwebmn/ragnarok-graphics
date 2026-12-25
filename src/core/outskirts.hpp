@@ -258,6 +258,12 @@ float bedShade(float depth);
 // ground closes round too); a map is none the more hung in the sky for them. Not one under the map's water - the
 // map's own sea bed (alberta: 6427 cells of BLACK.BMP under its sea), left as it is
 bool fillerTexture(const std::string& name);
+// 3.0.27-beta.63 (F154; comodo from um_fild01 and the maps beside it: a black wall round it over the sea, 50 to 190
+// high): the makers' filler as the black last quarter of a dungeon's picture (gp-lostdun_g03.bmp; every cell of it on
+// the maps looked at: comodo's 435 tops and 464 sides, Glast Heim's halls) - those surfaces a filler's by its name.
+// For a neighbour's or a next map's ground just read, before anything is told of it; the surfaces changed counted
+constexpr float kBlackQuarter = 0.74f;  // of the picture, from its left and its top
+size_t nameFiller(gnd::Ground& g);
 // 3.0.27-beta.62 (F152; paving over the meadow south of prt_fild01's castles, Louyang's sea bed of planks): what a
 // town's makers built, by the file's name - streets, floors, planks, walls: the land past the edges goes on in none
 // of it
