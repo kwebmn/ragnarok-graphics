@@ -8,6 +8,34 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.66: the labels' words lay bare in a flex box, at no width; an unidentified thing's link told all
+        {"reference_labels_27b66", "3.0.27-beta.66", "",
+         {"The reference's labels have their words again",
+          "Мітки в довіднику знову з написами",
+          "Метки в справочнике снова с надписями"},
+         {"Ctrl+F (the reference), type Poring and open the monster: beside its picture there is its level and its "
+          "element (they were empty ovals); an item has its kind there, the world map its tabs. The card of an item "
+          "not identified has no «In the reference ›» link any more.",
+          "Ctrl+F (довідник), наберіть Poring і відкрийте монстра: поруч із картинкою написано рівень і стихію (були "
+          "порожні овали); у предмета там його вид, а над картою світу підписані вкладки. На картці неопізнаного "
+          "предмета більше немає посилання «У довіднику ›».",
+          "Ctrl+F (справочник), наберите Poring и откройте монстра: рядом с картинкой написаны уровень и стихия (были "
+          "пустые овалы); у предмета там его вид, а над картой мира подписаны вкладки. На карточке неопознанного "
+          "предмета больше нет ссылки «В справочнике ›»."}},
+        // 3.0.27-beta.66 (F160): the sky through the ground under the towers of Morocc's wall
+        {"ground_holes_27b66", "3.0.27-beta.66", "view3d.near_maps",
+         {"The corner towers of Morocc's wall stand on the ground",
+          "Кутові вежі моррокської стіни стоять на землі",
+          "Угловые башни моррокской стены стоят на земле"},
+         {"In the 3D view on the field moc_fild07 (by Morocc's north gate) come to the wall from the north and look at "
+          "the foot of its corner towers: there is sand under them (the sky was seen there through the ground). Then "
+          "on moc_ruins, by its east edge (187, 47), look east: the tower stands there, it was missing.",
+          "У 3D-режимі на полі moc_fild07 (біля північної брами Моррока) підійдіть до стіни з півночі й подивіться на "
+          "підніжжя кутових веж: під ними пісок (там крізь землю було видно небо). Потім на moc_ruins, біля східного "
+          "краю (187, 47), подивіться на схід: вежа на місці, раніше її там не було.",
+          "В 3D-режиме на поле moc_fild07 (у северных ворот Моррока) подойдите к стене с севера и посмотрите на "
+          "подножие угловых башен: под ними песок (там сквозь землю было видно небо). Потом на moc_ruins, у "
+          "восточного края (187, 47), посмотрите на восток: башня на месте, раньше её там не было."}},
         // 3.0.27-beta.65 (F159, R-PSGMNH): the items' descriptions were of 2007-2010, 1218 not so on the server
         {"item_words_27b65", "3.0.27-beta.65", "",
          {"Item descriptions say what the server does",

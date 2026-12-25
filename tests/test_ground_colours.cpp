@@ -332,12 +332,12 @@ TEST(ground_colours_the_outermost_row_left_white) {
     const float dry = std::numeric_limits<float>::quiet_NaN();
     const groundcolours::Corners was = groundcolours::cornersOf(file, sun, {}, dry);
     gnd::Ground mended = file;
-    std::vector<groundcolours::WhiteCell> cells;
+    std::vector<groundcolours::GameCell> cells;
     CHECK_EQ(groundcolours::mendWhiteEdge(mended, &cells), size_t(10));
     CHECK_EQ(cells.size(), size_t(10));
     groundcolours::Corners now = groundcolours::cornersOf(mended, sun, {}, dry);
     CHECK(now.game != was.game);
-    groundcolours::gameWhite(now, mended, sun, cells);
+    groundcolours::gameCells(now, mended, sun, cells);
     CHECK(now.game == was.game);
     CHECK_EQ(now.tint[5], green);
     CHECK_EQ(was.tint[5], white);

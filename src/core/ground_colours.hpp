@@ -52,13 +52,13 @@ Corners cornersOf(const gnd::Ground& g, const terrain::Sun& sun, const std::vect
 // behind it, on a surface of its own; the cells changed counted. White over a dark line of the makers' (ein_fild05)
 // stays. For a map's ground just read - ours, a neighbour's, a next map's
 constexpr int kWhiteRow = 6;
-struct WhiteCell {
+struct GameCell {
     uint32_t cell;   // row by row
-    uint32_t color;  // the one it had
+    uint32_t color;  // the one it has in the game: the file's; black where it has no ground (core/ground_holes)
 };
-size_t mendWhiteEdge(gnd::Ground& g, std::vector<WhiteCell>* was = nullptr);
+size_t mendWhiteEdge(gnd::Ground& g, std::vector<GameCell>* was = nullptr);
 // Those cells' first corners as the game draws them, in the file's white: `corners` of our own ground mended so
 // (Corners::game alone - two colours there: own_ground::Shading keeps the land's while the land goes on past the edge)
-void gameWhite(Corners& corners, const gnd::Ground& g, const terrain::Sun& sun, const std::vector<WhiteCell>& was);
+void gameCells(Corners& corners, const gnd::Ground& g, const terrain::Sun& sun, const std::vector<GameCell>& was);
 
 }  // namespace uagfx::groundcolours
