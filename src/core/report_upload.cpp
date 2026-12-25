@@ -179,6 +179,13 @@ std::string reasonOfLog(const std::string& log) {
     return log.find("hang: the game's thread has not moved", opened) != std::string::npos ? "hang" : "crash";
 }
 
+std::string reasonOfEnd(const std::string& log, uint32_t exitCode) {
+    const std::string reason = reasonOfLog(log);
+    const bool outside = exitCode == 1 || exitCode == 0x40010004u;  // DBG_TERMINATE_PROCESS: Windows shutting down
+    const bool fell = log.find("crash: exception 0x") != std::string::npos || rendererDied(log);
+    return outside && reason == "crash" && !fell ? "" : reason;
+}
+
 std::string apiOfLog(const std::string& log) {
     const size_t d12 = log.rfind("Direct3D 12 renderer on"), d11 = log.rfind("Direct3D 11 renderer on");
     if (d12 != std::string::npos || d11 != std::string::npos)

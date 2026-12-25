@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,6 +51,9 @@ bool codeOf(const std::string& answer, std::string& code);
 // 3.0.18-beta.3: "hang" when the hang watch told it standing still meanwhile),
 // "" when nothing did.
 std::string reasonOfLog(const std::string& log);
+// 3.0.27-beta.65 (R-J4858J and three more of one second): the same with the game's exit code known - one ended from
+// outside (the Task Manager's 1, Windows shutting down) whose log is only cut short did not go badly: ""
+std::string reasonOfEnd(const std::string& log, uint32_t exitCode);
 // 3.0.22-beta.8 (R-JW5W4N): the log tells the 64-bit renderer's death - however the driver words it («... exited ...»,
 // «... is gone ...»: win/gpu/remote.cpp setLost), its line ends «the picture stops here»
 bool rendererDied(const std::string& log);

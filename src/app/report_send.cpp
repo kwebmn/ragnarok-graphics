@@ -412,10 +412,14 @@ int watchGame(unsigned long pid, int logSlot) {
     std::string ignored;
     sendUsage(exeFolder(), false, ignored);  // 2.2.1: the statistics, with the player's leave
     if (!logRead) return 0;
-    const std::string reason = report::reasonOfLog(log);
+    const std::string reason = codeKnown ? report::reasonOfEnd(log, exitCode) : report::reasonOfLog(log);
     if (reason.empty()) return 0;
     Model m;
     if (!m.now().config.reportAuto) return 0;  // turned off meanwhile
+    // 3.0.27-beta.65 (R-J4858J, R-TR8AR8, R-UMBKYR, R-A5U6EQ of one second): several windows ended at once - their
+    // watchers one at a time, so that the later ones see the first one's report; the mutex goes with the process
+    if (const HANDLE turn = CreateMutexW(nullptr, FALSE, L"Local\\uaRO Graphics - an automatic report"))
+        WaitForSingleObject(turn, 90000);
     // 3.0.20-beta.75: of this version's games, a lost connection's report apart (core/reports lastBadEnd)
     if (std::time(nullptr) - lastBadEndIn(m.paths().dir, kVersion) < kAutoEvery) return 0;
     // 2.13: kept for later when the site does not answer (app/reports), and in the tester's «Звернення»
