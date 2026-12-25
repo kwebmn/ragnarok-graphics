@@ -49,6 +49,7 @@
 #include "win/console.hpp"
 #include "win/context.hpp"
 #include "win/setting_edit.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::optionscardwin {
@@ -278,7 +279,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverToggle = s.show.hoverSlider = -1;
     s.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::cursorIn(winstack::Win::Options, cx, cy)) {
         const oc::Hit h = oc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                       float(cy) * float(k) - float(s.layout.y));
         if (h.part == oc::Part::Toggle) s.show.hoverToggle = h.index;

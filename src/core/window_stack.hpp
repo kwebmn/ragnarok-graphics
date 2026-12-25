@@ -49,6 +49,8 @@ public:
     std::optional<Win> top() const;
     const std::vector<Win>& bottomUp() const { return order_; }
     std::vector<Win> topDown() const;
+    // 3.0.27-beta.67: the windows over `w`, the top first - it is not pointed at where they lie; none over one not open
+    std::vector<Win> above(Win w) const;
     // The gold edge (question 6): the top one of two or more shown
     bool marked(Win w) const;
 

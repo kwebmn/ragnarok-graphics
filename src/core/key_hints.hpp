@@ -6,6 +6,7 @@
 
 #include "core/settings/strings.hpp"
 #include "core/window_panel.hpp"
+#include "core/window_stack.hpp"
 
 namespace uagfx::keyhint {
 
@@ -119,6 +120,9 @@ struct Layout {
 };
 // Its bottom middle at (centreX, bottom)
 Layout layout(const std::vector<Part>& parts, int centreX, int bottom, float scale);
+// 3.0.27-beta.67 (the MCP check of .66: the bag's «Shift+click» line lay on the bag's own weight line): off the open
+// windows (the target's pixels) - one lying on its place, the line right over that window; no room over it - as it was
+void standClear(Layout& L, const std::vector<winstack::Box>& windows);
 enum class Align : uint8_t { Left, Right, Center };
 struct Words {
     panel::Box box;

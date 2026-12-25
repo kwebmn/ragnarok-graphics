@@ -44,6 +44,7 @@
 #include "win/ui_sheet.hpp"
 #include "win/window_input.hpp"
 #include "win/window_shadow.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::infocardwin {
@@ -627,7 +628,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         o.show.scroll = std::clamp(o.show.scroll, 0, std::max(0, o.layout.rows - o.layout.shownRows));
         o.show.hoverClose = false;
         int cx = 0, cy = 0;
-        if (readHoverCursor(cx, cy))
+        if (windowstack::cursorIn(i == 0 ? winstack::Win::ItemCard : winstack::Win::SkillCard, cx, cy))
             o.show.hoverClose = ic::hitTest(o.layout, float(cx) * float(k) - float(o.layout.x),
                                             float(cy) * float(k) - float(o.layout.y)) == ic::Part::Close;
         const std::string key = o.what + ';' + std::to_string(o.layout.x) + ',' + std::to_string(o.layout.y) + ';' +
@@ -653,7 +654,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     c.show.scroll = std::clamp(c.show.scroll, 0, std::max(0, c.layout.rows - c.layout.shownRows));
     c.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy))
+    if (windowstack::cursorIn(winstack::Win::SlotCard, cx, cy))
         c.show.hoverClose = ic::hitTest(c.layout, float(cx) * float(k) - float(c.layout.x),
                                         float(cy) * float(k) - float(c.layout.y)) == ic::Part::Close;
     const std::string key = c.what + ';' + std::to_string(c.layout.x) + ',' + std::to_string(c.layout.y) + ';' +

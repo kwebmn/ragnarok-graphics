@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <optional>
+#include <vector>
 
 #include "core/frame.hpp"
 #include "core/window_stack.hpp"
@@ -48,5 +49,12 @@ void setCellStep(winstack::Win w, float px);
 json::Value describe();
 // 3.0.22-beta.40: a shown window of the stack over (x, y), the target's pixels (hud_edit's grip not there)
 bool covers(int x, int y);
+// 3.0.27-beta.67 (the MCP check of .66: the chat's key hint shown, its rows lit through «Довідник» lying on the chat):
+// the hovering pointer (readHoverCursor) for the parts of the screen that lie under the windows - none where a window
+// of the stack covers it; for the stack's window `w` - none where another one lies over it
+bool hudCursor(int& x, int& y);
+bool cursorIn(winstack::Win w, int& x, int& y);
+// The shown windows' boxes, the top first (the target's pixels)
+std::vector<winstack::Box> boxes();
 
 }  // namespace uagfx::win::windowstack

@@ -61,6 +61,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::chatwin {
@@ -1757,7 +1758,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     }
     int cx = 0, cy = 0;
     cp::Hit hit;
-    if (readHoverCursor(cx, cy) && s.layout.w > 0)
+    if (windowstack::hudCursor(cx, cy) && s.layout.w > 0)
         hit = cp::hitTest(s.layout, s.rows, s.show, float(cx) * float(k) - float(s.layout.x),
                           float(cy) * float(k) - float(s.layout.y));
     const bool over = hit.part != cp::Part::None;

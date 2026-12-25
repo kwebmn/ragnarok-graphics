@@ -44,6 +44,7 @@
 #include "win/updates_hook.hpp"
 #include "win/uaui.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 #include "core/ui_icons.hpp"
 
@@ -1048,7 +1049,7 @@ void frame(HWND game, CharacterLook look, unsigned codePage, double k, int targe
     show.warning = now < s.warnUntil;
     show.warningApart = true;  // 3.0.11-beta.46: its own picture
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::hudCursor(cx, cy)) {
         const cb::Hit h = cb::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                       float(cy) * float(k) - float(s.layout.y));
         if (h.part == cb::Part::Button) show.hoverButton = h.index;

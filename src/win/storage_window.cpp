@@ -18,6 +18,7 @@
 
 #include "core/card_names.hpp"
 #include "core/hotbar_panel.hpp"
+#include "core/hover_tip.hpp"
 #include "core/item_pick.hpp"
 #include "core/item_ui.hpp"
 #include "core/item_window.hpp"
@@ -73,7 +74,7 @@ constexpr uint32_t kSession = 0x771148, kStorage = kSession + 0xF40, kStorageCou
 // 3.0.24-beta.136 (R-DZPF2T, the tester's guild storage of 1070 things - 2338 places): the list read whole; 1000 left
 // the rest out (no card of the game's for them, their tab by a kind of 0 - «Витратне»), a crash at the card
 constexpr size_t kInfoSize = 0x48, kMostNodes = 4000;
-constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530, kTipMs = 400;
+constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530;
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
@@ -97,8 +98,7 @@ struct State {
     bool gridShown = false;
     WindowShadow shadow;
     WindowEdge edge;  // the top of two or more windows (win/window_stack)
-    int tipOf = -1;   // the cell pointed at since tipSince
-    ULONGLONG tipSince = 0;
+    HoverTip tip;     // the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false, bagAsked = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
@@ -569,7 +569,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverTab = -1;
     s.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy) && !s.moving) {
+    if (windowstack::cursorIn(winstack::Win::Storage, cx, cy) && !s.moving) {
         const float lx = float(cx) * float(k) - float(s.layout.x), ly = float(cy) * float(k) - float(s.layout.y);
         const iw::Hit h = iw::hitTest(s.layout, s.shownItems.size(), s.show.scroll, lx, ly);
         if (h.part == iw::Part::Cell) s.show.hover = h.index;
@@ -579,11 +579,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     } else {
         s.hoverAct = -1;
     }
-    if (s.show.hover != s.tipOf) {
-        s.tipOf = s.show.hover;
-        s.tipSince = now;
-    }
-    s.show.tip = s.show.hover >= 0 && now - s.tipSince >= kTipMs;
+    s.show.tip = s.tip.frame(s.show.hover, now);
     s.padNow = uapad::runtime::navLook().shown;
     s.show.dropping = windrag::now().kind == windrag::Kind::Item;  // a bag thing dragged: lit, a drop here stores it
     if (s.padNow && !s.shownItems.empty()) {
@@ -832,6 +828,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             return true;
         }
         const bool shownCard = card(s, at);
+        if (shownCard) s.tip.opened(h.index);  // 3.0.27-beta.67: no tip under its card
         if (s.told++ < 30)
             LOG_INFO("storage: #%d's card %s", s.items[at].id,
                      shownCard ? "asked of the game's item window (0xC)"

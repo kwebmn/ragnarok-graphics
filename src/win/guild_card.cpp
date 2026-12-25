@@ -966,7 +966,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.caret = (now / 500) % 2 == 0;
     s.show.hover = gc::Hit{};
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy))
+    if (windowstack::cursorIn(winstack::Win::Guild, cx, cy))
         s.show.hover = gc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
                                    float(cy) * float(k) - float(s.layout.y));
     if (const std::string drawn = keyOf(s) + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.34

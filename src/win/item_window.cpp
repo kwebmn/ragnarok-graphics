@@ -21,6 +21,7 @@
 #include "core/gear_compare.hpp"
 #include "core/char_status.hpp"
 #include "core/hotbar_panel.hpp"
+#include "core/hover_tip.hpp"
 #include "core/item_pick.hpp"
 #include "core/item_ui.hpp"
 #include "core/item_window.hpp"
@@ -92,7 +93,6 @@ constexpr size_t kInfoSize = 0x48, kMostNodes = 256;
 // 0x8000 the login's list gives stays on those arrows after others are worn (0x013c and 0x00ac never clear it)
 constexpr uint32_t kAmmoNow = 0x772034, kAmmoBit = 0x8000;
 constexpr ULONGLONG kReadMs = 200, kConfirmMs = 3000, kBlinkMs = 530;
-constexpr ULONGLONG kTipMs = 400;  // 3.0.11-beta.51: a cell's tip after this long pointed at (the concept's)
 constexpr ULONGLONG kToastMs = 2000;  // 3.0.11-beta.112: the words of a thing come into the bag
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 
@@ -112,8 +112,7 @@ struct State {
     bool searchAll = false;  // 3.0.18-beta.72: Ctrl+A in the search
     WindowShadow shadow;  // 3.0.11-beta.49
     WindowEdge edge;  // 3.0.11-beta.108: the top of two or more windows (win/window_stack)
-    int tipOf = -1;       // 3.0.11-beta.51: the cell pointed at since tipSince
-    ULONGLONG tipSince = 0;
+    HoverTip tip;         // 3.0.11-beta.51: the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false, skipChar = false;
     bool gearBonuses = false;  // 3.0.27-beta.13 (RO Classic+ idea 18): [interface] gear_bonuses
     unsigned codePage = 0;
@@ -846,18 +845,14 @@ void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth
     s.show.hoverTab = -1;
     s.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy) && !s.moving) {
+    if (windowstack::cursorIn(winstack::Win::Items, cx, cy) && !s.moving) {
         const float lx = float(cx) * float(k) - float(s.layout.x), ly = float(cy) * float(k) - float(s.layout.y);
         const iw::Hit h = iw::hitTest(s.layout, s.shownItems.size(), s.show.scroll, lx, ly);
         s.show.hover = iw::pointedCell(h);  // 3.0.11-beta.196: on its star too
         if (h.part == iw::Part::Tab) s.show.hoverTab = h.index;
         s.show.hoverClose = h.part == iw::Part::Close;
     }
-    if (s.show.hover != s.tipOf) {  // 3.0.11-beta.51: the concept's - a tip after 0.4 s pointed at
-        s.tipOf = s.show.hover;
-        s.tipSince = now;
-    }
-    s.show.tip = s.show.hover >= 0 && now - s.tipSince >= kTipMs;
+    s.show.tip = s.tip.frame(s.show.hover, now);  // 3.0.11-beta.51: the concept's - a tip after 0.4 s pointed at
     if (s.show.hover >= 0 && size_t(s.show.hover) < s.shownItems.size()) {  // 3.0.11-beta.112: pointed at - seen
         iw::Item& it = s.items[size_t(s.shownItems[size_t(s.show.hover)])];
         if (it.fresh) {
@@ -1041,6 +1036,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         const size_t at = size_t(s.shownItems[size_t(h.index)]);
         if (GetKeyState(VK_MENU) < 0 && moveWhole(s, at, "Alt+right click")) return true;  // 3.0.22-beta.7
         const bool shown = card(s, at);
+        if (shown) s.tip.opened(h.index);  // 3.0.27-beta.67: no tip under its card
         if (s.told++ < 20)
             LOG_INFO("items: #%d's card %s", s.items[at].id, shown ? "asked of the game's item window (0xC)"
                                                                     : "not shown - the game's item window not made");

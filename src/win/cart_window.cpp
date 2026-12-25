@@ -19,6 +19,7 @@
 #include "core/card_names.hpp"
 #include "core/cart_window.hpp"
 #include "core/hotbar_panel.hpp"
+#include "core/hover_tip.hpp"
 #include "core/item_pick.hpp"
 #include "core/item_ui.hpp"
 #include "core/item_window.hpp"
@@ -75,7 +76,7 @@ constexpr int kDropMsg = 0x12, kEndDragMsg = 0x13, kBagDragMsg = 0x11;  // .156:
 constexpr uint32_t kSession = 0x771148, kCart = kSession + cw::kSessionList, kCartCount = kSession + cw::kSessionCount;
 constexpr uint32_t kInfo = 8, kCounts = 0x77192C;
 constexpr size_t kInfoSize = 0x48, kMostNodes = 1000;
-constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530, kTipMs = 400;
+constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530;
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
@@ -93,8 +94,7 @@ struct State {
     bool gridShown = false;
     WindowShadow shadow;
     WindowEdge edge;  // the top of two or more windows (win/window_stack)
-    int tipOf = -1;   // the cell pointed at since tipSince
-    ULONGLONG tipSince = 0;
+    HoverTip tip;     // the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
@@ -526,18 +526,14 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverTab = -1;
     s.show.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy) && !s.moving) {
+    if (windowstack::cursorIn(winstack::Win::Cart, cx, cy) && !s.moving) {
         const float lx = float(cx) * float(k) - float(s.layout.x), ly = float(cy) * float(k) - float(s.layout.y);
         const iw::Hit h = iw::hitTest(s.layout, s.shownItems.size(), s.show.scroll, lx, ly);
         if (h.part == iw::Part::Cell) s.show.hover = h.index;
         if (h.part == iw::Part::Tab) s.show.hoverTab = h.index;
         s.show.hoverClose = h.part == iw::Part::Close;
     }
-    if (s.show.hover != s.tipOf) {
-        s.tipOf = s.show.hover;
-        s.tipSince = now;
-    }
-    s.show.tip = s.show.hover >= 0 && now - s.tipSince >= kTipMs;
+    s.show.tip = s.tip.frame(s.show.hover, now);
     s.padNow = uapad::runtime::navLook().shown;
     if (s.padNow && !s.shownItems.empty()) {
         s.padFocus = std::clamp(s.padFocus, 0, int(s.shownItems.size()) - 1);
@@ -692,6 +688,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             return true;
         }
         const bool shownCard = card(s, at);
+        if (shownCard) s.tip.opened(h.index);  // 3.0.27-beta.67: no tip under its card
         if (s.told++ < 30)
             LOG_INFO("cart: #%d's card %s", s.items[at].id,
                      shownCard ? "asked of the game's item window (0xC)"

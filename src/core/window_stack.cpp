@@ -27,6 +27,12 @@ std::optional<Win> Stack::top() const {
 
 std::vector<Win> Stack::topDown() const { return std::vector<Win>(order_.rbegin(), order_.rend()); }
 
+std::vector<Win> Stack::above(Win w) const {
+    const std::vector<Win> all = topDown();
+    const auto it = std::find(all.begin(), all.end(), w);
+    return it == all.end() ? std::vector<Win>() : std::vector<Win>(all.begin(), it);
+}
+
 bool Stack::marked(Win w) const { return order_.size() >= 2 && order_.back() == w; }
 
 namespace {

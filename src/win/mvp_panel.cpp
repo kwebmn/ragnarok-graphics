@@ -29,6 +29,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_cost.hpp"
 #include "win/window_input.hpp"
+#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::mvpwin {
@@ -243,7 +244,7 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     s.close = panel::Box{float(s.w) - (kPad + 22) * scale, (kPad - 1) * scale, 22 * scale, 20 * scale};
     s.hoverClose = false;
     int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
+    if (windowstack::hudCursor(cx, cy)) {
         const float lx = float(cx) * float(k) - float(s.x), ly = float(cy) * float(k) - float(s.y);
         s.hoverClose = s.close.contains(lx, ly);
         const float top = (kPad + kTitleH) * scale;
