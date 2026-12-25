@@ -8,6 +8,42 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.67 (F161): past the neighbouring maps one picture over and over in even rows to the horizon
+        {"land_patches_27b67", "3.0.27-beta.67", "view3d.near_maps",
+         {"The land past the maps lies in patches, not in rows",
+          "Земля за картами лежить плямами, а не рядами",
+          "Земля за картами лежит пятнами, а не рядами"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp gef_fild14 38 99, look west and south: the lawn goes on "
+          "to the horizon with no even rows and squares. Then @warp pay_arche 40 130, look west.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild14 38 99, подивіться на захід і на південь: газон "
+          "тягнеться до обрію без рівних рядів і квадратів. Потім @warp pay_arche 40 130, погляд на захід.",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild14 38 99, посмотрите на запад и на юг: газон "
+          "тянется к горизонту без ровных рядов и квадратов. Потом @warp pay_arche 40 130, взгляд на запад."}},
+        // 3.0.27-beta.67: a block picture had no width in a box as wide as its contents (the library's own fault)
+        {"pictures_width_27b67", "3.0.27-beta.67", "",
+         {"The world map's buttons and the gear sets' pictures are whole",
+          "Кнопки карти світу й картинки комплектів цілі",
+          "Кнопки карты мира и картинки комплектов целые"},
+         {"Ctrl+F (the reference), «World map»: over the map there are three square buttons - smaller, whole map, "
+          "bigger (they were narrow strips). Alt+Q (the equipment), «Sets» at the bottom: a kept set shows its things "
+          "side by side (they lay in one pile).",
+          "Ctrl+F (довідник), «Карта світу»: над картою три квадратні кнопки — менше, уся карта, більше (були вузькі "
+          "смужки). Alt+Q (спорядження), унизу «Комплекти»: збережений комплект показує свої речі поруч (раніше вони "
+          "лежали однією купою).",
+          "Ctrl+F (справочник), «Карта мира»: над картой три квадратные кнопки — меньше, вся карта, больше (были узкие "
+          "полоски). Alt+Q (снаряжение), внизу «Комплекты»: сохранённый комплект показывает свои вещи рядом (раньше "
+          "они лежали одной кучей)."}},
+        // 3.0.27-beta.67: the parts under a window were pointed at through it; a tip stayed under its own card
+        {"hints_covered_27b67", "3.0.27-beta.67", "",
+         {"Hints are silent where a window covers them",
+          "Підказки мовчать там, де їх закриває вікно",
+          "Подсказки молчат там, где их закрывает окно"},
+         {"Open the reference (Ctrl+F) so that it lies over the chat and move the mouse over it there: no line about "
+          "the chat at the bottom. Alt+E, a right click on a thing: its card opens, and the thing's tip is gone.",
+          "Відкрийте довідник (Ctrl+F) так, щоб він лежав над чатом, і поводьте там мишею: унизу немає рядка про чат. "
+          "Alt+E, правий клік на речі: відкривається картка, а підказка речі зникає.",
+          "Откройте справочник (Ctrl+F) так, чтобы он лежал над чатом, и поводите там мышью: внизу нет строки про чат. "
+          "Alt+E, правый щелчок по вещи: открывается карточка, а подсказка вещи исчезает."}},
         // 3.0.27-beta.66: the labels' words lay bare in a flex box, at no width; an unidentified thing's link told all
         {"reference_labels_27b66", "3.0.27-beta.66", "",
          {"The reference's labels have their words again",
