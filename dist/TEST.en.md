@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.65 — what's new · 2026-12-25
+
+- Item descriptions now say what the server does: 1218 items put right — their effects, weight, defense and kind. Sleipnir, for example, had weight 350 and Max HP/SP +10% in the game; on the server they are 35 and +20%.
+- 132 more items have a description, and the server's 54 newest items have a name too. Unidentified weapons and armor show their true weight and kind, and 22 items show the right number of slots.
+- “Cancel” or Esc in the list of things to forge or brew no longer closes the game with an error.
+- A game window closed through the Task Manager no longer sends a crash report, and several windows that closed at once send one report, not one each.
+
 # uaRO Graphics 3.0.27-beta.64 — what's new · 2026-12-25
 
 - 3D view: past the edge of your map, and between neighbouring maps, the ground now lies the way the game's authors lay it: grass, sand and rock go on as they do on the map itself. There used to be rows of one and the same tile, stripes and squares with straight edges — at Hugel, Louyang and Comodo, around Morocc and in many other places.
