@@ -2146,6 +2146,7 @@ void MapWorld::loop() {
                         size_t byOwnPieces = 0;  // 3.0.27-beta.20: of them a town's by the field's own pieces kept
                         size_t stitchedModels = 0;  // 3.0.27-beta.8: moved with the stitched ground
                         size_t leaning = 0;         // .56: of them
+                        size_t grownOut = 0, grownBack = 0;  // .68: with the tree they grow on
                         const bool fieldOfOurs = fieldMap(name);
                         // 3.0.27-beta.19: our models left out for a town by us (its painted copy, the props on its
                         // floor) by their files - its own over ours kept where they stood (nearring::twinAt)
@@ -2316,15 +2317,17 @@ void MapWorld::loop() {
                                 place.surface = &ringWaters.surface;
                                 place.overOurs = seamsByPortals && townByOurField && !nm.onCopy;
                             }
+                            std::vector<rsw::Model> made;  // theirs as their file has them, before any ease
+                            if (madeKnown) made = nm.w.models;
+                            for (size_t k = 0; k < made.size(); ++k) made[k].pos[1] = nm.madeY[k];
+                            std::vector<char> byPlace(leftOut.size(), 0);  // .68: left out by its place alone
                             if (seamsByPortals && merged) {
                                 for (const size_t k : handed) leftOut[k] = 0;  // 3.0.27-beta.41: by this rule too
                                 const int piece = int(&nm - nearMaps.data());
                                 std::vector<uint8_t> stays;
                                 if (place.overOurs) {
-                                    std::vector<rsw::Model> made = nm.w.models;
                                     std::vector<const rsm::Model*> madeFiles(made.size(), nullptr);
                                     for (size_t k = 0; k < made.size(); ++k) {
-                                        made[k].pos[1] = nm.madeY[k];
                                         const float x = mx + made[k].pos[0], z = mz + made[k].pos[2];
                                         const bool asked = !leftOut[k] && !keptY.count(k);
                                         if (asked && nearring::ownerAt(*merged, full, x, z) == -1)
@@ -2351,6 +2354,24 @@ void MapWorld::loop() {
                                     leftOut[k] = 1;
                                     ++overOurs;
                                     byOwnPieces += byOwn;
+                                    byPlace[k] = !byOwn;
+                                }
+                            }
+                            // 3.0.27-beta.68 (moc_fild02 301,265, where players stand: vines hanging in the sky):
+                            // leaves and vines go with the tree they grow on (core/ring_stands) - out with a trunk
+                            // left out, back over our cells with one that stays
+                            std::vector<int32_t> grown(leftOut.size(), -1);  // those back: what they grow on
+                            if (madeKnown && std::count(leftOut.begin(), leftOut.end(), char(1))) {
+                                std::vector<const rsm::Model*> madeFiles;
+                                for (const rsw::Model& mo : made) madeFiles.push_back(nearFileOf(mo));
+                                const ringstands::Grown got = ringstands::grownOn(
+                                    place, made, madeFiles, std::vector<uint8_t>(leftOut.begin(), leftOut.end()));
+                                for (size_t k = 0; k < made.size(); ++k) {
+                                    const char out = got.out[k] ? 1 : 0;
+                                    if (out == leftOut[k] || keptY.count(k) || (leftOut[k] && !byPlace[k])) continue;
+                                    leftOut[k] = out;
+                                    grownOut += size_t(out);
+                                    if (!out) grown[k] = got.on[k];
                                 }
                             }
                             std::vector<realhz::Stood> stood;
@@ -2377,23 +2398,31 @@ void MapWorld::loop() {
                             // with the ground they stand on, by the ring as it lies now (core/ring_stands); .56: walls,
                             // fences, walks and slabs leaning as it does
                             std::vector<ringstands::Change> theirChange;
+                            std::vector<int32_t> on(keeps.size(), -1);  // .68: `grown` by their places in `which`
                             if (madeKnown) {
-                                std::vector<rsw::Model> made;
-                                std::vector<const rsm::Model*> madeFiles;
+                                std::vector<rsw::Model> shown;
+                                std::vector<const rsm::Model*> shownFiles;
                                 std::vector<float> given(keeps.size(), std::nanf(""));  // spans going on from ours
                                 for (size_t n = 0; n < keeps.size(); ++n) {
-                                    made.push_back(nm.w.models[which[n]]);
-                                    made.back().pos[1] = nm.madeY[which[n]];
-                                    madeFiles.push_back(keeps[n] ? with[n] : nullptr);
+                                    shown.push_back(made[which[n]]);
+                                    shownFiles.push_back(keeps[n] ? with[n] : nullptr);
                                     const auto ky = keptY.find(which[n]);
-                                    if (ky != keptY.end()) given[n] = ky->second - made.back().pos[1];
+                                    if (ky != keptY.end()) given[n] = ky->second - shown.back().pos[1];
+                                    if (grown[which[n]] < 0) continue;
+                                    const size_t by = size_t(grown[which[n]]);
+                                    const auto it = std::lower_bound(which.begin(), which.end(), by);
+                                    const bool there = it != which.end() && *it == by;
+                                    on[n] = there ? int32_t(it - which.begin()) : int32_t(n);
                                 }
-                                theirChange = ringstands::changesOf(*merged, place, made, madeFiles, given);
+                                theirChange = ringstands::changesOf(*merged, place, shown, shownFiles, given, on);
                             }
                             for (size_t n = 0; n < keeps.size(); ++n) {
                                 if (!keeps[n]) continue;
                                 const size_t k = which[n];
                                 const rsw::Model& mo = nm.w.models[k];
+                                if (on[n] >= 0 && !std::isfinite(theirChange[n].down))
+                                    continue;  // .68: it would stand in our ground, or what it grows on is not there
+                                grownBack += on[n] >= 0;
                                 keep.push_back(mo);
                                 if (const auto ky = keptY.find(k); ky != keptY.end()) keep.back().pos[1] = ky->second;
                                 else if (n < theirChange.size() && std::isfinite(theirChange[n].down)) {
@@ -2435,6 +2464,10 @@ void MapWorld::loop() {
                                      "rule for that), %zu of a file of ours their own (ours of it not there)",
                                      name.c_str(), seamCopies, backdropLeft, overOurs, byOwnPieces, seamGoingOn,
                                      spansOverOurs, theirOwn);
+                        if (grownOut || grownBack)
+                            LOG_INFO("near ring: %s - %zu of the neighbours' leaves and vines left out with the trees "
+                                     "they grow on, %zu back with theirs",
+                                     name.c_str(), grownOut, grownBack);
                         if (stitchedModels)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
                                      "our seam ([view3d] seams_by_portals, ease_seams), %zu of them leaning with it",

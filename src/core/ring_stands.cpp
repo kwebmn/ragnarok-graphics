@@ -65,6 +65,21 @@ std::string_view kindOf(std::string_view file) {
     return file;
 }
 
+// by the end of what it is: leaves, blossom, vines (three spellings) grow on another; bushes, grass, flowers, weeds
+// hold nothing. A vine of the woods by its whole name: Mjolnir's great sprouts, ruins' vines have more of one
+const std::string_view kLeafy[] = {"\xC0\xD9", "\xB9\xFE\xB2\xC9"};                        // 잎, 벗꽃
+const std::string_view kVines[] = {"\xB3\xD5\xC4\xF0", "\xB5\xA2\xC4\xF0", "\xB5\xA2\xB1\xBC"};  // 넝쿨, 덩쿨, 덩굴
+const std::string_view kHoldNothing[] = {"\xB4\xFD\xBA\xD2", "\xB4\xFD\xBA\xED", "\xC7\xAE", "\xB2\xC9",
+                                         "\xC0\xE2\xC3\xCA"};  // 덤불, 덤블, 풀, 꽃, 잡초
+constexpr std::string_view kWoodsVine = "\xB3\xD5\xC4\xF0";  // 넝쿨
+
+template <size_t N>
+bool endsBy(std::string_view kind, const std::string_view (&words)[N]) {
+    return std::any_of(std::begin(words), std::end(words), [&](std::string_view w) {
+        return kind.size() >= w.size() && kind.substr(kind.size() - w.size()) == w;
+    });
+}
+
 // how far down a model goes: at its place, at the end of its length over that, at its side over that
 using Fall = std::array<double, 3>;
 
@@ -104,6 +119,22 @@ bool underAt(const nearring::Merged& m, const Place& p, float x, float z, Under&
     out.wet = p.water < out.makers && out.covered;
     if (out.wet) out.water = p.water, out.waterChange = surface - p.lift - p.water;
     return true;
+}
+
+template <class Corners>
+float within(const Corners& h, float u, float v) {  // a cell's height at a place in it
+    return (h[0] * (1.0f - u) + h[1] * u) * (1.0f - v) + (h[2] * (1.0f - u) + h[3] * u) * v;
+}
+
+// the ring's ground there, whoever's, by the neighbour's own heights (its lift off); no ground: far below
+float ringAt(const nearring::Merged& m, const Place& p, float x, float z) {
+    const float fx = x / p.zoom + float(p.width) * 0.5f + float(p.x0);
+    const float fy = z / p.zoom + float(p.height) * 0.5f + float(p.y0);
+    const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
+    if (cx < 0 || cy < 0 || cx >= m.g.width || cy >= m.g.height) return std::numeric_limits<float>::infinity();
+    const gnd::Cell& c = m.g.cells[size_t(cy) * size_t(m.g.width) + size_t(cx)];
+    if (c.top < 0) return std::numeric_limits<float>::infinity();
+    return within(c.h, fx - float(cx), fy - float(cy)) - p.lift;
 }
 
 // a model as the map places it (up is -y: lo[1] its top, hi[1] its bottom); its length on the plan, by the model's own
@@ -693,9 +724,7 @@ std::vector<uint8_t> onLaid(const ringslopes::Heights& made, const std::vector<u
         const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
         if (cx < 0 || cy < 0 || cx >= width || cy >= height) return cells;
         const size_t at = size_t(cy) * size_t(width) + size_t(cx);
-        const float u = fx - float(cx), v = fy - float(cy);
-        ground = (made[at][0] * (1.0f - u) + made[at][1] * u) * (1.0f - v) +
-                 (made[at][2] * (1.0f - u) + made[at][3] * u) * v;
+        ground = within(made[at], fx - float(cx), fy - float(cy));
         return at;
     };
     Place p;
@@ -728,6 +757,64 @@ std::vector<uint8_t> onLaid(const ringslopes::Heights& made, const std::vector<u
         if (at < cells) out[i] = laid[at] && !(level < y);  // held by nothing: by its place, but afloat
     }
     return out;
+}
+
+Grown grownOn(const Place& p, const std::vector<rsw::Model>& models, const std::vector<const rsm::Model*>& files,
+              const std::vector<uint8_t>& out) {
+    const size_t n = models.size();
+    Grown got{out, std::vector<int32_t>(n, -1)};
+    if (!p.makers || p.makers->size() != size_t(p.width) * size_t(p.height) || p.zoom <= 0.0f || files.size() != n ||
+        out.size() != n)
+        return got;
+    const auto ground = [&](float x, float z) {  // the makers', past their map far below (up is -y)
+        const float fx = x / p.zoom + float(p.width) * 0.5f, fy = z / p.zoom + float(p.height) * 0.5f;
+        const int cx = int(std::floor(fx)), cy = int(std::floor(fy));
+        if (cx < 0 || cy < 0 || cx >= p.width || cy >= p.height) return std::numeric_limits<float>::infinity();
+        return within((*p.makers)[size_t(cy) * size_t(p.width) + size_t(cx)], fx - float(cx), fy - float(cy));
+    };
+    std::vector<Box> boxes(n);
+    std::vector<uint8_t> told(n, 0), hangs(n, 0), plant(n, 0), vine(n, 0);
+    for (size_t i = 0; i < n; ++i) {
+        const std::string_view kind = kindOf(models[i].file);
+        vine[i] = endsBy(kind, kVines), plant[i] = vine[i] || endsBy(kind, kLeafy);
+        told[i] = files[i] && !files[i]->faces.empty() && (plant[i] || !endsBy(kind, kHoldNothing));
+    }
+    if (std::find(plant.begin(), plant.end(), uint8_t(1)) == plant.end()) return got;  // most maps' none
+    std::vector<uint32_t> now, next;
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!told[i]) continue;
+        boxes[i] = boxOf(models[i], *files[i]);
+        if (kindOf(models[i].file) == kWoodsVine) hangs[i] = 1;
+        else if (plant[i]) {
+            size_t many = 0, on = 0;  // the places of its foot, those the ground reaches up to
+            const float foot = boxes[i].hi[1] + kOn;
+            overPlan(p, boxes[i], boxes[i].foot, [&](float x, float z) { ++many, on += ground(x, z) <= foot; });
+            hangs[i] = float(on) < kFootOn * float(many);
+        }
+        if (!hangs[i]) now.push_back(i);
+    }
+    std::vector<std::vector<uint32_t>> holds(n);
+    for (const Touch& t : touchingOf(boxes, told))
+        for (size_t s = 0; s < 2; ++s)
+            if (hangs[t.of[s]]) holds[t.of[1 - s]].push_back(t.of[s]);
+    std::vector<float> off(n, std::numeric_limits<float>::infinity());  // from what holds it, their middles
+    while (!now.empty()) {
+        for (const uint32_t i : now)
+            for (const uint32_t k : holds[i]) {
+                if (!hangs[k]) continue;  // held already
+                // none back by leaves dug in a hillside, leaves by the trunk itself alone
+                const uint32_t root = got.on[i] < 0 ? i : uint32_t(got.on[i]);
+                if (out[k] && (plant[root] || (root != i && !vine[k]))) continue;
+                const float d = std::hypot(boxes[i].at[0] - boxes[k].at[0], boxes[i].at[1] - boxes[k].at[1]);
+                const bool first = std::isinf(off[k]);
+                if (first) next.push_back(k);
+                if (first || got.out[i] < got.out[k] || (got.out[i] == got.out[k] && d < off[k]))
+                    got.out[k] = got.out[i], off[k] = d, got.on[k] = int32_t(root);
+            }
+        for (const uint32_t k : next) hangs[k] = 0;
+        now.swap(next), next.clear();
+    }
+    return got;
 }
 
 std::vector<uint8_t> overOurs(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
@@ -812,7 +899,8 @@ std::vector<uint8_t> overOurs(const nearring::Merged& m, const Place& p, const s
 }
 
 std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
-                              const std::vector<const rsm::Model*>& files, const std::vector<float>& given) {
+                              const std::vector<const rsm::Model*>& files, const std::vector<float>& given,
+                              const std::vector<int32_t>& on) {
     const size_t n = models.size();
     std::vector<Change> out(n);
     if (!p.makers || p.makers->size() != size_t(p.width) * size_t(p.height) || p.zoom <= 0.0f || files.size() != n)
@@ -914,6 +1002,14 @@ std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const s
         out[i].down = float(fall[i][0]);
         out[i].lean[0] = float(dot(fall[i], boxes[i].slope(1.0f, 0.0f)));
         out[i].lean[1] = float(dot(fall[i], boxes[i].slope(0.0f, 1.0f)));
+    }
+    for (size_t i = 0; i < std::min(n, on.size()); ++i) {
+        if (on[i] < 0 || size_t(on[i]) >= n || !files[i]) continue;
+        const float x = models[i].pos[0], z = models[i].pos[2];
+        const float down = out[size_t(on[i])].at(models[size_t(on[i])], x, z);
+        const bool over = boxOf(models[i], *files[i]).hi[1] + down <= ringAt(m, p, x, z) + kOn;
+        out[i] = Change{};
+        if (over) out[i].down = down;
     }
     return out;
 }

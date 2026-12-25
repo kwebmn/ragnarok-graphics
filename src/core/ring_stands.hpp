@@ -94,10 +94,29 @@ std::vector<uint8_t> onLaid(const ringslopes::Heights& made, const std::vector<u
                             float zoom, float level, const std::vector<rsw::Model>& models,
                             const std::vector<const rsm::Model*>& files);
 
+// 3.0.27-beta.68 (moc_fild02 301,265 and prt_fild06 68,237, where players stand: vines hanging in the sky): a tree of
+// the woods is a trunk, its leaves and its vines, each a model of its own and each left out by the cell under its own
+// middle. Where the seam goes through one its trunk over our cells was gone and what grew past them hung in the air;
+// another, its trunk past them, stood with half its leaves or bare. What grows on another goes with that: leaves,
+// blossom, vines (by their files' names) that are off the ground as made - a vine of the woods though it reaches down
+// to it -, with the nearest that holds them, from one that touches it to the next; of several as near one that stays
+// holds it, the nearest of those. Bushes and grass hold nothing; leaves dug in a hillside bring none back, leaves come
+// back by the trunk itself alone, vines by its leaves too. The world sheet's 180 rings: 301 left out with their trees,
+// 719 back with theirs, 147 more not back - the ring's ground lies over them there.
+struct Grown {
+    std::vector<uint8_t> out;  // which are left out now
+    std::vector<int32_t> on;   // what each of these grows on, -1 for all else
+};
+Grown grownOn(const Place& p, const std::vector<rsw::Model>& models, const std::vector<const rsm::Model*>& files,
+              const std::vector<uint8_t>& out);
+
 // where each of its models goes with the ring's ground as it lies now: `models` as its .rsw places them (before any
 // ease), `files` theirs. Its down NaN: no file, or its middle not on the neighbour's own cells (nor on ours with
-// Place::overOurs). `given`: those set already (a bridge's spans going on from ours at its height), NaN the others
+// Place::overOurs). `given`: those set already (a bridge's spans going on from ours at its height), NaN the others.
+// `on` (3.0.27-beta.68): of those over other cells what they grow on (Grown::on), -1 the others: as that goes, NaN
+// where the ring's ground lies over their foot by more than kOn
 std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
-                              const std::vector<const rsm::Model*>& files, const std::vector<float>& given = {});
+                              const std::vector<const rsm::Model*>& files, const std::vector<float>& given = {},
+                              const std::vector<int32_t>& on = {});
 
 }  // namespace uagfx::ringstands

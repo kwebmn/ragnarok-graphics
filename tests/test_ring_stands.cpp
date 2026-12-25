@@ -105,9 +105,14 @@ void deck(rsm::Model& f, float x0, float z0, float x1, float z1, float bottom, f
 bool near(float a, float b) { return std::fabs(a - b) < 0.05f; }
 bool upright(const ringstands::Change& c) { return std::fabs(c.lean[0]) < 1e-4f && std::fabs(c.lean[1]) < 1e-4f; }
 
-// as the maps name them (cp949): leaves of the trees' folder, a wooden bridge, a palace's outer wall, a wall's tower,
-// rails, a gate's leaf, an arch, a village's outer wall
+// as the maps name them (cp949): leaves of the trees' folder, a trunk, a vine, a great sprout, blossom, a bush, a
+// wooden bridge, a palace's outer wall, a wall's tower, rails, a gate's leaf, an arch, a village's outer wall
 const char kLeaves[] = "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xB3\xAA\xB9\xB5\xC0\xD9" "01.rsm";
+const char kTrunk[] = "\xB3\xAA\xB9\xAB\xB1\xE2\xB5\xD5" "01.rsm";
+const char kVine[] = "\xB3\xAA\xB9\xAB\xC0\xE2\xC3\xCA\xB2\xC9\\\xB3\xD5\xC4\xF0" "02.rsm";
+const char kSprout[] = "\xB9\xA6\xB8\xA3\xB4\xD2_\xB3\xD5\xC4\xF0" "01.rsm";
+const char kBlossom[] = "\xC7\xCF\xBE\xE1\xB9\xFE\xB2\xC9.rsm";
+const char kBush[] = "\xB4\xFD\xBA\xD2" "01.rsm";
 const char kWoodenBridge[] = "\xB3\xAA\xB9\xAB\xB4\xD9\xB8\xAE" "2.rsm";
 const char kPalaceWall[] = "\xB1\xC3\xBF\xDC\xBA\xAE" "03.rsm";
 const char kWallTower[] = "\xBC\xBA\xBA\xAE\xB8\xC1\xB7\xE7.rsm";
@@ -987,6 +992,163 @@ TEST(ring_stands_a_deck_goes_with_the_most_of_its_posts) {
     const std::vector<uint8_t> goes =
         ringstands::onLaid(t.makers, laid, 60, 20, 10.0f, std::nanf(""), t.models, t.files);
     CHECK(goes == (std::vector<uint8_t>{1, 1, 1, 1, 0, 0, 1, 1, 0, 0}));  // three of four; two of four: it stays
+}
+
+// 3.0.27-beta.68 (from moc_fild02 301,265, where players stand: vines in the sky): a tree of the woods is a trunk, its
+// leaves and its vines, each a model of its own, and the seam goes through it. What grows goes with what it grows on
+TEST(ring_stands_what_grows_goes_with_its_trunk) {
+    rsm::Model trunk, leaves, vine;
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(leaves, -25, -12, 25, 12, 0, -20);
+    box(vine, -8, -8, 8, 8, 0, -60);
+    Town t(0, 59);
+    std::vector<uint8_t> out;
+    const auto put = [&](const rsm::Model& f, float column, float y, const char* file, bool left) {
+        t.put(f, column, y, file), out.push_back(left);
+        return out.size() - 1;
+    };
+    // its trunk left out: they go, the vine though it reaches the ground, the leaves held by leaves too
+    const size_t gone = put(trunk, 6.0f, 0.0f, kTrunk, true);
+    const size_t vineGone = put(vine, 7.0f, 0.0f, kVine, false);
+    const size_t leavesGone = put(leaves, 7.0f, -40.0f, kLeaves, false);
+    const size_t byThem = put(leaves, 11.0f, -45.0f, kLeaves, false);
+    // its trunk stays: back
+    const size_t stays = put(trunk, 22.0f, 0.0f, kTrunk, false);
+    const size_t back = put(leaves, 21.0f, -40.0f, kLeaves, true);
+    const size_t blossomBack = put(leaves, 23.0f, -40.0f, kBlossom, true);
+    // between two trunks: by the one that stays, however near the other
+    const size_t left = put(trunk, 32.0f, 0.0f, kTrunk, true);
+    const size_t right = put(trunk, 35.0f, 0.0f, kTrunk, false);
+    const size_t between = put(leaves, 32.9f, -40.0f, kLeaves, false);
+    const size_t nearest = put(trunk, 36.0f, 0.0f, kTrunk, false);
+    const size_t leftToo = put(trunk, 31.5f, 0.0f, kTrunk, true);  // told last, nearer to the leaves than the right one
+    const size_t ofTwo = put(leaves, 35.8f, -40.0f, kLeaves, true);
+    // by leaves whose trunk stays, its own nearer one gone: with its own
+    const size_t farOff = put(trunk, 46.0f, 0.0f, kTrunk, false);
+    const size_t itsOwn = put(leaves, 47.5f, -40.0f, kLeaves, false);
+    const size_t other = put(leaves, 51.5f, -40.0f, kLeaves, false);
+    const size_t otherTrunk = put(trunk, 52.5f, 0.0f, kTrunk, true);
+    // past the map's edge by the half of them: no ground there
+    const size_t atEdge = put(trunk, 0.5f, 0.0f, kTrunk, true);
+    t.models.back().pos[2] = 60.0f;
+    const size_t pastIt = put(leaves, 0.3f, -40.0f, kLeaves, false);
+    t.models.back().pos[2] = 60.0f;
+    // back by the trunk itself alone, not by the leaves on it: a crown of its own there, its trunk nowhere; a vine by
+    // those that are back
+    const size_t farLeaves = put(leaves, 17.6f, -40.0f, kLeaves, true);
+    const size_t vineBack = put(vine, 18.0f, 0.0f, kVine, true);
+    const ringstands::Grown got = ringstands::grownOn(t.place, t.models, t.files, out);
+    CHECK(got.out.size() == out.size() && got.on.size() == out.size());
+    CHECK(got.out[farLeaves] && !got.out[vineBack]);
+    CHECK(got.out[atEdge] && got.out[pastIt]);
+    CHECK_EQ(got.on[vineBack], int32_t(stays));
+    CHECK(got.out[gone] && got.out[vineGone] && got.out[leavesGone] && got.out[byThem]);
+    CHECK(!got.out[stays] && !got.out[back] && !got.out[blossomBack]);
+    CHECK_EQ(got.on[back], int32_t(stays));
+    CHECK_EQ(got.on[blossomBack], int32_t(stays));
+    CHECK_EQ(got.on[stays], -1);
+    CHECK(got.out[left] && !got.out[right] && !got.out[between] && !got.out[ofTwo] && !got.out[nearest]);
+    CHECK(got.out[leftToo]);
+    CHECK_EQ(got.on[between], int32_t(right));
+    CHECK_EQ(got.on[ofTwo], int32_t(nearest));
+    CHECK(!got.out[farOff] && !got.out[itsOwn] && got.out[otherTrunk] && got.out[other]);
+    CHECK_EQ(got.on[byThem], int32_t(gone));
+}
+
+// what does not grow on another is as it was: a bridge's span by one left out, a plant standing on the ground by
+// itself (Mjolnir's great sprouts, a vine by their name), leaves dug in a hillside, a vine that touches nothing; a
+// bush holds no leaves
+TEST(ring_stands_what_stands_by_itself_stays) {
+    rsm::Model trunk, leaves, span, sprout, bush;
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(leaves, -25, -12, 25, 12, 0, -20);
+    box(span, -20, -5, 20, 5, 0, -4);
+    box(sprout, -8, -8, 8, 8, 0, -30);
+    box(bush, -6, -6, 6, 6, 0, -12);
+    Town t(0, 49);  // a hill of 40 from its column 50 on
+    std::vector<uint8_t> out;
+    const auto put = [&](const rsm::Model& f, float column, float y, const char* file, bool left) {
+        t.put(f, column, y, file), out.push_back(left);
+        return out.size() - 1;
+    };
+    put(span, 4.0f, -30.0f, kWoodenBridge, true), put(span, 8.0f, -30.0f, kWoodenBridge, false);
+    put(trunk, 15.0f, 0.0f, kTrunk, true), put(sprout, 15.5f, 0.0f, kSprout, false);
+    put(trunk, 22.0f, 0.0f, kTrunk, false), put(sprout, 22.5f, 0.0f, kSprout, true);
+    put(sprout, 30.0f, 0.0f, kVine, false), put(sprout, 34.0f, 0.0f, kVine, true);  // nothing by them
+    put(trunk, 48.0f, 0.0f, kTrunk, true), put(leaves, 50.5f, -36.0f, kLeaves, false);
+    put(trunk, 55.0f, -40.0f, kTrunk, true), put(leaves, 55.0f, -80.0f, kLeaves, false), t.files.back() = nullptr;
+    CHECK(ringstands::grownOn(t.place, t.models, t.files, out).out == out);
+    const size_t held = put(trunk, 40.0f, 0.0f, kTrunk, true);
+    const size_t byBush = put(leaves, 41.0f, -16.0f, kLeaves, false);
+    const size_t low = put(bush, 42.0f, -8.0f, kBush, false);
+    const size_t hangs = put(sprout, 41.0f, -30.0f, kSprout, false);  // the sprout off the ground: a vine as any
+    // leaves dug in the hillside bring none back, but hold what is by them, and take that with them
+    const size_t dug = put(leaves, 50.5f, -36.0f, kLeaves, false);
+    t.models.back().pos[2] = 60.0f;
+    const size_t none = put(leaves, 46.0f, -40.0f, kLeaves, true);
+    t.models.back().pos[2] = 60.0f;
+    const size_t stays = put(sprout, 46.5f, -20.0f, kVine, false);
+    t.models.back().pos[2] = 60.0f;
+    const size_t dugOut = put(leaves, 50.5f, -36.0f, kLeaves, true);
+    t.models.back().pos[2] = -60.0f;
+    const size_t goes = put(sprout, 47.5f, -20.0f, kVine, false);
+    t.models.back().pos[2] = -60.0f;
+    // 5 over the ground they lie on it, 7 over it they hang; so by a quarter of their foot
+    const auto over = [&](float column, float row, float y) {  // some leaves, the trunk by them left out
+        put(trunk, column + 1.0f, 0.0f, kTrunk, true), t.models.back().pos[2] = row;
+        const size_t at = put(leaves, column, y, kLeaves, false);
+        t.models.back().pos[2] = row;
+        return at;
+    };
+    const size_t lie = over(15.0f, 60.0f, -5.0f), hang = over(25.0f, 60.0f, -7.0f);
+    const size_t aLittle = over(47.9f, -30.0f, -36.0f), aThird = over(49.1f, 30.0f, -36.0f);
+    const ringstands::Grown got = ringstands::grownOn(t.place, t.models, t.files, out);
+    CHECK(!got.out[dug] && got.out[none] && !got.out[stays] && got.out[dugOut] && got.out[goes]);
+    CHECK(got.out[held] && got.out[byBush] && !got.out[low] && got.out[hangs]);
+    CHECK(!got.out[lie] && got.out[hang] && got.out[aLittle] && !got.out[aThird]);
+    CHECK_EQ(got.on[low], -1);
+    t.place.makers = nullptr;
+    CHECK(ringstands::grownOn(t.place, t.models, t.files, out).out == out);
+}
+
+// those back over other cells than the neighbour's own go as what they grow on does, not into the ground there
+TEST(ring_stands_leaves_over_our_cells_go_with_their_trunk) {
+    rsm::Model trunk, leaves;
+    box(trunk, -3, -3, 3, 3, 0, -45);
+    box(leaves, -25, -12, 25, 12, 0, -20);
+    Town t(0, 59);
+    t.lower(0, 5, 12.0f, 12.0f);
+    for (int y = 0; y < 20; ++y)  // its columns 0 and 1 ours now
+        for (int x = 0; x < 2; ++x) t.m.owner[size_t(y) * size_t(t.m.g.width) + size_t(20 + x)] = -1;
+    t.put(trunk, 3.5f, 0.0f, kTrunk), t.put(leaves, 1.5f, -40.0f, kLeaves), t.put(leaves, 0.5f, -40.0f, kLeaves);
+    t.put(leaves, 4.5f, -40.0f, kLeaves);
+    const auto downs = [&](const std::vector<int32_t>& on) {
+        std::vector<float> out;
+        for (const auto& c : ringstands::changesOf(t.m, t.place, t.models, t.files, {}, on)) out.push_back(c.down);
+        return out;
+    };
+    std::vector<float> d = downs({});
+    CHECK(near(d[0], 12.0f) && std::isnan(d[1]) && std::isnan(d[2]) && near(d[3], 12.0f));
+    d = downs({-1, 0, -1, 0});
+    CHECK(near(d[0], 12.0f) && near(d[1], 12.0f) && std::isnan(d[2]) && near(d[3], 12.0f));
+    for (float& v : t.m.g.cells[size_t(t.m.g.width) * 10 + 24].h) v = -80.0f;  // a pillar under the fourth: none there
+    CHECK(std::isfinite(downs({-1, 0, -1, -1})[3]) && std::isnan(downs({-1, 0, -1, 0})[3]));
+    for (float& v : t.m.g.cells[size_t(t.m.g.width) * 10 + 24].h) v = 12.0f + kLift;
+    // our ground 5 deep in the leaves' foot as they go: they lie on it; 7 deep: none there
+    const auto ours = [&](float y) {
+        for (int row = 0; row < 20; ++row)
+            for (float& v : t.m.g.cells[size_t(row) * size_t(t.m.g.width) + 21].h) v = y + kLift;
+    };
+    ours(-40.0f + 12.0f - 5.0f);
+    CHECK(near(downs({-1, 0, -1, -1})[1], 12.0f));
+    ours(-40.0f + 12.0f - 7.0f);
+    CHECK(std::isnan(downs({-1, 0, -1, -1})[1]));
+    for (int row = 0; row < 20; ++row) t.m.g.cells[size_t(row) * size_t(t.m.g.width) + 21].top = -1;
+    CHECK(near(downs({-1, 0, -1, -1})[1], 12.0f));  // no ground there: none to stand in
+    for (int row = 0; row < 20; ++row) t.m.g.cells[size_t(row) * size_t(t.m.g.width) + 21].top = 0;
+    ours(0.0f);
+    t.files[0] = nullptr;  // what they grow on not there
+    CHECK(std::isnan(downs({-1, 0, -1, -1})[1]));
 }
 
 // 3.0.27-beta.59: a town laid by its portal over our field's cells
