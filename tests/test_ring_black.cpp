@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/gap_pictures.hpp"
 #include "core/outskirts.hpp"
 #include "core/ring_black.hpp"
 #include "test.hpp"
@@ -621,8 +622,8 @@ TEST(ring_black_a_mouth_raised_keeps_its_picture) {
     CHECK_EQ(int(r.m.pit[mouth]), 0);
 }
 
-// the ground goes on over it as in a mirror, corner to corner: not one cell's piece of the picture again and again;
-// its painted light stays its own
+// 3.0.27-beta.64: the ground beside it is over it at once, in its own painted light; no map's own ground any more, it
+// goes on as a gap's cells do (core/gap_pictures) - part by part of the picture, not one cell's piece again and again
 TEST(ring_black_a_pit_raised_goes_on_with_the_ground) {
     for (const bool along : {false, true}) {
         gnd::Ground g = flat(kSide, kSide);
@@ -646,15 +647,21 @@ TEST(ring_black_a_pit_raised_goes_on_with_the_ground) {
         for (gnd::Cell& c : r.m.g.cells) lay(c, 0.0f);
         const int32_t dark = surface(r.m.g, 0, 0xFF000000u);
         for (int y = 0; y < kSide; ++y) cell(r.m.g, kSide - 1, y).top = dark;  // ours by it no ground to go on from
-        const uint32_t its = r.top(along ? 30 : 19, along ? 19 : 30).lightmap;
+        const auto on = [&](int back) -> const gnd::Surface& { return along ? r.top(30, back) : r.top(back, 30); };
+        const uint32_t its = on(19).lightmap;
         r.run();
-        for (int back = 0; back < 6; ++back) {
-            const gnd::Surface& from = along ? r.top(30, 20 + back) : r.top(20 + back, 30);
-            const gnd::Surface& on = along ? r.top(30, 19 - back) : r.top(19 - back, 30);
-            CHECK_EQ(int(on.texture), 2);
-            CHECK(on.lightmap == its && from.lightmap != its);
-            const int across = along ? 2 : 1;  // the corners over against each other
-            for (int k = 0; k < 4; ++k) CHECK(on.u[k] == from.u[k ^ across] && on.v[k] == from.v[k ^ across]);
+        const gnd::Surface edge = on(20);
+        for (int back = 19; back > 13; --back) {
+            CHECK_EQ(int(on(back).texture), 2);
+            CHECK(on(back).lightmap == its && edge.lightmap != its);
+            CHECK(std::equal(edge.u, edge.u + 4, on(back).u) && std::equal(edge.v, edge.v + 4, on(back).v));
+        }
+        nearring::layPast(r.m, {});
+        CHECK(gappictures::paint(r.m, 7).cells > 0);
+        for (int back = 19; back > 13; --back) {
+            CHECK(on(back).texture == 2 && on(back).lightmap == its);
+            const int x = along ? 30 : back, y = along ? back : 30;
+            CHECK(on(back).u[0] == float(x & 3) * 0.25f && on(back).v[0] == float(y & 3) * 0.25f);
         }
     }
 }
@@ -766,7 +773,9 @@ TEST(ring_black_a_pit_raised_fades_from_the_light) {
     Ring r(g, pits);
     for (int y = 0; y < kSide; ++y)
         for (int x = 0; x < kSide; ++x) lay(r.at(x, y), 0.0f);
+    r.m.filled.assign(r.m.g.cells.size(), 0), r.m.filled[0] = 1;  // a gap's
     r.run();
+    CHECK_EQ(int(r.m.filled[0]), 1);
     CHECK(r.light(2, 30) > 240);
     CHECK_EQ(int(r.top(16, 30).texture), 0);
     CHECK(r.light(16, 30) > 60 && r.light(16, 30) < 200);
@@ -774,6 +783,10 @@ TEST(ring_black_a_pit_raised_fades_from_the_light) {
     const auto pit = [&](int x) { return int(r.m.pit[size_t(30 * r.m.g.width + kSide + x)]); };
     CHECK(!pit(2) && pit(30));
     CHECK(r.top(20, 30).texture == 0 && r.light(20, 30) < 100 && pit(20));  // more black than not: a pit's yet
+    // no map's own ground those that are none any more, them alone
+    const auto filled = [&](int x) { return int(r.m.filled[size_t(30 * r.m.g.width + kSide + x)]); };
+    CHECK(filled(2) && !filled(20) && !filled(30));
+    CHECK_EQ(int(r.m.filled[size_t(30 * r.m.g.width + 30)]), 0);
 }
 
 // a neighbour east of ours, level, its land #C0C0A0, its rows `from` .. `to` - 1 dimmed to `colour` over `deep`

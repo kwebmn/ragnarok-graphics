@@ -4,6 +4,8 @@
 // and the makers' painted shadows alone): the land takes plain pictures alone (outskirts::plainPicture) - the ground's
 // own go on over it a few cells first, each of its cells mirrored over the edge (no seam at it whatever the picture),
 // dying out softly, the way wandering
+// 3.0.27-beta.64 (F157): where it is told what the ground's makers would lay there (core/as_laid), that instead of the
+// mirrored cell's picture, in its light
 #pragma once
 #include <cstdint>
 #include <functional>
@@ -40,8 +42,11 @@ public:
     // over the land's cells (`land`) of the square of `side` cells from (ox, oy). opens (core/seam_rim; null: wherever
     // the ground ends): whether it goes on from the ground's cell (x, y) over its side to the land's (nx, ny)
     using Opens = std::function<bool(int x, int y, int nx, int ny)>;
+    // the picture at the land's cell (x, y), (ex, ey) the ground's nearest to it: out's texture and its corners' places
+    // in it as they lie there (its light not asked); false: not told
+    using Laid = std::function<bool(int x, int y, int ex, int ey, Cell& out)>;
     Rim(const Shown& shown, const std::function<bool(int x, int y)>& land, int ox, int oy, int side,
-        const Opens& opens = nullptr);
+        const Opens& opens = nullptr, const Laid& laid = nullptr);
     std::vector<Quad> quads;
     // how much of it shows at a corner of the square's cells: 1 at the ground's edge, 0 where it ended
     float shows(int cx, int cy) const;

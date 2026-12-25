@@ -11,6 +11,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,6 +19,10 @@
 #include "core/gnd.hpp"
 #include "core/outskirts.hpp"
 #include "core/terrain.hpp"
+
+namespace uagfx::aslaid {
+class Past;
+}
 
 namespace uagfx::nearring {
 
@@ -40,7 +45,6 @@ constexpr int kNearTexels = 256;  // the neighbours' textures at most this a sid
 // over the game's ground there. 3.0.27-beta.22 (cmd_fild08's band 9 wide, its corner 18 off - healed to 8 alone: a
 // trench 265 deep along the seam): 24, a band of 12 with its corners, 24 along an edge
 constexpr int kHealReach = outskirts::kLidReach;
-constexpr int kPlainReach = 16;  // 3.0.27-beta.50: how far a lid's picture is looked for (healFiller), steps a cell
 constexpr float kGapUnder = 2.0f;  // 3.0.24-beta.99: a gap filled under water across - its ground this far under it
 // 3.0.27-beta.28: two waters this far apart at the most (the wet side's bed under its water, the dry side's shore over
 // its own) - a step no higher than this at the water's edge, left (gef_fild13 59.5 by gef_fild09 60); a lake reaching
@@ -63,6 +67,7 @@ struct Piece {
     bool sea = false;  // 3.0.27-beta.58 (farGroundOf): a sea's map (seaMap)
 };
 constexpr uint32_t kNoLight = 0xFFFFFFFFu;
+constexpr uint8_t kGapPainted = 2;  // Merged::filled: one with the maps' ground gone on over it (core/gap_pictures)
 std::vector<uint32_t> lightsOf(const gnd::Ground& g);  // each cell's top's lightmap, kNoLight with none
 
 struct Merged {
@@ -94,7 +99,17 @@ struct Merged {
     // 3.0.24-beta.76: this map's own cells in it (from ox, oy); the cells fillGaps filled (in `theirs` too, covers'
     // own: the outskirts leave them)
     int ourWidth = 0, ourHeight = 0;
+    // 3.0.27-beta.64 (F157): so are those raised out of a pit's black (core/ring_black) - no map's own ground
     std::vector<uint8_t> filled;
+    // 3.0.27-beta.64: what lies over a kGapPainted cell's own picture - another map's ground, more of it the nearer to
+    // that map; a cell's one after another, the lowest first
+    struct Over {
+        uint32_t cell = 0;
+        gnd::Surface surface;  // its picture and its corners' places in it
+        float shows[4] = {};   // how much of it shows at the corners over what lies under it, 0-1
+    };
+    std::vector<Over> over;
+    std::shared_ptr<const aslaid::Past> past;  // each map's ground on past its own (layPast; null: not told)
     std::vector<float> gapWater;  // 3.0.24-beta.87: a filled cell's corners' water surface (4 a cell), NaN none
     // 3.0.27-beta.31: a filled cell's water a lake's beside it reaching in (in gapWater) - its ground left as it is
     std::vector<uint8_t> lake;
@@ -306,10 +321,10 @@ gnd::Ground seaFloor(const gnd::Ground& g, float level);
 // thousand such edges on 74 rings): every lid at the ground's height itself - ours stood so since 3.0.25-beta.43, and
 // a neighbour never had the game's black under it to stand over
 // 3.0.27-beta.17: `frame` (when given, openFrameOf's) - its cells with no ground lidded as the filler too
-// 3.0.27-beta.50 (ein_fild01's north, yuno_fild08's ring: a grid of stone along the edge, a cliff's crest laid over
-// every lid beside it): a picture that may not lie side by side (Options::plainOf) gives way to the nearest real
-// cell's that may, within kPlainReach steps, on the same side of the water - the grass over it is no sea's floor. The
-// heights, the light and the colours by the cells beside them as before
+// 3.0.27-beta.64 (F157; ein_fild01's north: a grid of stone along the edge, a cliff's crest over every lid beside it;
+// hu_fild03 to Hugel: pale rectangles four cells long): not the edge's last picture over and over - the lids as g's
+// makers would have laid them (core/as_laid), by all its real ground. The heights, the light and the colours by the
+// cells beside them as before
 // 3.0.27-beta.59 (F132, hu_fild06's east and hugel's sea beside it: a straight yellow bar standing in the sea): where
 // the makers drew the sea's bed up to their dry frame as a ramp, the ramp's cells are lids too and the bed goes on
 // level under them; a lake's shore at the frame (umbala) kept - the frame's cells there at their own height
@@ -599,6 +614,13 @@ size_t openBare(Merged& m, const std::vector<uint8_t>& keepOpen = {});
 // filler's picture, one the land takes. ourTaken: ours the land takes (outskirts::fillerCellsOf; 0 none). Both are
 // asked as they are then: kept as long as it
 landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken);
+// 3.0.27-beta.64 (F157, core/as_laid): Merged::past - each map's ground (what is drawn of it: shownOf) on past its own
+// as its makers would have laid it: over the maps' after it (core/seam_rim), over what no map laid (`filled`,
+// core/gap_pictures) and past the ring's end (core/land_rim). After the last step that gives the cells their pictures
+void layPast(Merged& m, const std::vector<uint8_t>& ourTaken);
+// for a rim over our grid's cells (landrim::Rim's last): what the map its nearest cell is of has there; none told
+// without Merged::past. m is asked later: kept as long as it
+landrim::Rim::Laid laidOf(const Merged& m);
 // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest - moc_fild17's west frame, BACKSIDE.BMP
 // at 50 under its sea's 25 (a wet filler: its sea's floor, never healed), placed by the portals by our edge and stitched
 // up to it 400 over its water): a neighbour's cell with a filler's picture (outskirts::fillerTexture) some corner of

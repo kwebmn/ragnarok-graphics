@@ -375,41 +375,25 @@ std::vector<Raised> raisedOf(Ring& r) {
     return out;
 }
 
-gnd::Surface mirrored(gnd::Surface s, bool across, bool along) {
-    for (float* c : {s.u, s.v}) {
-        if (across) std::swap(c[0], c[1]), std::swap(c[2], c[3]);
-        if (along) std::swap(c[0], c[2]), std::swap(c[1], c[3]);
-    }
-    return s;
-}
-
-// their picture that ground's, on over them as in a mirror set along its edge, and its light, once that ground has
-// its own (lightGorges); a mouth's own black picture lit
+// their picture that ground's and its light, once that ground has its own (lightGorges); a mouth's own black picture
+// lit. Those no pit any more are no map's own ground (Merged::filled): what lies round them goes on over them, as over
+// a gap (core/gap_pictures)
 void paint(Ring& r, const std::vector<Raised>& raised) {
     std::vector<gnd::Surface>& surfaces = r.m.g.surfaces;
-    const auto surfaceOf = [&](int x, int y) -> const gnd::Surface* {
-        const size_t i = size_t(y) * size_t(r.w) + size_t(x);
-        if (x < 0 || y < 0 || x >= r.w || y >= r.h || r.light[i] < 0) return nullptr;
-        return &surfaces[size_t(r.m.g.cells[i].top)];
-    };
     std::vector<int32_t> tops;
     for (const Raised& at : raised) {
-        const int lx = int(at.like % size_t(r.w)), ly = int(at.like / size_t(r.w));
-        const int dx = int(at.cell % size_t(r.w)) - lx, dy = int(at.cell / size_t(r.w)) - ly;
-        const gnd::Surface its = surfaces[size_t(r.m.g.cells[at.like].top)];
-        // as far on the other side of that ground's edge as this is on this one
-        const gnd::Surface* there = surfaceOf(lx - dx + (dx > 0) - (dx < 0), ly - dy + (dy > 0) - (dy < 0));
-        gnd::Surface s = mirrored(there && there->texture == its.texture ? *there : its, dx != 0, dy != 0);
+        gnd::Surface s = surfaces[size_t(r.m.g.cells[at.like].top)];
         s.lightmap = surfaces[size_t(r.m.g.cells[at.cell].top)].lightmap;
-        s.color = darker(r.light[at.like] > kBlack ? its.color : 0xFFFFFFFFu,
+        s.color = darker(r.light[at.like] > kBlack ? s.color : 0xFFFFFFFFu,
                          float(kShades - at.shade) / float(kShades));
         tops.push_back(int32_t(surfaces.size())), surfaces.push_back(s);
     }
+    r.m.filled.resize(r.n, 0);
     for (size_t k = 0; k < raised.size(); ++k) {
         const size_t cell = raised[k].cell;
         r.m.g.cells[cell].top = tops[k];
         if (r.pit[cell]) continue;
-        r.m.pit[cell] = 0;
+        r.m.pit[cell] = 0, r.m.filled[cell] = 1;
         if (cell < r.m.mouth.size()) r.m.mouth[cell] = 0;
     }
 }

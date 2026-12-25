@@ -3583,6 +3583,20 @@ TEST(outskirts_the_land_begins_in_the_grounds_pictures) {
                 CHECK(other.vertices[v].pos[2] <= float(landrim::kReach) * 10.0f);
         }
     CHECK(sevens > 0);
+    // 3.0.27-beta.64 (F157): in what its makers would have laid there, where that is told
+    o.laid = [](int x, int y, int ex, int ey, landrim::Cell& out) {
+        CHECK((x < 0 || y < 0 || x >= 40 || y >= 20) && ex >= 0 && ey >= 0 && ex < 40 && ey < 20);
+        for (float* at : {out.u, out.v}) std::fill_n(at, 4, 0.5f);
+        return out.texture = x < 0 ? 9 : 8, x < 0 || y < 0;
+    };
+    std::map<int, size_t> by;
+    const terrain::Mesh laid = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
+    for (const terrain::Batch& b : laid.batches)
+        for (uint32_t v = b.firstVertex; b.layer == terrain::kRim && v < b.firstVertex + b.vertexCount; ++v) {
+            by[b.texture] += 1;
+            CHECK_EQ(laid.vertices[v].uv[0] == 0.5f, b.texture != 7);
+        }
+    CHECK(by.size() == 3 && by[9] > 100 && by[8] > 100 && by[7] > 100);
 }
 
 // 3.0.27-beta.53 (F107): and in the light painted on them (their lightmaps) - a mountain's shadow the makers laid to

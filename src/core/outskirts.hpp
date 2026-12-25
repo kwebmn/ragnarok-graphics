@@ -133,9 +133,6 @@ struct Options {
     // by its edge alike (dry ones, or for its bed those under the water) round its place, the further from the edge the
     // further round (a strip's own dies out within its width); empty: not known, each may
     std::vector<uint8_t> plain;
-    // 3.0.27-beta.50: whether a picture of that name may (plainPicture) - asked for the lids over the makers' filler
-    // (nearring::healFiller), of those beside it and round it alone; none: each may
-    std::function<bool(const std::string& name)> plainOf;
     // 3.0.27-beta.46 (cmd_fild08, Hugel's north: the land one flat colour in the game since its first day - the game
     // takes a ground's picture clamped at its edges, the land's goes on over it past them): the first of the land's own
     // names for the .gnd's textures among the renderer's (its texture t drawn as landTextures + t: repeated,
@@ -169,6 +166,9 @@ struct Options {
     // filler; its picture among the renderer's (batches of terrain::kRim keep that number) - the land by it begins in
     // it; false: none there, or none to go on with (a filler's, a pit's). Null: the map's own ground
     landrim::Shown shown;
+    // 3.0.27-beta.64 (F157): what that ground's makers would have laid on past its edge (nearring::laidOf; the same
+    // numbers) - the rim's instead of its cells mirrored over the edge; null: not told
+    landrim::Rim::Laid laid;
     // 3.0.25-beta.33 (hugel's rim): when given, how the land under the water was lit (build's vertices) - for the log
     struct BedStats* bedStats = nullptr;
     struct SeaStats* seaStats = nullptr;  // 3.0.27-beta.58: when given, what holds the sea past the edges - for the log
