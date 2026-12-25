@@ -11,6 +11,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "core/far_tiles.hpp"
 #include "core/ground_colours.hpp"
 #include "core/land_light.hpp"
+#include "core/land_patches.hpp"
 #include "core/land_pictures.hpp"
 #include "core/sea_surface.hpp"
 
@@ -195,16 +197,6 @@ struct Mix {
     float shareOf(int16_t picture) const {
         for (int k = 0; k < n; ++k)
             if (of[k] == picture) return share[k];
-        return 0.0f;
-    }
-    // how much of a picture shows over those before it in the order (its vertex's alpha): with each so, all of them as
-    // much as their shares
-    float over(int16_t picture) const {
-        float before = 0.0f;
-        for (int k = 0; k < n && of[k] <= picture; ++k) {
-            before += share[k];
-            if (of[k] == picture) return share[k] / before;
-        }
         return 0.0f;
     }
 };
@@ -2236,7 +2228,20 @@ private:
 struct Part {
     std::vector<terrain::Vertex> vertices;
     std::vector<uint32_t> indices;
-    std::vector<int32_t> grid;  // a cells' corner's vertex, -1 none yet
+    // by the kind of patch (core/land_patches) a cells' corner's vertex, -1 none yet, and the patch it is in
+    std::vector<int32_t> grid[landpatches::kMost], patch[landpatches::kMost];
+};
+// 3.0.27-beta.67 (F161): what a quad of the land wears - a picture, in one of its patches; a quad of so many cells or
+// fewer every patch at its corners, a wider one (far off) a single one of a kind
+constexpr int kEachPatch = 4;
+struct Worn {
+    int16_t picture = kNoPicture;
+    uint8_t kind = 0;
+    int32_t patch = 0;
+    float share = 0.0f;  // the most of it at one of its corners
+    bool operator<(const Worn& o) const {
+        return std::tie(picture, kind, patch) < std::tie(o.picture, o.kind, o.patch);
+    }
 };
 // 3.0.27-beta.46: a corner of the land, the same in each of its pictures - its height, its slope's normal, the next
 // map's colour, the pictures' shares; 3.0.27-beta.47: its colours (red, green, blue, 1 whole) in the ground's pictures
@@ -3352,6 +3357,12 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
     constexpr int kSide = kChunkCells + 1;
     std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
+    struct Patched {
+        uint32_t made = 0;
+        landpatches::Shares shares;
+    };
+    std::vector<Patched> patched(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.67: and the patches there
+    std::vector<Worn> worn;                                       // a quad's
     std::vector<ShorePoint> points[2];  // 3.0.27-beta.58: by a side's first corner - along x, along y
     for (std::vector<ShorePoint>& p : points) p.resize(corners.size());
     uint32_t number = 0;  // the chunk's
@@ -3595,16 +3606,49 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                                                             : named(plan.picture(ox, oy, false));
             };
             std::map<std::pair<uint8_t, int>, Part> parts;  // by the layer, the texture: the order they are drawn in
+            // 3.0.27-beta.67 (F161): the patches a picture lies in at a place, a cells' corner's kept
+            const auto patchesAt = [&](float cx, float cy, float deep) {
+                const int i = int(std::lround(cx)), j = int(std::lround(cy));
+                float off = 0.0f;  // by the ground: in one piece
+                if (o.patches) off = o.landPictures ? o.landPictures->offOf(i, j) : plan.distance(i, j);
+                return landpatches::at(cx, cy, off, deep, o.seed);
+            };
+            const auto patchesOf = [&](int cx, int cy) -> const landpatches::Shares& {
+                Patched& kept = patched[size_t(cy - oy) * size_t(kSide) + size_t(cx - ox)];
+                if (kept.made == number) return kept.shares;
+                Corner& c = cornerOf(cornerOf, cx, cy);
+                kept.made = number, kept.shares = patchesAt(float(cx), float(cy), c.height - waterOver(c, cx, cy));
+                return kept.shares;
+            };
+            // how much of what a quad wears shows at a corner over all it wears before it: with each so, all of them as
+            // much as their shares
+            const auto showsAt = [](const Worn& worn, const Mix& mix, const landpatches::Shares& in) {
+                float before = 0.0f, share = 0.0f;
+                for (int k = 0; k < mix.n && mix.of[k] < worn.picture; ++k) before += mix.share[k];
+                const float whole = mix.shareOf(worn.picture);
+                if (worn.picture == kNextMaps) {
+                    share = whole;
+                } else {
+                    for (int k = 0; k < in.n && in.kind[k] <= worn.kind; ++k) {
+                        if (in.kind[k] < worn.kind)
+                            before += whole * in.share[k];
+                        else if (in.patch[k] == worn.patch)
+                            share = whole * in.share[k];
+                    }
+                }
+                return share > 0.0f ? share / (before + share) : 0.0f;
+            };
             // a corner's vertex in a picture - whole, or as much of it as shows over those before it
-            const auto vertexAt = [&](Part& part, uint8_t layer, int16_t picture, const Corner& c, float cx,
-                                      float cy) -> uint32_t {
+            const auto vertexAt = [&](Part& part, uint8_t layer, const Worn& worn, const Corner& c,
+                                      const landpatches::Shares& in, float cx, float cy) -> uint32_t {
+                const int16_t picture = worn.picture;
                 terrain::Vertex v{};
                 v.pos[0] = (cx - half[0]) * g.zoom;
                 v.pos[1] = v.plain = c.height;
                 v.pos[2] = (cy - half[1]) * g.zoom;
                 std::copy_n(c.normal, 3, v.normal);
                 const bool theirs = picture == kNextMaps, tiled = theirs && tile.texture >= 0;
-                const float shows = layer == terrain::kSoft ? c.mix.over(picture) : 1.0f;
+                const float shows = layer == terrain::kSoft ? showsAt(worn, c.mix, in) : 1.0f;
                 v.color = uint32_t(std::clamp(shows, 0.0f, 1.0f) * 255.0f + 0.5f) << 24;
                 const bool named = !theirs || (!tiled && o.farTexture < 0);  // in one of the ground's pictures
                 for (int k = 0; k < 3; ++k) {  // 3.0.24-beta.92: the next map's own colour, a chunk's own picture grey
@@ -3614,15 +3658,23 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 const float span = theirs ? 0.25f : plan.spanOf(picture);
                 v.uv[0] = tiled ? fartiles::uvOf(cx - float(ox), kChunkCells, tile.side) : cx * span;
                 v.uv[1] = tiled ? fartiles::uvOf(cy - float(oy), kChunkCells, tile.side) : cy * span;
+                if (worn.kind) landpatches::turn(worn.patch, v.uv[0], v.uv[1]);
                 terrain::lightRampUv(atlas, c.light[named ? 0 : 1], c.own[named ? 0 : 1], v.lm);
                 part.vertices.push_back(v);
                 return uint32_t(part.vertices.size() - 1);
             };
-            const auto vertexOf = [&](Part& part, uint8_t layer, int16_t picture, int cx, int cy) -> uint32_t {
-                int32_t& at = part.grid[size_t(cy - oy) * size_t(kSide) + size_t(cx - ox)];
-                if (at < 0)
-                    at = int32_t(vertexAt(part, layer, picture, cornerOf(cornerOf, cx, cy), float(cx), float(cy)));
-                return uint32_t(at);
+            const auto vertexOf = [&](Part& part, uint8_t layer, const Worn& worn, int cx, int cy) -> uint32_t {
+                std::vector<int32_t>& grid = part.grid[worn.kind];
+                std::vector<int32_t>& patch = part.patch[worn.kind];
+                if (grid.empty())
+                    grid.assign(size_t(kSide) * size_t(kSide), -1), patch.assign(size_t(kSide) * size_t(kSide), 0);
+                const size_t place = size_t(cy - oy) * size_t(kSide) + size_t(cx - ox);
+                if (grid[place] < 0 || patch[place] != worn.patch) {
+                    grid[place] = int32_t(vertexAt(part, layer, worn, cornerOf(cornerOf, cx, cy), patchesOf(cx, cy),
+                                                   float(cx), float(cy)));
+                    patch[place] = worn.patch;
+                }
+                return uint32_t(grid[place]);
             };
             // 3.0.27-beta.36 (TestHD 18.12 on .35 over gef_fild13's NE corner: teeth along the foot of the land easing
             // down off Geffen's edge to the lake - the foot on a slant across quads all split on their other diagonal,
@@ -3800,15 +3852,27 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     if (!partly && pastRing(float(x0) + 0.5f * float(q), float(y0) + 0.5f * float(q))) continue;
                     // 3.0.27-beta.45: plain pictures of the edge's cells alike; 3.0.27-beta.46: those with a share at
                     // any of its corners, in their order - the first whole, each next softly over it
-                    int16_t worn[4 * Mix::kMost];
-                    int pictures = 0;
+                    worn.clear();
                     for (int k = 0; k < 4; ++k) {
-                        const Mix& mix = cornerOf(cornerOf, x0 + (k & 1) * q, y0 + (k >> 1) * q).mix;
+                        const int cx = x0 + (k & 1) * q, cy = y0 + (k >> 1) * q;
+                        const Mix& mix = cornerOf(cornerOf, cx, cy).mix;
+                        const landpatches::Shares& in = patchesOf(cx, cy);
                         for (int t = 0; t < mix.n; ++t)
-                            if (std::find(worn, worn + pictures, mix.of[t]) == worn + pictures)
-                                worn[pictures++] = mix.of[t];
+                            for (int p = 0; p < in.n; ++p) {
+                                Worn its{mix.of[t], 0, 0, mix.share[t]};
+                                if (mix.of[t] != kNextMaps)
+                                    its = {mix.of[t], in.kind[p], in.patch[p], mix.share[t] * in.share[p]};
+                                const auto same = std::find_if(worn.begin(), worn.end(), [&](const Worn& w) {
+                                    if (w.picture != its.picture || w.kind != its.kind) return false;
+                                    return w.patch == its.patch || q > kEachPatch;
+                                });
+                                if (same == worn.end())
+                                    worn.push_back(its);
+                                else if (same->share < its.share)
+                                    *same = its;
+                            }
                     }
-                    std::sort(worn, worn + pictures);
+                    std::sort(worn.begin(), worn.end());
                     // 3.0.27-beta.58 (F33): the water's points on its north, east, south, west side; beside a quad
                     // drawn cell by cell where the line meets those cells' side, in the light there - they have no
                     // corner at a point of ours: a jog of the line, a step of light down to it
@@ -3833,12 +3897,11 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                         }
                     }
                     const bool shore = sides[0].corner || sides[1].corner || sides[2].corner || sides[3].corner;
-                    for (int w = 0; w < pictures; ++w) {
+                    for (size_t w = 0; w < worn.size(); ++w) {
                         const uint8_t layer = w ? terrain::kSoft : terrain::kGround;
-                        const int16_t picture = worn[w];
-                        Part& part = parts[{layer, textureOf(picture)}];
-                        if (part.grid.empty()) part.grid.assign(size_t(kSide) * size_t(kSide), -1);
-                        const auto at = [&](int cx, int cy) { return vertexOf(part, layer, picture, cx, cy); };
+                        const Worn& wears = worn[w];
+                        Part& part = parts[{layer, textureOf(wears.picture)}];
+                        const auto at = [&](int cx, int cy) { return vertexOf(part, layer, wears, cx, cy); };
                         if (partly) {  // its cells off the neighbour, each its own corners; skirts down by the
                             // neighbour and along the quad's sides (the larger quads beside them their corners q apart)
                             for (int cy = y0; cy < y0 + q; ++cy)
@@ -3865,7 +3928,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                 const float way = sides[k].t * float(q);
                                 const float px = float(x0) + (k & 1 ? (k == 1 ? float(q) : 0.0f) : way);
                                 const float py = float(y0) + (k & 1 ? way : (k == 2 ? float(q) : 0.0f));
-                                point[k] = int64_t(vertexAt(part, layer, picture, *sides[k].corner, px, py));
+                                point[k] = int64_t(
+                                    vertexAt(part, layer, wears, *sides[k].corner, patchesAt(px, py, 0.0f), px, py));
                             }
                             shoreQuad(part, {a, b, d, c}, point, [&] {  // its middle's own height and light
                                 Corner mid;
@@ -3876,7 +3940,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                                 const int cx = x0 + q / 2, cy = y0 + q / 2;
                                 mid.height = plan.height(cx, cy);
                                 lightAt(mid, cx, cy);
-                                return vertexAt(part, layer, picture, mid, float(cx), float(cy));
+                                return vertexAt(part, layer, wears, mid, patchesOf(cx, cy), float(cx), float(cy));
                             });
                         }
                         const auto skirt = [&](int side, uint32_t from, uint32_t to) {
