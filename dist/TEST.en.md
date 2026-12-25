@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.63 — what's new · 2026-12-25
+
+- 3D view: the coasts past the maps now run in capes and bays. The sea past a neighbouring map used to end in a dead straight line, as if drawn by a ruler — round almost every map by the water (Amatsu, Alberta, Louyang, Niflheim). The moats, canals and ponds the game's authors drew stay straight.
+- 3D view: a high shore goes down to the water by a gentle slope, not by an upright wall.
+- 3D view: no black wall over the sea by `um_fild01` any more — it was the edge of the Comodo map.
+- 3D view: no more thin black line, like a wire, over the snow along the edge of the Lutie map; it could be seen from high up.
+
 # uaRO Graphics 3.0.27-beta.62 — what's new · 2026-12-24
 
 - 3D view: the land past the neighbouring maps now goes on from theirs, in the same pattern, colour and light. Before, it was your own map's ground: the snowy mountain by `hu_fild05` was cut off by a straight line with yellow grass behind it, and a green band lay across the sand by `prt_fild11`. Where two different lands meet, the border is soft and winding.
