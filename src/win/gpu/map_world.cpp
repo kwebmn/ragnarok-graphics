@@ -34,6 +34,7 @@
 #include "core/ring_colour.hpp"
 #include "core/ring_light.hpp"
 #include "core/ring_slopes.hpp"
+#include "core/ring_spans.hpp"
 #include "core/ring_stands.hpp"
 #include "core/ring_water.hpp"
 #include "core/seam_rim.hpp"
@@ -2147,6 +2148,7 @@ void MapWorld::loop() {
                         size_t stitchedModels = 0;  // 3.0.27-beta.8: moved with the stitched ground
                         size_t leaning = 0;         // .56: of them
                         size_t grownOut = 0, grownBack = 0;  // .68: with the tree they grow on
+                        size_t spansDown = 0, pastPosts = 0;  // .68: cut by the seam
                         const bool fieldOfOurs = fieldMap(name);
                         // 3.0.27-beta.19: our models left out for a town by us (its painted copy, the props on its
                         // floor) by their files - its own over ours kept where they stood (nearring::twinAt)
@@ -2392,8 +2394,7 @@ void MapWorld::loop() {
                                 stood.push_back({mo.pos[0], mo.pos[1], mo.pos[2], height, width, over});
                                 which.push_back(k), with.push_back(f);
                             }
-                            const std::vector<uint8_t> keeps =
-                                realhz::keptModels(stood, realhz::keepsAll(nm.map));  // .51
+                            std::vector<uint8_t> keeps = realhz::keptModels(stood, realhz::keepsAll(nm.map));  // .51
                             // 3.0.27-beta.55 (Geffen's town wall sunk to its battlements from the fields round it):
                             // with the ground they stand on, by the ring as it lies now (core/ring_stands); .56: walls,
                             // fences, walks and slabs leaning as it does
@@ -2415,6 +2416,28 @@ void MapWorld::loop() {
                                     on[n] = there ? int32_t(it - which.begin()) : int32_t(n);
                                 }
                                 theirChange = ringstands::changesOf(*merged, place, shown, shownFiles, given, on);
+                                // 3.0.27-beta.68 (mjolnir_04 384,174 E: a footbridge ending in the sky before the
+                                // player): its bridges cut by the seam come down to our ground or to our bridge,
+                                // rails go on no further than to their first post (core/ring_spans)
+                                std::vector<rsw::Model> all = shown;
+                                std::vector<const rsm::Model*> allFiles = shownFiles;
+                                for (size_t k = 0; k < made.size(); ++k)
+                                    if (leftOut[k] && byPlace[k])
+                                        all.push_back(made[k]), allFiles.push_back(nearFileOf(made[k]));
+                                std::vector<uint8_t> cut(all.size(), 1);
+                                std::fill_n(cut.begin(), shown.size(), uint8_t(0));
+                                std::vector<ringstands::Change> now = theirChange;
+                                now.resize(all.size());
+                                const ringspans::Ends ends =
+                                    ringspans::endsOf(*merged, place, all, allFiles, cut, now,
+                                                      {&w.models, &perInstance, -mx, -nm.lift, -mz});
+                                size_t past = 0;
+                                for (size_t n = 0; n < shown.size(); ++n)
+                                    if (keeps[n] && ends.out[n]) shownFiles[n] = nullptr, keeps[n] = 0, ++past;
+                                if (past || !ends.lands.empty())
+                                    theirChange = ringstands::changesOf(*merged, place, shown, shownFiles, given, on,
+                                                                        ends.lands);
+                                spansDown += ends.lands.size() / 2, pastPosts += past;
                             }
                             for (size_t n = 0; n < keeps.size(); ++n) {
                                 if (!keeps[n]) continue;
@@ -2468,6 +2491,10 @@ void MapWorld::loop() {
                             LOG_INFO("near ring: %s - %zu of the neighbours' leaves and vines left out with the trees "
                                      "they grow on, %zu back with theirs",
                                      name.c_str(), grownOut, grownBack);
+                        if (spansDown || pastPosts)
+                            LOG_INFO("near ring: %s - %zu ends of the neighbours' bridges cut by the seam come down to "
+                                     "our ground or bridge, %zu pieces of rails past their first post left out",
+                                     name.c_str(), spansDown, pastPosts);
                         if (stitchedModels)
                             LOG_INFO("near ring: %s - %zu of the neighbours' models moved with their ground eased by "
                                      "our seam ([view3d] seams_by_portals, ease_seams), %zu of them leaning with it",

@@ -110,13 +110,20 @@ struct Grown {
 Grown grownOn(const Place& p, const std::vector<rsw::Model>& models, const std::vector<const rsm::Model*>& files,
               const std::vector<uint8_t>& out);
 
+// 3.0.27-beta.68 (core/ring_spans): an end of one that comes down to a height of its own: `of` at x, z (as the models')
+// so far down (+y) from where it was made
+struct Land {
+    int of = 0;
+    float x = 0.0f, z = 0.0f, down = 0.0f;
+};
+
 // where each of its models goes with the ring's ground as it lies now: `models` as its .rsw places them (before any
 // ease), `files` theirs. Its down NaN: no file, or its middle not on the neighbour's own cells (nor on ours with
 // Place::overOurs). `given`: those set already (a bridge's spans going on from ours at its height), NaN the others.
 // `on` (3.0.27-beta.68): of those over other cells what they grow on (Grown::on), -1 the others: as that goes, NaN
-// where the ring's ground lies over their foot by more than kOn
+// where the ring's ground lies over their foot by more than kOn. `lands`: the ends that come down (of what hangs)
 std::vector<Change> changesOf(const nearring::Merged& m, const Place& p, const std::vector<rsw::Model>& models,
                               const std::vector<const rsm::Model*>& files, const std::vector<float>& given = {},
-                              const std::vector<int32_t>& on = {});
+                              const std::vector<int32_t>& on = {}, const std::vector<Land>& lands = {});
 
 }  // namespace uagfx::ringstands
