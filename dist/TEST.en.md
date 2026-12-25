@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.66 — what's new · 2026-12-25
+
+- The reference (Ctrl+F): the labels beside the picture — an item's kind, a monster's level, element and MVP mark — show their words again. They were empty ovals on every page, and so were the tabs over the world map.
+- The card of an unidentified item no longer has the “In the reference” link: it gave away the item's name, slots and price before the appraisal.
+- 3D view: no light straight line along the edge of the lawn at `ayothaya`.
+- 3D view: no sky seen through the ground at the foot of the towers of Morocc's wall (`moc_fild07`) and under a few houses, towers and flower beds elsewhere. From the maps beside them such towers and houses are no longer missing: Morocc's corner towers are seen from `moc_ruins`, `moc_fild06` and `moc_fild10`.
+
 # uaRO Graphics 3.0.27-beta.65 — what's new · 2026-12-25
 
 - Item descriptions now say what the server does: 1218 items put right — their effects, weight, defense and kind. Sleipnir, for example, had weight 350 and Max HP/SP +10% in the game; on the server they are 35 and +20%.
