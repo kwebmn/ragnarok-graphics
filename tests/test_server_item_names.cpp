@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/item_texts.hpp"
 #include "core/server_item_names.hpp"
 #include "test.hpp"
 
@@ -44,47 +45,46 @@ TEST(server_item_names_names_added_once) {
 }
 
 // A stone's description as a block: number#, its lines (CRLF), #. 3.0.24-beta.149: every other item of the server's
-// one made from its item list (tools/server_item_descs.py) - the Dead Branch Box too
+// has one too, the Dead Branch Box
 TEST(server_item_names_descriptions_blocks) {
     size_t added = 0;
     const std::string out = si::completed(si::Table::Descriptions, "501#\r\nA potion\r\n#\r\n", &added);
-    CHECK(added == 3288);
+    CHECK_EQ(added, uagfx::itemtexts::described().textCount);
     CHECK(out.find("8000#\r\n^0000FFSTR +1^000000\r\nAn enchantment put into a hidden card cell by the Enchanter "
                    "(cell 1 strength).\r\nFound on: weapons, headgear, accessories.\r\n#\r\n") != std::string::npos);
-    CHECK(out.find("12999#\r\nContains ^0000883 Dead Branch^000000.\r\n^ffffff_^000000\r\nWeight: ^7777771^000000"
-                   "\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("12999#\r\nA box containing 3 Dead Branches. It is radiating some dangerous energy.\r\nItem Class: "
+                   "^777777Consumable^000000\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);
 }
 
-// 3.0.24-beta.149 (the owner 5.12: «а можно еще описание предметов ... новых», «Сервер + фраза из клиента»): the
-// descriptions as the client's own read and as our item card reads them - the class, the attack, the weight, the
-// levels, the slots and the jobs from the server's item list (Diva Axe: no effect there), what a script does in the
-// client's words, «Has a special effect.» for a part with no words; never another server's text
+// 3.0.24-beta.149 (the owner 5.12: «а можно еще описание предметов ... новых»): the class, the attack, the weight, the
+// levels and the jobs by the server's item list, what a script does in words; .27-beta.65: the team's table's (it had
+// «Has a special effect.» here for the refine's bonuses of 4994)
 TEST(server_item_names_descriptions_from_the_server_s_list) {
     const std::string out = si::completed(si::Table::Descriptions, "501#\r\nA potion\r\n#\r\n");
-    CHECK(out.find("1320#\r\nWeapon Class: ^777777One-handed Axe^000000\r\nAttack Strength: ^777777180^000000\r\n"
+    CHECK(out.find("1320#\r\nWeapon Class: ^777777One-Handed Axe^000000\r\nAttack Strength: ^777777180^000000\r\n"
                    "Weight: ^777777180^000000\r\nWeapon Level: ^7777774^000000\r\nRequired Level: ^77777799^000000"
-                   "\r\nSlot: ^7777771^000000\r\nJobs: ^777777Novice, Knight, Crusader, Blacksmith, Alchemist and "
-                   "Assassin^000000\r\n#\r\n") != std::string::npos);
-    CHECK(out.find("11621#\r\nRestores ^000088325 HP^000000.\r\n^ffffff_^000000\r\nWeight: ^7777777^000000\r\n"
-                   "#\r\n") != std::string::npos);
-    CHECK(out.find("4514#\r\nIncrease damage on Undead monsters by 20%.\r\nItem Class: ^777777Card^000000\r\n"
-                   "Compound on: ^777777Weapon^000000\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);
-    CHECK(out.find("4994#\r\nHas a special effect.\r\nItem Class: ^777777Card^000000\r\nCompound on: "
-                   "^777777Armor^000000\r\n") != std::string::npos);  // its refine's bonuses: a condition
-    const size_t box = out.find("13915#\r\nLends ^000088");
-    CHECK(box != std::string::npos && out.find("^000000 for 7 days.\r\n", box) != std::string::npos);
-    CHECK_EQ(std::count(out.begin(), out.end(), '#'), std::ptrdiff_t(2 * (1 + 3288)));  // no '#' in a line
+                   "\r\nJobs: ^777777Novice, Knight, Blacksmith, Assassin,\r\nCrusader, Alchemist^000000\r\n#\r\n") !=
+          std::string::npos);
+    CHECK(out.find("11621#\r\nRestores 325 HP.\r\nItem Class: ^777777Consumable^000000\r\nWeight: ^7777777^000000"
+                   "\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("4514#\r\nIncreases damage to Undead monsters by 20%.\r\nItem Class: ^777777Card^000000\r\n"
+                   "Location: ^777777Weapon^000000\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);
+    CHECK(out.find("4994#\r\nWhen refined to +7 or higher: STR +5.\r\nWhen refined to +10 or higher:\r\nIncreases "
+                   "damage to all monsters by 5%.\r\nItem Class: ^777777Card^000000\r\n") != std::string::npos);
+    CHECK(out.find("13915#\r\nGives a Love Angel Magic Powder for 7 days.\r\n") != std::string::npos);
+    CHECK_EQ(size_t(std::count(out.begin(), out.end(), '#')),
+             2 * (1 + uagfx::itemtexts::described().textCount));  // no '#' in a line
 }
 
 TEST(server_item_names_the_newer_client_s_words_first) {  // 3.0.24-beta.150: the builder's phrases
     const std::string out = si::completed(si::Table::Descriptions, "501#\r\nA potion\r\n#\r\n");
-    CHECK(out.find("6096#\r\nA blue freshwater fish. This is considered food for Leaf Cat pets.\r\n"
-                   "Weight: ^7777771^000000\r\n#\r\n") != std::string::npos);
+    const std::string kind = "\r\nItem Class: ^777777Miscellaneous^000000\r\nWeight: ^7777771^000000\r\n#\r\n";
+    CHECK(out.find("6096#\r\nA blue freshwater fish. This is considered food for Leaf Cat pets." + kind) !=
+          std::string::npos);
     CHECK(out.find("25233#\r\nNecessity for making dolls and teddy bears. This is considered food for Teddy Bear "
-                   "pets.\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);
-    CHECK(out.find("6755#\r\nWeight: ^7777771^000000\r\n#\r\n") != std::string::npos);  // its words garbled: none
+                   "pets." + kind) != std::string::npos);
+    CHECK(out.find("6755#" + kind) != std::string::npos);  // its words garbled: none
 }
-
 
 namespace {
 // The game's own split of a table (uaRO.exe FUN_004fe760): a '#' ends a token unless the token starts with "//"; '\r'
@@ -265,7 +265,7 @@ TEST(server_item_names_a_servers_card_gets_its_illustration_where_it_is) {
 TEST(server_item_names_unidentified_descriptions_and_slots) {
     size_t added = 0;
     const std::string un = si::completed(si::Table::UnidentifiedDescriptions, "1301#\r\nUnknown\r\n#\r\n", &added);
-    CHECK(added == 994);  // the server's new weapons (684) and armor (310)
+    CHECK_EQ(added, uagfx::itemtexts::unidentified().textCount - 1);  // all but 1301, the table's own
     CHECK(un.find("1320#\r\nUnknown item\r\nrequiring Appraisal.\r\nCan be identified by\r\nusing a Magnifier.\r\n"
                   "Weight: ^777777180^000000\r\n#\r\n") != std::string::npos);
     CHECK(un.find("11621#") == std::string::npos);  // a potion is never unidentified
@@ -279,4 +279,97 @@ TEST(server_item_names_unidentified_descriptions_and_slots) {
     for (size_t k = 0; k < t.size(); ++k)
         if (!allDigits(t[k])) ++bad;
     CHECK_EQ(int(bad), 0);
+}
+
+namespace {
+// The HD client's own blocks: Sleipnir (its weight 350, +10%); 2329, whose last line ends by the '#' itself, no line of
+// its own for it; 4720, whose first line stands in its number's
+const std::string kSleipnirHead = "2410#\r\n";
+const std::string kSleipnirWords =
+    "Named after Odin's trusty steed, these shoes also\r\nmimic Sleipnir's powers. Increase Movement Speed.\r\nSP "
+    "Recovery +15%\r\nMax HP/SP +10%\r\nMDEF +10\r\nWeapon Class: ^777777Shoes^000000\r\nDefense: ^7777775^000000"
+    "\r\nWeight: ^777777350^000000\r\nRequired Level: ^77777794^000000\r\nJobs: ^777777All^000000";
+const std::string kSleipnirRight =
+    "Named after Odin's trusty steed, these shoes also mimic Sleipnir's powers. Increase Movement Speed.\r\nSP "
+    "Recovery +15%\r\nMax HP/SP +20%\r\nMDEF +10\r\nItem Class: ^777777Shoes^000000\r\nDefense: ^7777775^000000"
+    "\r\nWeight: ^77777735^000000\r\nRequired Level: ^77777794^000000\r\nJobs: ^777777All^000000";
+}  // namespace
+
+// 3.0.27-beta.65 (R-PSGMNH: «не правильно в гри описание предмета»): the client's own words that are not so on the
+// server give way to the right ones, in their place; every other byte of the table stays
+TEST(server_item_names_the_client_s_wrong_words_put_right) {
+    const std::string before = "//file start\r\n501#\r\nA potion\r\n#\r\n";
+    const std::string after = "\r\n#\r\n\r\n// a note\r\n2411#\r\nGreaves of a kind\r\n#\r\n";
+    size_t added = 0, righted = 0;
+    const std::string out = si::completed(si::Table::Descriptions, before + kSleipnirHead + kSleipnirWords + after,
+                                          &added, {}, nullptr, &righted);
+    CHECK_EQ(righted, size_t(1));
+    CHECK(added > 3000);
+    const std::string head = before + kSleipnirHead + kSleipnirRight + after;
+    CHECK_EQ(out.substr(0, head.size()), head);
+    // once: the right words are nothing to put right
+    CHECK(si::completed(si::Table::Descriptions, out, &added, {}, nullptr, &righted) == out);
+    CHECK(added == 0 && righted == 0);
+}
+
+// Words other than the ones known to be wrong stay - a table the admin has corrected since, another language's
+TEST(server_item_names_other_words_of_the_table_stay) {
+    std::string corrected = kSleipnirWords;
+    corrected.replace(corrected.find("350"), 3, "36");
+    size_t righted = 1;
+    const std::string table = kSleipnirHead + corrected + "\r\n#\r\n";
+    const std::string out = si::completed(si::Table::Descriptions, table, nullptr, {}, nullptr, &righted);
+    CHECK_EQ(righted, size_t(0));
+    CHECK_EQ(out.substr(0, table.size()), table);
+    CHECK(out.find("\n2410#", table.size()) == std::string::npos);  // nor added a second time
+    // the same words under another item's number
+    const std::string other = "2411#\r\n" + kSleipnirWords + "\r\n#\r\n";
+    CHECK_EQ(si::completed(si::Table::Descriptions, other).substr(0, other.size()), other);
+}
+
+// The blocks as the game splits them: a last line that ends by the '#' itself keeps it, the item after it is there; a
+// first line in the number's own; an item that stands twice is put right twice
+TEST(server_item_names_odd_blocks_put_right_too) {
+    const std::string wood =
+        "2329#\r\nA simple set of armor\r\ncarved out of solid wood. Item Class: ^777777Armor^000000\r\nDefense "
+        "Rate: ^7777774^000000\r\nWeight: ^777777100^000000\r\nJobs: ^777777Swordman and\r\nMerchant Classes^000000"
+        "#\r\n2330#\r\nSkintight, form\r\nfitting clothing\r\n#\r\n4720#DEX+1\r\n^ffffff_^000000\r\n#\r\n";
+    size_t righted = 0;
+    const std::string out = si::completed(si::Table::Descriptions, wood + kSleipnirHead + kSleipnirWords + "\r\n#\r\n" +
+                                              kSleipnirHead + kSleipnirWords + "\r\n#\r\n",
+                                          nullptr, {}, nullptr, &righted);
+    CHECK_EQ(righted, size_t(4));
+    const char* const right = uagfx::itemtexts::described().wordsOf(2329);
+    CHECK(right != nullptr);
+    if (!right) return;
+    std::string words;
+    for (const char c : std::string(right)) words += c == '\n' ? std::string("\r\n") : std::string(1, c);
+    const std::string head = "2329#\r\n" + words +
+                             "#\r\n2330#\r\nSkintight, form\r\nfitting clothing\r\n#\r\n4720#DEX +1\r\nItem Class: "
+                             "^777777Card^000000\r\nLocation: ^777777Armor^000000\r\nWeight: ^7777771^000000\r\n#\r\n" +
+                             kSleipnirHead + kSleipnirRight + "\r\n#\r\n" + kSleipnirHead + kSleipnirRight +
+                             "\r\n#\r\n";
+    CHECK_EQ(out.substr(0, head.size()), head);
+}
+
+// An unidentified weapon's weight (an Axe's 120, 80 on the server) and the slots' counts (a Scimitar's three, none on
+// the server); a count the table has corrected stays
+TEST(server_item_names_unidentified_weights_and_slots_put_right) {
+    const std::string axe = "1301#\r\nUnknown item\r\nrequiring Appraisal.\r\nCan be identified by\r\nusing a "
+                            "Magnifier.\r\nWeight: ^777777120^000000\r\n#\r\n";
+    size_t added = 0, righted = 0;
+    const std::string un =
+        si::completed(si::Table::UnidentifiedDescriptions, axe, &added, {}, nullptr, &righted);
+    CHECK_EQ(righted, size_t(1));
+    std::string right = axe;
+    right.replace(right.find("120^"), 3, "80");
+    CHECK_EQ(un.substr(0, right.size()), right);
+    const std::string slots = si::completed(si::Table::SlotCounts, "1101#3#\r\n1115#3#\r\n2276#0#\r\n", &added, {},
+                                            nullptr, &righted);
+    CHECK_EQ(righted, size_t(2));
+    CHECK_EQ(slots.substr(0, 27), std::string("1101#3#\r\n1115#0#\r\n2276#1#\r\n"));
+    CHECK(added > 500);
+    CHECK_EQ(si::completed(si::Table::SlotCounts, "1115#2#\r\n", nullptr, {}, nullptr, &righted).substr(0, 9),
+             std::string("1115#2#\r\n"));
+    CHECK_EQ(righted, size_t(0));
 }

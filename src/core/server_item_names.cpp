@@ -1,9 +1,13 @@
 #include "core/server_item_names.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
+
+#include "core/item_texts.hpp"
 
 namespace uagfx::serveritems {
 namespace {
@@ -81,6 +85,85 @@ std::string tableLine(std::string s) {
     return s;
 }
 
+// an item's words as the table has them: its lines, the table's own line ends between
+std::string tableWords(const char* words, const std::string& eol) {
+    const std::string all(words);
+    std::string out;
+    for (size_t at = 0;;) {
+        const size_t end = all.find('\n', at);
+        out += tableLine(all.substr(at, end == std::string::npos ? std::string::npos : end - at));
+        if (end == std::string::npos) return out;
+        out += eol;
+        at = end + 1;
+    }
+}
+
+// 3.0.27-beta.65 (R-PSGMNH: Sleipnir's weight 350, the server's 35): the table's own words known to be wrong give way
+// to the server's (core/item_texts), an item it has nothing of gets a block; `added`, `righted` how many
+std::string withDescriptions(const itemtexts::Lists& lists, const std::string& text, const std::string& eol,
+                             size_t& added, size_t& righted) {
+    std::unordered_set<int> have;
+    std::string out;
+    size_t at = 0;
+    for (const itemtexts::Block& b : itemtexts::blocksOf(text)) {
+        have.insert(b.id);
+        if (b.lines.empty() || !lists.wrong(b.id, itemtexts::markOf(b.lines))) continue;
+        const char* const words = lists.wordsOf(b.id);
+        if (!words) continue;
+        out.append(text, at, size_t(b.lines.front().data() - text.data()) - at);
+        out += tableWords(words, eol);
+        at = size_t(b.lines.back().data() + b.lines.back().size() - text.data());
+        ++righted;
+    }
+    out.append(text, at, std::string::npos);
+    std::string more;
+    for (size_t k = 0; k < lists.textCount; ++k) {
+        const itemtexts::Text& t = lists.texts[k];
+        if (have.count(t.id)) continue;
+        more += std::to_string(t.id) + "#" + eol + tableWords(t.words, eol) + eol + "#" + eol;
+        ++added;
+    }
+    if (added && !out.empty() && out.back() != '\n') out += eol;
+    return out + more;
+}
+
+// itemslotcounttable.txt («1115#3#» a line): a count known to be wrong the server's, an item it has none of a line
+std::string withSlotCounts(const std::string& text, const std::string& eol, size_t& added, size_t& righted) {
+    std::unordered_set<int> have;
+    std::string out;
+    size_t at = 0;
+    for (size_t line = 0; line < text.size();) {
+        const size_t end = std::min(text.find('\n', line), text.size());
+        const size_t mark = text.find('#', line);
+        const size_t close = mark < end ? text.find('#', mark + 1) : end;
+        const bool number = mark < end && mark > line &&
+                            text.find_first_not_of("0123456789", line) == mark && close < end;
+        if (number) {
+            const int id = int(std::strtol(text.c_str() + line, nullptr, 10));
+            have.insert(id);
+            const itemtexts::Slots* const s = itemtexts::slotsOf(id);
+            if (s && s->was >= 0 && text.compare(mark + 1, close - mark - 1, std::to_string(s->was)) == 0) {
+                out.append(text, at, mark + 1 - at);
+                out += std::to_string(s->slots);
+                at = close;
+                ++righted;
+            }
+        }
+        line = end + 1;
+    }
+    out.append(text, at, std::string::npos);
+    std::string more;
+    size_t count = 0;
+    const itemtexts::Slots* const all = itemtexts::slotCounts(count);
+    for (size_t k = 0; k < count; ++k) {
+        if (have.count(all[k].id) || !all[k].slots) continue;
+        more += std::to_string(all[k].id) + "#" + std::to_string(all[k].slots) + "#" + eol;
+        ++added;
+    }
+    if (added && !out.empty() && out.back() != '\n') out += eol;
+    return out + more;
+}
+
 }  // namespace
 
 const Entry* entries(size_t& count) {
@@ -112,11 +195,24 @@ Table tableOf(const char* path) {
     return Table::None;
 }
 
-std::string completed(Table t, const std::string& text, size_t* added, const Has& has, size_t* missing) {
+std::string completed(Table t, const std::string& text, size_t* added, const Has& has, size_t* missing,
+                      size_t* righted) {
     if (added) *added = 0;
     if (missing) *missing = 0;
+    if (righted) *righted = 0;
     if (t == Table::None) return text;
     const std::string eol = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    if (t == Table::Descriptions || t == Table::UnidentifiedDescriptions || t == Table::SlotCounts) {
+        size_t more = 0, right = 0;
+        std::string out = t == Table::SlotCounts ? withSlotCounts(text, eol, more, right)
+                                                 : withDescriptions(t == Table::Descriptions
+                                                                        ? itemtexts::described()
+                                                                        : itemtexts::unidentified(),
+                                                                    text, eol, more, right);
+        if (added) *added = more;
+        if (righted) *righted = right;
+        return out;
+    }
     const std::unordered_set<int> have = numbersIn(text);
     std::string more;
     size_t n = 0, gone = 0;
@@ -153,31 +249,11 @@ std::string completed(Table t, const std::string& text, size_t* added, const Has
         }
     }
     if (missing) *missing = gone;
-    if (t == Table::Names || t == Table::Descriptions || t == Table::UnidentifiedDescriptions ||
-        t == Table::SlotCounts) {
+    if (t == Table::Names) {
         for (const Entry& e : kEntries) {
-            if (have.count(e.id)) continue;
-            if (t == Table::Names) {
-                const std::string name = tableName(e.name);  // 3.0.24-beta.142
-                if (name.empty()) continue;
-                more += std::to_string(e.id) + "#" + name + "#" + eol;
-            } else if (t == Table::SlotCounts) {  // 3.0.24-beta.149: a pair, number and slots, as the game's own
-                if (!e.slots) continue;
-                more += std::to_string(e.id) + "#" + std::to_string(e.slots) + "#" + eol;
-            } else {
-                const char* const text = t == Table::Descriptions ? e.desc : e.unknown;
-                if (!text || !*text) continue;
-                const std::string desc(text);
-                std::string body;
-                for (size_t at = 0;;) {
-                    const size_t end = desc.find('\n', at);
-                    body += tableLine(desc.substr(at, end == std::string::npos ? std::string::npos : end - at));
-                    if (end == std::string::npos) break;
-                    body += eol;
-                    at = end + 1;
-                }
-                more += std::to_string(e.id) + "#" + eol + body + eol + "#" + eol;
-            }
+            const std::string name = have.count(e.id) ? std::string() : tableName(e.name);  // 3.0.24-beta.142
+            if (name.empty()) continue;
+            more += std::to_string(e.id) + "#" + name + "#" + eol;
             ++n;
         }
     }
