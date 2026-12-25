@@ -237,12 +237,14 @@ const std::map<std::string, std::string>& labelWords() {
     return words;
 }
 
-// 3.0.24-beta.55: an element's word in the player's language (core/item_elements' numbers, 1 water - 9 undead)
+// 3.0.24-beta.55: an element's word in the player's language (core/item_elements' numbers, 0 neutral, 1 water - 9
+// undead)
 std::string elementWord(int element) {
     using T = settings::Text;
-    static const T kWords[9] = {T::ElementWater,  T::ElementEarth, T::ElementFire,  T::ElementWind, T::ElementPoison,
-                                T::ElementHoly,   T::ElementShadow, T::ElementGhost, T::ElementUndead};
-    return element >= 1 && element <= 9 ? say(kWords[element - 1]) : itemelements::word(element);
+    static const T kWords[10] = {T::ElementNeutral, T::ElementWater, T::ElementEarth, T::ElementFire,
+                                 T::ElementWind,    T::ElementPoison, T::ElementHoly, T::ElementShadow,
+                                 T::ElementGhost,   T::ElementUndead};
+    return element >= 0 && element <= 9 ? say(kWords[element]) : "";
 }
 
 std::vector<std::string> utf8Lines(const State& s, const std::vector<std::string>& lines) {
@@ -351,12 +353,11 @@ void itemCard(State& s, One& o, uint32_t window) {
     const auto& table = known ? s.tables.items : s.tables.unknown;
     const auto d = table.find(number);
     if (d != table.end()) c.lines = utf8Lines(s, d->second);
-    for (std::string& line : c.lines) line = ic::withLabels(line, labelWords());  // 3.0.24-beta.55: the labels ours
     // 3.0.18-beta.146 (the owner: as the later clients - «Property: Wind» in a thing's words): its element first;
-    // 3.0.24-beta.55: in the player's words («Стихія: Вітер»)
-    if (known && g_elementColours)
-        if (const int e = itemelements::ofThing(id, cards))
-            c.lines.insert(c.lines.begin(), say(settings::Text::CardLabelProperty) + ": " + elementWord(e));
+    // 3.0.24-beta.55: in the player's words («Стихія: Вітер»); 3.0.27-beta.68: once, where its words have it
+    ic::withElement(c.lines, known && g_elementColours ? itemelements::ofThing(id, cards) : 0,
+                    say(settings::Text::CardLabelProperty), elementWord);
+    for (std::string& line : c.lines) line = ic::withLabels(line, labelWords());  // 3.0.24-beta.55: the labels ours
     // 3.0.24-beta.136: a broken thing says so first, in red (the game's own cards never did)
     if (broken) c.lines.insert(c.lines.begin(), "^E5533D" + say(settings::Text::CardBroken));
     // a forged or a named thing keeps its maker in the cards' places (255, 254, 0xFF00): no cards shown then

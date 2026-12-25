@@ -36,4 +36,16 @@ const char* word(int element) {
     return element >= 1 && element <= 9 ? kWords[element] : "";
 }
 
+int named(std::string_view said) {
+    const auto same = [&](std::string_view name) {
+        return std::equal(said.begin(), said.end(), name.begin(), name.end(), [](char a, char b) {
+            const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; };
+            return low(a) == low(b);
+        });
+    };
+    for (int e = 1; e <= 9; ++e)
+        if (same(word(e))) return e;
+    return same("Neutral") ? 0 : -1;
+}
+
 }  // namespace uagfx::itemelements

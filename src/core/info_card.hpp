@@ -116,6 +116,12 @@ std::vector<Words> words(const Layout& L, const Card& c, const Show& sh, const T
 // Def: 3»), and past other words before its value's colour («has little value. Class: ^777777Accessory»)
 std::string withLabels(const std::string& line, const std::map<std::string, std::string>& words);
 
+// 3.0.27-beta.68: a thing's element (core/item_elements' numbers, 0 none known) in its words said once, by `label` and
+// `word` of the player's language: the table's own line («Property: ^777777Wind^000000») takes it, else a line of its
+// own over the words. None known: the table's own line in the player's word (0 neutral)
+void withElement(std::vector<std::string>& lines, int element, const std::string& label,
+                 const std::function<std::string(int)>& word);
+
 // 3.0.27-beta.66 (TestHD 25.12, a shirt not identified): the item whose page the card's «У довіднику ›» opens - 0, no
 // link, for a thing not identified: the page tells its name, its slots and its price before the appraisal does
 int referenceItem(const std::string& number, bool identified);

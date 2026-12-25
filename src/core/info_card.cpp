@@ -6,6 +6,8 @@
 #include <cstdlib>
 
 #include "core/hotbar_panel.hpp"
+#include "core/item_desc.hpp"
+#include "core/item_elements.hpp"
 #include "core/item_texts.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
@@ -423,6 +425,28 @@ std::string withLabels(const std::string& line, const std::map<std::string, std:
         out.append(line, at, length), at += length;
     }
     return out;
+}
+
+void withElement(std::vector<std::string>& lines, int element, const std::string& label,
+                 const std::function<std::string(int)>& word) {
+    bool told = false;
+    for (std::string& line : lines) {
+        const itemdesc::Read words = itemdesc::read({line});
+        for (const itemdesc::Fact& fact : words.facts) {
+            const std::string said = fact.value.substr(0, fact.value.find('0'));  // 13013: «Water000000», its ^ lost
+            const int its = itemelements::named(said);
+            if (itemdesc::keyOf(fact.key) != itemdesc::Key::Element || its < 0) continue;
+            const size_t from = line.rfind(fact.key);
+            const size_t at = from == std::string::npos ? from : line.find(said, from);
+            if (at == std::string::npos) continue;
+            const std::string colour = line[at - 7] == '^' ? line.substr(at - 7, 7) : "";
+            const size_t past = std::min(at + said.size() + colour.size(), line.size());
+            line = line.substr(0, from) + label + ": " + colour + word(element ? element : its) +
+                   (colour.empty() ? "" : "^000000") + line.substr(past);
+            told = true;
+        }
+    }
+    if (element && !told) lines.insert(lines.begin(), label + ": " + word(element));
 }
 
 int referenceItem(const std::string& number, bool identified) { return identified ? std::atoi(number.c_str()) : 0; }

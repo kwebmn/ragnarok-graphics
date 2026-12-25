@@ -1237,7 +1237,7 @@ enum class Text : uint16_t {
     CardLabelWeaponLevel, CardLabelWeaponKind, CardLabelPlace, CardLabelHeadPlace, CardLabelAttack, CardLabelSlots,
     CardLabelCompound,
     CardLabelProperty, CardLabelType, ElementWater, ElementEarth, ElementFire, ElementWind, ElementPoison, ElementHoly,
-    ElementShadow, ElementGhost, ElementUndead,
+    ElementShadow, ElementGhost, ElementUndead, ElementNeutral,
     SearchCueGame,  // 3.0.24-beta.55 (the audit 28.11, C7): the game's settings' search - no Ctrl+F (the reference's)
     // 3.0.24-beta.55 (item 12): the walk mode's keys - the group, its actions, the hint, the keys' names
     KeysHeading, KeysToggle, KeysAttack, KeysPickup, KeysTalk, KeysSit, KeysTarget, KeysCameraLeft, KeysCameraRight,

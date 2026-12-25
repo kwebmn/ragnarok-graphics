@@ -11292,6 +11292,7 @@ constexpr Entry kTexts[] = {
     {Text::ElementShadow, "Shadow", "Темрява", "Тьма"},
     {Text::ElementGhost, "Ghost", "Привид", "Призрак"},
     {Text::ElementUndead, "Undead", "Нежить", "Нежить"},
+    {Text::ElementNeutral, "Neutral", "Нейтральна", "Нейтральная"},  // 3.0.27-beta.68
     // 3.0.24-beta.55 (the audit 28.11, C7): in the game Ctrl+F opens the reference - the settings' search says none
     {Text::SearchCueGame, "Search settings", "Пошук у налаштуваннях", "Поиск по настройкам"},
     // 3.0.24-beta.55 (the owner's «делай все что можешь без проверки», item 12): the walk mode's keys rebound
