@@ -246,6 +246,7 @@ TEST(outskirts_beds_lit_by_the_maps_mean_light) {
     CHECK((texel >> 24) == 150u && ((texel >> 16) & 0xFFu) == 20u);  // west half 100, east 200; 10 and 30
     outskirts::Options o;
     o.water = true, o.waterLevel = -25.0f;  // all but its west edge's column under it
+    o.coasts = false;
     int beds = 0, off = 0;
     const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
     for (const terrain::Vertex& v : m.vertices)
@@ -1369,6 +1370,7 @@ TEST(outskirts_the_fillers_bank_down_into_the_sea) {
         return x >= 0 && y >= 0 && x < 16 && y < 16 && std::min({x, y, 15 - x, 15 - y}) < 2;
     };
     o.ringHeight = [](int, int) { return -65.0f; };
+    o.ringBed = [](int, int) { return 0.0f; };  // (3.0.27-beta.58: and its bed, nearring::ringBedAt)
     for (const float off : {-1.0f, -2.0f, -4.0f, -8.0f}) CHECK_EQ(outskirts::heightAt(g, o, off, 7.0f), 0.0f);
     // a bank of it that comes down to no dry one of it is the ground's (a shore painted in it, a rock in the sea)
     gnd::Ground shore = g;
@@ -2405,7 +2407,7 @@ TEST(outskirts_a_wet_filler_corner_keeps_its_land) {
 TEST(outskirts_a_coast_over_the_sea_meets_it_with_a_bank) {
     const gnd::Ground g = groundOf();  // 16 x 16 at -20 (its west column -30)
     outskirts::Options o;
-    o.relief = false;
+    o.relief = o.coasts = false;
     o.water = true;
     o.waterLevel = -25.0f;  // the ground at -20 under it: a sea's map, the land past it its sea's bed
     o.covered = [](int x, int) { return x >= 40 && x < 70; };
@@ -2440,7 +2442,7 @@ TEST(outskirts_a_coast_over_the_sea_meets_it_with_a_bank) {
 // to 60 a cell): a high edge's bank as wide as it is high, a low one's as before
 TEST(outskirts_a_high_edges_bank_into_the_sea_no_wall) {
     outskirts::Options o;
-    o.relief = false;
+    o.relief = o.coasts = false;
     o.water = true;
     o.waterLevel = 0.0f;
     o.seaHoles = true;
@@ -2509,7 +2511,7 @@ TEST(outskirts_land_over_the_sea_comes_down_to_the_rings_water) {
 TEST(outskirts_land_over_the_sea_eases_as_the_dry_land_beside_it) {
     const gnd::Ground g = groundOf();  // 16 x 16 at -20
     outskirts::Options o;
-    o.relief = false;
+    o.relief = o.coasts = false;
     o.water = true;
     o.waterLevel = -15.0f;  // the map dry, over its water
     o.seaHoles = true;
@@ -4078,10 +4080,11 @@ struct SeaRing {
     outskirts::Options o;
     std::function<float(int x, int y)> shown;             // the neighbour's own surface at its cell
     std::function<float(int x, int y, bool& sea)> water;  // and its water's; NaN dry
-    static bool theirs(int x, int y) { return x >= 60 && x < 120 && y >= -40 && y < 60; }
+    static constexpr int kNorth = -40, kSouth = 60;  // (its rows)
+    static bool theirs(int x, int y) { return x >= 60 && x < 120 && y >= kNorth && y < kSouth; }
     static bool far(int x) { return x >= -200 && x < -100; }
     void lay() {
-        o.relief = false;
+        o.relief = o.coasts = false;  // (3.0.27-beta.63: along the edges, but where a test asks for them)
         o.water = true, o.waterLevel = 0.0f;
         o.seaHoles = true;
         o.holeSea = [](int, int) { return 1.0f; };
@@ -4640,7 +4643,7 @@ TEST(outskirts_no_ridge_past_our_own_sea) {
         for (int x = 0; x < g.width; ++x)
             for (float& h : g.cells[size_t(y) * size_t(g.width) + size_t(x)].h) h = x > 9 || y > 9 ? -150.0f : 21.0f;
     outskirts::Options o;
-    o.relief = false;
+    o.relief = o.coasts = false;
     o.water = true, o.waterLevel = 10.0f;
     const std::vector<float> h = outskirts::heightsOf(g, o, -40, -40, 0, 0);
     const auto at = [&h](int x, int y) { return h[size_t(y + 40) * 41u + size_t(x + 40)]; };
@@ -5153,7 +5156,7 @@ TEST(outskirts_low_land_with_no_sea_over_it_in_daylight) {
 TEST(outskirts_what_it_shows_where_it_ends) {
     const gnd::Ground g = groundOf();  // 20 over 0, 30 its west edge
     outskirts::Options o;
-    o.relief = false;
+    o.relief = o.coasts = false;
     o.water = true, o.waterLevel = 30.0f;
     o.seaHoles = true;
     o.holeSea = [](int x, int) { return x > 100 ? 1.0f : 0.0f; };  // the sea far out east, the land all round else
@@ -5259,6 +5262,472 @@ TEST(outskirts_no_mountain_by_the_rings_far_edge) {
         by = std::max(by, upAt(250.0f, float(y))), far = std::max(far, upAt(390.0f, float(y)));
     CHECK(by < 20.0f);   // the hills alone, 34 cells past it
     CHECK(far > 60.0f);  // mountains on the horizon
+}
+
+// 3.0.27-beta.63 (F155; the 180 rings from very high: the sea past a neighbour ended along its edge, a dozen cells off
+// it, dead straight - 551 such shores of 40 cells and more on 140 rings): the coasts in capes and bays (core/coasts)
+namespace {
+
+// how far off the neighbour's east edge (x 120) the land stands out of the sea, row by row (or lies under it: `bay`)
+std::vector<float> shoresOf(const SeaRing& s, bool bay = false) {
+    const auto land = s.land();
+    std::vector<float> off;
+    for (int y = SeaRing::kNorth + 6; y <= SeaRing::kSouth - 6; ++y) {
+        int x = 121;
+        while (x < 174 && (land(x, y) > s.o.waterLevel) == bay) ++x;
+        off.push_back(float(x - 120));
+    }
+    return off;
+}
+
+// the longest run of rows whose shore lies within a cell of one line
+int straightestOf(const std::vector<float>& off) {
+    int most = 0;
+    for (size_t i = 0; i < off.size(); ++i) {
+        float a = off[i], b = a;
+        size_t k = i;
+        for (; k < off.size() && std::max(b, off[k]) - std::min(a, off[k]) <= 1.0f; ++k)
+            a = std::min(a, off[k]), b = std::max(b, off[k]);
+        most = std::max(most, int(k - i));
+    }
+    return most;
+}
+
+}  // namespace
+
+TEST(outskirts_a_coast_past_a_straight_edge_winds) {
+    for (const bool bay : {false, true}) {
+        SeaRing s;  // the neighbour dry, the sea all round; or a sea's map, land all round
+        s.shown = [bay](int, int) { return bay ? 0.0f : -10.0f; };
+        s.water = [bay](int, int, bool& sea) { return sea = bay, bay ? 0.0f : std::nanf(""); };
+        s.lay();
+        s.o.farGround = nullptr;
+        if (bay) s.o.holeSea = [](int, int) { return 0.0f; }, s.o.ringBed = [](int x, int y) {
+            return SeaRing::theirs(x, y) ? 15.0f : std::nanf("");
+        };
+        const std::vector<float> along = shoresOf(s, bay);
+        s.o.coasts = true;
+        const std::vector<float> winds = shoresOf(s, bay);
+        CHECK_EQ(straightestOf(along), int(along.size()));  // as .62 had it: one line
+        const auto [least, most] = std::minmax_element(winds.begin(), winds.end());
+        CHECK(*least >= 2.0f && *most - *least > 12.0f);
+        CHECK(straightestOf(winds) < 30);
+    }
+}
+
+// so past our own edge where no ring is, past a next map's - from its very edge on, where it is eased away -, and the
+// border of the open sea the world's map shows (holeSea)
+TEST(outskirts_every_coast_winds) {
+    for (int way = 0; way < 3; ++way) {
+        SeaRing s;
+        s.shown = [](int, int) { return -10.0f; };
+        s.water = [](int, int, bool&) { return std::nanf(""); };
+        s.lay();
+        s.o.farGround = nullptr;
+        int from = -10, to = -159;  // the open sea's border at x -60, in the land all round
+        if (way == 0) {             // our own: a wide field alone in the sea
+            s.g = wideGroundOf(100);
+            s.o.covered = nullptr, s.o.ringHeight = nullptr, s.o.ringWater = nullptr;
+            from = 100, to = 174;
+        } else if (way == 1) {  // a next map's, its last twelve cells eased away
+            s.o.farGround = [](int x, int, outskirts::FarPoint& p) {
+                p = {};
+                if (x < -260 || x > -110) return false;
+                const float in = std::clamp(float(-110 - x) / 12.0f, 0.0f, 1.0f);
+                p.share = in * in * (3.0f - 2.0f * in), p.height = -20.0f;
+                return true;
+            };
+            from = -110, to = -20;
+        } else {
+            s.o.holeSea = [](int x, int) { return x < -60 ? 1.0f : 0.0f; };
+        }
+        std::vector<float> shores[2];
+        for (const bool winds : {false, true}) {
+            s.o.coasts = winds;
+            const auto land = s.land();
+            for (int y = 0; y <= 100; ++y) {
+                int x = from;
+                while (x != to && land(x, y) < 0.0f) x += to > from ? 1 : -1;  // up is -y
+                shores[winds].push_back(float(std::abs(x - from)));
+            }
+        }
+        const auto [least, most] = std::minmax_element(shores[1].begin(), shores[1].end());
+        CHECK(straightestOf(shores[0]) > 90);
+        CHECK(straightestOf(shores[1]) < 30);
+        CHECK(*least >= 2.0f && *most - *least > 8.0f);
+    }
+}
+
+// and the ground they go out from stays: every corner of the edges as high as without them, the land by them no steeper
+TEST(outskirts_the_coasts_leave_the_edges_as_they_are) {
+    for (const float shown : {-10.0f, -120.0f, 50.0f}) {
+        SeaRing s;
+        s.shown = [shown](int, int) { return shown; };
+        s.water = [shown](int, int, bool& sea) { return sea = shown > 0.0f, sea ? 50.0f : std::nanf(""); };
+        s.lay();
+        s.o.ringBed = [shown](int x, int y) { return SeaRing::theirs(x, y) && shown > 0.0f ? 65.0f : std::nanf(""); };
+        const auto before = s.land();
+        s.o.coasts = true;
+        const auto land = s.land();
+        float edges = 0.0f, steep[2] = {};
+        const auto same = [&](int x, int y) { edges = std::max(edges, std::fabs(land(x, y) - before(x, y))); };
+        for (int y = SeaRing::kNorth; y <= SeaRing::kSouth; ++y) same(60, y), same(120, y);
+        for (int x = 60; x <= 120; ++x) same(x, SeaRing::kNorth), same(x, SeaRing::kSouth);
+        for (int k = 0; k <= 16; ++k) same(0, k), same(16, k), same(k, 0), same(k, 16);
+        CHECK(edges < 0.01f);
+        for (int y = -90; y < 110; ++y)
+            for (int x = -90; x < 170; ++x) {
+                const bool ground = SeaRing::theirs(x, y) || SeaRing::theirs(x - 1, y - 1);
+                if (ground || (x >= 0 && x <= 16 && y >= 0 && y <= 16)) continue;
+                for (int way = 0; way < 2; ++way) {
+                    const auto& at = way ? land : before;
+                    const float a = std::fabs(at(x + 1, y) - at(x, y)), b = std::fabs(at(x, y + 1) - at(x, y));
+                    steep[way] = std::max({steep[way], a, b});
+                }
+            }
+        CHECK(steep[1] < steep[0] + 3.0f);
+    }
+}
+
+// the same with edges between the coasts' own places (four corners apart): ours past column 18, the ring's all round
+TEST(outskirts_the_coasts_leave_any_edge_as_it_is) {
+    SeaRing s;
+    s.g = wideGroundOf(18);
+    s.lay();
+    const auto theirs = [](int x, int y) { return x >= 62 && x < 119 && y >= -41 && y < 57; };
+    s.o.covered = theirs;
+    s.o.ringHeight = [theirs](int x, int y) { return theirs(x, y) ? -10.0f : std::nanf(""); };
+    s.o.ringWater = [](int, int, int, bool&) { return std::nanf(""); };
+    const auto before = s.land();
+    s.o.coasts = true;
+    const auto land = s.land();
+    float edges = 0.0f, moved = 0.0f;
+    const auto same = [&](int x, int y) { edges = std::max(edges, std::fabs(land(x, y) - before(x, y))); };
+    for (int y = -41; y <= 57; ++y) same(62, y), same(119, y);
+    for (int x = 62; x <= 119; ++x) same(x, -41), same(x, 57);
+    for (int k = 0; k <= 18; ++k) same(0, k), same(18, k), same(k, 0), same(k, 18);
+    for (int k = 0; k <= 18; ++k) moved = std::max(moved, std::fabs(land(30, k) - before(30, k)));
+    CHECK(edges < 0.01f);
+    CHECK(moved > 1.0f);  // twelve cells off them they are told aside
+}
+
+// a high edge's bank down to the sea: its slope winds as the coast under it does, no terraces along the edge
+TEST(outskirts_a_high_edges_bank_winds) {
+    SeaRing s;
+    s.shown = [](int, int) { return -120.0f; };
+    s.water = [](int, int, bool&) { return std::nanf(""); };
+    s.lay();
+    s.o.farGround = nullptr;
+    float least[2] = {1.0e9f, 1.0e9f}, most[2] = {};
+    for (const bool winds : {false, true}) {
+        s.o.coasts = winds;
+        const auto land = s.land();
+        for (int y = SeaRing::kNorth + 16; y <= SeaRing::kSouth - 16; ++y) {
+            float x = 120.0f;  // where it is half as high
+            for (int k = 120; k < 150 && land(k, y) < -60.0f; ++k)
+                x = float(k) + (land(k, y) + 60.0f) / std::min(land(k, y) - land(k + 1, y), -0.01f);
+            least[winds] = std::min(least[winds], x), most[winds] = std::max(most[winds], x);
+        }
+    }
+    CHECK(most[0] - least[0] < 0.5f);
+    CHECK(most[1] - least[1] > 2.0f);
+}
+
+// our own map half under its sea: the coast from where the two halves' edges meet does not run straight out
+TEST(outskirts_the_coast_between_a_wet_edge_and_a_dry_winds) {
+    SeaRing s;
+    s.g = wideGroundOf(100);
+    for (size_t k = 0; k < s.g.cells.size(); ++k)
+        for (float& h : s.g.cells[k].h) h = k % 100 < 50 ? 25.0f : -20.0f;
+    s.lay();
+    s.o.covered = nullptr, s.o.ringHeight = nullptr, s.o.ringWater = nullptr, s.o.farGround = nullptr;
+    s.o.holeSea = nullptr, s.o.seaHoles = false;
+    std::vector<float> shores[2];
+    for (const bool winds : {false, true}) {
+        s.o.coasts = winds;
+        const auto land = s.land();
+        for (int y = 116; y <= 170; ++y) {
+            int x = 90;
+            while (x > -40 && land(x, y) < 0.0f) --x;
+            shores[winds].push_back(float(x));
+        }
+    }
+    CHECK(straightestOf(shores[0]) > 30);
+    CHECK(straightestOf(shores[1]) < 20);
+}
+
+// by an edge now under the sea, now over it, every ten rows: each corner by it as the edge at its own row is - the last
+// wet row's not half as dry as the next -, and the border between the two goes out winding, no straight wall in the sea
+TEST(outskirts_the_coasts_by_an_edge_now_wet_now_dry) {
+    SeaRing s;
+    const auto wet = [](int y) { return (y - SeaRing::kNorth) / 10 % 2 == 1; };
+    s.shown = [wet](int, int y) { return wet(y) ? 0.0f : -20.0f; };
+    s.water = [wet](int, int y, bool& sea) { return sea = true, wet(y) ? 0.0f : std::nanf(""); };
+    s.lay();
+    s.o.farGround = nullptr;
+    s.o.ringBed = [wet](int x, int y) { return SeaRing::theirs(x, y) && wet(y) ? 40.0f : std::nanf(""); };
+    s.o.coasts = true;
+    const auto land = s.land();
+    int other = 0, walls = 0;
+    for (int y = SeaRing::kNorth + 4; y < SeaRing::kSouth - 4; ++y) {
+        other += std::fabs(land(121, y) - land(120, y)) > 30.0f ? 1 : 0;
+        const int in = (y - SeaRing::kNorth) % 10;
+        if (in == 0 || in == 1 || in == 9)  // the rows the edge itself goes down in, and those beside them
+            for (int x = 121; x < 150; ++x) walls += std::fabs(land(x, y + 1) - land(x, y)) > 24.0f ? 1 : 0;
+    }
+    CHECK_EQ(other, 0);
+    CHECK(walls < 42);
+}
+
+// by an edge up and down by 6 a cell the land no rougher than that: told between the corners of the ring's edge, its
+// height and its bed alike, not by the nearest of them (stairs)
+TEST(outskirts_the_coasts_by_an_uneven_edge_no_stairs) {
+    for (const bool under : {false, true}) {
+        SeaRing s;
+        const auto up = [](int y) { return 6.0f * std::fabs(float((y + 400) % 20 - 10)); };
+        s.shown = [=](int, int y) { return under ? 0.0f : -20.0f - up(y); };
+        s.water = [under](int, int, bool& sea) { return sea = true, under ? 0.0f : std::nanf(""); };
+        s.lay();
+        s.o.farGround = nullptr;
+        s.o.ringBed = [=](int x, int y) {
+            return SeaRing::theirs(x, y) && under ? 20.0f + up(y) : std::nanf("");
+        };
+        s.o.coasts = true;
+        const auto land = s.land();
+        float most = 0.0f;
+        for (int y = SeaRing::kNorth + 10; y < SeaRing::kSouth - 10; ++y)
+            for (int x = 122; x < 132; ++x) most = std::max(most, std::fabs(land(x, y + 1) - land(x, y)));
+        CHECK(most < 9.5f);
+    }
+}
+
+// a cape out over a next map's own bed right up to the ring's edge (gef_fild09's north west: a wall of 43 under it):
+// its foot goes down into the water by a slope
+TEST(outskirts_a_capes_foot_goes_down_by_a_slope) {
+    SeaRing s;
+    s.shown = [](int, int) { return -10.0f; };
+    s.water = [](int, int, bool&) { return std::nanf(""); };
+    s.lay();
+    s.o.farGround = [](int x, int, outskirts::FarPoint& p) {
+        p = {};
+        if (x < 110 || x > 250) return false;
+        p.share = 1.0f, p.height = 40.0f, p.water = 0.0f, p.sea = true;
+        return true;
+    };
+    s.o.coasts = true;
+    const auto land = s.land();
+    float most = 0.0f;
+    for (int y = SeaRing::kNorth + 10; y < SeaRing::kSouth - 10; ++y)
+        for (int x = 121; x < 150; ++x)
+            most = std::max({most, std::fabs(land(x, y + 1) - land(x, y)), std::fabs(land(x + 1, y) - land(x, y))});
+    CHECK(land(122, 10) < 0.0f && land(140, 10) > 35.0f);
+    CHECK(most < 30.0f);
+}
+
+// and the land of a cape goes from the edge to its shore all the way, by a high edge and by a low one: no flat shelf
+// at the foot of a steep fall, no step up to it - a line along the map's edge (ayothaya's north west, 62 over the sea)
+TEST(outskirts_a_cape_goes_from_the_edge_to_its_shore_all_the_way) {
+    for (const bool ring : {false, true})
+        for (const float high : {2.0f, 120.0f}) {
+            SeaRing s;
+            s.shown = [high](int, int) { return -high; };
+            s.water = [](int, int, bool&) { return std::nanf(""); };
+            s.lay();
+            s.o.farGround = nullptr;
+            if (!ring) {
+                s.g = wideGroundOf(100);
+                for (gnd::Cell& c : s.g.cells) std::fill(std::begin(c.h), std::end(c.h), -high);
+                s.o.covered = nullptr, s.o.ringHeight = nullptr, s.o.ringWater = nullptr;
+            }
+            s.o.coasts = true;
+            const auto land = s.land();
+            const int from = ring ? 120 : 100;
+            float first = 0.0f, half = 0.0f;
+            int rows = 0;
+            for (int y = ring ? SeaRing::kNorth + 10 : 10; y <= (ring ? SeaRing::kSouth - 10 : 90); ++y) {
+                int wide = 0;
+                while (wide < 60 && land(from + wide, y) < 0.0f) ++wide;  // up is -y
+                if (wide < 20) continue;
+                ++rows;
+                first = std::max(first, std::fabs(land(from + 1, y) + high));
+                half -= land(from + wide / 2, y);
+            }
+            CHECK(rows > 20);
+            CHECK(first < 1.0f);
+            half /= float(rows);  // half way to the shore, on the mean
+            CHECK(half > (high > 100.0f ? 30.0f : 2.0f) && half < (high > 100.0f ? 100.0f : 9.0f));
+        }
+}
+
+// a neighbour's lake 30 over the sea at its edge, land past it: no bay of the sea by it
+TEST(outskirts_no_bay_by_a_lake_over_the_sea) {
+    SeaRing s;
+    s.shown = [](int, int) { return -30.0f; };
+    s.water = [](int, int, bool& sea) { return sea = false, -30.0f; };
+    s.lay();
+    s.o.farGround = nullptr;
+    s.o.ringBed = [](int x, int y) { return SeaRing::theirs(x, y) ? -10.0f : std::nanf(""); };
+    s.o.holeSea = [](int, int) { return 0.0f; };
+    s.o.coasts = true;
+    const auto land = s.land();
+    float lowest = -1.0e9f;  // up is -y
+    for (int y = SeaRing::kNorth + 10; y < SeaRing::kSouth - 10; ++y)
+        for (int x = 121; x < 131; ++x) lowest = std::max(lowest, land(x, y));
+    CHECK(lowest < -10.0f);  // not under that lake's bed, let alone the sea's
+}
+
+// land lower than the sea by the edge (F119): the bank that keeps the sea off it as before, no bay of the sea in it
+TEST(outskirts_no_bay_by_a_lower_plain) {
+    SeaRing s;
+    s.shown = [](int, int) { return 130.0f; };
+    s.water = [](int, int, bool&) { return std::nanf(""); };
+    s.lay();
+    s.o.coasts = true;
+    const std::vector<float> sea = s.sheet();
+    const auto at = [&sea](int x, int y) {
+        return sea[size_t(y - SeaRing::kFrom) * size_t(SeaRing::kSide) + size_t(x - SeaRing::kFrom)];
+    };
+    const auto land = s.land();
+    int open = 0, low = 0;
+    for (int y = SeaRing::kNorth; y < SeaRing::kSouth; ++y) {
+        float crest = 1.0e9f;
+        int x = 121;
+        for (; x < 174 && std::isnan(at(x, y)); ++x) crest = std::min(crest, land(x, y));
+        open += x < 130 ? 1 : 0;
+        low += crest > at(x, y) - 2.0f ? 1 : 0;  // up is -y
+    }
+    CHECK_EQ(open, 0);
+    CHECK_EQ(low, 0);
+    CHECK_EQ(s.dams(1.5f), 0);
+    const auto other = [](int x, int y) {
+        return SeaRing::theirs(x, y) || SeaRing::far(x) || (x >= 0 && x < 16 && y >= 0 && y < 16);
+    };
+    CHECK_EQ(s.bare(1.0f, other), 0);
+}
+
+// low ground round our map and the neighbour's no sea reaches (F119): none of its bays, no sheet seen there
+TEST(outskirts_no_bay_in_a_hollow) {
+    for (const float level : {-100.0f, -30.0f}) {
+        SeaRing s;
+        s.shown = [](int, int) { return -20.0f; };
+        s.water = [](int, int, bool&) { return std::nanf(""); };
+        s.lay();
+        s.o.coasts = true;
+        s.o.holeSea = [](int x, int) { return x < -60 ? 1.0f : 0.0f; };
+        s.o.farGround = [level](int x, int, outskirts::FarPoint& p) {
+            const bool ridge = x >= -60 && x <= -40, sea = x >= -200 && x <= -100;
+            if (!ridge && !sea) return false;
+            p.share = 1.0f, p.height = ridge ? level - 50.0f : level + 25.0f;
+            p.water = sea ? level : std::nanf(""), p.sea = sea;
+            return true;
+        };
+        const std::vector<float> sea = s.sheet();
+        const auto land = s.land();
+        s.o.water = false;
+        const auto dry = s.land();
+        int laid = 0;
+        float off = 0.0f;
+        for (int y = SeaRing::kFrom; y < SeaRing::kFrom + SeaRing::kSide; ++y)
+            for (int x = -36; x < SeaRing::kFrom + SeaRing::kSide; ++x) {
+                const size_t at = size_t(y - SeaRing::kFrom) * size_t(SeaRing::kSide) + size_t(x - SeaRing::kFrom);
+                laid += sea[at] < land(x, y) ? 1 : 0;
+                if (y > -80 && y < 90 && x < 100) off = std::max(off, std::fabs(land(x, y) - dry(x, y)));
+            }
+        CHECK_EQ(laid, 0);
+        CHECK(off < 8.0f);  // its heights told aside, no bed 15 under the sea
+    }
+}
+
+// a next map's plain lower than the sea (F119's hollow) forty cells off a neighbour's sea (moc_fild17 looking north
+// west): the bank between them stays - no bay through it, a wall of water by the hollow's blocks
+TEST(outskirts_no_bay_through_a_hollows_bank) {
+    SeaRing s;
+    const auto wet = [](int x) { return x >= 104; };
+    s.shown = [wet](int x, int) { return wet(x) ? 20.0f : -60.0f; };
+    s.water = [wet](int x, int, bool& sea) { return sea = true, wet(x) ? 20.0f : std::nanf(""); };
+    s.lay();
+    s.o.ringBed = [wet](int x, int y) { return SeaRing::theirs(x, y) && wet(x) ? 45.0f : std::nanf(""); };
+    s.o.holeSea = [](int x, int) { return x < -60 ? 1.0f : 0.0f; };
+    s.o.farGround = [](int x, int y, outskirts::FarPoint& p) {
+        if (x >= -200 && x <= -100) return p.share = 1.0f, p.height = 45.0f, p.water = 20.0f, p.sea = true;
+        if (x < 150 || x > 250 || y < -90 || y > 110) return false;
+        p.share = std::min(float(x - 149) / 14.0f, 1.0f), p.height = 60.0f, p.water = std::nanf(""), p.sea = false;
+        return true;
+    };
+    CHECK_EQ(s.dams(1.5f), 0);
+    s.o.coasts = true;
+    CHECK_EQ(s.dams(1.5f), 0);
+}
+
+// a river's mouth between two banks, its water at the sea's level: open all the way out, the capes beside it
+TEST(outskirts_no_cape_over_a_rivers_mouth) {
+    SeaRing s;
+    const auto river = [](int, int y) { return y >= -4 && y < 16; };
+    s.shown = [river](int x, int y) { return river(x, y) ? 0.0f : -10.0f; };
+    s.water = [river](int x, int y, bool&) { return river(x, y) ? 0.0f : std::nanf(""); };
+    s.lay();
+    s.o.farGround = nullptr;
+    s.o.ringBed = [river](int x, int y) { return SeaRing::theirs(x, y) && river(x, y) ? 15.0f : std::nanf(""); };
+    s.o.coasts = true;
+    const auto land = s.land();
+    int shallow = 0, capes = 0;
+    for (int x = 120; x < 170; ++x) {
+        for (int y = -1; y <= 13; ++y) shallow += land(x, y) < 5.0f ? 1 : 0;
+        if (x > 122 && x < 128) capes += (land(x, -10) < 0.0f ? 1 : 0) + (land(x, 22) < 0.0f ? 1 : 0);
+    }
+    CHECK_EQ(shallow, 0);
+    CHECK(capes == 10);
+}
+
+// 3.0.27-beta.63 (F155; pay_fild05 looking east past alberta: a green plain with a ruled shore in the sea, a dry pit 36
+// under its level behind it): a next map's dry land laid down under the ring's water by its edge (FarPoint::sunk) lies
+// under that sea - its sheet over it, no bank by it; land as low of itself kept dry by one. And none where the map's
+// own water goes on over it (farshore::grow, sixteen cells): from its own cells, not past its map, over land lower than
+// it - and the sea at its level by it
+TEST(outskirts_the_sea_over_land_laid_down_under_it) {
+    struct Way {
+        bool sunk;
+        float lake;         // its own water's level north of the row 24, NaN none
+        int from, dried;    // its map's first row, how many of its rows left dry (less than 0: one, west of 140)
+        int rows;           // the sea's
+    };
+    const float none = std::nanf("");
+    const Way ways[] = {{false, none, -100, 0, 0}, {true, none, -100, 0, 60}, {true, 20.0f, -100, 0, 31},
+                        {true, 20.0f, 18, 0, 38},  {true, 70.0f, -100, 0, 45}, {true, 20.0f, -100, 3, 45},
+                        {true, 20.0f, -100, -1, -1}};
+    for (const Way& way : ways) {
+        SeaRing s;
+        s.shown = [](int, int) { return 20.0f; };
+        s.water = [](int, int, bool& sea) { return sea = true, 20.0f; };
+        s.lay();
+        s.o.ringBed = [](int x, int y) { return SeaRing::theirs(x, y) ? 45.0f : std::nanf(""); };
+        s.o.farGround = [way](int x, int y, outskirts::FarPoint& p) {
+            p = {};
+            if (x < 125 || x > 160 || y < -20 || y > 40) return false;
+            const bool wet = std::isfinite(way.lake) && y > 24;
+            p.dried = wet && (way.dried < 0 ? y == 25 && x < 140 : y <= 24 + way.dried);  // a bank, over that water
+            p.share = 1.0f, p.height = p.dried ? 16.0f : wet ? 80.0f : 60.0f, p.moved = 100.0f;
+            p.sunk = way.sunk && !wet;
+            if (wet && !p.dried) p.water = way.lake, p.box = {125, way.from, 161, 41};
+            return true;
+        };
+        const auto land = s.land();
+        const std::vector<float> sea = s.sheet();
+        int over = 0, laid = 0;
+        for (int y = -60; y <= 24; ++y)
+            for (int x = 122; x < 175; ++x) over += land(x, y) < 19.0f ? 1 : 0;  // up is -y
+        for (int y = -20; y < 40; ++y)
+            for (int x = 125; x < 160; ++x)
+                laid += std::isnan(sea[size_t(y - SeaRing::kFrom) * size_t(SeaRing::kSide) +
+                                       size_t(x - SeaRing::kFrom)]) ? 0 : 1;
+        CHECK(way.sunk ? over == 0 : over > 500);
+        const auto on = [&sea](int x, int y) {
+            return !std::isnan(sea[size_t(y - SeaRing::kFrom) * size_t(SeaRing::kSide) + size_t(x - SeaRing::kFrom)]);
+        };
+        if (way.rows >= 0) CHECK_EQ(laid, way.rows * 35);
+        else CHECK(on(136, 24) && !on(136, 23) && !on(145, 24));  // round the bank's cells, none on them
+        if (std::isnan(way.lake)) CHECK_EQ(s.dams(1.5f), 0);
+    }
 }
 
 // 3.0.27-beta.63 (F154; comodo from um_fild01: a black wall round it over the sea): its frame wears the black last

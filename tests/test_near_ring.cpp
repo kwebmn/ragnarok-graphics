@@ -3,6 +3,7 @@
 // them, lifted, their textures and lightmaps after ours; ours kept wherever they meet; the seam eased; the ring alone
 // for the third mesh, moved to this map's middle
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -2642,6 +2643,55 @@ TEST(near_ring_the_far_maps_gap_closed) {
     };
     const nearring::FarGround byRing = nearring::farGroundOf(ours, away, 200, ringLand);
     CHECK(byRing.at(12, 4).share == 0.0f && byRing.at(13, 5).share == 0.0f);
+}
+
+// 3.0.27-beta.63 (F155; prt_fild03 looking south: an isle of 60 cells with ruled shores beside izlude): a gap by one's
+// sea left to the sea - a strip of its bed there with no water over it was lower ground, banked up; by dry land closed
+TEST(near_ring_the_far_maps_gap_by_a_sea) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, 35.0f, "sand.bmp", 200), b = flat(40, 40, -30.0f, "grass.bmp", 200);
+    std::vector<nearring::Piece> two = {{&a, 100.0f, 0.0f, 0.0f}, {&b, 192.0f, 0.0f, 0.0f}};  // 6 cells apart
+    two[0].water = true, two[0].waterLevel = 0.0f;
+    int ax = 0, ay = 0, bx = 0, by = 0;
+    nearring::firstCellOf(ours, two[0], ax, ay);
+    nearring::firstCellOf(ours, two[1], bx, by);
+    for (const bool sea : {false, true}) {
+        two[0].sea = sea;
+        const nearring::FarGround fg = nearring::farGroundOf(ours, two, 200);
+        CHECK(std::isfinite(fg.at(ax + 20, ay + 20).water));
+        const outskirts::FarPoint in = fg.at(ax + 42, ay + 20), byLand = fg.at(bx - 1, by + 20);
+        CHECK(std::fabs(byLand.height + 30.0f) < 1e-3f && byLand.share > 0.0f);
+        CHECK((in.share > 0.0f) == !sea);  // a lake's shore goes on as before
+    }
+}
+
+// 3.0.27-beta.63 (F155): each water of theirs tells its own map's box - the films go on no further than it
+// (farshore::grow) -, on the line the two meet at too; where there is none nothing is told
+TEST(near_ring_the_far_maps_waters_tell_their_boxes) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = flat(40, 40, 35.0f, "sand.bmp", 200), b = flat(30, 50, 35.0f, "sand.bmp", 200);
+    std::vector<nearring::Piece> two = {{&a, 100.0f, 0.0f, 0.0f}, {&b, 170.0f, 0.0f, 0.0f}};  // side by side
+    two[0].water = two[1].water = true, two[0].waterLevel = 0.0f, two[1].waterLevel = 4.0f;
+    std::array<int, 4> box[2];
+    for (int k = 0; k < 2; ++k) {
+        nearring::firstCellOf(ours, two[size_t(k)], box[k][0], box[k][1]);
+        box[k][2] = box[k][0] + (k ? 30 : 40), box[k][3] = box[k][1] + (k ? 50 : 40);
+    }
+    CHECK_EQ(box[1][0], box[0][2]);
+    const nearring::FarGround fg = nearring::farGroundOf(ours, two, 200);
+    int told[2] = {}, wrong = 0;
+    for (int y = -40; y < 60; ++y)
+        for (int x = 0; x < 140; ++x) {
+            const outskirts::FarPoint p = fg.at(x, y);
+            if (std::isfinite(p.water)) {
+                const int k = p.water > 2.0f ? 1 : 0;
+                ++told[k], wrong += p.box != box[k] ? 1 : 0;
+            } else {
+                wrong += p.box != outskirts::FarPoint{}.box ? 1 : 0;
+            }
+        }
+    CHECK(told[0] > 1000 && told[1] > 1000);
+    CHECK_EQ(wrong, 0);
 }
 
 // 3.0.24-beta.81 (R-S6D2VR, izlude: «у нас тут с высотами есть проблемы»: its land neighbours lowered 65-80 by the

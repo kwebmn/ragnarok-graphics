@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -61,6 +62,8 @@ struct FarPoint {
     bool dried = false;  // 3.0.27-beta.59: a water of its own left out there (nearring::kFarTilt)
     bool sunk = false;   // 3.0.27-beta.59: its dry land laid down under the ring's water by it
     float bright = -1.0f;  // 3.0.27-beta.62: its painted light there, 0-1 of the whole; < 0 not known
+    // 3.0.27-beta.63: the map's whose water it is, the box of its cells on our grid (x, y, past the last ones)
+    std::array<int, 4> box = {-1000000, -1000000, 1000000, 1000000};
 };
 constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};  // 3.0.24-beta.92: a next map's colour not known at a corner
 // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»): a chunk's own picture over the next maps
@@ -81,6 +84,7 @@ struct Options {
     float waterLevel = 0.0f;
     uint32_t seed = 0;  // the hills' own (the map's name hashed)
     bool relief = true;  // 3.0.20-beta.43: its hills and mountains (off: the land's base alone)
+    bool coasts = true;  // 3.0.27-beta.63 (F155): its coasts in capes and bays (core/coasts; off: along the edges)
     // 3.0.24-beta.61 (the near ring): a cell round the map (its own grid; past its edges too) a neighbouring map lies on
     // - a chunk whose middle is one left out (the neighbour's real land drawn there)
     std::function<bool(int x, int y)> covered;

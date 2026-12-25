@@ -6,6 +6,7 @@
 // (ours' mean cell right after ours: terrain::meanLightCell of ours, the outskirts' light, keeps its place); ours
 // kept wherever a neighbour meets it, the first neighbour's where two meet; the seam eased into ours. The third
 // mesh of the own ground is built of the ring alone (ringOnly), moved to this map's middle. No Windows here.
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -511,6 +512,8 @@ struct FarGround {
     std::vector<float> moved;  // 3.0.27-beta.59: how far the ring's height by it laid it down (up along -y); none: not
     std::vector<uint8_t> dried;  // 3.0.27-beta.59: 1 a corner its water is left out at (kFarTilt); empty: none
     std::vector<uint8_t> sunk;   // 3.0.27-beta.59: 1 their dry land laid down under the ring's water by it
+    std::vector<uint8_t> whose;  // 3.0.27-beta.63: the piece the water is of, among
+    std::vector<std::array<int, 4>> boxes;  // their boxes (FarPoint::box); none past the 255th
     std::vector<float> albedo;  // 3.0.24-beta.92: a corner's colour, 3 each (its cells' pictures' means; < 0 none)
     outskirts::FarPoint at(int x, int y) const;  // off them: share 0
     bool leftDry(int x, int y) const;            // whether a cell of our grid has such a corner
