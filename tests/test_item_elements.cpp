@@ -23,6 +23,12 @@ TEST(item_elements_by_table_forge_and_card) {
     CHECK_EQ(itemelements::colour(0), 0u);
     CHECK_EQ(std::string(itemelements::word(4)), std::string("Wind"));
     CHECK_EQ(std::string(itemelements::word(0)), std::string(""));
+    // 3.0.27-beta.68: and an element by its word, as the tables write it
+    CHECK_EQ(itemelements::named("wind"), 4);
+    CHECK_EQ(itemelements::named("Undead"), 9);
+    CHECK_EQ(itemelements::named("neutral"), 0);
+    CHECK_EQ(itemelements::named(""), -1);
+    CHECK_EQ(itemelements::named("Winds"), -1);
 }
 
 // 3.0.18-beta.149 (the owner: «желтые молнии»): wind yellow as its lightning, holy apart from it (near white)

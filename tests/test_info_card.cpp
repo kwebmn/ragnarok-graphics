@@ -344,6 +344,47 @@ TEST(info_card_each_label_of_a_line_in_the_interfaces_words) {
     CHECK_EQ(infocard::withLabels("Required Level.: ^7777771^000000", words), std::string("R: ^7777771^000000"));
 }
 
+// 3.0.27-beta.68 (TestHD 25.12, an arrow's card: «Property: Wind» over its words and once more among them - 106 of the
+// 185 things with an element, the second one in English in every language): the element once, in the player's word - in
+// the table's own line where the thing has one, else over the words
+TEST(info_card_a_things_element_is_said_once) {
+    using Lines = std::vector<std::string>;
+    const auto word = [](int e) { return "e" + std::to_string(e); };
+    const auto told = [&](Lines lines, int element) {
+        infocard::withElement(lines, element, "P", word);
+        return lines;
+    };
+    CHECK(told({"An arrow.", "Property: ^777777Wind^000000", "Weight: ^7777770.2^000000"}, 4) ==
+          (Lines{"An arrow.", "P: ^777777e4^000000", "Weight: ^7777770.2^000000"}));
+    CHECK(told({"An axe.", "Weight: ^777777150^000000"}, 4) ==
+          (Lines{"P: e4", "An axe.", "Weight: ^777777150^000000"}));
+    CHECK(told({}, 9) == (Lines{"P: e9"}));
+    // no element of ours: the table's own in the player's word, nothing over the words
+    CHECK(told({"A bow.", "Property : ^777777Neutral^000000"}, 0) == (Lines{"A bow.", "P: ^777777e0^000000"}));
+    CHECK(told({"Property:^6996ADwater^000000"}, 0) == (Lines{"P: ^6996ADe1^000000"}));
+    CHECK(told({"Property: Undead"}, 0) == (Lines{"P: e9"}));
+    CHECK(told({"Element:Fire"}, 0) == (Lines{"P: e3"}));
+    CHECK(told({"Property: ^777777None^000000"}, 0) == (Lines{"Property: ^777777None^000000"}));  // no such: as it came
+    CHECK(told({"A bow."}, 0) == (Lines{"A bow."}));
+    // the server's stands over the table's, a colour's mark broken in the table (13013) no matter
+    CHECK(told({"Property: ^777777Fire^000000"}, 4) == (Lines{"P: ^777777e4^000000"}));
+    CHECK(told({"Property:^777777Water000000"}, 1) == (Lines{"P: ^777777e1^000000"}));
+    // two facts in a line (1772): the other one as it came, past it and before it
+    CHECK(told({"Weight: ^7777770.2^000000      Property: ^777777Holy^000000"}, 6) ==
+          (Lines{"Weight: ^7777770.2^000000      P: ^777777e6^000000"}));
+    CHECK(told({"Property: ^777777Holy^000000  Weight: ^7777770.2^000000"}, 0) ==
+          (Lines{"P: ^777777e6^000000  Weight: ^7777770.2^000000"}));
+    CHECK(told({"Fire Property. Property: ^777777Fire^000000"}, 0) == (Lines{"Fire Property. P: ^777777e3^000000"}));
+    CHECK(told({"Property: ^777777Fire^000000 Property: ^777777Wind^000000"}, 0) ==
+          (Lines{"Property: ^777777Fire^000000 P: ^777777e4^000000"}));  // no such line in the tables: read, no more
+    // no element's word, another fact with one: as they came
+    CHECK(told({"Property: ^777777Water, Fire^000000"}, 0) == (Lines{"Property: ^777777Water, Fire^000000"}));
+    CHECK(told({"Type: ^777777Holy^000000"}, 0) == (Lines{"Type: ^777777Holy^000000"}));
+    // words that only speak of a property are no such line
+    CHECK(told({"Adds the Water property.", "Holy property,"}, 1) ==
+          (Lines{"P: e1", "Adds the Water property.", "Holy property,"}));
+}
+
 // 3.0.27-beta.66 (TestHD 25.12): a thing not identified told by its link to the reference before the appraisal
 TEST(info_card_no_reference_for_a_thing_not_identified) {
     CHECK_EQ(infocard::referenceItem("2301", true), 2301);

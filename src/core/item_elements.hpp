@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace uagfx::itemelements {
 
@@ -19,5 +20,6 @@ int ofItem(int id);                      // the table's, 0 none
 int ofThing(int id, const int cards[4]);  // forged > its own > a card's in it
 uint32_t colour(int element);            // 0xRRGGBB; 0 none
 const char* word(int element);           // "Wind", "Fire" ... ("" none)
+int named(std::string_view word);        // its number by that word in either case: 0 "Neutral", -1 no element's
 
 }  // namespace uagfx::itemelements
