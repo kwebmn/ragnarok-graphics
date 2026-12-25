@@ -85,6 +85,7 @@ struct Options {
     uint32_t seed = 0;  // the hills' own (the map's name hashed)
     bool relief = true;  // 3.0.20-beta.43: its hills and mountains (off: the land's base alone)
     bool coasts = true;  // 3.0.27-beta.63 (F155): its coasts in capes and bays (core/coasts; off: along the edges)
+    bool patches = true;  // 3.0.27-beta.67 (F161): its pictures in turned patches (core/land_patches; off: straight)
     // 3.0.24-beta.61 (the near ring): a cell round the map (its own grid; past its edges too) a neighbouring map lies on
     // - a chunk whose middle is one left out (the neighbour's real land drawn there)
     std::function<bool(int x, int y)> covered;

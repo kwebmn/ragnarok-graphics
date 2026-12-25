@@ -112,6 +112,7 @@ TEST(outskirts_the_land_round_a_map_past_its_edges) {
     const gnd::Ground g = groundOf();
     const terrain::Atlas atlas = terrain::lightmapAtlas(g);
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
     CHECK(!m.vertices.empty() && !m.chunks.empty());
     CHECK(m.vertices.size() < 150000);  // far off its quads larger
@@ -461,6 +462,7 @@ TEST(outskirts_begin_in_the_grounds_own_light) {
     const gnd::Ground g = slopedOf();
     const terrain::Sun sun = sunLow();
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     o.relief = false;
     const groundcolours::Corners own =
         groundcolours::cornersOf(g, sun, outskirts::fillerCellsOf(g, o), std::nanf(""));
@@ -509,6 +511,7 @@ TEST(outskirts_begin_in_the_rings_own_light) {
     const gnd::Ground g = slopedOf();
     const terrain::Sun sun = sunLow();
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     o.relief = false;
     o.covered = [](int x, int y) { return x >= -12 && x < 0 && y >= 0 && y < 16; };  // a neighbour to the west
     o.ringHeight = [](int, int) { return -20.0f; };
@@ -3216,6 +3219,7 @@ std::map<std::pair<int, int>, Shares> sharesAtCorners(const terrain::Mesh& m, co
 TEST(outskirts_two_pictures_of_the_land_softly_over_each_other) {
     const gnd::Ground g = halvesGround(30);
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     size_t odd = 0;
     const std::vector<Worn> worn = wornOf(m, &odd);
@@ -3251,6 +3255,7 @@ TEST(outskirts_two_pictures_of_the_land_softer_far_off) {
     g.cells.assign(400 * 60, g.cells[0]);
     for (size_t at = 0; at < g.cells.size(); ++at) g.cells[at].top = at % 400 < 200 ? 0 : 1;
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     float apart = 0.0f;
     const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
@@ -3315,6 +3320,7 @@ TEST(outskirts_a_built_floor_told_by_its_name) {
 TEST(outskirts_two_quad_sizes_meet_in_one_look) {
     const gnd::Ground g = halvesGround(30);
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     const terrain::Mesh m = outskirts::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, o);
     float apart = 0.0f;
     const std::map<std::pair<int, int>, Shares> at = sharesAtCorners(m, g, apart);
@@ -3392,6 +3398,7 @@ TEST(outskirts_past_a_neighbour_the_land_in_its_picture) {
     CHECK_EQ(ring.g.textures[size_t(dune)], std::string("dune.bmp"));
     const landpictures::Field beside = landpictures::fieldOf(ring, {}, {1, 1, 1}, std::nanf(""), 5u);
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     o.seed = 5u;
     o.covered = [&ring](int x, int y) { return ring.covers(x + ring.ox, y + ring.oy); };
     o.landPictures = &beside;
@@ -3470,6 +3477,7 @@ TEST(outskirts_the_next_maps_pictures_softly_over_the_lands) {
     // theirs from a column on, near where the quads are two cells wide and far off where they are eight
     for (const std::array<int, 2>& from : {std::array<int, 2>{104, 8}, std::array<int, 2>{272, 16}}) {
         outskirts::Options o;
+        o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
         o.farTexture = 5;
         o.farGround = [&from](int x, int, outskirts::FarPoint& out) {
             if (x < from[0] - 4) return false;  // the next map far east, a half theirs at its column
@@ -3754,6 +3762,7 @@ TEST(outskirts_the_far_shore_a_line_not_teeth) {
     const gnd::Ground g = groundOf();
     const terrain::Atlas atlas = terrain::lightmapAtlas(g);
     outskirts::Options o;
+    o.patches = false;  // 3.0.27-beta.67: a picture in one piece, what is told here (test_land_patches: in patches)
     o.relief = false;
     o.farGround = toothedCoast;
     const terrain::Mesh m = outskirts::build(g, atlas, terrain::Sun{}, o);
