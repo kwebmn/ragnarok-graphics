@@ -101,7 +101,7 @@ std::vector<uint8_t> cliffPictures(const gnd::Ground& g, const std::vector<int16
 }
 
 Rim::Rim(const Shown& shown, const std::function<bool(int x, int y)>& land, int ox, int oy, int side,
-         const Opens& opens)
+         const Opens& opens, const Laid& laid)
     : ox_(ox), oy_(oy), side_(side) {
     if (!shown || !land || side <= 0) return;
     const int left = ox - kReach, low = oy - kReach, wide = side + 2 * kReach;
@@ -182,10 +182,17 @@ Rim::Rim(const Shown& shown, const std::function<bool(int x, int y)>& land, int 
                 const int whole = by > 0 ? by - 1 : by < 0 ? by + 1 : 0;
                 return from - (steps > 0 ? int(std::lround(double(whole) * step / steps)) : 0);
             };
+            Cell own;
+            const bool told = laid && laid(x, y, bestX, bestY, own);
+            const auto before = [&](int gx, int gy) {  // whether they end before this one
+                if (!told) return cliffs && standing.off(gx, gy);
+                Cell its;  // their light alone: a cliff's would lie as a dark band on the level ground
+                return !groundAt(gx, gy, its) || its.cliff;
+            };
             int step = steps;
             bool back = false;
-            for (int k = 1; cliffs && k <= steps; ++k) {  // a cliff off the edge: the ground before it, there and back
-                if (!standing.off(into(bestX, dx, k), into(bestY, dy, k))) continue;
+            for (int k = 1; k <= steps; ++k) {  // a cliff off the edge: the ground before it, there and back
+                if (!before(into(bestX, dx, k), into(bestY, dy, k))) continue;
                 step = steps % (2 * k), back = step >= k;
                 if (back) step = 2 * k - 1 - step;
                 break;
@@ -197,6 +204,10 @@ Rim::Rim(const Shown& shown, const std::function<bool(int x, int y)>& land, int 
             q.cell.texture = c.texture, q.cell.lightmap = c.lightmap, q.cell.cliff = c.cliff;
             q.turned = back ? 0 : over;
             for (int k = 0; k < 4; ++k) q.cell.u[k] = c.u[k ^ q.turned], q.cell.v[k] = c.v[k ^ q.turned];
+            if (told) {
+                q.cell.texture = own.texture;
+                std::copy_n(own.u, 4, q.cell.u), std::copy_n(own.v, 4, q.cell.v);
+            }
             quads.push_back(q);
         }
 }

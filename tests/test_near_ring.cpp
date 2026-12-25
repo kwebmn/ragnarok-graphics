@@ -10,6 +10,7 @@
 #include <string>
 
 #include "core/gnd.hpp"
+#include "core/as_laid.hpp"
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "core/terrain.hpp"
@@ -3810,73 +3811,159 @@ TEST(near_ring_the_far_land_smooth_by_a_corner_of_the_ring) {
     CHECK(most < 10.0f);  // from the nearest alone: 29
 }
 
-// 3.0.27-beta.50 (ein_fild01's north and yuno_fild08's ring on TestHD 22.12: a grid of stone along the edge - the lids
-// over the filler each in the crest's picture of the cliff beside it, one over another; 77 thousand lids of 285): a
-// picture that may not lie side by side gives way to the nearest real cell's that may, on its own side of the water
-TEST(near_ring_a_lid_in_a_picture_that_lies_side_by_side) {
-    // from the west: six cells of the filler, three of a cliff's crest, a cell of dirt, the grass
-    const auto groundOf = [](float height) {
-        gnd::Ground g = flat(40, 4, height, "grass.bmp", 200);
-        fillerOn(g, 0, 5, 0.0f);
-        for (const char* t : {"crest.bmp", "dirt.bmp"}) {
-            g.textures.push_back(t);
-            gnd::Surface s = g.surfaces[0];
-            s.texture = int16_t(g.textures.size() - 1);
-            g.surfaces.push_back(s);
+// 3.0.27-beta.64 (F157; hu_fild03 looking to Hugel: pale green rectangles four cells long along the hill; ein_fild01's
+// north: a grid of stone - each lid in the picture of the edge's last cell over and over): the lids as their makers
+// laid the ground behind the edge (core/as_laid), each in the light it was given
+namespace {
+
+// kWide x kHigh cells, the first kLids columns the makers' filler; what lies at a cell - its picture's column and row
+// of four by four; a lightmap and a colour each cell
+constexpr int kLids = 5, kWide = 30, kHigh = 24;
+enum { kLawn = 0, kRoad, kRock, kFiller, kBlack };
+struct Tile {
+    int picture, across, up;
+    bool operator==(const Tile& o) const { return picture == o.picture && across == o.across && up == o.up; }
+};
+Tile inPlace(int picture, int x, int y) { return {picture, x & 3, y & 3}; }
+gnd::Ground laidOf(const std::function<Tile(int x, int y)>& tile, const std::function<float(int cx, int cy)>& height) {
+    gnd::Ground g;
+    g.width = kWide, g.height = kHigh, g.zoom = 10.0f;
+    g.textures = {"lawn.bmp", "road.bmp", "rock.bmp", "black.bmp", "BLACK.BMP"};
+    g.lightmaps.resize(kWide * kHigh);
+    for (int y = 0; y < kHigh; ++y)
+        for (int x = 0; x < kWide; ++x) {
+            const Tile t = x < kLids ? Tile{kFiller, 0, 0} : tile(x, y);
+            gnd::Surface s;
+            gnd::Cell c;
+            for (int k = 0; k < 4; ++k) {
+                s.u[k] = float(t.across + (k & 1)) / 4.0f, s.v[k] = float(t.up + (k >> 1)) / 4.0f;
+                c.h[k] = height(x + (k & 1), y + (k >> 1));
+            }
+            s.texture = int16_t(t.picture), s.lightmap = uint32_t(y * kWide + x), s.color = 0xFF202020u + uint32_t(x);
+            c.top = int32_t(g.surfaces.size()), c.front = c.right = -1;
+            g.surfaces.push_back(s), g.cells.push_back(c);
         }
-        const int32_t crest = int32_t(g.surfaces.size() - 2), dirt = crest + 1;
-        for (int y = 0; y < 4; ++y)
-            for (int x = 6; x < 10; ++x) g.cells[size_t(y * 40 + x)].top = x < 9 ? crest : dirt;
-        return g;
+    return g;
+}
+const gnd::Surface& topAt(const gnd::Ground& g, int x, int y) {
+    return g.surfaces[size_t(g.cells[size_t(y * g.width + x)].top)];
+}
+Tile tileAt(const gnd::Ground& g, int x, int y) {
+    const gnd::Surface& s = topAt(g, x, y);
+    return {s.texture, int(s.u[0] * 4.0f + 0.5f), int(s.v[0] * 4.0f + 0.5f)};
+}
+
+}  // namespace
+
+TEST(near_ring_lids_as_the_makers_laid_the_ground) {
+    // a road along the edge two cells in, another further: the edge's row over again or a mirror would lay it past
+    const auto tile = [](int x, int y) {
+        return inPlace((x >= 7 && x < 10) || (x >= 19 && x < 22) ? kRoad : kLawn, x, y);
     };
-    const auto pictureAt = [](const gnd::Ground& g, int x, int y) {
-        return g.textures[size_t(g.surfaces[size_t(g.cells[size_t(y * g.width + x)].top)].texture)];
-    };
-    std::vector<std::string> asked;
-    outskirts::Options o;
-    o.plainOf = [&](const std::string& name) {
-        asked.push_back(name);
-        return name != "crest.bmp";
-    };
-    gnd::Ground g = groundOf(-50.0f);
+    gnd::Ground g = laidOf(tile, [](int, int) { return -50.0f; });
+    const gnd::Ground before = g;
     std::vector<uint8_t> healed;
-    CHECK_EQ(nearring::healFiller(g, o, &healed), size_t(24));
-    for (int y = 0; y < 4; ++y)
-        for (int x = 0; x < 10; ++x) {
-            CHECK_EQ(pictureAt(g, x, y), std::string(x < 6 || x == 9 ? "dirt.bmp" : "crest.bmp"));  // the nearest
-            for (const float v : g.cells[size_t(y * 40 + x)].h) CHECK(std::fabs(v + 50.0f) < 1e-3f);
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, &healed), size_t(kLids * kHigh));
+    for (int y = 0; y < kHigh; ++y)
+        for (int x = 0; x < kWide; ++x) {
+            const size_t at = size_t(y * kWide + x);
+            if (x >= kLids) {  // the makers' own as it was
+                CHECK_EQ(g.cells[at].top, before.cells[at].top);
+                continue;
+            }
+            CHECK(tileAt(g, x, y) == inPlace(kLawn, x, y));  // whole across the edge too
+            CHECK_EQ(topAt(g, x, y).lightmap, topAt(before, kLids, y).lightmap);
+            CHECK_EQ(topAt(g, x, y).color, topAt(before, kLids, y).color);
         }
-    std::sort(asked.begin(), asked.end());  // each once at the most, those looked at alone
-    CHECK(std::unique(asked.begin(), asked.end()) == asked.end());
-    CHECK(std::find(asked.begin(), asked.end(), "grass.bmp") == asked.end());
-    // not known which may: the one beside it, as before
-    g = groundOf(-50.0f);
-    nearring::healFiller(g, outskirts::Options{}, nullptr);
-    CHECK_EQ(pictureAt(g, 2, 2), std::string("crest.bmp"));
-    // none within its reach: its own
-    o.plainOf = [&](const std::string& name) { return name == "grass.bmp"; };
-    g = groundOf(-50.0f);
-    for (int y = 0; y < 4; ++y)
-        for (int x = 10; x < 7 + nearring::kPlainReach; ++x) g.cells[size_t(y * 40 + x)].top = g.cells[9].top;
+}
+
+TEST(near_ring_lids_by_a_cliff) {
+    // a step along the rows 6 and 7 runs out over the edge: its rock goes on over the slope laid there; a plateau by
+    // the edge at the rows 12-15, its wall in rock too: the level lids at its foot lie in the lawn beside it
+    const auto height = [](int cx, int cy) {  // up is -y
+        return cx > kLids && cy >= 12 && cy <= 16 ? -85.0f : cy < 7 ? -5.0f : cy < 8 ? -25.0f : -45.0f;
+    };
+    const auto tile = [](int x, int y) {
+        const bool wall = (x == kLids && y > 10 && y < 17) || (x > kLids && (y == 11 || y == 16));
+        return y == 6 || y == 7 ? Tile{kRock, x & 3, y - 6} : wall ? Tile{kRock, y & 3, 2} : inPlace(kLawn, x, y);
+    };
+    gnd::Ground g = laidOf(tile, height);
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, nullptr), size_t(kLids * kHigh));
+    for (int y = 0; y < kHigh; ++y)
+        for (int x = 0; x < kLids; ++x)
+            CHECK(tileAt(g, x, y) == (y == 6 || y == 7 ? Tile{kRock, x & 3, y - 6} : inPlace(kLawn, x, y)));
+}
+
+TEST(near_ring_lids_by_a_bed_in_the_makers_black) {
+    // that black goes on, whatever ground lies past it; two columns of filler further in lie as the lawn round them
+    const auto bed = [](int x) { return x >= kLids && x < kLids + 3; };
+    outskirts::Options o;
+    o.water = true, o.waterLevel = 0.0f;  // up is -y
+    gnd::Ground g = laidOf(
+        [&](int x, int y) { return x == 14 || x == 15 ? Tile{kFiller, 0, 0} : inPlace(bed(x) ? kBlack : kLawn, x, y); },
+        [&](int cx, int) { return cx > kLids && cx < kLids + 3 ? 10.0f : -5.0f; });
     nearring::healFiller(g, o, nullptr);
-    CHECK_EQ(pictureAt(g, 2, 2), std::string("crest.bmp"));
-    // a shore: the grass over the water not taken for the sea's floor, the sand under it is
-    o.plainOf = [&](const std::string& name) { return name != "crest.bmp"; };
-    o.water = true, o.waterLevel = -20.0f;  // up is -y
-    g = groundOf(-50.0f);
-    for (int y = 0; y < 4; ++y)
-        for (int x = 0; x < 9; ++x)
-            for (float& v : g.cells[size_t(y * 40 + x)].h) v = 0.0f;  // the filler's and the crest's under the water
-    std::vector<uint8_t> all(g.cells.size(), 0);  // the filler under the water lidded as a frame's
-    for (int y = 0; y < 4; ++y)
-        for (int x = 0; x < 6; ++x) all[size_t(y * 40 + x)] = 1;
-    gnd::Ground sand = g;
-    nearring::healFiller(g, o, nullptr, &all);
-    CHECK_EQ(pictureAt(g, 2, 2), std::string("crest.bmp"));
-    for (int y = 0; y < 4; ++y)
-        for (float& v : sand.cells[size_t(y * 40 + 9)].h) v = 0.0f;  // the dirt under it too
-    nearring::healFiller(sand, o, nullptr, &all);
-    CHECK_EQ(pictureAt(sand, 2, 2), std::string("dirt.bmp"));
+    for (int y = 0; y < kHigh; ++y) {
+        for (int x = 0; x < kLids; ++x) CHECK_EQ(int(topAt(g, x, y).texture), int(kBlack));
+        for (int x : {14, 15}) CHECK(tileAt(g, x, y) == inPlace(kLawn, x, y));
+    }
+}
+
+TEST(near_ring_lids_none_of_the_makers_says) {
+    // each column in a picture of its own: none ever lay beside the edge's - the edge's own over them
+    gnd::Ground g = laidOf([](int x, int) { return Tile{kBlack + x, 0, 0}; }, [](int, int) { return -50.0f; });
+    for (int x = 1; x < kWide; ++x) g.textures.push_back("column" + std::to_string(x) + ".bmp");
+    CHECK_EQ(nearring::healFiller(g, outskirts::Options{}, nullptr), size_t(kLids * kHigh));
+    for (int y = 0; y < kHigh; ++y)
+        for (int x = 0; x < kLids; ++x) CHECK_EQ(int(topAt(g, x, y).texture), kBlack + kLids);
+}
+
+// each map's ground on past its own as its makers would have laid it (Merged::past): over the others', a gap, past the
+// ring; begun from what is drawn of it alone; and what a rim is told of it
+TEST(near_ring_the_maps_on_past_their_own) {
+    nearring::Merged m;
+    m.g = laidOf([](int x, int y) { return inPlace(x < 12 ? kLawn : kRoad, x, y); }, [](int, int) { return -50.0f; });
+    m.ox = 2, m.oy = 1, m.ourWidth = 10, m.ourHeight = kHigh - 2;
+    const auto at = [](int x, int y) { return size_t(y * kWide + x); };
+    const size_t n = m.g.cells.size();
+    m.owner.assign(n, -2), m.pit.assign(n, 0);
+    for (int y = 0; y < kHigh; ++y)
+        for (int x = 0; x < 18; ++x) m.owner[at(x, y)] = int16_t(x < 12 ? -1 : 1);  // ours, the second of two maps
+    m.pit[at(8, 10)] = 1;
+    std::vector<uint8_t> taken(size_t(m.ourWidth * m.ourHeight), 0);
+    taken[size_t(4 * m.ourWidth + 7)] = 1;  // ours the land takes: (9, 5)
+    CHECK(!nearring::laidOf(m));
+    for (const bool gap : {false, true}) {  // nothing on from the neighbour's; a gap filled there, 12 wide
+        if (gap) m.filled.assign(n, 0);
+        for (int y = 0; y < kHigh; ++y)
+            for (int x = 18; x < kWide; ++x) {
+                m.g.cells[at(x, y)].top = gap ? m.g.cells[at(17, y)].top : -1;
+                if (gap) m.filled[at(x, y)] = 1;
+            }
+        nearring::layPast(m, taken);
+        CHECK_EQ(m.past->maps(), 3);  // the first has none of its own there
+        CHECK_EQ(m.past->whose(6, 6), 0);
+        CHECK_EQ(m.past->whose(14, 6), 2);
+        CHECK_EQ(m.past->whose(3, 6), -1);  // the makers' filler
+        CHECK_EQ(m.past->whose(8, 10), -1);
+        CHECK_EQ(m.past->whose(9, 5), -1);
+        CHECK_EQ(m.past->whose(6, 0), -1);  // off our grid
+        CHECK_EQ(m.past->whose(20, 6), -1);
+        const landrim::Rim::Laid laid = nearring::laidOf(m);
+        const auto told = [&](int x, int y, int ex, int ey) {  // the merged ground's cells
+            landrim::Cell c;
+            if (!laid(x - m.ox, y - m.oy, ex - m.ox, ey - m.oy, c)) return Tile{-1, 0, 0};
+            return Tile{c.texture, int(c.u[0] * 4.0f + 0.5f), int(c.v[0] * 4.0f + 0.5f)};
+        };
+        CHECK(told(13, 9, 11, 9) == inPlace(kLawn, 13, 9));    // ours over the neighbour's
+        CHECK(told(9, 14, 12, 14) == (Tile{-1, 0, 0}));        // not the neighbour's over ours
+        CHECK(told(7, -4, 7, 1) == inPlace(kLawn, 7, -4));     // past the ring
+        CHECK(told(14, kHigh + 5, 14, kHigh - 1) == inPlace(kRoad, 14, kHigh + 5));
+        CHECK(told(26, 8, 17, 8) == inPlace(kRoad, 26, 8));
+        CHECK(told(29, 8, 17, 8) == (gap ? inPlace(kRoad, 29, 8) : Tile{-1, 0, 0}));  // so far over a gap alone
+        CHECK(told(7, 7, 6, 7) == (Tile{-1, 0, 0}));   // its own ground
+        CHECK(told(13, 9, 20, 9) == (Tile{-1, 0, 0}));  // by a cell of no map's
+    }
 }
 
 // 3.0.27-beta.53 (F107): what is drawn at a cell of the ring for the land past it to begin in (landrim::Shown) - ours,

@@ -3742,7 +3742,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 return plan.covered(x, y) && !onTheirs(x, y) && !pastRing(float(x) + 0.5f, float(y) + 0.5f);
             };
             const landrim::Rim rim(q <= kRimQuads ? (o.shown ? o.shown : shownOwn) : landrim::Shown{}, landAt, ox, oy,
-                                   kChunkCells);
+                                   kChunkCells, nullptr, o.laid);
             struct Rimmed {
                 const landrim::Rim::Quad* quad;
                 float light[4][2];  // its corners' places in the atlas

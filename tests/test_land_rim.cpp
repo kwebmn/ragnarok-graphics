@@ -145,6 +145,70 @@ TEST(land_rim_no_cliff_from_off_the_edge) {
     CHECK(same > 20);
 }
 
+// 3.0.27-beta.64 (F157): in the picture told for a cell of the land - its ground's makers' own, by the ground's cell
+// nearest to it - with the mirrored cell's light, as whole and as far as ever; where none is told, the mirror's
+TEST(land_rim_in_the_picture_told) {
+    const landrim::Shown ground = [](int x, int y, landrim::Cell& out) {
+        if (off(x, y)) return false;
+        out.texture = 1, out.lightmap = x + 100 * y;
+        for (int k = 0; k < 4; ++k) out.u[k] = float(x + (k & 1)), out.v[k] = float(y + (k >> 1));
+        return true;
+    };
+    const landrim::Rim::Laid laid = [](int x, int y, int ex, int ey, landrim::Cell& out) {
+        CHECK(off(x, y) && !off(ex, ey) && ey == 0 && ex == x);  // south of it, straight over the edge
+        if (x >= 20) return false;
+        out.texture = 7, out.lightmap = 5;
+        for (int k = 0; k < 4; ++k) out.u[k] = 0.25f * float(x + k), out.v[k] = 0.25f * float(y - k);
+        return true;
+    };
+    const landrim::Rim mirrored(ground, off, 4, -32, 32), rim(ground, off, 4, -32, 32, nullptr, laid);
+    CHECK_EQ(rim.quads.size(), mirrored.quads.size());
+    size_t told = 0;
+    for (size_t i = 0; i < rim.quads.size() && i < mirrored.quads.size(); ++i) {
+        const landrim::Rim::Quad &q = rim.quads[i], &was = mirrored.quads[i];
+        CHECK(q.x == was.x && q.y == was.y && q.turned == was.turned);
+        CHECK_EQ(q.cell.lightmap, q.x + 100 * (-1 - q.y));
+        for (int k = 0; k < 4; ++k) CHECK_EQ(rim.shows(q.x + (k & 1), q.y + (k >> 1)),
+                                             mirrored.shows(q.x + (k & 1), q.y + (k >> 1)));
+        CHECK_EQ(q.cell.texture, q.x < 20 ? 7 : 1);
+        for (int k = 0; k < 4; ++k) {
+            CHECK_EQ(q.cell.u[k], q.x < 20 ? 0.25f * float(q.x + k) : was.cell.u[k]);
+            CHECK_EQ(q.cell.v[k], q.x < 20 ? 0.25f * float(q.y - k) : was.cell.v[k]);
+        }
+        told += q.x < 20 ? 1 : 0;
+    }
+    CHECK(told > 60 && rim.quads.size() - told > 60);
+}
+
+// the light under a picture told: the ground's as far as it lies flat before a cliff, there and back - a rock's shade
+// lies on no lawn (louyang's east: a second shadow beside the rock), nor what lies past a hole by the edge
+TEST(land_rim_no_shade_of_a_cliff_under_a_picture_told) {
+    for (const bool told : {false, true}) {
+        const landrim::Shown ground = [](int x, int y, landrim::Cell& out) {
+            if (off(x, y) || (x >= 20 && x < 30 && y == 2)) return false;  // a hole in its third row
+            out.texture = 1, out.lightmap = x + 100 * y;
+            out.cliff = x < 16 && y >= 2;  // a cliff on from the third row, up to the ground's west edge
+            return true;
+        };
+        const landrim::Rim::Laid laid = [](int, int, int, int, landrim::Cell& out) { return out.texture = 7, true; };
+        const landrim::Rim rim(ground, off, 4, -32, 32, nullptr, told ? laid : landrim::Rim::Laid{});
+        size_t by = 0;
+        for (const landrim::Rim::Quad& q : rim.quads) {
+            const int depth = -1 - q.y, from = q.cell.lightmap / 100;
+            const bool plain = q.x >= 30 || (q.x >= 16 && q.x < 20);
+            if (plain) CHECK_EQ(from, depth);
+            if (!told || depth < 2 || plain) continue;
+            CHECK_EQ(from, depth % 4 < 2 ? depth % 4 : 3 - depth % 4);  // rows 1, 0, 0, 1 …
+            ++by;
+        }
+        CHECK(!told || by > 60);
+        if (told) continue;
+        size_t cliffs = 0;  // in a mirror with its picture: a cliff that runs to the edge goes on
+        for (const landrim::Rim::Quad& q : rim.quads) cliffs += q.x < 16 && q.cell.cliff ? 1 : 0;
+        CHECK(cliffs > 20);
+    }
+}
+
 // a cliffs' picture: most of its cells on the map steep
 TEST(land_rim_the_cliffs_pictures) {
     gnd::Ground g;

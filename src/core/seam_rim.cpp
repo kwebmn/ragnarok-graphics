@@ -30,6 +30,7 @@ terrain::Mesh over(const nearring::Merged& m, const gnd::Ground& ring, const ter
     for (size_t i = 0; i < n; ++i) {
         const int owner = m.owner[i];
         const bool filled = i < m.filled.size() && m.filled[i] != 0;
+        if (filled && m.filled[i] == nearring::kGapPainted) continue;  // the maps' ground goes on into it already
         if (m.g.cells[i].top >= 0 && dry(i))
             rank[i] = filled ? kGap : owner == -1 ? int16_t(0) : owner >= 0 ? int16_t(owner + 1) : kNone;
     }
@@ -63,7 +64,7 @@ terrain::Mesh over(const nearring::Merged& m, const gnd::Ground& ring, const ter
                 near(mine > next ? x : nx, mine > next ? y : ny, std::max(mine, next));
             }
         }
-    if (squares.empty()) return out;
+    if (squares.empty() && m.over.empty()) return out;
     // one picture under several numbers (the maps' own lists): the first of its name
     std::vector<int> one(m.g.textures.size());
     std::map<std::string, int> names;
@@ -75,51 +76,33 @@ terrain::Mesh over(const nearring::Merged& m, const gnd::Ground& ring, const ter
     };
     static const std::vector<uint8_t> kNoneTaken;
     const landrim::Shown drawn = nearring::shownOf(m, o.ourTaken ? *o.ourTaken : kNoneTaken);
+    const landrim::Rim::Laid laid = nearring::laidOf(m);
     const float half[2] = {float(w) / 2.0f, float(h) / 2.0f};
-    // what one sees on a cell goes on from it: where more of another's shows over it already, that (a map's narrow
-    // tongue between two others, ra_fild08's south: its makers' green border would cross ours over it to the third)
-    std::map<size_t, landrim::Cell> seen;
-    for (const auto& [whose, square] : squares) {
-        const int ox = square % across * kSquare, oy = square / across * kSquare;
-        const landrim::Shown lower = [&, whose = whose](int x, int y, landrim::Cell& cell) {
-            if (!in(x, y)) return false;
-            const int16_t r = rank[at(x, y)];
-            if (r == kNone || r >= whose || !drawn(x - m.ox, y - m.oy, cell)) return false;
-            if (const auto it = r > 0 ? seen.find(at(x, y)) : seen.end(); it != seen.end()) cell = it->second;
-            return true;
-        };
-        const auto land = [&, whose = whose](int x, int y) {
-            landrim::Cell cell;
-            return in(x, y) && rank[at(x, y)] == whose && drawn(x - m.ox, y - m.oy, cell);
-        };
-        const landrim::Rim rim(lower, land, ox, oy, kSquare, opens);
-        std::map<int, std::pair<std::vector<terrain::Vertex>, std::vector<uint32_t>>> parts;  // by the picture
-        for (const landrim::Rim::Quad& q : rim.quads) {
-            const gnd::Cell& c = ring.cells[at(q.x, q.y)];
-            if (c.top < 0 || size_t(c.top) >= ring.surfaces.size()) continue;
-            const gnd::Surface& s = ring.surfaces[size_t(c.top)];
-            if (alike(q.cell.texture, s.texture)) continue;
-            if (rim.shows(q.x, q.y) + rim.shows(q.x + 1, q.y) + rim.shows(q.x, q.y + 1) + rim.shows(q.x + 1, q.y + 1) >
-                2.0f)
-                seen[at(q.x, q.y)] = q.cell;
-            auto& [vertices, indices] = parts[q.cell.texture];
-            const uint32_t first = uint32_t(vertices.size());
-            for (int k = 0; k < 4; ++k) {
-                const int cx = q.x + (k & 1), cy = q.y + (k >> 1);
-                terrain::Vertex v{};
-                v.pos[0] = (float(cx) - half[0]) * ring.zoom;
-                v.pos[1] = v.plain = c.h[k];
-                v.pos[2] = (float(cy) - half[1]) * ring.zoom;
-                v.normal[1] = -1.0f;
-                v.uv[0] = q.cell.u[k], v.uv[1] = q.cell.v[k];
-                terrain::lightmapUv(atlas, int(s.lightmap), float(k & 1), float(k >> 1), v.lm);
-                v.color = (o.colour ? o.colour(q.x, q.y, k) & 0xFFFFFFu : 0xFFFFFFu) |
-                          uint32_t(rim.shows(cx, cy) * 255.0f + 0.5f) << 24;
-                vertices.push_back(v);
-            }
-            for (const uint32_t k : {0u, 1u, 2u, 1u, 3u, 2u}) indices.push_back(first + k);  // as terrain::build's
+    using Parts = std::map<int, std::pair<std::vector<terrain::Vertex>, std::vector<uint32_t>>>;  // by the picture
+    // a picture over the cell (x, y) of the ring, `shows` of it at its corners, in the light of the ground there
+    const auto lay = [&](Parts& parts, int x, int y, int picture, const float u[4], const float uv[4],
+                         const float shows[4]) {
+        const gnd::Cell& c = ring.cells[at(x, y)];
+        if (c.top < 0 || size_t(c.top) >= ring.surfaces.size()) return;
+        const int light = int(ring.surfaces[size_t(c.top)].lightmap);
+        auto& [vertices, indices] = parts[picture];
+        const uint32_t first = uint32_t(vertices.size());
+        for (int k = 0; k < 4; ++k) {
+            terrain::Vertex v{};
+            v.pos[0] = (float(x + (k & 1)) - half[0]) * ring.zoom;
+            v.pos[1] = v.plain = c.h[k];
+            v.pos[2] = (float(y + (k >> 1)) - half[1]) * ring.zoom;
+            v.normal[1] = -1.0f;
+            v.uv[0] = u[k], v.uv[1] = uv[k];
+            terrain::lightmapUv(atlas, light, float(k & 1), float(k >> 1), v.lm);
+            v.color = (o.colour ? o.colour(x, y, k) & 0xFFFFFFu : 0xFFFFFFu) |
+                      uint32_t(shows[k] * 255.0f + 0.5f) << 24;
+            vertices.push_back(v);
         }
-        if (parts.empty()) continue;
+        for (const uint32_t k : {0u, 1u, 2u, 1u, 3u, 2u}) indices.push_back(first + k);  // as terrain::build's
+    };
+    const auto chunk = [&out](int ox, int oy, const Parts& parts) {
+        if (parts.empty()) return;
         terrain::Chunk ch;
         ch.cellX = ox, ch.cellY = oy;
         ch.firstVertex = uint32_t(out.vertices.size()), ch.firstBatch = uint32_t(out.batches.size());
@@ -140,7 +123,53 @@ terrain::Mesh over(const nearring::Merged& m, const gnd::Ground& ring, const ter
         ch.vertexCount = uint32_t(out.vertices.size()) - ch.firstVertex;
         ch.batchCount = uint32_t(out.batches.size()) - ch.firstBatch;
         out.chunks.push_back(ch);
+    };
+    // what one sees on a cell goes on from it: where more of another's shows over it already, that (a map's narrow
+    // tongue between two others, ra_fild08's south: its makers' green border would cross ours over it to the third)
+    std::map<size_t, landrim::Cell> seen;
+    for (const auto& [whose, square] : squares) {
+        const int ox = square % across * kSquare, oy = square / across * kSquare;
+        const landrim::Shown lower = [&, whose = whose](int x, int y, landrim::Cell& cell) {
+            if (!in(x, y)) return false;
+            const int16_t r = rank[at(x, y)];
+            if (r == kNone || r >= whose || !drawn(x - m.ox, y - m.oy, cell)) return false;
+            if (const auto it = r > 0 ? seen.find(at(x, y)) : seen.end(); it != seen.end()) cell = it->second;
+            return true;
+        };
+        const auto land = [&, whose = whose](int x, int y) {
+            landrim::Cell cell;
+            return in(x, y) && rank[at(x, y)] == whose && drawn(x - m.ox, y - m.oy, cell);
+        };
+        // 3.0.27-beta.64 (F157): as its makers would have laid it there - but for another's that shows over it
+        const landrim::Rim::Laid goesOn = [&](int x, int y, int ex, int ey, landrim::Cell& cell) {
+            return laid && !seen.count(at(ex, ey)) && laid(x - m.ox, y - m.oy, ex - m.ox, ey - m.oy, cell);
+        };
+        const landrim::Rim rim(lower, land, ox, oy, kSquare, opens, goesOn);
+        Parts parts;
+        for (const landrim::Rim::Quad& q : rim.quads) {
+            const gnd::Cell& c = ring.cells[at(q.x, q.y)];
+            if (c.top < 0 || size_t(c.top) >= ring.surfaces.size() ||
+                alike(q.cell.texture, ring.surfaces[size_t(c.top)].texture))
+                continue;
+            float shows[4], all = 0.0f;
+            for (int k = 0; k < 4; ++k) all += shows[k] = rim.shows(q.x + (k & 1), q.y + (k >> 1));
+            if (all > 2.0f) seen[at(q.x, q.y)] = q.cell;
+            lay(parts, q.x, q.y, q.cell.texture, q.cell.u, q.cell.v, shows);
+        }
+        chunk(ox, oy, parts);
     }
+    // 3.0.27-beta.64 (core/gap_pictures): in a gap the one map's ground over the other's, a cell's lowest first
+    std::vector<std::map<int, Parts>> levels;  // by the square, a level's before the next one's
+    for (size_t k = 0, level = 0; k < m.over.size(); ++k) {
+        const nearring::Merged::Over& each = m.over[k];
+        level = k && m.over[k - 1].cell == each.cell ? level + 1 : 0;
+        if (levels.size() <= level) levels.resize(level + 1);
+        const int x = int(each.cell % uint32_t(w)), y = int(each.cell / uint32_t(w));
+        lay(levels[level][y / kSquare * across + x / kSquare], x, y, each.surface.texture, each.surface.u,
+            each.surface.v, each.shows);
+    }
+    for (const std::map<int, Parts>& level : levels)
+        for (const auto& [square, parts] : level) chunk(square % across * kSquare, square / across * kSquare, parts);
     return out;
 }
 

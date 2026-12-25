@@ -20,8 +20,9 @@ namespace uagfx::ringblack {
 // tunnels the rails run into on ein_fild04, ein_fild06 and ein_fild07.
 // Its makers' pits (Merged::pit, in the black picture) stay as the game has them but for what the eases raised out of
 // one beside lit ground (hu_fild02's west: a black wedge over the meadow by hu_fild01's chasm; 1310 cells on 14): the
-// picture our ground goes on in there already (nearring::lightMouths), or that of the most lit ground beside it, on
-// over it as in a mirror; a narrow strip of it amid the pit's black stays black.
+// picture our ground goes on in there already (nearring::lightMouths), or that of the most lit ground beside it - the
+// ground round it goes on over it from there as over a gap (core/gap_pictures); a narrow strip of it amid the pit's
+// black stays black.
 // The dim they laid along the ends of a map, eight cells wide and more where its world went on no farther, is a dark
 // band in the ring beside the lit land of the next map (um_fild04 359,40 looking south-east: a dark green slope,
 // um_fild03's north end; gef_fild02's west from prt_fild04; prt_fild09's north and west). An end darker by its colour

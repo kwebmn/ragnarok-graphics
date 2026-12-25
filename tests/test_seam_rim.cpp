@@ -39,6 +39,15 @@ nearring::Merged ringOf(const std::function<int(int x, int y)>& picture,
         }
     return m;
 }
+// each cell a quarter of its picture across and up, as the makers cut theirs: side by side with no seam
+nearring::Merged inParts(nearring::Merged m) {
+    for (size_t i = 0; i < m.g.cells.size(); ++i) {
+        gnd::Surface& s = m.g.surfaces[size_t(m.g.cells[i].top)];
+        for (int k = 0; k < 4; ++k)
+            s.u[k] = float(int(i) % kWide % 4 + (k & 1)) / 4.0f, s.v[k] = float(int(i) / kWide % 4 + (k >> 1)) / 4.0f;
+    }
+    return m;
+}
 nearring::Merged twoMaps() {  // ours in rock up to column 30, a neighbour in grass from it on
     return ringOf([](int x, int) { return x < 30 ? 0 : 1; }, [](int x, int) { return x < 30 ? -1 : 0; });
 }
@@ -117,6 +126,71 @@ TEST(seam_rim_ours_goes_on_over_the_neighbour) {
     }
 }
 
+// 3.0.27-beta.64 (F157): with the maps' ground told past their own (nearring::layPast) it goes on as its makers lay it,
+// part by part of the picture - no road off the seam comes back over it, one that runs into it runs on -, as whole at
+// the seam and as far as ever, in the light of the ground it lies on
+TEST(seam_rim_as_the_makers_lay_it) {
+    nearring::Merged m = inParts(ringOf(
+        [](int x, int y) { return x >= 30 ? 1 : (x >= 24 && x < 27 && y >= 12) || (y >= 4 && y < 8) ? 2 : 0; },
+        [](int x, int) { return x < 30 ? -1 : 0; }));
+    const terrain::Atlas atlas = terrain::lightmapAtlas(m.g);
+    const auto mirrored = cellsOf(seamrim::over(m, m.g, atlas));
+    nearring::layPast(m, {});
+    const auto laid = cellsOf(seamrim::over(m, m.g, atlas));
+    CHECK_EQ(laid.size(), mirrored.size());
+    size_t back = 0;
+    for (const auto& [at, c] : mirrored) back += c.picture == 2 && at.second >= 12 ? 1 : 0;
+    CHECK(back > 60);  // the road along the seam in the mirror
+    for (const auto& [at, c] : laid) {
+        const auto [x, y] = at;
+        CHECK_EQ(c.picture, y >= 4 && y < 8 ? 2 : 0);
+        const auto it = mirrored.find(at);
+        CHECK(it != mirrored.end());
+        for (int k = 0; k < 4; ++k) {
+            CHECK_EQ(c.u[k], float(x % 4 + (k & 1)) / 4.0f);
+            CHECK_EQ(c.v[k], float(y % 4 + (k >> 1)) / 4.0f);
+            if (it != mirrored.end())
+                CHECK(c.shows[k] == it->second.shows[k] && c.lm[k][0] == it->second.lm[k][0] &&
+                      c.lm[k][1] == it->second.lm[k][1]);
+        }
+    }
+}
+
+// what lies over a gap's cells (nearring::Merged::over): a cell's one after another, the lowest first - drawn so
+// wherever they are in the ground, whatever their pictures; with no seam by them too
+TEST(seam_rim_over_a_gap_the_lowest_first) {
+    nearring::Merged m = ringOf([](int, int) { return 0; }, [](int, int) { return -2; });
+    m.filled.assign(m.g.cells.size(), nearring::kGapPainted);
+    const auto lay = [&m](int x, int y, int picture, float shows) {
+        nearring::Merged::Over o;
+        o.cell = uint32_t(y * kWide + x);
+        o.surface = m.g.surfaces[0], o.surface.texture = int16_t(picture);
+        std::fill_n(o.shows, 4, shows);
+        m.over.push_back(o);
+    };
+    lay(5, 5, 1, 0.5f), lay(5, 5, 2, 0.25f);  // the one square's lowest in the picture of the highest in the next one
+    lay(6, 5, 2, 0.75f), lay(6, 5, 1, 0.5f);
+    lay(50, 35, 2, 1.0f);
+    const terrain::Mesh mesh = over(m);
+    std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> drawn;  // a cell's, as they come: picture, shows
+    for (const terrain::Chunk& ch : mesh.chunks) {
+        CHECK(ch.hi[0] - ch.lo[0] <= 10.0f * seamrim::kSquare);  // left out by its own square when out of sight
+        for (uint32_t bi = ch.firstBatch; bi < ch.firstBatch + ch.batchCount; ++bi) {
+            const terrain::Batch& b = mesh.batches[bi];
+            for (uint32_t q = 0; q < b.vertexCount / 4; ++q) {
+                const terrain::Vertex& v = mesh.vertices[b.firstVertex + q * 4];
+                drawn[{int(std::lround(v.pos[0] / 10.0f + 0.5f * kWide)),
+                       int(std::lround(v.pos[2] / 10.0f + 0.5f * kHigh))}]
+                    .push_back({b.texture, int(v.color >> 24)});
+            }
+        }
+    }
+    CHECK_EQ(drawn.size(), size_t(3));
+    CHECK((drawn[{5, 5}] == std::vector<std::pair<int, int>>{{1, 128}, {2, 64}}));
+    CHECK((drawn[{6, 5}] == std::vector<std::pair<int, int>>{{2, 191}, {1, 128}}));
+    CHECK((drawn[{50, 35}] == std::vector<std::pair<int, int>>{{2, 255}}));
+}
+
 // where both have one picture, nothing; no neighbours - nothing
 TEST(seam_rim_none_where_the_pictures_are_one) {
     nearring::Merged m = ringOf([](int x, int y) { return y < 20 && x < 30 ? 0 : 1; },
@@ -192,17 +266,23 @@ TEST(seam_rim_of_two_neighbours_and_a_gap) {
 // a narrow tongue of a map between two others (ra_fild08's south: two rows, its makers' green border): ours over it,
 // and what one sees on it - ours - goes on over the third's ground, not the tongue's own picture from under it
 TEST(seam_rim_what_one_sees_goes_on) {
-    const auto cells = cellsOf(over(ringOf([](int x, int) { return x < 30 ? 0 : x < 32 ? 1 : 2; },
-                                           [](int x, int) { return x < 30 ? -1 : x < 32 ? 0 : 1; })));
-    size_t far = 0;
-    for (const auto& [at, c] : cells) {
-        CHECK_EQ(c.picture, 0);
-        if (at.first < 32) continue;
-        ++far;
-        CHECK(c.shows[0] + c.shows[2] > 0.0f && c.shows[1] <= c.shows[0]);
-        if (at.first == 32) CHECK(c.shows[0] == 1.0f && c.u[0] == 28.0f && c.u[1] == 29.0f);  // there and back
+    for (const bool told : {false, true}) {  // what its makers would lay on past the tongue is not asked there
+        // told: their map wide in its first rows, so that they have shown what they lay beside the tongue's cells
+        const auto map = [told](int x, int y) { return x < 30 ? 0 : x < 32 || (told && y < 8) ? 1 : 2; };
+        nearring::Merged m = ringOf(map, [&map](int x, int y) { return map(x, y) - 1; });
+        if (told) m = inParts(m), nearring::layPast(m, {});
+        const auto cells = cellsOf(over(m));
+        size_t far = 0;
+        for (const auto& [at, c] : cells) {
+            if (told && at.second < 8 + landrim::kReach) continue;
+            CHECK_EQ(c.picture, 0);
+            if (at.first < 32) continue;
+            ++far;
+            CHECK(c.shows[0] + c.shows[2] > 0.0f && c.shows[1] <= c.shows[0]);
+            if (at.first == 32 && !told) CHECK(c.shows[0] == 1.0f && c.u[0] == 28.0f && c.u[1] == 29.0f);  // and back
+        }
+        CHECK(far > size_t(3 * (told ? kHigh - 8 - landrim::kReach : kHigh)));
     }
-    CHECK(far > size_t(3 * kHigh));
 }
 
 // the lids over our own filler are ours: they go on over the neighbour, nothing over them
