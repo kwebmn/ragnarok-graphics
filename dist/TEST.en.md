@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.64 — what's new · 2026-12-25
+
+- 3D view: past the edge of your map, and between neighbouring maps, the ground now lies the way the game's authors lay it: grass, sand and rock go on as they do on the map itself. There used to be rows of one and the same tile, stripes and squares with straight edges — at Hugel, Louyang and Comodo, around Morocc and in many other places.
+- 3D view: cliffs, roads and paths no longer break off at the edge of a map: they go on to meet the next one.
+- Maps load a little faster with neighbouring maps up close.
+
 # uaRO Graphics 3.0.27-beta.63 — what's new · 2026-12-25
 
 - 3D view: the coasts past the maps now run in capes and bays. The sea past a neighbouring map used to end in a dead straight line, as if drawn by a ruler — round almost every map by the water (Amatsu, Alberta, Louyang, Niflheim). The moats, canals and ponds the game's authors drew stay straight.
