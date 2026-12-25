@@ -100,6 +100,39 @@ TEST(shadow_exe_the_noting_guard_s_code) {
     CHECK(g.code[shadow_exe::kNotingGuardSize - 1] == 0xC3);  // ret
 }
 
+// 3.0.27-beta.65 (R-3CEZMV: uaRO.exe+0x147c95 in the first frame on abbey02): the shadow's first picture taken with no
+// look whether shadow.spr has one. The guard in place of «mov eax, [edx+ebx+0x514]»: the pictures as before; none
+// (their beginning is their end) - its value off the FPU, the note told the sprite, and the function's own way out
+TEST(shadow_exe_the_shadow_with_no_picture) {
+    CHECK_EQ(shadow_exe::kFramesAt, 0x547C8Bu);
+    const uint8_t was[] = {0x8B, 0x84, 0x1A, 0x14, 0x05, 0x00, 0x00, 0xD9, 0x55, 0xF0, 0x8B, 0x10};
+    CHECK(sizeof was == shadow_exe::kFramesProofSize &&
+          std::memcmp(was, shadow_exe::kFramesCode, sizeof was) == 0);
+    const uint32_t note = 0x20002000;
+    const shadow_exe::FramesGuard g = shadow_exe::framesGuard(note);
+    const uint8_t* c = g.code;
+    CHECK(std::memcmp(c, was, 7) == 0);  // mov eax, [edx+ebx+0x514]: the pictures' beginning
+    const uint8_t cmp[] = {0x3B, 0x84, 0x1A, 0x18, 0x05, 0x00, 0x00};  // cmp eax, [edx+ebx+0x518]: their end
+    CHECK(std::memcmp(c + 7, cmp, sizeof cmp) == 0);
+    CHECK(c[14] == 0x74 && c[15] == 0x01 && c[16] == 0xC3);  // je past the ret; ret: back to the game
+    CHECK(c[17] == 0xDD && c[18] == 0xD8);                   // fstp st(0): the one value it holds there
+    CHECK(c[19] == 0x60 && c[20] == 0x53);                   // pushad; push ebx: the sprite
+    uint32_t v = 0;
+    std::memcpy(&v, c + 22, 4);
+    CHECK(c[21] == 0xB8 && v == note && c[26] == 0xFF && c[27] == 0xD0);  // mov eax, the note; call eax
+    CHECK(c[28] == 0x61);                                                // popad
+    std::memcpy(&v, c + 32, 4);
+    CHECK(c[29] == 0xC7 && c[30] == 0x04 && c[31] == 0x24 && v == shadow_exe::kWayOut);  // mov [esp], the way out
+    CHECK(c[36] == 0xC3 && shadow_exe::kFramesGuardSize == 37);
+    // the game's seven bytes there: a call of the guard and a nop of two
+    uint8_t call[7];
+    shadow_exe::callOfFrames(0x10000100, call);
+    int32_t rel = 0;
+    std::memcpy(&rel, call + 1, 4);
+    CHECK(call[0] == 0xE8 && uint32_t(int32_t(shadow_exe::kFramesAt + 5) + rel) == 0x10000100u);
+    CHECK(call[5] == 0x66 && call[6] == 0x90);
+}
+
 // Its log: the first three of a place, then the tenth, the hundredth, ... - none that lasts is not a line a frame
 TEST(shadow_exe_no_mode_told_first_three_then_by_tens) {
     CHECK(!shadow_exe::tellNoMode(0));

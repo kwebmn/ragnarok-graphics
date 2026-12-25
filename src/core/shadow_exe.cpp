@@ -69,6 +69,36 @@ NotingGuard guardNoting(uint32_t wayOut, uint8_t place, uint32_t note) {
     return g;
 }
 
+const uint8_t kFramesCode[kFramesProofSize] = {
+    0x8B, 0x84, 0x1A, 0x14, 0x05, 0x00, 0x00,  // mov eax, [edx+ebx+0x514]
+    0xD9, 0x55, 0xF0,                          // fst dword [ebp-0x10]
+    0x8B, 0x10,                                // mov edx, [eax]
+};
+
+FramesGuard framesGuard(uint32_t note) {
+    FramesGuard g{};
+    uint8_t* c = g.code;
+    std::memcpy(c, kFramesCode, kFramesSize);  // mov eax, [edx+ebx+0x514]: their beginning
+    std::memcpy(c + 7, kFramesCode, kFramesSize);
+    c[7] = 0x3B, c[10] = 0x18;                 // cmp eax, [edx+ebx+0x518]: their end
+    c[14] = 0x74, c[15] = 0x01, c[16] = 0xC3;  // je past the ret; ret
+    c[17] = 0xDD, c[18] = 0xD8;                // fstp st(0)
+    c[19] = 0x60, c[20] = 0x53;                // pushad; push ebx
+    c[21] = 0xB8;                              // mov eax, the note
+    std::memcpy(c + 22, &note, 4);
+    c[26] = 0xFF, c[27] = 0xD0;                // call eax (stdcall: the sprite taken off by the note)
+    c[28] = 0x61;                              // popad
+    c[29] = 0xC7, c[30] = 0x04, c[31] = 0x24;  // mov dword [esp], the way out
+    std::memcpy(c + 32, &kWayOut, 4);
+    c[36] = 0xC3;  // ret
+    return g;
+}
+
+void callOfFrames(uint32_t to, uint8_t out[kFramesSize]) {
+    callFrom(kFramesAt, to, out);
+    out[5] = 0x66, out[6] = 0x90;
+}
+
 bool tellNoMode(uint32_t n) {
     if (n == 0) return false;
     if (n <= 3) return true;
