@@ -8,6 +8,34 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.63 (F155): the coasts of the land past the maps ran dead straight along the maps' edges
+        {"coasts_wind_27b63", "3.0.27-beta.63", "view3d.near_maps",
+         {"Coasts past the maps in capes and bays",
+          "Береги за картами з мисами й бухтами",
+          "Берега за картами с мысами и бухтами"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp amatsu 120 230, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look north: the shore on the right winds (it ran dead straight, with an even wall of a "
+          "slope over it). @warp alberta 28 239, up, look north: a cape and bays on the right (two shores as if "
+          "drawn by a ruler met there at an angle).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp amatsu 120 230, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на північ: берег праворуч звивистий (він тягнувся рівною лінією, а над ним стояла "
+          "рівна стіна схилу). @warp alberta 28 239, угору, подивіться на північ: праворуч мис і бухти (там кутом "
+          "сходилися два береги, наче проведені лінійкою).",
+          "3D-режим, «Соседние карты рядом» включены. @warp amatsu 120 230, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на север: берег справа извилистый (он тянулся ровной линией, а над ним стояла "
+          "ровная стена склона). @warp alberta 28 239, вверх, посмотрите на север: справа мыс и бухты (там углом "
+          "сходились два берега, как по линейке)."}},
+        // 3.0.27-beta.63 (F154): comodo's outer row wears the black quarter of a dungeon's picture
+        {"no_black_comodo_27b63", "3.0.27-beta.63", "view3d.near_maps",
+         {"Comodo from afar with no black wall",
+          "Комодо здалеку без чорної стіни",
+          "Комодо издали без чёрной стены"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp um_fild01 169 51, Ctrl+Shift+C (the free camera), "
+          "Space to fly up, look south-east: a green shore far off (a long black wall stood over it).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp um_fild01 169 51, Ctrl+Shift+C (вільна камера), пробілом "
+          "угору, подивіться на південний схід: удалині зелений берег (над ним стояла довга чорна стіна).",
+          "3D-режим, «Соседние карты рядом» включены. @warp um_fild01 169 51, Ctrl+Shift+C (свободная камера), "
+          "пробелом вверх, посмотрите на юго-восток: вдали зелёный берег (над ним стояла длинная чёрная стена)."}},
         // 3.0.27-beta.62 (F150, F152): the land past the maps in the light, the colour and the picture of the ground
         // beside it
         {"land_goes_on_27b62", "3.0.27-beta.62", "view3d.near_maps",
