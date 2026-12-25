@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "core/item_desc.hpp"
-#include "core/server_item_names.hpp"
+#include "core/item_texts.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -106,6 +106,35 @@ TEST(item_desc_a_sets_names_each_a_line_and_a_fact_after_a_colour_mark) {
     CHECK(itemdesc::keyOf(r.facts[0].key) == itemdesc::Key::Attack && r.facts[0].value == "199");
 }
 
+// 3.0.27-beta.65: a fact on the last line of the words («warmth in cold weather. Item Class: Armor», 78 lines of the
+// English table) lay in the paragraph, or took the words into its name («for the Kafra Employees. Weight»)
+TEST(item_desc_a_fact_after_words_on_the_line) {
+    const itemdesc::Read r = itemdesc::read({"Clothes for keeping", "warmth in cold weather. Item Class: "
+                                             "^777777Armor^000000", "Defense: ^7777772^000000"});
+    CHECK_EQ(r.paragraphs.size(), size_t(1));
+    CHECK_EQ(r.paragraphs[0], std::string("Clothes for keeping warmth in cold weather."));
+    CHECK(r.facts.size() == 2 && r.facts[0].key == "Item Class" && r.facts[0].value == "Armor");
+    const itemdesc::Read pass = itemdesc::read({"for the Employees. Weight: ^7777775^000000"});
+    CHECK(pass.paragraphs == (std::vector<std::string>{"for the Employees."}));
+    CHECK(pass.facts.size() == 1 && pass.facts[0].key == "Weight" && pass.facts[0].value == "5");
+    // a name not known keeps all its words; a known word with no colour after its colon is words
+    const itemdesc::Read pet = itemdesc::read({"Applicable Pet: ^777777Poring^000000", "Raises Attack: a little"});
+    CHECK(pet.facts.size() == 1 && pet.facts[0].key == "Applicable Pet");
+    CHECK(pet.paragraphs == (std::vector<std::string>{"Raises Attack: a little"}));
+}
+
+// 3.0.27-beta.65: the names the English table has for a fact - «Available Job», «Equip», «Requirement»
+TEST(item_desc_the_tables_other_names_of_a_fact) {
+    using itemdesc::Key;
+    CHECK(itemdesc::keyOf("Available Job") == Key::Jobs && itemdesc::keyOf("Available Jobs") == Key::Jobs);
+    CHECK(itemdesc::keyOf("Equip") == Key::Location && itemdesc::keyOf("Equipped On") == Key::Location);
+    CHECK(itemdesc::keyOf("Head Slot") == Key::Location);
+    CHECK(itemdesc::keyOf("Requirement") == Key::RequiredLevel && itemdesc::keyOf("Req level") == Key::RequiredLevel);
+    CHECK(itemdesc::keyOf("Damage") == Key::Attack && itemdesc::keyOf("Defence Rate") == Key::Defense);
+    CHECK(itemdesc::keyOf("Weapon Item Class") == Key::Class);
+    CHECK(itemdesc::keyOf("Material") == Key::Unknown);
+}
+
 TEST(item_desc_two_facts_on_one_line) {
     const std::vector<std::string> lines = {"Weapon Class : ^777777Sword^000000      Attack Strength : "
                                             "^777777199^000000",
@@ -117,18 +146,14 @@ TEST(item_desc_two_facts_on_one_line) {
     CHECK(itemdesc::keyOf(r.facts[3].key) == itemdesc::Key::Element && r.facts[3].value == "Holy");
 }
 
-// 3.0.24-beta.149: the descriptions the driver makes for the server's items (tools/server_item_descs.py) read as the
-// client's own - every value a fact, each effect its own paragraph, «Has a special effect.» one too
+// 3.0.24-beta.149: the descriptions the driver adds for the server's items (core/item_texts) read as the client's own -
+// every value a fact, each effect its own paragraph
 TEST(item_desc_the_server_s_items_descriptions_read_as_facts) {
-    namespace si = uagfx::serveritems;
-    size_t count = 0;
-    const si::Entry* e = si::entries(count);
-    std::map<int, std::string> desc;
-    for (size_t k = 0; k < count; ++k) desc[e[k].id] = e[k].desc;
-    const auto lines = [&desc](int id) {
+    const auto lines = [](int id) {
+        const char* const words = uagfx::itemtexts::described().wordsOf(id);
         std::vector<std::string> out;
         std::string line;
-        for (const char c : desc[id] + "\n") {
+        for (const char c : std::string(words ? words : "") + "\n") {
             if (c == '\n') {
                 out.push_back(line);
                 line.clear();
@@ -143,13 +168,13 @@ TEST(item_desc_the_server_s_items_descriptions_read_as_facts) {
     std::vector<std::string> keys;
     for (const itemdesc::Fact& f : axe.facts) keys.push_back(f.key);
     CHECK(keys == (std::vector<std::string>{"Weapon Class", "Attack Strength", "Weight", "Weapon Level",
-                                            "Required Level", "Slot", "Jobs"}));
+                                            "Required Level", "Jobs"}));
     for (const itemdesc::Fact& f : axe.facts) CHECK(itemdesc::keyOf(f.key) != itemdesc::Key::Unknown);
-    CHECK(axe.facts.back().value == "Novice, Knight, Crusader, Blacksmith, Alchemist and Assassin");
+    CHECK_EQ(axe.facts.back().value, std::string("Novice, Knight, Blacksmith, Assassin, Crusader, Alchemist"));
     const itemdesc::Read card = itemdesc::read(lines(4514));  // Pom Spider Card
-    CHECK(card.paragraphs == (std::vector<std::string>{"Increase damage on Undead monsters by 20%."}));
+    CHECK(card.paragraphs == (std::vector<std::string>{"Increases damage to Undead monsters by 20%."}));
     CHECK(card.facts.size() == 3 && card.facts[1].value == "Weapon");
-    const itemdesc::Read box = itemdesc::read(lines(13811));  // Food Box Vol 1: six things, each a line
-    CHECK(box.paragraphs.size() == 7 && box.paragraphs[0] == "Contains:");
-    CHECK(box.facts.size() == 1 && box.facts[0].key == "Weight");
+    const itemdesc::Read refined = itemdesc::read(lines(4994));  // what it gives by the refine, each a line
+    CHECK(refined.paragraphs.size() == 3 && refined.paragraphs[0] == "When refined to +7 or higher: STR +5.");
+    CHECK(refined.facts.size() == 3 && refined.facts[0].key == "Item Class");
 }

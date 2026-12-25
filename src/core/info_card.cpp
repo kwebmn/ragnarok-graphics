@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "core/hotbar_panel.hpp"
+#include "core/item_texts.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 
@@ -109,6 +110,13 @@ std::map<std::string, std::vector<std::string>> descriptions(const std::string& 
     return out;
 }
 
+std::map<std::string, std::vector<std::string>> itemDescriptions(const std::string& text) {
+    std::map<std::string, std::vector<std::string>> out;
+    for (const itemtexts::Block& b : itemtexts::blocksOf(text))  // an item that stands twice: the later words
+        out[std::to_string(b.id)].assign(b.lines.begin(), b.lines.end());
+    return out;
+}
+
 std::vector<std::string> forJob(const std::vector<std::string>& lines, int job,
                                 const std::function<std::string(int)>& name) {
     const auto jobOf = [](const std::string& l, size_t& digits) {  // the job's number before a colour, -1 none
@@ -166,6 +174,12 @@ std::vector<std::string> cardEffect(const std::vector<std::string>& description,
             table = table || (colon != std::string::npos && plain[colon] == ':');
         }
         if (table) break;
+        // 3.0.27-beta.65: the table's first label after the effect's last words («... by 20%. Item Class: ^777777Card»)
+        if (const size_t at = line.find("Item Class: ^777777"); at != std::string::npos) {
+            const size_t end = line.find_last_not_of(" \t", at - 1);
+            out.push_back(line.substr(0, end == std::string::npos ? 0 : end + 1));
+            break;
+        }
         std::string bare = lowered(plain);
         if (!bare.empty() && bare.back() == '.') bare.pop_back();
         if (out.empty() && !name.empty() && bare == lowered(name)) continue;  // its own name again
@@ -364,30 +378,51 @@ std::vector<Words> words(const Layout& L, const Card& c, const Show& sh, const T
     return out;
 }
 
-std::string withLabel(const std::string& line, const std::map<std::string, std::string>& words) {
-    size_t at = 0;  // past the colours and the spaces before the label
-    while (at < line.size()) {
-        if (line[at] == '^' && at + 7 <= line.size()) {
-            at += 7;
-            continue;
+std::string withLabels(const std::string& line, const std::map<std::string, std::string>& words) {
+    const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; };
+    const auto colour = [&](size_t k) { return line[k] == '^' && k + 7 <= line.size(); };
+    const auto pastGap = [&](size_t k) {
+        while (k < line.size() && (line[k] == ' ' || colour(k))) k += line[k] == ' ' ? 1 : 7;
+        return k;
+    };
+    // The longest label at `at` that has its colon after the spaces and the colours (`valued`: and a value of its own
+    // colour after that), its length in `length`
+    const auto labelAt = [&](size_t at, bool valued, size_t& length) {
+        const std::string* best = nullptr;
+        size_t most = 0;
+        for (const auto& [label, word] : words) {
+            if (label.size() <= most || at + label.size() > line.size()) continue;
+            size_t k = 0;
+            while (k < label.size() && low(line[at + k]) == low(label[k])) ++k;
+            if (k < label.size()) continue;
+            k += at;
+            if (k < line.size() && line[k] == '.') ++k;  // «Required Lv.»
+            const size_t colon = pastGap(k);
+            if (colon >= line.size() || line[colon] != ':') continue;
+            const size_t after = std::min(line.find_first_not_of(' ', colon + 1), line.size());
+            if (valued && line.compare(after, 7, "^777777") != 0) continue;
+            best = &word, most = label.size(), length = k - at;
         }
-        if (line[at] == ' ' || line[at] == '\t') {
-            ++at;
-            continue;
+        return best;
+    };
+    std::string out;
+    bool open = true;  // a label may stand here: past the line's first colours and spaces, past a value's end
+    for (size_t at = 0; at < line.size();) {
+        size_t length = 1;
+        if (colour(at)) {
+            open = open || line.compare(at, 7, "^000000") == 0;
+            length = 7;
+        } else if (line[at] != ' ' && line[at] != '\t') {
+            const std::string* word = open || line[at - 1] == ' ' ? labelAt(at, !open, length) : nullptr;
+            if (word) {
+                out += *word, at += length, open = false;
+                continue;
+            }
+            open = false;
         }
-        break;
+        out.append(line, at, length), at += length;
     }
-    const std::string* best = nullptr;
-    size_t bestLen = 0;
-    for (const auto& [label, word] : words) {
-        if (label.size() <= bestLen || line.compare(at, label.size(), label) != 0) continue;
-        size_t k = at + label.size();  // its colon after the spaces and the colours
-        while (k < line.size() && (line[k] == ' ' || (line[k] == '^' && k + 7 <= line.size())))
-            k += line[k] == ' ' ? 1 : 7;
-        if (k < line.size() && line[k] == ':') best = &word, bestLen = label.size();
-    }
-    if (!best) return line;
-    return line.substr(0, at) + *best + line.substr(at + bestLen);
+    return out;
 }
 
 }  // namespace uagfx::infocard

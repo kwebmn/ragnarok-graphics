@@ -8,6 +8,29 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.65 (F159, R-PSGMNH): the items' descriptions were of 2007-2010, 1218 not so on the server
+        {"item_words_27b65", "3.0.27-beta.65", "",
+         {"Item descriptions say what the server does",
+          "Описи предметів такі, як на сервері",
+          "Описания предметов такие, как на сервере"},
+         {"Ctrl+F (the reference), type Sleipnir and open the item: Max HP/SP +20%, weight 35 (it said +10% and 350). "
+          "Look at the things you wear too: a right click on one opens its card.",
+          "Ctrl+F (довідник), наберіть Sleipnir і відкрийте предмет: Max HP/SP +20%, вага 35 (було +10% і 350). "
+          "Перегляньте й свої речі: права кнопка миші на речі відкриває її картку.",
+          "Ctrl+F (справочник), наберите Sleipnir и откройте предмет: Max HP/SP +20%, вес 35 (было +10% и 350). "
+          "Посмотрите и свои вещи: правая кнопка мыши на вещи открывает её карточку."}},
+        // 3.0.27-beta.65 (R-39V6J2): the making's list cancelled - the game read what lay past its one empty thing
+        {"making_cancel_27b65", "3.0.27-beta.65", "",
+         {"«Cancel» in the making's list is safe",
+          "«Скасувати» у списку виготовлення безпечне",
+          "«Отмена» в списке изготовления безопасна"},
+         {"With an alchemist or a blacksmith: use a potion's or a forging skill and press Esc or «Cancel» in the list "
+          "of things to make, several times over. The list closes and the game goes on (it could close with an "
+          "error).",
+          "Алхіміком або ковалем: застосуйте вміння варити зілля чи кувати й у списку речей натисніть Esc або "
+          "«Скасувати», кілька разів поспіль. Список закривається, гра йде далі (вона могла закритися з помилкою).",
+          "Алхимиком или кузнецом: примените умение варить зелья или ковать и в списке вещей нажмите Esc или "
+          "«Отмена», несколько раз подряд. Список закрывается, игра идёт дальше (она могла закрыться с ошибкой)."}},
         // 3.0.27-beta.64 (F157): past a map's edge its last cells over again in rows, squares of another ground
         {"ground_as_laid_27b64", "3.0.27-beta.64", "view3d.near_maps",
          {"The ground past your map's edge lies naturally",

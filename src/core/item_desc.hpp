@@ -25,4 +25,12 @@ enum class Key : int {
 };
 Key keyOf(const std::string& key);
 
+// The names the game's tables have for the facts, in small letters (.27-beta.65: the item's card reads its labels by
+// them too)
+struct Name {
+    const char* words;
+    Key key;
+};
+const std::vector<Name>& names();
+
 }  // namespace uagfx::itemdesc

@@ -12,12 +12,14 @@
 #include <initializer_list>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/char_block.hpp"
 #include "core/game_words.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/info_card.hpp"
+#include "core/item_desc.hpp"
 #include "core/settings/strings.hpp"
 #include "core/reference_index.hpp"
 #include "core/vend_shop.hpp"
@@ -176,8 +178,8 @@ void readTables(State& s) {
         return std::string();
     };
     std::string a, b, c, d, e;
-    t.items = ic::descriptions(first({folder + "idnum2itemdesctable.txt", "data\\idnum2itemdesctable.txt"}, a));
-    t.unknown = ic::descriptions(first({folder + "num2itemdesctable.txt", "data\\num2itemdesctable.txt"}, b));
+    t.items = ic::itemDescriptions(first({folder + "idnum2itemdesctable.txt", "data\\idnum2itemdesctable.txt"}, a));
+    t.unknown = ic::itemDescriptions(first({folder + "num2itemdesctable.txt", "data\\num2itemdesctable.txt"}, b));
     t.skills = ic::descriptions(first({folder + "skilldesctable2.txt", folder + "skilldesctable.txt",
                                        "data\\skilldesctable2.txt", "data\\skilldesctable.txt"},
                                       c));
@@ -201,7 +203,7 @@ int ownJob() {
 std::string jobWords(int job) { return charblock::jobName(job); }
 
 // 3.0.24-beta.55 (the audit 28.11, I5): the descriptions' table labels (the game's English) in the player's words - as
-// the interface's language is now
+// the interface's language is now; .27-beta.65: every name the tables have for a fact (core/item_desc)
 const std::map<std::string, std::string>& labelWords() {
     static std::map<std::string, std::string> words;
     static std::string madeIn;
@@ -209,22 +211,28 @@ const std::map<std::string, std::string>& labelWords() {
     const std::string now = say(T::CardLabelWeight);
     if (now == madeIn && !words.empty()) return words;
     madeIn = now;
-    static const struct {
-        const char* label;
-        T text;
-    } kLabels[] = {{"Weight", T::CardLabelWeight},          {"Jobs", T::CardLabelJobs},
-                   {"Job", T::CardLabelJobs},                {"Class", T::CardLabelClass},
-                   {"Required Level", T::CardLabelLevel},    {"Required LV", T::CardLabelLevel},
-                   {"Required Lvl", T::CardLabelLevel},      {"Required Lv", T::CardLabelLevel},
-                   {"Item Class", T::CardLabelKind},         {"Defense", T::CardLabelDefense},
-                   {"Defense Rate", T::CardLabelDefense},    {"Weapon Level", T::CardLabelWeaponLevel},
-                   {"Weapon LV", T::CardLabelWeaponLevel},   {"Weapon Class", T::CardLabelWeaponKind},
-                   {"Location", T::CardLabelPlace},          {"Position", T::CardLabelPlace},
-                   {"Head Position", T::CardLabelHeadPlace}, {"Attack Strength", T::CardLabelAttack},
-                   {"Slot", T::CardLabelSlots},              {"Compound on", T::CardLabelCompound},
-                   {"Property", T::CardLabelProperty},       {"Type", T::CardLabelType}};
+    using itemdesc::Key;
+    static const std::pair<Key, T> kFacts[] = {{Key::Weight, T::CardLabelWeight},
+                                               {Key::Class, T::CardLabelClass},
+                                               {Key::Attack, T::CardLabelAttack},
+                                               {Key::Defense, T::CardLabelDefense},
+                                               {Key::WeaponLevel, T::CardLabelWeaponLevel},
+                                               {Key::RequiredLevel, T::CardLabelLevel},
+                                               {Key::Jobs, T::CardLabelJobs},
+                                               {Key::Location, T::CardLabelPlace},
+                                               {Key::Slots, T::CardLabelSlots},
+                                               {Key::Element, T::CardLabelProperty},
+                                               {Key::CompoundOn, T::CardLabelCompound}};
+    static const std::pair<const char*, T> kOwn[] = {
+        {"item class", T::CardLabelKind},          {"item type", T::CardLabelKind},
+        {"weapon class", T::CardLabelWeaponKind},  {"weapon item class", T::CardLabelWeaponKind},
+        {"weapon type", T::CardLabelWeaponKind},   {"type", T::CardLabelType},
+        {"head position", T::CardLabelHeadPlace},  {"head slot", T::CardLabelHeadPlace}};
     words.clear();
-    for (const auto& l : kLabels) words[l.label] = say(l.text);
+    for (const itemdesc::Name& n : itemdesc::names())
+        for (const auto& [key, text] : kFacts)
+            if (key == n.key) words[n.words] = say(text);
+    for (const auto& [label, text] : kOwn) words[label] = say(text);
     return words;
 }
 
@@ -342,7 +350,7 @@ void itemCard(State& s, One& o, uint32_t window) {
     const auto& table = known ? s.tables.items : s.tables.unknown;
     const auto d = table.find(number);
     if (d != table.end()) c.lines = utf8Lines(s, d->second);
-    for (std::string& line : c.lines) line = ic::withLabel(line, labelWords());  // 3.0.24-beta.55: the labels ours
+    for (std::string& line : c.lines) line = ic::withLabels(line, labelWords());  // 3.0.24-beta.55: the labels ours
     // 3.0.18-beta.146 (the owner: as the later clients - «Property: Wind» in a thing's words): its element first;
     // 3.0.24-beta.55: in the player's words («Стихія: Вітер»)
     if (known && g_elementColours)
@@ -365,7 +373,7 @@ void itemCard(State& s, One& o, uint32_t window) {
             if (cd == s.tables.items.end()) continue;
             const std::string cardName = itemName(s, std::to_string(cards[i]), true);
             std::vector<std::string> effect = ic::cardEffect(utf8Lines(s, cd->second), cardName);
-            for (std::string& line : effect) line = ic::withLabel(line, labelWords());  // 3.0.24-beta.55
+            for (std::string& line : effect) line = ic::withLabels(line, labelWords());  // 3.0.24-beta.55
             if (effect.empty()) continue;
             if (!spaced) c.lines.push_back(""), spaced = true;
             c.lines.push_back(cardName + ":");

@@ -54,6 +54,20 @@ bool keyAt(const std::string& s, size_t at, size_t& keyFrom, size_t& keyTo, size
     return keyTo > keyFrom;
 }
 
+// 3.0.27-beta.65: where a known fact with a value of its own colour stands after the line's words («warmth in cold
+// weather. Item Class: ^777777Armor»); `end` - none, or the line begins with one
+size_t factAfterWords(const std::string& s, size_t at, size_t end) {
+    size_t from = 0, to = 0, value = 0;
+    const auto known = [&](size_t p) {
+        return keyAt(s, p, from, to, value) && sameColour(s, value, "777777") &&
+               keyOf(s.substr(from, to - from)) != Key::Unknown;
+    };
+    if (known(at)) return end;
+    for (size_t p = s.find(' ', at); p < end; p = s.find(' ', p + 1))
+        if (known(p) && from == p + 1) return from;
+    return end;
+}
+
 // Whether a line's words go on in the next: the next starts small, or this one - cut by the table's width (20 letters
 // or more) - ends in a word (not in a full stop, a colon, a figure, a «%»: an effect's line, «VIT +1» over «Max HP
 // +100»); a set's things one under the other («Bison Set», «Thorny Buckler») stay apart
@@ -77,6 +91,10 @@ Read read(const std::vector<std::string>& lines) {
         size_t end = all.find('\n', at);
         if (end == std::string::npos) end = all.size();
         size_t keyFrom = 0, keyTo = 0, valueFrom = 0;
+        if (const size_t fact = factAfterWords(all, at, end); fact < end) {
+            words.push_back(clean(all.substr(at, fact - at)));
+            at = fact;
+        }
         if (keyAt(all, at, keyFrom, keyTo, valueFrom) && valueFrom < all.size()) {
             const std::string key = all.substr(keyFrom, keyTo - keyFrom);
             if (sameColour(all, valueFrom, "777777")) {  // a value of its own colour - to its end, over lines
@@ -120,6 +138,39 @@ Read read(const std::vector<std::string>& lines) {
     return r;
 }
 
+const std::vector<Name>& names() {
+    static const std::vector<Name> kNames = {
+        {"weight", Key::Weight},
+        {"class", Key::Class},                  {"item class", Key::Class},
+        {"weapon class", Key::Class},           {"weapon item class", Key::Class},
+        {"type", Key::Class},                   {"weapon type", Key::Class},
+        {"item type", Key::Class},
+        {"attack", Key::Attack},                {"attack strength", Key::Attack},
+        {"atk", Key::Attack},                   {"power", Key::Attack},
+        {"damage", Key::Attack},
+        {"defense", Key::Defense},              {"defense rate", Key::Defense},
+        {"defence", Key::Defense},              {"defence rate", Key::Defense},
+        {"def", Key::Defense},
+        {"weapon level", Key::WeaponLevel},     {"weapon lv", Key::WeaponLevel},
+        {"weapon lvl", Key::WeaponLevel},
+        {"required level", Key::RequiredLevel}, {"required lv", Key::RequiredLevel},
+        {"required lvl", Key::RequiredLevel},   {"level requirement", Key::RequiredLevel},
+        {"lvl required", Key::RequiredLevel},   {"req level", Key::RequiredLevel},
+        {"requirement", Key::RequiredLevel},
+        {"job", Key::Jobs},                     {"jobs", Key::Jobs},
+        {"applicable job", Key::Jobs},          {"applicable jobs", Key::Jobs},
+        {"available job", Key::Jobs},           {"available jobs", Key::Jobs},
+        {"location", Key::Location},            {"position", Key::Location},
+        {"head position", Key::Location},       {"head slot", Key::Location},
+        {"item position", Key::Location},       {"equip", Key::Location},
+        {"equipped on", Key::Location},
+        {"slot", Key::Slots},                   {"slots", Key::Slots},
+        {"property", Key::Element},             {"element", Key::Element},
+        {"compound on", Key::CompoundOn},
+    };
+    return kNames;
+}
+
 Key keyOf(const std::string& key) {
     std::string k;
     for (const char ch : key) {
@@ -128,31 +179,7 @@ Key keyOf(const std::string& key) {
         if (!(low == ' ' && (k.empty() || k.back() == ' '))) k += low;
     }
     while (!k.empty() && k.back() == ' ') k.pop_back();
-    struct Name {
-        const char* words;
-        Key key;
-    };
-    static const Name kNames[] = {
-        {"weight", Key::Weight},          {"class", Key::Class},
-        {"item class", Key::Class},       {"weapon class", Key::Class},
-        {"type", Key::Class},             {"weapon type", Key::Class},
-        {"item type", Key::Class},        {"attack", Key::Attack},
-        {"attack strength", Key::Attack}, {"atk", Key::Attack},
-        {"power", Key::Attack},           {"defense", Key::Defense},
-        {"defence", Key::Defense},        {"defense rate", Key::Defense},
-        {"def", Key::Defense},            {"weapon level", Key::WeaponLevel},
-        {"weapon lv", Key::WeaponLevel},  {"weapon lvl", Key::WeaponLevel},
-        {"required level", Key::RequiredLevel}, {"required lv", Key::RequiredLevel},
-        {"required lvl", Key::RequiredLevel},   {"level requirement", Key::RequiredLevel},
-        {"lvl required", Key::RequiredLevel},   {"jobs", Key::Jobs},
-        {"job", Key::Jobs},               {"applicable job", Key::Jobs},
-        {"applicable jobs", Key::Jobs},   {"location", Key::Location},
-        {"position", Key::Location},      {"head position", Key::Location},
-        {"item position", Key::Location}, {"slot", Key::Slots},
-        {"slots", Key::Slots},            {"property", Key::Element},
-        {"element", Key::Element},        {"compound on", Key::CompoundOn},
-    };
-    for (const Name& n : kNames)
+    for (const Name& n : names())
         if (k == n.words) return n.key;
     return Key::Unknown;
 }

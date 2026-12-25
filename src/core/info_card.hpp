@@ -17,9 +17,10 @@ namespace uagfx::infocard {
 // picture beside the words when the client has one; the wheel scrolls a long one. The parts that need no Windows; the
 // words by GDI (win/info_card).
 
-// The game's description tables: «1201#», its lines, «#» (items); «MG_FIREWALL#» alike (skills) - a key to its lines;
-// the «//» lines and the CRs left out
+// The game's description tables, a key to its lines, the «//» lines and the CRs left out: the skills' («MG_FIREWALL#»,
+// its lines, «#») and the items' («1201#» alike; 3.0.27-beta.65: split as the game does, core/item_texts)
 std::map<std::string, std::vector<std::string>> descriptions(const std::string& text);
+std::map<std::string, std::vector<std::string>> itemDescriptions(const std::string& text);
 // 3.0.11-beta.270 (the tester: «у скіла Cure ... криво виводяться прохідні скіли» - «4Skill Requirements : Heal 2»):
 // a description's lines a class's own - its job's number before the colour («4^777777Skill Requirements ...», the
 // client's way for a skill several classes have): the character's job's kept without the number, the others' dropped;
@@ -109,8 +110,10 @@ struct Words {
 std::vector<Words> words(const Layout& L, const Card& c, const Show& sh, const Texts& t);
 
 // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside our «NPC заплатить»): a description's table line
-// with its label (the game's English: «Weight», «Required Level»...) in the interface's `words` - the colours, the
-// spaces, the colon and the value kept; a line whose label is not followed by its colon, or not known, as it came
-std::string withLabel(const std::string& line, const std::map<std::string, std::string>& words);
+// with its labels (the game's English: «Weight», «Required Level»..., in letters of either case) in the interface's
+// `words` - the colours, the spaces, the colons and the values kept; a label not followed by its colon, or not known,
+// as it came. 3.0.27-beta.65: each of the line's - at its start, after a value's end («Class: ^777777Shield^000000
+// Def: 3»), and past other words before its value's colour («has little value. Class: ^777777Accessory»)
+std::string withLabels(const std::string& line, const std::map<std::string, std::string>& words);
 
 }  // namespace uagfx::infocard

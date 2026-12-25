@@ -245,15 +245,16 @@ serveritems::Has gameLookup(void* self) {
 // 3.0.24-beta.137 (the owner 5.12: the server's items the client has no name for - «You got (1).»): the item name and
 // description tables with a line for each of the server's items they lack (core/server_item_names) - a copy as the
 // game's own makes one, the read one freed as the game frees it; the game's and the driver's readers alike. 3.0.24-
-// beta.147: a picture's line (and a card's illustration) only where the game finds its files
+// beta.147: a picture's line (and a card's illustration) only where the game finds its files. 3.0.27-beta.65
+// (R-PSGMNH): the table's own descriptions and slots' counts that are not so on the server put right
 void* withServerItems(void* self, const char* name, void* data, uint32_t* size) {
     const serveritems::Table t = serveritems::tableOf(name);
     if (t == serveritems::Table::None || !size) return data;
-    size_t added = 0, missing = 0;
+    size_t added = 0, missing = 0, righted = 0;
     std::string text;
     try {
         text = serveritems::completed(t, std::string(static_cast<const char*>(data), *size), &added, gameLookup(self),
-                                      &missing);
+                                      &missing, &righted);
     } catch (const std::bad_alloc&) {
         return data;
     }
@@ -264,11 +265,12 @@ void* withServerItems(void* self, const char* name, void* data, uint32_t* size) 
                              : t == T::CardIllustrations                                ? "card illustrations"
                                                                                         : "pictures";
     static volatile LONG told = 0;
-    char left[200] = "";
+    char right[80] = "", left[200] = "";
+    if (righted) std::snprintf(right, sizeof right, ", %zu of its own put right", righted);
     if (missing)
         std::snprintf(left, sizeof left, "; %zu left out - their pictures in none of the game's files (updates\\"
                       "2026-12-05-server-items.grf not downloaded yet, or another client)", missing);
-    if (!added) {
+    if (!added && !righted) {
         if (missing && InterlockedIncrement(&told) <= 24)
             LOG_INFO("item %s: %s - none of the server's items added%s", what, name, left);
         return data;
@@ -279,8 +281,8 @@ void* withServerItems(void* self, const char* name, void* data, uint32_t* size) 
     VirtualFree(data, 0, MEM_RELEASE);  // as the game's own FUN_0050d080
     *size = uint32_t(text.size());
     if (InterlockedIncrement(&told) <= 24)  // 3.0.24-beta.145: and the pictures' tables, the unidentified names
-        LOG_INFO("item %s: %s - %zu of the server's items it had none of added, by the server's item list%s", what,
-                 name, added, left);
+        LOG_INFO("item %s: %s - %zu of the server's items it had none of added%s, by the server's item list%s", what,
+                 name, added, right, left);
     return copy;
 }
 

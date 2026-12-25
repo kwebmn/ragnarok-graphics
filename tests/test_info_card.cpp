@@ -33,13 +33,26 @@ TEST(info_card_reads_the_description_tables) {
     const std::string items = "//file start\r\n501#\r\nA potion ^000088about 45 HP^000000.\r\n"
                               "Weight: ^7777777^000000\r\n#\r\n1201#\r\nA simple knife.\r\nWeight: ^77777740^000000\r\n"
                               "#\r\n";
-    const auto d = infocard::descriptions(items);
+    const auto d = infocard::itemDescriptions(items);
     CHECK(d.size() == 2 && d.at("501").size() == 2 && d.at("1201").size() == 2);
     CHECK(d.at("501")[0] == "A potion ^000088about 45 HP^000000." && d.at("1201")[0] == "A simple knife.");
     const auto s = infocard::descriptions("NV_BASIC#\nBasic Skill\nMAX Lv : 9\n#\nMG_FIREWALL#\nFire Wall\n#\n");
     CHECK(s.size() == 2 && s.at("MG_FIREWALL").size() == 1 && s.at("NV_BASIC")[1] == "MAX Lv : 9");
     const auto slots = infocard::slotCounts("1101#3#\r\n1102#4#\r\nbad\r\n1103#0#\r\n");
     CHECK(slots.size() == 3 && slots.at(1101) == 3 && slots.at(1102) == 4 && slots.at(1103) == 0);
+}
+
+// 3.0.27-beta.65: the items' table as the game splits it - a last line that ends by the '#' itself (the HD client's
+// 2329, 5757 ...) took the next items into it: Tights (2330) had no description on the card. An item that stands twice:
+// the later words
+TEST(info_card_reads_an_item_after_a_line_that_ends_by_the_mark) {
+    const auto d = infocard::itemDescriptions(
+        "2329#\r\nWooden Mail.\r\nJobs: ^777777Swordman and\r\nMerchant Classes^000000#\r\n"
+        "2330#\r\nSkintight.\r\n\r\n#\r\n2331#\r\nFirst\r\n#\r\n2331#\r\nSecond\r\nwords\r\n#\r\n");
+    CHECK_EQ(d.size(), size_t(3));
+    CHECK(d.count("2329") == 1 && d.at("2329").size() == 3 && d.at("2329")[2] == "Merchant Classes^000000");
+    CHECK(d.count("2330") == 1 && d.at("2330") == (std::vector<std::string>{"Skintight."}));
+    CHECK(d.count("2331") == 1 && d.at("2331") == (std::vector<std::string>{"Second", "words"}));
 }
 
 // The game's tables in the language's folder as uaRO.exe picks it by Windows' language (0x4EF2xx): German, Italian,
@@ -272,6 +285,21 @@ TEST(info_card_a_cards_effect_as_the_real_table_has_it) {
     CHECK(infocard::cardEffect(set, "") == (std::vector<std::string>{"STR +1", "Thief Class Bonus: AGI +1"}));
 }
 
+// 3.0.27-beta.65 (12 cards of the table, Anolian Card and others): the table's first label on the effect's last line,
+// after its words - the words stay, the label and all after it are the table's; a line's own «: » of the effect stays
+TEST(info_card_a_cards_effect_with_the_label_on_its_last_line) {
+    const std::vector<std::string> blind = {"Increase resistance",
+                                            "to Blind status by 20%. Item Class: ^777777Card^000000",
+                                            "Compound on: ^777777Middle Headgear^000000", "Weight: ^7777771^000000"};
+    CHECK(infocard::cardEffect(blind) ==
+          (std::vector<std::string>{"Increase resistance", "to Blind status by 20%."}));
+    const std::vector<std::string> gap = {
+        "garment's upgrade level.^FFFFFF  ^000000  \t \tItem Class: ^777777Card^000000"};
+    CHECK(infocard::cardEffect(gap) == (std::vector<std::string>{"garment's upgrade level.^FFFFFF  ^000000"}));
+    const std::vector<std::string> own = {"Effect of the Thief Class: AGI +1", "Item Class: ^777777Card^000000"};
+    CHECK(infocard::cardEffect(own) == (std::vector<std::string>{"Effect of the Thief Class: AGI +1"}));
+}
+
 // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the description's table labels
 // (the game's English) in the interface's words - its colours, spaces, colon and value kept; a label not followed by
 // its colon, or one not known, as it came
@@ -280,11 +308,38 @@ TEST(info_card_table_labels_in_the_interfaces_words) {
         {"Weight", "\xD0\x92\xD0\xB0\xD0\xB3\xD0\xB0"},                          // Вага
         {"Required Level", "\xD0\xA0\xD1\x96\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C"},  // Рівень
         {"Required Lvl", "\xD0\xA0\xD1\x96\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C"}};
-    CHECK(infocard::withLabel("Weight : 1", words) == "\xD0\x92\xD0\xB0\xD0\xB3\xD0\xB0 : 1");
-    CHECK(infocard::withLabel("^777777Weight^000000: 30", words) ==
+    CHECK(infocard::withLabels("Weight : 1", words) == "\xD0\x92\xD0\xB0\xD0\xB3\xD0\xB0 : 1");
+    CHECK(infocard::withLabels("^777777Weight^000000: 30", words) ==
           "^777777\xD0\x92\xD0\xB0\xD0\xB3\xD0\xB0^000000: 30");
-    CHECK(infocard::withLabel("Required Lvl : 40", words) == "\xD0\xA0\xD1\x96\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C : 40");
-    CHECK(infocard::withLabel("Weight of the world", words) == "Weight of the world");  // no colon: prose
-    CHECK(infocard::withLabel("Location : Head", words) == "Location : Head");          // not known
-    CHECK(infocard::withLabel("", words).empty());
+    CHECK(infocard::withLabels("Required Lvl : 40", words) == "\xD0\xA0\xD1\x96\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C : 40");
+    CHECK(infocard::withLabels("Weight of the world", words) == "Weight of the world");  // no colon: prose
+    CHECK(infocard::withLabels("Location : Head", words) == "Location : Head");          // not known
+    CHECK(infocard::withLabels("", words).empty());
+}
+
+// 3.0.27-beta.65: 508 of the English table's lines tell two facts («Weapon Class: Dagger  Attack Strength: 59») - the
+// second one's label stayed in English; so did one in other letters («Required level», «weight»)
+TEST(info_card_each_label_of_a_line_in_the_interfaces_words) {
+    const std::map<std::string, std::string> words = {
+        {"Weapon Class", "W"}, {"Class", "C"},          {"Def", "D"}, {"Defense", "D"},
+        {"Weight", "V"},       {"Required Level", "R"}};
+    CHECK_EQ(infocard::withLabels("Weapon Class : ^777777Helmet^000000 Def : ^7777771^000000", words),
+             std::string("W : ^777777Helmet^000000 D : ^7777771^000000"));
+    CHECK_EQ(infocard::withLabels("Class: ^777777Ring^000000    Defense: ^7777770^000000  Weight: ^77777710^000000",
+                                  words),
+             std::string("C: ^777777Ring^000000    D: ^7777770^000000  V: ^77777710^000000"));
+    CHECK_EQ(infocard::withLabels("Required level: ^77777712^000000", words), std::string("R: ^77777712^000000"));
+    CHECK_EQ(infocard::withLabels("weight: ^77777712^000000", words), std::string("V: ^77777712^000000"));
+    // a value's own words, a label with no colon after it, letters of a longer word: as they came
+    CHECK_EQ(infocard::withLabels("Class: ^777777Def Class^000000 Weight of it", words),
+             std::string("C: ^777777Def Class^000000 Weight of it"));
+    CHECK_EQ(infocard::withLabels("^000088Restores HP^000000 by its Weight: 10", words),
+             std::string("^000088Restores HP^000000 by its Weight: 10"));
+    CHECK_EQ(infocard::withLabels("^00", words), std::string("^00"));
+    // past other words, a label before its value's colour («has little fashion value. Class: Accessory»)
+    CHECK_EQ(infocard::withLabels("fashion value. Class: ^777777Accessory^000000", words),
+             std::string("fashion value. C: ^777777Accessory^000000"));
+    CHECK_EQ(infocard::withLabels("Subclass: ^777777Accessory^000000", words),
+             std::string("Subclass: ^777777Accessory^000000"));
+    CHECK_EQ(infocard::withLabels("Required Level.: ^7777771^000000", words), std::string("R: ^7777771^000000"));
 }
