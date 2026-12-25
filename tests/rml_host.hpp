@@ -39,7 +39,10 @@ const std::vector<Quad>& quads();
 // 3.0.21-beta.14: the textures' loads asked by RmlUi, by source; the sources whose loads fail (none by default)
 void failTextures(const std::set<std::string>& sources);
 int textureLoads(const std::string& source);
-void close(Rml::ElementDocument* doc);
+// 3.0.27-beta.66 (the reference's labels, empty ovals on every page): closing a document fails the test when a word of
+// it on the screen lies bare in a flex box - RmlUi lays such a word at no width, it is not drawn (`bare`: meant so)
+void close(Rml::ElementDocument* doc, bool bare = false);
+std::string bareWords(Rml::Element* root);  // those words, each «its box's classes: the word», a line each
 // 3.0.24-beta.33 (R-8BCJAH «белый интерфейс не читабелен»): the built-in theme served through a theme (core/ui_theme
 // themedCss) for the documents loaded after it; nullptr: as built (dark)
 void theme(const uagfx::uitheme::Theme* t);

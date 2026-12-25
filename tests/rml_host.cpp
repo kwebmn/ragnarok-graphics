@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "core/ui_theme_css.hpp"
+#include "test.hpp"
 #include "uikit/doc_sources.hpp"
 #include "uikit/applying.hpp"
 #include "uikit/fills.hpp"
@@ -252,7 +253,26 @@ int textureLoads(const std::string& source) {
     return it == g_loads.end() ? 0 : it->second;
 }
 
-void close(Rml::ElementDocument* doc) {
+std::string bareWords(Rml::Element* root) {
+    std::string out;
+    if (!root) return out;
+    const bool flex = root->GetComputedValues().display() == Rml::Style::Display::Flex;
+    for (int i = 0; i < root->GetNumChildren(); ++i) {
+        Rml::Element* c = root->GetChild(i);
+        const auto* t = rmlui_dynamic_cast<Rml::ElementText*>(c);
+        if (!t) {
+            out += bareWords(c);
+        } else if (flex && c->IsVisible(true) && t->GetText().find_first_not_of(" \t\r\n") != Rml::String::npos) {
+            out += "<" + root->GetTagName() + " " + root->GetClassNames() + ">: " + t->GetText() + "\n";
+        }
+    }
+    return out;
+}
+
+void close(Rml::ElementDocument* doc, bool bare) {
+    const std::string words = doc && !bare ? bareWords(doc) : std::string();
+    if (!words.empty()) std::printf("  bare in a flex box, not drawn:\n%s", words.c_str());
+    CHECK(words.empty());
     if (doc) uagfx::uikit::docsources::forget(doc->GetSourceURL());
     if (doc) doc->Close();
     context()->Update();
