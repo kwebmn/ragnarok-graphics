@@ -891,6 +891,7 @@ struct Renderer::Impl {
     // line of the log, with the others of its half minute
     frame_profile::Looks looks;
     frame_profile::Window lookedWindow;
+    double lookedInterface = 0.0;  // 3.0.27-beta.73 (core/covered): the game's pixels under its interface's triangles
     bool looking = false;  // the frame being made is one of them
     void setProfile(bool on) { profileWanted = on; }
     bool marking() const { return profileOn || slots[slot].looked; }  // the list being made is cut into spans

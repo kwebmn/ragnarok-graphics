@@ -9,6 +9,7 @@
 #include <fstream>
 #include <set>
 
+#include "core/covered.hpp"
 #include "core/d3d7.hpp"
 #include "core/foliage.hpp"
 #include "core/frame_fit.hpp"
@@ -395,9 +396,11 @@ void Renderer::Impl::noteGpuFrame() {
     if (!effects.empty()) LOG_INFO("GPU: effects a frame - %s", effects.c_str());
     // 3.0.27-beta.71 (a weak laptop's 32-46 ms a frame, and no log told on what): what a frame is made of on the card
     if (lookedWindow.frames() > 2)
-        LOG_INFO("GPU: the parts of a frame, by %d looked at - %s (ms)", lookedWindow.frames(),
-                 lookedWindow.card(12).c_str());
+        LOG_INFO("GPU: the parts of a frame, by %d looked at - %s (ms); the interface's draws cover the picture %.1f "
+                 "times over", lookedWindow.frames(), lookedWindow.card(12).c_str(),
+                 lookedInterface / lookedWindow.frames() / std::max(gameWidth * gameHeight, 1));
     lookedWindow.clear();
+    lookedInterface = 0.0;
     if (waterDrawTally && gpuFrames) {  // 3.0.24-beta.44
         const double frames = double(gpuFrames), picture = double(std::max(gameWidth * gameHeight, 1));
         LOG_INFO("water: %.0f draws a frame (%.0f of the own water), the game's cells' faces %.0f%% of the picture",
@@ -3383,6 +3386,7 @@ void Renderer::execute(const FrameRecord& record) {
                 m.drawsTicks += spent;
                 m.kindTicks[kind] += std::max<LONGLONG>(spent - (m.partsNow() - partsBefore), 0);
                 ++m.kindDraws[kind];
+                if (m.looking && s.ui) m.lookedInterface += covered::pixels(record, d, m.gameWidth, m.gameHeight);
                 break;
             }
         }
