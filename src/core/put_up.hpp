@@ -27,9 +27,9 @@ enum class Go {
     Stop,         // no more in this picture
 };
 
-// The renderer's time a picture has for the pieces. `pictures`: of the map so far, this one too (0: none with its ground
-// yet - a loading picture, or the camera where the game draws none); `lastMs`, `workMs`: how long the picture before
-// this one took, and the renderer's own work in it but for the pieces (0: not known)
+// The renderer's time a picture has for the pieces. `pictures`: of the map so far, this one too (0: none with its
+// ground yet - a loading picture, or the camera where the game draws none); `lastMs`, `workMs`: how long the picture
+// before this one took, and the renderer's own work in it but for the pieces (0: not known)
 double mostMs(int pictures, double lastMs, double workMs);
 
 struct Now {
