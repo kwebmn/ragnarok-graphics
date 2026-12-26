@@ -16,6 +16,7 @@
 #include "core/login_refusals.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
+#include "core/window_list.hpp"
 #include "pad/core/config/bindings.hpp"
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
@@ -66,7 +67,7 @@ constexpr int kButtonMsg = 6;
 // manager's list + 0x38 with no field of its own; its words msgstringtable's 0x79) - as the wait's card too
 constexpr uint32_t kPleaseWaitClass = 0x698370, kWindowsList = kWindowMgr + 0x38;
 constexpr int kPleaseWaitLine = 0x79;
-constexpr size_t kMostWindows = 512;
+constexpr int kMostWaitsTold = 12;
 using ErrorFn = int(__attribute__((thiscall)) *)(uint32_t manager, const char* text, int kind, int a, int b, int c);
 using WaitFn = int(__attribute__((thiscall)) *)(uint32_t manager, const char* text, int a);
 
@@ -97,7 +98,8 @@ struct State {
     bool sheetShown = false;
     WindowShadow shadow;
     bool on = false, shown = false, hid = false, padNow = false;
-    uint32_t waitHidden = 0;  // 3.0.18-beta.4: a «Please wait...» held hidden while the card shows another box
+    // 3.0.18-beta.4: the game's «Please wait...» windows, held hidden while a card shows; 3.0.27-beta.80: all of them
+    windowlist::Held waits;
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
@@ -113,6 +115,7 @@ struct State {
     int texW = 0, texH = 0;
     bool upload = false;
     int told = 0;
+    int toldWaits = 0;       // 3.0.27-beta.80: the waits' own count (they left none for the boxes' words)
     bool toldAgain = false;  // a call while its box is up logged (once a box)
     bool ownWords = false;   // 3.0.11-beta.172: `text` is the card's own (UTF-8), not the game's
     // 3.0.22-beta.3 (ideas 1, 2): a drop's box - its words with the cause (UTF-8), the re-login's countdown
@@ -240,16 +243,21 @@ uint32_t gameBox(bool& wait) {
     return cls == kErrorClass || cls == kWaitClass ? b : 0;
 }
 
-// The game's «Please wait...» window in its list, shown or held hidden by the card; 0 none
-uint32_t pleaseWait() {
-    const uint32_t head = read32(kWindowsList);
-    size_t seen = 0;
-    for (uint32_t node = head ? read32(head) : 0; node && node != head && seen < kMostWindows; node = read32(node)) {
-        ++seen;
-        const uint32_t w = read32(node + 8);
-        if (w && read32(w) == kPleaseWaitClass) return w;
-    }
-    return 0;
+// The game's «Please wait...» windows in its list, shown or held hidden by the card - the last opened last
+std::vector<uint32_t> pleaseWaits() {
+    return windowlist::ofClass(kWindowsList, kPleaseWaitClass, [](uint32_t at) { return read32(at); });
+}
+
+bool showWait(uint32_t w, bool on) { return write32(w + kShown, on ? 1 : 0); }
+
+// 3.0.27-beta.80 (F192): every one of them out of sight - the choice of a character opens one (0x5A17F5), the map
+// server's address another behind it in the list (0x5A4A6B): the first alone was hidden, the other stood in its old
+// look beside the card till the map
+void hideWaits(State& s, const std::vector<uint32_t>& now) {
+    const int hidden = s.waits.hide(now, [](uint32_t w) { return read32(w + kShown) != 0; }, showWait);
+    if (hidden > 0 && now.size() > 1 && s.toldWaits++ < kMostWaitsTold)
+        LOG_INFO("messages: %d more of the game's «Please wait» windows hidden - %zu of them in its list", hidden,
+                 now.size());
 }
 
 std::string utf8(const State& s, const std::string& game) { return utf8Of(widened(game, s.codePage)); }
@@ -368,30 +376,26 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     bool wait = false;
     uint32_t box = g_error || g_wait ? gameBox(wait) : 0;
     // 3.0.18-beta.4 (the tester: «все ще трапляються старі «Please wait...», на аккаунтах на які раніше не заходив»):
-    // a box of the manager's and the list's «Please wait...» at once - the card takes the box, the wait stood in its
-    // old look. Held hidden too, given back when the card is off.
-    const uint32_t waiting = box ? pleaseWait() : 0;
-    if (waiting && on && read32(waiting + kShown) && write32(waiting + kShown, 0)) {
-        if (s.waitHidden != waiting && s.told++ < 30)
-            LOG_INFO("messages: the game's «Please wait» behind another box - hidden as well");
-        s.waitHidden = waiting;
-    } else if (s.waitHidden && (!on || s.waitHidden != waiting)) {
-        if (!on && s.waitHidden == pleaseWait()) write32(s.waitHidden + kShown, 1);
-        s.waitHidden = 0;
-    }
-    if (!box && (box = pleaseWait()) != 0) {  // 3.0.11-beta.196: no box of the manager's - its «Please wait...»
-        wait = true;
-        s.text = copied(reinterpret_cast<MsgStringFn>(kMsgString)(kPleaseWaitLine));
-        s.ownWords = false;
-        s.kind = ac::Kind::Wait;
-        if (box != s.box && s.told++ < 30) LOG_INFO("messages: the game's «Please wait» window (UI window 6) - «%s»",
-                                                    s.text.c_str());
-    }
+    // the game's «Please wait...» windows hidden whatever box the card shows, given back when the card is off
+    const std::vector<uint32_t> inList = pleaseWaits();
+    if (on)
+        hideWaits(s, inList);
+    else
+        s.waits.giveBack(inList, showWait);
     if (box) {  // the game's box hidden while ours shows; back when ours is off
         if (on && read32(box + kShown) && write32(box + kShown, 0)) s.hid = true;
         else if (!on && s.hid && write32(box + kShown, 1)) s.hid = false;
     } else {
         s.hid = false;
+        if (!inList.empty()) {  // 3.0.11-beta.196: no box of the manager's - its «Please wait...»
+            box = inList.front();
+            wait = true;
+            s.text = copied(reinterpret_cast<MsgStringFn>(kMsgString)(kPleaseWaitLine));
+            s.ownWords = false;
+            s.kind = ac::Kind::Wait;
+            if (box != s.box && s.toldWaits++ < kMostWaitsTold)
+                LOG_INFO("messages: the game's «Please wait» window (UI window 6) - «%s»", s.text.c_str());
+        }
     }
     if (!on || !box || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || s.text.empty()) {
         hide(s);
@@ -551,9 +555,8 @@ void beforeGameDraw() {
     State& s = state();
     bool wait = false;
     if (!s.on) return;
-    uint32_t b = gameBox(wait);
-    if (!b) b = pleaseWait();  // 3.0.11-beta.196
-    if (b && read32(b + kShown) && write32(b + kShown, 0)) s.hid = true;
+    if (const uint32_t b = gameBox(wait); b && read32(b + kShown) && write32(b + kShown, 0)) s.hid = true;
+    hideWaits(s, pleaseWaits());  // 3.0.11-beta.196
 }
 
 void padCommand(PadCommand c) {
