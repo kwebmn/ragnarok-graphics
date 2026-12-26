@@ -57,15 +57,19 @@ double msSince(const LARGE_INTEGER& from) {
 }  // namespace
 
 // 3.0.4-beta.10: a texture of the own ground's - made as Renderer::createTexture makes the game's, its id the driver's
-uint32_t Renderer::Impl::ownTexture(int width, int height, int levels) {
+uint32_t Renderer::Impl::ownTexture(int width, int height, int levels, ID3D12Resource* made) {
     Texture t;
     t.width = width;
     t.height = height;
     t.levels = std::max(1, levels);
     t.srv = allocSrv();
-    if (t.srv == kNoSrv) return 0;
-    t.resource = createTexture2D(device, width, height, t.levels, DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_NONE,
-                                 D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
+    if (t.srv == kNoSrv) {
+        releaseCom(made);
+        return 0;
+    }
+    t.resource = made ? made
+                      : createTexture2D(device, width, height, t.levels, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                        D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
     if (!t.resource) {
         freeSrv.push_back(t.srv);
         return 0;
@@ -77,6 +81,50 @@ uint32_t Renderer::Impl::ownTexture(int width, int height, int levels) {
     nameResource(t.resource, name);
     textures.emplace(id, t);
     return id;
+}
+
+ID3D12Resource* Renderer::Impl::worldTexture(const OwnGround& g, const OwnGround::Picture& p) {
+    OwnState::GoingUp& going = ownState.going;
+    if (going.noHeap) return nullptr;
+    const D3D12_RESOURCE_DESC d = texture2D(p.width, p.height, std::max(int(p.levels.size()), 1),
+                                            DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_NONE, 1);
+    const D3D12_RESOURCE_ALLOCATION_INFO need = device->GetResourceAllocationInfo(0, 1, &d);
+    if (!need.SizeInBytes || need.SizeInBytes >= heaprow::kAlone) return nullptr;  // (~0: no such texture)
+    if (!going.row.fits(need.SizeInBytes, need.Alignment)) {
+        uint64_t toCome = 0;  // of those not up yet, nearly - in blocks as the card lays them
+        const auto add = [&toCome](const std::vector<OwnGround::Picture>& pictures, size_t from) {
+            for (size_t k = from; k < pictures.size(); ++k) {
+                uint64_t bytes = 0;
+                for (const std::vector<uint32_t>& level : pictures[k].levels) bytes += level.size() * 4;
+                toCome += (bytes + heaprow::kBlock - 1) / heaprow::kBlock * heaprow::kBlock;
+            }
+        };
+        add(g.textures, ownState.texture);
+        add(g.modelTextures, ownState.modelTexture);
+        add(g.waterPictures, ownState.waterPicture);
+        D3D12_HEAP_DESC heap{};
+        heap.SizeInBytes = heaprow::heapFor(need.SizeInBytes, toCome);
+        heap.Properties.Type = D3D12_HEAP_TYPE_DEFAULT;
+        heap.Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+        heap.Flags = D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES;
+        ID3D12Heap* made = nullptr;
+        const HRESULT hr = device->CreateHeap(&heap, __uuidof(ID3D12Heap), reinterpret_cast<void**>(&made));
+        if (FAILED(hr) || !made) {
+            LOG_INFO("own ground: %s - no piece of %.0f MB of the card's memory for its textures (0x%08lX): each with "
+                     "memory of its own", g.map.c_str(), double(heap.SizeInBytes) / 1048576.0,
+                     static_cast<unsigned long>(hr));
+            going.noHeap = true;
+            return nullptr;
+        }
+        ownHeaps.push_back(made);
+        going.row.begin(heap.SizeInBytes);
+    }
+    ID3D12Resource* r = nullptr;
+    const uint64_t at = going.row.put(need.SizeInBytes, need.Alignment);
+    if (FAILED(device->CreatePlacedResource(ownHeaps.back(), at, &d, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                            __uuidof(ID3D12Resource), reinterpret_cast<void**>(&r))))
+        return nullptr;
+    return r;
 }
 
 // Its textures let go as the game's are (retireDying, once the GPU is past them)
@@ -105,6 +153,8 @@ void Renderer::Impl::dropOwnGround() {
     if (ownState.atlasSunless && textures.count(ownState.atlasSunless)) dying.push_back(ownState.atlasSunless);
     ownState.atlasSunless = 0;  // 3.0.20-beta.50
     ownState.atlasSunlessRow = 0;
+    dyingHeaps.insert(dyingHeaps.end(), ownHeaps.begin(), ownHeaps.end());  // 3.0.27-beta.70: after its textures
+    ownHeaps.clear();
     ownState.serial = 0;
     ownState.ids.clear();
     ownState.atlas = 0;
@@ -164,11 +214,12 @@ bool Renderer::Impl::nearRingDrawn() const {
 
 // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): the map's models left out as a field's painted copy of the town beside it
 // (OwnGround::leftOutOwn) told while the ring is drawn - the game's own of them hidden then - and none when it is not:
-// the copy back where no town is drawn past the seam
+// the copy back where no town is drawn past the seam. 3.0.27-beta.70 (F173; TestHD 26.12: a second after Prontera's
+// gate its field had no gate at all): and till the town's own models are up - the ring's ground is drawn before them
 void Renderer::Impl::tellLeftOut() {
     if (!leftOutSink) return;
     const OwnGround* g = mapWorld.ownGround();
-    const uint32_t now = g && !g->leftOutOwn.empty() && nearRingDrawn() ? g->serial : 0;
+    const uint32_t now = g && !g->leftOutOwn.empty() && ownState.up && nearRingDrawn() ? g->serial : 0;
     if (now == leftOutTold) return;
     leftOutTold = now;
     if (now) leftOutSink(leftOutContext, g->map, g->leftOutOwn.data(), g->leftOutOwn.size() / 9);
@@ -329,14 +380,54 @@ bool Renderer::Impl::prepareOwnGround() {
         o.modelsTurn = own_models::NotingTurn{};  // 3.0.4-beta.34: the map's own, from its first
     }
     if (o.refused) return false;  // 3.0.18-beta.204
+    takePutTime();
     return o.up || putUpWorld(*g);
+}
+
+// 3.0.27-beta.70 (F173): this picture's time for the pieces that go up onto the card, by how the one before it went -
+// asked once a picture, at the same place of each
+void Renderer::Impl::takePutTime() {
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    const double perMs = 1000.0 / double(std::max<LONGLONG>(frequency.QuadPart, 1));
+    const LONGLONG work = cpuTicks - fenceTicks - putTicks;
+    double last = 0.0, worked = 0.0;
+    if (putMarkAt && work >= putMarkWork) {  // (the counters begin anew every 30 s)
+        last = double(now.QuadPart - putMarkAt) * perMs;
+        worked = double(work - putMarkWork) * perMs;
+    }
+    putMarkAt = now.QuadPart;
+    putMarkWork = work;
+    putMost = putup::mostMs(mapPictures, last, worked);
+}
+
+// 3.0.27-beta.70 (F173): while a map loads the renderer mostly waits for the game's next message - the new world goes
+// up meanwhile, once a loading picture has taken it from its reader (prepareOwnGround)
+bool Renderer::Impl::idleWork() const {
+    return !mapPictures && ownState.serial && !ownState.up && !ownState.refused && !lost;
+}
+
+int Renderer::Impl::idle() {
+    constexpr int kLater = 5;  // nothing could go up now: the list full of the game's own, the looks' thread behind
+    const OwnGround* g = mapWorld.ownGround();
+    if (!idleWork() || !g || g->serial != ownState.serial) return kLater;
+    const bool shared = open;  // the game's textures or half a picture in the list: into the room it has left
+    if (!begin()) return kLater;
+    workLater(putup::kIdleMs / 2.0);  // the looks' thread its work, what it made taken
+    const uint64_t bytes = ownState.going.bytes;
+    putMost = putup::kIdleMs;
+    putUpWorld(*g, true, shared ? 1 : 0);
+    if (!shared) submit();
+    return ownState.up || ownState.going.bytes != bytes ? 0 : kLater;
 }
 
 // 3.0.27-beta.69 (F169): the new map's own world onto the card, as much of it a picture as core/put_up says: its
 // ground's pictures and lightmaps, its ground's vertices where the card draws it (until now they went up while the
 // processor drew it) - shown from then on -, its models' pictures, its water's. True: shown this picture
-bool Renderer::Impl::putUpWorld(const OwnGround& g) {
+bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
     OwnState& o = ownState;
+    CpuTime putting(putTicks);
     enum class What { Ground, Lights, Vertices, Models, Water, Nothing };
     // the next level of `pictures` there is anything of, its bytes in the upload buffer; false: all up
     const auto due = [](const std::vector<OwnGround::Picture>& pictures, size_t& index, size_t& level,
@@ -355,7 +446,12 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g) {
     const auto putLevel = [&](const std::vector<OwnGround::Picture>& pictures, std::vector<uint32_t>& ids,
                               size_t& index, size_t& level) {
         const OwnGround::Picture& p = pictures[index];
-        if (level == 0) ids[index] = ownTexture(p.width, p.height, int(p.levels.size()));
+        if (level == 0) {
+            LARGE_INTEGER from;
+            QueryPerformanceCounter(&from);
+            ids[index] = ownTexture(p.width, p.height, int(p.levels.size()), worldTexture(g, p));
+            o.going.making += msSince(from);
+        }
         if (!ids[index]) {
             ++index;
             return false;
@@ -376,7 +472,10 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g) {
     };
     const uint64_t lights = g.atlas.argb.empty() ? 0 : uint64_t(std::max(g.atlas.height, 0));
     putup::Now now;
-    now.seen = mapPictures > 1;
+    now.first = mapPictures == 1;
+    now.most = putMost;
+    now.inList = inList;
+    const uint64_t before = o.going.bytes;
     LARGE_INTEGER began;
     QueryPerformanceCounter(&began);
     while (!o.up) {
@@ -410,6 +509,11 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g) {
             break;
         }
         now.room = slots[slot].size - std::min(slots[slot].used, slots[slot].size);
+        const size_t level = what == What::Ground   ? o.level  // a picture's looks are its whole's
+                             : what == What::Models ? o.modelLevel
+                             : what == What::Water  ? o.waterPictureLevel
+                                                    : 1;
+        now.behind = level == 0 && !laterLooks.takes(size_t(bytes));
         const putup::Go go = putup::next(now, bytes);
         if (go == putup::Go::Stop) break;
         if (go == putup::Go::AnotherList) {
@@ -446,17 +550,25 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g) {
         now.ms = msSince(began);
     }
     o.uploads.reset();
-    ++o.going.pictures;
-    o.going.loading += now.seen ? 0 : 1;
+    putMost = std::max(putMost - now.ms, 0.0);  // what is left of it the sun's light's (sunShadowsReady)
     o.going.ms += now.ms;
-    o.going.most = std::max(o.going.most, now.ms);
+    if (pause) {
+        ++o.going.pauses;
+        o.going.pausesMs += now.ms;
+        o.going.pausesBytes += o.going.bytes - before;
+    } else {
+        ++o.going.pictures;
+        o.going.most = std::max(o.going.most, now.ms);
+    }
     if (o.up) {
         LOG_INFO("own ground: %s's models' and water's pictures up", g.map.c_str());
-        LOG_INFO("own ground: %s's world on the card %llu ms after it was read - %.0f MB in %d picture(s) (%d of them "
-                 "before the map was seen, %d lists more), %.1f ms of the renderer's, %.1f at most a picture",
+        LOG_INFO("own ground: %s's world on the card %llu ms after it was read - %.0f MB in %d picture(s) (%d lists "
+                 "more), %.1f ms of the renderer's, %.1f of them making its textures (%zu heaps), %.1f at most a "
+                 "picture; %.0f MB of it while the map loaded, in %d pause(s), %.1f ms",
                  g.map.c_str(), static_cast<unsigned long long>(GetTickCount64() - o.going.from),
-                 double(o.going.bytes) / 1048576.0, o.going.pictures, o.going.loading, o.going.lists, o.going.ms,
-                 o.going.most);
+                 double(o.going.bytes) / 1048576.0, o.going.pictures, o.going.lists, o.going.ms, o.going.making,
+                 ownHeaps.size(), o.going.most, double(o.going.pausesBytes) / 1048576.0, o.going.pauses,
+                 o.going.pausesMs);
         mapWorld.ownPicturesUp();  // the renderer has them all: their memory back
     }
     return o.groundUp;

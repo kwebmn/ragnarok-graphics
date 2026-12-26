@@ -52,6 +52,8 @@ TEST(upload_later_lets_go_and_holds_so_much) {
     int kept = 0;
     for (uint32_t t = 10; t < 20; ++t) kept += q.push(wholeOf(t, side, side), big.data(), false) ? 1 : 0;
     CHECK(kept == int(uploadlater::kMostBytes / (size_t(side) * side * 4)) && q.bytes() <= uploadlater::kMostBytes);
+    CHECK(!q.takes(4));  // 3.0.27-beta.70: asked before a push
+    CHECK(q.take(j) && q.takes(size_t(side) * side * 4) && !q.takes(size_t(side) * side * 4 + 4));
 }
 
 // 3.0.20-beta.36 (the owner's «6,7,8,9», 9 - the frame's work on more threads): a job carries its upload's serial - what

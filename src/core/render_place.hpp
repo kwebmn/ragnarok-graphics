@@ -19,6 +19,7 @@ enum Step : uint32_t {  // within a frame's record and its present (gpu/device.c
     kCompose,     // the present: the picture put together (the world's end, the glow, the interface)
     kShow,        // the present: the swap chain's
     kDlssStart,   // 3.0.25-beta.20: a map waiting for DLSS's start in the background (host/main.cpp holdMapForDlss)
+    kWorldUp,     // 3.0.27-beta.70: between messages - a new map's world put up onto the card while the map loads
 };
 const char* stepName(uint32_t step);  // "" for kNone and unknown ones
 

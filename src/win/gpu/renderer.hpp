@@ -211,6 +211,11 @@ public:
     // 3.0.27-beta.69 (F168; core/next_map): the map the player walks to, "" none - Direct3D 12's 64-bit renderer reads
     // its world before they come there
     void expectMap(const std::string& map);
+    // 3.0.27-beta.70 (F173): uaro-render64.exe's loop, with no message of the driver's there: whether there is a new
+    // map's world to put up onto the card meanwhile; a little of it (some 2 ms) - how many ms to wait for a message
+    // before the next of it
+    bool idleWork() const;
+    int idle();
     // 0.25: the game's folder - its data and DATA.INI (the driver's own renderer; uaro-render64.exe has it at start).
     void setGameDir(const std::string& dir);
     // 3.0.25-beta.3 (the trodden paths, [effects] trodden_paths / trodden_grass): the map's warps' cells (x east, y

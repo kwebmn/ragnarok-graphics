@@ -57,6 +57,7 @@ public:
     void drop(uint32_t texture);
     size_t size() const { return jobs_.size(); }
     size_t bytes() const { return bytes_; }
+    bool takes(size_t bytes) const { return bytes_ + bytes <= kMostBytes; }  // push() of so many now
 
 private:
     std::deque<Job> jobs_;

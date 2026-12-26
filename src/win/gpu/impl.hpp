@@ -64,6 +64,7 @@
 #include "core/weather.hpp"
 #include "core/torch.hpp"
 #include "core/effect_clock.hpp"
+#include "core/heap_row.hpp"
 #include "win/gpu/thread_run.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/frame_pacer.hpp"
@@ -85,6 +86,7 @@ D3D12_GRAPHICS_PIPELINE_STATE_DESC fullScreenPipeline(ID3D12RootSignature* root,
 // 2.4.3: the resource's name for the log of a lost device (DRED names the allocation a page fault hit).
 void nameResource(ID3D12Resource* r, const char* name);
 
+D3D12_RESOURCE_DESC texture2D(int w, int h, int levels, DXGI_FORMAT format, D3D12_RESOURCE_FLAGS flags, UINT samples);
 // A committed 2D texture in the default heap (device.cpp); null when it cannot be made.
 ID3D12Resource* createTexture2D(ID3D12Device* device, int w, int h, int levels, DXGI_FORMAT format,
                                 D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, const D3D12_CLEAR_VALUE* clear,
@@ -994,6 +996,13 @@ struct Renderer::Impl {
     // 2.1.1: where a frame's time goes besides the drawing - waiting for the card (a slot's fence), the frame limit's
     // wait, the swap chain's present - for the log next to cpuTicks (the game's own wait is the bridge's, remote.cpp)
     LONGLONG fenceTicks = 0, pacerTicks = 0, swapTicks = 0;
+    // 3.0.27-beta.70 (F173): of cpuTicks the own world's pieces put up onto the card; the marks at the picture before's
+    // turn for them, and the time this one has left (core/put_up mostMs)
+    LONGLONG putTicks = 0, putMarkAt = 0, putMarkWork = 0;
+    double putMost = 0.0;
+    void takePutTime();
+    bool idleWork() const;  // a new map's world waits to go up, the map not seen yet
+    int idle();  // a little of it, the renderer's loop without a message: ms to wait for one before the next of it
     LONGLONG reflexTicks = 0;  // 2.5.26: Reflex's sleep after the present (Upscaler::afterPresent)
     // 3.0.19-beta.22 (R-8HBYXU «всеравно тормозит»: the drawing 11.8 ms a frame in the 3D view, no parts known): the
     // processor's time of the passes that read the game's draws or make the own world's, for the log next to cpuTicks
@@ -1826,8 +1835,15 @@ struct Renderer::Impl {
         bool refused = false;       // 3.0.18-beta.204: a picture of it not made on the card - the game's ground
         struct GoingUp {  // 3.0.27-beta.69 (F169): how it went up onto the card (putUpWorld), for the log
             ULONGLONG from = 0;
-            int pictures = 0, loading = 0, lists = 0;  // the loading picture's of them; lists begun anew in them
-            double ms = 0.0, most = 0.0;               // the renderer's time, a picture's most
+            int pictures = 0, lists = 0;  // the pictures it took, the lists begun anew in them
+            double ms = 0.0, most = 0.0;  // the renderer's time, a picture's most
+            // 3.0.27-beta.70 (F173): the pauses of the map's load it went up in, their time and bytes; what of all the
+            // time was the making of its textures
+            int pauses = 0;
+            double pausesMs = 0.0, making = 0.0;
+            uint64_t pausesBytes = 0;
+            heaprow::Row row;     // its textures in the last of ownHeaps
+            bool noHeap = false;  // the system gave none: the rest with memory of their own
             uint64_t bytes = 0;
         };
         GoingUp going;
@@ -2047,10 +2063,16 @@ struct Renderer::Impl {
     // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, the 3D view outdoors - its ground read for the near ring
     bool nearOnlyWanted() const;
     bool ownAnyWanted() const { return ownGroundWanted() || ownWallsWanted() || nearOnlyWanted(); }
-    uint32_t ownTexture(int width, int height, int levels);
+    uint32_t ownTexture(int width, int height, int levels, ID3D12Resource* made = nullptr);
+    // 3.0.27-beta.70 (F173): a texture of the map's world in a heap of the card's memory after the one before it
+    // (core/heap_row); null: none there - its memory its own, as the game's textures have it
+    ID3D12Resource* worldTexture(const OwnGround& g, const OwnGround::Picture& p);
+    std::vector<ID3D12Heap*> ownHeaps, dyingHeaps;  // the present world's; let go with its textures (retireDying)
     void dropOwnGround();
     bool prepareOwnGround();  // its textures made and put up, a few a frame; true: drawn this picture
-    bool putUpWorld(const OwnGround& g);  // 3.0.27-beta.69: them and its vertices, a picture's share (core/put_up)
+    // 3.0.27-beta.69: them and its vertices, a picture's share (core/put_up); .70: `pause` - a pause's of the map's
+    // load, `inList` pieces in the list already
+    bool putUpWorld(const OwnGround& g, bool pause = false, int inList = 0);
     // 3.0.24-beta.61 (the near ring): whether the own ground draws the neighbours' real ground past the map this
     // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
     bool nearRingDrawn() const;

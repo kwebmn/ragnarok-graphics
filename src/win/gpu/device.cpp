@@ -124,11 +124,7 @@ void nameResource(ID3D12Resource* r, const char* name) {
     if (MultiByteToWideChar(CP_UTF8, 0, name, -1, w, 128) > 0) r->SetName(w);
 }
 
-ID3D12Resource* createTexture2D(ID3D12Device* device, int w, int h, int levels, DXGI_FORMAT format,
-                                D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, const D3D12_CLEAR_VALUE* clear,
-                                UINT samples) {
-    D3D12_HEAP_PROPERTIES heap{};
-    heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+D3D12_RESOURCE_DESC texture2D(int w, int h, int levels, DXGI_FORMAT format, D3D12_RESOURCE_FLAGS flags, UINT samples) {
     D3D12_RESOURCE_DESC d{};
     d.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
     d.Width = UINT64(w);
@@ -139,6 +135,15 @@ ID3D12Resource* createTexture2D(ID3D12Device* device, int w, int h, int levels, 
     d.SampleDesc.Count = samples;
     d.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
     d.Flags = flags;
+    return d;
+}
+
+ID3D12Resource* createTexture2D(ID3D12Device* device, int w, int h, int levels, DXGI_FORMAT format,
+                                D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state, const D3D12_CLEAR_VALUE* clear,
+                                UINT samples) {
+    D3D12_HEAP_PROPERTIES heap{};
+    heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+    const D3D12_RESOURCE_DESC d = texture2D(w, h, levels, format, flags, samples);
     ID3D12Resource* r = nullptr;
     if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, state, clear,
                                                __uuidof(ID3D12Resource), reinterpret_cast<void**>(&r))))
@@ -450,7 +455,7 @@ void Renderer::Impl::noteGpuFrame() {
         laterQueued = laterDone = laterAtOnce = 0;
         laterMostMs = 0;
     }
-    cpuTicks = fenceTicks = pacerTicks = swapTicks = reflexTicks = 0;
+    cpuTicks = fenceTicks = pacerTicks = swapTicks = reflexTicks = putTicks = 0;
     runCycles = runTsc = 0;              // 3.0.19-beta.52
     recentSwapMark = recentCpuMark = 0;  // 3.0.19-beta.8
     tellGameModels();  // 3.0.20-beta.3
@@ -2210,6 +2215,10 @@ void Renderer::Impl::destroy() {
         releaseCom(s.upload);
         releaseCom(s.allocator);
     }
+    for (std::vector<ID3D12Heap*>* heaps : {&ownHeaps, &dyingHeaps}) {  // 3.0.27-beta.70: no texture in them any more
+        for (ID3D12Heap* h : *heaps) h->Release();
+        heaps->clear();
+    }
     releaseCom(list1);
     releaseCom(list2);  // 1.9.4
     crumbsMapped = nullptr;
@@ -2548,6 +2557,17 @@ void Renderer::expectMap(const std::string& map) {
     if (remix_ || d3d11_) return;  // no ring there
     if (remote_) return remote_->expectMap(map);
     impl_->nextMap = map;  // expectNextMap, at the next picture
+}
+
+bool Renderer::idleWork() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->idleWork(); }
+
+int Renderer::idle() {
+    if (!idleWork()) return 0;
+    Impl::CpuTime cpu(impl_->cpuTicks);
+    renderplace::step(renderplace::kWorldUp);
+    const int wait = impl_->idle();
+    renderplace::step(renderplace::kNone);
+    return wait;
 }
 
 void Renderer::setShaderCache(const std::string& file, const std::string& other) {
@@ -3205,6 +3225,8 @@ void Renderer::Impl::retireDying() {
         textures.erase(it);
     }
     dying.clear();
+    for (ID3D12Heap* h : dyingHeaps) s.garbage.push_back(h);  // 3.0.27-beta.70: after the textures in them
+    dyingHeaps.clear();
 }
 
 void Renderer::execute(const FrameRecord& record) {
