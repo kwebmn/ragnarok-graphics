@@ -26,7 +26,7 @@ struct Blade {
 };
 
 // 3.0.27-beta.80 (F194): a variant's heads - its petals' reach in pixels (a card's 256 are 1.3-1.9 units across, the
-// character is 7 tall: 0.14-0.2 of a unit wide), how far down from the top the blade that bears it ends, its petals
+// character is 7 tall: 0.15-0.21 of a unit wide), how far down from the top the blade that bears it ends, its petals
 struct Bloom {
     float reach, down;
     int petals;

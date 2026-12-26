@@ -8,6 +8,40 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.80 (F194): a flower's head of its own size, a layer over the cards' blades
+        {"flowers_27b80", "3.0.27-beta.80", "effects.flowers",
+         {"Flowers can be seen in the 3D view's grass again",
+          "У 3D-режимі в траві знову видно квіти",
+          "В 3D-режиме в траве снова видны цветы"},
+         {"In the 3D view look round a meadow, for example by Prontera or Payon. Small flowers should stand in the "
+          "grass in patches, seen from the usual camera too: yellow, white and violet by Prontera, red and orange by "
+          "Payon, pink in Amatsu; none in winter. Since the end of November they were too small to be seen. A problem "
+          "- when they are too big, too many or blink as you walk.",
+          "У 3D-режимі огляньте луку, наприклад біля Пронтери чи Пайона. У траві острівцями мають стояти невеликі "
+          "квіти, помітні й зі звичайної камери: біля Пронтери жовті, білі й фіолетові, біля Пайона червоні й "
+          "помаранчеві, в Амацу рожеві; взимку їх немає. З кінця листопада вони були такі дрібні, що їх не було "
+          "видно. Проблема — коли квіти завеликі, їх забагато або вони блимають під час ходи.",
+          "В 3D-режиме осмотрите луг, например у Пронтеры или Пайона. В траве островками должны стоять небольшие "
+          "цветы, заметные и с обычной камеры: у Пронтеры жёлтые, белые и фиолетовые, у Пайона красные и оранжевые, в "
+          "Аматсу розовые; зимой их нет. С конца ноября они были так мелки, что их не было видно. Проблема — когда "
+          "цветы слишком крупные, их слишком много или они мигают при ходьбе."}},
+        // 3.0.27-beta.80 (F191, F192): the game's second «Please wait» and the size corner over the loading picture
+        {"way_in_27b80", "3.0.27-beta.80", "interface.messages",
+         {"Nothing extra on the way into the game and on the loading picture",
+          "Нічого зайвого під час входу в гру та на екрані завантаження",
+          "Ничего лишнего при входе в игру и на экране загрузки"},
+         {"Choose a character and enter: the screen should darken with one «Please wait» in the new look, without the "
+          "game's old white window beside it. Then click a portal and, while the character walks there, rest the "
+          "pointer on a panel, for example the character's: the loading picture should come without the little corner "
+          "one sizes the panel by. A problem - when either is seen.",
+          "Виберіть персонажа й увійдіть: екран має темніти з одним «Please wait» у новому вигляді, без старого "
+          "білого вікна гри поруч. Потім клацніть портал і, поки персонаж іде, наведіть вказівник на якусь панель, "
+          "наприклад персонажа: на екрані завантаження не має лишатися кутик, за який змінюють розмір панелі. "
+          "Проблема — коли видно одне чи друге.",
+          "Выберите персонажа и войдите: экран должен темнеть с одним «Please wait» в новом виде, без старого белого "
+          "окна игры рядом. Затем щёлкните по порталу и, пока персонаж идёт, наведите указатель на какую-нибудь "
+          "панель, например персонажа: на экране загрузки не должен оставаться уголок, за который меняют размер "
+          "панели. Проблема — когда видно одно или другое."}},
         // 3.0.27-beta.79 (F189): the loading picture under the last map's interface
         {"loading_alone_27b79", "3.0.27-beta.79", "interface.loading_bar",
          {"The loading picture comes without the last map's windows",
@@ -38,20 +72,6 @@ const std::vector<Check>& all() {
           "В 3D-режиме перейдите из одного города в другой, например из Альберты в Альдебаран, и осмотритесь. Трава "
           "должна стоять только на своей земле. До сих пор часть её оставалась на высотах прошлой карты: кустики "
           "висели в воздухе, полосы лежали поверх мостовой и не исчезали. Проблема — когда видите такую траву."}},
-        // 3.0.27-beta.79 (F190): the autumn's yellowing stood in the flowers' palette's place since 3.0.25-beta.7
-        {"flowers_27b79", "3.0.27-beta.79", "effects.flowers",
-         {"In the 3D view the flowers have their region's colours again",
-          "У 3D-режимі квіти знову кольорів свого краю",
-          "В 3D-режиме цветы снова в цветах своего края"},
-         {"In the 3D view look for flowers in the grass; they grow in patches, not everywhere, and not in winter. "
-          "Round Payon they should be red and orange, in Amatsu pink, on Prontera's meadows yellow, white and violet. "
-          "For a while they were a meadow's on every map.",
-          "У 3D-режимі пошукайте квіти в траві: вони ростуть острівцями, не всюди, а взимку їх немає. Біля Пайона "
-          "вони мають бути червоними й помаранчевими, в Амацу — рожевими, на луках Пронтери — жовтими, білими й "
-          "фіолетовими. Певний час вони були луговими на всіх картах.",
-          "В 3D-режиме поищите цветы в траве: они растут островками, не везде, а зимой их нет. У Пайона они должны "
-          "быть красными и оранжевыми, в Аматсу — розовыми, на лугах Пронтеры — жёлтыми, белыми и фиолетовыми. "
-          "Некоторое время они были луговыми на всех картах."}},
         // 3.0.27-beta.78 (F183, F184): the shadows' parts and the loading picture made ready ahead
         {"map_change_27b78", "3.0.27-beta.78", "view3d.shadows",
          {"A new map comes without a jerk, its shadows at once",
