@@ -2976,8 +2976,10 @@ float4 smoke_ps(PsIn i) : SV_Target { return smokeShade(i); }
 // light shimmering as through moving leaves. The noise lies in the world at the pixel's place on the beam (its depth:
 // i.pos.w), so the tube's sides show one pattern as the camera turns. r0-r11 the camera backwards, f0-farZ the
 // projection, twinH the time, footprint the brightness (1 = 100 %).
-float4 rayShade(PsIn i) {
-    float4 c = shade(i);
+// 3.0.27-beta.77 (F187): how bright, apart from the picture - with both in one function FXC failed inside at every
+// level but none ("argument pulled into unrelated predicate"), so that ray_glow_ps, the players' own with the glow
+// on, had twice the instructions (5380 to ray_ps's 2666)
+float rayLight(PsIn i) {
     float v = saturate(i.uv0.y), u = saturate(i.uv0.x);
     float ends = smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.62, 1.0, v));
     float across = 0.55 + 0.45 * sin(u * 3.14159);
@@ -2988,11 +2990,14 @@ float4 rayShade(PsIn i) {
     float t = twinH;
     float leaves = fbm4(float2(w.x * 0.07 + t * 0.06, w.z * 0.07 - t * 0.045) + float2(w.y * 0.015, w.y * -0.01));
     float shimmer = 0.5 + 1.0 * smoothstep(0.3, 0.78, leaves);
-    c.rgb *= ends * across * shimmer * footprint;
-    return c;
+    return ends * across * shimmer * footprint;
 }
 
-float4 ray_ps(PsIn i) : SV_Target { return rayShade(i); }
+float4 ray_ps(PsIn i) : SV_Target {
+    float4 c = shade(i);
+    c.rgb *= rayLight(i);
+    return c;
+}
 
 // 0.31, lava (draw.cpp): a cell of it - the game's own picture in the map's light, drifting slowly as a crust over a
 // glowing flow: the cracks between its plates glow and pulse, the crust is darker; the glow is its own (the map's
@@ -6271,9 +6276,10 @@ GlowOut lava_glow_ps(PsIn i) {
     return o;
 }
 
-GlowOut ray_glow_ps(PsIn i) {  // 0.39.2: a beam is light - its glow its colour (the choice made FXC fail inside)
+GlowOut ray_glow_ps(PsIn i) {  // 0.39.2: a beam is light - its glow its colour
     GlowOut o;
-    o.c = rayShade(i);
+    o.c = shade(i);
+    o.c.rgb *= rayLight(i);
     o.g = o.c;
     return o;
 }
