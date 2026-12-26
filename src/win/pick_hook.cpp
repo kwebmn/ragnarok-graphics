@@ -91,7 +91,7 @@ void noteMiss(uint32_t mode) {
 unsigned char pickWhere(uint32_t mode, int* x, int* y) {
     const auto original = reinterpret_cast<PickFn>(uintptr_t(kPick));
     ++g_picks;
-    if (!g_on || g_trust.off()) return original(mode, x, y);
+    if (!g_on) return original(mode, x, y);
     const uint32_t world = at(mode + kWorld), view = at(mode + kView), camera = at(kCamera);
     const uint32_t ground = world && view && camera ? groundOf(world) : 0;
     if (!ground) return original(mode, x, y);
@@ -99,8 +99,10 @@ unsigned char pickWhere(uint32_t mode, int* x, int* y) {
     if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || size <= 0 || !at(ground + kCells)) return original(mode, x, y);
     // Another map - 3.0.2-beta.15: or the same one entered again, its ground in the same memory
     if (g_trust.on(pick::mapKey(ground, at(ground + kCells), w, h, mapStarts()))) g_ours = g_theirs = 0;
-    if (g_trust.settling()) return 0;  // 3.0.2-beta.13: the game's own answer is none then, at 7.6 ms a time
-    const bool checking = g_trust.check();
+    const pick::Trust::Ask ask = g_trust.ask();
+    if (ask == pick::Trust::Ask::Nobody) return 0;  // 3.0.2-beta.13: the game's own is none then, at 7.6 ms a time
+    if (ask == pick::Trust::Ask::Game) return original(mode, x, y);
+    const bool checking = ask == pick::Trust::Ask::Both;
     const int64_t start = checking ? ticks() : 0;
     float ray[6] = {};
     reinterpret_cast<RayFn>(uintptr_t(kRay))(camera, int(at(kMouseX)), int(at(kMouseY)), view + 0x7C, view + 0xC4,
@@ -117,38 +119,41 @@ unsigned char pickWhere(uint32_t mode, int* x, int* y) {
         }
         return hit ? 1 : 0;
     }
-    // Checked: the game's own answer is the one used.
+    // Checked. 3.0.27-beta.69: the walk's answer is the one used where it is the same or the better one
     const int64_t middle = ticks();
     int gx = *x, gy = *y;
     const bool theirs = original(mode, &gx, &gy) != 0;
     const int64_t ended = ticks();
     ++g_checked;
     g_theirsAll += ended - middle;
-    bool same = theirs == hit;
-    if (same && hit && (gx != cx || gy != cy))  // two cells at the same distance: the ray at their shared edge
-        same = pick::sameDistance(cell(ground, ray, gx, gy), distance);
+    const float their = theirs ? cell(ground, ray, gx, gy) : pick::kNone;
+    const pick::Verdict verdict = pick::compare(hit, distance, theirs, their);
+    const bool right = verdict != pick::Verdict::Differ;
     if (!g_trust.trusted()) {  // the map's first checks: both timed
         g_ours += middle - start;
         g_theirs += ended - middle;
     }
-    if (g_trust.result(same)) {
+    if (g_trust.result(right)) {
         if (!g_freq.QuadPart) QueryPerformanceFrequency(&g_freq);
         const double n = pick::Trust::kAgree * double(g_freq.QuadPart) / 1000.0;
         LOG_INFO("pick: the cell under the mouse found the fast way on this map (%dx%d cells) - %.3f ms a time, the "
                  "game's own %.3f ms", w, h, double(g_ours) / n, double(g_theirs) / n);
         g_ours = g_theirs = 0;
-    } else if (!same) {
-        const float their = theirs ? cell(ground, ray, gx, gy) : pick::kNone;
+    }
+    static int better = 0;  // told three times a run
+    if (!right || (verdict == pick::Verdict::OursBetter && better++ < 3)) {
+        const char* next = right ? "the fast one kept, the better of the two"
+                           : g_trust.off() ? "the game's own cell under the mouse from now on" : "checked anew";
         LOG_INFO("pick: %s - the fast one was %s (%d, %d) at %.1f, the game's %s (%d, %d) at %.1f on a map of %dx%d "
-                 "cells", g_trust.off() ? "the game's own cell under the mouse from now on" : "checked anew",
-                 hit ? "at" : "none", cx, cy, double(hit ? distance : 0.0f), theirs ? "at" : "none", gx, gy,
-                 double(theirs ? their : 0.0f), w, h);
+                 "cells", next, hit ? "at" : "none", cx, cy, double(hit ? distance : 0.0f), theirs ? "at" : "none",
+                 gx, gy, double(theirs ? their : 0.0f), w, h);
     }
-    if (theirs) {
-        *x = gx;
-        *y = gy;
+    if (right ? hit : theirs) {
+        *x = right ? cx : gx;
+        *y = right ? cy : gy;
+        return 1;
     }
-    return theirs ? 1 : 0;
+    return 0;
 }
 
 // The game's pick (its one call goes here): the cell found kept for lastPick
