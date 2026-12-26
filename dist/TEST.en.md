@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.71 — what's new · 2026-12-26
+
+- 3D view: when you walk through a portal, the next map's surroundings and the painted horizon stand there from the first pictures. The beta before was to put them up during the map's load already, but that part of it did not work.
+- 3D view: in winter and on holidays a town entered through its gate puts its surroundings and garlands up once. They used to be gathered anew some two seconds later (`prt_fild08` → `prontera`).
+- The log now tells what a frame is made of on the graphics card and where the time of DLSS's start goes. A report from a slow computer shows at once what should be made cheaper.
+
 # uaRO Graphics 3.0.27-beta.70 — what's new · 2026-12-26
 
 - 3D view: a town's gate and houses stay where they are as you walk out of the town into the field. They used to be gone for a second (`prontera` → `prt_fild08`).
