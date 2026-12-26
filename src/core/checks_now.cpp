@@ -8,6 +8,54 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.77 (F186): the figure of the game's sprites in place of a part of a screenshot
+        {"char_figures_27b77", "3.0.27-beta.77", "interface.portraits",
+         {"The characters' window shows each character whole",
+          "У виборі персонажа кожного видно повністю",
+          "В выборе персонажа каждый виден целиком"},
+         {"Esc, «Character select». Each card has its character standing whole, as it is now: its class, hair, "
+          "headgear, the colour of its clothes, its Peco, falcon or cart - also one never played on this computer. "
+          "Until now there was a piece of a screenshot taken while you played, and in the 3D view it could show an "
+          "empty place. Turn the cards with the wheel. Compare with Alt+Q, «Equipment»: the same figure. Off - the "
+          "head alone.",
+          "Esc, «Вибір персонажа». На кожній картці персонаж стоїть повністю, яким він є зараз: клас, зачіска, шапки, "
+          "колір одягу, Пеко, сокіл чи візок — і той, за якого на цьому комп'ютері ще не грали. Досі там був шматок "
+          "знімка екрана, зробленого під час гри, і в 3D-режимі на ньому могло бути порожнє місце. Погортайте картки "
+          "коліщатком. Порівняйте з Alt+Q, «Спорядження»: фігура та сама. Вимкнено — лише голова.",
+          "Esc, «Выбор персонажа». На каждой карточке персонаж стоит целиком, каким он есть сейчас: класс, причёска, "
+          "шапки, цвет одежды, Пеко, сокол или тележка — и тот, за кого на этом компьютере ещё не играли. До сих пор "
+          "там был кусок снимка экрана, сделанного во время игры, и в 3D-режиме на нём могло быть пустое место. "
+          "Полистайте карточки колесом. Сравните с Alt+Q, «Снаряжение»: фигура та же. Выключено — только голова."}},
+        // 3.0.27-beta.77 (F185): one rule of what the ground needs read again (core/map_wishes)
+        {"switches_now_27b77", "3.0.27-beta.77", "view3d.near_maps",
+         {"The neighbouring maps go and come at once with their switch",
+          "Сусідні карти зникають і з'являються одразу за перемикачем",
+          "Соседние карты исчезают и появляются сразу за переключателем"},
+         {"The 3D view by the edge of a field, looking over it. Alt+O → «3D view» → «Sky and horizon»: switch "
+          "«Neighbouring maps up close» off, and in a second or two the next map goes away; on, and it is there "
+          "again. The other switches of the ground, the walls and the far lands («In detail») work at once now too; "
+          "they used to wait for the next map.",
+          "3D-режим на краю поля, погляд за його межу. Alt+O → «3D-режим» → «Небо й обрій»: вимкніть «Сусідні карти "
+          "поруч», і за секунду-дві сусідня карта зникне; увімкніть — вона знову на місці. Решта перемикачів землі, "
+          "стін і далеких країв («Детально») тепер теж діє одразу, а раніше чекала на наступну карту.",
+          "3D-режим на краю поля, взгляд за его границу. Alt+O → «3D-режим» → «Небо и горизонт»: выключите «Соседние "
+          "карты рядом», и через секунду-две соседняя карта исчезнет; включите — она снова на месте. Остальные "
+          "переключатели земли, стен и далёких земель («Подробно») теперь тоже действуют сразу, а раньше ждали "
+          "следующей карты."}},
+        // 3.0.27-beta.77 (F182): the shaders come ready with the update (core/shader_cache)
+        {"ready_shaders_27b77", "3.0.27-beta.77", "",
+         {"The first start after an update without «Compiling shaders»",
+          "Перший запуск після оновлення без «Збираємо шейдери»",
+          "Первый запуск после обновления без «Собираем шейдеры»"},
+         {"After an update the first start used to stand at «Compiling shaders: 1 of 89» - for half of the players "
+          "about a minute or more. Now the shaders come ready with the update. Look at the next update: its first "
+          "start should be as quick as any other.",
+          "Після оновлення перший запуск стояв на «Збираємо шейдери: 1 з 89» — у половини гравців близько хвилини й "
+          "довше. Тепер шейдери приходять готовими разом з оновленням. Погляньте під час наступного оновлення: його "
+          "перший запуск має бути таким самим швидким, як звичайний.",
+          "После обновления первый запуск стоял на «Собираем шейдеры: 1 из 89» — у половины игроков около минуты и "
+          "дольше. Теперь шейдеры приходят готовыми вместе с обновлением. Посмотрите при следующем обновлении: его "
+          "первый запуск должен быть таким же быстрым, как обычный."}},
         // 3.0.27-beta.76 (F181): from map to map only the changed skill levels go into the registry
         {"skill_levels_27b76", "3.0.27-beta.76", "",
          {"The level chosen for a skill stays: another map, another login",
