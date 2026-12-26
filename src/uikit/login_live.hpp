@@ -24,7 +24,8 @@ struct Model {
     Rml::String ground = "#00000000", title, subtitle, accountWord, passwordWord, account, secret, remember,
                 addShelf, enter, exit, link, forgot, shelf, error, errorCls = "err", errorAction, note, siteOffer,
                 siteChip, siteOut, dropSrc, eyeSrc;
-    bool accountFocus = false, passwordFocus = false, accountCaret = false, passwordCaret = false;
+    bool accountFocus = false, passwordFocus = false, caret = false;
+    int caretAt = -1, caretFrom = -1;
     bool accountBad = false, passwordBad = false, accountHot = false, passwordHot = false;
     bool rememberOn = false, addShelfOn = false, enterHot = false, exitHot = false, linkHot = false,
          forgotHot = false, shelfHot = false, actionHot = false, siteHot = false, siteOutHot = false;

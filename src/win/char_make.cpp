@@ -18,6 +18,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/head_picture.hpp"
 #include "win/log.hpp"
@@ -44,11 +45,9 @@ using uapad::gamewindow::Blocker;
 // its SetFocus; the account's sex (as the character block reads it)
 constexpr uint32_t kWindowMgr = 0x727ED8, kList = 0x38, kMakeClass = 0x697C3C, kMakeSend = 0x45C5F0;
 constexpr uint32_t kNameEdit = 0x60, kStats = 0xC6, kHair = 0x9A, kColour = 0xAA, kRect = 0x14, kSendMsgSlot = 0x94;
-constexpr uint32_t kGetText = 0x443300, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kSex = 0x772DEC;
+constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kSex = 0x772DEC;
 constexpr int kButtonMsg = 6, kAway = -4000;
 constexpr size_t kMostWindows = 128;
-constexpr ULONGLONG kBlinkMs = 530;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 // 3.0.18-beta.106 (the owner: «делай 1-3», the login screens): the character make live - the face, the hair's and
@@ -65,9 +64,10 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div class="lbl">{{colourWord}}</div><div class="chooser" data-class-focus="focusRow == 1"><span class="ar ctl"
   data-event-click="cm_act(4, -1)">&#x2039;</span><span class="val">{{colour}}</span><span class="ar ctl"
   data-event-click="cm_act(5, -1)">&#x203A;</span></div></div>
-<div class="rc"><div class="lbl">{{nameWord}}</div><div class="field ctl" data-class-typing="nameFocus"
-  data-event-click="cm_act(1, -1)"><span data-if="name != ''">{{name}}</span><span class="caret"
-  data-if="caret"></span><span class="ph" data-if="name == '' && !nameFocus">{{nameHint}}</span></div>
+<div class="rc"><div class="lbl">{{nameWord}}</div><ua-field class="field ctl" data-class-typing="nameFocus"
+  data-attr-caret="caret_at" data-attr-anchor="caret_from" data-event-click="cm_act(1, -1)">{{name}}<span
+  class="caret" data-if="nameFocus" data-class-off="!caret"></span><span class="ph"
+  data-if="name == '' && !nameFocus">{{nameHint}}</span></ua-field>
 <div class="hexbox"><img data-if="hex != ''" data-attr-src="hex" class="hexpic"/><div class="hc ctl"
   data-for="c : corners" data-style-left="c.x + 'dp'" data-style-top="c.y + 'dp'" data-class-off="!c.can"
   data-event-click="cm_act(c.part, c.pair)"><div class="hn">{{c.name}}</div><div
@@ -108,7 +108,9 @@ struct State {
     Rml::String keysHint;  // 3.0.18-beta.228
     Rml::String ground = "#00000000", facePrev;
     float faceW = 0, faceH = 0;
-    bool nameFocus = false, caretOn = false;
+    bool nameFocus = false;
+    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
+    gamefield::Caret caret;
     int focusNo = -1;
     std::string liveKey;
     uisheet::Sheet sheet;  // 3.0.18-beta.33: the window drawn by uaUI
@@ -177,16 +179,9 @@ uint16_t read16(uint32_t at) {
 cm::Fields fieldsOf(State& s, uint32_t window) {
     cm::Fields f;
     const uint32_t edit = read32(window + kNameEdit);
-    if (edit) {
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-        char buf[64] = {};
-        if (t && readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) {
-            buf[sizeof buf - 1] = 0;
-            f.name = utf8Of(widened(buf, s.codePage));
-        }
-    }
+    s.typed = gameedit::read(edit, s.codePage);
+    f.name = s.typed.text;
     f.focus = edit && read32(kFocus) == edit;
-    f.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
     uint8_t stats[6] = {};
     if (readGame(window + kStats, stats, sizeof stats))
         for (int i = 0; i < 6; ++i) f.stats[i] = stats[i];
@@ -320,7 +315,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.show.hoverIndex = h.index;
     }
     const cm::Fields& f = s.fields;
-    std::string key = f.name + ';' + (f.focus ? "f" : "") + (f.caret ? "|" : "") + ';' + std::to_string(f.hair) + ',' +
+    std::string key = f.name + ';' + (f.focus ? "f" : "") + ';' + std::to_string(f.hair) + ',' +
                       std::to_string(f.colour) + (f.face ? "p" : "") + ';' + std::to_string(int(s.show.hover)) + ',' +
                       std::to_string(s.show.hoverIndex) + ',' + std::to_string(s.show.focusRow) + ';' +
                       std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
@@ -368,7 +363,7 @@ static void liveFrame(State& s) {
         m.Bind("faceW", &s.faceW);
         m.Bind("faceH", &s.faceH);
         m.Bind("nameFocus", &s.nameFocus);
-        m.Bind("caret", &s.caretOn);
+        gameedit::bind(m, s.caret);
         m.Bind("focusRow", &s.focusNo);
         // a part of core charmake's (its Part's number) and its index - the window's own act()
         m.BindEventCallback("cm_act", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
@@ -381,7 +376,7 @@ static void liveFrame(State& s) {
     if (!s.live.made()) return;
     const cm::Texts t = texts();
     const cm::Fields& f = s.fields;
-    std::string key = f.name + (f.focus ? "f" : "") + (f.focus && f.caret ? "|" : "") + ';' + std::to_string(f.hair) +
+    std::string key = f.name + (f.focus ? "f" : "") + ';' + std::to_string(f.hair) +
                       ',' + std::to_string(f.colour) + ',' + std::to_string(uintptr_t(f.face)) + ';' +
                       std::to_string(s.show.focusRow) + ';' + t.title + t.make;
     for (int st : f.stats) key += ',' + std::to_string(st);
@@ -390,7 +385,7 @@ static void liveFrame(State& s) {
         s.title = t.title, s.hairWord = t.hair, s.colourWord = t.colour, s.nameWord = t.name;
         s.nameHint = t.nameHint, s.pairsHint = t.pairsHint, s.make = t.make, s.cancel = t.cancel;
         s.keysHint = t.keysHint;
-        s.name = f.name, s.nameFocus = f.focus, s.caretOn = f.focus && f.caret;
+        s.name = f.name, s.nameFocus = f.focus;
         s.hair = std::to_string(f.hair), s.colour = std::to_string(f.colour), s.focusNo = s.show.focusRow;
         s.face = f.face && f.face->width > 0 ? uaui::picture(f.face, uaui::stamp(f.face), s.facePrev) : "";
         s.faceW = f.face ? float(f.face->width) : 0, s.faceH = f.face ? float(f.face->height) : 0;
@@ -425,6 +420,7 @@ static void liveFrame(State& s) {
         s.ground = uisheet::Sheet::ground(0x10141C, std::max(0.94f, uistyle::window()), uitheme::Group::Windows);
         s.live.doc.dirtyAll();
     }
+    if (s.caret.renew(f.focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     const auto place = [&s](int w, int h, int& x, int& y) {
         const cardplace::At at = cardplace::middle(w, h, s.targetW, s.targetH);
         x = at.x, y = at.y;

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <utility>
 #include <vector>
 #include <cstring>
 
@@ -13,12 +14,14 @@
 #include "uikit/doc_sources.hpp"
 #include "uikit/applying.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/typed_field.hpp"
 
 namespace rmlhost {
 namespace {
 
 std::string g_log;
 Work g_work;  // 3.0.21-beta.8: what the frame under way cost
+std::vector<std::string> g_words;
 std::vector<Quad> g_quads;  // 3.0.27-beta.57: and the plain boxes it drew
 std::map<std::string, int> g_loads;  // 3.0.21-beta.14: the textures' loads by source
 std::set<std::string> g_failing;     // and the sources whose loads fail
@@ -166,6 +169,7 @@ public:
                        Rml::Vector2f, Rml::ColourbPremultiplied, float, const Rml::TextShapingContext& c,
                        Rml::TexturedMeshList&) override {
         ++g_work.words;
+        g_words.emplace_back(text.begin(), text.end());
         return GetStringWidth(h, text, c, Rml::Character::Null);
     }
     int GetVersion(Rml::FontFaceHandle) override { return 1; }
@@ -192,6 +196,7 @@ Rml::Context* context(int w, int h) {
         Rml::SetRenderInterface(&g_render);
         Rml::Initialise();
         uagfx::uikit::registerFills();
+        uagfx::uikit::registerTypedField();
         g_context = Rml::CreateContext("host", Rml::Vector2i(w, h));
     }
     g_context->SetDimensions(Rml::Vector2i(w, h));
@@ -245,6 +250,7 @@ Work frame() {
 }
 
 const std::vector<Quad>& quads() { return g_quads; }
+std::vector<std::string> takeWords() { return std::exchange(g_words, {}); }
 
 int themeReads() { return g_themeReads; }
 void failTextures(const std::set<std::string>& sources) { g_failing = sources; }

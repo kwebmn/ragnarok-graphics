@@ -152,12 +152,11 @@ std::vector<Words> words(const Layout& L, const Show& sh, const Texts& t) {
         for (int i = 0; i < std::clamp(n, 0, 32); ++i) d += "\xE2\x80\xA2";
         return d;
     };
-    const auto caret = [&](Field f) { return sh.focus == f && sh.caret ? std::string("|") : std::string(); };
     const auto field = [&](const panel::Box& label, const std::string& name, const panel::Box& box,
                            const std::string& text, Field f) {
         if (box.h <= 0) return;
         out.push_back(Words{label, name, kMuted, 12 * s, true, Align::Left});
-        out.push_back(Words{inside(box), text + caret(f), kText, 14 * s, false, Align::Left});
+        out.push_back(Words{inside(box), text, kText, 14 * s, false, Align::Left, sh.focus == f});
     };
     field(L.emailLabel, t.email, L.email, sh.email, Field::Email);
     field(L.passwordLabel, t.password, L.password, dots(sh.passwordLength), Field::Password);

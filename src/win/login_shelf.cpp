@@ -272,6 +272,11 @@ sheet::Text textOf(const W& w) {
                        : w.align == ls::Align::Center ? sheet::Align::Center
                                                       : sheet::Align::Left};
 }
+sheet::Text fieldOf(const ls::Words& w) {  // 3.0.27-beta.84: with the one typed in (a label, the search) marked
+    sheet::Text t = textOf(w);
+    t.typed = w.typed;
+    return t;
+}
 
 // 3.0.18-beta.41 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): «Полиця» and «Персонажі»
 // as the markup's data - core loginshelf's sheetOf (the cards cut at the row), the menu over them, the words (the
@@ -295,7 +300,8 @@ void model(State& s) {
     m.w = float(L.w), m.h = float(L.h);
     const ls::Texts t = texts();
     ls::sheetOf(m, L, s.cards, s.show, t);
-    for (const ls::Words& w : ls::words(L, s.cards, s.show, t)) (w.row ? m.clippedWords : m.words).push_back(textOf(w));
+    for (const ls::Words& w : ls::words(L, s.cards, s.show, t))
+        (w.row ? m.clippedWords : m.words).push_back(fieldOf(w));
     if (s.menuFor >= 0 && s.menuFor < int(s.cards.size())) {
         const std::vector<ls::MenuItem> items = ls::menu(s.cards[size_t(s.menuFor)]);
         ls::sheetOfMenu(m, L, s.menuLayout, s.menuShow);
@@ -465,7 +471,6 @@ static void frameInner(double k, int targetWidth, int targetHeight, unsigned cod
         s.menuShow.autoEnter = a->autoEnter;
         s.menuShow.keepPassword = a->keepPassword;
     }
-    s.show.caret = (s.show.editing >= 0 || !s.search.empty()) && (GetTickCount64() / 500) % 2 == 0;
     s.show.search = s.search;  // 3.0.11-beta.189
     s.picX = s.layout.x;
     s.picY = s.layout.y;
@@ -477,7 +482,7 @@ static void frameInner(double k, int targetWidth, int targetHeight, unsigned cod
                       std::to_string(s.menuFor) + ',' + std::to_string(s.menuShow.hover) +
                       (s.menuShow.removeSure ? "!" : "") + (s.menuShow.autoEnter ? "a" : "") +
                       (s.menuShow.keepPassword ? "k" : "") + ';' + std::to_string(s.show.editing) + s.show.editText +
-                      (s.show.caret ? "|" : "") + (site ? "S" : "") + '#' + std::to_string(uistyle::generation()) +
+                      (site ? "S" : "") + '#' + std::to_string(uistyle::generation()) +
                       '@' + std::to_string(int(std::lround(s.pos * 1000))) + '?' + s.search;  // 3.0.11-beta.189
     for (const ls::Card& c : s.cards)
         key += ';' + c.label + ',' + c.name + ',' + c.login + ',' + std::to_string(c.level) + c.map +

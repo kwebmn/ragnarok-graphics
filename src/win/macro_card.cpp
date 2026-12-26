@@ -15,6 +15,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -37,11 +38,9 @@ using uapad::gamewindow::Blocker;
 // uaRO.exe's: the macro window (where the manager keeps it, its class's vtable, its SendMsg), a window's place; an
 // edit control's words (thiscall); the manager's control with the keys (+0x6C) and its SetFocus
 constexpr uint32_t kWindowMgr = 0x727ED8, kMacroAt = kWindowMgr + 0x1A8, kMacroClass = 0x69C288;
-constexpr uint32_t kMacroSend = 0x4534C0, kRect = 0x14, kSendMsgSlot = 0x94, kGetText = 0x443300;
+constexpr uint32_t kMacroSend = 0x4534C0, kRect = 0x14, kSendMsgSlot = 0x94;
 constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr int kButtonMsg = 6, kAway = -4000;
-constexpr ULONGLONG kBlinkMs = 530;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 // 3.0.18-beta.87 (live windows, group 2): the macros a live window - ten fields by flexbox, the game's own fields typed
@@ -50,9 +49,10 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div class="head"><span class="title">{{title}}</span></div>
 <span class="x ctl" data-event-click="mac_close()"><span class="cxa"></span><span class="cxb"></span></span>
 <div class="hint" data-if="hint != ''">{{hint}}</div>
-<div class="mrow" data-for="r, i : rows"><span class="key">{{r.key}}</span><div class="field ctl"
-  data-class-typing="r.focus"
-  data-event-click="mac_field(i)">{{r.text}}<span class="caret" data-if="r.focus && caret"></span></div></div>
+<div class="mrow" data-for="r, i : rows"><span class="key">{{r.key}}</span><ua-field class="field ctl"
+  data-class-typing="r.focus" data-attr-caret="caret_at" data-attr-anchor="caret_from"
+  data-event-click="mac_field(i)">{{r.text}}<span class="caret" data-if="r.focus"
+  data-class-off="!caret"></span></ua-field></div>
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
 struct MacroRowView {
@@ -64,7 +64,8 @@ struct State {
     uilive::Window live;  // 3.0.18-beta.81
     std::vector<MacroRowView> rowViews;
     Rml::String title, hint, saveWord, ground = "#10141cf0";
-    bool caretOn = false;
+    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
+    gamefield::Caret caret;
     uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
     int sheetGen = 0;
     bool sheetShown = false;
@@ -117,18 +118,10 @@ void readFields(State& s, uint32_t window) {
     s.show.focus = -1;
     for (int i = 0; i < mc::kFields; ++i) {
         const uint32_t edit = read32(window + mc::kFirstField + 4 * uint32_t(i));
-        std::string& out = s.texts[size_t(i)];
-        out.clear();
-        if (!edit) continue;
-        if (edit == focus) s.show.focus = i;
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-        char buf[128] = {};
-        if (t && readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) {
-            buf[sizeof buf - 1] = 0;
-            out = utf8Of(widened(buf, s.codePage));
-        }
+        const gamefield::Field f = gameedit::read(edit, s.codePage);
+        s.texts[size_t(i)] = f.text;
+        if (edit && edit == focus) s.show.focus = i, s.typed = f;
     }
-    s.show.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
 }
 
 mc::Texts texts() {
@@ -216,7 +209,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.show.hoverSave = h.part == mc::Part::Save;
         s.show.hoverClose = h.part == mc::Part::Close;
     }
-    std::string key = std::to_string(s.show.focus) + (s.show.caret ? "|" : "") + ',' + std::to_string(s.show.hover) +
+    std::string key = std::to_string(s.show.focus) + ',' + std::to_string(s.show.hover) +
                       (s.show.hoverSave ? "s" : "") + (s.show.hoverClose ? "x" : "") + ';' +
                       std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
                       std::to_string(uistyle::generation());
@@ -242,7 +235,7 @@ static void liveFrame(State& s) {
         m.Bind("title", &s.title);
         m.Bind("hint", &s.hint);
         m.Bind("save", &s.saveWord);
-        m.Bind("caret", &s.caretOn);
+        gameedit::bind(m, s.caret);
         m.Bind("ground", &s.ground);
         m.BindEventCallback("mac_field", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             if (!a.empty()) focusField(state(), a[0].Get<int>());
@@ -263,7 +256,7 @@ static void liveFrame(State& s) {
                                      return a.key == b.key && a.text == b.text && a.focus == b.focus;
                                  });
     if (!same) s.rowViews = std::move(rows), s.live.doc.dirty("rows");
-    if (s.show.caret != s.caretOn) s.caretOn = s.show.caret, s.live.doc.dirty("caret");
+    if (s.caret.renew(s.show.focus >= 0 ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     if (t.title != s.title || t.hint != s.hint || t.save != s.saveWord || ground != s.ground) {
         s.title = t.title, s.hint = t.hint, s.saveWord = t.save, s.ground = ground;
         s.live.doc.dirtyAll();

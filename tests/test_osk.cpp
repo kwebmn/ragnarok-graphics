@@ -86,10 +86,11 @@ TEST(osk_layout_and_words) {
     t.send = "Надіслати";
     t.lang = "УКР";
     t.hint = "B — закрити";
-    const std::vector<osk::Words> w = osk::words(L, g, osk::Focus{1, 2}, "Привіт", true, t);
+    const std::vector<osk::Words> w = osk::words(L, g, osk::Focus{1, 2}, "Привіт", t);
     const auto has = [&](const std::string& x) {
         return std::any_of(w.begin(), w.end(), [&](const osk::Words& y) { return y.text == x; });
     };
-    CHECK(has("Привіт|") && has("пробіл") && has("Надіслати") && has("УКР") && has("B — закрити"));
+    CHECK(has("Привіт") && has("пробіл") && has("Надіслати") && has("УКР") && has("B — закрити"));
+    for (const osk::Words& x : w) CHECK_EQ(x.typed, x.text == "Привіт");  // 3.0.27-beta.84: its caret the window's
     CHECK(has(g[1][2].text));
 }

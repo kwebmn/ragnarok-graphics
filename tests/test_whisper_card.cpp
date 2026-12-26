@@ -46,17 +46,20 @@ TEST(whisper_card_hits) {
     CHECK(L.lineRows >= 5);
 }
 
-// The words: the partner, the newest lines that fit (the newest last), the line typed with its caret
+// The words: the partner, the newest lines that fit (the newest last), the line typed - marked while it is, its caret
+// the window's to draw (3.0.27-beta.84: until then a «|» after it, out of sight past the end of a long line)
 TEST(whisper_card_words) {
     whispercard::Card c = card(30);
     c.input = "привіт";
     c.focus = true;
-    c.caret = true;
     const whispercard::Layout L = whispercard::layout(0, 1920, 1080, 1.0f);
     whispercard::Texts t;
     t.with = "Шепіт: {1}";
     t.send = "Надіслати";
     const std::vector<whispercard::Words> w = whispercard::words(L, c, whispercard::Part::None, t);
-    CHECK(has(w, "Шепіт: CHAMPanzee09") && has(w, "Надіслати") && has(w, "привіт|"));
+    CHECK(has(w, "Шепіт: CHAMPanzee09") && has(w, "Надіслати") && has(w, "привіт"));
+    for (const whispercard::Words& x : w) CHECK_EQ(x.typed, x.text == "привіт");
+    c.focus = false;  // let go: its words as any others
+    for (const whispercard::Words& x : whispercard::words(L, c, whispercard::Part::None, t)) CHECK(!x.typed);
     CHECK(has(w, "line 29") && !has(w, "line 0"));
 }

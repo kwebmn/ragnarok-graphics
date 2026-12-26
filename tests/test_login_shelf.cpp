@@ -222,6 +222,8 @@ TEST(login_shelf_search) {
     CHECK(!has(loginshelf::words(L, {}, sh, t), "Нічого не знайдено"));  // nothing typed: no line
     sh.search = "zz";
     CHECK(has(loginshelf::words(L, {}, sh, t), "zz") && has(loginshelf::words(L, {}, sh, t), "Нічого не знайдено"));
+    for (const loginshelf::Words& x : loginshelf::words(L, {}, sh, t))
+        CHECK_EQ(x.typed, x.text == "zz");  // 3.0.27-beta.84: a field one types into, its caret the window's
     const loginshelf::Layout plain = loginshelf::layout(1920, 1080, 1.0f, 3, 0);
     CHECK(plain.search.w == 0);
     // a card's words are the row's (clipped to it), the buttons' not
@@ -234,7 +236,16 @@ TEST(login_shelf_search) {
     for (const loginshelf::Words& x : w) {
         if (x.text == "kweb_main") CHECK(x.row);
         if (x.text == "Інший акаунт") CHECK(!x.row);
+        CHECK(!x.typed);
     }
+    // a card's label typed: that field, not the search (its words stay)
+    loginshelf::Show label;
+    label.editing = 0;
+    label.editText = "Основний";
+    label.search = "zz";
+    for (const loginshelf::Layout& l : {one, L})
+        for (const loginshelf::Words& x : loginshelf::words(l, cards, label, t))
+            CHECK_EQ(x.typed, x.text == "Основний");
 }
 
 // 3.0.11-beta.181: a site login's menu has «Змінити пароль гри»; one only on the site (not on this computer's shelf)

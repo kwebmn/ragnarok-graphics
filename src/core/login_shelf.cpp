@@ -210,9 +210,9 @@ std::vector<Words> words(const Layout& L, const std::vector<Card>& cards, const 
         const panel::Box& b = L.cards[i];
         const bool focus = sh.focus == index, hot = sh.hover == index;
         if (!c.label.empty() || sh.editing == index) {
-            const std::string label = sh.editing == index ? sh.editText + (sh.caret ? "|" : "") : c.label;
-            out.push_back(Words{panel::Box{b.x + 20 * s, b.y + 12 * s, b.w - 80 * s, 22 * s}, label, kGold2, 12 * s,
-                                true, Align::Left});
+            const bool typed = sh.editing == index;
+            out.push_back(Words{panel::Box{b.x + 20 * s, b.y + 12 * s, b.w - 80 * s, 22 * s},
+                                typed ? sh.editText : c.label, kGold2, 12 * s, true, Align::Left, false, typed});
         }
         if (focus || hot)
             out.push_back(Words{menuButton(L, int(i)), "•••", kText, 9 * s, true, Align::Center});
@@ -261,8 +261,7 @@ std::vector<Words> words(const Layout& L, const std::vector<Card>& cards, const 
         if (sh.search.empty())
             out.push_back(Words{field, t.searchHint, kMuted, 13.5f * s, false, Align::Left});
         else
-            out.push_back(Words{field, sh.search + (sh.caret && sh.editing < 0 ? "|" : ""), kText, 13.5f * s, true,
-                                Align::Left});
+            out.push_back(Words{field, sh.search, kText, 13.5f * s, true, Align::Left, false, sh.editing < 0});
         if (!sh.search.empty())
             out.push_back(Words{L.searchClear, "×", sh.hoverPart == Part::SearchClear ? kGold2 : kMuted, 16 * s,
                                 false, Align::Center});

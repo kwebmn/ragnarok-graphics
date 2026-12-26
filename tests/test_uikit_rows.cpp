@@ -20,8 +20,10 @@ struct Markup {
     std::string name, rml;
 };
 
-std::vector<Markup> markups() {
-    static const std::regex joined(R"(\)RML"\s*(?:\w+\s*)?R"RML\()"), bound(R"re(data-[a-z0-9-]+\s*=\s*"[^"]*")re");
+// `typed`: the words one types - those right before a caret - this line instead of «Words»
+std::vector<Markup> markups(const std::string& typed = "Words") {
+    static const std::regex joined(R"(\)RML"\s*(?:\w+\s*)?R"RML\()"), bound(R"re(data-[a-z0-9-]+\s*=\s*"[^"]*")re"),
+        field(R"re(\{\{[^}]*\}\}(\s*</span>)?(\s*<span\s+class="(?:gw)?caret"))re");
     std::vector<Markup> out;
     for (const char* folder : {"src/win", "src/uikit"})
         for (const auto& f : std::filesystem::directory_iterator(std::string(UAGFX_SOURCE_DIR) + "/" + folder)) {
@@ -44,6 +46,7 @@ std::vector<Markup> markups() {
                     next = stop;
                 }
                 if (r.find("</rml>") == std::string::npos) r += "</body></rml>";  // closed by an ordinary string there
+                r = std::regex_replace(r, field, typed + "$1$2");
                 r = std::regex_replace(r, bound, "");
                 for (size_t a = r.find("{{"); a != std::string::npos; a = r.find("{{", a)) {
                     const size_t b = r.find("}}", a);
@@ -96,10 +99,11 @@ bool framed(Rml::Element* e) {  // a ground of its own or a frame round it (a li
                                               v.border_top_color().alpha > 8);
 }
 
-void everyElement(const std::function<void(const std::string&, Rml::Element*)>& look) {
+void everyElement(const std::function<void(const std::string&, Rml::Element*)>& look,
+                  const std::string& typed = "Words") {
     int windows = 0;
     const size_t before = rmlhost::log().size();
-    for (const Markup& m : markups()) {
+    for (const Markup& m : markups(typed)) {
         std::string error;
         rmlhost::context(1280, 720);
         Rml::ElementDocument* d = rmlhost::load(m.rml, nullptr, 0, 0, &error);
@@ -262,4 +266,48 @@ TEST(uikit_rows_words_do_not_touch_the_frame_under_them) {
     if (!bad.empty()) std::printf("  words that touch the frame under them:\n%s", bad.c_str());
     CHECK(bad.empty());
     CHECK(gaps > 40);
+}
+
+// 3.0.27-beta.84 (F202): in every field of every window a line longer than it is typed - the caret is seen, and with
+// it the last letters (nine windows let both run past the field's edge); a number's field - the longest it takes
+TEST(uikit_rows_what_one_types_is_seen) {
+    const std::string numbers[2] = {"price", "gwtxf"};
+    std::string bad;
+    const auto typed = [&](const std::string& only, const std::string& words) {
+        int fields = 0;
+        everyElement(
+            [&](const std::string& window, Rml::Element* e) {
+                Rml::Element* field = e->GetParentNode();
+                if ((!e->IsClassSet("caret") && !e->IsClassSet("gwcaret")) || !e->IsVisible(true)) return;
+                if (only.empty() ? field->IsClassSet(numbers[0]) || field->IsClassSet(numbers[1])
+                                 : !field->IsClassSet(only))
+                    return;
+                Rml::Element* clip = field;
+                while (clip != e->GetOwnerDocument() &&
+                       clip->GetComputedValues().overflow_x() == Rml::Style::Overflow::Visible)
+                    clip = clip->GetParentNode();
+                e->SetClass("off", true);
+                rmlhost::update();
+                if (e->IsVisible(true)) bad += told(window, field) + ": the caret does not blink\n";
+                e->SetClass("off", false);
+                rmlhost::update();
+                const Box c = boxOf(e), f = boxOf(clip);
+                if (f.w < 1) return;  // a sheet's, as wide as its numbers say: uikit_field_in_a_sheet
+                ++fields;
+                if (c.x < f.x || c.x + c.w > f.x + f.w - 1)
+                    bad += told(window, field) + ": the caret at " + std::to_string(int(c.x - f.x)) + " of " +
+                           std::to_string(int(f.w)) + "\n";
+                if (field->IsClassSet("typed") &&
+                    field->GetComputedValues().text_overflow() != Rml::Style::TextOverflow::Clip)
+                    bad += told(window, field) + ": «...» in the place of the letters typed\n";
+            },
+            words);
+        return fields;
+    };
+    CHECK(typed("", "a line of words that no field of a window can hold, however wide it is made, half as long again "
+                    "and on and on") > 12);
+    CHECK_EQ(typed(numbers[0], "1,000,000,000"), 1);  // a thing's price in one's own shop
+    CHECK_EQ(typed(numbers[1], "100"), 1);            // a guild position's tax
+    if (!bad.empty()) std::printf("  fields that do not show what is typed:\n%s", bad.c_str());
+    CHECK(bad.empty());
 }

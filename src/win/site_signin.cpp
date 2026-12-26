@@ -501,7 +501,6 @@ static void frameInner(double k, int targetWidth, int targetHeight) {
     sh.code2fa = s.code2fa;
     sh.passwordLength = int(s.password.size());
     sh.keyLength = int(s.key.size());
-    sh.caret = (now / 500) % 2 == 0;
     sh.userCode = s.userCode;
     sh.secondsLeft = s.deviceCode.empty() ? 0 : int((s.expiresAt - std::min(s.expiresAt, now)) / 1000);
     sh.error = s.error;
@@ -518,7 +517,7 @@ static void frameInner(double k, int targetWidth, int targetHeight) {
     if (readHoverCursor(cx, cy))
         sh.hover = int(ss::hitTest(s.layout, float(cx) * s.k - float(s.layout.x), float(cy) * s.k - float(s.layout.y)));
     const std::string key = std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + ';' +
-                            std::to_string(int(sh.way)) + std::to_string(int(sh.focus)) + (sh.caret ? "|" : "") +
+                            std::to_string(int(sh.way)) + std::to_string(int(sh.focus)) +
                             sh.email + '\x01' + std::to_string(sh.passwordLength) + ',' + std::to_string(sh.keyLength) +
                             '\x01' + sh.code2fa + '\x01' + sh.userCode + std::to_string(sh.secondsLeft) + sh.error +
                             (sh.busy ? "b" : "") + std::to_string(sh.hover) + (s.twofa ? "t" : "") + sh.login +

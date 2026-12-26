@@ -9,3 +9,4 @@ DataViewCommon::Initialize): a slider gets its min and max first, then its value
 documents of one theme: uikit/restyle).
 3.0.27-beta.81 DataModelHandle::Update - the changed variables' values into the elements at once.
 3.0.27-beta.84 ElementText: no line ends between a number and its «%», its «z» or its next thousands (NumberGoesOn).
+3.0.27-beta.84 InlineContainer: `white-space: pre` does not wrap the boxes of a line either (as nowrap).

@@ -20,7 +20,6 @@ struct Card {
     int limit = 0;                // the chosen count
     bool closed = false;          // with a password
     Field focus = Field::None;
-    bool caret = false;  // the focused field's caret shown now (it blinks)
 };
 struct Texts {
     std::string heading, titleLabel, limitLabel, open, closed, passwordLabel, create, cancel;

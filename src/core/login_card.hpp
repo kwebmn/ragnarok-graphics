@@ -20,6 +20,9 @@ struct Fields {
     int passwordLength = 0;  // its letters' count only
     Focus focus = Focus::None;
     bool caret = false;  // shown now (it blinks)
+    // 3.0.27-beta.84 (F202): where it stands in the words of the field typed in, as they are shown, and the other end
+    // of what the game has chosen there (core/game_field's; -1 - at their end, nothing)
+    int caretAt = -1, caretFrom = -1;
     bool remember = false;
     // 3.0.11-beta.172: the server's refusal in words under its field, and what to do
     std::string error;

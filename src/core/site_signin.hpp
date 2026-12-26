@@ -34,7 +34,6 @@ struct Show {
     Field focus = Field::None;
     std::string email, code2fa;  // UTF-8
     int passwordLength = 0, keyLength = 0;
-    bool caret = false;
     std::string userCode;  // the browser's code while it waits ("" none yet)
     int secondsLeft = 0;
     std::string error;  // red under the fields
@@ -74,6 +73,7 @@ struct Words {
     float px = 13;
     bool bold = false;
     Align align = Align::Left;
+    bool typed = false;  // 3.0.27-beta.84: a field one types into now - the window draws its caret (uikit/typed_field)
 };
 std::vector<Words> words(const Layout& L, const Show& sh, const Texts& t);
 

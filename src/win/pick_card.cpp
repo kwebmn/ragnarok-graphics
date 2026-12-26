@@ -127,9 +127,9 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <body class="lw pkw" data-style-background-color="ground">
 <div class="head"><span class="title">{{title}}</span></div>
 <div class="msg" data-if="message != ''">{{message}}</div>
-<div class="field ctl" data-if="searchable" data-class-typing="typing" data-event-click="pk_search()"><span
+<ua-field class="field ctl" data-if="searchable" data-class-typing="typing" data-event-click="pk_search()"><span
   class="ph" data-if="search == '' && !typing">{{searchWord}}</span>{{search}}<span class="caret"
-  data-if="typing && caretOn"></span></div>
+  data-if="typing" data-class-off="!caretOn"></span></ua-field>
 <div class="list"><div class="row ctl" data-for="e : entries" data-class-on="e.index == selected"
   data-event-click="pk_choose(e.index)"
   data-event-dblclick="pk_ok()" data-event-mousedown="pk_card(e.index)"><img data-if="e.icon != ''"

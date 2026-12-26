@@ -36,6 +36,7 @@ struct Text {
     float px = 12;
     bool bold = false, wrap = false;
     Align align = Align::Left;
+    bool typed = false;  // 3.0.27-beta.84: a field one types into now, its caret drawn (one a sheet)
 };
 // 3.0.18-beta.41: a class's portrait covering a box, its corners round (core/class_art's cover: `corners` its mask)
 struct Art {

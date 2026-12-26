@@ -18,7 +18,7 @@ struct Line {
 struct Card {
     std::string name, input;  // UTF-8
     std::vector<Line> lines;  // all, the newest last
-    bool focus = false, caret = false;
+    bool focus = false;
 };
 struct Texts {
     std::string with, send;  // «Шепіт: {1}», «Надіслати»
@@ -43,6 +43,7 @@ struct Words {
     float px = 12;
     bool bold = false;
     Align align = Align::Left;
+    bool typed = false;  // 3.0.27-beta.84: a field one types into now - the window draws its caret (uikit/typed_field)
 };
 std::vector<Words> words(const Layout& L, const Card& c, Part hover, const Texts& t);
 
