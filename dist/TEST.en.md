@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.74 — what's new · 2026-12-26
+
+- 3D view: a picture of a town takes less of the processor's time while you stand still. The shadows of the houses, the sea and the colours of the ground are worked out anew only when something has moved, not for every picture; they look as before.
+- Changing maps: the pictures redrawn by the neural network and the reliefs lie in shared pieces of the graphics card's memory now, as the game's own pictures have since the last beta, and the pieces of the map before are kept ten seconds for the next one. There is less to ask of the system in the first seconds on a new map.
+- The log tells how much of that memory is in use and how long letting go of the old map takes.
+
 # uaRO Graphics 3.0.27-beta.73 — what's new · 2026-12-26
 
 - Changing maps: the picture stands still for less time. The old map is let go by a thread of its own while the new one comes (on the test computer that took the renderer up to 0.5 seconds in the middle of a change), an old check of the driver's own is gone from there (up to 0.12 seconds at a town's gate, and a short hitch once later on), and the game's pictures are made in shared pieces of the card's memory instead of one by one.
