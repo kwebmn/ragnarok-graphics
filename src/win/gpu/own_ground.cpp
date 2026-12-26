@@ -412,13 +412,13 @@ int Renderer::Impl::idle() {
     constexpr int kLater = 5;  // nothing could go up now: the list full of the game's own, the looks' thread behind
     const OwnGround* g = mapWorld.ownGround();
     if (!idleWork() || !g || g->serial != ownState.serial) return kLater;
-    const bool shared = open;  // the game's textures or half a picture in the list: into the room it has left
+    const bool begun = open;  // the game's textures or half a picture in the list: into the room it has left
     if (!begin()) return kLater;
     workLater(putup::kIdleMs / 2.0);  // the looks' thread its work, what it made taken
     const uint64_t bytes = ownState.going.bytes;
     putMost = putup::kIdleMs;
-    putUpWorld(*g, true, shared ? 1 : 0);
-    if (!shared) submit();
+    putUpWorld(*g, true, begun ? 1 : 0);
+    if (!begun) submit();
     return ownState.up || ownState.going.bytes != bytes ? 0 : kLater;
 }
 
