@@ -8,6 +8,52 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.84 (F202): <ua-field> - the end of what is typed in sight, the caret and the choice the game's
+        {"typed_27b84", "3.0.27-beta.84", "interface.whispers",
+         {"What you type stays in sight",
+          "Набраний текст видно до кінця",
+          "Набранный текст виден до конца"},
+         {"In a whisper window or in a chat room type a line longer than its field: the end of it and the cursor "
+          "should stay in sight, and the letters keep their size. Now click a field that has words in it, such as a "
+          "chat macro (Alt+M): its whole text should be marked, for the first letter you type replaces it. A problem "
+          "- when you do not see what you type.",
+          "У вікні шепоту або в чат-кімнаті наберіть рядок, довший за поле: його кінець і курсор мають лишатися на "
+          "видноті, а літери — свого розміру. Тепер клацніть поле, де вже є слова, наприклад макрос чату (Alt+M): "
+          "весь його текст має бути позначений, бо перша ж набрана літера його замінить. Проблема — коли ви не "
+          "бачите, що набираєте.",
+          "В окне шёпота или в чат-комнате наберите строку длиннее поля: её конец и курсор должны оставаться на виду, "
+          "а буквы — своего размера. Теперь щёлкните поле, где уже есть слова, например макрос чата (Alt+M): весь его "
+          "текст должен быть отмечен, потому что первая же набранная буква его заменит. Проблема — когда вы не "
+          "видите, что набираете."}},
+        // 3.0.27-beta.84 (F203): the weapon from the hands, not guessed by the ASPD
+        {"status_weapon_27b84", "3.0.27-beta.84", "",
+         {"«Status» knows the weapon in your hands",
+          "«Характеристики» знають зброю у ваших руках",
+          "«Характеристики» знают оружие в ваших руках"},
+         {"Open «Status» (Alt+A), the tab «Reference»: in the table «ASPD by weapon» the weapon you wear should be "
+          "marked. The window used to guess it by the attack speed and took, for one, a two-handed axe for a "
+          "one-handed sword. The plan now counts the speed your things and skills give, too. A problem - when another "
+          "weapon is marked.",
+          "Відкрийте характеристики (Alt+A), вкладку «Довідка»: у таблиці «ASPD за зброєю» має бути позначена зброя, "
+          "яку ви носите. Раніше вікно вгадувало її за швидкістю атаки і приймало, наприклад, дворучну сокиру за "
+          "одноручний меч. План тепер теж враховує швидкість від ваших речей і вмінь. Проблема — коли позначено іншу "
+          "зброю.",
+          "Откройте характеристики (Alt+A), вкладку «Справка»: в таблице «ASPD по оружию» должно быть отмечено "
+          "оружие, которое вы носите. Раньше окно угадывало его по скорости атаки и принимало, например, двуручный "
+          "топор за одноручный меч. План теперь тоже учитывает скорость от ваших вещей и умений. Проблема — когда "
+          "отмечено другое оружие."}},
+        // 3.0.27-beta.84 (F201): the item windows' cross took every window's `right: 10dp; top: 10dp` inside their head
+        {"bag_cross_27b84", "3.0.27-beta.84", "interface.item_windows",
+         {"The bag's cross stands level with its title",
+          "Хрестик сумки стоїть на рівні її заголовка",
+          "Крестик сумки стоит на уровне её заголовка"},
+         {"Open the bag (Alt+E), the cart (Alt+W) or the storage: the cross should stand in the corner, level with "
+          "the title. It used to stand lower and further from the edge. A problem - when it still stands lower than "
+          "the title or does not close the window.",
+          "Відкрийте сумку (Alt+E), візок (Alt+W) або склад: хрестик має стояти в кутку, на рівні заголовка. Раніше "
+          "він стояв нижче і далі від краю. Проблема — коли він і далі нижчий за заголовок або не закриває вікно.",
+          "Откройте сумку (Alt+E), тележку (Alt+W) или склад: крестик должен стоять в углу, на уровне заголовка. "
+          "Раньше он стоял ниже и дальше от края. Проблема — когда он всё ещё ниже заголовка или не закрывает окно."}},
         // 3.0.27-beta.83 (F199): a label over a field gave its room to the labels beside a number
         {"rows_level_27b83", "3.0.27-beta.83", "",
          {"Words stand level with their numbers",
