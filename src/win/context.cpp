@@ -203,6 +203,7 @@
 #include "win/start_screen.hpp"
 #include "win/texture_hook.hpp"
 #include "win/light_skills.hpp"
+#include "win/load_pictures.hpp"
 #include "win/loading_bar.hpp"
 #include "win/log.hpp"
 #include "win/edge_arrow.hpp"
@@ -584,6 +585,7 @@ bool Context::open(std::string& error) {
     installSortGuard();                // 3.0.11-beta.148 (R-DEHAHA): the see-through faces' sort, a NaN depth mended
     installWorldMouse();               // 3.0.11-beta.24: the driver's parts are windows for the game's cursor
     installWindowsDraw();              // 3.0.11-beta.53: the replaced windows hidden before the game draws them
+    installLoadPictures();             // 3.0.27-beta.75: a map's loading picture ten times a second at most
     installWindowGuard();              // 3.0.11-beta.194 (R-ZS5B2D): Enter through a freed window's name
     buffcolumn::installBuffIcons();    // 3.0.11-beta.35: the game's status icons hidden for the buffs' column
     chatwin::install();                // 3.0.11-beta.41: the game's chat lines read for the new chat
@@ -730,6 +732,17 @@ double Context::nowMs() const {
 
 void Context::flushIfFull() {
     if (record.full()) flush();
+}
+
+bool Context::drawsLoadingPicture() {
+    Guard guard;
+    loadPace_.of(mapStarts());
+    return loadPace_.draws(nowMs());
+}
+
+void Context::loadingPictureLeft() {
+    Guard guard;
+    if (loadpace::sends(record.pendingBytes())) flush();
 }
 
 // 3.0.27-beta.69 (F168): the map the player walks to, told to the renderer when it is another one. While the character
@@ -1826,7 +1839,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     }
     if (knownGameBuild()) {  // 3.0.2-beta.12: the world by the game's camera, read for it alone without DLSS
         float seen[12];
-        watchMapLoad(readGameMap(), readGameCamera(seen), !waitForVblank);
+        watchMapLoad(readGameMap(), readGameCamera(seen), !waitForVblank || mapStarting());
     }
     // 2.2.1: the AI pictures' kinds as the file says now (a kind off hidden at once; 2.2.2: each kind of sprites
     // too); Pause: none
@@ -1983,14 +1996,16 @@ void Context::present(const Rect& source, bool waitForVblank) {
         LOG_INFO("map %s: the world's last picture stood %.2f s while it loaded%s", mapLoad_.map().c_str(),
                  seamless_.endedMs() / 1000.0,
                  seamless_.endedLong() ? " - the game's loading picture from then on, to the load's end" : "");
-    if (!waitForVblank && loadingNow) {
+    // 3.0.27-beta.75: the map start's own first one too - the game asks for the screen's beat with it (0x559280), and
+    // the new map's textures waited behind it for up to 33 ms
+    if (loadingNow && (!waitForVblank || mapStarting())) {
+        o.vsync = false;
         o.fpsLimit = 0;
         o.loading = true;
-        shown = !renderer->remote() || loadShownMs_ <= 0.0 || frameMs_ - loadShownMs_ >= 100.0;
-        if (shown && !held) {
-            loadShownMs_ = frameMs_;
-            ++loadShown_;
-        }
+        loadPace_.of(mapStarts());
+        const bool due = loadPace_.shows(frameMs_);  // 3.0.27-beta.75: what the game was let draw, or by the time
+        shown = !renderer->remote() || due;
+        if (shown && !held) ++loadShown_;
     }
     if (held) {
         shown = renderer->d3d11();
@@ -2104,11 +2119,15 @@ void Context::watchMapLoad(const std::string& map, bool world, bool picture) {
     const Event event = mapLoad_.frame(frameMs_, map, world, picture, mapStarting());
     if (event == Event::Began) {
         loadPictures_ = loadShown_ = loadGameFrames_ = 0;
-        loadShownMs_ = 0.0;
+        loadPace_.begin(mapStarts());
+        loadAt_ = frameMs_;
+        loadTimes_ = mapTimes();
         loadBridge_ = renderer->bridgeTimes();
         loadInflatedKnown_ = inflatedSoFar(loadInflated_);
         pickCounts(loadPicks_, loadChecked_, loadTheirsMs_);
         Profiler::get().open(GetCurrentThreadId());
+    } else if (map.empty() && !mapLoad_.loading()) {
+        Profiler::get().drop();  // 3.0.27-beta.75: the way out of a map led to the character list
     }
     if ((event == Event::Began || event == Event::None) && mapLoad_.loading())
         ++(picture ? loadPictures_ : loadGameFrames_);  // 3.0.2-beta.13: the game's loading picture shows at once
@@ -2118,14 +2137,22 @@ void Context::watchMapLoad(const std::string& map, bool world, bool picture) {
         break;
     case Event::Ended: {
         const std::string prefix = "map " + mapLoad_.map();
-        char head[240], before[64] = "";
-        if (mapLoad_.beforeMs() >= 0)
+        char head[360], before[152] = "";
+        // 3.0.27-beta.75: of the time before its loading picture, the game's way out of the old map and its start here
+        const double out = loadAt_ - loadTimes_.left, start = loadAt_ - loadTimes_.began;
+        if (mapLoad_.beforeMs() >= 0 && out <= mapLoad_.beforeMs() && start >= 0 && start <= out)
+            std::snprintf(before, sizeof before,
+                          " (the old map's last frame %.2f s before it; the game on its way out of that map from %.2f "
+                          "s before it, starting this one from %.2f)",
+                          mapLoad_.beforeMs() / 1000.0, out / 1000.0, start / 1000.0);
+        else if (mapLoad_.beforeMs() >= 0)
             std::snprintf(before, sizeof before, " (the old map's last frame %.2f s before it)",
                           mapLoad_.beforeMs() / 1000.0);
         std::snprintf(head, sizeof head,
-                      "loaded in %.2f s from its loading picture to its world%s; %u loading pictures (%u shown) and "
-                      "%u game frames meanwhile",
-                      mapLoad_.loadMs() / 1000.0, before, loadPictures_, loadShown_, loadGameFrames_);
+                      "loaded in %.2f s from its loading picture to its world%s; %u loading pictures (%u shown; %u "
+                      "per cents more had none drawn) and %u game frames meanwhile",
+                      mapLoad_.loadMs() / 1000.0, before, loadPictures_, loadShown_, loadPace_.left(),
+                      loadGameFrames_);
         std::vector<std::string> more;
         char line[320];
         if (renderer->remote()) {
