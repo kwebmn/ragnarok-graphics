@@ -54,21 +54,13 @@ bool Renderer::Impl::drawAirships() {
     for (const uint32_t id : airshipIds) up = up && (!id || textures.count(id));
     if (!up) {
         airshipIds.clear();
-        airUploads.reset();
         unsigned made = 0;
         for (const OwnGround::Picture& pic : model->pictures) {
             const uint32_t id = pic.levels.empty() ? 0 : ownTexture(pic.width, pic.height, int(pic.levels.size()));
             airshipIds.push_back(id);
             made += id ? 1 : 0;
-            for (size_t l = 0; id && l < pic.levels.size(); ++l) {
-                const int w = std::max(pic.width >> l, 1), h = std::max(pic.height >> l, 1);
-                if (pic.levels[l].size() != size_t(w) * size_t(h)) break;
-                airUploads.upload(id, uint32_t(l), Rect{0, 0, w, h}, pic.levels[l].data(), {},
-                                  l == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
-            }
+            uploadLevels(id, pic);
         }
-        for (const UploadCmd& u : airUploads.uploads()) upload(airUploads, u);
-        airUploads.reset();
         LOG_INFO("airships: the model's pictures up - %u of %u", made, unsigned(model->pictures.size()));
     }
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);

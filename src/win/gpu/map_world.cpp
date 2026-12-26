@@ -258,7 +258,7 @@ void MapWorld::tell() {
 
 void MapWorld::setSettings(const Settings& now) {
     const Settings was = wishes_.settings;
-    if (now.same(was) && now.sunTops == was.sunTops) return;
+    if (now.same(was) && now.sunShadows == was.sunShadows) return;
     wishes_.settings = now;
     tell();
     dropUnwanted();
@@ -311,11 +311,13 @@ void MapWorld::setSnowHold(bool wanted) {
     if (!read_.wishes.snowHold && outdoors(shown_)) askFor(mapreads::Look::Snow);  // read again for it
 }
 
-void MapWorld::sunTopsUp() {
-    if (!read_.own || read_.own->sunTops.texels.empty()) return;
+void MapWorld::sunUp() {
+    if (!read_.own || !read_.own->sunMade) return;
+    read_.own->sunMade = false;  // (wanted once more by another card: worked out anew)
     auto gone = std::make_unique<Read>();
     gone->own = std::make_unique<OwnGround>();
     std::swap(gone->own->sunTops, read_.own->sunTops);
+    std::swap(gone->own->sunCasters, read_.own->sunCasters);
     letGo(std::move(gone));
 }
 
@@ -832,7 +834,7 @@ void MapWorld::loop() {
             const bool farMapsWanted = wished.settings.farMaps;  // 3.0.24-beta.80
             const bool worldSeaWanted = wished.settings.worldSea;
             const bool farTexturesWanted = wished.settings.farTextures;  // 3.0.24-beta.155
-            const bool sunTopsWanted = wished.settings.sunTops;  // 3.0.27-beta.69
+            const bool sunShadowsWanted = wished.settings.sunShadows;  // 3.0.27-beta.69
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
             // 3.0.23-beta.6: or, «Своя земля» off, for the 3D view's walls of a map under a roof alone
@@ -3385,9 +3387,13 @@ void MapWorld::loop() {
                             LOG_INFO("own ground: %s - read for the 3D view's room walls alone («Своя земля» off): "
                                      "the game's ground stays its own", name.c_str());
                     }
-                    if (own && !own->wallsOnly && !own->nearOnly && sunTopsWanted && outdoors(name)) {
+                    if (own && !own->wallsOnly && !own->nearOnly && sunShadowsWanted && outdoors(name)) {
                         goOn();
-                        own->sunTops = sunTopsOf(*own);
+                        parallel::all(run, 2, [&](size_t k) {
+                            if (k) own->sunCasters = sunCastersOf(*own);
+                            else own->sunTops = sunTopsOf(*own);
+                        });
+                        own->sunMade = true;
                     }
                 }
             } catch (const std::bad_alloc&) {

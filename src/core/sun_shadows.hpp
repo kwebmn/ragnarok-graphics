@@ -64,8 +64,9 @@ struct Sunless {
 // those lightmaps' numbers and their brightness given to s
 void giveOwn(Sunless& s, const std::vector<uint32_t>& at, std::vector<std::array<uint8_t, 64>> light);
 Sunless sunlessOf(const gnd::Ground& g);
-// rows `row` .. `row + rows` of the atlas without the painted shadows, into out (the atlas's width a row)
-void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out);
+// rows `row` .. `row + rows` of the atlas without the painted shadows, into out - each `pitch` texels after the one
+// before it (0: the atlas's width)
+void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out, size_t pitch = 0);
 terrain::Atlas sunlessAtlas(const gnd::Ground& g, const terrain::Atlas& atlas);
 // 3.0.27-beta.24 (moc_fild12 on TestHD 17.12: a thin dark line along its south edge, gone with [view3d] shadows 0):
 // the ground's casters as it is drawn - its plain cells' indices (the mesh's ground layer, each batch's from its first
@@ -77,6 +78,21 @@ struct GroundRuns {
     uint32_t drawn = 0;             // how many of them the drawn run
 };
 GroundRuns groundRuns(const terrain::Mesh& ground, const std::vector<uint8_t>& leftOut);
+// 3.0.27-beta.78 (F183): all of a map's casters as the card is given them - its ground's plain cells and its models,
+// every one the map places -, worked out with the map by the thread that reads it: 10 ms of the renderer's in a load's
+// longest record until now
+struct CasterRun {
+    int texture = -1;  // the models' picture its indices are drawn with (its holes cast none); -1 none: whole
+    uint32_t first = 0, count = 0;
+    bool filler = false;  // the makers' filler's cells (GroundRuns): none while the picture leaves them out
+};
+constexpr int kCasterFloats = 5;  // a vertex: x y z, u v
+struct Casters {
+    std::vector<float> vertices;    // the ground's, then the models'
+    std::vector<uint32_t> indices;  // the ground's runs, then the models' a picture a run
+    std::vector<CasterRun> runs;    // none empty
+};
+Casters castersOf(const terrain::Mesh& ground, const terrain::Mesh& models, const std::vector<uint8_t>& leftOut);
 
 // 3.0.27-beta.60 (F147; gef_fild12 on TestHD 24.12: a cliff's foot in sharp facets with thin dark lines under
 // [view3d] shadows, soft without): the shade faded by each facet's own way to the sun - what is turned from it is

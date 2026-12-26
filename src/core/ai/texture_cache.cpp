@@ -17,7 +17,20 @@ TextureKey textureKey(const uint32_t* argb, int width, int height) {
     };
     mix(uint32_t(width));
     mix(uint32_t(height));
-    for (size_t i = 0, n = size_t(width) * size_t(height); i < n; ++i) mix(argb[i]);
+    // 3.0.27-beta.78 (F183): a texel of zeros - what the game keyed away, half of a character's frame and more - is the
+    // prime four times over, a run of n of them its 4n-th power
+    constexpr uint64_t kPrime4 = uint64_t(1099511628211ull) * 1099511628211ull * 1099511628211ull * 1099511628211ull;
+    for (size_t i = 0, n = size_t(width) * size_t(height); i < n;) {
+        if (argb[i]) {
+            mix(argb[i++]);
+            continue;
+        }
+        size_t run = 1;
+        while (i + run < n && !argb[i + run]) ++run;
+        i += run;
+        for (uint64_t power = kPrime4; run; run >>= 1, power *= power)
+            if (run & 1) h *= power;
+    }
     return TextureKey{h, width, height};
 }
 
@@ -235,6 +248,65 @@ void enlargeNearest(const uint32_t* argb, int width, int height, int scale, std:
         const uint32_t* src = argb + size_t(y / scale) * size_t(width);
         for (int x = 0; x < ow; ++x) row[x] = src[x / scale];
     }
+}
+
+PlainLevels::PlainLevels(const uint32_t* argb, int pitch, int width, int height, int scale, int levels)
+    : argb_(argb), pitch_(pitch), width_(std::max(width, 0)), height_(std::max(height, 0)), scale_(std::max(scale, 1)) {
+    int whole = 0;  // the last level that is the frame itself, or it enlarged
+    while (scale_ >> (whole + 1)) ++whole;
+    if (levels <= whole + 1 || !width_ || !height_) return;
+    std::vector<uint32_t> from(size_t(width_) * size_t(height_));
+    for (int y = 0; y < height_; ++y)
+        for (int x = 0; x < width_; ++x)
+            from[size_t(y) * size_t(width_) + size_t(x)] = whole ? cut(at(x, y)) : at(x, y);
+    int w = width_, h = height_;
+    for (int level = whole + 1; level < levels; ++level) {
+        Past past;
+        halve(from, w, h, past.argb, past.width, past.height);
+        w = past.width, h = past.height;
+        from = past.argb;
+        past_.push_back(std::move(past));
+    }
+}
+
+int PlainLevels::width(int level) const {
+    const int factor = scale_ >> level;
+    if (factor) return width_ * factor;
+    const Past* past = pastAt(level);
+    return past ? past->width : 0;
+}
+
+int PlainLevels::height(int level) const {
+    const int factor = scale_ >> level;
+    if (factor) return height_ * factor;
+    const Past* past = pastAt(level);
+    return past ? past->height : 0;
+}
+
+const PlainLevels::Past* PlainLevels::pastAt(int level) const {
+    int whole = 0;
+    while (scale_ >> (whole + 1)) ++whole;
+    const size_t k = size_t(level - whole - 1);
+    return level > whole && k < past_.size() ? &past_[k] : nullptr;
+}
+
+const uint32_t* PlainLevels::row(int level, int y) {
+    const int factor = scale_ >> level;
+    if (!factor) {
+        const Past* past = pastAt(level);
+        return past && y >= 0 && y < past->height ? past->argb.data() + size_t(y) * size_t(past->width) : nullptr;
+    }
+    if (y < 0 || y >= height_ * factor) return nullptr;
+    if (level != lineLevel_ || y / factor != lineAt_) {
+        lineLevel_ = level, lineAt_ = y / factor;
+        line_.resize(size_t(width_) * size_t(factor));
+        uint32_t* to = line_.data();
+        for (int x = 0; x < width_; ++x) {
+            const uint32_t c = level ? cut(at(x, lineAt_)) : at(x, lineAt_);
+            for (int k = 0; k < factor; ++k) *to++ = c;
+        }
+    }
+    return line_.data();
 }
 
 void halve(const std::vector<uint32_t>& argb, int width, int height, std::vector<uint32_t>& out, int& outWidth,

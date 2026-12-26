@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <utility>
 #include <vector>
 
@@ -161,12 +162,30 @@ uint32_t sunlessTexel(const terrain::Atlas& a, const Sunless& s, int x, int y) {
 
 }  // namespace
 
-void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out) {
+void sunlessRows(const terrain::Atlas& atlas, const Sunless& s, int row, int rows, uint32_t* out, size_t pitch) {
+    const int cols = atlas.width / 8;
+    const uint32_t lit = s.lit << 24;
     for (int y = 0; y < rows; ++y) {
         const int ay = row + y;
         if (ay < 0 || ay >= atlas.height) continue;
-        uint32_t* to = out + size_t(y) * size_t(atlas.width);
-        for (int x = 0; x < atlas.width; ++x) to[x] = sunlessTexel(atlas, s, x, ay);
+        const uint32_t* from = atlas.argb.data() + size_t(ay) * size_t(atlas.width);
+        uint32_t* to = out + size_t(y) * (pitch ? pitch : size_t(atlas.width));
+        // 3.0.27-beta.78 (F183): a lightmap's eight texels at once by sunlessTexel's rules (each asked for by itself
+        // the new map's first picture was 24 ms longer)
+        size_t lightmap = size_t(ay / 8) * size_t(cols);
+        for (int col = 0; col < cols; ++col, ++lightmap, from += 8, to += 8) {
+            if (const int32_t own = ownOf(s, lightmap); own >= 0) {
+                const uint8_t* light = s.own[size_t(own)].data() + size_t(ay % 8) * 8;
+                for (int k = 0; k < 8; ++k) to[k] = (from[k] & 0x00FFFFFFu) | uint32_t(light[k]) << 24;
+            } else if (atlas.ramp >= 0 && lightmap >= size_t(atlas.ramp)) {
+                for (int k = 0; k < 8; ++k) to[k] = sunlessTexel(atlas, s, col * 8 + k, ay);
+            } else if (lightmap < s.tops.size() && s.tops[lightmap]) {
+                for (int k = 0; k < 8; ++k) to[k] = from[k] < lit ? (from[k] & 0x00FFFFFFu) | lit : from[k];
+            } else {
+                std::memcpy(to, from, 8 * sizeof(uint32_t));
+            }
+        }
+        for (int x = cols * 8; x < atlas.width; ++x) *to++ = sunlessTexel(atlas, s, x, ay);
     }
 }
 
@@ -189,6 +208,40 @@ GroundRuns groundRuns(const terrain::Mesh& ground, const std::vector<uint8_t>& l
                 out.indices.push_back(b.firstVertex + ground.indices[size_t(b.firstIndex) + i]);
         }
         if (!last) out.drawn = uint32_t(out.indices.size());
+    }
+    return out;
+}
+
+Casters castersOf(const terrain::Mesh& ground, const terrain::Mesh& models, const std::vector<uint8_t>& leftOut) {
+    Casters out;
+    out.vertices.resize((ground.vertices.size() + models.vertices.size()) * kCasterFloats);
+    float* into = out.vertices.data();
+    for (const terrain::Mesh* mesh : {&ground, &models})
+        for (const terrain::Vertex& v : mesh->vertices) {
+            into = std::copy(v.pos, v.pos + 3, into);
+            into = std::copy(v.uv, v.uv + 2, into);
+        }
+    GroundRuns cells = groundRuns(ground, leftOut);
+    out.indices = std::move(cells.indices);
+    const auto run = [&out](int texture, size_t from, size_t to, bool filler) {
+        if (to > from) out.runs.push_back(CasterRun{texture, uint32_t(from), uint32_t(to - from), filler});
+    };
+    run(-1, 0, cells.drawn, false);
+    run(-1, cells.drawn, out.indices.size(), true);
+    std::vector<const terrain::Batch*> batches;  // by their pictures, a picture's in the mesh's order
+    for (const terrain::Batch& b : models.batches) batches.push_back(&b);
+    std::stable_sort(batches.begin(), batches.end(),
+                     [](const terrain::Batch* a, const terrain::Batch* b) { return a->texture < b->texture; });
+    const uint32_t base = uint32_t(ground.vertices.size());
+    for (size_t k = 0; k < batches.size();) {
+        const int texture = batches[k]->texture;
+        const size_t from = out.indices.size();
+        for (; k < batches.size() && batches[k]->texture == texture; ++k) {
+            const terrain::Batch& b = *batches[k];
+            for (size_t i = b.firstIndex; i < std::min(size_t(b.firstIndex) + b.indexCount, models.indices.size()); ++i)
+                out.indices.push_back(base + b.firstVertex + models.indices[i]);
+        }
+        run(texture, from, out.indices.size(), false);
     }
     return out;
 }

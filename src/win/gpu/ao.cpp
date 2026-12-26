@@ -1124,41 +1124,62 @@ bool Renderer::Impl::uploadSnowHold() {
 
 bool Renderer::Impl::uploadCells(ID3D12Resource*& data, D3D12_RESOURCE_STATES& state, UINT& srv, int& width,
                                  int& height, const float* texels, int w, int h, const char* what) {
-    if (!data || w != width || h != height) {
-        discard(data);
-        data = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
-                               D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
-        if (data && srv == kNoSrv) srv = allocSrv();
-        if (!data || srv == kNoSrv) {
-            LOG_ERROR("%s: no video memory for %s's %dx%d cells - none drawn", what, mapName.c_str(), w, h);
-            releaseCom(data);
-            return false;
-        }
-        state = D3D12_RESOURCE_STATE_COPY_DEST;
-        width = w;
-        height = h;
-        nameResource(data, what);
-        device->CreateShaderResourceView(data, nullptr, cpuSrvHandle(srv));
+    if (!makeCells(data, state, srv, width, height, w, h, what)) return false;
+    if (!putCells(data, state, w, texels, 0, h)) return false;
+    transition(data, state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    return true;
+}
+
+bool Renderer::Impl::makeCells(ID3D12Resource*& data, D3D12_RESOURCE_STATES& state, UINT& srv, int& width, int& height,
+                               int w, int h, const char* what) {
+    if (data && w == width && h == height) return true;
+    discard(data);
+    data = createTexture2D(device, w, h, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,
+                           D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
+    if (data && srv == kNoSrv) srv = allocSrv();
+    if (!data || srv == kNoSrv) {
+        LOG_ERROR("%s: no video memory for %s's %dx%d cells - none drawn", what, mapName.c_str(), w, h);
+        releaseCom(data);
+        return false;
     }
-    const UINT row = UINT(w) * 16, pitch = (row + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
-                                            ~UINT(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
-    const Upload u = allocUpload(UINT64(pitch) * UINT64(h), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    state = D3D12_RESOURCE_STATE_COPY_DEST;
+    width = w;
+    height = h;
+    nameResource(data, what);
+    device->CreateShaderResourceView(data, nullptr, cpuSrvHandle(srv));
+    return true;
+}
+
+bool Renderer::Impl::putCells(ID3D12Resource* data, D3D12_RESOURCE_STATES& state, int width, const float* texels,
+                              int row, int rows) {
+    const size_t bytes = size_t(width) * 16;
+    return putRows(data, state, DXGI_FORMAT_R32G32B32A32_FLOAT, width, row, rows, [&](uint8_t* to, size_t pitch) {
+        for (int y = 0; y < rows; ++y)
+            std::memcpy(to + size_t(y) * pitch, texels + size_t(row + y) * size_t(width) * 4, bytes);
+    });
+}
+
+bool Renderer::Impl::putRows(ID3D12Resource* into, D3D12_RESOURCE_STATES& state, DXGI_FORMAT format, int width,
+                             int row, int rows, const std::function<void(uint8_t* to, size_t pitch)>& fill) {
+    const UINT texel = format == DXGI_FORMAT_R32G32B32A32_FLOAT ? 16 : 4;
+    const UINT pitch = (UINT(width) * texel + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
+                       ~UINT(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
+    const Upload u = allocUpload(UINT64(pitch) * UINT64(rows), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     if (!u.cpu) return false;
-    for (int y = 0; y < h; ++y) std::memcpy(u.cpu + size_t(y) * pitch, texels + size_t(y) * size_t(w) * 4, row);
+    fill(u.cpu, pitch);
     D3D12_TEXTURE_COPY_LOCATION src{}, to{};
     src.pResource = slots[slot].upload;
     src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     src.PlacedFootprint.Offset = u.offset;
-    src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    src.PlacedFootprint.Footprint.Width = UINT(w);
-    src.PlacedFootprint.Footprint.Height = UINT(h);
+    src.PlacedFootprint.Footprint.Format = format;
+    src.PlacedFootprint.Footprint.Width = UINT(width);
+    src.PlacedFootprint.Footprint.Height = UINT(rows);
     src.PlacedFootprint.Footprint.Depth = 1;
     src.PlacedFootprint.Footprint.RowPitch = pitch;
-    to.pResource = data;
+    to.pResource = into;
     to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    transition(data, state, D3D12_RESOURCE_STATE_COPY_DEST);
-    list->CopyTextureRegion(&to, 0, 0, 0, &src, nullptr);
-    transition(data, state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    transition(into, state, D3D12_RESOURCE_STATE_COPY_DEST);
+    list->CopyTextureRegion(&to, 0, UINT(row), 0, &src, nullptr);
     return true;
 }
 

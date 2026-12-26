@@ -86,9 +86,12 @@ struct OwnGround {
     // is made of (sun_shadows::sunlessRows of the atlas) and how dark the map paints its shadows
     sun_shadows::Sunless sunless;
     float shade = sun_shadows::kShadeUsual;
-    // 3.0.27-beta.69: what those shadows are told of its tops (sunTopsOf), worked out by the thread with [view3d]
-    // shadows on - 47 ms of a picture until now; let go once on the card. Empty: the renderer works them out itself
+    // 3.0.27-beta.69: what those shadows are told of its tops (sunTopsOf), 3.0.27-beta.78 (F183): and all that casts
+    // them (sunCastersOf) - worked out by the thread with [view3d] shadows on (sunMade): 47 and 10 ms of a picture
+    // until now; let go once on the card. Not made: the renderer works them out itself
     sun_shadows::Tops sunTops;
+    sun_shadows::Casters sunCasters;
+    bool sunMade = false;
     std::vector<float> cornerNormals;  // 3.0.4-beta.26: the cells' corners' (own_ground::cornerNormals) - its light
     unsigned restingCells = 0;  // 3.0.6-beta.3: the cells a model rests on (terrain::restingOn), for the log
     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the light the game gives its walls (terrain::wallLight,
@@ -140,6 +143,11 @@ inline sun_shadows::Tops sunTopsOf(const OwnGround& g) {
     for (size_t i = 0; i < g.bandCells.size(); ++i) taken[i] |= g.bandCells[i];
     return sun_shadows::topsOf(g.mesh, g.width, g.height, g.zoom, g.toLight, g.atlas, g.sunless, taken, &g.outskirts,
                                g.ringChunks);
+}
+// 3.0.20-beta.50: what casts them - the ground's plain cells (two triangles a cell and the walls) and every model the
+// map places, not those the game happened to draw, in the map file's places
+inline sun_shadows::Casters sunCastersOf(const OwnGround& g) {
+    return sun_shadows::castersOf(g.distant, g.models, g.fillerTextures);
 }
 
 // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались в

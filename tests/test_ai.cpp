@@ -3,6 +3,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -131,6 +132,65 @@ TEST(ai_texture_key_changes_with_every_texel) {
     CHECK(textureKey(a.data(), 32, 64).hash != textureKey(a.data(), 64, 32).hash);
     CHECK(keyName(k) == "64x32\\" + keyName(k).substr(6));  // the size, a backslash and 16 hex digits
     CHECK_EQ(keyName(k).size(), size_t(6 + 16));
+}
+
+// 3.0.27-beta.78 (F183): a run of the clear texels of a character's frame at once - the key as it always was, FNV-1a a
+// byte at a time: the pack's pictures and the players' caches are named by it
+TEST(ai_a_textures_key_by_its_clear_runs_is_the_same_key) {
+    const auto byByte = [](const std::vector<uint32_t>& a, int w, int h) {
+        uint64_t key = 1469598103934665603ull;
+        const auto mix = [&key](uint32_t v) {
+            for (int i = 0; i < 4; ++i) key = (key ^ ((v >> (8 * i)) & 0xFF)) * 1099511628211ull;
+        };
+        mix(uint32_t(w));
+        mix(uint32_t(h));
+        for (uint32_t c : a) mix(c);
+        return key;
+    };
+    std::mt19937 r(5);
+    for (int t = 0; t < 200; ++t) {
+        const int w = 1 + int(r() % 40), h = 1 + int(r() % 40);
+        std::vector<uint32_t> a(size_t(w * h));
+        const uint32_t clear = r() % 6;  // runs of ten that are: none of them, some, all
+        for (size_t i = 0; i < a.size();) {
+            const bool zeros = r() % 5 < clear;
+            for (size_t n = 1 + r() % 30; n && i < a.size(); --n) a[i++] = zeros ? 0u : r() % 3 ? r() : r() % 2;
+        }
+        CHECK_EQ(textureKey(a.data(), w, h).hash, byByte(a, w, h));
+    }
+}
+
+// 3.0.27-beta.78 (F183): the levels of a frame's plainly enlarged copy, each from the frame itself
+TEST(ai_the_plain_levels_are_the_enlarged_copys_halves) {
+    std::mt19937 r(6);
+    size_t seen = 0;
+    for (int t = 0; t < 150; ++t) {
+        const int w = 1 + int(r() % 21), h = 1 + int(r() % 21), pitch = w + int(r() % 4);
+        const int scale = 1 << t % 3, levels = 1 + int(r() % 6);
+        std::vector<uint32_t> a(size_t(pitch * h)), frame, level, next;
+        for (uint32_t& c : a) c = r() % 3 ? r() : r() % 2 ? 0u : r() | 0xFF000000u;
+        for (int y = 0; y < h; ++y) frame.insert(frame.end(), a.begin() + y * pitch, a.begin() + y * pitch + w);
+        enlargeNearest(frame.data(), w, h, scale, level);
+        int lw = w * scale, lh = h * scale;
+        PlainLevels plain(a.data(), pitch, w, h, scale, levels);
+        for (int l = 0; l < levels; ++l) {
+            CHECK_EQ(plain.width(l), lw);
+            CHECK_EQ(plain.height(l), lh);
+            size_t wrong = 0;
+            for (int y = 0; y < lh; ++y) {
+                const uint32_t* row = plain.row(l, y);
+                for (int x = 0; x < lw; ++x) wrong += !row || row[x] != level[size_t(y * lw + x)], ++seen;
+            }
+            CHECK_EQ(wrong, size_t(0));
+            CHECK(!plain.row(l, -1) && !plain.row(l, lh));
+            int nw = 0, nh = 0;
+            halve(level, lw, lh, next, nw, nh);
+            level.swap(next);
+            lw = nw, lh = nh;
+        }
+        CHECK(!plain.width(levels + 6) && !plain.height(levels + 6) && !plain.row(levels + 6, 0));  // no such level
+    }
+    CHECK(seen > 50000);
 }
 
 TEST(ai_keyed_texels_take_their_neighbours_colour_and_alpha_grows_smooth) {
