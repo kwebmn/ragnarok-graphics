@@ -36,6 +36,9 @@ struct Quad {
     }
 };
 const std::vector<Quad>& quads();
+// 3.0.27-beta.84: the words drawn anew since the last call, as they were given to the font (one cut by its box: with
+// its «…», after itself whole)
+std::vector<std::string> takeWords();
 // 3.0.21-beta.14: the textures' loads asked by RmlUi, by source; the sources whose loads fail (none by default)
 void failTextures(const std::set<std::string>& sources);
 int textureLoads(const std::string& source);

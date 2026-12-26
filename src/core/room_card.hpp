@@ -27,7 +27,7 @@ struct Card {
     std::vector<Line> lines;  // all of them, the newest last
     std::vector<Member> members;
     std::string input;  // the game's line, UTF-8
-    bool focus = false, caret = false;
+    bool focus = false;
     bool mine = false;  // the room is one's own
     int chosen = -1;    // a member chosen: its actions shown
 };

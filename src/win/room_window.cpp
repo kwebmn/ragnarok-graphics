@@ -16,6 +16,7 @@
 #include "win/chat_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -42,15 +43,13 @@ using uapad::gamewindow::Blocker;
 constexpr uint32_t kWindowMgr = 0x727ED8, kRoomAt = kWindowMgr + 0x104, kRoomClass = 0x697E10, kRoomSend = 0x460DD0;
 constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kTitle = 0x64, kOpen = 0x80, kCount = 0x84, kLimit = 0x88;
 constexpr uint32_t kEdit = 0x94, kLinesBox = 0x98, kMembersBox = 0x9C, kWords = 0x58, kColours = 0x94;
-constexpr uint32_t kGetText = 0x443300, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
+constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kRoomSetup = 0x394;
 constexpr uint32_t kMakeWindow = 0x4D42D0, kAddFriend = 0x4CEC50;
 constexpr int kButtonMsg = 6, kLeave = 0x87, kKick = 0x34, kGiveOwner = 0x33, kSetupWindow = 0x1E, kSetupMsg = 0x22;
 constexpr uint32_t kOwnerColour = 0x808000;
 constexpr int kAway = -4000, kMostLines = 200, kMostMembers = 32;
-constexpr ULONGLONG kBlinkMs = 530;
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using FriendFn = void(__attribute__((thiscall)) *)(uint32_t manager, const char* name);
@@ -63,8 +62,9 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <span class="x ctl" data-event-click="rm_act(8, 0)"><span class="cxa"></span><span class="cxb"></span></span>
 <div class="cols"><div class="left"><div class="lines"><div class="line" data-for="l : lines"
   data-style-color="l.colour">{{l.text}}</div></div>
-<div class="field ctl" data-class-typing="focus" data-event-click="rm_act(2, 0)">{{input}}<span
-  class="caret" data-if="focus && caret"></span></div></div>
+<ua-field class="field ctl" data-class-typing="focus" data-attr-caret="caret_at" data-attr-anchor="caret_from"
+  data-event-click="rm_act(2, 0)">{{input}}<span class="caret" data-if="focus"
+  data-class-off="!caret"></span></ua-field></div>
 <div class="right"><div class="lbl">{{members_word}}</div>
 <div data-for="m, i : members"><div class="row ctl" data-class-on="i == chosen" data-event-click="rm_act(1, i)"
   data-event-dblclick="rm_whisper(i)" data-event-mousedown="rm_down(i)">{{m.name}}<span class="crown"
@@ -93,7 +93,9 @@ struct State {
     Rml::String title, countText, stateText, input, membersWord, kick, owner, friendAdd, setup, leave;
     Rml::String whisperWord;  // 3.0.18-beta.147
     Rml::String ground = "#10141cf0";
-    bool focusOn = false, caretOn = false, mineOn = false;
+    bool focusOn = false, mineOn = false;
+    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
+    gamefield::Caret caret;
     int chosen = -1;
     uisheet::Sheet sheet;  // 3.0.18-beta.32: the window drawn by uaUI
     int sheetGen = 0;
@@ -193,13 +195,9 @@ void readCard(State& s, uint32_t window) {
     }
     if (c.chosen >= int(c.members.size())) c.chosen = -1;
     const uint32_t edit = read32(window + kEdit);
-    c.input.clear();
-    if (edit) {
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-        c.input = text(s, uint32_t(reinterpret_cast<uintptr_t>(t)));
-    }
+    s.typed = gameedit::read(edit, s.codePage);
+    c.input = s.typed.text;
     c.focus = edit && read32(kFocus) == edit;
-    c.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
 }
 
 rc::Texts texts() {
@@ -324,7 +322,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
                                    float(cy) * float(k) - float(s.layout.y));
     const rc::Card& c = s.card;
     std::string key = c.title + ';' + std::to_string(c.open) + ',' + std::to_string(c.count) + '/' +
-                      std::to_string(c.limit) + ';' + c.input + (c.focus ? "F" : "") + (c.caret ? "|" : "") + ';' +
+                      std::to_string(c.limit) + ';' + c.input + (c.focus ? "F" : "") + ';' +
                       std::to_string(c.mine) + ',' + std::to_string(c.chosen) + ';' +
                       std::to_string(int(s.show.hover.part)) + ',' + std::to_string(s.show.hover.index) + ';' +
                       std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
@@ -383,7 +381,7 @@ static void liveFrame(State& s) {
         m.Bind("setup", &s.setup);
         m.Bind("leave", &s.leave);
         m.Bind("focus", &s.focusOn);
-        m.Bind("caret", &s.caretOn);
+        gameedit::bind(m, s.caret);
         m.Bind("mine", &s.mineOn);
         m.Bind("chosen", &s.chosen);
         m.Bind("ground", &s.ground);
@@ -425,14 +423,15 @@ static void liveFrame(State& s) {
     if (!sameMembers) s.memberViews = std::move(members), s.live.doc.dirty("members");
     if (c.title != s.title || count != s.countText || state != s.stateText || c.input != s.input ||
         t.members != s.membersWord || t.kick != s.kick || t.owner != s.owner || t.friendAdd != s.friendAdd ||
-        t.setup != s.setup || t.leave != s.leave || c.focus != s.focusOn || c.caret != s.caretOn ||
-        c.mine != s.mineOn || c.chosen != s.chosen || ground != s.ground) {
+        t.setup != s.setup || t.leave != s.leave || c.focus != s.focusOn || c.mine != s.mineOn ||
+        c.chosen != s.chosen || ground != s.ground) {
         s.title = c.title, s.countText = count, s.stateText = state, s.input = c.input, s.membersWord = t.members;
         s.kick = t.kick, s.owner = t.owner, s.friendAdd = t.friendAdd, s.setup = t.setup, s.leave = t.leave;
         s.whisperWord = say(settings::Text::SocialWhisper);  // 3.0.18-beta.147
-        s.focusOn = c.focus, s.caretOn = c.caret, s.mineOn = c.mine, s.chosen = c.chosen, s.ground = ground;
+        s.focusOn = c.focus, s.mineOn = c.mine, s.chosen = c.chosen, s.ground = ground;
         s.live.doc.dirtyAll();
     }
+    if (s.caret.renew(c.focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     const auto place = [&s](int w, int h, int& x, int& y) {
         // 3.0.24-beta.67: not over the character's block - beside it, by the live window's own size
         int bx = 0, by = 0, bw = 0, bh = 0;

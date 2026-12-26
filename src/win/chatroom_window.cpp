@@ -15,6 +15,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -43,11 +44,8 @@ constexpr uint32_t kWindowMgr = 0x727ED8, kMakeAt = kWindowMgr + 0xFC, kMakeClas
 constexpr uint32_t kSetupAt = kWindowMgr + 0x100, kSetupClass = 0x699A00, kSetupSend = 0x482A20;
 constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kTitleEdit = 0x70, kPasswordEdit = 0x74, kRadios = 0x78;
 constexpr uint32_t kRadioChosen = 0x8C, kComboFor = 0x90, kPlaces = 0x94, kPlacesList = 0xC0;
-constexpr uint32_t kGetText = 0x443300, kGetLength = 0x443330, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
+constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr int kButtonMsg = 6, kOk = 0x76, kCancel = 0x77, kRadioMsg = 0x95, kPickMsg = 0x27, kAway = -4000;
-constexpr ULONGLONG kBlinkMs = 530;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
-using GetLengthFn = int(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 // 3.0.18-beta.87 (live windows, group 2): a chat room's setup a live window - its fields the game's, its chips
@@ -57,8 +55,9 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div class="head"><span class="title">{{heading}}</span></div>
 <span class="x ctl" data-event-click="cr_pick(8, 0)"><span class="cxa"></span><span class="cxb"></span></span>
 <div class="lbl">{{title_label}}</div>
-<div class="field ctl" data-class-typing="focus == 1" data-event-click="cr_pick(1, 0)">{{title}}<span class="caret"
-  data-if="focus == 1 && caret"></span></div>
+<ua-field class="field ctl" data-class-typing="focus == 1" data-attr-caret="caret_at" data-attr-anchor="caret_from"
+  data-event-click="cr_pick(1, 0)">{{title}}<span class="caret" data-if="focus == 1"
+  data-class-off="!caret"></span></ua-field>
 <div class="lbl">{{limit_label}}</div>
 <div class="chips"><span class="chip ctl" data-for="l, i : limits" data-class-on="l == limit"
   data-event-click="cr_pick(2, i)">{{l}}</span></div>
@@ -67,9 +66,9 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <span class="tick ctl" data-class-on="closed" data-event-click="cr_pick(4, 0)"><span
   class="box"></span>{{closed_word}}</span></div>
 <div class="lbl" data-if="closed">{{password_label}}</div>
-<div class="field ctl" data-if="closed" data-class-typing="focus == 2"
-  data-event-click="cr_pick(5, 0)">{{stars}}<span class="caret"
-  data-if="focus == 2 && caret"></span></div>
+<ua-field class="field ctl" data-if="closed" data-class-typing="focus == 2" data-attr-caret="caret_at"
+  data-attr-anchor="caret_from" data-event-click="cr_pick(5, 0)">{{stars}}<span class="caret"
+  data-if="focus == 2" data-class-off="!caret"></span></ua-field>
 <div class="btns"><div class="btn ctl" data-event-click="cr_pick(7, 0)">{{cancel}}</div>
 <div class="btn main ctl" data-event-click="cr_pick(6, 0)">{{create}}</div></div>
 <div id="ring" class="ring"></div>
@@ -81,7 +80,9 @@ struct State {
     Rml::String heading, titleLabel, title, limitLabel, openWord, closedWord, passwordLabel, stars, create, cancel;
     Rml::String ground = "#10141cf0";
     int limit = 0, focusNo = 0;
-    bool closedOn = false, caretOn = false;
+    bool closedOn = false;
+    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
+    gamefield::Caret caret;
     uisheet::Sheet sheet;  // 3.0.18-beta.32: the window drawn by uaUI
     int sheetGen = 0;
     bool sheetShown = false;
@@ -142,21 +143,12 @@ void readCard(State& s, uint32_t window) {
     rc::Card& c = s.card;
     const uint32_t title = read32(window + kTitleEdit), password = read32(window + kPasswordEdit);
     const uint32_t focus = read32(kFocus);
-    c.title.clear();
-    if (title) {
-        char buf[64] = {};
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(title);
-        if (t && readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) {
-            buf[sizeof buf - 1] = 0;
-            c.title = utf8Of(widened(buf, s.codePage));
-        }
-    }
-    c.passwordLength = password ? size_t(std::clamp(reinterpret_cast<GetLengthFn>(uintptr_t(kGetLength))(password),
-                                                    0, 16))
-                                : 0;
+    const gamefield::Field name = gameedit::read(title, s.codePage), secret = gameedit::hidden(password);
+    c.title = name.text;
+    c.passwordLength = secret.text.size();
     c.focus = focus && focus == title ? rc::Field::Title : focus && focus == password ? rc::Field::Password
                                                                                       : rc::Field::None;
-    c.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
+    s.typed = c.focus == rc::Field::Password ? secret : name;
     c.limits.clear();
     const uint32_t from = read32(window + kPlacesList), past = read32(window + kPlacesList + 4);
     if (from && past > from && (past - from) / 4 <= 16)
@@ -278,7 +270,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     const rc::Card& c = s.card;
     const std::string key = std::string(s.setup ? "S" : "M") + c.title + ';' + std::to_string(c.passwordLength) +
                             ';' + std::to_string(int(c.focus)) +
-                            (c.caret ? "|" : "") + ';' + std::to_string(c.limit) + (c.closed ? "c" : "o") + ';' +
+                            ';' + std::to_string(c.limit) + (c.closed ? "c" : "o") + ';' +
                             std::to_string(int(s.show.hover.part)) + ',' + std::to_string(s.show.hover.index) + ';' +
                             std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
                             std::to_string(uistyle::generation());
@@ -308,7 +300,7 @@ static void liveFrame(State& s) {
         m.Bind("limit", &s.limit);
         m.Bind("focus", &s.focusNo);
         m.Bind("closed", &s.closedOn);
-        m.Bind("caret", &s.caretOn);
+        gameedit::bind(m, s.caret);
         m.Bind("ground", &s.ground);
         m.BindEventCallback("cr_pick", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             if (a.size() < 2) return;
@@ -327,14 +319,15 @@ static void liveFrame(State& s) {
     if (c.limits != s.limitViews || t.heading != s.heading || t.titleLabel != s.titleLabel || c.title != s.title ||
         t.limitLabel != s.limitLabel || t.open != s.openWord || t.closed != s.closedWord ||
         t.passwordLabel != s.passwordLabel || stars != s.stars || t.create != s.create || t.cancel != s.cancel ||
-        c.limit != s.limit || focus != s.focusNo || c.closed != s.closedOn || c.caret != s.caretOn ||
+        c.limit != s.limit || focus != s.focusNo || c.closed != s.closedOn ||
         ground != s.ground) {
         s.limitViews = c.limits, s.heading = t.heading, s.titleLabel = t.titleLabel, s.title = c.title;
         s.limitLabel = t.limitLabel, s.openWord = t.open, s.closedWord = t.closed, s.passwordLabel = t.passwordLabel;
         s.stars = stars, s.create = t.create, s.cancel = t.cancel, s.limit = c.limit, s.focusNo = focus;
-        s.closedOn = c.closed, s.caretOn = c.caret, s.ground = ground;
+        s.closedOn = c.closed, s.ground = ground;
         s.live.doc.dirtyAll();
     }
+    if (s.caret.renew(focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     if (!s.shown) s.top.shut();
     const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
         const int opened = cardplace::box(w, h, s.targetW, s.targetH).y;

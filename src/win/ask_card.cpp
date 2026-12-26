@@ -19,6 +19,7 @@
 #include "pad/core/config/bindings.hpp"
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/reference_load.hpp"
 #include "win/cart_window.hpp"
@@ -64,10 +65,10 @@ constexpr GameAsk kAsks[] = {{ac::Kind::Number, kWindowMgr + 0x160, 0x6989F8, 0x
 constexpr uint32_t kAllianceAsker = 0x60, kDeleteWindow = 0x4D1E60;
 constexpr int kAllianceWindow = 0x48;
 using DeleteFn = bool(__attribute__((thiscall)) *)(uint32_t manager, int id);
-constexpr uint32_t kShown = 0x38, kRect = 0x14, kSendMsgSlot = 0x94, kEdit = 0x60, kGetText = 0x443300;
+constexpr uint32_t kShown = 0x38, kRect = 0x14, kSendMsgSlot = 0x94, kEdit = 0x60;
 constexpr int kButtonMsg = 6;
 constexpr int kAway = -4000;  // an input's window moved out of sight, its field still the keys'
-constexpr ULONGLONG kNameMs = 60000, kBlinkMs = 530;
+constexpr ULONGLONG kNameMs = 60000;
 // 3.0.11-beta.155: the game's «how many» window (UI window 0xF, «UIItemDropCntWnd»: its class, its SendMsg
 // FUN_004ad2e0 - 6 / 0x76 its only button, OK; what it is for + 0x30 - 0 the ground, 6 the bag, 7 the storage, 8 the
 // cart ...) - made once and shown or hidden (the manager's FUN_004d4090(0xF, 1 / 0)); the most from the game mode's
@@ -77,7 +78,6 @@ constexpr uint32_t kShowWindow = 0x4D4090, kModeNow = 0x74B57C, kModeMsgSlot = 0
 constexpr uint32_t kDragPlace = 0x330;  // 3.0.18-beta.156: the drag's thing's place (FUN_005707d0 0x3C: [0xCC])
 constexpr uint32_t kSetTextSlot = 0x98;
 constexpr int kCountWindow = 0xF, kEndDragMsg = 0x13;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 using ShowFn = int(__attribute__((thiscall)) *)(uint32_t manager, int id, int show);
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
@@ -92,7 +92,8 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <body class="lw mw" data-style-background-color="ground">
 <div class="head"><span class="title">{{title}}</span></div>
 <div class="msg" data-if="message != ''">{{message}}</div>
-<div class="field" data-if="input">{{field}}<span class="caret" data-if="caret"></span></div>
+<ua-field class="field" data-if="input" data-attr-caret="caret_at" data-attr-anchor="caret_from">{{field}}<span
+  class="caret" data-class-off="!caret"></span></ua-field>
 <div class="quick" data-if="quick.size > 0"><div class="btn ctl" data-for="q, i : quick" data-event-click="ask_quick(i)">{{q}}</div></div>
 <div class="btns"><div class="btn ctl" data-for="b, i : buttons" data-class-main="b.main" data-event-click="ask_press(i)">
   {{b.label}}<span class="key" data-if="b.key != ''">{{b.key}}</span></div></div>
@@ -108,7 +109,9 @@ struct State {
     std::vector<AskButtonView> buttonViews;
     std::vector<Rml::String> quickViews;
     Rml::String title, message, field, ground = "#10141cf0";
-    bool input = false, caret = false;
+    bool input = false;
+    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
+    gamefield::Caret caret;
     uisheet::Sheet sheet;  // 3.0.18-beta.31: the window drawn by uaUI
     int sheetGen = 0;
     bool sheetShown = false;
@@ -320,16 +323,8 @@ ac::Card cardOf(State& s, ac::Kind kind, uint32_t window) {
         c.title = say(kind == ac::Kind::Number ? settings::Text::AskNumberTitle : settings::Text::AskTextTitle);
         c.message = say(settings::Text::AskTypeHint);
     }
-    const uint32_t edit = read32(window + kEdit);
-    if (edit) {
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-        char buf[96] = {};
-        if (t && readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) {
-            buf[sizeof buf - 1] = 0;
-            c.field = utf8(s, buf);
-        }
-    }
-    c.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
+    s.typed = gameedit::read(read32(window + kEdit), s.codePage);
+    c.field = s.typed.text;
     return c;
 }
 
@@ -531,7 +526,7 @@ static void frameInner(HWND game, bool on, bool counts, unsigned codePage, doubl
         s.card.message = settings::fmt(say(settings::Text::CountHint), {std::to_string(s.ownMost)});
         if (!s.ownLimit.empty()) s.card.message = s.ownLimit;  // 3.0.24-beta.22: «у склад влізе 87»
         s.card.field = s.ownField;
-        s.card.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
+        s.typed = gamefield::Field{s.ownField};
     } else {
         s.card = cardOf(s, kind, window);
     }
@@ -546,7 +541,7 @@ static void frameInner(HWND game, bool on, bool counts, unsigned codePage, doubl
         s.show.quickHover = ac::quickAt(s.layout, lx, ly);
     }
     const std::string key = std::to_string(int(kind)) + ';' + s.card.title + ';' + s.card.message + ';' +
-                            s.card.field + (s.card.caret ? "|" : "") + ';' + std::to_string(s.layout.x) + ',' +
+                            s.card.field + ';' + std::to_string(s.layout.x) + ',' +
                             std::to_string(s.layout.y) + ';' + std::to_string(s.show.hover) + ',' +
                             std::to_string(s.show.quickHover) + (s.padNow ? "P" : "") + '#' +
                             std::to_string(uistyle::generation());
@@ -574,7 +569,7 @@ static void liveFrame(State& s) {
         m.Bind("message", &s.message);
         m.Bind("field", &s.field);
         m.Bind("input", &s.input);
-        m.Bind("caret", &s.caret);
+        gameedit::bind(m, s.caret);
         m.Bind("ground", &s.ground);
         m.BindEventCallback("ask_press", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             State& st = state();
@@ -611,11 +606,12 @@ static void liveFrame(State& s) {
                                         });
     const bool input = ac::input(s.kind);
     if (!sameButtons || quick != s.quickViews || s.card.title != s.title || s.card.message != s.message ||
-        s.card.field != s.field || input != s.input || s.card.caret != s.caret || ground != s.ground) {
+        s.card.field != s.field || input != s.input || ground != s.ground) {
         s.buttonViews = std::move(views), s.quickViews = quick, s.title = s.card.title, s.message = s.card.message;
-        s.field = s.card.field, s.input = input, s.caret = s.card.caret, s.ground = ground;
+        s.field = s.card.field, s.input = input, s.ground = ground;
         s.live.doc.dirtyAll();
     }
+    if (s.caret.renew(input ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     const auto place = [&s](int w, int h, int& x, int& y) {
         const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
         x = at.x, y = at.y;
@@ -667,12 +663,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
     const uint32_t window = gameCount(), edit = window ? read32(window + kEdit) : 0;
     if (!edit) return false;
     // the game's field as it is now (the card's copy is the last frame's: digits typed since would be lost)
-    std::string field;
-    if (const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit)) {
-        char buf[96] = {};
-        if (readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) field = buf;
-    }
-    const std::string most = ac::onEnter(field, s.card.most);
+    const std::string most = ac::onEnter(gameedit::raw(edit), s.card.most);
     if (most.empty()) return false;
     setCountField(window, most);
     if (s.told++ < 30)

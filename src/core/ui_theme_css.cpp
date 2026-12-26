@@ -360,7 +360,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .mm div, .sh div, .ig div, .trk div, .hb div, .hpn, .mp { box-sizing: border-box; }
 .ig { position: absolute; font-family: Plex; }
 .sh { position: absolute; font-family: Plex; }
-.sh div, .sh span, .sh .a { position: absolute; }
+.sh div, .sh span, .sh .a, .sh .tf { position: absolute; }
 .sh .a { left: 0; top: 0; }
 .sh .clip { overflow: hidden; }
 .sh .glass { border-color: #ffffff17; }
@@ -374,7 +374,11 @@ select selectbox option:checked { color: #e6cb8a; }
 .sh .plate { background-color: #000000b3; }
 .sh .field { background-color: #00000059; border-color: #ffffff1a; }
 .sh .field.typing { border-color: #c9a55b99; }
-.sh .caret { background-color: #eef2f8f2; }
+.sh .tf { display: block; overflow: hidden; }  /* 3.0.27-beta.84: the field typed in (uikit/typed_field) */
+.sh .tf.bold { font-weight: bold; }
+.sh .tf .caret { position: static; display: inline-block; width: 0.115em; height: 1.15em; margin: 0 0.5em 0 0.08em;
+                 background-color: #eef2f8f2; vertical-align: middle; }
+.sh .tf .caret.off { visibility: hidden; }
 .sh .warn { background-color: #ff7d6e24; border-color: #ff7d6e80; }
 .sh .ready { background-color: #5fd08a38; border-color: #5fd08ab3; }
 .sh .dropping { background-color: #c9a55b0f; border-color: #f3c653e6; }
@@ -631,8 +635,18 @@ select selectbox option:checked { color: #e6cb8a; }
    default) the field came out 12dp higher, its words pressed to its top; before .mw's own, which this one had undone */
 .lw .field { display: block; flex: 1; box-sizing: border-box; height: 30dp; line-height: 18dp; padding: 5dp 8dp;
              border-radius: 6dp; background-color: #00000059; border: 1dp #ffffff1a; font-size: 12.5dp;
-             white-space: nowrap; overflow: hidden; }
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lw .field.typing { border-color: #c9a55b99; }
+/* 3.0.27-beta.84 (F202): a field one types into (uikit/typed_field) - every space seen, the caret off the frame at the
+   end of a long line, no «...» while typed («typed»: its caret shown), what is chosen on the chat's gold (image-color:
+   no picture here to colour); the caret blinks in its place. A number at the right or in the middle needs no room
+   after its caret: it is never that long */
+ua-field { white-space: pre; image-color: #c9a55b6b; }
+.lw ua-field.field { white-space: pre; }
+.lw ua-field.field.typed { text-overflow: clip; }
+.lw ua-field .caret { margin-right: 7dp; }
+.lw ua-field.price .caret { margin-right: 0; }
+.lw .caret.off { visibility: hidden; }
 .lw .caret { display: inline-block; width: 1.5dp; height: 14dp; margin-left: 1dp; background-color: #eef2f8;
              vertical-align: middle; }
 .mw .field { display: block; height: 32dp; line-height: 18dp; padding: 6dp 10dp; margin-bottom: 8dp;
@@ -1788,7 +1802,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwse { display: block; flex: 1; height: 2.3333rem; line-height: 2.1667rem; padding: 0 0.8333rem;
     border-radius: 0.5833rem;
              background-color: #00000059; border: 0.0833rem #ffffff1f; color: #7e889a; box-sizing: border-box;
-             white-space: nowrap; overflow: hidden; }
+             white-space: pre; overflow: hidden; }
 .gdw .gwse.full { color: #eef2f8; }
 .gdw .gwse.typing { border-color: #c9a55b99; color: #eef2f8; }
 .gdw .gwse.hot { background-color: #0000007a; }
@@ -1796,6 +1810,9 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwcaret { display: inline-block; width: 0.125rem; height: 1.25rem; margin-left: 0.0833rem;
     background-color: #eef2f8;
                 vertical-align: middle; }
+.gdw ua-field .gwcaret { margin-right: 0.5833rem; }  /* 3.0.27-beta.84: off the frame at the end of a long line */
+.gdw ua-field.gwtxf .gwcaret { margin-right: 0; }
+.gdw .gwcaret.off { visibility: hidden; }
 .gdw .gwmh { display: flex; align-items: center; height: 1.8333rem; padding: 0 0.6667rem; font-size: 0.875rem;
     color: #7e889a; }
 .gdw .gwhc.on { color: #e6cb8a; font-weight: bold; }
@@ -1854,7 +1871,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwask .gwat { display: block; font-weight: bold; color: #eef2f8; white-space: nowrap; }
 .gdw .gwask .gwafd { display: block; flex: 1; height: 2.3333rem; line-height: 2.1667rem; margin: 0 0.8333rem;
                      padding: 0 0.8333rem; border-radius: 0.5833rem; background-color: #00000059;
-                     border: 0.0833rem #c9a55b99; color: #eef2f8; box-sizing: border-box; white-space: nowrap;
+                     border: 0.0833rem #c9a55b99; color: #eef2f8; box-sizing: border-box; white-space: pre;
                      overflow: hidden; }
 .gdw .gwask .gwafd.hot { background-color: #0000007a; }
 .gdw .gwask .gwaph { color: #7e889a; }
@@ -1877,7 +1894,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 /* 3.0.27-beta.5 (the laptop 15.12: «Reincarnated as a S» cut by the rights' column): a word cut where its box ends
    ends with an ellipsis - RmlUi's text-overflow is each box's own, never inherited; a field typed in keeps its end */
 .gdw * { text-overflow: ellipsis; }
-.gdw .gwfd, .gdw .gwafd { text-overflow: clip; }
+.gdw .gwtall, .gdw ua-field.typed { text-overflow: clip; }
 .gdw .gwq2 { display: flex; flex: 1; }
 .gdw .gwq3 { display: block; width: 4.1667rem; text-align: right; }
 .gdw .gwq4 { display: block; width: 3.3333rem; text-align: right; }
@@ -1899,7 +1916,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwfb.gwt8 { margin-top: 1rem; }
 .gdw .gwfd { display: block; height: 2.5rem; line-height: 2.3333rem; padding: 0 0.8333rem; border-radius: 0.5833rem;
              background-color: #00000059; border: 0.0833rem #ffffff1f; font-size: 1.0417rem; color: #eef2f8;
-             box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+             box-sizing: border-box; white-space: pre; overflow: hidden; }
 .gdw .gwfd.typing { border-color: #c9a55b99; }
 .gdw .gwfd.gwtall { height: 10rem; line-height: 1.5rem; padding-top: 0.5rem; white-space: normal; }
 .gdw .gwfh2 { display: block; margin-top: 0.6667rem; font-size: 0.9583rem; color: #7e889a; }
@@ -1999,8 +2016,11 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .lgl .fld.hot { border-color: #ffffff4d; }
 .lgl .fld.on { border: 0.125rem #c9a55bd9; }
 .lgl .fld.bad { border: 0.125rem #ff5a4ee6; }
-.lgl .fv { font-size: 1.1667rem; color: #eef2f8; white-space: nowrap; }
-.lgl .caret { display: block; width: 0.125rem; height: 1.5rem; margin-left: 0.0833rem; background-color: #eef2f8; }
+/* 3.0.27-beta.84: fields one types into (uikit/typed_field), clear of ▾ and the eye */
+.lgl .fv { display: block; flex: 1; margin-right: 2.1667rem; height: 1.8333rem; line-height: 1.8333rem;
+           overflow: hidden; text-overflow: ellipsis; font-size: 1.1667rem; color: #eef2f8; }
+.lgl .fv.typed { text-overflow: clip; }
+.lgl .caret { width: 0.125rem; height: 1.5rem; margin-left: 0.0833rem; }
 .lgl .drop, .lgl .eye { display: flex; justify-content: center; align-items: center; position: absolute; right: 0;
                         top: 0; width: 3rem; height: 100%; }
 .lgl .eye { width: 3.1667rem; }

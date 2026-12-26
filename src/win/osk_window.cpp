@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -14,6 +13,7 @@
 #include "win/chat_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -32,11 +32,9 @@ namespace {
 constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78, kChatWords = 0x68;
 constexpr uint32_t kRoomAt = kWindowMgr + 0x104, kRoomClass = 0x697E10, kRoomEdit = 0x94;
 constexpr uint32_t kWindowsList = kWindowMgr + 0x38, kWhisperClass = 0x699BC8, kWhisperEdit = 0x84;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kGetText = 0x443300, kLongest = 0x54;
+constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kLongest = 0x54;
 constexpr uint32_t kSetTextSlot = 0x98, kSendMsgSlot = 0x94;
 constexpr int kButtonMsg = 6, kEnter = 0x76;
-constexpr ULONGLONG kBlinkMs = 530;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
@@ -45,7 +43,6 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     osk::Grid sheetGrid;
-    bool sheetCaret = false;
     bool open = false, shift = false;
     osk::Lang lang = osk::Lang::Uk;
     osk::Focus focus{1, 0};
@@ -110,12 +107,6 @@ void pickLine(State& s) {
     if (s.edit && s.edit != focus) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, s.edit);
 }
 
-std::string gameText(uint32_t edit) {
-    if (!edit) return "";
-    const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-    return t ? std::string(t, strnlen(t, 256)) : std::string();
-}
-
 void setText(uint32_t edit, const std::string& text) {
     if (edit) reinterpret_cast<SetTextFn>(uintptr_t(read32(read32(edit) + kSetTextSlot)))(edit, text.c_str());
 }
@@ -136,7 +127,7 @@ void type(State& s, const std::string& utf8) {
         return;
     }
     if (!s.edit) return;
-    const std::string now = gameText(s.edit), more = narrowed(utf8Wide(utf8), s.codePage);
+    const std::string now = gameedit::raw(s.edit), more = narrowed(utf8Wide(utf8), s.codePage);
     const uint32_t longest = read32(s.edit + kLongest);
     if (more.empty() || (longest > 0 && now.size() + more.size() > longest)) return;
     setText(s.edit, now + more);
@@ -153,7 +144,7 @@ void erase(State& s) {
         return;
     }
     if (!s.edit) return;
-    std::wstring w = widened(gameText(s.edit), s.codePage);
+    std::wstring w = widened(gameedit::raw(s.edit), s.codePage);
     if (w.empty()) return;
     w.pop_back();
     setText(s.edit, narrowed(w, s.codePage));
@@ -280,7 +271,8 @@ void command(Command c) {
         case Command::Close: close(); return;
         case Command::Reply:  // 3.0.18-beta.134 (not a window's own field; the chat's own line 3.0.26-beta.3)
             if (s.chatOwn && s.field.read && s.field.read().rfind("/r ", 0) != 0) s.field.write("/r " + s.field.read());
-            if (!s.own && s.edit && gameText(s.edit).rfind("/r ", 0) != 0) setText(s.edit, "/r " + gameText(s.edit));
+            if (const std::string now = gameedit::raw(s.edit); !s.own && s.edit && now.rfind("/r ", 0) != 0)
+                setText(s.edit, "/r " + now);
             break;
     }
     s.key.clear();
@@ -296,11 +288,10 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
     }
     s.k = float(k);
     s.scale = uistyle::readingScale(k);
-    s.line = s.own ? (s.field.read ? s.field.read() : std::string()) : utf8Of(widened(gameText(s.edit), codePage));
+    s.line = !s.own ? gameedit::read(s.edit, codePage).text : s.field.read ? s.field.read() : std::string();
     const osk::Grid g = osk::rows(s.lang, s.shift);
     s.layout = osk::layout(g, targetWidth, targetHeight, s.scale);
-    const bool caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
-    const std::string key = s.line + (caret ? "|" : "") + ';' + std::to_string(int(s.lang)) + (s.shift ? "S" : "") +
+    const std::string key = s.line + ';' + std::to_string(int(s.lang)) + (s.shift ? "S" : "") +
                             ';' + std::to_string(s.focus.row) + ',' + std::to_string(s.focus.col) + ';' +
                             std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
                             std::to_string(uistyle::generation()) + (uaui::ready() ? "u" : "");
@@ -308,7 +299,6 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
         s.key = key;
         ++s.sheetGen;
         s.sheetGrid = g;
-        s.sheetCaret = caret;
     }
 }
 
@@ -331,7 +321,7 @@ static void fillSheet(State& s, uisheet::Content& c) {
             c.rect(c.under, L.keys[r][k], 8 * sc, on ? kGold : lit ? kGold : kWhite, on ? 0.34f : lit ? 0.16f : 0.06f,
                    on ? kGold : kWhite, on ? 0.9f : 0.14f, 1.0f * sc);
         }
-    c.say(osk::words(L, g, s.focus, s.line, s.sheetCaret, texts(s)));
+    c.say(osk::words(L, g, s.focus, s.line, texts(s)));
 }
 
 void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHeight) {

@@ -48,8 +48,9 @@ struct Words {
     float px = 12;
     bool bold = false;
     Align align = Align::Center;
+    bool typed = false;  // 3.0.27-beta.84: a field one types into now - the window draws its caret (uikit/typed_field)
 };
-// `line` the game's chat line (UTF-8), `caret` its caret shown now
-std::vector<Words> words(const Layout& L, const Grid& g, Focus f, const std::string& line, bool caret, const Texts& t);
+// `line` the game's chat line (UTF-8)
+std::vector<Words> words(const Layout& L, const Grid& g, Focus f, const std::string& line, const Texts& t);
 
 }  // namespace uagfx::osk

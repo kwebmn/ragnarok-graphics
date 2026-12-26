@@ -90,10 +90,9 @@ struct Show {
     int focus = 0;   // the account Enter plays
     int hover = -1;  // the account under the cursor
     Part hoverPart = Part::None;
-    int editing = -1;       // the account whose label is typed (its words in editText, a caret)
+    int editing = -1;       // the account whose label is typed (its words in editText)
     std::string editText;
-    bool caret = false;
-    std::string search;  // 3.0.11-beta.189: typed into the search (the caret's blink: caret, editing -1)
+    std::string search;  // 3.0.11-beta.189: typed into the search (while no label is: editing -1)
 };
 enum class Align : uint8_t { Left, Right, Center };
 struct Words {
@@ -104,6 +103,7 @@ struct Words {
     bool bold = false;
     Align align = Align::Left;
     bool row = false;  // 3.0.11-beta.189: a card's - drawn within the row alone (a card half in sight)
+    bool typed = false;  // 3.0.27-beta.84: a field one types into now - the window draws its caret (uikit/typed_field)
 };
 std::vector<Words> words(const Layout& L, const std::vector<Card>& cards, const Show& sh, const Texts& t);
 

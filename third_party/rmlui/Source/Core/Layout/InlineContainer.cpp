@@ -24,7 +24,9 @@ InlineContainer::InlineContainer(BlockContainer* _parent, float _available_width
 
 	const auto& computed = parent->GetElement()->GetComputedValues();
 	element_line_height = computed.line_height().value;
-	wrap_content = (computed.white_space() != Style::WhiteSpace::Nowrap);
+	// uaRO Graphics 3.0.27-beta.84: `pre` keeps its boxes on the line too, as it keeps its words (a field's caret)
+	const Style::WhiteSpace white_space = computed.white_space();
+	wrap_content = (white_space != Style::WhiteSpace::Nowrap && white_space != Style::WhiteSpace::Pre);
 	text_align = computed.text_align();
 }
 

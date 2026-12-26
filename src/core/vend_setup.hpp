@@ -45,7 +45,6 @@ struct Show {
     int cartScroll = 0, saleScroll = 0;
     int hoverCart = -1, hoverSale = -1, hoverRemove = -1, hoverButton = -1;  // the button: 0 open, 1 cancel, 2 ✕
     int focus = -1;     // Field: the sign 0, a price 1 + its place, -1 none
-    bool caret = true;  // the blink's on half
     int most = 0;       // the places for sale (the skill's level + 2)
     int padCart = -1, padSale = -1;  // 3.0.16-beta.39: the controller's row on screen (a gold edge), -1 none
 };

@@ -23,14 +23,16 @@ std::string markup() {
 <div class="ttl">{{title}}</div><div class="sub">{{subtitle}}</div>
 <div class="flbl">{{accountWord}}</div>
 <div class="fld" data-hit="account" data-class-on="accountFocus" data-class-bad="accountBad"
-  data-class-hot="accountHot"><span class="fv">{{account}}</span><span class="caret" data-if="accountCaret"></span><div
+  data-class-hot="accountHot"><ua-field class="fv" data-attr-caret="caretAt" data-attr-anchor="caretFrom"
+  >{{account}}<span class="caret" data-if="accountFocus" data-class-off="!caret"></span></ua-field><div
   class="drop" data-if="drop" data-hit="drop"><img data-if="dropSrc != ''" data-attr-src="dropSrc"
   data-style-width="dropSide + 'px'" data-style-height="dropSide + 'px'"/></div></div>
 <div class="errs" data-if="errorAtAccount"><div data-attr-class="errorCls" data-hit="error">{{error}}</div><div
   class="act" data-if="errorAction != ''" data-hit="erroraction" data-class-hot="actionHot">{{errorAction}}</div></div>
 <div class="flbl">{{passwordWord}}</div>
 <div class="fld pw" data-hit="password" data-class-on="passwordFocus" data-class-bad="passwordBad"
-  data-class-hot="passwordHot"><span class="fv">{{secret}}</span><span class="caret" data-if="passwordCaret"></span><div
+  data-class-hot="passwordHot"><ua-field class="fv" data-attr-caret="caretAt" data-attr-anchor="caretFrom"
+  >{{secret}}<span class="caret" data-if="passwordFocus" data-class-off="!caret"></span></ua-field><div
   class="eye" data-hit="eye"><img data-if="eyeSrc != ''" data-attr-src="eyeSrc" data-style-width="eyeW + 'px'"
   data-style-height="eyeH + 'px'"/></div></div>
 <div class="errs pwe" data-if="errorAtPassword"><div data-attr-class="errorCls" data-hit="error">{{error}}</div><div
@@ -79,7 +81,6 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         c.Bind(n, v);
     for (auto [n, v] : std::initializer_list<std::pair<const char*, bool*>>{
              {"accountFocus", &m.accountFocus}, {"passwordFocus", &m.passwordFocus},
-             {"accountCaret", &m.accountCaret}, {"passwordCaret", &m.passwordCaret},
              {"accountBad", &m.accountBad},     {"passwordBad", &m.passwordBad},
              {"accountHot", &m.accountHot},     {"passwordHot", &m.passwordHot},
              {"rememberOn", &m.rememberOn},     {"addShelfOn", &m.addShelfOn},
@@ -90,8 +91,10 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
              {"back", &m.back},                 {"drop", &m.drop},
              {"errorAtAccount", &m.errorAtAccount}, {"errorAtPassword", &m.errorAtPassword},
              {"twoLinks", &m.twoLinks},         {"chip", &m.chip},
-             {"offer", &m.offer}})
+             {"offer", &m.offer},               {"caret", &m.caret}})
         c.Bind(n, v);
+    c.Bind("caretAt", &m.caretAt);
+    c.Bind("caretFrom", &m.caretFrom);
     c.Bind("base", &m.base);
     c.Bind("eyeW", &m.eyeW);
     c.Bind("eyeH", &m.eyeH);
@@ -114,8 +117,8 @@ void fill(Model& m, const lc::Layout& L, const lc::Options& o, const lc::Fields&
     m.secret = f.passwordShown.empty() ? dots : f.passwordShown;  // the eye held: its letters
     m.accountFocus = f.focus == lc::Focus::Account;
     m.passwordFocus = f.focus == lc::Focus::Password;
-    m.accountCaret = m.accountFocus && f.caret;
-    m.passwordCaret = m.passwordFocus && f.caret;
+    m.caret = f.caret;
+    m.caretAt = f.caretAt, m.caretFrom = f.caretFrom;
     const bool bad = !f.error.empty();
     m.accountBad = bad && f.errorField == loginerr::Field::Account;
     m.passwordBad = bad && f.errorField == loginerr::Field::Password;

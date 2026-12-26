@@ -7,6 +7,7 @@
 #include "core/pad_glyphs.hpp"
 #include "core/class_art.hpp"
 #include "win/code_page.hpp"
+#include "win/game_edit.hpp"
 #include "win/log.hpp"
 #include "win/window_stack.hpp"
 #include "core/pad_nav.hpp"
@@ -65,6 +66,11 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-style-width="t.w + 'px'" data-style-height="t.h + 'px'"
   data-style-font-size="t.px + 'px'" data-style-color="t.colour" data-style-line-height="t.lh + 'px'"
   >{{t.text}}</span>
+<ua-field class="tf" data-if="typed.w > 0" data-class-bold="typed.cls == 'word bold'"
+  data-style-left="typed.x + 'px'" data-style-top="typed.y + 'px'" data-style-width="typed.w + 'px'"
+  data-style-height="typed.h + 'px'" data-style-line-height="typed.h + 'px'" data-style-font-size="typed.px + 'px'"
+  data-style-color="typed.colour" data-attr-caret="caret_at" data-attr-anchor="caret_from">{{typed.text}}<span
+  class="caret" data-class-off="!caret"></span></ua-field>
 <div class="mark"></div>
 <div class="a" data-for="b : top_boxes">
  <div class="paint" data-style-left="b.x + 'px'" data-style-top="b.y + 'px'" data-style-width="b.w + 'px'"
@@ -169,20 +175,14 @@ void fromModel(Content& c, const sheet::Model& m, Sheet& sheet) {
             if (t.align == sheet::Align::Right) cls += " right";
             else if (t.align == sheet::Align::Center) cls += " centre";
             if (t.wrap) cls += " wrap";
-            to.push_back(Word{t.box.x, t.box.y, t.box.w, t.box.h, t.px, t.wrap ? std::round(t.px * 1.3f) : t.box.h,
-                              t.text, colour, cls});
+            Word w{t.box.x, t.box.y, t.box.w, t.box.h, t.px, t.wrap ? std::round(t.px * 1.3f) : t.box.h, t.text,
+                   colour, cls};
+            if (t.typed) c.typed = std::move(w);
+            else to.push_back(std::move(w));
         }
     };
     say(c.clippedWords, m.clippedWords);
-    for (const sheet::Text& t : m.words) {
-        std::snprintf(colour, sizeof colour, "#%06x", unsigned(uaui::themed(t.rgb, c.group) & 0xFFFFFF));
-        std::string cls = t.bold ? "word bold" : "word";
-        if (t.align == sheet::Align::Right) cls += " right";
-        else if (t.align == sheet::Align::Center) cls += " centre";
-        if (t.wrap) cls += " wrap";
-        c.words.push_back(Word{t.box.x, t.box.y, t.box.w, t.box.h, t.px, t.wrap ? std::round(t.px * 1.3f) : t.box.h,
-                               t.text, colour, cls});
-    }
+    say(c.words, m.words);
 }
 
 void Sheet::glyph(Content& c, int button, bool sony, float x, float y, float h) {
@@ -290,6 +290,8 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
                 m.Bind("clipped", &c_.clipped);
                 m.Bind("clipped_icons", &c_.clippedIcons);
                 m.Bind("clipped_words", &c_.clippedWords);
+                m.Bind("typed", &c_.typed);
+                gameedit::bind(m, caret_);
                 m.Bind("pf", &pf_);  // 3.0.18-beta.60: the pad's ring
             }))
             return false;
@@ -349,8 +351,14 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
         changed("clipped", c_.clipped, next.clipped);
         changed("clipped_icons", c_.clippedIcons, next.clippedIcons);
         changed("clipped_words", c_.clippedWords, next.clippedWords);
+        if (next.typed.w <= 0) next.typed = noWord;
+        changed("typed", c_.typed, next.typed);
+        c_.caret = next.caret, c_.anchor = next.anchor;
         c_.opacity = next.opacity;
     }
+    gamefield::Field typed;
+    if (c_.typed.w > 0) typed = gamefield::Field{c_.typed.text, c_.caret, c_.anchor};
+    if (caret_.renew(c_.typed.w > 0 ? &typed : nullptr, GetTickCount64())) gameedit::dirty(doc_);
     x_ = x, y_ = y;
     doc_.place(x, y);
     doc_.show(true);

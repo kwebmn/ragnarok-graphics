@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/game_field.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/ui_sheet_model.hpp"
 #include "core/ui_theme.hpp"
@@ -82,6 +83,10 @@ struct Content {
     std::vector<Box> clipped;
     std::vector<Icon> clippedIcons;
     std::vector<Word> clippedWords;  // 3.0.18-beta.41
+    // 3.0.27-beta.84 (F202): the field one types into, w 0 none - its words at their own size (the others shrink to
+    // their box), the caret seen however long they are; where it stands and what is chosen: core/game_field's
+    Word typed{0, 0, 0, 0, 12, 0, "", "#00000000", "word"};
+    int caret = -1, anchor = -1;
 
     // a box by the theme's class (none when it has no size)
     void add(std::vector<Box>& to, const panel::Box& b, float r, const char* cls, float edge = 0, float op = 1) {
@@ -132,9 +137,21 @@ struct Content {
             const char* align = x.align == decltype(x.align)::Right    ? " right"
                                 : x.align == decltype(x.align)::Center ? " centre"
                                                                        : "";
-            to.push_back(Word{x.box.x, x.box.y, x.box.w, x.box.h, x.px, x.box.h, x.text, colour,
-                              std::string(x.bold ? "word bold" : "word") + align});
+            Word w{x.box.x, x.box.y, x.box.w, x.box.h, x.px, x.box.h, x.text, colour,
+                   std::string(x.bold ? "word bold" : "word") + align};
+            if (typedIn(x, 0)) typed = std::move(w);
+            else to.push_back(std::move(w));
         }
+    }
+
+private:
+    template <typename W>
+    static auto typedIn(const W& w, int) -> decltype(bool(w.typed)) {
+        return w.typed;
+    }
+    template <typename W>
+    static bool typedIn(const W&, long) {  // a core's Words with no fields among them
+        return false;
     }
 };
 
@@ -196,6 +213,7 @@ private:
     uaui::Doc doc_;
     Content c_;
     Rml::String fills_;  // 3.0.27-beta.57: c_.fills as their element reads them (uikit/fills)
+    gamefield::Caret caret_;  // 3.0.27-beta.84: c_.typed's
     int gen_ = -1;
     std::map<std::string, panel::Picture> made_;
     std::map<std::string, std::string> sources_;

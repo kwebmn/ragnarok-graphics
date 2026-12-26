@@ -21,7 +21,6 @@ struct Texts {
 };
 struct Show {
     int focus = -1;  // the field with the keys
-    bool caret = false;
     int hover = -1;  // a field
     bool hoverSave = false, hoverClose = false;
 };

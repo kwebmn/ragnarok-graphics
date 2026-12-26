@@ -79,9 +79,10 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-for="g : info.gifts"><div class="gwgf"><img data-attr-src="g.icon" data-style-width="g.iconW + 'px'"
   data-style-height="g.iconH + 'px'"/><span class="gwgw">{{g.what}}</span><span
   class="gwgo">{{g.from}}</span></div></div></div></div></div>
-<div data-if="tab == 1"><div class="gwtl"><div class="gwse" data-hit="search" data-class-typing="members.typing"
-  data-class-full="members.searched" data-class-hot="members.searchHot">{{members.shownSearch}}<span class="gwcaret"
-  data-if="members.typing && members.caret"></span></div><span class="gwcn">{{members.count}}</span></div><div
+<div data-if="tab == 1"><div class="gwtl"><ua-field class="gwse" data-hit="search"
+  data-class-typing="members.typing" data-class-full="members.searched"
+  data-class-hot="members.searchHot">{{members.shownSearch}}<span class="gwcaret" data-if="members.typing"
+  data-class-off="!members.caret"></span></ua-field><span class="gwcn">{{members.count}}</span></div><div
   class="gwmh"><span class="gwc0"></span><span class="gwhc gwc1" data-hit="head" data-index="0"
   data-class-on="members.heads[0].on" data-class-hot="members.heads[0].hot">{{members.heads[0].a}}</span><span
   class="gwhc gwc2">{{members.heads[1].a}}</span><span class="gwhc gwc3" data-hit="head" data-index="2"
@@ -112,12 +113,12 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwx1 gwmn">{{r.name}}</span><span class="gwx2">{{r.reason}}</span></div></div><div class="gwfold"
   data-if="expelled.rows.size == 0">{{expelled.none}}</div></div>
 <div data-if="tab == 5"><div data-if="notice.editing"><div
-  class="gwfb"><span>{{notice.fieldTitle}}</span><span>{{notice.subjectCount}}</span></div><div
+  class="gwfb"><span>{{notice.fieldTitle}}</span><span>{{notice.subjectCount}}</span></div><ua-field
   class="gwfd" data-hit="field" data-index="0" data-class-typing="notice.field == 0">{{notice.subject}}<span
-  class="gwcaret" data-if="notice.field == 0 && notice.caret"></span></div><div
+  class="gwcaret" data-if="notice.field == 0" data-class-off="!notice.caret"></span></ua-field><div
   class="gwfb gwt8"><span>{{notice.fieldBody}}</span><span>{{notice.bodyCount}}</span></div><div
   class="gwfd gwtall" data-hit="field" data-index="1" data-class-typing="notice.field == 1">{{notice.body}}<span
-  class="gwcaret" data-if="notice.field == 1 && notice.caret"></span></div><div
+  class="gwcaret" data-if="notice.field == 1" data-class-off="!notice.caret"></span></div><div
   class="gwfh2">{{notice.hint}}</div></div><div
   data-if="!notice.editing"><div class="gwnt"><span class="gwntl">{{notice.label}}</span><span
   class="gwnts">{{notice.subject}}</span><span class="gwntb">{{notice.body}}</span><span class="gwntb"
@@ -167,9 +168,9 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="positions.sidePeople != ''">{{positions.sidePeople}}</div><div class="gwbs" data-if="positions.canEdit"><div
   class="gwbn gwmain" data-hit="edit" data-class-hot="positions.editHot">{{positions.editWord}}</div></div></div>
 <div data-if="tab == 2 && positions.editing"><div class="gwfb"><span>{{positions.nameLabel}}</span><span
-  >{{positions.nameCount}}</span></div><div class="gwfd" data-hit="field" data-index="0"
+  >{{positions.nameCount}}</span></div><ua-field class="gwfd" data-hit="field" data-index="0"
   data-class-typing="positions.field == 0">{{positions.editName}}<span class="gwcaret"
-  data-if="positions.field == 0 && positions.caret"></span></div><div
+  data-if="positions.field == 0" data-class-off="!positions.caret"></span></ua-field><div
   class="gwl">{{positions.rightsLabel}}</div><div class="gwacs" data-if="!positions.rightsFixed"><div
   class="gwai"><div class="gwac gwtg" data-hit="toggle" data-index="0" data-class-gwblue="positions.invite"
   data-class-hot="positions.inviteHot"><span><span
@@ -180,9 +181,9 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="positions.rightsFixed"><div class="gwln">{{positions.sideRights}}</div><div
   class="gwnote">{{positions.fixedNote}}</div></div><div class="gwl">{{positions.taxLabel}}</div><div
   class="gwtxr"><div class="gwstp" data-hit="step" data-index="0"
-  data-class-hot="positions.minusHot">&#x2013;</div><div class="gwfd gwtxf" data-hit="field" data-index="1"
-  data-class-typing="positions.field == 1">{{positions.editTax}}<span class="gwcaret"
-  data-if="positions.field == 1 && positions.caret"></span></div><div class="gwstp" data-hit="step"
+  data-class-hot="positions.minusHot">&#x2013;</div><ua-field class="gwfd gwtxf" data-hit="field"
+  data-index="1" data-class-typing="positions.field == 1">{{positions.editTax}}<span class="gwcaret"
+  data-if="positions.field == 1" data-class-off="!positions.caret"></span></ua-field><div class="gwstp" data-hit="step"
   data-index="1" data-class-hot="positions.plusHot">+</div></div><div
   class="gwnote">{{positions.taxHint}}</div><div class="gwfh2">{{positions.hint}}</div><div class="gwbs"><div
   class="gwbn gwmain" data-hit="save" data-class-hot="positions.saveHot">{{positions.saveWord}}</div><div
@@ -207,11 +208,10 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-attr-src="p.glyph" data-style-width="p.w + 'px'"
   data-style-height="p.h + 'px'"/><span>{{p.words}}</span></div></div></div></div>
 <div class="gwf gwask" data-if="ask.shown"><span class="gwat">{{ask.title}}</span><span class="gwasp"
-  data-if="!ask.field"></span><div class="gwafd" data-if="ask.field"
-  data-hit="askfield" data-class-hot="ask.fieldHot"><span class="gwcaret"
-  data-if="ask.caret && ask.reason == ''"></span><span class="gwaph"
-  data-if="ask.reason == ''">{{ask.placeholder}}</span><span data-if="ask.reason != ''">{{ask.reason}}</span><span
-  class="gwcaret" data-if="ask.caret && ask.reason != ''"></span></div><div class="gwbn gwyes" data-hit="askyes"
+  data-if="!ask.field"></span><ua-field class="gwafd" data-if="ask.field"
+  data-hit="askfield" data-class-hot="ask.fieldHot">{{ask.reason}}<span class="gwcaret"
+  data-class-off="!ask.caret"></span><span class="gwaph"
+  data-if="ask.reason == ''">{{ask.placeholder}}</span></ua-field><div class="gwbn gwyes" data-hit="askyes"
   data-class-hot="ask.yesHot">{{ask.yes}}</div><div class="gwbn gwno" data-hit="askno"
   data-class-hot="ask.noHot">{{ask.no}}</div></div>
 </div></body></rml>)RML";

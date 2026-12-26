@@ -17,6 +17,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -40,10 +41,8 @@ using uapad::gamewindow::Blocker;
 constexpr uint32_t kWindowMgr = 0x727ED8, kWindowsList = kWindowMgr + 0x38, kWhisperClass = 0x699BC8;
 constexpr uint32_t kWhisperSend = 0x4869E0, kSendMsgSlot = 0x94, kRect = 0x14, kPartner = 0x64, kEdit = 0x84;
 constexpr uint32_t kLinesBox = 0x88, kWords = 0x58, kColours = 0x94;
-constexpr uint32_t kGetText = 0x443300, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
+constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr int kButtonMsg = 6, kSend = 0x76, kClose = 0x87, kAway = -4000, kMostWindows = 512, kMostLines = 120;
-constexpr ULONGLONG kBlinkMs = 530;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 struct One {
@@ -54,6 +53,7 @@ struct One {
     bool moved = false;
     CardDrag move;  // 3.0.18-beta.92 (the owner: «не все окна перетаскиваются»): by its empty part
     wc::Card card;
+    gamefield::Field typed;  // 3.0.27-beta.84: its line as the game has it, its caret and what is chosen
     wc::Layout layout;
     wc::Part hover = wc::Part::None;
     std::string key;
@@ -156,13 +156,9 @@ void readCard(const State& s, One& o) {
         }
     }
     const uint32_t edit = read32(o.window + kEdit);
-    c.input.clear();
-    if (edit) {
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-        c.input = text(s, uint32_t(reinterpret_cast<uintptr_t>(t)));
-    }
+    o.typed = gameedit::read(edit, s.codePage);
+    c.input = o.typed.text;
     c.focus = edit && read32(kFocus) == edit;
-    c.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
 }
 
 wc::Texts texts() {
@@ -247,7 +243,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
             covered = o.hover != wc::Part::None;
         }
         const wc::Card& c = o.card;
-        std::string key = c.name + ';' + c.input + (c.focus ? "F" : "") + (c.caret ? "|" : "") + ';' +
+        std::string key = c.name + ';' + c.input + (c.focus ? "F" : "") + std::to_string(o.typed.caret) + ',' +
+                          std::to_string(o.typed.anchor) + ';' +
                           std::to_string(int(o.hover)) + ';' + std::to_string(o.layout.x) + ',' +
                           std::to_string(o.layout.y) + '#' + std::to_string(uistyle::generation()) + ';' +
                           std::to_string(c.lines.size());
@@ -278,6 +275,7 @@ static void fillSheet(const One& o, uisheet::Content& c) {
     c.rect(u, L.input, 8 * sc, kBlack, 0.35f, o.card.focus ? kGold : kWhite, o.card.focus ? 0.8f : 0.18f, 1.0f * sc);
     c.rect(u, L.send, 8 * sc, kGold, o.hover == wc::Part::Send ? 0.34f : 0.22f, kGold, 0.8f, 1.0f * sc);
     c.say(wc::words(L, o.card, o.hover, texts()));
+    c.caret = o.typed.caret, c.anchor = o.typed.anchor;
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

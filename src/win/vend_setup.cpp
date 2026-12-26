@@ -25,6 +25,7 @@
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/client_tables.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/info_card.hpp"
 #include "win/item_net.hpp"
@@ -54,16 +55,14 @@ using uapad::gamewindow::Blocker;
 constexpr uint32_t kWindowMgr = 0x727ED8, kSaleAt = kWindowMgr + 0x148, kSaleClass = 0x69BA68, kSaleSend = 0x4BFE40;
 constexpr uint32_t kCartAt = kWindowMgr + 0x144, kCartClass = 0x69B808, kCartSend = 0x4B8760;
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr uint32_t kSignEdit = 0x70, kPriceEdits = 0x7C, kPlaces = 0xB0, kGetText = 0x443300;
+constexpr uint32_t kSignEdit = 0x70, kPriceEdits = 0x7C, kPlaces = 0xB0;
 constexpr uint32_t kSession = 0x771148, kCartList = kSession + 0xF70, kSaleList = kSession + 0xF94, kInfo = 8;
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kDragInfo = 0x32C;
 constexpr int kButtonMsg = 6, kOk = 0x76, kCancel = 0x77, kDropMsg = 0x26;
 constexpr int kCartDrag = 0x5D, kSaleDrag = 0x5E, kEndDrag = 0x13, kCartKind = 0xB, kSaleKind = 10;
 constexpr int kMostPlaces = 13;  // the price edits the window has (FUN_004bfe40's drop: 0 .. 0xC)
-constexpr size_t kInfoSize = 0x48, kMostNodes = 100, kMostWords = 80;
-constexpr ULONGLONG kBlinkMs = 530;
+constexpr size_t kInfoSize = 0x48, kMostNodes = 100;
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 constexpr uint32_t kSetTextSlot = 0x98;  // an edit's SetText (win/ask_card)
@@ -75,8 +74,9 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div class="head"><span class="title">{{title}}</span></div>
 <span class="x ctl" data-event-click="vt_cancel()"><span class="cxa"></span><span class="cxb"></span></span>
 <div class="lbl">{{sign_word}}</div>
-<div class="field ctl" data-class-typing="focus == 0" data-event-click="vt_sign()">{{sign}}<span class="caret"
-  data-if="focus == 0 && caret"></span></div>
+<ua-field class="field ctl" data-class-typing="focus == 0" data-attr-caret="caret_at" data-attr-anchor="caret_from"
+  data-event-click="vt_sign()">{{sign}}<span class="caret" data-if="focus == 0"
+  data-class-off="!caret"></span></ua-field>
 <div class="cols"><div class="col"><div class="lbl">{{cart_word}}</div><div class="list">
 <div class="ware ctl" data-for="r, i : cart" data-event-click="vt_cart(i)"
   data-event-mousedown="vt_card(0, i)"><img data-if="r.icon != ''"
@@ -90,9 +90,10 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
   data-attr-src="r.icon"/><div class="wname"><span class="name" data-style-color="r.colour">{{r.name}}</span><span
   class="inside"
   data-if="r.inside != ''">{{r.inside}}</span><span class="stock">{{r.count}}</span><span class="mkt"
-  data-if="r.market != ''">{{r.market}}</span></div><div class="field price ctl"
-  data-class-typing="focus == i + 1" data-event-click="vt_price(i)">{{r.price}}<span class="caret"
-  data-if="focus == i + 1 && caret"></span></div><span class="pm ctl xk"
+  data-if="r.market != ''">{{r.market}}</span></div><ua-field class="field price ctl"
+  data-class-typing="focus == i + 1" data-attr-caret="caret_at" data-attr-anchor="caret_from"
+  data-event-click="vt_price(i)">{{r.price}}<span class="caret"
+  data-if="focus == i + 1" data-class-off="!caret"></span></ua-field><span class="pm ctl xk"
   data-event-click="vt_remove(i)"><span class="cxa"></span><span class="cxb"></span></span></div>
 </div><div class="hint">{{price_hint}}</div><div class="all" data-if="all != ''">{{all}}</div></div></div>
 <div class="hint" data-if="hint != ''">{{hint}}</div>
@@ -114,7 +115,8 @@ struct State {
     Rml::String title, signWord, signText, cartWord, saleWord, open, cancel, empty, priceHint, hint;
     Rml::String ground = "#10141cf0";
     int focusNo = -1;
-    bool caretOn = false;
+    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
+    gamefield::Caret caret;
     uisheet::Sheet sheet;  // 3.0.18-beta.30: the window drawn by uaUI
     int sheetGen = 0;
     bool sheetShown = false;
@@ -188,19 +190,6 @@ bool modeMsg(int msg, int a, int b, int c) {
     return true;
 }
 
-std::string rawOf(uint32_t edit) {  // an edit's words as the game keeps them (its code page)
-    if (!edit) return "";
-    const char* p = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-    char buf[kMostWords + 1] = {};
-    if (!p || !readGame(uint32_t(uintptr_t(p)), buf, kMostWords)) return "";
-    return buf;
-}
-
-std::string wordsOf(uint32_t edit, unsigned codePage) {
-    const std::string raw = rawOf(edit);
-    return raw.empty() ? "" : utf8Of(widened(raw, codePage));
-}
-
 // 3.0.24-beta.23 (the spec's «Відкрити лавку»: «цены запоминаются»): the prices put on things, by the thing's number,
 // kept in uaro-graphics\vend-prices.txt (core/vend_prices)
 vendprices::Prices& prices() {
@@ -267,7 +256,8 @@ void readList(const State& s, uint32_t listAt, std::vector<vs::Row>& rows, std::
 void read(State& s, uint32_t window) {
     readList(s, kCartList, s.cart, s.cartPlaces, s.cartInfos);
     readList(s, kSaleList, s.sale, s.salePlaces, s.saleInfos);
-    for (size_t i = 0; i < s.sale.size(); ++i) s.sale[i].price = wordsOf(priceEdit(window, int(i)), s.codePage);
+    for (size_t i = 0; i < s.sale.size(); ++i)
+        s.sale[i].price = gameedit::read(priceEdit(window, int(i)), s.codePage).text;
     // 3.0.24-beta.23 (the spec's «Відкрити лавку»: «цены запоминаются»): a thing come into the sale with its price's
     // field empty takes the price it was last put on for - once a row (the player may clear it after)
     for (size_t i = 0; i < s.sale.size() && i < s.saleInfos.size(); ++i) {
@@ -279,7 +269,7 @@ void read(State& s, uint32_t window) {
         reinterpret_cast<SetTextFn>(uintptr_t(read32(read32(edit) + kSetTextSlot)))(edit, digits.c_str());
         s.sale[i].price = digits;
     }
-    s.sign = wordsOf(window ? read32(window + kSignEdit) : 0, s.codePage);
+    s.sign = gameedit::read(window ? read32(window + kSignEdit) : 0, s.codePage).text;
     s.show.most = std::clamp(int32_t(read32(window + kPlaces)), 0, kMostPlaces);
     // the keys' edit: ours when it is the sign's or a price's
     const uint32_t focus = read32(kFocus);
@@ -287,6 +277,7 @@ void read(State& s, uint32_t window) {
     if (focus && focus == read32(window + kSignEdit)) s.show.focus = 0;
     for (int i = 0; i < kMostPlaces && s.show.focus < 0; ++i)
         if (focus && focus == priceEdit(window, i)) s.show.focus = 1 + i;
+    s.typed = gameedit::read(s.show.focus >= 0 ? focus : 0, s.codePage);
 }
 
 vs::Texts texts(const State& s) {
@@ -369,7 +360,7 @@ void openOwn(State& s, uint32_t window) {
         if (s.told++ < 30) LOG_INFO("vend setup: our own packet not sent (%d)", int(why));
         return;
     }
-    const std::string sign = rawOf(read32(window + kSignEdit));
+    const std::string sign = gameedit::raw(read32(window + kSignEdit));
     const std::vector<itempackets::VendRow> rows = vs::rowsOf(s.sale);
     reinterpret_cast<SendMsgFn>(uintptr_t(kSaleSend))(window, 0, kButtonMsg, kCancel, 0, 0);
     const bool sent = itemnet::openShop(sign, rows);
@@ -461,7 +452,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
             (sale ? s.show.padSale : s.show.padCart) = s.padAt - scroll;
         }
     }
-    s.show.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
     int cx = 0, cy = 0;
     if (windowstack::cursorIn(winstack::Win::VendSetup, cx, cy)) {
         const vs::Hit h = vs::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
@@ -476,7 +466,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     std::string key = s.sign + ';' + std::to_string(s.show.cartScroll) + ',' + std::to_string(s.show.saleScroll) +
                       ',' + std::to_string(s.show.hoverCart) + ',' + std::to_string(s.show.hoverSale) + ',' +
                       std::to_string(s.show.hoverRemove) + ',' + std::to_string(s.show.hoverButton) + ',' +
-                      std::to_string(s.show.focus) + (s.show.focus >= 0 && s.show.caret ? "|" : "") + ',' +
+                      std::to_string(s.show.focus) + ',' +
                       std::to_string(s.show.most) + ',' + std::to_string(s.show.padCart) + ',' +
                       std::to_string(s.show.padSale) + ';' + std::to_string(s.layout.x) + ',' +
                       std::to_string(s.layout.y) + '#' + std::to_string(uistyle::generation());
@@ -525,7 +515,7 @@ static void liveFrame(State& s) {
         });
         m.Bind("hint", &s.hint);
         m.Bind("focus", &s.focusNo);
-        m.Bind("caret", &s.caretOn);
+        gameedit::bind(m, s.caret);
         m.Bind("ground", &s.ground);
         m.BindEventCallback("vt_open", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
             button(state(), kOk);
@@ -599,13 +589,13 @@ static void liveFrame(State& s) {
     const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Trade);
     if (t.title != s.title || t.sign != s.signWord || s.sign != s.signText || t.cart != s.cartWord ||
         t.sale != s.saleWord || t.open != s.open || t.cancel != s.cancel || t.empty != s.empty ||
-        t.priceHint != s.priceHint || t.hint != s.hint || s.show.focus != s.focusNo || s.show.caret != s.caretOn ||
-        ground != s.ground) {
+        t.priceHint != s.priceHint || t.hint != s.hint || s.show.focus != s.focusNo || ground != s.ground) {
         s.title = t.title, s.signWord = t.sign, s.signText = s.sign, s.cartWord = t.cart, s.saleWord = t.sale;
         s.open = t.open, s.cancel = t.cancel, s.empty = t.empty, s.priceHint = t.priceHint, s.hint = t.hint;
-        s.focusNo = s.show.focus, s.caretOn = s.show.caret, s.ground = ground;
+        s.focusNo = s.show.focus, s.ground = ground;
         s.live.doc.dirtyAll();
     }
+    if (s.caret.renew(s.show.focus >= 0 ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
         const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, s.layout.y);
         x = at.x, y = at.y;

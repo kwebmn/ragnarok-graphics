@@ -68,7 +68,7 @@ std::vector<Words> words(const Layout& L, const Card& c, Part hover, const Texts
         y += kRowH * s;
     }
     out.push_back(Words{panel::Box{L.input.x + 10 * s, L.input.y, L.input.w - 20 * s, L.input.h},
-                        c.input + (c.focus && c.caret ? "|" : ""), kText, 13 * s, false, Align::Left});
+                        c.input, kText, 13 * s, false, Align::Left, c.focus});
     out.push_back(Words{L.send, t.send, kText, 12.5f * s, true, Align::Center});
     return out;
 }

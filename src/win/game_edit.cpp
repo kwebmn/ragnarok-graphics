@@ -1,0 +1,33 @@
+#include "win/game_edit.hpp"
+
+#include <algorithm>
+
+#include "win/code_page.hpp"
+#include "win/game_memory.hpp"
+
+namespace uagfx::win::gameedit {
+namespace {
+constexpr uint32_t kGetText = 0x443300, kLength = 0x88, kCaret = 0x4C, kAnchor = 0x48, kMost = 255;
+using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
+}  // namespace
+
+std::string raw(uint32_t edit) {
+    if (!edit) return {};
+    const char* words = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);  // first: it renews the length too
+    std::string s(std::min(read32(edit + kLength), kMost), '\0');
+    if (!words || s.empty() || !readGame(uint32_t(reinterpret_cast<uintptr_t>(words)), &s[0], s.size())) return {};
+    return s.substr(0, s.find('\0'));
+}
+
+gamefield::Field read(uint32_t edit, unsigned codePage) {
+    const std::string words = raw(edit);
+    return gamefield::shown(words, read32(edit + kCaret), read32(edit + kAnchor),
+                            [codePage](const std::string& s) { return utf8Of(widened(s, codePage)); });
+}
+
+gamefield::Field hidden(uint32_t edit, const char* star) {
+    const size_t letters = raw(edit).size();
+    return gamefield::stars(letters, read32(edit + kCaret), read32(edit + kAnchor), star);
+}
+
+}  // namespace uagfx::win::gameedit

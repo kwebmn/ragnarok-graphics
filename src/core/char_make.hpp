@@ -14,7 +14,7 @@ namespace uagfx::charmake {
 // Windows; the words by GDI (win/char_make).
 struct Fields {
     std::string name;  // UTF-8, the game's field's
-    bool focus = false, caret = false;
+    bool focus = false;
     int stats[6] = {5, 5, 5, 5, 5, 5};  // STR AGI VIT INT DEX LUK
     int hair = 1, colour = 0;
     const panel::Picture* face = nullptr;  // its head at faceSide(scale), premultiplied

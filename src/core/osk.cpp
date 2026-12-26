@@ -139,12 +139,11 @@ Layout layout(const Grid& g, int targetW, int targetH, float scale) {
     return L;
 }
 
-std::vector<Words> words(const Layout& L, const Grid& g, Focus f, const std::string& line, bool caret,
-                         const Texts& t) {
+std::vector<Words> words(const Layout& L, const Grid& g, Focus f, const std::string& line, const Texts& t) {
     std::vector<Words> out;
     const float s = L.s;
-    out.push_back(Words{panel::Box{L.line.x + 12 * s, L.line.y, L.line.w - 24 * s, L.line.h},
-                        line + (caret ? "|" : ""), kText, 15 * s, false, Align::Left});
+    out.push_back(Words{panel::Box{L.line.x + 12 * s, L.line.y, L.line.w - 24 * s, L.line.h}, line, kText, 15 * s,
+                        false, Align::Left, true});
     for (size_t r = 0; r < L.keys.size() && r < g.size(); ++r)
         for (size_t c = 0; c < L.keys[r].size() && c < g[r].size(); ++c) {
             const Key& k = g[r][c];

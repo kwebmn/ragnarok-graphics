@@ -27,6 +27,7 @@
 #include "win/accounts_store.hpp"
 #include "win/char_select.hpp"
 #include "win/code_page.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/held_button.hpp"
@@ -68,17 +69,15 @@ using uapad::gamewindow::Blocker;
 constexpr uint32_t kWindowMgr = 0x727ED8, kLoginAt = kWindowMgr + 0x88, kLoginClass = 0x697A70, kLoginSend = 0x457280;
 constexpr uint32_t kFirstField = 0x60, kSecondField = 0x64, kMaskAt = 0x50;
 constexpr uint32_t kRemember = 0x68, kRect = 0x14, kSendMsgSlot = 0x94;
-constexpr uint32_t kGetText = 0x443300, kTextLength = 0x443330, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
+constexpr uint32_t kTextLength = 0x443330, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr int kButtonMsg = 6;
 // 3.0.11-beta.173: the game's chosen login server (FUN_004F3A10 from sclientinfo's connection): its address and port
 // words; an edit's SetText (its vtable's slot)
 constexpr uint32_t kServerAddress = 0x6BD370, kServerPort = 0x6BD374, kSetTextSlot = 0x98;
 constexpr ULONGLONG kRetryForMs = 10 * 60 * 1000;  // a login not answered tried again for 10 minutes at most
 constexpr int kAway = -4000;
-constexpr ULONGLONG kBlinkMs = 530;
 const wchar_t kRegister[] = L"https://uaro.kiev.ua/account/register";
 const wchar_t kForgot[] = L"https://uaro.kiev.ua/account/forgot";  // 3.0.11-beta.172: a refused password's action
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using LengthFn = int(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
@@ -159,6 +158,7 @@ struct State {
     loginview::View view = loginview::View::Shelf;  // the view now ([interface] login_view, or picked on the strip)
     std::optional<loginview::View> viewPicked;       // picked on the strip until the settings say the same
     bool eyeHeld = false;                            // 3.0.11-beta.177: the password's letters shown while held
+    gamefield::Caret caret;                          // 3.0.27-beta.84: of the field typed in
     ULONGLONG exitAskedAt = 0;                       // 3.0.11-beta.179: the pad's B once - «Вийти» on the next
     bool makeCharAfter = false;  // 3.0.11-beta.181: registered - the first character made at the select
     // 3.0.11-beta.177: ▾'s saved logins under the account's field - their own picture
@@ -219,20 +219,12 @@ void hold(State& s, uint32_t window, bool on) {
 lc::Fields fieldsOf(const State& s, uint32_t window) {
     lc::Fields f;
     const uint32_t account = read32(window + s.places.account), password = read32(window + s.places.password);
-    if (account) {
-        const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(account);
-        char buf[64] = {};
-        if (t && readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) {
-            buf[sizeof buf - 1] = 0;
-            f.account = utf8Of(widened(buf, s.codePage));
-        }
-    }
+    f.account = gameedit::read(account, s.codePage).text;
     if (password) f.passwordLength = reinterpret_cast<LengthFn>(uintptr_t(kTextLength))(password);
     const uint32_t focus = read32(kFocus);
     f.focus = focus && focus == account    ? lc::Focus::Account
               : focus && focus == password ? lc::Focus::Password
                                            : lc::Focus::None;
-    f.caret = (GetTickCount64() / kBlinkMs) % 2 == 0;
     f.remember = read32(window + kRemember) != 0;
     return f;
 }
@@ -328,14 +320,18 @@ void hide(State& s) {
     s.shown = false;
 }
 
-// An edit's words as the game keeps them (its code page)
-std::string rawText(uint32_t edit) {
-    if (!edit) return {};
-    const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-    char buf[64] = {};
-    if (!t || !readGame(uint32_t(reinterpret_cast<uintptr_t>(t)), buf, sizeof buf - 1)) return {};
-    buf[sizeof buf - 1] = 0;
-    return buf;
+// 3.0.27-beta.84 (F202): the caret of the field typed in as the game has it, and what it has chosen there; the
+// password's letters are not kept for it - their places alone
+void caretOf(State& s) {
+    const bool account = s.fields.focus == lc::Focus::Account, password = s.fields.focus == lc::Focus::Password;
+    const uint32_t edit = read32(s.window + (account ? s.places.account : s.places.password));
+    gamefield::Field typed;
+    if (password && !s.eyeHeld) typed = gameedit::hidden(edit, "\xE2\x80\xA2");
+    else if (account || password) typed = gameedit::read(edit, s.codePage);
+    if (password) typed.text.assign(typed.text.size(), '*');
+    s.caret.renew(account || password ? &typed : nullptr, GetTickCount64());
+    s.fields.caret = s.caret.on;
+    s.fields.caretAt = s.caret.at, s.fields.caretFrom = s.caret.anchor;
 }
 
 void setText(uint32_t edit, const std::string& raw) {
@@ -950,8 +946,8 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
     s.targetH = targetHeight;
     s.fields = fieldsOf(s, window);
     s.fields.addShelf = accountsstore::shelf().addAfterLogin;  // 3.0.11-beta.175
-    s.seenAccount = rawText(read32(window + s.places.account));
-    s.seenPassword = rawText(read32(window + s.places.password));
+    s.seenAccount = gameedit::raw(read32(window + s.places.account));
+    s.seenPassword = gameedit::raw(read32(window + s.places.password));
     if (s.connectFailed) {  // 3.0.11-beta.173: the server not reached - its login tried again every 8 s
         const ULONGLONG now = GetTickCount64();
         const bool retyped = !s.seenAccount.empty() && s.seenAccount != s.tryAccount;
@@ -1065,6 +1061,7 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
         s.key.clear();
     }
     s.fields.passwordShown = s.eyeHeld ? utf8Of(widened(s.seenPassword, codePage)) : std::string();
+    caretOf(s);
     s.fields.dropOpen = s.dropOpen;
     s.fields.shelfBack = any && forOne && s.view != loginview::View::Classic;
     s.fields.note = !any && shelf.addAfterLogin ? say(settings::Text::ShelfFirstNote) : "";
@@ -1092,7 +1089,8 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
                                        float(cy) * float(k) - float(s.layout.y)));
     const lc::Fields& f = s.fields;
     const std::string key = f.account + ';' + std::to_string(f.passwordLength) + ';' + std::to_string(int(f.focus)) +
-                            (f.caret ? "|" : "") + (f.remember ? "r" : "") + (f.addShelf ? "s" : "") +
+                            (f.caret ? "|" : "") + std::to_string(f.caretAt) + ',' + std::to_string(f.caretFrom) +
+                            (f.remember ? "r" : "") + (f.addShelf ? "s" : "") +
                             (f.shelfBack ? "b" : "") + f.note + (f.passwordShown.empty() ? "" : "e") +
                             (f.dropOpen ? "d" : "") + std::to_string(int(s.view)) + std::to_string(int(f.site)) +
                             f.siteChip + ';' +
