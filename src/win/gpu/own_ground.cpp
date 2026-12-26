@@ -2189,29 +2189,11 @@ bool Renderer::Impl::drawOwnWater() {
     const uint32_t plain = o.shading.specularAt(0.0f);
     // lava's colour the map's light as the game's lava quads have it (not seen yet: white, opaque)
     const uint32_t colour = g->waterType != 4 ? water::kDiffuse : o.waterColour ? o.waterColour : 0xFFFFFFFFu;
-    o.waterRec.reset();
     DrawSetup st = o.waterLike;
     st.cull = d3d7::CULL_NONE;  // the axes may turn the quads over
     // 3.0.24-beta.62: the neighbours' water joined into rectangles - its picture repeated past 1 (the game's own lies
     // within 0-1: alike either way)
     st.stage[0].addressU = st.stage[0].addressV = d3d7::TADDRESS_WRAP;
-    const uint32_t state = o.waterRec.addState(st);
-    o.waterVerts.clear();
-    o.waterIdx.clear();
-    size_t triangles = 0;
-    const auto emit = [&] {
-        if (!o.waterIdx.empty()) {
-            DrawCmd cmd;
-            cmd.state = state;
-            cmd.texture[0] = texture;
-            cmd.primitive = d3d7::PT_TRIANGLELIST;
-            cmd.fvf = d3d7::FVF_TL1;
-            o.waterRec.draw(cmd, o.waterVerts.data(), uint32_t(o.waterVerts.size()), o.waterIdx.data(),
-                            uint32_t(o.waterIdx.size()));
-        }
-        o.waterVerts.clear();
-        o.waterIdx.clear();
-    };
     // 3.0.4-beta.23: the waves' phase now - the game's of this picture, else on from the last seen at its pace
     int phase = o.wavePhaseKnown ? o.wavePhase : 0;
     if (o.wavePhaseKnown && !o.waterGame)
@@ -2246,6 +2228,43 @@ bool Renderer::Impl::drawOwnWater() {
     const size_t oursCount = oneSea ? ours.chunks.size() : std::min(g->nearWaterFrom, mesh.chunks.size());
     const float mostDepth = ownMostDepth();  // .21, .24; 3.0.24-beta.61: the near ring
     const float squeeze = own_ground::ownFrom(p);  // 3.0.24-beta.62: no piece across it (own_ground::pastCuts)
+    // 3.0.27-beta.74 (F179: 0.84 ms a picture of the renderer's thread in Prontera with the maps round it while the
+    // character stood still): the triangles made anew only when something they are made of changed - the camera and the
+    // picture's size, the far land's bend, the fog (told as the own ground's record tells it), the waves at the corners
+    // (one sea has none), the switches; else the last ones again, in the picture of the water's row due now
+    const bool sameMade = o.waterMade.begin()
+                              .with(o.serial).with(viewToWorld).with(gameWidth).with(gameHeight)
+                              .with(p.f0).with(p.f1).with(p.cx).with(p.cy).with(p.nearZ).with(p.farZ)
+                              .with(from).with(mostDepth).with(squeeze).with(sign)
+                              .with(farBend.eye).with(farBend.from).with(farBend.k).with(farBend.horizon)
+                              .with(fogged).with(plain).with(o.shading.specularAt(100.0f))
+                              .with(o.shading.specularAt(1000.0f)).with(colour)
+                              .with(oneSea).with(oneSea ? 0 : phase).with(seaPast).with(effects.hidePart)
+                              .same();
+    if (sameMade && o.waterWhole && o.waterRec.states().size() == 1 && o.waterRec.states()[0] == st) {
+        o.waterRec.retexture(texture);
+        return drawOwnWaterMade(*g);
+    }
+    ++o.waterAnew;
+    o.waterWhole = false;  // no memory in the middle of it: made again
+    o.waterRec.reset();
+    const uint32_t state = o.waterRec.addState(st);
+    o.waterVerts.clear();
+    o.waterIdx.clear();
+    size_t triangles = 0;
+    const auto emit = [&] {
+        if (!o.waterIdx.empty()) {
+            DrawCmd cmd;
+            cmd.state = state;
+            cmd.texture[0] = texture;
+            cmd.primitive = d3d7::PT_TRIANGLELIST;
+            cmd.fvf = d3d7::FVF_TL1;
+            o.waterRec.draw(cmd, o.waterVerts.data(), uint32_t(o.waterVerts.size()), o.waterIdx.data(),
+                            uint32_t(o.waterIdx.size()));
+        }
+        o.waterVerts.clear();
+        o.waterIdx.clear();
+    };
     // 3.0.24-beta.77 (R-EE2R7D: the own water 1.08 ms a picture): the chunks in view found first, their triangles made
     // on the own ground's threads (a job a run of them, in their order), then put into the draws in that order
     std::vector<OwnState::WaterSeen>& inView = o.waterInView;
@@ -2491,11 +2510,18 @@ bool Renderer::Impl::drawOwnWater() {
         triangles += out.triangles;
     }
     emit();
+    o.waterWhole = true;
     o.waterTriangles = triangles;
     o.waterMost = std::max(o.waterMost, triangles);
+    return drawOwnWaterMade(*g);
+}
+
+// 3.0.27-beta.74: the record of drawOwnWater, made this picture or before it; false: lost
+bool Renderer::Impl::drawOwnWaterMade(const OwnGround& g) {
+    OwnState& o = ownState;
     if (++o.waterFrames == 600)  // 3.0.25-beta.34: and whose picture and state
         LOG_INFO("own ground: %s's far %s - %zu triangles past the far plane in the last picture, %zu at most; %s",
-                 g->map.c_str(), g->waterType == 4 ? "lava" : "water", triangles, o.waterMost,
+                 g.map.c_str(), g.waterType == 4 ? "lava" : "water", o.waterTriangles, o.waterMost,
                  o.waterGame ? "the game's water's picture and state (its cells seen)"
                              : "its own picture (none of the game's water seen)");
     if (o.waterRec.draws().empty()) return true;
@@ -2503,7 +2529,7 @@ bool Renderer::Impl::drawOwnWater() {
     prepareGeometry(o.waterRec);
     if (vertexBase) {
         ownPass = true;
-        ownWater = g->waterType == 4 ? 2 : 1;
+        ownWater = g.waterType == 4 ? 2 : 1;
         for (const DrawCmd& cmd : o.waterRec.draws()) draw(o.waterRec, cmd);
         ownWater = 0;
         ownPass = false;

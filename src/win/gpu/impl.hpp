@@ -2122,6 +2122,10 @@ struct Renderer::Impl {
         std::vector<uint32_t> seaInView;  // 3.0.27-beta.58: of OwnGround::seaBlocks, the sea past the edges
         std::vector<WaterJob> waterJobs;
         size_t waterTriangles = 0, waterMost = 0;  // past the far plane: the last picture, the most in one
+        // 3.0.27-beta.74 (F179): what waterRec was made of, whether to its end, how many times in the log's minute
+        MadeOf waterMade;
+        bool waterWhole = false;
+        uint32_t waterAnew = 0;
         uint32_t waterFrames = 0;
     } ownState;
     uint32_t nextOwnTexture = 0xF0000000u;  // the driver's own textures, far above the game's (counted from 1)
@@ -2483,6 +2487,7 @@ struct Renderer::Impl {
     bool noteOwnWater(const FrameRecord& rec, const DrawCmd& d);  // 3.0.4-beta.20: true - a quad of the map's water
     void noteOwnWaterAhead(const FrameRecord& rec, size_t from);  // 3.0.4-beta.24: the record's first such on
     bool drawOwnWater();  // once a picture, before the game's first water or at the interface; false: lost
+    bool drawOwnWaterMade(const OwnGround& g);  // 3.0.27-beta.74: its record, made now or before; false: lost
     // 1.12: the frame's opaque world (sun_map.cpp noteCaster) - since 2.2 for the mirror only
     struct SunCaster {
         uint32_t first = 0, count = 0;  // vertices into sunVerts (six floats each: x, y, z, u, v, colour's bits)

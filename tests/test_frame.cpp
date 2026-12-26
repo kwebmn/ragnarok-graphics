@@ -575,3 +575,20 @@ TEST(frame_moves_commands_to_the_end) {
     r.moveToEnd({9});  // none there: nothing moves
     CHECK_EQ(r.commands()[4].index, uint32_t(3));
 }
+
+// 3.0.27-beta.74 (F179): a record kept while what it was made of is the same (core/made_of) - its picture alone the
+// next of a row, the water's
+TEST(frame_its_draws_in_another_picture) {
+    FrameRecord r;
+    uint8_t vertices[32 * 3] = {};
+    DrawCmd cmd;
+    cmd.fvf = d3d7::FVF_TL1;
+    cmd.primitive = d3d7::PT_TRIANGLELIST;
+    cmd.texture[0] = 5, cmd.texture[1] = 9;
+    r.draw(cmd, vertices, 3, nullptr, 0);
+    r.draw(cmd, vertices, 3, nullptr, 0);
+    r.retexture(7);
+    CHECK_EQ(r.draws().size(), size_t(2));
+    for (const DrawCmd& d : r.draws()) CHECK(d.texture[0] == 7 && d.texture[1] == 9 && d.vertexCount == 3);
+    CHECK_EQ(r.draws()[1].vertexOffset, 3 * FrameRecord::stride(d3d7::FVF_TL1));
+}
