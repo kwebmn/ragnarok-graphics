@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.77 — what's new · 2026-12-26
+
+- Character select: each card now has the character itself standing whole - its class, hair, headgear, the colour of its clothes, its Peco, falcon or cart - as it is now, even one never played on this computer. There used to be a piece of a screenshot taken while you played, and in the 3D view it could show an empty place. The switch: Alt+O → «Interface» → «Login and characters» → «Character portraits» (off - the head alone).
+- Updates: the shaders come ready with the update. The first start after each update used to compile them anew - for half of the players about a minute or more. Those made while you play outlive the updates now too.
+- 3D view: «Neighbouring maps up close», «Own ground» and the other switches of the ground, the walls and the far lands work at once, on the map you stand on; they used to wait for the next one.
+- The sun's beams with their glow: their shader was compiled without any optimisation on every computer. It is half as long now, and looks the same.
+- The character select is laid out anew only when something on it has changed, not every frame.
+
 # uaRO Graphics 3.0.27-beta.76 — what's new · 2026-12-26
 
 - Changing maps: every time a character left a map the game wrote the levels chosen for all the skills into the registry anew - 1075 values, changed or not (0.13-0.19 s on the test computer, before the loading picture even came). Now only the changed ones are written on the way from map to map; when you leave to the characters' window or close the game, all of them, as before. So it is on every graphics card, with the 64-bit renderer and on Direct3D 11 alike.
