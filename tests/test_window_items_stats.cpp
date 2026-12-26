@@ -11,6 +11,7 @@
 #include "core/stat_math.hpp"
 #include "core/stat_window.hpp"
 #include "core/window_sizes.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -356,10 +357,10 @@ TEST(stat_window_plan) {
 // 3.0.11-beta.269 (stage 5): the goals of the concept's knight - ASPD 165 and 170 within reach, 185 not; the cast
 TEST(stat_window_plan_goals) {
     statwin::Texts t = statTexts();
-    t.goalAspd = "ASPD {1}: AGI {2} — ще {3} очок";
+    t.goalAspd = settings::tr(settings::Lang::Uk, settings::Text::StatsGoalAspd);
     t.goalAspdNever = "ASPD {1}: AGI {2}, більше за 99";
     t.goalAspdNone = "ASPD: зброю не визначено";
-    t.goalCast = "Без касту: DEX {1} — ще {2} очок";
+    t.goalCast = settings::tr(settings::Lang::Uk, settings::Text::StatsGoalCast);
     t.goalCastDone = "Без касту: уже";
     t.goalCastNever = "Без касту: DEX {1}, більше за 99 — ще {2}";
     statwin::Data d;
@@ -375,7 +376,7 @@ TEST(stat_window_plan_goals) {
     const std::vector<std::string> g = statwin::planGoals(d, p, 165, t);
     CHECK(g.size() == 2 && g[0].rfind("ASPD 165: AGI ", 0) == 0);
     // ASPD 170: AGI 103 in all, the base 97 with the bonus of 6 - within reach; 185 past the base's 99
-    CHECK(statwin::planGoals(d, p, 170, t)[0] == "ASPD 170: AGI 103 — ще 264 очок");
+    CHECK(statwin::planGoals(d, p, 170, t)[0] == "ASPD 170: AGI 103 — ще 264 очки");
     CHECK(statwin::planGoals(d, p, 185, t)[0].find("більше за 99") != std::string::npos);
     CHECK(g[1] == "Без касту: DEX 150, більше за 99 — ще 48");  // DEX 3 from bonuses: 147 base needed
     d.aspd = 175;  // sped up: no weapon

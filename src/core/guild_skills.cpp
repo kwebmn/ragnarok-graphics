@@ -2,16 +2,15 @@
 
 #include <algorithm>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::guildskills {
 namespace {
 
 const char* const kTimes = "\xC3\x97";  // ×
 const char* const kDot = " \xC2\xB7 ";  // ·
 
-std::string fill(std::string pattern, const std::string& value) {
-    if (const size_t at = pattern.find("{1}"); at != std::string::npos) pattern.replace(at, 3, value);
-    return pattern;
-}
+std::string fill(const std::string& pattern, const std::string& value) { return settings::fmt(pattern, {value}); }
 
 }  // namespace
 

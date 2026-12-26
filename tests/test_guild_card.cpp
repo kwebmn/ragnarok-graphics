@@ -73,7 +73,7 @@ gc::Texts texts() {
     t.invite = "Запрошення";
     t.expelRight = "Вигнання";
     t.noRights = "без прав";
-    t.folded = "Ще {1} посад без людей";
+    t.folded = settings::tr(settings::Lang::Uk, settings::Text::GuildWFolded);
     t.peopleOn = "На посаді {1}";
     const char* groups[4] = {"Замок", "Розвиток гільдії", "Аури майстра", "На війні гільдій"};
     for (int i = 0; i < 4; ++i) t.groups[i] = groups[i];
@@ -91,7 +91,7 @@ gc::Texts texts() {
     t.coolRow = "перезарядка, ще {1}";
     t.levelOf = "рівень {1} з {2}";
     t.raiseTo = "Підняти до {1}";
-    t.places = "{1} місць";
+    t.places = settings::tr(settings::Lang::Uk, settings::Text::GuildWPlaces);
     t.need = "Потрібно: {1}";
     t.points = "Вільних очок навичок: {1}";
     t.memberFoot = "Піднімає майстер гільдії";

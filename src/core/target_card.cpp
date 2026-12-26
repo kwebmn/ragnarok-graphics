@@ -9,6 +9,7 @@
 #include "core/hunt_stats.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/reference_pages.hpp"
+#include "core/settings/strings.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 
@@ -21,11 +22,7 @@ constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kTile
 constexpr uint32_t kGold = 0xC9A55B, kText = 0xECEFF5, kMuted = 0x9AA3B5;
 constexpr uint32_t kGreen = 0x5BD36C, kRed = 0xE5534B;  // 3.0.11-beta.95: the HP bar's, as over the monsters' heads
 
-std::string replaced(std::string text, const std::string& value) {
-    const size_t at = text.find("{1}");
-    if (at != std::string::npos) text.replace(at, 3, value);
-    return text;
-}
+std::string replaced(const std::string& text, const std::string& value) { return settings::fmt(text, {value}); }
 
 
 // The details' lines: its kind, its numbers, what hurts it, what heals it, the click's

@@ -1,4 +1,5 @@
 #include "core/mob_battle.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -16,11 +17,12 @@ TEST(mob_battle_poring_by_the_server_rules) {
     CHECK_EQ(f.itsMost, 6);         // 9 * 90 % = 8, less 2
     CHECK_EQ(f.mine, 49);           // 50 less VIT 1
     CHECK_EQ(f.hitsToKill, 2);
-    const mobbattle::Texts t{"hit {1}", "its {1}", "blow {1}-{2} {3}/s", "mine {1} x{2}"};
+    const mobbattle::Texts t{"hit {1}", "its {1}", "blow {1}-{2} {3}/s",
+                             settings::tr(settings::Lang::En, settings::Text::MobCardMine)};
     const auto l = mobbattle::lines(f, t);
     CHECK_EQ(l.size(), size_t(4));
     CHECK_EQ(l[0], std::string("hit 88"));
-    CHECK_EQ(l[3], std::string("mine 49 x2"));
+    CHECK_EQ(l[3], std::string("Your blow ~49 · 2 blows"));
 }
 
 TEST(mob_battle_chances_clamp) {

@@ -364,7 +364,7 @@ struct NoticeView {
 NoticeView noticeView(const guildtabs::Data& d, const Show& sh, const Texts& t, size_t subjectBytes, size_t bodyBytes);
 
 FootV footOf(const Show& sh, const Texts& t, int points, bool master);
-std::string fmt(std::string pattern, const std::vector<std::string>& values);  // {1}, {2}... filled
+std::string fmt(const std::string& pattern, const std::vector<std::string>& values);  // {1}, {2}... filled
 
 // 3.0.19-beta.1 (the testers: «не видно значок ГІ твоеї»): the guild's emblem from the game's own file
 // (<client>\_tmpEmblem\<server>_<guild id>_<emblem id>.ebm, written by uaRO.exe's FUN_0063aab0 from the packet

@@ -5,6 +5,7 @@
 
 #include "core/item_window.hpp"
 #include "core/json.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::reflive {
 namespace {
@@ -123,16 +124,12 @@ bool read(const std::string& text, Live& out) {
 }
 
 std::string marketLine(const Market& m, const std::string& lotsForm, const std::string& averageForm) {
-    const auto fill = [](std::string form, const std::string& a, const std::string& b) {
-        if (const size_t at = form.find("{1}"); at != std::string::npos) form.replace(at, 3, a);
-        if (const size_t at = form.find("{2}"); at != std::string::npos) form.replace(at, 3, b);
-        return form;
-    };
     std::string out;
-    if (m.cheapest > 0 && m.lots > 0) out = fill(lotsForm, itemwin::grouped(m.cheapest), std::to_string(m.lots));
+    if (m.cheapest > 0 && m.lots > 0)
+        out = settings::fmt(lotsForm, {itemwin::grouped(m.cheapest), std::to_string(m.lots)});
     if (m.deals >= kAverageFrom && m.average > 0)
         out += (out.empty() ? "" : " \xC2\xB7 ") +
-               fill(averageForm, itemwin::grouped(m.average), std::to_string(m.deals));
+               settings::fmt(averageForm, {itemwin::grouped(m.average), std::to_string(m.deals)});
     return out;
 }
 

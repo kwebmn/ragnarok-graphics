@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "core/pad_glyphs.hpp"
+#include "core/settings/strings.hpp"
 #include "core/skill_plan.hpp"
 #include "core/ui_style.hpp"
 
@@ -19,20 +20,12 @@ constexpr float kArrowW = 18, kArrowH = 22, kUseNumW = 26, kGlyph = 17;
 constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xF3C653, kGold2 = 0xC9A55B;
 constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5, kFaint = 0x7E889A;
 
-std::string fill(std::string form, const std::string& v) {
-    const std::string key = "{1}";
-    for (size_t at = form.find(key); at != std::string::npos; at = form.find(key, at + v.size()))
-        form.replace(at, key.size(), v);
-    return form;
-}
+std::string fill(const std::string& form, const std::string& v) { return settings::fmt(form, {v}); }
 
 const std::string kDotSep = " \xC2\xB7 ";  // « · »
 
-std::string fill2(std::string form, const std::string& a, const std::string& b) {  // {1}, {2}
-    for (const auto& [key, v] : {std::pair<std::string, std::string>{"{1}", a}, {"{2}", b}})
-        for (size_t at = form.find(key); at != std::string::npos; at = form.find(key, at + v.size()))
-            form.replace(at, key.size(), v);
-    return form;
+std::string fill2(const std::string& form, const std::string& a, const std::string& b) {
+    return settings::fmt(form, {a, b});
 }
 
 constexpr uint32_t kRose = 0xEF8FA0, kPlanBlue = 0x6EA3FF;
