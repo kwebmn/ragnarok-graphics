@@ -3,16 +3,18 @@
 #include "core/key_binds.hpp"
 
 #include "core/effect_groups.hpp"
+#include "core/live_config.hpp"
 #include "core/settings/schema.hpp"
 
 namespace uagfx::settingchange {
 
 Config shown(const Config& c, int cardLevel) {
-    Config s = c;
+    Config s = c.written ? *c.written : c;
     s.effects = effect_groups::shown(c.effects, cardLevel);
-    s.ai = c.aiNow;  // 2.2.1: the AI pictures as the file says now (shown so at once)
     return s;
 }
+
+bool waits(const Config& c, const std::string& key) { return c.written && waitsForStart(key, c, *c.written); }
 
 Outcome edits(const Config& c, int cardLevel, const std::string& key, const std::string& token,
               std::vector<settings::IniEdit>& out) {

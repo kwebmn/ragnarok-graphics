@@ -1,5 +1,8 @@
 #include "core/live_config.hpp"
 
+#include <algorithm>
+#include <iterator>
+#include <memory>
 #include <tuple>
 #include <utility>
 
@@ -16,11 +19,19 @@ std::string change(const char* key, const std::string& was, const std::string& n
 
 std::string flag(bool b) { return b ? "1" : "0"; }
 
+// The kinds of the AI pictures: shown and hidden at once, but for one the game started without (aiWaits)
+constexpr std::pair<const char*, bool AiSettings::*> kAiKinds[] = {
+    {"ai.enabled", &AiSettings::enabled}, {"ai.ground", &AiSettings::ground},   {"ai.objects", &AiSettings::objects},
+    {"ai.monsters", &AiSettings::monsters}, {"ai.players", &AiSettings::players}, {"ai.npcs", &AiSettings::npcs},
+    {"ai.items", &AiSettings::items},     {"ai.effects", &AiSettings::effects}, {"ai.icons", &AiSettings::icons},
+    {"ai.dyes", &AiSettings::dyes}};  // 2.5.23
+
 }  // namespace
 
 LiveUpdate liveUpdate(const Config& running, const Config& file) {
     LiveUpdate u;
     u.next = running;
+    u.next.written = std::make_shared<const Config>(file);
     Config& n = u.next;
     if (file.bridge != running.bridge) u.waiting.push_back("bridge");
     if (file.remix != running.remix) u.waiting.push_back("remix");
@@ -34,18 +45,12 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     // 2.2.2: the kinds shown follow the file at once (aiNow, from what was shown until now): a line of the applied,
     // or of the waiting when the game started without them (aiWaits)
     const AiSettings& wa = running.aiNow;
-    const std::pair<const char*, std::pair<bool, bool>> kinds[] = {
-        {"ai.enabled", {wa.enabled, fa.enabled}}, {"ai.ground", {wa.ground, fa.ground}},
-        {"ai.objects", {wa.objects, fa.objects}}, {"ai.monsters", {wa.monsters, fa.monsters}},
-        {"ai.players", {wa.players, fa.players}}, {"ai.npcs", {wa.npcs, fa.npcs}}, {"ai.items", {wa.items, fa.items}},
-        {"ai.effects", {wa.effects, fa.effects}}, {"ai.icons", {wa.icons, fa.icons}},
-        {"ai.dyes", {wa.dyes, fa.dyes}}};  // 2.5.23
-    for (const auto& [key, was] : kinds) {
-        if (was.first == was.second) continue;
+    for (const auto& [key, kind] : kAiKinds) {
+        if (wa.*kind == fa.*kind) continue;
         if (aiWaits(key, ra, fa))
             u.waiting.push_back(key);
         else
-            u.applied.push_back(change(key, flag(was.first), flag(was.second)));
+            u.applied.push_back(change(key, flag(wa.*kind), flag(fa.*kind)));
     }
     const std::pair<const char*, bool> ai[] = {
         {"ai.ui_pieces", fa.uiPieces != ra.uiPieces},
@@ -54,6 +59,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         {"ai.scale", fa.scale != ra.scale}, {"ai.budget", fa.budget != ra.budget},
         {"ai.min_size", fa.minSize != ra.minSize}, {"ai.max_size", fa.maxSize != ra.maxSize},
         {"ai.ahead", fa.ahead != ra.ahead}, {"ai.generate", fa.generate != ra.generate},
+        {"ai.compress", fa.compress != ra.compress},
         {"ai.models", fa.models != ra.models || fa.familyModels != ra.familyModels},  // 1.6; 2.5.28: families
         {"ai.small_pictures", fa.smallPictures != ra.smallPictures || fa.smallSide != ra.smallSide ||
                                   fa.smallModel != ra.smallModel}};  // 1.6.3
@@ -1172,7 +1178,23 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("log", logToken(running.logLevel), logToken(file.logLevel)));
         n.logLevel = file.logLevel;
     }
+    // 3.0.27-beta.73 (F178): and every other key the game reads at its start alone - the renderer's, the sound's, the
+    // client's files, ROExt's: changed in the file without a word of it before
+    for (const settings::IniSetting& k : settings::iniSettings()) {
+        const std::string key = settings::sectionKey(k);
+        if (key.compare(0, 3, "ai.") != 0 && waitsForStart(key, running, file) &&
+            std::find(u.waiting.begin(), u.waiting.end(), k.key) == u.waiting.end())
+            u.waiting.push_back(key);
+    }
     return u;
+}
+
+bool waitsForStart(const std::string& key, const Config& running, const Config& file) {
+    const settings::IniSetting* s = settings::findSetting(key);
+    if (!s || appliesNow(key) || settings::tokenOf(*s, running) == settings::tokenOf(*s, file)) return false;
+    const bool kind = std::any_of(std::begin(kAiKinds), std::end(kAiKinds),
+                                  [&](const auto& k) { return key == k.first; });
+    return !kind || aiWaits(key, running.ai, file.ai);
 }
 
 bool appliesNow(const std::string& k) {

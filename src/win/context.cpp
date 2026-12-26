@@ -2491,6 +2491,7 @@ void Context::watchSettings() {
     settingsTime_ = a.ftLastWriteTime;
     settingsSize_ = size;
     const LiveUpdate u = liveUpdate(config, parseConfig(text));
+    config.written = u.next.written;  // 3.0.27-beta.73: what the settings' windows show - a value put back too
     if (u.applied.empty() && u.waiting.empty()) return;
     const Config was = config;
     config = u.next;  // render_scale, high_resolution, sharpen, vsync and fps_limit are read at every present

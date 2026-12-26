@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <memory>
 #include <string>
 
 #include "core/ai/groups.hpp"
@@ -1524,6 +1525,10 @@ struct Config {
     // 2.2.1: [ai] as the file has it now - ai stays as the game started (the networks and the pack start with it);
     // what is shown follows this one at once (aiKindsShown): a kind off is hidden in a running game
     AiSettings aiNow;
+    // 3.0.27-beta.73 (F178): the whole file as the running game read it last (core/live_config) - what the settings'
+    // windows show and change: a key read at the game's start alone (dlss, the sound's) stays above as at this start.
+    // Null: not read since
+    std::shared_ptr<const Config> written;
     EffectSettings effects;
     ConnectionSettings connection;  // 2.6.17
     // Part 3: [quality] dlss = off, dlaa, quality, balanced, performance, ultra or (2.4.2) custom - NVIDIA DLSS in the

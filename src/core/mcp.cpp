@@ -171,8 +171,9 @@ const std::vector<Tool>& table() {
          R"("file":{"type":"string","maxLength":260},"selftest":{"type":"boolean"}}})"},
         {"settings",
          "Every setting the driver knows whose key («section.name») starts with `prefix` (all unless said): its "
-         "value now, its kind (check, slider, choice) and what it takes (the slider's min, max and step, or the "
-         "words), its name in the player's language - for the setting tool and a test of every feature.",
+         "value now (`next`: another one in the file, taken at the game's next start), its kind (check, slider, "
+         "choice) and what it takes (the slider's min, max and step, or the words), its name in the player's "
+         "language - for the setting tool and a test of every feature.",
          R"({"type":"object","properties":{"prefix":{"type":"string","maxLength":40}}})"},
         {"log",
          "A log (uaro-graphics\\logs): `file` graphics (the driver's, unless said), render64 (the 64-bit renderer's) or "

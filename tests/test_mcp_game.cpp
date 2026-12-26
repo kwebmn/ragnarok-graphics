@@ -6,6 +6,7 @@
 #include "core/char_block.hpp"
 #include "core/chat_panel.hpp"
 #include "core/item_state.hpp"
+#include "core/live_config.hpp"
 #include "core/mcp.hpp"
 #include "core/config.hpp"
 #include "core/mcp_game.hpp"
@@ -75,6 +76,13 @@ TEST(mcp_settings_list) {
     CHECK(theme);
     for (const json::Value& s : all.items()) CHECK(s["key"].asString().rfind("interface.theme", 0) == 0);
     CHECK(mcpgame::settings(c, "no.such", settings::Lang::En).items().empty());
+    // 3.0.27-beta.73 (F178): changed in the running game, taken at its next start - both said
+    const Config off = liveUpdate(parseConfig("[quality]\ndlss = quality\n"), parseConfig("")).next;
+    const json::Value changed = mcpgame::settings(off, "quality.", settings::Lang::En);
+    for (const json::Value& s : changed.items()) {
+        CHECK_EQ(s.has("next"), s["key"].asString() == "quality.dlss");
+        if (s.has("next")) CHECK(s["value"].asString() == "quality" && s["next"].asString() == "off");
+    }
     const json::Value every = mcpgame::settings(c, "", settings::Lang::Uk);
     CHECK(every.items().size() == settings::iniSettings().size());
     bool slider = false;

@@ -11893,6 +11893,9 @@ constexpr Entry kTexts[] = {
      "Works near a portal, on mains power, with 2 GB of memory free and a processor of 4 threads or more",
      "Діє біля порталу, від мережі живлення, з 2 ГБ вільної пам'яті та процесором від 4 потоків",
      "Действует рядом с порталом, при питании от сети, с 2 ГБ свободной памяти и процессором от 4 потоков"},
+    // 3.0.27-beta.73 (F178): a row changed that the game reads at its start alone
+    {Text::WhyNextStart, "Changed - the game takes it at its next start", "Змінено — діє з наступного запуску гри",
+     "Изменено — действует со следующего запуска игры"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
