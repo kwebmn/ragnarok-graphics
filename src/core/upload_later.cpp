@@ -38,7 +38,7 @@ void lookAt(Job&& j, bool aiKey, Looks& out) {
 bool Queue::push(const UploadCmd& u, const uint32_t* pixels, bool spriteCache, uint32_t serial) {
     drop(u.texture);  // its older work: of pixels gone now
     const size_t n = size_t(u.rect.width()) * size_t(u.rect.height());
-    if (!pixels || !n || bytes_ + n * 4 > kMostBytes) return false;
+    if (!pixels || !n || !takes(n * 4)) return false;
     Job j;
     j.upload = u;
     j.upload.pixels = 0;

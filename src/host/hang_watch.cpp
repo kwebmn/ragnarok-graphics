@@ -154,7 +154,7 @@ const char* nameOf(uint32_t what) {
         case bridge::Msg::ReadTarget: return "a read of the picture";
         case bridge::Msg::CreateTexture: return "a texture's creation";  // 3.0.22-beta.8
         case bridge::Msg::ReleaseTexture: return "a texture's release";
-        default: return what ? "another message" : "the look at DLSS's start";
+        default: return what ? "another message" : "the work between messages (DLSS's start, a new map's world)";
     }
 }
 

@@ -22,6 +22,7 @@ const char* stepName(uint32_t s) {
         case kCompose: return "the picture put together";
         case kShow: return "the swap chain's present";
         case kDlssStart: return "waiting for DLSS's start in the background";
+        case kWorldUp: return "a new map's world put up onto the card";
         default: return "";
     }
 }
@@ -70,6 +71,7 @@ std::string describe(const Place& p, uint32_t nowMs) {
         if (*stepName(p.step)) s += std::string(" (") + stepName(p.step) + ")";
     } else {
         s = "between messages";
+        if (p.step == kWorldUp) s += std::string(" (") + stepName(p.step) + ")";  // the last message's own is past
     }
     s += "; before it: ";
     bool any = false;

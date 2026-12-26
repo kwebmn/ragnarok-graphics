@@ -169,8 +169,10 @@ bool Renderer::Impl::sunShadowsReady(const OwnGround& g) {
     }
     // 3.0.27-beta.69: as many strips as the picture has time for (core/put_up; all of them in the map's first one) -
     // into this list alone, the own ground is under way
+    CpuTime putting(putTicks);
     putup::Now now;
-    now.seen = mapPictures > 1;
+    now.first = mapPictures == 1;
+    now.most = putMost;
     LARGE_INTEGER from, at, frequency;
     QueryPerformanceCounter(&from);
     QueryPerformanceFrequency(&frequency);

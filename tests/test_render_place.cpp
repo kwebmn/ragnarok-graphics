@@ -28,6 +28,17 @@ TEST(render_place_between_messages) {
     CHECK_EQ(renderplace::describe(p, 5000), std::string("between messages; before it: Present, Map"));
 }
 
+// 3.0.27-beta.70: a new map's world goes up between messages - told, the step the last message ended in is not
+TEST(render_place_between_messages_with_a_world_going_up) {
+    renderplace::Place p;
+    p.done[0] = uint32_t(bridge::Msg::CreateTexture);
+    p.step = renderplace::kWorldUp;
+    CHECK_EQ(renderplace::describe(p, 5000),
+             std::string("between messages (a new map's world put up onto the card); before it: CreateTexture"));
+    p.step = renderplace::kShow;
+    CHECK_EQ(renderplace::describe(p, 5000), std::string("between messages; before it: CreateTexture"));
+}
+
 TEST(render_place_an_unknown_message_by_its_number) {
     renderplace::Place p;
     p.message = 999;

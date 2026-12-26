@@ -5,28 +5,40 @@
 // its ground's vertices, its models' and its water's pictures, some 200 MB for a field with its neighbours. Until now
 // 2 MB of the pictures a frame, then 2.4 MB of the vertices: on the owner's PC (26.12) the world past the map's edges
 // was all up 1.7-2.0 s after it had been read, drawn by the processor half of that time, its first frame 14-24 ms.
-// Now by the renderer's time: a few ms a picture with the map in it, most of it at once under the loading picture
+// Now by the renderer's time: a few ms of a picture, much of the map's first one - no one sees it come a tenth of a
+// second later, its world whole in it
 //
-// The loading picture is drawn ten times a second at most (context.cpp), twice for a usual map: as long as that takes
-// the renderer has nothing else to do, and the game does not wait for it. The map's first picture likewise: no one
-// sees it come a tenth of a second later - its world whole in it
+// 3.0.27-beta.70 (F173; .69 on TestHD 26.12: 4 ms a picture and a tenth of a second of the loading one - the models of
+// the neighbours 2 s after the map was seen): by what the picture before left over; and while the map loads whenever
+// the renderer has nothing of the game's to do (the bridge's loop, host/main.cpp) - a little at a time, the load as
+// long as without it
 namespace uagfx::putup {
 
-constexpr double kSeenMs = 4.0;         // of a picture with the map in it
-constexpr double kLoadingMs = 100.0;    // of the loading picture, and of the map's first
+constexpr double kSeenMs = 4.0;         // of a picture with the map in it, at least
+constexpr double kMostSeenMs = 10.0;    // and at most, whatever it leaves over
+constexpr double kOfSpare = 0.7;        // the share of what it leaves over
+constexpr double kFirstMs = 100.0;      // of the map's first picture
+constexpr double kIdleMs = 2.0;         // at a time while the map loads: the game's next message waits no longer
 constexpr uint64_t kKept = 6ull << 20;  // of a list's upload room: for the picture's own textures and vertices
 
 enum class Go {
     Put,          // the next piece, into this list
-    AnotherList,  // none into this one, its room is taken - a list begun anew takes it (under the loading picture)
+    AnotherList,  // none into this one, its room is taken - a list begun anew takes it (in the map's first picture)
     Stop,         // no more in this picture
 };
 
+// The renderer's time a picture has for the pieces. `pictures`: of the map so far, this one too (0: none with its ground
+// yet - a loading picture, or the camera where the game draws none); `lastMs`, `workMs`: how long the picture before
+// this one took, and the renderer's own work in it but for the pieces (0: not known)
+double mostMs(int pictures, double lastMs, double workMs);
+
 struct Now {
-    bool seen = true;   // the map was in a picture before this one
-    double ms = 0.0;    // the renderer's time on this picture's pieces so far
-    int inList = 0;     // the pieces put into the list as it is
-    uint64_t room = 0;  // left in the list's upload buffer
+    bool first = false;     // the map's first picture
+    double most = kSeenMs;  // the time there is for the pieces
+    double ms = 0.0;        // the renderer's time on them so far
+    int inList = 0;         // the pieces put into the list as it is
+    uint64_t room = 0;      // left in the list's upload buffer
+    bool behind = false;    // the looks' thread has all it takes (core/upload_later): this piece looked at here
 };
 Go next(const Now& now, uint64_t bytes);  // `bytes`: the next piece's
 

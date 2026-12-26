@@ -383,19 +383,26 @@ int Host::run(const Args& a) {
     host::hangwatch::start();  // 3.0.20-beta.76: a message this thread stays in for seconds told with its place
     g_placeChannel = &channel_;  // 3.0.20-beta.83: where this thread stands, for the driver if it dies
     renderplace::setStepSink(&placeStep);
+    DWORD pause = 0;
     for (;;) {
         Msg type;
         const uint8_t* data = nullptr;
         uint32_t size = 0;
         // The background start is looked at between frames: after a present, or while nothing comes.
-        const DWORD wait = late_.thread && !late_.done ? 100 : INFINITE;
+        // 3.0.27-beta.70 (F173): a map loading - the new world goes up onto the card while nothing comes
+        const bool more = renderer_.idleWork();
+        const DWORD wait = more ? pause : late_.thread && !late_.done ? 100 : INFINITE;
         if (!channel_.receive(type, data, size, wait)) {
             if (wait == INFINITE || channel_.peerGone()) break;  // the game has gone
             host::hangwatch::busy(0);
-            checkLateDlss();
+            if (more)  // (a frame may be half drawn: DLSS not begun in it)
+                pause = DWORD(renderer_.idle());
+            else
+                checkLateDlss();
             host::hangwatch::idle();
             continue;
         }
+        pause = 0;
         if (type == Msg::Quit) break;
         int width = 0, height = 0, levels = 0;
         if (type == Msg::CreateTexture) {  // 3.0.22-beta.8 (R-JW5W4N): its size for the watch's line

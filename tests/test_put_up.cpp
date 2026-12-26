@@ -21,7 +21,8 @@ Run run(int pieces, uint64_t bytes, double ms, bool seen, uint64_t buffer) {
     while (pieces > 0 && r.pictures < 100000) {
         ++r.pictures;
         putup::Now now;
-        now.seen = seen;
+        now.first = !seen;
+        if (!seen) now.most = putup::kFirstMs;
         uint64_t used = 0;
         for (;;) {
             if (pieces <= 0) break;
@@ -59,14 +60,14 @@ TEST(put_up_seen_by_the_time) {
     CHECK(full.mostRoom > 32 * kMb - putup::kKept - kMb);
 }
 
-// under the loading picture - most of it at once, a list after another
-TEST(put_up_under_the_loading_picture) {
+// in the map's first picture - most of it at once, a list after another
+TEST(put_up_in_the_first_picture) {
     const Run r = run(200, kMb, 0.2, false, 32 * kMb);
     CHECK_EQ(r.pictures, 1);  // 40 ms of a tenth of a second
     CHECK(r.mostRoom <= 32 * kMb - putup::kKept);
     CHECK(r.lists >= 7 && r.lists <= 8);
     const Run slow = run(200, kMb, 1.0, false, 32 * kMb);
-    CHECK(slow.mostMs >= putup::kLoadingMs && slow.mostMs < putup::kLoadingMs + 1.01);
+    CHECK(slow.mostMs >= putup::kFirstMs && slow.mostMs < putup::kFirstMs + 1.01);
     CHECK_EQ(slow.pictures, 2);
 }
 
@@ -81,4 +82,60 @@ TEST(put_up_a_piece_at_least) {
     putup::Now none;
     none.room = 0;
     CHECK(putup::next(none, kMb) == Go::Put);
+}
+
+// 3.0.27-beta.70 (F173): how much of its time a picture gives the pieces - the map's first one a tenth of a second
+TEST(put_up_time_of_the_first_picture) {
+    CHECK_EQ(putup::mostMs(1, 16.7, 4.0), putup::kFirstMs);
+    CHECK_EQ(putup::mostMs(1, 0.0, 0.0), putup::kFirstMs);
+    // none with the map's ground yet: a loading picture, or the camera where the game draws none - for as long as that
+    CHECK_EQ(putup::mostMs(0, 0.0, 0.0), putup::kSeenMs);
+    CHECK_EQ(putup::mostMs(0, 300.0, 5.0), putup::kMostSeenMs);
+}
+
+// with the map in the picture: of the time the picture before it left over the most, never less than a few ms, never
+// so much that a picture is late for it
+TEST(put_up_time_of_a_picture_by_what_is_over) {
+    const double limited = putup::mostMs(2, 1000.0 / 60.0, 4.5);  // 60 a second by the limit, 4.5 ms of work
+    CHECK(limited > 8.0 && limited < 9.0);
+    CHECK(limited + 4.5 < 1000.0 / 60.0);
+    CHECK_EQ(putup::mostMs(3, 40.0, 5.0), putup::kMostSeenMs);  // the game's own thread is the slow one
+    CHECK_EQ(putup::mostMs(3, 22.0, 21.0), putup::kSeenMs);     // the renderer is
+    CHECK_EQ(putup::mostMs(3, 7.0, 4.0), putup::kSeenMs);       // 144 a second
+    const double some = putup::mostMs(50, 12.0, 4.0);
+    CHECK(some > 5.5 && some < 5.7);
+    // nothing known of the picture before it (the counters begun anew)
+    CHECK_EQ(putup::mostMs(2, 0.0, 0.0), putup::kSeenMs);
+    CHECK_EQ(putup::mostMs(2, 0.0, 900.0), putup::kSeenMs);
+}
+
+// a picture's pieces go up for as long as it was given
+TEST(put_up_as_long_as_given) {
+    putup::Now now;
+    now.room = 1ull << 30;
+    now.inList = 1;
+    now.most = 8.0;
+    now.ms = 7.9;
+    CHECK(putup::next(now, kMb) == Go::Put);
+    now.ms = 8.0;
+    CHECK(putup::next(now, kMb) == Go::Stop);
+    now.most = 0.0, now.ms = 0.0, now.inList = 0;  // all of it spent on others before
+    CHECK(putup::next(now, kMb) == Go::Stop);
+}
+
+// the looks' thread behind: what goes up now is looked at by the renderer's own - not past a picture's first piece,
+// not in the map's first picture either
+TEST(put_up_waits_for_the_looks_thread) {
+    for (const bool first : {false, true}) {
+        putup::Now now;
+        now.first = first;
+        now.most = putup::kFirstMs;
+        now.room = 32u << 20;
+        now.behind = true;
+        CHECK(putup::next(now, 1u << 20) == putup::Go::Put);  // one a picture at least
+        now.inList = 1;
+        CHECK(putup::next(now, 1u << 20) == putup::Go::Stop);
+        now.behind = false;
+        CHECK(putup::next(now, 1u << 20) == putup::Go::Put);
+    }
 }
