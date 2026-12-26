@@ -763,7 +763,7 @@ Layout layout(int x, int y, float scale, const Data& d, const Texts& t, const Me
     L.buffsRow.h = chipY + 26 * s - L.buffsRow.y;
     L.goals = panel::Box{side, L.buffsRow.y + L.buffsRow.h + 16 * s, w - 2 * side, 26 * s + 3 * 22 * s};  // .269
     L.goalPrev = panel::Box{side + 200 * s, L.goals.y + 1 * s, 24 * s, 24 * s};
-    L.goalNext = panel::Box{side + 280 * s, L.goals.y + 1 * s, 24 * s, 24 * s};
+    L.goalNext = panel::Box{side + 300 * s, L.goals.y + 1 * s, 24 * s, 24 * s};  // 3.0.27-beta.84: as the level's
     // .296: the map's monsters under the goals
     L.mobs = panel::Box{side, L.goals.y + L.goals.h + 12 * s, w - 2 * side, 26 * s + float(kMobRows + 1) * 22 * s};
     L.glass = panel::Box{0, 0, w, std::max({L.line.y + L.line.h, refBottom, L.mobs.y + L.mobs.h + 10 * s})};
@@ -850,9 +850,9 @@ void planWords(std::vector<Words>& out, const Layout& L, const Data& d, const Sh
                  std::to_string(sm::pointsBetween(d.base[i], p.base[i])), kFaint, 11.5f * s, false, Align::Left);
     }
     word(L.planReset, t.planReset, kText, 12.5f * s, false, Align::Center);
-    word(panel::Box{L.planReset.x + L.planReset.w + 12 * s, L.planReset.y, L.planResults.x - L.planReset.x -
-                        L.planReset.w - 20 * s, L.planReset.h},
-         t.planNote, kFaint, 11 * s, false, Align::Left);
+    const float noteX = L.planReset.x + L.planReset.w + 12 * s;  // 3.0.27-beta.84: to the edge - the results end above
+    word(panel::Box{noteX, L.planReset.y, L.planResults.x + L.planResults.w - noteX, L.planReset.h}, t.planNote, kFaint,
+         11 * s, false, Align::Left);
     // .297: the buffs the plan counts
     word(panel::Box{L.buffsRow.x, L.buffsRow.y, L.buffsRow.w, 28 * s}, t.planBuffs, kMuted, 12 * s, false,
          Align::Left);
