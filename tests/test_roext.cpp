@@ -105,6 +105,13 @@ TEST(roext_plans_the_window) {
     CHECK(!roext::windowPlan(s, work, 16, 39).place);  // one size alone: ignored
 }
 
+TEST(roext_waits_behind_another_window_but_not_while_a_map_loads) {
+    CHECK_EQ(roext::freeCpuMs(4, false, false), 4);
+    CHECK_EQ(roext::freeCpuMs(4, true, false), 0);   // in front
+    CHECK_EQ(roext::freeCpuMs(0, false, false), 0);  // switched off
+    CHECK_EQ(roext::freeCpuMs(4, false, true), 0);   // 3.0.27-beta.69: a map's start, some 101 pictures long
+}
+
 TEST(roext_changes_the_messages) {
     roext::Settings s;  // the client's: nothing remapped
     roext::Message m = msg(0x207, 0x10);  // the middle button down

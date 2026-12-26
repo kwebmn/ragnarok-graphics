@@ -73,6 +73,8 @@ int minimisedFps(bool savePower, bool driven, const Overrides& o) {
     return savePower && !driven ? 10 : 0;
 }
 
+int minimisedWaitMs(int fps, bool loading) { return loading ? 0 : fps > 0 ? 1000 / fps : 15; }
+
 bool drivenOverMcp(bool mcpEnabled, uint64_t lastCallMs, uint64_t nowMs) {
     return mcpEnabled && lastCallMs != 0 && nowMs >= lastCallMs && nowMs - lastCallMs < kDrivenMs;
 }

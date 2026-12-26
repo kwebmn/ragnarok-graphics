@@ -56,8 +56,9 @@ private:
 };
 
 // How long the message pump sleeps now: `sleepMs` while the client's queue is empty and the game window is
-// behind another one or minimized, else 0.
-int backgroundSleepMs(bool queueEmpty, bool foreground, bool minimized, int sleepMs);
+// behind another one or minimized, else 0. 3.0.27-beta.69: 0 while a map loads (`loading`) - the client empties its
+// queue after each of the some 101 pictures it shows then, and the map took a second longer than in front.
+int backgroundSleepMs(bool queueEmpty, bool foreground, bool minimized, bool loading, int sleepMs);
 
 // A part of the driver's own in the game's picture (the windows' panel, the answer card, the new minimap,
 // «Довідник»): its clicks are not the game's (3.0.3-beta.8), and 3.0.11-beta.24 the world under it does not

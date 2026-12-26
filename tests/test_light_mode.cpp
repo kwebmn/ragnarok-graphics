@@ -150,6 +150,16 @@ TEST(light_minimised_game_keeps_the_battery_and_other_windows_frames) {
     CHECK_EQ(light::minimisedFps(false, true, other), 2);
 }
 
+// 3.0.27-beta.69: a map's start shows some 101 pictures, one after another - at 10 a second a minimised game took ten
+// seconds over a map it reads in 0.3 s, on the battery twenty, behind another game window fifty
+TEST(light_minimised_game_does_not_wait_while_a_map_loads) {
+    CHECK_EQ(light::minimisedWaitMs(10, false), 100);
+    CHECK_EQ(light::minimisedWaitMs(5, false), 200);
+    CHECK_EQ(light::minimisedWaitMs(2, false), 500);
+    CHECK_EQ(light::minimisedWaitMs(0, false), 15);  // none asked: the loop's own nap
+    for (const int fps : {0, 2, 5, 10}) CHECK_EQ(light::minimisedWaitMs(fps, true), 0);
+}
+
 // 3.0.24-beta.42 (the owner: «в случае с мсп надо бы такое ограничение снимать»): a game driven over the MCP (a call
 // within kDrivenMs) draws behind another window as in front - no 15 frames a second; the login's 60 as before
 TEST(light_save_power_off_while_driven_over_mcp) {

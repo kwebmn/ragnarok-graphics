@@ -52,4 +52,8 @@ struct Message {
 // As ROExt changes it: the mouse buttons, Alt+F4, Ctrl+W; false - dropped (Scroll Lock's keys, always)
 bool transform(Message& m, const Settings& s, bool ctrlDown);
 
+// ROExt's AutoFreeCPU: how long the game waits for input now, its queue empty - `freeCpu` ms behind another window, 0
+// in front (`front`). 3.0.27-beta.69: 0 while a map loads, whose some 101 pictures each empty the queue.
+int freeCpuMs(int freeCpu, bool front, bool loading);
+
 }  // namespace uagfx::roext

@@ -1139,12 +1139,14 @@ void Context::present(const Rect& source, bool waitForVblank) {
         // 2.5.20: 5 on the battery; 3.0.3-beta.9: another game window's 2 - woken at once when it is switched to;
         // 3.0.26-beta.21 (the owner 14.12 «делаем»): 10 on the mains with [frames] save_power (were some 36 a second,
         // 15 ms apart, drawn by the card for nobody); save_power off or driven over the MCP - the 15 ms as before
+        // 3.0.27-beta.69: none while the game loads a map
         const int fps = light::minimisedFps(config.savePower, drivenOverMcp(), light_);
-        const DWORD ms = fps > 0 ? DWORD(1000 / fps) : 15;
+        const int ms = light::minimisedWaitMs(fps, mapStarting());
+        if (ms <= 0) return;
         if (HANDLE wake = ownWake())
-            WaitForSingleObject(wake, ms);
+            WaitForSingleObject(wake, DWORD(ms));
         else
-            Sleep(ms);
+            Sleep(DWORD(ms));
         return;
     }
     const bool foreground = !window || GetForegroundWindow() == window || drivenOverMcp();  // 3.0.24-beta.42
