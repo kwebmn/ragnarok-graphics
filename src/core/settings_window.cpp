@@ -15,7 +15,13 @@ const settings::Text kGameNames[6] = {settings::Text::OptionsMusic,      setting
                                       settings::Text::OptionsAttackSnap, settings::Text::OptionsSkillSnap,
                                       settings::Text::OptionsItemSnap,   settings::Text::OptionsOpaque};
 
-bool inGame(const cat::Row& r) { return cat::homeOf(r) == cat::Home::Game && settings::findSetting(r.key); }
+// Two of the game's next start stand here as cards of the simple page (3.0.24-beta.2): the controller's switch and the
+// sound engine's. 3.0.27-beta.78: in their groups and found by the search too, where there was no way to them
+bool cardOfStart(const cat::Row& r) { return r.key == "pad.enabled" || r.key == "sound.engine"; }
+
+bool inGame(const cat::Row& r) {
+    return (cat::homeOf(r) == cat::Home::Game || cardOfStart(r)) && settings::findSetting(r.key);
+}
 
 Line row(Kind kind, const std::string& key, int group, int entry, settings::Text name) {
     Line l;

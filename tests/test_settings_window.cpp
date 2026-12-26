@@ -53,7 +53,9 @@ TEST(settings_window_lists_the_areas_that_live_in_the_game) {
     for (const settings::catalogue::Group& g : settings::catalogue::groups())
         for (const settings::catalogue::Row& r : g.rows)
             inGame += settings::catalogue::homeOf(r) == settings::catalogue::Home::Game ? 1 : 0;
-    CHECK_EQ(rows, inGame + 2);  // 3.0.24-beta.138: and the game's own music and sounds under «Звук і сповіщення»
+    // 3.0.24-beta.138: and the game's own music and sounds under «Звук і сповіщення»; 3.0.27-beta.78: and the two of
+    // the game's next start the simple page has cards of
+    CHECK_EQ(rows, inGame + 2 + 2);
     CHECK(rows > 400);
 }
 
@@ -85,9 +87,10 @@ TEST(settings_window_a_group_shows_all_its_rows) {
     CHECK(all.size() > 2 && all[0].kind == settingswin::Kind::Game && all[0].key == "game.0" && all[0].heads);
     CHECK(all.size() > 2 && all[1].key == "game.1" && !all[1].heads);
     CHECK(all[0].groupName == settings::Text::GameSoundHead);
-    // «Звук»: the output, the world's sounds with their volume - and not the engine (it waits for the game's start)
+    // «Звук»: the output, the world's sounds with their volume; 3.0.27-beta.78: the engine (its card's here too, it
+    // waits for the game's start) - and not what else waits for it
     CHECK(holds(all, "sound.output") && holds(all, "sound.ambience") && holds(all, "sound.ambience_volume"));
-    CHECK(!holds(all, "sound.engine") && !holds(all, "sound.rate"));
+    CHECK(holds(all, "sound.engine") && !holds(all, "sound.rate"));
     // «Сповіщення»: its seven basic rows, the small heading, its fourteen details
     CHECK(holds(all, "notify.on") && holds(all, "notify.whisper") && holds(all, "notify.sound"));
     CHECK(holds(all, "notify.trade") && holds(all, "notify.buff_seconds") && holds(all, "notify.report_answer"));
@@ -131,6 +134,8 @@ TEST(settings_window_a_group_shows_all_its_rows) {
 TEST(settings_window_lists_only_what_applies_at_once) {
     const std::vector<settingswin::Nav>& nav = settingswin::nav();
     std::set<std::string> seen;
+    // 3.0.27-beta.78: and two of the game's next start, whose cards the simple page has - their rows say so
+    const std::set<std::string> cards{"pad.enabled", "sound.engine"};
     for (size_t e = 1; e < nav.size(); ++e) {
         int rows = 0;
         for (const settingswin::Line& l : settingswin::lines(int(e))) {
@@ -138,7 +143,7 @@ TEST(settings_window_lists_only_what_applies_at_once) {
             ++rows;
             if (l.kind == settingswin::Kind::Game) continue;  // 3.0.24-beta.138: the game's music and sounds, its own
             CHECK(l.kind == settingswin::Kind::Keys && settings::findSetting(l.key) != nullptr);
-            CHECK(appliesNow(l.key));
+            CHECK(appliesNow(l.key) != (cards.count(l.key) > 0));
             CHECK(seen.insert(l.key).second);  // once over the whole list
             const settings::catalogue::Row* r = settings::catalogue::find(l.key);
             CHECK(r && r->status == settings::catalogue::Status::Permanent);
@@ -150,6 +155,27 @@ TEST(settings_window_lists_only_what_applies_at_once) {
     CHECK(!seen.count("renderer.remix") && !seen.count("debug.log") && !seen.count("effects.mage_effects"));
     CHECK(seen.count("view3d.crown_volume"));  // 3.0.26-beta.31: a setting since the trials' verdicts of 15.12
     CHECK(!seen.count("quality.dlss") && !seen.count("ai.enabled") && !seen.count("windows.start_count"));
+    CHECK(seen.count("pad.enabled") && seen.count("sound.engine"));
+}
+
+// 3.0.27-beta.78: what a card of the simple page switches stands in the full mode too, in its group, and the search
+// finds it by its name - the controller's switch and the sound engine's, the game's next start's, did neither
+TEST(settings_window_a_card_s_setting_is_in_its_group_and_found) {
+    int keys = 0;
+    for (const settingswin::Line& card : settingswin::simpleLines()) {
+        if (card.kind != settingswin::Kind::Keys) continue;
+        ++keys;
+        const settings::catalogue::Group* g = settings::catalogue::groupOf(card.key);
+        const settings::IniSetting* st = settings::findSetting(card.key);
+        CHECK(g != nullptr && st != nullptr);
+        if (!g || !st) continue;
+        const int entry = settingswin::entryOfGroup(int(g - settings::catalogue::groups().data()));
+        CHECK(holds(settingswin::lines(entry), card.key.c_str()));
+        for (settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+            CHECK(holds(settingswin::find(settings::tr(l, st->label), l), card.key.c_str()));
+    }
+    CHECK(keys > 30);
+    CHECK(holds(settingswin::find("uaRO Pad", settings::Lang::En), "pad.enabled"));
 }
 
 // A group with no basic row (each window's own switch; what our renderer draws): its name and its rows at once - no

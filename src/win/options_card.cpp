@@ -497,6 +497,8 @@ static std::vector<SetRowView> buildRows(const State& s) {
             // 3.0.21-beta.10: the map that has nothing of it, Direct3D 11's own
             if (const settings::catalogue::Row* cat = settings::catalogue::find(f.key))
                 r.warn = settings::catalogue::whyNot(*cat, shown, place, lang);
+            // 3.0.27-beta.78: the controller's and the sound engine's rows, as their cards say it
+            if (s.config && settingchange::waits(*s.config, f.key)) r.warn = say(settings::Text::WhyNextStart);
             const std::string now = s.config ? settings::tokenOf(*st, shown) : "";
             if (st->control == settings::Control::Check) {
                 r.toggle = true, r.on = st->tokens.size() > 1 && now == st->tokens[1];
