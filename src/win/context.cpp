@@ -204,6 +204,7 @@
 #include "win/texture_hook.hpp"
 #include "win/light_skills.hpp"
 #include "win/load_pictures.hpp"
+#include "win/skill_saves.hpp"
 #include "win/loading_bar.hpp"
 #include "win/log.hpp"
 #include "win/edge_arrow.hpp"
@@ -586,6 +587,7 @@ bool Context::open(std::string& error) {
     installWorldMouse();               // 3.0.11-beta.24: the driver's parts are windows for the game's cursor
     installWindowsDraw();              // 3.0.11-beta.53: the replaced windows hidden before the game draws them
     installLoadPictures();             // 3.0.27-beta.75: a map's loading picture ten times a second at most
+    installSkillSaves();               // 3.0.27-beta.76: from map to map only the changed skill levels written
     installWindowGuard();              // 3.0.11-beta.194 (R-ZS5B2D): Enter through a freed window's name
     buffcolumn::installBuffIcons();    // 3.0.11-beta.35: the game's status icons hidden for the buffs' column
     chatwin::install();                // 3.0.11-beta.41: the game's chat lines read for the new chat
