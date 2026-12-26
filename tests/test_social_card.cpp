@@ -96,6 +96,16 @@ TEST(social_card_person_menu) {
     CHECK(has(m, Item::RemoveFriend) && !has(m, Item::Whisper) && !has(m, Item::AddFriend) && has(m, Item::CopyName));
 }
 
+// 3.0.27-beta.85 (F206): the game's window has «Setup» on both tabs - the party's (when there is one) and, on the
+// friends', the whispers' own window: for a stranger's words, for a friend's, their sound
+TEST(social_card_settings_on_both_tabs) {
+    using socialcard::Tab;
+    CHECK(socialcard::settingsHere(Tab::Friends, false));
+    CHECK(socialcard::settingsHere(Tab::Friends, true));
+    CHECK(socialcard::settingsHere(Tab::Party, true));
+    CHECK(!socialcard::settingsHere(Tab::Party, false));  // no party: nothing to set
+}
+
 // 3.0.24-beta.51 (the audit 28.11, C6: no party - only «створіть: /organize Назва», a command to type): «Група» with
 // no party has a name field and «Створити групу» - the game's own /organize sent for it; the name as the server takes
 // it (1-23 bytes, the spaces round it gone)
