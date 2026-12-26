@@ -154,7 +154,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     file(GLOB UAGFX_HOST_SOURCES CONFIGURE_DEPENDS src/win/gpu/*.cpp src/win/bridge/*.cpp)
     add_executable(uaro-render64 WIN32 src/host/main.cpp src/host/pack_builder.cpp src/host/streamline.cpp
                    src/host/studio_engine.cpp src/host/hang_watch.cpp src/host/self_read.cpp src/host/start_looks.cpp
-                   src/host/faults.cpp src/host/gpu_priority.cpp src/host/draw_looks.cpp
+                   src/host/faults.cpp src/host/gpu_priority.cpp src/host/draw_looks.cpp src/host/shader_maker.cpp
                    ${UAGFX_HOST_SOURCES} src/win/log.cpp src/win/paths.cpp src/win/dpi.cpp src/win/crash.cpp
                    src/win/game_files.cpp)  # 3.0.4-beta.7: map_world's archives
     # NVIDIA Streamline's headers (MIT); its DLLs are loaded at run time from uaro-graphics\dlss\.

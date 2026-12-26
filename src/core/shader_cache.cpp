@@ -1,14 +1,16 @@
 #include "core/shader_cache.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 namespace uagfx::shader_cache {
 namespace {
 
 constexpr uint32_t kMagic = 0x53474155;  // "UAGS"
-constexpr uint32_t kFormat = 1;
-constexpr size_t kHead = 20;  // magic, format, key, count
-constexpr size_t kSum = 8;    // the whole file's hash at its end
+constexpr uint32_t kFormat = 2;  // 3.0.27-beta.77: a key for each shader (1: one for the whole file)
+constexpr size_t kHead = 12;     // magic, format, count
+constexpr size_t kSum = 8;       // the whole file's hash at its end
+constexpr size_t kLeast = 16;    // a shader's own bytes at least: its key and three lengths
 
 uint64_t fnv(const void* data, size_t size, uint64_t h = 0xcbf29ce484222325ull) {  // FNV-1a, 64 bits
     const auto* p = static_cast<const uint8_t*>(data);
@@ -63,15 +65,41 @@ uint64_t keyOf(const std::string& source) {
     return fnv(source.data(), source.size(), fnv(kSettings, sizeof kSettings - 1));
 }
 
-int firstTry(const char* entry) { return entry && std::strcmp(entry, "ray_glow_ps") == 0 ? 1 : 0; }
+uint64_t keyOfState(const std::vector<uint8_t>& base, const std::string& source) {
+    if (base.empty()) return 0;
+    // What puts a state's values in: these parts of the text and shader_variants' macros (others - another number here)
+    static const char kStates[] = "uaro-graphics states' draw shaders: 1";
+    uint64_t h = fnv(kStates, sizeof kStates - 1);
+    for (size_t from = source.find("UAGFX_FIXED"); from != std::string::npos;) {
+        const size_t to = std::min(source.find("#endif", from), source.size());
+        h = fnv(source.data() + from, to - from, h);
+        from = source.find("UAGFX_FIXED", to);
+    }
+    h = fnv(base.data(), base.size(), h);
+    return h ? h : 1;
+}
 
-std::vector<uint8_t> pack(uint64_t key, const std::vector<Shader>& shaders) {
+std::vector<Shader> ofKey(const std::vector<Shader>& all, uint64_t key) {
+    std::vector<Shader> out;
+    for (const Shader& s : all)
+        if (s.key == key) out.push_back(s);
+    return out;
+}
+
+std::vector<uint8_t> toWrite(const std::vector<uint8_t>& kept, const std::vector<Shader>& shaders) {
+    if (kept.empty() && shaders.empty()) return {};
+    std::vector<uint8_t> file = pack(shaders);
+    if (file == kept) file.clear();
+    return file;
+}
+
+std::vector<uint8_t> pack(const std::vector<Shader>& shaders) {
     std::vector<uint8_t> out;
     put(out, kMagic, 4);
     put(out, kFormat, 4);
-    put(out, key, 8);
     put(out, shaders.size(), 4);
     for (const Shader& s : shaders) {
+        put(out, s.key, 8);
         put(out, s.entry.size(), 2);
         out.insert(out.end(), s.entry.begin(), s.entry.end());
         put(out, s.profile.size(), 2);
@@ -83,17 +111,18 @@ std::vector<uint8_t> pack(uint64_t key, const std::vector<Shader>& shaders) {
     return out;
 }
 
-std::vector<Shader> unpack(uint64_t key, const std::vector<uint8_t>& file) {
+std::vector<Shader> unpack(const std::vector<uint8_t>& file) {
     if (file.size() < kHead + kSum) return {};
     const size_t body = file.size() - kSum;
     Reader sum{file, file.size(), body};
     if (sum.get(int(kSum)) != fnv(file.data(), body)) return {};
     Reader r{file, body};
-    if (r.get(4) != kMagic || r.get(4) != kFormat || r.get(8) != key) return {};
+    if (r.get(4) != kMagic || r.get(4) != kFormat) return {};
     const uint64_t count = r.get(4);
-    if (count > body / 8) return {};  // each takes 8 bytes at least
+    if (count > body / kLeast) return {};
     std::vector<Shader> shaders(static_cast<size_t>(count));
     for (Shader& s : shaders) {
+        s.key = r.get(8);
         const size_t entry = size_t(r.get(2));
         const uint8_t* e = r.take(entry);
         const size_t profile = size_t(r.get(2));

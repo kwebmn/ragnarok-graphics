@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "core/shader_cache.hpp"
+
 namespace uagfx::shader_variants {
 
 // 2.5.16: the draw shader made for one state of the game's draws - its Direct3D 7 stages, alpha test, fog, colour key
@@ -35,5 +37,19 @@ uint64_t hashOf(const Key& k);
 struct KeyHash {
     size_t operator()(const Key& k) const { return size_t(hashOf(k)); }
 };
+
+// 3.0.27-beta.77 (F182): what each draw shader's states are made from in this start (shader_cache::keyOfState), by Base
+struct BaseKeys {
+    uint64_t of[4] = {0, 0, 0, 0};  // 0: it did not compile - none of its states
+};
+struct State {
+    Key key;
+    shader_cache::Shader shader;
+};
+// Of a file's shaders the states' draw shaders of this shader model whose own draw shader is still the same, each once;
+// at most kMostKept, the last made ones (a player had 147 at the most after a version's life)
+constexpr size_t kMostKept = 256;
+std::vector<State> stillGood(const std::vector<shader_cache::Shader>& kept, const std::string& profile,
+                             const BaseKeys& keys);
 
 }  // namespace uagfx::shader_variants

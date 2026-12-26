@@ -305,6 +305,7 @@ struct Renderer::Impl {
     HMODULE compiler = nullptr;
     std::string shaderCacheFile;  // 0.39.5: the shaders' code kept between starts (pipeline.cpp); "" none
     std::string shaderCacheOther;  // 3.0.24-beta.36: the other renderer's file, read for what this one's has not
+    std::string shaderReadyFile;  // 3.0.27-beta.77: the update's own (layout kReadyShaders), read before both
     Renderer::StartSink startSink = nullptr;  // 0.40: told of the shaders loaded or compiled
     void* startContext = nullptr;
     IDXGIFactory4* factory = nullptr;
@@ -1265,13 +1266,13 @@ struct Renderer::Impl {
     std::vector<VariantPso> variantJobs;
     std::vector<VariantMade> variantDone;
     std::vector<shader_cache::Shader> cacheShaders;  // the cache's: the start's shaders and the states' made since
-    uint64_t cacheKey = 0;
+    shader_variants::BaseKeys variantKeys;  // 3.0.27-beta.77: what the states' are made from in this start
     CRITICAL_SECTION variantLock{};
     bool variantLockMade = false, variantStop = false;
     HANDLE variantThread = nullptr, variantWake = nullptr;
     unsigned variantsMade = 0, variantsLogged = 0;
-    void startVariants(uint64_t key, std::vector<shader_cache::Shader> made,
-                       const std::vector<shader_cache::Shader>& kept);
+    void startVariants(const shader_variants::BaseKeys& keys, std::vector<shader_cache::Shader> made,
+                       const std::vector<shader_variants::State>& kept);
     ID3D12PipelineState* variantPipeline(uint64_t pipelineKey, const Constants& c);  // null: none (yet)
     void collectVariants();  // at a list's start: the pipelines made meanwhile
     void stopVariants();

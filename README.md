@@ -41,7 +41,7 @@ calls:
    and packets; the 3D view draws the same map's ground and models from behind the character or from its eyes.
 
 The settings app `uaro-graphics.exe` edits `uaro-graphics.ini`, and the game picks the changes up within a second.
-It is all C++, cross-built on Linux with MinGW-w64; the shaders are compiled on the player's computer. The longer
+It is all C++, cross-built on Linux with MinGW-w64; the shaders come compiled with the update. The longer
 map: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Will it work with my client?
@@ -181,8 +181,11 @@ bash tools/package.sh
 
 `tools/check_dll.py` keeps `ddraw.dll` importing only `kernel32`, `user32`, `gdi32` and `msvcrt`;
 `tools/check_exe.py` keeps the settings app to functions Windows 7 has. The shaders (`src/win/gpu/shaders.cpp`) are
-compiled on the player's computer by `d3dcompiler_47.dll` (FXC) and kept in `uaro-graphics\shaders-*.bin`; check
-changes with DXC `-HV 2018`, which keeps to FXC's rules (a loop's variable lives on after the loop).
+compiled by Microsoft's `d3dcompiler_47.dll` (FXC). `tools/package.sh` does it once for every player when
+`UAGFX_FXC_DLL` names that DLL (on Linux with Wine: see `tools/ready_shaders.sh`) and puts them into the package as
+`uaro-graphics\ready-shaders.bin`; without them the game compiles them at its first start, a minute or so, and keeps
+them in `uaro-graphics\cache\shaders-*.bin`. DXC `-HV 2018` checks changes faster; it keeps to FXC's rules (a loop's
+variable lives on after the loop).
 
 ## Project layout
 

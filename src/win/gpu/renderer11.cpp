@@ -56,6 +56,8 @@
 #include "win/gpu/adapters.hpp"
 #include "win/gpu/ai11.hpp"
 #include "win/gpu/models_dump.hpp"
+#include "win/gpu/shader_compile.hpp"
+#include "win/gpu/shaders.hpp"
 #include "win/gpu/sharp_art_stats.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/log.hpp"
@@ -111,6 +113,76 @@ float4 clear_vs(uint id : SV_VertexID) : SV_Position {
 }
 float4 clear_ps() : SV_Target { return clearColor; }
 )HLSL";
+
+// A shader this renderer wants, by its place in the list (compileShaders)
+struct Want {
+    ShaderWant of;
+    bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
+    bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
+    bool ready = false;     // 3.0.27-beta.77: from the update's own file
+    std::vector<uint8_t> code{};
+};
+std::vector<Want> wantsOf(const char* vs, const char* ps) {
+    const char* text = shaderSource();
+    return {
+        {{"draw_vs", vs, text}}, {{"draw_ps", ps, text}}, {{"present_vs", vs, text}}, {{"present_ps", ps, text}},
+        {{"clear_vs", vs, kClearSource}}, {{"clear_ps", ps, kClearSource}},
+        {{"grade_ps", ps, text}},  // 0.59: the colours (Effects page)
+        {{"shadow_vs", vs, text}}, {{"shadow_ps", ps, text}},  // 0.60.1
+        {{"shadow_blur_ps", ps, text}}, {{"shadow_apply_ps", ps, text}}, {{"torch_light_ps", ps, text}},  // 0.61
+        {{"night_ps", ps, text}},  // 0.63
+        {{"water_vs", vs, text}, true}, {{"water_ps", ps, text}, true},  // 0.99
+        {{"draw_glow_ps", ps, text}, true}, {{"water_glow_ps", ps, text}, true}, {{"glow_down_ps", ps, text}, true},
+        {{"glow_up_ps", ps, text}, true}, {{"glow_add_ps", ps, text}, true},  // 1.0
+        {{"firefly_ps", ps, text}, true},  // 1.0.1
+        {{"material_ps", ps, text}, true},  // 1.14
+        {{"draw_lean_ps", ps, text, true}, true},  // 2.5
+        {{"draw_glow_lean_ps", ps, text, true}, true},
+        {{"mist_ps", ps, text}, true},  // 2.5: the mists, the sky, the weather
+        {{"weather_ps", ps, text}, true}, {{"ao_ps", ps, text}, true},  // 2.5.1: the soft shadows
+        {{"ao_blur_ps", ps, text}, true}, {{"ao_apply_ps", ps, text}, true},
+        {{"torch_fire_ps", ps, text}, true},  // 2.5.2: the new flame, the maps' dust
+        {{"dust_ps", ps, text}, true}, {{"bloom_down_ps", ps, text}, true},  // 2.5.2: the bloom, the map's fade
+        {{"dof_blur_ps", ps, text}, true}, {{"bloom_apply_ps", ps, text}, true},
+        {{"steps_ps", ps, text}, true},  // 2.5.2: the footprints, the smoke, the lava
+        {{"smoke_ps", ps, text}, true}, {{"smoke_glow_ps", ps, text}, true}, {{"lava_ps", ps, text}, true},
+        {{"lava_glow_ps", ps, text}, true},
+        {{"heat_ps", ps, text}, true},  // 2.5.3: the heat haze, the forest's beams
+        {{"ray_ps", ps, text}, true}, {{"ray_glow_ps", ps, text}, true},
+        {{"embers_ps", ps, text}, true},  // 2.5.3: sparks, floors' reflections, splashes
+        {{"floor_reflect_ps", ps, text}, true}, {{"half_over_ps", ps, text}, true}, {{"splash_ps", ps, text}, true},
+        {{"ground_life_ps", ps, text}, true},  // 2.5.4: the living ground, the grass
+        {{"grass_ps", ps, text}, true}, {{"critters_vs", vs, text}, true},  // 2.5.4: the living world
+        {{"critters_ps", ps, text}, true},
+        {{"shafts_ps", ps, text}, true},  // 2.5.5: the shafts (2.7.10: the flare gone)
+        {{"mirror_vs", vs, text}, true},  // 2.5.9: the world's reflections in the water
+        {{"mirror_ps", ps, text}, true}, {{"portal_draw_ps", ps, text}, true},  // 2.7.54: the map warps shaded anew
+        {{"portal_draw_glow_ps", ps, text}, true},
+        {{"world_grade_ps", ps, text}, true},  // 3.0.5-beta.4: made larger and coloured
+        {{"grass_mask_ps", ps, text}, true},  // 3.0.5-beta.12: where roots can stand
+        {{"seam_vs", vs, text}, true},  // 3.0.5-beta.13: the seams on the card
+        {{"weather_vs", vs, text}, true},  // 3.0.5-beta.19: the weather's quads
+        {{"weather_quad_ps", ps, text}, true},
+        {{"grass_tiles_ps", ps, text}, true},  // 3.0.5-beta.20: the grass's tiles
+        {{"grass_near_ps", ps, text}, true}, {{"ao_depth_ps", ps, text}, true},  // 3.0.5-beta.21: the shadows' depths
+        {{"torch_shadow_vs", vs, text}, true},  // 3.0.16-beta.35: the torches' shadows
+        {{"torch_shadow_ps", ps, text}, true},
+        {{"sky3d_ps", ps, text}, true},  // 3.0.19-beta.6: the 3D view's sky and haze
+        {{"meadow_vs", vs, text}, true},  // 3.0.19-beta.37: the 3D view's grass
+        {{"meadow_ps", ps, text}, true},  // (3.0.20-beta.47: a meadow)
+        {{"weather3d_vs", vs, text}, true},  // 3.0.19-beta.40: the 3D view's weather
+        {{"weather3d_ps", ps, text}, true},
+        {{"model_vs", vs, text}, true},  // 3.0.20-beta.10: the game's still models
+        {{"leaf_vs", vs, text}, true},  // 3.0.20-beta.34: their leaves
+        {{"meadow_roots_ps", ps, text}, true},  // 3.0.20-beta.47: the 3D grass's roots
+        {{"sky3d_haze_ps", ps, text}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
+        {{"meadow_hold_ps", ps, text}, true},  // 3.0.24-beta.110: the 3D grass's roots held
+        {{"meadow_near_ps", ps, text}, true},  // 3.0.24-beta.124: the nearest blade
+        {{"water_sky_ps", ps, text}, true},  // 3.0.24-beta.129: the sky the water reflects
+        {{"holiday_vs", vs, text}, true},  // 3.0.25-beta.6: the holiday's lights
+        {{"holiday_ps", ps, text}, true},
+    };
+}
 
 struct ClearConstants {
     float color[4];
@@ -378,7 +450,8 @@ void Renderer11::failed(const char* what, long hr) {
         LOG_ERROR("Direct3D 11: %s failed: 0x%08lx", what, static_cast<unsigned long>(hr));
 }
 
-bool Renderer11::create(const std::string& shaderCache, Renderer::StartSink sink, void* sinkContext,
+bool Renderer11::create(const std::string& shaderCache, const std::string& readyShaders, Renderer::StartSink sink,
+                        void* sinkContext,
                         std::string& error) {
     dll_ = LoadLibraryA("d3d11.dll");
     const auto createDevice = dll_ ? reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(
@@ -457,7 +530,7 @@ bool Renderer11::create(const std::string& shaderCache, Renderer::StartSink sink
                  (support & world16) == world16 &&
                  SUCCEEDED(device_->CheckFormatSupport(DXGI_FORMAT_D16_UNORM, &depth16)) &&
                  (depth16 & D3D11_FORMAT_SUPPORT_DEPTH_STENCIL);
-    if (!compileShaders(shaderCache, sink, sinkContext, error)) return false;
+    if (!compileShaders(shaderCache, readyShaders, sink, sinkContext, error)) return false;
     // The game's draws' and copies' constants, a part's clear's.
     D3D11_BUFFER_DESC b{};
     b.ByteWidth = kConstantBytes;
@@ -515,104 +588,46 @@ bool Renderer11::create(const std::string& shaderCache, Renderer::StartSink sink
     return true;
 }
 
-bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSink sink, void* sinkContext,
-                                std::string& error) {
+std::vector<ShaderWant> shaderWants11() {
+    std::vector<ShaderWant> all;
+    for (const Want& w : wantsOf("vs_5_0", "ps_5_0")) all.push_back(w.of);
+    return all;
+}
+
+bool Renderer11::compileShaders(const std::string& cacheFile, const std::string& readyFile, Renderer::StartSink sink,
+                                void* sinkContext, std::string& error) {
     // Shader model 5 at feature level 11_0 and up - the shaders Direct3D 12 compiles too; 4 below it.
     const bool sm5 = level_ >= unsigned(D3D_FEATURE_LEVEL_11_0);
     const char* vs = sm5 ? "vs_5_0" : level_ >= unsigned(D3D_FEATURE_LEVEL_10_1) ? "vs_4_1" : "vs_4_0";
     const char* ps = sm5 ? "ps_5_0" : level_ >= unsigned(D3D_FEATURE_LEVEL_10_1) ? "ps_4_1" : "ps_4_0";
-    struct Want {
-        const char* entry;
-        const char* profile;
-        const char* source;
-        std::vector<uint8_t> code;
-        bool optional = false;  // 0.99: an effect's - without it the effect is not drawn, the game is
-        bool safe = false;      // 2.2.2: made without the newest features (UAGFX_SAFE)
-        bool lean = false;      // 2.5: with UAGFX_LEAN (draw_lean_ps: the world's extras left out)
-    } wants[79] = {{"draw_vs", vs, shaderSource(), {}},    {"draw_ps", ps, shaderSource(), {}},
-                   {"present_vs", vs, shaderSource(), {}}, {"present_ps", ps, shaderSource(), {}},
-                   {"clear_vs", vs, kClearSource, {}},     {"clear_ps", ps, kClearSource, {}},
-                   {"grade_ps", ps, shaderSource(), {}},  // 0.59: the colours (Effects page)
-                   {"shadow_vs", vs, shaderSource(), {}},  {"shadow_ps", ps, shaderSource(), {}},  // 0.60.1
-                   {"shadow_blur_ps", ps, shaderSource(), {}}, {"shadow_apply_ps", ps, shaderSource(), {}},
-                   {"torch_light_ps", ps, shaderSource(), {}},  // 0.61
-                   {"night_ps", ps, shaderSource(), {}},        // 0.63
-                   {"water_vs", vs, shaderSource(), {}, true},  {"water_ps", ps, shaderSource(), {}, true},  // 0.99
-                   {"draw_glow_ps", ps, shaderSource(), {}, true}, {"water_glow_ps", ps, shaderSource(), {}, true},
-                   {"glow_down_ps", ps, shaderSource(), {}, true}, {"glow_up_ps", ps, shaderSource(), {}, true},
-                   {"glow_add_ps", ps, shaderSource(), {}, true},  // 1.0
-                   {"firefly_ps", ps, shaderSource(), {}, true},  // 1.0.1
-                   {"material_ps", ps, shaderSource(), {}, true},  // 1.14
-                   {"draw_lean_ps", ps, shaderSource(), {}, true, false, true},  // 2.5
-                   {"draw_glow_lean_ps", ps, shaderSource(), {}, true, false, true},
-                   {"mist_ps", ps, shaderSource(), {}, true},  // 2.5: the mists, the sky, the weather
-                   {"weather_ps", ps, shaderSource(), {}, true},
-                   {"ao_ps", ps, shaderSource(), {}, true},  // 2.5.1: the soft shadows
-                   {"ao_blur_ps", ps, shaderSource(), {}, true},
-                   {"ao_apply_ps", ps, shaderSource(), {}, true},
-                   {"torch_fire_ps", ps, shaderSource(), {}, true},  // 2.5.2: the new flame, the maps' dust
-                   {"dust_ps", ps, shaderSource(), {}, true},
-                   {"bloom_down_ps", ps, shaderSource(), {}, true},  // 2.5.2: the bloom, the map's fade
-                   {"dof_blur_ps", ps, shaderSource(), {}, true},
-                   {"bloom_apply_ps", ps, shaderSource(), {}, true},
-                   {"steps_ps", ps, shaderSource(), {}, true},  // 2.5.2: the footprints, the smoke, the lava
-                   {"smoke_ps", ps, shaderSource(), {}, true},
-                   {"smoke_glow_ps", ps, shaderSource(), {}, true},
-                   {"lava_ps", ps, shaderSource(), {}, true},
-                   {"lava_glow_ps", ps, shaderSource(), {}, true},
-                   {"heat_ps", ps, shaderSource(), {}, true},  // 2.5.3: the heat haze, the forest's beams
-                   {"ray_ps", ps, shaderSource(), {}, true},
-                   {"ray_glow_ps", ps, shaderSource(), {}, true},
-                   {"embers_ps", ps, shaderSource(), {}, true},  // 2.5.3: sparks, floors' reflections, splashes
-                   {"floor_reflect_ps", ps, shaderSource(), {}, true},
-                   {"half_over_ps", ps, shaderSource(), {}, true},
-                   {"splash_ps", ps, shaderSource(), {}, true},
-                   {"ground_life_ps", ps, shaderSource(), {}, true},  // 2.5.4: the living ground, the grass
-                   {"grass_ps", ps, shaderSource(), {}, true},
-                   {"critters_vs", vs, shaderSource(), {}, true},  // 2.5.4: the living world
-                   {"critters_ps", ps, shaderSource(), {}, true},
-                   {"shafts_ps", ps, shaderSource(), {}, true},  // 2.5.5: the shafts (2.7.10: the flare gone)
-                   {"mirror_vs", vs, shaderSource(), {}, true},  // 2.5.9: the world's reflections in the water
-                   {"mirror_ps", ps, shaderSource(), {}, true},
-                   {"portal_draw_ps", ps, shaderSource(), {}, true},  // 2.7.54: the map warps shaded anew
-                   {"portal_draw_glow_ps", ps, shaderSource(), {}, true},
-                   {"world_grade_ps", ps, shaderSource(), {}, true},  // 3.0.5-beta.4: made larger and coloured
-                   {"grass_mask_ps", ps, shaderSource(), {}, true},  // 3.0.5-beta.12: where roots can stand
-                   {"seam_vs", vs, shaderSource(), {}, true},        // 3.0.5-beta.13: the seams on the card
-                   {"weather_vs", vs, shaderSource(), {}, true},     // 3.0.5-beta.19: the weather's quads
-                   {"weather_quad_ps", ps, shaderSource(), {}, true},
-                   {"grass_tiles_ps", ps, shaderSource(), {}, true},  // 3.0.5-beta.20: the grass's tiles
-                   {"grass_near_ps", ps, shaderSource(), {}, true},
-                   {"ao_depth_ps", ps, shaderSource(), {}, true},  // 3.0.5-beta.21: the shadows' depths
-                   {"torch_shadow_vs", vs, shaderSource(), {}, true},  // 3.0.16-beta.35: the torches' shadows
-                   {"torch_shadow_ps", ps, shaderSource(), {}, true},
-                   {"sky3d_ps", ps, shaderSource(), {}, true},  // 3.0.19-beta.6: the 3D view's sky and haze
-                   {"meadow_vs", vs, shaderSource(), {}, true},  // 3.0.19-beta.37: the 3D view's grass
-                   {"meadow_ps", ps, shaderSource(), {}, true},  // (3.0.20-beta.47: a meadow)
-                   {"weather3d_vs", vs, shaderSource(), {}, true},  // 3.0.19-beta.40: the 3D view's weather
-                   {"weather3d_ps", ps, shaderSource(), {}, true},
-                   {"model_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.10: the game's still models
-                   {"leaf_vs", vs, shaderSource(), {}, true},  // 3.0.20-beta.34: their leaves
-                   {"meadow_roots_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.47: the 3D grass's roots
-                   {"sky3d_haze_ps", ps, shaderSource(), {}, true},  // 3.0.20-beta.48: the 3D sky's haze apart
-                   {"meadow_hold_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.110: the 3D grass's roots held
-                   {"meadow_near_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.124: the nearest blade
-                   {"water_sky_ps", ps, shaderSource(), {}, true},  // 3.0.24-beta.129: the sky the water reflects
-                   {"holiday_vs", vs, shaderSource(), {}, true},    // 3.0.25-beta.6: the holiday's lights
-                   {"holiday_ps", ps, shaderSource(), {}, true}};
-    const uint64_t key = shader_cache::keyOf(std::string(shaderSource()) + kClearSource + "direct3d 11");
-    std::vector<shader_cache::Shader> kept;
-    {
-        std::ifstream f(cacheFile, std::ios::binary);
-        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        if (!bytes.empty()) kept = shader_cache::unpack(key, bytes);
-    }
-    int missing = 0;
+    std::vector<Want> wants = wantsOf(vs, ps);
+    LARGE_INTEGER freq, t0, t1;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&t0);
+    const uint64_t textKey = shader_cache::keyOf(shaderSource()), clearKey = shader_cache::keyOf(kClearSource);
+    const auto keyOf = [&](const Want& w) { return w.of.source == kClearSource ? clearKey : textKey; };
+    // 3.0.27-beta.77 (F182): the update's own first (shader model 5's), then the last start's
+    const std::vector<shader_cache::Shader> ready = readShaders(readyFile);
+    std::string keptText;
+    if (!cacheFile.empty()) win::readTextFile(cacheFile, keptText);
+    const std::vector<uint8_t> keptBytes(keptText.begin(), keptText.end());
+    const std::vector<shader_cache::Shader> kept = shader_cache::unpack(keptBytes);
+    int readyTaken = 0, reused = 0, missing = 0;
     for (Want& w : wants) {
-        for (const shader_cache::Shader& s : kept)
-            if (shader_cache::matches(s, w.entry, w.profile, w.safe)) w.code = s.code;
-        if (!w.code.empty() && w.safe) noteSafeShader();  // 2.2.2: kept from a start that made it so
-        missing += w.code.empty() ? 1 : 0;
+        const auto from = [&](const std::vector<shader_cache::Shader>& all) {
+            for (const shader_cache::Shader& s : all)
+                if (s.key == keyOf(w) && shader_cache::matches(s, w.of.entry, w.of.profile, w.safe)) w.code = s.code;
+            return !w.code.empty();
+        };
+        if (from(ready)) {
+            w.ready = true;
+            ++readyTaken;
+        } else if (from(kept)) {
+            if (w.safe) noteSafeShader();  // 2.2.2: kept from a start that made it so
+            ++reused;
+        } else {
+            ++missing;
+        }
     }
     if (sink) sink(sinkContext, start::Progress{missing ? start::Stage::ShadersBuild : start::Stage::ShadersLoad, 0,
                                                 missing});
@@ -629,60 +644,48 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
         int done = 0;
         for (Want& w : wants) {
             if (!w.code.empty()) continue;
-            // As Direct3D 12 does (0.39.2): the optimiser fails now and then - then again with less of it.
-            // 0.76: and at last without the newest features (UAGFX_SAFE), as pipeline.cpp does.
-            static const UINT kLevels[4] = {D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCOMPILE_OPTIMIZATION_LEVEL1,
-                                            D3DCOMPILE_SKIP_OPTIMIZATION, D3DCOMPILE_OPTIMIZATION_LEVEL1};
-            static const D3D_SHADER_MACRO kSafe[2] = {{"UAGFX_SAFE", "1"}, {nullptr, nullptr}};
-            static const D3D_SHADER_MACRO kLean[2] = {{"UAGFX_LEAN", "1"}, {nullptr, nullptr}};
-            static const D3D_SHADER_MACRO kLeanSafe[3] = {
-                {"UAGFX_LEAN", "1"}, {"UAGFX_SAFE", "1"}, {nullptr, nullptr}};
-            HRESULT hr = E_FAIL;
-            std::string said;
-            const int first = shader_cache::firstTry(w.entry);  // 3.0.6-beta.3: ray_glow_ps at level 1 at once
-            for (int i = first; i < 4 && FAILED(hr); ++i) {
-                ID3DBlob* code = nullptr;
-                ID3DBlob* errors = nullptr;
-                const D3D_SHADER_MACRO* macros = i == 3 ? (w.lean ? kLeanSafe : kSafe) : w.lean ? kLean : nullptr;
-                hr = compile(w.source, std::strlen(w.source), "uaro-graphics.hlsl", macros, nullptr, w.entry,
-                             w.profile, kLevels[i], 0, &code, &errors);
-                if (SUCCEEDED(hr) && i == 3) {
-                    LOG_ERROR("Direct3D 11: shader %s compiled without the newest features", w.entry);
-                    w.safe = true;
-                    noteSafeShader();
-                }
-                if (FAILED(hr) && i == first && errors)
-                    said = std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize());
-                if (SUCCEEDED(hr) && code) {
-                    const auto* p = static_cast<const uint8_t*>(code->GetBufferPointer());
-                    w.code.assign(p, p + code->GetBufferSize());
-                }
-                drop(code);
-                drop(errors);
-            }
-            if (w.code.empty() && w.optional) {  // 0.99
-                LOG_ERROR("Direct3D 11: shader %s did not compile - its effect is not drawn", w.entry);
+            const ShaderMade m = compileShader(compile, w.of);
+            if (m.code.empty() && w.optional) {  // 0.99
+                LOG_ERROR("Direct3D 11: shader %s did not compile - its effect is not drawn: %s", w.of.entry,
+                          errorLine(m.said).c_str());
                 continue;
             }
-            if (w.code.empty()) {
-                const size_t line = said.find("error");
-                const std::string why =
-                    said.empty() ? std::string("no code") : said.substr(line == std::string::npos ? 0 : line, 160);
-                error = std::string("shader ") + w.entry + " (" + w.profile + "): " + why;
+            if (m.code.empty()) {
+                error = std::string("shader ") + w.of.entry + " (" + w.of.profile + "): " + errorLine(m.said);
                 return false;
             }
+            if (m.safe) {
+                LOG_ERROR("Direct3D 11: shader %s compiled without the newest features", w.of.entry);
+                noteSafeShader();
+            }
+            w.code = m.code;
+            w.safe = m.safe;
             if (sink) sink(sinkContext, start::Progress{start::Stage::ShadersBuild, ++done, missing});
         }
-        std::vector<shader_cache::Shader> all;
-        for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
-        shader_variants::Key variant;  // 2.5.16: the draw shaders of the game's states kept with them
-        for (const shader_cache::Shader& s : kept)
-            if (shader_variants::parseName(s.entry, variant)) all.push_back(s);
-        const std::vector<uint8_t> bytes = shader_cache::pack(key, all);
-        win::writeFileAtomic(cacheFile, bytes.data(), bytes.size());  // another client starting reads it whole or not
     }
-    LOG_INFO("Direct3D 11: shaders (%s) %s", ps, missing ? "compiled and kept for the next start" : "kept from the "
-                                                                                                  "last start");
+    // What the file keeps: this start's own shaders and (2.5.16) the draw shaders of the game's states, those whose own
+    // draw shader is the same
+    std::vector<shader_cache::Shader> own;
+    for (const Want& w : wants)
+        if (!w.ready && !w.code.empty())
+            own.push_back({w.of.entry, shader_cache::profileOf(w.of.profile, w.safe), w.code, keyOf(w)});
+    shader_variants::BaseKeys stateKeys;
+    stateKeys.of[int(shader_variants::Base::Full)] = shader_cache::keyOfState(wants[1].code, shaderSource());
+    stateKeys.of[int(shader_variants::Base::Lean)] = shader_cache::keyOfState(wants[22].code, shaderSource());
+    stateKeys.of[int(shader_variants::Base::Glow)] = shader_cache::keyOfState(wants[15].code, shaderSource());
+    stateKeys.of[int(shader_variants::Base::GlowLean)] = shader_cache::keyOfState(wants[23].code, shaderSource());
+    const std::vector<shader_variants::State> states = shader_variants::stillGood(kept, ps, stateKeys);
+    {
+        std::vector<shader_cache::Shader> all = own;
+        for (const shader_variants::State& s : states) all.push_back(s.shader);
+        const std::vector<uint8_t> now = shader_cache::toWrite(keptBytes, all);
+        if (!now.empty() && !cacheFile.empty())
+            win::writeFileAtomic(cacheFile, now.data(), now.size());  // another client starting reads it whole or not
+    }
+    QueryPerformanceCounter(&t1);
+    LOG_INFO("Direct3D 11: shaders (%s): %d ready with the update, %d kept from the last start, %d compiled, "
+             "in %.0f ms",
+             ps, readyTaken, reused, missing, double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(freq.QuadPart));
     const auto vsOf = [&](const Want& w, ID3D11VertexShader*& out) {
         return SUCCEEDED(device_->CreateVertexShader(w.code.data(), w.code.size(), nullptr, &out));
     };
@@ -763,11 +766,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, Renderer::StartSin
     if (wants[76].code.empty() || !psOf(wants[76], waterSkyPs_)) waterSkyPs_ = nullptr;  // 3.0.24-beta.129
     if (wants[77].code.empty() || !vsOf(wants[77], holidayVs_)) holidayVs_ = nullptr;  // 3.0.25-beta.6
     if (wants[78].code.empty() || !psOf(wants[78], holidayPs_)) holidayPs_ = nullptr;
-    if (!wants[1].safe && !wants[22].safe) {  // 2.5.16: none where the player's compiler took the draw shader badly
-        std::vector<shader_cache::Shader> all;
-        for (const Want& w : wants) all.push_back({w.entry, shader_cache::profileOf(w.profile, w.safe), w.code});
-        startVariants(cacheFile, key, ps, std::move(all), kept);
-    }
+    if (!wants[1].safe && !wants[22].safe)  // 2.5.16: none where the player's compiler took the draw shader badly
+        startVariants(cacheFile, ps, stateKeys, std::move(own), states);
     {  // 0.60.1: the shadows' quads (actor_shadows11.cpp): a place, the texture's coordinates, alpha and depth, feet
         const D3D11_INPUT_ELEMENT_DESC layout[4] = {
             {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},

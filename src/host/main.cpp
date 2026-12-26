@@ -24,6 +24,7 @@
 #include "core/game_windows.hpp"
 #include "core/version.hpp"
 #include "host/pack_builder.hpp"
+#include "host/shader_maker.hpp"
 #include "host/studio_engine.hpp"
 #include "core/late_start.hpp"
 #include "core/load_parts.hpp"
@@ -84,6 +85,7 @@ struct Args {
     std::string gpu;  // 0.50.2: [renderer] gpu ("" the fast card)
     host::PackArgs pack;  // 0.43: --pack
     std::string studio;   // 2.3: --studio <pipe>, uaRO Studio's engine
+    std::string makeShaders;  // 3.0.27-beta.77: --make-shaders <file>, the ship's (host/shader_maker)
 };
 
 // The driver's command line: words, "quoted words".
@@ -159,6 +161,7 @@ Args parseArgs() {
             colours[1] = comma == std::string::npos ? colours[0] : std::atoi(v.c_str() + comma + 1);
         }
         else if (k == "--studio") a.studio = v;  // 2.3
+        else if (k == "--make-shaders") a.makeShaders = v;  // 3.0.27-beta.77
         else if (k == "--out") a.pack.out = v;
         else if (k == "--status") a.pack.status = v;
         else continue;
@@ -346,9 +349,10 @@ int Host::run(const Args& a) {
     }
     out_.clear();
     WireWriter hello(out_);
-    // 0.39.5; 2.8: uaro-graphics\cache; 3.0.24-beta.36: and the game's process's (the same source)
+    // 0.39.5; 2.8: uaro-graphics\cache; 3.0.24-beta.36: and the game's process's (the same source); 3.0.27-beta.77:
+    // before both the update's own
     renderer_.setShaderCache(win::ourFile(a.dir, layout::File::Shaders64),
-                             win::ourFile(a.dir, layout::File::Shaders32));
+                             win::ourFile(a.dir, layout::File::Shaders32), layout::join(a.dir, layout::kReadyShaders));
     renderer_.setShaderVariants(a.variants);  // 3.0.5-beta.3
     if (!a.variants)
         LOG_INFO("Direct3D 12: every draw with the one shader for every state ([debug] shader_variants = 0)");
@@ -564,6 +568,7 @@ void Host::present(const uint8_t* data, uint32_t size) {
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     Args a = parseArgs();
+    if (!a.makeShaders.empty()) return host::makeShaders(a.makeShaders);
     gpu::setChosenAdapter(a.gpu);  // 0.50.2: the game's card, and the texture pack's
     const LogLevel level = LogLevel(a.log < 0 ? 0 : a.log > 2 ? 2 : a.log);
     // 2.8: the logs, the shader cache and the texture pack in uaro-graphics\ (core/layout) - the settings app may start

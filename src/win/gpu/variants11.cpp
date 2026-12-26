@@ -24,24 +24,21 @@ void drop(T*& p) {
 
 }  // namespace
 
-void Renderer11::startVariants(const std::string& cacheFile, uint64_t key, const char* profile,
-                               std::vector<shader_cache::Shader> shaders,
-                               const std::vector<shader_cache::Shader>& kept) {
+void Renderer11::startVariants(const std::string& cacheFile, const char* profile,
+                               const shader_variants::BaseKeys& keys, std::vector<shader_cache::Shader> shaders,
+                               const std::vector<shader_variants::State>& kept) {
     variantCacheFile_ = cacheFile;
-    variantCacheKey_ = key;
+    variantKeys_ = keys;
     variantProfile_ = profile;
     unsigned loaded = 0;
-    for (const shader_cache::Shader& s : kept) {
-        shader_variants::Key k;
-        if (s.profile != profile || !shader_variants::parseName(s.entry, k) || variants_.count(k) ||
-            variants_.size() >= kMostVariants)
-            continue;
+    for (const shader_variants::State& s : kept) {
         ID3D11PixelShader* ps = nullptr;
-        if (FAILED(device_->CreatePixelShader(s.code.data(), s.code.size(), nullptr, &ps))) continue;
-        variants_.emplace(k, ps);
-        shaders.push_back(s);
+        if (FAILED(device_->CreatePixelShader(s.shader.code.data(), s.shader.code.size(), nullptr, &ps))) continue;
+        variants_.emplace(s.key, ps);
+        shaders.push_back(s.shader);
         ++loaded;
     }
+    variantsKept_ = loaded;
     cacheShaders_ = std::move(shaders);
     InitializeCriticalSection(&variantLock_);
     variantLockMade_ = true;
@@ -56,7 +53,8 @@ ID3D11PixelShader* Renderer11::variantOf(shader_variants::Base base, const Const
         shader_variants::keyOf(base, c.stage0, c.stage1, c.alphaTest, c.fogEnable, c.colorKey, c.uiMode);
     const auto it = variants_.find(k);
     if (it != variants_.end()) return it->second;
-    if (variants_.size() >= kMostVariants) return nullptr;
+    // 3.0.27-beta.77: this run's own only - those kept over the updates leave their room to new ones
+    if (variants_.size() >= variantsKept_ + kMostVariants) return nullptr;
     variants_.emplace(k, nullptr);  // asked: once
     if (!variantThread_) {  // the first: its thread
         variantWake_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
@@ -131,9 +129,11 @@ void Renderer11::variantLoop() {
                 d.ps = nullptr;  // the device is free-threaded: made here, used by the drawing thread
             std::vector<uint8_t> file;
             EnterCriticalSection(&variantLock_);
-            if (d.ps) cacheShaders_.push_back({shader_variants::nameOf(k), variantProfile_, code});
+            if (d.ps)
+                cacheShaders_.push_back({shader_variants::nameOf(k), variantProfile_, code,
+                                         variantKeys_.of[int(k.base)]});
             variantDone_.push_back(d);
-            if (d.ps && variantJobs_.empty()) file = shader_cache::pack(variantCacheKey_, cacheShaders_);
+            if (d.ps && variantJobs_.empty()) file = shader_cache::pack(cacheShaders_);
             LeaveCriticalSection(&variantLock_);
             if (!file.empty()) win::writeFileAtomic(variantCacheFile_, file.data(), file.size());  // the next start's
         }

@@ -125,6 +125,9 @@ constexpr const char* kReferenceManifest = "uaro-graphics\\reference\\pack.json"
 // 3.0.11-beta.8: the server's maps cell by cell for the reference's routes (core/walk_grid, tools/walk_grids.py) -
 // the package's file, not the watcher's
 constexpr const char* kWalkable = "uaro-graphics\\walkable.bin";
+// 3.0.27-beta.77 (F182): this version's shaders compiled at the ship (core/shader_cache, host/shader_maker) - the
+// package's file; without it (or of another version) they are compiled at the first start, as before
+constexpr const char* kReadyShaders = "uaro-graphics\\ready-shaders.bin";
 // 3.0.11-beta.10: the players on each map now (core/reference_live) - the game's watcher writes it every 2 minutes
 constexpr const char* kReferenceOnline = "uaro-graphics\\reference\\online.json";
 // 3.0.11-beta.174: the site's event or news now in its three languages (core/reference_now) - the watcher asks it at

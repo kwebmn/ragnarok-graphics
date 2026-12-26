@@ -454,7 +454,7 @@ bool Context::open(std::string& error) {
     if (d3d11) {
         std::string why;
         const std::string shaders = ourFile(layout::File::ShadersD3d11);
-        if (!r->createD3D11(shaders, why)) {
+        if (!r->createD3D11(shaders, layout::join(gameDir(), layout::kReadyShaders), why)) {
             error = "Direct3D 11: " + why;
             delete r;
             return false;
@@ -516,8 +516,10 @@ bool Context::open(std::string& error) {
         else
             LOG_ERROR("bridge: %s; drawing in the game's process", why.c_str());
     }
-    // 0.39.5; 2.8: uaro-graphics\cache; 3.0.24-beta.36: and uaro-render64.exe's (the same source)
-    r->setShaderCache(ourFile(layout::File::Shaders32), ourFile(layout::File::Shaders64));
+    // 0.39.5; 2.8: uaro-graphics\cache; 3.0.24-beta.36: and uaro-render64.exe's (the same source); 3.0.27-beta.77:
+    // before both the update's own
+    r->setShaderCache(ourFile(layout::File::Shaders32), ourFile(layout::File::Shaders64),
+                      layout::join(gameDir(), layout::kReadyShaders));
     if (!remote && !r->create(error)) {
         delete r;
         return false;

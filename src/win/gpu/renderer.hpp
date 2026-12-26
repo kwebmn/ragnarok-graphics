@@ -101,7 +101,8 @@ public:
     bool createRemix(const std::string& d3d9Path, HWND window, std::string& error);  // window: the game's, or null
     bool remix() const { return remix_ != nullptr; }
     // 0.46: with Direct3D 11 (renderer11.hpp) - graphics cards without Direct3D 12; its shaders kept in shaderCache.
-    bool createD3D11(const std::string& shaderCache, std::string& error);
+    // 3.0.27-beta.77: `ready` as setShaderCache's
+    bool createD3D11(const std::string& shaderCache, const std::string& ready, std::string& error);
     bool d3d11() const { return d3d11_ != nullptr; }
     void setWindow(HWND window);  // the game's window, as soon as it is known (Direct3D 9 makes its device on it)
     std::string adapterName() const;
@@ -191,8 +192,9 @@ public:
     bool canSupersample() const { return !remote_ && !d3d11_ && !remix_; }
     // 0.39.5, before create(): the shaders' code is kept in this file between starts - compiled once, not each time.
     // 3.0.24-beta.36: `other` the other renderer's (the game's process and uaro-render64.exe share the source): its
-    // code taken for what this one's file has not
-    void setShaderCache(const std::string& file, const std::string& other = {});
+    // code taken for what this one's file has not. 3.0.27-beta.77: `ready` the update's file (layout kReadyShaders) -
+    // made at the ship, so that the first start after an update compiles none
+    void setShaderCache(const std::string& file, const std::string& other, const std::string& ready);
     // Before create(): Direct3D 12 and DXGI from this module (Streamline's sl.interposer.dll, so that frame
     // generation can take over the swap chain) instead of the system's.
     void setApi(HMODULE module);

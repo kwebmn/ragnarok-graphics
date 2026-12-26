@@ -10,7 +10,8 @@
 // state, 4.6 ms by the one for every state): the draw shader made for each state of the game's draws
 // (core/shader_variants.hpp, Direct3D 11's since 2.5.16: variants11.cpp) for Direct3D 12 too - compiled with FXC and
 // made into its pipeline on a thread of its own as the states come, the pipeline for every state drawing meanwhile;
-// the code kept in the shader cache with the rest (the pipelines are made again at the next start, quickly).
+// the code kept in the shader cache with the rest (the pipelines are made again at the next start, quickly); since
+// 3.0.27-beta.77 over the updates that leave the draw shaders as they were (shader_cache::keyOfState).
 namespace uagfx::gpu {
 namespace {
 
@@ -24,17 +25,14 @@ void drop(T*& p) {
 
 }  // namespace
 
-void Renderer::Impl::startVariants(uint64_t key, std::vector<shader_cache::Shader> made,
-                                   const std::vector<shader_cache::Shader>& kept) {
-    cacheKey = key;
-    unsigned loaded = 0;
-    for (const shader_cache::Shader& s : kept) {
-        shader_variants::Key k;
-        if (s.profile != "ps_5_0" || !shader_variants::parseName(s.entry, k) || variantCode.count(k)) continue;
-        variantCode.emplace(k, s.code);
-        made.push_back(s);
-        ++loaded;
+void Renderer::Impl::startVariants(const shader_variants::BaseKeys& keys, std::vector<shader_cache::Shader> made,
+                                   const std::vector<shader_variants::State>& kept) {
+    variantKeys = keys;
+    for (const shader_variants::State& s : kept) {
+        variantCode.emplace(s.key, s.shader.code);
+        made.push_back(s.shader);
     }
+    const unsigned loaded = unsigned(kept.size());
     cacheShaders = std::move(made);
     InitializeCriticalSection(&variantLock);
     variantLockMade = true;
@@ -185,10 +183,12 @@ void Renderer::Impl::variantLoop() {
             }
             std::vector<uint8_t> file;
             EnterCriticalSection(&variantLock);
-            if (fresh) cacheShaders.push_back({shader_variants::nameOf(which.key), "ps_5_0", code});
+            if (fresh)
+                cacheShaders.push_back({shader_variants::nameOf(which.key), "ps_5_0", code,
+                                        variantKeys.of[int(which.key.base)]});
             variantDone.push_back(d);
             if (fresh && variantJobs.empty() && !shaderCacheFile.empty())
-                file = shader_cache::pack(cacheKey, cacheShaders);
+                file = shader_cache::pack(cacheShaders);
             LeaveCriticalSection(&variantLock);
             if (!file.empty()) win::writeFileAtomic(shaderCacheFile, file.data(), file.size());  // the next start's
         }
