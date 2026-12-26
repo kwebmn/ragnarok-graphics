@@ -726,6 +726,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .socw .mi.on { border-color: #f3c653d9; background-color: #c9a55b29; }
 .socw .addf { display: flex; align-items: center; margin-top: 4dp; }
 .socw .fld { display: block; position: relative; flex: 1; margin-right: 8dp; }
+.socw .fld input { display: block; }  /* 3.0.27-beta.84: a line's letters' tails under it raised it over its button */
 .socw .fld .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp; font-size: 12dp; color: #9aa3b5; }
 .socw .addf .btn { margin: 0; }
 .socw .sfoot { display: block; margin-top: 8dp; font-size: 10.5dp; color: #9aa3b5; }
@@ -1005,7 +1006,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .igl .head .title { display: block; flex: none; font-size: 1.25rem; font-weight: bold; color: #eef2f8;
     white-space: nowrap; }
 .igl .hk { display: block; flex: 1; margin-left: 0.6667rem; font-size: 0.9167rem; color: #7e889a; }
-.igl .x { display: block; position: relative; flex: none; width: 2.1667rem; height: 2.1667rem;
+/* 3.0.27-beta.84: no `top`, no `right` of every window's cross (.lw .x) - they pulled this one 10dp off its title */
+.igl .x { display: block; position: relative; right: 0; top: 0; flex: none; width: 2.1667rem; height: 2.1667rem;
     border-radius: 0.5833rem; }
 .igl .x.hot { background-color: #ffffff24; }
 .igl .x .cxa, .igl .x .cxb { margin: 0; display: block; position: absolute; left: 0.5rem; top: 1rem; width: 1.1667rem;
