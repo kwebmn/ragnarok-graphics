@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.69 — what's new · 2026-12-26
+
+- 3D view: the world past the map's edge is there as soon as you leave a portal. While you walk to a portal, the next map is read ahead with its neighbouring maps, the sea and the far land; they used to come 3–6 seconds later. To turn it off: Alt+O → «3D view» → «Sky and horizon» → «In detail» → «The next map read ahead».
+- 3D view: after a teleport the world past the map's edge comes faster too.
+- 3D view: the neighbouring maps' trees, houses and bridges are there at the first look. The land past the edge could stand bare till you turned the camera (`mjolnir_07`, 215, 370, looking north).
+- A map loads just as fast with the game behind another window or minimised. Behind another window it used to take a second longer, minimised much longer.
+- Loading a map no longer gets stuck for 1–4 seconds on finding the cell under the mouse, and a click on the ground in the middle of the screen works with the camera looking exactly north, too.
+
 # uaRO Graphics 3.0.27-beta.68 — what's new · 2026-12-26
 
 - 3D view: bridges over to the next map come down to the ground there. Their other half used to hang in the sky, far above ours: look east from `mjolnir_04` (384, 174), west from `mjolnir_02` (30, 258), or at Payon's stone bridge from `pay_gld`. The mine's rails seen from `ein_fild03` end at a post, not in mid-air.
