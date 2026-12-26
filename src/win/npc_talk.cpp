@@ -503,6 +503,7 @@ static void liveFrame(State& s) {
     const auto place = [&s](int w, int h, int& x, int& y) {
         x = (s.targetW - w) / 2;
         y = nt::topOf(s.steady, footOf(s), h);  // 3.0.24-beta.51 (the audit 28.11, N3): kept between the steps
+        if (windowstack::pulled(winstack::Win::Npc)) s.drag.keep(x, y);  // 3.0.27-beta.82 (F198)
         s.drag.apply(x, y, w, h, s.targetW, s.targetH, s.k, 48 * s.scale);  // 3.0.12-beta.2: by its title or its words
         s.at = panel::Box{float(x), float(y), float(w), float(h)};
     };

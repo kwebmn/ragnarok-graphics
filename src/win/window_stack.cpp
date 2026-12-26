@@ -10,9 +10,9 @@
 #include <string>
 
 #include "core/window_sizes.hpp"
-#include "pad/win/remote.hpp"
 #include "pad/win/game_window.hpp"
 #include "win/game_camera.hpp"
+#include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/cart_window.hpp"
@@ -594,12 +594,7 @@ static void sizingFrame(State& s, int targetWidth, int targetHeight, double k) {
     z.targetW = targetWidth, z.targetH = targetHeight, z.k = k;
     int cx = 0, cy = 0;
     if (z.pulling) {
-        const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
-        const int button = swapped ? VK_RBUTTON : VK_LBUTTON;
-        // 3.0.24-beta.49 (the laptop: an MCP drag on «Речі»'s corner ended at once): the MCP's button held through the
-        // game's own mouse (pad remote) counts as the hand's
-        const uapad::remote::Mouse remote = uapad::remote::mouse();
-        const bool held = GetAsyncKeyState(button) < 0 || (remote.on && (remote.buttons & (swapped ? 2 : 1)) != 0);
+        const bool held = buttonHeld();
         const char* key = sizeKey(*z.pulling);
         const bool grid = isGrid(*z.pulling), list = isList(*z.pulling);
         if (!key || !shown(*z.pulling) || !readGameCursor(cx, cy) || !held) {
@@ -700,6 +695,8 @@ json::Value describe() {
     }
     return out;
 }
+
+bool pulled(winstack::Win w) { return sizing().pulling == w; }
 
 float sizeOf(winstack::Win w) {
     const char* key = sizeKey(w);

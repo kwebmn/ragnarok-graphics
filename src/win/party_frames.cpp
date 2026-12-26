@@ -13,6 +13,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/card_drag.hpp"
 #include "win/game_camera.hpp"
+#include "win/held_button.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/party_panel.hpp"
@@ -181,14 +182,9 @@ bool make(State& s, int slot) {
     });
 }
 
-int buttonKey(bool left) {  // the physical button of the logical one (swapped for the left-handed)
-    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
-    return left != swapped ? VK_LBUTTON : VK_RBUTTON;
-}
-
 // a press taken here whose release never came: its button up for 300 ms - not ours any more
-bool lost(bool taken, int key, uint32_t& upSince) {
-    if (!taken || GetAsyncKeyState(key) < 0) {
+bool lost(bool taken, bool left, uint32_t& upSince) {
+    if (!taken || buttonHeld(left)) {
         upSince = 0;
         return false;
     }
@@ -247,8 +243,8 @@ uint32_t puts() { return state().puts; }
 
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    if (lost(s.leftFrame >= 0, buttonKey(true), s.leftUpSince)) letGoLeft(s);
-    if (lost(s.rightTaken, buttonKey(false), s.rightUpSince)) s.rightTaken = false;
+    if (lost(s.leftFrame >= 0, true, s.leftUpSince)) letGoLeft(s);
+    if (lost(s.rightTaken, false, s.rightUpSince)) s.rightTaken = false;
     if (on != s.on) {
         s.on = on;
         if (!on) s.popped.out.clear();

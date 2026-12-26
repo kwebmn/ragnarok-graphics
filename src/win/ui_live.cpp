@@ -52,6 +52,8 @@ void Window::put(int x, int y, int kind, const char* targets) {
         int bx = 0, by = 0, bw = 0, bh = 0, tw = 0, th = 0;
         uaui::targetSize(tw, th);
         if (!doc.box(bx, by, bw, bh)) bw = bh = 0;
+        // 3.0.27-beta.82 (F198): sized by its corner, a window in the middle by its own size grew both ways
+        if (kind >= 0 && kind < winstack::kWins && windowstack::pulled(winstack::Win(kind))) drag.keep(x, y);
         drag.apply(x, y, bw, bh, tw, th, uaui::targetScale(), 48 * uaui::dp());
     }
     doc.place(x, y);

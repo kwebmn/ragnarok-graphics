@@ -35,6 +35,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/ground_units.hpp"
+#include "win/held_button.hpp"
 #include "core/potion_warn.hpp"
 #include "core/supplies.hpp"
 #include "core/ui_chime.hpp"
@@ -1563,10 +1564,6 @@ void toggleBattle(State& s, unsigned codePage) {
              on ? "on" : "off", line ? utf8Of(widened(line, codePage)).c_str() : "");
 }
 
-bool buttonDown() {  // the logical left button (the physical right one when Windows swaps them)
-    return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0;
-}
-
 const char* nameOf(const State& s, int cell, int bar = 0) {
     const std::vector<hb::Cell>& cells = cellsOf(s, bar);
     return cell >= 0 && cell < int(cells.size()) && !cells[size_t(cell)].name.empty() ? cells[size_t(cell)].name.c_str()
@@ -1582,7 +1579,7 @@ std::string keyOf(const State& s, int cell, int bar = 0) {
 // the mouse's button up with no message of it a while (another part took it, the focus gone) - forgotten, nothing done
 void liftStep(State& s, ULONGLONG now) {
     if (s.lift.cell < 0) return;
-    if (s.liftReal && !buttonDown()) {
+    if (s.liftReal && !buttonHeld()) {
         if (!s.liftUpSince) s.liftUpSince = now;
         if (now - s.liftUpSince >= kUnseenUpMs) {
             LOG_INFO("hotbar: the press on the cell %s let go unseen - nothing done",
@@ -2187,7 +2184,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             hb::press(s.lift, h.cell, tx - float(L.x), ty - float(L.y), GetTickCount64());
             s.liftBar = u.bar;
             s.liftSlot = slotAt(s, u.bar, h.cell);
-            s.liftReal = buttonDown();
+            s.liftReal = buttonHeld();
             s.liftUpSince = 0;
             s.pressed = h.cell;
             s.pressedBar = u.bar;

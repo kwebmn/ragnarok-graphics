@@ -20,6 +20,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
 #include "win/game_memory.hpp"
+#include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -257,8 +258,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     int cx = 0, cy = 0;
     const bool cursor = readGameCursor(cx, cy);
     if (s.dragging) {  // .260: it follows the cursor while the button is held
-        const int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-        if (!cursor || GetAsyncKeyState(button) >= 0) {
+        if (!cursor || !buttonHeld()) {
             s.dragging = false;
         } else {
             s.offX = float(cx) * float(k) - s.grabX;

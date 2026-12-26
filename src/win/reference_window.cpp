@@ -34,6 +34,7 @@
 #include "win/client_tables.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
+#include "win/held_button.hpp"
 #include "win/hotbar.hpp"
 #include "win/info_card.hpp"
 #include "win/item_lists.hpp"
@@ -1931,8 +1932,7 @@ void frame(HWND game, bool enabled, double k, int targetWidth, int targetHeight)
     const bool pointer = readGameCursor(cx, cy);
     const float px0 = float(cx) * float(k) - mx, py0 = float(cy) * float(k) - my;
     if (s.dragging) {
-        const int left = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;  // the physical one pressed
-        if (GetAsyncKeyState(left) >= 0 || !onMap || !s.world) {
+        if (!buttonHeld() || !onMap || !s.world) {
             s.dragging = false;  // let go outside the window
         } else if (pointer) {
             const float dx = px0 + mx - s.dragX, dy = py0 + my - s.dragY;
@@ -1964,8 +1964,7 @@ void frame(HWND game, bool enabled, double k, int targetWidth, int targetHeight)
     float lx0 = 0, ly0 = 0, lw = 0, lh = 0;
     if (locationBox(s, lx0, ly0, lw, lh)) {
         if (s.locDrag) {
-            const int left = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-            if (GetAsyncKeyState(left) >= 0) {
+            if (!buttonHeld()) {
                 s.locDrag = false;
             } else if (pointer) {
                 const float dx = float(cx) * float(k) - s.locDragX, dy = float(cy) * float(k) - s.locDragY;

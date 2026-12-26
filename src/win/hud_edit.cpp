@@ -15,9 +15,9 @@
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
-#include "pad/win/remote.hpp"
 #include "win/chat_window.hpp"
 #include "win/game_camera.hpp"
+#include "win/held_button.hpp"
 #include "win/hotbar.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -232,14 +232,6 @@ bool toTarget(const State& s, HWND game, LPARAM lp, int& x, int& y) {
     x = int(int64_t(GET_X_LPARAM(lp)) * s.targetW / client.right);
     y = int(int64_t(GET_Y_LPARAM(lp)) * s.targetH / client.bottom);
     return true;
-}
-
-bool buttonDown() {  // the logical left button (the physical right one when Windows swaps them)
-    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
-    // 3.0.26-beta.11 (the MCP check 13.12: a part dragged over the MCP never moved - its press no physical one): the
-    // MCP's held one too (its device's buttons: 1 left, 2 right - the physical ones, as GetAsyncKeyState's)
-    const uapad::remote::Mouse r = uapad::remote::mouse();
-    return GetAsyncKeyState(swapped ? VK_RBUTTON : VK_LBUTTON) < 0 || (r.on && (r.buttons & (swapped ? 2 : 1)) != 0);
 }
 
 void block(State& s, HWND game, bool all) {  // the world takes no clicks while the parts are framed or dragged
@@ -498,7 +490,7 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     }
     int cx = 0, cy = 0;
     const bool pointer = cursor(s, cx, cy);
-    const bool down = buttonDown();
+    const bool down = buttonHeld();
     // 3.0.11-beta.77: a held press that moved - its part dragged; one let go outside the window - forgotten.
     // 3.0.11-beta.234 (R-G4QKMZ: the buffs' button «то появляется то не появляется» - a quick click let go before this
     // frame while its WM_LBUTTONUP was still on its way lost its press: forgotten here, the release found none to give
