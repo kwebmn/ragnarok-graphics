@@ -251,7 +251,7 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
             return said(more("the distance is the game's own camera's, from above - mode off first"), true);
         if (above && (args.has("yaw") || args.has("distance"))) {  // 3.0.27-beta.77: the game's own camera
             if (view3dwin::active())
-                return said(more("the game's own camera is back from the next frame - its yaw and distance then"), true);
+                return said(more("the game's own camera is back from the next frame - put it then"), true);
             float yaw = 0.0f, distance = 0.0f;
             if (!readCameraPose(yaw, distance)) return said(more("no camera to put now - not in the world"), true);
             if (args.has("yaw")) yaw = turnOf(float(args["yaw"].asNumber()));
