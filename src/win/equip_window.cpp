@@ -19,6 +19,7 @@
 #include "core/hotbar_panel.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
+#include "core/stat_window.hpp"
 #include "core/ui_style.hpp"
 #include "core/window_drag.hpp"
 #include "pad/win/game_window.hpp"
@@ -288,6 +289,13 @@ void readWorn(State& s) {
         const bool seen = std::any_of(s.worn.begin(), s.worn.end(), [&](const Thing& w) { return w.index == t.index; });
         if (!seen) s.worn.push_back(t);
     }
+}
+
+// 3.0.27-beta.84 (F203): a hand's thing - the place of its bit (FUN_00628e50: 0x02 the second, 0x20 the sixth)
+uagfx::statwin::Held heldAt(int place) {
+    Thing t;
+    if (!thingAt(kWorn + uint32_t(place) * uint32_t(kInfoSize), t) || !t.worn) return {};
+    return {t.id, t.worn};
 }
 
 bool isAmmo(int type) { return type == 10 || type == 16 || type == 17; }
@@ -1291,6 +1299,8 @@ std::vector<uagfx::padcarry::Place> slotPlaces() {  // 3.0.11-beta.121
     }
     return out;
 }
+
+uagfx::statwin::Hands handsNow() { return uagfx::statwin::handsOf(heldAt(1), heldAt(5)); }
 
 int setLook(int set) {  // 3.0.27-beta.15 (idea 12)
     const State& s = state();

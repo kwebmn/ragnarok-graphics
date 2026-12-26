@@ -37,9 +37,22 @@ struct Data {
     // классов»): each plan buff's skill as learned (its level, 0 none) and whether it is on the character now
     int learned[17] = {};
     bool buffNow[17] = {};
+    // 3.0.27-beta.84 (F203): the hands' weapon kinds (handsOf); -1 not known - guessed by the ASPD
+    int weapon = -1, other = 0;
     std::string map;                // .296: the map's name, its monsters (the most spawned first, no bosses)
     std::vector<MapMob> mapMobs;
 };
+// 3.0.27-beta.84 (F203): what the hands hold as job_db1's columns, by the worn things themselves (core/weapon_look's
+// table by the item's number; held in both hands - the two-handed kind: a few the table has as one-handed). `weapon` 0
+// the fist, -1 a thing out of the table; `other` an assassin's second weapon in the left hand, 0 none
+struct Held {
+    int item = 0;       // 0: nothing there
+    uint32_t worn = 0;  // where it is worn: 0x02 the right hand, 0x20 the left (a two-hander in both)
+};
+struct Hands {
+    int weapon = -1, other = 0;
+};
+Hands handsOf(const Held& right, const Held& left);
 // As the game's window shows its «+» (FUN_004722a0, message 0x23): a price, the points for it, under 99
 bool canRaise(const Data& d, int stat);
 
@@ -57,6 +70,7 @@ struct Texts {
     // 3.0.11-beta.266 (stage 2): the new rows, «{1}/с» after ASPD, the panel «Як рахується»'s words
     std::string delay, regen, weight, perSecond;
     std::string how, howNone, howSame, howMore, howWeapon, howLevel, howAspdWeapon, howAspdUnknown, howHits;
+    std::string howAspdRated;  // 3.0.27-beta.84: with buffs, things and skills in it: {4} per cent of the delay
     std::string howAspdGoal, howAspdNever, howDef, howMdef, howPerfect, howCast, howCastNone, howDelay, howRegen;
     std::string howWeight, howJob, howNext;
     std::string uses[kStats];  // what each stat goes into
@@ -100,7 +114,8 @@ struct Plan {
 Plan planFrom(const Data& d);  // the character as it is
 bool planBuff(const Data& d, const Plan& p, int buff);  // .297: the buff counted in the plan
 bool planBuffOffered(const Data& d, int buff);  // a class skill's only when learned or on; others' to everyone
-// .298: the attack's delay in per mille (1000 none) with the buffs counted - now (on the character) or the plan's
+// .298: the attack's delay in per mille (1000 none) with the buffs counted - now (on the character) or the plan's;
+// 3.0.27-beta.84: and what things, a mount and passive skills do to it - measured from the server's ASPD now
 int aspdRate(const Data& d, int weapon, bool planned, const Plan* p);
 // .297: the plan's six stats in all - its base, the things' and the passive skills' part kept, its buffs counted
 void planTotals(const Data& d, const Plan& p, int out[kStats]);
@@ -151,7 +166,8 @@ struct Explained {
     std::vector<std::string> lines;  // kExplainLines at most
 };
 Explained explained(const Data& d, int item, const Texts& t);
-// The weapon type (job_db1's column) the server's ASPD comes from with these stats; -1 none fits (skills or things)
+// The weapon type (job_db1's column): the worn one (Data::weapon) when the class has it, else the first the server's
+// ASPD fits with these stats; -1 none does (skills or things)
 int weaponOf(const Data& d);
 
 using Measure = std::function<float(const std::string& utf8, float px, bool bold)>;

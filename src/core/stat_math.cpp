@@ -93,18 +93,21 @@ int vitDefLeast(int vit) { return vit / 2; }
 int vitDefMost(int vit) { return vit / 2 + std::max(0, vit * (vit - 15) / 150 - 1); }
 
 int amotion(int job, int weapon, int agi, int dex) {
-    const Job* j = find(job);
-    if (!j || weapon < 0 || weapon >= kWeapons || j->delays[weapon] >= 2000) return 0;
-    const int base = j->delays[weapon];
-    return std::max((200 - kMaxAspd) * 10, base - base * (4 * agi + dex) / 1000);
+    return amotionRated(job, weapon, agi, dex, 1000);
 }
 
 int aspd10(int amotionValue) { return 2000 - amotionValue; }
 
-int amotionRated(int job, int weapon, int agi, int dex, int rate) {
+int delayOf(int job, int weapon, int other) {
     const Job* j = find(job);
-    if (!j || weapon < 0 || weapon >= kWeapons || j->delays[weapon] >= 2000) return 0;
-    const int base = j->delays[weapon];
+    const auto one = [&](int w) { return j && w >= 0 && w < kWeapons && j->delays[w] < 2000 ? j->delays[w] : 0; };
+    if (!other || !one(weapon)) return one(weapon);
+    return one(other) ? (one(weapon) + one(other)) * 7 / 10 : 0;
+}
+
+int amotionRated(int job, int weapon, int agi, int dex, int rate, int other) {
+    const int base = delayOf(job, weapon, other);
+    if (!base) return 0;
     return std::max((200 - kMaxAspd) * 10, (base - base * (4 * agi + dex) / 1000) * rate / 1000);
 }
 
