@@ -1366,6 +1366,7 @@ bool Renderer::Impl::applyUnderBlended() {
 }
 
 bool Renderer::Impl::finishWorld() {
+    if (!liftSmallWorld()) return false;  // 3.0.27-beta.72: no blended draw came
     endWaterTiming();  // 3.0.24-beta.42: the world's last draws were its water
     if (!stampRec.draws().empty() && !applyStamps()) return false;  // 3.0.16-beta.25: the last sprites' shapes
     if (!applyUnderBlended()) return false;                   // no blended draw came - now

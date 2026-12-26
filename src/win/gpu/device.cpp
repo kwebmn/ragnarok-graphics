@@ -954,7 +954,10 @@ D3D12_CPU_DESCRIPTOR_HANDLE Renderer::Impl::dsvHandle(UINT i) const {
 void Renderer::Impl::bindPass(int p) {
     const bool withGlow = p == kPassTargetGlow || p == kPassWorldGlow;
     const bool toWorld = p == kPassWorld || p == kPassWorldGlow;
-    if (toWorld) {
+    if (p == kPassSmall) {  // 3.0.27-beta.72
+        transition(smallWorld, smallState, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        transition(smallDepth, smallDepthState, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    } else if (toWorld) {
         transition(world, worldState, D3D12_RESOURCE_STATE_RENDER_TARGET);
         transition(worldDepth, worldDepthState, D3D12_RESOURCE_STATE_DEPTH_WRITE);
     } else if (p == kPassLayer) {
@@ -966,7 +969,12 @@ void Renderer::Impl::bindPass(int p) {
     if (withGlow) transition(glow, glowState, D3D12_RESOURCE_STATE_RENDER_TARGET);
     if (pass == p) return;
     flushDraws();  // 2.5: with the targets they were drawn to
-    if (toWorld) {
+    if (p == kPassSmall) {
+        const D3D12_CPU_DESCRIPTOR_HANDLE rtv = rtvHandle(kRtvSmall), dsv = dsvHandle(kDsvSmall);
+        list->OMSetRenderTargets(1, &rtv, FALSE, &dsv);
+        list->RSSetViewports(1, &smallViewport);
+        list->RSSetScissorRects(1, &smallScissor);
+    } else if (toWorld) {
         const D3D12_CPU_DESCRIPTOR_HANDLE rtv[2] = {rtvHandle(kRtvWorld), rtvHandle(kRtvGlow)};
         const D3D12_CPU_DESCRIPTOR_HANDLE dsv = dsvHandle(kDsvWorld);
         list->OMSetRenderTargets(withGlow ? 2 : 1, rtv, FALSE, &dsv);
@@ -1008,14 +1016,17 @@ void Renderer::Impl::clear(const ClearCmd& c) {
     profileMark("clears");  // 3.0.5-beta.2
     if (c.flags & 2) sceneDepthFresh = false;  // 0.39.2: the depth cleared - its copy out of date
     // 0.18: the picture cleared - the light of a world no longer there is not added to the next one.
-    if ((c.flags & 1) && c.rect.left <= 0 && c.rect.top <= 0 && c.rect.right >= gameWidth &&
-        c.rect.bottom >= gameHeight) {
+    const bool picture = (c.flags & 1) && c.rect.left <= 0 && c.rect.top <= 0 && c.rect.right >= gameWidth &&
+                         c.rect.bottom >= gameHeight;
+    if (!picture && !liftSmallWorld()) return;  // 3.0.27-beta.72: a part of the picture - the ground's in it first
+    if (picture) {
         dropGlow();
         newPicture();  // 0.19-0.23: its water, shadows, torches, colours, depth of field anew
     }
     if (upscale) {  // part 3: the world and its depth; a colour clear empties the interface layer too
         startFrame();
         const Rect w = scaleRect(c.rect, worldScale);
+        noteSmallWorld(c);
         D3D12_RECT wr{std::max<LONG>(w.left, 0), std::max<LONG>(w.top, 0), std::min<LONG>(w.right, renderWidth),
                       std::min<LONG>(w.bottom, renderHeight)};
         const Rect t = scaleRect(c.rect, scale);
@@ -1080,6 +1091,7 @@ void Renderer::Impl::applyViewport() {
 }
 
 namespace {
+    if (smallOpen) placeSmallViewport();  // 3.0.27-beta.72
 
 // Copies width x height ARGB values into a placed footprint (rows aligned to 256 bytes) in the upload buffer.
 D3D12_TEXTURE_COPY_LOCATION stage(Renderer::Impl& m, const uint32_t* argb, UINT w, UINT h) {
@@ -2028,6 +2040,10 @@ void Renderer::Impl::destroy() {
     releaseCom(waterPs);
     releaseCom(waterGlowPs);
     releaseCom(depthCopyPs);
+    releaseCom(smallWorld);  // 3.0.27-beta.72
+    releaseCom(smallDepth);
+    releaseCom(smallLiftPipeline);
+    releaseCom(smallLiftPs);
     releaseCom(depthCopyMsPs);
     for (ID3D12Resource*& r : aoTarget) releaseCom(r);  // 0.20
     releaseCom(aoPipeline);
@@ -2699,12 +2715,13 @@ void Renderer::profileCut(const std::string& tag, bool byCuts) {  // 3.0.5-beta.
 
 void Renderer::setLight(uint8_t flags) {
     if (d3d11_) return d3d11_->setLight(flags);
-    if (remote_) return remote_->setLight(flags);  // Direct3D 11's own thread; uaro-render64.exe leaves them
+    if (remote_) return remote_->setLight(flags);  // Direct3D 11's own thread; Direct3D 12 leaves them
 }
 
 void Renderer::setWorldScale(double share) {
     if (d3d11_) return d3d11_->setWorldScale(share);
-    if (remote_) return remote_->setWorldScale(share);  // Direct3D 11's own thread; uaro-render64.exe leaves it
+    if (remote_) return remote_->setWorldScale(share);
+    if (!remix_) impl_->worldShare = share;  // 3.0.27-beta.72: the ground and the houses alone (small_world.cpp)
 }
 
 void Renderer::setPresentSurface(HANDLE surface) {

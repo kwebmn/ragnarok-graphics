@@ -47,6 +47,7 @@
 #include "core/outdoors.hpp"
 #include "core/holiday.hpp"
 #include "core/sleigh.hpp"
+#include "core/small_world.hpp"
 #include "core/scale.hpp"
 #include "core/settings/ini_edit.hpp"
 #include "core/settings/schema.hpp"
@@ -445,6 +446,7 @@ bool Context::open(std::string& error) {
     gpu::Renderer* r = new gpu::Renderer;
     r->setStartSink([](void*, const start::Progress& p) { showStart(p); }, nullptr);
     bool remote = false;
+    const AiSettings ai = light::aiAtStart(config);  // 3.0.27-beta.72: none in super-light with Direct3D 12 either
     // 0.46: Direct3D 11 (graphics cards without Direct3D 12) - none of what needs Direct3D 12 or the 64-bit process.
     const bool d3d11 = startup().choice.api == Api::D3d11;
     if (d3d11) {
@@ -503,7 +505,7 @@ bool Context::open(std::string& error) {
         o.reflex = config.reflex;  // 2.5.26
         o.shaderVariants = config.shaderVariants;  // 3.0.5-beta.3: Direct3D 12's states' own draw shaders
         o.recordScene = config.recordScene;        // 3.0.17-beta.7: [debug] record_scene
-        o.ai = config.ai;
+        o.ai = ai;
         o.gpu = config.gpu;
         std::string why;
         remote = r->createRemote(o, why);
@@ -538,10 +540,10 @@ bool Context::open(std::string& error) {
     // 0.47: the AI textures with Direct3D 11 - the texture pack's pictures, in the game's process (2.5.12: on its own
     // thread, which started them itself).
     // 2.5.20: super-light from the start - no AI picture is drawn: none read either (back with the next start)
-    if (d3d11 && config.ai.enabled && config.superLight)
+    if (config.ai.on() && !ai.on())
         LOG_INFO("AI textures: not started - super-light ([quality] super_light)");
-    const bool aiHere = d3d11 && config.ai.enabled && !config.superLight &&
-                        (renderer->remote() || renderer->startAiTextures(gameDir(), config.ai));
+    const bool aiHere =
+        d3d11 && ai.enabled && (renderer->remote() || renderer->startAiTextures(gameDir(), ai));
     crisp::setWindowArt(config.windowArt);  // 0.41: before the first twin
     crisp::install(config.crispText);
     // 3.0.18-beta.178 (the owner: «как в игре, только чётко»): the numbers' frames from sharp copies (win/sharp_frames)
@@ -557,7 +559,6 @@ bool Context::open(std::string& error) {
     // icons through crisp text's twins. 0.23: the torches' frames are known through it too - whenever the picture is
     // ours (not RTX Remix's), as the torches can be turned on in a running game.
     // 0.46.1: Direct3D 11 draws no torches; 0.47: its AI textures take the sprite frames when they are on.
-    const AiSettings& ai = config.ai;
     const bool cells = ai.on() && (ai.sprites() || ai.effects || ai.icons);
     // 0.61: Direct3D 11 draws the characters' shadows and the torches' light now: they know the sprites by it too.
     const EffectSettings drawn = effects();
@@ -619,8 +620,7 @@ bool Context::open(std::string& error) {
         [](void*, const uint32_t* ids, size_t count) { modelcensus::unknownCame(ids, count); }, nullptr);
     renderer->setGameTexels(&dx7::gameTexels, nullptr);  // 3.0.20-beta.82 (R-9VCE45)
     renderer->setGameDir(gameDir());  // 0.25: the maps' files (uaro-render64.exe has the folder already)
-    crisp::setAiIcons(config.ai.on() && config.ai.icons && (renderer->remote() || aiHere) && config.crispText,
-                      config.ai.uiPieces);
+    crisp::setAiIcons(ai.on() && ai.icons && (renderer->remote() || aiHere) && config.crispText, ai.uiPieces);
     return true;
 }
 
@@ -783,9 +783,9 @@ void Context::updateLight() {
     else if (!o.other && light_.other)
         LOG_INFO("windows: the main game window - the settings as the file has them");
     if (o.superLight != light_.superLight)
-        LOG_INFO("super-light: %s", o.superLight ? "on - no effects, no AI pictures, the world at half size; Direct3D "
-                                                   "11: its textures as their colour alone, 16-bit, no blended mip "
-                                                   "levels"
+        LOG_INFO("super-light: %s", o.superLight ? "on - no effects, no AI pictures, the map's ground and houses at "
+                                                   "half size; Direct3D 11: the characters with them, the world's "
+                                                   "textures as their colour alone, 16-bit, no blended mip levels"
                                                  : "off - the settings as the file has them");
     if (o.battery != light_.battery) {
         if (o.battery)
@@ -1744,8 +1744,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
     hudedit::frame(window, pk, pw, ph);
     g_parts.mark("hudedit", nowMs());
     // 2.5.16: [quality] world_scale - Direct3D 11 draws the world smaller and makes it larger before the interface;
-    // Pause draws it whole (the game's own picture to compare with)
-    renderer->setWorldScale(enhanced_ ? std::min(config.worldScale, light_.worldScaleMax) / 100.0 : 1.0);
+    // Pause draws it whole (the game's own picture to compare with). 3.0.27-beta.72: Direct3D 12 the map's ground and
+    // houses in super-light (core/small_world)
+    renderer->setWorldScale(enhanced_ ? smallworld::shareOf(config.worldScale, light_, renderer->d3d11()) : 1.0);
     renderer->setLight(enhanced_ ? light_.flags : uint8_t(0));  // 2.5.20: Pause shows the game's own picture
     // 3.0.5-beta.2: [debug] profile - the frame's spans too (frame_profile); 3.0.5-beta.6: on while the test runs
     renderer->setProfile(config.profile || test_.running());

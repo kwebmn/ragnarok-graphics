@@ -7,7 +7,8 @@ namespace uagfx::light {
 
 // 2.5.20: the light modes - over what the file asks while they last, given back when they end, in a running game:
 // - super-light ([quality] super_light) for the weakest graphics cards: no effect and no AI picture, the world at half
-//   the picture's size (Direct3D 11), no anisotropy, sharpening, MSAA, TAA or supersampling, and Direct3D 11's own -
+//   the picture's size (Direct3D 11; 3.0.27-beta.72: with Direct3D 12 the ground and the houses, the characters at the
+//   picture's own - core/small_world), no anisotropy, sharpening, MSAA, TAA or supersampling, and Direct3D 11's own -
 //   the world's textures as their colour alone, a 16-bit world target and depth, mip levels without blending
 //   (docs/research/super-light.md);
 // - the battery's ([frames] battery_saver) while a laptop runs on its battery: battery_fps frames at most, the effects
@@ -39,6 +40,9 @@ struct Overrides {
 // уменьшить»): one seen - 5 frames a second, one wholly behind another game window - 2 (minimised, either: 2)
 enum class Role : uint8_t { Main, Other, Hidden };
 Overrides overridesOf(const Config& c, bool onBattery, Role role = Role::Main);
+// The AI pictures the game starts with: none in super-light - it shows none of them (aiHidden), so none is opened, read
+// or made either (2.5.20 with Direct3D 11; 3.0.27-beta.72 with Direct3D 12 too); back with the next start without it
+AiSettings aiAtStart(const Config& c);
 // The effects the light modes leave of the effective ones (effect_groups::effective of the file).
 EffectSettings effectsOf(const EffectSettings& effective, const Overrides& o);
 // [frames] fps_limit (0: none) under them.

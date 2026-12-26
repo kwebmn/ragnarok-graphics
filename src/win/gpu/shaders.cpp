@@ -1343,6 +1343,40 @@ float depth_copy_ps(PresentOut i) : SV_Target { return sceneDepth.Load(int3(int2
 
 float depth_copy_ms_ps(PresentOut i) : SV_Target { return depthMs.Load(int2(i.pos.xy), 0); }
 
+// 3.0.27-beta.72 (core/small_world.cpp pixelOf - the same rule, its tests there): the map's ground and houses, drawn
+// smaller, into the whole picture with their depth. tex0 the small picture, tex1 its depth (1: nothing drawn),
+// sourceClamp its size, footprint its share of the whole one's
+struct SmallLift {
+    float4 colour : SV_Target;
+    float depth : SV_Depth;
+};
+SmallLift small_lift_ps(PresentOut i) {
+    SmallLift o;
+    float2 at = (i.pos.xy - 0.5) * footprint;
+    float2 first = floor(at);
+    float2 f = at - first;
+    float4 z = tex1.GatherRed(samp0, (first + 1.0) / sourceClamp.xy).wzxy;  // the texel there and the next: a b / c d
+    bool right = f.x >= 0.5, down = f.y >= 0.5;
+    float2 row = down ? z.zw : z.xy;
+    o.depth = right ? row.y : row.x;
+    float lo = min(min(z.x, z.y), min(z.z, z.w)), hi = max(max(z.x, z.y), max(z.z, z.w));
+    float4 w = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    [branch] if (hi < 1.0) {
+        o.colour = float4(tex0.SampleLevel(samp0, (at + 0.5) / sourceClamp.xy, 0).rgb, 1.0);
+        if (1.0 - lo <= 1.1 * (1.0 - hi)) o.depth = dot(w, z);  // one surface
+    } else {
+        float2 n = float2(right ? 1.0 : 0.0, down ? 1.0 : 0.0);  // nothing drawn at the nearest: its own colour
+        w = o.depth < 1.0 ? w * (1.0 - step(1.0, z))
+                          : float4((1.0 - n.x) * (1.0 - n.y), n.x * (1.0 - n.y), (1.0 - n.x) * n.y, n.x * n.y);
+        int2 a = int2(first), last = int2(sourceClamp.xy) - 1;
+        float3 c = tex0.Load(int3(a, 0)).rgb * w.x + tex0.Load(int3(min(a + int2(1, 0), last), 0)).rgb * w.y +
+                   tex0.Load(int3(min(a + int2(0, 1), last), 0)).rgb * w.z +
+                   tex0.Load(int3(min(a + int2(1, 1), last), 0)).rgb * w.w;
+        o.colour = float4(c / dot(w, 1.0), 1.0);
+    }
+    return o;
+}
+
 // 0.19, modern water (core/water.hpp: the cells of a map's water). Its draws carry the game's camera: r0-r11 its
 // matrix from view to world (the rows: the view's x, y and z axes in the world, then its place), f0-farZ its
 // projection; sharpen is the time in seconds, footprint the waves, twinX the reflections, twinY the clarity (0-1).
