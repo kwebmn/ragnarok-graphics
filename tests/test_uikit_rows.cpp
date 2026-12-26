@@ -173,6 +173,65 @@ TEST(uikit_rows_words_stand_in_the_middle_of_their_frame) {
     CHECK(frames > 100);
 }
 
+// 3.0.27-beta.84 (F201, seen in the party's window 26.12: «Invite» 2 px under its field): the frames of one row - a
+// field and its button, chips - stand on one line too
+TEST(uikit_rows_frames_stand_on_one_line) {
+    int rows = 0;
+    std::string bad;
+    const std::function<Rml::Element*(Rml::Element*)> firstFrame = [&](Rml::Element* e) -> Rml::Element* {
+        if (!lies(e) || !e->IsVisible(true)) return nullptr;
+        if (framed(e)) return e;
+        for (int i = 0; i < e->GetNumChildren(); ++i)
+            if (Rml::Element* f = firstFrame(e->GetChild(i))) return f;
+        return nullptr;
+    };
+    everyElement([&](const std::string& window, Rml::Element* e) {
+        const auto& v = e->GetComputedValues();
+        if (v.display() != Rml::Style::Display::Flex || v.flex_wrap() != Rml::Style::FlexWrap::Nowrap ||
+            v.flex_direction() != Rml::Style::FlexDirection::Row || !e->IsVisible(true))
+            return;
+        int frames = 0;
+        float top = 0, low = 0;
+        for (int i = 0; i < e->GetNumChildren(); ++i) {
+            Rml::Element* f = boxOf(e->GetChild(i)).h < 44 ? firstFrame(e->GetChild(i)) : nullptr;  // no column
+            if (!f || boxOf(f).h < 14 || boxOf(f).w < 4) continue;
+            const float middle = boxOf(f).y + boxOf(f).h / 2;
+            top = frames ? std::min(top, middle) : middle;
+            low = frames ? std::max(low, middle) : middle;
+            ++frames;
+        }
+        if (frames < 2) return;
+        ++rows;
+        if (low - top > 1.2f) bad += told(window, e) + ": " + std::to_string(low - top) + " apart\n";
+    });
+    if (!bad.empty()) std::printf("  frames of a row not on one line:\n%s", bad.c_str());
+    CHECK(bad.empty());
+    CHECK(rows > 30);
+}
+
+// The same day, the bag's, the cart's and the storage's cross 11 dp under their title: a window's cross stands level
+// with the title, near the window's edge
+TEST(uikit_rows_the_cross_stands_level_with_the_title) {
+    int crosses = 0;
+    std::string bad;
+    everyElement([&](const std::string& window, Rml::Element* e) {
+        if (!e->IsClassSet("lw")) return;
+        Rml::Element *title = e->QuerySelector(".title"), *x = e->QuerySelector(".x");
+        if (!title || !x) return;
+        Line l;
+        read(title, l);
+        if (!l.lines) return;
+        ++crosses;
+        const Box b = boxOf(x), w = boxOf(e);
+        const float off = b.y + b.h / 2 - l.middle(), edge = w.x + w.w - b.x - b.w;
+        if (std::fabs(off) > 2.5f || edge < 8 || edge > 22)
+            bad += told(window, e) + ": " + std::to_string(off) + " under, " + std::to_string(edge) + " off the edge\n";
+    });
+    if (!bad.empty()) std::printf("  crosses off their title's line:\n%s", bad.c_str());
+    CHECK(bad.empty());
+    CHECK(crosses > 15);
+}
+
 TEST(uikit_rows_words_do_not_touch_the_frame_under_them) {
     int gaps = 0;
     std::string bad;
