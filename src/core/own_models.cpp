@@ -133,24 +133,27 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
     return m;
 }
 
-uint64_t Learning::keyOf(int x, int y, int z) {
+namespace {
+
+uint64_t keyOf(int x, int y, int z) {
     return (uint64_t(uint32_t(x) & 0x1FFFFF) << 42) | (uint64_t(uint32_t(y) & 0x1FFFFF) << 21) |
            uint64_t(uint32_t(z) & 0x1FFFFF);
 }
 
-void Learning::reset(const terrain::Mesh& models, const float toLight[3], const float ambient[3],
-                     const float diffuse[3]) {
-    mesh_ = &models;
-    std::copy(toLight, toLight + 3, toLight_);
-    middles_.clear();
-    learnt_.assign(models.vertices.size(), 0u);
-    std::fill(&sums_[0][0][0], &sums_[0][0][0] + sizeof sums_ / sizeof sums_[0][0][0], 0.0);
-    a_[3] = 255.0f, b_[3] = 0.0f;
-    for (int c = 0; c < 3; ++c)  // a colour's channels from the low byte: blue, green, red
-        a_[c] = 255.0f * ambient[2 - c], b_[c] = 255.0f * diffuse[2 - c];
-    side_ = 1.0f;  // the files' faces look outwards (nine maps' models measured)
-    seen_ = matched_ = changes_ = 0;
-    triangles_.clear();
+}  // namespace
+
+size_t Middles::placeOf(uint64_t key) const {
+    size_t at = size_t(key * 0x9E3779B97F4A7C15ull >> shift_);
+    while (taken_[at] != kFree && keys_[at] != key) at = (at + 1) & (keys_.size() - 1);
+    return at;
+}
+
+Middles::Middles(const terrain::Mesh& models) {
+    const size_t count = models.indices.size() / 3;
+    while (size_t(1) << (64 - shift_) < count * 2) --shift_;
+    keys_.resize(size_t(1) << (64 - shift_));
+    taken_.resize(keys_.size(), kFree);
+    triangles_.reserve(count);
     for (const terrain::Batch& b : models.batches)
         for (uint32_t i = b.firstIndex; i + 3 <= b.firstIndex + b.indexCount; i += 3) {
             Triangle t;
@@ -163,11 +166,31 @@ void Learning::reset(const terrain::Mesh& models, const float toLight[3], const 
             float mid[3] = {0, 0, 0};
             for (int k = 0; k < 3; ++k)
                 for (int a = 0; a < 3; ++a) mid[a] += models.vertices[t.v[k]].pos[a] / 3.0f;
-            middles_.emplace(keyOf(int(std::lround(mid[0] * 4.0f)), int(std::lround(mid[1] * 4.0f)),
-                                   int(std::lround(mid[2] * 4.0f))),
-                             uint32_t(triangles_.size()));
+            const uint64_t key = keyOf(int(std::lround(mid[0] * 4.0f)), int(std::lround(mid[1] * 4.0f)),
+                                       int(std::lround(mid[2] * 4.0f)));
+            const size_t place = placeOf(key);
+            if (taken_[place] == kFree) keys_[place] = key, taken_[place] = uint32_t(triangles_.size());
             triangles_.push_back(t);
         }
+}
+
+const Middles::Triangle* Middles::at(int x, int y, int z) const {
+    const uint32_t t = taken_[placeOf(keyOf(x, y, z))];
+    return t == kFree ? nullptr : &triangles_[t];
+}
+
+void Learning::reset(const terrain::Mesh& models, const Middles& middles, const float toLight[3],
+                     const float ambient[3], const float diffuse[3]) {
+    mesh_ = &models;
+    middles_ = &middles;
+    std::copy(toLight, toLight + 3, toLight_);
+    learnt_.assign(models.vertices.size(), 0u);
+    std::fill(&sums_[0][0][0], &sums_[0][0][0] + sizeof sums_ / sizeof sums_[0][0][0], 0.0);
+    a_[3] = 255.0f, b_[3] = 0.0f;
+    for (int c = 0; c < 3; ++c)  // a colour's channels from the low byte: blue, green, red
+        a_[c] = 255.0f * ambient[2 - c], b_[c] = 255.0f * diffuse[2 - c];
+    side_ = 1.0f;  // the files' faces look outwards (nine maps' models measured)
+    seen_ = matched_ = changes_ = 0;
 }
 
 bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
@@ -197,15 +220,14 @@ bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
         for (int a = 0; a < 3; ++a) mid[a] += corners[k][a] / 3.0f;
     const int q[3] = {int(std::floor(mid[0] * 4.0f)), int(std::floor(mid[1] * 4.0f)), int(std::floor(mid[2] * 4.0f))};
     for (int k = 0; k < 8; ++k) {
-        const auto it = middles_.find(keyOf(q[0] + (k & 1), q[1] + ((k >> 1) & 1), q[2] + ((k >> 2) & 1)));
-        if (it == middles_.end()) continue;
-        const Triangle& tri = triangles_[it->second];
+        const Middles::Triangle* ours = middles_->at(q[0] + (k & 1), q[1] + ((k >> 1) & 1), q[2] + ((k >> 2) & 1));
+        if (!ours) continue;
         int mine[3] = {-1, -1, -1};
         bool all = true;
         for (int c = 0; c < 3 && all; ++c) {
             float best = 0.09f;  // 0.3 units, squared
             for (int o = 0; o < 3; ++o) {
-                const float* p = mesh_->vertices[tri.v[o]].pos;
+                const float* p = mesh_->vertices[ours->v[o]].pos;
                 const float dx = p[0] - corners[c][0], dy = p[1] - corners[c][1], dz = p[2] - corners[c][2];
                 const float d2 = dx * dx + dy * dy + dz * dz;
                 if (d2 < best) best = d2, mine[c] = o;
@@ -215,7 +237,7 @@ bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
         if (!all) continue;
         for (int c = 0; c < 3; ++c) {
             const uint32_t now = colours[c] ? colours[c] : 1u;
-            uint32_t& kept = learnt_[tri.v[mine[c]]];
+            uint32_t& kept = learnt_[ours->v[mine[c]]];
             changes_ += kept != now ? 1 : 0;
             kept = now;
         }

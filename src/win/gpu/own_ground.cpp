@@ -388,7 +388,7 @@ void Renderer::Impl::takeOwnGround(const OwnGround& g) {
     o.waterIds.assign(g.waterPictures.size(), 0);
     o.going = OwnState::GoingUp{};
     o.going.from = GetTickCount64();
-    o.learning.reset(g.models, g.toLight, g.lightAmbient, g.lightDiffuse);
+    o.learning.reset(g.models, g.modelMiddles, g.toLight, g.lightAmbient, g.lightDiffuse);
     o.modelsTurn = own_models::NotingTurn{};  // 3.0.4-beta.34: the map's own, from its first
 }
 
