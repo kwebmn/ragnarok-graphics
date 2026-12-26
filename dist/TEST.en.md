@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.78 — what's new · 2026-12-26
+
+- Changing maps: the sun's shadows and all that they need are now made ready while the map is still being read, and go onto the graphics card in parts behind the loading picture. They used to fall on the new map's first frame - the longest of the whole load.
+- The next loading picture is unpacked ahead while you play. In the HD client it is 1920x1080, and unpacking it took almost half of the pause between the old map and the loading picture.
+- Characters' and monsters' frames redrawn by the neural network are made ready for the graphics card several times quicker - it shows in the first moments on a crowded map.
+- Alt+O: the gamepad's switch and «Surround sound» now stand in the «Full» mode too («Controls» and «Sound and notifications»), and the search finds them. They used to be only cards of the «Simple» mode. Both still act from the game's next start.
+
 # uaRO Graphics 3.0.27-beta.77 — what's new · 2026-12-26
 
 - Character select: each card now has the character itself standing whole - its class, hair, headgear, the colour of its clothes, its Peco, falcon or cart - as it is now, even one never played on this computer. There used to be a piece of a screenshot taken while you played, and in the 3D view it could show an empty place. The switch: Alt+O → «Interface» → «Login and characters» → «Character portraits» (off - the head alone).
