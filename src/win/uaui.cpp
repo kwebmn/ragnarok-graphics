@@ -2041,6 +2041,7 @@ json::Value check(const std::string& docName, bool all) {
             x.set("colours", std::string(c));
             x.set("contrast", std::round(double(w.contrast) * 100.0) / 100.0);
             if (w.cut) x.set("cut", true);
+            if (!w.seen) x.set("seen", false);  // 3.0.27-beta.84: scrolled out of its list's view
             list.push(x);
         }
         one.set(all && !docName.empty() ? "words" : "problems", list);

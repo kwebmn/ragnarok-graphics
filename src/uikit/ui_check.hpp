@@ -19,6 +19,7 @@ struct Word {
     unsigned colour = 0, ground = 0;   // as drawn over `world`, 0xRRGGBB
     float contrast = 0;                // WCAG's, 1-21
     bool cut = false;                  // wider than its box, the box clipping it
+    bool seen = true;                  // 3.0.27-beta.84: false - scrolled out of its list's view
 };
 // 3.0.24-beta.50 (the owner's «делай все», item 2; the audit 28.11: the light theme's icons white on white were not
 // caught): a picture's (img's) ink - the mean of its solid pixels; false for a picture of many colours (an item's, a
@@ -26,7 +27,7 @@ struct Word {
 using InkOf = std::function<bool(const std::string& src, unsigned& rgb)>;
 std::vector<Word> words(Rml::ElementDocument* doc, Rgbf world, const InkOf& inkOf = {});
 constexpr float kLeastContrast = 3.0f;
-// The words under kLeastContrast or cut (`world` the picture under the window - mid grey for the game's)
+// The words seen that are under kLeastContrast or cut (`world` the picture under the window - mid grey for the game's)
 std::vector<Word> problems(Rml::ElementDocument* doc, Rgbf world = Rgbf{0.45f, 0.45f, 0.45f},
                            const InkOf& inkOf = {});
 

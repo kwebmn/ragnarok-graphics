@@ -64,8 +64,23 @@ bool clipped(Rml::Element* e) {
     return false;
 }
 
-void walk(Rml::Element* e, Rgbf world, const std::vector<Painted>& painted, int& order, std::vector<Word>& out,
-          const InkOf& inkOf) {
+// 3.0.27-beta.84: what of the screen the boxes round an element let be seen - a list shows its rows in its own box
+struct View {
+    float x0 = -1e9f, y0 = -1e9f, x1 = 1e9f, y1 = 1e9f;
+    bool holds(Rml::Vector2f p) const { return p.x >= x0 && p.x < x1 && p.y >= y0 && p.y < y1; }
+};
+View within(View v, Rml::Element* e) {
+    const Rml::Style::ComputedValues& c = e->GetComputedValues();
+    if (c.overflow_x() == Rml::Style::Overflow::Visible && c.overflow_y() == Rml::Style::Overflow::Visible) return v;
+    const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Padding);
+    const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Padding);
+    return View{std::max(v.x0, at.x), std::max(v.y0, at.y), std::min(v.x1, at.x + size.x),
+                std::min(v.y1, at.y + size.y)};
+}
+
+void walk(Rml::Element* e, const View& around, Rgbf world, const std::vector<Painted>& painted, int& order,
+          std::vector<Word>& out, const InkOf& inkOf) {
+    const View view = within(around, e);
     for (int i = 0; i < e->GetNumChildren(true); ++i) {
         Rml::Element* c = e->GetChild(i);
         ++order;
@@ -84,6 +99,7 @@ void walk(Rml::Element* e, Rgbf world, const std::vector<Painted>& painted, int&
                 w.x = at.x, w.y = at.y, w.w = size.x, w.h = size.y;
                 w.colour = ink & 0xFFFFFF, w.ground = hex(g);
                 w.contrast = (std::max(l1, l2) + 0.05f) / (std::min(l1, l2) + 0.05f);
+                w.seen = view.holds(at + size * 0.5f);
                 out.push_back(std::move(w));
             }
         }
@@ -109,10 +125,11 @@ void walk(Rml::Element* e, Rgbf world, const std::vector<Painted>& painted, int&
             const Rml::Style::ComputedValues& v = e->GetComputedValues();
             w.cut = (clipped(e) && v.text_overflow() == Rml::Style::TextOverflow::Clip) ||
                     v.display() == Rml::Style::Display::Flex;
+            w.seen = around.holds(mid);
             out.push_back(std::move(w));
             continue;
         }
-        walk(c, world, painted, order, out, inkOf);
+        walk(c, view, world, painted, order, out, inkOf);
     }
 }
 
@@ -131,14 +148,14 @@ std::vector<Word> words(Rml::ElementDocument* doc, Rgbf world, const InkOf& inkO
     }
     paintedOf(doc, painted, order);
     order = 0;
-    walk(doc, world, painted, order, out, inkOf);
+    walk(doc, View{}, world, painted, order, out, inkOf);
     return out;
 }
 
 std::vector<Word> problems(Rml::ElementDocument* doc, Rgbf world, const InkOf& inkOf) {
     std::vector<Word> out;
     for (Word& w : words(doc, world, inkOf))
-        if (w.contrast < kLeastContrast || w.cut) out.push_back(std::move(w));
+        if (w.seen && (w.contrast < kLeastContrast || w.cut)) out.push_back(std::move(w));
     return out;
 }
 
