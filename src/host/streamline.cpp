@@ -15,6 +15,8 @@
 #include "sl_reflex.h"
 #pragma GCC diagnostic pop
 
+#include "core/thread_looks.hpp"
+#include "host/start_looks.hpp"
 #include "win/log.hpp"
 
 // Streamline's functions live in sl.interposer.dll, loaded when DLSS is asked for; the SDK's headers call them by
@@ -75,8 +77,9 @@ void logRepeating(uagfx::LogLevel level, const std::string& key, const std::stri
 }
 
 void slLog(sl::LogType type, const char* text) {
-    if (type == sl::LogType::eInfo) return;
     std::string line = text ? text : "";
+    uagfx::host::startlooks::said(uagfx::threadlooks::withoutStamps(line));  // 3.0.27-beta.71 (F174)
+    if (type == sl::LogType::eInfo) return;
     // Without frame generation its plugins are not asked for: Streamline says so as a warning at every start.
     if (line.find("since it is was not requested by the host") != std::string::npos) return;
     while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();

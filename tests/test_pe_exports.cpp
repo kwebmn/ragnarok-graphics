@@ -79,6 +79,21 @@ TEST(pe_exports_by_place_forwarders_left_out) {
     CHECK(pe::exportAt(e, 0x10ff) == nullptr);
 }
 
+TEST(pe_exports_of_a_64_bit_image) {
+    // 3.0.27-beta.71: the same directory, its place in the header 16 bytes on; the code's bounds are the 32-bit ones'
+    Image m = sample();
+    const uint32_t opt = 0x98;
+    m.u16(opt, 0x20B);  // PE32+
+    m.u32(opt + 92, 0), m.u32(opt + 96, 0), m.u32(opt + 100, 0);
+    m.u32(opt + 108, 16);
+    m.u32(opt + 112, 0x2000);
+    m.u32(opt + 116, 0x200);
+    const std::vector<pe::Export> e = pe::exportsOf(m.reader());
+    CHECK(e.size() == 2 && e[0].name == "ReadFile" && e[1].name == "Sleep" && e[1].rva == 0x1200);
+    uint32_t begin = 0, end = 0;
+    CHECK(!pe::codeOf(m.reader(), begin, end));
+}
+
 TEST(pe_code_by_its_executable_sections) {
     const Image m = sample();
     uint32_t begin = 0, end = 0;
