@@ -881,6 +881,7 @@ bool Context::drawOwnParts() {
         case partsturn::Parts::LoadingBar:
             if (partsK_ <= 0.0) break;  // no present yet
             uaui::begin(window, true, gameCodePage(config), partsK_, partsW_, partsH_, interfaceLook());
+            uaui::anew();  // 3.0.27-beta.80 (F191): the bar alone, not a panel's size corner under the pointer
             loadingbarwin::frame(interfaceConfig().loadingBar, partsK_, partsW_, partsH_);
             uaui::end();
             uaui::draw(record, *renderer, uaui::Layer::Top);

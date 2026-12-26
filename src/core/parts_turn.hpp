@@ -36,4 +36,19 @@ private:
     Where laid_;
 };
 
+// 3.0.27-beta.80 (F191): which of uaUI's documents a frame of it has - the ones asked for since the last frame's end.
+// The corners one sizes a part or a window by are asked for after it (where the parts stand is known by then): they
+// are the next frame's, and stood over a map's loading picture - a frame of its own, made between the two. Such a
+// frame begins anew: what was asked for before it is not in it.
+class Asked {
+public:
+    unsigned now() const { return now_; }                       // what a document asked for now keeps
+    bool here(unsigned asked) const { return asked == now_; }  // whether one asked for then is in this frame
+    void end() { ++now_; }                                      // the frame's end
+    void anew() { ++now_; }                                     // a frame of its own begins
+
+private:
+    unsigned now_ = 1;
+};
+
 }  // namespace uagfx::partsturn

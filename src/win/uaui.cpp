@@ -33,6 +33,7 @@
 #include "core/ui_motion.hpp"
 #include <map>
 #include "core/layout.hpp"
+#include "core/parts_turn.hpp"
 #include "core/window_panel.hpp"
 #include "uikit/applying.hpp"
 #include "uikit/doc_sources.hpp"
@@ -181,7 +182,7 @@ struct State {
     // 3.0.18-beta.38: the world's documents (z-index 1: the bars over the monsters, the plates) before the parts'
     // (3) - the batches up to `worldSplit` (the marker's at z-index 2) drawn where the world's overlays are
     size_t worldSplit = 0;
-    unsigned frameNo = 1;  // 3.0.18-beta.40: begin()'s count - a document not asked to show in one hidden at its end
+    partsturn::Asked asked;  // 3.0.18-beta.40: a document not asked to show in a frame is hidden at its end
     bool worldSeen = false;
     Rml::ElementDocument* worldMarker = nullptr;
     bool clipOn = false;
@@ -1753,7 +1754,7 @@ void Doc::lookAtFile() {
 }
 
 void Doc::show(bool on) {
-    if (on) wantedAt = state().frameNo;  // 3.0.18-beta.40: asked for this frame
+    if (on) wantedAt = state().asked.now();  // 3.0.18-beta.40: asked for this frame
     if (!doc_ || on == shown_) return;
     shown_ = on;
     if (on) {
@@ -2099,13 +2100,15 @@ json::Value describe() {
     return out;
 }
 
+void anew() { state().asked.anew(); }
+
 void end() {
     State& s = state();
     // 3.0.18-beta.40: a document its part did not ask to show this frame (the part no longer runs: «Продовжити» after
     // the way in, a window's part gone quiet) - hidden, never left on the screen
     for (Doc* d : s.docs)
-        if (d->shown() && d->wantedAt != s.frameNo) d->show(false);
-    ++s.frameNo;
+        if (d->shown() && !s.asked.here(d->wantedAt)) d->show(false);
+    s.asked.end();
     if (!readyAnywhere()) return;
     // 3.0.18-beta.48 (R-QTH95E: «Довідник» with letters missing - the atlas full at 4K): a full atlas starts again -
     // every face's letters let go, the words made anew with the letters in sight now
