@@ -40,6 +40,7 @@ std::string skipReason(const std::string& k) {
     if (startsWith(k, "report.")) return "the reports sent to the developers";
     if (k == "stats.send") return "the statistics sent to the site";
     if (k == "debug.log") return "the log the check reads";
+    if (k == "utility.language") return "the words the check reads";
     return "";
 }
 

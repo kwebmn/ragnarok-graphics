@@ -112,7 +112,8 @@ const std::vector<Tool>& table() {
         {"setting",
          "One line of uaro-graphics.ini, applied live: `key` section.name, `value` its text. E.g. effects.clock = "
          "auto|server|dawn|morning|day|sunset|night|deep_night; effects.weather_kind = auto|clear|rain|snow|leaves|"
-         "sand; effects.season = auto|spring|summer|autumn|winter; frames.fps_counter = 0|1.",
+         "sand; effects.season = auto|spring|summer|autumn|winter; frames.fps_counter = 0|1; utility.language = "
+         "auto|en|uk|ru (the windows' words).",
          R"({"type":"object","properties":{"key":{"type":"string","pattern":"^[a-z0-9_]+\\.[a-z0-9_]+$"},)"
          R"("value":{"type":"string","maxLength":200}},"required":["key","value"]})"},
         // 3.0.22-beta.33 (the owner: «сделай» - stage 2): the cinema camera and the time running fast

@@ -84,7 +84,11 @@ TEST(mcp_settings_list) {
         if (s.has("next")) CHECK(s["value"].asString() == "quality" && s["next"].asString() == "off");
     }
     const json::Value every = mcpgame::settings(c, "", settings::Lang::Uk);
-    CHECK(every.items().size() == settings::iniSettings().size());
+    CHECK(every.items().size() == settings::iniSettings().size() + 1);  // and the words' language (3.0.27-beta.84)
+    const json::Value words = mcpgame::settings(c, "utility.", settings::Lang::Uk);
+    CHECK_EQ(words.items().size(), size_t(1));
+    CHECK(words.items()[0]["value"].asString() == "auto" && words.items()[0]["values"].items().size() == 4);
+    CHECK(words.items()[0]["live"].asBool() && words.items()[0].has("skip"));
     bool slider = false;
     for (const json::Value& s : every.items())
         if (s["kind"].asString() == "slider") slider = s.has("min") && s.has("max");

@@ -112,3 +112,25 @@ TEST(setting_change_every_setting_shows_what_the_file_says) {
     CHECK_EQ(wrong, 0);
     CHECK(looked > 900 && waiting > 200);
 }
+
+// 3.0.27-beta.84 (F201: the windows looked at in three languages, each switch by hand on the login window's strip): the
+// words' language, no row of Alt+O, by the MCP's `setting` too
+TEST(setting_change_the_language_of_the_words) {
+    Config c;
+    c.language = "en";
+    std::vector<settings::IniEdit> e;
+    CHECK(sc::edits(c, 1, "utility.language", "en", e) == sc::Outcome::Same);
+    CHECK(sc::edits(c, 1, "utility.language", "de", e) == sc::Outcome::Invalid);
+    CHECK(sc::edits(c, 1, "utility.language", "", e) == sc::Outcome::Invalid);
+    CHECK(e.empty());
+    CHECK(sc::edits(c, 1, "utility.language", "uk", e) == sc::Outcome::Edits);
+    CHECK_EQ(e.size(), size_t(1));
+    CHECK(!e.empty() && e[0].section == "utility" && e[0].key == "language" && e[0].value == "uk");
+    // Windows' own, as with no such line
+    e.clear();
+    CHECK(sc::edits(c, 1, "utility.language", "auto", e) == sc::Outcome::Edits);
+    CHECK(!e.empty() && e[0].value == "auto");
+    c.language = "";
+    CHECK(sc::edits(c, 1, "utility.language", "auto", e) == sc::Outcome::Same);
+    CHECK(sc::edits(c, 1, "utility.seen", "3.0.27", e) == sc::Outcome::Unknown);  // the rest of the section is ours
+}

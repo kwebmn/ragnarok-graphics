@@ -18,6 +18,12 @@ bool waits(const Config& c, const std::string& key) { return c.written && waitsF
 
 Outcome edits(const Config& c, int cardLevel, const std::string& key, const std::string& token,
               std::vector<settings::IniEdit>& out) {
+    if (key == "utility.language") {  // 3.0.27-beta.84: no row of Alt+O (the login window's strip) - the MCP's looks
+        if (token != "auto" && token != "en" && token != "uk" && token != "ru") return Outcome::Invalid;
+        if ((c.language.empty() ? "auto" : c.language) == token) return Outcome::Same;
+        out.push_back({"utility", "language", token});
+        return Outcome::Edits;
+    }
     const settings::IniSetting* s = settings::findSetting(key);
     if (!s) return Outcome::Unknown;
     if (!settings::validToken(*s, token)) return Outcome::Invalid;
