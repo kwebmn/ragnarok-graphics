@@ -654,3 +654,25 @@ TEST(catalogue_trials_verdicts_15_12) {
         CHECK(settings::findSetting(k) == nullptr);
     }
 }
+
+// 3.0.27-beta.77 (F185): what a map's own ground and its neighbours are read for acts at once (core/map_wishes) -
+// neither the window's line under a setting nor its hint puts the change off to the next map
+TEST(catalogue_the_ground_and_the_neighbours_act_at_once) {
+    for (const char* key : {"view3d.near_maps", "view3d.ease_seams", "view3d.real_towns", "view3d.seams_by_portals",
+                            "view3d.far_maps", "view3d.world_sea", "view3d.far_textures", "view3d.room_walls"}) {
+        const catalogue::Row* row = catalogue::find(key);
+        const IniSetting* setting = findSetting(key);
+        CHECK(row && setting);
+        if (!row || !setting) continue;
+        CHECK(!row->nextMap);
+        CHECK(appliesNow(key));
+        for (Lang l : {Lang::En, Lang::Uk, Lang::Ru}) {
+            const std::string hint = tr(l, setting->hint);
+            bool later = false;
+            for (const char* words : {"from the next map", "з наступної карти", "со следующей карты"})
+                later = later || hint.find(words) != std::string::npos;
+            if (later) std::printf("    %s puts it off: %s\n", key, hint.c_str());
+            CHECK(!hint.empty() && !later);
+        }
+    }
+}

@@ -1636,9 +1636,9 @@ struct Renderer::Impl {
             ownOffSince = GetTickCount64();
         } else if (GetTickCount64() - ownOffSince > 10000) {
             if (ownState.serial) dropOwnGround();
-            mapWorld.setWallsWanted(false);
-            mapWorld.setNearRing(false);
-            mapWorld.setOwnGround(false);
+            MapWorld::Settings none = mapWorld.settings();
+            none.ownGround = none.walls = none.nearRing = false;
+            mapWorld.setSettings(none);
         }
         expectNextMap();      // 3.0.27-beta.69
         waterCopied = false;  // 0.19: its water copies what is under it anew
