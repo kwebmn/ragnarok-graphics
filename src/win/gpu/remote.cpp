@@ -531,11 +531,19 @@ void Remote::execute(const FrameRecord& record) {
     sendTotal_ += b.QuadPart - a.QuadPart;
 }
 
-void Remote::bridgeTimes(double& sendMs, double& waitMs) const {
+BridgeTimes Remote::bridgeTimes() const {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
-    sendMs = double(sendTotal_) * 1000.0 / double(f.QuadPart);
-    waitMs = double(waitTotal_) * 1000.0 / double(f.QuadPart);
+    const double ms = 1000.0 / double(f.QuadPart);
+    const win::bridge::Channel::Sent& s = channel_.sent();
+    BridgeTimes t;
+    t.sentMs = double(sendTotal_) * ms;
+    t.shownMs = double(waitTotal_) * ms;
+    t.roomMs = double(s.waitedTicks) * ms;
+    t.megabytes = double(s.bytes) / 1048576.0;
+    t.full = s.full;
+    t.woken = s.woken;
+    return t;
 }
 
 // 2.1.1: every 30 s, where the game's thread spent a frame in the bridge - writing and sending its draws, waiting for

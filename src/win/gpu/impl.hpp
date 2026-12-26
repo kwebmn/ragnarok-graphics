@@ -54,6 +54,7 @@
 #include "core/weather3d.hpp"
 #include "core/wind.hpp"
 #include "core/living.hpp"
+#include "core/load_parts.hpp"
 #include "core/log_once.hpp"
 #include "core/retry_timer.hpp"
 #include "core/map_objects.hpp"
@@ -168,8 +169,8 @@ constexpr UINT kRtvSmall = kRtvWaterSky + 1;  // 3.0.27-beta.72: the ground and 
 constexpr UINT kRtvCount = kRtvSmall + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
-constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
 constexpr UINT kDsvSmall = 2;   // 3.0.27-beta.72: the smaller world's
+constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
 constexpr UINT kDsvShadow = 4;  // 3.0.16-beta.16: the torches' and lamps' shadows' atlas (torch_shadows.cpp)
 constexpr UINT kDsvSun = 5;     // 3.0.20-beta.50: the 3D view's real shadows' map (sun_shadows.cpp)
 
@@ -821,6 +822,7 @@ struct Renderer::Impl {
     ID3DBlob* lavaPs = nullptr;     // 0.31: a cell of lava (draw.cpp), with the glow's second target
     ID3DBlob* lavaGlowPs = nullptr;
     std::string mapName;                    // the map the game shows (setMap)
+    loadparts::Load mapLoad;                // 3.0.27-beta.72 (F176): what its load's time goes to, for the log
     trees::Season mapSeason = trees::Season::Green;  // 1.7: its trees' (core/trees.hpp)
     seasons::Look mapYear;  // 1.20: the year on its ground (core/seasons.hpp); 3.0.22-beta.24: as shown now
     // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 3): the year the map goes to - shown little by little
@@ -1089,6 +1091,21 @@ struct Renderer::Impl {
         }
     };
 
+    // 3.0.27-beta.72 (F176): a stretch of a map's load noted by its kind; between the loads nothing is asked
+    struct LoadNote {
+        loadparts::Load* const load;
+        const loadparts::Note kind;
+        const uint32_t count;
+        LARGE_INTEGER from{};
+        LoadNote(loadparts::Load& of, loadparts::Note k, size_t n = 1)
+            : load(of.going() ? &of : nullptr), kind(k), count(uint32_t(n)) {
+            if (load) QueryPerformanceCounter(&from);
+        }
+        ~LoadNote();
+        LoadNote(const LoadNote&) = delete;
+        LoadNote& operator=(const LoadNote&) = delete;
+    };
+
     // Geometry of the record being executed, copied into the upload buffer once per execute().
     D3D12_GPU_VIRTUAL_ADDRESS vertexBase = 0;
     D3D12_GPU_VIRTUAL_ADDRESS indexBase = 0;
@@ -1143,23 +1160,6 @@ struct Renderer::Impl {
     void upload(const FrameRecord& rec, const UploadCmd& u);
     void writeTarget(const FrameRecord& rec, const WriteTargetCmd& w);
     void bindTarget() { bindPass(kPassTarget); }
-    void bindPass(int p);
-    void placeSamples(bool center);  // stage 4 review: at the centre for the interface, the card's default else
-    void destroy();
-    // pipeline.cpp
-    bool createPipelines(std::string& error);
-    ID3D12PipelineState* presentPipelineFor(UINT n);  // made the first time a target of n samples needs it
-    // aniso: the anisotropy of the pair's samplers, 0 for interface draws and copies (stage 4).
-    D3D12_GPU_DESCRIPTOR_HANDLE samplerTable(const StageSetup& s0, const StageSetup& s1, int aniso, float bias = 0.0f);
-    // 2.2.4: the mip bias of the world's textures now - under DLSS lower, for the picture's pixels (upscaleMipBias)
-    float worldMipBias() const { return upscale ? upscaleMipBias(worldScale, scale) : 0.0f; }
-    D3D12_GPU_DESCRIPTOR_HANDLE textureTable(UINT srv0, UINT srv1);
-    // Before samplerTable and textureTable (and sceneTable: `descriptors` 5); false: lost.
-    // 2.5: fromDraw - the game's draw itself: the draws gathered so far stay gathered (any other caller records a
-    // pass: they go first)
-    bool makeRoom(const StageSetup& s0, const StageSetup& s1, int aniso, UINT descriptors = 2, float bias = 0.0f,
-                  bool fromDraw = false);
-    // 0.19, kRootScene; 3.0.20-beta.11: t6 - the game's still models' faces for model_vs (t2 when none)
     // 3.0.27-beta.72 (small_world.cpp; core/small_world): the map's ground and houses drawn at a share of the picture's
     // size and laid into it with their depth before the world's first blended draw
     double worldShare = 1.0;   // the share asked for (Renderer::setWorldScale); 1: whole
@@ -1182,6 +1182,23 @@ struct Renderer::Impl {
     bool drawnSmall();
     bool liftSmallWorld();
     void releaseSmallWorld();
+    void bindPass(int p);
+    void placeSamples(bool center);  // stage 4 review: at the centre for the interface, the card's default else
+    void destroy();
+    // pipeline.cpp
+    bool createPipelines(std::string& error);
+    ID3D12PipelineState* presentPipelineFor(UINT n);  // made the first time a target of n samples needs it
+    // aniso: the anisotropy of the pair's samplers, 0 for interface draws and copies (stage 4).
+    D3D12_GPU_DESCRIPTOR_HANDLE samplerTable(const StageSetup& s0, const StageSetup& s1, int aniso, float bias = 0.0f);
+    // 2.2.4: the mip bias of the world's textures now - under DLSS lower, for the picture's pixels (upscaleMipBias)
+    float worldMipBias() const { return upscale ? upscaleMipBias(worldScale, scale) : 0.0f; }
+    D3D12_GPU_DESCRIPTOR_HANDLE textureTable(UINT srv0, UINT srv1);
+    // Before samplerTable and textureTable (and sceneTable: `descriptors` 5); false: lost.
+    // 2.5: fromDraw - the game's draw itself: the draws gathered so far stay gathered (any other caller records a
+    // pass: they go first)
+    bool makeRoom(const StageSetup& s0, const StageSetup& s1, int aniso, UINT descriptors = 2, float bias = 0.0f,
+                  bool fromDraw = false);
+    // 0.19, kRootScene; 3.0.20-beta.11: t6 - the game's still models' faces for model_vs (t2 when none)
     D3D12_GPU_DESCRIPTOR_HANDLE sceneTable(UINT t2, UINT t3, UINT t4, UINT t5 = kNoSrv, UINT t6 = kNoSrv);
     // 3.0.5-beta.3: `keyOut` - the pipeline's key (the state's own draw shader is chosen by it, variantPipeline)
     ID3D12PipelineState* pipelineFor(const DrawSetup& s, uint32_t fvf, bool coverage, bool toLayer = false,
@@ -1560,6 +1577,7 @@ struct Renderer::Impl {
     void newPicture() {
         ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
         ownState.decided = ownState.frame = ownState.drawn = ownState.likeTaken = false;  // 3.0.4-beta.10
+        smallMay = smallOpen = false;  // 3.0.27-beta.72
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
         ownState.oneSea = false;  // 3.0.24-beta.129
         gameAloneDrawn = gameLikeTaken = false;  // 3.0.20-beta.9
@@ -1577,7 +1595,6 @@ struct Renderer::Impl {
         // off for 10 s (the switch) - its textures and the map's own ground let go; for less (Pause, to compare) kept
         // 3.0.22-beta.30 (the owner's video session: the sky black a moment after Pause): Pause's however long
         // 3.0.23-beta.6 (R-NCQWGU: the walls alone dropped each picture and made again of pictures let go - grey, 0
-        smallMay = smallOpen = false;  // 3.0.27-beta.72
         // of 4 textures): kept while the 3D view wants the room walls; let go 10 s after, read again at its return
         // 3.0.24-beta.62: and while the near ring alone is wanted (the 3D view outdoors) - the map's pictures went up
         // once; its reads stop 10 s after it is not

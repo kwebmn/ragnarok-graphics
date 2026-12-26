@@ -2105,7 +2105,7 @@ void Context::watchMapLoad(const std::string& map, bool world, bool picture) {
     if (event == Event::Began) {
         loadPictures_ = loadShown_ = loadGameFrames_ = 0;
         loadShownMs_ = 0.0;
-        renderer->bridgeTimes(loadSent_, loadWaited_);
+        loadBridge_ = renderer->bridgeTimes();
         loadInflatedKnown_ = inflatedSoFar(loadInflated_);
         pickCounts(loadPicks_, loadChecked_, loadTheirsMs_);
         Profiler::get().open(GetCurrentThreadId());
@@ -2127,14 +2127,16 @@ void Context::watchMapLoad(const std::string& map, bool world, bool picture) {
                       "%u game frames meanwhile",
                       mapLoad_.loadMs() / 1000.0, before, loadPictures_, loadShown_, loadGameFrames_);
         std::vector<std::string> more;
-        char line[240];
+        char line[320];
         if (renderer->remote()) {
-            double sent = 0.0, waited = 0.0;
-            renderer->bridgeTimes(sent, waited);
+            const gpu::BridgeTimes now = renderer->bridgeTimes(), &was = loadBridge_;
             std::snprintf(line, sizeof line,
                           "%s: the bridge - %.2f s the frames' draws written and sent, %.2f s waiting for the 64-bit "
-                          "renderer's presents",
-                          prefix.c_str(), (sent - loadSent_) / 1000.0, (waited - loadWaited_) / 1000.0);
+                          "renderer's presents; %.1f MB sent in all, %u messages found it full - %.2f s till there was "
+                          "room (woken %u times)",
+                          prefix.c_str(), (now.sentMs - was.sentMs) / 1000.0, (now.shownMs - was.shownMs) / 1000.0,
+                          now.megabytes - was.megabytes, now.full - was.full, (now.roomMs - was.roomMs) / 1000.0,
+                          now.woken - was.woken);
             more.push_back(line);
         }
         uint32_t inflated[3] = {};

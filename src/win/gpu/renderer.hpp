@@ -12,6 +12,7 @@
 #include "core/game_models.hpp"
 #include "core/gpu_timing.hpp"
 #include "core/image.hpp"
+#include "core/load_parts.hpp"
 #include "core/start_screen.hpp"
 
 struct ID3D12Device;
@@ -49,6 +50,15 @@ struct BridgeOptions {
     bool mergeDraws = true;
     bool shaderVariants = true;  // 2.5.16: [debug] shader_variants
     bool recordScene = false;    // 3.0.17-beta.7: [debug] record_scene (core/scene_record.hpp)
+};
+
+// 3.0.2-beta.12: the game's thread in the bridge to uaro-render64.exe since the start (nothing without one)
+struct BridgeTimes {
+    double sentMs = 0.0;     // its frames' draws written and sent
+    double shownMs = 0.0;    // its waits for the presents
+    double roomMs = 0.0;     // 3.0.27-beta.72 (F176): its waits for room in the bridge - most of them inside sentMs
+    double megabytes = 0.0;  // all it sent
+    uint32_t full = 0, woken = 0;  // the messages that found no room, how often it looked again
 };
 
 struct PresentOptions {
@@ -173,9 +183,7 @@ public:
     bool effectCosts(effect_costs::Costs& out) const;
     // 2.2.1: the card's work a frame, the last half second (every renderer that times it); false: not measured
     bool gpuTiming(GpuTiming& out) const;
-    // 3.0.2-beta.12: the game's thread in the bridge to uaro-render64.exe so far - its frames' draws written and
-    // sent, its waits for the presents (ms); 0 and 0 without it
-    void bridgeTimes(double& sendMs, double& waitMs) const;
+    BridgeTimes bridgeTimes() const;  // 3.0.2-beta.12: the game's thread in the bridge so far; nothing without it
     // 3.0.19-beta.42 (core/ground_thin): the driver - the renderer process drew its own ground in place of the game's
     // lately (only there: Direct3D 12 through the bridge); the renderer process - it did in the last picture
     bool ownGroundLately() const;
@@ -216,6 +224,9 @@ public:
     // before the next of it
     bool idleWork() const;
     int idle();
+    // 3.0.27-beta.72 (F176): uaro-render64.exe's thread after each thing it did while a map loads (core/load_parts):
+    // the map's first picture shown, the load's line goes into the log
+    void loadStep(loadparts::Part part);
     // 0.25: the game's folder - its data and DATA.INI (the driver's own renderer; uaro-render64.exe has it at start).
     void setGameDir(const std::string& dir);
     // 3.0.25-beta.3 (the trodden paths, [effects] trodden_paths / trodden_grass): the map's warps' cells (x east, y
