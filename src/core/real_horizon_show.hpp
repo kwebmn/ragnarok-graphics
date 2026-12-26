@@ -20,7 +20,9 @@ struct Show {
     void start(int width, int height, const std::string& askKey);  // a new strip taken: the old one hidden
     // The rows to send this frame - `rowsAFrame` at most, of one layer; false: none going up
     bool next(int rowsAFrame, int& layer, int& row0, int& rows) const;
-    void advance(int rows, uint64_t now);  // those rows sent; the last of them: shown from `now`
+    // those rows sent; the last of them: shown from `now` - `unseen` (3.0.27-beta.71: none of the map's pictures seen
+    // yet) whole at once
+    void advance(int rows, uint64_t now, bool unseen = false);
     float fade(const std::string& askNow, uint64_t now) const;  // 0: not shown
 };
 

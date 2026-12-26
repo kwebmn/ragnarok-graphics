@@ -746,6 +746,10 @@ struct Renderer::Impl {
     bool horizonShown = false, horizonFailed = false;
     float horizonFade = 0.0f;
     void horizonFrame();  // the sky's fill pass, first: the strip asked, taken, its next rows up; whether shown now
+    bool askHorizon(std::string& key);
+    bool takeHorizon();
+    void showHorizon(const std::string& key);
+    bool horizonLoads = false;  // 3.0.27-beta.71: asked for while the map loads, not all of it up yet (idle)
     bool horizonTextures(int w, int h);
     bool horizonUploadRows();  // false: no room in the frame's upload buffer (the next frame)
     UINT shaftsSrv = 0;
@@ -1544,7 +1548,8 @@ struct Renderer::Impl {
         // of 4 textures): kept while the 3D view wants the room walls; let go 10 s after, read again at its return
         // 3.0.24-beta.62: and while the near ring alone is wanted (the 3D view outdoors) - the map's pictures went up
         // once; its reads stop 10 s after it is not
-        if (effects.ownGround || effects.held || ownWallsWanted() || nearOnlyWanted()) {
+        // 3.0.27-beta.71: by the settings and the view alone - a load's pictures have no camera, however long it is
+        if (effects.held || ownAnySet()) {
             ownOffSince = 0;
         } else if (!ownOffSince) {
             ownOffSince = GetTickCount64();
@@ -2057,18 +2062,26 @@ struct Renderer::Impl {
     bool softLand = false;  // 3.0.27-beta.46: draw() draws the land's soft pictures (terrain::kSoft)
     uint8_t ownWater = 0;  // 3.0.4-beta.20: the own far water's draws - 1 water, 2 lava - drawn as the game's own are
     ULONGLONG ownOffSince = 0;  // when it was turned off (GetTickCount64); 0 on
-    bool ownGroundWanted() const { return effects.ownGround && viewToWorldValid && gameWidth > 0 && gameHeight > 0; }
+    // 3.0.27-beta.71 (F176): wanted by the settings and the view (Set) - drawn (Wanted) in a picture whose camera is
+    // known: a loading one has none, the next map's world is taken and goes up there all the same
+    bool viewKnown() const { return viewToWorldValid && gameWidth > 0 && gameHeight > 0; }
+    bool ownGroundWanted() const { return effects.ownGround && viewKnown(); }
     // 3.0.23-beta.6 (the owner: «1, делай стены»): «Своя земля» off - the 3D view's room walls drawn by it all the same
-    bool ownWallsWanted() const;
+    bool ownWallsSet() const;
+    bool ownWallsWanted() const { return ownWallsSet() && viewKnown(); }
     // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, the 3D view outdoors - its ground read for the near ring
-    bool nearOnlyWanted() const;
-    bool ownAnyWanted() const { return ownGroundWanted() || ownWallsWanted() || nearOnlyWanted(); }
+    bool nearOnlySet() const;
+    bool nearOnlyWanted() const { return nearOnlySet() && viewKnown(); }
+    bool ownAnySet() const { return effects.ownGround || ownWallsSet() || nearOnlySet(); }
+    bool ownAnyWanted() const { return ownAnySet() && viewKnown(); }
+    bool ownSet(const OwnGround& g) const;  // this one, read whole, for its walls or for its ring alone
     uint32_t ownTexture(int width, int height, int levels, ID3D12Resource* made = nullptr);
     // 3.0.27-beta.70 (F173): a texture of the map's world in a heap of the card's memory after the one before it
     // (core/heap_row); null: none there - its memory its own, as the game's textures have it
     ID3D12Resource* worldTexture(const OwnGround& g, const OwnGround::Picture& p);
     std::vector<ID3D12Heap*> ownHeaps, dyingHeaps;  // the present world's; let go with its textures (retireDying)
     void dropOwnGround();
+    void takeOwnGround(const OwnGround& g);  // the one read last in its place, none of it on the card yet
     bool prepareOwnGround();  // its textures made and put up, a few a frame; true: drawn this picture
     // 3.0.27-beta.69: them and its vertices, a picture's share (core/put_up); .70: `pause` - a pause's of the map's
     // load, `inList` pieces in the list already
