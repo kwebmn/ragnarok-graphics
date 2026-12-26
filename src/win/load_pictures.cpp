@@ -3,9 +3,9 @@
 #include <windows.h>
 
 #include <cstdint>
-#include <cstring>
 
 #include "win/context.hpp"
+#include "win/exe_call.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::win {
@@ -20,12 +20,7 @@ using EmptyFn = void(__attribute__((thiscall)) *)(uint32_t renderer);
 constexpr uint32_t kDrawCall = 0x4EAD24, kSceneCall = 0x4EAD2F, kEmpty = 0x40E220;
 
 // The loop's bytes round the two calls in the build this knows
-struct Known {
-    uint32_t at;
-    const char* bytes;
-    size_t size;
-};
-const Known kKnown[] = {
+const ExeBytes kKnown[] = {
     {0x4EACFD, "\x3B\xC8\x74\x49", 4},                          // cmp ecx, eax; je: the same per cent
     {0x4EAD1F, "\xB9\xD8\x7E\x72\x00\xE8", 6},                   // mov ecx, the manager; call (whoever has it now)
     {0x4EAD29, "\x8B\x0D\xD8\xE3\x6E\x00\xE8\x9C\x2B\xF2\xFF", 11},  // mov ecx, the renderer; call 0x40D8D0
@@ -49,42 +44,21 @@ bool __attribute__((thiscall)) loadingScene(uint32_t renderer) {
     return false;
 }
 
-uint32_t targetOf(uint32_t call) {
-    int32_t by = 0;
-    std::memcpy(&by, reinterpret_cast<const void*>(uintptr_t(call + 1)), sizeof by);
-    return call + 5 + uint32_t(by);
-}
-
-bool sendCall(uint32_t call, const void* to) {
-    auto* at = reinterpret_cast<uint8_t*>(uintptr_t(call + 1));
-    DWORD old = 0, unused = 0;
-    if (!VirtualProtect(at, 4, PAGE_EXECUTE_READWRITE, &old)) return false;
-    const int32_t by = int32_t(reinterpret_cast<uintptr_t>(to) - (uintptr_t(call) + 5));
-    std::memcpy(at, &by, sizeof by);
-    VirtualProtect(at, 4, old, &unused);
-    FlushInstructionCache(GetCurrentProcess(), at, 4);
-    return true;
-}
-
 }  // namespace
 
 bool installLoadPictures() {
     static int done = -1;  // once: 1 hooked, 0 not
     if (done >= 0) return done == 1;
     done = 0;
-    for (const Known& k : kKnown) {
-        uint8_t bytes[16] = {};
-        SIZE_T got = 0;
-        if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(uintptr_t(k.at)), bytes, k.size,
-                               &got) ||
-            got != k.size || std::memcmp(bytes, k.bytes, k.size) != 0) {
+    for (const ExeBytes& k : kKnown) {
+        if (!exeHas(k)) {
             LOG_INFO("loading pictures: the game's code is not where this build of uaRO.exe has it (0x%X) - one drawn "
                      "for each per cent, as before", k.at);
             return false;
         }
     }
-    g_draw = reinterpret_cast<DrawFn>(uintptr_t(targetOf(kDrawCall)));
-    g_scene = reinterpret_cast<SceneFn>(uintptr_t(targetOf(kSceneCall)));
+    g_draw = reinterpret_cast<DrawFn>(uintptr_t(callTarget(kDrawCall)));
+    g_scene = reinterpret_cast<SceneFn>(uintptr_t(callTarget(kSceneCall)));
     // the scene first: with it alone each is drawn as before (g_drawn)
     if (!sendCall(kSceneCall, reinterpret_cast<const void*>(&loadingScene)) ||
         !sendCall(kDrawCall, reinterpret_cast<const void*>(&loadingDraw))) {
