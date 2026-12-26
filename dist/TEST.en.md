@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.72 — what's new · 2026-12-26
+
+- Weak graphics cards: the super-light mode draws the map's ground and houses at half the picture's size with Direct3D 12 too, which most computers use (it promised that, but did it with Direct3D 11 alone). The characters, the monsters and the windows stay as sharp as before.
+- Started in the super-light mode, the game no longer opens the pack of AI pictures: with Direct3D 12 it was read though none of it was shown.
+- 3D view: the surroundings of a map entered through a portal still come up to half a second after the map itself, not with its first pictures as the last beta's notes said. The log now tells what the renderer does while a map loads and how long the game waits for it: the cause is being looked for with that.
+
 # uaRO Graphics 3.0.27-beta.71 — what's new · 2026-12-26
 
 - 3D view: when you walk through a portal, the next map's surroundings and the painted horizon stand there from the first pictures. The beta before was to put them up during the map's load already, but that part of it did not work.
