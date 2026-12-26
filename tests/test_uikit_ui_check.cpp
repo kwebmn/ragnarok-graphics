@@ -141,3 +141,33 @@ img { display: block; width: 18px; height: 18px; }
     CHECK(uikit::uicheck::problems(doc).empty());  // no inkOf: the words alone, as before
     rmlhost::close(doc);
 }
+
+// 3.0.27-beta.84 (F201: the reference's rows under its window's edge told as faint - the world's grey was taken for
+// their ground): a word scrolled out of its list's view is not on the screen - no problem; scrolled in, it is one
+TEST(uikit_ui_check_words_scrolled_out_are_not_seen) {
+    const char* rml = R"RML(<rml><head><style>
+body { width: 400px; height: 100px; background-color: #14181f; font-family: Plex; font-size: 14px; color: #eceff5; }
+.list { display: block; height: 60px; overflow-y: auto; }
+.row { display: block; height: 30px; }
+.dim { color: #14181f; }
+scrollbarvertical { width: 6px; }
+</style></head><body><div id="list" class="list"><div class="row">One</div><div class="row">Two</div>
+<div class="row">Three</div><div class="row">Four</div><div class="row">Five</div><div class="row dim">Six</div></div>
+</body></rml>)RML";
+    std::string error;
+    Rml::ElementDocument* doc = rmlhost::load(rml, nullptr, 0, 0, &error);
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    rmlhost::update();
+    CHECK(uikit::uicheck::problems(doc).empty());
+    int seen = 0;
+    for (const uikit::uicheck::Word& w : uikit::uicheck::words(doc, uikit::uicheck::Rgbf{0.45f, 0.45f, 0.45f}))
+        seen += w.seen;
+    CHECK_EQ(seen, 2);  // every word still told, two of six on the screen
+    doc->GetElementById("list")->SetScrollTop(120);
+    rmlhost::update();
+    const std::vector<uikit::uicheck::Word> bad = uikit::uicheck::problems(doc);
+    CHECK_EQ(bad.size(), size_t(1));
+    if (bad.size() == 1) CHECK_EQ(bad[0].text, std::string("Six"));
+    rmlhost::close(doc);
+}
