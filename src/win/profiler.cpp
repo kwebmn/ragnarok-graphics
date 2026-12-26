@@ -303,7 +303,17 @@ void Profiler::run(DWORD gameThread, bool on) {
 }
 
 void Profiler::open(DWORD gameThread) {
-    if (start(gameThread) && InterlockedCompareExchange(&window_, kOpen, kShut) == kShut) SetEvent(wake_);
+    if (!start(gameThread)) return;
+    InterlockedExchange(&leaving_, 0);
+    if (InterlockedCompareExchange(&window_, kOpen, kShut) == kShut) SetEvent(wake_);
+}
+
+// (the last load's lines still being written: this way out not sampled, the load after it as ever)
+void Profiler::leaving(DWORD gameThread) {
+    if (!start(gameThread) || window_ != kShut) return;
+    InterlockedExchange(&leaving_, 1);
+    InterlockedExchange(&window_, kOpen);
+    SetEvent(wake_);
 }
 
 // Only the game's thread opens and closes the window (the sampling thread shuts it after its report): open here
@@ -365,6 +375,7 @@ void Profiler::sampleLoop() {
     Modules mods;
     profile::Tally tally;   // [debug] profile's, every 10 s
     profile::Tally window;  // 3.0.2-beta.12: a map's loading
+    profile::Tally before;  // 3.0.27-beta.75: from the old map's exit to the loading picture
     profile::Tally still;   // 3.0.11-beta.94: a stall of the game's thread
     stallwatch::Watch stall;
     std::string stillHow;  // the game at the stall's start
@@ -389,8 +400,12 @@ void Profiler::sampleLoop() {
                 if (!window.samples()) say(prefix, head + "; the game's thread not sampled", {});
                 for (const std::string& line : window.report(prefix, head + sampled)) LOG_INFO("%s", line.c_str());
                 for (const std::string& line : more) LOG_INFO("%s", line.c_str());
+                std::snprintf(sampled, sizeof sampled, "the game's thread sampled %zu times", before.samples());
+                for (const std::string& line : before.report(prefix + ", before its loading picture", sampled, 8))
+                    LOG_INFO("%s", line.c_str());
             }
             window.report(1.0);  // what is left: dropped
+            before.report(1.0);
             windowLive = false;
             InterlockedExchange(&window_, kShut);
             continue;
@@ -409,8 +424,10 @@ void Profiler::sampleLoop() {
         if (open && !windowLive) {
             windowLive = true;
             mods.list();  // the modules of now: the map's own may have come
-            window.setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
-            window.setOwnFunctions(mods.ownFunctions());
+            for (profile::Tally* t : {&before, &window}) {
+                t->setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
+                t->setOwnFunctions(mods.ownFunctions());
+            }
         }
         // 3.0.11-beta.94: the game's thread still for a second - sampled until it beats again
         uint32_t beats = 0;
@@ -499,7 +516,7 @@ void Profiler::sampleLoop() {
         if (got) {
             const profile::Sample s = classify(mods, uint32_t(c.Eip), stack, words, steps);
             if (on) tally.add(s);
-            if (open) window.add(s);
+            if (open) (leaving_ ? before : window).add(s);
             if (stillLive) still.add(s);
         }
         if (on) {
