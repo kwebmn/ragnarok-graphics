@@ -141,7 +141,7 @@ TEST(uikit_field_the_caret_stands_where_the_games_does) {
     at(d, 5, 5);
     const Seen middle = look(d);
     CHECK_EQ(middle.words, end.words);
-    CHECK(std::fabs(end.caret - middle.caret - wide(d, " world")) < 1.5f);
+    CHECK(std::fabs(end.caret - middle.caret - wide(d, " world")) < 2);
     at(d, 0, 0);
     const Seen first = look(d);
     CHECK_EQ(first.words, end.words);
@@ -153,7 +153,7 @@ TEST(uikit_field_the_caret_stands_where_the_games_does) {
     type(d, "hello");  // the letters gone, the place not told anew yet
     CHECK(std::fabs(look(d).caret - look(d).words - wide(d, "hello")) < 3);
     type(d, "");  // all taken back: at the beginning, where the first letter will stand
-    CHECK(std::fabs(look(d).caret - first.caret) < 1.5f);
+    CHECK(std::fabs(look(d).caret - first.caret) < 2);
     type(d, "\u043f\u0440\u0438\u0432\u0456\u0442");  // «привіт», two bytes a letter
     at(d, 4, 4);
     const Seen letter = look(d);
@@ -167,6 +167,22 @@ TEST(uikit_field_the_caret_stands_where_the_games_does) {
     CHECK(price.words > price.width / 2);
     type(d, "");
     CHECK(std::fabs(look(d).caret - price.caret) < 3);
+    rmlhost::close(d, true);
+}
+
+// 3.0.27-beta.85 (seen live 26.12: «A long |ine» - a thin letter hidden under it): before a letter the caret's middle
+// stands where that letter begins, between the two; after the last one a little off it, as it was
+TEST(uikit_field_the_caret_stands_between_two_letters) {
+    Rml::ElementDocument* d = made("hello world");
+    if (!d) return;
+    const auto middle = [&] { return (look(d).caret + look(d).caretEnd) / 2 - look(d).words; };
+    CHECK(look(d).caretEnd - look(d).caret >= 1.5f);
+    at(d, 4, 4);
+    CHECK(std::fabs(middle() - wide(d, "hell")) < 0.6f);
+    at(d, 0, 0);
+    CHECK(std::fabs(middle()) < 0.6f);
+    at(d, 11, 11);
+    CHECK(look(d).caret - look(d).words >= wide(d, "hello world") + 0.4f);
     rmlhost::close(d, true);
 }
 

@@ -90,7 +90,9 @@ private:
         // from the words' beginning, as their letters are drawn - the layout sums its words, each to a whole pixel
         const float start = w ? w->GetRelativeOffset(Rml::BoxArea::Content).x : end_.x - margin(Rml::BoxEdge::Left);
         const float x = start + wide(at);
-        caret_->SetOffset({x + margin(Rml::BoxEdge::Left), end_.y}, caret_->GetOffsetParent());
+        // 3.0.27-beta.85: before a letter - between it and the last one, not over it (a thin «l» was gone under it)
+        const float off = at < end ? -c.GetSize(Rml::BoxArea::Border).x / 2 : margin(Rml::BoxEdge::Left);
+        caret_->SetOffset({x + off, end_.y}, caret_->GetOffsetParent());
         if (anchor != at) from_ = start + wide(std::min(at, anchor)), to_ = start + wide(std::max(at, anchor));
         // scrolled as far as it is needed to see the caret, with its room at either side
         const float in = x - GetClientLeft(), before = GetBox().GetEdge(Rml::BoxArea::Padding, Rml::BoxEdge::Left),
