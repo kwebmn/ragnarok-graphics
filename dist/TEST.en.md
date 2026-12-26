@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.81 — what's new · 2026-12-26
+
+- Windows open at their place at once. At every change of map the «Please wait» card stood too high for one frame and then jumped down. The requests for a number or a text, the choice of a thing, the tip of the day, the server select, the new character's window and «Settings» did the same.
+- Talk with NPCs: the window stands in the middle of the screen. Its place used to be worked out from the longest line, so it stepped sideways from one answer to the next. The list of choices opens beside it, at its place at once.
+- A window put at the very left edge of the screen, «Settings» for example, stays there. After it was closed it used to open a little to the right.
+
 # uaRO Graphics 3.0.27-beta.80 — what's new · 2026-12-26
 
 - 3D view: flowers can be seen in the grass again. Since the end of November (`3.0.24-beta.111`) they had been so small that from the usual camera none was seen on any map; so the region's colours the previous beta spoke of could not be seen either. Now they are small flowers with petals, in patches: yellow, white and violet by Prontera, red and orange by Payon, pink in Amatsu; none in winter. «Flowers in the grass» switches them.
