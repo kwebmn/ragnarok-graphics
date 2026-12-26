@@ -14,6 +14,7 @@
 #include "core/check_tour.hpp"
 #include "core/effect_costs.hpp"
 #include "core/light_mode.hpp"
+#include "core/load_pace.hpp"
 #include "core/map_load.hpp"
 #include "core/seamless_map.hpp"
 #include "core/glint.hpp"
@@ -40,6 +41,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/gpu/thread_run.hpp"
 #include "win/front_game.hpp"
+#include "win/map_start.hpp"
 #include "win/several_windows.hpp"
 #include "win/window_switch.hpp"
 #include "win/shadow.hpp"
@@ -119,6 +121,10 @@ public:
     // Flip and WaitForVerticalBlank + Blt wait for vblank (when vsync is on); the loading bar's Blt shows at once
     // (spec §4.1), and so does Bink's.
     void present(const Rect& source, bool waitForVblank);
+    // 3.0.27-beta.75 (F180): the game's loop over a map's models asks for each per cent (win/load_pictures) whether to
+    // draw its loading picture; for one it did not draw, what it wrote into its textures goes on to the renderer
+    bool drawsLoadingPicture();
+    void loadingPictureLeft();
     bool enhanced() const { return enhanced_; }  // not paused (Pause or Scroll Lock: the game's own picture)
     hit_flash::Flashes flashes;  // 0.96: where hits landed (win/hit_hook.cpp), the monsters there flash
     hit_flash::Monsters monsters;  // 2.7.10: the monsters drawn last frame (Device7::record), each hit given to one
@@ -211,7 +217,9 @@ private:
     bool mainWindow_ = true;   // this one, at the last updateLight
     double frameMs_ = 0.0;  // this present's time (QueryPerformanceCounter, ms)
     uint32_t loadPictures_ = 0, loadShown_ = 0, loadGameFrames_ = 0;
-    double loadShownMs_ = 0.0;  // the last loading picture shown
+    loadpace::Pace loadPace_;  // 3.0.27-beta.75: which of the game's loading pictures are drawn, which are shown
+    double loadAt_ = 0.0;      // 3.0.27-beta.75: the load's first picture (frameMs_'s clock), and what came before it
+    MapTimes loadTimes_;
     // 3.0.25-beta.21: [interface] seamless_maps - the world's last picture kept on the screen while a map loads; the
     // frame's world as watchMapLoad saw it (the game's camera on a map's name)
     seamless::Hold seamless_;
