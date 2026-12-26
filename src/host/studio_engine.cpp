@@ -205,7 +205,8 @@ private:
     bool ready(std::string& error) {
         if (renderer_) return true;
         auto r = std::make_unique<gpu::Renderer>();
-        r->setShaderCache(win::ourFile(dir_, layout::File::StudioShaders64));
+        r->setShaderCache(win::ourFile(dir_, layout::File::StudioShaders64), {},
+                          layout::join(dir_, layout::kReadyShaders));
         if (!r->create(error) || !r->startAiForStudio(dir_, error)) return false;
         LOG_INFO("studio engine: %s", r->adapterName().c_str());
         renderer_ = std::move(r);

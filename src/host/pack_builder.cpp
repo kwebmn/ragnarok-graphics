@@ -553,7 +553,8 @@ int Builder::preview() {
     for (int g = 0; g < ai::kGroups; ++g) s.models[size_t(g)] = models[std::min(size_t(g), models.size() - 1)];
     s.smallPictures = false;  // 1.6.3: each model as it is, also on a small picture
     gpu::Renderer renderer;
-    renderer.setShaderCache(win::ourFile(a_.dir, layout::File::Shaders64));
+    renderer.setShaderCache(win::ourFile(a_.dir, layout::File::Shaders64), {},
+                            layout::join(a_.dir, layout::kReadyShaders));
     if (!renderer.create(error) || !renderer.startAiForPack(a_.dir, s, error))
         return fail("the graphics card: " + error);
     CreateDirectoryA(a_.out.c_str(), nullptr);
@@ -774,7 +775,8 @@ int Builder::build() {
     s_.current.clear();
     status_.write(s_, true);
     gpu::Renderer renderer;
-    renderer.setShaderCache(win::ourFile(a_.dir, layout::File::Shaders64));
+    renderer.setShaderCache(win::ourFile(a_.dir, layout::File::Shaders64), {},
+                            layout::join(a_.dir, layout::kReadyShaders));
     if (!renderer.create(error) || !renderer.startAiForPack(a_.dir, a_.ai, error)) {
         checkpoint(nullptr, true);
         return fail("the graphics card: " + error);

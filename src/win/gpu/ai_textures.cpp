@@ -20,6 +20,7 @@
 #include "core/sprite_exe.hpp"
 #include "core/webp_image.hpp"
 #include "win/gpu/impl.hpp"
+#include "win/gpu/shader_compile.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 
@@ -749,25 +750,28 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
     }
     const char* src = aiShaderSource();
     // 3.0.2-beta.8 (the client build session: all five compiled on every start, before the game's first picture):
-    // the code compiled once is kept beside the renderer's own (core/shader_cache, its key the source)
+    // the code compiled once is kept beside the renderer's own (core/shader_cache, its key the source).
+    // 3.0.27-beta.77: the update brings them ready
     const std::string keptFile = layout::aiShadersBeside(m_.shaderCacheFile);
     const uint64_t key = shader_cache::keyOf(src);
-    std::vector<shader_cache::Shader> kept;
-    std::string bytes;
-    if (!keptFile.empty() && win::readTextFile(keptFile, bytes))
-        kept = shader_cache::unpack(key, std::vector<uint8_t>(bytes.begin(), bytes.end()));
-    int reused = 0, compiled = 0;
+    const std::vector<shader_cache::Shader> ready = shader_cache::ofKey(readShaders(m_.shaderReadyFile), key);
+    std::vector<shader_cache::Shader> kept = shader_cache::ofKey(readShaders(keptFile), key);
+    int readyTaken = 0, reused = 0, compiled = 0;
     std::vector<std::pair<std::string, double>> made;  // 3.0.2-beta.7: each shader's compile and pipeline
     const int64_t shadersFrom = clockNow();
     const auto pso = [&](const std::string& entry, ID3D12PipelineState*& out) {
         const int64_t from = clockNow();
-        const std::vector<uint8_t>* code = nullptr;
-        for (const shader_cache::Shader& s : kept) {
+        const auto in = [&](const std::vector<shader_cache::Shader>& all) -> const std::vector<uint8_t>* {
             bool safe = false;
-            if (shader_cache::matches(s, entry, "cs_5_0", safe) && !safe) code = &s.code;
-        }
+            for (const shader_cache::Shader& s : all)
+                if (shader_cache::matches(s, entry, "cs_5_0", safe) && !safe) return &s.code;
+            return nullptr;
+        };
+        const std::vector<uint8_t>* code = in(ready);
         HRESULT r = S_OK;
         if (code) {
+            ++readyTaken;
+        } else if ((code = in(kept))) {
             ++reused;
         } else {
             ID3DBlob* cs = nullptr;
@@ -780,7 +784,7 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
                              : std::string("compile failed"));
             } else {
                 const auto* b = static_cast<const uint8_t*>(cs->GetBufferPointer());
-                kept.push_back({entry, "cs_5_0", std::vector<uint8_t>(b, b + cs->GetBufferSize())});
+                kept.push_back({entry, "cs_5_0", std::vector<uint8_t>(b, b + cs->GetBufferSize()), key});
                 code = &kept.back().code;
                 ++compiled;
             }
@@ -807,13 +811,13 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
     }
     // the ones kept and not needed this time stay (a generating start's networks' shaders for the next one)
     if (compiled && !keptFile.empty()) {
-        const std::vector<uint8_t> file = shader_cache::pack(key, kept);
+        const std::vector<uint8_t> file = shader_cache::pack(kept);
         if (!win::writeFileAtomic(keptFile, file.data(), file.size()))
             LOG_INFO("AI textures: the shaders cannot be kept in %s - compiled again at the next start",
                      keptFile.c_str());
     }
-    LOG_INFO("AI textures: shaders - %d kept from the last start, %d compiled, in %.0f ms", reused, compiled,
-             msBetween(shadersFrom, clockNow()));
+    LOG_INFO("AI textures: shaders - %d ready with the update, %d kept from the last start, %d compiled, in %.0f ms",
+             readyTaken, reused, compiled, msBetween(shadersFrom, clockNow()));
     if (steps) {
         steps->add("shaders", msBetween(shadersFrom, clockNow()));
         for (const auto& m : made) steps->addPart(m.first, m.second);

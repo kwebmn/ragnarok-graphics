@@ -92,9 +92,10 @@ public:
     Renderer11(const Renderer11&) = delete;
     Renderer11& operator=(const Renderer11&) = delete;
 
-    // The device and its shaders - read from shaderCache when a run kept them, else compiled and kept there; the
-    // start screen is told of them.
-    bool create(const std::string& shaderCache, Renderer::StartSink sink, void* sinkContext, std::string& error);
+    // The device and its shaders - from the update's readyShaders (3.0.27-beta.77), from shaderCache when a run kept
+    // them, else compiled and kept there; the start screen is told of them.
+    bool create(const std::string& shaderCache, const std::string& readyShaders, Renderer::StartSink sink,
+                void* sinkContext, std::string& error);
     // 2.2.1: the card's work a frame, the last half second; false: not measured
     bool timing(GpuTiming& out) const {
         out = recent_;
@@ -878,7 +879,8 @@ private:
     }
     std::vector<FireSpark11> fireSparks_;  // this frame's
     void noteFire(const FrameRecord& rec, const DrawCmd& d, float amount, const float colour[3], bool orb = false);
-    bool compileShaders(const std::string& cacheFile, Renderer::StartSink sink, void* sinkContext, std::string& error);
+    bool compileShaders(const std::string& cacheFile, const std::string& readyFile, Renderer::StartSink sink,
+                        void* sinkContext, std::string& error);
     // 2.5.16: the draw shader made for each state of the game's draws (core/shader_variants.hpp, variants11.cpp) - made
     // on a thread of their own as the states come and kept in the shader cache; the one for every state draws
     // meanwhile, and wherever one cannot be made
@@ -897,10 +899,11 @@ private:
     bool variantsWanted_ = true, variantsUsable_ = false;
     unsigned variantsMade_ = 0, variantsLogged_ = 0;
     std::string variantCacheFile_;
-    uint64_t variantCacheKey_ = 0;
+    shader_variants::BaseKeys variantKeys_;  // 3.0.27-beta.77: what the states' are made from in this start
+    size_t variantsKept_ = 0;                // of variants_, from the last start's file
     const char* variantProfile_ = "ps_5_0";
-    void startVariants(const std::string& cacheFile, uint64_t key, const char* profile,
-                       std::vector<shader_cache::Shader> shaders, const std::vector<shader_cache::Shader>& kept);
+    void startVariants(const std::string& cacheFile, const char* profile, const shader_variants::BaseKeys& keys,
+                       std::vector<shader_cache::Shader> shaders, const std::vector<shader_variants::State>& kept);
     ID3D11PixelShader* variantOf(shader_variants::Base base, const Constants& c);
     void collectVariants();  // at a present: the ones made since
     void stopVariants();

@@ -13,6 +13,7 @@
 #include "core/pipeline_key.hpp"
 #include "core/shader_cache.hpp"
 #include "win/gpu/impl.hpp"
+#include "win/gpu/shader_compile.hpp"
 #include "win/gpu/shaders.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -23,30 +24,16 @@ namespace {
 using SerializeRootSignatureFn = HRESULT(WINAPI*)(const D3D12_ROOT_SIGNATURE_DESC*, D3D_ROOT_SIGNATURE_VERSION,
                                                   ID3DBlob**, ID3DBlob**);
 
-// 0.39.4: of what the compiler said, the line of its error (a warning may come first), without the game's folder
-// before the file's name; at most 200 letters.
-std::string errorLine(const std::string& said) {
-    std::string first;
-    for (size_t start = 0; start < said.size();) {
-        size_t end = said.find_first_of("\r\n", start);
-        if (end == std::string::npos) end = said.size();
-        std::string line = said.substr(start, end - start);
-        const size_t file = line.find("uaro-graphics.hlsl");
-        if (file != std::string::npos) line.erase(0, file);
-        if (first.empty()) first = line;
-        if (line.find("error") != std::string::npos) return line.substr(0, 200);
-        start = end + 1;
-    }
-    return first.substr(0, 200);
-}
-
 // 0.39.5: the shaders' code kept from the last start (core/shader_cache.hpp) and this start's, written back when any
-// of it had to be compiled.
+// of it had to be compiled. 3.0.27-beta.77 (F182): and the update's ready ones, looked at first - not kept again.
 struct ShaderStore {
     using CreateBlobFn = HRESULT(WINAPI*)(SIZE_T, ID3DBlob**);
     CreateBlobFn createBlob = nullptr;
+    uint64_t key = 0;  // this version's source
+    std::vector<shader_cache::Shader> ready;
     std::vector<shader_cache::Shader> kept;
-    std::vector<shader_cache::Shader> made;
+    std::vector<shader_cache::Shader> made;  // this start's own: the kept ones it took and the compiled
+    int readyTaken = 0;
     int reused = 0;
     int compiled = 0;
     size_t ownKept = 0;  // 3.0.24-beta.36: kept[0, ownKept) from this renderer's file, the rest the other's
@@ -60,12 +47,12 @@ struct ShaderStore {
     void told(bool loaded) {
         if (sink)
             sink(context, start::Progress{loaded ? start::Stage::ShadersLoad : start::Stage::ShadersBuild,
-                                          reused + compiled, total});
+                                          readyTaken + reused + compiled, total});
         const ULONGLONG now = GetTickCount64();
         if (now - saidMs < 15000) return;
         saidMs = now;
-        LOG_INFO("shaders: %d of %d done in %.0f s (%d compiled) - still compiling", reused + compiled, total,
-                 double(now - startMs) / 1000.0, compiled);
+        LOG_INFO("shaders: %d of %d done in %.0f s (%d compiled) - still compiling", readyTaken + reused + compiled,
+                 total, double(now - startMs) / 1000.0, compiled);
     }
 };
 
@@ -76,13 +63,25 @@ void keepShaders(const std::string& file, const std::vector<uint8_t>& bytes) {
         LOG_INFO("shaders: cannot keep them in %s - compiled again at the next start", file.c_str());
 }
 
-bool compile(ShaderStore& store, pD3DCompile fn, const char* entry, const char* profile, ID3DBlob*& out,
-             std::string& error, bool lean = false) {  // 2.5: lean - with UAGFX_LEAN (draw_lean_ps)
+// One shader's code: the update's ready one, the last start's, or compiled now
+bool shaderFor(ShaderStore& store, pD3DCompile fn, const ShaderWant& want, ID3DBlob*& out, std::string& error) {
+    out = nullptr;
+    const auto taken = [&](const std::vector<uint8_t>& code) {
+        if (FAILED(store.createBlob(code.size(), &out)) || !out) return false;
+        std::memcpy(out->GetBufferPointer(), code.data(), code.size());
+        return true;
+    };
+    for (const shader_cache::Shader& s : store.ready) {
+        bool safe = false;
+        if (!shader_cache::matches(s, want.entry, want.profile, safe) || safe || !taken(s.code)) continue;
+        ++store.readyTaken;
+        store.told(true);
+        return true;
+    }
     for (size_t k = 0; k < store.kept.size(); ++k) {
         const shader_cache::Shader& s = store.kept[k];
         bool safe = false;
-        if (!shader_cache::matches(s, entry, profile, safe) || FAILED(store.createBlob(s.code.size(), &out))) continue;
-        std::memcpy(out->GetBufferPointer(), s.code.data(), s.code.size());
+        if (!shader_cache::matches(s, want.entry, want.profile, safe) || !taken(s.code)) continue;
         if (safe) noteSafeShader();
         store.made.push_back(s);
         ++store.reused;
@@ -90,49 +89,89 @@ bool compile(ShaderStore& store, pD3DCompile fn, const char* entry, const char* 
         store.told(true);
         return true;
     }
-    const char* src = shaderSource();
-    // 0.39.2: the compiler's optimiser fails now and then with an internal error ("argument pulled into unrelated
-    // predicate": ray_glow_ps on a player's machine) - then again with less of it.
-    // 0.76: and at last without the newest features (UAGFX_SAFE in shaders.cpp) - a compiler that will not take them
-    // leaves the picture as before them rather than none.
-    static const UINT kLevels[4] = {D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCOMPILE_OPTIMIZATION_LEVEL1,
-                                    D3DCOMPILE_SKIP_OPTIMIZATION, D3DCOMPILE_OPTIMIZATION_LEVEL1};
-    static const D3D_SHADER_MACRO kSafe[2] = {{"UAGFX_SAFE", "1"}, {nullptr, nullptr}};
-    static const D3D_SHADER_MACRO kLean[2] = {{"UAGFX_LEAN", "1"}, {nullptr, nullptr}};
-    static const D3D_SHADER_MACRO kLeanSafe[3] = {{"UAGFX_LEAN", "1"}, {"UAGFX_SAFE", "1"}, {nullptr, nullptr}};
-    HRESULT hr = E_FAIL;
-    std::string said;    // what the compiler said the first time
-    bool safe = false;   // 2.2.2: made on the last try, without the newest features
-    const int first = shader_cache::firstTry(entry);  // 3.0.6-beta.3: ray_glow_ps at level 1 at once
-    for (int i = first; i < 4 && FAILED(hr); ++i) {
-        ID3DBlob* errors = nullptr;
-        out = nullptr;
-        const D3D_SHADER_MACRO* macros = i == 3 ? (lean ? kLeanSafe : kSafe) : lean ? kLean : nullptr;
-        hr = fn(src, std::strlen(src), "uaro-graphics.hlsl", macros, nullptr, entry, profile, kLevels[i], 0, &out,
-                &errors);
-        if (FAILED(hr) && i == first) {
-            said = errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize())
-                          : std::string("compile failed");
-            error = std::string("shader ") + entry + ": " + said;
-        }
-        if (SUCCEEDED(hr) && i == 3) {
-            LOG_ERROR("shader %s: compiled without the newest features (soft effects, ground relief) - %s", entry,
-                      errorLine(said).c_str());
-            safe = true;
-            noteSafeShader();
-        }
-        else if (SUCCEEDED(hr) && i > first)  // 0.39.3: a line of it is enough then
-            LOG_INFO("shader %s: compiled with less optimisation - %s", entry, errorLine(said).c_str());
-        releaseCom(errors);
+    const ShaderMade m = compileShader(fn, want);
+    if (m.failed) error = std::string("shader ") + want.entry + ": " + m.said;
+    if (m.code.empty() || !taken(m.code)) return false;
+    if (m.safe) {
+        LOG_ERROR("shader %s: compiled without the newest features (soft effects, ground relief) - %s", want.entry,
+                  errorLine(m.said).c_str());
+        noteSafeShader();
+    } else if (m.failed) {  // 0.39.3: a line of it is enough then
+        LOG_INFO("shader %s: compiled with less optimisation - %s", want.entry, errorLine(m.said).c_str());
     }
-    if (FAILED(hr)) return false;
-    const auto* code = static_cast<const uint8_t*>(out->GetBufferPointer());
-    store.made.push_back({entry, shader_cache::profileOf(profile, safe),
-                          std::vector<uint8_t>(code, code + out->GetBufferSize())});
+    store.made.push_back({want.entry, shader_cache::profileOf(want.profile, m.safe), m.code, store.key});
     ++store.compiled;
     store.told(false);
     return true;
 }
+
+using Impl = Renderer::Impl;
+struct ShaderRow {
+    const char* entry;
+    const char* profile;
+    ID3DBlob* Impl::*blob;
+    bool lean = false;  // 2.5: with UAGFX_LEAN
+};
+// Without these nothing is drawn
+const ShaderRow kNeeded[] = {
+    {"draw_vs", "vs_5_0", &Impl::drawVs},       {"draw_ps", "ps_5_0", &Impl::drawPs},
+    {"present_vs", "vs_5_0", &Impl::presentVs}, {"present_ps", "ps_5_0", &Impl::presentPs},
+    {"motion_ps", "ps_5_0", &Impl::motionPs},   {"copy_ps", "ps_5_0", &Impl::copyPs},
+};
+// 0.18, 0.19: the effects' shaders - one that does not compile leaves its effect off, the rest draws on.
+const ShaderRow kEffects[] = {
+    {"draw_glow_ps", "ps_5_0", &Impl::drawGlowPs}, {"glow_down_ps", "ps_5_0", &Impl::glowDownPs},
+    {"draw_lean_ps", "ps_5_0", &Impl::drawLeanPs, true}, {"draw_glow_lean_ps", "ps_5_0", &Impl::drawGlowLeanPs, true},
+    {"glow_up_ps", "ps_5_0", &Impl::glowUpPs}, {"glow_add_ps", "ps_5_0", &Impl::glowAddPs},
+    {"water_vs", "vs_5_0", &Impl::waterVs}, {"water_ps", "ps_5_0", &Impl::waterPs},
+    {"water_glow_ps", "ps_5_0", &Impl::waterGlowPs}, {"depth_copy_ps", "ps_5_0", &Impl::depthCopyPs},
+    {"depth_copy_ms_ps", "ps_5_0", &Impl::depthCopyMsPs}, {"ao_ps", "ps_5_0", &Impl::aoPs},
+    {"ao_blur_ps", "ps_5_0", &Impl::aoBlurPs}, {"ao_apply_ps", "ps_5_0", &Impl::aoApplyPs},
+    {"ao_depth_ps", "ps_5_0", &Impl::aoDepthPs},  // 3.0.5-beta.21
+    {"grade_ps", "ps_5_0", &Impl::gradePs}, {"dof_blur_ps", "ps_5_0", &Impl::dofBlurPs},
+    {"mask_ps", "ps_5_0", &Impl::maskPs}, {"torch_light_vs", "vs_5_0", &Impl::torchLightVs},
+    {"torch_accum_ps", "ps_5_0", &Impl::torchAccumPs}, {"torch_apply_ps", "ps_5_0", &Impl::torchApplyPs},
+    {"torch_fire_ps", "ps_5_0", &Impl::torchFirePs}, {"portal_draw_ps", "ps_5_0", &Impl::portalDrawPs},  // 2.7.54
+    {"portal_draw_glow_ps", "ps_5_0", &Impl::portalDrawGlowPs}, {"smoke_ps", "ps_5_0", &Impl::smokePs},
+    {"smoke_glow_ps", "ps_5_0", &Impl::smokeGlowPs}, {"firefly_ps", "ps_5_0", &Impl::fireflyPs},
+    {"dust_ps", "ps_5_0", &Impl::dustPs}, {"ray_ps", "ps_5_0", &Impl::rayPs},
+    {"ray_glow_ps", "ps_5_0", &Impl::rayGlowPs}, {"lava_ps", "ps_5_0", &Impl::lavaPs},
+    {"lava_glow_ps", "ps_5_0", &Impl::lavaGlowPs}, {"shadow_vs", "vs_5_0", &Impl::shadowVs},
+    {"shadow_ps", "ps_5_0", &Impl::shadowPs}, {"shadow_blur_ps", "ps_5_0", &Impl::shadowBlurPs},
+    {"shadow_apply_ps", "ps_5_0", &Impl::shadowApplyPs}, {"mist_ps", "ps_5_0", &Impl::mistPs},
+    {"heat_ps", "ps_5_0", &Impl::heatPs},
+    {"sky3d_ps", "ps_5_0", &Impl::sky3dPs},  // 3.0.19-beta.6: the 3D view's sky and haze
+    {"sky3d_haze_ps", "ps_5_0", &Impl::sky3dHazePs},  // 3.0.20-beta.48: the haze apart, at the end
+    {"weather_ps", "ps_5_0", &Impl::weatherPs}, {"night_ps", "ps_5_0", &Impl::nightPs},
+    {"weather_vs", "vs_5_0", &Impl::weatherVs}, {"weather_quad_ps", "ps_5_0", &Impl::weatherQuadPs},
+    {"splash_ps", "ps_5_0", &Impl::splashPs}, {"waterfall_ps", "ps_5_0", &Impl::waterfallPs},
+    {"floor_reflect_ps", "ps_5_0", &Impl::floorReflectPs}, {"shafts_ps", "ps_5_0", &Impl::shaftsPs},
+    {"taa_ps", "ps_5_0", &Impl::taaPs}, {"bloom_down_ps", "ps_5_0", &Impl::bloomDownPs},
+    {"bloom_apply_ps", "ps_5_0", &Impl::bloomApplyPs}, {"steps_ps", "ps_5_0", &Impl::stepsPs},
+    {"grass_ps", "ps_5_0", &Impl::grassPs}, {"embers_ps", "ps_5_0", &Impl::embersPs},
+    {"grass_mask_ps", "ps_5_0", &Impl::grassMaskPs},  // 3.0.5-beta.12
+    {"grass_tiles_ps", "ps_5_0", &Impl::grassTilesPs}, {"grass_near_ps", "ps_5_0", &Impl::grassNearPs},
+    {"half_over_ps", "ps_5_0", &Impl::halfOverPs}, {"ground_life_ps", "ps_5_0", &Impl::groundLifePs},
+    {"critters_ps", "ps_5_0", &Impl::crittersPs}, {"critters_vs", "vs_5_0", &Impl::crittersVs},
+    {"material_ps", "ps_5_0", &Impl::materialPs}, {"holiday_vs", "vs_5_0", &Impl::holidayVs},
+    {"holiday_ps", "ps_5_0", &Impl::holidayPs},  // 3.0.25-b.6
+    {"mirror_vs", "vs_5_0", &Impl::mirrorVs}, {"mirror_ps", "ps_5_0", &Impl::mirrorPs},
+    {"torch_shadow_vs", "vs_5_0", &Impl::torchShadowVs}, {"torch_shadow_ps", "ps_5_0", &Impl::torchShadowPs},
+    {"sun_caster_vs", "vs_5_0", &Impl::sunCasterVs}, {"sun_caster_ps", "ps_5_0", &Impl::sunCasterPs},
+    {"sun_shadow_ps", "ps_5_0", &Impl::sunShadowPs},  // 3.0.20-beta.50: the 3D view's real shadows (trial)
+    {"meadow_vs", "vs_5_0", &Impl::grass3dVs}, {"meadow_ps", "ps_5_0", &Impl::grass3dPs},
+    {"meadow_roots_ps", "ps_5_0", &Impl::grass3dRootsPs},  // 3.0.20-beta.47: the 3D view's grass, a meadow
+    {"meadow_hold_ps", "ps_5_0", &Impl::grass3dHoldPs},  // 3.0.24-beta.110: its roots held frame to frame
+    {"meadow_near_ps", "ps_5_0", &Impl::grass3dNearestPs},  // 3.0.24-beta.124: the nearest blade
+    {"water_sky_ps", "ps_5_0", &Impl::waterSkyPs},  // 3.0.24-beta.129: the sky the water reflects
+    {"weather3d_vs", "vs_5_0", &Impl::weather3dVs}, {"weather3d_ps", "ps_5_0", &Impl::weather3dPs},
+    {"model_vs", "vs_5_0", &Impl::modelVs},  // 3.0.20-beta.11: the game's still models from the card
+    {"ground_vs", "vs_5_0", &Impl::groundVs},  // 3.0.20-beta.23: the own ground from the card
+    {"leaf_vs", "vs_5_0", &Impl::leafVs},  // 3.0.20-beta.33: the game's models' leaves from the card
+    {"small_lift_ps", "ps_5_0", &Impl::smallLiftPs},
+};
+
+ShaderWant wantOf(const ShaderRow& r) { return {r.entry, r.profile, shaderSource(), r.lean}; }
 
 // One D3D12 sampler from a D3D7 stage. D3D7 address modes and D3D12's share their numbers (WRAP 1 ... BORDER 4).
 // Stage 4: a world texture the client filters linearly is filtered anisotropically when aniso is 2-16. 2.2.4: bias
@@ -181,113 +220,59 @@ std::atomic<int> g_safeShaders{0};
 int safeShaderCount() { return g_safeShaders.load(); }
 void noteSafeShader() { ++g_safeShaders; }
 
+std::vector<ShaderWant> shaderWants12() {
+    std::vector<ShaderWant> all;
+    for (const ShaderRow& r : kNeeded) all.push_back(wantOf(r));
+    for (const ShaderRow& r : kEffects) all.push_back(wantOf(r));
+    return all;
+}
+
 bool Renderer::Impl::createPipelines(std::string& error) {
     compiler = LoadLibraryA("d3dcompiler_47.dll");
     const auto compileFn = compiler ? reinterpret_cast<pD3DCompile>(
                                           reinterpret_cast<void*>(GetProcAddress(compiler, "D3DCompile")))
                                     : nullptr;
-    if (!compileFn) {
+    ShaderStore store;
+    store.createBlob = compiler ? reinterpret_cast<ShaderStore::CreateBlobFn>(
+                                      reinterpret_cast<void*>(GetProcAddress(compiler, "D3DCreateBlob")))
+                                : nullptr;
+    if (!compileFn || !store.createBlob) {
         error = "d3dcompiler_47.dll is missing";
         return false;
     }
-    // 0.39.5: the code the last start compiled from this source, if it is kept.
     LARGE_INTEGER freq, t0, t1;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&t0);
-    ShaderStore store;
-    store.createBlob = reinterpret_cast<ShaderStore::CreateBlobFn>(
-        reinterpret_cast<void*>(GetProcAddress(compiler, "D3DCreateBlob")));
-    const uint64_t key = shader_cache::keyOf(shaderSource());
+    store.key = shader_cache::keyOf(shaderSource());
+    store.ready = shader_cache::ofKey(readShaders(shaderReadyFile), store.key);  // 3.0.27-beta.77: the update's
+    // 0.39.5: the code the last start compiled from this source, if it is kept.
     std::string kept;
-    if (store.createBlob && !shaderCacheFile.empty() && win::readTextFile(shaderCacheFile, kept))
-        store.kept = shader_cache::unpack(key, std::vector<uint8_t>(kept.begin(), kept.end()));
+    if (!shaderCacheFile.empty()) win::readTextFile(shaderCacheFile, kept);
+    const std::vector<uint8_t> keptBytes(kept.begin(), kept.end());
+    const std::vector<shader_cache::Shader> own = shader_cache::unpack(keptBytes);
+    store.kept = shader_cache::ofKey(own, store.key);
     store.ownKept = store.kept.size();
     // 3.0.24-beta.36 (the laptop's run): and the other renderer's - the game's process and uaro-render64.exe compile
     // the same source; the one that has not got its own yet takes the other's
-    std::string other;
-    if (store.createBlob && !shaderCacheOther.empty() && win::readTextFile(shaderCacheOther, other))
-        store.kept = shader_cache::merged(store.kept,
-                                          shader_cache::unpack(key, std::vector<uint8_t>(other.begin(), other.end())));
-    // 0.18, 0.19: the effects' shaders - one that does not compile leaves its effect off, the rest draws on.
-    const struct {
-        const char* entry;
-        const char* profile;
-        ID3DBlob** blob;
-        bool lean = false;  // 2.5: with UAGFX_LEAN
-    } effects[] = {{"draw_glow_ps", "ps_5_0", &drawGlowPs},  {"glow_down_ps", "ps_5_0", &glowDownPs},
-                   {"draw_lean_ps", "ps_5_0", &drawLeanPs, true},
-                   {"draw_glow_lean_ps", "ps_5_0", &drawGlowLeanPs, true},
-                   {"glow_up_ps", "ps_5_0", &glowUpPs},      {"glow_add_ps", "ps_5_0", &glowAddPs},
-                   {"water_vs", "vs_5_0", &waterVs},         {"water_ps", "ps_5_0", &waterPs},
-                   {"water_glow_ps", "ps_5_0", &waterGlowPs}, {"depth_copy_ps", "ps_5_0", &depthCopyPs},
-                   {"depth_copy_ms_ps", "ps_5_0", &depthCopyMsPs}, {"ao_ps", "ps_5_0", &aoPs},
-                   {"ao_blur_ps", "ps_5_0", &aoBlurPs},          {"ao_apply_ps", "ps_5_0", &aoApplyPs},
-                   {"ao_depth_ps", "ps_5_0", &aoDepthPs},  // 3.0.5-beta.21
-                   {"grade_ps", "ps_5_0", &gradePs},              {"dof_blur_ps", "ps_5_0", &dofBlurPs},
-                   {"mask_ps", "ps_5_0", &maskPs},
-                   {"torch_light_vs", "vs_5_0", &torchLightVs},   {"torch_accum_ps", "ps_5_0", &torchAccumPs},
-                   {"torch_apply_ps", "ps_5_0", &torchApplyPs},   {"torch_fire_ps", "ps_5_0", &torchFirePs},
-                   {"portal_draw_ps", "ps_5_0", &portalDrawPs},  // 2.7.54
-                   {"portal_draw_glow_ps", "ps_5_0", &portalDrawGlowPs},
-                   {"smoke_ps", "ps_5_0", &smokePs},              {"smoke_glow_ps", "ps_5_0", &smokeGlowPs},
-                   {"firefly_ps", "ps_5_0", &fireflyPs},          {"dust_ps", "ps_5_0", &dustPs},
-                   {"ray_ps", "ps_5_0", &rayPs},                  {"ray_glow_ps", "ps_5_0", &rayGlowPs},
-                   {"lava_ps", "ps_5_0", &lavaPs},                {"lava_glow_ps", "ps_5_0", &lavaGlowPs},
-                   {"shadow_vs", "vs_5_0", &shadowVs},            {"shadow_ps", "ps_5_0", &shadowPs},
-                   {"shadow_blur_ps", "ps_5_0", &shadowBlurPs},   {"shadow_apply_ps", "ps_5_0", &shadowApplyPs},
-                   {"mist_ps", "ps_5_0", &mistPs},                {"heat_ps", "ps_5_0", &heatPs},
-                   {"sky3d_ps", "ps_5_0", &sky3dPs},  // 3.0.19-beta.6: the 3D view's sky and haze
-                   {"sky3d_haze_ps", "ps_5_0", &sky3dHazePs},  // 3.0.20-beta.48: the haze apart, at the end
-                   {"weather_ps", "ps_5_0", &weatherPs},          {"night_ps", "ps_5_0", &nightPs},
-                   {"weather_vs", "vs_5_0", &weatherVs},          {"weather_quad_ps", "ps_5_0", &weatherQuadPs},
-                   {"splash_ps", "ps_5_0", &splashPs},            {"waterfall_ps", "ps_5_0", &waterfallPs},
-                   {"floor_reflect_ps", "ps_5_0", &floorReflectPs},
-                   {"shafts_ps", "ps_5_0", &shaftsPs},            {"taa_ps", "ps_5_0", &taaPs},
-                   {"bloom_down_ps", "ps_5_0", &bloomDownPs},
-                   {"bloom_apply_ps", "ps_5_0", &bloomApplyPs},   {"steps_ps", "ps_5_0", &stepsPs},
-                   {"grass_ps", "ps_5_0", &grassPs},              {"embers_ps", "ps_5_0", &embersPs},
-                   {"grass_mask_ps", "ps_5_0", &grassMaskPs},  // 3.0.5-beta.12
-                   {"grass_tiles_ps", "ps_5_0", &grassTilesPs},  {"grass_near_ps", "ps_5_0", &grassNearPs},
-                   {"half_over_ps", "ps_5_0", &halfOverPs},
-                   {"ground_life_ps", "ps_5_0", &groundLifePs},   {"critters_ps", "ps_5_0", &crittersPs},
-                   {"critters_vs", "vs_5_0", &crittersVs},        {"material_ps", "ps_5_0", &materialPs},
-                   {"holiday_vs", "vs_5_0", &holidayVs},          {"holiday_ps", "ps_5_0", &holidayPs},  // 3.0.25-b.6
-                   {"mirror_vs", "vs_5_0", &mirrorVs},            {"mirror_ps", "ps_5_0", &mirrorPs},
-                   {"torch_shadow_vs", "vs_5_0", &torchShadowVs}, {"torch_shadow_ps", "ps_5_0", &torchShadowPs},
-                   {"sun_caster_vs", "vs_5_0", &sunCasterVs},     {"sun_caster_ps", "ps_5_0", &sunCasterPs},
-                   {"sun_shadow_ps", "ps_5_0", &sunShadowPs},  // 3.0.20-beta.50: the 3D view's real shadows (trial)
-                   {"meadow_vs", "vs_5_0", &grass3dVs},           {"meadow_ps", "ps_5_0", &grass3dPs},
-                   {"meadow_roots_ps", "ps_5_0", &grass3dRootsPs},  // 3.0.20-beta.47: the 3D view's grass, a meadow
-                   {"meadow_hold_ps", "ps_5_0", &grass3dHoldPs},  // 3.0.24-beta.110: its roots held frame to frame
-                   {"meadow_near_ps", "ps_5_0", &grass3dNearestPs},  // 3.0.24-beta.124: the nearest blade
-                   {"water_sky_ps", "ps_5_0", &waterSkyPs},  // 3.0.24-beta.129: the sky the water reflects
-                   {"weather3d_vs", "vs_5_0", &weather3dVs},      {"weather3d_ps", "ps_5_0", &weather3dPs},
-                   {"model_vs", "vs_5_0", &modelVs},  // 3.0.20-beta.11: the game's still models from the card
-                   {"ground_vs", "vs_5_0", &groundVs},  // 3.0.20-beta.23: the own ground from the card
-                   {"leaf_vs", "vs_5_0", &leafVs},  // 3.0.20-beta.33: the game's models' leaves from the card
-                   {"small_lift_ps", "ps_5_0", &smallLiftPs}};  // 3.0.27-beta.72: the smaller world into the picture
+    std::vector<shader_cache::Shader> both = readShaders(shaderCacheOther);
+    store.kept = shader_cache::merged(store.kept, shader_cache::ofKey(both, store.key));
+    both.insert(both.end(), own.begin(), own.end());  // for the states' (below) - this renderer's the newer
     store.sink = startSink;  // 0.40
     store.context = startContext;
-    store.total = 6 + int(sizeof effects / sizeof effects[0]);  // the six below and the effects'
-    if (!compile(store, compileFn, "draw_vs", "vs_5_0", drawVs, error) ||
-        !compile(store, compileFn, "draw_ps", "ps_5_0", drawPs, error) ||
-        !compile(store, compileFn, "present_vs", "vs_5_0", presentVs, error) ||
-        !compile(store, compileFn, "present_ps", "ps_5_0", presentPs, error) ||
-        !compile(store, compileFn, "motion_ps", "ps_5_0", motionPs, error) ||
-        !compile(store, compileFn, "copy_ps", "ps_5_0", copyPs, error))
-        return false;
+    store.total = int(std::size(kNeeded) + std::size(kEffects));
+    for (const ShaderRow& r : kNeeded)
+        if (!shaderFor(store, compileFn, wantOf(r), this->*r.blob, error)) return false;
     // 3.0.24-beta.36 (the laptop's run: uaro-render64.exe ended at the game's 90 s, its shaders not done, kept none
     // and began again at each start): what is compiled kept on the way, every 5 s at most
     int savedCompiled = store.compiled;
     ULONGLONG savedMs = GetTickCount64();
-    for (const auto& e : effects) {
+    for (const ShaderRow& r : kEffects) {
         std::string why;
-        if (!compile(store, compileFn, e.entry, e.profile, *e.blob, why, e.lean)) {
-            *e.blob = nullptr;
+        if (!shaderFor(store, compileFn, wantOf(r), this->*r.blob, why))
             LOG_ERROR("%s: its effect stays off", why.c_str());
-        }
         if (store.compiled > savedCompiled && GetTickCount64() - savedMs >= 5000 && !shaderCacheFile.empty()) {
-            keepShaders(shaderCacheFile, shader_cache::pack(key, shader_cache::merged(store.made, store.kept)));
+            const auto good = shader_cache::merged(store.made, store.kept);
+            keepShaders(shaderCacheFile, shader_cache::pack(shader_cache::merged(good, own)));
             savedCompiled = store.compiled;
             savedMs = GetTickCount64();
         }
@@ -295,12 +280,23 @@ bool Renderer::Impl::createPipelines(std::string& error) {
     QueryPerformanceCounter(&t1);
     const std::string borrowed =
         store.borrowed ? " (" + std::to_string(store.borrowed) + " of the kept ones from the other renderer's file)" : "";
-    LOG_INFO("shaders: %d kept from the last start, %d compiled, in %.0f ms%s", store.reused, store.compiled,
+    LOG_INFO("shaders: %d ready with the update, %d kept from the last start, %d compiled, in %.0f ms%s",
+             store.readyTaken, store.reused, store.compiled,
              double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(freq.QuadPart), borrowed.c_str());
-    // 3.0.5-beta.3: the game's states' own draw shaders kept from the last start stay in the cache (variants12.cpp)
-    startVariants(key, store.made, store.kept);
-    if ((store.compiled > 0 || store.borrowed > 0) && !shaderCacheFile.empty())
-        keepShaders(shaderCacheFile, shader_cache::pack(key, cacheShaders));
+    // 3.0.5-beta.3: the game's states' own draw shaders kept from the last start stay in the cache (variants12.cpp);
+    // 3.0.27-beta.77: over an update too, as long as the draw shaders they are made from are the same
+    const auto stateKey = [](ID3DBlob* b) {
+        const auto* p = b ? static_cast<const uint8_t*>(b->GetBufferPointer()) : nullptr;
+        return shader_cache::keyOfState(std::vector<uint8_t>(p, p + (b ? b->GetBufferSize() : 0)), shaderSource());
+    };
+    shader_variants::BaseKeys keys;
+    keys.of[int(shader_variants::Base::Full)] = stateKey(drawPs);
+    keys.of[int(shader_variants::Base::Lean)] = stateKey(drawLeanPs);
+    keys.of[int(shader_variants::Base::Glow)] = stateKey(drawGlowPs);
+    keys.of[int(shader_variants::Base::GlowLean)] = stateKey(drawGlowLeanPs);
+    startVariants(keys, store.made, shader_variants::stillGood(both, "ps_5_0", keys));
+    const std::vector<uint8_t> now = shader_cache::toWrite(keptBytes, cacheShaders);
+    if (!now.empty() && !shaderCacheFile.empty()) keepShaders(shaderCacheFile, now);
 
     D3D12_DESCRIPTOR_RANGE srvRange{};
     srvRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;

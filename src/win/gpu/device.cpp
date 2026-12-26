@@ -2328,10 +2328,10 @@ bool Renderer::createRemix(const std::string& d3d9Path, HWND window, std::string
     return false;
 }
 
-bool Renderer::createD3D11(const std::string& shaderCache, std::string& error) {
+bool Renderer::createD3D11(const std::string& shaderCache, const std::string& ready, std::string& error) {
     if (d3d11_) return true;
     d3d11_ = new Renderer11;
-    if (d3d11_->create(shaderCache, impl_->startSink, impl_->startContext, error)) return true;
+    if (d3d11_->create(shaderCache, ready, impl_->startSink, impl_->startContext, error)) return true;
     delete d3d11_;
     d3d11_ = nullptr;
     return false;
@@ -2665,9 +2665,10 @@ int Renderer::idle() {
     return wait;
 }
 
-void Renderer::setShaderCache(const std::string& file, const std::string& other) {
+void Renderer::setShaderCache(const std::string& file, const std::string& other, const std::string& ready) {
     impl_->shaderCacheFile = file;
     impl_->shaderCacheOther = other;
+    impl_->shaderReadyFile = ready;
 }
 
 void Renderer::setGameDir(const std::string& dir) {

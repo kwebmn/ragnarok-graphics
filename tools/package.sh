@@ -38,6 +38,14 @@ cp build-win/ddraw.dll build-win/uaro-graphics.exe build-win64/uaro-render64.exe
    "$stage/uaro-graphics/"
 cp dist/remix/rtx.conf "$stage/uaro-graphics/remix/"  # part 4: RTX Remix's settings for this game
 cp dist/walkable.bin "$stage/uaro-graphics/"  # 3.0.11-beta.8: the maps' walkable parts (tools/walk_grids.py)
+# 3.0.27-beta.77: this version's shaders made here instead of at the player's first start (44-208 s of it) - where
+# Microsoft's compiler is at hand (UAGFX_FXC_DLL, tools/ready_shaders.sh); a package without them works as well
+if [ -n "${UAGFX_FXC_DLL:-}" ]; then
+  bash tools/ready_shaders.sh
+  cp build-win64/ready-shaders.bin "$stage/uaro-graphics/"
+else
+  echo "no UAGFX_FXC_DLL: the package without ready shaders - compiled at the first start (tools/ready_shaders.sh)"
+fi
 cp dist/wings.grf "$stage/uaro-graphics/"  # 3.0.18-beta.230: the wings' garment sets (tools/wings_pack.py)
 # 3.0.18-beta.193: the launcher's art (uaRO HD's fountain at four times) and the look picker's pictures
 mkdir -p "$stage/uaro-graphics/launcher" && cp dist/launcher/*.jpg dist/launcher/*.webp "$stage/uaro-graphics/launcher/"
@@ -58,7 +66,7 @@ cp build-win/cps.dll build-win/binkw32.dll build-win/ijl15.dll build-win/mss32.d
 # release/uaro-graphics-models.zip, which an update brings when the AI textures are on (app/update_run).
 printf '%s build %s\r\n' "$version" "$(date '+%Y-%m-%d %H:%M')" > "$stage/uaro-graphics/version.txt"
 (cd "$stage" && zip -q -r "../uaro-graphics.zip" .)
-python3 tools/check_package.py "$out"
+python3 tools/check_package.py "$out" ${UAGFX_FXC_DLL:+--ready-shaders}
 # 0.60: the setup in one file; 2.10: the settings app itself - uaro-graphics.exe, the zip, its size (eight bytes,
 # little-endian) and "UAROSETP" (app/modes: a package appended makes it the setup).
 setup="build-win/uaro-graphics-setup-full.exe"

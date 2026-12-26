@@ -104,4 +104,22 @@ uint64_t hashOf(const Key& k) {
     return h;
 }
 
+std::vector<State> stillGood(const std::vector<shader_cache::Shader>& kept, const std::string& profile,
+                             const BaseKeys& keys) {
+    std::vector<State> out;
+    for (const shader_cache::Shader& s : kept) {
+        State one;
+        if (s.profile != profile || !parseName(s.entry, one.key)) continue;
+        const uint64_t want = keys.of[int(one.key.base)];
+        if (!want || s.key != want) continue;
+        bool have = false;
+        for (const State& o : out) have = have || o.key == one.key;
+        if (have) continue;
+        one.shader = s;
+        out.push_back(one);
+    }
+    if (out.size() > kMostKept) out.erase(out.begin(), out.end() - long(kMostKept));
+    return out;
+}
+
 }  // namespace uagfx::shader_variants

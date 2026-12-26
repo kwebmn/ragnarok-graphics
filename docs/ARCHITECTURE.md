@@ -135,10 +135,14 @@ The design is `docs/superpowers/specs/2026-10-18-texture-studio-design.md`, its 
 
 ## Shaders
 
-One HLSL source, `src/win/gpu/shaders.cpp`, compiled on the player's computer by `d3dcompiler_47.dll` (FXC) and kept
-in `uaro-graphics\shaders-32.bin`, `shaders-64.bin` and `shaders-d3d11.bin`. A shader FXC will not take is compiled
-again with `UAGFX_SAFE` (without the newest features; the cache remembers it, the statistics count it). Check every
-change with DXC `-HV 2018`: FXC keeps a loop's variable after the loop and refuses keywords as names.
+One HLSL source, `src/win/gpu/shaders.cpp`, compiled by Microsoft's `d3dcompiler_47.dll` (FXC). Since 3.0.27 the
+package brings the code ready in `uaro-graphics\ready-shaders.bin` (`tools/ready_shaders.sh`,
+`src/host/shader_maker.cpp`). What that file has not - an old card's shader model 4, the draw shaders of the game's own
+states, every shader of a package built without that DLL - is compiled on the player's computer and kept in
+`uaro-graphics\cache\shaders-32.bin`, `shaders-64.bin` and `shaders-d3d11.bin`, each shader with the key of what it
+was made from (`src/core/shader_cache.hpp`). A shader FXC will not take is compiled again with `UAGFX_SAFE` (without
+the newest features; the cache remembers it, the statistics count it). Check every change with DXC `-HV 2018`: FXC
+keeps a loop's variable after the loop and refuses keywords as names.
 
 ## Checks before a release
 
