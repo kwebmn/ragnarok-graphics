@@ -20,6 +20,11 @@ void DataModelHandle::DirtyAllVariables()
 	model->DirtyAllVariables();
 }
 
+void DataModelHandle::Update()  // uaRO Graphics 3.0.27-beta.81
+{
+	model->Update(true);
+}
+
 DataModelConstructor::DataModelConstructor() : model(nullptr), type_register(nullptr) {}
 
 DataModelConstructor::DataModelConstructor(DataModel* model) : model(model), type_register(model->GetDataTypeRegister())

@@ -317,13 +317,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetH = targetHeight;
     readCard(s, window);
     s.layout = rc::layout(s.card, targetWidth, targetHeight, s.scale);
-    // 3.0.24-beta.67: not over the character's block - beside it, by the live window's own size when known
-    int bx = 0, by = 0, bw = 0, bh = 0, lx = 0, ly = 0, lw = 0, lh = 0;
-    if (charpanel::panelBox(bx, by, bw, bh)) {
-        const bool known = s.live.box(lx, ly, lw, lh);
-        rc::besideBlock(s.layout, known ? lw : s.layout.w, known ? lh : s.layout.h, bx, by, bw, bh, targetWidth,
-                        targetHeight, s.scale);
-    }
     s.show = rc::Show{};
     int cx = 0, cy = 0;
     if (windowstack::cursorIn(winstack::Win::Room, cx, cy))
@@ -440,7 +433,14 @@ static void liveFrame(State& s) {
         s.focusOn = c.focus, s.caretOn = c.caret, s.mineOn = c.mine, s.chosen = c.chosen, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::Room), ".row, .chip, .btn, .field, .x");
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        // 3.0.24-beta.67: not over the character's block - beside it, by the live window's own size
+        int bx = 0, by = 0, bw = 0, bh = 0;
+        if (charpanel::panelBox(bx, by, bw, bh))
+            rc::besideBlock(s.layout, w, h, bx, by, bw, bh, s.targetW, s.targetH, s.scale);
+        x = s.layout.x, y = s.layout.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Room), ".row, .chip, .btn, .field, .x");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

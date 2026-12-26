@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/checks_now.hpp"
 #include "core/console_tiles.hpp"
 #include "core/setting_change.hpp"
@@ -705,13 +706,11 @@ static void setMode(State& s, bool simple) {
 
 // The live window at the middle of the screen, as wide as its markup makes it
 static void placeLive(State& s, bool anew = false) {
-    int x = s.layout.x, y = s.layout.y;
-    int bx = 0, by = 0, bw = 0, bh = 0;
-    if (s.live.doc.box(bx, by, bw, bh) && bw > 0) {
-        x = std::max(0, (s.targetW - bw) / 2);
-        y = std::max(0, (s.targetH - bh) / 3);
-    }
-    s.live.frame(s.shown, x, y, int(winstack::Win::Options), ".ctl");
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        const cardplace::At at = cardplace::settings(w, h, s.targetW, s.targetH);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Options), ".ctl");
     // 3.0.21-beta.11: every entry is long now (no folding) - the rows far from the pane's view are not drawn;
     // `anew`: the rows were told again this frame - all shown until they are laid out
     if (s.shown) uikit::options::cull(s.live.doc.doc(), anew);

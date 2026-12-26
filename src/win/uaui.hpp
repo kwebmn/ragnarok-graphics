@@ -124,11 +124,13 @@ public:
     // the document reads the bound model as it is when made
     void dirty(const char* variable) {
         if (!model_) return;
+        stale_ = true;
         ++dirties;
         model_.DirtyVariable(variable);
     }
     void dirtyAll() {
         if (!model_) return;
+        stale_ = true;
         ++dirtyAlls;
         model_.DirtyAllVariables();
     }
@@ -138,6 +140,10 @@ public:
     void raise(int z);  // 3.0.18-beta.43: its z-index (a window's: 10 + its place in the stack)
     void mark(bool on);  // 3.0.18-beta.44: its body's class «marked» (the theme's gold edge)
     bool box(int& x, int& y, int& w, int& h) const;  // false while not shown
+    // 3.0.27-beta.81 (F195): laid out now with what its part has given it this frame, when that changed - box() has its
+    // size at once, not only after the frame's end. For its part's own frame, never from one of its events: a list's
+    // rows go as its model's values reach it
+    void layNow();
     // 3.0.25-beta.24: the element of this document RmlUi's hover is on now (the game's cursor, given it each frame);
     // null: the cursor elsewhere
     Rml::Element* hoverIn() const;
@@ -172,6 +178,7 @@ private:
     Rml::ElementDocument* doc_ = nullptr;
     Rml::DataModelHandle model_;
     bool shown_ = false;
+    bool stale_ = false;  // 3.0.27-beta.81: its words or its scale changed since layNow()
     int z_ = -1;
     int marked_ = -1;
     int px_ = INT_MIN, py_ = INT_MIN;  // 3.0.18-beta.70: where it was placed

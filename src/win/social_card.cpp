@@ -268,10 +268,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.selected = int32_t(read32(window + kChosen));
     if (s.show.selected >= int(s.entries.size())) s.show.selected = -1;
     s.layout = sc::layout(targetWidth, targetHeight, s.scale, s.show.tab, s.entries.size());
-    int shownX = 0, shownY = 0, shownW = 0, shownH = 0;  // 3.0.24-beta.65: inside by the live window's own size
-    if (s.live.box(shownX, shownY, shownW, shownH)) sc::keepInside(s.layout, shownW, shownH, targetWidth, targetHeight);
-    s.drag.apply(s.layout.x, s.layout.y, s.layout.w, s.layout.h, targetWidth, targetHeight, k,
-                 48 * s.scale);  // .270: moved by its empty part
     s.show.scroll = std::clamp(s.show.scroll, 0, sc::mostScroll(s.layout, s.entries.size()));
     s.show.hoverRow = s.show.hoverButton = s.show.hoverTab = -1;
     s.show.hoverClose = false;
@@ -591,7 +587,12 @@ static void liveFrame(State& s) {
     }
     if (v.menuRow != s.saidMenuRow) s.saidMenuRow = v.menuRow, s.live.doc.dirty("menu_row");  // .173: on a change
     if (v.menuFocus != s.saidMenuFocus) s.saidMenuFocus = v.menuFocus, s.live.doc.dirty("menu_focus");
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::Social), ".tab, .row, .btn, .x, .qb, .mi, .sset");
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        sc::keepInside(s.layout, w, h, s.targetW, s.targetH);  // 3.0.24-beta.65: by the live window's own size
+        s.drag.apply(s.layout.x, s.layout.y, w, h, s.targetW, s.targetH, s.k, 48 * s.scale);  // .270: by its empty part
+        x = s.layout.x, y = s.layout.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Social), ".tab, .row, .btn, .x, .qb, .mi, .sset");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
