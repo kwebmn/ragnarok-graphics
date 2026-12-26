@@ -281,7 +281,9 @@ private:
     bool traceRrdb(int net, const std::vector<uint32_t>& argb, int width, int height, std::string& error);
     void dispatchRrdbConv(const Net& net, const uint32_t k[16]);
     bool finish(Job& job);
-    ID3D12Resource* makeImage(Job& job, std::vector<Level>& levels);  // in COPY_SOURCE, all its levels
+    // in COPY_SOURCE, all its levels; good till the next one is made (3.0.27-beta.74: the same buffer)
+    ID3D12Resource* makeImage(Job& job, std::vector<Level>& levels);
+    bool ensureWork(UINT64 bytes);
     void readBack(const Job& job, ID3D12Resource* image, const Level& top);  // for the pack (0.48)
     void noteCells(uint32_t id, Texture& t, const UploadCmd& u, const uint32_t* argb, const SpriteCell* cells,
                    uint32_t count, const uint32_t* pixels);
@@ -391,6 +393,11 @@ private:
     ID3D12PipelineState* mip_ = nullptr;
     ID3D12PipelineState* alpha_ = nullptr;
     ID3D12PipelineState* place_ = nullptr;  // 1.5: a tile of RRDB into the image
+    // 3.0.27-beta.74 (F176): what the pictures are made in, one after another in the list. Each had a buffer of its own
+    // from the system - for every frame of a sprite from the pack, 0.1-0.3 ms to have it and as much to let it go
+    ID3D12Resource* work_ = nullptr;
+    UINT64 workBytes_ = 0, workList_ = 0;  // the list it was last used in: past its end a buffer's state is COMMON
+    D3D12_RESOURCE_STATES workState_ = D3D12_RESOURCE_STATE_COMMON;
     ID3D12Resource* scratch_ = nullptr;     // 1.5: RRDB's planes (ai::Buf), one tile's
     UINT64 scratchBytes_ = 0;
     D3D12_RESOURCE_STATES scratchState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;

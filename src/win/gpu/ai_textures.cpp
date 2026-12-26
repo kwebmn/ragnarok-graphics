@@ -53,6 +53,9 @@ constexpr size_t kKeptLimit = size_t(512) << 20;
 constexpr int kUiPictureSide = 128;
 constexpr int kUiPictureMax = 1024;
 constexpr int kTrimSide = 512;  // past this a picture's network buffers are freed once it is done
+// 3.0.27-beta.74: the pictures' one buffer (work_) - a texture of 1024x1024 with its levels is 5.6 MB; past the most
+// a picture has its own
+constexpr UINT64 kWorkLeast = 1ull << 20, kWorkMost = 16ull << 20;
 // 0.48: the pictures made go into the texture pack at once; its index and directory after this much or 30 seconds.
 constexpr size_t kBatchBytes = size_t(32) << 20;
 
@@ -145,6 +148,7 @@ AiTextures::~AiTextures() {
     releaseCom(alpha_);
     releaseCom(place_);
     releaseCom(root_);
+    releaseCom(work_);
     releaseCom(scratch_);
     for (auto& n : nets_) releaseCom(n->weights);
     releaseCom(planes_);
@@ -1055,6 +1059,18 @@ void AiTextures::dispatchMips(ID3D12Resource* image, const std::vector<Level>& l
     }
 }
 
+bool AiTextures::ensureWork(UINT64 bytes) {
+    if (!work_ || bytes > workBytes_) {
+        if (work_) m_.discard(work_);  // freed once this list has run
+        workBytes_ = kWorkLeast;
+        while (workBytes_ < bytes) workBytes_ *= 2;
+        work_ = buffer(m_.device, D3D12_HEAP_TYPE_DEFAULT, workBytes_, D3D12_RESOURCE_STATE_COMMON, true);
+        workList_ = 0;
+    }
+    if (workList_ != m_.listSerial) workState_ = D3D12_RESOURCE_STATE_COMMON, workList_ = m_.listSerial;
+    return work_ != nullptr;
+}
+
 ID3D12Resource* AiTextures::makeImage(Job& job, std::vector<Level>& levels) {
     if (job.image) {  // the colour's pass filled it: the alpha's now, then its mip levels
         ID3D12Resource* image = job.image;
@@ -1072,11 +1088,17 @@ ID3D12Resource* AiTextures::makeImage(Job& job, std::vector<Level>& levels) {
     const int w = job.width * full, h = job.height * full;
     UINT64 bytes = 0;
     layout(w, h, levels, bytes);
-    ID3D12Resource* image =
-        buffer(m_.device, D3D12_HEAP_TYPE_DEFAULT, bytes, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, true);
+    ID3D12Resource* image = nullptr;
+    D3D12_RESOURCE_STATES itsOwn = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    const bool inWork = bytes <= kWorkMost;  // 3.0.27-beta.74; a loading screen's in one of its own
+    if (inWork) {
+        if (ensureWork(bytes)) image = work_;
+    } else {
+        image = buffer(m_.device, D3D12_HEAP_TYPE_DEFAULT, bytes, itsOwn, true);
+        m_.discard(image);  // freed once this list has run
+    }
     if (!image) return nullptr;
-    D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-    m_.discard(image);  // freed once this list has run
+    D3D12_RESOURCE_STATES& state = inWork ? workState_ : itsOwn;
     if (job.loaded) {  // level 0 from the pack
         const Level& l0 = levels[0];
         const Upload u = m_.allocUpload(UINT64(l0.pitch) * UINT64(h), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
@@ -1087,6 +1109,7 @@ ID3D12Resource* AiTextures::makeImage(Job& job, std::vector<Level>& levels) {
         m_.list->CopyBufferRegion(image, 0, m_.slots[m_.slot].upload, u.offset, UINT64(l0.pitch) * UINT64(h));
         m_.transition(image, state, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     } else {
+        m_.transition(image, state, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         dispatchShuffle(job, image, levels[0]);
     }
     dispatchMips(image, levels);
@@ -1121,20 +1144,12 @@ bool AiTextures::finish(Job& job) {
     // For a result of twice the size the network's first mip level is the texture's top level.
     const size_t skip = !job.loaded && scale_ == 2 ? 1 : 0;
     const Level& top = levels[skip];
-    D3D12_HEAP_PROPERTIES hp{};
-    hp.Type = D3D12_HEAP_TYPE_DEFAULT;
-    D3D12_RESOURCE_DESC td{};
-    td.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    td.Width = UINT64(top.width);
-    td.Height = UINT(top.height);
-    td.DepthOrArraySize = 1;
-    td.MipLevels = UINT16(levels.size() - skip);
-    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    td.SampleDesc.Count = 1;
-    ID3D12Resource* tex = nullptr;
-    if (FAILED(m_.device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, D3D12_RESOURCE_STATE_COPY_DEST,
-                                                  nullptr, __uuidof(ID3D12Resource), reinterpret_cast<void**>(&tex))))
-        return false;
+    Place place;  // 3.0.27-beta.74 (F176): in the shared heaps, as the game's own
+    ID3D12Resource* tex = m_.pictureTexture(
+        Renderer::Impl::kRowAi, texture2D(top.width, top.height, int(levels.size() - skip), DXGI_FORMAT_B8G8R8A8_UNORM,
+                                          D3D12_RESOURCE_FLAG_NONE, 1),
+        D3D12_RESOURCE_STATE_COPY_DEST, place);
+    if (!tex) return false;
     nameResource(tex, ("AI picture of texture " + std::to_string(job.id)).c_str());  // 2.4.3
     for (size_t i = skip; i < levels.size(); ++i) {
         D3D12_TEXTURE_COPY_LOCATION src{}, dst{};
@@ -1157,17 +1172,18 @@ bool AiTextures::finish(Job& job) {
     const auto item = items_.find(job.id);
     if (it == m_.textures.end() || item == items_.end() || item->second.state != Item::Waiting ||
         item->second.name != job.name) {
-        m_.discard(tex);
+        m_.discard(tex, place);
         return true;
     }
     Texture& t = it->second;
     const UINT srv = m_.allocSrv();
     if (srv == kNoSrv) {
-        m_.discard(tex);
+        m_.discard(tex, place);
         return false;
     }
     dropAi(job.id);
     t.ai = tex;
+    t.aiRoom = place;
     t.aiState = D3D12_RESOURCE_STATE_COPY_DEST;
     m_.transition(t.ai, t.aiState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     t.aiSrv = srv;
@@ -1525,7 +1541,8 @@ void AiTextures::dropAi(uint32_t id) {
     }
     const auto it = m_.textures.find(id);
     if (it == m_.textures.end() || !it->second.ai) return;
-    m_.discard(it->second.ai);
+    m_.discard(it->second.ai, it->second.aiRoom);
+    it->second.aiRoom = Place{};
     m_.freeSrv.push_back(it->second.aiSrv);
     it->second.ai = nullptr;
     it->second.aiSrv = 0;
@@ -2241,10 +2258,10 @@ void AiTextures::logNow(bool final) {
     size_t copies = 0;
     for (const auto& e : items_) copies += e.second.bytes ? 1 : 0;
     LOG_INFO("AI textures: video memory - the copies %llu MB of their %llu MB (%u textures), %u put away, %u brought "
-             "back; the game %llu MB of the %llu MB the system gives it",
+             "back; the game %llu MB of the %llu MB the system gives it; %s",
              static_cast<unsigned long long>(aiBytes_ >> 20), static_cast<unsigned long long>(vramBudget_ >> 20),
              static_cast<unsigned>(copies), putAway_, broughtBack_, static_cast<unsigned long long>(used >> 20),
-             static_cast<unsigned long long>(system >> 20));
+             static_cast<unsigned long long>(system >> 20), m_.roomWords().c_str());
 }
 
 void AiTextures::request(IoRequest r) {
