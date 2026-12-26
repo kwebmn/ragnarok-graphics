@@ -28,6 +28,7 @@
 #include "core/late_start.hpp"
 #include "core/load_parts.hpp"
 #include "core/render_place.hpp"
+#include "host/draw_looks.hpp"
 #include "host/faults.hpp"
 #include "host/gpu_priority.hpp"
 #include "host/hang_watch.hpp"
@@ -429,6 +430,7 @@ int Host::run(const Args& a) {
             width = rd.i32(), height = rd.i32(), levels = rd.i32();
             if (!rd.ok()) width = height = levels = 0;
         }
+        if (type == Msg::SetProfile) host::drawlooks::set(size && data[0]);  // 3.0.27-beta.73 (F179)
         host::hangwatch::busy(uint32_t(type), width, height, levels);
         channel_.placeTaken(uint32_t(type), GetTickCount());
         dispatch(type, data, size);
@@ -438,6 +440,7 @@ int Host::run(const Args& a) {
         channel_.placeDone();
         host::hangwatch::idle();
     }
+    host::drawlooks::set(false);
     renderplace::setStepSink(nullptr);
     g_placeChannel = nullptr;
     host::hangwatch::stop();
