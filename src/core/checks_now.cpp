@@ -8,20 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.71 (F176): the read-ahead world waited for the map's first picture, the horizon's strip after it
-        {"whole_at_once_27b71", "3.0.27-beta.71", "view3d.next_map_ahead",
-         {"The next map's surroundings stand there from the first pictures",
-          "Околиці наступної карти стоять на місці з перших картинок",
-          "Окрестности следующей карты стоят на месте с первых картинок"},
-         {"The 3D view, «Neighbouring maps up close» on. @warp prontera 156 100, turn the camera to the north and walk "
-          "south out of the gate to prt_fild08: the town, the trees and the painted mountains on the horizon are there "
-          "as the map appears (they came up to a second later).",
-          "3D-режим, «Сусідні карти поруч» увімкнено. @warp prontera 156 100, поверніть камеру на північ і вийдіть "
-          "пішки через південні ворота на prt_fild08: місто, дерева й намальовані гори на обрії стоять на місці, "
-          "щойно карта з'явилася (раніше вони приходили до секунди пізніше).",
-          "3D-режим, «Соседние карты рядом» включены. @warp prontera 156 100, поверните камеру на север и выйдите "
-          "пешком через южные ворота на prt_fild08: город, деревья и нарисованные горы на горизонте стоят на месте, "
-          "как только карта появилась (раньше они приходили до секунды позже)."}},
+        // 3.0.27-beta.72 (F175; R-KRM9B4, R-K52RGH): the half-size world was Direct3D 11's alone
+        {"small_world_27b72", "3.0.27-beta.72", "quality.super_light",
+         {"The super-light mode: the ground and the houses softer, the characters sharp",
+          "Супер-легкий режим: земля й будинки м'якші, персонажі чіткі",
+          "Супер-лёгкий режим: земля и дома мягче, персонажи чёткие"},
+         {"For weak graphics cards; with DLSS off. Turn «Super-light mode» on in a town: the ground and the houses are "
+          "drawn at half the size and look softer, your character, the monsters and the windows are as sharp as "
+          "before, the frames come faster (the whole map was drawn at its full size there). Stand at a house's corner "
+          "and by a tree: no gaps, no light line along the roofs or round you.",
+          "Для слабких відеокарт; з вимкненим DLSS. Увімкніть «Супер-легкий режим» у місті: земля й будинки малюються "
+          "в половину розміру й виглядають м'якше, ваш персонаж, монстри й вікна такі ж чіткі, як були, кадрів "
+          "більше (досі вся карта малювалася там у повному розмірі). Станьте на розі будинку й біля дерева: жодних "
+          "щілин, жодної світлої лінії вздовж дахів чи навколо вас.",
+          "Для слабых видеокарт; с выключенным DLSS. Включите «Супер-лёгкий режим» в городе: земля и дома рисуются в "
+          "половину размера и выглядят мягче, ваш персонаж, монстры и окна такие же чёткие, как были, кадров больше "
+          "(до сих пор вся карта рисовалась там в полном размере). Встаньте у угла дома и у дерева: никаких щелей, "
+          "никакой светлой линии вдоль крыш или вокруг вас."}},
         // 3.0.27-beta.71 (F177): the read-ahead town was taken with the field's wishes, without garlands or icicles
         {"town_once_27b71", "3.0.27-beta.71", "effects.holiday",
          {"A town in garlands comes once as you walk in through its gate",
