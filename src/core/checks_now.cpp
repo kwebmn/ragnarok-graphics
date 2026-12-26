@@ -8,6 +8,32 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.70 (F173): the field's painted copy of the town was hidden before the town itself was drawn
+        {"gate_stays_27b70", "3.0.27-beta.70", "view3d.near_maps",
+         {"The town's gate stays behind you as you walk out",
+          "Ворота міста лишаються за спиною, коли ви з них виходите",
+          "Ворота города остаются за спиной, когда вы из них выходите"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp prontera 156 100, walk south out of the gate to "
+          "prt_fild08 and turn the camera back to the north at once: the gate and the towers stand there all the time "
+          "(they were gone for a second).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp prontera 156 100, вийдіть пішки через південні ворота на "
+          "prt_fild08 і одразу поверніть камеру назад, на північ: ворота й вежі стоять там увесь час (раніше вони на "
+          "секунду зникали).",
+          "3D-режим, «Соседние карты рядом» включены. @warp prontera 156 100, выйдите пешком через южные ворота на "
+          "prt_fild08 и сразу поверните камеру назад, на север: ворота и башни стоят там всё время (раньше они на "
+          "секунду пропадали)."}},
+        // 3.0.27-beta.70 (F167): read by one thread before
+        {"teleport_world_27b70", "3.0.27-beta.70", "view3d.near_maps",
+         {"The world past the edge comes sooner after a teleport",
+          "Світ за краєм карти з'являється швидше після телепорту",
+          "Мир за краем карты появляется быстрее после телепорта"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp gef_fild14 38 99, then @warp mjolnir_04 200 200: the "
+          "mountains and the meadows past the edge are there sooner than before, and the picture does not stutter as "
+          "they come.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp gef_fild14 38 99, потім @warp mjolnir_04 200 200: гори й "
+          "луки за краєм карти з'являються швидше, ніж раніше, і картинка при цьому не смикається.",
+          "3D-режим, «Соседние карты рядом» включены. @warp gef_fild14 38 99, потом @warp mjolnir_04 200 200: горы и "
+          "луга за краем карты появляются быстрее, чем раньше, и картинка при этом не дёргается."}},
         // 3.0.27-beta.69 (F168, F169): the neighbours, the sea and the far land came 3-6 seconds after the map
         {"next_map_ahead_27b69", "3.0.27-beta.69", "view3d.next_map_ahead",
          {"The world past the map's edge is there as you leave a portal",
