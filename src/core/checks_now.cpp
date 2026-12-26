@@ -8,6 +8,38 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.78 (F183, F184): the shadows' parts and the loading picture made ready ahead
+        {"map_change_27b78", "3.0.27-beta.78", "view3d.shadows",
+         {"A new map comes without a jerk, its shadows at once",
+          "Нова карта з'являється без ривка, тіні одразу",
+          "Новая карта появляется без рывка, тени сразу"},
+         {"By day, in the 3D view, walk through a town's gate and back a few times. The loading picture should come "
+          "right after the step into the portal, the map after it without a jerk, with the shadows of houses and "
+          "trees from the first moments: they and the next loading picture are made ready ahead now. A problem - when "
+          "a new map has no shadows or they come clearly later than the map.",
+          "Удень, у 3D-режимі, пройдіть крізь міську браму туди й назад кілька разів. Екран завантаження має "
+          "з'являтися одразу після кроку в портал, карта за ним — без ривка, з тінями від будинків і дерев із перших "
+          "митей: тепер і вони, і наступна картинка екрана завантаження готуються заздалегідь. Проблема — коли на "
+          "новій карті тіней немає або вони з'являються помітно пізніше за саму карту.",
+          "Днём, в 3D-режиме, пройдите через городские ворота туда и обратно несколько раз. Экран загрузки должен "
+          "появляться сразу после шага в портал, карта за ним — без рывка, с тенями от домов и деревьев с первых "
+          "мгновений: теперь и они, и следующая картинка экрана загрузки готовятся заранее. Проблема — когда на новой "
+          "карте теней нет или они появляются заметно позже самой карты."}},
+        // 3.0.27-beta.78: the settings of the game's next start that only the simple page had
+        {"pad_in_search_27b78", "3.0.27-beta.78", "",
+         {"The settings' search finds the gamepad's switch",
+          "Пошук у налаштуваннях знаходить перемикач геймпада",
+          "Поиск по настройкам находит переключатель геймпада"},
+         {"Alt+O → «Full», type «uaRO Pad» in the search: the row «Gamepad (uaRO Pad)» is there. It used to be only a "
+          "card at the end of the «Simple» mode. It stands under «Controls» → «Controller» now, «Surround sound» "
+          "under «Sound and notifications». Both act from the game's next start: a row that was switched says so.",
+          "Alt+O → «Повністю», наберіть у пошуку «uaRO Pad»: рядок «Геймпад (uaRO Pad)» на місці. Раніше він був лише "
+          "карткою наприкінці режиму «Просто». Тепер він стоїть і в «Керування» → «Контролер», а «Об'ємний звук» — у "
+          "«Звук і сповіщення». Обидва діють із наступного запуску гри: перемкнутий рядок так і скаже.",
+          "Alt+O → «Полностью», наберите в поиске «uaRO Pad»: строка «Геймпад (uaRO Pad)» на месте. Раньше она была "
+          "только карточкой в конце режима «Просто». Теперь она стоит и в «Управление» → «Контроллер», а «Объёмный "
+          "звук» — в «Звук и уведомления». Оба действуют со следующего запуска игры: переключённая строка так и "
+          "скажет."}},
         // 3.0.27-beta.77 (F186): the figure of the game's sprites in place of a part of a screenshot
         {"char_figures_27b77", "3.0.27-beta.77", "interface.portraits",
          {"The characters' window shows each character whole",
