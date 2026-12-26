@@ -8,6 +8,24 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.74 (F179): the sun shadows' map, the own water, the ground's colours: not made anew each picture
+        {"town_3d_27b74", "3.0.27-beta.74", "view3d.shadows",
+         {"A town in the 3D view: the houses' shadows lie still, the water moves",
+          "Місто в 3D-режимі: тіні будинків лежать нерухомо, вода рухається",
+          "Город в 3D-режиме: тени домов лежат неподвижно, вода движется"},
+         {"The 3D view, a town by day, «Shadows of houses and trees» on. Walk down a street and turn the camera round: "
+          "the shadows lie still on the ground, nothing jumps or blinks at their far end. Then stand still by the sea "
+          "in Alberta: the waves go on, and when the weather or the hour changes, the water and the ground change with "
+          "them (while nothing moves they are not worked out anew for every picture now, so the processor has less to "
+          "do).",
+          "3D-режим, місто вдень, «Тіні від будинків і дерев» увімкнено. Пройдіться вулицею й поверніть камеру: тіні "
+          "лежать на землі нерухомо, ніщо не стрибає й не блимає на їхньому дальньому краю. Потім постійте біля моря "
+          "в Альберті: хвилі йдуть, а коли змінюється погода чи година, вода й земля змінюються разом із ними (поки "
+          "ніщо не рухається, їх тепер не рахують заново для кожного кадру, тож процесору менше роботи).",
+          "3D-режим, город днём, «Тени от домов и деревьев» включены. Пройдитесь по улице и поверните камеру вокруг: "
+          "тени лежат на земле неподвижно, ничто не прыгает и не мигает на их дальнем краю. Потом постойте у моря в "
+          "Альберте: волны идут, а когда меняется погода или час, вода и земля меняются вместе с ними (пока ничто не "
+          "движется, их теперь не считают заново для каждого кадра, и процессору меньше работы)."}},
         // 3.0.27-beta.73 (F176): the game's pictures in shared pieces of the card's memory
         {"own_pictures_27b73", "3.0.27-beta.73", "",
          {"After many map changes every picture is still its own",
