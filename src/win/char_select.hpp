@@ -16,10 +16,11 @@ namespace uagfx::win::charselectwin {
 // character select (UI window 5 at g_windowMgr + 0x20C, its class 0x697BA0, SendMsg FUN_0045ae20: the place chosen
 // + 0x8F0, the page + 0x8F4, the pages + 0x8F8, the three places' controls + 0x918) in the new look
 // (core/char_select): each character as the game mode gives it (its message 8 with the place's number: the 108-byte
-// CHARACTER_INFO - its name + 0x4A), its face (win/head_picture); a click chooses a place as a click on the game's
+// CHARACTER_INFO, core/char_info), its picture (win/char_figure); a click chooses a place as a click on the game's
 // own (message 6, 0x8A from that place's control), two clicks enter; the buttons press its own (0x76 enter, 0x89
 // make, 0x91 delete, 0x77 back, 0x96 / 0x97 the pages); the game's window off the screen. On the game's thread.
-void setCarousel(bool on);  // 3.0.11-beta.275: [interface] char_carousel
+void setCarousel(bool on);   // 3.0.11-beta.275: [interface] char_carousel
+void setPortraits(bool on);  // 3.0.27-beta.77: [interface] portraits - the whole character, not its head alone
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);

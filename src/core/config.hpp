@@ -1177,8 +1177,8 @@ struct Config {
     // 3.0.11-beta.255 (the NPC concept, question 6): [interface] npc_remember - the option chosen last time at the
     // same NPC's menu chosen again when it opens (each character's own, win/npc_talk)
     bool npcRemember = true;
-    // 3.0.11-beta.273 (the owner's feature 1): [interface] portraits - the character's picture as it stands in the
-    // game, taken now and then while it plays (win/portrait), on its character select's place
+    // 3.0.11-beta.273 (the owner's feature 1): [interface] portraits - the whole character on its character select's
+    // place, not its head alone; 3.0.27-beta.77: made of the game's sprites (win/char_figure), no snapshot of the game
     bool portraits = true;
     // 3.0.11-beta.275 (the owner's feature 2): [interface] char_carousel - the character select's places round the
     // chosen one, two neighbours each side (core/char_select carouselLayout)

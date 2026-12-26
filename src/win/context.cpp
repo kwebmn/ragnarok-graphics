@@ -91,7 +91,6 @@
 #include "win/smooth_camera.hpp"
 #include "win/char_block.hpp"
 #include "win/char_diary.hpp"
-#include "win/portrait.hpp"
 #include "win/exp_bars.hpp"
 #include "win/exp_gain.hpp"
 #include "win/code_page.hpp"
@@ -627,6 +626,7 @@ bool Context::open(std::string& error) {
     renderer->setGameTexels(&dx7::gameTexels, nullptr);  // 3.0.20-beta.82 (R-9VCE45)
     renderer->setGameDir(gameDir());  // 0.25: the maps' files (uaro-render64.exe has the folder already)
     crisp::setAiIcons(ai.on() && ai.icons && (renderer->remote() || aiHere) && config.crispText, ai.uiPieces);
+    dropFolder(layout::join(gameDir(), layout::kPortraits), "*.bgra");  // 3.0.27-beta.77: the characters' snapshots
     return true;
 }
 
@@ -1018,20 +1018,6 @@ void Context::behind() {
     mcpFrame(false);
 }
 
-// 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone (3.0.18-beta.189, for
-// Berserk's wash - solved in .229); their files of an earlier report deleted when a report starts
-void removeReportChecks() {
-    const std::string folder = layout::join(gameDir(), layout::kReportChecks);
-    WIN32_FIND_DATAA f{};
-    const HANDLE h = FindFirstFileA((folder + "\\*.png").c_str(), &f);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        DeleteFileA((folder + "\\" + f.cFileName).c_str());
-    } while (FindNextFileA(h, &f));
-    FindClose(h);
-    RemoveDirectoryA(folder.c_str());
-}
-
 // The compare key's turn (Pause, Scroll Lock); 3.0.22-beta.32: the MCP's «pause» too
 void Context::toggleCompare() {
     enhanced_ = !enhanced_;
@@ -1331,7 +1317,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
                      "%.4f %.4f; the game %dx%d", name + 1, view[0], view[1], view[2], view[3], view[4], view[5],
                      view[6], view[7], view[8], view[9], view[10], view[11], screenWidth, screenHeight);
         if (reportNow) {
-            removeReportChecks();  // 3.0.18-beta.248: no check shots any more
+            // 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone
+            // (3.0.18-beta.189, for Berserk's wash - solved in .229); their files of an earlier report deleted
+            dropFolder(layout::join(gameDir(), layout::kReportChecks), "*.png");
             // 3.0.20-beta.44 (R-8UPTJW, R-P5WKZU a gate, R-HBPQ54 a bridge - parts of a model missing, and no report
             // had the console's models dump with it): every report writes the models round the player into both logs
             // by itself - who draws each (we, the game), its place, its faces shown
@@ -1343,12 +1331,6 @@ void Context::present(const Rect& source, bool waitForVblank) {
         }
     }
     if (screenshot.empty()) screenshot = checkShotWanted();  // 3.0.24-beta.57: the full check's raw frame
-    if (screenshot.empty() && config.portraits) {  // 3.0.11-beta.273: the character's picture now and then
-        const std::string own = readOwnName();
-        if (!own.empty())
-            screenshot = portraitwin::wanted(true, utf8Of(widened(own, gameCodePage(config))), screenWidth,
-                                             screenHeight);
-    }
     // Stage 3: the window's real pixels and the scale for them. The first present switches from the game's size:
     // the start-up calibration has run by then (spec §4.3).
     const SIZE out = window ? clientPixels(window, config.highResolution) : SIZE{shadow.width(), shadow.height()};
@@ -1652,6 +1634,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
                     gameCodePage(config), pk, pw, ph);  // .151, .173, .174, .177
     g_parts.mark("loginwin", nowMs());
     charselectwin::setCarousel(config.charCarousel);  // 3.0.11-beta.275
+    charselectwin::setPortraits(config.portraits);    // 3.0.27-beta.77
     charselectwin::frame(window, ui.charSelectWindow, gameCodePage(config), pk, pw, ph);  // 3.0.11-beta.152
     g_parts.mark("charselectwin", nowMs());
     charmakewin::frame(window, ui.charMakeWindow, gameCodePage(config), pk, pw, ph);      // 3.0.11-beta.153

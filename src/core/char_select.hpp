@@ -89,4 +89,8 @@ struct CardParts {
 };
 CardParts cardParts(const panel::Box& card, float s);
 
+// 3.0.27-beta.77: all the window shows in one key (a face by its picture's place and size) - laid out anew only when it
+// is another
+std::string shownKey(const Layout& L, const std::vector<Slot>& slots, const Show& sh, const Texts& t);
+
 }  // namespace uagfx::charselect

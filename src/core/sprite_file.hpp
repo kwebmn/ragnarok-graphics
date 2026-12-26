@@ -80,6 +80,9 @@ std::vector<HeroLayer> heroLayers(bool bodyOver);
 // A picture fitted into a w x h box (premultiplied ARGB, see-through around it): small ones grown by whole steps (the
 // pixels kept sharp, at most `most` times), big ones shrunk smoothly
 Image fitted(const Image& in, int w, int h, int most = 3);
+// 3.0.27-beta.77: a picture as big as a w x h box lets it be, whatever its own size - each pixel the mean of what it
+// covers of the picture (grown: its pixels stay sharp), premultiplied, in the box's middle, see-through round it
+Image filled(const Image& in, int w, int h);
 // 3.0.11-beta.196: a face from an NPC's whole picture - the square at its top, as wide as the picture or `share` of its
 // height (the narrower), in its middle
 Image topSquare(const Image& in, float share);

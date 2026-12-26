@@ -7,10 +7,10 @@
 #include <cstring>
 #include <map>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "core/char_block.hpp"
+#include "core/char_info.hpp"
 #include "core/char_select.hpp"
 #include "core/game_camera.hpp"
 #include "core/settings/strings.hpp"
@@ -19,9 +19,8 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/char_diary.hpp"
+#include "win/char_figure.hpp"
 #include "win/game_memory.hpp"
-#include "win/portrait.hpp"
-#include "win/head_picture.hpp"
 #include "win/login_card.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -49,9 +48,6 @@ constexpr uint32_t kWindowMgr = 0x727ED8, kSelectAt = kWindowMgr + 0x20C, kSelec
 constexpr uint32_t kSelectSend = 0x45AE20, kChosen = 0x8F0, kPage = 0x8F4, kPages = 0x8F8, kPlaces = 0x918;
 constexpr uint32_t kRect = 0x14, kSendMsgSlot = 0x94, kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kSex = 0x772DEC;
 constexpr int kButtonMsg = 6, kPlaceClick = 0x8A, kInfoMsg = 8, kAway = -4000;
-// CHARACTER_INFO (108 bytes): the job level + 0x10, HP + 0x2A, its most + 0x2C, SP + 0x2E, its most + 0x30, the job
-// + 0x34, the hair + 0x36, the level + 0x3A, the hair's colour + 0x46, the name + 0x4A (24), the six stats + 0x62
-constexpr size_t kInfoSize = 108;
 using ModeMsgFn = uint32_t(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 
 struct State {
@@ -67,7 +63,8 @@ struct State {
     int targetW = 0, targetH = 0, oldX = 0;
     uint32_t window = 0;
     std::vector<cs::Slot> slots;
-    std::map<std::tuple<int, int, int, int>, panel::Picture> faces;  // by sex, hair, colour, side
+    cs::Texts words;
+    CharFigures figures;  // 3.0.27-beta.77: the characters' pictures
     cs::Show show;
     cs::Layout layout;
     std::string key;
@@ -83,6 +80,7 @@ struct State {
     ULONGLONG wantedAt = 0, stepAt = 0;
     bool makeWanted = false;  // 3.0.11-beta.181: a character made on the first empty place
     bool carousel = false;    // 3.0.11-beta.275: [interface] char_carousel
+    bool portraits = true;    // 3.0.11-beta.273: [interface] portraits - the whole character, not its head alone
     int goTo = -1;            // .275: the place (of all pages) the carousel steps the game's choice to
     ULONGLONG goToSince = 0;  // 3.0.18-beta.213: when that chase began (given up after 4 s)
     std::vector<int> shownPlaces;  // .275: the place each position shows (-1 none)
@@ -117,61 +115,47 @@ void hold(State& s, uint32_t window, bool on) {
     }
 }
 
-uint16_t u16(const uint8_t* p, size_t at) { return uint16_t(p[at] | p[at + 1] << 8); }
-
-// The page's three characters as the game mode gives them
-std::vector<cs::Slot> slotsOf(State& s, int page, float faceScale = 1.0f) {
-    std::vector<cs::Slot> out(3);
+// The character on a place (of all pages) as the game mode gives it: its record in the server's list
+bool infoOf(int place, charinfo::Info& out) {
     const uint32_t mode = read32(kModeNow);
     const uint32_t send = mode ? read32(read32(mode) + kModeMsgSlot) : 0;
-    if (!send) return out;
-    const int sex = read32(kSex) != 0 ? 1 : 0;
-    const int side = cs::faceSide(s.scale * faceScale);
-    for (int i = 0; i < 3; ++i) {
-        const uint32_t info = reinterpret_cast<ModeMsgFn>(uintptr_t(send))(mode, kInfoMsg, page * 3 + i, 0, 0);
-        uint8_t raw[kInfoSize] = {};
-        if (!info || !readGame(info, raw, sizeof raw)) continue;
-        char name[25] = {};
-        std::memcpy(name, raw + 0x4A, 24);
-        if (!name[0]) continue;
-        cs::Slot& sl = out[size_t(i)];
-        sl.used = true;
-        sl.name = utf8Of(widened(name, s.codePage));
-        const int job = u16(raw, 0x34);
-        sl.job = charblock::jobName(job);
-        if (sl.job.empty()) sl.job = "#" + std::to_string(job);
-        uint32_t jobLevel = 0;
-        std::memcpy(&jobLevel, raw + 0x10, 4);
-        sl.jobLevel = int(jobLevel);
-        sl.level = u16(raw, 0x3A);
-        sl.hp = u16(raw, 0x2A);
-        sl.maxHp = u16(raw, 0x2C);
-        sl.sp = u16(raw, 0x2E);
-        sl.maxSp = u16(raw, 0x30);
-        for (int k = 0; k < 6; ++k) sl.stats[k] = raw[0x62 + k];
-        const auto key = std::make_tuple(sex, int(u16(raw, 0x36)), int(u16(raw, 0x46)), side);
-        auto f = s.faces.find(key);
-        if (f == s.faces.end()) {
-            panel::Picture p;
-            headpicture::make(sex, u16(raw, 0x36), u16(raw, 0x46), side, p);
-            f = s.faces.emplace(key, std::move(p)).first;
-        }
-        sl.face = f->second.width > 0 ? &f->second : nullptr;
-        if (const panel::Picture* p = portraitwin::face(utf8Of(widened(name, s.codePage)), side))
-            sl.face = p;  // 3.0.11-beta.273: its picture as it stood in the game
-        if (const chardiary::Entry* e = chardiarywin::find(sl.name)) {  // 3.0.11-beta.273: when and where last played
-            const chardiary::AgoTexts at{say(settings::Text::AgoNow), say(settings::Text::AgoMinutes),
-                                         say(settings::Text::AgoHours), say(settings::Text::AgoDays),
-                                         say(settings::Text::AgoMonths)};
-            sl.ago = chardiary::ago(chardiarywin::nowUnix(), e->lastSeen, at);
-            sl.map = e->map;
-            const chardiary::SummaryTexts st{say(settings::Text::SessionHead), say(settings::Text::SessionHours),
-                                             say(settings::Text::SessionMinutes), say(settings::Text::SessionBase),
-                                             say(settings::Text::SessionJob), say(settings::Text::SessionZeny)};
-            sl.summary = chardiary::summary(sl.name, *e, st, ',');  // 3.0.11-beta.274: its last session
-        }
+    const uint32_t info = send ? reinterpret_cast<ModeMsgFn>(uintptr_t(send))(mode, kInfoMsg, place, 0, 0) : 0;
+    uint8_t raw[charinfo::kSize] = {};
+    if (!info || !readGame(info, raw, sizeof raw)) return false;
+    out = charinfo::read(raw);
+    return !out.name.empty();
+}
+
+int accountSex() { return read32(kSex) != 0 ? 1 : 0; }
+
+cs::Slot slotOf(State& s, int place, float faceScale = 1.0f) {
+    cs::Slot sl;
+    charinfo::Info who;
+    if (!infoOf(place, who)) return sl;
+    sl.used = true;
+    sl.name = utf8Of(widened(who.name, s.codePage));
+    sl.job = charblock::jobName(who.job);
+    if (sl.job.empty()) sl.job = "#" + std::to_string(who.job);
+    sl.jobLevel = who.jobLevel;
+    sl.level = who.level;
+    sl.hp = who.hp;
+    sl.maxHp = who.maxHp;
+    sl.sp = who.sp;
+    sl.maxSp = who.maxSp;
+    std::copy(std::begin(who.stats), std::end(who.stats), sl.stats);
+    sl.face = s.figures.of(who, accountSex(), cs::faceSide(s.scale * faceScale), s.portraits);
+    if (const chardiary::Entry* e = chardiarywin::find(sl.name)) {  // 3.0.11-beta.273: when and where last played
+        const chardiary::AgoTexts at{say(settings::Text::AgoNow), say(settings::Text::AgoMinutes),
+                                     say(settings::Text::AgoHours), say(settings::Text::AgoDays),
+                                     say(settings::Text::AgoMonths)};
+        sl.ago = chardiary::ago(chardiarywin::nowUnix(), e->lastSeen, at);
+        sl.map = e->map;
+        const chardiary::SummaryTexts st{say(settings::Text::SessionHead), say(settings::Text::SessionHours),
+                                         say(settings::Text::SessionMinutes), say(settings::Text::SessionBase),
+                                         say(settings::Text::SessionJob), say(settings::Text::SessionZeny)};
+        sl.summary = chardiary::summary(sl.name, *e, st, ',');  // 3.0.11-beta.274: its last session
     }
-    return out;
+    return sl;
 }
 
 cs::Texts texts() {
@@ -202,7 +186,11 @@ void block(const State& s, HWND game) {
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::CharSelect, nullptr, nullptr, false);
+    if (s.shown) {
+        uapad::gamewindow::setBlocked(Blocker::CharSelect, nullptr, nullptr, false);
+        s.slots.clear();  // they name the pictures
+        s.figures.clear();
+    }
     s.shown = false;
 }
 
@@ -212,34 +200,23 @@ accounts::LastChar chosenOf(const State& s, uint32_t window) {
     if (read32(camera::kModeMgr + camera::kModeType) != 0) return c;  // the login mode's message 8 alone
     const int page = std::clamp(int(read32(window + kPage)), 0, 2);
     const int place = std::clamp(int(read32(window + kChosen)), 0, 2);
-    const uint32_t mode = read32(kModeNow);
-    const uint32_t send = mode ? read32(read32(mode) + kModeMsgSlot) : 0;
-    const uint32_t info =
-        send ? reinterpret_cast<ModeMsgFn>(uintptr_t(send))(mode, kInfoMsg, page * 3 + place, 0, 0) : 0;
-    uint8_t raw[kInfoSize] = {};
-    if (!info || !readGame(info, raw, sizeof raw)) return c;
-    char name[25] = {};
-    std::memcpy(name, raw + 0x4A, 24);
-    if (!name[0]) return c;
-    c.name = utf8Of(widened(name, s.codePage));
-    c.jobId = u16(raw, 0x34);
+    charinfo::Info who;
+    if (!infoOf(page * 3 + place, who)) return c;
+    c.name = utf8Of(widened(who.name, s.codePage));
+    c.jobId = who.job;
     c.job = charblock::jobName(c.jobId);
-    c.level = u16(raw, 0x3A);
+    c.level = who.level;
     c.slot = page * 3 + place;
-    c.sex = read32(kSex) != 0 ? 1 : 0;
-    c.hair = u16(raw, 0x36);
-    c.hairColour = u16(raw, 0x46);
+    c.sex = accountSex();
+    c.hair = who.hair;
+    c.hairColour = who.hairColour;
     return c;
 }
 
 // 3.0.11-beta.176: the name in a place of the account (any page), UTF-8; "" an empty place
 std::string nameAt(const State& s, int index) {
-    const uint32_t mode = read32(kModeNow);
-    const uint32_t send = mode ? read32(read32(mode) + kModeMsgSlot) : 0;
-    const uint32_t info = send ? reinterpret_cast<ModeMsgFn>(uintptr_t(send))(mode, kInfoMsg, index, 0, 0) : 0;
-    char name[25] = {};
-    if (!info || !readGame(info + 0x4A, name, 24)) return {};
-    return name[0] ? utf8Of(widened(name, s.codePage)) : std::string();
+    charinfo::Info who;
+    return infoOf(index, who) ? utf8Of(widened(who.name, s.codePage)) : std::string();
 }
 
 void send(State& s, uint32_t sender, int id, const char* what) {
@@ -367,8 +344,9 @@ void setCarousel(bool on) {  // 3.0.11-beta.275
     State& s = state();
     if (on != s.carousel) LOG_INFO("characters: [interface] char_carousel = %d", on ? 1 : 0);
     s.carousel = on;
-    s.key.clear();
 }
+
+void setPortraits(bool on) { state().portraits = on; }
 
 static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
                        int targetHeight) {
@@ -408,6 +386,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.pages = std::clamp(int(read32(window + kPages)), 1, 3);
     s.show.page = std::clamp(int(read32(window + kPage)), 0, s.show.pages - 1);
     s.show.selected = std::clamp(int(read32(window + kChosen)), 0, 2);
+    s.figures.nextFrame();
     if (s.carousel) {  // 3.0.11-beta.275: every page's places round the chosen one
         goToFrame(s, window);
         const int total = s.show.pages * 3, chosen = s.show.page * 3 + s.show.selected;
@@ -419,22 +398,19 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         }
         s.slots.assign(cs::kPositions, cs::Slot{});
         s.shownPlaces.assign(cs::kPositions, -1);
-        for (int p = 0; p < cs::kPositions; ++p) {
+        static_assert(cs::kPositions == 5 && cs::kMiddle == 2);
+        for (const int p : {2, 1, 3, 0, 4}) {  // the chosen one's figure made first, then its neighbours'
             const int place = cs::placeAt(chosen, p, total);
             s.shownPlaces[size_t(p)] = place;
-            if (place < 0) {
-                s.slots[size_t(p)].none = true;
-                continue;
-            }
-            const int pg = place / 3;
-            const std::vector<cs::Slot> one = slotsOf(s, pg, s.layout.scales[size_t(p)]);
-            s.slots[size_t(p)] = one[size_t(place % 3)];
+            if (place < 0) s.slots[size_t(p)].none = true;
+            else s.slots[size_t(p)] = slotOf(s, place, s.layout.scales[size_t(p)]);
         }
         s.show.selected = cs::kMiddle;
         s.show.page = chosen;  // «N / M»: the chosen place of all
         s.show.pages = total;
     } else {
-        s.slots = slotsOf(s, s.show.page);
+        s.slots.clear();
+        for (int i = 0; i < 3; ++i) s.slots.push_back(slotOf(s, s.show.page * 3 + i));
         s.layout = cs::layout(targetWidth, targetHeight, s.scale);
         // 3.0.18-beta.106: its drawn boxes, centred again by its own size
         if (s.live.shown() && uikit::charpick::refit(s.live.doc.doc(), s.layout)) {
@@ -450,14 +426,11 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         if (h.part == cs::Part::Slot) s.show.hover = h.index;
         if (h.part == cs::Part::Button) s.show.hoverButton = h.index;
     }
-    std::string key = std::to_string(s.show.page) + ',' + std::to_string(s.show.selected) + ',' +
-                      std::to_string(s.show.hover) + ',' + std::to_string(s.show.hoverButton) + ';' +
-                      std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
-                      std::to_string(uistyle::generation());
-    for (const cs::Slot& sl : s.slots)
-        key += ';' + sl.name + ',' + std::to_string(sl.level) + ',' + std::to_string(sl.hp) + (sl.face ? "f" : "");
-    if (const std::string drawn = key + (uaui::readyAnywhere() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.33
-        s.key = drawn;
+    s.words = texts();
+    const std::string key = cs::shownKey(s.layout, s.slots, s.show, s.words) + std::to_string(s.figures.made()) + ',' +
+                            std::to_string(uistyle::generation()) + (uaui::readyAnywhere() ? "u" : "");
+    if (key != s.key) {
+        s.key = key;
         render(s);
     }
     s.shown = true;
@@ -472,7 +445,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.sheetShown = s.live.frame("charselect", s.shown, s.layout.x, s.layout.y, s.sheetGen, cp::rml(), cp::bind,
                                 [&](cp::Model& m) {
                                     m.ground = uisheet::Sheet::ground(0x10141C, std::max(0.94f, uistyle::window()), uitheme::Group::Windows);
-                                    cp::fill(m, s.layout, s.slots, s.show, texts(),
+                                    cp::fill(m, s.layout, s.slots, s.show, s.words,
                                              [&](const panel::Picture* p) { return s.live.icon(p); });
                                 });
 }

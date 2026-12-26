@@ -144,3 +144,60 @@ TEST(char_select_carousel_nothing_under_a_nearer_card) {
     }
     CHECK(others == 4 * 11);  // each other card's name, class, levels, HP, SP and six stats
 }
+
+// 3.0.27-beta.77 (the window was laid out anew every frame - its carousel's switch, told each frame, forgot what it
+// showed): what it shows in one key, the same while nothing of it changes - and another for each thing that does
+TEST(char_select_key_of_what_it_shows) {
+    struct Shown {
+        charselect::Layout L = charselect::carouselLayout(1920, 1080, 1.2f);
+        std::vector<charselect::Slot> slots = std::vector<charselect::Slot>(5, hero());
+        charselect::Show sh;
+        charselect::Texts t = texts();
+        std::string key() const { return charselect::shownKey(L, slots, sh, t); }
+    };
+    panel::Picture one, other;
+    one.width = other.width = 88;
+    Shown base;
+    base.slots[1].face = &one;
+    CHECK(!base.key().empty());
+    CHECK_EQ(base.key(), Shown(base).key());
+    using Change = void (*)(Shown&);
+    static const panel::Picture* another = nullptr;
+    another = &other;
+    const std::vector<Change> changes = {
+        [](Shown& s) { s.L.x += 1; }, [](Shown& s) { s.L.y += 1; }, [](Shown& s) { s.L.w += 1; },
+        [](Shown& s) { s.L.h += 1; }, [](Shown& s) { s.L.s += 0.1f; }, [](Shown& s) { s.L.wide += 1; },
+        [](Shown& s) { s.L.carousel = false; }, [](Shown& s) { s.L.scales[0] += 0.1f; },
+        [](Shown& s) { s.L.slots[4].x += 1; }, [](Shown& s) { s.L.slots[0].h += 1; },
+        [](Shown& s) { s.L.buttons[3].x += 1; }, [](Shown& s) { s.L.summary.y += 1; },
+        [](Shown& s) { s.L.pageLeft.x += 1; }, [](Shown& s) { s.L.pageRight.x += 1; },
+        [](Shown& s) { s.L.title.h += 1; }, [](Shown& s) { s.L.page.x += 1; },
+        [](Shown& s) { s.sh.selected = 1; }, [](Shown& s) { s.sh.hover = 1; },
+        [](Shown& s) { s.sh.hoverButton = 1; }, [](Shown& s) { s.sh.page = 1; }, [](Shown& s) { s.sh.pages = 2; },
+        [](Shown& s) { s.t.title += "!"; }, [](Shown& s) { s.t.enter += "!"; }, [](Shown& s) { s.t.make += "!"; },
+        [](Shown& s) { s.t.remove += "!"; }, [](Shown& s) { s.t.back += "!"; }, [](Shown& s) { s.t.empty += "!"; },
+        [](Shown& s) { s.t.makeHint += "!"; }, [](Shown& s) { s.t.stats[5] += "!"; },
+        [](Shown& s) { s.slots[4].used = false; }, [](Shown& s) { s.slots[4].none = true; },
+        [](Shown& s) { s.slots[4].name += "!"; }, [](Shown& s) { s.slots[4].job += "!"; },
+        [](Shown& s) { s.slots[4].level += 1; }, [](Shown& s) { s.slots[4].jobLevel += 1; },
+        [](Shown& s) { s.slots[4].hp += 1; }, [](Shown& s) { s.slots[4].maxHp += 1; },
+        [](Shown& s) { s.slots[4].sp += 1; }, [](Shown& s) { s.slots[4].maxSp += 1; },
+        [](Shown& s) { s.slots[4].stats[0] += 1; }, [](Shown& s) { s.slots[4].stats[5] += 1; },
+        [](Shown& s) { s.slots[4].ago += "!"; }, [](Shown& s) { s.slots[4].map += "!"; },
+        [](Shown& s) { s.slots[4].summary += "!"; }, [](Shown& s) { s.slots[1].face = nullptr; },
+        [](Shown& s) { s.slots[1].face = another; }, [](Shown& s) { s.slots.pop_back(); }};
+    for (size_t i = 0; i < changes.size(); ++i) {
+        Shown changed = base;
+        changes[i](changed);
+        if (changed.key() == base.key()) std::printf("  the change %zu not seen\n", i);
+        CHECK(changed.key() != base.key());
+    }
+    const std::string before = base.key();
+    one.width = 44;  // the picture itself another one, in the same place
+    CHECK(base.key() != before);
+    // a word moved from one text to the next is not the same
+    Shown a = base, b = base;
+    a.slots[4].name = "ab", a.slots[4].job = "c";
+    b.slots[4].name = "a", b.slots[4].job = "bc";
+    CHECK(a.key() != b.key());
+}

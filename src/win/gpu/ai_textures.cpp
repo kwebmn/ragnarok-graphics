@@ -26,20 +26,6 @@
 
 namespace uagfx::gpu {
 
-// 3.0.18-beta.249 (the owner: «давай» - reports without the missing pictures): their copies of earlier runs
-// (uaro-graphics\missing, 0.49.1's) deleted
-static void removeOldDumps(const std::string& gameDir) {
-    const std::string dir = gameDir + "\\uaro-graphics\\missing";
-    WIN32_FIND_DATAA f{};
-    const HANDLE h = FindFirstFileA((dir + "\\*.bmp").c_str(), &f);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        DeleteFileA((dir + "\\" + f.cFileName).c_str());
-    } while (FindNextFileA(h, &f));
-    FindClose(h);
-    RemoveDirectoryA(dir.c_str());
-}
-
 // 2.2.1: aiKindsShown's bits (core/config.hpp) are the kinds' numbers
 static_assert(int(ai::Kind::Ground) == 0 && int(ai::Kind::Objects) == 1 && int(ai::Kind::Sprites) == 2 &&
                   int(ai::Kind::Effects) == 3 && int(ai::Kind::Icons) == 4,
@@ -281,7 +267,8 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     if (!nets_.empty()) step("the self-test");
     // 0.42: the texture pack - read by the I/O thread, looked up here; 0.48: the only place of the pictures.
     packPath_ = win::ourFile(gameDir, layout::File::Pack);  // 2.8: uaro-graphics\textures
-    removeOldDumps(gameDir);  // 3.0.18-beta.249: the missing pictures' copies no more (the reports had them)
+    // 3.0.18-beta.249 (the owner: «давай» - reports without the missing pictures): their copies of earlier runs
+    win::dropFolder(gameDir + "\\uaro-graphics\\missing", "*.bmp");
     const bool packThere = GetFileAttributesA(packPath_.c_str()) != INVALID_FILE_ATTRIBUTES;
     // 3.0.2-beta.9 (the client build session: the game waited for this before its first picture): the pack's pictures
     // alone - the pack opens on the I/O thread alongside the game, what comes meanwhile waits for it (packOpened); a

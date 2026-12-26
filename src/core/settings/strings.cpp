@@ -6435,12 +6435,12 @@ constexpr Entry kTexts[] = {
     // 3.0.11-beta.273: the character's picture
     {Text::InterfacePortraits, "Character portraits", "Портрет персонажа", "Портрет персонажа"},
     {Text::InterfacePortraitsHint,
-     "Now and then, while the character stands still with no window open, its picture as it looks in the game (hair, "
-     "headgear, gear) is kept and shown on its place in the character select instead of the plain head.",
-     "Час від часу, коли персонаж стоїть без відкритих вікон, його вигляд у грі (зачіска, шапки, спорядження) "
-     "зберігається й показується на його місці у виборі персонажа замість простої голови.",
-     "Время от времени, когда персонаж стоит без открытых окон, его вид в игре (причёска, шапки, снаряжение) "
-     "сохраняется и показывается на его месте в выборе персонажа вместо простой головы."},
+     "The character select shows each character whole, as it is now: its class, hair, headgear and the colour of its "
+     "clothes, its Peco, falcon or cart. Off - the head alone.",
+     "У виборі персонажа кожен персонаж видно повністю, яким він є зараз: клас, зачіска, шапки й колір одягу, його "
+     "Пеко, сокіл чи візок. Вимкнено - лише голова.",
+     "В выборе персонажа каждый персонаж виден целиком, каким он есть сейчас: класс, причёска, шапки и цвет одежды, "
+     "его Пеко, сокол или тележка. Выключено - только голова."},
     // 3.0.11-beta.275: the character select as a carousel
     {Text::InterfaceCarousel, "Character select as a carousel", "Вибір персонажа каруселлю",
      "Выбор персонажа каруселью"},

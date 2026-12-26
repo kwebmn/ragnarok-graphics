@@ -42,6 +42,17 @@ bool fileExists(const std::string& path) {
     return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+void dropFolder(const std::string& folder, const char* pattern) {
+    WIN32_FIND_DATAA f{};
+    const HANDLE h = FindFirstFileA((folder + "\\" + pattern).c_str(), &f);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        DeleteFileA((folder + "\\" + f.cFileName).c_str());
+    } while (FindNextFileA(h, &f));
+    FindClose(h);
+    RemoveDirectoryA(folder.c_str());
+}
+
 bool fileStamp(const std::string& path, uint64_t& size, int64_t& time) {
     WIN32_FILE_ATTRIBUTE_DATA d{};
     if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &d)) return false;

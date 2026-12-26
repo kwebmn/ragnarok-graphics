@@ -134,6 +134,58 @@ TEST(sprite_file_reads_pictures_and_frames) {
     CHECK(small.w == 3 && (small.argb[size_t(1 * 3 + 0)] >> 24) > 0);
 }
 
+// 3.0.27-beta.77 (the figure on the characters' window): a picture as big as its box lets it be, whatever its own
+// size - each pixel the mean of what it covers (a source pixel wider than one stays sharp), premultiplied, clear round
+TEST(sprite_file_filled_box) {
+    const auto at = [](const spritefile::Image& im, int x, int y) {
+        const size_t i = size_t(y * im.w + x);
+        return i < im.argb.size() ? im.argb[i] : 0x12345678u;  // none there: no crash
+    };
+    spritefile::Image tall;  // 2 x 4, red over blue: 2.5 times its size in 10 x 10, from x 2.5
+    tall.w = 2;
+    tall.h = 4;
+    tall.argb.assign(4, 0xFFFF0000u);
+    tall.argb.resize(8, 0xFF0000FFu);
+    const spritefile::Image a = spritefile::filled(tall, 10, 10);
+    CHECK(a.w == 10 && a.h == 10 && a.argb.size() == 100);
+    CHECK_EQ(at(a, 5, 0), 0xFFFF0000u);
+    CHECK_EQ(at(a, 5, 4), 0xFFFF0000u);  // sharp where the colours meet
+    CHECK_EQ(at(a, 5, 5), 0xFF0000FFu);
+    CHECK_EQ(at(a, 5, 9), 0xFF0000FFu);
+    CHECK_EQ(at(a, 2, 0), 0x80800000u);  // half of it covered: premultiplied
+    CHECK_EQ(at(a, 7, 9), 0x80000080u);
+    CHECK_EQ(at(a, 1, 0), 0u);
+    CHECK_EQ(at(a, 8, 9), 0u);
+
+    spritefile::Image wide;  // 8 x 2 in 4 x 4: a row high, from y 1.5
+    wide.w = 8;
+    wide.h = 2;
+    wide.argb.assign(16, 0xFFFFFFFFu);
+    const spritefile::Image b = spritefile::filled(wide, 4, 4);
+    CHECK_EQ(at(b, 0, 0), 0u);
+    CHECK_EQ(at(b, 0, 1), 0x80808080u);
+    CHECK_EQ(at(b, 3, 2), 0x80808080u);
+    CHECK_EQ(at(b, 3, 3), 0u);
+
+    spritefile::Image three;  // 3 x 3 in 2 x 2: a pixel covers one and a half - white, half of the black
+    three.w = three.h = 3;
+    for (int i = 0; i < 9; ++i) three.argb.push_back(i % 3 == 1 ? 0xFF000000u : 0xFFFFFFFFu);
+    const spritefile::Image c = spritefile::filled(three, 2, 2);
+    CHECK_EQ(at(c, 0, 0), 0xFFAAAAAAu);
+    CHECK_EQ(at(c, 1, 1), 0xFFAAAAAAu);
+
+    spritefile::Image half;  // a see-through pixel's colour counts by its alpha alone
+    half.w = 2;
+    half.h = 1;
+    half.argb = {0xFF00FF00u, 0x00FF0000u};
+    CHECK_EQ(at(spritefile::filled(half, 1, 1), 0, 0), 0x40004000u);  // half as wide, half a pixel high: a quarter
+    const spritefile::Image e = spritefile::filled(spritefile::Image{}, 3, 2);
+    CHECK(e.w == 3 && e.h == 2 && e.argb == std::vector<uint32_t>(6, 0u));
+    CHECK(spritefile::filled(tall, 0, 5).argb.empty());
+    tall.argb.pop_back();  // fewer pixels than it says: nothing of it
+    CHECK(spritefile::filled(tall, 2, 4).argb == std::vector<uint32_t>(8, 0u));
+}
+
 TEST(reference_sprite_names_of_a_monster) {
     refindex::Mob m;
     m.name = "Fabre";
