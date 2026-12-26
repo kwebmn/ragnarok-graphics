@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/game_colours.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/ui_style.hpp"
 
@@ -27,14 +28,8 @@ int hex(char c) {
     return -1;
 }
 
-uint32_t readable(uint32_t rgb, uint32_t base) {
-    const int r = int(rgb >> 16 & 0xFF), g = int(rgb >> 8 & 0xFF), b = int(rgb & 0xFF);
-    const int luma = (r * 299 + g * 587 + b * 114) / 1000;
-    if (std::max({r, g, b}) < 0x30) return base;  // black: the game's window was white
-    if (luma >= 0x40) return rgb;
-    const auto lift = [](int v) { return uint32_t(v + (255 - v) * 45 / 100); };  // dark: lit toward white
-    return lift(r) << 16 | lift(g) << 8 | lift(b);
-}
+// 3.0.27-beta.85: by the one rule of the game's colours (before, only the very dark ones were lit: ^3355FF, 3.4 : 1)
+uint32_t readable(uint32_t rgb, uint32_t base) { return gamecolour::onGround(rgb, kCard, base); }
 
 struct PadItem {
     padglyph::Button button;

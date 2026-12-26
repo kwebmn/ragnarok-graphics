@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/chat_panel.hpp"
 #include "core/npc_talk.hpp"
 #include "core/pad_glyphs.hpp"
 #include "test.hpp"
@@ -35,8 +36,22 @@ TEST(npc_talk_colours_and_their_dark_ones_lit) {
     CHECK(runs[0].text == "Hello " && runs[0].rgb == 0xEEF2F8u);
     CHECK(runs[1].text == "red" && runs[1].rgb == 0xFF0000u);
     CHECK(runs[2].text == " and " && runs[2].rgb == 0xEEF2F8u);  // black on the dark glass: the text's own colour
-    CHECK(runs[3].text == "blue" && ((runs[3].rgb >> 16) & 0xFF) > 0x40);  // a dark blue made lighter
+    CHECK(runs[3].text == "blue" && chatpanel::contrastOn(runs[3].rgb, 0x10141C) >= 5.4);  // a dark blue made lighter
     CHECK(npctalk::colours("^nothing", 0xEEF2F8).size() == 1);  // not a colour: as it is
+}
+
+// 3.0.27-beta.85: the scripts' colours were made for the game's white window - the blue most of them name a thing or a
+// place with (^3355FF: 5721 times in the server's, ^3131FF 899, ^4D4DFF 740) was all but lost on our dark one, contrast
+// 3.4, 2.6 and 3.4; read as the other words are now, and blue still
+TEST(npc_talk_the_scripts_blues_are_read) {
+    for (const char* blue : {"3355FF", "3131FF", "4D4DFF", "5555FF", "0065DF", "0000FF"}) {
+        const std::vector<npctalk::Run> runs =
+            npctalk::colours(std::string("Bring me ^") + blue + "10 Jellopies^000000.", 0xEEF2F8);
+        CHECK(runs.size() == 3);
+        CHECK(chatpanel::contrastOn(runs[1].rgb, 0x10141C) >= 4.5);
+        CHECK((runs[1].rgb & 0xFF) > (runs[1].rgb >> 16 & 0xFF) + 0x60);
+        CHECK_EQ(runs[2].rgb, 0xEEF2F8u);
+    }
 }
 
 TEST(npc_talk_its_name_from_the_first_line) {
