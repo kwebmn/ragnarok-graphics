@@ -62,19 +62,6 @@ TEST(game_models_world_from_the_combined_and_the_views_inverse) {
     CHECK(near(out[0], 13.0f) && near(out[1], -3.0f) && near(out[2], 19.0f));  // x' = z + 10, y' = y - 5, z' = -x + 20
 }
 
-// the check in the renderer: the captured corners against our own models' (placed from the map's files) - by a grid
-TEST(game_models_corners_found_near_ours_only) {
-    gamemodels::Corners ours(1.0f);
-    const float a[3] = {10.0f, -5.0f, 20.0f}, b[3] = {-3.5f, 0.0f, 7.25f};
-    ours.add(a);
-    ours.add(b);
-    CHECK(ours.size() == 2);
-    const float nearA[3] = {10.1f, -5.0f, 19.95f}, nearB[3] = {-3.45f, 0.02f, 7.3f}, away[3] = {12.0f, -5.0f, 20.0f};
-    const float edge[3] = {10.0f, -5.0f, 20.9f};  // in the next cell, yet within reach of a
-    CHECK(ours.within(nearA, 0.25f) && ours.within(nearB, 0.25f) && !ours.within(away, 0.25f));
-    CHECK(ours.within(edge, 1.0f) && !ours.within(edge, 0.5f));
-}
-
 // 3.0.20-beta.4 (stage 2b): the frame's nodes drawn by us in place of the game's, its colour factors and way
 TEST(game_models_frame_goes_over_the_wire_whole) {
     gamemodels::Frame f;

@@ -2200,7 +2200,7 @@ struct Renderer::Impl {
     // (placed from the map's files) once those are up; a line every 30 s when more came (win/gpu/game_models.cpp)
     std::unordered_map<uint32_t, gamemodels::Node> gameModels;
     uint32_t gameModelsMap = 0;
-    size_t gameModelFaces = 0, gameModelCorners = 0, gameModelCornersOurs = 0, gameModelsTold = 0;
+    size_t gameModelFaces = 0, gameModelsTold = 0;
     size_t gapsClosedNodes = 0, gapsClosedFaces = 0, gapsClosedTold = 0;  // 3.0.20-beta.56 (core/model_gaps)
     // 3.0.20-beta.7 (R-Y2JJKH: the models left out and none drawn, nothing in the log to tell): the pictures that drew
     // the game's still models in the last 30 s, their triangles, nodes and nodes unknown to the renderer
@@ -2230,9 +2230,6 @@ struct Renderer::Impl {
     std::vector<std::string> shownExamples;
     gamemodels::Placed shownOut;
     std::vector<gamemodels::Corner> shownScratch;
-    gamemodels::Corners ownCorners;
-    bool ownCornersMade = false;
-    std::vector<uint32_t> gameModelsUnchecked;  // came before our own corners were made
     void addGameModel(const gamemodels::Node& n);
     // 3.0.20-beta.4; 3.0.20-beta.9: into `rec` (`layers` the own ground's layer of each draw, or none), the fog `fog`'s
     void drawGameModels(const own_ground::View& view, const camera::Projection& p, FrameRecord& rec,
@@ -2438,8 +2435,6 @@ struct Renderer::Impl {
     void drawGameModelsCard(const own_ground::Shading& fog);
     void tellUnknownModels(const gamemodels::Frame& frame, const std::vector<uint32_t>& moving);  // 3.0.25-beta.29
     uint64_t gameFrameKey() const;
-    bool makeOwnCorners();
-    void checkGameModel(const gamemodels::Node& n);
     void tellGameModels();
     bool drawOwnGround();  // once a picture, the game's ground noted; false: lost
     // 3.0.19-beta.46: a chunk of the own ground in view made - its colours anew when asked, its batches' pieces

@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
@@ -120,25 +119,5 @@ void worldOf(const float combined[12], const float viewInverse[12], float world[
 void transform(const float m[12], const float p[3], float out[3]);
 // 3.0.20-beta.14 (stage 4): the box lo..hi (a moving node's own space) by `m` - its eight corners' box
 void boxBy(const float m[12], const float lo[3], const float hi[3], float outLo[3], float outHi[3]);
-
-// Corners by a grid of cells `cell` units wide: whether a point lies within `reach` (at most a cell) of one - the
-// renderer's check of the captured nodes against our own models placed from the map's files
-class Corners {
-public:
-    explicit Corners(float cell = 1.0f) : cell_(cell) {}
-    void add(const float p[3]);
-    bool within(const float p[3], float reach) const;
-    size_t size() const { return size_; }
-    void clear() {
-        cells_.clear();
-        size_ = 0;
-    }
-
-private:
-    uint64_t key(int x, int y, int z) const;
-    std::unordered_map<uint64_t, std::vector<std::array<float, 3>>> cells_;
-    float cell_;
-    size_t size_ = 0;
-};
 
 }  // namespace uagfx::gamemodels
